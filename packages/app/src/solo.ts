@@ -21,7 +21,8 @@ import { SoloLobbyChat } from "./chat.ts";
 import { account } from "./account.ts";
 import { steadyBots } from "./first-games.ts";
 import { crumb } from "./problems.ts";
-import { engineMoveAllowed, isAdmin, maiaAllowed, soloBrain, winFormAllowed } from "./boss-brain.ts";
+import { engineMoveAllowed, maiaAllowed, soloBrain, winFormAllowed } from "./boss-brain.ts";
+import { adminTools } from "./admin-tools.ts";
 import { prefetchMaia, startMaia } from "./maia.ts";
 import { MaiaGate, sharedMaia as shareOne, type GateEnd, type MaiaSource } from "./maia-gate.ts";
 import { testParams, timingOnDevice } from "./test-switches.ts";
@@ -1021,7 +1022,7 @@ export class SoloMatch implements GameView {
     if (!this.runner.state.boss || this.maia || this.demo) return next();
     const { picked, maia } = soloBrain(this.settings.raid && !this.raidBots);
     const plan = this.runner.bossBrainPlan(picked, maia)!;
-    this.brainShown = isAdmin();
+    this.brainShown = adminTools();
     if (plan.brain === "stockfish" || plan.rating === null || typeof Worker === "undefined") return next();
     const brain = { brain: plan.brain, rating: plan.rating, ...(plan.stockfishShare ? { stockfishShare: plan.stockfishShare } : {}), ...(plan.draw ? { draw: plan.draw } : {}) };
     this.brainPlan = brain;
@@ -1797,7 +1798,7 @@ export class SoloMatch implements GameView {
   /** Testing (admins): the boss's ultimate as the next crowd turn begins. */
   triggerUltimate() {
     if (this.demo) return;
-    if (!BOSS_POWERS.ultimateTestButton || !account().profile?.admin) return;
+    if (!BOSS_POWERS.ultimateTestButton || !adminTools()) return;
     // (The Hidden Boss's phase 2 has no ultimate since Nov 16: the trigger cuts one of your hearts now, the slash on demand.)
     if (this.phase.kind === "simul") return void (this.phase2Playing && this.phase2?.slash());
     if (!this.runner.triggerUltimate()) return;
@@ -2005,7 +2006,7 @@ export class SoloMatch implements GameView {
     if (this.timer) clearTimeout(this.timer);
     this.begun = true;
     this.freeBrain();
-    this.brainShown = isAdmin();
+    this.brainShown = adminTools();
     // (Phase 1's words are over: neither voice carries a line into the phase change. His were cleared as he fell, so his
     // mumbling goes on until his chant cuts in.)
     if (!fromFall) bossVoice.reset();

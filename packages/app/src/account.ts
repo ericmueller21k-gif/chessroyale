@@ -1,5 +1,6 @@
 import { CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, TUTORIAL_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SHOP, SOLO_ABANDON, TRACKERS, BOARD_SKINS, CRATE_BOARDS, RANDOM_BOARD, boardItemId, boardOfItem, crateBoardOf, guestMayCall, pawnColorOf, shopItem, shopPrice, shopPrices, type BoardPicks, type BoardSide, type ChampionCopy, type CrateOffer, type PriceId, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
 import { supportCode } from "./support-code.ts";
+import { playerView, toolsShown } from "./admin-view.ts";
 import { t, type Key } from "./i18n/index.ts";
 import { fromServer } from "./i18n/server-line.ts";
 import { BOARD_SIDES, devicePawnColor, parseBoardColors, searchPuzzlesHidden, setAccountBoards, setBoardColors, setDevicePawnColor, showAccountBoard, type AccountBoards } from "./prefs.ts";
@@ -149,6 +150,8 @@ export interface AccountState {
    */
   config: { accounts: boolean; google: boolean; email: boolean; onlineNeedsSignIn?: boolean; testSwitches?: boolean; turnstile?: string; passwords?: boolean; minAge?: number } | null;
   profile: Profile | null;
+  /** An admin's, seeing the game as a player: `profile` is as a player's would be (admin-tools.ts). */
+  asPlayer?: true;
   /** A sign-in by email went through but the busy servers couldn't read its account yet: it's asked for by itself, and the box says so. */
   inLine?: boolean;
   /** An address waiting for its code (askForEmailCode): the card that takes it is open over the page. `sent`: the code is on its way. */
@@ -231,7 +234,13 @@ const set = (patch: Partial<AccountState>) => {
   listeners.forEach((l) => l());
 };
 
-export const account = () => state;
+/** The account as every screen reads it: an admin's seeing the game as a player is a player's, marked `asPlayer` (admin-tools.ts). Made once per answer. */
+let seen: { of: AccountState; as: AccountState } | null = null;
+export const account = (): AccountState => {
+  if (!state.profile?.admin || toolsShown()) return state;
+  if (seen?.of !== state) seen = { of: state, as: { ...state, profile: playerView(state.profile), asPlayer: true } };
+  return seen.as;
+};
 export function onAccountChange(fn: () => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
@@ -1013,19 +1022,19 @@ async function saveBoard(): Promise<void> {
  * your locker), RANDOM_BOARD, or null: your device's free colors. Your latest picks while they're saving (boardWanted).
  */
 export const boardsOn = (): BoardPicks => {
-  const s = state.profile?.shop;
+  const s = account().profile?.shop;
   const wanted = boardWanted && (!boardWanted.by || boardWanted.by === state.profile?.user.id) ? boardWanted.picks : {};
   const now = { ...placesOf(s), ...wanted };
   const yours = (item: string | null): string | null => (s && item && (item === RANDOM_BOARD || s.owned.includes(item) || crateBoardCopy(item)) ? item : null);
   return { w: yours(now.w), b: yours(now.b) };
 };
-const crateBoardCopy = (id: string) => crateBoardOf(state.profile?.locker?.items.find((i) => i.id === id)?.def);
+const crateBoardCopy = (id: string) => crateBoardOf(account().profile?.locker?.items.find((i) => i.id === id)?.def);
 /** The same as the colors they give (prefs.ts setAccountBoards: "walnut", "christmas"), with every board the account owns, for "?". */
 export const accountBoards = (): AccountBoards => {
   const on = boardsOn();
   const colors = (item: string | null) => (item === RANDOM_BOARD ? item : item ? (boardOfItem(item)?.id ?? crateBoardCopy(item)?.id ?? null) : null);
-  const crate = CRATE_BOARDS.filter((b) => state.profile?.locker?.items.some((i) => i.def === b.def));
-  return { w: colors(on.w), b: colors(on.b), owned: [...BOARD_SKINS.filter((b) => state.profile?.shop?.owned.includes(boardItemId(b.id))), ...crate].map((b) => b.id) };
+  const crate = CRATE_BOARDS.filter((b) => account().profile?.locker?.items.some((i) => i.def === b.def));
+  return { w: colors(on.w), b: colors(on.b), owned: [...BOARD_SKINS.filter((b) => account().profile?.shop?.owned.includes(boardItemId(b.id))), ...crate].map((b) => b.id) };
 };
 /** The account's boards on every board, as it loads and changes (main.tsx). Not while it's unknown: what this device last knew stays (prefs.ts). */
 export function followBoards(): void {
@@ -2152,9 +2161,12 @@ export function noteTutorials(tutorials: TutorialPartId[]): void {
   if (state.profile) set({ profile: { ...state.profile, tutorials } });
 }
 
+/** Without the Item Forger's, which the server deals an admin until the Forge is open to players, when they see the game as one. */
+const seenQuests = (a: QuestsAnswer): QuestsAnswer => (TRACKERS.enabled || !account().asPlayer ? a : { ...a, quests: a.quests.filter((q) => q.period !== "once") });
+
 /** Your quests (Nov 9, phase 3; the server deals the day's on the day's first read: server/quests.ts). */
 export async function fetchQuests(): Promise<QuestsAnswer> {
-  return having(await api<QuestsAnswer>("/api/quests"), "quests");
+  return seenQuests(having(await api<QuestsAnswer>("/api/quests"), "quests"));
 }
 
 /** Today's free reroll of a daily quest: your quests after it (a refusal throws its message). */

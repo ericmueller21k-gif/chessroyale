@@ -26,7 +26,7 @@ measureScreens([
   scene("crowd-resigned", "50 v 50: the end page after a resign", counted(".es-head"), ["results", "match"]),
   scene("crowd-away", "50 v 50: the end page, removed for being away", counted(".es-head"), ["results", "match"]),
   scene("squads", "Squads: the end page", counted(".es-head"), ["results", "squads"]),
-  scene("squads-out", "Squads: knocked out", ".sq-out", ["squads"]),
+  scene("squads-out", "Squads: knocked out", counted(".sq-out"), ["squads"]),
   { ...scene("crowd-vote", "50 v 50: the opening vote", ".vote-screen", ["vote", "crowd"]), open: heldTimer },
   scene("crowd-unscored", "50 v 50: the end page, some moves not checked", counted(".es-head"), ["results", "match"]),
   scene("crowd-cut-left", "50 v 50: the end page after a cut", counted(".es-head"), ["results", "match"]),

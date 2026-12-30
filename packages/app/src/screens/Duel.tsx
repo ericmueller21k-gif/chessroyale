@@ -28,6 +28,7 @@ import { SearchPuzzle, ShowPuzzles, usePuzzles } from "../components/SearchPuzzl
 import { clockAt, controlShown, linkShown, type DuelQueue, type DuelSession, type DuelSide, type DuelSnapshot } from "../duel.ts";
 import { boardFree, useDuelChampions, useFinisher, useHold, type FinisherWho } from "../duel-finisher.ts";
 import { account, fetchProfile } from "../account.ts";
+import { seeingAsPlayer } from "../admin-tools.ts";
 import { duelExit, ranked1v1Rank, yourRankShown } from "../ranked.ts";
 import { RankEmblem } from "../components/RankEmblem.tsx";
 import { clockShown } from "../clock-text.ts";
@@ -554,7 +555,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arr
   const exit = duelExit(session);
   // The test ladder (an admin's own, server test-ladder.ts): Win and Lose in the match menu, beside Resign, greyed until both first moves
   // are made. Win: the bot resigns; Lose: you resign, with no leave fee.
-  const testRows = snap.testLadder === you && session.testEnd && (
+  const testRows = snap.testLadder === you && session.testEnd && !seeingAsPlayer() && (
     <>
       <ActionRow label={t("duel.testWin")} disabled={over || snap.phase !== "play" || snap.moves.length < 2} onClick={() => session.testEnd?.(true)} />
       <ActionRow label={t("duel.testLose")} disabled={over || snap.phase !== "play" || snap.moves.length < 2} onClick={() => session.testEnd?.(false)} />

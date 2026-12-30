@@ -39,7 +39,7 @@ import { bannerPlusAsked } from "./test-switches.ts";
 import { askChampion, championFile } from "./champion-load.ts";
 import { setAccountChampion } from "./champion-on.ts";
 import { account, accountUnknown, championWorn, followBoards, guardGuestRequests, loadAccount, onAccountChange } from "./account.ts";
-import { isAdmin } from "./boss-brain.ts";
+import { adminTools } from "./admin-tools.ts";
 import { loadRide } from "./components/rides/load.ts";
 import "./styles.css";
 // (A computer's board as big as the window's height: after styles.css, whose computer sizes it takes over.)
@@ -154,7 +154,7 @@ if (location.pathname === "/chandy") {
   const app = document.getElementById("app")!;
   app.textContent = "Admins only.";
   const open = () => {
-    if (!isAdmin()) return;
+    if (!adminTools()) return;
     off();
     void import("./dev/chandy-preview.tsx");
   };
