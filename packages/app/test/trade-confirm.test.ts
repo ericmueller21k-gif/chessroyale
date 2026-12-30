@@ -43,7 +43,7 @@ it("a greyed item's reason: its rule and its day; with no reason sent, none", ()
   const day = Date.UTC(2026, 11, 30, 12);
   expect(heldWhy("s1", { s1: day }, { s1: "bought" })).toBe("You got this after buying coins, so you can trade it from Dec 30.");
   expect(heldWhy("s1", { s1: null }, { s1: "given" })).toBe("You got this after we gave you coins, so it can't be traded.");
-  expect(heldWhy("s1", { s1: null }, { s1: "givenForged" })).toBe("You used a forge on this after we gave you coins, so it can't be traded.");
+  expect(heldWhy("s1", { s1: null }, { s1: "givenForged" })).toBe("You had this etched after we gave you coins, so it can't be traded.");
   expect(heldWhy("s1", { s1: day }, { s1: "traded" })).toBe("You got this in a trade or we returned it to you, so you can trade it from Dec 30.");
   expect(heldWhy("s1", { s1: day })).toBeNull();
 });

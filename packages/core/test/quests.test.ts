@@ -96,6 +96,6 @@ describe("the Item Forger (Dec 17, scoresheets part 4)", () => {
     expect([...QUESTS.daily, ...QUESTS.weekly].some((q) => q.id === QUESTS.forger.id)).toBe(false);
     expect(questCounts(QUESTS.forger.counts, { mode: "squads", won: false, ms: 60_000 })).toBe(true);
     const r = readRewards({ crate: "winter-1", daily: 0, crates: 0, keys: 0, bossPicks: 0, levels: [], quests: [{ quest: "item-forger", name: "Item Forger", xp: 250, crates: 0, keys: 0, forges: 1, forgeCrates: 1 }] });
-    expect(rewardLines(r!, "Winter Crate").quests).toEqual(["Quest done: Item Forger +250\u00a0XP · +1 Forge · +1 Forge Crate"]);
+    expect(rewardLines(r!, "Winter Crate").quests).toEqual(["Quest done: Item Forger +250\u00a0XP · +1 Etching · +1 Forge Crate"]);
   });
 });
