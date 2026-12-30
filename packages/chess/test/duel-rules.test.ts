@@ -334,6 +334,59 @@ describe("1 v 1: resigning, aborting and draws", () => {
   });
 });
 
+describe("1 v 1: the clocks a finished game keeps", () => {
+  // Blitz 5+3, both first moves made and White's second: Black to move, its clock at 5:00 as the turn began.
+  const blackToMove = () => {
+    const p = playing();
+    return play(p.s, p.t, ["e2e4", "e7e5", "g1f3"]);
+  };
+
+  it("a resignation keeps the last turn's thinking off the side to move, whoever resigns", () => {
+    const { s, t } = blackToMove();
+    const white = s.clocks.w;
+    for (const c of ["b", "w"] as const) {
+      const end = resign(s, c, t + 120_000).state;
+      expect(end.end!.reason).toBe("resign");
+      expect(end.clocks).toEqual({ w: white, b: 180_000 });
+      expect(clockLeft(end, "b", t + 500_000)).toBe(180_000);
+    }
+  });
+
+  it("so does an agreed draw", () => {
+    const { s, t } = blackToMove();
+    const offered = offerDraw(s, "w", t + 1000).state;
+    const end = offerDraw(offered, "b", t + 90_000).state;
+    expect(end.end!.reason).toBe("agreement");
+    expect(end.clocks).toEqual({ w: s.clocks.w, b: 210_000 });
+  });
+
+  it("before both first moves the clocks haven't run: an abort, a first move that never came and a cup game's resignation keep them whole", () => {
+    const { s, t } = playing();
+    expect(resign(s, "w", t + 5000).state.clocks).toEqual({ w: 300_000, b: 300_000 });
+    const none = tick(s, t + FIRST + 5000);
+    expect(none.end!.reason).toBe("no_first_move");
+    expect(none.clocks).toEqual({ w: 300_000, b: 300_000 });
+    const cup = newDuel(0, { fixed: "blitz", event: { drawFrom: 30 } });
+    const at = tick(cup, 0).startsAt!;
+    const quit = resign(cup, "w", at + 5000).state;
+    expect(quit.end!.reason).toBe("resign");
+    expect(quit.clocks.w).toBe(quit.clocks.b);
+  });
+
+  it("a mating move's own thinking comes off and its increment goes on; the mated side keeps its time", () => {
+    const p = playing();
+    const { s, t } = play(p.s, p.t, ["f2f3", "e7e5", "g2g4"]);
+    const mate = move(s, "b", "d8h4", t + 10_000).state;
+    expect(mate.end!.reason).toBe("checkmate");
+    expect(mate.clocks).toEqual({ w: s.clocks.w, b: 293_000 });
+  });
+
+  it("a flag noticed late leaves zero, and the other side's clock as it was", () => {
+    const { s, t } = blackToMove();
+    expect(tick(s, t + 400_000).clocks).toEqual({ w: s.clocks.w, b: 0 });
+  });
+});
+
 describe("1 v 1: who left early (ranked's leave rules, L1)", () => {
   const both = { w: true, b: true };
   const end = (reason: Parameters<typeof conductOf>[0]["reason"], by: Color | null, result: "aborted" | "1-0" | "0-1" | "1/2-1/2" = "aborted") => ({ result, reason, by, at: 0 });
