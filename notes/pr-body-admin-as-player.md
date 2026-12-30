@@ -8,7 +8,7 @@
 - The app writes the choice in a cookie, `hc_tools`, which goes with every request and live connection. Only a device whose admin used the switch has it.
 - Every extra asks `playsAsAdmin` (server `admin.ts`). The cookie only takes extras away: it does nothing on a player's account, and no permission reads it. One money check does, `salesFor` (test coin sales, admins only), and the cookie can only close those sales.
 - A lobby seat (Squads too) and a tower floor keep the way they began. A seat goes by the device that took it, even when another of their devices was already connected.
-- Settings, admins only: while the 1 v 1 test ladder is on, a line under the switch says ranked games are against the test bot. Its space is always there.
+- Settings, admins only: while the 1 v 1 test ladder is on, a line under the switch says ranked games are against the test bot. Its space is always there. `/api/me` tells an admin's own account so (`testLadder`), by the check ranked uses, however old the sign-in; nobody else's answer has the field.
 
 **Places that follow it:** bonus, boss and Forge crate pools; etchings; the claw machine; the shop's buys; the copies of every item (shop, locker, own profile and ladder row, the town, Ranked, Auto chess, trades, lobbies); the Item Forger quest, tutorials' crates, trading, Auto chess against people and test coin sales while they aren't open; the tower's bosses and quick wins; lobby test controls, practice mode and the ⚡ 🐟 🏆; the Hidden Boss's test bots; the server's test switches.
 
@@ -19,9 +19,11 @@
 **Checks changed**
 - `test-switches.test.ts`: `testSwitchesOn(env, user)` → `testSwitchesOn(env, user, request)`, same expectations.
 - `admin-tools.spec.ts`: the same walk → also what `/api/shop`, `/api/locker` and `/api/me` answer before, during and after, and the ladder's line and its space.
+- `no-english.test.ts`: its list of admin-only controls in Settings gains the ladder's line (`LadderWhileAPlayer`).
+- `arrival.test.ts`: new, an admin's ladder is read in a trip `/api/me` makes already. The players' answers on file are unchanged.
 - New: `plays-as-admin.test.ts` (each place both ways; it fails when a new place asks `isAdmin` or a seat's `staff` without a listed reason), and in `admin-tools.test.ts` the cookie and the drawing switches.
 
-**Tests:** on 28afc772b: the typecheck and every unit test folder pass (12,808 pass, 6 skipped). Local e2e: `admin-tools` passes on phone and desktop. `?fps` in a room and three `?sky=` town tests passed before the last fixes and the merge of main. In a browser with two tabs, on a server without test switches: flipped in one tab, a ranked 1 v 1 and a Squads lobby from each tab were a player's, and seats already held kept how they were taken.
+**Tests:** on 2164df90a: the typecheck and every unit test folder pass (12,810 pass, 6 skipped). Local e2e: `admin-tools` passes on phone and desktop. `?fps` in a room and three `?sky=` town tests passed before the last fixes and the merge of main. In a browser with two tabs, on a server without test switches: flipped in one tab, a ranked 1 v 1 and a Squads lobby from each tab were a player's, and seats already held kept how they were taken.
 
 Lane: full (rolls and stored items). Please add the `full-e2e` label.
 
