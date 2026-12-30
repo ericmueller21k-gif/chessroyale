@@ -4,7 +4,7 @@
 
 **Two causes give that failure.** The game's: a page that only remembers its seat needs a new socket for its Leave, and the sign-out went right
 behind it. Done first, the lobby refused the Leave: the match began with its player gone. The test's: it could load Settings with no seat kept
-yet. Both are fixed; which one CI met isn't known.
+yet. Both are fixed; which CI met isn't known.
 
 **Now.** Signing out and deleting the account first read which account is signed in: not the page's, nothing is left. Then they leave, wait
 until every last word is said (`partingsSaid`), at most `LEAVING.confirmWaitMs` (4 s), leave once more for a queue joined meanwhile (4 s
