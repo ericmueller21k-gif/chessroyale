@@ -1052,14 +1052,18 @@ p {
 
 /* ---- Promotion picker ---- */
 
+/* (The board's squares exactly, which stop a hair short of the wrap: --board-size.) */
 .promo {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: var(--board-size, 100%);
+  height: var(--board-size, 100%);
   z-index: 10;
   background: rgba(0, 0, 0, 0.35);
 }
 /* The four pieces on the pawn's own file, a square each (Eric, Dec 30; OwnBoard.tsx places them as the board places its pieces). A phone's
-   small square takes a thumb from a quarter of a square to each side of it too (::before). */
+   small square takes a thumb from a quarter of a square to each side of it too (::before); a mouse's click beside a piece cancels. */
 .promo-row {
   position: absolute;
   inset: 0;
@@ -1082,14 +1086,16 @@ p {
 .promo-piece.q {
   background: #ead3a3;
 }
-.promo-piece::before {
-  content: "";
-  position: absolute;
-  inset: 0 -25%;
-}
-/* (A boss's quarter turn: the file runs across.) */
-.promo-row.across .promo-piece::before {
-  inset: -25% 0;
+@media (pointer: coarse) {
+  .promo-piece::before {
+    content: "";
+    position: absolute;
+    inset: 0 -25%;
+  }
+  /* (A boss's quarter turn: the file runs across.) */
+  .promo-row.across .promo-piece::before {
+    inset: -25% 0;
+  }
 }
 .promo-piece piece {
   position: absolute;

@@ -5177,6 +5177,8 @@ export const RANKED_1V1 = {
   drawHoldMs: 1_200,
   /** After a draw offer is declined (or lapses with a move), its maker offers again only after this many more moves of their own. */
   drawOfferEveryMoves: 3,
+  /** Accept and Decline take no tap for this long after the offer shows: they come up where other buttons were, under a thumb on its way (Dec 30). */
+  drawAnswerWaitMs: 600,
   /** A finished game's results stay up this long, then the game's object deletes everything it stored. */
   resultsKeepMinutes: 10,
   /**
