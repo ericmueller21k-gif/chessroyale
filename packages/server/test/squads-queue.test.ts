@@ -177,6 +177,43 @@ describe("parties", () => {
     expect(P.view(ids[2]!)!.party.leaderId).toBe(ids[2]);
   });
 
+  it("only the members PLAY took seats for are sent to the lobby: one who was away, or came by the link after it, stays in the party (Dec 30)", () => {
+    const P = party();
+    const join = (name: string) => {
+      const r = P.core.connect(undefined, { name, v: SQUADS_PROTOCOL });
+      if (!r.ok) throw new Error(r.message);
+      return r.memberId;
+    };
+    const [a, b, c] = [join("Ann"), join("Bo"), join("Cy")];
+    P.core.disconnect(c);
+    P.core.message(a, { t: "queue" });
+    const want = P.core.takeQueue()!;
+    expect(want.size).toBe(2);
+    // Cy is back, and Di comes in by the link, while the party is in line: neither has a seat.
+    P.core.connect(P.core.record.members[2]!.token, { v: SQUADS_PROTOCOL });
+    const d = join("Di");
+    P.core.answered(want.pass, { code: "LOBBY" });
+    for (const id of [a, b]) expect(P.view(id)!.party).toMatchObject({ state: "placed", placed: { lobby: "LOBBY", pass: want.pass } });
+    for (const id of [c, d]) {
+      expect(P.view(id)!.party.state).toBe("open");
+      expect(P.view(id)!.party.placed).toBeUndefined();
+    }
+    // Bo, connecting again before he had the news, still gets it; Cy, again, still doesn't.
+    P.core.connect(P.core.record.members[1]!.token, { v: SQUADS_PROTOCOL });
+    expect(P.view(b)!.party.placed?.lobby).toBe("LOBBY");
+    expect(P.view(c)!.party.placed).toBeUndefined();
+    // The next PLAY counts everyone here.
+    P.core.message(a, { t: "queue" });
+    const next = P.core.takeQueue()!;
+    expect(next.size).toBe(4);
+    P.core.answered(next.pass, { code: "NEXT" });
+    for (const id of [a, b, c, d]) expect(P.view(id)!.party.placed?.lobby).toBe("NEXT");
+    // A party placed before the deploy (no list of members kept): its lobby is everyone's, as it was.
+    delete P.core.record.placedFor;
+    P.core.resendTo(c);
+    expect(P.view(c)!.party.placed?.lobby).toBe("NEXT");
+  });
+
   it("the leader queues everyone connected: busy, ask again later; then placed, with the lobby and its pass for all", () => {
     const P = party();
     const a = P.core.connect(undefined, { name: "Ann", v: SQUADS_PROTOCOL });
