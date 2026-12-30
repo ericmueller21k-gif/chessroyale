@@ -45,6 +45,10 @@ import { DuelFront, DuelWatch, searchStage } from "./screens/Duel.tsx";
 import { CrowdCut, WatchScreen } from "./screens/Crowd.tsx";
 import { BossScreen } from "./screens/Boss.tsx";
 import { PlayScreen } from "./screens/Play.tsx";
+import { SimulScreen } from "./screens/Recluse2.tsx";
+import { TwoBoardsScreen } from "./screens/TwoBoards.tsx";
+import type { TwoBoardMatch } from "./two-boards.ts";
+import type { LocalMatch } from "./squads-view.ts";
 import { ResultsScreen } from "./screens/Results.tsx";
 import { SquadsScreen } from "./screens/Squads.tsx";
 import { QueueScreen, type QueueView } from "./screens/Queue.tsx";
@@ -790,6 +794,52 @@ function BossPlayScene({ kind }: { kind: "alone" | "raid" | "four" }) {
 }
 const DAY_MS = 86_400_000;
 
+/** Two boards, both on your move, their minions beside them (`&boss=`: whose), 13 moves in on both. */
+function TwoBoardsScene() {
+  const [tb] = useState(() => {
+    const ids = bossesAsked(["little-snowman", "little-reindeer"]);
+    const views = ids.map((id) => {
+      const settings = bossSettings(id, { lobbySize: 1 });
+      const boss = { ...bossAtEnd(settings, 1), raid: false, crowdSide: "w" as const, board: midBoard(midMoves()) };
+      return sceneMatch({ settings, totalPlayers: 1, boss, phase: { kind: "play", board: boss.board, startsAt: 0, deadline: 0 } as unknown as GameView["phase"], ...midSeen() }, [standing({ id: "you", name: youName(), placement: 1, isYou: true, look: youLook() ?? undefined })]);
+    });
+    const at = Date.now();
+    const clock = { startsAt: at, deadline: at + 754_000 };
+    return {
+      ...{ round: 0, boards: views.map((view) => ({ view })), outcomes: [null, null], pick: null, challenges: null, options: {}, over: false, result: null, last: 0, winArmed: false, soloGame: {}, kingCharges: 3, bankSeconds: 600, incrementSeconds: 10 },
+      ...{ subscribe: () => noop, waiting: () => true, kingReady: () => true, canTakeKing: () => false, clockRun: () => clock, bankLeft: () => clock.deadline - Date.now(), callKing: noop, cancelPick: noop, pickBoard: noop, winAll: noop },
+    } as unknown as TwoBoardMatch;
+  });
+  const draw = (match: GameView) => <PlayScreen match={match} board={match.boss!.board} deadline={tb.clockRun()!.deadline} allowedMs={60_000} />;
+  return (
+    <GameFrame nav={NO_NAV}>
+      <TwoBoardsScreen tb={tb} draw={draw} exit={() => null} onLeave={noop} />
+    </GameFrame>
+  );
+}
+
+/** The Hidden Boss's phase 2: your board on your move, three teammates' boards, one heart gone on yours. */
+function HiddenFourScene() {
+  const [match] = useState(() => {
+    const settings = bossSettings("recluse", { lobbySize: 1 });
+    const START_BASE = [{ ply: 0, fen: START }];
+    const at = Date.now();
+    const names = ["You", "Outpost Ollie", "Fianchetto Fay", "Passer Penny"];
+    const boards = names.map((name, id) => {
+      const history = id ? MID_UCI.slice(0, 8 + 4 * id) : midMoves();
+      return { id, you: id === 0, name, number: 518, fen: fenAfter(history), lastMove: history.at(-1)!, history, bases: START_BASE, bankMs: 582_000 + 2000 * id, turnAt: at, toMove: "crowd", result: null, hearts: id % 2 ? 8 : 7, slashAt: null };
+    });
+    const boss = { ...bossAtEnd(settings, 1), raid: false, crowdSide: "w" as const, board: midBoard(midMoves()) };
+    const simul = { from: START, boards, playing: true, won: 0, lost: 0, drawn: 0, of: 4, decided: false, beaten: false };
+    return sceneMatch({ settings, totalPlayers: 1, boss, simul, phase: { kind: "simul", at: 0 }, ...midSeen() } as unknown as Parameters<typeof sceneMatch>[0], [standing({ id: "you", name: youName(), placement: 1, isYou: true, look: youLook() ?? undefined })]);
+  });
+  return (
+    <InMatch match={match}>
+      <SimulScreen match={match} />
+    </InMatch>
+  );
+}
+
 /** Four friends' looks: a tall hat, a wide weapon, an outfit and a ride. */
 const FRIEND_LOOKS: ItemLook[] = [["head:rabbit-top-hat", "weapon:gift-tube"], ["head:antlers", "weapon:tommy-gun"], ["outfit:banana-suit", "weapon:carrot-sword"], ["head:wizard-hat", "ride:rocket"]].map(
   (worn) => Object.fromEntries(worn.map((w) => w.split(":")).map(([slot, def]) => [slot, { def, color: "red", blemish: 0, seed: 1 }])) as ItemLook,
@@ -811,40 +861,76 @@ function CrowdCutScene() {
 
 // ---------------- Squads ----------------
 
-/** A Squads lobby at its results: eight squads of four placed, yours 2nd; the client never connects. `out`: the bracket still on, your squad
- *  knocked out in round 1 (its card over the screen). */
+/** A Squads lobby at `phase`: eight squads of four, yours the first; the client never connects. */
+function squadsLobby(phase: "results" | "bracket"): SquadsClient {
+  const c = new SquadsClient("SCENE");
+  const names = [youName(), ...CROWD_NAMES, "Pinner", "Skewer", "Outpost", "Endgame", "Opposition", "Battery", "Overload", "Tactician", "Swindler", "Kibitzer", "Patzer", "Blitzer", "Bullet", "Classical", "Rapid", "Armageddon", "Underpromo", "Kingwalk", "Sacker"];
+  const players = names.slice(0, 32).map((name, i) => ({ id: i === 0 ? "you" : `p${i}`, name, isBot: i >= 20, connected: true, partyId: null, botPlays: false, misses: 0, ...(i === 0 && youLook() ? { look: youLook()! } : {}) }));
+  const places = [2, 1, 3, 3, 5, 5, 5, 5] as const;
+  const squads = places.map((placement, id) => ({ id, seats: players.slice(id * 4, id * 4 + 4).map((p) => p.id), placement }));
+  const m = (key: string, round: 0 | 1 | 2, index: number, format: "relay" | "pairs" | "final", a: number, b: number, winner: number) => ({ key, round, index, format, squads: [a, b] as [number, number], winner, state: "over" as const });
+  c.myId = "you";
+  c.lobby = {
+    code: "SCENE",
+    phase,
+    players,
+    seats: 32,
+    fillAt: null,
+    filledAt: null,
+    squads,
+    bracket: [m("r0-0", 0, 0, "relay", 0, 4, 0), m("r0-1", 0, 1, "relay", 1, 5, 1), m("r0-2", 0, 2, "relay", 2, 6, 2), m("r0-3", 0, 3, "relay", 3, 7, 3), m("r1-0", 1, 0, "pairs", 0, 2, 0), m("r1-1", 1, 1, "pairs", 1, 3, 1), m("r2-0", 2, 0, "final", 0, 1, 1)],
+    rules: null,
+    clocks: [],
+    wallets: [],
+  } as unknown as SquadsClient["lobby"];
+  return c;
+}
+
+/** Squads' results, yours 2nd. `out`: the bracket still on, your squad knocked out in round 1 (its card over the screen). */
 function SquadsScene({ out = false }: { out?: boolean }) {
   const [client] = useState(() => {
-    const c = new SquadsClient("SCENE");
-    const names = [youName(), ...CROWD_NAMES, "Pinner", "Skewer", "Outpost", "Endgame", "Opposition", "Battery", "Overload", "Tactician", "Swindler", "Kibitzer", "Patzer", "Blitzer", "Bullet", "Classical", "Rapid", "Armageddon", "Underpromo", "Kingwalk", "Sacker"];
-    const players = names.slice(0, 32).map((name, i) => ({ id: i === 0 ? "you" : `p${i}`, name, isBot: i >= 20, connected: true, partyId: null, botPlays: false, misses: 0, ...(i === 0 && youLook() ? { look: youLook()! } : {}) }));
-    const places = [2, 1, 3, 3, 5, 5, 5, 5] as const;
-    const squads = places.map((placement, id) => ({ id, seats: players.slice(id * 4, id * 4 + 4).map((p) => p.id), placement }));
-    const m = (key: string, round: 0 | 1 | 2, index: number, format: "relay" | "pairs" | "final", a: number, b: number, winner: number) => ({ key, round, index, format, squads: [a, b] as [number, number], winner, state: "over" as const });
-    c.myId = "you";
-    c.lobby = {
-      code: "SCENE",
-      phase: "results",
-      players,
-      seats: 32,
-      fillAt: null,
-      filledAt: null,
-      squads,
-      bracket: [m("r0-0", 0, 0, "relay", 0, 4, 0), m("r0-1", 0, 1, "relay", 1, 5, 1), m("r0-2", 0, 2, "relay", 2, 6, 2), m("r0-3", 0, 3, "relay", 3, 7, 3), m("r1-0", 1, 0, "pairs", 0, 2, 0), m("r1-1", 1, 1, "pairs", 1, 3, 1), m("r2-0", 2, 0, "final", 0, 1, 1)],
-      rules: null,
-      clocks: [],
-      wallets: [],
-    } as unknown as SquadsClient["lobby"];
-    if (out) c.lobby!.phase = "bracket";
+    const c = squadsLobby(out ? "bracket" : "results");
     c.placed = out ? { squadId: 0, placement: 5, coins: 15, crates: 0, recorded: true } : { squadId: 0, placement: 2, coins: 40, crates: 1, recorded: true };
     sceneGame(c.placed, sampleXp(true), { mode: "squads" as ShownModeRank["mode"], counted: true, rp: 12, rank: goldRank(12) });
     return c;
   });
-  return (
-    <GameFrame nav={NO_NAV}>
-      <SquadsScreen client={client} actions={{ onHome: noop, onResign: noop, onAgain: noop, party: false }} />
-    </GameFrame>
-  );
+  return <SquadsFrame client={client} />;
+}
+const SquadsFrame = ({ client }: { client: SquadsClient }) => (
+  <GameFrame nav={NO_NAV}>
+    <SquadsScreen client={client} actions={{ onHome: noop, onResign: noop, onAgain: noop, party: false }} />
+  </GameFrame>
+);
+
+/** A Squads round under way, your move on your board, 13 moves in: Relay (four matches of three boards), Pairs (two of two) or the final. */
+function SquadsPlayScene({ format }: { format: "relay" | "pairs" | "final" }) {
+  const [client] = useState(() => {
+    const c = squadsLobby("bracket");
+    const lobby = c.lobby!;
+    const round = { relay: 0, pairs: 1, final: 2 }[format] as 0 | 1 | 2;
+    const at = Date.now();
+    lobby.bracket = lobby.bracket.filter((b) => b.round === round).map((b) => ({ ...b, winner: null, state: "live" })) as unknown as typeof lobby.bracket;
+    lobby.clocks = lobby.squads.map(({ id }) => ({ squadId: id, bankMs: 583_000 - 7000 * id, suddenDeath: false, key: null, since: null }));
+    c.clocks = lobby.clocks;
+    for (const { key, index, squads: ids } of lobby.bracket) {
+      const mine = ids[0] === 0;
+      const seats = ids.map((id) => lobby.squads[id!]!.seats);
+      const boards = Array.from({ length: { relay: 3, pairs: 2, final: 1 }[format] }, (_, id) => {
+        const moves = mine && id === 0 ? midMoves() : MID_UCI.slice(0, 6 + 4 * id);
+        return { id, startFen: START, openingId: null, fen: fenAfter(moves), moves, ply: moves.length, lastMove: moves.at(-1)!, white: 0, result: null };
+      });
+      const players = { relay: 1, pairs: 2, final: 4 }[format];
+      const duties = boards.map((b) => ({ board: b.id, side: 0, role: format === "relay" ? "move" : format === "pairs" ? "pick" : "vote", players: seats[0]!.slice(b.id * (format === "final" ? 0 : players), b.id * players + players), deadline: at + DAY_MS }));
+      const current = { seq: 0, turn: 0, half: "w", startedAt: at, duties, scouts: [], forced: [], chips: [] };
+      c.matches.set(key, {
+        ...{ key, round, index, format, armageddon: false, sides: ids.map((squadId, i) => ({ squadId, seats: seats[i] })), boards, turn: 0, half: "w", banks: [583_000 - 7000 * ids[0]!, 583_000 - 7000 * ids[1]!] },
+        ...{ delayMs: DAY_MS, incrementMs: 2000, capMs: DAY_MS, tokens: format === "pairs" ? [5, 5] : null, blockBanks: [0, 0], blocks: [], tokenLog: [], mode: "classic", kit: null, stockfish: [0, 0], shields: [0, 0], chips: [0, 0], assists: [], coins: [0, 0] },
+        ...{ state: "half", startsAt: null, current, result: null, visible: {}, locked: [], lockedAt: {}, choiceAt: {}, placed: [], blockAt: {}, last: null, assisting: [] },
+      } as unknown as LocalMatch);
+    }
+    return c;
+  });
+  return <SquadsFrame client={client} />;
 }
 
 /** Each `view` of scenes.ts, by name. */
@@ -973,6 +1059,9 @@ export const VIEWS: Record<string, () => VNode> = {
     </GameFrame>
   ),
   squads: () => <SquadsScene />,
+  squadsRelay: () => <SquadsPlayScene format="relay" />,
+  squadsPairs: () => <SquadsPlayScene format="pairs" />,
+  squadsFinal: () => <SquadsPlayScene format="final" />,
   squadsOut: () => <SquadsScene out />,
   // (For the languages guard, Dec 24: screens no other scene shows.)
   squadsParty: () => (
@@ -995,6 +1084,8 @@ export const VIEWS: Record<string, () => VNode> = {
   bossPlay: () => <BossPlayScene kind="alone" />,
   raidPlay: () => <BossPlayScene kind="raid" />,
   towerFour: () => <BossPlayScene kind="four" />,
+  twoBoards: () => <TwoBoardsScene />,
+  hiddenFour: () => <HiddenFourScene />,
   claw: () => <ClawMachine onClose={noop} />,
   // (A guest's trial over, Dec 14: the whole screen, its buttons doing nothing here.)
   trialEnded: () => <TrialEnded onSignUp={() => undefined} onSignIn={() => undefined} />,
