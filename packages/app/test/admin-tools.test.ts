@@ -4,12 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ADMIN, TRACKERS, TUTORIAL } from "@chessroyale/core";
 import type { Profile } from "../src/account.ts";
 
-/** The one switch for an admin's tools (Dec 30; docs/decisions/2026-12-30-admin-sweep.md): src/admin-tools.ts. */
+/** The one switch for an admin's tools (Dec 30; docs/decisions/2026-12-30-admin-sweep.md): src/admin-tools.ts, src/admin-view.ts. */
 
 const SRC = fileURLToPath(new URL("../src/", import.meta.url));
 
 /** Who may read the account's own word on admins: the switch, the account it filters, and the test switches (handed the filtered one). */
-const MAY_READ = ["account.ts", "admin-tools.ts", "test-switches.ts"];
+const MAY_READ = ["account.ts", "admin-tools.ts", "admin-view.ts", "test-switches.ts"];
 
 /** A profile's `admin` read straight: `profile.admin`, `me?.admin`, `{ admin } = profile`. (An item copy's own `admin` isn't a profile's.) */
 const READS = /\b(?:profile|me|p|mine|acct|user|u)\s*[?!]?\s*\.\s*admin\b|\badmin\b[^{}\n]*\}\s*=\s*(?:profile|me|account\(\)|useAccount\(\))/;
@@ -52,9 +52,10 @@ async function load(admin: boolean, kept?: string) {
   vi.stubGlobal("fetch", async (url: string) => new Response(JSON.stringify(String(url).includes("/api/auth/config") ? { accounts: true, google: false, email: false } : profile(admin)), { headers: { "content-type": "application/json" } }));
   const account = await import("../src/account.ts");
   const tools = await import("../src/admin-tools.ts");
+  const view = await import("../src/admin-view.ts");
   const switches = await import("../src/test-switches.ts");
   await account.loadAccount();
-  return { account, tools, switches, store, reload };
+  return { account, tools, view, switches, store, reload };
 }
 
 describe("See the game as a player", () => {
@@ -75,15 +76,15 @@ describe("See the game as a player", () => {
 
   it("on: the account reads as a player's, the test switches are off, and it's kept on the device", async () => {
     const { account, tools, switches, store, reload } = await load(true);
-    account.showAdminTools(false);
+    tools.showAdminTools(false);
     expect(reload).toHaveBeenCalledOnce();
     expect(store.get("hunchess.adminTools")).toBe("0");
-    expect([tools.adminTools(), tools.seeingAsPlayer(), account.adminAccount()]).toEqual([false, true, true]);
+    expect([tools.adminTools(), tools.seeingAsPlayer(), tools.adminAccount()]).toEqual([false, true, true]);
     expect(switches.testSwitchesAllowed()).toBe(false);
     const p = account.account().profile!;
     expect("admin" in p || "autochessOpen" in p || "admin" in p.shop!).toBe(false);
     expect(account.account().profile).toBe(p);
-    account.showAdminTools(true);
+    tools.showAdminTools(true);
     expect(tools.adminTools()).toBe(true);
   });
 
@@ -94,14 +95,14 @@ describe("See the game as a player", () => {
 
   it("a player is one whatever the device keeps", async () => {
     for (const kept of [undefined, "0", "1"]) {
-      const { account, tools, switches } = await load(false, kept);
-      expect([tools.adminTools(), tools.seeingAsPlayer(), account.adminAccount(), switches.testSwitchesAllowed()], String(kept)).toEqual([false, false, false, false]);
+      const { tools, switches } = await load(false, kept);
+      expect([tools.adminTools(), tools.seeingAsPlayer(), tools.adminAccount(), switches.testSwitchesAllowed()], String(kept)).toEqual([false, false, false, false]);
     }
   });
 
   it("the admin's copies, and what isn't open to players yet, are gone; what the account owns stays", async () => {
-    const { tools } = await load(true);
-    const p = tools.playerView(profile(true));
+    const { view } = await load(true);
+    const p = view.playerView(profile(true));
     expect(p.shop!.owned).toEqual(["king-holy", "king-green"]);
     expect(p.shop!.equipped).toEqual({ king: "king-holy" });
     expect(p.shop!.board).toBeNull();
