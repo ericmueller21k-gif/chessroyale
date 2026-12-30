@@ -1737,7 +1737,8 @@ export function CrateOpening({
   const props = card && {
     ...{ item: card.got.item, etching: card.got.etching, noTrade: free || neverTrades(card.crate.id, card.got.item.def) },
     ...{ free, only, again: more, quiet, onAgain, onClose: onDone, onWear: seen },
-    pair: both ? { items: both.map((b) => b.got.item), at: on, onPick: (i: number) => setAt(i as 0 | 1) } : undefined,
+    // (A tap while the card is still forming takes the stage away with its timer: the card is up now, so it counts as shown. Dec 30.)
+    pair: both ? { items: both.map((b) => b.got.item), at: on, onPick: (i: number) => (setAt(i as 0 | 1), setShown(true)) } : undefined,
   };
   const details = props && <RevealDetails {...props} />;
   const one = strips?.one ?? decoys;
