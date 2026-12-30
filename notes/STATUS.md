@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 ~02:55Z. #1905 (expected number) OPEN: the tower's shop as a stand** (`claude/tower-shop-stand` c1fbd45a3, full run). Pictures checked at all 8 sizes; design approved by Eric (message 172). Merge on green, then tell him.
+
 - **Dec 30 ~02:50Z. Party lead fix ready:** `claude/party-tower` caae92c11 (20 s after a drop, 60 s after a game, 50 v 50 too; two tower faults fixed in 6e1adb41d). One reviewer for it and Squads' seats: brief `notes/briefs/party-lead-review.md`. Tower first into main, then Squads. The six party branches merge with the tower's without conflict (Squads + crowd too).
 
 - **Dec 30 ~02:47Z. #1904 OPEN: 1 v 1 clocks and coming back** (`claude/1v1-clocks` ac5b289d7, full run; reviewer session_01JuCWRs33E1UBAE2gZ1sfc8, brief `notes/briefs/1v1-clocks-review.md`). Merge only after the review. Conflicts to expect: `claude/1v1-feel` in `duel.ts` askDraw (keep `sendDraw(…)` and `link.ask()`), `claude/focus-mode` in `DuelVote.tsx` (`closedAt` goes with `winDelay`). After it: the same time fault in 50 v 50 (`net.ts`, ~31 places) and Squads (`squads.ts`, ~15), its own job.
