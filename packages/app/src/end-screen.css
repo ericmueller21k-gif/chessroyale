@@ -1382,7 +1382,7 @@
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-/* (A small window's strip: closer together, so a 16-letter name beside a flag is whole there; Dec 30.) */
+/* (A small window's strip: closer together, so a 16-letter name is whole there, but for a flag's in a long game; Dec 30.) */
 @container (max-width: 560px) {
   .dv-strip > .dv-steps {
     gap: 2px;

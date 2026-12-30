@@ -659,17 +659,21 @@ test("the line beside your clock is whole in every computer window, from the vot
   await Promise.all([whole(/^Your move$/, white), whole(/^Their move$/, black)]);
 });
 
-/** The end page has the moves' steps in your strip as well as the clock and the pieces (the review of Dec 30). */
-test("a computer's end page: 16-letter names beside a flag are whole in both strips in every computer window", async ({ browser }) => {
+/**
+ * The end page has the moves' steps in your strip as well as the clock and the pieces (the review of Dec 30), and its words are wider in a long
+ * game: the scene's 7 moves, then the finisher's 81. In the smallest window a 16-letter name beside a flag is cut in a long game.
+ */
+test("a computer's end page: 16-letter names are whole in both strips in every computer window, after a short game and a long one", async ({ browser }) => {
   test.skip(!isComputer(), "a computer only: a phone's end page has no strips");
   const p = await (await browser.newContext({ viewport: { width: 900, height: 700 } })).newPage();
   for (const [width, height] of [[900, 700], [1366, 768], [1920, 1080]] as const) {
     await p.setViewportSize({ width, height });
-    await p.goto("/?scene=duel-win&long&flag");
-    await expect(p.locator(".dv-strip .dv-name")).toHaveCount(2, { timeout: 30_000 });
-    await expect(p.locator(".dv-steps")).toBeVisible();
-    await p.evaluate(() => document.fonts.ready);
-    expect(await lettersSeen(p, ".dv-strip .dv-name"), `${width} × ${height}`).toEqual([16, 16]);
+    for (const [q, of] of [["&flag", 7], [width === 900 ? "&finisher&king=corner" : "&flag&finisher&king=corner", 81]] as const) {
+      await p.goto(`/?scene=duel-win&long${q}`);
+      await expect(p.locator(".dv-steps-text")).toContainText(`of ${of}`, { timeout: 30_000 });
+      await p.evaluate(() => document.fonts.ready);
+      expect(await lettersSeen(p, ".dv-strip .dv-name"), `${width} × ${height}, ${of} moves`).toEqual([16, 16]);
+    }
   }
 });
 
