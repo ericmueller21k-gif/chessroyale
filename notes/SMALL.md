@@ -17,3 +17,6 @@
 - **Token box lines are English only** in every language (`tokenGotLine`/`tokenSpendLine`, core boss-tokens.ts): put them through t() with five translations (found Dec 30, #gifts-5).
 - **Tower party, a friend's solo climb won while you were away (Dec 30):** back in the tower, the floor room shows a life spent, as your own account holds nothing of that climb to read the win from (`Town.tsx` `towerBackParty`, `mine: "none"`). The room would have to tell you how the floor ended.
 - Etchings: a 1 v 1 left without seeing its end page adds its counts to the next end page's "Item etchings" line (exact fix: the server answers per game, etching_games has its id). Dec 30, accepted.
+
+- (Dec 30) 50 v 50 party in line: friends get no sign for the first 20 s that the leader is away (in the party the seat greys at once).
+- (Dec 30) `e2e/crate-banner.spec.ts:219` (the bonus strip's flash) still uses widths 320 and 1280; nearest real sizes 360 and 1366.
