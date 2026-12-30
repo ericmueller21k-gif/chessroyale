@@ -19,6 +19,7 @@ import { questsForYou } from "../quests.ts";
 import { StreakBadge, yourStreak } from "./StreakTrack.tsx";
 import { QuestsDot } from "./QuestsOverlay.tsx";
 import { TROPHY_PATHS } from "../ladder.ts";
+import { useQuiet } from "../scoresheets/focus.ts";
 
 /** Where the computer's side menu can take you. */
 export interface FrontNav {
@@ -60,6 +61,14 @@ const crown = () => (
   </Icon>
 );
 
+/** Your profile's icon with no pawn (a game in Focus mode). */
+const person = () => (
+  <Icon>
+    <circle cx="12" cy="8" r="3.6" />
+    <path d="M5 20c0-3.9 3.1-6.5 7-6.5s7 2.6 7 6.5" />
+  </Icon>
+);
+
 function Item({ k, icon, on, tip, tour, title, disabled, locked, end, onClick }: { k: Key; icon: ComponentChildren; on?: boolean; tip?: boolean; tour?: string; title?: string; disabled?: boolean; locked?: boolean; end?: ComponentChildren; onClick: () => void }) {
   // (`locked`: a guest's, where sign-in is set up (Dec 2): greyed in place, its tap the sign-up prompt (App.tsx's nav), so not disabled.)
   const label = t(k);
@@ -81,6 +90,8 @@ export function SideMenu({ page, nav, game = false }: { page?: FrontPage; nav: F
   const tip = game;
   const questsOn = questsForYou();
   const guest = limitedGuest();
+  // (Focus mode, Dec 30: no pawn on the screen while you play, your own in the menu too.)
+  const quiet = useQuiet();
   return (
     <nav class="fd-side" aria-label={t("menu.label")}>
       <Logo onClick={nav.home} />
@@ -185,7 +196,7 @@ export function SideMenu({ page, nav, game = false }: { page?: FrontPage; nav: F
             </Icon>
           }
         />
-        <Item tip={tip} tour="profile" k="menu.profile" on={page === "profile"} onClick={nav.profile} icon={<DressedPawn size="ring" look={p?.locker?.look} ride own />} />
+        <Item tip={tip} tour="profile" k="menu.profile" on={page === "profile"} onClick={nav.profile} icon={quiet ? person() : <DressedPawn size="ring" look={p?.locker?.look} ride own />} />
       </div>
       <div class="fd-menu fd-menu-end">
         <Item tip={tip} tour="settings" k="menu.settings" on={page === "settings"} onClick={nav.settings} icon={<GearIcon />} />

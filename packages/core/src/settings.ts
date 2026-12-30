@@ -5184,6 +5184,8 @@ export const RANKED_1V1 = {
    */
   recordRetrySeconds: 60,
   recordRetryHours: 24,
+  /** A game played in Focus mode: its last position is held this long at most for the winner's champion, which only then loads (ms). */
+  focusEndWaitMs: 1_500,
   /** In the queue: after this long, PLAY's search says "Expanding the search…"; a town table's offers Keep waiting and Play a bot (unranked). */
   fewPlayersSeconds: 45,
   /** A search the server fails under (an update restarts it) asks again this many times in a row, 2 s apart, before it says there's no match. */

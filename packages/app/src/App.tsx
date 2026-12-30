@@ -46,6 +46,8 @@ import { maiaEarly } from "./boss-brain.ts";
 import { adminTools } from "./admin-tools.ts";
 import { difficultyElo, difficultyMaia } from "./boss-difficulty.ts";
 import { setLiveBusy, setLiveDoing, startLive } from "./live.ts";
+import { DuelScreen } from "./components/DuelScreen.tsx";
+import { focusFor } from "./scoresheets/focus.ts";
 import { inviteToast, onFriendsChange, setInviteHost } from "./friends.ts";
 import { busyChanged, holdTutorials, setBusy } from "./tutorial/open.ts";
 import { FriendsScreen } from "./screens/Friends.tsx";
@@ -108,7 +110,7 @@ import { partyMayMeet } from "./solo-party.ts";
 import { isPaused, pausedBosses } from "./status.ts";
 import { kingSay, type KingCue } from "./godKing.ts";
 import { championFile, useBattleChampion } from "./champion-load.ts";
-import { battleScreens, game, searchOnceDrawn } from "./lazy-game.ts";
+import { battleScreens, focusScreen, game, searchOnceDrawn } from "./lazy-game.ts";
 import { dropPlace, reloadOnTap, setPlace, setStart, takePlace } from "./stale.ts";
 
 // Off the first load (Nov 10, phone load: home starts fast), each its own chunk: a match's screens (preloaded when play is
@@ -134,7 +136,6 @@ const SquadsQueue = game.screen("SquadsQueue");
 const SquadsScreen = game.screen("SquadsScreen");
 // (A piece inside the match screen, so nothing shows until the chunk is here; in a match it always is.)
 const DashTap = game.screen("DashTap", null);
-const DuelFront = game.screen("DuelFront");
 const DuelWatch = game.screen("DuelWatch");
 /**
  * A computer's scoreboard beside the match (here, not with the match's screens: it waits for its words, i18n/). Drawn only in a window
@@ -2800,7 +2801,7 @@ export function App() {
   // solo's code and its opening library (Nov 10, phone load: none of it on home), so entering a match doesn't wait for them.
   /** The match's screens are in (or wouldn't load, which they say themselves). */
   const [screensIn, setScreensIn] = useState(!!game.loaded());
-  const playNear = !!match || !!inLine || raidOpen || !!squads || !!duelQueue || !!duel || !!awayMatch || !!awaySquads;
+  const playNear = !!match || !!inLine || raidOpen || !!squads || !!duelQueue || (!!duel && !focusFor(duel)) || !!awayMatch || !!awaySquads;
   useEffect(() => {
     if (!playNear) return;
     void enginePool().catch(() => {});
@@ -2808,6 +2809,9 @@ export function App() {
     void championFile.load();
     void solo.preload().then((m) => m?.loadOpenings().catch(() => {}));
   }, [playNear]);
+  // (A 1 v 1 in Focus mode opened in the middle needs none of that, only its own small screen; its end asks for what it needs.)
+  const focused = !playNear && !!duel;
+  useEffect(() => void (focused && focusScreen.preload().then(() => setScreensIn(true))), [focused]);
   const lineState = useRef(inLine);
   lineState.current = inLine;
   const inLineNow = (run: number) => run === lineRun.current && !!lineState.current;
@@ -3435,7 +3439,7 @@ export function App() {
     // (One component from the search to the result, so the stage stays mounted from the search to the versus moment.)
     return (
       <>
-        <DuelFront
+        <DuelScreen
           queue={duelQueue}
           session={duel}
           frame={(stage) => homeFrame(stage, undefined, false)}
@@ -3825,7 +3829,7 @@ export function App() {
         {/* A table's Ranked (Nov 27): the 1 v 1 search over the town, you seated under it; Cancel closes it, still seated. */}
         {townSearch && duelQueue && (
           <div class="dv-town-search" role="dialog" aria-label={t("queue.findingOpponent")}>
-            <DuelFront
+            <DuelScreen
               queue={duelQueue}
               session={null}
               frame={(stage) => <div class="dv-town-box">{stage}</div>}

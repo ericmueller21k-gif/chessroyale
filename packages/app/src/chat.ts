@@ -388,6 +388,11 @@ export class MatchChat {
     if (had !== this.onScreen.size > 0) this.host.emit();
   }
 
+  /** The lines so far count as read, though no panel showed them (a 1 v 1 played in Focus mode). */
+  allRead() {
+    this.markSeen();
+  }
+
   get visible() {
     return this.onScreen.size > 0;
   }

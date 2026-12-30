@@ -90,5 +90,8 @@
   "common.threat": "Угроза {n}",
   "common.yourProfile": "Твой профиль",
   "common.profileOf": "Профиль {name}",
-  "common.difficultyLabel": "Сложность"
+  "common.difficultyLabel": "Сложность",
+  "common.focusMode": "Фокус",
+  "common.focusWhat": "Что делает режим «Фокус»",
+  "common.focusAbout": "В партиях 1 v 1 видны только доска, имена и часы, а чат и уведомления выключены до конца партии."
 }

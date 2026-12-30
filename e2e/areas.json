@@ -760,6 +760,7 @@
         "packages/app/src/maia-gate.ts",
         "packages/app/src/boss-brain.ts",
         "packages/app/src/components/BrainLoading.tsx",
+        "packages/app/src/components/BrainLoadingCard.tsx",
         "packages/server/src/engine.ts",
         "packages/server/src/engine-calls.ts",
         "packages/server/src/judges.ts",
@@ -1080,7 +1081,7 @@
     },
     "scoresheets (Dec 17: etchings, the Forge's buy and use, a crate's etching, counting at a match's end; part 2's screens: the walrus's Forge, the item card's plate, the end page's line)": {
       "paths": ["packages/server/src/scoresheets.ts", "packages/server/src/scoresheets-store.ts", "packages/server/src/scoresheets-count.ts", "packages/chess/src/etch-moves.ts", "packages/app/src/scoresheets/**", "packages/app/src/characters/walrus.ts", "e2e/scoresheets.spec.ts"],
-      "specs": ["e2e/scoresheets.spec.ts", "e2e/trades.spec.ts", "e2e/shop.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/crowd.spec.ts", "e2e/squads.spec.ts", "e2e/xp.spec.ts"]
+      "specs": ["e2e/scoresheets.spec.ts", "e2e/focus-mode.spec.ts", "e2e/trades.spec.ts", "e2e/shop.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/crowd.spec.ts", "e2e/squads.spec.ts", "e2e/xp.spec.ts"]
     },
     "friends": {
       "paths": [
@@ -1221,6 +1222,15 @@
         "packages/app/src/ranked.ts",
         "packages/app/src/pgn-download.ts",
         "packages/app/src/screens/Duel.tsx",
+        "packages/app/src/screens/duel-game.tsx",
+        "packages/app/src/screens/DuelFocus.tsx",
+        "packages/app/src/screens/duel-focus.css",
+        "packages/app/src/components/DuelScreen.tsx",
+        "packages/app/src/components/FocusSwitch.tsx",
+        "packages/app/src/components/StageFrame.tsx",
+        "packages/app/src/components/VoteFrame.tsx",
+        "packages/app/src/components/Popups.tsx",
+        "e2e/focus-mode.spec.ts",
         "packages/app/src/components/SearchBar.tsx",
         "packages/app/src/search.ts",
         "packages/app/src/components/DuelRankPill.tsx",
@@ -1241,7 +1251,7 @@
         "packages/server/src/duel-room.ts",
         "packages/server/src/test-ladder.ts"
       ],
-      "specs": ["e2e/finisher-1v1.spec.ts", "e2e/board-tools.spec.ts", "e2e/desktop-board.spec.ts", "e2e/home-ranked.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/ranked-1v1-browse.spec.ts", "e2e/ranked-tiers.spec.ts", "e2e/town.spec.ts", "e2e/town-looks.spec.ts", "e2e/vote-hint.spec.ts", "e2e/search-home.spec.ts", "e2e/town-ranked.spec.ts", "e2e/tutorial-duel.spec.ts"]
+      "specs": ["e2e/focus-mode.spec.ts", "e2e/finisher-1v1.spec.ts", "e2e/board-tools.spec.ts", "e2e/desktop-board.spec.ts", "e2e/home-ranked.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/ranked-1v1-browse.spec.ts", "e2e/ranked-tiers.spec.ts", "e2e/town.spec.ts", "e2e/town-looks.spec.ts", "e2e/vote-hint.spec.ts", "e2e/search-home.spec.ts", "e2e/town-ranked.spec.ts", "e2e/tutorial-duel.spec.ts"]
     },
     "errors, reports, kill switches and capacity": {
       "paths": [
