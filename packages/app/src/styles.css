@@ -9245,10 +9245,10 @@ body:has(.gk-command) > .dk-plus {
   font-weight: 800;
   cursor: pointer;
 }
-/* (Four tabs on a phone: "Champions" fits its button at 360 px. A tablet across and a computer's smallest windows, beside the side panels, leave the shop a phone's column.) */
+/* (Four tabs on a phone: "Champions" and "Inventory" fit their buttons at 360 px. A tablet across and a computer's smallest windows, beside the side panels, leave the shop a phone's column.) */
 @media (max-width: 480px), (min-width: 1024px) and (max-width: 1239px) {
   .area-tabs {
-    grid-template-columns: 1fr 1fr 1.35fr 1fr;
+    grid-template-columns: 0.9fr 1fr 1.35fr 1.2fr;
   }
   .area-tabs button {
     padding-inline: 2px;

@@ -29,7 +29,7 @@ and `docs/history/`.
 | Chat: quick chat, lobby chat, global chat | [chat.md](chat.md) | `social` |
 | The soundtrack (/soundtrack): the songs as whole tracks to play and download, and who sees which | [soundtrack.md](soundtrack.md) | the director |
 | Languages: the strings, `t()`, the picker, and the rule that a translation may run longer but never grows a box | [languages.md](languages.md) | the director |
-| The shop, crates, the locker and the icon builder | [shop.md](shop.md) | `item-builder` |
+| The shop, crates, the inventory and the icon builder | [shop.md](shop.md) | `item-builder` |
 | Payments: buying coins (packs, purchases, earned-first spending, refunds; Stripe later) | [payments.md](payments.md) | the director |
 | Scoresheets: etchings on items, the Forge, counting at a match's end (part 1: no screens yet) | [scoresheets.md](scoresheets.md) | the director |
 | The engine and the judge (scoring, many judges, the engine server) | [engine.md](engine.md) | `engine` |

@@ -65,7 +65,7 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
     pick came within `FAIRPLAY.signals.premoveMs`, and fair play leaves only its time out of timing; any other is timed as
     before ([fairplay.md](fairplay.md)). 1 v 1 sends
     nothing new: no timing signal there, and its clock charges each move what the server measures (a premove: a round trip).
-- **Board colors** (the locker's Boards tab since Dec 19, Settings → Board before; docs/decisions/2026-10-18-board-colors.md,
+- **Board colors** (the inventory's Boards tab since Dec 19, Settings → Board before; docs/decisions/2026-10-18-board-colors.md,
   [2026-12-19-boards-in-the-locker.md](../decisions/2026-12-19-boards-in-the-locker.md)): Classic (the board as it always
   was), Green or Classic Gold (its name since Dec 12) for the dark squares, picked per device, one for White and one for Black
   (Dec 30, [2026-12-30-board-per-color.md](../decisions/2026-12-30-board-per-color.md); `brc.boardColors`, `brc.boardColorsBlack` when it differs; `boardPick(side)` in `prefs.ts`), never sent anywhere. A board keeper's board you bought and put on (the town shop, Dec 12: [shop.md](shop.md)), or a
@@ -211,7 +211,7 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
 | The pieces, and the base for anything drawn with them | `packages/app/src/board/pieces/` (files, license, sources), `board/pieces.css` |
 | How big each game screen makes it on a computer (by the window's height) | `packages/app/src/board-size.css` |
 | Its styles | `styles.css`, "The board" (after `.board-wrap`) |
-| Its colors (Classic, Green, Gold; bought and crate boards) and the locker's Boards tab | `styles.css`, "Board colors" (before `.hb-board`); `prefs.ts` (`boardColors`, `setBoardColors`, `applyBoardColors`); `screens/Crates.tsx` (`BoardsTab`); core `boards.ts` (`BOARD_SKINS`, `CRATE_BOARDS`, `boardVars`) |
+| Its colors (Classic, Green, Gold; bought and crate boards) and the inventory's Boards tab | `styles.css`, "Board colors" (before `.hb-board`); `prefs.ts` (`boardColors`, `setBoardColors`, `applyBoardColors`); `screens/Crates.tsx` (`BoardsTab`); core `boards.ts` (`BOARD_SKINS`, `CRATE_BOARDS`, `boardVars`) |
 | A turned board's squares and coordinates | `packages/app/src/board-view.ts` |
 | What overlays look up | `packages/app/src/board/dom.ts` |
 | Your arrows, squares and premoves: the logic | `board/logic.ts` ("Your own arrows and highlights", "Premoves"); kept by key in `board/yours.ts`; the switches in `prefs.ts` and `screens/Settings.tsx`; colors in `styles.css`, "Your arrows, highlights and premoves" |

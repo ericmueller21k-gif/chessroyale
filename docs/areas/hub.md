@@ -18,7 +18,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   [Decision](../decisions/2026-11-10-loading-bar.md); guard: `e2e/home-layout.spec.ts`, "the loading bar".
 - **The loading view (Eric, Dec 17, [decision](../decisions/2026-12-17-loading-view.md)):** a menu page whose content isn't here yet draws
   `components/PageLoading.tsx` where its content goes: the logo with "Loading…" under it, centered, on the page's own background, shown after
-  `FRONT_DOOR.loadingViewAfterMs` (200 ms). The head, Back, side menu and chat stay. Used by the Weekly Cup and Past winners, the shop and locker,
+  `FRONT_DOOR.loadingViewAfterMs` (200 ms). The head, Back, side menu and chat stay. Used by the Weekly Cup and Past winners, the shop and inventory,
   your profile, the ladder's list, Friends, the Handbook and Auto chess chunks, and Squads' waiting room. Not the town, its shops or a match.
   Scene `loading`; guard: `e2e/events.spec.ts`, "the loading view".
   The splash's logo is about half the window's width (Eric, Dec 2): `--splash-logo` in `index.html` (8.5vw, at most 18vh, at least 34 px),
@@ -279,7 +279,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     icon's box and take no room, so home is the same size and shape with or without them.
   - **Your ride on home** (Eric, Nov 1: he equipped Riding Chirp and "it doesn't show on the main page on desktop"): the big pawn on
     your card, your ring (a phone's top bar) and the side menu's Profile item ride the ride you wear
-    (`DressedPawn`'s `ride`, as the locker's preview and the profiles do; [2026-10-31-rides.md](../decisions/2026-10-31-rides.md)), its
+    (`DressedPawn`'s `ride`, as the inventory's preview and the profiles do; [2026-10-31-rides.md](../decisions/2026-10-31-rides.md)), its
     idle playing, fitted into the same box so nothing grows or moves; its hop (every 30 s) carries the pawn and its ride together.
     The same big pawn on a computer's queue screen rides too (it's the same card). Not your pawn in the queue's and Squads' small cards or a match's screens (still the pawn alone).
   - A screen that replaces home (a phone's queue, the Boss raid screen, home again) starts at its top. A match's Home
@@ -327,8 +327,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     901 px the pawn gives back what's missing (down to 120 px wide), read from `--app-h` (the tablet's media queries see 1025 px). A
     1024 to 1279 px window under 901 px tall fits the same way. [2026-12-18-tablet-across-home-fits.md](../decisions/2026-12-18-tablet-across-home-fits.md).
     Test: `test/tablet-across.test.ts`. [2026-12-08-tablet-across-laptop.md](../decisions/2026-12-08-tablet-across-laptop.md).
-  - **Computer** (1024 px+): a side menu (from the top: **Main menu**, Eric, Nov 22: it was Play, then briefly Home, which clashed with the results screen's Home button; Chess Town, Boss Battle, Play with friends, Ladder, Events (Dec 3: the Weekly Cup's page, [events.md](events.md)), Daily Quests, Shop & crates, Profile, and Settings at the bottom; in
-    Chess Town the middle five open over the town, and Events asks to leave it first: [town-square.md](town-square.md)), the play column in the center in the phone's order (Eric, Oct 18): the RANKED
+  - **Computer** (1024 px+): a side menu (from the top: **Main menu**, Eric, Nov 22: it was Play, then briefly Home, which clashed with the results screen's Home button; Chess Town, Boss Battle, Play with friends, Ladder, Events (Dec 3: the Weekly Cup's page, [events.md](events.md)), Daily Quests, Shop & crates, **Inventory** (Dec 30: the shop's page on its Inventory tab, lit there, Shop & crates on the other three; [decision](../decisions/2026-12-30-inventory.md)), Profile, and Settings at the bottom; its rows 40 px in a window up to 750 px high; in
+    Chess Town the middle six open over the town, and Events asks to leave it first: [town-square.md](town-square.md)), the play column in the center in the phone's order (Eric, Oct 18): the RANKED
     row, its panel, the line above PLAY and PLAY (Oct 28), then Chess Town's button (PLAY's size), then Other modes with Boss Battle, Auto chess and Events side by side (a little shorter) at the
     bottom; the right column (Nov 7, Eric's mockup; the same place on every framed page: a 62 px slot, TOWN and its tools in the
     town; FRIENDS ›; the live line; the global chat, [chat.md](chat.md)). The pawn hops on a computer too (Oct 24: the hop was phone-only). Nov 11: no pawn or chat button in the top area on a computer.
@@ -388,7 +388,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     card is one height in every mode, every list keeps its room, and a note is a toast over the page's bottom.
   - **Your own profile** (`screens/PlayerProfile.tsx`, from your own pawn; what a profile showed before the public one, Oct 28):
     your 1 v 1 rank's pill once you've played a ranked game (Oct 28: the rank shown everywhere), "Rating 1612" (the crowd
-    rating's number, no rank name) and "Top N%" (once `percentileMinPlayers` have ratings; up to `percentileKeepMs` old from `percentileKeepFrom` of them), your coins, Edit name & icon, locker,
+    rating's number, no rank name) and "Top N%" (once `percentileMinPlayers` have ratings; up to `percentileKeepMs` old from `percentileKeepFrom` of them), your coins, Edit name & icon, inventory,
     Friends, the rating chart, stats (Crowd, Boss raid), "Boss tiers beaten" (online raids only: a solo win is the browser's word),
     recent matches, what you wear, a "1 V 1" section (your rank, tier, division and RP, or "Placement N/5", and your record), Quick
     chat, Settings; **View public profile** at its top opens yours as others see it. A bot or someone with no account gets a card
@@ -597,7 +597,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   raid and a raid you make, resting bosses, the layout at 320-1280 px, the card turning; Boss alone's menu and
   `/bosses` fitting 1280×600 to 1920×1080 and phones at 320-390 px, its last row reachable; one number per boss, the
   stage's and the menu's and the battle's), `landing.spec.ts`, `home-layout.spec.ts`, `live-window.spec.ts`, `profile.spec.ts`, `public-profile.spec.ts` (the public profile on a phone and a computer at 1280 and 1440: every card, the 1v1 menu with the card the same height in every mode, the icon behind the pawn, the level line, nothing shifting while it loads, your own page greyed, Challenge, Add Friend, Block and Report),
-  `profile.spec.ts` also checks that home's pawn and your ring ride your ride in the same boxes (Nov 1), at every ride's 0.75 and as drawn too (`?rideScale=1`), and ("rides lazy", Nov 1) that while a ride's drawing (its own chunk) is held back home's pawn and ring, your profile's pawn and the locker's tile keep the same boxes, the pawn sitting where it will ride, the ride appearing under it; `crate-banner.spec.ts` also the crate pages' gambling warning (shop.md);
+  `profile.spec.ts` also checks that home's pawn and your ring ride your ride in the same boxes (Nov 1), at every ride's 0.75 and as drawn too (`?rideScale=1`), and ("rides lazy", Nov 1) that while a ride's drawing (its own chunk) is held back home's pawn and ring, your profile's pawn and the inventory's tile keep the same boxes, the pawn sitting where it will ride, the ride appearing under it; `crate-banner.spec.ts` also the crate pages' gambling warning (shop.md);
   unit: `packages/app/test/home-art.test.ts` (the 50/50 pick and `?town=`, the scene's whole-pixel layout at phone, computer and short-laptop sizes, the four drawings' frames, the clock's three skies and `?sky=`, and that each look keeps every pixel in its place; snow only in the SNOW window, in every look); `home-polish.spec.ts` also checks Chess Town's button under the three skies (the clock's edges, `?sky=`, nothing moving, no swap while you look; snow by date and `?snow=`);
   `install.spec.ts`, `crate-banner.spec.ts`, `friends.spec.ts` (two players: request, accept, online, the invites
   setting, an invite joined from its toast, a block; the friends page: search, profile, accept, "In Chess Town", phone and computer), `eval-bar.spec.ts` (never shown, testers

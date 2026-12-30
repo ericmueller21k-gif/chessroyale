@@ -2768,6 +2768,27 @@ test("the inventory's etching mark is clear of every word and number on its tile
     await ctx.close();
   };
   for (let i = 0; i < KEY_SIZES.length; i += 2) await Promise.all(KEY_SIZES.slice(i, i + 2).map(at));
+  // A trade's smaller cards, the mark put on every one of the trade scene's (its made-up trade has no etchings).
+  for (const size of KEY_SIZES) {
+    const p = await browser.newPage({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile });
+    await p.goto("/?scene=trade");
+    await expect(p.locator(".trade-cell .item-art svg").first()).toBeVisible();
+    await p.evaluate(() => document.fonts.ready);
+    const bad = await p.evaluate(() =>
+      [...document.querySelectorAll(".trade-cell .locker-item")].flatMap((tile) => {
+        const mark = Object.assign(document.createElement("span"), { className: "ss-corner" });
+        tile.append(mark);
+        const r = mark.getBoundingClientRect();
+        return [...tile.querySelectorAll("strong, [data-rows] > .small, .trade-held-line")].flatMap((e) => {
+          const range = document.createRange();
+          range.selectNodeContents(e);
+          return [...range.getClientRects()].some((q) => q.right > r.left && q.left < r.right && q.bottom > r.top + 1 && q.top < r.bottom - 1) ? [`${tile.getAttribute("aria-label")}: the mark covers "${e.textContent}"`] : [];
+        });
+      }),
+    );
+    expect(bad, `a trade, ${size.name}`).toEqual([]);
+    await p.close();
+  }
 });
 
 // (No service worker: page.route sees every save. The saves go with `keepalive`, and in a page the worker has taken, Chromium shows a

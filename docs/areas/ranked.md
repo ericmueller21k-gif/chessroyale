@@ -79,7 +79,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   for a bit. Back soon."; games already running finish.
 - **The queue** (`matchmaker.ts`'s duel mode, `queue.ts` `PAIR_BY_RATING`, core's `pairUp`): the Matchmaker object for
   `ranked1v1-default` (and a test's `?pool=`). The first ask reads the player on the server (`duelEntrant`: the
-  account's name through the name filter, the locker's look, the rank, the hidden rating) and makes a ticket; one ticket
+  account's name through the name filter, the inventory's look, the rank, the hidden rating) and makes a ticket; one ticket
   per account (a second tab or device is the same ticket, also while it's being seated, and an account never meets
   itself; Dec 3: while the account's last game is still open, a first ask is never put in line: since Dec 24 it's answered with that game,
   so PLAY on any device goes back into it, [matchmaking.md](matchmaking.md)). The app asks again at once with its ticket (each ask waits up to `CAPACITY.queue.holdMs`): `{ searching }`
@@ -127,7 +127,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     the whole of it goes, the pawns as big as with no puzzles in the game, a small "Show puzzles" over the row's right end; saved to the
     account (`users.puzzles_off`, `usePuzzles`) and nothing loads, in Auto chess too. (Where the page is short, the pawns give the board the
     room, Dec 22: `.dv-puzzling`.) A tap within `SEARCH_PUZZLES.hideTapMs` of the last change is ignored. At the
-    bottom one row: Back (home, still searching: below), Locker (your locker, still searching), Random boss fight (a solo boss battle
+    bottom one row: Back (home, still searching: below), Inventory (your inventory, still searching), Random boss fight (a solo boss battle
     against a random boss on this device, the search going on; not kept or recorded, and a found game ends it with the found sound; its
     result's Home is the stage again, Play again another), Cancel. At a town table the stage is the older one: Cancel, and at the widening
     the "Expanding the search" box (Keep waiting, or a bot). The search starts only once the stage can be drawn (the match's chunk
@@ -152,7 +152,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   every queue's since Nov 10: `search.ts`, `components/SearchBar.tsx`, styles `dq-`; home's rows: [hub.md](hub.md); why:
   [docs/decisions/2026-10-16-1v1-browse-while-queued.md](../decisions/2026-10-16-1v1-browse-while-queued.md),
   [2026-11-10-search-on-home.md](../decisions/2026-11-10-search-on-home.md)):
-  - **away from the stage:** Back (or Locker) in the search stage's row (or a computer's side menu) goes home and keeps the search
+  - **away from the stage:** Back (or Inventory) in the search stage's row (or a computer's side menu) goes home and keeps the search
     going: the queue is the app's (`DuelQueue` in App.tsx), not the screen's, so it keeps asking (and its ticket stays
     known) wherever you are. No confirm. Cancel on the stage still leaves the queue;
   - **home's rows** show it ("Searching · 1 v 1", "Ranked · near your level"; Cancel, Lobby (the stage), Start with bots

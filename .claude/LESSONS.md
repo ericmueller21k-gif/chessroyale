@@ -440,7 +440,7 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     the local server closed at 5 s idle came back ECONNRESET or "socket hang up" where a browser would send the request again. Since
     Dec 11 none reuses a connection (`playwright.config.ts` `noIdleReuse`), so no test retries one; a retry for it hid the cause.
   - Once the service worker has a page, `page.route` misses what the worker answers from its cache, and the app's `keepalive` saves
-    (the locker's, the results') unless the route was on before the worker took the page (Dec 11, shop.spec's locker tap). A test that
+    (the inventory's, the results') unless the route was on before the worker took the page (Dec 11, shop.spec's inventory tap). A test that
     routes either blocks the worker or adds its route before the page loads and keeps it. Since Dec 11 every test blocks it
     (`playwright.config.ts`); a test of the worker itself opts in with `test.use({ serviceWorkers: "allow" })` and routes the first way.
   - A pop-up with a step in the history (`BackStep`) closes on the player's tap, never on a server's answer: its `history.back()` cancels
