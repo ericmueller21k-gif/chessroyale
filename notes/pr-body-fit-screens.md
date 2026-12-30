@@ -19,6 +19,7 @@ Branch `claude/fit-screens`. Eric's rule of Dec 29 (only the real sizes are buil
 - A light window no longer goes dark for 0.1 to 0.3 s as it loads.
 - A browser that refuses the frame (a blocker, say) opens the game without one for that tab: right away where the browser says so, else by Try again.
 - The game's script failing in the frame shows one loading line, not two.
+- The board fills its box in a fitted window (it was up to 8 px short at the right and bottom): it's sized as at the real size, then scaled with the rest. Squares differ by about one screen pixel at some scales, with no lines between them. Pictures: `stills/fit-screens`, `board/`.
 - Our screenshot and measuring scripts use real sizes (1366 x 768 for 1280 x 800 and 1360 x 948).
 
 **Known limits**
@@ -26,7 +27,7 @@ Branch `claude/fit-screens`. Eric's rule of Dec 29 (only the real sizes are buil
 - An ordinary window dragged or zoomed past the limits is fitted when it next loads.
 - The champion's speech stays 9 px (7 px as shown at 1280 x 600): at 10, some lines need another row.
 
-**Changed checks (old → new):** none. New: `e2e/fit.spec.ts` (13 tests), `packages/app/test/fit-size.test.ts`. The e2e's build frames a window only where a test asks (`FIT_ASKED`), so every other spec runs as it did.
+**Changed checks (old → new):** none. New: `e2e/fit.spec.ts` (16 tests), `packages/app/test/fit-size.test.ts`. The e2e's build frames a window only where a test asks (`FIT_ASKED`), so every other spec runs as it did.
 
 Lane: full (`full-e2e`; it touches sign-in's and Checkout's ways out of the page). Pictures: branch `stills/fit-screens`, `stills/final/` for Eric. Decision note: `docs/decisions/2026-12-30-fit-screens.md`.
 
