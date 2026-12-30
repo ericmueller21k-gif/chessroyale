@@ -685,7 +685,7 @@ const ANIMS: Record<GodKingAnim | "cant", Anim> = {
   idle: like("idle", (_, i, k) => idleFrame(i, k), (i) => (i >= 9 && i <= 16 ? 2 : 1)),
   // She comes down as a falling star does, and lands with the planet alight.
   appear: like("appear", (_, i, k) => {
-    if (i === 0) return draw({ ...HIGH, y: k ? 9 : 4, eyes: "shut", mouth: "smile", blow: k ? [4, 20] : [8, 36], flare: k ? 6 : 1, mood: "shell" }, burst([30, 46], 8, 30, k * 0.4, 1));
+    if (i === 0) return draw({ ...HIGH, y: k ? 9 : 4, down: k ? 16 : 21, eyes: "shut", mouth: "smile", blow: k ? [4, 20] : [8, 36], flare: k ? 6 : 1, mood: "shell" }, burst([30, 46], 8, 30, k * 0.4, 1));
     if (i === 1) return draw({ ...STAND, y: 4, mood: "think", blow: [2, 10], flare: 4 }, burst([30, 44], 8, 34, 0.7, 1));
     return draw({ ...STAND, y: 1, mood: "think", mouth: "grin", blow: [1, 3], flare: 1 }, burst([30, 42], 8, 36, 0.95, 1));
   }, (i) => (i ? 1 : 2)),
@@ -753,8 +753,8 @@ export const STARGAZER: Character = {
   anims: ANIMS,
 };
 
-/** Where the planet is, from the top left of her square, in squares: thrown out, and held high (KING_TIP). */
+/** Where her light leaves from, from the top left of her square, in squares: the planet thrown out, and the top of it raised (KING_TIP). */
 const inSquares = ([x, y]: Pt): Pt => [x / SIZE, y / SIZE];
-export const STARGAZER_TIP = { point: inSquares(planetOf(POINT)), raised: inSquares(planetOf(HIGH)) };
+export const STARGAZER_TIP = { point: inSquares(planetOf(POINT)), raised: inSquares([planetOf(HIGH)[0] - 2, planetOf(HIGH)[1] - 7]) };
 /** The part of her her banners show: the planet beside her face. */
 export const STARGAZER_PORTRAIT = { x: OX - 5, y: OY - 5, w: 50, h: 37 } as const;
