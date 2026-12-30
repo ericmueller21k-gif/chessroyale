@@ -32,18 +32,6 @@ export const isTokenBoss = (id: unknown): id is string => typeof id === "string"
 /** The name on a boss's token: "Babur" ("Babur token"); a few say a shorter name than the boss's own (BOSS_TOKENS.shortNames). */
 export const tokenBossName = (id: string): string => BOSS_TOKENS.shortNames[id] ?? bossDef(id)?.name ?? id;
 
-/** The result screen's box: "You got a Babur token!", "You got an Alfil token!". */
-export function tokenGotLine(id: string): string {
-  const n = tokenBossName(id);
-  return `You got ${/^[aeiou]/i.test(n) ? "an" : "a"} ${n} token!`;
-}
-
-/** What to do with it, said after that line. Null for a boss whose shop sells no crate yet (Sawyer, Chub & Chirp, Moo & Moon). */
-export function tokenSpendLine(id: string): string | null {
-  const n = tokenBossName(id);
-  return bossCrateOf(id) ? `Spend it at ${n}${n.endsWith("s") ? "'" : "'s"} shop in Chess Town.` : null;
-}
-
 /** The claw machine's rule (CLAW): a roll (0 to 1, the server's) under CLAW.winChance wins that boss's crate. */
 export const clawWins = (roll: number): boolean => roll < CLAW.winChance;
 

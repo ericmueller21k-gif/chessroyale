@@ -276,5 +276,9 @@
   "results.partThird": "3rd-4th place",
   "results.partFifth": "5th-8th place",
   "results.partSoloLimit": "Daily solo limit",
-  "results.partQuest": "Quest"
+  "results.partQuest": "Quest",
+  "results.gotToken": "You got a {boss} token!",
+  "results.gotAnToken": "You got an {boss} token!",
+  "results.spendToken": "Spend it at {boss}'s shop in Chess Town.",
+  "results.spendTokenS": "Spend it at {boss}' shop in Chess Town."
 }
