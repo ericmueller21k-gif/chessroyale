@@ -6,7 +6,7 @@ From the Hidden Boss's party test. The Battle Tower's party floor and Boss Battl
 - **Kick:** on a small phone and a tablet, a party of four's Kick buttons were off the bottom of the screen, so nobody could be kicked. Kick now takes the "…"'s place over the teammate (a small phone's Boss Battle party: the row under your pawn).
 - **"…" and check marks** are above the hats. They lay on them.
 - **A party of four on a computer:** the team's rows are taller and the Moves list is shorter to make room. The God King's words are in a narrower box over his head.
-- **Every figure keeps its size:** your pawn, the God King, the teammates and the boss are as they were at all 8 sizes. The table is in the decision note.
+- **Every figure keeps its size:** your pawn, the God King, the teammates and the boss are as they were at all 8 sizes. The table is in `docs/areas/bosses.md`.
 - **A boss battle's result** with two or more real people says nothing of ranking. It said "fewer than 2 real players".
 - **After the Hidden Boss's fight** the one button is "Back to town". "Play again" went to the same place.
 
