@@ -1,5 +1,5 @@
 import { handbookPathOf } from "./handbook/route.ts";
-import type { ProfileTarget } from "./profile-nav.ts";
+import { openProfile, type ProfileTarget } from "./profile-nav.ts";
 
 /**
  * One history step per front-door page (Dec 3; docs/decisions/2026-12-03-history-steps.md). Every page (Settings, the shop, Friends,
@@ -197,6 +197,19 @@ export function pageBack(close: () => void): void {
     return;
   }
   close();
+}
+
+/**
+ * From your own page to your public one, or the other way (Eric, Dec 30). When that page is the one just before, it's a step back, so your
+ * two pages never pile up and Back never goes back and forth between them; else a page of its own on top.
+ */
+export function turnProfile(to: ProfileTarget): void {
+  const under = stepState()?.under;
+  const was = under?.page === "profile" ? under.target : null;
+  // (Your public page by its address carries your id alone.)
+  const same = was && (to.public ? !!was.public || (!was.you && was.uid === to.uid) : !!was.you && !was.public);
+  if (same) pageBack(() => openProfile(to));
+  else openProfile(to);
 }
 
 /** The page under this step (the Handbook's "Back to Settings" reads it). */

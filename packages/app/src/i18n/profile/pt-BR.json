@@ -102,6 +102,8 @@
   "profile.iconSaved": "Ícone salvo.",
   "profile.settings": "Ajustes",
   "profile.viewPublic": "Ver perfil público",
+  "profile.viewingPublic": "Vendo seu perfil público",
+  "profile.viewPrivate": "Ver perfil privado",
   "profile.bot": "Bot",
   "profile.guest": "Convidado",
   "profile.botAbout": "Bots ocupam as vagas livres de uma partida. Eles não têm perfil.",

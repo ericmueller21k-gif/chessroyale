@@ -102,6 +102,8 @@
   "profile.iconSaved": "Значок сохранён.",
   "profile.settings": "Настройки",
   "profile.viewPublic": "Как видят другие",
+  "profile.viewingPublic": "Публичный профиль",
+  "profile.viewPrivate": "Личный профиль",
   "profile.bot": "Бот",
   "profile.guest": "Гость",
   "profile.botAbout": "Боты занимают пустые места в матче. Профиля у них нет.",

@@ -102,6 +102,8 @@
   "profile.iconSaved": "Icon gespeichert.",
   "profile.settings": "Optionen",
   "profile.viewPublic": "Öffentliches Profil",
+  "profile.viewingPublic": "Dein öffentliches Profil",
+  "profile.viewPrivate": "Privates Profil",
   "profile.bot": "Bot",
   "profile.guest": "Gast",
   "profile.botAbout": "Bots füllen die freien Plätze in einem Match. Sie haben kein Profil.",

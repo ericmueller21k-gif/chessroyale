@@ -13134,6 +13134,7 @@ button.fd-logo {
   transition: transform 120ms ease;
 }
 .fd-hero-iconbtn,
+.fd-hero-rankbtn,
 .fd-hero-namebtn {
   appearance: none;
   margin: 0;
@@ -13162,20 +13163,33 @@ button.fd-logo {
   padding: 0;
   border-radius: 6px;
 }
+/* (Your rank, Eric, Dec 30: a tap opens the ranks. Its box reaches a little into the name's line and half of the way to "View profile"'s
+   words; that one's starts there and reaches down. The lines themselves stay where they were.) */
+.fd-hero-rankbtn {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  margin: -7px 0 -3px;
+  padding: 7px 0 3px;
+  border-radius: 6px;
+}
 .fd-hero-iconbtn:active,
+.fd-hero-rankbtn:active,
 .fd-hero-namebtn:active,
 .fd-pawn.fd-tap:active {
   transform: scale(0.97);
 }
 .fd-hero-iconbtn:focus-visible,
+.fd-hero-rankbtn:focus-visible,
 .fd-hero-namebtn:focus-visible,
 .fd-pawn.fd-tap:focus-visible {
   outline: 2px solid var(--fd-gold, #f5c542);
   outline-offset: 2px;
 }
 /*
- * "View profile" (Eric, Dec 24): right under your rank and lined up with it. Its 44 px tap box reaches past its 22 px line on both
- * sides, so your tag grows by the line alone. Blue, a chevron, and a light sweep every 6 s (none under reduced motion).
+ * "View profile" (Eric, Dec 24): right under your rank and lined up with it. Its 44 px tap box starts where your rank's ends and reaches
+ * down past its 22 px line (Dec 30), so your tag grows by the line alone. Blue, a chevron, and a light sweep every 6 s (none under reduced motion).
  */
 .fd-hero-profile {
   position: relative;
@@ -13183,9 +13197,10 @@ button.fd-logo {
   display: flex;
   align-items: center;
   gap: 2px;
+  box-sizing: border-box;
   min-height: 44px;
-  margin: -9px 0 -13px -4px;
-  padding: 0 4px;
+  margin: 3px 0 -25px -4px;
+  padding: 0 4px 24px;
   border: 0;
   border-radius: 8px;
   background: none;
@@ -13754,7 +13769,8 @@ button.fd-logo {
     }
     .fd-hero-profile {
       font-size: 13px;
-      margin-block: -12px -16px;
+      margin-block: 2px -30px;
+      padding-bottom: 28px;
     }
   }
 }
@@ -16638,6 +16654,29 @@ a.fd-row-link {
   font-size: 14px;
 }
 /* Their 1 v 1 rank in the profile card's pills: the 1 v 1 pill's colors at the card's pill size. */
+/* (Your own rank on your profile: a tap opens the ranks, Dec 30. The pill as it was; its tap box reaches past it.) */
+.fp-rank-tap {
+  position: relative;
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.fp-rank-tap::after {
+  content: "";
+  position: absolute;
+  inset: -8px -4px;
+}
+.fp-rank-tap:focus-visible {
+  outline: 2px solid var(--fd-gold);
+  outline-offset: 2px;
+}
 .fd-pills .dv-rank.fd-card-rank {
   padding: 5px 12px;
   font-size: 14px;

@@ -30,7 +30,7 @@ import { QueueLine, QueueScreen } from "./screens/Queue.tsx";
 import { PlayerProfileScreen } from "./screens/PlayerProfile.tsx";
 import { showBanNotice } from "./components/FairPlay.tsx";
 import { closeProfile, openProfile, profileBack, profileTarget, useProfileTarget, type ProfileTarget } from "./profile-nav.ts";
-import { appDrawn, onAutoChess, pageBack, screenStep, stepTaken, syncStep, viewId, viewOfAddress, viewOfStep, viewUnder, type FrontView } from "./front-steps.ts";
+import { appDrawn, onAutoChess, pageBack, screenStep, stepTaken, syncStep, turnProfile, viewId, viewOfAddress, viewOfStep, viewUnder, type FrontView } from "./front-steps.ts";
 import { ShopScreen } from "./screens/Shop.tsx";
 import { PageLayer, layerTakesPop } from "./components/PageLayer.tsx";
 import { closeOnTop } from "./back-steps.ts";
@@ -3686,7 +3686,8 @@ export function App() {
   const townLayerNode = (l: NonNullable<typeof townLayer>) => {
     const label = t(({ friends: "home.playWithFriends", quests: "menu.quests", shop: "menu.shop", profile: "menu.profile", ladder: "menu.ladder" } as const)[l.page]);
     const page = profileOpen ? (
-      <PlayerProfileScreen target={profileOpen} onBack={profileBack} />
+      // (Your public page over your own, the layer's: "View private profile" is that one again.)
+      <PlayerProfileScreen target={profileOpen} onBack={profileBack} onTurn={(to) => (l.page === "profile" && !to.public ? profileBack() : openProfile(to))} />
     ) : l.page === "shop" ? (
       <ShopScreen initial={l.tab === "shop" ? undefined : l.tab} onTab={(tab) => setTownLayer((now) => (now?.page === "shop" ? { ...now, tab } : now))} onBack={closeTownLayer} onHandbook={townNav.handbook} />
     ) : l.page === "profile" ? (
@@ -4531,6 +4532,7 @@ function ProfilePage({
     <PlayerProfileScreen
       target={target}
       onBack={() => pageBack(profileBack)}
+      onTurn={turnProfile}
       onLocker={onLocker}
       onSettings={onSettings}
       onShop={onShop}

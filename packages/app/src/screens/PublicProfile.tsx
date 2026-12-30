@@ -12,6 +12,7 @@ import { useRedrawOn } from "../hooks.ts";
 import { ItemArt } from "../components/Items.tsx";
 import { Recent, RecluseForms, ReportSheet, TowerBests, WearingRows } from "../components/ProfileParts.tsx";
 import { RankEmblem } from "../components/RankEmblem.tsx";
+import { RankTap } from "../components/DuelRankPill.tsx";
 import { Sheet } from "../components/Sheet.tsx";
 import { SELECT_TINT } from "../characters/boss-select.ts";
 import { account, failureOf, fetchProfile, onAccountChange, type AccountFailure, type PublicProfile } from "../account.ts";
@@ -52,7 +53,7 @@ const TradeLayer = trades.screen("TradeLayer", "over");
 /**
  * The public profile (docs/decisions/2026-10-28-public-profile.md; Eric's mockup, Oct 28): the one page everyone has, the same
  * for every viewer. A tap on another player's name or face opens it; yours opens it from "View public profile" at the top of
- * your own profile, with Challenge, Add Friend and ••• greyed. Nothing private is ever on it: no email, sign-in method, age,
+ * your own profile, with Challenge and Add Friend greyed and, in •••'s place, a tab that says so and the way to your own page (Dec 30). Nothing private is ever on it: no email, sign-in method, age,
  * the hidden 1 v 1 rating or fair-play details. Classes start with `pp-`.
  *
  * Nothing hidden, nothing shifts (docs/rules/eric.md): the page takes the same room while it loads (the same markup, its
@@ -301,6 +302,8 @@ function RankedCard({ p, own, loading, wide }: { p: PublicProfile | null; own: b
       <div class="pp-body">
         <div class={`pp-layer pp-one${shown ? "" : " off"}`} data-mode={mode} aria-hidden={shown ? undefined : "true"}>
           <div class="pp-rk-main">
+            {/* (Your own rank opens the ranks: a clear button over the emblem and its words, so nothing about them changes.) */}
+            {own && shown && !loading && <RankTap rank={rank} mode={mode === "1v1" ? null : mode === "50v50" ? "crowd" : "squads"} shown={title} class="pp-rk-tap" />}
             {/* (The emblem's art in whole steps of its 48 px: 96 on a phone, 144 on a computer; the card's CSS shows it at the mockup's size.) */}
             <span class="pp-emblem">{loading ? null : state === "ranked" ? <RankEmblem rank={rank} scale={wide ? 3 : 2} /> : <PlainBadge text={state === "placement" ? `${rank.placement!.played}/${rank.placement!.of}` : "?"} />}</span>
             <div class="pp-rk-words">
@@ -518,11 +521,13 @@ function CosmeticsCard({ p, loading, onAll }: { p: PublicProfile | null; loading
 /** The page is two columns from this wide (its own width, so it holds in the computer's frame and not in a narrower one). */
 const WIDE_FROM = 744;
 
-export function PublicProfileScreen({ target, onBack, match }: { target: ProfileTarget; onBack: () => void; /** Opened during an online match: its lobby's code (a report made here is about this match). */ match?: string }) {
+export function PublicProfileScreen({ target, onBack, onPrivate, match }: { target: ProfileTarget; onBack: () => void; /** Yours: to your own page. */ onPrivate: () => void; /** Opened during an online match: its lobby's code (a report made here is about this match). */ match?: string }) {
   useRedrawOn(onAccountChange);
   const { profile: me } = account();
   const uid = target.uid ?? (target.you ? me?.user.id : undefined);
   const own = !!me && uid === me.user.id;
+  // (Yours from the first draw, before your account has loaded.)
+  const yours = own || !!target.you;
   const [fetched, setFetched] = useState<PublicProfile | null>(null);
   const [error, setError] = useState<{ why: AccountFailure; none?: string } | null>(null);
   const [asks, setAsks] = useState(0);
@@ -605,7 +610,7 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
       <header class="fd-page-head pp-head">
         <BackButton onClick={onBack} />
         <h1 class="pp-title">{t("profile.title")}</h1>
-        <Menu label={t("profile.more")} triggerClass="fd-icon-btn pp-dots" trigger={<Dots />} align="right" disabled={idle}>
+        {yours ? <span class="fd-head-spacer" /> : <Menu label={t("profile.more")} triggerClass="fd-icon-btn pp-dots" trigger={<Dots />} align="right" disabled={idle}>
           {(close) => (
             <>
               <button
@@ -639,10 +644,20 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
               </button>
             </>
           )}
-        </Menu>
+        </Menu>}
       </header>
 
       <section class="pp-card" aria-label={t("common.player")}>
+        {/* (Yours alone, Eric, Dec 30: a folder's tab out of the card's top right corner, over the page's flow, so everything else is where
+            everyone sees it. A phone has no card there: the tab comes in from the screen's edge.) */}
+        {yours && (
+          <div class="pp-yours">
+            <span class="pp-yours-tab">{t("profile.viewingPublic")}</span>
+            <button type="button" class="pp-yours-link" onClick={onPrivate}>
+              <span>{t("profile.viewPrivate")}</span>
+            </button>
+          </div>
+        )}
         <Picture p={p} loading={loading} />
         <h2 class={`pp-name${sk}`}>{name || t("profile.loadingName")}</h2>
         <div class="pp-seen">
