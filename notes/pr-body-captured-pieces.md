@@ -8,7 +8,8 @@ Every 1 v 1 shows the pieces each player has taken, beside their clock, and ever
 - The 1 v 1 tutorial points at the pieces after your first capture. Its match has a new capture, 3… d5 4. Bxd5.
 - Looking back shows the pieces taken by then. The list stays where you scrolled when a move comes. A watched game's lower strip sits as close to the board as the upper one.
 - A scoresheet's pop never covers a name or the clock. It lies over pieces only with no other room.
-- A 16-letter name beside a flag can end in "…" at 360 px with all 15 pieces taken, and on the end page at 900 × 700 after a long game.
+- A 16-letter name beside a flag can end in "…" at 360 px with all 15 pieces taken.
+- The 1 v 1 end page's steps say "81 of 81 · 41. Qg7#", without "Move". The clock, the arrows and the name stay put as you step.
 
 **Protocol (full lane):** two optional fields, `DuelView.times` and a move's `took`. An older app or server ignores them.
 
@@ -18,13 +19,14 @@ Every 1 v 1 shows the pieces each player has taken, beside their clock, and ever
 - `ranked-1v1`, Rapid: 16-letter names whole at 390 × 664 and 360 × 640 → never under 11 px, at least 12 and 8 letters. One size from the vote to 9:59, as before.
 - `focus-mode`, a real game: Focus mode's board, strips and draw button in the normal screen's places → the same board and strips on a computer, a bigger board on a phone.
 - `focus-mode`, whose turn it is: read from the "Your move" line → from the running clock (the line is gone). Its phone steps back with the arrow keys, as it has no Previous and Next buttons.
+- `ranked-tiers`, a phone's end page: the steps' text "Move 2 of 2 · 1… e5" → "2 of 2 · 1… e5", with the old words in its label.
 - `tutorial-duel` (unit and e2e): the match's moves and steps → with the new capture and its step.
 
-**New checks:** the pieces taken from the moves; each piece's and medal's drawing against the real pictures; even gaps; nothing moves in Focus mode through a move, an offer and a lost connection; the distances read off the drawn pixels at all 8 key sizes, both screens and a watched game; the pop clear of the name and clock; the draw offer in 6 languages; looking back while moves come; the end page's names.
+**New checks:** the pieces taken from the moves; each piece's and medal's drawing against the real pictures; even gaps; nothing moves in Focus mode through a move, an offer and a lost connection; the distances read off the drawn pixels at all 8 key sizes, both screens and a watched game; the pop clear of the name and clock; the draw offer in 6 languages; looking back while moves come; the end page's names whole, and nothing beside the steps moving, through every step of games of 81 and 119 moves.
 
-**Results (`801fcdf66`):** typecheck clean; app and 1 v 1 rules unit tests 5,435 passed, 4 skipped; server and core 4,715 passed; the 1 v 1 e2e specs on phone and desktop 110 passed, 29 skipped. The whole suite hasn't run: this touches shared files, so the PR runs it.
+**Results:** on `a9e994b89`, typecheck clean; app and 1 v 1 rules unit tests 5,435 passed, 4 skipped; `ranked-1v1`, `ranked-tiers` and `finisher-1v1` on phone and desktop 55 passed, 6 skipped. On `15a4cf8f8`, server and core 4,715 passed, and `focus-mode`. On `801fcdf66`, `tutorial-duel`, `scoresheets`, `town-ranked` and `desktop-board`. The whole suite hasn't run: this touches shared files, so the PR runs it.
 
-Stills: branch `stills/captured-pieces`, commit 0d7a6a6b4.
+Stills: branch `stills/captured-pieces`, commit 7b62c9b10.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
