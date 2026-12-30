@@ -1824,9 +1824,9 @@ export async function savePassword(password: string, now: string | null): Promis
 /** A new account's username, picked before it goes in (screens/PickName.tsx). */
 export const pickName = async (name: string): Promise<void> => set({ profile: await api<Profile>("/api/me/name", { method: "POST", body: JSON.stringify({ name }) }) });
 
-/** What this device leaves before its account goes, signed out or deleted (squads.ts: its parties). */
+/** What this device leaves before its account goes, signed out or deleted: its parties (squads.ts) and the game it's in or waits for (App.tsx). */
 const leavings = new Set<() => void>();
-export const beforeSignOut = (fn: () => void): void => void leavings.add(fn);
+export const beforeSignOut = (fn: () => void): (() => void) => (leavings.add(fn), () => void leavings.delete(fn));
 const leaveAll = (): void => leavings.forEach((fn) => fn());
 
 export async function signOut(everywhere = false): Promise<void> {

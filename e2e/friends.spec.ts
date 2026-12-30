@@ -715,6 +715,39 @@ test("50 v 50 Party (Dec 30): with your connection down the screen says so and F
   expectSameBoxes(await at(), before, "nothing moves");
 });
 
+test("50 v 50 Party: Leave while the party you were in is still connecting goes home, and makes no new party (Dec 30)", async ({ browser }) => {
+  const { page } = await player(browser, "Ann Waits");
+  let silent = false;
+  await page.routeWebSocket(/\/api\/crowd\/party\/[A-Z2-9]{5}\/ws/, (ws) => {
+    if (silent) return;
+    const server = ws.connectToServer();
+    ws.onMessage((m) => server.send(m));
+    server.onMessage((m) => ws.send(m));
+  });
+  const made: string[] = [];
+  page.on("request", (r) => r.method() === "POST" && /\/api\/crowd\/party/.test(r.url()) && made.push(r.url()));
+  const party = async () => {
+    await pickMode(page, "50 v 50");
+    await page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Party/ }).click();
+    await page.getByRole("button", { name: "PLAY", exact: true }).click();
+  };
+  await party();
+  await expect(page.getByRole("button", { name: "Find match" })).toBeEnabled();
+  expect(made).toHaveLength(1);
+  // (Home with the party remembered, as after its match; its server says nothing from here.)
+  await page.evaluate(() => localStorage.removeItem("brc.crowdparty.screen"));
+  silent = true;
+  await page.goto("/?nolanding");
+  await party();
+  await expect(page.locator(".fd-queue-line")).toHaveText("Connecting…", { timeout: 10_000 });
+  await page.locator(".fd-party-leave").click();
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await page.waitForTimeout(1_500);
+  expect(made, "no new party").toHaveLength(1);
+  await expect(page.locator(".fd-party-leave")).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("brc.crowdparty.current"))).toBeNull();
+});
+
 test("50 v 50's cut: your party's friends have the queue's dashed ring on their seats, inside them; you keep yours (Dec 30)", async ({ page }) => {
   await page.goto("/?scene=crowd-cut");
   const rings = page.locator(".crowd-cut .grid-pawn.friend");

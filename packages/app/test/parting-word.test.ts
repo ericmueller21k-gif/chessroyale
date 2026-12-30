@@ -399,6 +399,15 @@ describe("a 50 v 50 party on this device (Dec 30)", () => {
     }
   });
 
+  it("the town's Join on a tower party that never answers says it couldn't be reached, and is out of it (Dec 30)", async () => {
+    const { joinTowerPartyAnswer, towerParty } = await import("../src/tower-party.ts");
+    const { t } = await import("../src/i18n/index.ts");
+    const said = joinTowerPartyAnswer("TWRBB", 5_000);
+    await vi.advanceTimersByTimeAsync(5_100);
+    expect(await said).toBe(t("tower.partyNoReach"));
+    expect(towerParty()).toBeNull();
+  });
+
   it("left: it's forgotten, and the server's word still on its way doesn't bring it back", async () => {
     const { p, ws, PartyClient } = await join();
     p.leave();

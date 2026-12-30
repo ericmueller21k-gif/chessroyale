@@ -39,7 +39,7 @@ import { useTrialOver } from "./trial.ts";
 import { PickName } from "./screens/PickName.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { noteGameFinished } from "./first-games.ts";
-import { postFor, KEPT_ELSEWHERE, KEPT_ENDED, KEPT_NOT_LOADED, account, askForEmailCode, askWhose, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, needsEmailForRanked, offerKeptSolo, playerName, recordSoloResult, refreshProfile, reofferKeptSolo, setTestXp, showClosed, takeKeptSolo } from "./account.ts";
+import { beforeSignOut, postFor, KEPT_ELSEWHERE, KEPT_ENDED, KEPT_NOT_LOADED, account, askForEmailCode, askWhose, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, needsEmailForRanked, offerKeptSolo, playerName, recordSoloResult, refreshProfile, reofferKeptSolo, setTestXp, showClosed, takeKeptSolo } from "./account.ts";
 import { SoloKeep, clearKeptSolo, forfeitAsk, keptSoloFor, noteResuming, onKeptAnswers, takeCarriedResume, type KeptFight, type KeptSolo } from "./solo-kept.ts";
 import { duelExit, leavesNote, modeLeavesNote } from "./ranked.ts";
 import { maiaEarly } from "./boss-brain.ts";
@@ -1986,7 +1986,7 @@ export function App() {
   /**
    * 50 v 50's party: into it (`code`), its screen up. Placed (the leader's Find match found a lobby): everyone joins that lobby with
    * the party's pass, the party's socket still open (the leader's Cancel brings them back). `inside`: told once whether you got in
-   * (false: turned away, or the party is gone). `quiet`: a refusal shows no note (home's Party, trying your party again). `made`: you just made it.
+   * (false: turned away, or the party is gone; left by you while it connected isn't: no new party is made of that). `quiet`: a refusal shows no note (home's Party, trying your party again). `made`: you just made it.
    */
   const joinCrowdParty = async (code: string, inside?: (ok: boolean) => void, quiet = false, made = false): Promise<void> => {
     const open = await partyStatus(code, "crowd");
@@ -2001,7 +2001,7 @@ export function App() {
       const off = p.subscribe(() => {
         if (!p.memberId && !p.done) return;
         off();
-        inside(!!p.memberId);
+        inside(!!p.memberId || p.left);
       });
     }
     setCrowdParty((old) => {
@@ -2061,9 +2061,7 @@ export function App() {
     const inLobby = match instanceof NetMatch && !!match.partyPass && match.partyPass === crowdPass.current;
     if (crowdParty.done) {
       markCrowdPartyScreen(null);
-      // (Signed out with it searching: out of the lobby it was in too, as Leave does.)
-      if (crowdParty.left && inLobby && (match.phase.kind === "lobby" || match.phase.kind === "loading")) leave();
-      else if (crowdParty === crowdHeld.current && inLobby && inQueue(match)) return;
+      if (crowdParty === crowdHeld.current && inLobby && inQueue(match)) return;
       if (crowdParty.error && crowdParty !== quietParty.current) setError(crowdParty.error);
       setCrowdParty(null);
       return;
@@ -2081,6 +2079,16 @@ export function App() {
       markCrowdPartyScreen(null);
     }
   });
+  // Signing out (or deleting the account) leaves the online game this page is in, or waits for, as Leave does: a 50 v 50's or Squads' lobby
+  // (a party's, whose own connection has closed by then, and one stepped out of), a raid's, a tower floor's. Its seat held on, the
+  // signed-out page was taken into the match as it filled (Dec 30).
+  const signingOut = useRef(() => {});
+  signingOut.current = () => {
+    if (awayMatch || awaySquads) cancelAwayLobby();
+    if (match instanceof NetMatch && match.phase.kind !== "results") leave();
+    if (squads) leaveSquads();
+  };
+  useEffect(() => beforeSignOut(() => signingOut.current()), []);
   // (A Squads party left by signing out: its card goes with it.)
   useEffect(() => {
     if (!party?.left) return;

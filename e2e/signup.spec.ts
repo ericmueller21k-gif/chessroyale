@@ -620,3 +620,31 @@ test("signing out with your 50 v 50 party up, searching or not, leaves it first:
   }
   await page.context().close();
 });
+
+test("signing out while your Squads party's lobby waits leaves the lobby too: its match begins without this page (Dec 30)", async ({ browser }) => {
+  test.setTimeout(2 * 60_000);
+  // (A computer's window: its side menu has Settings beside the lobby.)
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+  await signInOn(page);
+  await page.goto("/");
+  await signUp(page, `Sol${tag()}`);
+  await closeWelcome(page);
+  const said: string[] = [];
+  page.on("websocket", (ws) => /\/api\/squads\/lobby\//.test(ws.url()) && ws.on("framesent", (f) => said.push(String(f.payload))));
+  await page.goto(`/?nolanding&debug&pool=sq-${Date.now().toString(36).slice(-6)}`);
+  await page.getByRole("radio", { name: /Squads/ }).click();
+  await page.getByRole("radio", { name: /^Party/ }).click();
+  await page.getByRole("dialog", { name: "Squads party" }).getByRole("button", { name: "Create a party" }).click();
+  await page.getByRole("button", { name: /^PLAY · 1 player/ }).click();
+  await expect(page.locator(".fd-queue-mode")).toHaveText("Squads · 8 squads of 4", { timeout: 20_000 });
+  await page.locator(".fd-side").getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click({ timeout: 5_000 });
+  await expect.poll(async () => (await me(page)).signedIn).toBe(false);
+  expect(said.filter((m) => m === '{"t":"leave"}'), "the lobby is told, once").toHaveLength(1);
+  // (Past the lobby's fill, 8 s here.)
+  await page.waitForTimeout(15_000);
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/settings");
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => /^brc\.(squads\.|party\.)/.test(k)))).toEqual([]);
+  await page.context().close();
+});
