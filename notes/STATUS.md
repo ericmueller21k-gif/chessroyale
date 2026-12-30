@@ -20,6 +20,12 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+**Dec 30, 14:36Z.** Eric is awake; seven numbered questions out (mythic boards; rank boards 250; etchings list; the party that stays together; champion on check; gift clips; the three guard tests = `claude/test-retries-guards` 69f5abbc). Act on each by number; don't repeat them.
+- **New from him:** the locker becomes **Inventory** everywhere, with a row under "Shop & crates" in the left menu (`claude/inventory`, brief inventory.md, session_01JuCWRsZLs98qcVkFCySL4S). **Stargazer:** new name (offered Nova, Lyra, Eclipse, Stella), hair over the left eye, sleek star armor in place of the dress (`claude/stargazer-look`, brief stargazer-look.md, session_01JuCWRsYvp71ncg1HMro2wD; step 1 = three outfits for him to pick).
+- **Merged and live:** #1927, #1935, #1936, #1925 (main 97fc64373; its main run being watched). Main c5606d79 green, 2,408.
+- **Open:** #1939 captured pieces 11e228ea (full), #1940 speech-search 0297b635 (targeted; merges first), #1937 test fixes c43f6abb (merges after #1940). #1938 closed: etchings B covers it.
+- **Next PRs:** party-squads 547e2ea4e (full, body pr-body-party-seats.md) once #1940 is in; tower-party-words (merges main once first); crowd-party-lead ab126df5 after party-squads; back-sweep-2 (reviewed; one line for Forward, then its merge with main); etchings-in-game (merging main); signout-seat 98c5de72 (in progress, needs one review). Board edges build after #1939 (board-edges-build.md, three PRs).
+
 **Dec 30, 12:47Z.** Eric asleep; "merge anything you want" stands. Merged since the last entry: #1932 1 v 1 feel (42e02587, live), #1927 Battle Tower
 parties (1b6fbb72, live), #1935 way home when a game doesn't answer (e4e92412). In their runs: #1936 feel-2 (d5657ff9). #1925 etchings A: one real
 failure (an etching's name 9 px too wide on the reveal card at 320 x 568), its author is on it and merges main. Then: etchings-end-line (589f542b),
