@@ -430,6 +430,10 @@
       ],
       "specs": ["e2e/alfil.spec.ts", "e2e/boss-select.spec.ts", "e2e/home-ranked.spec.ts", "e2e/boss-party.spec.ts", "e2e/hopper.spec.ts"]
     },
+    "party-pawns": {
+      "paths": ["e2e/party-pawns.ts"],
+      "specs": ["e2e/boss-party.spec.ts", "e2e/tower-party.spec.ts"]
+    },
     "Boss Battle's party (docs/decisions/2026-10-30-boss-party.md; solo's bot party since Dec 17: docs/decisions/2026-12-17-solo-bot-party.md)": {
       "paths": [
         "packages/server/src/boss-party.ts",

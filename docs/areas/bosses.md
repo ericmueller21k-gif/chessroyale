@@ -1250,6 +1250,22 @@ below):
   (`dk-team`). Each bot's pick shows as it's made, before yours (`livePicks`), a reload keeps it (`KeptGame.planned`), and one made with a
   power-up (the engine's best move) shows its check alone until you've picked (Dec 30,
   [2026-12-30-solo-party-picks-show.md](../decisions/2026-12-30-solo-party-picks-show.md)). Guard: `e2e/boss-party.spec.ts`, "Eric's rule (Dec 17)". Decision: [2026-12-17-solo-boss-size.md](../decisions/2026-12-17-solo-boss-size.md).
+- **A party's marks and Kick (Dec 30):** "…" and the check stand over the highest a hat reaches (`CAP`, 9% over the pawn's box); Kick takes the
+  "…"'s place (a small phone's Boss Battle party: the row under your pawn). Nothing shrinks for them: a computer's taller team
+  rows (`dk-party`) take their room from the Moves list. Tests, with your pawn's and the boss's sizes: `e2e/party-pawns.ts`, every key size.
+  [2026-12-30-party-pawns-spacing.md](../decisions/2026-12-30-party-pawns-spacing.md).
+
+  Your pawn : the boss (Smudgy; his room: the child), drawn px. A party of four already had its own ratios before this; it keeps them.
+
+  | Size | Tower alone | Party of four | Hidden Boss alone | His room |
+  |---|---|---|---|---|
+  | 360x640 | 68:99 = 0.69 | 68:99 = 0.69 | 68:94 = 0.73 | 68:94 = 0.73 |
+  | 390x844, 430x932, 768x1024 | 136:99 = 1.37 | 68:99 = 0.69 | 136:94 = 1.45 | 68:94 = 0.73 |
+  | 1024x768 | 168:193 = 0.87 | 92:84 = 1.10 | 168:347 = 0.48 | 92:151 = 0.61 |
+  | 900x700 | 168:168 = 1.00 | 92:84 = 1.10 | 168:302 = 0.56 | 92:151 = 0.61 |
+  | 1366x768 | 227:256 = 0.89 | 92:168 = 0.55 | 218:483 = 0.45 | 92:302 = 0.31 |
+  | 1920x1080 | 277:286 = 0.97 | 92:168 = 0.55 | 260:513 = 0.51 | 92:302 = 0.31 |
+
 - **One size (Nov 7).** Every boss, Babur too, the same screen px a sprite px at a window size: the board over 200, at most 3.4, no more
   than the widest and tallest boss (`SIDE_WIDEST`, `SIDE_TALLEST`) fit; your pawn and the God King half that, at most 1.7, filling 85% of
   their room. Babur leans to the board (`SIDE_FEEL.lean`), his pump in front of him over his edge (`PUMP_OVER`), in everyone's column.
