@@ -20,6 +20,17 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+**Dec 30, ~17:09Z.** Main 201c566f8 (#1946, Settings never moves as it loads; live, looked at). Main 3b56fe20 (Vela): 2,414 passed, 0 failed, 0 retried. Runs on 2fbe8634 and 201c566f8 still to read.
+- **#1939** captured pieces 4ccb0ba91: second full run under way (511 passed, 0 failed so far). After it: live check, tell Eric, board edges build.
+- **#1945** Inventory: first run ended 2,412 passed, 4 failed: autochess-board:61 and :999 (move to 1366x768), German's "Check your trade" (one line too long), and the languages guard's Weekly Cup page (not its own: "Turn on chat" comes with the account's answer). Author pushes the three once -> new full run.
+- **#1947** 50 v 50 party lead 968c288d9 (targeted), opened 16:59Z.
+- **#1944** etchings waits for Inventory, then one full run.
+- **claude/back-sweep-2** 52015b36b: reviewer MERGE. Two leftovers being added (Auto chess's Forward, scoresheets.spec to historyGo); then main merged in after Inventory -> PR, every spec.
+- **claude/signout-seat** 76a9e5edd: reviewer MERGE; a last round of small points under way (messages only) -> small delta -> PR, full lane.
+- **claude/stripe-new-tab** 7f321696f: reviewer NOT YET: two small screen bugs (Back after a bank's check; the first payment's answer over a second window), five small points; no money finding. With its author -> same reviewer's delta -> PR.
+- **claude/test-retries-guards** 7301943681: four guard tests, a fifth (the Weekly Cup page) being added. Waits for Eric's OK (question 7).
+- Stripe step 6: he clicks "Create destination" and says done. Don't remind him.
+
 **Dec 30, 16:07Z.** Merged: #1942 (Vela: new name, hair fix; live and checked), #1941 (a party's seats are for its members' accounts), #1943 (a Battle Tower party's Resign and away words); main 2fbe8634f, deploy and main run being watched. Running: #1944 etchings in game (126b3758a), #1945 Inventory (9e3c8a71c); whichever merges second has a small conflict in EndScoresheets.tsx. #1939 captured pieces: its author is fixing 6 width checks (GitHub's letters).
 - `claude/crowd-party-lead`: author merging main now, then its PR. `claude/back-sweep-2`: sha in about an hour, then PR with every spec. `claude/signout-seat`: review said not yet (8 points), author fixing, then the same reviewer's delta. `claude/settings-still`: Settings no longer jumps as it loads (cause of walkthrough.spec:274's retry), being built. `claude/stripe-new-tab`: payment window over the game, pictures sent to Eric, browser tests to do, then an independent review.
 - Main run 489177cc0: 2,412 passed, 0 failed, 2 retries: friends:718 (fixed by #1937) and squads-three-boards:337, whose cause is the test (a timer held before the jump's number is set). Its fix joins `claude/test-retries-guards`, which waits for Eric's OK (question 7).
