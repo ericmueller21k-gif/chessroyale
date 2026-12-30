@@ -40,7 +40,7 @@ Lane: `god-king`. The bosses' own rules and art are on [bosses.md](bosses.md).
   **The Stargazer** (`?champion=stargazer`; [2026-12-30-stargazer-champion.md](../decisions/2026-12-30-stargazer-champion.md)): a strike's three zodiac signs go by the boss's king's square (`signAt`, `stargazer-fx.tsx`). Her staff's planet shows what she's doing, in the same colors in every chroma (`PLANET`, `stargazer.ts`):
   | At rest | Thinking | Play move | Strike | Cheer, a win, a call | Fallen, or a "can't" | Last Stand |
   |---|---|---|---|---|---|---|
-  | dim blue | brighter blue | cyan | magenta | gold, full glow | gray, nearly out | white, its shell round you |
+  | dim blue, a faint slow glow | brighter blue | cyan | magenta | gold, full glow | gray, nearly out | white, its shell round you |
 - **Charges.** He has up to `kingChargesMax` (3) charges. Online, his strike's message says how many are left (`charges`), so his crowns drop as he strikes. Power-ups convert to charges (`kingPowerUpsPerCharge`).
   Tapping him opens his command menu (150 px wide at its own size, each row as Eric drew it on Dec 9: the icon and the bold name centered as
   one, the note centered under them, his commands without an icon; beside the board, twice its own size where it fits, else the largest step down that is whole in the screen, off the
