@@ -1,6 +1,7 @@
 import { CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, TUTORIAL_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SHOP, SOLO_ABANDON, TRACKERS, boardOfItem, crateBoardOf, guestMayCall, pawnColorOf, shopItem, shopPrice, shopPrices, type ChampionCopy, type CrateOffer, type PriceId, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
 import { supportCode } from "./support-code.ts";
 import { playerView, toolsShown } from "./admin-view.ts";
+import { keepDrawing } from "./drawing-switches.ts";
 import { t, type Key } from "./i18n/index.ts";
 import { fromServer } from "./i18n/server-line.ts";
 import { devicePawnColor, searchPuzzlesHidden, setDevicePawnColor } from "./prefs.ts";
@@ -231,6 +232,7 @@ const set = (patch: Partial<AccountState>) => {
     patch = { ...patch, profile: { ...patch.profile, locker: showPicks(lookWanted) } };
   }
   state = { ...state, ...patch };
+  if (state.config && state.profile) keepDrawing(!!state.config.testSwitches || !!state.profile.admin);
   listeners.forEach((l) => l());
 };
 

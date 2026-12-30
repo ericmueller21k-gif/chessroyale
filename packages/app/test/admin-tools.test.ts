@@ -49,14 +49,55 @@ async function load(admin: boolean, kept?: string) {
   const reload = vi.fn();
   vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) });
   vi.stubGlobal("location", { search: "?debug", pathname: "/", href: "http://x/", reload });
+  const cookies: string[] = [];
+  vi.stubGlobal("document", { set cookie(v: string) { cookies.push(v); } });
   vi.stubGlobal("fetch", async (url: string) => new Response(JSON.stringify(String(url).includes("/api/auth/config") ? { accounts: true, google: false, email: false } : profile(admin)), { headers: { "content-type": "application/json" } }));
   const account = await import("../src/account.ts");
   const tools = await import("../src/admin-tools.ts");
   const view = await import("../src/admin-view.ts");
   const switches = await import("../src/test-switches.ts");
   await account.loadAccount();
-  return { account, tools, view, switches, store, reload };
+  return { account, tools, view, switches, store, reload, cookies };
 }
+
+describe("the drawing switches (drawing-switches.ts)", () => {
+  beforeEach(() => void vi.stubEnv("DEV", false));
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+  /** What a page at this host reads of its address, as it opens: with this kept on the device, the tools' choice and the last account's word. */
+  async function page(hostname: string, kept: Record<string, string> = {}) {
+    vi.resetModules();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => kept[k] ?? null });
+    vi.stubGlobal("location", { hostname, search: "?sky=night&fps" });
+    return (await import("../src/drawing-switches.ts")).drawingSearch();
+  }
+  const on = "?sky=night&fps";
+
+  it("count nowhere in a player's address, and on a test server's, the preview's and an admin's device", async () => {
+    expect(await page("hunchess.com")).toBe("");
+    expect(await page("hunchess.com", { "hunchess.test.drawing": "1" })).toBe(on);
+    expect(await page("localhost")).toBe(on);
+    expect(await page("chessroyale-preview.eric.workers.dev")).toBe(on);
+  });
+  it("never while seeing the game as a player", async () => {
+    for (const host of ["hunchess.com", "localhost"]) expect(await page(host, { "hunchess.adminTools": "0", "hunchess.test.drawing": "1" }), host).toBe("");
+  });
+  it("the device keeps an admin's word from the last account it loaded, and forgets it with a player's", async () => {
+    const admin = await load(true);
+    expect(admin.store.get("hunchess.test.drawing")).toBe("1");
+    const player = await load(false);
+    expect(player.store.has("hunchess.test.drawing")).toBe(false);
+  });
+  it("no file reads one straight from the address", () => {
+    const names = "fps|report|crowd|crowdRides|snow|snowcap|sky|night|engine|look|back|opaque|msaa|dpr|lighthalf|ground|town|anim|trail|tease|cratesbg";
+    const straight = new RegExp(`location\\??\\.search[^\\n,]*\\.(?:get|has)\\("(?:${names})"\\)`);
+    expect(straight.test('new URLSearchParams(location.search).get("sky")')).toBe(true);
+    const files = (readdirSync(SRC, { recursive: true }) as string[]).map((f) => f.replaceAll("\\", "/")).filter((f) => /\.tsx?$/.test(f));
+    expect(files.filter((f) => straight.test(readFileSync(SRC + f, "utf8")))).toEqual([]);
+  });
+});
 
 describe("See the game as a player", () => {
   beforeEach(() => void vi.stubEnv("DEV", false));
@@ -91,6 +132,19 @@ describe("See the game as a player", () => {
   it("kept from before: hidden from the first answer, and shown again by choice", async () => {
     expect((await load(true, "0")).tools.adminTools()).toBe(false);
     expect((await load(true, "1")).tools.adminTools()).toBe(true);
+  });
+
+  it("the server is told the choice, in a cookie, and only by a device that made one", async () => {
+    expect((await load(true)).cookies).toEqual([]);
+    expect((await load(false)).cookies).toEqual([]);
+    const { tools, cookies } = await load(true, "0");
+    expect(cookies).toHaveLength(1);
+    expect(cookies[0]).toMatch(new RegExp(`^${ADMIN.viewCookie}=0; Path=/; SameSite=Lax; Max-Age=34560000$`));
+    tools.showAdminTools(true);
+    expect(cookies[1]).toMatch(new RegExp(`^${ADMIN.viewCookie}=1; `));
+    vi.stubGlobal("location", { protocol: "https:", reload: () => {} });
+    tools.showAdminTools(false);
+    expect(cookies[2]).toMatch(/=0; .*; Secure$/);
   });
 
   it("a player is one whatever the device keeps", async () => {

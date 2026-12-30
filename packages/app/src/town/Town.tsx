@@ -129,6 +129,7 @@ import { placeName } from "./place-name.ts";
 import "./town.css";
 import { chunk, setPlace, takePlace } from "../stale.ts";
 import { game } from "../lazy-game.ts";
+import { drawingSearch } from "../drawing-switches.ts";
 import { onOpeningUp, openingUp } from "../crate-open/cover.ts";
 
 const CHIPS = TOWN_FEEL.maxChips;
@@ -2160,7 +2161,7 @@ function startTown(
   let zoomCur = sz.step;
   let zoomTarget = zoomCur;
   // The sky by the device's clock, read about once a minute; `?sky=day|dawn|dusk|night` holds one look (for Eric, tests).
-  let pinned = skyOverride(new URLSearchParams(location.search).get("sky"));
+  let pinned = skyOverride(new URLSearchParams(drawingSearch()).get("sky"));
   const clock = (): SkyWeights => {
     const d = new Date();
     return skyWeights(d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60);
@@ -2352,7 +2353,7 @@ function startTown(
   // The bots' dressed pawns, drawn once now (their crate items over their pawns), never per frame; plain meanwhile. (The
   // sidekicks' frames are cut from their sheets as the renderer is made.)
   for (const p of town.bots) dressPerson(p);
-  // `/town?fps`, anyone's (Eric, Oct 30: no admin needed, the site is behind Cloudflare Access): a pill in the world's top-right
+  // `/town?fps`, a drawing switch (drawing-switches.ts; Eric, Oct 30): a pill in the world's top-right
   // corner, "60 fps · 16.7 ms", frames over the last second and their mean time, the text set twice a second. Plain counters in
   // the frame loop, nothing else.
   // (FpsCount, frame-report.ts: a room's frames count too, Nov 11.)
@@ -2368,7 +2369,7 @@ function startTown(
     cv.parentElement?.append(fpsEl);
     setFps((fps = new FpsCount(fpsEl)));
   }
-  // `/town?report`, anyone's, as `?fps` (Eric, Nov 11): the frame report (frame-report.ts). Every frame of a run recorded from your
+  // `/town?report`, as `?fps` (Eric, Nov 11): the frame report (frame-report.ts). Every frame of a run recorded from your
   // first move, for 30 s (`?report=S`: S s) or until Done, then one panel to screenshot. Without `?report` there's no recorder: the marks
   // are null checks.
   const rec = TOWN_ASKED.report ? new FrameRec(undefined, reportMs(TOWN_ASKED.reportS)) : null;

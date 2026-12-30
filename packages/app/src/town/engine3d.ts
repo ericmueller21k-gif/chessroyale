@@ -65,7 +65,7 @@ const BLOCK_PAST = 4;
 const ROOM: readonly (readonly [number, number])[] = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]];
 
 /**
- * Whether this page asked for the 3D engine (`?engine=3d`, anyone's): read once as the page opens (test-switches.ts `TOWN_ASKED`), so
+ * Whether this page asked for the 3D engine (`?engine=3d`): read once as the page opens (test-switches.ts `TOWN_ASKED`), so
  * the town opened from home's button, its address `/town` by then, still has it.
  */
 export const ENGINE_3D: boolean = TOWN_ASKED.engine3d;

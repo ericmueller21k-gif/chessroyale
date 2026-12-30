@@ -1,0 +1,39 @@
+import { PREVIEW_TOWN } from "@chessroyale/core";
+import { toolsChosenOff } from "./admin-view.ts";
+
+/**
+ * The drawing switches in the address (`?sky=`, `?snow=`, `?town=`, `?fps`, `?report`, `?engine=old`, …: docs/areas/ops.md, "Test switches"):
+ * they change only how things are drawn, and count where the test switches do. Most are read as the page opens, before the account is known,
+ * so a device keeps whether they counted the last time its account loaded (account.ts): an admin's first page on a new device ignores them.
+ */
+const KEY = "hunchess.test.drawing";
+
+/** Whether this page is the preview (settings.ts `PREVIEW_TOWN`): its host starts with the preview's worker name and ends in workers.dev. */
+export function previewHost(host: string): boolean {
+  return host.startsWith(PREVIEW_TOWN.host) && host.endsWith(PREVIEW_TOWN.suffix);
+}
+
+/** Kept once the account and the server's settings are known: whether the test switches count here (test-switches.ts `testSwitchesFor`). */
+export function keepDrawing(on: boolean): void {
+  try {
+    if (on === (localStorage.getItem(KEY) === "1")) return;
+    if (on) localStorage.setItem(KEY, "1");
+    else localStorage.removeItem(KEY);
+  } catch {
+    // (No storage: they don't count.)
+  }
+}
+
+function drawingAllowed(): boolean {
+  if (toolsChosenOff()) return false;
+  const host = location.hostname ?? "";
+  if (import.meta.env.DEV || host === "localhost" || host === "127.0.0.1" || previewHost(host)) return true;
+  try {
+    return localStorage.getItem(KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** The address's query where the drawing switches count, else an empty one. Read every drawing switch through this. */
+export const drawingSearch = (): string => (typeof location === "undefined" || !drawingAllowed() ? "" : (location.search ?? ""));
