@@ -443,7 +443,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   - **The result screen** (`components/TokenBox.tsx`, on `ResultsScreen` for any boss battle): when the server says the battle dropped
     you a token, a square box in the gambling warning's look (the locker's dialog), the token turning in it, **"You got a Babur token!"**
     (`tokenGotLine`: "an Alfil token", "a Boingo token"), then **"Spend it at Babur's shop in Chess Town."** where that boss's shop sells
-    a crate (`tokenSpendLine`, Dec 30), and **OK** (Escape or a tap outside close it too). Solo: the finish's answer.
+    a crate (`tokenSpendLine`; both the app's `boss-tokens.ts`, in every language, Dec 30), and **OK** (Escape or a tap outside close it too). Solo: the finish's answer.
     Online: `GET /api/boss/token?battle=CODE`, asked at 0.7, 2.2, 5.2, 11 and 21 s after the results while the room writes them.
   - **The inventory** (the Crates tab, `TokenStock`): under Ready to open, **"Boss tokens"** (even rows, none left alone: `tokenColumns`, Dec 24): every live boss's token with its count in a
     badge (Dec 6; "× N" before), greyed at none (shown, not hidden), an admin's admins-first boss's too. **Keys are counted now** (`wallets.crate_keys`; the Crates tab's "Keys × ∞" became the real count), and a boss crate

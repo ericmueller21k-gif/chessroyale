@@ -274,5 +274,9 @@
   "results.partThird": "3.-4. Platz",
   "results.partFifth": "5.-8. Platz",
   "results.partSoloLimit": "Tageslimit für Solo",
-  "results.partQuest": "Ziel"
+  "results.partQuest": "Ziel",
+  "results.gotToken": "Token von {boss} erhalten!",
+  "results.gotAnToken": "Token von {boss} erhalten!",
+  "results.spendToken": "Lös es bei {boss} im Schachdorf ein.",
+  "results.spendTokenS": "Lös es bei {boss} im Schachdorf ein."
 }

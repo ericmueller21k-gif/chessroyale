@@ -274,5 +274,9 @@
   "results.partThird": "3e-4e place",
   "results.partFifth": "5e-8e place",
   "results.partSoloLimit": "Limite solo du jour",
-  "results.partQuest": "Quête"
+  "results.partQuest": "Quête",
+  "results.gotToken": "Jeton {boss} gagné !",
+  "results.gotAnToken": "Jeton {boss} gagné !",
+  "results.spendToken": "Dépensez-le chez {boss}, à Échecville.",
+  "results.spendTokenS": "Dépensez-le chez {boss}, à Échecville."
 }

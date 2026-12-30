@@ -1,6 +1,7 @@
 import { account, finishSoloBossBattle, onAccountChange, onlineBattleToken, refreshProfile, startSoloBossBattle } from "./account.ts";
-import { ownMoves, type OwnTurn } from "@chessroyale/core";
+import { bossCrateOf, ownMoves, tokenBossName, type OwnTurn } from "@chessroyale/core";
 import type { SoloLog } from "@chessroyale/chess";
+import { t } from "./i18n/index.ts";
 
 /**
  * Boss tokens on the result screen (Eric, Nov 2; docs/decisions/2026-11-02-boss-tokens.md). The server decides every drop; this
@@ -103,3 +104,15 @@ export function battleToken(match: TokenMatch): Promise<string | null> {
 
 /** Battles whose token box was closed with OK: it doesn't come back on that result screen. */
 export const tokenSeen = new WeakSet<object>();
+
+/** The result screen's box: "You got a Babur token!", "You got an Alfil token!", in the player's language. */
+export function tokenGotLine(id: string): string {
+  const boss = tokenBossName(id);
+  return t(/^[aeiou]/i.test(boss) ? "results.gotAnToken" : "results.gotToken", { boss });
+}
+
+/** What to do with it, said after that line. Null for a boss whose shop sells no crate yet (Sawyer, Chub & Chirp, Moo & Moon). */
+export function tokenSpendLine(id: string): string | null {
+  const boss = tokenBossName(id);
+  return bossCrateOf(id) ? t(boss.endsWith("s") ? "results.spendTokenS" : "results.spendToken", { boss }) : null;
+}

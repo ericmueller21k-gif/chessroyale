@@ -274,5 +274,9 @@
   "results.partThird": "3º-4º lugar",
   "results.partFifth": "5º-8º lugar",
   "results.partSoloLimit": "Limite diário de solo",
-  "results.partQuest": "Missão"
+  "results.partQuest": "Missão",
+  "results.gotToken": "Ganhou uma ficha de {boss}!",
+  "results.gotAnToken": "Ganhou uma ficha de {boss}!",
+  "results.spendToken": "Use na loja de {boss}, na Vila Peão.",
+  "results.spendTokenS": "Use na loja de {boss}, na Vila Peão."
 }

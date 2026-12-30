@@ -274,5 +274,9 @@
   "results.partThird": "3–4-е место",
   "results.partFifth": "5–8-е место",
   "results.partSoloLimit": "Дневной предел соло",
-  "results.partQuest": "Задание"
+  "results.partQuest": "Задание",
+  "results.gotToken": "Получен жетон {boss}!",
+  "results.gotAnToken": "Получен жетон {boss}!",
+  "results.spendToken": "Потрать его в Шахграде, лавка: {boss}.",
+  "results.spendTokenS": "Потрать его в Шахграде, лавка: {boss}."
 }
