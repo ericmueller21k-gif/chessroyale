@@ -857,8 +857,8 @@ export function HomeScreen({
     setBossMenu(null);
     onSolo("raid");
   };
-  // (An invite's code can arrive once its lobby is known to be open.)
-  useEffect(() => {
+  // (An invite's code can arrive once its lobby is known to be open. A layout effect, as `intent`'s below.)
+  useLayoutEffect(() => {
     if (joinCode) setFriends(true);
   }, [joinCode]);
   // What PLAY would start, if it's resting: Squads, 1 v 1 (PAUSE_RANKED1V1), Solo (you and bots), or 50 v 50 online.
@@ -1016,8 +1016,9 @@ export function HomeScreen({
     markPopSeen(due, true);
     setEventsOpen(true);
   }, [due, tourUp, queueing, inHand, !!notice, finished]);
-  // What the side menu or /bosses asked home to open: opened once, then forgotten (onIntentUsed).
-  useEffect(() => {
+  // What the side menu or /bosses asked home to open: opened once, then forgotten (onIntentUsed). (A layout effect: the window is there from
+  // home's first draw, and an effect runs after the paint, so a close before it was undone: the window opened again. Dec 30.)
+  useLayoutEffect(() => {
     if (!intent) return;
     if (intent.kind === "boss" && !rest("solo")) setBossMenu("pick");
     if (intent.kind === "friends") setFriends(true);

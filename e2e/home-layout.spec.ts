@@ -934,6 +934,31 @@ test("Back is one screen back (Eric, Dec 21): home → Shop → Crates → a cra
   await expect(play).toBeVisible();
 });
 
+// (Forced: closed in the same moment it's drawn, before anything home does after its first paint. It opened again each time, whichever the
+// close, so on a slow phone a tap could be undone; the test after this one met it once in CI.)
+test("the /bosses picker closed the moment it appears stays closed: its X, a tap outside, Escape (Dec 30)", async ({ page }) => {
+  await page.addInitScript(() => {
+    let done = false;
+    new MutationObserver(() => {
+      const back = document.querySelector<HTMLElement>(".boss-menu-overlay");
+      if (done || !back) return;
+      done = true;
+      const how = new URLSearchParams(location.search).get("how");
+      if (how === "x") back.querySelector<HTMLElement>('button[aria-label="Close"]')!.click();
+      else if (how === "outside") back.click();
+      else window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      document.documentElement.dataset.closed = how!;
+    }).observe(document, { childList: true, subtree: true });
+  });
+  for (const how of ["x", "outside", "escape"]) {
+    await page.goto(`/bosses?nolanding&debug&noevents&how=${how}`);
+    await expect(page.locator(`html[data-closed="${how}"]`)).toBeAttached();
+    await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+    await page.waitForTimeout(600);
+    await expect(page.getByRole("dialog"), how).toHaveCount(0);
+  }
+});
+
 /**
  * Eric, Dec 30: "it keeps bringing up a pop-up of the friend code … I had already X'd out of it." A window home was asked to open (the side
  * menu's Play with friends and Daily Quests, a phone's Private lobby, /bosses) opens once: closed, no way back to home opens it again.
