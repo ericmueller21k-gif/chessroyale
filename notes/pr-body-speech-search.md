@@ -19,7 +19,7 @@ Fixes main's red e2e run: since #1927 `hidden-boss-room.spec.ts:138` on the phon
 
 **New checks:** `speech-place.test.ts`, two cases: with no place even for the fewest rows, no width is laid out however often it's looked for; a size is laid out once. **Changed checks:** none. No test's time limit was raised.
 
-**Tests:** typecheck and the speech unit tests pass, and the two e2e cases above. The places in 192 cases (8 sizes, Kick or not, 4 lengths, 3 floors) against main: being compared, result to follow here.
+**Tests:** typecheck and the speech unit tests pass, and the two e2e cases above. Against main, 192 cases (8 sizes, Kick or not, 4 lengths, 3 bosses' floors): every place the same. Layouts a line, the middle case: 325 → 64 on a small phone, 358 → 59 on a phone, 625 → 58 on the upright tablet, 89 → 59 on the laptop; the longest frame, slowed 4 times, 288 → 54 ms on a phone.
 
 **Lane:** targeted.
 
