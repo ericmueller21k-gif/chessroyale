@@ -5,6 +5,7 @@ import { restLine } from "./rest-words.ts";
  * with the fields its screen reads (its boss's view from a real match runner with a stand-in engine), and its XP and rank are given up
  * front (xp.ts `sceneGame`), so no screen asks for them. Loaded only when a scene opens (main.tsx).
  */
+import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { useMedia } from "./components/QuickChat.tsx";
 import { t } from "./i18n/index.ts";
@@ -610,6 +611,21 @@ function CrowdScene({ ranked, unscored, left }: { ranked: boolean; unscored?: bo
   return <ResultsScreen match={match} placement={left === "out" ? 23 : left ? 100 : 7} winner="Knightowl" onAgain={noop} onHome={noop} />;
 }
 
+/** The queue's place in home (Home.tsx, `queueing`): a phone's is the whole screen; a computer's has your card's column beside it. */
+function QueueFrame({ children }: { children: ComponentChildren }) {
+  const computer = useMedia("(min-width: 1024px)");
+  return (
+    <FrontFrame page="queue" nav={computer ? NO_NAV : undefined}>
+      <div class="fd-home queueing">
+        <div class="fd-home-main">
+          {computer && <div class="fd-wait-side" />}
+          {children}
+        </div>
+      </div>
+    </FrontFrame>
+  );
+}
+
 /** The queue: 37 people and you in, bots in 40 seconds. */
 function QueueScene() {
   const [q] = useState((): QueueView => ({
@@ -818,14 +834,14 @@ export const VIEWS: Record<string, () => VNode> = {
     </FrontFrame>
   ),
   queue: () => (
-    <FrontFrame page="queue" nav={NO_NAV}>
+    <QueueFrame>
       <QueueScene />
-    </FrontFrame>
+    </QueueFrame>
   ),
   crowdParty: () => (
-    <FrontFrame page="queue" nav={NO_NAV}>
+    <QueueFrame>
       <CrowdPartyScene />
-    </FrontFrame>
+    </QueueFrame>
   ),
   crowdVote: () => <CrowdVoteScene />,
   claw: () => <ClawMachine onClose={noop} />,
