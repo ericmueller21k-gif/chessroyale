@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 03:49Z.** **#1910 board per color** open at ad98ea195 (full run); delta by session_01JuCWRtMV27hghM3DCatZBo; the author holds a `playerView` test unpushed. **Party lead** 889cfb8c7: delta review running (session_01JuCWRrLrWSqNZa5hfQba5f). **Bramble rides** reviewed, no blockers; author takes a Handbook hint out and merges main, then PR. Etchings B reviewer: session_01JuCWRtEngZ32hL3E1otEjp. Screen fitting: told to merge main and send four pictures for Eric.
+
 - **Dec 30 03:47Z.** **Etchings part B** ready at 489ea233d, all pictures looked at: good ("SCORESHEET" on the profile and "Mitre" change with part A). Fresh reviewer started (`briefs/review-etchings-in-game.md`). Order: #1904, #1906, then B merges main and gets its PR, then A.
 
 - **Dec 30 03:42Z (real clock).** Tower shop LIVE, Eric told. **Squads party** reviewed at 90e8bb036, no blockers; author adding one regression fix and four small ones, then PR (full-e2e) + delta by session_01JuCWRrLrWSqNZa5hfQba5f; it doesn't wait for the towers. After the towers merge: a left-behind friend's line should say the party is in a game (session_01JuCWRvBr99L6cV4K8k8Uje). **Soundtrack** page done at 87f322504, pictures sent to Eric (goes live on green unless he wants a change); author adding: an account needed, a Settings row, the light slider; then one review of the Worker part and a PR with everything.
