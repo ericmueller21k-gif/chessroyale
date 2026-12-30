@@ -2163,6 +2163,13 @@ export function App() {
       leave();
     }
     if (squads) leaveSquads();
+    // (And the seat this device only remembers, on a page loaded again: Dec 30. A game already begun is let be, its board noted by keepPage.)
+    const [kept, keptSquads] = [currentMatch(), currentSquads()];
+    if (kept && hasSeat(kept) && !keptPage(kept)) new NetMatch(kept, playerName(), enginePool).leave();
+    if (keptSquads && !keptPage(keptSquads)) new SquadsClient(keptSquads).leave();
+    // (An answer still on its way about that seat doesn't take the signed-out page in.)
+    if (kept || keptSquads) leftWait.current = true;
+    saveAwayLobby(null);
   };
   useEffect(() => beforeSignOut(() => signingOut.current()), []);
   // (A Squads party left by signing out: its card goes with it.)
