@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 05:03Z.** **#1909** at d0ccc1f1e (10 s limit on Find match, signing out leaves the parties): last short look by session_01JuCWRtygd9xnsqiP8DMJ7m, full run going. **`claude/crowd-rank-words`** 76105a7e0 looks right on all sizes; independent review started (`notes/briefs/review-crowd-rank-words.md`); merges main after #1909 (scene-views.tsx) -> PR full-e2e.
+
 - **Dec 30 04:58Z.** **#1914 soundtrack** at 7db6535ec (seven points fixed, new full run, delta under way). **`claude/party-hidden-2`** f36261e30: looks right, sent back for one thing: the 85% must keep pawn against boss (eric.md:106), and only where the size needs it; then merges main after #1908 -> PR (targeted).
 
 - **Dec 30 04:57Z.** **Screen fitting's review in** (7cbec53c3: no crash, lost game or safety problem): author fixes a dark flash on light loads, a refused frame, the spec with the switch off, two loading lines -> delta by session_01JuCWRrT5Jd5Jev352ZwQn9 -> PR full-e2e. Our scripts use only real window sizes from now on (an odd size gets the frame). **Blacksmith's review in** (2 blockers: the reveal could show and wear another item; the picker didn't scroll): author fixing six points, merging main -> delta by session_01JuCWRw1LdsRJxCQCnVUhNu -> PR full-e2e. **Party towers:** one more lead fix (everyone cancels in the waiting room) goes in before its last look; the second of #1913 and party-tower keeps both `delete` lines in `startQueue`.
