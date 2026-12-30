@@ -79,6 +79,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   Settings' "Show the walkthrough again" brings it back). `?tour=1` reopens it. Its last slide's crates: "Level 5" and "25 games", a guest's both "Sign in". While it's open, the Welcome Crate's
   notice waits under it (`onOpenChange`, Nov 27). Decision: [2026-11-07-walkthrough-v2.md](../decisions/2026-11-07-walkthrough-v2.md).
   The light is measured in the walkthrough's own px (a tablet's page is moved or zoomed), and "Tap anywhere to continue" goes under the box when it's at the top ([2026-12-22-layout-windows.md](../decisions/2026-12-22-layout-windows.md)).
+  A new account that goes straight into its first tutorial never sees it (tutorial.md, "New accounts", Dec 30).
   **It comes first (Eric, Dec 8; [2026-12-09-walkthrough-first.md](../decisions/2026-12-09-walkthrough-first.md)):** home knows it's due from its first draw
   (`walkthroughDue`, so `tourUp` is never late), and every pop-up that opens by itself waits under it: Daily Quests decides only once it closes
   (`useQuests`'s `wait`) and then opens if still due, in the same visit; the Weekly Cup and the Welcome Crate's notice as before, and your account's one-time notices (chat moderation's, points back, a chargeback) aren't drawn while it's up. It never opens over a

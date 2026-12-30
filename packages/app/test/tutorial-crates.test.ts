@@ -5,11 +5,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const kept = new Map<string, string>();
 vi.stubGlobal("localStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
-let profile: { user: { id: string }; tutorials: TutorialPartId[]; locker: { items: { id: string; def: string }[]; tutorialCrates?: { part: TutorialPartId; item: string }[] } };
+let profile: { user: { id: string; signedIn?: boolean }; tutorials: TutorialPartId[]; locker: { items: { id: string; def: string }[]; tutorialCrates?: { part: TutorialPartId; item: string }[] } };
 vi.mock("../src/account.ts", () => ({ account: () => ({ profile }) }));
 let tests = false;
 vi.mock("../src/test-switches.ts", () => ({ testSwitchesAllowed: () => tests, testParams: () => new URLSearchParams() }));
-const { anyCrateWaits, crateComing, crateItems, crateWaits, firstCrate, setCrateUnseen } = await import("../src/tutorial/crates.ts");
+const { anyCrateWaits, crateComing, crateItems, crateToEarn, crateWaits, firstCrate, setCrateUnseen } = await import("../src/tutorial/crates.ts");
 
 beforeEach(() => {
   kept.clear();
@@ -67,4 +67,11 @@ it("nothing waits with the switch off, or from a server that says nothing of cra
   profile.locker.tutorialCrates = [];
   (TUTORIAL as { crates: boolean }).crates = false;
   expect([anyCrateWaits(), crateItems()]).toEqual([false, []]);
+});
+
+it("a part not finished yet still has its crate to earn; a finished one, the locker's walk, or with the crates off, none", () => {
+  profile.user.signedIn = true;
+  expect([...TUTORIAL.parts, "chest"].filter(crateToEarn)).toEqual(TUTORIAL.parts.filter((p) => p !== "crowd" && p !== "duel"));
+  (TUTORIAL as { crates: boolean }).crates = false;
+  expect(TUTORIAL.parts.some(crateToEarn)).toBe(false);
 });

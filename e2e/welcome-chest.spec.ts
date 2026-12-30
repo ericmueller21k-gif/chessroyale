@@ -244,8 +244,16 @@ test("a chest earned by the five finished parts waits in the Crates tab until it
   await expect(listed).toHaveClass(/(^| )ready( |$)/);
   await expect(listed).toContainText("Yours to open.");
   await expect(listed.getByRole("button", { name: "Open", exact: true })).toBeEnabled();
+  // (It and a part's free crate open from there: home's button is gone with all five finished, whatever is still to open. Eric, Dec 30.)
+  await listed.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(page.getByTestId("chest-page")).toBeVisible({ timeout: 15_000 });
+  await list();
+  await page.locator('li[data-part="duel"] .tl-play').filter({ hasText: "Open crate" }).click();
+  await expect(page.locator(".cox-layer")).toBeVisible({ timeout: 15_000 });
   await page.goto("/?nolanding");
-  await expect(page.getByTestId("home-tutorials")).toHaveText("Tutorial 5/5", { timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(1000);
+  await expect(page.getByTestId("home-tutorials")).toHaveCount(0);
   await crates();
   await expect(row).toBeVisible();
   // (An item newer than the open page, an update while it's open: it says to reload, and the chest still waits.)

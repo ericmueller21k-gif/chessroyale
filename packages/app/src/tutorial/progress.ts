@@ -76,12 +76,10 @@ export function doorSays(user: string, first: boolean): void {
   firstAtDoor = user;
   tutorialsChanged();
 }
-/** Whether an account is to be taken into `part` by itself now. Busy (open.ts), or with a tutorial asked for by the address: not now, and nothing is spent. */
-export function tutorialWaits(part: TutorialPartId): boolean {
-  const user = me();
-  if (!user || tutorialsHeld() || tutorialAsked() || !hasTutorials()) return false;
-  return toCome(part) && !isTaken(part);
-}
+/** Whether an account is still to be taken into `part` by itself. (With a tutorial asked for by the address: not now, and nothing is spent.) */
+export const tutorialDue = (part: TutorialPartId): boolean => !!me() && !tutorialAsked() && hasTutorials() && toCome(part) && !isTaken(part);
+/** The same, and it may open now: nothing holds it (open.ts). */
+export const tutorialWaits = (part: TutorialPartId): boolean => !tutorialsHeld() && tutorialDue(part);
 /** Takes an account into `part`, once ever: from home, after the walkthrough (the first part), or as it walks into the tower (the tower's). */
 export function takeIn(part: TutorialPartId): void {
   if (tutorialWaits(part) && !tutorialOpen() && openTutorial(part)) markTaken(part);

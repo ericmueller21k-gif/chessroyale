@@ -4042,6 +4042,11 @@ export const TUTORIAL = {
   /** The least time a part takes to play (s): the server never counts one as finished sooner after its start (server tutorial.ts). */
   minPlaySec: 20,
   /**
+   * How long the narrator says the first part takes. Measured Dec 30 from the beam to its end card, reading 220 words a minute and tapping 0.7 s
+   * after each line: 297 s on a phone, 295 s on a computer. Measure it again when its script changes.
+   */
+  firstMinutes: 5,
+  /**
    * Each part finished gives a free crate that opens right away (Eric, Dec 27; core tutorial-crate.ts), and the walk through the locker comes
    * after the first. False: no crates, and the walk comes after the Welcome Chest.
    */
@@ -4052,6 +4057,8 @@ export const TUTORIAL = {
   musicDip: 0.5,
   /** A new account's first tutorial waits this long at most to hear whether a friend's invite is waiting. */
   inviteWaitMs: 3_000,
+  /** A new account's home stays dark this long at most for the first part's code (not counting a card over the dark): then home shows, with the walkthrough. */
+  firstWaitMs: 8_000,
   /** The skip-ahead transition: the dark comes in, holds while the scene is set, and goes (ms each way). */
   skipAheadMs: 420,
   /** The light's glide from one thing to the next (ms). */

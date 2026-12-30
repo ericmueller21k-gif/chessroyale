@@ -4,18 +4,16 @@ import { useAccount } from "../screens/Profile.tsx";
 import { Glyph } from "../components/Glyph.tsx";
 import { t } from "../i18n/index.ts";
 import { hasTutorials, showTutorials, useHomeLinkHidden } from "./open.ts";
-import { anyCrateWaits } from "./crates.ts";
 import { finishedTutorials } from "./progress.ts";
-import { chestOpened } from "../welcome-chest/unseen.ts";
 import "./list.css";
 
-/** "Tutorial 2/5" in your card's bottom right corner on home, until the Welcome Chest and every free crate are opened, by the server's word, or you tick it away on the list. Out of the flow: nothing moves when it goes. */
+/** "Tutorial 2/5" in your card's bottom right corner on home, until all five are finished (Eric, Dec 30) or you tick it away on the list. What's still unopened waits on Settings' list, and the Welcome Chest on the Crates tab too. Out of the flow: nothing moves when it goes. */
 export function TutorialsLink() {
   useAccount();
   const hidden = useHomeLinkHidden();
   const n = finishedTutorials().length;
   const all = TUTORIAL.parts.length;
-  if (!hasTutorials() || (chestOpened() && !anyCrateWaits()) || hidden) return null;
+  if (!hasTutorials() || n === all || hidden) return null;
   return (
     <button type="button" class="tl-home" data-testid="home-tutorials" onClick={() => showTutorials(true)}>
       <Fit k="tutorials.home" vars={{ n, all }} />
