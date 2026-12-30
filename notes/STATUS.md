@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 03:56Z.** **Screen fitting:** the four today-beside-fitted pictures looked at (good) and SENT to Eric; goes live on review + green unless he wants a change. Its helper merges main, then final sha → fresh full-lane reviewer → PR full-e2e. **#1910** now at 5a882ecf1 (one added test). **Party lead:** the author adds four fixes (the tab that pressed goes; misses cleared; 2 min when nobody ever came in; over only after 3 misses AND 5 min), then a last look. **1 v 1 feel** e9da34d2: resend first, no reconnects on a slow server; delta by session_01JuCWRs33E1UBAE2gZ1sfc8; waits for #1904 and #1906.
+
 - **Dec 30 03:49Z.** **#1910 board per color** open at ad98ea195 (full run); delta by session_01JuCWRtMV27hghM3DCatZBo; the author holds a `playerView` test unpushed. **Party lead** 889cfb8c7: delta review running (session_01JuCWRrLrWSqNZa5hfQba5f). **Bramble rides** reviewed, no blockers; author takes a Handbook hint out and merges main, then PR. Etchings B reviewer: session_01JuCWRtEngZ32hL3E1otEjp. Screen fitting: told to merge main and send four pictures for Eric.
 
 - **Dec 30 03:47Z.** **Etchings part B** ready at 489ea233d, all pictures looked at: good ("SCORESHEET" on the profile and "Mitre" change with part A). Fresh reviewer started (`briefs/review-etchings-in-game.md`). Order: #1904, #1906, then B merges main and gets its PR, then A.
