@@ -1074,12 +1074,13 @@ p {
   height: 12.5%;
   padding: 0;
   border: none;
-  background: var(--surface);
+  /* (Light in dark mode too, like the board: a black piece all but vanished on the dark surface.) */
+  background: #fff;
   cursor: pointer;
   pointer-events: auto;
 }
 .promo-piece.q {
-  background: color-mix(in srgb, var(--accent) 38%, var(--surface));
+  background: #ead3a3;
 }
 .promo-piece::before {
   content: "";
