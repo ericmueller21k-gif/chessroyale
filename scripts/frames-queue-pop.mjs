@@ -51,7 +51,7 @@ const others = [];
 for (const group of [[1], [2, 3], [4, 5, 6]]) {
   await Promise.all(
     group.map(async () => {
-      const o = await (await b.newContext()).newPage();
+      const o = await (await b.newContext({ viewport: { width: 1366, height: 768 } })).newPage();
       await o.goto(base + "/");
       await o.getByRole("button", { name: "PLAY", exact: true }).click();
       others.push(o);
