@@ -20,6 +20,11 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 08:24Z.** MERGED: #1923 (closed windows stay closed), #1922 (three tutorial lines), #1926 (dock test); main d788ad98. OPEN: #1910, #1909, #1924, #1925 (full runs), #1927 tower party (1fb65805b), #1928 Back sweep (e48423ace).
+  WAITING: `claude/tower-party-words` (daf1381e3 + the crate's line coming; PR after #1927); `claude/1v1-feel-2` cb8287787 (reviewed, fixes in; after #1924 and feel-1; one import conflict in OwnBoard.tsx told); `claude/back-sweep-2` coming; captured-pieces (five fixes told, then full lane with a review).
+  CHAMPIONS: both looks checked and good, touches sent, step B going. BOARD EDGES: `stills/board-edges` measured (7 px everywhere); captured pieces being redrawn to message 194, overview pictures by ~13:00Z, then Eric sees them. Build after captured-pieces: three PRs. He decides: the clock bar 4 px instead of 6; board-layout guard positions.
+  #1925 and #1928 both touch Shop.tsx: the second one merges main once.
+
 - **Dec 30 07:52Z.** main 6bf5d5bf live, looked at, no new live errors. Night helpers: Octopus session_01JuCWRthBgy1xuGSZN8xXDL; Stargazer session_01JuCWRw5LFgG284CuEYPc6r; board edges session_01JuCWRuHrGZnMtUXZFytY9P; feel-2 review session_01JuCWRvxmMoqUvHb1nmzrk9;
   Chandy's frame budget session_01JuCWRrzvDrKgjes7k41nYR (`claude/chandy-perf`). Runs going: #1909, #1910, #1922, #1923, #1924, #1925, #1926. Check-in 08:48Z.
 
