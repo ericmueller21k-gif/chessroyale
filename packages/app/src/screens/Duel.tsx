@@ -1,7 +1,7 @@
 import { EndHeadline, EndRewards } from "../components/EndScreen.tsx";
 import { GameSteps, StepNav, useSteps } from "../components/Breakdown.tsx";
 import { XP_NONE_LINES } from "@chessroyale/core";
-import type { ComponentChildren, VNode } from "preact";
+import type { ComponentChildren, Ref, VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { EtchPopTag, EtchTapCard, useDuelEtchings } from "../scoresheets/DuelEtchings.tsx";
 import { createPortal } from "preact/compat";
@@ -12,7 +12,7 @@ import { useRedrawOn } from "../hooks.ts";
 import { takenIn, useMoveRows } from "../captures.ts";
 import { Board, type Arrow } from "../components/Board.tsx";
 import { seatKey } from "../board/yours.ts";
-import { Avatar } from "../components/Items.tsx";
+import { Avatar, figureTop } from "../components/Items.tsx";
 import { ActionRow, MatchMenu, MOUSE_LAYOUT, openExitConfirm, type MatchExit } from "../components/MatchMenu.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
 import { Fit, useFitLines } from "../components/Fit.tsx";
@@ -242,17 +242,24 @@ function DuelStrip({ etch, ...s }: StripProps & { etch?: StripEtch }) {
   // (`outlined`: a black pawn's outline is light, so it shows on the dark page.)
   const pawn = p.face ? <img class="dv-face" src={p.face} alt="" /> : <Avatar look={p.look ?? undefined} side={c} outlined />;
   const onPawn = etch?.onPawn;
+  // (Under the board it's the top of the figure, its hat or its head, that sits by the board: styles.css `--hat`. Before the first paint.)
+  const row = useRef<HTMLElement>(null);
+  const [hat, setHat] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (you && !p.face && row.current) setHat(figureTop(row.current));
+  }, [you, p.face, JSON.stringify(p.look ?? null), !!onPawn]);
+  const at = { class: `dv-strip-pawn${p.face ? " dv-strip-face" : ""}`, style: hat === null ? undefined : { "--hat": hat } };
   // (Everyone else's pawn is a picture. The button is the same figure in the same box.)
   return (
     <StripRow
       {...s}
       pawn={
         onPawn ? (
-          <button type="button" class="dv-strip-pawn ss-pawn-btn" aria-label={you ? t("duel.yourScoresheet") : t("duel.theirScoresheet", { name: p.name })} data-testid="etch-pawn" onClick={(e) => onPawn((e.currentTarget.parentElement ?? e.currentTarget).getBoundingClientRect())}>
+          <button type="button" ref={row as Ref<HTMLButtonElement>} {...at} class={`${at.class} ss-pawn-btn`} aria-label={you ? t("duel.yourScoresheet") : t("duel.theirScoresheet", { name: p.name })} data-testid="etch-pawn" onClick={(e) => onPawn((e.currentTarget.parentElement ?? e.currentTarget).getBoundingClientRect())}>
             {pawn}
           </button>
         ) : (
-          <span class="dv-strip-pawn" aria-hidden="true">
+          <span ref={row as Ref<HTMLSpanElement>} {...at} aria-hidden="true">
             {pawn}
           </span>
         )

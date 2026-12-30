@@ -1220,6 +1220,7 @@
         "packages/app/src/duel-cues.ts",
         "packages/app/src/duel-back.ts",
         "packages/app/src/captures.ts",
+        "packages/app/src/emblems/emblem-ink.ts",
         "packages/app/src/components/Captured.tsx",
         "packages/app/src/components/captured.css",
         "packages/app/src/components/BoardFinisher.tsx",

@@ -53,9 +53,10 @@ export function FitWords({ words: shown, en, hold = false, drawn, room }: { word
  * that breaks it near its middle, never one letter alone). Measured before the first paint, all of
  * them in one layout a round (a list can hold 100), and again when the fonts are in and after a resize. `words`: what they say, so a
  * change measures them again. `gives`: what else sits in the row gives up room, only while a text is too long (`data-tight` on `root`;
- * the screen's styles say what goes): "1" before any text gets smaller, "2" when one is still cut at `min` px.
+ * the screen's styles say what goes): "1" before any text gets smaller, "2" when one is still cut at `min` px (`gives="all"`: "2" before any
+ * gets smaller too).
  */
-export function useFitLines(root: RefObject<HTMLElement>, words: string, min = 11, gives = false) {
+export function useFitLines(root: RefObject<HTMLElement>, words: string, min = 11, gives: boolean | "all" = false) {
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
@@ -64,6 +65,7 @@ export function useFitLines(root: RefObject<HTMLElement>, words: string, min = 1
       delete el.dataset.tight;
       for (const line of lines) line.style.fontSize = "";
       if (gives && tooLong(lines)) el.dataset.tight = "1";
+      if (gives === "all" && tooLong(lines)) el.dataset.tight = "2";
       fitLines(lines, min);
       if (!gives || !tooLong(lines)) return;
       el.dataset.tight = "2";

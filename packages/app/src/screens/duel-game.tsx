@@ -166,11 +166,11 @@ export interface StripProps {
  */
 export function StripRow({ p, c, you, ms, running, clockShownNow, away, taken, lead, tail, ranked, pawn, flag, pop }: StripProps & { pawn?: ComponentChildren; flag?: ComponentChildren; /** Over the strip, by the clock (a scoresheet's pop). */ pop?: ComponentChildren }) {
   const low = clockShownNow && ms < 20_000;
-  // (A long name beside a long rank gets smaller words, down to 11 px, as Auto Chess's does; Dec 22. On a phone the rank gives up its points
-  // first, and its words last, only where the name needs the room; Dec 23.)
+  // (Beside a long name the rank gives up its points, then its words, and then the name gets smaller, down to 11 px; Dec 30. A watched
+  // game's strips on a computer keep the rank whole.)
   const strip = useRef<HTMLDivElement>(null);
   const wide = useMedia(MOUSE_LAYOUT);
-  useFitLines(strip, `${p.name} ${p.rank.label} ${p.flag ?? ""} ${away}`, 11, !wide || !!taken);
+  useFitLines(strip, `${p.name} ${p.rank.label} ${p.flag ?? ""} ${away}`, 11, (!wide || !!taken) && "all");
   const took = taken?.reduce((sum, k) => sum + k.n, 0) ?? 0;
   return (
     <div ref={strip} class={`dv-strip${you ? " dv-you" : " dv-them"}`} data-side={c} data-tut={you ? "duel-you" : "duel-them"}>

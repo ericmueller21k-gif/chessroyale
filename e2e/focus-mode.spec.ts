@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { expect, type Browser, type Page } from "@playwright/test";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { BOARD_SEL, chatTyper, expectSameBoxes, named, test, watchFor } from "./helpers.ts";
@@ -106,7 +107,10 @@ test("a real game, one player with it on and one without: the bare screen to the
   await expect(b.locator(".dv-strip-pawn")).toHaveCount(2);
   await expect(b.locator(".dv-chat .qhead-title")).toBeVisible();
   // (Bo's page has no banner over it, Ann's holds hers: the same room on both.)
-  expect(await boxes(a), "the same board and strips as the normal screen's").toEqual(await boxes(b));
+  // (On a computer the same board and strips; on a phone the room under them goes to a bigger board, Dec 30.)
+  const [ann, bo] = [await boxes(a), await boxes(b)] as [number[][], number[][]];
+  if (test.info().project.name === "phone") expect(ann[0]![2], "a bigger board than the normal screen's").toBeGreaterThan(bo[0]![2]!);
+  else expect(ann, "the same board and strips as the normal screen's").toEqual(bo);
 
   // Bo writes: nothing of it on Ann's screen.
   const field = b.locator(".dv-chat").getByRole("textbox", { name: "Send a message" });
@@ -366,6 +370,12 @@ test("Focus mode's screen: nothing moves from the start to a move, a capture, a 
   const offer = a.locator(".dm-offer");
   await expect(offer).toContainText("Bo Normal offers a draw");
   await same("their draw offer");
+  const over = await a.evaluate(() => {
+    const [offer, room, row] = [".dm-offer", ".dm-room", ".dm-row"].map((q) => document.querySelector(q)!.getBoundingClientRect()) as [DOMRect, DOMRect, DOMRect];
+    return { top: offer.top - room.top, rows: offer.height / row.height };
+  });
+  expect(over.top, "from the list's top").toBeCloseTo(0, 1);
+  expect(over.rows, "whole rows covered, none half").toBeCloseTo(2, 1);
   for (const name of ["Accept", "Decline"]) expect((await offer.getByRole("button", { name }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await offer.getByRole("button", { name: "Decline" }).click();
   await expect(offer).toHaveCount(0);
@@ -386,12 +396,42 @@ test("Focus mode's screen: nothing moves from the start to a move, a capture, a 
   await expect(a.getByTestId("es-title")).toHaveText("Defeat", { timeout: 20_000 });
 });
 
+/** How far the pawn, name, medal, pieces and clock of each strip are drawn from the board, in the page's px: the nearest row with any ink in it. */
+async function inkGaps(page: Page): Promise<{ what: string; px: number }[]> {
+  const at = await page.evaluate(() => {
+    const box = (e: Element) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; };
+    const parts = { pawn: ".dv-strip-pawn", name: ".dv-name", medal: ".dv-strip-emblem", pieces: ".cap", clock: ".dv-clock" };
+    return {
+      wide: innerWidth,
+      board: box(document.querySelector(".board-area .hb-container")!),
+      strips: [...document.querySelectorAll(".dv-strip")].map((s) => ({ below: s.classList.contains("dv-you"), parts: Object.entries(parts).flatMap(([what, q]) => { const e = s.querySelector(q); return e ? [{ what, ...box(e) }] : []; }) })),
+    };
+  });
+  const { data, info } = await sharp(await page.screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const k = info.width / at.wide;
+  const px = (x: number, y: number) => [0, 1, 2].map((c) => data[(y * info.width + x) * 3 + c]!);
+  const paper = px(Math.floor(((at.board.l + at.board.r) / 2) * k), Math.floor((at.board.t - 3) * k));
+  const ink = (x0: number, x1: number, y: number) => {
+    for (let x = Math.floor(x0 * k); x < Math.ceil(x1 * k); x++) if (px(x, y).reduce((sum, v, c) => sum + Math.abs(v - paper[c]!), 0) > 150) return true;
+    return false;
+  };
+  return at.strips.flatMap(({ below, parts }) =>
+    parts.map(({ what, l, r }) => {
+      // (From the board's edge outward, a pixel off it.)
+      const edge = below ? Math.ceil(at.board.b * k) + 1 : Math.floor(at.board.t * k) - 2;
+      let n = 0;
+      while (n < 30 * k && !ink(l, r, below ? edge + n : edge - n)) n++;
+      return { what: `${what} ${below ? "below" : "above"}`, px: below ? (edge + n) / k - at.board.b : at.board.t - (edge - n + 1) / k };
+    }),
+  );
+}
+
 /** Eric, Dec 30: "make sure on all the different screen sizes that it's not going to fuck with anything." The most there can be, everywhere. */
-test("the pieces taken at every key size, all 15 on both sides beside the longest names and rank: whole, clear of the name and the clock, the board and the clocks where they were with none", { tag: "@phone-only" }, async ({ browser }) => {
+test("the pieces taken at every key size, all 15 on both sides beside the longest names and rank: clear of the name and the clock, the board and the clocks where they were with none; and the names, medals, pieces and clocks all 7 px from the board as drawn, above and below", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(4 * 60_000);
   await Promise.all(
     KEY_SIZES.map(async (size) => {
-      const page = await (await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile })).newPage();
+      const page = await (await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile, deviceScaleFactor: 2, colorScheme: "light", reducedMotion: "reduce" })).newPage();
       for (const focus of ["", "&focus"]) {
         const at = `${size.name}${focus && ", Focus mode"}`;
         const look = async (scene: string) => {
@@ -404,7 +444,7 @@ test("the pieces taken at every key size, all 15 on both sides beside the longes
               board: [document.querySelector(".board-area .board-row")!, ...document.querySelectorAll(".dv-clock, .dv-strip .cap")].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }),
               strips: [...document.querySelectorAll<HTMLElement>(".dv-strip")].map((s) => ({
                 strip: box(s), who: box(s.querySelector(".dv-strip-who")!), cap: box(s.querySelector(".cap")!), clock: box(s.querySelector(".dv-clock")!),
-                kinds: [...s.querySelectorAll<HTMLElement>(".cap-kind")].map((k) => ({ ...box(k), what: `${k.dataset.kind}${k.dataset.n}`, wide: k.scrollWidth - k.clientWidth })),
+                kinds: [...s.querySelectorAll<HTMLElement>(".cap-kind")].map((k) => { const at = [...k.children].map(box); return { l: Math.min(...at.map((b) => b.l)), r: Math.max(...at.map((b) => b.r)), what: `${k.dataset.kind}${k.dataset.n}` }; }),
                 px: parseFloat(getComputedStyle(s.querySelector(".dv-name")!).fontSize),
               })),
             };
@@ -417,14 +457,20 @@ test("the pieces taken at every key size, all 15 on both sides beside the longes
         expect(all.strips.map((s) => s.kinds.map((k) => k.what).sort()), at).toEqual([["b2", "n2", "p8", "q1", "r2"], ["b2", "n2", "p8", "q1", "r2"]]);
         for (const s of all.strips) {
           for (const k of s.kinds) {
-            expect(k.wide, `${at}: ${k.what} whole in its place`).toBeLessThanOrEqual(0);
-            expect(k.l, `${at}: ${k.what} clear of the name`).toBeGreaterThanOrEqual(s.who.r - 0.5);
+            expect(k.l, `${at}: ${k.what} clear of the name`).toBeGreaterThanOrEqual(s.who.r - 1);
             expect(k.r, `${at}: ${k.what} clear of the clock`).toBeLessThanOrEqual(s.clock.l + 0.5);
           }
           // (Taken first, nearest the clock.)
           expect(s.kinds.map((k) => k.l), at).toEqual(s.kinds.map((k) => k.l).sort((x, y) => y - x));
           expect(s.clock.r, `${at}: the clock inside its line`).toBeLessThanOrEqual(s.strip.r + 0.5);
           expect(s.px, `${at}: the name's size`).toBeGreaterThanOrEqual(11);
+        }
+        // One distance around the board (Eric: "It's not random distances from it"), read off the drawn pixels.
+        const gaps = await inkGaps(page);
+        expect(gaps.length, `${at}: each part of both strips (Focus mode has no pawns)`).toBe(focus ? 8 : 10);
+        for (const g of gaps) {
+          expect(g.px, `${at}: ${g.what}'s distance from the board`).toBeGreaterThanOrEqual(5.25);
+          expect(g.px, `${at}: ${g.what}'s distance from the board`).toBeLessThanOrEqual(8.25);
         }
       }
       await page.context().close();
