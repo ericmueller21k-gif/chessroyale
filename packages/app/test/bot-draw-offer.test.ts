@@ -130,6 +130,93 @@ describe("a draw offered to a bot", () => {
   });
 });
 
+describe("the page asleep during a bot's game (Dec 30)", () => {
+  /** The page sleeps: the clock on the wall goes on, no timer runs until it's back. */
+  const sleep = (ms: number) => vi.setSystemTime(Date.now() + ms);
+  const HOUR = 3_600_000;
+  const START = RANKED_1V1.overlayMs + RANKED_1V1.countdownMs;
+  const quick = (fen: string) => Promise.resolve(firstMove(fen));
+
+  it("on the bot's turn its clock doesn't run, and it plays its engine's move as you come back", async () => {
+    engine.move = quick;
+    const { BotDuel } = await import("../src/duel.ts");
+    const g = new BotDuel(1400, { name: "Tempo Tess (bot)", look: null });
+    await toYourMove(g);
+    // An engine that's still at work as the page goes to sleep, and needs half a second more once it's back.
+    engine.move = (fen) => new Promise((r) => setTimeout(() => r(new Chess(fen).moves({ verbose: true }).at(-1)!.lan), 700));
+    g.move(firstMove(g.snapshot().fen));
+    const s = g.snapshot();
+    const them = s.you === "w" ? "b" : "w";
+    await vi.advanceTimersByTimeAsync(200);
+    sleep(HOUR);
+    await vi.advanceTimersByTimeAsync(RANKED_1V1.bot.thinkMs[1] + 300);
+    const back = g.snapshot();
+    expect(back.end).toBeNull();
+    expect(back.moves.length).toBe(s.moves.length + 1);
+    expect(back.moves.at(-1)).toBe(new Chess(s.fen).moves({ verbose: true }).at(-1)!.lan);
+    expect(back.clocks[them]).toBeGreaterThan(s.clocks[them] - 4000);
+    expect(back.clocks[back.you]).toBe(s.clocks[back.you]);
+    g.dispose();
+  });
+
+  it("an engine cut off by the sleep gets its time again: no move at random the moment you're back", async () => {
+    engine.move = quick;
+    const { BotDuel } = await import("../src/duel.ts");
+    const g = new BotDuel(1400, { name: "Tempo Tess (bot)", look: null });
+    await toYourMove(g);
+    let answer = (_: string) => {};
+    engine.move = () => new Promise((r) => (answer = r));
+    g.move(firstMove(g.snapshot().fen));
+    const s = g.snapshot();
+    // (Its last awake moment just before it would be given up on.)
+    await vi.advanceTimersByTimeAsync(RANKED_1V1.bot.stallMs - 100);
+    sleep(HOUR);
+    await vi.advanceTimersByTimeAsync(RANKED_1V1.bot.stallMs - 200);
+    expect(g.snapshot().moves.length).toBe(s.moves.length);
+    answer(firstMove(s.fen));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(g.snapshot().moves.at(-1)).toBe(firstMove(s.fen));
+    g.dispose();
+  });
+
+  it("on your turn your clock runs through it: the time is gone, and a sleep longer than it loses on time", async () => {
+    engine.move = quick;
+    const { BotDuel } = await import("../src/duel.ts");
+    const g = new BotDuel(1400, { name: "Tempo Tess (bot)", look: null });
+    await toYourMove(g);
+    const s = g.snapshot();
+    sleep(60_000);
+    // (Your move before any timer has run: the sleep is still counted.)
+    g.move(firstMove(s.fen));
+    const inc = s.clock!.incrementSeconds * 1000;
+    expect(g.snapshot().clocks[s.you]).toBeLessThanOrEqual(s.clocks[s.you] - 60_000 + inc);
+    await vi.advanceTimersByTimeAsync(RANKED_1V1.bot.thinkMs[1] + 300);
+    expect(g.snapshot().end).toBeNull();
+    sleep(HOUR);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(g.snapshot().end).toMatchObject({ reason: "timeout", by: s.you });
+    g.dispose();
+  });
+
+  it("slept through the start: the bot to move still makes its first move; you to move, the game is called off as ever", async () => {
+    engine.move = quick;
+    const { BotDuel } = await import("../src/duel.ts");
+    for (const [draw, you] of [[0.1, "w"], [0.9, "b"]] as const) {
+      const random = vi.spyOn(Math, "random").mockReturnValue(draw);
+      const g = new BotDuel(1400, { name: "Tempo Tess (bot)", look: null });
+      expect(g.snapshot().you).toBe(you);
+      random.mockRestore();
+      await vi.advanceTimersByTimeAsync(500);
+      sleep(RANKED_1V1.voteSeconds * 1000 + START + HOUR);
+      await vi.advanceTimersByTimeAsync(RANKED_1V1.bot.thinkMs[1] + 300);
+      const s = g.snapshot();
+      if (you === "b") expect(s).toMatchObject({ phase: "play", end: null, moves: [expect.any(String)] });
+      else expect(s.end).toMatchObject({ result: "aborted", reason: "no_first_move" });
+      g.dispose();
+    }
+  });
+});
+
 describe("a bot's moves without Maia (docs/decisions/2026-12-24-town-bots-no-maia.md)", () => {
   const { upTo, looks, nodes } = BOT_STAND_IN;
   const standIn = `${looks}@${nodes}`;

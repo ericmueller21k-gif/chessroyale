@@ -103,6 +103,30 @@ describe("the 1 v 1 queue and game in the app", () => {
     expect(q.state).toEqual({ kind: "found", code: "ABCDE" });
   });
 
+  it("a good answer that isn't ours (a Wi-Fi sign-in page's, or empty): Reconnecting, and asked again after 2 s, not in a tight loop (Dec 30)", async () => {
+    vi.stubGlobal("location", { search: "" });
+    vi.useFakeTimers();
+    try {
+      const answers = ["<html>Sign in to Wi-Fi</html>", "", "null", JSON.stringify({ code: "ABCDE" })];
+      let asked = 0;
+      // (Past the answers it hangs, so a loop with no wait in it ends here instead of running the test out of memory.)
+      vi.stubGlobal("fetch", (_url: string) => (++asked > 20 ? new Promise(() => undefined) : Promise.resolve(new Response(answers[Math.min(asked, answers.length) - 1]!, { status: 200 }))));
+      vi.resetModules();
+      const { DuelQueue } = await import("../src/duel.ts");
+      const q = new DuelQueue();
+      void q.start();
+      for (const n of [1, 2, 3]) {
+        await vi.advanceTimersByTimeAsync(n === 1 ? 1900 : 2000);
+        expect(asked).toBe(n);
+        expect(q.state).toMatchObject({ kind: "searching", lost: true });
+      }
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(q.state).toEqual({ kind: "found", code: "ABCDE" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("the server failing mid-search (an update restarts the matchmaker under the ask it's holding): asked again, the first ask too; a paused mode and a server that stays down are said", async () => {
     vi.stubGlobal("location", { search: "" });
     vi.useFakeTimers();
@@ -657,6 +681,19 @@ describe("a dropped socket and your move waiting on the server (the Dec 17 playt
     fen: AFTER_E4_E5, moves: ["e2e4", "e7e5"], sans: ["e4", "e5"],
     clocks: { w: 60_000, b: 70_000 }, turnAt, running: true, firstMoveBy: null, drawOffer: null, canOffer: { w: true, b: true }, connected: { w: true, b: true }, end: null,
     ...patch,
+  });
+
+  it("Accept pressed just after your own move, which lapses their offer, is sent as an accept, never as an offer of yours (Dec 30)", async () => {
+    const { NetDuel } = await import("../src/duel.ts");
+    const sent: unknown[] = [];
+    const d = new NetDuel("ABCDE") as unknown as NetDuelInside & { draw(): void };
+    d.send = (m: unknown) => void sent.push(m);
+    d.onMessage({ t: "welcome", you: "w", game: play(Date.now(), { drawOffer: "b" }), v: 1 });
+    d.move("g1f3");
+    d.draw();
+    d.onMessage({ t: "draw", drawOffer: null, canOffer: { w: true, b: false } });
+    d.draw();
+    expect(sent.slice(1)).toEqual([{ t: "draw", accept: true }, { t: "draw" }]);
   });
 
   it("your move is drawn at once but the server still has you to move: your clock runs on and the board takes no other move; its answer plays it with the server's numbers", async () => {

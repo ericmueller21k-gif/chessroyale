@@ -647,6 +647,8 @@ export class DuelCore {
       case "draw":
       case "drawNo": {
         if (!g) return;
+        // (An Accept that comes after the offer lapsed, by this side's own move just before it or in another tab, isn't a new offer.)
+        if (msg.t === "draw" && msg.accept && g.drawOffer !== other(c)) return;
         const r = msg.t === "draw" ? offerDraw(g, c, now) : declineDraw(g, c, now);
         if (!r.ok) return;
         this.r.game = r.state;

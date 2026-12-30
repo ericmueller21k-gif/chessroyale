@@ -532,7 +532,9 @@ export class NetDuel implements DuelSession {
   private askAgain() {
     const v = this.view!;
     if (this.myPick && v.phase === "vote" && v.picks[this.you] !== this.myPick) this.send({ t: "pick", zone: this.myPick });
-    if (this.asked && this.stands(this.asked)) this.send({ t: this.asked.t });
+    if (!this.asked || !this.stands(this.asked)) return;
+    if (this.asked.t === "resign") this.send(this.asked);
+    else this.sendDraw(this.asked.t, this.asked.answer);
   }
 
   /** Whether the server's game still waits for your move at this ply. */
@@ -647,8 +649,13 @@ export class NetDuel implements DuelSession {
   private askDraw(t: "draw" | "drawNo") {
     const v = this.view;
     if (this.asked?.t !== "resign") this.asked = v && { t, ply: v.moves.length, answer: v.drawOffer === other(this.you) };
-    this.send({ t });
+    this.sendDraw(t, v?.drawOffer === other(this.you));
     this.link.ping();
+  }
+
+  /** `answer`: it answers their offer, so an accept is only ever that: one that comes after the offer lapsed isn't a new offer of yours. */
+  private sendDraw(t: "draw" | "drawNo", answer: boolean) {
+    this.send(t === "draw" && answer ? { t, accept: true } : { t });
   }
 
   testEnd(win: boolean) {
@@ -745,6 +752,9 @@ export class BotDuel implements DuelSession {
   private thinking: number | null = null;
   private maia: HumanUciEngine | null = null;
   private disposed = false;
+  /** When this page last looked at the game, and when it last came back from a sleep (`wake`). */
+  private seenAt = Date.now();
+  private awakeSince = 0;
   /** A town bot's game: Maia's loading step (Boss alone's: this device's Stockfish paused, Maia loaded alone). */
   private gate: MaiaGate | null = null;
   private readonly town: TownBotGame | null;
@@ -851,15 +861,33 @@ export class BotDuel implements DuelSession {
     setTimeout(() => !this.disposed && !this.state.end && this.speak(this.botColor, line, Date.now()), rnd(RANKED_1V1.bot.greetMs[0], RANKED_1V1.bot.greetMs[1]));
   }
 
+  /**
+   * The time, for everything that acts on the game. The page may have slept since the last look (a locked phone, another tab): the bot
+   * couldn't think meanwhile, so on its turn that time is taken off its clock (and its first move's window). On your turn your clock ran on.
+   */
+  private wake(): number {
+    const now = Date.now();
+    const from = this.seenAt;
+    this.seenAt = now;
+    if (now - from <= RANKED_1V1.bot.sleptMs || this.state.end) return now;
+    this.awakeSince = now;
+    // (Slept through the start: each step at its own time, so the bot's first move is still to come.)
+    let s = this.state;
+    while (s.phase !== "play" && (nextDeadline(s) ?? Infinity) <= now) s = tick(s, nextDeadline(s)!);
+    if (s.phase === "play" && sideOf(s.moves) === this.botColor) s = { ...s, turnAt: s.turnAt + now - Math.max(s.turnAt, from) };
+    this.set(s);
+    return now;
+  }
+
   private botPick(zone: DuelZone) {
     if (this.disposed) return;
-    const r = castPick(this.state, this.botColor, zone, Date.now());
+    const r = castPick(this.state, this.botColor, zone, this.wake());
     if (r.ok) this.set(r.state);
   }
 
   private tick() {
     if (this.disposed) return;
-    const now = Date.now();
+    const now = this.wake();
     const before = this.state;
     const next = tick(before, now);
     if (next.phase !== before.phase || next.end !== before.end) this.set(next);
@@ -889,9 +917,16 @@ export class BotDuel implements DuelSession {
     const left = clocksRun(s) ? s.clocks[this.botColor] : RANKED_1V1.firstMoveSeconds * 1000;
     const think = Math.max(200, Math.min(rnd(lo, hi), left * RANKED_1V1.bot.clockShare));
     // An engine that errs or hangs (a paused or broken worker) never leaves the bot sitting: past `stallMs` it plays a legal move at
-    // random, as a resident does while Maia is down.
+    // random, as a resident does while Maia is down. (A sleep of the page isn't the engine's: it gets `stallMs` again from there.)
     let gaveUp: ReturnType<typeof setTimeout> | undefined;
-    const stalled = new Promise<null>((r) => (gaveUp = setTimeout(() => r(null), think + RANKED_1V1.bot.stallMs)));
+    const stalled = new Promise<null>((r) => {
+      const giveUp = () => {
+        const more = this.awakeSince + RANKED_1V1.bot.stallMs - this.wake();
+        if (more > 0) gaveUp = setTimeout(giveUp, more);
+        else r(null);
+      };
+      gaveUp = setTimeout(giveUp, think + RANKED_1V1.bot.stallMs);
+    });
     let move = await Promise.race([this.engineMove(s.fen, think).catch(() => null), stalled]);
     clearTimeout(gaveUp);
     const legal = legalMoves(s.fen);
@@ -899,7 +934,7 @@ export class BotDuel implements DuelSession {
     const wait = think - (Date.now() - started);
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     if (this.disposed || this.state.moves.length !== ply || this.state.end || !move) return;
-    const r = playMove(this.state, this.botColor, move, Date.now());
+    const r = playMove(this.state, this.botColor, move, this.wake());
     if (r.ok) this.set(r.state);
   }
 
@@ -961,24 +996,24 @@ export class BotDuel implements DuelSession {
   }
 
   pick(zone: DuelZone) {
-    const r = castPick(this.state, this.you, zone, Date.now());
+    const r = castPick(this.state, this.you, zone, this.wake());
     if (r.ok) this.set(r.state);
   }
 
   move(uci: string) {
-    const r = playMove(this.state, this.you, uci, Date.now());
+    const r = playMove(this.state, this.you, uci, this.wake());
     if (r.ok) this.set(r.state);
     else this.emit();
   }
 
   resign() {
-    const r = resignGame(this.state, this.you, Date.now());
+    const r = resignGame(this.state, this.you, this.wake());
     if (r.ok) this.set(r.state);
   }
 
   /** Your draw offer: the bot looks at the position now and answers it a moment later (`answerOffer`, from the ticker). */
   draw() {
-    const now = Date.now();
+    const now = this.wake();
     const r = offerDraw(this.state, this.you, now);
     if (!r.ok) return;
     this.set(r.state);
@@ -1011,13 +1046,8 @@ export class BotDuel implements DuelSession {
   }
 
   drawNo() {
-    const r = declineDraw(this.state, this.you, Date.now());
+    const r = declineDraw(this.state, this.you, this.wake());
     if (r.ok) this.set(r.state);
-  }
-
-  /** When the bot game next needs to wake (the screens' clocks run on their own). */
-  next(): number | null {
-    return nextDeadline(this.state);
   }
 
   dispose() {
@@ -1212,10 +1242,12 @@ export class DuelQueue {
       const timer = setTimeout(() => this.stopped || ask.abort(), limit);
       try {
         res = await fetch(`/api/${this.game}/play${this.params()}`, { method: "POST", signal: ask.signal });
+        // (A good answer that isn't ours, such as a Wi-Fi sign-in page's, is a lost ask: asked again after the wait below, never at once.)
         body = await res.json().catch((e: unknown) => {
-          if (ask.signal.aborted) throw e;
+          if (ask.signal.aborted || res.ok) throw e;
           return {};
         });
+        if (!body || typeof body !== "object") throw new Error("not an answer");
         limit = DUEL_LINK.askMs;
       } catch {
         this.setLost(true);

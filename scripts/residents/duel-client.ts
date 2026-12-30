@@ -297,7 +297,7 @@ export class DuelGameClient {
       this.answeredOffer = ply;
       const take = acceptsDraw(materialEdge(v.fen, me), ply, this.rng);
       this.later(between(this.rng, 1000, 4000), () => {
-        if (this.view?.drawOffer && this.view.drawOffer !== me && !this.view.end) this.send({ t: take ? "draw" : "drawNo" });
+        if (this.view?.drawOffer && this.view.drawOffer !== me && !this.view.end) this.send(take ? { t: "draw", accept: true } : { t: "drawNo" });
       });
     }
     if (sideOf(v.moves) !== me || this.pending !== null || this.thinking === ply) return;
