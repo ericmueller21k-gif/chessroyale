@@ -409,7 +409,18 @@ test("crates: a bonus crate opens itself after the item's card, and both items a
   await expect(layer.locator(".cox-head .ff-title")).toHaveText(crateDef("winter-1")!.name.replace(" · ", " "));
   expect(await place(), "the stage stays put").toEqual(before);
   // The end: the bonus's item on the card, and both on their tiles with their names; a tap changes which one is big.
-  await expect(pair).toBeVisible({ timeout: 45_000 });
+  // (The first is tapped on the first frame the card shows, still forming: the opening still counts as seen, below. Dec 30.)
+  await pair.getByRole("button").first().evaluate(
+    (b: HTMLElement) =>
+      new Promise<void>((done) => {
+        const tick = () => (getComputedStyle(b).visibility === "visible" ? (b.click(), done()) : requestAnimationFrame(tick));
+        tick();
+      }),
+    undefined,
+    { timeout: 45_000 },
+  );
+  await expect(card.locator(".reveal-name")).toHaveText(first);
+  await pair.getByRole("button").last().click();
   // (Nothing scrolls the layer, even a box pushed far below it: a tap while the card still formed slid the stage up 25 px, Dec 24.)
   const slid = await layer.evaluate((el) => {
     const low = el.appendChild(document.createElement("div"));
