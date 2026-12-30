@@ -1,13 +1,9 @@
 /* PROTOTYPE A (never pushed) */
 :root{--timer-bar-h:4px;--cap-line:16.8px}
 @media (max-width:389px){:root{--cap-line:15.2px}}
-@media (min-width:591px){:root{--cap-line:20.8px}}
-@media (min-width:360px) and (max-width:899px) and (orientation:portrait){
+@media (min-width:360px) and (max-width:590px) and (orientation:portrait){
   .screen.game:has(> .boss-dock):not(.tb-screen):not(.sq-game):not(.crowd-50) > .board-area{margin-bottom:calc(var(--cap-line) + 6px)}
 }
 @media (min-width:360px) and (max-width:590px) and (max-height:799px) and (orientation:portrait){
   .screen.game:has(> .boss-dock):not(.tb-screen):not(.sq-game):not(.crowd-50) > .board-area > .board-row > .board-wrap{max-width:calc(min(100%, var(--app-h) - 330px) - 6px - var(--cap-line))}
-}
-@media (min-width:591px) and (max-width:899px) and (orientation:portrait){
-  .screen.game:has(> .boss-dock):not(.tb-screen):not(.sq-game):not(.crowd-50) > .board-area > .board-row > .board-wrap{max-width:calc(var(--app-h) - 342px)}
 }

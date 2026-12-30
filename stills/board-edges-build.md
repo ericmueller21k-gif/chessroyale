@@ -58,13 +58,13 @@ So boss fights take A, and Squads takes C.
 | Board to the row under it, 360 x 640 | 8 px | 29.2 px (7 + 15.2 + 7) |
 | Board to the row under it, 390 x 844 | 8 px | 30.8 px (7 + 16.8 + 7) |
 | Boss fight's board, 360 x 640 | 310 px | 289 px |
-| Boss fight's board, 768 x 1024 | 694 px | 682 px (its top stays at 153) |
 | Two boards, 1366 x 768 | 416 px | 408 px |
 | Two boards, 360 x 640 | 248 px | 240 px |
 | Hidden Boss's four boards, phone / computer | 280 / 484 px | 288 / 508 px |
 | Puzzle, phone | 252 px | 268 px |
 | Watched 1 v 1, computer | 596 px | 620 px |
 | Boss dock's status box, computer | about 552 px | 308 (Hidden Boss 308, tower 280, raid 252) |
+| Boss dock's status box, 768 x 1024 | 600 px | 356 px |
 
 Two boards stay at 280 px at 390 x 844. A lone pawn sits 8.5 to 9 px away, because all the pieces stand on one line.
 
@@ -82,6 +82,7 @@ Two boards stay at 280 px at 390 x 844. A lone pawn sits 8.5 to 9 px away, becau
 6. **Remove three boxes:** the 50 v 50 clock's pill, the CUT LINE pill on computers, and the watched 1 v 1's clock boxes.
 7. **Where the captured line goes.** It always has its room, empty or not, so nothing shifts.
    - Phones and 900 x 700: its own line under the board.
+   - Boss fights on the upright tablet: beside the arrows, as on computers.
    - Computers: beside the arrows in boss fights and Squads, with one arrow at each end (40 px arrows, 10 px gaps, room for all 15 pieces on
      each side). Under the board in the other modes. Check the longest status lines there, in every language: the box loses about 240 px.
    - The 50 v 50's line sits under the shared bottom line, and the columns still end together.
@@ -93,7 +94,7 @@ Two boards stay at 280 px at 390 x 844. A lone pawn sits 8.5 to 9 px away, becau
      I left the page as it is today, with no captured line. Neither shape is a key size.
    - **768 x 1024, boss fights:** see "The upright tablet" below.
    - **360 x 640, party of four:** let the four rows share the list's height, as the Hidden Boss's room does (`partyRowFor` in
-     `MiniTower.tsx`, never over 22 px). With the smaller board I expect rows of about 19 px. With the old board size they came out at 14 px on the
+     `MiniTower.tsx`, never over 22 px). With the smaller board I expect rows of about 19 px. I didn't run this with A: check it when you build it. With the old board size they came out at 14 px on the
      throwaway build, under that function's 16 px minimum, though all four showed.
    - **360 x 640, 50 v 50:** trim 3 px above the board, so the scoreboard keeps its second row (it is cut by 2.4 px without the trim).
      At 390 x 844 its board must stay at y = 70: move the row above it, never the board.
@@ -119,7 +120,7 @@ no real pieces, no removed boxes, and no changes to two boards, Auto Chess, puzz
 | `board-layout.spec.ts`, computers | board, bar and dock positions, to 1 px | Tried, passes | None |
 | `board-layout.spec.ts`, phones | rows in order, no scrolling, his words clear of your row | Tried at 360 x 640: fails with the 310 px board (room for 10 px more, not 12), passes with 289. 390 x 844 and 320 x 568 pass with 8 px more; the full 21 px still has to be run there | None |
 | `desktop-board.spec.ts`, Eric's column rule (`eric.md:62`) | columns end on the board's top and bottom lines | Tried, passes; it reads the bar's height from the CSS | None |
-| `desktop-board.spec.ts`, phones and tablets | the board's exact place | Tried: the 50 v 50 failed because my build moved its board from y 70 to 66. Boss fights and the 1 v 1 passed then. With A's 682 px tablet board, boss fights fail | Boss fights at 768 x 1024: see "The upright tablet" |
+| `desktop-board.spec.ts`, phones and tablets | the board's exact place | Tried: the 50 v 50 failed because my build moved its board from y 70 to 66. Boss fights and the 1 v 1 passed | None, if the board stays put |
 | `desktop-board.spec.ts`, the 50 v 50's row 6 to 12 px over the board | the row above the board | Tried, passes | None |
 | `boss-bar-same.spec.ts` (`eric.md:82` names the unit test and `bramble-whole.spec.ts`) | the boss's bar | Tried, passes; those two were not run | None |
 | `hidden-boss-room.spec.ts` | his tips all show | Tried with A and the shortened tip: passes | None |
@@ -133,13 +134,11 @@ no real pieces, no removed boxes, and no changes to two boards, Auto Chess, puzz
 
 ## The upright tablet (768 x 1024), boss fights
 
-**The director's call:** the top row stays, the board gives up the room and its top stays at 153. At 682 px (694 today) the God King is 102.7 px wide; `boss-dock.spec.ts` wants more
-than 100. At 674 px he is 110, about today's 109. No boss is cut off there.
+**Decided (the director, Dec 30): the captured pieces go beside the arrows, as on computers.** One 40 px arrow at each end, 10 px gaps, 21 px pieces, and room for all 15 on each side.
+The board, the God King, your pawn and `desktop-board.spec.ts`'s number (`[37, 153, 693.3]`) stay as they are.
 
-**One thing to settle.** The director also asked to leave `desktop-board.spec.ts`'s number alone, and that can't hold with a smaller board. The test checks the board's left and side as well as
-its top, to 1 px, so `alone "768x1024"` would go from `[37, 153, 693.3]` to `[43, 153, 682]`. (`eric.md` doesn't name that test.)
-**The way that changes no number:** put the captured pieces beside the arrows on this tablet, as on computers. The row is 688 px wide, so the status box would keep about 340 px (308 on a computer).
-The board, the God King and your pawn then stay as they are today. I worked this out from the widths and haven't built it. It's my pick.
+It's drawn in the last row of `edges-overview-phones.png`, a raid with all 15 taken on each side. The status box is 356 px wide (600 today) and "Your move. 16/46 picked 0:55" fits
+with room to spare. The boss's bar takes the board's width, as on the other screens. This is drawn, not built, so run `boss-dock.spec.ts`, `boss-side.spec.ts` and `desktop-board.spec.ts`.
 
 **Not explained:** on the throwaway build the Hidden Boss's room on a computer failed once at its last line, a database read for who fought
 (`hidden-boss-room.spec.ts:433`), and the test with two players who never arrive timed out once on a disabled Challenge button (`:436`). Both passed
