@@ -1,0 +1,112 @@
+# Build brief: one distance around every board
+
+For the director. Copy to `notes/briefs/board-edges-build.md` on `claude/director-notes`. Pictures and today's measurements: branch
+`stills/board-edges`, folder `stills/` (`edges-overview-*.png`, `edges-table.md`). Line numbers are main's at `9898a4bd`.
+
+**Start when `claude/captured-pieces` is on main.** Lane: targeted, one PR per group (step 8).
+
+## What to ask Eric
+
+No number in `board-layout.spec.ts` has to change, so there is no guard position to ask about. The one question is the smallest phone:
+
+> On the smallest phone we build for (360 x 640), the board in boss fights gets about 7% smaller, 289 px wide where it is 310 today, so the
+> captured pieces fit under it and everything below stays where it is. Is that OK?
+
+This is new: the pictures show the board at its old size there, with everything below it 21 px lower. I tried that on a throwaway build and it
+breaks two things at 360 x 640: the God King's longer lines no longer fit beside your row in a raid, and some of his tips don't show in the
+Hidden Boss's room. With the smaller board the raid check passes at that size and one tip is left to fix (step 7).
+
+`docs/rules/eric.md` has no rule on the board's size that I could find.
+
+## The numbers
+
+| What | Today | New |
+|---|---|---|
+| Nearest ink above and below the board | 5 to 54 px beside most boards (`edges-table.md`) | 7 px |
+| The move clock's bar (`--timer-bar-h`) | 6 px | 4 px, inside the 7 |
+| Captured piece (`--cap`, set by `captured.css`) | none here | 26 px; 21 in a line up to 590 px wide; 20 up to 365; 19 up to 350; 16 up to 320 |
+| Captured line's height | none | 0.8 of the piece: 15.2 px at 360 x 640, 16.8 at 390 x 844 |
+| Board to the row under it, 360 x 640 | 8 px | 29.2 px (7 + 15.2 + 7) |
+| Board to the row under it, 390 x 844 | 8 px | 30.8 px (7 + 16.8 + 7) |
+| Boss fight's board, 360 x 640 | 310 px | 289 px |
+| Two boards, 1366 x 768 | 416 px | 408 px |
+| Two boards, 360 x 640 | 248 px | 240 px |
+| Hidden Boss's four boards, phone / computer | 280 / 484 px | 288 / 508 px |
+| Puzzle, phone | 252 px | 268 px |
+| Watched 1 v 1, computer | 596 px | 620 px |
+| Boss dock's status box, computer | about 552 px | 308 (Hidden Boss 308, tower 280, raid 252) |
+
+Two boards stay at 280 px at 390 x 844. A lone pawn sits 8.5 to 9 px away, because all the pieces stand on one line.
+
+## The steps
+
+1. **One number.** Add `--edge: 7px` beside `--timer-bar-h` (`styles.css:3267`) and set that bar to 4 px.
+2. **Two shared classes,** one for the row above a board and one for the row below. Each places the ink, not the box around it.
+3. **Those rows take the drawn board's width,** not the column's.
+4. **Delete the separate gaps:** `.board-area` (`styles.css:456`, `531`, `1401`, `3673`, `6669`, and `.screen.game` at `1378`); `.cf-row`
+   (`board-size.css:398`); the boss's 6 and 8 px (`game-frame.css:189`, `191`, `styles.css:5534`, `6279`); `.bm-est` (`end-screen.css:1041`);
+   the puzzle's row heights (`styles.css:26077`, `26153`); `--rgap`; `--es-gap` where it touches a board; the two boards
+   (`screens/two-boards.css:111-125`, `173-182`, `241`, `308`). The God King, your pawn and a party's pawns are placed from the dock's top
+   (`game-frame.css`, `calc(100% + 6px - 14px)`): use the same number there, or they leave the board's bottom line.
+5. **Reuse the captured pieces:** `captures.ts`, `components/Captured.tsx`, `captured.css`. Write no second version.
+6. **Remove three boxes:** the 50 v 50 clock's pill, the CUT LINE pill on computers, and the watched 1 v 1's clock boxes.
+7. **Where the captured line goes.** It always has its room, empty or not, so nothing shifts.
+   - Phones and 900 x 700: its own line under the board.
+   - Computers: beside the arrows in boss fights and Squads, with one arrow at each end (40 px arrows, 10 px gaps, room for all 15 pieces on
+     each side). Under the board in the other modes. Check the longest status lines there, in every language: the box loses about 240 px.
+   - The 50 v 50's line sits under the shared bottom line, and the columns still end together.
+   - Auto Chess has it under your row, 27 to 30 px from the board, and its shop goes 12 to 17 px lower. Puzzles have none.
+   - **360 x 640, boss fights:** the board gives up the line's 21 px (310 to 289), so the dock and the list stay where they are.
+     One of his tips still has no room in the Hidden Boss's room: "Nobody can step on the splattered squares for a while. And two splats on the
+     same piece freeze it!" (`power-tips.ts:80`). Shorten it.
+   - **360 x 640, party of four:** let the four rows share the list's height, as the Hidden Boss's room does (`partyRowFor` in
+     `MiniTower.tsx`, never over 22 px). With the smaller board I expect rows of about 19 px. With the old board size they came out at 14 px on the
+     throwaway build, under that function's 16 px minimum, though all four showed.
+   - **360 x 640, 50 v 50:** trim 3 px above the board, so the scoreboard keeps its second row (it is cut by 2.4 px without the trim).
+     At 390 x 844 its board must stay at y = 70: move the row above it, never the board.
+   - **Squads on phones and an upright tablet:** the panel under the board needs 109 px after a round. The line takes 21 px at 360 x 640, and about 27 at
+     768 x 1024. Take the missing height from the board:
+
+     | Screen | Panel today | To spare | Board gives up |
+     |---|---|---|---|
+     | Pairs, 360 x 640 | 115.5 px | 6.5 px | about 15 px (310 to 295) |
+     | Relay, 360 x 640 | 122.5 px | 13.5 px | about 8 px (248 to 240) |
+     | Pairs, 768 x 1024 | 113.5 px | 4.5 px | about 23 px (694 to 671) |
+     | Relay, 768 x 1024 | 158.5 px | 49.5 px | nothing |
+
+     That is the least for the panel after a round. Relay at 360 x 640 then shows about 5 of its 8 turn-order rows, 6 today. Giving up the
+     whole 21 px keeps 6 and is what I'd build.
+   - The Hidden Boss's bar stays wider than his four boards.
+8. **Three PRs:** (1) the shared rule, the 50 v 50 and boss fights; (2) Squads, two boards, the Hidden Boss's four boards; (3) Auto Chess, puzzles, replays,
+   watched games.
+9. **One new check** for every mode at every key size: the nearest ink above and below the board is 7 px away, within 1. Allow 9 for a lone
+   pawn, and measure Auto Chess's captured line from your row. `captured-pieces` already has a function that measures this from pixels: `inkGaps` in
+   `e2e/focus-mode.spec.ts`. Move it to a shared file and use it.
+10. **Update the area pages** and add a decision note. The PR carries the key-size sheet.
+
+## Which check guards what
+
+"Tried" means I ran it on the throwaway build: CSS only, with the bar at 4 px, the gaps at 7 and empty room where the captured line goes. It had
+no real pieces, no removed boxes, and no changes to two boards, Auto Chess, puzzles, replays or watched games.
+
+| Check | What it guards | Result | Numbers that change |
+|---|---|---|---|
+| `board-layout.spec.ts`, computers | board, bar and dock positions, to 1 px | Tried, passes | None |
+| `board-layout.spec.ts`, phones | rows in order, no scrolling, his words clear of your row | Tried at 360 x 640: fails with the 310 px board (room for 10 px more, not 12), passes with 289. 390 x 844 and 320 x 568 pass with 8 px more; the full 21 px still has to be run there | None |
+| `desktop-board.spec.ts`, Eric's column rule (`eric.md:62`) | columns end on the board's top and bottom lines | Tried, passes; it reads the bar's height from the CSS | None |
+| `desktop-board.spec.ts`, phones and tablets | the board's exact place | Tried: the 50 v 50 failed because my build moved its board from y 70 to 66. Boss fights and the 1 v 1 passed | None, if the board stays put |
+| `desktop-board.spec.ts`, the 50 v 50's row 6 to 12 px over the board | the row above the board | Tried, passes | None |
+| `boss-bar-same.spec.ts` (`eric.md:82` names the unit test and `bramble-whole.spec.ts`) | the boss's bar | Tried, passes; those two were not run | None |
+| `hidden-boss-room.spec.ts` | his tips all show | Tried: four tips fail with 21 px, two with 10, one with the 289 px board | None |
+| `squads-three-boards.spec.ts`, after a round | your newest match in sight | Tried: fails at 360 x 640 and 768 x 1024 with 21 px | None, with the smaller boards above |
+| `squads-three-boards.spec.ts`, turn order with browser bars | at least 6 whole rows at 390 x 664, 393 x 659 and 428 x 746, 4 at 360 x 560 | Tried: 5 and 2 with 21 px | **See below** |
+| `boss-side`, `dungeon-tokens`, `two-boards`, `recluse`, `tower-party`, `boss-dock`, `autochess-board` | figures, columns, small boards | Not run. Run them in the PR that touches them | Not known |
+
+`board-layout.spec.ts` isn't named in `docs/rules/eric.md`. `desktop-board.spec.ts`'s column rule is.
+
+**The turn order needs a call from you.** Its test quotes Eric ("most phones we can squeeze in 6 or 7"), at sizes that aren't key sizes. I'd keep the test as it is
+and let the Relay board give up the line's height there too, about 21 px (272 to 251 at 390 x 664). Lowering the row counts would need Eric's OK.
+
+**Not explained:** on the throwaway build the Hidden Boss's room on a computer failed once at its last line, a database read for who fought
+(`hidden-boss-room.spec.ts:433`), and the test with two players who never arrive timed out once on a disabled Challenge button (`:436`). Both passed
+in one run on main. They don't look like layout, but I didn't rerun them on the throwaway build, so watch them in PR 1.
