@@ -576,3 +576,47 @@ test("a 1 v 1 under way, on an account with no username yet: a reload and the fr
   await expect(a!.locator(".pick-name")).toBeVisible({ timeout: 20_000 });
   for (const p of [a!, b!]) await p.context().close();
 });
+
+test("signing out with your 50 v 50 party up, searching or not, leaves it first: this page stays at the front door, never in the party's match, and nothing of the party is kept (Dec 30)", async ({ browser }) => {
+  test.setTimeout(2 * 60_000);
+  // (A computer's window: its side menu has Settings beside the party.)
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+  await signInOn(page);
+  const name = `Pia${tag()}`;
+  await page.goto("/");
+  await signUp(page, name);
+  await closeWelcome(page);
+  // (A lobby of its own, filled 25 s after it opens.)
+  const home = `/?nolanding&debug&pool=so-${Date.now().toString(36).slice(-6)}&partyfill=25`;
+  await page.goto(home);
+  // (What this page says to its party, and to the lobby its search found.)
+  let said: string[] = [];
+  page.on("websocket", (ws) => /\/api\/(crowd\/party|lobby)\//.test(ws.url()) && ws.on("framesent", (f) => said.push(String(f.payload))));
+  const party = () => page.evaluate(() => localStorage.getItem("brc.crowdparty.current"));
+  for (const searching of [false, true]) {
+    await pickMode(page, "50 v 50");
+    await page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Party/ }).click();
+    await play(page).click();
+    const find = page.getByRole("button", { name: "Find match" });
+    await expect(find).toBeEnabled();
+    expect(await party()).toMatch(/^[A-Z2-9]{5}$/);
+    said = [];
+    if (searching) {
+      await find.click();
+      await expect(page.locator(".fd-count-of")).toHaveText("/ 100", { timeout: 15_000 });
+    }
+    await page.locator(".fd-side").getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("button", { name: "Sign out", exact: true }).click({ timeout: 10_000 });
+    await expect.poll(async () => (await me(page)).signedIn).toBe(false);
+    expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("brc.crowdparty.")))).toEqual([]);
+    expect(said.filter((m) => m === '{"t":"leave"}'), "the party is told, once, and so is the lobby").toHaveLength(searching ? 2 : 1);
+    // (Past the lobby's fill: its match begins without this page.)
+    if (searching) await page.waitForTimeout(30_000);
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+    if (searching) break;
+    await page.goto(home);
+    expect((await page.request.post("/api/auth/password", { data: { who: name, password: PASS } })).status()).toBe(200);
+    await page.reload();
+  }
+  await page.context().close();
+});

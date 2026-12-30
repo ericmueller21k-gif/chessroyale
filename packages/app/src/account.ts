@@ -1815,10 +1815,17 @@ export async function savePassword(password: string, now: string | null): Promis
 /** A new account's username, picked before it goes in (screens/PickName.tsx). */
 export const pickName = async (name: string): Promise<void> => set({ profile: await api<Profile>("/api/me/name", { method: "POST", body: JSON.stringify({ name }) }) });
 
+/** What this device leaves before its account goes, signed out or deleted (squads.ts: its parties). */
+const leavings = new Set<() => void>();
+export const beforeSignOut = (fn: () => void): void => void leavings.add(fn);
+const leaveAll = (): void => leavings.forEach((fn) => fn());
+
 export async function signOut(everywhere = false): Promise<void> {
   // (A finished game's result still to be sent goes first: the next account's device would drop it as another's, and the game would
   // then be recorded as left.)
   await sendUnsentResult();
+  // (Its parties too, while this device can still speak for it: one left connected took the signed-out page into its match. Dec 30.)
+  leaveAll();
   // (`everywhere`: Settings' "Sign out everywhere", Dec 3: every device signed in to this account is signed out, this one too.)
   const profile = await api<Profile>(everywhere ? "/api/auth/logout/everywhere" : "/api/auth/logout", { method: "POST" });
   // (Its parties are its own, squads.ts's keys: the next account on this device doesn't come back to them, or see who was in them.)
@@ -1844,6 +1851,7 @@ export const ACCOUNT_DATA_URL = "/api/me/data";
  * storage, settings included) and the app starts afresh, as a new visitor. Throws the server's message on failure.
  */
 export async function deleteMyAccount(): Promise<void> {
+  leaveAll();
   await api("/api/me/delete", { method: "POST", body: JSON.stringify({ confirm: "delete" }) });
   // (`hunchess.` too, Dec 21: the maze's run and its record, the quests', events' and crates' notes and the rest were left behind.)
   forgetKept((k) => k.startsWith("brc.") || k.startsWith("hunchess-") || k.startsWith("hunchess."));

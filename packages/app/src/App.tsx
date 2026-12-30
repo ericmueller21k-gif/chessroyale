@@ -2059,7 +2059,9 @@ export function App() {
     const inLobby = match instanceof NetMatch && !!match.partyPass && match.partyPass === crowdPass.current;
     if (crowdParty.done) {
       markCrowdPartyScreen(null);
-      if (crowdParty === crowdHeld.current && inLobby && inQueue(match)) return;
+      // (Signed out with it searching: out of the lobby it was in too, as Leave does.)
+      if (crowdParty.left && inLobby && (match.phase.kind === "lobby" || match.phase.kind === "loading")) leave();
+      else if (crowdParty === crowdHeld.current && inLobby && inQueue(match)) return;
       if (crowdParty.error && crowdParty !== quietParty.current) setError(crowdParty.error);
       setCrowdParty(null);
       return;
@@ -2076,6 +2078,12 @@ export function App() {
       crowdParty.close();
       markCrowdPartyScreen(null);
     }
+  });
+  // (A Squads party left by signing out: its card goes with it.)
+  useEffect(() => {
+    if (!party?.left) return;
+    setParty(null);
+    setPartyOpen(false);
   });
   // (An old Boss Battle party link: the Boss Battle screen, its address plain.)
   useEffect(() => {

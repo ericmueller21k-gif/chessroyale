@@ -23,7 +23,7 @@ import {
   type SquadsBlock,
   type SquadsServerMessage,
 } from "@chessroyale/chess/squads";
-import { account, playerName } from "./account.ts";
+import { account, beforeSignOut, playerName } from "./account.ts";
 import { MatchLink, ServerClock, partingWord } from "./link.ts";
 import { crumb } from "./problems.ts";
 import { t, type Key } from "./i18n/index.ts";
@@ -1200,9 +1200,13 @@ export class PartyClient {
   private late: ReturnType<typeof setTimeout> | undefined;
   /**
    * The leader's Find match (Squads' PLAY): on its way to the party ("asked": the button is greyed), the connection dropped before it
-   * answered ("dropped"), and back with no search begun ("lost": the screen says so; it's never sent again by itself). Dec 30.
+   * answered ("dropped"), and back with no search begun, or no answer in MATCH_LINK.answerMs ("lost": the screen says so; it's never sent
+   * again by itself). Dec 30.
    */
   search: "asked" | "dropped" | "lost" | null = null;
+  /** Left for good, here or by signing out. */
+  left = false;
+  private noAnswer: ReturnType<typeof setTimeout> | undefined;
   /** The party's last placing when it was tapped: the same one after isn't its answer. */
   private askedAfter: number | undefined;
   /** The server's clock less this device's (ms), from the last message: a 50 v 50 party's invites lapse by the server's time. */
@@ -1264,6 +1268,7 @@ export class PartyClient {
 
   connect() {
     if (this.done) return;
+    liveParties.add(this);
     this.socket.connect();
     this.late = setTimeout(() => {
       if (this.live || this.done) return;
@@ -1347,6 +1352,12 @@ export class PartyClient {
     this.send({ t: "queue" });
     // (A link that died without a word is found the sooner.)
     this.socket.ping();
+    clearTimeout(this.noAnswer);
+    this.noAnswer = setTimeout(() => {
+      if (this.search !== "asked" || this.done) return;
+      this.search = "lost";
+      this.emit();
+    }, MATCH_LINK.answerMs);
     this.emit();
   }
   cancel() {
@@ -1388,18 +1399,36 @@ export class PartyClient {
     if (this.socket.open || this.done || !hello.token) this.send({ t: "leave" });
     else partingWord(this.url, hello, { t: "leave" });
     this.forget();
-    this.done = true;
+    this.done = this.left = true;
+    liveParties.delete(this);
     this.socket.end();
     setTimeout(() => this.close(), 150);
+    this.emit();
   }
 
   /** Close the socket. (Off to a lobby, the party keeps you as a member: "Back to your party" reconnects.) */
   close() {
     this.done = true;
+    liveParties.delete(this);
     clearTimeout(this.late);
+    clearTimeout(this.noAnswer);
     this.socket.dispose();
   }
 }
+
+/** The parties this page is connected to. */
+const liveParties = new Set<PartyClient>();
+/**
+ * Signing out, or deleting the account: out of every party it's in on this device, the connected ones and those only remembered (their
+ * screen closed), so no friend keeps a member who has gone.
+ */
+beforeSignOut(() => {
+  for (const p of [...liveParties]) p.leave();
+  for (const kind of ["squads", "crowd", "tower"] as const) {
+    const code = currentParty(kind);
+    if (code) new PartyClient(code, () => undefined, kind).leave();
+  }
+});
 
 /** A move in a board's position before it (the brilliant move just played): SAN if it reads, else as sent. */
 function sanBefore(m: LocalMatch, board: number, move: string): string {

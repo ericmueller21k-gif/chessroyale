@@ -5114,8 +5114,9 @@ export const SEARCH_PUZZLES = {
  */
 export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000, quickTries: 20, pingEveryMs: 5_000, deadAfterMs: 10_000, askMs: 6_000, askMaxMs: 24_000 };
 /** The 50 v 50's and Squads' tries to connect again: DUEL_LINK's waits for the first `quickTries` (about 10 s), then up to `slowMs` apart.
- * `lateMs`: a party's first connection still not made says "Connecting…" from then on. */
-export const MATCH_LINK = { quickTries: 8, slowMs: 8_000, lateMs: 3_000 };
+ * `lateMs`: a party's first connection still not made says "Connecting…" from then on. `answerMs`: a party's Find match with no answer by
+ * then is given up (Dec 30: greyed for good, the party having nothing to say to someone it no longer has). */
+export const MATCH_LINK = { quickTries: 8, slowMs: 8_000, lateMs: 3_000, answerMs: 10_000 };
 
 export const RANKED_1V1 = {
   /**
