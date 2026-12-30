@@ -15543,7 +15543,8 @@ a.fd-row-link {
 /* -- The soundtrack (screens/Soundtrack.tsx): the player, which stays in view, then a row a song -- */
 .st-player {
   position: sticky;
-  top: calc(env(safe-area-inset-top) + 8px);
+  /* (Under the search bar or the maintenance banner, when one shows: --banner-h is 0 otherwise.) */
+  top: calc(max(env(safe-area-inset-top), var(--banner-h)) + 8px);
   z-index: 1;
   display: flex;
   align-items: center;
@@ -15591,9 +15592,38 @@ a.fd-row-link {
   width: 100%;
   height: 32px;
   margin: 0;
-  accent-color: var(--fd-gold);
+  background: none;
+  -webkit-appearance: none;
+  appearance: none;
   cursor: pointer;
   touch-action: none;
+  /* (Drawn here: with a light accent color the browser makes the part still to play nearly black, which reads as filled.) */
+  --bar: linear-gradient(to right, var(--fd-gold) calc(8px + (100% - 16px) * var(--at)), color-mix(in srgb, var(--fd-muted) 40%, transparent) 0);
+}
+.st-player input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bar);
+}
+.st-player input::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bar);
+}
+.st-player input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--fd-gold);
+}
+.st-player input::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--fd-gold);
 }
 .st img {
   flex: none;

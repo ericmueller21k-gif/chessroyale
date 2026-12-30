@@ -474,7 +474,7 @@ function FlagChoice({ flag }: { flag: Flag | undefined }) {
  * friends, how to play (the HunChess Handbook, with the privacy policy and terms in it: Eric, Dec 1), help (the feedback sheet:
  * bugs, feedback, ideas), installing and your sign-in; and for admins, testing (See the game as a player, practice mode, the eval bar).
  */
-function SettingsPage({ onBack, onHandbook }: { onBack: () => void; onHandbook?: () => void }) {
+function SettingsPage({ onBack, onHandbook, onSoundtrack }: { onBack: () => void; onHandbook?: () => void; onSoundtrack?: () => void }) {
   const { config, profile, failed } = useAccount();
   useRedrawOn(onMuteChange);
   useRedrawOn(onMusicChange);
@@ -542,6 +542,10 @@ function SettingsPage({ onBack, onHandbook }: { onBack: () => void; onHandbook?:
         <Toggle title={t("settings.music")} checked={!isMuted() && musicOn()} disabled={isMuted()} onChange={setMusicOn}>
           {isMuted() ? t("settings.musicOff") : t("settings.musicInfo")}
         </Toggle>
+        {/* (The songs whole, /soundtrack: for an account, so a guest sees it greyed, as Purchases.) */}
+        <button type="button" class={`fd-row-link settings-soundtrack${limitedGuest() ? " guest-locked" : ""}`} onClick={() => guestTap() || onSoundtrack?.()}>
+          {t("settings.soundtrack")}
+        </button>
         <Toggle title={t("settings.vibration")} checked={canVibrate && vibrationOn()} disabled={!canVibrate} onChange={setVibrationOn}>
           {greyed ? told("settings", greyed) : t("settings.vibrationInfo")}
         </Toggle>

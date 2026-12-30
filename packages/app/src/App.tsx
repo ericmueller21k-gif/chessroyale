@@ -628,7 +628,7 @@ export function App() {
   const [showFriends, setShowFriends] = useState(() => location.pathname === "/friends");
   /** The season ladder (/ladder: screens/Ladder.tsx; Eric, Nov 25). */
   const [showLadder, setShowLadder] = useState(() => location.pathname === "/ladder");
-  /** The game's songs (/soundtrack: screens/Soundtrack.tsx; Eric, Dec 30). By its address only, for now. */
+  /** The game's songs (/soundtrack: screens/Soundtrack.tsx; Eric, Dec 30). By its address, and Settings' row. */
   const [showSoundtrack, setShowSoundtrack] = useState(() => location.pathname === "/soundtrack");
   /** The Weekly Cup's pages (docs/areas/events.md): an event's (/events/ID; /events opens the live or next one) or Past winners (/events/past). */
   const [eventView, setEventView] = useState<{ id: string | null } | { past: true } | null>(() => {
@@ -890,7 +890,7 @@ export function App() {
     setRaidOpen(false);
     if (location.pathname !== "/") history.replaceState(null, "", "/");
   }, [trialOver]);
-  const guestOut = !!profile && limitedGuest() && (!!showShop || showTown || showColosseum || showAutoChess || showFriends || showLadder || !!eventView);
+  const guestOut = !!profile && limitedGuest() && (!!showShop || showTown || showColosseum || showAutoChess || showFriends || showLadder || showSoundtrack || !!eventView);
   useEffect(() => {
     if (!guestOut) return;
     setShowShop(false);
@@ -899,6 +899,7 @@ export function App() {
     setShowAutoChess(false);
     setShowFriends(false);
     setShowLadder(false);
+    setShowSoundtrack(false);
     setEventView(null);
     if (location.pathname !== "/") history.replaceState(null, "", "/");
     openSignUp();
@@ -3822,6 +3823,10 @@ export function App() {
         <SettingsScreen
           onBack={() => pageBack(() => setShowSettings(false))}
           onHandbook={() => openHandbook("settings")}
+          onSoundtrack={() => {
+            setShowSettings(false);
+            setShowSoundtrack(true);
+          }}
         />
       </FrontFrame>
     );

@@ -11,7 +11,7 @@ import SONGS from "./soundtrack-songs.json" with { type: "json" };
  *   GET /tracks/<id>.mp3      a song (a Range gets its part: an iPhone plays nothing without it), and <id>.jpg its cover
  *   GET /tracks/all.zip       those songs in one file, stored as they are and sent as they're read
  * `?as=player` on any of them: an admin gets a player's answer (the app's "See the game as a player").
- * No sign-in is needed. The database is read only for a visitor with a session, and never for a song everyone may have.
+ * Only an account gets here: a request with no session is answered 401 before this (index.ts, `hasAccount`).
  */
 export interface Song {
   /** Its file's name, and its boss's id where it's a boss's. */
@@ -56,7 +56,7 @@ export async function handleSoundtrack(request: Request, path: string, assets: A
   const headers = {
     ...appHeaders([]),
     "content-type": kind === "mp3" ? "audio/mpeg" : "image/jpeg",
-    "cache-control": out ? "public, max-age=3600" : "private, no-store",
+    "cache-control": out ? "private, max-age=3600" : "private, no-store",
     "accept-ranges": "bytes",
   };
   const part = kind === "mp3" ? partOf(request.headers.get("range"), all.byteLength) : null;

@@ -1,5 +1,5 @@
 import { stockfishRefuses } from "@chessroyale/chess";
-import { AUTOCHESS_PVP, LEAVES, OPS, PAYMENTS, RAID_SETTINGS, RANKED_EMAIL_LINE, SANTA_MATCH, WATCH_GUEST, WATCH_REFUSED, WEEKLY_CUP_TEXT, bossDef, bossIdFromLink, isGameCode, lockedLine, modeSettings, pawnColorOf, type LeaveMode, type RankedLeaves, SERVER_LINES } from "@chessroyale/core";
+import { AUTOCHESS_PVP, GUEST_LINES, LEAVES, OPS, PAYMENTS, RAID_SETTINGS, RANKED_EMAIL_LINE, SANTA_MATCH, WATCH_GUEST, WATCH_REFUSED, WEEKLY_CUP_TEXT, bossDef, bossIdFromLink, isGameCode, lockedLine, modeSettings, pawnColorOf, type LeaveMode, type RankedLeaves, SERVER_LINES } from "@chessroyale/core";
 import { Lobby } from "./lobby-do.ts";
 import { SquadsLobby, SquadsParty } from "./squads-do.ts";
 import { squadsTestAllowed, testLobbyOptions } from "./squads-lobby.ts";
@@ -42,7 +42,7 @@ import { payPointsBackNow } from "./rank-protection.ts";
 import { orElse, overloadAnswer, overloaded, readTogether } from "./reads.ts";
 import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, accountOr503, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
 import { banCheck } from "./fairplay.ts";
-import { BAN_COOKIE, BAN_HEADER, UNMARK, banAnswer, banGate } from "./ban-gate.ts";
+import { BAN_COOKIE, BAN_HEADER, UNMARK, banAnswer, banGate, sessionSignedIn } from "./ban-gate.ts";
 import { caseMailer } from "./fairplay-mail.ts";
 import { handleAdmin, isAdmin, testSwitchesOn, type AdminEnv } from "./admin.ts";
 import { handleTestAccounts } from "./test-accounts.ts";
@@ -317,13 +317,27 @@ async function askedByAdmin(env: Env, request: Request): Promise<boolean> {
   return isAdmin(env, await userFromToken(d1Sql(env.DB), token, Date.now()).catch(() => null));
 }
 
+/**
+ * Whether an account is asking (the soundtrack, which is no `/api/*` route, so the guest gate never sees it). No session: no, with nothing
+ * read. One: the guest gate's own read, kept. A database that doesn't answer: no, as nothing after this asks again. Where sign-in isn't set
+ * up (local, the e2e), a guest's session will do, as everywhere.
+ */
+async function hasAccount(env: Env, request: Request): Promise<boolean> {
+  const token = readCookie(request, SESSION_COOKIE);
+  if (!token || !env.DB) return false;
+  if (!signInRequired(await withSecrets(env))) return true;
+  return sessionSignedIn(d1Sql(env.DB), env.DB, request, token, Date.now()).catch(() => false);
+}
+
 async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   // (The admin pages, fair play's, payments' and ops', are the Worker's own; everything else outside /api is the app. Every /admin/* path
   // reaches the Worker first (wrangler.jsonc's run_worker_first), so this list alone decides: a new admin page goes here.)
   const admin = /^\/admin\/(fairplay|payments|ops|events|testers)(\/|$)/.test(url.pathname);
   // (The app's page, handed on under the app's own headers: security-headers.ts `appFile`, never the API's policy, which would blank it.)
-  // (The soundtrack's list, songs, covers and zip: soundtrack.ts. `?as=player`: an admin seeing the game as a player.)
+  // The soundtrack's list, songs, covers and zip (soundtrack.ts), for an account only: guests cost the server nothing (Eric, Dec 14).
+  // (`?as=player`: an admin seeing the game as a player.)
+  if (url.pathname.startsWith("/tracks/") && !(await hasAccount(rawEnv, request))) return json({ message: GUEST_LINES.account, signUp: true }, 401, { "cache-control": "no-store" });
   if (url.pathname.startsWith("/tracks/")) return handleSoundtrack(request, url.pathname, rawEnv.ASSETS, async () => url.searchParams.get("as") !== "player" && askedByAdmin(rawEnv, request), Date.now());
   if (!url.pathname.startsWith("/api/") && !admin) return appFile(rawEnv.ASSETS, request);
   // One Origin check for every request that changes something, the API's and the admin pages' (Dec 3, the accounts audit; it replaces the

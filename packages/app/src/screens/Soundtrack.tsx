@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import { limitedGuest } from "../account.ts";
 import { toolsShown } from "../admin-view.ts";
 import { Fit } from "../components/Fit.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { t } from "../i18n/index.ts";
+import { useTutorialOpen } from "../tutorial/open.ts";
+import { useAccount } from "./Profile.tsx";
 
 /**
  * The soundtrack (/soundtrack; Eric, Dec 30: "somewhere where I don't need to keep asking for it"; docs/areas/soundtrack.md): every song
  * the server lists for this visitor (server/src/soundtrack.ts), each with Play and a download, and all of them in one zip. One <audio>
  * plays them, and the next song follows on. (Its controls are ours: the browser's own left a phone no room to seek.) No music of the game's
- * own plays on the front door's pages, so there's none to quiet; leaving the page stops the song with it.
+ * own plays on the front door's pages, so there's none to quiet. The song stops as the page goes (a match, the town and the queue's stage
+ * each take its place) and as a tutorial opens over it. It's for accounts: a guest gets the sign-up prompt (App.tsx, `guestOut`).
  */
 interface Song {
   id: string;
@@ -34,7 +38,10 @@ export function SoundtrackScreen({ onBack }: { onBack: () => void }) {
       .then((r) => (r.ok ? (r.json() as Promise<List>) : Promise.reject(new Error(String(r.status)))))
       .then(setList, () => setList("failed"));
   };
-  useEffect(load, []);
+  // (Asked once the account is known, and never for a guest, who is on the way home.)
+  const { config, profile } = useAccount();
+  const mayAsk = (!!profile || config?.accounts === false) && !limitedGuest();
+  useEffect(() => void (mayAsk && load()), [mayAsk]);
   return (
     <div class="fd-page st">
       <header class="fd-page-head">
@@ -77,6 +84,17 @@ function Songs({ songs, zipBytes }: List) {
   const [time, setTime] = useState(0);
   const [failed, setFailed] = useState(false);
   const song = songs[at]!;
+  const tutorial = !!useTutorialOpen();
+  useEffect(() => void (tutorial && audio.current!.pause()), [tutorial]);
+  // (Its file let go too, so a phone's lock screen can't start it again under a game.)
+  useEffect(() => {
+    const el = audio.current!;
+    return () => {
+      el.pause();
+      el.removeAttribute("src");
+      el.load();
+    };
+  }, []);
   // (Set on the element in the tap itself, not by the next draw: an iPhone starts a sound only inside a tap.)
   const play = (i: number) => {
     const el = audio.current!;
@@ -106,6 +124,7 @@ function Songs({ songs, zipBytes }: List) {
             value={Math.round(time)}
             aria-label={t("soundtrack.seek")}
             aria-valuetext={length(time)}
+            style={{ "--at": Math.min(1, time / song.seconds) }}
             onInput={(e) => {
               audio.current!.currentTime = Number(e.currentTarget.value);
               setTime(Number(e.currentTarget.value));

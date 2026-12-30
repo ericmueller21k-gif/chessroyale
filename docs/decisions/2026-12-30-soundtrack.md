@@ -7,6 +7,8 @@ Eric: "Have a helper build the full game soundtrack somewhere where I don't need
 - **The files are in the app** at 128 kbps (71 MB), the game's own quality, not in a store of their own: nothing to create or upload by hand.
 - **The Worker hands each one on,** so songs players haven't met (the Hidden Boss, the Stranger, bosses for admins first, and Santa and
   the Holiday Dungeon until it opens) are an admin's alone.
-- **Signed-out visitors get the page.** This is a use of the server for guests, beside Dec 14's rule: the brief asked for no sign-in.
+- **It needs an account.** Dec 14's rule stands: guests cost the server nothing. A guest gets the sign-up prompt, as at the shop's address.
+- **Settings links to it,** beside the music switch: the installed app has no address bar, so there was no other way in.
+- **A song never plays under a game:** it stops as a match, the town or a tutorial starts.
 
 How it works: [soundtrack.md](../areas/soundtrack.md).
