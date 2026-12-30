@@ -381,7 +381,8 @@ export function SimulScreen({ match }: { match: GameView }) {
   const v = match.simul;
   const now = useFrameNow();
   const computer = useMedia(COMPUTER_LAYOUT);
-  const [watch, setWatch] = useState(0);
+  // (The board watched big; null, yours: yours is only board 0 for the first seat. Dec 30: the other three began on the first seat's.)
+  const [watch, setWatch] = useState<number | null>(null);
   // (The header and the boss's place don't move with the frame: drawn as the match changes, useStillKey.)
   const still = useStillKey(match, now);
   const hud = useMemo(() => <Hud match={match} />, [match, still]);
@@ -390,8 +391,8 @@ export function SimulScreen({ match }: { match: GameView }) {
   const layout = useBossLayout();
   const under = useMemo(() => besideBoard(match, layout, <UnderBoard match={match} />), [match, still, layout.strip, layout.computer]);
   const panel = useMemo(() => (layout.strip ? <BossPanel match={match} /> : undefined), [match, still, layout.strip]);
-  // (Back to your board, the first: the same callback every frame, so the dock isn't drawn again for it.)
-  const back = useCallback(() => setWatch(match.simul?.boards[0]?.id ?? 0), [match]);
+  // (Back to your board: the same callback every frame, so the dock isn't drawn again for it.)
+  const back = useCallback(() => setWatch(null), []);
   // The boards set, before the clocks run (Eric, Oct 17: a player who's never seen the split needs a moment): a big 5, 4,
   // 3, 2, 1 on every board, a tick each second, as a round's 3-2-1 (`at`: when the clocks start).
   const clocksAt = match.phase.kind === "simul" ? match.phase.at : 0;
