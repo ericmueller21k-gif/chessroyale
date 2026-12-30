@@ -497,7 +497,7 @@ placements "…goes on your record."). Squads: its own section below.
   placed half a place behind their result (`crowdEntrantsOf`), so anyone who stayed and was cut at that place later is ahead of them.
   **The lockout (Dec 5):** 1 v 1's leave rules from the mode's own marks (`rankedLeaves(sql, id, now, "crowd")`, `LEAVES`): with
   `lockAt` (8) marks among the last `window` (20) counted matches, 50 v 50 is locked for `lockHours` (24) from the latest. PLAY refuses
-  it (403 `{ message, lockedUntil, lock }`, as 1 v 1's; `lockedLine(lock, LEAVES, "crowd")`), read on every ask, a ticket or not (`modeLockOf`; #1252's review, F1);
+  it (403 `{ message, lockedUntil, lock }`, as 1 v 1's; `lockedLine(lock, LEAVES, "crowd")`), read on every ask, a ticket or not (`modeRefusal`, the lobby's check too; #1252's review, F1);
   a party with a locked member waits in line with "Bo is locked out for leaving matches early." (`partyLockedLine`), asking
   again each minute, until the lock ends or they leave it, so a party of one can't get round it. No delayed queue in this mode (the
   decision note says why); none while the ranks or `PAUSE_LEAVE_PENALTIES` rest. Squads the same, from its own marks.
@@ -588,7 +588,7 @@ entry says the same.
 | The queue | `packages/server/src/matchmaker.ts` (duel mode, `duelNext`, `cancel`), `queue.ts` (`PAIR_BY_RATING`) |
 | Routes, the cron's purge | `packages/server/src/index.ts` (`duelRoute`, `scheduled`) |
 | Leaving early: the math (fees, dodge levels, the last 20, the standing) | `packages/core/src/ranked-leaves.ts`; numbers `LEAVES` |
-| Leaving early in 50 v 50 and Squads: the lock at PLAY and a party's Find match (`modeLockOf`; `rankedLeaves` and `marksOf` with the mode; core `LeaveMode`, `lockedLine`, `partyLockedLine`) | `packages/server/src/mode-ranks.ts`, `index.ts` (`/api/play`, `/api/squads/play`, `lockedAnswer`), `squads-do.ts` (`SquadsParty.lockedMember`), `ranked-schema.ts`; `packages/core/src/ranked-leaves.ts` |
+| Leaving early in 50 v 50 and Squads: the lock at PLAY and a party's Find match (`modeRefusal`, `modeLockOf`; `rankedLeaves` and `marksOf` with the mode; core `LeaveMode`, `lockedLine`, `partyLockedLine`) | `packages/server/src/mode-ranks.ts`, `index.ts` (`/api/play`, `/api/squads/play`, `lockedAnswer`), `squads-do.ts` (`SquadsParty.lockedMember`), `ranked-schema.ts`; `packages/core/src/ranked-leaves.ts` |
 | Leaving early: who left (`conductOf`), the room's record of it, recording it, reading it | `packages/chess/src/duel/rules.ts`, `packages/server/src/duel-room.ts`, `ranked.ts` (`recordDuel`, `recordDodges`, `purgeConduct`), `ranked-schema.ts` (`marksOf`, `rankedLeaves`) |
 | Leaving early on screen: home's line and note, the confirms, the stage's countdown | `packages/app/src/ranked.ts` (`leavesLine`, `leavesNote`, `abortNote`, `resignNote`; 50 v 50's and Squads' `modeLeaveCost`, used by `match-exit.ts` and `screens/squads-exit.ts`), `screens/Home.tsx` (`LeavesLine`, PLAY), `App.tsx` (the note), `screens/Duel.tsx`, `duel.ts` |
 | Fair play's checks of 1 v 1 games (the devices' numbers, the engine server, the level) | `packages/server/src/fairplay-duel.ts`, core `duel-fairplay.ts`, chess `duel/judge.ts`, app `duel-judge.ts`; the case page in `admin.ts` |

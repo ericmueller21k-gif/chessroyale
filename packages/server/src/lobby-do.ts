@@ -38,7 +38,8 @@ import { readTogether } from "./reads.ts";
 import { socketAllows } from "./socket-limits.ts";
 import { wornLook } from "./locker.ts";
 import { socketChatNo, socketRefusal } from "./typed-chat.ts";
-import { modeRanksOn, modeRecordOf, modeSeatOf, recordCrowdResult, type ModeSeat } from "./mode-ranks.ts";
+import { modeRanksOn, modeRecordOf, modeRefusal, modeSeatOf, recordCrowdResult, type ModeRefusal, type ModeSeat } from "./mode-ranks.ts";
+import type { SeatAccounts } from "./party-seats.ts";
 
 const library = openings as unknown as Opening[];
 
@@ -737,7 +738,7 @@ export class Lobby extends DurableObject<Env> {
   async create(
     code: string,
     overrides?: LobbyRecord["overrides"],
-    auto?: { fillAt: number | null; botsOff?: boolean; reserve?: number; reserveFor?: readonly (string | null)[]; reserveMs?: number; engine?: boolean; party?: { size: number; pass: string } },
+    auto?: { fillAt: number | null; botsOff?: boolean; reserve?: number; reserveFor?: readonly (string | null)[]; reserveMs?: number; engine?: boolean; party?: { size: number; pass: string; accounts?: SeatAccounts } },
     keepMs?: number,
     party?: PartyLobby,
   ): Promise<boolean | number> {
@@ -757,7 +758,7 @@ export class Lobby extends DurableObject<Env> {
     await this.persist(core);
     // Matchmaking in batches: seats for the players on their way (how many it could give), or a 50 v 50 party's, whole.
     if (auto?.party) {
-      const held = core.reserveParty(auto.party.size, auto.party.pass, auto.reserveMs ?? CAPACITY.queue.reservationMs, 0, true);
+      const held = core.reserveParty(auto.party.size, auto.party.pass, auto.reserveMs ?? CAPACITY.queue.reservationMs, 0, true, auto.party.accounts);
       if (held) await this.persist(core);
       // (Not held, never so in a new lobby: 0, not false, so the matchmaker doesn't take it for a code in use.)
       return held ? true : 0;
@@ -770,12 +771,12 @@ export class Lobby extends DurableObject<Env> {
    * Matchmaking: a 50 v 50 party's seats, all of them under its pass (held `ms` for its members to connect), or none: false when
    * they won't fit (with the seats held for others, and every party here whole on one team: LobbyCore.reserveParty).
    */
-  async reserveParty(size: number, pass: string, ms: number): Promise<boolean> {
+  async reserveParty(size: number, pass: string, ms: number, accounts?: SeatAccounts): Promise<boolean> {
     if (!this.record || (await this.closeIfDue())) return false;
     const core = this.core(this.record.code);
     const now = Date.now();
     this.reservations = this.reservations.filter((r) => r.until > now);
-    const held = core.reserveParty(size, pass, ms, this.reservations.length);
+    const held = core.reserveParty(size, pass, ms, this.reservations.length, false, accounts);
     if (held) await this.persist(core);
     return held;
   }
@@ -860,6 +861,9 @@ export class Lobby extends DurableObject<Env> {
     // a failed read lets them in, as a ban's does). Private lobbies and invites: anyone. The #618 review, m4.
     const pooled = account ? (check ? !!check.pooled : null) : false;
     const apart = !guest && !seated && !!this.record.auto && pooled !== null && pooled !== !!this.record.engine;
+    // (Locked out of 50 v 50: no new seat in a public one, PLAY's own check, mode-ranks.ts modeRefusal.)
+    const locked = !guest && !seated && crowdRankedLobby(this.record) ? await modeRefusal(this.env, account?.id, "crowd") : null;
+    if (!this.record) return new Response("No such lobby", { status: 404 });
     // (Admins, ADMIN_EMAILS as for the fair-play review: the boss battle's test trigger.)
     const admin = !guest && isAdmin(secrets, account);
     // Chat's sender marks (typed-chat.ts ChatSocket), set here and never from a message: a signed-in account sends (and types once its
@@ -870,7 +874,7 @@ export class Lobby extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server);
-    this.attach(server, { userId: account?.id, guest, banned, ...(apart ? { apart } : {}), ...(admin ? { admin } : {}), ...(typer ? { typer } : {}), ...(resident ? { resident } : {}) });
+    this.attach(server, { userId: account?.id, guest, banned, ...(apart ? { apart } : {}), ...(locked ? { locked } : {}), ...(admin ? { admin } : {}), ...(typer ? { typer } : {}), ...(resident ? { resident } : {}) });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -885,7 +889,7 @@ export class Lobby extends DurableObject<Env> {
       return;
     }
     if (!atTheDoor(msg)) return;
-    const attached = ws.deserializeAttachment() as { playerId?: string; userId?: string; guest?: boolean; banned?: boolean; apart?: boolean; admin?: boolean; typer?: boolean; resident?: boolean } | null;
+    const attached = ws.deserializeAttachment() as { playerId?: string; userId?: string; guest?: boolean; banned?: boolean; apart?: boolean; locked?: ModeRefusal; admin?: boolean; typer?: boolean; resident?: boolean } | null;
     // The residents' switches (PAUSE_RESIDENTS, or RESIDENTS_PLAY "0"; residents.ts): a resident's hello is refused, and any other message of theirs
     // closes their socket (their seat goes to a bot by LEAVING.awayMs, as anyone's who leaves).
     if (attached?.resident && residentsRefused(this.env)) return this.refuseResident(ws, attached.playerId);
@@ -943,10 +947,12 @@ export class Lobby extends DurableObject<Env> {
         return;
       }
       // (The other side of the engine pool: told what anyone is told once a match has begun. Not a 50 v 50 party's member with
-      // its pass: one pooled member takes the whole party to the pool's queue, so the server sent them here. The fix round of #747, H1.)
-      if (attached?.apart && !core.crowdPassOpen(msg.party)) {
-        ws.send(JSON.stringify({ t: "error", message: MATCH_STARTED, now: Date.now() }));
-        ws.close(1008, MATCH_STARTED);
+      // its pass, which is for its members' accounts: one pooled member takes the whole party to the pool's queue, so the server sent them
+      // here. The fix round of #747, H1. Nor is a member refused for a lock: their party's ask checked them.)
+      const no = attached?.apart ? MATCH_STARTED : attached?.locked?.message;
+      if (no && !core.crowdPassOpen(msg.party, attached?.userId)) {
+        ws.send(JSON.stringify({ t: "error", message: no, now: Date.now() }));
+        ws.close(1008, no.slice(0, 100));
         return;
       }
       const before = this.record.humans.length;

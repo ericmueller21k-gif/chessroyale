@@ -70,7 +70,7 @@ Lanes: `hub` (joining and filling a lobby, the queue screen), `ranked` (the matc
   when its last person presses Leave (`emptiedAt`). The match's ranked status counts everyone who played
   (`ranked()`), so leaving never makes it unranked.
 - **50 v 50's party** (Nov 16, [decision](../decisions/2026-11-16-crowd-party.md)): its object (`SquadsParty`, kind "crowd") asks the
-  crowd queue as PLAY's Default does, one ticket `{ size, pass }` (`seatParty`): all its seats held in one lobby under its pass
+  crowd queue as PLAY's Default does, one ticket `{ size, pass, accounts }` (`seatParty`): all its seats held in one lobby under its pass, for its members' accounts (`seatIsFor`)
   (`reserveParty`, `CAPACITY.queue.reservationMs`), only while every party there, at full size, still fits whole on one team (core's
   `packParties`) and the hold ends before the fill, else a new lobby (held until its fill); a late member still joins the group, a pooled
   member's party passes the pool's door by its pass while its hold lasts; at the start each party plays on one team (`assignTeams`). Find

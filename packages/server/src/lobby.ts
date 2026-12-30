@@ -113,6 +113,7 @@ import {
   RIDE_STAY,
 } from "@chessroyale/chess";
 import { seatName } from "./text-filter.ts";
+import { seatIsFor, type SeatAccounts } from "./party-seats.ts";
 import { noteCrowdRound } from "./scoresheets-count.ts";
 import { fightRow, fightStrength, type FightKind, type FightRow, type FightStart } from "./recluse-stats.ts";
 
@@ -426,9 +427,10 @@ export interface LobbyRecord {
   createdAt: number;
   /**
    * A matchmade 50 v 50's parties (Nov 16, docs/decisions/2026-11-16-crowd-party.md), by their pass: the seats held for them
-   * (`size`, until `until`: then any not taken go back to everyone), and who of them has joined. Each plays on one team.
+   * (`size`, until `until`: then any not taken go back to everyone), whose they are (`accounts`: party-seats.ts seatIsFor), and who of them has
+   * joined. Each plays on one team.
    */
-  crowdParties?: Record<string, { size: number; ids: string[]; until: number }>;
+  crowdParties?: Record<string, { size: number; ids: string[]; until: number; accounts?: SeatAccounts }>;
   /** (`phase2`: the Hidden Boss's phase change and four boards online, from the cutscene's hold on: `recluse2`.) */
   phase: "lobby" | "opening" | "vote" | "play" | "scoring" | "reveal" | "stageBreak" | "final" | "boss" | "phase2" | "results";
   humans: Human[];
@@ -1436,7 +1438,7 @@ export class LobbyCore {
    * the seats of members still on their way); a `fresh` lobby, made for this party, holds them until its fill at most. True: held
    * (asked again for the same pass: as it was).
    */
-  reserveParty(size: number, pass: string, ms: number, singles = 0, fresh = false): boolean {
+  reserveParty(size: number, pass: string, ms: number, singles = 0, fresh = false, accounts?: SeatAccounts): boolean {
     if (!pass || !(size >= 1) || this.r.party || !isTeamMatch(this.settings)) return false;
     if (this.crowdPartyOf(pass)) return true;
     if (size > this.seatsLeft() - singles) return false;
@@ -1447,7 +1449,7 @@ export class LobbyCore {
     const half = Math.floor(this.settings.lobbySize / 2);
     if (!packParties(sizes, half, this.settings.lobbySize - half, () => 0.5)) return false;
     const hold = fillAt !== null && fresh ? Math.max(0, Math.min(ms, fillAt - now)) : ms;
-    this.r.crowdParties = { ...(this.r.crowdParties ?? {}), [pass]: { size, ids: [], until: now + hold } };
+    this.r.crowdParties = { ...(this.r.crowdParties ?? {}), [pass]: { size, ids: [], until: now + hold, ...(accounts ? { accounts } : {}) } };
     return true;
   }
 
@@ -1463,9 +1465,9 @@ export class LobbyCore {
    * (H1). Once the hold ends the door is shut (N4: a pooled friend who joined the party after its Find match can't take a late
    * member's seat in a clean lobby).
    */
-  crowdPassOpen(pass: unknown): boolean {
+  crowdPassOpen(pass: unknown, userId?: string): boolean {
     const p = this.crowdPartyOf(pass);
-    return !!p && p.ids.length < p.size && p.until > this.io.now();
+    return !!p && seatIsFor(p.accounts, userId) && p.ids.length < p.size && p.until > this.io.now();
   }
 
   /** When the last hold for a 50 v 50 party's members on their way ends (0: none): the fill never comes before it. */
@@ -1702,7 +1704,7 @@ export class LobbyCore {
     }
     // A 50 v 50 party's member: in its group (they'll play on one team), while it has room for them.
     const crowd = !pl ? this.crowdPartyOf(party.pass) : undefined;
-    if (crowd && crowd.ids.length < crowd.size) crowd.ids.push(id);
+    if (crowd && seatIsFor(crowd.accounts, userId) && crowd.ids.length < crowd.size) crowd.ids.push(id);
     if (!this.r.hostId) {
       this.r.hostId = id;
       if (!this.r.auto && !pl) this.r.maker = id;
