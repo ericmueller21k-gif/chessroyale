@@ -69,7 +69,7 @@
 
   /* Squads' match: the tiny boards over the board (relay's taller), its clocks' line under it. */
   .screen.game.sq-game {
-    --bd-room: 230px;
+    --bd-room: 246px;
   }
   .screen.game.sq-game.sq-relay {
     --bd-room: 250px;

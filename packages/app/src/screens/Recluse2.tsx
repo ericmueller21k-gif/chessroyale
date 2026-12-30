@@ -8,6 +8,7 @@ import { CHANGE_HANDS } from "../characters/recluse-transform.ts";
 import { RecluseTransform } from "../components/RecluseTransform.tsx";
 import { recluseSceneStand, useRect } from "../components/RecluseCutscene.tsx";
 import { play } from "../sound.ts";
+import { takenAt, type Taken } from "../captures.ts";
 import { BOSS_KITS } from "../characters/kits.ts";
 import { RECLUSE_LINES } from "../characters/recluse-lines.ts";
 import { EFFECTS } from "../characters/power-art.ts";
@@ -18,6 +19,7 @@ import { SpriteAnim } from "../components/BossEffect.tsx";
 import { BossSide } from "../components/BossCharacter.tsx";
 import { BossDock, clockLeft, type DockClockRun } from "../components/BossDock.tsx";
 import { Extra, Long, Say } from "../components/DockWords.tsx";
+import { useFitLines } from "../components/Fit.tsx";
 import { CenterCount, useFrameNow, useTicks } from "../components/Countdown.tsx";
 import { FightBanner } from "../components/FightBanner.tsx";
 import { COMPUTER_LAYOUT } from "../components/MatchMenu.tsx";
@@ -50,27 +52,34 @@ const QUARTER_BOARD = [1, 2, 0, 3] as const;
 /** Where a board sits in the square: its left and top and its size, as fractions of the square. */
 type Slot = { x: number; y: number; s: number };
 /**
- * The square's rows, as fractions of it: a `tag` row at the top for the small boards' names and clocks, the three small boards
- * (`mini` each, equal gaps across), and the big board (`big`) at the square's bottom, centered (its hearts in the room at its
- * right), the rest the gap between the rows (a watched board's name in it).
+ * The square's rows, from its foot up: the big board (`big`, a share of the square), `--edge` over it the three small ones, as big as
+ * the rest of it lets them be, and over those their tags (`tag` px; Eric, Dec 30: everything round a board one distance from it). `hearts`:
+ * the big board and its hearts are centered together, so both are inside the square (big ≤ 0.8 or so); else the board alone is.
  */
-type Rows = { tag: number; mini: number; big: number };
-/** A phone's (Eric, Dec 6: the three small boards shrunk so yours is bigger; its hearts keep the room at its right, big ≤ 0.8; 0.78 leaves the watched board's name its gap above it, 0.035 of the square, as before). */
-const PHONE: Rows = { tag: 0.045, mini: 0.14, big: 0.78 };
+type Rows = { tag: number; big: number; hearts: boolean };
+const PHONE: Rows = { tag: 16, big: 0.8, hearts: true };
+/** A computer's (Eric, Nov 16): its bottom edge and middle where phase 1's board's were (the dock under it). */
+const DESK: Rows = { tag: 20, big: 0.755, hearts: false };
+/** `--edge` (styles.css), and a board's hearts with the gap before them, as a share of it (.rc-hearts). */
+const EDGE = 7;
+const HEARTS = 1 / 8 + 0.012;
 /**
- * A computer's (Eric, Nov 16): the big board as big as the room for the three above it allows, so it stands three quarters of
- * phase 1's board, its bottom edge and middle where that board's were (the dock under it); the small ones at least a phone's.
+ * The slots in a square `px` across, each the drawn board itself (a whole multiple of 8 device pixels, `dpr` of them a px): the big one
+ * first, then the three small ones from the left, their middles a third of the square apart, so a tag has that much room.
  */
-const DESK: Rows = { tag: 0.035, mini: 0.18, big: 0.755 };
-/** The slots: the big one first, then the three small ones from the left. */
-function rows(r: Rows): Slot[] {
-  const gap = (1 - 3 * r.mini) / 4;
-  return [{ x: (1 - r.big) / 2, y: 1 - r.big, s: r.big }, ...[0, 1, 2].map((i) => ({ x: gap + i * (r.mini + gap), y: r.tag, s: r.mini }))];
+function rows(r: Rows, px: number, dpr: number): Slot[] {
+  const big = boardSize(r.big * px, dpr);
+  const mini = boardSize(px - big - EDGE - r.tag, dpr);
+  const x = (px - big * (r.hearts ? 1 + HEARTS : 1)) / 2;
+  return [{ x, y: px - big, s: big }, ...[1, 3, 5].map((i) => ({ x: (px * i) / 6 - mini / 2, y: px - big - EDGE - mini, s: mini }))].map((b) => ({ x: b.x / px, y: b.y / px, s: b.s / px }));
 }
-export const FOUR = { desk: rows(DESK), phone: rows(PHONE) } as const satisfies Record<string, readonly Slot[]>;
+/** The four slots on this screen in a square `width` px across (a phone's own, not measured yet). */
+const slotsIn = (desk: boolean, width: number) => rows(desk ? DESK : PHONE, width || (desk ? 644 : 360), boardRatio());
+export const FOUR = { desk: rows(DESK, 644, 1), phone: rows(PHONE, 360, 2) } as const satisfies Record<string, readonly Slot[]>;
 /** The slot for each quarter at the split's end: yours (bottom left) big, the others small in quarter order. */
 const SLOT_OF_QUARTER = [1, 2, 0, 3] as const;
-const slotStyle = (b: Slot) => ({ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.s * 100}%`, height: `${b.s * 100}%` });
+/** (A hair wider than its board, or a rounded share of the square would draw it a step smaller.) */
+const slotStyle = (b: Slot, width: number) => ({ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: width ? `${b.s * width + 0.1}px` : `${b.s * 100}%`, height: width ? `${b.s * width}px` : `${b.s * 100}%` });
 
 const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
@@ -103,19 +112,11 @@ function quarterStyle(q: number, t: number, desk: boolean, width: number): Recor
 
 /**
  * Where phase 2 draws a slot's board in a square `width` px across, for the phase change's quarters (each the board drawn whole in
- * that square, moved and scaled): its place as fractions of the square, its size as one of the whole board's. Its squares a whole multiple of 8 device pixels (board/logic.ts `boardSize`) in the slot's box (the
- * small boards inside their button's 2 px border), centered in it as styles.css's `.rc-played > .board-wrap` translate does.
- * Unmeasured (width 0): the slot itself.
+ * that square, moved and scaled): its place as fractions of the square, its size as one of the whole board's.
  */
 function playedBox(desk: boolean, slot: number, width: number): Slot {
-  const to = desk ? FOUR.desk[slot]! : FOUR.phone[slot]!;
-  if (!(width > 0)) return to;
-  const dpr = boardRatio();
-  const whole = boardSize(width, dpr);
-  const border = slot > 0 ? 2 : 0;
-  const inner = to.s * width - 2 * border;
-  const b = boardSize(inner, dpr);
-  return { x: (to.x * width + border + (inner - b) / 2) / width, y: (to.y * width + border + (inner - b) / 2) / width, s: b / whole };
+  const to = slotsIn(desk, width)[slot]!;
+  return width > 0 ? { ...to, s: (to.s * width) / boardSize(width, boardRatio()) } : to;
 }
 
 /** Sounds and lines of the phase change already started (by its start time and name): each once, as its beat comes. */
@@ -273,6 +274,8 @@ export function PhaseChangeScreen({ match, at }: { match: GameView; at: number }
         // (The God King stays in his place, greyed, as in phase 2: Eric, Nov 14.)
         king="benched"
         panel={panel}
+        // (None yet on the four new boards; the dock's row keeps their room.)
+        taken={NONE_TAKEN}
         // (No move is anyone's during the phase change: no clock.)
         clock={null}
         // (Never what his bubble or the banner says at the same moment, Eric, Oct 15; as the banner shows, the clock you'll have,
@@ -300,6 +303,8 @@ export function PhaseChangeScreen({ match, at }: { match: GameView; at: number }
   );
 }
 
+const NONE_TAKEN: Taken = { w: [], b: [] };
+
 const RESULT_WORD = (b: SimulBoardView) => {
   const r = b.result!;
   if (r.winner === "draw") return say("boss.resDraw");
@@ -313,7 +318,7 @@ const RESULT_WORD = (b: SimulBoardView) => {
  * is the dock's), the player's name on one you're watching.
  */
 function Tag({ b, v, now, big }: { b: SimulBoardView; v: SimulView; now: number; big?: boolean }) {
-  if (big) return b.you ? null : <span class="rc-tag">{b.name}</span>;
+  if (big) return b.you ? null : <Watched name={b.name} />;
   // (Paused online (his move late): where it stood as the pause began.)
   const paused = v.paused ?? null;
   const left = bankLeft(b, paused ?? now);
@@ -329,6 +334,19 @@ function Tag({ b, v, now, big }: { b: SimulBoardView; v: SimulView; now: number;
 
 /** (In English: found by it, `told`.) The dock's words (and the results screen's) when the fight ended with no result: his move never came from the engine server. */
 export const NO_RESULT_LINE = "No result: the Hidden Boss couldn't connect.";
+
+/** Whose board you're watching: its name between the first two small boards, smaller letters before a second row, down to 11 px. */
+function Watched({ name }: { name: string }) {
+  const at = useRef<HTMLSpanElement>(null);
+  useFitLines(at, name, 11);
+  return (
+    <span class="rc-watched" ref={at}>
+      <span class="rc-tag" data-fit="two">
+        {name}
+      </span>
+    </span>
+  );
+}
 
 function Outcome({ b, v }: { b: SimulBoardView; v: SimulView }) {
   if (!b.result) return v.noResult ? <span class="rc-result">{say("boss.noResult")}</span> : v.paused != null ? <span class="rc-result">{say("boss.hesThinking")}</span> : null;
@@ -358,13 +376,13 @@ function SimulBoard({ match, v, b, now, small, big, count, children }: { match: 
  * once its last heart's cut is over (the slash, then the fade: their work never in the same frames): its delay set as the class first applies, so a cell drawn anew mid-fade (a board watched big)
  * carries on from where it is rather than fading again.
  */
-function Cell({ b, slot, mini, onWatch, children }: { b: SimulBoardView; slot: Slot; mini?: boolean; onWatch?: () => void; children: ComponentChildren }) {
+function Cell({ b, slot, width, mini, onWatch, children }: { b: SimulBoardView; slot: Slot; /** The square's, measured. */ width: number; mini?: boolean; onWatch?: () => void; children: ComponentChildren }) {
   const lost = lostToHearts(b);
   const first = useRef<number | null>(null);
   if (!lost) first.current = null;
   else first.current ??= Date.now();
   const S = RECLUSE_PHASE2.slash;
-  const style = { ...slotStyle(slot), ...(lost ? { "--rc-grey-d": `${b.slashAt! + S.ms - first.current!}ms`, "--rc-grey-ms": `${S.greyMs}ms` } : {}) };
+  const style = { ...slotStyle(slot, width), ...(lost ? { "--rc-grey-d": `${b.slashAt! + S.ms - first.current!}ms`, "--rc-grey-ms": `${S.greyMs}ms` } : {}) };
   const cls = `rc-cell rc-played ${mini ? `rc-mini${b.you ? " you" : ""}` : "rc-big"}${lost ? " rc-wasted" : ""}`;
   return mini ? (
     <button type="button" class={cls} style={style} aria-label={b.you ? say("boss.backToBoard") : say("boss.watchBoard", { name: b.name })} onClick={onWatch}>
@@ -384,6 +402,8 @@ export function SimulScreen({ match }: { match: GameView }) {
   const computer = useMedia(COMPUTER_LAYOUT);
   // (The board watched big; null, yours: yours is only board 0 for the first seat. Dec 30: the other three began on the first seat's.)
   const [watch, setWatch] = useState<number | null>(null);
+  const [stage, setStage] = useState<HTMLElement | null>(null);
+  const width = useRect(stage)?.width ?? 0;
   // (The header and the boss's place don't move with the frame: drawn as the match changes, useStillKey.)
   const still = useStillKey(match, now);
   const hud = useMemo(() => <Hud match={match} />, [match, still]);
@@ -404,7 +424,9 @@ export function SimulScreen({ match }: { match: GameView }) {
   const mine = v.boards[0]!;
   const big = v.boards.find((b) => b.id === watch) ?? mine;
   const others = v.boards.filter((b) => b.id !== big.id);
-  const slots = FOUR[computer ? "desk" : "phone"];
+  const slots = slotsIn(computer, width);
+  // (The big board's pieces taken: White's are the crowd's.)
+  const taken = takenAt(match, { id: `simul:${big.id}`, history: big.history, bases: big.bases });
   // (Online a Crowd final's watcher has no board: none is "yours".)
   // (Paused online, his move late: nobody's turn runs; ended with no result: none.)
   const yourTurn = v.playing && mine.you && mine.toMove === "crowd" && v.paused == null && !v.decided;
@@ -431,7 +453,7 @@ export function SimulScreen({ match }: { match: GameView }) {
         ? say("boss.yourMove")
         : dockSay("boss.bossThinking");
   return (
-    <div class={`screen game boss-screen rc-simul ${computer ? "rc-desk" : "rc-phone"}${bossFramed(match) ? " bf-frame" : ""}`}>
+    <div class={`screen game boss-screen rc-simul ${computer ? "rc-desk" : "rc-phone"}${bossFramed(match) ? " bf-frame" : ""}`} style={{ "--rc-l": `${slots[0]!.x * width}px`, "--rc-r": `${(1 - slots[0]!.x - slots[0]!.s) * width}px`, "--rc-third": `${width / 3}px`, "--rc-mini": `${slots[1]!.s * width}px` }}>
       {hud}
       <div class="board-area">
         <div class="board-row">
@@ -439,12 +461,12 @@ export function SimulScreen({ match }: { match: GameView }) {
           {/* (The eval bar's slot as phase 1 has it: none while it's off, prefs.ts, so the square is phase 1's board's.) */}
           {evalBarOn() && <div class="eval-bar rc-evalgap" aria-hidden="true" />}
           {/* (The four boards inside phase 1's one board's square: FOUR.) */}
-          <div class="board-wrap rc-stage">
-            <Cell key={`big${big.id}`} b={big} slot={slots[0]!}>
+          <div ref={setStage} class="board-wrap rc-stage">
+            <Cell key={`big${big.id}`} b={big} slot={slots[0]!} width={width}>
               <SimulBoard match={match} v={v} b={big} now={now} big count={count} />
             </Cell>
             {others.map((b, i) => (
-              <Cell key={b.id} b={b} slot={slots[i + 1]!} mini onWatch={() => setWatch(b.id)}>
+              <Cell key={b.id} b={b} slot={slots[i + 1]!} width={width} mini onWatch={() => setWatch(b.id)}>
                 <SimulBoard match={match} v={v} b={b} now={now} small count={count} />
               </Cell>
             ))}
@@ -462,6 +484,7 @@ export function SimulScreen({ match }: { match: GameView }) {
         runTo={run ? run.deadline : null}
         held={run === undefined}
         panel={panel}
+        taken={taken}
       />
       {under}
     </div>
@@ -483,6 +506,7 @@ const SimulDock = memo(function SimulDock({
   runTo,
   held,
   panel,
+  taken,
 }: {
   match: GameView;
   still: string;
@@ -494,6 +518,7 @@ const SimulDock = memo(function SimulDock({
   runTo: number | null;
   held: boolean;
   panel?: ComponentChildren;
+  taken: Taken;
 }) {
   return (
     <BossDock
@@ -502,6 +527,7 @@ const SimulDock = memo(function SimulDock({
       // (The God King stays in his place, his powers greyed: he can't be called in phase 2. Eric, Nov 14.)
       king="benched"
       panel={panel}
+      taken={taken}
       // Your board's clock at the box's right: its bank running on your move, holding while he answers; none once your board is
       // decided or before the clocks start.
       clock={runFrom !== null && runTo !== null ? { startsAt: runFrom, deadline: runTo } : held ? undefined : null}

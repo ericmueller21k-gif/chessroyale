@@ -27,6 +27,11 @@ const BOSS: Omit<Screen, "scene"> = {
   next: [{ what: "the boss's bar", at: ".boss-bar", box: true }, TAKEN],
   flush: [{ at: ".boss-bar" }, { at: ".boss-dock-main" }],
 };
+/** Squads: what's said over the board, its letters' feet on the 7 px line (the tails of a "y" or a "p" reach 2.5 px under it: `look` draws them without); the pieces taken under it, or beside the arrows on a computer. */
+const SQUADS: Omit<Screen, "scene"> = {
+  next: [{ what: "what's said", at: ".sq-status" }, { what: "the board's number", at: ".sq-board-no" }, TAKEN],
+  flush: [{ at: ".sq-status-row" }, { at: ".cap-line", on: "phone" }, { at: ".history-nav", on: "computer" }],
+};
 const SCREENS: readonly Screen[] = [
   {
     scene: "crowd-play",
@@ -37,6 +42,17 @@ const SCREENS: readonly Screen[] = [
   { scene: "boss-play", ...BOSS },
   { scene: "raid-play", ...BOSS },
   { scene: "tower-four", ...BOSS },
+  { scene: "squads-relay", next: SQUADS.next.filter((p) => p.at !== ".sq-board-no"), flush: SQUADS.flush },
+  { scene: "squads-pairs", ...SQUADS },
+  { scene: "squads-final", next: SQUADS.next.filter((p) => p.at !== ".sq-board-no"), flush: SQUADS.flush },
+  {
+    // (The first of the two; the other is drawn by the same styles.)
+    scene: "two-boards",
+    next: [{ what: "the boss's bar", at: '[data-board="0"] .boss-bar', box: true, on: "computer" }, { what: "the pieces taken", at: '[data-board="0"] .cap' }],
+    flush: [{ at: '[data-board="0"] .cap-line' }, { at: '[data-board="0"] .boss-bar', on: "computer" }, { at: '[data-board="0"] .boss-dock-main', on: "computer" }],
+  },
+  // (The dock's row is as wide as his square of four.)
+  { scene: "hidden-four", next: [{ what: "the small boards", at: ".rc-mini .hb-container", box: true }, TAKEN], flush: [] },
 ];
 
 for (const { scene, next, flush, bare } of SCREENS)
@@ -53,18 +69,23 @@ for (const { scene, next, flush, bare } of SCREENS)
           const at = `${scene}${pieces}, ${size.name}`;
           const here = <T extends { on?: "phone" | "computer" }>(list: readonly T[]) => list.filter((p) => !p.on || (p.on === "phone" ? size.width < 900 : size.width >= 1024));
           const parts = here(next);
-          for (const p of parts) if (pieces !== "&none" || p !== TAKEN) await expect(page.locator(p.at).first(), `${at}: ${p.what}`).toBeVisible();
+          for (const p of parts) if (pieces !== "&none" || p.what !== TAKEN.what) await expect(page.locator(p.at).first(), `${at}: ${p.what}`).toBeVisible();
           await page.evaluate(() => document.fonts.ready);
-          // (The clock bars lie on the board's edges, inside the 7 px: measured, then hidden, or they'd be the nearest ink. Speech too, which comes and goes, and your pawn, whose foot reaches a pixel under the board's corner.)
+          // (The clock bars lie on the board's edges, inside the 7 px: measured, then hidden, or they'd be the nearest ink. A Squads board's ring with them. Speech too, which comes and goes, and your pawn, whose foot reaches a pixel under the board's corner.)
           const page0 = await page.evaluate((flush) => {
             const box = (e: Element) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; };
             const board = box(document.querySelector(".board-area .hb-container")!);
-            const bars = [...document.querySelectorAll(".board-area .timer-bar")].map(box);
+            // (Two boards: the first one's.)
+            const bars = [...document.querySelector(".board-area")!.querySelectorAll(".timer-bar")].map(box);
             const rows = flush.map((q) => ({ q, ...box(document.querySelector(q)!) }));
             const boxes = [".board-area .hb-container", ".cap", ".boss-bar", ".boss-dock-main", ".boss-dock-status", ".dk-panel", ".gk-unit", ".you-pawn", ".play-footer", ".mini-tower"]
               .flatMap((q) => [...document.querySelectorAll(q)])
               .map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); });
-            document.head.append(Object.assign(document.createElement("style"), { textContent: ".timer-bar, .gk-bubble, .bc-bubble, .you-pawn { visibility: hidden !important }" }));
+            for (const e of document.querySelectorAll(".sq-status")) {
+              const words = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+              while (words.nextNode()) words.currentNode.nodeValue = words.currentNode.nodeValue!.replace(/[gjpqy,;]/g, "o").replace(/Q/g, "O");
+            }
+            document.head.append(Object.assign(document.createElement("style"), { textContent: ".timer-bar, .gk-bubble, .bc-bubble, .you-pawn { visibility: hidden !important } .hb-container { outline: none !important; box-shadow: none !important }" }));
             return { board, bars, rows, boxes, scroll: document.scrollingElement!.scrollHeight - innerHeight };
           }, here(flush).map((f) => f.at));
           const { board, bars, rows, boxes } = page0;
@@ -74,7 +95,7 @@ for (const { scene, next, flush, bare } of SCREENS)
             expect(Math.abs(r.l - board.l), `${at}: ${r.q}'s left edge on the board's`).toBeLessThanOrEqual(1);
             expect(Math.abs(r.r - board.r), `${at}: ${r.q}'s right edge on the board's`).toBeLessThanOrEqual(1);
           }
-          for (const g of await inkGaps(page, pieces === "&none" ? parts.filter((p) => p !== TAKEN) : parts)) {
+          for (const g of await inkGaps(page, pieces === "&none" ? parts.filter((p) => p.what !== TAKEN.what) : parts)) {
             expect(g.px, `${at}: ${g.what}, its distance from the board`).toBeGreaterThanOrEqual(EDGE - 1);
             expect(g.px, `${at}: ${g.what}, its distance from the board`).toBeLessThanOrEqual(most);
           }
@@ -93,3 +114,46 @@ for (const { scene, next, flush, bare } of SCREENS)
     };
     await Promise.all([run(), run(), run()]);
   });
+
+test("hidden-four: the name of a teammate's board you watch, 16 letters long: whole at 11 px or more, between the small boards, clear of every board, heart, tag and clock, and a tap beside it still works, at every key size", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const sizes = [...KEY_SIZES];
+  const run = async () => {
+    for (let size; (size = sizes.shift()); ) {
+      const page = await (await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile, colorScheme: "light", reducedMotion: "reduce" })).newPage();
+      await page.addInitScript(() => localStorage.setItem("hunchess.tutorial.dismissed", "1"));
+      await page.goto("/?scene=hidden-four&long");
+      for (const name of ["Opposition Ollie", "Grandmastermind1", "Fianchetto Fiona"]) {
+        await page.getByRole("button", { name: `Watch ${name}'s board` }).click({ timeout: 60_000 });
+        await expect(page.locator(".rc-big .rc-tag")).toHaveText(name);
+        await page.evaluate(() => document.fonts.ready);
+        const at = await page.evaluate(() => {
+          const box = (e: Element) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; };
+          const tag = document.querySelector<HTMLElement>(".rc-big .rc-tag")!;
+          const words = document.createRange();
+          words.selectNodeContents(tag);
+          return {
+            px: parseFloat(getComputedStyle(tag).fontSize),
+            tag: box(tag),
+            words: (({ left: l, right: r, top: t, bottom: b }) => ({ l, r, t, b }))(words.getBoundingClientRect()),
+            big: box(document.querySelector(".rc-big .hb-container")!),
+            others: [...document.querySelectorAll(".rc-mini .hb-container, .rc-mini .rc-hearts, .rc-mini .rc-tag, .boss-bar")].map(box),
+          };
+        });
+        const where = `${size.name}, ${name}: ${JSON.stringify(at.tag)}`;
+        expect(at.px, `${where}: its letters`).toBeGreaterThanOrEqual(11);
+        for (const k of ["l", "t"] as const) expect(at.words[k], `${where}: whole`).toBeGreaterThanOrEqual(at.tag[k] - 1);
+        for (const k of ["r", "b"] as const) expect(at.words[k], `${where}: whole`).toBeLessThanOrEqual(at.tag[k] + 1);
+        expect(at.tag.b, `${where}: over the big board`).toBeLessThanOrEqual(at.big.t);
+        for (const o of at.others) expect(at.tag.r <= o.l || at.tag.l >= o.r || at.tag.b <= o.t || at.tag.t >= o.b, `${where}: clear of ${JSON.stringify(o)}`).toBe(true);
+      }
+      // (Yours, first in the row now, by its edge nearest the name.)
+      const mine = page.locator(".rc-mini.you");
+      const box = (await mine.boundingBox())!;
+      await page.mouse.click(box.x + box.width - 2, box.y + box.height - 4);
+      await expect(page.locator(".rc-big .rc-tag"), `${size.name}: back on your board`).toHaveCount(0);
+      await page.context().close();
+    }
+  };
+  await Promise.all([run(), run(), run()]);
+});

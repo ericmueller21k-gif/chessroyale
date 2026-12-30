@@ -25064,7 +25064,16 @@ button.sq-tiny {
 /* Each board's squares centered in its slot (Eric, Nov 14): the squares are a whole multiple of 8 device pixels, a hair smaller
    than the slot. The whole wrap moves: its overlays with it. */
 .rc-stage > .rc-played > .board-wrap {
-  translate: calc((100% - var(--board-size)) / 2) calc((100% - var(--board-size)) / 2);
+  translate: calc((100% - var(--board-size)) / 2) 0;
+}
+/* The big board's pieces taken, where they have a line of their own (captured.css): from its edges, the row under them as wide as the square. */
+@media (max-width: 590px), (min-width: 900px) and (max-width: 1099px) {
+  .rc-simul .boss-dock-main > .cap-left {
+    left: var(--rc-l);
+  }
+  .rc-simul .boss-dock-main > .cap-right {
+    right: var(--rc-r);
+  }
 }
 /* The crack lines: Sawyer's board-saw gap down the middle, and the same turned across. */
 .rc-crack {
@@ -25190,29 +25199,50 @@ button.sq-tiny {
 .rc-tag.low .rc-tag-clock {
   color: #ff7a7a;
 }
-/* The big board's tag (the name of a board you watch) in the gap above it, at its left, off its back rank; its text in the board's
-   own width (cqw), so it fits at any size. */
-.rc-played .rc-tag {
-  top: auto;
-  bottom: calc(100% + 1px);
-  left: 0;
-  font-size: min(12px, 5.9cqw);
-  line-height: 1.3;
+/* The name of a board you watch: between the first small board's hearts and the second, on the line they stand on, clear of both by 1 px.
+   A name too long at 11 px takes a second row (Recluse2.tsx, Watched). It never takes a tap. */
+.rc-watched {
+  position: absolute;
+  bottom: calc(100% + var(--edge));
+  --rc-hearts-w: calc(var(--rc-mini) / 8 + max(2px, var(--rc-mini) * 0.012));
+  left: calc(var(--rc-third) / 2 + var(--rc-mini) / 2 + var(--rc-hearts-w) - var(--rc-l) + 1px);
+  z-index: 9;
+  display: flex;
+  justify-content: center;
+  width: calc(var(--rc-third) - var(--rc-mini) - var(--rc-hearts-w) - 2px);
+  pointer-events: none;
+}
+.rc-watched > .rc-tag {
+  position: static;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 1px 3px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.1;
+  text-align: center;
+}
+.rc-watched > .rc-tag.fit-two {
+  width: var(--two, auto);
+  max-width: 100%;
+  padding: 1px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 /* A phone's small boards: the name and clock just above each, off its pieces (Eric, Oct 15), in the room over the row; a long name cut
-   short ("Castling…"), the clock whole (Nov 14). The tag may be wider than its board, up to just short of the next one's (the boards
-   are 2.2 of their widths apart: FOUR). Dec 30: kept to the board's own width, a phone showed one letter of a name, or none. */
+   short ("Castling…"), the clock whole (Nov 14). The tag may be wider than its board, up to just short of the next one's (their
+   middles are a third of the square apart: Recluse2.tsx). Dec 30: kept to the board's own width, a phone showed one letter of a name, or none. */
 .rc-mini .rc-tag {
   top: auto;
   bottom: calc(100% + 3px);
   left: 50%;
-  translate: -50% 0;
   display: flex;
   gap: 0.35em;
-  box-sizing: border-box;
-  max-width: 200%;
+  max-width: calc(var(--rc-third) - 4px);
   padding: 0 4px;
   font-size: 10px;
+  line-height: 1.3;
+  white-space: nowrap;
 }
 .rc-mini .rc-tag-name {
   min-width: 0;
@@ -25222,12 +25252,9 @@ button.sq-tiny {
 .rc-mini .rc-tag-clock {
   flex: none;
 }
-/* (A computer's small boards are bigger than a phone's: their tags a little bigger too, in the tag row's height, 3.5% of the
-   square: about a tenth of the board's own width.) */
+/* (A computer's small boards are bigger than a phone's: their tags a little bigger too, in the tag row's height.) */
 .rc-desk .rc-mini .rc-tag {
-  max-width: 155%;
   font-size: min(13px, 10.5cqw);
-  line-height: 1.3;
 }
 /* A decided board: its result across its middle. */
 .rc-result {
@@ -25264,7 +25291,7 @@ button.sq-tiny {
 .rc-mini {
   position: relative;
   padding: 0;
-  border: 2px solid transparent;
+  border: 0;
   border-radius: 4px;
   background: none;
   cursor: pointer;
@@ -25423,7 +25450,7 @@ button.sq-tiny {
   pointer-events: none;
 }
 .rc-mini.you {
-  border-color: #ffd451;
+  outline: 2px solid #ffd451;
 }
 .rc-back {
   padding: 0;

@@ -68,7 +68,7 @@ export const SCENES: readonly Scene[] = [
   { id: "raid-play", name: "Boss raid: your move, 13 moves in (the same)", view: "raidPlay" },
   { id: "tower-four", name: "Battle Tower: a party of four's move, 13 moves in (the same)", view: "towerFour" },
   { id: "two-boards", name: "Two boards: your move on both, 13 moves in (&boss=: whose; &all, &none: the pieces taken)", view: "twoBoards" },
-  { id: "hidden-four", name: "Hidden Boss: phase 2, your move, 13 moves in (&all, &none: the pieces taken)", view: "hiddenFour" },
+  { id: "hidden-four", name: "Hidden Boss: phase 2, your move, 13 moves in (&all, &none: the pieces taken; &long: names of 16 letters)", view: "hiddenFour" },
   { id: "boss-win", name: "Boss Battle: end page, a win", view: "bossWin" },
   { id: "boss-loss", name: "Boss Battle: end page, a loss", view: "bossLoss" },
   { id: "dungeon-win", name: "Holiday Dungeon: a minion beaten, its one button (Back to the dungeon)", view: "dungeonWin" },

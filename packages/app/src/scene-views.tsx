@@ -826,7 +826,8 @@ function HiddenFourScene() {
     const START_BASE = [{ ply: 0, fen: START }];
     const at = Date.now();
     setSuitAt(1);
-    const names = ["You", "Outpost Ollie", "Fianchetto Fay", "Passer Penny"];
+    // (&long: names of 16 letters, the longest there are.)
+    const names = new URLSearchParams(location.search).has("long") ? ["You", "Opposition Ollie", "Grandmastermind1", "Fianchetto Fiona"] : ["You", "Outpost Ollie", "Fianchetto Fay", "Passer Penny"];
     const boards = names.map((name, id) => {
       const history = id ? MID_UCI.slice(0, 8 + 4 * id) : midMoves();
       return { id, you: id === 0, name, number: 518, fen: fenAfter(history), lastMove: history.at(-1)!, history, bases: START_BASE, bankMs: 582_000 + 2000 * id, turnAt: at, toMove: "crowd", result: null, hearts: id % 2 ? 8 : 7, slashAt: null };
