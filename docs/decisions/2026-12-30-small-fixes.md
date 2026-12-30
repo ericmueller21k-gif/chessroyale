@@ -7,4 +7,5 @@
 - **An invite's pop-up** under a crate's opening starts its time as the opening closes.
 - **Signing out** gives up a lobby seat the page only remembers; a game already begun is let be, as the server does.
 - **The Hidden Boss's lobby** is one waiting page, as a tower party's floor is, with Leave.
+- **Coming back into a game with no answer,** loaded in a window of another size: the way home shows over the logo. The page's loading cover hid it for good; any card under the logo now ends the cover (`shell.ts`).
 - **Left alone:** the forklift in Grex's shop. You stop where one blocks you, by design (2026-11-04-jefferson-home.md).

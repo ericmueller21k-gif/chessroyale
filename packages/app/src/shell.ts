@@ -13,6 +13,12 @@ export function dropShell(): void {
   document.getElementById("shell")?.remove();
 }
 
+/**
+ * The app shows its splash and nothing more, so the shell stays. A card under the logo (match-wait.tsx's way home, the Hidden Boss's wait)
+ * is a screen: the shell goes, or it covers the card (Dec 30: coming back into a game with no answer, the way home was hidden).
+ */
+export const onlySplash = (): boolean => !!document.querySelector("#app .fd-splash") && !document.querySelector("#app .fd-splash .mw-out");
+
 /** Home is on screen (`true`), or the landing page instead (`false`): the next load's shell. */
 let marked: boolean | null = null;
 export function markHome(home: boolean): void {
@@ -35,7 +41,7 @@ export function watchShell(): void {
   const app = document.getElementById("app");
   if (!app || gone) return;
   const obs = new MutationObserver(() => {
-    if (!app.firstElementChild || app.querySelector(".fd-splash:not(.waits)")) return;
+    if (!app.firstElementChild || onlySplash()) return;
     obs.disconnect();
     dropShell();
     if (app.querySelector(".fd-home")) markHome(true);
