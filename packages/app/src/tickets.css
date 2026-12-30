@@ -101,6 +101,17 @@
   color: var(--tk-text);
   animation: es-land 380ms ease-out both;
 }
+/* A crate the floor paid too, in the piles' row once they've gone in. */
+.tk-row[hidden] {
+  display: none;
+}
+.tk-have.tk-crate {
+  height: 44px;
+}
+.tk-crate-art {
+  width: 26px;
+  height: 26px;
+}
 .tk-have-n {
   text-align: left;
 }

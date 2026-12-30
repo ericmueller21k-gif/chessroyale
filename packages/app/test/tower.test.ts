@@ -1,9 +1,10 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { BATTLE_TOWER } from "@chessroyale/core";
-import { FloorPlay, MOST_LIVES, TOWER_WORDS, floorOutcome, floorPlan, floorRating, leaveIsFree, livesOf, lostWords, loadKept, readKept, saveKept, settleKept, spentLine, startOver, towerApi, towerBoss, floorAfter, type KeptFloor } from "../src/tower.ts";
+import { FloorPlay, MOST_LIVES, TOWER_WORDS, floorOutcome, floorPlan, floorRating, floorTookLife, leaveIsFree, livesOf, lostWords, loadKept, readKept, saveKept, settleKept, spentLine, startOver, towerApi, towerBoss, floorAfter, type KeptFloor } from "../src/tower.ts";
 import { loadWords } from "../src/i18n/index.ts";
+import { exitNote } from "../src/match-exit.ts";
 
-beforeAll(() => loadWords(["tower"]));
+beforeAll(() => loadWords(["tower", "match"]));
 
 // (The server's answers, faked: your account is ready at once.)
 vi.mock("../src/boss-tokens.ts", () => ({ accountReady: async () => true }));
@@ -323,5 +324,25 @@ describe("back from a party's floor (Dec 30)", () => {
     expect(floorAfter({ floor: 5, lost: [2, 4] }, 4)).toEqual({ on: true, cleared: false, again: false });
     expect(floorAfter({ floor: 4, lost: [] }, 4)).toEqual({ on: false, cleared: false, again: true });
     expect(floorAfter(null, 4)).toEqual({ on: false, cleared: false, again: false });
+  });
+  it("it took a life only when there was one to take, floor 99 too: with none left it ended the climb", () => {
+    expect(floorTookLife(floorAfter({ floor: 5, lost: [4] }, 4), 1)).toBe(true);
+    expect(floorTookLife(floorAfter({ floor: 5, lost: [] }, 4), 1)).toBe(false);
+    expect(floorTookLife(floorAfter({ floor: 4, lost: [] }, 4), 1)).toBe(false);
+    expect(floorTookLife(floorAfter(null, 99), 1)).toBe(true);
+    expect(floorTookLife(floorAfter(null, 99), 0)).toBe(false);
+    expect(floorTookLife(floorAfter(null, 4), 0)).toBe(false);
+  });
+});
+
+describe("Resign on a party's floor says what it costs (Dec 30)", () => {
+  const ask = (crowdMoves: number, lives: number, mine: "party" | "solo" | "none" = "party") =>
+    exitNote({ serverPaced: true, seatToBot: false, totalPlayers: 4, standings: () => [], boss: { crowdMoves }, towerParty: { floor: 4, bosses: [], beaten: [], lives, mine }, settings: {} } as never, "resign");
+  it("free before the party's 2nd move, a life after it, the run's end with none left; a friend's climb costs you no life", () => {
+    expect(ask(1, 2)).toMatch(/^Leaving is free before your 2nd move/);
+    expect(ask(2, 1)).toMatch(/^Leaving now counts as a loss: it costs a life/);
+    expect(ask(2, 0)).toBe("Your run ends here: leaving now counts as a loss.");
+    expect(ask(1, 0, "none")).toBe("You'll go back to the Battle Tower, and your seat is freed.");
+    expect(ask(2, 0, "none")).toBe("It counts as a loss.");
   });
 });
