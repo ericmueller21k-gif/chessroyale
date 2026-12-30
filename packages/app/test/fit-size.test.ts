@@ -3,7 +3,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import KEY_SIZES from "../src/sizes/key-sizes.json" with { type: "json" };
+import { FIT_WINDOWS } from "../../core/src/settings.ts";
 import { fitSize, opensAsIs, zoomedBy } from "../src/fit/fit-size.ts";
+import { FIT_TEST_KEY, framesHere } from "../src/fit/page.ts";
 
 /** A computer window that isn't a real size shows one, scaled as one piece (Eric, Dec 29 and 30; docs/decisions/2026-12-30-fit-screens.md). */
 const show = (w: number, h: number) => {
@@ -19,6 +21,27 @@ describe("which windows are drawn as they are", () => {
   it("one pixel past the limits, or another shape, is fitted", () => {
     for (const [w, h] of [[1314, 768], [1921, 1080], [1366, 649], [1920, 1081], [1366, 1024], [1536, 650], [899, 700], [1024, 768], [900, 639], [900, 861], [1280, 720], [2560, 1300], [500, 900]] as const)
       expect(opensAsIs(w, h), `${w} x ${h}`).toBe(false);
+  });
+});
+
+describe("the switch (FIT_WINDOWS.on)", () => {
+  it("off: a window that would be fitted opens as it is", () => {
+    const the = FIT_WINDOWS as { on: boolean };
+    const { on } = the;
+    const page = { innerWidth: 1280, innerHeight: 600, location: { pathname: "/" }, matchMedia: () => ({ matches: true }), localStorage: { getItem: (k: string) => (k === FIT_TEST_KEY ? "1" : null) } };
+    for (const [k, v] of Object.entries(page)) vi.stubGlobal(k, v);
+    const w = { ...page, top: null as unknown };
+    w.top = w;
+    vi.stubGlobal("window", w);
+    try {
+      the.on = true;
+      expect(framesHere(), "on").toBe(true);
+      the.on = false;
+      expect(framesHere(), "off").toBe(false);
+    } finally {
+      the.on = on;
+      vi.unstubAllGlobals();
+    }
   });
 });
 

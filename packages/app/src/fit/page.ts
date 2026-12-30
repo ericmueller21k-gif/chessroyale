@@ -1,3 +1,4 @@
+import { FIT_WINDOWS } from "../../../core/src/settings.ts";
 import { opensAsIs } from "./fit-size.ts";
 
 /**
@@ -31,7 +32,7 @@ export const pageLocation = (): Location => (inFrame() ? window.parent.location 
  * admin page, and not a size that's drawn as it is. Asked once, as the page opens: moving a running game into a frame would load it again.
  */
 export function framesHere(): boolean {
-  if (typeof window === "undefined" || window !== window.top || typeof matchMedia !== "function") return false;
+  if (!FIT_WINDOWS.on || typeof window === "undefined" || window !== window.top || typeof matchMedia !== "function") return false;
   if (typeof __FIT_ASKED__ !== "undefined" && __FIT_ASKED__ && !localStorage.getItem(FIT_TEST_KEY)) return false;
   if (/^\/(sizes|admin)(\/|$)/.test(location.pathname)) return false;
   // (No size at all: a window still opening out of sight.)
