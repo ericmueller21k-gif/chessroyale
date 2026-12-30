@@ -422,14 +422,16 @@ const HELD_ARMS = (d: Drill): Pose["arms"] => ({
 });
 const HELD: Pose = { over: true, drill: UP, arms: HELD_ARMS(UP), eyes: "fierce", mouth: "grin", sway: [1, 0] };
 const heldFrame = (i: number, p: Partial<Pose> = {}): Drawn => {
-  const beat = i % 6;
+  const beat = STEADY ? 0 : i % 6;
   const d: Drill = { ...UP, at: [UP.at[0] + (beat % 2), UP.at[1] + (beat >= 3 ? 1 : 0)] };
   return show({ ...HELD, y: beat >= 3 ? 1 : 0, drill: d, arms: HELD_ARMS(d), sway: beat < 3 ? [1, -1] : [-1, 1], ...p }, { specks: beat % 3 === 1 ? rattle(on(d, 0, 30), 2, i) : [] });
 };
 
+/** With reduced motion nothing of him shakes: each shake holds its first picture. */
+const STEADY = !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 /** Riding it as it hammers: up on its bar, his legs in the air. `n` counts the blows. */
 function riding(n: number, p: Partial<Pose> = {}, thin = false): Drawn {
-  const [down, x] = [n % 2, n % 4 < 2 ? 0 : 1];
+  const [down, x] = STEADY ? [1, 0] : [n % 2, n % 4 < 2 ? 0 : 1];
   const d: Drill = { at: [27 + x, STOOD.at[1] + (down ? 1 : -3)] };
   return show(
     {
@@ -513,7 +515,7 @@ function lastStandFrame(b: KingBeat, i: number, k: number): Drawn {
   if (b.fallen !== undefined) return fallenFrame(b.fallen);
   const cling: Pose = { y: 1, squash: 1, drill: STOOD, arms: CLINGING(STOOD), front: ["standL", "standR", "freeL", "freeR"] };
   /** His drill hammering on in the ink, and him with it, his hat a beat behind. */
-  const high = i % 2 === 1;
+  const high = i % 2 === 1 && !STEADY;
   const jolt: Pose = high ? { ...cling, y: -1, squash: 0, drill: JOLTED, arms: CLINGING(JOLTED), eyes: "joltDown" } : { ...cling, eyes: "joltUp", hat: { by: [0, -3], deg: 4 } };
   if (i === 0) return riding(0, { y: -8, drill: { at: [30, STOOD.at[1] - 5] }, x: 0, eyes: "fierce", sway: [2, 2] }, true);
   if (b.arm === "plant" && b.flame !== "dim") {
@@ -601,6 +603,7 @@ const ANIMS: Record<GodKingAnim | "cant", Anim> = {
   slash: like("slash", (_, i, k) => {
     if (i === 0) return show(JAB_UP);
     if (i === 1) return show(JAB, { specks: [...chips(JAB_AT, 18, -110, 60, 12, 21), ...dust(0.1, 21, 6, JAB_AT[0])] });
+    if (i === 2 && STEADY) return show(JAB);
     if (i === 2) return show({ ...JAB, x: k % 2 ? -3 : -5, y: k % 2 ? 0 : 4, eyes: k % 2 ? "joltDown" : "joltUp", mouth: "shout", drill: { deg: 38, at: [26 + (k % 2), 34 - (k % 2) * 4] }, hat: { by: [0, k % 2 ? -2 : -7], deg: k % 2 ? 6 : -6 }, sway: k % 2 ? [2, 0] : [-2, -1] }, { specks: [...chips(JAB_AT, 20, -110, 60, 9, 24 + k), ...dust(k % 2 ? 0.4 : 0.1, 22 + k, 6, JAB_AT[0])] });
     if (i === 3) return show({ ...JAB, x: k ? 0 : -3, y: 1, squash: 0, eyes: k ? "bright" : "fierce", mouth: "grin", drill: { deg: 38, at: [28, 31] }, hat: { by: [0, k ? 0 : -2] }, sway: [0, 0] }, { specks: k ? [] : dust(0.7, 25, 6, JAB_AT[0]) });
     return show({ ...JAB_UP, x: 1, y: 0, drill: { at: [36, 12], deg: 60 }, hat: {}, mouth: "grin" });

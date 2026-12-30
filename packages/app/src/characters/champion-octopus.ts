@@ -5,4 +5,4 @@ import { OCTOPUS_FX } from "./octopus-fx.tsx";
 import { OCTOPUS_LINES, OCTOPUS_POWER_LINES } from "./octopus-lines.ts";
 import { OCTOPUS_SOUNDS } from "./octopus-sounds.ts";
 
-export const OCTOPUS_CHAMPION = addChampion({ id: "octopus", ch: OCTOPUS, tip: OCTOPUS_TIP, portrait: OCTOPUS_PORTRAIT, fx: OCTOPUS_FX, lit: { left: 14, over: 6 } }, { lines: OCTOPUS_LINES, powers: OCTOPUS_POWER_LINES, sounds: OCTOPUS_SOUNDS });
+export const OCTOPUS_CHAMPION = addChampion({ id: "octopus", ch: OCTOPUS, tip: OCTOPUS_TIP, portrait: OCTOPUS_PORTRAIT, fx: OCTOPUS_FX, lit: { left: 14, over: 7 } }, { lines: OCTOPUS_LINES, powers: OCTOPUS_POWER_LINES, sounds: OCTOPUS_SOUNDS });

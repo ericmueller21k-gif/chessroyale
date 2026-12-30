@@ -42,7 +42,7 @@ export const OCTOPUS_LINES: ChampionLines = {
   crowdCapture: ["Man overboard!", "One more for the net. Who's next?", "Got one! Haul it in!"],
   crowdCheck: ["Check! Now chase him.", "Their king is sailing off. After him!", "Keep going! He's running out of sea!"],
   bossCapture: ["We lost one. Sail on!", "Hey! That was my crew.", "Go get them back!"],
-  bossBlunder: ["The boss slipped! Grab it!", "A gift on the tide. Go take it!", "It's leaking. Go get it.", "It's wobbly! Want me to go drill it?", "What a mistake! Find the best move."],
+  bossBlunder: ["The boss slipped! Grab it!", "A gift on the tide. Go take it!", "It tripped on a rope. Go!", "It's wobbly! Want me to go drill it?", "What a mistake! Find the best move."],
   staggered: ["It's still buzzing from my drill!", "Ha! It's seasick.", "It's seeing starfish. Go, quick!"],
   struck: ["Did that tickle?", "Brrrap! Oh, I love her.", "That's what she's for!", "Sorry about the hole."],
   kingPlays: ["Coming through!", "I'll drill this one in.", "My turn. Hats off, please!", "Mind your toes. One move!"],
