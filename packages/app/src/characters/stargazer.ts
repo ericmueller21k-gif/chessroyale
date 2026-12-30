@@ -47,15 +47,15 @@ export const STARGAZER_PALETTE = {
   p: "#8ff5d6",
   m: "#b6434f", // mouth
   1: "#a9b4e6", // the planet, light to dark
-  2: "#7482c4",
-  3: "#4d579a",
+  2: "#8291d8",
+  3: "#5863b0",
   4: "#30366b",
   5: "#8f7fc0", // its bands and its spot
   6: "#c9bfe8",
   7: "#cfc6ee", // its ring
   8: "#847bb4",
-  9: "#8fa2ff70", // its light, see-through (none when it's calm or out)
-  0: "#8fa2ff38",
+  9: "#7f93ff66", // its light, see-through (none when it's out)
+  0: "#7f93ff33",
   f: "#ffffff", // stars and sparks
   F: "#ffeeb0",
   s: "#ffd25c",
@@ -140,15 +140,15 @@ const HAIR = [
   ".........TSS..........",
   ".........TTS..........",
 ] as const;
-/** Her eyes, 14 wide, big, with a light in each. */
+/** Her eyes, 14 wide, big, a light high in each; she looks to our left, at the game. */
 const EYES: Record<Eyes, readonly string[]> = {
-  open: [".xxxx....xxxx.", "xxPPPx..xPPPxx", ".EEPPE..EEPPE.", ".EPPqE..EPPqE.", ".EqqpE..EqqpE.", "..qpp....qpp.."],
-  wide: [".xxxx....xxxx.", "xxEEEx..xEEExx", ".EEPPE..EEPPE.", ".EPPqE..EPPqE.", ".EPqpE..EPqpE.", "..EEE....EEE.."],
-  set: ["xx..........xx", "xxxxx....xxxxx", ".EEPPx..xEEPE.", ".EPPqE..EPPqE.", "..qpp....qpp..", ".............."],
-  shut: ["..............", "..............", "..............", "x...x....x...x", ".xxxx....xxxx.", "..x.x....x.x.."],
-  happy: ["..............", "..............", "..xxx....xxx..", ".x...x..x...x.", "..............", ".............."],
-  wink: [".xxxx.........", "xxPPPx........", ".EEPPE...xxx..", ".EPPqE..x...x.", ".EqqpE........", "..qpp........."],
-  hurt: ["...xx....xx...", ".xx........xx.", ".xxxx....xxxx.", ".EPPqE..EPPqE.", "..qpp....qpp..", ".............."],
+  open: [".xxxx....xxxx.", "xxPPPx..xPPPxx", ".PEEPE..PEEPE.", ".PEPPE..PEPPE.", ".PPqqE..PPqqE.", ".PqqpE..PqqpE.", "..qpp....qpp.."],
+  wide: [".xxxx....xxxx.", "xxEEEx..xEEExx", ".PEPEE..PEPEE.", ".PPqEE..PPqEE.", ".PqpEE..PqpEE.", ".EEEEE..EEEEE.", "..EEE....EEE.."],
+  set: ["..............", "xx..........xx", "xxxxx....xxxxx", ".PEEPx..xEEPE.", ".PEqqE..PEqqE.", ".PqqpE..PqqpE.", "..qpp....qpp.."],
+  shut: ["..............", "..............", "..............", "..............", "x...x....x...x", ".xxxx....xxxx.", "..x.x....x.x.."],
+  happy: ["..............", "..............", "..............", "..xxx....xxx..", ".x...x..x...x.", "..............", ".............."],
+  wink: [".xxxx.........", "xxPPPx........", ".PEEPE........", ".PEPPE...xxx..", ".PPqqE..x...x.", ".PqqpE........", "..qpp........."],
+  hurt: ["..............", "...xx....xx...", ".xx........xx.", ".xxxx....xxxx.", ".PEqqE..PEqqE.", ".PqqpE..PqqpE.", "..qpp....qpp.."],
 };
 /** Her mouth, 6 wide. */
 const MOUTHS: Record<Mouth, readonly string[]> = {
@@ -161,7 +161,7 @@ const MOUTHS: Record<Mouth, readonly string[]> = {
 const HEAD_MID = 11;
 const paintHead = (eyes: Eyes, mouth: Mouth): Part => {
   const cv = HAIR.map((r) => [...r]);
-  stamp(cv, 4, 9, EYES[eyes]);
+  stamp(cv, 4, 8, EYES[eyes]);
   stamp(cv, 4, 15, [eyes === "hurt" ? "" : ".BB........BB."]);
   stamp(cv, 8, 16, MOUTHS[mouth]);
   return { grid: toGrid(cv) };
@@ -317,10 +317,10 @@ function paintGown(lean: number, sway: number, flare: number, rows: number, phas
 const clasp: Part = { grid: [".yy.", "yG..", "yg..", "yYYg", ".gg."], outline: false };
 
 /** A sleeve: fitted to the elbow, then wide, edged at its end. */
-function paintArm(s: Pt, e: Pt, h: Pt): { part: Part; x: number; y: number } {
-  const x0 = Math.floor(Math.min(s[0], e[0], h[0]) - 6);
-  const y0 = Math.floor(Math.min(s[1], e[1], h[1]) - 6);
-  const cv = canvas(Math.ceil(Math.max(s[0], e[0], h[0]) + 6) - x0 + 1, Math.ceil(Math.max(s[1], e[1], h[1]) + 6) - y0 + 1);
+function paintArm(s: Pt, e: Pt, h: Pt, bell: boolean): { part: Part; x: number; y: number } {
+  const x0 = Math.floor(Math.min(s[0], e[0], h[0]) - 8);
+  const y0 = Math.floor(Math.min(s[1], e[1], h[1]) - 8);
+  const cv = canvas(Math.ceil(Math.max(s[0], e[0], h[0]) + 8) - x0 + 1, Math.ceil(Math.max(s[1], e[1], h[1]) + 8) - y0 + 1);
   const bone = (a: Pt, b: Pt, r0: number, r1: number, cuff: boolean) => {
     const [bx, by] = [b[0] - a[0], b[1] - a[1]];
     const l2 = bx * bx + by * by || 1;
@@ -329,18 +329,22 @@ function paintArm(s: Pt, e: Pt, h: Pt): { part: Part; x: number; y: number } {
       for (let x = 0; x < cv[0]!.length; x++) {
         const [px, py] = [x0 + x - a[0], y0 + y - a[1]];
         const along = (px * bx + py * by) / l2;
-        // (The cuff is cut straight across.)
-        if (cuff && along * len > len - 1.6) continue;
+        // (The cuff is cut straight across; a bell's, a wrist short of her hand.)
+        const left = len - along * len;
+        if (cuff && left < (bell ? 3.4 : 1.6)) {
+          if (bell && left > 0 && Math.abs(px * by - py * bx) / len < 1.5) cv[y]![x] = "t";
+          continue;
+        }
         const t = Math.max(0, Math.min(1, along));
         const [dx, dy] = [px - t * bx, py - t * by];
-        const r = r0 + (r1 - r0) * t ** 1.5;
+        const r = r0 + (r1 - r0) * t ** (bell ? 2.4 : 1.5);
         if (Math.hypot(dx, dy) > r) continue;
         const light = 0.66 - (0.36 * dx) / r - (0.3 * dy) / r;
-        cv[y]![x] = cuff && along * len > len - 3.2 ? (light > 0.5 ? "y" : "Y") : lit("abbcd", light);
+        cv[y]![x] = cuff && left < (bell ? 5.8 : 3.2) ? (light > 0.5 ? "y" : "Y") : lit("abbcd", light);
       }
   };
   bone(s, e, 2.7, 2.1, false);
-  bone(e, h, 2.1, 3.7, true);
+  bone(e, h, 2.1, bell ? 6.6 : 3.7, true);
   return { part: { grid: toGrid(cv) }, x: x0, y: y0 };
 }
 const fist: Part = { grid: [".tt.", "tttT", "tTTS", ".TS."] };
@@ -396,7 +400,13 @@ function paintPlanet(turn: number): Part {
     }
   return { grid: toGrid(cv) };
 }
-/** Its light: a soft round glow and eight short rays, longer and shorter by turns. */
+/** Its light at rest: a faint glow close round it, a little wider (`beat` 1) and back, slowly. */
+const paintFaint = (beat: number): Part => {
+  const cv = canvas(21, 21);
+  for (let y = 0; y < 21; y++) for (let x = 0; x < 21; x++) if (Math.hypot(x - 10, y - 10) <= 8.3 + beat * 1.2) cv[y]![x] = Math.hypot(x - 10, y - 10) <= 7 + beat * 0.6 ? "9" : "0";
+  return { grid: toGrid(cv), outline: false };
+};
+/** Its light when it's doing something: a soft round glow and eight short rays, longer and shorter by turns. */
 const paintGlow = (beat: number): Part => {
   const n = 41;
   const c = 20;
@@ -460,8 +470,9 @@ const onStaff = (p: Pose, along: number): Pt => {
   const [ux, uy] = way(p.staff);
   return [hx + ux * along, hy + uy * along];
 };
-/** Calm and out, the planet gives no light of its own. */
-const shines = (p: Pose): boolean => !!p.mood && p.mood !== "calm" && p.mood !== "out";
+/** Out, the planet gives no light at all; at rest, a faint one. */
+const shines = (p: Pose): boolean => p.mood !== "out";
+const rests = (p: Pose): boolean => (p.mood ?? "calm") === "calm";
 /** The planet's middle, in her drawing space. */
 const planetOf = (p: Pose): Pt => p.planetAt ?? (onStaff(p, STAFF.planet).map(round) as unknown as Pt);
 const keyOf = (...l: readonly Pt[]) => l.flat().map((n) => round(n * 2) / 2).join(",");
@@ -476,7 +487,7 @@ function figure(p: Pose): Layer[] {
   const headAt: Pt = [MID + sx + nx, y + ny + 10];
   const floor = Math.min(60, 58 - headAt[1]);
   const arm = (name: string, root: Pt, [e, h]: Limb): Layer => {
-    const m = part(`${name}:${keyOf(root, e, h)}`, () => paintArm(root, e, h));
+    const m = part(`${name}:${!!grip}:${keyOf(root, e, h)}`, () => paintArm(root, e, h, name === "armL" && !!grip));
     return at(m.part, m.x + sx, m.y + y);
   };
   const grip = p.gripL === undefined ? undefined : onStaff(p, -p.gripL);
@@ -508,7 +519,7 @@ function figure(p: Pose): Layer[] {
     at(staff.part, hx + staff.x, hy + staff.y),
     p.gripL === undefined ? at(plain("palm", () => palm), handL[0] + sx - 2, handL[1] + y - 3, { flipX: true }) : at(plain("fist", () => fist), handL[0] + sx - 1, handL[1] + y - 1),
     at(plain("fist", () => fist), hx - 2, hy - 1),
-    ...(shines(p) ? [at(plain(`glow:${ph % 2}`, () => paintGlow(ph % 2)), plx - 20, ply - 20)] : []),
+    ...(rests(p) ? [at(plain(`faint:${ph >> 2}`, () => paintFaint(ph >> 2)), plx - 10, ply - 10)] : shines(p) ? [at(plain(`glow:${ph % 2}`, () => paintGlow(ph % 2)), plx - 20, ply - 20)] : []),
     at(plain(`planet:${ph}`, () => paintPlanet(ph)), plx - 12, ply - 12),
   ];
 }
