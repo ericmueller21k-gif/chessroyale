@@ -204,14 +204,18 @@ function TapCard({ name, look, list, from, at, onClose }: { at: string; name: st
     const h = c.offsetHeight;
     const top = from.top + from.height / 2 < b.top + b.height / 2 ? from.bottom - b.top + 4 : from.top - b.top - 4 - h;
     c.style.top = `${Math.round(Math.max(8, Math.min(top, b.height - 8 - h)))}px`;
-    // (A tap on the card, twice, or one beside it never plays a move with a piece picked up before it opened: the piece is let go now, and as
-    // the card goes the board takes no press where it was for a moment.)
+    // (A tap that closes the card never plays a move with a piece picked up before it opened: it's let go now.)
     letGo();
-    return () => restUnder(c.getBoundingClientRect(), TRACKERS.cardRestMs);
   }, []);
+  // (Tapped itself, the card goes and the board takes no press where it was for a moment: a double tap's second. Closed any other way, a
+  // move or a tap beside it, the board takes every tap at once.)
+  const tapped = () => {
+    restUnder(card.current!.getBoundingClientRect(), TRACKERS.cardRestMs);
+    onClose();
+  };
   return createPortal(
     <div ref={back} class="ss-tap-back">
-      <div ref={card} onClick={onClose} class={`ss-tap${list.length > ROOMY_ROWS ? " ss-tap-full" : ""}`} role="dialog" aria-label={t("scoresheets.of", { name })} data-testid="etch-tap">
+      <div ref={card} onClick={tapped} class={`ss-tap${list.length > ROOMY_ROWS ? " ss-tap-full" : ""}`} role="dialog" aria-label={t("scoresheets.of", { name })} data-testid="etch-tap">
         {ITEM_SLOTS.filter((slot) => list.some((e) => e.slot === slot)).map((slot) => {
           const it = look?.[slot];
           return (

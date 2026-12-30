@@ -405,6 +405,7 @@ test("the tapped pawn's card (Dec 30): switched between the players it's whole b
   expect(theirs.top).toBeLessThan(yours.top);
   expect(await open("them")).toEqual(theirs);
   expect(await open("you")).toEqual(yours);
+  // (Closed by a tap on the pawn, not on itself: the board takes the taps right after, below, where the card was too.)
   // (Your own card is open: where it is over the board. It's their turn here, so a move made is a premove, and its squares show it.)
   const over = (await card.boundingBox())!;
   await pawn("you").tap();
@@ -414,8 +415,6 @@ test("the tapped pawn's card (Dec 30): switched between the players it's whole b
   const under = (at: { x: number; y: number }) => at.x > over.x && at.x < over.x + over.width && at.y > over.y && at.y < over.y + over.height;
   /** One of your pieces picked up, and a square it can go to that the card will cover (or won't): found by picking up each in turn. */
   const pickUp = async (covered: boolean) => {
-    // (The board takes no press where the card was for a moment after it closed.)
-    await page.waitForTimeout(TRACKERS.cardRestMs + 50);
     for (let i = 0; i < 16; i++) {
       await page.touchscreen.tap(board.x + ((i % 8) + 0.5) * (board.width / 8), board.y + (7.5 - Math.floor(i / 8)) * (board.height / 8));
       const to = (await middles(".move-dest")).find((at) => under(at) === covered);
@@ -436,6 +435,8 @@ test("the tapped pawn's card (Dec 30): switched between the players it's whole b
     await Promise.all(covered ? [tap(to), tap(to)] : [tap(to)]);
     await expect(card).toHaveCount(0);
     await expect(premoved, covered ? "a double tap on the card" : "a tap beside it").toHaveCount(0);
+    // (After a tap on the card itself, the board's rest there; after one beside it, none.)
+    if (covered) await page.waitForTimeout(TRACKERS.cardRestMs + 50);
   }
   // A premove, made as ever with no card open, then a double tap on the card: it's still waiting.
   await tap(await pickUp(true));

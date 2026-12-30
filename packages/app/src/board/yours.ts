@@ -110,6 +110,6 @@ export function letGo() {
 }
 
 let rest: { box: DOMRect; until: number } | null = null;
-/** A card that was over the board has closed: no board takes a press inside its box for `ms`. */
+/** A card over the board was tapped and closes: no board takes a press inside its box for `ms`. */
 export const restUnder = (box: DOMRect, ms: number) => void (rest = { box, until: performance.now() + ms });
 export const resting = (x: number, y: number): boolean => !!rest && performance.now() < rest.until && x >= rest.box.left && x <= rest.box.right && y >= rest.box.top && y <= rest.box.bottom;

@@ -6065,7 +6065,7 @@ export const TRACKERS = {
    */
   popMs: 3200,
   popsWaiting: 3,
-  /** The 1 v 1's etchings card closed: the board takes no press where it was for this long (ms), so a double tap on it never plays a move. */
+  /** The 1 v 1's etchings card tapped (it closes): the board takes no press where it was for this long (ms), so a double tap on it never plays a move. */
   cardRestMs: 300,
   /** An etching pops for the first this many captures (or other counts) a game adds to it, then stays quiet (Eric, Dec 30: once a game). */
   popsPerGame: 1,

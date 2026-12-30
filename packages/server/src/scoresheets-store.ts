@@ -242,7 +242,7 @@ export interface EtchAdded {
 }
 /**
  * What a player's online game (its code) added to each etching, by etching id (Dec 30, the end page): the last with that code since `since`,
- * from the player's own listed rows (someone else's code answers nothing, as an unknown one). A lobby's key starts with its code, a 1 v 1's
+ * from the player's own listed rows (someone else's code answers nothing, as an unknown one), on copies they still have. A lobby's key starts with its code, a 1 v 1's
  * with "1v1:" and its code.
  */
 export async function etchingsAdded(sql: Sql, userId: string, code: string, since: number): Promise<Record<string, EtchAdded>> {
@@ -251,7 +251,7 @@ export async function etchingsAdded(sql: Sql, userId: string, code: string, sinc
   const rows = await sql.all<R>(
     `SELECT g.etching_id, g.game, g.count, g.moves, g.checks,
        COALESCE(SUM(l.count), 0) AS later_count, COALESCE(SUM(l.moves), 0) AS later_moves, COALESCE(SUM(l.checks), 0) AS later_checks
-     FROM etching_games g LEFT JOIN etching_games l ON l.etching_id = g.etching_id AND l.at > g.at
+     FROM etching_games g JOIN etchings e ON e.id = g.etching_id JOIN items i ON i.id = e.item_id AND i.user_id = g.user_id LEFT JOIN etching_games l ON l.etching_id = g.etching_id AND l.at > g.at
      WHERE g.user_id = ? AND g.at > ? AND (substr(g.game, 1, 6) = ? OR substr(g.game, 1, 10) = ?)
      GROUP BY g.etching_id, g.game ORDER BY g.at DESC`,
     userId,
