@@ -517,8 +517,13 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
     pressMouse.current = mouse;
     // A left-click anywhere clears your arrows and highlights (so does a move made with the mouse: it starts with one).
     if (!marksEmpty(yours(s.ykey).marks)) setMarks(s.ykey, NO_MARKS);
-    // A phone's premove (chess.com's app holds one): a tap anywhere but the move of a piece you've picked up cancels it.
-    if (!mouse && s.queue.length && !s.premove?.watch && !(selected.current && s.board.canMove(selected.current, sq))) return void (cancelPremoves(), redraw());
+    // A phone's premove (chess.com's app holds one): a tap anywhere but the move of a piece you've picked up cancels it. On another of
+    // your pieces, standing where it really is, the same press goes on and picks that one up: the next premove takes this one's place.
+    if (!mouse && s.queue.length && !s.premove?.watch && !(selected.current && s.board.canMove(selected.current, sq))) {
+      cancelPremoves();
+      const piece = s.shown.get(sq);
+      if (!s.premoving || piece?.[0] !== s.premove!.side || piece !== base.get(sq) || s.queue.some((q) => q.to === sq)) return redraw();
+    }
     // Hollow's dark, before anything else: a dark square tapped is selected; with one selected, the next tap is the
     // attempt from it (your own piece in plain sight picks that one up instead; the same square lets go).
     if (s.darkOn) {
