@@ -2196,7 +2196,19 @@ export class SoloMatch implements GameView {
     return (this.phase.kind === "play" && this.script?.best(this.phase.board.fen)) || null;
   }
   private offScript(move: string): boolean {
-    return !!this.demo && move !== this.scriptedMove;
+    return !!this.demo && move !== this.scriptedMove && move !== this.demoBlunder;
+  }
+  /** A demo's bad move, on its turn until the champion has taken it back. */
+  private get demoBlunder(): string | null {
+    const bad = this.demo?.blunder;
+    return bad && !this.runner.state.boss?.lastStand && this.runner.boardOf(HUMAN)?.history.length === bad.ply ? bad.move : null;
+  }
+  /** A demo turns Hollow's dark off: every square shows, and a champion can save you (chess hollow.ts `altersBoard`). */
+  demoLight(): void {
+    const { state } = this.runner;
+    if (!this.demo || !state.boss?.powers) return;
+    state.boss = { ...state.boss, powers: { ...state.boss.powers, dark: [] } };
+    this.emit();
   }
 
   /** What the battle does next, for a demo's `wait`. */
@@ -2211,14 +2223,15 @@ export class SoloMatch implements GameView {
    * (the battle goes on from there once it settles). To go back, start a new match at the earlier ply: it's the same battle. Each move of
    * yours takes the time its increment gives back, so your clock reads what it did, and a memory test of his (Lights Out) is passed.
    * `still`: the moves (by half moves in) that took no time, as ones played on a demo's still clock. `roll`: the turn a Dice Block was rolled on, landed too.
+   * `saved`: the demo's bad move is played and taken back too (it is anyway on the way to a later ply).
    */
-  async skipTo(ply: number, { still = () => false, roll }: { still?: (ply: number) => boolean; roll?: number } = {}): Promise<void> {
+  async skipTo(ply: number, { still = () => false, roll, saved = false }: { still?: (ply: number) => boolean; roll?: number; saved?: boolean } = {}): Promise<void> {
     if (!this.demo) return;
     if (!this.runner) this.createRunner();
     const r = this.runner;
     this.bossIntroDone = true;
     const at = () => r.boards.get(r.state.boards[0]!)!.history.length;
-    while (!this.stopped && !r.stageComplete() && (at() < ply || (roll !== undefined && at() <= roll))) {
+    while (!this.stopped && !r.stageComplete() && (at() < ply || (roll !== undefined && at() <= roll) || (saved && !r.state.boss?.lastStand))) {
       const due = r.nextStep();
       // (Lights Out: every piece found, so the scripted moves stay in step, with no extra move of his.)
       if (due?.step.timed?.inputs === "misses") {
@@ -2235,7 +2248,11 @@ export class SoloMatch implements GameView {
         }
         const tried = this.demo.tried?.[r.boardOf(HUMAN)!.history.length];
         if (tried) r.darkTry(HUMAN, tried);
-        const move = this.script!.best(r.boardOf(HUMAN)!.fen) ?? null;
+        const bad = this.demoBlunder;
+        if (bad) this.demoLight();
+        const king = this.demo.king === at();
+        if (king) r.kingCallers.add(HUMAN);
+        const move = king ? null : (bad ?? this.script!.best(r.boardOf(HUMAN)!.fen) ?? null);
         await r.score(new Map([[HUMAN, { move, thinkMs: still(at()) ? 0 : this.settings.timeIncrementSeconds * 1000, usedPowerUp: false }]]));
       }
     }

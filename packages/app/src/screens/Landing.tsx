@@ -1,6 +1,7 @@
 import { asEnglish, t } from "../i18n/index.ts";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { BackStep } from "../back-steps.ts";
 import { FitWords } from "../components/Fit.tsx";
 import { SignIn } from "../components/SignIn.tsx";
 import { Logo } from "../components/FrontDoor.tsx";
@@ -344,6 +345,7 @@ export function LandingScreen({
       {/* (The sign-up prompt's card and scrim, over the page: a fixed layer that moves nothing. components/SignUpPrompt.tsx.) */}
       {ask && (
         <div class="fd-sheet-scrim su-scrim" onClick={(e) => e.target === e.currentTarget && setAsk(false)}>
+          <BackStep onClose={() => setAsk(false)} />
           <div class="fd-sheet su-card" role="dialog" aria-modal="true" aria-labelledby="gp-title" aria-describedby="gp-body">
             <button type="button" class="fd-icon-btn su-close" aria-label={t("common.close")} onClick={() => setAsk(false)}>
               ✕

@@ -16,6 +16,7 @@ import { t as say } from "../i18n/index.ts";
 import { told } from "../i18n/index.ts";
 import { createPortal } from "preact/compat";
 import { useLayoutEffect, useReducer, useRef } from "preact/hooks";
+import { OnTop } from "../back-steps.ts";
 import { BOSS_POWERS, CHANDY_MOVES, type ChandyMove } from "@chessroyale/core";
 import type { ChandyView } from "@chessroyale/chess";
 import { CHANDY_RIFLE, RIFLE_STAGES, type RifleStage } from "../characters/chandy.ts";
@@ -127,6 +128,7 @@ export function ChandyWeapon({ view, onClose }: { view: WeaponView; onClose: () 
   }, [onClose]);
   return (
     <div class="ch-look-back" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <OnTop game close={onClose} />
       <div class="ch-weapon" role="dialog" aria-modal="true" aria-labelledby="ch-weapon-title" tabIndex={-1} ref={box} data-stage={view.stage}>
         <button type="button" class="ch-weapon-x" aria-label={say("boss.close")} onClick={onClose}>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="square" aria-hidden="true">

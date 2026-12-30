@@ -95,7 +95,9 @@ for (const { id, ch, tip, portrait } of Object.values(CHAMPIONS)) {
       for (const name of NAMES) {
         const [mine, his] = [ch.anims[name]!, GOD_KING.anims[name]!];
         expect(mine.loop, name).toBe(his.loop);
-        expect(ms(mine), name).toBe(ms(his));
+        // (His standing loop may be several of the King's long, for something he does only now and then: the Turtle's look.)
+        if (name === "idle") expect(ms(mine) % ms(his), name).toBe(0);
+        else expect(ms(mine), name).toBe(ms(his));
         expect(cues(mine), name).toEqual(cues(his));
       }
     });
@@ -408,6 +410,19 @@ describe("the Shop's roll (SHOP.champions.roll) and the Welcome Champion Capsule
   it("have only champions this app can draw, each once, and never the God King, who is everyone's", () => {
     expect(new Set(WELCOME_GIFT.championCapsule).size).toBe(WELCOME_GIFT.championCapsule.length);
     for (const id of [...SHOP.champions.roll, ...WELCOME_GIFT.championCapsule]) expect(id !== DEFAULT_CHAMPION && isChampion(id), id).toBe(true);
+  });
+});
+
+describe("the Turtle stands calmly (Eric, Dec 30)", () => {
+  it("his head never moves more than 2 pixels, no wide eyes or open mouth; he lifts it to look once in a loop, about a minute long", () => {
+    const { frames } = CHAMPIONS.turtle.ch.anims.idle!;
+    const heads = frames.map((f) => f.layers.find((l) => l.part.startsWith("head:"))!);
+    expect([...new Set(heads.map((h) => h.part))].sort()).toEqual(["head:bright,smile", "head:open,smile", "head:shut,smile"]);
+    for (const k of ["x", "y"] as const) heads.forEach((h, i) => expect(Math.abs(h[k] - heads.at(i - 1)![k]), `${k}, frame ${i + 1}`).toBeLessThanOrEqual(2));
+    const looks = heads.filter((h, i) => h.part.startsWith("head:open") && !heads.at(i - 1)!.part.startsWith("head:open"));
+    expect(looks).toHaveLength(1);
+    expect(ms(CHAMPIONS.turtle.ch.anims.idle!)).toBeGreaterThanOrEqual(50_000);
+    expect(ms(CHAMPIONS.turtle.ch.anims.idle!)).toBeLessThanOrEqual(70_000);
   });
 });
 

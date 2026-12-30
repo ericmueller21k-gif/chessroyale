@@ -4,8 +4,8 @@
  * wooden spoon he carries as the King does his sword. The spoon is his catapult: he throws his own castle's stones with it.
  *
  * In the God King's frame (60 x 60, feet at the bottom center), light from the top left, turned a little toward the board. Only the God
- * King's timing is his (`likeKing`: the frames' times and cues); the moves are his own. He's slow and proud, then suddenly quick. In his Last
- * Stand he pulls in and shuts the gate, only his eyes at the slit, and the blows land on the wall, until it's beaten and he tips onto his
+ * King's timing is his (`likeKing`: the frames' times and cues), but for his calm standing loop (`idle`); the moves are his own. He's slow and proud, then
+ * suddenly quick. In his Last Stand he pulls in and shuts the gate, only his eyes at the slit, and the blows land on the wall, until it's beaten and he tips onto his
  * back, his legs in the air, and waves a white flag.
  *
  * His stones (`1234`) are the cloth of a chroma; his flag, his banner (`tTuU`) and his castle's battlements and bands (`5678`) are the trim. His skin, belly, spoon and gate keep their
@@ -165,8 +165,9 @@ const trunk = (): Layer =>
 /** Each pair of eyes: the left one's rows and the right one's, and where each starts. */
 const EYES = {
   bright: [11, 9, [".ooo.", "oOOoo", "oOOoo", "ooooo", "ooooo", "oooOo", ".ooo."], 21, 9, ["..oo..", ".oOOo.", "oOOOoo", "oOOooo", "oooooo", ".ooOo.", "..oo.."]],
+  // (A row taller than his bright ones: his look.)
+  open: [11, 8, [".ooo.", "oOOOo", "oOOoo", "oOOoo", "ooooo", "ooooo", "oooOo", ".ooo."], 21, 8, ["..oo..", ".oOOo.", "oOOOOo", "oOOOoo", "oOOooo", "oooooo", ".ooOo.", "..oo.."]],
   wide: [10, 8, ["..ooo..", ".oOOOo.", "oOOOOOo", "oOooOOo", "oOooOOo", "oOOOOOo", ".oOOOo.", "..ooo.."], 20, 7, ["..oooo..", ".oOOOOo.", "oOOOOOOo", "oOOOOOOo", "oOooOOOo", "oOooOOOo", "oOOOOOOo", ".oOOOOo.", "..oooo.."]],
-  proud: [11, 10, ["ccccc", "ddddd", "oOOoo", "ooooo", ".ooo."], 21, 10, ["cccccc", "dddddd", "oOOooo", "oooooo", ".oooo."]],
   shut: [11, 12, ["o...o", ".ooo."], 21, 12, ["o....o", ".oooo."]],
   happy: [11, 11, [".ooo.", "oo.oo", "o...o"], 21, 11, [".oooo.", "oo..oo", "o....o"]],
   tight: [11, 9, ["oo...", ".ooo.", "...oo", ".ooo.", "oo..."], 21, 9, ["....oo", "..ooo.", ".oo...", "..ooo.", "....oo"]],
@@ -479,19 +480,28 @@ const WHACK: Pose = { x: -5, sink: 3, head: [-3, 2], shell: [1, -2], eyes: "fier
 const BESIDE: Pt = [-13, 0];
 const heldFrame = (i: number, p: Partial<Pose> = {}): Drawn => show({ ...HELD, sink: i % 6 >= 3 ? 1 : 0, flag: i, load: i % 3 === 1 ? 1 : 0, mouth: i % 6 >= 3 ? "grit" : "shout", ...p }, { pal: CANDLE[i % 3] });
 
-/** Standing by: slowly he lifts his chin over it all, a lord in front of his castle; then something moves, and he's all eyes. */
-function idleFrame(i: number): Drawn {
-  const p: Pose = { flag: i >> 1, sink: i >= 6 && i < 18 ? 1 : 0 };
-  const pal = CANDLE[[0, 0, 1, 0, 2, 1][i % 6]!];
-  if (i === 2 || i === 21) return show({ ...p, eyes: "shut" }, { pal });
-  if (i < 4 || i > 21) return show(p, { pal });
-  if (i < 14) {
-    const up = Math.min(4, i - 3);
-    return show({ ...p, eyes: "proud", head: [up > 2 ? 1 : 0, -up], arm: [[11, 38], [7, 35 - (up >> 1)]] }, { pal });
-  }
-  if (i < 18) return show({ ...p, eyes: "wide", mouth: "oh", head: [-4, i === 14 ? 0 : 1], arm: [[10, 38], [6, 34]], deg: -23, shell: [i === 14 ? 1 : 0, 0] }, { pal });
-  return show({ ...p, eyes: i === 18 ? "shut" : "happy", head: [i === 18 ? -2 : 0, 0] }, { pal });
+/** Standing by, a round of 24 beats (4.8 s): he breathes and sways a pixel, blinks once, his flag and candle stir. `look`: in this round he lifts his head slowly, his eyes a little more open, and settles again. */
+const ROUND = 24;
+const BEAT_MS = 200;
+const SWAY = [0, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0] as const;
+/** How far his head is up in the look, from beat 5 on. */
+const LIFT = [1, 2, 2, 2, 2, 2, 2, 2, 2, 1] as const;
+function idleRound(look: boolean): Frame[] {
+  return Array.from({ length: ROUND }, (_, i) => i).flatMap((i): Frame[] => {
+    const up = look ? (LIFT[i - 5] ?? 0) : 0;
+    const p: Pose = { flag: i % 6, sink: i >= 6 && i < 18 ? 1 : 0, head: [up ? -1 : SWAY[i]!, -up], eyes: up ? "open" : "bright" };
+    const drawn = { pal: CANDLE[[0, 0, 1, 0, 2, 1][i % 6]!] };
+    if (i !== 19) return [{ ms: BEAT_MS, ...show(p, drawn) }];
+    return [{ ms: 120, ...show({ ...p, eyes: "shut" }, drawn) }, { ms: BEAT_MS - 120, ...show(p, drawn) }];
+  });
 }
+/** The look comes once in this many rounds: about once a minute (Eric, Dec 30). */
+const LOOK_EVERY = 12;
+/** (The same 24 drawings over and over, then the round with the look: 24 God King's loops in all.) */
+const idle = lazyAnim(() => {
+  const calm = idleRound(false);
+  return { loop: true, frames: [...Array.from({ length: LOOK_EVERY - 1 }, () => calm).flat(), ...idleRound(true)] };
+});
 
 /** The white flag, tied to his spoon under its bowl, waving to the left: the power-ups he leaves you are shown on the other side. */
 const whiteFlag = (phase: number): Layer =>
@@ -590,7 +600,7 @@ const standSplit = (name: GodKingAnim) => (i: number): number => {
 };
 const ANIMS: Record<GodKingAnim | "cant", Anim> = {
   cant,
-  idle: like("idle", (_, i) => idleFrame(i)),
+  idle,
   // His castle lands with a thump, he pops up over the wall, and he's standing there.
   appear: like("appear", (_, i, k) => {
     if (i === 0) return shutIn({ peek: "none", fly: 4, y: k ? 0 : -3, specks: k ? [...dust(0, 1, 24), ...chips([30, 56], 20, -80, 80, 10, 2, "pr")] : [] });

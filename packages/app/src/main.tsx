@@ -10,6 +10,7 @@ import { render } from "preact";
 import { checkBan, isBanned, watchBans } from "./ban.ts";
 import "./board/pieces.css";
 import { App } from "./App.tsx";
+import { countSteps } from "./front-steps.ts";
 import { watchShell } from "./shell.ts";
 import { loadStep } from "./loadbar.ts";
 import { BanScreen, useBanned } from "./components/FairPlay.tsx";
@@ -69,6 +70,9 @@ document.addEventListener("contextmenu", (e) => {
   const t = e.target;
   if (t instanceof Element && t.closest("canvas, img, svg, video")) e.preventDefault();
 });
+
+// Every step in the history says how deep it is, from the first one on, so Forward is never taken for Back (front-steps.ts, Dec 30).
+countSteps();
 
 // A ban means you can't sign in (Eric, Nov 13; ban.ts): every answer the page gets is looked at for the server's ban answer, from
 // the first request on; a device that remembers the ban asks the server once whether it still holds.

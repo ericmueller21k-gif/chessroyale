@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { memo } from "preact/compat";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { BackStep } from "../back-steps.ts";
+import { OnTop } from "../back-steps.ts";
 import { Piece } from "../components/Captured.tsx";
 import { FlagIcon } from "../components/MatchMenu.tsx";
 import { t, type Key } from "../i18n/index.ts";
@@ -143,7 +143,7 @@ export function DuelFlag({ resign, onDraw, onResign }: { resign: string; onDraw:
       </button>
       {open && (
         <div class="dm-menu" role="menu">
-          <BackStep onClose={close} />
+          <OnTop game close={close} />
           {row(t("duel.offerDraw"), onDraw)}
           {row(resign, onResign)}
         </div>

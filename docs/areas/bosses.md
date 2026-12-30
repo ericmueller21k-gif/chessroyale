@@ -1998,3 +1998,6 @@ Decision: `docs/decisions/2026-12-13-boss-line-variety.md`.
 A scripted fight with Hollow in `packages/app/src/tutorial/boss/`: `fight.ts` (the script, on `SoloMatch`'s `demo`), `steps.ts`, the lines in
 `words/`; `tutorial/BattleView.tsx` draws any scripted battle. A change to his powers, seed order or Lights Out can break the script:
 `packages/app/test/tutorial-boss.test.ts` plays it all, from every step. Open one: `/?tutorial=boss&at=<step>`.
+The player picks the Turtle from the 12 champions on the empty board (`Crew.tsx`); `lendChampion` (`champion-on.ts`) has him fight in this part only, and the
+player's own is untouched. The save there is the real Last Stand rule: `demoLight` clears the dark squares first, as it can't fire while there is one, and
+`SCRIPT.blunder` has the bad move's score and Hollow's answer. [2026-12-30-tutorial-champion.md](../decisions/2026-12-30-tutorial-champion.md)
