@@ -115,6 +115,9 @@ export class MatchLink {
   private shownAt = -Infinity;
   /** When the match was asked for afresh as the page was shown (`woke`), by the page's own clock, till its welcome (null: not asked). */
   private askedAt: number | null = null;
+  /** The same by the device's clock, once the page was hidden again before that welcome: its own clock may stand still then. */
+  private askedDevice: number | null = null;
+  private askSlept = false;
   /** The socket being made beside `ws` (`renew`), until its first word. */
   private next: WebSocket | null = null;
 
@@ -139,7 +142,14 @@ export class MatchLink {
 
   /** How long ago the match was asked for afresh (null: not waiting for it). */
   get asked(): number | null {
-    return this.askedAt === null ? null : performance.now() - this.askedAt;
+    if (this.askedAt === null) return null;
+    const waited = performance.now() - this.askedAt;
+    return this.askSlept && this.askedDevice !== null ? Math.max(waited, deviceNow() - this.askedDevice) : waited;
+  }
+
+  /** A fresh socket is being made beside this one, which is still the match's (`renew`). */
+  get renewing(): boolean {
+    return this.next !== null;
   }
 
   /** What's heard now may have waited out a sleep: the page is hidden, only just shown, or its fresh word of the match is still on its way. */
@@ -151,6 +161,8 @@ export class MatchLink {
     if (this.closed) return;
     // (A real match: a tutorial open over it closes, and with it the clock it wore; so do the tutorials' list and the Welcome Chest.)
     if (!this.host.aside) matchStarts(this);
+    // (What was asked on the socket before is no longer coming.)
+    this.askedAt = null;
     const ws = new WebSocket(this.host.url());
     this.ws = ws;
     this.startedAt = deviceNow();
@@ -309,6 +321,7 @@ export class MatchLink {
     if (document.visibilityState !== "visible") {
       this.saidDown = this.downShown;
       this.hiddenAt ??= deviceNow();
+      this.askSlept = true;
       return;
     }
     const away = this.hiddenAt === null ? 0 : deviceNow() - this.hiddenAt;
@@ -321,6 +334,8 @@ export class MatchLink {
       const hello = away > WAKE.awayMs && this.askedAt === null && this.open ? this.host.woke?.() : false;
       if (hello === false || hello === undefined) return;
       this.askedAt = performance.now();
+      this.askedDevice = deviceNow();
+      this.askSlept = false;
       if (hello) this.renew(hello);
       return;
     }

@@ -1586,6 +1586,8 @@ export class LobbyCore {
     steps = false,
     // (A new player's first games, hello's `firstGames`: Dec 3, the first-hour review.)
     firstGames = false,
+    // (The same page on a second socket, hello's `awake`: Dec 30.)
+    awake = false,
   ) {
     // (`activeAt` moves only for someone who gets in, below: a connect that's refused never keeps a lobby nobody starts open. The delta
     // review of #1542, Dec 19: anyone with a party's code could push its closing back.)
@@ -1600,6 +1602,9 @@ export class LobbyCore {
     this.freeGoneSeats(existing?.id);
     if (existing) {
       this.r.activeAt = this.io.now();
+      // (A page back from a phone's sleep whose seat never dropped: nothing changes here, its Maia is still loaded, and nobody's work is
+      // asked for again. `resendTo` tells it where the match stands. A seat that did drop comes back as ever.)
+      if (awake && byToken && existing.connected) return { ok: true as const, playerId: existing.id };
       // (A board player of the Hidden Boss's phase 2 back: logged with how long their connection was closed, so a stall on their screen
       // can be told from a slow move of his (Dec 7, Eric's 20 s). Not when the socket closing went unseen: then the gap is unknown.)
       if (this.r.phase === "phase2" && recluseLobby.onBoard(this.r, existing.id)) console.log(`lobby ${this.r.code}: ${existing.id} is back in phase 2${existing.goneAt !== undefined ? ` after ${this.io.now() - existing.goneAt} ms away` : ", with no close seen"}`);

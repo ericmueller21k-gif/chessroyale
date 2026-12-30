@@ -357,6 +357,30 @@ describe("the boss's move, played by two devices with one seed (the review's lyi
     expect(L.core.record.judges?.devices.p2?.strikes ?? 0).toBe(0);
   });
 
+  it("a page back from a phone's sleep on a second socket (hello's `awake`): the host stays ready with Maia and is told its work once, another player's waking asks nobody; a seat that dropped comes back as ever", () => {
+    const L = raid();
+    twoPeople(L);
+    untilBoss(L);
+    const key = L.core.record.bossKey!;
+    const person = (id: string) => L.core.record.humans.find((h) => h.id === id)!;
+    const hello = (id: string) => {
+      for (const p of ["p1", "p2"]) for (const t of ["bossRequest", "welcome"] as const) L.take(p, t);
+      expect(L.core.connect(person(id).token, person(id).name, "computer", false, 1500, undefined, undefined, null, null, false, {}, true, false, false, false, true)).toEqual({ ok: true, playerId: id });
+      L.core.resendTo(id);
+      return ["p1", "p2"].map((p) => L.take(p, "bossRequest").length);
+    };
+    const timer = { ...L.core.record.timer };
+    // (The host: once, as what it was asked during the sleep may have gone with the old socket. Its app does it once: net.ts `work`.)
+    expect(hello("p1")[0]).toBe(1);
+    expect(hello("p2")[0]).toBe(0);
+    expect([person("p1").maiaReady, person("p2").maiaReady, L.core.record.hostId, L.core.record.bossKey]).toEqual([true, true, "p1", key]);
+    expect(L.core.record.timer).toEqual(timer);
+    // Truly gone, and back: its Maia is asked about anew, and the work with it.
+    L.core.disconnect("p2");
+    expect(hello("p2").every((n) => n > 0)).toBe(true);
+    expect(person("p2").maiaReady).toBeUndefined();
+  });
+
   it("the checker silent: the host's move waits BOSS_CHECK.waitMs, then plays alone (unvouched); a stranger's answer counts for nothing", () => {
     const L = raid();
     twoPeople(L);

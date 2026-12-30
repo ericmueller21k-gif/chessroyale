@@ -125,7 +125,7 @@ describe("back on the page of a live 50 v 50 after a sleep (Dec 30)", () => {
     const next = made[1]!;
     expect([m.reconnecting, ws.closed]).toEqual([false, false]);
     opens(next);
-    expect(next.sent).toEqual([expect.objectContaining({ t: "hello", token: "tok" })]);
+    expect(next.sent).toEqual([expect.objectContaining({ t: "hello", token: "tok", awake: true })]);
     x.send({ t: "chatPrefs", off: true });
     expect(ws.sent.at(-1)).toMatchObject({ t: "chatPrefs" });
     let drawn = 0;
@@ -173,6 +173,77 @@ describe("back on the page of a live 50 v 50 after a sleep (Dec 30)", () => {
     expect(seen.length).toBe(1);
     expect(seen[0]).toMatchObject({ kind: "play", strike: (was as any).strike, deadline: (was as any).deadline });
     expect((m as any).hint).toBe(hint);
+    m.dispose();
+  });
+
+  it("asleep again before the answer came: the answer that waited out the second sleep doesn't set the clock back", () => {
+    const { m } = inMatch();
+    page("hidden");
+    sleep(12_000);
+    page("visible");
+    const next = made[1]!;
+    opens(next);
+    pass(150);
+    page("hidden");
+    const ends = Date.now() + 9_000;
+    sleep(20_000);
+    page("visible");
+    for (const msg of [welcome, lobby, round("k2", ends)]) say(next, msg, 20_000);
+    expect(Math.abs(deadline(m) - ends)).toBeLessThanOrEqual(50);
+    m.dispose();
+  });
+
+  it("the turn told again: the bots whose time to move passed during the sleep are marked at once", () => {
+    const { m, ws, ends } = inMatch();
+    const bots = { botsDoneIn: { a: 4_000, b: 6_000, c: 30_000 } };
+    say(ws, round("k2", ends, bots));
+    page("hidden");
+    sleep(12_000);
+    page("visible");
+    opens(made[1]!);
+    say(made[1]!, welcome);
+    say(made[1]!, round("k2", ends, bots));
+    pass(1);
+    expect(["a", "b", "c"].map((id) => (m as any).progress.done.has(id))).toEqual([true, true, false]);
+    m.dispose();
+  });
+
+  it("the old socket answers too, as the real server has it: a party's pick changed while the new one was being made stays", () => {
+    const { m, ws, ends } = inMatch();
+    const x = m as any;
+    x.party = { members: [] };
+    x.myPick = "e2e4";
+    page("hidden");
+    sleep(6_000);
+    page("visible");
+    opens(made[1]!);
+    x.myPick = "d2d4";
+    x.pickHeard = false;
+    const back = { back: { moved: ["me"], pick: "e2e4" } };
+    for (const sock of [ws, ws, made[1]!]) {
+      say(sock, welcome);
+      say(sock, round("k1", ends, back));
+    }
+    expect(x.myPick).toBe("d2d4");
+    m.dispose();
+  });
+
+  it("a host asked again for what it's still working out does it once; asked later, or once it's done, it does it again", async () => {
+    const { m, ws } = inMatch();
+    const x = m as any;
+    let done = () => {};
+    const work = (x.hostBoss = vi.fn(() => new Promise<void>((ok) => (done = ok))));
+    const ask = (key: string) => say(ws, { t: "bossRequest", key, fen: START_FEN, elo: 1500, nodes: 1000 });
+    for (let i = 0; i < 3; i++) ask("b1");
+    expect(work).toHaveBeenCalledTimes(1);
+    ask("b2");
+    expect(work).toHaveBeenCalledTimes(2);
+    done();
+    await vi.waitFor(() => (ask("b2"), expect(work).toHaveBeenCalledTimes(3)));
+    // (An engine that hangs: the ask after a while is heard.)
+    pass(WAKE.sameWorkMs + 1);
+    ask("b1");
+    expect(work).toHaveBeenCalledTimes(4);
     m.dispose();
   });
 
@@ -325,6 +396,37 @@ describe("back on the page of a Squads match after a sleep (Dec 30)", () => {
     say(ws, vote(ends), 300);
     expect(Math.abs(c.vote!.until - ends)).toBeLessThanOrEqual(50);
     expect(c.reconnecting).toBe(false);
+    c.dispose();
+  });
+
+  it("asleep again before the answer came, or offline just after waking with the device's clock set meanwhile: right in both", () => {
+    const { c, ws } = inSquads("vote");
+    const hi = { ...welcome, v: 1, test: false };
+    page("hidden");
+    sleep(12_000);
+    page("visible");
+    pass(150);
+    page("hidden");
+    let ends = Date.now() + 9_000;
+    sleep(20_000);
+    page("visible");
+    say(ws, hi, 20_000);
+    say(ws, vote(ends), 20_000);
+    expect(Math.abs(c.vote!.until - ends), "asleep again").toBeLessThanOrEqual(50);
+    pass(2_000);
+    page("hidden");
+    sleep(6_000);
+    page("visible");
+    cut(ws);
+    pass(6_000);
+    sleep(8_000);
+    pass(6_000);
+    const last = made.at(-1)!;
+    opens(last);
+    say(last, hi, 8_040);
+    ends = Date.now() + 5_000;
+    say(last, vote(ends - 8_000), 8_040);
+    expect(Math.abs(c.vote!.until - ends), "clock set while offline").toBeLessThanOrEqual(50);
     c.dispose();
   });
 

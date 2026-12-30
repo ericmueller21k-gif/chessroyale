@@ -5116,9 +5116,10 @@ export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000, quickTries
 /**
  * A match's page shown again (the 50 v 50, raids and Squads; the app's link.ts; Dec 30): hidden more than `awayMs`, it asks for the match afresh.
  * For `queueMs` after it's shown, what's heard may have waited out the sleep and never sets the clock back. "Reconnecting…" waits `quietMs`.
- * `settleMs`: what the match says again then is drawn as one.
+ * `settleMs`: what the match says again then is drawn as one. `sameWorkMs`: engine work asked for again while it's under way isn't begun
+ * twice, for this long (then it is, in case the engine hangs).
  */
-export const WAKE = { awayMs: 5_000, queueMs: 1_000, quietMs: 1_500, settleMs: 60 };
+export const WAKE = { awayMs: 5_000, queueMs: 1_000, quietMs: 1_500, settleMs: 60, sameWorkMs: 5_000 };
 /** The 50 v 50's and Squads' tries to connect again: DUEL_LINK's waits for the first `quickTries` (about 10 s), then up to `slowMs` apart.
  * `lateMs`: a party's first connection still not made says "Connecting…" from then on. */
 export const MATCH_LINK = { quickTries: 8, slowMs: 8_000, lateMs: 3_000 };

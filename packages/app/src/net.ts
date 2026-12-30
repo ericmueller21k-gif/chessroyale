@@ -341,7 +341,7 @@ export class NetMatch implements GameView {
     woke: () => {
       if (!this.started || this.phase.kind === "results" || this.phase.kind === "loading" || this.resigning) return false;
       this.droppedIn = this.key;
-      return this.helloNow();
+      return { ...this.helloNow(), awake: true };
     },
   });
   /** The round this page's connection dropped in, till it's back: a party's pick changed meanwhile is the newer one ("round"). */
@@ -774,6 +774,18 @@ export class NetMatch implements GameView {
     return b;
   }
 
+  /** The engine work under way here, by what asked for it, and when it began. */
+  private readonly working = new Map<string, number>();
+  /** Engine work the server asked for: the same thing asked again while it's under way (anyone back in the match has it sent again) isn't begun twice. */
+  private work(m: ServerMessage, run: () => Promise<unknown>) {
+    const what = JSON.stringify({ ...m, now: 0 });
+    const at = performance.now();
+    const began = this.working.get(what);
+    if (began !== undefined && at - began < WAKE.sameWorkMs) return;
+    this.working.set(what, at);
+    void run().finally(() => this.working.get(what) === at && this.working.delete(what));
+  }
+
   private onMessage(m: ServerMessage) {
     const asked = m.t === "welcome" ? this.link.asked : null;
     if (asked !== null) {
@@ -857,7 +869,7 @@ export class NetMatch implements GameView {
         // (A party's pick can change: one changed here while the connection was down is kept over the server's older one. Only on the page
         // that dropped, and only a pick the server never showed back: an older one of this page's never replaces another tab's. The round can come once before the welcome and once after.)
         const newer = !!this.party && kept !== null && this.droppedIn === m.key && !this.pickHeard;
-        if (!this.link.down) this.droppedIn = null;
+        if (!this.link.down && !this.link.renewing) this.droppedIn = null;
         const mine = m.back?.pick !== undefined && !newer ? m.back.pick : kept;
         this.key = m.key;
         this.kingCalled = !!m.back?.king;
@@ -871,6 +883,8 @@ export class NetMatch implements GameView {
         this.myPickAt = same && mine === kept ? this.myPickAt : mine ? Date.now() : null;
         if (!same) this.hint = null;
         if (!on) this.progress.start(m.botsDoneIn ?? {}, this.local(m.startsAt ?? m.now) - Date.now());
+        // (Its timers stood still while a phone slept: those due are marked now.)
+        else this.progress.postpone(0);
         for (const id of m.back?.moved ?? []) this.progress.mark(id);
         this.stage = m.stage;
         this.roundsPlayed = m.round;
@@ -991,9 +1005,9 @@ export class NetMatch implements GameView {
         this.tally = m.picks.map((p) => ({ ...p, at: this.local(p.at) }));
         return this.emit();
       case "scoreRequest":
-        return void this.hostScore(m.key, m.jobs, !!m.serverRecheck);
+        return this.work(m, () => this.hostScore(m.key, m.jobs, !!m.serverRecheck));
       case "judge":
-        return void this.judge(m.key, m.jobs);
+        return this.work(m, () => this.judge(m.key, m.jobs));
       case "reveal":
         return this.onReveal(m);
       case "stageBreak": {
@@ -1123,8 +1137,8 @@ export class NetMatch implements GameView {
       case "bossRequest": {
         // (A step of his battle that isn't his move: his sheet's own answer, whichever step it is.)
         const step = m.step;
-        if (step) return void this.hostPick(m.key, (engines) => answerStep(step, engines, m.fen));
-        return void this.hostBoss(m.key, m.fen, m.elo, m.nodes, m.best ? "best" : m.stumble ? "stumble" : m.stagger ? "stagger" : "elo", m.allowed ?? null, m.brain, m.seed !== undefined ? { seed: m.seed, ...(m.pull ? { pull: m.pull } : {}), ...(m.legs ? { legs: m.legs } : {}), ...(m.drag ? { drag: true as const } : {}), ...(m.showdown ? { showdown: m.showdown } : {}) } : null, m.land ?? null, m.race ?? null, m.beam ?? null, m.balloon ?? null, m.hoops ?? null, m.crease ?? null, typeof m.draw === "number" ? m.draw : null, !!m.check, !!m.share, m.lock ?? null, m.storm ?? null, m.held ?? null, m.hats ?? null, m.easy ?? null);
+        if (step) return this.work(m, () => this.hostPick(m.key, (engines) => answerStep(step, engines, m.fen)));
+        return this.work(m, () => this.hostBoss(m.key, m.fen, m.elo, m.nodes, m.best ? "best" : m.stumble ? "stumble" : m.stagger ? "stagger" : "elo", m.allowed ?? null, m.brain, m.seed !== undefined ? { seed: m.seed, ...(m.pull ? { pull: m.pull } : {}), ...(m.legs ? { legs: m.legs } : {}), ...(m.drag ? { drag: true as const } : {}), ...(m.showdown ? { showdown: m.showdown } : {}) } : null, m.land ?? null, m.race ?? null, m.beam ?? null, m.balloon ?? null, m.hoops ?? null, m.crease ?? null, typeof m.draw === "number" ? m.draw : null, !!m.check, !!m.share, m.lock ?? null, m.storm ?? null, m.held ?? null, m.hats ?? null, m.easy ?? null));
       }
       case "recluseCutscene":
         return this.phase2.onCutscene(m.at, m.until);

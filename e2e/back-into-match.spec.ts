@@ -508,7 +508,7 @@ test("a phone asleep in a 50 v 50 wakes: its clock is the other player's, nothin
   await other.context().close();
 });
 
-test("a phone asleep in Squads wakes: its clocks are the other player's, on the same socket, and nothing says Reconnecting", { tag: "@phone-only" }, async ({ page, browser }) => {
+test("a phone asleep in Squads wakes: it asks for the match afresh, once, on the same socket; its clocks are the other player's, and nothing says Reconnecting", { tag: "@phone-only" }, async ({ page, browser }) => {
   test.setTimeout(6 * 60_000);
   const other = await (await browser.newContext({ ...test.info().project.use })).newPage();
   const phone = await sleeper(page, /\/api\/squads\/(?!party).*\/ws/);
