@@ -16,7 +16,7 @@ This is new: the pictures show the board at its old size there, with everything 
 breaks two things at 360 x 640: the God King's longer lines no longer fit beside your row in a raid, and some of his tips don't show in the
 Hidden Boss's room. With the smaller board the raid check passes at that size and one tip is left to fix (step 7).
 
-**The two options are drawn in `edges-smallest-phone-choice.png`** (his speech bubbles are hidden in all six pictures). Squads follows whichever he picks.
+**The options are drawn in `edges-smallest-phone-choice.png`** (his speech bubbles are hidden in its first two rows).
 
 - **A, the board at 289 px, the pieces under it.** No row is lost: the moves list keeps 5 and the raid's scoreboard 3. The boss's bar, the lists and the
   status box are about 20 px narrower, so long names are cut sooner ("Little Snow…", "Hedgehog …"). Keeping the bar at today's width would save the boss's name.
@@ -24,6 +24,24 @@ Hidden Boss's room. With the smaller board the raid check passes at that size an
   0:55" whole, 27 px is left for both sides' pieces together, which is one or two pieces. All 15 on each side need 164 px at the smallest size
   (16 px), so the words go and only the clock stays. Alone, "Your move." and an 11:49 clock leave 93 px, about three kinds a side. A language with longer words
   has less. B was drawn, not built, so his lines beside your row should hold as today but weren't run.
+
+- **C, the board stays at 310 px and the room comes from the top row (48 to 31 px), the thinner bar and 4 px at the foot.** Built and run. **It works for
+  Squads. It can't be used for boss fights:** the bar moves up 17 px and three bosses are cut off at the top of the screen at 360 x 640, which
+  `e2e/boss-side.spec.ts` guards (`eric.md:73`, and Bramble: "don't want him getting cut off ever anywhere"). Their highest point is Chandy 1.8 px,
+  Bramble 6.4 px and Ginger 16.3 px from the top today, so the bar can move up 1 px.
+
+**What C leaves over at 360 x 640.** The line needs 21 px under the board.
+
+| Screen | Can take under the board | Left over |
+|---|---|---|
+| Boss alone | all 21 px; the moves list shows 4 rows, 5 today | 0 |
+| Raid | 10 px pass, 12 fail | about 11 px |
+| Hidden Boss's room | 5 px pass, 10 fail (his tips) | 11 to 16 px |
+| Tower, party of four | 5 px fail (two of his tips) | more than 16 px |
+| Pairs | all of it, with C | 0 |
+| Relay | all of it, with C; 6 whole rows, as today | 0 |
+
+So boss fights need A or B, and A at 289 px covers the worst of these. Nothing about Squads needs asking.
 
 `docs/rules/eric.md` has no rule on the board's size that I could find.
 
@@ -73,18 +91,10 @@ Two boards stay at 280 px at 390 x 844. A lone pawn sits 8.5 to 9 px away, becau
      throwaway build, under that function's 16 px minimum, though all four showed.
    - **360 x 640, 50 v 50:** trim 3 px above the board, so the scoreboard keeps its second row (it is cut by 2.4 px without the trim).
      At 390 x 844 its board must stay at y = 70: move the row above it, never the board.
-   - **Squads on phones and an upright tablet:** the panel under the board needs 109 px after a round. The line takes 21 px at 360 x 640, and about 27 at
-     768 x 1024. Take the missing height from the board:
-
-     | Screen | Panel today | To spare | Board gives up |
-     |---|---|---|---|
-     | Pairs, 360 x 640 | 115.5 px | 6.5 px | about 15 px (310 to 295) |
-     | Relay, 360 x 640 | 122.5 px | 13.5 px | about 8 px (248 to 240) |
-     | Pairs, 768 x 1024 | 113.5 px | 4.5 px | about 23 px (694 to 671) |
-     | Relay, 768 x 1024 | 158.5 px | 49.5 px | nothing |
-
-     That is the least for the panel after a round. Relay at 360 x 640 then shows about 5 of its 8 turn-order rows, 6 today, so the Relay board gives
-     up the whole 21 px and keeps 6 (the director, Dec 30).
+   - **Squads takes C** (`edges-smallest-phone-squads.png`; the CSS I tried is `edges-c-prototype.css`, a sketch to read, not to paste). At 360 x 640, on phones under 800 px tall and
+     on an upright tablet: 3 px over the top row (6 today), that row 32 px (36), 4 px between the rows (6), 7 px over the board (8). The gear keeps its 36 px box, with its
+     44 px tap area moved down to stay on the screen. Pairs and Relay keep their boards at 360 x 640 (310 and 248 px). Pairs on the upright tablet gives
+     up 6 px (694 to 688). Phone shapes that aren't key sizes give up 2 or 3 px. Relay's turn order shows 6 whole rows and its test stays as it is.
    - The Hidden Boss's bar stays wider than his four boards.
 8. **Three PRs:** (1) the shared rule, the 50 v 50 and boss fights; (2) Squads, two boards, the Hidden Boss's four boards; (3) Auto Chess, puzzles, replays,
    watched games.
@@ -107,15 +117,25 @@ no real pieces, no removed boxes, and no changes to two boards, Auto Chess, puzz
 | `desktop-board.spec.ts`, the 50 v 50's row 6 to 12 px over the board | the row above the board | Tried, passes | None |
 | `boss-bar-same.spec.ts` (`eric.md:82` names the unit test and `bramble-whole.spec.ts`) | the boss's bar | Tried, passes; those two were not run | None |
 | `hidden-boss-room.spec.ts` | his tips all show | Tried: four tips fail with 21 px, two with 10, one with the 289 px board | None |
-| `squads-three-boards.spec.ts`, after a round | your newest match in sight | Tried: fails at 360 x 640 and 768 x 1024 with 21 px | None, with the smaller boards above |
-| `squads-three-boards.spec.ts`, turn order with browser bars | at least 6 whole rows at 390 x 664, 393 x 659 and 428 x 746, 4 at 360 x 560 | Tried: 5 and 2 with 21 px | **See below** |
-| `boss-side`, `dungeon-tokens`, `two-boards`, `recluse`, `tower-party`, `boss-dock`, `autochess-board` | figures, columns, small boards | Not run. Run them in the PR that touches them | Not known |
+| `squads-three-boards.spec.ts`, after a round | your newest match in sight | Tried with C: passes | None |
+| `squads-three-boards.spec.ts`, turn order with browser bars | at least 6 whole rows at 390 x 664, 393 x 659 and 428 x 746, 4 at 360 x 560 | Tried with C: passes | None |
+| `boss-side.spec.ts` (`eric.md:73`) | every figure whole on the screen | Tried on phones with C: three bosses fail at 360 x 640 | None, if the boss's bar stays put |
+| `boss-dock.spec.ts`, phones | the dock's row, the figures, the chat | Tried with C: passes after small trims at sizes that aren't key sizes | See the upright tablet below |
+| `two-boards`, `recluse`, `autochess-board` | figures, columns, small boards | Not run. Run them in the PR that touches them | Not known |
 
 `board-layout.spec.ts` isn't named in `docs/rules/eric.md`. `desktop-board.spec.ts`'s column rule is.
 
-**The turn order's test stays as it is** (the director, Dec 30). It quotes Eric ("most phones we can squeeze in 6 or 7"), so the Relay board gives up the line's
-height, about 21 px (272 to 251 at 390 x 664, 248 to 227 at 360 x 640).
+**Boss fights on the upright tablet (768 x 1024) still need a call.** The line there is 21 px tall, and with nothing trimmed the God King and your pawn shrink to 90 px wide;
+`boss-dock.spec.ts` wants more than 100. The shorter top row gives them 110, but it moves the board up 16 px (y 153 to 137), which changes one number in
+`desktop-board.spec.ts` ("phones and tablets", `alone`, 768 x 1024). That test isn't named in `eric.md`; its file's column rule is. The three bosses' tops weren't checked there with C
+(the bosses' key-size check stopped at 360 x 640).
 
 **Not explained:** on the throwaway build the Hidden Boss's room on a computer failed once at its last line, a database read for who fought
 (`hidden-boss-room.spec.ts:433`), and the test with two players who never arrive timed out once on a disabled Challenge button (`:436`). Both passed
 in one run on main. They don't look like layout, but I didn't rerun them on the throwaway build, so watch them in PR 1.
+
+**More from the runs with C.** `silly-fit.spec.ts` failed once at 390 x 664 (a long tip lay 4 px over the newest chat line in a boss fight); it passes on main. Three `tower-party.spec.ts`
+tests failed the same way on main in this container, so they say nothing about C. A fourth ("a floor that can't start") failed with C and wasn't separated out.
+The tower party's two missing tips were seen with C and its taller player rows; on main that test stopped at an earlier step here, so I have no reading of today's. In two of
+the runs the Hidden Boss's room test stopped at its door because the admin's "Fill with 3 bots" button was missing; the last full pass with C was the run
+before the final trims at 390 x 664.

@@ -1,0 +1,30 @@
+/* PROTOTYPE C (never pushed) */
+:root{--timer-bar-h:4px;--cap-line:16.8px}
+@media (max-width:389px){:root{--cap-line:15.2px}}
+@media (min-width:591px){:root{--cap-line:20.8px}}
+@media (max-width:899px),(max-height:599px){
+  .screen.game:has(> .boss-dock):not(.tb-screen):not(.sq-game):not(.crowd-50) > .board-area{margin-top:1px;margin-bottom:calc(var(--cap-line) + 6px)}
+  .screen.game.sq-game .board-area .history-nav{margin-top:calc(var(--cap-line) + 6px)}
+}
+@media (max-width:389px),(max-width:590px) and (max-height:799px) and (orientation:portrait),(min-width:591px) and (max-width:899px) and (orientation:portrait){
+  .screen.game:has(> .boss-dock):has(> .boss-bar):not(.tb-screen){padding-top:4px;padding-bottom:2px}
+  .screen.game:has(> .boss-dock):has(> .boss-bar):not(.tb-screen) > .hud-row{height:21px;min-height:0}
+  .screen.game:has(> .boss-dock):has(> .boss-bar):not(.tb-screen) > .hud-row > .hud{height:21px;min-height:0;padding-top:0;padding-bottom:0}
+  .screen.game:has(> .boss-dock):has(> .boss-bar):not(.tb-screen) > .hud-row .mm-more{margin-block:-7.5px}
+  .screen.game:has(> .boss-dock):has(> .boss-bar):not(.tb-screen) > .hud-row .mm-more::after{inset:3.5px -4px -11.5px}
+}
+@media (max-width:389px),(max-width:590px) and (max-height:799px) and (orientation:portrait),(min-width:591px) and (max-width:899px) and (orientation:portrait){
+  .screen.game.sq-game{padding-top:3px;row-gap:4px}
+  .screen.game.sq-game > .hud-row{height:32px}
+  .screen.game.sq-game > .hud-row > .hud{height:32px;min-height:0;padding-block:0;row-gap:1px}
+  .screen.game.sq-game > .hud-row .mm-more,.screen.game.sq-game > .hud-row .rp-btn{margin-block:-2px}
+  .screen.game.sq-game > .sq-boards{row-gap:4px}
+  .screen.game.sq-game > .board-area{row-gap:7px}
+}
+@media (min-width:591px) and (max-width:899px) and (orientation:portrait){.screen.game.sq-game.sq-pairs .board-area .board-wrap{max-width:calc(var(--app-h) - 336px)}}
+@media (max-height:620px) and (max-width:899px) and (orientation:portrait){.screen.game.sq-game.sq-relay .board-area .board-wrap{width:min(100%,calc(var(--app-h) - 341px))}}
+@media (max-width:590px) and (max-height:799px) and (min-height:641px) and (orientation:portrait){.screen.game.sq-game.sq-relay .board-area .board-wrap{max-width:calc(var(--app-h) - 394px)}.screen.game.sq-game.sq-pairs .board-area .board-wrap{max-width:calc(var(--app-h) - 332px)}}
+@media (min-width:390px) and (max-width:590px) and (max-height:799px) and (orientation:portrait){.screen.game:has(> .boss-dock):has(> .boss-bar):not(.tb-screen){padding-top:3px}}
+@media (min-width:431px) and (max-width:590px) and (max-height:799px) and (orientation:portrait){.screen.game:has(> .boss-dock):has(> .boss-bar):not(.tb-screen) > .board-area .board-wrap{max-width:calc(100% - 4px)}}
+@media (max-width:899px) and (orientation:portrait){.screen.game:is(.sq-game,:has(> .boss-bar)) > .hud-row > .mm{z-index:4}}
+@media (max-width:389px){.screen.game.sq-game > .hud-row .mm-more::after{inset:-1px -4px -7px}}
