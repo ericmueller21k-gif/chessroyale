@@ -8707,6 +8707,12 @@ body:has(.gk-command) > .dk-plus {
   box-shadow: 0 0 0 2px var(--accent);
   background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
+/* Your party's friends: the queue's dashed ring, inside their seat, so two side by side don't meet. */
+.grid-pawn.friend {
+  border-radius: 6px;
+  outline: 2px dashed var(--fd-gold);
+  outline-offset: -1px;
+}
 /* The cut's screen is the window's height (nothing scrolls); the pile takes what's left under the verdict. On a short screen the pawn
    grid gives up room so a 32-name pile keeps its rows apart (Dec 12): the grid is at most the height less everything else and
    --pile-room (nine rows of four names, the biggest cut on a phone). */
