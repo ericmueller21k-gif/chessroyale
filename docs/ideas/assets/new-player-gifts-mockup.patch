@@ -1,5 +1,77 @@
+diff --git a/packages/app/src/champion-open/ChampionOpen.tsx b/packages/app/src/champion-open/ChampionOpen.tsx
+index 0fcf45286..62bba21aa 100644
+--- a/packages/app/src/champion-open/ChampionOpen.tsx
++++ b/packages/app/src/champion-open/ChampionOpen.tsx
+@@ -97,6 +97,22 @@ function figure(id: ChampionId, chroma: ChromaId) {
+   return { ch, at, image, dark, warm, reach };
+ }
+ 
++/** MOCK-UP: his figure drawn while the chest's items are read, so he shows on the tap that asks for him. */
++const drawn = new Map<string, ReturnType<typeof figure> & { drawn: Promise<unknown> }>();
++function ahead(champion: ChampionId, chroma: ChromaId) {
++  const key = `${champion}:${chroma}`;
++  let f = drawn.get(key);
++  if (!f) {
++    const fig = figure(champion, chroma);
++    drawn.set(key, (f = { ...fig, drawn: fig.warm() }));
++  }
++  return f;
++}
++export function warmChampion(champion: ChampionId, chroma: ChromaId): void {
++  void ahead(champion, chroma).drawn;
++  void masksDrawn();
++  void warmChampionOpen(openCues(chroma).map((c) => c.sound), champion, 4000);
++}
+ /**
+  * `odds`: his color's chance as the odds window had it before you got him (left out: a new account's).
+  * `onDone`: Done's tap (or Escape at the end). `onUse`: a "Use" beside it, which puts him on (the Shop's buy). `noTrade`: a champion that can
+@@ -113,7 +129,7 @@ export function ChampionOpen({ champion, chroma, odds, noTrade, won, onDone, onU
+   const [failed, setFailed] = useState<{ error: unknown } | null>(null);
+   if (failed) throw failed.error;
+   const skip = useRef<() => void>(() => undefined);
+-  const [fig] = useState(() => figure(champion, chroma));
++  const [fig] = useState(() => ahead(champion, chroma));
+   const [reduced] = useState(reducedMotion);
+   const tier = chromaTier(chroma);
+   const lights = chromaLight(chroma);
+@@ -138,7 +154,7 @@ export function ChampionOpen({ champion, chroma, odds, noTrade, won, onDone, onU
+   useEffect(() => {
+     let here = true;
+     const names = openCues(chroma).map((c) => c.sound);
+-    void Promise.all([fig.warm(), masksDrawn(), document.fonts?.ready, still === undefined ? warmChampionOpen(names, champion, 4000) : null]).then(() => {
++    void Promise.all([fig.drawn, masksDrawn(), document.fonts?.ready, still === undefined ? warmChampionOpen(names, champion, 4000) : null]).then(() => {
+       if (!here) return;
+       const first = fig.at(0, reduced);
+       lit.current!.getContext("2d")!.putImageData(fig.image(first), 0, 0);
+diff --git a/packages/app/src/champion-open/champion-open.css b/packages/app/src/champion-open/champion-open.css
+index 305c0af83..7b971bdb2 100644
+--- a/packages/app/src/champion-open/champion-open.css
++++ b/packages/app/src/champion-open/champion-open.css
+@@ -260,3 +260,9 @@
+   min-width: 150px;
+   min-height: 50px;
+ }
++
++/* (In the Welcome Chest: the item before him stays up until he can be drawn.) */
++.crate-opening .cho:not(.ready),
++.cox-layer.crate-opening:has(> .cho:not(.ready)),
++.cox-layer.crate-opening:has(.cho:not(.ready)) { background: none; }
++.crate-opening .cho-wait { display: none; }
+diff --git a/packages/app/src/champion-shop/ChampionGot.tsx b/packages/app/src/champion-shop/ChampionGot.tsx
+index b24ab61a5..6b39e88a5 100644
+--- a/packages/app/src/champion-shop/ChampionGot.tsx
++++ b/packages/app/src/champion-shop/ChampionGot.tsx
+@@ -24,6 +24,8 @@ const ChampionOpen = opening.screen("ChampionOpen", null);
+  */
+ export const loadOpening = async (): Promise<boolean> => !!(await opening.preload()) && getComputedStyle(document.documentElement).getPropertyValue("--champion-open") !== "";
+ 
++/** MOCK-UP: his drawings and sounds on their way. */
++export const warmChampionGot = async (champion: ChampionId, chroma: ChromaId): Promise<void> => void ((await loadOpening()) && (await opening.preload())?.warmChampion(champion, chroma));
+ /** `roll`: what it was drawn from, for his color's odds. `noTrade`: a free one (the Welcome Champion Capsule's), which says it can never be traded. `won`: a boss you beat, now your champion. */
+ export function ChampionGot({ champion, chroma, roll, noTrade, won, onDone }: { champion: ChampionId; chroma: ChromaId; roll: readonly string[]; noTrade?: true; won?: true; onDone: () => void }) {
+   const [broken] = useErrorBoundary((error) => captureError("render", error));
 diff --git a/packages/app/src/components/BoardPlaces.tsx b/packages/app/src/components/BoardPlaces.tsx
-index 57aa43d2..67efac9f 100644
+index 57aa43d28..67efac9fc 100644
 --- a/packages/app/src/components/BoardPlaces.tsx
 +++ b/packages/app/src/components/BoardPlaces.tsx
 @@ -1,5 +1,5 @@
@@ -19,7 +91,7 @@ index 57aa43d2..67efac9f 100644
  /** What "?" looks like in a board's place. */
  export const RandomBoard = () => (
 diff --git a/packages/app/src/components/Items.tsx b/packages/app/src/components/Items.tsx
-index 76abc078..2f24c724 100644
+index 76abc0786..2f24c724e 100644
 --- a/packages/app/src/components/Items.tsx
 +++ b/packages/app/src/components/Items.tsx
 @@ -1,6 +1,6 @@
@@ -113,7 +185,7 @@ index 76abc078..2f24c724 100644
  export function WinterCrateArt() {
    return (
 diff --git a/packages/app/src/components/RewardBox.tsx b/packages/app/src/components/RewardBox.tsx
-index faf045bf..fe3090e4 100644
+index faf045bfe..fe3090e49 100644
 --- a/packages/app/src/components/RewardBox.tsx
 +++ b/packages/app/src/components/RewardBox.tsx
 @@ -10,7 +10,7 @@ import { nth } from "../public-profile.ts";
@@ -134,9 +206,21 @@ index faf045bf..fe3090e4 100644
  
  /**
   * The end screen's (Nov 20): its rows show each quest done and its XP, and its bar the level, so the toast shows only the things they
+diff --git a/packages/app/src/crate-open/crate-open.css b/packages/app/src/crate-open/crate-open.css
+index e7c8faa27..062b2763e 100644
+--- a/packages/app/src/crate-open/crate-open.css
++++ b/packages/app/src/crate-open/crate-open.css
+@@ -710,3 +710,7 @@
+ .cox-shock.trans .cs-flash {
+   background: radial-gradient(circle 1255px at 50% 1385px, #fff 0%, #e9d5ff 35%, rgba(103, 232, 249, 0.5) 100%);
+ }
++
++/* ("Opening…" only when the wait is long enough to read.) */
++.cox-soon { animation: cox-soon 200ms 500ms backwards; }
++@keyframes cox-soon { from { opacity: 0; } }
 diff --git a/packages/app/src/gifts/Gifts.tsx b/packages/app/src/gifts/Gifts.tsx
 new file mode 100644
-index 00000000..63ab9788
+index 000000000..63ab97889
 --- /dev/null
 +++ b/packages/app/src/gifts/Gifts.tsx
 @@ -0,0 +1,27 @@
@@ -169,10 +253,10 @@ index 00000000..63ab9788
 +}
 diff --git a/packages/app/src/gifts/Run.tsx b/packages/app/src/gifts/Run.tsx
 new file mode 100644
-index 00000000..08d5920b
+index 000000000..fd1ed1181
 --- /dev/null
 +++ b/packages/app/src/gifts/Run.tsx
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,66 @@
 +import { boardCrate, crateDef, itemDef, type LockerCopy } from "@chessroyale/core";
 +import { useEffect, useState } from "preact/hooks";
 +import { ChampionGot, loadOpening } from "../champion-shop/ChampionGot.tsx";
@@ -181,7 +265,7 @@ index 00000000..08d5920b
 +import { BoardCrateArt } from "../components/Items.tsx";
 +import { CrateInside, NotTradeable, RoomStage } from "../screens/Crates.tsx";
 +import { ChestFrame, ChestOpening } from "../welcome-chest/ChestPage.tsx";
-+import { walkWith } from "../welcome-chest/got.ts";
++import { walkHooks, walkWith } from "../welcome-chest/got.ts";
 +import { TutorialLayer } from "../tutorial/Layer.tsx";
 +import { useTutorialOpen } from "../tutorial/open.ts";
 +import { FreeCrate, warmFreeCrate } from "../tutorial/crate/FreeCrate.tsx";
@@ -195,9 +279,12 @@ index 00000000..08d5920b
 +const MADE: EtchingView = { id: "n1", etching: "by-knight", tier: "gold", slot: 1, count: 0, moves: 0, checks: 0, madeAt: 0 } as EtchingView;
 +const STOPS = ["chest", "hero", "crate", "boards", "etch", "end"] as const;
 +
-+export function GiftsRun() {
++export function GiftsRun({ over = false }: { /** Over the real home, which is there as it ends. */ over?: boolean }) {
 +  const [at, setAt] = useState<string>(q.get("stop") ?? "chest");
 +  const [ready, setReady] = useState(false);
++  const [up, setUp] = useState(false);
++  walkHooks.up = () => setUp(true);
++  walkHooks.done = () => q.has("only") || setAt("etch");
 +  const board = c("b1", `cb-${q.get("board") ?? "starlight"}`, "red", 40);
 +  const walking = useTutorialOpen();
 +  const next = () => setAt(STOPS[STOPS.indexOf(at as "chest") + 1]!);
@@ -205,17 +292,15 @@ index 00000000..08d5920b
 +  useEffect(() => {
 +    if (at === "boards" && ready) walkWith([board]);
 +  }, [at, ready]);
-+  useEffect(() => {
-+    if (at === "boards" && walking) return () => void (q.has("only") || setAt("etch"));
-+  }, [!!walking]);
++  void walking;
 +  const fischer = itemDef(board.def)!.tier === "mythic";
-+  if (!ready) return null;
++  if (!ready || (over && at === "end")) return null;
 +  return (
 +    <>
 +    <ChestFrame>
-+      {at === "chest" && <ChestOpening onDone={next} scene={CHEST} />}
++      {at === "chest" && <ChestOpening onDone={() => setAt("crate")} scene={CHEST} sceneChampion={{ champion: "ninja", chroma: "emerald", noTrade: true } as never} />}
 +      {at === "hero" && <ChampionGot champion="ninja" chroma={"emerald"} roll={["ninja", "reina", "goose"]} noTrade onDone={next} />}
-+      {at === "crate" && (
++      {(at === "crate" || (at === "boards" && !up && !q.has("only"))) && (
 +        <FreeCrate part="tower" title="Chessboard Crate" says="Your free board!" only="▶ Go to your boards" onDone={next} scene={{ crate: "boards-1", roll: { def: board.def, fischer, color: "red", blemish: 40, seed: 7 }, item: board } as never} />
 +      )}
 +      {at === "inside" && (
@@ -231,7 +316,8 @@ index 00000000..08d5920b
 +      )}
 +      {at === "etch" && <ForgeFlow forge={{ id: "gift", tier: "gold", gotAt: 0 }} fresh gift={{ copies: COPIES, made: MADE }} onClose={next} />}
 +    </ChestFrame>
-+    <TutorialLayer />
++    {!over && <TutorialLayer />}
++    {over && <div style={{ position: "fixed", inset: 0, zIndex: 89, background: "#050a2a" }} />}
 +    </>
 +  );
 +}
@@ -239,7 +325,7 @@ index 00000000..08d5920b
 +void crateDef;
 diff --git a/packages/app/src/gifts/gifts.css b/packages/app/src/gifts/gifts.css
 new file mode 100644
-index 00000000..0f02cd63
+index 000000000..0f02cd633
 --- /dev/null
 +++ b/packages/app/src/gifts/gifts.css
 @@ -0,0 +1,26 @@
@@ -269,8 +355,42 @@ index 00000000..0f02cd63
 +.gfs-row { align-items: stretch; }
 +@media (min-width: 700px) and (max-height: 800px) { .gfs > p { display: none; } }
 +@media (min-width: 700px) and (max-height: 800px) { .gf-check { width: 14px; height: 14px; line-height: 14px; font-size: 9px; right: -7px; } }
+diff --git a/packages/app/src/main.tsx b/packages/app/src/main.tsx
+index 53451f0dc..49b7aab37 100644
+--- a/packages/app/src/main.tsx
++++ b/packages/app/src/main.tsx
+@@ -14,6 +14,8 @@ import { BanScreen, useBanned } from "./components/FairPlay.tsx";
+ import { ErrorBoundary, ReportSheet } from "./components/Problems.tsx";
+ import { MaintenanceBanner } from "./components/MaintenanceBanner.tsx";
+ import { TutorialLayer } from "./tutorial/Layer.tsx";
++import { GiftsRun } from "./gifts/Run.tsx";
++import { useAccount } from "./screens/Profile.tsx";
+ import { WelcomeChestLayer } from "./welcome-chest/Layer.tsx";
+ import { ClosedCard } from "./components/ClosedCard.tsx";
+ import { SignUpPrompt } from "./components/SignUpPrompt.tsx";
+@@ -127,6 +129,12 @@ watchShell();
+ // (A banned account sees fair play's ban screen and nothing else, on every URL: no menus, no town, no solo, no chat. Otherwise the
+ // feedback sheet sits over any screen, from the match menu or Settings, and the maintenance banner, at the top, with the 1 v 1
+ // search's bar under it while you browse, and a solo boss battle kept on this device asks Resume or Forfeit. A render error anywhere shows "Something went wrong" instead of a blank page.)
++/** MOCK-UP: `?giftsrun`, the gifts' run over the real home. */
++const GIFTS_RUN = new URLSearchParams(location.search).has("giftsrun");
++function GiftsOverHome() {
++  useAccount();
++  return GIFTS_RUN && testSwitchesAllowed() ? <GiftsRun over /> : null;
++}
+ function Root() {
+   if (useBanned()) return <BanScreen />;
+   return (
+@@ -144,6 +152,7 @@ function Root() {
+       {/* (A tutorial, over any screen: tutorial/, Dec 23.) */}
+       <WelcomeChestLayer />
+       <TutorialLayer />
++      <GiftsOverHome />
+       {/* (Why your last tap changed nothing, over any screen: said.ts, Dec 24.) */}
+       <SaidNote />
+     </ErrorBoundary>
 diff --git a/packages/app/src/scene-views.tsx b/packages/app/src/scene-views.tsx
-index 0d28bcf9..5b29c59a 100644
+index 0d28bcf90..5b29c59a6 100644
 --- a/packages/app/src/scene-views.tsx
 +++ b/packages/app/src/scene-views.tsx
 @@ -31,7 +31,7 @@ import {
@@ -299,7 +419,7 @@ index 0d28bcf9..5b29c59a 100644
      <ChestFrame>
        <ChestPage onBack={noop} onOpen={noop} scene />
 diff --git a/packages/app/src/scenes.ts b/packages/app/src/scenes.ts
-index 8d6ea546..5888aaa6 100644
+index 8d6ea5469..5888aaa69 100644
 --- a/packages/app/src/scenes.ts
 +++ b/packages/app/src/scenes.ts
 @@ -118,6 +118,7 @@ export const SCENES: readonly Scene[] = [
@@ -311,10 +431,27 @@ index 8d6ea546..5888aaa6 100644
    { id: "welcome-chest-reveal", name: "Welcome Chest: a reveal card", view: "welcomeChestReveal" },
    { id: "bundle-bought", name: "Shop: the Crate + Key Bundle bought (its drop; `&crates=` its crates)", view: "bundleBought" },
 diff --git a/packages/app/src/scoresheets/Forge.tsx b/packages/app/src/scoresheets/Forge.tsx
-index 85c64411..b4734719 100644
+index 85c64411e..9fb0e1c97 100644
 --- a/packages/app/src/scoresheets/Forge.tsx
 +++ b/packages/app/src/scoresheets/Forge.tsx
-@@ -384,12 +384,12 @@ export interface FlowStill {
+@@ -318,7 +318,7 @@ function Forging({ it, at, live }: { it: ItemInstance; at?: number; live?: boole
+  * ETCHING"), the etching as its row will look and what it counts, the item and its name, then Wear it (it counts only while worn, Dec 30;
+  * greyed once it's on) and Done.
+  */
+-function Reveal({ it, e, onDone }: { it: ItemInstance; e: EtchingView; onDone: () => void }) {
++function Reveal({ it, e, onDone, once }: { it: ItemInstance; e: EtchingView; onDone: () => void; /** MOCK-UP: "Wear it" goes on too. */ once?: boolean }) {
+   const def = etchingDef(e.etching);
+   const grand = def?.stat.kind === "grand";
+   const slot = itemDef(it.def)!.slot as WornSlot;
+@@ -328,6 +328,7 @@ function Reveal({ it, e, onDone }: { it: ItemInstance; e: EtchingView; onDone: (
+   const title = t("scoresheets.tierEtching", { tier: tierName(e.tier).toUpperCase() });
+   const wear = () => {
+     play("menuSelect");
++    if (once) return onDone();
+     // (Shown at once; not saved, the button goes back to Wear it and the reason shows.)
+     void equipLockerItem(slot, it.id).catch(sayWhy);
+     done.current?.focus({ preventScroll: true });
+@@ -384,12 +385,12 @@ export interface FlowStill {
   * named. The server picks the etching (forgeItem) as you confirm; he starts once its answer is in. Later (or Escape) before then closes, and
   * he keeps it. `fresh`: just bought, its tier not said yet.
   */
@@ -330,7 +467,7 @@ index 85c64411..b4734719 100644
    const [pick, setPick] = useState<string | null>(null);
    const [made, setMade] = useState<EtchingView | null>(still?.made ?? null);
    const [busy, setBusy] = useState(false);
-@@ -427,7 +427,7 @@ export function ForgeFlow({ forge, fresh, onClose, still }: { forge: ForgeView;
+@@ -427,7 +428,7 @@ export function ForgeFlow({ forge, fresh, onClose, still }: { forge: ForgeView;
      setBusy(true);
      setMsg("");
      try {
@@ -339,7 +476,7 @@ index 85c64411..b4734719 100644
        // (Asked again after an answer that never came, with another item picked: it's on the first one.)
        if (r.item !== c.it.id) setChosen(r.item);
        setMade(r.made);
-@@ -454,7 +454,12 @@ export function ForgeFlow({ forge, fresh, onClose, still }: { forge: ForgeView;
+@@ -454,7 +455,12 @@ export function ForgeFlow({ forge, fresh, onClose, still }: { forge: ForgeView;
        }),
      );
    const say: Partial<Record<FlowStep, ComponentChildren>> = {
@@ -353,7 +490,16 @@ index 85c64411..b4734719 100644
        <>
          <strong>{t("scoresheets.whichItem")}</strong>
          <small>{t("scoresheets.kept")}</small>
-@@ -515,7 +520,7 @@ export function ForgeFlow({ forge, fresh, onClose, still }: { forge: ForgeView;
+@@ -483,7 +489,7 @@ export function ForgeFlow({ forge, fresh, onClose, still }: { forge: ForgeView;
+     ) : step === "forging" && c ? (
+       <Forging it={c.it} at={still?.at} live={!!still && still.at === undefined} />
+     ) : c && made ? (
+-      <Reveal it={c.it} e={made} onDone={onClose} />
++      <Reveal it={c.it} e={made} onDone={onClose} once={!!gift} />
+     ) : (
+       <span />
+     );
+@@ -515,7 +521,7 @@ export function ForgeFlow({ forge, fresh, onClose, still }: { forge: ForgeView;
      ) : null;
    // (Just bought: "New etching" and the dull sword until he's done; the replace step says its tier, since something goes for it.)
    const known = !fresh || step === "replace";
@@ -363,7 +509,7 @@ index 85c64411..b4734719 100644
      <>
        <OpenLayer label={title}>
 diff --git a/packages/app/src/screens/Crates.tsx b/packages/app/src/screens/Crates.tsx
-index 2ecf8428..b1f49e7b 100644
+index 2ecf84286..450037a5f 100644
 --- a/packages/app/src/screens/Crates.tsx
 +++ b/packages/app/src/screens/Crates.tsx
 @@ -97,7 +97,7 @@ import { WelcomeChestArt } from "../welcome-chest/ChestArt.tsx";
@@ -432,6 +578,15 @@ index 2ecf8428..b1f49e7b 100644
        </span>
      );
    }
+@@ -1726,7 +1727,7 @@ export function CrateOpening({
+           {/* (At the end, the crate of the item shown.) */}
+           <CrateName name={(both ? both[on]!.crate : crate).name} />
+         </h2>
+-        <p class={`cox-status${error ? " error" : ""}`} aria-live="polite">
++        <p class={`cox-status${error ? " error" : " cox-soon"}`} aria-live="polite">
+           {/* (And while the second strip waits for its drawings after its banner, Dec 6.) */}
+           {error ?? (((!result || !stripUp) && !still) || (stage === "spin2" && !twoReady) ? t("crates.opening") : "")}
+         </p>
 @@ -1793,7 +1794,7 @@ export function CrateOpening({
            )}
            {stage === "fischer" && (
@@ -523,7 +678,7 @@ index 2ecf8428..b1f49e7b 100644
                }}
              >
 diff --git a/packages/app/src/tutorial/Checklist.tsx b/packages/app/src/tutorial/Checklist.tsx
-index 03469cc5..549e04c7 100644
+index 03469cc51..549e04c7d 100644
 --- a/packages/app/src/tutorial/Checklist.tsx
 +++ b/packages/app/src/tutorial/Checklist.tsx
 @@ -6,6 +6,8 @@ import { BossPortrait } from "../components/BossPortrait.tsx";
@@ -573,21 +728,28 @@ index 03469cc5..549e04c7 100644
            {/* (The walk through the locker, by itself after the first crate: greyed while you have no item from one.) */}
            {TUTORIAL.crates && (
 diff --git a/packages/app/src/tutorial/Layer.tsx b/packages/app/src/tutorial/Layer.tsx
-index 048ec5bf..53705c32 100644
+index 048ec5bf3..6d005f8fc 100644
 --- a/packages/app/src/tutorial/Layer.tsx
 +++ b/packages/app/src/tutorial/Layer.tsx
-@@ -2,8 +2,9 @@ import { useEffect } from "preact/hooks";
+@@ -2,11 +2,15 @@ import { useEffect } from "preact/hooks";
  import { onAccountChange } from "../account.ts";
  import { lazyGroup } from "../lazy.tsx";
  import { GAME_WORDS } from "../lazy-game.ts";
 +import { testParams } from "../test-switches.ts";
++import { boardWalk } from "../welcome-chest/got.ts";
  import { sendFinished } from "./progress.ts";
 -import { hasTutorials, openTutorial, tutorialAsked, useTutorialOpen, useTutorialsListed } from "./open.ts";
 +import { hasTutorials, showTutorials, openTutorial, tutorialAsked, useTutorialOpen, useTutorialsListed } from "./open.ts";
  
  const kit = lazyGroup(() => import("./Stage.tsx"), GAME_WORDS);
- const Stage = kit.screen("TutorialStage", <div style={{ position: "fixed", inset: 0, zIndex: 2147482000, background: "#000" }} />);
-@@ -17,7 +18,9 @@ export function TutorialLayer() {
+-const Stage = kit.screen("TutorialStage", <div style={{ position: "fixed", inset: 0, zIndex: 2147482000, background: "#000" }} />);
++/** MOCK-UP: the boards walk's wait is the screen before it, never black. */
++const Dark = () => (boardWalk() ? null : <div style={{ position: "fixed", inset: 0, zIndex: 2147482000, background: "#000" }} />);
++const Stage = kit.screen("TutorialStage", <Dark />);
+ 
+ const list = lazyGroup(() => import("./Checklist.tsx"));
+ const Checklist = list.screen("Checklist", null);
+@@ -17,7 +21,9 @@ export function TutorialLayer() {
    const listed = useTutorialsListed();
    useEffect(() => {
      let used = false;
@@ -597,8 +759,103 @@ index 048ec5bf..53705c32 100644
        const asked = used || !hasTutorials() ? null : tutorialAsked();
        if (!asked) return;
        used = true;
+diff --git a/packages/app/src/tutorial/Stage.tsx b/packages/app/src/tutorial/Stage.tsx
+index 4af202857..42dd23664 100644
+--- a/packages/app/src/tutorial/Stage.tsx
++++ b/packages/app/src/tutorial/Stage.tsx
+@@ -13,7 +13,7 @@ import { dipMusic, undipMusic } from "../music.ts";
+ import { captureError } from "../problems.ts";
+ import { BarsOnClock, TutorialClock } from "./clock.ts";
+ import { crateComing, crateWaits } from "./crates.ts";
+-import { walkWith } from "../welcome-chest/got.ts";
++import { boardWalk, walkHooks, walkWith } from "../welcome-chest/got.ts";
+ import { Edge } from "./Edge.tsx";
+ import { EndCard } from "./EndCard.tsx";
+ import { aboutOf, boardsIn, boxesOf, atRest, bringUp, coming, covers, farFrom, inside, named, onKey, openBoards, opensWith, placeFor, placesFor, sameBoxes, standBy, thingsIn, wayOf, whole, type Area } from "./light.ts";
+@@ -49,6 +49,7 @@ type Ready = { part: AnyPart; you: OpeningPawn };
+ export function TutorialStage({ part, at, after }: Opened) {
+   const [ready, setReady] = useState<Ready | null>(null);
+   const [failed, setFailed] = useState(false);
++  const straight = part === "chest" && boardWalk();
+   const [broken] = useErrorBoundary((e) => {
+     captureError("render", e);
+     closeOn(e, part);
+@@ -69,20 +70,21 @@ export function TutorialStage({ part, at, after }: Opened) {
+     return () => void (live = false);
+   }, []);
+   useLayoutEffect(() => {
++    if (straight && !ready) return;
+     document.documentElement.classList.add("tut-on");
+     const release = holdOpening();
+     return () => {
+       document.documentElement.classList.remove("tut-on");
+       release();
+     };
+-  }, []);
++  }, [straight && !ready]);
+   // (One hold on the back gesture for as long as it's open: until the part runs, Back leaves.)
+   const back = useRef(closeTutorial);
+   if (broken) return null;
+   return (
+     <>
+       <BackHeld onBack={() => back.current()} />
+-      {ready ? <Running part={ready.part} you={ready.you} at={at} after={after} back={back} /> : <Loading failed={failed && <LoadFailed load={async () => { const p = await load(); if (p) setReady(p); return p; }} onLoad={() => setFailed(false)} />} />}
++      {ready ? <Running part={ready.part} you={ready.you} at={at} after={after} back={back} /> : straight && !failed ? null : <Loading failed={failed && <LoadFailed load={async () => { const p = await load(); if (p) setReady(p); return p; }} onLoad={() => setFailed(false)} />} />}
+     </>
+   );
+ }
+@@ -143,8 +145,10 @@ function Running({ part, you, at, after, back }: { part: AnyPart; you: OpeningPa
+   const over = useRef<HTMLDivElement>(null);
+   const pawnEl = useRef<HTMLDivElement>(null);
+   const darkEl = useRef<HTMLDivElement>(null);
+-  const look = useRef<OpeningLook>("dark");
+-  const pawnUp = useRef(true);
++  const straight = part.id === "chest" && boardWalk();
++  const look = useRef<OpeningLook>(straight ? "gone" : "dark");
++  const pawnUp = useRef(!straight);
++  useLayoutEffect(() => void (straight && walkHooks.up()), []);
+   const [skipped, setSkipped] = useState(false);
+   const [asking, setAsking] = useState(false);
+   const [quiet, setQuiet] = useState(voiceOff);
+@@ -223,7 +227,7 @@ function Running({ part, you, at, after, back }: { part: AnyPart; you: OpeningPa
+     // (Eric, Dec 26: what the buttons at the top do, said "once in one tutorial only": as the first part begins, the first time this account plays it here.)
+     const first = part.id === TUTORIAL.parts[0] && !at && !kept && !toldButtons() && !finishedTutorials().includes(part.id);
+     if (first || at === BUTTONS) opening.push({ id: BUTTONS, say: "tutorial.kit.buttons", light: "tut-buttons" });
+-    const runner: Runner<unknown> = new Runner<unknown>({ ...part, steps: [...opening, ...part.steps] }, part.open(ctx), {
++    const runner: Runner<unknown> = new Runner<unknown>({ ...part, steps: [...(straight ? [] : opening), ...part.steps] }, part.open(ctx), {
+       changed: () => redraw(),
+       now: deviceNow,
+       failed: (e) => closeOn(e, part.id),
+@@ -290,8 +294,10 @@ function Running({ part, you, at, after, back }: { part: AnyPart; you: OpeningPa
+   // the server to have the finish: then the part's free crate opens by itself, once, before the card (Dec 27), and the fifth's card has the Welcome
+   // Chest's button from the start or not at all. No answer in time: the card, and the crate waits on the list.)
+   const [end, setEnd] = useState<"crate" | "card" | null>(null);
++  useLayoutEffect(() => void (done && straight && (walkHooks.done(), closeTutorial())), [done]);
+   useEffect(() => {
+     if (!done) return;
++    if (straight) return;
+     if (part.plainEnd) return after ? setEnd("card") : closeTutorial();
+     let live = true;
+     const late = () => new Promise<null>((r) => setTimeout(r, CARD_WAIT_MS, null));
+@@ -397,7 +403,7 @@ function Running({ part, you, at, after, back }: { part: AnyPart; you: OpeningPa
+       {createPortal(
+         <div
+           ref={over}
+-          class="tut-over"
++          class={`tut-over${straight ? " tut-straight" : ""}`}
+           role="dialog"
+           aria-modal="true"
+           aria-label={tt(`tutorial.kit.${part.id}`)}
+@@ -420,6 +426,7 @@ function Running({ part, you, at, after, back }: { part: AnyPart; you: OpeningPa
+           }}
+         >
+           <Opening upMs={beam.upMs} look={look.current} name={ctx.you.name} you={you} pawn={pawnUp.current} pawnRef={pawnEl} />
++          {straight && (done || !lit.length) && <div style={{ position: "absolute", inset: 0, background: `rgba(8, 10, 14, ${DARK})`, pointerEvents: "none" }} />}
+           {!done && lit.length > 0 && <Dim id="tut-holes" class="tut-dim" holes={lit.map(holeOf)} half={half} spare={BOARD_SPARED} dark={DARK} glide={gliding} />}
+           {!done && lit.length > 0 && <Edge lit={lit} tapped={cur?.step.only && cur.line.last ? target : null} glide={gliding} W={over.current!.clientWidth} H={over.current!.clientHeight} />}
+           {/* (Under the glow: a glowing Back button beside it is the one tapped.) */}
 diff --git a/packages/app/src/tutorial/chest/index.tsx b/packages/app/src/tutorial/chest/index.tsx
-index a74d3945..6345c224 100644
+index a74d3945f..6345c224a 100644
 --- a/packages/app/src/tutorial/chest/index.tsx
 +++ b/packages/app/src/tutorial/chest/index.tsx
 @@ -3,6 +3,7 @@ import { account, equipLockerItem } from "../../account.ts";
@@ -646,7 +903,7 @@ index a74d3945..6345c224 100644
      return [
        { id: "locker", before: see("locker-items"), say: "tutorial.chest.locker", light: "locker-items" },
 diff --git a/packages/app/src/tutorial/chest/words/en.json b/packages/app/src/tutorial/chest/words/en.json
-index 841212c8..6750f1eb 100644
+index 841212c89..6750f1eb5 100644
 --- a/packages/app/src/tutorial/chest/words/en.json
 +++ b/packages/app/src/tutorial/chest/words/en.json
 @@ -12,5 +12,7 @@
@@ -661,7 +918,7 @@ index 841212c8..6750f1eb 100644
 +}
 \ No newline at end of file
 diff --git a/packages/app/src/tutorial/crate/FreeCrate.tsx b/packages/app/src/tutorial/crate/FreeCrate.tsx
-index f5c9b8bc..d62caaef 100644
+index f5c9b8bc1..b4999d248 100644
 --- a/packages/app/src/tutorial/crate/FreeCrate.tsx
 +++ b/packages/app/src/tutorial/crate/FreeCrate.tsx
 @@ -28,7 +28,7 @@ export function warmFreeCrate(): void {
@@ -673,7 +930,7 @@ index f5c9b8bc..d62caaef 100644
    const [got, setGot] = useState<TutorialCrateGot | null>(null);
    const [error, setError] = useState(false);
    const [up, setUp] = useState(false);
-@@ -77,11 +77,11 @@ export function FreeCrate({ part, onDone, back, scene }: { part: TutorialPartId;
+@@ -77,12 +77,12 @@ export function FreeCrate({ part, onDone, back, scene }: { part: TutorialPartId;
      // (The frame the opening's layer reads its place from: the whole window, nothing beside it. It has no box of its own.)
      <div class="fd-root framed free-crate" style={{ "--fd-menu": "0px", "--fd-rail": "0px" }}>
        {opening ? (
@@ -683,10 +940,12 @@ index f5c9b8bc..d62caaef 100644
          <OpenLayer label={t("tutorials.freeCrate")}>
            <div class="cox-head over">
 -            <h2 class="ff-title">{t("tutorials.freeCrate")}</h2>
+-            <p class={`cox-status${error ? " error" : ""}`} aria-live="polite">
 +            <h2 class="ff-title">{title}</h2>
-             <p class={`cox-status${error ? " error" : ""}`} aria-live="polite">
++            <p class={`cox-status${error ? " error" : " cox-soon"}`} aria-live="polite">
                {error ? t("tutorials.crateLater") : up ? "" : t("crates.opening")}
              </p>
+           </div>
 @@ -90,7 +90,7 @@ export function FreeCrate({ part, onDone, back, scene }: { part: TutorialPartId;
              <div class="cox-stages">
                {crate && (
@@ -696,9 +955,94 @@ index f5c9b8bc..d62caaef 100644
                  </BonusStage>
                )}
                {error && (
+diff --git a/packages/app/src/tutorial/tutorial.css b/packages/app/src/tutorial/tutorial.css
+index a9d31c54f..6a572862e 100644
+--- a/packages/app/src/tutorial/tutorial.css
++++ b/packages/app/src/tutorial/tutorial.css
+@@ -462,3 +462,5 @@ html.tut-on clipPath * {
+   transform: translateX(-50%);
+   color: var(--fd-text, #20242e);
+ }
++/* (The boards walk: dark from its first frame.) */
++.tut-straight .wt-dim { animation: none; }
+diff --git a/packages/app/src/welcome-chest/ChestPage.tsx b/packages/app/src/welcome-chest/ChestPage.tsx
+index 8e665bf12..f55bbe9b9 100644
+--- a/packages/app/src/welcome-chest/ChestPage.tsx
++++ b/packages/app/src/welcome-chest/ChestPage.tsx
+@@ -2,7 +2,7 @@ import { CHEST_SLOTS, TUTORIAL, chestChampions, chestChance, chestSure, champion
+ import type { ComponentChildren } from "preact";
+ import { useEffect, useRef, useState } from "preact/hooks";
+ import { championsOwned, openWelcomeChest } from "../account.ts";
+-import { ChampionGot, loadOpening } from "../champion-shop/ChampionGot.tsx";
++import { ChampionGot, loadOpening, warmChampionGot } from "../champion-shop/ChampionGot.tsx";
+ import { OddsPop } from "../champion-tab/OddsPop.tsx";
+ import { isChampion } from "../characters/champion-voices.ts";
+ import { Fit } from "../components/Fit.tsx";
+@@ -164,9 +164,9 @@ function SlotRow({ slot: s, onPeek }: { slot: ChestSlot; onPeek: (it: PeekItem)
+ }
+ 
+ /** The opening: the server's items, a reveal card each, then the champion. `scene`: a scene's own items, with no server. */
+-export function ChestOpening({ onGot, onRefused, onDone, scene }: { onGot?: (items: LockerCopy[]) => void; onRefused?: () => void; onDone: () => void; scene?: LockerCopy[] }) {
++export function ChestOpening({ onGot, onRefused, onDone, scene, sceneChampion }: { sceneChampion?: ChampionCopy;  onGot?: (items: LockerCopy[]) => void; onRefused?: () => void; onDone: () => void; scene?: LockerCopy[] }) {
+   const [items, setItems] = useState<LockerCopy[] | null>(scene ?? null);
+-  const [champion, setChampion] = useState<ChampionCopy>();
++  const [champion, setChampion] = useState<ChampionCopy | undefined>(sceneChampion);
+   const [at, setAt] = useState(0);
+   const [error, setError] = useState<string | null>(null);
+   useEffect(() => {
+@@ -194,7 +194,9 @@ export function ChestOpening({ onGot, onRefused, onDone, scene }: { onGot?: (ite
+       });
+     return () => void (live = false);
+   }, []);
+-  const it = items?.[at];
++  // (The last item stays up until the champion can be drawn over it.)
++  useEffect(() => void (champion && isChampion(champion.champion) && isChroma(champion.chroma) && warmChampionGot(champion.champion, champion.chroma)), [champion]);
++  const it = items?.[Math.min(at, items.length - 1)];
+   const all = (items?.length ?? 0) + (champion ? 1 : 0);
+   const last = at === all - 1;
+   return (
+@@ -205,9 +207,9 @@ export function ChestOpening({ onGot, onRefused, onDone, scene }: { onGot?: (ite
+           {error ?? (items ? t("crates.nth", { at: at + 1, n: all }) : t("crates.opening"))}
+         </p>
+       </div>
+-      <div class="cox-room" data-testid="chest-open">
++      <div class="cox-room" data-testid="chest-open" inert={!!items && at >= items.length}>
+         <div class="cox-stages">
+-          {it && <Reveal key={it.id} item={it} noTrade only={t(last ? "crates.toLocker" : "crates.next")} onAgain={onDone} onClose={() => (last ? onDone() : setAt(at + 1))} />}
++          {it && <Reveal key={it.id} item={it} noTrade only={t(last && at < items!.length ? "crates.toLocker" : "crates.next")} onAgain={onDone} onClose={() => (last ? onDone() : setAt(at + 1))} />}
+           {error && (
+             <div class="reveal-actions">
+               {error === t("crates.reload") || error === t("champions.reload") ? (
+@@ -221,7 +223,7 @@ export function ChestOpening({ onGot, onRefused, onDone, scene }: { onGot?: (ite
+           )}
+         </div>
+       </div>
+-      {items && !it && champion && isChampion(champion.champion) && <ChampionGot champion={champion.champion} chroma={champion.chroma} roll={roll()} noTrade onDone={onDone} />}
++      {items && at === items.length && champion && isChampion(champion.champion) && <ChampionGot champion={champion.champion} chroma={champion.chroma} roll={roll()} noTrade onDone={onDone} />}
+     </OpenLayer>
+   );
+ }
+diff --git a/packages/app/src/welcome-chest/got.ts b/packages/app/src/welcome-chest/got.ts
+index 44d85f887..6d7b02878 100644
+--- a/packages/app/src/welcome-chest/got.ts
++++ b/packages/app/src/welcome-chest/got.ts
+@@ -6,8 +6,13 @@ import { openTutorial } from "../tutorial/open.ts";
+ 
+ /** The items as the opening showed them, for the walk after it (tutorial/chest): a tutorial's free crate's, or the chest's. */
+ let got: LockerCopy[] | null = null;
++/** MOCK-UP: the boards walk starts already dimmed over the screen before it, which stays up until the walk can be drawn (`up`), and gives way straight to the next (`done`). */
++let boards = false;
++export const boardWalk = (): boolean => boards;
++export const walkHooks = { up: () => undefined as void, done: () => undefined as void };
+ /** Starts the walk through the locker with the items an opening just showed; `after`: the part whose end card comes after it. False: a match is on, so it didn't start. */
+ export function walkWith(items: LockerCopy[], after?: TutorialPartId): boolean {
++  boards = !!items[0]?.def.startsWith("cb-");
+   const started = openTutorial("chest", null, after);
+   got = started ? items : null;
+   return started;
 diff --git a/packages/core/src/board-crate.ts b/packages/core/src/board-crate.ts
 new file mode 100644
-index 00000000..b75ce91e
+index 000000000..b75ce91e5
 --- /dev/null
 +++ b/packages/core/src/board-crate.ts
 @@ -0,0 +1,13 @@
@@ -716,7 +1060,7 @@ index 00000000..b75ce91e
 +export const boardTier = (id: string) => TIER[id] ?? "mythic";
 +export const boardOfCrateItem = (def: string): BoardSkin | undefined => (def.startsWith("cb-") ? CRATE_BOARD_LIST.find((b) => `cb-${b.id}` === def) : undefined);
 diff --git a/packages/core/src/crates.ts b/packages/core/src/crates.ts
-index d8033b38..afb23e95 100644
+index d8033b38b..ce69c4000 100644
 --- a/packages/core/src/crates.ts
 +++ b/packages/core/src/crates.ts
 @@ -1,4 +1,5 @@
@@ -757,12 +1101,12 @@ index d8033b38..afb23e95 100644
 +
  export const crateDef = (id: string) =>
 -  CRATES.find((c) => c.id === id) ?? (id === MYTHIC_CRATE.id ? MYTHIC_CRATE : id === CLAUS_CRATE.id ? CLAUS_CRATE : undefined);
-+  CRATES.find((c) => c.id === id) ?? (id === MYTHIC_CRATE.id ? MYTHIC_CRATE : id === CLAUS_CRATE.id ? CLAUS_CRATE : id === "boards-1" ? boardCrate(false) : undefined);
++  CRATES.find((c) => c.id === id) ?? (id === MYTHIC_CRATE.id ? MYTHIC_CRATE : id === CLAUS_CRATE.id ? CLAUS_CRATE : id === "boards-1" ? boardCrate(true) : undefined);
  
  /** Whether a locker holds any outfit (the Outfit slot is secret until you own one: Eric, Nov 10). */
  export const ownsOutfit = (items: readonly { def: string }[]) => items.some((i) => itemDef(i.def)?.slot === "outfit");
 diff --git a/packages/core/src/index.ts b/packages/core/src/index.ts
-index 20adda0a..dc3d228f 100644
+index 20adda0a8..dc3d228f5 100644
 --- a/packages/core/src/index.ts
 +++ b/packages/core/src/index.ts
 @@ -50,3 +50,4 @@ export * from "./quests.ts";
@@ -772,7 +1116,7 @@ index 20adda0a..dc3d228f 100644
 +export * from "./board-crate.ts";
 diff --git a/scripts/screen-stills/gifts-today.spec.ts b/scripts/screen-stills/gifts-today.spec.ts
 new file mode 100644
-index 00000000..9743a006
+index 000000000..9743a0064
 --- /dev/null
 +++ b/scripts/screen-stills/gifts-today.spec.ts
 @@ -0,0 +1,47 @@
@@ -825,15 +1169,16 @@ index 00000000..9743a006
 +  });
 diff --git a/scripts/screen-stills/gifts.spec.ts b/scripts/screen-stills/gifts.spec.ts
 new file mode 100644
-index 00000000..c3a4e9ba
+index 000000000..95d0ce431
 --- /dev/null
 +++ b/scripts/screen-stills/gifts.spec.ts
-@@ -0,0 +1,124 @@
+@@ -0,0 +1,154 @@
 +import { mkdirSync, writeFileSync } from "node:fs";
 +import { expect, type Page } from "@playwright/test";
 +import { test } from "../../e2e/helpers.ts";
 +const OUT = process.env.STILLS_OUT || "stills-out/gifts";
 +mkdirSync(OUT, { recursive: true });
++import { asServerAdmin, localSql } from "../../e2e/helpers.ts";
 +test.describe.configure({ mode: "parallel" });
 +const SIZES = [
 +  { id: "phone", viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
@@ -911,7 +1256,35 @@ index 00000000..c3a4e9ba
 +      await l.first().click();
 +      taps.push(`${((Date.now() - t0) / 1000).toFixed(1)}s ${what}`);
 +    };
-+    await page.goto("/?scene=gifts&stop=chest");
++    await page.addInitScript(() => {
++      localStorage.setItem("hunchess.tutorials.taken", "all");
++      const log: { t: number; s: string }[] = ((window as any).__states = []);
++      const seen = (q: string) => {
++        const el = [...document.querySelectorAll<HTMLElement>(q)].at(-1);
++        if (!el) return false;
++        const r = el.getBoundingClientRect();
++        if (r.width < 1 || r.height < 1 || getComputedStyle(el).visibility === "hidden") return false;
++        let o = 1;
++        for (let e: HTMLElement | null = el; e; e = e.parentElement) o *= Number(getComputedStyle(e).opacity);
++        return o > 0.05;
++      };
++      const tick = () => {
++        const has = {
++          home: seen(".fd-home") && !seen(".cox-layer") && !seen(".tut-root"), room: seen(".cox-layer"), opening: seen(".cox-status") && document.querySelector(".cox-status")?.textContent === "Opening…", card: seen(".reveal-name"),
++          "crate card": seen(".cox-bonus-card"), strip: seen(".cox-reel"), hero: seen(".cho"), "hero lit": seen(".cho.ready"), locker: seen(".tut-stage"), beam: !!document.querySelector(".tut-beam"), "second pawn": seen(".tut-you"),
++          bubble: seen(".tut-box.on"), glow: seen(".tut-glow"), lit: !!document.querySelector(".tut-dim .wt-hole"), etch: document.querySelector<HTMLElement>("[data-testid=forge-layer]")?.dataset.step, item: document.querySelector(".cox-status")?.textContent?.match(/^\d of \d/)?.[0],
++          step: document.querySelector<HTMLElement>(".tut-root")?.dataset.step,
++        };
++        const s = Object.entries(has).filter(([, v]) => v).map(([k, v]) => (v === true ? k : `${k}=${v}`)).join(", ") || "nothing";
++        if (s !== log.at(-1)?.s) log.push({ t: Math.round(performance.now()), s });
++        requestAnimationFrame(tick);
++      };
++      requestAnimationFrame(tick);
++    });
++    await page.goto("/?nolanding");
++    const uid = await asServerAdmin(page);
++    for (const part of ["crowd", "duel", "boss", "squads", "tower"]) await localSql(page, "INSERT OR REPLACE INTO tutorials (user_id, part, started_at, finished_at) VALUES (?, ?, 1, 2)", uid, part);
++    await page.goto("/?nolanding&giftsrun");
 +    for (let i = 1; i <= 4; i++) await tap(page.getByTestId("chest-open").getByRole("button", { name: /▶/ }), `chest item ${i}`);
 +    await expect(page.getByTestId("champion-open")).toHaveClass(/ready/);
 +    await tap(page.getByTestId("champion-open-done"), "champion: Done", 1500);
@@ -925,7 +1298,8 @@ index 00000000..c3a4e9ba
 +    await tap(page.getByTestId("forge-go"), "Etch it", 2000);
 +    await page.getByTestId("forge-reveal").waitFor();
 +    await tap(page.getByRole("button", { name: "▶ Wear it" }), "Wear it", 2500);
-+    await page.waitForTimeout(1000);
++    await page.waitForTimeout(2000);
++    writeFileSync(`${OUT}/states-${id}.json`, JSON.stringify(await page.evaluate(() => (window as any).__states)));
 +    writeFileSync(`${OUT}/taps-${id}.txt`, taps.join("\n"));
 +    const v = page.video()!;
 +    await ctx.close();
@@ -955,7 +1329,7 @@ index 00000000..c3a4e9ba
 +}
 diff --git a/scripts/screen-stills/openings-probe.spec.ts b/scripts/screen-stills/openings-probe.spec.ts
 new file mode 100644
-index 00000000..7926415c
+index 000000000..7926415cd
 --- /dev/null
 +++ b/scripts/screen-stills/openings-probe.spec.ts
 @@ -0,0 +1,127 @@
@@ -1088,7 +1462,7 @@ index 00000000..7926415c
 +}
 diff --git a/scripts/screen-stills/part-times.spec.ts b/scripts/screen-stills/part-times.spec.ts
 new file mode 100644
-index 00000000..2498dbaf
+index 000000000..2498dbaf4
 --- /dev/null
 +++ b/scripts/screen-stills/part-times.spec.ts
 @@ -0,0 +1,31 @@
@@ -1122,4 +1496,44 @@ index 00000000..2498dbaf
 +      await page.waitForTimeout(80);
 +    }
 +    appendFileSync("stills-out/part-times.txt", `${part} ${((Date.now() - t0) / 1000).toFixed(0)}s ${taps} taps\n`);
++  });
+diff --git a/scripts/screen-stills/walk-today.spec.ts b/scripts/screen-stills/walk-today.spec.ts
+new file mode 100644
+index 000000000..d20ec07d3
+--- /dev/null
++++ b/scripts/screen-stills/walk-today.spec.ts
+@@ -0,0 +1,34 @@
++import { expect, test } from "@playwright/test";
++import { asServerAdmin, localSql } from "../../e2e/helpers.ts";
++// Today's real walk through the locker after the first tutorial crate, filmed at normal speed.
++for (const [id, viewport, touch] of [["phone", { width: 390, height: 844 }, true], ["computer", { width: 1366, height: 768 }, false]] as const)
++  test(`walk today ${id}`, async ({ browser }) => {
++    test.setTimeout(150_000);
++    const ctx = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1, colorScheme: "light", recordVideo: { dir: "stills-out/gifts/video", size: viewport } });
++    const page = await ctx.newPage();
++    page.setDefaultTimeout(40_000);
++    await page.addInitScript(() => localStorage.setItem("hunchess.tutorials.taken", "all"));
++    await page.goto("/?nolanding");
++    const uid = await asServerAdmin(page);
++    await localSql(page, "INSERT OR REPLACE INTO tutorials (user_id, part, started_at, finished_at) VALUES (?, 'duel', 1, NULL)", uid);
++    await page.evaluate((k) => localStorage.setItem("hunchess.tutorials.place", JSON.stringify({ [`${k}:duel`]: "leave" })), uid);
++    await page.goto("/?nolanding&tutorial=duel&tutorialcrate=winter-1");
++    await page.locator('.tut-root[data-step="leave"][data-state="line"]').waitFor({ state: "attached" });
++    await expect(async () => {
++      if (await page.locator(".cox-layer").count()) return;
++      await page.mouse.click(12, 300);
++      expect(await page.locator(".cox-layer").count()).toBe(1);
++    }).toPass({ intervals: [200], timeout: 40_000 });
++    const go = page.locator(".cox-layer").getByRole("button", { name: "▶ Go to your locker" });
++    await go.waitFor();
++    await page.waitForTimeout(1500);
++    await go.click();
++    await page.locator('.tut-root[data-tutorial="chest"][data-step="opening"][data-state="line"]').waitFor({ state: "attached" });
++    await page.waitForTimeout(3000);
++    await page.mouse.click(12, 300);
++    await page.locator('.tut-root[data-step="locker"][data-state="line"]').waitFor({ state: "attached" });
++    await page.waitForTimeout(2500);
++    const v = page.video()!;
++    await ctx.close();
++    await v.saveAs(`stills-out/gifts/walk-today-${id}.webm`);
 +  });
