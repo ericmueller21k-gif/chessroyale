@@ -44,8 +44,8 @@ export const OCTOPUS_LINES: ChampionLines = {
   bossCapture: ["We lost one. Sail on!", "Hey! That was my crew.", "Go get them back!"],
   bossBlunder: ["The boss slipped! Grab it!", "A gift on the tide. Go take it!", "It tripped on a rope. Go!", "It's wobbly! Want me to go drill it?", "What a mistake! Find the best move."],
   staggered: ["It's still buzzing from my drill!", "Ha! It's seasick.", "It's seeing starfish. Go, quick!"],
-  struck: ["Did that tickle?", "Brrrap! Oh, I love her.", "That's what she's for!", "Sorry about the hole."],
-  kingPlays: ["Coming through!", "I'll drill this one in.", "My turn. Hats off, please!", "Mind your toes. One move!"],
+  struck: ["Did that tickle?", "Brrrap! Oh, I love her.", "That's what a drill is for!", "Sorry about the hole."],
+  kingPlays: ["Coming through!", "I'll drill this one in.", "My turn. Hats off, please!", "Watch your toes. One move!"],
   winning: ["The wind's with us!", "Land ahoy! Keep her steady, though.", "We're ahead, crew. Hold the wheel.", "I can see the harbor. It has a snack bar."],
   losing: ["Rough seas. I'm here if you need me.", "We're behind. One good drill might help.", "I've been in worse storms. Dry off.", "We're wet, not sunk. Keep on rowing, crew."],
   spent: ["My drill's out of gas. Over to you.", "Nothing left. I believe in you.", "She's all out of buzz. Fight on.", "The tank is empty. Your moves now."],
@@ -69,7 +69,7 @@ export const OCTOPUS_LINES: ChampionLines = {
   queenLost: ["Our queen's overboard. Row on!", "Not the captain! Fight for her.", "They took our queen. Hold on, crew."],
   queenWon: ["We got the queen!", "Splash! There goes the queen!", "Their queen is sunk. Keep going!"],
   foeIntro: ["This one is strong. I inked a little. Sorry.", "Careful. He's too strong. My arms went weak, all of them.", "I'm not much help with this one. Trust your own moves."],
-  foeBlocked: ["My drill… nothing! Not even a scratch!", "Nothing! She buzzed, and he's still there.", "I can't drill this one. He's all yours, captain."],
+  foeBlocked: ["My drill… nothing! Not even a scratch!", "Nothing! She buzzed, and he's still there.", "My drill won't work on him. He's all yours, captain."],
   fireTile: [
     "Hot tile! I'm a sea creature. Don't stay on it!",
     "That square is on fire! Get off it soon.",
@@ -96,7 +96,7 @@ export const OCTOPUS_LINES: ChampionLines = {
     "I need a hug. A big one.",
     "Ow. I felt that in five arms.",
     "You'll be swabbing for that.",
-    "We were going to go fishing, those two.",
+    "We were going fishing, that one and I.",
     "Now I'm drilling mad.",
   ],
   rushed: [
@@ -109,7 +109,7 @@ export const OCTOPUS_LINES: ChampionLines = {
   ],
   stuck: [
     "Stuck? I get tangled every day.",
-    "I could drill you out of there!",
+    "I could drill that loose!",
     "Hang on. Suckers help with that.",
     "Sit tight, matey. It won't be long.",
     "Row with the ones that move.",
@@ -171,7 +171,7 @@ export const OCTOPUS_LINES: ChampionLines = {
     "Somebody over there is packing up.",
   ],
   nearly: [
-    "Almost home. Mind the rocks.",
+    "Almost home. Watch the rocks.",
     "I can smell the harbor, crew!",
     "One more good push, matey.",
     "So close! Don't drop it now.",

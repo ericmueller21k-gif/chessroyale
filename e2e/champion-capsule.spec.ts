@@ -1,10 +1,8 @@
 import { expect, type Page } from "@playwright/test";
-import { CHROMAS, WELCOME_GIFT, WELCOME_OPEN_XP } from "@chessroyale/core";
+import { CHROMAS, WELCOME_OPEN_XP } from "@chessroyale/core";
 import { chance } from "../packages/app/src/components/buy-odds.js";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { asSignedIn, expectSameBoxes, test } from "./helpers.js";
-
-const ROLL = WELCOME_GIFT.championCapsule;
 
 /**
  * The Welcome Champion Capsule (Eric, Dec 21; docs/areas/shop.md): its card at the top of the shop's Champions tab, locked below level 5,
@@ -41,11 +39,11 @@ test("the Welcome Champion Capsule: locked with your level, then opened once to 
   await card.click();
   await expect(window_).toContainText("The champion is yours to use, but you can never trade it.");
   await expect(open).toBeDisabled();
-  // Its odds: every one it can give, each as likely, over its window; Escape, then Back, closes only them.
+  // Its odds: the twelve it can give, over its window; Escape, then Back, closes only them.
   await window_.getByRole("button", { name: "Show odds" }).click();
   const odds = page.getByRole("dialog", { name: "Champion odds" });
   await expect(odds.locator("section").first().locator("dt")).toHaveText(["Storm Wizard", "Ninja", "Reina", "God Queen", "Goose", "Bunny", "Baboon", "Turtle", "Sumo Wrestler", "T-Rex", "Octopus", "Stargazer"]);
-  await expect(odds.locator("section").first().locator("dd")).toHaveText(Array(ROLL.length).fill(chance(1 / ROLL.length)));
+  await expect(odds.locator("section").first().locator("dd")).toHaveText(Array(12).fill("8.3%"));
   for (const leave of [() => page.keyboard.press("Escape"), () => page.goBack()]) {
     await leave();
     await expect(odds).toHaveCount(0);

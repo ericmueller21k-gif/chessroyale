@@ -112,7 +112,7 @@ export const STARGAZER_LINES: ChampionLines = {
     "Stay there. Look pretty. We'll be back.",
     "Then the others get to shine.",
     "Parked. It happens to moons, too.",
-    "It'll drift loose. Give it a turn.",
+    "It'll drift loose. Give it time.",
     "We'll orbit around it for now.",
   ],
   closed: [
@@ -126,9 +126,9 @@ export const STARGAZER_LINES: ChampionLines = {
   aimed: [
     "I see it coming. It isn't a comet.",
     "That's not on any of my charts.",
-    "Something just lit up over there.",
+    "Something is up over there.",
     "I'd keep an eye on that.",
-    "That glow is not one of mine.",
+    "That is not one of mine.",
     "Heads up. Really, look up.",
   ],
   stronger: [
@@ -142,10 +142,10 @@ export const STARGAZER_LINES: ChampionLines = {
   shrugged: [
     "I barely blinked.",
     "Was that a comet or a sneeze?",
-    "It fizzled. They can't all be stars.",
+    "I've seen brighter.",
     "My planet slept through it.",
     "Pretty lights. Is that it?",
-    "Missed us by a light-year.",
+    "We're still shining.",
   ],
   ahead: [
     "We're ahead, and it looks good on you.",
