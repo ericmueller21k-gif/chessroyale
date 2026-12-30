@@ -20,6 +20,10 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 07:49Z. Eric (message 195, going to bed): "Go ahead and merge anything you want, and keep grinding through stuff."** Merging is open again. Merged: **#1920** (Safari menus), **#1921** (party marks and Kicks), **#1919** (closed notices): main **6bf5d5bf**.
+  Stripe: "I never got to the Stripe thing, but I will." **Two more champions overnight, no mockups, live by the morning** (`briefs/eric-dec30-octopus-stargazer.md`): the Octopus with a pneumatic drill and a sailor hat (`claude/champion-octopus`), the Stargazer
+  with a hovering planet on her staff (`claude/champion-stargazer`); briefs `champion-build-dec30.md`, `champion-octopus.md`, `champion-stargazer.md`. Then twelve, 8.3% each. I check the looks, join both on my branch, one independent review, merge.
+
 - **Dec 30 07:43Z.** **Message 194:** captured pieces: two stacked, then a tiny ×3 at the upper right; tight, even gaps; he likes the rest ("for the most part it does look good"). New pictures sent, builder told. He didn't answer about
   merging: still waiting for his OK (#1920 and #1921 green, 0 flaky; #1921 = 937 passed).
 
