@@ -94,6 +94,8 @@ export class SoloMatch implements GameView {
   readonly ranked = false;
   /** A solo match (App.tsx tells it apart by this, without loading this chunk). */
   readonly isSolo = true;
+  /** This game's id, kept with it on the device (KeptGame.id), so a resumed one is the same game ("?", board/played.ts). */
+  gameId = Math.random().toString(36).slice(2);
   /** The queue screen (Solo): who has a seat so far, and when they're all in. */
   readonly queueType: MatchmakingType = "solo";
   auto = false;
@@ -534,7 +536,7 @@ export class SoloMatch implements GameView {
     this.watchAway();
     // (Until a rejoin's first round is under way, what it was kept with: its first keeps, the brain's loading among them, lose nothing.)
     const { turnMs, moment, ...rest } = this.resumed ?? this.extras();
-    const game = { snapshot: this.runner.snapshot(), moves: this.moves, intro: this.bossIntroDone, ...rest };
+    const game = { snapshot: this.runner.snapshot(), moves: this.moves, intro: this.bossIntroDone, id: this.gameId, ...rest };
     const key = JSON.stringify(moment ? { ...game, moment: { mine: moment.mine } } : game);
     if (!force && key === this.keptKey) return;
     this.keptKey = key;
@@ -695,6 +697,7 @@ export class SoloMatch implements GameView {
       library: openings(),
       clock: gardenClock,
     });
+    this.gameId = game.id ?? this.gameId;
     this.moves = [...game.moves];
     // (Kept from before the bots beside you shared your clock (Dec 24): yours is the team's. One that had run out meanwhile, which lost
     // nothing then, gets a move's increment, so the battle isn't lost as it opens.)

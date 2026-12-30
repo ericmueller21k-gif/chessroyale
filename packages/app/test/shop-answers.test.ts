@@ -95,10 +95,10 @@ describe("a pick while another is saving", () => {
     expect(o.account.championWorn()).toEqual(OTHER);
     const boards = [o.account.putOnBoard("board-oak"), o.account.putOnBoard(null)];
     await (await o.to("/api/shop/equip")).answer("fail");
-    expect(o.account.boardOn()).toBeNull();
+    expect(o.account.boardsOn().w).toBeNull();
     await (await o.to("/api/shop/board-off")).answer({ ...SHOP, board: null });
     await Promise.all(boards);
-    expect(o.account.boardOn()).toBeNull();
+    expect(o.account.boardsOn().w).toBeNull();
   });
   it("the first is saved and the newer fails: the first shows, as the account has it", async () => {
     const o = await open();
@@ -112,7 +112,7 @@ describe("a pick while another is saving", () => {
     await (await o.to("/api/shop/equip")).answer({ ...SHOP, board: "board-oak" });
     await (await o.to("/api/shop/board-off")).answer("fail");
     await Promise.all(boards);
-    expect(o.account.boardOn()).toBe("board-oak");
+    expect(o.account.boardsOn().w).toBe("board-oak");
   });
 });
 
@@ -196,7 +196,7 @@ it("signed out while a board saves and a newer pick waits: the newer one isn't s
   await Promise.all(picks);
   await o.tick();
   expect(o.asked).toEqual([]);
-  expect([o.account.boardOn(), o.shop().coins]).toEqual([null, 7]);
+  expect([o.account.boardsOn().w, o.shop().coins]).toEqual([null, 7]);
 });
 
 it("a pick waiting as you sign out never goes to the next account, and one the next account makes is saved for it", async () => {
@@ -204,7 +204,7 @@ it("a pick waiting as you sign out never goes to the next account, and one the n
   const picks = [o.account.putOnBoard("board-oak"), o.account.putOnBoard(null), o.account.wearChampion(ON), o.account.wearChampion(null)];
   const [board, champion] = [await o.to("/api/shop/equip"), await o.to("/api/shop/champion-on")];
   await o.account.signOut();
-  expect([o.account.boardOn(), o.account.championWorn()]).toEqual([null, null]);
+  expect([o.account.boardsOn().w, o.account.championWorn()]).toEqual([null, null]);
   const next = [o.account.putOnBoard("board-walnut"), o.account.wearChampion(ON)];
   await board.answer({ ...SHOP, board: "board-oak" });
   await champion.answer({ ...SHOP, champions: { owned: [NINJA], on: ON } });
@@ -215,7 +215,7 @@ it("a pick waiting as you sign out never goes to the next account, and one the n
   await (await o.to("/api/shop/equip")).answer({ ...SHOP, board: "board-walnut" });
   await (await o.to("/api/shop/champion-on")).answer({ ...SHOP, champions: { owned: [NINJA], on: ON } });
   await Promise.all([...picks, ...next]);
-  expect([o.account.boardOn(), o.account.championWorn(), o.shop().coins]).toEqual(["board-walnut", ON, 7]);
+  expect([o.account.boardsOn().w, o.account.championWorn(), o.shop().coins]).toEqual(["board-walnut", ON, 7]);
 });
 
 it("a board picked while the account loads is that account's: saved once it's there, and let go when it signs out", async () => {
@@ -226,7 +226,7 @@ it("a board picked while the account loads is that account's: saved once it's th
   o.arrive();
   await o.loaded;
   const slow = await o.to("/api/shop/equip");
-  expect([slow.body, o.account.boardOn()]).toEqual([{ item: "board-oak" }, "board-oak"]);
+  expect([slow.body, o.account.boardsOn().w]).toEqual([{ item: "board-oak" }, "board-oak"]);
   // (A newer pick waits behind it as you sign out: neither reaches the next account.)
   const second = o.account.putOnBoard("board-snow");
   await o.account.signOut();
@@ -234,7 +234,7 @@ it("a board picked while the account loads is that account's: saved once it's th
   await Promise.all([first, second]);
   await o.tick();
   expect(o.asked).toEqual([]);
-  expect([o.account.boardOn(), o.shop().coins]).toEqual([null, 7]);
+  expect([o.account.boardsOn().w, o.shop().coins]).toEqual([null, 7]);
 });
 
 it("a chat pack's lines are in your quick chat as it's bought; any other item leaves the lines picked meanwhile", async () => {

@@ -105,6 +105,7 @@ import { partyMayMeet } from "./solo-party.ts";
 import { isPaused, pausedBosses } from "./status.ts";
 import { kingSay, type KingCue } from "./godKing.ts";
 import { championFile, useBattleChampion } from "./champion-load.ts";
+import { PlayedIn, playedMatch } from "./board/played.ts";
 import { battleScreens, game, searchOnceDrawn } from "./lazy-game.ts";
 import { dropPlace, reloadOnTap, setPlace, setStart, takePlace } from "./stale.ts";
 
@@ -4177,7 +4178,12 @@ export function App() {
     return match instanceof NetMatch && match.auto && (k === "loading" || k === "lobby");
   }
 
-  function renderPhase(match: AnyMatch, actions: { leave: () => void; again?: () => void; asking?: boolean; homeTo?: "dungeon" | "town"; /** Its screens are still loading (a tower party's floor), or your champion is. */ splash?: boolean }) {
+  /** The match's screens, their boards your color's in it (board/played.ts). */
+  function renderPhase(match: AnyMatch, actions: Parameters<typeof phaseScreen>[1]) {
+    return <PlayedIn value={playedMatch(match)}>{phaseScreen(match, actions)}</PlayedIn>;
+  }
+
+  function phaseScreen(match: AnyMatch, actions: { leave: () => void; again?: () => void; asking?: boolean; homeTo?: "dungeon" | "town"; /** Its screens are still loading (a tower party's floor), or your champion is. */ splash?: boolean }) {
     const p = match.phase;
     if (actions.splash || resumingSplash(match))
       return (

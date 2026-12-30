@@ -335,6 +335,8 @@ export interface KeptGame {
   moves: MoveRecord[];
   /** The bosses' entrance has played. */
   intro: boolean;
+  /** The game's own id (solo.ts gameId). Unset: kept before Dec 30. */
+  id?: string;
   /**
    * The time you've used on this turn of yours (ms), kept as you go away (the page hidden or closed): a rejoin gives it back as used,
    * and no time passes while you're away (the director's call on audit 2's finding 2). Unset: none used, or not your turn.
@@ -487,7 +489,7 @@ export function readKeptGame(v: unknown): KeptGame | null {
   const m = g.moment;
   const moment = m && typeof m === "object" && typeof m.ms === "number" && Number.isFinite(m.ms) && m.ms >= 0 ? { ms: m.ms, ...(m.mine !== undefined ? { mine: m.mine } : {}) } : null;
   const pending = p && typeof p === "object" && (p.move === null || typeof p.move === "string") && typeof p.thinkMs === "number" && Number.isFinite(p.thinkMs) ? { move: p.move, thinkMs: Math.max(0, p.thinkMs), ...(p.powerUp ? { powerUp: true as const } : {}), ...(p.darkOut ? { darkOut: true as const } : {}), ...(p.king === true && p.move === null ? { king: true as const } : {}), ...(picks.length ? { picks } : {}), ...(botPowerUps.length ? { botPowerUps } : {}) } : null;
-  return { snapshot: g.snapshot, moves: g.moves, intro: !!g.intro, ...(typeof g.turnMs === "number" && Number.isFinite(g.turnMs) && g.turnMs > 0 ? { turnMs: g.turnMs } : {}), ...(g.powerUp === true ? { powerUp: true as const } : {}), ...(moment ? { moment } : {}), ...(pending ? { pending } : {}) };
+  return { snapshot: g.snapshot, moves: g.moves, intro: !!g.intro, ...(typeof g.id === "string" ? { id: g.id } : {}), ...(typeof g.turnMs === "number" && Number.isFinite(g.turnMs) && g.turnMs > 0 ? { turnMs: g.turnMs } : {}), ...(g.powerUp === true ? { powerUp: true as const } : {}), ...(moment ? { moment } : {}), ...(pending ? { pending } : {}) };
 }
 
 /** A kept floor read back, or null when there's none or it isn't one (another version, a damaged entry). */

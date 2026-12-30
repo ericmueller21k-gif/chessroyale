@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { boardOn, loadAccount, putOnBoard } from "../src/account.ts";
+import { boardsOn, loadAccount, putOnBoard } from "../src/account.ts";
 
 /**
  * A board pick always wins (the board-colors flake, Dec 21): a free board picked while the account still loads (the locker opens before it
@@ -46,10 +46,10 @@ describe("board picks", () => {
     void putOnBoard(null);
     s.meGo();
     await load;
-    expect(boardOn()).toBeNull();
+    expect(boardsOn().w).toBeNull();
     expect(s.saves).toEqual(["off"]);
     await s.answer();
-    expect(boardOn()).toBeNull();
+    expect(boardsOn().w).toBeNull();
   });
 
   it("picks while a save is out: one save at a time, the latest last, the older answer never shown over it", async () => {
@@ -64,10 +64,10 @@ describe("board picks", () => {
     await s.tick();
     expect(s.saves).toEqual(["board-oak"]);
     await s.answer();
-    expect(boardOn()).toBe("board-walnut");
+    expect(boardsOn().w).toBe("board-walnut");
     expect(s.saves).toEqual(["board-oak", "board-walnut"]);
     await s.answer();
     await Promise.all([first, last]);
-    expect(boardOn()).toBe("board-walnut");
+    expect(boardsOn().w).toBe("board-walnut");
   });
 });

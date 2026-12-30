@@ -9,6 +9,7 @@ import { FINISHER, RANKED_1V1, duelControl, type RankView } from "@chessroyale/c
 import { gamePgn, other, pgnFileName, type Color, type DuelConduct, type DuelEnd, type DuelOutcome } from "@chessroyale/chess/duel";
 import { savePgn } from "../pgn-download.ts";
 import { useRedrawOn } from "../hooks.ts";
+import { PlayedIn, gameId, played } from "../board/played.ts";
 import { Board, type Arrow } from "../components/Board.tsx";
 import { seatKey } from "../board/yours.ts";
 import { Avatar } from "../components/Items.tsx";
@@ -461,7 +462,11 @@ export function DuelFront({
       </div>
     );
   if (snap.phase === "waiting" || snap.phase === "versus") return frame(versusStage(snap, searched.current));
-  const board = <DuelBoard session={session} snap={snap} now={now} onHome={onHome} onAgain={onAgain} home={town ? t("duel.backToTown") : t("duel.home")} over={over} arrows={arrows} />;
+  const board = (
+    <PlayedIn value={played(snap.code ?? gameId(session), snap.you)}>
+      <DuelBoard session={session} snap={snap} now={now} onHome={onHome} onAgain={onAgain} home={town ? t("duel.backToTown") : t("duel.home")} over={over} arrows={arrows} />
+    </PlayedIn>
+  );
   return gameFrame ? gameFrame(board) : board;
 }
 
@@ -1058,9 +1063,11 @@ export function DuelWatch({ session, onBack }: { session: DuelSession; onBack: (
       <div class="board-area">
         {strip("b")}
         <div class="board-row">
-          <Board fen={snap.fen} orientation="white" lastMove={snap.lastMove} interactive={false}>
-            {who && !off && <BoardFinisher who={who} fen={snap.fen} orientation="white" after={FINISHER.board.pageAt} onFail={() => setOff(true)} />}
-          </Board>
+          <PlayedIn value={played(snap.code ?? gameId(session), "w")}>
+            <Board fen={snap.fen} orientation="white" lastMove={snap.lastMove} interactive={false}>
+              {who && !off && <BoardFinisher who={who} fen={snap.fen} orientation="white" after={FINISHER.board.pageAt} onFail={() => setOff(true)} />}
+            </Board>
+          </PlayedIn>
         </div>
         {strip("w")}
       </div>

@@ -907,7 +907,8 @@ p {
    over the pieces and under the screen's arrows; a premove's from and to squares in chess.com's premove red. Each is
    checked on Classic, Green and Gold (the squares don't change with the theme); a scheme gives its own where one doesn't
    read (Gold, below). */
-:root {
+:root,
+[data-board-colors] {
   --uh-red: rgba(235, 97, 80, 0.8);
   --uh-yellow: rgba(255, 170, 0, 0.8);
   --uh-blue: rgba(82, 176, 220, 0.8);
@@ -921,13 +922,13 @@ p {
 /* (Green: Shift's green is deeper, so it reads on the green squares. Gold: Ctrl's yellow square and the plain arrow's
    yellow-orange are deeper oranges, so they read on the gold squares. The board keeper's Paragon and Gold Boards, green and gold
    squares too, take the same.) */
-:root[data-board-colors="green"],
-:root[data-board-colors="paragon-board"] {
+[data-board-colors="green"],
+[data-board-colors="paragon-board"] {
   --uh-green: rgba(64, 140, 36, 0.8);
   --ua-green: #3f9a22;
 }
-:root[data-board-colors="gold"],
-:root[data-board-colors="gold-board"] {
+[data-board-colors="gold"],
+[data-board-colors="gold-board"] {
   --uh-yellow: rgba(240, 118, 0, 0.8);
   --ua-orange: #f07a00;
 }
@@ -15490,6 +15491,99 @@ a.fd-row-link {
   -webkit-mask: var(--sq-light-mask) 0 0 / 200% 200% no-repeat;
   mask: var(--sq-light-mask) 0 0 / 200% 200% no-repeat;
 }
+/* "?": a random one of your boards each game. */
+.bcol-random {
+  display: grid;
+  place-items: center;
+  background: #4a4f5e;
+  color: #fff;
+  container-type: inline-size;
+}
+.bcol-random::before {
+  display: none;
+}
+.bcol-random b {
+  font: 800 60cqw/1 Archivo, system-ui, sans-serif;
+}
+/* The colors a board is on for: a small king each, over its preview's corner. */
+.bcol-opt {
+  position: relative;
+}
+.bcol-for {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  gap: 3px;
+  pointer-events: none;
+}
+.bcol-for piece,
+.bplace piece {
+  position: static;
+  display: block;
+  background-size: contain;
+}
+.bcol-for piece {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: var(--fd-gold);
+  box-shadow: 0 0 0 1.5px var(--fd-gold-ink);
+}
+/* The board picker's two places (BoardPlaces.tsx, Dec 30): the board you play on as White and as Black, and Both between them. */
+.bplaces {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.bplace {
+  min-width: 0;
+  height: 64px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  padding: 6px;
+  background: var(--fd-panel-2);
+  color: var(--fd-text);
+  font: 700 14px/1.15 Archivo, system-ui, sans-serif;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.bplace.on {
+  border-color: var(--fd-gold);
+}
+.bplace-both {
+  justify-content: center;
+}
+.bplace .bcol-preview {
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+.bplace piece {
+  position: absolute;
+  inset: 12.5%;
+  width: 75%;
+  height: 75%;
+}
+.bplace-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bplace-name {
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--fd-sub);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
 .bcol-sq {
   position: absolute;
   top: 0;
@@ -21503,8 +21597,8 @@ img.qicon {
 }
 /* On the Gold board (Settings → Board colors) and the board keeper's Gold Board a gold glow would melt into the gold squares: blue, from
    his caparison. */
-[data-board-colors="gold"] .al-glow,
-[data-board-colors="gold-board"] .al-glow {
+.board-wrap[data-board-colors="gold"] .al-glow,
+.board-wrap[data-board-colors="gold-board"] .al-glow {
   background: radial-gradient(circle at 50% 58%, rgba(255, 249, 220, 0.95) 0 16%, rgba(52, 104, 214, 0.75) 34%, rgba(52, 104, 214, 0.35) 52%, rgba(52, 104, 214, 0) 70%);
   box-shadow: inset 0 0 0 max(1.5px, calc(var(--board-size, 100%) / 8 * 0.05)) rgba(31, 79, 163, 0.9);
 }
@@ -27413,8 +27507,7 @@ p.dv-status {
 }
 /* Classic's dark squares a touch darker on this board (Eric, Nov 10: "the colors fuse"), so they still part from the light ones
    under their half's dim layer (.ac-theirs): color distance 16 → 22, 14 → 18 dimmed. Other boards and schemes are as they were. */
-:root:not([data-board-colors]) .ac-board,
-[data-board-colors="classic"] .ac-board {
+.ac-board [data-board-colors="classic"] {
   --sq-dark: #b39c7c;
 }
 /* What is drawn over the squares: exactly the board (eighths of --board-size), the taps and drags of the buy and adjust steps. */
