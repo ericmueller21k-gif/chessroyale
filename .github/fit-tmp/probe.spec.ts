@@ -60,3 +60,20 @@ for (const framed of [false, true]) {
     console.log(`PROBE ${test.info().project.name} resume ${n}\n   ` + log.join("\n   ")); await ctx.close().catch(() => {});
   });
 }
+test("probe stripe framed", async ({ browser }) => {
+  const { ctx, page, log, say } = await win(browser, true);
+  try {
+    await ctx.route("**/api/auth/google/start**", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "<p>Google</p>" }));
+    await ctx.route("https://checkout.stripe.com/**", (r) => r.fulfill({ status: 200, contentType: "text/html", headers: { "x-frame-options": "DENY" }, body: "<p>Stripe</p>" }));
+    await ctx.route("**/api/buy", async (r) => { const res = await r.fetch(); const buy = (await res.json()) as { packs: object[] }; await r.fulfill({ response: res, json: { ...buy, line: null, askBand: false, headsUp: false, checkout: "stripe", testMode: false, packs: buy.packs.map((p) => ({ ...p, line: null })) } }); });
+    await ctx.route("**/api/buy/purchases", (r) => r.fulfill({ json: { coins: 1234, refundable: 0, purchases: [], returns: { left: 2, items: [] } } }));
+    await ctx.route("**/api/buy/checkout", (r) => r.fulfill({ json: { url: "https://checkout.stripe.com/c/pay/cs_test_1", session: "cs_test_1" } }));
+    await page.goto("/shop"); let g = await game(page, true);
+    await g.locator(".shop-coins-buy").click(); await g.locator(".coins-buy").first().click(); await g.locator("#coin-checkout .fd-btn.primary, .refund-card .fd-btn.primary").first().click();
+    await page.waitForTimeout(3000); say(`stripe ${page.url()} frames ${page.frames().length}`);
+    await page.goBack(); await page.waitForTimeout(3000); g = await game(page, true); say(`back ${page.url()} shop ${await g.locator(".shop-cards").isVisible()} popup ${await g.getByRole("dialog").count()}`);
+    await ctx.route("**/api/auth/config", (r) => r.fulfill({ json: { accounts: true, google: true, email: true, onlineNeedsSignIn: true, passwords: true, minAge: 13 } }));
+    await page.goto("/"); g = await game(page, true); await g.getByRole("button", { name: /Google/ }).first().click(); await page.waitForTimeout(2500); say(`google ${page.url()} frames ${page.frames().length}`);
+  } catch (e) { say("THROWN " + (e as Error).message.split("\n")[0]); }
+  console.log(`PROBE ${test.info().project.name} stripe\n   ` + log.join("\n   ")); await ctx.close().catch(() => {});
+});
