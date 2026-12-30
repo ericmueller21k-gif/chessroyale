@@ -1,5 +1,6 @@
 import { test } from "@playwright/test";
 import { execSync, spawn } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
 // Real Safari, by its own driver: the steps that crash Playwright's WebKit, and what the machine's crash reports say.
 const sh = (c: string) => { try { return execSync(c, { encoding: "utf8", timeout: 60_000 }); } catch (e) { return String((e as any).stdout ?? e).slice(0, 400); } };
 const reports = () => sh(`ls -t ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports 2>/dev/null | grep -iE "webkit|webcontent|safari|playwright" | head -8`).trim();
@@ -18,6 +19,8 @@ test("safari", async ({}, info) => {
       await js("history.back()"); await nap(700); await js("history.forward()"); await nap(900); say(`${i} forward ${await what()}`);
       await J("POST", `${s}/refresh`, {}); await nap(2500); say(`${i} reloaded ${await what()}`); await js("history.back()"); await nap(1200); say(`${i} back ${await what()}`);
     }
+    await J("POST", `${s}/url`, { url: base + "/settings?nolanding" }); await nap(3000); say("menus " + await js(`return JSON.stringify([location.pathname, ...[...document.querySelectorAll("select")].map(e=>{const r=e.getBoundingClientRect(); return [Math.round(r.width),Math.round(r.height),getComputedStyle(e).appearance]})])`));
+    mkdirSync((process.env.OUT ?? "shots") + "/safari", { recursive: true }); writeFileSync((process.env.OUT ?? "shots") + "/safari/settings.png", Buffer.from(await J("GET", `${s}/screenshot`), "base64"));
     await J("DELETE", s);
   } catch (e) { say("THROWN " + (e as Error).message); }
   d.kill(); await nap(4000); say("reports after: " + reports().replace(/\n/g, " "));
