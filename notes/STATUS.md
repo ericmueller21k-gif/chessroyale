@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 ~02:45Z. Etchings report `notes/explore-etchings.md`** (pictures: branch `claude/explore-etchings`, `stills/etchings-look/`). Keep and polish; switch stays off. SENT to Eric with one question: build it like the drawings (etching as the one word, the walrus does the work, first-time fix, trade wait shown before paying, dead counters dropped, tapping a pawn in a match shows its etchings)?
+  The last one reverses his crate-only choice of Dec 16 and "etching" replaces his "Scoresheet" of Dec 14, so nothing is built before his yes.
+
 - **Dec 30 ~02:35Z. 1 v 1's code report `notes/explore-1v1-code.md`** (8 findings, core sound). Fixes: brief `1v1-clock-fixes.md`, branch `claude/1v1-clocks` (1, 2, 4, small ones; full lane, reviewer after). 5 (send an unanswered move again) goes with `claude/1v1-feel`. 3 (silent opponent) waits: first find how soon Cloudflare closes a dead socket. 6 (faster test starts) needs Eric's OK for the guard tests: later.
 
 - **Dec 30 ~02:30Z. 1 v 1 played by hand: report `notes/explore-1v1-play.md`** (10 findings, nothing broke a game). Fixes: brief `1v1-feel-fixes.md`, branch `claude/1v1-feel`. For Eric with pictures later: promotion picker by the pawn + always queen, the check glow, looking back mid-game.
