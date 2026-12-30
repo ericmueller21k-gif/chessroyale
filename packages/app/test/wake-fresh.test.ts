@@ -152,12 +152,13 @@ describe("back on the page of a live 50 v 50 after a sleep (Dec 30)", () => {
     m.dispose();
   });
 
-  it("his strike in progress as the page comes back: the same strike, at the same moment, with the clock it held", () => {
+  it("a raid, a power-up's moves on screen and his strike in progress: the same moves, the same strike at the same moment, the clock it held", () => {
     const { m, ws } = inMatch();
     const now = Date.now();
     const strike = { t: "strike", key: "k1", calls: 3, needed: 3, at: now + AHEAD, until: now + AHEAD + 12_000, deadline: now + AHEAD + 27_000, charges: 1 };
     say(ws, strike);
     const was = { ...(m.phase as object) };
+    const hint = ((m as any).hint = [{ move: "e2e4" }]);
     page("hidden");
     sleep(6_000);
     page("visible");
@@ -171,6 +172,7 @@ describe("back on the page of a live 50 v 50 after a sleep (Dec 30)", () => {
     pass(WAKE.settleMs);
     expect(seen.length).toBe(1);
     expect(seen[0]).toMatchObject({ kind: "play", strike: (was as any).strike, deadline: (was as any).deadline });
+    expect((m as any).hint).toBe(hint);
     m.dispose();
   });
 

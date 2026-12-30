@@ -387,14 +387,19 @@ test("PLAY answered by something that isn't ours (a bare 500): the app's own lin
 
 /**
  * A phone put to sleep and woken, for the page under test: its own clock (`performance.now`) stands still while it sleeps, and what the
- * server says meanwhile lands all at once as it wakes. `down`: the frames that said "Reconnecting…"; `made`: the sockets opened to the match.
+ * server says meanwhile lands all at once as it wakes. `down`: the frames that said "Reconnecting…"; `made`: the sockets opened to the match;
+ * `syncs`: the times it asked for the match afresh on the socket it had (Squads).
  */
 async function sleeper(page: Page, socket: RegExp) {
   const held: (() => void)[] = [];
-  const s = { asleep: false, made: 0 };
+  const s = { asleep: false, made: 0, syncs: 0 };
   await page.routeWebSocket(socket, (ws) => {
     s.made++;
     const server = ws.connectToServer();
+    ws.onMessage((m) => {
+      if (/"t":"sync"/.test(String(m))) s.syncs++;
+      server.send(m);
+    });
     server.onMessage((m) => (s.asleep ? void held.push(() => ws.send(m)) : ws.send(m)));
   });
   await page.addInitScript(() => {
@@ -423,8 +428,8 @@ async function sleeper(page: Page, socket: RegExp) {
     get made() {
       return s.made;
     },
-    get held() {
-      return held.length;
+    get syncs() {
+      return s.syncs;
     },
     async sleep(ms: number) {
       s.asleep = true;
@@ -485,11 +490,15 @@ test("a phone asleep in a 50 v 50 wakes: its clock is the other player's, nothin
     await phone.wake();
   }
   expect(phone.made, "sockets after quick looks away").toBe(made);
-  await phone.sleep(7_000);
+  // Asleep as a turn begins, and awake 2 s into it: that turn's clock is the one a late message used to set.
+  await phone.sleep(6_000);
+  const turn = async () => Object.keys(await other.evaluate(ends))[0];
+  const was = await turn();
+  await expect.poll(async () => ![was, undefined].includes(await turn()), { timeout: 60_000, intervals: [100] }).toBe(true);
+  await page.waitForTimeout(2_000);
   expect(await phone.wake(), "messages that waited for the phone").toBeGreaterThan(0);
-  await expect.poll(() => phone.made, { timeout: 5_000 }).toBe(made + 1);
-  await page.waitForTimeout(1_000);
-  await expect.poll(() => apart(page, other, ends), { timeout: 20_000 }).not.toBeNull();
+  await page.waitForTimeout(500);
+  await expect.poll(() => apart(page, other, ends), { timeout: 20_000, intervals: [100] }).not.toBeNull();
   expect(await apart(page, other, ends), "ms between the two clocks").toBeLessThanOrEqual(250);
   await page.waitForTimeout(2_000);
   expect(phone.made, "one socket for one waking").toBe(made + 1);
@@ -510,7 +519,7 @@ test("a phone asleep in Squads wakes: its clocks are the other player's, on the 
     return all;
   };
   await expect.poll(() => apart(page, other, ends), { timeout: 180_000 }).not.toBeNull();
-  const made = phone.made;
+  const { made, syncs } = phone;
   expect(made).toBeGreaterThan(0);
   await phone.sleep(7_000);
   expect(await phone.wake(), "messages that waited for the phone").toBeGreaterThan(0);
@@ -519,6 +528,7 @@ test("a phone asleep in Squads wakes: its clocks are the other player's, on the 
   expect(await apart(page, other, ends), "ms between the two clocks").toBeLessThanOrEqual(250);
   await page.waitForTimeout(2_000);
   expect(phone.made, "the same socket").toBe(made);
+  expect(phone.syncs, "the match asked for afresh, once").toBe(syncs + 1);
   expect(await phone.down(), "frames that said Reconnecting…").toBe(0);
   await other.context().close();
 });
