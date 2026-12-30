@@ -23357,6 +23357,14 @@ button.sq-tiny {
     width: calc(100% + 16px);
     font-size: 11px;
   }
+  /* (And the final's title on one line, the countdown smaller: on two, the card was drawn over the clocks and the tiny boards. Dec 30.) */
+  .sq-is-final .sq-banner-title {
+    font-size: 19px;
+    white-space: nowrap;
+  }
+  .sq-is-final .sq-banner-count {
+    font-size: 22px;
+  }
 }
 .sq-banner-rules {
   font-size: 12px;

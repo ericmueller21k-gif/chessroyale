@@ -723,9 +723,16 @@ test("long names (Dec 23, the layout audit's 87 and 88): \"Pick with …\" stays
           await page.waitForTimeout(150);
           const seen = await page.evaluate(() => {
             const all = [...document.querySelectorAll<HTMLElement>(".sq-banner-teams .player-name")];
-            return { cut: all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => `${e.textContent}: ${e.clientWidth} of ${e.scrollWidth} px`), small: all.some((e) => parseFloat(getComputedStyle(e).fontSize) < 11), n: all.length };
+            const card = document.querySelector(".sq-banner")!.getBoundingClientRect();
+            const under = [...document.querySelectorAll(".sq-clockline .sq-clock, .sq-tiny")].flatMap((e) => {
+              const b = e.getBoundingClientRect();
+              const [w, h] = [Math.min(b.right, card.right) - Math.max(b.left, card.left), Math.min(b.bottom, card.bottom) - Math.max(b.top, card.top)];
+              return b.width && w > 1 && h > 1 ? [`${e.className}: ${Math.round(h)} px`] : [];
+            });
+            return { cut: all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => `${e.textContent}: ${e.clientWidth} of ${e.scrollWidth} px`), small: all.some((e) => parseFloat(getComputedStyle(e).fontSize) < 11), n: all.length, under };
           });
-          expect.soft(seen, `${name}, ${width} × ${height}`).toEqual({ cut: [], small: false, n: 8 });
+          // (`under`: clocks and tiny boards the card is drawn over, as on the small phone until Dec 30.)
+          expect.soft(seen, `${name}, ${width} × ${height}`).toEqual({ cut: [], small: false, n: 8, under: [] });
         }
       }
       await page.context().close();
