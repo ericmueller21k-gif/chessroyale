@@ -1,7 +1,8 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { SOLO_PARTY, botSkillForRating } from "@chessroyale/core";
-import { asAdmin, named, openSoloBoss, test } from "./helpers.ts";
+import { BOARD_SEL, asAdmin, named, openSoloBoss, test } from "./helpers.ts";
 import { partyPawnsClear } from "./party-pawns.ts";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 
 /**
  * Solo's party (Eric, Dec 17: "solo mode always a local thing. You could invite 2 bots to play with you still, and you could choose how
@@ -57,6 +58,24 @@ test("solo's party (Eric, Dec 17): the circles bring bots, each slider greyed un
   await expect(page.locator(".bs-mate")).toHaveCount(2);
   await expect(sliders.nth(1)).toBeEnabled();
   expect(await frame(page), "two bots: nothing moved").toEqual(still);
+  // Every key size: each slider wide enough to set, the two ratings apart (Dec 30: 57 px on a small phone, 23 with the admins' fourth row).
+  const own = page.viewportSize()!;
+  const mobile = test.info().project.name === "phone";
+  for (const { name, width, height } of KEY_SIZES.filter((k) => k.mobile === mobile)) {
+    await page.setViewportSize({ width, height });
+    // (The stage takes its size from the window a frame after: measured before that, the last size's sliders pass.)
+    await page.evaluate(() => new Promise<void>((r) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => r())), 300)));
+    await expect(async () => {
+      const [a, b] = await sliders.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
+      const gap = await page.locator(".bs-bot-rating").evaluateAll((els) => {
+        const [l, r] = els.map((e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); });
+        return r!.left - l!.right;
+      });
+      expect(Math.min(a!, b!), `${name}: the sliders' width`).toBeGreaterThanOrEqual(60);
+      expect(gap, `${name}: between the ratings`).toBeGreaterThanOrEqual(10);
+    }).toPass({ timeout: 5_000 });
+  }
+  await page.setViewportSize(own);
   // Remembered on this device: both bots and the left one's 1800 after a reload.
   await page.reload();
   await expect(page.locator(".bs-mate")).toHaveCount(2);
@@ -96,8 +115,25 @@ test("solo's party's battle (Eric, Dec 17): on this device, the bots at their sl
   // (With teammates, each pawn on its color's disc; alone, none: dungeon-tokens.spec.ts, the Snowman's clock.)
   await expect(page.locator(".you-pawn .pt-disc")).toHaveCount(3);
   await expect(page.locator(".dk-kick")).toHaveCount(0);
-  // Your move: the turn is played and goes on.
+  // Before you've picked, each bot's pick shows as it's made: its check, and its arrow on the board (Eric, Oct 30; for these bots since Dec 30).
+  await expect(page.locator(".dk-mate-state.done")).toHaveCount(2, { timeout: 20_000 });
+  await expect(page.locator(`.board-row ${BOARD_SEL.arrowLine}`)).toHaveCount(2);
+  // A pick made with a power-up (the engine's best move): its check, no arrow until you've picked, and its move nowhere on the page.
+  const secret = await page.evaluate(() => {
+    const { runner } = (window as any).match;
+    const [id, move] = runner.plannedPicks().picks[0];
+    runner.state = { ...runner.state, players: runner.state.players.map((p: { id: string }) => (p.id === id ? { ...p, powerUps: 1 } : p)) };
+    runner.setBotPowerUp(id);
+    return move as string;
+  });
+  await expect(page.locator(`.board-row ${BOARD_SEL.arrowLine}`)).toHaveCount(1);
+  await expect(page.locator(".dk-mate-state.done")).toHaveCount(2);
   const { Chess } = await import("chess.js");
+  const san = new Chess(await page.evaluate(() => (window as any).match.phase.board.fen as string)).move(secret).san;
+  const read = await page.evaluate(() => [document.body.innerText, ...[...document.querySelectorAll("[aria-label], [title]")].map((e) => `${e.getAttribute("aria-label")} ${e.getAttribute("title")}`)].join("\n").split(/[^\w+#=-]+/));
+  expect(read.filter((w) => w === secret || w === san)).toEqual([]);
+  expect(await page.evaluate(() => (window as any).match.phase.kind)).toBe("play");
+  // Your move: the turn is played and goes on.
   const fen = await page.evaluate(() => (window as any).match.phase.board.fen as string);
   const allowed = (await page.evaluate(() => ((window as any).match.boss?.powers?.allowed ?? null) as string[] | null)) ?? new Chess(fen).moves({ verbose: true }).map((x) => x.lan);
   await page.evaluate((mv) => (window as any).match.submit(mv), allowed[0]!);

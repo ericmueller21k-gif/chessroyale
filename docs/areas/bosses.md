@@ -1247,7 +1247,9 @@ below):
 - **Solo's party's battle is Boss alone's screen (Eric, Dec 17: the boss "should stay the same ... It's based on the screen size").** It
   took a raid's (the scoreboard column, `dk-party`'s fixed 2 and 1), so the boss, your pawn and the God King shrank with teammates. `aloneFrame`
   (game.ts) gives it Boss alone's column, board, moves and sizes at every size; the bots stand behind your pawn, half its size, in its box
-  (`dk-team`). Guard: `e2e/boss-party.spec.ts`, "Eric's rule (Dec 17)". Decision: [2026-12-17-solo-boss-size.md](../decisions/2026-12-17-solo-boss-size.md).
+  (`dk-team`). Each bot's pick shows as it's made, before yours (`livePicks`), a reload keeps it (`KeptGame.planned`), and one made with a
+  power-up (the engine's best move) shows its check alone until you've picked (Dec 30,
+  [2026-12-30-solo-party-picks-show.md](../decisions/2026-12-30-solo-party-picks-show.md)). Guard: `e2e/boss-party.spec.ts`, "Eric's rule (Dec 17)". Decision: [2026-12-17-solo-boss-size.md](../decisions/2026-12-17-solo-boss-size.md).
 - **A party's marks and Kick (Dec 30):** "…" and the check stand over the highest a hat reaches (`CAP`, 9% over the pawn's box); Kick takes the
   "…"'s place (a small phone's Boss Battle party: the row under your pawn). Nothing shrinks for them: a computer's taller team
   rows (`dk-party`) take their room from the Moves list. Tests, with your pawn's and the boss's sizes: `e2e/party-pawns.ts`, every key size.

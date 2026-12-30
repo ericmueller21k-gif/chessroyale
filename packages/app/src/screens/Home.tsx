@@ -66,7 +66,7 @@ import { setSearchOnHome, type AwaySearch } from "../search.ts";
 import { fetchTownAhead } from "../town/baked-files.ts";
 import { clockShown } from "../clock-text.ts";
 import { hasFinishedGame, popupFree, popupVisitFree, startHomeVisit, takePopup } from "../first-games.ts";
-import { JoinCode } from "../components/JoinCode.tsx";
+import { JoinCode, typedCode } from "../components/JoinCode.tsx";
 
 const MODE_KEY = "brc.mode";
 
@@ -480,11 +480,10 @@ function FriendsSheet({
               <input
                 class="fd-code"
                 value={code}
-                maxLength={5}
                 placeholder={t("common.code")}
                 aria-label={t("home.lobbyCode")}
                 autoFocus={!!initialCode}
-                onInput={(e) => setCode(e.currentTarget.value.toUpperCase())}
+                onInput={(e) => setCode(typedCode(e.currentTarget))}
               />
               <FdButton primary={!!initialCode} disabled={loading || code.trim().length !== 5} onClick={() => onJoin(code.trim())}>
                 {t("home.joinLobby")}

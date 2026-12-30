@@ -551,6 +551,62 @@ test("the party: one makes it, a friend joins by link, the leader presses PLAY, 
   await fits(page);
 });
 
+test("a party of four's comings and goings (Dec 30): a fifth is told it's full on the join form; a member away at PLAY, back after it, stays in the party; a reload in the lobby still knows the party; the seats' frames stand apart", { tag: "@phone-only" }, async ({ page, browser }) => {
+  test.setTimeout(180_000);
+  const pool = `sqfour-${run}-${test.info().project.name}`;
+  const [bo, cy, di, ed] = await Promise.all(
+    ["Bo", "Cy", "Di", "Ed"].map(async (name) => {
+      const p = await (await newPlayer(browser, test.info().project.name)).newPage();
+      await named(p, name);
+      return p;
+    }),
+  ) as [Page, Page, Page, Page];
+  await named(page, "Ann");
+  await page.goto(`/?nolanding&debug&pool=${pool}`);
+  await page.getByRole("radio", { name: /Squads/ }).click();
+  await page.getByRole("radio", { name: /^Party/ }).click();
+  await page.getByRole("button", { name: "Create a party" }).click();
+  const link = `/squads/party/${(await page.locator(".sq-invite-code").textContent({ timeout: 15_000 }))!.trim()}?nolanding&debug&pool=${pool}`;
+  const members = page.locator(".sq-party-members li:not(.empty)");
+  for (const [i, p] of [bo, cy, di].entries()) {
+    await p.goto(link);
+    await p.getByRole("button", { name: "Join party" }).click();
+    await expect(members).toHaveCount(i + 2);
+  }
+  // Full: why, on the form to make or join another, never an empty party to leave.
+  await ed.goto(link);
+  await ed.getByRole("button", { name: "Join party" }).click();
+  await expect(ed.locator(".sq-party .fd-error")).toHaveText("This party is full.");
+  await expect(ed.getByRole("button", { name: "Create a party" })).toBeEnabled();
+  await expect(ed.locator(".sq-party-members")).toHaveCount(0);
+  // Di is away as Ann presses PLAY, then back while the lobby waits for players: no seat there, so Di is in the party's window.
+  await di.goto("about:blank");
+  await expect(page.locator(".sq-party-members li.away")).toHaveCount(1, { timeout: 20_000 });
+  await page.getByRole("button", { name: /^PLAY · 3 players/ }).click();
+  for (const p of [page, bo, cy]) await expect(p.locator(".fd-queue-mode")).toHaveText("Squads · 8 squads of 4", { timeout: 20_000 });
+  await di.goto(link);
+  await expect(di.locator(".sq-party-members li:not(.empty)")).toHaveCount(4, { timeout: 20_000 });
+  await di.waitForTimeout(1_500);
+  expect(await di.evaluate(() => ({ lobby: (window as any).squads?.code ?? null, state: (window as any).party?.party?.state ?? null }))).toEqual({ lobby: null, state: "open" });
+  await expect(di.locator(".sq-party-members")).toBeVisible();
+  // The party's seats, side by side in the waiting room: no frame over its neighbor's.
+  const gaps = await page.locator(".sq-room .fd-seat:is(.you, .friend)").evaluateAll((els) => {
+    const out = els.map((e) => {
+      const r = e.getBoundingClientRect();
+      const s = getComputedStyle(e);
+      const o = parseFloat(s.outlineOffset) + parseFloat(s.outlineWidth);
+      return { l: r.left - o, r: r.right + o, y: Math.round(r.top) };
+    });
+    return out.slice(1).map((b, i) => (b.y === out[i]!.y ? b.l - out[i]!.r : 0));
+  });
+  expect(gaps.length).toBe(2);
+  for (const g of gaps) expect(g, "between two seats' frames").toBeGreaterThanOrEqual(0);
+  // A reload in the lobby: the same seat, and still the party's ("Back to your party" after the match).
+  await bo.reload();
+  await expect.poll(() => bo.evaluate(() => (window as any).squads?.party ?? null), { timeout: 20_000 }).toBeTruthy();
+  expect(await bo.evaluate(() => (window as any).squads.code)).toBe(await page.evaluate(() => (window as any).squads.code));
+});
+
 test("the party's first news landing just as its window is drawn, before the paint, shows at once: you, and PLAY (Dec 24)", { tag: "@phone-only" }, async ({ page }) => {
   await named(page, "Ann");
   // (The party's socket stands in for the server: its welcome and the party come in the task that draws the window, before any effect that

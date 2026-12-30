@@ -359,6 +359,11 @@ export interface KeptGame {
    * on, and those made with a power-up (`picks`, `botPowerUps`: runner.plannedPicks; D1).
    */
   pending?: { move: string | null; thinkMs: number; powerUp?: true; darkOut?: true; king?: true; picks?: [string, string][]; botPowerUps?: string[] };
+  /**
+   * Beside your own party's bots (solo's party): their picks planned this turn, on screen before you pick, so a rejoin on your turn plays
+   * them, never a fresh draw (as `pending`'s from your pick on; D1). Unset: no party, none planned yet, or not your turn.
+   */
+  planned?: { picks: [string, string][]; botPowerUps?: string[] };
 }
 
 /**
@@ -482,12 +487,16 @@ export function readKeptGame(v: unknown): KeptGame | null {
   const g = v as Partial<KeptGame> | null | undefined;
   if (!g || typeof g !== "object" || !g.snapshot || typeof g.snapshot !== "object" || !(g.snapshot as Partial<RunnerSnapshot>).state || !Array.isArray((g.snapshot as Partial<RunnerSnapshot>).boards) || !Array.isArray(g.moves)) return null;
   const p = g.pending;
-  const picks = Array.isArray(p?.picks) ? p.picks.filter((x): x is [string, string] => Array.isArray(x) && typeof x[0] === "string" && typeof x[1] === "string").map(([id, move]): [string, string] => [id, move]) : [];
-  const botPowerUps = Array.isArray(p?.botPowerUps) ? p.botPowerUps.filter((id): id is string => typeof id === "string") : [];
+  const planOf = (x: Partial<NonNullable<KeptGame["pending"]>> | undefined) => {
+    const picks = Array.isArray(x?.picks) ? x.picks.filter((y): y is [string, string] => Array.isArray(y) && typeof y[0] === "string" && typeof y[1] === "string").map(([id, move]): [string, string] => [id, move]) : [];
+    const botPowerUps = Array.isArray(x?.botPowerUps) ? x.botPowerUps.filter((id): id is string => typeof id === "string") : [];
+    return { ...(picks.length ? { picks } : {}), ...(botPowerUps.length ? { botPowerUps } : {}) };
+  };
+  const planned = planOf(g.planned);
   const m = g.moment;
   const moment = m && typeof m === "object" && typeof m.ms === "number" && Number.isFinite(m.ms) && m.ms >= 0 ? { ms: m.ms, ...(m.mine !== undefined ? { mine: m.mine } : {}) } : null;
-  const pending = p && typeof p === "object" && (p.move === null || typeof p.move === "string") && typeof p.thinkMs === "number" && Number.isFinite(p.thinkMs) ? { move: p.move, thinkMs: Math.max(0, p.thinkMs), ...(p.powerUp ? { powerUp: true as const } : {}), ...(p.darkOut ? { darkOut: true as const } : {}), ...(p.king === true && p.move === null ? { king: true as const } : {}), ...(picks.length ? { picks } : {}), ...(botPowerUps.length ? { botPowerUps } : {}) } : null;
-  return { snapshot: g.snapshot, moves: g.moves, intro: !!g.intro, ...(typeof g.turnMs === "number" && Number.isFinite(g.turnMs) && g.turnMs > 0 ? { turnMs: g.turnMs } : {}), ...(g.powerUp === true ? { powerUp: true as const } : {}), ...(moment ? { moment } : {}), ...(pending ? { pending } : {}) };
+  const pending = p && typeof p === "object" && (p.move === null || typeof p.move === "string") && typeof p.thinkMs === "number" && Number.isFinite(p.thinkMs) ? { move: p.move, thinkMs: Math.max(0, p.thinkMs), ...(p.powerUp ? { powerUp: true as const } : {}), ...(p.darkOut ? { darkOut: true as const } : {}), ...(p.king === true && p.move === null ? { king: true as const } : {}), ...planOf(p) } : null;
+  return { snapshot: g.snapshot, moves: g.moves, intro: !!g.intro, ...(typeof g.turnMs === "number" && Number.isFinite(g.turnMs) && g.turnMs > 0 ? { turnMs: g.turnMs } : {}), ...(g.powerUp === true ? { powerUp: true as const } : {}), ...(moment ? { moment } : {}), ...(pending ? { pending } : {}), ...(planned.picks ? { planned: { ...planned, picks: planned.picks } } : {}) };
 }
 
 /** A kept floor read back, or null when there's none or it isn't one (another version, a damaged entry). */

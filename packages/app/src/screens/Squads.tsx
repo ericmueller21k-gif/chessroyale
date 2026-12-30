@@ -11,7 +11,7 @@ import { pawnLook } from "../looks.ts";
 import type { SquadsClient } from "../squads.ts";
 import { asEnglish, inEnglish, t, told, type Key } from "../i18n/index.ts";
 import { rich } from "../i18n/rich.ts";
-import { placementText, roundName, squadColour, squadName, standingsOrder } from "../squads-view.ts";
+import { placementText, roundName, squadColour, squadName, standingsOrder, waitingOrder } from "../squads-view.ts";
 import { reconnecting, type VoteView } from "../game.ts";
 import { VoteScreen, type VoteHost, type VotePlayer } from "./Vote.tsx";
 import { useQueueExit } from "./Queue.tsx";
@@ -105,7 +105,7 @@ export function SquadsQueue({ client, onCancel, onAway }: { client: SquadsClient
   const myLook = account().profile?.locker?.look;
   // (Exit with "Keep me in the queue": Queue.tsx's, the same as 50 v 50's.)
   const exit = useQueueExit(onCancel, onAway, filled);
-  // Before the fill: people in the order they joined (you first). After: the eight squads of four.
+  // Before the fill: people in the order they joined (you first, then your party). After: the eight squads of four.
   const squads = lobby?.squads.length ? lobby.squads : null;
   const pawn = (id: string | null) => {
     if (!id) return <span class="fd-seat empty" />;
@@ -155,7 +155,7 @@ export function SquadsQueue({ client, onCancel, onAway }: { client: SquadsClient
           </div>
           <div class="fd-seats sq-seats" role="img" aria-hidden={squads ? "true" : undefined} aria-label={t("squads.seatsFilled", { n: people.length, of: size })}>
             {Array.from({ length: size }, (_, i) => {
-              const ordered = [...people.filter((p) => p.id === me), ...people.filter((p) => p.id !== me)];
+              const ordered = waitingOrder(people, me, myParty);
               const p = squads ? undefined : ordered[i];
               return p ? pawn(p.id) : <span key={`e${i}`} class="fd-seat empty" />;
             })}
