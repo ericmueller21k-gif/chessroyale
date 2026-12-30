@@ -1,8 +1,8 @@
 import { expect } from "@playwright/test";
 import { test } from "../../e2e/helpers.ts";
 
-/** MOCK-UP: what a moving border costs while pieces move (4x slowed phone, a move every 700 ms for 8 s): no frame, a still frame, Santa's lights, and the heaviest of the five. */
-for (const [i, id] of ["classic", "christmas", "fire-and-ice", "crown-jewels", "classic"].entries())
+/** MOCK-UP: what a moving border costs while pieces move (4x slowed phone, a move every 700 ms for 8 s): the free board, Santa's lights and every Mythic border, one at a time. */
+for (const [i, id] of ["classic", "christmas", "fire-and-ice", "fire-in-ice", "starlight", "firefly-garden", "colosseum", "crown-jewels", "classic"].entries())
   test(`cost ${i} ${id}`, async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
     const page = await ctx.newPage();
