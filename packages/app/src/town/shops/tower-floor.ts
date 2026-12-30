@@ -200,13 +200,15 @@ export function bossMarks(n: number): At[] {
 }
 
 /**
- * A party's others' marks (Nov 20: "everyone's pawn walks in in seat order"): beside yours on your side of the table, in the order they
- * walk in (seat order), and where they come in (the way in, below).
+ * A party's others' marks (Nov 20: "everyone's pawn walks in in seat order"): round your side of the table, in the order they walk in
+ * (seat order), and where they come in (the way in, below). None is nearer the camera than you: a computer's view ends at your row
+ * (Dec 30: at rows 7.35 and 8.3 two were cut at the feet there, and the third wasn't in sight). East of you only out past his farewell's
+ * way (`FAREWELL_PATH`), so the Stranger never walks through anyone.
  */
 export const MATE_MARKS: readonly At[] = [
-  { c: 3.0, r: 7.35 },
-  { c: 6.0, r: 7.35 },
-  { c: 4.5, r: 8.3 },
+  { c: 3.2, r: 7.0 },
+  { c: 1.9, r: 6.4 },
+  { c: 7.1, r: 6.4 },
 ];
 export const FLOOR_IN: At = { c: 4.5, r: 9.4 };
 

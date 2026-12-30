@@ -62,7 +62,7 @@ import type { TwoBoardMatch, TwoBoardOptions } from "./two-boards.ts";
 import { onTwoBoards, startTwoBoardMatch, testOpponents } from "./two-boards-start.ts";
 import { TWO_BOARD_LINES } from "./two-boards-lines.ts";
 import { FloorPlay, askFloor, floorOutcome, forgetPartyFloor, keepPartyFloor, loadKept, onEnterFloor, partyFloorOf, partyFloorTheme, type FloorEntry, type RunKind } from "./tower.ts";
-import { joinTowerParty, onEnterPartyFloor, onTowerParty, partyMates, towerParty, type PartyFloorEntry } from "./tower-party.ts";
+import { joinTowerParty, onEnterPartyFloor, onTowerParty, onTowerPartyOver, partyMates, towerParty, type PartyFloorEntry } from "./tower-party.ts";
 import type { TowerBack } from "./town/Town.tsx";
 import { Logo } from "./components/FrontDoor.tsx";
 import { LadderScreen } from "./screens/Ladder.tsx";
@@ -80,7 +80,7 @@ import { queuedSquads } from "./move-replay.ts";
 import { PartyClient, SquadsClient, createParty, crowdMates, crowdPartyScreen, crowdPassFor, currentParty, currentSquads, forgetParty, forgetSquads, markCrowdPartyScreen, partyStatus, rememberCrowdPass, squadsQueue, squadsSeat, squadsStatus, squadsTestLobby } from "./squads.ts";
 import { squadsExit, squadsWaiting } from "./screens/squads-exit.ts";
 import { lazyGroup, worded } from "./lazy.tsx";
-import { dropShell, markHome } from "./shell.ts";
+import { dropShell, markHome, onlySplash } from "./shell.ts";
 import { heardNow } from "./link.ts";
 import { keepingPage, keptPage, BackPage, GameWait, TOWER_PAGE, autoChessCode } from "./match-wait.tsx";
 import { PartySheet } from "./screens/SquadsParty.tsx";
@@ -565,6 +565,8 @@ function leftNote(how: LeftHow | null | undefined): string {
   if (how === "afk") return t("notices.leftAfk", { n: CROWD_MISSES.allowed + 1 });
   return t("notices.leftResigned");
 }
+/** Why a match's lobby is gone. */
+const endedNote = (why: LobbyGone, how?: LeftHow | null): string => (why === "idle" ? t("notices.lobbyClosed") : why === "left" ? leftNote(how) : t("notices.matchEnded"));
 
 /**
  * Back from Google: ?signin=google (or claim, failed, closed, young, paused: the effect that reads it). Read once, then tidied out of the address bar.
@@ -857,6 +859,8 @@ export function App() {
   /** The 50 v 50 party closed for its match (its lobby filled): its screen stays through the fill and loading, then goes (M4). */
   const crowdHeld = useRef<PartyClient | null>(null);
   // (Boss Battle's online party is gone (Dec 17): an old party link lands on Boss Battle with "That party has closed.")
+  /** Why your Battle Tower party is over, when you didn't leave it: said in the town, or at home. */
+  const [towerPartyNote, setTowerPartyNote] = useState<string | null>(null);
   const [squadsNote, setSquadsNote] = useState<string | null>(() => (squadsLinkCode && !squadsRejoin ? t("notices.matchEnded") : bossPartyLinkCode ? t("notices.partyClosed") : null));
   // Home's notes from ranked's leave rules this tab has dismissed (by their words and dodge: a new dodge's note shows again).
   const [leavesDismissed, setLeavesDismissed] = useState<ReadonlySet<string>>(() => new Set());
@@ -1136,6 +1140,15 @@ export function App() {
       if (dungeonReturn.current) {
         setCurrentMatch(null);
         return backToDungeon(unmet(m) ? { won: false, none: true, unmet: true } : { won: false });
+      }
+      // (A Battle Tower party's floor: back in the tower. Its room closed while you still waited in the floor room: the town walks you down
+      // to the lobby and says so (Town.tsx `floorWait`). Dec 30: you were left standing there for good, with no word.)
+      if (m.towerParty && towerReturn.current) {
+        setCurrentMatch(null);
+        forgetSeat(m.code);
+        // (The room's own word is the town's while you wait in it; else why you're back: away too long, or it ended without you.)
+        if (!floorWaits) setTowerPartyNote(endedNote(m.gone!, m.leftHow));
+        return intoTower(m, unmet(m), floorWaits);
       }
       showEnded(m.code, m.gone!, result, m.leftHow);
     };
@@ -1980,7 +1993,7 @@ export function App() {
   // The shell (index.html) goes as the first screen that isn't the splash draws, in the same frame (shell.ts); home or the
   // landing page marks which one the next load's shell is.
   useLayoutEffect(() => {
-    if (document.querySelector("#app .fd-splash:not(.waits)")) return;
+    if (onlySplash()) return;
     dropShell();
     if (document.querySelector("#app .fd-home")) markHome(true);
     else if (document.querySelector("#app .landing")) markHome(false);
@@ -2672,6 +2685,7 @@ export function App() {
     joinLobby(e.lobby, { party: { pass: e.pass, seat: e.seat, boss: "", difficulty: "normal" } });
   };
   useEffect(() => onEnterPartyFloor((e) => startPartyFloor(e)), []);
+  useEffect(() => onTowerPartyOver(setTowerPartyNote), []);
   /**
    * Opened at /tower (a reload during a floor's match, the app reopened): the floor kept on this device is rejoined where it was (PR 10's
    * restore); none (or one this device can't play on): the town, whose tower's clerk says Continue.
@@ -2986,6 +3000,24 @@ export function App() {
       duelQueue?.state.kind === "searching",
   );
 
+  /** Out of a Battle Tower floor (`m`), into the town's tower: `early`, its battle never shown; `there`, the town still on screen. */
+  function intoTower(m: AnyMatch | null, early: boolean, there = false) {
+    towerReturn.current = false;
+    const play = m instanceof NetMatch ? null : (m?.tower ?? null);
+    const partyFloor = m instanceof NetMatch ? m.towerParty : null;
+    if (partyFloor) forgetPartyFloor();
+    if (there) setTowerBack(null);
+    else if (play) setTowerBack({ play });
+    // (Left before its battle showed: the tower's lobby, with no result to wait for.)
+    else if (partyFloor && early) setTowerBack({ lobby: true });
+    // (The party's result goes with it: a friend's climb isn't on this device's account to read, Dec 4.)
+    else if (partyFloor) setTowerBack({ party: { ...partyFloor, won: m?.phase.kind === "results" && !!m.phase.bossResult && floorOutcome(m.phase.bossResult) === "won" } });
+    setTownSeat(null);
+    setTownStand(null);
+    setShowTown(true);
+    history.replaceState(null, "", `/town${location.search}`);
+  }
+
   const leave = () => {
     starting.current = null;
     // (Leaving while PLAY or Play again asks for another lobby: it stops asking.)
@@ -3003,24 +3035,10 @@ export function App() {
     if (match instanceof NetMatch && match.phase.kind === "results") forgetSeat(match.code);
     setMatch(null);
     // A Battle Tower floor: back into the town's tower (the floor room, or the lobby after a free leave), its result sent there.
-    const play = match instanceof NetMatch ? null : (match?.tower ?? null);
     // (A party floor's: back into the tower's floor room with your party, Nov 20.)
-    const partyFloor = match instanceof NetMatch ? match.towerParty : null;
-    if (partyFloor) forgetPartyFloor();
+    if (match instanceof NetMatch && match.towerParty) forgetPartyFloor();
     setTowerBack(null);
-    if (towerReturn.current) {
-      towerReturn.current = false;
-      if (play) setTowerBack({ play });
-      // (Left before its battle showed: the tower's lobby, with no result to wait for.)
-      else if (partyFloor && early) setTowerBack({ lobby: true });
-      // (The party's result goes with it: a friend's climb isn't on this device's account to read, Dec 4.)
-      else if (partyFloor) setTowerBack({ party: { ...partyFloor, won: match?.phase.kind === "results" && !!match.phase.bossResult && floorOutcome(match.phase.bossResult) === "won" } });
-      setTownSeat(null);
-      setTownStand(null);
-      setShowTown(true);
-      history.replaceState(null, "", `/town${location.search}`);
-      return;
-    }
+    if (towerReturn.current) return intoTower(match, early);
     // A token dungeon minion's fight: back into the dungeon with its result (a draw or a leave counts as a loss).
     if (dungeonReturn.current) {
       const won = match?.phase.kind === "results" && !!match.phase.bossResult && floorOutcome(match.phase.bossResult) === "won";
@@ -3364,7 +3382,7 @@ export function App() {
   /** A friend's Battle Tower party (their invite, Nov 20): into it, then the town's tower lobby, its clerk the party's card. */
   function joinTowerFromInvite(code: string, inTown: boolean): Promise<void> {
     return joinTowerParty(code).then((ok) => {
-      if (!ok) return setSquadsNote(t("notices.partyClosed"));
+      if (!ok) return setTowerPartyNote(t("notices.partyClosed"));
       if (inTown) return;
       goHome();
       setTowerBack({ lobby: true });
@@ -3455,7 +3473,7 @@ export function App() {
   // ?nolanding (a test switch): straight to home, without the landing page.
   const noLanding = testParams().has("nolanding");
   const inviteCode = invite === "open" ? linkCode : undefined;
-  const notice = ended ? (ended.why === "idle" ? t("notices.lobbyClosed") : ended.why === "left" ? leftNote(ended.how) : t("notices.matchEnded")) : (squadsNote ?? undefined);
+  const notice = ended ? endedNote(ended.why, ended.how) : (squadsNote ?? towerPartyNote ?? undefined);
   // Ranked's leave rules (L1): home's note after a dodge, or while finishing games would clear a delay; dismissed for the tab.
   // (50 v 50's and Squads' own marks warn the same way before their locks: Dec 5.)
   const leaves = leavesNote(profile?.leaves ?? null) ?? modeLeavesNote("crowd", profile?.modeLeaves?.crowd ?? null) ?? modeLeavesNote("squads", profile?.modeLeaves?.squads ?? null);
@@ -3856,6 +3874,7 @@ export function App() {
               seat={townSeat}
               stand={townStand}
               tower={towerBack}
+              partyOver={towerPartyNote ? { text: towerPartyNote, onOk: () => setTowerPartyNote(null) } : null}
               floorWait={floorWaits ? { names: () => floorMissing(match), leave } : null}
               fromWatch={fromWatchOnce}
               onBossChallenge={challengeFromTown}
@@ -4140,7 +4159,7 @@ export function App() {
           leavesShown
             ? { text: leavesShown, onDismiss: () => dismissLeaves(leavesKey) }
             : !ended && notice
-            ? { text: notice, onDismiss: () => setSquadsNote(null) }
+            ? { text: notice, onDismiss: () => (squadsNote ? setSquadsNote(null) : setTowerPartyNote(null)) }
             : ended && notice
             ? {
                 text: notice,
@@ -4352,10 +4371,10 @@ export function App() {
   function phaseScreen(match: AnyMatch, actions: { leave: () => void; again?: () => void; asking?: boolean; homeTo?: "dungeon" | "town"; /** Its screens are still loading (a tower party's floor), or your champion is. */ splash?: boolean }) {
     const p = match.phase;
     if (actions.splash || resumingSplash(match)) {
-      // (The Hidden Boss's fight waits here for the four to arrive: `waits`, so the page's own loading cover goes, shell.ts.)
+      // (The Hidden Boss's fight waits here for the four to arrive.)
       const waits = match instanceof NetMatch && match.hiddenRoom && p.kind === "lobby";
       return (
-        <div class={`fd-splash${waits ? " waits" : ""}`}>
+        <div class="fd-splash">
           <Logo />
           {waits && (
             <div class="mw-out" role="status">

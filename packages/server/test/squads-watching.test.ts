@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { FRONT_DOOR, SQUADS, SQUADS_LOBBY, voteResultMs } from "@chessroyale/core";
+import { FRONT_DOOR, PARTY_LEAD, SQUADS, SQUADS_LOBBY, voteResultMs } from "@chessroyale/core";
 import { SQUADS_PROTOCOL, squadsVotes } from "@chessroyale/chess/squads";
 import { squadsLobby } from "./squads-fixture.ts";
 
@@ -128,6 +128,35 @@ describe("squads lobby: who's watching", () => {
     L.advance(WINDOW);
     expect(L.last(c, "viewers")!.boards).toEqual({ "r0m1/0": [a, c] });
     expect(L.core.record.views?.[b]).toBeUndefined();
+  });
+
+  it("a party asks whether it's done here (partyState, Dec 30): not while its squad plays; once it's placed, its people have left, or for a pass not seated here", () => {
+    const { L, a, b } = relay();
+    const home = Object.values(L.core.record.parties).find((p) => p.members.includes(a))!;
+    home.pass = "PASS";
+    expect(L.core.partyState("PASS").is).toBe("on");
+    expect(L.core.partyState("other").is).toBe("over");
+    const squad = L.core.record.squads.find((s) => s.players.some((p) => p.id === a))!;
+    L.core.record.placed[squad.id] = 5;
+    expect(L.core.partyState("PASS").is).toBe("over");
+    delete L.core.record.placed[squad.id];
+    for (const id of home.members) L.core.message(id, { t: "leave" });
+    expect(L.core.partyState("PASS").is).toBe("over");
+    expect(b).toBeTruthy();
+  });
+
+  it.each(["canceled", "closed their tabs"])("a party's lobby still waiting past its fill time, everyone gone (%s): over, as with nobody in it it never fills (Dec 30: it held the lead for up to 3 h)", (how) => {
+    const L = squadsLobby({ seed: 3, test: { start: 0 }, fillInMs: 5_000 });
+    const [a, b] = ["Ann", "Bo"].map((n) => L.join(n));
+    L.core.record.parties["p"] = { ...Object.values(L.core.record.parties)[0]!, pass: "PASS", members: [a!, b!] };
+    expect(L.core.partyState("PASS").is).toBe("on");
+    for (const id of [a!, b!]) how === "canceled" ? L.core.message(id, { t: "leave" }) : L.core.disconnect(id);
+    L.advance(6_000);
+    expect(L.core.record.phase).toBe("waiting");
+    // (Past the fill time, but gone for less than a leader's hold: a short drop, never the end of their game.)
+    expect(L.core.partyState("PASS").is).toBe("on");
+    L.advance(PARTY_LEAD.leadHoldMs);
+    expect(L.core.partyState("PASS").is).toBe("over");
   });
 
   it("an app that never says what it shows is never shown watching, hears nothing of it, and still plays", () => {

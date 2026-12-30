@@ -868,14 +868,25 @@ export const CROWD_PARTY_MAX = 8;
  * - `ranked`: whether a 50 v 50 party's members (a party of 2 or more friends who played together) get a ranked result (the singles
  *   in the same match always do). Eric, Nov 16: yes, "It's always ranked. There is no unranked unless it's a private lobby."
  *   Off: their results and the party's screen say why, in one line each.
- * - `leadHoldMs`: how long a leader who dropped (a reload, the app in the background) keeps the lead before it passes on.
  * - `awayStopMs`: a search with nobody in the party connected for this long stops (its ticket is canceled).
  */
-export const CROWD_PARTY: { ranked: boolean; leadHoldMs: number; awayStopMs: number } = {
+export const CROWD_PARTY: { ranked: boolean; awayStopMs: number } = {
   ranked: true,
-  leadHoldMs: 20_000,
   awayStopMs: 20_000,
 };
+
+/**
+ * Who leads a party of any kind (Dec 30, docs/decisions/2026-12-30-party-lead.md):
+ * - `leadHoldMs`: how long a leader who dropped (a reload, the app in the background) keeps the lead before it passes to someone who's here.
+ * - `afterGameMs`: how long they keep it after the party's game ends (reading the end page is normal play). The later of the two counts.
+ * - `gameCheckMs`: how often a party with someone back and its leader still away asks the game whether it's over (the tower's has its own).
+ * - `missesOver`, `missesMs`: a game's room that can't be reached this many times in a row, over at least this long, counts as over.
+ * - `missGapMs`: a miss this long after the last one starts the count again (over the longest wait between two asks, `TOWER_PARTY.floorCheckMs`).
+ * - `noShowMs`: a boss or tower room nobody has ever come into closes this long after START (one its players left: leadHoldMs after the last).
+ * - `gameMaxMs`: a game counts as over this long after it was placed, whatever its room says: longer than any real one (`lobbyAbandonedMinutes`).
+ * - `startMaxMs`: a START whose room still isn't there after this long (the server restarted while making it) is dropped, and may be pressed again.
+ */
+export const PARTY_LEAD = { leadHoldMs: 20_000, afterGameMs: 60_000, gameCheckMs: 10_000, missesOver: 3, missesMs: 5 * 60_000, missGapMs: 150_000, noShowMs: 120_000, gameMaxMs: 3 * 3_600_000, startMaxMs: 60_000 } as const;
 
 /** 32-bit FNV-1a of a string (a bot's name: its fixed rating). */
 function nameHash(name: string): number {
