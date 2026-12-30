@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 ~02:25Z. Focus mode's early look SENT to Eric** (stills/focus-mode). Asked: should the computer's side menu go too during a focus game (board centered)? The helper keeps it until I answer, made easy to remove.
+
 - **Dec 30 ~02:20Z. Bramble's rides: mock-ups SENT to Eric** (stills/bramble-rides 46919088, code 98bfe491; helper session_01JuCWRsMrJqzJTjYWeCS68x waits for my word). Waiting on him: the look, a Honey Wand sound (A stretch, B jar, C drip), a unicycle sound (A bell, B organ), the odds:
   wand 2% today (the brief's 0.4% was wrong) → 1.6%, unicycle 0.4% (as rare as a crate rider; 9 to 1 would be 1.8 / 0.2). Step 2 must mark it as Bramble's crate only (else Weekly Cup and Welcome Crate odds move) and fix the Handbook's "the only item" line. Nobody has listened to the sounds yet.
 
