@@ -110,12 +110,13 @@ test("Bramble is in the game for admins first: no tile for a player, his tile fo
   await expect(tiles.getByRole("radio", { name: "Bramble", exact: true })).toBeVisible();
 });
 
-for (const [name, link, end] of [["pops", "fakequeen", "pop"], ["lands as his pawn", "pawn", "land"]] as const)
+for (const [name, link, end, shape] of [["pops, a queen", "fakequeen", "pop", "q"], ["lands as his pawn", "pawn", "land", "p"]] as const)
   test(`Bramble: a bubble beside him flies over the board as your turn begins and ${name}`, async ({ page }) => {
     test.setTimeout(120_000);
     const errors = await battle(page, `&stage=4&balloon=${link}`);
     // It waits beside him, off the board, through your turn.
     await expect(page.locator('[data-bubble="bob"]')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('[data-bubble="bob"]')).toHaveAttribute("data-shape", shape);
     const board = (await page.locator(".hb-board").first().boundingBox())!;
     const box = (await page.locator('[data-bubble="bob"]').boundingBox())!;
     expect(box.y + box.height <= board.y + 2 || box.x + box.width <= board.x + 2, `beside him: ${JSON.stringify({ box, board })}`).toBe(true);

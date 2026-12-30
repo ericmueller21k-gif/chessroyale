@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BOSS_POWERS, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type Settings } from "@chessroyale/core";
-import { powerMomentMs, hoopsAnswer, honeyLands, applyMove, legalMoves, sanLineToUci, type BoardScore, type MatchRunner, type Opening, type ServerMessage } from "@chessroyale/chess";
+import { powerMomentMs, hoopsAnswer, honeyLands, honeyShape, applyMove, legalMoves, sanLineToUci, type BoardScore, type MatchRunner, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { fakeEngine } from "../../chess/test/boss-kit-lib.ts";
 import { LobbyCore, newLobbyRecord } from "../src/lobby.ts";
 
@@ -51,6 +51,15 @@ function lobby(patch: Partial<Settings> = {}) {
   return { core, sent, last, advance, runner, crowdPlays };
 }
 
+/** A secret whose first bubble lands if it finds a square, and one whose first is a queen (it pops). */
+const secretFor = (want: (st: { secret: number; sent: number; landed: number; queens: true }) => boolean) => Array.from({ length: 200 }, (_, secret) => secret).find((secret) => want({ secret, sent: 0, landed: 0, queens: true }))!;
+const LANDS = secretFor((st) => honeyLands(st));
+const QUEEN = secretFor((st) => honeyShape(st) === "q");
+function withSecret(r: MatchRunner, secret: number): void {
+  const boss = r.state.boss!;
+  r.state = { ...r.state, boss: { ...boss, powers: { ...boss.powers!, bramble: { ...boss.powers!.bramble!, secret } } } };
+}
+
 describe("Bramble online", () => {
   it("his honeycomb: asked with his move, shown before it while the move is held, then in every scoring job", async () => {
     const L = lobby({ bossPowerTest: "honeycomb" });
@@ -92,14 +101,11 @@ describe("Bramble online", () => {
   });
 
   it("the host's move replaced by another: what came with it is dropped, so a bubble's square for the other position lands nothing", async () => {
-    const secret = Array.from({ length: 200 }, (_, i) => i).find((i) => honeyLands({ secret: i, sent: 0, landed: 0 }))!;
     const turn = async (played: (move: string) => string) => {
       const L = lobby({ bossPowerTest: "", bossStageTest: 4 });
+      withSecret(L.runner(), LANDS);
       const { ask } = L.crowdPlays();
       expect(ask.balloon).toBeTruthy();
-      const r = L.runner();
-      const boss = r.state.boss!;
-      r.state = { ...r.state, boss: { ...boss, powers: { ...boss.powers!, bramble: { ...boss.powers!.bramble!, secret } } } };
       // (The first of his moves: the one that plays when the host's is refused. The square is right for both, so only the drop tells.)
       const move = (ask.allowed ?? legalMoves(ask.fen))[0]!;
       const { land } = await hoopsAnswer([fakeEngine()], applyMove(ask.fen, move), null, ask.balloon!);
@@ -112,8 +118,10 @@ describe("Bramble online", () => {
     expect((await turn(() => "a1a1")).last).toBeNull();
   });
 
-  it("his bubble: one a minute, asked for with his move, popping with no answer; no message carries his secret or what it will do", () => {
+  it("his bubble: a pawn's asked for with his move, popping with no answer; no message carries his secret or what it will do", () => {
     const L = lobby({ bossPowerTest: "" });
+    // (The one to land pops with no answer, so every one after it is a pawn too.)
+    withSecret(L.runner(), LANDS);
     let asked = 0;
     for (let i = 0; i < 8; i++) {
       L.advance(20_000);
@@ -129,6 +137,16 @@ describe("Bramble online", () => {
     }
     expect(asked).toBeGreaterThan(0);
     expect(L.runner().boss!.powers!.bramble!.sent).toBe(asked);
-    expect(JSON.stringify(L.sent)).not.toMatch(/"secret"|"asked"/);
+    expect(JSON.stringify(L.sent)).not.toMatch(/"secret"|"asked"|"queens"|"landed"/);
+  });
+
+  it("a queen's bubble: everyone sees a queen, the host is asked for no square, and it pops", () => {
+    const L = lobby({ bossPowerTest: "", bossStageTest: 4 });
+    withSecret(L.runner(), QUEEN);
+    const { ask } = L.crowdPlays();
+    expect(L.runner().bossView()!.powers!.bramble!.shape).toBe("q");
+    expect(ask.balloon).toBeUndefined();
+    L.core.message("p1", { t: "bossMove", key: ask.key, move: (ask.allowed ?? legalMoves(ask.fen))[0]!, balloon: "a5" });
+    expect(L.runner().boss!.powers!.bramble).toMatchObject({ sent: 1, landed: 0, last: { shape: "q", square: null } });
   });
 });
