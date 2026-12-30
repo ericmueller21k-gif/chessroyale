@@ -3780,6 +3780,15 @@ button.history-label {
   .screen.game.crowd-50 > .board-area {
     margin-bottom: calc(2 * var(--edge) + var(--cap-line) - 6px - var(--board-slack, 0px));
   }
+  /* (An upright tablet: they're beside the arrows, as in a boss fight there, so the scoreboard keeps all its rows. The arrows are 44 px.) */
+  @media (min-width: 600px) and (min-height: 600px) {
+    .screen.game.crowd-50 > .board-area {
+      margin-bottom: calc(var(--edge) - 6px - var(--board-slack, 0px));
+    }
+    .screen.game.crowd-50 .cap-line {
+      padding: 0 54px;
+    }
+  }
   @media (max-height: 699px) and (orientation: portrait) {
     .screen.game:is(.crowd-50, .cf-vote) > .board-area > .opening-name {
       margin-top: 1px;
