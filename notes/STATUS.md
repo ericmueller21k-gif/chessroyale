@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 03:42Z.** #1905 (tower shop) MERGED b1f76771 on a clean run; tell Eric once it's live. #1908 and #1909: reviewed (hidden: a unit test red on a renamed name, plus three small; crowd: four small); runs canceled, authors fixing, then deltas by session_01JuCWRtygd9xnsqiP8DMJ7m and new watchers. 1 v 1 feel: a slow server must not reconnect; author adding the resend, then a delta by session_01JuCWRs33E1UBAE2gZ1sfc8. New helper: session_01JuCWRtv6KvtF5zsFHjHvvC (new-player gifts, design only); session_01JuCWRvb8MXKDP2Z5xmpWDa (admin-as-player); session_01JuCWRrvZnvbXCs3oQZ3VDV (Bramble rides review).
+
 - **Dec 30 03:42Z. ERIC (voice note, cut off at the end: "you kind of understand everything,"):** STRIPE shelved, ask again tomorrow night (reminder set, Dec 30 evening Central). MYTHIC BOARDS fine; he hadn't seen them move (clips sent); wants Fire & Ice's fire and ice to interact and a small "that's cool" moment on each: brief `mythic-boards-2`, session_01JuCWRrkUKnM1PQiX9RopXT, clips to him before anything's built. PRICE 250 each, not 800. NEW: a Chessboard Crate (every board, rarer ones rarer, not tradeable) and a free first etching after the tutorials, plus any missing walkthroughs: brief `new-player-gifts`, design and pictures first.
   Asked him: does Fire & Ice go in the crate or only come from the Stranger (my pick: only the Stranger); do the seven rank boards (400 today) come down to 250 too (my pick: yes). NOT answered yet: the etchings list, the party design and names, the champion's reaction to check.
 
