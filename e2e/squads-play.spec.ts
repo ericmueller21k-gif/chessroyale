@@ -587,7 +587,7 @@ test("a party of four's comings and goings (Dec 30): a fifth is told it's full o
   await di.goto(link);
   await expect(di.locator(".sq-party-members li:not(.empty)")).toHaveCount(4, { timeout: 20_000 });
   await di.waitForTimeout(1_500);
-  expect(await di.evaluate(() => ({ lobby: (window as any).squads?.code ?? null, state: (window as any).party.party.state }))).toEqual({ lobby: null, state: "open" });
+  expect(await di.evaluate(() => ({ lobby: (window as any).squads?.code ?? null, state: (window as any).party?.party?.state ?? null }))).toEqual({ lobby: null, state: "open" });
   await expect(di.locator(".sq-party-members")).toBeVisible();
   // The party's seats, side by side in the waiting room: no frame over its neighbor's.
   const gaps = await page.locator(".sq-room .fd-seat:is(.you, .friend)").evaluateAll((els) => {
