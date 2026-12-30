@@ -4,6 +4,7 @@ import { useKeyboardRoom } from "../keyboard-room.ts";
 import { account, pickName, signOut } from "../account.ts";
 import { Logo } from "../components/FrontDoor.tsx";
 import { Fit } from "../components/Fit.tsx";
+import { sayWhy } from "../said.ts";
 
 /**
  * "Pick your username" (Eric, Dec 24): the one step a new account made with Google or an emailed code has before it goes in, and one whose
@@ -69,7 +70,7 @@ export function PickName() {
         <button type="submit" class="btn btn-primary" disabled={busy}>
           <Fit k="signin.up.play" />
         </button>
-        <button type="button" class="link-btn signin-other" disabled={busy} onClick={() => void signOut()}>
+        <button type="button" class="link-btn signin-other" disabled={busy} onClick={() => (setBusy(true), void signOut().catch(sayWhy).finally(() => setBusy(false)))}>
           <Fit k="signin.signOut" />
         </button>
       </form>

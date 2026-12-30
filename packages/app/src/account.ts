@@ -1887,19 +1887,26 @@ const leavings = new Set<() => void>();
 export const beforeSignOut = (fn: () => void): (() => void) => (leavings.add(fn), () => void leavings.delete(fn));
 /**
  * Leaves them all, and waits till the servers have been told: a seat this page only remembers is left on a socket of its own, and one that
- * comes in once the account has gone is refused, the seat kept and the match begun without its player (Dec 30).
+ * comes in once the account has gone is refused, the seat kept and the match begun without its player (Dec 30). False: this page is on
+ * another account by then (another tab signed in to it), which isn't the one to end.
  */
-const leaveAll = (): Promise<void> => {
+const leaveAll = async (): Promise<boolean> => {
+  const id = state.profile?.user.id;
   leavings.forEach((fn) => fn());
-  return partingsSaid();
+  await partingsSaid();
+  return state.profile?.user.id === id;
 };
 
-export async function signOut(everywhere = false): Promise<void> {
+/** The sign-out under way: asked again meanwhile, it's the same one. */
+let signingOut: Promise<void> | null = null;
+export const signOut = (everywhere = false): Promise<void> => (signingOut ??= endSession(everywhere).finally(() => (signingOut = null)));
+
+async function endSession(everywhere: boolean): Promise<void> {
   // (A finished game's result still to be sent goes first: the next account's device would drop it as another's, and the game would
   // then be recorded as left.)
   await sendUnsentResult();
   // (Its parties too, while this device can still speak for it: one left connected took the signed-out page into its match. Dec 30.)
-  await leaveAll();
+  if (!(await leaveAll())) return;
   // (`everywhere`: Settings' "Sign out everywhere", Dec 3: every device signed in to this account is signed out, this one too.)
   const profile = await api<Profile>(everywhere ? "/api/auth/logout/everywhere" : "/api/auth/logout", { method: "POST" });
   // (Its parties are its own, squads.ts's keys: the next account on this device doesn't come back to them, or see who was in them. Nor to
@@ -1926,7 +1933,7 @@ export const ACCOUNT_DATA_URL = "/api/me/data";
  * storage, settings included) and the app starts afresh, as a new visitor. Throws the server's message on failure.
  */
 export async function deleteMyAccount(): Promise<void> {
-  await leaveAll();
+  if (!(await leaveAll())) throw new Error("another account");
   await api("/api/me/delete", { method: "POST", body: JSON.stringify({ confirm: "delete" }) });
   // (`hunchess.` too, Dec 21: the maze's run and its record, the quests', events' and crates' notes and the rest were left behind.)
   forgetKept((k) => k.startsWith("brc.") || k.startsWith("hunchess-") || k.startsWith("hunchess."));

@@ -270,6 +270,78 @@ describe("leaving with no connection", () => {
           await vi.advanceTimersByTimeAsync(LEAVING.awayMs);
         }
   });
+
+  it("signing out with the page still connected, or nothing remembered, doesn't wait; several remembered seats are said side by side, in one wait; asked twice, it signs out once (Dec 30)", async () => {
+    const { beforeSignOut, signOut } = await import("../src/account.ts");
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => (asked.push(url), Response.json({ message: "No." }, { status: 400 })));
+    const out = () => signOut().catch(() => undefined);
+    void out();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(asked, "nothing remembered").toEqual(["/api/auth/logout"]);
+    const all = (await cases()).filter((x) => x.last === "leave");
+    for (const c of all) {
+      asked.length = made.length = 0;
+      const m = c.make();
+      m.connect();
+      open(made[0]!, c.welcome);
+      const off = beforeSignOut(() => c.go(m));
+      void out();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(made[0]!.sent.map((x) => x.t), c.name).toContain("leave");
+      expect(asked, c.name).toEqual(["/api/auth/logout"]);
+      off();
+    }
+    asked.length = made.length = 0;
+    // (The two that aren't the same seat twice: a 50 v 50's lobby and a party.)
+    const offs = [all[0]!, all.at(-1)!].map((c, i) => {
+      const m = c.make();
+      m.connect();
+      open(made[i]!, c.welcome);
+      cut(made[i]!);
+      return beforeSignOut(() => c.go(m));
+    });
+    void out();
+    void out();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(made).toHaveLength(4);
+    open(made[2]!, all[0]!.welcome);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(asked).toEqual([]);
+    await vi.advanceTimersByTimeAsync(LEAVING.confirmWaitMs);
+    expect(asked, "one wait in all, and one sign-out").toEqual(["/api/auth/logout"]);
+    offs.forEach((off) => off());
+  });
+
+  it("another account on this page by the end of that wait (another tab's sign-in) is neither signed out nor deleted (Dec 30)", async () => {
+    const { beforeSignOut, deleteMyAccount, loadAccount, refreshProfile, signOut } = await import("../src/account.ts");
+    const c = (await cases())[0]!;
+    let id = "a";
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      asked.push(url);
+      if (url.startsWith("/api/auth/config")) return Response.json({ accounts: true, google: true, email: true });
+      return Response.json({ user: { id, name: id, icon: "", signedIn: true, email: null, google: false }, stats: {}, rating: null, recent: [] });
+    });
+    await loadAccount();
+    for (const go of [signOut, deleteMyAccount]) {
+      id = "a";
+      await refreshProfile();
+      made.length = 0;
+      const m = c.make();
+      m.connect();
+      open(made[0]!, c.welcome);
+      cut(made[0]!);
+      const off = beforeSignOut(() => c.go(m));
+      const end = go().then(() => "done", () => "refused");
+      id = "b";
+      await refreshProfile();
+      open(made.at(-1)!, c.welcome);
+      expect(await end).toBe(go === signOut ? "done" : "refused");
+      expect(asked.filter((u) => /logout|delete/.test(u))).toEqual([]);
+      off();
+    }
+  });
 });
 
 describe("a party's socket", () => {

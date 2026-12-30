@@ -9,7 +9,8 @@ began with it, its player gone. Forced here by holding the Leave's socket, it ha
 **Now.** Signing out and deleting the account wait until every last word on its way has been said (`partingsSaid`, `link.ts`), at most
 `LEAVING.confirmWaitMs` (4 s, the wait a resign has), and then end the session. A connected page's Leave was always in time.
 
-**Calls made.** With no way through in 4 s the sign-out goes on, and the seat is kept as before: a sign-out is never blocked by a lobby. The e2e test
+**Calls made.** With no way through in 4 s the sign-out goes on, and the seat is kept as before: a sign-out is never blocked by a lobby.
+Several seats share one wait. If another tab signed in to another account meanwhile, that one is neither signed out nor deleted. The e2e test
 now holds that socket for a second, so it fails every time without the fix.
 
 **The lesson.** What must be said as this account is waited for before its session ends. Sending it first isn't enough on two connections.
