@@ -1,6 +1,7 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { SOLO_PARTY, botSkillForRating } from "@chessroyale/core";
 import { BOARD_SEL, asAdmin, named, openSoloBoss, test } from "./helpers.ts";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 
 /**
  * Solo's party (Eric, Dec 17: "solo mode always a local thing. You could invite 2 bots to play with you still, and you could choose how
@@ -56,6 +57,24 @@ test("solo's party (Eric, Dec 17): the circles bring bots, each slider greyed un
   await expect(page.locator(".bs-mate")).toHaveCount(2);
   await expect(sliders.nth(1)).toBeEnabled();
   expect(await frame(page), "two bots: nothing moved").toEqual(still);
+  // Every key size: each slider wide enough to set, the two ratings apart (Dec 30: 57 px on a small phone, 23 with the admins' fourth row).
+  const own = page.viewportSize()!;
+  const mobile = test.info().project.name === "phone";
+  for (const { name, width, height } of KEY_SIZES.filter((k) => k.mobile === mobile)) {
+    await page.setViewportSize({ width, height });
+    // (The stage takes its size from the window a frame after: measured before that, the last size's sliders pass.)
+    await page.evaluate(() => new Promise<void>((r) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => r())), 300)));
+    await expect(async () => {
+      const [a, b] = await sliders.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
+      const gap = await page.locator(".bs-bot-rating").evaluateAll((els) => {
+        const [l, r] = els.map((e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); });
+        return r!.left - l!.right;
+      });
+      expect(Math.min(a!, b!), `${name}: the sliders' width`).toBeGreaterThanOrEqual(60);
+      expect(gap, `${name}: between the ratings`).toBeGreaterThanOrEqual(10);
+    }).toPass({ timeout: 5_000 });
+  }
+  await page.setViewportSize(own);
   // Remembered on this device: both bots and the left one's 1800 after a reload.
   await page.reload();
   await expect(page.locator(".bs-mate")).toHaveCount(2);
