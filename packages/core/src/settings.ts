@@ -9386,7 +9386,7 @@ export const AUTOCHESS_QUICK: AutoChessSettings = { ...AUTOCHESS, buySeconds: 7,
  *   `wave`: the online target moves with the residents' own daily shapes (more when more of their evenings overlap) and a slow
  *   swell of `amplitude` every `periodMinutes`, held between `min` and `max` times the target (30: about 15 to 54), so the count
  *   comes in waves, not a flat line. At most `startsPerMinute` sessions begin in a minute.
- * - `ratings`: each resident's rating, fixed by its name: the bots' bell curve (BOT_LOBBY.ratings), or, for `top.share` of the names,
+ * - `ratings`: each resident's rating, fixed by its seed (the server's roster): the bots' bell curve (BOT_LOBBY.ratings), or, for `top.share` of them,
  *   an even spread over `top.min`-`top.max` in `step`s (Dec 2, AntiCheat's delta 2 review: the pool's players are mostly rated high and
  *   meet nobody but residents, so residents reach them; docs/decisions/2026-12-02-residents-spread.md). Up to `strength.maiaTop` a
  *   resident plays Maia at its rating; past it, Maia at the top with a share of Stockfish's moves (`strength`).
@@ -9403,6 +9403,8 @@ export const AUTOCHESS_QUICK: AutoChessSettings = { ...AUTOCHESS, buySeconds: 7,
  *   `queue`: how residents enter the queue (at most `maxWaiting` of them unpaired at once, each `gapSeconds` apart), so one is
  *   often in line when a person's `joinAfterMs` is over. `bands`: the line's rating bands (each number starts the
  *   next): the gate lets in a resident of a band nobody in line holds first, so a player at any rating finds one near (Dec 2). Think times, resigning and draws: see each field.
+ * - `roster`: the roster's number (the server's, residents.ts residentRoster). Raised, the next start makes a new roster and retires the
+ *   accounts of the one before; lowered, nothing changes.
  * - `beatSeconds`: the heartbeat to the server; `summaryMinutes`: the log's summary; `homePollMs` / `gamePollMs`: the live line
  *   (/api/live) on home and during a game, as the app polls it (FRONT_DOOR.livePollMs, the 30 s heartbeat).
  * - `host`: the always-on host (the Cloudflare Container `ResidentsHost`, packages/server/src/residents-host.ts; docs/areas/ops.md,
@@ -9414,6 +9416,7 @@ export const AUTOCHESS_QUICK: AutoChessSettings = { ...AUTOCHESS, buySeconds: 7,
  */
 export const RESIDENTS = {
   accounts: 200,
+  roster: 1,
   targetOnline: 30,
   wave: { min: 0.5, max: 1.8, amplitude: 0.25, periodMinutes: 90 },
   startsPerMinute: 3,
@@ -9447,6 +9450,8 @@ export const RESIDENTS = {
      * two people, or two residents, meet as ever. The server's rule (queue.ts residentMayJoin), whatever the residents' program does.
      */
     joinAfterMs: 60_000,
+    /** And up to this much longer (ms), drawn for each search: never sooner than `joinAfterMs`. */
+    joinSpreadMs: 10_000,
     /**
      * A resident's vote comes this long after the vote opens (ms): as a person's, so the other player sees its pawn move (Nov 25: the
      * vote now closes a beat after both have picked, RANKED_1V1.voteBothPickedMs). The app's bot game picks the same way.
@@ -9459,9 +9464,22 @@ export const RESIDENTS = {
     minMovesLeft: 12,
     /**
      * With no increment (Rapid 10+0, Dec 28) nothing comes back on the clock, so it's spread over at least `minMovesLeft` moves to the end,
-     * and a slow resident plays at everyone's pace under `hurryMs`. (At 12 every resident lost on time by its 100th move.)
+     * and a slow resident plays at everyone's pace under its `pace.hurryMs`. (At 12 every resident lost on time by its 100th move.)
      */
-    noIncrement: { minMovesLeft: 35, hurryMs: 180_000 },
+    noIncrement: { minMovesLeft: 35 },
+    /**
+     * Each resident's own pace, drawn once (profiles.ts) and varied by `game` times in each game: `spread` times the moves above, the clock
+     * (ms) under which a slow one hurries with no increment, and its quickest answers (`quickMs`, or `quickShare` of its clock once that's
+     * less; never under `floorMs`: a person's hand).
+     */
+    pace: {
+      spread: [1.15, 1.55] as readonly [number, number],
+      hurryMs: [140_000, 250_000] as readonly [number, number],
+      quickMs: [350, 750] as readonly [number, number],
+      quickShare: 0.015,
+      game: [0.93, 1.08] as readonly [number, number],
+      floorMs: 250,
+    },
     /** The book moves (the first plies): quicker, this fraction of the usual think. */
     openingPlies: 10,
     openingFactor: 0.4,
@@ -9469,11 +9487,11 @@ export const RESIDENTS = {
     checkFactor: 1.5,
     closeGap: 0.1,
     closeFactor: 1.6,
-    /** Never less than this (ms), and never closer to the flag than `safetyMs` (a slow resident: sometimes closer, `slowFlagChance`). */
-    minThinkMs: 400,
+    /** Planned never closer to the flag than this (ms; a slow resident: with under `slowFlagUnderMs` left, sometimes past it, `slowFlagChance`). */
     safetyMs: 1500,
     slowFactor: 2.2,
     slowFlagChance: 0.01,
+    slowFlagUnderMs: 30_000,
     /**
      * Resigning a lost game, by the resident's rating (Eric, Nov 25: "can't we just make them not forfeit for a bit longer?"): the first
      * band whose `upTo` holds: material down by `lostBy` or more, from its own `afterMove`th move, this `chance` a move. Players under
@@ -9839,3 +9857,9 @@ export const DUNGEON_TOKENS = {
    */
   outOfTokens: "play" as "play" | "over",
 } as const;
+
+/**
+ * How long the first screen waits for the page's letters (Archivo, `archivo-game.woff2`; main.tsx), in ms. On a stalled download it shows in
+ * the device's letters after this, and Archivo takes over when it lands. docs/decisions/2026-12-29-game-lettering.md
+ */
+export const LETTERS_WAIT_MS = 1500;

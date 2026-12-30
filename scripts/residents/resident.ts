@@ -94,8 +94,8 @@ export class Resident {
   async signIn(): Promise<{ ok: true; created: boolean } | { ok: false; status: number; message: string }> {
     const r = await this.call("POST", "/api/admin/residents", {
       admin: true,
-      // (Its label, and the bell rating it played at until Dec 2: a changed label sets its 1 v 1 rating to it, once; server residentLabel.)
-      body: { name: this.name, look: { pawn: this.profile.pawn, icon: this.profile.icon }, label: this.profile.rating, before: this.profile.bellRating },
+      // (Its label: a new or changed one sets its 1 v 1 rating to it, once; server residentLabel.)
+      body: { name: this.name, look: { pawn: this.profile.pawn, icon: this.profile.icon }, label: this.profile.rating },
     });
     if (r.status !== 200 || typeof r.body?.id !== "string") return { ok: false, status: r.status, message: String(r.body?.message ?? r.body?.text ?? "") };
     this.id = r.body.id as string;
@@ -247,7 +247,7 @@ export class Resident {
   }
 
   private async playGame(code: string): Promise<GameReport> {
-    const plan = gamePlan(this.profile.behavior, this.rng);
+    const plan = gamePlan(this.profile.behavior, this.rng, RESIDENTS, this.profile.pace);
     const game = new DuelGameClient(this.api, code, this.profile, this.world.engine, this.rng, plan, (l) => this.world.log(l), () => this.world.paused("the game's socket"));
     this.game = game;
     this.world.stats.games.started++;

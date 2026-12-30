@@ -74,7 +74,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   games, friends, requests, blocks, invites: `rankedDownload`, account-data.ts), and not among a Battle Tower party copy's mates (`GET
   /api/tower`; tower.ts `namesOf`); its rows stay (they still count toward a friend's caps; its id stays in the copy's `members`), so a
   Reopen brings it all back. **After `PAYMENTS.closed.keepDays` (90) days it's erased** (7 for a player under the age, `PLAYER_AGE.closedDays`; `closings.ts` `keptDays`) as Delete account erases
-  it, by the Worker's 15-minute schedule (`eraseClosed`, account-data.ts; the oldest closing first, at most `erasePerRun` (5) a run, each in
+  it, by the Worker's 15-minute schedule (`eraseClosed`, account-data.ts; people before practice players, the oldest closing first, at most `erasePerRun` (5) a run, each in
   its own batch; the live hub forgets it, also when the batch's answer is lost): from the closing's own minute on day 90, the moment Reopen
   stops. An erase that fails (twice in a run) is counted on /admin/ops and **marked**: one `payments_log` row ("erase failed", by
   `schedule`, `op_id` `erasefail:<id>`, its time the last failure), and a marked account goes after every other one due, so a few that keep
