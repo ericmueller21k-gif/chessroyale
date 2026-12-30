@@ -20,6 +20,11 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+**Dec 30, 16:07Z.** Merged: #1942 (Vela: new name, hair fix; live and checked), #1941 (a party's seats are for its members' accounts), #1943 (a Battle Tower party's Resign and away words); main 2fbe8634f, deploy and main run being watched. Running: #1944 etchings in game (126b3758a), #1945 Inventory (9e3c8a71c); whichever merges second has a small conflict in EndScoresheets.tsx. #1939 captured pieces: its author is fixing 6 width checks (GitHub's letters).
+- `claude/crowd-party-lead`: author merging main now, then its PR. `claude/back-sweep-2`: sha in about an hour, then PR with every spec. `claude/signout-seat`: review said not yet (8 points), author fixing, then the same reviewer's delta. `claude/settings-still`: Settings no longer jumps as it loads (cause of walkthrough.spec:274's retry), being built. `claude/stripe-new-tab`: payment window over the game, pictures sent to Eric, browser tests to do, then an independent review.
+- Main run 489177cc0: 2,412 passed, 0 failed, 2 retries: friends:718 (fixed by #1937) and squads-three-boards:337, whose cause is the test (a timer held before the jump's number is set). Its fix joins `claude/test-retries-guards`, which waits for Eric's OK (question 7).
+- Stripe steps 1-5 done. Step 6 (live webhook): waiting for Eric to say it's created; the signing secret stays in Stripe until opening day.
+
 ### Dec 30, 15:22Z
 - **Merged and live:** #1940 (faster speech placing), #1937 (test clock); main 191eaead, its full run under way.
 - **Open:** #1942 Vela (targeted; director read the diff and sheets, no separate review), #1941 party seats (full), #1939 captured pieces (full run done: 2,417 passed, 6 failed, all its own: the end page's step box in other languages, two 16-letter names; one push coming, commented on the PR).
