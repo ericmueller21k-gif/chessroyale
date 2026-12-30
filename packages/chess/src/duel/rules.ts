@@ -297,6 +297,26 @@ export function move(s0: DuelState, c: Color, uci: unknown, now: number, rules: 
   return { ok: true, state: g, san: played.san };
 }
 
+/**
+ * Whether the game has ended by itself on the board after these moves (`fen`: where they led): what `move` would have said. For an app that
+ * hears of a move a moment before its result.
+ */
+export function endsGame(fen: string, moves: readonly string[]): boolean {
+  const chess = new Chess(fen);
+  const quiet = Number(fen.split(" ")[4]);
+  if (chess.isCheckmate() || chess.isStalemate() || chess.isInsufficientMaterial() || quiet >= 100) return true;
+  // (A third time takes eight moves in a row with nothing taken and no pawn moved.)
+  if (quiet < 8) return false;
+  const c = new Chess(START_FEN);
+  const key = repKey(fen);
+  let times = repKey(START_FEN) === key ? 1 : 0;
+  for (const m of moves) {
+    c.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] });
+    if (repKey(c.fen()) === key) times++;
+  }
+  return times >= 3;
+}
+
 /** Resigning: a loss once both have made their first move; before that, it's an abort (no result). */
 export function resign(s0: DuelState, c: Color, now: number, rules: DuelRules = duelRules()): Acted {
   const s = tick(s0, now, rules);

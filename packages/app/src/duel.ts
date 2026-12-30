@@ -11,6 +11,7 @@ import {
   clocksRun,
   declineDraw,
   duelStartsAt,
+  endsGame,
   firstMoveBy,
   gameControl,
   move as playMove,
@@ -242,6 +243,8 @@ export class NetDuel implements DuelSession {
   private view: DuelView | null = null;
   private you: Color = "w";
   private outcome: DuelOutcome | null = null;
+  /** The last move ended the game on the board (mate, a draw by the rules), its result a moment behind it: nobody is to move meanwhile (Dec 30). */
+  private done = false;
   /** (Ours is a function: the 1 v 1's words may still be loading when it goes, so it's read as it's drawn.) */
   private gone: string | (() => string) | null = null;
   /**
@@ -415,6 +418,7 @@ export class NetDuel implements DuelSession {
 
   private onMessage(msg: DuelServerMessage) {
     if (typeof msg.now === "number") this.clock.heard(msg.now, Date.now());
+    if (msg.t === "welcome" || msg.t === "game" || msg.t === "moveNo") this.done = false;
     switch (msg.t) {
       case "welcome":
         this.you = msg.you;
@@ -451,6 +455,7 @@ export class NetDuel implements DuelSession {
           drawOffer: msg.drawOffer,
           canOffer: msg.canOffer,
         };
+        this.done = endsGame(msg.fen, this.view.moves);
         break;
       }
       case "moveNo":
@@ -539,7 +544,7 @@ export class NetDuel implements DuelSession {
     // once skipped the "Timer" line: it went straight from the vote to play, Nov 28), the line shows from the picks, as the server
     // closes it; its own overlay or play takes over when it comes.)
     const closed = v?.phase === "vote" && v.voteEndsAt !== null && Date.now() >= v.voteEndsAt ? votedControl(v.picks.w, v.picks.b) : null;
-    const phase: DuelGamePhase = closed ? "overlay" : v ? (v.phase === "versus" && v.voteAt !== null && Date.now() >= v.voteAt ? "vote" : v.phase) : "waiting";
+    const phase: DuelGamePhase = closed ? "overlay" : v && this.done ? "over" : v ? (v.phase === "versus" && v.voteAt !== null && Date.now() >= v.voteAt ? "vote" : v.phase) : "waiting";
     // (Your move waiting on the server: drawn on the board, and the other side's draw offer lapsed with it, as the server will say.)
     const p = this.pendingMove && this.due(this.pendingMove) ? this.pendingMove : null;
     return {
