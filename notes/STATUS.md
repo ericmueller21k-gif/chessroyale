@@ -20,6 +20,10 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30, 23:42Z:** **#1956 (Bramble's bubbles) merged and live**, main c6985d7d6; #1965 (dungeon-tokens' lit tile) merged. **#1962** (board edges 1): its full run found 12 failures, seven points, one
+  main cause (the boss's bar made as narrow as the 288 px board at 360 x 640: it keeps 332 px now, the one exception to "flush"). My calls: 50 v 50 on phones shows one scoreboard row less
+  (2 / 8 / 10), told Eric; 768 x 1024 keeps its rows, pieces beside the arrows; framed boards capped at 4.5 px. New sha due, then one full run; parts 2 and 3 wait for it.
+
 - **Dec 30, 23:23Z:** merged and live: **#1961 the payment window** (main 61c504d6b): off until Eric adds STRIPE_PUBLISHABLE_KEY (pk_test_, to match the test secret key), so Pay still
   opens Stripe's page; steps in ERIC-SETUP. #1964 (dungeon-save's 4 s race) merged, main eb026a7cf. **#1965** (mine, d6a4b5bc8) = dungeon-tokens:147's lit tile read after a fixed wait.
   **#1962** (board edges 1) needs another round, four faults with its author: old 5 px bar check; Santa's frame meets the opening's name on a phone (frame capped at 4.5 px);
