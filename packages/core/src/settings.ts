@@ -6480,9 +6480,13 @@ export const PLAYER_AGE = {
  * The admin pages (fair play's, payments', ops') and the admin APIs (Dec 3, the accounts audit): an admin's session counts as an admin's
  * there only for `sessionHours` after its sign-in (server admin.ts adminSession); after that the pages ask them to sign in again. The game's
  * own admin touches (the test switches, the boss's test trigger) keep the ordinary session.
+ * `toolsShown` (Dec 30): whether an admin's own tools and perks show in the game without being asked for. False at the public opening
+ * (docs/launch-checklist.md): an admin then plays as a player does until they turn them on in Settings (Testing, "See the game as a
+ * player"). Each device keeps its own choice (app admin-tools.ts).
  */
 export const ADMIN = {
   sessionHours: 12,
+  toolsShown: true as boolean,
 } as const;
 
 /**

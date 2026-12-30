@@ -7,6 +7,7 @@ import { PARTY_COLORS } from "../board/logic.ts";
 import { useRedrawOn } from "../hooks.ts";
 import { TOWER_WORDS, livesLeftWords, livesOf, loadKept, settle, squadHeadsUp, towerApi, type RunKind, type TowerState } from "../tower.ts";
 import { account } from "../account.ts";
+import { adminTools } from "../admin-tools.ts";
 import { maiaEarly } from "../boss-brain.ts";
 import { TowerHearts } from "../components/TowerHearts.tsx";
 import { addTowerBot, joinTowerPartyAnswer, leaveTowerParty, makeTowerParty, onTowerParty, openTowerParties, openTowerParty, planWaiting, planWords, towerParty, type OpenParty } from "../tower-party.ts";
@@ -191,7 +192,7 @@ export function TowerDesk({ onGo, onBest, onOpen, standIn }: { onGo: (kind: RunK
   // (A floor of the party's under way: no Kick until it ends (the director's call on the review of #835, finding 6).)
   const floorOn = !!view?.tower?.floor;
   // (Admins' bots, Dec 4: TOWER_PARTY.botsForAll opens them to everyone; the server checks it again.)
-  const botsHere = TOWER_PARTY.botsForAll || !!account().profile?.admin;
+  const botsHere = TOWER_PARTY.botsForAll || adminTools();
   const firstFree = seats.findIndex((m) => !m);
   // (A long name whole in its seat: the seat's gaps, then smaller letters, 11 px at the least, then a second row, broken between words. Dec 24.)
   const seatList = useRef<HTMLUListElement>(null);

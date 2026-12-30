@@ -95,6 +95,7 @@ import { WelcomeChestArt } from "../welcome-chest/ChestArt.tsx";
 import { chestWaits } from "../welcome-chest/unseen.ts";
 import { sayWhy } from "../said.ts";
 import { account, accountBoardColors, boardOn, deleteLockerItems, equipLockerItem, equipShopItem, grantSnowman, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, priceNow, putOnBoard, setPawnColor, type EtchingView, type ForgeCrateOpened, type Locker, type OpenForce, type Opened, type OpenedCrate, type OpenedEtching } from "../account.ts";
+import { adminTools } from "../admin-tools.ts";
 import { BOARD_COLORS, boardColorsShown, onPrefsChange, setAccountBoard, setBoardColors, type BoardColors } from "../prefs.ts";
 import { SnowmanWon } from "../dungeon/holiday/SnowmanWon.tsx";
 import { asEnglish, inEnglish, num, t, type Key } from "../i18n/index.ts";
@@ -315,7 +316,7 @@ export function CratesPanel({ at }: { /** Opened at this crate's page (the rewar
   // Each crate is in one place: Ready to open while you hold it, More crates otherwise.
   const unseen = getUnseen();
   const welcomeShown = welcomeRowsShown(welcome, unseen && isWelcomeCrate(unseen.crate) ? welcomeResumeRow(welcome) : null);
-  const bosses = BOSS_CRATES.filter((c) => profile?.admin || heldOf(locker, c) > 0 || !adminFirst({ id: c.boss }));
+  const bosses = BOSS_CRATES.filter((c) => adminTools() || heldOf(locker, c) > 0 || !adminFirst({ id: c.boss }));
   const heldBoss = bossCratesShown(bosses, (c) => heldOf(locker, c), false);
   // ("Show unowned" (Nov 24; every crate since Dec 2) covers the crates you don't hold, in More crates: the ones you hold are under Ready to open.)
   const moreBoss = showUnowned ? bosses.filter((c) => heldOf(locker, c) === 0) : [];
@@ -369,7 +370,7 @@ export function CratesPanel({ at }: { /** Opened at this crate's page (the rewar
         {heldSeries.filter((c) => !opens(c)).map(seriesRow)}
         {nothingReady && <p class="small muted crates-none">{t("crates.nothing")}</p>}
       </section>
-      <TokenStock tokens={locker?.tokens ?? {}} admin={!!profile?.admin} />
+      <TokenStock tokens={locker?.tokens ?? {}} admin={adminTools()} />
       {/* More crates has no heading or line of its own since Eric's Dec 6 follow-up: under the tokens, the page's one gap, then the
           Welcome Crates still to earn and, with "Show unowned" ticked, the crates you don't hold. Empty, it takes no room. */}
       <section class="crates-section crates-more" aria-label={t("crates.more")}>
@@ -389,7 +390,7 @@ export function CratesPanel({ at }: { /** Opened at this crate's page (the rewar
       {boostOpen && <BoostCrateDialog held={boostCrates} minutes={locker?.boostMinutes ?? 0} onClose={() => setBoostOpen(false)} />}
       {forgeOpen && <ForgeCrateOpening onClose={() => setForgeOpen(false)} />}
       {/* (Admins only, at the very bottom: the page above it is what every player sees. Eric, Nov 25.) */}
-      {profile?.admin && <AdminGrants />}
+      {adminTools() && <AdminGrants />}
     </div>
   );
 }
@@ -919,7 +920,7 @@ function CratePage({ crate, resume, direct = false, onResumed, onBack }: { crate
   const { profile } = useAccount();
   const locker = profile?.locker;
   // (An admin's bonus pool has the bosses not yet released too, as the server rolls it: bonusPool(admin). #923's review, Nov 25.)
-  const admin = !!profile?.admin;
+  const admin = adminTools();
   const held = heldOf(locker, crate);
   const keys = keysOf(locker);
   // (The Claus Crate, Dec 17: Santa's prize opens with no key.)

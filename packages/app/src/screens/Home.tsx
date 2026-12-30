@@ -12,7 +12,8 @@ import { warmLocker } from "./Crates.tsx";
 import { bossAloneElo, chosenDifficulty, rememberDifficulty } from "../boss-difficulty.ts";
 import { powersLine } from "../power-words.ts";
 import { BossDifficulty } from "../components/BossDifficulty.tsx";
-import { isAdmin, maiaAllowed, maiaLikely, maiaEarly } from "../boss-brain.ts";
+import { maiaAllowed, maiaLikely, maiaEarly } from "../boss-brain.ts";
+import { adminTools } from "../admin-tools.ts";
 import { prefetchMaia } from "../maia.ts";
 import type { ComponentChildren } from "preact";
 import { StreakBadge, yourStreak } from "../components/StreakTrack.tsx";
@@ -128,8 +129,8 @@ export function prefetchBossAlone(pick: string, rating: number | null, difficult
  * tower"; the review of #1000: his own Boss alone menu was empty, since `menuBosses` holds no boss unlocked by a win).
  */
 export function aloneBosses() {
-  const list = menuBosses({ admin: isAdmin(), raid: false });
-  const won = unlockBosses(undefined, unlockTest(), isAdmin()).filter((b) => unlockedNow().includes(b.id) && !list.some((m) => m.id === b.id));
+  const list = menuBosses({ admin: adminTools(), raid: false });
+  const won = unlockBosses(undefined, unlockTest(), adminTools()).filter((b) => unlockedNow().includes(b.id) && !list.some((m) => m.id === b.id));
   return [...list, ...won];
 }
 
@@ -166,7 +167,7 @@ export function chosenBoss(hidden = false): string {
   // (A boss unlocked by a win, the Stranger: once the server's best has unlocked him; the server checks it again online.)
   // (A dungeon's minion or its own boss, Dec 18: no menu shows one, so only a test link's ?boss=<its id> on an admin's Boss alone asks
   // for it; that's how the browser checks stand each one beside the board, as its dungeon match does.)
-  return v && (canPick(bossDef(v), unlockedNow(), unlockTest(), isAdmin()) || (hidden && ((adminPlayable(bossDef(v)) && !dungeonOnly(bossDef(v))) || (v === q && dungeonOnly(bossDef(v)))))) ? v : "";
+  return v && (canPick(bossDef(v), unlockedNow(), unlockTest(), adminTools()) || (hidden && ((adminPlayable(bossDef(v)) && !dungeonOnly(bossDef(v))) || (v === q && dungeonOnly(bossDef(v)))))) ? v : "";
 }
 
 /** A test link's fixed strength (?boss=1600: one of the tiers, a test switch), else 0: the boss plays a step above you. */
@@ -773,7 +774,7 @@ export function HomeScreen({
   // (rememberBossPick); the public queues are always a random boss. A resting boss reads as random.
   const [pick, setPick] = useState(() => {
     // (An admin's pick may be a boss in the game for admins first: Timber.)
-    const id = chosenBoss(isAdmin());
+    const id = chosenBoss(adminTools());
     const { bosses, unlock } = selectBosses();
     return [...bosses, ...unlock].some((b) => b.id === id) ? id : RANDOM;
   });
@@ -789,7 +790,7 @@ export function HomeScreen({
   const [seats, setSeats] = useState<SoloSeat[]>(soloSeats);
   // (The Hidden Boss picked, on the stage or as the boss START would play (an admin's pick from his menu, a test link): no party; the
   // seats show greyed and START goes alone. partyMayMeet.)
-  const seatsOff = !partyMayMeet(pick) || !partyMayMeet(chosenBoss(isAdmin()));
+  const seatsOff = !partyMayMeet(pick) || !partyMayMeet(chosenBoss(adminTools()));
   const onSeat = (i: number, seat: SoloSeat) => {
     setSeats((all) => {
       const next = all.map((s, at) => (at === i ? { ...seat, bot: seat.bot === "" ? newSoloBot(all) : seat.bot } : s));
@@ -835,7 +836,7 @@ export function HomeScreen({
   // service worker has them before the first tap on Chess Town: your town's (an admin's has more homes). Only while home is home: never
   // with the queue showing (a boss battle's lobby, a match loading, a 1 v 1's search: the network is the match's then), and the file on
   // its way is stopped as the queue shows or home closes (the review of phase 1b, S1).
-  const adminTown = !!profile?.admin;
+  const adminTown = adminTools();
   const inQueue = queue !== undefined && queue !== null;
   useEffect(() => (inQueue ? undefined : fetchTownAhead(adminTown ? "admin" : "player")), [adminTown, inQueue]);
   // (Not while Solo and Boss alone rest: the hidden /bosses lands here too, and the Boss raid screen says why.)
@@ -1103,7 +1104,7 @@ export function HomeScreen({
         />
       )}
       {bossMenu && (
-        <BossMenu only={bossMenu === "solo" ? pick : undefined} value={bossMenu === "solo" ? pick : chosenBoss(isAdmin())} rating={profile?.rating ?? null} difficulty={difficulty} onDifficulty={pickDifficulty} onPick={pickBoss} onClose={() => setBossMenu(null)} />
+        <BossMenu only={bossMenu === "solo" ? pick : undefined} value={bossMenu === "solo" ? pick : chosenBoss(adminTools())} rating={profile?.rating ?? null} difficulty={difficulty} onDifficulty={pickDifficulty} onPick={pickBoss} onClose={() => setBossMenu(null)} />
       )}
       {/* (Your account's one-time notices, each until you close it; under the walkthrough or a card they wait for it to close, as every pop-up here: Dec 9.) */}
       {!tourUp && !friends && !cut.reward && (
