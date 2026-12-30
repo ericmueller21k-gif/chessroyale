@@ -13,7 +13,7 @@ export const BOSSES = ["gingerbread", "moo"] as const;
 /** The item brought up to it, and the one bought after it. */
 export const BROUGHT: TowerItemId = "dice-block";
 export const BOUGHT: TowerItemId = "extra-pawn";
-/** The seal's three items after it, cheapest first as his are, the one to buy first (it's chosen as the page opens); and the one dealt into its spot. */
+/** The seal's three items after it, cheapest first as his are, the one to buy first (the tutorial points at the first case's Buy); and the one dealt into its spot. */
 export const SHELF: readonly TowerItemId[] = [BOUGHT, "lullaby", "reinforcement-bishop"];
 export const DEALT: TowerItemId = "extra-strike";
 
