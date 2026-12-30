@@ -12,3 +12,7 @@ Branch `claude/mythic-boards` (merge main in), stills on `stills/mythic-boards`.
    opacity and transform, show it with its measured cost.
 4. **Clips he can watch:** one MP4 per board, 15 to 20 s, in a real game with moves being played, phone (390x844) and the whole computer page (1366x768), plus one close-up of a corner per board where the moment happens. Real speed.
 5. **Price 250** on the shop mock-ups (basic boards are 150).
+
+## When it's built (step 2), take these along from the board-per-color review (#1910)
+- `board-buy.test.ts`: a board returned for coins leaves Black's place, and buying it again doesn't put it back on (no test fails today if that line in `returnItem`, purchases.ts, breaks).
+- `accounts.ts` line 75 (server) imports `wearCopy` and doesn't use it.
