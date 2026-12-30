@@ -7,7 +7,6 @@ import { pageLocation } from "../fit/page.ts";
 import { useState } from "preact/hooks";
 import { CAPSULE_TEXT, CHAMPION_LINES, WELCOME_GIFT, isChroma, levelOf, welcomeOpens, type ChromaId } from "@chessroyale/core";
 import { openCapsule } from "../account.ts";
-import { BackStep } from "../back-steps.ts";
 import { loadOpening } from "../champion-shop/ChampionGot.tsx";
 import { isChampion, type ChampionId } from "../characters/champion-voices.ts";
 import { CapsuleArt } from "../components/CapsuleArt.tsx";
@@ -79,7 +78,6 @@ export function WelcomeCapsule({ xp, onOdds, onGave }: { xp: number; onOdds: () 
       </button>
       {asked && (
         <ShopPop label={t("champions.capsule")} class="capsule-pop" onClose={close}>
-          <BackStep onClose={close} />
           {art}
           <h2 class="ff-title shop-pop-title" style={letters()}>{t("champions.capsule")}</h2>
           <NotTradeable />

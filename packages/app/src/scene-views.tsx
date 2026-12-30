@@ -25,6 +25,7 @@ import {
   mulberry32,
   rankView,
   votedControl,
+  isXpNone,
   xpGrant,
   type ItemLook,
   type WornEtching,
@@ -611,7 +612,9 @@ function CrowdScene({ ranked, unscored, left }: { ranked: boolean; unscored?: bo
         totalPlayers: total,
         placement: 7,
         serverPaced: left !== "out",
-        ranked,
+        // (`ranked`: the older rating's flag, left off: a 50 v 50's page goes by the rank's own rule. Dec 30.)
+        ranked: false,
+        modeRanked: ranked,
         ...(unscored ? { unvouched: true, unscored: true } : {}),
         moves: sampleMoves(),
         slots: () => [{ fen: fenAfter(UCI) } as never],
@@ -624,7 +627,9 @@ function CrowdScene({ ranked, unscored, left }: { ranked: boolean; unscored?: bo
       standings,
     );
     const rank: ShownModeRank | null = ranked ? { mode: "50v50" as ShownModeRank["mode"], counted: true, rp: 18, rank: goldRank(18) } : null;
-    sceneGame(m, sampleXp(true), rank);
+    // (`&none=few`, a reason with no XP: its line in the box, for the sheets.)
+    const none = new URLSearchParams(location.search).get("none");
+    sceneGame(m, isXpNone(none) ? { ...xpGrant(1240, [], none), coins: { play: 0, bonus: 0, parts: [], step: null, today: { play: 96, bonus: 30 }, none } } : sampleXp(true), rank);
     return m;
   });
   return <ResultsScreen match={match} placement={left === "out" ? 23 : left ? 100 : 7} winner="Knightowl" onAgain={noop} onHome={noop} />;
@@ -645,15 +650,17 @@ function QueueFrame({ children }: { children: ComponentChildren }) {
   );
 }
 
-/** The queue: 37 people and you in, bots in 40 seconds. */
+/** The queue: 37 people and you in, bots in 40 seconds. `&filled`: bots in the empty seats, a match that isn't ranked (`&filled=ranked`: one that is). */
 function QueueScene() {
+  const filled = new URLSearchParams(location.search).get("filled");
   const [q] = useState((): QueueView => ({
     settings: { ...DEFAULT_SETTINGS, ...CROWD_SETTINGS } as Settings,
     myId: "you",
-    players: Array.from({ length: 38 }, (_, i) => ({ id: i ? `p${i}` : "you", name: i ? `${CROWD_NAMES[i % CROWD_NAMES.length]}${i}` : youName(), isBot: false, connected: true })),
+    players: Array.from({ length: filled === null ? 38 : 100 }, (_, i) => ({ id: i ? `p${i}` : "you", name: i ? `${CROWD_NAMES[i % CROWD_NAMES.length]}${i}` : youName(), isBot: i >= 38, connected: true })),
     looks: new Map(),
     fillAt: Date.now() + 40_000,
-    filledAt: null,
+    filledAt: filled === null ? null : Date.now(),
+    modeRanked: filled === "ranked",
     queueType: "default",
   }));
   return <QueueScreen match={q} onCancel={noop} onAway={noop} chat={false} />;

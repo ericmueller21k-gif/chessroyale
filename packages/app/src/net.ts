@@ -277,7 +277,7 @@ export class NetMatch implements GameView {
   filledAt: number | null = null;
   /** Matchmade with Bots off: no bots; it waits until it's full. */
   botsOff = false;
-  /** A matchmade 50 v 50 that counts for the mode's rank (the lobby says so): the match menu's Resign confirm adds its cost (Dec 5). */
+  /** A matchmade 50 v 50 that counts for the mode's rank (the lobby says so): the queue's words, the end page's rank, Resign's cost. */
   modeRanked = false;
   /** It counted for your ranking (from the results; null until then). */
   ranked: boolean | null = null;

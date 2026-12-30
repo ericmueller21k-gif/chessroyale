@@ -277,6 +277,32 @@ describe("resigning online: Crowd 50 v 50 and raids", () => {
     for (const id of vs) expect(team(id)).not.toBe(team("p2"));
   });
 
+  it("XP's span at a cut (Dec 30): the turns you had until then beside those you answered; none for someone who resigned; and whether the game reached move 10", () => {
+    // (The cut after both teams' 5th move takes all but the best 2 of each; the game then plays on.)
+    const L = crowd(3, { stageRounds: [], firstStageRounds: 10, roundsPerStage: 30, crowdCuts: [{ after: 5, keep: 2 }, { after: 20, keep: 1 }], crowdMisses: null });
+    const picks: Record<string, number> = { p1: 0, p2: 0, p3: 0 };
+    const limit: Record<string, number> = { p1: 99, p2: 2, p3: 99 };
+    const inIt = (id: string) => L.runner().state.players.find((p) => p.id === id)?.alive;
+    for (let i = 0; i < 4000 && (inIt("p1") || inIt("p2")); i++) {
+      for (const id of ["p1", "p2", "p3"]) {
+        const r = L.last(id, "round");
+        const round = L.core.record.round;
+        if (L.core.record.phase !== "play" || !r || r.watching || round?.key !== r.key || round.picks[id] || L.now < r.startsAt || picks[id]! >= limit[id]!) continue;
+        // (The worst move by the test's engine: surely cut.)
+        const worst = legalMoves(r.board!.fen).reduce((a, b) => (hash(r.board!.fen + b) < hash(r.board!.fen + a) ? b : a));
+        L.core.message(id, { t: "pick", key: r.key, move: worst });
+        picks[id]!++;
+      }
+      if (picks.p3 === 2 && !L.last("p3", "resigned")) L.core.message("p3", { t: "resign" });
+      if (!L.scores()) L.step(2_000);
+    }
+    expect([L.core.xpSpan("p1"), L.core.xpSpan("p2")]).toMatchObject([{ moves: 5, cutTurns: 5 }, { moves: 2, cutTurns: 5 }]);
+    expect(L.core.xpSpan("p1")!.pastMin).toBeUndefined();
+    expect(L.core.xpSpan("p3")!.cutTurns).toBeUndefined();
+    L.until(() => Number(L.runner().boards[0]!.fen.split(" ")[5]) >= 10);
+    expect(L.core.xpSpan("p1")).toMatchObject({ moves: 5, cutTurns: 5, pastMin: true });
+  });
+
   it("a rated loss: in a ranked match the resign counts for ranking, and the match stays ranked for everyone who stays", () => {
     const L = crowd(30);
     expect(L.core.ranked()).toBe(true);

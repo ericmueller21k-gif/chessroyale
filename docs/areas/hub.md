@@ -41,6 +41,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   A page's Back is `pageBack`: the step before, or else its old way out. App.tsx's popstate asks PageLayer's layers first, then the town, then `showView`. Home's Quests and Chat pop-ups use PageLayer's `BackStep`.
   One screen back (Eric, Dec 21, [decision](../decisions/2026-12-21-back-one-step.md)): a view inside a page (a crate's page, Friends' sent-and-blocked) is a step too (`useInnerStep`, `back-steps.ts`), and the top `BackButton` closes it first. Tabs are not steps. A page opened over such a step replaces it, so no dead step is left. Guard: "Back is one screen back".
   A window home is asked to open (`homeIntent`: Play with friends, Daily Quests, /bosses) opens once, then is forgotten (`onIntentUsed`; Dec 30, [decision](../decisions/2026-12-30-home-window-opens-once.md)). Guard: "a window you closed stays closed".
+  Every window you open is a step too (`BackStep`; `Sheet` and `ShopPop` have it inside), so Back closes it first; a step of the page already on screen (left by the town, a battle, a reload) is passed over (App.tsx's popstate). Auto chess's first page is a step (`screenStep`), kept under a page its side menu opens (`onAutoChess`); in a game or a search there Back puts it back. Dec 30, [decision](../decisions/2026-12-30-back-sweep.md). Guard: `front-door.spec.ts`, "Back closes a window, and the page under it stays".
   A reload stays on the page, keeping its shop tab, profile and Handbook way back. Boss Battle's address is `/boss`, and `?mode=raid` opens the full screen. Home's first step still leaves the site, and no step is added in a match, a queue, a game or the town. Settings from the town still leaves the town (Eric's guard in `town-leave.spec.ts`). Guard: `e2e/home-layout.spec.ts`, "every page is a step in the history".
 
 - **The daily quests overlay (Nov 9; the mockup [2026-11-09-quests-mock.md](../decisions/2026-11-09-quests-mock.md), on real quests since
@@ -155,7 +156,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     home). A little town scene fills it, playing its idle loop, with **CHESS TOWN** over it in big white letters with a dark outline
     (a bit above the middle, so the lower half of the picture shows) and the gold ring over the picture. **Two pictures, picked at random
     as the page loads, 50/50** (`pickTownPicture` in `home-art/town.ts`; `?town=A` or `?town=B` in the address forces one, for stills
-    and tests: anyone's address, not a gated test switch): **A**, the skyline (the tower, the houses, the trees), and **B**, the square
+    and tests: a drawing switch, ops.md): **A**, the skyline (the tower, the houses, the trees), and **B**, the square
     (the shops, the table with its two pawns, the lamps, a bird). **Three skies by the device's clock** (Nov 1,
     [docs/decisions/2026-11-01-chess-town-skies.md](../decisions/2026-11-01-chess-town-skies.md); `skyAt` and `pickSky` in `home-art/town.ts`,
     the hours in `TOWN_SKY_HOURS`; `?sky=day|dusk|night` forces one, `?night=1` is night): **day** 06:00 to 17:00 (a light-blue sky, the town in
