@@ -1,3 +1,4 @@
+import type { SeatAccounts } from "./party-seats.ts";
 import { BOSS_DIFFICULTY, BOSS_PARTY, CROWD_PARTY, CROWD_PARTY_MAX, FIRST_DIFFICULTY, PARTY_LEAD, SQUADS, SQUADS_LOBBY, TOWER_PARTY, TOWN_CHAT, botLook, cleanLook, idHash, type BossDifficultyId, type ItemLook, SERVER_LINES } from "@chessroyale/core";
 import { BOT_NAMES, type LobbyCloseReason } from "@chessroyale/chess";
 import { seatName } from "./text-filter.ts";
@@ -110,8 +111,8 @@ export interface PartyRecord {
   leaderId: string | null;
   counter: number;
   state: NetParty["state"];
-  /** In line: the matchmaker's ticket, the seats asked for and their pass, and when to ask again. */
-  queue?: { ticket: string | null; size: number; pass: string; retryAt: number; members?: string[] };
+  /** In line: the matchmaker's ticket, the seats asked for, their pass and whose they are (`accounts`, takeQueue), and when to ask again. */
+  queue?: { ticket: string | null; size: number; pass: string; retryAt: number; members?: string[]; accounts?: SeatAccounts };
   busy?: NetParty["busy"];
   placed?: NonNullable<NetParty["placed"]>;
   /**
@@ -427,6 +428,13 @@ export class PartyCore {
     if (existing) {
       existing.connected = true;
       delete existing.goneAt;
+      // (A Squads party's seat is its device's: signed in to another account there since, the member is that account from now on, its
+      // name too. In line already, the lobby's seat stays the account's that asked; the next PLAY counts the new one.)
+      if (!this.r.kind && existing.userId !== opts.userId) {
+        existing.name = seatName(opts.name, existing.name);
+        if (opts.userId) existing.userId = opts.userId;
+        else delete existing.userId;
+      }
       if ((this.seated || crowd) && opts.look !== undefined) existing.look = cleanLook(opts.look);
       this.io.send(existing.id, { t: "welcome", v: SQUADS_PROTOCOL, memberId: existing.id, token: existing.token, code: this.r.code });
       this.broadcast();
@@ -945,9 +953,12 @@ export class PartyCore {
 
   /**
    * In line and due to ask the matchmaker (now or at its retry time): what to ask for. Taking it puts the next try a
-   * while off (the answer sets it properly), so a lost answer is asked again, never in a tight loop.
+   * while off (the answer sets it properly), so a lost answer is asked again, never in a tight loop. The seats are for the accounts of
+   * the members PLAY counted who are still here (party-seats.ts seatIsFor), taken with every ask that has no ticket yet: the one that checks
+   * them (squads-do.ts askMatchmaker). Once there's a ticket nobody is added, and one who leaves is out of the next ask's (it may be a new
+   * search, in the other queue).
    */
-  takeQueue(): { ticket: string | null; size: number; pass: string } | null {
+  takeQueue(): { ticket: string | null; size: number; pass: string; accounts?: SeatAccounts } | null {
     const q = this.r.queue;
     if (this.r.state !== "queueing" || !q || q.retryAt > this.io.now()) return null;
     // (A 50 v 50 party with nobody connected a while: no more asking.)
@@ -956,7 +967,9 @@ export class PartyCore {
       return null;
     }
     q.retryAt = this.io.now() + PARTY_ASK_MS;
-    return { ticket: q.ticket, size: q.size, pass: q.pass };
+    const here = this.r.members.filter((m) => !q.members || q.members.includes(m.id)).map((m) => m.userId ?? null);
+    q.accounts = q.ticket ? q.accounts?.filter((a) => here.includes(a)) : here;
+    return { ticket: q.ticket, size: q.size, pass: q.pass, ...(q.accounts ? { accounts: q.accounts } : {}) };
   }
 
   /** When to ask again (the Durable Object's alarm), or when an away leader's hold on the lead ends or waits on its game. */

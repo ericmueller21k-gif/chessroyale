@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { answerPings } from "./heartbeat.ts";
 import type { ClientMessage, LobbyCloseReason, Opening, ServerMessage } from "@chessroyale/chess";
 import openings from "@chessroyale/chess/data/openings.json";
-import { LobbyCore, MATCH_STARTED, atTheDoor, crowdEntrantsOf, crowdRankedLobby, etchLobby, hostBoardOk, lobbyClosing, messageTexts, newLobbyRecord, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest, type XpSpan } from "./lobby.ts";
+import { LobbyCore, MATCH_STARTED, atTheDoor, crowdEntrantsOf, crowdPartyFor, crowdRankedLobby, etchLobby, hostBoardOk, lobbyClosing, messageTexts, newLobbyRecord, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest, type XpSpan } from "./lobby.ts";
 import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOr503, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
 import { ICONS, d1Sql, ensureSchema, grantReward, isPixelIcon, ownedItems, recordResult, type ResultEtch } from "./accounts.ts";
 import { partyFloorWrite, towerCrateKey } from "./tower.ts";
@@ -38,7 +38,8 @@ import { readTogether } from "./reads.ts";
 import { socketAllows } from "./socket-limits.ts";
 import { wornLook } from "./locker.ts";
 import { socketChatNo, socketRefusal } from "./typed-chat.ts";
-import { modeRanksOn, modeRecordOf, modeSeatOf, recordCrowdResult, type ModeSeat } from "./mode-ranks.ts";
+import { modeRanksOn, modeRecordOf, modeRefusal, modeSeatOf, recordCrowdResult, type ModeSeat } from "./mode-ranks.ts";
+import type { SeatAccounts } from "./party-seats.ts";
 
 const library = openings as unknown as Opening[];
 
@@ -750,7 +751,7 @@ export class Lobby extends DurableObject<Env> {
   async create(
     code: string,
     overrides?: LobbyRecord["overrides"],
-    auto?: { fillAt: number | null; botsOff?: boolean; reserve?: number; reserveFor?: readonly (string | null)[]; reserveMs?: number; engine?: boolean; party?: { size: number; pass: string } },
+    auto?: { fillAt: number | null; botsOff?: boolean; reserve?: number; reserveFor?: readonly (string | null)[]; reserveMs?: number; engine?: boolean; party?: { size: number; pass: string; accounts?: SeatAccounts } },
     keepMs?: number,
     party?: PartyLobby,
   ): Promise<boolean | number> {
@@ -770,7 +771,7 @@ export class Lobby extends DurableObject<Env> {
     await this.persist(core);
     // Matchmaking in batches: seats for the players on their way (how many it could give), or a 50 v 50 party's, whole.
     if (auto?.party) {
-      const held = core.reserveParty(auto.party.size, auto.party.pass, auto.reserveMs ?? CAPACITY.queue.reservationMs, 0, true);
+      const held = core.reserveParty(auto.party.size, auto.party.pass, auto.reserveMs ?? CAPACITY.queue.reservationMs, 0, true, auto.party.accounts);
       if (held) await this.persist(core);
       // (Not held, never so in a new lobby: 0, not false, so the matchmaker doesn't take it for a code in use.)
       return held ? true : 0;
@@ -783,12 +784,12 @@ export class Lobby extends DurableObject<Env> {
    * Matchmaking: a 50 v 50 party's seats, all of them under its pass (held `ms` for its members to connect), or none: false when
    * they won't fit (with the seats held for others, and every party here whole on one team: LobbyCore.reserveParty).
    */
-  async reserveParty(size: number, pass: string, ms: number): Promise<boolean> {
+  async reserveParty(size: number, pass: string, ms: number, accounts?: SeatAccounts): Promise<boolean> {
     if (!this.record || (await this.closeIfDue())) return false;
     const core = this.core(this.record.code);
     const now = Date.now();
     this.reservations = this.reservations.filter((r) => r.until > now);
-    const held = core.reserveParty(size, pass, ms, this.reservations.length);
+    const held = core.reserveParty(size, pass, ms, this.reservations.length, false, accounts);
     if (held) await this.persist(core);
     return held;
   }
@@ -929,7 +930,15 @@ export class Lobby extends DurableObject<Env> {
     const joining = msg.t === "hello" && this.env.DB && attached?.userId && !attached.guest ? await this.joiningProfileOf(attached.userId, readAs) : null;
     // The mode ranks (PR 3): their 50 v 50 record, read as they take a seat in a public 50 v 50 while the ranks are recorded (once: not
     // again when they come back to it). A read that fails leaves them out of everyone's rank in this match, theirs too (logged).
-    const modeSeat = joining && attached?.userId ? await this.readModeSeat(attached.userId) : null;
+    // Someone taking a seat of their own there gets PLAY's own lock check too. A party's member had it as their party asked, so they're
+    // never refused for one, however late they come.
+    const rec = this.record;
+    const newcomer = msg.t === "hello" && attached?.userId && !attached.guest && !attached.banned && !Object.values(rec?.accounts ?? {}).includes(attached.userId) ? attached.userId : null;
+    const alone = newcomer && msg.t === "hello" && rec?.phase === "lobby" && !rec.auto?.filledAt && crowdRankedLobby(rec) && !crowdPartyFor(rec, msg.party, newcomer);
+    const [modeSeat, locked] = await Promise.all([
+      joining && attached?.userId ? this.readModeSeat(attached.userId) : null,
+      alone ? modeRefusal(this.env, newcomer, "crowd") : null,
+    ]);
     // Chat moderation: a chatting player's chat ban, read again at most every CHAT_MOD.recheckMs, as above.
     const uid = attached?.userId;
     const recheck = msg.t === "chat" && this.env.DB && uid && Date.now() - (this.chatChecked.get(uid) ?? -Infinity) >= CHAT_MOD.recheckMs;
@@ -959,10 +968,12 @@ export class Lobby extends DurableObject<Env> {
         return;
       }
       // (The other side of the engine pool: told what anyone is told once a match has begun. Not a 50 v 50 party's member with
-      // its pass: one pooled member takes the whole party to the pool's queue, so the server sent them here. The fix round of #747, H1.)
-      if (attached?.apart && !core.crowdPassOpen(msg.party)) {
-        ws.send(JSON.stringify({ t: "error", message: MATCH_STARTED, now: Date.now() }));
-        ws.close(1008, MATCH_STARTED);
+      // its pass, which is for its members' accounts: one pooled member takes the whole party to the pool's queue, so the server sent them
+      // here. The fix round of #747, H1. Then a lock: `locked`, read above.)
+      const no = attached?.apart && !core.crowdPassOpen(msg.party, attached.userId) ? MATCH_STARTED : locked?.message;
+      if (no) {
+        ws.send(JSON.stringify({ t: "error", message: no, now: Date.now() }));
+        ws.close(1008, no.slice(0, 100));
         return;
       }
       const before = this.record.humans.length;

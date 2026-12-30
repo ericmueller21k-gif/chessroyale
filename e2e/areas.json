@@ -440,6 +440,7 @@
       "paths": [
         "packages/server/src/boss-party.ts",
         "packages/server/src/squads-party.ts",
+        "packages/server/src/party-seats.ts",
         "packages/app/src/solo-party.ts"
       ],
       "specs": ["e2e/boss-party.spec.ts", "e2e/boss-select.spec.ts", "e2e/squads.spec.ts"]
@@ -902,6 +903,7 @@
         "packages/app/src/screens/Lobby.tsx",
         "packages/app/src/components/LobbyChat.tsx",
         "packages/server/src/matchmaker.ts",
+        "packages/server/src/party-seats.ts",
         "packages/server/src/queue.ts",
         "packages/server/src/codes.ts"
       ],

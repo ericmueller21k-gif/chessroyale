@@ -5,7 +5,7 @@ import { type FairMove } from "@chessroyale/anticheat";
 import type { LobbyCloseReason, Opening } from "@chessroyale/chess";
 import type { PartyClientMessage, PlayerBadge, SquadsClientMessage } from "@chessroyale/chess/squads";
 import openings from "@chessroyale/chess/data/openings.json";
-import { SQUADS_STARTED, SquadsCore, newSquadsRecord, squadsEntrantsOf, squadsRankedLobby, squadsClosing, squadsLiveKey, squadsLiveSummary, type LiveMatch, type SquadsRecord, type SquadsReward, type SquadsServerRequest } from "./squads-lobby.ts";
+import { SQUADS_STARTED, SquadsCore, newSquadsRecord, squadsEntrantsOf, squadsRankedLobby, squadsClosing, squadsLiveKey, squadsLiveSummary, type LiveMatch, type SeatGroup, type SquadsRecord, type SquadsReward, type SquadsServerRequest } from "./squads-lobby.ts";
 import { CROWD_PARTY_LINES, KICKED, PartyCore, TOWER_PARTY_LINES, needsCrowdInvite, newPartyRecord, partyClosing, towerPlanKey, type BossStart, type PartyRecord, type TowerPartyPlan } from "./squads-party.ts";
 import { crowdInviteOpen, dropPartyInvites } from "./friends.ts";
 import { bossPartyOverrides, partyLobby } from "./boss-party.ts";
@@ -15,7 +15,7 @@ import { d1Sql, ensureSchema, grantReward, recordResult, type ResultEtch, type S
 import { cond, opKeys, type Cond, type Outcome } from "./ledger.ts";
 import { grantXp } from "./xp.ts";
 import { rankOf } from "./ranked-schema.ts";
-import { LOBBY_CODE, endRankWait, modeLockOf, modeRanksOn, modeRecordOf, modeSeatOf, recordModeRank, squadsSettled, type ModeSeat } from "./mode-ranks.ts";
+import { LOBBY_CODE, endRankWait, modeRanksOn, modeRecordOf, modeRefusal, modeSeatOf, recordModeRank, squadsSettled, type ModeSeat } from "./mode-ranks.ts";
 import { grantWelcomeCrate } from "./welcome.ts";
 import { BANNED_MESSAGE, anyPooled, banCheck, eligibleForRanked, recordFairPlay, recordJudgeStrikes, type CaseMailer } from "./fairplay.ts";
 import { caseMailer } from "./fairplay-mail.ts";
@@ -433,7 +433,7 @@ export class SquadsLobby extends DurableObject<Env> {
    */
   async create(
     code: string,
-    opts: { fillAt: number | null; reserve?: { size: number; pass: string }[]; reserveFor?: readonly (string | null)[]; reserveMs?: number; test?: SquadsRecord["test"]; keepMs?: number; engine?: boolean },
+    opts: { fillAt: number | null; reserve?: SeatGroup[]; reserveFor?: readonly (string | null)[]; reserveMs?: number; test?: SquadsRecord["test"]; keepMs?: number; engine?: boolean },
   ): Promise<false | number[]> {
     if (this.record && !(await this.closeIfDue())) return false;
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
@@ -452,7 +452,7 @@ export class SquadsLobby extends DurableObject<Env> {
    * The matchmaker's seats for groups on their way: which it took (none once it no longer takes players). `accounts`: each one's
    * account, in order (reserveGroups).
    */
-  async reserve(groups: { size: number; pass: string }[], ms: number, accounts: readonly (string | null)[] = []): Promise<number[]> {
+  async reserve(groups: SeatGroup[], ms: number, accounts: readonly (string | null)[] = []): Promise<number[]> {
     if (!this.record || (await this.closeIfDue())) return [];
     const core = this.core();
     const { took, held } = this.reserveGroups(core, groups, ms, accounts);
@@ -467,7 +467,7 @@ export class SquadsLobby extends DurableObject<Env> {
    * pressing over and over could hold every seat of the filling lobby and send everyone else to new ones. `accounts[i]` null (a party,
    * or a ticket with no account): held as before. Which groups it took, and whether it held any seat (the record changed).
    */
-  private reserveGroups(core: SquadsCore, groups: readonly { size: number; pass: string }[], ms: number, accounts: readonly (string | null)[] = []): { took: number[]; held: boolean } {
+  private reserveGroups(core: SquadsCore, groups: readonly SeatGroup[], ms: number, accounts: readonly (string | null)[] = []): { took: number[]; held: boolean } {
     if (!core.joinable()) return { took: [], held: false };
     const now = Date.now();
     for (const [uid, until] of this.soloHolds) if (until <= now) this.soloHolds.delete(uid);
@@ -518,6 +518,7 @@ export class SquadsLobby extends DurableObject<Env> {
     const who = await whoIsAsking(request, this.env, (p) => this.ctx.waitUntil(p), (id) => Object.values(this.record?.accounts ?? {}).includes(id));
     if (who instanceof Response) return who;
     const badge = who.guest || who.banned ? undefined : await badgeOf(this.env, who.userId).catch(() => undefined);
+    if (!this.record) return new Response("No such lobby", { status: 404 });
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(badge ? { ...who, badge } : who);
     return new Response(null, { status: 101, webSocket: client });
@@ -555,16 +556,20 @@ export class SquadsLobby extends DurableObject<Env> {
       const token = typeof msg.token === "string" ? msg.token : undefined;
       const known = token ? this.record.humans.find((h) => h.token === token) : undefined;
       // A matchmade lobby seats newcomers from its own side of fair play's engine pool only, whoever has the code; a party's members come in
-      // by its pass, as their party queued (a failed read lets them in, as a ban's does). The #618 review, m4.
-      const member = typeof msg.party === "string" && !!msg.party && Object.values(this.record.parties).some((p) => p.pass === msg.party);
+      // by its pass, as their party queued (a failed read lets them in, as a ban's does). The #618 review, m4. A party's seats are for its
+      // members' accounts (SquadsCore.partySeats).
+      const member = !!this.core().partySeats(msg.party, attached.userId);
       if (!known && this.record.auto && !member && attached.pooled !== undefined && attached.pooled !== null && attached.pooled !== !!this.record.engine) return refuse(SQUADS_STARTED);
       // The mode ranks (PR 4): their Squads record, read as they take a new seat in a ranked lobby while the ranks are recorded (once: not
       // again when they come back to it). A read that fails leaves them out of everyone's rank in this lobby, theirs too (logged).
       // What they wear: their locker's, read at the same time, never the app's `look` (audit job D, Dec 6: locker.ts wornLook).
+      // Someone taking a seat of their own: PLAY's own lock check (modeRefusal). A party's member had it as their party asked.
+      const alone = !known && !member && rec.phase === "waiting" && squadsRankedLobby(rec) && !Object.values(rec.accounts).includes(attached.userId ?? "");
       const readAs = this.playsAs(attached);
-      const [modeSeat, read] = await Promise.all([!known && attached.userId ? this.readModeSeat(attached.userId) : null, wornLook(this.env.DB ? d1Sql(this.env.DB) : null, attached.userId, readAs.admin)]);
+      const [locked, modeSeat, read] = await Promise.all([alone ? modeRefusal(this.env, attached.userId, "squads") : null, !known && attached.userId ? this.readModeSeat(attached.userId) : null, wornLook(this.env.DB ? d1Sql(this.env.DB) : null, attached.userId, readAs.admin)]);
       // (Closed, or another lobby under this code, while that was being read.)
       if (this.record !== rec) return;
+      if (locked) return refuse(locked.message);
       // (Asked again now: another device of theirs may have taken the seat meanwhile. Its look then stands, unread here.)
       const as = this.playsAs(attached);
       const look = as.admin === readAs.admin ? read : undefined;
@@ -1187,23 +1192,24 @@ export class SquadsParty extends DurableObject<Env> {
     const asking = this.core();
     const want = asking.takeQueue();
     if (!want) return;
+    // (Who is checked below: the members as the seats' accounts were taken from them, whatever changes while it's read.)
+    const asked = this.record.members.flatMap((m) => (m.userId && !m.bot ? [{ uid: m.userId, name: m.name }] : []));
     this.asking = true;
     try {
       await this.persist(asking);
       // A member in fair play's engine pool: the whole party queues in the pool's own queue (the server's record, never a browser's).
-      const ids = this.record.members.flatMap((m) => (m.userId ? [m.userId] : []));
-      const pooled = !!this.record.poolName && !!this.env.DB && (await anyPooled(d1Sql(this.env.DB), ids).catch(() => false));
+      const pooled = !!this.record.poolName && !!this.env.DB && (await anyPooled(d1Sql(this.env.DB), asked.map((m) => m.uid)).catch(() => false));
       if (!this.record) return;
       const queue = pooled ? this.record.poolName! : this.record.queueName;
       // Squads resting (a kill switch): the party waits in line with its line, asking again each minute, and goes in
       // once it's back. (A 50 v 50 party: 50 v 50's kill switch, the same way.)
       const part = this.record.kind === "crowd" ? "crowd" : "squads";
       const mm = this.env.MATCHMAKER.get(this.env.MATCHMAKER.idFromName(queue));
-      const info = { size: want.size, pass: want.pass };
+      const info = { size: want.size, pass: want.pass, ...(want.accounts ? { accounts: want.accounts } : {}) };
       // Ranked's leave rules (Dec 5): a member locked out of the mode (mode-ranks.ts modeLockOf: too many leaves among their last matches
       // in it) holds the party the same way, with its line, until the lock ends or they leave the party: a party never takes a locked
       // player in. Read before the party holds a ticket in line, as the solo queue's PLAY is.
-      const locked = !want.ticket && !isPaused(this.env, part) ? await this.lockedMember(part) : null;
+      const locked = !want.ticket && !isPaused(this.env, part) ? await this.lockedMember(asked, part) : null;
       if (!this.record) return;
       // (A 50 v 50 party asks exactly as PLAY does, /api/play's Default: the same lobbies, the party's seats held whole under its pass.)
       const answer = isPaused(this.env, part)
@@ -1223,15 +1229,10 @@ export class SquadsParty extends DurableObject<Env> {
     }
   }
 
-  /** The name of a member locked out of the party's mode now (mode-ranks.ts modeLockOf; the first in the party's order); null: none. */
-  private async lockedMember(mode: RankMode): Promise<string | null> {
-    if (!this.env.DB || !this.record) return null;
-    const sql = d1Sql(this.env.DB);
-    const now = Date.now();
-    const members = this.record.members.filter((m) => m.userId && !m.bot);
-    const locks = await Promise.all(members.map((m) => modeLockOf(this.env, sql, m.userId!, mode, now)));
-    const i = locks.findIndex((l) => l !== null);
-    return i < 0 ? null : members[i]!.name;
+  /** The name of the first of these members locked out of the party's mode now (mode-ranks.ts modeRefusal); null: none. */
+  private async lockedMember(members: readonly { uid: string; name: string }[], mode: RankMode): Promise<string | null> {
+    const locks = await Promise.all(members.map((m) => modeRefusal(this.env, m.uid, mode)));
+    return members[locks.findIndex((l) => l !== null)]?.name ?? null;
   }
 }
 
