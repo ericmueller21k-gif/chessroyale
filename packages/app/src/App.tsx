@@ -1740,6 +1740,8 @@ export function App() {
       // moves (as before: no page shows over a game).
       // (A window open over it closes: the gear, the moves. In a queue: its own Back. Dec 30.)
       if (!frontDoor.current) {
+        // (Forward, onto a closed window's step: never this screen's Back.)
+        if (forward) return keepAddress(false);
         if (closeOnTop()) return keepAddress();
         if (queueBack()) return;
         // (A game under way: Back never leaves it, however it was opened. Dec 30.)

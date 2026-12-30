@@ -604,7 +604,20 @@ test("Forward onto a screen that's gone moves nothing: a window closed, a queue 
   await page.getByRole("button", { name: "Match options" }).click();
   await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^(Resign|Leave the match)$/ }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: /^(Resign|Leave)$/ }).click();
-  await expect(page.getByRole("heading", { name: "You resigned" })).toBeVisible({ timeout: 30_000 });
+  const end = page.getByRole("heading", { name: "You resigned" });
+  await expect(end).toBeVisible({ timeout: 30_000 });
+  // (A window over its end page, closed: Forward leaves the page as it is. A phone's: a computer's end page has no gear.)
+  if (test.info().project.name === "phone") {
+    await page.getByRole("button", { name: "Match options" }).click();
+    await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: "Report a bug" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Report", exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: "We'd love your feedback" });
+    await expect(sheet).toBeVisible();
+    await historyGo(page, -1);
+    await expect(sheet).toHaveCount(0);
+    await historyGo(page, 1);
+    await expect(end).toBeVisible();
+  }
   const boss = page.getByRole("heading", { name: "Boss Battle", exact: true });
   await historyGo(page, -1);
   await expect(boss).toBeVisible();
@@ -613,6 +626,26 @@ test("Forward onto a screen that's gone moves nothing: a window closed, a queue 
   expect(await path()).toBe("/boss");
   await historyGo(page, -1);
   await expect(play).toBeVisible();
+});
+
+test("a 50 v 50 lobby on a computer, the queue not kept: Forward after its chat settings closed never leaves the queue (Dec 30)", async ({ page }) => {
+  test.skip(test.info().project.name === "phone", "a phone's lobby chat has no settings");
+  await otherSite(page);
+  await page.goto(`/?nolanding&debug&pool=fwdq-${test.info().project.name}-${test.info().repeatEachIndex}`);
+  await pickMode(page, "50 v 50");
+  await page.getByRole("button", { name: "PLAY", exact: true }).click();
+  const exit = page.getByRole("button", { name: "Exit", exact: true });
+  await expect(exit).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("checkbox", { name: "Keep me in the queue" }).uncheck();
+  const at = new URL(page.url()).pathname;
+  await page.getByRole("button", { name: "Chat settings" }).filter({ visible: true }).first().click();
+  const settings = page.getByRole("switch", { name: /Chat/ }).filter({ visible: true });
+  await expect(settings.first()).toBeVisible();
+  await historyGo(page, -1);
+  await expect(settings).toHaveCount(0);
+  await historyGo(page, 1);
+  await expect(exit).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe(at);
 });
 
 test("a 50 v 50 lobby that has filled: Back does nothing, and the match begins (Dec 30)", async ({ page }) => {
