@@ -19,7 +19,7 @@ Read in the code on main on December 24, after the fixes. The numbers come from 
 |---|---|
 | Selling coins | Off (`PAYMENTS.live` false). Packs run from 200 coins for $1.99 to 6,550 for $49.99 |
 | Opening a Winter, Beta or Spring Crate | 75 for the crate and 100 for its key: 175 coins, or $1.34 to $1.74 depending on the pack |
-| Boss Crate, champion, bundle | 200, 500 and 400 coins |
+| Boss Crate, champion, bundle | 200, 250 (500 until December 30) and 400 coins |
 | Series crate odds | Common 40%, Uncommon 26%, Rare 18%, Epic 14%, Transcendent 2%. The rarest items are 0.13% to 0.4% each |
 | Bonus crate | 25% of openings give a bonus item. The bonus crate opens itself, and the player never holds a new crate or key. It never gives another bonus |
 | Buy pop-ups | The chance of each rarity, the rarest item's chance, "Bonus item 25%", and the crate with its key in coins. A champion's shows its color odds and the rarest pair |
