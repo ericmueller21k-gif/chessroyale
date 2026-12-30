@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 ~03:05Z. ERIC (message 177):** "Left menu can stay, 1 - yes please fix away do anything to this feature to make it better tbh, right now I think a popup happens once per game on your own screen when you do something that counts towards your etching, check this I could be wrong, add this as disabled as well during focus ranked, 3 - sure, just make it something subtle like a wheel moving idk, for the etching lmk if it thinks there's better ones to add or replace too which come up more often sounds like we need to change some". So: focus mode keeps the left menu and shows no etching pops; the BLACKSMITH IS A YES (both reversals): briefs `etchings-1-blacksmith.md` and `etchings-2-in-game.md`; the UNICYCLE IS A YES at 0.4%, sound = a subtle rolling wheel (no bell, no organ), and my pick for the wand is the quietest too; a proposed new list of etchings goes to Eric before it's built. The switch `TRACKERS.enabled` stays off until he has tried it.
+- Still open with him: Mythic boards (all five, 800 coins, wider window), party design (names always showing in Chess Town).
+
 - **Dec 30 ~02:55Z. #1905 (expected number) OPEN: the tower's shop as a stand** (`claude/tower-shop-stand` c1fbd45a3, full run). Pictures checked at all 8 sizes; design approved by Eric (message 172). Merge on green, then tell him.
 
 - **Dec 30 ~02:50Z. Party lead fix ready:** `claude/party-tower` caae92c11 (20 s after a drop, 60 s after a game, 50 v 50 too; two tower faults fixed in 6e1adb41d). One reviewer for it and Squads' seats: brief `notes/briefs/party-lead-review.md`. Tower first into main, then Squads. The six party branches merge with the tower's without conflict (Squads + crowd too).
