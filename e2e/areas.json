@@ -671,7 +671,7 @@
       "specs": ["e2e/bramble.spec.ts", "e2e/bramble-whole.spec.ts", "e2e/king-attack.spec.ts"]
     },
     "Bramble's Honey Tree (Dec 28: the hollow tree on Meadow Street, the room inside it, the bee, his challenge, his ride and token)": {
-      "paths": ["packages/app/src/town/houses/bramble.ts", "packages/app/src/town/houses/honey-kit.ts", "packages/app/src/town/shops/bramble-*.ts", "packages/app/src/town/shops/intros/bramble.ts", "packages/app/src/characters/sidekicks/bramblebee.ts", "packages/app/src/town/sidekicks/bramblebee.png", "packages/app/src/town/shops/boss-crates/bramble.png", "packages/app/src/components/rides/honey-wand.tsx", "packages/app/src/components/tokens/token-bramble.ts", "packages/app/public/sounds/rides/honey-wand.wav"],
+      "paths": ["packages/app/src/town/houses/bramble.ts", "packages/app/src/town/houses/honey-kit.ts", "packages/app/src/town/shops/bramble-*.ts", "packages/app/src/town/shops/intros/bramble.ts", "packages/app/src/characters/sidekicks/bramblebee.ts", "packages/app/src/town/sidekicks/bramblebee.png", "packages/app/src/town/shops/boss-crates/bramble.png", "packages/app/src/components/rides/honey-wand.tsx", "packages/app/src/components/rides/unicycle.tsx", "packages/app/src/components/tokens/token-bramble.ts", "packages/app/public/sounds/rides/honey-wand.wav", "packages/app/public/sounds/rides/unicycle.wav"],
       "specs": ["e2e/shop.spec.ts", "e2e/boss-challenge.spec.ts"]
     },
     "The circus tiger (tiger)": {
@@ -972,7 +972,7 @@
       "specs": ["e2e/town-street.spec.ts", "e2e/town-street-render.spec.ts", "e2e/town-street-load.spec.ts", "e2e/hidden-boss-room.spec.ts"]
     },
     "the Hidden Boss's room challenge (Nov 13: four at most in his room, the request's count, the locked door, the summoning, his fight of four, the admin's test bots and online trophy)": {
-      "paths": ["e2e/hidden-boss-room.spec.ts", "packages/server/src/hidden-room.ts", "packages/server/src/hidden-room-api.ts", "packages/app/src/town/hidden-net.ts", "packages/app/src/town/HiddenRoom.tsx", "packages/app/src/town/LeaveTown.tsx"],
+      "paths": ["e2e/hidden-boss-room.spec.ts", "packages/server/src/hidden-room.ts", "packages/server/src/hidden-room-api.ts", "packages/app/src/town/hidden-net.ts", "packages/app/src/town/hidden-fight.ts", "packages/app/src/town/HiddenRoom.tsx", "packages/app/src/town/LeaveTown.tsx"],
       "specs": ["e2e/hidden-boss-room.spec.ts", "e2e/town-leave.spec.ts", "e2e/town-street.spec.ts", "e2e/town-street-render.spec.ts", "e2e/town-street-load.spec.ts"]
     },
     "Boingo's claw machine in his Funhouse (the play on the server, the cabinet in the room)": {

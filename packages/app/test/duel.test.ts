@@ -103,6 +103,30 @@ describe("the 1 v 1 queue and game in the app", () => {
     expect(q.state).toEqual({ kind: "found", code: "ABCDE" });
   });
 
+  it("a good answer that isn't ours (a Wi-Fi sign-in page's, or empty): Reconnecting, and asked again after 2 s, not in a tight loop (Dec 30)", async () => {
+    vi.stubGlobal("location", { search: "" });
+    vi.useFakeTimers();
+    try {
+      const answers = ["<html>Sign in to Wi-Fi</html>", "", "null", "{}", '{"status":"ok"}', JSON.stringify({ code: "ABCDE" })];
+      let asked = 0;
+      // (Past the answers it hangs, so a loop with no wait in it ends here instead of running the test out of memory.)
+      vi.stubGlobal("fetch", (_url: string) => (++asked > 20 ? new Promise(() => undefined) : Promise.resolve(new Response(answers[Math.min(asked, answers.length) - 1]!, { status: 200 }))));
+      vi.resetModules();
+      const { DuelQueue } = await import("../src/duel.ts");
+      const q = new DuelQueue();
+      void q.start();
+      for (const n of [1, 2, 3, 4, 5]) {
+        await vi.advanceTimersByTimeAsync(n === 1 ? 1900 : 2000);
+        expect(asked).toBe(n);
+        expect(q.state).toMatchObject({ kind: "searching", lost: true });
+      }
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(q.state).toEqual({ kind: "found", code: "ABCDE" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("the server failing mid-search (an update restarts the matchmaker under the ask it's holding): asked again, the first ask too; a paused mode and a server that stays down are said", async () => {
     vi.stubGlobal("location", { search: "" });
     vi.useFakeTimers();
@@ -446,6 +470,146 @@ describe("the 1 v 1 queue and game in the app", () => {
     expect(d.snapshot().phase).toBe("play");
     vi.useRealTimers();
   });
+  it("a slow first message (Dec 30): every time on screen is put right by the next quicker one, whatever it says; the result stays one object", async () => {
+    device();
+    const { NetDuel, clockAt } = await import("../src/duel.ts");
+    const T = 1_800_000_000_000;
+    vi.useFakeTimers({ now: T, toFake: ["Date", "performance", "setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+    const until = (at: number) => vi.advanceTimersByTime(at - Date.now());
+    try {
+      const vote = {
+        code: "ABCDE", phase: "vote", players: { w: { uid: "a", name: "Ann", look: null, rank: rankView(null) }, b: { uid: "b", name: "Bo", look: null, rank: rankView(null) } },
+        versusAt: T - 2500, voteAt: T, voteEndsAt: T + 10_000, picks: { w: null, b: null }, control: null, clock: null, startsAt: null as number | null,
+        fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", moves: [] as string[], sans: [] as string[],
+        clocks: { w: 0, b: 0 }, turnAt: T, running: false, firstMoveBy: null as number | null, drawOffer: null, canOffer: { w: false, b: false }, connected: { w: true, b: true }, end: null as DuelEnd | null,
+      };
+      // The welcome was 1.5 s on its way; the presence after it, nothing.
+      const back = (game: typeof vote) => {
+        const d = new NetDuel("ABCDE");
+        const hear = (m: object, now: number) => (d as unknown as { onMessage(m: object): void }).onMessage({ ...m, now });
+        vi.setSystemTime(T);
+        until(T + 1500);
+        hear({ t: "welcome", you: "w", game, v: 1 }, T);
+        until(T + 2000);
+        hear({ t: "presence", connected: { w: true, b: true } }, T + 2000);
+        return { d, hear };
+      };
+      // The vote: its times the server's, and it closes with it: a pick after that is never taken.
+      const v = back(vote).d;
+      expect(v.snapshot()).toMatchObject({ versusAt: T - 2500, voteAt: T, voteEndsAt: T + 10_000 });
+      until(T + 10_001);
+      expect(v.snapshot()).toMatchObject({ phase: "overlay", startsAt: T + 10_000 + RANKED_1V1.overlayMs + RANKED_1V1.countdownMs });
+      v.pick("rapid");
+      expect(v.snapshot().picks.w).toBeNull();
+      // The countdown and the first move's time.
+      expect(back({ ...vote, phase: "overlay", control: "blitz", startsAt: T + 5000 } as typeof vote).d.snapshot().startsAt).toBe(T + 5000);
+      expect(back({ ...vote, phase: "play", control: "blitz", firstMoveBy: T + 20_000 } as typeof vote).d.snapshot().firstMoveBy).toBe(T + 20_000);
+      // Your clock on your turn: zero as the server's flag falls, and a move's own turn counts from when the server had it.
+      const play = { ...vote, phase: "play", control: "bullet", moves: ["e2e4", "e7e5"], sans: ["e4", "e5"], clocks: { w: 5000, b: 60_000 }, turnAt: T, running: true };
+      const p = back(play);
+      until(T + 5000);
+      expect(clockAt(p.d.snapshot(), "w", Date.now())).toBe(0);
+      const slow = back(play);
+      until(T + 4300);
+      slow.hear({ t: "move", uci: "g1f3", san: "Nf3", ply: 2, fen: vote.fen, clocks: { w: 3000, b: 60_000 }, turnAt: T + 3000, running: true, firstMoveBy: null, drawOffer: null, canOffer: { w: false, b: false } }, T + 3000);
+      expect(clockAt(slow.d.snapshot(), "b", Date.now())).toBe(58_700);
+      // The end: once, the same object at every drawing.
+      const over = back({ ...play, phase: "over", running: false, end: { result: "0-1", reason: "timeout", by: "w", at: T - 1000 } } as typeof vote).d;
+      expect(over.snapshot().end!.at).toBe(T - 1000);
+      expect(over.snapshot().end).toBe(over.snapshot().end);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("a turn on screen never gets time back from a message heard late; the page shown again asks for the game afresh (the review of Dec 30)", async () => {
+    vi.stubGlobal("location", { protocol: "https:", host: "hunchess.test", search: "" });
+    vi.stubGlobal("document", { addEventListener() {}, removeEventListener() {}, visibilityState: "visible" });
+    vi.stubGlobal("WebSocket", { OPEN: 1, CONNECTING: 0 });
+    vi.resetModules();
+    const T = 1_800_000_000_000;
+    vi.useFakeTimers({ now: T, toFake: ["Date", "performance", "setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+    try {
+      const { NetDuel, clockAt } = await import("../src/duel.ts");
+      const side = (uid: string) => ({ uid, name: uid, look: null, rank: rankView(null) });
+      const start = () => {
+        vi.setSystemTime(T);
+        const game = {
+          code: "ABCDE", phase: "play", players: { w: side("a"), b: side("b") }, versusAt: null, voteAt: T - 9e4, voteEndsAt: T - 8e4, picks: { w: null, b: null }, control: "rapid", clock: { baseSeconds: 600, incrementSeconds: 0 }, startsAt: T - 7e4,
+          fen: "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2", moves: ["e2e4", "e7e5"], sans: ["e4", "e5"], clocks: { w: 600_000, b: 600_000 }, turnAt: T, running: true, firstMoveBy: null, drawOffer: null, canOffer: { w: true, b: true }, connected: { w: true, b: true }, end: null,
+        };
+        const d = new NetDuel("ABCDE");
+        const sent: string[] = [];
+        const link = (d as unknown as { link: { onVisibility(): void } }).link;
+        Object.assign(link, { ws: { readyState: 1, send: (m: string) => sent.push(m), close() {} } });
+        const hear = (m: object, now: number) => (d as unknown as { onMessage(m: object): void }).onMessage({ ...m, now });
+        hear({ t: "welcome", you: "w", game, v: 1 }, T);
+        return { d, game, sent, link, hear, clock: () => clockAt(d.snapshot(), "w", Date.now()) };
+      };
+      const presence = { t: "presence", connected: { w: true, b: false } };
+      // Asleep for two minutes on your turn (the wall clock goes on, the page's steady one doesn't), a word queued a second into it.
+      const a = start();
+      vi.advanceTimersByTime(10_000);
+      vi.setSystemTime(Date.now() + 120_000);
+      expect(a.clock()).toBe(470_000);
+      a.hear(presence, T + 11_000);
+      expect(a.clock()).toBe(470_000);
+      // Shown again: asked for, and answered with the game as it is.
+      a.sent.length = 0;
+      a.link.onVisibility();
+      expect(a.sent.filter((m) => m.includes('"sync"'))).toHaveLength(1);
+      a.hear({ t: "game", game: a.game }, Date.now());
+      expect(a.clock()).toBe(470_000);
+      // Your opponent's move queued through the sleep gives your clock too much until that answer comes, which puts it right.
+      const c = start();
+      vi.setSystemTime(T + 120_000);
+      const moved = { ...c.game, moves: [...c.game.moves, "g1f3", "b8c6"], sans: [...c.game.sans, "Nf3", "Nc6"], turnAt: T + 1000 };
+      c.hear({ t: "game", game: moved }, T + 1000);
+      c.hear({ t: "game", game: moved }, T + 120_000);
+      expect(c.clock()).toBe(481_000);
+      // No sleep, the kept sample over five minutes old: a word 1.5 s late.
+      const b = start();
+      vi.advanceTimersByTime(301_000);
+      b.hear(presence, Date.now() - 1500);
+      expect(b.clock()).toBe(299_000);
+      for (const x of [a, b, c]) x.d.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("the game comes before its chat (Dec 30): the chat's panel is there at once, greyed until the chat so far has come; back after a drop it stays open; a watcher has none", async () => {
+    device();
+    vi.stubGlobal("location", { protocol: "https:", host: "hunchess.test", search: "" });
+    vi.stubGlobal("document", { addEventListener() {}, removeEventListener() {}, visibilityState: "visible" });
+    vi.resetModules();
+    const { NetDuel } = await import("../src/duel.ts");
+    const state = (await import("../src/account.ts")).account() as { profile: unknown };
+    state.profile = { user: { id: "me", name: "Ann", signedIn: true }, chatOn: true };
+    const game = { code: "ABCDE", phase: "play", players: { w: { uid: "me", name: "Ann" }, b: { uid: "them", name: "Bo" } }, moves: [], turnAt: 0, end: null };
+    const open = (watch: boolean) => {
+      const d = new NetDuel("ABCDE", watch);
+      const sent: { t: string; text?: string }[] = [];
+      Object.assign((d as unknown as { link: object }).link, { ws: { readyState: 1, send: (m: string) => sent.push(JSON.parse(m)), close() {} } });
+      return { d, sent, hear: (m: object) => (d as unknown as { onMessage(m: object): void }).onMessage(m) };
+    };
+    vi.stubGlobal("WebSocket", { OPEN: 1, CONNECTING: 0 });
+    const { d, sent, hear } = open(false);
+    const said = () => sent.filter((m) => m.t === "chat").length;
+    hear({ t: "welcome", you: "w", game });
+    expect([d.chat.enabled, d.chat.typeLock()]).toEqual([true, "wait"]);
+    expect([d.chat.canSay("good-luck"), d.talk.canSay("good-luck"), d.chat.type("hello"), said()]).toEqual([false, false, false, 0]);
+    hear({ t: "chatLog", lines: [], packs: [] });
+    expect([d.chat.typeLock(), d.chat.canSay("good-luck"), d.chat.type("hello"), said()]).toEqual([null, true, true, 1]);
+    hear({ t: "welcome", you: "w", game });
+    expect(d.chat.typeLock(), "back after a drop: a line said now waits on the server").toBeNull();
+    d.dispose();
+    const w = open(true);
+    w.hear({ t: "welcome", you: "w", game, watch: true });
+    expect(w.d.chat.enabled).toBe(false);
+    w.d.dispose();
+    state.profile = null;
+  });
+
   it("the chat's messages go as they are (Nov 25: a typed line went without its text, an empty line the server refused unseen)", async () => {
     const { NetDuel } = await import("../src/duel.ts");
     const sent: unknown[] = [];
@@ -573,6 +737,19 @@ describe("a dropped socket and your move waiting on the server (the Dec 17 playt
     fen: AFTER_E4_E5, moves: ["e2e4", "e7e5"], sans: ["e4", "e5"],
     clocks: { w: 60_000, b: 70_000 }, turnAt, running: true, firstMoveBy: null, drawOffer: null, canOffer: { w: true, b: true }, connected: { w: true, b: true }, end: null,
     ...patch,
+  });
+
+  it("Accept pressed just after your own move, which lapses their offer, is sent as an accept, never as an offer of yours (Dec 30)", async () => {
+    const { NetDuel } = await import("../src/duel.ts");
+    const sent: unknown[] = [];
+    const d = new NetDuel("ABCDE") as unknown as NetDuelInside & { draw(): void };
+    d.send = (m: unknown) => void sent.push(m);
+    d.onMessage({ t: "welcome", you: "w", game: play(Date.now(), { drawOffer: "b" }), v: 1 });
+    d.move("g1f3");
+    d.draw();
+    d.onMessage({ t: "draw", drawOffer: null, canOffer: { w: true, b: false } });
+    d.draw();
+    expect(sent.slice(1)).toEqual([{ t: "draw", accept: true }, { t: "draw" }]);
   });
 
   it("your move is drawn at once but the server still has you to move: your clock runs on and the board takes no other move; its answer plays it with the server's numbers", async () => {

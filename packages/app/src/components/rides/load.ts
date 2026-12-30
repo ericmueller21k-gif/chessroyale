@@ -35,6 +35,7 @@ const DRAWINGS: Readonly<Record<string, () => Promise<RiderDraft>>> = {
   "pen-pony": () => chunk(import("./pen-pony.tsx")).then((m) => m.penPony),
   "birdie-train": () => chunk(import("./birdie-train.tsx")).then((m) => m.birdieTrainRide),
   "honey-wand": () => chunk(import("./honey-wand.tsx")).then((m) => m.honeyWand),
+  unicycle: () => chunk(import("./unicycle.tsx")).then((m) => m.unicycle),
   // (The crate riders, Nov 27: no boss's; docs/decisions/2026-11-27-crate-riders.md.)
   "shopping-cart": () => chunk(import("./shopping-cart.tsx")).then((m) => m.shoppingCart),
   "robot-vacuum": () => chunk(import("./robot-vacuum.tsx")).then((m) => m.robotVacuum),

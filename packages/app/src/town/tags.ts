@@ -123,6 +123,46 @@ export function easeTag(shown: number, to: number, dt: number, ms: number = TOWN
   return shown < to ? Math.min(to, shown + d) : Math.max(to, shown - d);
 }
 
+/** A name tag on the screen this frame: the middle of its foot and its size (px), how far its figure is, and whether it's covered. */
+export interface TagBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  depth: number;
+  /** Its alpha by the near rule and the far fade: one mostly gone covers nothing. */
+  alpha: number;
+  /** Never fades for being covered: yours, one whose card is open, one at your table; everyone's with "Everyone". */
+  keep: boolean;
+  /** Mostly covered by nearer tags, so it fades (`coverTags`): the last frame's answer in, this frame's out. */
+  covered: boolean;
+}
+
+/**
+ * Which of the first `n` tags are mostly covered by nearer ones (Dec 30: in a crowd long names lay in a pile and hid the pawns behind).
+ * The nearest first: one that's covered hides nothing behind it. Covered from `hide` of it under others, and again free only under
+ * `back`, so nobody's tag blinks as people walk. `order`: the caller's scratch (nothing made a frame).
+ */
+export function coverTags(tags: readonly TagBox[], n: number, order: number[], hide: number = TOWN_FEEL.tagCoverHide, back: number = TOWN_FEEL.tagCoverBack): void {
+  for (let i = 0; i < n; i++) {
+    let j = i;
+    while (j > 0 && tags[order[j - 1]!]!.depth > tags[i]!.depth) (order[j] = order[j - 1]!), j--;
+    order[j] = i;
+  }
+  for (let i = 0; i < n; i++) {
+    const t = tags[order[i]!]!;
+    let under = 0;
+    for (let j = 0; j < i && !t.keep; j++) {
+      const o = tags[order[j]!]!;
+      if (o.covered || o.alpha < 0.5) continue;
+      const w = Math.min(t.x + t.w / 2, o.x + o.w / 2) - Math.max(t.x - t.w / 2, o.x - o.w / 2);
+      const h = Math.min(t.y, o.y) - Math.max(t.y - t.h, o.y - o.h);
+      if (w > 0 && h > 0) under += w * h;
+    }
+    t.covered = !t.keep && under > (t.covered ? back : hide) * t.w * t.h;
+  }
+}
+
 /** The names setting's two choices (Town settings, under Chat): "Near you" (the default) and "Everyone" (every tag, as before). */
 export type NamesMode = "near" | "everyone";
 export const NAMES_MODES: readonly NamesMode[] = ["near", "everyone"];

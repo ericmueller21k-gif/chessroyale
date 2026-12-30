@@ -817,13 +817,13 @@ export function RoomStage({ art, onBack, onArt, className = "", back = "crates.b
 }
 
 /**
- * A boss crate's line on its boss's ride's colors (Eric, Dec 5): "Balloon Pup from this crate always comes in Pearl, Rainbow, Gold
- * Leaf, Aurora or Galaxy, each equally likely. Rainbow, Gold Leaf, Aurora and Galaxy come from nowhere else."
+ * A boss crate's line on its boss's rides' colors (Eric, Dec 5): "Balloon Pup from this crate always comes in Pearl, Rainbow, Gold
+ * Leaf, Aurora or Galaxy, each color equally likely. Rainbow, Gold Leaf, Aurora and Galaxy come from nowhere else."
  */
 export function exclusiveColorsLine(crate: BossCrateDef): string {
   const names = BOSS_CRATE_RIDERS.exclusiveColors.map(colorWord);
   const only = BOSS_CRATE_RIDERS.exclusiveColors.filter((id) => EXCLUSIVE_COLORS.some((c) => c.id === id)).map(colorWord);
-  const always = t("crates.exclusive", { ride: itemDef(crate.ride)!.name, colors: listed(names, "or") });
+  const always = t("crates.exclusive", { ride: listed(crate.rides.map((id) => itemDef(id)!.name)), n: crate.rides.length, colors: listed(names, "or") });
   return only.length ? `${always} ${t("crates.exclusiveOnly", { colors: listed(only), n: only.length })}` : always;
 }
 
@@ -883,8 +883,8 @@ function CrateInside({ crate, onPeek }: { crate: CrateDef; onPeek: (it: PeekItem
               <div class="tier-items" data-tier={tier}>
                 {defs.map((def) => {
                   const d = itemDef(def)!;
-                  // (A boss crate's own ride in Rainbow, one of the exclusive colors it always comes in: the review, Dec 5.)
-                  const ride = def === (crate as Partial<BossCrateDef>).ride;
+                  // (A boss crate's own rides in Rainbow, one of the exclusive colors it always comes in: the review, Dec 5.)
+                  const ride = (crate as Partial<BossCrateDef>).rides?.includes(def);
                   const finish = { def, color: ride ? "rainbow" : "red", color2: "emerald", blemish: 12, seed: 1 };
                   return (
                     <button type="button" key={def} class={`crate-tile${frameClass(d.tier)}`} aria-label={t("locker.preview", { item: d.name })} onClick={() => onPeek(finish)}>
@@ -1364,7 +1364,7 @@ const bossRideColor = () => BOSS_CRATE_RIDERS.exclusiveColors[Math.floor(Math.ra
 /** A second spin's decoys: the crate's Transcendent items by their odds. */
 const itemTile = (crate: CrateDef) => {
   const list = fischerOdds(crate);
-  const ride = (crate as Partial<BossCrateDef>).ride;
+  const { rides } = crate as Partial<BossCrateDef>;
   return (): Tile => {
     const def = pickWeighted(list).item;
     // (A HunChess ride's decoy in its own finish: no blotches, no other colors. A boss crate's own ride in one of its exclusive colors.)
@@ -1372,7 +1372,7 @@ const itemTile = (crate: CrateDef) => {
     const finish = decoyFinish();
     // (An item with colors of its own, the Carrot sword: a decoy in one of them, by their odds.)
     const own = ownColors(def);
-    return { kind: "item", def, finish: def === ride ? { ...finish, color: bossRideColor() } : own ? { ...finish, color: pickWeighted(own).id } : finish };
+    return { kind: "item", def, finish: rides?.includes(def) ? { ...finish, color: bossRideColor() } : own ? { ...finish, color: pickWeighted(own).id } : finish };
   };
 };
 
