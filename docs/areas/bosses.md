@@ -1247,7 +1247,8 @@ below):
 - **Solo's party's battle is Boss alone's screen (Eric, Dec 17: the boss "should stay the same ... It's based on the screen size").** It
   took a raid's (the scoreboard column, `dk-party`'s fixed 2 and 1), so the boss, your pawn and the God King shrank with teammates. `aloneFrame`
   (game.ts) gives it Boss alone's column, board, moves and sizes at every size; the bots stand behind your pawn, half its size, in its box
-  (`dk-team`). Guard: `e2e/boss-party.spec.ts`, "Eric's rule (Dec 17)". Decision: [2026-12-17-solo-boss-size.md](../decisions/2026-12-17-solo-boss-size.md).
+  (`dk-team`). Each bot's pick shows as it's made, before yours (`livePicks`), and a reload keeps it (`KeptGame.planned`; Dec 30,
+  [2026-12-30-solo-party-picks-show.md](../decisions/2026-12-30-solo-party-picks-show.md)). Guard: `e2e/boss-party.spec.ts`, "Eric's rule (Dec 17)". Decision: [2026-12-17-solo-boss-size.md](../decisions/2026-12-17-solo-boss-size.md).
 - **One size (Nov 7).** Every boss, Babur too, the same screen px a sprite px at a window size: the board over 200, at most 3.4, no more
   than the widest and tallest boss (`SIDE_WIDEST`, `SIDE_TALLEST`) fit; your pawn and the God King half that, at most 1.7, filling 85% of
   their room. Babur leans to the board (`SIDE_FEEL.lean`), his pump in front of him over his edge (`PUMP_OVER`), in everyone's column.

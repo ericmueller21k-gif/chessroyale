@@ -1,6 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { SOLO_PARTY, botSkillForRating } from "@chessroyale/core";
-import { asAdmin, named, openSoloBoss, test } from "./helpers.ts";
+import { BOARD_SEL, asAdmin, named, openSoloBoss, test } from "./helpers.ts";
 
 /**
  * Solo's party (Eric, Dec 17: "solo mode always a local thing. You could invite 2 bots to play with you still, and you could choose how
@@ -95,6 +95,10 @@ test("solo's party's battle (Eric, Dec 17): on this device, the bots at their sl
   // (With teammates, each pawn on its color's disc; alone, none: dungeon-tokens.spec.ts, the Snowman's clock.)
   await expect(page.locator(".you-pawn .pt-disc")).toHaveCount(3);
   await expect(page.locator(".dk-kick")).toHaveCount(0);
+  // Before you've picked, each bot's pick shows as it's made: its check, and its arrow on the board (Eric, Oct 30; for these bots since Dec 30).
+  await expect(page.locator(".dk-mate-state.done")).toHaveCount(2, { timeout: 20_000 });
+  await expect(page.locator(`.board-row ${BOARD_SEL.arrowLine}`)).toHaveCount(2);
+  expect(await page.evaluate(() => (window as any).match.phase.kind)).toBe("play");
   // Your move: the turn is played and goes on.
   const { Chess } = await import("chess.js");
   const fen = await page.evaluate(() => (window as any).match.phase.board.fen as string);
