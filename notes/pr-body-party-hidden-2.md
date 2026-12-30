@@ -3,9 +3,10 @@
 From the Hidden Boss's party test. The Battle Tower's party floor and Boss Battle's party share the layout.
 
 **What changes for players**
-- **Kick:** on a small phone and a tablet, a party of four's Kick buttons were off the bottom of the screen, so nobody could be kicked. Kick now takes the "…"'s place over the teammate, at every size.
+- **Kick:** on a small phone and a tablet, a party of four's Kick buttons were off the bottom of the screen, so nobody could be kicked. Kick now takes the "…"'s place over the teammate (a small phone's Boss Battle party: the row under your pawn).
 - **"…" and check marks** are above the hats. They lay on them.
-- **A party of four's pawns:** your pawn, the God King and the three teammates are drawn 15% smaller together, so they fit beside the players box and stay clear of each other.
+- **A party of four on a computer:** the team's rows are taller and the Moves list is shorter to make room. The God King's words are in a narrower box over his head.
+- **Every figure keeps its size:** your pawn, the God King, the teammates and the boss are as they were at all 8 sizes. The table is in the decision note.
 - **A boss battle's result** with two or more real people says nothing of ranking. It said "fewer than 2 real players".
 - **After the Hidden Boss's fight** the one button is "Back to town". "Play again" went to the same place.
 
@@ -13,17 +14,14 @@ From the Hidden Boss's party test. The Battle Tower's party floor and Boss Battl
 
 **Changed checks (old → new):** none. Two new e2e tests, one in `boss-party.spec.ts`, which is a guard file: nothing already in it changed. `tower-party.spec.ts`: the Babur test's setup moved into a function, its checks as they were.
 
-**Tests:** both new tests go through all 8 key sizes; they fail on the app as it was and pass now. `boss-party` and `tower-party` pass on phone and computer; two tutorial tests failed when tests sharing one admin account ran side by side, and pass one at a time. The whole `packages/app/test` folder passes; typecheck clean.
-
-**For the review:** the boss keeps its size, so your pawn is 15% smaller beside it on a party of four's screen.
-
-**Merging:** conflicts with #1908 on one line of `Results.tsx`. Keep `!bossTogether(match)` and `!match.hiddenRoom`.
+**Tests:** both new tests go through all 8 key sizes and fail on the app as it was. The party of four's also holds your pawn's and the boss's heights to half a pixel, and the God King's words clear of the team and the chat. On the merge with main: every unit test folder (12,795 tests), the typecheck, both new tests and the Hidden Boss's four-player test pass. Before it: all of `boss-party` and `tower-party` on phone and computer, and `hidden-boss-room` on computer.
 
 **Not done**
-- The God King's words cover a small phone's two Kicks in Boss Battle while he talks, as before.
+- The God King's longest line (98 letters) reaches over the chat's bottom on a laptop and a desktop. On main it covers the teammates.
+- A line he is saying while a tablet is turned keeps its old place until it ends, over the chat. Main does the same (`speech-place.ts`).
 - "You were removed from the party." in the Hidden Boss's room, and places going by average loss.
 
-**Lane:** targeted. **Stills, before and after:** `stills/party-hidden-2`.
+**Lane:** targeted. **Stills at the 8 sizes:** `stills/party-hidden-2`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
