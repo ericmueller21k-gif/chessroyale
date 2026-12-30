@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 05:36Z.** **PR #1916: the Welcome Chest opens properly, last end card, locker walk without the second pawn** (`claude/gifts-1-chest` 06ee96f3b, targeted; looks checked by me on all sizes and frame by frame). **`fit-screens`**: one more fix before its PR (in a fitted window the board leaves up to 8 px beside its frame). A reload that hangs when a new version arrives in the page's first seconds: the fit reviewer checks it on main.
+
 - **Dec 30 05:26Z.** **`crowd-rank-words` reviewed: no blockers.** Rule kept on the true facts (a Random opening's first cut is after 10 turns: only 7 to 9 answered of 10 is new), the "missed more than half" text dropped, five translations shortened; merges main after #1909 -> PR full-e2e, no second review. **`fit-screens`** 4d4136efe (review's points in, main 96aa031d in): delta by session_01JuCWRrT5Jd5Jev352ZwQn9 -> PR full-e2e. **`admin-as-player`**: delta clean, the ladder's state moves to /api/me (admins only) in the push that merges main after #1910. **Firefox/Safari:** Resume and Back are only the test browser's faults; a missing town square is real on a Mac in Firefox 144 and 153 ESR, fine in 162.
 
 - **Dec 30 05:21Z.** **`claude/soundtrack-2`** 2660bbe48 ready (seeking no longer logs a false error; the zip still can): PR once #1914 is on main, body `notes/pr-body-soundtrack-2.md`; after it's live look at the Worker's error count. **`claude/party-hidden-2`**: full size wherever Kick fits, boss shrinks along where not. Party of four's own ratios: SMALL.md.
