@@ -7,6 +7,7 @@ import { GOOSE_SOUNDS } from "./goose-sounds.ts";
 import { NINJA_SOUNDS } from "./ninja-sounds.ts";
 import { REINA_SOUNDS } from "./reina-sounds.ts";
 import { SNOWMAN_SOUNDS } from "./snowman-sounds.ts";
+import { STARGAZER_SOUNDS } from "./stargazer-sounds.ts";
 import { STORM_WIZARD_SOUNDS } from "./storm-wizard-sounds.ts";
 import { SUMO_SOUNDS } from "./sumo-sounds.ts";
 import { T_REX_SOUNDS } from "./t-rex-sounds.ts";
@@ -25,6 +26,7 @@ const SOUNDS: Readonly<Record<Exclude<ChampionId, "god-king">, ChampionSounds>> 
   sumo: SUMO_SOUNDS,
   "t-rex": T_REX_SOUNDS,
   octopus: OCTOPUS_SOUNDS,
+  stargazer: STARGAZER_SOUNDS,
   "abominable-snowman": SNOWMAN_SOUNDS,
 };
 /** The worker's champions have their sounds. */
