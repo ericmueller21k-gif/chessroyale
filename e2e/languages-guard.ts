@@ -158,6 +158,9 @@ async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path,
     // in a row.
     // (Dec 19, main ffeb4d3c: the friends section came after the account's mark, so the mark waits for the friends list too. A page whose
     // account or friends list failed to load is missing sections, so it's never compared: that fails here, naming why.)
+    // (Dec 30: and the account itself first, on every screen. Past the splash's 4 s a page is drawn without it, and the chat column's "Turn on
+    // chat", a line of home's and most of Settings came with its answer, after three quiet reads.)
+    await expect(page.locator("html[data-account-in]"), `${lang} ${path} ${size.name}: the account answered`).toBeAttached({ timeout: 15_000 });
     if (settled) {
       await expect(page.locator(settled)).toBeAttached({ timeout: 15_000 });
       await expect(page.locator(settled), `${lang} ${path} ${size.name}: the account and friends list loaded`).toHaveAttribute("data-settled", "1");

@@ -112,6 +112,13 @@ onAccountChange(() => {
   askChampion();
 });
 askChampion();
+// (Tests: `data-account-in` on the page once your account is known, or accounts are off. What waits on it, as the chat column's "Turn on
+// chat", is drawn then, also when it comes after the splash gave up: e2e/languages-guard.ts, Dec 30.)
+{
+  const mark = () => document.documentElement.toggleAttribute("data-account-in", !accountUnknown());
+  onAccountChange(mark);
+  mark();
+}
 // A tester's ?bannerplus= (test-switches.ts): the banners' extra for the games on this device.
 setBannerPlusSource(bannerPlusAsked);
 // Browsers allow sound only after a tap. iPhones don't count every event as one (a pointerdown alone isn't
