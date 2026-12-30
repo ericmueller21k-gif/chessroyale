@@ -121,6 +121,9 @@ for (const [name, link, end, shape] of [["pops, a queen", "fakequeen", "pop", "q
     const box = (await page.locator('[data-bubble="bob"]').boundingBox())!;
     expect(box.y + box.height <= board.y + 2 || box.x + box.width <= board.x + 2, `beside him: ${JSON.stringify({ box, board })}`).toBe(true);
     expect(box.x).toBeGreaterThanOrEqual(0);
+    // (Clear of his honey meter on a phone: the queen's crown begins 15 of the frame's 64 pixels down.)
+    const meter = (await page.locator(".honey-meter").boundingBox())!;
+    if (box.x < meter.x + meter.width && box.x + box.width > meter.x) expect(box.y + (box.height * 15) / 64, "under his honey meter").toBeGreaterThanOrEqual(meter.y + meter.height);
     await watch(page);
     const frames = await watchFrames(page);
     // (One lands only where the rules leave it a safe square, so a landing can take a few turns.)
