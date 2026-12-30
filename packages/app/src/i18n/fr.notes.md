@@ -47,6 +47,7 @@ an adjective about the player stays in the masculine (`Connecté`, `invité`), a
 | pawn | pion | |
 | move | coup | |
 | capture (a take) | prise | |
+| pieces taken (beside a clock) | pièces prises | |
 | premove | précoup | |
 | pick (a player's chosen move) | choix | |
 | the crowd | la foule | |
@@ -83,7 +84,6 @@ in the fonts.
 | key, crate key | clé, clé de caisse | |
 | boss crate | caisse de boss | the crates' own names stay English |
 | odds | chances | |
-| Locker | Casier | |
 | inventory | inventaire | |
 | ride | monture | a rider with no boss = monture sans boss |
 | etching / to etch / blacksmith | gravure / graver / forgeron | one word for what he sells and what's on an item, Dec 30 |
@@ -221,4 +221,4 @@ passed for French at every key size. The queue still has no screen the guard ope
 Dec 24, every other screen: the five guard specs in French at every key size, and stills of a 50 v 50, a boss battle, Squads' votes, the
 Colosseum, Chess Town with a shop, and sign-in up to the birth date. What the guard still reports can't be fixed here: a word whose
 neighbor is shorter than the English one ("Or III", "7e", "Niv. 1/5"), "Game played" in the test scenes, the landing page's "Escouades"
-chip, "Épique" and the color names, and one or two pixels on "Ginger gagne", "Vous abandonnez" and the Locker's tabs.
+chip, "Épique" and the color names, and one or two pixels on "Ginger gagne", "Vous abandonnez" and the Inventory's tabs.

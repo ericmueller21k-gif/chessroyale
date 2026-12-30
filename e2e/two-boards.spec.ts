@@ -4,7 +4,7 @@
 // nothing scrolling. And in the token maze (Dec 22): the pair's match beside a normal minion's fight, and kept through a reload and a hidden tab.
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
-import { asAdmin, keepMazeRun, pickMove, test, tokenWalk } from "./helpers.ts";
+import { backStays, asAdmin, keepMazeRun, pickMove, test, tokenWalk } from "./helpers.ts";
 import sizes from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { LITTLE_REINDEER_LINES, LITTLE_SNOWMAN_LINES } from "../packages/app/src/dungeon/holiday/lines.ts";
 import "../packages/app/src/characters/champions-all.ts";
@@ -128,6 +128,7 @@ test.describe("the two-board match", () => {
     await asAdmin(page);
     await page.goto(TB);
     await bothYourMove(page);
+    await backStays(page);
     await nothingScrolls(page);
     await expect(page.locator(".tb-pane .boss-bar .boss-name strong")).toHaveText(["Ginger", "Grex"]);
 

@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { BATTLE_TOWER, TICKET_STACK, TIER_WORDS, TOWER_SHOP, floorBossCount, floorTickets, pausedLine } from "@chessroyale/core";
-import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes, pageAccountId, matchScreens } from "./helpers.ts";
+import { backStays, test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes, pageAccountId, matchScreens } from "./helpers.ts";
 import { expectDrawn } from "./pawn-drawn.ts";
 import { SEAL_BUY, SEAL_BUY_ITEM, SEAL_CLOSED, SEAL_HINT, SEAL_SELL, SEAL_SELL_ITEM, sealStart } from "../packages/app/src/town/seal-lines.ts";
 import { freezeLine } from "../packages/app/src/components/dice-lines.ts";
@@ -280,6 +280,7 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room (loaded as 
   // Into the elevator, the floor room: floor 1, one boss; the match.
   await floorThenMatch(page, 1, 1);
   await heartsAre(page.locator(".tw-match-lives").first(), 2);
+  await backStays(page);
   await submitMove(page, "h5f7");
   // The end screen (Nov 20): "Victory!", the floor in its line, the floor's boss facing your pawn, the rewards to their end (a skip
   // tap on the headline: a test floor earns no XP) and one button back: no next floor's line (Eric, Dec 10).

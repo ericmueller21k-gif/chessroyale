@@ -177,12 +177,72 @@ export function screenStep(url: string, under: FrontView): void {
   else history.pushState({ under }, "", url);
 }
 
+/**
+ * A queue's, a lobby's or a game's step, at `url` (its own address, or the one it began at): over the page it began from, never in that
+ * page's place, so Back always has a step to take and never leaves the site (Dec 30). A step with no page in it that isn't known to have
+ * one of ours under it (a link in a new tab): home goes under it. In place only on a step that was pushed: another game's, the town's, or
+ * its own that a reload drew a page on. `taken`: Back has just taken a step, so one is always pushed.
+ */
+export function gameStep(url = location.pathname + location.search, taken = false): void {
+  const s = stepState();
+  const here = location.pathname === url.split("?")[0];
+  // (A page at the game's own address: Boss Battle's, home's. Its step carries itself as `under` only once a reload has drawn it for the game.)
+  const own = !!s?.front && !!s.under && viewUrl(s.front)?.split("?")[0] === location.pathname && viewId(s.front) !== viewId(s.under);
+  if (s && !s.front && (s.under || s.townStep || s.townGame)) {
+    const state = { under: s.under ?? { page: "home" } };
+    return taken ? history.pushState(state, "", url) : history.replaceState(state, "", url);
+  }
+  if (here && s?.front && s.under && !own && !taken) return history.replaceState({ under: s.under }, "", url);
+  const front = s?.front ?? { page: "home" };
+  // (Home under a link's address, a party's: its own, or a reload there after the game would open the link again.)
+  if (!s?.front || here || (front.page === "home" && location.pathname !== "/")) history.replaceState({ ...s, front }, "", viewUrl(front) ?? "/");
+  screenStep(url, front);
+}
+
+/**
+ * The one rule (Dec 30): while a queue, a lobby or a game is on screen, the step on top is its own, with home or its page under it.
+ * App.tsx asks after every drawing, however the game came: a way in that forgets `gameStep` can't leave Back a way off the site. (A
+ * window's own step, over the game or going, is let be: its pop asks again.)
+ */
+export function holdStep(): void {
+  const s = stepState();
+  if (s?.pageLayer || (s && !s.front && (s.under || s.townStep || s.townGame))) return;
+  gameStep();
+}
+
+/** How deep in the tab's history the step on screen is. */
+let depth = 0;
+
+/**
+ * Every step the app writes carries how deep it is (`n`), so a popstate can tell Forward from Back (`stepTaken`): the browser doesn't
+ * say. Once, before the app draws (main.tsx).
+ */
+export function countSteps(): void {
+  const [push, put] = [history.pushState.bind(history), history.replaceState.bind(history)];
+  depth = Number(stepState()?.n ?? 0);
+  history.pushState = (state: object | null, title: string, url?: string | URL | null) => push({ ...state, n: ++depth }, title, url);
+  history.replaceState = (state: object | null, title: string, url?: string | URL | null) => put({ ...state, n: depth }, title, url);
+  // (The step the page opened on too: Forward from it is told by its number.)
+  history.replaceState(history.state, "");
+}
+
+/**
+ * Forward onto a step whose screen is gone (a queue left, a game that's over, a closed window), or the page already on screen: the page on
+ * screen takes it, and nothing moves. (Going back from it landed on that same page, which was passed over in turn, off the site. Dec 30.)
+ */
+export function takeStep(v: FrontView): void {
+  history.replaceState({ front: v, under: stepState()?.under ?? v }, "", viewUrl(v) ?? location.href);
+}
+
 /** A Back on its way (the step taken, its popstate not here yet): a second tap waits, so a double tap never goes back twice. */
 let backing = false;
 
-/** App.tsx's popstate, first thing: the step a page's Back asked for has been taken. */
-export function stepTaken(): void {
+/** App.tsx's popstate, first thing: the step a page's Back asked for has been taken. True: it was Forward, not Back (`countSteps`). */
+export function stepTaken(): boolean {
   backing = false;
+  const was = depth;
+  depth = Number(stepState()?.n ?? depth);
+  return depth > was;
 }
 
 /**

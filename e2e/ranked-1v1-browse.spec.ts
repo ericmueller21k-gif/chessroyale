@@ -275,8 +275,8 @@ test("the bar fits (320, 360, 390 px; 1280 on a computer), and at Expanding sear
   await bar.locator(".dq-go").click();
   await expect(a.locator(".dv-st-finding")).toHaveText("Expanding the search…");
   // The stage's Locker (Dec 17): your things, the search going on, the bar there to come back.
-  await a.locator(".dv-search").getByRole("button", { name: /^Locker/ }).click();
-  await expect(a.getByRole("tab", { name: "Locker" })).toHaveAttribute("aria-selected", "true");
+  await a.locator(".dv-search").getByRole("button", { name: /^Inventory/ }).click();
+  await expect(a.getByRole("tab", { name: "Inventory" })).toHaveAttribute("aria-selected", "true");
   await expect(bar.locator(".dq-text")).toHaveText("Expanding search");
   await bar.getByRole("button", { name: "Cancel" }).click();
 });

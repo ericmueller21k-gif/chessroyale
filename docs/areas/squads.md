@@ -309,7 +309,7 @@ plays, ties). The calls are in `DECISIONS.md`, "Squads, phase 2".
   WebSockets (`squads-do.ts`).
 - **The queue.** `POST /api/squads/play` (one player) asks the Squads matchmaker (`squads-default`: the same Matchmaker
   object and queue as Crowd, so batches, admission and "busy, you're in line" work the same). Each ticket is a group,
-  `{ size, pass }`. A lobby takes a group only if every party in it still fits the squads whole (`partiesFit`: the
+  `{ size, pass }` (a party's with its members' `accounts`: its seats are for them, `party-seats.ts seatIsFor`). A lobby takes a group only if every party in it still fits the squads whole (`partiesFit`: the
   rules' own `formSquads` packing); otherwise the next lobby. Solo players are parties of one. One seat per account: a
   second connect takes over that seat; a seat token from another account is refused (`SQUADS_OTHER_ACCOUNT`). One held seat per
   account too (Dec 17): a solo player's ticket carries its account, and one whose account already holds a seat in the filling lobby, or

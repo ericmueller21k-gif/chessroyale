@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { OnTop } from "../back-steps.ts";
 import { createPortal, memo } from "preact/compat";
 import { aloneFrame, bossAlone, cutLabel, roundLive, scoreDp, towerView, type BossView, type GameView } from "../game.ts";
 import { crossedOut } from "./Folio.tsx";
@@ -360,6 +361,7 @@ function PanelSheet({ match, tab, tabs, hushLast }: { match: GameView; tab: Pane
   const view = tab === "players" ? towerView(match) : null;
   return (
     <div class="bp-sheet-back" onClick={close}>
+      <OnTop game close={close} />
       <div class="bp-sheet" ref={sheet} role="dialog" aria-modal="true" aria-label={tab === "players" ? t("match.leaderboard") : t("match.moves")} onClick={(e) => e.stopPropagation()}>
         <div class="bp-sheet-head">
           {tabs.length > 1 ? (

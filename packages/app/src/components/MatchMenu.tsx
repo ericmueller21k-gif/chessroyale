@@ -296,9 +296,10 @@ export interface OwnAnimations {
  * The control at the right end of a match screen's top line: a gear, opening the list in the middle of the screen. `exit`
  * null: nothing to leave right now. `crowd`: the match is a crowd match (Crowd, a raid), which adds the Motion trail row
  * (Animations is in every mode). `extra`: a screen's own rows, after Animations.
+ * `exitRow` false: the screen has its own way to leave (Focus mode's flag), whose confirm still shows here.
  * `animations`: a screen's own Animations setting, shown in that row in place of Settings → Board's (the Colosseum's).
  */
-export function MatchMenu({ exit, crowd = false, extra, animations }: { exit: MatchExit | null; crowd?: boolean; extra?: ComponentChildren; animations?: OwnAnimations }) {
+export function MatchMenu({ exit, exitRow = true, crowd = false, extra, animations }: { exit: MatchExit | null; exitRow?: boolean; crowd?: boolean; extra?: ComponentChildren; animations?: OwnAnimations }) {
   const [open, setOpen] = useOpen();
   // (Nothing to leave any more, the sheet asking about it goes; Escape closes it.)
   useEffect(() => {
@@ -322,6 +323,7 @@ export function MatchMenu({ exit, crowd = false, extra, animations }: { exit: Ma
       {open && (
         // (The layer over the match: a tap on it, outside the list or the confirm, closes it. Blurred and faded.)
         <div class="mm-scrim" onClick={() => setOpen(null)}>
+          <OnTop game close={() => setOpen(null)} />
           {open === "menu" ? (
             <div class="mm-panel" role="dialog" aria-label={t("match.options")} onClick={(e) => e.stopPropagation()}>
               <div class="mm-head">
@@ -336,7 +338,7 @@ export function MatchMenu({ exit, crowd = false, extra, animations }: { exit: Ma
                 <AnimationRows crowd={crowd} own={animations} />
                 <ThemeRow />
                 {extra}
-                {exit && <ListRow className="mm-exit" label={rowLabel(exit)} onClick={() => setOpen("confirm")} />}
+                {exit && exitRow && <ListRow className="mm-exit" label={rowLabel(exit)} onClick={() => setOpen("confirm")} />}
                 <ListRow label={t("match.reportBug")} className={reportLocked() ? "guest-locked" : undefined} onClick={() => (reportLocked() ? openSignUp() : setOpen("report"))} />
               </div>
             </div>

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState } from "preact/hooks";
+import { BackStep } from "../back-steps.ts";
 import { BOOST_CRATE_NAME, COIN_BOOST } from "@chessroyale/core";
 import { openBoostCrate } from "../account.ts";
 import { num, t } from "../i18n/index.ts";
@@ -59,6 +60,7 @@ export function BoostCrateDialog({ held, minutes, onClose }: { held: number; min
   };
   return (
     <div class="locker-dialog-back" onClick={onClose}>
+      <BackStep onClose={onClose} />
       <div class="ff-window locker-dialog boost-dialog" role="dialog" aria-modal="true" aria-labelledby="boost-dialog-title" data-testid="boost-dialog" onClick={(e) => e.stopPropagation()}>
         <span class="locker-dialog-art">
           <CoinBoostCrateArt />

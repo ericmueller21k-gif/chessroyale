@@ -16,7 +16,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { RANKED_1V1, emblemId } from "../packages/core/src/index.ts";
 import { RANK_SET } from "../packages/app/src/characters/rank-set.ts";
 import { renderFrame, type Character } from "../packages/app/src/characters/sprite.ts";
-import { png } from "./bake-sidekicks.ts";
+import { png } from "./png.ts";
 
 const OUT = "packages/app/src/emblems/rank-emblems.ts";
 const PNG = "packages/app/src/emblems/rank-emblems.png";

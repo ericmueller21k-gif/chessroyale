@@ -111,6 +111,12 @@
     gap: 16px;
   }
 }
+/* (A short window's rows, as the front door's: 40 px, so the menu's twelve are whole down to 650 px high. Dec 30.) */
+@media (min-width: 1024px) and (min-height: 600px) and (max-height: 750px) and (hover: hover) and (pointer: fine) {
+  .gm-frame .fd-menu-item {
+    min-height: 40px;
+  }
+}
 
 /* The chat beside the board (Nov 25, round 2): its emoji stay in one row, each as wide as the row allows up to its 34 px, so the column can
    narrow to its least (280 px) for the side menu's labels without the emoji taking a second row out of the messages (8 of them at 280 px:
@@ -268,8 +274,8 @@
   .screen.game:has(> .boss-dock) > .boss-bar {
     max-width: round(down, min(100% - 2 * max(0px, var(--bs-need)), var(--bd-h)), var(--bd-step));
   }
-  /* (1 v 1's computer frame: its board, its strips and the panel beside it, which DuelWide lays out from the board's box.) */
-  .screen.game.duel-screen.dv-frame {
+  /* (1 v 1's computer frame: its board, its strips and the panel beside it, which DuelWide lays out from the board's box; and a watched game's.) */
+  .screen.game.duel-screen:is(.dv-frame, .dv-watch) {
     --dv-w: round(down, min(100%, var(--bd-h)), var(--bd-step));
   }
   .screen.game:has(.board-row > .eval-bar) > .boss-dock,
@@ -283,12 +289,12 @@
    whole number of layout units (1/64 px), so 1/64 px more keeps the box from snapping just under a step, which would draw the board a step
    smaller: the board's size is unchanged.) */
 @media (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine) and (resolution: 1.25dppx) {
-  .screen.game.duel-screen.dv-frame {
+  .screen.game.duel-screen:is(.dv-frame, .dv-watch) {
     --dv-w: calc(round(down, min(100%, var(--bd-h)), 6.4px) + 1px / 64);
   }
 }
 @media (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine) and (resolution: 1.5dppx) {
-  .screen.game.duel-screen.dv-frame {
+  .screen.game.duel-screen:is(.dv-frame, .dv-watch) {
     --dv-w: calc(round(down, min(100%, var(--bd-h)), 8px / 1.5) + 1px / 64);
   }
 }
@@ -306,8 +312,8 @@
   :where(.in-fit) .screen.game:has(> .boss-dock) > .boss-bar {
     max-width: round(down, min(100% - 2 * max(0px, var(--bs-need)), var(--bd-h)), 8px);
   }
-  /* (1 v 1's computer frame: its board, its strips and the panel beside it, which DuelWide lays out from the board's box.) */
-  :where(.in-fit) .screen.game.duel-screen.dv-frame {
+  /* (1 v 1's computer frame, and a watched game's: as above.) */
+  :where(.in-fit) .screen.game.duel-screen:is(.dv-frame, .dv-watch) {
     --dv-w: round(down, min(100%, var(--bd-h)), 8px);
   }
   :where(.in-fit) .screen.game:has(.board-row > .eval-bar) > .boss-dock,

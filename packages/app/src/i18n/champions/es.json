@@ -43,7 +43,7 @@
   "champions.capsuleInside": "Contiene un campeón al azar en un color al azar.",
   "champions.capsuleNever": "El campeón es tuyo para usarlo, pero nunca podrás intercambiarlo.",
   "champions.capsuleNoOpening": "Revisa tu conexión, recarga la página y vuelve a intentarlo. Tu cápsula sigue cerrada.",
-  "champions.capsuleReload": "Tu campeón está en tu armario. Recarga para verlo.",
+  "champions.capsuleReload": "Tu campeón está en tu inventario. Recarga para verlo.",
   "champions.capsuleProgress": "Progreso de la Welcome Champion Capsule",
   "champions.level": "Nivel {level}/{goal}",
   "champions.locked": "Llega al nivel {level} para abrirla"

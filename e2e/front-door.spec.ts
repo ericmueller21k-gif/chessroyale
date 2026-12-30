@@ -1,5 +1,5 @@
-import { expect } from "@playwright/test";
-import { asAdmin, asSignedIn, bossAloneFromHome, giveItems, named, openBossRaid, switchesOff, test, openPlayWithFriends, pickMode, leaveQueue } from "./helpers.ts";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { backStays, historyGo, createLobbyFromHome, asAdmin, asSignedIn, bossAloneFromHome, giveItems, named, openBossRaid, switchesOff, test, openPlayWithFriends, pickMode, leaveQueue } from "./helpers.ts";
 
 const live = (p: import("@playwright/test").Page) => p.evaluate(() => fetch("/api/live").then((r) => r.json()));
 
@@ -341,7 +341,7 @@ test("Back closes a window, and the page under it stays as you left it (Dec 30):
     const at = path();
     await open();
     await expect(windows, what).toHaveCount(1);
-    await page.goBack();
+    await historyGo(page, -1);
     await expect(windows, `${what}, closed by Back`).toHaveCount(0);
     expect(path(), what).toBe(at);
   };
@@ -359,24 +359,24 @@ test("Back closes a window, and the page under it stays as you left it (Dec 30):
   await closes("a price's pop-up", () => page.locator(".shop-price").first().click());
   await tab("Crates").click();
   await closes("the gambling warning", () => page.getByRole("button", { name: "Gambling warning" }).click());
-  await tab("Locker").click();
+  await tab("Inventory").click();
   await closes("an item's preview", () => page.getByRole("button", { name: "Preview Beanie" }).click());
-  await expect(tab("Locker")).toHaveAttribute("aria-selected", "true");
+  await expect(tab("Inventory")).toHaveAttribute("aria-selected", "true");
   await page.reload();
-  await expect(tab("Locker")).toHaveAttribute("aria-selected", "true");
+  await expect(tab("Inventory")).toHaveAttribute("aria-selected", "true");
   if (!isMobile) {
     await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Settings", exact: true }).click();
     await expect(page).toHaveURL(/\/settings/);
     await page.goBack();
-    await expect(tab("Locker")).toHaveAttribute("aria-selected", "true");
+    await expect(tab("Inventory")).toHaveAttribute("aria-selected", "true");
   }
   // (One Back from the shop is home: no window left a step behind.)
-  await page.goBack();
+  await historyGo(page, -1);
   await expect(play).toBeVisible();
 
   await page.locator(".fd-hero").getByRole("button", { name: "View profile", exact: true }).click();
   await closes("your name and icon", () => page.getByRole("button", { name: "Edit name & icon" }).click());
-  await page.goBack();
+  await historyGo(page, -1);
   await expect(play).toBeVisible();
 
   // A reload with a crate's page open is the Crates tab, and one Back from it is home (it took two).
@@ -386,7 +386,7 @@ test("Back closes a window, and the page under it stays as you left it (Dec 30):
   await expect(page.locator(".crate-page")).toBeVisible();
   await page.reload();
   await expect(tab("Crates")).toHaveAttribute("aria-selected", "true");
-  await page.evaluate(() => history.back());
+  await historyGo(page, -1);
   await expect(play).toBeVisible();
   // Auto chess's first page: the browser's Back is home.
   await page.getByRole("main").getByRole("button", { name: /^Auto chess/ }).click();
@@ -401,7 +401,7 @@ test("Back closes a window, and the page under it stays as you left it (Dec 30):
     await expect(bot).toBeVisible();
     expect(path()).toBe("/autochess");
   }
-  await page.evaluate(() => history.back());
+  await historyGo(page, -1);
   await expect(play).toBeVisible();
   // A link that opens a window opens it once.
   await page.goto("/?nolanding&events=open");
@@ -411,10 +411,295 @@ test("Back closes a window, and the page under it stays as you left it (Dec 30):
   await expect(windows).toHaveCount(0);
 });
 
+test("Back in a queue begun on the site's first page is home with the search on, a lobby stays however often it's pressed, and a battle keeps its address and closes its gear first (Dec 30)", async ({ page }) => {
+  const path = () => page.evaluate(() => location.pathname);
+  const back = () => historyGo(page, -1);
+  const play = page.getByRole("button", { name: "PLAY", exact: true });
+  // (A queue of its own: the other project's run is searching too.)
+  await page.goto(`/?nolanding&debug&pool=back-${test.info().project.name}-${test.info().repeatEachIndex}`);
+  await expect(play).toBeVisible();
+  // A 1 v 1 queue: Back is home, the search going on (it left the site).
+  await pickMode(page, "1 v 1");
+  await play.click();
+  await expect(page.locator(".dv-search")).toBeVisible();
+  await back();
+  await expect(page.locator(".fd-search-title")).toHaveText("Searching · 1 v 1");
+  expect(await path()).toBe("/");
+  await page.locator(".fd-search-acts").getByRole("button", { name: /^Cancel/ }).click();
+  await page.locator(".fd-search-acts").getByRole("button", { name: /^Yes/ }).click();
+  await expect(play).toBeEnabled();
+  // A solo battle: Back stays and keeps its address; with the gear open, it closes the gear.
+  await page.goto("/?nolanding&debug&boss=gingerbread");
+  await bossAloneFromHome(page);
+  await expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind), { timeout: 60_000 }).toBe("play");
+  const battle = await path();
+  await page.getByRole("button", { name: "Match options" }).click();
+  const gear = page.getByRole("dialog", { name: "Match options" });
+  await expect(gear).toBeVisible();
+  for (let i = 0; i < 2; i++) {
+    await back();
+    await expect(gear).toHaveCount(0);
+    expect(await page.evaluate(() => (window as any).match?.phase?.kind)).toBe("play");
+    expect(await path()).toBe(battle);
+  }
+  await page.getByRole("button", { name: "Match options" }).click();
+  await gear.getByRole("button", { name: /^(Resign|Leave the match)$/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: /^(Resign|Leave)$/ }).click();
+  await expect(gear).toHaveCount(0);
+  // Over: Back leaves its end page for Boss Battle, where it began, and the next one is home.
+  await expect(page.getByRole("heading", { name: "You resigned" })).toBeVisible({ timeout: 30_000 });
+  await back();
+  await expect(page.getByRole("heading", { name: "Boss Battle", exact: true })).toBeVisible();
+  expect(await path()).toBe("/boss");
+  await back();
+  await expect(play).toBeVisible();
+  expect(await path()).toBe("/");
+  // A lobby: Back twice, and it's still there. (Last: a load comes back to it.)
+  await page.goto("/?nolanding");
+  await openPlayWithFriends(page);
+  await page.getByRole("button", { name: "Get friend code" }).click();
+  await expect.poll(path).toMatch(/^\/lobby\/[A-Z2-9]{5}$/);
+  const lobby = await path();
+  for (let i = 0; i < 2; i++) {
+    await back();
+    await expect(page.locator(".screen.lobby")).toBeVisible();
+    expect(await path()).toBe(lobby);
+  }
+});
+
+test("a 1 v 1 opened by its link, nothing before it: Back stays in the game, and from its end page it's home; one found from the shop ends on the shop (Dec 30)", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const path = (p: Page) => p.evaluate(() => location.pathname);
+  const back = (p: Page) => historyGo(p, -1);
+  const pool = `link-${test.info().project.name}-${test.info().repeatEachIndex}-${test.info().retry}`;
+  const [a, b] = await Promise.all([0, 1].map(async () => (await browser.newContext({ ...test.info().project.use })).newPage()));
+  // (Ann from the link. Bo's search began at home, and the shop was open as the game was found.)
+  await b!.goto(`/?nolanding&debug&pool=${pool}`);
+  await pickMode(b!, "1 v 1");
+  await b!.getByRole("button", { name: "PLAY", exact: true }).click();
+  await expect(b!.locator(".dv-search")).toBeVisible();
+  await back(b!);
+  await b!.getByRole("button", { name: "Shop & crates" }).filter({ visible: true }).first().click();
+  await expect.poll(() => path(b!)).toBe("/shop");
+  await a!.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  const gear = (p: Page) => p.getByRole("button", { name: "Match options" });
+  for (const p of [a!, b!]) {
+    await expect(gear(p)).toBeVisible({ timeout: 40_000 });
+    const game = await path(p);
+    expect(game).toMatch(/^\/1v1\/\w+$/);
+    for (let i = 0; i < 2; i++) {
+      await back(p);
+      expect(await path(p)).toBe(game);
+      await expect(gear(p)).toBeVisible();
+    }
+  }
+  await gear(a!).click();
+  await a!.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^(Resign|Leave)/ }).click();
+  await a!.getByRole("alertdialog").getByRole("button", { name: /^(Resign|Leave)/ }).click();
+  for (const p of [a!, b!]) await expect(p.getByRole("button", { name: "Play again" })).toBeVisible({ timeout: 20_000 });
+  await back(a!);
+  await expect(a!.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  expect(await path(a!)).toBe("/");
+  await back(b!);
+  await expect.poll(() => path(b!)).toBe("/shop");
+  await expect(b!.getByRole("tab", { name: "Shop", exact: true })).toHaveAttribute("aria-selected", "true");
+});
+
+/** A page of another site, first in the tab: leaving ours is seen. */
+const otherSite = (p: Page) => p.goto("data:text/html,<h1>Another site</h1>");
+
+test("a running game reopened in a new tab, by the site's first page or its link: Back never leaves it (Dec 30)", async ({ browser }) => {
+  test.setTimeout(4 * 60_000);
+  const pool = `tab-${test.info().project.name}-${test.info().repeatEachIndex}-${test.info().retry}`;
+  const [ann, bo] = await Promise.all([0, 1].map(() => browser.newContext({ ...test.info().project.use })));
+  const [a, b] = [await ann!.newPage(), await bo!.newPage()];
+  const gear = (p: Page) => p.getByRole("button", { name: "Match options" }).filter({ visible: true }).first();
+  for (const p of [a, b]) await p.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  await expect(gear(a)).toBeVisible({ timeout: 40_000 });
+  const duel = new URL(a.url()).pathname;
+  // (Its page is kept a second into each phase: match-wait.tsx. The waiting page is then the first thing drawn, before any page of ours.)
+  await a.waitForTimeout(1500);
+  for (const at of ["/?nolanding&debug", duel]) {
+    const tab = await ann!.newPage();
+    await otherSite(tab);
+    await tab.goto(at);
+    await expect(gear(tab)).toBeVisible({ timeout: 40_000 });
+    expect(new URL(tab.url()).pathname).toBe(duel);
+    await backStays(tab);
+    await tab.close();
+  }
+  // 50 v 50.
+  await b.goto("/?nolanding&debug&pace=quick&mode=crowd&format=team&clock=60&afk=0");
+  await gear(b).click({ timeout: 40_000 });
+  await b.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^(Resign|Leave)/ }).click();
+  await b.getByRole("alertdialog").getByRole("button", { name: /^(Resign|Leave)/ }).click();
+  await b.getByRole("button", { name: "Home", exact: true }).filter({ visible: true }).last().click();
+  await createLobbyFromHome(b);
+  await b.getByRole("button", { name: /Start with 1 player/ }).click();
+  await expect.poll(() => b.evaluate(() => (window as any).match?.phase?.kind), { timeout: 90_000 }).toMatch(/^(play|watching)$/);
+  await b.waitForTimeout(1500);
+  const tab = await bo!.newPage();
+  await otherSite(tab);
+  await tab.goto(b.url());
+  await expect(gear(tab)).toBeVisible({ timeout: 40_000 });
+  await backStays(tab);
+});
+
+test("a 50 v 50 party on a computer, the shop from its side menu: Back is the party again, and the next stays (Dec 30)", async ({ page }) => {
+  test.skip(test.info().project.name === "phone", "a phone has no side menu");
+  await page.goto("/?nolanding");
+  await asSignedIn(page, "party-back");
+  await otherSite(page);
+  await page.goto("/?nolanding");
+  await pickMode(page, "50 v 50");
+  await page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Party/ }).click();
+  await page.getByRole("button", { name: "PLAY", exact: true }).click();
+  const find = page.getByRole("button", { name: "Find match" });
+  await expect(find).toBeVisible();
+  await page.getByRole("button", { name: "Shop & crates", exact: true }).first().click();
+  await expect.poll(() => page.evaluate(() => location.pathname)).toBe("/shop");
+  for (let i = 0; i < 3; i++) {
+    await historyGo(page, -1);
+    await expect(find).toBeVisible();
+    expect(await page.evaluate(() => location.pathname)).toBe("/");
+  }
+});
+
+test("Forward onto a screen that's gone moves nothing: a window closed, a queue left, a battle over (Dec 30)", async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  const path = () => page.evaluate(() => location.pathname);
+  const play = page.getByRole("button", { name: "PLAY", exact: true });
+  await otherSite(page);
+  await page.goto(`/?nolanding&debug&boss=gingerbread&pool=fwd-${test.info().project.name}-${test.info().repeatEachIndex}`);
+  await expect(play).toBeVisible();
+  const quests = page.getByRole("dialog", { name: "Daily Quests" });
+  await page.getByRole("button", { name: /Quests/ }).filter({ visible: true }).first().click();
+  await expect(quests).toBeVisible();
+  await historyGo(page, -1);
+  await expect(quests).toHaveCount(0);
+  await historyGo(page, 1);
+  await expect(play).toBeVisible();
+  // A page is still a page: Forward opens it again.
+  await page.getByRole("button", { name: "Settings", exact: true }).filter({ visible: true }).first().click();
+  await expect.poll(path).toBe("/settings");
+  await historyGo(page, -1);
+  await expect(play).toBeVisible();
+  await historyGo(page, 1);
+  await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
+  await historyGo(page, -1);
+  // A 1 v 1 queue: home, the search still on.
+  await pickMode(page, "1 v 1");
+  await play.click();
+  await expect(page.locator(".dv-search")).toBeVisible();
+  await historyGo(page, -1);
+  await historyGo(page, 1);
+  await expect(page.locator(".fd-search-title")).toHaveText("Searching · 1 v 1");
+  expect(await path()).toBe("/");
+  await page.locator(".fd-search-acts").getByRole("button", { name: /^Cancel/ }).click();
+  await page.locator(".fd-search-acts").getByRole("button", { name: /^Yes/ }).click();
+  await expect(play).toBeEnabled();
+  // A battle, over.
+  await bossAloneFromHome(page);
+  await expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind), { timeout: 60_000 }).toBe("play");
+  await page.getByRole("button", { name: "Match options" }).click();
+  await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^(Resign|Leave the match)$/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: /^(Resign|Leave)$/ }).click();
+  const end = page.getByRole("heading", { name: "You resigned" });
+  await expect(end).toBeVisible({ timeout: 30_000 });
+  // (A window over its end page, closed: Forward leaves the page as it is. A phone's: a computer's end page has no gear.)
+  if (test.info().project.name === "phone") {
+    await page.getByRole("button", { name: "Match options" }).click();
+    await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: "Report a bug" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Report", exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: "We'd love your feedback" });
+    await expect(sheet).toBeVisible();
+    await historyGo(page, -1);
+    await expect(sheet).toHaveCount(0);
+    await historyGo(page, 1);
+    await expect(end).toBeVisible();
+  }
+  const boss = page.getByRole("heading", { name: "Boss Battle", exact: true });
+  await historyGo(page, -1);
+  await expect(boss).toBeVisible();
+  await historyGo(page, 1);
+  await expect(boss).toBeVisible();
+  expect(await path()).toBe("/boss");
+  await historyGo(page, -1);
+  await expect(play).toBeVisible();
+});
+
+test("Forward after a window closed on Auto chess's first page, or in Chess Town, stays there and asks nothing (Dec 30)", async ({ page }) => {
+  test.setTimeout(2 * 60_000);
+  await page.goto("/?nolanding");
+  await asSignedIn(page, "forward");
+  await page.goto("/?nolanding");
+  const windows = page.locator('[role="dialog"], [role="alertdialog"]').filter({ visible: true });
+  const stays = async (open: string, there: Locator, at: string) => {
+    await page.getByRole("button", { name: open, exact: true }).filter({ visible: true }).first().click();
+    await expect(windows.first()).toBeVisible();
+    await historyGo(page, -1);
+    await expect(windows).toHaveCount(0);
+    await historyGo(page, 1);
+    await expect(there).toBeVisible();
+    await expect(windows).toHaveCount(0);
+    expect(await page.evaluate(() => location.pathname)).toBe(at);
+  };
+  await page.getByRole("main").getByRole("button", { name: /^Auto chess/ }).click();
+  await stays("Invite a friend", page.getByRole("button", { name: "Play a bot" }), "/autochess");
+  await page.goto("/town");
+  const town = page.locator('[data-ready="1"]').first();
+  await expect(town).toBeVisible({ timeout: 60_000 });
+  await stays("Play with friends", town, "/town");
+});
+
+test("a 50 v 50 lobby on a computer, the queue not kept: Forward after its chat settings closed never leaves the queue (Dec 30)", async ({ page }) => {
+  test.skip(test.info().project.name === "phone", "a phone's lobby chat has no settings");
+  await otherSite(page);
+  await page.goto(`/?nolanding&debug&pool=fwdq-${test.info().project.name}-${test.info().repeatEachIndex}`);
+  await pickMode(page, "50 v 50");
+  await page.getByRole("button", { name: "PLAY", exact: true }).click();
+  const exit = page.getByRole("button", { name: "Exit", exact: true });
+  await expect(exit).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("checkbox", { name: "Keep me in the queue" }).uncheck();
+  const at = new URL(page.url()).pathname;
+  await page.getByRole("button", { name: "Chat settings" }).filter({ visible: true }).first().click();
+  const settings = page.getByRole("switch", { name: /Chat/ }).filter({ visible: true });
+  await expect(settings.first()).toBeVisible();
+  await historyGo(page, -1);
+  await expect(settings).toHaveCount(0);
+  await historyGo(page, 1);
+  await expect(exit).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe(at);
+});
+
+test("a 50 v 50 lobby that has filled: Back does nothing, and the match begins (Dec 30)", async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  await otherSite(page);
+  await page.goto(`/?nolanding&debug&pace=quick&pool=full-${test.info().project.name}-${test.info().repeatEachIndex}`);
+  await pickMode(page, "50 v 50");
+  await page.getByRole("button", { name: "PLAY", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Exit", exact: true })).toBeVisible({ timeout: 20_000 });
+  // ("Keep me in the queue" off, where Back leaves the queue. The filled lobby lasts a moment, so Back is pressed from inside the page.)
+  await page.getByRole("checkbox", { name: "Keep me in the queue" }).uncheck();
+  const pressed = await page.evaluate(
+    () =>
+      new Promise<string>((ok) => {
+        const tick = () => {
+          const m = (window as any).match;
+          if (!m || m.phase.kind !== "lobby" || !m.filledAt) return void requestAnimationFrame(tick);
+          // (A frame for the screen to know it.)
+          requestAnimationFrame(() => requestAnimationFrame(() => (history.back(), setTimeout(() => ok(location.pathname), 300))));
+        };
+        tick();
+      }),
+  );
+  expect(pressed).toMatch(/^\/lobby\//);
+  await expect(page.getByRole("button", { name: "Match options" }).filter({ visible: true }).first()).toBeVisible({ timeout: 40_000 });
+});
+
 test("Back in a lobby, in an Auto chess game or in the Colosseum moves nothing, its address included: a reload comes back to it (Dec 24, the tapper); from Auto chess's first page it's the page before (Dec 30)", async ({ page, isMobile }) => {
   const path = () => page.evaluate(() => location.pathname);
-  // (Not `goBack`, which waits for an address the app has already put back.)
-  const back = () => page.evaluate(() => new Promise((ok) => (addEventListener("popstate", () => setTimeout(ok, 50), { once: true }), history.back())));
+  const back = () => historyGo(page, -1);
   await page.goto("/?nolanding");
   await asSignedIn(page, "address");
   await page.goto("/?nolanding");
@@ -475,4 +760,14 @@ test("a profile opened from the match's leaderboard: Escape is the profile's, an
   await expect(board).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(board).toHaveCount(0);
+  // The back gesture the same (Dec 30: it closed the leaderboard behind the profile, and the profile stayed).
+  await page.getByRole("button", { name: "Show the leaderboard" }).first().click();
+  await board.locator(".player-name").first().click();
+  await expect(profile).toBeVisible();
+  await historyGo(page, -1);
+  await expect(profile).toHaveCount(0);
+  await expect(board).toBeVisible();
+  await historyGo(page, -1);
+  await expect(board).toHaveCount(0);
+  expect(await page.evaluate(() => (window as any).match?.phase.kind)).toBe("play");
 });

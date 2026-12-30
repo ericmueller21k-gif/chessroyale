@@ -350,7 +350,14 @@ test("an admin and two bots climb floor 1 (Eric, Nov 28: \"can I already queue u
   // (Each silly champion's subtitles fit on a party's floor, at every size: e2e/silly-fit.spec.ts, the other battles.)
   await expect.poll(() => phase(eric.page), { timeout: 120_000 }).toBe("play");
   await sillyFits(eric.page, SILLY[0]!, "a tower party");
+  // (Its end page names a crate the floor paid, where the ticket piles were: the server's word stood in, as only floors 25 and up pay one.)
+  await eric.page.route("**/api/tower/shop", async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, json: { ...(await res.json()), crate: { floor: 1, id: "winter-1" } } });
+  });
   await winFloor([eric.page], eric.page, 1);
+  await expect(eric.page.getByTestId("tower-crate")).toHaveText("+1 Winter Crate", { timeout: 60_000 });
+  await expect(eric.page.getByTestId("ticket-stack")).toHaveAttribute("data-tix", "done");
   // (The room wrote his copy alone: floor 2; a bot holds none.)
   await expect.poll(async () => (await climbs(eric.page, eric.id)).map((c) => `${c.kind}:${c.floor}:${c.fight === null}`), { timeout: 30_000 }).toEqual(["party:2:true"]);
   expect(JSON.parse((await climbs(eric.page, eric.id))[0]!.members!).uids).toEqual([eric.id]);
@@ -696,23 +703,39 @@ test("kicked from a party, and invited back after it (Dec 30: neither said a wor
   await expect(clerk.locator(".tw-seat:not(.free)")).toHaveCount(1);
 });
 
-test("away from a party's floor too long (Dec 30: you were back in the tower with no word): back in the tower, told why @phone-only", async ({ browser }) => {
-  test.setTimeout(180_000);
-  let gone: () => void = () => undefined;
-  const { page, start } = await atClerk(browser, "Ann Away", true, (p) =>
-    p.routeWebSocket(/\/api\/lobby\/[^/]+\/ws/, (ws) => {
-      const server = ws.connectToServer();
-      let off = false;
-      server.onMessage((m) => void (off || ws.send(m)));
-      gone = () => ((off = true), ws.send(JSON.stringify({ t: "error", message: "", left: { how: "away", result: null } })));
-    }),
-  );
-  await start("Start together");
-  await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
-  gone();
-  await expect(page.getByText(/^You were away from that match too long/)).toBeVisible({ timeout: 40_000 });
-  await expect(page).toHaveURL(/\/town/);
-});
+for (const [moves, asked, told] of [
+  [0, /Leaving is free before your 2nd move/, "You were away too long, so you left the floor."],
+  [2, /it costs a life/, "You were away too long, so you left the floor and lost a life."],
+] as const)
+  test(`a party's floor left after ${moves} moves (Dec 30: Resign said a loss at once, and away too long said nothing in the tower): Resign says what it costs, and so does the note back in the tower @phone-only`, async ({ browser }) => {
+    test.setTimeout(180_000);
+    let gone: () => void = () => undefined;
+    const { page, start } = await atClerk(browser, "Ann Away", true, (p) =>
+      p.routeWebSocket(/\/api\/lobby\/[^/]+\/ws/, (ws) => {
+        const server = ws.connectToServer();
+        let off = false;
+        server.onMessage((m) => void (off || ws.send(m)));
+        gone = () => ((off = true), server.send(JSON.stringify({ t: "resign" })), ws.send(JSON.stringify({ t: "error", message: "", left: { how: "away", result: null }, now: Date.now() })));
+      }),
+    );
+    await start("Start together");
+    await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
+    const played = () => page.evaluate(() => (window as any).match.boss?.crowdMoves ?? 0);
+    while ((await played()) < moves) {
+      const s = await page.evaluate(() => { const m = (window as any).match; return m.phase.kind === "play" ? { fen: m.phase.board.fen as string, at: m.boss?.crowdMoves ?? 0 } : null; });
+      if (s && / w /.test(s.fen)) await submitMove(page, pickMove(s.fen), s.fen);
+      await page.waitForTimeout(1000);
+    }
+    await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+    await page.getByRole("button", { name: "Match options" }).first().click();
+    await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: "Resign", exact: true }).click();
+    const ask = page.getByRole("alertdialog");
+    await expect(ask).toContainText(asked);
+    await ask.getByRole("button", { name: "Cancel" }).click();
+    gone();
+    await expect(page.getByText(told, { exact: true })).toBeVisible({ timeout: 40_000 });
+    await expect(page).toHaveURL(/\/town/);
+  });
 
 /** An admin on the tower clerk's card, with two bots in their party (`party`). */
 test("a party floor's room closed before you got in (Dec 30: you stood in its floor room for good, with no word): down to the lobby, told so, still in your party @phone-only", async ({ browser }) => {

@@ -27,7 +27,7 @@ export interface Scene {
 export const SCENES: readonly Scene[] = [
   { id: "home", name: "Home", path: "/?nolanding" },
   { id: "shop", name: "Shop", path: "/shop" },
-  { id: "locker", name: "Locker", path: "/shop", step: { page: "shop", tab: "locker" } },
+  { id: "locker", name: "Inventory", path: "/shop", step: { page: "shop", tab: "locker" } },
   { id: "champions", name: "Shop: the Champions tab", path: "/shop", step: { page: "shop", tab: "champions" } },
   { id: "boss-pick", name: "Boss Battle: pick a boss", path: "/boss" },
   { id: "profile", name: "Your profile", path: "/profile" },
@@ -46,6 +46,7 @@ export const SCENES: readonly Scene[] = [
   { id: "duel-versus", name: "1 v 1: the versus moment (&focus: in Focus mode)", view: "duelVersus" },
   { id: "duel-voting", name: "1 v 1: the vote open, both picks in (&focus: in Focus mode)", view: "duelVoting" },
   { id: "duel-play", name: "1 v 1: in play (&focus: in Focus mode)", view: "duelPlay" },
+  { id: "duel-mid", name: "1 v 1: 13 moves in, pieces taken (&focus: in Focus mode; &offer: their draw offer; &long: the longest names; &all: every piece taken; &none: none yet)", view: "duelMid" },
   { id: "duel-vote", name: "1 v 1: the vote's result", view: "duelVote" },
   { id: "duel-countdown", name: "1 v 1: the countdown", view: "duelCountdown" },
   { id: "duel-reconnecting", name: "1 v 1: your socket dropped, your move waiting (Reconnecting…)", view: "duelReconnecting" },

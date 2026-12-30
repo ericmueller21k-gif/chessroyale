@@ -1,4 +1,4 @@
-import type { ComponentChildren, VNode } from "preact";
+import type { ComponentChildren, ComponentProps, VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { DUEL_ZONES, voteZoneCentre, type DuelZone, type RankView } from "@chessroyale/core";
 import { other, type Color } from "@chessroyale/chess/duel";
@@ -14,8 +14,11 @@ import { useMedia } from "../hooks.ts";
 import { t } from "../i18n/index.ts";
 import { yourRankShown } from "../ranked.ts";
 import { useHoldQuiet } from "../scoresheets/focus.ts";
-import { DuelGone, DuelPlay, StripRow, VersusLine, resultReason, stageHead, useSession, versusLabel } from "./duel-game.tsx";
+import { DuelGone, DuelPlay, StripRow, VersusLine, resultReason, stageHead, useSession, versusLabel, type BareMoves } from "./duel-game.tsx";
+import { DuelFlag, DuelMoves } from "./DuelMoves.tsx";
 import "./duel-focus.css";
+
+const BARE = { moves: (m: BareMoves) => <DuelMoves {...m} />, flag: (f: ComponentProps<typeof DuelFlag>) => <DuelFlag {...f} /> };
 
 /**
  * A 1 v 1 in Focus mode (Eric, Dec 30; docs/areas/ranked.md, "Focus mode"): the board, the names, the ranks, the clocks and what a player
@@ -57,8 +60,7 @@ export function DuelFocus({ session, frame, gameFrame, onHome, onOver }: {
         strip={(s) => <StripRow {...s} />}
         vote={(v) => <Vote {...v} them={snap.players[other(v.you)].name} onPick={(z) => session.pick(z)} />}
         voteLine={t("duel.tapToVote")}
-        // (The chat's room stays, empty, so the board, the strips and the buttons are where the normal screen has them.)
-        chat={session.chat?.enabled && <div class="dv-chat" aria-hidden="true" />}
+        bare={BARE}
         drawn={drawn}
         heldLine={over ? resultReason(snap.end!, snap.you, snap.players[other(snap.you)].name, snap.left, snap.outcome, !!snap.event) : undefined}
       />

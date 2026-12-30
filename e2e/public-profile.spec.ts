@@ -776,7 +776,7 @@ test("your own page: from your pawn, today's profile with View public profile at
   const view = page.getByRole("button", { name: "View public profile" });
   await expect(view).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit name & icon" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Open locker" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open inventory" })).toBeVisible();
   // (Right at the top: the first thing under the header, above the card.)
   const head = await box(page, ".fd-profile > .fd-page-head");
   const line = await box(page, ".fd-view-public");
@@ -795,7 +795,7 @@ test("your own page: from your pawn, today's profile with View public profile at
   // (Your level, as everyone's page shows it: Nov 9.)
   await expect(page.locator(".pp-level")).toHaveText(/^Level \d+$/);
   // Nothing from today's profile (your coins, edit, locker) leaks onto it.
-  await expect(page.locator(".pp")).not.toContainText(/coins|Edit name|locker/i);
+  await expect(page.locator(".pp")).not.toContainText(/coins|Edit name|inventory/i);
   // Back is to your profile.
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page.getByRole("button", { name: "Edit name & icon" })).toBeVisible();

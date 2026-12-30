@@ -297,6 +297,8 @@ export interface TicketsPaid {
 
 /** The seal's card as the server answers it (server tower-shop.ts TowerShopState). */
 export interface TowerShop {
+  /** The crate your last party floor paid you, and the floor (server tower.ts towerCrateWon); none when it paid none. */
+  crate?: { floor: number; id: string };
   tickets: number;
   held: Partial<Record<TowerItemId, number>>;
   roll: number;
@@ -589,6 +591,9 @@ export const floorAfter = (copy: Pick<TowerRun, "floor" | "lost"> | null | undef
   const on = !!copy && copy.floor > floor;
   return { on, cleared: on && !copy!.lost.includes(floor), again: !!copy && copy.floor === floor };
 };
+
+/** Whether that floor cost you a life (`lives`: those left as it began): with none left, not cleared, it ended the climb instead. */
+export const floorTookLife = (after: ReturnType<typeof floorAfter>, lives: number | undefined): boolean => !after.cleared && !after.again && livesOf(lives) > 0;
 
 /**
  * The floor's end, as the result screen shows it: the server's word on the run (`status` "open": climbing on, after a win or a life spent;

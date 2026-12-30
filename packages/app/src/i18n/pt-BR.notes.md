@@ -89,7 +89,7 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | standings | classificação | |
 | pairing | emparceiramento | |
 | ride | montaria | |
-| locker / inventory | armário / inventário | |
+| inventory | inventário | |
 | Forge Crate, Welcome Crate, Champion Capsule | unchanged | they're names, so they stay English, feminine: "uma Welcome Crate" |
 | Welcome Chest | Baú de Boas-vindas | |
 | Last Stand / Strike | Última Defesa / Golpe | |
@@ -120,7 +120,7 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | rider | cavaleiro | |
 | purity / shiny | pureza / reluzente | |
 | HunChess gold and black | ouro e preto HunChess | |
-| Head, Face, Ride, Outfit (the locker's tabs) | Cabeça, Rosto, Montaria, Roupa | |
+| Head, Face, Ride, Outfit (the Inventory's tabs) | Cabeça, Rosto, Montaria, Roupa | |
 | etching / to etch / blacksmith | gravura / gravar / ferreiro | one word for what he sells and what's on an item, Dec 30 |
 | starter item (welcome, tutorial) | item inicial | on the blacksmith's small tiles |
 | coin boost / crate bonus | boost de moedas / bônus de caixas | |
@@ -154,6 +154,7 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | Move meter / a boss's move | Barra de golpe / golpe | |
 | challenge (of a match) / Required | desafio / Principal | |
 | naughty / nice pawn | peão travesso / peão bonzinho | "levado" also means "taken" |
+| pieces taken (beside a clock) | peças capturadas | |
 | town square / Colosseum | praça da vila / Coliseu | |
 | the big map's names: Colosseum, the park, Dungeon | Coliseu, O parque, Masmorra | |
 | Dice Block, Roadblock, Lullaby | Bloco-Dado, Barreira, Cantiga | the tower's items are translated; crate items aren't |

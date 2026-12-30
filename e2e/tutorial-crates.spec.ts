@@ -50,7 +50,7 @@ async function finishDuel(page: Page) {
 }
 /** The first crate's item card, formed. */
 async function shownCard(page: Page) {
-  await expect(layer(page).getByRole("button", { name: "▶ Go to your locker" })).toBeVisible({ timeout: 30_000 });
+  await expect(layer(page).getByRole("button", { name: "▶ Go to your inventory" })).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(1500);
 }
 async function tapToCrate(page: Page) {
@@ -103,7 +103,7 @@ test("a finished part's crate opens by itself and the first one leads to the wal
   // (No tap from here to the item.)
   await expect(page.getByTestId("crate-bonus")).toContainText("Free crate!");
   await expect(page.getByTestId("crate-bonus")).toContainText(crateDef("winter-1")!.name.split(" · ")[0]!);
-  const go = layer(page).getByRole("button", { name: "▶ Go to your locker" });
+  const go = layer(page).getByRole("button", { name: "▶ Go to your inventory" });
   await expect(go).toBeVisible({ timeout: 25_000 });
   await expect(layer(page).getByText("Not tradeable")).toBeVisible();
   await expect(layer(page).getByRole("button")).toHaveCount(1);
@@ -120,7 +120,7 @@ test("a finished part's crate opens by itself and the first one leads to the wal
   await expect(page.getByTestId("tut-end").getByRole("button", { name: "Next: Boss Battle" })).toBeVisible();
   // (It's really yours, and really on.)
   await page.goto("/shop");
-  await page.getByRole("tab", { name: "Locker" }).click();
+  await page.getByRole("tab", { name: "Inventory" }).click();
   // (An admin's locker also has every item to try on, `admin:…`.)
   const mine = ((await (await page.request.get("/api/me")).json()) as { locker: { items: { id: string; noTrade?: true }[] } }).locker.items.filter((i) => !i.id.startsWith("admin:"));
   expect(mine).toEqual([expect.objectContaining({ noTrade: true })]);
@@ -139,7 +139,7 @@ test("a finished part's crate opens by itself and the first one leads to the wal
   // (The walk plays again when asked.)
   await page.getByTestId("tutorials-walk").click();
   await expect(walk(page)).toHaveCount(1, { timeout: 15_000 });
-  await expect(page.getByText("Let me show you around your locker.").first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Let me show you around your inventory.").first()).toBeVisible({ timeout: 15_000 });
 });
 
 /**
@@ -252,7 +252,7 @@ test("the fifth part finished, whichever it is, offers the chest: one tap opens 
   await page.goto("/?nolanding&tutorial=duel&quick&tutorialcrate=winter-1&championRoll=ninja");
   await tapToCrate(page);
   await shownCard(page);
-  await layer(page).getByRole("button", { name: "▶ Go to your locker" }).click();
+  await layer(page).getByRole("button", { name: "▶ Go to your inventory" }).click();
   await walked(page);
   await expect(end).toContainText("Tutorial: 5 of 5");
   await expect(end.getByRole("button")).toHaveText(["Open your Welcome Chest", "Finish later"]);

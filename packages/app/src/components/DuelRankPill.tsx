@@ -7,6 +7,7 @@ import { ranked1v1Rank } from "../ranked.ts";
 import { createPortal } from "preact/compat";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { RankEmblem } from "./RankEmblem.tsx";
+import { emblemInk } from "../emblems/emblem-ink.ts";
 import { Sheet } from "./Sheet.tsx";
 
 /**
@@ -43,10 +44,12 @@ export function DuelRankPill({ rank, class: cls = "" }: { rank: RankView; class?
  */
 export function DuelRankButton({ rank, who, tut }: { rank: RankView; who: string; /** Its `data-tut` name (the tutorial's light). */ tut?: string }) {
   const [open, setOpen] = useState(false);
+  // (At half size, so its drawing, not its box, is what sits by the board.)
+  const [top, bottom] = emblemInk(rank.emblem);
   return (
     <>
       <button type="button" class="dv-rank-btn" data-tut={tut} aria-label={t("common.ranksAll", { who, rank: rankShown(rank) })} aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        <span class="dv-strip-emblem">
+        <span class="dv-strip-emblem" style={{ marginTop: `${-top / 2}px`, marginBottom: `${(bottom - 48) / 2}px` }}>
           <RankEmblem rank={rank} />
         </span>
         <DuelRankPill rank={rank} />

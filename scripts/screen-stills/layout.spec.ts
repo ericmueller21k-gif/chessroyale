@@ -564,7 +564,7 @@ const CASES: Case[] = [
         { def: "beanie", color: "blue" },
       ]);
       await page.goto("/shop");
-      await page.getByRole("tab", { name: "Locker", exact: true }).click({ timeout: 30_000 });
+      await page.getByRole("tab", { name: "Inventory", exact: true }).click({ timeout: 30_000 });
       await page.locator(".locker-item").first().waitFor({ timeout: 20_000 }).catch(() => undefined);
       await page.waitForTimeout(1500);
       await shoot(page, "locker", v);

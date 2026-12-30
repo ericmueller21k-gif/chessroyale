@@ -50,7 +50,7 @@ test("the chest opens once with an item a slot, one of them Legendary or Mythic,
 
   // Nothing in the chest trades: the locker's filter.
   await page.goto("/shop");
-  await page.getByRole("tab", { name: "Locker" }).click();
+  await page.getByRole("tab", { name: "Inventory" }).click();
   const items = page.locator(".locker-item");
   await expect(items).toHaveCount(slots);
   const filter = page.getByTestId("locker-trade");
@@ -59,7 +59,7 @@ test("the chest opens once with an item a slot, one of them Legendary or Mythic,
   // (One that can be traded, a ride, which the chest never gives: under Tradeable alone.)
   await giveItems(page, [{ def: "skateboard", color: "red" }]);
   await page.goto("/shop");
-  await page.getByRole("tab", { name: "Locker" }).click();
+  await page.getByRole("tab", { name: "Inventory" }).click();
   await expect(items).toHaveCount(slots + 1);
   await filter.getByRole("button", { name: "Tradeable", exact: true }).click();
   await expect(items).toHaveText([/Skateboard/]);
@@ -104,7 +104,7 @@ const cards = async (page: Page, all: number) => {
   await page.getByTestId("chest-page").getByRole("button", { name: "▶ Open" }).click({ timeout: 30_000 });
   for (let i = 1; i <= CHEST_SLOTS.length; i++) {
     await expect(page.locator(".cox-status")).toHaveText(`${i} of ${all}`);
-    await page.getByTestId("chest-open").getByRole("button", { name: i < all ? "▶ Next" : "▶ Go to your locker" }).click();
+    await page.getByTestId("chest-open").getByRole("button", { name: i < all ? "▶ Next" : "▶ Go to your inventory" }).click();
   }
 };
 /** The locker itself, open over the page with the chest's items in it, and no tutorial. */

@@ -30,10 +30,10 @@ import { QueueLine, QueueScreen } from "./screens/Queue.tsx";
 import { PlayerProfileScreen } from "./screens/PlayerProfile.tsx";
 import { showBanNotice } from "./components/FairPlay.tsx";
 import { closeProfile, openProfile, profileBack, profileTarget, useProfileTarget, type ProfileTarget } from "./profile-nav.ts";
-import { appDrawn, onAutoChess, pageBack, screenStep, stepTaken, syncStep, viewId, viewOfAddress, viewOfStep, viewUnder, type FrontView } from "./front-steps.ts";
+import { appDrawn, gameStep, holdStep, onAutoChess, pageBack, screenStep, stepTaken, syncStep, takeStep, viewId, viewOfAddress, viewOfStep, viewUnder, type FrontView } from "./front-steps.ts";
 import { ShopScreen } from "./screens/Shop.tsx";
 import { PageLayer, layerTakesPop } from "./components/PageLayer.tsx";
-import { closeOnTop } from "./back-steps.ts";
+import { closeOnTop, OnTop, queueBack } from "./back-steps.ts";
 import { goToRoom } from "./town/spot.ts";
 import { closeSignUp, goSignUp, guestTap, openSignUp, setSignUpRoute } from "./signup-prompt.ts";
 import { useTrialOver } from "./trial.ts";
@@ -825,9 +825,9 @@ export function App() {
   /**
    * Chess Town on a computer (Eric, Nov 22: "you should be able to just click play with friends, daily quests, shop in crates, and
    * profile without exiting out of Chesttown"): the side menu's page open over the town's middle column (PageLayer.tsx), the town under
-   * it as it was (your pawn, the chat, a party). `tab`: the shop's (from your profile's locker or chat packs); `you`: your profile's.
+   * it as it was (your pawn, the chat, a party). `tab`: the shop's, the one on screen; `you`: your profile's.
    */
-  const [townLayer, setTownLayer] = useState<{ page: "friends" | "quests" | "shop" | "profile" | "ladder"; tab?: "locker" | "chat"; you?: ProfileTarget } | null>(null);
+  const [townLayer, setTownLayer] = useState<{ page: "friends" | "quests" | "shop" | "profile" | "ladder"; tab?: "shop" | "locker" | "chat" | "crates" | "champions"; you?: ProfileTarget } | null>(null);
   // Chose "play vs bots as a guest" on the landing page (this device remembers).
   const [guest, setGuest] = useState(storedGuest);
   const [inviteSkipped, setInviteSkipped] = useState(false);
@@ -1148,8 +1148,10 @@ export function App() {
         setCurrentMatch(null);
         forgetSeat(m.code);
         // (The room's own word is the town's while you wait in it; else why you're back: away too long, or it ended without you.)
-        if (!floorWaits) setTowerPartyNote(endedNote(m.gone!, m.leftHow));
-        return intoTower(m, unmet(m), floorWaits);
+        // (Away: the town says what it cost, once your climb is read. Town.tsx `towerBack`.)
+        const away = m.leftHow === "away";
+        if (!floorWaits && !away) setTowerPartyNote(endedNote(m.gone!, m.leftHow));
+        return intoTower(m, unmet(m) && !away, floorWaits);
       }
       showEnded(m.code, m.gone!, result, m.leftHow);
     };
@@ -1215,7 +1217,7 @@ export function App() {
       return d;
     });
     setDuelQueue(null);
-    history.replaceState(null, "", `/1v1/${d.code}${location.search}`);
+    gameStep(`/1v1/${d.code}${location.search}`);
     d.connect();
   };
   /** Out of the 1 v 1 queue or game: home. */
@@ -1245,7 +1247,7 @@ export function App() {
   const duelBackToStage = () => {
     nav.home();
     setDuelAway(false);
-    history.replaceState(null, "", `/1v1${location.search}`);
+    gameStep(`/1v1${location.search}`);
   };
   /**
    * Another mode while a search goes on (any queue, browsing: search.ts): "Leave the 50 v 50 queue?" first (the only
@@ -1295,7 +1297,7 @@ export function App() {
     });
     setDuelQueue(q);
     setDuelAway(away);
-    if (!away) history.replaceState(null, "", `/1v1${location.search}`);
+    if (!away) gameStep(`/1v1${location.search}`);
     searchOnceDrawn(q);
   };
   /** "Play a bot (unranked)": out of the queue, into a game on this device against a bot near your hidden rating. */
@@ -1308,7 +1310,7 @@ export function App() {
       old?.dispose();
       return new BotDuel(rating);
     });
-    if (location.pathname !== "/") history.replaceState(null, "", `/${location.search}`);
+    gameStep(`/${location.search}`);
   };
   /** "Random boss fight" (the search stage, Dec 17): a solo boss battle against a random boss, the search still running (bossWaitRef). */
   const bossWhileWaiting = () => {
@@ -1517,9 +1519,15 @@ export function App() {
       : { page: "home" };
   /** This draw is the front door's (no match, game, queue's stage or town over it): a back step shows a page. Set as it draws. */
   const frontDoor = useRef(false);
+  /** A queue, a lobby or a game is on, or on its way back. Set below. */
+  const gameUp = useRef<() => boolean>(() => false);
   /** An online game's own address while it's on screen (null: none). */
   const gameAddress = useRef<string | null>(null);
+  /** A game's with no address of its own (alone, against a bot; a line, a party): where it began, for the same. */
+  const offlineAddress = useRef<string | null>(null);
   frontDoor.current = false;
+  /** A game that's over, its end page (or its error) up: its Home. `world`: that's back to the town, the tower or the maze. Set below. */
+  const gameOver = useRef<() => { go: () => void; world: boolean } | null>(() => null);
   /** Home itself is on screen, nothing started or on its way: a 1 v 1 whose account came late may still take you in. Set as it draws. */
   const homeIdle = useRef(false);
   homeIdle.current = false;
@@ -1582,8 +1590,11 @@ export function App() {
       old?.dispose();
       return new BotDuel(g.rating, { name: g.name, look: g.look, face: g.face });
     });
+    townGameStep(g.seat);
+  };
+  const townGameStep = (seat: string) => {
     const rest = searchWithoutSeat();
-    history.pushState({ townGame: g.seat }, "", `/town${rest ? `${rest}&` : "?"}at=${g.seat}`);
+    history.pushState({ townGame: seat }, "", `/town${rest ? `${rest}&` : "?"}at=${seat}`);
   };
   /**
    * A boss challenged in the town (one with an intro: town/shops/challenge.ts), its transition covering the screen: its
@@ -1683,28 +1694,32 @@ export function App() {
   backFromWatchRef.current = backFromWatch;
   useEffect(() => {
     const onPop = () => {
-      stepTaken();
+      const forward = stepTaken();
       // (A page layer's own step (PageLayer.tsx: the inventory, the town's pages on a computer): back closes it, and nothing under it moves.)
       // (In a game, only the address can have moved, a window's step taken too (one open as the game was found): the game's own goes back, or
       // a reload would open that page and leave you out of the game. Dec 24.)
-      const keepAddress = () => {
-        const at = gameAddress.current;
-        if (at && location.pathname !== at) history.replaceState(null, "", `${at}${location.search}`);
+      // (Its step gone: taken back, over the page it was opened from, so a second Back never leaves the site. Dec 30.)
+      const keepAddress = (taken = true) => {
+        if (gameUp.current()) gameStep(gameAddress.current ? `${gameAddress.current}${location.search}` : (offlineAddress.current ?? undefined), taken);
       };
-      if (layerTakesPop()) return frontDoor.current ? undefined : keepAddress();
+      if (layerTakesPop()) return frontDoor.current ? undefined : keepAddress(false);
       if (townSkip.current) return void (townSkip.current = false);
+      // (Forward onto a closed window's step, in Auto chess, a watched game, the town or the dungeon: never this screen's Back, so nothing
+      // moves. The front door's and a game's are below.)
+      const world = townLive.current.maze || townLive.current.show || townGame.current;
+      if (forward && !viewOfStep() && (autoLive.current || watchingRef.current || world)) return;
       // (Auto chess: Back from its first page is the page it was opened from, as its own Back is. In a game or a search nothing moves: its
       // step goes back, its address with it, so a reload still comes back to it. Dec 24, Dec 30.)
       const auto = autoLive.current;
       if (auto) {
-        if (!autoLeaving.current && (auto.on || auto.busy?.())) return screenStep(auto.at ?? "/autochess", viewOfStep() ?? { page: "home" });
+        if (!autoLeaving.current && (closeOnTop() || auto.on || auto.busy?.())) return screenStep(auto.at ?? "/autochess", viewOfStep() ?? { page: "home" });
         autoLeaving.current = false;
         setShowAutoChess(false);
         return showViewRef.current(viewOfStep() ?? viewOfAddress(location.pathname));
       }
       // (Watching a game from the town: back is Back to town.)
       if (watchingRef.current) {
-        backFromWatchRef.current();
+        if (!closeOnTop()) backFromWatchRef.current();
         return void history.pushState(TOWN_STEP, "", `/town${location.search}`);
       }
       // In the dungeon and the town the gesture's step goes back at once, so a second gesture never leaves the site (Dec 22). With a question
@@ -1714,7 +1729,7 @@ export function App() {
         history.pushState(TOWN_STEP, "", location.pathname === "/dungeon-tokens" ? location.href : "/dungeon-tokens");
         return closeOnTop() || askLeaveMaze(maze);
       }
-      if (dungeonReturn.current) mazeStepGone.current = true;
+      if (dungeonReturn.current && !forward) mazeStepGone.current = true;
       // The phone's or the browser's back in Chess Town (not at a table's game): Leave goes home (the front door).
       if (!townGame.current && townLive.current.show) {
         history.pushState(TOWN_STEP, "", location.pathname === "/town" ? location.href : `/town${location.search}`);
@@ -1722,14 +1737,30 @@ export function App() {
         return;
       }
       // (A table's game in the town: back to the table.)
-      if (townGame.current) return backToTownRef.current(true);
+      if (townGame.current) return closeOnTop() ? townGameStep(townGame.current) : backToTownRef.current(true);
       // (The town's or the dungeon's own step's leftover, since left some other way (the side menu, a game): its address goes, and at the front
       // door home shows.)
       const leftover = location.pathname === "/town" || location.pathname === "/dungeon-tokens";
       if (leftover) history.replaceState(null, "", "/");
       // At the front door (Dec 3): the step's page (front-steps.ts), or the one its address opens. In a match, a queue or a game, nothing
       // moves (as before: no page shows over a game).
-      if (!frontDoor.current) return keepAddress();
+      // (A window open over it closes: the gear, the moves. In a queue: its own Back. Dec 30.)
+      if (!frontDoor.current) {
+        // (Forward, onto a closed window's step: never this screen's Back.)
+        if (forward) return keepAddress(false);
+        if (closeOnTop()) return keepAddress();
+        if (queueBack()) return;
+        // (A game under way: Back never leaves it, however it was opened. Dec 30.)
+        const over = gameOver.current();
+        if (!over) return keepAddress();
+        // (Over: its Home, to the page it began from, whose step this is. From the town, the tower or the maze: back there, in a step of its own.)
+        const [state, url] = [history.state, location.href];
+        if (over.world) history.pushState(null, "", url);
+        over.go();
+        if (over.world) return;
+        history.replaceState(state, "", url);
+        return showViewRef.current(viewOfStep() ?? viewOfAddress(location.pathname));
+      }
       const step = leftover ? ({ page: "home" } as const) : viewOfStep();
       // (Auto chess's own step, with a page over it from the side menu: Auto chess again. Dec 30.)
       if (!step && onAutoChess()) {
@@ -1738,7 +1769,8 @@ export function App() {
       }
       // (A step of the page already on screen: what the town, a battle or a reload with a window open left behind. Back goes past it, or
       // the tap would do nothing. Dec 30.)
-      if (step && viewId(step) === viewId(frontViewRef.current())) return history.back();
+      // (And a game's step, the game over. Forward onto one: nothing moves.)
+      if (step ? viewId(step) === viewId(frontViewRef.current()) : viewUnder()) return forward ? takeStep(frontViewRef.current()) : history.back();
       showViewRef.current(step ?? viewOfAddress(location.pathname));
     };
     addEventListener("popstate", onPop);
@@ -1884,10 +1916,10 @@ export function App() {
     setAwaySquads(null);
     if (m) {
       use(m);
-      history.replaceState(null, "", `/lobby/${m.code}${location.search}`);
+      gameStep(`/lobby/${m.code}${location.search}`);
     } else if (c) {
       setSquads(c);
-      history.replaceState(null, "", `/squads/${c.code}${location.search}`);
+      gameStep(`/squads/${c.code}${location.search}`);
     }
   };
   /** Out of the queue you stepped out of (Cancel's Yes, the bar's Cancel, or another mode): the seat freed; the page stays. */
@@ -2046,7 +2078,7 @@ export function App() {
       old?.dispose();
       return c;
     });
-    history.replaceState(null, "", `/squads/${c.code}${location.search}`);
+    gameStep(`/squads/${c.code}${location.search}`);
     c.connect();
   };
   /** Out of a Squads lobby: its seat given up, unless it's gone already. */
@@ -2061,6 +2093,7 @@ export function App() {
     const r = await squadsQueue(
       (waitSeconds) => {
         setLoading(false);
+        if (viewOfStep()) gameStep();
         setInLine({ mode: "squads", waitSeconds });
       },
       () => run !== lineRun.current,
@@ -2126,6 +2159,7 @@ export function App() {
         inside(!!p.memberId || p.left);
       });
     }
+    if (viewOfStep()) gameStep();
     setCrowdParty((old) => {
       if (old && old.code !== p.code) old.leave();
       else old?.close();
@@ -2333,6 +2367,7 @@ export function App() {
     elimination.current = null;
     // (Asked for once: home after this match doesn't open the boss menu again.)
     setHomeIntent(null);
+    if (viewOfStep()) gameStep();
     setMatch(m);
     if (debugSwitch()) (window as unknown as { match: GameView }).match = m;
   };
@@ -2788,7 +2823,7 @@ export function App() {
     use(m);
     // Seated here: opening the app from scratch comes back to it (until you leave on purpose or it ends).
     setCurrentMatch(m.code);
-    history.replaceState(null, "", `/lobby/${m.code}${location.search}`);
+    gameStep(`/lobby/${m.code}${location.search}`);
     m.connect();
     return m;
   };
@@ -2828,6 +2863,16 @@ export function App() {
   const retriedFor = useRef<AnyMatch | null>(null);
   /** Servers busy: in line for a seat (the queue screen says so, with about how long). */
   const [inLine, setInLine] = useState<{ mode: "crowd" | "raid" | "squads"; waitSeconds: number } | null>(null);
+  const offline = !!(match || duel || inLine || crowdParty || twoBoards) && !gameAddress.current;
+  // (A queue, a lobby or a game is on, or on its way back: the step on top is its own, checked here after every drawing. front-steps.ts, `holdStep`.)
+  gameUp.current = () => offline || !!gameAddress.current || !!keptPage(comingBack());
+  useLayoutEffect(() => {
+    if (!frontDoor.current && gameUp.current()) holdStep();
+  });
+  useEffect(() => {
+    if (!offline) offlineAddress.current = null;
+    else if (!viewOfStep()) offlineAddress.current = location.pathname + location.search;
+  });
   const lineRun = useRef(0);
   const playNow = async (mode: "crowd" | "raid", type: Exclude<MatchmakingType, "solo"> = "default", retry = false, ticket?: string): Promise<boolean> => {
     playNowTries.current = retry ? playNowTries.current + 1 : 1;
@@ -2875,6 +2920,7 @@ export function App() {
         // A 429 while in line just means ask a little later.
         if ((body.busy && body.ticket) || (res.status === 429 && inLineNow(run))) {
           if (body.ticket) q.set("ticket", body.ticket);
+          if (viewOfStep()) gameStep();
           setInLine((cur) => ({ mode, waitSeconds: body.waitSeconds ?? cur?.waitSeconds ?? 30 }));
           setLoading(false);
           await new Promise((r) => setTimeout(r, Math.max(1000, body.retryMs ?? 3000)));
@@ -3012,7 +3058,7 @@ export function App() {
     // (Left before its battle showed: the tower's lobby, with no result to wait for.)
     else if (partyFloor && early) setTowerBack({ lobby: true });
     // (The party's result goes with it: a friend's climb isn't on this device's account to read, Dec 4.)
-    else if (partyFloor) setTowerBack({ party: { ...partyFloor, won: m?.phase.kind === "results" && !!m.phase.bossResult && floorOutcome(m.phase.bossResult) === "won" } });
+    else if (partyFloor) setTowerBack({ party: { ...partyFloor, won: m?.phase.kind === "results" && !!m.phase.bossResult && floorOutcome(m.phase.bossResult) === "won", away: m instanceof NetMatch && m.leftHow === "away" } });
     setTownSeat(null);
     setTownStand(null);
     setShowTown(true);
@@ -3066,6 +3112,21 @@ export function App() {
       return;
     }
     history.replaceState(null, "", "/");
+  };
+
+  // (Asked at the tap, never kept from the app's last draw: a game's end doesn't always draw the app again.)
+  gameOver.current = () => {
+    if (match) {
+      if (match.phase.kind !== "results" && !(match instanceof NetMatch && match.error)) return null;
+      return { go: leave, world: towerReturn.current || !!dungeonReturn.current || !!townReturn.current };
+    }
+    if (squads) return squads.lobby?.phase === "results" || squads.resigned || squads.error ? { go: leaveSquads, world: false } : null;
+    if (duel) {
+      const snap = duel.snapshot();
+      if (snap.phase !== "over" && !snap.gone) return null;
+      return duelTown.current ? { go: () => backFromTownDuel(false), world: true } : { go: leaveDuel, world: false };
+    }
+    return twoBoards?.result ? { go: () => leaveTwoBoards(), world: true } : null;
   };
 
   /** Where the computer's side menu goes (front-door pages and, since Oct 29, the town square, outside a match). */
@@ -3128,8 +3189,16 @@ export function App() {
     },
     shop: () => {
       if (guestTap()) return;
+      // (On the shop's page already, it stays on the tab you're on; from its Inventory tab, the Shop tab.)
+      const at = frontView();
       goHome();
-      setShowShop("shop");
+      setShowShop((at.page === "shop" && at.tab !== "locker" && at.tab) || "shop");
+    },
+    // (Your inventory: the shop's page on its Inventory tab. Eric, Dec 30.)
+    inventory: () => {
+      if (guestTap()) return;
+      goHome();
+      setShowShop("locker");
     },
     profile: () => {
       goHome();
@@ -3175,7 +3244,7 @@ export function App() {
       idle();
       sideGo(k, maze);
     };
-    return { home: page("home"), chessTown: page("chessTown"), soloBoss: page("soloBoss"), friends: page("friends"), quests: page("quests"), shop: page("shop"), profile: page("profile"), settings: page("settings"), friendsList: page("friendsList"), ladder: page("ladder"), handbook: page("handbook"), events: page("events") };
+    return { home: page("home"), chessTown: page("chessTown"), soloBoss: page("soloBoss"), friends: page("friends"), quests: page("quests"), shop: page("shop"), inventory: page("inventory"), profile: page("profile"), settings: page("settings"), friendsList: page("friendsList"), ladder: page("ladder"), handbook: page("handbook"), events: page("events") };
   };
   // The town's side menu (and its panel, and the global chat's sign-in): each page that leaves asks first. Chess Town itself doesn't.
   // Play with friends, Daily Quests, Shop & crates and Profile open over the town instead (townLayer; another of them switches it, Chess
@@ -3220,7 +3289,9 @@ export function App() {
     soloBoss: () => askLeave("boss", nav.soloBoss),
     friends: () => openTownLayer({ page: "friends" }),
     quests: () => openTownLayer({ page: "quests" }),
-    shop: () => openTownLayer({ page: "shop" }),
+    // (On the shop's page already, it stays on the tab you're on, as from the main menu.)
+    shop: () => openTownLayer({ page: "shop", tab: townLayer?.page === "shop" && !profileOpen && townLayer.tab !== "locker" ? townLayer.tab : undefined }),
+    inventory: () => openTownLayer({ page: "shop", tab: "locker" }),
     profile: () => openTownLayer({ page: "profile", you: { you: true, name: account().profile?.user.name ?? "" } }),
     // (The ladder over the town too, as the shop and your profile: a page to look at, nothing to leave the town for. A player's row opens
     // their profile in the same layer, and its Back comes back to the list.)
@@ -3454,7 +3525,7 @@ export function App() {
     },
     profile: () => openProfile({ you: true, name: account().profile?.user.name ?? "" }),
     ...Object.fromEntries(
-      (["chessTown", "soloBoss", "friends", "quests", "shop", "settings", "friendsList", "ladder"] as const).map((k) => [
+      (["chessTown", "soloBoss", "friends", "quests", "shop", "inventory", "settings", "friendsList", "ladder"] as const).map((k) => [
         k,
         () => {
           if (keepInQueue() && stepOutOfLobby()) {
@@ -3536,6 +3607,7 @@ export function App() {
   if ((duel || (duelQueue && !duelAway && !townSearch)) && !match && !squads) {
     const overlayD = profileOpen && (
       <div class="fd-overlay">
+        <OnTop game close={profileBack} />
         <FrontFrame>
           <PlayerProfileScreen target={profileOpen} onBack={profileBack} match={duel?.snapshot().code ?? undefined} />
         </FrontFrame>
@@ -3583,6 +3655,7 @@ export function App() {
   if (squads && !match && !(inLine && againFrom === squads)) {
     const overlayS = profileOpen && (
       <div class="fd-overlay">
+        <OnTop game close={profileBack} />
         <FrontFrame>
           <PlayerProfileScreen target={profileOpen} onBack={profileBack} />
         </FrontFrame>
@@ -3635,6 +3708,7 @@ export function App() {
         {/* (A name tapped in a game against a person: their profile over it, as 1 v 1's.) */}
         {profileOpen && (
           <div class="fd-overlay">
+            <OnTop game close={profileBack} />
             <FrontFrame>
               <PlayerProfileScreen target={profileOpen} onBack={profileBack} />
             </FrontFrame>
@@ -3661,8 +3735,8 @@ export function App() {
     );
   }
   /** The side menu item lit while a town layer is open: its page's (none for someone else's profile shown in it). */
-  const townLayerPage = (page: NonNullable<typeof townLayer>["page"], other: ProfileTarget | null): FrontPage | undefined =>
-    other && !other.you ? undefined : ({ friends: "lobby", quests: "quests", shop: "shop", profile: "profile", ladder: "ladder" } as const)[page];
+  const townLayerPage = ({ page, tab }: NonNullable<typeof townLayer>, other: ProfileTarget | null): FrontPage | undefined =>
+    other && !other.you ? undefined : page === "shop" && tab === "locker" ? "inventory" : ({ friends: "lobby", quests: "quests", shop: "shop", profile: "profile", ladder: "ladder" } as const)[page];
   /** A card over the town (Daily Quests, Play with friends), which shows round it, not a page that hides it. */
   const townLayerSee = (l: NonNullable<typeof townLayer>) => !profileOpen && (l.page === "quests" || l.page === "friends");
   /**
@@ -3676,7 +3750,7 @@ export function App() {
     const page = profileOpen ? (
       <PlayerProfileScreen target={profileOpen} onBack={profileBack} />
     ) : l.page === "shop" ? (
-      <ShopScreen key={l.tab ?? "shop"} initial={l.tab} onBack={closeTownLayer} onHandbook={townNav.handbook} />
+      <ShopScreen initial={l.tab === "shop" ? undefined : l.tab} onTab={(tab) => setTownLayer((now) => (now?.page === "shop" ? { ...now, tab } : now))} onBack={closeTownLayer} onHandbook={townNav.handbook} />
     ) : l.page === "profile" ? (
       <PlayerProfileScreen
         target={l.you!}
@@ -3856,12 +3930,13 @@ export function App() {
     // open (a computer's), in the layer instead (your profile's "View public profile", a name in the chat beside it).
     const overlayT = profileOpen && !townLayer && (
       <div class="fd-overlay">
+        <OnTop close={profileBack} />
         <FrontFrame>
           <PlayerProfileScreen target={profileOpen} onBack={profileBack} />
         </FrontFrame>
       </div>
     );
-    const layer = townLayer && { page: townLayerPage(townLayer.page, profileOpen), node: townLayerNode(townLayer), see: townLayerSee(townLayer) };
+    const layer = townLayer && { page: townLayerPage(townLayer, profileOpen), node: townLayerNode(townLayer), see: townLayerSee(townLayer) };
     return (
       <>
         <WorldFrame framed={townFramed} nav={match ? { ...matchNav, chessTown: () => {} } : townNav} layer={layer} slot={maze ? t("home.dungeonHead") : undefined}>
@@ -3969,7 +4044,8 @@ export function App() {
   }
   // The front door: its page's step in the history, before the page mounts (front-steps.ts). Every return above is a game, a queue's
   // stage, the town or a screen of its own; none adds a step.
-  if (!match) {
+  // (A 50 v 50 party's screen and the line, over home, are a queue's stage too: below.)
+  if (!match && !(((crowdParty && !crowdParty.done) || inLine) && frontView().page === "home")) {
     frontDoor.current = true;
     homeIdle.current = !started && frontView().page === "home";
     syncStep(frontView());
@@ -4083,7 +4159,7 @@ export function App() {
   }
   if (!match && showShop) {
     return (
-      <FrontFrame page="shop" nav={nav}>
+      <FrontFrame page={showShop === "locker" ? "inventory" : "shop"} nav={nav}>
       <ShopScreen
         initial={showShop === "shop" ? undefined : showShop}
         onTab={setShowShop}
@@ -4244,6 +4320,7 @@ export function App() {
   // A name tapped during the match: their profile over the game (which goes on underneath).
   const overlay = profileOpen && (
     <div class="fd-overlay">
+      <OnTop game close={profileBack} />
       <FrontFrame>
         <PlayerProfileScreen target={profileOpen} onBack={profileBack} match={match instanceof NetMatch ? match.code : undefined} />
       </FrontFrame>

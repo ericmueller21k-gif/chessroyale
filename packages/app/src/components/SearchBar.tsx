@@ -1,5 +1,6 @@
 import { t } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { BackStep } from "../back-steps.ts";
 import { useEscape } from "../hooks.ts";
 import { clockShown } from "../clock-text.ts";
 import { answerLeave, awaySearch, leaveAsked, searchOnHome, watchSearch } from "../search.ts";
@@ -74,6 +75,7 @@ function LeaveConfirm({ name, onStay, onLeave }: { name: string; onStay: () => v
   useEscape(onStay);
   return (
     <div class="dq-scrim" onClick={onStay}>
+      <BackStep onClose={onStay} />
       <div class="dq-confirm" role="alertdialog" aria-modal="true" aria-labelledby="dq-confirm-title" aria-describedby="dq-confirm-note" onClick={(e) => e.stopPropagation()}>
         <strong id="dq-confirm-title">{t("notices.leaveQueue", { mode: name })}</strong>
         <p id="dq-confirm-note">{t("notices.leaveQueueAbout", { mode: name })}</p>

@@ -1,0 +1,69 @@
+/* The pieces a player has taken (components/Captured.tsx; Eric, Dec 30). `--cap`: a lone piece's square, from the player's line's own width
+   (it's a container): the normal screen's on a short phone; a phone's; a tablet's and a computer's. Where each goes: captures.ts. */
+.cap {
+  --cap: 26px;
+  flex: none;
+  position: relative;
+}
+@container (max-width: 590px) {
+  .cap {
+    --cap: 21px;
+  }
+}
+/* (A 16-letter name beside a flag is whole at 390 × 844.) */
+@container (max-width: 365px) {
+  .cap {
+    --cap: 20px;
+  }
+}
+@container (max-width: 350px) {
+  .cap {
+    --cap: 19px;
+  }
+}
+@container (max-width: 320px) {
+  .cap {
+    --cap: 16px;
+  }
+}
+.cap-kind {
+  display: contents;
+}
+.cap .cap-pc {
+  position: absolute;
+}
+/* (Its top is the stack's.) */
+.cap-n {
+  position: absolute;
+  top: 0;
+  width: calc(var(--cap) * 0.5);
+  color: var(--muted);
+  font-size: clamp(9px, var(--cap) * 0.46, 11px);
+  font-weight: 600;
+  line-height: 0.69;
+  letter-spacing: -0.3px;
+  white-space: nowrap;
+}
+.cap-pc {
+  flex: none;
+  width: var(--cap);
+  height: var(--cap);
+}
+/* (Every piece here and in the move list stands still: no layer of its own for each.) */
+.cap-pc piece {
+  position: static;
+  display: block;
+  width: 100%;
+  height: 100%;
+  will-change: auto;
+}
+/* (A black piece on the dark page: a light edge.) */
+:root[data-theme="dark"] .cap-pc piece.black {
+  filter: drop-shadow(0 0 0.6px #fff) drop-shadow(0 0 0.6px #fff) drop-shadow(0 0 0.6px #fff);
+}
+/* (One pixel to the px: a blur that small is all but lost, so it's a wider one there.) */
+@media (max-resolution: 1.4dppx) {
+  :root[data-theme="dark"] .cap-pc piece.black {
+    filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff);
+  }
+}
