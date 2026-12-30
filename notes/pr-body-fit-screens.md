@@ -4,7 +4,7 @@ Branch `claude/fit-screens`. Eric's rule of Dec 29 (only the real sizes are buil
 
 **What a player sees**
 - A computer window that isn't near the laptop, the desktop or the small window shows one of those, scaled whole, with blank in the page's own color around it. Phones, tablets and ordinary windows open exactly as before.
-- On the laptop's layout: a battle's side menu is 6 px tighter (Settings was cut at 1366 x 650); "LVL" on the boss bar is 11 px (was 10); the 1 v 1's pops are 10 px (were 8). The letters are the last commit, on their own.
+- On the laptop's layout: a battle's side menu is 6 px tighter (Settings was cut at 1366 x 650); "LVL" on the boss bar is 11 px (was 10); the 1 v 1's pops are 10 px (were 8). The letters are a commit of their own (1e59debca).
 
 **How.** `packages/app/src/fit/`: the page loads the game in a same-origin frame of exactly the real size and scales it with CSS `zoom` (a transform where a browser doesn't pass that on). The page keeps the address, history and focus. Limits: `FIT_WINDOWS` in settings.ts. Code that leaves or reloads the page uses `pageLocation()`.
 
