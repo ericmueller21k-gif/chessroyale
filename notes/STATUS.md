@@ -20,6 +20,15 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+**19:53Z Dec 30.** Merged and live: #1950 (calm Turtle), told Eric. Merged: #1951 (1 v 1 clock line test). Main bebc4b192's run: 2,428 passed, 0/0. Main aa142f38c's run is going, bbf1367a5 waits after it.
+- #1949 Back sweep: shard 17 failed on a very slow machine (dungeon-tokens:147 phone, twice); commented, the failed shard re-runs once. Its one retry (languages-shop "Crates…") is the known fault. Fix for the dungeon test: #1954 (mine).
+- Open and running: #1944 etchings B at ef6f641af (full), #1952 boss tutorial's champion scene a134c85f1, #1953 rank tap + public profile tab e206ed85e, #1954.
+- tutorial-start 2d5c824a0 is ready; it conflicts with #1949 in tutorial-kit.spec.ts, so its author merges main once #1949 is in, then PR.
+- signout-seat: reviewer said MERGE at e7c08acd5; author puts two small fixes in first (leaveAndEnd's first read), then I read them and open the PR (full).
+- inventory-filters: two small changes asked (row lined up on the left; "Etched" wider); pictures go to Eric after.
+- Asked Eric: calm the Baboon, Goose and Snowman like the Turtle? No answer yet, don't nag.
+- Later, small: the public profile's older texts (21 to 38 a language run over 20% longer than the English) aren't in the languages check.
+
 **Dec 30, 19:25Z.** Main 62cadf9ae = champion price 250 (#1948 merged; its only retry was ranked-1v1.spec:609, tapped before the board settled after a resize: the fix is one line on `claude/gallant-hamilton-laoi45`). Inventory (#1945) live and told.
 - **#1949 Back sweep** 14f8f2289 in its full run. After it merges: tell the payment window's author (session_01JuCWRvHWhU1uU15oq5nseZ) to merge main. "Add a bot" sticking was only `--repeat-each` with 2 workers (patch in SMALL.md / notes/patches).
 - **#1944 etchings** author merging main. **signout-seat** e7c08acd5 (A to H in): last small delta with session_01JuCWRv3qvK5bixTvahUJx5, then PR, full lane.
