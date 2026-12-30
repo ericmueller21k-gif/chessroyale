@@ -3,7 +3,7 @@ import { capsuleShown, openCapsule } from "./champion-capsule.ts";
 import { buyChampion, wearChampion } from "./champions.ts";
 import { deleteLockerItems, equipLocker, lockerState, openCrate, NO_ADMINS, type AdminCheck, type BonusMode } from "./locker.ts";
 import { buyForge, openForgeCrate, seenForgeCrate, useForge } from "./scoresheets.ts";
-import { etchingsOf, trackersOpen } from "./scoresheets-store.ts";
+import { etchingsAdded, etchingsOf, trackersOpen } from "./scoresheets-store.ts";
 import { liveCounts, pruneLive, type LiveCounts } from "./live.ts";
 import { liveHub, type LiveHub } from "./live-hub.ts";
 import { cachedUserId, endForgotten, firstSighting, forgetToken, forgetUser, inboxOf, markSeen, rememberInbox } from "./presence.ts";
@@ -1534,9 +1534,15 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // rewards.ts); POST /api/locker/equip {slot, item} (item null empties the slot); POST /api/locker/delete {items} (deletes your crate
   // items for good).
   if (path === "/api/locker" && request.method === "GET") return json(await lockerState(sql, current.id, admin));
-  // GET /api/scoresheets (Dec 17): the etchings on your copies, by copy, counts as they stand now (one read; the end page compares them
-  // with the last it read to say what a game added). Empty where scoresheets aren't open to you (TRACKERS.enabled, or an admin while off).
-  if (path === "/api/scoresheets" && request.method === "GET") return json({ etchings: trackersOpen(admin) ? await etchingsOf(sql, current.id) : {} });
+  // GET /api/scoresheets (Dec 17): the etchings on your copies, by copy, counts as they stand now. `?game=` (Dec 30; an online game's code):
+  // and what that game added to each, by etching id, with what's been added since (the end page's "+N" and its total). Empty where scoresheets aren't open to you (TRACKERS.enabled, or
+  // an admin while off).
+  if (path === "/api/scoresheets" && request.method === "GET") {
+    if (!trackersOpen(admin)) return json({ etchings: {} });
+    const game = url.searchParams.get("game");
+    const [etchings, added] = await Promise.all([etchingsOf(sql, current.id), game === null ? null : etchingsAdded(sql, current.id, game, now - ASK_WITHIN_MS)]);
+    return json({ etchings, ...(added ? { added } : {}) });
+  }
   if (path === "/api/locker/open" && request.method === "POST") {
     const b = (await jsonBody(request)) as { crate?: unknown; fischer?: unknown; shiny?: unknown; request?: unknown; bonus?: unknown; etch?: unknown; earned?: unknown; seen?: unknown; roll?: unknown; part?: unknown; user?: unknown; from?: unknown };
     const testing = (env as AdminEnv).TEST_SWITCHES === "1";

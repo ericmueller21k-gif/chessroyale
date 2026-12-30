@@ -41,7 +41,7 @@ async function move(p: Page, uci: string, ply: number) {
 }
 /** What Focus mode leaves out of a game, as the page has it. */
 const extras = (p: Page) =>
-  p.evaluate(() => Object.fromEntries(Object.entries({ pawns: ".dv-strip-pawn, .vote-pawn, .dv-st-pawn, .dv-st-ghost", flags: ".dv-flag", chat: ".lchat, .dv-sx-lines, .dv-sx-say", etchings: ".ss-pop, .ss-pawn-btn", menuPawn: ".fd-side .fd-pawn-box, .fd-side .fd-pawn" }).map(([k, s]) => [k, document.querySelectorAll(s).length])));
+  p.evaluate(() => Object.fromEntries(Object.entries({ pawns: ".dv-strip-pawn, .vote-pawn, .dv-st-pawn, .dv-st-ghost", flags: ".dv-flag", chat: ".lchat, .dv-sx-lines, .dv-sx-say", etchings: ".ss-ping, .ss-tap, .ss-pawn-btn", menuPawn: ".fd-side .fd-pawn-box, .fd-side .fd-pawn" }).map(([k, s]) => [k, document.querySelectorAll(s).length])));
 const NONE = { pawns: 0, flags: 0, chat: 0, etchings: 0, menuPawn: 0 };
 /** The board, both strips, and the clock and the room for the pieces taken in each, to the pixel; `more`: other parts of the screen. */
 const boxes = (p: Page, ...more: string[]) =>

@@ -15,7 +15,7 @@ import { deviceNow } from "./device-time.ts";
 import { gateAnswered, noteSiteReached, noteSiteSignedOut, onSiteGate, siteSignedOut } from "./site-gate.ts";
 import { askAgain } from "./ask-again.ts";
 import { sayWhy } from "./said.ts";
-import type { CapsuleState, CrateRoll, EtchTier, ForgeBlock, ItemInstance, ItemLook, ItemSlot, LockerCopy, WornSlot, QuestsAnswer, ModeRankResult, ModeSummary, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
+import type { CapsuleState, CrateRoll, EtchCounts, EtchTier, ForgeBlock, ItemInstance, ItemLook, ItemSlot, LockerCopy, WornSlot, QuestsAnswer, ModeRankResult, ModeSummary, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
 import type { ChatBlock, SoloLog } from "@chessroyale/chess";
 import { clearKeptPair, keptPairGame } from "./two-boards-kept.ts";
 
@@ -1246,10 +1246,13 @@ export function noteEtchings(etchings: Record<string, EtchingView[]>): void {
   setScoresheets((s) => ({ ...s, etchings }));
 }
 
-/** The etchings on your copies as they stand now (Dec 17; GET /api/scoresheets: one read), by copy. The end page's "what this game added". */
-export async function fetchEtchings(): Promise<Record<string, EtchingView[]>> {
-  const r = await api<{ etchings?: Record<string, EtchingView[]> }>("/api/scoresheets");
-  return r.etchings ?? {};
+/**
+ * The etchings on your copies as they stand now (Dec 17; GET /api/scoresheets: one read), by copy, and what an online game (its code) added
+ * to each, by etching id, as the server recorded it (Dec 30), with what later games have added since: the end page's "+N" and its total.
+ */
+export async function fetchEtchings(game: string): Promise<{ etchings: Record<string, EtchingView[]>; added: Record<string, { plus: EtchCounts; later: EtchCounts }> }> {
+  const r = await api<{ etchings?: Record<string, EtchingView[]>; added?: Record<string, { plus: EtchCounts; later: EtchCounts }> }>(`/api/scoresheets?game=${encodeURIComponent(game)}`);
+  return { etchings: r.etchings ?? {}, added: r.added ?? {} };
 }
 
 /** What opening the Forge Crate answers: its one copy (as stored), and its own etching if the opening rolled one. */

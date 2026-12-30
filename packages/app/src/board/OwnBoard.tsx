@@ -29,7 +29,7 @@ import { boardRatio } from "../fit/page.ts";
 import type { BoardProps } from "./types.ts";
 import { boardMarksOn, premovesOn } from "../prefs.ts";
 import { t, type Key } from "../i18n/index.ts";
-import { addPremove, dropYours, onYours, setMarks, setQueue, yours } from "./yours.ts";
+import { addPremove, dropYours, onLetGo, onYours, resting, setMarks, setQueue, yours } from "./yours.ts";
 
 let nextPieceId = 1;
 let boards = 0;
@@ -303,6 +303,7 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
 
   // ---------------- Selecting and moving ----------------
   const selected = useRef<string | null>(null);
+  useLayoutEffect(() => onLetGo(() => ((selected.current = null), redraw())), []);
   const press = useRef<Press | null>(null);
   const pressBox = useRef<Box | null>(null);
   const pressPointer = useRef<number | null>(null);
@@ -501,7 +502,8 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
   };
 
   const pressedDown = (e: PointerEvent) => {
-    if (small) return;
+    // (Where a card over the board has just closed: yours.ts restUnder.)
+    if (small || resting(e.clientX, e.clientY)) return;
     // (A second finger: the drag in progress is let go.)
     if (press.current) {
       cancelPress();
