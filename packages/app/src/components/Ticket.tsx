@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BATTLE_TOWER, TICKET_STACK, TOWER_SHOP, floorTickets } from "@chessroyale/core";
 import { pixelCentered } from "../pixel-type.ts";
@@ -54,9 +55,10 @@ const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-r
  * one by one, top first, they move and shrink into the small ticket, which bounces as each lands while your total counts up by one to
  * `total` (your tickets now; null: not known, so it counts this floor's). It stays. `note`: no tickets to show, this line in the XP's
  * place instead (the floor couldn't be saved). Drawn over the XP's box (`.tk-over`, absolute), so nothing on the screen moves at any step.
+ * `crate`: the floor paid a crate too, its line where the piles were once they've gone in.
  * CSS animations, one a ticket, nothing per frame; a tap skips to the end; reduced motion: the end at once, one riffle.
  */
-export function TicketsEarned({ earned, total, note }: { earned: number; total: number | null; note?: string }) {
+export function TicketsEarned({ earned, total, note, crate }: { earned: number; total: number | null; note?: string; crate?: ComponentChildren }) {
   const n = note ? 0 : Math.max(0, earned);
   const to = total ?? n;
   const from = Math.max(0, to - n);
@@ -140,7 +142,8 @@ export function TicketsEarned({ earned, total, note }: { earned: number; total: 
       <span class="es-earned-label tk-label" style={pixelCentered(t("tower.ticketsLabel"), 1)}>
         {t("tower.ticketsLabel")}
       </span>
-      <div class="tk-row" aria-hidden="true">
+      {phase === "done" && crate}
+      <div class="tk-row" aria-hidden="true" hidden={phase === "done" && !!crate}>
         <div class="tk-pile" ref={pile} style={{ width: `${pilesW}px` }} onAnimationEnd={landIn}>
           {Array.from({ length: n }, (_, i) => {
             const j = pileOf(i);

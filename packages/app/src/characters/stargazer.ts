@@ -1,6 +1,6 @@
 /**
- * The Stargazer, a champion (champions.ts; Eric, Dec 30: "a star moon, astronomy even … a more anime style … a staff that has … a radiating
- * planet that … hovers above the staff"; docs/decisions/2026-12-30-stargazer-champion.md): a grown young woman with big bright eyes and long
+ * Vela, a champion, `stargazer` in the code (champions.ts; Eric, Dec 30: "a star moon, astronomy even … a more anime style … a staff that has … a radiating
+ * planet that … hovers above the staff"; docs/decisions/2026-12-30-stargazer-champion.md, 2026-12-30-vela.md): a grown young woman with big bright eyes and long
  * sunset-colored hair, in a long night-sky coat with gold star trim, and a staff in both hands with a small ringed planet over its crescent.
  *
  * In the God King's frame (60 x 60, her feet at the bottom center), facing front, light from the top left. Only the God King's timing is
@@ -118,27 +118,37 @@ const plain = (name: string, paint: () => Part): string => part(name, () => ({ p
 type Eyes = "open" | "shut" | "wide" | "set" | "hurt" | "happy" | "wink";
 type Mouth = "smile" | "grin" | "oh" | "flat" | "grit";
 const HAIR = [
-  "........hhhHHHH.......",
-  "......hhhhhHHHHHi.....",
-  "....hhhhhhhHHHHHHii...",
-  "...hhhhhhhHHHHHHHHii..",
-  "..hhhHhhhhHHHHHiHHHii.",
-  "..hhHhhhhHHHHHiHHHHHi.",
-  ".hhhHhhhHHHHHiiHHHHHii",
-  ".hhHhhhhHHHHittHHiHHii",
-  ".hhHhhhHHHitttttHHiHiI",
-  "hhHHhhHHittttttttHiHiI",
-  "hhHHhHittttttttttTiHiI",
-  "hhHHHtttttttttttttiHiI",
-  "hhHHittttttttttttTiHiI",
-  "hhHHittttttttttttTiHiI",
-  "hhHiittttttttttttTIiiI",
-  "hHHi.tttttttttttt.IiiI",
-  "hHHi.tttttttttttT.IiiI",
-  "hHi..ttttttttttT..iiI",
-  "hHi....ttttttTS....iI.",
-  ".........TSS..........",
-  ".........TTS..........",
+  ".........hhhHHHH.......",
+  ".......hhhhhHHHHHi.....",
+  ".....hhhhhhhHHHHHHii...",
+  "....hhhhhhhHHHHHHHHii..",
+  "...hhHhhhhHHHHHHiHHHii.",
+  "..hhHhhhhHHHHHiiHHHHHii",
+  ".hhHhhhhHHHHHiittHHiHii",
+  ".hhHhhhHHHHiittttttiHiI",
+  ".hhHHhHtttttttttttTiHiI",
+  "hhHHhittttttttttttTiHiI",
+  "hhHHtttttttttttttttHHiI",
+  "hhHitttttttttttttttHHiI",
+  "hhHitttttttttttttttiHiI",
+  "hhHittttttttttttttTiHiI",
+  "hhHittttttttttttttTIiiI",
+  "hHHittttttttttttttTIiiI",
+  "hHHi.ttttttttttttt.IiiI",
+  "hHHi..tttttttttttT.IiiI",
+  "hHi....ttttttttTT..iiI.",
+  "hHi......tttTSS.....iI.",
+  "..........TSS..........",
+] as const;
+/** Her fringe, over her eyes: a few strands across the top and outer corner of the one on our left, a short one by the other. From the head's row 6. */
+const FRINGE = [
+  ".hhHhhhhHHHHHii..HHiHii",
+  ".hhHhhhhHHHii.....HiHiI",
+  ".hhHhhHi..........HiHiI",
+  "hhHHhHHi..........iHHiI",
+  "hhHH.Hi............HHiI",
+  "hhHi.Hi............HHiI",
+  "hhHi.i............HiHiI",
 ] as const;
 /** Her eyes, 14 wide, big, a light high in each; she looks to our left, at the game. */
 const EYES: Record<Eyes, readonly string[]> = {
@@ -158,12 +168,13 @@ const MOUTHS: Record<Mouth, readonly string[]> = {
   flat: ["......", ".mmmm."],
   grit: ["..mm..", ".m..m."],
 };
-const HEAD_MID = 11;
+const HEAD_MID = 12;
 const paintHead = (eyes: Eyes, mouth: Mouth): Part => {
   const cv = HAIR.map((r) => [...r]);
-  stamp(cv, 4, 8, EYES[eyes]);
-  stamp(cv, 4, 15, [eyes === "hurt" ? "" : ".BB........BB."]);
-  stamp(cv, 8, 16, MOUTHS[mouth]);
+  stamp(cv, 5, 8, EYES[eyes]);
+  stamp(cv, 5, 14, [eyes === "hurt" ? "" : "BB..........BB"]);
+  stamp(cv, 9, 16, MOUTHS[mouth]);
+  stamp(cv, 0, 6, FRINGE);
   return { grid: toGrid(cv) };
 };
 /** The star in her hair. */
@@ -739,7 +750,7 @@ const ANIMS: Record<GodKingAnim | "cant", Anim> = {
 export const STARGAZER: Character = {
   id: "stargazer",
   boss: true,
-  name: "The Stargazer",
+  name: "Vela",
   w: GOD_KING.w,
   h: GOD_KING.h,
   foot: GOD_KING.foot,

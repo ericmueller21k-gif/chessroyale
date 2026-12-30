@@ -29,8 +29,8 @@ export const friendsStatus = () => status;
 export const friendsLoading = () => !!forAccount && status === "unknown";
 /**
  * The list's first load for this account: "waiting" until its answer (none to wait for where a guest must sign in), "failed" when none
- * came (offline, a server error; the list stays as it was), else "done". Settings' `data-settled` waits on it: FriendSettings draws its
- * section only once the list is here, so a capture taken before would miss it (e2e/languages.spec.ts on main ffeb4d3c, Dec 19).
+ * came (offline, a server error; the list stays as it was), else "done". Settings' `data-settled` waits on it: FriendSettings is
+ * greyed until the list is here, so a capture taken before would show it so (e2e/languages.spec.ts on main ffeb4d3c, Dec 19).
  */
 export type FriendsLoad = "waiting" | "failed" | "done";
 let load: FriendsLoad = "waiting";

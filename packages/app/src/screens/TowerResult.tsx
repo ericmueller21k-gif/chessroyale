@@ -1,7 +1,8 @@
 import { useEffect, useState } from "preact/hooks";
-import { BATTLE_TOWER, TICKET_STACK, bestMoveTickets, floorBossCount, floorTickets, floorUnlocks, stackTickets } from "@chessroyale/core";
+import { BATTLE_TOWER, TICKET_STACK, bestMoveTickets, crateDef, crateName, floorBossCount, floorTickets, floorUnlocks, stackTickets } from "@chessroyale/core";
 import { partOf } from "../boss-side.ts";
 import { floorOutcome, floorRating, livesLeftWords, livesOf, lostWords, towerApi, type FloorOutcome, type TicketsPaid, type TowerEnd } from "../tower.ts";
+import { CRATE_ART } from "../components/RewardBox.tsx";
 import { TicketsEarned } from "../components/Ticket.tsx";
 import { pixelCentered } from "../pixel-type.ts";
 import type { GameView } from "../game.ts";
@@ -56,6 +57,8 @@ export interface TowerEndView {
    */
   stack: boolean;
   tickets?: { earned: number; total: number | null; best?: number };
+  /** A party's floor won on your own copy: this floor, whose crate (if it paid you one) is named with its tickets. */
+  crateOn?: number;
 }
 
 /** The best moves you found on this floor, as the match counted them (the boss view's `bestMoves`, yours by your seat's id). */
@@ -201,8 +204,22 @@ function partyEnd(match: GameView, left: boolean): TowerEndView {
     // for someone helping in another's climb (`mine` "none": no climb of theirs moved, as no crate or best).)
     // (Boingo's towers on it, Dec 14: theirs on any end but a leave, the room's count.)
     stack: (won || tower > 0) && tp.mine !== "none",
+    ...(won && tp.mine === "party" ? { crateOn: floor } : {}),
     ...((won || tower > 0) && tp.mine !== "none" ? { tickets: { earned: (won ? floorTickets(floor) + bestFound(match) : 0) + tower, total: null, best: won ? bestFound(match) : 0 } } : {}),
   };
+}
+
+/** The crate a floor paid: its picture and "+1 Winter Crate", in the tickets' type. */
+function CrateGot({ id }: { id: string }) {
+  const Art = CRATE_ART[crateDef(id)?.look ?? "winter"];
+  return (
+    <p class="tk-have tk-crate" data-testid="tower-crate">
+      <span class="tk-crate-art" aria-hidden="true">
+        <Art />
+      </span>
+      <span>{t("results.gotCrates", { n: 1, crate: crateName(id) })}</span>
+    </p>
+  );
 }
 
 /**
@@ -220,19 +237,25 @@ export function TowerTickets({ end, go }: { end: TowerEndView; go: boolean }) {
     return () => clearTimeout(t);
   }, [go]);
   const paid = !!end.tickets;
-  const [have, setHave] = useState<number | null | undefined>(undefined);
+  const [have, setHave] = useState<{ tickets: number | null; crate?: string } | undefined>(undefined);
+  // (Asked once the XP has come, never as the screen opens: the room writes the floor's pay before the XP's.)
+  const ask = end.party && paid && (go || late);
   useEffect(() => {
-    if (!end.party || !paid) return;
+    if (!ask) return;
     let on = true;
-    void towerApi.shop().then((a) => on && setHave(a.ok && typeof a.body.tickets === "number" ? a.body.tickets : null));
+    void towerApi.shop().then((a) => {
+      if (!on) return;
+      const crate = a.ok && end.crateOn !== undefined && a.body.crate?.floor === end.crateOn ? a.body.crate.id : undefined;
+      setHave({ tickets: a.ok && typeof a.body.tickets === "number" ? a.body.tickets : null, ...(crate ? { crate } : {}) });
+    });
     return () => {
       on = false;
     };
-  }, [end.party, paid]);
+  }, [ask]);
   if (!(go || late) || !end.stack) return null;
   if (end.tickets) {
-    const total = end.party ? have : end.tickets.total;
-    return total === undefined ? null : <TicketsEarned earned={end.tickets.earned} total={total} />;
+    const total = end.party ? have?.tickets : end.tickets.total;
+    return total === undefined ? null : <TicketsEarned earned={end.tickets.earned} total={total} crate={have?.crate && <CrateGot id={have.crate} />} />;
   }
   return end.error ? <TicketsEarned earned={0} total={null} note={end.error} /> : null;
 }
