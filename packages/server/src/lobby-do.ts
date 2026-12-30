@@ -970,7 +970,7 @@ export class Lobby extends DurableObject<Env> {
       // from its session as it's taken (residents.ts): the host rule passes over it while a real person is here, and a lobby of
       // residents alone never asks the engine server (lobby.ts). What they wear is their locker's, never the app's word (`msg.look`, a
       // modified app's, would show everyone an item it doesn't own: audit job D, Dec 6); none read leaves a held seat's look as it was.
-      const result = core.connect(msg.token, joining?.name ?? msg.name, msg.device, practice, joining?.rating ?? null, joining?.look, attached?.userId, typeof msg.lastBoss === "string" ? msg.lastBoss : null, typeof msg.evalBar === "boolean" ? msg.evalBar : null, admin || this.env.MAIA_TEST === "1", { pass: msg.party, seat: msg.seat }, msg.seeded === true, !!attached?.resident, msg.steps === true, msg.firstGames === true, !!attached?.staff);
+      const result = core.connect(msg.token, joining?.name ?? msg.name, msg.device, practice, joining?.rating ?? null, joining?.look, attached?.userId, typeof msg.lastBoss === "string" ? msg.lastBoss : null, typeof msg.evalBar === "boolean" ? msg.evalBar : null, admin || this.env.MAIA_TEST === "1", { pass: msg.party, seat: msg.seat }, msg.seeded === true, !!attached?.resident, msg.steps === true, msg.firstGames === true, msg.awake === true, !!attached?.staff);
       // A new player took a seat: the one held for their account, else the oldest held for the players on their way. (A party's member
       // had their own.) Their account's hold goes once they're seated anyway (a second tab: reserveSeats held nothing more for it).
       if (result.ok && !core.inCrowdParty(result.playerId)) {

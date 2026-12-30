@@ -18,10 +18,12 @@ import { Notice } from "./Home.tsx";
 
 /** The party's other seats (CROWD_PARTY_MAX - 1): its friends as they joined, then those invited, then "+". */
 export function partySlots(client: PartyClient, serverNow: number): PartySlot[] {
-  const p = client.party;
+  // (Until the server answers: the party as this device last knew it, as Squads' card.)
+  const p = client.party ?? client.last?.party;
+  const me = client.memberId ?? client.last?.me;
   if (!p) return Array.from({ length: CROWD_PARTY_MAX - 1 }, (_, i) => ({ kind: "open", key: `open-${i}` }));
   const friends: PartySlot[] = p.members
-    .filter((m) => m.id !== client.memberId)
+    .filter((m) => m.id !== me)
     .map((m) => ({ kind: "friend", key: m.id, name: m.name, ...(m.uid ? { uid: m.uid } : {}), ...(m.look ? { look: m.look } : {}), ...(m.connected ? {} : { away: true }), ...(m.id === p.leaderId ? { lead: true } : {}) }));
   const invited: PartySlot[] = (p.invited ?? []).filter((i) => i.expiresAt > serverNow).map((i) => ({ kind: "invited", key: `inv-${i.uid}`, name: i.name }));
   const taken = [...friends, ...invited].slice(0, CROWD_PARTY_MAX - 1);
@@ -62,9 +64,11 @@ export function CrowdPartyScreen({
     return () => clearInterval(t);
   }, []);
   const idle = useMemo(idleView, []);
-  const p = client.party;
+  const p = client.party ?? client.last?.party ?? null;
   const slots = partySlots(client, Date.now() + client.skew);
   const leader = p?.members.find((m) => m.id === p.leaderId);
+  // (Nothing known yet: the one who made it leads. Someone let in by an invite isn't told otherwise for that moment.)
+  const leading = p ? p.leaderId === (client.memberId ?? client.last?.me) : client.made;
   const searching = !!lobby;
   const asking = !searching && p?.state === "queueing";
   // (Why the last search stopped, when everyone was away (the server's CROWD_PARTY.awayStopMs, N5): on top of the screen, pushing nothing (eric.md), until its X or the next
@@ -76,10 +80,14 @@ export function CrowdPartyScreen({
   }, [awayStop]);
   const party: QueueParty = {
     slots,
-    leaderName: client.isLeader ? t("common.you") : (leader?.name ?? t("party.theLeader")),
-    leading: client.isLeader,
+    leaderName: leading ? t("common.you") : (leader?.name ?? t("party.theLeader")),
+    leading,
     idle: !searching && !asking,
     ...(asking ? { asking: p?.busy ? { busy: p.busy.waitSeconds, line: fromServer(p.busy.message) } : { busy: null } } : {}),
+    live: client.live,
+    finding: client.search === "asked",
+    notStarted: client.search === "lost",
+    down: client.down && !client.done,
     onInvite: () => setSheet(true),
     onFind: () => client.queue(),
     onCancel: () => client.cancel(),

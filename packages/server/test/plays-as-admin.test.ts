@@ -329,6 +329,22 @@ describe("a play keeps what it started with", () => {
     expect((await win(w.tools, await start(w.tools))).status).toBe(200);
   });
 
+  it("a lobby's hello: a page waking from a phone's sleep isn't staff, and staff aren't a waking page; an admin playing as a player keeps a staff name", async () => {
+    const w = await world();
+    for (const [id, name] of [[w.eric.id, "HunChess Eric"], [w.ann.id, "HunChess Ann"]]) await w.sql.run("UPDATE users SET name = ? WHERE id = ?", name, id);
+    for (const [id, cookie, name] of [[w.eric.id, w.player, "HunChess Eric"], [w.ann.id, w.ann.cookie, "Player 1"]] as const)
+      for (const awake of [false, true]) {
+        const d = await door(Lobby, w, { name: "x", device: "phone" });
+        const first = await d.open(cookie);
+        await first.hello(undefined, { steps: true, ...(awake ? { awake: true } : {}) });
+        expect([d.seat(id).name, !!d.seat(id).admin], `awake: ${awake}`).toEqual([name, false]);
+        // (Its page again on a second socket: one that woke changes nothing on its seat; one that loaded afresh says anew what it can do.)
+        const { token } = first.ws.sent.find((m) => m.t === "welcome")!;
+        await (await d.open(cookie)).hello(token as string, awake ? { awake: true } : {});
+        expect([d.seat(id).name, !!d.seat(id).admin, !!d.seat(id).steps], `awake: ${awake}, again`).toEqual([name, false, awake]);
+      }
+  });
+
   /** A lobby's object on a fake runtime, and someone's way in: their request (its cookies), then their hello. */
   async function door(Kind: typeof Lobby | typeof SquadsLobby, w: World, hello: Json) {
     const store = new Map<string, unknown>();
@@ -356,7 +372,7 @@ describe("a play keeps what it started with", () => {
     const open = async (cookie: string) => {
       await lobby.fetch(new Request("https://hunchess.com/api/lobby/ADMIN/ws", { headers: { Upgrade: "websocket", cookie } }));
       const ws = sockets.at(-1)!;
-      return { ws, admin: () => !!ws.deserializeAttachment().admin, hello: (token?: string) => lobby.webSocketMessage(ws as unknown as WebSocket, JSON.stringify({ t: "hello", ...hello, ...(token ? { token } : {}) })) };
+      return { ws, admin: () => !!ws.deserializeAttachment().admin, hello: (token?: string, more: Json = {}) => lobby.webSocketMessage(ws as unknown as WebSocket, JSON.stringify({ t: "hello", ...hello, ...more, ...(token ? { token } : {}) })) };
     };
     const come = async (cookie: string, token?: string) => {
       const { ws, hello: say } = await open(cookie);
@@ -366,7 +382,7 @@ describe("a play keeps what it started with", () => {
       return { socket: !!ws.deserializeAttachment().admin, token: welcome!.token };
     };
     const seat = (id: string) => {
-      const r = store.get("lobby") as { humans: { id: string; name: string; admin?: boolean }[]; accounts: Record<string, string> };
+      const r = store.get("lobby") as { humans: { id: string; name: string; admin?: boolean; steps?: boolean }[]; accounts: Record<string, string> };
       return r.humans.find((h) => r.accounts[h.id] === id)!;
     };
     return { come, open, seat };
