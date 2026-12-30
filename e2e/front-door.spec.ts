@@ -411,6 +411,49 @@ test("Back closes a window, and the page under it stays as you left it (Dec 30):
   await expect(windows).toHaveCount(0);
 });
 
+test("Back in a queue begun on the site's first page is home with the search on, a lobby stays however often it's pressed, and a battle keeps its address and closes its gear first (Dec 30)", async ({ page }) => {
+  const path = () => page.evaluate(() => location.pathname);
+  const back = () => page.evaluate(() => new Promise((ok) => (addEventListener("popstate", () => setTimeout(ok, 50), { once: true }), history.back())));
+  const play = page.getByRole("button", { name: "PLAY", exact: true });
+  // (A queue of its own: the other project's run is searching too.)
+  await page.goto(`/?nolanding&debug&pool=back-${test.info().project.name}-${test.info().repeatEachIndex}`);
+  await expect(play).toBeVisible();
+  // A 1 v 1 queue: Back is home, the search going on (it left the site).
+  await pickMode(page, "1 v 1");
+  await play.click();
+  await expect(page.locator(".dv-search")).toBeVisible();
+  await back();
+  await expect(page.locator(".fd-search-title")).toHaveText("Searching · 1 v 1");
+  expect(await path()).toBe("/");
+  await page.locator(".fd-search-acts").getByRole("button", { name: /^Cancel/ }).click();
+  await page.locator(".fd-search-acts").getByRole("button", { name: /^Yes/ }).click();
+  await expect(play).toBeEnabled();
+  // A lobby: Back twice, and it's still there.
+  await openPlayWithFriends(page);
+  await page.getByRole("button", { name: "Get friend code" }).click();
+  await expect.poll(path).toMatch(/^\/lobby\/[A-Z2-9]{5}$/);
+  const lobby = await path();
+  for (let i = 0; i < 2; i++) {
+    await back();
+    await expect(page.locator(".screen.lobby")).toBeVisible();
+    expect(await path()).toBe(lobby);
+  }
+  // A solo battle: Back stays and keeps its address; with the gear open, it closes the gear.
+  await page.goto("/?nolanding&debug&boss=gingerbread");
+  await bossAloneFromHome(page);
+  await expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind), { timeout: 60_000 }).toBe("play");
+  const battle = await path();
+  await page.getByRole("button", { name: "Match options" }).click();
+  const gear = page.getByRole("dialog", { name: "Match options" });
+  await expect(gear).toBeVisible();
+  for (let i = 0; i < 2; i++) {
+    await back();
+    await expect(gear).toHaveCount(0);
+    expect(await page.evaluate(() => (window as any).match?.phase?.kind)).toBe("play");
+    expect(await path()).toBe(battle);
+  }
+});
+
 test("Back in a lobby, in an Auto chess game or in the Colosseum moves nothing, its address included: a reload comes back to it (Dec 24, the tapper); from Auto chess's first page it's the page before (Dec 30)", async ({ page, isMobile }) => {
   const path = () => page.evaluate(() => location.pathname);
   // (Not `goBack`, which waits for an address the app has already put back.)
