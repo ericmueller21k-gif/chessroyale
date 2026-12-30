@@ -458,28 +458,58 @@ function putDown(ws: WebSocket) {
 /** Leaves still on their way (`partingWord`), by address: called, it's taken back, and answers how to say it again. */
 const partings = new Map<string, () => () => void>();
 /** Last words not said yet, each till it's said, taken back or given up. */
-const unsaid = new Set<Promise<void>>();
+const unsaid = new Set<Promise<unknown>>();
 
-/** Once every last word on its way has been said, or after LEAVING.confirmWaitMs (no way through). */
-export async function partingsSaid(): Promise<void> {
-  if (!unsaid.size) return;
-  let timer: ReturnType<typeof setTimeout>;
-  const enough = new Promise<void>((done) => (timer = setTimeout(done, LEAVING.confirmWaitMs)));
-  await Promise.race([Promise.all(unsaid), enough]);
-  clearTimeout(timer!);
+/** Something said to a server as you leave, till it's answered: a sign-out waits for it (`partingsSaid`). */
+export function saying(word: Promise<unknown>): void {
+  const till: Promise<unknown> = word.catch(() => undefined).then(() => unsaid.delete(till));
+  unsaid.add(till);
+}
+
+/**
+ * Once every last word on its way has been said, or after LEAVING.confirmWaitMs (no way through; those aren't waited for again). At once
+ * when the page is hidden or closed, which may be the last thing it does: false.
+ */
+export async function partingsSaid(): Promise<boolean> {
+  if (!unsaid.size) return true;
+  if (document.visibilityState === "hidden") return false;
+  const waited = [...unsaid];
+  let end!: (here: boolean) => void;
+  const enough = new Promise<boolean>((done) => (end = done));
+  const timer = setTimeout(() => end(true), LEAVING.confirmWaitMs);
+  const hidden = () => document.visibilityState === "hidden" && end(false);
+  const closed = () => end(false);
+  globalThis.addEventListener?.("visibilitychange", hidden);
+  globalThis.addEventListener?.("pagehide", closed);
+  const here = await Promise.race([Promise.all(waited).then(() => true), enough]);
+  clearTimeout(timer);
+  globalThis.removeEventListener?.("visibilitychange", hidden);
+  globalThis.removeEventListener?.("pagehide", closed);
+  for (const word of waited) unsaid.delete(word);
+  return here;
+}
+
+/** The match, lobby or party at this socket's address has closed, by the server's word (its status: the same address without the "/ws"). */
+async function closedNow(url: string): Promise<boolean> {
+  try {
+    const res = await fetch(url.replace(/^ws/, "http").replace(/\/ws(\?.*)?$/, ""), { signal: AbortSignal.timeout(5000) });
+    return res.status === 404 && ((await res.json()) as { open?: boolean }).open === false;
+  } catch {
+    return false;
+  }
 }
 
 /**
  * Resign or Leave pressed with no connection, for a match or party the screen has left: said as soon as there's a way through (`hello`, as
- * the same seat, then `last`), so nobody waits for someone who has gone. After LEAVING.awayMs the server's away rule has done it.
+ * the same seat, then `last`), so nobody waits for someone who has gone. After LEAVING.awayMs the server's away rule has done it, and one that
+ * has closed has nobody to tell.
  * Back in the same match or party meanwhile (Cancel, then PLAY, can give the same seat again), a Leave is taken back: `MatchLink.connect`.
  * A Resign isn't: you said yes to what it costs, and PLAY goes back into a 1 v 1 still going.
  */
 export function partingWord(url: string, hello: object, last: { t: string }): void {
   partings.get(url)?.();
   let settle = () => {};
-  const word = new Promise<void>((done) => (settle = done)).then(() => void unsaid.delete(word));
-  unsaid.add(word);
+  saying(new Promise<void>((done) => (settle = done)));
   const link: MatchLink = new MatchLink({
     label: "parting",
     aside: true,
@@ -492,7 +522,12 @@ export function partingWord(url: string, hello: object, last: { t: string }): vo
       link.end();
       setTimeout(() => link.dispose(), 1000);
     },
-    refused: async () => false,
+    refused: async () => {
+      if (!(await closedNow(url)) || link.closed) return false;
+      settle();
+      link.dispose();
+      return true;
+    },
     changed: () => undefined,
   });
   link.connect();

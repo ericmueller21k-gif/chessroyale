@@ -34,9 +34,12 @@ function Card({ name, has, fresh }: { name: string; has: boolean; fresh: boolean
   }, []);
   const save = async () => {
     if (busy) return;
+    // (Open till it's signed out, its button greyed: Dec 30.)
     if (again) {
-      close();
-      return void signOut();
+      setBusy(true);
+      return signOut()
+        .then(close, (e: Error) => setBad(told("signin", e.message)))
+        .finally(() => setBusy(false));
     }
     const short = passwordLengthProblem(next);
     if (old && !now) return setBad(t("signin.up.noNow"));

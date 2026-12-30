@@ -82,6 +82,8 @@ const badTower = TOWER_LINES.bad;
 const towerKind = field('"solo" or "party"', refused([null, true, 5, "", "both", [], {}], 400, badTower));
 const playerId = field("a player's id: 1 to 64 letters, digits, - or _", refused([...NOT_TEXT, "", LONG], 400, "Bad request"));
 const newPassword = field("a password long enough, not too long and not a common one", refused([...NOT_TEXT, "", "short", LONG, "password123"], 400, null));
+/** Whose session or account ends: the page's own. */
+const ownAccount = field("the account's own id", refused([...NOT_TEXT, "", "someone-else", LONG], 409, SERVER_LINES.otherAccount));
 const gone: Answer = [404, SERVER_LINES.partyClosed];
 const hidden: Answer = [404, "Not found"];
 
@@ -120,8 +122,8 @@ export const ROUTES: Row[] = [
   { method: "GET", path: "/api/auth/google/start", who: "anyone", ok: 503 },
   { method: "GET", path: "/api/auth/google/callback", who: "anyone", ok: 503 },
   { method: "POST", path: "/api/auth/guest-start", who: "anyone", body: {} },
-  { method: "POST", path: "/api/auth/logout", who: "player", body: {}, signedOut: [401, SERVER_LINES.noAccount] },
-  { method: "POST", path: "/api/auth/logout/everywhere", who: "player", body: {}, signedOut: [401, SERVER_LINES.noAccount] },
+  { method: "POST", path: "/api/auth/logout", who: "player", body: { user: "@me" }, signedOut: [401, SERVER_LINES.noAccount], fields: { user: ownAccount } },
+  { method: "POST", path: "/api/auth/logout/everywhere", who: "player", body: { user: "@me" }, signedOut: [401, SERVER_LINES.noAccount], fields: { user: ownAccount } },
   { method: "GET", path: "/api/me", who: "anyone" },
   { method: "POST", path: "/api/me", who: "anyone", body: {} },
   {
@@ -170,7 +172,7 @@ export const ROUTES: Row[] = [
     fields: { upTo: field("the notice's number", refused(["x", {}, ["x"], TOO_BIG], 400, "Which notice?")) },
   },
   { method: "GET", path: "/api/me/data", who: "player" },
-  { method: "POST", path: "/api/me/delete", who: "player", body: { confirm: "delete" }, fields: { confirm: field('"delete"', refused([...NOT_TEXT, "", "yes", LONG], 400, SERVER_LINES.confirmDelete)) } },
+  { method: "POST", path: "/api/me/delete", who: "player", body: { confirm: "delete", user: "@me" }, fields: { confirm: field('"delete"', refused([...NOT_TEXT, "", "yes", LONG], 400, SERVER_LINES.confirmDelete)), user: ownAccount } },
 
   // ---------------- The shop and the locker ----------------
   { method: "GET", path: "/api/shop", who: "player" },

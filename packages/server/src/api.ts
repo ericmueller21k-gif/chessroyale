@@ -50,7 +50,7 @@ import { callerNetwork } from "./limits.ts";
 import { supportCode } from "./support-code.ts";
 import { checkoutKind, returnCheck, salesFor, startCheckout, testMode } from "./checkout.ts";
 import { expireSession, refundSender, stripeOf, StripeError } from "./stripe.ts";
-import { AUTOCHESS_PVP, CHAMPION_LINES, TUTORIAL, TUTORIAL_CRATE_ID, tutorialPool, WELCOME_CHEST_ID, XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, CONFIRM_EMAIL_LINES, GUEST, GUEST_LINES, HIDDEN_ROOM, BUY_LINES, PASSWORD, PLAYER_AGE, SIGN_UP_LINES, TOO_YOUNG, ageClosedLine, minAgeIn, noAccountLine, FAIRPLAY, REFUND_LINES, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, shopPrices, SERVER_LINES, type RankMode, CROWD_LOBBY_SIZE } from "@chessroyale/core";
+import { AUTOCHESS_PVP, CHAMPION_LINES, PAGE_TOO_OLD, TUTORIAL, TUTORIAL_CRATE_ID, tutorialPool, WELCOME_CHEST_ID, XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, CONFIRM_EMAIL_LINES, GUEST, GUEST_LINES, HIDDEN_ROOM, BUY_LINES, PASSWORD, PLAYER_AGE, SIGN_UP_LINES, TOO_YOUNG, ageClosedLine, minAgeIn, noAccountLine, FAIRPLAY, REFUND_LINES, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, shopPrices, SERVER_LINES, type RankMode, CROWD_LOBBY_SIZE } from "@chessroyale/core";
 import {
   checkName,
   buyItem,
@@ -1229,7 +1229,9 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       },
     });
   }
-  // POST /api/me/delete {confirm: "delete"}: "Delete account" (Settings, after a confirmation). Everything personal goes
+  // A sign-out or a delete is for the account the page shows: it says which (`user`, its id), and another's is a 409, nothing done.
+  const forAnother = (user: unknown): Response | null => (user === current.id ? null : json({ message: SERVER_LINES.otherAccount }, 409));
+  // POST /api/me/delete {confirm: "delete", user}: "Delete account" (Settings, after a confirmation). Everything personal goes
   // (account-data.ts), every session with it (signed out on every device), and the live hub forgets the account
   // (online now, its global chat lines). The app then starts afresh as a new guest.
   /** The live hub forgets an account that's gone: its chat lines and presence. */
@@ -1242,8 +1244,12 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   if (path === "/api/me/delete" && request.method === "POST") {
     // Only from this site's own page, as JSON (a form from anywhere else can't send it), and only confirmed.
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
-    const b = (await jsonBody(request)) as { confirm?: unknown };
+    const b = (await jsonBody(request)) as { confirm?: unknown; user?: unknown };
     if (b?.confirm !== "delete") return json({ message: SERVER_LINES.confirmDelete }, 400);
+    // (A page from before it said so: reload it first.)
+    if (b.user === undefined) return json({ message: PAGE_TOO_OLD }, 409);
+    const no = forAnother(b.user);
+    if (no) return no;
     // (Its open checkouts closed at Stripe first (PR 8), so none is paid after it goes; one paid anyway is refunded at once: unclaimed.)
     const stripe = stripeOf(env, fetcher);
     if (stripe) for (const id of await openCheckouts(sql, current.id, now)) await expireSession(stripe, id).catch(() => undefined);
@@ -1926,9 +1932,13 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
 
   // POST /api/auth/logout: a fresh guest on this device (where sign-in is set up, the empty guest profile with no account or session, Dec 14;
   // elsewhere a guest account). POST /api/auth/logout/everywhere (Settings' "Sign out everywhere", Dec 3):
-  // every session of a signed-in account ends (another device, a copied cookie), then the same. A guest has only this device's.
+  // every session of a signed-in account ends (another device, a copied cookie), then the same. A guest has only this device's. Both take
+  // {user}, the page's, as the delete does; a page from before it said so can still sign out.
   const everywhere = path === "/api/auth/logout/everywhere";
   if ((path === "/api/auth/logout" || everywhere) && request.method === "POST") {
+    const said = (await jsonBody(request)).user;
+    const no = said === undefined ? null : forAnother(said);
+    if (no) return no;
     if (everywhere && isSignedIn(current)) {
       await endForgotten(() => forgetUser(current.id), () => endAllSessions(sql, current.id));
     } else if (token) {

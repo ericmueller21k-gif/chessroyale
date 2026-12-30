@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
-import { NAME_CHANGE_LINES, PASSWORD_CARD_LINES, PLAYER_AGE, RANKED_EMAIL_LINE, SIGN_UP_LINES, SUPPORT_CODE_LINE, ageClosedLine } from "@chessroyale/core";
+import { LEAVING, NAME_CHANGE_LINES, PASSWORD_CARD_LINES, PLAYER_AGE, RANKED_EMAIL_LINE, SIGN_UP_LINES, SUPPORT_CODE_LINE, ageClosedLine } from "@chessroyale/core";
 import { localSql, named, pageAccountId, pickMode, test } from "./helpers.ts";
 import { plainTag } from "./plain-tag.ts";
 
@@ -653,6 +653,13 @@ test("signing out while your Squads party's lobby waits leaves the lobby too: it
   await page.context().close();
 });
 
+/** The lobby this device goes back to, once its seat there is kept (the count is on screen before the lobby's welcome brings it). */
+const keptLobby = async (page: Page) => {
+  const code = () => page.evaluate(() => [localStorage.getItem("brc.current")].find((c) => c && localStorage.getItem(`brc.lobby.${c}`)) ?? "");
+  await expect.poll(code, { timeout: 15_000 }).toMatch(/^[A-Z2-9]{5}$/);
+  return code();
+};
+
 test("signing out on Settings loaded again gives up the lobby seat this device only remembers (Dec 30)", { tag: "@phone-only" }, async ({ page }) => {
   await signInOn(page);
   await page.goto("/");
@@ -663,8 +670,7 @@ test("signing out on Settings loaded again gives up the lobby seat this device o
   await pickMode(page, "50 v 50");
   await play(page).click();
   await expect(page.locator(".fd-count-of")).toHaveText("/ 100", { timeout: 15_000 });
-  const code = await page.evaluate(() => localStorage.getItem("brc.current"));
-  expect(code).toMatch(/^[A-Z2-9]{5}$/);
+  const code = await keptLobby(page);
   const said: string[] = [];
   page.on("websocket", (ws) => ws.url().includes(`/api/lobby/${code}`) && ws.on("framesent", (f) => said.push(String(f.payload))));
   // (The leave's own socket a second late, as a slow line makes it: the session ends only once it's said, or the lobby refuses it and
@@ -678,4 +684,85 @@ test("signing out on Settings loaded again gives up the lobby seat this device o
   await expect.poll(async () => (await me(page)).signedIn).toBe(false);
   await expect.poll(() => said.filter((m) => m === '{"t":"leave"}').length, { message: "the lobby is told, once" }).toBe(1);
   expect(await page.evaluate((c) => Object.keys(localStorage).filter((k) => k === "brc.current" || k === `brc.lobby.${c}`), code)).toEqual([]);
+});
+
+test("a sign-out still waiting for its lobby: the page loaded again is signed out, and a queue joined meanwhile is left too (Dec 30)", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(2 * 60_000);
+  await signInOn(page);
+  const name = `Lee${tag()}`;
+  await page.goto("/");
+  await signUp(page, name);
+  await closeWelcome(page);
+  const said: string[] = [];
+  page.on("websocket", (ws) => /\/api\/lobby\//.test(ws.url()) && ws.on("framesent", (f) => said.push(`${ws.url().split("/").at(-2)} ${f.payload}`)));
+  /** In a lobby, then Settings loaded by its address, where the leave's own socket waits for `go`. */
+  let first = "";
+  let go = () => {};
+  await page.routeWebSocket(/\/api\/lobby\//, async (ws) => {
+    if (first && ws.url().includes(first)) await new Promise<void>((done) => (go = done));
+    ws.connectToServer();
+  });
+  const signOutHeld = async () => {
+    first = "";
+    await page.goto(`/?nolanding&debug&pool=wait-${Date.now().toString(36).slice(-6)}`);
+    await pickMode(page, "50 v 50");
+    await play(page).click();
+    await expect(page.locator(".fd-count-of")).toHaveText("/ 100", { timeout: 15_000 });
+    first = await keptLobby(page);
+    await page.goto("/settings?nolanding");
+    await page.getByRole("button", { name: "Sign out", exact: true }).click({ timeout: 10_000 });
+  };
+  // (That wait ends here only when the test says so, however slow the computer.)
+  await page.addInitScript((most) => {
+    const real = window.setTimeout;
+    window.setTimeout = ((fn: () => void, ms?: number) => real(fn, ms === most ? 60_000 : ms)) as typeof window.setTimeout;
+  }, LEAVING.confirmWaitMs);
+  await signOutHeld();
+  await page.reload();
+  await expect.poll(async () => (await me(page)).signedIn).toBe(false);
+  await page.goto("about:blank");
+  expect((await page.request.post("/api/auth/password", { data: { who: name, password: PASS } })).status()).toBe(200);
+  await signOutHeld();
+  // (Its button greyed while it waits, in its place.)
+  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Back" }).first().click();
+  await pickMode(page, "50 v 50");
+  await play(page).click();
+  const second = await keptLobby(page);
+  expect(second).not.toBe(first);
+  go();
+  await expect.poll(async () => (await me(page)).signedIn).toBe(false);
+  await expect.poll(() => said.filter((m) => m.endsWith(' {"t":"leave"}')).sort()).toEqual([`${first} {"t":"leave"}`, `${second} {"t":"leave"}`].sort());
+});
+
+test("a sign-out or a delete is for the account the page shows (Dec 30)", async ({ page, browser }) => {
+  await signInOn(page);
+  const [mine, other] = [`Max${tag()}`, `Sam${tag()}`];
+  const elsewhere = await browser.newContext(test.info().project.use);
+  const q = await elsewhere.newPage();
+  await signInOn(q);
+  await q.goto("/");
+  await signUp(q, other);
+  await closeWelcome(q);
+  await elsewhere.close();
+  await page.goto("/");
+  await signUp(page, mine);
+  await closeWelcome(page);
+  const as = async (who: string) => expect((await page.request.post("/api/auth/password", { data: { who, password: PASS } })).status()).toBe(200);
+  await page.goto("/settings");
+  await as(other);
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page.getByText("Another account is signed in.")).toBeVisible();
+  await expect(page.locator(".settings-row, .fd-toggle").filter({ hasText: other }).first()).toBeVisible();
+  expect(await me(page)).toMatchObject({ name: other, signedIn: true });
+  await as(mine);
+  await page.goto("/settings");
+  await as(other);
+  await page.getByRole("button", { name: "Delete account" }).click();
+  const box = page.getByRole("group").filter({ has: page.locator("#fd-delete-title") });
+  await box.locator(".fd-btn.danger").click();
+  await expect(box.getByRole("alert")).toBeVisible();
+  expect(await me(page)).toMatchObject({ name: other, signedIn: true });
+  await as(mine);
+  expect(await me(page)).toMatchObject({ name: mine, signedIn: true });
 });

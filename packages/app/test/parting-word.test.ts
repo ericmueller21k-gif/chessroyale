@@ -313,7 +313,7 @@ describe("leaving with no connection", () => {
     offs.forEach((off) => off());
   });
 
-  it("another account on this page by the end of that wait (another tab's sign-in) is neither signed out nor deleted (Dec 30)", async () => {
+  it("a sign-out or a delete is for the account the page showed as it was asked (Dec 30)", async () => {
     const { beforeSignOut, deleteMyAccount, loadAccount, refreshProfile, signOut } = await import("../src/account.ts");
     const c = (await cases())[0]!;
     let id = "a";
@@ -553,5 +553,128 @@ describe("a 50 v 50 party on this device (Dec 30)", () => {
     word(ws, { t: "error", message: "That party has closed." });
     expect(keptNow()).toEqual([]);
     expect(again.done).toBe(true);
+  });
+});
+
+describe("while a sign-out waits for a Leave (Dec 30)", () => {
+  const GUEST = { user: { id: "guest", name: "Guest", icon: "", signedIn: false, email: null, google: false }, stats: {}, rating: null, recent: [] };
+  const ME = { ...GUEST, user: { ...GUEST.user, id: "me", signedIn: true } };
+  const welcome = { t: "welcome", playerId: "p1", token: "tok", code: "ABCDE" };
+  /** Signed in, with a seat this page only remembers; the server, whose answers a test may change. */
+  async function here() {
+    const { beforeSignOut, loadAccount, ...account } = await import("../src/account.ts");
+    const { NetMatch } = await import("../src/net.ts");
+    const server = { me: ME as object, end: () => Response.json(GUEST), place: () => new Response("{}", { status: 503 }) };
+    const ends: { url: string; body: unknown; keepalive?: boolean }[] = [];
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (url.startsWith("/api/auth/config")) return Response.json({ accounts: true, google: true, email: true });
+      if (/logout|delete/.test(url)) return ends.push({ url, body: JSON.parse(String(init!.body)), keepalive: init!.keepalive }), server.end();
+      if (url.startsWith("https://")) return server.place();
+      return Response.json(server.me);
+    });
+    const listening = new Map<string, Set<() => void>>();
+    vi.stubGlobal("addEventListener", (e: string, fn: () => void) => void listening.set(e, (listening.get(e) ?? new Set()).add(fn)));
+    vi.stubGlobal("removeEventListener", (e: string, fn: () => void) => void listening.get(e)?.delete(fn));
+    vi.stubGlobal("localStorage", new Proxy({} as Record<string, unknown>, {
+      get: (_, k) => ({ getItem: (x: string) => kept.get(x) ?? null, setItem: (x: string, v: string) => void kept.set(x, v), removeItem: (x: string) => void kept.delete(x) })[k as string],
+      ownKeys: () => [...kept.keys()],
+      getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }),
+    }));
+    vi.stubGlobal("location", { ...location, pathname: "/", replace() {} });
+    await loadAccount();
+    await account.refreshProfile();
+    kept.set("brc.lobby.ABCDE", "tok");
+    const leavings: (() => void)[] = [() => kept.has("brc.lobby.ABCDE") && new NetMatch("ABCDE", "Ann", async () => []).leave()];
+    const off = beforeSignOut(() => leavings.forEach((fn) => fn()));
+    const settled = () => vi.advanceTimersByTimeAsync(0);
+    return { ...account, NetMatch, server, ends, leavings, off, settled, fire: (e: string) => listening.get(e)?.forEach((fn) => fn()) };
+  }
+
+  it("hidden or closed, the page stops waiting: the sign-out, or the delete, goes at once, and outlives the page", async () => {
+    for (const event of ["visibilitychange", "pagehide"])
+      for (const what of ["signOut", "deleteMyAccount"] as const) {
+        made.length = 0;
+        const h = await here();
+        void h[what]().catch(() => undefined);
+        await h.settled();
+        expect(h.ends, `${event}, ${what}`).toEqual([]);
+        if (event === "visibilitychange") vi.stubGlobal("document", { ...document, visibilityState: "hidden" });
+        h.fire(event);
+        await h.settled();
+        expect(h.ends, `${event}, ${what}`).toEqual([{ url: what === "signOut" ? "/api/auth/logout" : "/api/me/delete", body: { ...(what === "signOut" ? {} : { confirm: "delete" }), user: "me" }, keepalive: true }]);
+        vi.stubGlobal("document", { ...document, visibilityState: "visible" });
+        h.off();
+        await vi.advanceTimersByTimeAsync(LEAVING.awayMs);
+      }
+  });
+
+  it("a game gone into meanwhile is left too, before the session ends", async () => {
+    const h = await here();
+    void h.signOut();
+    await h.settled();
+    const next = new h.NetMatch("FGHJK", "Ann", async () => []);
+    next.connect();
+    open(made[1]!, { ...welcome, code: "FGHJK" });
+    h.leavings.push(() => next.leave());
+    const { end } = h.server;
+    let before: string[] = [];
+    h.server.end = () => ((before = made[1]!.sent.map((x) => x.t)), end());
+    open(made[0]!, welcome);
+    await h.settled();
+    expect(h.ends).toHaveLength(1);
+    expect(before).toContain("leave");
+    h.off();
+  });
+
+  it("a lobby that has closed has nobody to tell: no wait, and no more tries", async () => {
+    const h = await here();
+    h.server.place = () => Response.json({ open: false }, { status: 404 });
+    void h.signOut();
+    await h.settled();
+    cut(made[0]!);
+    await h.settled();
+    expect(h.ends).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(LEAVING.awayMs);
+    expect(made).toHaveLength(1);
+    h.off();
+  });
+
+  it("Sign out everywhere asked while a plain one waits: everywhere it is, and the next plain one is plain", async () => {
+    const h = await here();
+    void h.signOut();
+    void h.signOut(true);
+    await h.settled();
+    open(made[0]!, welcome);
+    await h.settled();
+    expect(h.ends.map((e) => e.url)).toEqual(["/api/auth/logout/everywhere"]);
+    h.off();
+    await h.signOut();
+    expect(h.ends.at(-1)!.url).toBe("/api/auth/logout");
+  });
+
+  it("the parties and the lobby this device goes back to are forgotten though the session ended elsewhere meanwhile; a sign-out that failed puts them back", async () => {
+    const h = await here();
+    const places = () => [...kept.keys()].filter((k) => /^brc\.(party\.|current$)/.test(k)).sort();
+    const put = () => (kept.set("brc.party.SQDAA", "x"), kept.set("brc.current", "ABCDE"));
+    put();
+    h.server.end = () => Response.json({ message: "No." }, { status: 500 });
+    const failed = h.signOut().catch(() => "failed");
+    await h.settled();
+    open(made[0]!, welcome);
+    expect(await failed).toBe("failed");
+    expect(places()).toEqual(["brc.current", "brc.party.SQDAA"]);
+    kept.set("brc.lobby.ABCDE", "tok");
+    h.ends.length = 0;
+    const done = h.signOut();
+    await h.settled();
+    expect(places(), "as the leaving starts").toEqual([]);
+    kept.set("brc.party.SQDBB", "x");
+    h.server.me = GUEST;
+    await h.refreshProfile();
+    open(made.at(-1)!, welcome);
+    await done;
+    expect(h.ends).toEqual([]);
+    expect(places()).toEqual([]);
+    h.off();
   });
 });

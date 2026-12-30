@@ -82,11 +82,15 @@ function Card({ first, was, has }: { first: string; was: boolean; has: boolean }
         onInput={() => msg && !msg.good && !again && setMsg(null)}
         onSubmit={(e) => {
           e.preventDefault();
+          if (busy) return;
+          // (Open till it's signed out, its button greyed: Dec 30.)
           if (again) {
-            close();
-            return void signOut();
+            setBusy(true);
+            return void signOut()
+              .then(close, (e: Error) => setMsg({ text: told("signin", e.message) }))
+              .finally(() => setBusy(false));
           }
-          if (!code.ready || busy) return;
+          if (!code.ready) return;
           if (ask && !now) return setMsg({ text: t("signin.up.noNow"), own: true });
           void run(() => confirmEmail(address.trim(), code.value, ask ? now : null).then(close), true);
         }}

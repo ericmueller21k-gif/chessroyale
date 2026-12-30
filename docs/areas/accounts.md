@@ -30,7 +30,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
 - **Every sign-in gets a new session** (Dec 3, the accounts audit; [note](../decisions/2026-12-03-new-session-at-sign-in.md)): the
   browser's old session ends at every sign-in, whatever account it lands on, so a cookie copied before someone signs in is worth nothing.
   **Sign out everywhere** (Settings → ACCOUNT, POST `/api/auth/logout/everywhere`) ends every session of a signed-in account, this
-  browser's too (it becomes a new guest); a guest sees it greyed.
+  browser's too (it becomes a new guest); a guest sees it greyed. A sign-out or a delete is for the account the page shows (`user`, Dec 30).
 - **Making an account** (Eric, Dec 24; [note](../decisions/2026-12-24-sign-up.md)): Google, or a username and a password with an optional
   email (POST `/api/auth/signup`, `/api/auth/password`; `passwords.ts`, "How a password is stored" in the note). The username is the
   account's name, unique whatever the case (`names.ts`, `name_keys`; accounts that shared one keep it, the oldest holds the key),

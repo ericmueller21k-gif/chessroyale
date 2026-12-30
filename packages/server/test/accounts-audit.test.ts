@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { CODE_LINES, codeHash, createGuest, createSession, ensureSchema, googleVouches, purgeEmailCodes, purgeSessions, recordResult, sha256, startEmailCode, userFromToken, verifyEmailCode } from "../src/accounts.ts";
 import { purgeIdleGuests } from "../src/account-data.ts";
 import { cachedUserId } from "../src/presence.ts";
-import { ADMIN, CAPACITY } from "@chessroyale/core";
+import { ADMIN, CAPACITY, PAGE_TOO_OLD, SERVER_LINES } from "@chessroyale/core";
 import { STALE_ADMIN, adminPage } from "../src/admin.ts";
 import { handlePaymentsAdmin } from "../src/payments-admin.ts";
 import { GOOGLE_ADDED, SENDS_FROM_HERE, TURNSTILE_LINE, handleAccountApi, longCodeRefused, readCookie } from "../src/api.ts";
@@ -129,6 +129,32 @@ describe("issue 1: a new session at every sign-in, and Sign out everywhere", () 
     expect(await userFromToken(s.sql, guest, Date.now())).toBeNull();
     expect(await userFromToken(s.sql, bystander, Date.now())).not.toBeNull();
   });
+});
+
+it("a sign-out, everywhere too, or a delete is for the account the page shows: another's id is refused with nothing done; none is a page from before (Dec 30)", async () => {
+  const s = await setUp();
+  const count = (id: string) => (s.db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?").get(id) as { n: number }).n;
+  let n = 0;
+  for (const [path, body, old] of [["/api/auth/logout", {}, 200], ["/api/auth/logout/everywhere", {}, 200], ["/api/me/delete", { confirm: "delete" }, 409]] as const) {
+    const signedIn = async () => {
+      const token = sessionOf(await signUp(s, sessionOf(await s.call("/api/me"))!, `shown${n++}@example.com`))!;
+      return { token, id: (await userFromToken(s.sql, token, Date.now()))!.id };
+    };
+    const [me, bo, third] = [await signedIn(), await signedIn(), await signedIn()];
+    const ask = async (who: { token: string }, more: object) => {
+      const r = await s.call(path, { method: "POST", cookie: `hc_session=${who.token}`, body: { ...body, ...more } });
+      return { status: r.status, message: ((await r.json()) as { message?: string }).message };
+    };
+    expect(await ask(me, { user: bo.id }), path).toEqual({ status: 409, message: SERVER_LINES.otherAccount });
+    expect([count(me.id), count(bo.id)], path).toEqual([1, 1]);
+    expect((await userFromToken(s.sql, me.token, Date.now()))?.id, path).toBe(me.id);
+    expect((await ask(me, { user: me.id })).status, path).toBe(200);
+    expect([count(me.id), count(bo.id)], path).toEqual([0, 1]);
+    const none = await ask(third, {});
+    expect(none.status, path).toBe(old);
+    if (old === 409) expect(none.message).toBe(PAGE_TOO_OLD);
+    expect(count(third.id), path).toBe(old === 409 ? 1 : 0);
+  }
 });
 
 /**
@@ -652,7 +678,7 @@ describe("the review of #1193 (Dec 3)", () => {
     const me = (await userFromToken(s.sql, here, Date.now()))!;
     const other = await createSession(s.sql, me.id, Date.now());
     expect(await cachedUserId(s.sql, other, Date.now())).toBe(me.id);
-    expect((await s.call("/api/me/delete", { method: "POST", cookie: `hc_session=${here}`, body: { confirm: "delete" } })).status).toBe(200);
+    expect((await s.call("/api/me/delete", { method: "POST", cookie: `hc_session=${here}`, body: { confirm: "delete", user: me.id } })).status).toBe(200);
     expect(await cachedUserId(s.sql, other, Date.now())).toBeNull();
   });
 
