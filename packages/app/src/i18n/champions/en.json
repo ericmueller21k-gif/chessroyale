@@ -43,7 +43,7 @@
   "champions.capsuleInside": "It holds one random champion in a random color.",
   "champions.capsuleNever": "The champion is yours to use, but you can never trade it.",
   "champions.capsuleNoOpening": "Check your connection, reload the page and try again. Your capsule is still closed.",
-  "champions.capsuleReload": "Your champion is in your locker. Reload to see it.",
+  "champions.capsuleReload": "Your champion is in your inventory. Reload to see it.",
   "champions.capsuleProgress": "Welcome Champion Capsule progress",
   "champions.level": "Level {level}/{goal}",
   "champions.locked": "Reach level {level} to open"

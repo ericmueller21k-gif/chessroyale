@@ -2,7 +2,7 @@
  * A scripted battle on the device, for the tutorials (docs/decisions/2026-12-22-solo-demo.md): the game's own SoloMatch with every move
  * known ahead. Its engine is this file (no Stockfish, no Maia, no server), its powers come from `seed`, and your clock stands still.
  */
-import type { Opening, UciEngine } from "@chessroyale/chess";
+import type { MoveScore, Opening, UciEngine } from "@chessroyale/chess";
 import { applyMove, legalMoves, sanLineToUci, START_FEN } from "@chessroyale/chess";
 
 /** What the battle does next, as `SoloDemo.wait` is told: a step of his is its kind ("lightsout", "extra", ...). */
@@ -21,6 +21,13 @@ export interface SoloDemo {
   tries?: readonly string[];
   /** A try into the dark made on the turn that begins this many half moves in, so a skip past it (`skipTo`) has its bulb out too. */
   tried?: Readonly<Record<number, string>>;
+  /** Your champion plays the move ("Play move") on the turn that begins this many half moves in, on the way past it (`skipTo`). */
+  king?: number;
+  /**
+   * A bad move you may play on the turn that begins `ply` half moves in, for the champion's save: White's chances after it, and his best answer.
+   * The game's own rule makes the save (never while a square is dark: SoloMatch.demoLight).
+   */
+  blunder?: { ply: number; move: string; expected: number; reply: string };
   /** Nobody is watching now (the screen is dark): your champion's move shows for no time at all. */
   unseen?: () => boolean;
   /** Asked before everything the battle does: it goes on once this settles, the screen holding what it shows meanwhile. */
@@ -49,12 +56,13 @@ export function demoScript(demo: SoloDemo): { best: (fen: string) => string | un
     return line.find((m, i) => i >= ply && i % 2 === ply % 2 && legal.includes(m)) ?? legal[0];
   };
   /** The scripted move first, the rest a hair behind it, each by the side to move. */
-  const scores = (f: string, moves: readonly string[]) => {
+  const scores = (f: string, moves: readonly string[]): MoveScore[] => {
     const ply = plyOf(f);
     const white = demo.expected?.(ply + 1) ?? 0.6;
     const mine = ply % 2 ? 1 - white : white;
     const first = best(f);
-    return [...new Set(moves)].map((move) => ({ move, expected: move === first ? mine : Math.max(0, mine - 0.001) }));
+    const bad = demo.blunder?.ply === ply ? demo.blunder : undefined;
+    return [...new Set(moves)].map((move) => (move === bad?.move ? { move, expected: bad.expected, reply: bad.reply } : { move, expected: move === first ? mine : Math.max(0, mine - 0.001) }));
   };
   const top = async (f: string, n: number, only?: readonly string[]) => {
     const first = best(f);

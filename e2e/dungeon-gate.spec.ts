@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { TRAIL_LINES } from "../packages/app/src/town/candy-trail.ts";
 import { DUNGEON_PLACE, onDungeonGate } from "../packages/app/src/town/world.ts";
-import { keepMazeRun, tapInTown, test, tokenWalk, townLetGo, townTapPoint, type TownThing } from "./helpers.ts";
+import { backStays, keepMazeRun, tapInTown, test, tokenWalk, townLetGo, townTapPoint, type TownThing } from "./helpers.ts";
 
 test.beforeEach(({ context }) => tokenWalk(context));
 
@@ -198,6 +198,7 @@ test("the gate's Enter takes you into the dungeon's maze; a minion's fight there
   await expect(maze).toHaveAttribute("data-stage", "fight", { timeout: 15_000 });
   await expect(page.getByRole("status", { name: /Gingerbread Man, threat/ })).toBeVisible({ timeout: 60_000 });
   await expect(page.locator(".boss-wipe")).toHaveCount(0, { timeout: 10_000 });
+  await backStays(page);
   await page.getByRole("button", { name: "Match options" }).click();
   await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^Resign$/ }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: /Resign/ }).click();

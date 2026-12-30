@@ -1,6 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { FRIENDS, TUTORIAL } from "@chessroyale/core";
-import { asSignedIn, localSql, named, pickMode, tapInTown, test } from "./helpers.ts";
+import { historyGo, asSignedIn, localSql, named, pickMode, tapInTown, test } from "./helpers.ts";
 import { WALK_TEST_MS, noteSteps, walkTutorial } from "./tutorial-walk.ts";
 
 /**
@@ -376,7 +376,7 @@ test("the first tutorial: your pawn wears what you wear from the beam on, he say
   expect(await seen()).not.toContain("buttons");
 });
 
-test("a match that starts closes a tutorial and takes over its step in the history: one Back leaves the match's page @phone-only", async ({ browser }) => {
+test("a match that starts closes a tutorial and takes over its step in the history: Back stays in the match, and once it's over and left, one Back is the page before @phone-only", async ({ browser }) => {
   const pool = `t${Math.random().toString(36).slice(2, 9)}`;
   const [a, b] = await Promise.all([0, 1].map(async () => (await browser.newContext({ ...test.info().project.use })).newPage()));
   await a!.goto("/handbook?nolanding");
@@ -389,6 +389,17 @@ test("a match that starts closes a tutorial and takes over its step in the histo
   // (The step's move is a moment's work: the address is the match's before and after it.)
   await a!.waitForTimeout(500);
   await expect(a!).toHaveURL(/\/1v1\/\w+/);
+  // (Back never leaves a game under way, however it was opened. Dec 30.)
+  for (let i = 0; i < 2; i++) {
+    await historyGo(a!, -1);
+    await expect(a!).toHaveURL(/\/1v1\/\w+/);
+    await expect(a!.getByRole("button", { name: "Match options" })).toBeVisible({ timeout: 30_000 });
+  }
+  await a!.getByRole("button", { name: "Match options" }).click();
+  await a!.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^(Resign|Leave)/ }).click();
+  await a!.getByRole("alertdialog").getByRole("button", { name: /^(Resign|Leave)/ }).click();
+  await a!.getByRole("button", { name: "Home", exact: true }).filter({ visible: true }).last().click();
+  await expect(a!.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
   await a!.goBack();
   await expect(a!).toHaveURL(/\/handbook/);
 });

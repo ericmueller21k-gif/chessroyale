@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact
 import { BOSS_CRATES, CLAW, adminFirst, bossCrateDef, tokenBossName, type BossCrateDef } from "@chessroyale/core";
 import { grantTestItems, playClawOnServer } from "../account.ts";
 import { adminTools } from "../admin-tools.ts";
+import { OnTop } from "../back-steps.ts";
 import { Fit } from "../components/Fit.tsx";
 import { TokenArt } from "../components/TokenArt.tsx";
 import { t } from "../i18n/index.ts";
@@ -107,6 +108,8 @@ export function ClawMachine({ onClose }: { onClose: () => void }) {
     return (
       // (The opening on its own layer, over the machine's veil: crate-open/, Nov 24.)
       <div class="claw-veil" role="dialog" aria-label={t("claw.title")}>
+        {/* (Back waits for the opening: nothing under it moves.) */}
+        <OnTop close={() => {}} />
         <CrateOpening crate={won} force={{}} onClose={() => dispatch({ kind: "again" })} />
       </div>
     );
@@ -114,6 +117,7 @@ export function ClawMachine({ onClose }: { onClose: () => void }) {
 
   return (
     <div class="claw-veil" role="dialog" aria-label={t("claw.title")}>
+      <OnTop close={onClose} />
       <div class={`claw-machine claw-${s.stage}${s.answer?.won ? " claw-win" : ""}`} data-stage={s.stage}>
         <button type="button" class="claw-close" aria-label={t("claw.close")} onClick={onClose}>
           ✕

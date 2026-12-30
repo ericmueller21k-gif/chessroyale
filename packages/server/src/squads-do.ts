@@ -1156,7 +1156,7 @@ export class SquadsParty extends DurableObject<Env> {
     const kind = this.record!.kind;
     const lobbies = () => this.env.LOBBIES.get(this.env.LOBBIES.idFromName(ask.lobby));
     const state: { is: "filling" | "on" | "over"; at?: number } | null = await (kind === "crowd"
-      ? lobbies().crowdState()
+      ? lobbies().crowdState(this.record!.members.find((m) => m.id === this.record!.leaderId)?.userId)
       : kind === "boss"
         ? lobbies().partyBattleDone(this.record!.code, ask.start).then((over) => ({ is: over ? ("over" as const) : ("on" as const) }))
         : this.env.SQUADS.get(this.env.SQUADS.idFromName(ask.lobby)).partyState(ask.pass)

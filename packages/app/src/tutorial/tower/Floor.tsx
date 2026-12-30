@@ -143,7 +143,7 @@ export class FloorDemo {
 }
 
 const noop = () => undefined;
-const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
+const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, inventory: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
 
 export function FloorView({ demo }: { demo: FloorDemo }) {
   const m = demo.match;

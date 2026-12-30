@@ -9345,10 +9345,10 @@ body:has(.gk-command) > .dk-plus {
   font-weight: 800;
   cursor: pointer;
 }
-/* (Four tabs on a phone: "Champions" fits its button at 360 px. A tablet across and a computer's smallest windows, beside the side panels, leave the shop a phone's column.) */
+/* (Four tabs on a phone: "Champions" and "Inventory" fit their buttons at 360 px. A tablet across and a computer's smallest windows, beside the side panels, leave the shop a phone's column.) */
 @media (max-width: 480px), (min-width: 1024px) and (max-width: 1239px) {
   .area-tabs {
-    grid-template-columns: 1fr 1fr 1.35fr 1fr;
+    grid-template-columns: 0.9fr 1fr 1.35fr 1.2fr;
   }
   .area-tabs button {
     padding-inline: 2px;
@@ -17125,8 +17125,9 @@ button.fd-seat {
   }
   /* (A short window, a laptop's: the menu's rows 40 px, not 48, and 16 px above and below the column, not 24, so it fits with the Handbook's
      row (Dec 1) and Events' (Dec 3); 48 px is a phone's tap target, and here it's a mouse's. Measured at 1280 x 600: the column was 23 px over
-     with 48 px rows and ten items, and 9 px over with 42 px rows and eleven; now it fits with 5 px to spare.) */
-  @media (max-height: 700px) {
+     with 48 px rows and ten items, and 9 px over with 42 px rows and eleven; with twelve, Inventory's (Dec 30), 48 px rows need a window 751 px
+     high, and 40 px ones are whole down to 650, the lowest that opens as it is: settings.ts FIT_WINDOWS.) */
+  @media (max-height: 750px) {
     .fd-side {
       padding-block: 16px;
     }
@@ -33127,11 +33128,6 @@ body.mo-on .mm-scrim {
   display: flex;
   justify-content: center;
   pointer-events: none;
-}
-/* An etched copy that never trades: its scoresheet corner mark (scoresheets.css .ss-corner, after the ribbon in the tile) lifts clear of the
-   ribbon, ring and all (the review of the ribbon, S1; e2e/shop.spec.ts). */
-.locker-never ~ .ss-corner {
-  bottom: 11px;
 }
 /* On a series crate's page whose items never trade (the Claus Crate, Dec 18): centered under its name, its own width. */
 .crate-room > .not-tradeable {

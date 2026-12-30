@@ -135,7 +135,7 @@
   "crates.chestLocked": "Termine os cinco tutoriais para abrir seu Baú de Boas-vindas.",
   "crates.oneOf": "Um de {n} itens",
   "crates.nth": "{at} de {n}",
-  "crates.toLocker": "▶ Ir ao armário",
+  "crates.toLocker": "▶ Ir ao inventário",
   "crates.next": "▶ Próximo",
   "crates.backGo": "‹ Voltar",
   "crates.boostBlurb": "{times}x moedas por {minutes} min de jogo.",

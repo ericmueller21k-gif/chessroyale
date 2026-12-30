@@ -10,7 +10,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
   hits; negligible at their rate); Durable Objects for
   each lobby (`Lobby`), the matchmaker (`Matchmaker`), the live hub (`LiveHub`), and Squads' lobbies and parties
   (`SquadsLobby`, `SquadsParty`); the engine server as a Container (`EngineServer`, `standard-2`, `max_instances` 2);
-  D1 (`hunchess`) for accounts, results, the locker, fair play and budgets. The domain is hunchess.com.
+  D1 (`hunchess`) for accounts, results, the inventory, fair play and budgets. The domain is hunchess.com.
 - **Deploy:** every push to `main` builds (`npm run build`) and deploys (`npx wrangler deploy`) through Workers Builds.
   The "Workers Builds: chessroyale" check fails instantly on PR branches (Cloudflare's preview build for non-production
   branches): only `check` (typecheck and unit tests, `.github/workflows/check.yml`: since Nov 6 `unit` (two halves
@@ -361,7 +361,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
   - **Admins only already:** "Trigger ultimate (testing)" (online the lobby checks too), "Engine move", the boss brain
     picker (`brain`), the Hidden Boss in Boss alone (from the hidden `/bosses` picker since Oct 16: his tile on the Boss
     raid screen is locked for everyone). Squads' test lobbies and controls: admins or `SQUADS_TEST`. One of every item in
-    the locker, never stored (admins only, not `TEST_SWITCHES`: [shop.md](shop.md)).
+    the inventory, never stored (admins only, not `TEST_SWITCHES`: [shop.md](shop.md)).
   - **No record from a switched game:** for a player the switches can't apply, so everything the server records
     (results, ranking, fair-play signals, Squads' coins and crates, crate items) comes from a game made without them.
     Solo results are posted by the browser and are never ranked and earn nothing.
@@ -376,7 +376,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     so a test's game that ends after the XP day turns (08:00 UTC) gets no other quest.
   - **The scenes and the sizes page** (Dec 13; [2026-12-13-sizes-page.md](../decisions/2026-12-13-sizes-page.md)): `scene=<id>`
     opens one screen straight from its address with made-up props (every end page, the 1 v 1's vote result and countdown, home, the shop,
-    the locker, the boss picker, your profile, the Handbook: the list is `packages/app/src/scenes.ts`). A drawn scene is a test switch
+    the inventory, the boss picker, your profile, the Handbook: the list is `packages/app/src/scenes.ts`). A drawn scene is a test switch
     (as `debug`); a path scene only takes you to a page anyone can open by its address. Nothing is played, nothing written on the server, no
     real wallet, account or rank touched (the page's own account load aside). `theme=light|dark` shows a scene's theme, nothing
     remembered. In a frame of the sizes page only (never production's pages otherwise, the local dev server aside): `device=touch` (the
@@ -400,7 +400,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
 - **Kill switches** (Oct 15; docs/decisions/2026-10-15-kill-switches.md): Worker runtime variables that rest one part
   of the game, set in the dashboard (how: `DEPLOY.md`, "Kill switches and the maintenance banner"). `PAUSE_<NAME>` =
   "1" rests it, deleting it brings it back: `PAUSE_CLASSIC`, `PAUSE_CROWD`, `PAUSE_RAID`, `PAUSE_SQUADS`, `PAUSE_RANKED1V1`, `PAUSE_AUTOCHESS` (against people only),
-  `PAUSE_SOLO` (Solo and Boss alone), `PAUSE_SHOP` (buying and crates; the locker stays), `PAUSE_FRIENDS`,
+  `PAUSE_SOLO` (Solo and Boss alone), `PAUSE_SHOP` (buying and crates; the inventory stays), `PAUSE_FRIENDS`,
   `PAUSE_TOWN_CHAT` (typing in the town square; its line is "Chat is paused."), `PAUSE_REWARDS` (Nov 9: XP, the daily reward,
   level rewards and quests (no progress, no pay; the overlay says so); games play on, the XP box says "Rewards are paused for a moment.", levels reached are paid at the next game after it:
   [2026-11-09-xp-phase2-pause.md](../decisions/2026-11-09-xp-phase2-pause.md)), `PAUSE_LEAVE_PENALTIES` (Nov 9: ranked's leave

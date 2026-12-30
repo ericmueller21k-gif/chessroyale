@@ -409,10 +409,10 @@ test("a guest where sign-in is set up (Dec 2; Dec 14): Chess Town, the shop, the
   await expect(edit).toHaveClass(/guest-locked/);
   await edit.click();
   await promptShown(page, "Edit name & icon");
-  const locker = page.getByRole("button", { name: "Open locker" });
+  const locker = page.getByRole("button", { name: "Open inventory" });
   await expect(locker).toHaveClass(/guest-locked/);
   await locker.click();
-  await promptShown(page, "Open locker");
+  await promptShown(page, "Open inventory");
   // The coin line beside it, and Settings → Purchases: greyed too, the prompt, no Purchases (payments PR 7's review, m1).
   const coinLine = page.locator(".profile-coin-line");
   await expect(coinLine).toHaveClass(/guest-locked/);

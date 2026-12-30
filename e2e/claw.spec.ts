@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { BOSS_CRATES, bossCrateOf, clawWins, mulberry32 } from "@chessroyale/core";
-import { asServerAdmin, asSignedIn, localSql, pageAccountId, tapInTown, test } from "./helpers.ts";
+import { historyGo, asServerAdmin, asSignedIn, localSql, pageAccountId, tapInTown, test } from "./helpers.ts";
 
 /**
  * Boingo's claw machine (Nov 6; docs/decisions/2026-11-06-claw-machine.md and -boingo-home.md), on a phone and a computer: the machine
@@ -261,4 +261,9 @@ test("the claw's token row (Dec 24): the tokens you hold come first, in the crat
   await machine.getByRole("button", { name: "Try again" }).click({ timeout: 20_000 });
   await expect(row.locator(".claw-token").first()).toHaveAttribute("data-count", "0");
   expect(await order()).toEqual(shown);
+  // Back closes the machine, and you're still in his room (Dec 30: it asked to leave Chess Town, under the machine).
+  await historyGo(page, -1);
+  await expect(machine).toHaveCount(0);
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  expect(await cam(page)).not.toBeNull();
 });

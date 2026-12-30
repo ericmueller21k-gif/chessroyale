@@ -7,7 +7,7 @@ import type { SquadsDemo } from "./demo.ts";
 
 const noop = () => undefined;
 /** The side menu's taps: nowhere to go in the tutorial. */
-const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
+const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, inventory: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
 const ACTIONS = { onHome: noop, onResign: noop, onAgain: noop, party: false };
 
 /** The Squads tutorial's screen: the real waiting room, votes, matches and bracket (screens/Squads.tsx) on the stand-in lobby. */

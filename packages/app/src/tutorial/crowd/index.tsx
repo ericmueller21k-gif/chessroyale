@@ -133,7 +133,7 @@ const steps: Step<CrowdDemo>[] = [
 
 const noop = () => undefined;
 /** (The side menu beside a computer's game: seen, never tapped.) */
-const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
+const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, inventory: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
 
 /** The match's screen, as the app shows each phase of a 50 v 50 (App.tsx, renderPhase). */
 function Screen({ demo }: { demo: CrowdDemo }) {

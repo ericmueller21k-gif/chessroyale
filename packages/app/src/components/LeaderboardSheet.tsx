@@ -1,6 +1,7 @@
 import { cutLabel, isCrowdFifty, roundLive, scoreDp, towerView, type GameView, type TeamPick } from "../game.ts";
 import { RaceTower } from "./RaceTower.tsx";
 import { t } from "../i18n/index.ts";
+import { OnTop } from "../back-steps.ts";
 import { useEscape } from "../hooks.ts";
 import { useProfileTarget } from "../profile-nav.ts";
 
@@ -14,6 +15,7 @@ export function LeaderboardSheet({ match, pick, onClose }: { match: GameView; pi
   useEscape(onClose, !useProfileTarget());
   return (
     <div class="tower-overlay" role="dialog" aria-label={t("match.leaderboard")} onClick={onClose}>
+      <OnTop game close={onClose} />
       <div class="tower-sheet" onClick={(e) => e.stopPropagation()}>
         <div class="tower-sheet-head">
           <strong>{view.teamLabel ? t("match.leaderboardOf", { team: view.teamLabel }) : t("match.leaderboard")}</strong>

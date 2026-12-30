@@ -135,7 +135,7 @@
   "crates.chestLocked": "Termina los cinco tutoriales para abrir tu Cofre inicial.",
   "crates.oneOf": "Uno de {n} objetos",
   "crates.nth": "{at} de {n}",
-  "crates.toLocker": "▶ Ir a tu armario",
+  "crates.toLocker": "▶ Ir a tu inventario",
   "crates.next": "▶ Siguiente",
   "crates.backGo": "‹Atrás",
   "crates.boostBlurb": "Monedas {times}x por {minutes} min de juego.",

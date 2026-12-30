@@ -75,9 +75,13 @@ export function forgetTestChampion() {
   }
 }
 
+/** The champion a tutorial's battle has for everyone, in his own look, in place of yours while it's open: nothing is kept, and yours is as it was after it. */
+let lent: ChampionId | null = null;
+export const lendChampion = (id: ChampionId | null) => void (lent = id);
+
 /** The champion picked, whether or not his file is in yet. */
 export function championPicked(): ChampionId {
-  const id = tested() ?? worn?.champion;
+  const id = lent ?? tested() ?? worn?.champion;
   return isChampion(id) && !failed.has(id) ? id : DEFAULT_CHAMPION;
 }
 /** The champion in play: the one picked, once his file is in (a match waits for it: champion-load.ts); until then the God King, in name and figure alike. */
@@ -107,7 +111,7 @@ let keptChroma = ((): ChromaId | null => {
     return null;
   }
 })();
-export const championChroma = (): ChromaId | null => (held ? (championId() === DEFAULT_CHAMPION ? null : held.chroma) : championPicked() === DEFAULT_CHAMPION ? null : tested() ? (knownChroma(CHROMA_ASKED) ?? keptChroma) : (worn?.chroma ?? null));
+export const championChroma = (): ChromaId | null => (held ? (championId() === DEFAULT_CHAMPION ? null : held.chroma) : lent || championPicked() === DEFAULT_CHAMPION ? null : tested() ? (knownChroma(CHROMA_ASKED) ?? keptChroma) : (worn?.chroma ?? null));
 export function setChampionChroma(id: ChromaId | null) {
   keptChroma = knownChroma(id);
   try {
@@ -130,7 +134,7 @@ let keptColors = ((): ChampionColors | null => {
     return null;
   }
 })();
-export const championColors = (): ChampionColors => (held ? (championId() === DEFAULT_CHAMPION ? "primary" : held.colors) : championPicked() === DEFAULT_CHAMPION ? "primary" : ((tested() ? (knownColors(COLORS_ASKED) ?? keptColors) : worn?.colors) ?? "primary"));
+export const championColors = (): ChampionColors => (held ? (championId() === DEFAULT_CHAMPION ? "primary" : held.colors) : lent || championPicked() === DEFAULT_CHAMPION ? "primary" : ((tested() ? (knownColors(COLORS_ASKED) ?? keptColors) : worn?.colors) ?? "primary"));
 export function setChampionColors(v: ChampionColors) {
   keptColors = v;
   try {

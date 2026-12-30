@@ -889,7 +889,7 @@ const GodKingUnit = memo(function GodKingUnit({
             </span>
           </button>
         )}
-        <span class="gk-unit-btn" role="img" aria-label={say("boss.kingFallen", { name: TheChampion() })}>
+        <span data-tut="champion-fallen" class="gk-unit-btn" role="img" aria-label={say("boss.kingFallen", { name: TheChampion() })}>
           <GodKingFallen side={side} />
         </span>
         {!power && <span class="gk-unit-charges" />}
