@@ -76,7 +76,7 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
   `account.ts accountBoards`; its `[data-board-colors="<id>"]` rules made from core's `boardVars`). A board with its own frame (Santa's Board,
   and the keeper's three winter boards since Dec 19: core `WINTER_BOARDS`, Peppermint, Snow and Cranberry, unlocked by beating Santa: shop.md)
   draws that picture (`--sq-edge`, cut `--sq-edge-slice` from each side and its sides repeated `--sq-edge-repeat: round`: the lights), and it may
-  be wider at its sides on a small board (`--sq-edge-scale`, 1.4 for the lights so they read on a phone; never past 10 px; its top and bottom
+  be wider at its sides on a small board (`--sq-edge-scale`, 1.4 for the lights so they read on a phone; never past 10 px; 4.5 px over and under, 6.3 at the sides at most, in a 1 v 1, the 50 v 50 and boss fights, inside their 7 px; its top and bottom
   keep the usual room, since a line of text sits just above the board: e2e `board-colors.spec.ts` checks the frame stays below it). The
   lights' twinkle lies over their frame in `.hb-container::after` and `.hb::after` (`--sq-twinkle`, `--sq-twinkle-a`, `-b`; none on
   every other board; shop.md). The edge widths (`--edge-w`, `--edge-side`) are set on `.hb` so the frame and the twinkle share them. Every board sets all its frame's variables, so

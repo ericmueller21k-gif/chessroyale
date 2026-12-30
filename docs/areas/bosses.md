@@ -993,7 +993,7 @@ below):
   paints all ten bulbs; the battle's poses show all ten lit).
 - **The dock under the board, every boss battle** (Eric, Oct 15; DECISIONS.md, "The boss dock after Eric's Hidden Boss
   playtest"): the row (« status ») exactly the board's width, under its left and right edges, on every screen (BossDock
-  measures the board as drawn, before the first paint and on every resize: `lineUpWithBoard`, `--dk-left`, `--dk-w`). The pieces taken stand beside its arrows, or on their own line over it on a phone and at 900 px (`--cap-room`; [board.md](board.md)).
+  measures the board as drawn, before the first paint and on every resize: `lineUpWithBoard`, `--dk-left`, `--dk-w`). The pieces taken stand beside its arrows, or on their own line over it on a phone and at 900 px (`--cap-room`; [board.md](board.md)). His bar has 360 px, or the phone's column: at 360 × 640 it's wider than the board (`--bar-w`, Dec 30).
   **No line above the board** on a boss screen (Eric, Oct 24: "the BOSS BATTLE line has no purpose"; the board starts
   under the boss bar): what it said is in the dock's line, or gone, decided in `docs/decisions/2026-10-24-boss-screens.md`.
   In the box, the words centered and, at its right, **your clock** (`DockClock`): bold, m:ss rounded up as the big 3-2-1
@@ -1020,7 +1020,7 @@ below):
   `Short` beside them), then the letters shrink to 12 and 11 px, then the second part goes. A new line: mark what can go, or add its short form to
   `SHORTER` (`dock-lines.ts`) and to `boss.short.*`. A boss's banners, dock lines and labels are in `i18n/boss/en.json` (docs/areas/languages.md). Test: `e2e/boss-dock.spec.ts`, "the dock's line under the reveal". docs/decisions/2026-12-22-layout-battle.md. The narrowest box
   is 134 px (one board of two at 900 x 700): about 21 letters.
-- **His name in the bar (Dec 22):** `Boss.tsx` `BarName` shrinks a long name until it's whole, never under 12 px (11 in a tower card; then the status takes two rows, `name-long`), again whenever the bar or
+- **His name in the bar (Dec 22):** `Boss.tsx` `BarName` shrinks a long name until it's whole, never under 11 px, again whenever the bar or
   the status changes size. No boss has a size of his own. Test: `e2e/boss-bar.spec.ts`, beside "Strikes after this move".
 - **Where a champion's words go (Dec 22):** `speech-place.ts` `wordsHead` holds them where he last stood while he acts; `CAP_SEL` (his ⚡ badge)
   and your pawn are never covered, nor a party's teammates and their checks while any place avoids them (`MATES_ROOM`, Dec 30), `MATE_GAP` (3 px) over them wherever there's room, so the pop-in never dips into one. A computer's bar under 600 px puts a boss's own row at its foot (styles.css, `@container (max-width: 420px)`).
