@@ -92,6 +92,7 @@ import { breadcrumbs, noteWhere } from "./problems.ts";
 import { useWakeLock } from "./wake-lock.ts";
 import { debugSwitch, queuePool, spareSwitch, testParams, testSwitchesAllowed, unlimitedSwitch } from "./test-switches.ts";
 import type { FightAsk, FightResult } from "./dungeon-tokens/DungeonTokens.tsx";
+import { keepHiddenFight, keptHiddenFight } from "./town/hidden-fight.ts";
 import { keepFightResult, keepMazeMatch, keptFightResult, keptMazeMatch, type KeptMazeMatch } from "./dungeon-tokens/kept-result.ts";
 import { SANTA_ASK_KEEP_MS, SANTA_PRIZE_LINES, SANTA_REFUSED_LINES, askSantaMatch, santaJustUnlocked, santaPrizeLine, santaPrizeNow, type SantaFought } from "./dungeon/holiday/santa-match-net.ts";
 import { SNOWMAN_REFUSED_LINES, askSnowmanMatch, breakWallNow, championSeen, presentLine, questAfterWin, snowClockAsked, snowmanQuestNow, wallCan, wallSay, wonLine, type SnowmanQuest } from "./dungeon/holiday/snowman-net.ts";
@@ -446,6 +447,9 @@ function overridesFromUrl(modeId?: ModeChoiceId, matchBoss = false): Partial<Set
 /** An invite link (/lobby/ABCDE) opens the join form with the code filled in (once we know the lobby is still open). */
 const linkCode = location.pathname.match(/^\/lobby\/([A-Za-z2-9]{5})\/?$/)?.[1]?.toUpperCase();
 
+/** This device has a seat in that lobby, or the pass for one in the Hidden Boss's fight (loaded again before it got in). */
+const seatedIn = (code: string) => hasSeat(code) || !!keptHiddenFight(code);
+
 /**
  * The online match this device is seated in (its lobby code), so opening the app from scratch puts you back in it, as
  * chess sites do. Forgotten when you leave on purpose (Leave, Cancel, Home), when it ends, or when it's gone.
@@ -799,7 +803,7 @@ export function App() {
    * An invite link's lobby: being checked (a moment's splash), still open (the join form opens with its code), or
    * gone (null: home with the note instead). A device with a seat in it rejoins straight away.
    */
-  const [invite, setInvite] = useState<"checking" | "open" | null>(() => (!linkCode ? null : hasSeat(linkCode) ? "open" : "checking"));
+  const [invite, setInvite] = useState<"checking" | "open" | null>(() => (!linkCode ? null : seatedIn(linkCode) ? "open" : "checking"));
   const [ended, setEnded] = useState<EndedNote | null>(null);
   /** Opened from scratch with a seat in a match: a moment's splash while we check it's still on. */
   const [rejoining, setRejoining] = useState(!!rejoinCode || !!squadsRejoin || !!duelRejoin || !!squadsTestStart);
@@ -834,6 +838,8 @@ export function App() {
    */
   const showEnded = (code: string, why: LobbyGone, result: LobbyResult | null, how: LeftHow | null = null) => {
     forgetSeat(code);
+    // (Home, not the town: the next match's Home isn't this one's way back.)
+    townReturn.current = null;
     if (currentMatch() === code) setCurrentMatch(null);
     setInvite(null);
     if (location.pathname !== "/") history.replaceState(null, "", "/");
@@ -1032,7 +1038,7 @@ export function App() {
   // (an invite) ask first: a match that's over, or a lobby that's gone, is a note on the home screen, not a join form.
   useEffect(() => {
     if (!linkCode) return;
-    if (hasSeat(linkCode)) return void joinLobby(linkCode);
+    if (seatedIn(linkCode)) return void joinLobby(linkCode);
     void lobbyStatus(linkCode).then((s) => {
       if (s && (!s.open || s.phase === "over")) {
         setInvite(null);
@@ -1533,7 +1539,8 @@ export function App() {
     setHomeIntent(null);
     setRaidOpen(false);
     history.replaceState(null, "", `/${location.search}`);
-    joinLobby(lobby, { party: { pass, seat, boss: HIDDEN_ROOM.boss, difficulty: "normal", hidden: true } });
+    keepHiddenFight({ lobby, pass, seat });
+    joinLobby(lobby, { room: { pass, seat } });
   };
   /**
    * Santa's refereed match from the token maze (Dec 19; dungeon/holiday/santa-match-net.ts): into the one-seat lobby the server made,
@@ -2552,7 +2559,11 @@ export function App() {
    * Into a lobby by code. A queue lobby (PLAY) brings the queue's own settings (the server's, remembered with the
    * code for a reload); a lobby you made, the mode you made it in.
    */
-  const joinLobby = (code: string, opts: { queue?: "crowd" | "raid"; mode?: ModeChoiceId; typed?: boolean; resume?: boolean; away?: number; party?: { pass: string; seat: number; boss: string; difficulty: string; hidden?: boolean; /** Santa's refereed match (the token maze's boss): the server's own settings for it. */ santa?: boolean; /** The Abominable Snowman's refereed match (Dec 21), as Santa's. */ snowman?: boolean }; crowdPass?: string } = {}): NetMatch => {
+  const joinLobby = (code: string, opts: { queue?: "crowd" | "raid"; mode?: ModeChoiceId; typed?: boolean; resume?: boolean; away?: number; party?: { pass: string; seat: number; boss: string; difficulty: string; /** Santa's refereed match (the token maze's boss): the server's own settings for it. */ santa?: boolean; /** The Abominable Snowman's refereed match (Dec 21), as Santa's. */ snowman?: boolean }; /** The Hidden Boss's fight from his room: your pass and seat. */ room?: { pass: string; seat: number }; crowdPass?: string } = {}): NetMatch => {
+    // (The Hidden Boss's fight from his room, kept as you went in: a page loaded again during it is still his room's, and its way out is his door.)
+    const room = opts.room ?? (opts.party ? null : keptHiddenFight(code));
+    if (room) townReturn.current ??= { c: -1, r: -1, facing: 1, view: 0 };
+    const party = room ? { pass: room.pass, seat: room.seat, boss: HIDDEN_ROOM.boss, difficulty: "normal" } : opts.party;
     const key = `brc.queue.${code.toUpperCase()}`;
     let queue = opts.queue;
     try {
@@ -2575,32 +2586,32 @@ export function App() {
     }
     m.settings = floor
       ? { ...DEFAULT_SETTINGS, ...towerPartySettings({ towerFloor: floor.floor, bossId: floor.bosses[0] ?? "", bossIds: floor.bosses, bossAvoid: "" }) }
-      : opts.party?.hidden
+      : room
       ? { ...DEFAULT_SETTINGS, ...hiddenRoomSettings() }
-      : opts.party?.santa
+      : party?.santa
       ? { ...DEFAULT_SETTINGS, ...santaMatchSettings() }
-      : opts.party?.snowman
+      : party?.snowman
       ? { ...DEFAULT_SETTINGS, ...snowmanMatchSettings(snowmanClockSeconds(snowClockAsked())) }
-      : opts.party
-      ? { ...DEFAULT_SETTINGS, ...bossPartySettings(opts.party.difficulty), ...(opts.party.boss ? { bossId: opts.party.boss } : {}) }
+      : party
+      ? { ...DEFAULT_SETTINGS, ...bossPartySettings(party.difficulty), ...(party.boss ? { bossId: party.boss } : {}) }
       : queue
         ? { ...DEFAULT_SETTINGS, ...(queue === "raid" ? RAID_SETTINGS : modeSettings("crowd", { augments: true })) }
         : { ...DEFAULT_SETTINGS, ...overridesFromUrl(opts.mode) };
-    if (opts.party) {
-      m.partyPass = opts.party.pass;
-      m.partySeat = opts.party.seat;
+    if (party) {
+      m.partyPass = party.pass;
+      m.partySeat = party.seat;
       m.auto = true;
-      m.hiddenRoom = !!opts.party.hidden;
+      m.hiddenRoom = !!room;
     }
     // (A 50 v 50 party's lobby: its seats held under the party's pass, so everyone in it plays on one team. A reload there: the pass
     // it was joined with, so it's still the party's: M2.)
-    const crowd = opts.party ? null : (opts.crowdPass ?? crowdPassFor(code));
+    const crowd = party ? null : (opts.crowdPass ?? crowdPassFor(code));
     if (crowd) {
       m.partyPass = crowd;
       crowdPass.current = crowd;
     }
     // (The maze's refereed match joined again after a reload: its pass, which says it's the maze's (`fromMaze`), and where leaving goes.)
-    mazeMatch.current = opts.party ? null : keptMazeMatch(code);
+    mazeMatch.current = party ? null : keptMazeMatch(code);
     if (mazeMatch.current) m.partyPass = mazeMatch.current.pass;
     // The queue shows at once (not "Connecting…"); the lobby confirms it.
     if (queue) m.auto = true;
@@ -2848,6 +2859,7 @@ export function App() {
     else match?.dispose();
     // Done with a match that's over: this device forgets its seat (its old link then says it has ended).
     if (match instanceof NetMatch && match.phase.kind === "results") forgetSeat(match.code);
+    if (match?.hiddenRoom) keepHiddenFight(null);
     setMatch(null);
     // A Battle Tower floor: back into the town's tower (the floor room, or the lobby after a free leave), its result sent there.
     const play = match instanceof NetMatch ? null : (match?.tower ?? null);

@@ -964,7 +964,7 @@
       "specs": ["e2e/town-street.spec.ts", "e2e/town-street-render.spec.ts", "e2e/town-street-load.spec.ts", "e2e/hidden-boss-room.spec.ts"]
     },
     "the Hidden Boss's room challenge (Nov 13: four at most in his room, the request's count, the locked door, the summoning, his fight of four, the admin's test bots and online trophy)": {
-      "paths": ["e2e/hidden-boss-room.spec.ts", "packages/server/src/hidden-room.ts", "packages/server/src/hidden-room-api.ts", "packages/app/src/town/hidden-net.ts", "packages/app/src/town/HiddenRoom.tsx", "packages/app/src/town/LeaveTown.tsx"],
+      "paths": ["e2e/hidden-boss-room.spec.ts", "packages/server/src/hidden-room.ts", "packages/server/src/hidden-room-api.ts", "packages/app/src/town/hidden-net.ts", "packages/app/src/town/hidden-fight.ts", "packages/app/src/town/HiddenRoom.tsx", "packages/app/src/town/LeaveTown.tsx"],
       "specs": ["e2e/hidden-boss-room.spec.ts", "e2e/town-leave.spec.ts", "e2e/town-street.spec.ts", "e2e/town-street-render.spec.ts", "e2e/town-street-load.spec.ts"]
     },
     "Boingo's claw machine in his Funhouse (the play on the server, the cabinet in the room)": {
