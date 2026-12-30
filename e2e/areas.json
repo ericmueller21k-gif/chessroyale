@@ -437,7 +437,7 @@
     "Boss Battle's party (docs/decisions/2026-10-30-boss-party.md; solo's bot party since Dec 17: docs/decisions/2026-12-17-solo-bot-party.md)": {
       "paths": [
         "packages/server/src/boss-party.ts",
-        "packages/server/src/squads-party.ts",
+        "packages/server/src/squads-party.ts", "packages/server/src/party-seats.ts",
         "packages/app/src/solo-party.ts"
       ],
       "specs": ["e2e/boss-party.spec.ts", "e2e/boss-select.spec.ts", "e2e/squads.spec.ts"]
@@ -897,7 +897,7 @@
         "packages/app/src/match-wait.tsx",
         "packages/app/src/screens/Lobby.tsx",
         "packages/app/src/components/LobbyChat.tsx",
-        "packages/server/src/matchmaker.ts",
+        "packages/server/src/matchmaker.ts", "packages/server/src/party-seats.ts",
         "packages/server/src/queue.ts",
         "packages/server/src/codes.ts"
       ],
