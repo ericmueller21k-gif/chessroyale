@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
-import { inkGaps, type EdgePart } from "./board-ink.ts";
+import { inkGaps, inkUnderFrame, type EdgePart } from "./board-ink.ts";
 import { BOARD_SEL, expectSameBoxes, test } from "./helpers.ts";
 
 /**
@@ -15,8 +15,8 @@ interface Screen {
   scene: string;
   /** What stands next to the board, measured from it: `inkGaps`. Every one must be there; `on`: in that layout alone (a computer's from the tablet across; the small window has neither). */
   next: readonly (EdgePart & { on?: "phone" | "computer" })[];
-  /** What runs from the board's left edge to its right. */
-  flush: readonly { at: string; on?: "phone" | "computer" }[];
+  /** What runs from the board's left edge to its right (`least`: no narrower than that, so centered on a smaller board). */
+  flush: readonly { at: string; on?: "phone" | "computer"; least?: number }[];
   /** No captured pieces: a vote. */
   bare?: true;
 }
@@ -37,6 +37,12 @@ const SCREENS: readonly Screen[] = [
   { scene: "boss-play", ...BOSS },
   { scene: "raid-play", ...BOSS },
   { scene: "tower-four", ...BOSS },
+  // (A floor of several bosses: the split bar's own edge, not its parts'.)
+  {
+    scene: "tower-four&boss=clown,moo,tiger",
+    next: [{ what: "the split bar", at: ".tw-bar", box: true }, TAKEN],
+    flush: [{ at: ".tw-bar", least: 360 }, { at: ".boss-dock-main" }],
+  },
 ];
 
 for (const { scene, next, flush, bare } of SCREENS)
@@ -60,19 +66,19 @@ for (const { scene, next, flush, bare } of SCREENS)
             const box = (e: Element) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; };
             const board = box(document.querySelector(".board-area .hb-container")!);
             const bars = [...document.querySelectorAll(".board-area .timer-bar")].map(box);
-            const rows = flush.map((q) => ({ q, ...box(document.querySelector(q)!) }));
+            const rows = flush.map(({ at: q, least = 0 }) => ({ q, spare: Math.max(0, (Math.min(least, innerWidth - 28) - (board.r - board.l)) / 2), ...box(document.querySelector(q)!) }));
             const boxes = [".board-area .hb-container", ".cap", ".boss-bar", ".boss-dock-main", ".boss-dock-status", ".dk-panel", ".gk-unit", ".you-pawn", ".play-footer", ".mini-tower"]
               .flatMap((q) => [...document.querySelectorAll(q)])
               .map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); });
             document.head.append(Object.assign(document.createElement("style"), { textContent: ".timer-bar, .gk-bubble, .bc-bubble, .you-pawn { visibility: hidden !important }" }));
             return { board, bars, rows, boxes, scroll: document.scrollingElement!.scrollHeight - innerHeight };
-          }, here(flush).map((f) => f.at));
+          }, here(flush));
           const { board, bars, rows, boxes } = page0;
           expect(page0.scroll, `${at}: the page doesn't scroll`).toBeLessThanOrEqual(0);
           for (const b of bars) expect(Math.min(Math.abs(b.b - board.t), Math.abs(b.t - board.b)) + (b.b - b.t), `${at}: a clock bar on the board's edge, 4 px thick`).toBeLessThanOrEqual(4.6);
           for (const r of rows) {
-            expect(Math.abs(r.l - board.l), `${at}: ${r.q}'s left edge on the board's`).toBeLessThanOrEqual(1);
-            expect(Math.abs(r.r - board.r), `${at}: ${r.q}'s right edge on the board's`).toBeLessThanOrEqual(1);
+            expect(Math.abs(r.l + r.spare - board.l), `${at}: ${r.q}'s left edge on the board's`).toBeLessThanOrEqual(1);
+            expect(Math.abs(r.r - r.spare - board.r), `${at}: ${r.q}'s right edge on the board's`).toBeLessThanOrEqual(1);
           }
           for (const g of await inkGaps(page, pieces === "&none" ? parts.filter((p) => p !== TAKEN) : parts)) {
             expect(g.px, `${at}: ${g.what}, its distance from the board`).toBeGreaterThanOrEqual(EDGE - 1);
@@ -93,3 +99,31 @@ for (const { scene, next, flush, bare } of SCREENS)
     };
     await Promise.all([run(), run(), run()]);
   });
+
+/** The widest frame there is, Santa's Board's lights (the rank boards' are as thick over and under the board, thinner at its sides). */
+test("a framed board: nothing around the board stands on its frame, and nothing moves as it's put on, on a phone and a computer", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  for (const size of KEY_SIZES.filter((s) => s.width === 390 || s.width === 1366))
+    for (const scene of ["crowd-play&all", "raid-play&all"]) {
+      const at = `${scene}, ${size.name}`;
+      const page = await (await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile, deviceScaleFactor: 2, colorScheme: "light", reducedMotion: "reduce" })).newPage();
+      await page.addInitScript(() => localStorage.setItem("hunchess.tutorial.dismissed", "1"));
+      await page.goto(`/?scene=${scene}`);
+      await expect(page.locator(`.board-area ${BOARD_SEL.container} piece`).first()).toBeVisible({ timeout: 60_000 });
+      await page.evaluate(() => document.fonts.ready);
+      await page.addStyleTag({ content: ".timer-bar, .gk-bubble, .bc-bubble { visibility: hidden !important }" });
+      const boxes = () =>
+        page.evaluate(() =>
+          [".board-area .hb-container", ".opening-name", ".cf-stat", ".board-clock", ".cap", ".boss-bar", ".boss-dock-main", ".gk-unit", ".play-footer", ".mini-tower"]
+            .flatMap((q) => [...document.querySelectorAll(q)])
+            .map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }),
+        );
+      const without = await boxes();
+      const frame = await inkUnderFrame(page, "christmas");
+      expect(frame.top, `${at}: it has a frame`).toBeGreaterThanOrEqual(3);
+      expect(Math.max(frame.top, frame.side), `${at}: narrower than the ${EDGE} px`).toBeLessThan(EDGE);
+      expect(frame.ink, `${at}: pixels of anything else on the frame`).toBe(0);
+      expectSameBoxes(await boxes(), without, `${at}: with the framed board on, where they were without`);
+      await page.context().close();
+    }
+});

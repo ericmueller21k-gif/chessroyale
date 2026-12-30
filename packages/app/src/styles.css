@@ -707,8 +707,9 @@ p {
      frame and the twinkle's two layers over it share them.) */
   --edge-side: clamp(calc(3px * var(--sq-edge-scale)), calc(2cqw * var(--sq-edge-scale)), 10px);
 }
-/* (A 1 v 1's names and clocks are 7 px from the squares, Dec 30: the frame, the lights' too, fits in that room.) */
-.duel-screen .hb {
+/* (Where everything stands `--edge`, 7 px, from the squares, Dec 30: the frame, the lights' too, fits in that room. A 1 v 1, a 50 v 50 and its
+   vote, a boss fight on one board.) */
+:is(.duel-screen, .screen.game.crowd-50, .screen.game.cf-vote, .screen.game:has(> .boss-dock):not(.tb-screen)) .hb {
   --edge-w: clamp(3px, 2cqw, 4.5px);
   --edge-side: calc(var(--edge-w) * var(--sq-edge-scale));
 }
@@ -3797,6 +3798,12 @@ button.history-label {
       width: auto;
       margin-left: 0;
     }
+  }
+  /* (A floor of several bosses: its split bar keeps the room its parts need, up to 360 px, over a board narrower than that; centered on it.) */
+  .screen.game:has(> .boss-dock):not(.tb-screen) > .tw-bar {
+    --tw-w: max(var(--board-px, 100%), min(100%, 360px));
+    width: var(--tw-w);
+    margin-left: calc(var(--board-x, 0px) + (var(--board-px, 100%) - var(--tw-w)) / 2);
   }
   .screen.game:has(> .boss-dock):not(.tb-screen) > .board-area {
     margin-bottom: calc(var(--edge) - 6px - var(--board-slack, 0px) + var(--cap-room, 0px));

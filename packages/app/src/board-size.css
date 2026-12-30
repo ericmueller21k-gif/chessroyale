@@ -206,6 +206,10 @@
     --bd-h: max(336px, calc(var(--app-h) - var(--bd-room) - var(--bd-under)));
     grid-template-rows: auto auto auto auto minmax(0, 1fr);
   }
+  /* (A raid's God King, his sword clear of the board's frame: 11 px further out than elsewhere. Alone, your pawn has no room to: side-size.ts.) */
+  .screen.game:has(> .boss-dock):not(:has(.you-pawn), :has(.board-row > .eval-bar)) {
+    --gk-off: 13px;
+  }
   .screen.game:has(> .boss-dock):has(> .under-board) > .under-board {
     --bd-in: calc((var(--gk-column) - var(--board-px, 456px)) / 2);
     grid-column: 1 / -1;
@@ -631,7 +635,8 @@
     align-content: end;
     justify-items: center;
     gap: 3px;
-    padding: 0 0 calc(var(--edge) - 0.166 * 20px);
+    /* (2 px more: the tails of its letters, "picked", clear of a board's frame.) */
+    padding: 0 0 calc(var(--edge) + 2px - 0.166 * 20px);
     border: 0;
     background: none;
     text-align: center;
