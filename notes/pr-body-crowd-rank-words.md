@@ -7,13 +7,13 @@ Found while testing 50 v 50 parties (Eric, Dec 30); both rules are the director'
 - Queue: "Unranked match" only when nobody else in the lobby can move your rank. It said "Unranked: fewer than 30 real players" while the
   rank moved. The end page shows your rank and its change like any ranked game, or "This match was unranked, so your rank didn't change."
 - Your recent games read "Ranked" when the 50 v 50 moved your rank. Placement matches count too, for games from now on.
-- Cut before your 10th move, you get XP, coins and quests if you answered at least half of your turns. A Random opening's first cut paid
-  nobody, and said the game had ended before move 10 when it hadn't.
-- Two new "No XP" lines, each with its coins line: "you missed more than half of your turns", and "you played fewer than 10 moves" for a
-  game that did reach move 10 (raids too). The Handbook has a sentence on the cut. Six languages.
+- Cut before your 10th move, you get XP, coins and quests if you answered at least half of your turns. A Random opening's first cut
+  comes after your 10th turn: whoever had answered 7 to 9 of them got nothing, and read that the game had ended before move 10.
+- A new "No XP" line with its coins line: "you played fewer than 10 moves", for a game that did reach move 10 (raids too). The Handbook
+  has a sentence on the cut. Six languages, on no more lines than the English at 360, 390 and 430 px.
 
 **Every way out, under 10 moves of your own** (10 or more pays as before)
-- Cut, half or more of your turns answered: paid (was nothing). Cut, under half: nothing, and it says why.
+- Cut, half or more of your turns answered: paid (was nothing). Under half can't happen today (the 4th miss removes you): a safety net.
 - Resigned, left, or removed for missing turns: nothing, as before. The game over before move 10: nothing, as before.
 - The daily reward (15 moves) and the Welcome Crate's count: unchanged.
 
@@ -29,7 +29,7 @@ Found while testing 50 v 50 parties (Eric, Dec 30); both rules are the director'
   the second player now leaves the queue before closing. No guard test touched.
 
 **Run here:** typecheck; all of `packages/server/test`, XP, coins, Handbook and language tests; the three e2e tests above. Every key size on
-`stills/crowd-rank-words`. `/sizes` scenes take `&filled` (the queue) and `&none=missed` (a 50 v 50's end page).
+`stills/crowd-rank-words`. `/sizes` scenes take `&filled` (the queue) and `&none=few` (a 50 v 50's end page).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
