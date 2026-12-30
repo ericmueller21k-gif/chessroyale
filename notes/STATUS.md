@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 ~03:10Z. 1 v 1 feel: four drawings and six sounds SENT to Eric** (`stills/1v1-feel` a4d4d3f6c): 1 promotion column on the pawn's file, 2 "Always queen" switch, 3 red glow on a king in check + sound, 4 looking back at moves mid-game. Built only after his yes, as a second branch; low-time sound A is in until he says otherwise. Items 1 to 9 (premoves, tab title, sounds…) finish without them.
+- Etchings helpers: A session_01JuCWRu5gXRUCcv2ESVPnhj (`claude/etchings-blacksmith`), B session_01JuCWRuVL5LnwyGZCMpBaoF (`claude/etchings-in-game`); the new list from session_01JuCWRuoS1cg1EoNVHHQYWU at `notes/etchings-new-list.md` (Eric sees it first, then to A). Party lead reviewer session_01JuCWRrLrWSqNZa5hfQba5f.
+
 - **Dec 30 ~03:05Z. ERIC (message 177):** "Left menu can stay, 1 - yes please fix away do anything to this feature to make it better tbh, right now I think a popup happens once per game on your own screen when you do something that counts towards your etching, check this I could be wrong, add this as disabled as well during focus ranked, 3 - sure, just make it something subtle like a wheel moving idk, for the etching lmk if it thinks there's better ones to add or replace too which come up more often sounds like we need to change some". So: focus mode keeps the left menu and shows no etching pops; the BLACKSMITH IS A YES (both reversals): briefs `etchings-1-blacksmith.md` and `etchings-2-in-game.md`; the UNICYCLE IS A YES at 0.4%, sound = a subtle rolling wheel (no bell, no organ), and my pick for the wand is the quietest too; a proposed new list of etchings goes to Eric before it's built. The switch `TRACKERS.enabled` stays off until he has tried it.
 - Still open with him: Mythic boards (all five, 800 coins, wider window), party design (names always showing in Chess Town).
 
