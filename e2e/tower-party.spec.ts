@@ -591,6 +591,24 @@ test("the clerk's card: its three ways and the open parties always there; Open y
 });
 
 /** An admin on the tower clerk's card, with two bots in their party (`party`). */
+test("a party floor's room closed before you got in (Dec 30: you stood in its floor room for good, with no word): down to the lobby, told so, still in your party @phone-only", async ({ browser }) => {
+  test.setTimeout(180_000);
+  let close: () => void = () => undefined;
+  const { page, start } = await atClerk(browser, "Ann Late", true, (p) =>
+    p.routeWebSocket(/\/api\/lobby\/[^/]+\/ws/, (ws) => void (close = () => ws.send(JSON.stringify({ t: "closed", reason: "idle", now: Date.now() })))),
+  );
+  await start("Start together");
+  await expect.poll(async () => (await floorNow(page))?.floor ?? null, { timeout: 60_000 }).toBe(1);
+  await expect.poll(() => new URL(page.url()).pathname, { timeout: 30_000 }).toMatch(/^\/lobby\//);
+  close();
+  const note = page.getByText("That lobby has closed.");
+  await expect(note).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "OK", exact: true }).click();
+  await expect(room(page)).not.toHaveAttribute("data-part", "top");
+  expect(new URL(page.url()).pathname).toBe("/town");
+  await expect((await tapRoom(page, "keeper", "Clerk")).locator(".tw-seat:not(.free)").first()).toContainText("Ann Late", { timeout: 20_000 });
+});
+
 async function atClerk(browser: Browser, name: string, party: boolean, first?: (page: Page) => Promise<void>) {
   const ann = await player(browser, name);
   await first?.(ann.page);

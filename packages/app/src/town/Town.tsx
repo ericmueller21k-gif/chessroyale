@@ -941,11 +941,25 @@ export function TownScreen({
   /** Out of your party's floor while it still waits for the others (Back, the way down): out of its match, down to the lobby, in your party. */
   const floorLeave = () => {
     clearTowerTimers();
+    waited.current = false;
     floorWait!.leave();
+    floorDown();
+  };
+  const floorDown = () => {
     void rejoinTowerParty();
     doorBusy.current = false;
     void goThrough("front");
   };
+  // (Its room closed while you waited (nobody got in in time): down the same way, and told so. As its battle opens the town is gone instead.)
+  const waited = useRef(false);
+  useEffect(() => {
+    const closed = waited.current && !floorWait;
+    waited.current = !!floorWait;
+    if (!closed) return;
+    clearTowerTimers();
+    floorDown();
+    setNote(t("notices.lobbyClosed"));
+  }, [!floorWait]);
   /**
    * Back from a floor's match: its result sent (once), then into the floor room on your mark (won, or a life spent: the elevator open), or
    * the lobby (a free leave, a result not sent). The climb over (Dec 20, Eric: "don't even make it have to walk down. It can just be that

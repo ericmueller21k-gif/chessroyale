@@ -1078,6 +1078,13 @@ export function App() {
         setCurrentMatch(null);
         return backToDungeon(unmet(m) ? { won: false, none: true, unmet: true } : { won: false });
       }
+      // (A Battle Tower party's floor: back in the tower. Its room closed while you still waited in the floor room: the town walks you down
+      // to the lobby and says so (Town.tsx `floorWait`). Dec 30: you were left standing there for good, with no word.)
+      if (m.towerParty && towerReturn.current) {
+        setCurrentMatch(null);
+        forgetSeat(m.code);
+        return intoTower(m, unmet(m), floorWaits);
+      }
       showEnded(m.code, m.gone!, result, m.leftHow);
     };
     if (m.goneResult !== undefined) go(m.goneResult);
@@ -2833,6 +2840,24 @@ export function App() {
       duelQueue?.state.kind === "searching",
   );
 
+  /** Out of a Battle Tower floor (`m`), into the town's tower: `early`, its battle never shown; `there`, the town still on screen. */
+  function intoTower(m: AnyMatch | null, early: boolean, there = false) {
+    towerReturn.current = false;
+    const play = m instanceof NetMatch ? null : (m?.tower ?? null);
+    const partyFloor = m instanceof NetMatch ? m.towerParty : null;
+    if (partyFloor) forgetPartyFloor();
+    if (there) setTowerBack(null);
+    else if (play) setTowerBack({ play });
+    // (Left before its battle showed: the tower's lobby, with no result to wait for.)
+    else if (partyFloor && early) setTowerBack({ lobby: true });
+    // (The party's result goes with it: a friend's climb isn't on this device's account to read, Dec 4.)
+    else if (partyFloor) setTowerBack({ party: { ...partyFloor, won: m?.phase.kind === "results" && !!m.phase.bossResult && floorOutcome(m.phase.bossResult) === "won" } });
+    setTownSeat(null);
+    setTownStand(null);
+    setShowTown(true);
+    history.replaceState(null, "", `/town${location.search}`);
+  }
+
   const leave = () => {
     starting.current = null;
     // (Leaving while PLAY or Play again asks for another lobby: it stops asking.)
@@ -2850,24 +2875,10 @@ export function App() {
     if (match instanceof NetMatch && match.phase.kind === "results") forgetSeat(match.code);
     setMatch(null);
     // A Battle Tower floor: back into the town's tower (the floor room, or the lobby after a free leave), its result sent there.
-    const play = match instanceof NetMatch ? null : (match?.tower ?? null);
     // (A party floor's: back into the tower's floor room with your party, Nov 20.)
-    const partyFloor = match instanceof NetMatch ? match.towerParty : null;
-    if (partyFloor) forgetPartyFloor();
+    if (match instanceof NetMatch && match.towerParty) forgetPartyFloor();
     setTowerBack(null);
-    if (towerReturn.current) {
-      towerReturn.current = false;
-      if (play) setTowerBack({ play });
-      // (Left before its battle showed: the tower's lobby, with no result to wait for.)
-      else if (partyFloor && early) setTowerBack({ lobby: true });
-      // (The party's result goes with it: a friend's climb isn't on this device's account to read, Dec 4.)
-      else if (partyFloor) setTowerBack({ party: { ...partyFloor, won: match?.phase.kind === "results" && !!match.phase.bossResult && floorOutcome(match.phase.bossResult) === "won" } });
-      setTownSeat(null);
-      setTownStand(null);
-      setShowTown(true);
-      history.replaceState(null, "", `/town${location.search}`);
-      return;
-    }
+    if (towerReturn.current) return intoTower(match, early);
     // A token dungeon minion's fight: back into the dungeon with its result (a draw or a leave counts as a loss).
     if (dungeonReturn.current) {
       const won = match?.phase.kind === "results" && !!match.phase.bossResult && floorOutcome(match.phase.bossResult) === "won";
