@@ -139,3 +139,5 @@ Parts 1 and 3 build on the fixes running now (the lead after a tower floor, join
 1. **May a party hold 8?** Squads, the tower and the Hidden Boss take 4, so they're greyed for a bigger party. *My answer: yes.*
 2. **May people join by a link you send them, or only by an invite in the game?** 50 v 50 takes invites only today. *My answer: a link too. The leader can remove anyone.*
 3. **May your party's names always show in Chess Town, near or far?** Your rule shows names only near you. *My answer: yes, only for your own party.*
+
+- **From the party tests (Dec 30):** after a private lobby's match, Play again takes everyone back to one lobby together (today each goes home alone, with new invites each time).
