@@ -962,4 +962,31 @@ describe("coming back into a game while the database is slow (Dec 30)", () => {
     await flush();
     expect([count(first, "chatLog"), count(w, "chatLog")]).toEqual([0, 1]);
   });
+
+  it("another socket of theirs without the chat mark joins while the marked one's reads are out: they type as before", async () => {
+    const { rt, game, b } = await inPlay();
+    const open = silence(rt);
+    const w = rt.socket("w", rt.ann.id, { typer: true });
+    void send(game, w, hello);
+    await flush();
+    void send(game, rt.socket("w", rt.ann.id), hello);
+    await flush();
+    open();
+    await flush();
+    await send(game, w, typed("still here"));
+    expect([lines(b), refusals(w)]).toEqual([["still here"], []]);
+  });
+
+  it("nothing is said by a side whose chat was never read: it's read first", async () => {
+    const { rt, game, b } = await inPlay();
+    await ban(rt, rt.ann.id);
+    const w = rt.socket("w", rt.ann.id, { typer: true });
+    const stored = (game as unknown as { record: { chat: { reads?: object } } }).record;
+    delete stored.chat.reads;
+    rt.slow.dead = true;
+    await send(game, w, { t: "chat", say: "good-luck" });
+    rt.slow.dead = false;
+    await send(game, w, { t: "chat", say: "good-luck" });
+    expect([lines(b), refusals(w).map((r) => r.reason)]).toEqual([[], ["gap", "mod"]]);
+  });
 });

@@ -67,10 +67,10 @@ interface DuelChat {
   /** Chat moderation: a side with a chat ban in force (it can't send), as the game's object last read it. */
   blocked?: Partial<Record<Color, ChatBlock>>;
   /**
-   * A side whose chat ban and chat switch aren't read yet, so it sends nothing: "reading" from its hello (the chat so far isn't sent to it
-   * either), "failed" once a read gave no answer. Missing: both are read.
+   * Each side's chat ban and chat switch, read as it joins: it sends nothing until that's "done". "reading" from its hello (the chat so far
+   * isn't sent to it either), "failed" once a read gave no answer.
    */
-  unread?: Partial<Record<Color, "reading" | "failed">>;
+  reads?: Partial<Record<Color, "reading" | "failed" | "done">>;
   /** Typed chat (Nov 7, typed-chat.ts): who may type, who reads typed lines, when each last typed. */
   typed?: TypedSeats;
   /** Typed lines held for chat reports (Dec 3, typed-chat.ts holdTyped), apart from `lines` so quick lines never push them out. */
@@ -273,8 +273,8 @@ export class DuelCore {
     const outcome = this.r.outcomes?.[c];
     this.io.send(c, { t: "welcome", you: c, game: this.view(), v: DUEL_PROTOCOL });
     if (outcome) this.io.send(c, { t: "outcome", outcome });
-    if (chatRead) this.sendChatLog(c);
-    else this.r.chat.unread = { ...this.r.chat.unread, [c]: "reading" };
+    this.r.chat.reads = { ...this.r.chat.reads, [c]: chatRead ? "done" : "reading" };
+    this.sendChatLog(c);
     this.both({ t: "presence", connected: { w: this.here("w"), b: this.here("b") } });
     this.startIfBoth();
   }
@@ -673,7 +673,7 @@ export class DuelCore {
 
   private sendChatLog(c: Color) {
     const ch = this.r.chat;
-    if (ch.unread?.[c] === "reading") return;
+    if (ch.reads?.[c] === "reading") return;
     this.io.send(c, { t: "chatLog", lines: ch.lines.filter((l) => this.hears(c, l)).slice(-QUICK_CHAT.feedSize), packs: ownedChatPacks(ch.owned[c]) });
   }
 
@@ -697,9 +697,9 @@ export class DuelCore {
 
   /** A side's chat reads have answered: both its ban and its switch read (`ok`), or not (it sends nothing until they are). The chat so far goes to it. */
   chatIn(c: Color, ok: boolean) {
-    const { [c]: was, ...rest } = this.r.chat.unread ?? {};
-    this.r.chat.unread = ok ? rest : { ...rest, [c]: "failed" };
-    if (was === "reading" || (was && ok)) this.sendChatLog(c);
+    const was = this.r.chat.reads?.[c];
+    this.r.chat.reads = { ...this.r.chat.reads, [c]: ok ? "done" : "failed" };
+    if (was === "reading" || (was === "failed" && ok)) this.sendChatLog(c);
   }
 
   /**
@@ -725,7 +725,7 @@ export class DuelCore {
     const refuse = (reason: ChatRefusal, retryAt = now, block?: ChatBlock, message?: string) =>
       this.io.send(c, { t: "chatNo", say: String(say ?? "").slice(0, 40), reason, retryAt, ...(block ? { block } : {}), ...(message ? { message } : {}) });
     if (ch.off[c]) return refuse("off");
-    if (ch.unread?.[c]) return refuse("gap", now + GLOBAL_CHAT.gapMs, undefined, SERVER_LINES.busy);
+    if (ch.reads?.[c] !== "done") return refuse("gap", now + GLOBAL_CHAT.gapMs, undefined, SERVER_LINES.busy);
     const block = ch.blocked?.[c];
     if (block && (block.until === null || block.until > now)) return refuse("mod", block.until ?? now, block);
     // (A guest's socket never gets here: the game's object refuses its line first, per socket: socketRefusal.)

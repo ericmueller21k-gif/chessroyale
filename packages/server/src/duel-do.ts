@@ -508,10 +508,10 @@ export class DuelGame extends DurableObject<Env> {
     if (msg.t === "chat" && sql) {
       // Nothing is said in chat before their ban and switch are read: a line waits for the reads, and asks again for ones that failed.
       await this.chatSettled(color);
-      if (this.record?.chat.unread?.[color]) await this.readChat(sql, color, attached);
+      if (this.record?.chat.reads?.[color] !== "done") await this.readChat(sql, color, attached);
     }
     // A chatting player's chat ban, read again at most every CHAT_MOD.recheckMs.
-    const recheck = msg.t === "chat" && sql && !this.record?.chat.unread?.[color] && now - (this.chatChecked.get(color) ?? -Infinity) >= CHAT_MOD.recheckMs;
+    const recheck = msg.t === "chat" && sql && this.record?.chat.reads?.[color] === "done" && now - (this.chatChecked.get(color) ?? -Infinity) >= CHAT_MOD.recheckMs;
     const block = recheck ? await chatBlock(sql!, attached.uid!, now).catch(() => undefined) : undefined;
     if (!this.record) return;
     const core = this.core();
@@ -536,10 +536,11 @@ export class DuelGame extends DurableObject<Env> {
 
   /**
    * What a side's chat needs from D1, in one trip, each failing on its own: their chat packs (shop items), any chat ban, and whether the
-   * account's chat is on (from a `typer` socket only; another socket leaves it as it was: the review of #1228, S1). Read as they connect,
-   * never per move, and again when a read failed. Newer reads take over from older ones.
+   * account's chat is on (only with a `typer` socket of theirs here; without one it's left as it was: the review of #1228, S1). Read as they
+   * connect, never per move, and again when a read failed. Newer reads take over from older ones, whichever of their sockets asked.
    */
-  private readChat(sql: Sql, color: Color, { uid, typer }: Attached): Promise<void> {
+  private readChat(sql: Sql, color: Color, { uid, typer: own }: Attached): Promise<void> {
+    const typer = own || this.socketsOf(color).some((ws) => (ws.deserializeAttachment() as Attached | null)?.typer);
     const game = this.record;
     const now = Date.now();
     const reads = readTogether(sql);
