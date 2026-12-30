@@ -238,3 +238,29 @@ test("a search goes on untouched under the window, from Pay to the coins", async
   await expect(bar).toContainText("Searching");
   expect(went).toEqual([]);
 });
+
+test("in the fitted window (the game in a frame, fit.spec.ts) the form opens inside the frame, which may ask for a wallet's payment; paid, the coins show there", async ({ page }) => {
+  test.skip(test.info().project.name === "phone", "a phone's screen isn't fitted");
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem("hunchess.test.fit", "1");
+    } catch {
+      // (Stripe's frame, or a blank one: no storage.)
+    }
+  });
+  const at = await till(page.context());
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/shop");
+  const fit = page.locator("iframe#fit");
+  await expect(fit).toHaveAttribute("allow", "payment");
+  const g = page.frameLocator("iframe#fit");
+  await g.locator(".shop-coins-buy").click();
+  await g.locator(".coins-pack[data-pack='coins-200'] .coins-buy").click();
+  await g.locator(".coin-checkout").getByRole("button", { name: "Pay $1.99" }).click();
+  await expect(g.locator(".stripe-window")).toBeVisible();
+  at.paid.add("cs_test_window1");
+  await g.frameLocator("iframe[name='stripe-form']").locator("#pay").click();
+  await expect(g.getByTestId("coin-reveal")).toHaveAttribute("data-total", "200");
+  await expect(g.locator(".stripe-window")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/shop$/);
+});

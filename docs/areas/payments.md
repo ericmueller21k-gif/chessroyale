@@ -370,7 +370,7 @@ switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `
   a return check at once), the return check without the webhook and only for the owner; a wrong currency or amount (refunded whole); a
   card from abroad refunded at once; the sweep; refunds' call shape and never twice; Dashboard refunds, and one sent by hand for a pending
   or failed refund of ours settling it (the webhook, and the retry posting nothing); a dispute; the admin-only gate through the API.
-- `e2e/stripe-window.spec.ts` (Dec 30; Stripe stood in by `e2e/stripe-form.ts`): the window, closed, reloaded, offline, two tabs, a search under it, Stripe's page instead; `fit.spec.ts` opens it in the fitted frame.
+- `e2e/stripe-window.spec.ts` (Dec 30; Stripe stood in by `e2e/stripe-form.ts`): the window, closed, reloaded, offline, two tabs, a search under it, the fitted frame, Stripe's page instead.
 - `packages/server/test/money-stories.test.ts` (Dec 24): all of it as random stories beside a small model, one step at a time and at once with failing calls;
   `STORY_SEEDS=2000 STORY_FROM=1` runs more ([2026-12-24-money-and-trade-stories.md](../decisions/2026-12-24-money-and-trade-stories.md)).
 - `packages/server/test/purchases.test.ts`: the migration on a copy of the schema from before (`test/fixtures/schema-2026-11-26.json`),

@@ -3,7 +3,6 @@ import { FIT_WINDOWS } from "../packages/core/src/settings.ts";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { phase, play, squareAt, yourMove, yourTurn } from "./boss-battle.ts";
 import { BOARD_SEL, asSignedIn, bossAloneFromHome, named, soloFromHome, test } from "./helpers.ts";
-import { openCard, till } from "./stripe-form.ts";
 
 /**
  * A computer window that isn't a real size shows one of them in a frame (Eric, Dec 29 and 30; packages/app/src/fit/,
@@ -316,21 +315,6 @@ test("Google's sign-in and Stripe's Checkout open in the page itself, and Back f
   await g.getByRole("button", { name: /Google/ }).first().click();
   await expect(page).toHaveURL(/\/api\/auth\/google\/start/);
   await expect(page.getByText("Google")).toBeVisible();
-});
-
-test("Stripe's form opens in its window inside the frame, which may ask for a wallet's payment; paid, the coins show there", async ({ browser }) => {
-  const page = await windowOf(browser, 1280, 720);
-  const at = await till(page.context());
-  await page.goto("/shop");
-  const g = await gameIn(page);
-  await expect(page.locator("iframe#fit")).toHaveAttribute("allow", "payment");
-  const { pay, box, form, reveal } = await openCard(g, true);
-  await pay.click();
-  await expect(box).toBeVisible();
-  at.paid.add("cs_test_window1");
-  await form.getByRole("button", { name: "Pay", exact: true }).click();
-  await expect(reveal).toHaveAttribute("data-total", "200");
-  await expect(page).toHaveURL(/\/shop$/);
 });
 
 test("the browser's offer to install reaches the game's own Install button", async ({ browser }) => {
