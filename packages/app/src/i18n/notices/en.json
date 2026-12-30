@@ -77,6 +77,7 @@
   "notices.leftResigned": "You resigned that match.",
   "notices.matchEnded": "That match has ended.",
   "notices.partyClosed": "That party has closed.",
+  "notices.noParty": "There's no party with that code.",
   "notices.lobbyClosed": "That lobby has closed.",
   "notices.lobbyStarted": "That lobby has started or closed.",
   "notices.noResume": "Couldn't resume that game.",

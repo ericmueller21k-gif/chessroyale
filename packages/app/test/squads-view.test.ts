@@ -5,6 +5,7 @@ import { START_FEN, applyMove, inCheck } from "@chessroyale/chess";
 import {
   SQUAD_NAMES,
   squadName,
+  waitingOrder,
   lastMovesBy,
   relayMover,
   boardQueue,
@@ -394,6 +395,9 @@ describe("Squads v2 on screen: blocks and tokens", () => {
     expect(tokenWords(use({ refunded: false, why: "close", rival: "g1f3", pawns: 0 }))).toBe("e4: not refunded, Nf3 was just as good");
     expect(tokenWords(use({ refunded: false, why: "close", rival: "g1f3", pawns: 0, mate: true }))).toBe("e4: not refunded, Nf3 mates too");
     expect(tokenWords(use({ refunded: false, why: "better", rival: "g1f3", pawns: 0.6 }))).toBe("e4: not refunded, Nf3 was better by 0.6 pawns");
+    // (Under a tenth of a pawn: "better by 0.0 pawns" read as a mistake. Dec 30.)
+    expect(tokenWords(use({ refunded: false, why: "better", rival: "g1f3", pawns: 0.04 }))).toBe("e4: not refunded, Nf3 was better by 0.04 pawns");
+    expect(tokenWords(use({ refunded: false, why: "better", rival: "g1f3", pawns: 0, atLeast: true }))).toBe("e4: not refunded, Nf3 was just as good");
     expect(tokenWords(use({ refunded: false, why: "better", rival: "g1f3", pawns: 1, atLeast: true }))).toBe("e4: not refunded, Nf3 was better by at least 1.0 pawn");
     expect(tokenWords(use({ refunded: false, why: "no_judge" }))).toBe("e4: not refunded, no device could judge it");
     expect(tokenWords(use({ refunded: false, why: "unranked" }))).toBe("e4: not refunded, the judge couldn't rank the other moves");
@@ -669,4 +673,12 @@ describe("name tags on the board: the final's and the reveal's (Dec 23)", () => 
     const at = placeNameTags([name(2, 4, 70), name(4, 4, 70)], 244);
     expect(at[1]).toEqual({ left: at[0]!.left + 71, top: at[0]!.top });
   });
+});
+
+it("the waiting room seats you first, then your party, then everyone else as they came (Dec 30)", () => {
+  const p = (id: string, partyId: string | null) => ({ id, partyId });
+  const people = [p("s1", "X"), p("ann", "A"), p("s2", null), p("me", "A"), p("bo", "A")];
+  expect(waitingOrder(people, "me", "A").map((q) => q.id)).toEqual(["me", "ann", "bo", "s1", "s2"]);
+  // Nobody's party but yours counts, and no party of nobody.
+  expect(waitingOrder(people, "s2", null).map((q) => q.id)).toEqual(["s2", "s1", "ann", "me", "bo"]);
 });

@@ -5631,6 +5631,13 @@ button.history-label {
   color: rgba(255, 255, 255, 0.72);
   transform-origin: 0 50%;
 }
+/* (A laptop's: 11 px in the same 11 px row, so it stays over 8 px in a window fitted to the laptop's size, 1280 x 600. Dec 30.) */
+@media (min-width: 1200px) and (max-width: 1599px) and (hover: hover) and (pointer: fine) {
+  .boss-level {
+    font-size: 11px;
+    line-height: 1;
+  }
+}
 .boss-level .lv-text {
   position: relative;
 }
@@ -9964,6 +9971,10 @@ body:has(.gk-command) > .dk-plus {
    right column (the frame's own sizes), so both stay put and usable. Under the town's "Leave Chess Town?" (a sheet, 60) and the pages'
    overlays; over the town. Its page in the page's own column (920 px, centered), as from the main menu. A pop-up's card (Daily Quests,
    Play with friends: `see`) dims the town under it, its back the column's, not the window's. */
+/* (Taking over from a dark opening: a fade would show the page washed out white.) */
+.page-layer.at-once .screen {
+  animation: none;
+}
 .page-layer.in-town {
   z-index: 55;
 }
@@ -15545,6 +15556,170 @@ a.fd-row-link {
 }
 .fd-rules strong {
   color: var(--fd-text);
+}
+
+/* -- The soundtrack (screens/Soundtrack.tsx): the player, which stays in view, then a row a song -- */
+.st-player {
+  position: sticky;
+  /* (Under the search bar or the maintenance banner, when one shows: --banner-h is 0 otherwise.) */
+  top: calc(max(env(safe-area-inset-top), var(--banner-h)) + 8px);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--fd-panel-2);
+  box-shadow: 0 0 0 1px var(--fd-line);
+}
+.st-player > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/* (What scrolls under it doesn't show again in the gap above it. The page's head stays over that strip: with a notch it reaches Back.) */
+.st-player::before {
+  content: "";
+  position: absolute;
+  inset: calc(-10px - env(safe-area-inset-top)) 0 calc(100% + 1px);
+  background: var(--fd-bg);
+}
+.st > .fd-page-head {
+  position: relative;
+  z-index: 2;
+}
+.st-player > .st-play {
+  background: var(--fd-gold);
+  color: var(--fd-gold-ink);
+}
+.st-now {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  height: 22px;
+  color: var(--fd-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.st-now span {
+  flex: none;
+}
+/* (Two rows of it run past the line's own height into the room above and under it, so nothing moves.) */
+.st-now.failed {
+  align-items: center;
+}
+.st-now.failed strong {
+  white-space: normal;
+  font-size: 13px;
+  line-height: 15px;
+}
+.st-player input {
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  background: none;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+  touch-action: none;
+  /* (Drawn here: with a light accent color the browser makes the part still to play nearly black, which reads as filled.) */
+  --bar: linear-gradient(to right, var(--fd-gold) calc(8px + (100% - 16px) * var(--at)), color-mix(in srgb, var(--fd-muted) 40%, transparent) 0);
+}
+.st-player input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bar);
+}
+.st-player input::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bar);
+}
+.st-player input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--fd-gold);
+}
+.st-player input::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--fd-gold);
+}
+.st img {
+  flex: none;
+  border-radius: 8px;
+  background: var(--fd-seat);
+}
+.st strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fd-text);
+  font-size: 15px;
+}
+.st-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.st-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 0 8px;
+  border-radius: 14px;
+  background: var(--fd-panel);
+}
+.st-list li.on {
+  box-shadow: inset 0 0 0 1.5px var(--fd-gold);
+}
+.st-play,
+.st-get {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fd-panel-2);
+  color: var(--fd-text);
+  cursor: pointer;
+}
+.st-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--fd-muted);
+  font-size: 13px;
+}
+.st-all {
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+}
+.st-failed {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  gap: 12px;
+  text-align: center;
+  color: var(--fd-sub);
 }
 
 /* -- The FAQ, "How HunChess works" (screens/Faq.tsx): a readable column in the app's type and colors -- */
@@ -23364,6 +23539,14 @@ button.sq-tiny {
     width: calc(100% + 16px);
     font-size: 11px;
   }
+  /* (And the final's title on one line, the countdown smaller: on two, the card was drawn over the clocks and the tiny boards. Dec 30.) */
+  .sq-is-final .sq-banner-title {
+    font-size: 19px;
+    white-space: nowrap;
+  }
+  .sq-is-final .sq-banner-count {
+    font-size: 22px;
+  }
 }
 .sq-banner-rules {
   font-size: 12px;
@@ -23812,6 +23995,15 @@ button.sq-tiny {
   outline: 2px dashed var(--fd-gold);
   outline-offset: 1px;
   border-radius: 6px;
+}
+/* (A party of four is four frames side by side, Dec 30: each stays inside its share of the gap, or they were drawn over each other, and the
+   pawns a tenth smaller, so a tall hat clears the squad's name and a long weapon its neighbor's frame.) */
+.sq-room .fd-seat:is(.you, .friend) {
+  outline-offset: -1px;
+}
+.sq-room .fd-pawn-box {
+  scale: 0.9;
+  transform-origin: 50% 90%;
 }
 /*
  * A computer's lobby (the home frame, 1024 px and up): the box is the seats' cell of the queue's grid, as wide as its column, on the panel;

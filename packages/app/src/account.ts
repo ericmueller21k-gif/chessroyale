@@ -1,5 +1,6 @@
 import { CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, TUTORIAL_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SHOP, SOLO_ABANDON, TRACKERS, boardOfItem, crateBoardOf, guestMayCall, pawnColorOf, shopItem, shopPrice, shopPrices, type ChampionCopy, type CrateOffer, type PriceId, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
 import { supportCode } from "./support-code.ts";
+import { pageLocation } from "./fit/page.ts";
 import { playerView, toolsShown } from "./admin-view.ts";
 import { t, type Key } from "./i18n/index.ts";
 import { fromServer } from "./i18n/server-line.ts";
@@ -1628,7 +1629,7 @@ export async function deleteLockerItems(items: string[]): Promise<void> {
  */
 export const signInWithGoogle = (next = location.pathname) => {
   void sendUnsentResult();
-  location.href = `/api/auth/google/start?next=${encodeURIComponent(next)}`;
+  pageLocation().href = `/api/auth/google/start?next=${encodeURIComponent(next)}`;
 };
 
 /** Online play needs signing in (once sign-in is set up). */
@@ -1799,7 +1800,7 @@ export const askForPassword = (from: AccountState["passwording"]): void => set({
 /** Shows why an account is closed (components/ClosedCard.tsx), and its OK. */
 export const showClosed = (line: string, out = false): void => set({ closedNote: { line, out, code: out ? null : supportCode() } });
 export function closedNoteRead(): void {
-  if (state.closedNote?.out) location.replace("/");
+  if (state.closedNote?.out) pageLocation().replace("/");
   else set({ closedNote: null });
 }
 
@@ -1848,7 +1849,7 @@ export async function deleteMyAccount(): Promise<void> {
   } catch {
     // No storage to clear.
   }
-  location.replace("/");
+  pageLocation().replace("/");
 }
 
 /** A solo match's result, onto your profile (online matches are saved by the server). */

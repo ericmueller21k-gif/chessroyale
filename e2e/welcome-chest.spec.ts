@@ -259,7 +259,7 @@ test("a chest earned by the five finished parts waits in the Crates tab until it
   // (Reload, where OK would be: the page loads again and the cards show by themselves.)
   const again = page.waitForResponse("**/api/locker/open");
   await page.getByRole("button", { name: "▶ Reload", exact: true }).click();
-  await expect(page.locator(".cox-status")).toHaveText(/^1 of /);
+  await expect(page.locator(".cox-status")).toHaveText(/^1 of /, { timeout: 15_000 }); // (The page loads again, then the chest is on its beam for 2.5 s.)
   const shown = (await (await again).json()) as { items: unknown[]; champion: unknown };
   expect(shown.items).toEqual(lost);
   expect(shown.champion).toEqual(champion);

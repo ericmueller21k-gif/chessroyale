@@ -131,8 +131,9 @@ function PopTag({ pop, onDone }: { pop: ShownPop; onDone: () => void }) {
     const free = end - right(kids) - GAP;
     const overRank = end - right(rank < 0 ? kids : kids.slice(0, rank)) - GAP;
     el.style.right = `${Math.round(box.right - end)}px`;
-    el.classList.remove("short");
-    if (el.offsetWidth > Math.max(free, overRank)) el.classList.add("short");
+    // (A laptop's pop is 10 px: 8, as elsewhere, before its words go.)
+    el.classList.remove("ss-small", "short");
+    for (const less of ["ss-small", "short"]) if (el.offsetWidth > Math.max(free, overRank)) el.classList.add(less);
   }, [pop.key]);
   useEffect(() => {
     if (held) return;

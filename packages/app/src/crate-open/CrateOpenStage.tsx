@@ -378,15 +378,15 @@ export function CrateStage({
  * Nothing of it shows until all of it can be drawn (Dec 27, docs/decisions/2026-12-27-tutorial-crate-start.md): the card's picture, the
  * fonts, the light's masks and its sound. Then the stage fades in as one, the solid card over the beam's foot, on one clock. Transform and
  * opacity alone, which go on in step while the page is busy (the card was un-hidden by the page itself, so the beam stood there without it).
- * `onUp`: it starts. `clear`: there's no item's stage under it, so its dim goes with its card.
+ * `wait`: what comes after its card, waited for too. `onUp`: it starts. `clear`: there's no item's stage under it, so its dim goes with its card.
  */
-export function BonusStage({ children, clear = false, onUp, onGone }: { children: ComponentChildren; clear?: boolean; onUp?: () => void; onGone: () => void }) {
+export function BonusStage({ children, clear = false, wait, onUp, onGone }: { children: ComponentChildren; clear?: boolean; wait?: Promise<unknown>; onUp?: () => void; onGone: () => void }) {
   const stage = useRef<HTMLDivElement>(null);
   const [up, setUp] = useState(false);
   useEffect(() => {
     let here = true;
     const pictures = [...stage.current!.querySelectorAll("img")].map((i) => i.decode().catch(() => undefined));
-    const all = Promise.all([...pictures, masksDrawn(), document.fonts?.ready, crateSoundsReady(1500, true)]);
+    const all = Promise.all([wait, ...pictures, masksDrawn(), document.fonts?.ready, crateSoundsReady(1500, true)]);
     void Promise.race([all, new Promise((ok) => setTimeout(ok, PICTURE_WAIT_MS))]).then(() => here && setUp(true));
     return () => void (here = false);
   }, []);

@@ -17,7 +17,7 @@ const ALL = ["gingerbread", "clown", "grex", "hollow", "bigboy", "sawyer", "pig"
 const mode = process.argv[2];
 const rest = process.argv.slice(3);
 if (mode !== "sides") rest.splice(2, 0, "");
-const [out = "battle-stills", sizesArg = "1280x800,1440x900,1920x1080,2000x1250", bossArg = "", base = "http://localhost:8971"] = rest;
+const [out = "battle-stills", sizesArg = "1366x768,1440x900,1920x1080", bossArg = "", base = "http://localhost:8971"] = rest;
 const outDir = resolve(out);
 const sizes = sizesArg.split(",").map((s) => (s === "phone" ? "phone" : s.split("x").map(Number)));
 const bosses = bossArg ? bossArg.split(",") : ALL;

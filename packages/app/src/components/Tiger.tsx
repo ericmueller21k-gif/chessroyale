@@ -16,6 +16,7 @@ import { BALLOON_SHAPES, PUMP_FOOT, PUMP_H, PUMP_PALETTE, PUMP_W, RELEASE_KNOT, 
 import { LAND_Y } from "../characters/effects/tiger.ts";
 import type { Character } from "../characters/sprite.ts";
 import { boardSize } from "../board/logic.ts";
+import { boardRatio } from "../fit/page.ts";
 import type { SoundName } from "../sound.ts";
 import type { BossView } from "../game.ts";
 import { gardenNow, realMs } from "../garden-clock.ts";
@@ -284,7 +285,7 @@ function pumpPlace(slot: HTMLElement, kit: BossKit | null): PumpPlace {
   // will write it. Not the squares' size, which the board writes a moment later: with the taller bar just taken off, it's still
   // the smaller board's, and a pump measured at that size could fit where the real one doesn't, flipping back and forth.)
   const root = board.closest<HTMLElement>(".hb") ?? board;
-  const drawn = boardSize(parseFloat(getComputedStyle(root).width) || board.offsetWidth, window.devicePixelRatio || 1);
+  const drawn = boardSize(parseFloat(getComputedStyle(root).width) || board.offsetWidth, boardRatio());
   // (His box as he stands there, facing the board, not as his toss turns him to the pump for a moment: figureRestBox. Measured mid-toss,
   // a screen drawn then put the pump 4 of his art px over, in the taller bar at 1440 × 900: Nov 17.)
   const fig = sprite && kit ? figureRestBox(sprite, kit.ch, placeFacing(kit, kit.ch, "side").mirror) : null;
@@ -299,7 +300,7 @@ function pumpPlace(slot: HTMLElement, kit: BossKit | null): PumpPlace {
   }
   slot.classList.add("tg-tall");
   // (The taller bar's board: the scale for it once the class is on, as above.)
-  const tall = boardSize(parseFloat(getComputedStyle(root).width) || board.offsetWidth, window.devicePixelRatio || 1);
+  const tall = boardSize(parseFloat(getComputedStyle(root).width) || board.offsetWidth, boardRatio());
   return { at: "tall", scale: pumpScale(tall), x: 0, side: null };
 }
 const samePlace = (a: PumpPlace, b: PumpPlace) => a.at === b.at && Math.abs(a.scale - b.scale) < 1e-3 && Math.abs(a.x - b.x) < 0.5 && a.side === b.side;

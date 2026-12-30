@@ -63,6 +63,15 @@
   color: #fca5a5;
   font-weight: 700;
 }
+/* ("Opening…" only once the wait is long enough to read it.) */
+.cox-status.soon {
+  animation: cox-soon 200ms 500ms backwards;
+}
+@keyframes cox-soon {
+  from {
+    opacity: 0;
+  }
+}
 .cox-room {
   flex: 1 0 auto;
   display: grid;

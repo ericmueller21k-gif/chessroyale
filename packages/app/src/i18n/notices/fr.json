@@ -77,6 +77,7 @@
   "notices.leftResigned": "Vous avez abandonné cette partie.",
   "notices.matchEnded": "Cette partie est terminée.",
   "notices.partyClosed": "Ce groupe est fermé.",
+  "notices.noParty": "Aucun groupe n'a ce code.",
   "notices.lobbyClosed": "Ce salon est fermé.",
   "notices.lobbyStarted": "Ce salon a déjà commencé ou est fermé.",
   "notices.noResume": "Impossible de reprendre cette partie.",
