@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
   const spots = ['', '47,29', '50,14', '30,14'];
   const offs = [-0.5, -0.25, 0, 0.25, 0.5]; // fraction of width: 180 deg a width => -90..+90
   for (const eng of ['old', '3d']) {
-    const ctx = await b.newContext({ viewport: { width: 1200, height: 800 }, deviceScaleFactor: 1 });
+    const ctx = await b.newContext({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1 });
     const p = await ctx.newPage();
     for (const [si, at] of spots.entries()) {
       const q = (eng === '3d' ? 'engine=3d&' : '') + 'sky=day' + (at ? `&townat=${at}` : '');

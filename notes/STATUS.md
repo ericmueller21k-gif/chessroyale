@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 04:57Z.** **Screen fitting's review in** (7cbec53c3: no crash, lost game or safety problem): author fixes a dark flash on light loads, a refused frame, the spec with the switch off, two loading lines -> delta by session_01JuCWRrT5Jd5Jev352ZwQn9 -> PR full-e2e. Our scripts use only real window sizes from now on (an odd size gets the frame). **Blacksmith's review in** (2 blockers: the reveal could show and wear another item; the picker didn't scroll): author fixing six points, merging main -> delta by session_01JuCWRw1LdsRJxCQCnVUhNu -> PR full-e2e. **Party towers:** one more lead fix (everyone cancels in the waiting room) goes in before its last look; the second of #1913 and party-tower keeps both `delete` lines in `startQueue`.
+
 - **Dec 30 04:50Z.** **#1911 merged: Bramble's Circus Unicycle and Honey Wand, main 96aa031d137c, live.** Its one retry was the known tokens' picture race above. `claude/etchings-blacksmith` conflicts in shops.ts (author merges main with the review's points).
 
 - **Dec 30 04:51Z, Eric (message 188):** "I don't think those things you mentioned for the tutorials, you can just, you can add a line, but they don't need their own like separate thing, like for the champions, coins, purity, etc." -> a sentence inside words already there, no new stops or pop-ups (gifts helper told).
