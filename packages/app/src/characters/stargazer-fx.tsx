@@ -43,10 +43,10 @@ export function signAt({ at, u, board }: Pick<FxAt, "at" | "u" | "board">, i: nu
 }
 
 const fade = (t: number, from: number, to: number) => Math.max(0, Math.min(1, (to - t) / (to - from)));
-/** A four-pointed star, `r` to its tips. */
+/** A four-pointed star's corners, `r` to its tips. */
 const star = (x: number, y: number, r: number) => {
   const n = r * 0.28;
-  return `M${x} ${y - r}L${x + n} ${y - n}L${x + r} ${y}L${x + n} ${y + n}L${x} ${y + r}L${x - n} ${y + n}L${x - r} ${y}L${x - n} ${y - n}Z`;
+  return `${x},${y - r} ${x + n},${y - n} ${x + r},${y} ${x + n},${y + n} ${x},${y + r} ${x - n},${y + n} ${x - r},${y} ${x - n},${y - n}`;
 };
 /** Eight ways out from the middle, starting a little turned. */
 const WAYS: readonly Pt[] = [[0.38, -0.92], [0.92, -0.38], [0.92, 0.38], [0.38, 0.92], [-0.38, 0.92], [-0.92, 0.38], [-0.92, -0.38], [-0.38, -0.92]];
@@ -54,7 +54,7 @@ const WAYS: readonly Pt[] = [[0.38, -0.92], [0.92, -0.38], [0.92, 0.38], [0.38, 
 const burst = (r: number, size: number, one: string, two: string, line: string) =>
   WAYS.map(([x, y], i) => {
     const far = i % 2 ? 0.72 : 1;
-    return <path key={i} d={star(x * r * far, y * r * far, size * far)} fill={i % 2 ? two : one} stroke={line} stroke-width={1.5} />;
+    return <polygon key={i} points={star(x * r * far, y * r * far, size * far)} fill={i % 2 ? two : one} stroke={line} stroke-width={1.5} />;
   });
 
 /** When Play move's star reaches the square: the piece moves at 350. */
@@ -80,8 +80,8 @@ export const STARGAZER_FX: ChampionFx = {
             <polygon points={`0,${-w * 0.6} ${(-tail / u) * 0.7},0 0,${w * 0.6}`} fill={light} opacity={0.9} />
           </g>
           <g transform={`rotate(${k * 180})`}>
-            <path d={star(0, 0, 26)} fill={mid} stroke={dark} stroke-width={2.5} />
-            <path d={star(0, 0, 15)} fill={white} />
+            <polygon points={star(0, 0, 26)} fill={mid} stroke={dark} stroke-width={2.5} />
+            <polygon points={star(0, 0, 15)} fill={white} />
           </g>
         </g>
       );
@@ -92,7 +92,7 @@ export const STARGAZER_FX: ChampionFx = {
       <g transform={`translate(${at.x} ${at.y}) scale(${u})`} opacity={fade(a, 110, 245)}>
         <circle cx={0} cy={0} r={18 + 26 * out} fill="none" stroke={mid} stroke-width={7 - 4 * out} />
         {burst(30 + 44 * out, 15 - 3 * out, light, colors.f!, deep)}
-        <path d={star(0, 0, 34 * (1 - 0.6 * out))} fill={white} stroke={mid} stroke-width={3} />
+        <polygon points={star(0, 0, 34 * (1 - 0.6 * out))} fill={white} stroke={mid} stroke-width={3} />
       </g>
     );
   },
@@ -120,11 +120,11 @@ export const STARGAZER_FX: ChampionFx = {
           {t >= 0 && <circle cx={0} cy={0} r={(last ? 50 : 44) + 28 * out} fill="none" stroke={mid} stroke-width={(last ? 10 : 7) * (1 - 0.7 * out)} />}
           {t >= 0 && last && burst(56 + 28 * out, 13, light, colors.f!, deep)}
           <g transform={`scale(${size})`}>
-            <circle cx={0} cy={0} r={13.5 * lit} fill={dark} stroke={mid} stroke-width={0.7} opacity={0.82} />
+            <circle cx={0} cy={0} r={13.5 * lit} fill={dark} stroke={mid} stroke-width={0.7} opacity={0.68} />
             {t >= 0 && [lines(2.5, mid), lines(1.1, white)]}
             {sign.filter((l) => l[0]!.join() !== l.at(-1)!.join()).map((l, n) => (
               <g key={n} fill={white}>
-                {l.map(([x, y], m) => (m % (l.length - 1) ? <circle key={m} cx={x} cy={y} r={0.95 * lit} /> : <path key={m} d={star(x, y, 2.6 * lit)} />))}
+                {l.map(([x, y], m) => (m % (l.length - 1) ? <circle key={m} cx={x} cy={y} r={0.95 * lit} /> : <polygon key={m} points={star(x, y, 2.6 * lit)} />))}
               </g>
             ))}
           </g>
