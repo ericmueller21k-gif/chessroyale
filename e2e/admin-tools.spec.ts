@@ -9,6 +9,8 @@ import { asServerAdmin, asSignedIn, bossAloneFromHome, switchesOff, test } from 
  */
 const theSwitch = (page: Page) => page.getByRole("switch", { name: /See the game as a player/ });
 const testing = (page: Page) => page.locator(".fd-section", { has: page.getByRole("heading", { name: "TESTING" }) });
+/** The line under the switch: while the 1 v 1 test ladder is on, ranked games are against its bot in the player's view too. Its room is always there. */
+const ladderLine = (page: Page) => page.locator(".as-player-line");
 const first = adminFirstBosses().map((b) => b.name);
 
 /** How many of an admin's things are on these screens: the bosses for admins first, the grants, their copies of the items, the sizes page. */
@@ -71,8 +73,14 @@ test("an admin turns on See the game as a player: every admin tool is gone but t
   await expect(page.getByRole("heading", { name: "Tutorials" })).toHaveCount(1);
   // (Practice mode left on: it goes with the rest.)
   await testing(page).getByRole("switch", { name: /Practice mode/ }).click();
+  await testing(page).getByRole("switch", { name: /1 v 1 test ladder/ }).click();
+  await expect(page.locator(".test-ladder-line")).toHaveText("On. Your next ranked 1 v 1 is against a bot.");
+  await expect(ladderLine(page)).toHaveText("");
+  const room = (await ladderLine(page).boundingBox())!.height;
   await theSwitch(page).click();
   await expect(theSwitch(page)).toBeChecked();
+  await expect(ladderLine(page)).toHaveText("The 1 v 1 test ladder is on, so your ranked games are against the test bot.");
+  expect((await ladderLine(page).boundingBox())!.height).toBe(room);
   await expect(testing(page).locator("button, input, a, select")).toHaveCount(1);
   await expect(page.getByRole("heading", { name: "Tutorials" })).toHaveCount(0);
 

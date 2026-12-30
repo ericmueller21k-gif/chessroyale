@@ -17,9 +17,6 @@ let chosen: boolean | null = (() => {
 /** Whether an admin on this device sees their tools (false: they see the game as a player). Says nothing about who is an admin. */
 export const toolsShown = (): boolean => chosen ?? ADMIN.toolsShown;
 
-/** This device chose to see the game as a player. */
-export const toolsChosenOff = (): boolean => chosen === false;
-
 /**
  * The choice as the server reads it, sent with every request and live connection (server admin.ts `seenAsPlayer`): what an admin plays from
  * here is then a player's. Only a device that made the choice has the cookie, so only an admin's.

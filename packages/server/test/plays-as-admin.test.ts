@@ -43,9 +43,10 @@ const asks = (cookie = "") => new Request("https://hunchess.com/", { headers: co
 
 /**
  * Every place that asks whether an account is an admin's without asking the device, each a permission, a name or a rule of its own. A new
- * line here needs that reason; anything an admin gets that a player doesn't asks `playsAsAdmin`.
+ * line here needs that reason; anything an admin gets that a player doesn't asks `playsAsAdmin` (a seat: `admin`, never `staff`). `times`: how
+ * often the line asks, once unless said, so another ask on a line already here is caught too.
  */
-const ASKS_THE_ACCOUNT: Record<string, [line: string, why: string][]> = {
+const ASKS_THE_ACCOUNT: Record<string, [line: string, why: string, times?: number][]> = {
   "admin.ts": [
     ["isAdmin(env, user) && !seenAsPlayer(request)", "playsAsAdmin itself"],
     ["!isAdmin(env, user)) return null", "adminSession: the admin pages and APIs"],
@@ -78,11 +79,23 @@ const ASKS_THE_ACCOUNT: Record<string, [line: string, why: string][]> = {
     ["if (isAdmin(env, user)) return true", "a ladder that is a test's never meets a real player"],
     ["user && isAdmin(env, user) ? user : null", "the test ladder's own switch"],
   ],
-  "lobby-do.ts": [["const staff = !guest && isAdmin(secrets, account)", "staff's names; a seat's `admin` asks the device too"]],
-  "squads-do.ts": [["(held ? !!held.admin : !seenAsPlayer(request))", "asks the device, or the seat held"]],
+  "lobby-do.ts": [
+    ["const staff = !guest && isAdmin(secrets, account)", "staff's names; `admin` beside it asks the device too"],
+    ["return !!(a?.staff && seat ? seat : a)?.admin", "playsAs: an admin's seat keeps the way it was taken"],
+    ["const result = core.connect(", "staff's names"],
+    ["...(attached?.staff ? { staff: true } : {})", "the mark itself, kept on the socket"],
+  ],
+  "squads-do.ts": [
+    ["const staff = !guest && isAdmin(secrets, account)", "`admin` beside it asks the device too"],
+    ["const seat = a.staff && a.userId ?", "playsAs: an admin's seat keeps the way it was taken"],
+  ],
+  "tower.ts": [
+    ["const admin = env.staff || env.admin ?", "a floor under way that began as an admin's"],
+    ["if (!env.staff) return json(", "the jump to a floor"],
+  ],
   "trades.ts": [
-    ["!TRADES.enabled && (ctx.asPlayer ||", "asks the device too"],
-    ["ctx.isAdmin(me) !== ctx.isAdmin(them)", "admins trade only with admins, whatever the device says"],
+    ["!TRADES.enabled && (ctx.asPlayer ||", "asks the device too", 2],
+    ["ctx.isAdmin(me) !== ctx.isAdmin(them)", "admins trade only with admins, whatever the device says", 2],
     ["!ctx.asPlayer && ctx.isAdmin(me)", "asks the device too"],
     ["(!!ctx.asPlayer || !ctx.isAdmin(me))", "asks the device too"],
   ],
@@ -101,8 +114,9 @@ describe("one helper decides", () => {
 
   it("a new place that asks the account alone is listed above with its reason, or asks playsAsAdmin", () => {
     expect(files.length).toBeGreaterThan(80);
-    const asking = code.filter(({ l }) => /\b(?:isAdmin|admins)\(/.test(l) && !/^export (?:async )?function|^import /.test(l));
-    expect(asking.filter(({ f, l }) => !ASKS_THE_ACCOUNT[f]?.some(([line]) => l.includes(line)))).toEqual([]);
+    const times = (l: string) => l.replace(/^export function isAdmin\(/, "").match(/\b(?:isAdmin|admins)\(|\.staff\b/g)?.length ?? 0;
+    const asking = code.filter(({ l }) => times(l));
+    expect(asking.filter(({ f, l }) => !ASKS_THE_ACCOUNT[f]?.some(([line, , n = 1]) => l.includes(line) && times(l) === n))).toEqual([]);
     // (And no line here that the code no longer has.)
     for (const [f, list] of Object.entries(ASKS_THE_ACCOUNT)) for (const [line] of list) expect(asking.some((a) => a.f === f && a.l.includes(line)), `${f}: ${line}`).toBe(true);
   });
@@ -323,10 +337,14 @@ describe("a play keeps what it started with", () => {
     const lobby = new Kind(runtime as unknown as DurableObjectState, w.env as never);
     await loading;
     await (lobby as unknown as { create(code: string, o?: object): Promise<unknown> }).create("ADMIN", Kind === SquadsLobby ? { fillAt: Date.now() + 60_000 } : undefined);
-    const come = async (cookie: string, token?: string) => {
+    const open = async (cookie: string) => {
       await lobby.fetch(new Request("https://hunchess.com/api/lobby/ADMIN/ws", { headers: { Upgrade: "websocket", cookie } }));
       const ws = sockets.at(-1)!;
-      await lobby.webSocketMessage(ws as unknown as WebSocket, JSON.stringify({ t: "hello", ...hello, ...(token ? { token } : {}) }));
+      return { ws, admin: () => !!ws.deserializeAttachment().admin, hello: (token?: string) => lobby.webSocketMessage(ws as unknown as WebSocket, JSON.stringify({ t: "hello", ...hello, ...(token ? { token } : {}) })) };
+    };
+    const come = async (cookie: string, token?: string) => {
+      const { ws, hello: say } = await open(cookie);
+      await say(token);
       const welcome = ws.sent.find((m) => m.t === "welcome") as { token?: string } | undefined;
       expect(welcome, JSON.stringify(ws.sent)).toBeTruthy();
       return { socket: !!ws.deserializeAttachment().admin, token: welcome!.token };
@@ -335,7 +353,7 @@ describe("a play keeps what it started with", () => {
       const r = store.get("lobby") as { humans: { id: string; name: string; admin?: boolean }[]; accounts: Record<string, string> };
       return r.humans.find((h) => r.accounts[h.id] === id)!;
     };
-    return { come, seat };
+    return { come, open, seat };
   }
 
   for (const [name, Kind, hello] of [
@@ -356,6 +374,27 @@ describe("a play keeps what it started with", () => {
         expect(!!d.seat(w.eric.id).admin).toBe(admin);
         await d.come(`${w.ann.cookie}; ${ON}`);
         expect(!!d.seat(w.ann.id).admin).toBe(false);
+      }
+    });
+
+    it(`${name}: two of their devices open before the seat is taken: the first to join decides, whichever it is, and the other plays as the seat does`, async () => {
+      for (const [first, second, admin] of [
+        [ON, OFF, true],
+        [OFF, ON, false],
+      ] as const) {
+        const w = await world();
+        const hat = ((await w.call(w.tools, "/api/locker")).body.items as { id: string }[]).find((i) => i.id === "admin:santa-hat")!;
+        await w.call(w.tools, "/api/locker/equip", { slot: "head", item: hat.id });
+        for (const together of [false, true]) {
+          const d = await door(Kind, w, hello);
+          const [a, b] = [await d.open(`${w.eric.cookie}; ${first}`), await d.open(`${w.eric.cookie}; ${second}`)];
+          // (One after the other, or the second while the first is still being read.)
+          if (together) await Promise.all([a.hello(), b.hello()]);
+          else for (const s of [a, b]) await s.hello();
+          // (Together, whichever got in first: the seat, both sockets and the look still agree.)
+          const is = together ? !!d.seat(w.eric.id).admin : admin;
+          expect([!!d.seat(w.eric.id).admin, a.admin(), b.admin(), JSON.stringify(d.seat(w.eric.id)).includes("santa-hat")], together ? "together" : "in turn").toEqual([is, is, is, is]);
+        }
       }
     });
   }

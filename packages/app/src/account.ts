@@ -2,6 +2,7 @@ import { CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, TUTORIAL_CRATE_ID, WE
 import { supportCode } from "./support-code.ts";
 import { playerView, toolsShown } from "./admin-view.ts";
 import { keepDrawing } from "./drawing-switches.ts";
+import { testSwitchesFor } from "./test-switches.ts";
 import { t, type Key } from "./i18n/index.ts";
 import { fromServer } from "./i18n/server-line.ts";
 import { devicePawnColor, searchPuzzlesHidden, setDevicePawnColor } from "./prefs.ts";
@@ -232,7 +233,7 @@ const set = (patch: Partial<AccountState>) => {
     patch = { ...patch, profile: { ...patch.profile, locker: showPicks(lookWanted) } };
   }
   state = { ...state, ...patch };
-  if (state.config && state.profile) keepDrawing(!!state.config.testSwitches || !!state.profile.admin);
+  if (state.config && state.profile) keepDrawing(testSwitchesFor(import.meta.env.DEV, account()));
   listeners.forEach((l) => l());
 };
 

@@ -81,20 +81,30 @@ describe("the drawing switches (drawing-switches.ts)", () => {
     expect(await page("localhost")).toBe(on);
     expect(await page("chessroyale-preview.eric.workers.dev")).toBe(on);
   });
-  it("never while seeing the game as a player", async () => {
-    for (const host of ["hunchess.com", "localhost"]) expect(await page(host, { "hunchess.adminTools": "0", "hunchess.test.drawing": "1" }), host).toBe("");
+  it("never where the last account couldn't use the test switches, on a test server too", async () => {
+    for (const host of ["hunchess.com", "localhost"]) expect(await page(host, { "hunchess.test.drawing": "0" }), host).toBe("");
   });
   it("`?fps` and `?crowd` are anyone's until the opening (Eric, Oct 30), and nothing beside them", async () => {
-    for (const kept of [{}, { "hunchess.adminTools": "0" }]) {
+    for (const kept of [{}, { "hunchess.test.drawing": "0" }]) {
       const q = new URLSearchParams(await page("hunchess.com", kept as Record<string, string>, "?fps&sky=night&crowd=12&crowdRides=3"));
       expect([...q]).toEqual([["fps", ""], ["crowd", "12"]]);
     }
   });
-  it("the device keeps an admin's word from the last account it loaded, and forgets it with a player's", async () => {
-    const admin = await load(true);
-    expect(admin.store.get("hunchess.test.drawing")).toBe("1");
-    const player = await load(false);
-    expect(player.store.has("hunchess.test.drawing")).toBe(false);
+  it("the device keeps whether its account can use the test switches: an admin's yes, a player's no, an admin's as a player no, by choice or by the setting", async () => {
+    const kept = async (admin: boolean, choice?: string) => (await load(admin, choice)).store.get("hunchess.test.drawing");
+    expect([await kept(true), await kept(true, "1"), await kept(true, "0"), await kept(false), await kept(false, "1")]).toEqual(["1", "1", "0", "0", "0"]);
+    const { tools, store } = await load(true);
+    tools.showAdminTools(false);
+    expect(store.get("hunchess.test.drawing")).toBe("0");
+    tools.showAdminTools(true);
+    expect(store.get("hunchess.test.drawing")).toBe("1");
+    // (The public opening's setting, with no choice made on the device.)
+    try {
+      vi.doMock("@chessroyale/core", async (real) => ({ ...(await real<typeof import("@chessroyale/core")>()), ADMIN: { ...ADMIN, toolsShown: false } }));
+      expect([await kept(true), await kept(true, "1")]).toEqual(["0", "1"]);
+    } finally {
+      vi.doUnmock("@chessroyale/core");
+    }
   });
   it("no file reads one straight from the address", () => {
     const names = "fps|report|crowd|crowdRides|snow|snowcap|sky|night|engine|look|back|opaque|msaa|dpr|lighthalf|ground|town|anim|trail|tease|cratesbg";

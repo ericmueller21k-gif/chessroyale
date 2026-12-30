@@ -314,7 +314,9 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     profile's `admin` (`admin-tools.test.ts` keeps it so). "See the game as a player" (Settings → Testing, kept on the device) hides them all and the
     test switches: `account()` then answers an admin's account as a player's (`admin-view.ts`). `ADMIN.toolsShown` is what a device starts with. The
     device tells the server in the cookie `hc_tools` (`ADMIN.viewCookie`), and every extra the server gives an admin asks `playsAsAdmin` (`admin.ts`): bonus pools, etchings, copies,
-    what isn't open yet. Who may do something still asks `isAdmin`; `server/test/plays-as-admin.test.ts` lists each such place. A lobby seat and a tower floor keep how they began. `e2e/admin-tools.spec.ts`.
+    what isn't open yet. Who may do something still asks `isAdmin`; `server/test/plays-as-admin.test.ts` lists each such place. A lobby seat and a tower floor keep how they began: a seat goes by the device that took it, and
+    their other devices play it the same way (`playsAs` in `lobby-do.ts` and `squads-do.ts`). Two things stay in the player's view: the 1 v 1 test ladder while it's on (that rank must never meet a real
+    player; a line under the switch says so), and Santa unlocked by the testing switch (it writes the same row a win does, so nothing can tell them apart). `e2e/admin-tools.spec.ts`.
   - **The server's:** a new lobby's `rounds`, `clock`, `finalTurns`, `limit` (the 50 v 50 rework's move limit, `crowdMoveLimit`), `bossMoves`, `draw`, `power`, `format`, `speed`, `start`,
     `weakbots`, `keep`, `pace=quick` (a test switch since Oct 15: players always play the mode's own pace), `augments=0`
     (no pre-game votes; a test switch since Oct 15: players always vote), `afk=0` (50 v 50's AFK rule off, CrowdMisses: for tests that
@@ -345,8 +347,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
   floor room, battle-tower.md, and his "now available" notice after it, even for an account that hasn't unlocked him; Nov 29). The `sayBoss(text)` hook (speech.tsx: a boss's voice says
   any line at once, for e2e/boss-bar-same.spec.ts).
   - **The drawing switches** (`drawing-switches.ts`, Dec 30; anyone's until then): `report`, `crowdRides`,
-    `snow`, `snowcap`, `sky`, `town`, `engine=old`, `look`, `back=2d`, `ground=cpu`, `opaque`, `msaa`, `dpr`, `lighthalf`, `anim`, `trail`, `tease`, `cratesbg`. They count on `localhost`, the preview and
-    a device whose last account could use the test switches: an admin's first page on a new device ignores them, and a reload has them.
+    `snow`, `snowcap`, `sky`, `town`, `engine=old`, `look`, `back=2d`, `ground=cpu`, `opaque`, `msaa`, `dpr`, `lighthalf`, `anim`, `trail`, `tease`, `cratesbg`. They count on a device whose last
+    account could use the test switches (an admin's with the tools shown), and before any account on `localhost` and the preview: an admin's first page on a new device ignores them, and a reload has them.
     `fps` (a frame-rate pill) and `crowd=N` (N more pawns in the square, up to 100, on this device only) stay anyone's until the public opening (Eric, Oct 30: no admin needed, the site is behind Cloudflare Access).
   - **Kept for everyone** (the home screen's own choices): `mode` and a raid's boss picked from the menu; pages
     (`crates`). Gone on Oct 15: `turns` (Crowd is always team turns), `moves` (Classic plays

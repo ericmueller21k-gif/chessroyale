@@ -61,8 +61,10 @@ interface Attached {
   pooled?: boolean | null;
   /** May use the test controls (an admin, or SQUADS_TEST on). */
   test?: boolean;
-  /** Plays as an admin (ADMIN_EMAILS, and not as a player: admin.ts playsAsAdmin): fair play never records their Squads picks (their Cheat lines never reach the server). */
+  /** Plays as an admin (ADMIN_EMAILS, and not as a player: admin.ts playsAsAdmin; seated, as the seat was taken: playsAs): fair play never records their Squads picks (their Cheat lines never reach the server). */
   admin?: boolean;
+  /** An admin's account, whichever way it plays. */
+  staff?: boolean;
   /** A resident's (residents.ts): refused while PAUSE_RESIDENTS is on. */
   resident?: boolean;
   /** Their badge in the turn order (a lobby's sockets only). */
@@ -88,10 +90,9 @@ export async function badgeOf(env: Pick<Env, "DB">, userId: string | undefined):
 
 /**
  * Who is asking (from the session cookie): their account and its name; refused as a guest where sign-in is set up, or banned; an admin. A
- * 503 to answer instead when the account can't be read. `seat`: the seat the account already holds here, which keeps the way it was taken (as an
- * admin, or as a player: admin.ts playsAsAdmin), whatever the device says now.
+ * 503 to answer instead when the account can't be read.
  */
-async function whoIsAsking(request: Request, env: Env, waitUntil: (p: Promise<unknown>) => void, seated: (userId: string) => boolean, seat?: (userId: string) => { admin?: true } | undefined): Promise<Attached | Response> {
+async function whoIsAsking(request: Request, env: Env, waitUntil: (p: Promise<unknown>) => void, seated: (userId: string) => boolean): Promise<Attached | Response> {
   const account = await accountOr503(request, env, waitUntil);
   if (account instanceof Response) return account;
   const secrets = await withSecrets(env);
@@ -99,8 +100,8 @@ async function whoIsAsking(request: Request, env: Env, waitUntil: (p: Promise<un
   const check = !guest && !!account && !seated(account.id) && !!env.DB ? await banCheck(d1Sql(env.DB), account, readCookie(request, DEVICE_COOKIE), Date.now()).catch(() => null) : null;
   const banned = !!check?.banned;
   const pooled = account ? (check ? !!check.pooled : null) : false;
-  const held = account ? seat?.(account.id) : undefined;
-  const admin = !guest && isAdmin(secrets, account) && (held ? !!held.admin : !seenAsPlayer(request));
+  const staff = !guest && isAdmin(secrets, account);
+  const admin = staff && !seenAsPlayer(request);
   const test = admin || (!guest && env.SQUADS_TEST === "1");
   return {
     userId: account?.id,
@@ -110,6 +111,7 @@ async function whoIsAsking(request: Request, env: Env, waitUntil: (p: Promise<un
     pooled,
     ...(test ? { test: true } : {}),
     ...(admin ? { admin: true } : {}),
+    ...(staff ? { staff: true } : {}),
     ...(account?.resident === 1 ? { resident: true } : {}),
   };
 }
@@ -473,6 +475,12 @@ export class SquadsLobby extends DurableObject<Env> {
     return { took, held };
   }
 
+  /** Whether a socket plays as an admin, with the test controls: as an admin's seat here was taken, whatever this device says, or as its device says for a new one. */
+  private playsAs(a: Attached): { admin: boolean; test: boolean } {
+    const seat = a.staff && a.userId ? this.record?.humans.find((h) => this.record!.accounts[h.id] === a.userId) : undefined;
+    return { admin: !!(seat ?? a).admin, test: !!(seat ?? a).test };
+  }
+
   /**
    * A person's Squads record for the mode ranks (mode-ranks.ts modeRecordOf), as they take a seat: only in a ranked lobby while the ranks
    * are recorded (squadsRankedLobby, modeRanksOn), while it's still waiting (new seats are taken only then), and only for an account with
@@ -497,7 +505,7 @@ export class SquadsLobby extends DurableObject<Env> {
     if (!this.record || (await this.closeIfDue())) return new Response("No such lobby", { status: 404 });
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
-    const who = await whoIsAsking(request, this.env, (p) => this.ctx.waitUntil(p), (id) => Object.values(this.record?.accounts ?? {}).includes(id), (id) => this.record?.humans.find((h) => this.record!.accounts[h.id] === id));
+    const who = await whoIsAsking(request, this.env, (p) => this.ctx.waitUntil(p), (id) => Object.values(this.record?.accounts ?? {}).includes(id));
     if (who instanceof Response) return who;
     const badge = who.guest || who.banned ? undefined : await badgeOf(this.env, who.userId).catch(() => undefined);
     this.ctx.acceptWebSocket(server);
@@ -543,10 +551,15 @@ export class SquadsLobby extends DurableObject<Env> {
       // The mode ranks (PR 4): their Squads record, read as they take a new seat in a ranked lobby while the ranks are recorded (once: not
       // again when they come back to it). A read that fails leaves them out of everyone's rank in this lobby, theirs too (logged).
       // What they wear: their locker's, read at the same time, never the app's `look` (audit job D, Dec 6: locker.ts wornLook).
-      const [modeSeat, look] = await Promise.all([!known && attached.userId ? this.readModeSeat(attached.userId) : null, wornLook(this.env.DB ? d1Sql(this.env.DB) : null, attached.userId, !!attached.admin)]);
+      const readAs = this.playsAs(attached);
+      const [modeSeat, read] = await Promise.all([!known && attached.userId ? this.readModeSeat(attached.userId) : null, wornLook(this.env.DB ? d1Sql(this.env.DB) : null, attached.userId, readAs.admin)]);
       // (Closed, or another lobby under this code, while that was being read.)
       if (this.record !== rec) return;
-      if (known) ws.serializeAttachment({ ...attached, playerId: known.id });
+      // (Asked again now: another device of theirs may have taken the seat meanwhile. Its look then stands, unread here.)
+      const as = this.playsAs(attached);
+      const look = as.admin === readAs.admin ? read : undefined;
+      const me: Attached = { ...attached, ...as };
+      if (known) ws.serializeAttachment({ ...me, playerId: known.id });
       const core = this.core();
       const result = core.connect(token, {
         name: attached.name ?? (typeof msg.name === "string" ? msg.name : undefined),
@@ -554,8 +567,7 @@ export class SquadsLobby extends DurableObject<Env> {
         party: typeof msg.party === "string" ? msg.party : undefined,
         look,
         userId: attached.userId,
-        test: !!attached.test,
-        admin: !!attached.admin,
+        ...as,
         v: msg.v,
         ...(attached.badge ? { badge: attached.badge } : {}),
         modeSeat,
@@ -567,7 +579,7 @@ export class SquadsLobby extends DurableObject<Env> {
         return refuse(result.message, { ...(result.ended ? { ended: true } : {}), ...(result.left ? { left: result.left } : {}) });
       }
       if (!known) {
-        ws.serializeAttachment({ ...attached, playerId: result.playerId });
+        ws.serializeAttachment({ ...me, playerId: result.playerId });
         // connect() sent the welcome before this socket was attached: once more, now it can be found.
         core.resendTo(result.playerId);
       }
