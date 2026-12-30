@@ -13,7 +13,7 @@ vi.mock("../src/components/rides/draw.tsx", () => ({
   svgText: () => ((clock.now += 2), clock.made++, "<svg/>"),
   svgImage: async () => ({ width: 10, height: 10 }),
 }));
-const { Rider, dropRiders, rideArt, rideBudget } = await import("../src/town/rides.ts");
+const { Rider, dropRiders, rideArt } = await import("../src/town/rides.ts");
 
 let frames: (() => void)[] = [];
 /** One animation frame, and what it leads to: how many ms of jobs it did. */
@@ -54,15 +54,5 @@ describe("riders who come together", () => {
     expect(most, "ms of jobs in the busiest frame").toBeLessThanOrEqual(8);
     // (Their drawings load as chunks, so the line's order is the order those came in: it's kept, whichever it was.)
     expect(all.every((r) => r.ready && r.pictures().length > 0)).toBe(true);
-  });
-
-  it("under a loading card there's no limit a frame: every rider makes one", async () => {
-    stubs();
-    rideBudget(true);
-    const all = come();
-    let most = 0;
-    for (let i = 0; i < 400 && !all.every((r) => r.ready); i++) most = Math.max(most, await frame());
-    expect(all.every((r) => r.ready)).toBe(true);
-    expect(most).toBeGreaterThanOrEqual(4 * IDS.length);
   });
 });

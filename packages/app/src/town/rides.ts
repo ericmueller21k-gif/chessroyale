@@ -175,15 +175,11 @@ interface Job {
 }
 
 /**
- * One line for every rider's jobs (Dec 30): each animation frame does what fits in `rideMs`, and at least one. Each rider did a job of its
+ * One line for every rider's jobs (Dec 30): each animation frame does what fits in `RIDE_MS`, and at least one. Each rider did a job of its
  * own in every frame until then, so the cost grew with how many came together: about 4 ms a job, 33 riders were 125 ms of every frame.
- * The rider who came first goes first, so rides appear one after another, each as soon as it can. No limit under a loading card
- * (`rideBudget`): nothing is seen there.
+ * The rider who came first goes first, so rides appear one after another, each as soon as it can. Yours never waits in it (`hurry`).
  */
 const RIDE_MS = 4;
-let rideMs = RIDE_MS;
-/** The loading card is up (no limit a frame), or it's gone (`RIDE_MS`). */
-export const rideBudget = (loading: boolean): void => void (rideMs = loading ? Infinity : RIDE_MS);
 interface Turn {
   /** Its rider's place in the line. */
   n: number;
@@ -202,7 +198,7 @@ export function takeTurns(line: Turn[], ms: number, now: () => number = () => pe
   }
 }
 const frameOfTurns = () => {
-  takeTurns(turns, rideMs);
+  takeTurns(turns, RIDE_MS);
   if (turns.length) requestAnimationFrame(frameOfTurns);
 };
 /** `f` run when rider `n`'s turn comes, and what it gives. */
@@ -536,7 +532,6 @@ export function dropRiders(): void {
   riders.clear();
   // (Those still in the line go now: dropped, their turns do nothing.)
   for (const t of turns.splice(0)) t.go();
-  rideBudget(false);
 }
 
 /** (Tests) How many sets of rider frames are held now. */

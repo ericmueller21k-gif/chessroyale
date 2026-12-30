@@ -754,6 +754,16 @@ export const TOWN_FEEL = {
   nameEaseMs: 150,
   nameEaseStep: 0.5,
 
+  // ---- The others' rides (Dec 30, ride-seats.ts).
+  /**
+   * How many different rides show besides yours: the nearest ones', a friend's first; the rest are on foot. Each is a set of pictures of
+   * about 28 MB, canvas and GPU together. One that shows counts as `ridersGive` squares nearer, so two never take turns, and who shows
+   * is worked out every `ridersCheckMs`.
+   */
+  ridersMost: 12,
+  ridersGive: 6,
+  ridersCheckMs: 500,
+
   // ---- The homes' names (two styles, for Eric to compare: either can be turned off here).
   /** Each home's name floats over it, white with a dark outline, as you come near. */
   floatingNames: true,
