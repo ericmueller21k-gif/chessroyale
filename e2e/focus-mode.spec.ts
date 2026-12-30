@@ -212,6 +212,11 @@ test("looking back in play: no move or premove from there, their move leaves you
   const status = (p: Page) => p.locator(".dv-status");
   const marks = (p: Page) => p.locator(".board-area square.last-move");
   const log = (p: Page) => p.evaluate(() => (window as unknown as { __soundLog: string[] }).__soundLog.map((s) => s.split(":")[0]!));
+  // (A new log, once the moves so far are heard: they come faster here than knocks do, 110 ms apart.)
+  const newLog = async (p: Page) => {
+    await p.waitForTimeout(400);
+    await p.evaluate(() => ((window as unknown as { __soundLog: string[] }).__soundLog.length = 0));
+  };
   const white = (await snapOf(a))!.you === "w" ? a : b;
   const black = white === a ? b : a;
   // (Before any move there's nothing to look back at: the line keeps counting down the first move.)
@@ -231,7 +236,7 @@ test("looking back in play: no move or premove from there, their move leaves you
     expect(await boxes(me), "nothing moves").toEqual(before);
     await tapSquares(me, mine);
     await expect(me.locator(".board-area square.premove"), "no premove from there").toHaveCount(0);
-    await me.evaluate(() => ((window as unknown as { __soundLog: string[] }).__soundLog.length = 0));
+    await newLog(me);
     await move(them, theirs, ply);
     await expect(line(me), "still there, and told").toHaveText("Your move · Back to live");
     await expect.poll(() => log(me), "their move is heard").toEqual(["move"]);
@@ -249,7 +254,7 @@ test("looking back in play: no move or premove from there, their move leaves you
   for (let i = 0; i < 7; i++) await step(white, "back");
   await expect(line(white)).toHaveText("Start · Back to live");
   await expect(marks(white)).toHaveCount(0);
-  await white.evaluate(() => ((window as unknown as { __soundLog: string[] }).__soundLog.length = 0));
+  await newLog(white);
   await tapSquares(black, "f8c5");
   for (const p of [a, b]) await expect.poll(async () => (await snapOf(p))?.moves.at(-1)).toBe("d2d3");
   await expect(line(white)).toHaveText("Start · Back to live");
