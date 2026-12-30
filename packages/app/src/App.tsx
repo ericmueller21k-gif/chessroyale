@@ -39,7 +39,7 @@ import { useTrialOver } from "./trial.ts";
 import { PickName } from "./screens/PickName.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { noteGameFinished } from "./first-games.ts";
-import { postFor, KEPT_ELSEWHERE, KEPT_ENDED, KEPT_NOT_LOADED, account, askForEmailCode, askWhose, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, needsEmailForRanked, offerKeptSolo, playerName, recordSoloResult, refreshProfile, reofferKeptSolo, setTestXp, showClosed, takeKeptSolo } from "./account.ts";
+import { postFor, KEPT_ELSEWHERE, KEPT_ENDED, KEPT_NOT_LOADED, account, accountLoading, askForEmailCode, askWhose, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, needsEmailForRanked, offerKeptSolo, onAccountChange, playerName, recordSoloResult, refreshProfile, reofferKeptSolo, setTestXp, showClosed, takeKeptSolo } from "./account.ts";
 import { SoloKeep, clearKeptSolo, forfeitAsk, keptSoloFor, noteResuming, onKeptAnswers, takeCarriedResume, type KeptFight, type KeptSolo } from "./solo-kept.ts";
 import { duelExit, leavesNote, modeLeavesNote } from "./ranked.ts";
 import { isAdmin, maiaEarly } from "./boss-brain.ts";
@@ -447,9 +447,6 @@ function overridesFromUrl(modeId?: ModeChoiceId, matchBoss = false): Partial<Set
 /** An invite link (/lobby/ABCDE) opens the join form with the code filled in (once we know the lobby is still open). */
 const linkCode = location.pathname.match(/^\/lobby\/([A-Za-z2-9]{5})\/?$/)?.[1]?.toUpperCase();
 
-/** This device has a seat in that lobby, or the pass for one in the Hidden Boss's fight (loaded again before it got in). */
-const seatedIn = (code: string) => hasSeat(code) || !!keptHiddenFight(code);
-
 /**
  * The online match this device is seated in (its lobby code), so opening the app from scratch puts you back in it, as
  * chess sites do. Forgotten when you leave on purpose (Leave, Cancel, Home), when it ends, or when it's gone.
@@ -482,12 +479,29 @@ const awayLobby = savedAwayLobby();
  * as you join one, so a 1 v 1 still kept is the newest. (Not over a search or a lobby this tab has gone on to since.)
  */
 const duelRejoin = location.pathname === "/" && !awayLobby && !savedDuelQueue() ? keptDuel() : null;
+/**
+ * Loaded again during the Hidden Boss's summoning, before his fight's lobby gave you your seat: into the fight, from any page. A link in the
+ * address wins (a Squads, party or 1 v 1 link; a lobby's own link is `linkCode`). Whose fight it is waits for the account (`fightIsMine`).
+ */
+const fightRejoin = (() => {
+  if (linkCode || duelRejoin || /^\/(squads|boss\/party|1v1)(\/|$)/.test(location.pathname)) return null;
+  const fight = keptHiddenFight();
+  return fight && !hasSeat(fight.lobby) ? fight.lobby : null;
+})();
+/** The kept fight in this lobby is the signed-in account's, once the account is read. */
+const fightIsMine = (code: string) =>
+  new Promise<boolean>((ok) => {
+    const off = onAccountChange(() => read());
+    const read = () => {
+      if (accountLoading()) return;
+      off();
+      ok(!!account().profile && !!keptHiddenFight(code));
+    };
+    read();
+  });
 /** Opened from scratch at home (not a link) with a seat in a match (or anywhere, stepped out of its lobby): check it's still on, and go back in. */
 const rejoinCode = (() => {
   if (linkCode || duelRejoin) return null;
-  // (Loaded again during his room's summoning, before the fight's lobby gave you your seat: into the fight, from any page.)
-  const fight = keptHiddenFight();
-  if (fight && !hasSeat(fight.lobby)) return fight.lobby;
   const away = awayLobby?.kind === "crowd" ? awayLobby.code : null;
   if (location.pathname !== "/" && !away) return null;
   const code = away ?? currentMatch();
@@ -806,10 +820,10 @@ export function App() {
    * An invite link's lobby: being checked (a moment's splash), still open (the join form opens with its code), or
    * gone (null: home with the note instead). A device with a seat in it rejoins straight away.
    */
-  const [invite, setInvite] = useState<"checking" | "open" | null>(() => (!linkCode ? null : seatedIn(linkCode) ? "open" : "checking"));
+  const [invite, setInvite] = useState<"checking" | "open" | null>(() => (!linkCode ? null : hasSeat(linkCode) && !keptHiddenFight(linkCode) ? "open" : "checking"));
   const [ended, setEnded] = useState<EndedNote | null>(null);
   /** Opened from scratch with a seat in a match: a moment's splash while we check it's still on. */
-  const [rejoining, setRejoining] = useState(!!rejoinCode || !!squadsRejoin || !!duelRejoin || !!squadsTestStart);
+  const [rejoining, setRejoining] = useState(!!fightRejoin || !!rejoinCode || !!squadsRejoin || !!duelRejoin || !!squadsTestStart);
   /** You went Home from the page of a game on its way (outOfWait): a late answer doesn't take you in. */
   const leftWait = useRef(false);
   /** Squads: the lobby you're in, your party (its sheet), and a note when a lobby or party has gone. */
@@ -1041,30 +1055,50 @@ export function App() {
   // (an invite) ask first: a match that's over, or a lobby that's gone, is a note on the home screen, not a join form.
   useEffect(() => {
     if (!linkCode) return;
-    if (seatedIn(linkCode)) return void joinLobby(linkCode);
-    void lobbyStatus(linkCode).then((s) => {
+    const kept = keptHiddenFight(linkCode);
+    if (hasSeat(linkCode) && !kept) return void joinLobby(linkCode);
+    void (async () => {
+      // (The Hidden Boss's fight's own address, loaded again: your pass goes in, once the account says it's yours.)
+      if ((kept && (await fightIsMine(linkCode))) || hasSeat(linkCode)) {
+        setInvite("open");
+        return void joinLobby(linkCode);
+      }
+      const s = await lobbyStatus(linkCode);
       if (s && (!s.open || s.phase === "over")) {
         setInvite(null);
         showEnded(linkCode, s.open ? "ended" : "unknown", s.result ?? null);
       } else setInvite("open");
-    });
+    })();
   }, []);
   // Opened from scratch with a seat in a match that's still on (waiting or playing): back in. Not if it's over.
   useEffect(() => {
-    if (!rejoinCode) return;
-    void lobbyStatus(rejoinCode).then((s) => {
+    if (!rejoinCode && !fightRejoin) return;
+    void (async () => {
+      const fight = fightRejoin && (await fightIsMine(fightRejoin)) ? fightRejoin : null;
+      const code = fight ?? rejoinCode;
+      if (!code) return setRejoining(false);
+      if (!fight && keptHiddenFight(code)) await fightIsMine(code);
+      const s = await lobbyStatus(code);
       if (leftWait.current) return;
       if (s) heardNow();
-      // (Stepped out of its lobby to browse and it's still filling: browsing still, its search on home's rows or the bar.)
-      const away = awayLobby?.kind === "crowd" && awayLobby.code === rejoinCode && s?.open && s.phase === "waiting" ? awayLobby.since : undefined;
-      if (away === undefined) saveAwayLobby(null);
-      if (s?.open && s.phase !== "over") joinLobby(rejoinCode, { resume: s.phase === "playing", away });
-      else if (s) {
-        setCurrentMatch(null);
-        forgetHiddenFight(rejoinCode);
+      if (fight) {
+        // (Every page closed, as going in from his room does: a note about the fight is home's, never under the town or the shop.)
+        if (s?.open && s.phase !== "over") {
+          goHome();
+          setDungeonTokens(false);
+          setHomeIntent(null);
+          setRaidOpen(false);
+          joinLobby(fight);
+        } else if (s) forgetHiddenFight(fight);
+        return setRejoining(false);
       }
+      // (Stepped out of its lobby to browse and it's still filling: browsing still, its search on home's rows or the bar.)
+      const away = awayLobby?.kind === "crowd" && awayLobby.code === code && s?.open && s.phase === "waiting" ? awayLobby.since : undefined;
+      if (away === undefined) saveAwayLobby(null);
+      if (s?.open && s.phase !== "over") joinLobby(code, { resume: s.phase === "playing", away });
+      else if (s) setCurrentMatch(null);
       setRejoining(false);
-    });
+    })();
   }, []);
   // A match that has ended isn't one to come back to.
   useEffect(() => {
@@ -1094,6 +1128,22 @@ export function App() {
     };
     if (m.goneResult !== undefined) go(m.goneResult);
     else void lobbyStatus(m.code, 3000).then((s) => go(s?.result ?? null));
+  });
+
+  // The Hidden Boss's fight refused you (it began without you, or is another account's): home with the server's words, and the pass forgotten,
+  // so a page loaded again doesn't ask again. (Before the first paint, so "Can't join" never flashes.)
+  useLayoutEffect(() => {
+    if (!(match instanceof NetMatch) || !match.hiddenRoom || !match.error) return;
+    const why = match.error;
+    forgetSeat(match.code);
+    if (currentMatch() === match.code) setCurrentMatch(null);
+    townReturn.current = null;
+    match.dispose();
+    setMatch(null);
+    setInvite(null);
+    goHome();
+    if (location.pathname !== "/") history.replaceState(null, "", "/");
+    setError(why);
   });
 
   // ---------------- Ranked 1 v 1 ----------------
@@ -2593,9 +2643,9 @@ export function App() {
       ? { ...DEFAULT_SETTINGS, ...towerPartySettings({ towerFloor: floor.floor, bossId: floor.bosses[0] ?? "", bossIds: floor.bosses, bossAvoid: "" }) }
       : room
       ? { ...DEFAULT_SETTINGS, ...hiddenRoomSettings() }
-      : party?.santa
+      : opts.party?.santa
       ? { ...DEFAULT_SETTINGS, ...santaMatchSettings() }
-      : party?.snowman
+      : opts.party?.snowman
       ? { ...DEFAULT_SETTINGS, ...snowmanMatchSettings(snowmanClockSeconds(snowClockAsked())) }
       : party
       ? { ...DEFAULT_SETTINGS, ...bossPartySettings(party.difficulty), ...(party.boss ? { bossId: party.boss } : {}) }
@@ -3334,7 +3384,7 @@ export function App() {
       inGame.current = code;
       return null;
     }
-    if (rejoining) return rejoinCode ?? squadsRejoin ?? duelRejoin?.code ?? null;
+    if (rejoining) return fightRejoin ?? rejoinCode ?? squadsRejoin ?? duelRejoin?.code ?? null;
     // (The first drawing of all, before the game's link is followed.)
     return linksFollowed.current ? null : (linkCode ?? duelLinkCode ?? null);
   }

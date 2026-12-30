@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { devices, expect, type Page } from "@playwright/test";
-import { HIDDEN_ROOM, HIDDEN_ROOM_LINES } from "@chessroyale/core";
+import { HIDDEN_ROOM, HIDDEN_ROOM_LINES, SERVER_LINES } from "@chessroyale/core";
 import { legalMoves } from "@chessroyale/chess";
 import { asServerAdmin, asSignedIn, localSql, submitMove, tapInTown, test } from "./helpers.ts";
 import { SILLY, sillyFits } from "./silly-fit.ts";
@@ -433,7 +433,7 @@ test("his room (Eric, Nov 12 and 13): Challenge is 1 of 4; leaving asks; an admi
   expect(await localSql(page, "SELECT seat FROM recluse_fighters WHERE fight LIKE ?", `${code}:%`)).toEqual([{ seat: 0 }]);
 });
 
-test("four players, two of whom never arrive (Dec 30): the count stays at 4 of 4 through the summoning; a reload during it goes on into the fight, and one in the fight keeps his room's screens; in the four boards each opens on their own; one who resigns can go back to town @phone-only", async ({ page: ann, browser }) => {
+test("four players, two of whom never arrive (Dec 30): the count stays at 4 of 4 through the summoning; a reload during it goes on into the fight, and one in the fight keeps his room's screens; in the four boards each opens on their own; one who resigns can go back to town; put out, or refused, you're home with why; another account's pass is let be @phone-only", async ({ page: ann, browser }) => {
   test.setTimeout(400_000);
   const townroom = `hb2-${Date.now().toString(36)}`;
   const others = await Promise.all([1, 2, 3].map(async () => (await browser.newContext({ ...devices["iPhone 13"], serviceWorkers: "block" })).newPage()));
@@ -443,11 +443,19 @@ test("four players, two of whom never arrive (Dec 30): the count stays at 4 of 4
   try {
     await ann.goto("/");
     await localSql(ann, "UPDATE users SET name = 'Ann' WHERE id = ?", await asServerAdmin(ann, "ops"));
+    const ids: string[] = [];
     for (const [k, p] of others.entries()) {
       await p.goto("/");
-      const id = await asSignedIn(p, `hb2${k}`);
-      await localSql(p, "UPDATE users SET name = ? WHERE id = ?", ["Bo", "Cy", "Di"][k]!, id);
+      ids.push(await asSignedIn(p, `hb2${k}`));
+      await localSql(p, "UPDATE users SET name = ? WHERE id = ?", ["Bo", "Cy", "Di"][k]!, ids[k]!);
     }
+    /** `p`'s device keeps the pass of player `k`, as their summoning did, and their page is loaded again on `page`. */
+    const loadedAgain = async (p: Page, k: number, page: string) => {
+      await p.evaluate(([key, kept]) => localStorage.setItem(key!, kept!), [HIDDEN_FIGHT_KEY, JSON.stringify({ uid: ids[k], ...passes[k]! })]);
+      await p.goto(page);
+    };
+    const passes: { lobby: string; pass: string; seat: number }[] = [];
+    const pass = (p: Page) => p.evaluate((k) => localStorage.getItem(k), HIDDEN_FIGHT_KEY);
     await toLanding(ann, townroom);
     await climb(ann, "top", "Go up");
     const his = await hisCard(ann);
@@ -457,15 +465,32 @@ test("four players, two of whom never arrive (Dec 30): the count stays at 4 of 4
     await his.getByRole("button", { name: "Challenge" }).click();
     await expect.poll(async () => (await hook(ann))?.summonT ?? 0, { message: "the summoning", timeout: 20_000 }).toBeGreaterThan(500);
     await expect(ann.locator(".hb-count")).toHaveText(/4 of 4/);
+    for (const [k, p] of others.entries()) {
+      const { outcome } = await ask(p, "look", k);
+      expect(outcome).toMatchObject({ kind: "fight", seat: k });
+      passes.push({ lobby: outcome.lobby, pass: outcome.pass, seat: k });
+    }
     // The page loaded again during it: into the fight (it lost you your place).
     await ann.reload();
     await expect(ann).toHaveURL(/\/lobby\/[A-Z2-9]{5}/, { timeout: 30_000 });
-    // Bo goes in with his own pass; the other two never do, so the fight starts after HIDDEN_ROOM.joinWaitSec.
-    const { outcome } = await ask(bo, "look", 0);
-    expect(outcome).toMatchObject({ kind: "fight", seat: 0 });
-    await bo.evaluate(([key, kept]) => localStorage.setItem(key!, kept!), [HIDDEN_FIGHT_KEY, JSON.stringify({ lobby: outcome.lobby, pass: outcome.pass, seat: outcome.seat })]);
-    await bo.goto(`/lobby/${outcome.lobby}?debug`);
+    // Bo goes in with his own pass, his page loaded again in the shop; the other two never do, so the fight starts after
+    // HIDDEN_ROOM.joinWaitSec.
+    await loadedAgain(bo, 0, "/shop?debug");
+    await expect(bo).toHaveURL(/\/lobby\/[A-Z2-9]{5}/, { timeout: 30_000 });
     for (const p of [ann, bo]) await expect.poll(() => phase(p), { message: "the team's first turn", timeout: (HIDDEN_ROOM.joinWaitSec + 60) * 1000 }).toBe("play");
+    // Cy comes too late: refused, home with the server's words once, the pass forgotten. Di's pass on Cy's device is neither used nor dropped.
+    const cy = others[1]!;
+    await loadedAgain(cy, 1, "/shop?debug");
+    await expect(cy.getByText(SERVER_LINES.matchStarted)).toBeVisible({ timeout: 30_000 });
+    await expect(cy).toHaveURL(/:\d+\/(\?.*)?$/);
+    await expect(cy.getByText("Can't join")).toHaveCount(0);
+    expect(await pass(cy)).toBeNull();
+    await loadedAgain(cy, 2, "/shop?debug");
+    await expect(cy.getByRole("tab", { name: "Crates" }).or(cy.getByRole("heading", { name: /shop/i })).first()).toBeVisible({ timeout: 30_000 });
+    await cy.waitForTimeout(1500);
+    await expect(cy).toHaveURL(/\/shop/);
+    await expect(cy.getByText(SERVER_LINES.matchStarted)).toHaveCount(0);
+    expect(await pass(cy)).toContain(ids[2]!);
     // Loaded again in the fight: still his room's (the players box with no places).
     await ann.reload();
     await expect.poll(() => phase(ann), { timeout: 60_000 }).toBe("play");
@@ -507,13 +532,23 @@ test("four players, two of whom never arrive (Dec 30): the count stays at 4 of 4
       expect(tags.at(-1)!.r).toBeLessThanOrEqual(p.viewportSize()!.width);
     }
     await still(bo, "four-boards-second-seat");
-    // Bo resigns: his page, with the way back to the town and no word of ranking (it said "fewer than 2 real players"); the fight is
+    // Ann resigns: her page, with the way back to the town and no word of ranking (it said "fewer than 2 real players"); the fight is
     // forgotten, so home stays home.
-    await bo.evaluate(() => (window as any).match.resign());
-    await expect(bo.locator(".results h1")).toHaveText("You resigned", { timeout: 20_000 });
-    await expect(bo.getByRole("button", { name: "Back to town" })).toBeVisible();
-    await expect(bo.locator(".results-unranked")).toHaveCount(0);
-    expect(await bo.evaluate((k) => localStorage.getItem(k), HIDDEN_FIGHT_KEY)).toBeNull();
+    await ann.evaluate(() => (window as any).match.resign());
+    await expect(ann.locator(".results h1")).toHaveText("You resigned", { timeout: 20_000 });
+    await expect(ann.getByRole("button", { name: "Back to town" })).toBeVisible();
+    await expect(ann.locator(".results-unranked")).toHaveCount(0);
+    expect(await pass(ann)).toBeNull();
+    // Bo, who came back in from the shop, put out (as the server's answer to a kick has it): home with why, not the shop.
+    await bo.evaluate(() => {
+      const m = (window as any).match;
+      m.leftHow = "kicked";
+      m.goneResult = null;
+      m.goneNow("left");
+    });
+    await expect(bo.getByText("You were removed from the party.")).toBeVisible({ timeout: 20_000 });
+    await expect(bo).toHaveURL(/:\d+\/(\?.*)?$/);
+    expect(await pass(bo)).toBeNull();
   } finally {
     await Promise.all(others.map((p) => p.context().close()));
   }

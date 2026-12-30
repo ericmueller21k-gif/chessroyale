@@ -1209,7 +1209,7 @@ export function TownScreen({
     if (summoning.current) return;
     summoning.current = true;
     // (Kept from the start: the page loaded again during the summoning goes on into the fight.)
-    keepHiddenFight({ lobby: o.lobby, pass: o.pass, seat: o.seat });
+    keepHiddenFight({ uid: account().profile?.user.id ?? "", lobby: o.lobby, pass: o.pass, seat: o.seat });
     // (The town closed with "Leave and cancel" just as the fourth joined: the summoning has started for everyone, so straight into the
     // fight with them; review m1.)
     if (gone.current) return onHiddenFight?.(o.lobby, o.pass, o.seat, null);
