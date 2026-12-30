@@ -381,6 +381,30 @@ describe("the boss's move, played by two devices with one seed (the review's lyi
     expect(person("p2").maiaReady).toBeUndefined();
   });
 
+  it("the boss's checker back, waking or after a drop: once its new socket is known it's asked its unanswered check again and told to load Maia; once it has answered, nothing", () => {
+    for (const awake of [true, false]) {
+      const L = raid();
+      twoPeople(L);
+      untilBoss(L);
+      const key = L.core.record.bossKey!;
+      expect(L.core.record.bossCheck!.asked).toEqual(["p1", "p2"]);
+      L.core.record.bossBrain ??= { brain: "maia", rating: 1500 } as never;
+      L.core.record.bossLoaders = ["p2"];
+      const back = () => {
+        const { token, name } = L.core.record.humans.find((h) => h.id === "p2")!;
+        if (!awake) L.core.disconnect("p2");
+        L.core.connect(token, name, "phone", false, 1500, undefined, undefined, null, null, false, {}, true, false, false, false, awake);
+        // (What connect() says goes to the sockets the server already knew: this one is known from here, as lobby-do.ts has it.)
+        for (const t of ["bossRequest", "bossBrain"] as const) L.take("p2", t);
+        L.core.resendTo("p2");
+        return [L.take("p2", "bossRequest").map((m) => m.key), L.take("p2", "bossBrain").map((m) => m.check)];
+      };
+      expect(back(), `awake: ${awake}`).toEqual([[key], [true]]);
+      L.core.record.bossCheck!.answers.p2 = { move: "a1a2" } as never;
+      expect(back()[0], `awake: ${awake}, answered`).toEqual([]);
+    }
+  });
+
   it("the checker silent: the host's move waits BOSS_CHECK.waitMs, then plays alone (unvouched); a stranger's answer counts for nothing", () => {
     const L = raid();
     twoPeople(L);

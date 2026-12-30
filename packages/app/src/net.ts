@@ -1464,6 +1464,11 @@ export class NetMatch implements GameView {
   private async judge(key: string, jobs: JudgeJob[]) {
     const engines = await this.engines().catch(() => [] as UciEngine[]);
     const quick = new Map<string, JudgeReport>();
+    // (Its answers go out one by one, the rest still under way: any of them may be lost with the link, so asked again, it's done again: `work`.)
+    const say = (msg: ClientMessage) => {
+      this.send(msg);
+      this.working.clear();
+    };
     const each = async (list: JudgeJob[], work: (engine: UciEngine, job: JudgeJob) => Promise<void>) => {
       let next = 0;
       await Promise.all(
@@ -1482,13 +1487,13 @@ export class NetMatch implements GameView {
       // (Sawyer's Saw Swap's boards too: prefetched alike.)
       const report = await runQuickJob(engine, job, this.top.get(engine, job.fen), (f) => this.top.get(engine, f));
       quick.set(job.id, report);
-      this.send({ t: "judged", key, id: job.id, report });
+      say({ t: "judged", key, id: job.id, report });
     });
     await each(
       jobs.filter((j) => j.again || (j.recheck && quick.has(j.id))),
       async (engine, job) => {
         const deep = await deepCheck(engine, job, quick.get(job.id));
-        if (deep) this.send({ t: "judgedDeep", key, id: job.id, deep });
+        if (deep) say({ t: "judgedDeep", key, id: job.id, deep });
       },
     );
   }

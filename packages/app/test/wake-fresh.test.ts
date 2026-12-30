@@ -277,6 +277,27 @@ describe("back on the page of a live 50 v 50 after a sleep (Dec 30)", () => {
     m.dispose();
   });
 
+  it("a judge's answer lost as the link dropped, its other work still under way: asked again, it's worked out and said again", async () => {
+    const { m, ws } = inMatch();
+    const x = m as any;
+    const deep = vi.fn(() => new Promise(() => {}));
+    x.engines = async () => [{ scoreMovesAt: deep }];
+    x.top.get = async () => [{ move: "e2e4", expected: 0.5 }];
+    const job = { fen: START_FEN, picks: ["e2e4"], bots: [], seed: 1, rules: { botCandidateMoves: 1 } };
+    const ask = { t: "judge", key: "k1", jobs: [{ ...job, id: "j1" }, { ...job, id: "j2", again: ["e2e4"], recheck: { recheckNodes: 1 } }] };
+    ws.readyState = 3;
+    say(ws, ask);
+    await vi.waitFor(() => expect(deep).toHaveBeenCalledTimes(1));
+    ws.onclose!({ code: 1006 });
+    pass(2_000);
+    const next = made[1]!;
+    opens(next);
+    say(next, welcome);
+    say(next, ask);
+    await vi.waitFor(() => expect(next.sent.filter((s) => s.t === "judged")).toEqual([expect.objectContaining({ id: "j1" })]));
+    m.dispose();
+  });
+
   it("a pick the old socket never delivered goes again on the new one", () => {
     const { m } = inMatch();
     page("hidden");

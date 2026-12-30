@@ -1653,8 +1653,6 @@ export class LobbyCore {
       this.resendExtraTime(existing.id);
       this.resendHostWork();
       this.resendJudgeWork(existing.id);
-      // (Told to load Maia to check the boss's moves: told again, in case the reload lost it; not once his moves are over.)
-      if (this.r.bossBrain && this.r.bossIntroDone && !this.bossMovesOver() && this.r.bossLoaders?.includes(existing.id) && existing.id !== this.r.hostId) this.io.send(existing.id, { t: "bossBrain", brain: this.r.bossBrain, check: true });
       // Matchmade, and its time came while nobody was here (nothing started it): start now (bots fill the rest unless Bots off).
       if ((!this.r.timer || this.r.party) && this.dueToStart()) this.startMatch();
       return { ok: true as const, playerId: existing.id };
@@ -1772,10 +1770,21 @@ export class LobbyCore {
     this.resendPhase(playerId);
     this.resendExtraTime(playerId);
     if (playerId === this.r.hostId) this.resendHostWork();
+    else this.resendCheck(playerId);
     // (The Hidden Boss's phase 2: a host back from a reload is asked again what it was asked: bosses/recluse.ts resend.)
     recluseLobby.resend(this.phase2Lobby, playerId);
     this.resendJudgeWork(playerId);
     this.sendChatLog(playerId);
+  }
+
+  /**
+   * Someone back who checks the boss's moves (not the host): the check they haven't answered, and the order to load Maia for it (not once his
+   * moves are over). Here, not in `connect`, whose word goes only to the sockets known before this one.
+   */
+  private resendCheck(id: string) {
+    const c = this.r.phase === "boss" && this.r.bossKey ? this.r.bossCheck : null;
+    if (c && !c.server && !c.reask && c.asked.includes(id) && !c.answers[id]) this.sendBossRequest(id, true);
+    if (this.r.bossBrain && this.r.bossIntroDone && !this.bossMovesOver() && this.r.bossLoaders?.includes(id)) this.io.send(id, { t: "bossBrain", brain: this.r.bossBrain, check: true });
   }
 
   disconnect(playerId: string) {
