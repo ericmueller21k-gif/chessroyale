@@ -22,7 +22,9 @@
 
 **Tests:** typecheck passes. The unit tests of what changed pass. In the browser, `board-colors` passes on phone and computer; `back-into-match`, the traded crate board and the Boards tab in every language pass on the phone. The rest of the languages specs and the full suite haven't run.
 
-**Known limit:** a Random board can change mid-game if you gain or lose a board and then reload.
+**Random through a trade:** the device keeps the board drawn for its last few games, so one you win or trade away mid-game changes nothing until the next game.
+
+**Main merged in (#1903, the admin sweep):** seeing the game as a player hides an admin's own copies in both places too.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
