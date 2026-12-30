@@ -152,6 +152,28 @@ describe("back on the page of a live 50 v 50 after a sleep (Dec 30)", () => {
     m.dispose();
   });
 
+  it("his strike in progress as the page comes back: the same strike, at the same moment, with the clock it held", () => {
+    const { m, ws } = inMatch();
+    const now = Date.now();
+    const strike = { t: "strike", key: "k1", calls: 3, needed: 3, at: now + AHEAD, until: now + AHEAD + 12_000, deadline: now + AHEAD + 27_000, charges: 1 };
+    say(ws, strike);
+    const was = { ...(m.phase as object) };
+    page("hidden");
+    sleep(6_000);
+    page("visible");
+    const next = made[1]!;
+    opens(next);
+    const seen: unknown[] = [];
+    m.subscribe(() => seen.push(m.phase));
+    say(next, welcome, 90);
+    say(next, round("k1", now + 15_000), 90);
+    say(next, strike, 90);
+    pass(WAKE.settleMs);
+    expect(seen.length).toBe(1);
+    expect(seen[0]).toMatchObject({ kind: "play", strike: (was as any).strike, deadline: (was as any).deadline });
+    m.dispose();
+  });
+
   it("a pick the old socket never delivered goes again on the new one", () => {
     const { m } = inMatch();
     page("hidden");

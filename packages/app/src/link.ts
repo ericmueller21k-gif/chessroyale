@@ -312,8 +312,8 @@ export class MatchLink {
       return;
     }
     const away = this.hiddenAt === null ? 0 : deviceNow() - this.hiddenAt;
+    if (this.host.woke && this.hiddenAt !== null) this.quietly();
     this.hiddenAt = null;
-    if (this.host.woke) this.quietly();
     // (Back on the page with the match linked: a ping at once, which gets deadAfterMs from now. A phone's socket is often dead after it slept.)
     if (this.linked) {
       this.pingAt = null;
