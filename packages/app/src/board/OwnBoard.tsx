@@ -25,6 +25,7 @@ import { haptic, hapticAtLift, hapticAtPress, type LiftTick } from "../haptics.t
 import { applyMove, isChess960Fen, pieceAt, sideToMove, touchesDark } from "@chessroyale/chess";
 import { BoardTurn, coordLabel, type QuarterTurn } from "../board-view.ts";
 import { BRUSHES, FILES, NO_MARKS, SLIDE_MS, arrowColor, boardInputs, boardSize, cellOf, destsFor, drawArrows, follow, gestureMoves, highlightColor, inCheckDrawn, marksEmpty, pieceClass, pickedUp, pieceCloseTo, positionKey, premoveDests, premovePieces, premoveQueueTurn, promoAt, promoNow, premoveSquares, pressDown, promoPremoveAt, pressMove, pressUp, readPieces, refusedMove, slidePiece, squareAtPoint, stillRunning, toggleArrow, toggleSquare, userArrowShape, USER_ARROW, type BoardPiece, type Box, type PieceCode, type Premove, type Press, type PressBoard } from "./logic.ts";
+import { boardRatio } from "../fit/page.ts";
 import type { BoardProps } from "./types.ts";
 import { boardMarksOn, premovesOn } from "../prefs.ts";
 import { t, type Key } from "../i18n/index.ts";
@@ -655,7 +656,7 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
     const wrap = root.parentElement!;
     const size = (w: number, h: number) => {
       if (!(w > 0)) return;
-      const width = boardSize(w, window.devicePixelRatio || 1);
+      const width = boardSize(w, boardRatio());
       const height = h > 0 ? width * (h / w) : width;
       box.style.width = `${width}px`;
       box.style.height = `${height}px`;

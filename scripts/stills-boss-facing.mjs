@@ -34,7 +34,7 @@ async function crop(p, sel, pad = 24) {
 }
 
 for (const plat of which === "both" ? ["phone", "desktop"] : [which]) {
-  const ctx = await b.newContext(plat === "phone" ? { ...devices["iPhone 13"] } : { viewport: { width: 1280, height: 800 } });
+  const ctx = await b.newContext(plat === "phone" ? { ...devices["iPhone 13"] } : { viewport: { width: 1366, height: 768 } });
   // (As an admin, as e2e/helpers.ts asAdmin: the bosses in the game for admins first (Timber, Dash, Don Dough, Chandy) can be met.)
   await ctx.route("**/api/me*", async (route) => {
     if (route.request().method() !== "GET") return route.continue();

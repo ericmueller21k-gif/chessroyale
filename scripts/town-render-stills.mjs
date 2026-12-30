@@ -1,7 +1,7 @@
 // The town's render pass (Dec 6): stills of the same spots, build against build, pixel by pixel. The page's clock is Playwright's
 // fake one (`page.clock`), stepped a frame at a time, so a seeded town (world.ts `createTown`) walks the same way in either build and
 // a still at frame N is the same scene. Spots: day and night on the promenade, the park with a crowd, snow, a turn east at night.
-// Per size: a phone (Playwright's iPhone 13) and a computer's window (1360 x 948). Writes `<out>/<size>-<spot>.png`.
+// Per size: a phone (Playwright's iPhone 13) and a computer's window (1366 x 768). Writes `<out>/<size>-<spot>.png`.
 //
 //   node scripts/town-render-stills.mjs out=stills/base [base=http://localhost:8790] [only=day,night] [extra=&msaa=0] [spot=id|q|c,r|heading|secs]
 //   node scripts/town-render-stills.mjs compare=stills/base,stills/after[,stills/base2]   (base2: a second run of base's build, to
@@ -17,7 +17,7 @@ const EXTRA = arg("extra", "");
 const ONLY = arg("only", "");
 const SIZES = [
   { name: "phone", ctx: { ...devices["iPhone 13"] } },
-  { name: "computer", ctx: { viewport: { width: 1360, height: 948 }, deviceScaleFactor: 1 } },
+  { name: "computer", ctx: { viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1 } },
 ];
 // (`at`: the square you start on, `?townat`; `heading`: the camera's way, 0 north, 90 east; `secs`: the town's seconds before the still.)
 const SPOTS = [

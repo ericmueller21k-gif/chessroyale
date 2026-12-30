@@ -1,4 +1,4 @@
-// The Hidden Boss, frame by frame in a real Boss alone battle, as an admin, on a phone (390 px) and a computer (1280 px),
+// The Hidden Boss, frame by frame in a real Boss alone battle, as an admin, on a phone (390 px) and a computer (1366 px),
 // with real taps: his intro (the stare), his ultimate on the admins' trigger (the book consulted, opened like a spell
 // book, slammed shut; "BULLET!"; then the dock's bullet clock), the God King's help tried and mocked (the book slammed
 // shut), and, in a second battle (?win=1: you mate in one), his collapse and mumbling, then his phase change. Records every
@@ -207,7 +207,7 @@ const plus = async ({ p, waitUntil, play, pick, log, mark, shot }) => {
 
 const runs = [];
 if (which !== "desktop") runs.push(["phone", { ...devices["iPhone 13"] }]);
-if (which !== "phone") runs.push(["desktop", { viewport: { width: 1280, height: 800 } }]);
+if (which !== "phone") runs.push(["desktop", { viewport: { width: 1366, height: 768 } }]);
 for (const [name, context] of runs) {
   if (only === "plus") {
     await battle(name, context, "laststand=0&power=bullet", plus);

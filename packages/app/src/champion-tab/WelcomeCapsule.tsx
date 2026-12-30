@@ -3,6 +3,7 @@
  * level's meter until WELCOME_GIFT.openLevel, then ready. A tap opens its window, which says the champion can never be traded and holds
  * Open (greyed while it's locked).
  */
+import { pageLocation } from "../fit/page.ts";
 import { useState } from "preact/hooks";
 import { CAPSULE_TEXT, CHAMPION_LINES, WELCOME_GIFT, isChroma, levelOf, welcomeOpens, type ChromaId } from "@chessroyale/core";
 import { openCapsule } from "../account.ts";
@@ -89,7 +90,7 @@ export function WelcomeCapsule({ xp, onOdds, onGave }: { xp: number; onOdds: () 
           <p>{t("champions.capsuleNever")}</p>
           <div class="capsule-state">{locked ? <Level xp={xp} /> : <p role="alert">{error}</p>}</div>
           <div class="locker-dialog-actions">
-            <button type="button" class="ff-button small" disabled={locked || busy} onClick={() => (reload ? location.reload() : void open())}>
+            <button type="button" class="ff-button small" disabled={locked || busy} onClick={() => (reload ? pageLocation().reload() : void open())}>
               <Go />
               <Fit k={busy ? "champions.opening" : reload ? "notices.reload" : "champions.open"} />
             </button>

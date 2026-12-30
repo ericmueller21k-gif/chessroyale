@@ -6,7 +6,7 @@
 // Needs the Worker running with the test switches (npx wrangler dev --port 8788 --enable-containers=false
 // --var TEST_SWITCHES:1 --var ENGINE_OFF:1), and ffmpeg for the GIFs. Writes, for each run:
 //   versus-<w>-<scheme>.gif (and .webm): the search, the arrival, the hold, the board (390 px, light and dark);
-//   <w>-<scheme>-1-search.png, -2-versus.png, -3-board.png: stills (320, 360, 390 and a 1280 x 800 computer);
+//   <w>-<scheme>-1-search.png, -2-versus.png, -3-board.png: stills (320, 360, 390 and a 1366 x 768 computer);
 //   390-dark-few.png (Few players online), 390-<scheme>-bot.png (the bot on the stage);
 //   timeline.txt: what each run saw, with the stage's boxes (they must not move when the opponent arrives).
 import { chromium, devices } from "@playwright/test";
@@ -164,8 +164,8 @@ const runs = [
   { w: 320, h: 568, scheme: "dark" },
   { w: 360, h: 640, scheme: "light" },
   { w: 360, h: 640, scheme: "dark" },
-  { w: 1280, h: 800, scheme: "light" },
-  { w: 1280, h: 800, scheme: "dark" },
+  { w: 1366, h: 768, scheme: "light" },
+  { w: 1366, h: 768, scheme: "dark" },
 ];
 for (const r of runs) if (!only || only.split(",").includes(`${r.w}-${r.scheme}`)) await run(r);
 if (!only || only.includes("bot")) {

@@ -366,6 +366,12 @@
     opacity: 0;
   }
 }
+/* (A laptop's: 10 px, so it's about 8 in a window fitted to the laptop's size, 1280 x 600. The slip is as high as it was. Dec 30.) */
+@media (min-width: 1200px) and (max-width: 1599px) and (hover: hover) and (pointer: fine) {
+  .ss-ping:not(.ss-small) {
+    font-size: 10px;
+  }
+}
 .ss-ping .ss-mark {
   font-size: 11px;
 }
