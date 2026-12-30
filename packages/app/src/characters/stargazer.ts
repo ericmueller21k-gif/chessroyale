@@ -617,10 +617,10 @@ const inDome = (gone: number, beat: number, p: Pose, extra: readonly Speck[]): D
 
 /** Standing by: the staff slanting before her in both hands, the planet over her right shoulder. */
 const STAND: Pose = { armR: [[22, 34], [17, 28]], armL: [[42, 34], [30, 40]], gripL: 15, staff: -28 };
-/** The staff high over her, her other arm out: the planet blazes. */
-const HIGH: Pose = { x: -1, armR: [[18, 18], [18, 8]], armL: [[43, 31], [51, 24]], staff: -9, down: 22, mood: "cheer", eyes: "happy", mouth: "grin", blow: [2, 9], flare: 2, sway: 1 };
+/** The planet held out beside her head, blazing, and her free hand thrown up. (No higher: over her head, a phone's clock bar hides it.) */
+const HIGH: Pose = { x: -1, armR: [[19, 30], [11, 31]], armL: [[46, 21], [49, 11]], staff: -4, down: 24, mood: "cheer", eyes: "happy", mouth: "grin", blow: [2, 9], flare: 2, sway: 1 };
 /** Wound up: the staff back over her shoulder, all of her behind it. */
-const WIND: Pose = { x: 3, y: 2, lean: 2, armR: [[25, 17], [30, 11]], armL: [[46, 30], [44, 20]], staff: 38, down: 20, eyes: "set", mouth: "flat", blow: [-8, 3], sway: -3, feet: [-2, 3] };
+const WIND: Pose = { x: 3, y: 2, lean: 2, armR: [[25, 24], [29, 21]], armL: [[46, 32], [41, 27]], staff: 50, down: 20, eyes: "set", mouth: "flat", blow: [-8, 3], sway: -3, feet: [-2, 3] };
 /** Play move: a long step in, the planet thrown out ahead of her. */
 const POINT: Pose = { x: -4, y: 3, lean: -5, armR: [[21, 25], [12, 23]], armL: [[42, 34], [30, 31]], gripL: 17, staff: -72, down: 30, mood: "move", eyes: "set", mouth: "grin", blow: [16, 14], sway: 5, flare: 3, feet: [-5, 6] };
 /** A strike: the same, swung through and down across her. */
@@ -689,10 +689,10 @@ const ANIMS: Record<GodKingAnim | "cant", Anim> = {
     if (i === 1) return draw({ ...STAND, y: 4, mood: "think", blow: [2, 10], flare: 4 }, burst([30, 44], 8, 34, 0.7, 1));
     return draw({ ...STAND, y: 1, mood: "think", mouth: "grin", blow: [1, 3], flare: 1 }, burst([30, 42], 8, 36, 0.95, 1));
   }, (i) => (i ? 1 : 2)),
-  // The staff goes once round over her head, and up.
+  // The staff dips low beside her and scoops up, the planet lighting as it comes.
   raise: like("raise", (_, i, k) => {
-    if (i === 0) return draw({ ...HIGH, y: 3, armR: [[19, 22], [19, 15]], staff: k ? 130 : -75, down: 16, mood: "think", eyes: "open", blow: k ? [6, 4] : [-4, 2], flare: 1 }, k ? sweep([19, 18], STAFF.planet, -60, 110, false) : []);
-    if (i === 1) return draw({ ...HIGH, y: -1, staff: 24, blow: [2, 12], flare: 4 }, sweep([17, 7], STAFF.planet, 130, 40, false));
+    if (i === 0) return draw({ ...HIGH, y: 3, armR: [[19, 32], [13, 30]], staff: k ? -125 : -70, down: k ? 8 : 16, mood: "think", eyes: "open", blow: k ? [6, 4] : [-4, 2], flare: 1 }, k ? sweep([13, 32], STAFF.planet, -60, -112, false) : []);
+    if (i === 1) return draw({ ...HIGH, y: -1, staff: -45, blow: [2, 12], flare: 4 }, sweep([11, 31], STAFF.planet, -125, -60, false));
     return raisedFrame(k, { y: 0, blow: [4, 12 - 2 * k], flare: 3 });
   }, (i) => (i === 1 ? 1 : 2)),
   raised: like("raised", (_, i, k) => raisedFrame(i * 2 + k), () => 2),
@@ -701,7 +701,7 @@ const ANIMS: Record<GodKingAnim | "cant", Anim> = {
     if (i === 1) return draw(POINT, [...sweep([12, 26], STAFF.planet + 2, 20, -50, false), ...burst(planetOf(POINT), 6, 15, 0.2, 2)]);
     if (i === 2) return draw({ ...POINT, phase: 1 + k }, burst(planetOf(POINT), 6, 18, 0.5 + 0.4 * k, 2));
     if (i === 3) return draw({ ...POINT, x: -3, lean: -3, blow: [10, 8], sway: 3, phase: 3, eyes: "open" });
-    return draw({ ...HIGH, x: -2, y: 1, armR: [[18, 24], [14, 15]], staff: -18, mood: "move", eyes: "open", blow: [2, 8] });
+    return draw({ ...HIGH, x: -2, y: 1, armR: [[18, 29], [12, 30]], staff: -14, mood: "move", eyes: "open", blow: [2, 8] });
   }, (i) => (i === 2 ? 2 : 1)),
   // The planet swung down across her, a trail of light behind it.
   slash: like("slash", (_, i, k) => {
@@ -709,10 +709,10 @@ const ANIMS: Record<GodKingAnim | "cant", Anim> = {
     if (i === 1) return draw({ ...CUT, armR: [[19, 25], [11, 20]], staff: -55 }, sweep([14, 24], STAFF.planet + 2, 30, -52, false));
     if (i === 2) return draw({ ...CUT, phase: 1 + k }, [...sweep([13, 28], STAFF.planet + 2, -20, k ? -70 : -95, !!k), ...burst(planetOf(CUT), 6, 16, 0.2 + 0.5 * k, 5)]);
     if (i === 3) return draw({ ...CUT, x: -3, lean: -3, phase: 3, blow: [12, 8], sway: 3 }, burst(planetOf(CUT), 6, 18, 0.95, 5));
-    return draw({ ...HIGH, x: -2, y: 1, armR: [[18, 24], [14, 15]], staff: -18, mood: "strike", eyes: "set", mouth: "flat", blow: [2, 8] });
+    return draw({ ...HIGH, x: -2, y: 1, armR: [[18, 29], [12, 30]], staff: -14, mood: "strike", eyes: "set", mouth: "flat", blow: [2, 8] });
   }, (i) => (i === 2 ? 2 : 1)),
   // Down again, her coat settling.
-  lower: like("lower", (_, i, k) => (i ? draw({ ...STAND, y: 1, mood: "think", blow: [1, 3], flare: 1 }) : draw({ ...STAND, armR: [[20, 30 - (k ? 1 : 4)], [16, k ? 24 : 18]], staff: k ? -30 : -22, y: 0, mood: "think", blow: [3, 8 - 3 * k], flare: 2 })), (i) => (i ? 1 : 2)),
+  lower: like("lower", (_, i, k) => (i ? draw({ ...STAND, y: 1, mood: "think", blow: [1, 3], flare: 1 }) : draw({ ...STAND, armR: [[20, 32], [k ? 15 : 13, 30]], staff: k ? -22 : -12, y: 0, mood: "think", blow: [3, 8 - 3 * k], flare: 2 })), (i) => (i ? 1 : 2)),
   // A low dip, and up out of the dock like a rocket, stars under her.
   leap: like("leap", (_, i, k) => {
     if (i === 0) return draw({ ...GUARD, y: 9, flare: 6, mood: "think", blow: [0, 10], staff: -25 });
