@@ -172,6 +172,8 @@ const MOUTHS: Record<Mouth, readonly string[]> = {
   flat: ["......", ".mmmm."],
   grit: ["..mm..", ".m..m."],
 };
+/** The columns of the drawing left out, so her head is narrower: a strand of each side's hair, and at 4 a column of each eye. */
+const CUTS: Record<number, readonly number[]> = { 0: [], 2: [2, 20], 4: [2, 8, 15, 20] };
 const HEAD_MID = 12;
 const paintHead = (eyes: Eyes, mouth: Mouth): Part => {
   const cv = HAIR.map((r) => [...r]);
@@ -179,7 +181,15 @@ const paintHead = (eyes: Eyes, mouth: Mouth): Part => {
   stamp(cv, 5, 15, [eyes === "hurt" ? "" : "BB..........BB"]);
   stamp(cv, 9, 17, MOUTHS[mouth]);
   stamp(cv, 0, 7, FRINGE);
-  return { grid: toGrid(cv) };
+  const out = cv.map((r) => r.filter((_, x) => !CUTS[outfit.slim]!.includes(x)));
+  // (Four wide, her eyes keep a square light and one curved lash when they're shut.)
+  if (outfit.slim === 4)
+    for (const x0 of [5, 11]) {
+      const eye = (y: number, row: string) => [...row].forEach((k, i) => /[PEx]/.test(out[y]![x0 + i]!) && (out[y]![x0 + i] = k));
+      if (eyes === "open") [["PEEP"], ["PEEP"], ["PPPE"]].forEach(([row], j) => eye(10 + j, j ? row! : "PPPP"));
+      if (eyes === "shut") eye(15, "tttt");
+    }
+  return { grid: toGrid(out) };
 };
 /** The star in her hair. */
 const pin: Part = { grid: ["...y...", "..yyY..", "yyyyYYg", ".yyYYg.", ".yYYgg.", ".Yg.gg."] };
@@ -240,6 +250,8 @@ const backHair = ([bx, by]: Blow): Lock[] => [
   { pts: [[6, 0], [24, 14], [5 + bx * 0.5, 26 - by * 0.5], [20 + bx * 0.8, 44 - by]], r: 6, ramp: "HiiI", seed: 1 },
   { pts: [[7, 0], [22, 8], [12 + bx * 0.6, 22 - by * 0.5], [26 + bx * 0.8, 32 - by * 1.1]], r: 5.4, ramp: "hHHiI", seed: 0 },
 ];
+/** Locks moved in toward her head's middle, `by` pixels a side. */
+const tucked = (locks: readonly Lock[], by: number): Lock[] => locks.map((l) => ({ ...l, pts: l.pts.map(([x, y]): Pt => [x - Math.sign(l.pts[0][0]) * by, y]) as unknown as Lock["pts"] }));
 /** The two locks that frame her face, over her shoulders. */
 const frontLocks = ([bx, by]: Blow): Lock[] => [
   { pts: [[-8, 5], [-12, 12], [-6 + bx * 0.2, 17 - by * 0.15], [-10 + bx * 0.35, 25 - by * 0.3]], r: 2.5, ramp: "hhHi", seed: 1 },
@@ -403,7 +415,7 @@ interface Outfit {
   cape?: readonly Panel[];
   flaps?: readonly Panel[];
 }
-export const outfit = { on: 1 };
+export const outfit = { on: 1, slim: 4 };
 const KNIGHT: Outfit = {
   id: "knight",
   torso: [
@@ -747,6 +759,7 @@ function figure(p: Pose): Layer[] {
   const headAt: Pt = [MID + sx + nx, y + ny + 10];
   const floor = Math.min(60, 58 - headAt[1]);
   const O = OUTFITS[outfit.on]!;
+  const cut = outfit.slim / 2;
   const arm = (name: string, root: Pt, [e, h]: Limb): Layer => {
     const m = part(`${O.id}:${name}:${keyOf(root, e, h)}`, () => paintSleeve(root, e, h, O));
     return at(m.part, m.x + sx, m.y + y);
@@ -779,15 +792,15 @@ function figure(p: Pose): Layer[] {
   };
   return [
     ...(O.tails ? [at(plain(`${O.id}:tails:${blow}:${ph}:${sway}`, () => paintCoat(O.tails!, blow, ph)), MID + x - BOX.x, TOP + 11 + y - 4)] : []),
-    at(plain(`hair:${blow}:${ph}:${floor}`, () => paintLocks(backHair(blow), ph, floor)), headAt[0] - BOX.x, headAt[1] - BOX.y),
+    at(plain(`hair:${cut}:${blow}:${ph}:${floor}`, () => paintLocks(tucked(backHair(blow), cut), ph, floor)), headAt[0] - BOX.x, headAt[1] - BOX.y),
     ...(O.cape ? [at(plain(`${O.id}:cape:${blow}:${ph}`, () => paintCoat(O.cape!, blow, ph)), MID + sx - BOX.x, TOP + y - 4)] : []),
     ...legs,
     ...(O.flaps ? [at(plain(`${O.id}:flaps:${blow}:${ph}`, () => paintCoat(O.flaps!, blow, ph)), MID + x - BOX.x, TOP + 11 + y - 4)] : []),
     at(plate, plateAt, TOP + y),
     ...(O.id === "comet" ? ([[-1, "bbbbc"], [1, "ccddd"]] as const).map(([side, k]) => at(plain(`seam:${side}`, () => ({ grid: [k, k, k], outline: false })), MID + (side < 0 ? -6 : 1) + x, TOP + 14 + y)) : []),
-    at(plain(`locks:${blow}:${ph}:${floor}`, () => paintLocks(frontLocks(blow), ph, floor)), headAt[0] - BOX.x, headAt[1] - BOX.y),
-    at(plain(`head:${p.eyes ?? "open"}:${p.mouth ?? "smile"}`, () => paintHead(p.eyes ?? "open", p.mouth ?? "smile")), headAt[0] - HEAD_MID, headAt[1] - 10),
-    at(plain("pin", () => pin), headAt[0] + 5, headAt[1] - 9),
+    at(plain(`locks:${cut}:${blow}:${ph}:${floor}`, () => paintLocks(tucked(frontLocks(blow), cut), ph, floor)), headAt[0] - BOX.x, headAt[1] - BOX.y),
+    at(plain(`head:${cut}:${p.eyes ?? "open"}:${p.mouth ?? "smile"}`, () => paintHead(p.eyes ?? "open", p.mouth ?? "smile")), headAt[0] - HEAD_MID + cut, headAt[1] - 10),
+    at(plain("pin", () => pin), headAt[0] + 5 - cut, headAt[1] - 9),
     arm("armL", SHOULDER_L, [p.armL[0], handL]),
     ...pad(1),
     arm("armR", SHOULDER_R, p.armR),
