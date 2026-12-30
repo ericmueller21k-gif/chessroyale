@@ -19,13 +19,15 @@ Etchings show where people see them: once a game in the 1 v 1, on a tap, on prof
 **Checks changed (old → new); none guards a rule in `eric.md`**
 - core pops: a second capture pops again → pops once a game, then only at round numbers.
 - server: only the crate's etching is sent → the crate's in `etchings`, forged in `forged`; the test ladder strips both. New: a full load stays under 3 KB.
-- e2e, an etching's name: "In game" under it → no "In game" anywhere.
-- e2e, 1 v 1: every capture pops → once each, then 100 in gold; a tap closing the card does nothing else → it still counts on the board, and a move closes the card too. Focus mode switched on in the middle of a game hides the pops → it changes nothing until the next game, as #1906 has it. New at its end: a win too short for XP shows the etching line.
+- e2e, an etching's name: "In game" under it → no "In game" anywhere. The crate's reveal card (`crate-banner.spec.ts`): "In game" beside the longest name at every key size → that check is gone with the label; every name is still checked whole.
+- From #1938, closed in favor of this one: the held bonus crate's test runs at 320 x 568 → 360 x 640, the smallest real size. Its "+2" check is in the 1 v 1 test here.
+- e2e, 1 v 1: every capture pops → once each, then 100 in gold; a tap closing the card does nothing else → it still counts on the board, and a move closes the card too. Focus mode switched on in the middle of a game hides the pops → it changes nothing until the next game, as #1906 has it. Its end: a game of 8 more moves with counts raised by a stand-in answer, then Back → a win too short for XP, the server's own "+2", then Back. Back on the pawn's card: passed even with no back step, since the page reloaded into the game → the page must stay. The Focus mode game checks the same after the card is switched between the two players.
 - e2e, Focus mode's "nothing extra on screen" list: looked for `.ss-pop`, which is the end page's window → the pop itself and the card.
 - New e2e: a whole game in Focus mode, the full card at 360 x 640 (at least 11 px), a pop never over a word, the round-number end line, the profile. New: the card switched between players, and taps on it and beside it with a piece picked up or a premove waiting.
+- New e2e: a pop up before its Russian letters are in is measured again as they land. They are wider (142 px, then 177) and covered the end of the rank by 29 px.
 - New unit tests: what one game added, by its code and only to its player; the end line shows that alone. Permissions table: `/api/scoresheets` → with its `?game=`.
 
-**Lane:** full (`full-e2e`); reviewed twice, no blockers. Ran here with main (f9a924c1d) merged in: every typecheck, every unit test, the scoresheets and Focus mode e2e on phone and computer (19 of 19), and `@perf`: the pops hold 16.7 ms at the 95th percentile. One `@perf` test fails, "Chandy on a slow phone", at the same line on plain main too. Stills: `stills/etchings-in-game` at 03e2ae23a.
+**Lane:** full (`full-e2e`); reviewed twice, no blockers. Ran here with main (97fc64373) merged in: every typecheck, every unit test (726 files), and the scoresheets, crate banner, Focus mode and shop languages e2e on phone and computer (65 of 65). Looked at by eye in every key size, and in German at 360 x 640. `@perf` for the pops, 5 runs with the Russian fix and 5 without: 16.8 ms at the 95th percentile and a longest frame of 83 to 133 ms both ways. Stills: `stills/etchings-in-game` at 03e2ae23a, taken before the blacksmith's new words.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 

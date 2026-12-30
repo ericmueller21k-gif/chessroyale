@@ -20,3 +20,5 @@
 
 - (Dec 30) 50 v 50 party in line: friends get no sign for the first 20 s that the leader is away (in the party the seat greys at once).
 - (Dec 30) `e2e/crate-banner.spec.ts:219` (the bonus strip's flash) still uses widths 320 and 1280; nearest real sizes 360 and 1366.
+
+- 1 v 1 search: the hopping pawn's crown or medal crosses the "1 v 1" title for a moment at 1920 wide and at 360 x 640 (found by the Inventory helper, Dec 30).
