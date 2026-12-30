@@ -156,7 +156,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     home). A little town scene fills it, playing its idle loop, with **CHESS TOWN** over it in big white letters with a dark outline
     (a bit above the middle, so the lower half of the picture shows) and the gold ring over the picture. **Two pictures, picked at random
     as the page loads, 50/50** (`pickTownPicture` in `home-art/town.ts`; `?town=A` or `?town=B` in the address forces one, for stills
-    and tests: anyone's address, not a gated test switch): **A**, the skyline (the tower, the houses, the trees), and **B**, the square
+    and tests: a drawing switch, ops.md): **A**, the skyline (the tower, the houses, the trees), and **B**, the square
     (the shops, the table with its two pawns, the lamps, a bird). **Three skies by the device's clock** (Nov 1,
     [docs/decisions/2026-11-01-chess-town-skies.md](../decisions/2026-11-01-chess-town-skies.md); `skyAt` and `pickSky` in `home-art/town.ts`,
     the hours in `TOWN_SKY_HOURS`; `?sky=day|dusk|night` forces one, `?night=1` is night): **day** 06:00 to 17:00 (a light-blue sky, the town in

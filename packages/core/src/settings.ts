@@ -6524,6 +6524,12 @@ export const PLAYER_AGE = {
 export const ADMIN = {
   sessionHours: 12,
   toolsShown: true as boolean,
+  /**
+   * The cookie that tells the server a device's choice, on its requests and its games' sockets alike: "0" as a player, "1" with the tools;
+   * none, `toolsShown`. Only a device that has made the choice has it (app admin-view.ts), and it only ever takes an admin's extras away
+   * (server admin.ts playsAsAdmin).
+   */
+  viewCookie: "hc_tools",
 } as const;
 
 /**

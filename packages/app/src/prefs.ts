@@ -1,5 +1,6 @@
 import { BOARD_SKINS, CRATE_BOARDS, DEFAULT_PAWN_COLOR, RANDOM_BOARD, SQUADS_LOBBY, boardVars, pawnColorOf, randomBoard, type BoardPicks, type BoardSide, type PawnColor } from "@chessroyale/core";
 import { testSwitchesAllowed } from "./test-switches.ts";
+import { drawingSearch } from "./drawing-switches.ts";
 
 /** Small per-device preferences. */
 
@@ -11,7 +12,7 @@ const listeners = new Set<() => void>();
  * piece moves (off). Wherever picks show: Crowd, raids, Classic's and Squads' reveals.
  */
 export function crowdAnimations(): boolean {
-  const q = new URLSearchParams(location.search).get("anim");
+  const q = new URLSearchParams(drawingSearch()).get("anim");
   if (q !== null) return q !== "0";
   try {
     return localStorage.getItem(ANIM_KEY) !== "0";
@@ -67,7 +68,7 @@ const TRAIL_KEY = "brc.crowdTrail";
  * in place.
  */
 export function crowdTrail(): boolean {
-  const q = new URLSearchParams(location.search).get("trail");
+  const q = new URLSearchParams(drawingSearch()).get("trail");
   if (q !== null) return q !== "0";
   try {
     return localStorage.getItem(TRAIL_KEY) !== "0";

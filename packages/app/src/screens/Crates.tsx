@@ -126,6 +126,7 @@ import { bossCratesShown, readShowUnowned, saveShowUnowned } from "../boss-crate
 import { BoostCrateDialog, BoostCrateRow } from "../components/BoostCrate.tsx";
 import { CoinBoostCrateArt, CrateBonusArt } from "../components/BoostArt.tsx";
 import { Glyph } from "../components/Glyph.tsx";
+import { drawingSearch } from "../drawing-switches.ts";
 import { EtchPlate, EtchRow, SheetMark, tierName } from "../scoresheets/etchings.tsx";
 
 /** The champions' drawings, off the first load (Dec 24): the locker's Champions tab, its list and its window, loaded as the tab opens. */
@@ -245,7 +246,7 @@ const crateSwitchesHere = () => import.meta.env.DEV || !!account().config?.testS
  * always). As the page opened (the town's own steps can drop the query later); only where the crate switches apply.
  */
 const TEASE_ASKED = (() => {
-  const t = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("tease");
+  const t = new URLSearchParams(drawingSearch()).get("tease");
   return TEASES.find((x) => x === t);
 })();
 
@@ -254,7 +255,7 @@ const TEASE_ASKED = (() => {
  * `CRATES_TAB.background` (Eric, Dec 6). `?cratesbg=blue|purple` in the address shows one anyway. As the page opened.
  */
 const CRATES_BG = (() => {
-  const b = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("cratesbg");
+  const b = new URLSearchParams(drawingSearch()).get("cratesbg");
   return b === "blue" || b === "purple" ? b : SHOP_COLORS ? CRATES_TAB.background : "plain";
 })();
 

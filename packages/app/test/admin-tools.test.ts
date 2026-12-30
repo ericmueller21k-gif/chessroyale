@@ -49,14 +49,71 @@ async function load(admin: boolean, kept?: string) {
   const reload = vi.fn();
   vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) });
   vi.stubGlobal("location", { search: "?debug", pathname: "/", href: "http://x/", reload });
+  const cookies: string[] = [];
+  vi.stubGlobal("document", { set cookie(v: string) { cookies.push(v); } });
   vi.stubGlobal("fetch", async (url: string) => new Response(JSON.stringify(String(url).includes("/api/auth/config") ? { accounts: true, google: false, email: false } : profile(admin)), { headers: { "content-type": "application/json" } }));
   const account = await import("../src/account.ts");
   const tools = await import("../src/admin-tools.ts");
   const view = await import("../src/admin-view.ts");
   const switches = await import("../src/test-switches.ts");
   await account.loadAccount();
-  return { account, tools, view, switches, store, reload };
+  return { account, tools, view, switches, store, reload, cookies };
 }
+
+describe("the drawing switches (drawing-switches.ts)", () => {
+  beforeEach(() => void vi.stubEnv("DEV", false));
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+  /** What a page at this host reads of its address, as it opens: with this kept on the device, the tools' choice and the last account's word. */
+  async function page(hostname: string, kept: Record<string, string> = {}, search = "?sky=night&report") {
+    vi.resetModules();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => kept[k] ?? null });
+    vi.stubGlobal("location", { hostname, search });
+    return (await import("../src/drawing-switches.ts")).drawingSearch();
+  }
+  const on = "?sky=night&report";
+
+  it("count nowhere in a player's address, and on a test server's, the preview's and an admin's device", async () => {
+    expect(await page("hunchess.com")).toBe("");
+    expect(await page("hunchess.com", { "hunchess.test.drawing": "1" })).toBe(on);
+    expect(await page("localhost")).toBe(on);
+    expect(await page("chessroyale-preview.eric.workers.dev")).toBe(on);
+  });
+  it("never where the last account couldn't use the test switches, on a test server too", async () => {
+    for (const host of ["hunchess.com", "localhost"]) expect(await page(host, { "hunchess.test.drawing": "0" }), host).toBe("");
+  });
+  it("`?fps` and `?crowd` are anyone's until the opening (Eric, Oct 30), and nothing beside them", async () => {
+    for (const kept of [{}, { "hunchess.test.drawing": "0" }]) {
+      const q = new URLSearchParams(await page("hunchess.com", kept as Record<string, string>, "?fps&sky=night&crowd=12&crowdRides=3"));
+      expect([...q]).toEqual([["fps", ""], ["crowd", "12"]]);
+    }
+  });
+  it("the device keeps whether its account can use the test switches: an admin's yes, a player's no, an admin's as a player no, by choice or by the setting", async () => {
+    const kept = async (admin: boolean, choice?: string) => (await load(admin, choice)).store.get("hunchess.test.drawing");
+    expect([await kept(true), await kept(true, "1"), await kept(true, "0"), await kept(false), await kept(false, "1")]).toEqual(["1", "1", "0", "0", "0"]);
+    const { tools, store } = await load(true);
+    tools.showAdminTools(false);
+    expect(store.get("hunchess.test.drawing")).toBe("0");
+    tools.showAdminTools(true);
+    expect(store.get("hunchess.test.drawing")).toBe("1");
+    // (The public opening's setting, with no choice made on the device.)
+    try {
+      vi.doMock("@chessroyale/core", async (real) => ({ ...(await real<typeof import("@chessroyale/core")>()), ADMIN: { ...ADMIN, toolsShown: false } }));
+      expect([await kept(true), await kept(true, "1")]).toEqual(["0", "1"]);
+    } finally {
+      vi.doUnmock("@chessroyale/core");
+    }
+  });
+  it("no file reads one straight from the address", () => {
+    const names = "fps|report|crowd|crowdRides|snow|snowcap|sky|night|engine|look|back|opaque|msaa|dpr|lighthalf|ground|town|anim|trail|tease|cratesbg";
+    const straight = new RegExp(`location\\??\\.search[^\\n,]*\\.(?:get|has)\\("(?:${names})"\\)`);
+    expect(straight.test('new URLSearchParams(location.search).get("sky")')).toBe(true);
+    const files = (readdirSync(SRC, { recursive: true }) as string[]).map((f) => f.replaceAll("\\", "/")).filter((f) => /\.tsx?$/.test(f));
+    expect(files.filter((f) => straight.test(readFileSync(SRC + f, "utf8")))).toEqual([]);
+  });
+});
 
 describe("See the game as a player", () => {
   beforeEach(() => void vi.stubEnv("DEV", false));
@@ -93,6 +150,19 @@ describe("See the game as a player", () => {
     expect((await load(true, "1")).tools.adminTools()).toBe(true);
   });
 
+  it("the server is told the choice, in a cookie, and only by a device that made one", async () => {
+    expect((await load(true)).cookies).toEqual([]);
+    expect((await load(false)).cookies).toEqual([]);
+    const { tools, cookies } = await load(true, "0");
+    expect(cookies).toHaveLength(1);
+    expect(cookies[0]).toMatch(new RegExp(`^${ADMIN.viewCookie}=0; Path=/; SameSite=Lax; Max-Age=34560000$`));
+    tools.showAdminTools(true);
+    expect(cookies[1]).toMatch(new RegExp(`^${ADMIN.viewCookie}=1; `));
+    vi.stubGlobal("location", { protocol: "https:", reload: () => {} });
+    tools.showAdminTools(false);
+    expect(cookies[2]).toMatch(/=0; .*; Secure$/);
+  });
+
   it("a player is one whatever the device keeps", async () => {
     for (const kept of [undefined, "0", "1"]) {
       const { tools, switches } = await load(false, kept);
@@ -123,7 +193,9 @@ describe("See the game as a player", () => {
 
   it("the admin's copies, and what isn't open to players yet, are gone; what the account owns stays", async () => {
     const { view } = await load(true);
-    const p = view.playerView(profile(true));
+    const p = view.playerView({ ...profile(true), testLadder: true });
+    // (Kept for the one line that says ranked games are against the test bot: Settings.)
+    expect([p.admin, p.testLadder]).toEqual([undefined, true]);
     expect(p.shop!.owned).toEqual(["king-holy", "king-green"]);
     expect(p.shop!.equipped).toEqual({ king: "king-holy" });
     expect(p.shop!.board).toBeNull();
