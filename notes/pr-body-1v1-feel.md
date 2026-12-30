@@ -13,18 +13,21 @@ Eric (Dec 30): "I want this mode to feel fucking flawless."
 8. The king pressed onto its own rook castles in every normal game, premoved too, wherever the ordinary castling is legal.
 9. A finger resting beside the board stops no tap. A computer's end page shows your own final time. No "Your move" after a stalemate.
 10. A king in check glows red, on every mode's board (Eric: yes). In a 1 v 1, a move that gives check has its own sound in place of its knock.
+11. Focus mode (#1906) has all of this too, with nothing more on its screen.
 
 **New text** (six languages): "Game found!", "Draw by stalemate", "Draw by repetition", "Draw by 50-move rule", "Draw, no mate possible", "Draw agreed". Each was measured whole on one line in all 8 key sizes.
 
 **Checks changed:** no assertion was edited or removed, and no guard test.
+- Focus mode's rule for sounds, old → new: "only moves, captures and castling" → those plus a check, your low clock, and a draw offered or made. Its real-game check still passes as written.
+- `focus-mode.spec.ts`: its `move()` helper is split in two (the taps, and the wait for the move); it does the same.
 - `duel.test.ts`, the silent socket: its made-up server now answers the move. It never did, and that silence now reconnects.
 - `duel-drops.test.ts`: its fixed 40 ms lag became a variable with the same value by default.
 
-**Tests:** typecheck and the app's unit tests pass (5,333, in two halves on a loaded machine: one unrelated test, the crumple's fallback, timed out there and passes alone). New browser checks are in `board-tools`, `castling` and `finisher-1v1`; the ones for items 1, 2, 3, 7, 8 and 9 (the finger) fail on the old code. The new link tests fail without the change. Run here, phone and desktop: `castling`, `board-tools`, the checkmate and stalemate finishers, the dropped socket and the reload in `ranked-1v1`: all pass. The rest is CI's, the glow's effect on the other modes' specs included.
+**Tests:** typecheck (every package) and the app's 5,377 unit tests pass on the merge with main. New browser checks are in `board-tools`, `castling`, `finisher-1v1` and `focus-mode`; the ones for items 1, 2, 3, 7, 8 and 9 (the finger) fail on the old code. The new link tests fail without the change. Run here, phone and desktop: all of `focus-mode` on this branch, and all of `board-tools`, `castling`, `finisher-1v1` and `ranked-1v1` on `claude/1v1-feel-2`, which holds this branch: all of those pass. The rest is CI's, the glow's effect on the other modes' specs included.
 
-**Not done:** the link's review is in and its findings are fixed; the reviewer still has to read the difference. Nobody has listened to the sounds in a real game on a phone. Eric may still change the gap between the check sound's ticks (125 ms now; 105 and 145 are on the stills branch). `claude/1v1-clocks` (#1904) and `claude/focus-mode` (#1906) land first, then main is merged in here.
+**Not done:** nobody has listened to the sounds in a real game on a phone. The frame-budget (`@perf`) specs were not run. Eric may still change the gap between the check sound's ticks (125 ms now; 105 and 145 are on the stills branch). `main` is merged in with #1904 and #1906; wake-fresh lands first, then one last merge.
 
-**Lane:** targeted, plus one review pass of the link. Stills and sounds: `stills/1v1-feel`, 706045392.
+**Lane:** targeted, plus one review pass of the link and its delta, both answered. Stills and sounds: `stills/1v1-feel`, 6d0999e51.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 https://claude.ai/code/session_01JuCWRvayg1kLGEcxgu4Fwx
