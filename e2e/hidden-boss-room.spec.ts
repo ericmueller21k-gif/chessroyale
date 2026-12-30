@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { devices, expect, type Page } from "@playwright/test";
 import { HIDDEN_ROOM, HIDDEN_ROOM_LINES, SERVER_LINES } from "@chessroyale/core";
 import { legalMoves } from "@chessroyale/chess";
-import { asServerAdmin, asSignedIn, localSql, submitMove, tapInTown, test } from "./helpers.ts";
+import { backStays, historyGo, asServerAdmin, asSignedIn, localSql, submitMove, tapInTown, test } from "./helpers.ts";
 import { SILLY, sillyFits } from "./silly-fit.ts";
 import { HIDDEN_FIGHT_KEY } from "../packages/app/src/town/hidden-fight.ts";
 import { KING_VS_RECLUSE } from "../packages/app/src/characters/recluse-lines.ts";
@@ -203,6 +203,12 @@ test("his room (Eric, Nov 12 and 13): Challenge is 1 of 4; leaving asks; an admi
   await still(page, "summoning");
   await expect.poll(async () => (await hook(page))?.summonT ?? 0, { timeout: 5000 }).toBeGreaterThan(1500);
   await expect(page).toHaveURL(/\/lobby\/[A-Z2-9]{5}/, { timeout: 30_000 });
+  // (Back does nothing while his fight loads, nor in it. Dec 30.)
+  const fightAt = new URL(page.url()).pathname;
+  for (let i = 0; i < 2; i++) {
+    await historyGo(page, -1);
+    expect(new URL(page.url()).pathname).toBe(fightAt);
+  }
   // The fight: against him, a party of four (you and the three bots), the team's turn.
   const phase = () => page.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
   await expect.poll(phase, { message: "the team's first turn", timeout: 120_000 }).toBe("play");
@@ -212,6 +218,7 @@ test("his room (Eric, Nov 12 and 13): Challenge is 1 of 4; leaving asks; an admi
   });
   // (His first form, Nov 13: the child, his level known.)
   expect(fight).toEqual({ boss: HIDDEN_ROOM.boss, seats: 4, hidden: true, form: "child" });
+  await backStays(page);
   expect(typeof (await page.evaluate(() => (window as any).match.boss.level))).toBe("number");
   await expect(page.locator(".boss-char").first()).toHaveClass(/ch-recluse-growing/);
   await page.waitForTimeout(1500);

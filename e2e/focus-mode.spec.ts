@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import sharp from "sharp";
 import { expect, type Browser, type Page } from "@playwright/test";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
-import { BOARD_SEL, chatTyper, expectSameBoxes, named, test, watchFor } from "./helpers.ts";
+import { BOARD_SEL, chatTyper, expectSameBoxes, historyGo, named, test, watchFor } from "./helpers.ts";
 
 /**
  * Focus mode (Eric, Dec 30; docs/areas/ranked.md): its switch on the 1 v 1's search and in Settings, one and the same; and a real game
@@ -400,6 +400,12 @@ test("Focus mode's screen: nothing moves from the start to a move, a capture, a 
   await same("the flag's menu open");
   await a.keyboard.press("Escape");
   await expect(a.locator(".dm-menu")).toHaveCount(0);
+  // Back closes it too, and the game stays.
+  await flag.click();
+  await expect(item("Leave")).toBeEnabled();
+  await historyGo(a, -1);
+  await expect(a.locator(".dm-menu")).toHaveCount(0);
+  await expect(flag).toBeVisible();
 
   const white = (await snapOf(a))!.you === "w" ? a : b;
   const black = white === a ? b : a;

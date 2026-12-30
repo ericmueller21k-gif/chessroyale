@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { BackStep } from "../back-steps.ts";
 import { SIGN_IN, TRADES } from "@chessroyale/core";
 import { t, told } from "../i18n/index.ts";
 import { useKeyboardRoom } from "../keyboard-room.ts";
@@ -71,6 +72,7 @@ function Card({ first, was, has }: { first: string; was: boolean; has: boolean }
   const stopped = stuck && forCode.said;
   return (
     <div class="fd-sheet-scrim su-scrim" onClick={(e) => e.target === e.currentTarget && close()}>
+      <BackStep onClose={close} />
       <form
         ref={box}
         class="fd-sheet su-card confirm-email"

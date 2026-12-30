@@ -1,7 +1,7 @@
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { expect, type Browser, type Page } from "@playwright/test";
 import { FORGE_CRATE_ID, FORGE_LINES, QUESTS, TRACKERS, TRADE_LINES, XP_NONE_LINES, etchingDef, slotsUsed, centsForCoins, priceMoved } from "@chessroyale/core";
-import { BOARD_SEL, asServerAdmin, bossAloneFromHome, giveItems, localSql, named, oneXpDay, pageAccountId, setCoins, submitMove, tapInTown, test, watchFor } from "./helpers.ts";
+import { BOARD_SEL, asServerAdmin, bossAloneFromHome, giveItems, historyGo, localSql, named, oneXpDay, pageAccountId, setCoins, submitMove, tapInTown, test, watchFor } from "./helpers.ts";
 import { demoProfile, routeProfile } from "./public-profile-data.ts";
 
 /**
@@ -162,7 +162,7 @@ test("the blacksmith (Dec 17, Dec 30): greyed with why when nothing can be etche
   await layer.getByTestId("forge-replace-go").click();
   await expect(layer.getByRole("button", { name: "▶ Back" })).toBeDisabled();
   await page.keyboard.press("Escape");
-  await page.goBack();
+  await historyGo(page, -1);
   await expect(layer).toHaveAttribute("data-step", "replace");
   answer();
   await expect(reveal).toBeVisible({ timeout: 10_000 });
@@ -293,7 +293,7 @@ test("the picker (Dec 30): an etch under way keeps its item and its reveal; many
   expect(await page.evaluate(() => [scrollX, scrollY])).toEqual([0, 0]);
 
   // The back gesture is Later: his window is still there under it, and nothing asks to leave the town.
-  await page.goBack();
+  await historyGo(page, -1);
   await expect(layer).toHaveCount(0);
   await expect(card).toBeVisible();
   await expect(page.getByRole("alertdialog", { name: "Leave Chess Town?" })).toHaveCount(0);
@@ -309,7 +309,7 @@ test("the picker (Dec 30): an etch under way keeps its item and its reveal; many
   await page.mouse.click(other.x + other.width / 2, other.y + other.height / 2);
   await expect(layer.getByRole("button", { name: "▶ Later" })).toBeDisabled();
   await page.keyboard.press("Escape");
-  await page.goBack();
+  await historyGo(page, -1);
   await expect(layer).toHaveAttribute("data-step", "pick");
   answer();
   const reveal = page.getByTestId("forge-reveal");
@@ -317,14 +317,14 @@ test("the picker (Dec 30): an etch under way keeps its item and its reveal; many
   await expect(reveal.locator(".fg-reveal-item")).toHaveText(/Fire & Ice Crown/);
   await reveal.getByTestId("forge-wear").click();
   await expect.poll(() => localSql<{ item_id: string }>(page, `SELECT item_id FROM equipped_items WHERE user_id = '${me}' AND slot = 'head'`)).toEqual([{ item_id: crown }]);
-  await page.goBack();
+  await historyGo(page, -1);
   await expect(layer).toHaveCount(0);
   await expect(page.getByRole("alertdialog", { name: "Leave Chess Town?" })).toHaveCount(0);
   // Then his window, as every window (Dec 30); with nothing open, Back asks to leave the town.
-  await page.goBack();
+  await historyGo(page, -1);
   await expect(card).toHaveCount(0);
   await expect(page.getByRole("alertdialog", { name: "Leave Chess Town?" })).toHaveCount(0);
-  await page.goBack();
+  await historyGo(page, -1);
   await expect(page.getByRole("alertdialog", { name: "Leave Chess Town?" })).toBeVisible();
 });
 
@@ -350,12 +350,12 @@ test("the first etching (Dec 30): \"Quest complete!\" opens the crate on home, i
   // (Back: nothing while its item is on the way, then what OK does, never the page before home.)
   await done.getByRole("button", { name: "▶ Open the crate" }).click();
   await expect.poll(() => asked).toBe(2);
-  await page.goBack();
+  await historyGo(page, -1);
   await page.waitForTimeout(300);
   await expect(open).toBeVisible();
   answer();
   await expect(open.getByRole("button", { name: "▶ OK" })).toBeVisible({ timeout: 20_000 });
-  await page.goBack();
+  await historyGo(page, -1);
   await expect(open).toHaveCount(0);
   await expect(done).toBeVisible();
   await done.getByRole("button", { name: "▶ Open the crate" }).click();
@@ -438,13 +438,6 @@ test("an etching's name is whole (Dec 24) in the end page's window and on an ite
       }
     }
 });
-
-/** Back, on the page it was on: with no step of the card's own it loads the page before, and the game is found again there with no card. */
-async function backHere(page: Page) {
-  await page.evaluate(() => void ((window as unknown as { __here?: boolean }).__here = true));
-  await page.goBack();
-  expect(await page.evaluate(() => (window as unknown as { __here?: boolean }).__here), "Back left the page").toBe(true);
-}
 
 test("a 1 v 1 (part 3, Dec 17; Dec 30): each etching, forged too, pops once by its player's clock for both players, then only as it passes a round number; a tap on their pawn shows every etching, and a tap on the board or a move closes it", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
@@ -530,8 +523,20 @@ test("a 1 v 1 (part 3, Dec 17; Dec 30): each etching, forged too, pops once by i
   // Back closes it too, and the game stays (Dec 30).
   await pawn.click();
   await expect(card).toBeVisible();
-  await backHere(bo);
+  await historyGo(bo, -1);
   await expect(card).toHaveCount(0);
+  await expect(bo.locator(`.board-area ${BOARD_SEL.squares}`)).toBeVisible();
+  // Her profile from her name, over the game, and her etchings on it: Back closes one at a time, and the game is there under them.
+  await annStrip(bo).locator(".dv-name").click();
+  const herHat = bo.locator(".pp-tile").filter({ has: bo.getByTestId("etch-mark") });
+  await herHat.click({ timeout: 20_000 });
+  const herEtchings = bo.getByRole("dialog", { name: "Equipped cosmetics" });
+  await expect(herEtchings.getByTestId("etch-row")).toHaveCount(2);
+  await historyGo(bo, -1);
+  await expect(herEtchings).toHaveCount(0);
+  await expect(herHat).toBeVisible();
+  await historyGo(bo, -1);
+  await expect(herHat).toHaveCount(0);
   await expect(bo.locator(`.board-area ${BOARD_SEL.squares}`)).toBeVisible();
   // (Bo wears none: his pawn is a picture, as before.)
   await expect(bo.locator(".dv-strip.dv-you").getByTestId("etch-pawn")).toHaveCount(0);
@@ -545,7 +550,7 @@ test("a 1 v 1 (part 3, Dec 17; Dec 30): each etching, forged too, pops once by i
   // Its window has each count with what the server recorded for this game; Back closes the window, and the page stays (Dec 30).
   await ann.getByTestId("scoresheets-line").click();
   await expect(ann.getByTestId("scoresheets-popup").getByTestId("etch-row")).toHaveText([/Pieces taken\s*100\s*\+2$/, annWhite ? /Pawns taken\s*8\s*\+1$/ : /Pawns taken\s*9\s*\+2$/]);
-  await backHere(ann);
+  await historyGo(ann, -1);
   await expect(ann.getByTestId("scoresheets-popup")).toHaveCount(0);
   await expect(ann.getByTestId("scoresheets-line")).toBeVisible();
 
@@ -603,7 +608,7 @@ test("a game in Focus mode (Dec 30): no pop, no sound of one and no card on its 
   await expect(bo.getByTestId("etch-tap")).toContainText("Wins");
   await bo.locator(".dv-strip.dv-them").getByTestId("etch-pawn").click();
   await expect(bo.getByTestId("etch-tap")).toContainText("Pieces taken");
-  await backHere(bo);
+  await historyGo(bo, -1);
   await expect(bo.getByTestId("etch-tap")).toHaveCount(0);
   await expect(bo.locator(".dv-strip.dv-them").getByTestId("etch-pawn")).toBeVisible();
   expect(await bo.evaluate(() => !!(history.state as { pageLayer?: boolean } | null)?.pageLayer), "a back step left behind").toBe(false);
@@ -840,4 +845,10 @@ test("a profile (Dec 30): a worn item with etchings has the Inventory's mark, an
   await expect(sheet.getByTestId("etch-row")).toHaveText([/Rooks taken\s*1,235$/, /Pawns taken with a knight\s*412$/]);
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
+  // Back closes it too, and the profile stays.
+  await tiles.filter({ has: page.getByTestId("etch-mark") }).click();
+  await expect(sheet).toBeVisible();
+  await historyGo(page, -1);
+  await expect(sheet).toHaveCount(0);
+  await expect(tiles).toHaveCount(3);
 });

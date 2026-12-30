@@ -1,6 +1,7 @@
 import { restLine } from "../rest-words.ts";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { BackStep } from "../back-steps.ts";
 import {
   TRADES,
   frameClass,
@@ -320,6 +321,7 @@ function FinalSheet(p: TradePageProps & { gift: boolean; received: boolean }) {
   const status = done ? "" : trade.confirmed.me ? (trade.confirmed.them ? "" : t("trades.waiting", { name })) : trade.confirmed.them ? t("trades.hasConfirmed", { name }) : "";
   return (
     <div class="fd-sheet-scrim trade-final-scrim">
+      <BackStep onClose={() => (done ? p.onBack() : p.onFinalBack ? p.onFinalBack() : p.onReady(false))} />
       <div class="fd-sheet trade-final" role="dialog" aria-modal="true" aria-labelledby="trade-final-title">
         <div class="fd-sheet-head">
           <h2 id="trade-final-title">{title}</h2>

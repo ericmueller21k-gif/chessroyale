@@ -10,8 +10,10 @@ import { holdTutorials } from "./tutorial/open.ts";
 const STEP = "pageLayer";
 /** Pops of our own step to let pass (a close by Back or Escape, or the layer going with its screen, goes back itself). */
 let skip = 0;
-/** What's open with a step of its own, the one on top last: its close, for the back gesture, and whether it's an inner view (`useInnerStep`). */
-const open: { close: () => void; inner: boolean }[] = [];
+/**
+ * What's open with a step of its own, the one on top last: its close, for the back gesture, whether it's an inner view (`useInnerStep`), and
+ * `take` while its step waits for another's to land. */
+const open: { close: () => void; inner: boolean; take?: () => void }[] = [];
 
 /**
  * A screen's top Back (`BackButton`), first thing (Eric, Dec 21: "This back button should always go one screen back"): an inner view
@@ -33,6 +35,8 @@ export function layerTakesPop(): boolean {
     skip--;
     carried?.();
     carried = null;
+    // (Windows opened meanwhile take their steps now.)
+    if (!skip) for (const w of open) w.take?.();
     return true;
   }
   if (held) {
@@ -58,9 +62,18 @@ export function useBackStep(onClose: () => void, isInner = false) {
   closeRef.current = onClose;
   // (A layout effect, as every pop-up's: its step is there in the commit that shows it. LESSONS.md, Nov 11.)
   useLayoutEffect(() => {
-    history.pushState({ ...((history.state as object | null) ?? {}), [STEP]: true }, "", location.href);
-    const mine = { close: () => closeRef.current(), inner: isInner };
-    const steps = history.length;
+    let onPage = false;
+    let steps = 0;
+    const mine: (typeof open)[number] = { close: () => closeRef.current(), inner: isInner };
+    mine.take = () => {
+      mine.take = undefined;
+      onPage = !!(history.state as { front?: unknown } | null)?.front;
+      history.pushState({ ...((history.state as object | null) ?? {}), [STEP]: true }, "", location.href);
+      steps = history.length;
+    };
+    // (Another window's step still on its way back, a menu's as its Report opens: this one's waits for it to land. Pushed before, the browser
+    // took back both, and Back left the page. Dec 30.)
+    if (!skip) mine.take();
     open.push(mine);
     return () => {
       // (Closed by the back gesture: that took it off the list, and its step, already.)
@@ -68,6 +81,7 @@ export function useBackStep(onClose: () => void, isInner = false) {
       if (at < 0) return;
       // (Only its own: the ones over and under it, whichever closes first, keep theirs.)
       open.splice(at, 1);
+      if (mine.take) return;
       // (Closed by its Back, Escape or its screen moving on: its step goes too.)
       if (ours()) {
         skip++;
@@ -75,9 +89,9 @@ export function useBackStep(onClose: () => void, isInner = false) {
         return;
       }
       // (A game started from it, and wrote its own address over our step: the game moves to the step under it, or one Back would do
-      // nothing later. A page that took the step, front-steps.ts `syncStep`, keeps it.)
-      const [state, url] = [history.state as { front?: unknown } | null, location.href];
-      if (state?.front || history.length !== steps) return;
+      // nothing later. A page or a game that took the step over a page, front-steps.ts `syncStep` and `screenStep`, keeps it.)
+      const [state, url] = [history.state as { front?: unknown; under?: unknown } | null, location.href];
+      if (state?.front || (onPage && state?.under) || history.length !== steps) return;
       carried = () => history.replaceState(state, "", url);
       skip++;
       history.back();
@@ -117,24 +131,45 @@ export function BackStep({ onClose }: { onClose: () => void }) {
   return null;
 }
 
-/** The closes of what's open on top of Chess Town or the dungeon, the topmost last (`OnTop`). */
+/** A queue's own Back, while its screen is up (`useQueueBack`). */
+let queueOut: (() => (() => void) | null) | null = null;
+
+/** The back gesture in a queue is its screen's own Back (Dec 30). `go` null: greyed or not a queue, so nothing moves. */
+export function useQueueBack(go: (() => void) | null): void {
+  const ref = useRef(go);
+  ref.current = go;
+  useLayoutEffect(() => {
+    const mine = () => ref.current;
+    queueOut = mine;
+    return () => void (queueOut === mine && (queueOut = null));
+  }, []);
+}
+
+/** App.tsx's popstate, in a queue: takes its own Back. False: no queue, or its Back is greyed. */
+export function queueBack(): boolean {
+  const go = queueOut?.();
+  go?.();
+  return !!go;
+}
+
+/** The closes of what's open on top of Chess Town, the dungeon or a game, the topmost last (`OnTop`). */
 const onTop: (() => void)[] = [];
 
 /**
  * A question or a window over Chess Town or the dungeon, drawn inside it (nothing on screen): the back gesture is its Cancel or its Close,
  * and nothing under it moves (Dec 22). It has no history step of its own: the town's step is taken and put back (App.tsx's popstate).
- * No tutorial opens over it by itself.
+ * No tutorial opens over it by itself. `game`: a window over a game (the gear, the moves, the chat; Dec 30), which holds no tutorial.
  */
-export function OnTop({ close }: { close: () => void }) {
+export function OnTop({ close, game }: { close: () => void; game?: boolean }) {
   const ref = useRef(close);
   ref.current = close;
   useLayoutEffect(() => {
     const mine = () => ref.current();
     onTop.push(mine);
-    const release = holdTutorials();
+    const release = game ? undefined : holdTutorials();
     return () => {
       onTop.splice(onTop.indexOf(mine), 1);
-      release();
+      release?.();
     };
   }, []);
   return null;

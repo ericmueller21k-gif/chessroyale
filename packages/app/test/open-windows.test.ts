@@ -109,3 +109,21 @@ it("windows closed out of order leave nothing behind: the next Back is the page'
   expect(pop(layerTakesPop)).toBe(false);
   expect(closed).toEqual([]);
 });
+
+it("a window opened as another closes (a menu's Report) waits for its step to land, then takes one: Back closes it, and the page stays (Dec 30)", async () => {
+  const { useBackStep, layerTakesPop } = await import("../src/back-steps.ts");
+  const closed: string[] = [];
+  steps = [{ state: null }, { state: null }];
+  at = 1;
+  const menu = open("menu", useBackStep, closed);
+  menu();
+  open("report", useBackStep, closed);
+  // (Nothing pushed yet: the page's two entries and the menu's. A browser goes back from where it was asked, and took both.)
+  expect(steps.length).toBe(3);
+  settle(layerTakesPop);
+  expect(at).toBe(2);
+  expect(pop(layerTakesPop)).toBe(true);
+  settle(layerTakesPop);
+  expect([closed, at]).toEqual([["report"], 1]);
+  expect(pop(layerTakesPop)).toBe(false);
+});

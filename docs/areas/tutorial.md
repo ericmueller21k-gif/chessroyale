@@ -46,6 +46,7 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
   In the tower it opens only in the lobby, never on the walk up to a floor (`lobbyUp`, Town.tsx) or over a floor's question there. Known to be due as you walk in, it opens under the door's black (`tookIn`, `take-in.ts`), and the lobby shows as it ends. Every time the lobby shows, the door asks afresh, before anything goes by its last answer: you may have climbed since. Back or Go out, tapped even while it's still black, wins: the lobby shows, you go out, and the tutorial waits for your next visit (`goOut`). A part begun from the list counts as taken.
   It first hears whether a friend's invite is waiting, for `TUTORIAL.inviteWaitMs` at most.
   On a test server every account is new; e2e contexts start past it (`tutorialsTaken`).
+- **A part's own champion:** `lendChampion` (`champion-on.ts`) has one fight in a part whatever the player wears (Boss Battle's Turtle); the part gives him back as it closes.
 - **Your account's own boxes stay out of a part.** The real result screen leaves out a boss token's box while a tutorial is open (`Results.tsx`),
   and home's wait for it to close (the Welcome Crate's notice is home's alone). A new box that opens by itself on a screen a part shows does the same.
 - **The checklist** (`Checklist.tsx`) opens from home's card and the bottom of Settings. Guests have none. Its box "Don't show this on my home page"

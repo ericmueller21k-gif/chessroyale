@@ -30,13 +30,13 @@ and the tables keep `scoresheets` and `forge` (a forge: an etching bought or won
     strike the reveal: the tier big, the etching's row and what it counts, the item, Wear it and Done. A just-bought one's tier isn't said
     before that, but on the replace step. Later, Escape or the back gesture before the hammering keeps it in his window; while an etch is
     under way nothing closes it or changes the item, and what shows and is worn is always the item the server answers (a lost answer's too). Back closes his window too, after the
-    flow over it (`OnTop`); the end page's window, the 1 v 1's card and the Forge Crate's opening have a `BackStep`.
+    flow over it (`OnTop`); the end page's window and the 1 v 1's card are `OnTop` of their game; the Forge Crate's opening has a `BackStep`.
   - **His sounds** (`characters/walrus-sounds.ts`): each quieter than a piece's move; at his forge his idle taps fade with your distance.
   - **The item card's plate** (`scoresheets/etchings.tsx` `EtchPlate`: "ETCHINGS 3/3"): the Inventory's preview,
     each worn row on a profile (`PublicProfile.etchings`, by slot), and Check your trade (`oneTrade`'s `etchings`). An etching's name is
     whole (Dec 24): smaller down to 11 px, then on two rows (`useFitLines`), the row 22 px. **Tiles:** the mark
     (`SheetMark`) in the Inventory, at the picture's left so it covers no word or number (Dec 30), on a public profile's worn tiles (a tap there shows that item's etchings, Dec 30), and in trades, top right; a copy with etchings never stacks in the Inventory.
-  - **The end page** (`scoresheets/EndScoresheets.tsx`): one line at the quest box's foot when a worn copy counted this game, always one row: its best count
+  - **The end page** (`scoresheets/EndScoresheets.tsx`): one line at the quest box's foot, as wide as the box in every language, when a worn copy counted this game, always one row: its best count
     (core `bestCount`: "Captures with a rook 1,235 +2 ›") or the round number it reached; its popup lists each with its +N. From `GET /api/scoresheets?game=CODE` once the XP has come (a game that gave none too): what the server recorded for that game (`etchingsAdded`), never a kept count.
   - **Crate openings:** the reveal card shows an opening's etching; the odds panels have an "Etchings" row (`crateEtchingOddsLine()`).
   - **The Handbook** has "Etchings" once the switch is on; the internal handbook has the whole catalogue.
