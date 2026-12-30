@@ -5898,10 +5898,10 @@ export const SHOP = {
    */
   boards: { basic: 150, rank: 400 },
   /**
-   * A random champion in a random color (Dec 21; core champions.ts): its price in coins (Eric, Dec 22) and the champions in the roll, each
-   * as likely. A champion is sold only once he's listed, so one still for testers stays out. Empty: nothing is on sale and the button says so.
+   * A random champion in a random color (Dec 21; core champions.ts): its price in coins (Eric: 500 on Dec 22, 250 since Dec 30) and the
+   * champions in the roll, each as likely. A champion is sold only once he's listed, so one still for testers stays out. Empty: nothing is on sale and the button says so.
    */
-  champions: { price: 500, roll: READY_CHAMPIONS },
+  champions: { price: 250, roll: READY_CHAMPIONS },
 };
 
 /**

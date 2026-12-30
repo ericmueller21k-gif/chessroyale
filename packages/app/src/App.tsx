@@ -30,10 +30,10 @@ import { QueueLine, QueueScreen } from "./screens/Queue.tsx";
 import { PlayerProfileScreen } from "./screens/PlayerProfile.tsx";
 import { showBanNotice } from "./components/FairPlay.tsx";
 import { closeProfile, openProfile, profileBack, profileTarget, useProfileTarget, type ProfileTarget } from "./profile-nav.ts";
-import { appDrawn, onAutoChess, pageBack, screenStep, stepTaken, syncStep, viewId, viewOfAddress, viewOfStep, viewUnder, type FrontView } from "./front-steps.ts";
+import { appDrawn, gameStep, holdStep, onAutoChess, pageBack, screenStep, stepTaken, syncStep, takeStep, viewId, viewOfAddress, viewOfStep, viewUnder, type FrontView } from "./front-steps.ts";
 import { ShopScreen } from "./screens/Shop.tsx";
 import { PageLayer, layerTakesPop } from "./components/PageLayer.tsx";
-import { closeOnTop } from "./back-steps.ts";
+import { closeOnTop, OnTop, queueBack } from "./back-steps.ts";
 import { goToRoom } from "./town/spot.ts";
 import { closeSignUp, goSignUp, guestTap, openSignUp, setSignUpRoute } from "./signup-prompt.ts";
 import { useTrialOver } from "./trial.ts";
@@ -1218,7 +1218,7 @@ export function App() {
       return d;
     });
     setDuelQueue(null);
-    history.replaceState(null, "", `/1v1/${d.code}${location.search}`);
+    gameStep(`/1v1/${d.code}${location.search}`);
     d.connect();
   };
   /** Out of the 1 v 1 queue or game: home. */
@@ -1248,7 +1248,7 @@ export function App() {
   const duelBackToStage = () => {
     nav.home();
     setDuelAway(false);
-    history.replaceState(null, "", `/1v1${location.search}`);
+    gameStep(`/1v1${location.search}`);
   };
   /**
    * Another mode while a search goes on (any queue, browsing: search.ts): "Leave the 50 v 50 queue?" first (the only
@@ -1298,7 +1298,7 @@ export function App() {
     });
     setDuelQueue(q);
     setDuelAway(away);
-    if (!away) history.replaceState(null, "", `/1v1${location.search}`);
+    if (!away) gameStep(`/1v1${location.search}`);
     searchOnceDrawn(q);
   };
   /** "Play a bot (unranked)": out of the queue, into a game on this device against a bot near your hidden rating. */
@@ -1311,7 +1311,7 @@ export function App() {
       old?.dispose();
       return new BotDuel(rating);
     });
-    if (location.pathname !== "/") history.replaceState(null, "", `/${location.search}`);
+    gameStep(`/${location.search}`);
   };
   /** "Random boss fight" (the search stage, Dec 17): a solo boss battle against a random boss, the search still running (bossWaitRef). */
   const bossWhileWaiting = () => {
@@ -1520,9 +1520,15 @@ export function App() {
       : { page: "home" };
   /** This draw is the front door's (no match, game, queue's stage or town over it): a back step shows a page. Set as it draws. */
   const frontDoor = useRef(false);
+  /** A queue, a lobby or a game is on, or on its way back. Set below. */
+  const gameUp = useRef<() => boolean>(() => false);
   /** An online game's own address while it's on screen (null: none). */
   const gameAddress = useRef<string | null>(null);
+  /** A game's with no address of its own (alone, against a bot; a line, a party): where it began, for the same. */
+  const offlineAddress = useRef<string | null>(null);
   frontDoor.current = false;
+  /** A game that's over, its end page (or its error) up: its Home. `world`: that's back to the town, the tower or the maze. Set below. */
+  const gameOver = useRef<() => { go: () => void; world: boolean } | null>(() => null);
   /** Home itself is on screen, nothing started or on its way: a 1 v 1 whose account came late may still take you in. Set as it draws. */
   const homeIdle = useRef(false);
   homeIdle.current = false;
@@ -1585,8 +1591,11 @@ export function App() {
       old?.dispose();
       return new BotDuel(g.rating, { name: g.name, look: g.look, face: g.face });
     });
+    townGameStep(g.seat);
+  };
+  const townGameStep = (seat: string) => {
     const rest = searchWithoutSeat();
-    history.pushState({ townGame: g.seat }, "", `/town${rest ? `${rest}&` : "?"}at=${g.seat}`);
+    history.pushState({ townGame: seat }, "", `/town${rest ? `${rest}&` : "?"}at=${seat}`);
   };
   /**
    * A boss challenged in the town (one with an intro: town/shops/challenge.ts), its transition covering the screen: its
@@ -1686,28 +1695,32 @@ export function App() {
   backFromWatchRef.current = backFromWatch;
   useEffect(() => {
     const onPop = () => {
-      stepTaken();
+      const forward = stepTaken();
       // (A page layer's own step (PageLayer.tsx: the inventory, the town's pages on a computer): back closes it, and nothing under it moves.)
       // (In a game, only the address can have moved, a window's step taken too (one open as the game was found): the game's own goes back, or
       // a reload would open that page and leave you out of the game. Dec 24.)
-      const keepAddress = () => {
-        const at = gameAddress.current;
-        if (at && location.pathname !== at) history.replaceState(null, "", `${at}${location.search}`);
+      // (Its step gone: taken back, over the page it was opened from, so a second Back never leaves the site. Dec 30.)
+      const keepAddress = (taken = true) => {
+        if (gameUp.current()) gameStep(gameAddress.current ? `${gameAddress.current}${location.search}` : (offlineAddress.current ?? undefined), taken);
       };
-      if (layerTakesPop()) return frontDoor.current ? undefined : keepAddress();
+      if (layerTakesPop()) return frontDoor.current ? undefined : keepAddress(false);
       if (townSkip.current) return void (townSkip.current = false);
+      // (Forward onto a closed window's step, in Auto chess, a watched game, the town or the dungeon: never this screen's Back, so nothing
+      // moves. The front door's and a game's are below.)
+      const world = townLive.current.maze || townLive.current.show || townGame.current;
+      if (forward && !viewOfStep() && (autoLive.current || watchingRef.current || world)) return;
       // (Auto chess: Back from its first page is the page it was opened from, as its own Back is. In a game or a search nothing moves: its
       // step goes back, its address with it, so a reload still comes back to it. Dec 24, Dec 30.)
       const auto = autoLive.current;
       if (auto) {
-        if (!autoLeaving.current && (auto.on || auto.busy?.())) return screenStep(auto.at ?? "/autochess", viewOfStep() ?? { page: "home" });
+        if (!autoLeaving.current && (closeOnTop() || auto.on || auto.busy?.())) return screenStep(auto.at ?? "/autochess", viewOfStep() ?? { page: "home" });
         autoLeaving.current = false;
         setShowAutoChess(false);
         return showViewRef.current(viewOfStep() ?? viewOfAddress(location.pathname));
       }
       // (Watching a game from the town: back is Back to town.)
       if (watchingRef.current) {
-        backFromWatchRef.current();
+        if (!closeOnTop()) backFromWatchRef.current();
         return void history.pushState(TOWN_STEP, "", `/town${location.search}`);
       }
       // In the dungeon and the town the gesture's step goes back at once, so a second gesture never leaves the site (Dec 22). With a question
@@ -1717,7 +1730,7 @@ export function App() {
         history.pushState(TOWN_STEP, "", location.pathname === "/dungeon-tokens" ? location.href : "/dungeon-tokens");
         return closeOnTop() || askLeaveMaze(maze);
       }
-      if (dungeonReturn.current) mazeStepGone.current = true;
+      if (dungeonReturn.current && !forward) mazeStepGone.current = true;
       // The phone's or the browser's back in Chess Town (not at a table's game): Leave goes home (the front door).
       if (!townGame.current && townLive.current.show) {
         history.pushState(TOWN_STEP, "", location.pathname === "/town" ? location.href : `/town${location.search}`);
@@ -1725,14 +1738,30 @@ export function App() {
         return;
       }
       // (A table's game in the town: back to the table.)
-      if (townGame.current) return backToTownRef.current(true);
+      if (townGame.current) return closeOnTop() ? townGameStep(townGame.current) : backToTownRef.current(true);
       // (The town's or the dungeon's own step's leftover, since left some other way (the side menu, a game): its address goes, and at the front
       // door home shows.)
       const leftover = location.pathname === "/town" || location.pathname === "/dungeon-tokens";
       if (leftover) history.replaceState(null, "", "/");
       // At the front door (Dec 3): the step's page (front-steps.ts), or the one its address opens. In a match, a queue or a game, nothing
       // moves (as before: no page shows over a game).
-      if (!frontDoor.current) return keepAddress();
+      // (A window open over it closes: the gear, the moves. In a queue: its own Back. Dec 30.)
+      if (!frontDoor.current) {
+        // (Forward, onto a closed window's step: never this screen's Back.)
+        if (forward) return keepAddress(false);
+        if (closeOnTop()) return keepAddress();
+        if (queueBack()) return;
+        // (A game under way: Back never leaves it, however it was opened. Dec 30.)
+        const over = gameOver.current();
+        if (!over) return keepAddress();
+        // (Over: its Home, to the page it began from, whose step this is. From the town, the tower or the maze: back there, in a step of its own.)
+        const [state, url] = [history.state, location.href];
+        if (over.world) history.pushState(null, "", url);
+        over.go();
+        if (over.world) return;
+        history.replaceState(state, "", url);
+        return showViewRef.current(viewOfStep() ?? viewOfAddress(location.pathname));
+      }
       const step = leftover ? ({ page: "home" } as const) : viewOfStep();
       // (Auto chess's own step, with a page over it from the side menu: Auto chess again. Dec 30.)
       if (!step && onAutoChess()) {
@@ -1741,7 +1770,8 @@ export function App() {
       }
       // (A step of the page already on screen: what the town, a battle or a reload with a window open left behind. Back goes past it, or
       // the tap would do nothing. Dec 30.)
-      if (step && viewId(step) === viewId(frontViewRef.current())) return history.back();
+      // (And a game's step, the game over. Forward onto one: nothing moves.)
+      if (step ? viewId(step) === viewId(frontViewRef.current()) : viewUnder()) return forward ? takeStep(frontViewRef.current()) : history.back();
       showViewRef.current(step ?? viewOfAddress(location.pathname));
     };
     addEventListener("popstate", onPop);
@@ -1887,10 +1917,10 @@ export function App() {
     setAwaySquads(null);
     if (m) {
       use(m);
-      history.replaceState(null, "", `/lobby/${m.code}${location.search}`);
+      gameStep(`/lobby/${m.code}${location.search}`);
     } else if (c) {
       setSquads(c);
-      history.replaceState(null, "", `/squads/${c.code}${location.search}`);
+      gameStep(`/squads/${c.code}${location.search}`);
     }
   };
   /** Out of the queue you stepped out of (Cancel's Yes, the bar's Cancel, or another mode): the seat freed; the page stays. */
@@ -2049,7 +2079,7 @@ export function App() {
       old?.dispose();
       return c;
     });
-    history.replaceState(null, "", `/squads/${c.code}${location.search}`);
+    gameStep(`/squads/${c.code}${location.search}`);
     c.connect();
   };
   /** Out of a Squads lobby: its seat given up, unless it's gone already. */
@@ -2064,6 +2094,7 @@ export function App() {
     const r = await squadsQueue(
       (waitSeconds) => {
         setLoading(false);
+        if (viewOfStep()) gameStep();
         setInLine({ mode: "squads", waitSeconds });
       },
       () => run !== lineRun.current,
@@ -2129,6 +2160,7 @@ export function App() {
         inside(!!p.memberId || p.left);
       });
     }
+    if (viewOfStep()) gameStep();
     setCrowdParty((old) => {
       if (old && old.code !== p.code) old.leave();
       else old?.close();
@@ -2336,6 +2368,7 @@ export function App() {
     elimination.current = null;
     // (Asked for once: home after this match doesn't open the boss menu again.)
     setHomeIntent(null);
+    if (viewOfStep()) gameStep();
     setMatch(m);
     if (debugSwitch()) (window as unknown as { match: GameView }).match = m;
   };
@@ -2791,7 +2824,7 @@ export function App() {
     use(m);
     // Seated here: opening the app from scratch comes back to it (until you leave on purpose or it ends).
     setCurrentMatch(m.code);
-    history.replaceState(null, "", `/lobby/${m.code}${location.search}`);
+    gameStep(`/lobby/${m.code}${location.search}`);
     m.connect();
     return m;
   };
@@ -2831,6 +2864,16 @@ export function App() {
   const retriedFor = useRef<AnyMatch | null>(null);
   /** Servers busy: in line for a seat (the queue screen says so, with about how long). */
   const [inLine, setInLine] = useState<{ mode: "crowd" | "raid" | "squads"; waitSeconds: number } | null>(null);
+  const offline = !!(match || duel || inLine || crowdParty || twoBoards) && !gameAddress.current;
+  // (A queue, a lobby or a game is on, or on its way back: the step on top is its own, checked here after every drawing. front-steps.ts, `holdStep`.)
+  gameUp.current = () => offline || !!gameAddress.current || !!keptPage(comingBack());
+  useLayoutEffect(() => {
+    if (!frontDoor.current && gameUp.current()) holdStep();
+  });
+  useEffect(() => {
+    if (!offline) offlineAddress.current = null;
+    else if (!viewOfStep()) offlineAddress.current = location.pathname + location.search;
+  });
   const lineRun = useRef(0);
   const playNow = async (mode: "crowd" | "raid", type: Exclude<MatchmakingType, "solo"> = "default", retry = false, ticket?: string): Promise<boolean> => {
     playNowTries.current = retry ? playNowTries.current + 1 : 1;
@@ -2878,6 +2921,7 @@ export function App() {
         // A 429 while in line just means ask a little later.
         if ((body.busy && body.ticket) || (res.status === 429 && inLineNow(run))) {
           if (body.ticket) q.set("ticket", body.ticket);
+          if (viewOfStep()) gameStep();
           setInLine((cur) => ({ mode, waitSeconds: body.waitSeconds ?? cur?.waitSeconds ?? 30 }));
           setLoading(false);
           await new Promise((r) => setTimeout(r, Math.max(1000, body.retryMs ?? 3000)));
@@ -3069,6 +3113,21 @@ export function App() {
       return;
     }
     history.replaceState(null, "", "/");
+  };
+
+  // (Asked at the tap, never kept from the app's last draw: a game's end doesn't always draw the app again.)
+  gameOver.current = () => {
+    if (match) {
+      if (match.phase.kind !== "results" && !(match instanceof NetMatch && match.error)) return null;
+      return { go: leave, world: towerReturn.current || !!dungeonReturn.current || !!townReturn.current };
+    }
+    if (squads) return squads.lobby?.phase === "results" || squads.resigned || squads.error ? { go: leaveSquads, world: false } : null;
+    if (duel) {
+      const snap = duel.snapshot();
+      if (snap.phase !== "over" && !snap.gone) return null;
+      return duelTown.current ? { go: () => backFromTownDuel(false), world: true } : { go: leaveDuel, world: false };
+    }
+    return twoBoards?.result ? { go: () => leaveTwoBoards(), world: true } : null;
   };
 
   /** Where the computer's side menu goes (front-door pages and, since Oct 29, the town square, outside a match). */
@@ -3549,6 +3608,7 @@ export function App() {
   if ((duel || (duelQueue && !duelAway && !townSearch)) && !match && !squads) {
     const overlayD = profileOpen && (
       <div class="fd-overlay">
+        <OnTop game close={profileBack} />
         <FrontFrame>
           <PlayerProfileScreen target={profileOpen} onBack={profileBack} match={duel?.snapshot().code ?? undefined} />
         </FrontFrame>
@@ -3596,6 +3656,7 @@ export function App() {
   if (squads && !match && !(inLine && againFrom === squads)) {
     const overlayS = profileOpen && (
       <div class="fd-overlay">
+        <OnTop game close={profileBack} />
         <FrontFrame>
           <PlayerProfileScreen target={profileOpen} onBack={profileBack} />
         </FrontFrame>
@@ -3648,6 +3709,7 @@ export function App() {
         {/* (A name tapped in a game against a person: their profile over it, as 1 v 1's.) */}
         {profileOpen && (
           <div class="fd-overlay">
+            <OnTop game close={profileBack} />
             <FrontFrame>
               <PlayerProfileScreen target={profileOpen} onBack={profileBack} />
             </FrontFrame>
@@ -3869,6 +3931,7 @@ export function App() {
     // open (a computer's), in the layer instead (your profile's "View public profile", a name in the chat beside it).
     const overlayT = profileOpen && !townLayer && (
       <div class="fd-overlay">
+        <OnTop close={profileBack} />
         <FrontFrame>
           <PlayerProfileScreen target={profileOpen} onBack={profileBack} />
         </FrontFrame>
@@ -3982,7 +4045,8 @@ export function App() {
   }
   // The front door: its page's step in the history, before the page mounts (front-steps.ts). Every return above is a game, a queue's
   // stage, the town or a screen of its own; none adds a step.
-  if (!match) {
+  // (A 50 v 50 party's screen and the line, over home, are a queue's stage too: below.)
+  if (!match && !(((crowdParty && !crowdParty.done) || inLine) && frontView().page === "home")) {
     frontDoor.current = true;
     homeIdle.current = !started && frontView().page === "home";
     syncStep(frontView());
@@ -4257,6 +4321,7 @@ export function App() {
   // A name tapped during the match: their profile over the game (which goes on underneath).
   const overlay = profileOpen && (
     <div class="fd-overlay">
+      <OnTop game close={profileBack} />
       <FrontFrame>
         <PlayerProfileScreen target={profileOpen} onBack={profileBack} match={match instanceof NetMatch ? match.code : undefined} />
       </FrontFrame>

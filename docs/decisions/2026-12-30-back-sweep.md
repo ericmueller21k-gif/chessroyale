@@ -9,5 +9,5 @@ Eric: "the back button is taking us back to the screen we were just on."
 - **Auto chess's first page is a step:** Back is the page before. In a game or a search it stays (Dec 24). A page the side
   menu opens from it goes over its step, so Back from there is Auto chess.
 - **The shop's step keeps its tab.** `/bosses` and `?events=open` open their window once: the address drops it as it's read.
-- **Left as they are:** Back during a crate opening is the Crates tab (its item waits for you, as before); Back from a queue that began
-  on the site's first page leaves the site.
+- **Left as it is:** Back during a crate opening is the Crates tab (its item waits for you, as before).
+- Queues, lobbies, games and the windows over a game: [2026-12-30-back-queues.md](2026-12-30-back-queues.md).
