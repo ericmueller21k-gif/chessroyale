@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 07:52Z.** main 6bf5d5bf live, looked at, no new live errors. Night helpers: Octopus session_01JuCWRthBgy1xuGSZN8xXDL; Stargazer session_01JuCWRw5LFgG284CuEYPc6r; board edges session_01JuCWRuHrGZnMtUXZFytY9P; feel-2 review session_01JuCWRvxmMoqUvHb1nmzrk9;
+  Chandy's frame budget session_01JuCWRrzvDrKgjes7k41nYR (`claude/chandy-perf`). Runs going: #1909, #1910, #1922, #1923, #1924, #1925, #1926. Check-in 08:48Z.
+
 - **Dec 30 07:49Z. Eric (message 195, going to bed): "Go ahead and merge anything you want, and keep grinding through stuff."** Merging is open again. Merged: **#1920** (Safari menus), **#1921** (party marks and Kicks), **#1919** (closed notices): main **6bf5d5bf**.
   Stripe: "I never got to the Stripe thing, but I will." **Two more champions overnight, no mockups, live by the morning** (`briefs/eric-dec30-octopus-stargazer.md`): the Octopus with a pneumatic drill and a sailor hat (`claude/champion-octopus`), the Stargazer
   with a hovering planet on her staff (`claude/champion-stargazer`); briefs `champion-build-dec30.md`, `champion-octopus.md`, `champion-stargazer.md`. Then twelve, 8.3% each. I check the looks, join both on my branch, one independent review, merge.
