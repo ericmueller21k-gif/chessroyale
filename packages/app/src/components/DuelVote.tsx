@@ -187,7 +187,10 @@ export function DuelVote({ you, picks, looks, voteAt, voteEndsAt, startsAt, cont
   const over = dragAt ? voteZoneAt(dragAt) : null;
   const pos = (p: BoardSpot) => onScreen(p, orientation);
   // (The flash's three blinks from the vote's close, so a layer drawn again in the middle of it carries on, never starts again.)
-  const winDelay = `${Math.min(0, useStartDelay(voteEndsAt))}ms`;
+  // (Its start holds once the vote has closed: the times on screen can still be put right by a moment, and a new delay would retime it.)
+  const closedAt = useRef(voteEndsAt);
+  if (!closed) closedAt.current = voteEndsAt;
+  const winDelay = `${Math.min(0, useStartDelay(closedAt.current))}ms`;
   // Each pawn's latest line in the start, while it's up (its time from its length: the one rule for a line, speech.tsx readMs).
   const said = talk && closed && !talk.off() ? talk.said(voteEndsAt, now) : [];
   const saying = (c: Color): PawnLine | null => {
