@@ -20,6 +20,12 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+**Dec 30, 11:25Z.** Merged on their own green full runs: #1933 Octopus and Stargazer (adeebc79, live, 2,388 passed 0/0; both found in the live game's files) and #1934 the seven small fixes (97438fa2, 2,381 passed 0/0). bbc5a292's main run: 2,375, 0/0.
+- #1935 the way home when a game you come back to doesn't answer (small-fixes-dec30-2, 328d2ae67): targeted run going.
+- #1932 feel-1 at d607a0336 (check.mp3 list, side-same-size waits for the figures' own sizing): new full run going. feel-2 takes the same merge, sha to come.
+- Captured pieces: reviewer closed six of seven; the last (the end page's step text has one width, so the clock stays put) pushed as 15a4cf8f8, its author's word to come; no third look needed.
+- In the morning to Eric: champion clips (scratchpad morning/), then ask about their sounds; the board-edge overviews.
+
 **Dec 30, 10:45Z (Eric asleep; "merge anything you want").** Main 9755c76c5: #1928 (Back on every screen, 715d121e) and #1929 (admin switch on the server) merged and live, looked at. Main's run on bbc5a292: 2,375 passed, 0/0.
 - #1933 champions at 3342f002f (review's word fixes, main merged in), full run going. #1934 seven small fixes (847d5bf59), targeted run going; its author checks BackPage's card behind the loading cover (small-fixes-dec30-2).
 - #1932 feel-1 (7f02ec4c): piece-sounds.spec.ts:73 needs check.mp3 in its list; side-same-size.spec.ts:16 read the figures before they were resized (retry). Author fixes both in one push after the run ends, with main merged in.
