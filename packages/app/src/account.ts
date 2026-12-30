@@ -752,14 +752,18 @@ function retryOnReturn() {
   onSiteGate(() => void (!siteSignedOut() && state.failed === "gate" && retryAccount()));
 }
 
-/** You've read a moderator's notice (a warning, a chat ban): it goes from your profile here, and on the server. */
+/**
+ * You've read a moderator's notice (a warning, a chat ban): it goes from your profile here, and on the server.
+ * (`keepalive`, on this and on every "seen" the app sends as something closes: a reload right after dropped the request, and the notice was
+ * back. Dec 30.)
+ */
 export async function chatNoticeSeen(): Promise<void> {
   const p = state.profile;
   if (p?.chatMod?.notice) {
     const { notice: _seen, ...rest } = p.chatMod;
     set({ profile: { ...p, chatMod: rest.block ? rest : undefined } });
   }
-  await fetch("/api/chat/notice", { method: "POST", credentials: "same-origin" }).catch(() => undefined);
+  await fetch("/api/chat/notice", { method: "POST", credentials: "same-origin", keepalive: true }).catch(() => undefined);
 }
 
 /** You've read Rank Protection's notice (its OK): it goes from your profile here, and on the server up to the give-backs it showed. */
@@ -768,7 +772,7 @@ export async function pointsBackSeen(): Promise<void> {
   if (!p?.pointsBack) return;
   const { upTo } = p.pointsBack;
   set({ profile: { ...p, pointsBack: undefined } });
-  await fetch("/api/me/points-back", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ upTo }) }).catch(() => undefined);
+  await fetch("/api/me/points-back", { method: "POST", credentials: "same-origin", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ upTo }) }).catch(() => undefined);
 }
 
 let chatReadAt = -Infinity;
@@ -834,7 +838,7 @@ export async function updateChatOn(on: boolean): Promise<void> {
     chatWanted = { user: p.user.id, on };
     set({ profile: { ...p, chatOn: on } });
   }
-  const save = chatSaves.then(() => api<Profile>("/api/me", { method: "PATCH", body: JSON.stringify({ chatOn: on }) }));
+  const save = chatSaves.then(() => api<Profile>("/api/me", { method: "PATCH", body: JSON.stringify({ chatOn: on }), keepalive: true }));
   chatSaves = save.catch(() => undefined);
   try {
     const answer = await save;
@@ -1249,7 +1253,7 @@ export async function forgerNoticeSeen(): Promise<void> {
   // (Closed here at once; the server's answer follows.)
   if (state.profile && l?.scoresheets?.crate) set({ profile: { ...state.profile, locker: { ...l, scoresheets: { ...l.scoresheets, crate: { ...l.scoresheets.crate, notice: false } } } } });
   try {
-    const locker = await api<Locker>("/api/locker/forge-crate/seen", { method: "POST", body: "{}" });
+    const locker = await api<Locker>("/api/locker/forge-crate/seen", { method: "POST", body: "{}", keepalive: true });
     if (state.profile) set({ profile: { ...state.profile, locker } });
   } catch {
     // Not important enough to bother the player: it shows again next time.
@@ -1262,7 +1266,7 @@ export async function welcomeNoticeSeen(): Promise<void> {
   // (Closed here at once; the server's answer follows.)
   if (state.profile && l?.welcome) set({ profile: { ...state.profile, locker: { ...l, welcome: { ...l.welcome, notice: false } } } });
   try {
-    const locker = await api<Locker>("/api/locker/welcome/seen", { method: "POST", body: "{}" });
+    const locker = await api<Locker>("/api/locker/welcome/seen", { method: "POST", body: "{}", keepalive: true });
     if (state.profile) set({ profile: { ...state.profile, locker } });
   } catch {
     // Not important enough to bother the player: it shows again next time.

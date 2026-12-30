@@ -155,14 +155,14 @@ export const squadHeadsUp = {
     if (run) saidYes.add(run.id);
     if (never) {
       noticeOn = false;
-      void ask("/api/tower/notice", {});
+      void ask("/api/tower/notice", {}, true);
     }
   },
   /** Its Cancel: only the box is kept (Eric: "Don't show this again" whatever the button). */
   no: (never: boolean) => {
     if (never) {
       noticeOn = false;
-      void ask("/api/tower/notice", {});
+      void ask("/api/tower/notice", {}, true);
     }
   },
 };
@@ -200,12 +200,12 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * One ask; asked once more after a moment when it fails on the way or on the server (a refusal, a 4xx, isn't asked again). A 503 is the
- * tower resting, not asked again either, unless it's a read that busy servers turned away (Dec 21).
+ * tower resting, not asked again either, unless it's a read that busy servers turned away (Dec 21). `keepalive`: it outlives a page that goes.
  */
-async function ask<T>(path: string, body?: object): Promise<Answer<T>> {
+async function ask<T>(path: string, body?: object, keepalive = false): Promise<Answer<T>> {
   // (Your account first: a guest's is made as the app opens, and the tower opened straight from its address asked before it was.)
   await accountReady();
-  const init: RequestInit = body ? { method: "POST", body: JSON.stringify(body), credentials: "same-origin", headers: { "content-type": "application/json" } } : { credentials: "same-origin" };
+  const init: RequestInit = body ? { method: "POST", body: JSON.stringify(body), keepalive, credentials: "same-origin", headers: { "content-type": "application/json" } } : { credentials: "same-origin" };
   for (let tries = 0; ; tries++) {
     let status = 0;
     let read: unknown = null;

@@ -311,6 +311,7 @@ export const seenPrizes = () =>
   api<{ ok: boolean }>("/api/events/prizes/seen", {
     method: "POST",
     body: "{}",
+    keepalive: true,
   }).then(() => refreshEvents());
 
 /**
