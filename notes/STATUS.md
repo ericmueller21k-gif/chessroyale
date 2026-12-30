@@ -20,6 +20,12 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 ~02:00Z. Eric's new asks** ("gonna try to knock out as much as we can these next 2 days"):
+  1. **Battle Tower shop revamp:** he sees a proposed design BEFORE anything is built. The director is drawing it (page: `town/TowerShop.tsx`, `tower.css` `.tws*`; alone at `/tower-shop-preview.html`).
+  2. **Bramble's rides:** the Honey Wand exists (Mythic, in his crate) but its sound is a copy of the Magic Carpet's: make it its own (sticky honey), send it to him.
+  3. **A second, even rarer ride for Bramble: a unicycle** (his own, `bramble-circus.ts`), with its own sound. Mock-up with its odds to Eric first; crate odds = full lane.
+- **#1902 OPEN** (a04a30f9, full-e2e): the three guard test fixes, Eric's OK.
+
 - **Dec 30 ~01:47Z. Screen fitting, calls made:** computer windows only (tablets and phones are scaled already); ordinary windows stay as today; the test build
   frames nothing unless a test asks. Watch the small windows (1280x720, 1280x600): text may shrink; the helper stops and shows me if it reads worse. Later: move the
   e2e computer project off 1280x800 (a layout players won't see once this is live; its guard specs need Eric's OK).
