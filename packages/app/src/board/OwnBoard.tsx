@@ -24,7 +24,7 @@ import { BOARD } from "@chessroyale/core";
 import { haptic, hapticAtLift, hapticAtPress, type LiftTick } from "../haptics.ts";
 import { applyMove, isChess960Fen, pieceAt, sideToMove, touchesDark } from "@chessroyale/chess";
 import { BoardTurn, coordLabel, type QuarterTurn } from "../board-view.ts";
-import { BRUSHES, FILES, NO_MARKS, SLIDE_MS, arrowColor, boardInputs, boardSize, cellOf, destsFor, drawArrows, follow, gestureMoves, highlightColor, inCheckDrawn, marksEmpty, pieceClass, pickedUp, pieceCloseTo, positionKey, premoveDests, premovePieces, premoveQueueTurn, promoAt, promoNow, premoveSquares, pressDown, promoPremoveAt, pressMove, pressUp, readPieces, refusedMove, slidePiece, squareAtPoint, stillRunning, toggleArrow, toggleSquare, userArrowShape, USER_ARROW, type BoardPiece, type Box, type PieceCode, type Premove, type Press, type PressBoard } from "./logic.ts";
+import { BRUSHES, FILES, NO_MARKS, SLIDE_MS, arrowColor, boardInputs, boardSize, castleAim, cellOf, destsFor, drawArrows, follow, gestureMoves, highlightColor, inCheckDrawn, marksEmpty, pieceClass, pickedUp, pieceCloseTo, positionKey, premoveDests, premovePieces, premoveQueueTurn, promoAt, promoNow, premoveSquares, pressDown, promoPremoveAt, pressMove, pressUp, readPieces, refusedMove, slidePiece, squareAtPoint, stillRunning, toggleArrow, toggleSquare, userArrowShape, USER_ARROW, type BoardPiece, type Box, type PieceCode, type Premove, type Press, type PressBoard } from "./logic.ts";
 import type { BoardProps } from "./types.ts";
 import { boardMarksOn, premovesOn } from "../prefs.ts";
 import { t, type Key } from "../i18n/index.ts";
@@ -333,19 +333,24 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
   }
 
   const movable = (sq: string) => (canAct ? shown.get(sq)?.[0] === turnColor : premoving && shown.get(sq)?.[0] === premove!.side);
+  // (Where a gesture goes: the king onto its own rook is castling that way, `castleAim`, where the castling move itself is on.)
+  const goes = (from: string, to: string) => (premoving ? premoveDests(shown, from, castling).includes(to) : !!dests.get(from)?.includes(to));
+  const aim = (from: string, to: string) => (goes(from, to) || isChess960Fen(fen) ? to : castleAim(shown, from, to));
   const board: PressBoard = {
     piece: (sq) => shown.get(sq),
     movable,
-    canMove: (from, to) => from !== to && movable(from) && (premoving ? premoveDests(shown, from, castling).includes(to) : darkList.length > 0 || !!dests.get(from)?.includes(to)),
+    canMove: (from, to) => from !== to && movable(from) && ((!premoving && darkList.length > 0) || goes(from, aim(from, to))),
     interactive: !!interactive || premoving,
   };
-  const live = useRef({ board, shown, orientation, turn, darkOn, darkList, darkSel, fen, ykey, queue, premoving, premove });
-  live.current = { board, shown, orientation, turn, darkOn, darkList, darkSel, fen, ykey, queue, premoving, premove };
+  const live = useRef({ board, aim, shown, orientation, turn, darkOn, darkList, darkSel, fen, ykey, queue, premoving, premove });
+  live.current = { board, aim, shown, orientation, turn, darkOn, darkList, darkSel, fen, ykey, queue, premoving, premove };
 
   /** A move from the board (tap-tap or a drop): what it is, as the game sees it. */
-  const userMove = (from: string, to: string, dropped: boolean) => {
+  const userMove = (from: string, onto: string, dropped: boolean) => {
     const s = live.current;
-    if (s.darkList.length && touchesDark(from + to, s.darkList, s.fen)) {
+    const dark = s.darkList.length > 0 && touchesDark(from + onto, s.darkList, s.fen);
+    const to = dark ? onto : s.aim(from, onto);
+    if (dark) {
       const piece = pieceAt(s.fen, from);
       // (A pawn you can see reaching the last rank: you pick its piece. From the dark: a queen.)
       if (piece?.type === "p" && !s.darkList.includes(from) && (to[1] === "8" || to[1] === "1")) return setPromotion({ from, to, dark: true });
@@ -377,8 +382,9 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
   };
 
   /** A move made ahead (a premove): its piece shows at once on its new square, both squares in the premove color. */
-  const premoveMade = (from: string, to: string, dropped: boolean) => {
+  const premoveMade = (from: string, onto: string, dropped: boolean) => {
     const s = live.current;
+    const to = s.aim(from, onto);
     const side = s.premove!.side;
     landNext.current = dropped;
     dragged.current = dropped;
@@ -431,7 +437,7 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
     const s = live.current;
     const onRefused = acts.refused.current;
     if (!onRefused || !canAct || s.darkList.length) return;
-    const move = refusedMove(s.fen, moves, from, to);
+    const move = refusedMove(s.fen, moves, from, s.aim(from, to));
     if (move) onRefused(move);
   };
 
