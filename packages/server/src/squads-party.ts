@@ -1,4 +1,4 @@
-import { BOSS_DIFFICULTY, BOSS_PARTY, CROWD_PARTY, CROWD_PARTY_MAX, FIRST_DIFFICULTY, SQUADS, SQUADS_LOBBY, TOWER_PARTY, TOWN_CHAT, botLook, cleanLook, idHash, type BossDifficultyId, type ItemLook, SERVER_LINES } from "@chessroyale/core";
+import { BOSS_DIFFICULTY, BOSS_PARTY, CROWD_PARTY, CROWD_PARTY_MAX, FIRST_DIFFICULTY, PARTY_LEAD, SQUADS, SQUADS_LOBBY, TOWER_PARTY, TOWN_CHAT, botLook, cleanLook, idHash, type BossDifficultyId, type ItemLook, SERVER_LINES } from "@chessroyale/core";
 import { BOT_NAMES, type LobbyCloseReason } from "@chessroyale/chess";
 import { seatName } from "./text-filter.ts";
 import { SQUADS_PROTOCOL, type NetParty, type NetTowerFloorAt, type NetTowerPlan, type PartyClientMessage, type PartyServerMessage } from "@chessroyale/chess/squads";
@@ -46,6 +46,8 @@ export interface PartyMember {
 export interface BossStart {
   /** Which START this is (a placement is only ever for its own START). */
   id: number;
+  /** When it was pressed (none in a party saved before Dec 30: long ago). */
+  at?: number;
   /** The people (bots aside): each with their own pass into their own seat, from their own account. */
   members: { id: string; seat: number; pass: string; userId?: string }[];
   bots: number;
@@ -161,6 +163,14 @@ export interface PartyRecord {
   placedStart?: number;
   /** Members kicked after START, for the Durable Object to revoke in the battle (takeRevokes). */
   revokes?: string[];
+  /** When the party's last game ended (gameOver, battleOver): an away leader's hold on the lead starts then (leadHeldUntil). */
+  overAt?: number;
+  /** When a party whose leader is away next asks its game whether it's over (takeGameCheck; the tower's has its own). */
+  gameCheckAt?: number;
+  /** A 50 v 50 party's lobby was still filling when last asked (good until gameCheckAt): no game holds the lead yet. */
+  filling?: true;
+  /** The game's room couldn't be reached: how many times in a row, since when, and the last time (gameMissed). */
+  gameMisses?: { n: number; since: number; last?: number };
 }
 
 /** A 50 v 50 party: whether `userId` would come in by an invite (not a member yet, nor its maker coming in first). */
@@ -266,8 +276,8 @@ export class PartyCore {
   }
 
   /**
-   * The leader: the first to join who's still here (connected), else the first who is (never a bot). A 50 v 50 party's leader who
-   * dropped (a reload) keeps the lead CROWD_PARTY.leadHoldMs first (the fix round of #747, M2).
+   * The leader: the one who has the lead while they're here (connected) or their hold on it lasts (leadHeldUntil), else the first who is
+   * here (never a bot).
    */
   leaderNow(): string | null {
     const lead = this.r.members.find((m) => m.id === this.r.leaderId);
@@ -278,13 +288,89 @@ export class PartyCore {
     return this.r.leaderId;
   }
 
-  /** A 50 v 50 party's leader away (dropped, not left): until when they keep the lead; null when they don't (or aren't away). */
+  /**
+   * The leader away (dropped, not left): until when they keep the lead; null when they don't (or aren't away). PARTY_LEAD.leadHoldMs from
+   * when they dropped (the fix round of #747, M2) or afterGameMs from the end of the party's game, whichever is later; for as long as it's
+   * on, Infinity: everyone's socket closes as a game opens, so before Dec 30 whoever came back first led, and a tower party then played
+   * their climb.
+   */
   private leadHeldUntil(): number | null {
-    if (this.r.kind !== "crowd") return null;
     const lead = this.r.members.find((m) => m.id === this.r.leaderId);
     if (!lead || lead.connected || lead.goneAt === undefined) return null;
-    const until = lead.goneAt + CROWD_PARTY.leadHoldMs;
+    if (this.gameOn) return Infinity;
+    const until = Math.max(lead.goneAt + PARTY_LEAD.leadHoldMs, (this.r.overAt ?? -Infinity) + PARTY_LEAD.afterGameMs);
     return until > this.io.now() ? until : null;
+  }
+
+  /** The party's game is on: placed (or its room being made) and not known to be over, nor (50 v 50) its lobby still filling. Never past gameMaxMs. */
+  private get gameOn(): boolean {
+    const now = this.io.now();
+    if (this.r.filling && now < (this.r.gameCheckAt ?? 0)) return false;
+    if (this.r.starting) return !this.startStale;
+    if (this.r.placed && now - this.r.placed.at >= PARTY_LEAD.gameMaxMs) return false;
+    if (this.seated) return !!this.r.passes;
+    return this.r.state === "placed" && !!this.r.placed && (this.r.overAt ?? 0) < this.r.placed.at;
+  }
+
+  /** A START whose room never came (the server restarted while making it: PARTY_LEAD.startMaxMs). */
+  private get startStale(): boolean {
+    return !!this.r.starting && this.io.now() - (this.r.starting.at ?? 0) >= PARTY_LEAD.startMaxMs;
+  }
+
+  /** Who leads after a leader who left (or was kicked): the first who's here, else the first (never a bot). */
+  private nextLead(): string | null {
+    const people = this.r.members.filter((m) => !m.bot);
+    return (people.find((m) => m.connected) ?? people[0])?.id ?? null;
+  }
+
+  /**
+   * When to ask the game whether it's over (a tower party has its own check, takeFloorCheck): only while someone
+   * is back and the leader isn't, so the lead waits on the answer. At once the first time.
+   */
+  private get gameCheckDue(): number | null {
+    if (this.r.kind === "tower" || this.r.starting || !this.gameOn || this.leadHeldUntil() === null) return null;
+    return this.r.members.some((m) => m.connected && !m.bot) ? (this.r.gameCheckAt ?? this.io.now()) : null;
+  }
+
+  /** The game to ask about now (`at`: its placing, for the answer), or null; a lost answer is asked again PARTY_LEAD.gameCheckMs later. */
+  takeGameCheck(): { lobby: string; pass: string; start: number; at: number } | null {
+    const due = this.gameCheckDue;
+    const p = this.r.placed;
+    if (due === null || due > this.io.now() || !p) return null;
+    this.r.gameCheckAt = this.io.now() + PARTY_LEAD.gameCheckMs;
+    delete this.r.filling;
+    return { lobby: p.lobby, pass: p.pass, start: this.r.placedStart ?? 0, at: p.at };
+  }
+
+  /** A 50 v 50 party's lobby, placed at `at`, still fills (its answer to takeGameCheck): the leader's drop counts as in the party. */
+  gameFilling(at: number) {
+    delete this.r.gameMisses;
+    if (this.r.placed?.at === at && (this.r.overAt ?? 0) < at) this.r.filling = true;
+  }
+
+  /** The game placed at `at` is on (its room's answer). */
+  gameStillOn(at: number) {
+    if (this.r.placed?.at === at) delete this.r.gameMisses;
+  }
+
+  /** The room of the game placed at `at` couldn't be reached: past PARTY_LEAD.missesOver times in a row and missesMs, the game
+   * counts as over. A miss missGapMs after the last one starts again (nothing asked meanwhile: the leader was back). */
+  gameMissed(at: number) {
+    if (this.r.placed?.at !== at || !this.gameOn) return;
+    const now = this.io.now();
+    const was = this.r.gameMisses && now - (this.r.gameMisses.last ?? -Infinity) <= PARTY_LEAD.missGapMs ? this.r.gameMisses : null;
+    const m = (this.r.gameMisses = { n: (was?.n ?? 0) + 1, since: was?.since ?? now, last: now });
+    if (m.n >= PARTY_LEAD.missesOver && now - m.since >= PARTY_LEAD.missesMs) this.gameOver(at);
+  }
+
+  /** The game placed at `at` is over (its room's answer to takeGameCheck), since `ended` where the room can say (a closed one can't). */
+  gameOver(at: number, ended = this.io.now()) {
+    if (this.r.placed?.at !== at || !this.gameOn) return;
+    if (this.seated) return this.battleOver(this.r.placedStart ?? 0);
+    this.r.overAt = Math.max(at, Math.min(ended, this.io.now()));
+    delete this.r.gameMisses;
+    delete this.r.gameCheckAt;
+    delete this.r.filling;
   }
 
   /**
@@ -317,10 +403,12 @@ export class PartyCore {
     return t;
   }
 
-  /** The alarm: a 50 v 50 party's lead passed on once its away leader's hold ends; a deserted search stopped. */
+  /** The alarm: the lead passed on once an away leader's hold ends; a 50 v 50 party's deserted search stopped. */
   tick() {
-    if (this.r.kind !== "crowd") return;
     const was = this.r.leaderId;
+    if (this.startStale) this.placedIn(null, this.r.starting!.id);
+    // (Past gameMaxMs, whatever its room says: a seated party's floor or battle is let go, so its START isn't held for good.)
+    if (this.r.passes && !this.r.starting && !this.gameOn) this.battleOver(this.r.placedStart ?? 0);
     const stopped = this.stopIfDeserted();
     if (this.leaderNow() !== was || stopped) this.broadcast();
   }
@@ -448,7 +536,7 @@ export class PartyCore {
         return this.broadcast();
       case "leave": {
         this.r.members = this.r.members.filter((m) => m.id !== id);
-        if (this.r.leaderId === id) this.r.leaderId = this.r.members[0]?.id ?? null;
+        if (this.r.leaderId === id) this.r.leaderId = this.nextLead();
         // (A 50 v 50 party's last one here leaving: its search stops.)
         this.stopIfDeserted();
         return this.broadcast();
@@ -548,7 +636,7 @@ export class PartyCore {
     }
     if (this.r.passes) delete this.r.passes[m.id];
     this.r.members = this.r.members.filter((x) => x !== m);
-    if (this.r.leaderId === m.id) this.r.leaderId = this.r.members.find((x) => !x.bot)?.id ?? null;
+    if (this.r.leaderId === m.id) this.r.leaderId = this.nextLead();
     this.broadcast();
   }
 
@@ -564,6 +652,9 @@ export class PartyCore {
   /** The battle from START `id` is over: its passes go (a later kick has nothing to revoke there). */
   battleOver(id: number) {
     if (this.r.placedStart !== id) return;
+    if (this.r.passes) this.r.overAt = this.io.now();
+    delete this.r.gameCheckAt;
+    delete this.r.gameMisses;
     delete this.r.passes;
     delete this.r.revokes;
     if (this.r.tower) delete this.r.tower.floorCheckAt;
@@ -605,6 +696,7 @@ export class PartyCore {
     const bots = this.r.members.filter((m) => m.bot).sort((a, b) => (a.seat ?? 0) - (b.seat ?? 0));
     this.r.starts = (this.r.starts ?? 0) + 1;
     this.r.starting = {
+      at: this.io.now(),
       id: this.r.starts,
       members: people.map((m) => ({ id: m.id, seat: m.seat ?? 0, pass: this.random(), ...(m.userId ? { userId: m.userId } : {}) })),
       bots: bots.length,
@@ -800,6 +892,7 @@ export class PartyCore {
     }
     this.r.state = "placed";
     this.r.placed = { lobby, pass: "", at: this.io.now() };
+    delete this.r.gameMisses;
     this.r.placedStart = s.id;
     this.r.passes = Object.fromEntries(s.members.filter((m) => this.r.members.some((x) => x.id === m.id)).map((m) => [m.id, m.pass]));
     // (Kicked or gone while it was being made: their passes revoked in it.)
@@ -817,7 +910,7 @@ export class PartyCore {
    * without results, and a call that failed isn't made again, so the floor would show under way for good (Kick greyed, Open party refused,
    * off the clerk's list). Which room and START to ask about, or null; the next ask is TOWER_PARTY.floorCheckMs later (a lost answer too).
    */
-  takeFloorCheck(): { lobby: string; start: number } | null {
+  takeFloorCheck(): { lobby: string; start: number; at: number } | null {
     const at = this.r.tower?.floorCheckAt;
     if (this.r.kind !== "tower" || at === undefined || at > this.io.now()) return null;
     const lobby = this.r.placed?.lobby;
@@ -826,7 +919,7 @@ export class PartyCore {
       return null;
     }
     this.r.tower!.floorCheckAt = this.io.now() + TOWER_PARTY.floorCheckMs;
-    return { lobby, start: this.r.placedStart };
+    return { lobby, start: this.r.placedStart, at: this.r.placed!.at };
   }
 
   /**
@@ -843,6 +936,7 @@ export class PartyCore {
     delete this.r.awayStopped;
     this.r.state = "queueing";
     delete this.r.placed;
+    delete this.r.gameMisses;
     delete this.r.placedFor;
     delete this.r.busy;
     this.r.queue = { ticket: null, size, pass: this.random(), retryAt: this.io.now(), ...(this.r.kind ? {} : { members: this.r.members.filter((m) => m.connected).map((m) => m.id) }) };
@@ -865,10 +959,12 @@ export class PartyCore {
     return { ticket: q.ticket, size: q.size, pass: q.pass };
   }
 
-  /** When to ask again (the Durable Object's alarm), or when a 50 v 50 party's away leader's hold on the lead ends. */
+  /** When to ask again (the Durable Object's alarm), or when an away leader's hold on the lead ends or waits on its game. */
   get nextAlarm(): number | null {
-    const times = [this.r.state === "queueing" && this.r.queue ? this.r.queue.retryAt : null, this.leadHeldUntil(), this.r.tower?.recheckAt ?? null, this.r.tower?.floorCheckAt ?? null, this.openLapsesAt].filter((t): t is number => t !== null);
-    return times.length ? Math.min(...times) : null;
+    const startEnds = this.r.starting ? (this.r.starting.at ?? 0) + PARTY_LEAD.startMaxMs : null;
+    const times = [this.r.state === "queueing" && this.r.queue ? this.r.queue.retryAt : null, startEnds, this.leadHeldUntil(), this.gameCheckDue, this.r.tower?.recheckAt ?? null, this.r.tower?.floorCheckAt ?? null, this.openLapsesAt].filter((t): t is number => t !== null && t !== Infinity);
+    // (Never a time gone by: an alarm at 0 is refused.)
+    return times.length ? Math.max(this.io.now(), Math.min(...times)) : null;
   }
 
   /** The matchmaker's answer for the pass asked with: placed (everyone is told the lobby), or busy (ask again). */

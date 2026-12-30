@@ -154,6 +154,18 @@ export function gestureMoves(fen: string, only: readonly string[] | undefined, f
 }
 
 /**
+ * The king taken onto its own rook means castling that way, as chess.com and Lichess have it (Dec 30): the square the king goes to (g1 or
+ * c1; g8, c8), for the caller to check like any other. Anything else: `to` as it is. Not for a Chess960 position, whose castling is
+ * written that way already (`gestureMoves`).
+ */
+export function castleAim(pieces: ReadonlyMap<string, PieceCode>, from: string, to: string): string {
+  const king = pieces.get(from);
+  const home = king === "wk" ? "1" : king === "bk" ? "8" : null;
+  if (!home || from !== `e${home}` || pieces.get(to) !== `${king![0]}r`) return to;
+  return to === `h${home}` ? `g${home}` : to === `a${home}` ? `c${home}` : to;
+}
+
+/**
  * A piece taken from one square to another that chess allows but `moves` doesn't (a boss power stops it: Sawyer's saw,
  * a pie, a toy block, a frozen piece): that move (a promotion's first), for the screen to say why; null for anything
  * else (allowed, not a move at all, or nothing limits the moves).
@@ -668,6 +680,10 @@ export const promoPremoveAt = (key: string | undefined, on: boolean): string | n
 /** The picker that shows now (null: none): the one open, if it opened where the board still stands (a premove's: `premoveAt`). */
 export const promoNow = <P extends { at: string; premove?: unknown }>(p: P | null, at: string, premoveAt: string | null = null): P | null =>
   p && p.at === (p.premove ? premoveAt : at) ? p : null;
+
+/** The picker's pieces, each with its square (Eric, Dec 30): the queen on the promotion square, the others down the pawn's own file from it. */
+export const promoPicks = (to: string): readonly { piece: "q" | "n" | "r" | "b"; square: string }[] =>
+  (["q", "n", "r", "b"] as const).map((piece, i) => ({ piece, square: `${to[0]}${to[1] === "8" ? 8 - i : 1 + i}` }));
 
 // ---------------- When the board draws again ----------------
 

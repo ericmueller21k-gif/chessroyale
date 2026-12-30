@@ -121,6 +121,15 @@ test("back into a 50 v 50, by a reload and from home: its own page from the firs
   await out.getByRole("button", { name: "Home", exact: true }).click();
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/(\?.*)?$/);
+  // (And loaded again in a window of another size, so the logo from the start: the page's loading cover goes as the way home comes, never over it: Dec 30.)
+  await page.setViewportSize({ width: size.width, height: size.height - 60 });
+  await page.reload();
+  await expect(out).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("#shell")).toHaveCount(0);
+  await expect(page.locator(".fd-splash")).toBeVisible();
+  await out.getByRole("button", { name: "Home", exact: true }).click();
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await page.setViewportSize(size);
   late.ms = 0;
   await page.reload();
   await expect(page.locator(".screen.game .board-row > .board-wrap .hb-container")).toBeVisible({ timeout: 30_000 });

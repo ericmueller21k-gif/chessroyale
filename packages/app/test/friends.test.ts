@@ -323,7 +323,7 @@ describe("a friends button with no server (Dec 24)", () => {
       await expect(addFriend("p1")).rejects.toThrow("HunChess didn't answer. Check your connection and try again.");
       await expect(findPlayers("ann")).rejects.toThrow("HunChess didn't answer. Check your connection and try again.");
       vi.stubGlobal("fetch", async () => new Response("<h1>Error</h1>", { status: 500 }));
-      await expect(findPlayers("ann")).rejects.toThrow("Something went wrong (500).");
+      await expect(findPlayers("ann")).rejects.toThrow(/^Something went wrong\.$/);
       vi.stubGlobal("fetch", async () => json({}));
       await expect(addFriend("p1")).rejects.toThrow("Something went wrong");
       expect(friendsStatus()).toBe(status);

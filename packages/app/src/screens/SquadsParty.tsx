@@ -11,6 +11,13 @@ import { rich } from "../i18n/rich.ts";
 import { fromServer } from "../i18n/server-line.ts";
 import { isPaused, useServerStatus } from "../status.ts";
 
+/** What went wrong, on a line that's always there, so the card keeps its size as it shows (Dec 30). */
+const ErrorLine = ({ text }: { text?: string | null }) => (
+  <p class="fd-error" style={text ? undefined : { visibility: "hidden" }}>
+    {text || "\u00a0"}
+  </p>
+);
+
 /**
  * Squads' party (docs/areas/squads.md, "The screens"): make one (a code and an invite link, /squads/party/CODE), or
  * join by code or link; see who's in; the leader queues everyone into one squad. Admins (and anyone where the test
@@ -142,7 +149,7 @@ export function PartySheet({
                 {party.down ? !party.done && t("notices.connecting") : p && t("party.waitingPlay", { name: leader?.name ?? t("party.theLeader") })}
               </p>
             )}
-            {party.error && <p class="fd-error">{party.error}</p>}
+            <ErrorLine text={party.error} />
             <FdButton danger onClick={onClose}>
               {t("party.leave")}
             </FdButton>
@@ -168,7 +175,7 @@ export function PartySheet({
                 {t("party.join")}
               </FdButton>
             </div>
-            {error && <p class="fd-error">{error}</p>}
+            <ErrorLine text={error} />
             {admin && (
               <div class="sq-test" aria-label="Test lobbies">
                 <span class="fd-label">TEST LOBBY</span>

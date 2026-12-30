@@ -83,8 +83,8 @@
   "crates.bonusItemAt": "Objeto extra · {chance}",
   "crates.welcomeAbout": "La Welcome Crate 1 es tuya en tu primera visita, y la 2, por terminar {n} partidas en cualquier modo o contra cualquier jefe. La segunda nunca repite montura.",
   "crates.rides": "Monturas posibles",
-  "crates.forgeLine": "De tu Forge Crate. Puedes forjarlo en la herrería.",
-  "crates.forgeBlurb": "Un objeto legendario o mítico que puedes forjar",
+  "crates.forgeLine": "De tu Forge Crate. El herrero de la tienda de la villa puede grabarlo.",
+  "crates.forgeBlurb": "Un objeto legendario o mítico que puedes grabar",
   "crates.haveOne": "Tienes 1 · Sin llave",
   "crates.chestBlurb": "Tu premio por terminar todos los tutoriales",
   "crates.chestSure": "Uno de tus objetos siempre es Legendario o Mítico.",
@@ -152,5 +152,6 @@
   "crates.kingEffect": "Efecto del God King",
   "crates.on": "Activo",
   "crates.moreKingEffects": "Más efectos del God King en la {shop}",
-  "crates.shopLink": "Tienda ›"
+  "crates.shopLink": "Tienda ›",
+  "crates.toSmith": "▶ Al herrero"
 }

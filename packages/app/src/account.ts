@@ -2,6 +2,8 @@ import { CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, TUTORIAL_CRATE_ID, WE
 import { supportCode } from "./support-code.ts";
 import { pageLocation } from "./fit/page.ts";
 import { playerView, toolsShown } from "./admin-view.ts";
+import { keepDrawing } from "./drawing-switches.ts";
+import { testSwitchesFor } from "./test-switches.ts";
 import { t, type Key } from "./i18n/index.ts";
 import { fromServer } from "./i18n/server-line.ts";
 import { BOARD_SIDES, devicePawnColor, parseBoardColors, searchPuzzlesHidden, setAccountBoards, setBoardColors, setDevicePawnColor, showAccountBoard, type AccountBoards } from "./prefs.ts";
@@ -65,6 +67,8 @@ export interface Profile {
   recent: { mode: string; online: boolean; placement: number; players: number; teamWon: boolean | null; playedAt: number }[];
   /** An admin (ADMIN_EMAILS, as for the fair-play review): sees the boss battle's test trigger, may use the test switches. */
   admin?: boolean;
+  /** An admin's own 1 v 1 test ladder is on, as ranked itself asks: for the line under "See the game as a player" alone, so it stays in the player's view. */
+  testLadder?: boolean;
   /** Auto chess against people is open to this account before it is to everyone (the server decides, and again at each search). */
   autochessOpen?: boolean;
   /** Your chat ban in force, and a moderator's warning or chat ban you haven't seen yet (chat-mod.ts). */
@@ -232,6 +236,7 @@ const set = (patch: Partial<AccountState>) => {
     patch = { ...patch, profile: { ...patch.profile, locker: showPicks(lookWanted) } };
   }
   state = { ...state, ...patch };
+  if (state.config && state.profile) keepDrawing(testSwitchesFor(import.meta.env.DEV, account()));
   listeners.forEach((l) => l());
 };
 
@@ -293,7 +298,7 @@ async function ask<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     const body: { message?: string } = read ?? {};
     // (`long`: a refused code check whose address's live code is a long one, so the code field takes that form: SignIn.tsx.)
-    throw Object.assign(new Error(fromServer(body.message) ?? t("common.failedCode", { code: res.status })), {
+    throw Object.assign(new Error(fromServer(body.message) ?? t("common.wrong")), {
       status: res.status,
       ...((body as { busy?: boolean }).busy === true ? { busy: true } : {}),
       ...((body as { long?: boolean }).long === true ? { long: true } : {}),
@@ -419,7 +424,7 @@ const ACTION_RETRY_MS = 800;
  * Whether an action's answer never came (none, the site's gate, the server's own error, one cut off on the way): it may have gone through.
  * Only our server's refusal, a 4xx, says nothing did.
  */
-const answerLost = (e: unknown): boolean => {
+export const answerLost = (e: unknown): boolean => {
   const { status } = e as { status?: number };
   return status === undefined || status < 400 || status >= 500;
 };
@@ -1227,12 +1232,12 @@ async function sendForgeBuy(price: number): Promise<ForgeView> {
 /**
  * Uses a forge of yours on a copy of yours (Dec 17; server scoresheets.ts useForge): `replace`, the etchings on it you agreed to lose ([]
  * for none). A retry answers the same etching (the server's, as stored). Answers the new etching; the copy's etchings and your forges are
- * yours at once. Throws the server's line.
+ * yours at once, and the copy it's on: the one asked for, or, asked again after a lost answer, the one it went on then. Throws the server's line.
  */
-export async function forgeItem(forge: string, item: string, replace: readonly string[]): Promise<EtchingView> {
+export async function forgeItem(forge: string, item: string, replace: readonly string[]): Promise<{ made: EtchingView; item: string }> {
   const r = await postOnce<{ etching: EtchingView; item: string; etchings: EtchingView[]; forges: ForgeView[] }>("/api/locker/forge", { forge, item, replace });
   setScoresheets((s) => ({ ...s, etchings: { ...s.etchings, [r.item]: r.etchings }, forges: r.forges }));
-  return r.etching;
+  return { made: r.etching, item: r.item };
 }
 
 /** Your copies' etchings as just read (the end page's read): your locker has them at once. */

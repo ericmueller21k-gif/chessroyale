@@ -20,6 +20,7 @@
  */
 import { TOWN_CHAT } from "@chessroyale/core";
 import { lang, locale, told } from "../i18n/index.ts";
+import { drawingSearch } from "../drawing-switches.ts";
 import { skyNow, skyTone, type SkyTone } from "./sky.ts";
 import { HOMES, type HomeId } from "./world.ts";
 
@@ -131,7 +132,7 @@ export function tooSoonText(waitMs: number): string {
  * from the town's own sky: `?sky=` where it holds one look, else the device's clock as the town reads it (sky.ts, `skyTone`).
  * Read about once a minute by the screen (never per frame), which changes one attribute only when the tone flips.
  */
-export function townTone(now: Date = new Date(), search: string = typeof location === "undefined" ? "" : location.search): SkyTone {
+export function townTone(now: Date = new Date(), search: string = drawingSearch()): SkyTone {
   return skyTone(skyNow(now, search));
 }
 

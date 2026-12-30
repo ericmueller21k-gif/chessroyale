@@ -119,7 +119,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     **Solo queue** (the public queue), **Party** (Nov 16, [decision](../decisions/2026-11-16-crowd-party.md): PLAY opens your party's queue screen, idle: your seat,
     up to 7 friends' (`CROWD_PARTY_MAX` = 8), "+" opens your friends sheet, "…" an invite out; the leader's Find match queues all
     into the public matchmaking on one team; members see "Waiting for <leader>" greyed; all seven friends in, the leader reads "Your party is full: tap Find match"; its connection down:
-    "Connecting…", Find match and Cancel greyed; Find match greyed from the tap to the party's answer, and a link lost between, or no answer in 10 s, says "Your search didn't start" (Dec 30); signing out leaves the party, and any online game this page is in or waits for, first; back and Leave leave; the screen stays through the fill; a reload goes back to it and its lobby; a search stopped with everyone
+    "Connecting…", Find match and Cancel greyed; Find match greyed from the tap to the party's answer, and a link lost between, or no answer in 10 s, says "Your search didn't start" (Dec 30); signing out leaves the party, and any online game this page is in, waits for or only remembers, first; back and Leave leave; the screen stays through the fill; a reload goes back to it and its lobby; a search stopped with everyone
     away says so on top (`.fd-notice`, its X); `screens/CrowdParty.tsx`) and **Bots** (you and 99 bots in your
     browser: PLAY opens **the Bot level box**, [2026-11-09-home-modes-bot-level.md](../decisions/2026-11-09-home-modes-bot-level.md):
     My level, Very easy … Very hard, Random, each with its average; OK greyed until a pick, remembered on the device, `BOT_LEVELS`;
@@ -156,7 +156,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     home). A little town scene fills it, playing its idle loop, with **CHESS TOWN** over it in big white letters with a dark outline
     (a bit above the middle, so the lower half of the picture shows) and the gold ring over the picture. **Two pictures, picked at random
     as the page loads, 50/50** (`pickTownPicture` in `home-art/town.ts`; `?town=A` or `?town=B` in the address forces one, for stills
-    and tests: anyone's address, not a gated test switch): **A**, the skyline (the tower, the houses, the trees), and **B**, the square
+    and tests: a drawing switch, ops.md): **A**, the skyline (the tower, the houses, the trees), and **B**, the square
     (the shops, the table with its two pawns, the lamps, a bird). **Three skies by the device's clock** (Nov 1,
     [docs/decisions/2026-11-01-chess-town-skies.md](../decisions/2026-11-01-chess-town-skies.md); `skyAt` and `pickSky` in `home-art/town.ts`,
     the hours in `TOWN_SKY_HOURS`; `?sky=day|dusk|night` forces one, `?night=1` is night): **day** 06:00 to 17:00 (a light-blue sky, the town in
@@ -454,7 +454,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     (`fbot-` ids) to the asking admin's own list, or removes them. Their online, busy, `doing` and "Last online" come from
     `friend-bot-schedule.ts` (the time and the bot's id: a seeded schedule, nothing written, no live hub) in `presenceRows`, `friendsState`
     and `publicProfile`. Tests: `packages/server/test/friend-bots.test.ts`; `e2e/friends.spec.ts`, "friend bots".
-  - **The toast waits** for a front-door page: an invite or request that arrives during a match or in the queue shows when you're
+  - **The toast waits** for a front-door page: an invite or request that arrives during a match, in the queue or under a crate's opening (Dec 30) shows when you're
     back (if it's still open), and its `FRIENDS.toastMs` start only once it's on screen. It shows in the Colosseum too, where you only
     watch (Dec 30). A long name's line takes two lines.
 - **Light and dark:** follows the device until you pick (Settings); same layout and accents in both.

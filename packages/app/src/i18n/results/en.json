@@ -188,7 +188,7 @@
   "results.inInventory": "Already in your inventory.",
   "results.openNow": "Open it now",
   "results.goToInventory": "Go to inventory",
-  "results.scoresheets": "Item scoresheets",
+  "results.scoresheets": "Item etchings",
   "results.and": "{a} and {b}",
   "results.thingCrate": "crate",
   "results.thingCrates": "{n} crates",
@@ -212,7 +212,7 @@
   "results.gotBosses": "+{n} boss {n|crate|crates}",
   "results.gotCrates": "+{n} {crate}",
   "results.gotCratesDoubled": "+{n} {crate} (Crate bonus)",
-  "results.gotForges": "+{n} {n|Forge|Forges}",
+  "results.gotForges": "+{n} {n|Etching|Etchings}",
   "results.gotForgeCrates": "+{n} Forge {n|Crate|Crates}",
   "results.boostCrate": "Coin Boost Crate",
   "results.crateBonus": "Crate Bonus",
@@ -276,5 +276,9 @@
   "results.partThird": "3rd-4th place",
   "results.partFifth": "5th-8th place",
   "results.partSoloLimit": "Daily solo limit",
-  "results.partQuest": "Quest"
+  "results.partQuest": "Quest",
+  "results.gotToken": "You got a {boss} token!",
+  "results.gotAnToken": "You got an {boss} token!",
+  "results.spendToken": "Spend it at {boss}'s shop in Chess Town.",
+  "results.spendTokenS": "Spend it at {boss}' shop in Chess Town."
 }

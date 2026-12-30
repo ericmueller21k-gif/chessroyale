@@ -20,6 +20,7 @@ import { Fit, useFitLines } from "../components/Fit.tsx";
 import { CountryFlag } from "../components/CountryFlag.tsx";
 import { COMPUTER_LAYOUT } from "../components/MatchMenu.tsx";
 import { BubbleIcon, ChatPanel, useMedia, type ChatPeople } from "../components/QuickChat.tsx";
+import { useDrawHold, useDuelCues } from "../duel-cues.ts";
 import { BoardFinisher } from "../components/BoardFinisher.tsx";
 import { DuelVote } from "../components/DuelVote.tsx";
 import { FocusSwitch } from "../components/FocusSwitch.tsx";
@@ -321,6 +322,7 @@ export function DuelFront({
   const live = first ? !first.end && !first.gone : queue!.state.kind === "searching";
   const now = useSession(src, live, session ? 100 : 500);
   useDuelChampions(first);
+  useDuelCues(session, first, now);
   // ("Keep waiting" is the queue's: it holds while you browse and come back. This redraws for it.)
   const [, redraw] = useState(0);
   // (PLAY's search was on this stage, with its puzzles or without: its versus moment keeps that frame, so the pawns stay put as the
@@ -391,8 +393,11 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arr
   const onPhone = useRef<boolean | null>(null);
   if (who) onPhone.current ??= !computer;
   const { held, done } = useHold(!!who && !!onPhone.current && !computer, session.chat);
-  const endPage = over && !!snap.end && !snap.town && !snap.bot && snap.end.result !== "aborted" && !held;
-  const cardOver = over && !!snap.end && !endPage && !held;
+  // (A drawn game: its last position stays a moment with the reason in the status line, then its end, Dec 30.)
+  const drawn = useDrawHold(snap);
+  const ended = over && !!snap.end && !held && !drawn;
+  const endPage = ended && !snap.town && !snap.bot && snap.end!.result !== "aborted";
+  const cardOver = ended && !endPage;
   // (A ranked game that was played (not aborted): its own end page, as the boss battles' (Eric, Nov 20), its move-by-move below.)
   if (endPage)
     return <DuelEndPage finisher={onPhone.current === false ? who : null} session={session} snap={snap} people={people} computer={computer} wide={wide} title={clockLine} exit={duelExit(session)} onHome={onHome} onAgain={onAgain} home={home} />;
@@ -433,6 +438,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arr
       arrows={arrows}
       chat={chat}
       extra={card}
+      drawn={drawn}
       heldLine={held ? resultReason(snap.end!, you, theirName, snap.left, snap.outcome, !!snap.event) : undefined}
     />
   );
@@ -531,7 +537,7 @@ function DuelEndPage({ finisher, session, snap, people, computer, wide, title, e
             {layer}
           </Board>
         }
-        bottom={<DuelStrip ranked={ranked} p={side(you)} c={you} you ms={0} running={false} clockShownNow={false} away={false} tail={<StepNav s={steps} />} />}
+        bottom={<DuelStrip ranked={ranked} p={side(you)} c={you} you ms={clockAt(snap, you, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} tail={<StepNav s={steps} />} />}
         panel={endCol}
       />
     );
@@ -556,7 +562,7 @@ function DuelEndPage({ finisher, session, snap, people, computer, wide, title, e
               {layer}
             </Board>
           </div>
-          <DuelStrip ranked={ranked} p={side(you)} c={you} you ms={0} running={false} clockShownNow={false} away={false} tail={<StepNav s={steps} />} />
+          <DuelStrip ranked={ranked} p={side(you)} c={you} you ms={clockAt(snap, you, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} tail={<StepNav s={steps} />} />
         </div>
         {endCol}
       </div>
@@ -752,7 +758,7 @@ export function DuelWatch({ session, onBack }: { session: DuelSession; onBack: (
         {strip("b")}
         <div class="board-row">
           <PlayedIn value={playedIn(snap.code ?? gameId(session), "w")}>
-            <Board fen={snap.fen} orientation="white" lastMove={snap.lastMove} interactive={false}>
+            <Board live fen={snap.fen} orientation="white" lastMove={snap.lastMove} interactive={false}>
               {who && !off && <BoardFinisher who={who} fen={snap.fen} orientation="white" after={FINISHER.board.pageAt} onFail={() => setOff(true)} />}
             </Board>
           </PlayedIn>

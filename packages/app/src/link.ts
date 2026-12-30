@@ -105,6 +105,10 @@ export class MatchLink {
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   /** When the oldest ping nothing has answered went (null: none waiting; anything heard on the socket answers it). */
   private pingAt: number | null = null;
+  /** The pings on this socket nothing has answered, oldest first: they're answered in order, after everything sent before them has got there. */
+  private waiting: { at: number }[] = [];
+  /** How long the last ping answered took, there and back. */
+  private trip = 0;
   private beat: ReturnType<typeof setInterval> | null = null;
   private startedAt = 0;
   /** A Leave to this same place that coming in took back: said after all if it's put down before it's let in. */
@@ -165,6 +169,7 @@ export class MatchLink {
     this.askedAt = null;
     const ws = new WebSocket(this.host.url());
     this.ws = ws;
+    this.waiting = [];
     this.startedAt = deviceNow();
     let opened = false;
     ws.onopen = () => {
@@ -184,7 +189,11 @@ export class MatchLink {
   private listen(ws: WebSocket, opened: () => boolean) {
     ws.onmessage = (e) => {
       this.pingAt = null;
-      if (e.data === DUEL_PONG) return;
+      if (e.data === DUEL_PONG) {
+        const ping = this.waiting.shift();
+        if (ping) this.trip = deviceNow() - ping.at;
+        return;
+      }
       if (!this.host.aside) heardNow();
       this.host.message(e.data as string);
     };
@@ -224,6 +233,8 @@ export class MatchLink {
       this.next = null;
       this.drop();
       this.ws = next;
+      // (The old one's pings are answered by nobody.)
+      this.waiting = [];
       next.onopen = null;
       this.listen(next, () => true);
       next.onmessage!(e);
@@ -249,9 +260,49 @@ export class MatchLink {
     if (this.open) this.ws!.send(JSON.stringify(msg));
   }
 
+  /**
+   * With something that matters just sent, and a clock running on it (a 1 v 1's): a ping of its own goes too. After DUEL_LINK.answerMs, or
+   * twice the last ping's trip on a slower line (deadAfterMs at most), the socket is dropped and made again if that ping has no answer, or if `still` says the
+   * server hasn't acted on what was sent (the ping can't tell: the runtime answers it by itself). The welcome says it again. `misses`: how many
+   * times the same thing got no answer: `still` waits twice as long for each, DUEL_LINK.askMaxMs at most, while a dead line is dropped as fast as ever.
+   */
+  ask(still?: () => boolean, misses = 0) {
+    const ws = this.ws;
+    if (!this.linked || !this.open) return;
+    const ping = this.sendPing();
+    const wait = Math.min(DUEL_LINK.deadAfterMs, Math.max(DUEL_LINK.answerMs, 2 * this.trip));
+    const check = (none: () => boolean, ms: number) => {
+      const due = deviceNow() + ms;
+      const run = () => !this.closed && this.ws === ws && this.linked && none() && this.silent();
+      // (Long overdue: the device slept. What came meanwhile is heard first.)
+      setTimeout(() => (deviceNow() - due > DUEL_LINK.lateMs ? setTimeout(run, DUEL_LINK.lateMs) : run()), ms);
+    };
+    check(() => this.waiting.includes(ping), wait);
+    if (still) check(still, Math.min(DUEL_LINK.askMaxMs, wait * 2 ** misses));
+  }
+
   /** A ping now if none waits: with something that matters just sent, a link that died is found the sooner. */
   ping() {
     if (this.pingAt === null) this.heartbeat();
+  }
+
+  private sendPing(): { at: number } {
+    const ping = { at: deviceNow() };
+    this.pingAt ??= ping.at;
+    this.waiting.push(ping);
+    try {
+      this.ws!.send(DUEL_PING);
+    } catch {
+      // Closing already: its close reconnects.
+    }
+    return ping;
+  }
+
+  /** The socket is open with nothing getting through, or no answer coming: put down, and made again. */
+  private silent() {
+    crumb(`${this.host.label} socket silent or no answer: reconnecting`);
+    this.drop();
+    this.lost();
   }
 
   /** The socket is gone (closed, or silent): "Reconnecting…" at once, and a try again. */
@@ -299,20 +350,10 @@ export class MatchLink {
     if (!this.linked) {
       if (now - this.startedAt <= DUEL_LINK.deadAfterMs) return;
     } else {
-      if (this.pingAt === null) {
-        this.pingAt = now;
-        try {
-          ws.send(DUEL_PING);
-        } catch {
-          // Closing already: its close reconnects.
-        }
-        return;
-      }
+      if (this.pingAt === null) return void this.sendPing();
       if (now - this.pingAt < DUEL_LINK.deadAfterMs) return;
     }
-    crumb(`${this.host.label} socket silent: reconnecting`);
-    this.drop();
-    this.lost();
+    this.silent();
   };
 
   private onVisibility = () => {

@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { devices, expect, type Page } from "@playwright/test";
 import { HIDDEN_ROOM, HIDDEN_ROOM_LINES, SERVER_LINES } from "@chessroyale/core";
 import { legalMoves } from "@chessroyale/chess";
-import { asServerAdmin, asSignedIn, localSql, submitMove, tapInTown, test } from "./helpers.ts";
+import { backStays, historyGo, asServerAdmin, asSignedIn, localSql, submitMove, tapInTown, test } from "./helpers.ts";
 import { SILLY, sillyFits } from "./silly-fit.ts";
 import { HIDDEN_FIGHT_KEY } from "../packages/app/src/town/hidden-fight.ts";
 import { KING_VS_RECLUSE } from "../packages/app/src/characters/recluse-lines.ts";
@@ -203,6 +203,12 @@ test("his room (Eric, Nov 12 and 13): Challenge is 1 of 4; leaving asks; an admi
   await still(page, "summoning");
   await expect.poll(async () => (await hook(page))?.summonT ?? 0, { timeout: 5000 }).toBeGreaterThan(1500);
   await expect(page).toHaveURL(/\/lobby\/[A-Z2-9]{5}/, { timeout: 30_000 });
+  // (Back does nothing while his fight loads, nor in it. Dec 30.)
+  const fightAt = new URL(page.url()).pathname;
+  for (let i = 0; i < 2; i++) {
+    await historyGo(page, -1);
+    expect(new URL(page.url()).pathname).toBe(fightAt);
+  }
   // The fight: against him, a party of four (you and the three bots), the team's turn.
   const phase = () => page.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
   await expect.poll(phase, { message: "the team's first turn", timeout: 120_000 }).toBe("play");
@@ -212,6 +218,7 @@ test("his room (Eric, Nov 12 and 13): Challenge is 1 of 4; leaving asks; an admi
   });
   // (His first form, Nov 13: the child, his level known.)
   expect(fight).toEqual({ boss: HIDDEN_ROOM.boss, seats: 4, hidden: true, form: "child" });
+  await backStays(page);
   expect(typeof (await page.evaluate(() => (window as any).match.boss.level))).toBe("number");
   await expect(page.locator(".boss-char").first()).toHaveClass(/ch-recluse-growing/);
   await page.waitForTimeout(1500);
@@ -470,14 +477,30 @@ test("four players, two of whom never arrive (Dec 30): the count stays at 4 of 4
       expect(outcome).toMatchObject({ kind: "fight", seat: k });
       passes.push({ lobby: outcome.lobby, pass: outcome.pass, seat: k });
     }
-    // The page loaded again during it: into the fight (it lost you your place).
+    // The page loaded again during it: into the fight (it lost you your place). Its waiting page from the first frame to the fight, never
+    // the queue's or an invite lobby (Dec 30).
+    await ann.addInitScript(() => {
+      const seen = ((window as any).__waits = [] as string[]);
+      const look = () => {
+        const kind = (window as any).match?.phase.kind;
+        const on = [".fd-queue", ".lobby-players", ".screen.center"].filter((s) => document.querySelector(s));
+        if ((!kind || kind === "loading" || kind === "lobby") && on.length && !seen.includes(on.join())) seen.push(on.join());
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
     await ann.reload();
     await expect(ann).toHaveURL(/\/lobby\/[A-Z2-9]{5}/, { timeout: 30_000 });
+    await expect(ann.getByText("Waiting for other players")).toBeVisible({ timeout: 30_000 });
+    // (Seen by the player: the page's loading cover has gone from over it.)
+    await expect(ann.locator("#shell")).toHaveCount(0);
+    await expect(ann.getByRole("button", { name: "Leave" })).toBeVisible();
     // Bo goes in with his own pass, his page loaded again in the shop; the other two never do, so the fight starts after
     // HIDDEN_ROOM.joinWaitSec.
     await loadedAgain(bo, 0, "/shop?debug");
     await expect(bo).toHaveURL(/\/lobby\/[A-Z2-9]{5}/, { timeout: 30_000 });
     for (const p of [ann, bo]) await expect.poll(() => phase(p), { message: "the team's first turn", timeout: (HIDDEN_ROOM.joinWaitSec + 60) * 1000 }).toBe("play");
+    expect(await ann.evaluate(() => (window as any).__waits), "other pages while it waited").toEqual([]);
     // Cy comes too late: refused, home with the server's words once, the pass forgotten. Di's pass on Cy's device is neither used nor dropped.
     const cy = others[1]!;
     await loadedAgain(cy, 1, "/shop?debug");

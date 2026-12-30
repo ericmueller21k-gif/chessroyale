@@ -897,8 +897,12 @@ test("a Squads party (Dec 30): the friends sheet says a friend is in once they'v
   const box = bo.page.locator(".sq-party .fd-code");
   const join = bo.page.getByRole("button", { name: "Join party" });
   await box.fill("ZZZZZ");
+  const card = () => bo.page.locator(".sq-party").boundingBox();
+  const before = await card();
   await join.click();
   await expect(bo.page.locator(".sq-party .fd-error")).toHaveText("There's no party with that code.");
+  // (The card keeps its size and place as it says so: Dec 30.)
+  expect(await card()).toEqual(before);
   await box.selectText();
   await bo.page.keyboard.insertText(` ${code.toLowerCase()} `);
   await expect(box).toHaveValue(code);

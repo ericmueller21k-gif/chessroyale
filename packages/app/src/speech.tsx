@@ -622,7 +622,8 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
       // (Neither placed by his head: both stand from the same corner, so the smaller covers no more. No room at all by your row: the noise
       // goes before he keeps quiet, offYourRow.)
       const over = m && (p?.tail === "none" || bw > Math.round(m.right - m.left) || bh > Math.round(m.bottom - m.top) || (p ? coversMore(e, { left: p.left, top: p.top, right: p.left + exact.width, bottom: p.top + exact.height }, m) : m.placed));
-      if (sub && (spills || over)) {
+      // (With teammates by him, the noise goes too before his words lie over one: the baboon's, Dec 30.)
+      if (sub && (spills || over || p?.onMates)) {
         const next = tight === 1 && (!short || short === said) ? 3 : tight + 1;
         if (lineKey) tightness.set(lineKey, next);
         // (Unseen until it's drawn at a size that fits, so no frame shows it where it doesn't.)

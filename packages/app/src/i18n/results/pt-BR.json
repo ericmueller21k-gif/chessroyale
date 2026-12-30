@@ -188,7 +188,7 @@
   "results.inInventory": "Já está no seu inventário.",
   "results.openNow": "Abrir agora",
   "results.goToInventory": "Ir ao inventário",
-  "results.scoresheets": "Planilhas",
+  "results.scoresheets": "Gravuras",
   "results.and": "{a} e {b}",
   "results.thingCrate": "caixa",
   "results.thingCrates": "{n} caixas",
@@ -212,7 +212,7 @@
   "results.gotBosses": "+{n} {n|caixa|caixas} de chefe",
   "results.gotCrates": "+{n} {crate}",
   "results.gotCratesDoubled": "+{n} {crate} (bônus de caixas)",
-  "results.gotForges": "+{n} {n|Forja|Forjas}",
+  "results.gotForges": "+{n} {n|Gravura|Gravuras}",
   "results.gotForgeCrates": "+{n} Forge {n|Crate|Crates}",
   "results.boostCrate": "Coin Boost Crate",
   "results.crateBonus": "Bônus de caixas",
@@ -276,5 +276,9 @@
   "results.partThird": "3º-4º lugar",
   "results.partFifth": "5º-8º lugar",
   "results.partSoloLimit": "Limite diário de solo",
-  "results.partQuest": "Missão"
+  "results.partQuest": "Missão",
+  "results.gotToken": "Ganhou uma ficha de {boss}!",
+  "results.gotAnToken": "Ganhou uma ficha de {boss}!",
+  "results.spendToken": "Use na loja de {boss}, na Vila Peão.",
+  "results.spendTokenS": "Use na loja de {boss}, na Vila Peão."
 }

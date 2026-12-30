@@ -24,7 +24,7 @@ import { BOARD } from "@chessroyale/core";
 import { haptic, hapticAtLift, hapticAtPress, type LiftTick } from "../haptics.ts";
 import { applyMove, isChess960Fen, pieceAt, sideToMove, touchesDark } from "@chessroyale/chess";
 import { BoardTurn, coordLabel, type QuarterTurn } from "../board-view.ts";
-import { BRUSHES, FILES, NO_MARKS, SLIDE_MS, arrowColor, boardInputs, boardSize, cellOf, destsFor, drawArrows, follow, gestureMoves, highlightColor, inCheckDrawn, marksEmpty, pieceClass, pickedUp, pieceCloseTo, positionKey, premoveDests, premovePieces, premoveQueueTurn, promoAt, promoNow, premoveSquares, pressDown, promoPremoveAt, pressMove, pressUp, readPieces, refusedMove, slidePiece, squareAtPoint, stillRunning, toggleArrow, toggleSquare, userArrowShape, USER_ARROW, type BoardPiece, type Box, type PieceCode, type Premove, type Press, type PressBoard } from "./logic.ts";
+import { BRUSHES, FILES, NO_MARKS, SLIDE_MS, arrowColor, boardInputs, boardSize, castleAim, cellOf, destsFor, drawArrows, follow, gestureMoves, highlightColor, inCheckDrawn, marksEmpty, pieceClass, pickedUp, pieceCloseTo, positionKey, premoveDests, premovePieces, premoveQueueTurn, promoAt, promoNow, promoPicks, premoveSquares, pressDown, promoPremoveAt, pressMove, pressUp, readPieces, refusedMove, slidePiece, squareAtPoint, stillRunning, toggleArrow, toggleSquare, userArrowShape, USER_ARROW, type BoardPiece, type Box, type PieceCode, type Premove, type Press, type PressBoard } from "./logic.ts";
 import { boardRatio } from "../fit/page.ts";
 import type { BoardProps } from "./types.ts";
 import { boardMarksOn, premovesOn } from "../prefs.ts";
@@ -121,8 +121,8 @@ export function OwnBoard(props: BoardProps) {
   atRef.current = at;
   const premoveAt = promoPremoveAt(premove?.key, premovesOn());
   const [opened, setOpened] = useState<PromotionAt | null>(null);
-  /** The press now went down on the picker itself, around its pieces (only its click cancels). */
-  const promoDown = useRef(false);
+  /** What the last press on the picker went down on: only that press's click cancels or picks. */
+  const promoDown = useRef<Element | null>(null);
   const promotion = promoNow(opened, at, premoveAt);
   // (And forgotten, as the dark square is: it never comes back when the board does.)
   useLayoutEffect(() => setOpened((o) => promoNow(o, at, premoveAt)), [at, premoveAt]);
@@ -142,7 +142,7 @@ export function OwnBoard(props: BoardProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [promotion]);
 
-  const acts = useMemo<BoardActs>(() => ({ move: (uci, how) => onMoveRef.current?.(uci, how), darkTry: (uci) => onDarkRef.current?.(uci), refused: onRefusedRef, stopped: stoppedRef, promote: (p) => ((promoDown.current = false), setOpened({ ...p, at: p.premove ? `premove:${p.premove.key}` : atRef.current })), selectDark: setDarkSel, local }), []);
+  const acts = useMemo<BoardActs>(() => ({ move: (uci, how) => onMoveRef.current?.(uci, how), darkTry: (uci) => onDarkRef.current?.(uci), refused: onRefusedRef, stopped: stoppedRef, promote: (p) => ((promoDown.current = null), setOpened({ ...p, at: p.premove ? `premove:${p.premove.key}` : atRef.current })), selectDark: setDarkSel, local }), []);
   // (The same element while nothing it shows has changed: Preact leaves it, and everything in it, alone.)
   const layer = useMemo(
     () => <BoardLayer fen={fen} orientation={orientation} lastMove={lastMove} interactive={interactive} moves={moves} arrows={arrows} small={small} animate={animate} marks={marks} dark={dark} darkOn={darkOn} darkSel={darkSel} turn={turn} elephants={elephants} gold={gold} decor={decor} premove={premove} acts={acts} />,
@@ -156,22 +156,24 @@ export function OwnBoard(props: BoardProps) {
       {layer}
       <BoardTurn.Provider value={turn}>{children}</BoardTurn.Provider>
       {promotion && (
-        // (A tap outside the pieces' row cancels; one in it that misses a piece, a gap between two, does nothing: review of #1302, Minor 3.
-        // Only a tap that went down on the picker: the tap that opened it, a premove's tap-tap on a phone, ends with a click on it too.)
+        // (A tap outside the pieces cancels. Only a tap that went down on the picker counts, a piece's too: the tap that opened it, on the
+        // queen's own square, ends with a click there on a phone. A key's click has no `detail`.)
         <div
           class="promo"
           role="dialog"
           aria-label={t("common.promoteTo")}
-          onPointerDown={(e) => (promoDown.current = e.target === e.currentTarget)}
-          onClick={(e) => e.target === e.currentTarget && promoDown.current && cancelPromo()}
+          onPointerDown={(e) => (promoDown.current = e.target as Element)}
+          onClick={(e) => e.target === e.currentTarget && promoDown.current === e.target && cancelPromo()}
         >
-          <div class="promo-row">
-            {(["q", "r", "b", "n"] as const).map((p) => (
+          <div class={`promo-row${turn % 2 ? " across" : ""}`}>
+            {promoPicks(promotion.to).map(({ piece: p, square }) => (
               <button
                 type="button"
                 key={p}
                 class={`promo-piece ${promoWhite ? "white" : "black"} ${p}`}
-                onClick={() => {
+                style={{ transform: place(square, orientation, turn) }}
+                onClick={(e) => {
+                  if (e.detail && !e.currentTarget.contains(promoDown.current)) return;
                   const pr = promotion;
                   setOpened(null);
                   const uci = pr.from + pr.to + p;
@@ -334,19 +336,24 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
   }
 
   const movable = (sq: string) => (canAct ? shown.get(sq)?.[0] === turnColor : premoving && shown.get(sq)?.[0] === premove!.side);
+  // (Where a gesture goes: the king onto its own rook is castling that way, `castleAim`, where the castling move itself is on.)
+  const goes = (from: string, to: string) => (premoving ? premoveDests(shown, from, castling).includes(to) : !!dests.get(from)?.includes(to));
+  const aim = (from: string, to: string) => (goes(from, to) || isChess960Fen(fen) ? to : castleAim(shown, from, to));
   const board: PressBoard = {
     piece: (sq) => shown.get(sq),
     movable,
-    canMove: (from, to) => from !== to && movable(from) && (premoving ? premoveDests(shown, from, castling).includes(to) : darkList.length > 0 || !!dests.get(from)?.includes(to)),
+    canMove: (from, to) => from !== to && movable(from) && ((!premoving && darkList.length > 0) || goes(from, aim(from, to))),
     interactive: !!interactive || premoving,
   };
-  const live = useRef({ board, shown, orientation, turn, darkOn, darkList, darkSel, fen, ykey, queue, premoving, premove });
-  live.current = { board, shown, orientation, turn, darkOn, darkList, darkSel, fen, ykey, queue, premoving, premove };
+  const live = useRef({ board, aim, shown, orientation, turn, darkOn, darkList, darkSel, fen, ykey, queue, premoving, premove });
+  live.current = { board, aim, shown, orientation, turn, darkOn, darkList, darkSel, fen, ykey, queue, premoving, premove };
 
   /** A move from the board (tap-tap or a drop): what it is, as the game sees it. */
-  const userMove = (from: string, to: string, dropped: boolean) => {
+  const userMove = (from: string, onto: string, dropped: boolean) => {
     const s = live.current;
-    if (s.darkList.length && touchesDark(from + to, s.darkList, s.fen)) {
+    const dark = s.darkList.length > 0 && touchesDark(from + onto, s.darkList, s.fen);
+    const to = dark ? onto : s.aim(from, onto);
+    if (dark) {
       const piece = pieceAt(s.fen, from);
       // (A pawn you can see reaching the last rank: you pick its piece. From the dark: a queen.)
       if (piece?.type === "p" && !s.darkList.includes(from) && (to[1] === "8" || to[1] === "1")) return setPromotion({ from, to, dark: true });
@@ -378,8 +385,9 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
   };
 
   /** A move made ahead (a premove): its piece shows at once on its new square, both squares in the premove color. */
-  const premoveMade = (from: string, to: string, dropped: boolean) => {
+  const premoveMade = (from: string, onto: string, dropped: boolean) => {
     const s = live.current;
+    const to = s.aim(from, onto);
     const side = s.premove!.side;
     landNext.current = dropped;
     dragged.current = dropped;
@@ -432,7 +440,7 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
     const s = live.current;
     const onRefused = acts.refused.current;
     if (!onRefused || !canAct || s.darkList.length) return;
-    const move = refusedMove(s.fen, moves, from, to);
+    const move = refusedMove(s.fen, moves, from, s.aim(from, to));
     if (move) onRefused(move);
   };
 
@@ -501,7 +509,8 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
     }
     const mouse = e.pointerType === "mouse";
     if (mouse && e.button === 2 && !right.current) return rightDown(e);
-    if (!e.isPrimary || (mouse && e.button !== 0)) return;
+    // (Any finger's press counts, not only the first one down: a thumb resting beside the board never stops a tap on it.)
+    if (mouse && e.button !== 0) return;
     const s = live.current;
     const box = boxOf();
     const sq = squareAtPoint(e.clientX, e.clientY, box, s.orientation, s.turn);
@@ -512,8 +521,13 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
     pressMouse.current = mouse;
     // A left-click anywhere clears your arrows and highlights (so does a move made with the mouse: it starts with one).
     if (!marksEmpty(yours(s.ykey).marks)) setMarks(s.ykey, NO_MARKS);
-    // A phone's premove (chess.com's app holds one): a tap anywhere but the move of a piece you've picked up cancels it.
-    if (!mouse && s.queue.length && !s.premove?.watch && !(selected.current && s.board.canMove(selected.current, sq))) return void (cancelPremoves(), redraw());
+    // A phone's premove (chess.com's app holds one): a tap anywhere but the move of a piece you've picked up cancels it. On another of
+    // your pieces, standing where it really is, the same press goes on and picks that one up: the next premove takes this one's place.
+    if (!mouse && s.queue.length && !s.premove?.watch && !(selected.current && s.board.canMove(selected.current, sq))) {
+      cancelPremoves();
+      const piece = s.shown.get(sq);
+      if (!s.premoving || piece?.[0] !== s.premove!.side || piece !== base.get(sq) || s.queue.some((q) => q.to === sq)) return redraw();
+    }
     // Hollow's dark, before anything else: a dark square tapped is selected; with one selected, the next tap is the
     // attempt from it (your own piece in plain sight picks that one up instead; the same square lets go).
     if (s.darkOn) {
@@ -634,8 +648,9 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
     const el = boardRef.current;
     if (!el || small) return;
     const onTouch = (e: TouchEvent) => {
-      if (e.touches.length > 1 || !e.cancelable) return;
-      const t = e.touches[0]!;
+      // (The fingers on the board: one resting beside it counts for nothing.)
+      if (!e.cancelable || [...e.touches].filter((x) => el.contains(x.target as Node)).length > 1) return;
+      const t = e.changedTouches[0]!;
       const s = live.current;
       const box = boxOf();
       const sq = squareAtPoint(t.clientX, t.clientY, box, s.orientation, s.turn);
@@ -674,12 +689,13 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
   }, []);
 
   // ---------------- Drawing ----------------
+  const checked = useMemo(() => BOARD.checkHighlight && inCheckDrawn(fen), [fen]);
   const sel = selected.current;
   const squares = new Map<string, string>();
   const mark = (sq: string, cls: string) => squares.set(sq, squares.has(sq) ? `${squares.get(sq)} ${cls}` : cls);
   if (shownLast) for (const sq of shownLast) mark(sq, "last-move");
   for (const sq of premoveSquares(queue)) mark(sq, "premove");
-  if (BOARD.checkHighlight && !local.current && inCheckDrawn(fen)) {
+  if (checked && !local.current) {
     const king = [...shown].find(([, p]) => p === `${turnColor}k`)?.[0];
     if (king) mark(king, "check");
   }

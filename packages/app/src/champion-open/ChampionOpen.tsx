@@ -247,7 +247,7 @@ export function ChampionOpen({ champion, chroma, odds, noTrade, won, onDone, onU
   }, [ended, onDone]);
 
   return (
-    <OpenLayer label={`${title}, ${colorWord(chroma)}`}>
+    <OpenLayer label={`${title}, ${colorWord(chroma)}`} back={() => ended && onDone()}>
       <div
         class={`cho${ready ? " ready" : ""}`}
         style={{ ...maskVars(), "--tier": lights[0], "--tier2": lights[1], "--power": String(TIER_POWER[tier]), ...(lights.length > 2 && { "--panes": `linear-gradient(90deg, ${lights.join(", ")})` }) }}

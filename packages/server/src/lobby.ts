@@ -10,7 +10,7 @@ import { hearsTyped, holdTyped, typedReads, typedSay, typedSeat, type TypedHeld,
 import { QUICK_CHAT, botChatLines, canSay, canSayToAll, chatCheck, chatSay, chatSent, mulberry32, noChatSent, ownedChatPacks, type BotChatMoment, type ChatSent, SERVER_LINES } from "@chessroyale/core";
 import { CROWD_PARTY, CRYSTAL_BALL, FAIRPLAY, PLAY_COINS, botStrength, crowdCounts, leaverBotSkill, packParties, type CrowdEntrant, type GameStats, type ModeRecord, type XpFacts, XP } from "@chessroyale/core";
 import { crowdPicks, type CrowdBoard, type FairMove } from "@chessroyale/anticheat";
-import { SNOWMAN_MATCH, BOSS_BRAIN, BOSS_CHECK, BOSS_STAND_IN, BOSS_PARTY, BOSS_POWERS, SANTA_MATCH, levelForMaia, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, ENGINE_SERVER, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, steadyVoteOption, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, VOTE_CLOSE_MS, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
+import { PARTY_LEAD, SNOWMAN_MATCH, BOSS_BRAIN, BOSS_CHECK, BOSS_STAND_IN, BOSS_PARTY, BOSS_POWERS, SANTA_MATCH, levelForMaia, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, ENGINE_SERVER, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, steadyVoteOption, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, VOTE_CLOSE_MS, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
 import {
   MatchRunner,
   helpedOn,
@@ -274,7 +274,7 @@ export interface Human {
   evalBar?: boolean;
   /** When they dropped (not connected since). */
   goneAt?: number;
-  /** An admin (ADMIN_EMAILS, as the Durable Object found on connecting): a lobby of admins only meets the Maia boss. */
+  /** Plays as an admin (ADMIN_EMAILS, and not as a player: admin.ts playsAsAdmin, as they took the seat): a lobby of them only meets the Maia boss. */
   admin?: boolean;
   /** Its app plays a boss request's seed (hello's `seeded`): it may check the boss's moves, and have its own compared (BOSS_CHECK). */
   seeded?: true;
@@ -928,6 +928,10 @@ export function lobbyClosing(r: LobbyRecord, connected: boolean, life = LOBBY_LI
   // (A refereed match nobody came to (santa-match.ts: a lost answer, an app closed before the join, a join that failed): it closes at
   // its `startBy`, so its account isn't held "in a match" for the idle rule's hour. The delta review of #1542, Dec 19.)
   if (r.phase === "lobby" && r.party?.referee && !r.humans.length) return { at: r.party.startBy, reason: "idle" };
+  // (A Boss Battle or Battle Tower party's room nobody is in, its members' time to arrive over: it never starts, so it closes.
+  // It held its party's floor, and the lead, for the idle rule's hour: Dec 30.)
+  if (r.phase === "lobby" && r.party?.partyCode && !connected)
+    return { at: Math.max(r.party.startBy, r.activeAt === undefined ? r.createdAt + PARTY_LEAD.noShowMs : r.activeAt + PARTY_LEAD.leadHoldMs), reason: "idle" };
   if (r.phase === "lobby" && !r.auto?.filledAt) return { at: (r.activeAt ?? r.createdAt) + life.lobbyIdleMinutes * min, reason: "idle" };
   if (connected) return null;
   return { at: (r.activeAt ?? r.startedAt ?? r.createdAt) + life.lobbyAbandonedMinutes * min, reason: "abandoned" };
@@ -1600,6 +1604,8 @@ export class LobbyCore {
     firstGames = false,
     // (The same page on a second socket, hello's `awake`: Dec 30.)
     awake = false,
+    // (An admin's account, whether or not they play as a player: staff's names stay theirs.)
+    staff = admin,
   ) {
     // (`activeAt` moves only for someone who gets in, below: a connect that's refused never keeps a lobby nobody starts open. The delta
     // review of #1542, Dec 19: anyone with a party's code could push its closing back.)
@@ -1688,7 +1694,7 @@ export class LobbyCore {
     this.r.activeAt = this.io.now();
     // (A name the filter refuses becomes "Player N", like an empty one: text-filter.ts.)
     // ("HunChess" in a name is staff's only, Nov 27: a non-admin's seat gets "Player N" for it.)
-    const clean = seatName(name, `Player ${this.r.humans.length + 1}`, admin);
+    const clean = seatName(name, `Player ${this.r.humans.length + 1}`, admin || staff);
     const id = `p${++this.r.counter}`;
     const newToken = reseat ? token! : Array.from({ length: 24 }, () => Math.floor(this.rng() * 16).toString(16)).join("");
     this.r.humans.push({
