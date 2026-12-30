@@ -10783,6 +10783,7 @@ body:has(.gk-command) > .dk-plus {
 .reveal-desc {
   font-size: 13px;
   color: #c7d2fe;
+  text-wrap: balance;
 }
 .reveal-actions {
   display: flex;

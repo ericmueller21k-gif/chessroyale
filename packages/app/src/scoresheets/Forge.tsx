@@ -325,6 +325,7 @@ function Reveal({ it, e, onDone }: { it: ItemInstance; e: EtchingView; onDone: (
   useRedrawOn(onAccountChange);
   const worn = account().profile?.locker?.equipped[slot] === it.id;
   const done = useRef<HTMLButtonElement>(null);
+  const title = t("scoresheets.tierEtching", { tier: tierName(e.tier).toUpperCase() });
   const wear = () => {
     play("menuSelect");
     // (Shown at once; not saved, the button goes back to Wear it and the reason shows.)
@@ -333,7 +334,9 @@ function Reveal({ it, e, onDone }: { it: ItemInstance; e: EtchingView; onDone: (
   };
   return (
     <div class={`fg-reveal fg-reveal-${e.tier}`} style={{ "--tier": TIER_COLOR[e.tier], "--etch": TIER_COLOR[e.tier] }} data-testid="forge-reveal">
-      <h2 class="fg-reveal-tier">{t("scoresheets.tierEtching", { tier: tierName(e.tier).toUpperCase() })}</h2>
+      <h2 class="fg-reveal-tier" style={{ "--letters": Math.max(...title.split(/\s+/).map((w) => w.length)) }}>
+        {title}
+      </h2>
       <div class="fg-reveal-etch" data-testid="forge-reveal-name">
         <EtchRow e={e} />
       </div>
@@ -489,15 +492,15 @@ export function ForgeFlow({ forge, fresh, onClose, still }: { forge: ForgeView; 
       <>
         {none && waits ? (
           <button type="button" class="ff-button small" data-testid="forge-open-crate" onClick={() => setCrate(true)}>
-            ▶ {t("scoresheets.openIt")}
+            ▶ <Fit k="scoresheets.openIt" />
           </button>
         ) : (
           <button type="button" class="ff-button small" disabled={!c || !!c.block || busy} data-testid="forge-go" onClick={toForge}>
-            ▶ {t("scoresheets.etchIt")}
+            ▶ <Fit k="scoresheets.etchIt" />
           </button>
         )}
         <button type="button" class="ff-button small" onClick={onClose}>
-          ▶ {t("scoresheets.later")}
+          ▶ <Fit k="scoresheets.later" />
         </button>
       </>
     ) : step === "replace" ? (

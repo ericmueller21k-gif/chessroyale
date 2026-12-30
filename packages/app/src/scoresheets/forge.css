@@ -209,9 +209,15 @@
   overflow: auto;
 }
 .fg-actions {
-  display: flex;
-  gap: 10px;
-  justify-content: center;
+  display: grid;
+  /* (The first says the longer words: "Replace and etch".) */
+  grid-template-columns: minmax(0, 1fr) 112px;
+  gap: 8px;
+  width: min(330px, 100%);
+}
+.fg-actions > button {
+  width: 100%;
+  white-space: nowrap;
 }
 /* (Nothing to etch yet: the crate your first item is in.) */
 .fg-none {
@@ -235,6 +241,8 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   width: 100%;
+  /* (Room for the picked one's outline: the list scrolls, so it would be cut at its edge.) */
+  padding: 5px;
   align-self: start;
 }
 @media (min-width: 700px) {
@@ -495,8 +503,8 @@
   --shine: linear-gradient(100deg, #a78bfa 0%, #67e8f9 18%, #ecfeff 30%, #fde047 46%, #f0abfc 64%, #c4b5fd 82%, #a78bfa 100%);
 }
 .fg-reveal-transcendent .fg-reveal-tier {
-  /* (Its one word is 12 letters and can't wrap: sized to fit the screen's width, 27 px on a 360 px phone.) */
-  font-size: min(36px, calc((100vw - 36px) / 12));
+  /* (Its longest word can't wrap, 12 letters in English and 13 in Portuguese: sized to fit the screen's width, 25 px on a 360 px phone.) */
+  font-size: min(36px, calc((100vw - 60px) / var(--letters, 12)));
 }
 @keyframes fg-tier-sweep {
   from {
