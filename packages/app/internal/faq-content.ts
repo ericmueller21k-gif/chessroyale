@@ -1321,7 +1321,7 @@ function crates(src: FaqSources): FaqSection {
   // (Each chance exact: under 0.1% as "1 in N", purityOddsText; the review of #1007.)
   const purity = src.purity.map((b) => `| ${b.low === b.high ? `exactly ${num(b.low, 1)}%` : `${num(b.low, 1)}% to ${num(b.high, 1)}%`} | ${purityOddsText(b.weight, pTotal)} |`).join("\n");
   const shiny = sum(src.purity.filter((b) => b.low >= 90).map((b) => b.weight)) / pTotal;
-  // Boss tokens and boss crates (Nov 2): each boss crate's ride, the only item behind its Fischer Random.
+  // Boss tokens and boss crates (Nov 2): each boss crate's own rides, the only items behind its Fischer Random (each one's share where there's more than one).
   const bt = src.bossTokens;
   const bp = src.bossCratePrice;
   const fischerShare = (c: CrateDef) => {
@@ -1329,7 +1329,14 @@ function crates(src: FaqSources): FaqSection {
     return (live.find((x) => x.tier === "fischer")?.weight ?? 0) / (sum(live.map((x) => x.weight)) || 1);
   };
   const bossCrates = src.bossCrates
-    .map((c) => `**${c.name}** holds ${itemDef(c.ride)?.name ?? c.ride} (${pct(fischerShare(c), 0)} of the time: the only item behind its Transcendent) and ${c.items.length - 1} Common to Epic items`)
+    .map((c) => {
+      const ride = (id: string) => itemDef(id)?.name ?? id;
+      const rides =
+        c.rides.length === 1
+          ? `${ride(c.ride)} (${pct(fischerShare(c), 0)} of the time: the only item behind its Transcendent)`
+          : `${c.rides.map((id) => `${ride(id)} (${pct(itemChance(c, id), 1)} of the time)`).join(", ")}, the only items behind its Transcendent,`;
+      return `**${c.name}** holds ${rides} and ${c.items.length - c.rides.length} Common to Epic items`;
+    })
     .join("; ");
   // (Dec 5: the boss crates' strip, their rider tile and the boss ride's exclusive colors; every boss crate shares one template.)
   const boss = src.bossCrates[0];
@@ -1400,7 +1407,7 @@ Some items take a second color (a present's ribbon, a suit's tie), rolled the sa
 |---|---|
 ${purity}
 
-**Boss tokens and boss crates.** A boss battle, won or lost, counts once it reaches ${bt.moves} of your moves or ${bt.minutes} minutes. In any ${bt.windowHours} hours, your first counted battle always gives you a boss's token (one of the bosses you can meet, each equally likely), and each one after that gives one ${pct(bt.chance, 0)} of the time, up to ${bt.cap}. Our server decides, never your device. A boss battle played on your device (Boss alone, a Solo raid, a boss challenged in his home) gives no boss token, and neither does a Boss Battle party of only friends or a boss raid nobody else joins: one device's word could be made up. A boss's shop in the town sells its crate for ${n(bp.tokens, "token")} of that boss, or ${n(bp.withKey.tokens, "token")} and ${n(bp.withKey.keys, "crate key")}: ${bossCrates}. Every boss crate's strip: ${bossStrip}. The Rider tile gives one of ${boss?.riders?.length ?? 0} crate riders, each equally likely (${riderNames}), in an ordinary color roll; these rides come from no other crate. Its boss's ride from its own crate always comes in one of ${rideColors}, each equally likely; ${listOf(onlyColors, "and")} ${onlyColors.length > 1 ? "come" : "comes"} from nothing else. One boss-crate opening in ${Math.round(1 / BOSS_CRATE_RIDERS.tease)} teases (only ever one whose strip lands on a box): the strip teeters on a rider tile beside the winner, then shoots on, slides back or stops short (the device's own dice: the item is the server's roll). A rider landing plays the same teeter, then lands on the rider. A crate you buy goes into your inventory (the Crates tab), where you open it like any crate, once.
+**Boss tokens and boss crates.** A boss battle, won or lost, counts once it reaches ${bt.moves} of your moves or ${bt.minutes} minutes. In any ${bt.windowHours} hours, your first counted battle always gives you a boss's token (one of the bosses you can meet, each equally likely), and each one after that gives one ${pct(bt.chance, 0)} of the time, up to ${bt.cap}. Our server decides, never your device. A boss battle played on your device (Boss alone, a Solo raid, a boss challenged in his home) gives no boss token, and neither does a Boss Battle party of only friends or a boss raid nobody else joins: one device's word could be made up. A boss's shop in the town sells its crate for ${n(bp.tokens, "token")} of that boss, or ${n(bp.withKey.tokens, "token")} and ${n(bp.withKey.keys, "crate key")}: ${bossCrates}. When a boss has more than one ride, the crate's page shows the chance of each. Every boss crate's strip: ${bossStrip}. The Rider tile gives one of ${boss?.riders?.length ?? 0} crate riders, each equally likely (${riderNames}), in an ordinary color roll; these rides come from no other crate. Its boss's ride from its own crate always comes in one of ${rideColors}, each equally likely; ${listOf(onlyColors, "and")} ${onlyColors.length > 1 ? "come" : "comes"} from nothing else. One boss-crate opening in ${Math.round(1 / BOSS_CRATE_RIDERS.tease)} teases (only ever one whose strip lands on a box): the strip teeters on a rider tile beside the winner, then shoots on, slides back or stops short (the device's own dice: the item is the server's roll). A rider landing plays the same teeter, then lands on the rider. A crate you buy goes into your inventory (the Crates tab), where you open it like any crate, once.
 
 **The Mythic Crate.** The rarest crate opens with a crate key like the others, and every one is a Transcendent spin: ${my.tiers}${my.prize ? `; and its own prize, a Mythic item in no other crate, ${pct(my.prize, 1)}` : ""}. It's never a bonus crate, a daily reward or a level-up crate.
 ${onlyCrates}
@@ -1541,7 +1548,7 @@ function credits(src: FaqSources): FaqSection {
 - **Maia-3**, the human-like model ${src.brain.forPlayers ? "behind [the bosses](#maia-brain)" : "[being tested](#maia-brain) for bosses"}: by the CSSLab, University of Toronto, under the AGPL-3.0 ([Maia-3](https://github.com/CSSLab/maia3)). It runs as its own separate program in your browser; our Maia box's [source code](/engine/maia/maia-box-source.tar.gz) is free to download ([notice](/engine/maia/NOTICE.txt), [license](/engine/maia/LICENSE.txt)).
 - **The chess pieces** are HunChess's own, drawn for the game (Alfil's elephant and Don Dough's gold pieces too).
 - **Classic piece sounds** and their variations: made by HunChess, in code, from nothing ([how each was made](/sounds/SOURCES.md)).
-- **Sounds and music:** Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves. None of it was made with AI. The Stranger's voice was sung for the game by a real singer; every instrument is made in code.
+- **Sounds and music:** Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves. The Stranger's voice was sung for the game by a real singer; every instrument is made in code.
 - **The app** is built with Preact (MIT) and chess.js (BSD), in the Archivo, Archivo Black and Press Start 2P fonts (SIL Open Font License) ([licenses](/licenses/third-party.txt)). Its other sounds are free of rights (CC0), royalty free or the game's own.
 `,
   };

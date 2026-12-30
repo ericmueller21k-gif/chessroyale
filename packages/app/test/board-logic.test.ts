@@ -11,7 +11,9 @@ import {
   cellOf,
   destsFor,
   dragStarted,
+  BRUSHES,
   drawArrows,
+  partyBrush,
   follow,
   gestureMoves,
   pieceClass,
@@ -396,6 +398,23 @@ describe("arrows", () => {
     // Black's way up, the same arrow points down the screen.
     const [b] = drawArrows([{ move: "e2e4", brush: "green" }], "black");
     expect(b).toMatchObject({ x1: -0.5, y1: -2.5 });
+  });
+
+  it("teammates on the same move share one arrow, each color inside the last; another move, and every other arrow, keeps its width", () => {
+    const party = (...picks: [string, 0 | 1 | 2 | 3][]) => drawArrows(picks.map(([move, seat]) => ({ move, brush: partyBrush(seat) })), "white");
+    for (const n of [2, 3, 4]) {
+      const same = party(...([0, 1, 2, 3] as const).slice(0, n).map((seat): [string, 0 | 1 | 2 | 3] => ["e2e4", seat]));
+      expect(new Set(same.map((a) => a.brush)).size).toBe(n);
+      // One place, at the size it had alone, and equal bands of each color.
+      for (const a of same) expect(a).toMatchObject({ x1: same[0]!.x1, y1: same[0]!.y1, x2: same[0]!.x2, y2: same[0]!.y2 });
+      expect(same[0]!.width).toBe(BRUSHES.party0.width);
+      // (Solid inside the first, or the colors mix.)
+      expect(same.map((a) => a.opacity)).toEqual([BRUSHES.party0.opacity, ...same.slice(1).map(() => 1)]);
+      same.forEach((a, i) => expect(a.width).toBeCloseTo((BRUSHES.party0.width * (n - i)) / n, 6));
+    }
+    // (A promotion to another piece is the same arrow.)
+    expect(party(["e7e8q", 0], ["e7e8n", 1], ["d2d4", 2]).map((a) => a.width)).toEqual([13, 6.5, 13]);
+    expect(drawArrows([{ move: "e2e4", brush: "green" }, { move: "e2e4", brush: "red" }], "white").map((a) => a.width)).toEqual([10, 10]);
   });
 
   it("are turned with the board", () => {
