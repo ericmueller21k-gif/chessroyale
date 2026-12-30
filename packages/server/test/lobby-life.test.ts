@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CROWD_KNOCKOUTS, FRONT_DOOR, LEAVING, LOBBY_LIFE, RAID_SETTINGS, modeSettings, type Settings } from "@chessroyale/core";
+import { legalMoves } from "@chessroyale/chess";
 import { LEFT_MATCH, MATCH_ENDED, lobbyClosing, outOfMatchSince } from "../src/lobby.ts";
 import { setup } from "./lobby-fixture.ts";
 
@@ -107,7 +108,7 @@ describe("lobby: closing (LOBBY_LIFE)", () => {
     }
   });
 
-  it("out of the match (a party's lead waits on it): resigned, gone LEAVING.awayMs, cut or not, or never in it; a short drop, or cut and still watching, isn't", () => {
+  it("out of the match (a party's lead waits on it): resigned, gone LEAVING.awayMs, or never in it; a short drop isn't", () => {
     const L = setup({ ...crowd("team") });
     for (const n of ["ann", "bo", "cy"]) L.core.connect(undefined, n, "phone", false, null, undefined, `user-${n}`);
     const since = (who: string) => outOfMatchSince(L.core.record, `user-${who}`, L.now);
@@ -126,12 +127,35 @@ describe("lobby: closing (LOBBY_LIFE)", () => {
     L.advance(2000);
     expect(L.core.record.left!.map((l) => l.id)).toEqual(["p2", "p1"]);
     expect(since("ann")! - closed).toBeGreaterThanOrEqual(LEAVING.awayMs);
-    // Cy is cut and watches on: in it. Then closes the tab too.
-    const rec = { ...L.core.record, humans: [{ ...L.core.record.humans[0]!, connected: true }] };
-    expect(outOfMatchSince(rec, "user-cy", L.now)).toBeNull();
-    const gone = { ...rec, humans: [{ ...rec.humans[0]!, connected: false, goneAt: L.now }] };
-    expect(outOfMatchSince(gone, "user-cy", L.now + LEAVING.awayMs - 1)).toBeNull();
-    expect(outOfMatchSince(gone, "user-cy", L.now + LEAVING.awayMs + 5000)).toBe(L.now + LEAVING.awayMs);
+  });
+
+  it("cut and watching on is in the match; the tab closed then, out of it after LEAVING.awayMs too (the match itself never takes a cut player out)", () => {
+    // (More people than the last places, all moving: someone's cut.)
+    const L = setup({ ...crowd("team") });
+    for (let i = 1; i <= 40; i++) L.core.connect(undefined, `P${i}`, "phone", false, null, undefined, `user-p${i}`);
+    L.core.message("p1", { t: "start" });
+    const cut = () => L.core.record.humans.find((h) => L.core.save().runner?.state.players.find((p) => p.id === h.id)?.alive === false)?.id;
+    for (let i = 0; i < 4000 && !cut() && L.core.record.phase !== "results"; i++) {
+      for (const h of L.core.record.humans) {
+        const r = L.last(h.id, "round");
+        if (L.core.record.phase === "play" && r?.board && !r.watching && r.alive) L.core.message(h.id, { t: "pick", key: r.key, move: legalMoves(r.board.fen)[0]! });
+      }
+      L.inbox.clear();
+      L.advance(Math.max(1, (L.core.nextAlarm ?? L.now + 1000) - L.now));
+    }
+    const id = cut()!;
+    expect(id).toBeDefined();
+    expect(L.core.record.phase).not.toBe("results");
+    const since = () => outOfMatchSince(L.core.record, `user-${id}`, L.now);
+    L.advance(LEAVING.awayMs * 2);
+    expect(since(), "watching").toBeNull();
+    const closed = L.now;
+    L.core.disconnect(id);
+    L.advance(LEAVING.awayMs - 1000);
+    expect(since(), "a short drop").toBeNull();
+    L.advance(1000);
+    expect(since()).toBe(closed + LEAVING.awayMs);
+    expect(L.core.record.left?.some((l) => l.id === id) ?? false).toBe(false);
   });
 
   it("someone who closed the app as the match began and never came back: a loss, last of 100; back with the old seat, she's told she left", () => {
