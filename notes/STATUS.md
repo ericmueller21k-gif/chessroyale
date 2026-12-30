@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 ~02:55Z. #1903 OPEN: the admin sweep** (`claude/admin-sweep` 749bf0256, full run). Settings, Testing: "See the game as a player". List: `notes/admin-sweep-list.md`. After it merges, a small job: tell the server the switch is on, so an admin's tower, bonus/boss crates and crate etchings are a player's (its items 3 to 5); the claw machine's "+3" button goes with it; the drawing switches go behind the test switches at the opening.
+- Party lead fix: d4399685b on `claude/party-tower`, for every kind of party; hold after a game becomes 60 s. Squads' helper tries it with its own fix. One reviewer for both once pushed.
+
 - **Dec 30 ~02:50Z. The party that stays together: design `notes/party-together-design.md`, pictures `stills/party-together`, SENT to Eric.** Asked one thing: build it like this, with your party's names always showing in Chess Town (exception to his near-only name rule)? My calls: up to 8; join by link too; the home button turns gold (not the pawns on the card).
   After his yes: five parts in order, part 1 after the tower's lead fix and Squads' `placed` fix are merged. Full lane for 1 to 3.
 
