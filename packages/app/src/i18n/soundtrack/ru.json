@@ -4,5 +4,6 @@
   "soundtrack.play": "Включить {song}",
   "soundtrack.pause": "Приостановить {song}",
   "soundtrack.download": "Скачать {song}",
-  "soundtrack.all": "Скачать всё ({n} МБ)"
+  "soundtrack.all": "Скачать всё ({n} МБ)",
+  "soundtrack.seek": "Место в песне"
 }

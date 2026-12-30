@@ -4,5 +4,6 @@
   "soundtrack.play": "Play {song}",
   "soundtrack.pause": "Pause {song}",
   "soundtrack.download": "Download {song}",
-  "soundtrack.all": "Download all ({n} MB)"
+  "soundtrack.all": "Download all ({n} MB)",
+  "soundtrack.seek": "Place in the song"
 }

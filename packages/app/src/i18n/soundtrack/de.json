@@ -4,5 +4,6 @@
   "soundtrack.play": "{song} abspielen",
   "soundtrack.pause": "{song} anhalten",
   "soundtrack.download": "{song} herunterladen",
-  "soundtrack.all": "Alle herunterladen ({n} MB)"
+  "soundtrack.all": "Alle herunterladen ({n} MB)",
+  "soundtrack.seek": "Stelle im Song"
 }

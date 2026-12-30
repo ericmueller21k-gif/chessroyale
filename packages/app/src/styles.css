@@ -15560,10 +15560,40 @@ a.fd-row-link {
   flex-direction: column;
   gap: 6px;
 }
-.st-player audio {
-  display: block;
+/* (What scrolls under it doesn't show again in the gap above it. The page's head stays over that strip: with a notch it reaches Back.) */
+.st-player::before {
+  content: "";
+  position: absolute;
+  inset: calc(-10px - env(safe-area-inset-top)) 0 calc(100% + 1px);
+  background: var(--fd-bg);
+}
+.st > .fd-page-head {
+  position: relative;
+  z-index: 2;
+}
+.st-player > .st-play {
+  background: var(--fd-gold);
+  color: var(--fd-gold-ink);
+}
+.st-now {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--fd-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.st-now span {
+  flex: none;
+}
+.st-player input {
   width: 100%;
-  height: 40px;
+  height: 32px;
+  margin: 0;
+  accent-color: var(--fd-gold);
+  cursor: pointer;
+  touch-action: none;
 }
 .st img {
   flex: none;

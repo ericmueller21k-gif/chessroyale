@@ -1,0 +1,26 @@
+# The soundtrack
+
+`/soundtrack` lists the game's songs as whole tracks: a cover, a name, a length, Play and a download each, one player at the top, and
+"Download all" (a zip). It needs no sign-in, no menu links to it yet, and it says nothing of songs a player hasn't met.
+
+## How it works
+
+- **The songs:** `packages/app/public/tracks/<id>.mp3` (128 kbps, tagged with title, artist, album, number and cover) and `<id>.jpg`, 71 MB
+  in all. `packages/server/src/soundtrack-songs.json` lists them in album order with each one's length, bytes and CRC-32.
+- **Who gets what** (`packages/server/src/soundtrack.ts`): Cloudflare hands every `/tracks/` request to the Worker first (`wrangler.jsonc`,
+  `run_worker_first`). A song with `"only": "admins"`, or whose id is in `BOSS_ADMIN_FIRST`, is an admin's alone; `"only": "dungeon"` opens
+  with `HOLIDAY_DUNGEON.from`. For anyone else it isn't in `/tracks/list.json` or the zip, and its files answer 404.
+  Taking a boss out of `BOSS_ADMIN_FIRST` puts its song on everyone's page with no other change.
+- **What that doesn't hide:** the game's own loops stay at `/music/` for anyone who knows a name, and this repo is public.
+- **Seeking:** the Worker reads the Range header itself and answers 206 with that part (an iPhone plays nothing without it).
+- **The zip** is built as it's sent, each song stored as it is, from the lengths and CRCs in the list.
+- **Never precached** by the service worker, and never kept by it (`vite.config.ts`, `sw-template.js`).
+- **The page** (`packages/app/src/screens/Soundtrack.tsx`) has one `<audio>`. No music of the game's plays on the front door's pages.
+
+## Adding or changing a song
+
+Put the finished song (`<id>.wav`) in a folder, add its line to `soundtrack-songs.json` (`id`, `name`, `n`, `only`), then
+`npx tsx scripts/soundtrack.ts <folder> <id>`: it makes the MP3 and the cover from the game's art and fills in the numbers. Every
+version committed stays in the repo's history, so commit a song once, when it's final. Never commit a WAV.
+
+Tests: `packages/server/test/soundtrack.test.ts` (who gets what, Range, the zip, the files against the list), `e2e/soundtrack.spec.ts`.
