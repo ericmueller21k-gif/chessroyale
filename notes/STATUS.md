@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 06:50Z.** **#1909** (50 v 50 party) new sha 9977d3e4, full run going. **PR #1920** (other-browsers 9231be41: Language, Country and birthday menus 44 px in Safari on a Mac; the other browser faults were the test browsers' own; targeted) going. **wake-fresh** 69a40320: the reviewer found two ways a lost link drops engine work (a judge's quick answer, the boss's checker); both being fixed, then PR full-e2e.
+
 - **Dec 30 06:40Z.** **PR #1919** (test-retries part A: closed notices stay closed after a reload; "Turn on chat?" closes on the tap; 3fb68040, targeted, runs every spec). Part B `claude/test-retries-guards` 69f5abbc is ready but edits guard files: **needs Eric's OK** (ask once, plainly, after his Focus mode pick). **party-tower** 4d42270a (main merged in): plays four more things, then final sha + body + stills → reviewer's look → PR full-e2e. For the party-together design: Invite greyed for a friend who was kicked.
 
 - **Dec 30 06:42Z.** **#1914 (soundtrack page) MERGED, LIVE** at hunchess.com/soundtrack (main 12989192; 2,322 passed, 0 flaky; signed out it shows the sign-in page, as meant). Follow-up **PR #1918** (soundtrack-2, 2660bbe4, targeted) running. **party-hidden-2** ec4554c7: looks approved on all 8 sizes; merges main in once more (boss-party.spec.ts), then its PR. **gifts part 5** (three lines): `claude/gifts-5-lines`, session_01JuCWRsJpWGNmHoPqgJmHvY.
