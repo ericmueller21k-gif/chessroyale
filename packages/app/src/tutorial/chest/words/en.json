@@ -3,7 +3,7 @@
   "tutorial.chest.hello": "You just got {items} new items. Let me show you where they are.",
   "tutorial.chest.again": "Let me show you around your locker.",
   "tutorial.chest.locker": "This is your locker. Anything you get from a crate goes here.",
-  "tutorial.chest.slots": "Every item has its own place. You can wear one on your head, one on your face, and so on.",
+  "tutorial.chest.slots": "Every item has its place. You can wear one on your head, one on your face, and so on. Champions have a tab too.",
   "tutorial.chest.wear": "Tap your {item} to try it.",
   "tutorial.chest.worn": "There's your pawn wearing it. Other players see it too when you play.",
   "tutorial.chest.wornRide": "There's your pawn riding it.",

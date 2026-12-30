@@ -4044,6 +4044,7 @@ export function App() {
         chat={chat}
         side={side}
         intent={homeIntent}
+        onIntentUsed={() => setHomeIntent(null)}
         raid={raidOpen}
         full={raidFull}
         onChessTown={nav.chessTown}
