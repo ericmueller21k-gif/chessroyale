@@ -84,6 +84,16 @@
 .pp-yours-link:focus-visible {
   outline: 2px solid var(--fd-gold);
 }
+/* (One column in the middle of a wider screen, a tablet's: rounded, in line with the cards' edge.) */
+@media (min-width: 600px) {
+  .pp:not(.pp-wide) .pp-yours-tab {
+    right: 0;
+    border-radius: 12px;
+  }
+  .pp:not(.pp-wide) .pp-yours-link {
+    right: 6px;
+  }
+}
 .pp-wide .pp-yours-tab {
   right: 24px;
   bottom: 100%;

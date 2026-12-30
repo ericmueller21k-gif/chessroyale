@@ -849,7 +849,7 @@ test("your two pages (Eric, Dec 30): View private profile and View public profil
   await back.click();
   await expect(home).toHaveText("Eric");
 
-  // At every key size: the tab joined to the card's top (a phone's: to the screen's edge), whole, over nothing; the page as everyone's.
+  // At every key size: the tab joined to the card's top (a phone's: to the screen's edge; a tablet's column: in line with the cards), whole, over nothing; the page as everyone's.
   await home.click();
   await expect(page.locator(".pp:not(.pp-loading)")).toBeVisible();
   for (const s of KEY_SIZES) {
@@ -863,7 +863,7 @@ test("your two pages (Eric, Dec 30): View private profile and View public profil
       const wide = !!document.querySelector(".pp-wide");
       const words = T(".pp-yours-tab");
       return {
-        joined: wide ? Math.abs(tab.bottom - card.top) <= 1.5 && tab.right < card.right : Math.abs(tab.right - page.right) <= 1,
+        joined: wide ? Math.abs(tab.bottom - card.top) <= 1.5 && tab.right < card.right : Math.abs(tab.right - (page.right < innerWidth ? card.right : innerWidth)) <= 1,
         whole: words.left >= tab.left && words.right <= tab.right && words.top >= tab.top && words.bottom <= tab.bottom && tab.top >= 0 && tab.right <= innerWidth,
         over: [T(".pp-title"), B(".pp-head .fd-back"), B(".pp-avatar"), T(".pp-name"), link].filter((q) => hit(tab, q)).length + [B(".pp-avatar"), T(".pp-name"), T(".pp-seen")].filter((q) => hit(link, q)).length,
         finger: link.height >= 44 && link.width >= 80,

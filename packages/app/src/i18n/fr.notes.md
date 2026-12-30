@@ -222,3 +222,5 @@ Dec 24, every other screen: the five guard specs in French at every key size, an
 Colosseum, Chess Town with a shop, and sign-in up to the birth date. What the guard still reports can't be fixed here: a word whose
 neighbor is shorter than the English one ("Or III", "7e", "Niv. 1/5"), "Game played" in the test scenes, the landing page's "Escouades"
 chip, "Épique" and the color names, and one or two pixels on "Ginger gagne", "Vous abandonnez" and the Inventory's tabs.
+
+Dec 30, your own public profile: the tab "Viewing public profile" is "Votre profil public", the link "View private profile" is "Voir le profil privé". "Viewing" is left out: the tab has two short lines on a phone.
