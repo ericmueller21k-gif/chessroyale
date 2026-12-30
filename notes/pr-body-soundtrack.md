@@ -14,13 +14,14 @@ admin's alone. For anyone else they're not in the list or the zip, and their son
 **What that doesn't hide:** this repo is public, `/music/` serves the game's own loops by name, and an oddly written address of a hidden song (`/%74racks/…`)
 redirects to the plain one, which tells someone who already guessed the name that a file is there (never the song).
 
-**Please review:** `packages/server/src/index.ts` (`hasAccount`: every `/tracks/` request without a signed-in session gets the same 401, before any file is
-read, and with no session before the database is; `askedByAdmin`), `soundtrack.ts` (who gets a hidden song), `wrangler.jsonc` (`/tracks/*` reaches the Worker first).
+**Please review:** `packages/server/src/index.ts` (`soundtrackRoute`: a song's request goes through the same gates as every other, with a rate limit of its
+own; without an account, the same 401 for every address, before any file is read), `soundtrack.ts` (who gets a hidden song; songs are sent as they're
+read, never held whole), `wrangler.jsonc` (`/tracks/*` reaches the Worker first).
 
 **New words** (all six languages): Soundtrack; The soundtrack didn't load.; Play, Pause, Download {song}; Download all ({n} MB); Place in the song; Settings' Soundtrack ›.
 
 **Changed checks (old → new):** none weakened. `languages.spec.ts` also measures `/soundtrack`; `playwright.config.ts` has an admin for the new spec.
-New: `packages/server/test/soundtrack.test.ts` (6), `e2e/soundtrack.spec.ts` (5: the last two show a song stops under a tutorial, the town and a found 1 v 1).
+New: `packages/server/test/soundtrack.test.ts` (8), `e2e/soundtrack.spec.ts` (6: two show a song stops under a tutorial, the town and a found 1 v 1).
 
 **Run locally, all green:** all of `packages/app/test` and `packages/server/test`, the soundtrack spec, the Settings, guest, install and languages checks, typecheck.
 At the eight sizes and 1536 x 730 nothing is cut or off screen; Settings' new row moves only what's under it, by its own height. **Not checked:** a real iPhone or WebKit (none here); nobody has listened.
