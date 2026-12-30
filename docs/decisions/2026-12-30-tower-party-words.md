@@ -2,7 +2,8 @@
 
 - **Resign** on a party's floor uses the solo climb's words: free before the party's 2nd move, then a life, or the end of the run. It said "It counts
   as a loss." from the first move. On a friend's solo climb nothing of yours is at stake, so before the 2nd move it says your seat is freed.
-- **Away too long:** "You were away too long, so you left the floor." or "… and lost a life.", from your own climb once the room has written it. It
+- **Away too long:** "You were away too long, so you left the floor." or "… and lost a life.", from your own climb once the room has written it
+  (the first one too when you had no life left: the clerk says the climb is over). It
   said a bot took your seat, and none does there.
 - **A crate floor's end page names the crate** (the director's ask: the player was told nowhere). "+1 Winter Crate" and its picture land in the
   tickets' box, where the piles were, once they've gone in, so nothing moves. The room notes the crate in the climb's last result only when the

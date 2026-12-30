@@ -647,13 +647,18 @@ export function placeBubble(e: HTMLElement, head: Box, ownSmall = false, away = 
         Object.assign(e.style, { padding: "", lineHeight: "", maxWidth: "" });
         return found;
       };
-      // (Clear of them all through its pop-in; else by MATE_GAP; last, before his words lie over anyone, right on their edge.)
-      over(BUBBLE_DIP);
-      place = fitted();
-      for (const gap of [MATE_GAP, 0]) {
-        if (place) break;
-        over(gap);
-        place = fitted() ?? squeezed();
+      // (Right on their edge first: what finds no place there finds none with a gap either, so it isn't tried again. Then clear of them all
+      // through its pop-in, else by MATE_GAP; the first place is the last resort, before his words lie over anyone.)
+      over(0);
+      const plain = fitted();
+      const edge = plain ?? squeezed();
+      if (plain) {
+        over(BUBBLE_DIP);
+        place = fitted();
+      }
+      if (edge && !place) {
+        over(MATE_GAP);
+        place = (plain && fitted()) ?? squeezed() ?? edge;
       }
       (figs = figures), (off = soft), (room = undefined);
     }

@@ -114,7 +114,7 @@ import { HiddenRoomClient, type RoomOutcome } from "./hidden-net.ts";
 import { keepHiddenFight } from "./hidden-fight.ts";
 import { RoomNote } from "./HiddenRoom.tsx";
 import { Confirm } from "../components/MatchMenu.tsx";
-import { TOWER_WORDS, askFloor, enterTowerFloor, floorAfter, livesOf, startOver, towerApi, type FloorPlay, type FloorStart, type RunKind, type TowerStripInfo } from "../tower.ts";
+import { TOWER_WORDS, askFloor, enterTowerFloor, floorAfter, floorTookLife, livesOf, startOver, towerApi, type FloorPlay, type FloorStart, type RunKind, type TowerStripInfo } from "../tower.ts";
 import { enterPartyFloor, onPartyFloor, partyFloorInfo, partyMates, rejoinTowerParty, type PartyFloor } from "../tower-party.ts";
 import type { FloorScript } from "./shops/tower-floor-scene.ts";
 import type { ClerkSay } from "./shops/tower-scene.ts";
@@ -1055,10 +1055,11 @@ export function TownScreen({
         const copy = a.body.runs[f.mine === "solo" ? "solo" : "party"];
         // (Your copy on past the floor: won, or a life spent (Nov 20); none open: the climb is over.)
         if (!copy?.fight?.lobby) {
-          const { on, cleared, again } = floorAfter(copy, f.floor);
+          const after = floorAfter(copy, f.floor);
+          const { on, cleared, again } = after;
           // (Left before it counted: the lobby, as a solo climb's free leave. Dec 30: the clerk said the climb was over.)
           if (again) return { lobby: true, error: null, floor: f.floor, mode: "won", lives: copy!.lives };
-          return { lobby: false, error: null, floor: f.floor, mode: on ? "won" : "out", lives: copy ? copy.lives : 0, cleared, life: !cleared, ...(on ? {} : { climb: climbOf(had !== null && a.body.best.solo > had) }) };
+          return { lobby: false, error: null, floor: f.floor, mode: on ? "won" : "out", lives: copy ? copy.lives : 0, cleared, life: floorTookLife(after, f.lives), ...(on ? {} : { climb: climbOf(had !== null && a.body.best.solo > had) }) };
         }
       }
       await later(1000);

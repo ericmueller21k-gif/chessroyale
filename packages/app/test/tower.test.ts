@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { BATTLE_TOWER } from "@chessroyale/core";
-import { FloorPlay, MOST_LIVES, TOWER_WORDS, floorOutcome, floorPlan, floorRating, leaveIsFree, livesOf, lostWords, loadKept, readKept, saveKept, settleKept, spentLine, startOver, towerApi, towerBoss, floorAfter, type KeptFloor } from "../src/tower.ts";
+import { FloorPlay, MOST_LIVES, TOWER_WORDS, floorOutcome, floorPlan, floorRating, floorTookLife, leaveIsFree, livesOf, lostWords, loadKept, readKept, saveKept, settleKept, spentLine, startOver, towerApi, towerBoss, floorAfter, type KeptFloor } from "../src/tower.ts";
 import { loadWords } from "../src/i18n/index.ts";
 import { exitNote } from "../src/match-exit.ts";
 
@@ -324,6 +324,14 @@ describe("back from a party's floor (Dec 30)", () => {
     expect(floorAfter({ floor: 5, lost: [2, 4] }, 4)).toEqual({ on: true, cleared: false, again: false });
     expect(floorAfter({ floor: 4, lost: [] }, 4)).toEqual({ on: false, cleared: false, again: true });
     expect(floorAfter(null, 4)).toEqual({ on: false, cleared: false, again: false });
+  });
+  it("it took a life only when there was one to take, floor 99 too: with none left it ended the climb", () => {
+    expect(floorTookLife(floorAfter({ floor: 5, lost: [4] }, 4), 1)).toBe(true);
+    expect(floorTookLife(floorAfter({ floor: 5, lost: [] }, 4), 1)).toBe(false);
+    expect(floorTookLife(floorAfter({ floor: 4, lost: [] }, 4), 1)).toBe(false);
+    expect(floorTookLife(floorAfter(null, 99), 1)).toBe(true);
+    expect(floorTookLife(floorAfter(null, 99), 0)).toBe(false);
+    expect(floorTookLife(floorAfter(null, 4), 0)).toBe(false);
   });
 });
 

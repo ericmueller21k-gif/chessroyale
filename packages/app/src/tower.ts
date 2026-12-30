@@ -592,6 +592,9 @@ export const floorAfter = (copy: Pick<TowerRun, "floor" | "lost"> | null | undef
   return { on, cleared: on && !copy!.lost.includes(floor), again: !!copy && copy.floor === floor };
 };
 
+/** Whether that floor cost you a life (`lives`: those left as it began): with none left, not cleared, it ended the climb instead. */
+export const floorTookLife = (after: ReturnType<typeof floorAfter>, lives: number | undefined): boolean => !after.cleared && !after.again && livesOf(lives) > 0;
+
 /**
  * The floor's end, as the result screen shows it: the server's word on the run (`status` "open": climbing on, after a win or a life spent;
  * "top": floor 99 played through; "out"), the lives left after it and the run's floors lost (Nov 20).
