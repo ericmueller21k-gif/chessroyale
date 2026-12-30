@@ -296,6 +296,25 @@ describe("a 1 v 1 whose connection drops", () => {
     same(w);
   });
 
+  it("a move the server never acts on at all: each reconnect waits twice as long as the last, 24 s at most, and it's played once the server does", async () => {
+    const w = await playing();
+    const lost = vi.spyOn(Object.getPrototypeOf(w.room()), "message").mockImplementation(() => undefined);
+    const began = Date.now();
+    const at: number[] = [];
+    w.apps.w.move("g1f3");
+    for (let sockets = w.opened.w; Date.now() - began < 100_000; await wait(100)) if (w.opened.w > sockets) (sockets = w.opened.w), at.push(Date.now() - began);
+    const gaps = at.map((x, i) => x - (at[i - 1] ?? 0));
+    expect(gaps).toHaveLength(6);
+    for (const [i, ms] of [3_000, 6_000, 12_000, 24_000, 24_000, 24_000].entries()) {
+      expect(gaps[i]).toBeGreaterThanOrEqual(ms);
+      expect(gaps[i]).toBeLessThan(ms + 1_000);
+    }
+    lost.mockRestore();
+    await wait(DUEL_LINK.askMaxMs + DUEL_LINK.reconnectMaxMs);
+    expect(w.record.game!.moves).toEqual(["e2e4", "e7e5", "g1f3"]);
+    same(w);
+  });
+
   for (const trip of [800, 2000, 4000])
     it(`a slow line that lives (${trip} ms there and back) is never dropped: its moves play on the one socket`, async () => {
       lag = trip / 2;
