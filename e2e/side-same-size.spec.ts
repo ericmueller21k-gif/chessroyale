@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { BOSS_KITS } from "../packages/app/src/characters/kits.ts";
 import { asAdmin, bossAloneFromHome, test } from "./helpers.ts";
@@ -12,6 +12,26 @@ import { asAdmin, bossAloneFromHome, test } from "./helpers.ts";
 const BOSSES = ["tiger", "bigboy", "recluse", "grex", "dash"];
 const SIZES = [[1100, 800], [1280, 800], [1440, 900], [1920, 1080]] as const;
 const kitOf = (id: string) => Object.values(BOSS_KITS).find((k) => k.ch.id === id)!;
+
+/**
+ * Resizes the window and waits until the figures have been sized for it: their sizes written on the arena (BossCharacter.tsx fitSides) at
+ * the new width. The board's size is CSS alone, so it reads new at once; the figures' comes with the page's next frame, and on a busy
+ * machine none came within the 600 ms this waited (Dec 30: the new board, the last size's figures). A player's frame always has both.
+ */
+async function resizeTo(page: Page, width: number, height: number) {
+  await page.evaluate((width) => {
+    const w = window as unknown as { sized: boolean };
+    w.sized = false;
+    const seen = new MutationObserver(() => {
+      if (innerWidth !== width) return;
+      w.sized = true;
+      seen.disconnect();
+    });
+    seen.observe(document.querySelector(".arena")!, { attributes: true, attributeFilter: ["style"] });
+  }, width);
+  await page.setViewportSize({ width, height });
+  await page.waitForFunction(() => (window as unknown as { sized: boolean }).sized, null, { timeout: 20_000 });
+}
 
 test("one size beside the board on a computer: every boss the same screen px a sprite px at a window size, your pawn and the God King as tall in every fight", async ({ page }) => {
   test.skip(test.info().project.name !== "desktop", "the side figures grow on a computer only");
@@ -27,7 +47,7 @@ test("one size beside the board on a computer: every boss the same screen px a s
     await expect.poll(() => page.evaluate(() => (window as any).match?.phase.kind ?? "none"), { timeout: 60_000 }).toBe("play");
     await expect(page.locator(".boss-char.place-side .boss-char-sprite")).toBeVisible();
     for (const [w, h] of SIZES) {
-      await page.setViewportSize({ width: w, height: h });
+      await resizeTo(page, w, h);
       await page.waitForTimeout(600);
       const r = await page.evaluate(() => {
         const box = (q: string) => document.querySelector(q)?.getBoundingClientRect() ?? null;
