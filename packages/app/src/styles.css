@@ -9970,6 +9970,10 @@ body:has(.gk-command) > .dk-plus {
    right column (the frame's own sizes), so both stay put and usable. Under the town's "Leave Chess Town?" (a sheet, 60) and the pages'
    overlays; over the town. Its page in the page's own column (920 px, centered), as from the main menu. A pop-up's card (Daily Quests,
    Play with friends: `see`) dims the town under it, its back the column's, not the window's. */
+/* (Taking over from a dark opening: a fade would show the page washed out white.) */
+.page-layer.at-once .screen {
+  animation: none;
+}
 .page-layer.in-town {
   z-index: 55;
 }
@@ -14621,7 +14625,8 @@ button.fd-logo {
 .bs-bots {
   display: flex;
   gap: 10px;
-  width: var(--bs-sw);
+  /* (Never narrower than two sliders a thumb can set: a short screen's figures can be 55 px across. Dec 30.) */
+  width: max(var(--bs-sw), 140px);
   max-width: 100%;
   height: 46px;
   margin-top: 2px;
@@ -23368,6 +23373,14 @@ button.sq-tiny {
     width: calc(100% + 16px);
     font-size: 11px;
   }
+  /* (And the final's title on one line, the countdown smaller: on two, the card was drawn over the clocks and the tiny boards. Dec 30.) */
+  .sq-is-final .sq-banner-title {
+    font-size: 19px;
+    white-space: nowrap;
+  }
+  .sq-is-final .sq-banner-count {
+    font-size: 22px;
+  }
 }
 .sq-banner-rules {
   font-size: 12px;
@@ -23816,6 +23829,15 @@ button.sq-tiny {
   outline: 2px dashed var(--fd-gold);
   outline-offset: 1px;
   border-radius: 6px;
+}
+/* (A party of four is four frames side by side, Dec 30: each stays inside its share of the gap, or they were drawn over each other, and the
+   pawns a tenth smaller, so a tall hat clears the squad's name and a long weapon its neighbor's frame.) */
+.sq-room .fd-seat:is(.you, .friend) {
+  outline-offset: -1px;
+}
+.sq-room .fd-pawn-box {
+  scale: 0.9;
+  transform-origin: 50% 90%;
 }
 /*
  * A computer's lobby (the home frame, 1024 px and up): the box is the seats' cell of the queue's grid, as wide as its column, on the panel;

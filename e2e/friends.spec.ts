@@ -877,3 +877,32 @@ test("a 50 v 50 party with 16-letter names (Dec 24): Invite moves no row of the 
     if (isComputer()) await whole(bo.page.locator(".fd-wait-side .fd-hero-name"), `your card at ${width} × ${height}`);
   }
 });
+
+test("a Squads party (Dec 30): the friends sheet says a friend is in once they've joined; a code pasted with a space in front joins; one no party has says so", { tag: "@phone-only" }, async ({ browser }) => {
+  const [ann, bo] = await Promise.all([player(browser, "Ann Squads"), player(browser, "Bo Squads")]);
+  await befriend(ann, bo);
+  for (const p of [ann.page, bo.page]) {
+    await p.goto("/?nolanding");
+    await pickMode(p, "Squads");
+    await p.getByRole("radio", { name: /^Party/ }).click();
+  }
+  await ann.page.getByRole("button", { name: "Create a party" }).click();
+  const code = (await ann.page.locator(".sq-invite-code").textContent({ timeout: 15_000 }))!.trim();
+  await ann.page.getByRole("button", { name: "Invite friends" }).click();
+  const row = ann.page.getByRole("dialog", { name: "Invite friends" }).locator(".fr-row", { hasText: "Bo Squads" });
+  await row.getByRole("button", { name: "Invite" }).click();
+  await expect(row.getByRole("button", { name: "Invited" })).toBeVisible();
+
+  // Bo types a code first, one letter off; then pastes the right one, with a space in front (the box took it as " ABCD").
+  const box = bo.page.locator(".sq-party .fd-code");
+  const join = bo.page.getByRole("button", { name: "Join party" });
+  await box.fill("ZZZZZ");
+  await join.click();
+  await expect(bo.page.locator(".sq-party .fd-error")).toHaveText("There's no party with that code.");
+  await box.selectText();
+  await bo.page.keyboard.insertText(` ${code.toLowerCase()} `);
+  await expect(box).toHaveValue(code);
+  await join.click();
+  await expect(bo.page.locator(".sq-party-members li:not(.empty)")).toHaveCount(2);
+  await expect(row.getByRole("button", { name: "In party" })).toBeDisabled();
+});

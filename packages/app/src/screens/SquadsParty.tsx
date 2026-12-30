@@ -6,7 +6,7 @@ import { FdButton } from "../components/FrontDoor.tsx";
 import type { PartyClient } from "../squads.ts";
 import { useRedrawOn } from "../hooks.ts";
 import { InviteFriends } from "../components/Friends.tsx";
-import { JoinCode } from "../components/JoinCode.tsx";
+import { JoinCode, typedCode } from "../components/JoinCode.tsx";
 import { rich } from "../i18n/rich.ts";
 import { fromServer } from "../i18n/server-line.ts";
 import { isPaused, useServerStatus } from "../status.ts";
@@ -104,7 +104,7 @@ export function PartySheet({
                 {t(copied ? "common.copied" : "common.copyLink")}
               </FdButton>
             </div>
-            <InviteFriends />
+            <InviteFriends inParty={new Set(p?.members.flatMap((m) => (m.uid ? [m.uid] : [])))} />
             <ul class="sq-party-members" aria-label={t("party.members")}>
               {p?.members.map((m) => (
                 <li key={m.id} class={`${m.connected ? "" : "away"}${m.id === me ? " you" : ""}`}>
@@ -159,11 +159,10 @@ export function PartySheet({
               <input
                 class="fd-code"
                 value={code}
-                maxLength={5}
                 placeholder={t("common.code")}
                 aria-label={t("party.code")}
                 autoFocus={!!joinCode}
-                onInput={(e) => setCode(e.currentTarget.value.toUpperCase())}
+                onInput={(e) => setCode(typedCode(e.currentTarget))}
               />
               <FdButton primary={!!joinCode} disabled={loading || code.trim().length !== 5} onClick={() => onJoin(code.trim())}>
                 {t("party.join")}

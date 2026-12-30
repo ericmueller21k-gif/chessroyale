@@ -126,6 +126,7 @@ export const SCENES: readonly Scene[] = [
   { id: "free-crate", name: "Tutorials: a finished part's free crate, playing (its card, then its opening)", view: "freeCrate" },
   { id: "welcome-chest", name: "Welcome Chest: its page", view: "welcomeChest" },
   { id: "welcome-chest-reveal", name: "Welcome Chest: a reveal card", view: "welcomeChestReveal" },
+  { id: "welcome-chest-opening", name: "Welcome Chest: its opening, playing (the chest on its beam, its cards, the champion)", view: "welcomeChestOpening" },
   { id: "bundle-bought", name: "Shop: the Crate + Key Bundle bought (its drop; `&crates=` its crates)", view: "bundleBought" },
   { id: "champion-open", name: "A champion opened, playing (`&champion-open=ninja:opal` which one)", view: "championOpen" },
   { id: "champion-open-pawn", name: "A champion opened: the big pawn", view: "championOpenPawn" },

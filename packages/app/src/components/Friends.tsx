@@ -269,7 +269,7 @@ export function InviteRow({ inv, onNote }: { inv: InviteEntry; onNote: (t: strin
 }
 
 /** A lobby's or party's "Invite friends": a sheet of your friends (online first), each with Invite. */
-export function InviteFriends() {
+export function InviteFriends({ inParty }: { inParty?: ReadonlySet<string> }) {
   const [open, setOpen] = useState(false);
   const { status } = useFriends();
   // (Greyed while your list loads, so what's under it never moves down as the list comes.)
@@ -280,7 +280,7 @@ export function InviteFriends() {
       <FdButton class="fr-invite-friends" disabled={loading} onClick={() => setOpen(true)}>
         {t("friends.inviteFriends")}
       </FdButton>
-      {open && <InviteSheet onClose={() => setOpen(false)} />}
+      {open && <InviteSheet onClose={() => setOpen(false)} inParty={inParty} />}
     </>
   );
 }
@@ -291,11 +291,11 @@ export function InviteFriends() {
  * Invite greyed for everyone once the party has no room (never hidden). Auto chess's (Dec 23) picks one friend to play (`pick`); one who
  * is offline is greyed, as on the friends page.
  */
-export function InviteSheet({ onClose, party }: { onClose: () => void; party?: { inParty: ReadonlySet<string>; invited: ReadonlySet<string>; full: boolean; line?: string; pick?: (f: FriendEntry) => void } }) {
+export function InviteSheet({ onClose, party, inParty = party?.inParty }: { onClose: () => void; inParty?: ReadonlySet<string>; party?: { inParty: ReadonlySet<string>; invited: ReadonlySet<string>; full: boolean; line?: string; pick?: (f: FriendEntry) => void } }) {
   const { state } = useFriends(true);
   const [said, setSaid] = useState<{ uid: string; text: string } | null>(null);
   // ("Invited. …" goes once the friend it's about is in the party.)
-  const joined = !!said && !!party?.inParty.has(said.uid);
+  const joined = !!said && !!inParty?.has(said.uid);
   useEffect(() => {
     if (joined) setSaid(null);
   }, [joined]);
@@ -320,7 +320,7 @@ export function InviteSheet({ onClose, party }: { onClose: () => void; party?: {
         <div class="fr-list">
           {state?.friends.map((f) => (
             <FriendRow key={f.id} f={f}>
-              {party?.inParty.has(f.id) ? (
+              {inParty?.has(f.id) ? (
                 <FdButton class="small" disabled>
                   {t("friends.inParty")}
                 </FdButton>
