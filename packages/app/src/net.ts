@@ -96,7 +96,8 @@ import { evalBarOn } from "./prefs.ts";
 import { RoundProgress } from "./progress.ts";
 import { moveRecordFrom, oneSeat, type GroupReveal } from "./game.ts";
 import { MatchChat } from "./chat.ts";
-import { isAdmin, maiaAllowed } from "./boss-brain.ts";
+import { maiaAllowed } from "./boss-brain.ts";
+import { adminTools } from "./admin-tools.ts";
 import { fastTablet, thisTablet } from "./device-class.ts";
 import { kingSay, resetKingSpeech } from "./godKing.ts";
 import { sayMove } from "./champion-reacts.ts";
@@ -703,7 +704,7 @@ export class NetMatch implements GameView {
    * 🏆 shows, "Win this match" ("Win this form" against the Hidden Boss). Never for a player: the server checks again (winFormTrigger).
    */
   get winFormShown(): boolean {
-    return isAdmin() && !!this.boss;
+    return adminTools() && !!this.boss;
   }
   get winFormArmed(): boolean {
     const p2 = this.phase2.p;
@@ -1369,12 +1370,12 @@ export class NetMatch implements GameView {
 
   /** Maia's files fetched ahead (a raid's lobby, the Crowd's vote for a boss battle): admins' devices, or the host's once it's on for players. */
   private maiaAhead() {
-    if (isAdmin() || (BOSS_BRAIN.forPlayers && this.isHost)) prefetchMaia();
+    if (adminTools() || (BOSS_BRAIN.forPlayers && this.isHost)) prefetchMaia();
   }
 
   /** Testing, admins: what the boss's brain did with its last move, on the device that plays the boss. */
   get brainLine(): string | null {
-    if (!isAdmin() || !this.bossPlan || !this.boss) return null;
+    if (!adminTools() || !this.bossPlan || !this.boss) return null;
     // (Maia failed to load: why, for the admin reading it.)
     if (this.brainNote) return `${brainWords(this.brainNote)}${this.maia?.status === "failed" ? ` · ${this.maia.error ?? "no reason"}` : ""}`;
     const p = this.bossPlan;
@@ -1576,7 +1577,7 @@ export class NetMatch implements GameView {
 
   /** Testing (admins: the server checks too): the boss's ultimate as the next crowd turn begins. */
   triggerUltimate() {
-    if (!BOSS_POWERS.ultimateTestButton || !account().profile?.admin || !this.boss) return;
+    if (!BOSS_POWERS.ultimateTestButton || !adminTools() || !this.boss) return;
     this.send({ t: "ultimate" });
   }
 
