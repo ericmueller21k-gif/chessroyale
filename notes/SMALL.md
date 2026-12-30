@@ -23,3 +23,5 @@
 
 - 1 v 1 search: the hopping pawn's crown or medal crosses the "1 v 1" title for a moment at 1920 wide and at 360 x 640 (found by the Inventory helper, Dec 30).
 - **Later (Eric, Dec 30):** what to do with duplicate items: "a trade system where you can trade up 5 duplicates". And a safe way to delete an item (right-click and hold are switched off until then). Both his to decide; bring a proposal when he asks.
+- **Next PR that touches e2e/helpers.ts:** in `asServerAdmin`, fail at once when repeats share the one admin address (found Dec 30 by the Back sweep's author, 6f6f8816b, unpushed):
+  `if (test.info().repeatEachIndex > 0 && test.info().config.workers > 1) throw new Error("A spec file has one admin address: run --repeat-each with --workers 1.");`
