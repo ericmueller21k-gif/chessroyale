@@ -79,6 +79,13 @@ describe("typed chat in a match (the app's side)", () => {
     expect(sent).toEqual([{ t: "chatPrefs", typed: true }]);
   });
 
+  it("a quick line refused with the server's words shows them, as a typed one does (the review of Dec 30)", () => {
+    const { chat } = setup();
+    chat.onRefused("good-luck", "gap", Date.now() + 5000, undefined, "Servers are busy. Try again in a moment.");
+    expect(chat.note).toBe("Servers are busy. Try again in a moment.");
+    expect(chat.canSay("good-luck")).toBe(false);
+  });
+
   it("a guest reads (with chat on) but doesn't type", () => {
     who.signedIn = false;
     const g = setup();
