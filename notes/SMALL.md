@@ -14,3 +14,4 @@
 
 - After #1333: multi-page town specs hold idle towns by default (one helper in e2e/helpers.ts, as town-chat and town-ranked do by hand): the cause behind 5 CI slowness failures Dec 7-8.
 - **Party of four's figures (Dec 30, measured):** in the tower and the Hidden Boss's room, a party of four's pawn against the boss isn't the ratio you have alone (tower, 1366x768: 0.55 against 0.89; a phone 0.69 against 1.37), and on a computer the God King is 2.26 pawns tall against 1.24 alone. eric.md:106 wants one ratio. A new layout for that corner (pawn 2.5 to 3 times today's on a computer): take it up with the "party that stays together" screens, mockup to Eric first. Table: decision note of `claude/party-hidden-2`.
+- **Token box lines are English only** in every language (`tokenGotLine`/`tokenSpendLine`, core boss-tokens.ts): put them through t() with five translations (found Dec 30, #gifts-5).
