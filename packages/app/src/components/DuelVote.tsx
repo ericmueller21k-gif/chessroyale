@@ -91,11 +91,13 @@ export interface DuelVoteProps {
   fixed?: boolean;
   /** Your lines and both pawns' (null: none). */
   talk: DuelTalk | null;
+  /** Focus mode: no pawns and no hint; each pick is a name in its zone (the other player's name). */
+  plain?: string | null;
   now: number;
   onPick: (zone: DuelZone) => void;
 }
 
-export function DuelVote({ you, picks, looks, voteAt, voteEndsAt, startsAt, control, fixed = false, talk, now, onPick }: DuelVoteProps) {
+export function DuelVote({ you, picks, looks, voteAt, voteEndsAt, startsAt, control, fixed = false, talk, plain = null, now, onPick }: DuelVoteProps) {
   const animate = useBoardAnimations();
   const orientation: Orientation = you === "w" ? "white" : "black";
   const them: Color = you === "w" ? "b" : "w";
@@ -231,10 +233,18 @@ export function DuelVote({ you, picks, looks, voteAt, voteEndsAt, startsAt, cont
             );
           })}
         </div>
-        <span class={`vote-pawn dv-pawn${picks[them] ? " in" : ""}`} data-side={them} style={{ left: `${pos(theirAt).left}%`, top: `${pos(theirAt).top}%` }}>
-          <Avatar look={looks[them] ?? undefined} side={them} />
-          {bubble(them, theirAt)}
-        </span>
+        {plain === null && (
+          <span class={`vote-pawn dv-pawn${picks[them] ? " in" : ""}`} data-side={them} style={{ left: `${pos(theirAt).left}%`, top: `${pos(theirAt).top}%` }}>
+            <Avatar look={looks[them] ?? undefined} side={them} />
+            {bubble(them, theirAt)}
+          </span>
+        )}
+        {plain !== null && !fixed && !counting && (
+          <>
+            {picks[them] && <PickName who={plain} at={pos(voteZoneCentre(zoneOf(DUEL_ZONES.indexOf(picks[them]!)), them))} />}
+            {mine && <PickName who={t("common.you")} you at={pos(voteZoneCentre(zoneOf(DUEL_ZONES.indexOf(mine)), you))} />}
+          </>
+        )}
         {/* A tap on a zone puts your pawn there, picked up first or not (Eric's rule, every pawn vote: VoteZoneHits). */}
         {open && (
           <VoteZoneHits
@@ -242,7 +252,7 @@ export function DuelVote({ you, picks, looks, voteAt, voteEndsAt, startsAt, cont
             onTap={(i) => cast(DUEL_ZONES[i]!, voteZoneCentre(zoneOf(i), you))}
           />
         )}
-        <span
+        {plain === null && <span
           class={`vote-pawn vote-me dv-pawn${dragAt ? " lifted" : ""}${selected ? " selected" : ""}${open ? " can" : ""}${mine ? " in" : ""}`}
           data-side={you}
           style={{ left: `${pos(myAt).left}%`, top: `${pos(myAt).top}%` }}
@@ -259,7 +269,7 @@ export function DuelVote({ you, picks, looks, voteAt, voteEndsAt, startsAt, cont
         >
           <Avatar look={looks[you] ?? undefined} side={you} live />
           {bubble(you, myAt)}
-        </span>
+        </span>}
         {closed && talk && <DuelLines talk={talk} now={now} />}
       </div>
       {/* (Dash's count, the app's big 3-2-1 (.cc-num), smaller and in the theme's ink: one number a second, each popping in big and
@@ -271,8 +281,17 @@ export function DuelVote({ you, picks, looks, voteAt, voteEndsAt, startsAt, cont
           </div>
         </div>
       )}
-      <VoteHint show={hint && !dragAt} k="duel.voteHint" class="dv-hint" />
+      <VoteHint show={hint && !dragAt && plain === null} k="duel.voteHint" class="dv-hint" />
     </>
+  );
+}
+
+/** Focus mode's pick, in place of a pawn: whose it is, in the zone they picked, on their own half of it. */
+function PickName({ who, you, at }: { who: string; you?: boolean; at: { left: number; top: number } }) {
+  return (
+    <span class={`dv-pick${you ? " mine" : ""}`} data-testid={you ? "pick-you" : "pick-them"} style={{ left: `${at.left}%`, top: `${at.top}%` }}>
+      {who}
+    </span>
   );
 }
 

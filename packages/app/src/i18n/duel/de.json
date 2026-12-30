@@ -45,6 +45,7 @@
   "duel.thinking": "{name} überlegt",
   "duel.loadingBot": "Bot lädt…",
   "duel.dragToVote": "Zieh deinen Bauern zum Abstimmen",
+  "duel.tapToVote": "Tippe zum Abstimmen auf ein Tempo",
   "duel.accept": "Annehmen",
   "duel.decline": "Ablehnen",
   "duel.declinedDraw": "{name} lehnt Remis ab",

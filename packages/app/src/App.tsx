@@ -45,6 +45,7 @@ import { duelExit, leavesNote, modeLeavesNote } from "./ranked.ts";
 import { isAdmin, maiaEarly } from "./boss-brain.ts";
 import { difficultyElo, difficultyMaia } from "./boss-difficulty.ts";
 import { setLiveBusy, setLiveDoing, startLive } from "./live.ts";
+import { focusFor } from "./scoresheets/focus.ts";
 import { inviteToast, onFriendsChange, setInviteHost } from "./friends.ts";
 import { busyChanged, holdTutorials, setBusy } from "./tutorial/open.ts";
 import { FriendsScreen } from "./screens/Friends.tsx";
@@ -3372,6 +3373,7 @@ export function App() {
           session={duel}
           frame={(stage) => homeFrame(stage, undefined, false)}
           gameFrame={(board) => <GameFrame nav={duelNav}>{board}</GameFrame>}
+          focus={!!duel && focusFor(duel)}
           onCancel={leaveDuel}
           onBot={botDuel}
           onAway={duelGoAway}
@@ -3757,6 +3759,7 @@ export function App() {
               queue={duelQueue}
               session={null}
               frame={(stage) => <div class="dv-town-box">{stage}</div>}
+              focus={false}
               onCancel={cancelTownSearch}
               onBot={townBot}
               onAway={cancelTownSearch}

@@ -22,6 +22,8 @@ import { BubbleIcon, ChatPanel, useMedia, type ChatPeople } from "../components/
 import { BoardFinisher } from "../components/BoardFinisher.tsx";
 import { DuelVote } from "../components/DuelVote.tsx";
 import { DuelRankButton, DuelRankPill } from "../components/DuelRankPill.tsx";
+import { FocusSwitch } from "../components/FocusSwitch.tsx";
+import { useHoldQuiet } from "../scoresheets/focus.ts";
 import { DuelStage, type StageSide } from "../components/DuelStage.tsx";
 import { SearchPuzzle, ShowPuzzles, usePuzzles } from "../components/SearchPuzzle.tsx";
 import { clockAt, controlShown, linkShown, type DuelQueue, type DuelSession, type DuelSide, type DuelSnapshot } from "../duel.ts";
@@ -115,7 +117,7 @@ function WaitRow({ onBack, onLocker, onBoss, onCancel }: { onBack?: () => void; 
  * returning the stage, not a component of its own: the search and the versus moment must be the same `DuelStage`, so Preact keeps it, and
  * your pawn on it, from one to the other.) `you`: the scenes' made-up player (scene-views.tsx duelSearch).
  */
-export function searchStage(queue: Pick<DuelQueue, "state">, now: number, few: boolean, onKeep: () => void, onCancel: () => void, onBot: () => void, onAway: (() => void) | null, wait: SearchWait | null, you: StageSide = youOnStage()) {
+export function searchStage(queue: Pick<DuelQueue, "state">, now: number, few: boolean, onKeep: () => void, onCancel: () => void, onBot: () => void, onAway: (() => void) | null, wait: SearchWait | null, you: StageSide = youOnStage(), corner?: ComponentChildren) {
   const s = queue.state;
   const waited = s.kind === "searching" ? Math.max(0, now - s.since) : 0;
   const delayLeft = s.kind === "searching" && s.delayUntil ? Math.max(0, s.delayUntil - now) : 0;
@@ -125,6 +127,7 @@ export function searchStage(queue: Pick<DuelQueue, "state">, now: number, few: b
       you={you}
       them={null}
       puzzle={!!wait && !wait.puzzles.hidden}
+      corner={corner}
       head={stageHead()}
       waiting={
         <>
@@ -168,9 +171,10 @@ export function searchStage(queue: Pick<DuelQueue, "state">, now: number, few: b
  * The versus moment (RANKED_1V1.versusMs, the game's own timing): the same stage, the opponent's pawn dropped onto
  * the empty platform with their name and rank. While the game object waits for both players (`waiting`), the
  * platform is still empty: their pawn arrives as the versus moment starts, so it holds for the whole of it.
+ * `focus`: whether the game is in Focus mode (no figures; the switch shows it, greyed); null, a game without the switch.
  * (Loaded again at the game's address, `snap.back`: nobody was just found, so the words are left out and their room stays, Dec 24.)
  */
-export function versusStage(snap: DuelSnapshot, from: "search" | "puzzle" | null = null) {
+export function versusStage(snap: DuelSnapshot, from: "search" | "puzzle" | null = null, focus: boolean | null = null) {
   const you = snap.you;
   const side = (c: Color): StageSide => ({ name: snap.players[c].name, look: snap.players[c].look, rank: c === you ? yourRankShown(snap.players[c].rank) : snap.players[c].rank });
   const there = snap.phase === "versus";
@@ -189,6 +193,8 @@ export function versusStage(snap: DuelSnapshot, from: "search" | "puzzle" | null
       head={stageHead()}
       waiting={<span class="dv-st-finding">{!snap.back && t("duel.opponentFoundDots")}</span>}
       puzzle={from === "puzzle"}
+      plain={!!focus}
+      corner={focus !== null && <FocusSwitch fixed={focus} />}
     >
       {/* (From PLAY's search: the line in the puzzle's place and the row greyed, so the pawns stay where they were.) */}
       {from ? (
@@ -327,7 +333,7 @@ interface StripEtch {
  * A player's strip: pawn, name (and their flag), rank, and their clock (always in the same place, readable at a glance). `lead`: what sits just before the
  * clock on a computer (the mode and time control in the opponent's strip, "Your move" in yours).
  */
-function DuelStrip({ p, c, you, ms, running, clockShownNow, away, lead, tail, ranked, etch }: { p: DuelSide; c: Color; you: boolean; ranked: boolean; ms: number; running: boolean; clockShownNow: boolean; away: boolean; lead?: ComponentChildren; tail?: ComponentChildren; etch?: StripEtch }) {
+function DuelStrip({ p, c, you, ms, running, clockShownNow, away, lead, tail, ranked, etch, bare }: { p: DuelSide; /** Focus mode: no pawn and no flag. */ bare?: boolean; c: Color; you: boolean; ranked: boolean; ms: number; running: boolean; clockShownNow: boolean; away: boolean; lead?: ComponentChildren; tail?: ComponentChildren; etch?: StripEtch }) {
   const low = clockShownNow && ms < 20_000;
   // (`outlined`: a black pawn's outline is light, so it shows on the dark page.)
   const pawn = p.face ? <img class="dv-face" src={p.face} alt="" /> : <Avatar look={p.look ?? undefined} side={c} outlined />;
@@ -341,7 +347,7 @@ function DuelStrip({ p, c, you, ms, running, clockShownNow, away, lead, tail, ra
     <div ref={strip} class={`dv-strip${you ? " dv-you" : " dv-them"}`} data-side={c} data-tut={you ? "duel-you" : "duel-them"}>
       {/* (Scoresheets, part 3: a player who wears a crate etching has their pawn as a button, the same figure in the same box, that opens
           their card. Everyone else's pawn is a picture, as before.) */}
-      {onPawn ? (
+      {bare ? null : onPawn ? (
         <button type="button" class="dv-strip-pawn ss-pawn-btn" aria-label={you ? t("duel.yourScoresheet") : t("duel.theirScoresheet", { name: p.name })} data-testid="etch-pawn" onClick={(e) => onPawn((e.currentTarget.parentElement ?? e.currentTarget).getBoundingClientRect())}>
           {pawn}
         </button>
@@ -353,7 +359,7 @@ function DuelStrip({ p, c, you, ms, running, clockShownNow, away, lead, tail, ra
       <span class="dv-strip-who">
         <PlayerName name={p.name} uid={p.uid ?? undefined} you={you} bot={p.bot} class="dv-name" fit tut={you ? undefined : "duel-their-name"} />
         {/* (Their country's flag, Dec 6: right after the name and always whole; a long name is cut before it.) */}
-        {p.flag && <CountryFlag code={p.flag} class="dv-flag" />}
+        {p.flag && !bare && <CountryFlag code={p.flag} class="dv-flag" />}
         {/* (A ranked game's rank: the emblem and the Ranks pop-up. A town or bot game has no rank to show or open: its pill alone, as
             before, so the emblem's box never takes a bot's or a casual player's name room; town.spec, a bot's whole name.) */}
         {ranked ? <DuelRankButton rank={you ? yourRankShown(p.rank) : p.rank} who={you ? t("match.you") : p.name} tut={you ? "duel-your-rank" : undefined} /> : <DuelRankPill rank={you ? yourRankShown(p.rank) : p.rank} />}
@@ -391,6 +397,7 @@ export function DuelFront({
   town = false,
   over,
   arrows,
+  focus = null,
 }: {
   queue: DuelQueue | null;
   session: DuelSession | null;
@@ -415,12 +422,18 @@ export function DuelFront({
   over?: ComponentChildren;
   /** Arrows on the game's board (the tutorial's: an engine's choices). */
   arrows?: Arrow[];
+  /** Focus mode for this game (scoresheets/focus.ts `focusFor`; false while searching). Null: a game without it, nor its switch (the tutorial's). */
+  focus?: boolean | null;
 }) {
   const src = (session ?? queue)!;
   const first = session?.snapshot();
   const live = first ? !first.end && !first.gone : queue!.state.kind === "searching";
   const now = useSession(src, live, session ? 100 : 500);
   useDuelChampions(first);
+  const quiet = !!focus && !!session && live;
+  useHoldQuiet(quiet);
+  // (What they wrote meanwhile isn't new once the end page's chat is there.)
+  useLayoutEffect(() => (quiet ? () => session!.chat?.allRead() : undefined), [quiet, session]);
   // ("Keep waiting" is the queue's: it holds while you browse and come back. This redraws for it.)
   const [, redraw] = useState(0);
   // (PLAY's search was on this stage, with its puzzles or without: its versus moment keeps that frame, so the pawns stay put as the
@@ -447,7 +460,7 @@ export function DuelFront({
       redraw((n) => n + 1);
     };
     searched.current = town ? null : puzzles.hidden ? "search" : "puzzle";
-    return frame(searchStage(q, now, few, keep, onCancel, onBot, town ? null : onAway, town ? null : { onLocker, onBoss, puzzles }));
+    return frame(searchStage(q, now, few, keep, onCancel, onBot, town ? null : onAway, town ? null : { onLocker, onBoss, puzzles }, undefined, focus !== null && <FocusSwitch />));
   }
   const snap = session.snapshot();
   if (snap.gone && !snap.end)
@@ -460,8 +473,8 @@ export function DuelFront({
         </button>
       </div>
     );
-  if (snap.phase === "waiting" || snap.phase === "versus") return frame(versusStage(snap, searched.current));
-  const board = <DuelBoard session={session} snap={snap} now={now} onHome={onHome} onAgain={onAgain} home={town ? t("duel.backToTown") : t("duel.home")} over={over} arrows={arrows} />;
+  if (snap.phase === "waiting" || snap.phase === "versus") return frame(versusStage(snap, searched.current, focus));
+  const board = <DuelBoard session={session} snap={snap} now={now} onHome={onHome} onAgain={onAgain} home={town ? t("duel.backToTown") : t("duel.home")} over={over} arrows={arrows} bare={!!focus} />;
   return gameFrame ? gameFrame(board) : board;
 }
 
@@ -522,7 +535,7 @@ function useDeclined(offered: boolean, over: boolean, mine: number): boolean {
   return !over && seen.current.mine === mine;
 }
 
-function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arrows }: { session: DuelSession; snap: DuelSnapshot; now: number; onHome: () => void; onAgain: () => void; home: string; over?: ComponentChildren; arrows?: Arrow[] }) {
+function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arrows, bare }: { session: DuelSession; snap: DuelSnapshot; now: number; onHome: () => void; onAgain: () => void; home: string; over?: ComponentChildren; arrows?: Arrow[]; /** Focus mode: only the board and what you need to play. */ bare: boolean }) {
   const computer = useMedia(COMPUTER_LAYOUT);
   const wide = useMedia(MOUSE_LAYOUT);
   const you = snap.you;
@@ -541,7 +554,8 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arr
   // turns them off), and a tap on a player's pawn shows them. Only where the server sent any: a 1 v 1 against a person that counts.
   const etch = useDuelEtchings({ w: snap.players.w.etchings, b: snap.players.b.etchings }, snap.moves, snap.phase === "play" && !over);
   const [tap, setTap] = useState<{ c: Color; from: DOMRect } | null>(null);
-  const stripEtch = (c: Color): StripEtch => {
+  const stripEtch = (c: Color): StripEtch | undefined => {
+    if (bare) return undefined;
     const pop = etch.pop[c];
     return { pop: pop && <EtchPopTag key={pop.key} pop={pop} onDone={() => etch.done(c, pop.key)} />, ...(etch.has(c) ? { onPawn: (from: DOMRect) => setTap({ c, from }) } : {}) };
   };
@@ -566,12 +580,13 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arr
   const link = linkShown(snap, now);
   const waitMarks = link.waiting && snap.pending ? { [snap.pending.move.slice(0, 2)]: "premove", [snap.pending.move.slice(2, 4)]: "premove" } : undefined;
   // (`wide`: the line is the chip in your strip, one size whatever it says, so it never has their name in it: Dec 22.)
+  const voteLine = t(bare ? "duel.tapToVote" : "duel.dragToVote");
   const status = over || snap.loading
     ? null
     : link.line
       ? link.line
       : snap.phase === "vote"
-      ? t("duel.dragToVote")
+      ? voteLine
       : snap.phase === "overlay"
         ? // (The vote's result and the countdown, Dec 13: the line says the control the vote gave, as its zone flashes.)
           (clockLine ?? "")
@@ -602,7 +617,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arr
       {/* A town bot's game: Maia's loading step over the board first (Boss alone's; its Leave goes back to the town). */}
       {snap.loading && (
         <BrainLoadingCard
-          icon={
+          icon={bare ? null :
             <span style={{ display: "block", width: "64px", height: "64px" }}>
               {snap.players[them].face ? <img class="dv-face" src={snap.players[them].face!} alt="" /> : <Avatar look={snap.players[them].look ?? undefined} side={them} outlined />}
             </span>
@@ -629,7 +644,8 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arr
           startsAt={snap.startsAt}
           control={control}
           fixed={!!snap.event}
-          talk={session.talk}
+          talk={bare ? null : session.talk}
+          plain={bare ? theirName : null}
           now={now}
           onPick={(z) => session.pick(z)}
         />
@@ -641,16 +657,21 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arr
   // (A ranked game that was played (not aborted): its own end page, as the boss battles' (Eric, Nov 20), its move-by-move below.)
   if (endPage)
     return <DuelEndPage finisher={onPhone.current === false ? who : null} session={session} snap={snap} people={people} computer={computer} wide={wide} title={clockLine} exit={exit} onHome={onHome} onAgain={onAgain} home={home} />;
+  // (Focus mode: the chat's room stays, empty, so nothing else is anywhere new. Under a result over the board it's back.)
   const chat = session.chat && session.chat.enabled && (
-    <div class="lchat dv-chat" data-tut="duel-chat">
-      <ChatPanel people={people} chat={session.chat} variant={computer ? "side" : "full"} />
-    </div>
+    bare && !cardOver ? (
+      <div class="dv-chat" aria-hidden="true" />
+    ) : (
+      <div class="lchat dv-chat" data-tut="duel-chat">
+        <ChatPanel people={people} chat={session.chat} variant={computer ? "side" : "full"} />
+      </div>
+    )
   );
   if (wide) {
     // (The vote's line in your strip is short; the zones on the board say the rest. The control through its result and the countdown.)
     const chip = !over && (
       <span data-tut="duel-status" class={`dv-status dv-chip${link.down ? " dv-link" : myTurn ? " mine" : ""}`} role="status">
-        {snap.phase === "vote" && !link.line ? t("duel.dragToVote") : (status ?? "")}
+        {snap.phase === "vote" && !link.line ? voteLine : (status ?? "")}
       </span>
     );
     // One row under the chat: Offer a draw and Resign (greyed until they apply); a draw offer's Accept and Decline take the row. Once it's
@@ -684,9 +705,9 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arr
         class={over ? " over" : ""}
         exit={exit}
         extra={testRows}
-        top={<DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[them]} c={them} you={false} ms={clockAt(snap, them, now)} running={snap.running && toMove === them && !over} clockShownNow={set} away={!snap.bot && !snap.connected[them] && !over} lead={modeLine(clockLine, snap)} etch={stripEtch(them)} />}
+        top={<DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[them]} c={them} you={false} ms={clockAt(snap, them, now)} running={snap.running && toMove === them && !over} clockShownNow={set} away={!snap.bot && !snap.connected[them] && !over} lead={modeLine(clockLine, snap)} etch={stripEtch(them)} bare={bare} />}
         board={board}
-        bottom={<DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[you]} c={you} you ms={clockAt(snap, you, now)} running={snap.running && toMove === you && !over} clockShownNow={set} away={false} lead={chip} etch={stripEtch(you)} />}
+        bottom={<DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[you]} c={you} you ms={clockAt(snap, you, now)} running={snap.running && toMove === you && !over} clockShownNow={set} away={false} lead={chip} etch={stripEtch(you)} bare={bare} />}
         panel={
           <>
             {chat}
@@ -707,9 +728,9 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arr
         <MatchMenu exit={exit} extra={testRows} />
       </div>
       <div class="board-area">
-        <DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[them]} c={them} you={false} ms={clockAt(snap, them, now)} running={snap.running && toMove === them && !over} clockShownNow={set} away={!snap.bot && !snap.connected[them] && !over} etch={stripEtch(them)} />
+        <DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[them]} c={them} you={false} ms={clockAt(snap, them, now)} running={snap.running && toMove === them && !over} clockShownNow={set} away={!snap.bot && !snap.connected[them] && !over} etch={stripEtch(them)} bare={bare} />
         <div class="board-row">{board}</div>
-        <DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[you]} c={you} you ms={clockAt(snap, you, now)} running={snap.running && toMove === you && !over} clockShownNow={set} away={false} etch={stripEtch(you)} />
+        <DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[you]} c={you} you ms={clockAt(snap, you, now)} running={snap.running && toMove === you && !over} clockShownNow={set} away={false} etch={stripEtch(you)} bare={bare} />
       </div>
       {card}
       <div class="play-footer dv-panel">

@@ -36,7 +36,7 @@ import { BATTLE_TOWER, CHROMAS, type ChromaId, COUNTRY_CODES, cleanCountry, flag
 import { towerApi } from "../tower.ts";
 import { refreshUnlocks } from "../unlocks.ts";
 import { Glyph } from "../components/Glyph.tsx";
-import { focusMode, setFocusMode } from "../scoresheets/focus.ts";
+import { setFocusMode, useFocusMode } from "../scoresheets/focus.ts";
 
 /** A setting you switch on or off: a title, what it does, and the switch. */
 function Toggle({ title, checked, disabled, onChange, children }: { title: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void; children?: ComponentChildren }) {
@@ -482,7 +482,7 @@ function SettingsPage({ onBack, onHandbook, onAutoChess }: { onBack: () => void;
   useRedrawOn(onPrefsChange);
   const [anim, setAnim] = useState(crowdAnimations);
   const [trail, setTrail] = useState(crowdTrail);
-  const [focus, setFocus] = useState(focusMode);
+  const focus = useFocusMode();
   const [chatOn, setChatOn] = useState(() => !chatOff());
   // Chat's opt-in (chat-on.ts): the account's, read again when it changes.
   const [typedOn, setTyped] = useState(chatOnNow);
@@ -602,16 +602,9 @@ function SettingsPage({ onBack, onHandbook, onAutoChess }: { onBack: () => void;
       <section class="fd-section">
         <h2 class="fd-label">{t("settings.duel")}</h2>
         <FlagChoice flag={profile?.flag} />
-        {/* (Scoresheets, part 3, Dec 17: off unless switched on, per device; scoresheets/DuelEtchings.tsx.) */}
-        <Toggle
-          title={t("settings.focus")}
-          checked={focus}
-          onChange={(on) => {
-            setFocus(on);
-            setFocusMode(on);
-          }}
-        >
-          {t("settings.focusInfo")}
+        {/* (The same switch as the 1 v 1 search's: FocusSwitch.tsx.) */}
+        <Toggle title={t("common.focusMode")} checked={focus} onChange={setFocusMode}>
+          {t("common.focusAbout")}
         </Toggle>
       </section>
 
