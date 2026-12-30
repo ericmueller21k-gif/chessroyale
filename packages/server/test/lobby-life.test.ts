@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CROWD_KNOCKOUTS, FRONT_DOOR, LEAVING, LOBBY_LIFE, RAID_SETTINGS, modeSettings, type Settings } from "@chessroyale/core";
-import { LEFT_MATCH, MATCH_ENDED, lobbyClosing } from "../src/lobby.ts";
+import { LEFT_MATCH, MATCH_ENDED, lobbyClosing, outOfMatchSince } from "../src/lobby.ts";
 import { setup } from "./lobby-fixture.ts";
 
 /**
@@ -105,6 +105,33 @@ describe("lobby: closing (LOBBY_LIFE)", () => {
       expect(L.core.takeLeftResults()).toMatchObject([{ playerId: "p1", players: settings.raid ? 1 : 100 }]);
       expect(L.core.takeLeftResults()).toEqual([]);
     }
+  });
+
+  it("out of the match (a party's lead waits on it): resigned, gone LEAVING.awayMs, cut or not, or never in it; a short drop, or cut and still watching, isn't", () => {
+    const L = setup({ ...crowd("team") });
+    for (const n of ["ann", "bo", "cy"]) L.core.connect(undefined, n, "phone", false, null, undefined, `user-${n}`);
+    const since = (who: string) => outOfMatchSince(L.core.record, `user-${who}`, L.now);
+    L.core.message("p1", { t: "start" });
+    for (let i = 0; i < 400 && L.core.record.phase !== "play"; i++) L.advance(Math.max(1, (L.core.nextAlarm ?? L.now + 1000) - L.now));
+    expect(["ann", "bo", "cy"].map(since)).toEqual([null, null, null]);
+    expect(since("nobody")).toBe(L.core.record.startedAt);
+    const resigned = L.now;
+    L.core.resign("p2");
+    expect(since("bo")).toBe(resigned);
+    // Ann closes the tab: hers until awayMs.
+    const closed = L.now;
+    L.core.disconnect("p1");
+    L.advance(LEAVING.awayMs - 1000);
+    expect(since("ann")).toBeNull();
+    L.advance(2000);
+    expect(L.core.record.left!.map((l) => l.id)).toEqual(["p2", "p1"]);
+    expect(since("ann")! - closed).toBeGreaterThanOrEqual(LEAVING.awayMs);
+    // Cy is cut and watches on: in it. Then closes the tab too.
+    const rec = { ...L.core.record, humans: [{ ...L.core.record.humans[0]!, connected: true }] };
+    expect(outOfMatchSince(rec, "user-cy", L.now)).toBeNull();
+    const gone = { ...rec, humans: [{ ...rec.humans[0]!, connected: false, goneAt: L.now }] };
+    expect(outOfMatchSince(gone, "user-cy", L.now + LEAVING.awayMs - 1)).toBeNull();
+    expect(outOfMatchSince(gone, "user-cy", L.now + LEAVING.awayMs + 5000)).toBe(L.now + LEAVING.awayMs);
   });
 
   it("someone who closed the app as the match began and never came back: a loss, last of 100; back with the old seat, she's told she left", () => {
