@@ -433,7 +433,7 @@ test("his room (Eric, Nov 12 and 13): Challenge is 1 of 4; leaving asks; an admi
   expect(await localSql(page, "SELECT seat FROM recluse_fighters WHERE fight LIKE ?", `${code}:%`)).toEqual([{ seat: 0 }]);
 });
 
-test("four players, two of whom never arrive (Dec 30): the count stays at 4 of 4 through the summoning; a reload during it goes on into the fight, and one in the fight keeps his room's screens; in the four boards each opens on their own @phone-only", async ({ page: ann, browser }) => {
+test("four players, two of whom never arrive (Dec 30): the count stays at 4 of 4 through the summoning; a reload during it goes on into the fight, and one in the fight keeps his room's screens; in the four boards each opens on their own; one who resigns can go back to town @phone-only", async ({ page: ann, browser }) => {
   test.setTimeout(400_000);
   const townroom = `hb2-${Date.now().toString(36)}`;
   const others = await Promise.all([1, 2, 3].map(async () => (await browser.newContext({ ...devices["iPhone 13"], serviceWorkers: "block" })).newPage()));
@@ -507,6 +507,13 @@ test("four players, two of whom never arrive (Dec 30): the count stays at 4 of 4
       expect(tags.at(-1)!.r).toBeLessThanOrEqual(p.viewportSize()!.width);
     }
     await still(bo, "four-boards-second-seat");
+    // Bo resigns: his page, with the way back to the town and no word of ranking (it said "fewer than 2 real players"); the fight is
+    // forgotten, so home stays home.
+    await bo.evaluate(() => (window as any).match.resign());
+    await expect(bo.locator(".results h1")).toHaveText("You resigned", { timeout: 20_000 });
+    await expect(bo.getByRole("button", { name: "Back to town" })).toBeVisible();
+    await expect(bo.locator(".results-unranked")).toHaveCount(0);
+    expect(await bo.evaluate((k) => localStorage.getItem(k), HIDDEN_FIGHT_KEY)).toBeNull();
   } finally {
     await Promise.all(others.map((p) => p.context().close()));
   }

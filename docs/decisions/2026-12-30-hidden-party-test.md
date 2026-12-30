@@ -8,3 +8,4 @@ person and three bots.
   stays his room's. Kept on the device, as the maze's match is, so the server and its messages don't change.
 - **The count** stays at "4 of 4" through the summoning.
 - **Phones' small boards:** a name tag may be wider than its board, up to the next one's, so a short name shows whole. It showed one letter.
+- **The result** says nothing of ranking, as a tower floor's. It told a team of four "fewer than 2 real players"; a private fight is never ranked.
