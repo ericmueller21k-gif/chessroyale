@@ -39,7 +39,7 @@ const seen = new WeakSet<XpGrant>();
 /** No crates, no keys. */
 const NOTHING: XpRewards = { crate: XP.rewardCrate, daily: 0, crates: 0, keys: 0, bossPicks: 0, levels: [] };
 
-const CRATE_ART: Record<CrateLook, () => JSX.Element> = { winter: WinterCrateArt, beta: BetaCrateArt, hunchess: HunchessCrateArt, mythic: MythicCrateArt, claus: ClausCrateArt, spring: SpringCrateArt };
+export const CRATE_ART: Record<CrateLook, () => JSX.Element> = { winter: WinterCrateArt, beta: BetaCrateArt, hunchess: HunchessCrateArt, mythic: MythicCrateArt, claus: ClausCrateArt, spring: SpringCrateArt };
 
 /**
  * The end screen's (Nov 20): its rows show each quest done and its XP, and its bar the level, so the toast shows only the things they

@@ -357,7 +357,8 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   the small ticket one by one, top first, `inGapMs` (50) apart, each moving and shrinking for `inMs` (420; `tk-in`, its end measured as they
   go): the ticket bounces (`bounceMs`) and your total counts up by one with a tick (`questTick`) as each lands, to your tickets now, and
   stays. The count's width is its final digits' from the first frame, so the ticket never moves. A tap skips to the end; reduced motion
-  shows the end at once. A party floor's total is read from the seal's card once (`towerApi.shop`; no answer: it counts this floor's); a
+  shows the end at once. A party floor's total is read from the seal's card once the XP has come (`towerApi.shop`; no answer: it counts this floor's), and with it the
+  crate the floor just paid you, if it did (`crate`, server `towerCrateWon`): its picture and "+1 Winter Crate" where the piles were; a
   won floor the server couldn't save shows why in the XP's place. A won floor has no line above its button (the old "+30 You have N
   tickets." row, its best-move line and "Next: floor 2 …" went); a floor not won keeps its line. The button on every floor is the gold
   arcade "◀ BACK TO THE TOWER" (`tw-back`; its name stays "Back to the Battle Tower", Nov 22), a little further from the quests than the

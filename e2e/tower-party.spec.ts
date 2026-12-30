@@ -349,7 +349,14 @@ test("an admin and two bots climb floor 1 (Eric, Nov 28: \"can I already queue u
   // (Each silly champion's subtitles fit on a party's floor, at every size: e2e/silly-fit.spec.ts, the other battles.)
   await expect.poll(() => phase(eric.page), { timeout: 120_000 }).toBe("play");
   await sillyFits(eric.page, SILLY[0]!, "a tower party");
+  // (Its end page names a crate the floor paid, where the ticket piles were: the server's word stood in, as only floors 25 and up pay one.)
+  await eric.page.route("**/api/tower/shop", async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, json: { ...(await res.json()), crate: { floor: 1, id: "winter-1" } } });
+  });
   await winFloor([eric.page], eric.page, 1);
+  await expect(eric.page.getByTestId("tower-crate")).toHaveText("+1 Winter Crate", { timeout: 60_000 });
+  await expect(eric.page.getByTestId("ticket-stack")).toHaveAttribute("data-tix", "done");
   // (The room wrote his copy alone: floor 2; a bot holds none.)
   await expect.poll(async () => (await climbs(eric.page, eric.id)).map((c) => `${c.kind}:${c.floor}:${c.fight === null}`), { timeout: 30_000 }).toEqual(["party:2:true"]);
   expect(JSON.parse((await climbs(eric.page, eric.id))[0]!.members!).uids).toEqual([eric.id]);

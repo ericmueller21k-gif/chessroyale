@@ -297,6 +297,8 @@ export interface TicketsPaid {
 
 /** The seal's card as the server answers it (server tower-shop.ts TowerShopState). */
 export interface TowerShop {
+  /** The crate your last party floor paid you, and the floor (server tower.ts towerCrateWon); none when it paid none. */
+  crate?: { floor: number; id: string };
   tickets: number;
   held: Partial<Record<TowerItemId, number>>;
   roll: number;

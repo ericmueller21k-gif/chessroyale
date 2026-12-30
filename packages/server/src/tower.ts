@@ -1,4 +1,4 @@
-import { BATTLE_TOWER, CRYSTAL_BALL, bossDef, DICE_ITEM, TOWER_PARTY, TOWER_SHOP, stackHeightsOf, stackTickets, diceDraw, diceSeed, finishFloor, isDiceFace, isDiceMove, isTowerItem, floorBossCount, floorStrength, floorUnlocks, floorSettings, floorsWonBest, leaveFloor, livesLeft, newRun, pausedLine, sideRefusal, startFloor, towerPartySettings, towerPool, type Settings, type TowerItemId, type TowerRun } from "@chessroyale/core";
+import { BATTLE_TOWER, CRYSTAL_BALL, bossDef, DICE_ITEM, TOWER_PARTY, TOWER_SHOP, stackHeightsOf, stackTickets, diceDraw, diceSeed, finishFloor, isDiceFace, isDiceMove, isTowerItem, floorBossCount, floorStrength, floorUnlocks, floorSettings, floorsWonBest, leaveFloor, livesLeft, newRun, pausedLine, sideRefusal, startFloor, towerPartySettings, towerPool, XP, type Settings, type TowerItemId, type TowerRun } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 import { recordBossBattle, type BossRecord } from "./fairplay-bosses.ts";
 import { bossMarks } from "./boss-marks.ts";
@@ -1253,7 +1253,11 @@ export async function towerResponse(request: Request, sql: Sql, userId: string, 
   // (The seal's shop, Dec 5: an item's `unlockAfter` reads your best floor, solo or squad, the higher.)
   const best = async () => Math.max(...Object.values(await towerBests(sql, userId)));
   // (While the shop rests (PAUSE_SHOP) its card still shows, every Buy greyed with why: `paused`. The review of #1276, m4.)
-  if (path === SHOP) return request.method === "GET" ? json({ ...(await towerShopState(sql, userId, await best())), ...(env.shopPaused ? { paused: true } : {}) }) : null;
+  if (path === SHOP) {
+    if (request.method !== "GET") return null;
+    const crate = await towerCrateWon(sql, userId);
+    return json({ ...(await towerShopState(sql, userId, await best())), ...(env.shopPaused ? { paused: true } : {}), ...(crate ? { crate } : {}) });
+  }
   if (request.method !== "POST") return null;
   if (path === ADMIN_FLOOR) {
     if (!env.admin) return json({ message: "Not found" }, 404);
@@ -1679,7 +1683,8 @@ export async function partyFloorWrite(
   const after = ended ? await withQueen(sql, left, fightId) : left;
   const won = end.outcome === "won";
   // (A crate only on a party copy, whose floors were all climbed in its rooms: a host's solo climb got there on its device's word, Dec 4.)
-  if (won && row.kind === "party" && TOWER_PARTY.crateFloors.includes(floor) && opts.crate) await opts.crate(end.uid, floor);
+  // (Paid now, not on an earlier climb: noted in `last`, so the end screen names it; towerCrateWon.)
+  const crate = won && row.kind === "party" && TOWER_PARTY.crateFloors.includes(floor) && opts.crate ? (await opts.crate(end.uid, floor)) === "applied" : false;
   // (And the floor's tickets (Dec 5: "a party member earns their own"), first too, for the same reason: once, by the floor's id. Only to whose
   // climb this floor is on: each copy's holder, or a host's climb's host; someone in a host's party holds no climb of it, as no crate or best.)
   // (With their best moves on it, by the room's count: v2, Dec 7, phase C.)
@@ -1713,7 +1718,7 @@ export async function partyFloorWrite(
       // (The party's floor now: the floor after, the party's own (PartyMembers.party); played alone no more.)
       m ? membersText({ run: m.run, uids: m.uids, party: after.floors.length }) : row.members,
       after.status,
-      JSON.stringify({ id: fightId, outcome: end.outcome, floor, status: after.status, ...(after.lost.length ? { lost: after.lost } : {}), party: true }),
+      JSON.stringify({ id: fightId, outcome: end.outcome, floor, status: after.status, ...(after.lost.length ? { lost: after.lost } : {}), party: true, ...(crate ? { crate: XP.rewardCrate } : {}) }),
       now,
       floor > BATTLE_TOWER.soloFloors ? 1 : 0,
       // (A win: the climb's kept best at least this floor, Dec 4; finishTowerFloor says why.)
@@ -1760,6 +1765,12 @@ async function guestEnd(sql: Sql, now: number, fightId: string, end: PartyFloorE
     ...(counts ? [shopRoll(end.uid, now, cond(`${still.sql} AND EXISTS (SELECT 1 FROM users WHERE id = ?)`, ...still.params, end.uid))] : []),
     stmt("UPDATE tower_runs SET fight = ? WHERE id = ? AND fight = ?", JSON.stringify(rest.length ? { ...bare, with: rest } : bare), host.id, host.fight),
   ]);
+}
+
+/** The crate your last party floor paid you, and the floor (partyFloorWrite's `last`), for its end screen; null: it paid none. */
+export async function towerCrateWon(sql: Sql, userId: string): Promise<{ floor: number; id: string } | null> {
+  const l = parsed((await sql.first<{ last: string | null }>("SELECT last FROM tower_runs WHERE user_id = ? AND kind = 'party' ORDER BY updated_at DESC LIMIT 1", userId))?.last ?? null);
+  return typeof l?.crate === "string" && typeof l.floor === "number" ? { floor: l.floor, id: l.crate } : null;
 }
 
 /** A party floor's crate's ledger key (TOWER_PARTY.crateFloors): once an account and floor, ever (the design's section 5). */
