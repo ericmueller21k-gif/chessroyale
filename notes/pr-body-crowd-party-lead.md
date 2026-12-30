@@ -18,14 +18,15 @@ Title: A 50 v 50 party no longer waits on a leader who has left the match
 | In the party | 20 s |
 | In line, before the lobby fills | 20 s, with Cancel working |
 | At the results | 60 s after the match ended |
-| In the match, one friend back, one playing on | 702 s before, 110 s now |
+| In the match, one friend back, one playing on | 702 s before, 110 to 120 s now |
 | In the match, both friends back | 180 s (the match closes at 120 s) |
 
 **Checks**
 - New: `lobby-life.test.ts` (who counts as out of the match, a leader really cut included), `crowd-party-do.test.ts` (the lead passes on with the match still on; it
   fails without the fix).
 - Changed checks: none. The fake lobby in `crowd-party-do.test.ts` can now say its leader is out.
-- Run here: typecheck; every server test (4,070).
+- Run here with party seats (#1941) merged in: typecheck; every server test (4,092); `friends.spec.ts`'s party tests (16) and the leader
+  closing the tab in the party, in line and in the match, phone and desktop.
 
 **Lane:** targeted. `lobby-do.ts` is a shared foundation, so CI runs every spec.
 
