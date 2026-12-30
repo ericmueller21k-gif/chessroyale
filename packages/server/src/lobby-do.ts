@@ -721,6 +721,13 @@ export class Lobby extends DurableObject<Env> {
     return !!pl?.referee && this.record.phase !== "results" && Object.values(pl.admits).some((a) => a.userId === userId);
   }
 
+  /** Where a 50 v 50 match is, for a party of its people whose leader isn't back (squads-do.ts checkGame): over, once closed. */
+  async crowdState(): Promise<{ is: "filling" | "on" | "over"; at?: number }> {
+    const s = await this.status();
+    if (!s || !this.record) return { is: "over" };
+    return s.phase === "waiting" ? { is: "filling" } : s.phase === "over" ? { is: "over", ...(this.record.endedAt ? { at: this.record.endedAt } : {}) } : { is: "on" };
+  }
+
   /** Whether the lobby is open, and where its match is (null: no such lobby, or it has closed). */
   /** Whether it's open and where it's at; `matchmade` (PLAY's queue, not a code's lobby) and `mode` for friends' invites. */
   /** `parties` (the e2e's test hook, where the test switches are on): each 50 v 50 party's group here, by its members' accounts. */

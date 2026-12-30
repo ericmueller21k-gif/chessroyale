@@ -31,8 +31,23 @@ let floorWaiting: PartyFloor | null = null;
 let openWanted: string | null | undefined;
 /** An admin's Add a bot pressed before the party's welcome came (Dec 4): how many, sent once it's in. */
 let botsWanted = 0;
+/** The clerk's list says a refusal on its own line (joinTowerPartyAnswer). */
+let answering = false;
+let overHandler: ((why: string) => void) | null = null;
+/** Told once when the party is over for you and you didn't leave it (kicked, turned away, closed), as its card goes with it. */
+export function onTowerPartyOver(fn: (why: string) => void): () => void {
+  overHandler = fn;
+  return () => {
+    if (overHandler === fn) overHandler = null;
+  };
+}
 const emit = () => {
   const p = towerParty();
+  if (client?.over && !answering) {
+    const why = client.over;
+    client.over = null;
+    overHandler?.(why);
+  }
   if (openWanted !== undefined && p?.memberId && p.party) {
     p.open(openWanted ?? undefined);
     openWanted = undefined;
@@ -91,11 +106,12 @@ function use(p: PartyClient | null) {
   emit();
 }
 
-/** Into the party `code` (a friend's invite, the town's Join, back after a floor). False: it has closed. */
-export async function joinTowerParty(code: string): Promise<boolean> {
+/** Into the party `code` (a friend's invite, the town's Join, back after a floor). False: it has closed. `back`: never over one joined meanwhile. */
+export async function joinTowerParty(code: string, back = false): Promise<boolean> {
   const up = code.toUpperCase();
   if (towerParty()?.code === up) return true;
   const open = await partyStatus(up, "tower");
+  if (back && towerParty()) return true;
   if (open === false) {
     forgetParty(up, "tower");
     return false;
@@ -126,6 +142,13 @@ export async function joinTowerParty(code: string): Promise<boolean> {
  * you, else its words (it turned you away, it has closed, or it didn't answer within `waitMs`).
  */
 export async function joinTowerPartyAnswer(code: string, waitMs = 20_000): Promise<string | null> {
+  answering = true;
+  const words = await answered(code, waitMs);
+  if (client && words) client.over = null;
+  answering = false;
+  return words;
+}
+async function answered(code: string, waitMs: number): Promise<string | null> {
   if (!(await joinTowerParty(code))) return t("tower.partyClosed");
   const c = client;
   if (!c || c.code !== code.toUpperCase()) return t("tower.partyNoJoin");
@@ -197,10 +220,16 @@ export async function makeTowerParty(): Promise<string | null> {
   return (await joinTowerParty(r.code)) ? null : t("tower.partyNoMake");
 }
 
-/** Back into the party after its floor (its socket closed while the floor was played). */
+let rejoining: Promise<boolean> | null = null;
+/**
+ * Back into the party this device is in: after its floor (its socket closed while the floor was played), and as you come into the tower
+ * (Dec 30: after a reload the clerk's card showed four open seats, your party waited for you, and nothing brought you back). Once at a time.
+ */
 export function rejoinTowerParty(): Promise<boolean> {
+  if (towerParty()) return Promise.resolve(true);
   const code = currentParty("tower");
-  return code ? joinTowerParty(code) : Promise.resolve(false);
+  if (!code) return Promise.resolve(false);
+  return (rejoining ??= joinTowerParty(code, true).finally(() => (rejoining = null)));
 }
 
 /** Leave the party for good (this device forgets it). */
@@ -210,7 +239,7 @@ export function leaveTowerParty() {
 }
 
 // (The plan's words: a pure module of their own, which the e2e measures in the clerk's card.)
-export { planWaiting, planWords, type PlanAsk } from "./tower-plan.ts";
+export { leaderAway, planWaiting, planWords, type PlanAsk } from "./tower-plan.ts";
 
 /** A party floor to go into: its room, your pass and seat, the floor, its bosses, the floors beaten and the lives going in (the run's strip). */
 export interface PartyFloorEntry extends PartyFloor {

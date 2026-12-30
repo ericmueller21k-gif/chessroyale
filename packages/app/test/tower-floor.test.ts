@@ -3,11 +3,14 @@ import { FAREWELL_OUT, FAREWELL_PATH, FLOOR_DOOR, FLOOR_IN, FLOOR_TABLE, FLOOR_Y
 import { loadWords, t as words } from "../src/i18n/index.ts";
 import { STRANGER } from "../src/characters/stranger.ts";
 import { STRANGER_FAREWELL_LINES, STRANGER_FLOOR_LINES, STRANGER_LINES } from "../src/characters/stranger-lines.ts";
-import { SHOP_TOWER_FLOOR_LAYOUT, SHOP_TOWER_FLOOR_N, SHOP_TOWER_FLOOR_TABLE_SQUARES, towerFloorPieces } from "../src/town/shops/tower-floor-art.ts";
+import { SHOP_TOWER_FLOOR_CAM, SHOP_TOWER_FLOOR_LAYOUT, SHOP_TOWER_FLOOR_N, SHOP_TOWER_FLOOR_TABLE_SQUARES, towerFloorPieces } from "../src/town/shops/tower-floor-art.ts";
 import { SHOP_TOWER_CLERK_AT, SHOP_TOWER_KEEPER, SHOP_TOWER_LAYOUT, SHOP_TOWER_N, SHOP_TOWER_PIECES, SHOP_TOWER_SHOPKEEPER, SHOP_TOWER_SHOPKEEPER_AT, SHOP_TOWER_SHOP_SIGN } from "../src/town/shops/tower-art.ts";
 import { SHOPS } from "../src/town/shops/shops.ts";
 import { makeRoom, passArrive, isFloor, walkable, findPath, stepRound, stepsFrom, inAsideRange, inTalkRange, tapTarget, atDoor, type Sq } from "../src/town/shops/room.ts";
 import { TABLE_BOARD } from "../src/town/houses/park.ts";
+import { keepSeen, newPt, newView, proj, setView } from "../src/town/camera.ts";
+import { TOWN_FEEL } from "../src/town/feel.ts";
+import KEY_SIZES from "../src/sizes/key-sizes.json" with { type: "json" };
 
 /** The Battle Tower's floor room (PR 11b, Eric, Nov 19): where everyone stands and when, its doors, its floor tiles. */
 describe("the tower's floor room", () => {
@@ -89,6 +92,34 @@ describe("the tower's floor room", () => {
     }
     // (Solo: none.)
     expect(solo.mateGo).toEqual([]);
+  });
+
+  it("a party's others stand whole on every key size's screen, clear of each other, of you and of the Stranger's way out (Dec 30)", () => {
+    // (The room's canvas at each key size as measured in the game: a phone's under its top bar, a computer's between its two side columns.)
+    const boxes: Record<string, [number, number]> = { "360x640": [360, 588], "390x844": [390, 792], "430x932": [430, 880], "768x1024": [768, 972], "1024x768": [854, 768], "900x700": [900, 648], "1366x768": [854, 768], "1920x1080": [1368, 1080] };
+    const v = newView();
+    const pt = newPt();
+    for (const s of KEY_SIZES) {
+      const size = `${s.width}x${s.height}`;
+      const [w, h] = boxes[size]!;
+      setView(v, w, h, 0);
+      const cam = keepSeen(v, SHOP_TOWER_FLOOR_CAM.x, SHOP_TOWER_FLOOR_CAM.y, FLOOR_YOU.at.c, FLOOR_YOU.at.r, { x: 0, y: 0 });
+      for (const m of MATE_MARKS) {
+        proj(v, m.c - cam.x, cam.y - m.r, 0, pt);
+        const half = 0.3 * TOWN_FEEL.youSquares * pt.k;
+        expect(h - pt.y, `${size}: feet over the bottom edge at ${m.c}, ${m.r}`).toBeGreaterThan(0);
+        expect(pt.x - half, `${size}: inside the left edge at ${m.c}, ${m.r}`).toBeGreaterThan(0);
+        expect(w - pt.x - half, `${size}: inside the right edge at ${m.c}, ${m.r}`).toBeGreaterThan(0);
+      }
+    }
+    const all = [FLOOR_YOU.at, ...MATE_MARKS];
+    for (const [i, a] of all.entries()) for (const b of all.slice(i + 1)) expect(Math.hypot(a.c - b.c, a.r - b.r)).toBeGreaterThan(1.2);
+    const bye = farewellTimes(false);
+    const at: FarewellNow = { c: 0, r: 0, a: 1, walking: false, face: 1, line: null };
+    for (let ms = 0; ms < bye.end; ms += 50) {
+      farewellAt(ms, bye, at);
+      for (const m of MATE_MARKS) expect(Math.hypot(m.c - at.c, m.r - at.r), `his way out at ${ms} past ${m.c}, ${m.r}`).toBeGreaterThan(0.8);
+    }
   });
 
   it("the Stranger's own entrance on a floor of his alone (Eric, Nov 27): about 10 s, out of the elevator, his two lines one after the other, then his blades as the pieces come up", () => {

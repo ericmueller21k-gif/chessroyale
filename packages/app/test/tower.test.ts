@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { BATTLE_TOWER } from "@chessroyale/core";
-import { FloorPlay, MOST_LIVES, TOWER_WORDS, floorOutcome, floorPlan, floorRating, leaveIsFree, livesOf, lostWords, loadKept, readKept, saveKept, settleKept, spentLine, startOver, towerApi, towerBoss, type KeptFloor } from "../src/tower.ts";
+import { FloorPlay, MOST_LIVES, TOWER_WORDS, floorOutcome, floorPlan, floorRating, leaveIsFree, livesOf, lostWords, loadKept, readKept, saveKept, settleKept, spentLine, startOver, towerApi, towerBoss, floorAfter, type KeptFloor } from "../src/tower.ts";
 import { loadWords } from "../src/i18n/index.ts";
 
 beforeAll(() => loadWords(["tower"]));
@@ -247,7 +247,7 @@ describe("sending a kept result", () => {
 });
 
 describe("the party's plan in words (tower-plan.ts planWords; the review of #835, finding 10; the delta review, finding 3)", async () => {
-  const { planWaiting, planWords } = await import("../src/tower-plan.ts");
+  const { planWaiting, leaderAway, planWords } = await import("../src/tower-plan.ts");
   it("on together: your own climb going back, with its floor, and the others' counted; the up button where START goes; asked first only when it's yours", () => {
     const plan = { kind: "continue" as const, floor: 5, back: [{ id: "a", floor: 30 }, { id: "b", floor: 12 }] };
     expect(planWords(plan, "c")).toEqual({ line: "Your climb together goes on: floor 5. 2 party climbs go back to it.", up: "Up to floor 5", ask: null, ok: true });
@@ -285,6 +285,15 @@ describe("the party's plan in words (tower-plan.ts planWords; the review of #835
     expect(planWords(turns, "b")).toMatchObject({ line: "You're joining Ann's climb: floor 11.", ask: null });
     expect(TOWER_WORDS.squadNote).toBe(`Playing with others after floor ${BATTLE_TOWER.soloFloors} turns this climb into a squad climb. It will count for your squad best instead of your solo best.`);
   });
+  it("the leader away (Dec 30): a plan that's theirs to say waits for them, never a new climb that ends yours; a run on together goes on", () => {
+    const members = [{ id: "a", name: "Ann", connected: false }, { id: "b", name: "Bo", connected: true }];
+    expect(leaderAway({ leaderId: "a", members })).toBe("Ann");
+    expect(leaderAway({ leaderId: "b", members })).toBeNull();
+    expect(leaderAway(null)).toBeNull();
+    for (const plan of [{ kind: "new" as const, ends: [{ id: "b", floor: 6 }] }, { kind: "wait" as const, message: "A party climbs with two or more." }])
+      expect(planWords(plan, "b", undefined, "Ann")).toEqual({ line: "Waiting for Ann.", up: "START", ask: null, ok: false });
+    expect(planWords({ kind: "continue", floor: 5 }, "b", undefined, "Ann")).toMatchObject({ line: "Your climb together goes on: floor 5.", ok: true });
+  });
   it("the squad heads-up is due only for a solo climb past floor 10 that's still solo, until said yes for it, and never once its box was ticked", async () => {
     const { squadHeadsUp } = await import("../src/tower.ts");
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 200 })));
@@ -305,5 +314,14 @@ describe("the party's plan in words (tower-plan.ts planWords; the review of #835
     // (With its lives once one is spent, Nov 20: no lives left is the longest; three lines at the card's 245 px, measured.)
     const worst = [planWords({ kind: "continue", floor: 98, back, lives: 0 }, "a").line, planWords({ kind: "new", ends: back }, "a").line].map((l) => planWaiting(l, 3));
     expect(worst).toEqual(["Your climb together goes on: floor 98, no lives left. Yours goes back from floor 99, and 3 more. 3 not ready yet.", "A new climb from floor 1. It ends yours on floor 99, and 3 more. 3 not ready yet."]);
+  });
+});
+
+describe("back from a party's floor (Dec 30)", () => {
+  it("won while you were away is cleared, a life spent isn't, left free is the same floor again, no climb left is over", () => {
+    expect(floorAfter({ floor: 5, lost: [2] }, 4)).toEqual({ on: true, cleared: true, again: false });
+    expect(floorAfter({ floor: 5, lost: [2, 4] }, 4)).toEqual({ on: true, cleared: false, again: false });
+    expect(floorAfter({ floor: 4, lost: [] }, 4)).toEqual({ on: false, cleared: false, again: true });
+    expect(floorAfter(null, 4)).toEqual({ on: false, cleared: false, again: false });
   });
 });

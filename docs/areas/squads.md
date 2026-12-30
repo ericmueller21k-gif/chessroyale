@@ -331,7 +331,7 @@ plays, ties). The calls are in `DECISIONS.md`, "Squads, phase 2".
   (`fairHoldMs`, 18 s) outlasts the spot wait by 3 s.
   [decision](../decisions/2026-12-17-squads-server-top.md).
 - **Parties.** `POST /api/squads/party` makes one (a 5-character code; the invite link is `/squads/party/CODE`). Up to
-  4 connect to `/api/squads/party/CODE/ws`. The leader (the first in; the next if they leave or drop) sends `queue`:
+  4 connect to `/api/squads/party/CODE/ws`. The leader (the first in; the next if they leave, or are away past `PARTY_LEAD`'s hold after the game or a drop: [party-lead](../decisions/2026-12-30-party-lead.md)) sends `queue`:
   the party asks the matchmaker for seats for everyone connected under a fresh pass (again every
   `partyRetryMs` while busy), then tells them `placed { lobby, pass }`; a member who was away, or joined after PLAY, has no seat and
   stays in the party, open to them (`placedFor`, Dec 30). Each joins the lobby with

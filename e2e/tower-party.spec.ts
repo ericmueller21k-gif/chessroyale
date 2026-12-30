@@ -121,6 +121,11 @@ test("a party of two @phone-only: the clerk's three ways, Invite friends, the fr
   await expect(room(bo.page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
   const boClerk = await tapRoom(bo.page, "keeper", "Clerk");
   await expect(boClerk.locator(".tw-seat:not(.free)")).toHaveCount(2, { timeout: 20_000 });
+  // (A reload in the tower brings him back into his party (Dec 30: his clerk showed four open seats, his party waiting for him).)
+  await bo.page.reload();
+  await expect(room(bo.page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+  await tapRoom(bo.page, "keeper", "Clerk");
+  await expect(boClerk.locator(".tw-seat:not(.free)")).toHaveCount(2, { timeout: 20_000 });
   await expect(boClerk.locator(".tw-plan")).toContainText("A new climb from floor 1", { timeout: 20_000 });
   await boClerk.getByRole("button", { name: "READY", exact: true }).click();
   await expect(boClerk.getByRole("button", { name: "READY ✓" })).toBeVisible();
@@ -354,6 +359,8 @@ test("an admin and two bots climb floor 1 (Eric, Nov 28: \"can I already queue u
 /** You and three bots on floor 1, `boss` on it, in the battle. */
 async function fourOnFloor(browser: Browser, boss: string): Promise<Page> {
   const eric = await player(browser, "Eric Tower");
+  // (The ninja by them, kept on this device: his words are checked at the end.)
+  await eric.page.addInitScript(() => localStorage.setItem("hunchess.test.champion", "ninja"));
   await admin(eric);
   const { page } = eric;
   // (His floor dealt in the local database: a floor's boss is random.)
@@ -402,6 +409,64 @@ test("a party of four on Babur's floor in a computer window under 1100 px: his b
     }).toPass({ timeout: 4_000 });
     await still(page, `babur-${width}`);
   }
+  // The champion's words cover no teammate nor their check (Dec 30: the ninja, shorter than the pawns by him, had his beside him, over two).
+  for (const [width, height] of [[1366, 768], [900, 700]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(500);
+    await page.evaluate((k) => (window as any).__kingSay("intro", k), `words-${width}`);
+    await wordsClear(page, `${width}`, 3);
+    await still(page, `ninja-words-${width}`);
+  }
+});
+
+/** The champion's words, up now, over no teammate nor their check, for a second. */
+async function wordsClear(page: Page, at: string, mates: number) {
+  await expect(page.locator(".gk-bubble:not(.leaving)").first()).toBeVisible({ timeout: 5000 });
+  for (let i = 0; i < 6; i++) {
+    const covered = await page.evaluate(() => {
+      // (From half its opacity, as the Hidden Boss's watch counts a pop-in: its first step, 6 px low, is all but unseen.)
+      const e = document.querySelector(".gk-bubble:not(.leaving)");
+      const b = e && Number(getComputedStyle(e).opacity) > 0.5 ? e.getBoundingClientRect() : null;
+      const by = [...document.querySelectorAll(".dk-mate-art, .dk-mate-state")].map((e) => e.getBoundingClientRect()).filter((m) => m.width > 0);
+      return { mates: by.length, over: b ? by.filter((m) => b.left < m.right && m.left < b.right && b.top < m.bottom && m.top < b.bottom).map((m) => `${Math.round(b.bottom)} over ${Math.round(m.top)}`) : [], seen: !!b };
+    });
+    expect(covered.mates).toBeGreaterThanOrEqual(mates);
+    expect(covered.over, `${at}: teammates under the ninja's words`).toEqual([]);
+    expect(covered.seen || i < 5, `${at}: his words seen`).toBe(true);
+    await page.waitForTimeout(150);
+  }
+}
+
+test("a sideways tablet, a party of three: the ninja's longest words over no teammate (Dec 30: its letters are bigger there, and three rows are 1 px too tall between the chat and their checks) @phone-only", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const { page, start } = await atClerk(browser, "Ann Words", true, (p) => p.addInitScript(() => localStorage.setItem("hunchess.test.champion", "ninja")));
+  await start("Start together");
+  await expect.poll(() => phase(page), { timeout: 120_000 }).toBe("play");
+  const cdp = await page.context().newCDPSession(page);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 768, deviceScaleFactor: 1, mobile: true, screenWidth: 1024, screenHeight: 768 });
+  await expect(page.locator("html.tablet-across")).toBeAttached();
+  // (A line at this size first, as his opening one is in a battle: the long one starts mid-swing, and is placed by his head as he last stood.)
+  await page.evaluate(() => (window as any).__kingSay("intro", "words-first"));
+  await expect(page.locator(".gk-bubble").first()).toBeVisible({ timeout: 5000 });
+  await expect(page.locator(".gk-bubble")).toHaveCount(0, { timeout: 20_000 });
+  // (With Kick over both, as they're slow to pick (party-pawns.ts), 8 px taller than the dots: the least room there is.)
+  await page.evaluate(() => {
+    const m = (window as any).match;
+    m.partyKick ??= () => {};
+    m.livePicks = () => [{ playerId: m.myId, move: "a2a3", at: Date.now() - 61_000 }];
+  });
+  await expect(page.locator(".dk-kick:not(.off)")).toHaveCount(2, { timeout: 20_000 });
+  await page.evaluate(() => {
+    const real = Math.random;
+    for (let i = 0; i < 24; i++) {
+      Math.random = () => ((i % 12) + 0.5) / 12;
+      if (((window as any).__kingSay("fullMoon", `long-${i}`) ?? "").length > 50) break;
+    }
+    Math.random = real;
+  });
+  await wordsClear(page, "a sideways tablet", 2);
+  await still(page, "ninja-words-tablet-across");
 });
 
 /** Dec 30: the marks lay on the hats, your pawn on a teammate, and Kick over the list or a weapon, or under a small phone's screen. */
@@ -603,7 +668,71 @@ test("the clerk's card: its three ways and the open parties always there; Open y
   await still(ann.page, "friends-popup");
 });
 
+test("kicked from a party, and invited back after it (Dec 30: neither said a word, in the tower with its clerk's card shut): told both times @phone-only", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const ann = await player(browser, "Ann Kicks");
+  const bo = await player(browser, "Bo Kicked");
+  await befriend(ann, bo);
+  await intoTower(ann.page);
+  const clerk = await tapRoom(ann.page, "keeper", "Clerk");
+  const invite = async () => {
+    await clerk.getByRole("button", { name: "Invite friends" }).click({ timeout: 20_000 });
+    const sheet = ann.page.getByRole("dialog", { name: "Invite friends" });
+    await sheet.locator(".fr-row", { hasText: "Bo Kicked" }).getByRole("button", { name: "Invite" }).click();
+    await sheet.getByRole("button", { name: "Close" }).click();
+    await bo.page.locator(".fr-toast").getByRole("button", { name: "Accept" }).click(NEWS);
+  };
+  await invite();
+  await expect(clerk.locator(".tw-seat:not(.free)")).toHaveCount(2, { timeout: 30_000 });
+  await expect(room(bo.page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+  await clerk.getByRole("button", { name: /^Kick/ }).click();
+  await ann.page.getByRole("alertdialog").getByRole("button", { name: "Kick" }).click();
+  const told = bo.page.getByText("You were removed from the party.");
+  await expect(told).toBeVisible({ timeout: 15_000 });
+  await bo.page.getByRole("button", { name: "OK", exact: true }).click();
+  await expect(told).toBeHidden();
+  await invite();
+  await expect(told).toBeVisible({ timeout: 15_000 });
+  await expect(clerk.locator(".tw-seat:not(.free)")).toHaveCount(1);
+});
+
+test("away from a party's floor too long (Dec 30: you were back in the tower with no word): back in the tower, told why @phone-only", async ({ browser }) => {
+  test.setTimeout(180_000);
+  let gone: () => void = () => undefined;
+  const { page, start } = await atClerk(browser, "Ann Away", true, (p) =>
+    p.routeWebSocket(/\/api\/lobby\/[^/]+\/ws/, (ws) => {
+      const server = ws.connectToServer();
+      let off = false;
+      server.onMessage((m) => void (off || ws.send(m)));
+      gone = () => ((off = true), ws.send(JSON.stringify({ t: "error", message: "", left: { how: "away", result: null } })));
+    }),
+  );
+  await start("Start together");
+  await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
+  gone();
+  await expect(page.getByText(/^You were away from that match too long/)).toBeVisible({ timeout: 40_000 });
+  await expect(page).toHaveURL(/\/town/);
+});
+
 /** An admin on the tower clerk's card, with two bots in their party (`party`). */
+test("a party floor's room closed before you got in (Dec 30: you stood in its floor room for good, with no word): down to the lobby, told so, still in your party @phone-only", async ({ browser }) => {
+  test.setTimeout(180_000);
+  let close: () => void = () => undefined;
+  const { page, start } = await atClerk(browser, "Ann Late", true, (p) =>
+    p.routeWebSocket(/\/api\/lobby\/[^/]+\/ws/, (ws) => void (close = () => ws.send(JSON.stringify({ t: "closed", reason: "idle", now: Date.now() })))),
+  );
+  await start("Start together");
+  await expect.poll(async () => (await floorNow(page))?.floor ?? null, { timeout: 60_000 }).toBe(1);
+  await expect.poll(() => new URL(page.url()).pathname, { timeout: 30_000 }).toMatch(/^\/lobby\//);
+  close();
+  const note = page.getByText("That lobby has closed.");
+  await expect(note).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "OK", exact: true }).click();
+  await expect(room(page)).not.toHaveAttribute("data-part", "top");
+  expect(new URL(page.url()).pathname).toBe("/town");
+  await expect((await tapRoom(page, "keeper", "Clerk")).locator(".tw-seat:not(.free)").first()).toContainText("Ann Late", { timeout: 20_000 });
+});
+
 async function atClerk(browser: Browser, name: string, party: boolean, first?: (page: Page) => Promise<void>) {
   const ann = await player(browser, name);
   await first?.(ann.page);
@@ -689,7 +818,9 @@ for (const lost of ["the server doesn't answer", "you go out during the walk"] a
       await card.getByRole("button", { name: "Go in" }).click();
       await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
     }
-    await tapRoom(page, "keeper", "Clerk");
+    const clerk = await tapRoom(page, "keeper", "Clerk");
+    // (Out during the walk, then in again: back in your party (Dec 30), so you leave it for a climb of your own.)
+    if (lost === "you go out during the walk") await clerk.getByRole("button", { name: "Leave party" }).click({ timeout: 20_000 });
     await start("Start");
     await expect.poll(async () => (await floorNow(page))?.mates ?? null, { timeout: 60_000 }).toBe(0);
   });
