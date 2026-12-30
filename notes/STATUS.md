@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 06:30Z.** **#1915 (Boss Battle with two bots) MERGED, LIVE** (main 6c031026). **Eric on Focus mode's phone screen (message 189): "Offer a draw" and "Your move" look out of place.** Mockups SENT (`notes/briefs/pics/focus-*.png`): 1 (my pick) = no "Your move" (the running clock is already dark), board centered, Offer a draw + Resign in one row at the very bottom; 2 = both in the gear menu. Computer: only the "Your move" pill goes. Waits for his pick; then a small light-lane job (where "Your first move: 19 s", "Reconnecting…" and a draw offer's Accept / Decline go must be settled in it).
+
 - **Dec 30 06:20Z.** Causes read for three retries, none their PR's own: `boss-powers.spec.ts:175` (no move keeps the freeze possible in some positions), `fairplay.spec.ts:432` (a notice's OK is lost by a reload right after: a real small fault, `keepalive`), Chess Town in the languages guard (a boss spoke in the town chat while one page was slower). So #1915 and #1913 may merge with these. Helper on all of them: `notes/briefs/test-retries.md`; its guard-file part waits for Eric's OK.
 
 - **Dec 30 06:18Z.** **PR #1917 SCREEN FITTING** (`claude/fit-screens` f530262df, full-e2e; board fills its box; reviewer's last look at that under way). On green + clean look → merge → tell Eric. #1909: last look clean; its author merges f9a924c1d, sign-out stays on Settings, finds why one sign-in test came up as a guest → sha → run. wake-fresh is now full lane (an optional `awake` in the hello).
