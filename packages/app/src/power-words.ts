@@ -68,7 +68,7 @@ export const POWER_WORDS: Record<PowerId, string> = {
   sleighride: "Sleigh Ride",
   snowball: "freezes a piece with a snowball",
   avalanche: "Avalanche",
-  honey: "blows honey bubbles that can land as his pieces",
+  honey: "blows honey bubbles that can land as a pawn",
   honeycomb: "The Honeycomb",
 };
 

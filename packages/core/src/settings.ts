@@ -244,7 +244,8 @@ export interface Settings {
    * Test switches, solo (with ?boss=tiger; docs/decisions/2026-10-23-tiger-rules.md): ?balloon=<pawn|knight|bishop|rook|queen|fakequeen>,
    * every balloon of the circus tiger's that shape (never a dud, but the fake queen, which always pops); ?stage=N (1 to 4),
    * every balloon goes on N stages blown already (4: ready at once, so it lands or pops at the end of that same turn);
-   * with ?boss=bramble, any stage (or ?power=honey) has a honey bubble waiting at every turn, and ?balloon=pawn lands each that can (fakequeen: none).
+   * with ?boss=bramble, any stage (or ?power=honey) has a honey bubble waiting at every turn, and ?balloon= makes every bubble that piece: a
+   * pawn lands each time it can, any other pops.
    */
   bossBalloonTest?: "pawn" | "knight" | "bishop" | "rook" | "queen" | "fakequeen";
   bossStageTest?: number;
@@ -3057,18 +3058,19 @@ export const BOSS_POWERS = {
    */
   snowman: { snowballEvery: 3, avalancheMax: 2 },
   /**
-   * Bramble (bosses/bramble.ts; docs/decisions/2026-12-27-bramble-rules.md). **Honey bubbles:** one every `honeyEverySec` of battle time;
-   * `landPct` percent of them land, at most `landMax` a battle, the rest pop. A bubble's shape by `honeyOdds` (percent), a pawn until the
-   * first has landed. **The honeycomb:** it lasts `combTurns` of your turns. It's laid only where your best move off it, searched at
+   * Bramble (bosses/bramble.ts; docs/decisions/2026-12-27-bramble-rules.md). **Honey bubbles** (Eric, Dec 30;
+   * docs/decisions/2026-12-30-bramble-bubbles.md): the first after `honeyFirstSec` of battle time, then one every `honeyEverySec`. A
+   * battle's landings, always a pawn, are `landIn`: each is one of the bubbles `[from, to]` (the first is 1), equally likely, or the next
+   * pawn that finds a square. The rest pop, their shapes by `honeyOdds` (percent). **The honeycomb:** it lasts `combTurns` of your turns. It's laid only where your best move off it, searched at
    * `combNodes`, costs you at most `combLossPawns` against your best move of all; once laid, it dries up when that cost passes
    * `combDryPawns`. A sealed piece he can't eat is let go after `sealTurns` of your turns. The judge weighs an eaten piece at `combPawnLogit`
    * log-odds a pawn, and always scores the `combSafe` moves off the comb that look best by a quick exchange check.
    */
   bramble: {
-    honeyEverySec: 60,
-    landPct: 20,
-    landMax: 3,
-    honeyOdds: { p: 80, n: 7.5, b: 7.5, r: 5 } as Readonly<Record<"p" | "n" | "b" | "r", number>>,
+    honeyFirstSec: 60,
+    honeyEverySec: 90,
+    landIn: [[1, 4], [11, 13]] as readonly (readonly [from: number, to: number])[],
+    honeyOdds: { p: 40, n: 10, b: 10, r: 20, q: 20 } as Readonly<Record<"p" | "n" | "b" | "r" | "q", number>>,
     combTurns: 4,
     combNodes: 60_000,
     combLossPawns: 1,
@@ -5966,6 +5968,8 @@ export const PAYMENTS = {
    * `laterMs`, `later` times, and whenever the page is looked at again.
    */
   paidAsk: { soonMs: 2000, soon: 5, laterMs: 15_000, later: 20 },
+  /** How long the checkout waits for Stripe's script, then for its form, before it goes to Stripe's own page instead (Dec 30). */
+  stripeWaitMs: 5000,
   /**
    * Who may buy (Nov 26, payments PR 6; the design's section 9; core's buyAnswer, the server's buyStatus and recordCheckout): signed in,
    * 16 or older by the age band answered at the first Buy, 16-17 at most `minorCapCents` a month, in `countries`, not held, not closed.
@@ -6126,10 +6130,18 @@ export const TRACKERS = {
    */
   voidDays: 90,
   /**
-   * The 1 v 1's pop (part 3, Dec 17): how long a crate etching's count shows by the player's clock when a move adds to it, fading in and
-   * out within this time (ms). Pops that come together show one after another.
+   * The 1 v 1's pop (Dec 17; Dec 30): how long a worn etching's count shows by the player's clock, fading in and out within this time (ms).
+   * Pops that come together show one after another, at most `popsWaiting` in a strip (the one showing is the first).
    */
   popMs: 3200,
+  popsWaiting: 3,
+  /** The 1 v 1's etchings card tapped (it closes): the board takes no press where it was for this long (ms), so a double tap on it never plays a move. */
+  cardRestMs: 300,
+  /** An etching pops for the first this many captures (or other counts) a game adds to it, then stays quiet (Eric, Dec 30: once a game). */
+  popsPerGame: 1,
+  /** Round numbers: a count passing one always pops, a touch grander, and the end page says it. These, then every `roundEvery`. */
+  roundCounts: [100, 500],
+  roundEvery: 1000,
 } as const;
 
 /**
@@ -6353,6 +6365,9 @@ export const TOWN_AFK = {
   bootAfterSec: 300,
   /** Out after the page has been in the background this long without a break (Eric, on #542: 5 minutes, was 10). */
   hiddenBootAfterSec: 300,
+  /** Stripe's payment form open over the town holds both for this long at most: nothing typed in its frame is heard here, and a bank's app
+   * puts the page in the background (Dec 30). They count from the form's end, or from this. */
+  payHoldSec: 900,
   /** A device in the town tells the server where it is this often while it's visible (and at once on a change). */
   beatSec: 5,
   /** No beat for this long: the server counts the device as in the background since its last beat (a hidden phone sends none). */

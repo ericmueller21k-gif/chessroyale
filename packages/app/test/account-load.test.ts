@@ -68,6 +68,32 @@ describe("an account that didn't load comes back by itself (Dec 24)", () => {
   });
 });
 
+describe("the end page's etchings (Dec 30)", () => {
+  it("the line has what the server recorded for that game, whatever your profile had and whatever else was added; an etching this app doesn't know is left out", async () => {
+    vi.resetModules();
+    const a = await import("../src/account.ts");
+    const { scoresheetsMovedBy } = await import("../src/scoresheets/EndScoresheets.tsx");
+    let count = 90;
+    const etchings = () => ({ crown: [{ id: "e1", etching: "pieces", tier: "gold", slot: 0, count, moves: 0, checks: 0, madeAt: 0 }, { id: "e2", etching: "from-a-newer-app", tier: "gold", slot: 1, count, moves: 0, checks: 0, madeAt: 0 }] });
+    const plus = { count: 2, moves: 0, checks: 0 };
+    const later = { count: 9, moves: 0, checks: 0 };
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (path: string) => {
+      if (path.startsWith("/api/auth/config")) return Response.json(CONFIG);
+      if (path.startsWith("/api/scoresheets")) return asked.push(path), Response.json({ etchings: etchings(), ...(path.endsWith("?game=GAME2") ? { added: { e1: { plus, later }, e2: { plus, later } } } : {}) });
+      return Response.json({ ...PROFILE, locker: { items: [{ id: "crown", def: "fire-ice-crown", color: "pearl" }], equipped: { head: "crown" }, scoresheets: { etchings: etchings(), forges: [] } } });
+    });
+    await a.loadAccount();
+    // (An earlier game left before its end page, or another device: 100 more. Then this game's 2, a later game's 9, and the profile read
+    // again first.)
+    count = 201;
+    await a.refreshProfile();
+    expect((await scoresheetsMovedBy({}, "GAME2")).map((m) => [m.plus, m.on.map((e) => [e.id, e.count])])).toEqual([[{ e1: plus }, [["e1", 192]]]]);
+    expect(await scoresheetsMovedBy({}, "GAME3"), "a game that added nothing (or an older server): no line").toEqual([]);
+    expect(asked).toEqual(["/api/scoresheets?game=GAME2", "/api/scoresheets?game=GAME3"]);
+  });
+});
+
 describe("an account or its options answered without what they hold (Dec 24)", () => {
   afterEach(() => void vi.useRealTimers());
   it.each(["/api/me", "/api/auth/config"])("%s answering {}: it says why, and the account loads by itself once the answer is right", async (bad) => {

@@ -12,6 +12,7 @@ import { lazyGroup } from "../lazy.tsx";
 import { onTradesChange, openTradeWith, tradesWaiting, tradingOn } from "../trades.ts";
 import { useRedrawOn } from "../hooks.ts";
 import { ItemArt } from "../components/Items.tsx";
+import { SheetMark } from "../scoresheets/etchings.tsx";
 import { Recent, RecluseForms, ReportSheet, TowerBests, WearingRows } from "../components/ProfileParts.tsx";
 import { RankEmblem } from "../components/RankEmblem.tsx";
 import { RankTap } from "../components/DuelRankPill.tsx";
@@ -467,7 +468,7 @@ function RecentCard({ rows, loading, onAll, none, own = false }: { rows: RecentR
 
 // ---------------- Equipped Cosmetics ----------------
 
-function CosmeticsCard({ p, loading, onAll }: { p: PublicProfile | null; loading: boolean; onAll: () => void }) {
+function CosmeticsCard({ p, loading, onAll, onItem }: { p: PublicProfile | null; loading: boolean; onAll: () => void; onItem: (slot: string) => void }) {
   const tiles = p ? wornTiles(p.look) : [];
   return (
     <section class="pp-panel pp-cosmetics" aria-labelledby="pp-cosmetics-title">
@@ -495,10 +496,15 @@ function CosmeticsCard({ p, loading, onAll }: { p: PublicProfile | null; loading
               </span>
             </div>
           ))}
-        {tiles.map((w) => (
-          <div key={w.slot} class="pp-tile" style={`--w:${tileWeight(w.line)}`}>
+        {tiles.map((w) => {
+          // (An item with etchings, Dec 30: the Inventory's mark on its picture, and a tap shows them. The same tile otherwise.)
+          const etched = !!p?.etchings?.[w.slot]?.length;
+          const Tile = etched ? "button" : "div";
+          return (
+          <Tile key={w.slot} class="pp-tile" style={`--w:${tileWeight(w.line)}`} {...(etched ? { type: "button" as const, "aria-label": `${w.name}, ${w.line}. ${t("scoresheets.has")}`, onClick: () => onItem(w.slot) } : {})}>
             <span class="pp-tile-art" aria-hidden="true">
               <ItemArt def={w.def} finish={w.finish} live />
+              {etched && <SheetMark />}
             </span>
             <span class="pp-tile-text">
               <strong>{w.name}</strong>
@@ -507,8 +513,9 @@ function CosmeticsCard({ p, loading, onAll }: { p: PublicProfile | null; loading
                 {w.tier.name}
               </span>
             </span>
-          </div>
-        ))}
+          </Tile>
+          );
+        })}
         {!loading && !tiles.length && <p class="pp-nothing">{t("profile.nothingEquipped")}</p>}
       </div>
     </section>
@@ -534,7 +541,7 @@ export function PublicProfileScreen({ target, onBack, onPrivate, match }: { targ
   const [fetched, setFetched] = useState<PublicProfile | null>(null);
   const [error, setError] = useState<{ why: AccountFailure; none?: string } | null>(null);
   const [asks, setAsks] = useState(0);
-  const [sheet, setSheet] = useState<null | "report" | "matches" | "cosmetics">(null);
+  const [sheet, setSheet] = useState<null | "report" | "matches" | "cosmetics" | { item: string }>(null);
   // Yours reloads when your account changes (a new name or icon, something new to wear).
   const version = own ? `${me?.user.name}|${me?.user.icon}|${JSON.stringify(me?.locker?.look ?? {})}` : "";
   useEffect(() => {
@@ -702,7 +709,7 @@ export function PublicProfileScreen({ target, onBack, onPrivate, match }: { targ
       <div class="pp-cols">
         <RankedCard p={p} own={own} loading={loading} wide={wide} />
         <RecentCard rows={rows} loading={loading} none={!rows.length} own={own} onAll={() => setSheet("matches")} />
-        <CosmeticsCard p={p} loading={loading} onAll={() => setSheet("cosmetics")} />
+        <CosmeticsCard p={p} loading={loading} onAll={() => setSheet("cosmetics")} onItem={(item) => setSheet({ item })} />
       </div>
 
       {/* (What just happened: "Request sent.", "Invited…", a refusal. A note over the bottom of the screen for a few seconds, never in the page's flow, so it moves nothing.) */}
@@ -726,9 +733,9 @@ export function PublicProfileScreen({ target, onBack, onPrivate, match }: { targ
           <Recent p={p} bare />
         </Sheet>
       )}
-      {sheet === "cosmetics" && p && (
+      {(sheet === "cosmetics" || (sheet && typeof sheet === "object")) && p && (
         <Sheet id="pp-cosmetics-title" title={t("profile.cosmeticsSheet")} onClose={() => setSheet(null)}>
-          <WearingRows look={p.look} etchings={p.etchings} />
+          <WearingRows look={p.look} etchings={p.etchings} only={typeof sheet === "object" ? sheet.item : undefined} />
         </Sheet>
       )}
     </div>

@@ -23,6 +23,8 @@ function openFrame(): void {
   const f = document.createElement("iframe");
   f.id = FRAME_ID;
   f.title = "HunChess";
+  // (Apple Pay's button in the checkout, which Safari allows in a frame only so.)
+  f.allow = "payment";
   f.style.cssText = "position:fixed;border:0;width:100px;height:100px;zoom:2";
   document.getElementById("app")!.replaceWith(f);
   const zooms = Math.abs((f.contentWindow?.devicePixelRatio ?? 0) / devicePixelRatio - 2) < 0.01;
@@ -137,6 +139,7 @@ function joinPage(): void {
   history.back = () => page.history.back();
   history.forward = () => page.history.forward();
   history.go = (n?: number) => page.history.go(n);
+  if ("navigation" in page) Object.defineProperty(window, "navigation", { configurable: true, value: page.navigation });
   // (A browser may say the frame went back too, for the address that followed: the game hears of each step once, from the page.)
   addEventListener("popstate", (e) => e.isTrusted && e.stopImmediatePropagation(), true);
   const popped = () => {

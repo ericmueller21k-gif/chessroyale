@@ -68,6 +68,31 @@ describe("the town's away rule (Eric, Nov 7; on #542: zzz after 1 minute, out af
     expect(c.state(9060 * S)).toBe("zzz");
   });
 
+  it("Stripe's form open over the town holds both limits, 15 minutes at most; they count from its end (Dec 30)", () => {
+    const cap = TOWN_AFK.payHoldSec * S;
+    expect(cap).toBe(900 * S);
+    // Closed after 7 minutes, the last 6 in the bank's app: here as it closes, still hidden, then out 5 minutes later.
+    const c = new AwayClock(0);
+    c.hold(10 * S + cap, 10 * S);
+    c.hidden(true, 60 * S);
+    expect(c.state(420 * S)).toBe("here");
+    expect(c.idleMs(420 * S)).toBe(0);
+    c.hold(null, 420 * S);
+    expect(c.state(420 * S)).toBe("here");
+    c.hold(null, 700 * S);
+    expect(c.state(719 * S)).toBe("zzz");
+    expect(c.state(720 * S)).toBe("out");
+    // Left open: the hold ends at its limit, whatever ran meanwhile (a phone in the background runs no timer).
+    for (const hidden of [false, true]) {
+      const d = new AwayClock(0);
+      d.hold(10 * S + cap, 10 * S);
+      if (hidden) d.hidden(true, 20 * S);
+      expect(d.state(10 * S + cap)).toBe("here");
+      expect(d.state(10 * S + cap + 299 * S)).toBe("zzz");
+      expect(d.state(10 * S + cap + 300 * S)).toBe("out");
+    }
+  });
+
   it("the loading screen holds the idle clock (no zzz, never out for idling) but not the background's (Nov 14)", () => {
     const c = new AwayClock(0);
     c.setLoading(true, 0);

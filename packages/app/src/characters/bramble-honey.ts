@@ -7,8 +7,8 @@
 import { paintBox, round, scan, smooth, type Painter, type Pt } from "./bramble-paint.ts";
 import { onUse, type Part } from "./sprite.ts";
 
-/** What his honey turns into: what may land (never a queen or a king). */
-export const HONEY_PIECES = ["pawn", "knight", "bishop", "rook"] as const;
+/** What his honey turns into (never a king; only a pawn ever lands: bosses/bramble.ts). */
+export const HONEY_PIECES = ["pawn", "knight", "bishop", "rook", "queen"] as const;
 export type HoneyPiece = (typeof HONEY_PIECES)[number];
 
 /** Honey, dark amber to a white shine (1 to 6; its darkest rim is the figure's own `k`), and its see-through film: `%` pooled low, `&` its body, `~` its thin middle, `=` the comb. */
@@ -41,8 +41,17 @@ const SHAPES: Readonly<Record<HoneyPiece, () => readonly (readonly Pt[])[]>> = {
     BASE(),
   ],
   rook: () => [
-    [[7, 4], [11.6, 4], [11.6, 7], [13.8, 7], [13.8, 4], [18.2, 4], [18.2, 7], [20.4, 7], [20.4, 4], [25, 4], [25, 10.5], [21.8, 13.5], [10.2, 13.5], [7, 10.5]],
+    [[6, 3.5], [11.6, 3.5], [11.6, 6.6], [13.6, 6.6], [13.6, 3.5], [18.4, 3.5], [18.4, 6.6], [20.4, 6.6], [20.4, 3.5], [26, 3.5], [26, 10.5], [21.8, 13.5], [10.2, 13.5], [6, 10.5]],
     smooth([[10.6, 11.5], [21.4, 11.5], [21.4, 18], [23.6, 25], [8.4, 25], [10.6, 18]]),
+    BASE(),
+  ],
+  // (No taller than the rook: any higher, her crown touches his honey meter on a phone, where the bubble waits.)
+  queen: () => [
+    ...([[3.5, 9.8], [9.5, 7.4], [16.5, 6.2], [23.5, 7.4], [29.5, 9.8]] as const).map(([x, y]) => round(x, y, 2.6, 2.6)),
+    // (Its points are wide at their foot and thin at their tip: thick ones read as fingers.)
+    [[2.6, 10.3], [4.6, 9.9], [9.2, 14.8], [8.6, 8], [10.6, 8], [13.2, 14.2], [15.4, 7], [17.6, 7], [19.8, 14.2], [22.4, 8], [24.4, 8], [23.8, 14.8], [28.4, 9.9], [30.4, 10.3], [25.4, 19], [7.6, 19]],
+    COLLAR(19, 9.6),
+    smooth([[10, 18], [23, 18], [21.6, 21.5], [24, 25], [8.4, 25], [11.4, 21.5]]),
     BASE(),
   ],
 };
@@ -52,7 +61,8 @@ const SHINE: Readonly<Record<HoneyPiece, readonly (readonly [rows: readonly stri
   pawn: [[["..6", ".6.", "6.."], 13, 5], [["6"], 12, 9], [["6", "6"], 13, 18], [["..5", ".55", "55."], 18, 18]],
   knight: [[["..66", ".66.", "66..", "6..."], 12, 7], [["6"], 10, 13], [["..5", ".55", "55."], 20, 18], [["11", "1."], 12, 10]],
   bishop: [[["6"], 15, 3], [[".6", "6.", "6."], 12, 8], [["..1", ".1.", "1.."], 17, 8], [["6", "6"], 13, 20], [["..5", ".55"], 18, 20]],
-  rook: [[["666", "6.."], 8, 5], [["6"], 15, 5], [["6", "6", "6"], 12, 14], [["..5", ".55", "55."], 18, 17]],
+  rook: [[["66", "6."], 8, 4], [["6"], 15, 4], [["6", "6", "6"], 12, 14], [["..5", ".55", "55."], 18, 17]],
+  queen: [[["6"], 3, 9], [["6"], 9, 7], [["6"], 16, 5], [["6"], 23, 7], [["6"], 29, 9], [["6..", "66.", ".66"], 8, 14], [["6"], 13, 21], [["..5", ".55", "55."], 18, 21]],
 };
 
 /** Honeycomb, one repeat of it. */

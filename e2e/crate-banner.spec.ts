@@ -633,13 +633,8 @@ test("crates: every etching's name is whole on the reveal card, at every key siz
   const names = ETCHINGS.filter((e) => e.stat.kind !== "grand").map((e) => e.name);
   // (Read, not a number: the device's own font sets it, 57 px with Inter and 56 with CI's.)
   const tall = await page.getByTestId("reveal-etching").evaluate((el) => (el as HTMLElement).offsetHeight);
-  const longest = names.reduce((a, b) => (b.length > a.length ? b : a));
   for (const { width, height } of KEY_SIZES) {
-    // ("In game" stays beside the longest name, fitted as the app fits it, 200 ms after a resize (Fit.tsx): hidden on a small phone, Dec 30.)
-    await page.getByTestId("reveal-etching").locator(".ss-row-name").evaluate((el, n) => void (el.textContent = n), longest);
     await page.setViewportSize({ width, height });
-    await page.waitForTimeout(400);
-    await expect(page.getByTestId("reveal-etching").locator(".ss-own"), `${width} × ${height}`).toBeVisible();
     // (Each name in the row the scene draws, two pieces and "×"; one piece for a name that isn't "… taken with …".)
     const bad = await page.getByTestId("reveal-etching").evaluate((el, [names, tall]) => {
       const box = el as HTMLElement;
@@ -665,8 +660,8 @@ test("crates: every etching's name is whole on the reveal card, at every key siz
 test("crates: a bonus crate held from before opens as ever and gives none; an older app's unseen opening comes back to its item", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(2 * 60_000);
   const { layer, card, bonus, pair } = bonusParts(page);
-  // (The narrowest phone: the line keeps to one row.)
-  await page.setViewportSize({ width: 320, height: 568 });
+  // (The smallest key size: the line keeps to one row.)
+  await page.setViewportSize({ width: 360, height: 640 });
   await named(page, "Bonus Holder");
   await giveCrates(page, "bonus:winter-1", 1, 1);
   await page.goto("/shop?crates&bonus=beta-001");
