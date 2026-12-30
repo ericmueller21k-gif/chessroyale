@@ -94,6 +94,12 @@ export const LOW_BANK_MS = 30_000;
 /** "3:05" (m:ss); under ten seconds "9.4". */
 export const bankText = (ms: number): string => clockShown(ms, { tenths: true });
 
+/** The waiting room's seats: you, then your party (as in 50 v 50's queue: strangers were between friends, Dec 30), then everyone as they came. */
+export function waitingOrder<P extends { id: string; partyId: string | null }>(people: readonly P[], me: string | null, party: string | null): P[] {
+  const rank = (p: P) => (p.id === me ? 0 : party !== null && p.partyId === party ? 1 : 2);
+  return [...people].sort((a, b) => rank(a) - rank(b));
+}
+
 export function squadOf(lobby: NetSquadsLobby | null, playerId: string | null): NetSquad | null {
   if (!lobby || !playerId) return null;
   return lobby.squads.find((sq) => sq.seats.includes(playerId)) ?? null;

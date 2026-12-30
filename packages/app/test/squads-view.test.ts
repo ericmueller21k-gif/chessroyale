@@ -5,6 +5,7 @@ import { START_FEN, applyMove, inCheck } from "@chessroyale/chess";
 import {
   SQUAD_NAMES,
   squadName,
+  waitingOrder,
   lastMovesBy,
   relayMover,
   boardQueue,
@@ -669,4 +670,12 @@ describe("name tags on the board: the final's and the reveal's (Dec 23)", () => 
     const at = placeNameTags([name(2, 4, 70), name(4, 4, 70)], 244);
     expect(at[1]).toEqual({ left: at[0]!.left + 71, top: at[0]!.top });
   });
+});
+
+it("the waiting room seats you first, then your party, then everyone else as they came (Dec 30)", () => {
+  const p = (id: string, partyId: string | null) => ({ id, partyId });
+  const people = [p("s1", "X"), p("ann", "A"), p("s2", null), p("me", "A"), p("bo", "A")];
+  expect(waitingOrder(people, "me", "A").map((q) => q.id)).toEqual(["me", "ann", "bo", "s1", "s2"]);
+  // Nobody's party but yours counts, and no party of nobody.
+  expect(waitingOrder(people, "s2", null).map((q) => q.id)).toEqual(["s2", "s1", "ann", "me", "bo"]);
 });
