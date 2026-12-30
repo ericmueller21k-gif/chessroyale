@@ -16,6 +16,7 @@
  */
 import { createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { BackStep } from "../back-steps.ts";
 import { TRACKERS, addMove, emptyStats, etchPops, etchingDef, etchingNow, itemName, type EtchPop, type GameStats, type ItemLook, type WornEtching } from "@chessroyale/core";
 import { etchMove } from "@chessroyale/chess";
 import { ItemArt } from "../components/Items.tsx";
@@ -186,6 +187,7 @@ function TapCard({ name, look, list, from, onClose }: { name: string; look: Item
   }, []);
   return createPortal(
     <div ref={back} class="ss-tap-back" onClick={onClose} data-testid="etch-tap-back">
+      <BackStep onClose={onClose} />
       <div ref={card} class="ss-tap" role="dialog" aria-label={t("scoresheets.of", { name })} data-testid="etch-tap">
         {list.map((e) => {
           const it = look?.[e.slot];
