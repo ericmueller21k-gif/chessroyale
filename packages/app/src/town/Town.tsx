@@ -110,6 +110,7 @@ import { FdButton } from "../components/FrontDoor.tsx";
 import { LeaveTownConfirm, TOWN_BACK_TO, type LeaveTo, setRequestWaiting } from "./LeaveTown.tsx";
 import type { TownPages } from "./TownChatTools.tsx";
 import { HiddenRoomClient, type RoomOutcome } from "./hidden-net.ts";
+import { keepHiddenFight } from "./hidden-fight.ts";
 import { RoomNote } from "./HiddenRoom.tsx";
 import { Confirm } from "../components/MatchMenu.tsx";
 import { TOWER_WORDS, askFloor, enterTowerFloor, livesOf, startOver, towerApi, type FloorPlay, type FloorStart, type RunKind, type TowerStripInfo } from "../tower.ts";
@@ -1214,6 +1215,8 @@ export function TownScreen({
   const summon = async (o: Extract<RoomOutcome, { kind: "fight" }>) => {
     if (summoning.current) return;
     summoning.current = true;
+    // (Kept from the start: the page loaded again during the summoning goes on into the fight.)
+    keepHiddenFight({ uid: account().profile?.user.id ?? "", lobby: o.lobby, pass: o.pass, seat: o.seat });
     // (The town closed with "Leave and cancel" just as the fourth joined: the summoning has started for everyone, so straight into the
     // fight with them; review m1.)
     if (gone.current) return onHiddenFight?.(o.lobby, o.pass, o.seat, null);

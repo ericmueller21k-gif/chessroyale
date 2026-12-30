@@ -340,6 +340,9 @@ export interface LeftResult {
  */
 export type ExitKind = "resign" | "leave";
 
+/** A pick on screen (livePicks): its move, or null when only that it's in may show. */
+export type ShownPick = Omit<LivePick, "move"> & { move: string | null };
+
 export interface GameView {
   readonly settings: Settings;
   /** Multiplayer: the server moves the match on, so there are no "continue" taps. */
@@ -407,8 +410,9 @@ export interface GameView {
    * Crowd: the picks you're allowed to see this round, each visible from `at`
    * (local time): none until you've picked, then everyone's as they come in.
    * The watching team sees them all along. Null when hidden.
+   * A pick with no move (`null`): only that it's in shows (solo's party, a bot's power-up pick, until you've picked).
    */
-  livePicks(): LivePick[] | null;
+  livePicks(): ShownPick[] | null;
   /**
    * A Boss Battle party's battle (online): each member's seat (their color) and the leader now; your pick this turn (it
    * can change until the turn resolves); the AFK kick (docs/decisions/2026-10-30-boss-party.md). Missing elsewhere.

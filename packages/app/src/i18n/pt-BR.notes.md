@@ -7,6 +7,7 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | English | pt-BR | Note |
 |---|---|---|
 | HunChess, God King, boss and character names, Classic Gold | (unchanged) | README: never translated |
+| Focus mode | Modo foco | the 1 v 1 switch: a short label over it |
 | Chess Town | Vila Peão | "Cidade do Xadrez" can't fit 10 characters; players walk around town as pawns |
 | Boss Battle (the mode) | Chefões | |
 | boss | chefe | "chefão" for emphasis only |

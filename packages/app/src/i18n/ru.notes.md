@@ -8,6 +8,7 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 | English | Russian | Why |
 |---|---|---|
 | HunChess, Classic Gold, boss and character names, the God King | unchanged | the README's rule |
+| Focus mode | Фокус | the 1 v 1 switch: a short label over it |
 | Chess Town | Шахград | a short, city-like name; "Шахматный город" is too long |
 | Boss Battle | Босс-битва | "Битва с боссом" is too long; in a sentence "бой с боссом" is fine; the side menu says "Боссы" to fit |
 | Battle Tower | Башня битв | |

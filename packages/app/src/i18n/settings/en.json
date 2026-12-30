@@ -34,8 +34,6 @@
   "settings.duel": "1 V 1",
   "settings.showFlag": "Show my flag",
   "settings.country": "Country",
-  "settings.focus": "Focus mode",
-  "settings.focusInfo": "Turns off the etching counts that pop up by a player's clock when a move adds to them.",
   "settings.squads": "SQUADS",
   "settings.jumpNext": "Quick board jump",
   "settings.jumpNextInfo": "Once you've moved in Relay, you go straight to the board you play next, to study it while you wait.",

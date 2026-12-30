@@ -45,6 +45,7 @@
   "duel.thinking": "{name} está pensando",
   "duel.loadingBot": "Cargando el bot…",
   "duel.dragToVote": "Arrastra tu peón para votar",
+  "duel.tapToVote": "Toca un ritmo para votar",
   "duel.accept": "Aceptar",
   "duel.decline": "Rechazar",
   "duel.declinedDraw": "{name} rechazó las tablas",

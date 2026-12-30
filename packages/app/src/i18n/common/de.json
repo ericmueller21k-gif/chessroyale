@@ -90,5 +90,8 @@
   "common.threat": "Bedrohung {n}",
   "common.yourProfile": "Dein Profil",
   "common.profileOf": "Profil von {name}",
-  "common.difficultyLabel": "Schwierigkeit"
+  "common.difficultyLabel": "Schwierigkeit",
+  "common.focusMode": "Fokusmodus",
+  "common.focusWhat": "Was der Fokusmodus macht",
+  "common.focusAbout": "Deine 1-v-1-Partien zeigen nur das Brett, die Namen und die Uhren, ohne Chat und Mitteilungen, bis die Partie vorbei ist."
 }

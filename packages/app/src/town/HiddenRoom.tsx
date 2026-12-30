@@ -57,7 +57,8 @@ export function HiddenCard({ client }: { client: HiddenRoomClient }) {
  */
 export function HiddenCount({ client }: { client: HiddenRoomClient }) {
   useClient(client);
-  const n = client.info?.count ?? 0;
+  // (Your four are set: the server has taken you out of the room, and its count with it. Dec 30: "3 of 4", then "0 of 4" all through the summoning.)
+  const n = client.info?.outcome?.kind === "fight" ? HIDDEN_ROOM.players : (client.info?.count ?? 0);
   return (
     <div class={`hb-count${client.refused ? " off" : ""}`} role="status" aria-label={t("town.challengersName", { count: countText(n) })}>
       <span class="hb-count-label">{t("town.challengers")}</span> {countText(n)}

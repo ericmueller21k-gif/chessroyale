@@ -34,8 +34,6 @@
   "settings.duel": "1 V 1",
   "settings.showFlag": "Мой флаг",
   "settings.country": "Страна",
-  "settings.focus": "Фокус",
-  "settings.focusInfo": "Убирает счёт гравировок, который всплывает у часов, когда ход его увеличивает.",
   "settings.squads": "ОТРЯДЫ",
   "settings.jumpNext": "Сразу к доске",
   "settings.jumpNextInfo": "Сходив в Эстафете, сразу попадаешь на следующую доску, чтобы изучить её.",
