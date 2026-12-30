@@ -29,6 +29,7 @@ passes about 400 lines, move everything older than a week to the top of the arch
   - bramble-rides: session_01JuCWRsMrJqzJTjYWeCS68x `claude/bramble-rides` (mock-ups, stops for Eric; then FULL lane)
   - mythic-boards: session_01JuCWRrkUKnM1PQiX9RopXT `claude/mythic-boards` (mock-ups, stops for Eric; then FULL lane, after board-per-color)
   - explore-etchings: session_01JuCWRuoS1cg1EoNVHHQYWU (report and mock-ups only)
+- **Screen fitting, my call (02:10Z):** 1280x600 is fitted (0.78) though letters shrink; the helper raises only speech, LVL and etching pops on the laptop layout, if no guard moves. Eric was told text that reads worse won't go live like that: he sees 1280x600 today beside fitted BEFORE the merge.
 - **Admin sweep's first answers:** unlimited power-ups = Practice mode in his own Settings (players can't have it); the Handbook is the same for him and players (terms, privacy lines mention testers).
 
 - **Dec 30 ~02:00Z. Eric's new asks** ("gonna try to knock out as much as we can these next 2 days"):
