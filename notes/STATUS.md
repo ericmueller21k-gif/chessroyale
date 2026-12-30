@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 04:29Z (real clock; the entries just below ran a few minutes ahead).** **#1914 soundtrack:** review in, author fixing 7 points (each request through the same gates as every other; songs streamed, not held in memory) -> new sha -> delta by session_01JuCWRrMRypseNEoDMM1sRB -> new run and watcher (its run is canceled). **#1908** at 1e3573b6, run going, delta by session_01JuCWRtygd9xnsqiP8DMJ7m. **Etchings B** at 5337b302: delta by session_01JuCWRtEngZ32hL3E1otEjp; merges main after #1906. **admin-as-player:** review in (no blockers), author fixing 5 small ones -> delta by session_01JuCWRw2veFnfEyYZ3FEVv9 -> main after #1910. **fit-screens** at 7cbec53c3 (off switch), review going.
+
 - **Dec 30 04:36Z.** **#1915 Boss Battle with two bots** (`claude/party-boss` f183e2b08, targeted but runs everything; conflicts with #1910 in app tower.ts: the second merges main in). **Eric's messages 186 and 187 (~04:21Z):** his Windows folder showed the OLD song set (26 loose files from an earlier zip; Jefferson = Grex) beside the new folder, he'd already uploaded the old ones; sent him the three he lacked as single files (28 Santa, 29 The Holiday Dungeon, 30 Bramble). Lesson: a new download never takes an old one's name.
 
 - **Dec 30 04:30Z.** **admin-as-player** at b25e0706f (all unit tests pass), waits for its review and for #1910 to merge. **For the opening PR (#1846): empty `ANYONES` in `packages/app/src/drawing-switches.ts`** (`?fps`, `?crowd` for everyone until then).
