@@ -114,7 +114,7 @@ import { HiddenRoomClient, type RoomOutcome } from "./hidden-net.ts";
 import { keepHiddenFight } from "./hidden-fight.ts";
 import { RoomNote } from "./HiddenRoom.tsx";
 import { Confirm } from "../components/MatchMenu.tsx";
-import { TOWER_WORDS, askFloor, enterTowerFloor, livesOf, startOver, towerApi, type FloorPlay, type FloorStart, type RunKind, type TowerStripInfo } from "../tower.ts";
+import { TOWER_WORDS, askFloor, enterTowerFloor, floorAfter, livesOf, startOver, towerApi, type FloorPlay, type FloorStart, type RunKind, type TowerStripInfo } from "../tower.ts";
 import { enterPartyFloor, onPartyFloor, partyFloorInfo, partyMates, rejoinTowerParty, type PartyFloor } from "../tower-party.ts";
 import type { FloorScript } from "./shops/tower-floor-scene.ts";
 import type { ClerkSay } from "./shops/tower-scene.ts";
@@ -133,6 +133,7 @@ import { placeName } from "./place-name.ts";
 import "./town.css";
 import { chunk, setPlace, takePlace } from "../stale.ts";
 import { game } from "../lazy-game.ts";
+import { drawingSearch } from "../drawing-switches.ts";
 import { onOpeningUp, openingUp } from "../crate-open/cover.ts";
 
 const CHIPS = TOWN_FEEL.maxChips;
@@ -242,6 +243,7 @@ export function TownScreen({
   onAway,
   onSignIn,
   tower = null,
+  partyOver = null,
   floorWait = null,
   fromWatch,
   pages,
@@ -253,6 +255,8 @@ export function TownScreen({
   pages?: TownPages;
   /** Back from a Battle Tower floor's match (PR 11b): the town opens straight in the tower, in the floor room or (a free leave) the lobby. */
   tower?: TowerBack | null;
+  /** Your Battle Tower party is over and you didn't leave it (kicked, turned away, closed): why, till its OK. */
+  partyOver?: { text: string; onOk: () => void } | null;
   /** Your party's floor is on its way in, this room still up (App.tsx `floorWaits`): who it waits for, and the way out of its match. */
   floorWait?: { names: () => readonly string[]; leave: () => void } | null;
   /**
@@ -560,6 +564,8 @@ export function TownScreen({
     const fights = how.by === "challenge" || !!door?.challenge;
     doorBusy.current = true;
     opening.current = { home, challenge: !!door?.challenge };
+    // (Into the tower with a party this page isn't in: a reload, or the app opened again.)
+    if (home === "tower") void rejoinTowerParty();
     if (!straight) doorPhase(RF.goIn);
     if (how.by === "challenge") step("fight");
     if (fights) step("atDoor");
@@ -943,11 +949,25 @@ export function TownScreen({
   /** Out of your party's floor while it still waits for the others (Back, the way down): out of its match, down to the lobby, in your party. */
   const floorLeave = () => {
     clearTowerTimers();
+    waited.current = false;
     floorWait!.leave();
+    floorDown();
+  };
+  const floorDown = () => {
     void rejoinTowerParty();
     doorBusy.current = false;
     void goThrough("front");
   };
+  // (Its room closed while you waited (nobody got in in time): down the same way, and told so. As its battle opens the town is gone instead.)
+  const waited = useRef(false);
+  useEffect(() => {
+    const closed = waited.current && !floorWait;
+    waited.current = !!floorWait;
+    if (!closed) return;
+    clearTowerTimers();
+    floorDown();
+    setNote(t("notices.lobbyClosed"));
+  }, [!floorWait]);
   /**
    * Back from a floor's match: its result sent (once), then into the floor room on your mark (won, or a life spent: the elevator open), or
    * the lobby (a free leave, a result not sent). The climb over (Dec 20, Eric: "don't even make it have to walk down. It can just be that
@@ -967,7 +987,7 @@ export function TownScreen({
     const lobby = back.lobby || ended;
     clerkS.current = ended && back.climb ? { lines: clerkClimbLines(back.climb), t0: null } : null;
     // (The climb goes on: he asks how it went if you come down to him before the next floor.)
-    floorEnd.current = lobby ? null : ("play" in b ? back.cleared : "party" in b && b.party.won) ? "backWon" : "backLost";
+    floorEnd.current = lobby ? null : (back.cleared || ("party" in b && b.party.won)) ? "backWon" : "backLost";
     const line = lobby ? t("town.openingTower") : t("town.openingFloor", { floor });
     roomBar.current?.say("room", line);
     // (The room loading from now, as the server's asked: `enterRoom` takes the same load up.)
@@ -1035,8 +1055,10 @@ export function TownScreen({
         const copy = a.body.runs[f.mine === "solo" ? "solo" : "party"];
         // (Your copy on past the floor: won, or a life spent (Nov 20); none open: the climb is over.)
         if (!copy?.fight?.lobby) {
-          const on = !!copy && copy.floor > f.floor;
-          return { lobby: false, error: null, floor: f.floor, mode: on ? "won" : "out", lives: copy ? copy.lives : 0, ...(on ? {} : { climb: climbOf(had !== null && a.body.best.solo > had) }) };
+          const { on, cleared, again } = floorAfter(copy, f.floor);
+          // (Left before it counted: the lobby, as a solo climb's free leave. Dec 30: the clerk said the climb was over.)
+          if (again) return { lobby: true, error: null, floor: f.floor, mode: "won", lives: copy!.lives };
+          return { lobby: false, error: null, floor: f.floor, mode: on ? "won" : "out", lives: copy ? copy.lives : 0, cleared, ...(on ? {} : { climb: climbOf(had !== null && a.body.best.solo > had) }) };
         }
       }
       await later(1000);
@@ -1551,7 +1573,7 @@ export function TownScreen({
             (0 of 4), the summoning's freeze over it all; the tower's floor room's lives in its corner, always (Nov 20). */}
         {inside?.cards?.over?.(host) ?? null}
         {frozen && <div class="hb-freeze" aria-hidden="true" />}
-        {note && <RoomNote text={note} onOk={() => setNote(null)} />}
+        {note ? <RoomNote text={note} onOk={() => setNote(null)} /> : partyOver && <RoomNote text={partyOver.text} onOk={partyOver.onOk} />}
         {/* (His "now available in Boss Battle", once, after his farewell in the floor room: unlocks.ts showUnlockNotice.) */}
         <UnlockNotice />
         {towerAsk && (
@@ -2166,7 +2188,7 @@ function startTown(
   let zoomCur = sz.step;
   let zoomTarget = zoomCur;
   // The sky by the device's clock, read about once a minute; `?sky=day|dawn|dusk|night` holds one look (for Eric, tests).
-  let pinned = skyOverride(new URLSearchParams(location.search).get("sky"));
+  let pinned = skyOverride(new URLSearchParams(drawingSearch()).get("sky"));
   const clock = (): SkyWeights => {
     const d = new Date();
     return skyWeights(d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60);
@@ -2380,7 +2402,7 @@ function startTown(
   // The bots' dressed pawns, drawn once now (their crate items over their pawns), never per frame; plain meanwhile. (The
   // sidekicks' frames are cut from their sheets as the renderer is made.)
   for (const p of town.bots) dressPerson(p);
-  // `/town?fps`, anyone's (Eric, Oct 30: no admin needed, the site is behind Cloudflare Access): a pill in the world's top-right
+  // `/town?fps`, anyone's (drawing-switches.ts; Eric, Oct 30): a pill in the world's top-right
   // corner, "60 fps · 16.7 ms", frames over the last second and their mean time, the text set twice a second. Plain counters in
   // the frame loop, nothing else.
   // (FpsCount, frame-report.ts: a room's frames count too, Nov 11.)
@@ -2396,7 +2418,7 @@ function startTown(
     cv.parentElement?.append(fpsEl);
     setFps((fps = new FpsCount(fpsEl)));
   }
-  // `/town?report`, anyone's, as `?fps` (Eric, Nov 11): the frame report (frame-report.ts). Every frame of a run recorded from your
+  // `/town?report`, a drawing switch (Eric, Nov 11): the frame report (frame-report.ts). Every frame of a run recorded from your
   // first move, for 30 s (`?report=S`: S s) or until Done, then one panel to screenshot. Without `?report` there's no recorder: the marks
   // are null checks.
   const rec = TOWN_ASKED.report ? new FrameRec(undefined, reportMs(TOWN_ASKED.reportS)) : null;
@@ -4597,7 +4619,7 @@ type Way =
   | { by: "challenge" }
   | { by: "straight"; line: string; arrived?: RoomPart; at?: { c: number; r: number }; floor?: number; atKeeper?: boolean };
 /** Where a floor's result takes you back (Town.tsx `towerBack`): the lobby or the floor room, and the climb as it ended (Dec 20: the clerk's lines). */
-type TowerBackTo = { lobby: boolean; error: string | null; floor: number; mode: "won" | "out"; lives: number; /** A solo floor won. */ cleared?: boolean; climb?: ClimbEnd };
+type TowerBackTo = { lobby: boolean; error: string | null; floor: number; mode: "won" | "out"; lives: number; /** The floor won, as your own climb says. */ cleared?: boolean; climb?: ClimbEnd };
 /** A building the town can open you straight into (spot.ts): one of this town's homes that is a return point (shops.ts `ShopDef.returnPoint`: the Battle Tower alone, Eric, Dec 9). */
 const canStartIn = (home: string): boolean => HOMES.some((h) => h.id === home) && isReturnPoint(home);
 /** Where this account's last town spot is kept on this device (a guest's own id too). */

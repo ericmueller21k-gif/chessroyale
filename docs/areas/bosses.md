@@ -1023,7 +1023,7 @@ below):
 - **His name in the bar (Dec 22):** `Boss.tsx` `BarName` shrinks a long name until it's whole, never under 11 px, again whenever the bar or
   the status changes size. No boss has a size of his own. Test: `e2e/boss-bar.spec.ts`, beside "Strikes after this move".
 - **Where a champion's words go (Dec 22):** `speech-place.ts` `wordsHead` holds them where he last stood while he acts; `CAP_SEL` (his ⚡ badge)
-  and your pawn are never covered. A computer's bar under 600 px puts a boss's own row at its foot (styles.css, `@container (max-width: 420px)`).
+  and your pawn are never covered, nor a party's teammates and their checks while any place avoids them (`MATES_ROOM`, Dec 30), `MATE_GAP` (3 px) over them wherever there's room, so the pop-in never dips into one. A computer's bar under 600 px puts a boss's own row at its foot (styles.css, `@container (max-width: 420px)`).
 - **The move list and the panel** (Eric, Oct 25; docs/decisions/2026-10-25-board-layout.md; `components/MovePanel.tsx`,
   `move-list.ts`): one row per move of the battle (who moved, the move number, the piece and its square, a capture, a
   raid's picks, the time it took as this device saw it), from the match's own history. A phone upright: the panel left of
@@ -1868,6 +1868,9 @@ sampling, the guards, `forPlayers`), `BOSS_TIERS` and each boss's `offset` in `b
     is still a frame of up to about 100 ms there, so "the longest frame" can fail a run (1 of 6).
   - Chandy, 3b34cc679 (Nov 16): beam 2 to 20% late, Dodge's scope-in 2 to 3%. 3a049fb04: 44 to 78% and 29 to 61%, since #982 drew all his checkmate poses ahead during
     the battle; 4 to 5% both with them drawn as they come due (claude/chandy-prewarm).
+    Dec 30, three builds on one machine: main 6bf5d5bf passes 3 of 3 at 4x (Dodge's beams 1 to 4% late). At 6x the beams are 11 to 23% late on 3b34cc679 (Nov 16),
+    15 to 20% on 605b68d1b (Dec 24) and 14 to 30% on main: no slower since he was built. The share climbs steeply with the machine's
+    speed (about 3% at 4x, 20% at 6x, 60 to 70% at 8x), so on a slower machine the test fails with the game unchanged: compare builds in turn on one machine.
   - Moo & Moon's Full Moon, 13ff10d16 (Nov 17): 3 to 6% late. 3a049fb04: 5 to 22%, over its limit in some runs, since #1132 (Eric's rule: the moon and the land on the
     same frame). Left as it is until Eric has seen it on his phone.
 - Frames: `npm run frames:king-attack -- <dir> [hollow|alfil|sawyer|pig|clown|gingerbread|grex|bigboy] [phone|desktop|both] [laststand|mate|both] [light|dark] [gif] [width] [sq=a8|h8|e8|a1|h1] [stills]`

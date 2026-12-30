@@ -43,6 +43,28 @@ test("castling registers by tap-tap and by drag", async ({ page }, info) => {
   const drag = await page.evaluate(() => (window as any).picked);
   console.log(info.project.name, "drag:", JSON.stringify(drag));
   expect(drag).toEqual(["e1g1"]);
+  // The king onto its own rook castles too (Dec 30), either way, by click-click and by drag.
+  for (const [i, rook, castled] of [[0, "h1", "e1g1"], [1, "a1", "e1c1"]] as const) {
+    for (const how of ["tap", "drag"]) {
+      await page.evaluate(([fen, id]) => {
+        const m = (window as any).match;
+        (window as any).picked = [];
+        const board = { id, generation: 0, ply: 30, fen, lastMove: null, openingName: "Castle test", recent: [], recentFrom: fen, history: [] };
+        m.set({ kind: "play", board, startsAt: Date.now() - 1, deadline: Date.now() + 60000, allowedMs: 60000 });
+      }, [FEN, 90 + i * 2 + (how === "tap" ? 0 : 1)] as const);
+      await page.waitForTimeout(300);
+      if (how === "tap") {
+        await page.mouse.click(at("e1").x, at("e1").y);
+        await page.mouse.click(at(rook).x, at(rook).y);
+      } else {
+        await page.mouse.move(at("e1").x, at("e1").y);
+        await page.mouse.down();
+        await page.mouse.move(at(rook).x, at(rook).y, { steps: 6 });
+        await page.mouse.up();
+      }
+      await expect.poll(() => page.evaluate(() => (window as any).picked), { message: `${rook} ${how}` }).toEqual([castled]);
+    }
+  }
 });
 
 // Chess960 (DECISIONS.md, "Chess960's rules"): castling is written as the king taking its own rook (b1h1), and the

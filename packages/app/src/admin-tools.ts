@@ -1,5 +1,6 @@
 import { account } from "./account.ts";
 import { setToolsShown } from "./admin-view.ts";
+import { keepDrawing } from "./drawing-switches.ts";
 import { pageLocation } from "./fit/page.ts";
 
 /**
@@ -23,5 +24,7 @@ export const adminAccount = (): boolean => adminTools() || seeingAsPlayer();
 /** An admin's tools on or off on this device. The page loads again: the town's homes and most test switches are read once, as it loads. */
 export function showAdminTools(on: boolean): void {
   setToolsShown(on);
+  // (The drawing switches too, before the page that comes reads them.)
+  keepDrawing(on);
   pageLocation().reload();
 }

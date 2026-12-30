@@ -43,6 +43,7 @@
   "results.blackLostGame": "Твоя команда (чёрные) проиграла партию.",
   "results.gameDrawn": "Партия закончилась вничью.",
   "results.unrankedFew": "Без рейтинга: людей меньше {n}, твой ранг не изменился.",
+  "results.unrankedRank": "Матч был без рейтинга, твой ранг не изменился.",
   "results.unrankedSolo": "Без рейтинга: соло-игры не идут в зачёт.",
   "results.dangerous": "Самые опасные игроки матча",
   "results.stage": "Этап",
@@ -230,6 +231,7 @@
   "results.xpLimit": "Без XP: дневной предел соло достигнут.",
   "results.paused": "Награды ненадолго на паузе.",
   "results.xpUnchecked": "Без XP: эту игру не удалось проверить.",
+  "results.xpFew": "Без XP: сыграно меньше {n} ходов.",
   "results.coinsShort": "Без монет: меньше {n} ходов.",
   "results.coinsResigned": "Без монет: сдача до хода {n}.",
   "results.coinsLeft": "Без монет: выход из матча.",
@@ -274,5 +276,9 @@
   "results.partThird": "3–4-е место",
   "results.partFifth": "5–8-е место",
   "results.partSoloLimit": "Дневной предел соло",
-  "results.partQuest": "Задание"
+  "results.partQuest": "Задание",
+  "results.gotToken": "Получен жетон {boss}!",
+  "results.gotAnToken": "Получен жетон {boss}!",
+  "results.spendToken": "Потрать его в Шахграде, лавка: {boss}.",
+  "results.spendTokenS": "Потрать его в Шахграде, лавка: {boss}."
 }

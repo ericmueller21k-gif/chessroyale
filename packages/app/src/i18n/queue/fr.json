@@ -16,6 +16,7 @@
   "queue.finding": "Recherche de joueurs · {s} s, puis des bots",
   "queue.unrankedSolo": "Non classé : le solo ne compte pas",
   "queue.unrankedFew": "Non classé : moins de {n} humains",
+  "queue.unrankedMatch": "Partie non classée",
   "queue.bossBattle": "Défi boss",
   "queue.classic": "Classique ({size})",
   "queue.crowd": "Foule · 50 v 50",

@@ -106,6 +106,11 @@ export interface TradeCtx {
   sessionAt: number | null;
   /** Whether an account (by its email) is an admin (admin.ts isAdmin, with the Worker's ADMIN_EMAILS). */
   isAdmin: (u: { email: string | null }) => boolean;
+  /**
+   * This request's device sees the game as a player (admin.ts seenAsPlayer): trading is as closed to an admin there as to a player. It opens
+   * nothing: an admin still trades only with an admin.
+   */
+  asPlayer?: boolean;
 }
 
 /** An answer: done (with the trade as it is now), or refused with a line and a status. */
@@ -241,7 +246,7 @@ async function refusal(sql: Sql, me: Party | null, them: Party | null, ctx: Trad
   if (heldAt(them.hold_until, ctx.now)) return { message: TRADE_LINES.cantTrade(them.name), status: 403 };
   // (Coins below zero aren't said of the other person: they're only never Ready, isReady.)
   if (them.id === me.id) return { message: TRADE_LINES.self, status: 400 };
-  if (!TRADES.enabled && !(ctx.isAdmin(me) && ctx.isAdmin(them))) return { message: TRADE_LINES.off, status: 403 };
+  if (!TRADES.enabled && (ctx.asPlayer || !(ctx.isAdmin(me) && ctx.isAdmin(them)))) return { message: TRADE_LINES.off, status: 403 };
   // (An admin's locker holds a copy of every item and can open crates it's granted: admins trade only with each other, so nothing they
   // make reaches a player's locker. The review's M1. While the switch is off, only admins trade anyway.)
   if (ctx.isAdmin(me) !== ctx.isAdmin(them)) return { message: TRADE_LINES.adminsOnly, status: 403 };
@@ -259,14 +264,14 @@ async function refusal(sql: Sql, me: Party | null, them: Party | null, ctx: Trad
  */
 const holdOf = (me: Pick<Party, "email" | "created_at" | "coins" | "way_in_at" | "hold_until">, ctx: TradeCtx): TraderHold | null => {
   const h = traderHold({ email: me.email, createdAt: me.created_at, coins: me.coins, sessionAt: ctx.sessionAt, wayInAt: me.way_in_at, holdUntil: me.hold_until }, ctx.now);
-  return h && h.kind !== "email" && h.kind !== "account" && !TRADES.enabled && ctx.isAdmin(me) ? null : h;
+  return h && h.kind !== "email" && h.kind !== "account" && !TRADES.enabled && !ctx.asPlayer && ctx.isAdmin(me) ? null : h;
 };
 
 /** Your own hold, if any (the window shows it before you try): the switch first, then core traderHold. */
 export async function myTradeHold(sql: Sql, userId: string, ctx: TradeCtx): Promise<{ off: boolean; hold: TraderHold | null }> {
   const me = await party(sql, userId);
   if (!me) return { off: !TRADES.enabled, hold: { kind: "email", until: null } };
-  return { off: !TRADES.enabled && !ctx.isAdmin(me), hold: holdOf(me, ctx) };
+  return { off: !TRADES.enabled && (!!ctx.asPlayer || !ctx.isAdmin(me)), hold: holdOf(me, ctx) };
 }
 
 /** A trade as one of its people sees it. */

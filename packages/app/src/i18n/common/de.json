@@ -45,7 +45,6 @@
   "common.difficulty.hardest": "Sehr schwer",
   "common.screenFailed": "Diese Seite wurde nicht geladen",
   "common.screenFailedAbout": "Prüfe deine Verbindung und versuch es nochmal.",
-  "common.failedCode": "Etwas ist schiefgelaufen ({code}).",
   "common.gotIt": "Alles klar",
   "common.done": "Fertig",
   "common.home": "Start",

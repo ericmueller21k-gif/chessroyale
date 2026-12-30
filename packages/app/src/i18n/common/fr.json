@@ -45,7 +45,6 @@
   "common.difficulty.hardest": "Très difficile",
   "common.screenFailed": "Cette page n'a pas chargé",
   "common.screenFailedAbout": "Vérifiez votre connexion et réessayez.",
-  "common.failedCode": "Une erreur est survenue ({code}).",
   "common.gotIt": "Compris",
   "common.done": "OK",
   "common.home": "Accueil",

@@ -301,13 +301,19 @@ export class SquadsClient {
       return true;
     },
     changed: () => this.emit(),
+    // (Back on the page: the match as it stands, so its clock is right.)
+    woke: () => {
+      if (!this.lobby || this.lobby.phase === "waiting" || this.lobby.phase === "results" || this.placed || this.left) return false;
+      this.sync();
+      return null;
+    },
   });
   private get closed(): boolean {
     return this.link.closed;
   }
   /** The connection dropped and is being made again: the screens say "Reconnecting…". */
   get reconnecting(): boolean {
-    return this.link.down;
+    return this.link.downShown;
   }
   private readonly clock = new ServerClock();
   private get url(): string {
@@ -639,7 +645,9 @@ export class SquadsClient {
 
   protected onMessage(msg: SquadsServerMessage) {
     // (The clock on the screen, not `deviceNow`: in the Squads tutorial both ends run on the tutorial's. A real match never runs under one: link.ts.)
-    this.clock.heard(msg.now, Date.now());
+    const asked = msg.t === "welcome" ? this.link.asked : null;
+    if (asked !== null) this.clock.woke(msg.now, Date.now(), asked);
+    else this.clock.heard(msg.now, Date.now(), this.link.late);
     switch (msg.t) {
       case "welcome":
         this.link.welcomed();
@@ -1193,6 +1201,8 @@ export class PartyClient {
   }
   private kept: { party: NetParty; me: string } | null = null;
   error: string | null = null;
+  /** Why the party is over for you, when you didn't leave it: kicked, turned away, or it closed (a ban's own notice aside). */
+  over: string | null = null;
   /** Closed: left, or the party's gone. */
   done = false;
   /** This page just made it: you lead it, before the server has said so. */
@@ -1226,7 +1236,7 @@ export class PartyClient {
     message: (data) => this.onMessage(JSON.parse(data) as PartyServerMessage),
     refused: async () => {
       if ((await partyStatus(this.code, this.kind)) !== false || this.done) return false;
-      this.error = t("notices.partyClosed");
+      this.error = this.over = t("notices.partyClosed");
       this.forget();
       this.close();
       this.emit();
@@ -1324,8 +1334,8 @@ export class PartyClient {
             this.placedAt = p.at;
             this.onPlaced(p.lobby, p.pass, 0);
           }
-        } else if (msg.party.state === "placed" && p && (this.kind !== "tower" || !!p.pass) && String(p.at) !== stored(`${partyKey(this.code, this.kind)}.placed`)) {
-          // (A Battle Tower party's floor begun before you joined: no pass of yours in it, so not yours: you stay in the party.)
+        } else if (msg.party.state === "placed" && p && (this.kind === "squads" || !!p.pass) && String(p.at) !== stored(`${partyKey(this.code, this.kind)}.placed`)) {
+          // (No pass of yours: a Battle Tower party's floor begun before you joined, or another tab of yours went. You stay in the party.)
           store(`${partyKey(this.code, this.kind)}.placed`, String(p.at));
           this.close();
           this.onPlaced(p.lobby, p.pass, this.me?.seat ?? 0);
@@ -1336,12 +1346,13 @@ export class PartyClient {
         if (msg.banned) showBanNotice();
         this.search = null;
         this.error = fromServer(msg.message);
+        if (!msg.banned && (msg.ended || !this.memberId)) this.over = this.error;
         if (msg.ended || msg.banned || !this.memberId) this.close();
         // (Kicked: this device forgets the party. So does one turned away from a 50 v 50 party: its next Party makes a new one.)
         if (msg.ended || (this.kind === "crowd" && !this.memberId)) this.forget();
         break;
       case "closed":
-        this.error = t("notices.partyClosed");
+        this.error = this.over = t("notices.partyClosed");
         this.forget();
         this.close();
         break;

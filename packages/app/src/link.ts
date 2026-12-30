@@ -1,6 +1,6 @@
 import { deviceNow } from "./device-time.ts";
 import { matchStarts } from "./tutorial/open.ts";
-import { DUEL_LINK, LEAVING, MATCH_LINK } from "@chessroyale/core";
+import { DUEL_LINK, LEAVING, MATCH_LINK, WAKE } from "@chessroyale/core";
 import { DUEL_PING, DUEL_PONG } from "@chessroyale/chess/duel";
 import { crumb } from "./problems.ts";
 
@@ -20,6 +20,11 @@ export interface LinkHost {
   changed(): void;
   /** The page was hidden or shown (heard before the link acts on it). */
   visibility?(): void;
+  /**
+   * The page is shown again after more than WAKE.awayMs, the socket still linked: ask for the match afresh, whose welcome is taken as the
+   * clock's (`renew` with this hello, a second socket beside the old one; or null: asked on this one). False: nothing to ask (no live match).
+   */
+  woke?(): object | null | false;
   /** How many tries in a row wait at most DUEL_LINK.reconnectMaxMs before the longer waits (MATCH_LINK's unless given; a 1 v 1 has more, your clock running). */
   quickTries?: number;
   /** Not a match on screen (a party, or a last word: `partingWord`): it closes no tutorial and keeps none from opening. */
@@ -48,14 +53,31 @@ export class ServerClock {
   /** This device's clock less the page's steady one, as the sample was taken. */
   private set = 0;
 
-  /** A message the server sent at `serverNow`, heard at `now` on this device. */
-  heard(serverNow: number, now: number): void {
+  /**
+   * A message the server sent at `serverNow`, heard at `now` on this device. `late`: it may have waited out a sleep (`MatchLink.late`), so it
+   * can only better the sample, never start it over (a phone asleep stops its steady clock, which looks like its clock being set).
+   */
+  heard(serverNow: number, now: number, late = false): void {
     const sample = serverNow - now;
     const set = now - performance.now();
+    if (late && this.at !== null && sample <= this.offset) return;
     if (this.at !== null && sample <= this.offset && now - this.at <= OFFSET_KEEP_MS && Math.abs(set - this.set) <= CLOCK_SET_MS) return;
     this.offset = sample;
     this.at = now;
     this.set = set;
+  }
+
+  /**
+   * The match's answer to a page just shown again, asked for `waited` ms ago: later than the sample kept by more than that wait, this device's
+   * clock was set meanwhile, and it starts over. Otherwise the kept (quicker) one holds, so a clock on screen doesn't move.
+   */
+  woke(serverNow: number, now: number, waited: number): void {
+    if (this.offset - (serverNow - now) > waited + 50) this.fresh();
+    else {
+      this.at = now;
+      this.set = now - performance.now();
+    }
+    this.heard(serverNow, now);
   }
 
   /** A fresh connection: its first message is taken as it comes. */
@@ -83,10 +105,25 @@ export class MatchLink {
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   /** When the oldest ping nothing has answered went (null: none waiting; anything heard on the socket answers it). */
   private pingAt: number | null = null;
+  /** The pings on this socket nothing has answered, oldest first: they're answered in order, after everything sent before them has got there. */
+  private waiting: { at: number }[] = [];
+  /** How long the last ping answered took, there and back. */
+  private trip = 0;
   private beat: ReturnType<typeof setInterval> | null = null;
   private startedAt = 0;
   /** A Leave to this same place that coming in took back: said after all if it's put down before it's let in. */
   private takenBack: (() => void) | undefined;
+  /** When the page was hidden, by the device's clock (null: it's shown). */
+  private hiddenAt: number | null = null;
+  /** When it was last shown again, by the page's own clock. */
+  private shownAt = -Infinity;
+  /** When the match was asked for afresh as the page was shown (`woke`), by the page's own clock, till its welcome (null: not asked). */
+  private askedAt: number | null = null;
+  /** The same by the device's clock, once the page was hidden again before that welcome: its own clock may stand still then. */
+  private askedDevice: number | null = null;
+  private askSlept = false;
+  /** The socket being made beside `ws` (`renew`), until its first word. */
+  private next: WebSocket | null = null;
 
   constructor(private readonly host: LinkHost) {}
 
@@ -100,32 +137,46 @@ export class MatchLink {
     return this.wasLinked && !this.linked && !this.closed;
   }
 
+  /** `down`, as the screens say it: a link lost while the page was hidden, or as it's shown, says so only WAKE.quietMs later, so a quick one never flashes. */
+  get downShown(): boolean {
+    return this.down && (this.saidDown || (this.hiddenAt === null && performance.now() - this.shownAt >= WAKE.quietMs));
+  }
+  /** It said so already as the page was hidden. */
+  private saidDown = false;
+
+  /** How long ago the match was asked for afresh (null: not waiting for it). */
+  get asked(): number | null {
+    if (this.askedAt === null) return null;
+    const waited = performance.now() - this.askedAt;
+    return this.askSlept && this.askedDevice !== null ? Math.max(waited, deviceNow() - this.askedDevice) : waited;
+  }
+
+  /** A fresh socket is being made beside this one, which is still the match's (`renew`). */
+  get renewing(): boolean {
+    return this.next !== null;
+  }
+
+  /** What's heard now may have waited out a sleep: the page is hidden, only just shown, or its fresh word of the match is still on its way. */
+  get late(): boolean {
+    return this.hiddenAt !== null || this.askedAt !== null || performance.now() - this.shownAt < WAKE.queueMs;
+  }
+
   connect() {
     if (this.closed) return;
     // (A real match: a tutorial open over it closes, and with it the clock it wore; so do the tutorials' list and the Welcome Chest.)
     if (!this.host.aside) matchStarts(this);
+    // (What was asked on the socket before is no longer coming.)
+    this.askedAt = null;
     const ws = new WebSocket(this.host.url());
     this.ws = ws;
+    this.waiting = [];
     this.startedAt = deviceNow();
     let opened = false;
     ws.onopen = () => {
       opened = true;
       this.host.opened();
     };
-    ws.onmessage = (e) => {
-      this.pingAt = null;
-      if (e.data === DUEL_PONG) return;
-      if (!this.host.aside) heardNow();
-      this.host.message(e.data as string);
-    };
-    ws.onclose = (e) => {
-      if (this.closed || this.host.over?.(e)) return;
-      if (opened) return this.lost();
-      void this.host.refused().then((gone) => {
-        // (Another try may have begun meanwhile: back online.)
-        if (!gone && this.ws === ws) this.lost();
-      });
-    };
+    this.listen(ws, () => opened);
     if (this.beat) return;
     // (The first try: you're coming in, so a Leave still on its way to this same place is taken back.)
     this.takenBack = partings.get(this.host.url())?.();
@@ -135,10 +186,73 @@ export class MatchLink {
     globalThis.addEventListener?.("offline", this.onOffline);
   }
 
+  private listen(ws: WebSocket, opened: () => boolean) {
+    ws.onmessage = (e) => {
+      this.pingAt = null;
+      if (e.data === DUEL_PONG) {
+        const ping = this.waiting.shift();
+        if (ping) this.trip = deviceNow() - ping.at;
+        return;
+      }
+      if (!this.host.aside) heardNow();
+      this.host.message(e.data as string);
+    };
+    ws.onclose = (e) => {
+      if (this.closed || this.host.over?.(e)) return;
+      if (opened()) return this.lost();
+      void this.host.refused().then((gone) => {
+        // (Another try may have begun meanwhile: back online.)
+        if (!gone && this.ws === ws) this.lost();
+      });
+    };
+  }
+
+  /**
+   * A fresh socket beside this one, taking over at its first word: what's sent and heard goes by the old one until then, so nothing is lost
+   * and nothing shows. (A phone that slept can have a socket that lives but delivers late.) One at a time. If it fails: the old one goes on,
+   * or, gone meanwhile, a try as ever.
+   */
+  private renew(hello: object) {
+    if (this.next) return;
+    const next = new WebSocket(this.host.url());
+    this.next = next;
+    const failed = () => {
+      if (this.next !== next) return;
+      this.dropNext();
+      this.askedAt = null;
+      if (!this.closed && !this.linked) this.again();
+    };
+    const patience = setTimeout(failed, DUEL_LINK.deadAfterMs);
+    next.onopen = () => next.send(JSON.stringify(hello));
+    next.onclose = () => {
+      clearTimeout(patience);
+      failed();
+    };
+    next.onmessage = (e) => {
+      clearTimeout(patience);
+      this.next = null;
+      this.drop();
+      this.ws = next;
+      // (The old one's pings are answered by nobody.)
+      this.waiting = [];
+      next.onopen = null;
+      this.listen(next, () => true);
+      next.onmessage!(e);
+    };
+  }
+
+  private dropNext() {
+    const next = this.next;
+    this.next = null;
+    if (next) putDown(next);
+  }
+
   /** The server's welcome: linked from here, and the waits start short again (a socket that opens to be refused doesn't shorten them). */
   welcomed() {
     this.tries = 0;
     this.linked = this.wasLinked = true;
+    this.askedAt = null;
+    this.saidDown = false;
     this.takenBack = undefined;
   }
 
@@ -146,22 +260,67 @@ export class MatchLink {
     if (this.open) this.ws!.send(JSON.stringify(msg));
   }
 
+  /**
+   * With something that matters just sent, and a clock running on it (a 1 v 1's): a ping of its own goes too. After DUEL_LINK.answerMs, or
+   * twice the last ping's trip on a slower line (deadAfterMs at most), the socket is dropped and made again if that ping has no answer, or if `still` says the
+   * server hasn't acted on what was sent (the ping can't tell: the runtime answers it by itself). The welcome says it again. `misses`: how many
+   * times the same thing got no answer: `still` waits twice as long for each, DUEL_LINK.askMaxMs at most, while a dead line is dropped as fast as ever.
+   */
+  ask(still?: () => boolean, misses = 0) {
+    const ws = this.ws;
+    if (!this.linked || !this.open) return;
+    const ping = this.sendPing();
+    const wait = Math.min(DUEL_LINK.deadAfterMs, Math.max(DUEL_LINK.answerMs, 2 * this.trip));
+    const check = (none: () => boolean, ms: number) => {
+      const due = deviceNow() + ms;
+      const run = () => !this.closed && this.ws === ws && this.linked && none() && this.silent();
+      // (Long overdue: the device slept. What came meanwhile is heard first.)
+      setTimeout(() => (deviceNow() - due > DUEL_LINK.lateMs ? setTimeout(run, DUEL_LINK.lateMs) : run()), ms);
+    };
+    check(() => this.waiting.includes(ping), wait);
+    if (still) check(still, Math.min(DUEL_LINK.askMaxMs, wait * 2 ** misses));
+  }
+
   /** A ping now if none waits: with something that matters just sent, a link that died is found the sooner. */
   ping() {
     if (this.pingAt === null) this.heartbeat();
+  }
+
+  private sendPing(): { at: number } {
+    const ping = { at: deviceNow() };
+    this.pingAt ??= ping.at;
+    this.waiting.push(ping);
+    try {
+      this.ws!.send(DUEL_PING);
+    } catch {
+      // Closing already: its close reconnects.
+    }
+    return ping;
+  }
+
+  /** The socket is open with nothing getting through, or no answer coming: put down, and made again. */
+  private silent() {
+    crumb(`${this.host.label} socket silent or no answer: reconnecting`);
+    this.drop();
+    this.lost();
   }
 
   /** The socket is gone (closed, or silent): "Reconnecting…" at once, and a try again. */
   private lost() {
     if (this.closed) return;
     this.pingAt = null;
-    const wait = Math.min(this.tries < (this.host.quickTries ?? MATCH_LINK.quickTries) ? DUEL_LINK.reconnectMaxMs : MATCH_LINK.slowMs, 500 * 2 ** this.tries++);
-    if (this.retryTimer) clearTimeout(this.retryTimer);
-    this.retryTimer = setTimeout(() => this.again(), wait * (0.5 + Math.random() / 2));
+    // (A fresh one is already being made beside it (`renew`): that's the try.)
+    if (!this.next) this.waitForNext();
     if (this.linked) {
       this.linked = false;
       this.host.changed();
     }
+  }
+
+  private waitForNext() {
+    const wait = Math.min(this.tries < (this.host.quickTries ?? MATCH_LINK.quickTries) ? DUEL_LINK.reconnectMaxMs : MATCH_LINK.slowMs, 500 * 2 ** this.tries++);
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = setTimeout(() => this.again(), wait * (0.5 + Math.random() / 2));
   }
 
   /** The next try, now. */
@@ -175,13 +334,8 @@ export class MatchLink {
   private drop() {
     const ws = this.ws;
     this.ws = null;
-    if (!ws) return;
-    ws.onopen = ws.onmessage = ws.onclose = null;
-    try {
-      ws.close();
-    } catch {
-      // Already closed.
-    }
+    this.dropNext();
+    if (ws) putDown(ws);
   }
 
   /**
@@ -196,34 +350,51 @@ export class MatchLink {
     if (!this.linked) {
       if (now - this.startedAt <= DUEL_LINK.deadAfterMs) return;
     } else {
-      if (this.pingAt === null) {
-        this.pingAt = now;
-        try {
-          ws.send(DUEL_PING);
-        } catch {
-          // Closing already: its close reconnects.
-        }
-        return;
-      }
+      if (this.pingAt === null) return void this.sendPing();
       if (now - this.pingAt < DUEL_LINK.deadAfterMs) return;
     }
-    crumb(`${this.host.label} socket silent: reconnecting`);
-    this.drop();
-    this.lost();
+    this.silent();
   };
 
   private onVisibility = () => {
     this.host.visibility?.();
-    if (document.visibilityState !== "visible" || this.closed) return;
+    if (this.closed) return;
+    if (document.visibilityState !== "visible") {
+      this.saidDown = this.downShown;
+      this.hiddenAt ??= deviceNow();
+      this.askSlept = true;
+      return;
+    }
+    const away = this.hiddenAt === null ? 0 : deviceNow() - this.hiddenAt;
+    if (this.host.woke && this.hiddenAt !== null) this.quietly();
+    this.hiddenAt = null;
     // (Back on the page with the match linked: a ping at once, which gets deadAfterMs from now. A phone's socket is often dead after it slept.)
     if (this.linked) {
       this.pingAt = null;
-      return this.heartbeat();
+      this.heartbeat();
+      const hello = away > WAKE.awayMs && this.askedAt === null && this.open ? this.host.woke?.() : false;
+      if (hello === false || hello === undefined) return;
+      this.askedAt = performance.now();
+      this.askedDevice = deviceNow();
+      this.askSlept = false;
+      if (hello) this.renew(hello);
+      return;
     }
     // (Not linked: a try now. One already out may have begun as the phone slept, and be stuck.)
     this.drop();
     this.again();
   };
+
+  /** Just shown again: "Reconnecting…" is held back a moment (`downShown`), then said if it's still so. */
+  private quietly() {
+    this.shownAt = performance.now();
+    if (this.quiet) clearTimeout(this.quiet);
+    this.quiet = setTimeout(() => {
+      this.quiet = null;
+      if (this.down) this.host.changed();
+    }, WAKE.quietMs);
+  }
+  private quiet: ReturnType<typeof setTimeout> | null = null;
 
   /** The browser is back online: a try now, whatever the wait; still linked, a ping says whether it lived. */
   private onOnline = () => {
@@ -251,6 +422,9 @@ export class MatchLink {
     this.retryTimer = null;
     if (this.beat) clearInterval(this.beat);
     this.beat = null;
+    if (this.quiet) clearTimeout(this.quiet);
+    this.quiet = null;
+    this.dropNext();
     document.removeEventListener("visibilitychange", this.onVisibility);
     globalThis.removeEventListener?.("online", this.onOnline);
     globalThis.removeEventListener?.("offline", this.onOffline);
@@ -268,6 +442,16 @@ export class MatchLink {
     } catch {
       // Already closed.
     }
+  }
+}
+
+/** A socket closed, its handlers first (its late close is never read). */
+function putDown(ws: WebSocket) {
+  ws.onopen = ws.onmessage = ws.onclose = null;
+  try {
+    ws.close();
+  } catch {
+    // Already closed.
   }
 }
 

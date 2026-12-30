@@ -2,7 +2,7 @@ import { expect, type Browser, type Page, type Route } from "@playwright/test";
 import { FIT_WINDOWS } from "../packages/core/src/settings.ts";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { phase, play, squareAt, yourMove, yourTurn } from "./boss-battle.ts";
-import { asSignedIn, bossAloneFromHome, test } from "./helpers.ts";
+import { BOARD_SEL, asSignedIn, bossAloneFromHome, named, test } from "./helpers.ts";
 
 /**
  * A computer window that isn't a real size shows one of them in a frame (Eric, Dec 29 and 30; packages/app/src/fit/,
@@ -13,8 +13,8 @@ test.beforeEach(({}, info) => test.skip(info.project.name === "phone", "computer
 test.skip(!FIT_WINDOWS.on, "fitting is turned off (FIT_WINDOWS.on)");
 
 /** A computer window, `asked` as a player's: fitted unless it's a real size or close to one. */
-async function windowOf(browser: Browser, width: number, height: number, asked = true): Promise<Page> {
-  const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: "light" });
+async function windowOf(browser: Browser, width: number, height: number, asked = true, deviceScaleFactor = 1): Promise<Page> {
+  const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: "light", deviceScaleFactor });
   if (asked) await ctx.addInitScript(() => {
     try {
       localStorage.setItem("hunchess.test.fit", "1");
@@ -88,6 +88,59 @@ for (const [w, h, real] of [[2560, 1300, "1920x1080"], [1280, 720, "1366x768"], 
     await page.mouse.move(b.x, b.y, { steps: 5 });
     await page.mouse.up();
     await expect.poll(() => phase(g), { timeout: 15_000 }).not.toBe("play");
+  });
+
+// (A laptop's window, its pixels 1.25 a dot: drawn as it is. And one that's fitted.)
+for (const [w, h, framed] of [[1536, 730, false], [1280, 720, true]] as const)
+  test(`a 1 v 1 at ${w} x ${h}, ${framed ? "in a frame" : "as it is"}: castling by drag, the red glow on the king's square, and the tab's title`, async ({ browser }) => {
+    test.setTimeout(120_000);
+    type Duel = { snapshot(): { you: "w" | "b"; moves: string[] } | undefined; move(m: string): void };
+    const at = `fit${Math.random().toString(36).slice(2, 9)}`;
+    const [page, other] = [await windowOf(browser, w, h, true, 1.25), await windowOf(browser, 1366, 768, false)];
+    for (const [p, name] of [[page, "Ann Fitted"], [other, "Bo Plain"]] as const) {
+      await named(p, name);
+      await p.goto(`/1v1?nolanding&debug&pool=${at}`);
+    }
+    const g = framed ? await gameIn(page) : page;
+    for (const p of [g, other]) await expect(p.locator(".dv-status")).toContainText(/first move/, { timeout: 60_000 });
+    const snap = (p: Page) => p.evaluate(() => (window as unknown as { duel: Duel }).duel.snapshot()!);
+    const white = (await snap(g)).you === "w";
+    // The middle of a square, as the page shows it.
+    const squares = (await g.locator(`.board-area ${BOARD_SEL.squares}`).boundingBox())!;
+    const size = squares.width / 8;
+    const middle = (sq: string) => {
+      const [f, r] = [sq.charCodeAt(0) - 97, Number(sq[1]) - 1];
+      return { x: squares.x + ((white ? f : 7 - f) + 0.5) * size, y: squares.y + ((white ? 7 - r : r) + 0.5) * size };
+    };
+    const [king, rook, there] = white ? ["e1", "h1", "g1"] : ["e8", "h8", "g8"];
+    const line = white ? "e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 castle g8f6 d2d3 c5f2" : "e2e4 e7e5 g1f3 g8f6 f1c4 f8c5 b1c3 castle h2h3 d7d6 c4f7";
+    for (const [i, m] of line.split(" ").entries()) {
+      if (m === "castle") {
+        // The king dropped on its own rook.
+        const [a, b] = [middle(king!), middle(rook!)];
+        await page.mouse.move(a.x, a.y);
+        await page.mouse.down();
+        await page.mouse.move((a.x + b.x) / 2, a.y, { steps: 5 });
+        await page.mouse.move(b.x, b.y, { steps: 5 });
+        await page.mouse.up();
+      } else await ((i % 2 === 0) === white ? g : other).evaluate((m) => (window as unknown as { duel: Duel }).duel.move(m), m);
+      for (const p of [g, other]) await expect.poll(async () => (await snap(p)).moves.length, { message: m }).toBe(i + 1);
+    }
+    expect((await snap(g)).moves).toContain(`${king}${there}`);
+    const red = (await g.locator(".board-area square.check").boundingBox())!;
+    const on = middle(there!);
+    for (const [what, off] of [["x", red.x + red.width / 2 - on.x], ["y", red.y + red.height / 2 - on.y], ["its size", red.width - size]] as const) expect(Math.abs(off), `the glow: ${what}`).toBeLessThan(0.75);
+    // In another tab, the tab itself says it's your move: the page's title, never only the frame's.
+    const title = await page.title();
+    const away = (hidden: boolean) =>
+      g.evaluate((hidden) => {
+        Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (hidden ? "hidden" : "visible") });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, hidden);
+    await away(true);
+    await expect.poll(() => page.title()).toBe("Your move");
+    await away(false);
+    await expect.poll(() => page.title()).toBe(title);
   });
 
 test("a real size, a window close to one, a sizes page and a phone get no frame; every other computer window does", async ({ browser }) => {

@@ -32187,6 +32187,11 @@ body.mo-on .mm-scrim {
   min-height: 1.4em;
   margin: 0;
 }
+/* Under "See the game as a player": two lines' room, always (the test ladder's word fits it on a phone). */
+.as-player-line {
+  min-height: 2.8em;
+  line-height: 1.4;
+}
 .sound-report-text {
   width: 100%;
   box-sizing: border-box;
@@ -34057,6 +34062,9 @@ body.mo-on .mm-scrim {
 .qo-bub .boss-crate-art {
   width: 19px;
   height: 19px;
+}
+:is(.qo-bub, .qo-streak-art) .boss-crate-plate {
+  display: none;
 }
 .qo-step.done .qo-bub,
 .qo-step.pick .qo-bub {

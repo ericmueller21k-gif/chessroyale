@@ -4,7 +4,7 @@ import type { ComponentChildren, JSX } from "preact";
 import { Fragment } from "preact";
 import { memo } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { useInnerStep } from "../back-steps.ts";
+import { BackStep, useInnerStep } from "../back-steps.ts";
 import { useRedrawOn } from "../hooks.ts";
 import {
   BOSS_CRATES,
@@ -126,6 +126,7 @@ import { bossCratesShown, readShowUnowned, saveShowUnowned } from "../boss-crate
 import { BoostCrateDialog, BoostCrateRow } from "../components/BoostCrate.tsx";
 import { CoinBoostCrateArt, CrateBonusArt } from "../components/BoostArt.tsx";
 import { Glyph } from "../components/Glyph.tsx";
+import { drawingSearch } from "../drawing-switches.ts";
 import { EtchPlate, EtchRow, SheetMark, tierName } from "../scoresheets/etchings.tsx";
 
 /** The champions' drawings, off the first load (Dec 24): the locker's Champions tab, its list and its window, loaded as the tab opens. */
@@ -245,7 +246,7 @@ const crateSwitchesHere = () => import.meta.env.DEV || !!account().config?.testS
  * always). As the page opened (the town's own steps can drop the query later); only where the crate switches apply.
  */
 const TEASE_ASKED = (() => {
-  const t = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("tease");
+  const t = new URLSearchParams(drawingSearch()).get("tease");
   return TEASES.find((x) => x === t);
 })();
 
@@ -254,7 +255,7 @@ const TEASE_ASKED = (() => {
  * `CRATES_TAB.background` (Eric, Dec 6). `?cratesbg=blue|purple` in the address shows one anyway. As the page opened.
  */
 const CRATES_BG = (() => {
-  const b = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("cratesbg");
+  const b = new URLSearchParams(drawingSearch()).get("cratesbg");
   return b === "blue" || b === "purple" ? b : SHOP_COLORS ? CRATES_TAB.background : "plain";
 })();
 
@@ -2447,6 +2448,7 @@ export function ItemPreview({ item, onClose, etchings }: { item: PeekItem; onClo
   }, []);
   return (
     <div class="locker-dialog-back" onClick={onClose}>
+      <BackStep onClose={onClose} />
       <div class="ff-window locker-dialog item-preview" role="dialog" aria-modal="true" aria-labelledby="item-preview-title" style={{ "--tier": tierInfo(d.tier).color }} onClick={(e) => e.stopPropagation()}>
         <span class={`item-preview-stage${frameClass(d.tier)}`} data-tier={d.tier}>
           {/* (A board, Dec 19: the board itself; it's never worn.) */}
@@ -2503,6 +2505,7 @@ function DeleteDialog({ stack, wornId, onClose }: { stack: ItemStack; wornId: st
   };
   return (
     <div class="locker-dialog-back" onClick={onClose}>
+      <BackStep onClose={onClose} />
       <div class="ff-window locker-dialog" role="dialog" aria-modal="true" aria-labelledby="locker-dialog-title" style={{ "--tier": tierInfo(d.tier).color }} onClick={(e) => e.stopPropagation()}>
         <span class="locker-dialog-art">
           <ItemArt def={top.def} finish={top} />

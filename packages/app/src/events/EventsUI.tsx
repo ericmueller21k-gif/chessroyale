@@ -11,6 +11,7 @@ import { Fit } from "../components/Fit.tsx";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
+import { BackStep } from "../back-steps.ts";
 import {
   WEEKLY_CUP,
   PLAYER_COUNTS,
@@ -375,6 +376,7 @@ export function EventsPopup({
       class="qo-back"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
+      <BackStep onClose={onClose} />
       <div
         class="qo-card ev-pop"
         role="dialog"

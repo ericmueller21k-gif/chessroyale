@@ -56,6 +56,8 @@ type Props = {
   stand: Stand | null;
   /** Back from a Battle Tower floor's match (PR 11b): the town opens in the tower (Town.tsx TowerBack). */
   tower: TowerBack | null;
+  /** Your Battle Tower party is over and you didn't leave it (Town.tsx's `partyOver`). */
+  partyOver: { text: string; onOk: () => void } | null;
   /** A party's floor on its way in (Town.tsx's `floorWait`). */
   floorWait: { names: () => readonly string[]; leave: () => void } | null;
   /** Back from a table's Spectate, read once as the town opens (Town.tsx's `fromWatch`). */

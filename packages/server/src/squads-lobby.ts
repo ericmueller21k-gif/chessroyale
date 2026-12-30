@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, FRONT_DOOR, JUDGES, LEAVING, LOBBY_LIFE, SQUADS, SQUADS_LOBBY, botVotes, castPregameVote, cleanLook, closePregameVote, leaverBotSkill, shuffle, squadFillBotSkill, squadsCounts, voteResultMs, type GameStats, type ItemLook, type MercItem, type ModeRecord, type SquadEntrant, type SquadsClock, type SquadsSettings, SERVER_LINES } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, FRONT_DOOR, JUDGES, LEAVING, LOBBY_LIFE, PARTY_LEAD, SQUADS, SQUADS_LOBBY, botVotes, castPregameVote, cleanLook, closePregameVote, leaverBotSkill, shuffle, squadFillBotSkill, squadsCounts, voteResultMs, type GameStats, type ItemLook, type MercItem, type ModeRecord, type SquadEntrant, type SquadsClock, type SquadsSettings, SERVER_LINES } from "@chessroyale/core";
 import { botRoster, type LobbyCloseReason, type MoveScore, type Opening } from "@chessroyale/chess";
 import type { FairMove } from "@chessroyale/anticheat";
 import { expectedFromAfter, fairBoards, fairMoveOf, positionAfter, type FairBoard } from "./squads-fair.ts";
@@ -833,6 +833,25 @@ export class SquadsCore {
   /** The party (its id and seats) this pass is for, when they're this account's (party-seats.ts seatIsFor). */
   partySeats(pass: unknown, userId: string | undefined): [string, SquadsPartySeats] | undefined {
     return typeof pass === "string" && pass ? Object.entries(this.r.parties).find(([, p]) => p.pass === pass && seatIsFor(p.accounts, userId)) : undefined;
+  }
+
+  /**
+   * Whether the game of the party that came in with `pass` is over here (it asks while its leader is away: squads-party.ts takeGameCheck):
+   * the lobby is at its results (`at`: since when), its squad's placement is decided, or none of its people are left in it.
+   */
+  partyState(pass: string): { is: "on" | "over"; at?: number } {
+    if (this.r.phase === "results") return { is: "over", ...(this.r.endedAt ? { at: this.r.endedAt } : {}) };
+    const party = Object.values(this.r.parties).find((p) => p.pass === pass);
+    if (!party) return { is: "over" };
+    // (Still waiting past its fill time with nobody in it for a leader's hold (a short drop isn't leaving): it never fills with nobody
+    // there, so the party's game isn't coming.)
+    if (this.r.phase === "waiting") {
+      const now = this.io.now();
+      const empty = !this.r.humans.some((h) => h.connected && !h.left) && now - this.r.activeAt >= PARTY_LEAD.leadHoldMs;
+      return { is: empty && this.r.fillAt !== null && now >= this.r.fillAt ? "over" : "on" };
+    }
+    const out = party.members.every((id) => !this.human(id) || !!this.human(id)!.left || this.r.placed[this.squadOf(id)?.id ?? -1] !== undefined);
+    return { is: out ? "over" : "on" };
   }
 
   /**

@@ -43,6 +43,7 @@
   "results.blackLostGame": "Tu equipo (negras) perdió.",
   "results.gameDrawn": "La partida quedó en tablas.",
   "results.unrankedFew": "Amistosa: menos de {n} personas, así que tu rango no cambió.",
+  "results.unrankedRank": "Fue una partida amistosa, así que tu rango no cambió.",
   "results.unrankedSolo": "Amistosa: jugar solo no suma rango.",
   "results.dangerous": "Los más peligrosos de esta partida",
   "results.stage": "Fase",
@@ -230,7 +231,8 @@
   "results.xpLimit": "Sin XP: llegaste al límite diario en solitario.",
   "results.paused": "Los premios están en pausa un momento.",
   "results.xpUnchecked": "Sin XP: no pudimos comprobar esta partida.",
-  "results.coinsShort": "Sin monedas: menos de {n} jugadas.",
+  "results.xpFew": "Sin XP: jugaste menos de {n} jugadas.",
+  "results.coinsShort": "Sin monedas: mín. {n} jugadas.",
   "results.coinsResigned": "Sin monedas: te rendiste antes de la jugada {n}.",
   "results.coinsLeft": "Sin monedas: saliste de la partida.",
   "results.coinsGuest": "Entra para ganar monedas.",
@@ -274,5 +276,9 @@
   "results.partThird": "Puesto 3.º-4.º",
   "results.partFifth": "Puesto 5.º-8.º",
   "results.partSoloLimit": "Límite diario",
-  "results.partQuest": "Misión"
+  "results.partQuest": "Misión",
+  "results.gotToken": "¡Ganaste una ficha de {boss}!",
+  "results.gotAnToken": "¡Ganaste una ficha de {boss}!",
+  "results.spendToken": "Úsala en la tienda de {boss}, en Villa Peón.",
+  "results.spendTokenS": "Úsala en la tienda de {boss}, en Villa Peón."
 }

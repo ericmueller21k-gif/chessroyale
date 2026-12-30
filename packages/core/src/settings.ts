@@ -868,14 +868,25 @@ export const CROWD_PARTY_MAX = 8;
  * - `ranked`: whether a 50 v 50 party's members (a party of 2 or more friends who played together) get a ranked result (the singles
  *   in the same match always do). Eric, Nov 16: yes, "It's always ranked. There is no unranked unless it's a private lobby."
  *   Off: their results and the party's screen say why, in one line each.
- * - `leadHoldMs`: how long a leader who dropped (a reload, the app in the background) keeps the lead before it passes on.
  * - `awayStopMs`: a search with nobody in the party connected for this long stops (its ticket is canceled).
  */
-export const CROWD_PARTY: { ranked: boolean; leadHoldMs: number; awayStopMs: number } = {
+export const CROWD_PARTY: { ranked: boolean; awayStopMs: number } = {
   ranked: true,
-  leadHoldMs: 20_000,
   awayStopMs: 20_000,
 };
+
+/**
+ * Who leads a party of any kind (Dec 30, docs/decisions/2026-12-30-party-lead.md):
+ * - `leadHoldMs`: how long a leader who dropped (a reload, the app in the background) keeps the lead before it passes to someone who's here.
+ * - `afterGameMs`: how long they keep it after the party's game ends (reading the end page is normal play). The later of the two counts.
+ * - `gameCheckMs`: how often a party with someone back and its leader still away asks the game whether it's over (the tower's has its own).
+ * - `missesOver`, `missesMs`: a game's room that can't be reached this many times in a row, over at least this long, counts as over.
+ * - `missGapMs`: a miss this long after the last one starts the count again (over the longest wait between two asks, `TOWER_PARTY.floorCheckMs`).
+ * - `noShowMs`: a boss or tower room nobody has ever come into closes this long after START (one its players left: leadHoldMs after the last).
+ * - `gameMaxMs`: a game counts as over this long after it was placed, whatever its room says: longer than any real one (`lobbyAbandonedMinutes`).
+ * - `startMaxMs`: a START whose room still isn't there after this long (the server restarted while making it) is dropped, and may be pressed again.
+ */
+export const PARTY_LEAD = { leadHoldMs: 20_000, afterGameMs: 60_000, gameCheckMs: 10_000, missesOver: 3, missesMs: 5 * 60_000, missGapMs: 150_000, noShowMs: 120_000, gameMaxMs: 3 * 3_600_000, startMaxMs: 60_000 } as const;
 
 /** 32-bit FNV-1a of a string (a bot's name: its fixed rating). */
 function nameHash(name: string): number {
@@ -5126,10 +5137,22 @@ export const SEARCH_PUZZLES = {
  * "Reconnecting…" within `pingEveryMs + deadAfterMs` at most. Coming back to the page sends a ping at once.
  * The 50 v 50 and Squads reconnect by the same rules (Dec 21, the app's link.ts), with MATCH_LINK's longer waits once a server stays down;
  * a 1 v 1's come after `quickTries` (about 30 s), your clock running (Dec 22: a server refusing everyone was asked 185 times in 5 minutes).
+ * `answerMs` (Dec 30): what you press in a 1 v 1 (a move, a resignation, a draw's offer or answer) goes with a ping of its own, and one with
+ * no answer for this long, or twice the last ping's trip on a slower line, drops the socket and reconnects: your clock is running.
+ * A move with its ping answered and no answer itself is first said again on the same socket, and the link made again only after twice as long
+ * more, then twice that each time, at most `askMaxMs` (a reconnect costs the server reads and a write, and the other player sees you go).
+ * A wait that ends `lateMs` late or more (a phone that slept) hears what came meanwhile first.
  * `askMs`: a search's ask (held CAPACITY.queue.holdMs by the server) with no answer is given up and asked again: well inside
  * RANKED_1V1.joinSeconds, as its opponent may be found and waiting. Each one in a row waits twice as long, at most `askMaxMs`.
  */
-export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000, quickTries: 20, pingEveryMs: 5_000, deadAfterMs: 10_000, askMs: 6_000, askMaxMs: 24_000 };
+export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000, quickTries: 20, pingEveryMs: 5_000, deadAfterMs: 10_000, answerMs: 3_000, lateMs: 500, askMs: 6_000, askMaxMs: 24_000 };
+/**
+ * A match's page shown again (the 50 v 50, raids and Squads; the app's link.ts; Dec 30): hidden more than `awayMs`, it asks for the match afresh.
+ * For `queueMs` after it's shown, what's heard may have waited out the sleep and never sets the clock back. "Reconnecting…" waits `quietMs`.
+ * `settleMs`: what the match says again then is drawn as one. `sameWorkMs`: engine work asked for again while it's under way isn't begun
+ * twice, for this long (then it is, in case the engine hangs).
+ */
+export const WAKE = { awayMs: 5_000, queueMs: 1_000, quietMs: 1_500, settleMs: 60, sameWorkMs: 5_000 };
 /** The 50 v 50's and Squads' tries to connect again: DUEL_LINK's waits for the first `quickTries` (about 10 s), then up to `slowMs` apart.
  * `lateMs`: a party's first connection still not made says "Connecting…" from then on. `answerMs`: a party's Find match with no answer by
  * then is given up (Dec 30: greyed for good, the party having nothing to say to someone it no longer has). */
@@ -5184,6 +5207,10 @@ export const RANKED_1V1 = {
   joinSeconds: 10,
   /** Each player's first move must come within this long (White's from the start, Black's from White's), or the game is aborted: no rank change. */
   firstMoveSeconds: 20,
+  /** Your own clock's one low-time sound, as it passes this (Dec 30): `bulletSeconds` at Bullet's times, `seconds` at the longer ones. */
+  lowTime: { bulletSeconds: 10, seconds: 20 },
+  /** A drawn game's last position stays on the board this long, its reason in the status line, before the end page (Dec 30). */
+  drawHoldMs: 1_200,
   /** After a draw offer is declined (or lapses with a move), its maker offers again only after this many more moves of their own. */
   drawOfferEveryMoves: 3,
   /** A finished game's results stay up this long, then the game's object deletes everything it stored. */
@@ -5810,7 +5837,7 @@ export const CLAUS_CRATE_ODDS = {
  * The champions that are ready for players, by their ids in the app's champion-voices.ts: the Shop's random champion (`SHOP.champions.roll`)
  * and the Welcome Champion Capsule (`WELCOME_GIFT.championCapsule`) both draw from them. To change one alone, give it its own list there.
  */
-const READY_CHAMPIONS: readonly string[] = ["storm-wizard", "ninja", "reina", "god-queen", "goose", "bunny", "baboon", "turtle", "sumo", "t-rex"];
+const READY_CHAMPIONS: readonly string[] = ["storm-wizard", "ninja", "reina", "god-queen", "goose", "bunny", "baboon", "turtle", "sumo", "t-rex", "octopus", "stargazer"];
 
 /**
  * The Shop tab's page (Eric, Nov 9: his mockup, our art; docs/decisions/2026-11-09-shop-page.md). The Crate Key card sells for coins
@@ -6517,6 +6544,12 @@ export const PLAYER_AGE = {
 export const ADMIN = {
   sessionHours: 12,
   toolsShown: true as boolean,
+  /**
+   * The cookie that tells the server a device's choice, on its requests and its games' sockets alike: "0" as a player, "1" with the tools;
+   * none, `toolsShown`. Only a device that has made the choice has it (app admin-view.ts), and it only ever takes an admin's extras away
+   * (server admin.ts playsAsAdmin).
+   */
+  viewCookie: "hc_tools",
 } as const;
 
 /**
@@ -8735,10 +8768,10 @@ export const SQUADS: SquadsSettings = {
 };
 
 /**
- * The board (Oct 12, 2026; docs/areas/board.md). `checkHighlight`: the red glow under a king in check. Off, as the game
- * has always been (its board was set up never to show it).
+ * The board (Oct 12, 2026; docs/areas/board.md). `checkHighlight`: the red glow under a king in check, on every mode's board (Eric, Dec 30:
+ * yes to its drawing; off before then).
  */
-export const BOARD: { readonly checkHighlight: boolean } = { checkHighlight: false };
+export const BOARD: { readonly checkHighlight: boolean } = { checkHighlight: true };
 
 /**
  * The Crates tab's page background (Eric, Dec 6; docs/decisions/2026-12-06-crates-tab-build.md): "purple" (the arcade card mockup's

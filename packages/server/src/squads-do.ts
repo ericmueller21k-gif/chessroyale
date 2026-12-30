@@ -6,7 +6,7 @@ import type { LobbyCloseReason, Opening } from "@chessroyale/chess";
 import type { PartyClientMessage, PlayerBadge, SquadsClientMessage } from "@chessroyale/chess/squads";
 import openings from "@chessroyale/chess/data/openings.json";
 import { SQUADS_STARTED, SquadsCore, newSquadsRecord, squadsEntrantsOf, squadsRankedLobby, squadsClosing, squadsLiveKey, squadsLiveSummary, type LiveMatch, type SeatGroup, type SquadsRecord, type SquadsReward, type SquadsServerRequest } from "./squads-lobby.ts";
-import { CROWD_PARTY_LINES, PartyCore, TOWER_PARTY_LINES, needsCrowdInvite, newPartyRecord, partyClosing, towerPlanKey, type BossStart, type PartyRecord, type TowerPartyPlan } from "./squads-party.ts";
+import { CROWD_PARTY_LINES, KICKED, PartyCore, TOWER_PARTY_LINES, needsCrowdInvite, newPartyRecord, partyClosing, towerPlanKey, type BossStart, type PartyRecord, type TowerPartyPlan } from "./squads-party.ts";
 import { crowdInviteOpen, dropPartyInvites } from "./friends.ts";
 import { bossPartyOverrides, partyLobby } from "./boss-party.ts";
 import { openLobbyCode } from "./codes.ts";
@@ -19,7 +19,7 @@ import { LOBBY_CODE, endRankWait, modeRanksOn, modeRecordOf, modeRefusal, modeSe
 import { grantWelcomeCrate } from "./welcome.ts";
 import { BANNED_MESSAGE, anyPooled, banCheck, eligibleForRanked, recordFairPlay, recordJudgeStrikes, type CaseMailer } from "./fairplay.ts";
 import { caseMailer } from "./fairplay-mail.ts";
-import { isAdmin } from "./admin.ts";
+import { isAdmin, seenAsPlayer } from "./admin.ts";
 import { serverJudgeAt } from "./engine.ts";
 import { countCall } from "./ops.ts";
 import { LiveReporter } from "./live.ts";
@@ -52,6 +52,10 @@ const planOf = (prep: PartyFloorPrep): TowerPartyPlan["plan"] =>
 /** What a socket carries: who it is once they've said hello, and what the request said about them. */
 interface Attached {
   playerId?: string;
+  /** A party's socket: when it came in, when it last pressed READY or START, and the START whose room another of its member's tabs went to (SquadsParty.oneTabEach). */
+  cameAt?: number;
+  pressedAt?: number;
+  notTo?: number;
   userId?: string;
   /** The account's name as it connected: a seat's name (so a name a moderator reset stays reset whatever the device sends). */
   name?: string;
@@ -61,8 +65,10 @@ interface Attached {
   pooled?: boolean | null;
   /** May use the test controls (an admin, or SQUADS_TEST on). */
   test?: boolean;
-  /** An admin (ADMIN_EMAILS): fair play never records their Squads picks (their Cheat lines never reach the server). */
+  /** Plays as an admin (ADMIN_EMAILS, and not as a player: admin.ts playsAsAdmin; seated, as the seat was taken: playsAs): fair play never records their Squads picks (their Cheat lines never reach the server). */
   admin?: boolean;
+  /** An admin's account, whichever way it plays. */
+  staff?: boolean;
   /** A resident's (residents.ts): refused while PAUSE_RESIDENTS is on. */
   resident?: boolean;
   /** Their badge in the turn order (a lobby's sockets only). */
@@ -98,7 +104,8 @@ async function whoIsAsking(request: Request, env: Env, waitUntil: (p: Promise<un
   const check = !guest && !!account && !seated(account.id) && !!env.DB ? await banCheck(d1Sql(env.DB), account, readCookie(request, DEVICE_COOKIE), Date.now()).catch(() => null) : null;
   const banned = !!check?.banned;
   const pooled = account ? (check ? !!check.pooled : null) : false;
-  const admin = !guest && isAdmin(secrets, account);
+  const staff = !guest && isAdmin(secrets, account);
+  const admin = staff && !seenAsPlayer(request);
   const test = admin || (!guest && env.SQUADS_TEST === "1");
   return {
     userId: account?.id,
@@ -108,6 +115,7 @@ async function whoIsAsking(request: Request, env: Env, waitUntil: (p: Promise<un
     pooled,
     ...(test ? { test: true } : {}),
     ...(admin ? { admin: true } : {}),
+    ...(staff ? { staff: true } : {}),
     ...(account?.resident === 1 ? { resident: true } : {}),
   };
 }
@@ -413,6 +421,12 @@ export class SquadsLobby extends DurableObject<Env> {
     return { phase: this.record.phase };
   }
 
+  /** Where the game of the party that came in with `pass` is (SquadsCore.partyState): over, in a lobby that has closed. */
+  async partyState(pass: string): Promise<{ is: "on" | "over"; at?: number }> {
+    if (!this.record || (await this.closeIfDue())) return { is: "over" };
+    return this.core().partyState(pass);
+  }
+
   /**
    * A new lobby under this code (false: the code is in use). Matchmade: bots fill at `fillAt`, and `reserve` holds
    * seats for the groups on their way (the answer: which it took; `reserveFor`: each one's account, reserveGroups). A test lobby: `test`.
@@ -471,6 +485,12 @@ export class SquadsLobby extends DurableObject<Env> {
     return { took, held };
   }
 
+  /** Whether a socket plays as an admin, with the test controls: as an admin's seat here was taken, whatever this device says, or as its device says for a new one. */
+  private playsAs(a: Attached): { admin: boolean; test: boolean } {
+    const seat = a.staff && a.userId ? this.record?.humans.find((h) => this.record!.accounts[h.id] === a.userId) : undefined;
+    return { admin: !!(seat ?? a).admin, test: !!(seat ?? a).test };
+  }
+
   /**
    * A person's Squads record for the mode ranks (mode-ranks.ts modeRecordOf), as they take a seat: only in a ranked lobby while the ranks
    * are recorded (squadsRankedLobby, modeRanksOn), while it's still waiting (new seats are taken only then), and only for an account with
@@ -495,8 +515,7 @@ export class SquadsLobby extends DurableObject<Env> {
     if (!this.record || (await this.closeIfDue())) return new Response("No such lobby", { status: 404 });
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
-    const accounts = new Set(Object.values(this.record.accounts));
-    const who = await whoIsAsking(request, this.env, (p) => this.ctx.waitUntil(p), (id) => accounts.has(id));
+    const who = await whoIsAsking(request, this.env, (p) => this.ctx.waitUntil(p), (id) => Object.values(this.record?.accounts ?? {}).includes(id));
     if (who instanceof Response) return who;
     const badge = who.guest || who.banned ? undefined : await badgeOf(this.env, who.userId).catch(() => undefined);
     if (!this.record) return new Response("No such lobby", { status: 404 });
@@ -546,11 +565,16 @@ export class SquadsLobby extends DurableObject<Env> {
       // What they wear: their locker's, read at the same time, never the app's `look` (audit job D, Dec 6: locker.ts wornLook).
       // Someone taking a seat of their own: PLAY's own lock check (modeRefusal). A party's member had it as their party asked.
       const alone = !known && !member && rec.phase === "waiting" && squadsRankedLobby(rec) && !Object.values(rec.accounts).includes(attached.userId ?? "");
-      const [locked, modeSeat, look] = await Promise.all([alone ? modeRefusal(this.env, attached.userId, "squads") : null, !known && attached.userId ? this.readModeSeat(attached.userId) : null, wornLook(this.env.DB ? d1Sql(this.env.DB) : null, attached.userId, !!attached.admin)]);
+      const readAs = this.playsAs(attached);
+      const [locked, modeSeat, read] = await Promise.all([alone ? modeRefusal(this.env, attached.userId, "squads") : null, !known && attached.userId ? this.readModeSeat(attached.userId) : null, wornLook(this.env.DB ? d1Sql(this.env.DB) : null, attached.userId, readAs.admin)]);
       // (Closed, or another lobby under this code, while that was being read.)
       if (this.record !== rec) return;
       if (locked) return refuse(locked.message);
-      if (known) ws.serializeAttachment({ ...attached, playerId: known.id });
+      // (Asked again now: another device of theirs may have taken the seat meanwhile. Its look then stands, unread here.)
+      const as = this.playsAs(attached);
+      const look = as.admin === readAs.admin ? read : undefined;
+      const me: Attached = { ...attached, ...as };
+      if (known) ws.serializeAttachment({ ...me, playerId: known.id });
       const core = this.core();
       const result = core.connect(token, {
         name: attached.name ?? (typeof msg.name === "string" ? msg.name : undefined),
@@ -558,8 +582,7 @@ export class SquadsLobby extends DurableObject<Env> {
         party: typeof msg.party === "string" ? msg.party : undefined,
         look,
         userId: attached.userId,
-        test: !!attached.test,
-        admin: !!attached.admin,
+        ...as,
         v: msg.v,
         ...(attached.badge ? { badge: attached.badge } : {}),
         modeSeat,
@@ -571,7 +594,7 @@ export class SquadsLobby extends DurableObject<Env> {
         return refuse(result.message, { ...(result.ended ? { ended: true } : {}), ...(result.left ? { left: result.left } : {}) });
       }
       if (!known) {
-        ws.serializeAttachment({ ...attached, playerId: result.playerId });
+        ws.serializeAttachment({ ...me, playerId: result.playerId });
         // connect() sent the welcome before this socket was attached: once more, now it can be found.
         core.resendTo(result.playerId);
       }
@@ -627,14 +650,40 @@ export class SquadsParty extends DurableObject<Env> {
     return this.ctx.getWebSockets().filter((ws) => (ws.deserializeAttachment() as Attached | null)?.playerId === memberId);
   }
 
+  /**
+   * START `start`'s room is ready: of a member's tabs or devices, only the one that pressed READY or START goes there (else
+   * the last one in; Dec 30: both went, into one seat); the others stay in the party. Marked on their sockets before everyone's told.
+   */
+  private oneTabEach(start: number) {
+    const seats = new Map<string, WebSocket[]>();
+    for (const ws of this.ctx.getWebSockets()) {
+      const id = (ws.deserializeAttachment() as Attached | null)?.playerId;
+      if (id) seats.set(id, [...(seats.get(id) ?? []), ws]);
+    }
+    // (Only a press since the last game: `placed` is still that one's here.)
+    const since = this.record?.placed?.at ?? 0;
+    const at = (ws: WebSocket) => {
+      const { pressedAt = 0, cameAt = 0 } = ws.deserializeAttachment() as Attached;
+      return [pressedAt > since ? pressedAt : 0, cameAt] as const;
+    };
+    const later = (a: WebSocket, b: WebSocket) => (at(b)[0] - at(a)[0] || at(b)[1] - at(a)[1]) >= 0;
+    for (const tabs of seats.values()) {
+      const going = tabs.reduce((a, b) => (later(a, b) ? b : a));
+      for (const ws of tabs) if (ws !== going) ws.serializeAttachment({ ...(ws.deserializeAttachment() as Attached), notTo: start });
+    }
+  }
+
   private core(): PartyCore {
-    return new PartyCore(this.record!, {
+    const record = this.record!;
+    return new PartyCore(record, {
       now: () => Date.now(),
       send: (memberId, msg) => {
         const text = JSON.stringify({ ...msg, now: Date.now() });
+        const placed = msg.t === "party" && (record.kind === "boss" || record.kind === "tower") && msg.party.placed?.pass ? msg.party.placed : null;
         for (const ws of this.socketsOf(memberId)) {
           try {
-            ws.send(text);
+            const other = placed && msg.t === "party" && (ws.deserializeAttachment() as Attached).notTo === record.placedStart;
+            ws.send(other ? JSON.stringify({ ...msg, party: { ...msg.party, placed: { ...placed, pass: "" } }, now: Date.now() }) : text);
           } catch {
             // Already closed.
           }
@@ -781,11 +830,12 @@ export class SquadsParty extends DurableObject<Env> {
       const token = typeof msg.token === "string" ? msg.token : undefined;
       // (A 50 v 50 party's seat is the account's, never a token a shared device kept for someone else: L4.)
       const known = token && !crowd ? this.record.members.find((m) => m.token === token) : undefined;
-      if (known) ws.serializeAttachment({ ...attached, playerId: known.id });
+      if (known) ws.serializeAttachment({ ...attached, playerId: known.id, cameAt: Date.now() });
       const result = core.connect(token, { name: attached.name ?? (typeof msg.name === "string" ? msg.name : undefined), device: msg.device === "phone" ? "phone" : "computer", v: msg.v, look, ...(attached.userId ? { userId: attached.userId } : {}) });
-      if (!result.ok) return refuse(result.message);
+      // (Kicked while away: told it's over for good, so the device forgets the party instead of trying again at every visit.)
+      if (!result.ok) return refuse(result.message, result.message === KICKED ? { ended: true } : {});
       if (!known) {
-        ws.serializeAttachment({ ...attached, playerId: result.memberId });
+        ws.serializeAttachment({ ...attached, playerId: result.memberId, cameAt: Date.now() });
         core.resendTo(result.memberId);
       }
       await this.persist(core);
@@ -799,6 +849,7 @@ export class SquadsParty extends DurableObject<Env> {
     if (msg.t === "look") return;
     const was = this.record.state;
     const core = this.core();
+    if ((msg.t === "ready" && msg.on) || msg.t === "start") ws.serializeAttachment({ ...attached, pressedAt: Date.now() });
     // (A Battle Tower party's Open party: its line goes in the town's chat room the app is in, the town's own but where the test switches are on.)
     if (msg.t === "open") msg = { ...msg, room: chatRoomOf(msg.room, this.env.TEST_SWITCHES === "1") };
     core.message(memberId, msg, { test: !!attached.test });
@@ -834,6 +885,7 @@ export class SquadsParty extends DurableObject<Env> {
       const lobby = await openLobbyCode(async (c) => (await this.env.LOBBIES.get(this.env.LOBBIES.idFromName(c)).create(c, overrides, undefined, undefined, partyLobby(want, code, Date.now()))) !== false).catch(() => null);
       if (!this.record) return;
       const core = this.core();
+      this.oneTabEach(want.id);
       core.placedIn(lobby ?? null, want.id);
       await this.persist(core);
     } finally {
@@ -1035,6 +1087,7 @@ export class SquadsParty extends DurableObject<Env> {
       lives: livesLeft(prep.run),
       ...(prep.plan.kind === "host" ? { hostUid: prep.plan.uid } : {}),
     });
+    this.oneTabEach(want.id);
     core.placedIn(lobby, want.id);
     await this.persist(core);
     await this.towerUpkeep();
@@ -1063,27 +1116,57 @@ export class SquadsParty extends DurableObject<Env> {
       // (Its floor still showing under way: its room asked whether it's over, should the room's own word never have come.)
       const check = core.takeFloorCheck();
       if (check) {
-        await this.persist(core);
         const done = await this.env.LOBBIES.get(this.env.LOBBIES.idFromName(check.lobby))
           .partyBattleDone(this.record.code, check.start)
-          .catch(() => false);
-        if (done && this.record) {
-          const after = this.core();
-          after.battleOver(check.start);
-          await this.persist(after);
-        }
+          .catch(() => null);
+        if (!this.record) return;
+        const after = this.core();
+        if (done) after.battleOver(check.start);
+        else if (done === null) after.gameMissed(check.at);
+        else after.gameStillOn(check.at);
       }
+      await this.tickLead();
       return this.towerUpkeep();
     }
-    // (A 50 v 50 party: its away leader's hold on the lead ends; a search with nobody here stops.)
-    if (this.record.kind === "crowd") {
-      const core = this.core();
-      core.tick();
-      await this.persist(core);
-    }
+    await this.checkGame();
+    if (!this.record) return;
+    // (An away leader's hold ends, and a 50 v 50 party's search with nobody here stops.)
+    this.core().tick();
     await this.askMatchmaker();
+    if (!this.record) return;
     await this.persist(this.core());
     await this.cancelTickets();
+  }
+
+  /** An away leader's hold on the lead ends: it passes on (PartyCore.tick). */
+  private async tickLead() {
+    if (!this.record) return;
+    const core = this.core();
+    core.tick();
+    await this.persist(core);
+  }
+
+  /**
+   * A party whose leader isn't back from its game: whether the game is over, asked of its room (takeGameCheck). Nothing is saved here: the
+   * alarm saves once, at its end (one cut off is run again by the platform).
+   */
+  private async checkGame() {
+    const ask = this.core().takeGameCheck();
+    if (!ask) return;
+    const kind = this.record!.kind;
+    const lobbies = () => this.env.LOBBIES.get(this.env.LOBBIES.idFromName(ask.lobby));
+    const state: { is: "filling" | "on" | "over"; at?: number } | null = await (kind === "crowd"
+      ? lobbies().crowdState()
+      : kind === "boss"
+        ? lobbies().partyBattleDone(this.record!.code, ask.start).then((over) => ({ is: over ? ("over" as const) : ("on" as const) }))
+        : this.env.SQUADS.get(this.env.SQUADS.idFromName(ask.lobby)).partyState(ask.pass)
+    ).catch(() => null);
+    if (!this.record) return;
+    const core = this.core();
+    if (!state) core.gameMissed(ask.at);
+    else if (state.is === "filling") core.gameFilling(ask.at);
+    else if (state.is === "over") core.gameOver(ask.at, state.at);
+    else core.gameStillOn(ask.at);
   }
 
   /** A 50 v 50 party's search stopped with a ticket in the matchmaker's line: canceled there, in both queues (L5). */

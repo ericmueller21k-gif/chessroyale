@@ -61,6 +61,7 @@ import { PIC_GROUP, PictureService } from "./picture-service.ts";
 import { makeGrid, type Grid } from "./grid.ts";
 import { TAG_KEY_SPAN, TAG_KINDS, TAG_STYLE, dropGoneTags, easeTag, namesMode, nearestMade, tagAlpha, tagKey, tagMade, type NamesMode, type TagKind } from "./tags.ts";
 import { TOWN_ASKED } from "../test-switches.ts";
+import { drawingSearch } from "../drawing-switches.ts";
 import { smoothDown } from "./sharp.ts";
 
 /** Each boss's sprite (its real one: its `idle` frames). */
@@ -156,8 +157,8 @@ const groundKindAt = (k: number): number => {
  * to try: test-switches.ts `drawAsked`).
  */
 const LIGHT_SCALE = TOWN_ASKED.draw.lightHalf ? 0.5 : 1;
-/** `?ground=cpu` (anyone's): the ground's squares worked out on the CPU even with WebGL, as before Dec 6 (to compare: ground-gl.ts). */
-const GROUND_CPU = typeof location !== "undefined" && new URLSearchParams(location.search).get("ground") === "cpu";
+/** `?ground=cpu`: the ground's squares worked out on the CPU even with WebGL, as before Dec 6 (to compare: ground-gl.ts). */
+const GROUND_CPU = new URLSearchParams(drawingSearch()).get("ground") === "cpu";
 /** (Nov 30, snow.ts) How far each ground (`sqKeyOf`'s order) goes toward the snow's color: none without snow. */
 const snowOf = (on: boolean): readonly number[] => {
   const g = TOWN_FEEL.snow.ground;

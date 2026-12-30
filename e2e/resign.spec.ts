@@ -249,6 +249,7 @@ test("the 50 v 50's and Squads' end pages on a laptop 1536×730 (125%): one gap,
   await expect(page.locator(".best-worst > div")).toHaveCount(2, { timeout: 30_000 });
   await expect(page.getByTestId("no-judged")).toHaveCount(0);
   await expect(page.locator(".stage-table tbody tr")).toHaveCount(1);
+  await expect(page.locator(".results-unranked")).toHaveText("This match was unranked, so your rank didn't change.");
   const bw = await page.evaluate(() => {
     const boards = [...document.querySelectorAll(".best-worst > div")].map((d) => d.getBoundingClientRect());
     const t = document.querySelector(".stage-table")!.getBoundingClientRect();

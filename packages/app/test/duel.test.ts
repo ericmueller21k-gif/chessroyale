@@ -957,6 +957,8 @@ describe("a dropped socket and your move waiting on the server (the Dec 17 playt
     (d as unknown as NetDuelInside).move("g1f3");
     expect(made[1]!.sent.slice(-2)).toEqual([JSON.stringify({ t: "move", uci: "g1f3", ply: 2 }), DUEL_PING]);
     made[1]!.onmessage!({ data: DUEL_PONG });
+    // (And the move answered: one that isn't reconnects after answerMs, Dec 30; duel-drops.test.ts.)
+    made[1]!.onmessage!({ data: JSON.stringify({ t: "move", ply: 2, uci: "g1f3", san: "Nf3", fen: "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2", clocks: { w: 46_000, b: 70_000 }, turnAt: Date.now(), running: true, firstMoveBy: null, drawOffer: null, canOffer: { w: true, b: true } }) });
     // Hidden: no pings (timers are slowed then), however long.
     doc.visibilityState = "hidden";
     onVisible!();

@@ -43,6 +43,7 @@
   "results.blackLostGame": "Votre équipe (Noirs) a perdu.",
   "results.gameDrawn": "La partie est nulle.",
   "results.unrankedFew": "Non classé : moins de {n} vrais joueurs, votre rang ne change pas.",
+  "results.unrankedRank": "Partie non classée : votre rang ne change pas.",
   "results.unrankedSolo": "Non classé : le solo ne compte pas.",
   "results.dangerous": "Les plus dangereux de la partie",
   "results.stage": "Étape",
@@ -230,7 +231,8 @@
   "results.xpLimit": "Pas d'XP : limite solo du jour atteinte.",
   "results.paused": "Les récompenses sont en pause un instant.",
   "results.xpUnchecked": "Pas d'XP : partie impossible à vérifier.",
-  "results.coinsShort": "Pas d'écus : moins de {n} coups.",
+  "results.xpFew": "Pas d'XP : moins de {n} coups joués.",
+  "results.coinsShort": "Pas d'écus : {n} coups min.",
   "results.coinsResigned": "Pas d'écus : abandon avant le coup {n}.",
   "results.coinsLeft": "Pas d'écus : vous avez quitté la partie.",
   "results.coinsGuest": "Connectez-vous pour gagner des écus.",
@@ -274,5 +276,9 @@
   "results.partThird": "3e-4e place",
   "results.partFifth": "5e-8e place",
   "results.partSoloLimit": "Limite solo du jour",
-  "results.partQuest": "Quête"
+  "results.partQuest": "Quête",
+  "results.gotToken": "Jeton {boss} gagné !",
+  "results.gotAnToken": "Jeton {boss} gagné !",
+  "results.spendToken": "Dépensez-le chez {boss}, à Échecville.",
+  "results.spendTokenS": "Dépensez-le chez {boss}, à Échecville."
 }

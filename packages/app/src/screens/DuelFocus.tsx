@@ -9,6 +9,7 @@ import { RankEmblem } from "../components/RankEmblem.tsx";
 import { BIG_STAGE, StageFrame } from "../components/StageFrame.tsx";
 import { VoteFrame, duelStartStep, onScreen, zoneOf, type VoteFrameProps } from "../components/VoteFrame.tsx";
 import type { DuelSession, DuelSnapshot } from "../duel.ts";
+import { useDrawHold, useDuelCues } from "../duel-cues.ts";
 import { useMedia } from "../hooks.ts";
 import { t } from "../i18n/index.ts";
 import { yourRankShown } from "../ranked.ts";
@@ -34,13 +35,16 @@ export function DuelFocus({ session, frame, gameFrame, onHome, onOver }: {
   const now = useSession(session, !first.end && !first.gone);
   const snap = session.snapshot();
   const lost = !!snap.gone && !snap.end;
+  useDuelCues(session, snap, now);
+  const drawn = useDrawHold(snap);
   useHoldQuiet(!lost);
   // (What the other player wrote meanwhile isn't new in the end page's chat.)
   useLayoutEffect(() => () => session.chat?.allRead(), [session]);
   const played = useRef(false);
   if (snap.phase === "play" && !snap.end) played.current = true;
   const over = snap.phase === "over" && !!snap.end;
-  useEffect(() => void (over && onOver(played.current)), [over]);
+  // (A drawn game's last position is held a moment first, as on the normal screen.)
+  useEffect(() => void (over && !drawn && onOver(played.current)), [over, drawn]);
   if (lost) return <DuelGone why={snap.gone!} onHome={onHome} />;
   if (snap.phase === "waiting" || snap.phase === "versus") return frame(<Versus snap={snap} />);
   const board = (
@@ -55,6 +59,7 @@ export function DuelFocus({ session, frame, gameFrame, onHome, onOver }: {
         voteLine={t("duel.tapToVote")}
         // (The chat's room stays, empty, so the board, the strips and the buttons are where the normal screen has them.)
         chat={session.chat?.enabled && <div class="dv-chat" aria-hidden="true" />}
+        drawn={drawn}
         heldLine={over ? resultReason(snap.end!, snap.you, snap.players[other(snap.you)].name, snap.left, snap.outcome, !!snap.event) : undefined}
       />
     </PlayedIn>
