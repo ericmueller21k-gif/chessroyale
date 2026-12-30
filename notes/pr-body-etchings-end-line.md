@@ -19,7 +19,8 @@ end page compares with those (`etchingsBefore`). `duel.ts` is unchanged.
 - New: `packages/app/test/end-etchings.test.ts` (3 tests; all fail without the fix).
 - Changed: `e2e/scoresheets.spec.ts`, the 1 v 1. Old: `/api/scoresheets` answered one count higher so the line showed. New: the real server's
   counts, and the window must say "+2".
-- Lane: targeted. Specs: scoresheets, and those `e2e/areas.json` picks for `account.ts`.
+- Changed: `e2e/crate-banner.spec.ts`, a bonus crate held from before: 320 × 568 → 360 × 640, the smallest of the 8 real sizes (Eric, Dec 29).
+- Lane: targeted. Specs: scoresheets, crate-banner, and those `e2e/areas.json` picks for `account.ts`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
