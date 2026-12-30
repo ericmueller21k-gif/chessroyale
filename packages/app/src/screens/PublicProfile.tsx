@@ -1,6 +1,7 @@
 import { rich } from "../i18n/rich.ts";
 import { t, type Key } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { BackStep } from "../back-steps.ts";
 import type { ComponentChildren } from "preact";
 import { pawnColorOf, rankView, sideOfPawn, type RankView } from "@chessroyale/core";
 import { BackButton, DressedPawn } from "../components/FrontDoor.tsx";
@@ -206,6 +207,7 @@ function Menu({
       </button>
       {open && (
         <>
+          <BackStep onClose={close} />
           <div class="pp-menu-scrim" onClick={() => setOpen(false)} />
           <div ref={list} class={`pp-menu ${align}`} role="menu" aria-label={label}>
             {children(close)}

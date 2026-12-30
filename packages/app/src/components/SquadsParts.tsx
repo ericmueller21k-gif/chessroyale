@@ -1,6 +1,7 @@
 import type { MatchExit } from "./MatchMenu.tsx";
 import { memo } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { OnTop } from "../back-steps.ts";
 import { useMedia } from "./QuickChat.tsx";
 import { SQUADS_LOBBY, type ItemLook } from "@chessroyale/core";
 import { Avatar } from "./Items.tsx";
@@ -222,6 +223,7 @@ export function StandingsStrip({ client, onLeave, exit = null }: { client: Squad
       </button>
       {open && (
         <div class="tower-overlay" role="dialog" aria-label={t("squads.squads")} onClick={() => setOpen(false)}>
+          <OnTop game close={() => setOpen(false)} />
           <div class="tower-sheet sq-sheet" onClick={(e) => e.stopPropagation()}>
             <div class="tower-sheet-head">
               <strong>{t("squads.squads")}</strong>

@@ -1,6 +1,7 @@
 import { t } from "../i18n/index.ts";
 import { Fit } from "./Fit.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { BackStep } from "../back-steps.ts";
 import { newVisit } from "../characters/said.ts";
 import { BOSS_DIFFICULTY, SOLO_PARTY, botLook, guestMayMeet, hiddenBosses, menuBosses, unlockBosses, type BossDef, type BossDifficultyId, type ItemLook } from "@chessroyale/core";
 import { limitedGuest } from "../account.ts";
@@ -315,6 +316,7 @@ export function BossSelect({
               </span>
               {menuFor && (
                 <>
+                  <BackStep onClose={() => setMenu(null)} />
                   <div class="bs-menu-scrim" onClick={() => setMenu(null)} />
                   <div class={`bs-menu bs-menu-${menuFor.seat === 0 ? "l" : "r"}`} role="menu" aria-label={menuFor.name}>
                     <div class="bs-menu-title">{menuFor.name}</div>

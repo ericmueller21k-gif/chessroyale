@@ -22,7 +22,7 @@ test("the fight with Hollow plays from the dark to checkmate by tapping only wha
   const posts: string[] = [];
   await page.goto("/?nolanding");
   // (Not `quests.shown`: the quests home last showed you, which home itself writes as it loads.)
-  const kept = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /boss|tip|solo|resume|quest/i.test(k) && k !== "hunchess.quests.shown").sort()));
+  const kept = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /boss|tip|solo|resume|quest|champion/i.test(k) && k !== "hunchess.quests.shown").sort()));
   const before = await kept();
   page.on("request", (r) => r.method() === "POST" && posts.push(new URL(r.url()).pathname));
   const steps = await noteSteps(page);
@@ -30,13 +30,51 @@ test("the fight with Hollow plays from the dark to checkmate by tapping only wha
   await walkTutorial(page);
   const seen = await steps();
   expect(seen[0]).toMatch(/^(opening|hollow)$/);
-  for (const id of ["bulbs", "dark", "careful", "queen", "nothing", "fast", "king", "held", "play", "won", "others"]) expect(seen).toContain(id);
+  for (const id of ["bulbs", "dark", "careful", "queen", "nothing", "fast", "king", "held", "play", "saved", "won", "others"]) expect(seen).toContain(id);
   await expect(page.locator(".tut-stage .boss-bar")).toContainText("Defeated!");
   expect(posts.filter((p) => /solo|match|battle|challenge/.test(p))).toEqual([]);
   await page.getByRole("button", { name: "Finish later" }).click();
   await expect(page.locator(".tut-root")).toHaveCount(0);
   expect(await kept()).toBe(before);
   expect(errors).toEqual([]);
+});
+
+/** The champion's scene and his save (Eric, Dec 30), for a player who wears another: the Turtle for this battle alone. */
+test("the champions stand on an empty board, a quick tap finds none still falling, the Turtle takes his place, and he takes a bad move back by the game's own rule", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("hunchess.test.champion", "ninja"));
+  await page.goto("/?nolanding&tutorial=boss&at=help");
+  const says = (id: string) => expect(page.locator(`.tut-root[data-step="${id}"][data-state="line"]`)).toBeVisible({ timeout: 40_000 });
+  const pieces = () => page.locator(".tut-stage .board.hb piece").first().evaluate((p) => getComputedStyle(p).opacity);
+  await says("help");
+  expect(await pieces()).toBe("0");
+  // (Taps faster than anyone's, from the empty board to the light: the first frame it's on, all twelve are down.)
+  const falling = await page.evaluate(
+    () =>
+      new Promise<number>((done) => {
+        const over = document.querySelector(".tut-over")!;
+        requestAnimationFrame(function look() {
+          const crew = document.querySelector<HTMLElement>(".crew");
+          if (crew?.dataset.at === "lit") return done([...crew.querySelectorAll(".crew-fig")].filter((f) => getComputedStyle(f).transform !== "none").length);
+          over.dispatchEvent(new MouseEvent("click", { clientX: 12, clientY: 300, bubbles: true }));
+          requestAnimationFrame(look);
+        });
+      }),
+  );
+  expect(falling).toBe(0);
+  await expect(page.locator(".crew-one")).toHaveCount(12);
+  await page.getByTestId("tut-glow").click();
+  await says("ally");
+  await expect(page.locator(".crew")).toHaveCount(0);
+  await expect.poll(pieces).toBe("1");
+  await page.goto("/?nolanding&tutorial=boss&at=bad-to");
+  await says("bad-to");
+  await expect(page.locator(".tut-stage .gk-unit-btn")).toHaveAttribute("aria-label", /Turtle/);
+  await page.getByTestId("tut-glow").click();
+  await expect(page.locator(".last-stand")).toBeVisible({ timeout: 15_000 });
+  await says("saved");
+  await expect(page.locator(".tut-stage .gk-unit.fallen")).toBeVisible();
+  // (Your own is as it was.)
+  expect(await page.evaluate(() => localStorage.getItem("hunchess.test.champion"))).toBe("ninja");
 });
 
 test("Hollow's own song plays through the fight as in a real battle, on through the script's jumps, and ends as you leave; with Music off there's no song and no line about it @phone-only", async ({ page }) => {
@@ -62,12 +100,12 @@ test("Hollow's own song plays through the fight as in a real battle, on through 
   await expect(says).toContainText("Every boss has their own song.", { timeout: 30_000 });
   await page.evaluate(() => localStorage.setItem("brc.music", "0"));
   await page.goto("/?nolanding&quick&tutorial=boss&at=song");
-  await expect(page.locator('.tut-root[data-step="bar"][data-state="line"]')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.tut-root[data-step="help"][data-state="line"]')).toBeVisible({ timeout: 30_000 });
   expect(await log()).toEqual([]);
 });
 
 test("the box never covers what a step lights, and Skip leaves the fight for the end card", async ({ page }) => {
-  for (const at of ["yours", "clock", "champion"]) {
+  for (const at of ["clock", "champion"]) {
     await page.goto(`/?nolanding&tutorial=boss&at=${at}`);
     const box = page.locator(".tut-box.on");
     await expect(box).toBeVisible({ timeout: 30_000 });
@@ -76,9 +114,9 @@ test("the box never covers what a step lights, and Skip leaves the fight for the
     await expect(page.locator(".tut-opening")).toHaveClass(/gone/);
     await expect(page.locator(".tut-you")).toBeHidden();
     const b = (await box.boundingBox())!;
-    for (const lit of at === "yours" ? ["you-pawn", "champion", "your-side"] : [at]) {
-      const g = (await page.locator(`.tut-stage [data-tut="${lit}"]`).boundingBox())!;
-      expect(g.x + g.width <= b.x || b.x + b.width <= g.x || g.y + g.height <= b.y || b.y + b.height <= g.y, `${at}: ${lit}`).toBe(true);
+    {
+      const g = (await page.locator(`.tut-stage [data-tut="${at}"]`).boundingBox())!;
+      expect(g.x + g.width <= b.x || b.x + b.width <= g.x || g.y + g.height <= b.y || b.y + b.height <= g.y, at).toBe(true);
     }
   }
   await page.getByTestId("tut-skip").click();
@@ -89,10 +127,10 @@ test("the box never covers what a step lights, and Skip leaves the fight for the
 // (Where his bar takes only the room it needs: a tablet across and a laptop.)
 test("the board stays where it is when he's beaten", async ({ page }, info) => {
   await page.setViewportSize(info.project.name === "phone" ? { width: 1024, height: 768 } : { width: 1366, height: 768 });
-  await page.goto("/?nolanding&quick&tutorial=boss&at=play");
+  await page.goto("/?nolanding&quick&tutorial=boss&at=mate-to");
   const board = page.locator(".tut-stage .board-area");
   const says = (id: string) => expect(page.locator(`.tut-root[data-step="${id}"][data-state="line"]`)).toBeVisible({ timeout: 30_000 });
-  await says("play");
+  await says("mate-to");
   const before = await board.boundingBox();
   await page.getByTestId("tut-glow").click();
   await says("won");

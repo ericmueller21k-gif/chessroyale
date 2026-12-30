@@ -715,7 +715,7 @@ for (const [moves, asked, told] of [
         const server = ws.connectToServer();
         let off = false;
         server.onMessage((m) => void (off || ws.send(m)));
-        gone = () => ((off = true), server.send(JSON.stringify({ t: "resign" })), ws.send(JSON.stringify({ t: "error", message: "", left: { how: "away", result: null } })));
+        gone = () => ((off = true), server.send(JSON.stringify({ t: "resign" })), ws.send(JSON.stringify({ t: "error", message: "", left: { how: "away", result: null }, now: Date.now() })));
       }),
     );
     await start("Start together");
