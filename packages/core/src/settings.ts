@@ -9629,6 +9629,14 @@ export const LOCKER_SAVE = {
   failNoteMs: 5000,
 } as const;
 
+/**
+ * The inventory. `deleting`: whether holding or right-clicking an item of yours offers to delete it (Crates.tsx `DeleteDialog`). Off since
+ * Dec 30 (Eric: "That's way too easy … let's just disable it for now"): a hold or a right-click does nothing. The server's route stays.
+ */
+export const INVENTORY = {
+  deleting: false as boolean,
+} as const;
+
 export const LOCKER_ART = {
   /** Drawings kept at most (an admin owns about 80 items; each one is about 10 kB of text). */
   keep: 400,

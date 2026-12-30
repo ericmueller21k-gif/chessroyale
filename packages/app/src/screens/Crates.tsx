@@ -70,6 +70,7 @@ import {
   SHOP_COLORS,
   boostTimes,
   TRACKERS,
+  INVENTORY,
   FORGE_EXCLUDED_CRATES,
   FORGE_CRATE_ID,
   FORGE_CRATE_NAME,
@@ -2010,9 +2011,14 @@ const LOCKER_TABS: readonly LockerTab[] = ["all", "head", "face", "skin", "weapo
 const tabKey = (tab: LockerTab): Key => (tab === "all" || tab === "boards" || tab === "champions" ? `locker.tab.${tab}` : `locker.slot.${tab}`);
 const topOf = (s: ItemStack) => s.items[0]!;
 
-/** The locker's second row of buttons (Eric, Dec 23): everything, what you can trade, or what you can't (an admin's copies too: nothing's stored). */
-type TradeFilter = "all" | "yes" | "no";
-const TRADE_FILTERS: readonly TradeFilter[] = ["all", "yes", "no"];
+/**
+ * The locker's second row of buttons (Eric, Dec 23): everything, what you can trade, or what you can't (an admin's copies too: nothing's
+ * stored); and, where etchings are open to you, what has one (Dec 30).
+ */
+type TradeFilter = "all" | "yes" | "no" | "etched";
+const TRADE_FILTERS: readonly TradeFilter[] = ["all", "yes", "no", "etched"];
+/** The line where a filter leaves nothing of a tab's items. */
+const NONE_LEFT: Record<TradeFilter, Key> = { all: "locker.empty", yes: "locker.noneTrade", no: "locker.allTrade", etched: "locker.noneEtched" };
 const stackNever = (s: ItemStack) => isAdminCopy(topOf(s).id) || isHunchess(topOf(s).def) || (topOf(s) as LockerCopy).noTrade === true;
 
 /** The locker as the walk after the Welcome Chest shows it (tutorial/chest): these items worn this way, whatever the account's own holds. `pick`: the copy it asks you to tap. */
@@ -2057,7 +2063,7 @@ export function warmLocker(items: readonly ItemInstance[] | undefined): () => vo
 /**
  * What you own, and the one place to wear it. Crate items, rarest first, with copies of an item in the same color
  * stacked (×3, the purest on top: that's the one you wear). Then what you got in the shop: God King effects. Tap to
- * wear (tap again to take off); hold a crate item (or right-click it) to delete it. Your avatar shows the result (on its ride,
+ * wear (tap again to take off); with INVENTORY.deleting, hold a crate item (or right-click it) to delete it. Your avatar shows the result (on its ride,
  * if you wear one: Oct 31, in the same box).
  * (The pawn hats are crate items now, from the Beta crate.) An admin's locker has one of everything: an admin copy
  * (core/admin-copies.ts) carries an "Admin" tag, wears like any item and can't be deleted (there's nothing stored).
@@ -2066,7 +2072,7 @@ export function warmLocker(items: readonly ItemInstance[] | undefined): () => vo
 export function LockerPanel({ onShop, onChampions, loading, demo }: { onShop?: () => void; onChampions?: () => void; loading?: boolean; demo?: LockerDemo }) {
   const { profile, lookSave } = useAccount();
   const [tab, setTab] = useState<LockerTab>("all");
-  const [trade, setTrade] = useState<TradeFilter>("all");
+  const [picked, setTrade] = useState<TradeFilter>("all");
   const [deleting, setDeleting] = useState<ItemStack | null>(null);
   const [peek, openPeek] = usePeek();
   const locker: Pick<Locker, "equipped" | "look" | "scoresheets"> & { items: readonly LockerCopy[] } | undefined = demo ?? profile?.locker;
@@ -2081,7 +2087,11 @@ export function LockerPanel({ onShop, onChampions, loading, demo }: { onShop?: (
   const outfits = ownsOutfit(locker.items);
   const etched = locker.scoresheets?.etchings ?? {};
   const inTab = lockerStacks(locker.items, tab, etched);
-  const stacks = trade === "all" ? inTab : inTab.filter((s) => stackNever(s) === (trade === "no"));
+  // (Etchings are open to you when the server sends your scoresheets: TRACKERS.enabled, or an admin while it's off.)
+  const etchOpen = !!profile?.locker?.scoresheets;
+  const trade = picked === "etched" && !etchOpen ? "all" : picked;
+  const isEtched = (s: ItemStack) => !!etched[topOf(s).id]?.length;
+  const stacks = trade === "all" ? inTab : inTab.filter(trade === "etched" ? isEtched : (s) => stackNever(s) === (trade === "no"));
   // What you got in the shop: God King effects (under All; the God King tab is gone, Eric, Nov 7).
   const fromShop = GOD_KING_SHOP ? SHOP_ITEMS.filter((i) => wornFromLocker(i) && shop?.owned.includes(i.id)) : [];
   const shopTab = tab === "all" && GOD_KING_SHOP;
@@ -2128,16 +2138,16 @@ export function LockerPanel({ onShop, onChampions, loading, demo }: { onShop?: (
       {/* (Part of the items' list: Boards and Champions put their own choices in its place, and the tabs above never move.) */}
       {!ownTab && (
         <div class="shop-tabs locker-trade" role="group" aria-label={t("locker.show")} data-testid="locker-trade">
-          {TRADE_FILTERS.map((f) => (
+          {TRADE_FILTERS.filter((f) => f !== "etched" || etchOpen).map((f) => (
             <button type="button" key={f} aria-pressed={trade === f} class={trade === f ? "on" : ""} data-tut={f === "no" ? "locker-never" : undefined} onClick={() => setTrade(f)}>
-              <Fit k={`locker.trade.${f}`} />
+              <Fit k={`locker.trade.${f}`} room={[6, 6]} />
             </button>
           ))}
         </div>
       )}
       {tab === "boards" && <BoardsTab />}
       {tab === "champions" && <LockerChampions onShop={onChampions} />}
-      {!ownTab && !stacks.length && <p class="muted">{t(inTab.length ? (trade === "no" ? "locker.allTrade" : "locker.noneTrade") : "locker.empty")}</p>}
+      {!ownTab && !stacks.length && <p class="muted">{t(inTab.length ? NONE_LEFT[trade] : "locker.empty")}</p>}
       {!ownTab && stacks.length > 0 && (
         <div class="locker-grid" data-tut="locker-items">
           {stacks.map((s) => {
@@ -2152,6 +2162,7 @@ export function LockerPanel({ onShop, onChampions, loading, demo }: { onShop?: (
             const never = !hc && (it as LockerCopy).noTrade === true;
             // (An outfit on, Nov 10: every other item but eyewear shows greyed, still wearable underneath; nothing hidden.)
             const covered = hiddenByOutfit(locker.look, it.def);
+            const preview = () => openPeek({ ...it, color2: it.color2 ?? undefined });
             return (
               <div key={s.key} class="locker-cell" data-tut={demo && demo.pick === it.id ? "locker-pick" : undefined}>
                 <HoldButton
@@ -2162,10 +2173,10 @@ export function LockerPanel({ onShop, onChampions, loading, demo }: { onShop?: (
                     hc ? t("locker.tileHunchess") : t("locker.tileFinish", { color: colorName(it), purity: purityWord(it.blemish) }),
                     never && t("locker.tileNever"),
                     s.items.length > 1 && t("locker.tileCopies", { n: s.items.length }),
-                    etched[it.id]?.length && t("locker.tileSheet"),
+                    isEtched(s) && t("locker.tileSheet"),
                   ]
                     .filter(Boolean)
-                    .join(", ")}. ${t(admin ? "locker.tileAdmin" : "locker.tileDelete")}`}
+                    .join(", ")}.${admin ? ` ${t("locker.tileAdmin")}` : INVENTORY.deleting ? ` ${t("locker.tileDelete")}` : ""}`}
                   onTap={() => {
                     play("menuSelect");
                     // (Shown at once; a failed save puts the last look back and the line says so: account.ts. A board, Dec 19, goes on your
@@ -2175,7 +2186,7 @@ export function LockerPanel({ onShop, onChampions, loading, demo }: { onShop?: (
                     else equipLockerItem(slot, worn ? null : it.id).catch(() => undefined);
                   }}
                   onHold={
-                    admin
+                    admin || !INVENTORY.deleting
                       ? undefined
                       : () => {
                           play("menuOpen");
@@ -2206,10 +2217,12 @@ export function LockerPanel({ onShop, onChampions, loading, demo }: { onShop?: (
                   {covered && <span class="locker-covered">{t("locker.hidden")}</span>}
                   {s.items.length > 1 && <span class="locker-count">×{s.items.length}</span>}
                   {admin && <span class="locker-admin">Admin</span>}
-                  {etched[it.id]?.length ? <SheetMark /> : null}
+                  {isEtched(s) && <SheetMark />}
                 </HoldButton>
-                {/* The preview (Nov 27): a tile's tap wears it and a hold deletes it, so the preview is this small control of its own. */}
-                <button type="button" class="locker-peek" aria-label={t("locker.preview", { item: itemName(it) })} onClick={() => openPeek({ ...it, color2: it.color2 ?? undefined })}>
+                {/* The paper (Dec 30) opens the preview too, where its etchings are: this is its tap area, over the mark the tile draws. */}
+                {isEtched(s) && <button type="button" class="locker-paper" aria-label={t("locker.etchings", { item: itemName(it) })} onClick={preview} />}
+                {/* The preview (Nov 27): a tile's tap wears it, so the preview is this small control of its own. */}
+                <button type="button" class="locker-peek" aria-label={t("locker.preview", { item: itemName(it) })} onClick={preview}>
                   <PeekIcon />
                 </button>
               </div>
@@ -2426,8 +2439,9 @@ function HoldButton({
         e.preventDefault();
         if (!held.current) hold();
       }}
-      onClick={() => {
-        if (held.current) held.current = false;
+      onClick={(e) => {
+        // (A key's click, `detail` 0, is never the end of a hold: Enter after a right-click still wears it.)
+        if (held.current && e.detail) held.current = false;
         else onTap();
       }}
     >

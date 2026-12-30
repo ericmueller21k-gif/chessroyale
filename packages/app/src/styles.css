@@ -11056,7 +11056,7 @@ body:has(.gk-command) > .dk-plus {
   font-size: 10px;
   font-weight: 800;
 }
-/* Holding an item opens its delete dialog: no text selection or the phone's own long-press menu. */
+/* Holding an item: no text selection or the phone's own long-press menu (and its delete dialog, with INVENTORY.deleting). */
 .locker-item {
   -webkit-touch-callout: none;
   user-select: none;
@@ -11088,10 +11088,29 @@ body:has(.gk-command) > .dk-plus {
     grid-template-columns: repeat(7, 1fr) 1.45fr 1fr;
   }
 }
-/* What you can trade and what you can't (Dec 23): one short row over the items, on every tab that lists items. */
+/* What you can trade, what you can't and what's etched (Dec 23, Dec 30): one row of small buttons over the items, each as wide as its words,
+   with room for one or two more on a small phone. */
+.locker-trade {
+  justify-content: center;
+  gap: 4px;
+}
 .locker-trade button {
-  padding: 6px 4px;
+  position: relative;
+  z-index: 1;
+  flex: none;
+  min-width: 36px;
+  padding: 4px 8px;
+  border-width: 1.5px;
+  border-radius: 8px;
   font-size: 12px;
+  line-height: 16px;
+}
+/* (A finger's room, 40 px tall and wide or more: over the gaps around it, short of the tabs and the items. `z-index`: a tile's art has 16 px of
+   room for a pom-pom, which reaches over the gap.) */
+.locker-trade button::before {
+  content: "";
+  position: absolute;
+  inset: -9px -3.5px;
 }
 /* (On a phone the rows between your pawn and your items are as close as the tabs' own three, so the first items are whole on a 664 px tall screen.) */
 @media (max-width: 599px) {
@@ -11099,7 +11118,7 @@ body:has(.gk-command) > .dk-plus {
     margin-top: -6px;
   }
   .locker-trade {
-    margin: -6px 0;
+    margin: -3px 0;
   }
 }
 /* The locker's Boards tab (Dec 19, BoardsTab; Settings' board list before): its boards in rows of three on a phone, more where there's
@@ -11241,6 +11260,24 @@ body:has(.gk-command) > .dk-plus {
 }
 .locker-cell .locker-covered {
   right: 32px;
+}
+/* The paper's tap area (Dec 30), over the mark the tile draws (scoresheets.css `.ss-corner`): it opens the same preview as the magnifier.
+   32 px, against the tile's left edge, so the rest of the picture still wears the item. */
+.locker-paper {
+  position: absolute;
+  top: 43px;
+  left: 0;
+  width: 34px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.locker-item.covered ~ .locker-paper {
+  top: 18px;
 }
 .peek-icon {
   width: 16px;
