@@ -56,16 +56,6 @@ export function pieceOn(fen: string, square: string): { color: "w" | "b"; type: 
   return null;
 }
 
-/** Whose move it is from the position before it, and the piece it takes (en passant: the pawn beside it), or null (null: nothing stands there). */
-export function captureOf(fenBefore: string, move: string): Pick<PlyRow, "color" | "captured"> | null {
-  const to = move.slice(2, 4);
-  const mover = pieceOn(fenBefore, move.slice(0, 2));
-  if (!mover) return null;
-  const target = pieceOn(fenBefore, to);
-  const enPassant = mover.type === "p" && move[0] !== to[0] && !target;
-  return { color: mover.color, captured: target && target.color !== mover.color ? target.type : enPassant ? "p" : null };
-}
-
 /** One move's row from the position before it (null: not a move there). */
 export function plyRow(ply: number, move: string, fenBefore: string): PlyRow | null {
   const from = move.slice(0, 2);
@@ -78,7 +68,10 @@ export function plyRow(ply: number, move: string, fenBefore: string): PlyRow | n
   } catch {
     return null;
   }
-  const captured = captureOf(fenBefore, move)!.captured;
+  const target = pieceOn(fenBefore, to);
+  // (En passant: a pawn moving diagonally onto an empty square takes the pawn beside it.)
+  const enPassant = mover.type === "p" && from[0] !== to[0] && !target;
+  const captured = target && target.color !== mover.color ? target.type : enPassant ? "p" : null;
   const castle = mover.type === "k" && Math.abs(from.charCodeAt(0) - to.charCodeAt(0)) === 2 ? (to[0] === "g" ? "O-O" : "O-O-O") : null;
   return { ply, move, color: mover.color, piece: mover.type, to, captured, promo: (move[4] as PieceType | undefined) ?? null, castle, fenBefore, fenAfter };
 }

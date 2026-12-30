@@ -30,6 +30,14 @@ describe("an online fight's playback", () => {
     expect(film.at(-1)!.at).toBe(fight.ms);
   });
 
+  it("each frame says which pieces are taken so far; a pawn that cashes in isn't one", async () => {
+    const took = async (fen: string, moves: string[]) => (await filmOf({ fen, stars: {}, moves }, AUTOCHESS)).map((f) => f.took.map((t) => t.color + t.captured).join(" "));
+    expect(await took("4k3/8/8/3p4/4P3/8/4p3/4K3 w - - 0 1", ["e4d5", "e8d7", "e1e2"])).toEqual(["", "wp", "wp", "wp wp"]);
+    // (White's pawn cashes in; Black's takes a knight as it does, and is gone when the king steps there.)
+    const film = await took("8/P7/8/8/8/6k1/7p/6NK w - - 0 1", ["a7a8q", "h2g1q", "h1g1"]);
+    expect([film[0], film.at(-1)]).toEqual(["", "bn"]);
+  });
+
   it("the moves so far give the same frames as the whole fight: what is on the board never changes as more come", async () => {
     const { moves } = (await workOutFight(START, AUTOCHESS))!.result;
     const whole = await filmOf({ fen: START, stars: {}, moves }, AUTOCHESS);

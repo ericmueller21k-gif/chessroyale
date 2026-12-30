@@ -202,6 +202,8 @@ Test switches (where they work): `?quick=1` short steps (buy 7 s with the last 2
 
 ## Rules for this area
 
+- **The pieces taken** in the fight (Dec 30; [the decision](../decisions/2026-12-30-board-edges-more-screens.md)) stand in `.ac-took`, between your row and the action box (`--ac-cap`; the room is there in every step). They are counted
+  move by move (`captures.ts` `tookAfter`; `fight.took`, a film's frames too). Each row is 7 px from the frame (`--rgap`). See it: `?scene=autochess-play` (`&all`, `&none`). Test: `e2e/board-edges.spec.ts`.
 - An offer's silhouette appears on its square, growing in place (`ac-sil-appear` keeps its `translateY(-50%)`; Nov 14: the shared `ac-appear`
   replaced it, so it showed half a square low and slid up, and a tap read then landed on the square below). An entrance animation
   on an element with its own `transform` carries that transform in its keyframes.
