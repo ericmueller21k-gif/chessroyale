@@ -3779,7 +3779,7 @@ button.history-label {
   .screen.game.crowd-50 > .board-area {
     margin-bottom: calc(2 * var(--edge) + var(--cap-line) - 6px - var(--board-slack, 0px));
   }
-  @media (max-height: 699px) {
+  @media (max-height: 699px) and (orientation: portrait) {
     .screen.game:is(.crowd-50, .cf-vote) > .board-area > .opening-name {
       margin-top: 1px;
     }
@@ -31300,10 +31300,6 @@ body.mo-on .mm-scrim {
   .boss-dock.dk-strip.dk-party > .dk-panel {
     margin-right: -6px;
   }
-  /* (The teammates' feet clear of the screen's bottom edge.) */
-  .boss-dock.dk-strip.dk-party > .dk-mates {
-    margin-top: 85px;
-  }
   .bp-tower .tower-mini .tower-head,
   .bp-tower .tower-mini .tower-row {
     grid-template-columns: 22px minmax(0, 1fr) 42px 38px 13px;
@@ -31635,6 +31631,12 @@ body.mo-on .mm-scrim {
     flex: none;
     width: 42px;
     height: 42px;
+  }
+  /* (The smallest phone: where they were, 1 px up as its row is 1 px down, and clear of the wider list, in the room beside its narrower board.) */
+  @media (max-width: 379px) {
+    .boss-dock.dk-strip.dk-party > .dk-mates {
+      margin: 91px calc(4px - var(--gutter) - min(8px, var(--board-x, 0px))) 0 0;
+    }
   }
   /* (His words in the same place, just under the panel's switch, and every line he has above the team's heads (Nov 14, #713's CI: "Another
      tyrant on a borrowed throne. Let's take it back." took three rows at an iPhone 13's 245 px and ran 11 px onto a teammate; at 320 x 568

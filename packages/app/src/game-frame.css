@@ -176,13 +176,13 @@
 /* ---- A boss battle on a computer with a mouse: the boss's bar at the top, the board under it ---- */
 @media (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
   /* (The title line is gone, so its row goes too: the bar takes the top row, the board the next. The gaps are margins, not row
-     gaps: 6 px above the bar, `--edge` (7) below it and above the dock's row, 8 under it, the room --bd-room counts: 123 px with
+     gaps: 7 px above the bar, `--edge` (7) below it and above the dock's row, 7 under it, the room --bd-room counts: 123 px with
      the tallest bar, Puddles' 61 px. The figures stand on the board's bottom line by `--dock-top`: styles.css.) */
   /* (Any boss screen without a title line: the Crowd's watching screen has no dock, and the Hidden Boss's phases keep theirs.) */
   .screen.game:has(> .boss-bar):not(:has(> .hud-row)) {
     row-gap: 0;
-    padding-top: 6px;
-    padding-bottom: 8px;
+    padding-top: 7px;
+    padding-bottom: 7px;
   }
   .screen.game:has(> .boss-bar):not(:has(> .hud-row)) > .boss-bar {
     grid-row: 1;
