@@ -614,9 +614,11 @@ test("signing out with your 50 v 50 party up, searching or not, leaves it first:
     if (searching) await page.waitForTimeout(30_000);
     await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
     if (searching) break;
-    await page.goto(home);
+    // (Signed in with no page up: a guest page's answer still on its way would put its guest's cookie over the account's.)
+    await page.goto("about:blank");
     expect((await page.request.post("/api/auth/password", { data: { who: name, password: PASS } })).status()).toBe(200);
-    await page.reload();
+    expect((await me(page)).signedIn).toBe(true);
+    await page.goto(home);
   }
   await page.context().close();
 });
