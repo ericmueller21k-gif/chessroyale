@@ -56,8 +56,9 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
 - **Sizes** (`characters/two-boards-size.ts`): the side menu shows icons or labels where a fight of one board does. The figures come first, each as big as a fight of one board draws it in the same window, and
   the boards take the room left. Side by side on a computer, your pawn and the God King on one line under the right board and both move
   lists under the left, each named for its minion; stacked on a phone, each minion's bar a column at its board's left. Left out on a phone: the move list (the arrows
-  step through the moves). Board sides: 248 px (360 x 640), 280 (390 x 844), 320 (430 x 932), 408 (768 x 1024), 344 (900 x 700), 416
-  (1366 x 768), 352 (1536 x 730), 688 (1920 x 1080), 704 (2000 x 1114).
+  step through the moves). Under each board, a line for the pieces
+  taken (Dec 30, `cap`), 7 px round it as round every board. Board sides: 240 px (360 x 640), 280 (390 x 844), 320 (430 x 932), 400 (768 x 1024), 344 (900 x 700),
+  408 (1366 x 768), 672 (1920 x 1080).
 - **Speech bubbles.** A minion's keeps one place and covers no words: over its head inside its column on a computer (`--tb-head`), beside its
   head over its board on a phone (its line as it attacks the God King below the top three rows: at the board's top, `attack-low`, clear of the two of them); the God King's (`--tb-say`) stays left of your pawn, or over his head on a phone
   with room under the boards (`over`), so no champion's reach moves it over a button, a board or your pawn;

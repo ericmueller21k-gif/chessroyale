@@ -631,7 +631,7 @@ door's look; every class is `sq-`.
       (`.sq-foot`), never over its squares or a neighbor (Dec 26).
     - **The top line**: the test-only "Next round" a tiny icon hard left (admins and test lobbies), and on a phone (every
       format since Dec 17, so it never pushes Lock in down) Cheat lines a tiny icon beside it (grayed when there's nothing to choose; its lines the arrows on the board).
-    - **Under the board** only the move arrows (with the clocks' line) and **the turn order** (`TurnOrderBox`,
+    - **Under the board** only the pieces taken (Dec 30: their own line, beside the arrows on a computer), the move arrows (with the clocks' line) and **the turn order** (`TurnOrderBox`,
       `boardQueue`, `queueLine`, `whenText` in squads-view.ts; Eric's correction): one queue for the board on screen,
       all 8 players in the order they'll move on it, the next there on top (lit while it's their move now), each with
       their squad's color, a badge after the name (a person's 1 v 1 tier emblem and rating, read as they connect,
@@ -684,9 +684,9 @@ door's look; every class is `sq-`.
     board and apart, and a new pick never moves those already up; the reveals' names too, a tag a move. Dec 23), each with Copy in the panel; lock in.
     The pick list, then Lock in under it, in Pairs too (beside it only where the panel is 480 px or wider, a tablet upright: a
     container query); a phone's duty card is the panel's first. The final's card holds its height: each teammate's row is a Copy's height
-    before their pick, so Lock in never moves (Dec 18). The final's board on a phone or tablet is `--app-h` − 372 px, − 396 with a one-column
+    before their pick, so Lock in never moves (Dec 18). The final's board on a phone or tablet is `--app-h` − 372 px, − 402 with a one-column
     card (507 px wide and under) or 650 px tall and under (Dec 18). A Mercenary final on a phone or tablet
-    also fits its coins' line: the board `--app-h` − 392 px (− 436 with a one-column card or at 650 px tall and under), Lock in and Block side by side in a one-column
+    also fits its coins' line: the board `--app-h` − 392 px (− 442 with a one-column card or at 650 px tall and under), Lock in and Block side by side in a one-column
     card, Block under Lock in in a wide one (Dec 17). The strip is two rows of four from 900 to 1099 px wide, names 11 px. The reveal: every pick as a ghost with its voters' names, then
     the most picked lands ("Nf3 plays · 3 of 4 votes"), or a reel between the tied moves lands on the coin's.
   - **Blocks** (`components/SquadsBlocks.tsx`): Block (with the squad's points) in the panel while your squad's move

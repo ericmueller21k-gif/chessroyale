@@ -360,10 +360,10 @@ const longest = (lines: object) => (Object.values(lines) as string[][]).flat().r
 const LONGEST = [longest(LITTLE_SNOWMAN_LINES), longest(LITTLE_REINDEER_LINES)];
 /** The God King's four longest tips and his longest line, and each champion's with lines of his own. */
 const KING_LONGEST = [...[...TEACHING_LINES].sort((a, b) => b.length - a.length).slice(0, 4), ...[KING_LINES, ...Object.values(CHAMPION_VOICES).flatMap((v) => (v.lines ? [v.lines] : []))].map(longest)];
-/** On the page: what the God King's bubble covers or passes: a button, a word, a board, your pawn, a move list, the window. */
+/** On the page: what the God King's bubble covers or passes: a button, a word, a board, the pieces taken, your pawn, a move list, the window. */
 const kingBubbleOver = () => {
   const r = document.querySelector(".gk-bubble")!.getBoundingClientRect();
-  const over = [...document.querySelectorAll(".tb-top button, .tb-clock, .boss-name, .boss-next, .boss-dock-status, .nav-btn, .board-wrap, .mv-side, .you-pawn")].filter((e) => ((o) => o.width > 0 && r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom)(e.getBoundingClientRect()));
+  const over = [...document.querySelectorAll(".tb-top button, .tb-clock, .boss-name, .boss-next, .boss-dock-status, .nav-btn, .board-wrap, .cap-line, .mv-side, .you-pawn")].filter((e) => ((o) => o.width > 0 && r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom)(e.getBoundingClientRect()));
   return [...over.map((e) => e.className), ...(r.left < 0 || r.right > document.documentElement.clientWidth || r.bottom > innerHeight ? ["the window's edge"] : [])];
 };
 /** On the page: each board's words that its minion's bubble would cover with `lines` in it. */

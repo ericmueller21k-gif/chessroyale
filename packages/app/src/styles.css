@@ -23295,7 +23295,7 @@ button.sq-tiny {
 }
 @media (min-width: 591px) and (max-width: 899px) and (orientation: portrait) {
   .sq-game.sq-pairs .board-area .board-wrap {
-    max-width: calc(var(--app-h) - 336px);
+    max-width: calc(var(--app-h) - 340px);
   }
 }
 /* (A phone with its browser's bars: the few px the line needs past that.) */
@@ -25225,7 +25225,8 @@ button.sq-tiny {
 .rc-watched > .rc-tag.fit-two {
   width: var(--two, auto);
   max-width: 100%;
-  padding: 1px;
+  padding: 1px 0;
+  letter-spacing: -0.03em;
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -25236,6 +25237,7 @@ button.sq-tiny {
   top: auto;
   bottom: calc(100% + 3px);
   left: 50%;
+  translate: -50% 0;
   display: flex;
   gap: 0.35em;
   max-width: calc(var(--rc-third) - 4px);

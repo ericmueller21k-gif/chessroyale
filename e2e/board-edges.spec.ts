@@ -137,11 +137,14 @@ test("hidden-four: the name of a teammate's board you watch, 16 letters long: wh
             tag: box(tag),
             words: (({ left: l, right: r, top: t, bottom: b }) => ({ l, r, t, b }))(words.getBoundingClientRect()),
             big: box(document.querySelector(".rc-big .hb-container")!),
+            // (Each small board's tag centered on it, inside the screen.)
+            off: Math.max(...[...document.querySelectorAll(".rc-mini")].map((m) => { const [t, b] = [m.querySelector(".rc-tag")!, m.querySelector(".hb-container")!].map(box); return Math.max(Math.abs(t!.l + t!.r - b!.l - b!.r) / 2, -t!.l, t!.r - innerWidth); })),
             others: [...document.querySelectorAll(".rc-mini .hb-container, .rc-mini .rc-hearts, .rc-mini .rc-tag, .boss-bar")].map(box),
           };
         });
         const where = `${size.name}, ${name}: ${JSON.stringify(at.tag)}`;
         expect(at.px, `${where}: its letters`).toBeGreaterThanOrEqual(11);
+        expect(at.off, `${where}: the small boards' tags centered on them`).toBeLessThanOrEqual(1);
         for (const k of ["l", "t"] as const) expect(at.words[k], `${where}: whole`).toBeGreaterThanOrEqual(at.tag[k] - 1);
         for (const k of ["r", "b"] as const) expect(at.words[k], `${where}: whole`).toBeLessThanOrEqual(at.tag[k] + 1);
         expect(at.tag.b, `${where}: over the big board`).toBeLessThanOrEqual(at.big.t);

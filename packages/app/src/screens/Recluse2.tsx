@@ -533,7 +533,8 @@ const SimulDock = memo(function SimulDock({
       clock={runFrom !== null && runTo !== null ? { startsAt: runFrom, deadline: runTo } : held ? undefined : null}
       status={
         <>
-          <span class="dock-line">
+          {/* (A row too short for both, a small window's: the way back stays.) */}
+          <span class={`dock-line${line === "back" ? " dk-extra" : ""}`}>
             <strong>{line === "ready" ? <>{status.split(" ")[0]}<Extra> {status.split(" ").slice(1).join(" ")}</Extra></> : <Say>{status}</Say>}</strong>
             {/* (Freestyle: FIDE's name for the Chess960 boards, the variant the players see; the line above the board said it.) */}
             <Long><span class="muted"> · {say("boss.freestyle")}</span></Long>

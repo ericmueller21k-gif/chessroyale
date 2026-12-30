@@ -682,10 +682,10 @@ below):
   serving the boards in turn (`phase2Next`: yours first). Each player's bank `bankSeconds` (600 s; 120 until Nov 16), no increment; he
   has no clock. Yours is the dock's clock, at the box's right (Oct 15); it starts fresh in phase 2, never showing what phase 1's
   clock held (`dockClockMs` lets go on the phase change's null clock; Eric, Dec 6: it read 1:07 beside the boards' 10:00). Each board's tag (`Tag`): inside the square (`FOUR` in
-  `Recluse2.tsx`), on a phone and (Eric, Nov 16) a computer alike, the other three small in a row at its top (a phone's 26% each, a
-  computer's 18%; equal gaps), each one's name and clock just above it, off its pieces, and yours big under them at the square's
-  foot (a phone's 65%, a computer's 75.5%; centered, its hearts at its right), with no tag when it's yours (the player's
-  name on one you watch; tap a small one to watch it big). Each board's squares centered in its slot; the phase change ends them there. The scoreboard has no Bank column from
+  `Recluse2.tsx`), on a phone and (Eric, Nov 16) a computer alike, the other three small in a row at its top, each one's name and clock just above it, off its pieces, and yours big 7 px under them
+  (Dec 30) at the square's foot (a phone's 80%, centered with its hearts; a computer's 75.5%, centered; the small ones take the rest of the
+  height), with no tag when it's yours (the player's name on one you watch, between the first two small ones: `Watched`; tap a small one to
+  watch it big). The slots are the drawn boards' own px; the phase change ends them there. The scoreboard has no Bank column from
   the phase change on (`RaceTower`'s `bank`): each clock is its board's. A board ends by mate, a draw, time
   (`phase2Flags`) or resigning (`phase2Resign`); the others play on;
   the battle ends when every board is decided, won only with all four won (`phase2Outcome`). Then his reaction
