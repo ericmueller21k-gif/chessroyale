@@ -109,7 +109,7 @@ test("a real game, one player with it on and one without: the bare screen to the
   // (Bo's page has no banner over it, Ann's holds hers: the same room on both.)
   // (On a computer the same board and strips; on a phone the room under them goes to a bigger board, Dec 30.)
   const [ann, bo] = [await boxes(a), await boxes(b)] as [number[][], number[][]];
-  if (test.info().project.name === "phone") expect(ann[0]![2], "a bigger board than the normal screen's").toBeGreaterThan(bo[0]![2]!);
+  if (test.info().project.name === "phone") expect(ann[1]![2], "a bigger board than the normal screen's: its strips are as wide").toBeGreaterThan(bo[1]![2]!);
   else expect(ann, "the same board and strips as the normal screen's").toEqual(bo);
 
   // Bo writes: nothing of it on Ann's screen.
@@ -212,6 +212,7 @@ test("looking back in play: no move or premove from there, their move leaves you
   const a = await player(browser, "Ann Focus");
   const b = await player(browser, "Bo Normal");
   await a.evaluate(() => localStorage.setItem("brc.focusMode", "1"));
+  await chatTyper(b);
   const at = pool();
   for (const p of [a, b]) await p.goto(`/1v1?nolanding&debug&pool=${at}`);
   for (const p of [a, b]) await expect(p.locator(".dv-status")).toContainText(/first move/, { timeout: 40_000 });
@@ -259,6 +260,61 @@ test("looking back in play: no move or premove from there, their move leaves you
     await move(me, mine, ply + 1);
   }
 
+  // An offer comes up where other buttons were, a phone's Next among them: a tap already on its way (here, the moment it shows) answers
+  // nothing, and a real one a little later does. (White has just moved.)
+  await step(white, "back");
+  // (In Focus mode it's the list's top right.)
+  const room = white === a ? (await a.locator(".dm-room").boundingBox())! : null;
+  const under = room ? { x: room.x + room.width - 60, y: room.y + 10, width: 20, height: 20 } : (await (phone ? white.getByRole("button", { name: "Next move" }) : white.getByRole("button", { name: "Resign" })).last().boundingBox())!;
+  const hit = white.evaluate(
+    ([x, y]) =>
+      new Promise<string>((done) => {
+        const seen = new MutationObserver(() => {
+          const decline = [...document.querySelectorAll<HTMLElement>(".dv-draw button")].at(-1);
+          if (!decline) return;
+          seen.disconnect();
+          const el = document.elementFromPoint(x!, y!)?.closest("button");
+          el?.click();
+          decline.click();
+          done(el?.textContent ?? "none");
+        });
+        seen.observe(document.body, { childList: true, subtree: true });
+      }),
+    [under.x + under.width / 2, under.y + under.height / 2],
+  );
+  await black.evaluate(() => (window as unknown as { duel: { draw(): void } }).duel.draw());
+  expect(await hit, "Decline stands there").toBe("Decline");
+  const offer = () => white.evaluate(() => (window as unknown as { duel: { snapshot(): { drawOffer: string | null } } }).duel.snapshot().drawOffer);
+  await white.waitForTimeout(700);
+  expect(await offer(), "still offered").toBe("b");
+  await white.locator(".dv-draw").getByRole("button", { name: "Decline" }).click();
+  await expect.poll(offer).toBeNull();
+  await line(white).click();
+
+  if (!phone) {
+    // The chat's box keeps the focus once a line is sent: empty, it leaves the arrows to the board; with words in it, it has them.
+    const field = b.locator(".dv-chat").getByRole("textbox", { name: "Send a message" });
+    await field.fill("good luck");
+    await field.press("Enter");
+    await expect(field).toHaveValue("");
+    await expect(field).toBeFocused();
+    await b.keyboard.press("ArrowLeft");
+    await expect(line(b)).toHaveCount(1);
+    await b.keyboard.press("ArrowRight");
+    await expect(line(b)).toHaveCount(0);
+    await field.fill("hm");
+    await b.keyboard.press("ArrowLeft");
+    await expect(line(b)).toHaveCount(0);
+    await field.fill("");
+    // Behind Resign's question nothing steps.
+    await b.locator(".dv-resign").click();
+    await expect(b.getByRole("alertdialog")).toBeVisible();
+    await b.keyboard.press("ArrowLeft");
+    await expect(line(b)).toHaveCount(0);
+    await b.keyboard.press("Escape");
+    await expect(b.getByRole("alertdialog")).toHaveCount(0);
+  }
+
   // A premove made first, then a look back to the start: it plays as the turn comes, with both moves heard.
   await tapSquares(white, "d2d3");
   await expect(white.locator(".board-area square.premove")).toHaveCount(2);
@@ -275,7 +331,7 @@ test("looking back in play: no move or premove from there, their move leaves you
   await expect(line(white)).toHaveCount(0);
 });
 
-test("a promotion in Focus mode: the picker stands on the pawn's own file, and the knight picked is played", async ({ browser }) => {
+test("a promotion in Focus mode, premoved: the picker stands on the pawn's own file, and the knight picked plays as the turn comes", async ({ browser }) => {
   test.setTimeout(2 * 60_000);
   const a = await player(browser, "Ann Focus");
   const b = await player(browser, "Bo Normal");
@@ -296,9 +352,9 @@ test("a promotion in Focus mode: the picker stands on the pawn's own file, and t
   if (!white) await plays(b, bo.pop()!.replace("g5g4", "f7f6"));
   for (const m of ann) {
     await plays(a, m);
-    await plays(b, bo.shift()!);
+    if (m !== ann.at(-1)) await plays(b, bo.shift()!);
   }
-  await expect(myTurn(a)).toBeVisible();
+  await expect(myTurn(a)).toHaveCount(0);
   await tapSquares(a, mine("b7a8"));
   const picks = a.locator(".board-area .promo-piece");
   await expect(picks).toHaveCount(4);
@@ -310,6 +366,8 @@ test("a promotion in Focus mode: the picker stands on the pawn's own file, and t
   }
   expect(await extras(a)).toEqual(NONE);
   await picks.nth(1).click();
+  await expect(a.locator(".board-area square.premove")).toHaveCount(2);
+  await b.evaluate((m) => (window as unknown as { duel: { move(m: string): void } }).duel.move(m), mine(bo.shift()!));
   await expect.poll(async () => (await snapOf(b))?.moves.at(-1)).toBe(`${mine("b7a8")}n`);
 });
 

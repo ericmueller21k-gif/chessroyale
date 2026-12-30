@@ -1,6 +1,6 @@
 import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { duelControl } from "@chessroyale/core";
+import { RANKED_1V1, duelControl } from "@chessroyale/core";
 import { other, type Color, type DuelConduct, type DuelEnd, type DuelOutcome } from "@chessroyale/chess/duel";
 import { useMedia, useRedrawOn } from "../hooks.ts";
 import { Board, type Arrow } from "../components/Board.tsx";
@@ -307,6 +307,29 @@ export interface BareMoves {
 }
 
 /**
+ * Their draw offer: its words, Accept and Decline. The two come up where other buttons were (a phone's Next arrow, a computer's Resign),
+ * so for a moment they take no tap: one already on its way would answer the offer (`drawAnswerWaitMs`, Dec 30).
+ */
+function DrawOffer({ session, name }: { session: DuelSession; name: string }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setReady(true), RANKED_1V1.drawAnswerWaitMs);
+    return () => clearTimeout(id);
+  }, []);
+  return (
+    <>
+      <span class="dv-draw-words">{t("duel.offersDraw", { name })}</span>
+      <button type="button" class="btn btn-primary dv-small" aria-disabled={!ready} onClick={() => ready && session.draw()}>
+        {t("duel.accept")}
+      </button>
+      <button type="button" class="btn btn-secondary dv-small" data-tut="duel-decline" aria-disabled={!ready} onClick={() => ready && session.drawNo()}>
+        {t("duel.decline")}
+      </button>
+    </>
+  );
+}
+
+/**
  * A 1 v 1 game's layout, from the vote to the end: the board between the two strips, the status line, the draw's row, the gear, and what a
  * move, a premove or a draw does. The normal screen (Duel.tsx) and Focus mode (DuelFocus.tsx) both draw it, so nothing about play is ever
  * written twice.
@@ -328,6 +351,7 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
   const rows = useMoveRows(snap.moves);
   const taken = useMemo(() => takenIn(rows), [rows]);
   const side = (c: Color) => ({ p: snap.players[c], c, you: c === you, ranked: !snap.town && !snap.bot, ms: clockAt(snap, c, now), running: snap.running && toMove === c && !over, clockShownNow: set, taken: taken[c] });
+  const offered = !over && snap.drawOffer === them;
   // (A dropped socket, or your move waiting on the server (F04, Dec 17): the status line says so in its own place, so nothing moves; the
   // move shows in the premove color, and the board takes no other until the server answers.)
   const link = linkShown(snap, now);
@@ -381,18 +405,6 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
   );
   const resignWord = (exit ? exit.kind === "leave" : snap.moves.length < 2 && !snap.event) ? t("duel.leave") : t("duel.resign");
   const canDraw = !over && snap.phase === "play" && !snap.loading && snap.canOffer[you];
-  const offered = !over && snap.drawOffer === them;
-  const answers = (
-    <>
-      <span class="dv-draw-words">{t("duel.offersDraw", { name: theirName })}</span>
-      <button type="button" class="btn btn-primary dv-small" onClick={() => session.draw()}>
-        {t("duel.accept")}
-      </button>
-      <button type="button" class="btn btn-secondary dv-small" data-tut="duel-decline" onClick={() => session.drawNo()}>
-        {t("duel.decline")}
-      </button>
-    </>
-  );
   if (bare) {
     // (Focus mode, Dec 30: no "Your move", as the running clock says it. The line says only what it must, and keeps its room when empty.)
     const says =
@@ -405,7 +417,7 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
       ),
       offer: offered && (
         <div class="dv-draw dm-offer" role="alert">
-          {answers}
+          <DrawOffer session={session} name={theirName} />
         </div>
       ),
       rows,
@@ -451,7 +463,7 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
     // over (an aborted game, a bot's or the town's), both greyed, the result over the board.
     const row = offered ? (
       <div class="dv-actions dv-draw" role="alert">
-        {answers}
+        <DrawOffer session={session} name={theirName} />
       </div>
     ) : (
       <div class="dv-actions">
@@ -519,7 +531,7 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
           )}
           {offered ? (
               <div class="dv-draw" role="alert">
-                {answers}
+                <DrawOffer session={session} name={theirName} />
               </div>
             ) : !over && (snap.drawOffer === you || declined) ? (
               <p class="muted dv-draw-sent">{declined ? t("duel.declinedDraw", { name: theirName }) : t("duel.drawOffered")}</p>

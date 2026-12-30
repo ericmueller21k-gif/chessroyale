@@ -135,6 +135,7 @@ test("a promotion: the queen on the promotion square, the others down the file, 
   await soloFromHome(page);
   await page.waitForFunction(() => (window as any).match?.phase.kind === "play", null, { timeout: 20000 });
   const wrap = page.locator(`.board-area ${BOARD_SEL.wrap}`).first();
+  const squares = page.locator(`.board-area ${BOARD_SEL.squares}`).first();
   const picks = page.locator(".board-area .promo-piece");
   let id = 60;
   for (const [fen, from, to, pick, uci] of [
@@ -152,7 +153,8 @@ test("a promotion: the queen on the promotion square, the others down the file, 
       m.set({ kind: "play", board, startsAt: Date.now() - 1, deadline: Date.now() + 60000, allowedMs: 60000 });
     }, [fen, id++] as const);
     await page.waitForTimeout(400);
-    const box = (await wrap.boundingBox())!;
+    // (The 64 squares themselves: the wrap is a few pixels wider.)
+    const box = (await squares.boundingBox())!;
     const white = (await wrap.getAttribute("class"))!.includes("orientation-white");
     const sq = box.width / 8;
     const at = (s: string) => ({ x: box.x + ((white ? s.charCodeAt(0) - 97 : 104 - s.charCodeAt(0)) + 0.5) * sq, y: box.y + ((white ? 8 - Number(s[1]) : Number(s[1]) - 1) + 0.5) * sq });
@@ -166,6 +168,15 @@ test("a promotion: the queen on the promotion square, the others down the file, 
       const b = (await picks.nth(i).boundingBox())!;
       const c = at(`${to[0]}${rank === 8 ? 8 - i : 1 + i}`);
       for (const [got, want] of [[b.x + b.width / 2, c.x], [b.y + b.height / 2, c.y], [b.width, sq], [b.height, sq]] as const) expect(Math.abs(got - want)).toBeLessThan(1.5);
+    }
+    // A mouse's click just beside the rook cancels (a thumb's still picks it: a phone's squares are small).
+    if (!phone && to === "a8") {
+      const rook = (await picks.nth(2).boundingBox())!;
+      await press(rook.x + rook.width * (white ? 1.15 : -0.15), rook.y + rook.height / 2);
+      await expect(picks).toHaveCount(0);
+      expect(await page.evaluate(() => (window as any).picked)).toEqual([]);
+      for (const s of [from, to]) await press(at(s).x, at(s).y);
+      await expect(picks).toHaveCount(4);
     }
     const c = (await picks.nth(pick).boundingBox())!;
     await press(c.x + c.width / 2, c.y + c.height / 2);
