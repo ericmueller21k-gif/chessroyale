@@ -11,7 +11,7 @@
   "tutorial.kit.sample": "Sample",
   "tutorial.kit.tap": "Tap to continue",
   "tutorial.kit.tapGlow": "Tap the glowing spot",
-  "tutorial.kit.short": "This is short, and you get a free crate at the end.",
+  "tutorial.kit.short": "This only takes about {minutes} minutes, and you get a free crate at the end.",
   "tutorial.kit.buttons": "Up here you can save your spot and exit, skip, or mute me.",
   "tutorial.kit.exit": "Save & exit",
   "tutorial.kit.voiceOff": "Turn the narrator's voice off",

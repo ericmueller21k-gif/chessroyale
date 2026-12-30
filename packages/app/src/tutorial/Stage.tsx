@@ -128,7 +128,7 @@ function closeOn(error: unknown, part: TutorialId): void {
   });
 }
 
-/** The kit's own steps in the first part: that it's short with a free crate at its end, then the buttons at the top. */
+/** The kit's own steps in the first part: how long it takes, with a free crate at its end, then the buttons at the top. */
 const SHORT = "short";
 const BUTTONS = "buttons";
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -233,7 +233,7 @@ function Running({ part, you, at, after, back }: { part: AnyPart; you: OpeningPa
     ];
     // (Eric, Dec 26: what the buttons at the top do, said "once in one tutorial only": as the first part begins, the first time this account plays it here.)
     const first = part.id === TUTORIAL.parts[0] && !at && !kept && !toldButtons() && !finishedTutorials().includes(part.id);
-    if ((first && crateToEarn(part.id)) || at === SHORT) opening.push({ id: SHORT, say: "tutorial.kit.short" });
+    if ((first && crateToEarn(part.id)) || at === SHORT) opening.push({ id: SHORT, say: "tutorial.kit.short", vars: () => ({ minutes: TUTORIAL.firstMinutes }) });
     if (first || at === BUTTONS) opening.push({ id: BUTTONS, say: "tutorial.kit.buttons", light: "tut-buttons" });
     const runner: Runner<unknown> = new Runner<unknown>({ ...part, steps: [...(part.straight ? [] : opening), ...part.steps] }, part.open(ctx), {
       changed: () => redraw(),

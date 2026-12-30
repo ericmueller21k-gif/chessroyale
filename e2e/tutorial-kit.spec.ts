@@ -77,7 +77,7 @@ test("the skip question says what finishing gives until the part's crate is earn
     if ((await step(page)) !== "shrink") await page.mouse.click(12, 300);
     expect(await step(page)).toBe("shrink");
   }).toPass({ intervals: [80], timeout: 30_000 });
-  expect(said.filter((s) => /free crate/.test(s))).toHaveLength(1);
+  expect(said.filter((s) => /free crate/.test(s))).toEqual([`This only takes about ${TUTORIAL.firstMinutes} minutes, and you get a free crate at the end.`]);
   await localSql(page, "INSERT OR REPLACE INTO tutorials (user_id, part, started_at, finished_at) VALUES (?, 'duel', 1, 2)", id);
   await ask("duel");
   await expect(note).toHaveText("You can play it any time from the bottom of Settings.");
