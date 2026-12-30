@@ -97,8 +97,10 @@ export interface LabelDraw {
   alpha: number;
   /** Pixel art (the "zzz"), or a plain color stretched (a one-texel picture): each texel as it is, never filtered. */
   crisp: boolean;
+  /** How far what it names is (squares along the view): a nearer one's label is drawn over a farther one's; 0: over all of them. */
+  depth: number;
 }
-export const newLabel = (img: TexImageSource): LabelDraw => ({ x: 0, y: 0, z: 0, img, u0: 0, v0: 0, u1: 1, v1: 1, w: 1, h: 1, ax: 0.5, ay: 1, dx: 0, dy: 0, alpha: 1, crisp: false });
+export const newLabel = (img: TexImageSource): LabelDraw => ({ x: 0, y: 0, z: 0, img, u0: 0, v0: 0, u1: 1, v1: 1, w: 1, h: 1, ax: 0.5, ay: 1, dx: 0, dy: 0, alpha: 1, crisp: false, depth: 0 });
 
 const rgb = (c: Color): THREE.Vector3 => new THREE.Vector3(((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255);
 /** A color into a vector of the engine's own (nothing made). */
@@ -779,7 +781,7 @@ export class Batch {
   private sorted = false;
   private cap = 0;
   n = 0;
-  /** `sorts`: its rectangles are drawn the farthest first (blended pictures sharing one texture: the smooth figures'). */
+  /** `sorts`: its rectangles are drawn the farthest first (blended pictures sharing one texture: the smooth figures', the labels'). */
   constructor(material: THREE.Material, order: number, cap: number, readonly sorts = false) {
     this.mesh = new THREE.Mesh(this.geo, material);
     this.grow(cap);
@@ -871,6 +873,8 @@ export class Batch {
   }
   /** (A mesh of smooth pictures) The farthest of this frame's figures in it (squares along the view): `Engine.draw` orders the meshes by it. */
   far = 0;
+  /** (A mesh of labels) The nearest of this frame's labels in it, the same way: `Engine.draw` draws the mesh with it last. */
+  near = Infinity;
   /** A figure's shadow under its foot at (x, y): an ellipse flat to the screen, `rx` squares across and `ry` up, at its foot's size. */
   addShadow(x: number, y: number, rx: number, ry: number, alpha: number): void {
     const i = this.next();
@@ -2157,7 +2161,8 @@ export class Engine {
     const x0 = Math.round((l.dx - l.ax * l.w) * d);
     const top = Math.round((l.dy - l.ay * l.h) * d);
     const [u0, u1, v0, v1] = sp ? [sp.u0 + l.u0 * (sp.u1 - sp.u0), sp.u0 + l.u1 * (sp.u1 - sp.u0), sp.v0 + l.v0 * (sp.v1 - sp.v0), sp.v0 + l.v1 * (sp.v1 - sp.v0)] : [l.u0, l.u1, l.v0, l.v1];
-    b.add(this.near(l.x), l.y, l.z, x0, x0 + Math.round(l.w * d), -(top + Math.round(l.h * d)), -top, u0, v0, u1, v1, l.alpha, l.crisp ? 1 : 0);
+    b.add(this.near(l.x), l.y, l.z, x0, x0 + Math.round(l.w * d), -(top + Math.round(l.h * d)), -top, u0, v0, u1, v1, l.alpha, l.crisp ? 1 : 0, 0, l.depth);
+    b.near = Math.min(b.near, l.depth);
   }
   /** (The game is done with a picture of its own, a label's or a figure's: its texture is let go.) */
   forget(img: TexImageSource): void {
@@ -2190,7 +2195,7 @@ export class Engine {
     let b = this.labels.get(tex);
     if (!b) {
       const mat = new THREE.ShaderMaterial({ name: "name tags", vertexShader: LABEL_VS, fragmentShader: LABEL_FS, uniforms: { ...this.placed(), map: { value: tex }, uView: this.u.uView }, depthTest: false, depthWrite: false, transparent: true, ...OVER_PRE });
-      b = new Batch(mat, ORDER.label, 16);
+      b = new Batch(mat, ORDER.label, 16, true);
       this.labels.set(tex, b);
       this.scene.add(b.mesh);
       this.keep(b);
@@ -2415,7 +2420,11 @@ export class Engine {
       b.far = 0;
       b.end();
     }
-    for (const b of this.labels.values()) b.end();
+    for (const b of this.labels.values()) {
+      b.mesh.renderOrder = ORDER.label + Math.max(0, 0.9 - b.near / 500);
+      b.near = Infinity;
+      b.end();
+    }
     for (const b of this.skyPics.values()) b.end();
     if (this.stars) {
       const su = this.starU.uStars.value;

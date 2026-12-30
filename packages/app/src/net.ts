@@ -7,6 +7,7 @@ import { engineSpeed, ownEngine } from "./engine.ts";
 import { lastBoss } from "./boss-history.ts";
 import { steadyBots } from "./first-games.ts";
 import { showBanNotice } from "./components/FairPlay.tsx";
+import { forgetHiddenFight } from "./town/hidden-fight.ts";
 import { BOSS_BRAIN, BOSS_POWERS, CRYSTAL_BALL, DEFAULT_SETTINGS, LEAVING, SERVER_LINES, WAKE, stackEndMs, stackSliding, stackTapMs, heldVotes, isMidgameVote, mulberry32, type MatchmakingType, botChoose, botLeanFor, botThinkMs as thinkMs, castPregameVote, type Augment, type ItemLook, type SantaHats, type Settings, type SlamPiece } from "@chessroyale/core";
 import {
   legalMoves,
@@ -153,6 +154,7 @@ export function hasSeat(code: string): boolean {
   }
 }
 export function forgetSeat(code: string) {
+  forgetHiddenFight(code);
   try {
     localStorage.removeItem(seatKey(code));
     localStorage.removeItem(`brc.queue.${code.toUpperCase()}`);

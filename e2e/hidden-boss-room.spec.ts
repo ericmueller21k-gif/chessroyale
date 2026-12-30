@@ -1,9 +1,10 @@
 import { mkdirSync } from "node:fs";
 import { devices, expect, type Page } from "@playwright/test";
-import { HIDDEN_ROOM, HIDDEN_ROOM_LINES } from "@chessroyale/core";
+import { HIDDEN_ROOM, HIDDEN_ROOM_LINES, SERVER_LINES } from "@chessroyale/core";
 import { legalMoves } from "@chessroyale/chess";
 import { asServerAdmin, asSignedIn, localSql, submitMove, tapInTown, test } from "./helpers.ts";
 import { SILLY, sillyFits } from "./silly-fit.ts";
+import { HIDDEN_FIGHT_KEY } from "../packages/app/src/town/hidden-fight.ts";
 import { KING_VS_RECLUSE } from "../packages/app/src/characters/recluse-lines.ts";
 
 /**
@@ -430,6 +431,127 @@ test("his room (Eric, Nov 12 and 13): Challenge is 1 of 4; leaving asks; an admi
     .poll(() => localSql(page, "SELECT kind, test, child_beaten, man_beaten, boards_won, outcome FROM recluse_fights WHERE id LIKE ?", `${code}:%`), { message: "the fight's row" })
     .toEqual([{ kind: "room", test: 1, child_beaten: 1, man_beaten: 1, boards_won: 4, outcome: "won" }]);
   expect(await localSql(page, "SELECT seat FROM recluse_fighters WHERE fight LIKE ?", `${code}:%`)).toEqual([{ seat: 0 }]);
+});
+
+test("four players, two of whom never arrive (Dec 30): the count stays at 4 of 4 through the summoning; a reload during it goes on into the fight, and one in the fight keeps his room's screens; in the four boards each opens on their own; one who resigns can go back to town; put out, or refused, you're home with why; another account's pass is let be @phone-only", async ({ page: ann, browser }) => {
+  test.setTimeout(400_000);
+  const townroom = `hb2-${Date.now().toString(36)}`;
+  const others = await Promise.all([1, 2, 3].map(async () => (await browser.newContext({ ...devices["iPhone 13"], serviceWorkers: "block" })).newPage()));
+  const bo = others[0]!;
+  const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
+  const ask = async (p: Page, action: string, k: number) => (await p.request.post("/api/town/hidden", { data: { action, c: 2 + k, r: 2, hidden: false, room: townroom } })).json();
+  try {
+    await ann.goto("/");
+    await localSql(ann, "UPDATE users SET name = 'Ann' WHERE id = ?", await asServerAdmin(ann, "ops"));
+    const ids: string[] = [];
+    for (const [k, p] of others.entries()) {
+      await p.goto("/");
+      ids.push(await asSignedIn(p, `hb2${k}`));
+      await localSql(p, "UPDATE users SET name = ? WHERE id = ?", ["Bo", "Cy", "Di"][k]!, ids[k]!);
+    }
+    /** `p`'s device keeps the pass of player `k`, as their summoning did, and their page is loaded again on `page`. */
+    const loadedAgain = async (p: Page, k: number, page: string) => {
+      await p.evaluate(([key, kept]) => localStorage.setItem(key!, kept!), [HIDDEN_FIGHT_KEY, JSON.stringify({ uid: ids[k], ...passes[k]! })]);
+      await p.goto(page);
+    };
+    const passes: { lobby: string; pass: string; seat: number }[] = [];
+    const pass = (p: Page) => p.evaluate((k) => localStorage.getItem(k), HIDDEN_FIGHT_KEY);
+    await toLanding(ann, townroom);
+    await climb(ann, "top", "Go up");
+    const his = await hisCard(ann);
+    // Three others, and you the fourth: everyone's summoning, "4 of 4" all through it (it dropped to 0 of 4).
+    for (const [k, p] of others.entries()) expect(await ask(p, "enter", k)).toMatchObject({ in: true });
+    for (const [k, p] of others.entries()) await ask(p, "challenge", k);
+    await his.getByRole("button", { name: "Challenge" }).click();
+    await expect.poll(async () => (await hook(ann))?.summonT ?? 0, { message: "the summoning", timeout: 20_000 }).toBeGreaterThan(500);
+    await expect(ann.locator(".hb-count")).toHaveText(/4 of 4/);
+    for (const [k, p] of others.entries()) {
+      const { outcome } = await ask(p, "look", k);
+      expect(outcome).toMatchObject({ kind: "fight", seat: k });
+      passes.push({ lobby: outcome.lobby, pass: outcome.pass, seat: k });
+    }
+    // The page loaded again during it: into the fight (it lost you your place).
+    await ann.reload();
+    await expect(ann).toHaveURL(/\/lobby\/[A-Z2-9]{5}/, { timeout: 30_000 });
+    // Bo goes in with his own pass, his page loaded again in the shop; the other two never do, so the fight starts after
+    // HIDDEN_ROOM.joinWaitSec.
+    await loadedAgain(bo, 0, "/shop?debug");
+    await expect(bo).toHaveURL(/\/lobby\/[A-Z2-9]{5}/, { timeout: 30_000 });
+    for (const p of [ann, bo]) await expect.poll(() => phase(p), { message: "the team's first turn", timeout: (HIDDEN_ROOM.joinWaitSec + 60) * 1000 }).toBe("play");
+    // Cy comes too late: refused, home with the server's words once, the pass forgotten. Di's pass on Cy's device is neither used nor dropped.
+    const cy = others[1]!;
+    await loadedAgain(cy, 1, "/shop?debug");
+    await expect(cy.getByText(SERVER_LINES.matchStarted)).toBeVisible({ timeout: 30_000 });
+    await expect(cy).toHaveURL(/:\d+\/(\?.*)?$/);
+    await expect(cy.getByText("Can't join")).toHaveCount(0);
+    expect(await pass(cy)).toBeNull();
+    await loadedAgain(cy, 2, "/shop?debug");
+    await expect(cy.getByRole("tab", { name: "Crates" }).or(cy.getByRole("heading", { name: /shop/i })).first()).toBeVisible({ timeout: 30_000 });
+    await cy.waitForTimeout(1500);
+    await expect(cy).toHaveURL(/\/shop/);
+    await expect(cy.getByText(SERVER_LINES.matchStarted)).toHaveCount(0);
+    expect(await pass(cy)).toContain(ids[2]!);
+    // Loaded again in the fight: still his room's (the players box with no places).
+    await ann.reload();
+    await expect.poll(() => phase(ann), { timeout: 60_000 }).toBe("play");
+    expect(await ann.evaluate(() => (window as any).match.hiddenRoom)).toBe(true);
+    await expect(ann.locator(".bp-tower .tower-row").first()).toBeVisible();
+    expect(await ann.locator(".bp-tower .t-pos").evaluateAll((es) => es.filter((e) => getComputedStyle(e).display !== "none").length), "place numbers in the players box").toBe(0);
+    // The admin's 🏆 past the child and the man.
+    const trophy = ann.getByRole("button", { name: "Win this form (testing)" });
+    for (const next of ["adult", "simul"]) {
+      await expect(trophy).toBeEnabled({ timeout: 60_000 });
+      await trophy.click();
+      for (const p of [ann, bo]) {
+        await expect.poll(() => phase(p), { timeout: 60_000 }).toBe("play");
+        const turn = await p.evaluate(() => (window as any).match.phase.board.fen as string);
+        await submitMove(p, legalMoves(turn)[0]!, turn);
+      }
+      const there = () => ann.evaluate((n) => (n === "simul" ? (window as any).match.phase.kind === "simul" : ((window as any).match.boss?.form ?? "adult") === n && !(window as any).match.boss?.result), next).catch(() => false);
+      await expect.poll(there, { message: `on to: ${next}`, timeout: 150_000 }).toBe(true);
+    }
+    // The four boards: each on their own big one (everyone but the first seat used to open on the first seat's), the others small over it,
+    // each with its player's whole short name (a phone showed one letter of it, or none).
+    for (const [p, name] of [[ann, "Ann"], [bo, "Bo"]] as const) {
+      await expect.poll(() => phase(p), { timeout: 60_000 }).toBe("simul");
+      await expect(p.locator(".rc-big .hb-board")).toBeVisible();
+      await expect(p.locator(".rc-back"), `${name} is on their own board`).toHaveCount(0);
+      await expect(p.locator(".rc-big .rc-tag")).toHaveCount(0);
+      const tags = await p.locator(".rc-mini .rc-tag").evaluateAll((ts) =>
+        ts.map((t) => {
+          const n = t.querySelector<HTMLElement>(".rc-tag-name")!;
+          const r = t.getBoundingClientRect();
+          return { name: n.textContent!, whole: n.scrollWidth <= n.clientWidth, l: r.left, r: r.right };
+        }),
+      );
+      expect(tags).toHaveLength(3);
+      expect(tags.map((t) => t.name)).not.toContain(name);
+      const mate = tags.find((t) => t.name === (name === "Ann" ? "Bo" : "Ann"));
+      expect(mate, "the other one's name, whole").toMatchObject({ whole: true });
+      for (const [i, t] of tags.entries()) expect(t.l, `tag ${i} clear of the last`).toBeGreaterThanOrEqual(i ? tags[i - 1]!.r : 0);
+      expect(tags.at(-1)!.r).toBeLessThanOrEqual(p.viewportSize()!.width);
+    }
+    await still(bo, "four-boards-second-seat");
+    // Ann resigns: her page, with the way back to the town and no word of ranking (it said "fewer than 2 real players"); the fight is
+    // forgotten, so home stays home.
+    await ann.evaluate(() => (window as any).match.resign());
+    await expect(ann.locator(".results h1")).toHaveText("You resigned", { timeout: 20_000 });
+    await expect(ann.getByRole("button", { name: "Back to town" })).toBeVisible();
+    await expect(ann.locator(".results-unranked")).toHaveCount(0);
+    expect(await pass(ann)).toBeNull();
+    // Bo, who came back in from the shop, put out (as the server's answer to a kick has it): home with why, not the shop.
+    await bo.evaluate(() => {
+      const m = (window as any).match;
+      m.leftHow = "kicked";
+      m.goneResult = null;
+      m.goneNow("left");
+    });
+    await expect(bo.getByText("You were removed from the party.")).toBeVisible({ timeout: 20_000 });
+    await expect(bo).toHaveURL(/:\d+\/(\?.*)?$/);
+    expect(await pass(bo)).toBeNull();
+  } finally {
+    await Promise.all(others.map((p) => p.context().close()));
+  }
 });
 
 test("a 5th at his door is told a team is in the room (Eric, Dec 4), and you stay on the landing; a player can't fill the room with bots", async ({ page: admin, browser }) => {
