@@ -188,7 +188,7 @@ function TapCard({ name, look, list, from, onClose }: { name: string; look: Item
     const b = back.current?.getBoundingClientRect();
     const c = card.current;
     if (!b || !c) return;
-    const width = Math.min(300, b.width - 24);
+    const width = Math.min(list.length > ROOMY_ROWS ? 336 : 300, b.width - 24);
     c.style.width = `${width}px`;
     c.style.left = `${Math.round(Math.max(12, Math.min(from.left - b.left + 6, b.width - 12 - width)))}px`;
     const h = c.offsetHeight;

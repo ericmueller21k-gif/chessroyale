@@ -1,6 +1,7 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { FORGE_CRATE_ID, FORGE_LINES, QUESTS, TRACKERS, TRADE_LINES, etchingDef, slotsUsed, centsForCoins, priceMoved } from "@chessroyale/core";
 import { BOARD_SEL, asServerAdmin, bossAloneFromHome, giveItems, localSql, named, oneXpDay, pageAccountId, setCoins, submitMove, tapInTown, test, watchFor } from "./helpers.ts";
+import { demoProfile, routeProfile } from "./public-profile-data.ts";
 
 /**
  * Scoresheets' screens (Dec 17; docs/areas/scoresheets.md): the walrus's Forge in the town shop, as an admin (TRACKERS.enabled is off until
@@ -208,7 +209,7 @@ async function tapMove(page: Page, uci: string) {
   for (const sq of [uci.slice(0, 2), uci.slice(2, 4)]) await page.mouse.click(at(sq).x, at(sq).y);
 }
 
-test("an etching's name is whole (Dec 24) in the end page's window and on an item's card: never under 11 px, in at most two rows, \"In game\" under it, and its row is as tall as before", async ({ page }) => {
+test("an etching's name is whole (Dec 24) in the end page's window and on an item's card: never under 11 px, in at most two rows, and its row is as tall as before; every etching shows in games since Dec 30, so none is marked \"In game\"", async ({ page }) => {
   const sizes = test.info().project.name === "desktop" ? [[900, 700], [1366, 768]] : [[320, 568], [360, 640], [390, 844]];
   for (const [width, height] of sizes as [number, number][])
     for (const scene of ["scoresheet-end-open", "scoresheet-card"]) {
@@ -220,33 +221,33 @@ test("an etching's name is whole (Dec 24) in the end page's window and on an ite
       const rows = await page.locator(".ss-row:not(.ss-row-grand)").evaluateAll((all) =>
         all.map((row) => {
           const name = row.querySelector<HTMLElement>(".ss-row-name")!;
-          const own = row.querySelector(".ss-own")?.getBoundingClientRect();
           const words = document.createRange();
           words.selectNodeContents(name);
           const [w, box] = [words.getBoundingClientRect(), name.getBoundingClientRect()];
-          return { name: name.textContent, past: Math.max(w.right - box.right, w.bottom - box.bottom - 2), px: parseFloat(getComputedStyle(name).fontSize), under: own ? own.top - box.bottom : 0, tall: (row as HTMLElement).offsetHeight };
+          return { name: name.textContent, past: Math.max(w.right - box.right, w.bottom - box.bottom - 2), px: parseFloat(getComputedStyle(name).fontSize), tall: (row as HTMLElement).offsetHeight };
         }),
       );
       expect(rows.length, at).toBeGreaterThan(2);
+      await expect(page.getByText("In game", { exact: true }), at).toHaveCount(0);
       for (const r of rows) {
         expect(r.past, `${at}: "${r.name}" whole`).toBeLessThanOrEqual(0.5);
         expect(r.px, `${at}: "${r.name}"`).toBeGreaterThanOrEqual(11);
-        expect(r.under, `${at}: "In game" under "${r.name}"`).toBeGreaterThanOrEqual(-0.5);
         expect(r.tall, `${at}: "${r.name}"'s row`).toBeLessThanOrEqual(22);
       }
     }
 });
 
-test("a 1 v 1 (part 3, Dec 17): a capture pops by the player's clock for both players; Focus mode hides the pops; a tap on their pawn shows the etching", { tag: "@phone-only" }, async ({ browser }) => {
+test("a 1 v 1 (part 3, Dec 17; Dec 30): each etching, forged too, pops once by its player's clock for both players, then only as it passes a round number; Focus mode hides the pops; a tap on their pawn shows every etching", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
-  // Ann (an admin: scoresheets are off for others until launch) wears a crown with its crate's Pieces taken, 41 so far. Bo wears none.
+  // Ann (an admin: scoresheets are off for others until launch) wears a crown with its crate's Pieces taken, 98 so far, and a
+  // forged Pawns taken, 7. Bo wears none.
   const ann = await player(browser, "Ann Etch");
   const bo = await player(browser, "Bo Etch");
   await asServerAdmin(ann, "ops");
   const me = await pageAccountId(ann);
   const [crown] = await giveItems(ann, [{ def: "fire-ice-crown", color: "pearl" }]);
   await localSql(ann, `INSERT INTO equipped_items (user_id, slot, item_id) VALUES ('${me}', 'head', '${crown}')`);
-  await localSql(ann, `INSERT INTO etchings (id, item_id, etching, slot, tier, count, moves, checks, made_at) VALUES ('e2e-etch-${crown}', '${crown}', 'pieces', 0, 'gold', 41, 0, 0, ${Date.now()})`);
+  await localSql(ann, `INSERT INTO etchings (id, item_id, etching, slot, tier, count, moves, checks, made_at) VALUES ('e2e-etch-${crown}', '${crown}', 'pieces', 0, 'gold', 98, 0, 0, ${Date.now()}), ('e2e-forged-${crown}', '${crown}', 'pawns', 1, 'silver', 7, 0, 0, ${Date.now()})`);
 
   const pool = `ss${Math.random().toString(36).slice(2, 9)}`;
   await ann.goto(`/1v1?nolanding&debug&pool=${pool}`);
@@ -258,28 +259,33 @@ test("a 1 v 1 (part 3, Dec 17): a capture pops by the player's clock for both pl
   // (Ann's strip on each screen: her own at the foot, the top one on Bo's. A pop shows for TRACKERS.popMs: watched for from before the
   // move, so a slow runner never misses one by looking a beat late.)
   const annStrip = (p: Page) => p.locator(p === ann ? ".dv-strip.dv-you" : ".dv-strip.dv-them");
-  const popIn = (p: Page, whose: "ann" | "bo", total?: number) =>
-    `${(p === ann) === (whose === "ann") ? ".dv-strip.dv-you" : ".dv-strip.dv-them"} [data-testid="etch-pop"]${total ? `[aria-label="PIECES TAKEN ${total}"]` : ""}`;
+  const popIn = (p: Page, whose: "ann" | "bo", label?: string) =>
+    `${(p === ann) === (whose === "ann") ? ".dv-strip.dv-you" : ".dv-strip.dv-them"} [data-testid="etch-pop"]${label ? `[aria-label="${label}"]` : ""}`;
+  const sounds = (p: Page) => p.evaluate(() => (window as unknown as { __soundLog: string[] }).__soundLog.filter((x) => x.startsWith("etchPop:")).length);
   const play = async (p: Page, uci: string, n: number) => {
     await tapMove(p, uci);
     for (const q of [ann, bo]) await expect.poll(() => q.evaluate(() => (window as unknown as { duel?: { snapshot(): { moves: string[] } } }).duel?.snapshot().moves.length ?? 0)).toBe(n);
   };
   await play(white, "e2e4", 1);
   await play(black, "d7d5", 2);
-  // Ann's first capture: "PIECES TAKEN 42" in her strip, on both screens; nothing in Bo's.
-  const first = await Promise.all([ann, bo].map((p) => watchFor(p, { hers: { selector: popIn(p, "ann", 42) }, his: { selector: popIn(p, "bo") } })));
+  // Ann's first capture, a pawn: "PIECES TAKEN 99", then her forged "PAWNS TAKEN 8", in her strip, on both screens; nothing in Bo's. The soft
+  // sound is on her side only.
+  for (const p of [ann, bo]) await p.evaluate(() => ((window as unknown as { __soundLog: string[] }).__soundLog = []));
+  const first = await Promise.all([ann, bo].map((p) => watchFor(p, { hers: { selector: popIn(p, "ann", "PIECES TAKEN 99") }, forged: { selector: popIn(p, "ann", "PAWNS TAKEN 8") }, his: { selector: popIn(p, "bo") } })));
   if (annWhite) await play(ann, "e4d5", 3);
   else {
     await play(white, "a2a3", 3);
     await play(ann, "d5e4", 4);
   }
-  for (const w of first) await expect.poll(() => w.seen(), { message: "Ann's pop, in her strip only" }).toEqual({ hers: true, his: false });
+  for (const w of first) await expect.poll(() => w.seen(), { message: "Ann's pops, in her strip only", timeout: 10_000 }).toEqual({ hers: true, forged: true, his: false });
+  expect(await Promise.all([ann, bo].map(sounds)), "the pops' sound: Ann's two, none on Bo's side").toEqual([2, 0]);
 
-  // Bo turns Focus mode on (Settings → 1 V 1; stored on his device): Ann's next capture pops on her screen only.
+  // Bo turns Focus mode on (Settings → 1 V 1; stored on his device): Ann's next capture takes her Pieces taken
+  // to 100, a round number, which pops (in gold) on her screen only; her Pawns taken had its pop.
   await bo.evaluate(() => localStorage.setItem("brc.focusMode", "1"));
   // (The first pop gone from both screens first, then watched for again.)
   for (const p of [ann, bo]) await expect(p.getByTestId("etch-pop")).toHaveCount(0, { timeout: 10_000 });
-  const [onAnn, onBo] = await Promise.all([watchFor(ann, { pop: { selector: popIn(ann, "ann", 43) } }), watchFor(bo, { pop: { selector: '[data-testid="etch-pop"]' } })]);
+  const [onAnn, onBo] = await Promise.all([watchFor(ann, { pop: { selector: `${popIn(ann, "ann", "PIECES TAKEN 100")}.ss-round` }, again: { selector: popIn(ann, "ann", "PAWNS TAKEN 9") } }), watchFor(bo, { pop: { selector: '[data-testid="etch-pop"]' } })]);
   if (annWhite) {
     await play(black, "d8d5", 4);
     await play(ann, "b1c3", 5);
@@ -289,17 +295,17 @@ test("a 1 v 1 (part 3, Dec 17): a capture pops by the player's clock for both pl
     await play(white, "d2d3", 5);
     await play(ann, "e4d3", 6);
   }
-  await expect.poll(() => onAnn.seen()).toEqual({ pop: true });
-  // (A beat for Bo's screen to have drawn the move: no pop came.)
-  await bo.waitForTimeout(500);
+  await expect.poll(async () => (await onAnn.seen()).pop).toBe(true);
+  // (Her pop's whole time, so one after it would show: none, and none on Bo's screen.)
+  await expect(ann.getByTestId("etch-pop")).toHaveCount(0, { timeout: 10_000 });
+  expect(await onAnn.seen()).toEqual({ pop: true, again: false });
   expect(await onBo.seen()).toEqual({ pop: false });
 
-  // Bo taps Ann's pawn: her crown and its etching with the count now; a tap anywhere closes it, and moves nothing.
+  // Bo taps Ann's pawn: her crown and both its etchings with their counts now (as Black she took a second pawn); a tap anywhere closes it, and moves nothing.
   await annStrip(bo).getByTestId("etch-pawn").click();
   const card = bo.getByTestId("etch-tap");
   await expect(card).toContainText("Fire & Ice Crown");
-  await expect(card.getByTestId("etch-row")).toContainText("Pieces taken");
-  await expect(card.getByTestId("etch-row")).toContainText("43");
+  await expect(card.getByTestId("etch-row")).toHaveText([/Pieces taken\s*100$/, annWhite ? /Pawns taken\s*8$/ : /Pawns taken\s*9$/]);
   const fen = await bo.evaluate(() => (window as unknown as { duel?: { snapshot(): { fen: string } } }).duel?.snapshot().fen);
   const box = (await bo.locator(`.board-area ${BOARD_SEL.squares}`).boundingBox())!;
   await bo.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
@@ -308,11 +314,12 @@ test("a 1 v 1 (part 3, Dec 17): a capture pops by the player's clock for both pl
   // (Bo wears none: his pawn is a picture, as before.)
   await expect(bo.locator(".dv-strip.dv-you").getByTestId("etch-pawn")).toHaveCount(0);
 
-  // The end page's "Item scoresheets ›" (Dec 23): readable on the quest box's cream, in light and in dark (almost white on it before).
+  // The end page's line (Dec 23; since Dec 30 the game's best count): readable on the quest box's cream, in light and in dark (almost white on it before).
   for (const theme of ["light", "dark"]) {
     await bo.goto(`/?scene=scoresheet-end&theme=${theme}`);
     const line = bo.getByTestId("scoresheets-line");
     await expect(line).toBeVisible({ timeout: 20_000 });
+    await expect(line).toHaveText("Pawns taken 2,087+3›");
     const contrast = await line.evaluate((e) => {
       const lum = (c: string) => {
         const [r, g, b] = c.match(/[\d.]+/g)!.slice(0, 3).map((v) => (Number(v) / 255 <= 0.03928 ? Number(v) / 255 / 12.92 : ((Number(v) / 255 + 0.055) / 1.055) ** 2.4));
@@ -348,4 +355,49 @@ test("the end page's Item scoresheets window is over everything on the page, on 
     await pop.getByRole("button", { name: "Close" }).click();
     await expect(pop).toHaveCount(0);
   }
+});
+
+test("every slot full of etchings (Dec 30): the tapped pawn's card is whole on the smallest phone, nothing in it scrolls or is cut", { tag: "@phone-only" }, async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto("/?scene=duel-etch-tap-full");
+  const card = page.getByTestId("etch-tap");
+  await expect(card).toBeVisible({ timeout: 20_000 });
+  await expect(card.getByTestId("etch-row")).toHaveCount(16);
+  const m = await card.evaluate((c) => {
+    const r = c.getBoundingClientRect();
+    return { in: r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, scroll: c.scrollHeight - c.clientHeight, cut: [...c.querySelectorAll<HTMLElement>(".ss-row-name, .ss-grand-counts")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent) };
+  });
+  expect(m).toEqual({ in: true, scroll: 0, cut: [] });
+});
+
+test("the end page names a round number reached, on one line of the same height, whole on the smallest phone (Dec 30)", { tag: "@phone-only" }, async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const at = async (scene: string) => {
+    await page.goto(`/?scene=${scene}`);
+    const line = page.getByTestId("scoresheets-line");
+    await expect(line).toBeVisible({ timeout: 20_000 });
+    const words = line.locator(".ss-end-words");
+    return { text: await words.innerText(), h: (await line.boundingBox())!.height, past: await words.evaluate((e) => Math.max(0, e.scrollWidth - e.clientWidth - 1)) };
+  };
+  const plain = await at("scoresheet-end");
+  expect(await at("scoresheet-end-round")).toEqual({ text: "Knights taken with a knight: you reached 1,000!", h: plain.h, past: 0 });
+});
+
+test("a profile (Dec 30): a worn item with etchings has the Locker's mark, and a tap shows that item's etchings; the others are as before", async ({ page }) => {
+  const etched = (id: string, etching: string, slot: number, count: number) => ({ id, etching, tier: "silver", slot, count, moves: 0, checks: 0, madeAt: 0 });
+  const profile = demoProfile({ etchings: { head: [etched("p1", "rooks", 0, 1235), etched("p2", "pawns-by-knight", 1, 412)] } });
+  await named(page, "Viewer");
+  await page.goto("/?nolanding");
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await routeProfile(page, profile);
+  await page.goto(`/profile/${profile.id}?nolanding`);
+  const tiles = page.locator(".pp-tile");
+  await expect(tiles).toHaveCount(3);
+  await expect(tiles.getByTestId("etch-mark")).toHaveCount(1);
+  await tiles.filter({ has: page.getByTestId("etch-mark") }).click();
+  const sheet = page.getByRole("dialog", { name: "Equipped cosmetics" });
+  await expect(sheet.locator(".fd-item strong")).toHaveText(["Pirate Hat"]);
+  await expect(sheet.getByTestId("etch-row")).toHaveText([/Rooks taken\s*1,235$/, /Pawns taken with a knight\s*412$/]);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
 });

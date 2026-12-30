@@ -193,7 +193,7 @@
 
 /* ---- The end page's line (the quest box's foot) and its popup. ---- */
 /* (The box is cream in light and dark alike: the quests' own dark brown, Dec 23.) */
-/* (Always one line: a long one gets smaller words, DuelEtchings' fit.) */
+/* (Always one line: a long one gets smaller words, EndScoresheets.tsx.) */
 .ss-end-line {
   display: flex;
   justify-content: center;
@@ -216,6 +216,8 @@
 }
 .ss-end-words {
   min-width: 0;
+  /* (Room for the underline, which the box would cut.) */
+  padding-block: 5px;
   overflow: hidden;
   white-space: nowrap;
 }
@@ -475,6 +477,11 @@
   min-height: 17px;
   font-size: 12px;
   row-gap: 0;
+}
+.ss-tap-full .ss-grand-counts {
+  gap: 4px;
+  flex-wrap: nowrap;
+  font-size: 10px;
 }
 .ss-tap-full .ss-row-count {
   font-size: 12px;
