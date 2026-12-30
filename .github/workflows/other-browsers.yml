@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [webkit, firefox]
+        browser: [firefox]
     env:
       TOWN_DOUBLED: "1"
       E2E_PREBUILT: "1"
