@@ -808,6 +808,10 @@ the overload limit counts their players (since Oct 15); the home page's line sti
   screen behind a game, `--scene <id>` (scenes.ts: every end page, the 1 v 1's start…; `--theme light|dark`), one command with no steps
   (needs a server with the test switches on). An admin sees the same live at `/sizes`. A screen with no scene yet gets one line in
   `scenes.ts` (and its drawing in `scene-views.tsx`). Unit: `packages/app/test/scenes.test.ts`; e2e: `e2e/sizes.spec.ts`.
+- Firefox and Safari ([decision](../decisions/2026-12-30-other-browsers.md)): CI runs Chromium only. Mozilla's Firefox 144.0.2, 153.9 ESR and
+  162.0.2 and Safari 27.2 pass where Playwright's own builds fail: its Firefox 142 scores a first move after about 10 s (a battle isn't kept
+  before that) and reloads without `history.state`, and its WebKit crashes on a reload after Back and Forward. GitHub's Macs are virtual: Firefox
+  before Metal draws there with "Apple Software Renderer", which leaves out ground squares in the town, and Safari shows no text at all.
 - Load: see `DEPLOY.md`, "Load testing". Run wrangler from a copy you aren't editing (it reloads on every change).
   **Last staging run: Dec 24, 1,000 players** ([report](../../reports/load/staging-1000-dec24.md)): 863 got into a match, and D1 still
   overloads in the arriving minute, answered "busy" with nobody's account or PLAY lost. 48 met an address not ready and 89 a refused socket

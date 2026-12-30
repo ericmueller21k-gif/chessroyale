@@ -193,7 +193,7 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   Safari drops what it doesn't know without a word, and Chromium's emulated iPhone isn't Safari. A CSS or canvas feature new to the code is
   looked up for Safari first. Known so far: a canvas has no `filter`; `user-select` needs its `-webkit-` name; a `vw`, `dvh` or `cqw` in
   `atan2()` is 0 (`--len-a`), and inside a `zoom` that length comes out times the zoom (`--len-b: 1px` cancels it);
-  a font's height goes in its file; a failed preload stays failed after a reload (`stale.ts`); a square box in a flex row keeps its old height when the window shrinks (`align-self`). `safari-css.test.ts` guards the styles. Ubuntu's `webkit2gtk-driver` runs the
+  a font's height goes in its file; a failed preload stays failed after a reload (`stale.ts`); a square box in a flex row keeps its old height when the window shrinks (`align-self`); a `select` keeps the Mac's own menu, 22 px tall, unless `appearance: none`. `safari-css.test.ts` guards the styles. Ubuntu's `webkit2gtk-driver` runs the
   game in WebKit without GitHub's machines.
 
 ## Performance: nothing may grow with the match
