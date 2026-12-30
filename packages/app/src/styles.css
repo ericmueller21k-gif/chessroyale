@@ -37416,6 +37416,45 @@ html:has(.coins-scrim) {
   text-align: center;
   color: var(--fd-sub);
 }
+/* Stripe's form in a window over the game (Eric, Dec 30; Coins.tsx StripeWindow): one size from its first frame, its head in our colors,
+   the form (white, as Stripe draws it) scrolling under it. On a phone nearly the whole screen. */
+.fd-sheet-scrim.refund-card-scrim:has(.stripe-window) {
+  padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
+}
+.fd-sheet.refund-card.stripe-window {
+  width: min(100%, 480px);
+  height: min(100%, 780px);
+  max-height: none;
+  overflow: hidden;
+  gap: 0;
+  padding: 0;
+  /* (The coin pop-up's own: on a phone it lies right over it.) */
+  border-radius: 14px;
+}
+.stripe-window-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px 8px 18px;
+}
+.stripe-window-form {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  background: #fff;
+}
+.stripe-window-form > p {
+  position: absolute;
+  inset: 40px 16px auto;
+  color: #555;
+}
+.stripe-window-form > div {
+  position: relative;
+  background: #fff;
+}
 .refund-comment {
   width: 100%;
   min-height: 84px;

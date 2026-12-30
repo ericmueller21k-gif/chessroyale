@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { Area } from "../packages/app/src/i18n/areas.ts";
 import { measureScreens, type Screen } from "./languages-guard.ts";
+import { openCard, till } from "./stripe-form.ts";
 
 /** An end page is measured once its XP, RP and coins are counted (they land together, a moment after the page is drawn, and add no elements, so
  * the guard's three quiet looks could all come before them: Dec 28). */
@@ -58,6 +59,12 @@ measureScreens([
     await page.locator(".coin-band").waitFor();
   }),
   shop("the checkout, its license line", ["coins"], checkout),
+  shop("Stripe's window", ["coins"], async (page) => {
+    await till(page.context());
+    await openCard(page, true);
+    await page.locator(".coin-checkout .primary").click();
+    await page.locator("iframe[name='stripe-form']").waitFor();
+  }),
   shop("Purchases", ["coins"], async (page) => {
     await coins(page);
     await page.locator(".coins-purchases-link").click();

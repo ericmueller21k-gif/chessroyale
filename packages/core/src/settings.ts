@@ -5966,6 +5966,8 @@ export const PAYMENTS = {
    * `laterMs`, `later` times, and whenever the page is looked at again.
    */
   paidAsk: { soonMs: 2000, soon: 5, laterMs: 15_000, later: 20 },
+  /** How long the checkout waits for Stripe's script, then for its form, before it goes to Stripe's own page instead (Dec 30). */
+  stripeWaitMs: 5000,
   /**
    * Who may buy (Nov 26, payments PR 6; the design's section 9; core's buyAnswer, the server's buyStatus and recordCheckout): signed in,
    * 16 or older by the age band answered at the first Buy, 16-17 at most `minorCapCents` a month, in `countries`, not held, not closed.
@@ -6361,6 +6363,9 @@ export const TOWN_AFK = {
   bootAfterSec: 300,
   /** Out after the page has been in the background this long without a break (Eric, on #542: 5 minutes, was 10). */
   hiddenBootAfterSec: 300,
+  /** Stripe's payment form open over the town holds both for this long at most: nothing typed in its frame is heard here, and a bank's app
+   * puts the page in the background (Dec 30). They count from the form's end, or from this. */
+  payHoldSec: 900,
   /** A device in the town tells the server where it is this often while it's visible (and at once on a change). */
   beatSec: 5,
   /** No beat for this long: the server counts the device as in the background since its last beat (a hidden phone sends none). */

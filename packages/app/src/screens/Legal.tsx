@@ -14,7 +14,7 @@ import { countryNames, exceptRegions } from "../handbook/content.ts";
 /** The contact address (core's SUPPORT_EMAIL, the ban screen's too). */
 export const CONTACT = SUPPORT_EMAIL;
 /** (The day TUTORIAL.live turns on, this becomes that day's date: the tutorials' sentence, below, shows from then. Until then only admins have their rows.) */
-export const UPDATED = "December 25, 2026";
+export const UPDATED = "December 30, 2026";
 
 /** How long a sale's record is kept after its account is deleted, in years from the sale (tax records; PAYMENTS.salesKeepYears, erased by the server since Dec 3). */
 export const SALES_KEEP_YEARS = PAYMENTS.salesKeepYears;
@@ -302,9 +302,14 @@ export function Privacy() {
       <h3>Cookies and storage on your device</h3>
       <p>
         We only store what the game needs to work. The one exception is hc_guest, a cookie that helps us count how many guests sign up, and we
-        don't set it in the EU, the EEA, the UK, Switzerland or France's overseas territories. There's nothing to accept, and none of it comes from other companies.
+        don't set it in the EU, the EEA, the UK, Switzerland or France's overseas territories. There's nothing to accept, and none of it comes from
+        other companies, except when you open the checkout for coins: Stripe's payment form then stores what it needs to take the payment and stop fraud.
       </p>
       <ul>
+        <li>
+          <strong>__stripe_mid</strong> and <strong>__stripe_sid</strong> are Stripe's, set only when you open the checkout, to spot fraud. They last a
+          year and 30 minutes.
+        </li>
         <li>
           <strong>hc_session</strong> keeps you signed in, for a year.
         </li>
@@ -358,8 +363,10 @@ export function Privacy() {
           <strong>Resend</strong> sends our emails, so it gets your email address and the message.
         </li>
         <li>
-          <strong>Stripe</strong> takes payments for coins on its own page{PAYMENTS.live ? "" : ", once purchases open"}. It gets your card details and what
-          else you enter there, and tells us whether the payment went through, the tax and your card's country.
+          <strong>Stripe</strong> takes payments for coins{PAYMENTS.live ? "" : ", once purchases open"}, in its own form over the game or on its own page. It gets your
+          card details and what else you enter there, and tells us whether the payment went through, the tax and your card's country. Once you open
+          the checkout, Stripe also looks at your device, your browser and how you use the page, to stop fraud, and
+          may use hCaptcha, a service that tells people from bots.
         </li>
       </ul>
       <p>

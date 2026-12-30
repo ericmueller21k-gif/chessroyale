@@ -5,7 +5,8 @@ import type { OursAtStripe, PaidSession, SendRefund } from "./purchases.ts";
  * Stripe, the money (payments PR 8, Dec 13; the design's section 1, docs/decisions/2026-11-17-payments-design.md; the flows that use it:
  * checkout.ts; docs/areas/payments.md). Hosted Checkout and no SDK: the Worker's few calls are form-encoded `fetch`es with the secret key
  * (`STRIPE_SECRET_KEY`, a Worker secret or a Secrets Store binding: api.ts withSecrets), and the webhook's signature is checked here with
- * WebCrypto. No Stripe script ever runs on our pages.
+ * WebCrypto. Since Dec 30 the page can also be Stripe's form in a window over the game (`embedded`), where the publishable key is set
+ * (`publishableKey`): only then, and only once a checkout opens, does a page load Stripe's script (the app's stripe-form.ts).
  *   - **Nothing sent to Stripe names the ledger** (the review's M1, Nov 26): no `client_reference_id`, no metadata on a session, an
  *     idempotency key made from the account and the app's request id only through a hash, and a refund's key `<session>:<kind>`. Our own
  *     purchase row maps a session to its buyer.
@@ -24,12 +25,24 @@ export const SIGNATURE_TOLERANCE_S = 300;
 export interface StripeEnv {
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
+  /** The publishable key (pk_test_… or pk_live_…), public by design: with it, the checkout is a window over the game. */
+  STRIPE_PUBLISHABLE_KEY?: string;
 }
 
 /** A test-mode key (sk_test_… or a restricted rk_test_…): no real money moves. */
 export const isTestKey = (key: unknown): boolean => typeof key === "string" && /^[sr]k_test_[A-Za-z0-9]+$/.test(key);
 /** Any Stripe secret key, test or live. */
 export const isStripeKey = (key: unknown): key is string => typeof key === "string" && /^[sr]k_(test|live)_[A-Za-z0-9]+$/.test(key);
+
+/**
+ * The publishable key the app may open Stripe's form with, or null: none set, not one, or a test key beside a live secret key (or the other
+ * way round), which Stripe would refuse at the first payment. Null: Stripe's own page, as before.
+ */
+export function publishableKey(env: StripeEnv): string | null {
+  const key = env.STRIPE_PUBLISHABLE_KEY;
+  if (!isStripeKey(env.STRIPE_SECRET_KEY) || typeof key !== "string" || !/^pk_(test|live)_[A-Za-z0-9_]+$/.test(key)) return null;
+  return key.startsWith("pk_test_") === isTestKey(env.STRIPE_SECRET_KEY) ? key : null;
+}
 
 /** A call Stripe refused or that never answered: its HTTP status (0: no answer), Stripe's error code and message. Never the key. */
 export class StripeError extends Error {
@@ -98,6 +111,8 @@ export const stripeOf = (env: StripeEnv, fetcher?: typeof fetch): Stripe | null 
 export interface CheckoutSession {
   id: string;
   url?: string | null;
+  /** What the app opens Stripe's form with (an embedded session's, which has no page): for its buyer only, never kept or logged. */
+  client_secret?: string | null;
   /** open | complete | expired */
   status: string | null;
   /** paid | unpaid | no_payment_required */
@@ -147,9 +162,11 @@ export const checkoutKey = async (userId: string, request: string, now: number):
  * `tax_behavior` exclusive) from the pack as the server sells it, cards and wallets only (`card` covers Apple Pay and Google Pay), Stripe
  * Tax only while the account has it on, expiring PAYMENTS.buyers.checkoutMinutes after `now` (Stripe's least is 30 minutes by its own
  * clock: we send 31 and count a checkout open as long), and back to the shop, `/shop?paid=<session>` (paid) or `/shop?paid=canceled`. No
- * `client_reference_id`, email or metadata: our row maps the session to its buyer.
+ * `client_reference_id`, email or metadata: our row maps the session to its buyer. `embedded`: Stripe's form in our window, which stays
+ * where it is once paid and goes to the same address only if a bank takes the buyer away (`embedded` is the name in STRIPE_VERSION;
+ * `embedded_page` since 2026-03-25).
  */
-export async function createCheckout(stripe: Stripe, pack: CoinPack, origin: string, now: number, idempotencyKey: string): Promise<CheckoutSession> {
+export async function createCheckout(stripe: Stripe, pack: CoinPack, origin: string, now: number, idempotencyKey: string, embedded = false): Promise<CheckoutSession> {
   const tax = await taxOn(stripe, now);
   return stripe.call<CheckoutSession>(
     "POST",
@@ -169,8 +186,9 @@ export async function createCheckout(stripe: Stripe, pack: CoinPack, origin: str
       ],
       payment_method_types: ["card"],
       submit_type: "pay",
-      success_url: `${origin}/shop?paid={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${origin}/shop?paid=canceled`,
+      ...(embedded
+        ? { ui_mode: "embedded", redirect_on_completion: "if_required", return_url: `${origin}/shop?paid={CHECKOUT_SESSION_ID}` }
+        : { success_url: `${origin}/shop?paid={CHECKOUT_SESSION_ID}`, cancel_url: `${origin}/shop?paid=canceled` }),
       expires_at: Math.floor(now / 1000) + PAYMENTS.buyers.checkoutMinutes * 60,
       ...(tax ? { automatic_tax: { enabled: true } } : {}),
     },

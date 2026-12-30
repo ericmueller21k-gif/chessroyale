@@ -226,7 +226,7 @@
     "fit": {
       "about": "A computer window that isn't a real size, fitted to one in a frame (Dec 30): only this spec's windows are, in the e2e's build.",
       "paths": ["packages/app/src/fit/**"],
-      "specs": ["e2e/fit.spec.ts"]
+      "specs": ["e2e/fit.spec.ts", "e2e/stripe-window.spec.ts"]
     },
     "The 1 v 1 tutorial (Dec 23)": {
       "paths": ["packages/app/src/tutorial/duel/**", "e2e/tutorial-walk.ts"],
@@ -1150,6 +1150,7 @@
         "packages/app/src/components/buy-odds.css",
         "packages/app/src/components/CoinReveal.tsx",
         "packages/app/src/payments.ts",
+        "packages/app/src/stripe-form.ts",
         "packages/app/src/screens/Crates.tsx",
         "packages/app/src/components/BoostCrate.tsx",
         "packages/app/src/components/BoostArt.tsx",
@@ -1175,7 +1176,7 @@
         "packages/app/src/claw/**",
         "packages/app/src/crate-open/**"
       ],
-      "specs": ["e2e/champion-tab.spec.ts", "e2e/crate-banner.spec.ts", "e2e/home-layout.spec.ts", "e2e/icon-editor.spec.ts", "e2e/profile.spec.ts", "e2e/votes.spec.ts", "e2e/shop.spec.ts", "e2e/welcome-crate.spec.ts", "e2e/claw.spec.ts", "e2e/xp-rewards.spec.ts"]
+      "specs": ["e2e/champion-tab.spec.ts", "e2e/crate-banner.spec.ts", "e2e/home-layout.spec.ts", "e2e/icon-editor.spec.ts", "e2e/profile.spec.ts", "e2e/stripe-window.spec.ts", "e2e/votes.spec.ts", "e2e/shop.spec.ts", "e2e/welcome-crate.spec.ts", "e2e/claw.spec.ts", "e2e/xp-rewards.spec.ts"]
     },
     "the tests' own random tags in chat lines and names (the specs that use them)": {
       "paths": ["e2e/plain-tag.ts"],
@@ -1313,8 +1314,8 @@
       "specs": ["e2e/testers.spec.ts"]
     },
     "Stripe (Dec 13, payments PR 8: the checkout, the webhook, the return check, refunds' money; the e2e keeps the stand-in checkout)": {
-      "paths": ["packages/server/src/stripe.ts", "packages/server/src/checkout.ts"],
-      "specs": ["e2e/profile.spec.ts", "e2e/fairplay.spec.ts"]
+      "paths": ["packages/server/src/stripe.ts", "packages/server/src/checkout.ts", "e2e/stripe-form.ts"],
+      "specs": ["e2e/profile.spec.ts", "e2e/stripe-window.spec.ts", "e2e/languages-coins.spec.ts", "e2e/fairplay.spec.ts"]
     },
     "the holiday dungeon's minions (Dec 18: bosses with no powers, their figures, lines and kits; a match draws one as it draws a boss)": {
       "paths": ["packages/app/src/dungeon/holiday/kits.ts", "packages/app/src/dungeon/holiday/lines.ts", "packages/app/src/dungeon/holiday/effects.ts", "packages/app/src/dungeon/holiday/minions/**"],

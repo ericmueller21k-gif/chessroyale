@@ -50,23 +50,32 @@ export function layerTakesPop(): boolean {
   return !!top;
 }
 
+/** The browser's list of the page's own steps (Chrome, Safari 26.2, Firefox 147), without those a frame in it added. TypeScript has no types for it yet. */
+type OwnSteps = { currentEntry: { key: string } | null; entries(): { key: string }[]; traverseTo(key: string): { committed: Promise<unknown>; finished: Promise<unknown> } };
+const ownSteps = () => (window as unknown as { navigation?: OwnSteps }).navigation;
+
 const ours = () => !!(history.state as Record<string, unknown> | null)?.[STEP];
 
 /**
  * A layer's or a pop-up's own step in the history: pushed as it shows (the address stays), the back gesture closes it, and closed any
  * other way (its Back, Escape, its screen moving on) its step goes too. Every page layer's, and home's Quests and Chat pop-ups'
  * (`BackStep`; Dec 3, docs/decisions/2026-12-03-history-steps.md). A front-door page's step is front-steps.ts's: it carries its page.
+ * `frames`: a window holding another site's frame (Stripe's form), which adds a step each time it goes to a new page (a bank's check).
+ * They stay in the history after the frame is gone, so closing goes straight to the step under the window, or each would take a Back that
+ * does nothing. A browser that can't goes back one step as ever: those Backs do nothing there, and none leaves the site (Dec 30).
  */
-export function useBackStep(onClose: () => void, isInner = false) {
+export function useBackStep(onClose: () => void, isInner = false, frames = false) {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   // (A layout effect, as every pop-up's: its step is there in the commit that shows it. LESSONS.md, Nov 11.)
   useLayoutEffect(() => {
     let onPage = false;
     let steps = 0;
+    let under: string | undefined;
     const mine: (typeof open)[number] = { close: () => closeRef.current(), inner: isInner };
     mine.take = () => {
       mine.take = undefined;
+      under = frames ? ownSteps()?.currentEntry?.key : undefined;
       onPage = !!(history.state as { front?: unknown } | null)?.front;
       history.pushState({ ...((history.state as object | null) ?? {}), [STEP]: true }, "", location.href);
       steps = history.length;
@@ -85,7 +94,11 @@ export function useBackStep(onClose: () => void, isInner = false) {
       // (Closed by its Back, Escape or its screen moving on: its step goes too.)
       if (ours()) {
         skip++;
-        history.back();
+        if (under && ownSteps()!.entries().some((e) => e.key === under)) {
+          // (Another step taken before it lands ends its promises with an error nobody needs.)
+          const to = ownSteps()!.traverseTo(under);
+          for (const p of [to.committed, to.finished]) p.catch(() => undefined);
+        } else history.back();
         return;
       }
       // (A game started from it, and wrote its own address over our step: the game moves to the step under it, or one Back would do

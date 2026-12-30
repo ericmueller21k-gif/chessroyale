@@ -6,7 +6,7 @@ import { applySession, handleStripeWebhook, returnCheck, salesFor, startCheckout
 import { chargeback, claimRefund, creditPurchase, orderNumber, refundCoins, retryRefunds, stuckRefunds, type SendRefund } from "../src/purchases.ts";
 import { PAY_LINES, undoOrder } from "../src/payments-admin.ts";
 import { answerBand, recordCheckout } from "./buying.ts";
-import { checkoutKey, disputeAsker, formBody, forgetTax, isTestKey, paidSession, readSession, refundSender, signPayload, stripeClient, stripeRefunds, verifySignature, type CheckoutSession } from "../src/stripe.ts";
+import { checkoutKey, disputeAsker, formBody, forgetTax, isTestKey, paidSession, publishableKey, readSession, refundSender, signPayload, stripeClient, stripeRefunds, verifySignature, type CheckoutSession } from "../src/stripe.ts";
 import { deleteAccount } from "../src/account-data.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -91,7 +91,8 @@ function fakeStripe(opts: { tax?: "active" | "pending" } = {}) {
       const session = {
         id,
         object: "checkout.session",
-        url: `https://checkout.stripe.com/c/pay/${id}#fidkdWxOYHwnPyd1blpxYHZxWjA0`,
+        // (An embedded one has a secret for the app's form, and no page.)
+        ...(params.get("ui_mode") === "embedded" ? { url: null, client_secret: `${id}_secret_Fake` } : { url: `https://checkout.stripe.com/c/pay/${id}#fidkdWxOYHwnPyd1blpxYHZxWjA0`, client_secret: null }),
         status: "open",
         payment_status: "unpaid",
         mode: "payment",
@@ -252,6 +253,45 @@ describe("the checkout: what goes to Stripe, and what doesn't", () => {
     const sent = JSON.stringify(stripe.seen.map((s) => [s.path, [...s.params], s.key]));
     for (const secret of [ref, ann.id, "ann@example.com"]) expect(sent).not.toContain(secret);
     expect(await sql.first("SELECT user_id, pack, cents, status FROM purchases")).toEqual({ user_id: ann.id, pack: "coins-520", cents: 499, status: "pending" });
+  });
+
+  it("for our window (Dec 30): the same session but embedded, no page to go to, back to the shop only after a bank's own page; its secret for the app; credited the same way", async () => {
+    const { sql } = await world();
+    const stripe = fakeStripe();
+    const s = stripeClient(KEY, stripe.fetcher);
+    const ann = await buyer(sql, "ann@example.com");
+    const buy = { pack: "coins-520", cents: 499, request: "req-ann-00001" };
+    const embedded = { ...ctx(), embedded: true };
+    const r = await startCheckout(sql, s, ann, buy, embedded);
+    const [id] = [...stripe.sessions.keys()];
+    expect(r).toEqual({ ok: true, secret: `${id}_secret_Fake`, session: id });
+    // The form didn't open, so the same Buy goes to Stripe's page within the same second: a session of its own, the first closed.
+    const page = await startCheckout(sql, s, ann, { ...buy, after: id }, ctx());
+    expect(page).toMatchObject({ ok: true, url: expect.stringMatching(/^https:\/\/checkout\.stripe\.com\//) });
+    const [a, b] = stripe.calls("POST", "/v1/checkout/sessions").map((c) => ({ ...Object.fromEntries(c.params) }));
+    const { ui_mode, redirect_on_completion, return_url, ...same } = a!;
+    expect({ ui_mode, redirect_on_completion, return_url }).toEqual({ ui_mode: "embedded", redirect_on_completion: "if_required", return_url: `${ORIGIN}/shop?paid={CHECKOUT_SESSION_ID}` });
+    const { success_url: _to, cancel_url: _back, ...hosted } = b!;
+    expect(same).toEqual(hosted);
+    expect(stripe.sessions.get(id!)!.status).toBe("expired");
+    // A second window while a first is open: the first is closed at Stripe, so only one can be paid; then paid, the coins are in once.
+    const next = await startCheckout(sql, s, ann, buy, { ...embedded, now: T0 + 1000 });
+    const ids = [...stripe.sessions.keys()];
+    expect(ids.map((x) => stripe.sessions.get(x)!.status)).toEqual(["expired", "expired", "open"]);
+    expect(next).toMatchObject({ ok: true, session: ids[2] });
+    stripe.pay(ids[2]!);
+    expect(await returnCheck(sql, s, ann.id, ids[2], T0 + 2000)).toEqual({ status: "paid", coins: 520, first: true });
+    expect(await returnCheck(sql, s, ann.id, ids[2], T0 + 3000)).toMatchObject({ status: "paid" });
+    expect(await coinsOf(sql, ann.id)).toBe(520);
+    // Nothing kept: the secret is the buyer's alone.
+    expect(JSON.stringify(await sql.first("SELECT * FROM purchases WHERE session_id = ?", ids[2]))).not.toContain("_secret_");
+  });
+
+  it("the publishable key (Dec 30): only one of the secret key's own kind, test with test and live with live", () => {
+    const pair = (STRIPE_SECRET_KEY: string | undefined, STRIPE_PUBLISHABLE_KEY: string | undefined) => publishableKey({ STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY });
+    expect(pair("sk_test_51A", "pk_test_51A")).toBe("pk_test_51A");
+    expect(pair("sk_live_51A", "pk_live_51A")).toBe("pk_live_51A");
+    for (const [secret, pk] of [["sk_test_51A", "pk_live_51A"], ["sk_live_51A", "pk_test_51A"], ["sk_live_51A", "sk_live_51A"], ["sk_test_51A", undefined], ["sk_test_51A", ""], [undefined, "pk_test_51A"]] as const) expect(pair(secret, pk)).toBeNull();
   });
 
   it("Stripe Tax only while the account has it on", async () => {
@@ -1313,6 +1353,15 @@ describe("test payments for admins only (Dec 13: a test key sells to ADMIN_EMAIL
     const made = await call("/api/buy/checkout", admin, pay);
     expect(made).toMatchObject({ status: 200, body: { url: expect.stringMatching(/^https:\/\/checkout\.stripe\.com\//) } });
     expect(await call("/api/buy/checkout", admin, { ...pay, cents: 99 })).toEqual({ status: 409, body: { message: BUY_LINES.priceChanged, reload: true } });
+    // The window over the game: only with the publishable key, and one of the wrong kind is none. Without it, Stripe's page as ever.
+    const form = { STRIPE_PUBLISHABLE_KEY: "pk_test_51FakeKeyForTests" };
+    expect((await call("/api/buy", admin, undefined, form)).body).toMatchObject({ stripeKey: "pk_test_51FakeKeyForTests" });
+    const window = { ...pay, request: "req-api-window", embedded: true };
+    expect((await call("/api/buy/checkout", admin, window, form)).body).toEqual({ secret: expect.stringMatching(/_secret_Fake$/), session: expect.stringMatching(/^cs_test_/) });
+    for (const [i, none] of [{}, { STRIPE_PUBLISHABLE_KEY: "pk_live_51RealKey" }].entries()) {
+      expect((await call("/api/buy", admin, undefined, none)).body).not.toHaveProperty("stripeKey");
+      expect((await call("/api/buy/checkout", admin, { ...window, request: `req-api-page${i}` }, none)).body).toHaveProperty("url");
+    }
     // A live key with PAYMENTS.live off sells to nobody, admins included; on, to everyone (a test key still to admins only).
     const real = { STRIPE_SECRET_KEY: "sk_live_51RealKey" };
     live(false);

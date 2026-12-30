@@ -53,9 +53,9 @@ describe("each pack's tap follows the server's answer", () => {
   });
 
   it("the birthday question answered: the server's new status, and how this server takes payment kept, so a first purchase goes to Stripe", () => {
-    const before = { ...buyAnswer(facts({ band: null, bandAt: null }), NOW), headsUp: false, checkout: "stripe" as const, testMode: false };
+    const before = { ...buyAnswer(facts({ band: null, bandAt: null }), NOW), headsUp: false, checkout: "stripe" as const, testMode: false, stripeKey: "pk_test_x" };
     const after = buyAnswer(facts({}), NOW);
-    expect(afterBand(before, after)).toEqual({ ...after, headsUp: false, checkout: "stripe", testMode: false });
+    expect(afterBand(before, after)).toEqual({ ...after, headsUp: false, checkout: "stripe", testMode: false, stripeKey: "pk_test_x" });
   });
 
   it("16-17: greyed per pack past the month's money left, the rest buyable", () => {

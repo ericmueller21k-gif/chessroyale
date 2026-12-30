@@ -120,10 +120,10 @@ async function paidWord(sql: Sql, stripe: Stripe, userId: string, id: unknown, n
 }
 
 /**
- * What the checkout answers: Stripe's page and its session, or why not (its HTTP status; `reload`: the price shown is no longer the price;
+ * What the checkout answers: Stripe's page, or what our window opens Stripe's form with (`secret`), and its session; or why not (its HTTP status; `reload`: the price shown is no longer the price;
  * `ended`: this Buy is over, as when an earlier checkout was paid, so the next press is a new one).
  */
-export type CheckoutStart = { ok: true; url: string; session: string } | { ok: false; status: number; message: string; reload?: true; ended?: true };
+export type CheckoutStart = { ok: true; url: string; session: string } | { ok: true; secret: string; session: string } | { ok: false; status: number; message: string; reload?: true; ended?: true };
 
 /**
  * A Buy (POST /api/buy/checkout {pack, cents, request}): Stripe's page for the pack, for this account. In order:
@@ -134,7 +134,7 @@ export type CheckoutStart = { ok: true; url: string; session: string } | { ok: f
  *      opens (`ended`). It comes before the rule, which that payment can change (the 16-17 month's cap).
  *   4. **Who may buy** (core's rule as buyStatus answers it, with the band question first): refused with its line, nothing made.
  *   5. Every pending checkout of the account's closed at Stripe; one paid meanwhile is credited, and the answer says so, as in 3.
- *   6. The session at Stripe, then recordCheckout (the rule again, in its statement). Refused: the new session expired at Stripe, and
+ *   6. The session at Stripe (`embedded`: for our window, else for Stripe's page), then recordCheckout (the rule again, in its statement). Refused: the new session expired at Stripe, and
  *      the line.
  */
 export async function startCheckout(
@@ -142,7 +142,7 @@ export async function startCheckout(
   stripe: Stripe,
   user: Pick<User, "id"> & WaysIn,
   body: { pack?: unknown; cents?: unknown; request?: unknown; after?: unknown },
-  c: { country: string | null; region: string | null; paused: boolean; onSale: boolean; origin: string; now: number },
+  c: { country: string | null; region: string | null; paused: boolean; onSale: boolean; origin: string; now: number; embedded?: boolean },
 ): Promise<CheckoutStart> {
   if (c.paused) return { ok: false, status: 409, message: BUY_LINES.paused };
   const pack = packOf(body.pack);
@@ -162,15 +162,17 @@ export async function startCheckout(
   // (Credited by the webhook since `after` was looked at, so no longer pending.)
   if (!word && body.after !== undefined) word = await paidWord(sql, stripe, user.id, body.after, c.now);
   if (word) return { ok: false, status: 409, message: word, ended: true };
-  const made = await createCheckout(stripe, pack, c.origin, c.now, await checkoutKey(user.id, request, c.now));
+  // (Its own key: the window's checkout given up for Stripe's page may be asked for within the same second, with other parameters.)
+  const made = await createCheckout(stripe, pack, c.origin, c.now, await checkoutKey(user.id, c.embedded ? `${request}:embedded` : request, c.now), c.embedded);
   const rec = await recordCheckout(sql, user, pack.id, made.id, c.now, c.country, c.paused, c.onSale, c.region);
-  if (!rec.ok || !made.url) {
+  const opens = c.embedded ? made.client_secret : made.url;
+  if (!rec.ok || !opens) {
     // (Refused (or Stripe gave no page): this session is closed, so it can never be paid.)
     await expireSession(stripe, made.id).catch(() => undefined);
     // (`ended`: pressed twice within a second, this page is the first press's, closed above, so the next press starts again.)
     return { ok: false, status: 409, message: rec.ok ? BUY_LINES.retry : rec.message, ...(!rec.ok && rec.message === BUY_LINES.ended ? { ended: true as const } : {}) };
   }
-  return { ok: true, url: made.url, session: made.id };
+  return { ok: true, ...(c.embedded ? { secret: opens } : { url: opens }), session: made.id };
 }
 
 /** What the return trip answers the coin screen: the coins added (and whether it was the first purchase), still confirming, or why not. */
