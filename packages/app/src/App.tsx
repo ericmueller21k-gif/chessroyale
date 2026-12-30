@@ -85,7 +85,7 @@ import { BotDuel, DuelQueue, NetDuel, duelStatus, forgetDuel, keptDuel, savedDue
 import { confirmLeaveSearch, keepInQueue, saveAwayLobby, savedAwayLobby, searchFoundAlert, searchSlots, setAwaySearch, type AwaySearch } from "./search.ts";
 import { chosenBotLevel } from "./components/BotLevelBox.tsx";
 import { clockShown } from "./clock-text.ts";
-import { measureSound, play } from "./sound.ts";
+import { isPageHidden, measureSound, play } from "./sound.ts";
 import { bossMusic, recluseMusic, themeKnown, type MusicBattle } from "./music.ts";
 import { birdieMusic } from "./birdie-music.ts";
 import { breadcrumbs, noteWhere } from "./problems.ts";
@@ -1117,7 +1117,7 @@ export function App() {
         cur?.dispose();
         return null;
       });
-    }
+    } else if (!back && isPageHidden()) searchFoundAlert();
     bossWaitRef.current = false;
     setDuelAway(false);
     const d = new NetDuel(code.toUpperCase(), false, back);

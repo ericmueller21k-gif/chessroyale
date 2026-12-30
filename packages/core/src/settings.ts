@@ -5168,6 +5168,10 @@ export const RANKED_1V1 = {
   joinSeconds: 10,
   /** Each player's first move must come within this long (White's from the start, Black's from White's), or the game is aborted: no rank change. */
   firstMoveSeconds: 20,
+  /** Your own clock's one low-time sound, as it passes this (Dec 30): `bulletSeconds` at Bullet's times, `seconds` at the longer ones. */
+  lowTime: { bulletSeconds: 10, seconds: 20 },
+  /** A drawn game's last position stays on the board this long, its reason in the status line, before the end page (Dec 30). */
+  drawHoldMs: 1_200,
   /** After a draw offer is declined (or lapses with a move), its maker offers again only after this many more moves of their own. */
   drawOfferEveryMoves: 3,
   /** A finished game's results stay up this long, then the game's object deletes everything it stored. */

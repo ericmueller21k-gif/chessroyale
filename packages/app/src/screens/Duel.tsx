@@ -19,6 +19,7 @@ import { Fit, useFitLines } from "../components/Fit.tsx";
 import { CountryFlag } from "../components/CountryFlag.tsx";
 import { COMPUTER_LAYOUT } from "../components/MatchMenu.tsx";
 import { BubbleIcon, ChatPanel, useMedia, type ChatPeople } from "../components/QuickChat.tsx";
+import { useDrawHold, useDuelCues } from "../duel-cues.ts";
 import { BoardFinisher } from "../components/BoardFinisher.tsx";
 import { DuelVote } from "../components/DuelVote.tsx";
 import { DuelRankButton, DuelRankPill } from "../components/DuelRankPill.tsx";
@@ -421,6 +422,7 @@ export function DuelFront({
   const live = first ? !first.end && !first.gone : queue!.state.kind === "searching";
   const now = useSession(src, live, session ? 100 : 500);
   useDuelChampions(first);
+  useDuelCues(session, first, now);
   // ("Keep waiting" is the queue's: it holds while you browse and come back. This redraws for it.)
   const [, redraw] = useState(0);
   // (PLAY's search was on this stage, with its puzzles or without: its versus moment keeps that frame, so the pawns stay put as the
@@ -595,8 +597,11 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arr
   const onPhone = useRef<boolean | null>(null);
   if (who) onPhone.current ??= !computer;
   const { held, done } = useHold(!!who && !!onPhone.current && !computer, session.chat);
-  const endPage = over && !!snap.end && !snap.town && !snap.bot && snap.end.result !== "aborted" && !held;
-  const cardOver = over && !!snap.end && !endPage && !held;
+  // (A drawn game: its last position stays a moment with the reason in the status line, then its end, Dec 30.)
+  const drawn = useDrawHold(snap);
+  const ended = over && !!snap.end && !held && !drawn;
+  const endPage = ended && !snap.town && !snap.bot && snap.end!.result !== "aborted";
+  const cardOver = ended && !endPage;
   const board = (
     <Board live fen={snap.fen} orientation={orientation} lastMove={snap.lastMove} interactive={myTurn && !snap.pending} marks={waitMarks} arrows={arrows} onMove={(m) => session.move(m)} premove={premove}>
       {/* A town bot's game: Maia's loading step over the board first (Boss alone's; its Leave goes back to the town). */}
@@ -648,9 +653,9 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arr
   );
   if (wide) {
     // (The vote's line in your strip is short; the zones on the board say the rest. The control through its result and the countdown.)
-    const chip = !over && (
+    const chip = (!over || !snap.end || drawn) && (
       <span data-tut="duel-status" class={`dv-status dv-chip${link.down ? " dv-link" : myTurn ? " mine" : ""}`} role="status">
-        {snap.phase === "vote" && !link.line ? t("duel.dragToVote") : (status ?? "")}
+        {snap.phase === "vote" && !link.line ? t("duel.dragToVote") : (drawn ?? status ?? "")}
       </span>
     );
     // One row under the chat: Offer a draw and Resign (greyed until they apply); a draw offer's Accept and Decline take the row. Once it's
@@ -719,7 +724,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arr
         {/* (Once it's over (an aborted game, a bot's or the town's) both stay, the line empty and Offer a draw greyed: the result is over the
             board, Dec 17.) */}
         <p data-tut="duel-status" class={`dv-status${link.down ? " dv-link" : myTurn ? " mine" : ""}`} role="status">
-          {held ? resultReason(snap.end!, you, theirName, snap.left, snap.outcome, !!snap.event) : (status ?? " ")}
+          {held ? resultReason(snap.end!, you, theirName, snap.left, snap.outcome, !!snap.event) : (drawn ?? status ?? " ")}
         </p>
         <div class="dv-draw-slot">
           {!over && snap.drawOffer === them ? (
