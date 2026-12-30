@@ -35,6 +35,7 @@ import { santaSound, type SantaSound } from "./dungeon/holiday/santa-sounds.ts";
 import { clawSound, type ClawSound } from "./claw/sounds.ts";
 import { ticketSound } from "./tickets-sounds.ts";
 import { menuSound, type MenuSound } from "./menu-sounds.ts";
+import { walrusSound, type WalrusSound } from "./characters/walrus-sounds.ts";
 import { CRATE_SOUNDS, crateSound } from "./crate-open/sounds.ts";
 import { godKingSound } from "./characters/god-king-sounds.ts";
 import type { MadeSound } from "./characters/god-king-made.ts";
@@ -529,7 +530,7 @@ const checked = new WeakSet<Float32Array>();
  * for good, and every sound after is silent while the context still says "running" (Timber's chitter at 48 kHz, Nov 3; Chrome:
  * "BiquadFilterNode: state is bad").
  */
-function buffer(data: Float32Array, at: number, rate = 1) {
+function buffer(data: Float32Array, at: number, rate = 1, level = 1) {
   if (!checked.has(data)) {
     for (let i = 0; i < data.length; i++) if (!Number.isFinite(data[i]!)) data[i] = 0;
     checked.add(data);
@@ -540,7 +541,13 @@ function buffer(data: Float32Array, at: number, rate = 1) {
   const src = c.createBufferSource();
   src.buffer = buf;
   src.playbackRate.value = rate;
-  src.connect(master!);
+  if (level === 1) src.connect(master!);
+  else {
+    const g = c.createGain();
+    g.gain.value = level;
+    src.connect(g);
+    g.connect(master!);
+  }
   src.start(at);
 }
 const autochess = (name: AutochessSound) => (t: number) => buffer(autochessSound(name, ctx!.sampleRate), t);
@@ -561,6 +568,7 @@ const tigerBoss = (name: TigerSound) => (t: number) => buffer(tigerSound(name, c
 const folioBoss = (name: FolioSound) => (t: number) => buffer(folioSound(name, ctx!.sampleRate), t);
 const timberBoss = (name: TimberSound) => (t: number) => buffer(timberSound(name, ctx!.sampleRate), t);
 const clawPlay = (name: ClawSound) => (t: number) => buffer(clawSound(name, ctx!.sampleRate), t);
+const smith = (name: WalrusSound, level = 1) => (t: number) => buffer(walrusSound(name, ctx!.sampleRate), t, 1, level);
 const menuPlay = (name: MenuSound) => (t: number) => buffer(menuSound(name, ctx!.sampleRate), t);
 const dashBoss = (name: DashSound) => (t: number) => buffer(dashSound(name, ctx!.sampleRate), t);
 const zebraBoss = (name: ZebraSound) => (t: number) => buffer(zebraSound(name, ctx!.sampleRate), t);
@@ -939,6 +947,10 @@ export type SoundName =
   | "menuOpen"
   | "menuClose"
   | "menuSelect"
+  // The town shop's blacksmith's hammer (Dec 30): on your item, his last strike on it, and his work at the forge (`smithTap`).
+  | "smithStrike"
+  | "smithLast"
+  | "smithTap"
   | "gavel"
   | "pop"
   | "popSoft"
@@ -1491,6 +1503,9 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
   menuOpen: menuPlay("open"),
   menuClose: menuPlay("close"),
   menuSelect: menuPlay("select"),
+  smithStrike: smith("strike"),
+  smithLast: smith("last"),
+  smithTap: smith("tap"),
   clawCoin: clawPlay("coin"),
   ticketBuy: (t) => buffer(ticketSound("buy", ctx!.sampleRate), t),
   ticketRiffle: (t) => buffer(ticketSound("riffle", ctx!.sampleRate), t),
@@ -2433,6 +2448,9 @@ const MAKE: Partial<Record<SoundName, readonly BossSound[]>> = {
   menuOpen: [["menu", "open"]],
   menuClose: [["menu", "close"]],
   menuSelect: [["menu", "select"]],
+  smithStrike: [["walrus", "strike"]],
+  smithLast: [["walrus", "last"]],
+  smithTap: [["walrus", "tap"]],
 };
 /** The sound worker (sound-worker.ts), started with the first warmSounds; null where there's none (or it failed). */
 let worker: Worker | null | undefined;
@@ -2516,9 +2534,12 @@ export function warmCrateSounds(tier?: string): void {
   warmMade([...(tier ? [`shake-${tier}`, `sting-${tier}`] : CRATE_SOUNDS).map((n): BossSound => ["crate", n]), ["godKing", "start"]]);
 }
 
-/** The forge's clang and its tier's sting (scoresheets/Forge.tsx), made ahead the same way as its flow opens. */
+/** The blacksmith at work in the town shop, as loud as he's near (`near`, 0 to 1: town/shops/ShopRoom.tsx). */
+export const smithTap = (near: number): void => void (near > 0 && play("smithTap", undefined, smith("tap", near)));
+
+/** The blacksmith's hammer and an etching's tier's sting (scoresheets/Forge.tsx), made ahead the same way as its flow opens. */
 export function warmForgeSounds(sting: string): void {
-  warmSounds(["strangerClang"]);
+  warmSounds(["smithStrike", "smithLast"]);
   warmMade([["crate", sting]]);
 }
 

@@ -8,7 +8,7 @@ import { CutRewardCard } from "../components/RewardBox.tsx";
 import { useCutReward } from "../cut-reward.ts";
 import { CROWD_PARTY_MAX, BOSS_TIERS, type SoloBot, FRONT_DOOR, adminPlayable, bossDef, bossIdFromLink, bossThreat, canPick, dungeonOnly, menuBosses, unlockBosses, CROWD_SETTINGS, DEFAULT_SETTINGS as S, MATCHMAKING, MATCHMAKING_TYPES, PRIOR_RATING, RAID_SETTINGS, SQUADS, TUTORIAL, type BossDifficultyId, type MatchmakingType, type ModeChoiceId, type Pausable, type RankMode } from "@chessroyale/core";
 import { useAccount } from "./Profile.tsx";
-import { warmLocker } from "./Crates.tsx";
+import { ForgeCrateOpening, warmLocker } from "./Crates.tsx";
 import { bossAloneElo, chosenDifficulty, rememberDifficulty } from "../boss-difficulty.ts";
 import { powersLine } from "../power-words.ts";
 import { BossDifficulty } from "../components/BossDifficulty.tsx";
@@ -63,6 +63,7 @@ import { markPopSeen, popDue, unseenEvent, useEvents } from "../events.ts";
 import { TOWN_PICTURE, TOWN_SCENE, TOWN_SKY, TOWN_SNOW } from "../home-art/town.ts";
 import { setSearchOnHome, type AwaySearch } from "../search.ts";
 import { fetchTownAhead } from "../town/baked-files.ts";
+import { goToRoom } from "../town/spot.ts";
 import { clockShown } from "../clock-text.ts";
 import { hasFinishedGame, popupFree, popupVisitFree, startHomeVisit, takePopup } from "../first-games.ts";
 import { JoinCode } from "../components/JoinCode.tsx";
@@ -972,7 +973,9 @@ export function HomeScreen({
   const taking = useTakeIn(TUTORIAL.parts[0], !touring);
   // (Nor under "Confirm your email" or the password's card, over home after a sign-up or a sign-in: one at a time, Dec 24.)
   const { confirming, passwording } = useAccount();
-  const carded = !!confirming || !!passwording;
+  // (The Item Forger's crate, opened right here, Dec 30: the item first, then the blacksmith's window in the town shop.)
+  const [forgeCrate, setForgeCrate] = useState(false);
+  const carded = !!confirming || !!passwording || forgeCrate;
   const tourUp = !!useTutorialOpen() || touring || taking || carded;
   // (Never opening by itself over the queue or another notice: it waits for the next home visit. Review of #575, m3. Nor over the
   // walkthrough: it opens, if still due, once that closes.)
@@ -989,6 +992,10 @@ export function HomeScreen({
   }, [quests.close]);
   const forgerUp =
     profile?.locker?.scoresheets?.crate?.notice === true && !tourUp && !inHand && !queueing && !quests.open && quests.settled && !otherNoticeUp() && (questsClosed || popupFree("forger"));
+  const toSmith = () => {
+    goToRoom("shop", "aside");
+    onChessTown();
+  };
   useLayoutEffect(() => {
     if (forgerUp && !questsClosed) takePopup("forger");
   }, [forgerUp]);
@@ -1119,7 +1126,8 @@ export function HomeScreen({
       {/* (The Welcome Crate earned, Nov 6: its one-time notice; WelcomeNotice.tsx.) */}
       <WelcomeNotice held={tourUp || inHand} onShop={onShop} />
       {/* (The Item Forger done, Dec 17: its one-time pop-up; scoresheets/ItemForger.tsx.) */}
-      {forgerUp && <ItemForgerDone onGo={onChessTown} />}
+      {forgerUp && <ItemForgerDone onOpen={() => setForgeCrate(true)} onGo={toSmith} />}
+      {forgeCrate && <ForgeCrateOpening onClose={() => setForgeCrate(false)} toSmith={toSmith} />}
       {cut.reward && <CutRewardCard reward={cut.reward} onClose={cut.close} />}
       {/* (Each with its own step in the history, as a page layer's: the phone's back gesture closes it, Dec 3.) */}
       {chatSheet && !computer && (

@@ -1271,7 +1271,7 @@ function WelcomeChestRow({ onOpen }: { onOpen: () => void }) {
  * crate opening's layer as its reveal card, with "Not tradeable" and where it's from. Wear, or Done; no Open another (there's only one).
  * A refusal says the server's line with OK.
  */
-export function ForgeCrateOpening({ onClose, scene }: { onClose: () => void; /** A scene's (scenes.ts `forge-crate-reveal`): its copy, with no server. */ scene?: ForgeCrateOpened }) {
+export function ForgeCrateOpening({ onClose, toSmith, scene }: { onClose: () => void; /** Its third button (Dec 30): on to the blacksmith with the item. */ toSmith?: () => void; /** A scene's (scenes.ts `forge-crate-reveal`): its copy, with no server. */ scene?: ForgeCrateOpened }) {
   const [got, setGot] = useState<ForgeCrateOpened | null>(scene ?? null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -1303,7 +1303,7 @@ export function ForgeCrateOpening({ onClose, scene }: { onClose: () => void; /**
       </div>
       <div class="cox-room" data-testid="forge-crate-open">
         <div class="cox-stages">
-          {got && <Reveal item={got.item} etching={got.etching} again={false} forge onAgain={onClose} onClose={onClose} />}
+          {got && <Reveal item={got.item} etching={got.etching} again={false} forge toSmith={toSmith} onAgain={onClose} onClose={onClose} />}
           {error && (
             <div class="reveal-actions">
               {error === t("crates.reload") ? (
@@ -1849,7 +1849,7 @@ function revealClass(item: ItemInstance) {
 /**
  * The reveal card already opened and not seen (you left during the spin, Oct 8): the card alone, at once, with the game's reveal sound.
  */
-export function Reveal({ item, etching, again = true, quiet = false, forge = false, free = false, noTrade = false, only, pair, onAgain, onClose, onWear }: { pair?: Pair; item: ItemInstance; etching?: OpenedEtching; again?: boolean; quiet?: boolean; forge?: boolean; free?: boolean; noTrade?: boolean; only?: string; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
+export function Reveal({ item, etching, again = true, quiet = false, forge = false, toSmith, free = false, noTrade = false, only, pair, onAgain, onClose, onWear }: { pair?: Pair; item: ItemInstance; etching?: OpenedEtching; again?: boolean; quiet?: boolean; forge?: boolean; toSmith?: () => void; free?: boolean; noTrade?: boolean; only?: string; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
   const d = itemDef(item.def)!;
   const cls = revealClass(item);
   useEffect(() => {
@@ -1861,7 +1861,7 @@ export function Reveal({ item, etching, again = true, quiet = false, forge = fal
       <span class="reveal-art">
         <ItemArt def={item.def} finish={item} live />
       </span>
-      <RevealDetails item={item} etching={etching} again={again} quiet={quiet} forge={forge} free={free} noTrade={noTrade} only={only} pair={pair} onAgain={onAgain} onClose={onClose} onWear={onWear} />
+      <RevealDetails item={item} etching={etching} again={again} quiet={quiet} forge={forge} toSmith={toSmith} free={free} noTrade={noTrade} only={only} pair={pair} onAgain={onAgain} onClose={onClose} onWear={onWear} />
     </div>
   );
 }
@@ -1872,7 +1872,7 @@ export function Reveal({ item, etching, again = true, quiet = false, forge = fal
  * `noTrade`: its crate's items never trade (core neverTrades), so "Not tradeable" shows, as on a HunChess ride or the Forge Crate's copy.
  * `only`: one button in place of the three, with these words (the Welcome Chest's "Next": its items are put on in the walk after it).
  */
-function RevealDetails({ item, etching, again, quiet, forge = false, free = false, noTrade = false, only, pair, onAgain, onClose, onWear }: { pair?: Pair; item: ItemInstance; etching?: OpenedEtching; again: boolean; quiet: boolean; forge?: boolean; free?: boolean; noTrade?: boolean; only?: string; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
+function RevealDetails({ item, etching, again, quiet, forge = false, toSmith, free = false, noTrade = false, only, pair, onAgain, onClose, onWear }: { pair?: Pair; item: ItemInstance; etching?: OpenedEtching; again: boolean; quiet: boolean; forge?: boolean; toSmith?: () => void; free?: boolean; noTrade?: boolean; only?: string; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
   const d = itemDef(item.def)!;
   const hc = isHunchess(item.def);
   const shiny = !hc && isShiny(item.blemish);
@@ -1937,6 +1937,11 @@ function RevealDetails({ item, etching, again, quiet, forge = false, free = fals
             {!forge && !free && (
               <button type="button" class="ff-button small" disabled={!again} onClick={unlessQuiet(onAgain)}>
                 {t("crates.another")}
+              </button>
+            )}
+            {toSmith && (
+              <button type="button" class="ff-button small" onClick={unlessQuiet(toSmith)}>
+                {t("crates.toSmith")}
               </button>
             )}
             <button type="button" class="ff-button small" onClick={unlessQuiet(onClose)}>

@@ -426,6 +426,8 @@ export function TownScreen({
   };
   const [shopOut, setShopOut] = useState(false);
   const shopCtl = useRef<ShopCtl | null>(null);
+  /** The keeper a "take me there" walks you up to once you're in (spot.ts `goToRoom`). */
+  const callNext = useRef<"talk" | "aside" | null>(null);
   const fade = useRef<HTMLDivElement>(null);
   /** Going in or out: taps wait, and another way in or out isn't started. */
   const doorBusy = useRef(false);
@@ -1136,6 +1138,9 @@ export function TownScreen({
       if (outNext.current) void goOut();
       // (A way through to the room you've just come into is that same way, tapped twice: you stay.)
       else if (through && through !== (insideNow.current?.room.def.part ?? "front")) void goThrough(through);
+      // ("Go there" to a keeper, Dec 30: you walk up to him and his window opens.)
+      else if (at?.room.def.home === "shop" && callNext.current) shopCtl.current?.callOn?.(callNext.current);
+      callNext.current = null;
     }, SHOP_FEEL.fadeMs);
   };
   /** "Go out" (or the back button inside): the room fades to black, and the town zooms back out from the door. */
@@ -1330,7 +1335,9 @@ export function TownScreen({
     // town opens you (a table's seat, where you stood for a challenge, a deploy's reload). You stand at its door for when you go out.
     // (Or a "take me there", Dec 17: the Item Forger's "Go there", to the town shop. The town opens on the street and you walk in at the
     // shop's door once it's drawn, as its card's "Go in" does: a kept spot doesn't open meanwhile.)
-    const goShop = !(tower || seat || stand || back) && takeGoTo() === "shop";
+    const going = tower || seat || stand || back ? null : takeGoTo();
+    const goShop = going?.home === "shop";
+    if (goShop) callNext.current = going.keeper ?? null;
     // (`?clerkend=22`, admins testing, Dec 20: the town opens in the tower's lobby, the clerk summing up a climb that ended on floor 22.)
     const clerkEnd = testSwitchesAllowed() ? Number(testParams().get("clerkend") ?? NaN) : NaN;
     if (!tower && clerkEnd > 0) clerkS.current = { lines: clerkClimbLines({ floor: clerkEnd, newBest: false, top: false }), t0: null };

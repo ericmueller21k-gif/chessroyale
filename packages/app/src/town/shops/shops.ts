@@ -10,6 +10,7 @@
  */
 import { BOSS_CRATE_PRICE, BOSS_CRATE_POOL, BOSS_ROSTER, ROOM_BOSS_MUSIC, ROOM_OWN_MUSIC, adminPlayable, bossCrateOf, itemDef, tierInfo, type BossCrateDef } from "@chessroyale/core";
 import { account, buyBossCrateOnServer, tokenCount } from "../../account.ts";
+import { smithTap } from "../../sound.ts";
 import { chunk } from "../../stale.ts";
 import { t, type Key } from "../../i18n/index.ts";
 import type { HomeId } from "../world.ts";
@@ -121,7 +122,7 @@ export interface ShopDef {
    * his squares (`keeper`), the pieces whose squares mean him when tapped (`talk`), where you talk to him (`talkAt`), and what he says
    * to Talk, one at random each time, in a bubble over him (his shop's own card comes later).
    */
-  aside?: { readonly called: Key; readonly at: readonly [number, number]; readonly keeper: readonly Sq[]; readonly talk: readonly string[]; readonly talkAt: readonly Sq[]; readonly says: readonly string[] };
+  aside?: { readonly called: Key; readonly at: readonly [number, number]; readonly keeper: readonly Sq[]; readonly talk: readonly string[]; readonly talkAt: readonly Sq[]; readonly says: readonly string[]; /** His idle's cues heard (Dec 30, the blacksmith's hammer), by how many squares away you are. */ readonly work?: (away: number) => void };
   /** What the crate can give (its items' ids in core's ITEM_DEFS): the boss's ride first, always. */
   prizes: readonly string[];
   /**
@@ -420,14 +421,16 @@ export const TOWN_SHOP: ShopDef = {
   tall: 46,
   keeper: [{ c: 4, r: 2 }, { c: 5, r: 2 }],
   talkAt: [{ c: 3, r: 4 }, { c: 4, r: 4 }, { c: 5, r: 4 }, { c: 6, r: 4 }],
-  // (Dec 17: the blacksmith walrus at his forge in the back right corner; his card is the Forge's window, scoresheets/Forge.tsx. His
+  // (Dec 17: the blacksmith walrus at his forge in the back right corner; his card is his window, scoresheets/Forge.tsx. His
   // lines are in character.)
   aside: {
     called: "town.forge",
     at: [7.35, 2.55],
     keeper: [{ c: 7, r: 2 }, { c: 8, r: 2 }],
     talk: ["forge"],
-    talkAt: [{ c: 7, r: 3 }, { c: 8, r: 3 }],
+    // (A tap stops you a square short of him, Dec 30: right under him, your pawn hid him while his window was open.)
+    talkAt: [{ c: 7, r: 4 }, { c: 8, r: 4 }, { c: 7, r: 3 }, { c: 8, r: 3 }],
+    work: (away) => smithTap(1 - away / 7),
     says: ["Bring me something good and I'll put my mark on it.", "The fire's hot. What are we etching today?", "Every etching keeps count, and it never forgets."],
   },
   prizes: [],

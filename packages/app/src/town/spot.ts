@@ -67,14 +67,18 @@ export function keepSpot(key: string, home: string | null, now = Date.now(), sto
 /**
  * A one-time "take me there" (Dec 17, scoresheets part 4: the Item Forger's "Go there"): the next town load opens on the street and walks
  * you in at that building's door once it's drawn (Town.tsx; only "shop", the town shop, so far: its card's "Go in"). Held in memory for this
- * page only, and taken by the first town load after it.
+ * page only, and taken by the first town load after it. `keeper` (Dec 30): whose window opens once you're in: you walk up to him.
  */
-let goTo: string | null = null;
-export function goToRoom(home: string): void {
-  goTo = home;
+export interface GoTo {
+  home: string;
+  keeper?: "talk" | "aside";
+}
+let goTo: GoTo | null = null;
+export function goToRoom(home: string, keeper?: GoTo["keeper"]): void {
+  goTo = { home, keeper };
 }
 /** The "take me there" asked for, once (then it's gone). */
-export function takeGoTo(): string | null {
+export function takeGoTo(): GoTo | null {
   const g = goTo;
   goTo = null;
   return g;

@@ -41,6 +41,11 @@
   width: 1.4em;
   height: 1.4em;
 }
+/* (In a row every mark takes the widest one's room, a piece × a piece, so the names start under each other; Dec 30.) */
+.ss-row > .ss-mark {
+  justify-content: center;
+  width: 43px;
+}
 .ss-mark.ss-many img + img {
   margin-left: -0.75em;
 }

@@ -505,8 +505,8 @@ describe("friend trades (Dec 16): the Handbook's Trades and the terms' lines, on
   });
 });
 
-describe("Scoresheets and the Forge (Dec 17): shown once TRACKERS.enabled is on; its numbers come from the settings", () => {
-  it("says the forge's price, the tiers' odds, which items can be forged, the slots and a crate's chance", () => {
+describe("Etchings (Dec 17; the word since Dec 30): shown once TRACKERS.enabled is on; its numbers come from the settings", () => {
+  it("says the blacksmith's price, the tiers' odds, which items can be etched, the slots and a crate's chance", () => {
     const body = plainText(parse(scoresheets().body));
     expect(body).toContain(`${TRACKERS.forgePrice} coins`);
     expect(body).toContain(`Silver ${TRACKERS.tierOdds.silver}%`);

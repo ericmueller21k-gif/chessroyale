@@ -65,16 +65,16 @@ const SINGLES: readonly EtchingDef[] = [
   { id: "bishops", name: "Bishops taken", tier: "silver", stat: { kind: "taken", piece: "bishop" } },
   { id: "rooks", name: "Rooks taken", tier: "silver", stat: { kind: "taken", piece: "rook" } },
   { id: "wins", name: "Wins", tier: "silver", stat: { kind: "wins" } },
-  { id: "by-pawn", name: "Pawn captures", tier: "silver", stat: { kind: "by", piece: "pawn" } },
+  { id: "by-pawn", name: "Captures with a pawn", tier: "silver", stat: { kind: "by", piece: "pawn" } },
   { id: "queens", name: "Queens taken", tier: "gold", stat: { kind: "taken", piece: "queen" } },
   { id: "pieces", name: "Pieces taken", tier: "gold", stat: { kind: "taken", piece: "any" } },
-  { id: "by-knight", name: "Knight captures", tier: "gold", stat: { kind: "by", piece: "knight" } },
-  { id: "by-bishop", name: "Bishop captures", tier: "gold", stat: { kind: "by", piece: "bishop" } },
-  { id: "by-rook", name: "Rook captures", tier: "gold", stat: { kind: "by", piece: "rook" } },
+  { id: "by-knight", name: "Captures with a knight", tier: "gold", stat: { kind: "by", piece: "knight" } },
+  { id: "by-bishop", name: "Captures with a bishop", tier: "gold", stat: { kind: "by", piece: "bishop" } },
+  { id: "by-rook", name: "Captures with a rook", tier: "gold", stat: { kind: "by", piece: "rook" } },
   { id: "mates", name: "Checkmates", tier: "gold", stat: { kind: "mates" } },
   { id: "promotions", name: "Promotions", tier: "gold", stat: { kind: "promotions" } },
-  { id: "by-queen", name: "Queen captures", tier: "platinum", stat: { kind: "by", piece: "queen" } },
-  { id: "by-king", name: "King captures", tier: "platinum", stat: { kind: "by", piece: "king" } },
+  { id: "by-queen", name: "Captures with a queen", tier: "platinum", stat: { kind: "by", piece: "queen" } },
+  { id: "by-king", name: "Captures with the king", tier: "platinum", stat: { kind: "by", piece: "king" } },
   { id: "en-passant", name: "En passant", tier: "platinum", stat: { kind: "enPassant" } },
   { id: "underpromotions", name: "Underpromotions", tier: "platinum", stat: { kind: "underpromotions" } },
   { id: "bosses", name: "Bosses beaten", tier: "platinum", stat: { kind: "bosses" } },
@@ -553,22 +553,22 @@ export function etchPops(worn: readonly WornEtching[], move: EtchMove, after: Ga
 
 /** Every line a player reads about forges and etchings from the server (docs/rules/writing.md). The screens' own come with them. */
 export const FORGE_LINES = {
-  off: "The forge isn't open yet.",
-  noForgeable: "You need a Legendary, Mythic, rider or top-spin item to forge.",
-  noCrateBuying: "Forges can't be bought with coins in your country.",
-  noForge: "You don't have that forge any more.",
+  off: "The blacksmith isn't open yet.",
+  noForgeable: "You need a Legendary, Mythic, rider or top-spin item to etch.",
+  noCrateBuying: "Etchings can't be bought with coins in your country.",
+  noForge: "You don't have that etching any more.",
   notYours: "That item isn't in your locker any more.",
   pick: "This item is full. Pick an etching to replace.",
   changed: "This item changed. Check it again.",
   block: {
-    admin: "Admin copies can't be forged.",
-    resident: "This item can't be forged.",
-    welcome: "Welcome and tutorial items can't be forged.",
-    cup: "The Weekly Cup's prize can't be forged.",
-    board: "Boards can't be forged.",
-    tier: "Only Legendary and Mythic items, riders and top-spin items can be forged.",
+    admin: "Admin copies can't be etched.",
+    resident: "This item can't be etched.",
+    welcome: "Welcome and tutorial items can't be etched.",
+    cup: "The Weekly Cup's prize can't be etched.",
+    board: "Boards can't be etched.",
+    tier: "Only Legendary and Mythic items, riders and top-spin items can be etched.",
   } satisfies Record<ForgeBlock, string>,
 } as const;
 
-/** A tier's forge as the inventory names it ("Gold Forge"). */
-export const forgeName = (tier: EtchTier): string => `${ETCH_TIER_NAMES[tier]} Forge`;
+/** A tier's forge as players read it ("Gold etching"; the word "forge" is the code's alone, Dec 30). */
+export const forgeName = (tier: EtchTier): string => `${ETCH_TIER_NAMES[tier]} etching`;

@@ -3,7 +3,7 @@
  * the item card's plate (3/3 and 4/3) and the end page's popup, drawn by the real components with made-up copies, etchings and forges.
  * Nothing here talks to the server.
  */
-import { FORGE_LINES, HUNCHESS_FINISH, QUESTS, crateDef, type EtchTier, type ItemInstance, type QuestView, type StreakView } from "@chessroyale/core";
+import { HUNCHESS_FINISH, QUESTS, crateDef, type EtchTier, type ItemInstance, type QuestView, type StreakView } from "@chessroyale/core";
 import type { EtchingView, ForgeView } from "../account.ts";
 import { FreeCrate } from "../tutorial/crate/FreeCrate.tsx";
 import { CrateOpening, ForgeCrateOpening, ItemPreview } from "../screens/Crates.tsx";
@@ -11,6 +11,7 @@ import { QuestsOverlay } from "../components/QuestsOverlay.tsx";
 import { ItemForgerDone } from "./ItemForger.tsx";
 import { ForgeFlow, ForgeWindow, type FlowStep, type ForgeCopy } from "./Forge.tsx";
 import type { SheetMoved } from "./EndScoresheets.tsx";
+import { t } from "../i18n/index.ts";
 import "../town/town.css";
 
 const noop = () => undefined;
@@ -54,19 +55,22 @@ const MADE: Record<EtchTier, EtchingView> = {
 export function ForgeWindowScene({ greyed = false }: { greyed?: boolean }) {
   return (
     <div class="fg-scene-room">
-      <div class="town-card town-mid fg-scene-card" role="dialog" aria-label="Forge">
-        <h2>Forge</h2>
-        <ForgeWindow scene={greyed ? { coins: 1240, forges: [], why: FORGE_LINES.noForgeable } : { coins: 1240, forges: [forge("gold")], why: null }} />
+      <div class="town-card town-mid fg-scene-card" role="dialog" aria-label={t("town.forge")}>
+        <h2>{t("town.forge")}</h2>
+        <ForgeWindow scene={greyed ? { coins: 1240, forges: [], why: t("scoresheets.noForgeable") } : { coins: 1240, forges: [forge("gold")], why: null }} />
       </div>
     </div>
   );
 }
 
-/** The forge's flow held at a step (and, for the sword and the anvil, a time): `tier`'s forge, onto `item` (the crown when none). */
-export function ForgeFlowScene({ step, tier = "gold", item, at }: { step: FlowStep; tier?: EtchTier; item?: string; at?: number }) {
+/**
+ * The flow held at a step (and, for the hammering, a time; none: it plays over and over): `tier`'s, onto `item` (the crown when none).
+ * `fresh`: just bought. `none`: nothing of yours can be etched, the Forge Crate still shut.
+ */
+export function ForgeFlowScene({ step, tier = "gold", item, at, fresh = false, none = false }: { step: FlowStep; tier?: EtchTier; item?: string; at?: number; fresh?: boolean; none?: boolean }) {
   return (
     <div class="fg-scene-room">
-      <ForgeFlow forge={forge(tier)} fresh={step === "sword"} onClose={noop} still={{ step, copies: COPIES, item: item ?? (step === "pick" ? "f4" : "f1"), made: MADE[tier], ...(at !== undefined ? { at } : {}) }} />
+      <ForgeFlow forge={forge(tier)} fresh={fresh} onClose={noop} still={{ step, copies: none ? [] : COPIES, crate: none, item: item ?? (step === "pick" ? "f4" : "f1"), made: MADE[tier], ...(at !== undefined ? { at } : {}) }} />
     </div>
   );
 }
@@ -103,11 +107,11 @@ export function ForgerQuestScene({ plain = false }: { plain?: boolean }) {
 }
 /** Scene `forger-done`: the Item Forger's "Quest complete!" pop-up. */
 export function ForgerDoneScene() {
-  return <ItemForgerDone onGo={noop} />;
+  return <ItemForgerDone onOpen={noop} onGo={noop} shut />;
 }
 /** Scene `forge-crate-reveal`: the Forge Crate opened, its Pirate Hat straight on the reveal card, not tradeable. */
 export function ForgeCrateRevealScene() {
-  return <ForgeCrateOpening onClose={noop} scene={{ item: copy("fc1", "pirate-hat", "red", 41, 8) }} />;
+  return <ForgeCrateOpening onClose={noop} toSmith={noop} scene={{ item: copy("fc1", "pirate-hat", "red", 41, 8) }} />;
 }
 
 /** An item as an opening answers it, for a scene. */

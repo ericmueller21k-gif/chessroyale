@@ -83,8 +83,8 @@
   "crates.bonusItemAt": "Bonus item · {chance}",
   "crates.welcomeAbout": "Welcome Crate 1 is yours on your first visit, and Welcome Crate 2 for finishing {n} games in any mode or against any boss. The second never gives the same ride as the first.",
   "crates.rides": "Possible rides",
-  "crates.forgeLine": "From your Forge Crate. You can forge it at the blacksmith.",
-  "crates.forgeBlurb": "One Legendary or Mythic item you can forge",
+  "crates.forgeLine": "From your Forge Crate. The blacksmith in the town shop can etch it.",
+  "crates.forgeBlurb": "One Legendary or Mythic item you can etch",
   "crates.haveOne": "You have 1 · No key needed",
   "crates.chestBlurb": "Your prize for finishing every tutorial",
   "crates.chestSure": "One of your items is always Legendary or Mythic.",
@@ -152,5 +152,6 @@
   "crates.kingEffect": "God King effect",
   "crates.on": "On",
   "crates.moreKingEffects": "More God King effects in the {shop}",
-  "crates.shopLink": "Shop ›"
+  "crates.shopLink": "Shop ›",
+  "crates.toSmith": "▶ To the blacksmith"
 }
