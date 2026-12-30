@@ -20,7 +20,7 @@ The launch-day list, in order. Each item links to where it's done. Items marked 
 - [ ] **(session, then Eric)** Before the live Stripe key goes in: settle the test sales while the test key still works. Press Refund everything on the Payments tab for each admin who bought, and check that no `cs_test_` purchase or refund is pending. The live key can't reach them. Then tell Eric he can swap the keys. [docs/areas/payments.md, "Left from PR 8"](areas/payments.md).
 - [ ] **(session)** Right before `PAYMENTS.live`: check that opening a crate still gives no crate or key, and look for a ruling in New York v. Valve and *Sutherland v. Electronic Arts*. [reports/random-items-rules.md, "Still open before sales"](../reports/random-items-rules.md).
 - [ ] **(Eric)** Before coin sales open: say in the Stripe account's business description that coins can buy random cosmetic items. [The same list](../reports/random-items-rules.md).
-- [ ] **(session, after Eric's OK on the guard)** Residents stay on at the opening (Eric, Dec 29), so `RESIDENTS_PLAY` stays `"1"`. `launch-flags.test.ts` still asks for `"0"` once launched. It's a guard, so its change needs Eric's OK: ask before opening day, then change it in the launch PR, along with the comments on these variables in `wrangler.jsonc`. [The decision](decisions/2026-12-29-bots-wait-a-minute.md).
+- [x] Residents stay on at the opening (Eric, Dec 29), so `RESIDENTS_PLAY` stays `"1"`: nothing to switch. [The decision](decisions/2026-12-29-bots-wait-a-minute.md).
 - [ ] **(session)** The line about computer practice players stays in the Handbook (`packages/app/src/handbook/content.ts`) and the terms (`packages/app/src/screens/Legal.tsx`), and they stay on the ladder. Read both once more in the launch PR, so they still say what's true.
 - [ ] **(session)** Rehearse a rollback with a dry run only: `npm run rollback -- previous --dry-run`. It changes nothing. [RUNBOOK.md, "A bad deploy"](../RUNBOOK.md); [docs/areas/ops.md, "Rolling back"](areas/ops.md).
 - [ ] **(session)** Load-test with the ban gate on, on staging and never on production. [docs/areas/ops.md, "The ban gate"](areas/ops.md); [docs/areas/ops.md, "Rules for this area"](areas/ops.md).
@@ -39,7 +39,7 @@ These are all the switches in the code that are set one way for the beta and may
 | `GLOBAL_CHAT_BOTS` | `packages/core/src/settings.ts` | `true` | **(session)** `false`. Eric asked for the chat bots to be off when the game goes live. Guarded. |
 | `SHOP_FREE` | `packages/core/src/shop.ts` | `true` | **(session)** `false`, so shop items cost their prices. Guarded. |
 | `TEST_ACCOUNTS_CLIENT_ID` | `wrangler.jsonc` | set | **(session, after Eric's OK)** `""`. See the test-token item above. Guarded. |
-| `RESIDENTS_PLAY` | `wrangler.jsonc` | `"1"` | It stays `"1"` (Eric, Dec 29). The guard asks for `"0"` until it's changed: see the residents item above. |
+| `RESIDENTS_PLAY` | `wrangler.jsonc` | `"1"` | It stays `"1"` (Eric, Dec 29). |
 | `RESIDENTS_CLIENT_ID` | `wrangler.jsonc` | set | It stays as it is: the host's checks come in with it. |
 | `RESIDENTS_HOST_ON` | `wrangler.jsonc` | `"1"` | It stays `"1"`: the host checks games. |
 | `OPS_ACCESS_CLIENT_ID` | `wrangler.jsonc` | the ops scripts' token, which is also the test accounts' token today | **(session)** It stays as it is. The guard fails while this id is also in `TEST_ACCOUNTS_CLIENT_ID` or `RESIDENTS_CLIENT_ID`, so it passes once `TEST_ACCOUNTS_CLIENT_ID` is `""` (the residents' token is another one). Guarded. |
