@@ -15,6 +15,8 @@ import { useBoardAnimations } from "../hooks.ts";
 import { useTurnChatOn } from "../components/ChatOptIn.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
 import { AcOnline } from "../autochess/online.ts";
+import { takenIn, tookAfter, type Took } from "../captures.ts";
+import { TakenSide } from "../components/Captured.tsx";
 import { InviteSheet } from "../components/Friends.tsx";
 import { useFriends } from "../friends.ts";
 import { watchLive } from "../live.ts";
@@ -233,8 +235,8 @@ export interface Game {
   phaseStart: number;
   wallStart: number;
   round: RoundState;
-  /** The fight: the position, the last move, the plies so far and the stars on the board by square (they move with their pieces; a star changes nothing in the fight). */
-  fight: { fen: string; last: string | null; plies: number; stars: Record<string, StarCount> } | null;
+  /** The fight: the position, the last move, the plies so far, the stars on the board by square (they move with their pieces; a star changes nothing in the fight) and the pieces taken. */
+  fight: { fen: string; last: string | null; plies: number; stars: Record<string, StarCount>; took: Took } | null;
   outcome: Outcome | null;
 }
 
@@ -995,19 +997,22 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
     const color = youColor(at.match.round);
     const start = fightFen ? { fen: fightFen, mover: "w" as Color, draw: false } : color === "w" ? fightStart(you, botFinal) : fightStart(botFinal, you);
     // (The stars on the board, both sides' on their squares, go with their pieces through the fight: drawn on them, and counted in the survivors' refund.)
-    commit({ ...at, round: { ...at.round, botFinal }, fight: { fen: start.fen, last: null, plies: 0, stars: fightFen ? {} : { ...you.stars, ...botFinal.stars } } });
+    commit({ ...at, round: { ...at.round, botFinal }, fight: { fen: start.fen, last: null, plies: 0, stars: fightFen ? {} : { ...you.stars, ...botFinal.stars }, took: [] } });
     if (start.draw) return finish(null, "both_checked", start.fen);
     newFight();
+    let fen = start.fen;
     const res = await playFight(start.fen, {
       pick: (game, allowed) => enginePick(game, allowed, cfg),
       rng: mulberry32(roundSeed(at.match) ^ 0x2545f491),
       cancelled: () => cancelled.current,
       onStep: (s) => {
         const stars = moveStars(gref.current.fight?.stars ?? {}, s.move);
-        if (!s.cashIn) return commit({ ...gref.current, fight: { fen: s.fen, last: s.move, plies: s.ply, stars } });
+        const took = tookAfter(gref.current.fight?.took ?? [], fen, s.move);
+        fen = s.fen;
+        if (!s.cashIn) return commit({ ...gref.current, fight: { fen: s.fen, last: s.move, plies: s.ply, stars, took } });
         // A cash-in: the pawn lands on the last rank, a coin sounds and "+5" floats up from the square; then it leaves the board.
         const square = s.move.slice(2, 4);
-        commit({ ...gref.current, fight: { fen: withPiece(s.fen, square, s.cashIn === "w" ? "P" : "p"), last: s.move, plies: s.ply, stars } });
+        commit({ ...gref.current, fight: { fen: withPiece(s.fen, square, s.cashIn === "w" ? "P" : "p"), last: s.move, plies: s.ply, stars, took } });
         play("acCash");
         // (From the round's own colors: this runs from the timer made on the first render, whose `orientation` is round 1's.)
         addFloat(cfg.cashInGold, cellOf(square, color === "w" ? "white" : "black"));
@@ -1505,6 +1510,9 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
   } else if (g.phase === "buy" || g.phase === "meet") fen = fenFrom([...armyPieces(you), { square: botKing, color: theirs, kind: "k" }, ...(seen?.revealed ?? []).map((r) => ({ square: r.square, color: theirs, kind: r.kind }))]);
   else fen = mine === "w" ? armiesFen(you, botArmy) : armiesFen(botArmy, you);
 
+  const took = g.fight?.took;
+  const taken = useMemo(() => takenIn(took ?? []), [took]);
+
   const sq = (square: string) => {
     const { col, row } = cellOf(square, orientation);
     return { "--sq-x": col, "--sq-y": row } as Record<string, number>;
@@ -1918,6 +1926,12 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
               <FloatGold key={f.id} amount={f.amount} at={f.at} />
             ))}
           </div>
+
+        {/* (The pieces taken in the fight, Dec 30: yours from the left, theirs from the right. Its room is there in every step.) */}
+        <div class="cap-line ac-took">
+          <TakenSide taken={taken} by={mine} end="left" />
+          <TakenSide taken={taken} by={theirs} end="right" />
+        </div>
 
         <section class="ac-dock" aria-label={t("autochess.shop")}>
           {/* (The result's box takes the gold row's room too: its line says the next round's gold.) */}

@@ -1,7 +1,7 @@
 import { START_FEN, type Base } from "@chessroyale/chess";
 import { useMemo, useRef } from "preact/hooks";
 import { camoHidden, seenFen } from "./camo.ts";
-import { newPlyCache, pieceOn, plyRow, plyRows, type PieceType, type PlyCache, type PlyRow } from "./move-list.ts";
+import { captureOf, newPlyCache, pieceOn, plyRow, plyRows, type PieceType, type PlyCache, type PlyRow } from "./move-list.ts";
 
 /**
  * The pieces each side has taken in a game (Eric, Dec 30: "there's nowhere to see which pieces have been captured"), counted from its own
@@ -24,6 +24,13 @@ export function takenIn(rows: readonly Pick<PlyRow, "color" | "captured">[]): Ta
     else taken[color].push({ piece: captured, n: 1 });
   }
   return taken;
+}
+
+/** What an Auto Chess fight's moves have taken so far, and after one more from the position before it. (A pawn that cashes in leaves the board: nobody took it.) */
+export type Took = readonly Pick<PlyRow, "color" | "captured">[];
+export function tookAfter(took: Took, fen: string, move: string): Took {
+  const c = captureOf(fen, move);
+  return c?.captured ? [...took, c] : took;
 }
 
 /** The part of a match's board the pieces taken are read from. */

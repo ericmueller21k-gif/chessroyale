@@ -13,6 +13,7 @@ import { SearchPuzzle } from "./components/SearchPuzzle.tsx";
 import { AutoChessStart, type AcStartStep } from "./screens/AutoChessStart.tsx";
 import { AutoChessGame } from "./screens/AutoChess.tsx";
 import { AcOnline, gameOf } from "./autochess/online.ts";
+import { tookAfter, type Took } from "./captures.ts";
 import { autoMove, puzzleStars, startPuzzle, tryMove, type Puzzle } from "./search-puzzles.ts";
 import PUZZLE_LIST from "./search-puzzles.json" with { type: "json" };
 const PUZZLES: readonly Puzzle[] = PUZZLE_LIST;
@@ -392,7 +393,8 @@ function AutoChessPlayScene() {
       themGoneUntil: null,
       end: null,
     };
-    const drawn = gameOf(g.view, performance.now() - 60_000, { at: 0, fen: fenAfter(moves), last: moves.at(-1)!, plies: moves.length, stars: {} });
+    const took = moves.reduce<Took>((had, m, i) => tookAfter(had, fenAfter(moves.slice(0, i)), m), []);
+    const drawn = gameOf(g.view, performance.now() - 60_000, { at: 0, fen: fenAfter(moves), last: moves.at(-1)!, plies: moves.length, stars: {}, took });
     return Object.assign(g, { game: () => drawn });
   });
   const computer = useMedia("(min-width: 1024px)");

@@ -29651,13 +29651,17 @@ p.dv-status > .dv-back::before {
    D, yours under E to H, a few px from the border; the players kitty-corner: the opponent over E to H, you under A to D. A computer
    only sets its frame and a few sizes (below). ---- */
 .ac-root {
-  --rgap: 4px;
-  --lab: 14px;
+  /* (Each row `--edge` from the frame's black line, which is 1 px outside its box, and the captured pieces' line between your row and the action box: Dec 30.) */
+  --rgap: calc(var(--edge) + 1px);
+  --lab: 13px;
+  --pl-h: calc(var(--hop) + var(--pawn) + var(--rgap));
+  --ac-cap: var(--cap-line);
+  --dock-gap: 6px;
   --free: 12px;
   /* Everything top to bottom but the board, the two rows and the cards (the frame's and the box's borders at their widest, 6 px). */
   --k0: calc(2 * 3px + 2 * var(--box-p) + var(--btnw) + 4 * var(--cgap));
   --k: calc(2 * var(--bd) + 2 * var(--box-p) + var(--btnw) + 4 * var(--cgap));
-  --acc: calc(env(safe-area-inset-top) + env(safe-area-inset-bottom) + var(--pad-t) + var(--head-h) + var(--dock-gap) + 2 * 6px + var(--band-h) + 1px + 2 * var(--box-p) + var(--free) + var(--lock-h, 0px) + 16px - var(--k0) / 4);
+  --acc: calc(env(safe-area-inset-top) + env(safe-area-inset-bottom) + var(--pad-t) + var(--head-h) + var(--ac-cap) + var(--dock-gap) + 2 * 6px + var(--band-h) + 1px + 2 * var(--box-p) + var(--free) + var(--lock-h, 0px) + 16px - var(--k0) / 4);
   /* The board: as wide as the column less its frame, or what the height leaves (the frame is the board + 8, a card a quarter of the
      frame less k, each row a tile, its gap and its label, or the player's block when that is taller), snapped to 8 px (it draws in
      whole multiples of 8 device pixels); the frame's gold border takes up to 3 px more a side, so the frame is 8 px from each edge
@@ -29669,7 +29673,7 @@ p.dv-status > .dv-back::before {
   --acrow: max(calc(var(--acs) + var(--rgap) + var(--lab)), var(--pl-h));
   /* The players' pawns a little bigger (Eric, Nov 9: "I just wanted it a little bit bigger"): as tall as their row leaves (a tile, its
      gap and label, less the hop), 44 to 60 px; the rows and the board keep their sizes (--pl-h still counts a 44 px pawn). */
-  --pawn-c: clamp(44px, calc(var(--acs) + var(--rgap) + var(--lab) - var(--hop) - 6px), 60px);
+  --pawn-c: clamp(44px, calc(var(--acs) + var(--rgap) + var(--lab) - var(--hop) - 9px), 60px);
 }
 .ac-side .ac-stage .ac-pawn {
   width: calc(var(--pawn-c) * 1.107);
@@ -29679,13 +29683,18 @@ p.dv-status > .dv-back::before {
   /* (Up to 24 px each side of the board, so the players and the gear stay by it on a wide screen.) */
   width: min(var(--colw), calc(var(--fw) + 48px));
   grid-template-columns: minmax(0, 1fr) calc(var(--fw) / 2) calc(var(--fw) / 2) minmax(0, 1fr);
-  grid-template-rows: var(--head-h) var(--acrow) var(--fw) var(--acrow) auto;
+  grid-template-rows: var(--head-h) var(--acrow) var(--fw) var(--acrow) var(--ac-cap) auto;
   grid-template-areas:
     "head head head head"
     ". bt opp opp"
     ". board board ."
     "me me by ."
+    ". took took ."
     ". dock dock .";
+}
+.ac-took.cap-line {
+  --cap-line: var(--ac-cap);
+  grid-area: took;
 }
 .ac-frame,
 .ac-dock {
@@ -29726,6 +29735,14 @@ p.dv-status > .dv-back::before {
   line-height: 11.5px;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+/* (Yours hangs from the board, theirs stands on it: their nearest letters and bars, `--edge` from it.) */
+.ac-me .ac-info {
+  align-self: flex-start;
+  margin-top: -3px;
+}
+.ac-opp .ac-info {
+  margin-bottom: -1px;
 }
 .ac-me .ac-info:has(> .fit-two) {
   margin-bottom: -8px;
@@ -29841,6 +29858,17 @@ p.dv-status > .dv-back::before {
   }
   .ac-dock .ac-card-head {
     font-size: 14px;
+  }
+}
+/* (The small phone, 360 x 640: the fight's and the result's words a size smaller, so the box holds them with the captured pieces over it.) */
+@media (max-width: 374px) and (max-height: 699px) {
+  .ac-dock .ac-card {
+    padding: 4px 6px;
+  }
+  .ac-dock .ac-card-text,
+  .ac-dock .ac-card-gold {
+    font-size: 10.5px;
+    line-height: 1.25;
   }
 }
 /* ---- A computer (the front door's frame, 1024 px and wider): the same screen (v5) in the center column, with a computer's sizes ---- */

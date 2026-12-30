@@ -38,7 +38,7 @@ describe("an online fight's playback", () => {
   });
 
   it("shows the frame that is due", () => {
-    const film = [0, 600, 1200].map((at) => ({ at, fen: "", last: null, plies: 0, stars: {} }));
+    const film = [0, 600, 1200].map((at) => ({ at, fen: "", last: null, plies: 0, stars: {}, took: [] }));
     expect([0, 599, 600, 5000].map((ms) => frameAt(film, ms))).toEqual([0, 0, 1, 2]);
   });
 });
