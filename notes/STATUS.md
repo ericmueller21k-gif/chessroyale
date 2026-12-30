@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 06:12Z.** **#1906 FOCUS MODE MERGED, LIVE, told Eric with pictures** (main f9a924c1d; 2,316 passed, 0 flaky). #1910 (board per color) conflicts with it (App.tsx, Duel.tsx): run canceled, author merges main in and makes Focus mode's screen use the White/Black/Random board too, then a new sha and full run. Etchings B, 1v1-feel, etchings A and party-crowd told to merge f9a924c1d. 1v1-feel still waits for wake-fresh.
+
 - **Dec 30 05:58Z.** **#1908 (Hidden Boss with four real people) MERGED, LIVE** (main b969ba23; its one retry was global-chat.spec.ts:72's reload, a known fault not its own; the fit reviewer looks into the cause with the new-version reload hang). #1909's run on aacb10a24 canceled: one import line conflicts with #1908; its author merges main in, then a new full run. `wake-fresh` (review: no blockers, 6 small fixes) and `party-hidden-2` merge main in now. `fit-screens` 4d4136efe's delta is clean; the board strip is left. `admin-as-player` 2164df90a waits for #1910.
 
 - **Dec 30 05:36Z.** **PR #1916: the Welcome Chest opens properly, last end card, locker walk without the second pawn** (`claude/gifts-1-chest` 06ee96f3b, targeted; looks checked by me on all sizes and frame by frame). **`fit-screens`**: one more fix before its PR (in a fitted window the board leaves up to 8 px beside its frame). A reload that hangs when a new version arrives in the page's first seconds: the fit reviewer checks it on main.
