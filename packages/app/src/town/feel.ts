@@ -753,6 +753,12 @@ export const TOWN_FEEL = {
    */
   nameEaseMs: 150,
   nameEaseStep: 0.5,
+  /**
+   * A tag mostly covered by nearer ones fades, over `nameEaseMs` too (Dec 30; tags.ts `coverTags`): from this share of it under them,
+   * and back only once less than the second is.
+   */
+  tagCoverHide: 0.5,
+  tagCoverBack: 0.3,
 
   // ---- The others' rides (Dec 30, ride-seats.ts).
   /**

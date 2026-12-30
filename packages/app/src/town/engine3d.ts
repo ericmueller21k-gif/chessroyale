@@ -37,7 +37,7 @@ import { SIDEKICK_SHEETS, type SidekickSheet } from "./sidekick-sheets.ts";
 import { LOOKS, SKY_STOPS, mixLights, mixMist, mixRGB, mixTint, type Look as Look4, type SkyWeights } from "./sky.ts";
 import { beyondColor, glowTones, groundColors, loadPages, pictureTones, townPics, townWorld, type TownPics, type TownWorld } from "./world-town.ts";
 import { DUNGEON_PLACE, HOMES, LAMPS, PROPS, SHOP_PLACE, STATUES, TABLES, figureName, isSprite, lineBubble, seated, spriteAnim, type Person, type Pose, type SpriteAnim, type Town, type Walker } from "./world.ts";
-import { TAG_STYLE, namesMode, tagAlpha, type TagKind } from "./tags.ts";
+import { TAG_STYLE, coverTags, easeTag, namesMode, tagAlpha, type TagBox, type TagKind } from "./tags.ts";
 import type { Engine, FigureDraw, LabelDraw } from "../world/engine.ts";
 import type { GlPen } from "../world/pen.ts";
 import { boundsOf, nearSide } from "../world/blocks.ts";
@@ -171,6 +171,17 @@ interface Drawn {
   alpha: number;
   /** Drawn mirrored. */
   flip: boolean;
+}
+/** (`labels`) A person's tag this frame: its box, what's drawn, and how much of it shows of being covered (1: all of it), eased. */
+interface TagNow extends TagBox {
+  i: number;
+  text: string;
+  kind: TagKind;
+  art: LabelArt;
+  scale: number;
+  shown: number;
+  /** When it was last drawn (one that wasn't in the last frame starts where it belongs, with no fade). */
+  at: number;
 }
 const newDrawn = (): Drawn => ({ on: false, x0: 0, y0: 0, x1: 0, y1: 0, fx: 0, fy: 0, hy: 0, depth: 0, wx: 0, wy: 0, hz: 0, k: 0, alpha: 0, flip: false });
 
@@ -388,6 +399,11 @@ export class Town3D {
   private nLabels = 0;
   /** (`labels`) Each person's tag's picture's key as last made (made again only when their name, kind or size changes), each place's name's, the bubble's. */
   private readonly tagKeys = new WeakMap<Person, { name: string; kind: TagKind; one: number; key: string; last: LabelArt | null }>();
+  /** (`labels`) Each person's tag as it was last drawn (kept, so a covered one fades: tags.ts `coverTags`), and this frame's, in the people's order. */
+  private readonly tagBoxes = new WeakMap<Person, TagNow>();
+  private readonly tagsNow: TagNow[] = [];
+  private readonly tagOrder: number[] = [];
+  private tagsAt = 0;
   private readonly nameKeys: string[] = [];
   private readonly placeNames: string[] = [];
   private bubbleText = "";
@@ -1262,6 +1278,7 @@ export class Town3D {
     const youAt = this.personDrawn[this.youI];
     const youTable = seated(town.you);
     this.nZzz = 0;
+    let nTags = 0;
     for (let i = 0; i < town.people.length; i++) {
       const p = town.people[i]!;
       const d = this.personDrawn[i]!;
@@ -1269,6 +1286,7 @@ export class Town3D {
       if (!d.on || !p.name) continue;
       // (Up close on a statue, a figure nearer than it fades, and its tag with it: close3d.ts `nearFade`.)
       let a = clamp(Math.min(now - p.came, p.leaves - now) / f.botFadeMs, 0, 1) * this.closeUp.nearFade(d.wx, d.wy);
+      let keep = p.you || mode === "everyone";
       if (!p.you) {
         // Not far toward the horizon, and (by default) only near you; one whose card is open or who's at your table keeps theirs.
         const ex = wrapFX(d.wx - this.camX);
@@ -1280,6 +1298,7 @@ export class Town3D {
         const ux = youAt ? wrapFX(d.wx - youAt.wx) : 0;
         const uy = youAt ? d.wy - youAt.wy : 0;
         const dist = Math.max(Math.abs(ux * v.hc - uy * v.hs), Math.abs(ux * v.hs + uy * v.hc));
+        keep ||= always;
         a *= tagAlpha(mode, dist, always, clamp((f.tagFar - far) / 0.12, 0, 1));
       }
       if (a <= 0.02) continue;
@@ -1296,9 +1315,37 @@ export class Town3D {
       const name = p.name;
       const art = this.art(tk.key, (dpr) => paintTag(name, kind, one ? (dpr * one) / TAG_PX : dpr), tk.last);
       // (Drawn at the size it was made at there, pixel for pixel. Until Dec 23 at `size` itself: made at 9 and shrunk to 8.5, its text went dim.)
-      if (art) this.put(name, kind, art, d.wx, d.wy, d.hz, (one || size) / TAG_PX, 0, -2, a, i, p.you ? 0 : d.depth);
       tk.last = art ?? tk.last;
+      if (!art || !this.engine.project(d.wx, d.wy, d.hz, this.pt)) continue;
+      const scale = (one || size) / TAG_PX;
+      let t = this.tagBoxes.get(p);
+      if (!t) this.tagBoxes.set(p, (t = { x: 0, y: 0, w: 0, h: 0, depth: 0, alpha: 0, keep, covered: false, i, text: name, kind, art, scale, shown: 1, at: -1 }));
+      t.x = this.pt.x;
+      t.y = this.pt.y - 2;
+      t.w = art.bw * scale;
+      t.h = art.bh * scale;
+      t.depth = p.you ? 0 : d.depth;
+      t.alpha = a;
+      t.keep = keep;
+      t.i = i;
+      t.text = name;
+      t.kind = kind;
+      t.art = art;
+      t.scale = scale;
+      this.tagsNow[nTags++] = t;
     }
+    // (A tag mostly covered by nearer ones fades: tags.ts `coverTags`.)
+    coverTags(this.tagsNow, nTags, this.tagOrder);
+    for (let k = 0; k < nTags; k++) {
+      const t = this.tagsNow[k]!;
+      const d = this.personDrawn[t.i]!;
+      const to = t.covered ? 0 : 1;
+      t.shown = t.at === this.tagsAt ? easeTag(t.shown, to, now - this.tagsAt) : to;
+      t.at = now;
+      if (t.alpha * t.shown > 0.02) this.put(t.text, t.kind, t.art, d.wx, d.wy, d.hz, t.scale, 0, -2, t.alpha * t.shown, t.i, t.depth);
+    }
+    this.tagsNow.length = nTags;
+    this.tagsAt = now;
     // The homes' names: as you come within a few squares of a home's ground, over its roof.
     const me = youAt ?? null;
     const places = this.tw.art.places;
