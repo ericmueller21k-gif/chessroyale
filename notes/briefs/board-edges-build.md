@@ -5,21 +5,23 @@ For the director. Copy to `notes/briefs/board-edges-build.md` on `claude/directo
 
 **Start when `claude/captured-pieces` is on main.** Lane: targeted, one PR per group (step 8).
 
-## What to ask Eric
+## The smallest phone: A
 
-No number in `board-layout.spec.ts` has to change, so there is no guard position to ask about. The one question is the smallest phone:
+**The director's call (Dec 30): boss fights at 360 x 640 take A,** a 289 px board (310 today) with the captured pieces under it, and everything below stays where it is.
+Eric sees `edges-smallest-phone-choice.png` with A as the pick and can say otherwise. No number in `board-layout.spec.ts` changes.
 
-> On the smallest phone we build for (360 x 640), the board in boss fights gets about 7% smaller, 289 px wide where it is 310 today, so the
-> captured pieces fit under it and everything below stays where it is. Is that OK?
+**No name ends in "…" because of the smaller board** (the director, Dec 30). Smaller letters come first: the boss's name never under 12 px, a name in the list never under 11.
+Column A in the picture is drawn this way.
 
-This is new: the pictures show the board at its old size there, with everything below it 21 px lower. I tried that on a throwaway build and it
-breaks two things at 360 x 640: the God King's longer lines no longer fit beside your row in a raid, and some of his tips don't show in the
-Hidden Boss's room. With the smaller board the raid check passes at that size and one tip is left to fix (step 7).
+- The boss's name: "Little Snowman" fits at 13.9 px (15 today).
+- The list: a long name already shrinks to 11 px (`.t-name-text`, `styles.css:1810`), but "Hedgehog Hope" needs 13 px more room than the narrower list has at that size.
+  At 360 x 640, make the list 4 px wider toward the God King (4 px still between them), points 42 px (46), Elo 38 (40) and column gaps 2 (3). It then fits at 11.1 px.
+  A name longer than that can still be cut. I drew this and didn't build it, so check the widest points ("+38.91") in 42 px.
 
-**The options are drawn in `edges-smallest-phone-choice.png`** (his speech bubbles are hidden in its first two rows).
+**The CSS I ran for A is `edges-a-prototype.css`,** a sketch to read, not to paste. The three options, as tried:
 
 - **A, the board at 289 px, the pieces under it.** No row is lost: the moves list keeps 5 and the raid's scoreboard 3. The boss's bar, the lists and the
-  status box are about 20 px narrower, so long names are cut sooner ("Little Snow…", "Hedgehog …"). Keeping the bar at today's width would save the boss's name.
+  status box are about 20 px narrower; the names are handled as above.
 - **B, the board stays at 310 px, the pieces beside the words, no box.** No row is lost there either, and no name is cut. The status line pays: with "Your move. 16/46 picked
   0:55" whole, 27 px is left for both sides' pieces together, which is one or two pieces. All 15 on each side need 164 px at the smallest size
   (16 px), so the words go and only the clock stays. Alone, "Your move." and an 11:49 clock leave 93 px, about three kinds a side. A language with longer words
@@ -41,7 +43,7 @@ Hidden Boss's room. With the smaller board the raid check passes at that size an
 | Pairs | all of it, with C | 0 |
 | Relay | all of it, with C; 6 whole rows, as today | 0 |
 
-So boss fights need A or B, and A at 289 px covers the worst of these. Nothing about Squads needs asking.
+So boss fights take A, and Squads takes C.
 
 `docs/rules/eric.md` has no rule on the board's size that I could find.
 
@@ -62,6 +64,7 @@ So boss fights need A or B, and A at 289 px covers the worst of these. Nothing a
 | Puzzle, phone | 252 px | 268 px |
 | Watched 1 v 1, computer | 596 px | 620 px |
 | Boss dock's status box, computer | about 552 px | 308 (Hidden Boss 308, tower 280, raid 252) |
+| Boss dock's status box, 768 x 1024 | 600 px | 356 px |
 
 Two boards stay at 280 px at 390 x 844. A lone pawn sits 8.5 to 9 px away, because all the pieces stand on one line.
 
@@ -79,15 +82,19 @@ Two boards stay at 280 px at 390 x 844. A lone pawn sits 8.5 to 9 px away, becau
 6. **Remove three boxes:** the 50 v 50 clock's pill, the CUT LINE pill on computers, and the watched 1 v 1's clock boxes.
 7. **Where the captured line goes.** It always has its room, empty or not, so nothing shifts.
    - Phones and 900 x 700: its own line under the board.
+   - Boss fights on the upright tablet: beside the arrows, as on computers.
    - Computers: beside the arrows in boss fights and Squads, with one arrow at each end (40 px arrows, 10 px gaps, room for all 15 pieces on
      each side). Under the board in the other modes. Check the longest status lines there, in every language: the box loses about 240 px.
    - The 50 v 50's line sits under the shared bottom line, and the columns still end together.
    - Auto Chess has it under your row, 27 to 30 px from the board, and its shop goes 12 to 17 px lower. Puzzles have none.
    - **360 x 640, boss fights:** the board gives up the line's 21 px (310 to 289), so the dock and the list stay where they are.
-     One of his tips still has no room in the Hidden Boss's room: "Nobody can step on the splattered squares for a while. And two splats on the
-     same piece freeze it!" (`power-tips.ts:80`). Shorten it.
+     Shorten one of his tips (`power-tips.ts:80`) to "Nobody can step on splattered squares for a while. Two splats on one piece freeze it!" With that, the
+     Hidden Boss's room passes from start to finish. If the tip is translated, change its translations too.
+   - **Boss fights on phones under 800 px tall:** the board gives up the same amount there (the line plus 6 px), so his tips stay off the chat. Under 360 px wide
+     I left the page as it is today, with no captured line. Neither shape is a key size.
+   - **768 x 1024, boss fights:** see "The upright tablet" below.
    - **360 x 640, party of four:** let the four rows share the list's height, as the Hidden Boss's room does (`partyRowFor` in
-     `MiniTower.tsx`, never over 22 px). With the smaller board I expect rows of about 19 px. With the old board size they came out at 14 px on the
+     `MiniTower.tsx`, never over 22 px). With the smaller board I expect rows of about 19 px. I didn't run this with A: check it when you build it. With the old board size they came out at 14 px on the
      throwaway build, under that function's 16 px minimum, though all four showed.
    - **360 x 640, 50 v 50:** trim 3 px above the board, so the scoreboard keeps its second row (it is cut by 2.4 px without the trim).
      At 390 x 844 its board must stay at y = 70: move the row above it, never the board.
@@ -116,25 +123,28 @@ no real pieces, no removed boxes, and no changes to two boards, Auto Chess, puzz
 | `desktop-board.spec.ts`, phones and tablets | the board's exact place | Tried: the 50 v 50 failed because my build moved its board from y 70 to 66. Boss fights and the 1 v 1 passed | None, if the board stays put |
 | `desktop-board.spec.ts`, the 50 v 50's row 6 to 12 px over the board | the row above the board | Tried, passes | None |
 | `boss-bar-same.spec.ts` (`eric.md:82` names the unit test and `bramble-whole.spec.ts`) | the boss's bar | Tried, passes; those two were not run | None |
-| `hidden-boss-room.spec.ts` | his tips all show | Tried: four tips fail with 21 px, two with 10, one with the 289 px board | None |
+| `hidden-boss-room.spec.ts` | his tips all show | Tried with A and the shortened tip: passes | None |
 | `squads-three-boards.spec.ts`, after a round | your newest match in sight | Tried with C: passes | None |
 | `squads-three-boards.spec.ts`, turn order with browser bars | at least 6 whole rows at 390 x 664, 393 x 659 and 428 x 746, 4 at 360 x 560 | Tried with C: passes | None |
-| `boss-side.spec.ts` (`eric.md:73`) | every figure whole on the screen | Tried on phones with C: three bosses fail at 360 x 640 | None, if the boss's bar stays put |
-| `boss-dock.spec.ts`, phones | the dock's row, the figures, the chat | Tried with C: passes after small trims at sizes that aren't key sizes | See the upright tablet below |
+| `boss-side.spec.ts` (`eric.md:73`) | every figure whole on the screen | Every boss tried with A at the three phones and the tablet both ways: passes. With C, three fail at 360 x 640 | None |
+| `boss-dock.spec.ts`, phones | the dock's row, the figures, the chat | Tried with A: passes | None |
 | `two-boards`, `recluse`, `autochess-board` | figures, columns, small boards | Not run. Run them in the PR that touches them | Not known |
 
 `board-layout.spec.ts` isn't named in `docs/rules/eric.md`. `desktop-board.spec.ts`'s column rule is.
 
-**Boss fights on the upright tablet (768 x 1024) still need a call.** The line there is 21 px tall, and with nothing trimmed the God King and your pawn shrink to 90 px wide;
-`boss-dock.spec.ts` wants more than 100. The shorter top row gives them 110, but it moves the board up 16 px (y 153 to 137), which changes one number in
-`desktop-board.spec.ts` ("phones and tablets", `alone`, 768 x 1024). That test isn't named in `eric.md`; its file's column rule is. The three bosses' tops weren't checked there with C
-(the bosses' key-size check stopped at 360 x 640).
+## The upright tablet (768 x 1024), boss fights
+
+**Decided (the director, Dec 30): the captured pieces go beside the arrows, as on computers.** One 40 px arrow at each end, 10 px gaps, 21 px pieces, and room for all 15 on each side.
+The board, the God King, your pawn and `desktop-board.spec.ts`'s number (`[37, 153, 693.3]`) stay as they are.
+
+It's drawn in the last row of `edges-overview-phones.png`, a raid with all 15 taken on each side. The status box is 356 px wide (600 today) and "Your move. 16/46 picked 0:55" fits
+with room to spare. The boss's bar takes the board's width, as on the other screens. This is drawn, not built, so run `boss-dock.spec.ts`, `boss-side.spec.ts` and `desktop-board.spec.ts`.
 
 **Not explained:** on the throwaway build the Hidden Boss's room on a computer failed once at its last line, a database read for who fought
 (`hidden-boss-room.spec.ts:433`), and the test with two players who never arrive timed out once on a disabled Challenge button (`:436`). Both passed
 in one run on main. They don't look like layout, but I didn't rerun them on the throwaway build, so watch them in PR 1.
 
-**More from the runs with C.** `silly-fit.spec.ts` failed once at 390 x 664 (a long tip lay 4 px over the newest chat line in a boss fight); it passes on main. Three `tower-party.spec.ts`
+**More from the runs with C.** `silly-fit.spec.ts` failed once at 390 x 664 (a long tip lay 4 px over the newest chat line in a boss fight). It passes on main and with A. Three `tower-party.spec.ts`
 tests failed the same way on main in this container, so they say nothing about C. A fourth ("a floor that can't start") failed with C and wasn't separated out.
 The tower party's two missing tips were seen with C and its taller player rows; on main that test stopped at an earlier step here, so I have no reading of today's. In two of
 the runs the Hidden Boss's room test stopped at its door because the admin's "Fill with 3 bots" button was missing; the last full pass with C was the run
