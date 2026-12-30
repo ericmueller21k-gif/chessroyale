@@ -68,6 +68,28 @@ describe("an account that didn't load comes back by itself (Dec 24)", () => {
   });
 });
 
+describe("the end page's etchings (Dec 30)", () => {
+  it("your profile read again as a game ends, before the end page asks: the line still has what the game added, and the next game only its own", async () => {
+    vi.resetModules();
+    const a = await import("../src/account.ts");
+    const { scoresheetsMovedBy } = await import("../src/scoresheets/EndScoresheets.tsx");
+    let count = 90;
+    const etchings = () => ({ crown: [{ id: "e1", etching: "pieces", tier: "gold", slot: 0, count, moves: 0, checks: 0, madeAt: 0 }] });
+    vi.stubGlobal("fetch", async (path: string) => {
+      if (path.startsWith("/api/auth/config")) return Response.json(CONFIG);
+      if (path.startsWith("/api/scoresheets")) return Response.json({ etchings: etchings() });
+      return Response.json({ ...PROFILE, locker: { items: [{ id: "crown", def: "fire-ice-crown", color: "pearl" }], equipped: { head: "crown" }, scoresheets: { etchings: etchings(), forges: [] } } });
+    });
+    await a.loadAccount();
+    const added = async () => (await scoresheetsMovedBy({})).map((m) => m.plus);
+    for (const [now, plus] of [[92, 2], [95, 3]] as const) {
+      count = now;
+      await a.refreshProfile();
+      expect(await added()).toEqual([{ e1: { count: plus, moves: 0, checks: 0 } }]);
+    }
+  });
+});
+
 describe("an account or its options answered without what they hold (Dec 24)", () => {
   afterEach(() => void vi.useRealTimers());
   it.each(["/api/me", "/api/auth/config"])("%s answering {}: it says why, and the account loads by itself once the answer is right", async (bad) => {

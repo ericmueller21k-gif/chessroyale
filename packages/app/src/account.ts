@@ -10,7 +10,7 @@ import { deviceNow } from "./device-time.ts";
 import { gateAnswered, noteSiteReached, noteSiteSignedOut, onSiteGate, siteSignedOut } from "./site-gate.ts";
 import { askAgain } from "./ask-again.ts";
 import { sayWhy } from "./said.ts";
-import type { CapsuleState, CrateRoll, EtchTier, ForgeBlock, ItemInstance, ItemLook, ItemSlot, LockerCopy, WornSlot, QuestsAnswer, ModeRankResult, ModeSummary, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
+import type { CapsuleState, CrateRoll, EtchCounts, EtchTier, ForgeBlock, ItemInstance, ItemLook, ItemSlot, LockerCopy, WornSlot, QuestsAnswer, ModeRankResult, ModeSummary, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
 import type { ChatBlock, SoloLog } from "@chessroyale/chess";
 import { clearKeptPair, keptPairGame } from "./two-boards-kept.ts";
 
@@ -1174,8 +1174,23 @@ export async function forgeItem(forge: string, item: string, replace: readonly s
   return r.etching;
 }
 
+/** Your etchings' counts, by etching id, as this page first had them, then as each end page read them (noteEtchings). */
+const etchingsSeen: Record<string, EtchCounts> = {};
+const keepSeen = (etchings: Record<string, EtchingView[]>, over: boolean): void => {
+  for (const e of Object.values(etchings).flat()) if (over || !etchingsSeen[e.id]) etchingsSeen[e.id] = { count: e.count, moves: e.moves, checks: e.checks };
+};
+/**
+ * Your etchings' counts from before the game that just ended, for the end page's "+N". (Your profile is read again as a game ends, with
+ * the new counts in it, seconds before a phone's end page asks: refreshProfile keeps the old ones first. Dec 30: the first game's line was missing.)
+ */
+export function etchingsBefore(): Record<string, EtchCounts> {
+  keepSeen(state.profile?.locker?.scoresheets?.etchings ?? {}, false);
+  return { ...etchingsSeen };
+}
+
 /** Your copies' etchings as just read (the end page's read): your locker has them at once. */
 export function noteEtchings(etchings: Record<string, EtchingView[]>): void {
+  keepSeen(etchings, true);
   setScoresheets((s) => ({ ...s, etchings }));
 }
 
@@ -1496,7 +1511,10 @@ export async function onlineBattleToken(code: string): Promise<string | null> {
 
 /** Your profile again (after a token dropped: its count in your locker). */
 export async function refreshProfile(): Promise<void> {
-  if (hasAccount()) set({ profile: await readMe() });
+  if (!hasAccount()) return;
+  const profile = await readMe();
+  etchingsBefore();
+  set({ profile });
 }
 
 /** What a crate's opening can be asked for in a test (the test switches): Fischer Random, a shiny, a bonus crate (any, or that one). */
