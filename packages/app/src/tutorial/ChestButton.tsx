@@ -1,16 +1,18 @@
 import { useEffect, useState } from "preact/hooks";
-import { account } from "../account.ts";
-import { closeTutorial } from "./open.ts";
-import { tt } from "./words.ts";
+import { lazyGroup } from "../lazy.tsx";
 
-/** Whether the Welcome Chest's page is open, over whatever you're on (welcome-chest/Layer.tsx draws it). */
-let open = false;
-const subs = new Set<(o: boolean) => void>();
-export function showChest(on: boolean): void {
+/** The Welcome Chest's page and opening, its own chunk: asked for as the fifth part ends (Stage.tsx), so the end card's button starts at once. */
+export const chestPage = lazyGroup(() => import("../welcome-chest/ChestPage.tsx"), ["crates", "locker", "scoresheets", "champions"]);
+
+/** Whether the Welcome Chest is open, over whatever you're on (welcome-chest/Layer.tsx draws it): its page, or straight at its `opening`. */
+export type ChestShown = boolean | "opening";
+let open: ChestShown = false;
+const subs = new Set<(o: ChestShown) => void>();
+export function showChest(on: ChestShown): void {
   open = on;
   for (const f of [...subs]) f(on);
 }
-export function useChestShown(): boolean {
+export function useChestShown(): ChestShown {
   const [seen, draw] = useState(open);
   useEffect(() => {
     subs.add(draw);
@@ -18,23 +20,4 @@ export function useChestShown(): boolean {
     return () => void subs.delete(draw);
   }, []);
   return seen;
-}
-
-/** "Open your Welcome Chest", on the last end card: there only if the server said your chest waits as the card came up, so the card never grows. */
-export function WelcomeChestButton() {
-  const [ready] = useState(() => account().profile?.locker?.chest === "ready");
-  if (!ready) return null;
-  return (
-    <button
-      type="button"
-      class="tut-btn main"
-      data-testid="tut-chest"
-      onClick={() => {
-        closeTutorial();
-        showChest(true);
-      }}
-    >
-      {tt("tutorial.kit.openChest")}
-    </button>
-  );
 }

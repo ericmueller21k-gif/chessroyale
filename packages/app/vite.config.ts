@@ -190,6 +190,8 @@ function serviceWorker(): Plugin {
         // Nor the bosses' music (Nov 11, 1 to 2 MB a piece): fetched after the town's first frame or when its battle needs it
         // (music.ts), then kept in a cache of its own, piece by piece (MUSIC_HASHES below, MUSIC in sw-template.js).
         .filter((f) => !f.startsWith("/music/"))
+        // Nor the soundtrack's songs (Dec 30, about 70 MB): only its page plays them (the server's soundtrack.ts).
+        .filter((f) => !f.startsWith("/tracks/"))
         // Nor the baked town (Nov 28): its files are fetched by the town's loading screen or by home when idle (town/baked-files.ts),
         // then kept by the worker and copied to each later version that still has them (TOWN_FILES below).
         .filter((f) => !f.startsWith(`/${TOWN_PICTURES_DIR}/`))

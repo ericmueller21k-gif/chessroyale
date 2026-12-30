@@ -83,6 +83,20 @@ async function walked(page: Page) {
   return { seen, covered };
 }
 
+/** Every frame of the locker walk (Dec 30): how many of your pawn show, the beam's and the locker's, whether the page is in full light, and any black over it. */
+const watchWalk = (page: Page) =>
+  page.evaluate(() => {
+    const frames: unknown[] = ((window as any).__walk = []);
+    const shows = (e: Element | null) => !!e && getComputedStyle(e).visibility === "visible";
+    const tick = () => {
+      const root = document.querySelector<HTMLElement>('.tut-root[data-tutorial="chest"]');
+      if (document.querySelector(".tut-loading, .tut-black")) frames.push({ black: true });
+      else if (root) frames.push({ pawns: [".tut-you .avatar", '[data-tut="locker-pawn"] .avatar'].filter((s) => shows(document.querySelector(s))).length, bare: !document.querySelector(".tut-scrim, .tut-unlit, .tut-dim") });
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
+
 test("a finished part's crate opens by itself and the first one leads to the walk, which puts its item on; the next part's leads straight to its end card", async ({ page }) => {
   const id = await account(page);
   await finishDuel(page);
@@ -94,10 +108,13 @@ test("a finished part's crate opens by itself and the first one leads to the wal
   await expect(layer(page).getByText("Not tradeable")).toBeVisible();
   await expect(layer(page).getByRole("button")).toHaveCount(1);
   const name = (await layer(page).locator(".reveal-name").textContent())!;
+  await watchWalk(page);
   await go.click();
   const { seen, covered } = await walked(page);
-  // (`quick`: its lights come on at once.)
-  expect(seen.filter((s) => s !== "lights")).toEqual(["opening", "locker", "slots", "wear", "worn", "off", "keep", "find"]);
+  const walkFrames = await page.evaluate(() => (window as any).__walk as { pawns: number; bare?: boolean; black?: boolean }[]);
+  expect(walkFrames.length).toBeGreaterThan(30);
+  expect(walkFrames.filter((f) => f.pawns !== 1 || f.bare || f.black), "straight onto the dimmed locker: one pawn, no black and never in full light").toEqual([]);
+  expect(seen).toEqual(["locker", "slots", "wear", "worn", "off", "keep", "find"]);
   expect(covered, name).toEqual([]);
   await expect(page.getByTestId("tut-end")).toContainText("Tutorial: 1 of 5");
   await expect(page.getByTestId("tut-end").getByRole("button", { name: "Next: Boss Battle" })).toBeVisible();
@@ -215,6 +232,84 @@ for (const reduced of [false, true])
     rides.resolve();
     await expect.poll(async () => (await cardFrames(page)).at(-1)!.strip).toBe(true);
   });
+
+/** Eric, Dec 30: "make sure like the fucking chest opens up, it loads properly". */
+test("the fifth part finished, whichever it is, offers the chest: one tap opens it, and nothing of it shows until every item's picture and the champion's code are in", async ({ page }) => {
+  await account(page, "crowd", "boss");
+  // (1 v 1 with Boss Battle played already: the next one is Squads.)
+  const end = page.getByTestId("tut-end");
+  await page.goto("/?nolanding&tutorial=duel&quick");
+  await page.getByTestId("tut-skip").click({ timeout: 60_000 });
+  await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(end.getByRole("button")).toHaveText(["Next: Squads", "Finish later"]);
+
+  const id = await account(page, "squads", "tower");
+  expect(id).toBeTruthy();
+  // (An item whose picture is a file of its own, a ride's, in place of the first: every other item's is in the page's code.)
+  const [picture, code] = [gate(), gate()];
+  await page.route(/\/assets\/shopping-cart-[^/]*\.js/, async (r) => (await picture.open, await r.continue()));
+  await page.route(/\/assets\/ChampionOpen-[^/]*\.js/, async (r) => (await code.open, await r.continue()));
+  await page.goto("/?nolanding&tutorial=duel&quick&tutorialcrate=winter-1&championRoll=ninja");
+  await tapToCrate(page);
+  await shownCard(page);
+  await layer(page).getByRole("button", { name: "▶ Go to your locker" }).click();
+  await walked(page);
+  await expect(end).toContainText("Tutorial: 5 of 5");
+  await expect(end.getByRole("button")).toHaveText(["Open your Welcome Chest", "Finish later"]);
+  // (The chest's is the one dark button.)
+  await expect(end.locator(".tut-btn.main")).toHaveText(["Open your Welcome Chest"]);
+  await expect(page.getByTestId("tut-chest")).toBeEnabled();
+
+  await page.route("**/api/locker/open", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { items: object[] };
+    await route.fulfill({ response, json: { ...body, items: body.items.map((i, n) => (n === 0 ? { ...i, def: "shopping-cart" } : i)) } });
+  });
+  await watchCard(page);
+  // (Every frame from the tap on: the end card or the opening is over the app.)
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__bare = 0;
+    const tick = () => {
+      if (!document.querySelector(".tut-over, .cox-layer")) w.__bare++;
+      if (document.querySelector('[data-testid="chest-page"]')) w.__page = true;
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
+  await page.getByTestId("tut-chest").click();
+  const beam = page.getByTestId("crate-bonus");
+  await expect(beam).toHaveCount(1, { timeout: 15_000 });
+  await page.waitForTimeout(1000);
+  code.resolve();
+  await page.waitForTimeout(700);
+  const waiting = await cardFrames(page);
+  expect(waiting.length).toBeGreaterThan(10);
+  expect(waiting.filter((f) => f.beam || f.card || !f.opening), "only the title and Opening… while a picture is missing").toEqual([]);
+  await expect(page.locator(".reveal-card:not(.cox-bonus-card)")).toHaveCount(0);
+  picture.resolve();
+  await expect(beam).toBeVisible();
+  await expect(page.locator(".cox-status")).toHaveText("1 of 5", { timeout: 10_000 });
+  await expect(page.locator('.reveal-card .item-art[data-drawn="1"]')).toHaveCount(1);
+  together(await cardFrames(page));
+  expect(await page.evaluate(() => [(window as any).__bare, !!(window as any).__page]), "no frame of home, nor of the chest's page").toEqual([0, false]);
+  // (The champion is still to come after the fourth; drawn while the items are up, he shows with it gone.)
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__empty = 0;
+    const tick = () => {
+      if (!document.querySelector(".reveal-card, .cho.ready")) w.__empty++;
+      if (!document.querySelector(".cho.ready")) requestAnimationFrame(tick);
+    };
+    tick();
+  });
+  for (let i = 1; i <= 4; i++) {
+    await expect(page.locator(".cox-status")).toHaveText(`${i} of 5`);
+    await page.getByTestId("chest-open").getByRole("button", { name: "▶ Next" }).click();
+  }
+  await expect(page.getByTestId("champion-open")).toHaveClass(/ready/, { timeout: 15_000 });
+  expect(await page.evaluate(() => (window as any).__empty), "no frame with neither an item nor the champion").toBe(0);
+});
 
 test("a crate whose picture never comes opens all the same, after its wait @phone-only", async ({ page }) => {
   await account(page);

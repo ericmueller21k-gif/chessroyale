@@ -70,8 +70,11 @@ export const currentSquads = () => {
   const c = stored(CURRENT_KEY);
   return c && /^[A-Z2-9]{5}$/.test(c) && squadsSeat(c) ? c : null;
 };
+/** The party's pass you came into this lobby with, kept beside the seat: a reload still goes "Back to your party" after it (Dec 30). */
+const seatPartyKey = (code: string) => `${seatKey(code)}.party`;
 export function forgetSquads(code: string) {
   store(seatKey(code), null);
+  store(seatPartyKey(code), null);
   if (stored(CURRENT_KEY) === code) store(CURRENT_KEY, null);
 }
 
@@ -333,7 +336,7 @@ export class SquadsClient {
     readonly code: string,
     opts: { party?: string | null } = {},
   ) {
-    this.party = opts.party ?? null;
+    this.party = opts.party ?? stored(seatPartyKey(code));
   }
 
   subscribe(fn: () => void): () => void {
@@ -653,6 +656,7 @@ export class SquadsClient {
         if (!msg.test) this.cheatLines = false;
         this.error = null;
         store(seatKey(this.code), msg.token);
+        if (this.party) store(seatPartyKey(this.code), this.party);
         store(CURRENT_KEY, this.code);
         void this.reportSpeed();
         // (A reconnect: the server dropped what this screen was watching.)
