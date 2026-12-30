@@ -83,8 +83,8 @@
   "crates.bonusItemAt": "Item bônus · {chance}",
   "crates.welcomeAbout": "A Welcome Crate 1 é sua na primeira visita, e a 2, por terminar {n} partidas em qualquer modo ou contra qualquer chefe. A segunda nunca repete a montaria.",
   "crates.rides": "Montarias possíveis",
-  "crates.forgeLine": "Da sua Forge Crate. Você pode forjar este item no ferreiro.",
-  "crates.forgeBlurb": "Um item Lendário ou Mítico que você pode forjar",
+  "crates.forgeLine": "Da sua Forge Crate. O ferreiro da loja da vila pode gravar este item.",
+  "crates.forgeBlurb": "Um item Lendário ou Mítico que você pode gravar",
   "crates.haveOne": "Você tem 1 · Não precisa de chave",
   "crates.chestBlurb": "Prêmio por terminar todos os tutoriais",
   "crates.chestSure": "Um dos seus itens é sempre Lendário ou Mítico.",
@@ -152,5 +152,6 @@
   "crates.kingEffect": "Efeito do God King",
   "crates.on": "Ativo",
   "crates.moreKingEffects": "Mais efeitos do God King na {shop}",
-  "crates.shopLink": "Loja ›"
+  "crates.shopLink": "Loja ›",
+  "crates.toSmith": "▶ Ir ao ferreiro"
 }

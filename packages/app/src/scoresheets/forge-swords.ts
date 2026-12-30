@@ -212,10 +212,3 @@ export function swordRuns(look: SwordLook): Run[] {
   });
   return runs;
 }
-
-/** The sword's silhouette as an SVG path (the light's mask). */
-export function swordSilhouette(): string {
-  return swordRuns("dull")
-    .map((r) => `M${r.x} ${r.y}h${r.w}v1h-${r.w}z`)
-    .join("");
-}

@@ -1131,8 +1131,8 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
   his counter; his card ("Boards", opens at the counter's four squares) is his list (`town/BoardKeeper.tsx`, preview `BoardPreview.tsx`, a chunk of
   its own); the King's stall is "Coming soon", the rest display only. Boards: [shop.md](shop.md). [2026-12-12-town-shop-boards.md](../decisions/2026-12-12-town-shop-boards.md)
   Since Dec 17 the seasonal stall's corner is the walrus's forge (the `forge` piece, its fire four frames), and the walrus
-  (`characters/walrus.ts`) is the room's second keeper (`TOWN_SHOP.aside`, "Forge", on squares 7-8 of row 2, talked to from row 3): his card is
-  the Forge window ([scoresheets.md](scoresheets.md)).
+  (`characters/walrus.ts`) is the room's second keeper (`TOWN_SHOP.aside`, "Blacksmith", on squares 7-8 of row 2, talked to from rows 3 and 4): his
+  card is his window ([scoresheets.md](scoresheets.md)).
 - **Out front** (Dec 17; [2026-12-17-shop-front-penguin.md](../decisions/2026-12-17-shop-front-penguin.md)):
   - **The sign:** a "BIG SALE" A-frame (`houses/sale-sign.ts`), a prop of its own kind (`sign`, `world.ts SALE_SIGN_PROP`) on the sidewalk
     west of the door, `TOWN_FEEL.saleSignIn` in from the front's west end. It's walked round like a lamp, and a tap on its square is the shop's.

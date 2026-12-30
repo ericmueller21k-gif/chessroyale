@@ -10,6 +10,8 @@
  * - `idle` (loops, about 3.4 s): two strikes on the hot bar (the hammer up, the swing, the strike with a burst of sparks and the bar
  *   glowing white-hot, the sparks falling), a rest with a blink, and a breath.
  * - `wave` (once, as his card opens): the hammer raised high, a nod; `talk` (loops while his line shows): his muzzle bobs.
+ * - `etch` (once, Dec 30): your item on the anvil in the hot bar's place (scoresheets/Forge.tsx draws it behind him, in `ETCH_ITEM`), struck
+ *   three times, the last from higher (cues `clang`, `clang`, `last`), then the hammer raised.
  */
 import type { Anim, Character, Frame, Layer, Part } from "./sprite.ts";
 import { lazyAnim } from "./sprite.ts";
@@ -125,7 +127,7 @@ function creases(c: Cv, cx: number, cy: number, rx: number, ry: number, seed: nu
 }
 
 /** The hammer's three poses: raised over his head, mid-swing, down on the bar. */
-type Swing = "up" | "mid" | "down" | "rest" | "high";
+type Swing = "up" | "mid" | "down" | "rest" | "high" | "item";
 interface Pose {
   /** How far he sinks (px): a breath, a strike's follow-through. */
   bob?: number;
@@ -137,10 +139,16 @@ interface Pose {
   mouth?: boolean;
   /** His head tipped down a pixel (a nod). */
   nod?: boolean;
+  /** No hot bar on the anvil: your item lies there (`etch`), and the sparks fly from its top. */
+  bare?: boolean;
 }
 
 /** The anvil's top's middle and the hot bar on it (frame pixels). */
 const ANV = { x: FX + 33, top: FY - 19 } as const;
+/** Your item's box on the anvil as he etches it (frame pixels): its foot on the anvil's face. */
+export const ETCH_ITEM = { x: ANV.x - 13, y: ANV.top - 24, size: 26 } as const;
+/** How far over the anvil's face the hammer meets an item. */
+const ITEM_UP = 17;
 
 function draw(p: Pose): Part {
   const c = cv();
@@ -166,11 +174,12 @@ function draw(p: Pose): Part {
   for (let x = ANV.x - 12; x <= ANV.x - 10; x++) for (let y = ANV.top + 1; y <= ANV.top + 3; y++) put(c, x, y, y === ANV.top + 1 ? "A" : "a");
   for (let x = ANV.x - 7; x <= ANV.x + 7; x++) put(c, x, FY - 10, x < ANV.x - 5 ? "a" : "C");
   // The hot bar on its face: white-hot at the strike, cooling to its ends.
-  for (let x = ANV.x - 6; x <= ANV.x + 3; x++)
-    for (let y = ANV.top - 1; y <= ANV.top; y++) {
-      const d = Math.abs(x - (ANV.x - 1));
-      put(c, x, y, d <= 1 ? "1" : d <= 3 ? "2" : d <= 4 ? "3" : "4");
-    }
+  if (!p.bare)
+    for (let x = ANV.x - 6; x <= ANV.x + 3; x++)
+      for (let y = ANV.top - 1; y <= ANV.top; y++) {
+        const d = Math.abs(x - (ANV.x - 1));
+        put(c, x, y, d <= 1 ? "1" : d <= 3 ? "2" : d <= 4 ? "3" : "4");
+      }
 
   // ---- Him.
   const by = FY - 17 + bob;
@@ -205,6 +214,7 @@ function draw(p: Pose): Part {
     up: { hx: FX + 15, hy: by - 18, ex: FX + 10, ey: by - 29 },
     mid: { hx: FX + 20, hy: by - 10, ex: FX + 29, ey: by - 17 },
     down: { hx: FX + 22, hy: ANV.top - 5, ex: ANV.x - 1, ey: ANV.top - 4 },
+    item: { hx: FX + 20, hy: ANV.top - ITEM_UP - 1, ex: ANV.x - 1, ey: ANV.top - ITEM_UP },
     rest: { hx: FX + 21, hy: ANV.top - 3, ex: ANV.x - 1, ey: ANV.top - 3 },
   };
   const hd = hold[swing];
@@ -282,7 +292,7 @@ function draw(p: Pose): Part {
       const a = -Math.PI * (0.08 + 0.84 * hash(i, 3, 41));
       const r = (sp === 1 ? 4 : sp === 2 ? 9 : 13) + hash(i, 4, 41) * (sp === 1 ? 6 : 8);
       const x = ANV.x - 1 + Math.cos(a) * r * 1.3;
-      const y = ANV.top - 3 + Math.sin(a) * r * 0.8 + (sp - 1) * (sp - 1) * 2.5 * hash(i, 5, 41);
+      const y = ANV.top - (p.bare ? ITEM_UP - 3 : 3) + Math.sin(a) * r * 0.8 + (sp - 1) * (sp - 1) * 2.5 * hash(i, 5, 41);
       const k = sp === 1 ? (i % 3 === 0 ? "1" : "2") : sp === 2 ? (i % 2 ? "2" : "3") : "3";
       put(c, x, y, k);
       if (sp === 1 && i % 2 === 0) put(c, x - Math.cos(a), y - Math.sin(a), "2");
@@ -334,6 +344,28 @@ const talk: Anim = lazyAnim(() => ({
   loop: true,
   frames: [fr(140, { swing: "rest", mouth: true }), fr(120, { swing: "rest" }), fr(160, { swing: "rest", mouth: true }), fr(220, { swing: "rest" })],
 }));
+/** Your item, struck three times: the last from higher and harder (its cue is `last`), then the hammer up as its etching shows. */
+const etch: Anim = lazyAnim(() => {
+  const strike = (cue: string): Frame[] => [
+    fr(60, { swing: "mid", bare: true }),
+    fr(100, { swing: "item", bob: 1, sparks: 1, bare: true }, { cue }),
+    fr(90, { swing: "item", bob: 1, sparks: 2, bare: true }),
+    fr(110, { swing: "mid", sparks: 3, bare: true }),
+  ];
+  return {
+    loop: false,
+    frames: [
+      fr(420, { swing: "up", bare: true }),
+      ...strike("clang"),
+      fr(380, { swing: "up", bare: true }),
+      ...strike("clang"),
+      fr(220, { swing: "up", bare: true }),
+      fr(320, { swing: "high", bob: -1, bare: true }),
+      ...strike("last"),
+      fr(500, { swing: "up", bare: true }),
+    ],
+  };
+});
 
 export const SIDEKICK_WALRUS: Character = {
   id: "sidekick-walrus-smith",
@@ -344,5 +376,5 @@ export const SIDEKICK_WALRUS: Character = {
   palette: PALETTE,
   halo: "#2a1a14",
   parts,
-  anims: { idle, wave, talk },
+  anims: { idle, wave, talk, etch },
 };

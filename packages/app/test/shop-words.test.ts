@@ -160,7 +160,7 @@ describe("the shop's English is core's, word for word", () => {
 
   it("the forge: its lines, its tiers, the quest that gives one, and the pop in a 1 v 1", () => {
     const L = FORGE_LINES;
-    expect([t("scoresheets.off"), t("scoresheets.noForgeable"), t("scoresheets.which"), t("scoresheets.noWelcome"), t("scoresheets.noCup")]).toEqual([L.off, L.noForgeable, L.block.tier, L.block.welcome, L.block.cup]);
+    expect([t("scoresheets.off"), t("scoresheets.noForgeable"), t("scoresheets.noWelcome"), t("scoresheets.noCup")]).toEqual([L.off, L.noForgeable, L.block.welcome, L.block.cup]);
     for (const x of ETCH_TIERS) expect(t(`scoresheets.forge.${x}`)).toBe(forgeName(x));
     expect(t("scoresheets.questGot", { n: 5 })).toBe(`${QUESTS.forger.name}: you played 5 games.`);
     for (const e of ETCHINGS) {
