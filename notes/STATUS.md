@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 03:10Z.** #1904 at e755db5ad (review's faults fixed; full run; delta review by session_01JuCWRs33E1UBAE2gZ1sfc8). #1906 red on one unit test of its own (tutorial-duel.test.ts reads a fixed file list; moved marker): helper fixing, run canceled. Main 3102fa420 all clean (2,309 passed). Party lead: `setAlarm(0)` fault found live by two testers, being fixed. Check sounds A/B/C sent to Eric; he said drop the AI-credit talk: never raise it again. Open with him: check sound, etchings list, Mythic boards, party design.
+
 - **Dec 30 03:05Z (real clock; the four entries below are stamped too late).** Champion on check: session_01JuCWRrMjaqdKT58vniFM2g (drawings first). **Party lead review: two fixes** on party-tower (no upper limit on the hold; 50 v 50's Leave), with session_01JuCWRs5cFXnn6otrperTNX, delta by session_01JuCWRrLrWSqNZa5hfQba5f. **New etchings list** `notes/etchings-new-list.md` sent to Eric in short; on his yes tell part A (session_01JuCWRu5gXRUCcv2ESVPnhj). My call: Checkmates stays in Silver; a game counts only after 5 moves by each side.
 
 - **Dec 30 ~03:55Z. ERIC (message 179, voice):** 1 v 1 ideas: 1 promotion YES, 2 Always queen NO, 3 red glow YES, 4 looking back YES. Sounds fine except CHECK: a quick double tap like other sites' (three takes coming). NEW: your champion does a short threatening animation when you give check, all champions, off in Focus mode (brief `champion-check.md`, drawings first). **Spotify: he only meant his own offline files; NO public release** (soundtrack helper told; only the page stays).
