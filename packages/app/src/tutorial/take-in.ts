@@ -1,9 +1,10 @@
 import { TUTORIAL, type TutorialPartId } from "@chessroyale/core";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
-import { onAccountChange } from "../account.ts";
+import { account, onAccountChange } from "../account.ts";
 import { friendsLoad, onFriendsChange } from "../friends.ts";
-import { holdTutorials, tutorialOpen, watchTutorials } from "./open.ts";
-import { takeIn, tutorialWaits } from "./progress.ts";
+import { fetchTutorial } from "./Layer.tsx";
+import { appBusy, holdTutorials, tutorialOpen, useTutorialOpen, watchTutorials } from "./open.ts";
+import { takeIn, tutorialDue, tutorialWaits } from "./progress.ts";
 
 /**
  * Takes a new account into `part` from the screen that calls it, once `here` is true and nothing holds it (open.ts `tutorialsHeld`). It first
@@ -55,4 +56,45 @@ export function tookIn(part: TutorialPartId): Promise<void> {
 /** Holds the tutorials' automatic start while `on`: something the player has open that one mustn't cover. */
 export function useHoldTutorials(on = true): void {
   useLayoutEffect(() => (on ? holdTutorials() : undefined), [on]);
+}
+
+/**
+ * A new account goes straight into its first tutorial (Eric, Dec 30): home stays dark from its first drawing until the part's own dark opens
+ * over it, with no walkthrough. If anything was in the way on this page load (a friend's invite, a match, a search, a party), or the part didn't
+ * load, this account has home as it always was: the walkthrough, then the tutorial as that closes.
+ */
+const FIRST = TUTORIAL.parts[0];
+let usual: string | null = null;
+const user = () => account().profile?.user.id ?? null;
+const homeFirst = () => void (usual = user());
+/** Told by the app as it draws: something came before home. */
+export const noteTutorialsBusy = (): void => void (usual !== user() && appBusy() && tutorialDue(FIRST) && homeFirst());
+
+/** `asked`: the walkthrough was asked for, so it comes first. Its answer: whether home goes straight in, and whether the part has been loaded. */
+export function useStraightIn(asked: () => boolean) {
+  const [on, setOn] = useState(() => tutorialDue(FIRST) && usual !== user() && !asked());
+  const [code, setCode] = useState<"coming" | "here" | "failed">("coming");
+  useEffect(() => {
+    if (on) void fetchTutorial(FIRST).then((ok) => setCode(ok ? "here" : "failed"));
+  }, []);
+  return { on, here: code === "here", failed: code === "failed", setOn };
+}
+
+/**
+ * Whether home is dark now. `inTheWay`: something of home's own is open. Going in, `seen` is called (the walkthrough counts as seen); `onHome` is
+ * called as home shows, before the frame is drawn: once the tutorial is over, or at once with something in the way.
+ */
+export function useHomeDark({ on, failed, setOn }: ReturnType<typeof useStraightIn>, inTheWay: boolean, seen: () => void, onHome: () => void): boolean {
+  const open = !!useTutorialOpen();
+  const home = on && !open && (inTheWay || failed || appBusy() || !tutorialDue(FIRST));
+  useLayoutEffect(() => {
+    if (on && open) seen();
+  }, [on, open]);
+  useLayoutEffect(() => {
+    if (!home) return;
+    homeFirst();
+    setOn(false);
+    onHome();
+  }, [home]);
+  return on && !home;
 }

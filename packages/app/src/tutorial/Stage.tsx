@@ -13,7 +13,7 @@ import { dipMusic, undipMusic } from "../music.ts";
 import { captureError } from "../problems.ts";
 import { BarsOnClock, TutorialClock } from "./clock.ts";
 import { chestPage } from "./ChestButton.tsx";
-import { crateComing, crateWaits } from "./crates.ts";
+import { crateComing, crateToEarn, crateWaits } from "./crates.ts";
 import { walkWith } from "../welcome-chest/got.ts";
 import { Edge } from "./Edge.tsx";
 import { EndCard } from "./EndCard.tsx";
@@ -46,7 +46,7 @@ const isPart = (p: TutorialId): p is TutorialPartId => (TUTORIAL.parts as readon
 type AnyPart = TutorialPart<unknown>;
 /** A part with everything it shows first loaded, your own pawn too. */
 type Ready = { part: AnyPart; you: OpeningPawn };
-const codeOf = async (id: TutorialId): Promise<AnyPart> => {
+export const codeOf = async (id: TutorialId): Promise<AnyPart> => {
   const [p] = await Promise.all([PARTS[id](), document.fonts?.ready]);
   await loadWords(p.words ?? [id]);
   return p;
@@ -128,7 +128,8 @@ function closeOn(error: unknown, part: TutorialId): void {
   });
 }
 
-/** The kit's own step about the buttons at the top. */
+/** The kit's own steps in the first part: that it's short with a free crate at its end, then the buttons at the top. */
+const SHORT = "short";
 const BUTTONS = "buttons";
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** What his place goes by is at rest once it has stood still this long (ms). */
@@ -232,6 +233,7 @@ function Running({ part, you, at, after, back }: { part: AnyPart; you: OpeningPa
     ];
     // (Eric, Dec 26: what the buttons at the top do, said "once in one tutorial only": as the first part begins, the first time this account plays it here.)
     const first = part.id === TUTORIAL.parts[0] && !at && !kept && !toldButtons() && !finishedTutorials().includes(part.id);
+    if ((first && crateToEarn(part.id)) || at === SHORT) opening.push({ id: SHORT, say: "tutorial.kit.short" });
     if (first || at === BUTTONS) opening.push({ id: BUTTONS, say: "tutorial.kit.buttons", light: "tut-buttons" });
     const runner: Runner<unknown> = new Runner<unknown>({ ...part, steps: [...(part.straight ? [] : opening), ...part.steps] }, part.open(ctx), {
       changed: () => redraw(),
@@ -288,7 +290,7 @@ function Running({ part, you, at, after, back }: { part: AnyPart; you: OpeningPa
     if (state.kind !== "line" || !step) return;
     if (step.id === BUTTONS) tellButtons();
     // (In the opening there's nothing to come back to yet.)
-    if (step.id !== "opening" && step.id !== "lights") keepPlace(part.id, step.id === BUTTONS ? part.steps[0]!.id : step.id);
+    if (!["opening", "lights", SHORT].includes(step.id)) keepPlace(part.id, step.id === BUTTONS ? part.steps[0]!.id : step.id);
   }, [step, state.kind, done]);
   // Until the end card (or any other way out: this effect's own end) the time on every screen is the match's. As the card comes, played or
   // skipped, the part is left: its scenes, sounds and match stop under it.
@@ -460,7 +462,7 @@ function Running({ part, you, at, after, back }: { part: AnyPart; you: OpeningPa
             <Narrator text={text} at={says?.line.at ?? 0} whole={!!says?.line.whole || !line?.line} hint={tt(says?.line.last && says.step.only ? "tutorial.kit.tapGlow" : "tutorial.kit.tap")} hidden={!line?.line || done} quiet={quiet} />
           </div>
           <div ref={darkEl} class={`tut-dark${kept ? " on" : ""}`} aria-hidden="true" />
-          {asking && !done && <SkipAsk onKeep={() => setAsking(false)} onSkip={() => { setAsking(false); setSkipped(true); }} />}
+          {asking && !done && <SkipAsk crate={crateToEarn(part.id)} onKeep={() => setAsking(false)} onSkip={() => { setAsking(false); setSkipped(true); }} />}
           {/* (Dark until what comes next is up: the page never shows in full light in between.) */}
           {done && !end && <div class="tut-scrim" />}
           {end === "card" && <EndCard part={after ?? part.id} skipped={skipped && !after} onNext={(p: TutorialPartId) => openTutorial(p)} onClose={closeTutorial} />}

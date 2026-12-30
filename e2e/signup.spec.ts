@@ -3,6 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import { NAME_CHANGE_LINES, PASSWORD_CARD_LINES, PLAYER_AGE, RANKED_EMAIL_LINE, SIGN_UP_LINES, SUPPORT_CODE_LINE, ageClosedLine } from "@chessroyale/core";
 import { localSql, named, pageAccountId, pickMode, test } from "./helpers.ts";
 import { plainTag } from "./plain-tag.ts";
+import { noteFrames } from "./tutorial-walk.ts";
 
 /**
  * Making an account and signing in (Eric, Dec 24; docs/decisions/2026-12-24-sign-up.md), on a phone, against the real server: a username
@@ -455,6 +456,24 @@ test.describe("a friend who makes an account from an invite link (Dec 26)", () =
     await join(other).getByRole("button", { name: "Close" }).click();
     await expect(tour(other)).toBeVisible();
   });
+});
+
+test.describe("a new account's first moments (Eric, Dec 30)", () => {
+  test.use({ tutorialSeen: false, tutorialsTaken: false });
+
+  for (const email of [false, true])
+    test(`${email ? "with an email, its card first, over the dark, then" : "from the sign-up"} straight to the light on your pawn: home isn't seen for a frame`, async ({ page }) => {
+      await signInOn(page);
+      const frames = await noteFrames(page);
+      await page.goto("/");
+      const name = `Fay${tag()}`;
+      await signUp(page, name, email ? `${name}@example.com` : undefined);
+      if (email) await page.getByRole("dialog", { name: "Confirm your email" }).getByRole("button", { name: "Close" }).click();
+      await expect(page.locator(".tut-opening.beam .tut-you")).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator(".tut-name")).toHaveText(name);
+      expect(await frames()).toContain("dark");
+      expect(await frames()).not.toContain("home");
+    });
 });
 
 test("the phone's keyboard never covers the field being filled or its button: every form and card with a text box, at each phone's size @phone-only", async ({ page }) => {

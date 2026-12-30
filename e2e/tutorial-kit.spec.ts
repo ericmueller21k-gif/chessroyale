@@ -1,7 +1,7 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { FRIENDS, TUTORIAL } from "@chessroyale/core";
 import { asSignedIn, localSql, named, pickMode, tapInTown, test } from "./helpers.ts";
-import { WALK_TEST_MS, noteSteps, walkTutorial } from "./tutorial-walk.ts";
+import { WALK_TEST_MS, noteFrames, noteSteps, walkTutorial } from "./tutorial-walk.ts";
 
 /**
  * The tutorials' kit (docs/areas/tutorial.md), played on its own sample by tapping only what glows. The admins' switch (`/?tutorial=<part>`) is on
@@ -55,6 +55,32 @@ test("Skip tutorial, Escape and Back ask the same question; Keep going changes n
   await page.getByTestId("tut-skip").click();
   await ask.getByRole("button", { name: "Skip", exact: true }).click();
   await expect(page.getByTestId("tut-end")).toBeVisible();
+});
+
+test("the skip question says what finishing gives until the part's crate is earned, and the first part says it once near its start @phone-only", async ({ page }) => {
+  await page.goto("/?nolanding");
+  const id = await asSignedIn(page, "skip-crate");
+  const note = page.locator("#tut-ask-note");
+  const ask = async (part: string) => {
+    await page.goto(`/?nolanding&quick&tutorial=${part}`);
+    await expect(page.locator(".tut-box.on")).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId("tut-skip").click();
+  };
+  await ask("crowd");
+  await expect(note).toHaveText("Finish it to get a free crate. You can play it any time from the bottom of Settings.");
+  await expect(page.getByTestId("tut-skip-ask").getByRole("button")).toHaveText(["Keep going", "Skip"]);
+  await page.getByRole("button", { name: "Keep going" }).click();
+  const said: string[] = [];
+  await expect(async () => {
+    const now = (await page.locator(".tut-words").textContent()) ?? "";
+    if (now !== said.at(-1)) said.push(now);
+    if ((await step(page)) !== "shrink") await page.mouse.click(12, 300);
+    expect(await step(page)).toBe("shrink");
+  }).toPass({ intervals: [80], timeout: 30_000 });
+  expect(said.filter((s) => /free crate/.test(s))).toHaveLength(1);
+  await localSql(page, "INSERT OR REPLACE INTO tutorials (user_id, part, started_at, finished_at) VALUES (?, 'duel', 1, 2)", id);
+  await ask("duel");
+  await expect(note).toHaveText("You can play it any time from the bottom of Settings.");
 });
 
 test("a held clock stops the real move clock and its bar; a move answers two taps or a drag", async ({ page }) => {
@@ -406,25 +432,50 @@ test.describe("a new account", () => {
     await expect(root(page)).toHaveCount(0);
   };
 
-  test("is taken into the first tutorial as home's walkthrough closes, once ever; a guest isn't", async ({ page }) => {
+  test("goes straight into the first tutorial, once ever: home isn't seen for a frame before it and the walkthrough never comes; a guest has the walkthrough alone", async ({ page }) => {
+    const tour = page.getByRole("dialog", { name: "Welcome walkthrough" });
     await page.goto("/?nolanding");
     await page.locator(".wt-skip").click({ timeout: 30_000 });
     await page.waitForTimeout(1500);
     await expect(root(page)).toHaveCount(0);
     await page.evaluate(() => localStorage.removeItem("hunchess.tutorial.dismissed"));
     await asSignedIn(page, "taken-in");
+    const frames = await noteFrames(page);
     await page.goto("/?nolanding");
-    await expect(page.locator(".wt-skip")).toBeVisible({ timeout: 30_000 });
-    await expect(root(page)).toHaveCount(0);
-    await page.locator(".wt-skip").click();
-    await expect(page.locator('.tut-root[data-tutorial="crowd"]')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('.tut-root[data-tutorial="crowd"] .tut-stage')).toHaveCount(1, { timeout: 30_000 });
+    await expect(page.locator(".tut-opening.beam .tut-you")).toBeVisible({ timeout: 30_000 });
+    const seen = await frames();
+    expect(seen).toContain("dark");
+    expect(seen).not.toContain("home");
     await skip(page);
+    await expect(page.getByTestId("home-tutorials")).toBeVisible();
+    await page.waitForTimeout(1500);
+    await expect(tour).toHaveCount(0);
     // (By the server's word on any device: this one's own note is cleared.)
     await page.evaluate(() => localStorage.removeItem("hunchess.tutorials.taken"));
     await page.goto("/?nolanding");
     await expect(page.getByTestId("home-tutorials")).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(1500);
     await expect(root(page)).toHaveCount(0);
+    await expect(tour).toHaveCount(0);
+    // (Settings' own button still brings the walkthrough back.)
+    await page.goto("/settings");
+    await page.getByRole("button", { name: /Show the walkthrough again/ }).click();
+    await page.goto("/?nolanding");
+    await expect(tour).toBeVisible({ timeout: 30_000 });
+  });
+
+  test("whose first tutorial doesn't load has home as ever, with the walkthrough @phone-only", async ({ page }) => {
+    await page.goto("/faq");
+    await asSignedIn(page, "no-code");
+    await page.route(/\/assets\/Stage-[^/]*\.js$/, (r) => r.abort("connectionreset"));
+    const frames = await noteFrames(page);
+    await page.goto("/?nolanding");
+    await expect(page.getByRole("dialog", { name: "Welcome walkthrough" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("home-dark")).toHaveCount(0);
+    await expect(root(page)).toHaveCount(0);
+    // (And the frames say so: what "home isn't seen" above goes by.)
+    expect(await frames()).toContain("home");
   });
 
   test("meets the tower's tutorial the first time it walks into the tower @phone-only", async ({ page }) => {

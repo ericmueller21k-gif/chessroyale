@@ -12849,6 +12849,13 @@ button.fd-logo {
   padding: calc(env(safe-area-inset-top) + 20px) calc(18px + env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 22px)
     calc(18px + env(safe-area-inset-left));
 }
+/* (A new account on its way into its first tutorial: the tutorial's own dark, under the account's cards. Dec 30.) */
+.fd-dark {
+  position: fixed;
+  inset: 0;
+  z-index: 59;
+  background: #000;
+}
 .fd-top {
   display: flex;
   align-items: center;

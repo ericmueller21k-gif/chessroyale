@@ -51,6 +51,7 @@ import { DuelScreen } from "./components/DuelScreen.tsx";
 import { focusFor } from "./scoresheets/focus.ts";
 import { inviteToast, onFriendsChange, setInviteHost } from "./friends.ts";
 import { busyChanged, holdTutorials, setBusy } from "./tutorial/open.ts";
+import { noteTutorialsBusy } from "./tutorial/take-in.ts";
 import { FriendsScreen } from "./screens/Friends.tsx";
 import { SettingsScreen } from "./screens/Settings.tsx";
 import { COMPUTER as TOWN_FRAMED, TownPage, WorldFrame, type BotGameAsk, type Stand } from "./town/TownPage.tsx";
@@ -1821,7 +1822,7 @@ export function App() {
     if (gameOn) return keepingPage(gameOn);
   }, [gameOn, match?.phase.kind, squads?.lobby?.phase]);
   // (After the one above: a search it starts is known by then. The tower's party and an invite's toast change without the app being drawn.)
-  useEffect(busyChanged);
+  useEffect(() => (busyChanged(), noteTutorialsBusy()));
   useEffect(() => {
     const off = [onTowerParty(busyChanged), onFriendsChange(busyChanged)];
     return () => off.forEach((f) => f());
@@ -3422,7 +3423,7 @@ export function App() {
   const started = !!(match || twoBoards || duel || duelQueue || squads || awayMatch || awaySquads || inLine || watching || showAutoChess || party || partyOpen || crowdParty || townLayer) || loading;
   setBusy(
     () =>
-      started || rejoining || (!!startAgain && !startedAgain.current) || invite === "checking" || !duelLinkUsed.current || !!towerParty() || !!inviteToast(),
+      started || rejoining || (!!startAgain && !startedAgain.current) || invite === "checking" || (!duelLinkUsed.current && (!!duelRejoin || !!duelLinkCode || duelQueueLink || !!savedDuelQueue())) || !!towerParty() || !!inviteToast(),
   );
   // What you're doing, for friends' lists (the friends page's "In Chess Town", Eric, Nov 11): a match's mode, a queue or lobby
   // waiting, the town, auto chess, else the front door's pages ("On the home screen").
