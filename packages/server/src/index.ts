@@ -320,7 +320,7 @@ async function soundtrackRoute(request: Request, rawEnv: Env, url: URL, waitUnti
   const who = readCookie(request, SESSION_COOKIE) ? await accountOr503(request, env, waitUntil) : null;
   if (who instanceof Response) return who;
   if (!who || (signInRequired(env) && !isSignedIn(who))) return json({ message: GUEST_LINES.account, signUp: true }, 401, { "cache-control": "no-store" });
-  return handleSoundtrack(request, url.pathname, rawEnv.ASSETS, url.searchParams.get("as") !== "player" && isAdmin(env, who), Date.now());
+  return handleSoundtrack(request, url.pathname, rawEnv.ASSETS, url.searchParams.get("as") !== "player" && playsAsAdmin(env, who, request), Date.now());
 }
 
 async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Promise<Response> {
