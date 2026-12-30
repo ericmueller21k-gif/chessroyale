@@ -82,7 +82,7 @@ import { rideSpeed } from "../components/rides/scale.ts";
 import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sound.ts";
 import { tutorialWaits } from "../tutorial/progress.ts";
 import { tookIn, useTakeIn } from "../tutorial/take-in.ts";
-import { AREA_BANNER, BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, HOLIDAY_DUNGEON, ITEM_COLORS, ITEM_DEFS, MUSIC, PREVIEW_TOWN, TOWN_ITEM_FRAMES, TOWN_PICTURES, adminPlayable, mountOf, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
+import { AREA_BANNER, BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, HOLIDAY_DUNGEON, ITEM_COLORS, ITEM_DEFS, MUSIC, PREVIEW_TOWN, TOWN_ITEM_FRAMES, TOWN_PICTURES, adminFirst, adminPlayable, bossOfRide, mountOf, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
 import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
 import { ENGINE_3D, engineModule, lookOn, startBare3D, startTown3D, tagWho, type Town3D } from "./engine3d.ts";
@@ -2342,7 +2342,8 @@ function startTown(
     // from every ride, in a random item color; dressed with the bots below. `?crowdRides=N` (Dec 9): a test's crowd the same.)
     const riders = Math.floor(TOWN_ASKED.crowdRides) || 0;
     if (riders > 0) {
-      const rides = ITEM_DEFS.filter((d) => d.slot === "ride");
+      // (Never the ride of a boss who's in the game for admins first: anyone can ask for this crowd.)
+      const rides = ITEM_DEFS.filter((d) => d.slot === "ride" && !adminFirst({ id: bossOfRide(d.hunchess ?? d.id) ?? "" }));
       const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)]!;
       for (const p of town.crowd.slice(0, riders))
         if (!isSprite(p.look)) p.look = { ...p.look, wear: { ride: { def: pick(rides).id, color: pick(ITEM_COLORS).id, blemish: 0, seed: 0 } } };
