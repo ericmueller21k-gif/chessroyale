@@ -251,7 +251,7 @@ export class NetDuel implements DuelSession {
    * Your move sent and not yet answered (F04, Dec 17): the board draws it (`fen`), but the server still has you to move, so the turn and
    * your running clock stay the server's until its answer. Sent again after a reconnect while the game still waits for that ply.
    */
-  private pendingMove: { uci: string; ply: number; fen: string; at: number } | null = null;
+  private pendingMove: { uci: string; ply: number; fen: string; at: number; misses: number } | null = null;
   /** Your vote's pick until the server shows it back: shown over the server's word, and sent again after a reconnect. */
   private myPick: DuelZone | null = null;
   /** Resign, or a draw's offer or answer (at this ply), until the server's game shows it: sent again after a reconnect, if it still applies. */
@@ -607,7 +607,7 @@ export class NetDuel implements DuelSession {
     }
     // Your move on the board at once, as waiting (F04, Dec 17: it was drawn as played, your clock stopped, while a dropped socket kept
     // it from the server): the server still has you to move, so your clock runs on until its answer, which plays it with its own numbers.
-    this.pendingMove = { uci, ply: v.moves.length, fen, at: Date.now() };
+    this.pendingMove = { uci, ply: v.moves.length, fen, at: Date.now(), misses: 0 };
     crumb(`1v1 move ${uci}`);
     this.sendMove();
     this.emit();
@@ -619,8 +619,9 @@ export class NetDuel implements DuelSession {
     if (!p) return;
     const away = this.awayPly === p.ply ? this.awayN : 0;
     this.send({ t: "move", uci: p.uci, ply: p.ply, ...(away ? { away } : {}) });
-    // (Its answer waited for: none within answerMs, while its clock runs, and the link is made again, which says it again.)
-    this.link.ask(() => this.pendingMove === p && this.due(p));
+    // (Its answer waited for: none within answerMs, while its clock runs, and the link is made again, which says it again; each time
+    // a living line gets it no answer, the next wait is twice as long.)
+    this.link.ask(() => this.pendingMove === p && this.due(p) && ++p.misses > 0, p.misses);
   }
 
   resign() {

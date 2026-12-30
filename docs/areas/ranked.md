@@ -228,7 +228,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   `pendingShowMs` ("Sending your move…" then; test: `ranked-1v1.spec.ts` "a dropped socket"; scene `duel-reconnecting`). **A silent socket**
   (Dec 18; [decision](../decisions/2026-12-18-duel-heartbeat.md)): open on both ends with nothing getting through (a phone changing networks),
   which a browser can take minutes to notice. While linked and on screen the app pings (`DUEL_PING`) every `pingEveryMs` (5 s), with each move (`MatchLink.ask`: that ping or the move itself
-  unanswered for `answerMs`, 3 s, or twice the line's trip if slower, reconnects at once, which says the move again; the 1 v 1 only; Dec 30, `duel-drops.test.ts`),
+  unanswered for `answerMs`, 3 s, or twice the line's trip if slower, reconnects at once, which says the move again (a server that never acts on it: twice the wait each time, 24 s at most); the 1 v 1 only; Dec 30, `duel-drops.test.ts`),
   and at once when the page comes back; the game object answers through the runtime's auto-response (`setWebSocketAutoResponse`: no wake, no
   socket limit). A ping with nothing heard back for `deadAfterMs` (10 s) drops the socket and reconnects as above (tests: `duel.test.ts` "a
   silent socket", `duel-do.test.ts` "heartbeat", the same e2e). Since Dec 21 all this is `link.ts` (`MatchLink`), the 50 v 50's and Squads' too, and it tries at once when the browser is back online or the page comes back; after `DUEL_LINK.quickTries` tries in a row (about 30 s) they come up to 8 s apart (Dec 22). **Pressed as it drops** (Dec 24,
