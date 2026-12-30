@@ -122,6 +122,9 @@ async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path,
   });
   try {
     const page = await ctx.newPage();
+    // (Chess Town's bosses and kids say a line in its chat every 20 to 45 s, in English everywhere: a page slower to be measured had one line
+    // more than the others. They're kept quiet from the first second. Dec 30.)
+    if (!live) await page.addInitScript(() => void setInterval(() => (window as unknown as { __townChatter?: (on: boolean) => void }).__townChatter?.(false), 1000));
     // (A text drawn before its area's words were loaded shows its key: i18n/index.ts says so.)
     const wordless: string[] = [];
     page.on("console", (m) => m.text().startsWith("i18n:") && wordless.push(m.text()));
@@ -165,10 +168,10 @@ async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path,
       .poll(
         async () => {
           // (And no loading view, home's live window drawn, whose recording is a file of its own, and nothing short still coming in, as the
-          // queue's seats pop in one by one: Dec 24.)
+          // queue's seats pop in one by one: Dec 24. Nor a boss token still without its picture, a file of its own: TokenArt.tsx, Dec 30.)
           const [n, moving] = await page.evaluate(() => [
             document.getElementsByTagName("*").length,
-            !!document.querySelector(".page-loading, .fd-livewin.empty") || document.getAnimations().some((a) => a.playState === "running" && Number(a.effect?.getComputedTiming().endTime ?? 0) < 5000),
+            !!document.querySelector(".page-loading, .fd-livewin.empty, .token-art:not([data-drawn])") || document.getAnimations().some((a) => a.playState === "running" && Number(a.effect?.getComputedTiming().endTime ?? 0) < 5000),
           ] as const);
           same = n === last && !moving ? same + 1 : 0;
           last = n;

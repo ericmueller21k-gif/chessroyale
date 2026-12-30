@@ -79,10 +79,21 @@ function freezeCanComeInTwo(fen: string, mv: string): boolean {
   });
 }
 
+/** The position as your turn `turn` begins (Boss alone, you as White): the boss's reply before it is on the board. */
+async function fenAsTurnBegins(page: Page, turn: number): Promise<string> {
+  const now = () =>
+    page.evaluate(() => {
+      const b = (window as any).match.runner.boards.get(0);
+      return { plies: b.history.length as number, fen: b.fen as string };
+    });
+  await expect.poll(async () => (await now()).plies, { message: `the boss's reply before turn ${turn}`, timeout: 60_000 }).toBe((turn - 1) * 2);
+  return (await now()).fen;
+}
+
 /**
  * Waits for your move, then plays the engine's best allowed move (a power-up's hints follow the same rules). With
  * `lasting`, the best one after which the battle lasts (`lasts`): a test that needs the battle to last. With `keep`, the best
- * one it keeps (a test that needs the next turn to allow something).
+ * one it keeps (a test that needs the next turn to allow something), or the best one of all where it keeps none.
  */
 async function playBest(page: Page, lasting = false, keep?: (fen: string, mv: string) => boolean) {
   await yourMove(page, { timeout: 60_000, settle: false, pause: 300 });
@@ -98,7 +109,15 @@ async function playBest(page: Page, lasting = false, keep?: (fen: string, mv: st
   if ((lasting || keep) && move) {
     const board = await boardNow(page);
     const ok = (mv: string) => (!lasting || lasts(board, mv)) && (!keep || keep(board.fen, mv));
-    if (!ok(move)) move = await engineMove(page, { wait: false, keep: ok, engine: ranked });
+    if (!ok(move)) {
+      const best = move;
+      // (Some positions have none that `keep` keeps: Qh4+ with a bishop on c5, seen on CI. The test then takes what the rules give.)
+      const noneKept = (e: unknown) => {
+        if (keep && e instanceof Error && /no move kept/.test(e.message)) return best;
+        throw e;
+      };
+      move = await engineMove(page, { wait: false, keep: ok, engine: ranked }).catch(noneKept);
+    }
   }
   if (allowed && move && !allowed.includes(move)) throw new Error(`hint ${move} isn't allowed`);
   await submit(page, move, undefined, 20_000);
@@ -174,7 +193,8 @@ const mayPlay = (p: { allowed: string[] | null }, fen: string): string[] => p.al
 
 test("the gingerbread man (Freeze): the rage warning, the blizzard (one random piece moves, then it thaws), then a frozen piece", async ({ page }) => {
   test.setTimeout(6 * 60_000);
-  await page.goto("/?debug&clock=40&bossMoves=7&boss=gingerbread&power=blizzard&laststand=0");
+  // (Room past turn 7: the freeze waits a turn when only your king can move.)
+  await page.goto("/?debug&clock=40&bossMoves=12&boss=gingerbread&power=blizzard&laststand=0");
   await bossAloneFromHome(page);
   await expect(page.locator(".boss-intro")).toBeVisible({ timeout: 30_000 });
   expect(await page.evaluate(() => (window as any).match.boss.name)).toBe("Ginger");
@@ -293,9 +313,16 @@ test("the gingerbread man (Freeze): the rage warning, the blizzard (one random p
   await expect(page.locator(".rage-meter")).toBeVisible();
   await expect(page.locator(".rage-meter.now, .rage-meter.warned, .rage-meter.paused")).toHaveCount(0);
 
-  // (A move after which the boss can't leave only your king to move: then the freeze rightly waits a turn, and the battle ends first.)
-  await playBest(page, false, freezeCanCome);
-  // As the seventh turn begins, the quiet over: FREEZE!; the clock waits for it.
+  // As the seventh turn begins, the quiet over: FREEZE!; the clock waits for it. (A move after which the boss can't leave only your king
+  // to move, if there is one. If he did, no piece can take the freeze: it rightly waits a turn, and is due as the next one begins.)
+  for (let turn = 7; ; turn++) {
+    await playBest(page, false, freezeCanCome);
+    const fen = await fenAsTurnBegins(page, turn);
+    if (chooseFreeze(fen, "w", 0, 0) !== null) break;
+    expect(turn, `turn ${turn}: only the king could move again (${fen})`).toBeLessThan(11);
+    await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+    expect((await powers(page)).frozen, `no piece to freeze in ${fen}`).toBeFalsy();
+  }
   await expect(banner(page, "FREEZE!")).toBeVisible({ timeout: 30_000 });
   // Eric's rule (Nov 5): the power's banner shows your pawn on the right, never the God King; his name whole on the strip.
   await expect(banner(page, "FREEZE!").locator(".kc-target.pc-pawn .avatar")).toBeVisible();
