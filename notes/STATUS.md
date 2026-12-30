@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 ~03:00Z. Board per color: early look SENT to Eric** (no question; goes live after review unless he objects).
+- **Party tests:** town (`claude/party-rest`): many riders arriving froze the town (fixed), your own tag was under others' (fixed); allowed: the 12 different rides nearest you, the loading card doesn't wait for others' rides, a tag mostly covered by a nearer one fades (Eric sees pictures first). Boss (`claude/party-boss`): bots' picks show as they're made (Eric's Oct 30 rule); same-move arrows show every color, tower too.
+
 - **Dec 30 ~02:55Z. #1903 OPEN: the admin sweep** (`claude/admin-sweep` 749bf0256, full run). Settings, Testing: "See the game as a player". List: `notes/admin-sweep-list.md`. After it merges, a small job: tell the server the switch is on, so an admin's tower, bonus/boss crates and crate etchings are a player's (its items 3 to 5); the claw machine's "+3" button goes with it; the drawing switches go behind the test switches at the opening.
 - Party lead fix: d4399685b on `claude/party-tower`, for every kind of party; hold after a game becomes 60 s. Squads' helper tries it with its own fix. One reviewer for both once pushed.
 
