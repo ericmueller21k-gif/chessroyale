@@ -14,6 +14,8 @@ const T0 = 1_800_000_000_000;
 const LAG = 40;
 /** One way, now: a slow line's in its own test. */
 let lag = LAG;
+/** How long the server takes to act on what it hears, now: a slow one's in its own tests. (A ping it answers at once: the runtime does.) */
+let slow = 0;
 const player = (uid: string, name: string): DuelPlayerView => ({ uid, name, look: null, rank: rankView(null) });
 
 type Wire = { held: (() => void)[]; side: Color; readyState: number; heard: boolean; onopen: (() => void) | null; onmessage: ((e: { data: string }) => void) | null; onclose: ((e: { code: number; reason: string }) => void) | null };
@@ -24,6 +26,8 @@ function world() {
   let making: Color = "w";
   const wires: Wire[] = [];
   const opened: Record<Color, number> = { w: 0, b: 0 };
+  /** What each side has been told of the other's coming and going. */
+  const told: Record<Color, boolean[]> = { w: [], b: [] };
   const record: DuelRecord = newDuelRecord("ABCDE", Date.now(), { w: player("uw", "Wendy"), b: player("ub", "Bo") });
   const hello = (c: Color) => wires.filter((x) => x.side === c && x.heard);
   /** Over the wire now; one that is only silent holds what was said (TCP does), for the end of the silence if the socket still lives then. */
@@ -32,6 +36,7 @@ function world() {
     new DuelCore(record, {
       now: () => Date.now(),
       send: (c, msg) => {
+        if (msg.t === "presence") told[c].push(msg.connected[c === "w" ? "b" : "w"]);
         const data = JSON.stringify({ ...msg, now: Date.now() });
         for (const x of hello(c)) setTimeout(() => through(x, () => x.readyState === 1 && x.onmessage?.({ data })), lag);
       },
@@ -80,6 +85,11 @@ function world() {
         const heard = () => {
           if (!wires.includes(this) || this.readyState !== 1) return;
           if (m === DUEL_PING) return void setTimeout(() => through(this, () => this.readyState === 1 && this.onmessage?.({ data: DUEL_PONG })), lag);
+          if (slow) setTimeout(act, slow);
+          else act();
+        };
+        const act = () => {
+          if (!wires.includes(this)) return;
           const msg = JSON.parse(m);
           if (msg.t === "hello") {
             this.heard = true;
@@ -105,6 +115,7 @@ function world() {
     down,
     /** How many sockets each side has opened. */
     opened,
+    told,
     /** Every socket this side opens from here on is theirs (the two apps share one page here). */
     as<T>(c: Color, f: () => T): T {
       making = c;
@@ -140,6 +151,7 @@ describe("a 1 v 1 whose connection drops", () => {
   });
   afterEach(() => {
     lag = LAG;
+    slow = 0;
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
@@ -281,38 +293,107 @@ describe("a 1 v 1 whose connection drops", () => {
   });
 
   /** Dec 30, the code report's 5: a move the server swallowed on a line that lived was never sent again. */
-  it("a move the server never acts on, on a line that lives: said again by a reconnect, and played once", async () => {
+  it("a move the server swallowed, on a line that lives: said again after answerMs on the same socket, played once, and the other player sees nobody go", async () => {
     const w = await playing();
+    w.told.b.length = 0;
     const lost = vi.spyOn(Object.getPrototypeOf(w.room()), "message").mockImplementationOnce(() => undefined);
     w.apps.w.move("g1f3");
     await wait(DUEL_LINK.answerMs - 100);
     expect(lost).toHaveBeenCalledTimes(1);
     expect(w.apps.w.snapshot()).toMatchObject({ pending: { move: "g1f3" } });
-    await wait(DUEL_LINK.reconnectMaxMs + 500);
+    await wait(300);
     expect(w.record.game!.moves).toEqual(["e2e4", "e7e5", "g1f3"]);
     expect(w.apps.w.snapshot().pending).toBeUndefined();
-    expect(w.opened.w).toBe(2);
+    expect(w.opened.w).toBe(1);
+    expect(w.told.b).toEqual([]);
     lost.mockRestore();
     same(w);
   });
 
-  it("a move the server never acts on at all: each reconnect waits twice as long as the last, 24 s at most, and it's played once the server does", async () => {
+  it("a move the server never acts on at all: said again at 3 s, a new socket 6 s later, then 12, then 24 s apart; and it's played once the server does", async () => {
     const w = await playing();
+    w.told.b.length = 0;
     const lost = vi.spyOn(Object.getPrototypeOf(w.room()), "message").mockImplementation(() => undefined);
     const began = Date.now();
     const at: number[] = [];
     w.apps.w.move("g1f3");
-    for (let sockets = w.opened.w; Date.now() - began < 100_000; await wait(100)) if (w.opened.w > sockets) (sockets = w.opened.w), at.push(Date.now() - began);
+    for (let sockets = w.opened.w; Date.now() - began < 80_000; await wait(100)) if (w.opened.w > sockets) (sockets = w.opened.w), at.push(Date.now() - began);
     const gaps = at.map((x, i) => x - (at[i - 1] ?? 0));
-    expect(gaps).toHaveLength(6);
-    for (const [i, ms] of [3_000, 6_000, 12_000, 24_000, 24_000, 24_000].entries()) {
+    expect(gaps).toHaveLength(4);
+    for (const [i, ms] of [9_000, 12_000, 24_000, 24_000].entries()) {
       expect(gaps[i]).toBeGreaterThanOrEqual(ms);
       expect(gaps[i]).toBeLessThan(ms + 1_000);
     }
+    // (The other player: gone and back, once for each.)
+    expect(w.told.b).toEqual(at.flatMap(() => [false, true]));
+    // (Heard on every socket: twice on the first, once on each after.)
+    expect(lost).toHaveBeenCalledTimes(6);
     lost.mockRestore();
     await wait(DUEL_LINK.askMaxMs + DUEL_LINK.reconnectMaxMs);
     expect(w.record.game!.moves).toEqual(["e2e4", "e7e5", "g1f3"]);
     same(w);
+  });
+
+  /** Dec 30, the link's review: a server 3.5 to 4 s behind on a fast line made every move reconnect. */
+  for (const ms of [1000, 2900, 3500, 4000, 6000])
+    it(`a server that takes ${ms} ms to act: no reconnect, nobody seen to go, and each move said at most twice`, async () => {
+      const w = await playing();
+      w.told.w.length = w.told.b.length = 0;
+      slow = ms;
+      const heard = vi.spyOn(Object.getPrototypeOf(w.room()), "message");
+      const line = ["g1f3", "b8c6", "f1c4", "g8f6", "d2d3", "f8c5"];
+      const copies: number[] = [];
+      for (const [i, m] of line.entries()) {
+        const before = heard.mock.calls.length;
+        const app = w.apps[i % 2 ? "b" : "w"];
+        app.move(m);
+        for (let t = 0; t < ms * 2 + 200; t += 100) {
+          await wait(100);
+          expect(app.snapshot().reconnecting).toBeUndefined();
+        }
+        copies.push(heard.mock.calls.length - before);
+      }
+      expect(copies).toEqual(line.map(() => (ms > DUEL_LINK.answerMs ? 2 : 1)));
+      expect(w.record.game!.moves).toEqual(["e2e4", "e7e5", ...line]);
+      expect(w.opened).toEqual({ w: 1, b: 1 });
+      expect(w.told).toEqual({ w: [], b: [] });
+      heard.mockRestore();
+      slow = 0;
+      same(w);
+    });
+
+  it("a second copy that comes after the first was played, and after the reply to it, changes nothing", async () => {
+    const w = await playing();
+    slow = 3500;
+    w.apps.w.move("g1f3");
+    await wait(3500 + LAG * 2 + 20);
+    expect(w.record.game!.moves).toHaveLength(3);
+    // (Black replies at once, and the server is quick with it: White's second copy, said at 3 s, is still to come.)
+    slow = 0;
+    w.apps.b.move("b8c6");
+    await wait(200);
+    const clocks = { ...w.record.game!.clocks };
+    await wait(4000);
+    expect(w.record.game!.moves).toEqual(["e2e4", "e7e5", "g1f3", "b8c6"]);
+    expect(w.record.game!.clocks).toEqual(clocks);
+    expect(w.opened).toEqual({ w: 1, b: 1 });
+    same(w);
+  });
+
+  it("a phone that slept right after a move: the answer that came meanwhile is heard before the socket is judged", async () => {
+    const w = await playing();
+    w.apps.w.move("g1f3");
+    await wait(LAG + 10);
+    w.drop("w", "silent");
+    await wait(DUEL_LINK.answerMs - LAG - 20);
+    // (Asleep a minute; awake, its overdue timer runs before what was waiting to be heard.)
+    vi.setSystemTime(Date.now() + 60_000);
+    await wait(20);
+    w.back("w");
+    await wait(DUEL_LINK.lateMs * 2);
+    expect(w.opened.w).toBe(1);
+    expect(w.apps.w.snapshot().pending).toBeUndefined();
+    expect(w.apps.w.snapshot().reconnecting).toBeUndefined();
   });
 
   for (const trip of [800, 2000, 4000])
