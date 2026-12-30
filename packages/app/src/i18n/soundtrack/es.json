@@ -1,0 +1,8 @@
+{
+  "soundtrack.title": "Banda sonora",
+  "soundtrack.failed": "La banda sonora no se cargó.",
+  "soundtrack.play": "Reproducir {song}",
+  "soundtrack.pause": "Pausar {song}",
+  "soundtrack.download": "Descargar {song}",
+  "soundtrack.all": "Descargar todo ({n} MB)"
+}

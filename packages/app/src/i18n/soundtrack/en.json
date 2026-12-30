@@ -1,0 +1,8 @@
+{
+  "soundtrack.title": "Soundtrack",
+  "soundtrack.failed": "The soundtrack didn't load.",
+  "soundtrack.play": "Play {song}",
+  "soundtrack.pause": "Pause {song}",
+  "soundtrack.download": "Download {song}",
+  "soundtrack.all": "Download all ({n} MB)"
+}

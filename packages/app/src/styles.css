@@ -15540,6 +15540,100 @@ a.fd-row-link {
   color: var(--fd-text);
 }
 
+/* -- The soundtrack (screens/Soundtrack.tsx): the player, which stays in view, then a row a song -- */
+.st-player {
+  position: sticky;
+  top: calc(env(safe-area-inset-top) + 8px);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--fd-panel-2);
+  box-shadow: 0 0 0 1px var(--fd-line);
+}
+.st-player > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.st-player audio {
+  display: block;
+  width: 100%;
+  height: 40px;
+}
+.st img {
+  flex: none;
+  border-radius: 8px;
+  background: var(--fd-seat);
+}
+.st strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fd-text);
+  font-size: 15px;
+}
+.st-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.st-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 0 8px;
+  border-radius: 14px;
+  background: var(--fd-panel);
+}
+.st-list li.on {
+  box-shadow: inset 0 0 0 1.5px var(--fd-gold);
+}
+.st-play,
+.st-get {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fd-panel-2);
+  color: var(--fd-text);
+  cursor: pointer;
+}
+.st-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--fd-muted);
+  font-size: 13px;
+}
+.st-all {
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+}
+.st-failed {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  gap: 12px;
+  text-align: center;
+  color: var(--fd-sub);
+}
+
 /* -- The FAQ, "How HunChess works" (screens/Faq.tsx): a readable column in the app's type and colors -- */
 .fd-faq {
   gap: 14px;

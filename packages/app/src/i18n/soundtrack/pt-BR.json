@@ -1,0 +1,8 @@
+{
+  "soundtrack.title": "Trilha sonora",
+  "soundtrack.failed": "A trilha sonora não carregou.",
+  "soundtrack.play": "Tocar {song}",
+  "soundtrack.pause": "Pausar {song}",
+  "soundtrack.download": "Baixar {song}",
+  "soundtrack.all": "Baixar tudo ({n} MB)"
+}

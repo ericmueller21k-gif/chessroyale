@@ -16,6 +16,7 @@ import { eventsCron } from "./events-cron.ts";
 import { inCupPlay } from "./events.ts";
 import { LiveHub, liveHub } from "./live-hub.ts";
 import { appFile, secured } from "./security-headers.ts";
+import { handleSoundtrack } from "./soundtrack.ts";
 import { cachedUserId } from "./presence.ts";
 import { TOWER_PARTY_LINES } from "./squads-party.ts";
 import { openLobbyCode, randomCode } from "./codes.ts";
@@ -24,7 +25,7 @@ import { askedRun } from "./santa-run.ts";
 import { SNOWMAN, breakWallResponse, championShownResponse, snowmanQuestResponse, startSnowmanMatch } from "./snowman-quest.ts";
 import { MATCH_ENDED } from "./lobby.ts";
 import { towerUnlocks } from "./tower.ts";
-import { d1Sql, ensureSchema, lobbyResult, purgeEmailCodes, purgeSessions, sha256, type Sql, type User, flagsOf, getUser } from "./accounts.ts";
+import { d1Sql, ensureSchema, lobbyResult, purgeEmailCodes, purgeSessions, sha256, type Sql, type User, flagsOf, getUser, userFromToken } from "./accounts.ts";
 import { guestGate } from "./guest-gate.ts";
 import { purgeTokenDrops } from "./boss-tokens.ts";
 import { eraseClosed, purgeIdleGuests } from "./account-data.ts";
@@ -309,12 +310,21 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
+/** Whether an admin is asking (their session, whatever its age: nothing here can be changed). No, when the database doesn't answer. */
+async function askedByAdmin(env: Env, request: Request): Promise<boolean> {
+  const token = readCookie(request, SESSION_COOKIE);
+  if (!token || !env.DB) return false;
+  return isAdmin(env, await userFromToken(d1Sql(env.DB), token, Date.now()).catch(() => null));
+}
+
 async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   // (The admin pages, fair play's, payments' and ops', are the Worker's own; everything else outside /api is the app. Every /admin/* path
   // reaches the Worker first (wrangler.jsonc's run_worker_first), so this list alone decides: a new admin page goes here.)
   const admin = /^\/admin\/(fairplay|payments|ops|events|testers)(\/|$)/.test(url.pathname);
   // (The app's page, handed on under the app's own headers: security-headers.ts `appFile`, never the API's policy, which would blank it.)
+  // (The soundtrack's list, songs, covers and zip: soundtrack.ts.)
+  if (url.pathname.startsWith("/tracks/")) return handleSoundtrack(request, url.pathname, rawEnv.ASSETS, () => askedByAdmin(rawEnv, request), Date.now());
   if (!url.pathname.startsWith("/api/") && !admin) return appFile(rawEnv.ASSETS, request);
   // One Origin check for every request that changes something, the API's and the admin pages' (Dec 3, the accounts audit; it replaces the
   // copies each route had): a browser sends Origin with every request that isn't a GET, so one from another site (or "null") is refused

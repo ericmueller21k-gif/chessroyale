@@ -1,0 +1,8 @@
+{
+  "soundtrack.title": "Саундтрек",
+  "soundtrack.failed": "Саундтрек не загрузился.",
+  "soundtrack.play": "Включить {song}",
+  "soundtrack.pause": "Приостановить {song}",
+  "soundtrack.download": "Скачать {song}",
+  "soundtrack.all": "Скачать всё ({n} МБ)"
+}
