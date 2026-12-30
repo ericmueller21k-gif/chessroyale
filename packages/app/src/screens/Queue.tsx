@@ -32,6 +32,8 @@ export interface QueueView {
   /** The seats were filled then; the match begins a moment later. */
   readonly filledAt: number | null;
   readonly queueType: MatchmakingType;
+  /** A 50 v 50 whose rank this match will move (the lobby says so: another ranked player outside your party is in it). */
+  readonly modeRanked?: boolean;
 }
 
 /**
@@ -315,8 +317,11 @@ export function QueueScreen({
           ? t("queue.noBotsRaid", { time: clockShown(now - since.current), min: MATCHMAKING.raidBotsOffMinPlayers })
           : t("queue.noBotsAll", { time: clockShown(now - since.current), size })
         : t("queue.finding", { s: left ?? "…" });
-  // Whether it will count for your ranking, in words: Solo never does; online, once the bots are in.
-  const unranked = type === "solo" ? "queue.unrankedSolo" : (filled || bots > 0) && !isRankedMatch(seats.length - bots, size) ? "queue.unrankedFew" : null;
+  // Whether it will count, in words: Solo never does; online, once the seats are full. A 50 v 50 by its rank's own rule, which the lobby
+  // knows (Dec 30); a raid (and Classic) by the older rating's, enough real players.
+  const fifty = match.settings.mode === "crowd" && !raid;
+  const counts = fifty ? !!match.modeRanked : isRankedMatch(seats.length - bots, size);
+  const unranked = type === "solo" ? "queue.unrankedSolo" : (filled || bots > 0) && !counts ? (fifty ? "queue.unrankedMatch" : "queue.unrankedFew") : null;
   const modeName = raid ? t("queue.bossBattle") : match.settings.mode === "classic" ? t("queue.classic", { size }) : t("queue.crowd");
   const exit = useQueueExit(onCancel, onAway, filled);
   // A party's row, in Cancel's place: Leave, and the leader's Find match (Cancel once searching; greyed once the lobby has

@@ -13,6 +13,7 @@
   "queue.finding": "Ищем игроков · {s} с, потом добавим ботов",
   "queue.unrankedSolo": "Без рейтинга: соло-игры не идут в зачёт",
   "queue.unrankedFew": "Без рейтинга: людей меньше {n}",
+  "queue.unrankedMatch": "Матч без рейтинга",
   "queue.bossBattle": "Босс-битва",
   "queue.classic": "Классика · на {size}",
   "queue.crowd": "Толпа · 50 v 50",

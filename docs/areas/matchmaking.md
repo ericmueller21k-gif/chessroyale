@@ -100,10 +100,12 @@ Lanes: `hub` (joining and filling a lobby, the queue screen), `ranked` (the matc
   and the app goes back into that game (Dec 24, [decision](../decisions/2026-12-24-back-into-your-1v1.md)). The game is told (`delivered`), and is then
   that search's (`joinPlaying`): an older search's Cancel still on its way ends nothing.
 - **Ranking today** (other modes) is the rating on your profile (its rank, chart and "Top N%"). A match
-  counts for ranking only if at least `RANKING.rankedMinHumanShare` (30%) of its seats are real players
+  counts for it only if at least `RANKING.rankedMinHumanShare` (30%) of its seats are real players
   (`isRankedMatch`; 30 of a 50 v 50's 100, 15 of a raid's 50). Solo and practice never count (only `online = 1`
   results do, whatever their `ranked`). Stored as
-  `results.ranked`. The draft for ranked proper (Weng–Lin ratings, rank points, seasons, ranked queues) is in
+  `results.ranked`. It isn't the 50 v 50 rank, which any 50 v 50 with another ranked player outside your party moves
+  ([ranked.md](ranked.md)): the 50 v 50's queue ("Unranked match"), end page and recent rows go by the rank's rule since Dec 30
+  ([note](../decisions/2026-12-30-crowd-rank-words.md)); raids and Classic still say "fewer than 15 real players". The draft for ranked proper (Weng–Lin ratings, rank points, seasons, ranked queues) is in
   `docs/history/matchmaking-and-lobbies.md` and waits for Eric and for trustworthy scoring.
 
 ## Where the code is

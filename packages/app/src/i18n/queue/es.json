@@ -13,6 +13,7 @@
   "queue.finding": "Buscando jugadores · {s} s, luego entran bots",
   "queue.unrankedSolo": "Amistosa: jugar solo no suma rango",
   "queue.unrankedFew": "Amistosa: hay menos de {n} personas",
+  "queue.unrankedMatch": "Partida amistosa",
   "queue.bossBattle": "Contra jefe",
   "queue.classic": "Clásico · {size} plazas",
   "queue.crowd": "50 v 50",

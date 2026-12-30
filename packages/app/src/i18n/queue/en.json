@@ -13,6 +13,7 @@
   "queue.finding": "Finding players · {s} s, then bots fill the rest",
   "queue.unrankedSolo": "Unranked: solo games don't count for ranking",
   "queue.unrankedFew": "Unranked: fewer than {n} real players",
+  "queue.unrankedMatch": "Unranked match",
   "queue.bossBattle": "Boss Battle",
   "queue.classic": "Classic · {size} players",
   "queue.crowd": "Crowd · 50 v 50",

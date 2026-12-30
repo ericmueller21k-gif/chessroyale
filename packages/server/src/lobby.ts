@@ -8,7 +8,7 @@ import { rideAnswer, rideAsks, rideHeard, rideStart, type RefRide } from "./boss
 import { TIMED_STEPS } from "./bosses/index.ts";
 import { hearsTyped, holdTyped, typedReads, typedSay, typedSeat, type TypedHeld, type TypedSeats } from "./typed-chat.ts";
 import { QUICK_CHAT, botChatLines, canSay, canSayToAll, chatCheck, chatSay, chatSent, mulberry32, noChatSent, ownedChatPacks, type BotChatMoment, type ChatSent, SERVER_LINES } from "@chessroyale/core";
-import { CROWD_PARTY, CRYSTAL_BALL, FAIRPLAY, PLAY_COINS, botStrength, crowdCounts, leaverBotSkill, packParties, type CrowdEntrant, type GameStats, type ModeRecord } from "@chessroyale/core";
+import { CROWD_PARTY, CRYSTAL_BALL, FAIRPLAY, PLAY_COINS, botStrength, crowdCounts, leaverBotSkill, packParties, type CrowdEntrant, type GameStats, type ModeRecord, type XpFacts, XP } from "@chessroyale/core";
 import { crowdPicks, type CrowdBoard, type FairMove } from "@chessroyale/anticheat";
 import { SNOWMAN_MATCH, BOSS_BRAIN, BOSS_CHECK, BOSS_STAND_IN, BOSS_PARTY, BOSS_POWERS, SANTA_MATCH, levelForMaia, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, ENGINE_SERVER, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, steadyVoteOption, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, VOTE_CLOSE_MS, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
 import {
@@ -342,7 +342,7 @@ export interface PendingResult {
   /** When it was queued: the result's time, and its XP's day. */
   at: number;
   /** XP's facts (xpSpan), the people against them (xpOpponents: a friends' lobby's win cap; none when matchmade), a boss battle's span. */
-  span: { moves: number; ms: number };
+  span: XpSpan;
   opponents: string[];
   /** Play coins' 50 v 50 bonus (Nov 25): one of the first rows of their team's scoreboard at the end (LobbyCore.crowdTeamTop). */
   crowdTop?: true;
@@ -350,6 +350,9 @@ export interface PendingResult {
   /** When a try first failed (MATCH_SAVE.strictMinutes counts from it). */
   failedAt?: number;
 }
+
+/** What a match room counted for a person's XP (LobbyCore.xpSpan; core XpFacts says what `cutTurns` and `pastMin` decide). */
+export type XpSpan = { moves: number; ms: number } & Pick<XpFacts, "cutTurns" | "pastMin">;
 
 /**
  * Someone who left the match (LEAVING in settings.ts): resigned, gone longer than LEAVING.awayMs, left before move 1
@@ -1013,10 +1016,11 @@ const LEFT_MID_MATCH = new Set(["resigned", "away", "kicked", "afk"]);
  *   - their party (a matchmade party of 2 or more: its members aren't in each other's field);
  *   - whether they left mid-match. A person who left before move 1 was never in it, and isn't here; one who left once out keeps their place.
  * Their records carry only what the others' expected results need (each person's own is read fresh when their result is written).
+ * Before the match (no runner yet) they're the people in their seats, so the queue can say whether it will count.
  * (Here, beside the lobby, so its message can say whether the match counts: crowdCounts. The results' writes use it too: lobby-do.ts.)
  */
 export function crowdEntrantsOf(
-  rec: Pick<LobbyRecord, "modes" | "left" | "placements" | "crowdParties"> & { runner: { state: { players: readonly PlayerState[] } } | null },
+  rec: Pick<LobbyRecord, "modes" | "left" | "placements" | "crowdParties"> & { humans?: readonly { id: string }[]; runner: { state: { players: readonly PlayerState[] } } | null },
 ): CrowdEntrant[] {
   const out: CrowdEntrant[] = [];
   const players = new Map((rec.runner?.state.players ?? []).map((p) => [p.id, p]));
@@ -1030,6 +1034,10 @@ export function crowdEntrantsOf(
       // (Half a place behind their result's: behind anyone who stayed and was placed the same at a later cut, equal with another leaver
       // there. The review of #1111, S2: a stayer cut last at the next cut would otherwise tie the one who quit.)
       out.push({ id, record, party, place: left.result.placement + 0.5, perMoveAt: [], left: true });
+      continue;
+    }
+    if (!rec.runner) {
+      if (rec.humans?.some((h) => h.id === id)) out.push({ id, record, party, place: 0, perMoveAt: [], left: false });
       continue;
     }
     const p = players.get(id);
@@ -1337,10 +1345,12 @@ export class LobbyCore {
   }
 
   /**
-   * Whether this match counts for the 50 v 50 rank (its message's `ranked`, for the match menu's cost line): a ranked lobby not resting on
+   * Whether this match counts for the 50 v 50 rank (its message's `ranked`: the queue's and the end page's words, the match menu's cost
+   * line): a ranked lobby not resting on
    * one device's word, with someone to compare with (core crowdCounts over the entrants its results are written with, lobby-do.ts
    * writeResult). So a match of bots, of your own party or of guests never promises a fee or a mark the server won't write (#1263's
-   * review, B1). None before the match (no runner yet); the lobby's message goes out again as it fills, begins and loses a player.
+   * review, B1). The lobby's message goes out again as it fills, begins and loses a player, and when a seat's record changes it
+   * (keepModeSeat).
    */
   private countsForRanks(): boolean {
     return crowdRankedLobby(this.r) && !this.r.unvouched && crowdCounts(crowdEntrantsOf({ ...this.r, runner: this.runner }));
@@ -6287,11 +6297,20 @@ export class LobbyCore {
    * XP (Nov 9; server/xp.ts): a person's own moves in the match (the turns they took: their picks that went in, their calls for
    * the God King to play one, since Nov 21) and their time in it as this room measured it, from the match's start to their last
    * move that went in (knocked out at 8 minutes: 8 minutes; watching after adds nothing). Null: the match never started.
+   * `cutTurns`: the turns someone cut from a 50 v 50 had until then (Dec 30: being cut is finishing it, if you answered half of them;
+   * never someone who left). `pastMin`: the board's game reached move XP.minMoves, so no line says it ended before.
    */
-  xpSpan(playerId: string): { moves: number; ms: number } | null {
+  xpSpan(playerId: string): XpSpan | null {
     if (!this.r.startedAt) return null;
     const last = this.r.pickedAt?.[playerId];
-    return { moves: this.r.picked?.[playerId] ?? 0, ms: last === undefined ? 0 : Math.max(0, last - this.r.startedAt) };
+    const p = this.runner?.state.players.find((x) => x.id === playerId);
+    const cut = p && p.leftAt === undefined && this.runner!.cutAt(playerId) !== null;
+    return {
+      moves: this.r.picked?.[playerId] ?? 0,
+      ms: last === undefined ? 0 : Math.max(0, last - this.r.startedAt),
+      ...(cut ? { cutTurns: p.movesTimed } : {}),
+      ...(this.settings.mode === "crowd" && this.runner && this.runner.clockMove() >= XP.minMoves ? { pastMin: true } : {}),
+    };
   }
 
   /**
@@ -6480,7 +6499,10 @@ export class LobbyCore {
     if (!seat || !h || h.practice || this.r.phase !== "lobby" || this.r.modes?.[playerId]) return;
     const account = this.r.accounts?.[playerId];
     if (account && Object.entries(this.r.accounts ?? {}).some(([pid, uid]) => uid === account && this.r.modes?.[pid])) return;
+    const counted = this.countsForRanks();
     (this.r.modes ??= {})[playerId] = seat;
+    // (The seat's record is read just after they took it: everyone hears when it's the one that makes the match count.)
+    if (this.countsForRanks() !== counted) this.broadcast(this.lobbyMessage(), false);
   }
 
   ranked(): boolean {
