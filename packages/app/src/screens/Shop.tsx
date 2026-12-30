@@ -9,6 +9,7 @@ import { ChatText, sayLabel } from "../chat-emoji.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CHAT_PACKS_SHOP, GOD_KING_SHOP, MYTHIC_CRATE, PAYMENTS, SHOP, SHOP_CATEGORIES, SHOP_ITEMS, SHOP_COLORS, cardCrate, chatPack, chatPickCap, chatSays, crateName, offerOnSale, shopItem, shopOffersPack, wornFromLocker, type CrateOffer, type ShopOffer, type ShopSlot } from "@chessroyale/core";
 import { account, accountUnknown, buyCrateKey, buyShopCrate, buyShopItem, discounted, itemPrice, priceNow, type CratesBought } from "../account.ts";
+import { adminTools } from "../admin-tools.ts";
 import { openProfile } from "../profile-nav.ts";
 import { BetaCrateArt, BossCrateArt, BundleArt, HunchessCrateArt, KeyArt, MythicCrateArt, SpringCrateArt, WinterCrateArt } from "../components/Items.tsx";
 import { play, warmCrateSounds } from "../sound.ts";
@@ -515,8 +516,8 @@ export function BuyPop({ offer, onClose, onCrates, scene }: { offer: Offer; onCl
   const card = CARDS.find((c) => c.id === offer);
   const Art = card?.Art ?? BundleArt;
   // (A series crate's key is in its odds' "Crate and its key" row, and a key's crates are over its odds, so neither needs a line of its own.)
-  const note = offer === "key" || cardCrate(offer) ? null : offerWords(offer as CrateOffer, !!profile?.admin);
-  const facts = crateFacts(offer, priceNow, PAYMENTS.live || coinSalesAsked(), !!profile?.admin);
+  const note = offer === "key" || cardCrate(offer) ? null : offerWords(offer as CrateOffer, adminTools());
+  const facts = crateFacts(offer, priceNow, PAYMENTS.live || coinSalesAsked(), adminTools());
   return (
     <ShopPop label={offerName(offer)} onClose={close} class={`shop-pop-buy${offer === "bundle" ? " shop-pop-bundle" : ""}`}>
       <h2 class="ff-title shop-pop-title">{offerName(offer)}</h2>

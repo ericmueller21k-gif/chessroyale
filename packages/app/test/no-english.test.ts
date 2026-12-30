@@ -44,6 +44,8 @@ const TEXTS: Readonly<Record<string, readonly string[]>> = {
   "screens/Settings.tsx": [
     "Google{}",
     "TESTING",
+    "See the game as a player",
+    "Hides every admin tool, extra and test switch on this device, so the game looks and plays as it does for a player. The page loads again.",
     "For testers (admins). Players never see these: for them practice mode is off, and the eval bar is off for everyone.",
     "Practice mode",
     "Unlimited power-ups (the engine's top 3 moves, any time). You're marked",
@@ -52,7 +54,6 @@ const TEXTS: Readonly<Record<string, readonly string[]>> = {
     "Eval bar",
     "Off for now: the engine's winning chances in a bar beside the board, shown on no screen.",
     "Screen sizes ›",
-    "Auto chess (shelved demo) ›",
   ],
   "screens/Squads.tsx": ["Skip votes", "Skip votes (test)"],
   "screens/SquadsMatch.tsx": ["Next round (test)", "Cheat lines (test)"],

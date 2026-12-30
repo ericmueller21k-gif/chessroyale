@@ -429,10 +429,11 @@ test("his chatter all through phase 1 (Eric, Oct 15: he went quiet after move 10
   const chatter = lines.filter((l) => p1.includes(l.text)).map((l) => l.at);
   const gaps = chatter.slice(1).map((t, i) => t - chatter[i]!);
   // Steady from the start to the end of what was played: the first within an interval or so, then no long gap. (By the setting,
-  // the same margins as at 15 s: a line at least every interval + 5 s, the first by interval + jitter + 7 s, no gap past interval +
+  // the same margins as at 15 s: a line at least every interval + jitter + 5 s, the first by interval + jitter + 7 s, no gap past interval +
   // jitter + 12 s. Dec 6: the e2e had kept 15 s's numbers when the interval became 30 s.)
   const { everyMs, jitterMs } = RECLUSE_TALK;
-  expect(chatter.length).toBeGreaterThanOrEqual(Math.floor((end - t0) / (everyMs + 5_000)));
+  // (Dec 30: a line at least every interval + jitter + 5 s. Without the jitter, a run of long gaps he's allowed gave 3 lines in 140 s for 4.)
+  expect(chatter.length).toBeGreaterThanOrEqual(Math.floor((end - t0) / (everyMs + jitterMs + 5_000)));
   expect(chatter[0]! - t0).toBeLessThanOrEqual(everyMs + jitterMs + 7_000);
   expect(Math.max(...gaps)).toBeLessThanOrEqual(everyMs + jitterMs + 12_000);
   expect(end - chatter.at(-1)!).toBeLessThanOrEqual(everyMs + jitterMs + 12_000);

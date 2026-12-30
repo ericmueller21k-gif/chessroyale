@@ -310,6 +310,10 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
   variable `TEST_SWITCHES` is "1" (local `wrangler dev --var TEST_SWITCHES:1`, the e2e server, staging; never
   production), and in the app on Vite's dev server. For everyone else they're ignored, silently: the lobby, the queue,
   the crate and the solo game are exactly the ones made without them.
+  - **An admin's tools have one switch** (Dec 30, `app/src/admin-tools.ts`): every admin tool and extra in the app asks `adminTools()`, never the
+    profile's `admin` (`admin-tools.test.ts` keeps it so). "See the game as a player" (Settings → Testing, kept on the device) hides them all and the
+    test switches: `account()` then answers an admin's account as a player's (`admin-view.ts`). `ADMIN.toolsShown` is what a device starts with. It only
+    hides: the server still decides who is an admin. A game under way keeps how it started. `e2e/admin-tools.spec.ts`.
   - **The server's:** a new lobby's `rounds`, `clock`, `finalTurns`, `limit` (the 50 v 50 rework's move limit, `crowdMoveLimit`), `bossMoves`, `draw`, `power`, `format`, `speed`, `start`,
     `weakbots`, `keep`, `pace=quick` (a test switch since Oct 15: players always play the mode's own pace), `augments=0`
     (no pre-game votes; a test switch since Oct 15: players always vote), `afk=0` (50 v 50's AFK rule off, CrowdMisses: for tests that

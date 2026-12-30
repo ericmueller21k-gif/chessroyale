@@ -1554,12 +1554,17 @@ p {
   user-select: text;
 }
 
+/* (A box of one size, three names and the edge of a fourth, that scrolls: until Dec 30 each player who joined pushed the chat and Start further down, off the screen from the sixth.) */
 .lobby-players {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 2px;
   display: grid;
+  align-content: start;
   gap: 4px;
+  height: 140px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .lobby-players li {
@@ -25068,10 +25073,9 @@ button.sq-tiny {
   font-size: 14px;
   line-height: 1.3;
 }
+/* (Two lines for a long name: one cut "WilhelminaWWWWWW invited y…" on a computer. Dec 30.) */
 .fr-toast-text strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .fr-toast-text span {
   color: var(--fd-muted);

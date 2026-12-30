@@ -42,7 +42,8 @@ import { noteGameFinished } from "./first-games.ts";
 import { postFor, KEPT_ELSEWHERE, KEPT_ENDED, KEPT_NOT_LOADED, account, askForEmailCode, askWhose, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, needsEmailForRanked, offerKeptSolo, playerName, recordSoloResult, refreshProfile, reofferKeptSolo, setTestXp, showClosed, takeKeptSolo } from "./account.ts";
 import { SoloKeep, clearKeptSolo, forfeitAsk, keptSoloFor, noteResuming, onKeptAnswers, takeCarriedResume, type KeptFight, type KeptSolo } from "./solo-kept.ts";
 import { duelExit, leavesNote, modeLeavesNote } from "./ranked.ts";
-import { isAdmin, maiaEarly } from "./boss-brain.ts";
+import { maiaEarly } from "./boss-brain.ts";
+import { adminTools } from "./admin-tools.ts";
 import { difficultyElo, difficultyMaia } from "./boss-difficulty.ts";
 import { setLiveBusy, setLiveDoing, startLive } from "./live.ts";
 import { inviteToast, onFriendsChange, setInviteHost } from "./friends.ts";
@@ -67,6 +68,7 @@ import { EventLoading, NoEvents, EventPage, PastPage } from "./events/EventsUI.t
 import { currentEvent, pullNow, useEvents, yourLiveGame } from "./events.ts";
 import { FrontFrame, GameFrame, type FrontNav, type FrontPage } from "./components/FrontMenu.tsx";
 import { showAwayNote } from "./components/AwayNote.tsx";
+import { FriendToast } from "./components/Friends.tsx";
 import { useAccount } from "./screens/Profile.tsx";
 import { LandingScreen } from "./screens/Landing.tsx";
 import { handbookPathOf, leaveLink } from "./handbook/route.ts";
@@ -335,7 +337,7 @@ function overridesFromUrl(modeId?: ModeChoiceId, matchBoss = false): Partial<Set
   const raid = mode === "raid";
   const crowd = mode === "crowd" || raid;
   // Testing, admins: Boss alone (a raid alone, the boss picked) may meet a boss hidden from players (the Hidden Boss).
-  const hidden = raid && !matchBoss && isAdmin();
+  const hidden = raid && !matchBoss && adminTools();
   // ?format=team|boss|duel: skip the pre-game votes (for testing). Before the 50 v 50 rework it also played that ending; the rework
   // has none (crowdCuts), so there it only skips the votes (Strong plays), as the lobby's switch (lobby-options.ts).
   const format = q.get("format") as FinalFormat | null;
@@ -2157,7 +2159,7 @@ export function App() {
       loading={loading}
       error={partyError ?? party?.error ?? null}
       onlineLocked={mustSignInToPlayOnline()}
-      admin={!!profile?.admin}
+      admin={adminTools()}
       onCreate={() => void makeParty()}
       onJoin={(code) => void joinParty(code)}
       onTest={(start) => {
@@ -3477,14 +3479,18 @@ export function App() {
   }
   if (!match && showColosseum) {
     // (Its own Stockfish, started and ended with it: the pool isn't warmed here.)
+    // (An invite's notice shows over it, as over the town: you only watch here, no game of yours is on. Dec 30.)
     return (
-      <ColosseumPage
-        onExit={() => {
-          setShowColosseum(false);
-          setShowTown(true);
-          history.replaceState(null, "", "/town");
-        }}
-      />
+      <>
+        <ColosseumPage
+          onExit={() => {
+            setShowColosseum(false);
+            setShowTown(true);
+            history.replaceState(null, "", "/town");
+          }}
+        />
+        <FriendToast />
+      </>
     );
   }
   /** The side menu item lit while a town layer is open: its page's (none for someone else's profile shown in it). */
@@ -3823,12 +3829,6 @@ export function App() {
         <SettingsScreen
           onBack={() => pageBack(() => setShowSettings(false))}
           onHandbook={() => openHandbook("settings")}
-          onAutoChess={() => {
-            closeProfile();
-            setShowSettings(false);
-            setShowAutoChess(true);
-            history.replaceState(null, "", "/autochess");
-          }}
         />
       </FrontFrame>
     );

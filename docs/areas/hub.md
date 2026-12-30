@@ -256,7 +256,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     not on home's column (Eric, Oct 18; [docs/decisions/2026-10-18-play-at-the-bottom.md](../decisions/2026-10-18-play-at-the-bottom.md)).
   - **Play with friends** (the friends page's **Private lobby**, a computer's side menu): **Get friend code** makes a
     lobby in the row's pick (50 v 50 if none, or with 1 v 1 or Squads picked) and copies its invite link as it opens
-    (the lobby screen says "Invite link copied: paste it to your friends"); join one by its code; **Your friends ›**
+    (the lobby screen says "Invite link copied: paste it to your friends"; its players are in a box of
+    one size that scrolls, so nobody joining moves the chat or Start, Dec 30); join one by its code; **Your friends ›**
     (with "N new") opens the friends list. The full Boss raid screen's Play with friends makes a raid, as before (the
     Boss Battle form has none).
   - **The rank line under your name** (Oct 28, Eric: "get rid of the novice weighty … we're going with the new ranking
@@ -452,7 +453,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     `friend-bot-schedule.ts` (the time and the bot's id: a seeded schedule, nothing written, no live hub) in `presenceRows`, `friendsState`
     and `publicProfile`. Tests: `packages/server/test/friend-bots.test.ts`; `e2e/friends.spec.ts`, "friend bots".
   - **The toast waits** for a front-door page: an invite or request that arrives during a match or in the queue shows when you're
-    back (if it's still open), and its `FRIENDS.toastMs` start only once it's on screen.
+    back (if it's still open), and its `FRIENDS.toastMs` start only once it's on screen. It shows in the Colosseum too, where you only
+    watch (Dec 30). A long name's line takes two lines.
 - **Light and dark:** follows the device until you pick (Settings); same layout and accents in both.
 - **Gone from Settings (Eric, Oct 15):** "Relaxed pace" (each mode plays its own pace; `?pace=quick` is a test switch)
   and Crowd's "50 v 50 / Everyone moves" choice (Crowd is always team turns). A device's old picks (`brc.pace`,

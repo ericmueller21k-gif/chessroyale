@@ -1,5 +1,5 @@
 import { adminFirst } from "./boss.ts";
-import { BOSS_CRATES, FISCHER, HUNCHESS_RIDES, isHunchess, itemDef, type CrateDef, type CrateRoll, type ItemDef } from "./crates.ts";
+import { FISCHER, HUNCHESS_RIDES, bossOfRide, isHunchess, itemDef, type CrateDef, type CrateRoll, type ItemDef } from "./crates.ts";
 import type { Rng } from "./rng.ts";
 import { WEEKLY_CUP, WELCOME_GIFT, XP } from "./settings.ts";
 import { levelOf } from "./xp.ts";
@@ -56,7 +56,7 @@ export const WELCOME_TEXT = {
  * back by itself when its boss leaves BOSS_ADMIN_FIRST. A ride in no boss's crate is always in. Holders keep theirs (the colorway stays
  * an item: admins own one of every item), and an opened crate answers its stored ride.
  */
-export const welcomeRide = (d: ItemDef): boolean => !adminFirst({ id: BOSS_CRATES.find((c) => c.ride === d.hunchess)?.boss ?? "" });
+export const welcomeRide = (d: ItemDef): boolean => !adminFirst({ id: bossOfRide(d.hunchess) ?? "" });
 
 /**
  * The crate, as a crate (so the Crates tab's page and opening draw it): every Welcome Crate ride's HunChess colorway (`welcomeRide`)
