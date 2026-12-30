@@ -1,4 +1,4 @@
-# Three guard tests that needed a second try (Dec 30, 2026)
+# Four guard tests that needed a second try (Dec 30, 2026)
 
 Each rule they check stays word for word. Only how the tests get there changed.
 
@@ -9,3 +9,6 @@ Each rule they check stays word for word. Only how the tests get there changed.
   kept quiet while it measures.
 - **The languages guard, Crates:** a page could be measured before the boss tokens' pictures were in. A token without its picture now
   counts as still loading.
+- **The coach marks on three boards** (`squads-three-boards.spec.ts`): the test holds the jump's 600 ms timer, but it set which wait to hold
+  one step after it began holding. A timer with no wait, which starts the page's own waiting work, could be held in between, and the jump
+  then started too late to be let go. The wait is now known from the start.

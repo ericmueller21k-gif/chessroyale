@@ -342,13 +342,12 @@ test("the coach marks keep their place as the big board jumps to your next one, 
   const s = await nextDuty(page);
   // (The jump's timer is held until the last tip is up and its box ticked, so a slow machine can't change the order.)
   const from = await board();
-  await page.evaluate(() => {
+  await page.evaluate((jumpMs) => {
     const w = window as any;
     const later = w.setTimeout.bind(w);
     w.__held = [];
-    w.setTimeout = (f: () => void, ms?: number, ...rest: unknown[]) => (ms === w.__jumpMs ? (w.__held.push(f), 0) : later(f, ms, ...rest));
-  });
-  await page.evaluate((ms) => ((window as any).__jumpMs = ms), SQUADS_LOBBY.watching.jumpAfterMs);
+    w.setTimeout = (f: () => void, ms?: number, ...rest: unknown[]) => (ms === jumpMs ? (w.__held.push(f), 0) : later(f, ms, ...rest));
+  }, SQUADS_LOBBY.watching.jumpAfterMs);
   await play(page, quiet(s.fen!));
   await page.locator(".cm-ok").click();
   await expect(marks).toHaveAttribute("data-mark", "replay");
