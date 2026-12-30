@@ -247,7 +247,7 @@ describe("sending a kept result", () => {
 });
 
 describe("the party's plan in words (tower-plan.ts planWords; the review of #835, finding 10; the delta review, finding 3)", async () => {
-  const { planWaiting, planWords } = await import("../src/tower-plan.ts");
+  const { planWaiting, leaderAway, planWords } = await import("../src/tower-plan.ts");
   it("on together: your own climb going back, with its floor, and the others' counted; the up button where START goes; asked first only when it's yours", () => {
     const plan = { kind: "continue" as const, floor: 5, back: [{ id: "a", floor: 30 }, { id: "b", floor: 12 }] };
     expect(planWords(plan, "c")).toEqual({ line: "Your climb together goes on: floor 5. 2 party climbs go back to it.", up: "Up to floor 5", ask: null, ok: true });
@@ -284,6 +284,15 @@ describe("the party's plan in words (tower-plan.ts planWords; the review of #835
     expect(planWords(turns, "a")).toEqual({ line: "Your climb goes on: floor 11. Playing it together makes it a squad climb.", up: "Up to floor 11", ask: { heading: TOWER_WORDS.squadHeading, note: TOWER_WORDS.squadNote, headsUp: true }, ok: true });
     expect(planWords(turns, "b")).toMatchObject({ line: "You're joining Ann's climb: floor 11.", ask: null });
     expect(TOWER_WORDS.squadNote).toBe(`Playing with others after floor ${BATTLE_TOWER.soloFloors} turns this climb into a squad climb. It will count for your squad best instead of your solo best.`);
+  });
+  it("the leader away (Dec 30): a plan that's theirs to say waits for them, never a new climb that ends yours; a run on together goes on", () => {
+    const members = [{ id: "a", name: "Ann", connected: false }, { id: "b", name: "Bo", connected: true }];
+    expect(leaderAway({ leaderId: "a", members })).toBe("Ann");
+    expect(leaderAway({ leaderId: "b", members })).toBeNull();
+    expect(leaderAway(null)).toBeNull();
+    for (const plan of [{ kind: "new" as const, ends: [{ id: "b", floor: 6 }] }, { kind: "wait" as const, message: "A party climbs with two or more." }])
+      expect(planWords(plan, "b", undefined, "Ann")).toEqual({ line: "Waiting for Ann.", up: "START", ask: null, ok: false });
+    expect(planWords({ kind: "continue", floor: 5 }, "b", undefined, "Ann")).toMatchObject({ line: "Your climb together goes on: floor 5.", ok: true });
   });
   it("the squad heads-up is due only for a solo climb past floor 10 that's still solo, until said yes for it, and never once its box was ticked", async () => {
     const { squadHeadsUp } = await import("../src/tower.ts");

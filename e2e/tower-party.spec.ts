@@ -120,6 +120,11 @@ test("a party of two @phone-only: the clerk's three ways, Invite friends, the fr
   await expect(room(bo.page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
   const boClerk = await tapRoom(bo.page, "keeper", "Clerk");
   await expect(boClerk.locator(".tw-seat:not(.free)")).toHaveCount(2, { timeout: 20_000 });
+  // (A reload in the tower brings him back into his party (Dec 30: his clerk showed four open seats, his party waiting for him).)
+  await bo.page.reload();
+  await expect(room(bo.page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+  await tapRoom(bo.page, "keeper", "Clerk");
+  await expect(boClerk.locator(".tw-seat:not(.free)")).toHaveCount(2, { timeout: 20_000 });
   await expect(boClerk.locator(".tw-plan")).toContainText("A new climb from floor 1", { timeout: 20_000 });
   await boClerk.getByRole("button", { name: "READY", exact: true }).click();
   await expect(boClerk.getByRole("button", { name: "READY ✓" })).toBeVisible();

@@ -556,6 +556,8 @@ export function TownScreen({
     const fights = how.by === "challenge" || !!door?.challenge;
     doorBusy.current = true;
     opening.current = { home, challenge: !!door?.challenge };
+    // (Into the tower with a party this page isn't in: a reload, or the app opened again.)
+    if (home === "tower") void rejoinTowerParty();
     if (!straight) doorPhase(RF.goIn);
     if (how.by === "challenge") step("fight");
     if (fights) step("atDoor");

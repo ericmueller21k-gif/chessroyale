@@ -91,11 +91,12 @@ function use(p: PartyClient | null) {
   emit();
 }
 
-/** Into the party `code` (a friend's invite, the town's Join, back after a floor). False: it has closed. */
-export async function joinTowerParty(code: string): Promise<boolean> {
+/** Into the party `code` (a friend's invite, the town's Join, back after a floor). False: it has closed. `back`: never over one joined meanwhile. */
+export async function joinTowerParty(code: string, back = false): Promise<boolean> {
   const up = code.toUpperCase();
   if (towerParty()?.code === up) return true;
   const open = await partyStatus(up, "tower");
+  if (back && towerParty()) return true;
   if (open === false) {
     forgetParty(up, "tower");
     return false;
@@ -196,10 +197,16 @@ export async function makeTowerParty(): Promise<string | null> {
   return (await joinTowerParty(r.code)) ? null : t("tower.partyNoMake");
 }
 
-/** Back into the party after its floor (its socket closed while the floor was played). */
+let rejoining: Promise<boolean> | null = null;
+/**
+ * Back into the party this device is in: after its floor (its socket closed while the floor was played), and as you come into the tower
+ * (Dec 30: after a reload the clerk's card showed four open seats, your party waited for you, and nothing brought you back). Once at a time.
+ */
 export function rejoinTowerParty(): Promise<boolean> {
+  if (towerParty()) return Promise.resolve(true);
   const code = currentParty("tower");
-  return code ? joinTowerParty(code) : Promise.resolve(false);
+  if (!code) return Promise.resolve(false);
+  return (rejoining ??= joinTowerParty(code, true).finally(() => (rejoining = null)));
 }
 
 /** Leave the party for good (this device forgets it). */
@@ -209,7 +216,7 @@ export function leaveTowerParty() {
 }
 
 // (The plan's words: a pure module of their own, which the e2e measures in the clerk's card.)
-export { planWaiting, planWords, type PlanAsk } from "./tower-plan.ts";
+export { leaderAway, planWaiting, planWords, type PlanAsk } from "./tower-plan.ts";
 
 /** A party floor to go into: its room, your pass and seat, the floor, its bosses, the floors beaten and the lives going in (the run's strip). */
 export interface PartyFloorEntry extends PartyFloor {

@@ -9,7 +9,7 @@ import { TOWER_WORDS, livesLeftWords, livesOf, loadKept, settle, squadHeadsUp, t
 import { account } from "../account.ts";
 import { maiaEarly } from "../boss-brain.ts";
 import { TowerHearts } from "../components/TowerHearts.tsx";
-import { addTowerBot, joinTowerPartyAnswer, leaveTowerParty, makeTowerParty, onTowerParty, openTowerParties, openTowerParty, planWaiting, planWords, towerParty, type OpenParty } from "../tower-party.ts";
+import { addTowerBot, joinTowerPartyAnswer, leaderAway, leaveTowerParty, makeTowerParty, onTowerParty, openTowerParties, openTowerParty, planWaiting, planWords, towerParty, type OpenParty } from "../tower-party.ts";
 import { chatTestRoom } from "./chat-net.ts";
 import { Fit, useFitLines } from "../components/Fit.tsx";
 import { t } from "../i18n/index.ts";
@@ -183,7 +183,7 @@ export function TowerDesk({ onGo, onBest, onOpen, standIn }: { onGo: (kind: RunK
   const me = p?.me ?? null;
   const leading = !!p?.isLeader;
   const full = (view?.members.length ?? 0) >= TOWER_PARTY.max;
-  const plan = planWords(view?.tower?.plan, p?.memberId ?? null);
+  const plan = planWords(view?.tower?.plan, p?.memberId ?? null, undefined, leaderAway(view));
   const waiting = view ? view.members.filter((m) => m.id !== view.leaderId && m.connected && !m.ready) : [];
   // (Your party copy under way with your party: its floor is the room's; played alone: the clerk's Continue picks it up.)
   const copyBusy = !!copy?.fight?.lobby;
@@ -395,7 +395,7 @@ export function TowerPartyUp() {
   const view = p?.party ?? null;
   const leading = !!p?.isLeader;
   const me = p?.me ?? null;
-  const plan = planWords(view?.tower?.plan, p?.memberId ?? null);
+  const plan = planWords(view?.tower?.plan, p?.memberId ?? null, undefined, leaderAway(view));
   const waiting = view ? view.members.filter((m) => m.id !== view.leaderId && m.connected && !m.ready) : [];
   const go = (confirmed = false) => {
     if (!p) return;
