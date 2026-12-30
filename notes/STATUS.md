@@ -20,6 +20,10 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 07:31Z.** Full runs going: **#1909** (50 v 50 party, 952930d4), **#1924** (wake-fresh, b2214489; reviewer's last look clean), **#1925** (etchings part A, 859f798e; LONG=1 for its area page), #1910 (0d556ab4).
+  Board edges in every mode: session_01JuCWRuHrGZnMtUXZFytY9P (`stills/board-edges`). Back sweep: told yes to change front-door.spec.ts's Auto chess step (Back on its first page goes one screen back).
+  When merged: #1909 → tell crowd-rank-words' and Squads' authors; #1910 → admin-as-player, captured-pieces; #1924 → 1v1-feel; #1925 → etchings part B.
+
 - **Dec 30 07:30Z.** **Message 193 (Eric): everything around the board the same small distance from it, in every mode; no box around the 1 v 1 clock; pairs of captured pieces on a diagonal.** New mockups sent (`briefs/pics/board-edge-*.png`);
   1 v 1 goes into `claude/captured-pieces`; every other mode: new helper, brief `board-edges.md`, pictures first. **Main's run on 884a1ffc: one retry** (boss-dock.spec.ts:507 phone); session_01JuCWRvRbsXWv4pDyWUX8u1 is on it,
   branch `claude/dock-line-retry`: main counts as red, nothing else merges until it's in. **#1920 green** (434 passed, 0 flaky, 9231be41), waits for that. **PR #1923** (back-reopens, 7d368c80) running.
