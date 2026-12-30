@@ -445,6 +445,10 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     (`playwright.config.ts`); a test of the worker itself opts in with `test.use({ serviceWorkers: "allow" })` and routes the first way.
   - A pop-up with a step in the history (`BackStep`) closes on the player's tap, never on a server's answer: its `history.back()` cancels
     a reload or a link under way at that moment (Dec 30: `page.reload: net::ERR_ABORTED`, the old page still up).
+    One that has to wait for the answer (Edit name's Save, to show a refusal): a test waits for the window to close before it reloads or goes
+    on, never for the server to have the change.
+  - What the app keeps on the device is taken off as the next page starts (`page.addInitScript`), never on the page that's up: that one may
+    write it again before it goes (Dec 30, the 50 v 50 party's screen).
 
 - **The flaky causes of Nov 14** (`docs/decisions/2026-11-14-flaky-round3.md`):
   - A gesture is judged on the input's own times (`e.timeStamp`), at every step: a frame's check on `performance.now()` can run before
