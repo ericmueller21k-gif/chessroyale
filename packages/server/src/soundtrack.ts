@@ -67,7 +67,33 @@ export async function handleSoundtrack(request: Request, path: string, assets: A
   if (head) return new Response(null, init);
   const file = await fileOf(assets, request, path);
   if (!file) return answer("Not found", 404);
-  return new Response(to - from + 1 === song.bytes ? file : sent(to - from + 1, (put) => copy(file, put, from, to)), init);
+  const size = to - from + 1;
+  if (size === song.bytes) return new Response(file, init);
+  if (to === song.bytes - 1) return new Response(piped(await skip(file, from), size), init);
+  const cut = file.pipeThrough(only(from, to));
+  return new Response(size <= GATHERED ? await new Response(cut).arrayBuffer() : piped(cut, size), init);
+}
+
+/*
+ * A visitor who goes away in the middle of a song is no error of ours, but Workers logs one ("Network connection lost") for every body our own
+ * code is still feeding, whatever we catch (measured Dec 30). So where we can, our part is over before the first byte leaves: a part up to
+ * the song's end (what a browser asks for when a player seeks) is read up to where it starts, then Workers pipes the rest by itself; a short
+ * part is gathered first. That leaves the zip, and a longer part that ends before the song does: they can still log it.
+ */
+
+/** The longest part that's gathered before it's sent, in bytes. */
+const GATHERED = 1 << 20;
+
+/** The file from byte `from` on. */
+async function skip(file: Bytes, from: number): Promise<Bytes> {
+  const r = file.getReader({ mode: "byob" });
+  for (let left = from; left > 0; ) {
+    const { value } = await r.read(new Uint8Array(Math.min(left, 1 << 16)));
+    if (!value?.length) break;
+    left -= value.length;
+  }
+  r.releaseLock();
+  return file;
 }
 
 /** One of the app's files, as it's read. (A path with no file gets the app's page from the assets, 200: never passed on as a song.) */
@@ -78,41 +104,29 @@ async function fileOf(assets: AppFiles, request: Request, path: string): Promise
   return null;
 }
 
-type Put = (bytes: Uint8Array) => Promise<void>;
-/** Puts a whole file, handed over as it is: the Worker spends next to nothing on it. */
-type Pipe = (file: ReadableStream<Uint8Array>) => Promise<void>;
+type Bytes = ReadableStream<Uint8Array>;
 
-/** A body of `size` bytes that `write` puts together as it's sent, a piece at a time. A visitor who goes away ends it, and that's no error. */
-function sent(size: number, write: (put: Put, pipe: Pipe) => Promise<void>): ReadableStream<Uint8Array> {
-  // (Workers sends the length only for a stream made with it: the browser's download bar. Tests run where there's none.)
-  const { readable, writable } = typeof FixedLengthStream === "undefined" ? new TransformStream<Uint8Array, Uint8Array>() : new FixedLengthStream(size);
-  const put: Put = async (bytes) => {
-    const w = writable.getWriter();
-    // (It fails when the visitor goes away: caught here, or Workers logs it as an error of ours.)
-    w.closed.catch(() => undefined);
-    await w.write(bytes);
-    w.releaseLock();
-  };
-  write(put, (file) => file.pipeTo(writable, { preventClose: true }))
-    .then(() => writable.close())
-    .catch((e) => writable.abort(e).catch(() => undefined));
+/** A body of `size` bytes. (Workers sends the length only for a stream made with it: the browser's download bar. Tests run where there's none.) */
+const sized = (size: number) => (typeof FixedLengthStream === "undefined" ? new TransformStream<Uint8Array, Uint8Array>() : new FixedLengthStream(size));
+
+/** `from`, sent as a body of `size` bytes. */
+function piped(from: Bytes, size: number): Bytes {
+  const { readable, writable } = sized(size);
+  from.pipeTo(writable).catch(() => undefined);
   return readable;
 }
 
-/** Puts a file's bytes `from` to `to` (the last one included), and lets the rest go unread. */
-async function copy(file: ReadableStream<Uint8Array>, put: Put, from: number, to: number): Promise<void> {
-  const r = file.getReader();
-  try {
-    for (let at = 0; at <= to; ) {
-      const { done, value } = await r.read();
-      if (done) return;
-      const bytes = value.subarray(Math.max(0, from - at), to + 1 - at);
-      if (bytes.length) await put(bytes);
-      at += value.length;
-    }
-  } finally {
-    await r.cancel().catch(() => undefined);
-  }
+/** Lets through a file's bytes `from` to `to` (the last one included), then ends, and the rest goes unread. */
+function only(from: number, to: number): TransformStream<Uint8Array, Uint8Array> {
+  let at = 0;
+  return new TransformStream({
+    transform(bytes, c) {
+      const mine = bytes.subarray(Math.max(0, from - at), Math.max(0, to + 1 - at));
+      if (mine.length) c.enqueue(mine);
+      at += bytes.length;
+      if (at > to) c.terminate();
+    },
+  });
 }
 
 const answer = (body: string, status: number, headers: Record<string, string> = {}) => new Response(body, { status, headers: { "cache-control": "private, no-store", ...headers } });
@@ -138,24 +152,33 @@ const DATE = (47 << 9) | (1 << 5) | 1;
 /** What a song's two headers share: version, flags, stored, time, date, CRC, length twice, its name's length, no extra. */
 const about = (s: Song) => packed([20, 2], [0, 2], [0, 2], [0, 2], [DATE, 2], [s.crc, 4], [s.bytes, 4], [s.bytes, 4], [fileName(s).length, 2], [0, 2]);
 
+const streamOf = (...bytes: Uint8Array[]) => new Blob(bytes as Uint8Array<ArrayBuffer>[]).stream() as Bytes;
+
 function zip(songs: readonly Song[], assets: AppFiles, request: Request): Response {
   const size = zipBytes(songs);
-  const write = async (put: Put, pipe: Pipe) => {
+  const { readable, writable } = sized(size);
+  const put = (from: Bytes) => from.pipeTo(writable, { preventClose: true });
+  const write = async () => {
     const text = new TextEncoder();
     const index: Uint8Array[] = [];
     let at = 0;
     for (const s of songs) {
       const name = text.encode(fileName(s));
-      for (const bytes of [packed([0x04034b50, 4]), about(s), name]) await put(bytes);
+      await put(streamOf(packed([0x04034b50, 4]), about(s), name));
       index.push(packed([0x02014b50, 4], [20, 2]), about(s), packed([0, 2], [0, 2], [0, 2], [0, 4], [at, 4]), name);
       const file = await fileOf(assets, request, `/tracks/${s.id}.mp3`);
       if (!file) throw new Error(`no file: ${s.id}`);
-      await pipe(file);
+      await put(file);
       at += 30 + name.length + s.bytes;
     }
-    for (const bytes of [...index, packed([0x06054b50, 4], [0, 4], [songs.length, 2], [songs.length, 2], [size - 22 - at, 4], [at, 4], [0, 2])]) await put(bytes);
+    await put(streamOf(...index, packed([0x06054b50, 4], [0, 4], [songs.length, 2], [songs.length, 2], [size - 22 - at, 4], [at, 4], [0, 2])));
   };
-  return new Response(request.method === "HEAD" ? null : sent(size, write), {
+  const head = request.method === "HEAD";
+  if (!head)
+    write()
+      .then(() => writable.close())
+      .catch((e) => writable.abort(e).catch(() => undefined));
+  return new Response(head ? null : readable, {
     headers: { "content-type": "application/zip", "content-disposition": 'attachment; filename="HunChess Soundtrack.zip"', "cache-control": "private, no-store", "content-length": String(size) },
   });
 }
