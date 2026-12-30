@@ -84,6 +84,7 @@ test("a username and a password make an account with no email; ranked 1 v 1 asks
   // Signed out from Settings; a wrong password and a name nobody has: the same line.
   await page.goto("/settings");
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect.poll(async () => (await me(page)).signedIn).toBe(false);
   await page.goto("/");
   await page.getByRole("button", { name: SIGN_UP_LINES.have }).click();
   const signIn = async (who: string, password: string) => {
@@ -763,14 +764,17 @@ async function twoAccounts(page: Page, browser: Browser) {
 
 test("a sign-out or a delete is for the account the page shows (Dec 30)", async ({ page, browser }) => {
   const { mine, other, as } = await twoAccounts(page, browser);
+  const shows = (who: string) => expect(page.locator(".settings-row, .fd-toggle").filter({ hasText: who }).first()).toBeVisible();
   await page.goto("/settings");
+  await shows(mine);
   await as(other);
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page.getByText("Another account is signed in.")).toBeVisible();
-  await expect(page.locator(".settings-row, .fd-toggle").filter({ hasText: other }).first()).toBeVisible();
+  await shows(other);
   expect(await me(page)).toMatchObject({ name: other, signedIn: true });
   await as(mine);
   await page.goto("/settings");
+  await shows(mine);
   await as(other);
   await page.getByRole("button", { name: "Delete account" }).click();
   const box = page.getByRole("group").filter({ has: page.locator("#fd-delete-title") });
