@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
 import { applyMove, baseAt } from "@chessroyale/chess";
 import type { BoardView, GameView } from "./game.ts";
+import { media } from "./media.ts";
 import { crowdAnimations, crowdTrail, onPrefsChange } from "./prefs.ts";
 
 const MAX_REPLAY = 5;
@@ -185,5 +186,19 @@ export function useBoardAnimations(): boolean {
 export function useMotionTrail(): boolean {
   const [on, setOn] = useState(crowdTrail());
   useLayoutEffect(() => onPrefsChange(() => setOn(crowdTrail())), []);
+  return on;
+}
+
+/** A media query, drawn again as its answer changes. */
+export function useMedia(query: string): boolean {
+  // (Every width with the upright-tablet rule: media.ts.)
+  const [on, setOn] = useState(() => matchMedia(media(query)).matches);
+  useEffect(() => {
+    const mq = matchMedia(media(query));
+    const fn = () => setOn(mq.matches);
+    mq.addEventListener("change", fn);
+    fn();
+    return () => mq.removeEventListener("change", fn);
+  }, [query]);
   return on;
 }

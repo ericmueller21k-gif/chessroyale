@@ -26245,40 +26245,6 @@ button.sq-tiny {
     right: 0;
   }
 }
-/* The versus moment in Focus mode: each rank's emblem in the middle of the room its pawn had, with no light behind it. */
-.dv-st-spot:has(.dv-st-plain)::before {
-  content: none;
-}
-.dv-st-plain.re-box {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-}
-/* The vote in Focus mode: a name in the zone its player picked, yours in the zone's own blue (.dv-label.mine). */
-.dv-pick {
-  position: absolute;
-  z-index: 4;
-  transform: translate(-50%, -50%);
-  box-sizing: border-box;
-  max-width: 23.5%;
-  padding: 0 6px;
-  border-radius: 7px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  background: #fff;
-  color: #1d1b19;
-  font-size: calc(var(--board-size) * 0.034);
-  font-weight: 800;
-  line-height: 1.6;
-  pointer-events: none;
-}
-.dv-pick.mine {
-  background: #3b82f6;
-  color: #fff;
-}
-
 /* The game: the board between the two players' strips, the same width as the board. */
 .screen.game.duel-screen {
   --dv-w: min(100%, calc(var(--app-h) - 350px));

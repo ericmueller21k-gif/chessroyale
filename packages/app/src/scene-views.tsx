@@ -36,6 +36,7 @@ import type { DuelSession, DuelSide, DuelSnapshot, DuelTalk } from "./duel.ts";
 import { MatchChat } from "./chat.ts";
 import type { GameView, MoveRecord, Standing } from "./game.ts";
 import { FocusSwitch } from "./components/FocusSwitch.tsx";
+import { DuelFocus } from "./screens/DuelFocus.tsx";
 import { DuelFront, DuelWatch, searchStage } from "./screens/Duel.tsx";
 import { ResultsScreen } from "./screens/Results.tsx";
 import { SquadsScreen } from "./screens/Squads.tsx";
@@ -273,11 +274,13 @@ function DuelScene({ step, move, tap }: { step: DuelStep; move?: RankMove; tap?:
   const computer = useMedia("(min-width: 1024px)");
   // (`&focus`: the same moment in Focus mode.)
   const focus = new URLSearchParams(location.search).has("focus");
+  const Screen = focus ? DuelFocus : DuelFront;
   return (
-    <DuelFront
+    <Screen
       queue={null}
       session={session}
-      focus={focus}
+      focusSwitch
+      onOver={noop}
       frame={(stage) => (
         <FrontFrame page="queue" nav={computer ? NO_NAV : undefined}>
           <div class="fd-home queueing">

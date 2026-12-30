@@ -45,7 +45,7 @@ import { duelExit, leavesNote, modeLeavesNote } from "./ranked.ts";
 import { isAdmin, maiaEarly } from "./boss-brain.ts";
 import { difficultyElo, difficultyMaia } from "./boss-difficulty.ts";
 import { setLiveBusy, setLiveDoing, startLive } from "./live.ts";
-import { focusFor } from "./scoresheets/focus.ts";
+import { DuelScreen } from "./components/DuelScreen.tsx";
 import { inviteToast, onFriendsChange, setInviteHost } from "./friends.ts";
 import { busyChanged, holdTutorials, setBusy } from "./tutorial/open.ts";
 import { FriendsScreen } from "./screens/Friends.tsx";
@@ -132,7 +132,6 @@ const SquadsQueue = game.screen("SquadsQueue");
 const SquadsScreen = game.screen("SquadsScreen");
 // (A piece inside the match screen, so nothing shows until the chunk is here; in a match it always is.)
 const DashTap = game.screen("DashTap", null);
-const DuelFront = game.screen("DuelFront");
 const DuelWatch = game.screen("DuelWatch");
 /**
  * A computer's scoreboard beside the match (here, not with the match's screens: it waits for its words, i18n/). Drawn only in a window
@@ -3368,12 +3367,11 @@ export function App() {
     // (One component from the search to the result, so the stage stays mounted from the search to the versus moment.)
     return (
       <>
-        <DuelFront
+        <DuelScreen
           queue={duelQueue}
           session={duel}
           frame={(stage) => homeFrame(stage, undefined, false)}
           gameFrame={(board) => <GameFrame nav={duelNav}>{board}</GameFrame>}
-          focus={!!duel && focusFor(duel)}
           onCancel={leaveDuel}
           onBot={botDuel}
           onAway={duelGoAway}
@@ -3755,11 +3753,10 @@ export function App() {
         {/* A table's Ranked (Nov 27): the 1 v 1 search over the town, you seated under it; Cancel closes it, still seated. */}
         {townSearch && duelQueue && (
           <div class="dv-town-search" role="dialog" aria-label={t("queue.findingOpponent")}>
-            <DuelFront
+            <DuelScreen
               queue={duelQueue}
               session={null}
               frame={(stage) => <div class="dv-town-box">{stage}</div>}
-              focus={false}
               onCancel={cancelTownSearch}
               onBot={townBot}
               onAway={cancelTownSearch}
