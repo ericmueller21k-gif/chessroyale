@@ -20,6 +20,11 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+**Dec 30, 11:45Z.** Full runs going: #1932 feel-1 d607a0336, #1927 tower party 2c9408a04, #1925 etchings A 5ce52b2d5; targeted #1935 328d2ae67; main 97438fa2. 9755c76c's main run: 2,380, 0/0.
+Next, in order: #1925 in → tell etchings B (merge main once), PR for claude/etchings-end-line 589f542b (the end page's etchings line on a visit's first 1 v 1), back-sweep-2 merges main. #1927 in → PR for claude/tower-party-words 1502c0055, party-seats' author merges main. #1932 in → PR full-e2e for 1v1-feel-2 d5657ff90 (contains feel-1; no extra merge needed), then captured pieces.
+- back-sweep-2 review: NOT YET, four ways off the site (kept game reopened in a new tab; second Back in a tower battle; party then Shop then Back twice; Forward after a Back); author fixing; my call: Back does nothing once a 50 v 50's seats are filled or in a room's fight. Reviewer session_01JuCWRvR1tgV97kFmf8Ndqz takes a second look.
+- Board edges: C is out for boss fights (cuts Bramble and Chandy off), in for Squads. Boss fights at 360x640 = A (board 289 px, names shrink instead of "…"); upright tablet: the board gives up the px, figures stay over 100. Eric sees the pictures in the morning.
+
 **Dec 30, 11:25Z.** Merged on their own green full runs: #1933 Octopus and Stargazer (adeebc79, live, 2,388 passed 0/0; both found in the live game's files) and #1934 the seven small fixes (97438fa2, 2,381 passed 0/0). bbc5a292's main run: 2,375, 0/0.
 - #1935 the way home when a game you come back to doesn't answer (small-fixes-dec30-2, 328d2ae67): targeted run going.
 - #1932 feel-1 at d607a0336 (check.mp3 list, side-same-size waits for the figures' own sizing): new full run going. feel-2 takes the same merge, sha to come.
