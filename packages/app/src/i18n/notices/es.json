@@ -70,6 +70,8 @@
   "notices.noAnswer": "HunChess no respondió. Revisa tu conexión y vuelve a intentarlo.",
   "notices.reported": "Gracias, lo revisaremos.",
   "notices.leftAway": "Pasaste demasiado tiempo fuera de esa partida: un bot ocupó tu asiento y contó como derrota.",
+  "notices.awayFloor": "Te ausentaste demasiado y dejaste el piso.",
+  "notices.awayFloorLife": "Te ausentaste demasiado, dejaste el piso y perdiste una vida.",
   "notices.leftEarly": "Saliste de esa partida antes de que empezara.",
   "notices.leftOut": "Saliste de esa partida después de quedar fuera.",
   "notices.leftKicked": "Te quitaron del grupo.",

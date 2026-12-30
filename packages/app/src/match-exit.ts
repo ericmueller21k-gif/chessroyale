@@ -1,7 +1,7 @@
 import { bossIn } from "./boss-words.ts";
 import { oneSeat, type ExitKind, type GameView } from "./game.ts";
 import type { MatchExit } from "./components/MatchMenu.tsx";
-import { livesLeftWords } from "./tower.ts";
+import { leaveIsFree, livesLeftWords, livesOf } from "./tower.ts";
 import { yourModeLeaveCost } from "./ranked.ts";
 import { t } from "./i18n/index.ts";
 
@@ -38,6 +38,9 @@ const isOut = (m: Pick<GameView, "serverPaced" | "simul" | "standings">): boolea
 /** Cut from an online 50 v 50: leaving now goes home, and what you earned comes at the match's end (cut-reward.ts). */
 export const cutFromCrowd = (m: Pick<GameView, "serverPaced" | "simul" | "standings" | "settings">): boolean => !!m.serverPaced && m.settings.mode === "crowd" && !m.settings.raid && isOut(m);
 
+/** A tower floor left with a life spent, `lives` going in: the climb on, or its end. */
+const towerLifeNote = (lives: number) => (lives > 0 ? t("match.exitTowerLife", { lives: livesLeftWords(lives - 1) }) : t("match.exitTowerEnd"));
+
 /** The confirm's line: what happens if you go now. */
 export function exitNote(m: Pick<GameView, "serverPaced" | "seatToBot" | "boss" | "totalPlayers" | "standings" | "simul" | "tower" | "towerParty" | "modeRanked" | "settings" | "fromMaze">, kind: ExitKind): string {
   const online = !!m.serverPaced;
@@ -45,7 +48,13 @@ export function exitNote(m: Pick<GameView, "serverPaced" | "seatToBot" | "boss" 
   // run's end (Nov 20).)
   if (m.tower) {
     if (kind === "leave") return t("match.exitTowerFree");
-    return m.tower.lives > 0 ? t("match.exitTowerLife", { lives: livesLeftWords(m.tower.lives - 1) }) : t("match.exitTowerEnd");
+    return towerLifeNote(m.tower.lives);
+  }
+  // (A party's floor under way, by the same rule, for the climb it's on; on a friend's solo climb nothing of yours is at stake.)
+  if (m.towerParty && kind === "resign") {
+    const free = leaveIsFree(m.boss?.crowdMoves ?? 0);
+    if (m.towerParty.mine === "none") return t(free ? "match.exitTowerFreed" : "match.exitLoss");
+    return free ? t("match.exitTowerFree") : towerLifeNote(livesOf(m.towerParty.lives));
   }
   // (The Hidden Boss's phase 2: resigning is your board's; leaving once it's decided ends the battle. Online (Nov 13) a bot plays
   // your board on, from the phase change on.)

@@ -129,6 +129,7 @@ import { noteSquadsHalf } from "./scoresheets-count.ts";
 import { cleanTop, distanceFromVerdict, fallbackTop, loneMovesOf, topLossGap, topsAgree, verdictMovesOf, verdictMovesWith } from "./squads-bots.ts";
 import type { LobbySummary } from "./live.ts";
 import type { ModeSeat } from "./lobby.ts";
+import { seatIsFor, type SeatAccounts } from "./party-seats.ts";
 
 /**
  * One Squads lobby's logic, independent of Cloudflare (docs/areas/squads.md, "The server"): seats and parties, the
@@ -194,10 +195,15 @@ export interface SquadsHuman {
   admin?: true;
 }
 
+/** A group on its way (the matchmaker's): a party's size, pass and whose its seats are; a solo player: size 1, no pass. */
+export type SeatGroup = { size: number; pass: string; accounts?: SeatAccounts };
+
 /** A party's seats here: its pass (from the party's own object), how many seats it holds, who has taken them. */
 export interface SquadsPartySeats {
   pass: string;
   size: number;
+  /** Whose the seats are (party-seats.ts seatIsFor; none: a party that asked before Dec 30's deploy). */
+  accounts?: SeatAccounts;
   members: string[];
 }
 
@@ -824,6 +830,11 @@ export class SquadsCore {
     return this.r.fillAt === null || now < this.r.fillAt - 2000;
   }
 
+  /** The party (its id and seats) this pass is for, when they're this account's (party-seats.ts seatIsFor). */
+  partySeats(pass: unknown, userId: string | undefined): [string, SquadsPartySeats] | undefined {
+    return typeof pass === "string" && pass ? Object.entries(this.r.parties).find(([, p]) => p.pass === pass && seatIsFor(p.accounts, userId)) : undefined;
+  }
+
   /**
    * Whether the game of the party that came in with `pass` is over here (it asks while its leader is away: squads-party.ts takeGameCheck):
    * the lobby is at its results (`at`: since when), its squad's placement is decided, or none of its people are left in it.
@@ -847,7 +858,7 @@ export class SquadsCore {
    * The matchmaker's seats for groups on their way (a party: its size and pass; a solo player: size 1, no pass), each
    * kept if every party still fits the squads; which groups (indices) it took.
    */
-  reserve(groups: readonly { size: number; pass: string }[], ms: number): number[] {
+  reserve(groups: readonly SeatGroup[], ms: number): number[] {
     if (!this.joinable()) return [];
     const now = this.io.now();
     const took: number[] = [];
@@ -857,10 +868,10 @@ export class SquadsCore {
       if (!partiesFit([...this.groupSizes(now), size], this.s)) return;
       if (g.pass && size > 1) {
         if (Object.values(this.r.parties).some((p) => p.pass === g.pass)) return;
-        this.r.parties[`P${++this.r.counter}`] = { pass: g.pass, size, members: [] };
+        this.r.parties[`P${++this.r.counter}`] = { pass: g.pass, size, members: [], ...(g.accounts ? { accounts: g.accounts } : {}) };
       } else if (g.pass) {
         // A party of one (its pass names it, so the member comes in through the pass).
-        this.r.parties[`P${++this.r.counter}`] = { pass: g.pass, size: 1, members: [] };
+        this.r.parties[`P${++this.r.counter}`] = { pass: g.pass, size: 1, members: [], ...(g.accounts ? { accounts: g.accounts } : {}) };
       } else this.r.solos.push(now + ms);
       took.push(i);
     });
@@ -897,9 +908,9 @@ export class SquadsCore {
     if (token) return { ok: false, message: SQUADS_ENDED, ended: true };
     if (this.r.phase === "results") return { ok: false, message: SQUADS_ENDED, ended: true };
     if (this.r.phase !== "waiting") return { ok: false, message: SQUADS_STARTED };
-    // A party member takes one of their party's seats (by its pass); anyone else a solo seat.
+    // A party's member takes one of their party's seats (partySeats); anyone else a solo seat.
     let partyId: string;
-    const party = opts.party ? Object.entries(this.r.parties).find(([, p]) => p.pass === opts.party) : undefined;
+    const party = this.partySeats(opts.party, opts.userId);
     if (party) {
       if (party[1].members.length >= party[1].size) return { ok: false, message: SERVER_LINES.seatsTaken };
       partyId = party[0];

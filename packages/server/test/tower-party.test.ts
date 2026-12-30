@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { BATTLE_TOWER, DEFAULT_SETTINGS, TOWER_PARTY, TOWN_CHAT, botLook, finishFloor, floorSettings, mulberry32, newRun, towerPartySettings, towerPool, type Settings } from "@chessroyale/core";
+import { BATTLE_TOWER, DEFAULT_SETTINGS, TOWER_PARTY, TOWN_CHAT, botLook, finishFloor, floorSettings, mulberry32, newRun, towerPartySettings, towerPool, XP, type Settings } from "@chessroyale/core";
 import { SQUADS_PROTOCOL, type PartyServerMessage } from "@chessroyale/chess/squads";
 import { BOT_NAMES, legalMoves, type BoardScore, type MatchRunner, type ServerMessage } from "@chessroyale/chess";
-import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
+import { createGuest, ensureSchema, grantReward, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
-import { commitPartyFloor, finishTowerFloor, membersOf, partyFloorWrite, partyPlan, preparePartyFloor, startTowerFloor, stopTower, towerBests, towerState, towerUnlocks, type Fight, type PartyFloorPrep } from "../src/tower.ts";
+import { commitPartyFloor, finishTowerFloor, membersOf, partyFloorWrite, partyPlan, preparePartyFloor, startTowerFloor, stopTower, towerBests, towerCrateKey, towerCrateWon, towerState, towerUnlocks, type Fight, type PartyFloorPrep } from "../src/tower.ts";
 import { TownChat } from "../src/town-chat.ts";
 import { forgetTownCache, partyCodesOf, townOpenParties } from "../src/town-chat-api.ts";
 import { PartyCore, TOWER_PARTY_LINES, newPartyRecord, towerPlanKey } from "../src/squads-party.ts";
@@ -229,6 +229,45 @@ describe("one run, a copy each", () => {
     await partyFloorWrite(sql, T0 + 60_000, fight.id, { uid: bo.id, outcome: "lost" }, { pool: POOL, crate });
     expect(paid).toEqual([`${ann.id}:25`]);
     expect(await best(sql, ann.id, "party")).toBe(25);
+  });
+
+  it("away too long from floor 99, then the party wins it: the leaver's life is spent and stays spent, the party's win never theirs (Dec 30)", async () => {
+    const sql = await world();
+    const [ann, bo] = [await signedIn(sql, "ann@example.com"), await signedIn(sql, "bo@example.com")];
+    const { fight } = await begin(sql, [ann.id, bo.id], T0);
+    let run = newRun(777, POOL);
+    for (let f = 1; f < BATTLE_TOWER.floors; f++) run = finishFloor(run, "won", POOL);
+    await sql.run("UPDATE tower_runs SET floor = ?, met = ? WHERE kind = 'party'", BATTLE_TOWER.floors, JSON.stringify({ floors: run.floors, deck: run.deck, decks: run.decks }));
+    await partyFloorWrite(sql, T0 + 60_000, fight.id, { uid: bo.id, outcome: "left", moves: 5 }, { pool: POOL });
+    await partyFloorWrite(sql, T0 + 90_000, fight.id, { uid: ann.id, outcome: "won" }, { pool: POOL });
+    await partyFloorWrite(sql, T0 + 90_000, fight.id, { uid: bo.id, outcome: "won" }, { pool: POOL });
+    const last = async (id: string) => JSON.parse((await sql.first<{ last: string }>("SELECT last FROM tower_runs WHERE user_id = ? AND kind = 'party'", id))!.last);
+    expect(await last(ann.id)).toMatchObject({ outcome: "won", status: "top" });
+    expect((await last(ann.id)).lost).toBeUndefined();
+    expect(await last(bo.id)).toMatchObject({ outcome: "left", floor: BATTLE_TOWER.floors, status: "top", lost: [BATTLE_TOWER.floors] });
+    expect((await towerState(sql, bo.id, POOL)).runs.party).toBeNull();
+  });
+
+  it("the end screen names a crate only to whom the floor paid one now: not to who lost it, nor on a later climb's same floor", async () => {
+    const sql = await world();
+    const [ann, bo] = [await signedIn(sql, "ann@example.com"), await signedIn(sql, "bo@example.com")];
+    const crate = (uid: string, floor: number) => grantReward(sql, uid, 0, 1, towerCrateKey(floor), T0);
+    const play = async (bosWin: boolean, t: number) => {
+      const { fight } = await begin(sql, [ann.id, bo.id], t);
+      let run = newRun(777, POOL);
+      for (let f = 1; f < 25; f++) run = finishFloor(run, "won", POOL);
+      await sql.run("UPDATE tower_runs SET floor = 25, met = ? WHERE kind = 'party' AND status = 'open'", JSON.stringify({ floors: run.floors, deck: run.deck, decks: run.decks }));
+      await partyFloorWrite(sql, t + 60_000, fight.id, { uid: ann.id, outcome: "won" }, { pool: POOL, crate });
+      await partyFloorWrite(sql, t + 60_000, fight.id, { uid: bo.id, outcome: bosWin ? "won" : "lost" }, { pool: POOL, crate });
+      await sql.run("UPDATE tower_runs SET status = 'out' WHERE kind = 'party'");
+    };
+    expect(await towerCrateWon(sql, ann.id)).toBeNull();
+    await play(false, T0);
+    expect(await towerCrateWon(sql, ann.id)).toEqual({ floor: 25, id: XP.rewardCrate });
+    expect(await towerCrateWon(sql, bo.id)).toBeNull();
+    await play(true, T0 + 600_000);
+    expect(await towerCrateWon(sql, ann.id)).toBeNull();
+    expect(await towerCrateWon(sql, bo.id)).toEqual({ floor: 25, id: XP.rewardCrate });
   });
 });
 

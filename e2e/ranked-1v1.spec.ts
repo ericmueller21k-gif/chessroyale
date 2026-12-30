@@ -1306,6 +1306,13 @@ test("the stage: your pawn on the left platform while searching; the opponent's 
   // once gone on a slow runner: main 3fba12e3, desktop; and on #1587's phone run his page never drew it, the search sent before the stage
   // had loaded: docs/decisions/2026-12-21-duel-search-after-stage.md).
   const bo = await watchSpans(b, { you: { selector: ".dv-st-you .dv-st-name", text: /^Bo Stage$/ }, them: { selector: ".dv-st-them .dv-st-name", text: /^Ann Stage$/ } }, { fromNextLoad: true });
+  // (His search's answer waits until a frame has shown his own stage: Ann is there already, so on a slow page it could come before that
+  // frame, and one frame then showed them both. Dec 30, #1927's run. Only the answer: the versus moment runs from his ask, as it does for a player.)
+  await b.route("**/api/1v1/play**", async (route) => {
+    const answer = await route.fetch();
+    await expect.poll(async () => (await bo.spans()).you, { intervals: [20], timeout: 20_000 }).not.toBeNull();
+    await route.fulfill({ response: answer });
+  });
   await b.goto(`/1v1?nolanding&pool=${pool}`);
   // Found: Bo's pawn on the right platform, his name and rank under it, "VS" between; nothing else on the stage moved.
   await expect(stage.locator(".dv-st-them .dv-st-name")).toHaveText("Bo Stage", { timeout: 20_000 });

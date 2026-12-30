@@ -70,6 +70,8 @@
   "notices.noAnswer": "HunChess hat nicht geantwortet. Prüfe deine Verbindung und versuch es nochmal.",
   "notices.reported": "Danke, wir sehen uns das an.",
   "notices.leftAway": "Du warst zu lange weg: Ein Bot hat deinen Platz übernommen, und das Match zählt als Niederlage.",
+  "notices.awayFloor": "Zu lange weg: Du hast die Etage verlassen.",
+  "notices.awayFloorLife": "Zu lange weg: Du hast die Etage und ein Leben verloren.",
   "notices.leftEarly": "Du hast das Match vor dem Start verlassen.",
   "notices.leftOut": "Du hast das Match nach deinem Ausscheiden verlassen.",
   "notices.leftKicked": "Du wurdest aus der Party entfernt.",
