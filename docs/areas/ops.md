@@ -312,8 +312,9 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
   the crate and the solo game are exactly the ones made without them.
   - **An admin's tools have one switch** (Dec 30, `app/src/admin-tools.ts`): every admin tool and extra in the app asks `adminTools()`, never the
     profile's `admin` (`admin-tools.test.ts` keeps it so). "See the game as a player" (Settings → Testing, kept on the device) hides them all and the
-    test switches: `account()` then answers an admin's account as a player's (`admin-view.ts`). `ADMIN.toolsShown` is what a device starts with. It only
-    hides: the server still decides who is an admin. A game under way keeps how it started. `e2e/admin-tools.spec.ts`.
+    test switches: `account()` then answers an admin's account as a player's (`admin-view.ts`). `ADMIN.toolsShown` is what a device starts with. The
+    device tells the server in the cookie `hc_tools` (`ADMIN.viewCookie`), and every extra the server gives an admin asks `playsAsAdmin` (`admin.ts`): bonus pools, etchings, copies,
+    what isn't open yet. Who may do something still asks `isAdmin`; `server/test/plays-as-admin.test.ts` lists each such place. A lobby seat and a tower floor keep how they began. `e2e/admin-tools.spec.ts`.
   - **The server's:** a new lobby's `rounds`, `clock`, `finalTurns`, `limit` (the 50 v 50 rework's move limit, `crowdMoveLimit`), `bossMoves`, `draw`, `power`, `format`, `speed`, `start`,
     `weakbots`, `keep`, `pace=quick` (a test switch since Oct 15: players always play the mode's own pace), `augments=0`
     (no pre-game votes; a test switch since Oct 15: players always vote), `afk=0` (50 v 50's AFK rule off, CrowdMisses: for tests that
@@ -334,7 +335,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     cutscene sped up into that long, solo), `laststand`, `cheer=ahead|streak|thin|nearly` (Dec 23: your champion gives that cheer from your second move), `side`, `wip` and
     `kit`, `walk=tokens|run` (Dec 26: how you move through the Holiday Dungeon, kept for the tab), a crate page's `fischer`, `shiny` and `bonus` (`bonus=1` or `bonus=<crate id>`) and its "Testing:" boxes, `tease=shoot|back|miss` (Dec 6: a boss crate's opening teases that way, as the page opened; the app's alone, the server never sees it), and 1 v 1's `fewAfter=SECONDS` (the "Few players
     online" choice sooner) and `clock` (the bot game's clock too), and `quests=mock|done|entry` (the daily quests overlay mockup over home with fake data, Nov 9: `quests-mock.ts`), and `cardMs=MS` (home's Boss Battle card turns to the
-  next boss this often instead of every 30 s), and `town=A` or `town=B` (home's Chess Town button shows that picture instead of a random one: not gated, anyone's address), and `barslot=1` (the boss bar's free room for a boss's own prop drawn with a
+  next boss this often instead of every 30 s), and `town=A` or `town=B` (home's Chess Town button shows that picture instead of a random one), and `barslot=1` (the boss bar's free room for a boss's own prop drawn with a
   dashed outline, so a screenshot shows it; nothing else changes), and `bannerplus=SECONDS` (0 to 3: the extra time on
   every banner over the board, and everything after a banner that much later, for the games on the device; online the
   server's default) and `talkplus=SECONDS` (0 to 3: added to every speech line's read time), both read from the address
@@ -343,10 +344,11 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
   (the town's music always starts partway in, its first piano solo 37 s in; Nov 16), and `farewell=1` (the Stranger's farewell in every
   floor room, battle-tower.md, and his "now available" notice after it, even for an account that hasn't unlocked him; Nov 29). The `sayBoss(text)` hook (speech.tsx: a boss's voice says
   any line at once, for e2e/boss-bar-same.spec.ts).
-  - **Kept for everyone** (the home screen's own choices): `mode` and a raid's boss picked from the menu; preferences
-    and pages (`anim`, `trail`, `crates`); the town square's `crowd=N` (N more pawns with names, up to 100, wandering the
-    square, drawn on this device only) and `fps` (a frame-rate pill), to measure the frame rate: switches until Oct 30, then
-    anyone's (Eric: no admin needed, the site is behind Cloudflare Access). Gone on Oct 15: `turns` (Crowd is always team turns), `moves` (Classic plays
+  - **The drawing switches** (`drawing-switches.ts`, Dec 30; anyone's until then): `fps`, `report`, `crowd=N` (N more pawns in the square, up to 100, on this device only), `crowdRides`,
+    `snow`, `snowcap`, `sky`, `town`, `engine=old`, `look`, `back=2d`, `ground=cpu`, `opaque`, `msaa`, `dpr`, `lighthalf`, `anim`, `trail`, `tease`, `cratesbg`. They count on `localhost`, the preview and
+    a device whose last account could use the test switches: an admin's first page on a new device ignores them, and a reload has them.
+  - **Kept for everyone** (the home screen's own choices): `mode` and a raid's boss picked from the menu; pages
+    (`crates`). Gone on Oct 15: `turns` (Crowd is always team turns), `moves` (Classic plays
     its default opening moves) and `soundlab` (its choice is Settings' Reveal sound).
   - **Testers' options** (Settings → Testing, admins): practice mode counts only where the switches do (`practiceOn` in
     `prefs.ts`); online the lobby takes a `hello`'s practice only from an admin's socket or where TEST_SWITCHES is "1"
