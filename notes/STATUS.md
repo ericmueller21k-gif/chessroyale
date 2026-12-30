@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 07:36Z.** **MERGING IS WAITING FOR ERIC'S OK:** auto mode blocked my merge of #1920 (Safari menus, 9231be41, green, 0 flaky; "Destructive or Unwanted Actions"). Nothing was merged; main is still dd509602. Asked him; no merge by any other route.
+  **PR #1926** (dock-line-retry f06d83d0, one spec): the cause of main's one retry is the test's own (410 and 390 px with no frame between; forced 15 of 20 before, 0 of 20 after). All ten open branches fit main.
+
 - **Dec 30 07:31Z.** Full runs going: **#1909** (50 v 50 party, 952930d4), **#1924** (wake-fresh, b2214489; reviewer's last look clean), **#1925** (etchings part A, 859f798e; LONG=1 for its area page), #1910 (0d556ab4).
   Board edges in every mode: session_01JuCWRuHrGZnMtUXZFytY9P (`stills/board-edges`). Back sweep: told yes to change front-door.spec.ts's Auto chess step (Back on its first page goes one screen back).
   When merged: #1909 → tell crowd-rank-words' and Squads' authors; #1910 → admin-as-player, captured-pieces; #1924 → 1v1-feel; #1925 → etchings part B.
