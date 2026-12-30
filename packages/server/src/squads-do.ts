@@ -499,6 +499,7 @@ export class SquadsLobby extends DurableObject<Env> {
     const who = await whoIsAsking(request, this.env, (p) => this.ctx.waitUntil(p), (id) => accounts.has(id));
     if (who instanceof Response) return who;
     const badge = who.guest || who.banned ? undefined : await badgeOf(this.env, who.userId).catch(() => undefined);
+    if (!this.record) return new Response("No such lobby", { status: 404 });
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(badge ? { ...who, badge } : who);
     return new Response(null, { status: 101, webSocket: client });

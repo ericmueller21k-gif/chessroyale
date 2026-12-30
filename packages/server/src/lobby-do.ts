@@ -914,12 +914,15 @@ export class Lobby extends DurableObject<Env> {
     const joining = msg.t === "hello" && this.env.DB && attached?.userId && !attached.guest ? await this.joiningProfileOf(attached.userId, !!attached.admin) : null;
     // The mode ranks (PR 3): their 50 v 50 record, read as they take a seat in a public 50 v 50 while the ranks are recorded (once: not
     // again when they come back to it). A read that fails leaves them out of everyone's rank in this match, theirs too (logged).
-    const modeSeat = joining && attached?.userId ? await this.readModeSeat(attached.userId) : null;
-    // Someone taking a seat of their own in a public 50 v 50: PLAY's own lock check, as above. A party's member had it as their party
-    // asked, so they're never refused for one, however late they come.
+    // Someone taking a seat of their own there gets PLAY's own lock check too. A party's member had it as their party asked, so they're
+    // never refused for one, however late they come.
     const rec = this.record;
-    const alone = !!joining && rec?.phase === "lobby" && crowdRankedLobby(rec) && !Object.values(rec.accounts ?? {}).includes(attached!.userId!) && !crowdPartyFor(rec, msg.t === "hello" ? msg.party : null, attached!.userId);
-    const locked = alone ? await modeRefusal(this.env, attached!.userId, "crowd") : null;
+    const newcomer = msg.t === "hello" && attached?.userId && !attached.guest && !attached.banned && !Object.values(rec?.accounts ?? {}).includes(attached.userId) ? attached.userId : null;
+    const alone = newcomer && msg.t === "hello" && rec?.phase === "lobby" && !rec.auto?.filledAt && crowdRankedLobby(rec) && !crowdPartyFor(rec, msg.party, newcomer);
+    const [modeSeat, locked] = await Promise.all([
+      joining && attached?.userId ? this.readModeSeat(attached.userId) : null,
+      alone ? modeRefusal(this.env, newcomer, "crowd") : null,
+    ]);
     // Chat moderation: a chatting player's chat ban, read again at most every CHAT_MOD.recheckMs, as above.
     const uid = attached?.userId;
     const recheck = msg.t === "chat" && this.env.DB && uid && Date.now() - (this.chatChecked.get(uid) ?? -Infinity) >= CHAT_MOD.recheckMs;
