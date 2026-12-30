@@ -2,11 +2,12 @@ import { expect, type Browser, type Page } from "@playwright/test";
 import { createLobbyFromHome, joinFromInvite, localSql, named, settled, switchesOff, test, expectSameBoxes } from "./helpers.ts";
 import { DEMO_ID, MOCKUP_LOOK, demoProfile, rankAt, routeProfile, skyIcon } from "./public-profile-data.ts";
 import { rankView } from "@chessroyale/core";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 
 /**
  * The public profile (docs/decisions/2026-10-28-public-profile.md; Eric's mockup, Oct 28): the page every player has, the same
  * for everyone. Another player's name opens it; your own pawn opens your own profile, with "View public profile" at its top,
- * which opens yours as others see it, with Challenge, Add Friend and ••• greyed. Phone (390 × 844), and a computer at 1280 × 800
+ * which opens yours as others see it, with Challenge and Add Friend greyed and a "Viewing public profile" tab where ••• is (Dec 30). Phone (390 × 844), and a computer at 1280 × 800
  * and 1440 × 900. The cards' contents come from a made-up profile served in place of the server's (public-profile-data.ts: an
  * e2e can't play dozens of ranked games); the buttons are tried with two real players.
  *
@@ -763,7 +764,7 @@ test("nothing shifts when a note appears: it's a toast over the page's bottom, i
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(height);
 });
 
-test("your own page: from your pawn, today's profile with View public profile at its top; it opens yours with Challenge, Add Friend and ••• greyed", { tag: "@phone-only" }, async ({ page }) => {
+test("your own page: from your pawn, today's profile with View public profile at its top; it opens yours with Challenge and Add Friend greyed, no •••, a tab that says so and the way back", { tag: "@phone-only" }, async ({ page }) => {
   await named(page, "Eric");
   await switchesOff(page);
   await page.goto("/");
@@ -784,13 +785,14 @@ test("your own page: from your pawn, today's profile with View public profile at
   expect(line.y).toBeGreaterThanOrEqual(head.y + head.height);
   expect(line.y + line.height).toBeLessThanOrEqual(card.y);
   await view.click();
-  // The public page, as others see you: the same page, with the two buttons and ••• greyed.
+  // The public page, as others see you: the same page, with the two buttons greyed, no ••• and a tab in its place.
   await expect(page.getByRole("heading", { name: "Player Profile", level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Eric", level: 2 })).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/profile/${id}$`));
   await expect(page.getByRole("button", { name: "Challenge" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Add Friend" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "More options" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "More options" })).toHaveCount(0);
+  await expect(page.locator(".pp-yours-tab")).toHaveText("Viewing public profile");
   await expect(page.locator(".pp-seen")).toContainText("Online now · Joined");
   // (Your level, as everyone's page shows it: Nov 9.)
   await expect(page.locator(".pp-level")).toHaveText(/^Level \d+$/);
@@ -815,6 +817,71 @@ test("your own page: from your pawn, today's profile with View public profile at
   await expect(page.getByRole("heading", { name: "Player Profile", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Challenge" })).toBeDisabled();
   // (A request the page made while loading may still be in the config's route when the test ends.)
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
+test("your two pages (Eric, Dec 30): View private profile and View public profile are a step back to the page you came from, so Back never goes back and forth; the tab is on yours alone, clear of the title and the picture at every key size", async ({ page }) => {
+  await named(page, "Eric");
+  await page.goto("/?nolanding");
+  const home = page.locator(".fd-hero-name");
+  const back = page.getByRole("button", { name: "Back", exact: true });
+  const toPublic = page.getByRole("button", { name: "View public profile" });
+  const toPrivate = page.getByRole("button", { name: "View private profile" });
+  await expect(home).toHaveText("Eric");
+  // Home, your own page, the public one, and by the link your own again: that was a step back, so Back is home.
+  await page.locator(".fd-hero").getByRole("button", { name: "View profile", exact: true }).click();
+  const steps = await page.evaluate(() => history.length);
+  for (let i = 0; i < 2; i++) {
+    await toPublic.click();
+    await expect(page.locator(".pp-yours-tab")).toBeVisible();
+    await toPrivate.click();
+    await expect(page.getByRole("button", { name: "Edit name & icon" })).toBeVisible();
+  }
+  expect(await page.evaluate(() => history.length)).toBe(steps + 1);
+  await back.click();
+  await expect(home).toHaveText("Eric");
+  // Home, your name, the public page, its link, your own page and its link: the public page you came from, then home.
+  await home.click();
+  await toPrivate.click();
+  await expect(page).toHaveURL(/\/profile(\?|$)/);
+  await toPublic.click();
+  await expect(page.locator(".pp-yours-tab")).toBeVisible();
+  await back.click();
+  await expect(home).toHaveText("Eric");
+
+  // At every key size: the tab joined to the card's top (a phone's: to the screen's edge), whole, over nothing; the page as everyone's.
+  await home.click();
+  await expect(page.locator(".pp:not(.pp-loading)")).toBeVisible();
+  for (const s of KEY_SIZES) {
+    await page.setViewportSize({ width: s.width, height: s.height });
+    // (Asked until it holds: the page measures itself for its one or two columns a frame after the window changes.)
+    const at = () => page.evaluate(() => {
+      const B = (q: string) => document.querySelector(q)!.getBoundingClientRect();
+      const T = (q: string) => { const g = document.createRange(); g.selectNodeContents(document.querySelector(q)!); return g.getBoundingClientRect(); };
+      const hit = (p: DOMRect, q: DOMRect) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom;
+      const [tab, link, page, card] = [B(".pp-yours-tab"), B(".pp-yours-link"), B(".pp"), B(".pp-card")];
+      const wide = !!document.querySelector(".pp-wide");
+      const words = T(".pp-yours-tab");
+      return {
+        joined: wide ? Math.abs(tab.bottom - card.top) <= 1.5 && tab.right < card.right : Math.abs(tab.right - page.right) <= 1,
+        whole: words.left >= tab.left && words.right <= tab.right && words.top >= tab.top && words.bottom <= tab.bottom && tab.top >= 0 && tab.right <= innerWidth,
+        over: [T(".pp-title"), B(".pp-head .fd-back"), B(".pp-avatar"), T(".pp-name"), link].filter((q) => hit(tab, q)).length + [B(".pp-avatar"), T(".pp-name"), T(".pp-seen")].filter((q) => hit(link, q)).length,
+        finger: link.height >= 44 && link.width >= 80,
+      };
+    });
+    await expect.poll(at, { message: `${s.name} ${s.width}×${s.height}` }).toEqual({ joined: true, whole: true, over: 0, finger: true });
+    expect(await noSideScroll(page), s.name).toBe(0);
+  }
+  // Someone else's: no tab, ••• as it was, every part in the same place.
+  await page.setViewportSize(sizes()[0]!);
+  const mine = (await layout(page)) as Record<string, number[]>;
+  await routeProfile(page, demoProfile());
+  await page.goto(`/profile/${DEMO_ID}?nolanding`);
+  await loaded(page);
+  await expect(page.locator(".pp-yours")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "More options" })).toBeEnabled();
+  const theirs = await layout(page);
+  for (const k of [".pp-head", ".pp-avatar", ".pp-actions", ".pp-ranked", ".pp-name"]) expectSameBoxes({ [k]: theirs[k]! }, { [k]: mine[k]! });
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 

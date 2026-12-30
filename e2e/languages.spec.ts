@@ -76,6 +76,7 @@ measureScreens([
   { path: "/", name: "Set a password", ready: ".fd-home, .landing-signin", areas: ["signin"], open: (page) => accountCard(page, "Password", ".password-card") },
   { path: "/", name: "Confirm your email", ready: ".fd-home, .landing-signin", areas: ["signin"], open: (page) => accountCard(page, "Email", ".confirm-email") },
   scene("pick-name", "pick your username", ".pick-name", ["signin"]),
+  scene("public-profile", "your public profile", ".pp:not(.pp-loading) .pp-yours-tab", ["profile"]),
   scene("edit-name", "edit name & icon", "#edit-name-line", ["profile"]),
   { path: "/events?nolanding", name: "the Weekly Cup", ready: ".ev-page", areas: ["events"] },
   scene("queue", "the queue", ".fd-queue-panel", ["queue"]),
