@@ -482,14 +482,15 @@ describe("Boss Battle party: the review's fixes (#420)", () => {
 describe("Boss Battle party: the re-review's fixes (#420)", () => {
   function party() {
     let n = 0;
-    const core = new PartyCore(newPartyRecord("PARTY", 5_000_000, "boss"), { now: () => 5_000_000, send: () => undefined, random: () => `r${++n}`, close: () => undefined });
+    let now = 5_000_000;
+    const core = new PartyCore(newPartyRecord("PARTY", now, "boss"), { now: () => now, send: () => undefined, random: () => `r${++n}`, close: () => undefined });
     for (const name of ["Eric", "Sam", "Maya"]) core.connect(undefined, { name, v: SQUADS_PROTOCOL, userId: `u-${name}` });
     core.message("m2", { t: "ready", on: true });
     core.message("m3", { t: "ready", on: true });
     core.message("m1", { t: "start" });
     const want = core.takeStart()!;
     core.placedIn("BATTL", want.id);
-    return { core, want };
+    return { core, want, wait: (ms: number) => void (now += ms) };
   }
 
   it("1: a kick in the join window never closes the battle on the others (the kicked one was the only one in yet)", () => {
@@ -578,32 +579,46 @@ describe("Boss Battle party: the re-review's fixes (#420)", () => {
     expect(core.record.starting).toBeUndefined();
   });
 
-  it("a room that can't be reached three times in a row, or a battle past PARTY_LEAD.gameMaxMs, counts as over; a good answer between starts the count again", () => {
-    const { core } = party();
+  it("a room out of reach for five minutes, or a battle past PARTY_LEAD.gameMaxMs, counts as over; a shorter time out of reach never does, and a new battle starts the count again", () => {
+    const { core, wait } = party();
     for (const id of ["m1", "m2", "m3"]) core.disconnect(id);
-    const at = core.record.placed!.at;
+    const { at } = core.record.placed!;
+    /** Out of reach, asked every 10 s, for `ms`. */
+    const out = (ms: number) => {
+      for (let t = 0; t <= ms; t += 10_000) {
+        core.gameMissed(at);
+        if (t < ms) wait(10_000);
+      }
+    };
+    for (const ms of [20_000, 130_000, 240_000]) {
+      out(ms);
+      core.gameStillOn(at);
+      expect(core.record.passes, `${ms / 1000} s`).toBeDefined();
+      expect(core.leaderNow()).toBe("m1");
+    }
     core.gameMissed(at);
-    core.gameMissed(at);
-    core.gameStillOn(at);
-    core.gameMissed(at);
-    core.gameMissed(at);
-    expect(core.record.passes).toBeDefined();
-    core.gameMissed(at);
-    expect(core.record.passes).toBeUndefined();
+    expect(core.record.gameMisses).toBeDefined();
+    core.record.starting = { id: 9, at: 0, members: [], bots: 0, leaderSeat: 0, boss: "gingerbread", difficulty: "normal" };
+    core.placedIn("BATT2", 9);
+    expect(core.record.gameMisses).toBeUndefined();
+    const again = party();
+    for (const id of ["m1", "m2", "m3"]) again.core.disconnect(id);
+    const placed = again.core.record.placed!.at;
+    for (let i = 0; i <= 36; i++) again.core.gameMissed(placed), again.wait(10_000);
+    expect(again.core.record.passes).toBeUndefined();
     const long = party().core;
     long.record.placed!.at -= PARTY_LEAD.gameMaxMs;
     long.tick();
     expect(long.record.passes).toBeUndefined();
   });
 
-  it("the battle's room nobody is in, their time to arrive over, closes once the last one has been gone PARTY_LEAD.leadHoldMs; with someone there, or once it's on, as before (Dec 30)", () => {
+  it("the battle's room nobody is in, their time to arrive over, closes once the last one has been gone PARTY_LEAD.leadHoldMs, or PARTY_LEAD.noShowMs after START when nobody ever came; with someone there, or once it's on, as before (Dec 30)", () => {
     const B = battle(3);
     const rec = B.core.record;
     rec.activeAt = rec.party!.startBy + 5000;
     expect(lobbyClosing(rec, false)).toEqual({ at: rec.activeAt + PARTY_LEAD.leadHoldMs, reason: "idle" });
     rec.activeAt = undefined;
-    rec.createdAt = B.now - 3_600_000;
-    expect(lobbyClosing(rec, false)).toEqual({ at: rec.party!.startBy, reason: "idle" });
+    expect(lobbyClosing(rec, false)).toEqual({ at: rec.createdAt + PARTY_LEAD.noShowMs, reason: "idle" });
     expect(lobbyClosing(rec, true)!.at).toBe(rec.createdAt + 60 * 60_000);
   });
 

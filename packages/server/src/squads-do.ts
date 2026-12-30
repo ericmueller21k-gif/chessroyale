@@ -52,8 +52,9 @@ const planOf = (prep: PartyFloorPrep): TowerPartyPlan["plan"] =>
 /** What a socket carries: who it is once they've said hello, and what the request said about them. */
 interface Attached {
   playerId?: string;
-  /** A party's socket: when it came in, and the START whose room another of its member's tabs went to (SquadsParty.oneTabEach). */
+  /** A party's socket: when it came in, when it last pressed READY or START, and the START whose room another of its member's tabs went to (SquadsParty.oneTabEach). */
   cameAt?: number;
+  pressedAt?: number;
   notTo?: number;
   userId?: string;
   /** The account's name as it connected: a seat's name (so a name a moderator reset stays reset whatever the device sends). */
@@ -632,8 +633,8 @@ export class SquadsParty extends DurableObject<Env> {
   }
 
   /**
-   * START `start`'s room is ready: of a member's tabs or devices, only the one that came in last goes there (Dec 30: both went, into one
-   * seat); the others stay in the party. Marked on their sockets before everyone's told.
+   * START `start`'s room is ready: of a member's tabs or devices, only the one that pressed READY or START goes there (else
+   * the last one in; Dec 30: both went, into one seat); the others stay in the party. Marked on their sockets before everyone's told.
    */
   private oneTabEach(start: number) {
     const seats = new Map<string, WebSocket[]>();
@@ -641,10 +642,16 @@ export class SquadsParty extends DurableObject<Env> {
       const id = (ws.deserializeAttachment() as Attached | null)?.playerId;
       if (id) seats.set(id, [...(seats.get(id) ?? []), ws]);
     }
-    const came = (ws: WebSocket) => (ws.deserializeAttachment() as Attached).cameAt ?? 0;
+    // (Only a press since the last game: `placed` is still that one's here.)
+    const since = this.record?.placed?.at ?? 0;
+    const at = (ws: WebSocket) => {
+      const { pressedAt = 0, cameAt = 0 } = ws.deserializeAttachment() as Attached;
+      return [pressedAt > since ? pressedAt : 0, cameAt] as const;
+    };
+    const later = (a: WebSocket, b: WebSocket) => (at(b)[0] - at(a)[0] || at(b)[1] - at(a)[1]) >= 0;
     for (const tabs of seats.values()) {
-      const last = tabs.reduce((a, b) => (came(b) >= came(a) ? b : a));
-      for (const ws of tabs) if (ws !== last) ws.serializeAttachment({ ...(ws.deserializeAttachment() as Attached), notTo: start });
+      const going = tabs.reduce((a, b) => (later(a, b) ? b : a));
+      for (const ws of tabs) if (ws !== going) ws.serializeAttachment({ ...(ws.deserializeAttachment() as Attached), notTo: start });
     }
   }
 
@@ -824,6 +831,7 @@ export class SquadsParty extends DurableObject<Env> {
     if (msg.t === "look") return;
     const was = this.record.state;
     const core = this.core();
+    if ((msg.t === "ready" && msg.on) || msg.t === "start") ws.serializeAttachment({ ...attached, pressedAt: Date.now() });
     // (A Battle Tower party's Open party: its line goes in the town's chat room the app is in, the town's own but where the test switches are on.)
     if (msg.t === "open") msg = { ...msg, room: chatRoomOf(msg.room, this.env.TEST_SWITCHES === "1") };
     core.message(memberId, msg, { test: !!attached.test });

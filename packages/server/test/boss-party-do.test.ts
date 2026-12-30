@@ -132,7 +132,7 @@ describe("a Boss Battle party's Durable Object", () => {
     expect(again.sent.at(-1)).toMatchObject({ ended: true });
   });
 
-  it("two tabs of one member, one seat: only the one that came in last goes to the battle; the other stays in the party (Dec 30)", async () => {
+  it("two tabs of one member, one seat: the one that pressed READY or START goes to the battle, not the last one in; with neither, the last one in (Dec 30)", async () => {
     const env = { LOBBIES: { idFromName: (c: string) => c, get: () => ({ create: async () => true, revokePartyMember: async () => undefined }) } };
     const { party, socket } = await runtime(env);
     await party.create("PARTY", "", 0, "boss");
@@ -146,8 +146,20 @@ describe("a Boss Battle party's Durable Object", () => {
     await send(party, newer, { t: "hello", v: SQUADS_PROTOCOL, token });
     await send(party, maya, { t: "ready", on: true });
     await send(party, eric, { t: "start" });
-    await vi.waitFor(() => expect(newer.party()?.party.placed?.pass).toBeTruthy());
-    expect(maya.party()!.party.placed!.pass).toBe("");
+    await vi.waitFor(() => expect(maya.party()?.party.placed?.pass).toBeTruthy());
+    expect(newer.party()!.party.placed!.pass).toBe("");
     expect(eric.party()!.party.placed!.pass).toBeTruthy();
+    // The battle over, both her tabs back; she's readied in the other one this time, and the leader starts from his second tab.
+    const { token: his } = eric.sent.find((m) => m.t === "welcome") as { token: string };
+    vi.setSystemTime(Date.now() + 1000);
+    await party.battleOver(1);
+    const eric2 = socket({ userId: "u1", name: "Eric" });
+    await send(party, eric2, { t: "hello", v: SQUADS_PROTOCOL, token: his });
+    vi.setSystemTime(Date.now() + 1000);
+    await send(party, eric, { t: "hello", v: SQUADS_PROTOCOL, token: his });
+    await send(party, newer, { t: "ready", on: true });
+    await send(party, eric2, { t: "start" });
+    await vi.waitFor(() => expect(eric2.party()?.party.placed?.pass).toBeTruthy());
+    expect([maya, newer, eric].map((w) => !!w.party()!.party.placed!.pass)).toEqual([false, true, false]);
   });
 });

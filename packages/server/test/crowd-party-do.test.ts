@@ -365,7 +365,7 @@ describe("the party's Durable Object (kind crowd)", () => {
     expect(W.lobby.asked).toBe(3);
   });
 
-  it("a Squads party the same way: the first ask sets a real alarm; a game that ended long ago holds the lead no longer; a lobby that can't be reached counts as over at the third miss (Dec 30)", async () => {
+  it("a Squads party the same way: the first ask sets a real alarm; a game that ended long ago holds the lead no longer; a lobby out of reach for five minutes counts as over, for 25 s not (Dec 30)", async () => {
     let answer: () => { is: "on" | "over"; at?: number } = () => ({ is: "on" });
     const f = fakeCtx();
     const party = new SquadsParty(f.ctx, { SQUADS: { idFromName: (c: string) => c, get: () => ({ partyState: async () => answer() }) } } as never);
@@ -400,7 +400,7 @@ describe("the party's Durable Object (kind crowd)", () => {
       throw new Error("gone");
     };
     expect(await after(0)).toBe(ann.memberId);
-    expect(await after(PARTY_LEAD.gameCheckMs)).toBe(ann.memberId);
+    for (let i = 0; i < 29; i++) expect(await after(PARTY_LEAD.gameCheckMs)).toBe(ann.memberId);
     expect(record().overAt! < record().placed!.at).toBe(true);
     expect(await after(PARTY_LEAD.gameCheckMs)).toBe(ann.memberId);
     expect(record().overAt).toBe(Date.now());

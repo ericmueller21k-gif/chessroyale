@@ -314,15 +314,25 @@ describe("who leads after a floor (Dec 30: everyone's party socket closes as a f
     expect(b.party()!.party.tower!.plan).toMatchObject(plan);
   });
 
-  it("the floor's room out of reach three times in a row counts as over, so the lead isn't held for good", async () => {
+  it("the floor's room out of reach for five minutes counts as over, so the lead isn't held for good; for two, everyone's still on their floor", async () => {
     const { W, bo, lead } = await away();
     const b = await W.join(bo.id, "Bo");
-    Object.defineProperty(W.room, "done", { get: () => { throw new Error("gone"); } });
-    for (let i = 0; i < PARTY_LEAD.missesOver; i++) {
-      expect(b.party()!.party.tower!.floor).toBe(true);
-      vi.setSystemTime(Date.now() + TOWER_PARTY.floorCheckMs);
-      await W.party.alarm();
-    }
+    let reach = false;
+    Object.defineProperty(W.room, "done", { get: () => { if (!reach) throw new Error("gone"); return false; } });
+    const checks = async (n: number) => {
+      for (let i = 0; i < n; i++) {
+        expect((W.store.get("party") as { passes?: object }).passes).toBeDefined();
+        vi.setSystemTime(Date.now() + TOWER_PARTY.floorCheckMs);
+        await W.party.alarm();
+      }
+    };
+    await checks(3);
+    reach = true;
+    await checks(1);
+    expect(b.party()!.party.leaderId).toBe(lead);
+    reach = false;
+    await checks(1 + PARTY_LEAD.missesMs / TOWER_PARTY.floorCheckMs);
+    expect((W.store.get("party") as { passes?: object }).passes).toBeUndefined();
     expect(b.party()!.party.leaderId).toBe(lead);
     vi.setSystemTime(Date.now() + PARTY_LEAD.afterGameMs);
     await W.party.alarm();

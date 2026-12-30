@@ -164,8 +164,8 @@ export interface PartyRecord {
   gameCheckAt?: number;
   /** A 50 v 50 party's lobby was still filling when last asked (good until gameCheckAt): no game holds the lead yet. */
   filling?: true;
-  /** How many times in a row the game's room couldn't be reached (gameMissed). */
-  gameMisses?: number;
+  /** The game's room couldn't be reached: how many times in a row, and since when (gameMissed). */
+  gameMisses?: { n: number; since: number };
 }
 
 /** A 50 v 50 party: whether `userId` would come in by an invite (not a member yet, nor its maker coming in first). */
@@ -345,11 +345,12 @@ export class PartyCore {
     if (this.r.placed?.at === at) delete this.r.gameMisses;
   }
 
-  /** The room of the game placed at `at` couldn't be reached: PARTY_LEAD.missesOver times in a row, the game counts as over. */
+  /** The room of the game placed at `at` couldn't be reached: past PARTY_LEAD.missesOver times in a row and missesMs, the game counts as over. */
   gameMissed(at: number) {
     if (this.r.placed?.at !== at || !this.gameOn) return;
-    this.r.gameMisses = (this.r.gameMisses ?? 0) + 1;
-    if (this.r.gameMisses >= PARTY_LEAD.missesOver) this.gameOver(at);
+    const now = this.io.now();
+    const m = (this.r.gameMisses = { n: (this.r.gameMisses?.n ?? 0) + 1, since: this.r.gameMisses?.since ?? now });
+    if (m.n >= PARTY_LEAD.missesOver && now - m.since >= PARTY_LEAD.missesMs) this.gameOver(at);
   }
 
   /** The game placed at `at` is over (its room's answer to takeGameCheck), since `ended` where the room can say (a closed one can't). */
@@ -881,6 +882,7 @@ export class PartyCore {
     }
     this.r.state = "placed";
     this.r.placed = { lobby, pass: "", at: this.io.now() };
+    delete this.r.gameMisses;
     this.r.placedStart = s.id;
     this.r.passes = Object.fromEntries(s.members.filter((m) => this.r.members.some((x) => x.id === m.id)).map((m) => [m.id, m.pass]));
     // (Kicked or gone while it was being made: their passes revoked in it.)
@@ -924,6 +926,7 @@ export class PartyCore {
     delete this.r.awayStopped;
     this.r.state = "queueing";
     delete this.r.placed;
+    delete this.r.gameMisses;
     delete this.r.busy;
     this.r.queue = { ticket: null, size, pass: this.random(), retryAt: this.io.now() };
     this.broadcast();

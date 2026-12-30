@@ -925,7 +925,8 @@ export function lobbyClosing(r: LobbyRecord, connected: boolean, life = LOBBY_LI
   if (r.phase === "lobby" && r.party?.referee && !r.humans.length) return { at: r.party.startBy, reason: "idle" };
   // (A Boss Battle or Battle Tower party's room nobody is in, its members' time to arrive over: it never starts, so it closes.
   // It held its party's floor, and the lead, for the idle rule's hour: Dec 30.)
-  if (r.phase === "lobby" && r.party?.partyCode && !connected) return { at: Math.max(r.party.startBy, (r.activeAt ?? r.createdAt) + PARTY_LEAD.leadHoldMs), reason: "idle" };
+  if (r.phase === "lobby" && r.party?.partyCode && !connected)
+    return { at: Math.max(r.party.startBy, r.activeAt === undefined ? r.createdAt + PARTY_LEAD.noShowMs : r.activeAt + PARTY_LEAD.leadHoldMs), reason: "idle" };
   if (r.phase === "lobby" && !r.auto?.filledAt) return { at: (r.activeAt ?? r.createdAt) + life.lobbyIdleMinutes * min, reason: "idle" };
   if (connected) return null;
   return { at: (r.activeAt ?? r.startedAt ?? r.createdAt) + life.lobbyAbandonedMinutes * min, reason: "abandoned" };
