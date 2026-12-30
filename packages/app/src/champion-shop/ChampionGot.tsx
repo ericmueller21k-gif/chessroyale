@@ -23,6 +23,8 @@ const ChampionOpen = opening.screen("ChampionOpen", null);
  * asked for again until the page is loaded again: champion-open.css sets `--champion-open` once it's in.)
  */
 export const loadOpening = async (): Promise<boolean> => !!(await opening.preload()) && getComputedStyle(document.documentElement).getPropertyValue("--champion-open") !== "";
+/** Draws a champion ahead of his opening; answers either way (one that can't be drawn: his opening says who he is in a plain window). */
+export const drawAhead = (champion: ChampionId, chroma: ChromaId): Promise<unknown> => opening.preload().then((m) => m?.drawChampion(champion, chroma)).catch(() => undefined);
 
 /** `roll`: what it was drawn from, for his color's odds. `noTrade`: a free one (the Welcome Champion Capsule's), which says it can never be traded. `won`: a boss you beat, now your champion. */
 export function ChampionGot({ champion, chroma, roll, noTrade, won, onDone }: { champion: ChampionId; chroma: ChromaId; roll: readonly string[]; noTrade?: true; won?: true; onDone: () => void }) {

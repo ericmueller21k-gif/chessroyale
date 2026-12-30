@@ -82,7 +82,7 @@ export function FreeCrate({ part, onDone, back, scene }: { part: TutorialPartId;
         <OpenLayer label={t("tutorials.freeCrate")}>
           <div class="cox-head over">
             <h2 class="ff-title">{t("tutorials.freeCrate")}</h2>
-            <p class={`cox-status${error ? " error" : ""}`} aria-live="polite">
+            <p class={`cox-status${error ? " error" : up ? "" : " soon"}`} aria-live="polite">
               {error ? t("tutorials.crateLater") : up ? "" : t("crates.opening")}
             </p>
           </div>
