@@ -640,6 +640,34 @@ test("the clerk's card: its three ways and the open parties always there; Open y
   await still(ann.page, "friends-popup");
 });
 
+test("kicked from a party, and invited back after it (Dec 30: neither said a word, in the tower with its clerk's card shut): told both times @phone-only", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const ann = await player(browser, "Ann Kicks");
+  const bo = await player(browser, "Bo Kicked");
+  await befriend(ann, bo);
+  await intoTower(ann.page);
+  const clerk = await tapRoom(ann.page, "keeper", "Clerk");
+  const invite = async () => {
+    await clerk.getByRole("button", { name: "Invite friends" }).click({ timeout: 20_000 });
+    const sheet = ann.page.getByRole("dialog", { name: "Invite friends" });
+    await sheet.locator(".fr-row", { hasText: "Bo Kicked" }).getByRole("button", { name: "Invite" }).click();
+    await sheet.getByRole("button", { name: "Close" }).click();
+    await bo.page.locator(".fr-toast").getByRole("button", { name: "Accept" }).click(NEWS);
+  };
+  await invite();
+  await expect(clerk.locator(".tw-seat:not(.free)")).toHaveCount(2, { timeout: 30_000 });
+  await expect(room(bo.page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+  await clerk.getByRole("button", { name: /^Kick/ }).click();
+  await ann.page.getByRole("alertdialog").getByRole("button", { name: "Kick" }).click();
+  const told = bo.page.getByText("You were removed from the party.");
+  await expect(told).toBeVisible({ timeout: 15_000 });
+  await bo.page.getByRole("button", { name: "OK", exact: true }).click();
+  await expect(told).toBeHidden();
+  await invite();
+  await expect(told).toBeVisible({ timeout: 15_000 });
+  await expect(clerk.locator(".tw-seat:not(.free)")).toHaveCount(1);
+});
+
 /** An admin on the tower clerk's card, with two bots in their party (`party`). */
 test("a party floor's room closed before you got in (Dec 30: you stood in its floor room for good, with no word): down to the lobby, told so, still in your party @phone-only", async ({ browser }) => {
   test.setTimeout(180_000);

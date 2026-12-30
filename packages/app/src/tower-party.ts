@@ -31,8 +31,23 @@ let floorWaiting: PartyFloor | null = null;
 let openWanted: string | null | undefined;
 /** An admin's Add a bot pressed before the party's welcome came (Dec 4): how many, sent once it's in. */
 let botsWanted = 0;
+/** The clerk's list says a refusal on its own line (joinTowerPartyAnswer). */
+let answering = false;
+let overHandler: ((why: string) => void) | null = null;
+/** Told once when the party is over for you and you didn't leave it (kicked, turned away, closed), as its card goes with it. */
+export function onTowerPartyOver(fn: (why: string) => void): () => void {
+  overHandler = fn;
+  return () => {
+    if (overHandler === fn) overHandler = null;
+  };
+}
 const emit = () => {
   const p = towerParty();
+  if (client?.over && !answering) {
+    const why = client.over;
+    client.over = null;
+    overHandler?.(why);
+  }
   if (openWanted !== undefined && p?.memberId && p.party) {
     p.open(openWanted ?? undefined);
     openWanted = undefined;
@@ -127,6 +142,13 @@ export async function joinTowerParty(code: string, back = false): Promise<boolea
  * you, else its words (it turned you away, it has closed, or it didn't answer within `waitMs`).
  */
 export async function joinTowerPartyAnswer(code: string, waitMs = 20_000): Promise<string | null> {
+  answering = true;
+  const words = await answered(code, waitMs);
+  if (client && words) client.over = null;
+  answering = false;
+  return words;
+}
+async function answered(code: string, waitMs: number): Promise<string | null> {
   if (!(await joinTowerParty(code))) return t("tower.partyClosed");
   const c = client;
   if (!c || c.code !== code.toUpperCase()) return t("tower.partyNoJoin");

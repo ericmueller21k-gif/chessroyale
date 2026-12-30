@@ -59,7 +59,7 @@ import type { TwoBoardMatch, TwoBoardOptions } from "./two-boards.ts";
 import { onTwoBoards, startTwoBoardMatch, testOpponents } from "./two-boards-start.ts";
 import { TWO_BOARD_LINES } from "./two-boards-lines.ts";
 import { FloorPlay, askFloor, floorOutcome, forgetPartyFloor, keepPartyFloor, loadKept, onEnterFloor, partyFloorOf, partyFloorTheme, type FloorEntry, type RunKind } from "./tower.ts";
-import { joinTowerParty, onEnterPartyFloor, onTowerParty, partyMates, towerParty, type PartyFloorEntry } from "./tower-party.ts";
+import { joinTowerParty, onEnterPartyFloor, onTowerParty, onTowerPartyOver, partyMates, towerParty, type PartyFloorEntry } from "./tower-party.ts";
 import type { TowerBack } from "./town/Town.tsx";
 import { Logo } from "./components/FrontDoor.tsx";
 import { LadderScreen } from "./screens/Ladder.tsx";
@@ -824,6 +824,8 @@ export function App() {
   /** The 50 v 50 party closed for its match (its lobby filled): its screen stays through the fill and loading, then goes (M4). */
   const crowdHeld = useRef<PartyClient | null>(null);
   // (Boss Battle's online party is gone (Dec 17): an old party link lands on Boss Battle with "That party has closed.")
+  /** Why your Battle Tower party is over, when you didn't leave it: said in the town, or at home. */
+  const [towerPartyNote, setTowerPartyNote] = useState<string | null>(null);
   const [squadsNote, setSquadsNote] = useState<string | null>(() => (squadsLinkCode && !squadsRejoin ? t("notices.matchEnded") : bossPartyLinkCode ? t("notices.partyClosed") : null));
   // Home's notes from ranked's leave rules this tab has dismissed (by their words and dodge: a new dodge's note shows again).
   const [leavesDismissed, setLeavesDismissed] = useState<ReadonlySet<string>>(() => new Set());
@@ -2533,6 +2535,7 @@ export function App() {
     joinLobby(e.lobby, { party: { pass: e.pass, seat: e.seat, boss: "", difficulty: "normal" } });
   };
   useEffect(() => onEnterPartyFloor((e) => startPartyFloor(e)), []);
+  useEffect(() => onTowerPartyOver(setTowerPartyNote), []);
   /**
    * Opened at /tower (a reload during a floor's match, the app reopened): the floor kept on this device is rejoined where it was (PR 10's
    * restore); none (or one this device can't play on): the town, whose tower's clerk says Continue.
@@ -3217,7 +3220,7 @@ export function App() {
   /** A friend's Battle Tower party (their invite, Nov 20): into it, then the town's tower lobby, its clerk the party's card. */
   function joinTowerFromInvite(code: string, inTown: boolean): Promise<void> {
     return joinTowerParty(code).then((ok) => {
-      if (!ok) return setSquadsNote(t("notices.partyClosed"));
+      if (!ok) return setTowerPartyNote(t("notices.partyClosed"));
       if (inTown) return;
       goHome();
       setTowerBack({ lobby: true });
@@ -3308,7 +3311,7 @@ export function App() {
   // ?nolanding (a test switch): straight to home, without the landing page.
   const noLanding = testParams().has("nolanding");
   const inviteCode = invite === "open" ? linkCode : undefined;
-  const notice = ended ? (ended.why === "idle" ? t("notices.lobbyClosed") : ended.why === "left" ? leftNote(ended.how) : t("notices.matchEnded")) : (squadsNote ?? undefined);
+  const notice = ended ? (ended.why === "idle" ? t("notices.lobbyClosed") : ended.why === "left" ? leftNote(ended.how) : t("notices.matchEnded")) : (squadsNote ?? towerPartyNote ?? undefined);
   // Ranked's leave rules (L1): home's note after a dodge, or while finishing games would clear a delay; dismissed for the tab.
   // (50 v 50's and Squads' own marks warn the same way before their locks: Dec 5.)
   const leaves = leavesNote(profile?.leaves ?? null) ?? modeLeavesNote("crowd", profile?.modeLeaves?.crowd ?? null) ?? modeLeavesNote("squads", profile?.modeLeaves?.squads ?? null);
@@ -3704,6 +3707,7 @@ export function App() {
               seat={townSeat}
               stand={townStand}
               tower={towerBack}
+              partyOver={towerPartyNote ? { text: towerPartyNote, onOk: () => setTowerPartyNote(null) } : null}
               floorWait={floorWaits ? { names: () => floorMissing(match), leave } : null}
               fromWatch={fromWatchOnce}
               onBossChallenge={challengeFromTown}
@@ -3984,7 +3988,7 @@ export function App() {
           leavesShown
             ? { text: leavesShown, onDismiss: () => dismissLeaves(leavesKey) }
             : !ended && notice
-            ? { text: notice, onDismiss: () => setSquadsNote(null) }
+            ? { text: notice, onDismiss: () => (squadsNote ? setSquadsNote(null) : setTowerPartyNote(null)) }
             : ended && notice
             ? {
                 text: notice,

@@ -1173,6 +1173,8 @@ export class PartyClient {
   /** Until `party` comes: a Squads party as this device last knew it. */
   readonly last: { party: NetParty; me: string } | null;
   error: string | null = null;
+  /** Why the party is over for you, when you didn't leave it: kicked, turned away, or it closed (a ban's own notice aside). */
+  over: string | null = null;
   /** Closed: left, or the party's gone. */
   done = false;
   /** Connected and let in: until then, and while the connection's down, its people may be out of date and nothing sent arrives. */
@@ -1193,7 +1195,7 @@ export class PartyClient {
     message: (data) => this.onMessage(JSON.parse(data) as PartyServerMessage),
     refused: async () => {
       if ((await partyStatus(this.code, this.kind)) !== false || this.done) return false;
-      this.error = t("notices.partyClosed");
+      this.error = this.over = t("notices.partyClosed");
       this.forget();
       this.close();
       this.emit();
@@ -1294,12 +1296,13 @@ export class PartyClient {
       case "error":
         if (msg.banned) showBanNotice();
         this.error = fromServer(msg.message);
+        if (!msg.banned && (msg.ended || !this.memberId)) this.over = this.error;
         if (msg.ended || msg.banned || !this.memberId) this.close();
         // (Kicked: this device forgets the party. So does one turned away from a 50 v 50 party: its next Party makes a new one.)
         if (msg.ended || (this.kind === "crowd" && !this.memberId)) this.forget();
         break;
       case "closed":
-        this.error = t("notices.partyClosed");
+        this.error = this.over = t("notices.partyClosed");
         this.forget();
         this.close();
         break;

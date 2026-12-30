@@ -238,6 +238,7 @@ export function TownScreen({
   onAway,
   onSignIn,
   tower = null,
+  partyOver = null,
   floorWait = null,
   fromWatch,
   pages,
@@ -249,6 +250,8 @@ export function TownScreen({
   pages?: TownPages;
   /** Back from a Battle Tower floor's match (PR 11b): the town opens straight in the tower, in the floor room or (a free leave) the lobby. */
   tower?: TowerBack | null;
+  /** Your Battle Tower party is over and you didn't leave it (kicked, turned away, closed): why, till its OK. */
+  partyOver?: { text: string; onOk: () => void } | null;
   /** Your party's floor is on its way in, this room still up (App.tsx `floorWaits`): who it waits for, and the way out of its match. */
   floorWait?: { names: () => readonly string[]; leave: () => void } | null;
   /**
@@ -1561,7 +1564,7 @@ export function TownScreen({
             (0 of 4), the summoning's freeze over it all; the tower's floor room's lives in its corner, always (Nov 20). */}
         {inside?.cards?.over?.(host) ?? null}
         {frozen && <div class="hb-freeze" aria-hidden="true" />}
-        {note && <RoomNote text={note} onOk={() => setNote(null)} />}
+        {note ? <RoomNote text={note} onOk={() => setNote(null)} /> : partyOver && <RoomNote text={partyOver.text} onOk={partyOver.onOk} />}
         {/* (His "now available in Boss Battle", once, after his farewell in the floor room: unlocks.ts showUnlockNotice.) */}
         <UnlockNotice />
         {towerAsk && (
