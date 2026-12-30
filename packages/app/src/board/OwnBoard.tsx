@@ -506,7 +506,8 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
     }
     const mouse = e.pointerType === "mouse";
     if (mouse && e.button === 2 && !right.current) return rightDown(e);
-    if (!e.isPrimary || (mouse && e.button !== 0)) return;
+    // (Any finger's press counts, not only the first one down: a thumb resting beside the board never stops a tap on it.)
+    if (mouse && e.button !== 0) return;
     const s = live.current;
     const box = boxOf();
     const sq = squareAtPoint(e.clientX, e.clientY, box, s.orientation, s.turn);
@@ -644,8 +645,9 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
     const el = boardRef.current;
     if (!el || small) return;
     const onTouch = (e: TouchEvent) => {
-      if (e.touches.length > 1 || !e.cancelable) return;
-      const t = e.touches[0]!;
+      // (The fingers on the board: one resting beside it counts for nothing.)
+      if (!e.cancelable || [...e.touches].filter((x) => el.contains(x.target as Node)).length > 1) return;
+      const t = e.changedTouches[0]!;
       const s = live.current;
       const box = boxOf();
       const sq = squareAtPoint(t.clientX, t.clientY, box, s.orientation, s.turn);

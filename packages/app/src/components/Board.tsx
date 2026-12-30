@@ -18,7 +18,7 @@ export type { Arrow, BoardProps } from "../board/types.ts";
  * Bramble's bubble until it touches (bramble-show.ts), on every screen alike.
  */
 export function Board(props: BoardProps) {
-  const { lastMove, small, silent } = props;
+  const { lastMove, small, silent, live } = props;
   const fen = honeyFen(balloonFen(props.unmasked ? props.fen : seenFen(props.fen), Date.now()), Date.now());
   useLandingWake();
   const prevFen = useRef<string | null>(null);
