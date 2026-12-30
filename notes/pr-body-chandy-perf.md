@@ -29,8 +29,7 @@ rate that makes it take the same time everywhere (here 4e7 steps take 17.8 ms, s
 at 4x gave 76 and 114, so it needs the median of many). Every limit stays as it is. It needs a try on
 the director's machine first. Comparing with a quiet turn doesn't work: that stays at 0 to 3% late at 6x, where the beams are at 20%.
 
-**Checks:** typecheck passes. The app's, server's and core's unit tests pass; `ci-select.test.ts` failed once on my uncommitted scratch specs and
-passes with them removed. The e2e fast check is left to the PR's run.
+**Checks:** typecheck passes. The app's, server's and core's unit tests pass; `ci-select.test.ts` failed once on my uncommitted scratch specs and passes with them removed.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
