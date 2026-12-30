@@ -677,7 +677,21 @@ test("a computer's end page: 16-letter names beside a flag are whole in every co
         await expect(text.locator("span").first()).toHaveText(new RegExp(`^${of}\\D+${of} · \\d+[.…] \\S+$`), { timeout: 30_000 });
         await p.evaluate(() => document.fonts.ready);
         expect(await lettersSeen(p, ".dv-strip .dv-name"), `${width} × ${height}, ${of} moves, ${lang}`).toEqual([16, 16]);
+        // (One room for the words in every game and language, with the longest step of a game under 100 whole in it.)
+        const [room, longest] = await text.evaluate((e) => {
+          const words = e.firstElementChild!.textContent!.replace(/^\d+(\D+)\d+ · .*/, "82$182 · 41… gxh1=Q#");
+          const room = e.getBoundingClientRect().width;
+          const it = e.appendChild(Object.assign(document.createElement("span"), { textContent: words }));
+          it.style.position = "absolute";
+          const longest = it.getBoundingClientRect().width;
+          it.remove();
+          return [room, longest] as const;
+        });
+        expect(room, `${width} × ${height}, ${of} moves, ${lang}: the steps' room`).toBe(width === 900 ? 122 : 144);
+        expect(longest, `${width} × ${height}, ${lang}: the longest step in it`).toBeLessThanOrEqual(room);
       };
+      await whole("", 7);
+      for (const lang of ["de", "ru", "es", "fr", "pt-BR"]) await whole("", 7, lang);
       await whole("", 7);
       await expect(text).toHaveAttribute("aria-label", "Move 7 of 7 · 4. Qxf7#");
       for (const lang of ["de", "ru", "es", "fr", "pt-BR"]) await whole("&turns=28", 119, lang);

@@ -1380,7 +1380,9 @@
   height: 30px;
   min-height: 0;
 }
+/* (One room for every game and language, Dec 30: the longest step of a game under 100, German's "82 von 82 · 41… gxh1=Q#".) */
 .dv-steps-text {
+  min-width: 144px;
   font-size: 12px;
   font-weight: 700;
   color: var(--muted);
@@ -1402,14 +1404,16 @@
     margin-left: -3px;
   }
   .dv-steps .nav-btn {
-    width: 24px;
+    width: 22px;
     padding: 0;
   }
   .dv-strip:has(.dv-steps) > .dv-clock::before {
     content: none;
   }
   .dv-steps-text {
-    font-size: 11px;
+    min-width: 122px;
+    font-size: 10.5px;
+    word-spacing: -1px;
   }
   .dv-strip:has(.dv-steps) > .dv-strip-who {
     padding-right: 0;

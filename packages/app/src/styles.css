@@ -26714,6 +26714,13 @@ button.sq-tiny {
   gap: 5px;
   overflow: hidden;
 }
+/* (A phone up to 400 px: closer together, so a 16-letter name beside a flag is whole at 390 px in any browser's letters.) */
+@media (max-width: 400px) {
+  .dv-strip,
+  .dv-strip-who {
+    gap: 4px;
+  }
+}
 /* (A clear gap after a rank's words: 9 px with the strip's own.) */
 @container (min-width: 481px) {
   .dv-strip-who {
