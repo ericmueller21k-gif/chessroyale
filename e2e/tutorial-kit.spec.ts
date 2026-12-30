@@ -1,6 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { FRIENDS, TUTORIAL } from "@chessroyale/core";
-import { asSignedIn, localSql, named, pickMode, tapInTown, test } from "./helpers.ts";
+import { historyGo, asSignedIn, localSql, named, pickMode, tapInTown, test } from "./helpers.ts";
 import { WALK_TEST_MS, noteSteps, walkTutorial } from "./tutorial-walk.ts";
 
 /**
@@ -391,7 +391,7 @@ test("a match that starts closes a tutorial and takes over its step in the histo
   await expect(a!).toHaveURL(/\/1v1\/\w+/);
   // (Back never leaves a game under way, however it was opened. Dec 30.)
   for (let i = 0; i < 2; i++) {
-    await a!.evaluate(() => new Promise((ok) => (addEventListener("popstate", () => setTimeout(ok, 50), { once: true }), history.back())));
+    await historyGo(a!, -1);
     await expect(a!).toHaveURL(/\/1v1\/\w+/);
     await expect(a!.getByRole("button", { name: "Match options" })).toBeVisible({ timeout: 30_000 });
   }

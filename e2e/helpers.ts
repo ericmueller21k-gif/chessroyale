@@ -1680,9 +1680,13 @@ export async function pagesSeen(page: Page, pages: Record<string, string>): Prom
   return () => page.evaluate(() => (window as any).__pagesSeen as string[]);
 }
 
-/** The browser's Back (-1) or Forward (1), once the app has heard it. (Not `goBack`: it waits for an address the app has already put back.) */
+/**
+ * The browser's Back (-1) or Forward (1), once the app has heard it: fails if the page is left or loaded again. (Never `goBack` for "the
+ * window closes, the page stays": with no step under it, Back loads the page before, which finds the same screen again and passes.)
+ */
 export async function historyGo(page: Page, by: -1 | 1) {
-  await page.evaluate((by) => new Promise((ok) => (addEventListener("popstate", () => setTimeout(ok, 200), { once: true }), history.go(by))), by);
+  await page.evaluate((by) => new Promise<void>((ok) => ((window as any).__stays = true, addEventListener("popstate", () => setTimeout(ok, 200), { once: true }), history.go(by))), by);
+  expect(await page.evaluate(() => (window as any).__stays), "the page is the same one, never loaded again").toBe(true);
 }
 
 /** Back, twice, in a game under way (Dec 30): never out of it nor off the site, and its address stays. */

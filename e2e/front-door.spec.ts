@@ -341,7 +341,7 @@ test("Back closes a window, and the page under it stays as you left it (Dec 30):
     const at = path();
     await open();
     await expect(windows, what).toHaveCount(1);
-    await page.goBack();
+    await historyGo(page, -1);
     await expect(windows, `${what}, closed by Back`).toHaveCount(0);
     expect(path(), what).toBe(at);
   };
@@ -367,16 +367,16 @@ test("Back closes a window, and the page under it stays as you left it (Dec 30):
   if (!isMobile) {
     await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Settings", exact: true }).click();
     await expect(page).toHaveURL(/\/settings/);
-    await page.goBack();
+    await historyGo(page, -1);
     await expect(tab("Locker")).toHaveAttribute("aria-selected", "true");
   }
   // (One Back from the shop is home: no window left a step behind.)
-  await page.goBack();
+  await historyGo(page, -1);
   await expect(play).toBeVisible();
 
   await page.locator(".fd-hero").getByRole("button", { name: "View profile", exact: true }).click();
   await closes("your name and icon", () => page.getByRole("button", { name: "Edit name & icon" }).click());
-  await page.goBack();
+  await historyGo(page, -1);
   await expect(play).toBeVisible();
 
   // A reload with a crate's page open is the Crates tab, and one Back from it is home (it took two).
@@ -386,7 +386,7 @@ test("Back closes a window, and the page under it stays as you left it (Dec 30):
   await expect(page.locator(".crate-page")).toBeVisible();
   await page.reload();
   await expect(tab("Crates")).toHaveAttribute("aria-selected", "true");
-  await page.evaluate(() => history.back());
+  await historyGo(page, -1);
   await expect(play).toBeVisible();
   // Auto chess's first page: the browser's Back is home.
   await page.getByRole("main").getByRole("button", { name: /^Auto chess/ }).click();
@@ -401,7 +401,7 @@ test("Back closes a window, and the page under it stays as you left it (Dec 30):
     await expect(bot).toBeVisible();
     expect(path()).toBe("/autochess");
   }
-  await page.evaluate(() => history.back());
+  await historyGo(page, -1);
   await expect(play).toBeVisible();
   // A link that opens a window opens it once.
   await page.goto("/?nolanding&events=open");
@@ -413,7 +413,7 @@ test("Back closes a window, and the page under it stays as you left it (Dec 30):
 
 test("Back in a queue begun on the site's first page is home with the search on, a lobby stays however often it's pressed, and a battle keeps its address and closes its gear first (Dec 30)", async ({ page }) => {
   const path = () => page.evaluate(() => location.pathname);
-  const back = () => page.evaluate(() => new Promise((ok) => (addEventListener("popstate", () => setTimeout(ok, 50), { once: true }), history.back())));
+  const back = () => historyGo(page, -1);
   const play = page.getByRole("button", { name: "PLAY", exact: true });
   // (A queue of its own: the other project's run is searching too.)
   await page.goto(`/?nolanding&debug&pool=back-${test.info().project.name}-${test.info().repeatEachIndex}`);
@@ -470,7 +470,7 @@ test("Back in a queue begun on the site's first page is home with the search on,
 test("a 1 v 1 opened by its link, nothing before it: Back stays in the game, and from its end page it's home; one found from the shop ends on the shop (Dec 30)", async ({ browser }) => {
   test.setTimeout(120_000);
   const path = (p: Page) => p.evaluate(() => location.pathname);
-  const back = (p: Page) => p.evaluate(() => new Promise((ok) => (addEventListener("popstate", () => setTimeout(ok, 50), { once: true }), history.back())));
+  const back = (p: Page) => historyGo(p, -1);
   const pool = `link-${test.info().project.name}-${test.info().repeatEachIndex}-${test.info().retry}`;
   const [a, b] = await Promise.all([0, 1].map(async () => (await browser.newContext({ ...test.info().project.use })).newPage()));
   // (Ann from the link. Bo's search began at home, and the shop was open as the game was found.)
@@ -675,8 +675,7 @@ test("a 50 v 50 lobby that has filled: Back does nothing, and the match begins (
 
 test("Back in a lobby, in an Auto chess game or in the Colosseum moves nothing, its address included: a reload comes back to it (Dec 24, the tapper); from Auto chess's first page it's the page before (Dec 30)", async ({ page, isMobile }) => {
   const path = () => page.evaluate(() => location.pathname);
-  // (Not `goBack`, which waits for an address the app has already put back.)
-  const back = () => page.evaluate(() => new Promise((ok) => (addEventListener("popstate", () => setTimeout(ok, 50), { once: true }), history.back())));
+  const back = () => historyGo(page, -1);
   await page.goto("/?nolanding");
   await asSignedIn(page, "address");
   await page.goto("/?nolanding");
@@ -741,10 +740,10 @@ test("a profile opened from the match's leaderboard: Escape is the profile's, an
   await page.getByRole("button", { name: "Show the leaderboard" }).first().click();
   await board.locator(".player-name").first().click();
   await expect(profile).toBeVisible();
-  await page.evaluate(() => history.back());
+  await historyGo(page, -1);
   await expect(profile).toHaveCount(0);
   await expect(board).toBeVisible();
-  await page.evaluate(() => history.back());
+  await historyGo(page, -1);
   await expect(board).toHaveCount(0);
   expect(await page.evaluate(() => (window as any).match?.phase.kind)).toBe("play");
 });
