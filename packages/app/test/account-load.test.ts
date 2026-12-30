@@ -972,8 +972,8 @@ describe("the bosses an account has unlocked (unlocks.ts; the Handbook tells of 
     expect(unlockedNow()).toEqual([]);
   });
 
-  it("this device's parties go with it: their seats, names and lobbies, and nothing else it keeps (Dec 30)", async () => {
-    const theirs = ["brc.crowdparty.ABCDE", "brc.crowdparty.ABCDE.last", "brc.crowdparty.current", "brc.crowdparty.screen", "brc.crowdparty.pass", "brc.party.FGHJK", "brc.party.FGHJK.last", "brc.towerparty.current"];
+  it("this device's parties go with it: their seats, names and lobbies, and the lobby home goes back to, and nothing else it keeps (Dec 30)", async () => {
+    const theirs = ["brc.crowdparty.ABCDE", "brc.crowdparty.ABCDE.last", "brc.crowdparty.current", "brc.crowdparty.screen", "brc.crowdparty.pass", "brc.party.FGHJK", "brc.party.FGHJK.last", "brc.towerparty.current", "brc.current", "brc.squads.current"];
     const kept: Record<string, string> = Object.fromEntries([...theirs, "brc.matchmaking", "brc.name"].map((k) => [k, "x"]));
     const own = (v: unknown) => ({ value: v, enumerable: false });
     vi.stubGlobal("localStorage", Object.defineProperties(kept, { getItem: own((k: string) => kept[k] ?? null), setItem: own((k: string, v: string) => void (kept[k] = v)), removeItem: own((k: string) => void delete kept[k]) }));

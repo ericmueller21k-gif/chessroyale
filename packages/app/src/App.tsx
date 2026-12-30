@@ -2148,7 +2148,12 @@ export function App() {
   const signingOut = useRef(() => {});
   signingOut.current = () => {
     if (awayMatch || awaySquads) cancelAwayLobby();
-    if (match instanceof NetMatch && match.phase.kind !== "results") leave();
+    if (match instanceof NetMatch && match.phase.kind !== "results") {
+      // (Home, never back to the town, the tower or the maze it was entered from: those are the account's.)
+      towerReturn.current = dungeonReturn.current = false;
+      townReturn.current = bossFromTown.current = null;
+      leave();
+    }
     if (squads) leaveSquads();
   };
   useEffect(() => beforeSignOut(() => signingOut.current()), []);

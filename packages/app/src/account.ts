@@ -1837,8 +1837,9 @@ export async function signOut(everywhere = false): Promise<void> {
   leaveAll();
   // (`everywhere`: Settings' "Sign out everywhere", Dec 3: every device signed in to this account is signed out, this one too.)
   const profile = await api<Profile>(everywhere ? "/api/auth/logout/everywhere" : "/api/auth/logout", { method: "POST" });
-  // (Its parties are its own, squads.ts's keys: the next account on this device doesn't come back to them, or see who was in them.)
-  forgetKept((k) => /^brc\.(party|crowdparty|bossparty|towerparty)\./.test(k));
+  // (Its parties are its own, squads.ts's keys: the next account on this device doesn't come back to them, or see who was in them. Nor to
+  // the lobby home goes back to (App.tsx, squads.ts): it opened on "That seat belongs to another account.")
+  forgetKept((k) => /^brc\.((party|crowdparty|bossparty|towerparty)\.|(squads\.)?current$)/.test(k));
   set({ profile });
 }
 
