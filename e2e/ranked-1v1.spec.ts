@@ -1331,7 +1331,7 @@ test("puzzles are hidden until you ask (Eric, Dec 30): the first search offers t
   // Never again for this account, in either search, and no puzzle loads.
   await a.getByRole("button", { name: "Cancel" }).click();
   await expect(a.locator(".dv-search")).toHaveCount(0);
-  await a.goto("/autochess?start");
+  await a.goto(`/autochess?start&pool=${poolName()}`);
   await a.locator(".dv-wait-row").getByRole("button", { name: "Find a player" }).click();
   await expect(a.locator(".dv-st-them")).toContainText("Finding opponent…");
   await expect(a.getByRole("button", { name: "Show puzzles" })).toBeVisible();
@@ -1341,7 +1341,7 @@ test("puzzles are hidden until you ask (Eric, Dec 30): the first search offers t
   expect(await a.evaluate(async () => ((await (await fetch("/api/me")).json()) as { puzzlesHidden?: boolean }).puzzlesHidden)).toBeUndefined();
   // Another player's first search is Auto chess's: not while choosing, only once searching. Canceled, it goes with the search.
   const b = await player(browser, "Ned New");
-  await b.goto("/autochess?start");
+  await b.goto(`/autochess?start&pool=${poolName()}`);
   await expect(b.getByRole("button", { name: "Show puzzles" })).toBeVisible();
   await b.waitForTimeout(1000);
   await expect(offerOf(b)).toHaveCount(0);
