@@ -8,7 +8,7 @@ The Battle Tower played hard with parties of two to four (Eric, Dec 30), and wha
 - While the leader is away their friends see "Waiting for …", with READY greyed. It said "A new climb from floor 1".
 - With two tabs open, the one you pressed READY or START in goes to the floor. Both went into one seat.
 - In the floor room your three teammates show whole at every size. They were cut off.
-- A champion's words keep off teammates and their checks.
+- A champion's words keep off teammates, their checks and Kick, with a 3 px gap wherever there's room.
 - A floor left free brings you to the lobby. The clerk said the climb was over. A floor won while you were away counts as cleared in his words.
 
 No new text to translate.
@@ -26,7 +26,7 @@ No new text to translate.
 
 **Tests:** typecheck, `packages/server` (4084 pass) and the touched app tests pass; the tower's party e2e pass on the merged build. Full account: `notes/party-test-tower.md` on `claude/director-notes`. Decision: `docs/decisions/2026-12-30-party-lead.md`.
 
-**Lane:** full (stored party state and code every party shares): please add `full-e2e`. Reviewed at 4d42270ab; `1fb65805b` answers that review. Stills: `stills/party-tower`.
+**Lane:** full (stored party state and code every party shares): please add `full-e2e`. Reviewed at 4d42270ab; `1fb65805b` answers that review. `2c9408a04` fixes the first full run's one fault (`hidden-boss-room.spec.ts:138`, computer: his words touched a check as they popped in) and merges main. Stills: `stills/party-tower`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
