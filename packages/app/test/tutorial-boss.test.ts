@@ -82,6 +82,10 @@ describe("the Boss Battle tutorial", () => {
     expect(at["held"]).toMatchObject({ history: PLY.lights + 2, bulbs: 1 });
     expect(at["won"]).toMatchObject({ history: PLY.mate, over: true });
     expect(fight.match.boss!.result).toBe("crowd");
+    // (The save, by the game's own rule: before it every dark square is lit; your queen is back, your champion spent, and the winning move yours.)
+    expect(at["bad"]).toMatchObject({ history: PLY.end });
+    expect(at["mate"]).toMatchObject({ history: PLY.end, over: false });
+    expect(fight.match.boss!.lastStand).toMatchObject({ move: "e2g4", reply: "d7g4" });
     expect(fight.match.kept).toBeNull();
     leave();
     for (const id of Object.keys(at)) {

@@ -10,14 +10,15 @@ import type { CrewAt } from "./fight.ts";
  * A chunk of its own, asked for as the part loads: the battle waits for it, and for its pictures, in the black before Hollow comes.
  */
 const PICKED: ChampionId = "turtle";
-/** (The Turtle in the middle row's middle, where the light falls on him best: he and the one there trade places.) */
+/** (The Turtle in the middle row, right of its middle: the narrator then stands on the same side for him as for the line before. He and the one there trade places.) */
 const LINE = ((all) => {
   const at = all.indexOf(PICKED);
-  [all[at], all[5]] = [all[5]!, all[at]!];
+  [all[at], all[6]] = [all[6]!, all[at]!];
   return all;
 })([...SHOP.champions.roll] as ChampionId[]);
-/** Between one landing and the next (ms). */
+/** Between one landing and the next (ms). The bottom row lands first, so each comes down a column that's still empty. */
 const EACH_MS = 70;
+const turnOf = (i: number) => (2 - Math.floor(i / 4)) * 4 + (i % 4);
 
 const drawn = new Map<ChampionId, ImageData>();
 /** Every picture made. */
@@ -64,7 +65,7 @@ export function Crew({ at, landed }: { at: CrewAt; landed: boolean }) {
   return (
     <div ref={el} class={`crew${landed ? " landed" : ""}`} data-at={at} aria-hidden="true">
       {LINE.map((id, i) => (
-        <span key={id} class={`crew-one${id === PICKED ? " crew-picked" : ""}`} style={{ "--late": `${i * EACH_MS}ms` }}>
+        <span key={id} class={`crew-one${id === PICKED ? " crew-picked" : ""}`} style={{ "--late": `${turnOf(i) * EACH_MS}ms` }}>
           {id === PICKED && <span class="crew-beam" />}
           <span class={`crew-fig${id === PICKED ? " crew-him" : ""}`}>
             <Still id={id} />

@@ -66,7 +66,8 @@
   transition-delay: var(--late);
   transition-duration: 90ms;
 }
-.crew:is([data-at="down"], [data-at="lit"]):not(.landed) .crew-fig {
+/* (Only while they land: a tap on to the light, however soon, has every one of them down at once.) */
+.crew[data-at="down"]:not(.landed) .crew-fig {
   animation: crew-drop 520ms var(--late) both;
 }
 @keyframes crew-drop {
@@ -124,7 +125,7 @@
   .crew[data-at="down"]:not(.landed) .crew-one {
     transition: opacity 400ms ease;
   }
-  .crew:is([data-at="down"], [data-at="lit"]):not(.landed) .crew-fig {
+  .crew[data-at="down"]:not(.landed) .crew-fig {
     animation: none;
   }
   .crew[data-at="picked"] .crew-him {
