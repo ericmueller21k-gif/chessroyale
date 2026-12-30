@@ -1,5 +1,5 @@
 import type { ComponentChildren, VNode } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { RANKED_1V1, duelControl } from "@chessroyale/core";
 import { other, type Color, type DuelConduct, type DuelEnd, type DuelOutcome } from "@chessroyale/chess/duel";
 import { useMedia, useRedrawOn } from "../hooks.ts";
@@ -19,6 +19,9 @@ import { clockTime } from "../events.ts";
 import { t } from "../i18n/index.ts";
 import { Chevrons } from "../components/HistoryNav.tsx";
 import { useLookBack } from "../duel-back.ts";
+import { takenIn, useMoveRows, type TakenKind } from "../captures.ts";
+import { Captured } from "../components/Captured.tsx";
+import type { PlyRow } from "../move-list.ts";
 
 /**
  * A 1 v 1 game, shared by its two screens (Dec 30): the normal one (Duel.tsx: pawns, champions, chat, scoresheets) and Focus mode's
@@ -146,28 +149,33 @@ export interface StripProps {
   p: DuelSide;
   c: Color;
   you: boolean;
+  /** Under the board, as yours is (a watched game: White's; missing: `you`). */
+  below?: boolean;
   ranked: boolean;
   ms: number;
   running: boolean;
   clockShownNow: boolean;
   away: boolean;
+  /** The pieces they've taken (missing: a watched game's strip, which doesn't show them yet). */
+  taken?: readonly TakenKind[];
   lead?: ComponentChildren;
   tail?: ComponentChildren;
 }
 
 /**
- * A player's strip: their pawn (`pawn`: the normal screen's), name (and their flag), rank, and their clock (always in the same place, readable at a glance). `lead`: what sits just before the
- * clock on a computer (the mode and time control in the opponent's strip, "Your move" in yours).
+ * A player's strip: their pawn (`pawn`: the normal screen's), name (and their flag), rank, the pieces they've taken, and their clock (always in the same place, readable at a glance). `lead`: what sits before
+ * those on a computer (the mode and time control in the opponent's strip, "Your move" in yours).
  */
-export function StripRow({ p, c, you, ms, running, clockShownNow, away, lead, tail, ranked, pawn, flag, pop }: StripProps & { pawn?: ComponentChildren; flag?: ComponentChildren; /** Over the strip, by the clock (a scoresheet's pop). */ pop?: ComponentChildren }) {
+export function StripRow({ p, c, you, below = you, ms, running, clockShownNow, away, taken, lead, tail, ranked, pawn, flag, pop }: StripProps & { pawn?: ComponentChildren; flag?: ComponentChildren; /** Over the strip, by the clock (a scoresheet's pop). */ pop?: ComponentChildren }) {
   const low = clockShownNow && ms < 20_000;
-  // (A long name beside a long rank gets smaller words, down to 11 px, as Auto Chess's does; Dec 22. On a phone the rank gives up its points
-  // first, and its words last, only where the name needs the room; Dec 23.)
+  // (Beside a long name the rank gives up its points, then its words, and then the name gets smaller, down to 11 px; Dec 30. A watched
+  // game's strips on a computer keep the rank whole.)
   const strip = useRef<HTMLDivElement>(null);
   const wide = useMedia(MOUSE_LAYOUT);
-  useFitLines(strip, `${p.name} ${p.rank.label} ${p.flag ?? ""} ${away}`, 11, !wide);
+  useFitLines(strip, `${p.name} ${p.rank.label} ${p.flag ?? ""} ${away}`, 11, (!wide || !!taken) && "all");
+  const took = taken?.reduce((sum, k) => sum + k.n, 0) ?? 0;
   return (
-    <div ref={strip} class={`dv-strip${you ? " dv-you" : " dv-them"}`} data-side={c} data-tut={you ? "duel-you" : "duel-them"}>
+    <div ref={strip} class={`dv-strip${below ? " dv-you" : " dv-them"}`} data-side={c} data-tut={you ? "duel-you" : "duel-them"}>
       {pawn}
       <span class="dv-strip-who">
         <PlayerName name={p.name} uid={p.uid ?? undefined} you={you} bot={p.bot} class="dv-name" fit tut={you ? undefined : "duel-their-name"} />
@@ -180,6 +188,7 @@ export function StripRow({ p, c, you, ms, running, clockShownNow, away, lead, ta
       </span>
       {lead}
       {pop}
+      {taken && <Captured taken={taken} of={other(c)} tut={you ? "duel-your-taken" : undefined} label={you ? t("duel.youTook", { n: took }) : t("duel.theyTook", { name: p.name, n: took })} />}
       {/* (An end page's `tail`, the steps: your own final time shows beside them; Dec 30.) */}
       {(!tail || clockShownNow) && (
         <span data-tut={you ? "duel-your-clock" : undefined} class={`dv-clock${running ? " on" : ""}${low ? " low" : ""}`} aria-label={((time) => (you ? t("duel.yourClock", { time }) : t("duel.theirClock", { name: p.name, time })))(clockShownNow ? clockShown(ms, { tenths: true }) : t("duel.clockNotSet"))}>
@@ -198,7 +207,7 @@ export function StripRow({ p, c, you, ms, running, clockShownNow, away, lead, ta
  * is the chat over one row of actions; on the end page it's the result's column (the same frame, the board unchanged). A phone and a touch
  * tablet keep their layouts.
  */
-export function DuelWide({ top, bottom, board, panel, exit, extra, class: cls }: { top: VNode; bottom: VNode; board: VNode; panel: ComponentChildren; exit: MatchExit | null; extra?: ComponentChildren; class: string }) {
+export function DuelWide({ top, bottom, board, panel, exit = null, extra, tools, class: cls }: { top: VNode; bottom: VNode; board: VNode; panel: ComponentChildren; exit?: MatchExit | null; extra?: ComponentChildren; /** In the gear's place (Focus mode's flag and gear). */ tools?: VNode; class: string }) {
   return (
     <div class={`screen game duel-screen dv-frame${cls}`}>
       <div class="board-area">
@@ -210,7 +219,7 @@ export function DuelWide({ top, bottom, board, panel, exit, extra, class: cls }:
         <div class="dv-box">{panel}</div>
         {/* (After the panel in the page, before it on screen: the gear's confirm is the page's last Resign button.) */}
         <div class="dv-gear">
-          <MatchMenu exit={exit} extra={extra} />
+          {tools ?? <MatchMenu exit={exit} extra={extra} />}
         </div>
       </div>
     </div>
@@ -281,10 +290,22 @@ export interface DuelPlayProps {
   /** The chat, in its place (under the draw's row on a phone, the panel on a computer). */
   chat?: ComponentChildren;
   extra?: ComponentChildren;
+  /** Focus mode's: the moves in place of the footer, the chat and the buttons, and the flag by the gear (DuelMoves.tsx). */
+  bare?: { moves: (m: BareMoves) => VNode; flag: (f: { resign: string; onDraw: (() => void) | null; onResign: (() => void) | null }) => VNode };
   /** The game is over and its last position is held a moment: why it ended, in the status line's place. */
   heldLine?: string;
   /** A game just drawn, its last position held a moment: why, short, in the status line (duel-cues.ts useDrawHold). */
   drawn?: string | null;
+}
+
+/** What Focus mode's move list is drawn from. */
+export interface BareMoves {
+  line: ComponentChildren;
+  offer?: ComponentChildren;
+  rows: readonly PlyRow[];
+  times?: readonly number[];
+  at: number;
+  look: ((ply: number) => void) | null;
 }
 
 /**
@@ -315,7 +336,7 @@ function DrawOffer({ session, name }: { session: DuelSession; name: string }) {
  * move, a premove or a draw does. The normal screen (Duel.tsx) and Focus mode (DuelFocus.tsx) both draw it, so nothing about play is ever
  * written twice.
  */
-export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, icon, result, layer, arrows, chat, extra, heldLine, drawn }: DuelPlayProps) {
+export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, icon, result, layer, arrows, chat, extra, bare, heldLine, drawn }: DuelPlayProps) {
   const { wide, you, them, orientation, toMove, over, myTurn, control, clockLine, set, first } = useDuelGame(snap, now);
   const mine = you === "w" ? Math.ceil(snap.moves.length / 2) : Math.floor(snap.moves.length / 2);
   const declined = useDeclined(snap.drawOffer === you, over, mine);
@@ -329,8 +350,9 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
     </>
   );
   const theirName = snap.players[them].name;
+  const rows = useMoveRows(snap.moves);
+  const side = (c: Color) => ({ p: snap.players[c], c, you: c === you, ranked: !snap.town && !snap.bot, ms: clockAt(snap, c, now), running: snap.running && toMove === c && !over, clockShownNow: set, taken: taken[c] });
   const offered = !over && snap.drawOffer === them;
-  const side = (c: Color) => ({ p: snap.players[c], c, you: c === you, ranked: !snap.town && !snap.bot, ms: clockAt(snap, c, now), running: snap.running && toMove === c && !over, clockShownNow: set });
   // (A dropped socket, or your move waiting on the server (F04, Dec 17): the status line says so in its own place, so nothing moves; the
   // move shows in the premove color, and the board takes no other until the server answers.)
   const link = linkShown(snap, now);
@@ -359,6 +381,9 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
   // marks them for the server: 1 v 1 has no timing signal, and its clock charges what it measures (a round trip).
   const premove = snap.phase === "play" && !over && !snap.loading ? { key: seatKey(session, "duel", you), side: you } : undefined;
   const { can, looking, view, words } = useLookBack(session, snap, premove);
+  // (Up to the position on the board, as on the end page.)
+  const shown = looking ? view.ply : rows.length;
+  const taken = useMemo(() => takenIn(rows.slice(0, shown)), [rows, shown]);
   // (Looking back: a tap on the line returns to the game. A dropped connection still says so there.)
   const back = looking && (
     <button type="button" class="dv-back" onClick={view.live}>
@@ -382,6 +407,55 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
       {layer}
     </Board>
   );
+  const resignWord = (exit ? exit.kind === "leave" : snap.moves.length < 2 && !snap.event) ? t("duel.leave") : t("duel.resign");
+  const canDraw = !over && snap.phase === "play" && !snap.loading && snap.canOffer[you];
+  if (bare) {
+    // (Focus mode, Dec 30: no "Your move", as the running clock says it. The line says only what it must, and keeps its room when empty.)
+    const says =
+      drawn ?? heldLine ?? (link.line || snap.phase === "vote" || (!over && first !== null) ? status : !over && snap.drawOffer === you ? t("duel.drawOffered") : declined ? t("duel.declinedDraw", { name: theirName }) : null);
+    const moves = bare.moves({
+      line: (
+        <p class={`dv-status dm-line${link.down ? " dv-link" : ""}`} role="status">
+          {back || says}
+        </p>
+      ),
+      offer: offered && (
+        <div class="dv-draw dm-offer" role="alert">
+          <DrawOffer session={session} name={theirName} />
+        </div>
+      ),
+      rows,
+      times: snap.times,
+      at: shown,
+      look: can ? view.go : null,
+    });
+    const tools = (
+      <span class="dm-tools">
+        {bare.flag({ resign: resignWord, onDraw: canDraw ? () => session.draw() : null, onResign: exit ? openExitConfirm : null })}
+        <MatchMenu exit={exit} exitRow={false} extra={testRows} />
+      </span>
+    );
+    const theirs = { ...side(them), away: !snap.bot && !snap.connected[them] && !over };
+    const cls = `${over ? " over" : ""} dv-bare`;
+    if (wide) return <DuelWide class={cls} tools={tools} top={strip({ ...theirs, lead: modeLine(clockLine, snap) })} board={board} bottom={strip({ ...side(you), away: false })} panel={moves} />;
+    return (
+      <div class={`screen game duel-screen${cls}`}>
+        <div class="hud-row">
+          <div class="hud dv-title">
+            <h1>{modeName(snap)}</h1>
+            <span class="dv-control">{modeSub(snap, clockLine)}</span>
+          </div>
+          {tools}
+        </div>
+        <div class="board-area">
+          {strip(theirs)}
+          <div class="board-row">{board}</div>
+          {strip({ ...side(you), away: false })}
+        </div>
+        {moves}
+      </div>
+    );
+  }
   if (wide) {
     // (The vote's line in your strip is short; the zones on the board say the rest. The control through its result and the countdown.)
     const chip = (!over || !snap.end || drawn) && (
@@ -400,12 +474,12 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
         {!over && (snap.drawOffer === you || declined) ? (
           <p class="muted dv-draw-sent">{declined ? t("duel.declinedDraw", { name: theirName }) : t("duel.drawOffered")}</p>
         ) : (
-          <button type="button" class="btn btn-secondary dv-small dv-offer" data-tut="duel-draw" disabled={over || snap.phase !== "play" || !!snap.loading || !snap.canOffer[you]} onClick={() => session.draw()}>
+          <button type="button" class="btn btn-secondary dv-small dv-offer" data-tut="duel-draw" disabled={!canDraw} onClick={() => session.draw()}>
             <Fit k="duel.offerDraw" />
           </button>
         )}
         <button type="button" class="btn btn-secondary dv-small dv-resign" data-tut="duel-resign" disabled={!exit} onClick={openExitConfirm}>
-          {(exit ? exit.kind === "leave" : snap.moves.length < 2 && !snap.event) ? t("duel.leave") : t("duel.resign")}
+          {resignWord}
         </button>
       </div>
     );
@@ -466,7 +540,7 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
             ) : !over && (snap.drawOffer === you || declined) ? (
               <p class="muted dv-draw-sent">{declined ? t("duel.declinedDraw", { name: theirName }) : t("duel.drawOffered")}</p>
             ) : (
-              <button type="button" class="btn btn-secondary dv-small dv-offer" data-tut="duel-draw" disabled={over || snap.phase !== "play" || !!snap.loading || !snap.canOffer[you]} onClick={() => session.draw()}>
+              <button type="button" class="btn btn-secondary dv-small dv-offer" data-tut="duel-draw" disabled={!canDraw} onClick={() => session.draw()}>
                 <Fit k="duel.offerDraw" />
               </button>
             )}

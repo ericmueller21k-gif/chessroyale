@@ -101,10 +101,10 @@ export const holdPops = () => void (held = true);
 const GAP = 6;
 
 /**
- * A pop in a player's strip (`.dv-strip`, its parent): it sits just before what follows the name (the clock, or a computer's line before
- * it). Where the strip's free room (between the rank and that) is too narrow, it reaches over the rank pill, as Eric's approved mockup
- * has it (Dec 16: "over the rank pill"), never over the name or the clock; too narrow even then for the words, it shows the mark and the
- * count only (`.short`). Taps go through it. It fades in, holds and fades out (TRACKERS.popMs), then calls `onDone`.
+ * A pop in a player's strip (`.dv-strip`, its parent), in the room between the name and the clock, never over either: before a computer's
+ * line there, or over the empty part of the pieces taken's room. It may reach over the rank (Eric's approved mockup, Dec 16). With no room
+ * for the words it shows the mark and the count only (`.short`), and with no room for those it lies over the pieces, by the clock (Dec 30).
+ * Taps go through it. It fades in, holds and fades out (TRACKERS.popMs), then calls `onDone`.
  */
 export const EtchPopTag = worded(PopTag, ["scoresheets"], null);
 /** The words before a pop's count, in capitals (core's EtchPop `words`): the etching's name, and for a Transcendent which of its counts. */
@@ -120,21 +120,26 @@ function PopTag({ pop, onDone }: { pop: ShownPop; onDone: () => void }) {
     const strip = el?.parentElement;
     const who = strip?.querySelector<HTMLElement>(".dv-strip-who");
     if (!el || !strip || !who) return;
-    // (What follows the name's block: a computer's line before the clock, or the clock itself.)
-    let next = who.nextElementSibling as HTMLElement | null;
-    while (next && (next === el || next.classList.contains("ss-ping"))) next = next.nextElementSibling as HTMLElement | null;
     const box = strip.getBoundingClientRect();
-    const end = (next ? next.getBoundingClientRect().left : box.right) - GAP;
-    const kids = [...who.children] as HTMLElement[];
+    const all = (q: string) => [...strip.querySelectorAll(q)].map((e) => e.getBoundingClientRect());
+    const clock = Math.min(box.right, ...all(".dv-clock").map((r) => r.left)) - GAP;
+    const pieces = Math.min(clock, ...all(".cap-pc, .cap-n").map((r) => r.left - GAP));
+    const line = all(".dv-mode, .dv-chip")[0];
+    // (Past the name and its flag: over the rank.)
+    const kids = [...who.children];
     const rank = kids.findIndex((k) => k.matches(".dv-rank-btn, .dv-rank"));
-    const right = (list: HTMLElement[]) => Math.max(who.getBoundingClientRect().left, ...list.map((k) => k.getBoundingClientRect().right));
-    // (The room past everything in the name's block, and the room past the name and its flag: over the rank.)
-    const free = end - right(kids) - GAP;
-    const overRank = end - right(rank < 0 ? kids : kids.slice(0, rank)) - GAP;
-    el.style.right = `${Math.round(box.right - end)}px`;
+    const name = Math.max(who.getBoundingClientRect().left, ...(rank < 0 ? kids : kids.slice(0, rank)).map((k) => k.getBoundingClientRect().right)) + GAP;
+    const rooms: [number, number][] = line ? [[name, line.left - GAP], [line.right + GAP, pieces]] : [[name, pieces]];
+    const fits = () => rooms.find(([from, to]) => to - from >= el.offsetWidth)?.[1];
     // (A laptop's pop is 10 px: 8, as elsewhere, before its words go.)
     el.classList.remove("ss-small", "short");
-    for (const less of ["ss-small", "short"]) if (el.offsetWidth > Math.max(free, overRank)) el.classList.add(less);
+    let end = fits();
+    for (const less of ["ss-small", "short"])
+      if (end === undefined) {
+        el.classList.add(less);
+        end = fits();
+      }
+    el.style.right = `${Math.round(box.right - (end ?? clock))}px`;
   }, [pop.key]);
   useEffect(() => {
     if (held) return;
