@@ -1,7 +1,7 @@
 import { EndHeadline, EndRewards } from "../components/EndScreen.tsx";
 import { GameSteps, StepNav, useSteps } from "../components/Breakdown.tsx";
 import { XP_NONE_LINES } from "@chessroyale/core";
-import type { ComponentChildren, VNode } from "preact";
+import type { ComponentChildren, Ref, VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { EtchPopTag, EtchTapCard, useDuelEtchings } from "../scoresheets/DuelEtchings.tsx";
 import { createPortal } from "preact/compat";
@@ -10,9 +10,10 @@ import { gamePgn, other, pgnFileName, type Color, type DuelConduct, type DuelEnd
 import { savePgn } from "../pgn-download.ts";
 import { useRedrawOn } from "../hooks.ts";
 import { PlayedIn, gameId, playedDuel, played as playedIn } from "../board/played.ts";
+import { takenIn, useMoveRows } from "../captures.ts";
 import { Board, type Arrow } from "../components/Board.tsx";
 import { seatKey } from "../board/yours.ts";
-import { Avatar } from "../components/Items.tsx";
+import { Avatar, figureTop } from "../components/Items.tsx";
 import { ActionRow, MatchMenu, MOUSE_LAYOUT, openExitConfirm, type MatchExit } from "../components/MatchMenu.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
 import { Fit, useFitLines } from "../components/Fit.tsx";
@@ -238,21 +239,28 @@ interface StripEtch {
 
 /** A player's strip with their pawn (scoresheets, part 3: a button that opens their card when they wear a crate etching), their flag and an etching's pop. */
 function DuelStrip({ etch, ...s }: StripProps & { etch?: StripEtch }) {
-  const { p, c, you } = s;
+  const { p, c, you, below = you } = s;
   // (`outlined`: a black pawn's outline is light, so it shows on the dark page.)
   const pawn = p.face ? <img class="dv-face" src={p.face} alt="" /> : <Avatar look={p.look ?? undefined} side={c} outlined />;
   const onPawn = etch?.onPawn;
+  // (Under the board it's the top of the figure, its hat or its head, that sits by the board: styles.css `--hat`. Before the first paint.)
+  const row = useRef<HTMLElement>(null);
+  const [hat, setHat] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (below && !p.face && row.current) setHat(figureTop(row.current));
+  }, [below, p.face, JSON.stringify(p.look ?? null), !!onPawn]);
+  const at = { class: `dv-strip-pawn${p.face ? " dv-strip-face" : ""}`, style: hat === null ? undefined : { "--hat": hat } };
   // (Everyone else's pawn is a picture. The button is the same figure in the same box.)
   return (
     <StripRow
       {...s}
       pawn={
         onPawn ? (
-          <button type="button" class="dv-strip-pawn ss-pawn-btn" aria-label={you ? t("duel.yourScoresheet") : t("duel.theirScoresheet", { name: p.name })} data-testid="etch-pawn" onClick={(e) => onPawn((e.currentTarget.parentElement ?? e.currentTarget).getBoundingClientRect())}>
+          <button type="button" ref={row as Ref<HTMLButtonElement>} {...at} class={`${at.class} ss-pawn-btn`} aria-label={you ? t("duel.yourScoresheet") : t("duel.theirScoresheet", { name: p.name })} data-testid="etch-pawn" onClick={(e) => onPawn((e.currentTarget.parentElement ?? e.currentTarget).getBoundingClientRect())}>
             {pawn}
           </button>
         ) : (
-          <span class="dv-strip-pawn" aria-hidden="true">
+          <span ref={row as Ref<HTMLSpanElement>} {...at} aria-hidden="true">
             {pawn}
           </span>
         )
@@ -459,6 +467,9 @@ function DuelEndPage({ finisher, session, snap, people, computer, wide, title, e
   // (An unranked game moved nothing: your rank as the game began is your rank as it stands.)
   const now = o?.unranked ? yourRankShown(snap.players[you].rank) : ranked1v1Rank();
   const steps = useSteps(snap.moves);
+  // (On a computer's strips: the pieces taken up to the position on the board.)
+  const rows = useMoveRows(snap.moves);
+  const taken = takenIn(rows.slice(0, steps.at + 1));
   // (He plays once, on the final position as the page opens: a step back stands the king up and ends it for good, and so does a window made
   // another layout's size.)
   const layout = `${computer}${wide}`;
@@ -529,13 +540,13 @@ function DuelEndPage({ finisher, session, snap, people, computer, wide, title, e
       <DuelWide
         class=" over dv-ended"
         exit={exit}
-        top={<DuelStrip ranked={ranked} p={side(them)} c={them} you={false} ms={clockAt(snap, them, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} lead={modeLine(title, snap)} />}
+        top={<DuelStrip ranked={ranked} taken={taken[them]} p={side(them)} c={them} you={false} ms={clockAt(snap, them, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} lead={modeLine(title, snap)} />}
         board={
           <Board fen={steps.fen} orientation={orientation} lastMove={steps.lastMove} small animate={false}>
             {layer}
           </Board>
         }
-        bottom={<DuelStrip ranked={ranked} p={side(you)} c={you} you ms={clockAt(snap, you, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} tail={<StepNav s={steps} />} />}
+        bottom={<DuelStrip ranked={ranked} taken={taken[you]} p={side(you)} c={you} you ms={clockAt(snap, you, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} tail={<StepNav s={steps} />} />}
         panel={endCol}
       />
     );
@@ -554,13 +565,13 @@ function DuelEndPage({ finisher, session, snap, people, computer, wide, title, e
           <MatchMenu exit={exit} />
         </div>
         <div class="board-area">
-          <DuelStrip ranked={ranked} p={side(them)} c={them} you={false} ms={clockAt(snap, them, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} />
+          <DuelStrip ranked={ranked} taken={taken[them]} p={side(them)} c={them} you={false} ms={clockAt(snap, them, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} />
           <div class="board-row">
             <Board fen={steps.fen} orientation={orientation} lastMove={steps.lastMove} small animate={false}>
               {layer}
             </Board>
           </div>
-          <DuelStrip ranked={ranked} p={side(you)} c={you} you ms={clockAt(snap, you, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} tail={<StepNav s={steps} />} />
+          <DuelStrip ranked={ranked} taken={taken[you]} p={side(you)} c={you} you ms={clockAt(snap, you, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} tail={<StepNav s={steps} />} />
         </div>
         {endCol}
       </div>
@@ -742,7 +753,7 @@ export function DuelWatch({ session, onBack }: { session: DuelSession; onBack: (
           : snap.phase === "overlay"
             ? startLine(clockLine, snap.startsAt === null ? null : Math.ceil((snap.startsAt - now) / 1000))
             : t("duel.toMove", { name: snap.players[toMove].name });
-  const strip = (c: Color) => <DuelStrip ranked p={snap.players[c]} c={c} you={false} ms={clockAt(snap, c, now)} running={snap.running && toMove === c && !over} clockShownNow={set} away={!over && snap.phase !== "waiting" && !snap.connected[c]} />;
+  const strip = (c: Color) => <DuelStrip ranked p={snap.players[c]} c={c} you={false} below={c === "w"} ms={clockAt(snap, c, now)} running={snap.running && toMove === c && !over} clockShownNow={set} away={!over && snap.phase !== "waiting" && !snap.connected[c]} />;
   return (
     <div class="screen game duel-screen dv-watch">
       <div class="hud-row">

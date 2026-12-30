@@ -1,3 +1,4 @@
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { expect, type Browser, type Page } from "@playwright/test";
 import { FORGE_CRATE_ID, FORGE_LINES, QUESTS, TRACKERS, TRADE_LINES, etchingDef, slotsUsed, centsForCoins, priceMoved } from "@chessroyale/core";
 import { BOARD_SEL, asServerAdmin, bossAloneFromHome, giveItems, localSql, named, oneXpDay, pageAccountId, setCoins, submitMove, tapInTown, test, watchFor } from "./helpers.ts";
@@ -556,6 +557,41 @@ test("a 1 v 1 (part 3, Dec 17): a capture pops by the player's clock for both pl
     });
     expect(contrast, `its contrast in ${theme}`).toBeGreaterThan(4.5);
   }
+});
+
+/** The pieces taken have their room by the clock since Dec 30: the pop uses its empty part, and lies over pieces only with no other room. */
+test("a pop never covers a name, its flag or the clock, at every key size: short names and 16 letters, one piece taken and all 15", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  await Promise.all(
+    KEY_SIZES.map(async (size) => {
+      const page = await (await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile })).newPage();
+      for (const q of ["", "&long&flag", "&all", "&long&flag&all"]) {
+        await page.goto(`/?scene=duel-etch-pop${q}`);
+        await expect(page.getByTestId("etch-pop")).toHaveCount(2, { timeout: 60_000 });
+        const strips = await page.evaluate(() =>
+          [...document.querySelectorAll(".dv-strip")].map((s) => {
+            const of = (q: string) => [...s.querySelectorAll(q)].map((e) => e.getBoundingClientRect());
+            const pop = of(".ss-ping")[0]!;
+            return {
+              short: !!s.querySelector(".ss-ping.short"),
+              name: pop.left - Math.max(...of(".dv-name, .dv-flag").map((r) => r.right)),
+              clock: of(".dv-clock")[0]!.left - pop.right,
+              pieces: Math.min(...of(".cap-pc").map((r) => r.left)) - pop.right,
+            };
+          }),
+        );
+        for (const s of strips) {
+          const at = `${size.name}${q}: ${JSON.stringify(s)}`;
+          expect(s.name, `clear of the name, ${at}`).toBeGreaterThanOrEqual(0);
+          expect(s.clock, `clear of the clock, ${at}`).toBeGreaterThanOrEqual(0);
+          if (s.pieces >= 0) continue;
+          expect(s.short, `over pieces only in its short form, ${at}`).toBe(true);
+          expect(q, `over pieces only with all of them taken, ${at}`).toContain("&all");
+        }
+      }
+      await page.context().close();
+    }),
+  );
 });
 
 // (Dec 24: the window opened inside the quest box's own layer, so the end page's board, its gear and Download PGN drew over it.)

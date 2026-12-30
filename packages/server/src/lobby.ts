@@ -911,6 +911,18 @@ export function refereeBoard(job: ScoreJob, scores: readonly MoveScore[]): Board
 export const PARTY_ONLY = SERVER_LINES.partyBattle;
 
 /**
+ * Since when an account is out of a match under way, as the match counts it: they left it (resigned, taken out for missed moves, or
+ * gone LEAVING.awayMs: their closed tab counts the same once they're cut), or never came in (its start). Null: still in it.
+ */
+export function outOfMatchSince(rec: Pick<LobbyRecord, "accounts" | "humans" | "left" | "startedAt">, userId: string, now: number): number | null {
+  const theirs = (x: { id: string }) => rec.accounts?.[x.id] === userId;
+  const h = rec.humans.find(theirs);
+  if (!h) return rec.left?.filter(theirs).at(-1)?.at ?? rec.startedAt ?? now;
+  const out = h.connected || h.goneAt === undefined ? null : h.goneAt + LEAVING.awayMs;
+  return out !== null && out <= now ? out : null;
+}
+
+/**
  * When a lobby closes and why (null: not while a match is on with someone connected). Then its Durable Object
  * deletes everything it stored, and its code is free again.
  *   - The match is over: `lobbyResultsKeepMinutes` after it ended (a lobby that ended before this rule existed: now;

@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { answerPings } from "./heartbeat.ts";
 import type { ClientMessage, LobbyCloseReason, Opening, ServerMessage } from "@chessroyale/chess";
 import openings from "@chessroyale/chess/data/openings.json";
-import { LobbyCore, MATCH_STARTED, atTheDoor, crowdEntrantsOf, crowdPartyFor, crowdRankedLobby, etchLobby, hostBoardOk, lobbyClosing, messageTexts, newLobbyRecord, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest, type XpSpan } from "./lobby.ts";
+import { LobbyCore, MATCH_STARTED, atTheDoor, crowdEntrantsOf, crowdPartyFor, crowdRankedLobby, etchLobby, hostBoardOk, lobbyClosing, messageTexts, newLobbyRecord, outOfMatchSince, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest, type XpSpan } from "./lobby.ts";
 import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOr503, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
 import { ICONS, d1Sql, ensureSchema, grantReward, isPixelIcon, ownedItems, recordResult, type ResultEtch } from "./accounts.ts";
 import { partyFloorWrite, towerCrateKey } from "./tower.ts";
@@ -722,11 +722,15 @@ export class Lobby extends DurableObject<Env> {
     return !!pl?.referee && this.record.phase !== "results" && Object.values(pl.admits).some((a) => a.userId === userId);
   }
 
-  /** Where a 50 v 50 match is, for a party of its people whose leader isn't back (squads-do.ts checkGame): over, once closed. */
-  async crowdState(): Promise<{ is: "filling" | "on" | "over"; at?: number }> {
+  /**
+   * Where a 50 v 50 match is, for a party of its people whose leader isn't back (squads-do.ts checkGame): over, once closed, or once the
+   * leader (`leader`: their account) is out of it (outOfMatchSince): the others don't wait on them for the rest of it.
+   */
+  async crowdState(leader?: string): Promise<{ is: "filling" | "on" | "over"; at?: number }> {
     const s = await this.status();
     if (!s || !this.record) return { is: "over" };
-    return s.phase === "waiting" ? { is: "filling" } : s.phase === "over" ? { is: "over", ...(this.record.endedAt ? { at: this.record.endedAt } : {}) } : { is: "on" };
+    const out = leader ? outOfMatchSince(this.record, leader, Date.now()) : null;
+    return s.phase === "waiting" ? { is: "filling" } : s.phase === "over" ? { is: "over", ...(this.record.endedAt ? { at: this.record.endedAt } : {}) } : out !== null ? { is: "over", at: out } : { is: "on" };
   }
 
   /** Whether the lobby is open, and where its match is (null: no such lobby, or it has closed). */

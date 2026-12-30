@@ -278,8 +278,8 @@ describe("the party's Durable Object (kind crowd)", () => {
       cancel: async (ticket: string) => (canceled.push([queue, ticket]), {}),
     });
     // (The lobby a search found, as its status says.)
-    const lobby = { phase: "waiting" as "waiting" | "playing" | "over" | null, asked: 0 };
-    const LOBBIES = { idFromName: (c: string) => c, get: () => ({ crowdState: async () => (lobby.asked++, { is: lobby.phase === "playing" ? "on" : lobby.phase === "waiting" ? "filling" : "over" }) }) };
+    const lobby = { phase: "waiting" as "waiting" | "playing" | "over" | null, asked: 0, out: {} as Record<string, number> };
+    const LOBBIES = { idFromName: (c: string) => c, get: () => ({ crowdState: async (leader?: string) => (lobby.asked++, leader && lobby.out[leader] ? { is: "over", at: lobby.out[leader] } : { is: lobby.phase === "playing" ? "on" : lobby.phase === "waiting" ? "filling" : "over" }) }) };
     const env = { DB: d1, MATCHMAKER: { idFromName: (q: string) => q, get: matchmaker }, LOBBIES };
     const party = new SquadsParty(f.ctx, env as never);
     await f.loaded();
@@ -363,6 +363,30 @@ describe("the party's Durable Object (kind crowd)", () => {
     expect(await after(PARTY_LEAD.afterGameMs - 1)).toBe(annId);
     expect(await after(1)).toBe(boId);
     expect(W.lobby.asked).toBe(3);
+  });
+
+  it("back from a match its leader has left (their tab closed): the lead passes on 60 s after the match let them go, not at its end", async () => {
+    const W = await world();
+    const annWs = await W.hello(W.ann);
+    await W.party.crowdInvited(W.ann, W.bo, "Bo", W.now + 600_000);
+    expect(await sendInvite(W.sql, W.ann, W.bo, "crowdparty", "PRTY2", false, W.now)).toMatchObject({ ok: true });
+    const boWs = await W.hello(W.bo);
+    const record = () => (W.party as unknown as { record: { leaderId: string } }).record;
+    const [annId, boId] = [W.welcome(annWs)!.memberId, W.welcome(boWs)!.memberId];
+    Object.assign(record(), { state: "placed", placed: { lobby: "LOBBY", pass: "p", at: Date.now() } });
+    for (const ws of [annWs, boWs]) await W.party.webSocketClose(ws as unknown as WebSocket);
+    const after = async (ms: number) => (vi.setSystemTime(Date.now() + ms), await W.party.alarm(), record().leaderId);
+    vi.setSystemTime(Date.now() + 60_000);
+    W.lobby.phase = "playing";
+    await W.hello(W.bo);
+    expect(await after(0)).toBe(annId);
+    // (Someone else out of it changes nothing: the leader is who's asked about.)
+    W.lobby.out = { [W.bo]: Date.now() };
+    expect(await after(PARTY_LEAD.gameCheckMs)).toBe(annId);
+    W.lobby.out = { [W.ann]: Date.now() };
+    expect(await after(PARTY_LEAD.gameCheckMs)).toBe(annId);
+    expect(await after(PARTY_LEAD.afterGameMs - PARTY_LEAD.gameCheckMs - 1)).toBe(annId);
+    expect(await after(1)).toBe(boId);
   });
 
   it("a Squads party the same way: the first ask sets a real alarm; a game that ended long ago holds the lead no longer; a lobby out of reach for five minutes counts as over, for 25 s not (Dec 30)", async () => {

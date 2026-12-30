@@ -265,12 +265,17 @@ export function useSteps(moves: readonly string[]) {
   const [at, setAt] = useState(last);
   const step = (d: number) => setAt((p) => Math.min(last, Math.max(0, p + d)));
   useStepKeys(last, setAt);
-  const before = fens[Math.max(0, at)]!;
-  const words = last < 0 ? "" : `${moveNo(before)}${before.split(" ")[1] === "w" ? "." : "…"} ${toSan(before, moves[at]!)}`;
-  return { at, last, step, fen: fens[at + 1] ?? START_FEN, lastMove: moves[at], words };
+  const all = useMemo(() => moves.map((m, i) => moveWords(fens[i]!, m)), [fens]);
+  return { at, last, step, fen: fens[at + 1] ?? START_FEN, lastMove: moves[at], words: all[at] ?? "", all };
 }
 
-/** The stepper alone: ◀ "Move 2 of 2 · 1… e5" ▶, one line (a 1 v 1 end page's strip, Nov 25). */
+/** A 1 v 1's stepper says "2 of 2 · 1… e5" (the director, Dec 30: room for the name); its label keeps "Move 2 of 2 · 1… e5". */
+const stepWords = (at: number, last: number) => t("match.stepOf", { n: at + 1, of: last + 1 });
+const stepLabel = (at: number, last: number, words: string) => `${t("results.moveOf", { n: at + 1, of: last + 1 })} · ${words}`;
+/** A move as its number and its words: "1. e4", "1… e5". */
+const moveWords = (before: string, move: string) => `${moveNo(before)}${before.split(" ")[1] === "w" ? "." : "…"} ${toSan(before, move)}`;
+
+/** The stepper alone: ◀ "2 of 2 · 1… e5" ▶, one line (a 1 v 1 end page's strip, Nov 25). */
 export function StepNav({ s, class: cls = "" }: { s: ReturnType<typeof useSteps>; class?: string }) {
   if (s.last < 0) return <span class={`dv-steps ${cls}`} />;
   return (
@@ -278,8 +283,12 @@ export function StepNav({ s, class: cls = "" }: { s: ReturnType<typeof useSteps>
       <button type="button" class="nav-btn" aria-label={t("results.previousMove")} disabled={s.at === 0} onClick={() => s.step(-1)}>
         <Chevrons back />
       </button>
-      <span class="dv-steps-text">
-        <Fit k="results.moveOf" vars={{ n: s.at + 1, of: s.last + 1 }} hold /> · {s.words}
+      <span class="dv-steps-text" role="img" aria-label={stepLabel(s.at, s.last, s.words)}>
+        <span>
+          {stepWords(s.at, s.last)} · {s.words}
+        </span>
+        {/* (The room of the game's widest move, so the arrows and the name beside them stay put from move to move.) */}
+        {s.all.map((w, i) => <span class="dv-steps-room">{`${stepWords(i, s.last)} · ${w}`}</span>)}
       </span>
       <button type="button" class="nav-btn" aria-label={t("results.nextMove")} disabled={s.at === s.last} onClick={() => s.step(1)}>
         <Chevrons />
@@ -299,7 +308,7 @@ export function GameSteps({ moves, orientation }: { moves: readonly string[]; or
   const step = (d: number) => setAt((p) => Math.min(last, Math.max(0, p + d)));
   useStepKeys(last, setAt);
   if (last < 0) return null;
-  const before = fens[at]!;
+  const words = moveWords(fens[at]!, moves[at]!);
   return (
     <div class="breakdown inline" data-testid="game-steps">
       <div class="breakdown-head">
@@ -310,9 +319,8 @@ export function GameSteps({ moves, orientation }: { moves: readonly string[]; or
           <Chevrons back />
         </button>
         <div class="nav-middle bm-step-mid">
-          <span class="bm-step-text">
-            <Fit k="results.moveOf" vars={{ n: at + 1, of: moves.length }} /> · {moveNo(before)}
-            {before.split(" ")[1] === "w" ? "." : "…"} {toSan(before, moves[at]!)}
+          <span class="bm-step-text" role="img" aria-label={stepLabel(at, last, words)}>
+            {stepWords(at, last)} · {words}
           </span>
         </div>
         <button type="button" class="nav-btn" aria-label={t("results.nextMove")} disabled={at === last} onClick={() => step(1)}>
