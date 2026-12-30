@@ -820,7 +820,7 @@ test("your own page: from your pawn, today's profile with View public profile at
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
-test("your two pages (Eric, Dec 30): View private profile and View public profile are a step back to the page you came from, so Back never goes back and forth; the tab is on yours alone, clear of the title and the picture at every key size", async ({ page }) => {
+test("your two pages (Eric, Dec 30): View private profile and View public profile are a step back to the page you came from, so Back never goes back and forth; the tab is on yours alone, clear of the title and the picture at every key size, in every language", async ({ page }) => {
   await named(page, "Eric");
   await page.goto("/?nolanding");
   const home = page.locator(".fd-hero-name");
@@ -849,34 +849,36 @@ test("your two pages (Eric, Dec 30): View private profile and View public profil
   await back.click();
   await expect(home).toHaveText("Eric");
 
-  // At every key size: the tab joined to the card's top (a phone's: to the screen's edge; a tablet's column: in line with the cards), whole, over nothing; the page as everyone's.
-  await home.click();
-  await expect(page.locator(".pp:not(.pp-loading)")).toBeVisible();
-  for (const s of KEY_SIZES) {
-    await page.setViewportSize({ width: s.width, height: s.height });
-    // (Asked until it holds: the page measures itself for its one or two columns a frame after the window changes.)
-    const at = () => page.evaluate(() => {
-      const B = (q: string) => document.querySelector(q)!.getBoundingClientRect();
-      const T = (q: string) => { const g = document.createRange(); g.selectNodeContents(document.querySelector(q)!); return g.getBoundingClientRect(); };
-      const hit = (p: DOMRect, q: DOMRect) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom;
-      const [tab, link, page, card] = [B(".pp-yours-tab"), B(".pp-yours-link"), B(".pp"), B(".pp-card")];
-      const wide = !!document.querySelector(".pp-wide");
-      const words = T(".pp-yours-tab");
-      return {
-        joined: wide ? Math.abs(tab.bottom - card.top) <= 1.5 && tab.right < card.right : Math.abs(tab.right - (page.right < innerWidth ? card.right : innerWidth)) <= 1,
-        whole: words.left >= tab.left && words.right <= tab.right && words.top >= tab.top && words.bottom <= tab.bottom && tab.top >= 0 && tab.right <= innerWidth,
-        over: [T(".pp-title"), B(".pp-head .fd-back"), B(".pp-avatar"), T(".pp-name"), link].filter((q) => hit(tab, q)).length + [B(".pp-avatar"), T(".pp-name"), T(".pp-seen")].filter((q) => hit(link, q)).length,
-        finger: link.height >= 44 && link.width >= 80,
-      };
-    });
-    await expect.poll(at, { message: `${s.name} ${s.width}×${s.height}` }).toEqual({ joined: true, whole: true, over: 0, finger: true });
-    expect(await noSideScroll(page), s.name).toBe(0);
+  // In every language, at every key size: the tab joined to the card's top (a phone's: to the screen's edge; a tablet's column: in line with the cards), whole, over nothing; the page as everyone's.
+  for (const lang of ["en", "es", "pt-BR", "fr", "de", "ru"]) {
+    await page.goto(`/profile?scene=public-profile&nolanding&lang=${lang}`);
+    await expect(page.locator(".pp:not(.pp-loading) .pp-yours-tab")).toBeVisible();
+    for (const s of KEY_SIZES) {
+      await page.setViewportSize({ width: s.width, height: s.height });
+      // (Asked until it holds: the page measures itself for its one or two columns a frame after the window changes.)
+      const at = () => page.evaluate(() => {
+        const B = (q: string) => document.querySelector(q)!.getBoundingClientRect();
+        const T = (q: string) => { const g = document.createRange(); g.selectNodeContents(document.querySelector(q)!); return g.getBoundingClientRect(); };
+        const hit = (p: DOMRect, q: DOMRect) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom;
+        const [tab, link, page, card] = [B(".pp-yours-tab"), B(".pp-yours-link"), B(".pp"), B(".pp-card")];
+        const wide = !!document.querySelector(".pp-wide");
+        const words = T(".pp-yours-tab");
+        return {
+          joined: wide ? Math.abs(tab.bottom - card.top) <= 1.5 && tab.right < card.right : Math.abs(tab.right - (page.right < innerWidth ? card.right : innerWidth)) <= 1,
+          whole: words.left >= tab.left && words.right <= tab.right && words.top >= tab.top && words.bottom <= tab.bottom && tab.top >= 0 && tab.right <= innerWidth,
+          over: [T(".pp-title"), B(".pp-head .fd-back"), B(".pp-avatar"), T(".pp-name"), link].filter((q) => hit(tab, q)).length + [B(".pp-avatar"), T(".pp-name"), T(".pp-seen")].filter((q) => hit(link, q)).length,
+          finger: link.height >= 44 && link.width >= 80,
+        };
+      });
+      await expect.poll(at, { message: `${lang}, ${s.name} ${s.width}×${s.height}` }).toEqual({ joined: true, whole: true, over: 0, finger: true });
+      expect(await noSideScroll(page), `${lang}, ${s.name}`).toBe(0);
+    }
   }
   // Someone else's: no tab, ••• as it was, every part in the same place.
   await page.setViewportSize(sizes()[0]!);
   const mine = (await layout(page)) as Record<string, number[]>;
   await routeProfile(page, demoProfile());
-  await page.goto(`/profile/${DEMO_ID}?nolanding`);
+  await page.goto(`/profile/${DEMO_ID}?nolanding&lang=en`);
   await loaded(page);
   await expect(page.locator(".pp-yours")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "More options" })).toBeEnabled();

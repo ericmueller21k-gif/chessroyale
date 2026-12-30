@@ -127,4 +127,4 @@ or adjective goes before `{piece}`: "{piece} eingefroren", "Getroffen: {piece}."
 `packages/app/test/i18n.test.ts` checks the keys and placeholders. The languages guard (`e2e/languages*.spec.ts`) measures every screen it opens
 at every key size against English. A few labels are a shorter word than the best one because the best one doesn't fit its box.
 
-Dec 30, your own public profile: the tab "Viewing public profile" is "Dein öffentliches Profil", the link "View private profile" is "Privates Profil". "Viewing" is left out: the tab has two short lines on a phone.
+Dec 30, your own public profile: the tab "Viewing public profile" is "Öffentliches Profil", the link "View private profile" is "Privates Profil". "Viewing" is left out: the tab has two short lines on a phone.
