@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30, 21:25Z.** #1949 and #1952 LIVE, told. **#1956 Bramble: own failure** (bramble-whole.spec.ts:215 at 1920x1080: a new piece's first frames cross the board's edge; the guard stays, author narrows the drawing). Its crate-banner:381 second try was a real small bug on main -> **#1959** (mine, 2d15a76a3, targeted; merge on green, live check, tell Eric).
+  New runs: **#1953** fea795aa4 (German friend button fixed), **#1960 tutorial-start** a4028d88a (targeted), **#1961 payment window** c7aa032d5 (full; then Eric's clicks one at a time). Still running: #1955, #1957, #1958, main d4974d79d. Waiting on: #1944's and #1956's new shas, board-edges-1.
+
 - **Dec 30, 20:50Z.** Merged: #1954 (dungeon test's room, a2c289e64), **#1949 Back sweep (c9d5c8f66, LIVE and looked at)**, **#1952 champion scene (d4974d79d, going live)**. Main aa142f38 full run: 2,428 passed, 0/0.
   Opened: #1957 signout-seat (0d9d95e2e, full), **#1958 inventory filters (c4286e177, targeted; pictures sent to Eric)**. Running: #1955 puzzles, #1956 Bramble's bubbles.
   Waiting on helpers' new shas: #1953 (German 3 px too wide at 360; merge main in), #1944 (etching names too long; four conflicts with #1949), tutorial-start and stripe-new-tab (told #1949 is on main: one merge, one push), board-edges-1.
