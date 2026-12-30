@@ -362,11 +362,13 @@ function DuelStrip({ p, c, you, ms, running, clockShownNow, away, lead, tail, ra
       </span>
       {lead}
       {etch?.pop}
-      {tail ?? (
+      {/* (An end page's `tail`, the steps: your own final time shows beside them; Dec 30.) */}
+      {(!tail || clockShownNow) && (
         <span data-tut={you ? "duel-your-clock" : undefined} class={`dv-clock${running ? " on" : ""}${low ? " low" : ""}`} aria-label={((time) => (you ? t("duel.yourClock", { time }) : t("duel.theirClock", { name: p.name, time })))(clockShownNow ? clockShown(ms, { tenths: true }) : t("duel.clockNotSet"))}>
           {clockShownNow ? clockShown(ms, { tenths: true }) : "–:––"}
         </span>
       )}
+      {tail}
     </div>
   );
 }
@@ -844,7 +846,7 @@ function DuelEndPage({ finisher, session, snap, people, computer, wide, title, e
             {layer}
           </Board>
         }
-        bottom={<DuelStrip ranked={ranked} p={side(you)} c={you} you ms={0} running={false} clockShownNow={false} away={false} tail={<StepNav s={steps} />} />}
+        bottom={<DuelStrip ranked={ranked} p={side(you)} c={you} you ms={clockAt(snap, you, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} tail={<StepNav s={steps} />} />}
         panel={endCol}
       />
     );
@@ -869,7 +871,7 @@ function DuelEndPage({ finisher, session, snap, people, computer, wide, title, e
               {layer}
             </Board>
           </div>
-          <DuelStrip ranked={ranked} p={side(you)} c={you} you ms={0} running={false} clockShownNow={false} away={false} tail={<StepNav s={steps} />} />
+          <DuelStrip ranked={ranked} p={side(you)} c={you} you ms={clockAt(snap, you, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} tail={<StepNav s={steps} />} />
         </div>
         {endCol}
       </div>

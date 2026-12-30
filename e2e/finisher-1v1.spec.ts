@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from "@playwright/test";
-import { FINISHER } from "@chessroyale/core";
+import { FINISHER, RANKED_1V1 } from "@chessroyale/core";
 import { asSignedIn, expectSameBoxes, localSql, named, pageAccountId, test } from "./helpers.ts";
 
 /**
@@ -312,4 +312,43 @@ test("a watcher in the town sees the winner's champion too, and reduced motion f
   await page.goto("/?scene=duel-loss&finisher&watch");
   await expect(layer(page)).toHaveAttribute("data-does", "gone", { timeout: 15_000 });
   await expect(page.locator(".bf-king")).toHaveAttribute("data-down", "1");
+});
+
+/**
+ * Dec 30 (docs/decisions/2026-12-30-1v1-feel.md): a drawn game's last position stays about RANKED_1V1.drawHoldMs with its reason in the status
+ * line, nothing moving, then its end page; and the player stalemated is never told "Your move".
+ */
+test("a stalemate: the last position and its reason held, then the end page; never \"Your move\"; the draw's sound once", async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const a = await player(browser, "Ann Stale", null);
+  const b = await player(browser, "Bo Stale", null);
+  for (const p of [a, b]) await p.addInitScript(() => ((window as unknown as { __soundLog: string[] }).__soundLog = []));
+  const { white, black } = await meet(a, b);
+  const moves = "e2e3 a7a5 d1h5 a8a6 h5a5 h7h5 h2h4 a6h6 a5c7 f7f6 c7d7 e8f7 d7b7 d8d3 b7b8 d3h7 b8c8 f7g6".split(" ");
+  await play(white, black, moves, false);
+  for (const p of [white, black])
+    await p.evaluate((plies) => {
+      const w = window as unknown as { __held: object[]; duel: { snapshot(): { moves: string[] } } };
+      w.__held = [];
+      const box = (s: string) => ((r) => (r ? [r.x, r.y, r.width, r.height].map(Math.round) : null))(document.querySelector(s)?.getBoundingClientRect());
+      const frame = () => {
+        const page = !!document.querySelector("[data-testid=es-title]");
+        if (w.duel.snapshot().moves.length > plies || page) w.__held.push({ t: performance.now(), page, says: document.querySelector(".dv-status")?.textContent ?? null, boxes: [".board-area .board-wrap", ".dv-them", ".dv-you", ".dv-them .dv-clock", ".dv-you .dv-clock", ".dv-you .dv-name"].map(box) });
+        if (!page) requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    }, moves.length);
+  await act(white, "c8e6");
+  for (const p of [white, black]) {
+    await expect(title(p)).toHaveText("A draw", { timeout: 10_000 });
+    const held = (await p.evaluate(() => (window as unknown as { __held: unknown[] }).__held)) as { t: number; page: boolean; says: string | null; boxes: unknown[] }[];
+    const on = held.filter((f) => !f.page);
+    expect(on.map((f) => f.says)).not.toContain("Your move");
+    const said = on.filter((f) => f.says === "Draw by stalemate");
+    expect(held.at(-1)!.t - said[0]!.t).toBeGreaterThan(RANKED_1V1.drawHoldMs - 150);
+    expect(new Set(on.map((f) => JSON.stringify(f.boxes))).size).toBe(1);
+    expect(await p.evaluate(() => (window as unknown as { __soundLog: string[] }).__soundLog.filter((x) => x.startsWith("duelDraw")).length)).toBe(1);
+  }
+  // A computer's end page: your own final time beside the steps, theirs in its place.
+  if (!isPhone()) for (const s of [".dv-you", ".dv-them"]) await expect(white.locator(`.dv-ended ${s} .dv-clock`)).toHaveText(/^\d+:\d\d/);
 });
