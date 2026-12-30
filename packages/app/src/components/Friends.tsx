@@ -379,7 +379,7 @@ export function FriendSettings() {
         </span>
         <input type="checkbox" role="switch" checked={!!s?.dnd} disabled={!s} onChange={(e) => save({ dnd: e.currentTarget.checked })} />
       </label>
-      <div class="fd-toggle-text fr-setting-head">
+      <div class={`fd-toggle-text fr-setting-head${off}`}>
         <strong>{t("friends.invitesFrom")}</strong>
       </div>
       <div class="fd-seg three" role="radiogroup" aria-label={t("friends.invitesFrom")}>

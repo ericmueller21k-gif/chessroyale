@@ -25426,6 +25426,9 @@ button.sq-tiny {
 .fr-setting-head {
   padding: 2px 2px 0;
 }
+.fr-setting-head.disabled {
+  opacity: 0.55;
+}
 /* (The guest's sign-in line, its room kept for everyone: two lines on a phone, where some languages need them.) */
 .fr-sign-in {
   line-height: 17px;
