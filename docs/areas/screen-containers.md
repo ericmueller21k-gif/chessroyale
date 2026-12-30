@@ -6,6 +6,13 @@ each screen's containers per size class, measured at the key sizes (`scripts/key
 768 × 1024 (touch), computer 900 px and wider (with a mouse from 1100 px: the framed layout with the side menu). Boxes are x, y, w × h
 in CSS px at 390 × 844 (phone), 768 × 1024 (tablet) and 1366 × 768 (laptop).
 
+## Any other window
+
+A computer window that isn't near a real size (`FIT_WINDOWS`, settings.ts) loads the game in a frame of exactly the real size that fills it
+best, scaled as one piece, blank around it (`packages/app/src/fit/`: `page.ts` which windows, `fit-size.ts` which size, `open.ts` the frame).
+Decided as the page opens; a resize then fits the frame again. The page keeps the address, the history and the focus: code that leaves or
+reloads the page uses `pageLocation()`, never `location`. The e2e's build frames only where a test asks. Tests: `e2e/fit.spec.ts`, `test/fit-size.test.ts`.
+
 ## Home and the queue
 
 | Container | Phone | Tablet | Computer |

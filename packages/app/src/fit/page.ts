@@ -17,6 +17,9 @@ export const inFrame = (): boolean => typeof window !== "undefined" && window.fr
 /** The page's own window: the one whose address, history and focus the player sees. In the frame, the window that holds it. */
 export const pageWindow = (): Window => (inFrame() ? window.parent : window);
 
+/** The pixel ratio that pixel art picks its size by: the screen's own, not the frame's, so a fitted picture keeps the real size's place. */
+export const artRatio = (): number => pageWindow().devicePixelRatio || 1;
+
 /**
  * The page's own address. Everything that leaves or reloads the page goes through it (a unit test checks): Google's sign-in and Stripe's
  * Checkout may not be framed, and a reload has to load the page round the frame again too, or a deploy would leave the old one there.

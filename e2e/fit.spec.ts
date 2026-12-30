@@ -109,6 +109,8 @@ test("Back, Forward, the address and a reload are the page's own; a resize fits 
   const page = await windowOf(browser, 1280, 720);
   await page.goto("/?nolanding");
   let g = await gameIn(page);
+  // (Pixel art is a whole number of screen pixels: by the frame's own ratio the crest was 43 px here, over its label at 1280 x 600.)
+  expect(await g.evaluate(() => getComputedStyle(document.querySelector(".fd-menu-crest")!).width), "the menu's crest, the size it is on the laptop").toBe("40px");
   const steps = await page.evaluate(() => history.length);
   await g.getByRole("button", { name: "Handbook" }).or(g.getByRole("link", { name: "Handbook" })).first().click();
   await expect(page).toHaveURL(/\/handbook/);
