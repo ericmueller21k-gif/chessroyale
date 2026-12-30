@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 05:10Z.** **New-player gifts: clips fixed, every join read frame by frame, SENT to Eric** (stills/new-player-gifts da3548e48; design c9ea27596; still 10 taps; champions, coins and tokens are one sentence each in words already there, purity left out). Not yet answered; part 1 goes on (now also: the locker walk's two pawns for 0.9 s, a real fault on main; the wait before the champion). `crowd-rank-words` reviewer: session_01JuCWRsJnmGFUTjAEvn2zey.
+
 - **Dec 30 05:03Z.** **#1909** at d0ccc1f1e (10 s limit on Find match, signing out leaves the parties): last short look by session_01JuCWRtygd9xnsqiP8DMJ7m, full run going. **`claude/crowd-rank-words`** 76105a7e0 looks right on all sizes; independent review started (`notes/briefs/review-crowd-rank-words.md`); merges main after #1909 (scene-views.tsx) -> PR full-e2e.
 
 - **Dec 30 04:58Z.** **#1914 soundtrack** at 7db6535ec (seven points fixed, new full run, delta under way). **`claude/party-hidden-2`** f36261e30: looks right, sent back for one thing: the 85% must keep pawn against boss (eric.md:106), and only where the size needs it; then merges main after #1908 -> PR (targeted).
