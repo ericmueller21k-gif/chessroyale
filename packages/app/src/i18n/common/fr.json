@@ -93,5 +93,5 @@
   "common.difficultyLabel": "Difficulté",
   "common.focusMode": "Mode focus",
   "common.focusWhat": "À quoi sert le mode focus",
-  "common.focusAbout": "Vos parties 1 v 1 n'affichent que l'échiquier, les noms et les pendules, sans chat ni notifications jusqu'à la fin de la partie."
+  "common.focusAbout": "Vos parties 1 v 1 n'affichent que l'échiquier, les noms et les pendules, sans chat ni notifications avant la fin."
 }
