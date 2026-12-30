@@ -155,8 +155,9 @@ const arm = (name: ArmName, path: Path, side: 1 | -1, r0 = 3.3, r1 = 1.5, from =
   });
 
 // ---- The drill: rubber grips on a bar, a yellow body with its slits, a steel collar and a chisel. Its middle is the bar's middle.
+// (Exported for his effects, octopus-fx.tsx.)
 
-const DRILL = [
+export const DRILL = [
   "rrrrrrrr....mmMMMnn....rrrrrrrR",
   "rRrRrRrRmmmmmmMMMnnmmmmRrRrRrRR",
   "RRRRRRRRmMMMM55567nnMMMRRRRRRRR",
