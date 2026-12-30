@@ -9,11 +9,10 @@ passes about 400 lines, move everything older than a week to the top of the arch
   second username, a test only). Main's full run on 6d9ca8f4: 2,308 passed, 0 failed, 0 retries. a675d496: 2,308 passed, 0 failed, 0 retries.
 - **Bots' switch DONE ~18:49Z, checked:** 200 old accounts retired, 200 new ones signed in and playing, 97 other accounts untouched, no errors.
 - **Before opening:** put a private name list in D1 meta `residents:names` (Eric's OK first), THEN raise `RESIDENTS.roster` in a PR (ops.md says how many names).
-- **To ask Eric when he next writes, as ONE question (three guard tests):** (1) `launch-flags.test.ts` stops asking for `RESIDENTS_PLAY` "0" (the bots stay on, his Dec 29 word); (2) the knocked-out card is measured
-  once its XP is counted (`briefs/knocked-out-guard.patch.md`); (3) "chat off" (`briefs/chat-off-hold.patch.md`).
+- **Eric said YES to the three guard test fixes (Dec 30, ~01:50Z)**: launch-flags (bots stay on), knocked-out card, chat-off test. Town chat itself stays ON. PR from the director's branch.
 - **Main's runs:** 9484bd02: 2,309 passed, 0 failed, 0 retries. 899f9922: 2,308 passed, 0 failed, 0 retries. b73f7fa8: 2,307 passed, 1 retry = (2) above.
 - **Open PRs:** #1846 opening day (draft, never merged without Eric's go that day); #1679 wide columns (parked, Eric said no).
-- **Helpers:** lettering session_01JuCWRrWWC9BFZauxun14qF done. **Screen fitting: Eric said YES (Dec 30, ~01:40Z).** Building: session_01JuCWRvhCES6zHsthTgyUCq, `claude/fit-screens`, `briefs/fit-screens-build.md` (full lane: a fresh reviewer after it). Proof's helper done. **Admin sweep (Eric, Dec 30):** `claude/admin-sweep`, `briefs/admin-sweep.md`, session below. Both slots used. Watch: languages-guard's Weekly Cup page can be measured before the account's answer
+- **Helpers:** lettering session_01JuCWRrWWC9BFZauxun14qF done. **Screen fitting: Eric said YES (Dec 30, ~01:40Z).** Building: session_01JuCWRvhCES6zHsthTgyUCq, `claude/fit-screens`, `briefs/fit-screens-build.md` (full lane: a fresh reviewer after it). Proof's helper done. **Admin sweep (Eric, Dec 30):** `claude/admin-sweep`, `briefs/admin-sweep.md`, session_01JuCWRs5aXXhBJduHcN7DZA. Both slots used. Watch: languages-guard's Weekly Cup page can be measured before the account's answer
   (home's chat box "turn on chat" missing in one language): its ready check needs that wait; the file is a guard, so the fix needs Eric's OK if it ever fails in CI.
 - **Walking Eric through the opening setup, ONE step per message** (`notes/ERIC-SETUP.md`, end). Done: public pages, Stripe activated. Now: Stripe's public details.
 - **Limit: two helpers at once** (Eric, Dec 25), reviewers included; Opus 5.6 at high.
