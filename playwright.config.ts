@@ -105,7 +105,7 @@ function noIdleReuse() {
 noIdleReuse();
 
 /**
- * A page's fake clock (`page.clock`) never goes back (Dec 30, docs/decisions/2026-12-30-three-retried-tests.md). Playwright runs the page's
+ * A page's fake clock (`page.clock`) never goes back (Dec 30, docs/decisions/2026-12-30-four-retried-tests.md). Playwright runs the page's
  * due timers with a real task between each, then sets the clock to the time that run was for (clockSource `_runTo`), though a `fastForward`
  * may have moved it on meanwhile: the whole jump was undone (landing.spec, #1935; town-afk and town-chat-box hold the clock for the same
  * reason). 8 of 400 jumps were lost on a quiet page. A Playwright whose clock changed stops the run here, so an upgrade can't drop this unseen.

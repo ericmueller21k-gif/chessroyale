@@ -1930,4 +1930,4 @@ A test moved its page's clock 31 seconds on, and now and then the page behaved a
 at a time, and when a run ends it sets the clock to the time that run was for, even if the test has jumped it since. The jump had already
 fired its timers, so the page showed the later state while its clock said the earlier one. Three tests had met this since Dec 4, and each
 was given its own way around it. The fourth got the clock fixed instead: in every spec, it never goes back.
-docs/decisions/2026-12-30-three-retried-tests.md.
+docs/decisions/2026-12-30-four-retried-tests.md.
