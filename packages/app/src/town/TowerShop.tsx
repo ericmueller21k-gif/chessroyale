@@ -168,7 +168,7 @@ export function TowerShop({ seal, says, inParty = false, onClose, api = towerApi
             // (A case is its place on the counter, whatever is in it: a buy's new item fades in there, and your focus stays on its Buy.)
             <li key={k} class="tws-case" data-item={i?.id} data-state={i?.state} data-tier={i?.tier} data-dealt={k === dealt ? "" : undefined}>
               <span class="tws-art" key={`a${i?.id}`}>
-                {i && <TowerItemIcon id={i.id} glow={false} />}
+                {i && <TowerItemIcon id={i.id} />}
               </span>
               <div class="tws-text" key={`t${i?.id}`}>
                 <h3 class="tws-name" data-fit="">
@@ -203,11 +203,11 @@ export function TowerShop({ seal, says, inParty = false, onClose, api = towerApi
       </div>
       <div class="tws-bag">
         <h3 class="tws-bag-head">{t("tower.yourItems")}</h3>
-        <div class="tws-mine" data-tut="shop-mine" role="group" aria-label={t("tower.yourItems")}>
+        <div class="tws-mine" data-tut="shop-mine" data-tut-room="1 4" role="group" aria-label={t("tower.yourItems")}>
           {mine.map((id, k) => (
             <div key={k} class="tws-place" data-tier={id ? towerItem(id).tier : undefined}>
               <button type="button" class="tws-own" data-item={id ?? undefined} aria-label={id ? `${itemName({ id })}, ${t(TIER_WORD[towerItem(id).tier])}` : t("tower.empty")} disabled={!id} onClick={() => id && tell(id)}>
-                {id && <TowerItemIcon id={id} glow={false} />}
+                {id && <TowerItemIcon id={id} />}
               </button>
               <p class={`tws-own-tier${id ? ` tier-${towerItem(id).tier}` : ""}`} data-fit="" aria-hidden="true">
                 {id ? t(TIER_WORD[towerItem(id).tier]) : " "}

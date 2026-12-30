@@ -152,7 +152,7 @@ export function TowerItemChip({ boss, holder, phase }: { boss: BossView; holder:
         !isPieceItem(m.item) ? (
           // (The Dice Block and every item that isn't a piece: its own icon, the shop's (Dec 7).)
           <span key={k} class={`ti-piece ${m.item === DICE_ITEM ? "ti-dice" : "ti-token"}${lit[k] ? "" : " ti-off"}`} data-item={m.item} aria-hidden="true">
-            <TowerItemIcon id={m.item as TowerItemId} glow={false} />
+            <TowerItemIcon id={m.item as TowerItemId} />
           </span>
         ) : (
           <ItemPiece key={k} side={boss.crowdSide} piece={isPieceItem(m.item) ? PIECE_ITEMS[m.item] : "p"} class={lit[k] ? "" : "ti-off"} />

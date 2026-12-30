@@ -61,15 +61,15 @@ const Sheet = () => (
           {[62, 96].map((w) => (
             <span key={w} class="tws-case" data-item={id} data-tier={towerItem(id).tier} style={`display:grid;place-items:center;grid-template-columns:1fr;padding:0;width:${w + 24}px;height:${w + 24}px`}>
               <span class="tws-art" style={`width:${w}px;height:${w}px`}>
-                <TowerItemIcon id={id} glow={false} />
+                <TowerItemIcon id={id} />
               </span>
             </span>
           ))}
           <span style="width:15px;height:15px;display:inline-flex">
-            <TowerItemIcon id={id} glow={false} />
+            <TowerItemIcon id={id} />
           </span>
           <span style="width:24px;height:24px;display:inline-flex">
-            <TowerItemIcon id={id} glow={false} />
+            <TowerItemIcon id={id} />
           </span>
         </div>
         {towerItem(id).name}

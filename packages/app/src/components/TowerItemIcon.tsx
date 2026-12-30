@@ -6,7 +6,7 @@ import "./tower-item-icon.css";
  * Every Battle Tower item's icon (Eric, Dec 7: "I see nothing drawn for some of these ... We need to make sure we've drawn things"), the one
  * set the seal's shop, your inventory, the match's top bar and the God King's menu all draw. Typed by every item id, so an item without an
  * icon doesn't compile (LESSONS: a table keyed by a closed set is typed by that set). Each is drawn on a 32 x 32 grid: a cream figure with a
- * dark outline (`tws-ink`) or the item's own colors, and a tint glowing behind it on the shop's slots. An item that adds something (Extra
+ * dark outline (`tws-ink`) or the item's own colors, which read on the shop's dark cases. An item that adds something (Extra
  * Pawn, Extra Time, Extra Strike) wears the green plus.
  */
 const PLUS = (
@@ -18,10 +18,9 @@ const PLUS = (
 const BASE = <rect x="7.5" y="24.5" width="17" height="4.5" rx="1.2" />;
 const BOLT = "M18.5 3L8 18h7l-2 11 11-16h-7z";
 
-export const TOWER_ICONS: Readonly<Record<TowerItemId, { tint: string; d: JSX.Element }>> = {
+export const TOWER_ICONS: Readonly<Record<TowerItemId, { d: JSX.Element }>> = {
   // (A stopwatch, its hand on the quarter, and the plus: more time on your clock.)
   "extra-time": {
-    tint: "#2a6a8a",
     d: (
       <>
         <g class="tws-ink">
@@ -39,7 +38,6 @@ export const TOWER_ICONS: Readonly<Record<TowerItemId, { tint: string; d: JSX.El
   },
   // (A brass spyglass on its little stand, looking up at what comes.)
   spyglass: {
-    tint: "#4a4a7a",
     d: (
       <g stroke="#1a1c24" stroke-width="1.4" stroke-linejoin="round">
         <path d="M9 26l5-7M14 19l4 7" fill="none" stroke-width="1.8" stroke-linecap="round" />
@@ -51,12 +49,10 @@ export const TOWER_ICONS: Readonly<Record<TowerItemId, { tint: string; d: JSX.El
   },
   // (A sparkle, everything clean again. Not built yet.)
   cleanse: {
-    tint: "#2a7a8a",
     d: <path d="M16 3l2.6 8.4L27 14l-8.4 2.6L16 25l-2.6-8.4L5 14l8.4-2.6zM25 21l1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="#e8fbff" stroke="#1a1c24" stroke-width="1.4" stroke-linejoin="round" />,
   },
   // (A boss's power, the bolt, crossed out: their next power doesn't come.)
   hush: {
-    tint: "#5a3a5a",
     d: (
       <>
         <circle cx="16" cy="16" r="12" fill="#2b2730" stroke="#1a1c24" stroke-width="4.6" />
@@ -68,7 +64,6 @@ export const TOWER_ICONS: Readonly<Record<TowerItemId, { tint: string; d: JSX.El
     ),
   },
   "extra-pawn": {
-    tint: "#2f7d4f",
     d: (
       <>
         <g class="tws-ink">
@@ -81,7 +76,6 @@ export const TOWER_ICONS: Readonly<Record<TowerItemId, { tint: string; d: JSX.El
     ),
   },
   "slow-start": {
-    tint: "#3a5a9a",
     d: (
       <>
         <g stroke="#1a1c24" stroke-width="1.6" stroke-linejoin="round">
@@ -95,7 +89,6 @@ export const TOWER_ICONS: Readonly<Record<TowerItemId, { tint: string; d: JSX.El
   },
   // (The God King's Strike, his gold bolt, and the plus: one more.)
   "extra-strike": {
-    tint: "#8a6a1a",
     d: (
       <>
         <path d={BOLT} transform="translate(-2 1)" fill="#f2c14e" stroke="#1a1c24" stroke-width="1.6" stroke-linejoin="round" />
@@ -106,7 +99,6 @@ export const TOWER_ICONS: Readonly<Record<TowerItemId, { tint: string; d: JSX.El
   },
   // (A striped gold and charcoal barrier on two legs, as it stands on the board's square.)
   roadblock: {
-    tint: "#8a5a1a",
     d: (
       <g stroke="#1a1c24" stroke-width="1.4" stroke-linejoin="round">
         <rect x="7" y="16" width="3.2" height="10.5" fill="#6b6f7c" />
@@ -121,7 +113,6 @@ export const TOWER_ICONS: Readonly<Record<TowerItemId, { tint: string; d: JSX.El
   },
   // (A snowflake: the piece they want to move, frozen.)
   freeze: {
-    tint: "#2a6a9a",
     d: (
       <g stroke-linecap="round" fill="none">
         <path d="M16 3.5v25M5.2 9.75l21.6 12.5M5.2 22.25l21.6-12.5M12.5 5.5L16 8l3.5-2.5M12.5 26.5L16 24l3.5 2.5M5 14.3l4-1.6-.6-4.2M27 17.7l-4 1.6.6 4.2M5 17.7l4 1.6-.6 4.2M27 14.3l-4-1.6.6-4.2" stroke="#1a1c24" stroke-width="4" stroke-linejoin="round" />
@@ -131,7 +122,6 @@ export const TOWER_ICONS: Readonly<Record<TowerItemId, { tint: string; d: JSX.El
   },
   // (Two notes of a lullaby: their ultimate meters sung back to sleep.)
   lullaby: {
-    tint: "#6a3a8a",
     d: (
       <>
         <g class="tws-ink">
@@ -147,7 +137,6 @@ export const TOWER_ICONS: Readonly<Record<TowerItemId, { tint: string; d: JSX.El
   },
   // (A boss asleep in his nightcap, his eyes shut, his z's rising.)
   "sleepy-bosses": {
-    tint: "#3a4a8a",
     d: (
       <>
         <circle class="tws-ink" cx="13.5" cy="18.5" r="9.5" />
@@ -162,7 +151,6 @@ export const TOWER_ICONS: Readonly<Record<TowerItemId, { tint: string; d: JSX.El
   },
   // (Two pawns, one behind the other: a pawn joins you twice.)
   "pawn-pair": {
-    tint: "#2f7d4f",
     d: (
       <>
         <g class="tws-ink" style="fill:#cfc6b0">
@@ -180,7 +168,6 @@ export const TOWER_ICONS: Readonly<Record<TowerItemId, { tint: string; d: JSX.El
   },
   // (The God King's shield with a 2: his Last Stand saves you twice. Not built yet.)
   "second-stand": {
-    tint: "#8a6a2a",
     d: (
       <>
         <path d="M16 3.5l10.5 3.6v8.2c0 6.6-4.6 11.2-10.5 13.7C10.1 26.5 5.5 21.9 5.5 15.3V7.1z" fill="#e8b84a" stroke="#1a1c24" stroke-width="1.6" stroke-linejoin="round" />
@@ -191,7 +178,6 @@ export const TOWER_ICONS: Readonly<Record<TowerItemId, { tint: string; d: JSX.El
   },
   // (Reinforcement Bishop, Comeback Knight, Reserve Rook and Queen's Return: the piece that joins you, on its base.)
   "reinforcement-bishop": {
-    tint: "#8a6a2a",
     d: (
       <g class="tws-ink">
         <path d="M16 3.5c3.6 2.6 6 6.2 6 9.6 0 2.8-1.6 4.4-3.4 5.2l1.4 6.2H12l1.4-6.2c-1.8-.8-3.4-2.4-3.4-5.2 0-3.4 2.4-7 6-9.6z" />
@@ -201,7 +187,6 @@ export const TOWER_ICONS: Readonly<Record<TowerItemId, { tint: string; d: JSX.El
     ),
   },
   "comeback-knight": {
-    tint: "#7a4a9a",
     d: (
       <>
         <g class="tws-ink">
@@ -214,7 +199,6 @@ export const TOWER_ICONS: Readonly<Record<TowerItemId, { tint: string; d: JSX.El
   },
   // (The Dice Block, Dec 6: the cube in the shop's charcoal and gold, a pawn on its face.)
   "dice-block": {
-    tint: "#6a4a8a",
     d: (
       <g stroke="#1a1c24" stroke-width="1.4" stroke-linejoin="round">
         <path d="M16 3.5l11 5.5-11 5.5-11-5.5z" fill="#4a4152" />
@@ -229,7 +213,6 @@ export const TOWER_ICONS: Readonly<Record<TowerItemId, { tint: string; d: JSX.El
   },
   // (A crystal ball on its gold stand, a glint and a sparkle in it: the best moves, seen.)
   "crystal-ball": {
-    tint: "#4a5aaa",
     d: (
       <>
         <circle cx="16" cy="13.5" r="10" fill="#9fb4ff" stroke="#1a1c24" stroke-width="1.6" />
@@ -242,7 +225,6 @@ export const TOWER_ICONS: Readonly<Record<TowerItemId, { tint: string; d: JSX.El
     ),
   },
   "reserve-rook": {
-    tint: "#6a5a3a",
     d: (
       <g class="tws-ink">
         <path d="M8.5 4.5h3.4v3h2.4v-3h3.4v3h2.4v-3h3.4v6.5l-2.6 2.2v8L23.5 24.5h-15l2.6-3.3v-8L8.5 11z" />
@@ -253,11 +235,9 @@ export const TOWER_ICONS: Readonly<Record<TowerItemId, { tint: string; d: JSX.El
   },
   // (Extra Life: a heart, one more life for the climb.)
   "extra-life": {
-    tint: "#9a2f3f",
     d: <path d="M16 27C6 20 3.5 15 3.5 11a6 6 0 0 1 12.5-2.5A6 6 0 0 1 28.5 11c0 4-2.5 9-12.5 16z" fill="#ff5a6e" stroke="#1a1c24" stroke-width="1.6" stroke-linejoin="round" />,
   },
   "queens-return": {
-    tint: "#8a3a8a",
     d: (
       <>
         <g class="tws-ink">
@@ -275,12 +255,11 @@ export const TOWER_ICONS: Readonly<Record<TowerItemId, { tint: string; d: JSX.El
   },
 };
 
-/** One item's icon: on its tint's glow (`glow`, the shop's slots), or alone (a small one in a line: the top bar's chip, the God King's menu). */
-export function TowerItemIcon({ id, glow = true, class: cls = "" }: { id: TowerItemId; glow?: boolean; class?: string }) {
-  const icon = TOWER_ICONS[id];
+/** One item's icon, as big as its place: in a case of the shop's, or small in a line (the top bar's chip, the God King's menu). */
+export function TowerItemIcon({ id, class: cls = "" }: { id: TowerItemId; class?: string }) {
   return (
-    <svg class={`tws-icon${glow ? "" : " tws-bare"}${cls ? ` ${cls}` : ""}`} viewBox="0 0 32 32" data-icon={id} style={{ "--tint": icon.tint }} aria-hidden="true">
-      {icon.d}
+    <svg class={`tws-icon${cls ? ` ${cls}` : ""}`} viewBox="0 0 32 32" data-icon={id} aria-hidden="true">
+      {TOWER_ICONS[id].d}
     </svg>
   );
 }
