@@ -35,6 +35,8 @@ export interface QueueView {
   readonly queueType: MatchmakingType;
   /** A 50 v 50 whose rank this match will move (the lobby says so: another ranked player outside your party is in it). */
   readonly modeRanked?: boolean;
+  /** You came with a party's pass: Back doesn't take you out of its lobby. */
+  readonly partyPass?: string | null;
 }
 
 /**
@@ -334,7 +336,7 @@ export function QueueScreen({
   const counts = fifty ? !!match.modeRanked : isRankedMatch(seats.length - bots, size);
   const unranked = type === "solo" ? "queue.unrankedSolo" : (filled || bots > 0) && !counts ? (fifty ? "queue.unrankedMatch" : "queue.unrankedFew") : null;
   const modeName = raid ? t("queue.bossBattle") : match.settings.mode === "classic" ? t("queue.classic", { size }) : t("queue.crowd");
-  const exit = useQueueExit(onCancel, onAway, filled, !!party);
+  const exit = useQueueExit(onCancel, onAway, filled, !!party || !!match.partyPass);
   // A party's row, in Cancel's place: Leave, and the leader's Find match (Cancel once searching; greyed once the lobby has
   // filled) or a member's greyed "Waiting for <leader>" (never hidden). Under it, greyed, that party matches aren't ranked
   // (CROWD_PARTY.ranked: the fix round of #747, M3), on every one of its screens, so nothing moves.
@@ -474,8 +476,8 @@ export function useQueueExit(onCancel: () => void, onAway: (() => void) | undefi
   const exitRow = useRef<HTMLDivElement>(null);
   useFitLines(exitRow, `${!!onAway} ${t("queue.keepMe")}`);
   const stays = !!onAway && keep && filled;
-  // (The back gesture too, Dec 30. Not in a party: its header's Back leaves the party.)
-  useQueueBack(party || stays ? null : onAway && keep ? onAway : onCancel);
+  // (The back gesture too, Dec 30. Not in a party, whose header's Back leaves the party, nor once the lobby has filled: Exit is the way out.)
+  useQueueBack(party || filled ? null : onAway && keep ? onAway : onCancel);
   if (!onAway) return { go: onCancel, label: t("queue.leaveQueue"), row: null };
   const go = () => (keep ? !stays && onAway() : onCancel());
   const row = (

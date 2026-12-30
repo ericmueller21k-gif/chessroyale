@@ -30,7 +30,7 @@ import { QueueLine, QueueScreen } from "./screens/Queue.tsx";
 import { PlayerProfileScreen } from "./screens/PlayerProfile.tsx";
 import { showBanNotice } from "./components/FairPlay.tsx";
 import { closeProfile, openProfile, profileBack, profileTarget, useProfileTarget, type ProfileTarget } from "./profile-nav.ts";
-import { appDrawn, gameStep, onAutoChess, pageBack, screenStep, stepTaken, syncStep, viewId, viewOfAddress, viewOfStep, viewUnder, type FrontView } from "./front-steps.ts";
+import { appDrawn, gameStep, holdStep, onAutoChess, pageBack, screenStep, stepTaken, syncStep, takeStep, viewId, viewOfAddress, viewOfStep, viewUnder, type FrontView } from "./front-steps.ts";
 import { ShopScreen } from "./screens/Shop.tsx";
 import { PageLayer, layerTakesPop } from "./components/PageLayer.tsx";
 import { closeOnTop, OnTop, queueBack } from "./back-steps.ts";
@@ -1503,6 +1503,8 @@ export function App() {
       : { page: "home" };
   /** This draw is the front door's (no match, game, queue's stage or town over it): a back step shows a page. Set as it draws. */
   const frontDoor = useRef(false);
+  /** A queue, a lobby or a game is on, or on its way back. Set below. */
+  const gameUp = useRef<() => boolean>(() => false);
   /** An online game's own address while it's on screen (null: none). */
   const gameAddress = useRef<string | null>(null);
   /** A game's with no address of its own (alone, against a bot; a line, a party): where it began, for the same. */
@@ -1676,16 +1678,15 @@ export function App() {
   backFromWatchRef.current = backFromWatch;
   useEffect(() => {
     const onPop = () => {
-      stepTaken();
+      const forward = stepTaken();
       // (A page layer's own step (PageLayer.tsx: the inventory, the town's pages on a computer): back closes it, and nothing under it moves.)
       // (In a game, only the address can have moved, a window's step taken too (one open as the game was found): the game's own goes back, or
       // a reload would open that page and leave you out of the game. Dec 24.)
       // (Its step gone: taken back, over the page it was opened from, so a second Back never leaves the site. Dec 30.)
-      const keepAddress = () => {
-        const at = gameAddress.current ? `${gameAddress.current}${location.search}` : offlineAddress.current;
-        if (at && (viewOfStep() || location.pathname !== at.split("?")[0])) gameStep(at);
+      const keepAddress = (taken = true) => {
+        if (gameUp.current()) gameStep(gameAddress.current ? `${gameAddress.current}${location.search}` : (offlineAddress.current ?? undefined), taken);
       };
-      if (layerTakesPop()) return frontDoor.current ? undefined : keepAddress();
+      if (layerTakesPop()) return frontDoor.current ? undefined : keepAddress(false);
       if (townSkip.current) return void (townSkip.current = false);
       // (Auto chess: Back from its first page is the page it was opened from, as its own Back is. In a game or a search nothing moves: its
       // step goes back, its address with it, so a reload still comes back to it. Dec 24, Dec 30.)
@@ -1746,8 +1747,8 @@ export function App() {
       }
       // (A step of the page already on screen: what the town, a battle or a reload with a window open left behind. Back goes past it, or
       // the tap would do nothing. Dec 30.)
-      // (And a game's step, the game over.)
-      if (step ? viewId(step) === viewId(frontViewRef.current()) : viewUnder()) return history.back();
+      // (And a game's step, the game over. Forward onto one: nothing moves.)
+      if (step ? viewId(step) === viewId(frontViewRef.current()) : viewUnder()) return forward ? takeStep(frontViewRef.current()) : history.back();
       showViewRef.current(step ?? viewOfAddress(location.pathname));
     };
     addEventListener("popstate", onPop);
@@ -2832,7 +2833,12 @@ export function App() {
   const retriedFor = useRef<AnyMatch | null>(null);
   /** Servers busy: in line for a seat (the queue screen says so, with about how long). */
   const [inLine, setInLine] = useState<{ mode: "crowd" | "raid" | "squads"; waitSeconds: number } | null>(null);
-  const offline = !!(match || duel || inLine || crowdParty) && !gameAddress.current;
+  const offline = !!(match || duel || inLine || crowdParty || twoBoards) && !gameAddress.current;
+  // (A queue, a lobby or a game is on, or on its way back: the step on top is its own, checked here after every drawing. front-steps.ts, `holdStep`.)
+  gameUp.current = () => offline || !!gameAddress.current || !!keptPage(comingBack());
+  useLayoutEffect(() => {
+    if (!frontDoor.current && gameUp.current()) holdStep();
+  });
   useEffect(() => {
     if (!offline) offlineAddress.current = null;
     else if (!viewOfStep()) offlineAddress.current = location.pathname + location.search;

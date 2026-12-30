@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { asAdmin, asSignedIn, bossAloneFromHome, giveItems, named, openBossRaid, switchesOff, test, openPlayWithFriends, pickMode, leaveQueue } from "./helpers.ts";
+import { backStays, historyGo, createLobbyFromHome, asAdmin, asSignedIn, bossAloneFromHome, giveItems, named, openBossRaid, switchesOff, test, openPlayWithFriends, pickMode, leaveQueue } from "./helpers.ts";
 
 const live = (p: import("@playwright/test").Page) => p.evaluate(() => fetch("/api/live").then((r) => r.json()));
 
@@ -503,6 +503,141 @@ test("a 1 v 1 opened by its link, nothing before it: Back stays in the game, and
   await back(b!);
   await expect.poll(() => path(b!)).toBe("/shop");
   await expect(b!.getByRole("tab", { name: "Shop", exact: true })).toHaveAttribute("aria-selected", "true");
+});
+
+/** A page of another site, first in the tab: leaving ours is seen. */
+const otherSite = (p: Page) => p.goto("data:text/html,<h1>Another site</h1>");
+
+test("a running game reopened in a new tab, by the site's first page or its link: Back never leaves it (Dec 30)", async ({ browser }) => {
+  test.setTimeout(4 * 60_000);
+  const pool = `tab-${test.info().project.name}-${test.info().repeatEachIndex}-${test.info().retry}`;
+  const [ann, bo] = await Promise.all([0, 1].map(() => browser.newContext({ ...test.info().project.use })));
+  const [a, b] = [await ann!.newPage(), await bo!.newPage()];
+  const gear = (p: Page) => p.getByRole("button", { name: "Match options" }).filter({ visible: true }).first();
+  for (const p of [a, b]) await p.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  await expect(gear(a)).toBeVisible({ timeout: 40_000 });
+  const duel = new URL(a.url()).pathname;
+  // (Its page is kept a second into each phase: match-wait.tsx. The waiting page is then the first thing drawn, before any page of ours.)
+  await a.waitForTimeout(1500);
+  for (const at of ["/?nolanding&debug", duel]) {
+    const tab = await ann!.newPage();
+    await otherSite(tab);
+    await tab.goto(at);
+    await expect(gear(tab)).toBeVisible({ timeout: 40_000 });
+    expect(new URL(tab.url()).pathname).toBe(duel);
+    await backStays(tab);
+    await tab.close();
+  }
+  // 50 v 50.
+  await b.goto("/?nolanding&debug&pace=quick&mode=crowd&format=team&clock=60&afk=0");
+  await gear(b).click({ timeout: 40_000 });
+  await b.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^(Resign|Leave)/ }).click();
+  await b.getByRole("alertdialog").getByRole("button", { name: /^(Resign|Leave)/ }).click();
+  await b.getByRole("button", { name: "Home", exact: true }).filter({ visible: true }).last().click();
+  await createLobbyFromHome(b);
+  await b.getByRole("button", { name: /Start with 1 player/ }).click();
+  await expect.poll(() => b.evaluate(() => (window as any).match?.phase?.kind), { timeout: 90_000 }).toMatch(/^(play|watching)$/);
+  await b.waitForTimeout(1500);
+  const tab = await bo!.newPage();
+  await otherSite(tab);
+  await tab.goto(b.url());
+  await expect(gear(tab)).toBeVisible({ timeout: 40_000 });
+  await backStays(tab);
+});
+
+test("a 50 v 50 party on a computer, the shop from its side menu: Back is the party again, and the next stays (Dec 30)", async ({ page }) => {
+  test.skip(test.info().project.name === "phone", "a phone has no side menu");
+  await page.goto("/?nolanding");
+  await asSignedIn(page, "party-back");
+  await otherSite(page);
+  await page.goto("/?nolanding");
+  await pickMode(page, "50 v 50");
+  await page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Party/ }).click();
+  await page.getByRole("button", { name: "PLAY", exact: true }).click();
+  const find = page.getByRole("button", { name: "Find match" });
+  await expect(find).toBeVisible();
+  await page.getByRole("button", { name: "Shop & crates", exact: true }).first().click();
+  await expect.poll(() => page.evaluate(() => location.pathname)).toBe("/shop");
+  for (let i = 0; i < 3; i++) {
+    await historyGo(page, -1);
+    await expect(find).toBeVisible();
+    expect(await page.evaluate(() => location.pathname)).toBe("/");
+  }
+});
+
+test("Forward onto a screen that's gone moves nothing: a window closed, a queue left, a battle over (Dec 30)", async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  const path = () => page.evaluate(() => location.pathname);
+  const play = page.getByRole("button", { name: "PLAY", exact: true });
+  await otherSite(page);
+  await page.goto(`/?nolanding&debug&boss=gingerbread&pool=fwd-${test.info().project.name}-${test.info().repeatEachIndex}`);
+  await expect(play).toBeVisible();
+  const quests = page.getByRole("dialog", { name: "Daily Quests" });
+  await page.getByRole("button", { name: /Quests/ }).filter({ visible: true }).first().click();
+  await expect(quests).toBeVisible();
+  await historyGo(page, -1);
+  await expect(quests).toHaveCount(0);
+  await historyGo(page, 1);
+  await expect(play).toBeVisible();
+  // A page is still a page: Forward opens it again.
+  await page.getByRole("button", { name: "Settings", exact: true }).filter({ visible: true }).first().click();
+  await expect.poll(path).toBe("/settings");
+  await historyGo(page, -1);
+  await expect(play).toBeVisible();
+  await historyGo(page, 1);
+  await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
+  await historyGo(page, -1);
+  // A 1 v 1 queue: home, the search still on.
+  await pickMode(page, "1 v 1");
+  await play.click();
+  await expect(page.locator(".dv-search")).toBeVisible();
+  await historyGo(page, -1);
+  await historyGo(page, 1);
+  await expect(page.locator(".fd-search-title")).toHaveText("Searching · 1 v 1");
+  expect(await path()).toBe("/");
+  await page.locator(".fd-search-acts").getByRole("button", { name: /^Cancel/ }).click();
+  await page.locator(".fd-search-acts").getByRole("button", { name: /^Yes/ }).click();
+  await expect(play).toBeEnabled();
+  // A battle, over.
+  await bossAloneFromHome(page);
+  await expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind), { timeout: 60_000 }).toBe("play");
+  await page.getByRole("button", { name: "Match options" }).click();
+  await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^(Resign|Leave the match)$/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: /^(Resign|Leave)$/ }).click();
+  await expect(page.getByRole("heading", { name: "You resigned" })).toBeVisible({ timeout: 30_000 });
+  const boss = page.getByRole("heading", { name: "Boss Battle", exact: true });
+  await historyGo(page, -1);
+  await expect(boss).toBeVisible();
+  await historyGo(page, 1);
+  await expect(boss).toBeVisible();
+  expect(await path()).toBe("/boss");
+  await historyGo(page, -1);
+  await expect(play).toBeVisible();
+});
+
+test("a 50 v 50 lobby that has filled: Back does nothing, and the match begins (Dec 30)", async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  await otherSite(page);
+  await page.goto(`/?nolanding&debug&pace=quick&pool=full-${test.info().project.name}-${test.info().repeatEachIndex}`);
+  await pickMode(page, "50 v 50");
+  await page.getByRole("button", { name: "PLAY", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Exit", exact: true })).toBeVisible({ timeout: 20_000 });
+  // ("Keep me in the queue" off, where Back leaves the queue. The filled lobby lasts a moment, so Back is pressed from inside the page.)
+  await page.getByRole("checkbox", { name: "Keep me in the queue" }).uncheck();
+  const pressed = await page.evaluate(
+    () =>
+      new Promise<string>((ok) => {
+        const tick = () => {
+          const m = (window as any).match;
+          if (!m || m.phase.kind !== "lobby" || !m.filledAt) return void requestAnimationFrame(tick);
+          // (A frame for the screen to know it.)
+          requestAnimationFrame(() => requestAnimationFrame(() => (history.back(), setTimeout(() => ok(location.pathname), 300))));
+        };
+        tick();
+      }),
+  );
+  expect(pressed).toMatch(/^\/lobby\//);
+  await expect(page.getByRole("button", { name: "Match options" }).filter({ visible: true }).first()).toBeVisible({ timeout: 40_000 });
 });
 
 test("Back in a lobby, in an Auto chess game or in the Colosseum moves nothing, its address included: a reload comes back to it (Dec 24, the tapper); from Auto chess's first page it's the page before (Dec 30)", async ({ page, isMobile }) => {

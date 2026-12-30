@@ -1679,3 +1679,18 @@ export async function pagesSeen(page: Page, pages: Record<string, string>): Prom
   }, pages);
   return () => page.evaluate(() => (window as any).__pagesSeen as string[]);
 }
+
+/** The browser's Back (-1) or Forward (1), once the app has heard it. (Not `goBack`: it waits for an address the app has already put back.) */
+export async function historyGo(page: Page, by: -1 | 1) {
+  await page.evaluate((by) => new Promise((ok) => (addEventListener("popstate", () => setTimeout(ok, 200), { once: true }), history.go(by))), by);
+}
+
+/** Back, twice, in a game under way (Dec 30): never out of it nor off the site, and its address stays. */
+export async function backStays(page: Page) {
+  const at = await page.evaluate(() => location.pathname);
+  for (let i = 0; i < 2; i++) {
+    await historyGo(page, -1);
+    expect(await page.evaluate(() => location.pathname)).toBe(at);
+    await expect(page.getByRole("button", { name: "Match options" }).filter({ visible: true }).first()).toBeVisible();
+  }
+}
