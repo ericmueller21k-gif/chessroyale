@@ -20,6 +20,13 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 07:05Z.** **#1917 SCREEN FITTING MERGED, LIVE** (main 1d2245079; 2,335 passed, 0 flaky; live look normal). **Eric's message 190:** Focus mode gets a flag icon on top (Offer a draw, Resign)
+  and a move list below; and Auto Chess's Back brought back the friends window he had closed: cause = `homeIntent` in App.tsx never cleared; helper session_01JuCWRudcfDQ6tyKdZHXx6m,
+  `briefs/back-reopens.md` (part 1 the fix `claude/back-reopens`, part 2 the sweep `claude/back-sweep`). **Message 191:** captured pieces: one small pawn left of each clock, tap = a bubble with all
+  of them, in every mode, one line in a tutorial; the move list with no box. Mockups sent (`briefs/pics/focus-captures-*.png`), `briefs/captured-pieces.md`.
+  **#1910** at 0d556ab4, full run going. **#1909** conflicted with #1917: its author is merging main. **Etchings A**: one small fix + main, then its PR; **B** (3d97f79d) waits for A on main. **1v1-feel** f5f5d211
+  and **feel-2** 744bd7b3 ready, wait for wake-fresh. Chandy @perf (perf.spec.ts:482, line 538) fails on plain main too: someone should look.
+
 - **Dec 30 06:56Z.** **PR #1921** (party-hidden-2 5be62989, Kicks and marks of a party of four, targeted) going. **etchings-blacksmith (A)** 915fcf206: looks checked by me on every sheet, fine ("4/3 etched" is meant: a crate-found etching sits outside the three); the reviewer's delta is under way → then PR full-e2e.
 
 - **Dec 30 06:50Z.** **#1909** (50 v 50 party) new sha 9977d3e4, full run going. **PR #1920** (other-browsers 9231be41: Language, Country and birthday menus 44 px in Safari on a Mac; the other browser faults were the test browsers' own; targeted) going. **wake-fresh** 69a40320: the reviewer found two ways a lost link drops engine work (a judge's quick answer, the boss's checker); both being fixed, then PR full-e2e.

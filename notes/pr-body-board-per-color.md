@@ -10,7 +10,7 @@
 
 **Stored data:** no table or column added. Black's board is a second `equipped` row (`board_b`); without one, Black's is White's. The export and deletion already cover every `equipped` row. New endpoint `POST /api/shop/board`; the server checks you own the board for each place. An app from before keeps working: its two endpoints set both, and it still reads `board`. A board traded, returned or deleted leaves both places.
 
-**Lane:** full. Please add `full-e2e`; an independent review is still to run.
+**Lane:** full. Independently reviewed, with its delta.
 
 **Stills:** `stills/board-per-color` (35126d85): the locker and the keeper's card at every key size, light and dark, the five languages at 360 px, and a long board name in German and Russian.
 
@@ -24,6 +24,8 @@
 **Tests:** typecheck passes. The unit tests of what changed pass. In the browser, `board-colors` passes on phone and computer; `back-into-match`, the traded crate board and the Boards tab in every language pass on the phone. The rest of the languages specs and the full suite haven't run.
 
 **Random:** the device keeps the board drawn for its last few games, so one you win mid-game changes nothing until the next game. If you trade away the one being shown, another is drawn. Random is saved on the account, so any device can turn it off.
+
+**Focus mode's 1 v 1** plays the same boards (a new two-player test; the spec's log of boards drawn now leaves out the search page's puzzle; `e2e/areas.json`: "Ranked 1 v 1" runs `board-colors.spec.ts` too).
 
 **Main merged in (#1903, the admin sweep):** seeing the game as a player hides an admin's own copies in both places too.
 
