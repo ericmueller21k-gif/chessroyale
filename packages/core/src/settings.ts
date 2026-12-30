@@ -5959,6 +5959,8 @@ export const PAYMENTS = {
    * `laterMs`, `later` times, and whenever the page is looked at again.
    */
   paidAsk: { soonMs: 2000, soon: 5, laterMs: 15_000, later: 20 },
+  /** How long the checkout waits for Stripe's script, then for its form, before it goes to Stripe's own page instead (Dec 30). */
+  stripeWaitMs: 5000,
   /**
    * Who may buy (Nov 26, payments PR 6; the design's section 9; core's buyAnswer, the server's buyStatus and recordCheckout): signed in,
    * 16 or older by the age band answered at the first Buy, 16-17 at most `minorCapCents` a month, in `countries`, not held, not closed.

@@ -8,22 +8,23 @@ import { fromServer } from "./i18n/server-line.ts";
  * Buying coins, the app's side (payments PR 7, Dec 2; docs/areas/payments.md; the coin screen is screens/Coins.tsx). The screen renders
  * the server's answer (`GET /api/buy`, core's BuyStatus) as it is, with no rule of its own: every greyed line is the server's, and every
  * pack's coins and price are the server's too (packRows; review M2), so a cached app never shows a price the server won't charge. The
- * checkout (PR 8, Dec 13) is Stripe's page where the server has a key (`startStripeCheckout`, then back to `/shop?paid=<session>`:
- * `checkoutReturn`, `confirmPaid`), else the test servers' stand-in (`checkout`, TEST_SWITCHES), as the server's answer says (`checkout`).
+ * checkout is Stripe's where the server has a key (`startStripeCheckout`): its form in a window over the game (Dec 30, stripe-form.ts), or
+ * its own page and back to `/shop?paid=<session>` (`checkoutReturn`); either way the coins are the server's word (`watchPaid`). Else it's
+ * the test servers' stand-in (`checkout`, TEST_SWITCHES), as the server's answer says (`checkout`).
  */
 
 /**
  * GET /api/buy: core's BuyStatus, and whether the heads-up comes first. Since PR 8: how this server takes payment (`checkout`: Stripe's
  * page, the test servers' stand-in, or none; missing from an older server: the stand-in) and whether its sales are test sales
- * (`testMode`: Stripe's test key, no real money).
+ * (`testMode`: Stripe's test key, no real money). `stripeKey`: Stripe's publishable key, which opens its form here (none: its own page).
  */
-export type BuyAnswer = BuyStatus & { headsUp: boolean; checkout?: "stripe" | "stand-in" | "none"; testMode?: boolean };
+export type BuyAnswer = BuyStatus & { headsUp: boolean; checkout?: "stripe" | "stand-in" | "none"; testMode?: boolean; stripeKey?: string };
 
 /**
  * The coin screen's answer once the birthday question is answered: the server's new status (POST /api/buy/band, core's BuyStatus alone),
  * with what only GET /api/buy says kept from before. Without `checkout`, a first purchase opened the test servers' stand-in (Dec 26).
  */
-export const afterBand = (old: BuyAnswer | null, s: BuyStatus): BuyAnswer => ({ ...s, headsUp: old?.headsUp ?? false, checkout: old?.checkout, testMode: old?.testMode });
+export const afterBand = (old: BuyAnswer | null, s: BuyStatus): BuyAnswer => ({ ...s, headsUp: old?.headsUp ?? false, checkout: old?.checkout, testMode: old?.testMode, stripeKey: old?.stripeKey });
 
 /** The heads-up's words, in English for the Handbook, which isn't translated yet. The coin screen's own lines are in i18n/coins (Eric's words of Dec 2). */
 export const COIN_WORDS = {
@@ -269,25 +270,27 @@ export async function checkout(pack: string): Promise<{ coins: number; first: bo
 /** A Buy's request id, one per checkout card, until the server says that Buy is done (`ended`). */
 export const checkoutRequest = () => newRequestId();
 
-/** The Stripe session this page last sent the player to: the browser's back can bring them here with it paid (Dec 23). */
+/** The Stripe session this page last opened: closing its window, or the browser's back from Stripe's page, can leave it paid (Dec 23). */
 let last: string | undefined;
+/** What opens the checkout: Stripe's page (`url`), or its form here (`secret`). */
+export type StripeStart = { url: string; session?: string } | { secret: string; session: string };
 /**
- * Stripe's payment page for a pack (POST /api/buy/checkout, PR 8): the pack and the price on screen (the server refuses one that changed,
- * with `reload`), and this Buy's request id. Answers the page's address; the caller goes there. Throws the server's line (`reload` on it
- * when the packs should be read again). It names the page the player was last sent to (`after`): paid, the server says so instead of opening
+ * Stripe's checkout for a pack (POST /api/buy/checkout, PR 8): the pack and the price on screen (the server refuses one that changed,
+ * with `reload`), and this Buy's request id. `embedded` asks for the form's secret, else it's the page's address; the caller opens it. Throws
+ * the server's line (`reload` on it when the packs should be read again). It names the checkout last opened (`after`): paid, the server says so instead of opening
  * another (`ended` on the error, the coins read again), and the next press is a new Buy.
  */
-export async function startStripeCheckout(pack: { id: string; cents: number }, request: string): Promise<string> {
-  const r = await api<{ url: string; session?: string }>("/api/buy/checkout", { method: "POST", body: JSON.stringify({ pack: pack.id, cents: pack.cents, request, after: last }) }).catch(async (e: unknown) => {
+export async function startStripeCheckout(pack: { id: string; cents: number }, request: string, embedded: boolean): Promise<StripeStart> {
+  const r = await api<StripeStart>("/api/buy/checkout", { method: "POST", body: JSON.stringify({ pack: pack.id, cents: pack.cents, request, after: last, ...(embedded ? { embedded } : {}) }) }).catch(async (e: unknown) => {
     if ((e as { ended?: boolean }).ended) {
       last = undefined;
       await refreshProfile().catch(() => undefined);
     }
     throw e;
   });
-  if (typeof r.url !== "string" || !/^https:\/\/checkout\.stripe\.com\//.test(r.url)) throw new Error(t("coins.retry"));
+  if (!("secret" in r) && !/^https:\/\/checkout\.stripe\.com\//.test(String(r.url))) throw new Error(t("coins.retry"));
   last = r.session;
-  return r.url;
+  return r;
 }
 
 /** What the way back from Stripe answers: the coins added, still confirming, or why not (the server's line, in the language shown). */
@@ -304,7 +307,7 @@ export async function confirmPaid(session: string): Promise<PaidAnswer> {
 /** Ends the watch before, when another starts. */
 let endWatch: () => void = () => undefined;
 /**
- * Back from Stripe's page: asks how the payment went until it's settled (Dec 23), as PAYMENTS.paidAsk says: soon, then more slowly, and at
+ * After Stripe's form or page: asks how the payment went until it's settled (Dec 23), as PAYMENTS.paidAsk says: soon, then more slowly, and at
  * once when the page is looked at again or the connection comes back. `hear` gets each answer, a failure as "pending" with its line. The
  * coins show in the count as they land (confirmPaid reads the account again), after `stop` too: that only stops the telling.
  */

@@ -56,6 +56,8 @@ import { fromServer } from "../i18n/server-line.ts";
 import { Fit } from "../components/Fit.tsx";
 import { worded } from "../lazy.tsx";
 import { useAskAgain } from "../ask-again.ts";
+import { useBackStep } from "../back-steps.ts";
+import { loadStripe, openStripeForm, type StripeForm } from "../stripe-form.ts";
 
 /**
  * The coin pop-up's moments (the heads-up, the band question, the checkout, the first purchase's pop-up): the app's normal card, as the
@@ -242,37 +244,77 @@ const LicenseLine = () => (
 
 /**
  * Stripe's checkout (PR 8, Dec 13; the server's answer says `checkout: "stripe"`): the pack, its coins and the server's price, and Pay,
- * which asks the server for Stripe's page and goes there (the player comes back to `/shop?paid=<session>`). One request id per card. The
- * browser's back from Stripe's page to this card as it was left (a page kept whole) frees its buttons (Dec 23): Pay then opens a new page,
- * or, had that payment gone through, says so, and only the next press is a new Buy, with a new id. With Stripe's test key (admins only
+ * which turns the card into a window with Stripe's own form (Eric, Dec 30: "just like a window on top of it"; stripe-form.ts). `onDone` is
+ * the window gone, by Stripe's word that it's complete or by its ✕ (`left`), with the session to ask our server about. With no publishable
+ * key (`stripeKey`), or when the form doesn't open, Pay goes to Stripe's page and back to `/shop?paid=<session>`. One request id per card.
+ * The browser's back from Stripe's page to this card as it was left (a page kept whole) frees its buttons (Dec 23): Pay then opens a new
+ * one, or, had that payment gone through, says so, and only the next press is a new Buy, with a new id. With Stripe's test key (admins only
  * while packs aren't on sale), it says so and gives the test card. A refusal shows its line; `reload` (the price changed) reads the packs again.
  */
-function StripeCheckout({ pack, test, onCancel, onReload }: { pack: BuyPack; test: boolean; onCancel: () => void; onReload: (line: string) => void }) {
+function StripeCheckout({ pack, test, stripeKey, onCancel, onReload, onDone }: {
+  pack: BuyPack;
+  test: boolean;
+  stripeKey?: string;
+  onCancel: () => void;
+  onReload: (line: string) => void;
+  onDone: (session: string, left: boolean) => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [request, setRequest] = useState(checkoutRequest);
   const closed = useRef(false);
+  const [form, setForm] = useState<StripeForm | null>(null);
+  const ready = useRef<Promise<boolean> | null>(null);
+  // (The session whose form is open. Its screen gone from under it, a payment that went through still shows in the coin count.)
+  const paying = useRef<string | null>(null);
+  const done = (left: boolean) => {
+    const session = paying.current;
+    paying.current = null;
+    if (session) onDone(session, left);
+  };
   useEffect(() => {
-    const back = (e: PageTransitionEvent) => e.persisted && setBusy(false);
+    if (stripeKey) ready.current = loadStripe();
+  }, [stripeKey]);
+  useEffect(() => {
+    const back = (e: PageTransitionEvent) => e.persisted && (setBusy(false), setMsg(null));
     addEventListener("pageshow", back);
     return () => {
       closed.current = true;
       removeEventListener("pageshow", back);
+      if (paying.current) watchPaid(paying.current, () => undefined);
     };
   }, []);
-  const pay = () => {
+  const pay = async () => {
     setBusy(true);
-    setMsg(null);
-    startStripeCheckout(pack, request)
-      // (Closed before the answer came: the player stays here.)
-      .then((url) => void (closed.current || pageLocation().assign(url)))
-      .catch((e: unknown) => {
-        if ((e as { reload?: boolean }).reload) return onReload((e as Error).message);
-        if ((e as { ended?: boolean }).ended) setRequest(checkoutRequest());
-        setMsg((e as Error).message);
-        setBusy(false);
-      });
+    setMsg(t("coins.openingStripe"));
+    try {
+      const here = !!stripeKey && !!(await ready.current);
+      if (closed.current) return;
+      let start = await startStripeCheckout(pack, request, here);
+      if (closed.current) return;
+      if ("secret" in start) {
+        const { secret, session } = start;
+        const stripe = await openStripeForm(stripeKey!, secret, () => done(false));
+        // (Closed before it was ready: the player stays here.)
+        if (closed.current) return stripe?.destroy();
+        if (stripe) {
+          paying.current = session;
+          return setForm(stripe);
+        }
+        // (Asked again for Stripe's page: the server closes the session this one was for.)
+        start = await startStripeCheckout(pack, request, false);
+        if (closed.current) return;
+      }
+      if ("url" in start) pageLocation().assign(start.url);
+    } catch (e) {
+      if (closed.current) return;
+      if ((e as { reload?: boolean }).reload) return onReload((e as Error).message);
+      if ((e as { ended?: boolean }).ended) setRequest(checkoutRequest());
+      setMsg((e as Error).message);
+      setBusy(false);
+    }
   };
+  if (form) return <StripeWindow form={form} onClose={() => done(true)} />;
   return (
     <CoinDialog id="coin-checkout" title={t("coins.checkoutTitle")} label={t("coins.checkoutTitle")} onEscape={onCancel}>
       {test && <p>{t("coins.testCard")}</p>}
@@ -292,6 +334,34 @@ function StripeCheckout({ pack, test, onCancel, onReload }: { pack: BuyPack; tes
         <button type="button" class="fd-btn" disabled={busy} onClick={onCancel}>
           {t("common.cancel")}
         </button>
+      </div>
+    </CoinDialog>
+  );
+}
+
+/**
+ * The window over the game with Stripe's form in it, one size from its first frame, which scrolls inside itself. Its ✕, Escape and one Back
+ * close it (a step of its own); a tap outside doesn't, so a card half typed isn't lost to a slip. Gone, the form goes with it.
+ */
+function StripeWindow({ form, onClose }: { form: StripeForm; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useBackStep(onClose);
+  useLayoutEffect(() => {
+    form.mount(box.current!);
+    return () => form.destroy();
+  }, []);
+  return (
+    <CoinDialog id="stripe-window" label={t("coins.checkoutTitle")} onEscape={onClose}>
+      <div class="stripe-window-head">
+        <h2 class="refund-card-title">{t("coins.checkoutTitle")}</h2>
+        <button type="button" class="fd-icon-btn" aria-label={t("common.close")} autoFocus onClick={() => (play("menuClose"), onClose())}>
+          ✕
+        </button>
+      </div>
+      <div class="stripe-window-form">
+        {/* (Under Stripe's form until it has drawn itself.) */}
+        <p>{t("coins.openingStripe")}</p>
+        <div ref={box} />
       </div>
     </CoinDialog>
   );
@@ -349,35 +419,38 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
       live = false;
     };
   }, [ask, user, asks]);
-  // Back from Stripe's page (PR 8): the server credits this account's checkout from Stripe's word and says how it went; still being
-  // confirmed, it's asked again until it's settled (payments.ts watchPaid). Left without paying: says no money was taken.
-  useEffect(() => {
-    if (!returned || !ask) return;
-    if (returned === "canceled") return void setNote(t("coins.canceled"));
-    let live = true;
-    setNote(t("coins.checking"));
-    const watch = watchPaid(returned, (r) => {
-      if (r.status !== "paid") return setNote(r.message);
+  const live = useRef(true);
+  useEffect(() => () => void (live.current = false), []);
+  // After Stripe's form or page: the server credits this account's checkout from Stripe's word and says how it went; still being
+  // confirmed, it's asked again until it's settled (payments.ts watchPaid; closed meanwhile, the count still gets the coins). `left`: the
+  // form was closed before Stripe said it's done, so only a payment that went through anyway is told.
+  const follow = (session: string, left = false) => {
+    if (!left) setNote(t("coins.checking"));
+    return watchPaid(session, (r) => {
+      if (!live.current) return;
+      if (r.status !== "paid") return void (left || setNote(r.message));
       setNote(t("coins.added", { n: num(r.coins) }));
       // (The coin reveal, Dec 13: once a purchase (a reload of this address says the line alone), its piles split by the packs on
       // sale now, opened once the coin's image is in. The first purchase's pop-up comes after it.)
-      const reveal = !revealShown(returned);
+      const reveal = !revealShown(session);
       if (!reveal) play("menuSelect");
       const packs = loadBuy().then(
-        (s) => (live && setStatus(s), s.packs),
+        (s) => (live.current && setStatus(s), s.packs),
         () => PAYMENTS.packs,
       );
       if (!reveal) return void (r.first && setMoment({ kind: "first" }));
       void Promise.all([packs, loadCoin()]).then(([sold, img]) => {
-        if (!live) return;
-        markRevealShown(returned);
+        if (!live.current) return;
+        markRevealShown(session);
         setMoment({ kind: "reveal", ...revealSplit(r.coins, sold), img, first: r.first });
       });
     });
-    return () => {
-      live = false;
-      watch.stop();
-    };
+  };
+  // Back from Stripe's page (PR 8). Left without paying: says no money was taken.
+  useEffect(() => {
+    if (!returned || !ask) return;
+    if (returned === "canceled") return void setNote(t("coins.canceled"));
+    return follow(returned).stop;
   }, [returned, ask]);
   const tap = (packId: string) => {
     const did = packTap(status, packId);
@@ -492,7 +565,9 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
           <StripeCheckout
             pack={moment.pack}
             test={!!status.testMode}
+            stripeKey={status.stripeKey}
             onCancel={() => setMoment(null)}
+            onDone={(session, left) => (setMoment(null), void follow(session, left))}
             onReload={(line) => {
               // (The price changed: the card closes, the packs show their new prices, and the line box says why.)
               setMoment(null);

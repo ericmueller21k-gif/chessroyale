@@ -19,13 +19,26 @@ export const BASE_HEADERS: Readonly<Record<string, string>> = {
   "strict-transport-security": `max-age=${SECURITY_HEADERS.hstsMaxAgeSeconds}; includeSubDomains`,
   "x-content-type-options": "nosniff",
   "referrer-policy": "strict-origin-when-cross-origin",
-  // What the game never uses, off for the page and anything it frames. (Payment too: Stripe's Checkout is its own page on Stripe's site,
-  // reached by a link; nothing of Stripe's runs on ours. Clipboard and share stay: the invite buttons use them.)
+  // What the game never uses, off for the page and anything it frames. (Payment too, but on the app's own pages: `appHeaders`. Clipboard
+  // and share stay: the invite buttons use them.)
   "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), midi=(), display-capture=()",
 };
+/** Apple Pay's and Google Pay's buttons in Stripe's form need it, for the page and Stripe's frames in it (docs.stripe.com/google-pay). */
+const PAYMENT = 'payment=(self "https://js.stripe.com" "https://checkout.stripe.com")';
 
 /** Turnstile's check over the emailed code (components/TurnstileCheck.tsx): its script, and the frame it draws the check in. */
 const TURNSTILE = "https://challenges.cloudflare.com";
+
+/**
+ * Stripe's form in the checkout's window (Dec 30; the app's stripe-form.ts loads its script only once a checkout opens): the hosts
+ * docs.stripe.com/security/guide lists for Stripe.js and Checkout, but Google Maps', which only a form asking for an address uses.
+ */
+const STRIPE = {
+  script: ["https://js.stripe.com", "https://*.js.stripe.com", "https://checkout.stripe.com"],
+  connect: ["https://api.stripe.com", "https://checkout.stripe.com"],
+  frame: ["https://js.stripe.com", "https://*.js.stripe.com", "https://hooks.stripe.com", "https://checkout.stripe.com"],
+  img: ["https://*.stripe.com"],
+};
 
 /**
  * The app's Content-Security-Policy, with the sha256 hashes (base64) of the page's inline scripts (`inlineScripts` of the built page).
@@ -35,21 +48,23 @@ const TURNSTILE = "https://challenges.cloudflare.com";
  *   image, font and connect lists below still decide.
  * - Connections: our own (fetch and the sockets), with the production socket hosts named, as Safari hasn't always counted a wss: socket
  *   to its own host as 'self' (SECURITY_HEADERS.socketHosts).
- * - Framing: the page frames only itself (the admins' /sizes page) and Turnstile, and only this site may frame it.
+ * - Framing: the page frames only itself (the admins' /sizes page, the fitted window), Turnstile and Stripe's form, and only this site
+ *   may frame it.
+ * - Stripe's form: its hosts above, for its script, its frames, its calls and its pictures.
  */
 export function appCsp(scriptHashes: readonly string[]): string {
   const hashes = scriptHashes.map((h) => `'sha256-${h}'`);
   const sockets = SECURITY_HEADERS.socketHosts.map((h) => `wss://${h}`);
   return [
     "default-src 'self'",
-    ["script-src 'self'", "'wasm-unsafe-eval'", ...hashes, TURNSTILE].join(" "),
+    ["script-src 'self'", "'wasm-unsafe-eval'", ...hashes, TURNSTILE, ...STRIPE.script].join(" "),
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    ["img-src 'self' data: blob:", ...STRIPE.img].join(" "),
     "font-src 'self' data:",
     "media-src 'self' data: blob:",
-    ["connect-src 'self'", ...sockets, TURNSTILE].join(" "),
+    ["connect-src 'self'", ...sockets, TURNSTILE, ...STRIPE.connect].join(" "),
     "worker-src 'self'",
-    `frame-src 'self' ${TURNSTILE}`,
+    ["frame-src 'self'", TURNSTILE, ...STRIPE.frame].join(" "),
     "manifest-src 'self'",
     "object-src 'none'",
     "base-uri 'none'",
@@ -64,6 +79,7 @@ export const API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'no
 /** The app's headers: the base, its policy and its framing (the same site only, for /sizes). */
 export const appHeaders = (scriptHashes: readonly string[]): Record<string, string> => ({
   ...BASE_HEADERS,
+  "permissions-policy": BASE_HEADERS["permissions-policy"]!.replace("payment=()", PAYMENT),
   "content-security-policy": appCsp(scriptHashes),
   "x-frame-options": "SAMEORIGIN",
 });

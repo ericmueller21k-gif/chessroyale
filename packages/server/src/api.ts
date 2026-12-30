@@ -49,7 +49,7 @@ import { ageClosed } from "./closings.ts";
 import { callerNetwork } from "./limits.ts";
 import { supportCode } from "./support-code.ts";
 import { checkoutKind, returnCheck, salesFor, startCheckout, testMode } from "./checkout.ts";
-import { expireSession, refundSender, stripeOf, StripeError } from "./stripe.ts";
+import { expireSession, publishableKey, refundSender, stripeOf, StripeError } from "./stripe.ts";
 import { AUTOCHESS_PVP, CHAMPION_LINES, TUTORIAL, TUTORIAL_CRATE_ID, tutorialPool, WELCOME_CHEST_ID, XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, CONFIRM_EMAIL_LINES, GUEST, GUEST_LINES, HIDDEN_ROOM, BUY_LINES, PASSWORD, PLAYER_AGE, SIGN_UP_LINES, TOO_YOUNG, ageClosedLine, minAgeIn, noAccountLine, FAIRPLAY, REFUND_LINES, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, shopPrices, SERVER_LINES, type RankMode, CROWD_LOBBY_SIZE } from "@chessroyale/core";
 import {
   checkName,
@@ -113,6 +113,8 @@ export interface AccountEnv {
   /** Stripe's secret key (sk_test_… or sk_live_…) and the webhook endpoint's signing secret (whsec_…): payments PR 8, stripe.ts. */
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
+  /** Its publishable key (pk_…), public by design: the checkout is then a window over the game (Dec 30; stripe.ts publishableKey). */
+  STRIPE_PUBLISHABLE_KEY?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   RESEND_API_KEY?: string;
@@ -162,6 +164,8 @@ const SECRET_KEYS = [
   // (Stripe's secret key and the webhook's signing secret: payments PR 8, stripe.ts. Never logged or answered.)
   "STRIPE_SECRET_KEY",
   "STRIPE_WEBHOOK_SECRET",
+  // (Its publishable key isn't secret, but may be kept beside them.)
+  "STRIPE_PUBLISHABLE_KEY",
 ] as const;
 let secretCache: { at: number; values: Partial<Record<(typeof SECRET_KEYS)[number], string>> } | null = null;
 /** Forgets the cached secrets (tests that change them). */
@@ -1394,7 +1398,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   const onSale = salesFor(env as AdminEnv, admin);
   if (path === "/api/buy" && request.method === "GET") {
     const [status, headsUp] = await Promise.all([buyStatus(sql, current.id, countryOf(request), now, isPaused(env, "payments", now), onSale, regionOf(request)), buyHeadsUp(sql, current.id)]);
-    return json({ ...status, headsUp, checkout: checkoutKind(env as AdminEnv), testMode: testMode(env as AdminEnv, onSale) });
+    const stripeKey = publishableKey(env);
+    return json({ ...status, headsUp, checkout: checkoutKind(env as AdminEnv), testMode: testMode(env as AdminEnv, onSale), ...(stripeKey ? { stripeKey } : {}) });
   }
   // POST /api/buy/heads-up: the heads-up's "Don't show this again", ticked (stored on the account; a guest's on its guest account).
   if (path === "/api/buy/heads-up" && request.method === "POST") {
@@ -1448,10 +1453,12 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     const stripe = stripeOf(env, fetcher);
     if (!stripe) return json({ message: BUY_LINES.noCheckout }, 503);
-    const b = (await jsonBody(request)) as { pack?: unknown; cents?: unknown; request?: unknown; after?: unknown };
+    const b = (await jsonBody(request)) as { pack?: unknown; cents?: unknown; request?: unknown; after?: unknown; embedded?: unknown };
+    // (Our window only where the app has the key to open it with: publishableKey.)
+    const embedded = b?.embedded === true && !!publishableKey(env);
     try {
-      const r = await startCheckout(sql, stripe, current, b ?? {}, { country: countryOf(request), region: regionOf(request), paused: isPaused(env, "payments", now), onSale, origin: url.origin, now });
-      return r.ok ? json({ url: r.url, session: r.session }) : json({ message: r.message, ...(r.reload ? { reload: true } : {}), ...(r.ended ? { ended: true } : {}) }, r.status);
+      const r = await startCheckout(sql, stripe, current, b ?? {}, { country: countryOf(request), region: regionOf(request), paused: isPaused(env, "payments", now), onSale, origin: url.origin, now, embedded });
+      return r.ok ? json("secret" in r ? { secret: r.secret, session: r.session } : { url: r.url, session: r.session }) : json({ message: r.message, ...(r.reload ? { reload: true } : {}), ...(r.ended ? { ended: true } : {}) }, r.status);
     } catch (e) {
       if (!(e instanceof StripeError)) throw e;
       console.error(`checkout: ${e.message}`);

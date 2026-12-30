@@ -23,6 +23,8 @@ function openFrame(): void {
   const f = document.createElement("iframe");
   f.id = FRAME_ID;
   f.title = "HunChess";
+  // (Apple Pay's button in the checkout, which Safari allows in a frame only so.)
+  f.allow = "payment";
   f.style.cssText = "position:fixed;border:0;width:100px;height:100px;zoom:2";
   document.getElementById("app")!.replaceWith(f);
   const zooms = Math.abs((f.contentWindow?.devicePixelRatio ?? 0) / devicePixelRatio - 2) < 0.01;
