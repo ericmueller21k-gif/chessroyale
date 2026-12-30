@@ -100,7 +100,7 @@ test("Hollow's own song plays through the fight as in a real battle, on through 
   await expect(says).toContainText("Every boss has their own song.", { timeout: 30_000 });
   await page.evaluate(() => localStorage.setItem("brc.music", "0"));
   await page.goto("/?nolanding&quick&tutorial=boss&at=song");
-  await expect(page.locator('.tut-root[data-step="bar"][data-state="line"]')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.tut-root[data-step="help"][data-state="line"]')).toBeVisible({ timeout: 30_000 });
   expect(await log()).toEqual([]);
 });
 
