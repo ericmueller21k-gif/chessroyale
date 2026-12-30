@@ -370,6 +370,21 @@ test("the coach marks keep their place as the big board jumps to your next one, 
   await expect(marks).toHaveCount(0);
 });
 
+test("the coach marks on a tablet on its side (Dec 30): the ring is round the gear, not lower by the black bar over the page", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(120_000);
+  const { width, height } = KEY_SIZES.find((s) => s.mobile && s.width > s.height)!;
+  const page = await (await browser.newContext({ viewport: { width, height }, screen: { width, height }, isMobile: true, hasTouch: true })).newPage();
+  await relayLobby(page, "&coach");
+  await expect(page.locator(".cm")).toHaveAttribute("data-mark", "settings", { timeout: 60_000 });
+  const at = () =>
+    page.evaluate(() => {
+      const [ring, gear] = [".cm-ring", ".mm-more"].map((q) => document.querySelector(q)?.getBoundingClientRect());
+      return { across: document.documentElement.classList.contains("tablet-across"), off: ring && gear ? Math.max(Math.abs(ring.x + 4 - gear.x), Math.abs(ring.y + 4 - gear.y)) : 999 };
+    });
+  expect((await at()).across).toBe(true);
+  await expect.poll(async () => (await at()).off, { message: "the ring round the gear", timeout: 3_000 }).toBeLessThanOrEqual(3);
+});
+
 test("nothing below the screen's bottom edge at the phone sizes with their browser bars; the turn order's 8 rows fill the rest and scroll inside their box, never the page", async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "a phone's sizes");
   test.setTimeout(240_000);
