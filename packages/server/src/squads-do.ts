@@ -1070,8 +1070,8 @@ export class SquadsParty extends DurableObject<Env> {
       }
       return this.towerUpkeep();
     }
-    // (A 50 v 50 or Squads party: its away leader's hold on the lead ends; a 50 v 50's search with nobody here stops.)
-    if (this.record.kind !== "boss") {
+    // (A 50 v 50 party: its away leader's hold on the lead ends; a search with nobody here stops.)
+    if (this.record.kind === "crowd") {
       const core = this.core();
       core.tick();
       await this.persist(core);
