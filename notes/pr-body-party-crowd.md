@@ -2,7 +2,7 @@
 
 **Lane: targeted.** Branch `claude/party-crowd`, from main at `9484bd02`. Eric, Dec 30: "Send a helper to test parties in each mode …
 have it make sure there's no bugs." Eight real browsers, each its own account; the report is `notes/party-test-crowd.md` on
-`claude/director-notes`. No server change, stored data, money, odds or fair play. Signing out, or deleting the account, leaves the device's parties (`account.ts`).
+`claude/director-notes`. No server change, stored data, money, odds or fair play. Signing out, or deleting the account, leaves the device's parties and the online game or lobby the page is in (`account.ts`).
 
 **What players see**
 - With your connection down, the party's screen says "Connecting…" and greys Find match and Cancel. It said nothing before, and a tap on
