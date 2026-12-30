@@ -178,9 +178,11 @@ export function BarName({ name }: { name: string }) {
     text.selectNodeContents(el);
     const cut = () => text.getBoundingClientRect().width > el.getBoundingClientRect().width + 0.05;
     const fit = () => {
-      const alone = !row.closest(".tw-bcard");
+      // (Under 360 px, no real phone's size, the lone bar keeps one row and goes to 11 px.)
+      const card = !!row.closest(".tw-bcard");
+      const alone = !card && window.innerWidth >= 360;
       const least = alone ? 12 : 11;
-      for (const long of [false, true]) {
+      for (const long of card || alone ? [false, true] : [false]) {
         row.classList.toggle("name-long", long);
         el.style.fontSize = el.style.lineHeight = "";
         const { fontSize, lineHeight } = getComputedStyle(el);

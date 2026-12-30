@@ -31283,14 +31283,14 @@ body.mo-on .mm-scrim {
 .bp-tower .tower-mini .t-avg {
   display: none;
 }
-/* (The smallest phone, its list as wide as the board: 4 px nearer the figures beside it and the columns tighter still, "+38.91" whole, so
+/* (The smallest phone, its list as wide as the board: nearer the God King in a raid and, in a party, into the room your pawn's art leaves; the columns tighter still, "+38.91" whole, so
    the names keep their room.) */
 @media (max-width: 379px) and (min-height: 520px) {
   .boss-dock.dk-strip > .dk-panel {
     margin-right: 4px;
   }
-  .boss-dock.dk-strip.dk-pawn > .dk-panel {
-    margin-right: -4px;
+  .boss-dock.dk-strip.dk-party > .dk-panel {
+    margin-right: -6px;
   }
   .bp-tower .tower-mini .tower-head,
   .bp-tower .tower-mini .tower-row {

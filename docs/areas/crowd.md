@@ -40,7 +40,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   the 1 v 1's frame): at 1100 px and up with a mouse (`CROWD_FRAME` in MatchMenu.tsx; board-size.css, "The 50 v 50's frame") three columns
   on one top and one bottom line, one 28 px gap between them (`--cf-gap`), centered: the scoreboard (340), the board (the window's height
   less 92, its box on its drawing step), the column (300, down to 280). The top row is the status line, each number under a small gray
-  label (Hud.tsx `Stat`, `pickCount`; game.ts `nextCutValue`), right on the board and clear of its clock pill; no line over the board. Its type
+  label (Hud.tsx `Stat`, `pickCount`; game.ts `nextCutValue`), on the board's 7 px line, level with the clock (no boxes since Dec 30, [board.md](board.md)); no line over the board. Its type
   goes by the board's width (11 to 20 px), each number in its widest one's room, with shorter words over a board under 496 px (Dec 24,
   [2026-12-24-layout-fixes-12.md](../decisions/2026-12-24-layout-fixes-12.md)). The
   column: the power-ups row (the phone's `powerInBox`, in every phase: Play, `WatchScreen`, the reveal's `LockedPowerRow`) with the gear at
