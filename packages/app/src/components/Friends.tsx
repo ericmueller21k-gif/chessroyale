@@ -31,6 +31,7 @@ import { useMedia } from "./QuickChat.tsx";
 import { PlayerName } from "./PlayerName.tsx";
 import { ago } from "../public-profile.ts";
 import { rich } from "../i18n/rich.ts";
+import { sayWhy } from "../said.ts";
 
 /**
  * Friends' pieces (docs/decisions/2026-10-15-friends-and-invites.md): a friend's row, the phone home's line and the computer's live
@@ -358,33 +359,25 @@ export function InviteSheet({ onClose, party, inParty = party?.inParty }: { onCl
   );
 }
 
-/** Settings → Friends: Do Not Disturb (Eric, Nov 16; Streamer mode and first since Dec 3), who may invite you, and whether others see when you're online. */
+/**
+ * Settings → Friends: Do Not Disturb (Eric, Nov 16; Streamer mode and first since Dec 3), who may invite you, and whether others see when
+ * you're online. Always there at one height (Dec 30: it came in with the list and pushed what's under it out from under a press): greyed
+ * until the list is here, and for good without one. A guest's stays greyed, with the sign-in line in the room kept for it at its foot.
+ */
 export function FriendSettings() {
   const { state, status } = useFriends();
-  const [note, setNote] = useState<string | null>(null);
-  if (status === "signIn") {
-    return (
-      <section class="fd-section">
-        <h2 class="fd-label">{t("friends.head")}</h2>
-        <p class="fd-note">{t("friends.signInSettings")}</p>
-      </section>
-    );
-  }
-  if (status !== "on" || !state) return null;
-  const save = (patch: Parameters<typeof saveFriendSettings>[0]) => {
-    setNote(null);
-    saveFriendSettings(patch).catch((e: Error) => setNote(e.message));
-  };
-  const s = state.settings;
+  const s = status === "on" ? state?.settings : undefined;
+  const off = s ? "" : " disabled";
+  const save = (patch: Parameters<typeof saveFriendSettings>[0]) => void saveFriendSettings(patch).catch(sayWhy);
   return (
     <section class="fd-section">
       <h2 class="fd-label">{t("friends.head")}</h2>
-      <label class="fd-toggle">
+      <label class={`fd-toggle${off}`}>
         <span class="fd-toggle-text">
           <strong>{t("friends.dnd")}</strong>
           <span>{t("friends.dndAbout")}</span>
         </span>
-        <input type="checkbox" role="switch" checked={!!s.dnd} onChange={(e) => save({ dnd: e.currentTarget.checked })} />
+        <input type="checkbox" role="switch" checked={!!s?.dnd} disabled={!s} onChange={(e) => save({ dnd: e.currentTarget.checked })} />
       </label>
       <div class="fd-toggle-text fr-setting-head">
         <strong>{t("friends.invitesFrom")}</strong>
@@ -397,19 +390,21 @@ export function FriendSettings() {
             ["none", "friends.noOne"],
           ] as const
         ).map(([id, label]) => (
-          <button type="button" role="radio" key={id} aria-checked={s.invites === id} class={s.invites === id ? "on" : ""} onClick={() => save({ invites: id })}>
+          <button type="button" role="radio" key={id} aria-checked={s?.invites === id} class={s?.invites === id ? "on" : ""} disabled={!s} onClick={() => save({ invites: id })}>
             {t(label)}
           </button>
         ))}
       </div>
-      <label class="fd-toggle">
+      <label class={`fd-toggle${off}`}>
         <span class="fd-toggle-text">
           <strong>{t("friends.showOnline")}</strong>
           <span>{t("friends.showOnlineAbout")}</span>
         </span>
-        <input type="checkbox" role="switch" checked={s.showOnline} onChange={(e) => save({ showOnline: e.currentTarget.checked })} />
+        <input type="checkbox" role="switch" checked={!!s?.showOnline} disabled={!s} onChange={(e) => save({ showOnline: e.currentTarget.checked })} />
       </label>
-      {note && <p class="fd-error">{note}</p>}
+      <p class="fd-note fr-sign-in" style={status === "signIn" ? undefined : { visibility: "hidden" }}>
+        {t("friends.signInSettings")}
+      </p>
     </section>
   );
 }

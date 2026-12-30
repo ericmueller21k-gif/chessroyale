@@ -1625,9 +1625,17 @@ p {
   display: grid;
   gap: 8px;
 }
-.install-text {
+.install-lines {
+  display: grid;
+}
+.install-text,
+.install-other {
+  grid-area: 1 / 1;
   margin: 0;
   line-height: 1.45;
+}
+.install-other {
+  visibility: hidden;
 }
 .share-icon {
   vertical-align: -3px;
@@ -25417,6 +25425,15 @@ button.sq-tiny {
 }
 .fr-setting-head {
   padding: 2px 2px 0;
+}
+/* (The guest's sign-in line, its room kept for everyone: two lines on a phone, where some languages need them.) */
+.fr-sign-in {
+  line-height: 17px;
+}
+@media (max-width: 480px) {
+  .fr-sign-in {
+    min-height: 34px;
+  }
 }
 .fr-note {
   text-align: center;
