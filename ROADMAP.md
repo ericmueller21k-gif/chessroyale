@@ -130,9 +130,7 @@ decisions. In this order:
      their fair-play files), then `TEST_ACCOUNTS_CLIENT_ID` back to `""` in `wrangler.jsonc` and deployed (no token
      can make or sign in to accounts on the live site; docs/decisions/2026-11-10-cheater-demo.md; PR #622 review,
      finding 1).
-   - residents stop playing: `RESIDENTS_PLAY` to "0" in `wrangler.jsonc`. Their host, `RESIDENTS_CLIENT_ID` and the Worker secret
-     `RESIDENTS_CLIENT_SECRET` stay, for fair play's checks (docs/decisions/2026-12-26-host-checks-only.md). The purge of their accounts
-     (`users.resident`; PR 1b, docs/decisions/2026-11-25-residents-server.md) is a separate job.
+   - residents stay on (Eric, Dec 29; docs/decisions/2026-12-29-bots-wait-a-minute.md): nothing to switch.
 
 **Only Eric can do:**
 

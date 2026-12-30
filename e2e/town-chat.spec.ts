@@ -938,12 +938,17 @@ test("chat off (Dec 3, the town audit's S3): a signed-in account that hasn't tur
   let answer!: () => void;
   const asked1 = new Promise<void>((r) => (asking = r));
   const answered = new Promise<void>((r) => (answer = r));
+  // (Held once by hand, not `times: 1`: that turns the page's interception off as the held ask is let go, and the fresh ask, going out just
+  // then, sometimes got no answer at all.)
+  let held = false;
   await bo.route(/\/api\/live\?.*town=/, async (route) => {
+    if (held) return route.continue();
+    held = true;
     const res = await route.fetch();
     asking();
     await answered;
     await route.fulfill({ response: res });
-  }, { times: 1 });
+  });
   await asked1;
   await bo.getByRole("button", { name: "Turn on chat to type.", exact: true }).click();
   await bo.getByRole("dialog", { name: "Turn on chat?" }).getByRole("button", { name: "Turn on chat", exact: true }).click();
