@@ -1,8 +1,7 @@
 /**
  * Scoresheets' shared pieces (Dec 17; docs/areas/scoresheets.md; the approved mockups, branches claude/scoresheet-mockup and
  * claude/forge-mockup): an etching's tier gem, its mark (the game's own pieces, a bit of notation or a glyph), its row (the gem, the mark,
- * its name and its count; a Transcendent's three counts under its name), the item card's Scoresheet plate ("SCORESHEET 3/3" over the rows,
- * the crate's one marked "In game") and the tile's corner mark. The Locker, profiles, trades, the end page, the crate's reveal and the
+ * its name and its count; a Transcendent's three counts under its name), the item card's Scoresheet plate ("SCORESHEET 3/3" over the rows) and the tile's corner mark. The Locker, profiles, trades, the end page, the crate's reveal and the
  * Forge all draw these.
  */
 import { useRef } from "preact/hooks";
@@ -89,13 +88,12 @@ export type EtchPlus = Readonly<Record<string, EtchCounts>>;
 const Count = ({ k, n }: { k: Key; n: number }) => <FitWords words={t(k, { n, shown: num(n) })} en={inEnglish(k, { n, shown: "\0" })} drawn={rich(k, { shown: <b>{num(n)}</b> }, { n })} />;
 
 /**
- * An etching's row: its tier's gem, its mark, its name and its count (a Transcendent: its name, then its three counts under it), with
- * "In game" on the crate's own (the one other players see in a game). `plus`: what this game added (the end page's popup).
+ * An etching's row: its tier's gem, its mark, its name and its count (a Transcendent: its name, then its three counts under it).
+ * (Its "In game" chip on the crate's own went on Dec 30: every etching you wear shows in a game now.) `plus`: what this game added (the end page's popup).
  */
-export function EtchRow({ e, plus }: { e: Pick<EtchingView, "etching" | "tier" | "slot" | "count" | "moves" | "checks">; plus?: EtchCounts }) {
+export function EtchRow({ e, plus }: { e: Pick<EtchingView, "etching" | "tier" | "count" | "moves" | "checks">; plus?: EtchCounts }) {
   const def = etchingDef(e.etching);
   const name = def ? etchingWord(def.id) : t("scoresheets.etchingAny");
-  const own = e.slot === CRATE_SLOT;
   const row = useRef<HTMLDivElement>(null);
   useFitLines(row, name);
   const add = (n: number | undefined) => (n ? <i class="ss-plus">+{num(n)}</i> : null);
@@ -105,7 +103,6 @@ export function EtchRow({ e, plus }: { e: Pick<EtchingView, "etching" | "tier" |
         <TierGem tier={e.tier} />
         <EtchMark stat={def.stat} />
         <span class="ss-row-name ss-prism">{name}</span>
-        {own && <span class="ss-own"><Fit k="scoresheets.inGame" hold /></span>}
         <span class="ss-grand-counts">
           <span>
             <Count k="scoresheets.captures" n={e.count} />
@@ -127,10 +124,9 @@ export function EtchRow({ e, plus }: { e: Pick<EtchingView, "etching" | "tier" |
     <div class="ss-row" ref={row} style={{ "--etch": TIER_COLOR[e.tier] }} data-testid="etch-row">
       <TierGem tier={e.tier} />
       {def && <EtchMark stat={def.stat} />}
-      {/* (A long name gets smaller, then takes two rows, and "In game" is under it: beside it, names were cut to "Rook …", Dec 24.) */}
+      {/* (A long name gets smaller, then takes two rows: names were cut to "Rook …", Dec 24.) */}
       <span class="ss-row-words">
         <span class="ss-row-name" data-fit="two">{name}</span>
-        {own && <span class="ss-own"><Fit k="scoresheets.inGame" hold /></span>}
       </span>
       {/* (As wide as the English count: Spanish writes 1234, and the name would take the comma's room.) */}
       <strong class="ss-row-count">

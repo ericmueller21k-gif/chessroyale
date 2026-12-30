@@ -108,7 +108,6 @@
   "scoresheets.counts.knight-errant": "Conta as capturas, os lances e os xeques do seu cavalo.",
   "scoresheets.counts.bishops-mitre": "Conta as capturas, os lances e os xeques do seu bispo.",
   "scoresheets.etchingAny": "Gravura",
-  "scoresheets.inGame": "Em jogo",
   "scoresheets.captures": "{shown} {n|captura|capturas}",
   "scoresheets.moves": "{shown} {n|lance|lances}",
   "scoresheets.checks": "{shown} {n|xeque|xeques}",
@@ -163,6 +162,7 @@
   "scoresheets.goThere": "Ir até lá",
   "scoresheets.popCaptures": "CAPTURAS: {etching}",
   "scoresheets.popChecks": "XEQUES: {etching}",
+  "scoresheets.reached": "{etching}: você chegou a {round}!",
   "scoresheets.of": "Planilha de {name}",
   "scoresheets.item": "Item",
   "scoresheets.xpMark": "XP"

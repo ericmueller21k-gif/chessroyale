@@ -37,6 +37,11 @@ export interface DuelPlayerView {
    */
   etchings?: WornEtching[];
   /**
+   * The forged etchings on what they wear, the same way (Dec 30), in a field of their own: an app from before it reads `etchings` as one
+   * etching an item, so it goes on showing the crate's alone. Missing: none, or an older server.
+   */
+  forged?: WornEtching[];
+  /**
    * The champion they wear, in his color (Dec 28; docs/decisions/2026-12-28-finisher-1v1.md), from the server's own read of their account as
    * the game was made: he finishes the losing king on the final board if they win. Missing: the God King, or an older server.
    */

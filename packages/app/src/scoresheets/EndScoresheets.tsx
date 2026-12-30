@@ -1,21 +1,21 @@
 /**
- * The end page's scoresheets (Dec 17; the forge mockup's `forge-end-*`; docs/areas/scoresheets.md): one small "Item scoresheets ›" line at
- * the foot of the quest box when a copy you wear counted this game, opening a popup of each worn item with its etchings, each count with
- * this game's +N.
+ * The end page's scoresheets (Dec 17; the forge mockup's `forge-end-*`; docs/areas/scoresheets.md): one small line at the
+ * foot of the quest box when a copy you wear counted this game: the game's best count, "Rook captures 1,235 +2 ›", or the round number it
+ * reached (core `bestCount`; Dec 30). It opens a popup of each worn item with its etchings, each count with this game's +N.
  *
  * What a game added: the etchings' counts now (GET /api/scoresheets, one read, asked once the game's XP has come, as the quests are: the
  * server counted both in the same batch) against the counts this page last read (your locker's as it loaded, then each end page's own), so
  * each game shows its own. Only asked when something you wear has an etching.
  */
-import { t } from "../i18n/index.ts";
-import { Fit } from "../components/Fit.tsx";
+import { num, t } from "../i18n/index.ts";
+import { Fit, useFitLines } from "../components/Fit.tsx";
 import { createPortal } from "preact/compat";
-import { useEffect, useLayoutEffect, useState } from "preact/hooks";
-import { itemDef, itemName, tierInfo, type EtchCounts, type ItemInstance } from "@chessroyale/core";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { bestCount, itemDef, itemName, tierInfo, type BestCount, type EtchCounts, type ItemInstance } from "@chessroyale/core";
 import { account, fetchEtchings, noteEtchings, type EtchingView } from "../account.ts";
 import { ItemArt } from "../components/Items.tsx";
 import { worded } from "../lazy.tsx";
-import { EtchRow, Slots } from "./etchings.tsx";
+import { EtchRow, Slots, etchingWord } from "./etchings.tsx";
 
 /** One worn copy this game counted on: the copy, its etchings now, and what the game added to each (by the etching's own id). */
 export interface SheetMoved {
@@ -128,15 +128,32 @@ export function ScoresheetsPopup({ moved, onClose }: { moved: readonly SheetMove
   );
 }
 
+/** The best count in words: "Rook captures 1,235" (a Transcendent's: "Queen's Guard 319 captures"), or the round number it reached. */
+function bestWords(b: BestCount<EtchingView>): string {
+  const etching = etchingWord(b.e.etching);
+  const n = b.round ?? b.total;
+  const shown = b.e.tier !== "transcendent" ? num(n) : t(b.of === "count" ? "scoresheets.captures" : b.of === "checks" ? "scoresheets.checks" : "scoresheets.moves", { n, shown: num(n) });
+  return b.round ? t("scoresheets.reached", { etching, round: shown }) : `${etching} ${shown}`;
+}
+
 /** The end page's one small line, at the foot of the quest box; it opens the popup. Only when a worn copy counted this game. */
 export const EndScoresheets = worded(Line, ["scoresheets"], null);
 function Line({ moved }: { moved: readonly SheetMoved[] | null }) {
   const [open, setOpen] = useState(!!scene?.open);
-  if (!moved?.length) return null;
+  const line = useRef<HTMLButtonElement>(null);
+  const best = moved && bestCount(moved.flatMap(({ on, plus }) => on.flatMap((e) => (plus[e.id] ? [{ e, plus: plus[e.id]! }] : []))));
+  const words = best ? bestWords(best) : "";
+  // (One line always: a long one gets smaller words, in the same box.)
+  useFitLines(line, words, 10);
+  if (!moved || !best) return null;
   return (
     <>
-      <button type="button" class="ss-end-line" data-testid="scoresheets-line" onClick={() => setOpen(true)}>
-        <Fit k="results.scoresheets" /> <span aria-hidden="true">›</span>
+      <button ref={line} type="button" class="ss-end-line" data-testid="scoresheets-line" onClick={() => setOpen(true)}>
+        <span class="ss-end-words" data-fit>
+          {words}
+          {!best.round && <i class="ss-plus">+{num(best.plus)}</i>}
+        </span>
+        <span aria-hidden="true">›</span>
       </button>
       {/* (On the body: the quest box is a layer of its own, and the page's board and gear drew over a window inside it. Dec 24.) */}
       {open && createPortal(<ScoresheetsPopup moved={moved} onClose={() => setOpen(false)} />, document.body)}

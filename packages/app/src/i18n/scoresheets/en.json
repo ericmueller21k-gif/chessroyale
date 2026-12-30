@@ -108,7 +108,6 @@
   "scoresheets.counts.knight-errant": "Counts your knight's captures, moves and checks.",
   "scoresheets.counts.bishops-mitre": "Counts your bishop's captures, moves and checks.",
   "scoresheets.etchingAny": "Etching",
-  "scoresheets.inGame": "In game",
   "scoresheets.captures": "{shown} {n|captures|captures}",
   "scoresheets.moves": "{shown} {n|moves|moves}",
   "scoresheets.checks": "{shown} {n|checks|checks}",
@@ -163,6 +162,7 @@
   "scoresheets.goThere": "Go there",
   "scoresheets.popCaptures": "{etching} CAPTURES",
   "scoresheets.popChecks": "{etching} CHECKS",
+  "scoresheets.reached": "{etching}: you reached {round}!",
   "scoresheets.of": "{name}'s scoresheet",
   "scoresheets.item": "Item",
   "scoresheets.xpMark": "XP"

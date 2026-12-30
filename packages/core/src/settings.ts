@@ -6060,10 +6060,16 @@ export const TRACKERS = {
    */
   voidDays: 90,
   /**
-   * The 1 v 1's pop (part 3, Dec 17): how long a crate etching's count shows by the player's clock when a move adds to it, fading in and
-   * out within this time (ms). Pops that come together show one after another.
+   * The 1 v 1's pop (Dec 17; Dec 30): how long a worn etching's count shows by the player's clock, fading in and out within this time (ms).
+   * Pops that come together show one after another, at most `popsWaiting` in a strip (the one showing is the first).
    */
   popMs: 3200,
+  popsWaiting: 3,
+  /** An etching pops for the first this many captures (or other counts) a game adds to it, then stays quiet (Eric, Dec 30: once a game). */
+  popsPerGame: 1,
+  /** Round numbers: a count passing one always pops, a touch grander, and the end page says it. These, then every `roundEvery`. */
+  roundCounts: [100, 500],
+  roundEvery: 1000,
 } as const;
 
 /**

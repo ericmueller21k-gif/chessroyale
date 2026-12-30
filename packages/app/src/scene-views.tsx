@@ -26,7 +26,9 @@ import {
   votedControl,
   xpGrant,
   type ItemLook,
+  etchingDef,
   type WornEtching,
+  type WornSlot,
   type Settings,
   type XpGrant,
   isChroma,
@@ -54,7 +56,7 @@ import { BuyPop } from "./screens/Shop.tsx";
 import { ChestFrame, ChestOpening, ChestPage } from "./welcome-chest/ChestPage.tsx";
 import { sampleItems } from "./welcome-chest/got.ts";
 import { AcceptedToast } from "./components/Friends.tsx";
-import { END_MOVED, ForgeCrateRevealScene, ForgeFlowScene, ForgeWindowScene, ForgerDoneScene, ForgerQuestScene, ItemCardScene, BonusOpeningScene, FreeCrateScene } from "./scoresheets/scenes.tsx";
+import { END_MOVED, END_ROUND, ForgeCrateRevealScene, ForgeFlowScene, ForgeWindowScene, ForgerDoneScene, ForgerQuestScene, ItemCardScene, BonusOpeningScene, FreeCrateScene } from "./scoresheets/scenes.tsx";
 import { ChampionOpenScene, OPEN_STILLS } from "./champion-open/scenes.tsx";
 import { setScoresheetsScene } from "./scoresheets/EndScoresheets.tsx";
 import { holdPops } from "./scoresheets/DuelEtchings.tsx";
@@ -150,19 +152,26 @@ function finisherAsked(step: "win" | "loss") {
   };
 }
 
-type DuelStep = "vote" | "countdown" | "win" | "loss" | "etch" | "etchLive" | "reconnect";
+type DuelStep = "vote" | "countdown" | "win" | "loss" | "etch" | "etchFull" | "etchLive" | "reconnect";
 
 /**
  * Scoresheets in a 1 v 1 (part 3): the game as the scene opens (3 plies), then 4 more a moment later: Black's pawn takes on d4 (their Moon
- * ride's Pawns taken, 2,086 → 2,087) and White's bishop takes the rook on a8 (your crown's Rooks taken, 1,235 → 1,236), so both strips pop.
+ * ride's Pawns taken, 1,999 → 2,000, a round number) and White's bishop takes the rook on a8 (your crown's Rooks taken, 1,235 → 1,236), so both
+ * strips pop. `etchFull`: Black wears an etched item in every slot, each as full as it can be (the tap view at its tallest).
  */
 const ETCH_GAME = ["d2d4", "e7e5", "g2g3", "e5d4", "f1g2", "b7b6", "g2a8"];
 const ETCH_SAN = ["d4", "e5", "g3", "exd4", "Bg2", "b6", "Bxa8"];
 const ETCH_LOOK: Record<"w" | "b", ItemLook> = { w: { head: { def: "fire-ice-crown", color: "pearl", blemish: 8, seed: 11 } }, b: { ride: { def: "moon-ride", color: "galaxy", blemish: 12, seed: 4 } } };
+/** The etched items worn in every slot (`etchFull`). */
+const ETCH_FULL_ITEMS: Partial<Record<WornSlot, string>> = { head: "fire-ice-crown", face: "smiley-face", skin: "suit-and-tie", weapon: "tommy-gun", ride: "moon-ride", outfit: "banana-suit" };
 const ETCHED: Record<"w" | "b", WornEtching[]> = {
   w: [{ slot: "head", etching: "rooks", tier: "silver", count: 1235, moves: 0, checks: 0 }],
-  b: [{ slot: "ride", etching: "pawns", tier: "silver", count: 2086, moves: 0, checks: 0 }],
+  b: [{ slot: "ride", etching: "pawns", tier: "silver", count: 1999, moves: 0, checks: 0 }],
 };
+const FULL_LOOK: ItemLook = Object.fromEntries((Object.entries(ETCH_FULL_ITEMS) as [WornSlot, string][]).map(([slot, def], i) => [slot, { def, color: "pearl", blemish: 8, seed: 11 + i }]));
+const worn = (slot: WornSlot, etching: string, count: number, moves = 0, checks = 0): WornEtching => ({ slot, etching, tier: etchingDef(etching)!.tier, count, moves, checks });
+const FULL_CRATE = (Object.keys(ETCH_FULL_ITEMS) as WornSlot[]).map((slot, i) => worn(slot, ["pawns", "bishops-by-knight", "rooks", "knights-by-bishop", "pieces", "by-rook"][i]!, 1235 * (i + 1)));
+const FULL_FORGED = (Object.keys(ETCH_FULL_ITEMS) as WornSlot[]).flatMap((slot, i) => (i % 3 === 2 ? [worn(slot, i === 2 ? "queens-guard" : "bishops-mitre", 10_318, 104_102, 10_655)] : [worn(slot, "knights-by-knight", 412), worn(slot, "bishops-by-bishop", 90_057)]));
 
 /**
  * A 1 v 1 that stands still at one moment: the vote's result, the countdown (at 4), or its end, a win or a loss. `reconnect` (F04, Dec 17):
@@ -171,9 +180,10 @@ const ETCHED: Record<"w" | "b", WornEtching[]> = {
 function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
   const before = move ? rankView({ games: 40, ladder: move.from, place: move.fromPlace }) : goldRank();
   const after = move ? rankView({ games: 40, ladder: move.from + move.points, place: move.place }) : goldRank(step === "win" ? 18 : -16);
-  const etch = step === "etch" || step === "etchLive";
+  const full = step === "etchFull";
+  const etch = step === "etch" || step === "etchLive" || full;
   const you: DuelSide = { uid: account().profile?.user.id ?? null, name: youName(), look: etch ? ETCH_LOOK.w : youLook(), rank: before, ...(etch ? { etchings: ETCHED.w } : {}) };
-  const them: DuelSide = { uid: null, name: "Knightowl", look: etch ? ETCH_LOOK.b : null, rank: goldRank(31), ...(etch ? { etchings: ETCHED.b } : {}) };
+  const them: DuelSide = { uid: null, name: "Knightowl", look: full ? FULL_LOOK : etch ? ETCH_LOOK.b : null, rank: goldRank(31), ...(full ? { etchings: FULL_CRATE, forged: FULL_FORGED } : etch ? { etchings: ETCHED.b } : {}) };
   const ends = step === "win" || step === "loss";
   const fin = ends && !move ? finisherAsked(step) : null;
   if (fin) (step === "win" ? you : them).champion = fin.champion;
@@ -256,7 +266,7 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
 
 function DuelScene({ step, move, tap }: { step: DuelStep; move?: RankMove; tap?: boolean }) {
   const [session] = useState(() => {
-    if (step === "etch") holdPops();
+    if (step === "etch" || step === "etchFull") holdPops();
     return sceneDuel(step, move);
   });
   // (Their pawn tapped, once the board is up: their scoresheet's card.)
@@ -710,6 +720,7 @@ export const VIEWS: Record<string, () => VNode> = {
   // Scoresheets in a 1 v 1 (part 3): both strips' pops held, and their pawn's card.
   duelEtchPop: () => <DuelScene step="etch" />,
   duelEtchTap: () => <DuelScene step="etch" tap />,
+  duelEtchTapFull: () => <DuelScene step="etchFull" tap />,
   duelEtchPopLive: () => <DuelScene step="etchLive" />,
   duelWin: () => <DuelScene step="win" />,
   duelLoss: () => <DuelScene step="loss" />,
@@ -879,6 +890,7 @@ export const VIEWS: Record<string, () => VNode> = {
     </FrontFrame>
   ),
   scoresheetEnd: () => (setScoresheetsScene({ moved: END_MOVED, open: false }), <DuelScene step="win" />),
+  scoresheetEndRound: () => (setScoresheetsScene({ moved: END_ROUND, open: false }), <DuelScene step="win" />),
   scoresheetEndOpen: () => (setScoresheetsScene({ moved: END_MOVED, open: true }), <DuelScene step="win" />),
   // (The Item Forger quest, Dec 17, part 4: the quests card, its finish pop-up over home, the Forge Crate's reveal.)
   quests: () => (

@@ -75,7 +75,7 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-/* (The name with "In game" under it, in the row's 22 px. A name still too long at 11 px takes two rows of 11: Fit.tsx `useFitLines`.) */
+/* (A name still too long at 11 px takes two rows of 11: Fit.tsx `useFitLines`.) */
 .ss-row-words {
   display: grid;
   justify-items: start;
@@ -84,18 +84,10 @@
 :not(.reveal-etch) > .ss-row > .ss-row-words > .ss-row-name {
   width: 100%;
 }
-:not(.reveal-etch) > .ss-row > .ss-row-words > .ss-row-name:not(:only-child) {
-  font-size: 12px;
-  line-height: 12px;
-}
 :not(.reveal-etch) > .ss-row > .ss-row-words > .ss-row-name.fit-two {
   line-height: 11px;
   white-space: normal;
   text-wrap: balance;
-}
-:not(.reveal-etch) > .ss-row > .ss-row-words > .ss-own {
-  padding-block: 0;
-  line-height: 10px;
 }
 .ss-row-count {
   font: 800 13px/1 ui-monospace, "SFMono-Regular", Menlo, monospace;
@@ -104,16 +96,6 @@
 .ss-row-count > span {
   display: inline-block;
   text-align: right;
-}
-.ss-own {
-  padding: 2px 5px;
-  border-radius: 999px;
-  background: #3a2405;
-  color: #fde68a;
-  font-size: 10px;
-  font-weight: 800;
-  text-align: center;
-  white-space: nowrap;
 }
 .ss-plus {
   margin-left: 4px;
@@ -211,9 +193,15 @@
 
 /* ---- The end page's line (the quest box's foot) and its popup. ---- */
 /* (The box is cream in light and dark alike: the quests' own dark brown, Dec 23.) */
+/* (Always one line: a long one gets smaller words, DuelEtchings' fit.) */
 .ss-end-line {
-  display: block;
-  min-height: 32px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  max-width: 100%;
+  height: 32px;
   margin: 6px auto 0;
   padding: 6px 10px;
   border: 0;
@@ -225,6 +213,11 @@
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
+}
+.ss-end-words {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
 }
 .ss-pop {
   display: grid;
@@ -304,9 +297,9 @@
   font-size: 12px;
   font-weight: 800;
 }
-/* (Here the row is as wide as its words, so "In game" stays beside the name.) */
+/* (Here the row is as wide as its words.) */
 .reveal-etch .ss-row {
-  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
 }
 .reveal-etch .ss-row-words {
   display: contents;
@@ -379,11 +372,29 @@
   gap: 3px;
   padding: 2px 5px 2px 4px;
 }
+/* A round number passed: the same tag, in gold with a light passing over it once. */
+.ss-ping.ss-round {
+  overflow: hidden;
+  background: linear-gradient(180deg, #fff3b8, #fcc419);
+}
+.ss-ping.ss-round::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 35%, rgba(255, 255, 255, 0.85) 50%, transparent 65%);
+  translate: -100% 0;
+  animation: ss-shine 900ms ease-in-out 250ms forwards;
+}
+@keyframes ss-shine {
+  to {
+    translate: 100% 0;
+  }
+}
 /* (A scene holds it, shown.) */
 .ss-ping.ss-held {
   animation: none;
 }
-/* A player's pawn, when they wear a crate etching: a button that opens their card (the same figure, in the same box; its tap area a little
+/* A player's pawn, when they wear an etching: a button that opens their card (the same figure, in the same box; its tap area a little
    bigger than the figure). */
 .dv-strip-pawn.ss-pawn-btn {
   position: relative;
@@ -443,7 +454,53 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* (Every etching here is the one shown in games: no "In game" chip.) */
-.ss-tap .ss-own {
-  display: none;
+/* (Many etchings: every full item still fits a 360 x 640 phone, with no scroll.) */
+.ss-tap-full {
+  gap: 5px;
+  padding: 6px 8px;
+}
+.ss-tap-full .ss-tap-item {
+  grid-template-columns: 38px minmax(0, 1fr);
+}
+.ss-tap-full .ss-tap-art {
+  width: 38px;
+  height: 38px;
+}
+.ss-tap-full .ss-tap-text {
+  gap: 0;
+  font-size: 12px;
+  line-height: 15px;
+}
+.ss-tap-full .ss-row {
+  min-height: 17px;
+  font-size: 12px;
+  row-gap: 0;
+}
+.ss-tap-full .ss-row-count {
+  font-size: 12px;
+}
+.ss-tap-full .ss-mark {
+  height: 16px;
+  font-size: 11px;
+}
+
+/* ---- A profile's worn tile with etchings (Dec 30): the Locker's mark on its picture; the tile is a button of the same look. ---- */
+button.pp-tile {
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pp-tile-art {
+  position: relative;
+}
+.pp-tile .ss-corner {
+  bottom: 0;
+  left: 0;
+  scale: 0.7;
+  transform-origin: 0 100%;
+}
+.pp-wide .pp-tile .ss-corner {
+  scale: 1;
 }

@@ -537,13 +537,13 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arr
   const first = snap.firstMoveBy !== null && !over ? Math.max(0, Math.ceil((snap.firstMoveBy - now) / 1000)) : null;
   const mine = you === "w" ? Math.ceil(snap.moves.length / 2) : Math.floor(snap.moves.length / 2);
   const declined = useDeclined(snap.drawOffer === you, over, mine);
-  // Scoresheets (part 3, Dec 17): each player's crate etchings pop by their clock as a move adds to them (both players see them; Focus mode
-  // turns them off), and a tap on a player's pawn shows them. Only where the server sent any: a 1 v 1 against a person that counts.
-  const etch = useDuelEtchings({ w: snap.players.w.etchings, b: snap.players.b.etchings }, snap.moves, snap.phase === "play" && !over);
+  // Etchings (Dec 17, Dec 30): each player's pop by their clock once a game, as a move first adds to them (both players see them; Focus mode
+  // turns them off), and a tap on a player's pawn shows them all. Only where the server sent any: a 1 v 1 against a person that counts.
+  const etch = useDuelEtchings(snap.players, snap.moves, snap.phase === "play" && !over);
   const [tap, setTap] = useState<{ c: Color; from: DOMRect } | null>(null);
   const stripEtch = (c: Color): StripEtch => {
     const pop = etch.pop[c];
-    return { pop: pop && <EtchPopTag key={pop.key} pop={pop} onDone={() => etch.done(c, pop.key)} />, ...(etch.has(c) ? { onPawn: (from: DOMRect) => setTap({ c, from }) } : {}) };
+    return { pop: pop && <EtchPopTag key={pop.key} pop={pop} mine={c === you} onDone={() => etch.done(c, pop.key)} />, ...(etch.has(c) ? { onPawn: (from: DOMRect) => setTap({ c, from }) } : {}) };
   };
   const card = tap && <EtchTapCard name={snap.players[tap.c].name} look={snap.players[tap.c].look} list={etch.now(tap.c)} from={tap.from} onClose={() => setTap(null)} />;
   const exit = duelExit(session);

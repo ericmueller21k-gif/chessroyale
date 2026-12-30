@@ -61,10 +61,10 @@ export function TowerBests({ bests, class: cls = "" }: { bests: PublicProfile["t
  * One row per item: the item itself (as it looks on them), slot, color, purity and tier; under an item with etchings, its Scoresheet
  * (Dec 17: the item card's plate, `etchings` by slot as their profile has them).
  */
-export function WearingRows({ look, etchings }: { look: ItemLook; etchings?: PublicProfile["etchings"] }) {
+export function WearingRows({ look, etchings, only }: { look: ItemLook; etchings?: PublicProfile["etchings"]; /** This slot's item alone. */ only?: string }) {
   return (
     <>
-      {wornRows(look).map(({ slot, it, d }) => {
+      {wornRows(look).filter((w) => !only || w.slot === only).map(({ slot, it, d }) => {
         const tier = tierInfo(d.tier);
         return (
           <Fragment key={slot}>

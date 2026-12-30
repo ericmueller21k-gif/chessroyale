@@ -494,11 +494,47 @@ export interface CountFacts {
 }
 export const gameCounts = (f: CountFacts): boolean => f.serverRecorded && f.againstPeople && !f.privateLobby && !f.oneDevice && !f.banned;
 
+// ---------------- Round numbers ----------------
+
+/** The highest round number (TRACKERS.roundCounts, then every roundEvery) a count passed or reached going from `from` to `to`; null: none. */
+export function roundPassed(from: number, to: number): number | null {
+  const every = Math.floor(to / TRACKERS.roundEvery) * TRACKERS.roundEvery;
+  return [every, ...TRACKERS.roundCounts].filter((r) => r > from && r <= to).reduce<number | null>((best, r) => Math.max(best ?? 0, r), null);
+}
+
+/** One of an etching's counts as a line names it: which one (a Transcendent's), its total now, what the game added, a round number passed. */
+export interface BestCount<E> {
+  e: E;
+  of: keyof EtchCounts;
+  total: number;
+  plus: number;
+  round: number | null;
+}
+
+/**
+ * A game's best count, for the end page's line (Dec 30), from each etching it added to (`e`: its counts now; `plus`: what the game added):
+ * the highest round number passed, else the one that grew most, then the rarer tier, then the bigger total. A Transcendent is named by its
+ * captures, else its checks; its moves only when nothing else grew (they'd win every game).
+ */
+export function bestCount<E extends EtchCounts & { tier: EtchTier }>(added: readonly { e: E; plus: EtchCounts }[]): BestCount<E> | null {
+  const all = added.flatMap(({ e, plus }): BestCount<E>[] => {
+    const of = plus.count > 0 ? "count" : plus.checks > 0 ? "checks" : plus.moves > 0 ? "moves" : null;
+    return of ? [{ e, of, total: e[of], plus: plus[of], round: of === "moves" ? null : roundPassed(e[of] - plus[of], e[of]) }] : [];
+  });
+  const rank = (b: BestCount<E>) => [b.round ?? 0, b.of === "moves" ? 0 : 1, b.plus, ETCH_TIERS.indexOf(b.e.tier), b.total];
+  return all.reduce<BestCount<E> | null>((best, b) => {
+    if (!best) return b;
+    const [x, y] = [rank(b), rank(best)];
+    const i = x.findIndex((n, k) => n !== y[k]);
+    return i >= 0 && x[i]! > y[i]! ? b : best;
+  }, null);
+}
+
 // ---------------- In a 1 v 1: the pop and the tap view ----------------
 
 /**
- * A worn copy's crate etching as both players of a 1 v 1 see it (part 3, Dec 17): the slot its copy is worn in, which etching, its tier and
- * its counts when the game began (the server's totals; this game's moves are added on each device from the moves, and the server's write
+ * A worn copy's etching as both players of a 1 v 1 see it (Dec 17; the forged ones too since Dec 30): the slot its copy is worn in, which
+ * etching, its tier and its counts when the game began (the server's totals; this game's moves are added on each device from the moves, and the server's write
  * at the end stays the truth). Sent with the players' looks only where scoresheets are open to that player.
  */
 export interface WornEtching {
@@ -510,7 +546,7 @@ export interface WornEtching {
   checks: number;
 }
 
-/** A pop: a worn crate etching that a move just added to, with its total now (the count it shows) and what it says ("ROOKS TAKEN"). */
+/** A pop: a worn etching that a move just added to, with its total now (the count it shows) and what it says ("ROOKS TAKEN"). */
 export interface EtchPop {
   slot: WornSlot;
   etching: string;
@@ -518,6 +554,8 @@ export interface EtchPop {
   /** The words before the number, in capitals: the etching's name, and for a Transcendent which of its counts ("QUEEN'S GUARD CHECKS"). */
   words: string;
   total: number;
+  /** The move took its count past a round number (`roundPassed`): it shows a touch grander. */
+  round: boolean;
 }
 
 /** A worn etching's counts now: its counts when the game began plus what the player's moves so far (`sofar`) added. */
@@ -527,10 +565,11 @@ export function etchingNow(e: WornEtching, sofar: GameStats): EtchCounts {
 }
 
 /**
- * The pops one move makes for its player (`worn`: their crate etchings; `move`: the move, read; `after`: their stats with it added): one
- * for each etching it added to, in the order worn. A Transcendent pops for a capture or a check by its piece, never for a plain move (its
- * piece moves most turns, and a pop every turn would be noise); a capture that also gives check pops its captures. A win and a boss beaten
- * aren't moves: they count at the game's end, as ever.
+ * The pops one move makes for its player (`worn`: their etchings; `move`: the move, read; `after`: their stats with it added): one for each
+ * etching it added to that hasn't had its pops this game (TRACKERS.popsPerGame; Eric, Dec 30: once a game), or whose count it took past a
+ * round number. Those first, then in the order worn. A Transcendent pops for a capture or a check by its piece, never for a plain move (its
+ * piece moves most turns); a capture that also gives check pops its captures. A win and a boss beaten aren't moves: they count at the
+ * game's end.
  */
 export function etchPops(worn: readonly WornEtching[], move: EtchMove, after: GameStats): EtchPop[] {
   const one = gameStats([move]);
@@ -539,14 +578,17 @@ export function etchPops(worn: readonly WornEtching[], move: EtchMove, after: Ga
     const def = etchingDef(e.etching);
     if (!def) continue;
     const add = etchingCounts(e.etching, one);
+    const of = add.count > 0 ? "count" : add.checks > 0 ? "checks" : null;
+    if (!of) continue;
     const now = etchingNow(e, after);
+    const sofar = etchingCounts(e.etching, after);
+    const before = sofar.count - add.count + sofar.checks - add.checks;
+    const round = roundPassed(now[of] - add[of], now[of]) !== null;
+    if (before >= TRACKERS.popsPerGame && !round) continue;
     const name = def.name.toUpperCase();
-    if (def.stat.kind === "grand") {
-      if (add.count > 0) out.push({ slot: e.slot, etching: e.etching, tier: e.tier, words: `${name} CAPTURES`, total: now.count });
-      else if (add.checks > 0) out.push({ slot: e.slot, etching: e.etching, tier: e.tier, words: `${name} CHECKS`, total: now.checks });
-    } else if (add.count > 0) out.push({ slot: e.slot, etching: e.etching, tier: e.tier, words: name, total: now.count });
+    out.push({ slot: e.slot, etching: e.etching, tier: e.tier, words: def.stat.kind === "grand" ? `${name} ${of === "count" ? "CAPTURES" : "CHECKS"}` : name, total: now[of], round });
   }
-  return out;
+  return out.sort((a, b) => Number(b.round) - Number(a.round));
 }
 
 // ---------------- Lines ----------------

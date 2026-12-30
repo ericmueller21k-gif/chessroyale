@@ -1896,7 +1896,7 @@ function RevealDetails({ item, etching, again, quiet, forge = false, free = fals
       {etching && (
         <div class="reveal-etch" data-testid="reveal-etching">
           <span class="reveal-etch-head">{t("crates.cameWith", { tier: tierName(etching.tier) })}</span>
-          <EtchRow e={{ etching: etching.etching, tier: etching.tier, slot: 0, count: 0, moves: 0, checks: 0 }} />
+          <EtchRow e={{ etching: etching.etching, tier: etching.tier, count: 0, moves: 0, checks: 0 }} />
         </div>
       )}
       {/* (The Forge Crate's copy, Dec 17: where it's from and what it's for, in place of the item's own line.) */}
