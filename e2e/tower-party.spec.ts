@@ -360,6 +360,8 @@ test("a party of four on Babur's floor in a computer window under 1100 px: his b
   test.skip(test.info().project.name !== "desktop", "a computer window's layout");
   test.setTimeout(4 * 60_000);
   const eric = await player(browser, "Eric Tower");
+  // (The ninja by them, kept on this device: his words are checked at the end.)
+  await eric.page.addInitScript(() => localStorage.setItem("hunchess.test.champion", "ninja"));
   await admin(eric);
   const { page } = eric;
   // (His floor dealt in the local database: a floor's boss is random.)
@@ -400,6 +402,54 @@ test("a party of four on Babur's floor in a computer window under 1100 px: his b
     }).toPass({ timeout: 4_000 });
     await still(page, `babur-${width}`);
   }
+  // The champion's words cover no teammate nor their check (Dec 30: the ninja, shorter than the pawns by him, had his beside him, over two).
+  for (const [width, height] of [[1366, 768], [900, 700]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(500);
+    await page.evaluate((k) => (window as any).__kingSay("intro", k), `words-${width}`);
+    await wordsClear(page, `${width}`, 3);
+    await still(page, `ninja-words-${width}`);
+  }
+});
+
+/** The champion's words, up now, over no teammate nor their check, for a second. */
+async function wordsClear(page: Page, at: string, mates: number) {
+  await expect(page.locator(".gk-bubble:not(.leaving)").first()).toBeVisible({ timeout: 5000 });
+  for (let i = 0; i < 6; i++) {
+    const covered = await page.evaluate(() => {
+      const b = document.querySelector(".gk-bubble:not(.leaving)")?.getBoundingClientRect();
+      const by = [...document.querySelectorAll(".dk-mate-art, .dk-mate-state")].map((e) => e.getBoundingClientRect()).filter((m) => m.width > 0);
+      return { mates: by.length, over: b ? by.filter((m) => b.left < m.right && m.left < b.right && b.top < m.bottom && m.top < b.bottom).length : 0 };
+    });
+    expect(covered.mates).toBeGreaterThanOrEqual(mates);
+    expect(covered.over, `${at}: teammates under the ninja's words`).toBe(0);
+    await page.waitForTimeout(150);
+  }
+}
+
+test("a sideways tablet, a party of three: the ninja's longest words over no teammate (Dec 30: its letters are bigger there, and three rows are 1 px too tall between the chat and their checks) @phone-only", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const { page, start } = await atClerk(browser, "Ann Words", true, (p) => p.addInitScript(() => localStorage.setItem("hunchess.test.champion", "ninja")));
+  await start("Start together");
+  await expect.poll(() => phase(page), { timeout: 120_000 }).toBe("play");
+  const cdp = await page.context().newCDPSession(page);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 768, deviceScaleFactor: 1, mobile: true, screenWidth: 1024, screenHeight: 768 });
+  await expect(page.locator("html.tablet-across")).toBeAttached();
+  // (A line at this size first, as his opening one is in a battle: the long one starts mid-swing, and is placed by his head as he last stood.)
+  await page.evaluate(() => (window as any).__kingSay("intro", "words-first"));
+  await expect(page.locator(".gk-bubble").first()).toBeVisible({ timeout: 5000 });
+  await expect(page.locator(".gk-bubble")).toHaveCount(0, { timeout: 20_000 });
+  await page.evaluate(() => {
+    const real = Math.random;
+    for (let i = 0; i < 24; i++) {
+      Math.random = () => ((i % 12) + 0.5) / 12;
+      if (((window as any).__kingSay("fullMoon", `long-${i}`) ?? "").length > 50) break;
+    }
+    Math.random = real;
+  });
+  await wordsClear(page, "a sideways tablet", 2);
+  await still(page, "ninja-words-tablet-across");
 });
 
 test("friends in your solo climb (Eric, Dec 4): floor 3 with a friend stays solo; at floor 11 the heads-up, until said yes once; the climb then squad; the profile's line", { tag: "@phone-only" }, async ({ browser }) => {
