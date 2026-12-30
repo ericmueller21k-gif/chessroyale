@@ -378,9 +378,9 @@ describe("1 v 1's room: playing", () => {
     // (How long each move took, for Focus mode's move list: with the move, and all of them with the game.)
     const times = r.record.game!.times;
     expect(times).toHaveLength(2);
-    expect(r.last("w", "move").took).toBe(times[1]);
+    expect(r.last("w", "move")!.took).toBe(times[1]);
     r.come("b");
-    expect(r.last("b", "welcome").game.times).toEqual(times);
+    expect(r.last("b", "welcome")!.game.times).toEqual(times);
     // The same move sent again (a reconnect): nothing.
     const before = r.inbox.w.length;
     r.send("b", { t: "move", uci: "e7e5", ply: 1 });
