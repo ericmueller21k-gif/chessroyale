@@ -619,9 +619,14 @@ export class NetDuel implements DuelSession {
     if (!p) return;
     const away = this.awayPly === p.ply ? this.awayN : 0;
     this.send({ t: "move", uci: p.uci, ply: p.ply, ...(away ? { away } : {}) });
-    // (Its answer waited for: none within answerMs, while its clock runs, and the link is made again, which says it again; each time
-    // a living line gets it no answer, the next wait is twice as long.)
-    this.link.ask(() => this.pendingMove === p && this.due(p) && ++p.misses > 0, p.misses);
+    // (Its answer waited for, your clock running. None the first time, on a living line: said again on this same socket, whose second copy the
+    // server ignores. None again: the link is made again, which says it again.)
+    this.link.ask(() => {
+      if (this.pendingMove !== p || !this.due(p)) return false;
+      if (++p.misses > 1) return true;
+      this.sendMove();
+      return false;
+    }, p.misses);
   }
 
   resign() {

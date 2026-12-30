@@ -159,14 +159,19 @@ export class MatchLink {
    * With something that matters just sent, and a clock running on it (a 1 v 1's): a ping of its own goes too. After DUEL_LINK.answerMs, or
    * twice the last ping's trip on a slower line (deadAfterMs at most), the socket is dropped and made again if that ping has no answer, or if `still` says the
    * server hasn't acted on what was sent (the ping can't tell: the runtime answers it by itself). The welcome says it again. `misses`: how many
-   * reconnects got the same thing no answer: `still` waits twice as long for each, DUEL_LINK.askMaxMs at most, while a dead line is dropped as fast as ever.
+   * times the same thing got no answer: `still` waits twice as long for each, DUEL_LINK.askMaxMs at most, while a dead line is dropped as fast as ever.
    */
   ask(still?: () => boolean, misses = 0) {
     const ws = this.ws;
     if (!this.linked || !this.open) return;
     const ping = this.ping();
     const wait = Math.min(DUEL_LINK.deadAfterMs, Math.max(DUEL_LINK.answerMs, 2 * this.trip));
-    const check = (none: () => boolean, ms: number) => setTimeout(() => !this.closed && this.ws === ws && this.linked && none() && this.silent(), ms);
+    const check = (none: () => boolean, ms: number) => {
+      const due = deviceNow() + ms;
+      const run = () => !this.closed && this.ws === ws && this.linked && none() && this.silent();
+      // (Long overdue: the device slept. What came meanwhile is heard first.)
+      setTimeout(() => (deviceNow() - due > DUEL_LINK.lateMs ? setTimeout(run, DUEL_LINK.lateMs) : run()), ms);
+    };
     check(() => this.waiting.includes(ping), wait);
     if (still) check(still, Math.min(DUEL_LINK.askMaxMs, wait * 2 ** misses));
   }

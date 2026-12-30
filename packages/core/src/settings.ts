@@ -5111,11 +5111,13 @@ export const SEARCH_PUZZLES = {
  * a 1 v 1's come after `quickTries` (about 30 s), your clock running (Dec 22: a server refusing everyone was asked 185 times in 5 minutes).
  * `answerMs` (Dec 30): what you press in a 1 v 1 (a move, a resignation, a draw's offer or answer) goes with a ping of its own, and one with
  * no answer for this long, or twice the last ping's trip on a slower line, drops the socket and reconnects: your clock is running.
- * A move a living line gets no answer to waits twice as long each time, at most `askMaxMs`.
+ * A move with its ping answered and no answer itself is first said again on the same socket, and the link made again only after twice as long
+ * more, then twice that each time, at most `askMaxMs` (a reconnect costs the server reads and a write, and the other player sees you go).
+ * A wait that ends `lateMs` late or more (a phone that slept) hears what came meanwhile first.
  * `askMs`: a search's ask (held CAPACITY.queue.holdMs by the server) with no answer is given up and asked again: well inside
  * RANKED_1V1.joinSeconds, as its opponent may be found and waiting. Each one in a row waits twice as long, at most `askMaxMs`.
  */
-export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000, quickTries: 20, pingEveryMs: 5_000, deadAfterMs: 10_000, answerMs: 3_000, askMs: 6_000, askMaxMs: 24_000 };
+export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000, quickTries: 20, pingEveryMs: 5_000, deadAfterMs: 10_000, answerMs: 3_000, lateMs: 500, askMs: 6_000, askMaxMs: 24_000 };
 /** The 50 v 50's and Squads' tries to connect again: DUEL_LINK's waits for the first `quickTries` (about 10 s), then up to `slowMs` apart.
  * `lateMs`: a party's first connection still not made says "Connecting…" from then on. */
 export const MATCH_LINK = { quickTries: 8, slowMs: 8_000, lateMs: 3_000 };
