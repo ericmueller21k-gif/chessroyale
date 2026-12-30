@@ -18,9 +18,9 @@ Squads played hard with parties of 2, 3 and 4 and two parties in one lobby (Eric
 - `e2e/squads-three-boards.spec.ts`, "long names": the final's card has 8 whole names → also covers no clock and no tiny board.
 - No other check changed or removed. None guards a rule in `docs/rules/eric.md`.
 
-**New checks**, each failing on main and passing here: `squads-queue.test.ts` (who PLAY took seats for; a member who leaves and rejoins in line; the account a member carries), `squads-v2.test.ts` and `squads-view.test.ts` (small token differences), `friends.spec.ts` ("a Squads party"), `squads-view.test.ts` (the waiting room's order), `squads-play.spec.ts` ("a party of four's comings and goings"), `squads-three-boards.spec.ts` (the tips on a sideways tablet).
+**New checks**, each failing on main and passing here: `squads-queue.test.ts` (who PLAY took seats for; a member who rejoins in line has no seat until the next PLAY; the account a member carries), `squads-v2.test.ts` and `squads-view.test.ts` (small token differences), `friends.spec.ts` ("a Squads party"), `squads-view.test.ts` (the waiting room's order), `squads-play.spec.ts` ("a party of four's comings and goings"), `squads-three-boards.spec.ts` (the tips on a sideways tablet).
 
-**Stored state:** the party's record gains `placedFor`, the members its last PLAY took seats for, and `queue.members` and `queue.left` while it's in line (`left`: a counted member who left, by account, so their seat is theirs if they rejoin). A record from before the deploy has neither: its lobby is everyone's, as it is today, until its next PLAY. Nothing to migrate. Commit 412cbad6e, and the last one for `left`.
+**Stored state:** the party's record gains `placedFor`, the members its last PLAY took seats for, and `queue.members` while it's in line (a member who leaves and rejoins then is checked like anyone joining: no seat until the next PLAY). A record from before the deploy has neither: its lobby is everyone's, as it is today, until its next PLAY. Nothing to migrate. Commit 412cbad6e, and the last one for `left`.
 
 **Protocol:** a Squads party's members now carry `uid` (their account's id), an optional field 50 v 50, boss and tower parties already send.
 
@@ -28,7 +28,7 @@ Squads played hard with parties of 2, 3 and 4 and two parties in one lobby (Eric
 
 **Tests:** typecheck, all of `packages/app/test` and `packages/server/test`, and the new e2e checks pass. The full account: `notes/party-test-squads.md` on `claude/director-notes`.
 
-**Lane:** targeted, plus a review of the stored party state (done on 90e8bb036; the rejoin seat came after it). Stills: branch `stills/party-squads`.
+**Lane:** targeted, plus a review of the stored party state (done on 90e8bb036; what came after it only adds the members' `uid` and tests). Stills: branch `stills/party-squads`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
