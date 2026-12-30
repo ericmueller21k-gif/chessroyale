@@ -49,7 +49,8 @@ Lanes: `hub` (joining and filling a lobby, the queue screen), `ranked` (the matc
 - **Lobbies.** One Durable Object per lobby, under a 5-character code with no look-alikes (`codes.ts`; a code is never
   reused while its lobby exists). "Play with friends" makes a private lobby (invite link `/lobby/CODE`); a private raid
   stays people-only. Seats survive reloads (a seat token on the device). One seat per account (a guest's too): a second
-  tab or device takes over that seat, as a reconnect does; a token from another account is refused. The host (a connected computer before a
+  tab or device takes over that seat, as a reconnect does; a token from another account is refused. A
+  private lobby's maker who drops has the host's place, Start with it, back when they return before the match (Dec 30). The host (a connected computer before a
   phone) or the many judges score each round (see [engine.md](engine.md)).
 - **Stepping out of a lobby** (Nov 10, [2026-11-10-search-on-home.md](../decisions/2026-11-10-search-on-home.md)): 50 v 50's and Squads'
   queue lobbies have Exit and "Keep me in the queue" (checked unless unchecked on the device) where Cancel was. Checked, you browse
