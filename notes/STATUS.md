@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 ~02:30Z. 1 v 1 played by hand: report `notes/explore-1v1-play.md`** (10 findings, nothing broke a game). Fixes: brief `1v1-feel-fixes.md`, branch `claude/1v1-feel`. For Eric with pictures later: promotion picker by the pawn + always queen, the check glow, looking back mid-game.
+  Questions for him later, one at a time: claim the win when the other is gone ~60 s in long games (today you wait out their clock). Giving clock time back for lag: stays as decided Oct 16 unless he asks.
+
 - **Dec 30 ~02:25Z. Focus mode's early look SENT to Eric** (stills/focus-mode). Asked: should the computer's side menu go too during a focus game (board centered)? The helper keeps it until I answer, made easy to remove.
 
 - **Dec 30 ~02:20Z. Bramble's rides: mock-ups SENT to Eric** (stills/bramble-rides 46919088, code 98bfe491; helper session_01JuCWRsMrJqzJTjYWeCS68x waits for my word). Waiting on him: the look, a Honey Wand sound (A stretch, B jar, C drip), a unicycle sound (A bell, B organ), the odds:
