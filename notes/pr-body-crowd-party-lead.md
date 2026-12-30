@@ -3,7 +3,7 @@ Title: A 50 v 50 party no longer waits on a leader who has left the match
 **What changed for players**
 - In a 50 v 50 party, a friend who came back from the match before the others waited on the leader for as long as the match ran, even if
   the leader had closed the tab. Now the lead passes on 60 seconds after the match itself lets the leader go: they resigned, were taken
-  out for missed moves, or have been away 2 minutes.
+  out for missed moves, or have been away 2 minutes (cut or not).
 - A leader still in the match, or cut and watching it, keeps the lead as before, and still has 60 seconds after the end.
 
 **How**
@@ -22,7 +22,7 @@ Title: A 50 v 50 party no longer waits on a leader who has left the match
 | In the match, both friends back | 180 s (the match closes at 120 s) |
 
 **Checks**
-- New: `lobby-life.test.ts` (who counts as out of the match), `crowd-party-do.test.ts` (the lead passes on with the match still on; it
+- New: `lobby-life.test.ts` (who counts as out of the match, a leader really cut included), `crowd-party-do.test.ts` (the lead passes on with the match still on; it
   fails without the fix).
 - Changed checks: none. The fake lobby in `crowd-party-do.test.ts` can now say its leader is out.
 - Run here: typecheck; every server test (4,070).
