@@ -54,7 +54,8 @@
     top: var(--banner-h);
     height: var(--app-h);
     flex-direction: column;
-    gap: 22px;
+    /* (22 px on the front door: 16 here, so Settings is whole in a window 650 px high, the least that opens as it is: FIT_WINDOWS.) */
+    gap: 16px;
     padding: 24px 14px;
     border-right: 1px solid var(--fd-line);
     background: var(--fd-bg);
