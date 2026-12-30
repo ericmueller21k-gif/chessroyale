@@ -49,7 +49,7 @@
   "trades.getsHead": "{name} BEKOMMT",
   "trades.inLockers": "Die Items sind jetzt in euren Inventaren.",
   "trades.finalTitle": "Jeder Tausch ist endgültig.",
-  "trades.final": "Bestätigt ihr beide, wechseln die Items den Besitzer. Wir können das nicht rückgängig machen. Was ihr außerhalb von HunChess abmacht, ist eure Sache.",
+  "trades.final": "Bestätigt ihr beide, wechseln die Items den Besitzer. Wir können das nicht rückgängig machen. Absprachen außerhalb des Spiels sind eure Sache.",
   "trades.acceptGift": "Geschenk annehmen",
   "trades.sendGift": "Geschenk senden",
   "trades.confirm": "Tausch bestätigen",
