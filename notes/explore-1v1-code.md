@@ -43,7 +43,7 @@ game ends (1), and coming back into a game waiting for the database while your c
 - **Size:** about an hour. The 50 v 50 and Squads also convert as messages arrive (I didn't test them).
 
 ### 5. A move the server never answers is never sent again while the connection looks fine
-- **What happens:** your move stays drawn as waiting ("Sending…") and your clock runs out.
+- **What happens:** your move stays drawn as waiting ("Sending your move…") and your clock runs out.
 - **Seen** in a test: one send in 30 s, still waiting. **I found no ordinary way to lose a move like this,** so it's unlikely. It would take an error on the server or the message limit.
 - **Why it's here:** November's unexplained flake had the same look: a first move sent, never heard by the other side, no cause found in about 330 runs (`docs/decisions/2026-11-20-duel-flake-diagnostics.md`). I can't show that they're the same.
 - **What I'd do:** send it again after 3 s unanswered. The move carries its number, so the server never plays it twice.
