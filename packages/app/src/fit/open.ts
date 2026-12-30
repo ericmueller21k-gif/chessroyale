@@ -139,6 +139,7 @@ function joinPage(): void {
   history.back = () => page.history.back();
   history.forward = () => page.history.forward();
   history.go = (n?: number) => page.history.go(n);
+  if ("navigation" in page) Object.defineProperty(window, "navigation", { configurable: true, value: page.navigation });
   // (A browser may say the frame went back too, for the address that followed: the game hears of each step once, from the page.)
   addEventListener("popstate", (e) => e.isTrusted && e.stopImmediatePropagation(), true);
   const popped = () => {

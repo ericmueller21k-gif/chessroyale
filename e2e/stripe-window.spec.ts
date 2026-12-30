@@ -1,13 +1,16 @@
 import { expect, type Page } from "@playwright/test";
 import { BUY_LINES } from "@chessroyale/core";
 import { named, pickMode, test } from "./helpers.ts";
-import { openCard, till } from "./stripe-form.ts";
+import { bankCheck, openCard, till } from "./stripe-form.ts";
 
 /**
  * Stripe's payment form in a window over the game (Eric, Dec 30: "Ideally, it doesn't close out of their game"; stripe-form.ts, Coins.tsx
  * StripeCheckout): the game never leaves its page, and the coins are the server's word. Stripe is stood in (stripe-form.ts here).
  */
 const look = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+/** The browser's Back, on a page that must stay: left or loaded again, its mark is gone (`stays`). */
+const back = (page: Page) => page.evaluate(() => ((window as unknown as { mark?: number }).mark = 1, history.back()));
+const stays = async (page: Page) => expect(await page.evaluate(() => (window as unknown as { mark?: number }).mark)).toBe(1);
 /** Every time the page itself goes somewhere, from now on. */
 const leaves = (page: Page) => {
   const went: string[] = [];
@@ -79,9 +82,10 @@ test("Pay turns the card into a window with Stripe's form, its script asked for 
   expect(at.checkouts.map((c) => c.after)).toEqual([undefined, undefined]);
   await x.click();
   await expect(box).toHaveCount(0);
-  await page.goBack();
+  await back(page);
   await expect(page.getByTestId("coins-layer")).toHaveCount(0);
   await expect(page.locator(".shop-cards")).toBeVisible();
+  await stays(page);
   expect(new URL(page.url()).pathname).toBe("/shop");
 });
 
@@ -94,7 +98,7 @@ test("closed without paying: the ✕, Escape and one Back each close only the wi
     await card.pay.click();
     await expect(form.locator("#pay")).toBeVisible();
   };
-  const back = async () => {
+  const closed = async () => {
     await expect(box).toHaveCount(0);
     await expect(page.getByTestId("coins-layer")).toBeVisible();
     await expect(lead).toHaveText("");
@@ -104,13 +108,14 @@ test("closed without paying: the ✕, Escape and one Back each close only the wi
   await page.mouse.click(2, 2);
   await expect(box).toBeVisible();
   await x.click();
-  await back();
+  await closed();
   await opened();
   await page.keyboard.press("Escape");
-  await back();
+  await closed();
   await opened();
-  await page.goBack();
-  await back();
+  await back(page);
+  await closed();
+  await stays(page);
   // Each names the one before it, so the server can say whether that one was paid; the server closes it (stripe.test.ts).
   expect(at.checkouts.map((c) => c.after)).toEqual([undefined, "cs_test_window1", "cs_test_window2"]);
   await expect.poll(() => at.asked.at(-1)).toBe("cs_test_window3");
@@ -217,6 +222,73 @@ test("reloaded in the middle, offline as it's paid, the account switched, and tw
   await expect(first.lead).toHaveText("");
 });
 
+test("a bank's check in Stripe's frame leaves its steps in the history: closed by the ✕, Escape, Back or paying, one Back then leaves the pop-up, with no Back that does nothing and none too far", async ({ page }) => {
+  const at = await till(page.context());
+  await named(page, "Pat");
+  await page.goto("/shop");
+  let n = 0;
+  for (const by of ["x", "escape", "back", "back, then x", "paid"]) {
+    for (const sends of [0, 1, 2]) {
+      if (by === "back, then x" && !sends) continue;
+      const { pay, form, box, x, reveal } = await openCard(page, true);
+      await pay.click();
+      await expect(form.locator("#pay")).toBeVisible();
+      n++;
+      await bankCheck(page, sends);
+      if (by === "x") await x.click();
+      else if (by === "escape") await x.press("Escape");
+      else if (by === "paid") {
+        at.paid.add(`cs_test_window${n}`);
+        await form.locator("#pay").click();
+        await reveal.getByRole("button", { name: "OK" }).click();
+      } else {
+        // (The browser goes back through the frame's own pages first.)
+        const inFrame = by === "back" ? sends : 1;
+        for (let i = sends - 1; i >= sends - inFrame; i--) {
+          await back(page);
+          await expect.poll(() => new URL(page.frame({ name: "stripe-form" })!.url()).search).toBe(i ? `?bank=${i}` : "");
+          await expect(box).toBeVisible();
+        }
+        await (by === "back" ? back(page) : x.click());
+      }
+      await expect(box, `${by}, ${sends}`).toHaveCount(0);
+      await expect(page.getByTestId("coins-layer")).toBeVisible();
+      await back(page);
+      await expect(page.getByTestId("coins-layer"), `${by}, ${sends}: one Back`).toHaveCount(0);
+      await expect(page.locator(".shop-cards")).toBeVisible();
+      await stays(page);
+    }
+  }
+});
+
+test("an earlier payment's late answer never takes the open form away: it's told once the window is closed", async ({ page }) => {
+  const at = await till(page.context());
+  await named(page, "Pat");
+  const { pay, msg, form, x, box, lead, reveal } = await openCard(page);
+  await pay.click();
+  await expect(form.locator("#pay")).toBeVisible();
+  // Paid as it's closed, with our server out of reach; Pay says so, and the next one opens a form.
+  at.offline = true;
+  at.paid.add("cs_test_window1");
+  await x.click();
+  await openCard(page, true);
+  await pay.click();
+  await expect(msg).toHaveText(BUY_LINES.wentThrough);
+  await pay.click();
+  await expect(form.locator("#pay")).toBeVisible();
+  at.offline = false;
+  const heard = page.waitForResponse("**/api/buy/paid");
+  await look(page);
+  await (await heard).finished();
+  await expect(lead).not.toHaveText("200 coins added.");
+  await expect(form.locator("#pay")).toBeVisible();
+  await expect(reveal).toHaveCount(0);
+  await x.click();
+  await expect(box).toHaveCount(0);
+  await expect(reveal).toHaveAttribute("data-total", "200");
+  await expect(lead).toHaveText("200 coins added.");
+});
+
 test("a search goes on untouched under the window, from Pay to the coins", async ({ page }) => {
   const at = await till(page.context());
   await named(page, "Ann Pays");
@@ -237,6 +309,32 @@ test("a search goes on untouched under the window, from Pay to the coins", async
   await reveal.getByRole("button", { name: "OK" }).click();
   await expect(bar).toContainText("Searching");
   expect(went).toEqual([]);
+});
+
+test("an opponent found as the payment is sent takes the screen, the window with it: the server is still asked, and the count read again with the coins", async ({ page, browser }) => {
+  const at = await till(page.context());
+  await named(page, "Ann Found");
+  const pool = `/1v1?nolanding&pool=w${test.info().project.name.slice(0, 1)}${Math.random().toString(36).slice(2, 9)}`;
+  await page.goto(pool);
+  await page.locator(".dv-search").getByRole("button", { name: /^Back/ }).click();
+  await page.locator(test.info().project.name === "desktop" ? ".fd-side" : ".fd-top").getByRole("button", { name: "Shop & crates" }).click();
+  await expect(page.locator(".dq-bar")).toContainText("Searching");
+  const { pay, form, box } = await openCard(page, true);
+  await pay.click();
+  await expect(form.locator("#pay")).toBeVisible();
+  // (Sent to the bank and paid there; Stripe's own word never comes.)
+  await bankCheck(page, 1);
+  at.paid.add("cs_test_window1");
+  const told = page.waitForResponse("**/api/buy/paid");
+  const other = await (await browser.newContext({ ...test.info().project.use })).newPage();
+  await named(other, "Bo Found");
+  await other.goto(pool);
+  await expect(page.getByTestId("coins-layer")).toHaveCount(0, { timeout: 30_000 });
+  await expect(box).toHaveCount(0);
+  expect(await (await told).json()).toMatchObject({ status: "paid", coins: 200 });
+  await page.waitForResponse((r) => new URL(r.url()).pathname === "/api/me");
+  expect(at.asked).toEqual(["cs_test_window1"]);
+  await other.context().close();
 });
 
 test("in the fitted window (the game in a frame, fit.spec.ts) the form opens inside the frame, which may ask for a wallet's payment; paid, the coins show there", async ({ page }) => {
@@ -263,4 +361,24 @@ test("in the fitted window (the game in a frame, fit.spec.ts) the form opens ins
   await expect(g.getByTestId("coin-reveal")).toHaveAttribute("data-total", "200");
   await expect(g.locator(".stripe-window")).toHaveCount(0);
   await expect(page).toHaveURL(/\/shop$/);
+  // Again, closed by its ✕ after a bank's check, then by Back: each closes only the window, and one Back more only the pop-up.
+  await g.getByTestId("coin-reveal").getByRole("button", { name: "OK" }).click();
+  const open = async () => {
+    await g.locator(".coins-pack[data-pack='coins-200'] .coins-buy").click();
+    await g.locator(".coin-checkout").getByRole("button", { name: "Pay $1.99" }).click();
+    await expect(g.frameLocator("iframe[name='stripe-form']").locator("#pay")).toBeVisible();
+  };
+  await open();
+  await bankCheck(page, 2);
+  await g.locator(".stripe-window").getByRole("button", { name: "Close" }).click();
+  await expect(g.locator(".stripe-window")).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => (history.state as { pageLayer?: boolean }).pageLayer)).toBe(true);
+  await open();
+  await back(page);
+  await expect(g.locator(".stripe-window")).toHaveCount(0);
+  await expect(g.getByTestId("coins-layer")).toBeVisible();
+  await back(page);
+  await expect(g.getByTestId("coins-layer")).toHaveCount(0);
+  await expect(g.locator(".shop-cards")).toBeVisible();
+  await stays(page);
 });

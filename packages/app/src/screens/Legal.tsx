@@ -307,6 +307,10 @@ export function Privacy() {
       </p>
       <ul>
         <li>
+          <strong>__stripe_mid</strong> and <strong>__stripe_sid</strong> are Stripe's, set only when you open the checkout, to spot fraud. They last a
+          year and 30 minutes.
+        </li>
+        <li>
           <strong>hc_session</strong> keeps you signed in, for a year.
         </li>
         <li>
@@ -361,7 +365,8 @@ export function Privacy() {
         <li>
           <strong>Stripe</strong> takes payments for coins{PAYMENTS.live ? "" : ", once purchases open"}, in its own form over the game or on its own page. It gets your
           card details and what else you enter there, and tells us whether the payment went through, the tax and your card's country. Once you open
-          the checkout, Stripe also looks at your device, your browser and how you use the page, to stop fraud.
+          the checkout, Stripe also looks at your device, your browser and how you use the page, to stop fraud, and
+          may use hCaptcha, a service that tells people from bots.
         </li>
       </ul>
       <p>

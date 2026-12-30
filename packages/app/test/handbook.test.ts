@@ -404,7 +404,8 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     expect(t).toContain("we use it only to stop a new account made with either from buying coins after those chargebacks.");
     // (Dec 30: its form is in a window over the game, so its script runs on our page once a checkout opens.)
     expect(t).toMatch(/Stripe takes payments for coins(, once purchases open)?, in its own form over the game or on its own page\./);
-    expect(t).toContain("Once you open the checkout, Stripe also looks at your device, your browser and how you use the page, to stop fraud.");
+    expect(t).toContain("Once you open the checkout, Stripe also looks at your device, your browser and how you use the page, to stop fraud, and may use hCaptcha, a service that tells people from bots.");
+    expect(t).toContain("__stripe_mid and __stripe_sid are Stripe's, set only when you open the checkout, to spot fraud. They last a year and 30 minutes.");
     expect(t).toContain("none of it comes from other companies, except when you open the checkout for coins");
   });
 

@@ -46,6 +46,7 @@ import {
   statusWord,
   watchPaid,
   type BuyAnswer,
+  type PaidAnswer,
   type PurchaseLine,
   type PurchasesRead,
 } from "../payments.ts";
@@ -251,10 +252,12 @@ const LicenseLine = () => (
  * one, or, had that payment gone through, says so, and only the next press is a new Buy, with a new id. With Stripe's test key (admins only
  * while packs aren't on sale), it says so and gives the test card. A refusal shows its line; `reload` (the price changed) reads the packs again.
  */
-function StripeCheckout({ pack, test, stripeKey, onCancel, onReload, onDone }: {
+function StripeCheckout({ pack, test, stripeKey, up, onCancel, onReload, onDone }: {
   pack: BuyPack;
   test: boolean;
   stripeKey?: string;
+  /** Is the form's window open? */
+  up: { current: boolean };
   onCancel: () => void;
   onReload: (line: string) => void;
   onDone: (session: string, left: boolean) => void;
@@ -270,6 +273,7 @@ function StripeCheckout({ pack, test, stripeKey, onCancel, onReload, onDone }: {
   const done = (left: boolean) => {
     const session = paying.current;
     paying.current = null;
+    up.current = false;
     if (session) onDone(session, left);
   };
   useEffect(() => {
@@ -281,6 +285,7 @@ function StripeCheckout({ pack, test, stripeKey, onCancel, onReload, onDone }: {
     return () => {
       closed.current = true;
       removeEventListener("pageshow", back);
+      up.current = false;
       if (paying.current) watchPaid(paying.current, () => undefined);
     };
   }, []);
@@ -299,6 +304,7 @@ function StripeCheckout({ pack, test, stripeKey, onCancel, onReload, onDone }: {
         if (closed.current) return stripe?.destroy();
         if (stripe) {
           paying.current = session;
+          up.current = true;
           return setForm(stripe);
         }
         // (Asked again for Stripe's page: the server closes the session this one was for.)
@@ -345,7 +351,7 @@ function StripeCheckout({ pack, test, stripeKey, onCancel, onReload, onDone }: {
  */
 function StripeWindow({ form, onClose }: { form: StripeForm; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
-  useBackStep(onClose);
+  useBackStep(onClose, false, true);
   useLayoutEffect(() => {
     form.mount(box.current!);
     return () => form.destroy();
@@ -424,10 +430,15 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
   // After Stripe's form or page: the server credits this account's checkout from Stripe's word and says how it went; still being
   // confirmed, it's asked again until it's settled (payments.ts watchPaid; closed meanwhile, the count still gets the coins). `left`: the
   // form was closed before Stripe said it's done, so only a payment that went through anyway is told.
+  // (An earlier payment's answer that comes while Stripe's window is open for another waits, so a card half typed isn't lost: it's told once
+  // the window is closed. The other paid too: its own coins are told, and the count has both.)
+  const formUp = useRef(false);
+  const held = useRef<(() => void) | null>(null);
   const follow = (session: string, left = false) => {
     if (!left) setNote(t("coins.checking"));
-    return watchPaid(session, (r) => {
+    const tell = (r: PaidAnswer): void => {
       if (!live.current) return;
+      if (formUp.current) return void (held.current = () => tell(r));
       if (r.status !== "paid") return void (left || setNote(r.message));
       setNote(t("coins.added", { n: num(r.coins) }));
       // (The coin reveal, Dec 13: once a purchase (a reload of this address says the line alone), its piles split by the packs on
@@ -440,11 +451,16 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
       );
       if (!reveal) return void (r.first && setMoment({ kind: "first" }));
       void Promise.all([packs, loadCoin()]).then(([sold, img]) => {
-        if (!live.current) return;
-        markRevealShown(session);
-        setMoment({ kind: "reveal", ...revealSplit(r.coins, sold), img, first: r.first });
+        const show = (): void => {
+          if (!live.current) return;
+          if (formUp.current) return void (held.current = show);
+          markRevealShown(session);
+          setMoment({ kind: "reveal", ...revealSplit(r.coins, sold), img, first: r.first });
+        };
+        show();
       });
-    });
+    };
+    return watchPaid(session, tell);
   };
   // Back from Stripe's page (PR 8). Left without paying: says no money was taken.
   useEffect(() => {
@@ -566,8 +582,15 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
             pack={moment.pack}
             test={!!status.testMode}
             stripeKey={status.stripeKey}
+            up={formUp}
             onCancel={() => setMoment(null)}
-            onDone={(session, left) => (setMoment(null), void follow(session, left))}
+            onDone={(session, left) => {
+              setMoment(null);
+              follow(session, left);
+              const late = held.current;
+              held.current = null;
+              if (left) late?.();
+            }}
             onReload={(line) => {
               // (The price changed: the card closes, the packs show their new prices, and the line box says why.)
               setMoment(null);

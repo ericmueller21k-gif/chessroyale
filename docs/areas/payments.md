@@ -26,7 +26,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   a purchase by it with `findOrder`, a deleted account's kept sale too. The ledger `ref` is never shown, emailed or sent to Stripe (review
   M1). **The checkout is Stripe's form in a window over the game** (Dec 30; [2026-12-30-stripe-window.md](../decisions/2026-12-30-stripe-window.md);
   the app's `StripeCheckout`, `StripeWindow`, `stripe-form.ts`; `checkout.ts`, `stripe.ts`): the card loads Stripe's script, Pay posts **`POST /api/buy/checkout`** {pack, cents shown, request id, embedded}
-  and the window opens on the answer's secret; its ✕, Escape or one Back closes only it, and a payment that went through anyway still shows. It needs `STRIPE_PUBLISHABLE_KEY` of the secret key's
+  and the window opens on the answer's secret; its ✕, Escape or one Back closes only it (Escape does nothing while the cursor is in Stripe's form: the key goes to its frame), and a payment that went through anyway still shows. It needs `STRIPE_PUBLISHABLE_KEY` of the secret key's
   own kind (`publishableKey`; `GET /api/buy` `stripeKey`). Without it, or when the script or the form takes over `PAYMENTS.stripeWaitMs`, Pay goes to **Stripe's own page** as before (PR 8, Dec 13; [2026-12-13-stripe-test-mode.md](../decisions/2026-12-13-stripe-test-mode.md)). Under Pay: "Stripe takes the payment."
   After the form, or back at `/shop?paid=<session>`, the coin pop-up asks **`POST /api/buy/paid`** (credited from Stripe's word, never the
   address's: "N coins added."; `?paid=canceled`: no money taken; no answer, or not paid yet: it keeps asking as `PAYMENTS.paidAsk` says, `watchPaid`, Dec 23). Then **the coin reveal** (Dec 13,

@@ -65,9 +65,18 @@ export async function till(ctx: BrowserContext, stripeKey: string | undefined = 
     await r.fulfill({ json: at.paid.has(session) ? { status: "paid", coins: 200, first: false } : closed ? { status: "ended", message: BUY_LINES.paidEnded } : { status: "pending", message: BUY_LINES.paidPending } });
   });
   await ctx.route("https://js.stripe.com/v3/", (r) => (at.scripts++, at.script === "down" ? r.abort() : r.fulfill({ contentType: "text/javascript", body: script(at.script === "stuck") })));
-  await ctx.route("https://js.stripe.com/v3/stood-in.html", (r) => r.fulfill({ contentType: "text/html", body: FORM }));
+  await ctx.route("https://js.stripe.com/v3/stood-in.html*", (r) => r.fulfill({ contentType: "text/html", body: FORM }));
   await ctx.route("https://checkout.stripe.com/**", (r) => r.fulfill({ contentType: "text/html", body: "<title>Stripe</title><p>Stripe's page</p>" }));
   return at;
+}
+
+/** Stripe's frame sent to a page of the bank's and on (`times`): each is a step in the tab's history that stays after the frame is gone. */
+export async function bankCheck(page: Page, times: number) {
+  for (let i = 1; i <= times; i++) {
+    const at = `https://js.stripe.com/v3/stood-in.html?bank=${i}`;
+    const f = page.frame({ name: "stripe-form" })!;
+    await Promise.all([f.waitForURL(at), f.evaluate((to) => void setTimeout(() => location.assign(to)), at)]);
+  }
 }
 
 /** The coin pop-up's checkout card for the 200 pack, open and still. (`shop`: the page is there already.) */
