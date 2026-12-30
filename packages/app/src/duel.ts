@@ -234,11 +234,11 @@ function yourSide(): DuelSide {
 
 /**
  * A ranked game through its server object (`/api/1v1/game/CODE/ws`): the game's view as the server sends it, its
- * times turned into this device's; your move drawn at once over it, as waiting, until the server's answer (which plays it, or puts the
+ * times turned into this device's as they're read; your move drawn at once over it, as waiting, until the server's answer (which plays it, or puts the
  * board back). A dropped socket reconnects, said on screen ("Reconnecting…"), your clock running meanwhile; a game that has gone is said so.
  */
 export class NetDuel implements DuelSession {
-  /** The game as the server last said it. Your own move never changes it before the server's answer (`pendingMove`). */
+  /** The game as the server last said it, its times the server's (`localView` turns them into this device's). Your own move never changes it before the server's answer (`pendingMove`). */
   private view: DuelView | null = null;
   private you: Color = "w";
   private outcome: DuelOutcome | null = null;
@@ -398,27 +398,36 @@ export class NetDuel implements DuelSession {
     this.link.send(msg);
   }
 
-  /** The server's view, in this device's time. */
-  private localView(g: DuelView): DuelView {
-    const l = (t: number | null) => (t === null ? null : this.local(t));
-    return {
+  /**
+   * The server's view, in this device's time: turned as it's read, by the clock difference known now, so a slow first message's wrong times
+   * are put right by the next quicker one (Dec 30). The same object until the game or the difference changes.
+   */
+  private localView(): DuelView | null {
+    const g = this.view;
+    const offset = this.clock.offset;
+    if (this.shown?.of === g && this.shown.offset === offset) return this.shown.view;
+    const l = <T extends number | null>(t: T) => (t === null ? t : this.local(t)) as T;
+    const view = g && {
       ...g,
       versusAt: l(g.versusAt),
       voteAt: l(g.voteAt),
       voteEndsAt: l(g.voteEndsAt),
       startsAt: l(g.startsAt),
-      turnAt: this.local(g.turnAt),
+      turnAt: l(g.turnAt),
       firstMoveBy: l(g.firstMoveBy),
-      end: g.end ? { ...g.end, at: this.local(g.end.at) } : null,
+      end: g.end && { ...g.end, at: l(g.end.at) },
     };
+    this.shown = { of: g, offset, view };
+    return view;
   }
+  private shown: { of: DuelView | null; offset: number; view: DuelView | null } | null = null;
 
   private onMessage(msg: DuelServerMessage) {
     if (typeof msg.now === "number") this.clock.heard(msg.now, Date.now());
     switch (msg.t) {
       case "welcome":
         this.you = msg.you;
-        this.view = this.localView(msg.game);
+        this.view = msg.game;
         this.seated = true;
         this.keepSeat();
         this.link.welcomed();
@@ -431,7 +440,7 @@ export class NetDuel implements DuelSession {
         if (this.pendingMove && this.due(this.pendingMove)) this.sendMove();
         break;
       case "game":
-        this.view = this.localView(msg.game);
+        this.view = msg.game;
         this.keepSeat();
         break;
       case "picks":
@@ -447,9 +456,9 @@ export class NetDuel implements DuelSession {
           moves: known ? v.moves.slice(0, msg.ply).concat(msg.uci) : [...v.moves, msg.uci],
           sans: known ? v.sans.slice(0, msg.ply).concat(msg.san) : [...v.sans, msg.san],
           clocks: msg.clocks,
-          turnAt: this.local(msg.turnAt),
+          turnAt: msg.turnAt,
           running: msg.running,
-          firstMoveBy: msg.firstMoveBy === null ? null : this.local(msg.firstMoveBy),
+          firstMoveBy: msg.firstMoveBy,
           drawOffer: msg.drawOffer,
           canOffer: msg.canOffer,
         };
@@ -457,7 +466,7 @@ export class NetDuel implements DuelSession {
       }
       case "moveNo":
         crumb(`1v1 move refused: ${msg.reason}`);
-        this.view = this.localView(msg.game);
+        this.view = msg.game;
         this.pendingMove = null;
         break;
       case "draw":
@@ -533,7 +542,7 @@ export class NetDuel implements DuelSession {
   }
 
   snapshot(): DuelSnapshot {
-    const v = this.view;
+    const v = this.localView();
     const you = this.you;
     const fallback: DuelSide = { uid: null, name: "…", look: null, rank: rankView(null) };
     // (The versus moment ends at the vote's opening by the clock: the server sends nothing then.)

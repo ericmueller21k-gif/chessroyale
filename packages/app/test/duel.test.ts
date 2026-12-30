@@ -446,6 +446,57 @@ describe("the 1 v 1 queue and game in the app", () => {
     expect(d.snapshot().phase).toBe("play");
     vi.useRealTimers();
   });
+  it("a slow first message (Dec 30): every time on screen is put right by the next quicker one, whatever it says; the result stays one object", async () => {
+    device();
+    const { NetDuel, clockAt } = await import("../src/duel.ts");
+    const T = 1_800_000_000_000;
+    vi.useFakeTimers({ now: T, toFake: ["Date", "performance", "setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+    const until = (at: number) => vi.advanceTimersByTime(at - Date.now());
+    try {
+      const vote = {
+        code: "ABCDE", phase: "vote", players: { w: { uid: "a", name: "Ann", look: null, rank: rankView(null) }, b: { uid: "b", name: "Bo", look: null, rank: rankView(null) } },
+        versusAt: T - 2500, voteAt: T, voteEndsAt: T + 10_000, picks: { w: null, b: null }, control: null, clock: null, startsAt: null as number | null,
+        fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", moves: [] as string[], sans: [] as string[],
+        clocks: { w: 0, b: 0 }, turnAt: T, running: false, firstMoveBy: null as number | null, drawOffer: null, canOffer: { w: false, b: false }, connected: { w: true, b: true }, end: null as DuelEnd | null,
+      };
+      // The welcome was 1.5 s on its way; the presence after it, nothing.
+      const back = (game: typeof vote) => {
+        const d = new NetDuel("ABCDE");
+        const hear = (m: object, now: number) => (d as unknown as { onMessage(m: object): void }).onMessage({ ...m, now });
+        vi.setSystemTime(T);
+        until(T + 1500);
+        hear({ t: "welcome", you: "w", game, v: 1 }, T);
+        until(T + 2000);
+        hear({ t: "presence", connected: { w: true, b: true } }, T + 2000);
+        return { d, hear };
+      };
+      // The vote: its times the server's, and it closes with it: a pick after that is never taken.
+      const v = back(vote).d;
+      expect(v.snapshot()).toMatchObject({ versusAt: T - 2500, voteAt: T, voteEndsAt: T + 10_000 });
+      until(T + 10_001);
+      expect(v.snapshot()).toMatchObject({ phase: "overlay", startsAt: T + 10_000 + RANKED_1V1.overlayMs + RANKED_1V1.countdownMs });
+      v.pick("rapid");
+      expect(v.snapshot().picks.w).toBeNull();
+      // The countdown and the first move's time.
+      expect(back({ ...vote, phase: "overlay", control: "blitz", startsAt: T + 5000 } as typeof vote).d.snapshot().startsAt).toBe(T + 5000);
+      expect(back({ ...vote, phase: "play", control: "blitz", firstMoveBy: T + 20_000 } as typeof vote).d.snapshot().firstMoveBy).toBe(T + 20_000);
+      // Your clock on your turn: zero as the server's flag falls, and a move's own turn counts from when the server had it.
+      const play = { ...vote, phase: "play", control: "bullet", moves: ["e2e4", "e7e5"], sans: ["e4", "e5"], clocks: { w: 5000, b: 60_000 }, turnAt: T, running: true };
+      const p = back(play);
+      until(T + 5000);
+      expect(clockAt(p.d.snapshot(), "w", Date.now())).toBe(0);
+      const slow = back(play);
+      until(T + 4300);
+      slow.hear({ t: "move", uci: "g1f3", san: "Nf3", ply: 2, fen: vote.fen, clocks: { w: 3000, b: 60_000 }, turnAt: T + 3000, running: true, firstMoveBy: null, drawOffer: null, canOffer: { w: false, b: false } }, T + 3000);
+      expect(clockAt(slow.d.snapshot(), "b", Date.now())).toBe(58_700);
+      // The end: once, the same object at every drawing.
+      const over = back({ ...play, phase: "over", running: false, end: { result: "0-1", reason: "timeout", by: "w", at: T - 1000 } } as typeof vote).d;
+      expect(over.snapshot().end!.at).toBe(T - 1000);
+      expect(over.snapshot().end).toBe(over.snapshot().end);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("the game comes before its chat (Dec 30): the chat's panel is there at once, greyed until the chat so far has come; back after a drop it stays open; a watcher has none", async () => {
     device();
     vi.stubGlobal("location", { protocol: "https:", host: "hunchess.test", search: "" });
