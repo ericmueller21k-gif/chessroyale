@@ -78,3 +78,5 @@ loading screen until everything it draws at the start is loaded, uploaded to the
 No time cap that lifts it early, no "a little lag for a few seconds": a longer load is fine, lag after it shows is not.
 
 - **Slow phones: skip (Eric, Dec 11).** Judge lag and first renders at normal CPU speed. Something that is bad only with the CPU slowed (4x) is not a finding: leave it out of your work and your report. **Every screen size (Eric, Dec 4 and Dec 11):** every change a player sees gets the key-sizes sheet in its PR, and you look at each cell.
+
+- **Before you say a branch is ready:** run ALL of `packages/app/test`, `packages/server/test` and `packages/core/test` plus the typecheck on the sha you send, not only the tests you changed. (Dec 30: two PRs lost a full run to a unit test outside the author's own: a renamed variable another test reads, and `arrival.test.ts`, which holds the whole answer of `/api/me`, so a field added on purpose needs that file run with `-u`.)
