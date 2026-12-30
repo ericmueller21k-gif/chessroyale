@@ -478,6 +478,33 @@ test.describe("a new account", () => {
     expect(await frames()).toContain("home");
   });
 
+  for (const during of [true, false])
+    test(`whose first tutorial's code hangs isn't left in the dark: home and the walkthrough come, and code landing ${during ? "under it" : "after it"} opens nothing over them @phone-only`, async ({ page }) => {
+      const tour = page.getByRole("dialog", { name: "Welcome walkthrough" });
+      await page.goto("/faq");
+      await asSignedIn(page, "hangs");
+      let land = () => undefined as void;
+      const held = new Promise<void>((ok) => (land = ok));
+      await page.route(/\/assets\/Stage-[^/]*\.js$/, async (r) => (await held, r.continue()));
+      await page.goto("/?nolanding");
+      await expect(page.getByTestId("home-dark")).toBeVisible({ timeout: 30_000 });
+      await expect(tour).toBeVisible({ timeout: TUTORIAL.firstWaitMs + 5000 });
+      const frames = () => page.evaluate(() => [".fd-dark", ".tut-root"].filter((s) => document.querySelector(s)));
+      const skipTour = () => page.locator(".wt-skip").click();
+      if (!during) await skipTour();
+      await page.waitForTimeout(1000);
+      expect(await frames()).toEqual([]);
+      const landed = page.waitForResponse(/\/assets\/Stage-[^/]*\.js$/);
+      land();
+      await landed;
+      await page.waitForTimeout(2000);
+      expect(await frames()).toEqual([]);
+      // (Here as the walkthrough closes, it opens then, as ever. Too late for that, it's the next visit's.)
+      if (during) await skipTour();
+      else await page.goto("/?nolanding");
+      await expect(page.locator(".tut-opening.beam .tut-you")).toBeVisible({ timeout: 30_000 });
+    });
+
   test("meets the tower's tutorial the first time it walks into the tower @phone-only", async ({ page }) => {
     test.setTimeout(180_000);
     await page.goto("/?nolanding");

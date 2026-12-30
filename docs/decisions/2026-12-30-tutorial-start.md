@@ -4,7 +4,7 @@ Eric: "The first time they log in, we should start the tutorial right away … g
 home's gold button: it "should completely go away once you've completed the tutorial."
 
 - **A new account** goes from its sign-up to the light on its pawn. Home is dark from its first drawing, and the walkthrough counts as seen.
-- **With a friend's invite, a match, a search or a party first,** or if the tutorial doesn't load, home shows as before: the walkthrough, then the tutorial.
+- **With a friend's invite, a match, a search or a party first,** or if the tutorial hasn't loaded in 8 seconds, home shows as before: the walkthrough, then the tutorial.
 - **Home's button** goes at 5 of 5, even with the Welcome Chest or a free crate unopened. Both still open from Settings' list, and the chest from the Crates tab.
 - **A reason to finish:** the narrator says once that it takes about 5 minutes (measured: 297 s) with a free crate at the end, and the skip question says "Finish it to get a free crate."
 

@@ -965,19 +965,20 @@ export function HomeScreen({
   const questsOn = questsForYou();
   // (Each mount of home is a visit: at most one pop-up opens by itself in it, first-games.ts.)
   useState(startHomeVisit);
+  // (No tutorial or pop-up under "Confirm your email" or the password's card, over home after a sign-up or a sign-in: one at a time, Dec 24.)
+  const { confirming, passwording } = useAccount();
+  // (The Item Forger's crate, opened right here, Dec 30: the item first, then the blacksmith's window in the town shop.)
+  const [forgeCrate, setForgeCrate] = useState(false);
+  const carded = !!confirming || !!passwording || forgeCrate;
   // (The walkthrough is open: home's pop-ups that open by themselves wait until it closes (the Welcome Crate's notice, review of #1012,
   // S4; Daily Quests and the Weekly Cup, Eric, Dec 8: "it just should take priority"). Known from the first draw, so none opens first.)
   // (A new account goes straight into its first tutorial, home dark and with no walkthrough (Dec 30, take-in.ts `useStraightIn`), or, with
   // something in the way of that, as the walkthrough closes. Home's pop-ups wait for it too: docs/areas/tutorial.md. Not over something you've
   // opened here, nor while you're busy elsewhere (tutorial/open.ts): it waits, and nothing here waits for it.)
-  const straight = useStraightIn(walkthroughAsked);
+  const straight = useStraightIn(walkthroughAsked, carded);
   const [touring, setTourUp] = useState(() => !straight.on && walkthroughDue());
-  const taking = useTakeIn(TUTORIAL.parts[0], straight.on ? straight.here : !touring);
-  // (Nor under "Confirm your email" or the password's card, over home after a sign-up or a sign-in: one at a time, Dec 24.)
-  const { confirming, passwording } = useAccount();
-  // (The Item Forger's crate, opened right here, Dec 30: the item first, then the blacksmith's window in the town shop.)
-  const [forgeCrate, setForgeCrate] = useState(false);
-  const carded = !!confirming || !!passwording || forgeCrate;
+  const may = straight.may(touring);
+  const taking = useTakeIn(TUTORIAL.parts[0], straight.on ? straight.here : !touring && may) && may;
   const tourUp = !!useTutorialOpen() || straight.on || touring || taking || carded;
   // (Never opening by itself over the queue or another notice: it waits for the next home visit. Review of #575, m3. Nor over the
   // walkthrough: it opens, if still due, once that closes.)

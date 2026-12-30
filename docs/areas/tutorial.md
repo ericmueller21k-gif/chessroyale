@@ -41,7 +41,7 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 - **New accounts** (made since `TUTORIAL.newFrom`) are taken in once: into the first part as they reach home, and into the tower's as they first walk in (`useTakeIn`, `take-in.ts`).
   Home is dark (`fd-dark`) from its first drawing until the part's own black, and the walkthrough counts as seen on that device (`useStraightIn`, Dec 30;
   [2026-12-30-tutorial-start.md](../decisions/2026-12-30-tutorial-start.md)). "Confirm your email" shows over the dark first. With anything else in the way on that page load (the next paragraph's list), or the part's code not
-  loading, it's home as ever: the walkthrough, then the first part as that closes, with home's pop-ups waiting. The tower's opens for any other account that has never climbed too,
+  loading within `TUTORIAL.firstWaitMs` (a card's time aside), it's home as ever: the walkthrough, then the first part as that closes, with home's pop-ups waiting. The tower's opens for any other account that has never climbed too,
   once the tutorials are live: `tower/door.ts` asks the server each visit until it's settled (never once it was started on any device: `towerTutorialBegun`), and the rest here holds for it as well. A part started once, played or skipped, never opens by itself again.
   It waits while you're busy (`tutorialsHeld`, `open.ts`): a match, a search or lobby (stepped out of too), a party or its sheet, an invite, or
   joining one. App.tsx says so with `setBusy`. A pop-up or a card that one mustn't cover holds them with `useHoldTutorials` (home's own). A room's

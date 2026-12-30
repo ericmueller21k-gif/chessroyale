@@ -4057,6 +4057,8 @@ export const TUTORIAL = {
   musicDip: 0.5,
   /** A new account's first tutorial waits this long at most to hear whether a friend's invite is waiting. */
   inviteWaitMs: 3_000,
+  /** A new account's home stays dark this long at most for the first part's code (not counting a card over the dark): then home shows, with the walkthrough. */
+  firstWaitMs: 8_000,
   /** The skip-ahead transition: the dark comes in, holds while the scene is set, and goes (ms each way). */
   skipAheadMs: 420,
   /** The light's glide from one thing to the next (ms). */
