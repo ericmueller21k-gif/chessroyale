@@ -2038,9 +2038,9 @@ test("Birdie's Station (Nov 23): his bartender sells Birdie's Boss Crate, his Tr
 
 /**
  * Bramble's Honey Tree (Dec 28), on a phone and a computer: in an admin's town, in at its round door, the bee sells Bramble's Boss Crate,
- * the Honey Wand first, at every boss crate's price; its picture is the crate on his counter.
+ * the Honey Wand first and the Circus Unicycle second, at every boss crate's price; its picture is the crate on his counter.
  */
-test("Bramble's Honey Tree (Dec 28): in at its door, his bee sells Bramble's Boss Crate, the Honey Wand first, the counter's crate its picture", async ({ page }) => {
+test("Bramble's Honey Tree (Dec 28): in at its door, his bee sells Bramble's Boss Crate, the Honey Wand first and the Circus Unicycle second, the counter's crate its picture", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   await asAdmin(page);

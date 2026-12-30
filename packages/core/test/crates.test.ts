@@ -521,6 +521,10 @@ describe("boss crates", () => {
     expect(bossOfRide("unicycle")).toBe("bramble");
   });
 
+  it("at least one ride of each boss has no share of its own (rideShares): with every one listed, fischerOdds would split the spin evenly", () => {
+    for (const c of BOSS_CRATES) expect(c.rides.filter((r) => BOSS_CRATE_RIDERS.rideShares[r] === undefined).length, c.id).toBeGreaterThan(0);
+  });
+
   it("Bramble's crate rolled 100,000 times: the wand 1.6%, the unicycle 0.4%, each only in the five exclusive colors, which the looks keep", () => {
     const c = BOSS_CRATES.find((x) => x.boss === "bramble")!;
     const rng = mulberry32(20261230);

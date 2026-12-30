@@ -5741,6 +5741,7 @@ export const BOSS_CRATE_RIDERS = {
   /**
    * A boss's second ride's share of its crate's Transcendent spin, out of 100, by item id (Dec 30: the unicycle 20, so 0.4% a crate, and
    * the Honey Wand the other 80, 1.6%). A ride not listed shares what's left: all 100 (2% a crate) where it's its boss's only one.
+   * Leave at least one ride of each boss unlisted: with every one listed, these shares are ignored and the rides split the spin evenly.
    */
   rideShares: { unicycle: 20 } as Readonly<Record<string, number>>,
   /** The boss's own rides' colors from its own crate, each as likely (Eric, Dec 5: all five of the mockup's). */
