@@ -1428,7 +1428,7 @@ test("boss tokens: an admin gives himself Babur tokens and a crate key in the Cr
   await expect(riderRow.locator(".tier-pct")).toHaveText("2.0%");
   await expect(riderRow).toContainText("5 items · 0.40% each");
   await expect(page.locator('.tier-row[data-tier="common"] .tier-pct')).toHaveText("38%");
-  await expect(page.locator(".odds-exclusive")).toHaveText("Balloon Pup from this crate always comes in Pearl, Rainbow, Gold Leaf, Aurora or Galaxy, each equally likely. Rainbow, Gold Leaf, Aurora and Galaxy come from nowhere else.");
+  await expect(page.locator(".odds-exclusive")).toHaveText("Balloon Pup from this crate always comes in Pearl, Rainbow, Gold Leaf, Aurora or Galaxy, each color equally likely. Rainbow, Gold Leaf, Aurora and Galaxy come from nowhere else.");
   // (The shockwave, Dec 6: the first opening shown as landing on a crate rider, the second on a Common box, by rewriting the server's
   // answer in the page (the stored rolls are the server's own); a rider's landing hits with it, a Common's doesn't. Transcendent's:
   // crate-banner.spec, "the Transcendent banner fits its words".)
@@ -2038,9 +2038,9 @@ test("Birdie's Station (Nov 23): his bartender sells Birdie's Boss Crate, his Tr
 
 /**
  * Bramble's Honey Tree (Dec 28), on a phone and a computer: in an admin's town, in at its round door, the bee sells Bramble's Boss Crate,
- * the Honey Wand first, at every boss crate's price; its picture is the crate on his counter.
+ * the Honey Wand first and the Circus Unicycle second, at every boss crate's price; its picture is the crate on his counter.
  */
-test("Bramble's Honey Tree (Dec 28): in at its door, his bee sells Bramble's Boss Crate, the Honey Wand first, the counter's crate its picture", async ({ page }) => {
+test("Bramble's Honey Tree (Dec 28): in at its door, his bee sells Bramble's Boss Crate, the Honey Wand first and the Circus Unicycle second, the counter's crate its picture", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   await asAdmin(page);
@@ -2051,8 +2051,9 @@ test("Bramble's Honey Tree (Dec 28): in at its door, his bee sells Bramble's Bos
   await talk(page);
   const crate = page.getByRole("dialog", { name: "Bramble's Boss Crate", exact: true });
   await expect(crate).toBeVisible();
-  await expect(crate.locator(".shop-prize-name").first()).toHaveText("Honey Wand");
-  await expect(crate.locator(".shop-prize-kind").first()).toHaveText("Mythic ride");
+  // (Dec 30: and his second ride, the Circus Unicycle.)
+  await expect(crate.locator(".shop-prize-name")).toHaveText(["Honey Wand", "Circus Unicycle"]);
+  await expect(crate.locator(".shop-prize-kind")).toHaveText(["Mythic ride", "Mythic ride"]);
   await expect(crate.locator(".shop-room-price")).toHaveText("3 Bramble tokens, or 1 Bramble token + 1 crate key");
   expect(await crate.locator(".shop-crate-pic").evaluate((c: HTMLCanvasElement) => [c.width, c.height]), "his counter's crate, 3x").toEqual([96, 90]);
   expect(errors).toEqual([]);
