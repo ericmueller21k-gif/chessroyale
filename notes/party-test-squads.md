@@ -1,6 +1,6 @@
 # Parties in Squads, tested hard (Dec 30)
 
-Branch `claude/party-squads`, sha 90e8bb036. Stills: `stills/party-squads`. PR body: `notes/pr-body-party-squads.md`. CI hasn't run on it (no PR yet).
+Branch `claude/party-squads`, sha 43d85fe8d. Stills: `stills/party-squads`. PR body: `notes/pr-body-party-squads.md`. CI hasn't run on it (no PR yet).
 
 ## What I played
 
@@ -27,7 +27,15 @@ Every player was a separate browser with its own account, on a local server.
 7. Strangers sat between friends in the waiting room.
 8. On phones, a squad's names on the end page were off center when they took two lines.
 
-1 to 7 have a test that fails on main and passes here. 8 is a CSS line, checked by eye.
+Added at the director's request:
+
+9. A token line read "better by 0.0 pawns". A difference that small shows two decimals now.
+10. A code pasted with a space in front lost its last letter.
+11. The friends sheet still said "Invited" after the friend had joined. It says "In party".
+12. A mistyped code said "That party has closed." It says "There's no party with that code."
+13. A member who left and rejoined while the party was in line lost their seat in the lobby. My fix for 1 had caused this; the review found it.
+
+All have a test that fails without the fix and passes with it, except 8, a CSS line checked by eye.
 
 ## The lead (the towers' fix, caae92c11, merged with mine in a throwaway checkout)
 
@@ -60,9 +68,7 @@ This matches the rules in `docs/areas/squads.md`. The champions' 40 coins weren'
 - A member left behind at PLAY, or waiting in the party, isn't told the others are in a game.
 
 **Small, in code all parties share:**
-- A mistyped code says "That party has closed."
-- A code pasted with a space in front loses its last letter, so Join stays gray.
-- The friends sheet still says "Invited" after the friend has joined.
+- In a private lobby, the friends sheet still says "Invited" after the friend has joined.
 - A reload with the party window open closes it. You show as away until you tap Party.
 - A friend's party link opened during a game shows home and the join form, with no word that your game goes on. Opening the app at its normal address goes back to the game.
 
