@@ -20,7 +20,7 @@ Found while testing 50 v 50 parties (Eric, Dec 30); both rules are the director'
 **Under the hood**
 - `lobby.ts`: the lobby's `ranked` comes while it fills too, and `xpSpan` gives the turns you had at your cut. Core `gameXp` decides.
 - `accounts.ts`: `rp_opponents` is now kept for placement matches too. No schema change. Rank Protection still reads only rows with RP.
-- The 30-player line stays for raids and Classic: only the older Rating counts those. Squads already went by its rank's rule: no change.
+- The 30-player line stays in the queue for raids and Classic: only the older Rating counts those. Squads already went by its rank's rule: no change.
 
 **Checks**
 - New: XP and coins at a cut (core, server), the span at a cut, `ranked` while a lobby fills, a recent row's "Ranked"; `matchmaking.spec.ts`,
@@ -28,7 +28,7 @@ Found while testing 50 v 50 parties (Eric, Dec 30); both rules are the director'
 - Changed, old → new: `matchmaking.spec.ts`, bots fill a lobby of one: "Unranked: fewer than 30 real players" → "Unranked match". In that test
   the second player now leaves the queue before closing. No guard test touched.
 
-**Run here:** typecheck; all of `packages/server/test`, XP, coins, Handbook and language tests; the three e2e tests above. Every key size on
+**Run here:** typecheck and every unit test on the merge with main (12,870); the e2e tests above and the cut's reward. Every key size on
 `stills/crowd-rank-words`. `/sizes` scenes take `&filled` (the queue) and `&none=few` (a 50 v 50's end page).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
