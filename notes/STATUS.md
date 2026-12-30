@@ -20,6 +20,10 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+**20:13Z Dec 30.** #1955 puzzles hidden by default (6675ee326, runs every spec) and #1956 Bramble's bubbles (cf9d802d6, reviewed: one quick pass, its two changes in and read; runs every spec) opened. Eric has pictures of both.
+- #1944 etchings B: its run failed one check of its own (the end page's etching buttons grow in four languages, languages guard, shard 8). Author session_01JuCWRuVL5LnwyGZCMpBaoF fixes it, merges main once, sends the sha; then one new full run. Its other retry (boss-smoke Chandy) isn't its own: SMALL.md.
+- A page still open on the old code can crash at the first honey queen online: accepted while Bramble is admins only (in the decision note).
+
 **19:53Z Dec 30.** Merged and live: #1950 (calm Turtle), told Eric. Merged: #1951 (1 v 1 clock line test). Main bebc4b192's run: 2,428 passed, 0/0. Main aa142f38c's run is going, bbf1367a5 waits after it.
 - #1949 Back sweep: shard 17 failed on a very slow machine (dungeon-tokens:147 phone, twice); commented, the failed shard re-runs once. Its one retry (languages-shop "Crates…") is the known fault. Fix for the dungeon test: #1954 (mine).
 - Open and running: #1944 etchings B at ef6f641af (full), #1952 boss tutorial's champion scene a134c85f1, #1953 rank tap + public profile tab e206ed85e, #1954.
