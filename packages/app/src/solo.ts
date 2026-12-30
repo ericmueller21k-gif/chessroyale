@@ -1,7 +1,7 @@
 import { mulberry32, CRYSTAL_BALL, BIRDIE_ULT, DASH_STALL, stackBeats, stackEndMs, stackRun, stackSliding, stackTapMs, stackTapsFor, RECLUSE_CHILD, RECLUSE_CUTSCENE, RECLUSE_PHASE2, BOSS_ALONE_SCORING, bossClockSettings, matchClockSettings, botSkillForRating, BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, MATCHMAKING, tookTurn, type ItemLook, type MatchmakingType, botVotes, steadyVoteOption, castPregameVote, clockAfterVote, closePregameVote, cutSeconds, extraTimeAt, midgameVote, midgameVoteAfter, pregameVotes, voteResultMs, type MidgameVoteId, type Augment, type BossBrain, type PlayerState, type Settings, type ChallengeResult } from "@chessroyale/core";
 import { GUARD_WORDS, roundDecided, MatchRunner, START_FEN, baseAt, fenAtPly, ShowdownScout, brainLine as brainWords, boardSlots, type HumanUciEngine, netBoard, type LobbyPlayer, type LivePick, toSan, type BoardSlot, type BoardState, type NetFinal, type Opening, type RoundReport, type SoloLog, type UciEngine } from "@chessroyale/chess";
 import { DICE_STEP, helpedOn, type Phase2Board, bulletClock, crowdRace, phase2Numbers, phase2Standings, phase2ToMove, botRoster, bossIntroTimeline, openingSceneMs, bossThinkMs, fireShows, bossTurnHoldMs, turnHoldKey, birdieTurnMs, birdieTurnBeats, birdieImpactMs, powerWinShowMs, dodgeTimeline, dodgeArena, dodgeEndAt, dodgeLeadMs, dodgeOver, bossTurnShowMs, judgeTaps, bossRules, kingHelpBlocked, kingMoveMs, kingStrikeMs, lightsDeadline, lightsOutTimeline, lightsRoundEnd, lastStandMs, KIT_TURN_STEPS, rushBeats, rushKeep, rushMovesLeft, rushSquares, rushTimeline, stallTimeline, nextBeat, type DueStep, type StallPlan, type TimedStep } from "@chessroyale/chess";
-import type { BossView, BoardView, DarkNote, ExitKind, FinalView, GameView, Hint, LightsView, MoveRecord, RushView, Phase, SimulView, Standing, StackView, VoteView } from "./game.ts";
+import type { BossView, BoardView, DarkNote, ExitKind, FinalView, GameView, Hint, LightsView, MoveRecord, RushView, Phase, ShownPick, SimulView, Standing, StackView, VoteView } from "./game.ts";
 import { PHASE_CHANGE, Phase2Game, cueSlash, phase2Follows, phase2Mates, phaseChangeRun } from "./recluse-phase2.ts";
 import { RECLUSE_LINES } from "./characters/recluse-lines.ts";
 import { playInPlace, resetBeats, setSuitAt, setFigureRun } from "./components/BossCharacter.tsx";
@@ -247,17 +247,19 @@ export class SoloMatch implements GameView {
     });
   }
 
-  livePicks(): LivePick[] | null {
+  livePicks(): ShownPick[] | null {
     const live = this.live;
     // Hidden until you've picked; the watching team sees them all along, and so do you beside your own party's bots (Eric, Oct 30: "You
-    // see your teammates' picks as they happen"): their arrows, and a check over each one's pawn, as in a party of people.
+    // see your teammates' picks as they happen"): their arrows, and a check over each one's pawn, as in a party of people. (But a pick
+    // made with a power-up is the engine's best move: its check alone until you've picked.)
     if (!live?.picks || (this.phase.kind === "play" && !this.settings.soloParty)) return null;
-    const out: LivePick[] = [];
+    const secret = this.phase.kind === "play" ? this.runner.plannedPicks().powerUps : [];
+    const out: ShownPick[] = [];
     let k = 0;
     for (const [playerId, move] of live.picks) {
       let at = live.startsAt + (live.times[playerId] ?? 0);
       if (live.rushFrom !== null && at > live.rushFrom) at = live.rushFrom + 15 * k++;
-      out.push({ playerId, move, at });
+      out.push({ playerId, move: secret.includes(playerId) ? null : move, at });
     }
     if (live.mine) out.push(live.mine);
     return out;

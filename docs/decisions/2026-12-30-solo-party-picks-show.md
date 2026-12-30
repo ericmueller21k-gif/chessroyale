@@ -5,5 +5,5 @@ Eric's rule for a party (Oct 30) is that teammates' picks show as they happen. S
 The calls:
 - A Solo raid's bots still show nothing first: there they are your rivals for the best move.
 - The picks are kept with the battle on the device, so a reload brings back the same ones.
-- The Last Stand's power-ups go to you and not your bots: a bot's plays the engine's best move, which its arrow would show you.
+- A bot's power-up plays the engine's best move, so that pick shows its check alone, and its arrow once you've picked. The Last Stand still gives every player a power-up (Eric, Oct 7).
 - Teammates on the same move share one arrow, in the Battle Tower too, each later color inside the last. The last one used to cover the rest.

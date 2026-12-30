@@ -1763,8 +1763,7 @@ export class MatchRunner {
       // The God King's Last Stand: the scores stand, but the move is taken back (it isn't a move on the board, so
       // the move count goes back one, and so does the count to the boss's next strike, which waits for the re-pick). He falls, and leaves his charges to
       // the crowd: every player still in gets lastStandPowerUps power-ups for each (the engine's top 3 moves, as in
-      // Crowd), but not solo's party's bots: their arrows show before you move, and a bot's power-up plays the engine's best move.
-      // Otherwise a re-pick that's been played clears the bar on the move he took back.
+      // Crowd). Otherwise a re-pick that's been played clears the bar on the move he took back.
       // On a Battle Tower floor he gets up again (`back`; Eric, Dec 7: "he dies and then he can't use any of his moves"): his charges stay
       // his, nothing goes to the crowd, and your items keep working from his menu. Only the save is spent.
       const back = !!this.settings.towerFloor;
@@ -1773,7 +1772,7 @@ export class MatchRunner {
       const gift = back ? 0 : charges * this.settings.lastStandPowerUps;
       this.state = {
         ...this.state,
-        ...(stand && gift > 0 ? { players: this.state.players.map((p) => (p.alive && !(p.isBot && this.settings.soloParty) ? { ...p, powerUps: p.powerUps + gift } : p)) } : {}),
+        ...(stand && gift > 0 ? { players: this.state.players.map((p) => (p.alive ? { ...p, powerUps: p.powerUps + gift } : p)) } : {}),
         boss: stand
           ? { ...b, crowdMoves: b.crowdMoves - 1, sinceKill: Math.max(0, b.sinceKill - 1), kingCharges: back ? charges : 0, lastStand: { atMove: b.crowdMoves, charges, ...stand, fen: r!.fenBefore, bestMove: r!.bestMove, ...(back ? { back } : {}) }, barred: stand.move }
           : b,

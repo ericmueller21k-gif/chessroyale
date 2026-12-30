@@ -117,9 +117,22 @@ test("solo's party's battle (Eric, Dec 17): on this device, the bots at their sl
   // Before you've picked, each bot's pick shows as it's made: its check, and its arrow on the board (Eric, Oct 30; for these bots since Dec 30).
   await expect(page.locator(".dk-mate-state.done")).toHaveCount(2, { timeout: 20_000 });
   await expect(page.locator(`.board-row ${BOARD_SEL.arrowLine}`)).toHaveCount(2);
+  // A pick made with a power-up (the engine's best move): its check, no arrow until you've picked, and its move nowhere on the page.
+  const secret = await page.evaluate(() => {
+    const { runner } = (window as any).match;
+    const [id, move] = runner.plannedPicks().picks[0];
+    runner.state = { ...runner.state, players: runner.state.players.map((p: { id: string }) => (p.id === id ? { ...p, powerUps: 1 } : p)) };
+    runner.setBotPowerUp(id);
+    return move as string;
+  });
+  await expect(page.locator(`.board-row ${BOARD_SEL.arrowLine}`)).toHaveCount(1);
+  await expect(page.locator(".dk-mate-state.done")).toHaveCount(2);
+  const { Chess } = await import("chess.js");
+  const san = new Chess(await page.evaluate(() => (window as any).match.phase.board.fen as string)).move(secret).san;
+  const read = await page.evaluate(() => [document.body.innerText, ...[...document.querySelectorAll("[aria-label], [title]")].map((e) => `${e.getAttribute("aria-label")} ${e.getAttribute("title")}`)].join("\n").split(/[^\w+#=-]+/));
+  expect(read.filter((w) => w === secret || w === san)).toEqual([]);
   expect(await page.evaluate(() => (window as any).match.phase.kind)).toBe("play");
   // Your move: the turn is played and goes on.
-  const { Chess } = await import("chess.js");
   const fen = await page.evaluate(() => (window as any).match.phase.board.fen as string);
   const allowed = (await page.evaluate(() => ((window as any).match.boss?.powers?.allowed ?? null) as string[] | null)) ?? new Chess(fen).moves({ verbose: true }).map((x) => x.lan);
   await page.evaluate((mv) => (window as any).match.submit(mv), allowed[0]!);
