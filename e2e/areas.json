@@ -1148,6 +1148,8 @@
         "packages/app/src/components/buy-odds.css",
         "packages/app/src/components/CoinReveal.tsx",
         "packages/app/src/payments.ts",
+        "packages/app/src/pay-tab.ts",
+        "packages/app/src/components/PayTab.tsx",
         "packages/app/src/screens/Crates.tsx",
         "packages/app/src/components/BoostCrate.tsx",
         "packages/app/src/components/BoostArt.tsx",
@@ -1173,7 +1175,7 @@
         "packages/app/src/claw/**",
         "packages/app/src/crate-open/**"
       ],
-      "specs": ["e2e/champion-tab.spec.ts", "e2e/crate-banner.spec.ts", "e2e/home-layout.spec.ts", "e2e/icon-editor.spec.ts", "e2e/profile.spec.ts", "e2e/votes.spec.ts", "e2e/shop.spec.ts", "e2e/welcome-crate.spec.ts", "e2e/claw.spec.ts", "e2e/xp-rewards.spec.ts"]
+      "specs": ["e2e/champion-tab.spec.ts", "e2e/crate-banner.spec.ts", "e2e/home-layout.spec.ts", "e2e/icon-editor.spec.ts", "e2e/profile.spec.ts", "e2e/votes.spec.ts", "e2e/shop.spec.ts", "e2e/welcome-crate.spec.ts", "e2e/pay-tab.spec.ts", "e2e/claw.spec.ts", "e2e/xp-rewards.spec.ts"]
     },
     "the tests' own random tags in chat lines and names (the specs that use them)": {
       "paths": ["e2e/plain-tag.ts"],

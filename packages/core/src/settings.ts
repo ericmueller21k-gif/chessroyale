@@ -5960,6 +5960,11 @@ export const PAYMENTS = {
    */
   paidAsk: { soonMs: 2000, soon: 5, laterMs: 15_000, later: 20 },
   /**
+   * Stripe's page is a tab of its own (Dec 30). Back from it, that tab waits `askMs` for the game's tab to say it's there, then closes; one
+   * its browser keeps open says it can be closed, `closeMs` later. No answer: the shop opens in it.
+   */
+  payTab: { askMs: 800, closeMs: 400 },
+  /**
    * Who may buy (Nov 26, payments PR 6; the design's section 9; core's buyAnswer, the server's buyStatus and recordCheckout): signed in,
    * 16 or older by the age band answered at the first Buy, 16-17 at most `minorCapCents` a month, in `countries`, not held, not closed.
    *   - `minAge`: under it, never (FTC v. HoYoverse, Jan 2025). `adultAge`: under it, the monthly cap. Both whole years, counted from

@@ -46,9 +46,11 @@ import {
   statusWord,
   watchPaid,
   type BuyAnswer,
+  type PaidAnswer,
   type PurchaseLine,
   type PurchasesRead,
 } from "../payments.ts";
+import { hearPayTab, openPayTab, sendPayTab } from "../pay-tab.ts";
 import { locale, num, t } from "../i18n/index.ts";
 import { rich } from "../i18n/rich.ts";
 import { percent, usd } from "../i18n/shop-parts.tsx";
@@ -240,33 +242,53 @@ const LicenseLine = () => (
   </p>
 );
 
+/** The checkout card's payment in its other tab: `open`, still to be paid as far as we know (Pay is greyed), and the card's line. */
+type Wait = { open: boolean; line: string | null };
+
 /**
  * Stripe's checkout (PR 8, Dec 13; the server's answer says `checkout: "stripe"`): the pack, its coins and the server's price, and Pay,
- * which asks the server for Stripe's page and goes there (the player comes back to `/shop?paid=<session>`). One request id per card. The
- * browser's back from Stripe's page to this card as it was left (a page kept whole) frees its buttons (Dec 23): Pay then opens a new page,
- * or, had that payment gone through, says so, and only the next press is a new Buy, with a new id. With Stripe's test key (admins only
+ * which asks the server for Stripe's page and opens it in a new tab (Dec 30; pay-tab.ts), while the card waits (`wait`, the pop-up's: it
+ * asks how the payment went). A browser that refuses the tab goes there in this one, and its back to this card as it was left (a page kept
+ * whole) frees its buttons (Dec 23). One request id per card: Pay again closes the page before it at Stripe and opens a new one, or, had
+ * that payment gone through, says so, and only the next press is a new Buy, with a new id. With Stripe's test key (admins only
  * while packs aren't on sale), it says so and gives the test card. A refusal shows its line; `reload` (the price changed) reads the packs again.
  */
-function StripeCheckout({ pack, test, onCancel, onReload }: { pack: BuyPack; test: boolean; onCancel: () => void; onReload: (line: string) => void }) {
+function StripeCheckout({ pack, test, wait, onOpened, onCancel, onReload }: { pack: BuyPack; test: boolean; wait: Wait | null; onOpened: (session: string, tab: Window) => void; onCancel: () => void; onReload: (line: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [request, setRequest] = useState(checkoutRequest);
+  /** The new tab, until it's sent to Stripe's page. */
+  const blank = useRef<Window | null>(null);
   const closed = useRef(false);
   useEffect(() => {
     const back = (e: PageTransitionEvent) => e.persisted && setBusy(false);
     addEventListener("pageshow", back);
     return () => {
+      // (Closed before the answer came: the player stays here, and the tab goes.)
       closed.current = true;
+      blank.current?.close();
       removeEventListener("pageshow", back);
     };
   }, []);
   const pay = () => {
+    // (Inside the tap, before anything is asked: a browser blocks a tab opened later.)
+    const tab = openPayTab();
+    blank.current = tab;
     setBusy(true);
     setMsg(null);
     startStripeCheckout(pack, request)
-      // (Closed before the answer came: the player stays here.)
-      .then((url) => void (closed.current || pageLocation().assign(url)))
+      .then(({ url, session }) => {
+        if (closed.current) return;
+        blank.current = null;
+        // (The tab closed by the player meanwhile: nothing opens.)
+        if (tab?.closed) throw new Error(t("coins.retry"));
+        if (!tab || !sendPayTab(tab, url, session)) return pageLocation().assign(url);
+        setBusy(false);
+        onOpened(session, tab);
+      })
       .catch((e: unknown) => {
+        blank.current = null;
+        tab?.close();
         if ((e as { reload?: boolean }).reload) return onReload((e as Error).message);
         if ((e as { ended?: boolean }).ended) setRequest(checkoutRequest());
         setMsg((e as Error).message);
@@ -280,22 +302,30 @@ function StripeCheckout({ pack, test, onCancel, onReload }: { pack: BuyPack; tes
         <Coin size={24} /> {t("coins.packFor", { coins: num(pack.coins), price: usd(pack.cents) })}
       </p>
       <p class="coin-dialog-msg" role="status">
-        {msg ?? ""}
+        {busy ? "" : (msg ?? wait?.line ?? "")}
       </p>
       <div class="refund-card-actions">
         <LicenseLine />
-        <button type="button" class="fd-btn primary" disabled={busy} onClick={pay}>
+        <button type="button" class="fd-btn primary" disabled={busy || !!wait?.open} onClick={pay}>
           {t("coins.pay", { price: usd(pack.cents) })}
         </button>
         {/* (Eric, Dec 13: right under Pay, in test mode too.) */}
-        <p class="coin-checkout-redirect">{t("coins.redirect")}</p>
-        <button type="button" class="fd-btn" disabled={busy} onClick={onCancel}>
+        <p class="coin-checkout-redirect">{t("coins.newTab")}</p>
+        <button type="button" class="fd-btn" onClick={onCancel}>
           {t("common.cancel")}
         </button>
       </div>
     </CoinDialog>
   );
 }
+
+/** Resolves once this page is looked at (at once if it is): a payment credited while its tab is in front shows here on the way back. */
+const pageSeen = () =>
+  new Promise<void>((done) => {
+    const look = () => document.visibilityState === "visible" && (document.removeEventListener("visibilitychange", look), done());
+    document.addEventListener("visibilitychange", look);
+    look();
+  });
 
 type Moment =
   | { kind: "headsUp" }
@@ -349,36 +379,69 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
       live = false;
     };
   }, [ask, user, asks]);
-  // Back from Stripe's page (PR 8): the server credits this account's checkout from Stripe's word and says how it went; still being
-  // confirmed, it's asked again until it's settled (payments.ts watchPaid). Left without paying: says no money was taken.
+  // The payment asked about: the one this page is back from Stripe with (PR 8), or the one paid in the tab the card opened (Dec 30, `tab`).
+  // Its card closed with Cancel, a payment made anyway still shows here.
+  const [paying, setPaying] = useState<{ session: string; tab: Window | null } | null>(() => (returned && returned !== "canceled" ? { session: returned, tab: null } : null));
+  const [wait, setWait] = useState<Wait | null>(null);
+  // (Left without paying: says no money was taken.)
   useEffect(() => {
-    if (!returned || !ask) return;
-    if (returned === "canceled") return void setNote(t("coins.canceled"));
+    if (returned === "canceled" && ask) setNote(t("coins.canceled"));
+  }, [returned, ask]);
+  // The server credits this account's checkout from Stripe's word and says how it went; still being confirmed, it's asked again until it's
+  // settled (payments.ts watchPaid).
+  useEffect(() => {
+    if (!paying || !ask) return;
+    const { session, tab } = paying;
     let live = true;
-    setNote(t("coins.checking"));
-    const watch = watchPaid(returned, (r) => {
-      if (r.status !== "paid") return setNote(r.message);
+    /** The other tab: at Stripe's page, back from it having paid, or done with (Pay can be pressed again). */
+    let at: "out" | "back" | "done" = "out";
+    /** The card's line, if the card is still up. */
+    const say = (open: boolean, line: string | null) => setWait((w) => w && { open, line });
+    if (!tab) setNote(t("coins.checking"));
+    const watch = watchPaid(session, (r) => {
+      if (r.status === "paid") return void credited(r);
+      if (!tab) return setNote(r.message);
+      if (r.status === "ended") return void ((at = "done"), say(false, r.message));
+      if (at === "back") return say(true, r.message);
+      // (Not paid yet. The tab closed, seen once this page is looked at: Pay can open another. With no answer, whether it was paid isn't known.)
+      if (at === "done" || !tab.closed || document.visibilityState !== "visible") return;
+      if (r.message === t("coins.paidNoAnswer")) return say(true, r.message);
+      at = "done";
+      say(false, null);
+    });
+    const deaf = tab
+      ? hearPayTab(session, (canceled) => {
+          at = canceled ? "done" : "back";
+          if (canceled) return say(false, t("coins.canceled"));
+          say(true, t("coins.checking"));
+          watch.ask();
+        })
+      : undefined;
+    async function credited(r: Extract<PaidAnswer, { status: "paid" }>) {
       setNote(t("coins.added", { n: num(r.coins) }));
-      // (The coin reveal, Dec 13: once a purchase (a reload of this address says the line alone), its piles split by the packs on
-      // sale now, opened once the coin's image is in. The first purchase's pop-up comes after it.)
-      const reveal = !revealShown(returned);
-      if (!reveal) play("menuSelect");
       const packs = loadBuy().then(
         (s) => (live && setStatus(s), s.packs),
         () => PAYMENTS.packs,
       );
-      if (!reveal) return void (r.first && setMoment({ kind: "first" }));
-      void Promise.all([packs, loadCoin()]).then(([sold, img]) => {
-        if (!live) return;
-        markRevealShown(returned);
-        setMoment({ kind: "reveal", ...revealSplit(r.coins, sold), img, first: r.first });
-      });
-    });
+      const [sold, img] = await Promise.all([packs, loadCoin(), pageSeen()]);
+      if (!live) return;
+      setWait(null);
+      // (The coin reveal, Dec 13: once a purchase, in whichever tab shows it first (a reload of this address says the line alone), its
+      // piles split by the packs on sale now, opened once the coin's image is in and the page is looked at. The first purchase's pop-up
+      // comes after it.)
+      if (!revealShown(session)) {
+        markRevealShown(session);
+        return setMoment({ kind: "reveal", ...revealSplit(r.coins, sold), img, first: r.first });
+      }
+      play("menuSelect");
+      setMoment(r.first ? { kind: "first" } : null);
+    }
     return () => {
       live = false;
+      deaf?.();
       watch.stop();
     };
-  }, [returned, ask]);
+  }, [paying, ask]);
   const tap = (packId: string) => {
     const did = packTap(status, packId);
     setNote(null);
@@ -492,9 +555,15 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
           <StripeCheckout
             pack={moment.pack}
             test={!!status.testMode}
-            onCancel={() => setMoment(null)}
+            wait={wait}
+            onOpened={(session, tab) => {
+              setWait({ open: true, line: t("coins.otherTab") });
+              setPaying({ session, tab });
+            }}
+            onCancel={() => (setWait(null), setMoment(null))}
             onReload={(line) => {
               // (The price changed: the card closes, the packs show their new prices, and the line box says why.)
+              setWait(null);
               setMoment(null);
               setNote(line);
               void loadBuy().then((s) => setStatus(s), () => undefined);
