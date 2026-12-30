@@ -738,6 +738,19 @@
   .screen.game.sq-game > .board-area > .history-nav > .cap {
     align-self: start;
   }
+  /* (Mercenary on a laptop: the Time chip's button is its icon alone, as on a phone, or your clock reaches the pieces.) */
+  @media (max-width: 1599px) {
+    .sq-game .sq-clockline.merc {
+      --chip-w: 24px;
+      gap: 4px;
+    }
+    .sq-game .sq-clockline.merc .mc-chip-btn {
+      padding: 3px;
+    }
+    .sq-game .sq-clockline.merc .mc-chip-btn-text {
+      display: none;
+    }
+  }
   .screen.game.sq-game > .hud-row {
     grid-column: 2;
     grid-row: 1;

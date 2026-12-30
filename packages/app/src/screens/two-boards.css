@@ -8,7 +8,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 0;
   width: var(--win-w, 100vw);
   max-width: none;
   height: var(--app-h, 100dvh);
@@ -26,6 +26,14 @@
   justify-content: flex-end;
   gap: 8px;
   height: 30px;
+}
+@media (min-width: 900px) and (min-height: 600px) {
+  .screen.game.tb-screen {
+    padding-top: 4px;
+  }
+  .tb-top {
+    height: 28px;
+  }
 }
 /* Your one clock, in the middle of the line. */
 .tb-clock {
@@ -86,10 +94,12 @@
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  /* (Stacked: the upper board's pieces taken between them, one distance from both.) */
+  gap: calc(2 * var(--edge) + var(--cap-line));
 }
 .tb-side .tb-boards {
   flex-direction: row;
+  gap: 12px;
 }
 .tb-pane {
   position: relative;
@@ -100,7 +110,7 @@
   display: grid;
   grid-template-columns: var(--tb-who) var(--tb-size);
   align-content: start;
-  gap: 8px 0;
+  gap: 0;
   width: auto;
   max-width: none;
   height: auto;
@@ -170,7 +180,8 @@
 /* A computer: the bar over each board, the row and the moves under it, and the minion by the board's bottom left corner. */
 @media (min-width: 900px) and (min-height: 600px) {
   .screen.tb-one {
-    grid-template-rows: 45px var(--tb-size) 34px var(--tb-strip);
+    /* (The bar and the pieces taken `--edge` from the board, the arrows' row `--edge` under those.) */
+    grid-template-rows: calc(45px + var(--edge)) var(--tb-size) calc(2 * var(--edge) + var(--cap-line) + 34px + 8px) var(--tb-strip);
   }
   .tb-one > :is(.boss-bar, .boss-dock) {
     grid-column: 2;
@@ -178,12 +189,16 @@
   }
   .tb-one > .boss-bar {
     grid-row: 1;
+    height: 45px;
+    margin: 0;
   }
   .screen.game.tb-screen .tb-one > .board-area {
     grid-row: 2;
   }
   .tb-one > .boss-dock {
     grid-row: 3;
+    align-self: start;
+    margin-top: calc(2 * var(--edge) + var(--cap-line));
   }
   /* (Both under the left board, side by side: everything under the right one is your pawn's, the God King's and his words'.) */
   .tb-one > .mv-side {
@@ -198,7 +213,7 @@
     left: calc(-1 * (var(--tb-who) + var(--tb-size) + 12px) + var(--tb-list) + 8px);
   }
   .tb-pick {
-    top: 53px;
+    top: calc(45px + var(--edge));
   }
   .tb-one .boss-char.place-side {
     --bc-scale: var(--side-s, 2);

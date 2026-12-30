@@ -233,7 +233,7 @@ export function BossDock(props: BossDockProps) {
     warmSounds(["kingCant", "bannerStart", ...GOD_KING_MADE]);
     warmChampion();
   }, []);
-  // (Two boards' rows have none yet. In Hollow's Lights out the status takes the row: their line's room stays.)
+  // (Two boards have theirs on each board's edge: TakenLine. In Hollow's Lights out the status takes the row: their line's room stays.)
   const sides = taken && boss && !pane && !wide ? taken : null;
   const row = (
       <div class={`history-nav boss-dock-main${view?.browsing ? " browsing" : ""}${wide ? " wide" : ""}`}>

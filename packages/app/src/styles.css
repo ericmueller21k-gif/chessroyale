@@ -23097,10 +23097,13 @@ button.sq-tiny {
   /* (The box's foot is on the board's line and Archivo's letters stand this far over it, whatever their size in it.) */
   translate: 0 calc(0.5lh - 0.334em);
 }
-/* (Too long at 10 px: two lines in the row's own height.) */
+/* (Too long at 10 px: two lines in the row's own height; the final's, one board and no number, has 14 px and the 6 over it.) */
 .sq-status-row > .sq-status.fit-two {
   white-space: normal;
   line-height: 10px;
+}
+.sq-status-row:not(:has(> .sq-board-no)) > .sq-status.fit-two {
+  margin-top: -6px;
 }
 .sq-status.fit-two .sq-status-pick {
   display: inline;
