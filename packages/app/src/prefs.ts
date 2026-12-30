@@ -165,18 +165,37 @@ export function showAccountBoard(colors: string | null, sides: readonly BoardSid
 export const boardPick = (side: BoardSide): string => accountBoards[side] ?? boardColors(side);
 /** Where there's no game (a puzzle, a preview, a board watched with no id): "?" is one board for this visit. */
 const VISIT = Math.random().toString(36).slice(2);
-/** The boards "?" has shown on this page, by game and color: kept while you own them, so a board won during a game never changes it. */
-const drawn = new Map<string, string>();
+/**
+ * The boards "?" has drawn, by game and color, the last few games' kept on this device: a game keeps its board to its end, whatever you win
+ * or trade away meanwhile and however often the page loads again.
+ */
+const DRAWN_KEY = "brc.boardsDrawn";
+const DRAWN_KEPT = 12;
+const drawnKept = (): [string, string][] => {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(DRAWN_KEY) ?? "[]");
+    return Array.isArray(kept) ? kept.filter((e) => Array.isArray(e) && typeof e[0] === "string" && (isBoard(e[1]) || BOARD_COLORS.includes(e[1]))) : [];
+  } catch {
+    return [];
+  }
+};
+const drawn = new Map(drawnKept());
 /** The colors a board draws: the place's own, or "?"'s in the game `game` (core randomBoard), the same for the whole game and after a reload. */
 export function boardColorsShown(side: BoardSide = "w", game: string = VISIT): string {
   const pick = boardPick(side);
   if (pick !== RANDOM_BOARD) return pick;
-  const owned = [...BOARD_COLORS, ...accountBoards.owned];
   const key = `${game}|${side}`;
+  const owned = [...BOARD_COLORS, ...accountBoards.owned];
   const had = drawn.get(key);
-  if (had && owned.includes(had)) return had;
+  if (had && (game !== VISIT || owned.includes(had))) return had;
   const board = randomBoard(game, side, owned);
-  if (boardsKnown) drawn.set(key, board);
+  if (!boardsKnown) return board;
+  drawn.set(key, board);
+  try {
+    if (game !== VISIT) localStorage.setItem(DRAWN_KEY, JSON.stringify([...new Map([...drawnKept(), [key, board]])].slice(-DRAWN_KEPT)));
+  } catch {
+    // Not important: the game's id gives the same board again while you own the same ones.
+  }
   return board;
 }
 
