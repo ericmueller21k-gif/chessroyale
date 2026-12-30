@@ -161,10 +161,10 @@ test("piece sounds: each Sound list is collapsed when Settings opens, a tap open
 });
 
 test("piece sounds: the classics and their variations are credited as ours, and no PyChess credit or file is served", async ({ page }) => {
-  // The Handbook's credits say every sound and note is ours, none of it AI, and link the licenses file (Eric, Dec 1 and Dec 4).
+  // The Handbook's credits say every sound and note is ours, and link the licenses file (docs/decisions/2026-12-30-sound-line.md).
   await page.goto("/handbook#hb-credits");
   const credit = page.locator("section").filter({ has: page.locator("#hb-credits") });
-  await expect(credit).toContainText("Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves. None of it was made with AI.");
+  await expect(credit).toContainText("Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves.");
   await expect(credit.getByRole("link", { name: "licenses", exact: true })).toHaveAttribute("href", "/licenses/third-party.txt");
   await expect(page.getByRole("link", { name: "PyChess" })).toHaveCount(0);
   const sources = await page.request.get("/sounds/SOURCES.md");

@@ -49,14 +49,19 @@ export function useDuelChampions(s: Game | undefined): void {
   const on = !!s && counts(s) && !s.end && !!s.players.w.uid && !!s.players.b.uid;
   const [w, b] = on ? [s.players.w.champion?.champion ?? "", s.players.b.champion?.champion ?? ""] : [null, null];
   useEffect(() => {
-    if (w === null || b === null) return;
-    for (const id of new Set([w, b])) void askDuelChampion(id || undefined);
+    if (w !== null && b !== null) void askChampions(w, b);
   }, [w, b]);
 }
+const askChampions = (w: string, b: string) => Promise.all([...new Set([w, b])].map((id) => askDuelChampion(id || undefined)));
 
-/** He's the winner's, if this screen saw the game being played: once, as it ends (never for a page opened or loaded again on a finished game). */
-export function useFinisher(s: Game & Pick<DuelSnapshot, "phase">, may: () => boolean = () => true): FinisherWho | null {
-  const seen = useRef(false);
+/** Both champions for a game played in Focus mode, asked for as it ends (components/DuelScreen.tsx): settled once they're in, or won't come. */
+export async function championsAhead(s: Game): Promise<void> {
+  if (counts(s) && s.players.w.uid && s.players.b.uid) await askChampions(s.players.w.champion?.champion ?? "", s.players.b.champion?.champion ?? "");
+}
+
+/** He's the winner's, if this screen saw the game being played (or Focus mode's did, `played`): once, as it ends (never for a page opened or loaded again on a finished game). */
+export function useFinisher(s: Game & Pick<DuelSnapshot, "phase">, may: () => boolean = () => true, played = false): FinisherWho | null {
+  const seen = useRef(played);
   const who = useRef<FinisherWho | null | undefined>(undefined);
   if (s.phase === "play" && !s.end) seen.current = true;
   if (s.phase === "over" && s.end && who.current === undefined) {

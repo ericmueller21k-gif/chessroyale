@@ -40,6 +40,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
 - **Pages and the history (Dec 3, [decision](../decisions/2026-12-03-history-steps.md)):** each front-door page is one history step. `front-steps.ts` `syncStep` runs as App.tsx draws the front door: a new page pushes a step that stores the page (`front`) and the page under it (`under`), and a step with no page yet takes the current page in place, keeping its address unless the address belongs to another screen or page, or (after the app's first draw) a game or queue left it: then the page takes its own (the Weekly Cup's "Back to the event", the side menu out of a game).
   A page's Back is `pageBack`: the step before, or else its old way out. App.tsx's popstate asks PageLayer's layers first, then the town, then `showView`. Home's Quests and Chat pop-ups use PageLayer's `BackStep`.
   One screen back (Eric, Dec 21, [decision](../decisions/2026-12-21-back-one-step.md)): a view inside a page (a crate's page, Friends' sent-and-blocked) is a step too (`useInnerStep`, `back-steps.ts`), and the top `BackButton` closes it first. Tabs are not steps. A page opened over such a step replaces it, so no dead step is left. Guard: "Back is one screen back".
+  A window home is asked to open (`homeIntent`: Play with friends, Daily Quests, /bosses) opens once, then is forgotten (`onIntentUsed`; Dec 30, [decision](../decisions/2026-12-30-home-window-opens-once.md)). Guard: "a window you closed stays closed".
   A reload stays on the page, keeping its shop tab, profile and Handbook way back. Boss Battle's address is `/boss`, and `?mode=raid` opens the full screen. Home's first step still leaves the site, and no step is added in a match, a queue, a game or the town. Settings from the town still leaves the town (Eric's guard in `town-leave.spec.ts`). Guard: `e2e/home-layout.spec.ts`, "every page is a step in the history".
 
 - **The daily quests overlay (Nov 9; the mockup [2026-11-09-quests-mock.md](../decisions/2026-11-09-quests-mock.md), on real quests since
@@ -116,8 +117,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     pick's options or words (Nov 9, [2026-11-09-home-modes-options.md](../decisions/2026-11-09-home-modes-options.md)): 50 v 50's
     **Solo queue** (the public queue), **Party** (Nov 16, [decision](../decisions/2026-11-16-crowd-party.md): PLAY opens your party's queue screen, idle: your seat,
     up to 7 friends' (`CROWD_PARTY_MAX` = 8), "+" opens your friends sheet, "…" an invite out; the leader's Find match queues all
-    into the public matchmaking on one team; members see "Waiting for <leader>" greyed; back and Leave leave; "Party matches aren't
-    ranked" greyed under the row; the screen stays through the fill; a reload goes back to it and its lobby; a search stopped with everyone
+    into the public matchmaking on one team; members see "Waiting for <leader>" greyed; all seven friends in, the leader reads "Your party is full: tap Find match"; its connection down:
+    "Connecting…", Find match and Cancel greyed; Find match greyed from the tap to the party's answer, and a link lost between, or no answer in 10 s, says "Your search didn't start" (Dec 30); signing out leaves the party, and any online game this page is in or waits for, first; back and Leave leave; the screen stays through the fill; a reload goes back to it and its lobby; a search stopped with everyone
     away says so on top (`.fd-notice`, its X); `screens/CrowdParty.tsx`) and **Bots** (you and 99 bots in your
     browser: PLAY opens **the Bot level box**, [2026-11-09-home-modes-bot-level.md](../decisions/2026-11-09-home-modes-bot-level.md):
     My level, Very easy … Very hard, Random, each with its average; OK greyed until a pick, remembered on the device, `BOT_LEVELS`;
@@ -256,7 +257,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     not on home's column (Eric, Oct 18; [docs/decisions/2026-10-18-play-at-the-bottom.md](../decisions/2026-10-18-play-at-the-bottom.md)).
   - **Play with friends** (the friends page's **Private lobby**, a computer's side menu): **Get friend code** makes a
     lobby in the row's pick (50 v 50 if none, or with 1 v 1 or Squads picked) and copies its invite link as it opens
-    (the lobby screen says "Invite link copied: paste it to your friends"); join one by its code; **Your friends ›**
+    (the lobby screen says "Invite link copied: paste it to your friends"; its players are in a box of
+    one size that scrolls, so nobody joining moves the chat or Start, Dec 30); join one by its code; **Your friends ›**
     (with "N new") opens the friends list. The full Boss raid screen's Play with friends makes a raid, as before (the
     Boss Battle form has none).
   - **The rank line under your name** (Oct 28, Eric: "get rid of the novice weighty … we're going with the new ranking
@@ -452,7 +454,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     `friend-bot-schedule.ts` (the time and the bot's id: a seeded schedule, nothing written, no live hub) in `presenceRows`, `friendsState`
     and `publicProfile`. Tests: `packages/server/test/friend-bots.test.ts`; `e2e/friends.spec.ts`, "friend bots".
   - **The toast waits** for a front-door page: an invite or request that arrives during a match or in the queue shows when you're
-    back (if it's still open), and its `FRIENDS.toastMs` start only once it's on screen.
+    back (if it's still open), and its `FRIENDS.toastMs` start only once it's on screen. It shows in the Colosseum too, where you only
+    watch (Dec 30). A long name's line takes two lines.
 - **Light and dark:** follows the device until you pick (Settings); same layout and accents in both.
 - **Gone from Settings (Eric, Oct 15):** "Relaxed pace" (each mode plays its own pace; `?pace=quick` is a test switch)
   and Crowd's "50 v 50 / Everyone moves" choice (Crowd is always team turns). A device's old picks (`brc.pace`,

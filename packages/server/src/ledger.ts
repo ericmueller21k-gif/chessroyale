@@ -1,6 +1,11 @@
 import { OPS, championAsset, crateDef, xpDayStart, type ChampionCopy, type CrateRoll, type SpendPlan, type TutorialPartId } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 
+/** The shop's `equipped` slots for the board you play on as White and as Black (Dec 30; accounts.ts setBoard); White's was the one board's before. */
+export const BOARD_SLOT = { w: "board", b: "board_b" } as const;
+/** Black's place set free: a row, as none there means White's board (setBoard). */
+export const NO_BOARD = "none";
+
 /**
  * The ledger (docs/decisions/2026-11-06-ledger.md; the audit of Nov 6, §1): every change to a balance or an inventory, one row per
  * leg, append-only. This is the only module that writes a balance table (wallets, boss_tokens, inventory, items, boss_crates,
@@ -657,7 +662,9 @@ export async function deleteItems(sql: Sql, a: LedgerAccount, ids: readonly stri
     ),
     stmt(`DELETE FROM equipped_items WHERE user_id = ? AND ${ours("equipped_items.item_id")}`, a.user, nonce),
     // (A crate board on your boards goes off with its copy: the shop's `equipped` row, slot "board", names it (Dec 19). Dec 21.)
-    stmt(`DELETE FROM equipped WHERE user_id = ? AND slot = 'board' AND ${ours("equipped.item_id")}`, a.user, nonce),
+    // (Black's place is set free, its row kept: with none it would be White's board. Dec 30.)
+    stmt(`UPDATE equipped SET item_id = '${NO_BOARD}' WHERE user_id = ? AND slot = '${BOARD_SLOT.b}' AND ${ours("equipped.item_id")}`, a.user, nonce),
+    stmt(`DELETE FROM equipped WHERE user_id = ? AND slot = '${BOARD_SLOT.w}' AND ${ours("equipped.item_id")}`, a.user, nonce),
     // (Its etchings go with it, counts and all: Dec 17, scoresheets. Their games' rows first, while the etchings still name the copy.)
     // (Each by the copies' ids first, so each is a search by its index, never a scan of every etching: the review of #1441, M2.)
     stmt(`DELETE FROM etching_games WHERE etching_id IN (SELECT e.id FROM etchings e WHERE e.item_id IN (SELECT value FROM json_each(?)) AND ${ours("e.item_id")})`, JSON.stringify(ids), nonce),
@@ -717,11 +724,14 @@ export function moveCopiesStatements(
     ),
     // (A crate board on its giver's boards: the shop's `equipped` row, slot "board", names the copy (Dec 19). Left, it came on again were the
     // copy traded back (Dec 21). By the givers' keys, so a search, never a scan.)
-    stmt(
-      `DELETE FROM equipped WHERE user_id IN (SELECT value FROM json_each(?)) AND slot = 'board' AND item_id IN (SELECT value FROM json_each(?)) AND ${ours.sql}`,
-      JSON.stringify([...new Set(moves.map((m) => m.from))]),
-      JSON.stringify(moves.map((m) => m.item)),
-      ...ours.params,
+    // (Black's place is set free, its row kept: with none it would be White's board. Dec 30.)
+    ...[`UPDATE equipped SET item_id = '${NO_BOARD}' WHERE slot = '${BOARD_SLOT.b}'`, `DELETE FROM equipped WHERE slot = '${BOARD_SLOT.w}'`].map((change) =>
+      stmt(
+        `${change} AND user_id IN (SELECT value FROM json_each(?)) AND item_id IN (SELECT value FROM json_each(?)) AND ${ours.sql}`,
+        JSON.stringify([...new Set(moves.map((m) => m.from))]),
+        JSON.stringify(moves.map((m) => m.item)),
+        ...ours.params,
+      ),
     ),
     ...moves.map((m) => stmt(`UPDATE items SET user_id = ?, got_at = ? WHERE id = ? AND user_id = ? AND ${ours.sql}`, m.to, op.now, m.item, m.from, ...ours.params)),
     ...(op.also?.(ours) ?? []),

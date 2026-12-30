@@ -90,5 +90,8 @@
   "common.threat": "Ameaça {n}",
   "common.yourProfile": "Seu perfil",
   "common.profileOf": "Perfil de {name}",
-  "common.difficultyLabel": "Dificuldade"
+  "common.difficultyLabel": "Dificuldade",
+  "common.focusMode": "Modo foco",
+  "common.focusWhat": "O que o modo foco faz",
+  "common.focusAbout": "Suas partidas 1 v 1 mostram só o tabuleiro, os nomes e os relógios, sem chat nem avisos até a partida acabar."
 }

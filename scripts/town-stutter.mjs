@@ -1,5 +1,5 @@
 // The town's stutter on a laptop on battery (Dec 6, notes/briefs/town-stutter.md on claude/director-notes): Eric's walk past Folio's
-// Folded House at his window's size (1360 x 948, ratio 1), the CPU slowed as a battery's clocks (`rate`), with `?report` on.
+// Folded House at his window's size (1366 x 768, ratio 1), the CPU slowed as a battery's clocks (`rate`), with `?report` on.
 // Per run: every frame's time (rAF), fps median / 5th / 1st percentile, % over 20 and 33 ms, the JS heap allocated per second (from the
 // trace's GC events: what each collection freed plus the heap's net growth), the GCs (count, total and worst ms) and the long tasks;
 // then the frame report's rows (`__townReport()`). `trace=FILE` keeps the raw trace.
@@ -30,7 +30,7 @@ const pct = (a, q) => {
 const r1 = (x) => Math.round(x * 10) / 10;
 
 async function run(browser, rate, traceFile) {
-  const ctx = await browser.newContext({ viewport: { width: 1360, height: 948 }, deviceScaleFactor: 1 });
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1 });
   await ctx.addInitScript(() => {
     try {
       localStorage.setItem("hunchess.tutorial.dismissed", "1");

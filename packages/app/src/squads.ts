@@ -23,7 +23,7 @@ import {
   type SquadsBlock,
   type SquadsServerMessage,
 } from "@chessroyale/chess/squads";
-import { account, playerName } from "./account.ts";
+import { account, beforeSignOut, playerName } from "./account.ts";
 import { MatchLink, ServerClock, partingWord } from "./link.ts";
 import { crumb } from "./problems.ts";
 import { t, type Key } from "./i18n/index.ts";
@@ -70,8 +70,11 @@ export const currentSquads = () => {
   const c = stored(CURRENT_KEY);
   return c && /^[A-Z2-9]{5}$/.test(c) && squadsSeat(c) ? c : null;
 };
+/** The party's pass you came into this lobby with, kept beside the seat: a reload still goes "Back to your party" after it (Dec 30). */
+const seatPartyKey = (code: string) => `${seatKey(code)}.party`;
 export function forgetSquads(code: string) {
   store(seatKey(code), null);
+  store(seatPartyKey(code), null);
   if (stored(CURRENT_KEY) === code) store(CURRENT_KEY, null);
 }
 
@@ -327,7 +330,7 @@ export class SquadsClient {
     readonly code: string,
     opts: { party?: string | null } = {},
   ) {
-    this.party = opts.party ?? null;
+    this.party = opts.party ?? stored(seatPartyKey(code));
   }
 
   subscribe(fn: () => void): () => void {
@@ -645,6 +648,7 @@ export class SquadsClient {
         if (!msg.test) this.cheatLines = false;
         this.error = null;
         store(seatKey(this.code), msg.token);
+        if (this.party) store(seatPartyKey(this.code), this.party);
         store(CURRENT_KEY, this.code);
         void this.reportSpeed();
         // (A reconnect: the server dropped what this screen was watching.)
@@ -1095,6 +1099,13 @@ export function rememberCrowdPass(lobby: string, pass: string) {
   store(CROWD_PASS_KEY, JSON.stringify({ lobby: lobby.toUpperCase(), pass }));
 }
 
+/** The friends whose 50 v 50 party you came into this lobby with, by account (as the party was when its match began), for their rings in the cut grid. */
+export function crowdMates(lobby: string | undefined): ReadonlySet<string> {
+  const code = lobby && crowdPassFor(lobby) ? currentParty("crowd") : null;
+  const last = code ? lastParty(code, "crowd") : null;
+  return new Set(last?.party.members.flatMap((m) => (m.uid && m.id !== last.me ? [m.uid] : [])));
+}
+
 /**
  * A party's kind: Squads', Boss Battle's (docs/decisions/2026-10-30-boss-party.md; /api/boss/party) or 50 v 50's (Nov 16,
  * docs/decisions/2026-11-16-crowd-party.md; /api/crowd/party: friends in by invite only).
@@ -1121,15 +1132,21 @@ export function forgetParty(code: string, kind: PartyKind = "squads") {
   if (stored(partyCurrentKey(kind)) === code.toUpperCase()) store(partyCurrentKey(kind), null);
 }
 
-/** A Squads party as this device last knew it (its people, and which one is you): its card shows this until the server answers. */
-function lastParty(code: string): { party: NetParty; me: string } | null {
+/**
+ * A Squads or 50 v 50 party as this device last knew it (its people, and which one is you): its card or screen shows this until the server
+ * answers. Only to the account that was in it (`by`): another one on this device saw the last one's names there (Dec 30).
+ */
+function lastParty(code: string, kind: PartyKind): { party: NetParty; me: string } | null {
   try {
-    const v = JSON.parse(stored(`${partyKey(code)}.last`) ?? "null") as { party: NetParty; me: string } | null;
-    return Array.isArray(v?.party?.members) ? v : null;
+    const v = JSON.parse(stored(`${partyKey(code, kind)}.last`) ?? "null") as { party: NetParty; me: string; by?: string } | null;
+    return Array.isArray(v?.party?.members) && !!v.by && v.by === account().profile?.user.id ? v : null;
   } catch {
     return null;
   }
 }
+
+/** The kinds whose people this device remembers (lastParty). */
+const remembered = (kind: PartyKind) => kind === "squads" || kind === "crowd";
 
 /** GET /api/squads/party/CODE (or Boss Battle's): open or not; null when it can't tell. */
 export async function partyStatus(code: string, kind: PartyKind = "squads"): Promise<boolean | null> {
@@ -1170,16 +1187,32 @@ export async function createParty(kind: PartyKind = "squads"): Promise<{ code: s
 export class PartyClient {
   party: NetParty | null = null;
   memberId: string | null = null;
-  /** Until `party` comes: a Squads party as this device last knew it. */
-  readonly last: { party: NetParty; me: string } | null;
+  /** Until `party` comes: a Squads or 50 v 50 party as this device last knew it (read again until your account is known: a reload). */
+  get last(): { party: NetParty; me: string } | null {
+    return (this.kept ??= remembered(this.kind) ? lastParty(this.code, this.kind) : null);
+  }
+  private kept: { party: NetParty; me: string } | null = null;
   error: string | null = null;
   /** Closed: left, or the party's gone. */
   done = false;
+  /** This page just made it: you lead it, before the server has said so. */
+  made = false;
   /** Connected and let in: until then, and while the connection's down, its people may be out of date and nothing sent arrives. */
   live = false;
   /** The connection dropped, or is taking MATCH_LINK.lateMs to be made: the card says "Connecting…" (one just opening says nothing). */
   down = false;
   private late: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * The leader's Find match (Squads' PLAY): on its way to the party ("asked": the button is greyed), the connection dropped before it
+   * answered ("dropped"), and back with no search begun, or no answer in MATCH_LINK.answerMs ("lost": the screen says so; it's never sent
+   * again by itself). Dec 30.
+   */
+  search: "asked" | "dropped" | "lost" | null = null;
+  /** Left for good, here or by signing out. */
+  left = false;
+  private noAnswer: ReturnType<typeof setTimeout> | undefined;
+  /** The party's last placing when it was tapped: the same one after isn't its answer. */
+  private askedAfter: number | undefined;
   /** The server's clock less this device's (ms), from the last message: a 50 v 50 party's invites lapse by the server's time. */
   skew = 0;
   /** A 50 v 50 party's placing handled on this page (its time). */
@@ -1202,6 +1235,7 @@ export class PartyClient {
     changed: () => {
       this.live = false;
       this.down = true;
+      if (this.search === "asked") this.search = "dropped";
       this.emit();
     },
   });
@@ -1212,9 +1246,7 @@ export class PartyClient {
     /** Placed: the lobby, its pass, and (a Boss Battle party) your seat in it. */
     private readonly onPlaced: (lobby: string, pass: string, seat: number) => void,
     readonly kind: PartyKind = "squads",
-  ) {
-    this.last = kind === "squads" ? lastParty(code) : null;
-  }
+  ) {}
 
   subscribe(fn: () => void): () => void {
     this.listeners.add(fn);
@@ -1240,6 +1272,7 @@ export class PartyClient {
 
   connect() {
     if (this.done) return;
+    liveParties.add(this);
     this.socket.connect();
     this.late = setTimeout(() => {
       if (this.live || this.done) return;
@@ -1261,6 +1294,8 @@ export class PartyClient {
 
   private onMessage(msg: PartyServerMessage) {
     if (typeof msg.now === "number") this.skew = msg.now - deviceNow();
+    // (Left, with the server's word still on its way: this device would remember the party again, and the next Party would go back into it.)
+    if (this.done && (msg.t === "welcome" || msg.t === "party")) return;
     switch (msg.t) {
       case "welcome":
         this.memberId = msg.memberId;
@@ -1273,7 +1308,13 @@ export class PartyClient {
       case "party": {
         this.party = msg.party;
         const p = msg.party.placed;
-        if (this.kind === "squads" && this.memberId) store(`${partyKey(this.code)}.last`, JSON.stringify({ party: { ...msg.party, state: "open", placed: undefined, busy: undefined }, me: this.memberId }));
+        if (this.search) {
+          const begun = msg.party.state === "queueing" || (msg.party.state === "placed" && p?.at !== this.askedAfter);
+          if (begun || !this.isLeader) this.search = null;
+          else if (this.search === "dropped") this.search = "lost";
+        }
+        const by = account().profile?.user.id;
+        if (remembered(this.kind) && this.memberId && by) store(`${partyKey(this.code, this.kind)}.last`, JSON.stringify({ party: { ...msg.party, state: "open", placed: undefined, busy: undefined }, me: this.memberId, by }));
         // Placed (a lobby with seats for everyone): join it, once per placing (a reload doesn't join an old one).
         if (msg.party.state === "placed" && p && this.kind === "crowd") {
           // (A 50 v 50 party: its socket stays open. Each placing once on this page: the app joins only while that lobby still waits
@@ -1293,6 +1334,7 @@ export class PartyClient {
       }
       case "error":
         if (msg.banned) showBanNotice();
+        this.search = null;
         this.error = fromServer(msg.message);
         if (msg.ended || msg.banned || !this.memberId) this.close();
         // (Kicked: this device forgets the party. So does one turned away from a 50 v 50 party: its next Party makes a new one.)
@@ -1308,7 +1350,19 @@ export class PartyClient {
   }
 
   queue() {
+    if (!this.live || this.search === "asked") return;
+    this.askedAfter = this.party?.placed?.at;
+    this.search = "asked";
     this.send({ t: "queue" });
+    // (A link that died without a word is found the sooner.)
+    this.socket.ping();
+    clearTimeout(this.noAnswer);
+    this.noAnswer = setTimeout(() => {
+      if (this.search !== "asked" || this.done) return;
+      this.search = "lost";
+      this.emit();
+    }, MATCH_LINK.answerMs);
+    this.emit();
   }
   cancel() {
     this.send({ t: "cancel" });
@@ -1349,18 +1403,36 @@ export class PartyClient {
     if (this.socket.open || this.done || !hello.token) this.send({ t: "leave" });
     else partingWord(this.url, hello, { t: "leave" });
     this.forget();
-    this.done = true;
+    this.done = this.left = true;
+    liveParties.delete(this);
     this.socket.end();
     setTimeout(() => this.close(), 150);
+    this.emit();
   }
 
   /** Close the socket. (Off to a lobby, the party keeps you as a member: "Back to your party" reconnects.) */
   close() {
     this.done = true;
+    liveParties.delete(this);
     clearTimeout(this.late);
+    clearTimeout(this.noAnswer);
     this.socket.dispose();
   }
 }
+
+/** The parties this page is connected to. */
+const liveParties = new Set<PartyClient>();
+/**
+ * Signing out, or deleting the account: out of every party it's in on this device, the connected ones and those only remembered (their
+ * screen closed), so no friend keeps a member who has gone.
+ */
+beforeSignOut(() => {
+  for (const p of [...liveParties]) p.leave();
+  for (const kind of ["squads", "crowd", "tower"] as const) {
+    const code = currentParty(kind);
+    if (code) new PartyClient(code, () => undefined, kind).leave();
+  }
+});
 
 /** A move in a board's position before it (the brilliant move just played): SAN if it reads, else as sent. */
 function sanBefore(m: LocalMatch, board: number, move: string): string {

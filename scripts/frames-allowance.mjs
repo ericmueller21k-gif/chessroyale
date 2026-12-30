@@ -18,7 +18,7 @@ const url = server.resolvedUrls.local[0];
 const b = await chromium.launch();
 const use =
   device === "desktop"
-    ? { viewport: { width: 1280, height: 800 } }
+    ? { viewport: { width: 1366, height: 768 } }
     : device === "narrow"
       ? { ...devices["iPhone SE"], browserName: undefined }
       : { ...devices["iPhone 13"], browserName: undefined };

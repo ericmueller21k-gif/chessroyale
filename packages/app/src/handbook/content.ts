@@ -62,6 +62,7 @@ import {
   itemDef,
   itemColor,
   BOSS_CRATES,
+  adminFirst,
   BOSS_CRATE_RIDERS,
   CROWD_PARTY_MAX,
   CROWD_SETTINGS,
@@ -129,6 +130,8 @@ export interface HandbookSources {
   /** Every boss crate's strip and riders (they share one template: core's bossCrate), and its boss ride's colors (Dec 5). */
   bossCrate: CrateDef;
   bossRideColors: readonly string[];
+  /** Whether a boss players can meet has more than one ride in its crate. */
+  severalRides: boolean;
   mythicCrate: CrateDef;
   /** An opening's chance of a bonus item (CRATE_BONUS). */
   crateBonus: number;
@@ -181,6 +184,8 @@ export const HANDBOOK_DEFAULTS: HandbookSources = {
   crates: CRATES,
   bossCrate: BOSS_CRATES[0]!,
   bossRideColors: BOSS_CRATE_RIDERS.exclusiveColors,
+  // (Never for a boss in the game for admins first: the Handbook hints at no boss a player can't meet.)
+  severalRides: BOSS_CRATES.some((c) => c.rides.length > 1 && !adminFirst({ id: c.boss })),
   mythicCrate: MYTHIC_CRATE,
   crateBonus: CRATE_BONUS.chance,
   colors: ITEM_COLORS,
@@ -556,7 +561,7 @@ ${stripRows}
 
 **Transcendent** is a second spin: ${second}.
 
-**Boss crates** hold the Beta Crate's hats, shades and gear in their boxes, and their boss's ride is the only item in their Transcendent spin. Landing on Rider gives one of ${n(riders.length, "ride")}, each equally likely: ${list(riders)}. A boss's ride from its own crate always comes in ${list(rideColors, "or")}, each equally likely, and ${list(onlyHere)} ${onlyHere.length > 1 ? "come" : "comes"} from no other crate.
+**Boss crates** hold the Beta Crate's hats, shades and gear in their boxes, and their Transcendent spin gives only their boss's own rides.${src.severalRides ? " When a boss has more than one ride, the crate's page shows the chance of each." : ""} Landing on Rider gives one of ${n(riders.length, "ride")}, each equally likely: ${list(riders)}. A boss's ride from its own crate always comes in ${list(rideColors, "or")}, each equally likely, and ${list(onlyHere)} ${onlyHere.length > 1 ? "come" : "comes"} from no other crate.
 
 **The Mythic Crate** is all Transcendent spins: ${mythic}.
 ${only.map((line) => `\n${line}\n`).join("")}
@@ -719,7 +724,7 @@ export const CREDITS = `
 - **Stockfish**, the chess engine (GPL-3.0): [source](/engine/stockfish-source.tar.gz) · [license](/engine/COPYING.txt)
 - **Maia-3** by the CSSLab, University of Toronto (AGPL-3.0): [source](/engine/maia/maia-box-source.tar.gz)
 - **Everything else** (fonts, libraries, and the puzzles on the 1 v 1 search, from the Lichess puzzle database): [licenses](/licenses/third-party.txt)
-- **Music and sounds:** Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves. None of it was made with AI.
+- **Music and sounds:** Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves.
 `;
 
 /** The legal sections, drawn from `screens/Legal.tsx` after the Handbook's own (their ids are /privacy's, /terms' and /contact's). */
@@ -730,7 +735,7 @@ export const LEGAL_SECTIONS = [
 ] as const;
 
 /** The line under the title. */
-export const HANDBOOK_INTRO = "Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves. None of it was made with AI.";
+export const HANDBOOK_INTRO = "Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves.";
 
 export interface HandbookPage {
   sections: (HandbookSection & { blocks: Block[] })[];

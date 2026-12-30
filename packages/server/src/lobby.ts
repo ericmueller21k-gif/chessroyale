@@ -436,6 +436,8 @@ export interface LobbyRecord {
   phase: "lobby" | "opening" | "vote" | "play" | "scoring" | "reveal" | "stageBreak" | "final" | "boss" | "phase2" | "results";
   humans: Human[];
   hostId: string | null;
+  /** (A private lobby, Dec 30) Who made it: its first seat. Start is theirs again whenever they're back before the match (`connect`). */
+  maker?: string;
   runner: RunnerSnapshot | null;
   bots: { id: string; name: string; skill: number }[];
   round: null | {
@@ -1634,6 +1636,9 @@ export class LobbyCore {
       // chosen now, as hostNow chooses (this device, as a rule; never an old tab while a step is asked: the review's S2; the delta's d1);
       // nobody can: as it was.)
       if (!this.r.hostId || !this.human(this.r.hostId)?.connected || !this.canAnswer(this.r.hostId)) this.r.hostId = this.hostNow() ?? this.r.hostId;
+      // (A private lobby's maker back before the match: theirs again, Start and the device that will score, as if they'd never dropped:
+      // nothing is being scored yet. Dec 30: a reload gave Start to a friend for good.)
+      else if (this.r.phase === "lobby" && this.r.maker === existing.id) this.r.hostId = existing.id;
       // (A real person back while a resident hosts: the host is chosen again now, so the work in flight goes to the person's device
       // below, and the resident's late answer isn't heard: scores and bossMove come from the host alone. The review's m1.)
       else if (!existing.resident && this.human(this.r.hostId)?.resident) {
@@ -1708,7 +1713,10 @@ export class LobbyCore {
     // A 50 v 50 party's member: in its group (they'll play on one team), while it has room for them.
     const crowd = !pl ? this.crowdPartyOf(party.pass) : undefined;
     if (crowd && crowd.ids.length < crowd.size) crowd.ids.push(id);
-    if (!this.r.hostId) this.r.hostId = id;
+    if (!this.r.hostId) {
+      this.r.hostId = id;
+      if (!this.r.auto && !pl) this.r.maker = id;
+    }
     delete this.r.emptiedAt;
     this.send(id, { t: "welcome", playerId: id, token: newToken, code: this.r.code }, false);
     this.broadcast(this.lobbyMessage(id), false);

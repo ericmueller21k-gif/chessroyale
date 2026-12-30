@@ -385,8 +385,9 @@ export const YourPawn = memo(function YourPawn({ look, side, hopAt, seat, childr
  * A Boss Battle party's teammates in the battle (Eric, Oct 29: "two small icons for teammates, small versions of their
  * pawns, no names"; docs/decisions/2026-10-30-boss-party.md): each one's pawn on a disc of their seat's color (their
  * arrows' color), over its head a check once they've picked this turn or "…" while they think. For whoever may kick (the
- * leader; those who have picked, when it's the leader who hasn't) a small "Kick" under each one who hasn't picked: grey
- * for the turn's first minute after its first pick, then live; a first tap asks ("Kick?"), a second kicks. A Boss Battle
+ * leader; those who have picked, when it's the leader who hasn't) a small "Kick" by each one who hasn't picked: grey
+ * for the turn's first minute after its first pick, then live; a first tap asks ("Kick?"), a second kicks. It stands in the "…"'s place,
+ * over the hat (Dec 30: under them it was off a small phone's screen, and over a weapon or the list on others). A Boss Battle
  * party's battle (`dk-team`, Eric, Dec 17): behind your pawn, one each side, in its box, so every figure keeps Boss alone's
  * size. A tower party's floor and the Hidden Boss's room (`dk-party`): a phone's under your pawn and the God King; a
  * computer's stacked by the board's corner, the God King in his place, you above him, your teammates above you.
@@ -437,6 +438,23 @@ function PartyMates({ match, side }: { match: GameView; side: "w" | "b" }) {
                   <path d="M6 12.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
               </span>
+            ) : can && firstAt !== null ? (
+              <span class="dk-mate-state ask">
+                <button
+                  type="button"
+                  class={`dk-kick${live ? "" : " off"}`}
+                  aria-disabled={!live || undefined}
+                  aria-label={say("boss.kickName", { name })}
+                  onClick={() => {
+                    if (!live) return;
+                    if (asking !== id) return setAsking(id);
+                    setAsking(null);
+                    match.partyKick?.(id);
+                  }}
+                >
+                  <Fit k={asking === id ? "boss.kickAsk" : "boss.kick"} />
+                </button>
+              </span>
             ) : (
               <span class="dk-mate-state think" aria-hidden="true">
                 <i />
@@ -444,22 +462,6 @@ function PartyMates({ match, side }: { match: GameView; side: "w" | "b" }) {
                 <i />
               </span>
             ))}
-            {can && firstAt !== null && (
-              <button
-                type="button"
-                class={`dk-kick${live ? "" : " off"}`}
-                aria-disabled={!live || undefined}
-                aria-label={say("boss.kickName", { name })}
-                onClick={() => {
-                  if (!live) return;
-                  if (asking !== id) return setAsking(id);
-                  setAsking(null);
-                  match.partyKick?.(id);
-                }}
-              >
-                <Fit k={asking === id ? "boss.kickAsk" : "boss.kick"} />
-              </button>
-            )}
           </div>
         );
       })}
@@ -972,7 +974,7 @@ function CommandMenu({ strike, struck, kingOff = false, items: yours = [], onPic
             {/* (Eric's layout, Dec 9: the icon and the name side by side, centered as one, the note centered under them.) */}
             <span class="gk-command-label">
               {/* (Each item's own icon, the shop's (Dec 7).) */}
-              {it.icon && isTowerItem(it.icon) && <TowerItemIcon id={it.icon} glow={false} class="gk-item-icon" />}
+              {it.icon && isTowerItem(it.icon) && <TowerItemIcon id={it.icon} class="gk-item-icon" />}
               <span class="gk-command-name">{it.label}</span>
             </span>
             <span class="gk-command-note">{it.note}</span>

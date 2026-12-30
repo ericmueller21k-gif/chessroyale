@@ -32,6 +32,7 @@
  * with someone unseen (no table is free for a game: a bot's card greys its Play); `__townTags()` the name tags drawn in the last frame.
  * docs/areas/town-square.md.
  */
+import { pageLocation } from "../fit/page.ts";
 import { t } from "../i18n/index.ts";
 import { roomLoadSlice } from "./shops/load-slice.ts";
 import { F as RF, CardWatch, FPS, FpsCount, FrameRec, NP, P, REC, browserOf, reportMs, setFps, setRec, summarize, timerStep, watchLongFrames, watchPrograms } from "./frame-report.ts";
@@ -78,11 +79,13 @@ import { baseHeading, stripAt } from "./strips.ts";
 import { StreetZoom, parkSide } from "./zoom-steps.ts";
 import { Renderer, pawnImage, pawnSvg, type Hit, type PlainPawn, type YouArt } from "./render.ts";
 import { dropRiders, leaveRider, ridersHeld, shareRider, watchRiderDrops, type Rider } from "./rides.ts";
+import { RideSeats } from "./ride-seats.ts";
+import { relationTo } from "../friends.ts";
 import { rideSpeed } from "../components/rides/scale.ts";
 import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sound.ts";
 import { tutorialWaits } from "../tutorial/progress.ts";
 import { tookIn, useTakeIn } from "../tutorial/take-in.ts";
-import { AREA_BANNER, BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, HOLIDAY_DUNGEON, ITEM_COLORS, ITEM_DEFS, MUSIC, PREVIEW_TOWN, TOWN_ITEM_FRAMES, TOWN_PICTURES, adminPlayable, mountOf, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
+import { AREA_BANNER, BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, HOLIDAY_DUNGEON, ITEM_COLORS, ITEM_DEFS, MUSIC, PREVIEW_TOWN, TOWN_ITEM_FRAMES, TOWN_PICTURES, adminFirst, adminPlayable, bossOfRide, mountOf, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
 import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
 import { ENGINE_3D, engineModule, lookOn, startBare3D, startTown3D, tagWho, type Town3D } from "./engine3d.ts";
@@ -108,6 +111,7 @@ import { FdButton } from "../components/FrontDoor.tsx";
 import { LeaveTownConfirm, TOWN_BACK_TO, type LeaveTo, setRequestWaiting } from "./LeaveTown.tsx";
 import type { TownPages } from "./TownChatTools.tsx";
 import { HiddenRoomClient, type RoomOutcome } from "./hidden-net.ts";
+import { keepHiddenFight } from "./hidden-fight.ts";
 import { RoomNote } from "./HiddenRoom.tsx";
 import { Confirm } from "../components/MatchMenu.tsx";
 import { TOWER_WORDS, askFloor, enterTowerFloor, livesOf, startOver, towerApi, type FloorPlay, type FloorStart, type RunKind, type TowerStripInfo } from "../tower.ts";
@@ -1207,6 +1211,8 @@ export function TownScreen({
   const summon = async (o: Extract<RoomOutcome, { kind: "fight" }>) => {
     if (summoning.current) return;
     summoning.current = true;
+    // (Kept from the start: the page loaded again during the summoning goes on into the fight.)
+    keepHiddenFight({ uid: account().profile?.user.id ?? "", lobby: o.lobby, pass: o.pass, seat: o.seat });
     // (The town closed with "Leave and cancel" just as the fourth joined: the summoning has started for everyone, so straight into the
     // fight with them; review m1.)
     if (gone.current) return onHiddenFight?.(o.lobby, o.pass, o.seat, null);
@@ -1819,7 +1825,7 @@ export function TownScreen({
           <div class="boss-loading town-loading town-broken" role="alert">
             <strong class="boss-loading-title">{broken === "unsupported" ? t("town.cantRun") : t("town.didntLoad")}</strong>
             {broken === "retry" && (
-              <button type="button" class="town-btn" onClick={() => location.reload()}>
+              <button type="button" class="town-btn" onClick={() => pageLocation().reload()}>
                 <Fit k="town.retry" />
               </button>
             )}
@@ -1987,7 +1993,7 @@ function startTown(
     reportTownFallback(why);
     const u = new URL(location.href);
     u.pathname = "/town";
-    location.replace(u.href);
+    pageLocation().replace(u.href);
   };
   /** The context that draws the town is lost: the world engine's once it's started (it draws on this canvas), else the painter's. */
   const glLost = () => (eng ? eng.lost : painter.lost);
@@ -2267,6 +2273,28 @@ function startTown(
   /** The rider your look asked for last (its frames may still be coming), and the one drawn now: each holds a share. */
   let youRide: Rider | null = null;
   let youShown: Rider | null = null;
+  /** Which of the others show their ride: the nearest different ones, a friend's first (ride-seats.ts, Dec 30). Settled as the frames run. */
+  const seats = new RideSeats<Person>({
+    max: TOWN_FEEL.ridersMost,
+    give: TOWN_FEEL.ridersGive,
+    dist: (p) => {
+      // (A bot at home: last.)
+      if (p.home) return 1e6;
+      const [a, b] = [p.walker.here(), town.you.walker.here()];
+      return Math.max(Math.abs(wrapFX(a.c - b.c)), Math.abs(wrapFY(a.r - b.r)));
+    },
+    friend: (p) => !!p.uid && relationTo(p.uid) === "friend",
+    // (Its frames on their way: on foot meanwhile, in its rider's box.)
+    coming: (p, rd) => void r.ridersSoon.set(p.id, rd),
+    ready: (p, rd) => void (alive && r.riders.set(p.id, rd)),
+    off: (p, rd) => {
+      if (r.riders.get(p.id) === rd) (forget3d(p), r.forgetLook(p));
+      r.riders.delete(p.id);
+      r.ridersSoon.delete(p.id);
+    },
+    leave: leaveRider,
+  });
+  let seatsAt = 0;
   /**
    * (Nov 26) The pawns' crate items on their way (the bots', yours as the town opens): the loading screen waits for them (with no time
    * cap since Nov 28: `loadTown`) and keeps their pictures. A bot's dressed pawn was made just after it and uploaded the first time it showed.
@@ -2317,9 +2345,8 @@ function startTown(
     // (Its pace on its ride, as yours: Cheetah Shoes twice a bot's.)
     p.walker.stepMs = TOWN_FEEL.botStepMs / rideSpeed(on?.def);
     const mount = (art: YouArt | null, back: YouArt | null) => {
-      const rd = on && ride(on, art, back, plain, lk.side === "dark" ? "b" : "w", `${lk.side}|${lk.tint ?? ""}|${lookKey(wear)}`, (rd) => alive && r.riders.set(p.id, rd));
-      // (Its frames on their way: on foot meanwhile, in its rider's box.)
-      if (rd && alive) r.ridersSoon.set(p.id, rd);
+      const pawn = `${lk.side}|${lk.tint ?? ""}|${lookKey(wear)}`;
+      if (on && alive && !hasLeft(p)) seats.want(p, `${JSON.stringify(on)}|${pawn}`, (done) => ride(on, art, back, plain, lk.side === "dark" ? "b" : "w", pawn, done));
     };
     if (!lookKey(wear)) mount(null, null);
     else
@@ -2342,7 +2369,8 @@ function startTown(
     // from every ride, in a random item color; dressed with the bots below. `?crowdRides=N` (Dec 9): a test's crowd the same.)
     const riders = Math.floor(TOWN_ASKED.crowdRides) || 0;
     if (riders > 0) {
-      const rides = ITEM_DEFS.filter((d) => d.slot === "ride");
+      // (Never the ride of a boss who's in the game for admins first: anyone can ask for this crowd.)
+      const rides = ITEM_DEFS.filter((d) => d.slot === "ride" && !adminFirst({ id: bossOfRide(d.hunchess ?? d.id) ?? "" }));
       const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)]!;
       for (const p of town.crowd.slice(0, riders))
         if (!isSprite(p.look)) p.look = { ...p.look, wear: { ride: { def: pick(rides).id, color: pick(ITEM_COLORS).id, blemish: 0, seed: 0 } } };
@@ -2688,6 +2716,7 @@ function startTown(
     if (press.hold(performance.now())) startRun(performance.now());
     keysWalk();
     tick(town, now);
+    if (now - seatsAt > f.ridersCheckMs) ((seatsAt = now), seats.settle());
     // (Your ride's moving sound: only "you moved, on this ride" here; ride-sound.ts does the rest off the frame.)
     if (town.you.walker.moving()) rideMoving(r.youRider?.id);
     // A bot's card: whether a table is free for you both, to grey its Play (checked only while one is open: no search).
@@ -3987,8 +4016,11 @@ function startTown(
       bar.say("items");
       await wait("items", dressing);
       bar.say("rides");
-      const riders = new Set([r.youSoon, ...r.ridersSoon.values()].filter((rd): rd is Rider => !!rd));
-      await wait("rides", [...riders].map((rd) => new Promise<void>((go) => rd.settled(go))));
+      // (Only yours, Dec 30: the others' are made a few ms a frame from here on and appear as each is ready. Waiting for all of them, a town
+      // with 33 riders kept its card up for over two minutes on a software GPU.)
+      seats.settle();
+      const mine = r.youSoon;
+      await wait("rides", mine ? [new Promise<void>((go) => mine.settled(go))] : []);
       if (!alive) return;
       // (Each one's outfit and ride, and an item's loop frames, Nov 27: asked of the picture service now, uploaded below with the rest,
       // so walking uploads none. And whatever else was asked for meanwhile, someone come in during the load: made now.)
@@ -4280,6 +4312,7 @@ function startTown(
     others: (left: Person[], dressed: Person[], came: Person[] = []) => {
       if (card?.kind === "person" && left.includes(town.people[card.i]!)) setCard(null);
       for (const p of left) {
+        seats.gone(p);
         forget3d(p);
         r.forgetLook(p);
       }
@@ -4294,11 +4327,10 @@ function startTown(
         pumpSoon();
       }
       for (const p of dressed) {
+        seats.gone(p);
         forget3d(p);
         r.forgetLook(p);
         r.botArt.delete(p.id);
-        r.riders.delete(p.id);
-        r.ridersSoon.delete(p.id);
         p.walker.stepMs = TOWN_FEEL.botStepMs;
         dressPerson(p);
       }

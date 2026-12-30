@@ -507,6 +507,22 @@ describe("1 v 1's room: playing", () => {
     expect(r.last("b", "game")?.game.end).toMatchObject({ result: "1/2-1/2", reason: "agreement" });
   });
 
+  it("an Accept after the offer lapsed (your own move went just before it) does nothing: it isn't a new offer of yours (Dec 30)", () => {
+    const r = playing();
+    r.send("w", { t: "move", uci: "e2e4", ply: 0 });
+    r.send("b", { t: "move", uci: "e7e5", ply: 1 });
+    r.send("b", { t: "draw" });
+    r.send("w", { t: "move", uci: "g1f3", ply: 2 });
+    expect(r.record.game).toMatchObject({ drawOffer: null, end: null });
+    r.send("w", { t: "draw", accept: true });
+    expect(r.record.game).toMatchObject({ drawOffer: null, end: null });
+    // Offered by hand, it's an offer; and an Accept of one that stands is the draw.
+    r.send("w", { t: "draw" });
+    expect(r.record.game!.drawOffer).toBe("w");
+    r.send("b", { t: "draw", accept: true });
+    expect(r.record.game!.end).toMatchObject({ result: "1/2-1/2", reason: "agreement" });
+  });
+
   it("a test's clock: each side's seconds and no increment", () => {
     const r = playing("rapid", "rapid", { testSeconds: 8 });
     expect(r.core().view().clock).toEqual({ baseSeconds: 8, incrementSeconds: 0 });

@@ -1,3 +1,4 @@
+import { pageLocation } from "./fit/page.ts";
 import { APP_CACHE } from "@chessroyale/core";
 
 /**
@@ -47,7 +48,7 @@ export function reloadForStaleChunk(now = Date.now()): boolean {
   }
   reloading = true;
   savePlace();
-  location.reload();
+  pageLocation().reload();
   return true;
 }
 
@@ -56,7 +57,7 @@ export function reloadOnTap(): void {
   if (reloading) return;
   reloading = true;
   savePlace();
-  location.reload();
+  pageLocation().reload();
 }
 
 /** Where the player is, kept across that reload: a screen's own (the town's: town/Town.tsx), for the address it's at. */

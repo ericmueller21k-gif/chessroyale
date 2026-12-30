@@ -11,6 +11,7 @@ import { questCountdowns, useQuests, useQuestsDot } from "../quests.ts";
 import { StreakNote, StreakTrack, yourStreak } from "./StreakTrack.tsx";
 import { refreshProfile } from "../account.ts";
 import { useAccount } from "../screens/Profile.tsx";
+import { useQuiet } from "../scoresheets/focus.ts";
 
 /**
  * The daily quests overlay (design: notes/briefs/design-xp-quests.md, section 5; Eric's reference of Nov 9): a framed card over
@@ -101,7 +102,9 @@ export const QuestsBarIcon = () => (
  * a quest moved since you last opened the overlay. Home's dot (`.fd-dot`) on the button's top-right corner, over it, so nothing moves.
  */
 export function QuestsDot() {
-  return useQuestsDot() ? <span class="fd-dot quests-dot" data-testid="quests-dot" aria-hidden="true" /> : null;
+  const dot = useQuestsDot();
+  const quiet = useQuiet();
+  return dot && !quiet ? <span class="fd-dot quests-dot" data-testid="quests-dot" aria-hidden="true" /> : null;
 }
 
 /** The quest's picture, in its tile (the Item Forger's, Dec 17: the Forge's dull sword, upright). */

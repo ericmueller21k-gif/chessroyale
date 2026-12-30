@@ -26,7 +26,7 @@ const server = await createServer({ root: "packages/app", configFile: "packages/
 await server.listen();
 const url = server.resolvedUrls.local[0];
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
-const context = device === "desktop" ? { viewport: { width: 1280, height: 800 } } : { ...devices["iPhone 13"] };
+const context = device === "desktop" ? { viewport: { width: 1366, height: 768 } } : { ...devices["iPhone 13"] };
 const width = device === "desktop" ? 720 : 390;
 
 function gif(dir, file) {

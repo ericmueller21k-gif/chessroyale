@@ -37,7 +37,7 @@ import { BATTLE_TOWER, CHROMAS, type ChromaId, COUNTRY_CODES, cleanCountry, flag
 import { towerApi } from "../tower.ts";
 import { refreshUnlocks } from "../unlocks.ts";
 import { Glyph } from "../components/Glyph.tsx";
-import { focusMode, setFocusMode } from "../scoresheets/focus.ts";
+import { setFocusMode, useFocusMode } from "../scoresheets/focus.ts";
 
 /** A setting you switch on or off: a title, what it does, and the switch. */
 function Toggle({ title, checked, disabled, onChange, children }: { title: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void; children?: ComponentChildren }) {
@@ -474,7 +474,7 @@ function FlagChoice({ flag }: { flag: Flag | undefined }) {
  * friends, how to play (the HunChess Handbook, with the privacy policy and terms in it: Eric, Dec 1), help (the feedback sheet:
  * bugs, feedback, ideas), installing and your sign-in; and for admins, testing (See the game as a player, practice mode, the eval bar).
  */
-function SettingsPage({ onBack, onHandbook }: { onBack: () => void; onHandbook?: () => void }) {
+function SettingsPage({ onBack, onHandbook, onSoundtrack }: { onBack: () => void; onHandbook?: () => void; onSoundtrack?: () => void }) {
   const { config, profile, failed } = useAccount();
   useRedrawOn(onMuteChange);
   useRedrawOn(onMusicChange);
@@ -483,7 +483,7 @@ function SettingsPage({ onBack, onHandbook }: { onBack: () => void; onHandbook?:
   useRedrawOn(onPrefsChange);
   const [anim, setAnim] = useState(crowdAnimations);
   const [trail, setTrail] = useState(crowdTrail);
-  const [focus, setFocus] = useState(focusMode);
+  const focus = useFocusMode();
   const [chatOn, setChatOn] = useState(() => !chatOff());
   // Chat's opt-in (chat-on.ts): the account's, read again when it changes.
   const [typedOn, setTyped] = useState(chatOnNow);
@@ -542,6 +542,10 @@ function SettingsPage({ onBack, onHandbook }: { onBack: () => void; onHandbook?:
         <Toggle title={t("settings.music")} checked={!isMuted() && musicOn()} disabled={isMuted()} onChange={setMusicOn}>
           {isMuted() ? t("settings.musicOff") : t("settings.musicInfo")}
         </Toggle>
+        {/* (The songs whole, /soundtrack: for an account, so a guest sees it greyed, as Purchases.) */}
+        <button type="button" class={`fd-row-link settings-soundtrack${limitedGuest() ? " guest-locked" : ""}`} onClick={() => guestTap() || onSoundtrack?.()}>
+          {t("settings.soundtrack")}
+        </button>
         <Toggle title={t("settings.vibration")} checked={canVibrate && vibrationOn()} disabled={!canVibrate} onChange={setVibrationOn}>
           {greyed ? told("settings", greyed) : t("settings.vibrationInfo")}
         </Toggle>
@@ -603,16 +607,9 @@ function SettingsPage({ onBack, onHandbook }: { onBack: () => void; onHandbook?:
       <section class="fd-section">
         <h2 class="fd-label">{t("settings.duel")}</h2>
         <FlagChoice flag={profile?.flag} />
-        {/* (Scoresheets, part 3, Dec 17: off unless switched on, per device; scoresheets/DuelEtchings.tsx.) */}
-        <Toggle
-          title={t("settings.focus")}
-          checked={focus}
-          onChange={(on) => {
-            setFocus(on);
-            setFocusMode(on);
-          }}
-        >
-          {t("settings.focusInfo")}
+        {/* (The same switch as the 1 v 1 search's: FocusSwitch.tsx.) */}
+        <Toggle title={t("common.focusMode")} checked={focus} onChange={setFocusMode}>
+          {t("common.focusAbout")}
         </Toggle>
       </section>
 

@@ -1,11 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DUEL_LINK, LEAVING, MATCH_LINK } from "@chessroyale/core";
-import { DUEL_PING } from "@chessroyale/chess/duel";
+import { DUEL_PING, DUEL_PONG } from "@chessroyale/chess/duel";
 
 /**
  * Leaving with no connection (Dec 24, link.ts `partingWord`): Resign or Leave pressed while the match's or party's socket is down is said, as
  * that seat, once there's a way through, though the screen has long gone. And a party's socket is watched as a match's is.
  */
+
+/** The account on this device. */
+const who = vi.hoisted(() => ({ id: "u1" as string | null }));
+vi.mock("../src/account.ts", async (real) => {
+  const m = await real<typeof import("../src/account.ts")>();
+  return { ...m, account: () => ({ ...m.account(), profile: who.id ? { user: { id: who.id } } : null }) };
+});
 
 type Sock = { url: string; readyState: number; sent: { t: string; token?: string }[]; raw: string[]; onopen: () => void; onmessage: (e: { data: string }) => void; onclose: (e: { code: number }) => void };
 const made: Sock[] = [];
@@ -14,6 +21,7 @@ const kept = new Map<string, string>();
 beforeEach(() => {
   made.length = 0;
   kept.clear();
+  who.id = "u1";
   vi.stubGlobal(
     "WebSocket",
     class {
@@ -267,5 +275,176 @@ describe("a party's socket", () => {
     open(made.at(-1)!, welcome);
     expect(now()).toEqual({ live: true, down: false });
     p.close();
+  });
+});
+
+describe("a 50 v 50 party on this device (Dec 30)", () => {
+  const welcome = { t: "welcome", memberId: "m1", token: "tok" };
+  const party = { t: "party", party: { code: "ABCDE", state: "open", leaderId: "m1", members: [{ id: "m1", name: "Ann", connected: true }, { id: "m2", name: "Bo", connected: true }] } };
+  const keptNow = () => [...kept.keys()].filter((k) => k.startsWith("brc.crowdparty."));
+  const word = (ws: Sock, msg: object) => ws.onmessage({ data: JSON.stringify({ ...msg, now: Date.now() }) });
+  const join = async () => {
+    const { PartyClient } = await import("../src/squads.ts");
+    const p = new PartyClient("ABCDE", () => undefined, "crowd");
+    p.connect();
+    const ws = made.at(-1)!;
+    open(ws, welcome);
+    word(ws, party);
+    return { p, ws, PartyClient };
+  };
+
+  it("its people are remembered while you're in it", async () => {
+    const { PartyClient } = await join();
+    expect(new PartyClient("ABCDE", () => undefined, "crowd").last).toMatchObject({ me: "m1", party: { members: [{ name: "Ann" }, { name: "Bo" }] } });
+  });
+
+  it("and shown to the account that was in it alone: another one on this device never sees its names, nor one not known yet (Dec 30)", async () => {
+    const { PartyClient } = await join();
+    const [other, unknown] = [new PartyClient("ABCDE", () => undefined, "crowd"), new PartyClient("ABCDE", () => undefined, "crowd")];
+    who.id = "u2";
+    expect(other.last).toBeNull();
+    who.id = null;
+    expect(unknown.last).toBeNull();
+    // (A reload: its own account is known a moment later.)
+    who.id = "u1";
+    expect(unknown.last?.party.members).toHaveLength(2);
+  });
+
+  it("Find match: greyed from the tap to the party's answer; lost with its connection, it says so and never goes by itself (Dec 30)", async () => {
+    const { p, ws } = await join();
+    p.queue();
+    p.queue();
+    expect(ws.sent.filter((x) => x.t === "queue")).toHaveLength(1);
+    expect(ws.raw.at(-1), "a ping goes with it, so a dead link is found the sooner").toBe(DUEL_PING);
+    // (A friend's news isn't the answer; the search is.)
+    word(ws, party);
+    expect(p.search).toBe("asked");
+    word(ws, { ...party, party: { ...party.party, state: "queueing" } });
+    expect(p.search).toBeNull();
+    // Back in the party (its last placing still there), again, and the link goes silent.
+    const back = { ...party, party: { ...party.party, state: "placed", placed: { lobby: "LBBYA", pass: "x", at: 5 } } };
+    word(ws, back);
+    p.queue();
+    word(ws, back);
+    expect(p.search).toBe("asked");
+    await vi.advanceTimersByTimeAsync(DUEL_LINK.deadAfterMs + 2 * DUEL_LINK.pingEveryMs);
+    // (No answer by MATCH_LINK.answerMs, and then the link found dead: "Connecting…" first, as it's down.)
+    expect({ search: p.search, down: p.down }).toEqual({ search: "lost", down: true });
+    const again = made.at(-1)!;
+    open(again, welcome);
+    word(again, back);
+    expect(p.search).toBe("lost");
+    expect(again.sent.map((x) => x.t)).toEqual(["hello"]);
+    // The next tap goes; and one the party did hear before the drop is a search, with nothing to say.
+    p.queue();
+    expect(again.sent.map((x) => x.t)).toEqual(["hello", "queue"]);
+    cut(again);
+    expect(p.search).toBe("dropped");
+    await vi.advanceTimersByTimeAsync(2_000);
+    open(made.at(-1)!, welcome);
+    word(made.at(-1)!, { ...party, party: { ...party.party, state: "queueing" } });
+    expect(p.search).toBeNull();
+    p.close();
+  });
+
+  it("Find match with no answer on a healthy link (the party no longer has you): given up in MATCH_LINK.answerMs, and it says so (Dec 30)", async () => {
+    const { p, ws } = await join();
+    const pong = setInterval(() => ws.onmessage({ data: DUEL_PONG }), 1_000);
+    p.queue();
+    await vi.advanceTimersByTimeAsync(MATCH_LINK.answerMs - 100);
+    expect(p.search).toBe("asked");
+    await vi.advanceTimersByTimeAsync(200);
+    expect({ search: p.search, live: p.live }).toEqual({ search: "lost", live: true });
+    // Its answer after all, late: a search, with nothing more to say.
+    word(ws, { ...party, party: { ...party.party, state: "queueing" } });
+    await vi.advanceTimersByTimeAsync(MATCH_LINK.answerMs);
+    expect(p.search).toBeNull();
+    clearInterval(pong);
+    p.close();
+  });
+
+  it("signing out, here or everywhere, and deleting the account leave its parties first, the connected and the remembered (Dec 30)", async () => {
+    const { signOut, deleteMyAccount } = await import("../src/account.ts");
+    for (const [name, out] of [["sign out", () => signOut()], ["everywhere", () => signOut(true)], ["delete", () => deleteMyAccount()]] as const) {
+      made.length = 0;
+      kept.clear();
+      const { p, ws, PartyClient } = await join();
+      const placed: string[] = [];
+      const tower = new PartyClient("TWRAA", (lobby) => void placed.push(lobby), "tower");
+      tower.connect();
+      const towerWs = made.at(-1)!;
+      open(towerWs, welcome);
+      // (A Squads party whose card is closed: only its seat kept.)
+      kept.set("brc.party.SQDAA", "sq-tok");
+      kept.set("brc.party.current", "SQDAA");
+      const said: string[] = [];
+      vi.stubGlobal("location", { ...location, replace() {} });
+      vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+        // (Said before the server is told: the account can still speak.)
+        if (/logout|delete/.test(String(url))) said.push(...[ws, towerWs].map((x) => x.sent.at(-1)!.t));
+        return new Response(JSON.stringify({ user: { id: "guest" } }), { status: 200, headers: { "content-type": "application/json" } });
+      }));
+      await out();
+      expect(said, name).toEqual(["leave", "leave"]);
+      expect([p.done, p.left, tower.left], name).toEqual([true, true, true]);
+      const squads = made.at(-1)!;
+      expect(squads.url, name).toBe("wss://hunchess.test/api/squads/party/SQDAA/ws");
+      open(squads, welcome);
+      expect(squads.sent.map((x) => [x.t, x.token]), name).toEqual([["hello", "sq-tok"], ["leave", undefined]]);
+      // The party's search finding a lobby meanwhile takes nobody there.
+      word(towerWs, { t: "party", party: { ...party.party, state: "placed", placed: { lobby: "LBBYA", pass: "x", at: 9 } } });
+      expect(placed, name).toEqual([]);
+      expect([...kept.keys()].filter((k) => /party/.test(k)), name).toEqual([]);
+      await vi.advanceTimersByTimeAsync(2_000);
+    }
+  });
+
+  it("the town's Join on a tower party that never answers says it couldn't be reached, and is out of it (Dec 30)", async () => {
+    const { joinTowerPartyAnswer, towerParty } = await import("../src/tower-party.ts");
+    const { t } = await import("../src/i18n/index.ts");
+    const said = joinTowerPartyAnswer("TWRBB", 5_000);
+    await vi.advanceTimersByTimeAsync(5_100);
+    expect(await said).toBe(t("tower.partyNoReach"));
+    expect(towerParty()).toBeNull();
+  });
+
+  it("left: it's forgotten, and the server's word still on its way doesn't bring it back", async () => {
+    const { p, ws, PartyClient } = await join();
+    p.leave();
+    expect(keptNow()).toEqual([]);
+    word(ws, welcome);
+    word(ws, party);
+    expect(keptNow()).toEqual([]);
+    expect(new PartyClient("ABCDE", () => undefined, "crowd").last).toBeNull();
+  });
+
+  it("the cut grid's rings: your friends in it by account, never you, in the lobby it placed you in and no other", async () => {
+    const { crowdMates, rememberCrowdPass } = await import("../src/squads.ts");
+    const { ws } = await join();
+    word(ws, { ...party, party: { ...party.party, members: [{ id: "m1", uid: "u1", name: "Ann", connected: true }, { id: "m2", uid: "u2", name: "Bo", connected: true }] } });
+    expect([...crowdMates("LBBYA")]).toEqual([]);
+    rememberCrowdPass("LBBYA", "pass");
+    expect([...crowdMates("LBBYA")]).toEqual(["u2"]);
+    expect([...crowdMates("LBBYB")]).toEqual([]);
+    expect([...crowdMates(undefined)]).toEqual([]);
+  });
+
+  it("closed, or turned away: it's forgotten", async () => {
+    const a = await join();
+    word(a.ws, { t: "closed" });
+    expect(keptNow()).toEqual([]);
+    const { p } = await join();
+    p.close();
+    // (Back later: the party's gone, so the server turns this device away.)
+    const { PartyClient } = a;
+    const again = new PartyClient("ABCDE", () => undefined, "crowd");
+    expect(again.last).not.toBeNull();
+    again.connect();
+    const ws = made.at(-1)!;
+    ws.readyState = 1;
+    ws.onopen();
+    word(ws, { t: "error", message: "That party has closed." });
+    expect(keptNow()).toEqual([]);
+    expect(again.done).toBe(true);
   });
 });

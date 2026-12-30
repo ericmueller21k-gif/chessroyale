@@ -603,7 +603,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
                 </>
               ) : diceLine ? (
                 <>
-                  <TowerItemIcon id="dice-block" glow={false} class="gk-item-icon" />
+                  <TowerItemIcon id="dice-block" class="gk-item-icon" />
                   <strong data-dice-dock=""><Say>{diceLine}</Say></strong>
                 </>
               ) : momentLine ? (

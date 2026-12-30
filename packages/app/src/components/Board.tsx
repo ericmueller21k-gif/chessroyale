@@ -6,6 +6,7 @@ import { honeyFen, nextHoney, onBrambleChange } from "../bramble-show.ts";
 import { play } from "../sound.ts";
 import { boardKnock } from "../move-sound.ts";
 import { OwnBoard } from "../board/OwnBoard.tsx";
+import { useBoardColors } from "../board/played.ts";
 import type { BoardProps } from "../board/types.ts";
 
 export type { Arrow, BoardProps } from "../board/types.ts";
@@ -15,12 +16,14 @@ export type { Arrow, BoardProps } from "../board/types.ts";
  * the position as the crowd sees it: while Smudgy's rook hides, that pawn-shaped piece is a pawn here, in every screen
  * and size, with its move dots, its check ring and its knock (camo.ts). `unmasked`: the position as the game holds it. A balloon of
  * Babur's that has just landed isn't on its square until its landing's puff (tiger-show.ts), nor
- * Bramble's bubble until it touches (bramble-show.ts), on every screen alike.
+ * Bramble's bubble until it touches (bramble-show.ts), on every screen alike. Its colors are those of the board you picked for your color
+ * in the game it's in (board/played.ts).
  */
 export function Board(props: BoardProps) {
   const { lastMove, small, silent } = props;
   const fen = honeyFen(balloonFen(props.unmasked ? props.fen : seenFen(props.fen), Date.now()), Date.now());
   useLandingWake();
+  const colors = useBoardColors(props.orientation);
   const prevFen = useRef<string | null>(null);
   const lastSound = useRef(0);
 
@@ -40,7 +43,7 @@ export function Board(props: BoardProps) {
     play(knock);
   }, [fen]);
 
-  return <OwnBoard {...props} fen={fen} />;
+  return <OwnBoard {...props} fen={fen} colors={colors} />;
 }
 
 /** Draws the board again as a landing balloon's or bubble's piece goes on, and whenever a landing is noted. */

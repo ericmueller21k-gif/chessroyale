@@ -15,10 +15,9 @@ import { ChatText, EmojiPicker, sayLabel } from "../chat-emoji.tsx";
 import { TYPE_LOCK_TEXT, chatOn, setChatOn } from "../chat-on.ts";
 import { useTurnChatOn } from "./ChatOptIn.tsx";
 import { UserIcon } from "./PixelIcon.tsx";
-import { useRedrawOn } from "../hooks.ts";
+import { useMedia, useRedrawOn } from "../hooks.ts";
 import { DEFAULT_ICON } from "../glyph-art.ts";
 import { cutTownText, withChatCode } from "../town/chat-net.ts";
-import { media } from "../media";
 
 /**
  * Quick chat in a match: preset lines and emoji only (see DECISIONS.md, "Quick chat in matches"). It never covers
@@ -37,18 +36,8 @@ export const LOCKED_PHONE = "(max-width: 899px) and (min-height: 520px)";
  * skeleton in the slot above it (Crowd.tsx SlotSkeleton). styles.css, "The 50 v 50 at 900-1099 px". */
 export const CROWD_MID = "(min-width: 900px) and (max-width: 1099px) and (min-height: 600px)";
 
-export function useMedia(query: string): boolean {
-  // (Every width with the upright-tablet rule: media.ts.)
-  const [on, setOn] = useState(() => matchMedia(media(query)).matches);
-  useEffect(() => {
-    const mq = matchMedia(media(query));
-    const fn = () => setOn(mq.matches);
-    mq.addEventListener("change", fn);
-    fn();
-    return () => mq.removeEventListener("change", fn);
-  }, [query]);
-  return on;
-}
+// (hooks.ts has it, for a screen without the chat.)
+export { useMedia };
 
 /** The chat of a match, if it's on (online Crowd and boss raids; from the lobby before the match). None in a match of one seat. */
 export const chatOf = (match: GameView): MatchChat | null => (match.chat?.enabled && !oneSeat(match) ? match.chat : null);

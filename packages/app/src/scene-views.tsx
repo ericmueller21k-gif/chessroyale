@@ -5,6 +5,7 @@ import { restLine } from "./rest-words.ts";
  * with the fields its screen reads (its boss's view from a real match runner with a stand-in engine), and its XP and rank are given up
  * front (xp.ts `sceneGame`), so no screen asks for them. Loaded only when a scene opens (main.tsx).
  */
+import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { useMedia } from "./components/QuickChat.tsx";
 import { t } from "./i18n/index.ts";
@@ -36,7 +37,10 @@ import { MatchRunner, applyMove, legalMoves, sanLineToUci, toSan, type Opening }
 import type { DuelSession, DuelSide, DuelSnapshot, DuelTalk } from "./duel.ts";
 import { MatchChat } from "./chat.ts";
 import type { GameView, MoveRecord, Standing } from "./game.ts";
+import { FocusSwitch } from "./components/FocusSwitch.tsx";
+import { DuelFocus } from "./screens/DuelFocus.tsx";
 import { DuelFront, DuelWatch, searchStage } from "./screens/Duel.tsx";
+import { CrowdCut } from "./screens/Crowd.tsx";
 import { ResultsScreen } from "./screens/Results.tsx";
 import { SquadsScreen } from "./screens/Squads.tsx";
 import { QueueScreen, type QueueView } from "./screens/Queue.tsx";
@@ -52,7 +56,7 @@ import { EventLoading } from "./events/EventsUI.tsx";
 import { TradePage, heldWhy } from "./components/Trade.tsx";
 import { TradeCheckCard, type TradeCheckProps } from "./components/TradeCheck.tsx";
 import { BuyPop } from "./screens/Shop.tsx";
-import { ChestFrame, ChestOpening, ChestPage } from "./welcome-chest/ChestPage.tsx";
+import { ChestFrame, ChestOpening, ChestPage, type ChestGot } from "./welcome-chest/ChestPage.tsx";
 import { sampleItems } from "./welcome-chest/got.ts";
 import { AcceptedToast } from "./components/Friends.tsx";
 import { END_MOVED, ForgeCrateRevealScene, ForgeFlowScene, ForgeWindowScene, ForgerDoneScene, ForgerQuestScene, ItemCardScene, BonusOpeningScene, FreeCrateScene } from "./scoresheets/scenes.tsx";
@@ -70,6 +74,8 @@ import type { ShownModeRank } from "./ranked.ts";
 import type { FloorPlay } from "./tower.ts";
 
 const noop = () => undefined;
+/** A made-up Welcome Chest: four items and a champion. */
+const SCENE_CHEST: ChestGot = { items: sampleItems(), champion: { champion: "ninja", chroma: "yellow", noTrade: true } };
 /** Whose edit sheet the name-change scenes draw (the longest name). */
 const SHEET_USER = { id: "you", name: "Knightrider12345", icon: "pawn", signedIn: true, email: null, google: false };
 /** The side menu's taps (a computer's game frame): nowhere to go in a scene. */
@@ -151,7 +157,7 @@ function finisherAsked(step: "win" | "loss") {
   };
 }
 
-type DuelStep = "vote" | "countdown" | "win" | "loss" | "etch" | "etchLive" | "reconnect";
+type DuelStep = "versus" | "voting" | "play" | "vote" | "countdown" | "win" | "loss" | "etch" | "etchLive" | "reconnect";
 
 /**
  * Scoresheets in a 1 v 1 (part 3): the game as the scene opens (3 plies), then 4 more a moment later: Black's pawn takes on d4 (their Moon
@@ -173,8 +179,10 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
   const before = move ? rankView({ games: 40, ladder: move.from, place: move.fromPlace }) : goldRank();
   const after = move ? rankView({ games: 40, ladder: move.from + move.points, place: move.place }) : goldRank(step === "win" ? 18 : -16);
   const etch = step === "etch" || step === "etchLive";
-  const you: DuelSide = { uid: account().profile?.user.id ?? null, name: youName(), look: etch ? ETCH_LOOK.w : youLook(), rank: before, ...(etch ? { etchings: ETCHED.w } : {}) };
-  const them: DuelSide = { uid: null, name: "Knightowl", look: etch ? ETCH_LOOK.b : null, rank: goldRank(31), ...(etch ? { etchings: ETCHED.b } : {}) };
+  // (The moments Focus mode changes: both pawns dressed, so what it takes off shows.)
+  const dressed = etch || step === "versus" || step === "voting" || step === "play";
+  const you: DuelSide = { uid: account().profile?.user.id ?? null, name: youName(), look: dressed ? ETCH_LOOK.w : youLook(), rank: before, ...(etch ? { etchings: ETCHED.w } : {}) };
+  const them: DuelSide = { uid: null, name: "Knightowl", look: dressed ? ETCH_LOOK.b : null, rank: goldRank(31), ...(etch ? { etchings: ETCHED.b } : {}) };
   const ends = step === "win" || step === "loss";
   const fin = ends && !move ? finisherAsked(step) : null;
   if (fin) (step === "win" ? you : them).champion = fin.champion;
@@ -190,8 +198,8 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
   const etchMoves = () => (etch ? ETCH_GAME.slice(0, played) : null);
   const finMoves = () => fin && (ended && fin.reason === "checkmate" ? fin.moves : fin.moves.slice(0, -1));
   const over = () => ends && ended;
-  const moves = () => finMoves() ?? etchMoves() ?? (ends ? (step === "win" ? UCI : UCI.slice(0, 6)) : reconnect ? UCI.slice(0, 4) : []);
-  const sans = () => (etch ? ETCH_SAN.slice(0, played) : ends ? (step === "win" ? SAN : SAN.slice(0, 6)) : reconnect ? SAN.slice(0, 4) : []);
+  const moves = () => finMoves() ?? etchMoves() ?? (ends ? (step === "win" ? UCI : UCI.slice(0, 6)) : reconnect || step === "play" ? UCI.slice(0, 4) : []);
+  const sans = () => (etch ? ETCH_SAN.slice(0, played) : ends ? (step === "win" ? SAN : SAN.slice(0, 6)) : reconnect || step === "play" ? SAN.slice(0, 4) : []);
   const xp = sampleXp(step === "win");
   const talk: DuelTalk = {
     lines: () => [],
@@ -215,11 +223,11 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
       code: "SCENE",
       bot: false,
       you: "w",
-      phase: over() ? "over" : etch || reconnect || fin ? "play" : "overlay",
+      phase: over() ? "over" : step === "versus" ? "versus" : step === "voting" ? "vote" : etch || reconnect || fin || step === "play" ? "play" : "overlay",
       players: { w: you, b: them },
       versusAt: now - 30_000,
       voteAt: now - 20_000,
-      voteEndsAt: step === "vote" ? now - 200 : now - 3_000,
+      voteEndsAt: step === "voting" ? born + 600_000 : step === "vote" ? now - 200 : now - 3_000,
       picks,
       control: voted.id,
       clock: { baseSeconds: voted.baseSeconds, incrementSeconds: voted.incrementSeconds },
@@ -228,7 +236,7 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
       moves: moves(),
       sans: sans(),
       lastMove: reconnect ? UCI[4]! : (moves().at(-1) ?? null),
-      clocks: { w: ends ? 142_000 : reconnect ? 151_000 : voted.baseSeconds * 1000, b: ends ? 151_000 : reconnect ? 162_000 : voted.baseSeconds * 1000 },
+      clocks: { w: ends ? 142_000 : reconnect || step === "play" ? 151_000 : voted.baseSeconds * 1000, b: ends ? 151_000 : reconnect || step === "play" ? 162_000 : voted.baseSeconds * 1000 },
       turnAt: reconnect ? born - 4_000 : now,
       running: reconnect,
       firstMoveBy: null,
@@ -252,7 +260,7 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
     listeners.add(fn);
     return () => void listeners.delete(fn);
   };
-  return { snapshot, subscribe, pick: noop, move: noop, resign: noop, draw: noop, drawNo: noop, chat: fin?.chat ? sceneChat() : null, talk, dispose: noop };
+  return { snapshot, subscribe, pick: noop, move: noop, resign: noop, draw: noop, drawNo: noop, chat: fin?.chat || step === "voting" || step === "play" ? sceneChat() : null, talk, dispose: noop };
 }
 
 function DuelScene({ step, move, tap }: { step: DuelStep; move?: RankMove; tap?: boolean }) {
@@ -268,11 +276,23 @@ function DuelScene({ step, move, tap }: { step: DuelStep; move?: RankMove; tap?:
   }, []);
   // (`&finisher&watch`: as a watcher from the town sees it.)
   if (new URLSearchParams(location.search).has("watch")) return <DuelWatch session={session} onBack={noop} />;
+  const computer = useMedia("(min-width: 1024px)");
+  // (`&focus`: the same moment in Focus mode.)
+  const focus = new URLSearchParams(location.search).has("focus");
+  const Screen = focus ? DuelFocus : DuelFront;
   return (
-    <DuelFront
+    <Screen
       queue={null}
       session={session}
-      frame={(stage) => <div>{stage}</div>}
+      focusSwitch
+      onOver={noop}
+      frame={(stage) => (
+        <FrontFrame page="queue" nav={computer ? NO_NAV : undefined}>
+          <div class="fd-home queueing">
+            <div class="fd-home-main">{stage}</div>
+          </div>
+        </FrontFrame>
+      )}
       gameFrame={(board) => <GameFrame nav={NO_NAV}>{board}</GameFrame>}
       onCancel={noop}
       onBot={noop}
@@ -303,7 +323,7 @@ function DuelSearchScene({ step }: { step: "start" | "mid" | "solved" | "hidden"
     return step === "mid" ? st : tryMove(st, p.moves.split(" ")[3]!);
   });
   const wait = { onLocker: noop, onBoss: noop, puzzles: { hidden: step === "hidden", hide: noop, show: noop }, puzzle: <SearchPuzzle initial={puzzle} initialWord={step === "solved" ? "Nice solve!" : undefined} /> };
-  const stage = searchStage({ state: { kind: "searching", since } }, since + waited, step !== "start", noop, noop, noop, noop, wait, { name: youName(), look: ETCH_LOOK.w, rank: goldRank(34) });
+  const stage = searchStage({ state: { kind: "searching", since } }, since + waited, step !== "start", noop, noop, noop, noop, wait, { name: youName(), look: ETCH_LOOK.w, rank: goldRank(34) }, <FocusSwitch />);
   return (
     <FrontFrame page="queue" nav={computer ? NO_NAV : undefined}>
       <div class="fd-home queueing">
@@ -615,6 +635,21 @@ function CrowdScene({ ranked, unscored, left }: { ranked: boolean; unscored?: bo
   return <ResultsScreen match={match} placement={left === "out" ? 23 : left ? 100 : 7} winner="Knightowl" onAgain={noop} onHome={noop} />;
 }
 
+/** The queue's place in home (Home.tsx, `queueing`): a phone's is the whole screen; a computer's has your card's column beside it. */
+function QueueFrame({ children }: { children: ComponentChildren }) {
+  const computer = useMedia("(min-width: 1024px)");
+  return (
+    <FrontFrame page="queue" nav={computer ? NO_NAV : undefined}>
+      <div class="fd-home queueing">
+        <div class="fd-home-main">
+          {computer && <div class="fd-wait-side" />}
+          {children}
+        </div>
+      </div>
+    </FrontFrame>
+  );
+}
+
 /** The queue: 37 people and you in, bots in 40 seconds. `&filled`: bots in the empty seats, a match that isn't ranked (`&filled=ranked`: one that is). */
 function QueueScene() {
   const filled = new URLSearchParams(location.search).get("filled");
@@ -636,6 +671,7 @@ function CrowdPartyScene() {
   const [client] = useState(() => {
     const c = new PartyClient("SCENE", noop, "crowd");
     c.memberId = "you";
+    c.live = true;
     c.party = {
       code: "SCENE",
       kind: "crowd",
@@ -659,6 +695,25 @@ function CrowdVoteScene() {
     return { match: sceneMatch({ settings: { ...DEFAULT_SETTINGS, ...CROWD_SETTINGS } as Settings, totalPlayers: 100, phase: { kind: "vote", vote } as GameView["phase"] }, standings), vote };
   });
   return <VoteScreen match={match} vote={vote} frame={match} chime={false} firstHint={false} />;
+}
+
+/** Four friends' looks: a tall hat, a wide weapon, an outfit and a ride. */
+const FRIEND_LOOKS: ItemLook[] = [["head:rabbit-top-hat", "weapon:gift-tube"], ["head:antlers", "weapon:tommy-gun"], ["outfit:banana-suit", "weapon:carrot-sword"], ["head:wizard-hat", "ride:rocket"]].map(
+  (worn) => Object.fromEntries(worn.map((w) => w.split(":")).map(([slot, def]) => [slot, { def, color: "red", blemish: 0, seed: 1 }])) as ItemLook,
+);
+
+/** The first cut, 32 out: you came with a party of five, and one of your friends is among them. */
+function CrowdCutScene() {
+  const [{ match, standings }] = useState(() => {
+    // (Seats go by id: you and your friends side by side, as a party's are.)
+    const friend = (i: number) => i >= 2 && i <= 8 && i % 2 === 0;
+    const standings = Array.from({ length: 100 }, (_, i) =>
+      standing({ id: `p${String(i).padStart(2, "0")}`, name: i ? `${CROWD_NAMES[i % CROWD_NAMES.length]}${i}` : youName(), placement: i + 1, points: -i / 10, isYou: i === 0, isBot: i > 60, team: i % 2 ? "b" : "w", ...(friend(i) ? { uid: `f${i}`, look: FRIEND_LOOKS[i / 2 - 1] } : {}), ...(i === 0 && youLook() ? { look: youLook()! } : {}) }),
+    );
+    const match = sceneMatch({ settings: { ...DEFAULT_SETTINGS, ...CROWD_SETTINGS } as Settings, totalPlayers: 100, serverPaced: true, phase: { kind: "stageBreak" } as GameView["phase"] }, standings);
+    return { match, standings };
+  });
+  return <CrowdCut match={match} stage={0} standings={standings} knockedOut={standings.filter((_, i) => i === 6 || i >= 69)} youOut={false} nextBoards={[]} mates={new Set(["f2", "f4", "f6", "f8"])} />;
 }
 
 // ---------------- Squads ----------------
@@ -701,6 +756,9 @@ function SquadsScene({ out = false }: { out?: boolean }) {
 
 /** Each `view` of scenes.ts, by name. */
 export const VIEWS: Record<string, () => VNode> = {
+  duelVersus: () => <DuelScene step="versus" />,
+  duelVoting: () => <DuelScene step="voting" />,
+  duelPlay: () => <DuelScene step="play" />,
   duelSearch: () => <DuelSearchScene step="start" />,
   duelSearchPuzzle: () => <DuelSearchScene step="mid" />,
   duelSearchSolved: () => <DuelSearchScene step="solved" />,
@@ -810,6 +868,11 @@ export const VIEWS: Record<string, () => VNode> = {
       <CrowdScene ranked={false} left="out" />
     </GameFrame>
   ),
+  crowdCut: () => (
+    <GameFrame nav={NO_NAV}>
+      <CrowdCutScene />
+    </GameFrame>
+  ),
   crowdAway: () => (
     <GameFrame nav={NO_NAV}>
       <CrowdScene ranked left="afk" />
@@ -824,14 +887,14 @@ export const VIEWS: Record<string, () => VNode> = {
     </FrontFrame>
   ),
   queue: () => (
-    <FrontFrame page="queue" nav={NO_NAV}>
+    <QueueFrame>
       <QueueScene />
-    </FrontFrame>
+    </QueueFrame>
   ),
   crowdParty: () => (
-    <FrontFrame page="queue" nav={NO_NAV}>
+    <QueueFrame>
       <CrowdPartyScene />
-    </FrontFrame>
+    </QueueFrame>
   ),
   crowdVote: () => <CrowdVoteScene />,
   claw: () => <ClawMachine onClose={noop} />,
@@ -921,7 +984,12 @@ export const VIEWS: Record<string, () => VNode> = {
   ),
   welcomeChestReveal: () => (
     <ChestFrame>
-      <ChestOpening onDone={noop} scene={sampleItems()} />
+      <ChestOpening onDone={noop} scene={SCENE_CHEST} still />
+    </ChestFrame>
+  ),
+  welcomeChestOpening: () => (
+    <ChestFrame>
+      <ChestOpening onDone={noop} scene={SCENE_CHEST} />
     </ChestFrame>
   ),
   // (The bundle bought, Dec 21: its drop plays as it opens. `&crates=mythic,winter-1,spring-1` for others than 2 Spring and a Winter;

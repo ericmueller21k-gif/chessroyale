@@ -53,6 +53,8 @@ env:
   E2E_PREBUILT: "1"
   # The build bakes the test plan's town too (the town twice: `?towndouble`, e2e/town-street-load.spec.ts "the town doubled"). Never a deploy's.
   TOWN_DOUBLED: "1"
+  # The build fits a computer window to a real size only in a test that asks (e2e/fit.spec.ts). Never a deploy's.
+  FIT_ASKED: "1"
   PLAYWRIGHT_HTML_OPEN: never
   WRANGLER_SEND_METRICS: "false"
   # A download of the code that goes silent for a minute is dropped, and actions/checkout tries again (Dec 29: one hung for 53 minutes).

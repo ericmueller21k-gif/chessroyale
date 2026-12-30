@@ -8,6 +8,7 @@ We say "du" to the player, as German games do. Chess words are the ones German c
 | --- | --- | --- |
 | HunChess, Classic Gold, the God King, bosses, champions, items, crates, boards | unchanged | Names stay in English (README). |
 | RP, Elo, HP, XP, LVL | unchanged | |
+| Focus mode | Fokusmodus | The 1 v 1 switch: a short label over it. |
 | **The front door** | | |
 | Main menu | Hauptmenü | |
 | Settings | Optionen | |

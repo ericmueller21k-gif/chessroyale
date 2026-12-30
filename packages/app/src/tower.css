@@ -1205,12 +1205,11 @@
   }
 }
 
-/* ---- The seal's shop (Eric, Dec 5; town/TowerShop.tsx; its look, Eric's pick B: docs/decisions/2026-12-06-seal-shop-page.md): a page over
-   the lobby, the whole room's box (a computer's middle column), opaque, in #1276's charcoal and gold. Its top row (Back, Shop, your
-   tickets' purse), the seal behind his counter with his bubble (the row that takes the height left), the shelf of three slots, the chosen
-   item with its one Buy. Every row's size fixed whatever it holds, so nothing moves as it loads, a slot is chosen or a buy answers. A
-   room's box 800 px wide or more (a laptop's middle column, 855 px at 1366 x 768, included: Dec 8): the seal on the left, the shelves
-   and the inventory on the right. ---- */
+/* ---- The seal's shop (town/TowerShop.tsx; redrawn Dec 30: docs/decisions/2026-12-30-tower-shop-stand.md): a page over the lobby, the whole
+   room's box (a computer's middle column), drawn as the lobby in both themes. Its wall (the row that takes the height left) holds Back, the
+   sign, your tickets and the seal; then the counter with its three glass cases, your items, and the line for what a tap did, on the dark
+   checkered floor. Every row under the wall has a fixed size whatever it holds, so nothing moves as it loads, sells or refreshes. Two
+   layouts by the room's box: under 700 px wide a phone's (the cases stacked), else the cases side by side. ---- */
 .town-shop .town-card:has(.tws) {
   display: grid;
   inset: 0;
@@ -1220,122 +1219,189 @@
   padding: 0;
   border: 0;
   border-radius: 0;
-  background: #14151b;
+  background: #16181d;
   /* (Placed by the room's loop as a card; a page stays put.) */
   transform: none !important;
-  container-type: size;
+  /* (Named, as the seal's box is a container too: the layouts below go by the page's.) */
+  container: seal-shop / size;
   text-align: left;
 }
 .town-shop .town-card:has(.tws)::after {
   display: none;
 }
 .tws {
-  --tws-gold: #d9bb8c;
-  --tws-card: #20212a;
-  --tws-sub: #9a9db0;
+  --tws-gold: #f4b740;
+  --tws-gold-dark: #c8860d;
+  --tws-gold-light: #ffd877;
+  --tws-slate: #2a2e37;
+  --tws-ink: #16181d;
+  --tws-cream: #f3f1ec;
+  --tws-paper: #fffaf0;
+  --tws-sub: #a7adbb;
+  --tws-w: 430px;
+  --tws-pillar: 98px;
+  --tws-tile: 72px;
+  --tws-seal-most: 250px;
   box-sizing: border-box;
-  display: grid;
-  grid-template-rows: 44px minmax(0, 1fr) auto auto;
-  gap: 12px;
-  /* (The page's full width up to 560 px: with only margin: auto, the card's grid sized it to its text, so the page and its Buy
-     moved a few px from item to item. #1283's CI, Dec 6.) */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   width: 100%;
   height: 100%;
-  max-width: 560px;
-  max-height: 940px;
-  margin: auto;
-  padding: 12px 14px calc(14px + env(safe-area-inset-bottom));
+  padding-bottom: calc(6px + env(safe-area-inset-bottom));
   overflow: hidden;
-  color: #fff;
-  font: 500 14px/1.35 Archivo, sans-serif;
+  color: var(--tws-cream);
+  font: 500 14px/1.35 var(--face);
+  /* The floor: darker by the counter and toward its edges. */
+  background:
+    radial-gradient(70% 60% at 50% 40%, #0e101433, #0e1014b0),
+    conic-gradient(#23262f 25%, #5d5f66 0 50%, #23262f 0 75%, #5d5f66 0) 50% 0 / var(--tws-tile) var(--tws-tile);
+}
+.tws :is(button, p, h2, h3, ul) {
+  margin: 0;
 }
 .tws button {
-  font: inherit;
+  padding: 0;
   color: inherit;
+  cursor: pointer;
+}
+.tws button:disabled {
+  cursor: default;
+}
+.tws button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.tws svg {
+  flex: none;
+}
+/* The wall: cream between gold pillars under a gold rail, down to a little under the counter's top. */
+.tws-room {
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-height: 0;
+  max-height: 280px;
+}
+.tws-room::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -26px;
+  background:
+    linear-gradient(#ffd877, #dda334 60%, #8a5c08) 0 0 / 100% 8px no-repeat,
+    linear-gradient(#0000 calc(100% - 3px), #0003 0),
+    radial-gradient(60% 90% at 50% 30%, #fffaf0, #0000 75%),
+    repeating-linear-gradient(
+      90deg,
+      #0000 0 calc(var(--tws-pillar) - 14px),
+      #d9cdb3 0 calc(var(--tws-pillar) - 13px),
+      #f7dfa0 0 calc(var(--tws-pillar) - 9px),
+      #dda334 0 calc(var(--tws-pillar) - 5px),
+      #c8860d 0 calc(var(--tws-pillar) - 3px),
+      #d9cdb3 0 var(--tws-pillar)
+    ),
+    linear-gradient(#efe9dc, #e4dccb);
+  box-shadow: 0 10px 18px #0e1014;
 }
 .tws-top {
-  display: grid;
-  grid-template-columns: 44px 1fr auto;
+  position: relative;
+  z-index: 3;
+  flex: none;
+  display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--tws-w);
+  padding: 14px 14px 0;
+}
+.tws-back,
+.tws-purse {
+  box-sizing: border-box;
+  height: 44px;
+  border: 2px solid var(--tws-gold-dark);
+  border-radius: 12px;
+  background: var(--tws-slate);
 }
 .tws-back {
   display: grid;
   place-items: center;
   width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid #45475a;
-  border-radius: 12px;
-  background: var(--tws-card);
-  cursor: pointer;
 }
 .tws-back svg {
   width: 22px;
   height: 22px;
   fill: none;
-  stroke: #fff;
-  stroke-width: 2.6;
+  stroke: var(--tws-gold);
+  stroke-width: 3;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-/* (`.tws` too: the shop is a page in a town card, whose own title keeps 6 px under it. Dec 24.) */
-.tws .tws-top h2 {
-  margin: 0;
-  font: 400 22px/1 "Archivo Black", Archivo, sans-serif;
+/* (The sign keeps the English word's size: a longer word is written smaller on it.) */
+.tws .tws-sign {
+  --sign: 20px;
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: calc(var(--sign) * 5.6 + 28px);
+  height: calc(var(--sign) + 26px);
+  translate: -50% 0;
+  border: 3px solid var(--tws-gold);
+  border-radius: 6px;
+  background: var(--tws-slate);
+  box-shadow: 0 0 0 3px var(--tws-ink), 0 6px 0 3px #0002;
+  color: var(--tws-gold-light);
+  font: 400 min(var(--sign), calc(var(--sign) * 5.4 / var(--n))) / 1 "Press Start 2P", ui-monospace, monospace;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 .tws-purse {
   display: flex;
   align-items: center;
   gap: 7px;
-  height: 44px;
-  margin: 0;
-  padding: 0 14px 0 8px;
-  border: 1.5px solid var(--tws-gold);
-  border-radius: 22px;
-  background: #2a2116;
-  color: #ffe1a6;
-  font: 800 17px/1 Archivo, sans-serif;
+  padding: 0 12px;
+  color: var(--tws-gold-light);
+  font: 700 19px/1 var(--face);
   font-variant-numeric: tabular-nums;
 }
-.tws-bag {
-  width: 28px;
-  height: 28px;
-}
+/* (Three digits' room, so it's one size at 8 tickets and at 148.) */
 .tws-purse span {
-  min-width: 2ch;
+  min-width: 3ch;
+  text-align: center;
 }
-/* The seal behind his counter at its right, facing his bubble, its tail at his mouth (Eric, Dec 7: the bubble "comes from his mouth, as
-   every speaker's does"). The box is a size container: the seal is as tall as it leaves him, at most 300 px, and short enough that his
-   bubble keeps about 160 px on his left. (His mouth is at 29% of his drawing's width and 43% of its height: tower-shopkeeper.ts.) */
+/* The seal behind the counter, his feet under its top, facing his bubble, its tail at his mouth (Eric, Dec 7: the bubble "comes from his
+   mouth, as every speaker's does"). The box is a size container: he's as tall as it leaves him. (His mouth is at 29% of his drawing's
+   width and 43% of its height, and the lowest quarter of it is his feet and the shadow: tower-shopkeeper.ts.) */
 .tws-keeper {
-  --tws-counter: 30px;
   position: relative;
-  overflow: hidden;
+  z-index: 1;
+  flex: 1 1 0;
+  width: 100%;
+  max-width: var(--tws-w);
+  min-height: 0;
   container-type: size;
-  border: 1.5px solid var(--tws-gold);
-  border-radius: 14px;
-  background: var(--tws-card);
 }
 .tws-who {
-  /* (His height; his drawing's width is 64/68 of it, and its right 8% is empty: it runs past the box's edge.) */
-  --sh: min(100cqh - var(--tws-counter) + 6px, 300px, (100cqw - 184px) * 1.6865);
+  --sh: min(100cqh / 0.79, var(--tws-seal-most));
   position: absolute;
-  right: calc(var(--sh) * -0.075);
-  bottom: calc(var(--tws-counter) - 16px);
+  right: calc(16px - var(--sh) * 0.03);
+  bottom: calc(var(--sh) * -0.21);
   height: var(--sh);
   aspect-ratio: 64 / 68;
 }
+/* (The wall ends where the counter begins: what's under it isn't drawn over the cases.) */
 .tws-seal {
-  position: relative;
-  z-index: 1;
   display: block;
   width: 100%;
   height: 100%;
-  padding: 0;
   border: 0;
   background: none;
-  cursor: pointer;
 }
 .tws-seal canvas {
   display: block;
@@ -1343,303 +1409,106 @@
   height: 100%;
   image-rendering: pixelated;
 }
-.tws-counter {
-  position: absolute;
-  z-index: 2;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: var(--tws-counter);
-  border-top: 3px solid var(--tws-gold);
-  background: linear-gradient(180deg, #8a6438 0, #6b4a26 30%, #4a3218 100%);
-  pointer-events: none;
-}
+/* (It grows upward from his mouth, so its tail stays there however long his line is.) */
 .tws-say {
   position: absolute;
-  z-index: 3;
-  right: calc(71% + 12px);
-  top: 43%;
-  transform: translateY(-50%);
+  z-index: 2;
+  right: calc(71% + 14px);
+  bottom: calc(57% - 30px);
   box-sizing: border-box;
   width: max-content;
-  max-width: calc(100cqw - var(--sh) * 0.5925 - 26px);
-  margin: 0;
-  padding: 9px 12px;
-  border-radius: 14px;
-  background: #fffaf0;
-  color: #1f2530;
-  font: 600 14px/1.35 Archivo, sans-serif;
-  text-align: left;
+  max-width: min(212px, 100cqw - var(--sh) * 0.64 - 48px);
+  min-height: 48px;
+  padding: 10px 13px;
+  border: 2px solid var(--tws-ink);
+  border-radius: 12px;
+  background: var(--tws-paper);
+  color: var(--tws-ink);
+  font: 600 14px/1.3 var(--face);
 }
 .tws-say:empty {
   visibility: hidden;
 }
-.tws-say::before {
+.tws-say::after {
   content: "";
   position: absolute;
   right: -9px;
-  top: calc(50% - 8px);
-  border: 8px solid transparent;
-  border-left: 10px solid #fffaf0;
-  border-right: 0;
+  bottom: 20px;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 2px solid var(--tws-ink);
+  border-width: 2px 2px 0 0;
+  background: var(--tws-paper);
+  rotate: 45deg;
 }
-/* The shelves' box (Eric, Dec 7): the three slots on their plank, then the chosen item's picture, name, rarity and line under them. */
-.tws-stock {
-  display: grid;
-  grid-template-rows: auto auto;
-  align-content: space-between;
-  min-height: 0;
-  border: 1.5px solid var(--tws-gold);
-  border-radius: 14px;
-  background: var(--tws-card);
-}
-/* The shelf: three slots on a plank, each its icon, its price tag hanging under it, its name and why it's greyed (two lines' room each). */
-.tws-shelf {
+/* The counter, its gold top over the wall's foot and the seal's. */
+.tws-counter {
   position: relative;
+  z-index: 2;
+  flex: none;
+  box-sizing: border-box;
+  width: calc(100% - 20px);
+  max-width: calc(var(--tws-w) - 8px);
+  padding: 20px 12px 10px;
+  border: 2px solid var(--tws-ink);
+  border-radius: 6px 6px 4px 4px;
+  background: linear-gradient(#343946, #20232a);
+  box-shadow: 0 10px 24px #000a;
+}
+.tws-counter::before {
+  content: "";
+  position: absolute;
+  left: -8px;
+  right: -8px;
+  top: -8px;
+  height: 18px;
+  border: 2px solid var(--tws-ink);
+  border-radius: 5px;
+  background: linear-gradient(#ffe7a6, #f4b740 35%, #c8860d 80%, #8a5c08);
+}
+.tws-shelf {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  margin: 0;
-  padding: 14px 10px 4px;
+  gap: 8px;
+  padding: 0;
   list-style: none;
 }
+/* A glass case: its tier's color on its frame and its light, a glint across it. */
+.tws-case {
+  --tier: #9aa1b1;
+  position: relative;
+  display: grid;
+  grid-template: 100% / 70px minmax(0, 1fr) 86px;
+  align-items: center;
+  column-gap: 8px;
+  box-sizing: border-box;
+  height: var(--tws-case);
+  padding: 0 8px 0 4px;
+  overflow: hidden;
+  border: 2px solid var(--tier);
+  border-radius: 9px;
+  background:
+    linear-gradient(115deg, #ffffff1c 0 16%, #0000 16% 22%, #ffffff10 22% 27%, #0000 27%),
+    radial-gradient(80% 70% at 50% 20%, color-mix(in srgb, var(--tier) 34%, #0000), #0000),
+    #14161b;
+}
 .tws {
-  --tws-art: 84px;
+  --tws-case: 102px;
 }
-.tws-shelf li {
-  position: relative;
-  display: flex;
-  justify-content: center;
+.tws-case:not([data-item]) {
+  border-color: #4a5163;
 }
-/* (The plank, drawn under each slot's icon and across the gaps, so it runs the shelf's width in one piece.) */
-.tws-shelf li::before {
-  content: "";
-  position: absolute;
-  left: -6px;
-  right: -6px;
-  top: calc(var(--tws-art) - 6px);
-  height: 12px;
-  background: linear-gradient(180deg, #8a6438 0, #6b4a26 55%, #4a3218 100%);
-  box-shadow: 0 6px 10px rgba(0, 0, 0, 0.45);
+.tws [data-tier="uncommon"] {
+  --tier: #4cc38a;
 }
-.tws-shelf li:first-child::before {
-  border-radius: 3px 0 0 3px;
+.tws [data-tier="rare"] {
+  --tier: #4d8dff;
 }
-.tws-shelf li:last-child::before {
-  border-radius: 0 3px 3px 0;
-}
-.tws-slot {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-}
-.tws-slot:disabled {
-  cursor: default;
-}
-.tws-art {
-  display: grid;
-  place-items: center;
-  box-sizing: border-box;
-  width: var(--tws-art);
-  height: var(--tws-art);
-  border: 2px solid #45475a;
-  border-radius: 12px;
-  background: #191a21;
-  overflow: hidden;
-}
-.tws-slot[aria-pressed="true"] .tws-art {
-  border-color: #f2c14e;
-  box-shadow: 0 0 0 3px rgba(242, 193, 78, 0.35), 0 0 16px rgba(242, 193, 78, 0.35);
-}
-.tws-tag {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 22px;
-  min-width: 40px;
-  margin-top: 8px;
-  padding: 0 8px 0 6px;
-  box-sizing: border-box;
-  border-radius: 4px 10px 10px 4px;
-  background: #fffaf0;
-  color: #1f2530;
-  font: 800 13px/1 Archivo, sans-serif;
-}
-.tws-tag::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: -8px;
-  width: 1px;
-  height: 8px;
-  background: var(--tws-gold);
-}
-.tws-name {
-  display: grid;
-  align-items: center;
-  height: 30px;
-  font: 800 13px/15px Archivo, sans-serif;
-  text-align: center;
-}
-.tws-note {
-  height: 28px;
-  font: 700 11px/14px Archivo, sans-serif;
-  color: var(--tws-sub);
-  text-align: center;
-}
-/* An item you can't buy: greyed, still there with why. */
-.tws-slot:not([data-state="buy"]) .tws-icon {
-  filter: grayscale(0.85) brightness(0.7);
-}
-.tws-slot:not([data-state="buy"]) .tws-tag {
-  opacity: 0.6;
-}
-.tws-slot:not([data-state="buy"]) .tws-name {
-  color: var(--tws-sub);
-}
-/* The new item a buy dealt into its spot (Eric, Dec 8): a quick fade in place (the tower's fade, `tw-tt-fade`); nothing else moves. */
-.tws-slot[data-dealt] {
-  animation: tw-tt-fade 240ms ease-out;
-}
-/* The chosen item under the shelf: its picture, its name, its rarity (or why it's greyed) and its line, the same size whatever it says. */
-.tws-pick {
-  display: grid;
-  grid-template-columns: 56px 1fr;
-  grid-template-rows: 22px 16px 38px;
-  column-gap: 12px;
-  row-gap: 2px;
-  margin: 0 14px;
-  padding: 10px 0 12px;
-  border-top: 1px solid #34364a;
-}
-.tws-pick-art {
-  grid-row: 1 / 4;
-  align-self: center;
-  display: grid;
-  box-sizing: border-box;
-  width: 56px;
-  height: 56px;
-  border: 2px solid #f2c14e;
-  border-radius: 12px;
-  overflow: hidden;
-  background: #191a21;
-}
-.tws-pick h3 {
-  margin: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font: 400 17px/22px "Archivo Black", Archivo, sans-serif;
-}
-.tws-line {
-  margin: 0;
-  overflow: hidden;
-  color: #c9ccd6;
-  font: 500 13.5px/19px Archivo, sans-serif;
-}
-.tws-why {
-  margin: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  color: var(--tws-sub);
-  font: 700 12px/16px Archivo, sans-serif;
-}
-/* Your inventory (Eric, Dec 7): its label, your three slots about the shelf's size and a little closer together, then Buy (Sell, for an item
-   of yours) and the refresh side by side, the same size, and one line for what the last tap did. */
-.tws-inv {
-  display: grid;
-  justify-items: center;
-  row-gap: 8px;
-  padding: 10px 14px 8px;
-  border: 1.5px solid var(--tws-gold);
-  border-radius: 14px;
-  background: var(--tws-card);
-}
-/* No climb of yours open and no tower party (Eric, Dec 7: "it shouldn't be showing you anything in the shop ... He can just say like, come
-   back when you've started a run"): the seal behind his counter fills the page, his line in his bubble, and nothing else shows. (Kept in
-   their places but empty, the shelves' and inventory's boxes read as a page that never loaded: Dec 8's stills.) */
-.tws[data-closed] {
-  grid-template-rows: 44px minmax(0, 1fr);
-}
-.tws[data-closed] .tws-stock,
-.tws[data-closed] .tws-inv {
-  display: none;
-}
-.tws-inv-head {
-  margin: 0;
-  color: #ffe1a6;
-  font: 400 15px/18px "Archivo Black", Archivo, sans-serif;
-}
-.tws-acts {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  width: 100%;
-  max-width: 420px;
-}
-.tws-buy {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 46px;
-  min-width: 0;
-  padding: 0 6px;
-  border: 1px solid #b07a12;
-  border-radius: 12px;
-  background: linear-gradient(180deg, #f6cf62, #d9a93f);
-  color: #1f2530 !important;
-  font: 800 15px/1 Archivo, sans-serif !important;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.tws-buy:disabled {
-  border-color: #45475a;
-  background: #2c2d37;
-  color: #8a8d9e !important;
-  cursor: default;
-}
-.tws-buy:disabled .tk-icon {
-  filter: grayscale(1);
-  opacity: 0.6;
-}
-.tws-foot {
-  height: 16px;
-  margin: 0;
-  overflow: hidden;
-  color: var(--tws-sub);
-  font: 600 12px/16px Archivo, sans-serif;
-  text-align: center;
-}
-/* v2 (Dec 7): each tier's color on the slot's frame, its word under a slot you can buy, and the chosen item's title and line (common
-   keeps the gray frame and a white title); the chosen slot keeps its tier's frame inside the gold ring. */
-.tws-slot[data-tier="uncommon"] .tws-art,
-.tws-own[data-tier="uncommon"] {
-  border-color: #3fbf6a;
-}
-.tws-slot[data-tier="rare"] .tws-art,
-.tws-own[data-tier="rare"] {
-  border-color: #4f8cff;
-}
-.tws-slot[data-tier="very-rare"] .tws-art,
-.tws-own[data-tier="very-rare"] {
-  border-color: #c06bff;
-  box-shadow: 0 0 0 2px rgba(192, 107, 255, 0.35), 0 0 18px rgba(192, 107, 255, 0.55);
-}
-.tws-slot[data-tier][aria-pressed="true"] .tws-art {
-  outline: 3px solid #f2c14e;
-  outline-offset: 3px;
+.tws [data-tier="very-rare"] {
+  --tier: #c06bff;
 }
 .tier-common {
-  color: var(--tws-sub);
+  color: #b6bcc9;
 }
 .tier-uncommon {
   color: #5fd88a;
@@ -1650,198 +1519,498 @@
 .tier-very-rare {
   color: #d29bff;
 }
-.tws-pick h3.tier-common {
-  color: inherit;
+.tws-art {
+  justify-self: center;
+  width: var(--tws-icon);
+  height: var(--tws-icon);
+  filter: drop-shadow(0 4px 5px #000a);
 }
-.tws-slot .tws-note[class*="tier-"] {
-  font-weight: 800;
+.tws {
+  --tws-icon: 62px;
 }
-/* The free refresh (Eric, Dec 6: one a visit), right of Buy in its size: "1/1" while it's there, greyed "0/1" once used, and greyed while it
-   has nothing new to show. */
-.tws-refresh {
+.tws-text {
+  min-width: 0;
+}
+.tws .tws-name {
+  height: 19px;
+  color: #fff;
+  font: 700 15.5px/19px var(--face);
+  white-space: nowrap;
+}
+.tws-tier {
+  height: 14px;
+  font: 700 11.5px/14px var(--face);
+  white-space: nowrap;
+}
+.tws-line {
+  margin-top: 1px !important;
+  color: #d3d7e0;
+  font: 500 12.5px/1.22 var(--face);
+  text-wrap: pretty;
+}
+/* (Buy, and under it the room for why it's greyed, there whether it says anything or not.) */
+.tws-deal {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+}
+.tws-buy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 44px;
+  border: 1px solid #8a5c08;
+  border-radius: 9px;
+  background: linear-gradient(#ffd877, #f4b740 55%, #dda334);
+  box-shadow: 0 2px 0 #8a5c08;
+  color: var(--tws-ink) !important;
+  font: 700 17px/1 var(--face) !important;
+  white-space: nowrap;
+}
+.tws-price {
+  font-variant-numeric: tabular-nums;
+}
+.tws-buy-word {
+  display: none;
+}
+.tws-buy:disabled {
+  border-color: #4a5163;
+  background: #3a3f4c;
+  box-shadow: none;
+  color: #b6bcc9 !important;
+}
+.tws button:disabled .tk-icon {
+  filter: grayscale(1);
+  opacity: 0.7;
+}
+.tws-why {
+  height: 24px;
+  color: #ff9b8f;
+  font: 600 11px/12px var(--face);
+  text-align: center;
+}
+/* The new item a buy dealt into its case (Eric, Dec 8): a quick fade in place; nothing else moves. */
+.tws-case[data-dealt] :is(.tws-art, .tws-text) {
+  animation: tw-tt-fade 240ms ease-out;
+}
+/* (A tap still waiting for its answer: the buttons dim once it takes longer than a moment.) */
+.tws[data-busy] :is(.tws-buy, .tws-sell, .tws-refresh) {
+  opacity: 0.6;
+  transition: opacity 150ms 300ms;
+}
+/* Your items: three places, each with its tier and its Sell under it, and the free refresh beside them. */
+.tws-bag {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 10px;
+  align-items: center;
+  box-sizing: border-box;
+  width: calc(100% - 20px);
+  max-width: calc(var(--tws-w) - 8px);
+  margin-top: 10px;
+  padding: 9px 10px;
+  border: 2px solid var(--tws-gold-dark);
+  border-radius: 10px;
+  background: #20232af2;
+}
+.tws .tws-bag-head {
+  color: var(--tws-gold-light);
+  font: 700 15px/18px var(--face);
+}
+.tws-mine {
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.tws-place {
+  --tier: #626a7e;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+.tws-own {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--tws-own);
+  height: var(--tws-own);
+  border: 2px solid var(--tier);
+  border-radius: 9px;
+  background: #14161b;
+}
+.tws {
+  --tws-own: 56px;
+}
+.tws-own svg {
+  width: 74%;
+  height: 74%;
+}
+.tws-own:disabled {
+  border: 2px dashed #4a5163;
+  background: none;
+}
+.tws-own-tier {
+  width: 100%;
+  height: 13px;
+  font: 700 11px/13px var(--face);
+  text-align: center;
+  white-space: nowrap;
+}
+.tws-sell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px 4px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  border: 1px solid #626a7e;
+  border-radius: 8px;
+  background: #343946;
+  font: 700 13px/1 var(--face) !important;
+  white-space: nowrap;
+}
+.tws-sell .tws-price {
   display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+/* (A longer word for Sell has the price under it, in the same button.) */
+.tws-sell[data-two] {
+  flex-direction: column;
+  font-size: 11.5px !important;
+}
+.tws-sell:disabled {
+  border-color: #4a5163;
+  background: #2a2e37;
+  color: #a7adbb;
+}
+/* (An empty place has nothing to sell; its button's room stays.) */
+.tws-own:disabled ~ .tws-sell {
+  visibility: hidden;
+}
+.tws-refresh {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 46px;
-  min-width: 0;
-  padding: 0 6px;
-  border: 1.5px solid var(--tws-gold);
-  border-radius: 12px;
-  background: #2a2116;
-  color: #ffe1a6 !important;
-  font: 800 15px/1 Archivo, sans-serif !important;
-  white-space: nowrap;
-  cursor: pointer;
+  box-sizing: border-box;
+  width: 90px;
+  height: 100px;
+  border: 2px solid var(--tws-gold-dark);
+  border-radius: 10px;
+  background: var(--tws-slate);
+  color: var(--tws-gold-light) !important;
+  font: 700 13.5px/1.15 var(--face) !important;
+  text-align: center;
 }
 .tws-refresh svg {
-  flex: none;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2.4;
+  stroke-width: 2.6;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 .tws-left {
-  padding: 3px 6px;
-  border-radius: 8px;
-  background: #3fbf6a;
-  color: #0e2a18;
-  font: 800 12px/1 Archivo, sans-serif;
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: #3dbb6c;
+  color: #0c2114;
+  font: 700 12.5px/1 var(--face);
   font-variant-numeric: tabular-nums;
 }
 .tws-refresh:disabled {
-  border-color: #45475a;
-  background: #2c2d37;
-  color: #8a8d9e !important;
-  cursor: default;
+  border-color: #4a5163;
+  color: #a7adbb !important;
 }
 .tws-refresh:disabled .tws-left {
-  background: #45475a;
-  color: #c9ccd6;
+  background: #4a5163;
+  color: var(--tws-cream);
 }
-.tws-mine {
-  display: grid;
-  grid-template-columns: repeat(3, var(--tws-own));
-  gap: 8px;
-}
-.tws {
-  --tws-own: 72px;
-}
-.tws-own {
+/* What the last tap did, or why nothing sells now: its room is always kept. */
+.tws-foot {
+  flex: none;
   box-sizing: border-box;
-  width: var(--tws-own);
-  height: var(--tws-own);
-  padding: 0;
-  overflow: hidden;
-  border: 2px solid #45475a;
-  border-radius: 12px;
-  background: #191a21;
-  cursor: pointer;
+  width: 100%;
+  height: 20px;
+  margin-top: 6px !important;
+  padding: 0 10px;
+  font: 600 12.5px/20px var(--face);
+  text-align: center;
+  white-space: nowrap;
 }
-.tws-own:disabled {
-  border-style: dashed;
-  background: rgba(25, 26, 33, 0.7);
-  cursor: default;
+.tws-foot span {
+  display: inline-block;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: #16181de6;
 }
-.tws-own[aria-pressed="true"] {
-  outline: 3px solid #f2c14e;
-  outline-offset: 2px;
+/* No climb of yours open and no tower party (Eric, Dec 7: "it shouldn't be showing you anything in the shop ... He can just say like, come
+   back when you've started a run"): the cases are shuttered, and only the seal and his line show. The counter keeps its size and place. */
+.tws[data-closed] :is(.tws-shelf, .tws-bag, .tws-foot) {
+  visibility: hidden;
 }
-/* A phone's width: the refresh's arrow goes, so its words and count fit beside Buy. */
-@container (max-width: 459px) {
-  .tws-refresh svg {
-    display: none;
-  }
+.tws[data-closed] .tws-counter::after {
+  content: "";
+  position: absolute;
+  inset: 20px 12px 10px;
+  border: 2px solid #4a5163;
+  border-radius: 9px;
+  background: repeating-linear-gradient(#3f4553 0 2px, #2f3440 0 12px, #1b1e25 0 14px);
 }
-/* A short phone (a 360 x 640): the slots, the chosen item and the buttons a step smaller, so the seal keeps a row of his own. */
-@container (max-height: 700px) {
+/* A short phone (360 x 640): everything a step smaller, so the seal keeps his place. */
+@container seal-shop (max-width: 699px) and (max-height: 700px) {
   .tws {
-    --tws-art: 58px;
-    --tws-own: 44px;
-    gap: 8px;
-    padding-top: 8px;
-    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+    --tws-case: 86px;
+    --tws-icon: 48px;
+    --tws-own: 40px;
+    padding-bottom: 2px;
+  }
+  .tws-top {
+    padding-top: 12px;
+  }
+  .tws .tws-sign {
+    --sign: 17px;
+  }
+  .tws-say {
+    bottom: calc(57% - 32px);
+    max-width: 208px;
+    padding: 6px 10px;
+    font-size: 12.5px;
+    line-height: 1.25;
+  }
+  .tws-counter {
+    padding: 15px 8px 7px;
+  }
+  .tws[data-closed] .tws-counter::after {
+    inset: 15px 8px 7px;
   }
   .tws-shelf {
-    padding-top: 10px;
+    gap: 5px;
   }
-  .tws-tag {
-    margin-top: 6px;
+  .tws-case {
+    grid-template-columns: 50px minmax(0, 1fr) 74px;
+    column-gap: 5px;
+    padding: 0 5px 0 2px;
   }
-  .tws-name {
-    height: 28px;
-  }
-  .tws-note {
-    height: 16px;
-  }
-  .tws-keeper {
-    --tws-counter: 22px;
-  }
-  .tws-slot {
-    gap: 2px;
-  }
-  .tws-pick {
-    grid-template-rows: 20px 15px 32px;
-    row-gap: 1px;
-    padding-top: 5px;
-    padding-bottom: 5px;
-  }
-  .tws-pick h3 {
-    font-size: 15px;
-    line-height: 20px;
+  .tws-why {
+    margin-inline: -4px !important;
   }
   .tws-line {
+    font-size: 12px;
+    line-height: 1.18;
+  }
+  .tws-buy {
+    height: 42px;
+  }
+  .tws-deal {
+    gap: 3px;
+    margin-top: 8px;
+  }
+  .tws-bag {
+    gap: 2px 8px;
+    margin-top: 6px;
+    padding: 4px 8px 6px;
+  }
+  .tws-place {
+    gap: 1px;
+  }
+  .tws-sell {
+    height: 28px;
+  }
+  .tws-refresh {
+    width: 84px;
+    height: 92px;
+  }
+  .tws-foot {
+    height: 18px;
+    margin-top: 3px !important;
+    line-height: 18px;
+  }
+}
+/* A wide room (a tablet, a computer's column): the cases side by side, each stacked and centered with Buy across its foot. */
+@container seal-shop (min-width: 700px) {
+  .tws {
+    --tws-w: 960px;
+    --tws-pillar: 171px;
+    --tws-case: auto;
+    --tws-icon: 96px;
+    --tws-own: 60px;
+    --tws-seal-most: 330px;
+  }
+  .tws-room {
+    max-height: 400px;
+  }
+  .tws-top {
+    padding: 18px 24px 0;
+  }
+  .tws .tws-sign {
+    --sign: 24px;
+    top: 8px;
+  }
+  .tws-who {
+    right: calc(50% - var(--sh) * 0.88);
+  }
+  .tws-say {
+    max-width: min(316px, 50cqw - var(--sh) * 0.1 - 40px);
+    padding: 13px 18px;
+    font-size: 16px;
+  }
+  .tws-counter {
+    padding: 24px 18px 16px;
+  }
+  .tws[data-closed] .tws-counter::after {
+    inset: 24px 18px 16px;
+  }
+  .tws-shelf {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .tws-case {
+    grid-template: none / minmax(0, 1fr);
+    padding: 12px 14px 8px;
+    text-align: center;
+  }
+  .tws .tws-name {
+    height: 24px;
+    margin-top: 8px;
+    font-size: 18px;
+    line-height: 24px;
+  }
+  .tws-tier {
+    height: 16px;
     font-size: 12.5px;
     line-height: 16px;
   }
-  .tws-inv {
-    row-gap: 4px;
-    padding-top: 5px;
-    padding-bottom: 5px;
+  /* (Room for the longest line in any language, so every case is one size.) */
+  .tws-line {
+    height: 58px;
+    margin-top: 5px !important;
+    font-size: 14px;
+    line-height: 19px;
+    text-wrap: balance;
   }
-  .tws-inv-head {
-    font-size: 13px;
+  .tws-deal {
+    margin-top: 6px;
+  }
+  .tws-buy {
+    height: 46px;
+    font-size: 18px !important;
+  }
+  .tws-buy-word {
+    display: inline;
+  }
+  .tws-why {
+    height: 16px;
+    font-size: 12.5px;
     line-height: 16px;
+    white-space: nowrap;
   }
-  .tws-buy,
+  .tws-bag {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 14px;
+    margin-top: 14px;
+    padding: 12px 16px;
+  }
+  .tws .tws-bag-head {
+    font-size: 17px;
+    line-height: 20px;
+  }
+  .tws-mine {
+    grid-row: 1;
+    grid-column: 2;
+    grid-template-columns: repeat(3, auto);
+    gap: 12px;
+  }
+  .tws-place {
+    grid-template-columns: auto 74px;
+    column-gap: 8px;
+    align-items: center;
+  }
+  .tws-own {
+    grid-row: 1 / 3;
+  }
   .tws-refresh {
-    height: 40px;
-    font-size: 14px !important;
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+    flex-direction: row;
+    gap: 8px;
+    width: 160px;
+    height: 48px;
+    font-size: 15px !important;
   }
-  .tws-say {
-    font-size: 13px;
-    line-height: 1.3;
-    padding: 7px 10px;
+  .tws-refresh[data-two] {
+    gap: 6px;
+    padding: 0 8px;
+    font-size: 13px !important;
   }
 }
-/* A wide room (a tablet, a computer's column): the seal on the left; the shelves and the chosen item top right, your inventory and the
-   buttons under them. */
-@container (min-width: 800px) {
+/* A tablet: narrower cases, so the longest line takes a fourth row. */
+@container seal-shop (min-width: 700px) and (max-width: 799px) {
   .tws {
-    --tws-art: 108px;
-    --tws-own: 92px;
-    grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
-    grid-template-rows: 44px minmax(0, 1fr) auto;
-    column-gap: 20px;
-    row-gap: 18px;
-    max-width: 1000px;
-    max-height: 820px;
-    margin: auto;
-    padding: 24px;
+    --tws-own: 50px;
   }
-  .tws-top {
-    grid-column: 1 / 3;
+  .tws-line {
+    height: 77px;
   }
-  .tws-keeper {
-    --tws-counter: 48px;
-    grid-row: 2 / 4;
+  .tws-bag {
+    gap: 10px;
   }
-  .tws[data-closed] .tws-keeper {
-    grid-column: 1 / 3;
-    grid-row: 2;
+  .tws-mine {
+    gap: 8px;
   }
-  .tws-say {
-    font-size: 15px;
+  .tws-place {
+    grid-template-columns: auto 70px;
+    column-gap: 5px;
   }
-  .tws-stock {
-    align-content: space-evenly;
+  .tws-refresh {
+    width: 150px;
+    gap: 6px;
   }
-  .tws-shelf {
-    gap: 18px;
-    padding: 18px 18px 6px;
+}
+/* A short wide room (a 900 x 700 window). */
+@container seal-shop (min-width: 700px) and (max-height: 700px) {
+  .tws {
+    --tws-icon: 72px;
+    --tws-own: 54px;
   }
-  .tws-shelf li::before {
-    left: -10px;
-    right: -10px;
+  .tws-counter {
+    padding: 20px 16px 10px;
   }
-  .tws-pick {
-    margin: 0 22px;
+  .tws-case {
+    padding: 8px 14px 4px;
   }
-  .tws-inv {
-    padding: 12px 18px 8px;
+  .tws .tws-name {
+    margin-top: 4px;
+  }
+  .tws-bag {
+    margin-top: 10px;
+    padding: 8px 16px;
+  }
+}
+/* A big computer's room: the same page a step bigger. */
+@container seal-shop (min-width: 1200px) and (min-height: 1000px) {
+  .tws {
+    zoom: 1.25;
+  }
+}
+@media (hover: hover) {
+  .tws button:not(:disabled):hover {
+    filter: brightness(1.08);
   }
 }
 
@@ -2043,7 +2212,7 @@
     --mv-h: calc(var(--board-px, 456px) - 152px * var(--king-k, 1) - 12px);
   }
   .screen.game:has(> .mv-side):has(> .boss-dock.dk-party):has(.tw-col-title, .tw-strip) {
-    --mv-h: max(120px, calc(var(--board-px, 456px) - 2 * 84px - 32px - 24px - 150px));
+    --mv-h: max(120px, calc(var(--board-px, 456px) - 2 * 96px - 46px - 24px - 150px));
   }
 }
 

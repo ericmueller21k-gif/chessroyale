@@ -90,5 +90,8 @@
   "common.threat": "Menace {n}",
   "common.yourProfile": "Votre profil",
   "common.profileOf": "Profil de {name}",
-  "common.difficultyLabel": "Difficulté"
+  "common.difficultyLabel": "Difficulté",
+  "common.focusMode": "Mode focus",
+  "common.focusWhat": "À quoi sert le mode focus",
+  "common.focusAbout": "Vos parties 1 v 1 n'affichent que l'échiquier, les noms et les pendules, sans chat ni notifications avant la fin."
 }
