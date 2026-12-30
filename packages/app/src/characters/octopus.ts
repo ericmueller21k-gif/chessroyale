@@ -131,6 +131,7 @@ const arm = (name: ArmName, path: Path, side: 1 | -1, r0 = 3.3, r1 = 1.5, from =
     line.slice(1).forEach(([x, y], i) => long.push(long[i]! + Math.hypot(x - line[i]![0], y - line[i]![1])));
     const all = long[long.length - 1]!;
     const [xs, ys] = [line.map((p) => p[0]), line.map((p) => p[1])];
+    const drawn = new Map<string, readonly [number, number, string]>();
     for (let y = Math.floor(Math.min(...ys) - 5); y <= Math.max(...ys) + 5; y++)
       for (let x = Math.floor(Math.min(...xs) - 5); x <= Math.max(...xs) + 5; x++) {
         let [best, at] = [1.0001, -1];
@@ -147,8 +148,10 @@ const arm = (name: ArmName, path: Path, side: 1 | -1, r0 = 3.3, r1 = 1.5, from =
         // (A row of round suckers down one side, none where the arm comes out from under his head.)
         const s = long[at]! % 3.6;
         const sucker = across > 0.3 && across < 1 && s < 1.9 && long[at]! > 5;
-        put(x, y, sucker ? (u + v > 0.5 ? "P" : "p") : tone("1122233", ball(u, v)));
+        drawn.set(`${x},${y}`, [x, y, sucker ? (u + v > 0.5 ? "P" : "p") : tone("1122233", ball(u, v))]);
       }
+    // (A pixel sticking out on its own is left off: it would put a spur on his outline.)
+    for (const [x, y, key] of drawn.values()) if ([[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([i, j]) => drawn.has(`${x + i!},${y + j!}`)).length > 1) put(x, y, key);
   });
 
 // ---- The drill: rubber grips on a bar, a yellow body with its slits, a steel collar and a chisel. Its middle is the bar's middle.
