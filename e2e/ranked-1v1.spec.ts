@@ -1180,8 +1180,8 @@ test("nobody to play (Dec 17): the row of four, a puzzle on the board (a wrong m
   await a.goto(`/1v1?nolanding&debug&pool=${pool}&fewAfter=2`);
   const search = a.locator(".dv-search");
   await expect(search.locator(".dv-st-finding")).toHaveText("Finding opponent…");
-  // One row of buttons (Eric, Dec 17): Back, Locker, Random boss fight, Cancel; the old box is gone.
-  await expect(a.locator(".dv-wait-row .btn")).toHaveText(["‹ Back", "Locker", "Random boss fight", "Cancel"]);
+  // One row of buttons (Eric, Dec 17): Back, Inventory, Random boss fight, Cancel; the old box is gone.
+  await expect(a.locator(".dv-wait-row .btn")).toHaveText(["‹ Back", "Inventory", "Random boss fight", "Cancel"]);
   await expect(a.locator(".dv-few")).toHaveCount(0);
   // The puzzle: the other side's first move plays itself, then it's yours.
   const pz = a.locator(".dv-pz");

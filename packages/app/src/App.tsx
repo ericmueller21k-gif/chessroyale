@@ -825,9 +825,9 @@ export function App() {
   /**
    * Chess Town on a computer (Eric, Nov 22: "you should be able to just click play with friends, daily quests, shop in crates, and
    * profile without exiting out of Chesttown"): the side menu's page open over the town's middle column (PageLayer.tsx), the town under
-   * it as it was (your pawn, the chat, a party). `tab`: the shop's (from your profile's locker or chat packs); `you`: your profile's.
+   * it as it was (your pawn, the chat, a party). `tab`: the shop's, the one on screen; `you`: your profile's.
    */
-  const [townLayer, setTownLayer] = useState<{ page: "friends" | "quests" | "shop" | "profile" | "ladder"; tab?: "locker" | "chat"; you?: ProfileTarget } | null>(null);
+  const [townLayer, setTownLayer] = useState<{ page: "friends" | "quests" | "shop" | "profile" | "ladder"; tab?: "shop" | "locker" | "chat" | "crates" | "champions"; you?: ProfileTarget } | null>(null);
   // Chose "play vs bots as a guest" on the landing page (this device remembers).
   const [guest, setGuest] = useState(storedGuest);
   const [inviteSkipped, setInviteSkipped] = useState(false);
@@ -3130,8 +3130,16 @@ export function App() {
     },
     shop: () => {
       if (guestTap()) return;
+      // (On the shop's page already, it stays on the tab you're on; from its Inventory tab, the Shop tab.)
+      const at = frontView();
       goHome();
-      setShowShop("shop");
+      setShowShop((at.page === "shop" && at.tab !== "locker" && at.tab) || "shop");
+    },
+    // (Your inventory: the shop's page on its Inventory tab. Eric, Dec 30.)
+    inventory: () => {
+      if (guestTap()) return;
+      goHome();
+      setShowShop("locker");
     },
     profile: () => {
       goHome();
@@ -3177,7 +3185,7 @@ export function App() {
       idle();
       sideGo(k, maze);
     };
-    return { home: page("home"), chessTown: page("chessTown"), soloBoss: page("soloBoss"), friends: page("friends"), quests: page("quests"), shop: page("shop"), profile: page("profile"), settings: page("settings"), friendsList: page("friendsList"), ladder: page("ladder"), handbook: page("handbook"), events: page("events") };
+    return { home: page("home"), chessTown: page("chessTown"), soloBoss: page("soloBoss"), friends: page("friends"), quests: page("quests"), shop: page("shop"), inventory: page("inventory"), profile: page("profile"), settings: page("settings"), friendsList: page("friendsList"), ladder: page("ladder"), handbook: page("handbook"), events: page("events") };
   };
   // The town's side menu (and its panel, and the global chat's sign-in): each page that leaves asks first. Chess Town itself doesn't.
   // Play with friends, Daily Quests, Shop & crates and Profile open over the town instead (townLayer; another of them switches it, Chess
@@ -3222,7 +3230,9 @@ export function App() {
     soloBoss: () => askLeave("boss", nav.soloBoss),
     friends: () => openTownLayer({ page: "friends" }),
     quests: () => openTownLayer({ page: "quests" }),
-    shop: () => openTownLayer({ page: "shop" }),
+    // (On the shop's page already, it stays on the tab you're on, as from the main menu.)
+    shop: () => openTownLayer({ page: "shop", tab: townLayer?.page === "shop" && !profileOpen && townLayer.tab !== "locker" ? townLayer.tab : undefined }),
+    inventory: () => openTownLayer({ page: "shop", tab: "locker" }),
     profile: () => openTownLayer({ page: "profile", you: { you: true, name: account().profile?.user.name ?? "" } }),
     // (The ladder over the town too, as the shop and your profile: a page to look at, nothing to leave the town for. A player's row opens
     // their profile in the same layer, and its Back comes back to the list.)
@@ -3456,7 +3466,7 @@ export function App() {
     },
     profile: () => openProfile({ you: true, name: account().profile?.user.name ?? "" }),
     ...Object.fromEntries(
-      (["chessTown", "soloBoss", "friends", "quests", "shop", "settings", "friendsList", "ladder"] as const).map((k) => [
+      (["chessTown", "soloBoss", "friends", "quests", "shop", "inventory", "settings", "friendsList", "ladder"] as const).map((k) => [
         k,
         () => {
           if (keepInQueue() && stepOutOfLobby()) {
@@ -3663,8 +3673,8 @@ export function App() {
     );
   }
   /** The side menu item lit while a town layer is open: its page's (none for someone else's profile shown in it). */
-  const townLayerPage = (page: NonNullable<typeof townLayer>["page"], other: ProfileTarget | null): FrontPage | undefined =>
-    other && !other.you ? undefined : ({ friends: "lobby", quests: "quests", shop: "shop", profile: "profile", ladder: "ladder" } as const)[page];
+  const townLayerPage = ({ page, tab }: NonNullable<typeof townLayer>, other: ProfileTarget | null): FrontPage | undefined =>
+    other && !other.you ? undefined : page === "shop" && tab === "locker" ? "inventory" : ({ friends: "lobby", quests: "quests", shop: "shop", profile: "profile", ladder: "ladder" } as const)[page];
   /** A card over the town (Daily Quests, Play with friends), which shows round it, not a page that hides it. */
   const townLayerSee = (l: NonNullable<typeof townLayer>) => !profileOpen && (l.page === "quests" || l.page === "friends");
   /**
@@ -3678,7 +3688,7 @@ export function App() {
     const page = profileOpen ? (
       <PlayerProfileScreen target={profileOpen} onBack={profileBack} />
     ) : l.page === "shop" ? (
-      <ShopScreen key={l.tab ?? "shop"} initial={l.tab} onBack={closeTownLayer} onHandbook={townNav.handbook} />
+      <ShopScreen initial={l.tab === "shop" ? undefined : l.tab} onTab={(tab) => setTownLayer((now) => (now?.page === "shop" ? { ...now, tab } : now))} onBack={closeTownLayer} onHandbook={townNav.handbook} />
     ) : l.page === "profile" ? (
       <PlayerProfileScreen
         target={l.you!}
@@ -3863,7 +3873,7 @@ export function App() {
         </FrontFrame>
       </div>
     );
-    const layer = townLayer && { page: townLayerPage(townLayer.page, profileOpen), node: townLayerNode(townLayer), see: townLayerSee(townLayer) };
+    const layer = townLayer && { page: townLayerPage(townLayer, profileOpen), node: townLayerNode(townLayer), see: townLayerSee(townLayer) };
     return (
       <>
         <WorldFrame framed={townFramed} nav={match ? { ...matchNav, chessTown: () => {} } : townNav} layer={layer} slot={maze ? t("home.dungeonHead") : undefined}>
@@ -4085,7 +4095,7 @@ export function App() {
   }
   if (!match && showShop) {
     return (
-      <FrontFrame page="shop" nav={nav}>
+      <FrontFrame page={showShop === "locker" ? "inventory" : "shop"} nav={nav}>
       <ShopScreen
         initial={showShop === "shop" ? undefined : showShop}
         onTab={setShowShop}

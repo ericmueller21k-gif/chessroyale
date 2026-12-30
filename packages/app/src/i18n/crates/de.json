@@ -135,7 +135,7 @@
   "crates.chestLocked": "Schließ alle fünf Tutorials ab, um deine Welcome Chest zu öffnen.",
   "crates.oneOf": "Eins von {n} Items",
   "crates.nth": "{at} von {n}",
-  "crates.toLocker": "▶ Zu deinem Spind",
+  "crates.toLocker": "▶ Zu deinem Inventar",
   "crates.next": "▶ Weiter",
   "crates.backGo": "‹ Zurück",
   "crates.boostBlurb": "{times}x Münzen für {minutes} Spielminuten.",

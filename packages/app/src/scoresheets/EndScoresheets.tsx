@@ -28,7 +28,7 @@ export interface SheetMoved {
 /** The answer for each grant, asked once: a second end screen for the same game (Squads' card, then its results) shows the same. */
 const movedBy = new WeakMap<object, Promise<SheetMoved[]>>();
 
-/** The copies you wear now (your locker's), each with its etchings. */
+/** The copies you wear now (your inventory's), each with its etchings. */
 function wornEtched(): { it: ItemInstance; id: string }[] {
   const l = account().profile?.locker;
   const s = l?.scoresheets;
@@ -85,7 +85,7 @@ export function useScoresheetsMoved(grant: object | null | undefined, game: stri
 
 /** The popup: every worn item this game counted on, with its etchings, each count with this game's +N. */
 export function ScoresheetsPopup({ moved, onClose }: { moved: readonly SheetMoved[]; onClose: () => void }) {
-  // (A layout effect and its own Escape, heard first, as the Locker's dialogs'.)
+  // (A layout effect and its own Escape, heard first, as the Inventory's dialogs'.)
   useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopImmediatePropagation(), onClose());
     window.addEventListener("keydown", key, true);

@@ -359,16 +359,16 @@ test("Back closes a window, and the page under it stays as you left it (Dec 30):
   await closes("a price's pop-up", () => page.locator(".shop-price").first().click());
   await tab("Crates").click();
   await closes("the gambling warning", () => page.getByRole("button", { name: "Gambling warning" }).click());
-  await tab("Locker").click();
+  await tab("Inventory").click();
   await closes("an item's preview", () => page.getByRole("button", { name: "Preview Beanie" }).click());
-  await expect(tab("Locker")).toHaveAttribute("aria-selected", "true");
+  await expect(tab("Inventory")).toHaveAttribute("aria-selected", "true");
   await page.reload();
-  await expect(tab("Locker")).toHaveAttribute("aria-selected", "true");
+  await expect(tab("Inventory")).toHaveAttribute("aria-selected", "true");
   if (!isMobile) {
     await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Settings", exact: true }).click();
     await expect(page).toHaveURL(/\/settings/);
     await page.goBack();
-    await expect(tab("Locker")).toHaveAttribute("aria-selected", "true");
+    await expect(tab("Inventory")).toHaveAttribute("aria-selected", "true");
   }
   // (One Back from the shop is home: no window left a step behind.)
   await page.goBack();

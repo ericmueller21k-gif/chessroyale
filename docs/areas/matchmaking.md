@@ -79,7 +79,7 @@ Lanes: `hub` (joining and filling a lobby, the queue screen), `ranked` (the matc
   "It's always ranked"; `CROWD_PARTY.ranked` true, [party-ranked](../decisions/2026-11-16-party-ranked.md)); with it off, a party of 2+ would
   play unranked and the singles beside it stay ranked (`rankedFor`; its results say `partied`). A party finding the filling lobby
   with less than its hold left makes a new lobby, which the queue's singles then join (the old one's last seconds go to bots): accepted, as
-  moving the old fill would shift its countdown under everyone in it. Leader's Cancel or a deserted search (`awayStopMs`, then a line) cancels its ticket. Test switches: `GET /api/lobby/CODE?parties` (its groups), `?partyfill=S` (its lobbies' fill). Tests: `crowd-party.test.ts`, `crowd-party-do.test.ts`, `friends.spec.ts`.
+  moving the old fill would shift its countdown under everyone in it. Leader's Cancel or a deserted search (`awayStopMs`, then a line) cancels its ticket. A leader out of the match (resigned, taken out, gone `LEAVING.awayMs`, or never in it: `outOfMatchSince`) keeps the lead 60 s more ([crowd-party-lead](../decisions/2026-12-30-crowd-party-lead.md)). Test switches: `GET /api/lobby/CODE?parties` (its groups), `?partyfill=S` (its lobbies' fill). Tests: `crowd-party.test.ts`, `crowd-party-do.test.ts`, `friends.spec.ts`.
 - **Squads** (`docs/areas/squads.md`, "The server"; no menu entry until its screens): its own queue (`squads-default`,
   the same matchmaker object) whose tickets are parties (up to 4, under a code and invite link, the leader queuing) or
   single players, each seated whole in a Squads lobby that still fits it; the lobby fills with bots after

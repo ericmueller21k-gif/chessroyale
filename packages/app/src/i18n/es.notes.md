@@ -82,7 +82,7 @@ Use these words everywhere, so the same thing always has the same name.
 | odds | probabilidades |
 | Common, Uncommon, Rare, Epic, Legendary, Mythic | Común, Inusual, Raro, Épico, Legendario, Mítico |
 | purity, shiny | pureza ("puro 85%" in tight rows), brillante |
-| locker, inventory | armario, inventario |
+| inventory | inventario |
 | ride, outfit, skin, rider | montura, traje, skin, jinete |
 | starter item (a welcome or tutorial item) | objeto inicial (on the blacksmith's small tiles) |
 | top-spin item, Transcendent spin | objeto del giro Trascendente, giro Trascendente |

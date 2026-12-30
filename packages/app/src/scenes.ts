@@ -27,7 +27,7 @@ export interface Scene {
 export const SCENES: readonly Scene[] = [
   { id: "home", name: "Home", path: "/?nolanding" },
   { id: "shop", name: "Shop", path: "/shop" },
-  { id: "locker", name: "Locker", path: "/shop", step: { page: "shop", tab: "locker" } },
+  { id: "locker", name: "Inventory", path: "/shop", step: { page: "shop", tab: "locker" } },
   { id: "champions", name: "Shop: the Champions tab", path: "/shop", step: { page: "shop", tab: "champions" } },
   { id: "boss-pick", name: "Boss Battle: pick a boss", path: "/boss" },
   { id: "profile", name: "Your profile", path: "/profile" },

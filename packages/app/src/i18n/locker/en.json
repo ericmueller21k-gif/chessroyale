@@ -46,7 +46,7 @@
   "locker.trade.yes": "Tradeable",
   "locker.trade.no": "Not tradeable",
   "locker.show": "Show",
-  "locker.needsAccount": "Your locker needs your account.",
+  "locker.needsAccount": "Your inventory needs your account.",
   "locker.saving": "Updating your look…",
   "locker.notSaved": "Not saved: your last look is back.",
   "locker.pawnColor": "Your default pawn color",

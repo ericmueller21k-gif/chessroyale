@@ -86,12 +86,12 @@ We say "du" to the player, as German games do. Chess words are the ones German c
 | **The shop** | | |
 | coins | Münzen | |
 | crate, crate key, boss crate | Kiste, Kistenschlüssel, Bosskiste | A small reward tile says "Key". |
-| inventory, locker, equipped | Inventar, Spind, angelegt | |
+| inventory, equipped | Inventar, angelegt | |
 | ride, etching, purity, shiny | Reittier, Gravur, Reinheit, glänzend | |
 | etching / to etch / blacksmith | Gravur / gravieren / Schmied | One word for what he sells and what's on an item, Dec 30. |
 | odds, coin boost | Chancen, Münzboost | |
 | rarities (the labels) | Gewöhnlich, Ungewöhnlich, Selten, Episch, Legendär, Mythisch | |
-| Back, Off, Face, Ride (small crate and locker labels) | Zurück, Aus, Gesicht, Reittier | |
+| Back, Off, Face, Ride (small crate and inventory labels) | Zurück, Aus, Gesicht, Reittier | |
 | your balance, left after | Guthaben, Rest | |
 | trade, tradeable | Tausch, tauschbar | |
 | refund, return, chargeback | Erstattung, Rückgabe, Rückbuchung | Legal words: keep them apart. |

@@ -529,7 +529,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   size about its saddle (its first idle frame's: `components/rides/scale.ts`) under a pawn of the usual size, which still sits in the
   saddle (each frame's seat moves with the scaled saddle; the same share of the pawn hidden in it) while the ride stands on the square,
   its hop and its shadow scaled too; worked out once as a rider's frames are composed, nothing per frame. The same everywhere a rider
-  is drawn: the town (Canvas 2D and WebGL), the locker, the profiles, home's pawn and ring (`RideLayers`'s `k`; the boxes keep their
+  is drawn: the town (Canvas 2D and WebGL), the inventory, the profiles, home's pawn and ring (`RideLayers`'s `k`; the boxes keep their
   size; the item's own tile keeps 1). **`?rideScale=K`** (0.5 to 1.25), a test switch (admins on the live site): every ride on that
   page at K, to try sizes; read once as the page opens (`test-switches.ts`).
   **`__townPace(ms | null)`** (Nov 27, a test hook): your steps take `ms` (null: your look's pace again). The rides test walks its views
@@ -945,7 +945,7 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
 - **The crate's card** (Talk): in the middle of the room, **"Babur's Boss Crate"** / **"Puddles' Boss Crate"**, the crate's picture, its
   prizes (the boss's ride first, always: Balloon Pup; Puddles' Mower; then **"+ 24 Beta Crate items, Common to Epic"**), the price line
   (**"3 Babur tokens, or 1 Babur token + 1 crate key"**, `BOSS_CRATE_PRICE` in core's settings), what you have (**"You have 2 Babur tokens
-  and 1 crate key."**: `bossHoldings`, your locker's, drawn again whenever your account changes) and two buttons, **"Buy with 3 Babur
+  and 1 crate key."**: `bossHoldings`, your inventory's, drawn again whenever your account changes) and two buttons, **"Buy with 3 Babur
   tokens"** and **"Buy with 1 Babur token + 1 crate key"**, each greyed while you can't pay that way (`canAfford`), both through
   `buyBossCrate(boss, way)`: the server's purchase (round 2), into your inventory, unopened (Eric, Nov 2; the Crates tab opens it:
   [shop.md](shop.md), "Boss crates you hold"). Its answer shows in a row under them that's always there, 40 px high, in the card's white

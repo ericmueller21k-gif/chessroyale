@@ -60,7 +60,7 @@ test("your profile: tap your pawn; the same structure as anyone's, with your own
   // No coins pill in that row (Eric, Nov 17: "a random coin thing in the profile… just remove that"): the shop shows them.
   await expect(page.locator(".fd-pills")).not.toContainText(/coins/);
   await expect(page.getByRole("button", { name: "Edit name & icon" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Open locker" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open inventory" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Report", exact: true })).toHaveCount(0);
   // Wearing shows the item itself (its drawing, in its color), not a color swatch.
   await expect(page.locator(".fd-item .fd-thumb .item-art svg")).toHaveCount(1);
@@ -93,7 +93,7 @@ test("an admin's locker has one of every item, each tagged Admin, worn like any 
   const crate = page.locator(".locker-grid").first();
   // A player: only what they own (nothing yet). (The God King's effects are hidden from the locker: GOD_KING_SHOP, Nov 8.)
   await page.goto("/shop");
-  await page.getByRole("tab", { name: "Locker" }).click();
+  await page.getByRole("tab", { name: "Inventory" }).click();
   await expect(page.getByText("No crate items here yet. Open a crate!")).toBeVisible();
   await expect(page.locator(".locker-item")).toHaveCount(0);
   await expect(page.locator(".locker-admin")).toHaveCount(0);
@@ -103,7 +103,7 @@ test("an admin's locker has one of every item, each tagged Admin, worn like any 
   // An admin (ADMIN_EMAILS, docs/decisions/2026-10-31-admin-owns-all.md): one of every crate item and God King effect.
   const id = await asServerAdmin(page);
   await page.reload();
-  await page.getByRole("tab", { name: "Locker" }).click();
+  await page.getByRole("tab", { name: "Inventory" }).click();
   await expect(crate.locator(".locker-item")).toHaveCount(ITEM_DEFS.length);
   await expect(crate.locator(".locker-admin")).toHaveCount(ITEM_DEFS.length);
   // Every drawing fills in (those in view before the first paint, the rest a slice a frame after; Nov 27), each cell where it stood
@@ -114,7 +114,7 @@ test("an admin's locker has one of every item, each tagged Admin, worn like any 
   await expect.poll(drawn, { message: "every cell's drawing" }).toBe(ITEM_DEFS.length);
   expect(await cells()).toEqual(before);
   await page.getByRole("tab", { name: "Crates" }).click();
-  await page.getByRole("tab", { name: "Locker" }).click();
+  await page.getByRole("tab", { name: "Inventory" }).click();
   await expect.poll(drawn, { message: "every cell's drawing, again" }).toBe(ITEM_DEFS.length);
   const shared = await crate.locator(".item-art").evaluateAll((arts) => {
     const ids = arts.flatMap((a) => [...new Set([...a.querySelectorAll("[id]")].map((e) => e.id))]);
@@ -243,7 +243,7 @@ test("rides (Oct 31): the locker's Ride tab wears one; the preview's pawns ride 
   await giveItems(page, [{ def: "riding-chirp", color: "cobalt", blemish: 40 }]);
   await page.reload();
   await page.getByRole("button", { name: "View profile", exact: true }).or(page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Profile" })).filter({ visible: true }).first().click();
-  await page.getByRole("button", { name: "Open locker" }).click();
+  await page.getByRole("button", { name: "Open inventory" }).click();
   const previews = page.locator(".locker-preview .locker-avatar");
   // (One pawn in the preview since Nov 7, in your default color; it was two, white and black.)
   await expect(previews).toHaveCount(1);
@@ -274,7 +274,7 @@ test("rides (Oct 31): the locker's Ride tab wears one; the preview's pawns ride 
   await expect(page.locator('.fd-card .avatar.riding[data-ride="riding-chirp"]')).toHaveCount(1);
   await expect(page.locator(".fd-item").filter({ hasText: "Riding Chirp" })).toContainText("Ride · Cobalt · 60% pure");
   // Off again: the pawn alone, in the same boxes.
-  await page.getByRole("button", { name: "Open locker" }).click();
+  await page.getByRole("button", { name: "Open inventory" }).click();
   await page.getByRole("tab", { name: "Ride", exact: true }).click();
   await page.getByRole("button", { name: /^Riding Chirp, Cobalt/ }).click();
   await expect(page.locator(".locker-preview .avatar.riding")).toHaveCount(0);
@@ -293,7 +293,7 @@ test("a shiny ride's shine stays inside its own shapes (Eric, Nov 15: the pogo's
   await wearItem(page, "ride", pogo!);
   await wearItem(page, "head", crown!);
   await page.reload();
-  await page.getByRole("tab", { name: "Locker" }).click();
+  await page.getByRole("tab", { name: "Inventory" }).click();
   await page.getByRole("tab", { name: "Ride", exact: true }).click();
   await expect(page.locator('.locker-preview .avatar.riding[data-ride="boingo-pogo"][data-drawn="1"]')).toHaveCount(1);
   await expect(page.locator(".locker-grid .item-art[data-drawn=\"1\"]").first()).toBeVisible();
@@ -436,7 +436,7 @@ test.describe("rides lazy", () => {
     expectSameBoxes(await boxes(`.fd-card .fd-pawn-box, ${card}`), cardBefore, "your profile: nothing moved");
     // The locker's Ride tab: Moon's Ride's tile (its drawing not loaded on this page yet).
     open = await holdDrawing(page, "moon-ride");
-    await page.getByRole("button", { name: "Open locker" }).click();
+    await page.getByRole("button", { name: "Open inventory" }).click();
     await page.getByRole("tab", { name: "Ride", exact: true }).click();
     const tile = page.getByRole("button", { name: /^Moon's Ride, / });
     await expect(tile.locator('.item-art[data-drawn="0"]')).toHaveCount(1);
@@ -453,11 +453,11 @@ test("rides for an admin (Oct 31; admins own one of every item): the Ride tab ha
   await named(page, "Eric");
   // (Once this page's account exists, as a player: no ride.)
   await page.goto("/shop");
-  await page.getByRole("tab", { name: "Locker" }).click();
+  await page.getByRole("tab", { name: "Inventory" }).click();
   await expect(page.getByText("No crate items here yet. Open a crate!")).toBeVisible();
   await asServerAdmin(page);
   await page.reload();
-  await page.getByRole("tab", { name: "Locker" }).click();
+  await page.getByRole("tab", { name: "Inventory" }).click();
   await page.getByRole("tab", { name: "Ride", exact: true }).click();
   const grid = page.locator(".locker-grid").first();
   const rides = ITEM_DEFS.filter((d) => d.slot === "ride").length;

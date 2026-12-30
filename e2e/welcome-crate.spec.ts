@@ -186,7 +186,7 @@ test("the Welcome Crates: the first given on the first visit (its notice, Go to 
 
   // The locker: its tile says "Not tradeable", no purity; there's no trade, sell or list button for it (none exist).
   await page.goto("/shop");
-  await page.getByRole("tab", { name: "Locker" }).click();
+  await page.getByRole("tab", { name: "Inventory" }).click();
   await page.getByRole("tab", { name: "Ride", exact: true }).click();
   const tile = page.locator(".locker-item.hunchess-item");
   await expect(tile).toHaveCount(1);

@@ -36,7 +36,7 @@ test("a champion you bought is worn from the locker's Champions tab: his colors,
   expect(new Set(ninja).size).toBe(2);
 
   await page.goto("/shop");
-  await page.getByRole("tab", { name: "Locker", exact: true }).click();
+  await page.getByRole("tab", { name: "Inventory", exact: true }).click();
   await page.locator(".locker-tabs").getByRole("tab", { name: "Champions", exact: true }).click();
   const tiles = page.getByRole("radiogroup", { name: "Champions" }).getByRole("radio");
   await expect(tiles.locator("strong")).toHaveText(["God King", "Storm Wizard", "Ninja"]);
@@ -83,7 +83,7 @@ test("a champion you bought is worn from the locker's Champions tab: his colors,
   await expect(fighter).toHaveAttribute("data-look", look!);
 
   await page.goto("/shop");
-  await page.getByRole("tab", { name: "Locker", exact: true }).click();
+  await page.getByRole("tab", { name: "Inventory", exact: true }).click();
   await page.locator(".locker-tabs").getByRole("tab", { name: "Champions", exact: true }).click();
   await expect(tiles.nth(2)).toHaveAttribute("aria-checked", "true");
   await tiles.nth(0).click();
@@ -154,7 +154,7 @@ test("the champions on sale, as a player buys them: the odds, a connection lost 
   await expect.poll(() => champions(page)).toMatchObject({ coins: price * 2, champions: { owned: bought, on: { ...bought[1], colors: "primary" } } });
 
   // In the locker, worn, and the way back to the Shop's champions is open.
-  await page.getByRole("tab", { name: "Locker", exact: true }).click();
+  await page.getByRole("tab", { name: "Inventory", exact: true }).click();
   await page.locator(".locker-tabs").getByRole("tab", { name: "Champions", exact: true }).click();
   await expect(page.locator(`[data-champion-pick="${bought[1]!.champion}"]`)).toHaveAttribute("aria-checked", "true");
   await expect(page.locator(".locker-champions")).not.toContainText(CHAMPION_LINES.soon);
@@ -649,7 +649,7 @@ test("the locker's Champions tab at every key size, with the God King alone and 
   await asSignedIn(page, "champsizes");
   const openTab = async () => {
     await page.goto("/shop");
-    await page.getByRole("tab", { name: "Locker", exact: true }).click();
+    await page.getByRole("tab", { name: "Inventory", exact: true }).click();
     await page.locator(".locker-tabs").getByRole("tab", { name: "Champions", exact: true }).click();
     await expect(page.locator(".locker-champion canvas")).toBeVisible();
   };

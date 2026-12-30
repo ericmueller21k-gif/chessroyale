@@ -1,7 +1,7 @@
 /**
  * Scoresheets' shared pieces (Dec 17; docs/areas/scoresheets.md; the approved mockups, branches claude/scoresheet-mockup and
  * claude/forge-mockup): an etching's tier gem, its mark (the game's own pieces, a bit of notation or a glyph), its row (the gem, the mark,
- * its name and its count; a Transcendent's three counts under its name), the item card's Scoresheet plate ("SCORESHEET 3/3" over the rows) and the tile's corner mark. The Locker, profiles, trades, the end page, the crate's reveal and the
+ * its name and its count; a Transcendent's three counts under its name), the item card's Scoresheet plate ("SCORESHEET 3/3" over the rows) and the tile's corner mark. The Inventory, profiles, trades, the end page, the crate's reveal and the
  * Forge all draw these.
  */
 import { useRef } from "preact/hooks";
@@ -166,7 +166,7 @@ export function EtchPlate({ list }: { list: readonly EtchingView[] | undefined }
   );
 }
 
-/** The tile's corner mark (the Locker, a trade): a little scoresheet, no number. Shown on a copy that has an etching. */
+/** The tile's mark (the Inventory, a trade): a little scoresheet, no number. Shown on a copy that has an etching. */
 export function SheetMark() {
   return (
     <span class="ss-corner" title={t("scoresheets.has")} data-testid="etch-mark">

@@ -820,7 +820,7 @@ test("the end page names a round number reached, on one line of the same height,
   expect(await at("scoresheet-end-round")).toEqual({ text: "Knights taken with a knight: you reached 1,000!", h: plain.h, past: 0 });
 });
 
-test("a profile (Dec 30): a worn item with etchings has the Locker's mark, and a tap shows that item's etchings; the others are as before", async ({ page }) => {
+test("a profile (Dec 30): a worn item with etchings has the Inventory's mark, and a tap shows that item's etchings; the others are as before", async ({ page }) => {
   const etched = (id: string, etching: string, slot: number, count: number) => ({ id, etching, tier: "silver", slot, count, moves: 0, checks: 0, madeAt: 0 });
   const profile = demoProfile({ etchings: { head: [etched("p1", "rooks", 0, 1235), etched("p2", "pawns-by-knight", 1, 412)] } });
   await named(page, "Viewer");
@@ -831,6 +831,9 @@ test("a profile (Dec 30): a worn item with etchings has the Locker's mark, and a
   const tiles = page.locator(".pp-tile");
   await expect(tiles).toHaveCount(3);
   await expect(tiles.getByTestId("etch-mark")).toHaveCount(1);
+  // (In the picture's bottom left corner, off the words under it.)
+  const [mark, art] = await tiles.getByTestId("etch-mark").evaluate((m) => [m, m.closest(".pp-tile-art")!].map((e) => e.getBoundingClientRect()).map((r) => ({ left: Math.round(r.left), bottom: Math.round(r.bottom) })));
+  expect(mark).toEqual(art);
   await tiles.filter({ has: page.getByTestId("etch-mark") }).click();
   const sheet = page.getByRole("dialog", { name: "Equipped cosmetics" });
   await expect(sheet.locator(".fd-item strong")).toHaveText(["Pirate Hat"]);

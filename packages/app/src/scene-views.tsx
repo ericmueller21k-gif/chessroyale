@@ -81,7 +81,7 @@ const SCENE_CHEST: ChestGot = { items: sampleItems(), champion: { champion: "nin
 /** Whose edit sheet the name-change scenes draw (the longest name). */
 const SHEET_USER = { id: "you", name: "Knightrider12345", icon: "pawn", signedIn: true, email: null, google: false };
 /** The side menu's taps (a computer's game frame): nowhere to go in a scene. */
-const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
+const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, inventory: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
 
 /** You, as your account shows you (a guest's name until it loads), and your pawn's look. */
 const youName = () => account().profile?.user.name ?? "You";

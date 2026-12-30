@@ -64,7 +64,7 @@ test("light or dark lives in Settings (Match device / Light / Dark), not on home
   }
   // (The Shop's four tabs sit on the page's own color since Dec 22, SHOP_COLORS: each had a fade of its own from Dec 13.)
   await page.goto("/shop");
-  for (const tab of ["Shop", "Crates", "Champions", "Locker"]) {
+  for (const tab of ["Shop", "Crates", "Champions", "Inventory"]) {
     await page.getByRole("tab", { name: tab, exact: true }).click();
     const layer = page.locator(".crates-bg-plain");
     await expect(layer, tab).toHaveCount(1);
@@ -885,7 +885,79 @@ test("every page is a step in the history (Dec 3): Profile → Settings, the bac
   expect(path()).toBe("/town");
 });
 
-test("Back is one screen back (Eric, Dec 21): home → Shop → Crates → a crate's page, Back is the Crates list, again home; Profile → Open locker → Crates → a crate, Back is the list, then Profile; a crate's page is a step of the back gesture too", async ({ page }) => {
+test("a computer's side menu: Inventory under Shop & crates opens the shop's page on its Inventory tab, each row lit on its own tabs, over the town too; Back is home; the whole menu fits (Eric, Dec 30)", async ({ page }) => {
+  test.skip(!desktop(), "a computer's side menu");
+  test.setTimeout(3 * 60_000);
+  await asSignedIn(page, "menuinv");
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  const menu = page.getByRole("navigation", { name: "Menu" });
+  const row = (name: string) => menu.getByRole("button", { name, exact: true });
+  const tab = (name: string) => page.getByRole("tab", { name, exact: true });
+  const lit = async (name: string) => {
+    await expect(menu.locator("[aria-current=page]")).toHaveCount(1);
+    await expect(row(name)).toHaveAttribute("aria-current", "page");
+  };
+  const rows = async () => {
+    await row("Inventory").click();
+    await expect(tab("Inventory")).toHaveAttribute("aria-selected", "true");
+    await lit("Inventory");
+    for (const name of ["Shop", "Crates", "Champions"]) {
+      await tab(name).click();
+      await lit("Shop & crates");
+    }
+    // From another tab of the same page, and back again; Shop & crates on its own tabs stays where it is.
+    await row("Shop & crates").click();
+    await expect(tab("Champions")).toHaveAttribute("aria-selected", "true");
+    await row("Inventory").click();
+    await expect(tab("Inventory")).toHaveAttribute("aria-selected", "true");
+    await lit("Inventory");
+    await row("Shop & crates").click();
+    await expect(tab("Shop")).toHaveAttribute("aria-selected", "true");
+    await lit("Shop & crates");
+    await row("Inventory").click();
+    await lit("Inventory");
+  };
+  await rows();
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await lit("Main menu");
+  // Over the town, the town still under it.
+  await row("Chess Town").click();
+  await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  await rows();
+  await page.goBack();
+  await expect(page.getByTestId("town-layer")).toHaveCount(0);
+  await expect(page.locator("canvas.town-canvas")).toBeVisible();
+  await lit("Chess Town");
+  // Every row whole and none over another, Settings at the bottom, in each language: the shortest windows the menu opens in.
+  // (A game's too: the same menu in its own frame.)
+  const windows = [[1024, 768], [1366, 768], [1536, 730], [1366, 701], [1315, 650], [1600, 650], [1920, 1080]] as const;
+  for (const [path, lang] of [...["en", "de", "es", "fr", "pt-BR", "ru"].map((l) => ["/?nolanding", l]), ["/?scene=duel-play", "en"]] as const) {
+    await page.goto(`${path}&lang=${lang}`);
+    await expect(page.locator(".fd-side .fd-menu-item")).toHaveCount(12);
+    for (const [width, height] of windows) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(200);
+      const bad = await page.evaluate(() => {
+        const out: string[] = [];
+        const side = document.querySelector(".fd-side")!.getBoundingClientRect();
+        let last = document.querySelector(".fd-side .fd-logo")!.getBoundingClientRect().bottom;
+        for (const e of document.querySelectorAll<HTMLElement>(".fd-side .fd-menu-item")) {
+          const r = e.getBoundingClientRect();
+          if (r.top < last - 0.5) out.push(`${e.textContent} is over the row above it`);
+          if (r.bottom > Math.min(side.bottom, innerHeight) + 0.5) out.push(`${e.textContent} is cut off`);
+          if (e.scrollWidth > e.clientWidth + 1) out.push(`${e.textContent} spills out`);
+          last = r.bottom;
+        }
+        return out;
+      });
+      expect(bad, `${path} ${lang} ${width} x ${height}`).toEqual([]);
+    }
+  }
+});
+
+test("Back is one screen back (Eric, Dec 21): home → Shop → Crates → a crate's page, Back is the Crates list, again home; Profile → Open inventory → Crates → a crate, Back is the list, then Profile; a crate's page is a step of the back gesture too", async ({ page }) => {
   await asSignedIn(page, "oneback");
   await page.goto("/");
   const play = page.getByRole("button", { name: "PLAY", exact: true });
@@ -914,8 +986,8 @@ test("Back is one screen back (Eric, Dec 21): home → Shop → Crates → a cra
   await back.click();
   await expect(play).toBeVisible();
   expect(path()).toBe("/");
-  // From a page that isn't home: Profile → Open locker (the shop on its Locker tab) → Crates → a crate. Back: the list, then Profile.
-  const profile = page.locator(".fd-center").getByRole("button", { name: "Open locker", exact: true });
+  // From a page that isn't home: Profile → Open locker (the shop on its Inventory tab) → Crates → a crate. Back: the list, then Profile.
+  const profile = page.locator(".fd-center").getByRole("button", { name: "Open inventory", exact: true });
   await page.locator(".fd-hero").getByRole("button", { name: "View profile", exact: true }).click();
   await profile.click();
   await openCrate();
@@ -1187,7 +1259,7 @@ test("quests (Nov 9, phase 3; real quests set by ?quests=): the Quests entry ope
   await expect(page.locator(".fd-hero button.fd-quests-btn, .fd-hero [aria-label=Quests]")).toHaveCount(0);
   if (computer) {
     await expect(page.locator(".fd-top .fd-top-quests")).toHaveCount(0);
-    await expect(page.locator(".fd-side .fd-menu-item")).toHaveText(["Main menu", "Handbook", "Chess Town", "Boss Battle", "Play with friends", "Ladder", "Events", "Daily Quests", "Shop & crates", "Profile", "Settings"]);
+    await expect(page.locator(".fd-side .fd-menu-item")).toHaveText(["Main menu", "Handbook", "Chess Town", "Boss Battle", "Play with friends", "Ladder", "Events", "Daily Quests", "Shop & crates", "Inventory", "Profile", "Settings"]);
   } else await expect(page.locator(".fd-top .fd-top-quests")).toHaveCount(1);
   await entry.click();
   await expect(quests).toBeVisible();

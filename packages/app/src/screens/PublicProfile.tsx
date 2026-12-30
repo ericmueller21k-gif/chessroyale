@@ -491,7 +491,7 @@ function CosmeticsCard({ p, loading, onAll, onItem }: { p: PublicProfile | null;
             </div>
           ))}
         {tiles.map((w) => {
-          // (An item with etchings, Dec 30: the Locker's mark on its picture, and a tap shows them. The same tile otherwise.)
+          // (An item with etchings, Dec 30: the Inventory's mark on its picture, and a tap shows them. The same tile otherwise.)
           const etched = !!p?.etchings?.[w.slot]?.length;
           const Tile = etched ? "button" : "div";
           return (

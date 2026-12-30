@@ -32,6 +32,8 @@ export interface FrontNav {
   /** Daily Quests: home with its quests overlay open (Eric, Nov 10). */
   quests: () => void;
   shop: () => void;
+  /** Your inventory: the shop's page on its Inventory tab (Eric, Dec 30: "a shortcut directly to it on the left menu"). */
+  inventory: () => void;
   profile: () => void;
   settings: () => void;
   /** Your friends list (the live panel's Friends section, the phone home's line). */
@@ -46,7 +48,7 @@ export interface FrontNav {
   signIn?: () => void;
 }
 
-export type FrontPage = "home" | "town" | "raid" | "queue" | "profile" | "settings" | "shop" | "lobby" | "friends" | "autochess" | "quests" | "ladder" | "handbook" | "events";
+export type FrontPage = "home" | "town" | "raid" | "queue" | "profile" | "settings" | "shop" | "inventory" | "lobby" | "friends" | "autochess" | "quests" | "ladder" | "handbook" | "events";
 
 const Icon = ({ d, children }: { d?: string; children?: ComponentChildren }) => (
   <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -193,6 +195,22 @@ export function SideMenu({ page, nav, game = false }: { page?: FrontPage; nav: F
             <Icon>
               <path d="M5 8h14l-1.2 12H6.2z" />
               <path d="M9 8V6.5a3 3 0 0 1 6 0V8" />
+            </Icon>
+          }
+        />
+        {/* (Your inventory, right under the shop (Eric, Dec 30): the same page on its Inventory tab. A backpack: the shop has the bag.) */}
+        <Item
+          tip={tip}
+          k="menu.inventory"
+          on={page === "inventory"}
+          locked={guest}
+          title={guest ? t("signin.guestShop") : undefined}
+          onClick={nav.inventory}
+          icon={
+            <Icon>
+              <path d="M9.5 5V4a1.5 1.5 0 0 1 1.5-1.5h2A1.5 1.5 0 0 1 14.5 4v1" />
+              <path d="M5 11.5A6.5 6.5 0 0 1 11.5 5h1a6.5 6.5 0 0 1 6.5 6.5V19a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 19z" />
+              <path d="M8.5 21.5V16a1.5 1.5 0 0 1 1.5-1.5h4a1.5 1.5 0 0 1 1.5 1.5v5.5M9.5 10h5" />
             </Icon>
           }
         />
@@ -353,7 +371,7 @@ function useMenuLabels(frame: { current: HTMLDivElement | null }, on: boolean) {
  */
 export function FrontFrame({ children, page, nav, layer, slot, bare = false, invited = false }: { children: ComponentChildren; page?: FrontPage; nav?: FrontNav; layer?: { page?: FrontPage; node: ComponentChildren } | null; /** The right column's heading, where it isn't the page's own (the dungeon's, in the town's frame). */ slot?: string; /** Its boxes let their contents through (a phone's town, the whole screen): the same tree as the frame's, so what's in it lives on as the window crosses the frame's width. */ bare?: boolean; /** An invite's window is open over home: the account's cards wait for it (Dec 26). */ invited?: boolean }) {
   return (
-    <div class={bare ? "fd-bare" : `fd-root${nav ? " framed" : ""}${page ? ` fd-on-${page}` : ""}`}>
+    <div class={bare ? "fd-bare" : `fd-root${nav ? " framed" : ""}${page ? ` fd-on-${page === "inventory" ? "shop" : page}` : ""}`}>
       {nav && <SideMenu page={layer ? layer.page : page} nav={nav} />}
       <main class={bare ? "fd-bare" : "fd-center"}>
         {children}

@@ -43,7 +43,7 @@
   "champions.capsuleInside": "Внутри один случайный чемпион в случайном цвете.",
   "champions.capsuleNever": "Чемпион твой, играй с ним сколько хочешь, но обменять его нельзя никогда.",
   "champions.capsuleNoOpening": "Проверь связь, обнови страницу и попробуй ещё раз. Капсула всё ещё закрыта.",
-  "champions.capsuleReload": "Чемпион уже в твоём гардеробе. Обнови страницу, чтобы его увидеть.",
+  "champions.capsuleReload": "Чемпион уже в твоём инвентаре. Обнови страницу, чтобы его увидеть.",
   "champions.capsuleProgress": "Welcome Champion Capsule: прогресс",
   "champions.level": "Уровень {level}/{goal}",
   "champions.locked": "Откроется на уровне {level}"

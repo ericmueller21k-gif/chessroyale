@@ -82,7 +82,7 @@ Each part has a Worker variable named `PAUSE_<NAME>`. Set it to `1` to rest the 
 | Squads | `PAUSE_SQUADS` |
 | Ranked 1 v 1 queue (games already running finish) | `PAUSE_RANKED1V1` |
 | Solo and Boss alone | `PAUSE_SOLO` |
-| Shop and crates (the locker stays) | `PAUSE_SHOP` |
+| Shop and crates (the inventory stays) | `PAUSE_SHOP` |
 | Friends and invites | `PAUSE_FRIENDS` |
 | Typing in the town square | `PAUSE_TOWN_CHAT` |
 | XP, daily reward, level rewards and quests | `PAUSE_REWARDS` |
@@ -262,7 +262,7 @@ Do this while the game is still paused.
 
 1. Read the "Rows before and after" table. No count should be zero unless it was zero before.
 2. Look at what was damaged. It should be as it was.
-3. Open the game signed in, and check your coins, your locker and your rank. A sign-in made after the restored minute is gone. To sign in again, delete `PAUSE_SIGNIN` first.
+3. Open the game signed in, and check your coins, your inventory and your rank. A sign-in made after the restored minute is gone. To sign in again, delete `PAUSE_SIGNIN` first.
 4. Run `npm run ops:report`, or open `/admin/ops`. There should be no new kind of error.
 
 If it's wrong, run the "To undo" line, which asks for a typed line again. That puts back everything from just before the restore, the damage included. You can then restore to another minute. Keep the first "To undo" line until the day is over, because it's the only one that leads back to everything.
