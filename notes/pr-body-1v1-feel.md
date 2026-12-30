@@ -17,15 +17,18 @@ Eric (Dec 30): "I want this mode to feel fucking flawless."
 
 **New text** (six languages): "Game found!", "Draw by stalemate", "Draw by repetition", "Draw by 50-move rule", "Draw, no mate possible", "Draw agreed". Each was measured whole on one line in all 8 key sizes.
 
-**Checks changed:** no assertion was edited or removed, and no guard test.
+**Checks changed:** one expected value (piece-sounds). None removed, and no guard test.
+- `piece-sounds.spec.ts`, the files the first tap loads, old → new: capture, castle, move and the three picked → the same plus `/sounds/check.mp3`.
+- `side-same-size.spec.ts`, after a resize, old → new: a fixed 600 ms → until the figures are sized for the new window, then the 600 ms. Expected numbers unchanged. A frame held back gives CI's exact misread on the old test; the new one passes. Every frame the game paints has both sizes right.
 - Focus mode's rule for sounds, old → new: "only moves, captures and castling" → those plus a check, your low clock, and a draw offered or made. Its real-game check still passes as written.
-- `focus-mode.spec.ts`: its `move()` helper is split in two (the taps, and the wait for the move); it does the same.
-- `duel.test.ts`, the silent socket: its made-up server now answers the move. It never did, and that silence now reconnects.
-- `duel-drops.test.ts`: its fixed 40 ms lag became a variable with the same value by default.
+- `fit.spec.ts`: its window helper takes a pixel ratio, 1 unless given.
+- `focus-mode.spec.ts`: its `move()` helper is split in two (the taps, and the wait for the move); it does the same. `duel.test.ts`, the silent socket: its made-up server now answers the move. It never did, and that silence now reconnects. `duel-drops.test.ts`: its fixed 40 ms lag is a variable, 40 by default.
 
-**Tests:** typecheck (every package) and the app's 5,377 unit tests pass on the merge with main. New browser checks are in `board-tools`, `castling`, `finisher-1v1` and `focus-mode`; the ones for items 1, 2, 3, 7, 8 and 9 (the finger) fail on the old code. The new link tests fail without the change. Run here, phone and desktop: all of `focus-mode` on this branch, and all of `board-tools`, `castling`, `finisher-1v1` and `ranked-1v1` on `claude/1v1-feel-2`, which holds this branch: all of those pass. The rest is CI's, the glow's effect on the other modes' specs included.
+**Merged with main at 9755c76c5.** #1924's waking code is whole. Three places needed more than keeping both sides. (1) `duel-cues.ts`: in a fitted window the tab's title is now set on the page; set in the frame, it showed nowhere. (2) `link.ts`: when #1924's second socket takes over, pings sent on the old one no longer count. (3) `link.ts`: `ping()`, which #1909's party search uses, is kept as main has it.
 
-**Not done:** nobody has listened to the sounds in a real game on a phone. The frame-budget (`@perf`) specs were not run. Eric may still change the gap between the check sound's ticks (125 ms now; 105 and 145 are on the stills branch). `main` is merged in with #1904 and #1906; wake-fresh lands first, then one last merge.
+**Tests:** typecheck, and every unit folder: 12,959 pass. Run here with main at f8fed0a5b (what came since touches no 1 v 1 file), phone and desktop: all of `board-tools`, `castling`, `focus-mode`, `finisher-1v1`, `ranked-1v1`, `tutorial-duel`, `fit`, `back-into-match`, `board-colors` and `ranked-1v1-browse`: all pass. With main at 9755c76c5: `piece-sounds`, `sound` and `side-same-size` pass. New in `fit.spec.ts`: a real 1 v 1 at 1536 x 730 and in a fitted 1280 x 720, both at a pixel ratio of 1.25: castling by drag, the glow within 0.75 px of the king's square, and the tab's title. The checks for items 1, 2, 3, 7, 8 and 9 (the finger) fail on the old code.
+
+**Not done:** nobody has listened to the sounds in a real game on a phone. No `@perf` run. Eric may still change the gap between the check sound's ticks (125 ms now; 105 and 145 are on the stills branch).
 
 **Lane:** targeted, plus one review pass of the link and its delta, both answered. Stills and sounds: `stills/1v1-feel`, 6d0999e51.
 
