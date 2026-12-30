@@ -22,3 +22,4 @@
 - (Dec 30) `e2e/crate-banner.spec.ts:219` (the bonus strip's flash) still uses widths 320 and 1280; nearest real sizes 360 and 1366.
 
 - 1 v 1 search: the hopping pawn's crown or medal crosses the "1 v 1" title for a moment at 1920 wide and at 360 x 640 (found by the Inventory helper, Dec 30).
+- **Later (Eric, Dec 30):** what to do with duplicate items: "a trade system where you can trade up 5 duplicates". And a safe way to delete an item (right-click and hold are switched off until then). Both his to decide; bring a proposal when he asks.
