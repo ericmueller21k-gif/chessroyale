@@ -4,9 +4,10 @@ import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "j
 /**
  * A party's pawns in a battle, at every key size (Dec 30): each teammate's mark ("…") and Kick clear of every teammate's hat, the other
  * buttons, the players panel and the chat, and on the screen. `mates`: how many teammates. With three (their own rows, `dk-party`) your
- * pawn is clear of them and their marks, and the marks of the board; a Boss Battle party's two stand behind it, over the board's edge.
+ * pawn is clear of them and their marks, the marks of the board, and the God King's words of them all; a Boss Battle party's two stand behind it, over the board's edge.
+ * `sizes`: your pawn's and the boss's drawn heights at each size ("a figure keeps its size against the others": docs/rules/eric.md).
  */
-export async function partyPawnsClear(page: Page, mates: 2 | 3, still?: (width: number) => Promise<unknown>): Promise<void> {
+export async function partyPawnsClear(page: Page, mates: 2 | 3, opts: { still?: (width: number) => Promise<unknown>; sizes?: Record<string, readonly [pawn: number, boss: number]> } = {}): Promise<void> {
   // (Bots always pick: as this page has it, only you have, over a minute ago, so each teammate has a live Kick.)
   const waiting = (on: boolean) =>
     page.evaluate((kick) => {
@@ -47,6 +48,28 @@ export async function partyPawnsClear(page: Page, mates: 2 | 3, still?: (width: 
         expect(wrong, `${name}, ${kick ? "Kick" : "thinking"}`).toEqual([]);
       }).toPass({ timeout: 5_000 });
     }
-    await still?.(width);
+    // (The God King's words, a long line of his with every Kick showing, over none of a party of four, nor the chat.)
+    if (mates === 3) {
+      await page.evaluate(() => (window as any).sayKing("Another tyrant on a borrowed throne. Let's take it back."));
+      await expect(async () => {
+        const over = await page.evaluate(() => {
+          const shown = (q: string) => [...document.querySelectorAll(q)].filter((e) => e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== "hidden").map((e) => e.getBoundingClientRect());
+          const his = shown(".boss-dock.dk-party .gk-bubble")[0];
+          if (!his) return ["no words"];
+          return [".dk-mate-art .avatar", ".dk-mate-state", ".you-pawn-bob .avatar", ".qchat"].filter((q) => shown(q).some((m) => his.left < m.right - 1 && his.right > m.left + 1 && his.top < m.bottom - 1 && his.bottom > m.top + 1));
+        });
+        expect(over, `${name}: what his words cover`).toEqual([]);
+      }).toPass({ timeout: 5_000 });
+    }
+    if (opts.sizes) {
+      const [pawn, boss] = opts.sizes[name]!;
+      await expect(async () => {
+        const drawn = await page.evaluate(() =>
+          [".you-pawn-bob .avatar", ".boss-char .boss-char-sprite"].map((q) => [...document.querySelectorAll(q)].map((e) => e.getBoundingClientRect().height).find((h) => h > 0) ?? 0),
+        );
+        for (const [i, want] of [pawn, boss].entries()) expect(Math.abs(drawn[i]! - want), `${name}: ${i ? "the boss" : "your pawn"} ${drawn[i]} px, ${want} wanted`).toBeLessThanOrEqual(0.5);
+      }).toPass({ timeout: 5_000 });
+    }
+    await opts.still?.(width);
   }
 }

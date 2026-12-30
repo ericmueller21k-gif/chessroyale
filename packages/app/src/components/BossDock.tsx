@@ -267,7 +267,7 @@ export function BossDock(props: BossDockProps) {
     );
   return (
     <>
-    <div class={`boss-dock${strip ? " dk-strip" : ""}${pawn ? " dk-pawn" : ""}${pawn && match.party ? (team ? " dk-team" : ` dk-party${strip ? " dk-big" : ""}`) : ""}${strip && figures ? " dk-stack" : stacks ? stack : ""}`} ref={dockRef} style={{ ...(figures ? { "--dk-k": figures, "--king-k": figures } : {}), ...(sole ? { "--gk-sole": sole } : {}) }}>
+    <div class={`boss-dock${strip ? " dk-strip" : ""}${pawn ? " dk-pawn" : ""}${pawn && match.party ? (team ? " dk-team" : " dk-party") : ""}${strip && figures ? " dk-stack" : stacks ? stack : ""}`} ref={dockRef} style={{ ...(figures ? { "--dk-k": figures, "--king-k": figures } : {}), ...(sole ? { "--gk-sole": sole } : {}) }}>
       {!figures && row}
       {!wide && !raceInBox && <RaceBadge boss={boss} below />}
       {strip && <div class="dk-panel">{panel}</div>}

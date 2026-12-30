@@ -405,11 +405,14 @@ test("a party of four on Babur's floor in a computer window under 1100 px: his b
 });
 
 /** Dec 30: the marks lay on the hats, your pawn on a teammate, and Kick over the list or a weapon, or under a small phone's screen. */
-test("a party of four's pawns at every key size (Dec 30): each mark and Kick over its pawn's hat, clear of every figure, button and panel, on the screen; your pawn clear of your teammates", async ({ browser }) => {
+test("a party of four's pawns at every key size (Dec 30): each mark and Kick over its pawn's hat, clear of every figure, button and panel, on the screen; your pawn and the God King's words clear of your teammates; your pawn and the boss at their own sizes", async ({ browser }) => {
   test.skip(test.info().project.name !== "desktop", "one page, put at each key size");
   test.setTimeout(4 * 60_000);
-  const page = await fourOnFloor(browser, "babur");
-  await partyPawnsClear(page, 3, (width) => still(page, `party-pawns-${width}`));
+  const page = await fourOnFloor(browser, "smudgy");
+  // (The sizes a party of four had before its marks moved: nothing shrinks to make room for them.)
+  const [phone, narrow, wide] = [[68, 99.1], [92, 84], [92, 168]] as const;
+  const sizes = { "small phone": phone, phone, "big phone": phone, tablet: phone, "tablet across": narrow, "small window": narrow, laptop: wide, desktop: wide };
+  await partyPawnsClear(page, 3, { still: (width) => still(page, `party-pawns-${width}`), sizes });
 });
 
 test("friends in your solo climb (Eric, Dec 4): floor 3 with a friend stays solo; at floor 11 the heads-up, until said yes once; the climb then squad; the profile's line", { tag: "@phone-only" }, async ({ browser }) => {

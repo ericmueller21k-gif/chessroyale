@@ -30933,33 +30933,23 @@ body.mo-on .mm-scrim {
   height: calc(var(--pw) * 0.07);
   margin-left: calc(var(--pw) * -0.17);
 }
-/* A phone's strip: under your pawn and the God King, in the room below them (the panel's row: nothing grows). The whole group at 85%
-   (`--dk-k`, as `dk-big` sizes the two), so a small phone's strip holds their marks over their hats, and three stand side by side between
-   the panel and the screen's edge: 40 px each, 2 px between (Dec 30). The two columns stay 58 px, so the panel keeps its width. */
+/* A phone's strip: under your pawn and the God King, in the room below them (the panel's row: nothing grows). Every figure at its full
+   size (Dec 30): three side by side between the panel and the screen's edge, 42 px each, their marks over their hats clear of your pawn's
+   feet, and their own feet just over a small phone's bottom edge. */
 @media (max-width: 899px) and (min-height: 520px) {
-  .screen.game > .boss-dock.dk-strip.dk-big.dk-party {
-    --dk-k: 0.85;
-    grid-template-columns: var(--dk-left, 0px) minmax(0, 1fr) 58px 58px minmax(0, calc(100% - var(--dk-left, 0px) - var(--dk-w, 100%)));
-  }
-  .boss-dock.dk-strip.dk-party > .you-pawn {
-    justify-self: start;
-  }
-  .boss-dock.dk-strip.dk-party > .gk-unit {
-    justify-self: end;
-  }
   .boss-dock.dk-strip.dk-party > .dk-mates {
     grid-column: 3 / 5;
     grid-row: 2;
     align-self: start;
-    gap: 2px;
-    margin: calc(62px * var(--dk-k) + 31px) calc(4px - var(--gutter)) 0 0;
+    justify-self: end;
+    gap: 0;
+    margin: 92px calc(4px - var(--gutter)) 0 0;
   }
   .boss-dock.dk-strip.dk-party > .dk-mates .dk-mate {
-    --ma: calc(42px * var(--dk-k));
-    --mb: 1px;
+    --mb: 0px;
     flex: none;
-    width: 40px;
-    height: calc(42px * var(--dk-k));
+    width: 42px;
+    height: 42px;
   }
   /* (His words in the same place, just under the panel's switch, and every line he has above the team's heads (Nov 14, #713's CI: "Another
      tyrant on a borrowed throne. Let's take it back." took three rows at an iPhone 13's 245 px and ran 11 px onto a teammate; at 320 x 568
@@ -30984,26 +30974,10 @@ body.mo-on .mm-scrim {
    rather than shrinking the board". */
 @media (min-width: 900px) and (min-height: 600px) {
   .screen.game > .boss-dock.dk-party {
-    /* (The whole group at 85%, the God King with them, so your pawn's hat and a teammate's mark both have their room: Dec 30.) */
-    --king-k: 0.85;
+    /* (A row holds your pawn's hat, or a teammate with a Kick over its hat, at full size: Dec 30.) */
     --pt-cell: 74px;
-    --pt-row: 84px;
-    --pt-left: calc(100% + var(--gk-off, 2px) + var(--bs-out, 0px) + 100px);
-  }
-  .screen.game > .boss-dock.dk-party > .gk-unit {
-    width: calc(120px * var(--king-k));
-    height: calc(120px * var(--king-k) + 14px);
-  }
-  .screen.game > .boss-dock.dk-party :is(.gk-unit-btn, .god-king) {
-    width: calc(120px * var(--king-k));
-    height: calc(120px * var(--king-k));
-  }
-  .screen.game > .boss-dock.dk-party .gk-unit.fallen.has-power .gk-unit-btn {
-    height: calc(106px * var(--king-k));
-  }
-  .screen.game > .boss-dock.dk-party .gk-unit.fallen .god-king.fallen {
-    width: calc(116px * var(--king-k));
-    height: calc(116px * var(--king-k));
+    --pt-row: 96px;
+    --pt-left: calc(100% + var(--gk-off, 2px) + var(--bs-out, 0px) + 112px);
   }
   .screen.game > .boss-dock.dk-party > .gk-unit {
     left: calc(100% + var(--gk-off, 2px) + var(--bs-out, 0px));
@@ -31015,29 +30989,32 @@ body.mo-on .mm-scrim {
   /* (With it, the chat in the column under the moves, ending above the team: the 2 x 2 and their checks over their heads.) */
   .screen.game:has(> .mv-side):has(> .boss-dock.dk-party) > .under-board.side {
     margin-left: 0;
-    --gk-zone: calc(2 * var(--pt-row, 84px) + 42px);
+    --gk-zone: calc(2 * var(--pt-row, 96px) + 46px);
+  }
+  /* (The room the team's rows took comes from the Moves list: the chat keeps its height. A tower's own: tower.css.) */
+  .screen.game:has(> .mv-side):has(> .boss-dock.dk-party) {
+    --mv-h: max(120px, calc(var(--board-px, 456px) / 2 - 73px - 38px));
   }
   /* (His words above the team's heads and their checks, under the chat (Nov 14: a three-row line ran 17 px into the chat at 1280 and
-     onto the top-left teammate at 1920): just over the top Kick, three rows at a phone's 8 px in the room up to the chat's foot
-     (--gk-zone, 210 px). The same place when he lies fallen (his unit 14 px higher).) */
+     onto the top-left teammate at 1920): just over the top Kick, in the room up to the chat's foot
+     (--gk-zone, 238 px). The same place when he lies fallen (his unit 14 px higher).) */
   .screen.game > .boss-dock.dk-party > .gk-unit > .gk-bubble {
-    bottom: calc(100% + 56px);
+    bottom: calc(100% + 60px);
     padding: 8px 9px 7px;
     font-size: calc(8px * var(--across, 1));
     line-height: 1.4;
   }
-  /* (As wide as the team reaches: the 2 x 2 starts 100 px right of his unit, his box 4 px in, so it ends 4 px inside the team's right
-     edge, 240 px, inside the chat's column. Every line he has is then three rows at most, and none reaches the chat (Nov 14, main red
-     after #712: "Careful. My strength feels faint against this one." took four rows at the side column's 182 px and ran 8 px into
-     it). The :has outranks the side column's cap, `.screen.game:has(> .boss-dock):has(.you-pawn) > .boss-dock .gk-bubble`.) */
+  /* (146 px at most: over his head, between the board and the nearest Kick, under the chat. Any wider and they went beside him, over his
+     teammates (Dec 30: speech-place.ts lifts them no more than 24 px clear of what stands beside his head). The :has outranks the side column's cap,
+     `.screen.game:has(> .boss-dock):has(.you-pawn) > .boss-dock .gk-bubble`.) */
   .screen.game:has(> .boss-dock.dk-party):has(.you-pawn) > .boss-dock.dk-party > .gk-unit > .gk-bubble {
-    max-width: calc(100px + 2 * var(--pt-cell) - 8px);
+    max-width: 146px;
   }
   .screen.game > .boss-dock.dk-party > .gk-unit.fallen.has-power > .gk-bubble {
-    bottom: calc(100% + 42px);
+    bottom: calc(100% + 46px);
   }
   .screen.game > .boss-dock.dk-party > .you-pawn {
-    --pw: calc(92px * var(--king-k));
+    --pw: 92px;
     --feet: 6px;
     width: var(--pt-cell);
     height: var(--pt-row);
@@ -31061,11 +31038,16 @@ body.mo-on .mm-scrim {
     gap: 0;
   }
   .screen.game > .boss-dock.dk-party > .dk-mates .dk-mate {
-    --ma: calc(62px * var(--king-k));
+    --ma: 62px;
     width: 60px;
-    height: calc(58px * var(--king-k));
+    height: 58px;
     justify-self: center;
     align-self: end;
+  }
+  /* (3 px right of its cell's middle: clear of your pawn's box beside it.) */
+  .screen.game > .boss-dock.dk-party > .dk-mates .dk-mate:nth-child(n + 2) {
+    justify-self: end;
+    margin-right: 4px;
   }
   /* (Your teammates above you and beside you: the cell at the bottom left is yours.) */
   .screen.game > .boss-dock.dk-party > .dk-mates .dk-mate:nth-child(1) {
