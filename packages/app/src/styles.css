@@ -3791,6 +3791,13 @@ button.history-label {
     width: var(--board-px, 100%);
     margin: calc(6px - var(--edge)) 0 calc(var(--edge) - 6px) var(--board-x, 0px);
   }
+  /* (Under 360 px, no real phone's size, the bar keeps the whole column, or the longest names don't fit.) */
+  @media (max-width: 359px) {
+    .screen.game:has(> .boss-dock):not(.tb-screen) > .boss-bar {
+      width: auto;
+      margin-left: 0;
+    }
+  }
   .screen.game:has(> .boss-dock):not(.tb-screen) > .board-area {
     margin-bottom: calc(var(--edge) - 6px - var(--board-slack, 0px) + var(--cap-room, 0px));
   }
