@@ -300,6 +300,17 @@ describe("a 50 v 50 party on this device (Dec 30)", () => {
     expect(new PartyClient("ABCDE", () => undefined, "crowd").last).toBeNull();
   });
 
+  it("the cut grid's rings: your friends in it by account, never you, in the lobby it placed you in and no other", async () => {
+    const { crowdMates, rememberCrowdPass } = await import("../src/squads.ts");
+    const { ws } = await join();
+    word(ws, { ...party, party: { ...party.party, members: [{ id: "m1", uid: "u1", name: "Ann", connected: true }, { id: "m2", uid: "u2", name: "Bo", connected: true }] } });
+    expect([...crowdMates("LBBYA")]).toEqual([]);
+    rememberCrowdPass("LBBYA", "pass");
+    expect([...crowdMates("LBBYA")]).toEqual(["u2"]);
+    expect([...crowdMates("LBBYB")]).toEqual([]);
+    expect([...crowdMates(undefined)]).toEqual([]);
+  });
+
   it("closed, or turned away: it's forgotten", async () => {
     const a = await join();
     word(a.ws, { t: "closed" });

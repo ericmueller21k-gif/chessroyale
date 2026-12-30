@@ -37,6 +37,7 @@ import type { DuelSession, DuelSide, DuelSnapshot, DuelTalk } from "./duel.ts";
 import { MatchChat } from "./chat.ts";
 import type { GameView, MoveRecord, Standing } from "./game.ts";
 import { DuelFront, DuelWatch, searchStage } from "./screens/Duel.tsx";
+import { CrowdCut } from "./screens/Crowd.tsx";
 import { ResultsScreen } from "./screens/Results.tsx";
 import { SquadsScreen } from "./screens/Squads.tsx";
 import { QueueScreen, type QueueView } from "./screens/Queue.tsx";
@@ -671,6 +672,25 @@ function CrowdVoteScene() {
   return <VoteScreen match={match} vote={vote} frame={match} chime={false} firstHint={false} />;
 }
 
+/** Four friends' looks: a tall hat, a wide weapon, an outfit and a ride. */
+const FRIEND_LOOKS: ItemLook[] = [["head:rabbit-top-hat", "weapon:gift-tube"], ["head:antlers", "weapon:tommy-gun"], ["outfit:banana-suit", "weapon:carrot-sword"], ["head:wizard-hat", "ride:rocket"]].map(
+  (worn) => Object.fromEntries(worn.map((w) => w.split(":")).map(([slot, def]) => [slot, { def, color: "red", blemish: 0, seed: 1 }])) as ItemLook,
+);
+
+/** The first cut, 32 out: you came with a party of five, and one of your friends is among them. */
+function CrowdCutScene() {
+  const [{ match, standings }] = useState(() => {
+    // (Seats go by id: you and your friends side by side, as a party's are.)
+    const friend = (i: number) => i >= 2 && i <= 8 && i % 2 === 0;
+    const standings = Array.from({ length: 100 }, (_, i) =>
+      standing({ id: `p${String(i).padStart(2, "0")}`, name: i ? `${CROWD_NAMES[i % CROWD_NAMES.length]}${i}` : youName(), placement: i + 1, points: -i / 10, isYou: i === 0, isBot: i > 60, team: i % 2 ? "b" : "w", ...(friend(i) ? { uid: `f${i}`, look: FRIEND_LOOKS[i / 2 - 1] } : {}), ...(i === 0 && youLook() ? { look: youLook()! } : {}) }),
+    );
+    const match = sceneMatch({ settings: { ...DEFAULT_SETTINGS, ...CROWD_SETTINGS } as Settings, totalPlayers: 100, serverPaced: true, phase: { kind: "stageBreak" } as GameView["phase"] }, standings);
+    return { match, standings };
+  });
+  return <CrowdCut match={match} stage={0} standings={standings} knockedOut={standings.filter((_, i) => i === 6 || i >= 69)} youOut={false} nextBoards={[]} mates={new Set(["f2", "f4", "f6", "f8"])} />;
+}
+
 // ---------------- Squads ----------------
 
 /** A Squads lobby at its results: eight squads of four placed, yours 2nd; the client never connects. `out`: the bracket still on, your squad
@@ -818,6 +838,11 @@ export const VIEWS: Record<string, () => VNode> = {
   crowdCutLeft: () => (
     <GameFrame nav={NO_NAV}>
       <CrowdScene ranked={false} left="out" />
+    </GameFrame>
+  ),
+  crowdCut: () => (
+    <GameFrame nav={NO_NAV}>
+      <CrowdCutScene />
     </GameFrame>
   ),
   crowdAway: () => (

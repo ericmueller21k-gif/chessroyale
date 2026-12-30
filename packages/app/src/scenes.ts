@@ -73,6 +73,7 @@ export const SCENES: readonly Scene[] = [
   { id: "queue", name: "50 v 50: the queue, 38 of 100 in", view: "queue" },
   { id: "crowd-party", name: "50 v 50: your party, a friend in and one invited", view: "crowdParty" },
   { id: "crowd-vote", name: "50 v 50: the opening vote", view: "crowdVote" },
+  { id: "crowd-cut", name: "50 v 50: a cut, you and three of your party's four friends through", view: "crowdCut" },
   { id: "crowd-ranked", name: "50 v 50: end page, ranked", view: "crowdRanked" },
   { id: "crowd-unranked", name: "50 v 50: end page, unranked", view: "crowdUnranked" },
   { id: "crowd-unscored", name: "50 v 50: end page, some moves couldn't be checked (pays as a solo game)", view: "crowdUnscored" },

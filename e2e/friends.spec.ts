@@ -693,6 +693,17 @@ test("50 v 50 Party (Dec 30): with your connection down the screen says so and F
   expectSameBoxes(await at(), before, "nothing moves");
 });
 
+test("50 v 50's cut: your party's friends have the queue's dashed ring on their seats, inside them; you keep yours (Dec 30)", async ({ page }) => {
+  await page.goto("/?scene=crowd-cut");
+  const rings = page.locator(".crowd-cut .grid-pawn.friend");
+  await expect(rings).toHaveCount(4);
+  await expect(page.locator(".crowd-cut .grid-pawn.you:not(.friend)")).toHaveCount(1);
+  for (const r of await rings.evaluateAll((els) => els.map((e) => ((s) => ({ style: s.outlineStyle, out: parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset) }))(getComputedStyle(e))))) {
+    expect(r.style).toBe("dashed");
+    // (Seats are 2 px apart: a ring reaches at most half of that.)
+    expect(r.out, "how far the ring reaches out of its seat (px)").toBeLessThanOrEqual(1);
+  }
+});
 test("50 v 50 Party: Play again on the results goes back to the party you came with, ready to find another match (Dec 21: it went home)", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   const { page } = await player(browser, "Ann Again");

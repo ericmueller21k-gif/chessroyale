@@ -156,7 +156,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   the bottom of the list. The team final's steps break a tie the same way. Classic keeps enough boards for its
   survivors (`ceil(survivors / groupSize)`, never fewer than the plan's). Every screen draws the line from the runner:
   `cutoff()` (how many would go through now) and each standing's `cut` flag (a team's line in 50 v 50, `towerView`).
-  The cut is a judgment: every player's pawn in a 10 × 10 grid, the gavel, the verdict ("N out · M left", or "Nobody
+  The cut is a judgment: every player's pawn in a 10 × 10 grid (your party's friends with the queue's dashed ring, `crowdMates`, Dec 30), the gavel, the verdict ("N out · M left", or "Nobody
   out, ties go through"), "Why was I cut?" (the elimination breakdown: "level with the last player through" only at the
   last cut, with why). `stageBreakSeconds` 10. The names (Dec 12, `CutPile`; timing `CUT_NAMES` / `cutTimeline` in settings.ts): each
   pawn going out fades in turn as its name drops onto a pile of slabs (yours gold), the gavel taps again, one slash cuts every name

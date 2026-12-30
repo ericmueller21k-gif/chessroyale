@@ -1095,6 +1095,13 @@ export function rememberCrowdPass(lobby: string, pass: string) {
   store(CROWD_PASS_KEY, JSON.stringify({ lobby: lobby.toUpperCase(), pass }));
 }
 
+/** The friends whose 50 v 50 party you came into this lobby with, by account (as the party was when its match began), for their rings in the cut grid. */
+export function crowdMates(lobby: string | undefined): ReadonlySet<string> {
+  const code = lobby && crowdPassFor(lobby) ? currentParty("crowd") : null;
+  const last = code ? lastParty(code, "crowd") : null;
+  return new Set(last?.party.members.flatMap((m) => (m.uid && m.id !== last.me ? [m.uid] : [])));
+}
+
 /**
  * A party's kind: Squads', Boss Battle's (docs/decisions/2026-10-30-boss-party.md; /api/boss/party) or 50 v 50's (Nov 16,
  * docs/decisions/2026-11-16-crowd-party.md; /api/crowd/party: friends in by invite only).
