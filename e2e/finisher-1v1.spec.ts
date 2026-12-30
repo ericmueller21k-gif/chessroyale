@@ -328,6 +328,9 @@ test("a stalemate: the last position and its reason held, then the end page; nev
   // (On the way, 6.Qxd7+: the red glow under Black's king for both, gone as it steps out of check; Dec 30.)
   await play(white, black, moves.slice(0, 11), false);
   for (const p of [white, black]) await expect(p.locator(".board-area square.check")).toHaveCount(1);
+  // (Its sound in place of the capture's: once, after the captures 3.Qxa5 and 5.Qxc7. The moves come faster here than knocks are heard, 110 ms apart.)
+  const knocks = (p: Page) => p.evaluate(() => (window as unknown as { __soundLog: string[] }).__soundLog.map((x) => x.split(":")[0]).filter((x) => x === "check" || x === "capture"));
+  for (const p of [white, black]) await expect.poll(() => knocks(p)).toEqual(["capture", "capture", "check"]);
   for (const [i, m] of moves.slice(11).entries()) {
     await act(i % 2 ? white : black, m);
     for (const p of [white, black]) await expect.poll(() => p.evaluate(() => (window as unknown as { duel: Duel }).duel.snapshot().moves.length)).toBe(i + 12);
