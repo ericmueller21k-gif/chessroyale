@@ -149,6 +149,8 @@ export interface StripProps {
   p: DuelSide;
   c: Color;
   you: boolean;
+  /** Under the board, as yours is (a watched game: White's; missing: `you`). */
+  below?: boolean;
   ranked: boolean;
   ms: number;
   running: boolean;
@@ -164,7 +166,7 @@ export interface StripProps {
  * A player's strip: their pawn (`pawn`: the normal screen's), name (and their flag), rank, the pieces they've taken, and their clock (always in the same place, readable at a glance). `lead`: what sits before
  * those on a computer (the mode and time control in the opponent's strip, "Your move" in yours).
  */
-export function StripRow({ p, c, you, ms, running, clockShownNow, away, taken, lead, tail, ranked, pawn, flag, pop }: StripProps & { pawn?: ComponentChildren; flag?: ComponentChildren; /** Over the strip, by the clock (a scoresheet's pop). */ pop?: ComponentChildren }) {
+export function StripRow({ p, c, you, below = you, ms, running, clockShownNow, away, taken, lead, tail, ranked, pawn, flag, pop }: StripProps & { pawn?: ComponentChildren; flag?: ComponentChildren; /** Over the strip, by the clock (a scoresheet's pop). */ pop?: ComponentChildren }) {
   const low = clockShownNow && ms < 20_000;
   // (Beside a long name the rank gives up its points, then its words, and then the name gets smaller, down to 11 px; Dec 30. A watched
   // game's strips on a computer keep the rank whole.)
@@ -173,7 +175,7 @@ export function StripRow({ p, c, you, ms, running, clockShownNow, away, taken, l
   useFitLines(strip, `${p.name} ${p.rank.label} ${p.flag ?? ""} ${away}`, 11, (!wide || !!taken) && "all");
   const took = taken?.reduce((sum, k) => sum + k.n, 0) ?? 0;
   return (
-    <div ref={strip} class={`dv-strip${you ? " dv-you" : " dv-them"}`} data-side={c} data-tut={you ? "duel-you" : "duel-them"}>
+    <div ref={strip} class={`dv-strip${below ? " dv-you" : " dv-them"}`} data-side={c} data-tut={you ? "duel-you" : "duel-them"}>
       {pawn}
       <span class="dv-strip-who">
         <PlayerName name={p.name} uid={p.uid ?? undefined} you={you} bot={p.bot} class="dv-name" fit tut={you ? undefined : "duel-their-name"} />
@@ -349,7 +351,6 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
   );
   const theirName = snap.players[them].name;
   const rows = useMoveRows(snap.moves);
-  const taken = useMemo(() => takenIn(rows), [rows]);
   const side = (c: Color) => ({ p: snap.players[c], c, you: c === you, ranked: !snap.town && !snap.bot, ms: clockAt(snap, c, now), running: snap.running && toMove === c && !over, clockShownNow: set, taken: taken[c] });
   const offered = !over && snap.drawOffer === them;
   // (A dropped socket, or your move waiting on the server (F04, Dec 17): the status line says so in its own place, so nothing moves; the
@@ -380,6 +381,9 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
   // marks them for the server: 1 v 1 has no timing signal, and its clock charges what it measures (a round trip).
   const premove = snap.phase === "play" && !over && !snap.loading ? { key: seatKey(session, "duel", you), side: you } : undefined;
   const { can, looking, view, words } = useLookBack(session, snap, premove);
+  // (Up to the position on the board, as on the end page.)
+  const shown = looking ? view.ply : rows.length;
+  const taken = useMemo(() => takenIn(rows.slice(0, shown)), [rows, shown]);
   // (Looking back: a tap on the line returns to the game. A dropped connection still says so there.)
   const back = looking && (
     <button type="button" class="dv-back" onClick={view.live}>
@@ -422,7 +426,7 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
       ),
       rows,
       times: snap.times,
-      at: looking ? view.ply : rows.length,
+      at: shown,
       look: can ? view.go : null,
     });
     const tools = (

@@ -153,8 +153,13 @@ p.dv-status.dm-line > .dv-back::before {
     font-size: 13px;
   }
 }
+/* (Russian's words are the longest: beside a 16-letter name they still fit in three rows.) */
+.dm-offer .dv-draw-words:lang(ru) {
+  font-size: 12px;
+}
 .dm-offer > .btn.dv-small {
   flex: none;
+  padding-inline: 10px;
   min-height: 44px;
 }
 /* The flag and the gear, and the flag's menu under them. */

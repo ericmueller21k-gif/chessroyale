@@ -184,13 +184,14 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
   // (The moments Focus mode changes: both pawns dressed, so what it takes off shows.)
   const dressed = etch || step === "versus" || step === "voting" || step === "play" || step === "mid";
   const mid = step === "mid";
-  // (`&offer`: their draw offer stands. `&long`: the longest names and rank a player can have. `&all`: every piece taken; `&none`: none yet.)
+  // (`&offer`: their draw offer stands. `&long`: the longest names and rank a player can have. `&all`: every piece taken; `&none`: none yet. `&flag`: one after your name
+  // too.)
   const q = new URLSearchParams(location.search);
-  const long = mid && q.has("long");
-  const midMoves = q.has("all") ? ALL_UCI : q.has("none") ? MID_UCI.slice(0, 4) : MID_UCI;
-  const you: DuelSide = { uid: account().profile?.user.id ?? null, name: long ? "Bartholomew Fox1" : youName(), look: dressed ? ETCH_LOOK.w : youLook(), rank: long ? rankView({ games: 40, ladder: 5000, place: 50 }) : before, ...(etch ? { etchings: ETCHED.w } : {}) };
-  const them: DuelSide = { uid: null, name: long ? "Maximilian Wolfe" : "Knightowl", ...(long ? { flag: "US" } : {}), look: dressed ? ETCH_LOOK.b : null, rank: long ? rankView({ games: 40, ladder: 5000, place: 50 }) : goldRank(31), ...(etch ? { etchings: ETCHED.b } : {}) };
   const ends = step === "win" || step === "loss";
+  const long = (mid || etch || ends) && q.has("long");
+  const midMoves = q.has("all") ? ALL_UCI : q.has("none") ? MID_UCI.slice(0, 4) : MID_UCI;
+  const you: DuelSide = { uid: account().profile?.user.id ?? null, name: long ? "Bartholomew Fox1" : youName(), ...(q.has("flag") ? { flag: "US" } : {}), look: dressed ? ETCH_LOOK.w : youLook(), rank: long ? rankView({ games: 40, ladder: 5000, place: 50 }) : before, ...(etch ? { etchings: ETCHED.w } : {}) };
+  const them: DuelSide = { uid: null, name: long ? "Maximilian Wolfe" : "Knightowl", ...(long ? { flag: "US" } : {}), look: dressed ? ETCH_LOOK.b : null, rank: long ? rankView({ games: 40, ladder: 5000, place: 50 }) : goldRank(31), ...(etch ? { etchings: ETCHED.b } : {}) };
   const fin = ends && !move ? finisherAsked(step) : null;
   if (fin) (step === "win" ? you : them).champion = fin.champion;
   // (With the finisher: in play until his file is in, then a moment more, as a game ends.)
@@ -198,11 +199,13 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
   if (fin) void askDuelChampion(fin.champion.champion).then(() => setTimeout(() => ((ended = true), listeners.forEach((l) => l())), 900));
   const reconnect = step === "reconnect";
   // (The scoresheets' scene: 3 plies, then all 7 once its listeners hear, so both captures are new to the screen and pop.)
-  let played = 3;
+  // (`&all`: a game with everything taken, from its last pawn on: their Pawns and your Rooks pop.)
+  const etchGame = q.has("all") ? ALL_UCI : ETCH_GAME;
+  let played = q.has("all") ? ALL_UCI.length - 6 : 3;
   const listeners = new Set<() => void>();
   // (Live, for the frame budget: the captures 2 s in, the pops then playing out as in a game.)
-  if (etch) setTimeout(() => ((played = ETCH_GAME.length), listeners.forEach((l) => l())), step === "etchLive" ? 2000 : 300);
-  const etchMoves = () => (etch ? ETCH_GAME.slice(0, played) : null);
+  if (etch) setTimeout(() => ((played = etchGame.length), listeners.forEach((l) => l())), step === "etchLive" ? 2000 : 300);
+  const etchMoves = () => (etch ? etchGame.slice(0, played) : null);
   const finMoves = () => fin && (ended && fin.reason === "checkmate" ? fin.moves : fin.moves.slice(0, -1));
   const over = () => ends && ended;
   const moves = () => (mid ? midMoves : null) ?? finMoves() ?? etchMoves() ?? (ends ? (step === "win" ? UCI : UCI.slice(0, 6)) : reconnect || step === "play" ? UCI.slice(0, 4) : []);

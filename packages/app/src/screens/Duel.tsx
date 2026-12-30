@@ -238,7 +238,7 @@ interface StripEtch {
 
 /** A player's strip with their pawn (scoresheets, part 3: a button that opens their card when they wear a crate etching), their flag and an etching's pop. */
 function DuelStrip({ etch, ...s }: StripProps & { etch?: StripEtch }) {
-  const { p, c, you } = s;
+  const { p, c, you, below = you } = s;
   // (`outlined`: a black pawn's outline is light, so it shows on the dark page.)
   const pawn = p.face ? <img class="dv-face" src={p.face} alt="" /> : <Avatar look={p.look ?? undefined} side={c} outlined />;
   const onPawn = etch?.onPawn;
@@ -246,8 +246,8 @@ function DuelStrip({ etch, ...s }: StripProps & { etch?: StripEtch }) {
   const row = useRef<HTMLElement>(null);
   const [hat, setHat] = useState<number | null>(null);
   useLayoutEffect(() => {
-    if (you && !p.face && row.current) setHat(figureTop(row.current));
-  }, [you, p.face, JSON.stringify(p.look ?? null), !!onPawn]);
+    if (below && !p.face && row.current) setHat(figureTop(row.current));
+  }, [below, p.face, JSON.stringify(p.look ?? null), !!onPawn]);
   const at = { class: `dv-strip-pawn${p.face ? " dv-strip-face" : ""}`, style: hat === null ? undefined : { "--hat": hat } };
   // (Everyone else's pawn is a picture. The button is the same figure in the same box.)
   return (
@@ -748,7 +748,7 @@ export function DuelWatch({ session, onBack }: { session: DuelSession; onBack: (
           : snap.phase === "overlay"
             ? startLine(clockLine, snap.startsAt === null ? null : Math.ceil((snap.startsAt - now) / 1000))
             : t("duel.toMove", { name: snap.players[toMove].name });
-  const strip = (c: Color) => <DuelStrip ranked p={snap.players[c]} c={c} you={false} ms={clockAt(snap, c, now)} running={snap.running && toMove === c && !over} clockShownNow={set} away={!over && snap.phase !== "waiting" && !snap.connected[c]} />;
+  const strip = (c: Color) => <DuelStrip ranked p={snap.players[c]} c={c} you={false} below={c === "w"} ms={clockAt(snap, c, now)} running={snap.running && toMove === c && !over} clockShownNow={set} away={!over && snap.phase !== "waiting" && !snap.connected[c]} />;
   return (
     <div class="screen game duel-screen dv-watch">
       <div class="hud-row">

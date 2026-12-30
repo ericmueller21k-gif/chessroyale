@@ -31,7 +31,7 @@ function Half({ row, ms, lit, look }: { row: PlyRow | undefined; ms: number | un
 }
 
 /**
- * The game's moves, newest at the bottom and in view unless you scrolled up. `at`: the position on the board (its move is lit). A tap on a
+ * The game's moves, newest at the bottom and in view unless you scrolled up or look back. `at`: the position on the board (its move is lit). A tap on a
  * move looks back at it. Drawn again only as a move comes, or as you look at another.
  */
 const Moves = memo(
@@ -39,9 +39,11 @@ const Moves = memo(
     const list = useRef<HTMLOListElement>(null);
     const stuck = useRef(true);
     const live = at === rows.length;
+    const isLive = useRef(live);
+    isLive.current = live;
     const toEnd = () => {
       const el = list.current;
-      if (el && stuck.current) el.scrollTop = el.scrollHeight;
+      if (el && isLive.current && stuck.current) el.scrollTop = el.scrollHeight;
     };
     useLayoutEffect(toEnd, [rows]);
     useLayoutEffect(() => {

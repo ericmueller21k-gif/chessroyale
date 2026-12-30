@@ -593,6 +593,18 @@ test("a reload mid-game comes back to the same game, its clocks running; a decli
   expect(await record(white)).toMatchObject({ games: 1, draws: 1 });
 });
 
+/** How many of a name's letters are in its box: one cut to a letter would still have the size asked of it. */
+const lettersSeen = (p: Page, names: string) =>
+  p.evaluate((names) => {
+    return [...document.querySelectorAll<HTMLElement>(names)].map((name) => {
+      const text = document.createTreeWalker(name, NodeFilter.SHOW_TEXT).nextNode() as Text;
+      const range = document.createRange();
+      range.setStart(text, 0);
+      const end = name.getBoundingClientRect().right + 0.5;
+      return [...text.data].filter((_, i) => (range.setEnd(text, i + 1), range.getBoundingClientRect().right <= end)).length;
+    });
+  }, names);
+
 /** The line in your strip on a computer (Dec 22, the layout audit's 70): its seconds were cut first, and with a long name so was the vote's line. */
 test("the line beside your clock is whole in every computer window, from the vote to the second move, for both players, 16-letter names beside it whole too but at 1280 × 600", async ({ browser }) => {
   test.skip(!isComputer(), "a computer only: a phone has its own row for it");
@@ -623,6 +635,7 @@ test("the line beside your clock is whole in every computer window, from the vot
             expect(g.px, `${width} × ${height}: its size`).toBeGreaterThanOrEqual(11);
             // (1280 × 600, no key size: the pieces taken have the room, and the name ends in "…"; Eric, Dec 30.)
             if (height > 600) expect(g.name, `${width} × ${height}: the name beside "${g.words}" cut`).toBeLessThan(0.02);
+            else expect((await lettersSeen(p, ".dv-you .dv-name"))[0], `${width} × ${height}: letters of the name shown`).toBeGreaterThanOrEqual(12);
             expect(g.namePx, `${width} × ${height}: the name's size`).toBeGreaterThanOrEqual(11);
           }).toPass({ timeout: 3_000 });
         }),
@@ -644,6 +657,20 @@ test("the line beside your clock is whole in every computer window, from the vot
   await expect(black.locator(".dv-status")).toContainText("Your first move", { timeout: 10_000 });
   await tapMove(black, "e7e5");
   await Promise.all([whole(/^Your move$/, white), whole(/^Their move$/, black)]);
+});
+
+/** The end page has the moves' steps in your strip as well as the clock and the pieces (the review of Dec 30). */
+test("a computer's end page: 16-letter names beside a flag are whole in both strips in every computer window", async ({ browser }) => {
+  test.skip(!isComputer(), "a computer only: a phone's end page has no strips");
+  const p = await (await browser.newContext({ viewport: { width: 900, height: 700 } })).newPage();
+  for (const [width, height] of [[900, 700], [1366, 768], [1920, 1080]] as const) {
+    await p.setViewportSize({ width, height });
+    await p.goto("/?scene=duel-win&long&flag");
+    await expect(p.locator(".dv-strip .dv-name")).toHaveCount(2, { timeout: 30_000 });
+    await expect(p.locator(".dv-steps")).toBeVisible();
+    await p.evaluate(() => document.fonts.ready);
+    expect(await lettersSeen(p, ".dv-strip .dv-name"), `${width} × ${height}`).toEqual([16, 16]);
+  }
 });
 
 /**
@@ -695,6 +722,7 @@ test("on a phone a 16-letter name beside a rank and a flag gives way to the piec
               }),
             );
             expect(strips.length, `${width} px, ${when}: both strips`).toBe(2);
+            for (const n of await lettersSeen(p, ".dv-strip .dv-name")) expect(n, `${width} px, ${when}: letters of a name shown`).toBeGreaterThanOrEqual(width >= 390 ? 16 : 8);
             for (const s of strips) {
               const at = `${width} px, ${when}, "${s.name}" beside "${s.rank}"`;
               if (width >= 390) expect(s.over, `${at}: cut`).toBeLessThan(0.02);
@@ -736,6 +764,7 @@ test("on a phone at Rapid the names keep one size from the vote to 9:59; a draw 
   const vote = [await strips(a), await strips(b)];
   // (With a browser's bars on screen the pieces taken have the room, and a 16-letter name ends in "…", from the vote on; Eric, Dec 30.)
   for (const s of vote.flat()) expect(parseFloat(s.px), `"${s.name}" in the vote`).toBeGreaterThanOrEqual(11);
+  for (const [p, least] of [[a, 12], [b, 8]] as const) for (const n of await lettersSeen(p, ".dv-strip .dv-name")) expect(n, "letters of a name shown").toBeGreaterThanOrEqual(least);
   for (const p of [a, b]) await p.evaluate(() => (window as unknown as { duel: { pick(zone: string): void } }).duel.pick("rapid"));
   // Every phrase a player can pick, in a tile of the start: whole inside it on each phone, in letters 10% wider than this machine's (the
   // words are in the device's own font, wider on some).

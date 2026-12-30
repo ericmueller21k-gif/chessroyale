@@ -1382,6 +1382,22 @@
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+/* (A small window's strip: closer together, so a 16-letter name beside a flag is whole there; Dec 30.) */
+@container (max-width: 560px) {
+  .dv-strip > .dv-steps {
+    gap: 2px;
+    margin-left: -3px;
+  }
+  .dv-steps .nav-btn {
+    width: 26px;
+  }
+  .dv-steps-text {
+    font-size: 11px;
+  }
+  .dv-strip:has(.dv-steps) > .dv-strip-who {
+    padding-right: 0;
+  }
+}
 @media (max-width: 899px), (max-height: 599px) {
   .screen.dv-end {
     padding-bottom: calc(env(safe-area-inset-bottom) + 40px);

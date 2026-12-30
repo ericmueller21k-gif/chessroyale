@@ -490,6 +490,16 @@ test("the pieces taken at every key size, all 15 on both sides beside the longes
   await Promise.all(
     KEY_SIZES.map(async (size) => {
       const page = await (await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile, deviceScaleFactor: 2, colorScheme: "light", reducedMotion: "reduce" })).newPage();
+      // One distance around the board (Eric: "It's not random distances from it"), read off the drawn pixels. `parts`: of both strips
+      // (Focus mode has no pawns, a watched game no pieces taken).
+      const even = async (at: string, parts: number) => {
+        const gaps = await inkGaps(page);
+        expect(gaps.length, `${at}: each part of both strips`).toBe(parts);
+        for (const g of gaps) {
+          expect(g.px, `${at}: ${g.what}'s distance from the board`).toBeGreaterThanOrEqual(5.25);
+          expect(g.px, `${at}: ${g.what}'s distance from the board`).toBeLessThanOrEqual(8.25);
+        }
+      };
       for (const focus of ["", "&focus"]) {
         const at = `${size.name}${focus && ", Focus mode"}`;
         const look = async (scene: string) => {
@@ -523,13 +533,81 @@ test("the pieces taken at every key size, all 15 on both sides beside the longes
           expect(s.clock.r, `${at}: the clock inside its line`).toBeLessThanOrEqual(s.strip.r + 0.5);
           expect(s.px, `${at}: the name's size`).toBeGreaterThanOrEqual(11);
         }
-        // One distance around the board (Eric: "It's not random distances from it"), read off the drawn pixels.
-        const gaps = await inkGaps(page);
-        expect(gaps.length, `${at}: each part of both strips (Focus mode has no pawns)`).toBe(focus ? 8 : 10);
-        for (const g of gaps) {
-          expect(g.px, `${at}: ${g.what}'s distance from the board`).toBeGreaterThanOrEqual(5.25);
-          expect(g.px, `${at}: ${g.what}'s distance from the board`).toBeLessThanOrEqual(8.25);
-        }
+        await even(at, focus ? 8 : 10);
+      }
+      // (A watched game too, White's strip under the board.)
+      await page.goto("/?scene=duel-mid&watch&long");
+      await expect(page.locator(".dv-watch .dv-strip-pawn")).toHaveCount(2, { timeout: 60_000 });
+      await page.evaluate(() => document.fonts.ready);
+      await even(`${size.name}, watched`, 8);
+      await page.context().close();
+    }),
+  );
+});
+
+/** The review of Dec 30: a move that came jumped the list to its end; and the pieces taken follow the position on the board (the director). */
+test("looking back in Focus mode's list: two more moves come and the move looked at stays where it is; the pieces shown are those taken by then", async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const a = await player(browser, "Ann Focus");
+  const b = await player(browser, "Bo Normal");
+  await a.evaluate(() => localStorage.setItem("brc.focusMode", "1"));
+  const at = pool();
+  for (const p of [a, b]) await p.goto(`/1v1?nolanding&debug&pool=${at}`);
+  for (const p of [a, b]) await expect(p.locator(".dv-status")).toContainText(/first move/, { timeout: 40_000 });
+  const white = (await snapOf(a))!.you === "w" ? a : b;
+  const black = white === a ? b : a;
+  const moves = "d2d4 h7h6 c1h6 g8h6 g2g4 h6g4 e2e3 g4e3 f2e3 h8h2 h1h2 d7d5 f1a6 b8a6 c2c4 d5c4 d1d3 d8d4 d3d4 c8d7 d4g7 f8g7 g1f3 g7b2 h2b2 a8c8 b2b7".split(" ");
+  const plays = async (from: number, to: number) => {
+    for (let i = from; i < to; i++) {
+      const p = i % 2 ? black : white;
+      await expect.poll(async () => (await snapOf(p))?.moves.length).toBe(i);
+      await p.evaluate((m) => (window as unknown as { duel: { move(m: string): void } }).duel.move(m), moves[i]!);
+    }
+    await expect(a.locator(".dm-half")).toHaveCount(to);
+  };
+  const taken = (p: Page) => p.evaluate(() => [...document.querySelectorAll(".dv-strip .cap")].map((c) => [...c.querySelectorAll<HTMLElement>(".cap-kind")].reduce((n, k) => n + Number(k.dataset.n), 0)).sort());
+  await plays(0, 25);
+  // (White has taken 6 pieces by then, and Black 9.)
+  await expect.poll(() => taken(a)).toEqual([6, 9]);
+  const row = a.locator('.dm-half[data-ply="15"]');
+  await row.click();
+  await expect(row).toHaveClass(/lit/);
+  // (After 16 plies: 3 and 6.)
+  await expect.poll(() => taken(a)).toEqual([3, 6]);
+  const list = () => a.evaluate(() => document.querySelector(".dm-list")!.scrollTop);
+  const before = { box: (await row.boundingBox())!, top: await list() };
+  await plays(25, 27);
+  expect(await list(), "the list where it was").toBe(before.top);
+  expect(await row.boundingBox()).toEqual(before.box);
+  await expect(row).toHaveClass(/lit/);
+  expect(await taken(a), "still what was taken by then").toEqual([3, 6]);
+  await a.locator(".dm-line .dv-back").click();
+  await expect.poll(() => taken(a)).toEqual([7, 9]);
+  await expect(a.locator('.dm-half[data-ply="26"]')).toBeInViewport();
+});
+
+test("a 16-letter name's draw offer in Focus mode is whole in every language, in three rows at most", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  await Promise.all(
+    KEY_SIZES.map(async (size) => {
+      const page = await (await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile })).newPage();
+      await page.goto("/?scene=duel-mid&focus&long&offer");
+      for (const lang of ["en", "ru", "de", "es", "fr", "pt-BR"]) {
+        await page.evaluate((lang) => localStorage.setItem("brc.lang", lang), lang);
+        await page.reload();
+        await expect(page.locator(".dm-offer .dv-draw-words")).toContainText("Maximilian Wolfe", { timeout: 60_000 });
+        await page.evaluate(() => document.fonts.ready);
+        const r = await page.evaluate(() => {
+          const words = document.querySelector<HTMLElement>(".dm-offer .dv-draw-words")!;
+          const range = document.createRange();
+          range.selectNodeContents(words);
+          const [text, box, button] = [range.getBoundingClientRect(), document.querySelector(".dm-offer")!.getBoundingClientRect(), document.querySelector(".dm-offer .btn")!.getBoundingClientRect()];
+          return { px: parseFloat(getComputedStyle(words).fontSize), rows: new Set([...range.getClientRects()].map((q) => Math.round(q.top))).size, spare: Math.min(text.top - box.top, box.bottom - text.bottom, button.left - text.right) };
+        });
+        const at = `${size.name}, ${lang}`;
+        expect(r.px, at).toBeGreaterThanOrEqual(11);
+        expect(r.rows, at).toBeLessThanOrEqual(3);
+        expect(r.spare, `${at}: inside the offer`).toBeGreaterThanOrEqual(0);
       }
       await page.context().close();
     }),
