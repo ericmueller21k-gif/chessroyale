@@ -11,7 +11,7 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
   by side and couldn't tell them apart. If it ever has to go back, `DECISIONS.md` ("Our own board, the only board")
   says how.
 - **What every screen gets** (`components/Board.tsx`): the position, either way up, Boingo's quarter turns
-  (`turn`, board-view.ts), the last move and (switched off, as always: `BOARD.checkHighlight`) the check glow, the
+  (`turn`, board-view.ts), the last move and the red glow under a king in check (`BOARD.checkHighlight`, on since Dec 30, every mode), the
   selected square, the move dots and capture rings, tap-tap and drag (touch and mouse), view-only (`small`) and
   whose-turn locking (`interactive`, `moves`), the promotion picker, arrows with labels (power-up hints, the Last
   Stand's, Squads' picks and blocks), square marks (`marks`), Hollow's dark (`dark`, `onDarkTry`), a move tried that

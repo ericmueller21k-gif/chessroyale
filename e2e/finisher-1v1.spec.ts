@@ -325,7 +325,14 @@ test("a stalemate: the last position and its reason held, then the end page; nev
   for (const p of [a, b]) await p.addInitScript(() => ((window as unknown as { __soundLog: string[] }).__soundLog = []));
   const { white, black } = await meet(a, b);
   const moves = "e2e3 a7a5 d1h5 a8a6 h5a5 h7h5 h2h4 a6h6 a5c7 f7f6 c7d7 e8f7 d7b7 d8d3 b7b8 d3h7 b8c8 f7g6".split(" ");
-  await play(white, black, moves, false);
+  // (On the way, 6.Qxd7+: the red glow under Black's king for both, gone as it steps out of check; Dec 30.)
+  await play(white, black, moves.slice(0, 11), false);
+  for (const p of [white, black]) await expect(p.locator(".board-area square.check")).toHaveCount(1);
+  for (const [i, m] of moves.slice(11).entries()) {
+    await act(i % 2 ? white : black, m);
+    for (const p of [white, black]) await expect.poll(() => p.evaluate(() => (window as unknown as { duel: Duel }).duel.snapshot().moves.length)).toBe(i + 12);
+    if (i === 0) for (const p of [white, black]) await expect(p.locator(".board-area square.check")).toHaveCount(0);
+  }
   for (const p of [white, black])
     await p.evaluate((plies) => {
       const w = window as unknown as { __held: object[]; duel: { snapshot(): { moves: string[] } } };

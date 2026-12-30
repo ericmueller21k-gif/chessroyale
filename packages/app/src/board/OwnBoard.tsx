@@ -686,12 +686,13 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
   }, []);
 
   // ---------------- Drawing ----------------
+  const checked = useMemo(() => BOARD.checkHighlight && inCheckDrawn(fen), [fen]);
   const sel = selected.current;
   const squares = new Map<string, string>();
   const mark = (sq: string, cls: string) => squares.set(sq, squares.has(sq) ? `${squares.get(sq)} ${cls}` : cls);
   if (shownLast) for (const sq of shownLast) mark(sq, "last-move");
   for (const sq of premoveSquares(queue)) mark(sq, "premove");
-  if (BOARD.checkHighlight && !local.current && inCheckDrawn(fen)) {
+  if (checked && !local.current) {
     const king = [...shown].find(([, p]) => p === `${turnColor}k`)?.[0];
     if (king) mark(king, "check");
   }

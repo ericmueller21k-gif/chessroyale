@@ -8699,10 +8699,10 @@ export const SQUADS: SquadsSettings = {
 };
 
 /**
- * The board (Oct 12, 2026; docs/areas/board.md). `checkHighlight`: the red glow under a king in check. Off, as the game
- * has always been (its board was set up never to show it).
+ * The board (Oct 12, 2026; docs/areas/board.md). `checkHighlight`: the red glow under a king in check, on every mode's board (Eric, Dec 30:
+ * yes to its drawing; off before then).
  */
-export const BOARD: { readonly checkHighlight: boolean } = { checkHighlight: false };
+export const BOARD: { readonly checkHighlight: boolean } = { checkHighlight: true };
 
 /**
  * The Crates tab's page background (Eric, Dec 6; docs/decisions/2026-12-06-crates-tab-build.md): "purple" (the arcade card mockup's

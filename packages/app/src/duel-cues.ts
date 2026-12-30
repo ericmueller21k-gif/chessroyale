@@ -5,7 +5,7 @@
  */
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { RANKED_1V1, duelControl } from "@chessroyale/core";
-import { other, type DuelReason } from "@chessroyale/chess/duel";
+import { other, type Color, type DuelReason } from "@chessroyale/chess/duel";
 import { clockAt, type DuelSnapshot } from "./duel.ts";
 import { play, type SoundName } from "./sound.ts";
 import { t, type Key } from "./i18n/index.ts";
@@ -22,6 +22,9 @@ export class DuelCues {
   private above: boolean | null = false;
   private offered: boolean | null = null;
   private playing = false;
+  private plies: number | null = null;
+  /** Whose move, played just now as this screen watched, gave check (mate isn't one): on the one step that first sees it, else null. A check's sound, or a champion's cheer for yours, starts here. */
+  check: Color | null = null;
 
   /** The sounds due as the game stands `now`. */
   step(s: DuelSnapshot, now: number): SoundName[] {
@@ -34,6 +37,9 @@ export class DuelCues {
         this.above = null;
       } else this.above = high;
     }
+    const played = on && this.plies !== null && s.moves.length > this.plies;
+    this.check = played && s.sans.at(-1)?.endsWith("+") ? (s.moves.length % 2 ? "w" : "b") : null;
+    this.plies = on ? s.moves.length : null;
     const offered = on && s.drawOffer === other(s.you);
     if (offered && this.offered === false) due.push("duelOffer");
     if (on) this.offered = offered;

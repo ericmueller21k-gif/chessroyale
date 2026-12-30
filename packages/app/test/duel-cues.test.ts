@@ -16,6 +16,17 @@ const game = (left: number, over: Partial<DuelSnapshot> = {}): DuelSnapshot => (
 });
 const draw: DuelEnd = { result: "1/2-1/2", reason: "stalemate", by: null, at: T0 };
 
+it("a check is known once, by whose move gave it, as it's played; not mate, not one there before the screen (Eric, Dec 30)", () => {
+  const cues = new DuelCues();
+  const at = (sans: string[], over: Partial<DuelSnapshot> = {}) => (cues.step(game(60, { sans, moves: sans.map(() => "a2a3"), ...over }), T0), cues.check);
+  expect(at(["e4", "e5", "Qh5", "Nc6", "Qxf7+"])).toBeNull();
+  expect(at(["e4", "e5", "Qh5", "Nc6", "Qxf7+", "Kxf7"])).toBeNull();
+  expect(at(["e4", "e5", "Qh5", "Nc6", "Qxf7+", "Kxf7", "Bc4+"])).toBe("w");
+  expect(at(["e4", "e5", "Qh5", "Nc6", "Qxf7+", "Kxf7", "Bc4+"])).toBeNull();
+  expect(at(["e4", "e5", "Qh5", "Nc6", "Qxf7+", "Kxf7", "Bc4+", "Qe7+"])).toBe("b");
+  expect(at(["e4", "e5", "Qh5", "Nc6", "Qxf7+", "Kxf7", "Bc4+", "Qe7+", "Qf7#"], { phase: "over", end: draw })).toBeNull();
+});
+
 describe("your clock running low", () => {
   it("sounds once a game as it passes 10 s in Bullet and 20 s in the longer games, and never again as the increments carry it back over", () => {
     expect(lowTimeMs("bullet")).toBe(10_000);
