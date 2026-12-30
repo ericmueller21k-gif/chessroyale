@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 ~02:35Z. 1 v 1's code report `notes/explore-1v1-code.md`** (8 findings, core sound). Fixes: brief `1v1-clock-fixes.md`, branch `claude/1v1-clocks` (1, 2, 4, small ones; full lane, reviewer after). 5 (send an unanswered move again) goes with `claude/1v1-feel`. 3 (silent opponent) waits: first find how soon Cloudflare closes a dead socket. 6 (faster test starts) needs Eric's OK for the guard tests: later.
+
 - **Dec 30 ~02:30Z. 1 v 1 played by hand: report `notes/explore-1v1-play.md`** (10 findings, nothing broke a game). Fixes: brief `1v1-feel-fixes.md`, branch `claude/1v1-feel`. For Eric with pictures later: promotion picker by the pawn + always queen, the check glow, looking back mid-game.
   Questions for him later, one at a time: claim the win when the other is gone ~60 s in long games (today you wait out their clock). Giving clock time back for lag: stays as decided Oct 16 unless he asks.
 
