@@ -23,6 +23,7 @@ import {
 import { START_FEN } from "@chessroyale/chess";
 import { Avatar } from "../components/Items.tsx";
 import { Board } from "../components/Board.tsx";
+import { useBoardEdges } from "../components/Captured.tsx";
 import { TimerBar, useNowAt } from "../components/Countdown.tsx";
 import { EvalBar } from "../components/EvalBar.tsx";
 import { MuteButton } from "../components/MuteButton.tsx";
@@ -322,6 +323,7 @@ export function VoteScreen({
   const [dragAt, setDragAt] = useState<BoardSpot | null>(null);
   const [selected, setSelected] = useState(false);
   const layer = useRef<HTMLDivElement>(null);
+  useBoardEdges(layer);
   const press = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
   useEffect(() => {
     // A new vote: nothing carried over.

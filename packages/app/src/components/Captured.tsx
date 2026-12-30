@@ -1,3 +1,4 @@
+import type { RefObject } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { ROOM, ROW, layTaken, type RowEnd, type Taken, type TakenKind } from "../captures.ts";
 import { pieceWord } from "../boss-words.ts";
@@ -51,26 +52,32 @@ export const TakenSide = ({ taken, by, end }: { taken: Taken; /** The side that 
 };
 
 /**
- * The line under a board (a Board child): the drawn board's width, `--edge` under it. What stands under it on a phone has that width too, by
- * --board-px and its neighbors, which this writes on the screen as a boss fight's dock does (BossDock.tsx lineUpWithBoard).
+ * What stands under a board on a phone is as wide as the board as drawn, by --board-px, --board-x and --board-slack, which this writes on
+ * the screen: `inside`, anything drawn on that board (a boss fight's dock does the same: BossDock.tsx lineUpWithBoard).
  */
-export const TakenLine = ({ taken, you }: { taken: Taken; you: "w" | "b" }) => {
-  const line = useRef<HTMLDivElement>(null);
+export function useBoardEdges(inside: RefObject<HTMLElement>) {
   useLayoutEffect(() => {
-    const el = line.current!;
-    const screen = el.closest<HTMLElement>(".screen");
-    if (!screen) return;
+    const wrap = inside.current?.closest<HTMLElement>(".board-wrap");
+    const el = wrap?.querySelector<HTMLElement>(".hb-container");
+    const screen = wrap?.closest<HTMLElement>(".screen");
+    if (!wrap || !el || !screen) return;
     // (Read as the browser hands it over, laid out already: no layout forced in a new screen's first render.)
     const watch = new ResizeObserver(() => {
       const x = el.getBoundingClientRect().left - screen.getBoundingClientRect().left - parseFloat(getComputedStyle(screen).paddingLeft);
       screen.style.setProperty("--board-px", `${el.offsetWidth}px`);
       screen.style.setProperty("--board-x", `${x}px`);
-      screen.style.setProperty("--board-slack", `${Math.max(0, el.offsetParent!.clientHeight - el.offsetWidth)}px`);
+      screen.style.setProperty("--board-slack", `${Math.max(0, wrap.clientHeight - el.offsetWidth)}px`);
     });
     watch.observe(el);
     watch.observe(screen);
     return () => watch.disconnect();
   }, []);
+}
+
+/** The line under a board (a Board child): the drawn board's width, `--edge` under it. */
+export const TakenLine = ({ taken, you }: { taken: Taken; you: "w" | "b" }) => {
+  const line = useRef<HTMLDivElement>(null);
+  useBoardEdges(line);
   return (
     <div ref={line} class="cap-line edge-under">
       <TakenSide taken={taken} by={you} end="left" />

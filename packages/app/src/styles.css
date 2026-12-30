@@ -3770,7 +3770,11 @@ button.history-label {
     margin-top: 4px;
   }
   .screen.game.cf-vote > .board-area {
-    margin-bottom: calc(var(--edge) - 6px);
+    margin-bottom: calc(var(--edge) - 6px - var(--board-slack, 0px));
+  }
+  .screen.game.cf-vote > .vote-cards {
+    width: var(--board-px, 100%);
+    margin-left: var(--board-x, 0px);
   }
   .screen.game.crowd-50 > .board-area {
     margin-bottom: calc(2 * var(--edge) + var(--cap-line) - 6px - var(--board-slack, 0px));
