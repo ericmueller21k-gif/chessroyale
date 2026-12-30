@@ -20,6 +20,10 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 07:14Z.** **#1918 (soundtrack follow-up) MERGED, LIVE** (main dd509602; 84 passed, 0 flaky). **Eric decided the captured pieces (message 192):** all of them left of each clock, no background, in the
+  order taken, first one beside the clock; pawns as one pawn and a tiny gray number; two of a kind stacked; a fixed container, the name gives way. New mockups sent. Building: session_01JuCWRw1KeBfsuhGiBeE5xx,
+  `claude/captured-pieces` (off feel-2). **PR #1922** (gifts part 5, a33d6272) going. **back-reopens** 7d368c80 ready → PR. #1910's full run going.
+
 - **Dec 30 07:05Z.** **#1917 SCREEN FITTING MERGED, LIVE** (main 1d2245079; 2,335 passed, 0 flaky; live look normal). **Eric's message 190:** Focus mode gets a flag icon on top (Offer a draw, Resign)
   and a move list below; and Auto Chess's Back brought back the friends window he had closed: cause = `homeIntent` in App.tsx never cleared; helper session_01JuCWRudcfDQ6tyKdZHXx6m,
   `briefs/back-reopens.md` (part 1 the fix `claude/back-reopens`, part 2 the sweep `claude/back-sweep`). **Message 191:** captured pieces: one small pawn left of each clock, tap = a bubble with all
