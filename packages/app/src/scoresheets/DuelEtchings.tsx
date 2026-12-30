@@ -17,6 +17,7 @@ import { createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ITEM_SLOTS, TRACKERS, addMove, emptyStats, etchPops, etchingDef, etchingNow, itemName, type EtchPop, type GameStats, type ItemLook, type WornEtching } from "@chessroyale/core";
 import { etchMove } from "@chessroyale/chess";
+import { letGo, restUnder } from "../board/yours.ts";
 import { ItemArt } from "../components/Items.tsx";
 import { num, t } from "../i18n/index.ts";
 import { worded } from "../lazy.tsx";
@@ -203,6 +204,10 @@ function TapCard({ name, look, list, from, at, onClose }: { at: string; name: st
     const h = c.offsetHeight;
     const top = from.top + from.height / 2 < b.top + b.height / 2 ? from.bottom - b.top + 4 : from.top - b.top - 4 - h;
     c.style.top = `${Math.round(Math.max(8, Math.min(top, b.height - 8 - h)))}px`;
+    // (A tap on the card, twice, or one beside it never plays a move with a piece picked up before it opened: the piece is let go now, and as
+    // the card goes the board takes no press where it was for a moment.)
+    letGo();
+    return () => restUnder(c.getBoundingClientRect(), TRACKERS.cardRestMs);
   }, []);
   return createPortal(
     <div ref={back} class="ss-tap-back">

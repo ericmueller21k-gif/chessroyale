@@ -3,16 +3,16 @@
  * foot of the quest box when a copy you wear counted this game: the game's best count, "Rook captures 1,235 +2 ›", or the round number it
  * reached (core `bestCount`; Dec 30). It opens a popup of each worn item with its etchings, each count with this game's +N.
  *
- * What a game added: the etchings' counts now (GET /api/scoresheets, one read, asked once the game's XP has come, as the quests are: the
- * server counted both in the same batch) against the counts this page last read (your locker's as it loaded, then each end page's own), so
- * each game shows its own. Only asked when something you wear has an etching.
+ * What a game added is what the server recorded for it (GET /api/scoresheets?game=, by the game's code; asked once the game's XP has come, as
+ * the quests are: both are written in the same batch), so an earlier game's or another device's counts are never in it (Dec 30). Only asked
+ * for an online game (a solo game never counts), when something you wear has an etching.
  */
 import { num, t } from "../i18n/index.ts";
 import { Fit, useFitLines } from "../components/Fit.tsx";
 import { createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { bestCount, itemDef, itemName, tierInfo, type BestCount, type EtchCounts, type ItemInstance } from "@chessroyale/core";
-import { account, etchingsBefore, fetchEtchings, noteEtchings, type EtchingView } from "../account.ts";
+import { bestCount, etchingDef, itemDef, itemName, tierInfo, type BestCount, type EtchCounts, type ItemInstance } from "@chessroyale/core";
+import { account, fetchEtchings, noteEtchings, type EtchingView } from "../account.ts";
 import { ItemArt } from "../components/Items.tsx";
 import { worded } from "../lazy.tsx";
 import { EtchRow, Slots, etchingWord } from "./etchings.tsx";
@@ -38,25 +38,24 @@ function wornEtched(): { it: ItemInstance; id: string }[] {
     .map((it) => ({ it, id: it.id }));
 }
 
-/** The worn copies a game's result (`grant`, its XP: the counts are written with it) counted on. */
-export function scoresheetsMovedBy(grant: object): Promise<SheetMoved[]> {
+/**
+ * The worn copies an online game (`game`: its code) counted on; `grant`: its XP, whose coming says the counts are written. An etching this app
+ * doesn't know (an older app) is left out.
+ */
+export function scoresheetsMovedBy(grant: object, game: string): Promise<SheetMoved[]> {
   let p = movedBy.get(grant);
   if (p) return p;
   const worn = wornEtched();
   if (!worn.length) return Promise.resolve([]);
-  const before = etchingsBefore();
-  p = fetchEtchings()
-    .then((now) => {
+  p = fetchEtchings(game)
+    .then(({ etchings: now, added }) => {
       noteEtchings(now);
       return worn.flatMap(({ it }) => {
-        const on = now[it.id] ?? [];
-        const plus: Record<string, EtchCounts> = {};
-        for (const e of on) {
-          const b = before[e.id];
-          if (!b) continue;
-          const d = { count: e.count - b.count, moves: e.moves - b.moves, checks: e.checks - b.checks };
-          if (d.count > 0 || d.moves > 0 || d.checks > 0) plus[e.id] = d;
-        }
+        // (Each count as this game left it: what a later game added since is off, or it could say this one reached a round number.)
+        const on = (now[it.id] ?? [])
+          .filter((e) => etchingDef(e.etching))
+          .map((e) => ((l) => (l ? { ...e, count: e.count - l.count, moves: e.moves - l.moves, checks: e.checks - l.checks } : e))(added[e.id]?.later));
+        const plus = Object.fromEntries(on.flatMap((e) => (added[e.id] ? [[e.id, added[e.id]!.plus]] : [])));
         return Object.keys(plus).length ? [{ it, on, plus }] : [];
       });
     })
@@ -69,17 +68,17 @@ export function scoresheetsMovedBy(grant: object): Promise<SheetMoved[]> {
 let scene: { moved: SheetMoved[]; open: boolean } | null = null;
 export const setScoresheetsScene = (s: typeof scene) => (scene = s);
 
-/** The worn copies this game counted on, once its XP has come (`grant`; null: none, so none). Null until then. */
-export function useScoresheetsMoved(grant: object | null | undefined): SheetMoved[] | null {
+/** The worn copies this game (its code; none: a solo game) counted on, once its XP has come (`grant`; null: none, so none). Null until then. */
+export function useScoresheetsMoved(grant: object | null | undefined, game: string | null | undefined): SheetMoved[] | null {
   const [moved, setMoved] = useState<SheetMoved[] | null>(scene?.moved ?? null);
   useEffect(() => {
-    if (!grant || scene) return;
+    if (!grant || !game || scene) return;
     let live = true;
-    void scoresheetsMovedBy(grant).then((m) => live && setMoved(m));
+    void scoresheetsMovedBy(grant, game).then((m) => live && setMoved(m));
     return () => {
       live = false;
     };
-  }, [grant]);
+  }, [grant, game]);
   return moved;
 }
 

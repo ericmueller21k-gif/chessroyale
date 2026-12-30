@@ -1174,30 +1174,18 @@ export async function forgeItem(forge: string, item: string, replace: readonly s
   return r.etching;
 }
 
-/** Your etchings' counts, by etching id, as this page first had them, then as each end page read them (noteEtchings). */
-const etchingsSeen: Record<string, EtchCounts> = {};
-const keepSeen = (etchings: Record<string, EtchingView[]>, over: boolean): void => {
-  for (const e of Object.values(etchings).flat()) if (over || !etchingsSeen[e.id]) etchingsSeen[e.id] = { count: e.count, moves: e.moves, checks: e.checks };
-};
-/**
- * Your etchings' counts from before the game that just ended, for the end page's "+N". (Your profile is read again as a game ends, with
- * the new counts in it, seconds before a phone's end page asks: refreshProfile keeps the old ones first. Dec 30: the first game's line was missing.)
- */
-export function etchingsBefore(): Record<string, EtchCounts> {
-  keepSeen(state.profile?.locker?.scoresheets?.etchings ?? {}, false);
-  return { ...etchingsSeen };
-}
-
 /** Your copies' etchings as just read (the end page's read): your locker has them at once. */
 export function noteEtchings(etchings: Record<string, EtchingView[]>): void {
-  keepSeen(etchings, true);
   setScoresheets((s) => ({ ...s, etchings }));
 }
 
-/** The etchings on your copies as they stand now (Dec 17; GET /api/scoresheets: one read), by copy. The end page's "what this game added". */
-export async function fetchEtchings(): Promise<Record<string, EtchingView[]>> {
-  const r = await api<{ etchings?: Record<string, EtchingView[]> }>("/api/scoresheets");
-  return r.etchings ?? {};
+/**
+ * The etchings on your copies as they stand now (Dec 17; GET /api/scoresheets: one read), by copy, and what an online game (its code) added
+ * to each, by etching id, as the server recorded it (Dec 30), with what later games have added since: the end page's "+N" and its total.
+ */
+export async function fetchEtchings(game: string): Promise<{ etchings: Record<string, EtchingView[]>; added: Record<string, { plus: EtchCounts; later: EtchCounts }> }> {
+  const r = await api<{ etchings?: Record<string, EtchingView[]>; added?: Record<string, { plus: EtchCounts; later: EtchCounts }> }>(`/api/scoresheets?game=${encodeURIComponent(game)}`);
+  return { etchings: r.etchings ?? {}, added: r.added ?? {} };
 }
 
 /** What opening the Forge Crate answers: its one copy (as stored), and its own etching if the opening rolled one. */
@@ -1511,10 +1499,7 @@ export async function onlineBattleToken(code: string): Promise<string | null> {
 
 /** Your profile again (after a token dropped: its count in your locker). */
 export async function refreshProfile(): Promise<void> {
-  if (!hasAccount()) return;
-  const profile = await readMe();
-  etchingsBefore();
-  set({ profile });
+  if (hasAccount()) set({ profile: await readMe() });
 }
 
 /** What a crate's opening can be asked for in a test (the test switches): Fischer Random, a shiny, a bonus crate (any, or that one). */

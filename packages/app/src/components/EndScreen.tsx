@@ -754,7 +754,7 @@ export interface EndRp {
  * coins, from the same grant), the quests. `xp`: the game's grant (undefined: still coming; null: none came,
  * for `none`'s reason). The toast for what the bars and rows don't show (crates, keys) once it has run.
  */
-export function EndRewards({ xp, none = t("results.noXp"), rp, middle, day = false, onDone, xpOver }: { xp: XpGrant | null | undefined; none?: string; rp?: EndRp; middle?: (hopAt: number) => ComponentChildren; day?: boolean; /** The sequence has run (or was skipped): a Battle Tower floor's tickets come then (Dec 7). */ onDone?: () => void; /** Over the "XP EARNED" box (a won tower floor's tickets, Dec 10): EarnedSlot's `over`. */ xpOver?: ComponentChildren }) {
+export function EndRewards({ xp, game, none = t("results.noXp"), rp, middle, day = false, onDone, xpOver }: { xp: XpGrant | null | undefined; /** An online game's code: what it added to your etchings is asked by it. */ game?: string | null; none?: string; rp?: EndRp; middle?: (hopAt: number) => ComponentChildren; day?: boolean; /** The sequence has run (or was skipped): a Battle Tower floor's tickets come then (Dec 7). */ onDone?: () => void; /** Over the "XP EARNED" box (a won tower floor's tickets, Dec 10): EarnedSlot's `over`. */ xpOver?: ComponentChildren }) {
   const root = useRef<HTMLDivElement>(null);
   const qBox = useRef<HTMLDivElement>(null);
   const xpSlot = useRef<HTMLSpanElement>(null);
@@ -780,7 +780,7 @@ export function EndRewards({ xp, none = t("results.noXp"), rp, middle, day = fal
   if (xp !== undefined && already.current === null) already.current = !!xp && xpFilled(xp);
   const counted = !!xp && !xp.none;
   // (Scoresheets, Dec 17: the copies you wear this game counted on, asked once its XP has come, as the quests are.)
-  const sheets = useScoresheetsMoved(counted ? xp : null);
+  const sheets = useScoresheetsMoved(counted ? xp : null, game);
   // The quests this game moved: asked once its XP has come (the server counted them in the same batch).
   const [moves, setMoves] = useState<(QuestMoved & { moved?: boolean })[] | null>(null);
   const yours = questsForYou();

@@ -194,7 +194,7 @@ export const ROUTES: Row[] = [
     fields: { lines: field("a list of quick lines you own", unread([null, true, 5, "x", {}, [null, 5, "x"]])), emoji: field("a list of emoji you own", unread([null, true, 5, "x", {}, [null, 5, "x"]])) },
   },
   { method: "GET", path: "/api/locker", who: "player" },
-  { method: "GET", path: "/api/scoresheets", who: "player" },
+  { method: "GET", path: "/api/scoresheets?game=ABCDE", who: "player", fields: { "?game": field("the code of a game of yours", unread(["", "x", LONG])) } },
   { method: "POST", path: "/api/locker/open", who: "player", body: { crate: "@crate", request: "request-open-1" }, first: [["POST", "/api/shop/key", { request: "request-key-2", price: "@keyPrice" }]], fields: { crate: field("a crate you have", none("No such crate.")) } },
   { method: "POST", path: "/api/locker/boost", who: "player", body: { request: "request-boost-1" }, ok: 400, fields: { request: field("8 to 64 letters, digits, - or _ (an older app sends none)", refused([...NOT_TEXT, "", LONG], 400, null)) } },
   { method: "POST", path: "/api/locker/pick", who: "player", body: { crate: "@bossCrate", request: "request-pick-1" }, ok: 400, fields: { crate: field("a boss's crate", none("No such crate.")) } },

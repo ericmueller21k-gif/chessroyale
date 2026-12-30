@@ -321,7 +321,7 @@ function SquadsXp({ client, middle }: { client: SquadsClient; middle?: () => Com
   if (rank?.waiting) waited.current = true;
   const rp = row ? { change: waited.current ? null : modeRankChange(rank), now: rank?.rank ?? yourModeRank("squads")?.rank ?? null } : undefined;
   // (The end screen's rewards (Nov 20): the same grant on the knocked-out card and then the results plays once: the second shows its end.)
-  return <EndRewards xp={xp} rp={rp} none={test ? XP_NONE_LINES.test : undefined} middle={middle} />;
+  return <EndRewards xp={xp} game={ask.code} rp={rp} none={test ? XP_NONE_LINES.test : undefined} middle={middle} />;
 }
 
 /**

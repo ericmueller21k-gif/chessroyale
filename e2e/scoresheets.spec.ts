@@ -378,6 +378,82 @@ test("every slot full of etchings (Dec 30): the tapped pawn's card is whole on t
   expect(m).toEqual({ in: true, scroll: 0, cut: [], small: 0 });
 });
 
+test("the tapped pawn's card (Dec 30): switched between the players it's whole both ways; a double tap on it, or a tap beside it, never moves the piece picked up before it opened, and a premove waiting stays", { tag: "@phone-only" }, async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const card = page.getByTestId("etch-tap");
+  const pawn = (side: "you" | "them") => page.locator(`.dv-strip.dv-${side}`).getByTestId("etch-pawn");
+  // (Each scene opens with their card up: closed first.)
+  const scene = async (id: string) => {
+    await page.goto(`/?scene=${id}`);
+    await expect(card).toBeVisible({ timeout: 20_000 });
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
+  };
+  const open = async (side: "you" | "them") => {
+    await pawn(side).tap();
+    await expect(card).toHaveAttribute("aria-label", side === "them" ? /Knightowl/ : /^(?!.*Knightowl)/);
+    return card.evaluate((c) => ((r) => ({ top: r.top, whole: r.top >= 0 && r.bottom <= innerHeight }))(c.getBoundingClientRect()));
+  };
+  // Every slot of theirs full, your card open: theirs in its place would be cut off at the foot.
+  await scene("duel-etch-tap-full");
+  await open("you");
+  expect((await open("them")).whole).toBe(true);
+  // One item each: switched both ways, each card is by its own player's strip, where it opens by itself.
+  await scene("duel-etch-tap");
+  const theirs = await open("them");
+  const yours = await open("you");
+  expect(theirs.top).toBeLessThan(yours.top);
+  expect(await open("them")).toEqual(theirs);
+  expect(await open("you")).toEqual(yours);
+  // (Your own card is open: where it is over the board. It's their turn here, so a move made is a premove, and its squares show it.)
+  const over = (await card.boundingBox())!;
+  await pawn("you").tap();
+  await expect(card).toHaveCount(0);
+  const board = (await page.locator(BOARD_SEL.squares).boundingBox())!;
+  const middles = (sel: string) => page.locator(`${BOARD_SEL.square}${sel}`).evaluateAll((all) => all.map((e) => ((r) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 }))(e.getBoundingClientRect())));
+  const under = (at: { x: number; y: number }) => at.x > over.x && at.x < over.x + over.width && at.y > over.y && at.y < over.y + over.height;
+  /** One of your pieces picked up, and a square it can go to that the card will cover (or won't): found by picking up each in turn. */
+  const pickUp = async (covered: boolean) => {
+    // (The board takes no press where the card was for a moment after it closed.)
+    await page.waitForTimeout(TRACKERS.cardRestMs + 50);
+    for (let i = 0; i < 16; i++) {
+      await page.touchscreen.tap(board.x + ((i % 8) + 0.5) * (board.width / 8), board.y + (7.5 - Math.floor(i / 8)) * (board.height / 8));
+      const to = (await middles(".move-dest")).find((at) => under(at) === covered);
+      if (to) return to;
+    }
+    throw new Error("no such piece");
+  };
+  const picked = page.locator(`${BOARD_SEL.square}.selected`);
+  const premoved = page.locator(`${BOARD_SEL.square}.premove`);
+  const tap = (at: { x: number; y: number }) => page.touchscreen.tap(at.x, at.y);
+  for (const covered of [true, false]) {
+    const to = await pickUp(covered);
+    await expect(picked).toHaveCount(1);
+    await pawn("you").tap();
+    await expect(card).toBeVisible();
+    await expect(picked, "the piece is let go as the card opens").toHaveCount(0);
+    // (Both taps sent at once: the second comes as fast as a double tap.)
+    await Promise.all(covered ? [tap(to), tap(to)] : [tap(to)]);
+    await expect(card).toHaveCount(0);
+    await expect(premoved, covered ? "a double tap on the card" : "a tap beside it").toHaveCount(0);
+  }
+  // A premove, made as ever with no card open, then a double tap on the card: it's still waiting.
+  await tap(await pickUp(true));
+  await expect(premoved).toHaveCount(2);
+  await pawn("you").tap();
+  await expect(card).toBeVisible();
+  // (The clock the board's rest reads held still between the two taps, so a slow machine's are as close together as a player's.)
+  await page.evaluate(() => ((at) => (performance.now = () => at))(performance.now()));
+  const mid = { x: over.x + over.width / 2, y: over.y + over.height / 2 };
+  await tap(mid);
+  await expect(card).toHaveCount(0);
+  await tap(mid);
+  await expect(premoved, "the second tap of a double tap on the card").toHaveCount(2);
+  await page.evaluate((ms) => ((at) => (performance.now = () => at))(performance.now() + ms), TRACKERS.cardRestMs);
+  await tap(mid);
+  await expect(premoved, "the rest over, a tap there cancels a phone's premove as ever").toHaveCount(0);
+});
+
 test("a pop never covers a word (Dec 30): too long for the strip's free room, it's the mark and the count, and the rank's words make way for it", async ({ page }) => {
   for (const [width, height] of test.info().project.name === "desktop" ? [[900, 700], [1366, 768]] : [[360, 640], [390, 844]]) {
     await page.setViewportSize({ width: width!, height: height! });

@@ -235,6 +235,37 @@ export function countStatements(userId: string, game: string, at: number, counts
   ];
 }
 
+/** What one game added to an etching (`plus`), and what's been added since (`later`: a game that ended after it), so its total then is known. */
+export interface EtchAdded {
+  plus: EtchCounts;
+  later: EtchCounts;
+}
+/**
+ * What a player's online game (its code) added to each etching, by etching id (Dec 30, the end page): the last with that code since `since`,
+ * from the player's own listed rows (someone else's code answers nothing, as an unknown one). A lobby's key starts with its code, a 1 v 1's
+ * with "1v1:" and its code.
+ */
+export async function etchingsAdded(sql: Sql, userId: string, code: string, since: number): Promise<Record<string, EtchAdded>> {
+  if (!/^[A-Z2-9]{5}$/.test(code)) return {};
+  type R = { etching_id: string; game: string; later_count: number; later_moves: number; later_checks: number } & EtchCounts;
+  const rows = await sql.all<R>(
+    `SELECT g.etching_id, g.game, g.count, g.moves, g.checks,
+       COALESCE(SUM(l.count), 0) AS later_count, COALESCE(SUM(l.moves), 0) AS later_moves, COALESCE(SUM(l.checks), 0) AS later_checks
+     FROM etching_games g LEFT JOIN etching_games l ON l.etching_id = g.etching_id AND l.at > g.at
+     WHERE g.user_id = ? AND g.at > ? AND (substr(g.game, 1, 6) = ? OR substr(g.game, 1, 10) = ?)
+     GROUP BY g.etching_id, g.game ORDER BY g.at DESC`,
+    userId,
+    since,
+    `${code}:`,
+    `1v1:${code}-`,
+  );
+  return Object.fromEntries(
+    rows
+      .filter((r) => r.game === rows[0]!.game)
+      .map((r) => [r.etching_id, { plus: { count: r.count, moves: r.moves, checks: r.checks }, later: { count: r.later_count, moves: r.later_moves, checks: r.later_checks } }]),
+  );
+}
+
 /**
  * Any ban (a person's, evasion's: the director's call, the review of #1441, L3) takes back what the banned player's games added (the
  * proposal: "A game fair play later voids takes its counts back off"): every listed game of theirs (TRACKERS.voidDays), on whichever copy

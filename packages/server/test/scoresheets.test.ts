@@ -5,8 +5,8 @@ import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { applyOp, cond, deleteItems, ledgerAccount, ledgerMismatches, leg, newId } from "../src/ledger.ts";
 import { lockerState, openCrate } from "../src/locker.ts";
 import { NO_FORGE_CRATE, buyForge, openForgeCrate, seenForgeCrate, useForge } from "../src/scoresheets.ts";
-import { countStatements, etchingsOf, foldEtchings, forgesOf, voidEtchings, wornEtchingsOf, wornInGame } from "../src/scoresheets-store.ts";
-import { duelEntrant } from "../src/ranked.ts";
+import { countStatements, etchingsAdded, etchingsOf, foldEtchings, forgesOf, voidEtchings, wornEtchingsOf, wornInGame } from "../src/scoresheets-store.ts";
+import { duelEntrant, duelGameKey } from "../src/ranked.ts";
 import { confirmTrade, oneTrade, openTrade, setOffer, setReady, type TradeCtx } from "../src/trades.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -294,6 +294,19 @@ describe("counts by game: written once, a ban's take-back, the fold, a deleted c
     await sql.batch(countStatements(ann, "duel:2", T0, add, cond("0")));
     expect((await on(sql, ann, cane)).map((e) => [e.count, e.moves, e.checks])).toEqual([[2, 7, 1]]);
     expect(countStatements(ann, "duel:3", T0, {})).toEqual([]);
+  });
+  it("the end page's \"+N\" (Dec 30): what one game added, by its code, never an earlier game's, another player's or an old one's", async () => {
+    const { sql, ann, bo, cane, kind } = await worn();
+    const game = (key: string, at: number, count: number) => sql.batch(countStatements(ann, key, at, { [kind]: { count, moves: 0, checks: 0 } }));
+    const { id } = (await on(sql, ann, cane))[0]!;
+    await game(duelGameKey("AAAAA-x1"), T0, 100);
+    await game("BBBBB:1", T0 + 1, 3);
+    await game("BBBBB:2", T0 + 2, 2);
+    await game("CCCCC:1", T0 - 5, 9);
+    const added = (user: string, code: string) => etchingsAdded(sql, user, code, T0 - 1);
+    expect(await added(ann, "AAAAA")).toEqual({ [id]: { plus: { count: 100, moves: 0, checks: 0 }, later: { count: 5, moves: 0, checks: 0 } } });
+    expect(await added(ann, "BBBBB"), "a code used again: its last game").toEqual({ [id]: { plus: { count: 2, moves: 0, checks: 0 }, later: { count: 0, moves: 0, checks: 0 } } });
+    for (const [user, code] of [[ann, "CCCCC"], [ann, "DDDDD"], [ann, "%"], [bo, "AAAAA"]] as const) expect(await added(user, code), code).toEqual({});
   });
   it("a ban takes back what the banned player's games added, wherever the copy is now; the fold keeps the count shown", async () => {
     const { sql, ann, cane, kind } = await worn();

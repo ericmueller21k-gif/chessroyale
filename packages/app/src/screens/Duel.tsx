@@ -545,7 +545,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arr
     const pop = etch.pop[c];
     return { pop: pop && <EtchPopTag key={pop.key} pop={pop} mine={c === you} onDone={() => etch.done(c, pop.key)} />, ...(etch.has(c) ? { onPawn: (from: DOMRect) => setTap((t) => (t?.c === c ? null : { c, from })) } : {}) };
   };
-  const card = tap && <EtchTapCard name={snap.players[tap.c].name} look={snap.players[tap.c].look} list={etch.now(tap.c)} from={tap.from} at={`${snap.phase} ${snap.moves.length} ${over}`} onClose={() => setTap(null)} />;
+  const card = tap && <EtchTapCard key={tap.c} name={snap.players[tap.c].name} look={snap.players[tap.c].look} list={etch.now(tap.c)} from={tap.from} at={`${snap.phase} ${snap.moves.length} ${over}`} onClose={() => setTap(null)} />;
   const exit = duelExit(session);
   // The test ladder (an admin's own, server test-ladder.ts): Win and Lose in the match menu, beside Resign, greyed until both first moves
   // are made. Win: the bot resigns; Lose: you resign, with no leave fee.
@@ -786,6 +786,7 @@ function DuelEndPage({ finisher, session, snap, people, computer, wide, title, e
   const rewards = (
     <EndRewards
       xp={o ? (o.xp ?? null) : undefined}
+      game={snap.code}
       none={o?.unranked && !snap.event ? XP_NONE_LINES.test : undefined}
       rp={snap.event ? undefined : { change: change === undefined ? undefined : change && { ...change, before: yourRankShown(change.before), after: yourRankShown(change.after) }, now, unranked: o?.unranked ? unrankedWhy(o) : null }}
     />
