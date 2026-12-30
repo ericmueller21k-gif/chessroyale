@@ -457,6 +457,17 @@ function putDown(ws: WebSocket) {
 
 /** Leaves still on their way (`partingWord`), by address: called, it's taken back, and answers how to say it again. */
 const partings = new Map<string, () => () => void>();
+/** Last words not said yet, each till it's said, taken back or given up. */
+const unsaid = new Set<Promise<void>>();
+
+/** Once every last word on its way has been said, or after LEAVING.confirmWaitMs (no way through). */
+export async function partingsSaid(): Promise<void> {
+  if (!unsaid.size) return;
+  let timer: ReturnType<typeof setTimeout>;
+  const enough = new Promise<void>((done) => (timer = setTimeout(done, LEAVING.confirmWaitMs)));
+  await Promise.race([Promise.all(unsaid), enough]);
+  clearTimeout(timer!);
+}
 
 /**
  * Resign or Leave pressed with no connection, for a match or party the screen has left: said as soon as there's a way through (`hello`, as
@@ -466,6 +477,9 @@ const partings = new Map<string, () => () => void>();
  */
 export function partingWord(url: string, hello: object, last: { t: string }): void {
   partings.get(url)?.();
+  let settle = () => {};
+  const word = new Promise<void>((done) => (settle = done)).then(() => void unsaid.delete(word));
+  unsaid.add(word);
   const link: MatchLink = new MatchLink({
     label: "parting",
     aside: true,
@@ -474,6 +488,7 @@ export function partingWord(url: string, hello: object, last: { t: string }): vo
     message: () => {
       if (link.closed) return;
       link.send(last);
+      settle();
       link.end();
       setTimeout(() => link.dispose(), 1000);
     },
@@ -483,11 +498,13 @@ export function partingWord(url: string, hello: object, last: { t: string }): vo
   link.connect();
   const takeBack = () => {
     partings.delete(url);
+    settle();
     link.dispose(true);
     return () => partingWord(url, hello, last);
   };
   if (last.t === "leave") partings.set(url, takeBack);
   setTimeout(() => {
+    settle();
     link.dispose();
     if (partings.get(url) === takeBack) partings.delete(url);
   }, LEAVING.awayMs);

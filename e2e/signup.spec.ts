@@ -665,6 +665,12 @@ test("signing out on Settings loaded again gives up the lobby seat this device o
   expect(code).toMatch(/^[A-Z2-9]{5}$/);
   const said: string[] = [];
   page.on("websocket", (ws) => ws.url().includes(`/api/lobby/${code}`) && ws.on("framesent", (f) => said.push(String(f.payload))));
+  // (The leave's own socket a second late, as a slow line makes it: the session ends only once it's said, or the lobby refuses it and
+  // begins the match with this seat.)
+  await page.routeWebSocket(new RegExp(`/api/lobby/${code}`), async (ws) => {
+    await new Promise((done) => setTimeout(done, 1000));
+    ws.connectToServer();
+  });
   await page.goto("/settings?nolanding");
   await page.getByRole("button", { name: "Sign out", exact: true }).click({ timeout: 10_000 });
   await expect.poll(async () => (await me(page)).signedIn).toBe(false);

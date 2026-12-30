@@ -1,6 +1,7 @@
 import { CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, TUTORIAL_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SHOP, SOLO_ABANDON, TRACKERS, BOARD_SKINS, CRATE_BOARDS, RANDOM_BOARD, boardItemId, boardOfItem, crateBoardOf, guestMayCall, pawnColorOf, shopItem, shopPrice, shopPrices, type BoardPicks, type BoardSide, type ChampionCopy, type CrateOffer, type PriceId, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
 import { supportCode } from "./support-code.ts";
 import { pageLocation } from "./fit/page.ts";
+import { partingsSaid } from "./link.ts";
 import { playerView, toolsShown } from "./admin-view.ts";
 import { keepDrawing } from "./drawing-switches.ts";
 import { testSwitchesFor } from "./test-switches.ts";
@@ -1884,14 +1885,21 @@ export const pickName = async (name: string): Promise<void> => set({ profile: aw
 /** What this device leaves before its account goes, signed out or deleted: its parties (squads.ts) and the game it's in or waits for (App.tsx). */
 const leavings = new Set<() => void>();
 export const beforeSignOut = (fn: () => void): (() => void) => (leavings.add(fn), () => void leavings.delete(fn));
-const leaveAll = (): void => leavings.forEach((fn) => fn());
+/**
+ * Leaves them all, and waits till the servers have been told: a seat this page only remembers is left on a socket of its own, and one that
+ * comes in once the account has gone is refused, the seat kept and the match begun without its player (Dec 30).
+ */
+const leaveAll = (): Promise<void> => {
+  leavings.forEach((fn) => fn());
+  return partingsSaid();
+};
 
 export async function signOut(everywhere = false): Promise<void> {
   // (A finished game's result still to be sent goes first: the next account's device would drop it as another's, and the game would
   // then be recorded as left.)
   await sendUnsentResult();
   // (Its parties too, while this device can still speak for it: one left connected took the signed-out page into its match. Dec 30.)
-  leaveAll();
+  await leaveAll();
   // (`everywhere`: Settings' "Sign out everywhere", Dec 3: every device signed in to this account is signed out, this one too.)
   const profile = await api<Profile>(everywhere ? "/api/auth/logout/everywhere" : "/api/auth/logout", { method: "POST" });
   // (Its parties are its own, squads.ts's keys: the next account on this device doesn't come back to them, or see who was in them. Nor to
@@ -1918,7 +1926,7 @@ export const ACCOUNT_DATA_URL = "/api/me/data";
  * storage, settings included) and the app starts afresh, as a new visitor. Throws the server's message on failure.
  */
 export async function deleteMyAccount(): Promise<void> {
-  leaveAll();
+  await leaveAll();
   await api("/api/me/delete", { method: "POST", body: JSON.stringify({ confirm: "delete" }) });
   // (`hunchess.` too, Dec 21: the maze's run and its record, the quests', events' and crates' notes and the rest were left behind.)
   forgetKept((k) => k.startsWith("brc.") || k.startsWith("hunchess-") || k.startsWith("hunchess."));

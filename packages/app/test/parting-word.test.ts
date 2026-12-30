@@ -237,6 +237,39 @@ describe("leaving with no connection", () => {
       expect(made.length, c.name).toBe(n);
     }
   });
+
+  it("signing out, or deleting the account, waits till a seat this page only remembers is given up: the session ends after the Leave, or after LEAVING.confirmWaitMs with no way through (Dec 30)", async () => {
+    const { beforeSignOut, deleteMyAccount, signOut } = await import("../src/account.ts");
+    for (const [name, go, path] of [["sign out", signOut, "/api/auth/logout"], ["delete", deleteMyAccount, "/api/me/delete"]] as const)
+      for (const c of (await cases()).filter((x) => x.last === "leave"))
+        for (const through of [true, false]) {
+          const what = `${name}, ${c.name}, ${through ? "said" : "no way through"}`;
+          made.length = 0;
+          const asked: string[] = [];
+          vi.stubGlobal("fetch", async (url: string) => {
+            asked.push(url);
+            return Response.json({ message: "No." }, { status: url === path ? 400 : 503 });
+          });
+          const m = c.make();
+          m.connect();
+          open(made[0]!, c.welcome);
+          cut(made[0]!);
+          const off = beforeSignOut(() => c.go(m));
+          const done = go().catch(() => undefined);
+          await vi.advanceTimersByTimeAsync(500);
+          expect(asked, what).not.toContain(path);
+          const ws = made.at(-1)!;
+          if (through) {
+            open(ws, c.welcome);
+            expect(ws.sent.map((x) => x.t), what).toEqual(["hello", "leave"]);
+            await vi.advanceTimersByTimeAsync(0);
+          } else await vi.advanceTimersByTimeAsync(LEAVING.confirmWaitMs - 500);
+          expect(asked, what).toContain(path);
+          await done;
+          off();
+          await vi.advanceTimersByTimeAsync(LEAVING.awayMs);
+        }
+  });
 });
 
 describe("a party's socket", () => {
@@ -381,16 +414,18 @@ describe("a 50 v 50 party on this device (Dec 30)", () => {
       vi.stubGlobal("location", { ...location, replace() {} });
       vi.stubGlobal("fetch", vi.fn(async (url: string) => {
         // (Said before the server is told: the account can still speak.)
-        if (/logout|delete/.test(String(url))) said.push(...[ws, towerWs].map((x) => x.sent.at(-1)!.t));
+        if (/logout|delete/.test(String(url))) said.push(...[ws, towerWs, made.at(-1)!].map((x) => x.sent.at(-1)!.t));
         return new Response(JSON.stringify({ user: { id: "guest" } }), { status: 200, headers: { "content-type": "application/json" } });
       }));
-      await out();
-      expect(said, name).toEqual(["leave", "leave"]);
-      expect([p.done, p.left, tower.left], name).toEqual([true, true, true]);
+      const done = out();
+      await vi.advanceTimersByTimeAsync(0);
       const squads = made.at(-1)!;
       expect(squads.url, name).toBe("wss://hunchess.test/api/squads/party/SQDAA/ws");
       open(squads, welcome);
       expect(squads.sent.map((x) => [x.t, x.token]), name).toEqual([["hello", "sq-tok"], ["leave", undefined]]);
+      await done;
+      expect(said, name).toEqual(["leave", "leave", "leave"]);
+      expect([p.done, p.left, tower.left], name).toEqual([true, true, true]);
       // The party's search finding a lobby meanwhile takes nobody there.
       word(towerWs, { t: "party", party: { ...party.party, state: "placed", placed: { lobby: "LBBYA", pass: "x", at: 9 } } });
       expect(placed, name).toEqual([]);
