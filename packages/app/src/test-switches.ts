@@ -1,5 +1,6 @@
 import { HOLIDAY_DUNGEON, PREVIEW_TOWN, RIDES } from "@chessroyale/core";
 import { account, type AccountState } from "./account.ts";
+import { seeingAsPlayer } from "./admin-tools.ts";
 
 /**
  * The test switches in the address: playtest shortcuts such as `?debug`, `?win=1`, `?rounds=2` or `?pool=` (the full
@@ -12,7 +13,8 @@ export function testSwitchesFor(dev: boolean, state: AccountState): boolean {
   return dev || !!state.config?.testSwitches || !!state.profile?.admin;
 }
 
-export const testSwitchesAllowed = () => testSwitchesFor(import.meta.env.DEV, account());
+/** (Never for an admin seeing the game as a player, on a test server too: admin-tools.ts.) */
+export const testSwitchesAllowed = () => !seeingAsPlayer() && testSwitchesFor(import.meta.env.DEV, account());
 
 /** The address's query when the test switches are allowed, else an empty one. Read every test switch through this. */
 export function testParams(): URLSearchParams {

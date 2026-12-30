@@ -1,5 +1,6 @@
 import { CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, TUTORIAL_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SHOP, SOLO_ABANDON, TRACKERS, boardOfItem, crateBoardOf, guestMayCall, pawnColorOf, shopItem, shopPrice, shopPrices, type ChampionCopy, type CrateOffer, type PriceId, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
 import { supportCode } from "./support-code.ts";
+import { playerView, setToolsShown, toolsShown } from "./admin-tools.ts";
 import { t, type Key } from "./i18n/index.ts";
 import { fromServer } from "./i18n/server-line.ts";
 import { devicePawnColor, searchPuzzlesHidden, setDevicePawnColor } from "./prefs.ts";
@@ -231,7 +232,21 @@ const set = (patch: Partial<AccountState>) => {
   listeners.forEach((l) => l());
 };
 
-export const account = () => state;
+/** The account as every screen reads it: an admin's seeing the game as a player is a player's (admin-tools.ts). Made once per answer. */
+let seen: { of: AccountState; as: AccountState } | null = null;
+export const account = (): AccountState => {
+  if (!state.profile?.admin || toolsShown()) return state;
+  if (seen?.of !== state) seen = { of: state, as: { ...state, profile: playerView(state.profile) } };
+  return seen.as;
+};
+/** The account is an admin's, whether its tools show or not: for the switch that brings them back (Settings), and nothing else. */
+export const adminAccount = (): boolean => !!state.profile?.admin;
+/** An admin's tools on or off on this device. The page loads again: the town's homes and most test switches are read once, as it loads. */
+export function showAdminTools(on: boolean): void {
+  setToolsShown(on);
+  set({});
+  location.reload();
+}
 export function onAccountChange(fn: () => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
@@ -990,18 +1005,18 @@ async function saveBoard(): Promise<void> {
  * locker), or null: your device's free colors. Your latest pick while it's saving (boardWanted).
  */
 export const boardOn = (): string | null => {
-  const s = state.profile?.shop;
+  const s = account().profile?.shop;
   const mine = boardWanted && (!boardWanted.by || boardWanted.by === state.profile?.user.id);
   const board = mine ? boardWanted!.item : s?.board;
   if (!s || !board) return null;
   if (s.owned.includes(board)) return board;
-  return crateBoardOf(state.profile?.locker?.items.find((i) => i.id === board)?.def) ? board : null;
+  return crateBoardOf(account().profile?.locker?.items.find((i) => i.id === board)?.def) ? board : null;
 };
 /** The colors the board on your boards gives every board (prefs.ts setAccountBoard: "walnut", "christmas"), or null: your device's free pick. */
 export const accountBoardColors = (): string | null => {
   const on = boardOn();
   if (!on) return null;
-  return boardOfItem(on)?.id ?? crateBoardOf(state.profile?.locker?.items.find((i) => i.id === on)?.def)?.id ?? null;
+  return boardOfItem(on)?.id ?? crateBoardOf(account().profile?.locker?.items.find((i) => i.id === on)?.def)?.id ?? null;
 };
 /**
  * The champion you wear in the God King's place (Dec 21; server champions.ts), or null: the God King. Your latest pick while it's saving
@@ -2110,9 +2125,12 @@ export function noteTutorials(tutorials: TutorialPartId[]): void {
   if (state.profile) set({ profile: { ...state.profile, tutorials } });
 }
 
+/** Without the Item Forger's, which the server deals an admin until the Forge is open to players, when they see the game as one. */
+const seenQuests = (a: QuestsAnswer): QuestsAnswer => (TRACKERS.enabled || !adminAccount() || toolsShown() ? a : { ...a, quests: a.quests.filter((q) => q.period !== "once") });
+
 /** Your quests (Nov 9, phase 3; the server deals the day's on the day's first read: server/quests.ts). */
 export async function fetchQuests(): Promise<QuestsAnswer> {
-  return having(await api<QuestsAnswer>("/api/quests"), "quests");
+  return seenQuests(having(await api<QuestsAnswer>("/api/quests"), "quests"));
 }
 
 /** Today's free reroll of a daily quest: your quests after it (a refusal throws its message). */

@@ -10,7 +10,8 @@ import { SignIn } from "../components/SignIn.tsx";
 import { AccountData } from "../components/AccountData.tsx";
 import { PurchasesSheet } from "./Coins.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
-import { askForEmailCode, askForPassword, limitedGuest, refreshProfile, saveEmailChoices, saveFlag, signOut, type Flag } from "../account.ts";
+import { adminAccount, askForEmailCode, askForPassword, limitedGuest, refreshProfile, saveEmailChoices, saveFlag, showAdminTools, signOut, type Flag } from "../account.ts";
+import { adminTools } from "../admin-tools.ts";
 import { countryName, flagFont } from "../components/CountryFlag.tsx";
 import { guestTap } from "../signup-prompt.ts";
 import { sayWhy } from "../said.ts";
@@ -761,32 +762,40 @@ function SettingsPage({ onBack, onHandbook, onAutoChess }: { onBack: () => void;
       {/* (The tutorials, at the bottom for good: Eric, Dec 23. Only an admin's testing comes after.) */}
       <TutorialsSection />
 
-      {profile?.admin && (
+      {/* (The switch stays when it hides everything else: it's the way back. Every admin tool asks admin-tools.ts. Dec 30.) */}
+      {adminAccount() && (
         <section class="fd-section">
           <h2 class="fd-label">TESTING</h2>
-          <p class="fd-note">For testers (admins). Players never see these: for them practice mode is off, and the eval bar is off for everyone.</p>
-          <Toggle title="Practice mode" checked={practiceOn()} onChange={setPracticeOn}>
-            Unlimited power-ups (the engine's top 3 moves, any time). You're marked <Glyph id="bulb" label="with a light bulb" /> on the leaderboard.
+          <Toggle title="See the game as a player" checked={!adminTools()} onChange={(on) => showAdminTools(!on)}>
+            Hides every admin tool, extra and test switch on this device, so the game looks and plays as it does for a player. The page loads again.
           </Toggle>
-          {/* (Off for everyone since Nov 1: shown, switched off and not tappable; the stored choice is ignored.) */}
-          <Toggle title="Eval bar" checked={false} disabled onChange={() => undefined}>
-            Off for now: the engine's winning chances in a bar beside the board, shown on no screen.
-          </Toggle>
-          <ChampionChoice />
-          <ChampionOpening />
-          <TowerFloorJump />
-          <TestLadder />
-          <SantaUnlock />
-          <SoundReport />
-          {/* (The sizes page, Dec 13: every screen at every key size, one admin tool among these. sizes/SizesPage.tsx.) */}
-          <a class="fd-row-link" href="/sizes" data-testid="sizes-link">
-            Screen sizes ›
-          </a>
-          {/* (Auto chess, the demo, shelved: Eric, Oct 19. Testers only; its screen is /autochess.) */}
-          {onAutoChess && (
-            <button type="button" class="fd-row-link" onClick={onAutoChess}>
-              Auto chess (shelved demo) ›
-            </button>
+          {adminTools() && (
+            <>
+              <p class="fd-note">For testers (admins). Players never see these: for them practice mode is off, and the eval bar is off for everyone.</p>
+              <Toggle title="Practice mode" checked={practiceOn()} onChange={setPracticeOn}>
+                Unlimited power-ups (the engine's top 3 moves, any time). You're marked <Glyph id="bulb" label="with a light bulb" /> on the leaderboard.
+              </Toggle>
+              {/* (Off for everyone since Nov 1: shown, switched off and not tappable; the stored choice is ignored.) */}
+              <Toggle title="Eval bar" checked={false} disabled onChange={() => undefined}>
+                Off for now: the engine's winning chances in a bar beside the board, shown on no screen.
+              </Toggle>
+              <ChampionChoice />
+              <ChampionOpening />
+              <TowerFloorJump />
+              <TestLadder />
+              <SantaUnlock />
+              <SoundReport />
+              {/* (The sizes page, Dec 13: every screen at every key size, one admin tool among these. sizes/SizesPage.tsx.) */}
+              <a class="fd-row-link" href="/sizes" data-testid="sizes-link">
+                Screen sizes ›
+              </a>
+              {/* (Auto chess, the demo, shelved: Eric, Oct 19. Testers only; its screen is /autochess.) */}
+              {onAutoChess && (
+                <button type="button" class="fd-row-link" onClick={onAutoChess}>
+                  Auto chess (shelved demo) ›
+                </button>
+              )}
+            </>
           )}
         </section>
       )}

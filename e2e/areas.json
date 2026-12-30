@@ -39,6 +39,7 @@
       "packages/app/src/prefs.ts",
       "packages/app/src/components/Glyph.tsx",
       "packages/app/src/glyph-art.ts",
+      "packages/app/src/admin-tools.ts",
       "packages/app/src/test-switches.ts",
       "packages/app/src/screens/Hud.tsx",
       "packages/app/src/components/EvalBar.tsx",
@@ -142,6 +143,7 @@
     "packages/app/src/components/Glyph.tsx",
     "packages/app/src/glyph-art.ts",
     "packages/app/src/hooks.ts",
+    "packages/app/src/admin-tools.ts",
     "packages/app/src/test-switches.ts",
     "packages/app/src/screens/Play.tsx",
     "packages/app/src/screens/Hud.tsx",
@@ -1005,6 +1007,7 @@
       ],
       "specs": [
         "e2e/board-colors.spec.ts",
+        "e2e/admin-tools.spec.ts",
         "e2e/eval-bar.spec.ts",
         "e2e/handbook.spec.ts",
         "e2e/home-layout.spec.ts",
