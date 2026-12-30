@@ -53,3 +53,25 @@ board: 25 / 27 at 360x640, up to 87 / 89 at 768x1024, and 41 / 43 for Squads at 
 3. The move clock's green bar (6 px, `styles.css:3266`) uses up that gap in some modes. Other modes have no bar.
 4. Rows take the width of the column. The board is often narrower: by 2 px on phones, because it's drawn in steps of 8, and by 11 to
    73 px where the page's height limits it.
+
+## What the captured line costs on the smallest phone (360x640)
+
+The line moves everything under the board down 21 px. The 50 v 50, raid, party of four and Relay were counted in the running game with
+21 px added there. The boss fight alone was counted on its saved page. Only whole rows count.
+
+| Screen | List | Rows today | Rows with the line |
+|---|---|---|---|
+| 50 v 50 | votes | 4 | 4 |
+| | scoreboard | 2 | 1 (the second is cut by 2.4 px) |
+| Boss fight, alone | moves | 5 | 4 |
+| Raid (50 players) | players | 3 | 2 |
+| | moves | 4 | 3 |
+| Raid with a party of four | players | 3 of 4 | 2 of 4 |
+| | moves | 4 | 3 (by size: its list is the raid's, and had no moves yet) |
+| Squads Relay | turn order | 6 of 8 | 5 of 8 |
+
+## Boss fights on a computer: the arrows
+
+With 40 px arrows and room for all 15 pieces on both sides, an arrow at each end leaves the status box 308 px (raid 252). Both arrows
+at the left leave it 312 px (raid 256). The pictures keep an arrow at each end: the box stays centered under the board and the arrows
+stay where they are today. `edges-boss-arrows-computer.png` shows both.
