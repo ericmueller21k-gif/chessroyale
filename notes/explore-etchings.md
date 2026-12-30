@@ -106,7 +106,7 @@ S is a few hours, M is about a day.
 
 ## Stills
 
-Six pictures, kept out of git as the repo's rules ask. They are attached in the helper's session and meant for the branch `stills/etchings-look`.
+Six pictures in `stills/etchings-look/` on the branch `claude/explore-etchings`, which never merges.
 
 - Today: `today-1-walrus-phone.jpg` (#1 to #8), `today-2-where-it-shows-phone.jpg` (#9 to #20), `today-3-computer.jpg`.
 - Mock-ups, today beside new, phone and computer: `mock-1-window.jpg`, `mock-2-forging.jpg`, `mock-3-first-etching.jpg`. They are edits over the
