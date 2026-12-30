@@ -31,6 +31,7 @@ export const SCENES: readonly Scene[] = [
   { id: "champions", name: "Shop: the Champions tab", path: "/shop", step: { page: "shop", tab: "champions" } },
   { id: "boss-pick", name: "Boss Battle: pick a boss", path: "/boss" },
   { id: "profile", name: "Your profile", path: "/profile" },
+  { id: "public-profile", name: "Your public profile, as others see it", path: "/profile", step: { page: "profile", target: { you: true, public: true, name: "" } } },
   { id: "handbook", name: "Handbook", path: "/handbook" },
   { id: "soundtrack", name: "Soundtrack", path: "/soundtrack" },
   { id: "duel-search", name: "1 v 1: searching, a puzzle on its first move", view: "duelSearch" },

@@ -44,7 +44,9 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   over `components/Sheet.tsx`): every rank from core's `rankSteps()`, highest first, with its emblem and starting RP, Placement last, the
   tapped player's row marked. Since Dec 13 ([2026-12-13-ranks-fold.md](../decisions/2026-12-13-ranks-fold.md)) folded by tier: the top two
   are rows of their own, every other tier one row (a tap unfolds its divisions I to V; the marked rank's tier and your own start
-  unfolded), the pop-up one height (`.rk-sheet`), only the list scrolling. Tests: `ranked-1v1.spec.ts` "ranks in the game", core `ranked.test.ts`.
+  unfolded), the pop-up one height (`.rk-sheet`), only the list scrolling. Since Dec 30 your own rank opens it too, on home and on your two profile
+  pages (`RankTap`, which the strips' button is as well); home's is the shown mode's, with 50 v 50's or Squads' name in its title and that
+  mode's placements (`e2e/home-card.spec.ts`). Tests: `ranked-1v1.spec.ts` "ranks in the game", core `ranked.test.ts`.
 - **Country flags** (Dec 6; [2026-12-06-country-flags.md](../decisions/2026-12-06-country-flags.md)): each strip shows the player's flag
   (`components/CountryFlag.tsx`, the emoji at 12 px) 2 px after the name, whole, the name cut before it; only in the game's strips (never
   the stage). It comes from the account as the player joins (`DuelPlayerView.flag?`; [accounts.md](accounts.md), "The 1 v 1 flag"), and

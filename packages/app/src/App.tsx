@@ -37,6 +37,7 @@ import { closeOnTop, OnTop, queueBack } from "./back-steps.ts";
 import { goToRoom } from "./town/spot.ts";
 import { closeSignUp, goSignUp, guestTap, openSignUp, setSignUpRoute } from "./signup-prompt.ts";
 import { useTrialOver } from "./trial.ts";
+import { turnProfile } from "./front-steps.ts";
 import { PickName } from "./screens/PickName.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { noteGameFinished } from "./first-games.ts";
@@ -3747,7 +3748,8 @@ export function App() {
   const townLayerNode = (l: NonNullable<typeof townLayer>) => {
     const label = t(({ friends: "home.playWithFriends", quests: "menu.quests", shop: "menu.shop", profile: "menu.profile", ladder: "menu.ladder" } as const)[l.page]);
     const page = profileOpen ? (
-      <PlayerProfileScreen target={profileOpen} onBack={profileBack} />
+      // (Your public page over your own, the layer's: "View private profile" is that one again.)
+      <PlayerProfileScreen target={profileOpen} onBack={profileBack} onTurn={(to) => (l.page === "profile" && !to.public ? profileBack() : openProfile(to))} />
     ) : l.page === "shop" ? (
       <ShopScreen initial={l.tab === "shop" ? undefined : l.tab} onTab={(tab) => setTownLayer((now) => (now?.page === "shop" ? { ...now, tab } : now))} onBack={closeTownLayer} onHandbook={townNav.handbook} />
     ) : l.page === "profile" ? (
@@ -4595,6 +4597,7 @@ function ProfilePage({
     <PlayerProfileScreen
       target={target}
       onBack={() => pageBack(profileBack)}
+      onTurn={turnProfile}
       onLocker={onLocker}
       onSettings={onSettings}
       onShop={onShop}

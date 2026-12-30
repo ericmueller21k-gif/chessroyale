@@ -6,7 +6,7 @@ import { WelcomeNotice } from "../components/WelcomeNotice.tsx";
 import { ItemForgerDone } from "../scoresheets/ItemForger.tsx";
 import { CutRewardCard } from "../components/RewardBox.tsx";
 import { useCutReward } from "../cut-reward.ts";
-import { CROWD_PARTY_MAX, BOSS_TIERS, type SoloBot, FRONT_DOOR, adminPlayable, bossDef, bossIdFromLink, bossThreat, canPick, dungeonOnly, menuBosses, unlockBosses, CROWD_SETTINGS, DEFAULT_SETTINGS as S, MATCHMAKING, MATCHMAKING_TYPES, PRIOR_RATING, RAID_SETTINGS, SQUADS, TUTORIAL, type BossDifficultyId, type MatchmakingType, type ModeChoiceId, type Pausable, type RankMode } from "@chessroyale/core";
+import { CROWD_PARTY_MAX, BOSS_TIERS, type SoloBot, FRONT_DOOR, adminPlayable, bossDef, bossIdFromLink, bossThreat, canPick, dungeonOnly, menuBosses, unlockBosses, CROWD_SETTINGS, DEFAULT_SETTINGS as S, MATCHMAKING, MATCHMAKING_TYPES, PRIOR_RATING, RAID_SETTINGS, SQUADS, TUTORIAL, type BossDifficultyId, type MatchmakingType, type ModeChoiceId, type Pausable, type RankMode, rankView } from "@chessroyale/core";
 import { useAccount } from "./Profile.tsx";
 import { ForgeCrateOpening, warmLocker } from "./Crates.tsx";
 import { bossAloneElo, chosenDifficulty, rememberDifficulty } from "../boss-difficulty.ts";
@@ -54,6 +54,7 @@ export const guestBossLocked = (id: string): boolean => !!id && limitedGuest() &
 import { isPaused, useServerStatus } from "../status.ts";
 import { ChatNotice, PointsBackNotice } from "../components/ChatNotice.tsx";
 import { ChargebackNotice } from "./Coins.tsx";
+import { RankTap } from "../components/DuelRankPill.tsx";
 import { homeModeRankLine, leavesLine, modeLeavesLine, ranked1v1Rank, rankedLockedUntil, yourLeaves, yourModeLeaves, yourModeRank, modeRankName } from "../ranked.ts";
 import { RankBarRow } from "../components/RankBar.tsx";
 import { SwordsIcon } from "../town/CardIcons.tsx";
@@ -956,8 +957,8 @@ export function HomeScreen({
     if (firstView.current) firstView.current = false;
     else scrollTo(0, 0);
   }, [view]);
-  // Your icon opens the icon picker (your profile's Edit sheet, straight to the icon). Your name and rank line open your
-  // public profile, the page others see (Eric, Nov 7). A guest with no profile loaded yet gets your own page instead.
+  // Your icon opens the icon picker (your profile's Edit sheet, straight to the icon). Your name opens your
+  // public profile, the page others see (Eric, Nov 7); your rank, the ranks (Dec 30). A guest with no profile loaded yet gets your own page instead.
   const onIcon = () => openProfile({ you: true, name, section: "icon" });
   const onName = () => (profile ? openProfile({ uid: profile.user.id, name, you: true, public: true }) : openProfile({ you: true, name }));
   // The daily quests (Nov 9, phase 3; quests.ts, the server's server/quests.ts): the Quests entry for everyone (greyed, "Sign in for
@@ -1039,16 +1040,19 @@ export function HomeScreen({
   const streak = yourStreak(profile?.streak);
   // (A long name in smaller text, never cut: on the small card beside the queue it was "Gwendolyn Moo…", Dec 24.)
   const heroCard = useRef<HTMLElement>(null);
+  // (The mode whose rank your card shows; null: 1 v 1's.)
+  const rankMode = (mode === "crowd" || mode === "squads") && yourModeRank(mode) ? mode : null;
+  const rankLine = homeModeRankLine(rankMode);
   useFitLines(heroCard, `${name} ${queueing} ${side}`);
   const hero = (
     <section class="fd-hero" ref={heroCard} aria-label={t("common.you")}>
       {/* (A phone sizes your pawn to the room the card has. Home shows your tag above the pawn's head, centered (styles.css, `order`); the
           pawn comes first here, as the queue's small card has it beside the pawn.) */}
       <div class="fd-hero-in">
-      {/* (Your pawn opens your inventory (Eric, Nov 6); your icon opens the icon picker and your name, rank and public profile: Eric, Nov 7.) */}
+      {/* (Your pawn opens your inventory (Eric, Nov 6); your icon opens the icon picker, your name your public profile (Nov 7) and your rank the ranks (Dec 30).) */}
       <DressedPawn look={look} size="hero" shadow ride own onTap={onInventory} tapLabel={t("home.openInventory")} />
       {/* (Your icon to the left of your name and rating, as beside your name in chat; its height is the two lines'.) Only the
-          icon and the name and rank line are taps; the rest of the card does nothing. */}
+          icon, the name, the rank and View profile are taps; the rest of the card does nothing. */}
       <div class="fd-hero-id">
         <span class="fd-hero-icon">
           <button type="button" class="fd-hero-iconbtn" aria-label={t("home.editIcon")} onClick={onIcon}>
@@ -1061,15 +1065,18 @@ export function HomeScreen({
         <div class="fd-hero-text">
           <button type="button" class="fd-hero-namebtn" aria-label={t("home.viewYourProfile")} onClick={onName}>
             <span class={name.length > 10 ? "fd-hero-name long" : "fd-hero-name"} data-fit={queueing || undefined}>{name}</span>
+          </button>
+          {/* (A tap opens the ranks, yours marked: Eric, Dec 30.) */}
+          <RankTap rank={rankLine && rankLine !== "unranked" ? rankLine : rankView(null)} mode={rankMode} shown={rankLine === "unranked" ? t("home.unranked") : undefined} class="fd-hero-rankbtn">
             <span class="fd-hero-sub">
               {/* (The picked mode's rank, R2, Dec 5: 50 v 50's or Squads' own with its name first; 1 v 1's otherwise, as ever.) */}
-              {(mode === "crowd" || mode === "squads") && yourModeRank(mode) && <span class="fd-rank-mode">
-                  {modeRankName(mode)}
+              {rankMode && <span class="fd-rank-mode">
+                  {modeRankName(rankMode)}
                   <span class="fd-rank-sep"> · </span>
                 </span>}
-              <RankLine line={homeModeRankLine(mode === "crowd" || mode === "squads" ? mode : null)} />
+              <RankLine line={rankLine} />
             </span>
-          </button>
+          </RankTap>
           {/* (Under your rank, lined up with it: Eric, Dec 24. A light sweep crosses its words.) */}
           <button type="button" class="fd-hero-profile" data-tour="profile" onClick={onProfile}>
             <span class="fd-hero-profile-text"><Fit k="home.viewProfile" /></span>

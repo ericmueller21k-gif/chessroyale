@@ -8,7 +8,7 @@ import { guestTap } from "../signup-prompt.ts";
 import { BackStep } from "../back-steps.ts";
 import { useEscape, useRedrawOn } from "../hooks.ts";
 import { BackButton, DressedPawn, FdButton, GearIcon, RatingPill } from "../components/FrontDoor.tsx";
-import { DuelRankPill } from "../components/DuelRankPill.tsx";
+import { DuelRankPill, RankTap } from "../components/DuelRankPill.tsx";
 import { RankEmblem } from "../components/RankEmblem.tsx";
 import { yourRankShown } from "../ranked.ts";
 import { IconEditor, UserIcon } from "../components/PixelIcon.tsx";
@@ -86,7 +86,7 @@ function Ranked1v1({ p, own }: { p: PublicProfile; own: boolean }) {
       <div class="fd-panel dv-profile-row">
         <RankEmblem rank={rank} scale={2} class="dv-profile-emblem" />
         <span class="dv-profile-words">
-          <DuelRankPill rank={rank} class="dv-rank-big" />
+          {own ? <RankTap rank={rank} class="fp-rank-tap"><DuelRankPill rank={rank} class="dv-rank-big" /></RankTap> : <DuelRankPill rank={rank} class="dv-rank-big" />}
           <span class="dv-record">
             {t("profile.record", { wins: r.wins, losses: r.losses, draws: r.draws })}
           </span>
@@ -102,7 +102,8 @@ function HeaderRank({ p, own }: { p: PublicProfile; own: boolean }) {
   const real = r?.rank ?? rankView(null);
   const rank = own ? yourRankShown(real) : real;
   if (!r || (r.games === 0 && rank === real)) return null;
-  return <DuelRankPill rank={rank} class="fd-card-rank" />;
+  const pill = <DuelRankPill rank={rank} class="fd-card-rank" />;
+  return own ? <RankTap rank={rank} class="fp-rank-tap">{pill}</RankTap> : pill;
 }
 
 function Stats({ p, own }: { p: PublicProfile; own: boolean }) {
@@ -276,9 +277,12 @@ function PlayerProfilePage({
   onSettings,
   onShop,
   onFriends,
+  onTurn = openProfile,
   match,
 }: {
   target: ProfileTarget;
+  /** From your own page to your public one, or back (a page's: front-steps.ts `turnProfile`, a step back when it's the one just before). */
+  onTurn?: (to: ProfileTarget) => void;
   /** Opened during an online match: its lobby's code (a report made on the public profile is about this match). */
   match?: string;
   onBack: () => void;
@@ -300,10 +304,11 @@ function PlayerProfilePage({
         // (Back is a real back step for everyone's page, yours included: from "View public profile" it lands on your profile, from your
         // name on home it lands on home. Opening your profile here instead looped: Dec 6.)
         onBack={onBack}
+        onPrivate={() => onTurn({ you: true, name: target.name })}
       />
     );
   }
-  return <OwnProfileScreen target={target} onBack={onBack} onLocker={onLocker} onSettings={onSettings} onShop={onShop} onFriends={onFriends} />;
+  return <OwnProfileScreen target={target} onBack={onBack} onTurn={onTurn} onLocker={onLocker} onSettings={onSettings} onShop={onShop} onFriends={onFriends} />;
 }
 
 function OwnProfileScreen({
@@ -313,9 +318,11 @@ function OwnProfileScreen({
   onSettings,
   onShop,
   onFriends,
+  onTurn,
 }: {
   target: ProfileTarget;
   onBack: () => void;
+  onTurn: (to: ProfileTarget) => void;
   onLocker?: () => void;
   onSettings?: () => void;
   onShop?: () => void;
@@ -362,7 +369,7 @@ function OwnProfileScreen({
   // (Your own page for others: the one line at the top that's new, Oct 28. It's the public profile, as it shows you to others.)
   const viewPublic =
     own && uid ? (
-      <button type="button" class="fd-row-link fd-view-public" onClick={() => openProfile({ uid, name: me?.user.name ?? target.name, you: true, public: true })}>
+      <button type="button" class="fd-row-link fd-view-public" onClick={() => onTurn({ uid, name: me?.user.name ?? target.name, you: true, public: true })}>
         {t("profile.viewPublic")}
       </button>
     ) : null;
