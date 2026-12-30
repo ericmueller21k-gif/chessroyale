@@ -115,12 +115,12 @@
   font-weight: 700;
   opacity: 1;
 }
-/* (The etchings you hold: each with its sword, its name and Use; two in view, the rest scroll, so the card always fits a small phone.) */
+/* (The etchings you hold: each with its sword, its name and Use; two in view and the top of a third, the rest scroll, so the card always fits a small phone.) */
 .fg-mine {
   display: grid;
   gap: 4px;
   width: 100%;
-  max-height: 92px;
+  max-height: 112px;
   margin: 0;
   padding: 0;
   overflow-y: auto;
@@ -208,6 +208,9 @@
   width: 100%;
   min-height: 0;
   overflow: auto;
+  /* (Many items: a finger or a wheel scrolls them, and only them. CrateOpenStage.tsx OpenLayer.) */
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 .fg-actions {
   display: grid;

@@ -120,7 +120,7 @@
   "scoresheets.forge.platinum": "Gravure Platine",
   "scoresheets.forge.transcendent": "Gravure Transcendante",
   "scoresheets.odds": "Chances",
-  "scoresheets.oddsLike": "{n} {n|type|types} : {etching}",
+  "scoresheets.oddsLike": "{n} {n|type|types}, comme {etching}",
   "scoresheets.needsAccount": "Créez un compte gratuit pour graver un objet.",
   "scoresheets.off": "Le forgeron n'est pas encore ouvert.",
   "scoresheets.noForgeable": "Il faut un objet Légendaire ou Mythique, une monture sans boss ou un objet du tirage Transcendant pour graver.",
@@ -162,7 +162,7 @@
   "scoresheets.of": "Gravures de {name}",
   "scoresheets.item": "Objet",
   "scoresheets.xpMark": "XP",
-  "scoresheets.oddsGrand": "Compte 3 choses : {etching}",
+  "scoresheets.oddsGrand": "Compte 3 choses, comme {etching}",
   "scoresheets.what": "Je grave un compteur sur votre objet. Il compte une chose que vous faites en partie.",
   "scoresheets.online": "Compte les parties en ligne si vous le portez.",
   "scoresheets.noTrade": "Ensuite, aucun échange pendant {n} {n|jour|jours}.",
@@ -179,5 +179,6 @@
   "scoresheets.etchIt": "Graver",
   "scoresheets.firstStep": "Prenez un objet dans la caisse.",
   "scoresheets.openIt": "Ouvrir la caisse",
-  "scoresheets.canEtch": "{n} de vos objets {n|peut être gravé|peuvent être gravés}."
+  "scoresheets.canEtch": "{n} de vos objets {n|peut être gravé|peuvent être gravés}.",
+  "scoresheets.lost": "Serveur injoignable. Touchez « Graver un objet » pour réessayer."
 }

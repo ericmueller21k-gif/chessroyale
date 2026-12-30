@@ -120,7 +120,7 @@
   "scoresheets.forge.platinum": "Grabado de Platino",
   "scoresheets.forge.transcendent": "Grabado Trascendente",
   "scoresheets.odds": "Probabilidades",
-  "scoresheets.oddsLike": "{n} {n|tipo|tipos}: {etching}",
+  "scoresheets.oddsLike": "{n} {n|tipo|tipos}, como {etching}",
   "scoresheets.needsAccount": "Crea una cuenta gratis para grabar un objeto.",
   "scoresheets.off": "La herrería aún no está abierta.",
   "scoresheets.noForgeable": "Para grabar necesitas un objeto legendario, mítico, de jinete o del giro Trascendente.",
@@ -162,7 +162,7 @@
   "scoresheets.of": "Grabados de {name}",
   "scoresheets.item": "Objeto",
   "scoresheets.xpMark": "XP",
-  "scoresheets.oddsGrand": "Cuenta 3 cosas: {etching}",
+  "scoresheets.oddsGrand": "Cuenta 3 cosas, como {etching}",
   "scoresheets.what": "Te grabo un contador en un objeto. Cuenta una cosa que haces en tus partidas.",
   "scoresheets.online": "Cuenta partidas en línea si lo llevas.",
   "scoresheets.noTrade": "No podrás intercambiarlo en {n} {n|día|días}.",
@@ -179,5 +179,6 @@
   "scoresheets.etchIt": "Grabar",
   "scoresheets.firstStep": "Saca un objeto de la caja.",
   "scoresheets.openIt": "Abrir la caja",
-  "scoresheets.canEtch": "{n} de tus objetos se {n|puede|pueden} grabar."
+  "scoresheets.canEtch": "{n} de tus objetos se {n|puede|pueden} grabar.",
+  "scoresheets.lost": "No pudimos conectar con el servidor. Toca «Grabar un objeto» para volver a intentarlo."
 }

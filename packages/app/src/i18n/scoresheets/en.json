@@ -124,7 +124,7 @@
   "scoresheets.needsAccount": "Make a free account to etch an item.",
   "scoresheets.off": "The blacksmith isn't open yet.",
   "scoresheets.noForgeable": "You need a Legendary, Mythic, rider or top-spin item to etch.",
-  "scoresheets.needCoins": "You need {coins} more {n|coins|coins}.",
+  "scoresheets.needCoins": "You need {coins} more {n|coin|coins}.",
   "scoresheets.failed": "That didn't go through. Try again.",
   "scoresheets.which": "For Legendary and Mythic items, riders and top-spin items.",
   "scoresheets.yourForges": "Your etchings",
@@ -179,5 +179,6 @@
   "scoresheets.etchIt": "Etch it",
   "scoresheets.firstStep": "Open the crate for an item you can etch.",
   "scoresheets.openIt": "Open the crate",
-  "scoresheets.canEtch": "{n} of your {n|items|items} can be etched."
+  "scoresheets.canEtch": "{n} of your {n|items|items} can be etched.",
+  "scoresheets.lost": "We couldn't reach the server. Tap Etch an item to try again."
 }

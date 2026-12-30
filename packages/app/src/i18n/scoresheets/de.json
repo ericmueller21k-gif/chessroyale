@@ -179,5 +179,6 @@
   "scoresheets.etchIt": "Gravieren",
   "scoresheets.firstStep": "Hol dir ein Item aus der Kiste.",
   "scoresheets.openIt": "Kiste öffnen",
-  "scoresheets.canEtch": "{n} deiner Items {n|ist|sind} gravierbar."
+  "scoresheets.canEtch": "{n} deiner Items {n|ist|sind} gravierbar.",
+  "scoresheets.lost": "Der Server war nicht erreichbar. Tippe auf „Item gravieren“, um es nochmal zu versuchen."
 }

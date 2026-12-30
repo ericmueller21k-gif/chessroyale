@@ -418,7 +418,7 @@ const ACTION_RETRY_MS = 800;
  * Whether an action's answer never came (none, the site's gate, the server's own error, one cut off on the way): it may have gone through.
  * Only our server's refusal, a 4xx, says nothing did.
  */
-const answerLost = (e: unknown): boolean => {
+export const answerLost = (e: unknown): boolean => {
   const { status } = e as { status?: number };
   return status === undefined || status < 400 || status >= 500;
 };

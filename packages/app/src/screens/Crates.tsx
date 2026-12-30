@@ -94,7 +94,7 @@ import { showChest, useChestShown } from "../tutorial/ChestButton.tsx";
 import { WelcomeChestArt } from "../welcome-chest/ChestArt.tsx";
 import { chestWaits } from "../welcome-chest/unseen.ts";
 import { sayWhy } from "../said.ts";
-import { account, accountBoardColors, boardOn, deleteLockerItems, equipLockerItem, equipShopItem, grantSnowman, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, priceNow, putOnBoard, setPawnColor, type EtchingView, type ForgeCrateOpened, type Locker, type OpenForce, type Opened, type OpenedCrate, type OpenedEtching } from "../account.ts";
+import { account, accountBoardColors, answerLost, boardOn, deleteLockerItems, equipLockerItem, equipShopItem, grantSnowman, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, priceNow, putOnBoard, setPawnColor, type EtchingView, type ForgeCrateOpened, type Locker, type OpenForce, type Opened, type OpenedCrate, type OpenedEtching } from "../account.ts";
 import { adminTools } from "../admin-tools.ts";
 import { BOARD_COLORS, boardColorsShown, onPrefsChange, setAccountBoard, setBoardColors, type BoardColors } from "../prefs.ts";
 import { SnowmanWon } from "../dungeon/holiday/SnowmanWon.tsx";
@@ -271,7 +271,7 @@ function CrateName({ name }: { name: string }) {
 }
 
 /** Your crates and keys, and each crate's page: what's inside and the odds, and the button to open one. */
-export function CratesPanel({ at }: { /** Opened at this crate's page (the reward card's "Open it now"), its Back the screen you came from. */ at?: string }) {
+export function CratesPanel({ at, toSmith }: { /** The Forge Crate's "To the blacksmith" (Dec 30): the shop page's, where Chess Town can open. */ toSmith?: () => void; /** Opened at this crate's page (the reward card's "Open it now"), its Back the screen you came from. */ at?: string }) {
   const { profile } = useAccount();
   const locker = profile?.locker;
   // A crate you left during its spin opens straight to its reveal (unless that item's gone, e.g. deleted, or newer than this page).
@@ -388,7 +388,7 @@ export function CratesPanel({ at }: { /** Opened at this crate's page (the rewar
         {moreBoss.map(bossRow)}
       </section>
       {boostOpen && <BoostCrateDialog held={boostCrates} minutes={locker?.boostMinutes ?? 0} onClose={() => setBoostOpen(false)} />}
-      {forgeOpen && <ForgeCrateOpening onClose={() => setForgeOpen(false)} />}
+      {forgeOpen && <ForgeCrateOpening onClose={() => setForgeOpen(false)} toSmith={toSmith} />}
       {/* (Admins only, at the very bottom: the page above it is what every player sees. Eric, Nov 25.) */}
       {adminTools() && <AdminGrants />}
     </div>
@@ -1270,15 +1270,19 @@ function WelcomeChestRow({ onOpen }: { onOpen: () => void }) {
 /**
  * Opening the Forge Crate (Eric, Dec 16 night: "I don't think it needs like a shuffle thing for it"): the server's one item straight on the
  * crate opening's layer as its reveal card, with "Not tradeable" and where it's from. Wear, or Done; no Open another (there's only one).
- * A refusal says the server's line with OK.
+ * A refusal says the server's line with OK; an answer that never came has Try again too, which shows the same item (the server keeps it).
  */
-export function ForgeCrateOpening({ onClose, toSmith, scene }: { onClose: () => void; /** Its third button (Dec 30): on to the blacksmith with the item. */ toSmith?: () => void; /** A scene's (scenes.ts `forge-crate-reveal`): its copy, with no server. */ scene?: ForgeCrateOpened }) {
+export function ForgeCrateOpening({ onClose, toSmith, onShown, scene }: { onClose: () => void; /** Its third button (Dec 30): on to the blacksmith with the item. */ toSmith?: () => void; /** Its item is on screen (home: its "Quest complete!" is done with). */ onShown?: () => void; /** A scene's (scenes.ts `forge-crate-reveal`): its copy, with no server. */ scene?: ForgeCrateOpened }) {
   const [got, setGot] = useState<ForgeCrateOpened | null>(scene ?? null);
   const [error, setError] = useState<string | null>(null);
+  const [lost, setLost] = useState(false);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     if (scene) return;
     openTap();
     let live = true;
+    setError(null);
+    setLost(false);
     // (`?etch` asks for its etching roll where the server's test switches are on, as a crate's opening does.)
     void openForgeCrate(crateSwitchesHere() && testParams().has("etch"))
       .then((r) => {
@@ -1286,16 +1290,19 @@ export function ForgeCrateOpening({ onClose, toSmith, scene }: { onClose: () => 
         // (Newer than this page: kept, so the crates open it again once the page is loaded again; the server answers the same copy.)
         if (!known) setUnseen({ crate: FORGE_CRATE_ID, ...r });
         else if (getUnseen()?.crate === FORGE_CRATE_ID) setUnseen(null);
-        if (live) known ? setGot(r) : setError(t("crates.reload"));
+        if (!live) return;
+        if (!known) return setError(t("crates.reload"));
+        setGot(r);
+        onShown?.();
       })
-      .catch((e: unknown) => live && setError(wordsOf(e, "crates.cantOpenIt")));
+      .catch((e: unknown) => live && (setError(wordsOf(e, "crates.cantOpenIt")), setLost(answerLost(e))));
     return () => {
       live = false;
     };
-  }, []);
+  }, [tries]);
   // (As a crate opening's still reveal: its head (the name, "Opening…" or the server's line), then the card on the stage's room.)
   return (
-    <OpenLayer label={FORGE_CRATE_NAME}>
+    <OpenLayer label={FORGE_CRATE_NAME} back={() => (got || error) && onClose()}>
       <div class="cox-head">
         <h2 class="ff-title">{FORGE_CRATE_NAME}</h2>
         <p class={`cox-status${error ? " error" : ""}`} aria-live="polite">
@@ -1310,9 +1317,16 @@ export function ForgeCrateOpening({ onClose, toSmith, scene }: { onClose: () => 
               {error === t("crates.reload") ? (
                 <ReloadGo cls="small" />
               ) : (
-                <button type="button" class="ff-button small" onClick={onClose}>
-                  {t("crates.okGo")}
-                </button>
+                <>
+                  {lost && (
+                    <button type="button" class="ff-button small" onClick={() => setTries((n) => n + 1)}>
+                      ▶ {t("common.tryAgainButton")}
+                    </button>
+                  )}
+                  <button type="button" class="ff-button small" onClick={onClose}>
+                    {t("crates.okGo")}
+                  </button>
+                </>
               )}
             </div>
           )}
@@ -1717,7 +1731,7 @@ export function CrateOpening({
   const details = props && <RevealDetails {...props} />;
   const one = strips?.one ?? decoys;
   return (
-    <OpenLayer label={crate.name}>
+    <OpenLayer label={crate.name} back={() => (error ? onClose() : (shown || still || at !== null) && !quiet && onDone())}>
       <div class="cox-head">
         <h2 class="ff-title">
           {/* (At the end, the crate of the item shown.) */}

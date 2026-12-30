@@ -151,7 +151,7 @@ export function ForgeWindow({ scene }: { /** A scene's made-up window (scenes.ts
     try {
       setFlow({ forge: await buyForge(), fresh: true });
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : t("scoresheets.failed"));
+      setMsg((e as { lost?: boolean }).lost ? t("scoresheets.lost") : e instanceof Error ? e.message : t("scoresheets.failed"));
     } finally {
       setBusy(false);
     }
@@ -166,7 +166,8 @@ export function ForgeWindow({ scene }: { /** A scene's made-up window (scenes.ts
         <EtchRow e={SAMPLE} />
       </div>
       <ul class="fg-card-terms">
-        <li>{t("scoresheets.canEtch", { n: scene ? scene.items : forgeCopies().filter((c) => !c.block).length })}</li>
+        {/* (Not open to you yet, the server doesn't say which of yours can be: the kinds, in place of a count.) */}
+        <li>{scene || forgeOpen() ? t("scoresheets.canEtch", { n: scene ? scene.items : forgeCopies().filter((c) => !c.block).length }) : t("scoresheets.which")}</li>
         <li>{t("scoresheets.online")}</li>
         <li>{t("scoresheets.noTrade", { n: TRACKERS.forgedTradeDays })}</li>
       </ul>
@@ -407,22 +408,28 @@ export function ForgeFlow({ forge, fresh, onClose, still }: { forge: ForgeView; 
   // (The tier's sting on his last strike, then the reveal. Never for a scene.)
   useEffect(() => {
     if (step !== "forging" || still) return;
-    if (reduced()) return setStep("reveal");
+    // (Less motion: the etching at once, its sting with it.)
+    if (reduced()) return playCrateCues([{ at: 0, sound: STING[tier] }], 0), setStep("reveal");
     const stop = playCrateCues([{ at: LAST_STRIKE, sound: STING[tier] }], 0);
     const done = setTimeout(() => setStep("reveal"), FORGE_MS);
     return () => (clearTimeout(done), stop());
   }, [step]);
-  // (Escape: Later, or Back from the replace step; never during the hammering: the item is etched already. The Forge Crate's opening over it takes its own keys.)
+  // (Escape and the back gesture: Later, or Back from the replace step; never while an etch is under way or he hammers: the item is, or may
+  // be, etched already. The Forge Crate's opening over it takes its own.)
+  const back = () => {
+    if (busy || step === "forging") return;
+    if (step === "replace") setStep("pick"), setMsg("");
+    else onClose();
+  };
   useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || crate) return;
       e.stopImmediatePropagation();
-      if (step === "replace") setStep("pick");
-      else if (step !== "forging") onClose();
+      back();
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
-  }, [step, crate]);
+  }, [step, crate, busy]);
 
   const forgeNow = async () => {
     if (!c || busy || (plan?.kind === "pick" && !pick)) return;
@@ -430,8 +437,8 @@ export function ForgeFlow({ forge, fresh, onClose, still }: { forge: ForgeView; 
     setMsg("");
     try {
       const r = await forgeItem(forge.id, c.it.id, replace);
-      // (Asked again after an answer that never came, with another item picked: it's on the first one.)
-      if (r.item !== c.it.id) setChosen(r.item);
+      // (The one the server etched: asked again after an answer that never came, with another item picked, it's on the first one.)
+      setChosen(r.item);
       setMade(r.made);
       setStep("forging");
     } catch (e) {
@@ -501,7 +508,7 @@ export function ForgeFlow({ forge, fresh, onClose, still }: { forge: ForgeView; 
             ▶ <Fit k="scoresheets.etchIt" />
           </button>
         )}
-        <button type="button" class="ff-button small" onClick={onClose}>
+        <button type="button" class="ff-button small" disabled={busy} onClick={onClose}>
           ▶ <Fit k="scoresheets.later" />
         </button>
       </>
@@ -510,7 +517,7 @@ export function ForgeFlow({ forge, fresh, onClose, still }: { forge: ForgeView; 
         <button type="button" class="ff-button small" disabled={busy || (plan?.kind === "pick" && !pick)} data-testid="forge-replace-go" onClick={() => void forgeNow()}>
           ▶ <Fit k="scoresheets.replaceForge" />
         </button>
-        <button type="button" class="ff-button small" onClick={() => (setStep("pick"), setMsg(""))}>
+        <button type="button" class="ff-button small" disabled={busy} onClick={back}>
           ▶ {t("common.back")}
         </button>
       </>
@@ -520,7 +527,7 @@ export function ForgeFlow({ forge, fresh, onClose, still }: { forge: ForgeView; 
   const title = known ? forgeWord(tier) : t("scoresheets.newEtching");
   return (
     <>
-      <OpenLayer label={title}>
+      <OpenLayer label={title} back={back}>
         <div class={`fg-layer fg-step-${step}`} style={{ "--etch": TIER_COLOR[tier], "--last": `${LAST_STRIKE}ms` }} data-testid="forge-layer" data-step={step}>
           <h2 class="ff-title fg-title">
             <span class="fg-title-sword">
@@ -532,7 +539,10 @@ export function ForgeFlow({ forge, fresh, onClose, still }: { forge: ForgeView; 
           <p class="fg-say" role="status">
             {msg ? <span>{msg}</span> : (say[step] ?? " ")}
           </p>
-          <div class="fg-body">{body}</div>
+          {/* (While an etch is under way its item can't be changed.) */}
+          <div class="fg-body" inert={busy}>
+            {body}
+          </div>
           <div class="fg-actions">{actions}</div>
           {/* (His last strike's light, in the tier's color: the reveal comes up out of it.) */}
           {(step === "forging" || step === "reveal") && !still && <span class="fg-flash" aria-hidden="true" />}

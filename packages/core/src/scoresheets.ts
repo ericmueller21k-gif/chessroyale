@@ -556,8 +556,8 @@ export const FORGE_LINES = {
   off: "The blacksmith isn't open yet.",
   noForgeable: "You need a Legendary, Mythic, rider or top-spin item to etch.",
   noCrateBuying: "Etchings can't be bought with coins in your country.",
-  noForge: "You don't have that etching any more.",
-  notYours: "That item isn't in your locker any more.",
+  noForge: "You don't have that etching anymore.",
+  notYours: "That item isn't in your locker anymore.",
   pick: "This item is full. Pick an etching to replace.",
   changed: "This item changed. Check it again.",
   block: {

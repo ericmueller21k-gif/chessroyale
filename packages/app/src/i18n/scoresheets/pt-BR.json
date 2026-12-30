@@ -120,7 +120,7 @@
   "scoresheets.forge.platinum": "Gravura Platina",
   "scoresheets.forge.transcendent": "Gravura Transcendente",
   "scoresheets.odds": "Chances",
-  "scoresheets.oddsLike": "{n} {n|tipo|tipos}: {etching}",
+  "scoresheets.oddsLike": "{n} {n|tipo|tipos}, como {etching}",
   "scoresheets.needsAccount": "Crie uma conta grátis para gravar um item.",
   "scoresheets.off": "O ferreiro ainda não abriu.",
   "scoresheets.noForgeable": "Você precisa de um item Lendário, Mítico, cavaleiro ou do Giro Transcendente para gravar.",
@@ -162,7 +162,7 @@
   "scoresheets.of": "Gravuras de {name}",
   "scoresheets.item": "Item",
   "scoresheets.xpMark": "XP",
-  "scoresheets.oddsGrand": "Conta 3 coisas: {etching}",
+  "scoresheets.oddsGrand": "Conta 3 coisas, como {etching}",
   "scoresheets.what": "Eu gravo um contador no seu item. Ele conta uma coisa que você faz nas partidas.",
   "scoresheets.online": "Conta partidas online enquanto você usa.",
   "scoresheets.noTrade": "Depois, sem trocas por {n} {n|dia|dias}.",
@@ -179,5 +179,6 @@
   "scoresheets.etchIt": "Gravar",
   "scoresheets.firstStep": "Abra a caixa e pegue um item.",
   "scoresheets.openIt": "Abrir a caixa",
-  "scoresheets.canEtch": "{n} dos seus itens {n|pode|podem} ser {n|gravado|gravados}."
+  "scoresheets.canEtch": "{n} dos seus itens {n|pode|podem} ser {n|gravado|gravados}.",
+  "scoresheets.lost": "Não conseguimos falar com o servidor. Toque em “Gravar um item” para tentar de novo."
 }

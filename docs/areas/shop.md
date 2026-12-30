@@ -604,7 +604,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
 
 - **The crate opening** (Nov 24; [2026-11-24-crate-open-build.md](../decisions/2026-11-24-crate-open-build.md); `crate-open/`): every
   crate opens the same way (its page's Open, the Welcome Crate, a boss crate's "Open now" in its shop, Boingo's claw machine), on its own
-  layer over the screen it came from (`OpenLayer`): the whole phone screen (an upright tablet's too, its stage scaled up whole to the
+  layer over the screen it came from (`OpenLayer`; over Chess Town the back gesture is its Done, `back`, or nothing yet; only a list in it with
+  `overscroll-behavior: contain` scrolls): the whole phone screen (an upright tablet's too, its stage scaled up whole to the
   window as a computer's is, up to 1.8: Dec 2), or a computer's middle column, top to bottom, on a blue-black
   background; the screen under it stays as it was, and draws nothing while it's up: the town and the shop rooms stop their frames
   (`crate-open/cover.ts`, Dec 2; [2026-12-02-boss-crate-open.md](../decisions/2026-12-02-boss-crate-open.md)), so a boss crate's opening

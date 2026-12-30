@@ -45,7 +45,23 @@ test("the blacksmith (Dec 17, Dec 30): greyed with why when nothing can be etche
   await setCoins(page, 1000);
 
   // Nothing of yours can be etched: the button stays in place, greyed, the reason under it; the terms are said before you pay.
+  // (Not open to you yet, as every player's window until TRACKERS.enabled: the kinds he etches, never a count of "0".)
+  // (An admin seeing the game as a player has the same account: admin-view.ts `playerView`, admin-tools.test.ts. The town's test hooks are off
+  // for them, so this drops from the page's account what that does.)
+  let shut = true;
+  await page.route("**/api/me*", async (route) => {
+    if (!shut) return route.fallback();
+    const response = await route.fetch();
+    const me = await response.json();
+    delete me.locker?.scoresheets;
+    await route.fulfill({ response, json: me });
+  });
   let card = await walrusCard(page);
+  await expect(card.locator("#fg-buy-why")).toHaveText(FORGE_LINES.off);
+  await expect(card).not.toContainText("can be etched");
+  await expect(card.locator(".fg-card-terms")).toContainText("For Legendary and Mythic items, riders and top-spin items.");
+  shut = false;
+  card = await walrusCard(page);
   for (const words of ["0 of your items can be etched.", "It counts online games while you wear it.", `You can't trade the item for ${TRACKERS.forgedTradeDays} days afterward.`]) await expect(card.getByText(words)).toBeVisible();
   await expect(card.locator(".fg-odds li")).toHaveCount(4);
   await expect(card.getByTestId("forge-buy")).toBeDisabled();
@@ -137,8 +153,18 @@ test("the blacksmith (Dec 17, Dec 30): greyed with why when nothing can be etche
   await expect(layer).toContainText("The one you replace and its count are gone for good.");
   await expect(layer.getByTestId("forge-replace-go")).toBeDisabled();
   await layer.getByTestId("forge-replace-row").filter({ hasText: "Knights taken" }).click();
+  // (A slow answer: nothing changes the item, goes back or closes meanwhile, and the reveal is of the item it etched.)
+  let answer = () => {};
+  const held = new Promise<void>((r) => (answer = r));
+  await page.route("**/api/locker/forge", async (r) => (await held, await r.continue()), { times: 1 });
   await layer.getByTestId("forge-replace-go").click();
+  await expect(layer.getByRole("button", { name: "▶ Back" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await page.goBack();
+  await expect(layer).toHaveAttribute("data-step", "replace");
+  answer();
   await expect(reveal).toBeVisible({ timeout: 10_000 });
+  await expect(reveal.locator(".fg-reveal-item")).toHaveText(/Fire & Ice Crown/);
   await expect(reveal.locator(".fg-reveal-tier")).toHaveText("GOLD ETCHING");
   const now2 = await localSql<{ etching: string; tier: string; slot: number }>(page, `SELECT etching, tier, slot FROM etchings WHERE item_id = '${crown}' ORDER BY slot`);
   expect(now2.map((x) => [x.slot, x.tier])).toEqual([[1, "silver"], [2, "gold"]]);
@@ -204,6 +230,7 @@ test("the Item Forger (Dec 17, part 4): its 5th game pays it; home's \"Quest com
   await expect(open.locator(".reveal-desc")).toHaveText("From your Forge Crate. The blacksmith in the town shop can etch it.");
   const [copy] = await localSql<{ id: string; crate: string; no_trade: number }>(page, `SELECT id, crate, no_trade FROM items WHERE user_id = '${me}' AND crate = '${FORGE_CRATE_ID}'`);
   expect(copy?.no_trade).toBe(1);
+  await expect(open.getByRole("button", { name: "▶ To the blacksmith" })).toBeVisible();
   await open.getByRole("button", { name: "▶ Done" }).click();
   await expect(page.locator(`.forge-crate-row[data-crate="${FORGE_CRATE_ID}"]`)).toHaveCount(0);
 
@@ -224,6 +251,75 @@ test("the Item Forger (Dec 17, part 4): its 5th game pays it; home's \"Quest com
   await ctx.close();
 });
 
+test("the picker (Dec 30): an etch under way keeps its item and its reveal; many items scroll by finger and wheel, and nothing under them; Back is Later, never \"Leave Chess Town?\"", async ({ page }) => {
+  test.setTimeout(4 * 60_000);
+  await page.goto("/?nolanding");
+  const me = await pageAccountId(page);
+  await asServerAdmin(page, "ops");
+  await heldForge(page, me, "gold");
+  await heldForge(page, me, "gold");
+  const ids = await giveItems(page, [...Array.from({ length: 59 }, () => ({ def: "pirate-hat", color: "red" })), { def: "fire-ice-crown", color: "pearl" }]);
+  const crown = ids.at(-1)!;
+  const card = await walrusCard(page);
+  await card.getByTestId("forge-use").first().click();
+  const layer = page.getByTestId("forge-layer");
+  await expect(layer.getByTestId("forge-copy")).toHaveCount(60);
+
+  // The list scrolls to its last item; the page under it stays, at the list's end too.
+  const body = layer.locator(".fg-body");
+  const at = () => body.evaluate((el) => el.scrollTop);
+  const end = () => body.evaluate((el) => el.scrollHeight - el.clientHeight);
+  const box = (await body.boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height * 0.75];
+  if (test.info().project.use.hasTouch) {
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", ty?: number) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: ty === undefined ? [] : [{ x, y: ty }] });
+    await expect(async () => {
+      await touch("touchStart", y);
+      for (let i = 1; i <= 12; i++) await touch("touchMove", y - (i * box.height) / 24);
+      await touch("touchEnd");
+      expect(await at()).toBeGreaterThan(80);
+    }).toPass({ timeout: 15_000 });
+  } else {
+    await page.mouse.move(x, y);
+    await page.mouse.wheel(0, 300);
+    await expect.poll(at).toBeGreaterThan(200);
+    await page.mouse.wheel(0, 20_000);
+    await expect.poll(async () => (await end()) - (await at())).toBeLessThan(2);
+    await page.mouse.wheel(0, 2000);
+  }
+  expect(await page.evaluate(() => [scrollX, scrollY])).toEqual([0, 0]);
+
+  // The back gesture is Later: his window is still there under it, and nothing asks to leave the town.
+  await page.goBack();
+  await expect(layer).toHaveCount(0);
+  await expect(card).toBeVisible();
+  await expect(page.getByRole("alertdialog", { name: "Leave Chess Town?" })).toHaveCount(0);
+
+  // A slow answer: tapping another item, Later, Escape and Back do nothing, and the reveal is the crown's, which Wear it wears.
+  await card.getByTestId("forge-use").first().click();
+  await layer.locator(`[data-item="${crown}"]`).click();
+  let answer = () => {};
+  const held = new Promise<void>((r) => (answer = r));
+  await page.route("**/api/locker/forge", async (r) => (await held, await r.continue()), { times: 1 });
+  await layer.getByTestId("forge-go").click();
+  const other = (await layer.locator(`[data-item="${ids[0]}"]`).boundingBox())!;
+  await page.mouse.click(other.x + other.width / 2, other.y + other.height / 2);
+  await expect(layer.getByRole("button", { name: "▶ Later" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await page.goBack();
+  await expect(layer).toHaveAttribute("data-step", "pick");
+  answer();
+  const reveal = page.getByTestId("forge-reveal");
+  await expect(reveal).toBeVisible({ timeout: 15_000 });
+  await expect(reveal.locator(".fg-reveal-item")).toHaveText(/Fire & Ice Crown/);
+  await reveal.getByTestId("forge-wear").click();
+  await expect.poll(() => localSql<{ item_id: string }>(page, `SELECT item_id FROM equipped_items WHERE user_id = '${me}' AND slot = 'head'`)).toEqual([{ item_id: crown }]);
+  await page.goBack();
+  await expect(layer).toHaveCount(0);
+  await expect(page.getByRole("alertdialog", { name: "Leave Chess Town?" })).toHaveCount(0);
+});
+
 test("the first etching (Dec 30): \"Quest complete!\" opens the crate on home, its card leads on to the blacksmith with his window open; and with the crate still shut, his empty picker says why and opens it there", { tag: "@phone-only" }, async ({ browser, page }) => {
   test.setTimeout(4 * 60_000);
   await page.goto("/?nolanding");
@@ -232,9 +328,21 @@ test("the first etching (Dec 30): \"Quest complete!\" opens the crate on home, i
   await page.goto("/?nolanding");
   const done = page.getByTestId("forger-done");
   await expect(done).toBeVisible({ timeout: 20_000 });
-  await done.getByRole("button", { name: "▶ Open the crate" }).click();
+  // (The answer lost: OK brings "Quest complete!" back, and Try again shows the one item the crate gave.)
+  const me = await pageAccountId(page);
+  const seen = () => localSql<{ seen: number; items: number }>(page, `SELECT seen_at IS NOT NULL AS seen, (SELECT COUNT(*) FROM items WHERE user_id = '${me}') AS items FROM forge_crates WHERE user_id = '${me}'`);
+  await page.route("**/api/locker/open", async (r) => (await r.fetch(), await r.abort()), { times: 2 });
   const open = page.getByTestId("forge-crate-open");
+  await done.getByRole("button", { name: "▶ Open the crate" }).click();
+  await open.getByRole("button", { name: "▶ OK" }).click({ timeout: 20_000 });
+  await expect(done).toBeVisible();
+  await done.getByRole("button", { name: "▶ Open the crate" }).click();
+  const again = open.getByRole("button", { name: "▶ Try again" });
+  await expect(again).toBeVisible({ timeout: 20_000 });
+  expect(await seen()).toEqual([{ seen: 0, items: 1 }]);
+  await again.click();
   await expect(open.locator(".reveal-card")).toBeVisible({ timeout: 20_000 });
+  await expect.poll(seen).toEqual([{ seen: 1, items: 1 }]);
   await open.getByRole("button", { name: "▶ To the blacksmith" }).click();
   // (No tap in the town or the room: you walk in and up to him, and his window opens by itself.)
   await expect(page.locator("canvas.town-shop-canvas")).toHaveAttribute("data-room", "shop", { timeout: 90_000 });

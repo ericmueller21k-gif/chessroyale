@@ -45,7 +45,7 @@ import { TutorialsLink } from "../tutorial/TutorialsLink.tsx";
 import { QuestsBarIcon, QuestsDot, QuestsOverlay } from "../components/QuestsOverlay.tsx";
 import { BotLevelBox } from "../components/BotLevelBox.tsx";
 import { otherNoticeUp, questCountdowns, questsForYou, useQuests } from "../quests.ts";
-import { account, askForEmailCode, limitedGuest, mustSignInToPlayOnline, needsEmailForRanked } from "../account.ts";
+import { account, askForEmailCode, forgerNoticeSeen, limitedGuest, mustSignInToPlayOnline, needsEmailForRanked } from "../account.ts";
 import { guestMayMeet } from "@chessroyale/core";
 import { guestTap } from "../signup-prompt.ts";
 
@@ -992,7 +992,7 @@ export function HomeScreen({
     setQuestsClosed(true);
   }, [quests.close]);
   const forgerUp =
-    profile?.locker?.scoresheets?.crate?.notice === true && !tourUp && !inHand && !queueing && !quests.open && quests.settled && !otherNoticeUp() && (questsClosed || popupFree("forger"));
+    profile?.locker?.scoresheets?.crate?.notice === true && !forgeCrate && !tourUp && !inHand && !queueing && !quests.open && quests.settled && !otherNoticeUp() && (questsClosed || popupFree("forger"));
   const toSmith = () => {
     goToRoom("shop", "aside");
     onChessTown();
@@ -1128,7 +1128,7 @@ export function HomeScreen({
       <WelcomeNotice held={tourUp || inHand} onShop={onShop} />
       {/* (The Item Forger done, Dec 17: its one-time pop-up; scoresheets/ItemForger.tsx.) */}
       {forgerUp && <ItemForgerDone onOpen={() => setForgeCrate(true)} onGo={toSmith} />}
-      {forgeCrate && <ForgeCrateOpening onClose={() => setForgeCrate(false)} toSmith={toSmith} />}
+      {forgeCrate && <ForgeCrateOpening onClose={() => setForgeCrate(false)} toSmith={toSmith} onShown={() => void forgerNoticeSeen()} />}
       {cut.reward && <CutRewardCard reward={cut.reward} onClose={cut.close} />}
       {/* (Each with its own step in the history, as a page layer's: the phone's back gesture closes it, Dec 3.) */}
       {chatSheet && !computer && (
