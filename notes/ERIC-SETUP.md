@@ -80,3 +80,4 @@ The pages must show no blank for these. Don't ask him about them again until the
 - He wants the payment in a window over the game (Stripe's embedded Checkout): session_01JuCWRvHWhU1uU15oq5nseZ, `claude/stripe-new-tab`. It will need his publishable key as `STRIPE_PUBLISHABLE_KEY` in Cloudflare (public, not a secret) and maybe the domain registered for Apple Pay.
 - **Dec 30 ~15:17Z, DONE:** live payment methods: only Cards, Apple Pay and Google Pay on (he said so). Step 4 asked: email receipts (successful payments, refunds).
 - **Dec 30 ~15:25Z, DONE:** step 4, email receipts for successful payments and refunds (he said so). Step 5 asked: product description, Stripe Tax off.
+- **Dec 30 ~15:28Z, DONE:** step 5, product description saved with the random cosmetic crates in it; Stripe Tax stays off. Step 6 asked: the live webhook (its signing secret stays in Stripe until opening day).
