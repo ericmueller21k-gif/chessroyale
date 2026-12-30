@@ -5300,6 +5300,9 @@ export const RANKED_1V1 = {
    * look in time: behind by `behindMaterial` or more (pawn 1, knight and bishop 3, rook 5, queen 9), or at most 1 ahead with few pieces once
    * `fromPly` plies are played.
    *
+   * `sleptMs`: a page that hasn't looked at the bot's game for longer than this was asleep (it looks ten times a second, once a second in
+   * a hidden tab): the bot's clock doesn't run for that time (Dec 30).
+   *
    * `greetMs`: in the countdown before play (Dec 13), the bot says "Good luck!" or "Have fun!" from its pawn this long after the vote's
    * close (random in the range), with QUICK_CHAT.botStartChance odds, as a resident greets (scripts/residents/duel-client.ts).
    */
@@ -5309,6 +5312,7 @@ export const RANKED_1V1 = {
     thinkMs: [600, 2600] as readonly [number, number],
     clockShare: 0.05,
     stallMs: 4000,
+    sleptMs: 2000,
     draw: { answerMs: [600, 1100] as readonly [number, number], evalNodes: 40_000, behind: 0.2, level: 0.06, fromPly: 30, fewPieces: 4, fewLevel: 0.12, behindMaterial: 3 },
     greetMs: [500, 2500] as readonly [number, number],
   },
