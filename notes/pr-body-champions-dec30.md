@@ -10,11 +10,13 @@ Eric asked for both on Dec 30: "a cute octopus that's holding onto a pneumatic d
 
 **Changed checks (old → new)**; none guards a rule in `docs/rules/eric.md`
 - `packages/app/test/handbook.test.ts`: the champions named end "Sumo Wrestler or T-Rex" → "Sumo Wrestler, T-Rex, Octopus or Stargazer".
-- `e2e/champion-capsule.spec.ts`: ten names → twelve; a fixed 10% for each → one over the number in the roll.
+- `e2e/champion-capsule.spec.ts`: ten names at 10% → twelve at 8.3%.
 - `e2e/boss-dock.spec.ts` and `e2e/silly-fit.spec.ts` (words stay put): a row for each of them.
 
 **Run before joining, each branch alone:** typecheck; all of the app, core and server unit tests; the tab, shop, capsule, opening, dock, silly-fit and both finisher specs on phone and computer; `@perf` (longest frame 33 ms, inside the allowance over the God King's); line fit (2,008 checks each, none that don't fit).
 **Run on the joined branch:** typecheck, the core tests, and the champions, Handbook and spec-selection tests (953 passed). This run covers the rest.
+
+**Independent review:** money, odds, the joining and the drawing are fine. Its fixes are in: eleven lines reworded (clearer, American, true of each power they answer), checked again at all 8 sizes (4,016 checks, none that don't fit).
 
 **Known:** on bigger phones the Stargazer's planet passes behind her own speech box for a moment in Play move, as most champions' weapons do. Nobody has listened to the sounds on a phone.
 **Stills:** `stills/champion-octopus` and `stills/champion-stargazer`; `sizes/` has them at all 8 key sizes.
