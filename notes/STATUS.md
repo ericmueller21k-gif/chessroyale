@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 04:06Z.** **#1904 is LIVE**, live site looked at. **Boss party** (`claude/party-boss` 3bef0d076) read and its stills looked at: good; one change asked: the bots KEEP their Last Stand power-ups (Eric, Oct 7), and a bot's power-up arrow stays hidden until you pick; then PR. Its five looks left for later: end page's "2nd of 3 in the crowd" beside your own two bots; the header's "P3/3"; Chub & Chirp's carrots over the phone's PTS / ELO header; the right-hand bot behind a wide weapon; the left bot's "…" behind your head at 360 px. **1 v 1 feel's link** delta clean (216 drop runs, none wrong): it now waits only for #1906.
+
 - **Dec 30 04:03Z.** **Mythic boards' second look:** clips looked at (all good) and SENT to Eric; asked: Fire & Ice way 1 (fire and ice chase each other, my pick) or way 2 (fire running inside ice)? Clips `stills/mythic-boards` 614e8ea6. Its helper (session_01JuCWRrkUKnM1PQiX9RopXT) waits; step 2 after #1910 and his answer: trim way 1's cost, room for the move list in the shop preview, plus the two points at the end of `briefs/mythic-boards-2.md`. **#1911 Bramble's rides** open, full run, watcher. **#1906**'s old run failed for real on a French line in /settings (told its helper) and is canceled.
 
 - **Dec 30 04:00Z.** **#1904 (1 v 1 clocks) MERGED 8d54fff6** on a clean full run; waiting for live. Focus mode told to merge main (#1906 is next). #1910's second review: no blockers, merge on green. New: `briefs/match-clock-times.md` (50 v 50 and Squads, measure first).
