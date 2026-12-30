@@ -20,6 +20,10 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30, 20:50Z.** Merged: #1954 (dungeon test's room, a2c289e64), **#1949 Back sweep (c9d5c8f66, LIVE and looked at)**, **#1952 champion scene (d4974d79d, going live)**. Main aa142f38 full run: 2,428 passed, 0/0.
+  Opened: #1957 signout-seat (0d9d95e2e, full), **#1958 inventory filters (c4286e177, targeted; pictures sent to Eric)**. Running: #1955 puzzles, #1956 Bramble's bubbles.
+  Waiting on helpers' new shas: #1953 (German 3 px too wide at 360; merge main in), #1944 (etching names too long; four conflicts with #1949), tutorial-start and stripe-new-tab (told #1949 is on main: one merge, one push), board-edges-1.
+
 **20:13Z Dec 30.** #1955 puzzles hidden by default (6675ee326, runs every spec) and #1956 Bramble's bubbles (cf9d802d6, reviewed: one quick pass, its two changes in and read; runs every spec) opened. Eric has pictures of both.
 - #1944 etchings B: its run failed one check of its own (the end page's etching buttons grow in four languages, languages guard, shard 8). Author session_01JuCWRuVL5LnwyGZCMpBaoF fixes it, merges main once, sends the sha; then one new full run. Its other retry (boss-smoke Chandy) isn't its own: SMALL.md.
 - A page still open on the old code can crash at the first honey queen online: accepted while Bramble is admins only (in the decision note).
