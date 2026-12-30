@@ -24,10 +24,7 @@ Eric (Dec 30): "I want this mode to feel fucking flawless."
 - `duel.test.ts`, the silent socket: its made-up server now answers the move. It never did, and that silence now reconnects.
 - `duel-drops.test.ts`: its fixed 40 ms lag became a variable with the same value by default.
 
-**Merged with main at f8fed0a5b** (#1904, #1906, #1910, #1917, #1924). #1924's waking code is whole. Three places needed more than both sides kept:
-- `duel-cues.ts`: in a fitted window the tab's title is now set on the page. Set in the frame, it showed nowhere.
-- `link.ts`: when #1924's second socket takes over, pings sent on the old one no longer count.
-- `link.ts`: `ping()`, which #1909's party search uses, is kept as main has it.
+**Merged with main at f8fed0a5b** (#1904, #1906, #1910, #1917, #1924). #1924's waking code is whole. Three places needed more than keeping both sides. (1) `duel-cues.ts`: in a fitted window the tab's title is now set on the page; set in the frame, it showed nowhere. (2) `link.ts`: when #1924's second socket takes over, pings sent on the old one no longer count. (3) `link.ts`: `ping()`, which #1909's party search uses, is kept as main has it.
 
 **Tests:** typecheck, and every unit folder: 12,910 pass. Run here after the merge, phone and desktop: all of `board-tools`, `castling`, `focus-mode`, `finisher-1v1`, `ranked-1v1`, `tutorial-duel`, `fit`, `back-into-match`, `board-colors` and `ranked-1v1-browse`: all pass. New in `fit.spec.ts`: a real 1 v 1 at 1536 x 730 and in a fitted 1280 x 720, both at a pixel ratio of 1.25: castling by drag, the glow within 0.75 px of the king's square, and the tab's title. The checks for items 1, 2, 3, 7, 8 and 9 (the finger) fail on the old code.
 
