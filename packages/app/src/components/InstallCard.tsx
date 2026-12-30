@@ -21,19 +21,27 @@ export function InstallCard() {
         {t(installed ? "settings.installed" : "settings.installApp")}
       </button>
       {!installed && (
-        <p class="install-text">
-          {ios
-            ? rich("settings.iosHow", {
-                icon: (
-                  <svg class="share-icon" viewBox="0 0 24 24" width="18" height="18" aria-label={t("settings.share")}>
-                    <path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                  </svg>
-                ),
-                share: <strong>{t("settings.share")}</strong>,
-                add: <strong>{t("settings.addToHome")}</strong>,
-              })
-            : t(live ? "settings.installAbout" : "settings.installHow")}
-        </p>
+        <div class="install-lines">
+          <p class="install-text">
+            {ios
+              ? rich("settings.iosHow", {
+                  icon: (
+                    <svg class="share-icon" viewBox="0 0 24 24" width="18" height="18" aria-label={t("settings.share")}>
+                      <path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  ),
+                  share: <strong>{t("settings.share")}</strong>,
+                  add: <strong>{t("settings.addToHome")}</strong>,
+                })
+              : t(live ? "settings.installAbout" : "settings.installHow")}
+          </p>
+          {/* (The browser's offer comes a moment after the page, and its line may be shorter: the other keeps the room, so nothing moves. Dec 30.) */}
+          {!ios && (
+            <p class="install-other" aria-hidden="true">
+              {t(live ? "settings.installHow" : "settings.installAbout")}
+            </p>
+          )}
+        </div>
       )}
     </section>
   );
