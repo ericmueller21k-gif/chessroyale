@@ -10,6 +10,15 @@ import { opensAsIs } from "./fit-size.ts";
 export const FRAME_ID = "fit";
 /** What the e2e sets on this device to have its windows fitted (e2e/fit.spec.ts): only builds made with FIT_ASKED=1 read it. */
 export const FIT_TEST_KEY = "hunchess.test.fit";
+/** Set in a tab whose browser refused the frame: its pages open as they are (open.ts; index.html's Try again sets it too). */
+export const NO_FIT_KEY = "hunchess.noFit";
+const refusedHere = (): boolean => {
+  try {
+    return !!sessionStorage.getItem(NO_FIT_KEY);
+  } catch {
+    return false;
+  }
+};
 declare const __FIT_ASKED__: boolean | undefined;
 
 /** This window is the game inside the frame. */
@@ -34,6 +43,7 @@ export const pageLocation = (): Location => (inFrame() ? window.parent.location 
 export function framesHere(): boolean {
   if (!FIT_WINDOWS.on || typeof window === "undefined" || window !== window.top || typeof matchMedia !== "function") return false;
   if (typeof __FIT_ASKED__ !== "undefined" && __FIT_ASKED__ && !localStorage.getItem(FIT_TEST_KEY)) return false;
+  if (refusedHere()) return false;
   if (/^\/(sizes|admin)(\/|$)/.test(location.pathname)) return false;
   // (No size at all: a window still opening out of sight.)
   return matchMedia("(hover: hover) and (pointer: fine)").matches && innerWidth > 0 && innerHeight > 0 && !opensAsIs(innerWidth, innerHeight);

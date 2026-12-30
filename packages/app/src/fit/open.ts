@@ -1,7 +1,7 @@
 import { answerWorker } from "../install.ts";
 import { THEME_COLOR } from "../theme.ts";
 import { fitSize, zoomedBy, type Fit, type Measured } from "./fit-size.ts";
-import { FRAME_ID, framesHere, inFrame } from "./page.ts";
+import { FRAME_ID, NO_FIT_KEY, framesHere, inFrame, pageLocation } from "./page.ts";
 
 /**
  * The frame (page.ts says which windows get one). main.tsx imports this before anything that draws or listens.
@@ -74,18 +74,28 @@ function openFrame(): void {
   place();
   addEventListener("resize", place);
 
-  // The blank is the page's own ground, in the game's theme.
+  // The blank is the page's own ground, in the game's theme (until the game is there, the one index.html gave this page: the same).
   const paint = () => {
-    const t = (f.contentDocument?.documentElement ?? root).dataset.theme === "light" ? "light" : "dark";
+    const t = (f.contentDocument?.documentElement.dataset.theme ?? root.dataset.theme) === "light" ? "light" : "dark";
     root.dataset.theme = t;
     root.style.background = document.body.style.background = THEME_COLOR[t];
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[t]);
   };
   paint();
   f.addEventListener("load", () => {
+    // (Refused, by a blocker or a header on the way: the browser's own error page is there, closed to this one. The game opens without it.)
+    if (!f.contentDocument) {
+      try {
+        sessionStorage.setItem(NO_FIT_KEY, "1");
+        pageLocation().reload();
+      } catch {
+        // (No storage, so it would only happen again: Try again shows.)
+      }
+      return;
+    }
     place();
     paint();
-    if (f.contentDocument) new MutationObserver(paint).observe(f.contentDocument.documentElement, { attributeFilter: ["data-theme"] });
+    new MutationObserver(paint).observe(f.contentDocument.documentElement, { attributeFilter: ["data-theme"] });
   });
 
   // The keys stay the game's: a press on the blank takes no focus from it, focus that comes to the page goes to it, and the wheel scrolls it.

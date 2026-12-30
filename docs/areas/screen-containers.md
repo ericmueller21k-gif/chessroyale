@@ -12,7 +12,8 @@ A computer window that isn't near a real size (`FIT_WINDOWS`, settings.ts) loads
 best, scaled as one piece, blank around it (`packages/app/src/fit/`: `page.ts` which windows, `fit-size.ts` which size, `open.ts` the frame).
 Decided as the page opens; a resize then fits the frame again. The page keeps the address, the history and the focus: code that leaves or
 reloads the page uses `pageLocation()`, never `location`. The e2e's build frames only where a test asks. `FIT_WINDOWS.on` false turns the
-fitting off. Tests: `e2e/fit.spec.ts`, `test/fit-size.test.ts`.
+fitting off, and a tab whose browser refuses the frame opens without it (`NO_FIT_KEY`). A script that opens another size (Playwright's own
+is 1280 x 720) gets the frame on a deploy build: use a real size, or a build with `FIT_ASKED=1`. Tests: `e2e/fit.spec.ts`, `test/fit-size.test.ts`.
 
 ## Home and the queue
 

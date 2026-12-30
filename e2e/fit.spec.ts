@@ -1,4 +1,5 @@
-import { expect, type Browser, type Page } from "@playwright/test";
+import { expect, type Browser, type Page, type Route } from "@playwright/test";
+import { FIT_WINDOWS } from "../packages/core/src/settings.ts";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { phase, play, squareAt, yourMove, yourTurn } from "./boss-battle.ts";
 import { asSignedIn, bossAloneFromHome, test } from "./helpers.ts";
@@ -8,6 +9,8 @@ import { asSignedIn, bossAloneFromHome, test } from "./helpers.ts";
  * docs/decisions/2026-12-30-fit-screens.md). The e2e's build fits a window only where the device asks (FIT_ASKED), as these do.
  */
 test.beforeEach(({}, info) => test.skip(info.project.name === "phone", "computer windows"));
+// (Not a test switched off to go green: with the switch off no window is fitted, so nothing here applies. Unit test: "off: a window …".)
+test.skip(!FIT_WINDOWS.on, "fitting is turned off (FIT_WINDOWS.on)");
 
 /** A computer window, `asked` as a player's: fitted unless it's a real size or close to one. */
 async function windowOf(browser: Browser, width: number, height: number, asked = true): Promise<Page> {
@@ -243,4 +246,55 @@ test("the browser's offer to install reaches the game's own Install button", asy
   await expect(install).toBeEnabled();
   await install.click();
   await expect.poll(() => page.evaluate(() => (window as any).prompted)).toBe(true);
+});
+
+test("a light window is light from its first moment, the blank too", async ({ browser }) => {
+  const page = await windowOf(browser, 1280, 600);
+  await page.addInitScript(() => {
+    if (window !== window.top) return;
+    const seen = ((window as any).themes = [] as (string | undefined)[]);
+    new MutationObserver(() => document.documentElement && seen.push(document.documentElement.dataset.theme)).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-theme"] });
+    // And what each drawn frame shows round the game (none yet: the page before its styles).
+    const grounds = ((window as any).grounds = new Set<string>());
+    const look = () => {
+      if (document.getElementById("fit")) grounds.add(getComputedStyle(document.body).backgroundColor);
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await page.goto("/");
+  await gameIn(page);
+  expect(await page.evaluate(() => [...new Set(((window as any).themes as (string | undefined)[]).filter(Boolean))])).toEqual(["light"]);
+  expect(await page.evaluate(() => [...((window as any).grounds as Set<string>)]), "the ground of every frame drawn").toEqual(["rgb(244, 242, 238)"]);
+});
+
+/** What the page's frame alone asks for, as `how` answers it: the page itself loads as ever. */
+const inTheFrame = (page: Page, type: string, how: (r: Route) => Promise<void> | void) =>
+  page.route("**/*", (r) => (r.request().resourceType() === type && r.request().frame().parentFrame() ? how(r) : r.fallback()));
+
+test("a browser that refuses the frame gets the game without one, right away or by Try again", async ({ browser }) => {
+  for (const how of [(r: Route) => r.abort("blockedbyclient"), (r: Route) => r.fulfill({ status: 200, contentType: "text/html", headers: { "x-frame-options": "DENY" }, body: "" })]) {
+    const page = await windowOf(browser, 1280, 600);
+    await inTheFrame(page, "document", how);
+    await page.goto("/");
+    await expect(page.locator(".fd-home")).toBeVisible();
+    await expect(page.locator("iframe#fit")).toHaveCount(0);
+    await page.context().close();
+  }
+  // One that never answers: the page's own loading bar is up, and its button.
+  const page = await windowOf(browser, 1280, 600);
+  await inTheFrame(page, "document", () => {});
+  await page.goto("/", { waitUntil: "commit" });
+  await expect(page.locator("iframe#fit")).toBeAttached();
+  await page.evaluate(() => document.querySelector<HTMLElement>(".hc-load-retry")!.click());
+  await expect(page.locator(".fd-home")).toBeVisible();
+  await expect(page.locator("iframe#fit")).toHaveCount(0);
+});
+
+test("the game's script failing in the frame shows one loading line, the frame's", async ({ browser }) => {
+  const page = await windowOf(browser, 1280, 600);
+  await inTheFrame(page, "script", (r) => r.abort());
+  await page.goto("/", { waitUntil: "commit" });
+  await expect(page.frameLocator("iframe#fit").getByText("Couldn't load the game.")).toBeVisible();
+  await expect(page.locator("#shell")).toHaveCount(0);
 });

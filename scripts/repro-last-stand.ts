@@ -34,7 +34,7 @@ const url = server.resolvedUrls!.local[0]!;
 const browser = await chromium.launch();
 
 async function game(name: string, choose: (fen: string, n: number, lastBest: number, barred: string | null) => Promise<string>, maxMoves: number) {
-  const ctx = which === "phone" ? { ...devices["iPhone 13"] } : { viewport: { width: 1280, height: 800 } };
+  const ctx = which === "phone" ? { ...devices["iPhone 13"] } : { viewport: { width: 1366, height: 768 } };
   const p = await browser.newPage(ctx);
   await p.goto(`${url}?debug&nolanding&clock=90&boss=${boss}`);
   await p.getByRole("main").getByRole("button", { name: "Boss alone" }).click();
