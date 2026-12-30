@@ -1,6 +1,6 @@
 import { devices, expect, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync, appendFileSync } from "node:fs";
-import { asSignedIn, bossAloneFromHome, giveCrates, giveItems, setCoins, test, townTapPoint, townLetGo } from "../../e2e/helpers.ts";
+import { BOARD_SEL, asSignedIn, bossAloneFromHome, giveCrates, giveItems, setCoins, test, townTapPoint, townLetGo } from "../../e2e/helpers.ts";
 import { play, phase, squareAt, yourMove, yourTurn, playQuiet, playBest } from "../../e2e/boss-battle.ts";
 
 const OUT = process.env.OUT ?? "shots";
@@ -111,7 +111,7 @@ walk("duel", async (w, browser) => {
     await expect.poll(() => w.page.evaluate(() => (window as any).duel?.snapshot().phase ?? null), { intervals: [50], timeout: 20_000 }).toBe("versus"); await snap(w, "duel-versus");
     await expect(w.page.locator(".dv-status")).toContainText(/first move/, { timeout: 45_000 }); await w.page.waitForTimeout(500); await snap(w, "duel-play");
     const side = await w.page.locator(".dv-strip.dv-you").getAttribute("data-side"); const [mover, other] = side === "w" ? [w.page, b.page] : [b.page, w.page];
-    const box = (await mover.locator(".board-area .squares").first().boundingBox())!; const at = (c: number, r: number) => [box.x + ((c + 0.5) * box.width) / 8, box.y + ((r + 0.5) * box.height) / 8] as const;
+    const box = (await mover.locator(`.board-area ${BOARD_SEL.squares}`).first().boundingBox({ timeout: 8000 }))!; const at = (c: number, r: number) => [box.x + ((c + 0.5) * box.width) / 8, box.y + ((r + 0.5) * box.height) / 8] as const;
     await mover.mouse.click(...at(4, 6)); await mover.mouse.click(...at(4, 4)); await other.waitForTimeout(1500); await snap(w, "duel-moved");
     return { side, fen: await other.evaluate(() => { const s = (window as any).duel?.snapshot(); return s?.fen ?? s?.board?.fen ?? Object.keys(s ?? {}).join(); }), other: b.log };
   } finally { await b.ctx.close(); }
