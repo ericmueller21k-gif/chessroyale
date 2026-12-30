@@ -80,7 +80,7 @@ import { queuedSquads } from "./move-replay.ts";
 import { PartyClient, SquadsClient, createParty, crowdMates, crowdPartyScreen, crowdPassFor, currentParty, currentSquads, forgetParty, forgetSquads, markCrowdPartyScreen, partyStatus, rememberCrowdPass, squadsQueue, squadsSeat, squadsStatus, squadsTestLobby } from "./squads.ts";
 import { squadsExit, squadsWaiting } from "./screens/squads-exit.ts";
 import { lazyGroup, worded } from "./lazy.tsx";
-import { dropShell, markHome } from "./shell.ts";
+import { dropShell, markHome, onlySplash } from "./shell.ts";
 import { heardNow } from "./link.ts";
 import { keepingPage, keptPage, BackPage, GameWait, TOWER_PAGE, autoChessCode } from "./match-wait.tsx";
 import { PartySheet } from "./screens/SquadsParty.tsx";
@@ -1980,7 +1980,7 @@ export function App() {
   // The shell (index.html) goes as the first screen that isn't the splash draws, in the same frame (shell.ts); home or the
   // landing page marks which one the next load's shell is.
   useLayoutEffect(() => {
-    if (document.querySelector("#app .fd-splash:not(.waits)")) return;
+    if (onlySplash()) return;
     dropShell();
     if (document.querySelector("#app .fd-home")) markHome(true);
     else if (document.querySelector("#app .landing")) markHome(false);
@@ -4352,10 +4352,10 @@ export function App() {
   function phaseScreen(match: AnyMatch, actions: { leave: () => void; again?: () => void; asking?: boolean; homeTo?: "dungeon" | "town"; /** Its screens are still loading (a tower party's floor), or your champion is. */ splash?: boolean }) {
     const p = match.phase;
     if (actions.splash || resumingSplash(match)) {
-      // (The Hidden Boss's fight waits here for the four to arrive: `waits`, so the page's own loading cover goes, shell.ts.)
+      // (The Hidden Boss's fight waits here for the four to arrive.)
       const waits = match instanceof NetMatch && match.hiddenRoom && p.kind === "lobby";
       return (
-        <div class={`fd-splash${waits ? " waits" : ""}`}>
+        <div class="fd-splash">
           <Logo />
           {waits && (
             <div class="mw-out" role="status">
