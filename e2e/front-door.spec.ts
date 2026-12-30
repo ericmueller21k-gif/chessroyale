@@ -367,7 +367,7 @@ test("Back closes a window, and the page under it stays as you left it (Dec 30):
   if (!isMobile) {
     await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Settings", exact: true }).click();
     await expect(page).toHaveURL(/\/settings/);
-    await historyGo(page, -1);
+    await page.goBack();
     await expect(tab("Locker")).toHaveAttribute("aria-selected", "true");
   }
   // (One Back from the shop is home: no window left a step behind.)
