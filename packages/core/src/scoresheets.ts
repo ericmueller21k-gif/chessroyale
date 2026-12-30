@@ -73,7 +73,7 @@ const SINGLES: readonly EtchingDef[] = [
   { id: "by-rook", name: "Captures with a rook", tier: "gold", stat: { kind: "by", piece: "rook" } },
   { id: "mates", name: "Checkmates", tier: "gold", stat: { kind: "mates" } },
   { id: "promotions", name: "Promotions", tier: "gold", stat: { kind: "promotions" } },
-  { id: "by-queen", name: "Captures with a queen", tier: "platinum", stat: { kind: "by", piece: "queen" } },
+  { id: "by-queen", name: "Captures with the queen", tier: "platinum", stat: { kind: "by", piece: "queen" } },
   { id: "by-king", name: "Captures with the king", tier: "platinum", stat: { kind: "by", piece: "king" } },
   { id: "en-passant", name: "En passant", tier: "platinum", stat: { kind: "enPassant" } },
   { id: "underpromotions", name: "Underpromotions", tier: "platinum", stat: { kind: "underpromotions" } },

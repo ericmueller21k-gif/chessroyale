@@ -59,7 +59,6 @@ We say "du" to the player, as German games do. Chess words are the ones German c
 | board, square, piece | Brett, Feld, Figur | |
 | rank, file (of the board) | Reihe, Linie | The back rank is the Grundreihe. |
 | pick (a player's move choice) | Wahl, wählen | |
-| scoresheet | Spielbogen | |
 | opening | Eröffnung | |
 | quiet move | stiller Zug | |
 | blunder | Patzer | |
@@ -76,7 +75,7 @@ We say "du" to the player, as German games do. Chess words are the ones German c
 | shield, mercenary | Schild, Söldner | |
 | Team vote | Teamwahl | |
 | Majority (a way to vote) | Mehrheit | |
-| capture, captures | Schlagzug; Schlag, Schläge on a scoresheet | An etching is a short sentence: "Turm schlägt", "Schlägt Bauern", "Springer schlägt Bauern". |
+| capture, captures | Schlagzug; Schlag, Schläge on an etching | What was taken: "Schlägt Bauern", "Springer schlägt Bauern". What took: "Schläge mit Türmen". |
 | Random opening | Zufallseröffnung | "Zufällig" on the Squads vote's tag. Long words on the vote cards carry a soft hyphen (Grund-stellung, Boss-finale), so they break where a German word may. |
 | Squads' names | Türme, Springer, Läufer, Damen, Könige, Bauern, Burgen, Kronen | |
 | bench, lock in, star up, reroll | Bank, Bereit, Aufwerten, Würfeln | Auto chess. |
@@ -87,14 +86,14 @@ We say "du" to the player, as German games do. Chess words are the ones German c
 | crate, crate key, boss crate | Kiste, Kistenschlüssel, Bosskiste | A small reward tile says "Key". |
 | inventory, locker, equipped | Inventar, Spind, angelegt | |
 | ride, etching, purity, shiny | Reittier, Gravur, Reinheit, glänzend | |
-| Forge | Schmiede | |
+| etching / to etch / blacksmith | Gravur / gravieren / Schmied | One word for what he sells and what's on an item, Dec 30. |
 | odds, coin boost | Chancen, Münzboost | |
 | rarities (the labels) | Gewöhnlich, Ungewöhnlich, Selten, Episch, Legendär, Mythisch | |
 | Back, Off, Face, Ride (small crate and locker labels) | Zurück, Aus, Gesicht, Reittier | |
 | your balance, left after | Guthaben, Rest | |
 | trade, tradeable | Tausch, tauschbar | |
 | refund, return, chargeback | Erstattung, Rückgabe, Rückbuchung | Legal words: keep them apart. |
-| starter item (a welcome or tutorial item) | Starter-Item | On the forge's small tiles; elsewhere "Willkommens- und Tutorial-Items". |
+| starter item (a welcome or tutorial item) | Starter-Item | On the blacksmith's small tiles; elsewhere "Willkommens- und Tutorial-Items". |
 | **Boss battles, the tower and the town** | | |
 | floor, run, climb | Etage, Run, Aufstieg | |
 | ticket, extra life | Ticket, Extraleben | |

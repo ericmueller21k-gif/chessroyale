@@ -50,7 +50,6 @@ an adjective about the player stays in the masculine (`Connecté`, `invité`), a
 | pick (a player's chosen move) | choix | |
 | the crowd | la foule | |
 | clock | horloge | |
-| scoresheet | feuille de partie | the chess term |
 | engine | moteur | |
 | team | équipe | |
 | cheater | tricheur | |
@@ -86,15 +85,14 @@ in the fonts.
 | Locker | Casier | |
 | inventory | inventaire | |
 | ride | monture | a rider with no boss = monture sans boss |
-| etching | gravure | |
+| etching / to etch / blacksmith | gravure / graver / forgeron | one word for what he sells and what's on an item, Dec 30 |
 | not tradeable | lié à vous | "Non échangeable" ran wider than "Not tradeable" |
-| starter item (welcome, tutorial) | objet de départ | on the forge's small tiles |
-| forge | forge | |
+| starter item (welcome, tutorial) | objet de départ | on the blacksmith's small tiles |
 | trade | échange | |
 | purity | pureté | |
 | board (a skin), slots | Plateau, Tête, Visage, Skin, Arme, Monture, Tenue | |
 | Common to Transcendent | Commun, Peu commun, Rare, Épique, Légendaire, Mythique, Transcendant | rarities |
-| Forge tiers | Argent, Or, Platine, Transcendant | |
+| Etching tiers | Argent, Or, Platine, Transcendant | |
 
 **Ranks:** Placement, Bois, Argent, Or, Parangon, Illustre, Sublime, Radieux, Nacré, Transcendant. RP and Elo stay.
 **Difficulty:** Très facile, Facile, Moyen, Difficile, Très difficile.

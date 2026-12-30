@@ -90,8 +90,8 @@ const crateWaits = () => account().profile?.locker?.scoresheets?.crate?.status =
 
 // ---------------- His window ----------------
 
-/** An example of each tier's etchings, under its odds (the mockup's). */
-export const EXAMPLE: Record<EtchTier, string> = { silver: "knights-by-bishop", gold: "rooks-by-knight", platinum: "queens-by-pawn", transcendent: "queens-guard" };
+/** An example of each tier's etchings, under its odds. */
+const EXAMPLE: Record<EtchTier, string> = { silver: "knights", gold: "by-rook", platinum: "by-queen", transcendent: "queens-guard" };
 const example = (tier: EtchTier) => etchingWord(etchingDef(EXAMPLE[tier])?.id ?? tierEtchings(tier)[0]!.id);
 const pct = (x: number) => percent(Number((x * 100).toFixed(2)));
 /** One you hold, by its tier ("Gold etching"). */
@@ -129,7 +129,7 @@ function buyBlock(coins: number): string | null {
 }
 
 /** What his work looks like on an item: a made-up etching's row. */
-const SAMPLE = { etching: EXAMPLE.gold, tier: "gold", slot: 1, count: 128, moves: 0, checks: 0 } as const;
+const SAMPLE = { etching: "by-knight", tier: "gold", slot: 1, count: 128, moves: 0, checks: 0 } as const;
 
 /**
  * The walrus's window (his card in the room; its head, "Blacksmith", is the room's): what he does, the terms, your unused etchings, the
@@ -489,7 +489,7 @@ export function ForgeFlow({ forge, fresh, onClose, still }: { forge: ForgeView; 
       <>
         {none && waits ? (
           <button type="button" class="ff-button small" data-testid="forge-open-crate" onClick={() => setCrate(true)}>
-            ▶ {t("scoresheets.openCrate")}
+            ▶ {t("scoresheets.openIt")}
           </button>
         ) : (
           <button type="button" class="ff-button small" disabled={!c || !!c.block || busy} data-testid="forge-go" onClick={toForge}>

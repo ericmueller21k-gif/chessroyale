@@ -83,8 +83,8 @@
   "crates.bonusItemAt": "Objet bonus · {chance}",
   "crates.welcomeAbout": "La Welcome Crate 1 est à vous dès la première visite, la 2 après {n} parties terminées, dans tout mode ou contre tout boss. Jamais deux fois la même monture.",
   "crates.rides": "Montures possibles",
-  "crates.forgeLine": "De votre Forge Crate. Vous pouvez le forger chez le forgeron.",
-  "crates.forgeBlurb": "Un objet Légendaire ou Mythique à forger",
+  "crates.forgeLine": "De votre Forge Crate. Le forgeron de la boutique de la ville peut le graver.",
+  "crates.forgeBlurb": "Un objet Légendaire ou Mythique à graver",
   "crates.haveOne": "Vous en avez 1 · Sans clé",
   "crates.chestBlurb": "Votre prix pour avoir fini les tutoriels",
   "crates.chestSure": "Un objet est toujours Légendaire ou Mythique.",
@@ -152,5 +152,6 @@
   "crates.kingEffect": "Effet God King",
   "crates.on": "Actif",
   "crates.moreKingEffects": "D'autres effets God King dans la {shop}",
-  "crates.shopLink": "Boutique ›"
+  "crates.shopLink": "Boutique ›",
+  "crates.toSmith": "▶ Chez le forgeron"
 }

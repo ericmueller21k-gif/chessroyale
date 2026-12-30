@@ -30,7 +30,6 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 | Quick chat | Фразы | preset lines; "Быстрый чат" is one letter too long |
 | emoji | эмодзи | |
 | premove | премув | what players say |
-| scoresheet | бланк | бланк записи партии |
 | the crowd | толпа | |
 | pick (a crowd vote) | выбор | |
 | ghost piece | фигура-призрак | |
@@ -82,7 +81,6 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 | coins | монеты | |
 | key | ключ | |
 | chest | сундук | |
-| Forge (the item) / to forge | горн / ковать | |
 | Welcome Crate, Champion Capsule, Forge Crate | unchanged | names of crates |
 | inventory / locker | инвентарь / гардероб | |
 | to resign, forfeit | сдаться, сдача | |
@@ -113,13 +111,12 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 | Boost | Буст | |
 | spectate | смотреть | |
 | Common … Mythic (items) | Обычный, Необычный, Редкий, Эпик, Легенда, Мифик | how players name rarities; in a sentence, предмет «Легенда» |
-| Transcendent (crates, forges) | Абсолют | the same word as the rank |
+| Transcendent (crates, etchings) | Абсолют | the same word as the rank |
 | ride / rider | маунт / всадник | |
 | top-spin item | предмет из высшего спина | |
 | purity, shiny | чистота, с блеском | "блестящий" is a brilliant move |
-| etching | гравировка | |
-| starter item (welcome, tutorial) | стартовый предмет | on the forge's small tiles |
-| forge (the shop) | кузница | the item is a "горн" |
+| etching / to etch / blacksmith | гравировка / нанести гравировку / кузнец | one word for what he sells and what's on an item, Dec 30 |
+| starter item (welcome, tutorial) | стартовый предмет | on the blacksmith's small tiles |
 | Crate + Key Bundle | «Кейсы + ключи» | in a sentence, набор «Кейсы + ключи» |
 | refund / return (an item) | возврат денег / вернуть предмет | |
 | chargeback | чарджбэк | |

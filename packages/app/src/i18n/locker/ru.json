@@ -63,7 +63,7 @@
   "locker.tileHidden": "{item}, скрыто костюмом",
   "locker.tileNever": "не для обмена",
   "locker.tileCopies": "копий: {n}",
-  "locker.tileSheet": "с бланком",
+  "locker.tileSheet": "с гравировкой",
   "locker.tileAdmin": "Копия админа.",
   "locker.tileDelete": "Удерживай, чтобы удалить.",
   "locker.on": "Надето",

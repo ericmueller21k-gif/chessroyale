@@ -33820,15 +33820,19 @@ body.mo-on .mm-scrim {
   }
 }
 /* The Item Forger (Dec 17, scoresheets part 4; QuestsOverlay.tsx): its picture is the Forge's dull sword, upright in the row's tile, and
-   its rewards the sword ("Forge") and the Forge Crate, each the size of a reward's crate (the sword its height, a third as wide). */
+   its rewards the sword ("Etching") and the Forge Crate, as tall as each other. */
 .qo-pic .qo-forge {
   width: 15px;
   height: 44px;
 }
+/* (No taller than the row's crate with its margins, so the word under it clears its handle; its thin light edge shows on the dark card. Dec 30.) */
 .qo-thing-sword .fg-sword {
-  width: 12px;
-  height: 36px;
-  margin: -2px 0 -3px;
+  width: 10px;
+  height: 30px;
+  margin: 0 0 1px;
+}
+.qo-card :is(.qo-forge, .fg-sword) {
+  filter: drop-shadow(0 0 0.6px #cbd5e1) drop-shadow(0 0 0.6px #cbd5e1);
 }
 @container qo-card (max-width: 320px) {
   .qo-pic .qo-forge {
@@ -33836,8 +33840,8 @@ body.mo-on .mm-scrim {
     height: 38px;
   }
   .qo-thing-sword .fg-sword {
-    width: 10px;
-    height: 30px;
+    width: 8px;
+    height: 24px;
   }
 }
 @container qo-back (max-height: 738px) {
@@ -33846,14 +33850,15 @@ body.mo-on .mm-scrim {
     height: 36px;
   }
   .qo-card.qo-quests .qo-thing-sword .fg-sword {
-    width: 9px;
-    height: 26px;
+    width: 7px;
+    height: 20px;
   }
 }
 @container qo-back (max-height: 618px) {
   .qo-card.qo-quests .qo-thing-sword .fg-sword {
-    width: 8px;
-    height: 22px;
+    width: 6px;
+    height: 18px;
+    margin: -1px 0 0;
   }
 }
 /* ---------------- The friends page (Nov 11; screens/Friends.tsx) ----------------

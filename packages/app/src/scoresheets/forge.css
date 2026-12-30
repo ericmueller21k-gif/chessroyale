@@ -53,8 +53,8 @@
   text-align: left;
 }
 .fg-card-terms li {
-  padding-left: 10px;
-  text-indent: -10px;
+  padding-left: 7px;
+  text-indent: -7px;
 }
 .fg-card-terms li::before {
   content: "• ";
@@ -339,6 +339,8 @@
   gap: 8px;
 }
 .fg-title-sword {
+  /* (A thin light edge: the dull sword is nearly the window's own dark blue.) */
+  filter: drop-shadow(0 0 1px #c7d2fe) drop-shadow(0 0 1px #c7d2fe);
   display: inline-block;
   width: 13px;
   height: 38px;
@@ -376,6 +378,8 @@
   position: relative;
   width: calc(84px * var(--z));
   height: calc(66px * var(--z));
+  /* (He and his anvil stand right of their frame's middle: 6 of its pixels.) */
+  left: calc(-6px * var(--z));
 }
 .fg-work-walrus {
   position: absolute;
@@ -545,6 +549,9 @@
   gap: 10px;
   width: 100%;
   margin-top: 4px;
+}
+.fg-reveal-actions .ff-button {
+  width: 100%;
 }
 /* On a computer or a wide screen, the whole reveal at 1.5 times (Eric, Dec 17), where it still fits the height (a laptop's 768 does). */
 @media (min-width: 900px) and (min-height: 740px) {

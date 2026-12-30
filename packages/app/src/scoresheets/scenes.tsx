@@ -20,7 +20,7 @@ const etch = (id: string, etching: string, tier: EtchTier, slot: number, count: 
 
 /** The crown: its crate's Rook captures, and two forged singles (3/3). */
 const CROWN = copy("f1", "fire-ice-crown", "pearl", 8, 11);
-const CROWN_ON = [etch("e1", "by-rook", "gold", 0, 1235), etch("e2", "pawns-by-knight", "silver", 1, 412), etch("e3", "en-passant", "platinum", 2, 9)];
+const CROWN_ON = [etch("e1", "by-rook", "gold", 0, 1235), etch("e2", "knights", "silver", 1, 412), etch("e3", "by-queen", "platinum", 2, 96)];
 /** The Moon ride: its crate's Pawns taken and a forged Queen's Guard (4/3). */
 const MOON = copy("f2", "moon-ride", "galaxy", 12, 4);
 const MOON_ON = [etch("e4", "pawns", "silver", 0, 2087), etch("e5", "queens-guard", "transcendent", 1, 318, 4102, 655)];
@@ -29,7 +29,7 @@ const MOON_ON = [etch("e4", "pawns", "silver", 0, 2087), etch("e5", "queens-guar
 const COPIES: ForgeCopy[] = [
   { it: CROWN, on: CROWN_ON, block: null },
   { it: MOON, on: MOON_ON, block: null },
-  { it: copy("f3", "tommy-gun", "midnight", 33, 7), on: [etch("e6", "rooks-by-bishop", "gold", 1, 57)], block: null },
+  { it: copy("f3", "tommy-gun", "midnight", 33, 7), on: [etch("e6", "by-bishop", "gold", 1, 57)], block: null },
   { it: copy("f4", "pirate-hat", "red", 41, 8), on: [], block: null },
   { it: copy("f5", "candy-cane", "cobalt", 17, 12), on: [], block: null },
   { it: copy("f11", "moon-ride-hunchess", HUNCHESS_FINISH.color, 0, 3, HUNCHESS_FINISH.color2), on: [], block: "welcome" },
@@ -42,9 +42,9 @@ const COPIES: ForgeCopy[] = [
 const forge = (tier: EtchTier): ForgeView => ({ id: `scene-${tier}`, tier, gotAt: 0 });
 /** What each tier's forge made in the scenes. */
 const MADE: Record<EtchTier, EtchingView> = {
-  silver: etch("n1", "knights-by-bishop", "silver", 1, 0),
-  gold: etch("n2", "rooks-by-knight", "gold", 1, 0),
-  platinum: etch("n3", "queens-by-pawn", "platinum", 1, 0),
+  silver: etch("n1", "knights", "silver", 1, 0),
+  gold: etch("n2", "by-knight", "gold", 1, 0),
+  platinum: etch("n3", "by-queen", "platinum", 1, 0),
   transcendent: etch("n4", "rooks-rampart", "transcendent", 1, 0),
 };
 
@@ -81,7 +81,7 @@ export function ItemCardScene({ which }: { which: "three" | "four" }) {
   return <ItemPreview item={{ ...it, color2: it.color2 ?? undefined }} etchings={which === "three" ? CROWN_ON : MOON_ON} onClose={noop} />;
 }
 
-/** The end page's popup's made-up game: the crown's Rook captures +2 and Pawns taken with a knight +1; the Moon ride's Pawns taken +3, its Queen's Guard +1, +14, +2. */
+/** The end page's popup's made-up game: the crown's Rook captures +2 and Knights taken +1; the Moon ride's Pawns taken +3, its Queen's Guard +1, +14, +2. */
 export const END_MOVED: SheetMoved[] = [
   { it: CROWN, on: CROWN_ON, plus: { e1: { count: 2, moves: 0, checks: 0 }, e2: { count: 1, moves: 0, checks: 0 } } },
   { it: MOON, on: MOON_ON, plus: { e4: { count: 3, moves: 0, checks: 0 }, e5: { count: 1, moves: 14, checks: 2 } } },

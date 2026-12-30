@@ -41,7 +41,6 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | Crowd (the mode) | Povo | "Multidão" is too long beside "· 50 v 50" |
 | lobby | sala | |
 | Quick chat | Frases | "Chat rápido" is 11 characters to English's 10; the profile's "Quick chat and emoji" is "Frases e emoji" |
-| scoresheet | planilha | the Brazilian chess word |
 | move | lance | |
 | check / checkmate | xeque / xeque-mate | |
 | stalemate | afogamento | |
@@ -90,7 +89,7 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | pairing | emparceiramento | |
 | ride | montaria | |
 | locker / inventory | armário / inventário | |
-| Forge (the thing you spend) | Forja | the Forge Crate, Welcome Crate and Champion Capsule are names, so they stay English, feminine: "uma Welcome Crate" |
+| Forge Crate, Welcome Crate, Champion Capsule | unchanged | they're names, so they stay English, feminine: "uma Welcome Crate" |
 | Welcome Chest | Baú de Boas-vindas | |
 | Last Stand / Strike | Última Defesa / Golpe | |
 | last seen | visto | |
@@ -115,14 +114,14 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | boss crate / crate key | caixa de chefe / chave de caixa | |
 | full coins | moedas completas | |
 | the item tiers | Comum, Incomum, Raro, Épico, Lendário, Mítico | |
-| Transcendent (ranks, items, forges, etchings) | Transcendente | the spin is "Giro Transcendente" |
+| Transcendent (ranks, items, etchings) | Transcendente | the spin is "Giro Transcendente" |
 | top-spin item | item do Giro Supremo | |
 | rider | cavaleiro | |
 | purity / shiny | pureza / reluzente | |
 | HunChess gold and black | ouro e preto HunChess | |
 | Head, Face, Ride, Outfit (the locker's tabs) | Cabeça, Rosto, Montaria, Roupa | |
-| etching / forge (verb) / blacksmith | gravura / forjar / ferreiro | |
-| starter item (welcome, tutorial) | item inicial | on the forge's small tiles |
+| etching / to etch / blacksmith | gravura / gravar / ferreiro | one word for what he sells and what's on an item, Dec 30 |
+| starter item (welcome, tutorial) | item inicial | on the blacksmith's small tiles |
 | coin boost / crate bonus | boost de moedas / bônus de caixas | |
 | refund / return (an item) / chargeback | reembolso / devolução / contestação | the first mention adds "(chargeback)" |
 | odds | chances | |

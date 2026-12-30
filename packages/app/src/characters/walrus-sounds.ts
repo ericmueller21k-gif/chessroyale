@@ -28,7 +28,7 @@ const SOUNDS: Record<WalrusSound, (rate: number) => Float32Array> = {
   last: (rate) => blow(rate, 465, 84, 1.1, 0.5),
   tap: (rate) => blow(rate, 980, 210, 0.16, 0.22),
 };
-const LEVEL: Record<WalrusSound, number> = { strike: 0.2, last: 0.24, tap: 0.09 };
+const LEVEL: Record<WalrusSound, number> = { strike: 0.16, last: 0.17, tap: 0.065 };
 
 const cache = soundCache("walrus");
 /** The samples for one of his sounds at a sample rate (made once, then reused). */
