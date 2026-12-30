@@ -70,6 +70,8 @@
   "notices.noAnswer": "O HunChess não respondeu. Confira sua conexão e tente de novo.",
   "notices.reported": "Obrigado, vamos verificar.",
   "notices.leftAway": "Você ficou ausente dessa partida por tempo demais: um bot pegou sua vaga, e contou como derrota.",
+  "notices.awayFloor": "Você se ausentou demais e saiu do andar.",
+  "notices.awayFloorLife": "Você se ausentou demais, saiu do andar e perdeu uma vida.",
   "notices.leftEarly": "Você saiu antes de a partida começar.",
   "notices.leftOut": "Você saiu depois de ser eliminado.",
   "notices.leftKicked": "Você foi tirado do grupo.",

@@ -357,7 +357,8 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   the small ticket one by one, top first, `inGapMs` (50) apart, each moving and shrinking for `inMs` (420; `tk-in`, its end measured as they
   go): the ticket bounces (`bounceMs`) and your total counts up by one with a tick (`questTick`) as each lands, to your tickets now, and
   stays. The count's width is its final digits' from the first frame, so the ticket never moves. A tap skips to the end; reduced motion
-  shows the end at once. A party floor's total is read from the seal's card once (`towerApi.shop`; no answer: it counts this floor's); a
+  shows the end at once. A party floor's total is read from the seal's card once the XP has come (`towerApi.shop`; no answer: it counts this floor's), and with it the
+  crate the floor just paid you, if it did (`crate`, server `towerCrateWon`): its picture and "+1 Winter Crate" where the piles were; a
   won floor the server couldn't save shows why in the XP's place. A won floor has no line above its button (the old "+30 You have N
   tickets." row, its best-move line and "Next: floor 2 …" went); a floor not won keeps its line. The button on every floor is the gold
   arcade "◀ BACK TO THE TOWER" (`tw-back`; its name stays "Back to the Battle Tower", Nov 22), a little further from the quests than the
@@ -782,7 +783,7 @@ written the same way, Dec 13, `SHOP_TOWER_COUNTER_SIGN`, a `low` sign the seal's
   climbs.") is the Durable
   Object's read of everyone's copies (`preparePartyFloor`), read again when its people change or a floor ends (3 s later while a member's
   last floor is still being written); a change of plan un-readies everyone; START reads it again and must find the plan they readied for;
-  a seat whose account has been deleted holds it ("… Kick them to climb on"; not read again until a kick or a leave). Out without leaving (kicked, turned away, closed), you're told in the town or at home (`onTowerPartyOver`). Kick is refused from
+  a seat whose account has been deleted holds it ("… Kick them to climb on"; not read again until a kick or a leave). Out without leaving (kicked, turned away, closed), you're told in the town or at home (`onTowerPartyOver`). Resign on a party's floor says what it costs you (match-exit.ts), and a floor you were away from too long says so back in the tower, with the life if it cost one ([party-words](../decisions/2026-12-30-tower-party-words.md)). Kick is refused from
   START until the room says the floor is over (`towerFloorOn`; the view's `tower.floor`); should its word never come (a room nobody
   reached, or its call lost), the party asks the room every `TOWER_PARTY.floorCheckMs` (`takeFloorCheck`, the room's `partyBattleDone`)
   and ends the floor itself once the room has closed or reached its results. The leader

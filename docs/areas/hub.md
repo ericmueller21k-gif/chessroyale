@@ -470,6 +470,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   to admins (`profile.admin`, ADMIN_EMAILS). Gone the same
   day: the pre-game votes' switch (always on; `?augments=0` is a test switch), Classic's
   opening moves stepper (Classic plays its default), the sound lab (`?soundlab`: its choice is the Reveal sound).
+  Nothing moves as it loads (Dec 30, [decision](../decisions/2026-12-30-settings-still.md)): FRIENDS is greyed at its full height until the
+  list comes, and ACCOUNT is the page's last section until the account is here. Anything new that waits on an answer does the same.
 - **Board colors** (Oct 18): three small boards side by side, Classic, Green and Gold, each a few squares in its own colors
   with the last move, a piece, its move dots and a capture ring; the picked one is gold, as the other choices are. A tap
   changes every board on this device at once; only this device (`brc.boardColors`): other players see their own. How it

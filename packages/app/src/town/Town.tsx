@@ -114,7 +114,7 @@ import { HiddenRoomClient, type RoomOutcome } from "./hidden-net.ts";
 import { keepHiddenFight } from "./hidden-fight.ts";
 import { RoomNote } from "./HiddenRoom.tsx";
 import { Confirm } from "../components/MatchMenu.tsx";
-import { TOWER_WORDS, askFloor, enterTowerFloor, floorAfter, livesOf, startOver, towerApi, type FloorPlay, type FloorStart, type RunKind, type TowerStripInfo } from "../tower.ts";
+import { TOWER_WORDS, askFloor, enterTowerFloor, floorAfter, floorTookLife, livesOf, startOver, towerApi, type FloorPlay, type FloorStart, type RunKind, type TowerStripInfo } from "../tower.ts";
 import { enterPartyFloor, onPartyFloor, partyFloorInfo, partyMates, rejoinTowerParty, type PartyFloor } from "../tower-party.ts";
 import type { FloorScript } from "./shops/tower-floor-scene.ts";
 import type { ClerkSay } from "./shops/tower-scene.ts";
@@ -220,7 +220,7 @@ const bossReady = (id: string): boolean => bossIn(id) || testParams().has("intro
  * Back into the tower: a floor's match just ended (its result, sent once: tower.ts FloorPlay.settle), a party floor's (its result the
  * room's: Nov 20), or a friend's party joined from their invite (`lobby`: the tower's lobby, to its clerk).
  */
-export type TowerBack = { play: FloorPlay } | { party: TowerStripInfo & { won?: boolean } } | { lobby: true };
+export type TowerBack = { play: FloorPlay } | { party: TowerStripInfo & { won?: boolean; /** The room let you go: gone too long. */ away?: boolean } } | { lobby: true };
 /** Reduced motion asked for: no walking in the tower's floor room (the design's §4). */
 const stillNow = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -1004,6 +1004,7 @@ export function TownScreen({
     if (!shown) floorS.current = null;
     // (A result that didn't reach the server is said wherever you land: in the room, or on the street after all.)
     if (back.error && !gone.current) setNote(back.error);
+    else if ("party" in b && b.party.away && !gone.current) setNote(t(back.life ? "notices.awayFloorLife" : "notices.awayFloor"));
   };
   /**
    * The last town spot (spot.ts) on a new town load: straight into that return point (its front room, by its keeper: the Battle Tower in
@@ -1057,10 +1058,11 @@ export function TownScreen({
         const copy = a.body.runs[f.mine === "solo" ? "solo" : "party"];
         // (Your copy on past the floor: won, or a life spent (Nov 20); none open: the climb is over.)
         if (!copy?.fight?.lobby) {
-          const { on, cleared, again } = floorAfter(copy, f.floor);
+          const after = floorAfter(copy, f.floor);
+          const { on, cleared, again } = after;
           // (Left before it counted: the lobby, as a solo climb's free leave. Dec 30: the clerk said the climb was over.)
           if (again) return { lobby: true, error: null, floor: f.floor, mode: "won", lives: copy!.lives };
-          return { lobby: false, error: null, floor: f.floor, mode: on ? "won" : "out", lives: copy ? copy.lives : 0, cleared, ...(on ? {} : { climb: climbOf(had !== null && a.body.best.solo > had) }) };
+          return { lobby: false, error: null, floor: f.floor, mode: on ? "won" : "out", lives: copy ? copy.lives : 0, cleared, life: floorTookLife(after, f.lives), ...(on ? {} : { climb: climbOf(had !== null && a.body.best.solo > had) }) };
         }
       }
       await later(1000);
@@ -4626,7 +4628,7 @@ type Way =
   | { by: "challenge" }
   | { by: "straight"; line: string; arrived?: RoomPart; at?: { c: number; r: number }; floor?: number; atKeeper?: boolean };
 /** Where a floor's result takes you back (Town.tsx `towerBack`): the lobby or the floor room, and the climb as it ended (Dec 20: the clerk's lines). */
-type TowerBackTo = { lobby: boolean; error: string | null; floor: number; mode: "won" | "out"; lives: number; /** The floor won, as your own climb says. */ cleared?: boolean; climb?: ClimbEnd };
+type TowerBackTo = { lobby: boolean; error: string | null; floor: number; mode: "won" | "out"; lives: number; /** The floor won, as your own climb says. */ cleared?: boolean; /** It cost your climb a life. */ life?: boolean; climb?: ClimbEnd };
 /** A building the town can open you straight into (spot.ts): one of this town's homes that is a return point (shops.ts `ShopDef.returnPoint`: the Battle Tower alone, Eric, Dec 9). */
 const canStartIn = (home: string): boolean => HOMES.some((h) => h.id === home) && isReturnPoint(home);
 /** Where this account's last town spot is kept on this device (a guest's own id too). */

@@ -2314,6 +2314,24 @@ function RidingAvatar({ id, c, mount, side, rider, held, live }: { id: string; c
 }
 
 /**
+ * How far down its box a drawn figure starts (its hat, or its head), as a share of the box; `box` holds one Avatar. Read off the shapes
+ * themselves, as a skin moves a hat up or down.
+ */
+export function figureTop(box: Element): number {
+  const at = box.getBoundingClientRect();
+  if (!at.height) return PAWN_TOP;
+  let top = box.querySelector(".avatar > piece") ? PAWN_TOP : 1;
+  for (const e of box.querySelectorAll(".avatar svg :is(path, circle, ellipse, rect, polygon, polyline, line, image, use)")) {
+    if (e.closest("defs, clipPath, mask, pattern, symbol")) continue;
+    const r = e.getBoundingClientRect();
+    if (r.width || r.height) top = Math.min(top, (r.top - at.top) / at.height);
+  }
+  return Math.max(CAP / 100, top);
+}
+/** The bare pawn's head (captures.ts PIECE_INK: its foot less its height). */
+const PAWN_TOP = 0.1875;
+
+/**
  * A player as a pawn (or a snowman) wearing their items: skin, then face, head and a weapon at their side. Used in
  * the votes, the cut screen, the queue and profiles. `ride` (the locker and the profiles, Oct 31): on their ride, if they
  * have one on, in its idle; everywhere else a ride isn't drawn (a match's screens, the crowd, home's pawn). `live` (Nov 25): its

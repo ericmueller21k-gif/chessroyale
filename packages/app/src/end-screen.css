@@ -1380,11 +1380,44 @@
   height: 30px;
   min-height: 0;
 }
+/* (One room for every game and language, Dec 30: the longest step of a game under 100, German's "82 von 82 · 41… gxh1=Q#".) */
 .dv-steps-text {
+  min-width: 144px;
   font-size: 12px;
   font-weight: 700;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+  display: inline-grid;
+  justify-items: center;
+}
+.dv-steps-text > span {
+  grid-area: 1 / 1;
+}
+.dv-steps-room {
+  visibility: hidden;
+}
+/* (A small window's strip: closer together, the clock only as wide as its time, so a 16-letter name beside a flag is whole there after a
+   long game too; Dec 30.) */
+@container (max-width: 560px) {
+  .dv-strip > .dv-steps {
+    gap: 2px;
+    margin-left: -3px;
+  }
+  .dv-steps .nav-btn {
+    width: 22px;
+    padding: 0;
+  }
+  .dv-strip:has(.dv-steps) > .dv-clock::before {
+    content: none;
+  }
+  .dv-steps-text {
+    min-width: 122px;
+    font-size: 10.5px;
+    word-spacing: -1px;
+  }
+  .dv-strip:has(.dv-steps) > .dv-strip-who {
+    padding-right: 0;
+  }
 }
 @media (max-width: 899px), (max-height: 599px) {
   .screen.dv-end {

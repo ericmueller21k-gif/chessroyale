@@ -1148,8 +1148,10 @@ export function App() {
         setCurrentMatch(null);
         forgetSeat(m.code);
         // (The room's own word is the town's while you wait in it; else why you're back: away too long, or it ended without you.)
-        if (!floorWaits) setTowerPartyNote(endedNote(m.gone!, m.leftHow));
-        return intoTower(m, unmet(m), floorWaits);
+        // (Away: the town says what it cost, once your climb is read. Town.tsx `towerBack`.)
+        const away = m.leftHow === "away";
+        if (!floorWaits && !away) setTowerPartyNote(endedNote(m.gone!, m.leftHow));
+        return intoTower(m, unmet(m) && !away, floorWaits);
       }
       showEnded(m.code, m.gone!, result, m.leftHow);
     };
@@ -3056,7 +3058,7 @@ export function App() {
     // (Left before its battle showed: the tower's lobby, with no result to wait for.)
     else if (partyFloor && early) setTowerBack({ lobby: true });
     // (The party's result goes with it: a friend's climb isn't on this device's account to read, Dec 4.)
-    else if (partyFloor) setTowerBack({ party: { ...partyFloor, won: m?.phase.kind === "results" && !!m.phase.bossResult && floorOutcome(m.phase.bossResult) === "won" } });
+    else if (partyFloor) setTowerBack({ party: { ...partyFloor, won: m?.phase.kind === "results" && !!m.phase.bossResult && floorOutcome(m.phase.bossResult) === "won", away: m instanceof NetMatch && m.leftHow === "away" } });
     setTownSeat(null);
     setTownStand(null);
     setShowTown(true);
