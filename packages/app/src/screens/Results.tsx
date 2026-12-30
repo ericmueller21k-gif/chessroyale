@@ -1,7 +1,7 @@
 import { ChallengeResultCard } from "../components/MatchChallenges.tsx";
 import { applyMove } from "@chessroyale/chess";
 import { MiniBoard } from "../components/MiniBoard.tsx";
-import { bossAlone, bossEndAlone, elimination, isCrowdFifty, lossRows, myTeam, oneSeat, scoreDp, type GameView } from "../game.ts";
+import { bossAlone, bossEndAlone, bossTogether, elimination, isCrowdFifty, lossRows, myTeam, oneSeat, scoreDp, type GameView } from "../game.ts";
 import { modeRankChange, yourModeRank } from "../ranked.ts";
 import { useState } from "preact/hooks";
 import { BoardReview, Breakdown } from "../components/Breakdown.tsx";
@@ -279,10 +279,10 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
   // Whether it counted for your ranking, in words (the rule: RANKING in settings.ts).
   const counted = (
     <>
-      {/* (A boss battle's solo note: it says nothing of ranking, Eric, Nov 8; a lobby's line stays, but for a lobby of one seat, Santa's, and a tower party's floor: no floor counts for it, Dec 24.) */}
+      {/* (A boss battle's solo note: it says nothing of ranking, Eric, Nov 8; a lobby's line stays, but for a lobby of one seat, Santa's, and a tower party's floor: no floor counts for it, Dec 24; nor two or more real people against a boss: bossTogether.) */}
       {/* (One device's word stood alone somewhere in it: why it pays as a solo game, in place of the unranked line.) */}
       {(match.unvouched || match.unaudited) && noResult !== "board" && <p class="results-unranked">{t(match.unvouched ? (match.unscored ? UNSCORED_LINE : UNVOUCHED_LINE) : UNAUDITED_LINE)}</p>}
-      {match.ranked === false && !match.unvouched && !match.unaudited && noResult !== "board" && (match.serverPaced || !bossResult) && !tower && !oneSeat(match) && (
+      {match.ranked === false && !match.unvouched && !match.unaudited && noResult !== "board" && (match.serverPaced || !bossResult) && !tower && !bossTogether(match) && !oneSeat(match) && (
         <p class="results-unranked">
           {match.partied
             ? t(PARTIED_LINE)

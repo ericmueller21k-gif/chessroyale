@@ -1,0 +1,52 @@
+import { expect, type Page } from "@playwright/test";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
+
+/**
+ * A party's pawns in a battle, at every key size (Dec 30): each teammate's mark ("…") and Kick clear of every teammate's hat, the other
+ * buttons, the players panel and the chat, and on the screen. `mates`: how many teammates. With three (their own rows, `dk-party`) your
+ * pawn is clear of them and their marks, and the marks of the board; a Boss Battle party's two stand behind it, over the board's edge.
+ */
+export async function partyPawnsClear(page: Page, mates: 2 | 3, still?: (width: number) => Promise<unknown>): Promise<void> {
+  // (Bots always pick: as this page has it, only you have, over a minute ago, so each teammate has a live Kick.)
+  const waiting = (on: boolean) =>
+    page.evaluate((kick) => {
+      const m = (window as any).match;
+      m.partyKick ??= () => {};
+      m.party.leader ??= m.myId;
+      m.livePicks = () => (kick ? [{ playerId: m.myId, move: "a2a3", at: Date.now() - 61_000 }] : []);
+      m.emit();
+    }, on);
+  for (const { name, width, height } of KEY_SIZES) {
+    await page.setViewportSize({ width, height });
+    for (const kick of [false, true]) {
+      await waiting(kick);
+      await expect(page.locator(kick ? ".dk-kick:not(.off)" : ".dk-mate-state.think")).toHaveCount(mates);
+      await expect(async () => {
+        const wrong = await page.evaluate((n) => {
+          type Box = { n: string; l: number; t: number; r: number; b: number };
+          const box = (name: string, e: Element): Box => (({ left, top, right, bottom }) => ({ n: name, l: left, t: top, r: right, b: bottom }))(e.getBoundingClientRect());
+          // (A pawn's box and the 9% over it that a hat may take: Items.tsx, CAP.)
+          const pawn = (name: string, e: Element): Box => (({ t, b, ...x }) => ({ ...x, t: t - (b - t) * 0.09, b }))(box(name, e));
+          const all = (q: string, name: string, f = box) => [...document.querySelectorAll(q)].filter((e) => e.getBoundingClientRect().width > 0).map((e, i) => f(`${name} ${i + 1}`, e));
+          const team = all(".dk-mate-art .avatar", "teammate", pawn);
+          const marks = all(".dk-mate-state", "mark");
+          const you = all(".you-pawn-bob .avatar", "you", pawn);
+          const out: string[] = [];
+          const apart = (a: Box, b: Box) => {
+            const [w, h] = [Math.min(a.r, b.r) - Math.max(a.l, b.l), Math.min(a.b, b.b) - Math.max(a.t, b.t)];
+            if (w > 0.5 && h > 0.5) out.push(`${a.n} on ${b.n} by ${w.toFixed(1)} x ${h.toFixed(1)}`);
+          };
+          if (team.length !== n || marks.length !== n || you.length !== 1) out.push(`${team.length} teammates, ${marks.length} marks, ${you.length} of you`);
+          marks.forEach((m, i) => {
+            for (const o of [...team, ...(n === 3 ? you : []), ...marks.slice(i + 1), ...all(".dk-panel", "the panel"), ...all(".under-board", "the chat"), ...(n === 3 ? all(".board-row > .board-wrap", "the board") : [])]) apart(m, o);
+            if (m.l < 0 || m.t < 0 || m.r > innerWidth || m.b > innerHeight) out.push(`${m.n} off the screen`);
+          });
+          if (n === 3) for (const m of team) for (const y of you) apart(y, m);
+          return out;
+        }, mates);
+        expect(wrong, `${name}, ${kick ? "Kick" : "thinking"}`).toEqual([]);
+      }).toPass({ timeout: 5_000 });
+    }
+    await still?.(width);
+  }
+}

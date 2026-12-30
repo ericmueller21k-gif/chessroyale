@@ -572,6 +572,12 @@ export const bossEndAlone = (m: Pick<GameView, "phase" | "totalPlayers">) =>
  */
 export const oneSeat = (m: Pick<GameView, "settings">) => m.settings.lobbySize === 1;
 
+/**
+ * Two or more real people in a boss battle, whoever is out (Dec 30): its end page says nothing of ranking. The line counts real players
+ * against the mode's need, and told a team of four "fewer than 2 real players".
+ */
+export const bossTogether = (m: Pick<GameView, "settings" | "standings">) => !!m.settings.raid && m.standings().filter((s) => !s.isBot).length >= 2;
+
 /** A Boss Battle party's battle: you and your teammates from the Boss Battle screen (not a tower party's floor, not the Hidden Boss's room). */
 export const bossTeam = (m: Pick<GameView, "settings" | "party" | "towerParty" | "hiddenRoom">) => !!m.settings.raid && !!m.party && !m.towerParty && !m.hiddenRoom;
 
