@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { t as shown } from "../src/i18n/index.ts";
 import { describe, expect, it } from "vitest";
-import { CHROMAS, TRADES, TRACKERS, FORGE_LINES, BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LADDER, LEAVES, MODE_RANKS, PAYMENTS, PLAY_COINS, RANKED_1V1, SHOP, SOLO_PAY, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, keyPrice, offerLine, offerPrice, shopBossCrates, zoneControl } from "@chessroyale/core";
+import { CHROMAS, TRADES, TRACKERS, FORGE_LINES, BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LADDER, LEAVES, MODE_RANKS, PAYMENTS, PLAY_COINS, RANKED_1V1, SHOP, SOLO_PAY, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, BOSS_ADMIN_FIRST, BOSS_CRATES, controlLabel, dollars, isPlayable, keyPrice, offerLine, offerPrice, shopBossCrates, zoneControl } from "@chessroyale/core";
 import { clockLabel } from "@chessroyale/chess/squads";
 import { CREDITS, HANDBOOK_DEFAULTS, HANDBOOK_INTRO, handbookAnchors, handbookPage, handbookPlainText, handbookSections, scoresheets } from "../src/handbook/content.ts";
 import { anchorsOf, inlineText, linksOf, parse, plainText } from "../src/handbook/markdown.ts";
@@ -241,6 +241,15 @@ describe("the Handbook's numbers come from the settings", () => {
     expect(text("crates")).toContain("A boss's ride from its own crate always comes in Pearl, Rainbow, Gold Leaf, Aurora or Galaxy, each equally likely, and Rainbow, Gold Leaf, Aurora and Galaxy come from no other crate.");
   });
 
+  it("a boss crate with more than one ride (Dec 30): its line only once a boss players can meet has one, never while he's in the game for admins first", () => {
+    const line = "When a boss has more than one ride, the crate's page shows the chance of each.";
+    const said = (severalRides: boolean) => handbookPage({ ...HANDBOOK_DEFAULTS, severalRides }).sections.find((s) => s.id === "crates")!.blocks.flatMap((b) => (b.kind === "para" ? [inlineText(b.inlines)] : [])).join(" ");
+    expect(said(false)).toContain("their Transcendent spin gives only their boss's own rides. Landing on Rider");
+    expect(said(false)).not.toContain(line);
+    expect(said(true)).toContain(line);
+    expect(HANDBOOK_DEFAULTS.severalRides).toBe(BOSS_CRATES.some((c) => c.rides.length > 1 && !BOSS_ADMIN_FIRST.includes(c.boss)));
+  });
+
   it("the random champion (Dec 21): its price, champions and colors with their odds, once one is on sale; nothing about it before", () => {
     const said = (roll: readonly string[], id = "crates", capsule: readonly string[] = []) => handbookPage({ ...HANDBOOK_DEFAULTS, champions: { price: 500, roll, capsule } }).sections.find((s) => s.id === id)!.blocks.flatMap((b) => (b.kind === "list" ? b.items.map(inlineText) : [])).join(" ");
     expect(said([])).not.toContain("champion");
@@ -412,13 +421,12 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
 });
 
 describe("the credits (in the terms)", () => {
-  it("four lines (Eric, Dec 1): Stockfish and Maia with their source, everything else one link to the licenses file, and every sound ours, none made with AI", () => {
+  it("four lines (Eric, Dec 1): Stockfish and Maia with their source, everything else one link to the licenses file, and every sound ours", () => {
     const blocks = parse(CREDITS);
     expect(blocks).toHaveLength(1);
     expect(blocks[0]!.kind === "list" && blocks[0]!.items.length).toBe(4);
-    // (Eric, Dec 1: "none of the music, in fact none of the sounds in the game, were generated with AI... it's too important to leave out.")
-    // (Eric, Dec 3–4, word for word, in the credits and under the Handbook's title: docs/decisions/2026-12-04-every-sound-ours.md.)
-    const LINE = "Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves. None of it was made with AI.";
+    // (In the credits and under the Handbook's title: docs/decisions/2026-12-30-sound-line.md.)
+    const LINE = "Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves.";
     expect(CREDITS).toContain(`**Music and sounds:** ${LINE}`);
     expect(HANDBOOK_INTRO).toContain(LINE);
     expect(linksOf(blocks)).toEqual(["/engine/stockfish-source.tar.gz", "/engine/COPYING.txt", "/engine/maia/maia-box-source.tar.gz", "/licenses/third-party.txt"]);

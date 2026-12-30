@@ -703,6 +703,8 @@ export const TOWN_FEEL = {
     "birdie-train": { foot: 96, shadow: 0 },
     // (Dec 28: Bramble's wand floats, over its own ground shadow.)
     "honey-wand": { foot: 98, shadow: 0 },
+    // (Dec 30: the unicycle stands on its own ground shadow, under its wheel, in every view.)
+    unicycle: { foot: 98, shadow: 0 },
     // (The crate riders, Nov 27: the cart's and the board's wheels, the vacuum's base; the carpet and the rocket float, their own shadow.)
     "shopping-cart": { foot: 97, shadow: 1.2 },
     "robot-vacuum": { foot: 96, shadow: 1.1 },

@@ -53,7 +53,7 @@
   "crates.picked": "{crate} уже в твоём инвентаре.",
   "crates.openThis": "Открыть этот кейс",
   "crates.inside": "Что внутри",
-  "crates.exclusive": "{ride} из этого кейса всегда в цветах {colors}, шансы равны.",
+  "crates.exclusive": "{ride} из этого кейса всегда {n|бывает|бывают|бывают} в цветах {colors}, шансы у всех цветов равны.",
   "crates.exclusiveOnly": "Больше нигде не {n|встречается|встречаются|встречаются}: {colors}.",
   "crates.spin": "Спин «Абсолют»",
   "crates.rider": "Всадник",

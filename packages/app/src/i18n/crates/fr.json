@@ -53,7 +53,7 @@
   "crates.picked": "{crate} est dans votre inventaire.",
   "crates.openThis": "Ouvrir cette caisse",
   "crates.inside": "Contenu",
-  "crates.exclusive": "{ride} de cette caisse est toujours en {colors}, avec les mêmes chances.",
+  "crates.exclusive": "{ride} de cette caisse {n|est|sont} toujours en {colors}, chaque couleur ayant les mêmes chances.",
   "crates.exclusiveOnly": "{colors} {n|ne vient|ne viennent} de nulle part ailleurs.",
   "crates.spin": "Tirage Transcendant",
   "crates.rider": "Monture",

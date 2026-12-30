@@ -5732,8 +5732,8 @@ export const SPRING_CRATE = {
 
 /**
  * The boss crates' random riders (Eric, Dec 5; docs/decisions/2026-12-05-boss-crate-riders.md; core's `RIDER`, crates.ts). The five
- * crate riders (`CRATE_RIDES`) come only from boss crates, through a rider tile on the strip. The boss's own ride, won from its own
- * crate's Transcendent spin (its odds unchanged), always comes in one of `exclusiveColors`, and nothing else can roll Rainbow, Gold Leaf, Aurora or Galaxy.
+ * crate riders (`CRATE_RIDES`) come only from boss crates, through a rider tile on the strip. A boss's own ride, won from its own
+ * crate's Transcendent spin, always comes in one of `exclusiveColors`, and nothing else can roll Rainbow, Gold Leaf, Aurora or Galaxy.
  */
 export const BOSS_CRATE_RIDERS = {
   /** The rider tile's weight on a boss crate's strip, out of 100 ("I'd rather it be 2%"), taken from Common's 40. */
@@ -5742,7 +5742,13 @@ export const BOSS_CRATE_RIDERS = {
   tease: 0.1,
   /** How likely each tease is (Eric: "it either like shoots, or it like bounces back, or it like moves forward and it misses it"). */
   teases: { shoot: 1, back: 1, miss: 1 },
-  /** The boss's own ride's colors from its own crate, each as likely (Eric, Dec 5: all five of the mockup's). */
+  /**
+   * A boss's second ride's share of its crate's Transcendent spin, out of 100, by item id (Dec 30: the unicycle 20, so 0.4% a crate, and
+   * the Honey Wand the other 80, 1.6%). A ride not listed shares what's left: all 100 (2% a crate) where it's its boss's only one.
+   * Leave at least one ride of each boss unlisted: with every one listed, these shares are ignored and the rides split the spin evenly.
+   */
+  rideShares: { unicycle: 20 } as Readonly<Record<string, number>>,
+  /** The boss's own rides' colors from its own crate, each as likely (Eric, Dec 5: all five of the mockup's). */
   exclusiveColors: ["pearl", "rainbow", "gold-leaf", "aurora", "galaxy"] as readonly string[],
 } as const;
 
@@ -7057,8 +7063,10 @@ export const RIDE_SOUND = {
     "boingo-pogo": { kind: "steps", level: 0.3, boings: [0, 0.245, 0.49, 0.735], lengthS: 0.245, on: "takeoff" },
     /** Birdie's Train (Nov 23): his own train run, made in code as his sounds are (birdie-sounds.ts BIRDIE_RIDE_LOOP), no file. */
     "birdie-train": { kind: "loop", rate: 1, synth: "birdie" },
-    /** Honey Wand (Dec 28): the Magic Carpet's twinkle (its file a copy of the carpet's); both float. */
+    /** Honey Wand (Dec 30, its own; the Magic Carpet's twinkle until then): a low, soft hum and one slow drip a second. */
     "honey-wand": { kind: "loop", rate: 1 },
+    /** Circus Unicycle (Eric, Dec 30: "something subtle like a wheel moving"): only the tire's soft hum and a spoke's light tick. */
+    unicycle: { kind: "loop", rate: 1 },
     // (Dec 2: the rides that had none, made in code by scripts/ride-sounds.ts into files (scripts/ride-synths.ts says how each is
     // made); Eric's OK on these eight, and on the last five on Dec 6 (Riding Chirp, Alfil's Howdah, Balloon Pup, Big Boy's Buggy and the
     // Paper Crane): docs/decisions/2026-12-02-ride-sounds-all.md, docs/decisions/2026-12-06-ride-sounds-five.md.)

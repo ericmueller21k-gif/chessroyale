@@ -11,7 +11,6 @@ Mono WAV, 24 kHz, 16 bit, 1.2 s: one loop of exactly 1 s with 0.1 s of itself ei
 | puddles-mower.wav | Puddles' Mower | a small engine's putter (Eric picked the second of two sketches, Nov 15); commit 4390fa84 |
 | ginger-sled.wav | Candy Cane Sled | jingle bells, shaken: three shakes a second, each a knock on three bells and the pellets rattling on (Eric, Nov 15: "Bells are good to go yes"); 48 kHz and not low-passed, as four fifths of a jingle bell is above 8 kHz, so it plays round the game sounds' 6 kHz softening (`bright`); commit 1bf323b6 |
 | santas-sleigh.wav | Santa's Sleigh | a byte-for-byte copy of ginger-sled.wav (Dec 17: the sleigh is the sled's rig, and its sound is the sled's jingle bells) |
-| honey-wand.wav | Honey Wand | a byte-for-byte copy of magic-carpet.wav (Dec 28: both float, and its twinkle suits a bubble wand) |
 
 Dec 2, 2026 (Eric: sounds for every ride that had none): made in code, no samples, by `scripts/ride-sounds.ts --game` from
 `scripts/ride-synths.ts` (each ride's recipe and Eric's notes there); samples and the redos on `stills/ride-sounds`. Mono WAV, 24 kHz,
@@ -38,6 +37,8 @@ file is its one-shots back to back (`RIDE_SOUND`'s `boings` and `lengthS`).
 | magic-carpet.wav | Magic Carpet | twelve twinkles a second on high bells (A major pentatonic, A6 to A7) at scattered times, glitter dusting through them, over a soft airy pad (Eric, Dec 17: "more like a sparkly thing") |
 | skateboard.wav | Skateboard | the bearings up front, like one spun in the hand: a bright metal whir of tiny rings (2.6 to 4 kHz) swelling 12 times a second over a light roll, and a very faint sidewalk seam once a second (Eric, Dec 17: "almost like ball bearings, more like a wheel spinning"; take B) |
 | rocket.wav | Rocket | a retro spaceship's engine: a buzzy 55 Hz drone through a resonant filter opening and closing twice a second ("wow, wow"), a slow beat in its hum and a thin warble over it (Eric, Dec 17: "an outer space kind of repetitive thing") |
+| honey-wand.wav | Honey Wand | its own since Dec 30 (the Magic Carpet's until then): a low, soft hum (G and D) over a faint wet film, with one slow glub and one small drop a second, 2 dB under the usual level |
+| unicycle.wav | Circus Unicycle | only its wheel: the tire's soft, low hum and a spoke's very light tick four times a second, 4 dB under the usual level (Eric, Dec 30: "make it something subtle like a wheel moving") |
 
 The last four were remade on Dec 17 after Eric heard the first takes. Each has two takes, made by
 `scripts/ride-sounds.ts <dir> --variants` (as `variants/<id>-A.wav` and `-B.wav`; also on branch `claude/ride-sounds-variants`).

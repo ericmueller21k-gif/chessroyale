@@ -123,7 +123,7 @@ export interface ShopDef {
    * to Talk, one at random each time, in a bubble over him (his shop's own card comes later).
    */
   aside?: { readonly called: Key; readonly at: readonly [number, number]; readonly keeper: readonly Sq[]; readonly talk: readonly string[]; readonly talkAt: readonly Sq[]; readonly says: readonly string[]; /** His idle's cues heard (Dec 30, the blacksmith's hammer), by how many squares away you are. */ readonly work?: (away: number) => void };
-  /** What the crate can give (its items' ids in core's ITEM_DEFS): the boss's ride first, always. */
+  /** What the crate can give (its items' ids in core's ITEM_DEFS): the boss's own rides, as its crate lists them. */
   prizes: readonly string[];
   /**
    * Above the walls: a tent's canvas, a greenhouse's glass, a pyramid's sandstone, a nursery's sky-blue ceiling with clouds and
@@ -226,7 +226,7 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
   },
   // Bramble's Honey Tree (Dec 28; an admin's town only while he's in the game for admins first): the bee in the bow tie behind the counter's
   // middle, on a step so it shows over it, drawn at its art's size. It has no name: "Shopkeeper". Roots overhead (the burrow's roof); a warm, lit room: the day tone.
-  bramble: { home: "bramble", boss: "Bramble", crate: "Bramble's Boss Crate", kid: "bramblebee", at: [7.5, 2.4], tall: 62, lift: 14, keeper: [{ c: 7, r: 2 }, { c: 8, r: 2 }], prizes: ["honey-wand"], roof: "burrow", chatTone: "day" },
+  bramble: { home: "bramble", boss: "Bramble", crate: "Bramble's Boss Crate", kid: "bramblebee", at: [7.5, 2.4], tall: 62, lift: 14, keeper: [{ c: 7, r: 2 }, { c: 8, r: 2 }], prizes: ["honey-wand", "unicycle"], roof: "burrow", chatTone: "day" },
   // The Battle Tower's lobby (Nov 19): its clerk, a penguin bellhop (nobody's kid), behind the counter at the back left, drawn at his art's
   // size (57 px: his face and bow tie clear the 30 px counter). His tag and card say "Clerk"; his card starts or continues your climb
   // (town/TowerDesk.tsx, the only way in: Eric, Nov 19). No crate. Its theme: the tower's own (`tower`, its home's: Nov 19), as in its floor

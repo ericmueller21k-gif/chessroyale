@@ -53,7 +53,7 @@
   "crates.picked": "{crate} está en tu inventario.",
   "crates.openThis": "Abrir esta caja",
   "crates.inside": "Qué contiene",
-  "crates.exclusive": "{ride} de esta caja siempre sale en {colors}, todos con la misma probabilidad.",
+  "crates.exclusive": "{ride} de esta caja siempre {n|sale|salen} en {colors}, y cada color tiene la misma probabilidad.",
   "crates.exclusiveOnly": "{colors} no {n|sale|salen} en ningún otro lugar.",
   "crates.spin": "Giro Trascendente",
   "crates.rider": "Jinete",

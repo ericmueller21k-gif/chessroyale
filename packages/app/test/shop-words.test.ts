@@ -1,3 +1,4 @@
+import { exclusiveColorsLine } from "../src/screens/Crates.tsx";
 import { restLine } from "../src/rest-words.ts";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -14,6 +15,7 @@ import {
   PURITY_BANDS,
   PURITY_EXACT,
   bonusOddsLine,
+  bossCrateOf,
   boostCrateBlurb,
   boostLine,
   boostTimes,
@@ -114,6 +116,12 @@ describe("the shop's English is core's, word for word", () => {
     for (const n of [1, 2, 5, 10]) expect(everyLevelWords(n).toLowerCase()).toBe(everyLevel(n));
     expect([t("tutorials.chest"), t("crates.chestBlurb"), t("crates.chestLocked")]).toEqual([CHEST_TEXT.name, CHEST_TEXT.blurb, CHEST_TEXT.locked]);
     expect([t("crates.thanks"), t("crates.welcomeLocked", { level: WELCOME_GIFT.openLevel })]).toEqual([WELCOME_TEXT.thanks, WELCOME_TEXT.locked]);
+  });
+
+  it("a boss crate's line on its rides' colors: one ride's, and Bramble's two (Dec 30)", () => {
+    const colors = "Pearl, Rainbow, Gold Leaf, Aurora or Galaxy, each color equally likely. Rainbow, Gold Leaf, Aurora and Galaxy come from nowhere else.";
+    expect(exclusiveColorsLine(bossCrateOf("tiger")!)).toBe(`Balloon Pup from this crate always comes in ${colors}`);
+    expect(exclusiveColorsLine(bossCrateOf("bramble")!)).toBe(`Honey Wand and Circus Unicycle from this crate always come in ${colors}`);
   });
 
   it("every crate's line, what trades from it, its own colors and its odds", () => {

@@ -53,7 +53,7 @@
   "crates.picked": "{crate} liegt in deinem Inventar.",
   "crates.openThis": "Diese Kiste öffnen",
   "crates.inside": "Inhalt",
-  "crates.exclusive": "{ride} aus dieser Kiste gibt es immer in {colors}, jede gleich wahrscheinlich.",
+  "crates.exclusive": "{ride} aus dieser Kiste {n|gibt|gibt} es immer in {colors}, jede Farbe gleich wahrscheinlich.",
   "crates.exclusiveOnly": "{colors} {n|gibt|gibt} es nirgendwo sonst.",
   "crates.spin": "Transzendenter Spin",
   "crates.rider": "Reiter",
