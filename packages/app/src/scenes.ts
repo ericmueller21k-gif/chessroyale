@@ -48,6 +48,7 @@ export const SCENES: readonly Scene[] = [
   { id: "duel-etch-pop", name: "1 v 1: scoresheet pops in both strips (a capture each)", view: "duelEtchPop" },
   { id: "duel-etch-tap", name: "1 v 1: their pawn tapped, their scoresheet's card", view: "duelEtchTap" },
   { id: "duel-etch-pop-live", name: "1 v 1: scoresheet pops, live (2 s in; the frame budget's)", view: "duelEtchPopLive" },
+  { id: "mythic-board", name: "MOCK-UP: a 1 v 1 on a Mythic board (`&board=` which)", view: "mythicBoard" },
   { id: "duel-win", name: "1 v 1: end page, a win", view: "duelWin" },
   { id: "duel-loss", name: "1 v 1: end page, a loss", view: "duelLoss" },
   { id: "duel-division-up", name: "1 v 1: end page, a division up (Gold III to Gold II)", view: "duelDivisionUp" },

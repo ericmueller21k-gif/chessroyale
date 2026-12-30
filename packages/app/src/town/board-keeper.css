@@ -240,3 +240,84 @@
   bottom: 4px;
   z-index: 2;
 }
+/* MOCK-UP: the Mythic boards' rows, first in his list: each the same height, its own moving frame round its colors, the tier's label. */
+.bk-mythic {
+  min-height: 96px;
+  padding-left: 10px;
+  border-color: rgb(244 63 94 / 0.55);
+  background: linear-gradient(100deg, rgb(244 63 94 / 0.16), transparent 55%), #2b2d38;
+}
+.bk-mythic .bk-look {
+  gap: 10px;
+}
+.bk-mythic-swatch {
+  position: relative;
+  z-index: 0;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.bk-mythic-swatch .hb {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 504px;
+  height: 504px;
+  --edge-w: 14px;
+  --edge-side: 14px;
+}
+.bk-mythic-swatch .hb-board {
+  background: repeating-conic-gradient(var(--sq-dark) 0 25%, var(--sq-light) 0 50%) 100% 0 / 42px 42px;
+}
+.bk-mythic-swatch .hb-board::before,
+.bk-mythic-swatch .hb::before,
+.bk-mythic-swatch .hb::after,
+.bk-mythic-swatch .hb-container::after {
+  display: none;
+}
+.bk-tier {
+  align-self: flex-start;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #f43f5e;
+  color: #fff;
+  font: 700 10px/1.2 Archivo, sans-serif;
+}
+.bk-name .bk-tier {
+  margin-left: 6px;
+  vertical-align: 2px;
+}
+.bk-earn .bk-line {
+  color: #e8c36a;
+}
+.bk-line.bk-earn {
+  color: #e8c36a;
+}
+/* MOCK-UP: a computer's room: the list on the left, the board you tapped large on the right. */
+@media (min-width: 1280px) {
+  .town-card:has(.bk) {
+    width: 760px;
+    max-width: 760px;
+  }
+  .bk {
+    --bk-h: clamp(400px, calc(100dvh - 268px), 560px);
+  }
+  .bk-body {
+    display: grid;
+    grid-template-columns: 306px 1fr;
+    gap: 22px;
+  }
+  .bk-list {
+    min-height: 0;
+  }
+  .bk-preview {
+    position: relative;
+    inset: auto;
+    padding-top: 12px;
+  }
+  .bk-shown {
+    border-color: var(--card-gold, #d9bb8c);
+  }
+}

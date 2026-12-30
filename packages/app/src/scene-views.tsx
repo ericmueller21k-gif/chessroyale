@@ -31,6 +31,7 @@ import {
   type XpGrant,
   isChroma,
 } from "@chessroyale/core";
+import { setAccountBoard } from "./prefs.ts";
 import { MatchRunner, applyMove, legalMoves, sanLineToUci, toSan, type Opening } from "@chessroyale/chess";
 import type { DuelSession, DuelSide, DuelSnapshot, DuelTalk } from "./duel.ts";
 import { MatchChat } from "./chat.ts";
@@ -150,7 +151,7 @@ function finisherAsked(step: "win" | "loss") {
   };
 }
 
-type DuelStep = "vote" | "countdown" | "win" | "loss" | "etch" | "etchLive" | "reconnect";
+type DuelStep = "vote" | "countdown" | "win" | "loss" | "etch" | "etchLive" | "reconnect" | "mid";
 
 /**
  * Scoresheets in a 1 v 1 (part 3): the game as the scene opens (3 plies), then 4 more a moment later: Black's pawn takes on d4 (their Moon
@@ -189,8 +190,17 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
   const etchMoves = () => (etch ? ETCH_GAME.slice(0, played) : null);
   const finMoves = () => fin && (ended && fin.reason === "checkmate" ? fin.moves : fin.moves.slice(0, -1));
   const over = () => ends && ended;
-  const moves = () => finMoves() ?? etchMoves() ?? (ends ? (step === "win" ? UCI : UCI.slice(0, 6)) : reconnect ? UCI.slice(0, 4) : []);
-  const sans = () => (etch ? ETCH_SAN.slice(0, played) : ends ? (step === "win" ? SAN : SAN.slice(0, 6)) : reconnect ? SAN.slice(0, 4) : []);
+  // (MOCK-UP, the Mythic boards: a real game's middle, `&game=` and `&ply=` which, the board `&board=`.)
+  const q = new URLSearchParams(location.search);
+  const mid = step === "mid" ? (FINISHER_GAMES[q.get("game") ?? "corner"] ?? FINISHER_GAMES.corner!).split(" ").slice(0, Number(q.get("ply") ?? 26)) : null;
+  if (mid) setAccountBoard(q.get("board"));
+  // (`&play`: the game goes on, a move every 700 ms, for the frame measurement.)
+  if (mid && q.has("play")) {
+    const rest = (FINISHER_GAMES[q.get("game") ?? "corner"] ?? "").split(" ").slice(mid.length);
+    setInterval(() => rest.length > 1 && (mid.push(rest.shift()!), listeners.forEach((l) => l())), 700);
+  }
+  const moves = () => mid ?? finMoves() ?? etchMoves() ?? (ends ? (step === "win" ? UCI : UCI.slice(0, 6)) : reconnect ? UCI.slice(0, 4) : []);
+  const sans = () => (mid ? mid.map((m, i) => toSan(fenAfter(mid.slice(0, i)), m)) : etch ? ETCH_SAN.slice(0, played) : ends ? (step === "win" ? SAN : SAN.slice(0, 6)) : reconnect ? SAN.slice(0, 4) : []);
   const xp = sampleXp(step === "win");
   const talk: DuelTalk = {
     lines: () => [],
@@ -214,7 +224,7 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
       code: "SCENE",
       bot: false,
       you: "w",
-      phase: over() ? "over" : etch || reconnect || fin ? "play" : "overlay",
+      phase: over() ? "over" : etch || reconnect || fin || mid ? "play" : "overlay",
       players: { w: you, b: them },
       versusAt: now - 30_000,
       voteAt: now - 20_000,
@@ -708,6 +718,7 @@ export const VIEWS: Record<string, () => VNode> = {
   duelCountdown: () => <DuelScene step="countdown" />,
   duelReconnecting: () => <DuelScene step="reconnect" />,
   // Scoresheets in a 1 v 1 (part 3): both strips' pops held, and their pawn's card.
+  mythicBoard: () => <DuelScene step="mid" />,
   duelEtchPop: () => <DuelScene step="etch" />,
   duelEtchTap: () => <DuelScene step="etch" tap />,
   duelEtchPopLive: () => <DuelScene step="etchLive" />,

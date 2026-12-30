@@ -12,9 +12,10 @@
  * loads). The server checks everything again: its price, the rank, the win against Santa, the coins (accounts.ts buyItem).
  */
 import { useEffect, useState } from "preact/hooks";
-import { BOARD_SKINS, boardFrame, boardItemId, canBuyBoard, type BoardSkin } from "@chessroyale/core";
+import { BOARD_SKINS, MYTHIC_BOARDS, boardFrame, boardItemId, canBuyBoard, type BoardSkin } from "@chessroyale/core";
 import { account, beatSantaOf, boardOn, buyBoard, itemPrice, limitedGuest, onAccountChange, peakTierOf, putOnBoard } from "../account.ts";
 import { useRedrawOn } from "../hooks.ts";
+import { useMedia } from "../components/QuickChat.tsx";
 import { OnTop } from "../back-steps.ts";
 import { Coin } from "../components/Coin.tsx";
 import { Fit } from "../components/Fit.tsx";
@@ -31,7 +32,9 @@ export interface BoardRow {
   item: string;
   price: number;
   /** "buy", "on" (Put on), "worn" (✓ On), or greyed: "rank" (a rank not reached), "dungeon" (a winter board, Santa not beaten), "short", "guest". */
-  state: "buy" | "on" | "worn" | "rank" | "dungeon" | "short" | "guest";
+  state: "buy" | "on" | "worn" | "rank" | "dungeon" | "short" | "guest" | "earn";
+  /** (MOCK-UP: a Mythic board, its label and its own row.) */
+  mythic?: boolean;
   /** Why it's greyed; none otherwise: its name and its button say the rest (Dec 24). */
   line: string | null;
 }
@@ -55,9 +58,30 @@ export function boardRows(a: { coins: number; owned: readonly string[]; worn: st
   });
 }
 
+/** MOCK-UP: the Mythic boards' price, Eric's to pick, and their rows (nothing here is sold: the buttons do nothing). */
+const MYTHIC_PRICE = 800;
+const mythicRows = (coins: number): BoardRow[] =>
+  MYTHIC_BOARDS.map((board) => {
+    const base = { board, item: boardItemId(board.id), price: MYTHIC_PRICE, mythic: true, line: board.blurb };
+    if (board.id === "fire-and-ice") return { ...base, state: "earn" };
+    return coins < MYTHIC_PRICE ? { ...base, state: "short", line: t("town.needCoins", { n: MYTHIC_PRICE - coins }) } : { ...base, state: "buy" };
+  });
+
 /** A board's colors: four by four of its squares, in its frame (core boardFrame, as on the board). */
 export function Swatch({ board }: { board: BoardSkin }) {
   return <span class="bk-swatch" aria-hidden="true" style={{ "--l": board.light, "--d": board.dark, "--e": boardFrame(board) }} />;
+}
+/** MOCK-UP: a Mythic board's top right corner, its squares and its own frame, still (it moves in the preview). */
+function MythicSwatch({ board }: { board: BoardSkin }) {
+  return (
+    <span class="bk-mythic-swatch board-row" aria-hidden="true" data-board-colors={board.id}>
+      <span class="hb">
+        <span class="hb-container">
+          <span class="hb-board" />
+        </span>
+      </span>
+    </span>
+  );
 }
 
 type Preview = typeof import("./BoardPreview.tsx");
@@ -66,22 +90,24 @@ export function BoardKeeper({ close }: { close: () => void }) {
   useRedrawOn(onAccountChange);
   const shop = account().profile?.shop;
   const coins = shop?.coins ?? 0;
-  const rows = boardRows({ coins, owned: shop?.owned ?? [], worn: boardOn(), peak: peakTierOf(), santa: beatSantaOf(), guest: !account().profile || limitedGuest() });
+  const rows = [...mythicRows(coins), ...boardRows({ coins, owned: shop?.owned ?? [], worn: boardOn(), peak: peakTierOf(), santa: beatSantaOf(), guest: !account().profile || limitedGuest() })];
   /** The buy asked about, the one just bought, the board previewed (by its id). */
   const [ask, setAsk] = useState<string | null>(null);
   const [got, setGot] = useState<string | null>(null);
   const [view, setView] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  // (MOCK-UP: on a computer the preview is always there, beside the list.)
+  const wide = useMedia("(min-width: 1280px)");
   // (The preview's chunk, loaded the first time one opens.)
   const [P, setP] = useState<Preview | null>(null);
   useEffect(() => {
-    if (view && !P) void chunk(import("./BoardPreview.tsx")).then(setP, () => setMsg(t("town.previewFailed")));
-  }, [view, P]);
+    if ((view || wide) && !P) void chunk(import("./BoardPreview.tsx")).then(setP, () => setMsg(t("town.previewFailed")));
+  }, [view, wide, P]);
   const rowOf = (id: string | null) => rows.find((r) => r.board.id === id) ?? null;
   const asked = rowOf(ask);
   const bought = rowOf(got);
-  const shown = rowOf(view);
+  const shown = rowOf(view ?? (wide ? rows[0]!.board.id : null));
 
   const buy = async (r: BoardRow) => {
     if (busy) return;
@@ -120,8 +146,12 @@ export function BoardKeeper({ close }: { close: () => void }) {
       <button type="button" class="bk-act bk-worn" disabled>
         ✓ <Fit k="town.on" />
       </button>
+    ) : r.state === "earn" ? (
+      <button type="button" class="bk-act bk-price" disabled>
+        Locked
+      </button>
     ) : (
-      <button type="button" class="bk-act bk-price" disabled={busy || r.state !== "buy"} aria-label={t("town.buyFor", { n: r.price })} onClick={() => (setMsg(""), setAsk(r.board.id))}>
+      <button type="button" class="bk-act bk-price" disabled={busy || r.state !== "buy"} aria-label={t("town.buyFor", { n: r.price })} onClick={() => !r.mythic && (setMsg(""), setAsk(r.board.id))}>
         {wide && `${t("town.buy")} · `}
         <Coin size={16} />
         {r.price}
@@ -137,10 +167,11 @@ export function BoardKeeper({ close }: { close: () => void }) {
       <div class="bk-body">
         <ul class="bk-list" aria-label={t("town.boards")}>
           {rows.map((r) => (
-            <li key={r.board.id} class={`bk-row bk-${r.state}`} data-board={r.board.id} data-state={r.state}>
+            <li key={r.board.id} class={`bk-row bk-${r.state}${r.mythic ? " bk-mythic" : ""}${wide && r === shown ? " bk-shown" : ""}`} data-board={r.board.id} data-state={r.state}>
               <button type="button" class="bk-look" aria-label={t("town.previewOf", { board: r.board.name })} onClick={() => (setMsg(""), setView(r.board.id))}>
-                <Swatch board={r.board} />
+                {r.mythic ? <MythicSwatch board={r.board} /> : <Swatch board={r.board} />}
                 <span class="bk-text">
+                  {r.mythic && <span class="bk-tier">Mythic</span>}
                   <strong>{r.board.name}</strong>
                   {r.line && <span class="bk-line">{r.line}</span>}
                 </span>
@@ -152,17 +183,22 @@ export function BoardKeeper({ close }: { close: () => void }) {
         {/* The preview over the list: the game's board, its colors, the Italian on a loop. */}
         {shown && (
           <div class="bk-over bk-preview" data-preview={shown.board.id}>
-            <OnTop close={() => setView(null)} />
+            {!wide && <OnTop close={() => setView(null)} />}
             {P ? <P.BoardPreview board={shown.board} /> : <div class="bk-loading">{t("town.loadingPreview")}</div>}
             <p class="bk-name">
-              <strong>{shown.board.name}</strong>
+              <strong>
+                {shown.board.name}
+                {shown.mythic && <span class="bk-tier">Mythic</span>}
+              </strong>
               {shown.line && <span class={`bk-line bk-${shown.state}`}>{shown.line}</span>}
             </p>
             <div class="bk-buttons">
               {act(shown, true)}
-              <button type="button" class="bk-act" onClick={() => setView(null)}>
-                <Fit k="town.back" />
-              </button>
+              {!wide && (
+                <button type="button" class="bk-act" onClick={() => setView(null)}>
+                  <Fit k="town.back" />
+                </button>
+              )}
             </div>
           </div>
         )}

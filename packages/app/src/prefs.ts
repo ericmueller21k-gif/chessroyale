@@ -1,4 +1,4 @@
-import { BOARD_SKINS, CRATE_BOARDS, DEFAULT_PAWN_COLOR, SQUADS_LOBBY, boardVars, pawnColorOf, type PawnColor } from "@chessroyale/core";
+import { BOARD_SKINS, CRATE_BOARDS, DEFAULT_PAWN_COLOR, MYTHIC_BOARDS, SQUADS_LOBBY, boardVars, pawnColorOf, type PawnColor } from "@chessroyale/core";
 import { testSwitchesAllowed } from "./test-switches.ts";
 
 /** Small per-device preferences. */
@@ -136,7 +136,7 @@ function installBoardSkins() {
   if (typeof document === "undefined" || !document.head || document.getElementById("board-skins")) return;
   const style = document.createElement("style");
   style.id = "board-skins";
-  style.textContent = [...BOARD_SKINS, ...CRATE_BOARDS].map((b) => `[data-board-colors="${b.id}"]{${Object.entries(boardVars(b)).map(([k, v]) => `${k}:${v}`).join(";")}}`).join("\n");
+  style.textContent = [...BOARD_SKINS, ...CRATE_BOARDS, ...MYTHIC_BOARDS].map((b) => `[data-board-colors="${b.id}"]{${Object.entries(boardVars(b)).map(([k, v]) => `${k}:${v}`).join(";")}}`).join("\n");
   document.head.append(style);
 }
 
