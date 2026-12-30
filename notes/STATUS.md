@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 03:47Z.** **Etchings part B** ready at 489ea233d, all pictures looked at: good ("SCORESHEET" on the profile and "Mitre" change with part A). Fresh reviewer started (`briefs/review-etchings-in-game.md`). Order: #1904, #1906, then B merges main and gets its PR, then A.
+
 - **Dec 30 03:42Z (real clock).** Tower shop LIVE, Eric told. **Squads party** reviewed at 90e8bb036, no blockers; author adding one regression fix and four small ones, then PR (full-e2e) + delta by session_01JuCWRrLrWSqNZa5hfQba5f; it doesn't wait for the towers. After the towers merge: a left-behind friend's line should say the party is in a game (session_01JuCWRvBr99L6cV4K8k8Uje). **Soundtrack** page done at 87f322504, pictures sent to Eric (goes live on green unless he wants a change); author adding: an account needed, a Settings row, the light slider; then one review of the Worker part and a PR with everything.
 
 - **Dec 30 03:42Z.** #1905 (tower shop) MERGED b1f76771 on a clean run; tell Eric once it's live. #1908 and #1909: reviewed (hidden: a unit test red on a renamed name, plus three small; crowd: four small); runs canceled, authors fixing, then deltas by session_01JuCWRtygd9xnsqiP8DMJ7m and new watchers. 1 v 1 feel: a slow server must not reconnect; author adding the resend, then a delta by session_01JuCWRs33E1UBAE2gZ1sfc8. New helper: session_01JuCWRtv6KvtF5zsFHjHvvC (new-player gifts, design only); session_01JuCWRvb8MXKDP2Z5xmpWDa (admin-as-player); session_01JuCWRrvZnvbXCs3oQZ3VDV (Bramble rides review).
