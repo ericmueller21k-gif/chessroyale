@@ -45,7 +45,7 @@ async function tappedSpent(page: Page) {
   return () => page.evaluate(() => (window as any).__cant as string[]);
 }
 
-for (const [champion, name, chroma, them] of [["storm-wizard", "Storm Wizard", "", "him"], ["ninja", "Ninja", "pearl", "him"], ["reina", "Reina", "opal", "her"], ["god-queen", "God Queen", "inferno", "her"], ["goose", "Goose", "opal", "him"], ["bunny", "Bunny", "sage", "him"], ["baboon", "Baboon", "inferno", "him"], ["abominable-snowman", "Snowman", "opal", "him"], ["turtle", "Turtle", "cobalt", "him"], ["sumo", "Sumo Wrestler", "royal", "him"], ["t-rex", "T-Rex", "cobalt", "him"]] as const)
+for (const [champion, name, chroma, them] of [["storm-wizard", "Storm Wizard", "", "him"], ["ninja", "Ninja", "pearl", "him"], ["reina", "Reina", "opal", "her"], ["god-queen", "God Queen", "inferno", "her"], ["goose", "Goose", "opal", "him"], ["bunny", "Bunny", "sage", "him"], ["baboon", "Baboon", "inferno", "him"], ["abominable-snowman", "Snowman", "opal", "him"], ["turtle", "Turtle", "cobalt", "him"], ["sumo", "Sumo Wrestler", "royal", "him"], ["t-rex", "T-Rex", "cobalt", "him"], ["octopus", "Octopus", "royal", "him"], ["stargazer", "Stargazer", "opal", "her"]] as const)
 test(`another champion (?champion=${champion}) stands in the God King's place at his size, strikes at his call, and nothing throws (Eric, Dec 21)`, async ({ page }) => {
   test.setTimeout(3 * 60_000);
   const errors: string[] = [];

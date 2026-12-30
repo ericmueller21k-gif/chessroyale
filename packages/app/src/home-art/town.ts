@@ -2,6 +2,7 @@ import type { Character } from "../characters/sprite.ts";
 import { ARENA_TOWN_SKYLINE } from "./arena-town-skyline.ts";
 import { ARENA_TOWN_SQUARE } from "./arena-town-square.ts";
 import { snowOn } from "../town/snow.ts";
+import { drawingSearch } from "../drawing-switches.ts";
 import { townLook, type Sky } from "./looks.ts";
 
 /**
@@ -24,7 +25,7 @@ export const TOWN_PICTURES: Record<"A" | "B", TownPicture> = {
 /**
  * Which picture this load shows: a fair coin, flipped once as the page opens (so the home keeps its picture while you play and
  * come back, and a load shows the other half the time). `?town=A` or `?town=B` in the address picks one, for stills and tests
- * (anyone's address: it only chooses between two pictures, so it isn't a gated test switch).
+ * (a drawing switch: drawing-switches.ts).
  */
 export function pickTownPicture(search: string, random: () => number = Math.random): TownPicture {
   const asked = new URLSearchParams(search).get("town")?.toUpperCase();
@@ -32,7 +33,7 @@ export function pickTownPicture(search: string, random: () => number = Math.rand
   return random() < 0.5 ? TOWN_PICTURES.A : TOWN_PICTURES.B;
 }
 
-export const TOWN_PICTURE: TownPicture = pickTownPicture(typeof location === "undefined" ? "" : location.search);
+export const TOWN_PICTURE: TownPicture = pickTownPicture(drawingSearch());
 
 /**
  * When each sky shows, by the device's own clock (Eric, Nov 1; the director's call): the hours the day look starts, the dusk look
@@ -50,8 +51,7 @@ export function skyAt(now: Date): Sky {
 
 /**
  * Which sky this load shows: the clock's, read once as the page opens (so it never changes while you look, and a load at 18:59 keeps
- * its dusk past 19:00). `?sky=day`, `?sky=dusk` or `?sky=night` in the address picks one, for stills and tests (anyone's address: it only
- * chooses between three looks of one picture, so it isn't a gated test switch); `?night=1` is night and `?night=0` the picture as drawn (dusk).
+ * its dusk past 19:00). `?sky=day`, `?sky=dusk` or `?sky=night` in the address picks one, for stills and tests (a drawing switch); `?night=1` is night and `?night=0` the picture as drawn (dusk).
  */
 export function pickSky(search: string, now: Date = new Date()): Sky {
   const q = new URLSearchParams(search);
@@ -63,15 +63,15 @@ export function pickSky(search: string, now: Date = new Date()): Sky {
   return skyAt(now);
 }
 
-export const TOWN_SKY: Sky = pickSky(typeof location === "undefined" ? "" : location.search);
+export const TOWN_SKY: Sky = pickSky(drawingSearch());
 
 /**
  * Snowy this load (Eric, Dec 17): while the town's snow is on, the same `snowOn` as the street (settings.ts `SNOW`'s dates in Central
- * time; `?snow=1` or `?snow=0` forces it, anyone's, as in the town), read once as the page opens. After the window the plain looks come back.
+ * time; `?snow=1` or `?snow=0` forces it, as in the town), read once as the page opens. After the window the plain looks come back.
  */
 export const pickSnow = (search: string, now: Date = new Date()): boolean => snowOn(new URLSearchParams(search).get("snow"), now);
 
-export const TOWN_SNOW: boolean = pickSnow(typeof location === "undefined" ? "" : location.search);
+export const TOWN_SNOW: boolean = pickSnow(drawingSearch());
 
 /** The picture this load draws: the one picked, under the sky picked, snowy while the town's snow is on. */
 export const TOWN_SCENE: Character = townLook(TOWN_PICTURE.ch, TOWN_SKY, TOWN_SNOW);

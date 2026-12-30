@@ -6,6 +6,7 @@
  * `?sky=dawn|day|dusk|night` on /town picks one look whatever the clock says (Town.tsx reads it; nothing else does).
  */
 import { TOWN_FEEL, type SkyLook } from "./feel.ts";
+import { drawingSearch } from "../drawing-switches.ts";
 
 export type Look = "dawn" | "day" | "dusk" | "night";
 export const LOOKS: readonly Look[] = ["dawn", "day", "dusk", "night"];
@@ -84,7 +85,7 @@ export const mixMist = (w: SkyWeights): number => LOOKS.reduce((m, l) => m + w[l
  * The looks' weights now, as the town reads them: `?sky=` where it holds one look, else the device's clock (the town's own clock, read
  * the same way: Town.tsx, chat.ts `townTone`).
  */
-export function skyNow(now: Date = new Date(), search: string = typeof location === "undefined" ? "" : location.search): SkyWeights {
+export function skyNow(now: Date = new Date(), search: string = drawingSearch()): SkyWeights {
   return skyOverride(new URLSearchParams(search).get("sky")) ?? skyWeights(now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60);
 }
 

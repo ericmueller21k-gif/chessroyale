@@ -2295,6 +2295,8 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, six cards a
   await expect(cards.locator("strong")).toHaveText(["Boss Crate", "HunChess Crate", "Winter Crate", "Beta Crate", "Spring Crate", "Crate Key"]);
   await expect(page.locator('.shop-card[data-offer="spring"] .shop-card-art svg')).toHaveCount(1);
   await expect(page.locator('.shop-card[data-offer="boss"] .boss-crate-art')).toHaveCount(1);
+  // (Its BOSS plate's letters are 8 px or more as drawn: Dec 30.)
+  expect(await page.locator('.shop-card[data-offer="boss"] .boss-crate-plate text').evaluate((e: SVGTextElement) => parseFloat(getComputedStyle(e).fontSize) * e.getScreenCTM()!.d)).toBeGreaterThanOrEqual(8);
   // No ribbon, no struck price (SHOP.discount 0 since Dec 3): every card and the bundle at its full price, from the setting.
   expect(discountLabel()).toBeNull();
   for (const id of ["bundle", "boss", "hunchess", "gift", "beta", "spring", "key"] as const) {
@@ -2958,6 +2960,8 @@ test("an item newer than the open page (an update while it's open): the crate sa
   await page.getByRole("button", { name: /^▶ Open · 1 key/ }).click();
   const said = page.locator(".cox-status.error");
   await expect(said).toHaveText("Reload to see your new item.", { timeout: 15_000 });
+  // (The crate's name has room above it on a phone: Dec 30.)
+  expect((await page.locator(".cox-head .ff-title").boundingBox())!.y).toBeGreaterThanOrEqual(20);
   // Back, to another tab and to the crates again, in the same page: they show, as they did.
   await page.goBack();
   await page.getByRole("tab", { name: "Shop", exact: true }).click();

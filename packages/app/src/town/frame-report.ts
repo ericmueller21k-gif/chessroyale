@@ -1,5 +1,5 @@
 /**
- * The frame report (`/town?report`, anyone's, like `?fps`; Eric, Nov 11: "turning is dropping it to like 40 frames … maybe also
+ * The frame report (`/town?report`, a drawing switch; Eric, Nov 11: "turning is dropping it to like 40 frames … maybe also
  * loading, when I go to a new spot"). It records every frame of a run (from your first move, for 30 s or until "Done"): the frame's
  * time, the time of each part of the town's frame (the parts below, named from the code), and what was happening (walking, turning
  * and how fast, a zoom, loading: new pictures painted, sight lines worked out, textures uploaded, an atlas page started again; a long gap

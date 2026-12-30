@@ -282,7 +282,7 @@ export async function sendTownChat(raw: string, fetcher: typeof fetch = fetch): 
       feed.waitUntil = Date.now() + body.retryMs;
       return { ok: false, reason: "wait", waitMs: body.retryMs };
     }
-    return { ok: false, reason: "refused", waitMs: 0, message: body.block ? chatBlockText(body.block) : (fromServer(body.message) ?? t("chat.failed", { code: res.status })) };
+    return { ok: false, reason: "refused", waitMs: 0, message: body.block ? chatBlockText(body.block) : (fromServer(body.message) ?? t("chat.failed")) };
   } catch {
     return { ok: false, reason: "refused", waitMs: 0, message: t("chat.noReach") };
   }
@@ -312,7 +312,7 @@ export async function removeTownLine(n: number, fetcher: typeof fetch = fetch): 
       feed.take({ n: feed.last, lines: [], gone: [n] });
       return t("chat.removed");
     }
-    return fromServer(((await res.json().catch(() => ({}))) as { message?: string }).message) ?? t("chat.failed", { code: res.status });
+    return fromServer(((await res.json().catch(() => ({}))) as { message?: string }).message) ?? t("chat.failed");
   } catch {
     return t("chat.noReach");
   }

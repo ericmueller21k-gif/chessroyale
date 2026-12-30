@@ -41,6 +41,7 @@
       "packages/app/src/glyph-art.ts",
       "packages/app/src/admin-tools.ts",
       "packages/app/src/admin-view.ts",
+      "packages/app/src/drawing-switches.ts",
       "packages/app/src/test-switches.ts",
       "packages/app/src/screens/Hud.tsx",
       "packages/app/src/components/EvalBar.tsx",
@@ -146,6 +147,7 @@
     "packages/app/src/hooks.ts",
     "packages/app/src/admin-tools.ts",
     "packages/app/src/admin-view.ts",
+    "packages/app/src/drawing-switches.ts",
     "packages/app/src/test-switches.ts",
     "packages/app/src/screens/Play.tsx",
     "packages/app/src/screens/Hud.tsx",
@@ -465,7 +467,9 @@
         "packages/app/src/characters/snowman*.ts",
         "packages/app/src/characters/turtle*.ts",
         "packages/app/src/characters/sumo*.ts",
+        "packages/app/src/characters/stargazer*.ts",
         "packages/app/src/characters/t-rex*.ts",
+        "packages/app/src/characters/octopus*.ts",
         "packages/app/src/champion-on.ts",
         "packages/app/src/champion-load.ts",
         "packages/app/public/sounds/god-king/**",
@@ -483,7 +487,7 @@
       ]
     },
     "Opening a champion (Dec 21; docs/areas/god-king.md)": {
-      "paths": ["packages/app/src/champion-open/**", "packages/app/src/characters/champion*.ts", "packages/app/src/characters/ninja*.ts", "packages/app/src/characters/storm-wizard.ts", "packages/app/src/characters/reina.ts", "packages/app/src/characters/goose.ts", "packages/app/src/characters/bunny.ts", "packages/app/src/characters/baboon.ts", "packages/app/src/characters/snowman.ts", "packages/app/src/characters/turtle.ts", "packages/app/src/characters/sumo.ts", "packages/app/src/characters/t-rex.ts"],
+      "paths": ["packages/app/src/champion-open/**", "packages/app/src/characters/champion*.ts", "packages/app/src/characters/ninja*.ts", "packages/app/src/characters/storm-wizard.ts", "packages/app/src/characters/reina.ts", "packages/app/src/characters/goose.ts", "packages/app/src/characters/bunny.ts", "packages/app/src/characters/baboon.ts", "packages/app/src/characters/snowman.ts", "packages/app/src/characters/turtle.ts", "packages/app/src/characters/sumo.ts", "packages/app/src/characters/t-rex.ts", "packages/app/src/characters/octopus.ts", "packages/app/src/characters/stargazer.ts"],
       "specs": ["e2e/champion-open.spec.ts"]
     },
     "Power tips (docs/decisions/2026-11-24-power-tips.md: a tip replaces its boss's line for that moment, so every tipped boss's spec)": {
@@ -1230,6 +1234,7 @@
         "packages/chess/src/duel/**",
         "packages/app/src/duel.ts",
         "packages/app/src/duel-finisher.ts",
+        "packages/app/src/duel-cues.ts",
         "packages/app/src/components/BoardFinisher.tsx",
         "packages/app/src/components/board-finisher.css",
         "packages/app/src/ranked.ts",

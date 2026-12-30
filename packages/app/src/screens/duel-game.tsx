@@ -178,11 +178,13 @@ export function StripRow({ p, c, you, ms, running, clockShownNow, away, lead, ta
       </span>
       {lead}
       {pop}
-      {tail ?? (
+      {/* (An end page's `tail`, the steps: your own final time shows beside them; Dec 30.) */}
+      {(!tail || clockShownNow) && (
         <span data-tut={you ? "duel-your-clock" : undefined} class={`dv-clock${running ? " on" : ""}${low ? " low" : ""}`} aria-label={((time) => (you ? t("duel.yourClock", { time }) : t("duel.theirClock", { name: p.name, time })))(clockShownNow ? clockShown(ms, { tenths: true }) : t("duel.clockNotSet"))}>
           {clockShownNow ? clockShown(ms, { tenths: true }) : "–:––"}
         </span>
       )}
+      {tail}
     </div>
   );
 }
@@ -279,6 +281,8 @@ export interface DuelPlayProps {
   extra?: ComponentChildren;
   /** The game is over and its last position is held a moment: why it ended, in the status line's place. */
   heldLine?: string;
+  /** A game just drawn, its last position held a moment: why, short, in the status line (duel-cues.ts useDrawHold). */
+  drawn?: string | null;
 }
 
 /**
@@ -286,7 +290,7 @@ export interface DuelPlayProps {
  * move, a premove or a draw does. The normal screen (Duel.tsx) and Focus mode (DuelFocus.tsx) both draw it, so nothing about play is ever
  * written twice.
  */
-export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, icon, result, layer, arrows, chat, extra, heldLine }: DuelPlayProps) {
+export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, icon, result, layer, arrows, chat, extra, heldLine, drawn }: DuelPlayProps) {
   const { wide, you, them, orientation, toMove, over, myTurn, control, clockLine, set, first } = useDuelGame(snap, now);
   const mine = you === "w" ? Math.ceil(snap.moves.length / 2) : Math.floor(snap.moves.length / 2);
   const declined = useDeclined(snap.drawOffer === you, over, mine);
@@ -329,7 +333,7 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
   // marks them for the server: 1 v 1 has no timing signal, and its clock charges what it measures (a round trip).
   const premove = snap.phase === "play" && !over && !snap.loading ? { key: seatKey(session, "duel", you), side: you } : undefined;
   const board = (
-    <Board fen={snap.fen} orientation={orientation} lastMove={snap.lastMove} interactive={myTurn && !snap.pending} marks={waitMarks} arrows={arrows} onMove={(m) => session.move(m)} premove={premove}>
+    <Board live fen={snap.fen} orientation={orientation} lastMove={snap.lastMove} interactive={myTurn && !snap.pending} marks={waitMarks} arrows={arrows} onMove={(m) => session.move(m)} premove={premove}>
       {/* A town bot's game: Maia's loading step over the board first (Boss alone's; its Leave goes back to the town). */}
       {snap.loading && (
         <BrainLoadingCard
@@ -346,9 +350,9 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
   );
   if (wide) {
     // (The vote's line in your strip is short; the zones on the board say the rest. The control through its result and the countdown.)
-    const chip = !over && (
+    const chip = (!over || !snap.end || drawn) && (
       <span data-tut="duel-status" class={`dv-status dv-chip${link.down ? " dv-link" : myTurn ? " mine" : ""}`} role="status">
-        {snap.phase === "vote" && !link.line ? voteLine : (status ?? "")}
+        {snap.phase === "vote" && !link.line ? voteLine : (drawn ?? status ?? "")}
       </span>
     );
     // One row under the chat: Offer a draw and Resign (greyed until they apply); a draw offer's Accept and Decline take the row. Once it's
@@ -417,7 +421,7 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
         {/* (Once it's over (an aborted game, a bot's or the town's) both stay, the line empty and Offer a draw greyed: the result is over the
             board, Dec 17.) */}
         <p data-tut="duel-status" class={`dv-status${link.down ? " dv-link" : myTurn ? " mine" : ""}`} role="status">
-          {heldLine ?? status ?? " "}
+          {drawn ?? heldLine ?? status ?? " "}
         </p>
         <div class="dv-draw-slot">
           {!over && snap.drawOffer === them ? (

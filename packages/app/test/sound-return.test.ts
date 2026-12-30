@@ -485,6 +485,22 @@ describe("a sound already playing (Dec 24)", () => {
     expect(loud()).toBe(full);
   });
 
+  it("a game found for you is heard in a hidden page, alone (Dec 30: you're waiting in another tab), and never with the Sound off", () => {
+    show("hidden");
+    const before = last().started;
+    sound.play("duelLow");
+    sound.play("bannerStart");
+    expect(last().started).toBe(before);
+    sound.playFound();
+    expect(last().started).toBe(before + 1);
+    expect(heard(last().sources.at(-1)!, last())).toBeGreaterThan(0);
+    sound.setMuted(true);
+    sound.playFound();
+    expect(last().started).toBe(before + 1);
+    sound.setMuted(false);
+    show("visible");
+  });
+
   it("the page back with the Sound off: still quiet; a context made while it's off starts quiet", () => {
     const loud = opening();
     sound.setMuted(true);

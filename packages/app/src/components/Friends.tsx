@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { BackStep } from "../back-steps.ts";
 import { tradesWaiting } from "../trades.ts";
+import { onOpeningUp, openingUp } from "../crate-open/cover.ts";
 import { CROWD_PARTY_MAX, FRIENDS, type FriendEntry, type InviteEntry } from "@chessroyale/core";
 import {
   addFriend,
@@ -187,11 +188,17 @@ export function FriendToast() {
   useFriends();
   const toast = friendToast();
   const n = toast && (toast.kind !== "invite" || toast.inv.expiresAt > Date.now()) ? toast : null;
+  // (Under a crate's opening it can't be seen: its time starts as the opening closes, Dec 30.)
+  const [covered, setCovered] = useState(openingUp);
+  useLayoutEffect(() => {
+    setCovered(openingUp());
+    return onOpeningUp(setCovered);
+  }, []);
   // (On screen now: it counts as shown, and goes after FRIENDS.toastMs. Waiting for this page, it hadn't.)
   const key = n ? noticeKey(n) : null;
   useEffect(() => {
-    if (n) toastOnScreen(n);
-  }, [key]);
+    if (n && !covered) toastOnScreen(n);
+  }, [key, covered]);
   if (!n) return null;
   if (n.kind === "accepted") return <AcceptedToast friend={n.friend} />;
   const invite = n.kind === "invite";

@@ -83,7 +83,7 @@
   "chat.paused": "Der Chat ist pausiert.",
   "chat.tooLong": "Nachrichten haben höchstens {n} Zeichen.",
   "chat.typeFirst": "Schreib erst eine Nachricht.",
-  "chat.failed": "Das ging nicht raus ({code}).",
+  "chat.failed": "Das ging nicht raus.",
   "chat.noReach": "Der Server ist nicht erreichbar. Versuch es gleich nochmal.",
   "chat.signInReport": "Melde dich an, um Chats zu melden.",
   "chat.removed": "Für alle entfernt.",

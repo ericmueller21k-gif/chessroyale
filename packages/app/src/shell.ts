@@ -35,7 +35,7 @@ export function watchShell(): void {
   const app = document.getElementById("app");
   if (!app || gone) return;
   const obs = new MutationObserver(() => {
-    if (!app.firstElementChild || app.querySelector(".fd-splash")) return;
+    if (!app.firstElementChild || app.querySelector(".fd-splash:not(.waits)")) return;
     obs.disconnect();
     dropShell();
     if (app.querySelector(".fd-home")) markHome(true);

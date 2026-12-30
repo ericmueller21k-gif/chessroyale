@@ -4,7 +4,8 @@ import { useRedrawOn } from "../hooks.ts";
 import { balloonFen, nextPoof, onTigerChange } from "../tiger-show.ts";
 import { honeyFen, nextHoney, onBrambleChange } from "../bramble-show.ts";
 import { play } from "../sound.ts";
-import { boardKnock } from "../move-sound.ts";
+import { CHECK_GAP_MS, boardKnock, knockAt } from "../move-sound.ts";
+import { inCheckDrawn } from "../board/logic.ts";
 import { OwnBoard } from "../board/OwnBoard.tsx";
 import { useBoardColors } from "../board/played.ts";
 import type { BoardProps } from "../board/types.ts";
@@ -20,12 +21,12 @@ export type { Arrow, BoardProps } from "../board/types.ts";
  * in the game it's in (board/played.ts).
  */
 export function Board(props: BoardProps) {
-  const { lastMove, small, silent } = props;
+  const { lastMove, small, silent, live } = props;
   const fen = honeyFen(balloonFen(props.unmasked ? props.fen : seenFen(props.fen), Date.now()), Date.now());
   useLandingWake();
   const colors = useBoardColors(props.orientation);
   const prevFen = useRef<string | null>(null);
-  const lastSound = useRef(0);
+  const lastSound = useRef(-Infinity);
 
   // A move appearing on a big board makes a sound (a capture sounds different); a small or silent one makes none
   // (boardKnock). Before the paint (a layout effect),
@@ -36,11 +37,15 @@ export function Board(props: BoardProps) {
     prevFen.current = fen;
     const knock = boardKnock(prev, fen, lastMove, { small, silent });
     if (!knock) return;
-    // A fast replay (a whole game from move 0) would be a clatter: at most one knock every 180 ms.
     const now = performance.now();
-    if (now - lastSound.current < 180) return;
-    lastSound.current = now;
-    play(knock);
+    const at = knockAt(lastSound.current, now, !!live);
+    if (at === null) return;
+    // (In a 1 v 1, a move that gives check, mate too, sounds as a check in place of its own knock; Eric, Dec 30.)
+    const check = !!live && inCheckDrawn(fen);
+    lastSound.current = at + (check ? CHECK_GAP_MS : 0);
+    const heard = check ? "check" : knock;
+    if (at > now) setTimeout(() => play(heard), at - now);
+    else play(heard);
   }, [fen]);
 
   return <OwnBoard {...props} fen={fen} colors={colors} />;
