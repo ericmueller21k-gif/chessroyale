@@ -20,6 +20,15 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+**Dec 30, 12:47Z.** Eric asleep; "merge anything you want" stands. Merged since the last entry: #1932 1 v 1 feel (42e02587, live), #1927 Battle Tower
+parties (1b6fbb72, live), #1935 way home when a game doesn't answer (e4e92412). In their runs: #1936 feel-2 (d5657ff9). #1925 etchings A: one real
+failure (an etching's name 9 px too wide on the reveal card at 320 x 568), its author is on it and merges main. Then: etchings-end-line (589f542b),
+etchings B, back-sweep-2 (fixing its review; also a live fault: Daily Quests open, Back, Forward leaves the site), tower-party-words (cheaper search for
+the champion's words, floor 99's words), captured pieces (a9e994b89, reviewed; merges main after #1936), party-squads (merging main now, then its
+reviewer's last look). Retries helper session_01JuCWRtDxKvEDKjhbAnuWZd, branch claude/retries-dec30: friends:718, landing:982, signup:104,
+ranked-1v1:1276: all four the tests' own, causes read. 50 v 50 party's leader check: session_01JuCWRu8hbixgj51qXkJSwY (claude/crowd-party-lead).
+Board edges: final pictures stills/board-edges dd0baf15, brief notes/briefs/board-edges-build.md; to Eric in the morning, built after captured pieces.
+
 **Dec 30, 11:45Z.** Full runs going: #1932 feel-1 d607a0336, #1927 tower party 2c9408a04, #1925 etchings A 5ce52b2d5; targeted #1935 328d2ae67; main 97438fa2. 9755c76c's main run: 2,380, 0/0.
 Next, in order: #1925 in → tell etchings B (merge main once), PR for claude/etchings-end-line 589f542b (the end page's etchings line on a visit's first 1 v 1), back-sweep-2 merges main. #1927 in → PR for claude/tower-party-words 1502c0055, party-seats' author merges main. #1932 in → PR full-e2e for 1v1-feel-2 d5657ff90 (contains feel-1; no extra merge needed), then captured pieces.
 - back-sweep-2 review: NOT YET, four ways off the site (kept game reopened in a new tab; second Back in a tower battle; party then Shop then Back twice; Forward after a Back); author fixing; my call: Back does nothing once a 50 v 50's seats are filled or in a room's fight. Reviewer session_01JuCWRvR1tgV97kFmf8Ndqz takes a second look.
