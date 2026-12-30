@@ -1,6 +1,6 @@
 /**
- * The Stargazer, a champion (champions.ts; Eric, Dec 30: "a star moon, astronomy even … a more anime style … a staff that has … a radiating
- * planet that … hovers above the staff"; docs/decisions/2026-12-30-stargazer-champion.md): a grown young woman with big bright eyes and long
+ * Vela, a champion, `stargazer` in the code (champions.ts; Eric, Dec 30: "a star moon, astronomy even … a more anime style … a staff that has … a radiating
+ * planet that … hovers above the staff"; docs/decisions/2026-12-30-stargazer-champion.md, 2026-12-30-vela.md): a grown young woman with big bright eyes and long
  * sunset-colored hair, in a long night-sky coat with gold star trim, and a staff in both hands with a small ringed planet over its crescent.
  *
  * In the God King's frame (60 x 60, her feet at the bottom center), facing front, light from the top left. Only the God King's timing is
@@ -750,7 +750,7 @@ const ANIMS: Record<GodKingAnim | "cant", Anim> = {
 export const STARGAZER: Character = {
   id: "stargazer",
   boss: true,
-  name: "The Stargazer",
+  name: "Vela",
   w: GOD_KING.w,
   h: GOD_KING.h,
   foot: GOD_KING.foot,
