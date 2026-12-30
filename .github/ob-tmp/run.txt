@@ -1,3 +1,2 @@
-firefox moz 153.9.0esr .github/ob-tmp/gl.spec.ts -
-firefox moz 162.0.2 .github/ob-tmp/gl.spec.ts -
-# 6
+webkit webkit - .github/ob-tmp/safari2.spec.ts -
+# 7
