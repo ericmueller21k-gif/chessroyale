@@ -16,15 +16,18 @@ Code, keys, `/api/locker/*` and stored data keep the old name. Decision: `docs/d
 - "▶ Go to your locker" and "Let me show you around your locker." → "your inventory": tutorial-crates, welcome-chest.
 - The menu's list of rows, 11 → 12 with Inventory after Shop & crates: home-layout, desktop-board.
 - town-desktop's blank point in the side menu, (116, 650) → (116, 702): Profile's row is at 650 now.
+- autochess-board, "layouts" on a computer: 1280 × 600 taken out; 1366 × 768 was already in its list. "The stars' size and place" on a computer: 1280 × 600 → 1366 × 768. The menu's twelfth row makes the page 23 px taller than a 600 px window, and Eric's rule (Dec 29) is that only the key sizes are built and checked: a 1280 × 600 window is fitted to one of them. Every other size and every expect stays.
 
 **New checks**
 - home-layout: the row, which row is lit, moving between the two, Back, over the town; every row whole in six languages at seven window sizes, and in a game.
 - shop: the etching mark is clear of every word and number on its tile, at the 8 key sizes in English and German, and in a trade.
 
-**Tests:** all on `9e3c8a71c` (on main as it was before #1940 and #1937; it merges cleanly with both, but wasn't run with them).
-- Typecheck passes. Unit tests of app, core and server: 10,310 passed, 4 skipped, 0 failed.
-- e2e, desktop-board on the computer project: 23 passed. The whole of front-door, both projects: 20 passed. Named tests from home-layout, front-door, home-card, profile, welcome-chest, tutorial-crates, champion-capsule, landing, town-desktop, ranked-1v1-browse, handbook, trades and scoresheets: 89 passed, 14 skipped, 0 failed. The new etching-mark check passed on the phone project.
-- Not run here, so CI is their first run: the languages specs, and the rest of the shop and crates specs. This PR's run covers every spec.
+**Tests:** on `f0767b6ae`, with main `c93ee67e9` merged in.
+- Typecheck passes. Unit tests of app, core, server and chess: 12,854 passed, 6 skipped, 0 failed.
+- The first full run (on `9e3c8a71c`): 2,412 passed, 4 failed. Three were this PR's and are fixed: the two auto chess tests above, and German's last trade warning, a line too tall on a phone and now reworded. The fourth, the languages guard's Weekly Cup page, is a known timing fault that isn't this PR's.
+- Those three pass here with GitHub's letters and plain: both auto chess tests on both projects, and the languages guard's "Check your trade" in all five languages at every key size.
+- Tests picked by name from scoresheets, trades, home-layout, shop, desktop-board and ranked-1v1, both projects: 46 passed, 17 skipped, 0 failed.
+- The menu's twelve rows fit, with nothing scrolling, at 1315 × 650 and 1440 × 650, about the shortest windows that show the menu unfitted.
 
 Lane: targeted. Sheets (home, Inventory, 1 v 1 search; light and dark): branch `stills/inventory`.
 
