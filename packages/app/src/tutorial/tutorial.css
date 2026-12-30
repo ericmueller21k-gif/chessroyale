@@ -269,6 +269,10 @@ html.tut-on clipPath * {
   font-weight: 700;
   cursor: pointer;
 }
+.tut-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 .tut-btn.main {
   border-color: #20242e;
   background: #20242e;
@@ -360,6 +364,10 @@ html.tut-on clipPath * {
 }
 /* (Squads: your seat is empty until your pawn from the beam lands in it.) */
 .tut-root[data-tutorial="squads"]:is([data-step="opening"], [data-step="lights"], [data-step="squad"][data-state="scene"]) [data-tut="sq-seat"] .avatar {
+  visibility: hidden;
+}
+/* (The locker walk: the locker's own pawn is there once yours from the beam has landed on it, so there are never two.) */
+.tut-root[data-tutorial="chest"]:is([data-step="opening"], [data-step="lights"], [data-step="locker"][data-state="scene"]) [data-tut="locker-pawn"] .avatar {
   visibility: hidden;
 }
 /* (Over a hat that rises past your pawn's square.) */

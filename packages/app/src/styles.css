@@ -9959,6 +9959,10 @@ body:has(.gk-command) > .dk-plus {
    right column (the frame's own sizes), so both stay put and usable. Under the town's "Leave Chess Town?" (a sheet, 60) and the pages'
    overlays; over the town. Its page in the page's own column (920 px, centered), as from the main menu. A pop-up's card (Daily Quests,
    Play with friends: `see`) dims the town under it, its back the column's, not the window's. */
+/* (Taking over from a dark opening: a fade would show the page washed out white.) */
+.page-layer.at-once .screen {
+  animation: none;
+}
 .page-layer.in-town {
   z-index: 55;
 }

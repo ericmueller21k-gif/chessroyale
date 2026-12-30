@@ -12,6 +12,7 @@ import { LoadFailed, lazyGroup } from "../lazy.tsx";
 import { dipMusic, undipMusic } from "../music.ts";
 import { captureError } from "../problems.ts";
 import { BarsOnClock, TutorialClock } from "./clock.ts";
+import { chestPage } from "./ChestButton.tsx";
 import { crateComing, crateWaits } from "./crates.ts";
 import { walkWith } from "../welcome-chest/got.ts";
 import { Edge } from "./Edge.tsx";
@@ -306,6 +307,8 @@ function Running({ part, you, at, after, back }: { part: AnyPart; you: OpeningPa
   // (The crate's code on its way as the last step comes up, and what it draws: crate/FreeCrate.tsx `warmFreeCrate`.)
   useEffect(() => {
     if (runner.index === runner.part.steps.length - 1 && TUTORIAL.crates && !at) void crates.preload().then((m) => isPart(part.id) && (crateComing(part.id) || crateWaits(part.id)) && m?.warmFreeCrate());
+    // (And the Welcome Chest's, as the last of the five comes to its end: its card's button starts it at once.)
+    if (runner.index === runner.part.steps.length - 1 && isPart(part.id) && TUTORIAL.parts.every((p) => p === part.id || finishedTutorials().includes(p))) void chestPage.preload().then((m) => m?.warmChest());
   }, [runner.index]);
   // What's on the layer: the line up, or the last one for a moment after it (LINGER_MS).
   const shown = useRef<{ step: Step<unknown>; line: Extract<typeof state, { kind: "line" }> } | null>(null);
@@ -441,6 +444,8 @@ function Running({ part, you, at, after, back }: { part: AnyPart; you: OpeningPa
           </div>
           <div ref={darkEl} class={`tut-dark${kept ? " on" : ""}`} aria-hidden="true" />
           {asking && !done && <SkipAsk onKeep={() => setAsking(false)} onSkip={() => { setAsking(false); setSkipped(true); }} />}
+          {/* (Dark until what comes next is up: the page never shows in full light in between.) */}
+          {done && !end && <div class="tut-scrim" />}
           {end === "card" && <EndCard part={after ?? part.id} skipped={skipped && !after} onNext={(p: TutorialPartId) => openTutorial(p)} onClose={closeTutorial} />}
           {end === "crate" && isPart(part.id) && <FreeCrate part={part.id} back={crateBack} onDone={(walk) => (walk && isPart(part.id) && walkWith([walk], part.id)) || setEnd("card")} />}
         </div>,
