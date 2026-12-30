@@ -29860,15 +29860,25 @@ p.dv-status > .dv-back::before {
     font-size: 14px;
   }
 }
-/* (The small phone, 360 x 640: the fight's and the result's words a size smaller, so the box holds them with the captured pieces over it.) */
-@media (max-width: 374px) and (max-height: 699px) {
+/* (A short phone, 360 x 640: the fight's and the result's words a size smaller, so the box holds them with the captured pieces over it.) */
+@media (max-width: 599px) and (max-height: 699px) {
   .ac-dock .ac-card {
     padding: 4px 6px;
+  }
+  .ac-dock .ac-card-body {
+    gap: 2px;
   }
   .ac-dock .ac-card-text,
   .ac-dock .ac-card-gold {
     font-size: 10.5px;
     line-height: 1.25;
+  }
+}
+@media (max-width: 359px) {
+  .ac-dock .ac-card-text,
+  .ac-dock .ac-card-gold {
+    font-size: 9.5px;
+    line-height: 1.2;
   }
 }
 /* ---- A computer (the front door's frame, 1024 px and wider): the same screen (v5) in the center column, with a computer's sizes ---- */

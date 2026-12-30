@@ -44,8 +44,8 @@ const measure = (p: Page) =>
       cards: all(".ac-buy").map((b) => ({ w: b.width, h: b.height })),
       buttons: all(".ac-btn").map((b) => ({ w: b.width, h: b.height })),
       tiles: all(".ac-slot").map((b) => ({ w: b.width, h: b.height })),
-      // (A phone's row under the board, v5: your block and your bench with its labels.)
-      rowB: Math.max(rect(".ac-me").bottom, ...all(".ac-bench.you .ac-slot em").map((r) => r.bottom), you.bottom),
+      // (A phone's row under the board, v5: your block and your bench with its labels, and the captured pieces' line under them, Dec 30.)
+      rowB: Math.max(rect(".ac-took").bottom, rect(".ac-me").bottom, ...all(".ac-bench.you .ac-slot em").map((r) => r.bottom), you.bottom),
       benchPieces: all(".ac-bench .ac-slot.has .ac-pc").map((b) => b.width),
       overflow: {
         names: [...document.querySelectorAll(".ac-nm")].map((e) => e.scrollWidth - e.clientWidth),
