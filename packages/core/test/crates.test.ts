@@ -53,6 +53,8 @@ import {
   copyTradeableAt,
   neverTrades,
   cupChestRides,
+  bossOfRide,
+  chestSlots,
   forgeCrateItems,
   rollBundle,
   shopBossCrates,
@@ -97,7 +99,7 @@ import {
 
 /** Items in no crate yet (Oct 31: the rides; admins have them, and their crate comes later). One by one, never a whole slot. */
 // (Every ride, Nov 1: admins only until their crate comes.)
-const NO_CRATE_YET = ["riding-chirp", "moon-ride", "hollow-bulb", "smudgy-brush", "alfil-howdah", "balloon-pup", "bigboy-buggy", "boingo-pogo", "folio-crane", "ginger-sled", "jefferson-giraffe", "puddles-mower", "sawyer-dozer", "rodeo-bull", "cheetah-shoes", "log-roller", "pen-pony", "birdie-train", "honey-wand"];
+const NO_CRATE_YET = ["riding-chirp", "moon-ride", "hollow-bulb", "smudgy-brush", "alfil-howdah", "balloon-pup", "bigboy-buggy", "boingo-pogo", "folio-crane", "ginger-sled", "jefferson-giraffe", "puddles-mower", "sawyer-dozer", "rodeo-bull", "cheetah-shoes", "log-roller", "pen-pony", "birdie-train", "honey-wand", "unicycle"];
 
 const crate = crateDef("winter-1")!;
 const beta = crateDef("beta-001")!;
@@ -475,20 +477,67 @@ describe("face items over or under a hat", () => {
 });
 
 describe("boss crates", () => {
-  it("every one the same template (Nov 23, Birdie's too): its strip, its 80/20 Fischer Random, the Beta pool and its boss's ride, the only Mythic, at one chance; the crate riders on its rider tile", () => {
-    const ride = itemChance(BOSS_CRATES[0]!, BOSS_CRATES[0]!.ride);
+  it("every one the same template (Nov 23, Birdie's too): its strip, its 80/20 Fischer Random, the Beta pool and its boss's own rides, the only Mythics, 2% together; the crate riders on its rider tile", () => {
     for (const c of BOSS_CRATES) {
       expect([c.id, c.look, c.strip, c.fischer], c.id).toEqual([`boss-${c.boss}`, "beta", BOSS_CRATE_STRIP, [{ tier: "legendary", weight: 80 }, { tier: "mythic", weight: 20 }]]);
-      expect(c.items, c.id).toEqual([...BOSS_CRATE_POOL, c.ride]);
+      expect(c.items, c.id).toEqual([...BOSS_CRATE_POOL, ...c.rides]);
       expect(c.riders, c.id).toEqual(CRATE_RIDES);
-      expect(c.items.filter((id) => itemDef(id)!.tier === "mythic"), c.id).toEqual([c.ride]);
-      expect(itemChance(c, c.ride), c.id).toBeCloseTo(ride, 12);
+      expect(c.items.filter((id) => itemDef(id)!.tier === "mythic"), c.id).toEqual(c.rides);
+      expect(c.rides[0], c.id).toBe(c.ride);
+      expect(c.rides.reduce((t, r) => t + itemChance(c, r), 0), c.id).toBeCloseTo(0.02, 12);
       expect(ITEM_DEFS.reduce((t, d) => t + itemChance(c, d.id), 0), c.id).toBeCloseTo(1);
     }
-    // (No Legendary in the pool: the ride is the only item behind Fischer Random, so it is all of its 2%; shop.md, "The crates".)
+    // (No Legendary in the pool: a boss's only ride is the only item behind Fischer Random, so it is all of its 2%; shop.md, "The crates".
+    // Bramble's crate alone has two, Dec 30.)
+    expect(BOSS_CRATES.filter((c) => c.rides.length > 1).map((c) => c.boss)).toEqual(["bramble"]);
     expect(fischerOdds(BOSS_CRATES[0]!)).toEqual([{ item: BOSS_CRATES[0]!.ride, weight: 100 }]);
-    expect(ride).toBeCloseTo(0.02, 12);
     expect(BOSS_CRATES.find((c) => c.boss === "birdie")).toMatchObject({ name: "Birdie's Boss Crate", ride: "birdie-train", blurb: "Birdie's Train, and the Beta Crate's hats, shades and gear" });
+  });
+
+  it("Bramble's second ride (Dec 30): the Honey Wand 2% → 1.6%, the Circus Unicycle 0.4%, and every other chance in every crate exactly as before", () => {
+    const bramble = BOSS_CRATES.find((c) => c.boss === "bramble")!;
+    expect(bramble).toMatchObject({ ride: "honey-wand", rides: ["honey-wand", "unicycle"], blurb: "Honey Wand, Circus Unicycle, and the Beta Crate's hats, shades and gear" });
+    expect(fischerOdds(bramble)).toEqual([{ item: "honey-wand", weight: 80 }, { item: "unicycle", weight: 20 }]);
+    // (The old odds: each crate as it was, with no unicycle in it.)
+    const every = [...CRATES, MYTHIC_CRATE, CLAUS_CRATE, ...BOSS_CRATES, WELCOME_CRATE];
+    const changed = every.flatMap((c) => {
+      const old: CrateDef = { ...c, items: c.items.filter((id) => id !== "unicycle"), prizes: c.prizes?.filter((p) => p.item !== "unicycle") };
+      return ITEM_DEFS.filter((d) => itemChance(c, d.id) !== itemChance(old, d.id)).map((d) => [c.id, d.id, itemChance(old, d.id), itemChance(c, d.id)]);
+    });
+    expect(changed).toEqual([
+      ["boss-bramble", "honey-wand", 0.02, 0.016],
+      ["boss-bramble", "unicycle", 0, 0.004],
+    ]);
+    // (And the old odds as numbers: what one of its boxes' items, a crate rider and the wand were before, from main on Dec 30.)
+    for (const c of BOSS_CRATES) {
+      const each = (tier: string) => new Set(BOSS_CRATE_POOL.filter((id) => itemDef(id)!.tier === tier).map((id) => itemChance(c, id).toFixed(9)));
+      expect(["common", "uncommon", "rare", "epic"].map((tier) => [...each(tier)]), c.id).toEqual([["0.047500000"], ["0.037142857"], ["0.036000000"], ["0.035000000"]]);
+      if (c !== bramble) expect(itemChance(c, c.ride), c.id).toBeCloseTo(0.02, 12);
+    }
+    // Never in another pool: no HunChess colorway (so not the Welcome Crate's), and not the Weekly Cup's, the Welcome Chest's or the Forge Crate's.
+    expect(itemDef("unicycle")!.only).toBe(bramble.id);
+    expect(itemDef("unicycle-hunchess")).toBeUndefined();
+    expect([...cupChestRides(), ...WELCOME_CRATE.items, ...forgeCrateItems(), ...chestSlots().flatMap((s) => s.items)]).not.toContain("unicycle");
+    expect(bossOfRide("unicycle")).toBe("bramble");
+  });
+
+  it("Bramble's crate rolled 100,000 times: the wand 1.6%, the unicycle 0.4%, each only in the five exclusive colors, which the looks keep", () => {
+    const c = BOSS_CRATES.find((x) => x.boss === "bramble")!;
+    const rng = mulberry32(20261230);
+    const got: Record<string, number> = {};
+    const colors: Record<string, Set<string>> = { "honey-wand": new Set(), unicycle: new Set() };
+    for (let i = 0; i < 100_000; i++) {
+      const r = rollCrate(rng, c);
+      if (!c.rides.includes(r.def)) continue;
+      got[r.def] = (got[r.def] ?? 0) + 1;
+      colors[r.def]!.add(r.color);
+      expect(landedOn(c, r)).toBe(FISCHER);
+      expect(cleanLook({ ride: { def: r.def, color: r.color, blemish: r.blemish, seed: r.seed } }).ride?.color).toBe(r.color);
+    }
+    // (1,600 and 400 expected: standard deviations about 40 and 20.)
+    expect(Math.abs(got["honey-wand"]! - 1600)).toBeLessThan(200);
+    expect(Math.abs(got["unicycle"]! - 400)).toBeLessThan(100);
+    for (const set of Object.values(colors)) expect([...set].sort()).toEqual([...BOSS_CRATE_RIDERS.exclusiveColors].sort());
   });
 
   it("the rider tile (Eric, Dec 5: \"I'd rather it be 2%\"): Common 40 → 38, every other tier as before, 100 in all; each of the five riders 0.4%", () => {
@@ -587,7 +636,7 @@ describe("boss crates", () => {
   });
 
   it("no Welcome Crate ride belongs to an admins-first boss (Nov 23): every other ride's HunChess colorway is in, and a holder's left-out ride leaves out nothing", () => {
-    const bossOf = (def: string) => BOSS_CRATES.find((c) => c.ride === hunchessBase(def))?.boss;
+    const bossOf = (def: string) => bossOfRide(hunchessBase(def));
     const out = HUNCHESS_RIDES.filter((d) => BOSS_ADMIN_FIRST.includes(bossOf(d.id) ?? "")).map((d) => d.id);
     // (Timber's, Dash's and Birdie's while they're admins first; each comes back by itself when its boss leaves BOSS_ADMIN_FIRST.)
     for (const boss of ["timber", "dash", "birdie"].filter((b) => BOSS_ADMIN_FIRST.includes(b))) expect(out).toContain(`${BOSS_CRATES.find((c) => c.boss === boss)!.ride}-hunchess`);
@@ -626,6 +675,8 @@ describe("rides (Oct 31)", () => {
       ["pen-pony", "Pen Pony", "mythic"],
       ["birdie-train", "Birdie's Train", "mythic"],
       ["honey-wand", "Honey Wand", "mythic"],
+      // (Dec 30: Bramble's second, only from his crate.)
+      ["unicycle", "Circus Unicycle", "mythic"],
       // (Nov 27: the crate riders, no boss's: docs/decisions/2026-11-27-crate-riders.md.)
       ["shopping-cart", "Shopping Cart", "mythic"],
       ["robot-vacuum", "Robo Vac", "mythic"],
@@ -823,8 +874,10 @@ describe("the Mythic Crate and its secret prize, the Banana Suit (Eric, Nov 10; 
     expect(MYTHIC_CRATE.items.reduce((a, id) => a + itemChance(MYTHIC_CRATE, id), 0)).toBeCloseTo(1, 9);
   });
 
-  it("no other crate's odds change: each Transcendent tier still shared evenly, no prize anywhere else", () => {
-    for (const c of [...CRATES, ...BOSS_CRATES]) {
+  it("no other crate's odds change: each Transcendent tier still shared evenly, no prize anywhere else but Bramble's second ride", () => {
+    // (Bramble's crate, Dec 30: its two rides' shares and every other chance unchanged are "Bramble's second ride" above.)
+    expect(BOSS_CRATES.filter((c) => c.prizes).map((c) => [c.boss, c.prizes])).toEqual([["bramble", [{ item: "unicycle", weight: 20 }]]]);
+    for (const c of [...CRATES, ...BOSS_CRATES.filter((x) => x.boss !== "bramble")]) {
       expect(c.prizes, c.id).toBeUndefined();
       const live = c.fischer.filter((f) => pullOf(c).some((id) => itemDef(id)!.tier === f.tier));
       const total = live.reduce((a, f) => a + f.weight, 0);
@@ -961,8 +1014,9 @@ describe("the Claus Crate, Santa's prize (Eric, Dec 17)", () => {
     const sleigh = itemDef("santas-sleigh")!;
     expect(sleigh).toMatchObject({ name: "Santa's Sleigh", tier: "mythic", slot: "ride", only: "claus-1" });
     expect(sleigh.colors).toBeUndefined();
-    // (The `only` items, each in its crate: the sleigh, and the Christmas Board since Dec 19.)
+    // (The `only` items, each in its crate: the sleigh, the Christmas Board since Dec 19, and Bramble's second ride since Dec 30.)
     expect(ITEM_DEFS.filter((d) => d.only).map((d) => [d.id, d.only])).toEqual([
+      ["unicycle", "boss-bramble"],
       ["santas-sleigh", "claus-1"],
       ["christmas-board", "claus-1"],
     ]);

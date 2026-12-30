@@ -1321,7 +1321,7 @@ function crates(src: FaqSources): FaqSection {
   // (Each chance exact: under 0.1% as "1 in N", purityOddsText; the review of #1007.)
   const purity = src.purity.map((b) => `| ${b.low === b.high ? `exactly ${num(b.low, 1)}%` : `${num(b.low, 1)}% to ${num(b.high, 1)}%`} | ${purityOddsText(b.weight, pTotal)} |`).join("\n");
   const shiny = sum(src.purity.filter((b) => b.low >= 90).map((b) => b.weight)) / pTotal;
-  // Boss tokens and boss crates (Nov 2): each boss crate's ride, the only item behind its Fischer Random.
+  // Boss tokens and boss crates (Nov 2): each boss crate's own rides, the only items behind its Fischer Random (each one's share where there's more than one).
   const bt = src.bossTokens;
   const bp = src.bossCratePrice;
   const fischerShare = (c: CrateDef) => {
@@ -1329,7 +1329,14 @@ function crates(src: FaqSources): FaqSection {
     return (live.find((x) => x.tier === "fischer")?.weight ?? 0) / (sum(live.map((x) => x.weight)) || 1);
   };
   const bossCrates = src.bossCrates
-    .map((c) => `**${c.name}** holds ${itemDef(c.ride)?.name ?? c.ride} (${pct(fischerShare(c), 0)} of the time: the only item behind its Transcendent) and ${c.items.length - 1} Common to Epic items`)
+    .map((c) => {
+      const ride = (id: string) => itemDef(id)?.name ?? id;
+      const rides =
+        c.rides.length === 1
+          ? `${ride(c.ride)} (${pct(fischerShare(c), 0)} of the time: the only item behind its Transcendent)`
+          : `${c.rides.map((id) => `${ride(id)} (${pct(itemChance(c, id), 1)} of the time)`).join(", ")}, the only items behind its Transcendent,`;
+      return `**${c.name}** holds ${rides} and ${c.items.length - c.rides.length} Common to Epic items`;
+    })
     .join("; ");
   // (Dec 5: the boss crates' strip, their rider tile and the boss ride's exclusive colors; every boss crate shares one template.)
   const boss = src.bossCrates[0];

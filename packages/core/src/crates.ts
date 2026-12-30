@@ -218,7 +218,7 @@ export interface ItemDef {
    */
   hunchess?: string;
   /**
-   * The one crate it comes from, in no other crate or pool (Dec 17: Santa's Sleigh, the Claus Crate's): no HunChess colorway (so never the
+   * The one crate it comes from, in no other crate or pool (Dec 17: Santa's Sleigh, the Claus Crate's; Dec 30: a boss's second ride): no HunChess colorway (so never the
    * Welcome Crate's), never the Weekly Cup chest's, the Mythic Crate's or the Forge Crate's.
    */
   only?: string;
@@ -262,6 +262,8 @@ const RIDE_ITEM_DEFS = [
   { id: "birdie-train", name: "Birdie's Train", tier: "mythic", slot: "ride", description: "A little yellow diesel that always runs on time. The tracks are imaginary; the punctuality is not." },
   // (Dec 28: Bramble's, his bubble wand dipped in honey, the wand the item's color; in his crate from the start. Its line is the drawing's.)
   { id: "honey-wand", name: "Honey Wand", tier: "mythic", slot: "ride", description: "Fresh out of the honey jar, and it still drips." },
+  // (Dec 30: Bramble's second ride, only from his crate, so in no other pool and with no HunChess colorway. Its frame is the item's color.)
+  { id: "unicycle", name: "Circus Unicycle", tier: "mythic", slot: "ride", only: "boss-bramble", description: "One wheel, no brakes and a horn. Bramble makes it look easy." },
   // Crate riders (Nov 27; Eric, Nov 9-10: "a few riders that have nothing to do with the bosses"; "I want 5 riders... crate
   // exclusives"; he liked the shopping cart): since Dec 5 only from boss crates' rider tile (CRATE_RIDES), no HunChess colorway.
   // docs/decisions/2026-11-27-crate-riders.md, 2026-12-05-boss-crate-riders.md. Their names and lines are the drawings'.
@@ -425,7 +427,7 @@ export interface CrateDef {
   /**
    * Its secret prizes (the Mythic Crate's Banana Suit, Nov 27): each one of its Legendary or Mythic items, with this weight out of Fischer
    * Random's 100, taken from its own tier's: the tier's other items share the rest evenly. (And the Claus Crate's Santa's Sleigh, Dec 17,
-   * and its Santa's Board, Dec 19.)
+   * and its Santa's Board, Dec 19. A boss crate's second ride, Dec 30, no secret: its page shows its chance.)
    */
   prizes?: readonly { item: string; weight: number }[];
   /** The rides its rider tile (RIDER on the strip) gives, one evenly (a boss crate's: CRATE_RIDES). Not in `items`. */
@@ -685,18 +687,20 @@ export const ownsOutfit = (items: readonly { def: string }[]) => items.some((i) 
 /**
  * A boss's crate (Nov 2, shops round 2; docs/decisions/2026-11-02-boss-tokens.md): sold by the Shopkeeper inside the boss's home,
  * for its tokens (BOSS_CRATE_PRICE), never opened free from the Crates tab (so it isn't in CRATES, and `crateDef` doesn't know it).
- * It's a crate like the others, rolled the same way on the server: the boss's ride (Mythic) behind Fischer Random, the only item
- * there, always in an exclusive color (BOSS_CRATE_RIDERS.exclusiveColors); the Beta Crate's Common to Epic items in its boxes; and
+ * It's a crate like the others, rolled the same way on the server: the boss's own rides (Mythic, one for most bosses) behind Fischer Random,
+ * the only items there, always in an exclusive color (BOSS_CRATE_RIDERS.exclusiveColors); the Beta Crate's Common to Epic items in its boxes; and
  * since Dec 5 a rider tile (RIDER, BOSS_CRATE_RIDERS.tile) giving one of the crate riders: 38/26/18/14, Transcendent 2, rider 2.
  */
 export interface BossCrateDef extends CrateDef {
   /** Its boss (a BOSS_ROSTER id, also the town's home id): whose tokens buy it. */
   boss: string;
-  /** The boss's ride (ITEM_DEFS): always among its prizes. */
+  /** The boss's first ride (ITEM_DEFS): always among its prizes. */
   ride: string;
+  /** All of the boss's own rides, `ride` first (Dec 30): each one's share of the Transcendent spin is BOSS_CRATE_RIDERS.rideShares. */
+  rides: readonly string[];
 }
 
-/** What every boss crate holds besides its boss's ride: the Beta Crate's Common to Epic items. */
+/** What every boss crate holds besides its boss's rides: the Beta Crate's Common to Epic items. */
 export const BOSS_CRATE_POOL: readonly string[] = CRATES.find((c) => c.id === "beta-001")!.items.filter((id) => !["legendary", "mythic"].includes(itemDef(id)!.tier));
 
 /** A boss crate's strip: the Beta Crate's, its Common box giving up the rider tile's share (Eric, Dec 5: 40 → 38). */
@@ -705,16 +709,21 @@ export const BOSS_CRATE_STRIP: CrateDef["strip"] = [
   { tier: RIDER, weight: BOSS_CRATE_RIDERS.tile },
 ];
 
-const bossCrate = (boss: string, name: string, ride: string): BossCrateDef => ({
+/** The rides with a share of their own (BOSS_CRATE_RIDERS.rideShares); the boss's others split what's left (fischerOdds). */
+const rideShares = (rides: readonly string[]) => rides.flatMap((item) => (BOSS_CRATE_RIDERS.rideShares[item] ? [{ item, weight: BOSS_CRATE_RIDERS.rideShares[item] }] : []));
+
+const bossCrate = (boss: string, name: string, ...rides: [string, ...string[]]): BossCrateDef => ({
   id: `boss-${boss}`,
   boss,
-  ride,
+  ride: rides[0],
+  rides,
   name,
-  blurb: `${itemDef(ride)!.name}, and the Beta Crate's hats, shades and gear`,
+  blurb: `${rides.map((id) => itemDef(id)!.name).join(", ")}, and the Beta Crate's hats, shades and gear`,
   look: "beta",
   strip: BOSS_CRATE_STRIP,
-  items: [...BOSS_CRATE_POOL, ride],
+  items: [...BOSS_CRATE_POOL, ...rides],
   riders: CRATE_RIDES,
+  ...(rideShares(rides).length ? { prizes: rideShares(rides) } : {}),
   fischer: [
     { tier: "legendary", weight: 80 },
     { tier: "mythic", weight: 20 },
@@ -726,7 +735,7 @@ const bossCrate = (boss: string, name: string, ride: string): BossCrateDef => ({
  * with Hollow's Bulb, Hollow's Smog since Nov 28), Wrangler's (Nov 4, with Pen Pony; `pig`, his home's id), Grex's (Nov 4, with Giraffe Gallop; `grex`,
  * his home's id) and Ginger's (Nov 5, with the Candy Cane Sled; `gingerbread`, his home's id and his boss id: its crate's id is
  * `boss-gingerbread`, never the Gingerbread Man skin's `gingerbread`) and Folio's (Nov 5, with the Paper Crane). Timber's
- * and Dash's (Nov 3), Birdie's (Nov 23, with Birdie's Train) and Bramble's (Dec 28, with the Honey Wand), are shown and sold to admins only while they're in the game for admins
+ * and Dash's (Nov 3), Birdie's (Nov 23, with Birdie's Train) and Bramble's (Dec 28, with the Honey Wand; Dec 30, the Circus Unicycle too), are shown and sold to admins only while they're in the game for admins
  * first (BOSS_ADMIN_FIRST): only an admin holds their tokens.
  */
 export const BOSS_CRATES: readonly BossCrateDef[] = [
@@ -744,12 +753,14 @@ export const BOSS_CRATES: readonly BossCrateDef[] = [
   bossCrate("smudgy", "Smudgy's Boss Crate", "smudgy-brush"),
   bossCrate("clown", "Boingo's Boss Crate", "boingo-pogo"),
   bossCrate("birdie", "Birdie's Boss Crate", "birdie-train"),
-  bossCrate("bramble", "Bramble's Boss Crate", "honey-wand"),
+  bossCrate("bramble", "Bramble's Boss Crate", "honey-wand", "unicycle"),
 ];
 
 export const bossCrateDef = (id: string) => BOSS_CRATES.find((c) => c.id === id);
 /** A boss's crate, by its boss's id. */
 export const bossCrateOf = (boss: string) => BOSS_CRATES.find((c) => c.boss === boss);
+/** The boss whose own ride this is (a BOSS_ROSTER id), or undefined. */
+export const bossOfRide = (ride: string | undefined): string | undefined => BOSS_CRATES.find((c) => c.rides.some((r) => r === ride))?.boss;
 
 /**
  * Opening a crate (Nov 9, XP phase 2; Eric: "get rid of all that. Make it actually ready to go"): a series crate (CRATES) takes one of
@@ -894,7 +905,7 @@ const evenly = <T>(rng: Rng, list: readonly T[]): T => list[Math.min(list.length
 
 /**
  * Opens a crate: the strip lands on a tier's present (which opens to one of its items, evenly), Fischer Random, or (a boss crate's,
- * Dec 5) the rider tile, which gives one of the crate's riders evenly. A boss's own ride won from its own crate comes in one of
+ * Dec 5) the rider tile, which gives one of the crate's riders evenly. Any of a boss's own rides won from its own crate comes in one of
  * BOSS_CRATE_RIDERS.exclusiveColors, evenly; the Carrot sword rolls its own colors (CARROT_COLORS); every other item rolls its color
  * from ITEM_COLORS. `force` (testing only): land on
  * Fischer Random, and/or a shiny purity.
@@ -905,7 +916,7 @@ export function rollCrate(rng: Rng, crate: CrateDef, force: { fischer?: boolean;
   const fischer = first === FISCHER;
   const def = fischer ? pick(rng, odds).item : first === RIDER ? evenly(rng, crate.riders!) : evenly(rng, presentItems(crate, first));
   const own = ownColors(def);
-  const color = fischer && def === (crate as Partial<BossCrateDef>).ride ? evenly(rng, BOSS_CRATE_RIDERS.exclusiveColors) : own ? pick(rng, own).id : rollItemColor(rng);
+  const color = fischer && (crate as Partial<BossCrateDef>).rides?.includes(def) ? evenly(rng, BOSS_CRATE_RIDERS.exclusiveColors) : own ? pick(rng, own).id : rollItemColor(rng);
   const blemish = force.shiny ? Math.round(rng() * 99) / 10 : rollBlemish(rng);
   const seed = Math.floor(rng() * 2 ** 31);
   const roll: CrateRoll = { fischer, def, color, blemish, seed };
@@ -983,7 +994,7 @@ export function cleanLook(raw: unknown): ItemLook {
     // an unknown color, goes to red. The review, Dec 5: a modified client could otherwise show a Rainbow hat to a whole match.)
     // (An item with colors of its own, the Carrot sword: one of those, or its first.)
     const own = ownColors(d.id);
-    const color = own ? (own.find((c) => c.id === v.color) ?? own[0]!).id : BOSS_CRATES.some((c) => c.ride === d.id) ? rideColor(String(v.color)) : ordinaryColor(String(v.color));
+    const color = own ? (own.find((c) => c.id === v.color) ?? own[0]!).id : bossOfRide(d.id) ? rideColor(String(v.color)) : ordinaryColor(String(v.color));
     const item: NonNullable<ItemLook[typeof slot]> = { def: d.id, color, blemish, seed: Math.abs(Math.floor(Number(v.seed) || 0)) % 2 ** 31 };
     if (d.colors === 2) item.color2 = ordinaryColor(String(v.color2 ?? v.color));
     out[slot] = item;
