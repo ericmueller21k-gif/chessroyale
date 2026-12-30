@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 07:43Z.** **Message 194:** captured pieces: two stacked, then a tiny ×3 at the upper right; tight, even gaps; he likes the rest ("for the most part it does look good"). New pictures sent, builder told. He didn't answer about
+  merging: still waiting for his OK (#1920 and #1921 green, 0 flaky; #1921 = 937 passed).
+
 - **Dec 30 07:36Z.** **MERGING IS WAITING FOR ERIC'S OK:** auto mode blocked my merge of #1920 (Safari menus, 9231be41, green, 0 flaky; "Destructive or Unwanted Actions"). Nothing was merged; main is still dd509602. Asked him; no merge by any other route.
   **PR #1926** (dock-line-retry f06d83d0, one spec): the cause of main's one retry is the test's own (410 and 390 px with no frame between; forced 15 of 20 before, 0 of 20 after). All ten open branches fit main.
 

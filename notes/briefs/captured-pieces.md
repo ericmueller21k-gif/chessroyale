@@ -24,7 +24,9 @@ Read `notes/briefs/rules-common.md` first. Pictures (the director's mockups, sen
 ## Part 2 (as Eric decided, Dec 30, message 192; pictures `pics/board-edge-phone.png`, `board-edge-computer.png`, drawn by `pics/e.cjs`): every 1 v 1, Focus mode and the normal screen
 - Every captured piece shows left of each clock, straight on the page: no background, no bubble, nothing to tap.
 - In the order they were taken: the first kind sits right beside the clock and never moves; the next kind goes to its left.
-- Several pawns: one pawn and a tiny gray number (plain text). Two of another kind: a small diagonal stack (the back one up and to the right), about as wide as one piece. Three or more: the piece and the tiny gray number.
+- Every kind the same way (Eric, message 194; close-up `pics/captured-close-up.png`): one = the piece; two = a small diagonal stack (the back one up and to the right), no number; three or more = still two stacked,
+  with a tiny gray "×3" at the stack's upper right, like an exponent (10 px on a phone, 11 on a computer in the mock).
+- Tight and even: the same gap between the drawn shapes (3.5 px on a phone, 5 on a computer in the mock), by each piece's own ink width, never equal boxes. The widest case (all 15, ×8): 111 px at 390, 103 at 360, 140 on a computer.
 - **One distance around the board (Eric, message 193: "why does it keep drifting? … everything around the board should look nice. It's not random distances from it").** The name, the medal, the
   pieces and the clock all end the same few px from the board: their bottoms above it, their tops below it, measured on the ink (letters' caps and digits, the drawn piece), not on boxes with padding. 7 px in the
   mock at every size. Left and right they line up with the board's own edges. On a phone the title, the flag and the gear share one line, and the space saved goes to the board (at 360x640 it's 328 px in the mock, 288 today) and the list.

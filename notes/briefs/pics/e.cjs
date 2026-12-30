@@ -27,14 +27,34 @@ const inject = async ({ M, T, wide, CAP, full, G, menu }) => {
     wrap.style.transform = `translate(${x - now.left * z}px,${y - now.top * z}px) scale(${z})`;
     b = { left: x, top: y, right: x + size, bottom: y + size, width: size };
   }
-  const caps = (list, color) => {
-    const seen = []; for (const k of list) { const e = seen.find((q) => q[0] === k); if (e) e[1]++; else seen.push([k, 1]); }
-    return `<span class="fk-cap">${seen.map(([k, c]) => (k === 'p' || c !== 2 ? `<span class="fk-one">${pc(color, k)}${c > 1 ? `<em>${c}</em>` : ''}</span>` : `<span class="fk-two">${pc(color, k)}${pc(color, k)}</span>`)).join('')}</span>`;
+  const SZ = wide ? 26 : W < 380 ? 19 : 21, GAP = wide ? 5 : 3.5; const ink = {};
+  const inkOf = async (color, k) => {
+    const key = color + k; if (ink[key]) return ink[key];
+    const h = document.createElement('div'); h.innerHTML = pc(color, k); h.style.cssText = 'position:fixed;left:-99px;--s:40px'; document.body.append(h);
+    const url = getComputedStyle(h.querySelector('piece')).backgroundImage.slice(5, -2); h.remove();
+    const im = new Image(); im.src = url; await im.decode(); const c = document.createElement('canvas'); c.width = c.height = 200; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 200, 200);
+    const d = x.getImageData(0, 0, 200, 200).data; let l = 200, r = 0, t = 200, bt = 0;
+    for (let i = 0; i < 40000; i++) if (d[i * 4 + 3] > 60) { const X = i % 200, Y = (i / 200) | 0; l = Math.min(l, X); r = Math.max(r, X + 1); t = Math.min(t, Y); bt = Math.max(bt, Y + 1); }
+    return (ink[key] = { l: l / 200, r: r / 200, t: t / 200, b: bt / 200 });
   };
-  const strip = (top, name, rank, medal, list, color, time, on) => {
+  const caps = async (list, color) => {
+    const seen = []; for (const k of list) { const e = seen.find((q) => q[0] === k); if (e) e[1]++; else seen.push([k, 1]); }
+    const H = SZ * 0.73; let right = 0; let html = '';
+    const put = (k, i, s, r, bottom) => `<span style="position:absolute;right:${r - (1 - i.r) * s}px;bottom:${bottom - (1 - i.b) * s}px;width:${s}px;height:${s}px;--s:${s}px" class="fk-q"><span class="hb-pieces"><piece class="${color} ${N[k]}"></piece></span></span>`;
+    for (const [k, c] of seen) {
+      const i = await inkOf(color, k);
+      if (c === 1) { html += put(k, i, SZ, right, 0); right += (i.r - i.l) * SZ + GAP; continue; }
+      if (c > 2) { const w = wide ? 13 : 11; html += `<em style="right:${right}px;width:${w}px">×${c}</em>`; right += w + 0.5; }
+      const s = SZ * 0.82, dx = s * 0.3, dy = SZ * 0.73 - (i.b - i.t) * s; const up = Math.min(Math.max(dy, 2), s * 0.24);
+      html += put(k, i, s, right, up) + put(k, i, s, right + dx, 0); right += (i.r - i.l) * s + dx + GAP;
+    }
+    window.__c = (window.__c || '') + ' ' + Math.round(right);
+    return `<span class="fk-cap" style="display:block;position:relative;width:${right}px;height:${H}px">${html}</span>`;
+  };
+  const strip = async (top, name, rank, medal, list, color, time, on) => {
     const d = document.createElement('div'); d.className = `fk-strip ${top ? 'top' : 'bot'}`;
     d.style.cssText = `left:${b.left}px;width:${b.width}px;height:${INK}px;top:${top ? b.top - G - INK : b.bottom + G}px`;
-    d.innerHTML = `<b class="fk-name"><span>${name}</span></b><span class="fk-medal">${medal}</span>${wide ? `<span class="fk-rank">${rank}</span>` : ''}<span class="fk-sp"></span>${wide && top ? '<span class="fk-mode"><b>1 v 1</b> · Rapid 7+2</span>' : ''}${caps(list, color)}<span class="fk-time${on ? ' on' : ''}">${time}</span>`;
+    d.innerHTML = `<b class="fk-name"><span>${name}</span></b><span class="fk-medal">${medal}</span>${wide ? `<span class="fk-rank">${rank}</span>` : ''}<span class="fk-sp"></span>${wide && top ? '<span class="fk-mode"><b>1 v 1</b> · Rapid 7+2</span>' : ''}${await caps(list, color)}<span class="fk-time${on ? ' on' : ''}">${time}</span>`;
     document.body.append(d);
     const nm = d.querySelector('.fk-name'), sp = nm.firstElementChild; let f = wide ? 19 : 17; sp.style.fontSize = f + 'px';
     const min = 11; while (sp.scrollWidth > sp.clientWidth + 0.5 && f > min) { f -= 0.25; sp.style.fontSize = f + 'px'; }
@@ -43,8 +63,8 @@ const inject = async ({ M, T, wide, CAP, full, G, menu }) => {
     window.__m = (window.__m || []); window.__m.push([Math.round(ar.top - sr.top), Math.round(ar.bottom - sr.bottom), Math.round(ar.width), art.tagName]);
     window.__f = (window.__f || '') + ` ${name} ${f} cut ${sp.scrollWidth - sp.clientWidth};`;
   };
-  strip(true, full ? 'Knightowl_Junior' : 'Knightowl', 'Gold III – 76', medals[0], CAP.b, 'white', '2:42', false);
-  strip(false, full ? 'MaximilianBrown1' : 'You', 'Gold III – 45', medals[1], CAP.w, 'black', '2:31', true);
+  await strip(true, full ? 'Knightowl_Junior' : 'Knightowl', 'Gold III – 76', medals[0], CAP.b, 'white', '2:42', false);
+  await strip(false, full ? 'MaximilianBrown1' : 'You', 'Gold III – 45', medals[1], CAP.w, 'black', '2:31', true);
   // the title, the flag and the gear on one line
   const flag = '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M5.5 21.5V3.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M6 4.6c2.4-1.4 4.7-1.3 6.9 0.1s4.4 1.5 6.6 0.2v8.8c-2.2 1.3-4.4 1.2-6.6-0.2S8.4 12 6 13.4z" fill="currentColor"/></svg>';
   const gear = document.querySelector('.mm-more'); const gsvg = gear.querySelector('svg').outerHTML; gear.style.visibility = 'hidden';
@@ -73,6 +93,9 @@ const css = `.dv-status{display:none!important}
 .fk-time{flex:none;font-size:22px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;text-box:trim-both cap alphabetic;color:var(--muted,#8a8d96);opacity:.75;margin-left:6px}.fk-time.on{color:var(--text);opacity:1}
 .fk-cap{flex:none;display:flex;flex-direction:row-reverse;gap:var(--g);--s:21px;--g:5px;align-items:inherit}
 .fk-p{display:block;width:var(--s);height:calc(var(--s)*.73);position:relative;flex:none}.fk-p piece{position:absolute!important;left:0!important;top:calc(var(--s)*-.145)!important;width:var(--s)!important;height:var(--s)!important;transform:none!important}
+.fk-q piece{position:absolute!important;left:0!important;top:0!important;width:var(--s)!important;height:var(--s)!important;transform:none!important}
+.fk-cap>em{position:absolute;top:-1px;text-align:left;font-style:normal;font-size:10px;font-weight:600;line-height:1;text-box:trim-both cap alphabetic;color:var(--muted,#7b7f8a);letter-spacing:-.3px}
+@media(min-width:800px){.fk-cap>em{font-size:11px}}
 .fk-one{display:flex;align-items:flex-end}.fk-one em{font-style:normal;font-size:11px;font-weight:700;color:var(--muted,#7b7f8a);line-height:1;text-box:trim-both cap alphabetic;margin-left:-2px}
 .fk-cap .fk-one .fk-p{margin:0 calc(var(--s)*-.1)}.fk-one em{margin-left:2px}
 .fk-two{display:block;position:relative;width:calc(var(--s)*.98);height:calc(var(--s)*.73)}
@@ -97,7 +120,7 @@ const css = `.dv-status{display:none!important}
     const p = await c.newPage(); await p.goto('http://localhost:5391/?scene=duel-play&focus&theme=' + theme); await p.waitForSelector('.dv-strip', { timeout: 60000 }); await p.waitForTimeout(2200);
     await p.addStyleTag({ content: css }); await p.evaluate(inject, { M, T, wide: W > 800, CAP: full ? FULL : CAP, full, G });
     await p.waitForTimeout(300); await p.evaluate(() => (document.querySelector('.fk-moves').scrollTop = 1e5)); await p.waitForTimeout(100);
-    console.log(name, await p.evaluate(() => window.__f + JSON.stringify(window.__m) + JSON.stringify((({left,top,right,bottom})=>[left,top,right,bottom])(document.querySelector('.hb-container').getBoundingClientRect()))));  await p.screenshot({ path: out + name + '.png' }); await c.close();
+    console.log(name, await p.evaluate(() => window.__f + window.__c + JSON.stringify((({left,top,right,bottom})=>[left,top,right,bottom])(document.querySelector('.hb-container').getBoundingClientRect()))));  await p.screenshot({ path: out + name + '.png' }); await c.close();
   }
   await b.close();
 })();
