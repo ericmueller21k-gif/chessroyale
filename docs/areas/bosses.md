@@ -1023,7 +1023,7 @@ below):
 - **His name in the bar (Dec 22):** `Boss.tsx` `BarName` shrinks a long name until it's whole, never under 11 px, again whenever the bar or
   the status changes size. No boss has a size of his own. Test: `e2e/boss-bar.spec.ts`, beside "Strikes after this move".
 - **Where a champion's words go (Dec 22):** `speech-place.ts` `wordsHead` holds them where he last stood while he acts; `CAP_SEL` (his ⚡ badge)
-  and your pawn are never covered, nor a party's teammates and their checks while any place avoids them (`MATES_ROOM`, Dec 30). A computer's bar under 600 px puts a boss's own row at its foot (styles.css, `@container (max-width: 420px)`).
+  and your pawn are never covered, nor a party's teammates and their checks while any place avoids them (`MATES_ROOM`, Dec 30), `MATE_GAP` (3 px) over them wherever there's room, so the pop-in never dips into one. A computer's bar under 600 px puts a boss's own row at its foot (styles.css, `@container (max-width: 420px)`).
 - **The move list and the panel** (Eric, Oct 25; docs/decisions/2026-10-25-board-layout.md; `components/MovePanel.tsx`,
   `move-list.ts`): one row per move of the battle (who moved, the move number, the piece and its square, a capture, a
   raid's picks, the time it took as this device saw it), from the match's own history. A phone upright: the panel left of

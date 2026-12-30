@@ -424,12 +424,15 @@ async function wordsClear(page: Page, at: string, mates: number) {
   await expect(page.locator(".gk-bubble:not(.leaving)").first()).toBeVisible({ timeout: 5000 });
   for (let i = 0; i < 6; i++) {
     const covered = await page.evaluate(() => {
-      const b = document.querySelector(".gk-bubble:not(.leaving)")?.getBoundingClientRect();
+      // (From half its opacity, as the Hidden Boss's watch counts a pop-in: its first step, 6 px low, is all but unseen.)
+      const e = document.querySelector(".gk-bubble:not(.leaving)");
+      const b = e && Number(getComputedStyle(e).opacity) > 0.5 ? e.getBoundingClientRect() : null;
       const by = [...document.querySelectorAll(".dk-mate-art, .dk-mate-state")].map((e) => e.getBoundingClientRect()).filter((m) => m.width > 0);
-      return { mates: by.length, over: b ? by.filter((m) => b.left < m.right && m.left < b.right && b.top < m.bottom && m.top < b.bottom).length : 0 };
+      return { mates: by.length, over: b ? by.filter((m) => b.left < m.right && m.left < b.right && b.top < m.bottom && m.top < b.bottom).map((m) => `${Math.round(b.bottom)} over ${Math.round(m.top)}`) : [], seen: !!b };
     });
     expect(covered.mates).toBeGreaterThanOrEqual(mates);
-    expect(covered.over, `${at}: teammates under the ninja's words`).toBe(0);
+    expect(covered.over, `${at}: teammates under the ninja's words`).toEqual([]);
+    expect(covered.seen || i < 5, `${at}: his words seen`).toBe(true);
     await page.waitForTimeout(150);
   }
 }
@@ -447,6 +450,13 @@ test("a sideways tablet, a party of three: the ninja's longest words over no tea
   await page.evaluate(() => (window as any).__kingSay("intro", "words-first"));
   await expect(page.locator(".gk-bubble").first()).toBeVisible({ timeout: 5000 });
   await expect(page.locator(".gk-bubble")).toHaveCount(0, { timeout: 20_000 });
+  // (With Kick over both, as they're slow to pick (party-pawns.ts), 8 px taller than the dots: the least room there is.)
+  await page.evaluate(() => {
+    const m = (window as any).match;
+    m.partyKick ??= () => {};
+    m.livePicks = () => [{ playerId: m.myId, move: "a2a3", at: Date.now() - 61_000 }];
+  });
+  await expect(page.locator(".dk-kick:not(.off)")).toHaveCount(2, { timeout: 20_000 });
   await page.evaluate(() => {
     const real = Math.random;
     for (let i = 0; i < 24; i++) {
