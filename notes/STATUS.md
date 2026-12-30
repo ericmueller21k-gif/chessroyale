@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 04:03Z.** **Mythic boards' second look:** clips looked at (all good) and SENT to Eric; asked: Fire & Ice way 1 (fire and ice chase each other, my pick) or way 2 (fire running inside ice)? Clips `stills/mythic-boards` 614e8ea6. Its helper (session_01JuCWRrkUKnM1PQiX9RopXT) waits; step 2 after #1910 and his answer: trim way 1's cost, room for the move list in the shop preview, plus the two points at the end of `briefs/mythic-boards-2.md`. **#1911 Bramble's rides** open, full run, watcher. **#1906**'s old run failed for real on a French line in /settings (told its helper) and is canceled.
+
 - **Dec 30 04:00Z.** **#1904 (1 v 1 clocks) MERGED 8d54fff6** on a clean full run; waiting for live. Focus mode told to merge main (#1906 is next). #1910's second review: no blockers, merge on green. New: `briefs/match-clock-times.md` (50 v 50 and Squads, measure first).
 
 - **Dec 30 03:56Z.** **Screen fitting:** the four today-beside-fitted pictures looked at (good) and SENT to Eric; goes live on review + green unless he wants a change. Its helper merges main, then final sha → fresh full-lane reviewer → PR full-e2e. **#1910** now at 5a882ecf1 (one added test). **Party lead:** the author adds four fixes (the tab that pressed goes; misses cleared; 2 min when nobody ever came in; over only after 3 misses AND 5 min), then a last look. **1 v 1 feel** e9da34d2: resend first, no reconnects on a slow server; delta by session_01JuCWRs33E1UBAE2gZ1sfc8; waits for #1904 and #1906.

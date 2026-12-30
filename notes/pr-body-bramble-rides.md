@@ -1,5 +1,3 @@
-# Bramble's second ride: the Circus Unicycle, and the Honey Wand's own sound
-
 **What changes (admins only while Bramble is admins first)**
 - **Bramble's Boss Crate holds a second ride, the Circus Unicycle.** The Transcendent spin stays at 2%: the Honey Wand 1.6% (was 2%), the unicycle 0.4%. Both always come in the five exclusive colors. His shop's card, the crate's row and its page list both, each with its own chance.
 - **The unicycle's sound is only its wheel** (Eric: "something subtle like a wheel moving"). The Honey Wand has its own low, soft hum in place of the Magic Carpet's twinkle.
@@ -18,7 +16,7 @@
 - `boss-tokens.test.ts`: each crate holds `c.ride` → every one of `c.rides`. `town-rides.test.ts`: ride list + unicycle. `shop-words.test.ts`: added the colors line for one ride and for two. `handbook.test.ts`: added when the several-rides line shows.
 - `e2e/profile.spec.ts`: 44 rides → 45. `e2e/shop.spec.ts`: Bramble's first prize is the Honey Wand → his prizes are exactly the Honey Wand and the Circus Unicycle (its title says so); Babur's colors line, the new words above. Neither is one of that file's checks named in `eric.md`.
 
-**Lane:** full (odds). Please add `full-e2e`; a fresh reviewer is needed. Main at b1f76771 is merged in; `claude/fit-screens` also changes `Crates.tsx`, `Town.tsx` and `settings.ts`.
+**Lane:** full (odds). `full-e2e`. A fresh reviewer read it: no blockers, the odds checked, three small points fixed. Main at b1f76771 is merged in; `claude/fit-screens` also changes `Crates.tsx`, `Town.tsx` and `settings.ts`.
 
 **Tests run here:** after the review and main, the typecheck and all of `packages/app/test` (5,316 passed, 4 skipped) and `packages/core/test` (724 passed). Before them, 9 e2e runs passed: Bramble's Honey Tree (phone, computer), the admin's ride list, boss tokens, the Mythic Crate, two other shops; they weren't run again. The whole e2e suite wasn't run. Looked at in all 8 key sizes and from all four sides in the town: stills on `stills/bramble-rides`, `stills/game/`. The sounds were measured (no click at the loop, under the loudest OK'd); only Eric can judge them by ear.
 
