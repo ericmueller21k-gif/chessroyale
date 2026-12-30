@@ -33,7 +33,7 @@ import { closeProfile, openProfile, profileBack, profileTarget, useProfileTarget
 import { appDrawn, gameStep, onAutoChess, pageBack, screenStep, stepTaken, syncStep, viewId, viewOfAddress, viewOfStep, viewUnder, type FrontView } from "./front-steps.ts";
 import { ShopScreen } from "./screens/Shop.tsx";
 import { PageLayer, layerTakesPop } from "./components/PageLayer.tsx";
-import { closeOnTop, queueBack } from "./back-steps.ts";
+import { closeOnTop, OnTop, queueBack } from "./back-steps.ts";
 import { closeSignUp, goSignUp, guestTap, openSignUp, setSignUpRoute } from "./signup-prompt.ts";
 import { useTrialOver } from "./trial.ts";
 import { PickName } from "./screens/PickName.tsx";
@@ -3504,6 +3504,7 @@ export function App() {
   if ((duel || (duelQueue && !duelAway && !townSearch)) && !match && !squads) {
     const overlayD = profileOpen && (
       <div class="fd-overlay">
+        <OnTop game close={profileBack} />
         <FrontFrame>
           <PlayerProfileScreen target={profileOpen} onBack={profileBack} match={duel?.snapshot().code ?? undefined} />
         </FrontFrame>
@@ -3551,6 +3552,7 @@ export function App() {
   if (squads && !match && !(inLine && againFrom === squads)) {
     const overlayS = profileOpen && (
       <div class="fd-overlay">
+        <OnTop game close={profileBack} />
         <FrontFrame>
           <PlayerProfileScreen target={profileOpen} onBack={profileBack} />
         </FrontFrame>
@@ -3603,6 +3605,7 @@ export function App() {
         {/* (A name tapped in a game against a person: their profile over it, as 1 v 1's.) */}
         {profileOpen && (
           <div class="fd-overlay">
+            <OnTop game close={profileBack} />
             <FrontFrame>
               <PlayerProfileScreen target={profileOpen} onBack={profileBack} />
             </FrontFrame>
@@ -3824,6 +3827,7 @@ export function App() {
     // open (a computer's), in the layer instead (your profile's "View public profile", a name in the chat beside it).
     const overlayT = profileOpen && !townLayer && (
       <div class="fd-overlay">
+        <OnTop close={profileBack} />
         <FrontFrame>
           <PlayerProfileScreen target={profileOpen} onBack={profileBack} />
         </FrontFrame>
@@ -4211,6 +4215,7 @@ export function App() {
   // A name tapped during the match: their profile over the game (which goes on underneath).
   const overlay = profileOpen && (
     <div class="fd-overlay">
+      <OnTop game close={profileBack} />
       <FrontFrame>
         <PlayerProfileScreen target={profileOpen} onBack={profileBack} match={match instanceof NetMatch ? match.code : undefined} />
       </FrontFrame>

@@ -518,4 +518,14 @@ test("a profile opened from the match's leaderboard: Escape is the profile's, an
   await expect(board).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(board).toHaveCount(0);
+  // The back gesture the same (Dec 30: it closed the leaderboard behind the profile, and the profile stayed).
+  await page.getByRole("button", { name: "Show the leaderboard" }).first().click();
+  await board.locator(".player-name").first().click();
+  await expect(profile).toBeVisible();
+  await page.evaluate(() => history.back());
+  await expect(profile).toHaveCount(0);
+  await expect(board).toBeVisible();
+  await page.evaluate(() => history.back());
+  await expect(board).toHaveCount(0);
+  expect(await page.evaluate(() => (window as any).match?.phase.kind)).toBe("play");
 });
