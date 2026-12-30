@@ -23297,6 +23297,10 @@ button.sq-tiny {
   .sq-game.sq-pairs .board-area .board-wrap {
     max-width: calc(var(--app-h) - 340px);
   }
+  /* (The turn order's eight rows, whole.) */
+  .sq-game.sq-relay .board-area .board-wrap {
+    max-width: calc(var(--app-h) - 400px);
+  }
 }
 /* (A phone with its browser's bars: the few px the line needs past that.) */
 @media (max-width: 590px) and (min-height: 641px) and (max-height: 799px) {

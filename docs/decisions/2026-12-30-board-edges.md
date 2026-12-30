@@ -12,7 +12,7 @@ Eric: everything around the board should "be that same distance from the board",
 Calls made while building:
 
 - Beside a name too long at 12 px, the boss bar's status takes two rows.
-- A tower party's four rows share the list's height on every screen that is short of it, not at 360 x 640 alone.
+- A tower party's four rows share the list's height on every screen that is short of it.
 - The champion's words keep off the pieces taken.
 - Letters over a board stand on the 7 px line; a "p" or a "g" reaches under it.
 - The Hidden Boss's board on a computer stays centered (Eric, Nov 16); the small ones grow, a watched board's name between them.
