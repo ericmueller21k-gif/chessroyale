@@ -2,8 +2,9 @@ import { expect, type Browser, type Page } from "@playwright/test";
 import { CHAT_PACKS, DUEL_LINK, RANKED_1V1, SEARCH_PUZZLES, rankView } from "@chessroyale/core";
 import { applyMove, inCheck, legalMoves } from "@chessroyale/chess";
 import { DUEL_PONG } from "@chessroyale/chess/duel";
+import { KEY_SIZES } from "../packages/app/src/sizes/key-sizes.ts";
 import PUZZLES from "../packages/app/src/search-puzzles.json" with { type: "json" };
-import { BOARD_SEL, REAL_SCREENS, asServerAdmin, asSignedIn, chatTyper, endGaps, localSql, named, pickMode, realLayout, realScreenContext, test, watchFor, watchSpans, expectSameBoxes, settled } from "./helpers.ts";
+import { BOARD_SEL, REAL_SCREENS, asServerAdmin, asSignedIn, chatTyper, endGaps, localSql, named, pickMode, puzzlesOn, realLayout, realScreenContext, test, watchFor, watchSpans, expectSameBoxes, settled } from "./helpers.ts";
 
 /**
  * Ranked 1 v 1 through the real server (docs/areas/ranked.md), two players on emulated phones (and computers): both
@@ -1177,6 +1178,7 @@ async function tapPuzzle(page: Page, uci: string) {
 test("nobody to play (Dec 17): the row of four, a puzzle on the board (a wrong move taken back, Retry, solved, the next one), Expanding the search, Cancel, and a random boss fight while you wait, the search still running", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   const a = await player(browser, "Ann Alone");
+  await puzzlesOn(a);
   const pool = poolName();
   // (`fewAfter=2`: the search widens after 2 s instead of 45.)
   await a.goto(`/1v1?nolanding&debug&pool=${pool}&fewAfter=2`);
@@ -1245,6 +1247,8 @@ test("Hide puzzles (Eric, Dec 26): the whole of it goes, the pawns as they'd be 
     if (/search-puzzles/.test(r.url())) fetched.push(r.url());
   });
   const pool = poolName();
+  // (Shown by this device's own choice from before, which stays: Dec 30.)
+  await a.evaluate(() => localStorage.setItem("brc.searchPuzzlesHidden", "0"));
   await a.goto(`/1v1?nolanding&pool=${pool}`);
   const pz = a.locator(".dv-pz");
   const hide = a.getByRole("checkbox", { name: "Hide puzzles" });
@@ -1308,12 +1312,105 @@ test("Hide puzzles (Eric, Dec 26): the whole of it goes, the pawns as they'd be 
   (await places()).forEach((box, n) => expectSameBoxes(box, before[n]!));
 });
 
+test("puzzles are hidden until you ask (Eric, Dec 30): the first search offers them once, in 1 v 1 and in Auto chess; a tap elsewhere only closes the bubble, a tap on it shows them for the account", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(2 * 60_000);
+  const offerOf = (p: Page) => p.getByRole("button", { name: "Want puzzles while you wait? Tap here." });
+  const a = await player(browser, "Nia New");
+  const fetched: string[] = [];
+  a.on("request", (r) => {
+    if (/search-puzzles/.test(r.url())) fetched.push(r.url());
+  });
+  await a.goto(`/1v1?nolanding&pool=${poolName()}`);
+  await expect(offerOf(a)).toBeInViewport({ ratio: 1 });
+  await expect(a.locator(".dv-pz")).toHaveCount(0);
+  // A tap anywhere closes it and still does what it's for (Focus mode's switch); the search goes on, and nothing is chosen.
+  const focus = a.locator(".dv-stage").getByRole("switch");
+  const was = await focus.isChecked();
+  await focus.click();
+  await expect(focus).toBeChecked({ checked: !was });
+  await expect(offerOf(a)).toHaveCount(0);
+  await expect(a.locator(".dv-st-finding")).toHaveText("Finding opponent…");
+  // Never again for this account, in either search, and no puzzle loads.
+  await a.getByRole("button", { name: "Cancel" }).click();
+  await expect(a.locator(".dv-search")).toHaveCount(0);
+  await a.goto(`/autochess?start&pool=${poolName()}`);
+  await a.locator(".dv-wait-row").getByRole("button", { name: "Find a player" }).click();
+  await expect(a.locator(".dv-st-them")).toContainText("Finding opponent…");
+  await expect(a.getByRole("button", { name: "Show puzzles" })).toBeVisible();
+  await a.waitForTimeout(1000);
+  await expect(offerOf(a)).toHaveCount(0);
+  expect(fetched).toEqual([]);
+  expect(await a.evaluate(async () => ((await (await fetch("/api/me")).json()) as { puzzlesHidden?: boolean }).puzzlesHidden)).toBeUndefined();
+  // Another player's first search is Auto chess's: not while choosing, only once searching. Canceled, it goes with the search.
+  const b = await player(browser, "Ned New");
+  await b.goto(`/autochess?start&pool=${poolName()}`);
+  await expect(b.getByRole("button", { name: "Show puzzles" })).toBeVisible();
+  await b.waitForTimeout(1000);
+  await expect(offerOf(b)).toHaveCount(0);
+  const saved = b.waitForResponse((res) => res.url().endsWith("/api/me/puzzles") && res.ok());
+  await b.locator(".dv-wait-row").getByRole("button", { name: "Find a player" }).click();
+  await offerOf(b).click();
+  await saved;
+  await expect(b.locator(".dv-pz")).toHaveAttribute("data-ply", "1", { timeout: 10_000 });
+  await expect(offerOf(b)).toHaveCount(0);
+  expect(await b.evaluate(async () => ((await (await fetch("/api/me")).json()) as { puzzlesHidden?: boolean }).puzzlesHidden)).toBe(false);
+});
+
+test("the first search's bubble (Eric, Dec 30) at every key size, both searches, light and dark: whole on screen, right over Show puzzles, over no word, button or figure, and nothing moves for it", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  await Promise.all(
+    [true, false].map(async (mobile) => {
+      const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: mobile, hasTouch: mobile, reducedMotion: "reduce" })).newPage();
+      for (const size of KEY_SIZES.filter((s) => s.mobile === mobile))
+        for (const id of ["duel-search-offer", "autochess-search-offer"])
+          for (const theme of ["light", "dark"]) {
+            await page.setViewportSize({ width: size.width, height: size.height });
+            await page.goto(`/?scene=${id}&theme=${theme}`);
+            await expect(page.locator(".dv-pz-offer")).toBeVisible({ timeout: 20_000 });
+            await page.evaluate(() => document.fonts.ready.then(() => undefined));
+            const bad = await page.evaluate(() => {
+              const out: string[] = [];
+              const bubble = document.querySelector<HTMLElement>(".dv-pz-offer")!;
+              const b = bubble.getBoundingClientRect();
+              const show = document.querySelector(".dv-pz-show")!.getBoundingClientRect();
+              if (b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight) out.push(`off the screen: ${Math.round(b.left)},${Math.round(b.top)}-${Math.round(b.right)},${Math.round(b.bottom)}`);
+              const arrow = b.right - 42;
+              if (show.top - b.bottom < 4 || show.top - b.bottom > 14 || arrow < show.left || arrow > show.right) out.push("its arrow isn't on Show puzzles");
+              if (bubble.scrollWidth > bubble.clientWidth) out.push("its words are cut");
+              if (!bubble.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2))) out.push("a tap goes through it");
+              const covers = (r: DOMRect) => r.width > 0 && r.height > 0 && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top;
+              // Every word, button and figure on the page (their pages' boxes don't count, only what's drawn).
+              const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+              const range = document.createRange();
+              for (let n = words.nextNode(); n; n = words.nextNode()) {
+                if (!n.textContent!.trim() || bubble.contains(n) || !n.parentElement!.checkVisibility({ visibilityProperty: true })) continue;
+                range.selectNodeContents(n);
+                if ([...range.getClientRects()].some(covers)) out.push(`over "${n.textContent!.trim().slice(0, 30)}"`);
+              }
+              for (const e of document.querySelectorAll("button, a, input, .dv-st-spot, .dv-st-emblem, .dv-st-rank")) if (e !== bubble && covers(e.getBoundingClientRect())) out.push(`over ${e.className}`);
+              const places = () => [...document.querySelectorAll(".dv-stage *")].filter((e) => !bubble.contains(e)).map((e) => Object.values(e.getBoundingClientRect().toJSON()).join());
+              const d = document.documentElement;
+              const before = [...places(), d.scrollHeight, d.scrollWidth].join("|");
+              // (A tablet across is the laptop's page scaled, a pixel of rounding over.)
+              if (d.scrollWidth > d.clientWidth + 1 || d.scrollHeight > d.clientHeight + 1) out.push("the page scrolls");
+              bubble.remove();
+              if ([...places(), d.scrollHeight, d.scrollWidth].join("|") !== before) out.push("something moves for it");
+              return out;
+            });
+            expect(bad, `${id}, ${theme}, ${size.name} (${size.width} × ${size.height})`).toEqual([]);
+          }
+      await page.context().close();
+    }),
+  );
+});
+
 test("PLAY's search fits a computer (Dec 17): the row of four in view under the whole puzzle board at 1366 × 768, 1920 × 1080 and 1700 × 1280", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(2 * 60_000);
   for (const viewport of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }, { width: 1700, height: 1280 }]) {
     const page = await (await browser.newContext({ viewport })).newPage();
     players.push([`Fit ${viewport.width}`, page]);
     await named(page, `Fit ${viewport.width}`);
+    await puzzlesOn(page);
     await page.goto(`/1v1?nolanding&pool=${poolName()}`);
     await expect(page.locator(".dv-wait-row .btn")).toHaveCount(4);
     await expect(page.locator(".dv-pz")).toHaveAttribute("data-ply", "1", { timeout: 10_000 });
@@ -1528,6 +1625,7 @@ test("the stage fits: 320, 360 and 390 px phones (a computer at 1280), the longe
   const gm = rankView({ games: 40, ladder: RANKED_1V1.topFloor + 1199, place: 1 });
   expect(gm.label).toBe("Transcendent – 1199");
   const a = await player(browser, "Ann Fit");
+  await puzzlesOn(a);
   const b = await player(browser, "Bo Fit");
   await a.route(/\/api\/me(\?|$)/, async (route) => {
     const res = await route.fetch();

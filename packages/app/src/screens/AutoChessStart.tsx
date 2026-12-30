@@ -3,7 +3,7 @@ import { useRef } from "preact/hooks";
 import { clockShown } from "../clock-text.ts";
 import { DuelStage, type StageSide } from "../components/DuelStage.tsx";
 import { useFitLines } from "../components/Fit.tsx";
-import { SearchPuzzle, ShowPuzzles, usePuzzles } from "../components/SearchPuzzle.tsx";
+import { SearchPuzzle, ShowPuzzles, usePuzzles, type Puzzles } from "../components/SearchPuzzle.tsx";
 import { t } from "../i18n/index.ts";
 
 /**
@@ -11,18 +11,19 @@ import { t } from "../i18n/index.ts";
  * stand on, the puzzle, and one row of buttons. Choosing, searching and found are this one stage, so nothing moves from one to the next:
  * a button that doesn't apply is greyed. The empty platform invites a friend while you choose (`onInvite`; none: friends aren't available
  * here). `with`: a friend's invite, in place of the search's words. `slow`: the game found isn't opening, so Back works. `lost`: the server isn't answering.
- * `note`: why a search or a game ended, under "Opponent". `puzzle`: the scenes' still.
+ * `note`: why a search or a game ended, under "Opponent". `puzzle`, `held`: the scenes' still, and whether the puzzles show.
  */
 export type AcStartStep = { kind: "choose"; note?: string } | { kind: "searching"; waitedMs: number; lost?: boolean; with?: { words: string; name: string } } | { kind: "found"; slow?: boolean };
 
-export function AutoChessStart({ step, you, puzzle, onBack, onBot, onFind, onCancel, onInvite }: { step: AcStartStep; you: StageSide; puzzle?: ComponentChildren; onBack: () => void; onBot: () => void; onFind: () => void; onCancel: () => void; onInvite?: () => void }) {
+export function AutoChessStart({ step, you, puzzle, onBack, onBot, onFind, onCancel, onInvite, held }: { step: AcStartStep; you: StageSide; puzzle?: ComponentChildren; onBack: () => void; onBot: () => void; onFind: () => void; onCancel: () => void; onInvite?: () => void; held?: Puzzles }) {
   const found = step.kind === "found";
   const lost = step.kind === "searching" && step.lost;
   const line = step.kind === "choose" ? t(onInvite ? "autochess.inviteFriend" : "autochess.opponent") : t(found ? "autochess.found" : lost ? "autochess.reconnecting" : "autochess.finding");
   const friend = step.kind === "searching" && !lost ? step.with : undefined;
   // (Their name has a line of its own, and a long one gets a smaller font, never a cut.)
   const them = useRef<HTMLSpanElement>(null);
-  const puzzles = usePuzzles();
+  const mine = usePuzzles();
+  const puzzles = held ?? mine;
   useFitLines(them, friend?.name ?? "");
   const under = step.kind === "searching" ? clockShown(step.waitedMs) : step.kind === "choose" ? step.note : undefined;
   return (
@@ -54,7 +55,7 @@ export function AutoChessStart({ step, you, puzzle, onBack, onBot, onFind, onCan
             </>
           }
         >
-          {puzzles.hidden ? <ShowPuzzles onShow={puzzles.show} /> : (puzzle ?? <SearchPuzzle onHide={puzzles.hide} />)}
+          {puzzles.hidden ? <ShowPuzzles onShow={puzzles.show} offer={step.kind === "searching" && puzzles.offer} /> : (puzzle ?? <SearchPuzzle onHide={puzzles.hide} />)}
           <div class="dv-wait-row" role="group" aria-label={t("autochess.play")}>
             <button type="button" class="btn btn-secondary dv-back" disabled={step.kind === "found" && !step.slow} onClick={onBack}>
               <span aria-hidden="true">‹</span> {t("autochess.back")}

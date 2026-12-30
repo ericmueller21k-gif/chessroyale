@@ -1,10 +1,13 @@
 import { expect } from "@playwright/test";
+import { modeRankSettings, rankView } from "@chessroyale/core";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { asSignedIn, giveItems, test, wearItem } from "./helpers.ts";
+import { rankAt } from "./public-profile-data.ts";
 
 /**
  * Home's profile card (Eric, Nov 6; the taps split on Nov 7): a tap on your pawn opens your inventory (the shop's Locker tab); a
- * tap on your icon opens the icon picker (your profile's Edit sheet, on the icon); a tap on your name or rank line opens your
- * public profile (the page others see). Only those three are taps: the rest of the card does nothing. Each is a real button with
+ * tap on your icon opens the icon picker (your profile's Edit sheet, on the icon); a tap on your name opens your public profile (the
+ * page others see); a tap on your rank opens the ranks (Dec 30). The rest of the card does nothing. Each is a real button with
  * its own focus ring. The page never zooms: the viewport says user-scalable=no.
  */
 
@@ -30,7 +33,7 @@ test("a tap on your pawn opens your inventory; a tap on your icon opens the icon
   await expect(sheet.locator(".icon-editor")).toBeVisible();
 });
 
-test("a tap on your name or rank opens your public profile; the rest of the card does nothing", async ({ page }) => {
+test("a tap on your name opens your public profile; the rest of the card does nothing", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "View your profile" })).toBeVisible();
   const hero = (await page.locator(".fd-hero").boundingBox())!;
@@ -48,6 +51,74 @@ test("a tap on your name or rank opens your public profile; the rest of the card
   await expect(page).toHaveURL(new RegExp(`/profile/${id}$`));
   await expect(page.getByRole("heading", { name: "Player Profile", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit name & icon" })).toHaveCount(0);
+});
+
+test("a tap on your rank opens the ranks with yours marked, for the mode shown; Back and Escape close them first (Eric, Dec 30)", async ({ page }) => {
+  // (The server's answer, faked: Gold II in 50 v 50, one of three placements in Squads, no 1 v 1 game yet.)
+  const gold = rankAt("gold", 2, 45);
+  const placing = rankView({ games: 1, ladder: null }, modeRankSettings("squads"));
+  await page.route(/\/api\/me(\?|$)/, async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    await route.fulfill({ response: res, json: { ...body, crowdRank: { rank: gold, games: 12, wins: 1, peak: gold }, squadsRank: { rank: placing, games: 1, wins: 0, peak: null } } });
+  });
+  const rank = page.locator(".fd-hero-rankbtn");
+  const ranks = page.getByRole("dialog", { name: /^Ranks/ });
+  const marked = ranks.locator('[aria-current="true"]');
+  for (const [mode, line, title, row, first] of [
+    ["1v1", "Unranked", "Ranks", "Placement", "First 5 games"],
+    ["crowd", "50 v 50 · Gold II – 45", "Ranks · 50 v 50", "Gold II", "First 3 games"],
+    ["squads", "Squads · Placement 1/3", "Ranks · Squads", "Placement", "First 3 games"],
+  ] as const) {
+    await page.goto(`/?nolanding&mode=${mode}`);
+    await expect(rank).toHaveText(line);
+    await rank.click();
+    await expect(ranks.getByRole("heading")).toHaveText(title);
+    await expect(marked).toHaveCount(1);
+    await expect(marked).toBeInViewport();
+    await expect(marked.locator(".rk-name")).toHaveText(row);
+    await expect(marked.locator(".rk-who")).toHaveText("You");
+    await expect(ranks.locator(".rk-placing .rk-from")).toHaveText(first);
+    if (mode === "crowd") await page.goBack();
+    else await page.keyboard.press("Escape");
+    await expect(ranks).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  }
+  // Your rank and "View profile" at every key size: each its own room, neither box over the other's or its words, a finger's tap on the
+  // middle of each word its own.
+  for (const s of KEY_SIZES) {
+    await page.setViewportSize({ width: s.width, height: s.height });
+    for (const at of ["/?nolanding", "/?nolanding&mode=crowd"]) {
+      await page.goto(at);
+      await expect(rank).toHaveText(/Unranked|Gold II/);
+      const r = await page.evaluate(() => {
+        const mid = (q: string) => { const g = document.createRange(); g.selectNodeContents(document.querySelector(q)!); const b = g.getBoundingClientRect(); return document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest("button")?.className ?? ""; };
+        const [a, b] = [".fd-hero-rankbtn", ".fd-hero-profile"].map((q) => document.querySelector(q)!.getBoundingClientRect()) as [DOMRect, DOMRect];
+        return { overlap: Math.max(0, Math.round(a.bottom - b.top)), rank: a.height >= 24, link: b.height >= 44, taps: [mid(".fd-hero-name"), mid(".fd-hero-sub"), mid(".fd-hero-profile-text")] };
+      });
+      expect(r, `${s.name} ${s.width}×${s.height} ${at}`).toEqual({ overlap: 0, rank: true, link: true, taps: ["fd-hero-namebtn", "fd-hero-rankbtn", "fd-hero-profile"] });
+    }
+  }
+});
+
+test("your rank on your two profile pages opens the ranks too; Back closes them, then the page (Eric, Dec 30)", { tag: "@phone-only" }, async ({ page }) => {
+  await page.goto("/?nolanding&rank=paragon-4");
+  const ranks = page.getByRole("dialog", { name: "Ranks" });
+  await page.getByRole("button", { name: "View profile", exact: true }).click();
+  const yours = page.getByRole("button", { name: /^You: Paragon IV/ });
+  await expect(yours).toHaveCount(2);
+  for (const b of await yours.all()) {
+    await b.click();
+    await expect(ranks.locator('[aria-current="true"] .rk-name')).toHaveText("Paragon IV");
+    await page.goBack();
+    await expect(ranks).toHaveCount(0);
+  }
+  await page.getByRole("button", { name: "View public profile" }).click();
+  await yours.click();
+  await expect(ranks.locator('[aria-current="true"] .rk-name')).toHaveText("Paragon IV");
+  await page.keyboard.press("Escape");
+  await expect(ranks).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Player Profile", level: 1 })).toBeVisible();
 });
 
 test("the icon and the name are keyboard buttons with a focus ring", async ({ page }) => {

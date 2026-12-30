@@ -1,6 +1,7 @@
-import { CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, TUTORIAL_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SHOP, SOLO_ABANDON, TRACKERS, BOARD_SKINS, CRATE_BOARDS, RANDOM_BOARD, boardItemId, boardOfItem, crateBoardOf, guestMayCall, pawnColorOf, shopItem, shopPrice, shopPrices, type BoardPicks, type BoardSide, type ChampionCopy, type CrateOffer, type PriceId, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
+import { CAPACITY, CAPSULE_TEXT, CHAT_MOD, SERVER_LINES, FORGE_CRATE_ID, TUTORIAL_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SHOP, SOLO_ABANDON, TRACKERS, BOARD_SKINS, CRATE_BOARDS, RANDOM_BOARD, boardItemId, boardOfItem, crateBoardOf, guestMayCall, pawnColorOf, shopItem, shopPrice, shopPrices, type BoardPicks, type BoardSide, type ChampionCopy, type CrateOffer, type PriceId, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
 import { supportCode } from "./support-code.ts";
 import { pageLocation } from "./fit/page.ts";
+import { partingsSaid, whileHere } from "./link.ts";
 import { playerView, toolsShown } from "./admin-view.ts";
 import { keepDrawing } from "./drawing-switches.ts";
 import { testSwitchesFor } from "./test-switches.ts";
@@ -1860,17 +1861,32 @@ export function closedNoteRead(): void {
   else set({ closedNote: null });
 }
 
-/** Ties an address to the account you're on, with the code sent to it. */
-export const confirmEmail = async (email: string, code: string, now: string | null): Promise<void> =>
-  set({ profile: await api<Profile>("/api/me/email", { method: "POST", body: JSON.stringify({ email, code, ...(now === null ? {} : { now }) }) }) });
+/** Refused as this browser's session isn't that account's: over (401), or another's (409). */
+const notShown = (e: unknown): boolean => [401, 409].includes((e as { status?: number }).status ?? 0);
+/**
+ * A request about the account is for the account the page shows: it says which (`user`, its id), and the server refuses it for any other. The
+ * page then reads its account again.
+ */
+async function ofShown<T>(path: string, body: object, user: string | undefined, init: RequestInit = {}): Promise<T> {
+  try {
+    return await api<T>(path, { method: "POST", ...init, body: JSON.stringify({ ...body, user }) });
+  } catch (e) {
+    if (notShown(e)) await refreshProfile().catch(() => undefined);
+    throw e;
+  }
+}
+
+/** Ties an address to the account you're on (`user`, as the card opened), with the code sent to it. */
+export const confirmEmail = async (user: string | undefined, email: string, code: string, now: string | null): Promise<void> =>
+  set({ profile: await ofShown<Profile>("/api/me/email", { email, code, ...(now === null ? {} : { now }) }, user) });
 
 /**
- * Sets or changes the account's password (`now`: the one it has, if any). Every other browser is signed out. An account whose name wouldn't
+ * Sets or changes the password of the account the card opened for (`user`; `now`: the one it has, if any). Every other browser is signed out. An account whose name wouldn't
  * sign it in picks a username first (PickName), and the card is there again after.
  */
-export async function savePassword(password: string, now: string | null): Promise<void> {
+export async function savePassword(user: string | undefined, password: string, now: string | null): Promise<void> {
   try {
-    set({ profile: await api<Profile>("/api/me/password", { method: "POST", body: JSON.stringify({ password, ...(now === null ? {} : { now }) }) }) });
+    set({ profile: await ofShown<Profile>("/api/me/password", { password, ...(now === null ? {} : { now }) }, user) });
   } catch (e) {
     const p = state.profile;
     if ((e as { pickName?: boolean }).pickName && p) set({ profile: { ...p, user: { ...p.user, pickName: true } } });
@@ -1884,20 +1900,99 @@ export const pickName = async (name: string): Promise<void> => set({ profile: aw
 /** What this device leaves before its account goes, signed out or deleted: its parties (squads.ts) and the game it's in or waits for (App.tsx). */
 const leavings = new Set<() => void>();
 export const beforeSignOut = (fn: () => void): (() => void) => (leavings.add(fn), () => void leavings.delete(fn));
-const leaveAll = (): void => leavings.forEach((fn) => fn());
+/**
+ * Leaves them all, then ends the session (or the account) of the account this page shows, once it has read that it's still the one signed in:
+ * otherwise nothing is left or forgotten. It waits till the servers have been told of the leaving: a seat this page only remembers is left on
+ * a socket of its own, and one that comes in once the account has gone is refused, the seat kept and the match begun without its player
+ * (Dec 30). Then it leaves once more, for a game gone into during that wait. `keepalive`: sent though the page closes. Null: that account's
+ * session is over already, so there's nothing to end.
+ */
+async function leaveAndEnd<T>(path: () => string, body: object = {}): Promise<T | null> {
+  const id = state.profile?.user.id;
+  const shown = () => state.profile?.user.id === id;
+  const leave = () => leavings.forEach((fn) => fn());
+  // (A page that closes cuts its request off, which looks like a failure here though the server does it.)
+  let closed = false;
+  const closing = () => void (closed = true);
+  globalThis.addEventListener?.("pagehide", closing);
+  try {
+    // (Asked once. Servers that can't say, any 5xx: on with it, as the request names its account and is refused for another. An answer that
+    // comes once this has gone on, the page hidden, is dropped: it would show the account signed in again.)
+    let reading = true;
+    const read = async () => {
+      try {
+        const profile = having(await ask<Profile>(meUrl()), "user");
+        if (reading) set({ profile });
+      } catch (e) {
+        if (!((e as { status?: number }).status! >= 500)) throw e;
+      }
+    };
+    let here = !hasAccount() || (await whileHere(read()));
+    reading = false;
+    if (!shown()) {
+      if (state.profile?.user.signedIn) throw new Error(fromServer(SERVER_LINES.otherAccount));
+      return null;
+    }
+    leave();
+    const putBack = forgetPlaces();
+    const waited = new Set<Promise<unknown>>();
+    here &&= await partingsSaid(waited);
+    if (!shown()) return null;
+    leave();
+    if (here) await partingsSaid(waited);
+    if (!shown()) return null;
+    try {
+      return await ofShown<T>(path(), body, id, { keepalive: true });
+    } catch (e) {
+      if (!shown() && !state.profile?.user.signedIn) return null;
+      // (Still signed in, a game already begun is still theirs to go back to.)
+      if (!closed && !notShown(e)) putBack();
+      throw e;
+    }
+  } finally {
+    globalThis.removeEventListener?.("pagehide", closing);
+  }
+}
 
-export async function signOut(everywhere = false): Promise<void> {
+/**
+ * Forgets this account's parties (squads.ts's keys: the next account on this device doesn't come back to them, or see who was in them) and
+ * the lobby home goes back to (App.tsx, squads.ts: it opened on "That seat belongs to another account."). Answers how to put them back.
+ */
+function forgetPlaces(): () => void {
+  const were: [string, string][] = [];
+  forgetKept((k) => {
+    const place = /^brc\.((party|crowdparty|bossparty|towerparty)\.|(squads\.)?current$)/.test(k);
+    if (place) were.push([k, localStorage.getItem(k) ?? ""]);
+    return place;
+  });
+  return () => {
+    try {
+      for (const [k, v] of were) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
+    } catch {
+      // No storage.
+    }
+  };
+}
+
+/** The sign-out under way: asked again meanwhile, it's the same one, everywhere if either asked for that. */
+let signingOut: Promise<void> | null = null;
+let outEverywhere = false;
+export function signOut(everywhere = false): Promise<void> {
+  outEverywhere ||= everywhere;
+  return (signingOut ??= endSession().finally(() => {
+    signingOut = null;
+    outEverywhere = false;
+  }));
+}
+
+async function endSession(): Promise<void> {
   // (A finished game's result still to be sent goes first: the next account's device would drop it as another's, and the game would
   // then be recorded as left.)
   await sendUnsentResult();
-  // (Its parties too, while this device can still speak for it: one left connected took the signed-out page into its match. Dec 30.)
-  leaveAll();
-  // (`everywhere`: Settings' "Sign out everywhere", Dec 3: every device signed in to this account is signed out, this one too.)
-  const profile = await api<Profile>(everywhere ? "/api/auth/logout/everywhere" : "/api/auth/logout", { method: "POST" });
-  // (Its parties are its own, squads.ts's keys: the next account on this device doesn't come back to them, or see who was in them. Nor to
-  // the lobby home goes back to (App.tsx, squads.ts): it opened on "That seat belongs to another account.")
-  forgetKept((k) => /^brc\.((party|crowdparty|bossparty|towerparty)\.|(squads\.)?current$)/.test(k));
-  set({ profile });
+  // (Everywhere: Settings' "Sign out everywhere", Dec 3: every device signed in to this account is signed out, this one too.)
+  const profile = await leaveAndEnd<Profile>(() => (outEverywhere ? "/api/auth/logout/everywhere" : "/api/auth/logout"));
+  if (profile || !state.profile?.user.signedIn) forgetPlaces();
+  if (profile) set({ profile });
 }
 
 /** Drops what this device keeps under the keys that pass `which`. */
@@ -1910,7 +2005,7 @@ function forgetKept(which: (key: string) => boolean): void {
 }
 
 /** "Download my data" (Settings): everything the server keeps about your account, as a JSON file. */
-export const ACCOUNT_DATA_URL = "/api/me/data";
+export const accountDataUrl = (): string => `/api/me/data?user=${encodeURIComponent(state.profile?.user.id ?? "")}`;
 
 /**
  * Deletes your account for good (Settings → Delete account, after its confirmation): the server deletes everything
@@ -1918,8 +2013,7 @@ export const ACCOUNT_DATA_URL = "/api/me/data";
  * storage, settings included) and the app starts afresh, as a new visitor. Throws the server's message on failure.
  */
 export async function deleteMyAccount(): Promise<void> {
-  leaveAll();
-  await api("/api/me/delete", { method: "POST", body: JSON.stringify({ confirm: "delete" }) });
+  if (!(await leaveAndEnd(() => "/api/me/delete", { confirm: "delete" }))) throw new Error("not this account");
   // (`hunchess.` too, Dec 21: the maze's run and its record, the quests', events' and crates' notes and the rest were left behind.)
   forgetKept((k) => k.startsWith("brc.") || k.startsWith("hunchess-") || k.startsWith("hunchess."));
   pageLocation().replace("/");

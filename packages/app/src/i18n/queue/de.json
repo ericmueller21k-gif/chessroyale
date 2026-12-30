@@ -72,5 +72,6 @@
   "queue.stars": "Schwierigkeit: {n} von 5 Sternen",
   "queue.hidePuzzles": "Ohne Rätsel",
   "queue.showPuzzles": "Mit Rätseln",
+  "queue.offerPuzzles": "Rätsel beim Warten? Hier tippen.",
   "queue.squads": "Trupps · 8 Trupps zu 4"
 }

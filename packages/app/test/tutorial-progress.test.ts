@@ -95,7 +95,7 @@ describe("a new account", () => {
 describe("a new account that's busy", () => {
   it("isn't taken in during a search, a party or an invite; nothing is spent, and whoever waits is told as it ends", async () => {
     const { busyChanged, setBusy, tutorialOpen, watchTutorials } = await import("../src/tutorial/open.ts");
-    const { takeIn, tutorialWaits } = await import("../src/tutorial/progress.ts");
+    const { takeIn, tutorialDue, tutorialWaits } = await import("../src/tutorial/progress.ts");
     profile = { user: { id: "ann", signedIn: true }, tutorials: [], tutorialsWaiting: ["crowd", "tower"] };
     let busy = true;
     setBusy(() => busy);
@@ -105,6 +105,8 @@ describe("a new account that's busy", () => {
     takeIn("crowd");
     takeIn("tower");
     expect([tutorialOpen(), tutorialWaits("crowd"), kept.size, profile.tutorialsWaiting]).toEqual([null, false, 0, ["crowd", "tower"]]);
+    // (Still to come all the same: what home goes by to stay dark.)
+    expect([tutorialDue("crowd"), tutorialDue("duel")]).toEqual([true, false]);
     busyChanged();
     expect(told).not.toHaveBeenCalled();
     busy = false;

@@ -72,5 +72,6 @@
   "queue.stars": "Dificuldade: {n} de 5 estrelas",
   "queue.hidePuzzles": "Esconder",
   "queue.showPuzzles": "Ver puzzles",
+  "queue.offerPuzzles": "Quer puzzles na espera? Toque aqui.",
   "queue.squads": "Times · 8 times de 4"
 }

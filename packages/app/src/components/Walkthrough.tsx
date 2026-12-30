@@ -46,7 +46,8 @@ function readSeen(): string | null {
   }
 }
 
-function saveSeen(): void {
+/** Kept on the device: it doesn't open by itself again. (Its close, and a new account going straight into its first tutorial.) */
+export function saveSeen(): void {
   try {
     localStorage.setItem(TUTORIAL_SEEN_KEY, "1");
   } catch {
@@ -77,10 +78,11 @@ function replayAsked(): boolean {
   }
 }
 
+/** Whether it was asked for: Settings' "Show the walkthrough again", or `?tour=1`. */
+export const walkthroughAsked = (): boolean => replayAsked() || tourRequested(location.search);
+
 /** Whether the walkthrough opens as home mounts (home reads it on its first draw, so no pop-up opens by itself before it). */
-export function walkthroughDue(): boolean {
-  return replayAsked() || tourRequested(location.search) || shouldShowTutorial(readSeen());
-}
+export const walkthroughDue = (): boolean => walkthroughAsked() || shouldShowTutorial(readSeen());
 
 function takeReplay(): boolean {
   try {

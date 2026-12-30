@@ -549,7 +549,7 @@ describe("the account's load and a solo game left (SOLO_ABANDON, Nov 22)", () =>
     for (const at of [undefined, 0]) {
       d = device(kept("u", at));
       await signOut();
-      expect(d.calls.map((c) => c.split(" ")[0])).toEqual(["/api/results", "/api/auth/logout"]);
+      expect(d.calls.map((c) => c.split(" ")[0])).toEqual(["/api/results", "/api/me", "/api/auth/logout"]);
       expect(d.kept()).toBe(false);
       d = device({});
       await loadAccount();
@@ -637,7 +637,7 @@ describe("Delete account", () => {
     vi.stubGlobal("localStorage", store);
     const replace = vi.fn();
     vi.stubGlobal("location", { replace });
-    vi.stubGlobal("fetch", async () => Response.json({ ok: true }));
+    vi.stubGlobal("fetch", async () => Response.json({ ok: true, user: account().profile?.user }));
     await deleteMyAccount();
     expect(Object.keys(store).sort()).toEqual(["other.site"]);
     expect(replace).toHaveBeenCalledWith("/");
@@ -705,7 +705,7 @@ describe("a change the server didn't save says so (Dec 24: Settings' switches an
     expect(account().profile?.chatOn).toBe(true);
   });
 
-  it("the hidden puzzles: two quick changes that both failed go back to before the first; a first choice that wasn't saved goes back to the device's", async () => {
+  it("the hidden puzzles: two quick changes that both failed go back to before the first; a first choice that wasn't saved goes back to hidden (Dec 30)", async () => {
     let profile: object = { ...PROFILE, puzzlesHidden: false };
     let up = true;
     vi.stubGlobal("fetch", async (path: string) => {
@@ -724,12 +724,12 @@ describe("a change the server didn't save says so (Dec 24: Settings' switches an
     up = false;
     await savePuzzlesHidden(false);
     expect(account().profile?.puzzlesHidden).toBe(true);
-    // (Never chosen: the device's own, shown.)
+    // (Never chosen, on the account or here: hidden.)
     profile = PROFILE;
     await loadAccount();
     expect(account().profile?.puzzlesHidden).toBeUndefined();
-    await savePuzzlesHidden(true);
-    expect(account().profile?.puzzlesHidden).toBe(false);
+    await savePuzzlesHidden(false);
+    expect(account().profile?.puzzlesHidden).toBe(true);
     clearSaid();
   });
 });
@@ -931,9 +931,10 @@ describe("the servers busy (Dec 21: 1,000 arriving at once overloaded the databa
   });
   it("another read is asked again a few times; an action never", async () => {
     const { a, s } = await busyServer();
+    // (Only its own two: another load's reads can still be on their way.)
     const calls: string[] = [];
     const real = globalThis.fetch;
-    vi.stubGlobal("fetch", (path: string, init?: RequestInit) => (calls.push(init?.method ?? "GET"), real(path, init)));
+    vi.stubGlobal("fetch", (path: string, init?: RequestInit) => (/quests|buy/.test(path) && calls.push(init?.method ?? "GET"), real(path, init)));
     const read = a.api("/api/quests").catch((e: Error) => e.message);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(await read).toBe(BUSY.message);

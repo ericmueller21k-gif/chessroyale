@@ -1,6 +1,6 @@
 import { t } from "../i18n/index.ts";
 import { useEffect, useState } from "preact/hooks";
-import { ACCOUNT_DATA_URL, account, deleteMyAccount, limitedGuest } from "../account.ts";
+import { account, accountDataUrl, deleteMyAccount, limitedGuest } from "../account.ts";
 import { guestTap } from "../signup-prompt.ts";
 import { count, loadPurchases } from "../payments.ts";
 import { PurchasesSheet } from "../screens/Coins.tsx";
@@ -45,7 +45,7 @@ export function AccountData() {
     <>
       <a
         class={`fd-row-link${guest ? " guest-locked" : ""}`}
-        href={ACCOUNT_DATA_URL}
+        href={accountDataUrl()}
         download
         onClick={(e) => {
           if (guest) {

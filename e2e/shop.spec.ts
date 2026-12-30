@@ -2700,6 +2700,125 @@ test("locker: a copy that never trades says Not tradeable, stacks apart, and its
   expect(ribbon && mark, "the ribbon and the mark both show").toBeTruthy();
   const meet = mark!.y + mark!.height + 1.5 > ribbon!.y && mark!.x - 1.5 < ribbon!.x + ribbon!.width && mark!.x + mark!.width + 1.5 > ribbon!.x;
   expect(meet, `the corner mark (and its 1.5 px ring) clear of the ribbon: mark ${JSON.stringify(mark)}, ribbon ${JSON.stringify(ribbon)}`).toBe(false);
+  // Etched (Dec 30): the row's fourth button shows only that one, and says so where a tab's items have none; the row never moves.
+  const row = page.getByTestId("locker-trade");
+  const places = () => row.getByRole("button").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y + scrollY, r.width, r.height].map(Math.round).join(","); }));
+  const before = await places();
+  expect(before).toHaveLength(4);
+  await row.getByRole("button", { name: "Etched", exact: true }).click();
+  await expect(tiles).toHaveText([/Candy Cane/]);
+  expect(await places()).toEqual(before);
+  await page.getByRole("tab", { name: "Head", exact: true }).click();
+  await expect(page.getByText("Nothing here has an etching.")).toBeVisible();
+  expect(await places()).toEqual(before);
+  await page.getByRole("tab", { name: "All", exact: true }).click();
+  // The paper opens the magnifier's own pop-up, its etchings on it, and wears nothing.
+  await page.getByRole("button", { name: "Etchings on Candy Cane" }).click();
+  await expect(page.getByRole("dialog").locator("#item-preview-title")).toHaveText("Candy Cane");
+  await expect(page.getByRole("dialog").getByTestId("etch-row")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".locker-worn")).toHaveCount(0);
+  // Its tap area is around the mark, clear of the magnifier's; the picture's middle and the name still wear the item.
+  const area = (await cell.locator(".locker-paper").boundingBox())!;
+  expect(area.x <= mark!.x && area.y <= mark!.y && area.x + area.width >= mark!.x + mark!.width && area.y + area.height >= mark!.y + mark!.height, "the tap area is over the whole mark").toBe(true);
+  const peek = (await cell.locator(".locker-peek").boundingBox())!;
+  expect(peek.x - 5 - (area.x + area.width), "px between the paper's tap area and the magnifier's").toBeGreaterThan(8);
+  const art = (await cell.locator(".locker-art").boundingBox())!;
+  expect(area.x + area.width).toBeLessThan(art.x + art.width / 2);
+  await cell.locator(".locker-item").click();
+  await expect(cell.locator(".locker-worn")).toHaveText("Worn");
+});
+
+/**
+ * Deleting is off (Eric, Dec 30: "That's way too easy … let's just disable it for now"; INVENTORY.deleting): a right-click, a hold or a
+ * key on an item of yours opens nothing, asks the server nothing and never wears it, and its label offers no delete. A tap still wears it.
+ */
+test("an item in the inventory can't be deleted by a right-click, a hold or a key, and none of them wears it", { tag: "@phone-only" }, async ({ page }) => {
+  await asSignedIn(page, "no-delete");
+  await page.goto("/shop");
+  await giveItems(page, [{ def: "beanie", color: "red" }]);
+  await page.reload();
+  await page.getByRole("tab", { name: "Inventory", exact: true }).click();
+  const asked: string[] = [];
+  page.on("request", (r) => r.method() === "POST" && /\/api\/locker\/(delete|equip)/.test(r.url()) && asked.push(r.url()));
+  const beanie = page.locator(".locker-item");
+  await expect(beanie).toHaveAttribute("aria-label", /^Beanie, Red, purity [\d.]+%\.$/);
+  const nothing = async (what: string) => {
+    await page.waitForTimeout(300);
+    await expect(page.getByRole("dialog"), what).toHaveCount(0);
+    await expect(page.locator(".locker-worn"), what).toHaveCount(0);
+    expect(asked, what).toEqual([]);
+  };
+  await beanie.click({ button: "right" });
+  await nothing("a right-click");
+  await beanie.click({ delay: 800 });
+  await nothing("a hold");
+  for (const key of ["Delete", "Backspace", "ContextMenu", "Shift+F10"]) await beanie.press(key);
+  await nothing("a key");
+  // (Enter right after a right-click is a tap of its own.)
+  await beanie.click({ button: "right" });
+  await beanie.press("Enter");
+  await expect(page.locator(".locker-worn")).toHaveText("Worn");
+});
+
+/**
+ * The inventory's second row (Dec 30): small buttons from the left, as the tabs over them, on one row at every key size in every language, each with
+ * 40 px or more for a finger, clear of the tabs over it and the items under it, and room for another button on the smallest phone.
+ */
+test("the inventory's small filter row: one row, 40 px a tap and room for one more, at every key size in every language (Dec 30) @phone-only", async ({ page, browser }) => {
+  test.setTimeout(4 * 60_000);
+  await asSignedIn(page, "filters");
+  await page.goto("/shop");
+  await giveItems(page, [{ def: "beanie", color: "red" }]);
+  const state = await page.context().storageState();
+  const open = (l: { scoresheets?: unknown } | undefined) => l && { ...l, scoresheets: { forges: [], blocks: {}, etchings: {} } };
+  const at = async (size: (typeof KEY_SIZES)[number]) => {
+    const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile, storageState: state, serviceWorkers: "block" });
+    const p = await ctx.newPage();
+    await p.route(/\/api\/(me|locker)(\?|$)/, async (route) => {
+      if (!readsProfile(route.request())) return route.continue();
+      const res = await route.fetch();
+      const body = await res.json().catch(() => null);
+      if (!body) return route.fulfill({ response: res });
+      await route.fulfill({ response: res, json: "items" in body ? open(body) : { ...body, locker: open(body.locker) } });
+    });
+    for (const lang of ["en", "de", "es", "fr", "pt-BR", "ru"]) {
+      await p.goto(`/shop?lang=${lang}`);
+      await p.locator(".area-tabs button").nth(3).click();
+      await expect(p.locator(".locker-trade button")).toHaveCount(4);
+      await p.evaluate(() => document.fonts.ready);
+      const bad = await p.evaluate(() => {
+        const out: string[] = [];
+        const row = document.querySelector(".locker-trade")!;
+        const buttons = [...row.querySelectorAll("button")];
+        const boxes = buttons.map((b) => b.getBoundingClientRect());
+        const last = boxes.at(-1)!;
+        if (new Set(boxes.map((b) => Math.round(b.top))).size > 1) out.push("more than one row");
+        const start = document.querySelector(".locker-tabs button")!.getBoundingClientRect().left;
+        if (Math.abs(boxes[0]!.left - start) > 0.5) out.push(`it starts at ${boxes[0]!.left}, the tabs at ${start}`);
+        const free = row.getBoundingClientRect().right - last.right;
+        if (free < 46) out.push(`${Math.round(free)} px left for one more`);
+        buttons.forEach((b, i) => {
+          const words = b.querySelector(".fit")!;
+          if (words.getBoundingClientRect().width > boxes[i]!.width) out.push(`"${b.textContent}" runs out of its button`);
+          if (parseFloat(getComputedStyle(words).fontSize) < (b.dataset.filter === "etched" ? 11 : 10)) out.push(`"${b.textContent}" is ${getComputedStyle(words).fontSize}`);
+          // (Where a finger lands: from the button's middle out, how far its own tap area goes.)
+          const [x, y] = [boxes[i]!.x + boxes[i]!.width / 2, boxes[i]!.y + boxes[i]!.height / 2];
+          const reach = (dx: number, dy: number) => { let n = 0; while (n < 100 && document.elementFromPoint(x + dx * n, y + dy * n)?.closest("button") === b) n += 0.5; return n; };
+          const [w, h] = [reach(1, 0) + reach(-1, 0), reach(0, 1) + reach(0, -1)];
+          if (w < 40 || h < 40) out.push(`"${b.textContent}": a tap area of ${w} x ${h}`);
+        });
+        const items = document.querySelector(".locker-item")!.getBoundingClientRect().top;
+        const tabs = Math.max(...[...document.querySelectorAll(".locker-tabs button")].map((e) => e.getBoundingClientRect().bottom));
+        if (boxes[0]!.top - 7 < tabs || boxes[0]!.bottom + 7 > items) out.push(`the tap areas meet the tabs or the items: ${[tabs, boxes[0]!.top, boxes[0]!.bottom, items].map(Math.round)}`);
+        return out;
+      });
+      expect.soft(bad, `${size.name}, ${lang}`).toEqual([]);
+    }
+    await ctx.close();
+  };
+  for (let i = 0; i < KEY_SIZES.length; i += 2) await Promise.all(KEY_SIZES.slice(i, i + 2).map(at));
 });
 
 /**

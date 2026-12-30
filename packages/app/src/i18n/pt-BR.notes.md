@@ -187,3 +187,5 @@ rule lets a translation run longer as long as no box grows (docs/rules/eric.md),
 
 Shortened to fit: the three sound pickers sit under the SOUND heading, so they're "Lance", "Captura" and "Revelação" without "Som de".
 "Board colors" is "Cores" under the board heading. "Show my flag" is "Bandeira" (a switch). "Random boss" is "Surpresa".
+
+Dec 30, your own public profile: the tab "Viewing public profile" is "Vendo seu perfil público", the link "View private profile" is "Ver perfil privado".

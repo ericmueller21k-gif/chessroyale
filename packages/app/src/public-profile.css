@@ -17,6 +17,7 @@
   --pp-loss-ink: #ff9b93;
   --pp-loss-bg: rgba(255, 138, 128, 0.14);
   --pp-sk: var(--fd-panel-2);
+  --pp-side: calc(10.7px + env(safe-area-inset-right));
   gap: 0;
   /* The page's side margin 10.7 (card edge to screen edge); its top is the mockup's 34 under the status bar, or the real one's room. */
   padding: max(34px, calc(env(safe-area-inset-top) + 12px)) calc(10.7px + env(safe-area-inset-right)) 16px calc(10.7px + env(safe-area-inset-left));
@@ -32,8 +33,117 @@
 /* The computer's frame (1024 px and up) gives pages its own padding: this page's is the mockup panel's (16 on its top, 15.5 each side). */
 @media (min-width: 1024px) {
   .fd-root.framed .fd-page.pp {
+    --pp-side: 15.5px;
     padding: 15px 15.5px 16px;
   }
+}
+
+/* -- Yours alone (Eric, Dec 30): the tab out of the card's top right corner, and the way to your own page under it. Both over the page's
+   flow, in room everyone's page leaves empty. A phone has no card: the tab comes in from the screen's edge, where ••• is on others'. -- */
+.pp-card {
+  position: relative;
+}
+.pp-yours-tab {
+  position: absolute;
+  z-index: 1;
+  right: calc(-1 * var(--pp-side));
+  bottom: calc(100% + 5.9px);
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 94px;
+  height: 40px;
+  padding: 0 4px 0 6px;
+  border-radius: 12px 0 0 12px;
+  background: var(--fd-gold);
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.22);
+  color: var(--fd-gold-ink);
+  font: 800 12px/1.2 Archivo, system-ui, sans-serif;
+  text-align: center;
+  text-wrap: balance;
+}
+.pp-yours-link {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: calc(2px - var(--pp-side));
+  width: 90px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--fd-link);
+  font: 600 13px/1.25 Archivo, system-ui, sans-serif;
+  text-wrap: balance;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.pp-yours-link:focus-visible {
+  outline: 2px solid var(--fd-gold);
+}
+/* (One column in the middle of a wider screen, a tablet's: rounded, in line with the cards' edge.) */
+@media (min-width: 600px) {
+  .pp:not(.pp-wide) .pp-yours-tab {
+    right: 0;
+    border-radius: 12px;
+  }
+  .pp:not(.pp-wide) .pp-yours-link {
+    right: 2px;
+  }
+}
+.pp-wide .pp-yours-tab {
+  right: 24px;
+  bottom: 100%;
+  width: auto;
+  height: 34px;
+  padding: 0 18px;
+  border-radius: 12px 12px 0 0;
+  box-shadow: 0 -3px 8px rgb(0 0 0 / 0.16);
+  font-size: 14px;
+  white-space: nowrap;
+}
+/* (Its feet flare into the card's edge, as a folder's tab does.) */
+.pp-wide .pp-yours-tab::before,
+.pp-wide .pp-yours-tab::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  right: 100%;
+  width: 10px;
+  height: 10px;
+  background: radial-gradient(circle at 0 0, transparent 9.5px, var(--fd-gold) 10px);
+}
+.pp-wide .pp-yours-tab::after {
+  right: auto;
+  left: 100%;
+  transform: scaleX(-1);
+}
+.pp-wide .pp-yours-link {
+  right: 24px;
+  width: auto;
+  padding: 0 4px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+/* (Your own rank: a clear button over the emblem and its words.) */
+.pp-rk-main {
+  position: relative;
+}
+.pp-rk-tap {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.pp-rk-tap:focus-visible {
+  outline: 2px solid var(--fd-gold);
 }
 
 /* -- The header: back, the title, ••• (the buttons stay 44 px: a tap target; the mockup draws them 40 × 32) -- */
@@ -231,7 +341,8 @@
 }
 .pp-actions {
   display: grid;
-  grid-template-columns: 6fr 5fr;
+  /* (Never wider for a longer word: the label gets smaller, `Fit`. Dec 30: German's friend button ran off a small phone.) */
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
   gap: 11.7px;
   width: 100%;
   margin-top: 13.9px;

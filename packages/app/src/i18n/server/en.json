@@ -6,6 +6,7 @@
   "server.accountsOff": "Accounts aren't set up yet.",
   "server.noAccount": "No account on this device yet.",
   "server.otherAccount": "Another account is signed in.",
+  "server.oldPage": "This page is out of date. Reload it and try again.",
   "server.emailOff": "Email sign-in isn't set up yet.",
   "server.googleOff": "Google sign-in isn't set up yet.",
   "server.notEmail": "That doesn't look like an email address.",

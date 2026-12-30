@@ -341,7 +341,7 @@ async function befriend(a: { page: Page; id: string }, b: { page: Page; id: stri
   expect(await post(b.page, "answer", { id: a.id, accept: true })).toBe(200);
 }
 
-test("a friend's profile on a phone (Dec 22): the friend button's words stay on one line, from Cancel Request to Tap again to remove", { tag: "@phone-only" }, async ({ browser }) => {
+test("a friend's profile on a phone (Dec 22): the friend button's words stay on one line, from Cancel Request to Tap again to remove, and in every language at 360 px they're inside it and still read", { tag: "@phone-only" }, async ({ browser }) => {
   const ann = await player(browser, "Ann Words");
   const bo = await player(browser, "Bo Words");
   const button = ann.page.locator(".pp-friend");
@@ -351,21 +351,39 @@ test("a friend's profile on a phone (Dec 22): the friend button's words stay on 
       await ann.page.setViewportSize({ width, height: 844 });
       const { lines, spill } = await button.evaluate((el) => {
         const r = document.createRange();
-        r.selectNodeContents([...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!);
+        r.selectNodeContents(el.querySelector(".fit")!);
         return { lines: r.getClientRects().length, spill: el.scrollWidth - el.clientWidth };
       });
       expect(lines, `"${words}" at ${width} px: one line`).toBe(1);
       expect(spill, `"${words}" at ${width} px: inside the button`).toBeLessThanOrEqual(0);
     }
   };
+  // (Dec 30: German's ran off a small phone. A longer word gets smaller, the columns and the page keep their width.)
+  const everyLanguage = async (then = async () => {}) => {
+    await ann.page.setViewportSize({ width: 360, height: 640 });
+    for (const lang of ["es", "pt-BR", "fr", "de", "ru"]) {
+      await ann.page.goto(`/profile/${bo.id}?nolanding&lang=${lang}`);
+      await expect(button).toBeEnabled();
+      await then();
+      const at = () => button.evaluate((el) => {
+        const [box, words] = [el.getBoundingClientRect(), el.querySelector(".fit")!.getBoundingClientRect()];
+        return { inside: words.left >= box.left && words.right <= box.right, reads: parseFloat(getComputedStyle(el.querySelector(".fit")!).fontSize) >= 10, over: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+      });
+      await expect.poll(at, { message: `${lang}: "${await button.textContent()}"` }).toEqual({ inside: true, reads: true, over: 0 });
+    }
+    await ann.page.goto(`/profile/${bo.id}?nolanding&lang=en`);
+  };
   await ann.page.goto(`/profile/${bo.id}?nolanding`);
+  await everyLanguage();
   await button.click();
   await oneLine("Cancel Request");
+  await everyLanguage();
   await befriend(ann, bo);
   await ann.page.reload();
   await oneLine("Remove Friend");
   await button.click();
   await oneLine("Tap again to remove");
+  await everyLanguage(() => button.click());
 });
 
 /** PARTY_SHOTS=<dir>: the 50 v 50 party's stills for Eric (dark, as the mockup's). */
