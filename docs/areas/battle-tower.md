@@ -789,7 +789,8 @@ written the same way, Dec 13, `SHOP_TOWER_COUNTER_SIGN`, a `low` sign the seal's
   a seat whose account has been deleted holds it ("… Kick them to climb on"; not read again until a kick or a leave). Kick is refused from
   START until the room says the floor is over (`towerFloorOn`; the view's `tower.floor`); should its word never come (a room nobody
   reached, or its call lost), the party asks the room every `TOWER_PARTY.floorCheckMs` (`takeFloorCheck`, the room's `partyBattleDone`)
-  and ends the floor itself once the room has closed or reached its results. The open line lapses when the party fills, starts, its leader leaves or its plan turns to
+  and ends the floor itself once the room has closed or reached its results. The leader
+  keeps the lead through the floor and 20 s after it, whoever is back first ([party-lead](../decisions/2026-12-30-party-lead.md)). The open line lapses when the party fills, starts, its leader leaves or its plan turns to
   a run's own members climbing on, and
   `TOWN_CHAT.lineMs` after it went up (`takeLapsedOpen`, the alarm; the live hub's `townRemoveParty`, only its own line); one an account,
   a new one at most every `TOWER_PARTY.openGapMs`, the leader passing the town chat's checks first (`townPartyPoster`); the line carries

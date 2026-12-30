@@ -413,6 +413,11 @@ export class SquadsLobby extends DurableObject<Env> {
     return { phase: this.record.phase };
   }
 
+  /** Whether the party that came in with `pass` is done here (SquadsCore.partyDone): a lobby that has closed, too. */
+  async partyDone(pass: string): Promise<boolean> {
+    return !this.record || (await this.closeIfDue()) || this.core().partyDone(pass);
+  }
+
   /**
    * A new lobby under this code (false: the code is in use). Matchmade: bots fill at `fillAt`, and `reserve` holds
    * seats for the groups on their way (the answer: which it took; `reserveFor`: each one's account, reserveGroups). A test lobby: `test`.
@@ -1068,17 +1073,40 @@ export class SquadsParty extends DurableObject<Env> {
           await this.persist(after);
         }
       }
+      await this.tickLead();
       return this.towerUpkeep();
     }
-    // (A 50 v 50 party: its away leader's hold on the lead ends; a search with nobody here stops.)
-    if (this.record.kind === "crowd") {
-      const core = this.core();
-      core.tick();
-      await this.persist(core);
-    }
+    await this.checkGame();
+    // (A 50 v 50 party's search with nobody here stops too.)
+    await this.tickLead();
     await this.askMatchmaker();
     await this.persist(this.core());
     await this.cancelTickets();
+  }
+
+  /** An away leader's hold on the lead ends: it passes on (PartyCore.tick). */
+  private async tickLead() {
+    if (!this.record) return;
+    const core = this.core();
+    core.tick();
+    await this.persist(core);
+  }
+
+  /** A Squads or Boss Battle party whose leader isn't back from its game: whether the game is over, asked of its room (takeGameCheck). */
+  private async checkGame() {
+    if (!this.record) return;
+    const core = this.core();
+    const ask = core.takeGameCheck();
+    if (!ask) return;
+    await this.persist(core);
+    const done = await (this.record.kind === "boss"
+      ? this.env.LOBBIES.get(this.env.LOBBIES.idFromName(ask.lobby)).partyBattleDone(this.record.code, ask.start)
+      : this.env.SQUADS.get(this.env.SQUADS.idFromName(ask.lobby)).partyDone(ask.pass)
+    ).catch(() => false);
+    if (!done || !this.record) return;
+    const after = this.core();
+    after.gameOver(ask.at);
+    await this.persist(after);
   }
 
   /** A 50 v 50 party's search stopped with a ticket in the matchmaker's line: canceled there, in both queues (L5). */

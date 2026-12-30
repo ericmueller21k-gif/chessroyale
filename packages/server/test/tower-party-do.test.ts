@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BOSS_ADMIN_FIRST, MATCH_SAVE, TOWER_PARTY, TOWN_CHAT, finishFloor, newRun, pauseVariable, pausedLine, towerPool } from "@chessroyale/core";
+import { BOSS_ADMIN_FIRST, MATCH_SAVE, PARTY_LEAD, TOWER_PARTY, TOWN_CHAT, finishFloor, newRun, pauseVariable, pausedLine, towerPool } from "@chessroyale/core";
 import { SQUADS_PROTOCOL, type PartyServerMessage } from "@chessroyale/chess/squads";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { deleteAccount } from "../src/account-data.ts";
@@ -256,6 +256,78 @@ describe("a floor whose room never says it's over (the delta review of #835, fin
     await W.join(cy.id, "Cy");
     expect(a.party()!.party.tower!.plan).toEqual({ kind: "wait", message: TOWER_LINES.gone("Bo") });
     expect((W.store.get("party") as { tower?: { recheckAt?: number } }).tower?.recheckAt).toBeUndefined();
+  });
+});
+
+describe("who leads after a floor (Dec 30: everyone's party socket closes as a floor opens, and whoever came back first led)", () => {
+  /** Ann's party on her own solo climb's floor 4 (Bo has one too, on floor 2), then everyone off to the floor. */
+  async function away() {
+    const W = await world();
+    const [ann, bo] = [await signedIn(W.sql, "ann@example.com", Date.now()), await signedIn(W.sql, "bo@example.com", Date.now())];
+    for (const [u, floors] of [[ann, [["clown"], ["pig", "moo"], ["grex", "tiger"], ["sawyer"]]], [bo, [["hopper"], ["folio", "moo"]]]] as const)
+      await W.sql.run(
+        "INSERT INTO tower_runs (id, user_id, kind, seed, floor, met, members, fight, last, status, started_at, updated_at) VALUES (?, ?, 'solo', 1, ?, ?, NULL, NULL, NULL, 'open', 1, 1)",
+        `s-${u.id}`, u.id, floors.length, JSON.stringify({ floors, deck: [], decks: 1 }),
+      );
+    const a = await W.join(ann.id, "Ann");
+    const b = await W.join(bo.id, "Bo");
+    const lead = a.party()!.party.leaderId;
+    const plan = { kind: "host", name: "Ann", floor: 4 };
+    expect(b.party()!.party.tower!.plan).toMatchObject(plan);
+    await W.send(b, { t: "ready", on: true });
+    await W.send(a, { t: "start" });
+    expect(b.party()!.party.placed?.lobby).toBe(W.made[0]);
+    const start = (W.store.get("party") as { placedStart: number }).placedStart;
+    for (const ws of [a, b]) {
+      ws.close(1000);
+      await W.party.webSocketClose(ws as unknown as WebSocket);
+    }
+    const fight = JSON.parse((await W.sql.first<{ fight: string }>("SELECT fight FROM tower_runs WHERE user_id = ? AND kind = 'solo'", ann.id))!.fight).id as string;
+    /** The floor lost for free (nobody moved): Ann's climb as it was, and the room's word that it's over. */
+    const over = async () => {
+      await W.sql.run("UPDATE tower_runs SET fight = NULL WHERE user_id = ?", ann.id);
+      await W.party.battleOver(start);
+    };
+    expect(fight).toBeTruthy();
+    return { W, ann, bo, lead, plan, over };
+  }
+
+  it("the leader's own solo climb: a friend back first, during the floor or after it, never leads nor has theirs played; the leader back, it goes on", async () => {
+    const { W, ann, bo, lead, plan, over } = await away();
+    const b = await W.join(bo.id, "Bo");
+    expect(b.party()!.party.leaderId).toBe(lead);
+    vi.setSystemTime(Date.now() + 10 * 60_000);
+    W.room.done = false;
+    await W.party.alarm();
+    expect(b.party()!.party.leaderId, "the floor still on").toBe(lead);
+    await over();
+    vi.setSystemTime(Date.now() + PARTY_LEAD.leadHoldMs - 1000);
+    await W.party.alarm();
+    expect(b.party()!.party.leaderId).toBe(lead);
+    expect(b.party()!.party.tower!.plan).not.toMatchObject({ kind: "host" });
+    await W.send(b, { t: "start", confirm: true });
+    expect(W.made).toHaveLength(1);
+    const a = await W.join(ann.id, "Ann");
+    vi.setSystemTime(Date.now() + 60_000);
+    await W.party.alarm();
+    expect(a.party()!.party.leaderId).toBe(lead);
+    expect(b.party()!.party.tower!.plan).toMatchObject(plan);
+  });
+
+  it("a leader really gone: PARTY_LEAD.leadHoldMs after the floor the lead passes on by the alarm, and the others can go on", async () => {
+    const { W, bo, lead, over } = await away();
+    const cy = await signedIn(W.sql, "cy@example.com", Date.now());
+    const b = await W.join(bo.id, "Bo");
+    const c = await W.join(cy.id, "Cy");
+    await over();
+    vi.setSystemTime(Date.now() + PARTY_LEAD.leadHoldMs);
+    await W.party.alarm();
+    const now = c.party()!.party;
+    expect(now.leaderId).not.toBe(lead);
+    expect(now.leaderId).toBe(now.members.find((m) => m.name === "Bo")!.id);
+    await W.send(c, { t: "ready", on: true });
+    await W.send(b, { t: "start", confirm: true });
+    expect(W.made).toHaveLength(2);
   });
 });
 

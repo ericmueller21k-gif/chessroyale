@@ -825,6 +825,18 @@ export class SquadsCore {
   }
 
   /**
+   * Whether the party that came in with `pass` is done here (it asks while its leader is away: squads-party.ts takeGameCheck): the lobby
+   * is at its results, its squad's placement is decided, or none of its people are left in it.
+   */
+  partyDone(pass: string): boolean {
+    if (this.r.phase === "results") return true;
+    const party = Object.values(this.r.parties).find((p) => p.pass === pass);
+    if (!party) return true;
+    if (this.r.phase === "waiting") return false;
+    return party.members.every((id) => !this.human(id) || !!this.human(id)!.left || this.r.placed[this.squadOf(id)?.id ?? -1] !== undefined);
+  }
+
+  /**
    * The matchmaker's seats for groups on their way (a party: its size and pass; a solo player: size 1, no pass), each
    * kept if every party still fits the squads; which groups (indices) it took.
    */

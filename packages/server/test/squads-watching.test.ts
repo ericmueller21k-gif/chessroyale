@@ -130,6 +130,21 @@ describe("squads lobby: who's watching", () => {
     expect(L.core.record.views?.[b]).toBeUndefined();
   });
 
+  it("a party asks whether it's done here (partyDone, Dec 30): not while its squad plays; once it's placed, its people have left, or for a pass not seated here", () => {
+    const { L, a, b } = relay();
+    const home = Object.values(L.core.record.parties).find((p) => p.members.includes(a))!;
+    home.pass = "PASS";
+    expect(L.core.partyDone("PASS")).toBe(false);
+    expect(L.core.partyDone("other")).toBe(true);
+    const squad = L.core.record.squads.find((s) => s.players.some((p) => p.id === a))!;
+    L.core.record.placed[squad.id] = 5;
+    expect(L.core.partyDone("PASS")).toBe(true);
+    delete L.core.record.placed[squad.id];
+    for (const id of home.members) L.core.message(id, { t: "leave" });
+    expect(L.core.partyDone("PASS")).toBe(true);
+    expect(b).toBeTruthy();
+  });
+
   it("an app that never says what it shows is never shown watching, hears nothing of it, and still plays", () => {
     const { L, a, b, c } = relay();
     L.core.message(b, { t: "view", key: "r0m0", board: 0 });

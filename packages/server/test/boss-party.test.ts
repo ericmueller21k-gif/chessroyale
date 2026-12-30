@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_PARTY, DEFAULT_SETTINGS, mulberry32, openRating, ownMoves, type Settings } from "@chessroyale/core";
+import { BOSS_PARTY, DEFAULT_SETTINGS, PARTY_LEAD, mulberry32, openRating, ownMoves, type Settings } from "@chessroyale/core";
 import { legalMoves, type BoardScore, type MatchRunner, type ServerMessage } from "@chessroyale/chess";
 import { SQUADS_PROTOCOL, type PartyServerMessage } from "@chessroyale/chess/squads";
 import { LobbyCore, PARTY_ONLY, lobbyClosing, newLobbyRecord } from "../src/lobby.ts";
@@ -534,6 +534,24 @@ describe("Boss Battle party: the re-review's fixes (#420)", () => {
     core.battleOver(want.id);
     core.message("m1", { t: "kick", id: "m3" });
     expect(core.takeRevokes()).toBeNull();
+  });
+
+  it("the leader keeps the lead during the battle and 20 s after; Leave passes it at once, to someone who's here (Dec 30)", () => {
+    const { core } = party();
+    const back = (id: string) => core.connect(core.record.members.find((m) => m.id === id)!.token, { name: "x", v: SQUADS_PROTOCOL });
+    for (const id of ["m1", "m2", "m3"]) core.disconnect(id);
+    back("m3");
+    expect(core.view("m3").leaderId).toBe("m1");
+    // (Its room's word lost: asked for, so the lead can't wait for good.)
+    const ask = core.takeGameCheck()!;
+    expect(ask).toMatchObject({ lobby: "BATTL", start: core.record.placedStart });
+    core.gameOver(ask.at);
+    expect(core.record.passes).toBeUndefined();
+    expect(core.view("m3").leaderId).toBe("m1");
+    // (Eric back only to leave: Maya, who's here, leads; Sam, first to have joined, isn't.)
+    back("m1");
+    core.message("m1", { t: "leave" });
+    expect(core.view("m3").leaderId).toBe("m3");
   });
 
   it("3: the battle's AFK kick leaves every other pending revoke alone", () => {
