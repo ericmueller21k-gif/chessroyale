@@ -453,7 +453,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     `friend-bot-schedule.ts` (the time and the bot's id: a seeded schedule, nothing written, no live hub) in `presenceRows`, `friendsState`
     and `publicProfile`. Tests: `packages/server/test/friend-bots.test.ts`; `e2e/friends.spec.ts`, "friend bots".
   - **The toast waits** for a front-door page: an invite or request that arrives during a match or in the queue shows when you're
-    back (if it's still open), and its `FRIENDS.toastMs` start only once it's on screen.
+    back (if it's still open), and its `FRIENDS.toastMs` start only once it's on screen. It shows in the Colosseum too, where you only
+    watch (Dec 30). A long name's line takes two lines.
 - **Light and dark:** follows the device until you pick (Settings); same layout and accents in both.
 - **Gone from Settings (Eric, Oct 15):** "Relaxed pace" (each mode plays its own pace; `?pace=quick` is a test switch)
   and Crowd's "50 v 50 / Everyone moves" choice (Crowd is always team turns). A device's old picks (`brc.pace`,

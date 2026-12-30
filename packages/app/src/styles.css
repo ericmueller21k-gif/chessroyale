@@ -25067,10 +25067,9 @@ button.sq-tiny {
   font-size: 14px;
   line-height: 1.3;
 }
+/* (Two lines for a long name: one cut "WilhelminaWWWWWW invited y…" on a computer. Dec 30.) */
 .fr-toast-text strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .fr-toast-text span {
   color: var(--fd-muted);
