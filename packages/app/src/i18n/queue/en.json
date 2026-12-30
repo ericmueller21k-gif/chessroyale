@@ -3,6 +3,7 @@
   "queue.busy": "Servers are busy, you're in line: about {n} s",
   "queue.findingLobby": "Finding a lobby for your party…",
   "queue.tapToInvite": "Tap + to invite friends, then Find match",
+  "queue.partyFull": "Your party is full: tap Find match",
   "queue.leaderStarts": "{name} starts the search",
   "queue.bossBegins": "Here we go: the Boss Battle begins",
   "queue.fullGo": "Full · here we go",

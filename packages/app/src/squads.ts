@@ -1121,15 +1121,18 @@ export function forgetParty(code: string, kind: PartyKind = "squads") {
   if (stored(partyCurrentKey(kind)) === code.toUpperCase()) store(partyCurrentKey(kind), null);
 }
 
-/** A Squads party as this device last knew it (its people, and which one is you): its card shows this until the server answers. */
-function lastParty(code: string): { party: NetParty; me: string } | null {
+/** A Squads or 50 v 50 party as this device last knew it (its people, and which one is you): its card or screen shows this until the server answers. */
+function lastParty(code: string, kind: PartyKind): { party: NetParty; me: string } | null {
   try {
-    const v = JSON.parse(stored(`${partyKey(code)}.last`) ?? "null") as { party: NetParty; me: string } | null;
+    const v = JSON.parse(stored(`${partyKey(code, kind)}.last`) ?? "null") as { party: NetParty; me: string } | null;
     return Array.isArray(v?.party?.members) ? v : null;
   } catch {
     return null;
   }
 }
+
+/** The kinds whose people this device remembers (lastParty). */
+const remembered = (kind: PartyKind) => kind === "squads" || kind === "crowd";
 
 /** GET /api/squads/party/CODE (or Boss Battle's): open or not; null when it can't tell. */
 export async function partyStatus(code: string, kind: PartyKind = "squads"): Promise<boolean | null> {
@@ -1170,11 +1173,13 @@ export async function createParty(kind: PartyKind = "squads"): Promise<{ code: s
 export class PartyClient {
   party: NetParty | null = null;
   memberId: string | null = null;
-  /** Until `party` comes: a Squads party as this device last knew it. */
+  /** Until `party` comes: a Squads or 50 v 50 party as this device last knew it. */
   readonly last: { party: NetParty; me: string } | null;
   error: string | null = null;
   /** Closed: left, or the party's gone. */
   done = false;
+  /** This page just made it: you lead it, before the server has said so. */
+  made = false;
   /** Connected and let in: until then, and while the connection's down, its people may be out of date and nothing sent arrives. */
   live = false;
   /** The connection dropped, or is taking MATCH_LINK.lateMs to be made: the card says "Connecting…" (one just opening says nothing). */
@@ -1213,7 +1218,7 @@ export class PartyClient {
     private readonly onPlaced: (lobby: string, pass: string, seat: number) => void,
     readonly kind: PartyKind = "squads",
   ) {
-    this.last = kind === "squads" ? lastParty(code) : null;
+    this.last = remembered(kind) ? lastParty(code, kind) : null;
   }
 
   subscribe(fn: () => void): () => void {
@@ -1273,7 +1278,7 @@ export class PartyClient {
       case "party": {
         this.party = msg.party;
         const p = msg.party.placed;
-        if (this.kind === "squads" && this.memberId) store(`${partyKey(this.code)}.last`, JSON.stringify({ party: { ...msg.party, state: "open", placed: undefined, busy: undefined }, me: this.memberId }));
+        if (remembered(this.kind) && this.memberId) store(`${partyKey(this.code, this.kind)}.last`, JSON.stringify({ party: { ...msg.party, state: "open", placed: undefined, busy: undefined }, me: this.memberId }));
         // Placed (a lobby with seats for everyone): join it, once per placing (a reload doesn't join an old one).
         if (msg.party.state === "placed" && p && this.kind === "crowd") {
           // (A 50 v 50 party: its socket stays open. Each placing once on this page: the app joins only while that lobby still waits

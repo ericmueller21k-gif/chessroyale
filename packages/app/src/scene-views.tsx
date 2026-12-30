@@ -629,6 +629,7 @@ function CrowdPartyScene() {
   const [client] = useState(() => {
     const c = new PartyClient("SCENE", noop, "crowd");
     c.memberId = "you";
+    c.live = true;
     c.party = {
       code: "SCENE",
       kind: "crowd",

@@ -1984,15 +1984,16 @@ export function App() {
   /**
    * 50 v 50's party: into it (`code`), its screen up. Placed (the leader's Find match found a lobby): everyone joins that lobby with
    * the party's pass, the party's socket still open (the leader's Cancel brings them back). `inside`: told once whether you got in
-   * (false: turned away, or the party is gone). `quiet`: a refusal shows no note (home's Party, trying your party again).
+   * (false: turned away, or the party is gone). `quiet`: a refusal shows no note (home's Party, trying your party again). `made`: you just made it.
    */
-  const joinCrowdParty = async (code: string, inside?: (ok: boolean) => void, quiet = false): Promise<void> => {
+  const joinCrowdParty = async (code: string, inside?: (ok: boolean) => void, quiet = false, made = false): Promise<void> => {
     const open = await partyStatus(code, "crowd");
     if (open === false) {
       forgetParty(code, "crowd");
       return inside?.(false);
     }
     const p = newCrowdClient(code, crowdPlaced);
+    p.made = made;
     if (quiet) quietParty.current = p;
     if (inside) {
       const off = p.subscribe(() => {
@@ -2020,7 +2021,7 @@ export function App() {
     setLoading(false);
     if ("banned" in r) return showBanNotice();
     if ("error" in r) return setError(r.error);
-    await joinCrowdParty(r.code);
+    await joinCrowdParty(r.code, undefined, false, true);
   };
   /**
    * The party placed you (the leader's Find match found a lobby): into it with the party's pass, while it still waits and this device

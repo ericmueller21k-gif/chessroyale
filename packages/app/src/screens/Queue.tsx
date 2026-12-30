@@ -10,7 +10,7 @@ import { account } from "../account.ts";
 import { play } from "../sound.ts";
 import { openProfile } from "../profile-nav.ts";
 import { pawnLook } from "../looks.ts";
-import { RECONNECTING } from "../game.ts";
+import { reconnecting } from "../game.ts";
 import { LobbyChat } from "../components/LobbyChat.tsx";
 import type { MatchChat } from "../chat.ts";
 import { clockShown } from "../clock-text.ts";
@@ -60,6 +60,10 @@ export interface QueueParty {
    * leave rules) and its wait (seconds), or null while the matchmaker answers.
    */
   asking?: { busy: number | null; line?: string };
+  /** Connected to the party: until then, and while its connection is down, Find match and Cancel would reach nobody. */
+  live: boolean;
+  /** Its connection dropped, or is slow to be made: the line says "Connecting…". */
+  down: boolean;
   /** A "+" tapped: the friends sheet. */
   onInvite: () => void;
   onFind: () => void;
@@ -294,13 +298,15 @@ export function QueueScreen({
   );
   const idle = !!party?.idle;
   const members = 1 + (partySeats?.players.length ?? 0);
-  const line = party?.asking
+  const line = party?.down
+    ? t("notices.connecting")
+    : party?.asking
     ? party.asking.busy !== null
       ? (party.asking.line ?? t("queue.busy", { n: party.asking.busy }))
       : t("queue.findingLobby")
     : idle
       ? party!.leading
-        ? t("queue.tapToInvite")
+        ? t(party!.slots.some((x) => x.kind === "open") ? "queue.tapToInvite" : "queue.partyFull")
         : t("queue.leaderStarts", { name: party!.leaderName })
       : filled
     ? raid
@@ -336,11 +342,11 @@ export function QueueScreen({
             <span class="fd-party-wait" data-fit>{t("queue.waitingFor", { name: party.leaderName })}</span>
           </FdButton>
         ) : idle ? (
-          <FdButton primary class="fd-party-go" onClick={party.onFind}>
+          <FdButton primary class="fd-party-go" disabled={!party.live} onClick={party.onFind}>
             {t("queue.findMatch")}
           </FdButton>
         ) : (
-          <FdButton class="fd-party-go" disabled={filled} onClick={party.onCancel}>
+          <FdButton class="fd-party-go" disabled={filled || !party.live} onClick={party.onCancel}>
             <Fit k="queue.cancel" />
           </FdButton>
         )}
@@ -368,7 +374,7 @@ export function QueueScreen({
           </span>{" "}
           <span class="fd-count-of">/ {idle || party?.asking ? CROWD_PARTY_MAX : size}</span>
         </div>
-        <div class={`fd-queue-line${match.reconnecting ? " link-down" : ""}`}>{match.reconnecting ? RECONNECTING : line}</div>
+        <div class={`fd-queue-line${match.reconnecting || party?.down ? " link-down" : ""}`}>{match.reconnecting ? reconnecting() : line}</div>
         {/* (Its room is kept from the start, so nothing under it moves as the bots fill in: Dec 21, 28 px on a phone. With Bots off
             none come, so no room.) */}
         {(unranked || type !== "botsoff") && (
