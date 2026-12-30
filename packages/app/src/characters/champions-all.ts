@@ -13,6 +13,7 @@ import { STORM_WIZARD_CHAMPION } from "./champion-storm-wizard.ts";
 import { SUMO_CHAMPION } from "./champion-sumo.ts";
 import { TURTLE_CHAMPION } from "./champion-turtle.ts";
 import { T_REX_CHAMPION } from "./champion-t-rex.ts";
+import { OCTOPUS_CHAMPION } from "./champion-octopus.ts";
 import type { ChampionId } from "./champion-voices.ts";
 import { godKing, type Champion } from "./champions.ts";
 
@@ -28,5 +29,6 @@ export const CHAMPIONS: Readonly<Record<ChampionId, Champion>> = {
   turtle: TURTLE_CHAMPION,
   sumo: SUMO_CHAMPION,
   "t-rex": T_REX_CHAMPION,
+  octopus: OCTOPUS_CHAMPION,
   "abominable-snowman": SNOWMAN_CHAMPION,
 };
