@@ -160,6 +160,28 @@ describe("Boss alone plays on Boss Battle's clock, 10 + 10 (Eric, Oct 30: \"10 m
       m.dispose();
     }, 30_000);
 
+    it("you see each bot's pick as it's made, before you've picked, as in any party (Eric, Oct 30; Dec 30: solo's showed \"…\" until you moved)", async () => {
+      const m = new SoloMatch([engine], "Ann", party("gingerbread"));
+      m.start();
+      const p = await turn(m);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(m.phase.kind).toBe("play");
+      const shown = (m.livePicks() ?? []).filter((x) => x.at <= Date.now());
+      expect(shown.map((x) => x.playerId).sort()).toEqual(["bot0", "bot1"]);
+      // (The same bots the dock counts: "2/3 picked".)
+      expect([...m.done].sort()).toEqual(["bot0", "bot1"]);
+      for (const x of shown) expect(legalMoves(p.board.fen)).toContain(x.move);
+      m.dispose();
+      // A Solo raid's crowd stays hidden until you've picked.
+      const raid = new SoloMatch([engine], "Ann", { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, bossFixedElo: 1600, bossId: "gingerbread" } as Settings, false, true);
+      raid.start();
+      const q = await turn(raid);
+      await vi.advanceTimersByTimeAsync(Math.max(0, q.startsAt - Date.now()) + 3_000);
+      expect(raid.phase.kind).toBe("play");
+      expect(raid.livePicks()).toBeNull();
+      raid.dispose();
+    }, 30_000);
+
     it("Dash keeps his own rule: out of time is no loss", async () => {
       const m = new SoloMatch([engine], "Ann", { ...party("dash"), bossUnfinished: true } as Settings);
       m.start();

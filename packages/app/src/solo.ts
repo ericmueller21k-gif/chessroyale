@@ -48,7 +48,7 @@ const BOSS_KILL_MS = 3800;
  */
 const REVEAL_LEAD_MS = 100;
 /** What a kept game holds beside the snapshot, your moves and the intro (KeptGame). */
-type Extras = Pick<KeptGame, "turnMs" | "powerUp" | "pending" | "moment">;
+type Extras = Pick<KeptGame, "turnMs" | "powerUp" | "pending" | "planned" | "moment">;
 /**
  * The opening library (packages/chess/data/openings.json: 350 kB of the first load's main chunk until Nov 6): its own chunk now,
  * loaded on first use. Home asks for it once the page is idle (App.tsx), and a solo match waits for it before it starts
@@ -248,8 +248,9 @@ export class SoloMatch implements GameView {
 
   livePicks(): LivePick[] | null {
     const live = this.live;
-    // Hidden until you've picked; the watching team sees them all along.
-    if (!live?.picks || this.phase.kind === "play") return null;
+    // Hidden until you've picked; the watching team sees them all along, and so do you beside your own party's bots (Eric, Oct 30: "You
+    // see your teammates' picks as they happen"): their arrows, and a check over each one's pawn, as in a party of people.
+    if (!live?.picks || (this.phase.kind === "play" && !this.settings.soloParty)) return null;
     const out: LivePick[] = [];
     let k = 0;
     for (const [playerId, move] of live.picks) {
@@ -566,8 +567,10 @@ export class SoloMatch implements GameView {
     const pending = this.scored ? { ...this.scored, ...this.plannedPicks() } : null;
     // (This turn's power-up used, its hints seen (D4).)
     const powerUp = !pending && this.phase.kind === "play" && this.hint !== null && !this.ballHint;
+    // (Beside your party's bots, their picks show before yours (livePicks): kept through your turn.)
+    const plan = !pending && this.phase.kind === "play" && this.settings.soloParty ? this.plannedPicks() : {};
     const moment = this.momentNow();
-    return { ...(turnMs > 0 ? { turnMs } : {}), ...(powerUp ? { powerUp: true as const } : {}), ...(pending ? { pending } : {}), ...(moment ? { moment } : {}) };
+    return { ...(turnMs > 0 ? { turnMs } : {}), ...(powerUp ? { powerUp: true as const } : {}), ...(pending ? { pending } : {}), ...(plan.picks ? { planned: { ...plan, picks: plan.picks } } : {}), ...(moment ? { moment } : {}) };
   }
   /**
    * A Solo raid's bot picks planned this round, kept with your move (KeptGame.pending): from your pick on they're on screen (livePicks), so
@@ -2341,7 +2344,9 @@ export class SoloMatch implements GameView {
     this.kingCalled = false;
     // (A move kept as it was accepted (I2): the crowd's picks planned by then, as they were shown (D1); the God King called to play it, so
     // it's scored as his move, a charge spent, not as no move in time (D5).)
-    if (pending?.picks) this.runner.restorePlannedPicks({ picks: pending.picks, ...(pending.botPowerUps ? { powerUps: pending.botPowerUps } : {}) });
+    // (Your party's bots' picks, shown before yours, the same: `planned`.)
+    const botPlan = pending ?? r?.planned;
+    if (botPlan?.picks) this.runner.restorePlannedPicks({ picks: botPlan.picks, ...(botPlan.botPowerUps ? { powerUps: botPlan.botPowerUps } : {}) });
     if (pending?.king) {
       this.kingCalled = true;
       this.runner.kingCallers.add(HUMAN);

@@ -177,6 +177,28 @@ describe("a solo boss battle kept on the device, resumed (step 2)", () => {
     }
   }, 120_000);
 
+  it("bots beside you, a reload on your turn: the picks they'd made, on screen before yours, are the ones the rejoin plays (Dec 30)", async () => {
+    const m = battle({ ...ALONE, ...soloPartySettings([{ name: "Bea", rating: 700 }, { name: "Cal", rating: 700 }], ALONE) });
+    m.start();
+    await until(m, () => yourTurn(m), "your first turn");
+    // (A battle is kept from your first move on.)
+    pick(m);
+    await until(m, () => yourTurn(m) && m.moves.length === 1, "your 2nd turn");
+    const bots = (g: SoloMatch) => new Map((g.livePicks() ?? []).filter((p) => p.playerId !== HUMAN).map((p) => [p.playerId, p.move]));
+    await until(m, () => bots(m).size === 2, "both bots' picks");
+    const shown = bots(m);
+    const k = loadKeptSolo()!;
+    expect(new Map(k.kept.planned?.picks)).toEqual(shown);
+    m.dispose();
+    // (Drawn afresh they'd differ now and then: several rejoins.)
+    for (let i = 0; i < 6; i++) {
+      const r = resumed(structuredClone(k));
+      await until(r, () => yourTurn(r) && bots(r).size === 2, "your turn, resumed");
+      expect(bots(r)).toEqual(shown);
+      r.dispose();
+    }
+  }, 120_000);
+
   it("kept with your move in: a reload before his reply never takes it back (his reply is played on the rejoin)", async () => {
     // (Ginger, no power's test switch: his first turn is a move.)
     const m = battle({ ...ALONE, bossId: "gingerbread", bossPowerTest: undefined } as Settings);
