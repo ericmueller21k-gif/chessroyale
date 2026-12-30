@@ -27,7 +27,7 @@ The second half of the Back sweep (#1928). Eric, Dec 30: "the back button is tak
 - `tower-party.spec.ts`, "a party's floor left after…": its made-up message gets the server's time (without it the page crashed when the boss was the tiger).
 - Removed: none. Each Back check fails with its step taken out, and fails if the page loads again (`historyGo`, helpers.ts).
 - Run here, main at 39870d3da merged in: front-door 34 passed; what the merge touches 154 passed, 1 failed (the crash above, fixed); all unit
-  tests, the typecheck. "a party's floor left after…" sticks in its setup ("Add a bot" never shows) about 1 in 6 here, and on main alike.
+  tests, the typecheck.
 
 **Left as they are:** the crate opening, the Squads party window, notices, the pawn's promotion picker. **Lane:** targeted (App.tsx, back-steps.ts, front-steps.ts and the windows). Decision: `docs/decisions/2026-12-30-back-queues.md`.
 
