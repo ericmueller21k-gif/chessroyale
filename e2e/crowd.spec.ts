@@ -213,6 +213,8 @@ test("the players' list keeps the ✓'s room: as you pick, your 16-letter name s
   });
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height });
+    // (From the resized window's second frame: in its first the list has the last window's board's width till just before it's drawn. Dec 30.)
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => (((window as any).__row = []), done())))));
     await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
     const seen = async () => ((await page.evaluate(() => (window as any).__row)) as string[]).map((x) => JSON.parse(x)).filter((r) => r.wide === width);
     await expect.poll(async () => (await seen()).some((r) => !r.picked), { timeout: 30_000 }).toBe(true);
