@@ -53,7 +53,7 @@ export function BoardPlaces({ place, onPlace }: { place: Place; onPlace: (p: Pla
     );
   };
   return (
-    <div class="bplaces" role="radiogroup" aria-label={t("locker.tab.boards")}>
+    <div class="bplaces" role="radiogroup" aria-label={`${t("locker.white")}, ${t("locker.black")}`}>
       {side("w")}
       <button type="button" role="radio" aria-checked={place === "both"} data-place="both" class={`bplace bplace-both${place === "both" ? " on" : ""}`} onClick={tap("both")}>
         <Fit k="locker.bothColors" />

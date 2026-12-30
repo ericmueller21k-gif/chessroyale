@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SHOP, boardItemId } from "@chessroyale/core";
-import { buyItem, createGuest, ensureSchema, equipItem, grantReward, profile, shopState, takeOffBoard } from "../src/accounts.ts";
+import { RANDOM_BOARD, SHOP, boardItemId } from "@chessroyale/core";
+import { buyItem, createGuest, ensureSchema, equipItem, grantReward, profile, schemaParts, setBoard, shopState, takeOffBoard } from "../src/accounts.ts";
 import { clausCrateWon, equipLocker, grantClausCrate } from "../src/locker.ts";
 import { releaseClausHold } from "../src/santa-match.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -175,5 +175,70 @@ describe("the board keeper's boards", () => {
     expect((await takeOffBoard(sql, id)).board).toBeNull();
     // (Never in a worn slot: the locker refuses "board", so no look anyone sees carries one.)
     expect(await equipLocker(sql, id, "board", "xmas-1")).toEqual({ ok: false, message: "No such slot." });
+  });
+
+  describe("a board for White and a board for Black (Dec 30)", () => {
+    const OAK = "board-slate";
+    /** An account with Walnut, Oak and a Santa's Board copy. */
+    const owner = async () => {
+      const p = await player(1000);
+      await buyItem(p.sql, p.id, WALNUT, 1100);
+      await buyItem(p.sql, p.id, OAK, 1110);
+      await p.sql.run("INSERT INTO items (id, user_id, def, color, blemish, seed, crate, created_at) VALUES ('xmas-1', ?, 'christmas-board', 'holly', 20, 7, 'claus-1', 900)", p.id);
+      const boards = async () => (await shopState(p.sql, p.id)).boards;
+      return { ...p, boards };
+    };
+
+    it("the board an account had before is on both, and a pick for one color leaves the other's", async () => {
+      const { sql, id, boards } = await owner();
+      expect(await boards()).toEqual({ w: null, b: null });
+      // (As the server before Dec 30 stored it: one row, "board".)
+      await sql.run("INSERT INTO equipped (user_id, slot, item_id) VALUES (?, 'board', ?)", id, WALNUT);
+      expect(await boards()).toEqual({ w: WALNUT, b: WALNUT });
+      expect(await setBoard(sql, id, "w", OAK)).toMatchObject({ ok: true, shop: { board: OAK, boards: { w: OAK, b: WALNUT } } });
+      expect(await setBoard(sql, id, "b", "xmas-1")).toMatchObject({ ok: true, shop: { boards: { w: OAK, b: "xmas-1" } } });
+      // (White's free: Black's stays; and the other way.)
+      expect(await setBoard(sql, id, "w", null)).toMatchObject({ ok: true, shop: { board: null, boards: { w: null, b: "xmas-1" } } });
+      expect(await setBoard(sql, id, "both", OAK)).toMatchObject({ ok: true, shop: { boards: { w: OAK, b: OAK } } });
+      expect(await setBoard(sql, id, "b", null)).toMatchObject({ ok: true, shop: { boards: { w: OAK, b: null } } });
+      expect(await setBoard(sql, id, "both", null)).toMatchObject({ ok: true, shop: { boards: { w: null, b: null } } });
+      // (White alone picked from nothing: Black stays free.)
+      expect(await setBoard(sql, id, "w", WALNUT)).toMatchObject({ ok: true, shop: { boards: { w: WALNUT, b: null } } });
+    });
+
+    it('"?" for either or both; an app from before sees no board of White\'s, not a word it doesn\'t know', async () => {
+      const { sql, id } = await owner();
+      expect(await setBoard(sql, id, "w", RANDOM_BOARD)).toMatchObject({ ok: true, shop: { board: null, boards: { w: RANDOM_BOARD, b: null } } });
+      expect(await setBoard(sql, id, "b", WALNUT)).toMatchObject({ ok: true, shop: { board: null, boards: { w: RANDOM_BOARD, b: WALNUT } } });
+      expect(await setBoard(sql, id, "both", RANDOM_BOARD)).toMatchObject({ ok: true, shop: { boards: { w: RANDOM_BOARD, b: RANDOM_BOARD } } });
+      // (A schema run's clean-up of old crate board rows leaves it.)
+      for (const cleanup of schemaParts.AFTER_COLUMNS.filter((s) => s.startsWith("DELETE FROM equipped"))) await sql.run(cleanup);
+      expect((await shopState(sql, id)).boards).toEqual({ w: RANDOM_BOARD, b: RANDOM_BOARD });
+    });
+
+    it("an app from before Dec 30 still open: its Put on and its free pick are for both colors", async () => {
+      const { sql, id, boards } = await owner();
+      await setBoard(sql, id, "w", OAK);
+      await setBoard(sql, id, "b", "xmas-1");
+      expect(await equipItem(sql, id, WALNUT)).toMatchObject({ ok: true, shop: { board: WALNUT, boards: { w: WALNUT, b: WALNUT } } });
+      await setBoard(sql, id, "b", OAK);
+      expect(await takeOffBoard(sql, id)).toMatchObject({ board: null, boards: { w: null, b: null } });
+      expect(await boards()).toEqual({ w: null, b: null });
+    });
+
+    it("each place takes only what you own, and a refusal changes nothing", async () => {
+      const { sql, id, boards } = await owner();
+      await setBoard(sql, id, "w", OAK);
+      await setBoard(sql, id, "b", WALNUT);
+      const other = await createGuest(sql, 1000, "Other");
+      await sql.run("INSERT INTO items (id, user_id, def, color, blemish, seed, crate, created_at) VALUES ('xmas-2', ?, 'christmas-board', 'holly', 20, 7, 'claus-1', 900)", other.user.id);
+      for (const place of ["w", "b", "both"]) {
+        expect(await setBoard(sql, id, place, SNOW)).toEqual({ ok: false, message: "Get it first." });
+        for (const item of ["xmas-2", "admin:christmas-board", "king-holy", "", 7, undefined, {}]) expect(await setBoard(sql, id, place, item)).toEqual({ ok: false, message: "That item isn't in the shop." });
+      }
+      for (const place of ["white", null, undefined, 1]) expect((await setBoard(sql, id, place, OAK)).ok).toBe(false);
+      expect(await boards()).toEqual({ w: OAK, b: WALNUT });
+      expect(await setBoard(sql, id, "b", "admin:christmas-board", true)).toMatchObject({ ok: true, shop: { boards: { w: OAK, b: "admin:christmas-board" } } });
+    });
   });
 });

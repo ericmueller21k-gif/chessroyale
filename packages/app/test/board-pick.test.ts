@@ -70,4 +70,29 @@ describe("board picks", () => {
     await Promise.all([first, last]);
     expect(boardsOn().w).toBe("board-walnut");
   });
+
+  it("a pick for White, then one for Black (Dec 30): each saved in its place; one that fails goes back, the other stays", async () => {
+    const { loadAccount, boardsOn, pickBoard } = await import("../src/account.ts");
+    const asked: unknown[] = [];
+    let boards: { w: string | null; b: string | null } = { w: "board-walnut", b: "board-walnut" };
+    vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+      if (path.startsWith("/api/auth/config")) return Response.json(CONFIG);
+      if (path.startsWith("/api/me")) return Response.json({ ...PROFILE, shop: { ...shopWith("board-walnut"), boards } });
+      const b = JSON.parse(String(init?.body)) as { place: "w" | "b" | "both"; item: string | null };
+      asked.push([path, b]);
+      if (b.item === "board-oak" && b.place === "b") return Response.json({ message: "no" }, { status: 400 });
+      boards = b.place === "both" ? { w: b.item, b: b.item } : { ...boards, [b.place]: b.item };
+      return Response.json({ ...shopWith(null), boards });
+    });
+    await loadAccount();
+    const white = pickBoard("random", "random", ["w"]);
+    const black = pickBoard("oak", "board-oak", ["b"]);
+    expect(boardsOn()).toEqual({ w: "random", b: "board-oak" });
+    await Promise.allSettled([white, black]);
+    expect(asked).toEqual([
+      ["/api/shop/board", { place: "w", item: "random" }],
+      ["/api/shop/board", { place: "b", item: "board-oak" }],
+    ]);
+    expect(boardsOn()).toEqual({ w: "random", b: "board-walnut" });
+  });
 });
