@@ -13,7 +13,7 @@ passes about 400 lines, move everything older than a week to the top of the arch
   once its XP is counted (`briefs/knocked-out-guard.patch.md`); (3) "chat off" (`briefs/chat-off-hold.patch.md`).
 - **Main's runs:** 9484bd02: 2,309 passed, 0 failed, 0 retries. 899f9922: 2,308 passed, 0 failed, 0 retries. b73f7fa8: 2,307 passed, 1 retry = (2) above.
 - **Open PRs:** #1846 opening day (draft, never merged without Eric's go that day); #1679 wide columns (parked, Eric said no).
-- **Helpers:** lettering session_01JuCWRrWWC9BFZauxun14qF done. **Screen fitting: Eric said YES (Dec 30, ~01:40Z).** Building: session_01JuCWRvhCES6zHsthTgyUCq, `claude/fit-screens`, `briefs/fit-screens-build.md` (full lane: a fresh reviewer after it). Proof's helper done. One slot free. Watch: languages-guard's Weekly Cup page can be measured before the account's answer
+- **Helpers:** lettering session_01JuCWRrWWC9BFZauxun14qF done. **Screen fitting: Eric said YES (Dec 30, ~01:40Z).** Building: session_01JuCWRvhCES6zHsthTgyUCq, `claude/fit-screens`, `briefs/fit-screens-build.md` (full lane: a fresh reviewer after it). Proof's helper done. **Admin sweep (Eric, Dec 30):** `claude/admin-sweep`, `briefs/admin-sweep.md`, session below. Both slots used. Watch: languages-guard's Weekly Cup page can be measured before the account's answer
   (home's chat box "turn on chat" missing in one language): its ready check needs that wait; the file is a guard, so the fix needs Eric's OK if it ever fails in CI.
 - **Walking Eric through the opening setup, ONE step per message** (`notes/ERIC-SETUP.md`, end). Done: public pages, Stripe activated. Now: Stripe's public details.
 - **Limit: two helpers at once** (Eric, Dec 25), reviewers included; Opus 5.6 at high.
