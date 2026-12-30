@@ -1329,6 +1329,8 @@ test("puzzles are hidden until you ask (Eric, Dec 30): the first search offers t
   await expect(offerOf(a)).toHaveCount(0);
   await expect(a.locator(".dv-st-finding")).toHaveText("Finding opponent…");
   // Never again for this account, in either search, and no puzzle loads.
+  await a.getByRole("button", { name: "Cancel" }).click();
+  await expect(a.locator(".dv-search")).toHaveCount(0);
   await a.goto("/autochess?start");
   await a.locator(".dv-wait-row").getByRole("button", { name: "Find a player" }).click();
   await expect(a.locator(".dv-st-them")).toContainText("Finding opponent…");
