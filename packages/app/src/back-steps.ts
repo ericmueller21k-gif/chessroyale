@@ -46,6 +46,12 @@ export function layerTakesPop(): boolean {
   return !!top;
 }
 
+/**
+ * Steps whose window has just closed, not gone back from yet: a window that opens in its place in the same draw takes the step over (a
+ * menu's Report). The browser would take both: the step pushed goes with the back asked for before it. Dec 30.
+ */
+let freed = 0;
+
 const ours = () => !!(history.state as Record<string, unknown> | null)?.[STEP];
 
 /**
@@ -58,7 +64,9 @@ export function useBackStep(onClose: () => void, isInner = false) {
   closeRef.current = onClose;
   // (A layout effect, as every pop-up's: its step is there in the commit that shows it. LESSONS.md, Nov 11.)
   useLayoutEffect(() => {
-    history.pushState({ ...((history.state as object | null) ?? {}), [STEP]: true }, "", location.href);
+    const onPage = !!(history.state as { front?: unknown } | null)?.front;
+    if (freed > 0 && ours()) freed--;
+    else history.pushState({ ...((history.state as object | null) ?? {}), [STEP]: true }, "", location.href);
     const mine = { close: () => closeRef.current(), inner: isInner };
     const steps = history.length;
     open.push(mine);
@@ -70,14 +78,19 @@ export function useBackStep(onClose: () => void, isInner = false) {
       open.splice(at, 1);
       // (Closed by its Back, Escape or its screen moving on: its step goes too.)
       if (ours()) {
-        skip++;
-        history.back();
+        freed++;
+        queueMicrotask(() => {
+          if (!freed) return;
+          freed--;
+          skip++;
+          history.back();
+        });
         return;
       }
       // (A game started from it, and wrote its own address over our step: the game moves to the step under it, or one Back would do
-      // nothing later. A page that took the step, front-steps.ts `syncStep`, keeps it.)
-      const [state, url] = [history.state as { front?: unknown } | null, location.href];
-      if (state?.front || history.length !== steps) return;
+      // nothing later. A page or a game that took the step over a page, front-steps.ts `syncStep` and `screenStep`, keeps it.)
+      const [state, url] = [history.state as { front?: unknown; under?: unknown } | null, location.href];
+      if (state?.front || (onPage && state?.under) || history.length !== steps) return;
       carried = () => history.replaceState(state, "", url);
       skip++;
       history.back();
@@ -117,24 +130,45 @@ export function BackStep({ onClose }: { onClose: () => void }) {
   return null;
 }
 
-/** The closes of what's open on top of Chess Town or the dungeon, the topmost last (`OnTop`). */
+/** A queue's own Back, while its screen is up (`useQueueBack`). */
+let queueOut: (() => (() => void) | null) | null = null;
+
+/** The back gesture in a queue is its screen's own Back (Dec 30). `go` null: greyed or not a queue, so nothing moves. */
+export function useQueueBack(go: (() => void) | null): void {
+  const ref = useRef(go);
+  ref.current = go;
+  useLayoutEffect(() => {
+    const mine = () => ref.current;
+    queueOut = mine;
+    return () => void (queueOut === mine && (queueOut = null));
+  }, []);
+}
+
+/** App.tsx's popstate, in a queue: takes its own Back. False: no queue, or its Back is greyed. */
+export function queueBack(): boolean {
+  const go = queueOut?.();
+  go?.();
+  return !!go;
+}
+
+/** The closes of what's open on top of Chess Town, the dungeon or a game, the topmost last (`OnTop`). */
 const onTop: (() => void)[] = [];
 
 /**
  * A question or a window over Chess Town or the dungeon, drawn inside it (nothing on screen): the back gesture is its Cancel or its Close,
  * and nothing under it moves (Dec 22). It has no history step of its own: the town's step is taken and put back (App.tsx's popstate).
- * No tutorial opens over it by itself.
+ * No tutorial opens over it by itself. `game`: a window over a game (the gear, the moves, the chat; Dec 30), which holds no tutorial.
  */
-export function OnTop({ close }: { close: () => void }) {
+export function OnTop({ close, game }: { close: () => void; game?: boolean }) {
   const ref = useRef(close);
   ref.current = close;
   useLayoutEffect(() => {
     const mine = () => ref.current();
     onTop.push(mine);
-    const release = holdTutorials();
+    const release = game ? undefined : holdTutorials();
     return () => {
       onTop.splice(onTop.indexOf(mine), 1);
-      release();
+      release?.();
     };
   }, []);
   return null;

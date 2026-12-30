@@ -131,4 +131,29 @@ describe("one screen back (Eric, Dec 21): an inner view's step", () => {
     expect(path()).toBe("/settings?nolanding");
     expect(onAutoChess()).toBe(false);
   });
+
+  it("a queue, a lobby or a game takes a step over the page it began from, never that page's own (Dec 30)", async () => {
+    const { gameStep } = await steps();
+    const push = vi.spyOn(hist, "pushState");
+    const home = { page: "home" };
+    hist.replaceState({ front: home }, "", "/?nolanding");
+    gameStep("/1v1?nolanding");
+    expect(push).toHaveBeenCalledTimes(1);
+    expect([entry.state, path()]).toEqual([{ under: home }, "/1v1?nolanding"]);
+    // (Found: the game on the queue's step. A reload of it, home drawn on it first: no other step.)
+    gameStep("/1v1/ABCDE?nolanding");
+    hist.replaceState({ under: home, front: home }, "", "/1v1/ABCDE?nolanding");
+    gameStep("/1v1/ABCDE?nolanding");
+    expect(push).toHaveBeenCalledTimes(1);
+    expect([entry.state, path()]).toEqual([{ under: home }, "/1v1/ABCDE?nolanding"]);
+    // (Opened by its own link: home goes under it.)
+    hist.replaceState({ front: home }, "", "/1v1");
+    gameStep("/1v1");
+    expect(push).toHaveBeenCalledTimes(2);
+    // (The town's step is replaced, as before.)
+    hist.replaceState({ townStep: true }, "", "/town");
+    gameStep("/1v1/ABCDE");
+    expect(push).toHaveBeenCalledTimes(2);
+    expect(entry.state).toBeNull();
+  });
 });

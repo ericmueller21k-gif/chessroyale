@@ -322,6 +322,7 @@ export function MatchMenu({ exit, crowd = false, extra, animations }: { exit: Ma
       {open && (
         // (The layer over the match: a tap on it, outside the list or the confirm, closes it. Blurred and faded.)
         <div class="mm-scrim" onClick={() => setOpen(null)}>
+          <OnTop game close={() => setOpen(null)} />
           {open === "menu" ? (
             <div class="mm-panel" role="dialog" aria-label={t("match.options")} onClick={(e) => e.stopPropagation()}>
               <div class="mm-head">

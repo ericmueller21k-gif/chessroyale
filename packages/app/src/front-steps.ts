@@ -177,6 +177,19 @@ export function screenStep(url: string, under: FrontView): void {
   else history.pushState({ under }, "", url);
 }
 
+/**
+ * A queue's, a lobby's or a game's step, at `url` (its own address, or the one it began at): over the page it began from, never in that
+ * page's place, so Back always has a step to take and never leaves the site (Dec 30). Begun by its own link, or a page a reload opened
+ * for it: home goes under it, or it takes the step. From another game's step, or the town's: in place.
+ */
+export function gameStep(url = location.pathname + location.search): void {
+  const s = stepState();
+  const here = location.pathname === url.split("?")[0];
+  if (!s?.front || (here && s.under)) return history.replaceState(s?.under ? { under: s.under } : null, "", url);
+  if (here) history.replaceState(s, "", viewUrl(s.front) ?? "/");
+  screenStep(url, s.front);
+}
+
 /** A Back on its way (the step taken, its popstate not here yet): a second tap waits, so a double tap never goes back twice. */
 let backing = false;
 

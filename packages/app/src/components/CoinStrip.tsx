@@ -1,6 +1,7 @@
 import { Fragment, type RefObject } from "preact";
 import { createPortal } from "preact/compat";
 import { useImperativeHandle, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { OnTop } from "../back-steps.ts";
 import { t, told } from "../i18n/index.ts";
 import { Fit } from "./Fit.tsx";
 import { END_SCREEN, SOLO_PAY, coinStripView, soloCoinInfo, type SoloPay, type XpGrant } from "@chessroyale/core";
@@ -349,6 +350,7 @@ export function SoloCoinInfo({ kind, pays, onClose }: { kind: SoloPay; pays: boo
   }, [onClose]);
   return (
     <div class="fd-sheet-scrim su-scrim" data-testid="es-cs-about" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <OnTop game close={onClose} />
       <div class="fd-sheet su-card" role="dialog" aria-modal="true" aria-labelledby="es-cs-about-title" aria-describedby="es-cs-about-body">
         <button type="button" class="fd-icon-btn su-close" aria-label={t("results.close")} onClick={onClose}>
           ✕

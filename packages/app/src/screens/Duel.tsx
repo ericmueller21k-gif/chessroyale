@@ -3,6 +3,7 @@ import { GameSteps, StepNav, useSteps } from "../components/Breakdown.tsx";
 import { XP_NONE_LINES } from "@chessroyale/core";
 import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { OnTop, useQueueBack } from "../back-steps.ts";
 import { EtchPopTag, EtchTapCard, useDuelEtchings } from "../scoresheets/DuelEtchings.tsx";
 import { createPortal } from "preact/compat";
 import { FINISHER, RANKED_1V1, duelControl, type RankView } from "@chessroyale/core";
@@ -66,6 +67,7 @@ export interface SearchWait {
 /** The row of buttons under the puzzle (the versus moment: the same row, greyed, so nothing moves as the opponent arrives). */
 function WaitRow({ onBack, onLocker, onBoss, onCancel }: { onBack?: () => void; onLocker?: () => void; onBoss?: () => void; onCancel?: () => void }) {
   const off = !onCancel;
+  useQueueBack(off ? null : (onBack ?? null));
   return (
     <div class="dv-wait-row" role="group" aria-label={t("duel.whileYouWait")}>
       <button type="button" class="btn btn-secondary dv-back" disabled={off} onClick={onBack} aria-label={t("duel.backLabel")}>
@@ -621,6 +623,7 @@ function ChatWindow({ onClose, children }: { onClose: () => void; children: Comp
   return createPortal(
     <div class="fd-sheet-scrim dv-chat-scrim" data-testid="dv-chat-window" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="dv-chat-window" role="dialog" aria-modal="true" aria-label={t("duel.chat")}>
+        <OnTop game close={onClose} />
         <button type="button" class="fd-icon-btn dv-chat-close" aria-label={t("duel.closeChat")} ref={x} onClick={onClose}>
           ✕
         </button>

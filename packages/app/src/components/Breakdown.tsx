@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
+import { OnTop } from "../back-steps.ts";
 import { useEscape } from "../hooks.ts";
 import { START_FEN, applyMove, toSan } from "@chessroyale/chess";
 import { Board } from "./Board.tsx";
@@ -61,6 +62,7 @@ export function Breakdown({
   if (inline) return <InlineReview moves={moves} dp={dp} solo={solo} estRating={estRating} />;
   return (
     <div class="breakdown" role="dialog" aria-label={t("results.moveByMove")}>
+      <OnTop game close={() => onClose?.()} />
       <div class="breakdown-head">
         <h2>{t(short !== null ? "results.whyOut" : "results.moveByMove")}</h2>
         <button type="button" class="btn btn-secondary breakdown-close" onClick={onClose}>
