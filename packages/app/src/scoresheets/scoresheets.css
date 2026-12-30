@@ -199,10 +199,11 @@
   color: #1d1d1f;
 }
 
-/* ---- The tile's corner mark: a little scoresheet in its bottom-left corner. ---- */
+/* ---- The tile's mark: a little scoresheet at the picture's left, across from the magnifier, so no word or number is under it (Dec 30: in
+   the bottom corner it covered the start of the purity). ---- */
 .ss-corner {
   position: absolute;
-  bottom: 5px;
+  top: 46px;
   left: 5px;
   display: grid;
   place-items: center;
@@ -212,6 +213,16 @@
   background: #3a2405;
   box-shadow: 0 0 0 1.5px #c9820c;
   pointer-events: none;
+}
+/* (Hidden by an outfit: above that tile's line, under Worn.) */
+.locker-item.covered > .ss-corner {
+  top: 21px;
+}
+/* (A trade's card is smaller: at the top right, across from its check.) */
+.trade-cell .ss-corner {
+  top: 4px;
+  left: auto;
+  right: 4px;
 }
 .ss-glyph {
   display: block;

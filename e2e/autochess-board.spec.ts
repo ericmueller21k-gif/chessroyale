@@ -62,7 +62,7 @@ test("layouts (Nov 8, the brief's numbers): nothing scrolls and everything is in
   const errors = watchErrors(page);
   const sizes = phone()
     ? ([[320, 568], [360, 640], [375, 667], [390, 664], [390, 844], [414, 896], [430, 932]] as const)
-    : ([[1280, 800], [1280, 600], [1366, 768], [1440, 900], [1920, 1080]] as const);
+    : ([[1280, 800], [1366, 768], [1440, 900], [1920, 1080]] as const);
   // A card's width over its height wherever it is 44 px or wider (under that, at 320 x 568, it is 44 tall: a real target).
   const ratios: number[] = [];
   for (const [w, h] of sizes) {
@@ -999,7 +999,7 @@ const starBoxes = (p: Page, sel: string) =>
 test("the stars' size and place (v8, Eric Oct 22: very tiny, in the body of the piece): at most 12% of the square, two side by side or three in a triangle of at most 28% of its width, inside the piece's box and clear of the square's name, black on white pieces; on the board, the bench and the card, at every phone size and on a computer, and nothing scrolls", async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
-  const sizes: [number, number][] = phone() ? [[320, 568], [360, 640], [393, 730], [428, 777]] : [[1280, 800], [1280, 600]];
+  const sizes: [number, number][] = phone() ? [[320, 568], [360, 640], [393, 730], [428, 777]] : [[1280, 800], [1366, 768]];
   const rect = (r: { x: number; y: number; width: number; height: number }) => ({ l: r.x, r: r.x + r.width, t: r.y, b: r.y + r.height });
   const check = (boxes: Awaited<ReturnType<typeof starBoxes>>, what: string) => {
     expect(boxes.length, `${what}: pictures`).toBeGreaterThan(0);

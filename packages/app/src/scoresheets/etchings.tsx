@@ -170,7 +170,7 @@ export function EtchPlate({ list }: { list: readonly EtchingView[] | undefined }
   );
 }
 
-/** The tile's corner mark (the Locker, a trade): a little scoresheet, no number. Shown on a copy that has an etching. */
+/** The tile's mark (the Inventory, a trade): a little scoresheet, no number. Shown on a copy that has an etching. */
 export function SheetMark() {
   return (
     <span class="ss-corner" title={t("scoresheets.has")} data-testid="etch-mark">

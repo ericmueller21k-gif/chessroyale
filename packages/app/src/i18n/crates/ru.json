@@ -135,7 +135,7 @@
   "crates.chestLocked": "Пройди все пять обучений, чтобы открыть Сундук новичка.",
   "crates.oneOf": "Один предмет из {n}",
   "crates.nth": "{at} из {n}",
-  "crates.toLocker": "▶ В гардероб",
+  "crates.toLocker": "▶ В инвентарь",
   "crates.next": "▶ Дальше",
   "crates.backGo": "‹ Назад",
   "crates.boostBlurb": "{times}x монет на {minutes} минут игры.",

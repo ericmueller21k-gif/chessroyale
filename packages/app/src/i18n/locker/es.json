@@ -46,7 +46,7 @@
   "locker.trade.yes": "Transferible",
   "locker.trade.no": "Intransferible",
   "locker.show": "Ver",
-  "locker.needsAccount": "Tu armario necesita tu cuenta.",
+  "locker.needsAccount": "Tu inventario necesita tu cuenta.",
   "locker.saving": "Actualizando tu aspecto…",
   "locker.notSaved": "No se guardó: volvió tu último aspecto.",
   "locker.pawnColor": "Color normal de tu peón",

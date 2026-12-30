@@ -54,8 +54,13 @@ function ShopTabs({ onBack, initial, onTab, crate, toSmith, onHandbook, demo }: 
     initial && initial !== "chat" ? initial : new URLSearchParams(location.search).has("crates") ? "crates" : "shop",
   );
   const opened = !initial || initial === "chat" ? "shop" : initial;
-  useEffect(() => {
-    if (area !== opened) onTab?.(area);
+  // (A tab tapped here is told; one asked for from outside while the page is open, the side menu's Inventory or Shop & crates, is shown.)
+  const asked = useRef(opened);
+  useLayoutEffect(() => {
+    if (asked.current !== opened) {
+      asked.current = opened;
+      setArea(opened);
+    } else if (area !== opened) onTab?.(area);
   }, [area, opened]);
   /** After getting a chat pack: which of its lines went into your quick chat's empty slots, and which didn't fit. */
   const [gotPack, setGotPack] = useState<{ pack: string; added: string[]; left: number } | null>(null);

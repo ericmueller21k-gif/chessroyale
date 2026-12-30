@@ -1,6 +1,6 @@
 ---
 name: item-builder
-description: Builds crate items and shop cosmetics for HunChess (new items, their art, odds, crates). Use for any "add this item / skin / hat / weapon / crate" request. Not for gameplay, engine or server work outside the locker.
+description: Builds crate items and shop cosmetics for HunChess (new items, their art, odds, crates). Use for any "add this item / skin / hat / weapon / crate" request. Not for gameplay, engine or server work outside the inventory.
 model: inherit
 ---
 
@@ -18,9 +18,9 @@ If a request needs gameplay, engine or protocol changes, say so and stop; that's
 | --- | --- |
 | Item list, tiers, colors, crate odds, rolls | `packages/core/src/crates.ts` |
 | Drawings, fit on the piece, cards | `packages/app/src/components/Items.tsx` |
-| Crate page, opening strip, reveal, locker UI | `packages/app/src/screens/Crates.tsx` |
+| Crate page, opening strip, reveal, inventory UI | `packages/app/src/screens/Crates.tsx` |
 | Server rolls and storage (D1 `items`, `equipped_items`) | `packages/server/src/locker.ts` |
-| Shop cosmetics: pawn hats, God King looks (bought in the shop, worn from the locker) | `packages/core/src/shop.ts`, `packages/app/src/components/Cosmetics.tsx` |
+| Shop cosmetics: pawn hats, God King looks (bought in the shop, worn from the inventory) | `packages/core/src/shop.ts`, `packages/app/src/components/Cosmetics.tsx` |
 | Tests | `packages/core/test/crates.test.ts`, `packages/server/test/accounts.test.ts` |
 | The record of every call made | `docs/history/shop-and-crates.md` ("Crates: Winter Crate · Series 1"); new calls in `docs/decisions/` (one file each) |
 

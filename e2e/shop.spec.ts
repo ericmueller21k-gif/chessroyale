@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { PAYMENTS, CLAUS_CRATE, CRATES, CRATE_BONUS, CRATE_OPEN, MYTHIC_CRATE, PURITY_BANDS, SHOP, bossCrateOf, crateDef, discountLabel, itemDef, keyPrice, crateAndKey, offerLine, offerOdds, offerPrice, presentItems, shopBossCrates } from "@chessroyale/core";
 import { asAdmin, asServerAdmin, asSignedIn, backdateSoloBattle, bossAloneFromHome, expectOpeningStart, giveCrates, giveItems, localSql, setCoins, tapInTown, test, townTapPoint, watchOpening, wearItem, townReady, expectSameBoxes, readsProfile } from "./helpers.ts";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 
 /**
  * Inside a shop (Nov 2, round 1; docs/areas/town-square.md, "Inside a shop"), on a phone and a computer: walk up to Babur's
@@ -2069,12 +2070,12 @@ test("Bramble's Honey Tree (Dec 28): in at its door, his bee sells Bramble's Bos
 test("the shop has no \"Shop\" title on any tab; the locker has one pawn in a box twice its old height, a W and B picker bottom right: B is black and saved (it survives a reload), W is white again (Eric, Nov 7)", async ({ page }) => {
   await asSignedIn(page, "pawn");
   await page.goto("/shop");
-  for (const tab of ["Shop", "Crates", "Locker"]) {
+  for (const tab of ["Shop", "Crates", "Inventory"]) {
     await page.getByRole("tab", { name: tab, exact: true }).click();
     await expect(page.locator(".shop-head h1")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Shop", exact: true })).toHaveCount(0);
   }
-  await page.getByRole("tab", { name: "Locker", exact: true }).click();
+  await page.getByRole("tab", { name: "Inventory", exact: true }).click();
   await expect(page.locator(".locker-tabs [role=tab]")).toHaveText(["All", "Head", "Face", "Skin", "Weapon", "Ride", "Boards", "Champions"]);
   await expect(page.getByRole("tab", { name: "God King", exact: true })).toHaveCount(0);
   // Eight tabs since Champions (Dec 21), in even rows that never leave one stretched alone (the layout sweep, Dec 2: at 360 px "Ride" wrapped
@@ -2152,7 +2153,7 @@ test("the shop has no \"Shop\" title on any tab; the locker has one pawn in a bo
   await expect.poll(async () => ((await (await page.request.get("/api/me")).json()) as { user: { pawn: string } }).user.pawn).toBe("black");
   await page.reload();
   await page.goto("/shop");
-  await page.getByRole("tab", { name: "Locker", exact: true }).click();
+  await page.getByRole("tab", { name: "Inventory", exact: true }).click();
   await expect(page.locator(".locker-preview svg.default-black")).toHaveCount(1);
   await expect(B).toHaveAttribute("aria-pressed", "true");
   // W: white again, saved.
@@ -2544,7 +2545,7 @@ test("the shop page's width (Eric, Nov 8): on a computer all three tabs sit 120 
     // The Shop tab's page (Nov 9): the special offer's banner and its cards (paused Nov 8 while nothing was for sale).
     { tab: "Shop", shot: "shop", chips: null, box: ".shop-offer", card: ".shop-card", grid: ".shop-cards" },
     { tab: "Crates", shot: "crates", chips: null, box: null, card: ".crates .crate-row", grid: ".crates" },
-    { tab: "Locker", shot: "locker-W", chips: ".locker-tabs", box: ".locker-preview", card: ".locker-item", grid: ".locker-grid" },
+    { tab: "Inventory", shot: "locker-W", chips: ".locker-tabs", box: ".locker-preview", card: ".locker-item", grid: ".locker-grid" },
   ] as const;
   const rect = (sel: string) =>
     page.locator(sel).first().evaluate((el) => {
@@ -2615,7 +2616,7 @@ test("rare frames: gold Legendary, diamond Mythic, commons plain; the magnifier 
     { def: "riding-chirp", color: "red" },
   ]);
   await page.reload();
-  await page.getByRole("tab", { name: "Locker", exact: true }).click();
+  await page.getByRole("tab", { name: "Inventory", exact: true }).click();
   const tile = (name: string) => page.locator(".locker-cell").filter({ has: page.getByRole("button", { name: new RegExp(`^${name}, `) }) });
   await expect(tile("Beanie").locator(".locker-item")).not.toHaveClass(/frame-/);
   await expect(tile("Candy Cane").locator(".locker-item")).toHaveClass(/frame-gold/);
@@ -2659,7 +2660,7 @@ test("rare frames: gold Legendary, diamond Mythic, commons plain; the magnifier 
 /**
  * "Not tradeable" in the locker (Dec 18): a copy that never trades (here a Claus Crate's) says so in a ribbon on its bottom edge, keeps
  * its color and purity, stacks only with copies like it, and its tile is the size of every other tile. On an etched copy that never
- * trades, the scoresheet corner mark sits clear of the ribbon (the review of the locker's ribbon, S1). (Scoresheets are open only to
+ * trades, the etching mark sits clear of the ribbon (the review of the locker's ribbon, S1). (Scoresheets are open only to
  * admins until launch, so the locker's answer gets the etching here: this is the tile's layout, not the forge.)
  */
 test("locker: a copy that never trades says Not tradeable, stacks apart, and its tile keeps the same size", async ({ page }) => {
@@ -2682,7 +2683,7 @@ test("locker: a copy that never trades says Not tradeable, stacks apart, and its
     await route.fulfill({ response: res, json: "items" in body ? withEtching(body) : { ...body, locker: withEtching(body.locker) } });
   });
   await page.reload();
-  await page.getByRole("tab", { name: "Locker", exact: true }).click();
+  await page.getByRole("tab", { name: "Inventory", exact: true }).click();
   const tiles = page.locator(".locker-item");
   await expect(tiles).toHaveCount(3);
   const never = page.getByRole("button", { name: /^Beanie, Red, purity [\d.]+%, not tradeable\./ });
@@ -2699,6 +2700,95 @@ test("locker: a copy that never trades says Not tradeable, stacks apart, and its
   expect(ribbon && mark, "the ribbon and the mark both show").toBeTruthy();
   const meet = mark!.y + mark!.height + 1.5 > ribbon!.y && mark!.x - 1.5 < ribbon!.x + ribbon!.width && mark!.x + mark!.width + 1.5 > ribbon!.x;
   expect(meet, `the corner mark (and its 1.5 px ring) clear of the ribbon: mark ${JSON.stringify(mark)}, ribbon ${JSON.stringify(ribbon)}`).toBe(false);
+});
+
+/**
+ * An etched copy's mark covers no word or number of its tile (Dec 30: "90.6%" read "0.6%" on the Tommy Gun at 1920 wide), at every key
+ * size, in English and in the language with the longest words here; nor the magnifier, Worn, "Hidden by your outfit" or the ribbon.
+ */
+test("the inventory's etching mark is clear of every word and number on its tile, at every key size (Dec 30) @phone-only", async ({ page, browser }) => {
+  test.setTimeout(4 * 60_000);
+  await asSignedIn(page, "mark-clear");
+  await page.goto("/shop");
+  const given = [
+    { def: "tommy-gun", color: "red", blemish: 9.4 },
+    { def: "beanie", color: "midnight", blemish: 0.12 },
+    { def: "candy-cane", color: "red", blemish: 15 },
+    { def: "ski-goggles", color: "emerald", blemish: 88.88 },
+    { def: "fire-ice-crown", color: "pearl", blemish: 9.41 },
+  ].filter((i) => itemDef(i.def));
+  const ids = await giveItems(page, given);
+  await localSql(page, "UPDATE items SET crate = ? WHERE id = ?", CLAUS_CRATE.id, ids[2]!);
+  const state = await page.context().storageState();
+  const etchings = Object.fromEntries(ids.map((id, i) => [id, [{ id: `e2e-mark-${i}`, etching: "pieces", tier: "gold", slot: 0, count: 41, moves: 0, checks: 0, madeAt: Date.now() }]]));
+  const etched = (l: { scoresheets?: unknown } | undefined) => l && { ...l, scoresheets: { forges: [], blocks: {}, etchings } };
+  const at = async (size: (typeof KEY_SIZES)[number]) => {
+    const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile, storageState: state, serviceWorkers: "block" });
+    const p = await ctx.newPage();
+    await p.route(/\/api\/(me|locker)(\?|$)/, async (route) => {
+      if (!readsProfile(route.request())) return route.continue();
+      const res = await route.fetch();
+      const body = await res.json().catch(() => null);
+      if (!body) return route.fulfill({ response: res });
+      await route.fulfill({ response: res, json: "items" in body ? etched(body) : { ...body, locker: etched(body.locker) } });
+    });
+    for (const lang of ["en", "de"]) {
+      await p.goto(`/shop?lang=${lang}`);
+      await p.locator(".area-tabs button").nth(3).click();
+      await expect(p.getByTestId("etch-mark")).toHaveCount(given.length);
+      await p.evaluate(() => document.fonts.ready);
+      const bad = await p.evaluate(() => {
+        const out: string[] = [];
+        for (const mark of document.querySelectorAll('[data-testid="etch-mark"]')) {
+          const m = mark.getBoundingClientRect();
+          const tile = mark.closest(".locker-item")!;
+          // (As it is, worn, and worn or not under an outfit: the tile's own classes and labels.)
+          const label = (cls: string, text: string) => Object.assign(document.createElement("span"), { className: cls, textContent: text });
+          for (const kind of ["plain", "worn", "covered"]) {
+            const added = kind === "plain" ? [] : [label("locker-worn", "Getragen"), ...(kind === "covered" ? [label("locker-covered", "Vom Outfit verdeckt")] : [])];
+            tile.append(...added);
+            tile.classList.toggle("covered", kind === "covered");
+            const r = mark.getBoundingClientRect();
+            const words = [...tile.querySelectorAll("strong, .small, .not-tradeable, .locker-worn, .locker-covered")].flatMap((e) => {
+              const range = document.createRange();
+              range.selectNodeContents(e);
+              return [...range.getClientRects()].map((q) => ({ q, text: e.textContent ?? "" }));
+            });
+            words.push({ q: tile.parentElement!.querySelector(".locker-peek")!.getBoundingClientRect(), text: "the magnifier" });
+            for (const { q, text } of words) if (q.right > r.left - 1.5 && q.left < r.right + 1.5 && q.bottom > r.top - 1.5 && q.top < r.bottom + 1.5) out.push(`${tile.querySelector("strong")!.textContent}, ${kind}: the mark covers "${text}"`);
+            added.forEach((e) => e.remove());
+            tile.classList.remove("covered");
+          }
+          if (m.width < 15) out.push("the mark isn't drawn");
+        }
+        return out;
+      });
+      expect(bad, `${size.name}, ${lang}`).toEqual([]);
+    }
+    await ctx.close();
+  };
+  for (let i = 0; i < KEY_SIZES.length; i += 2) await Promise.all(KEY_SIZES.slice(i, i + 2).map(at));
+  // A trade's smaller cards, the mark put on every one of the trade scene's (its made-up trade has no etchings).
+  for (const size of KEY_SIZES) {
+    const p = await browser.newPage({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile });
+    await p.goto("/?scene=trade");
+    await expect(p.locator(".trade-cell .item-art svg").first()).toBeVisible();
+    await p.evaluate(() => document.fonts.ready);
+    const bad = await p.evaluate(() =>
+      [...document.querySelectorAll(".trade-cell .locker-item")].flatMap((tile) => {
+        const mark = Object.assign(document.createElement("span"), { className: "ss-corner" });
+        tile.append(mark);
+        const r = mark.getBoundingClientRect();
+        return [...tile.querySelectorAll("strong, [data-rows] > .small, .trade-held-line")].flatMap((e) => {
+          const range = document.createRange();
+          range.selectNodeContents(e);
+          return [...range.getClientRects()].some((q) => q.right > r.left && q.left < r.right && q.bottom > r.top + 1 && q.top < r.bottom - 1) ? [`${tile.getAttribute("aria-label")}: the mark covers "${e.textContent}"`] : [];
+        });
+      }),
+    );
+    expect(bad, `a trade, ${size.name}`).toEqual([]);
+    await p.close();
+  }
 });
 
 // (No service worker: page.route sees every save. The saves go with `keepalive`, and in a page the worker has taken, Chromium shows a
@@ -2721,7 +2811,7 @@ test.describe(() => {
       { def: "candy-cane", color: "red" },
     ]);
     await page.reload();
-    await page.getByRole("tab", { name: "Locker", exact: true }).click();
+    await page.getByRole("tab", { name: "Inventory", exact: true }).click();
     const tile = (name: string) => page.locator(".locker-cell").filter({ has: page.getByRole("button", { name: new RegExp(`^${name}, `) }) });
     const worn = page.locator(".locker-avatar svg.avatar-items > g > g");
     const line = page.locator(".locker-saving");
@@ -2763,7 +2853,7 @@ test.describe(() => {
     await expect(worn).toHaveCount(1);
     await page.unroute("**/api/locker/equip");
     await page.reload();
-    await page.getByRole("tab", { name: "Locker", exact: true }).click();
+    await page.getByRole("tab", { name: "Inventory", exact: true }).click();
     await expect(tile("Beanie").locator(".locker-worn")).toHaveText("Worn");
     await expect(tile("Candy Cane").locator(".locker-worn")).toHaveCount(0);
     // A failed save: the old look back, and the line says so.
@@ -2870,7 +2960,7 @@ test("a crate page (Dec 2): closed on arrival and fits a 390 × 844 phone; a tie
     await expect(page.locator(".tier-items")).toHaveCount(2);
     if (leave === "back") await page.getByRole("button", { name: "‹ Crates" }).click();
     else {
-      await page.getByRole("tab", { name: "Locker", exact: true }).click();
+      await page.getByRole("tab", { name: "Inventory", exact: true }).click();
       await page.getByRole("tab", { name: "Crates", exact: true }).click();
     }
     await row.click();

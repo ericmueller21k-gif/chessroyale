@@ -19,7 +19,7 @@ const choice = (page: Page) => page.getByRole("radiogroup", { name: "Boards" });
 /** The locker's Boards tab (Dec 19: the board list's place since it left Settings). */
 async function boardsTab(page: Page) {
   await page.goto("/shop?debug");
-  await page.getByRole("tab", { name: "Locker" }).click();
+  await page.getByRole("tab", { name: "Inventory" }).click();
   await page.getByRole("tab", { name: "Boards", exact: true }).click();
   await expect(choice(page)).toBeVisible();
 }
@@ -168,7 +168,7 @@ test("the locker's free boards show while the account is still loading, and pick
     await route.continue();
   });
   await page.goto("/shop?debug");
-  await page.getByRole("tab", { name: "Locker" }).click();
+  await page.getByRole("tab", { name: "Inventory" }).click();
   await page.getByRole("tab", { name: "Boards", exact: true }).click();
   await expect(choice(page).getByRole("radio").locator("strong")).toHaveText(["Random", "Classic", "Green", "Classic Gold"]);
   await choice(page).getByRole("radio", { name: "Green", exact: true }).click();
@@ -390,7 +390,7 @@ test("a free board picked while your account still loads (Dec 21: the locker ope
   const held = new Promise<void>((r) => (release = r));
   await page.route(/\/api\/me\b/, async (route) => (await held, route.continue()));
   await page.goto("/shop?debug");
-  await page.getByRole("tab", { name: "Locker" }).click();
+  await page.getByRole("tab", { name: "Inventory" }).click();
   await page.getByRole("tab", { name: "Boards", exact: true }).click();
   await choice(page).getByRole("radio", { name: "Classic", exact: true }).click();
   release();

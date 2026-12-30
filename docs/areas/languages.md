@@ -48,7 +48,7 @@ and Russian (`ru`) too (Eric, Dec 18), each with its word list in `packages/app/
   `App.tsx`'s home notes), the chats, Daily Quests, the Weekly Cup, Settings, the Handbook's frame, the tutorials' list, the match's
   screens (Dec 23: 50 v 50, Squads, 1 v 1, Auto Chess, the votes, the end pages), the shop, the boss battles, the Battle Tower, Chess Town, the dungeon, the Colosseum, the claw machine, and (Dec 24) the words still in the code, the boss dock's most of all.
   Each screen moved joins the `measureScreens` list of one of the guard's five specs, a test a screen. Still English: the
-  profile's "Wearing" tiles (their words load with the locker; left for now, Dec 23). A text core keeps too (the server or a test reads
+  profile's "Wearing" tiles (their words load with the inventory; left for now, Dec 23). A text core keeps too (the server or a test reads
   it) says the same in both (`i18n.test.ts`).
 - **A text with an element in it:** `rich("x.sentCode", { code: <b>…</b> })` (`i18n/rich.ts`) puts it where the translation has `{code}`.
 - **What the server sends** (why it refused, mostly) comes in English and is shown by it: `fromServer(line)` (`i18n/server-line.ts`), where
@@ -62,7 +62,7 @@ and Russian (`ru`) too (Eric, Dec 18), each with its word list in `packages/app/
 - **A text kept in English in the code** (`told("boss", text)`) is shown by the key whose English it is; a test holds the two together
   (`boss-told.test.ts`, `town-told.test.ts`). A line of the boss dock's goes through `dockSay` or `dockTold` (`dock-lines.ts`), which keep
   its short form with it. Tests read the boss battles' words without loading them (`packages/app/test/words.setup.ts`).
-- **The shop** (shop, champions, crates, locker, coins, trades, scoresheets) is moved. What its screens share is in `i18n/shop-parts.tsx`:
+- **The shop** (shop, champions, crates, inventory, coins, trades, scoresheets) is moved. What its screens share is in `i18n/shop-parts.tsx`:
   `usd`, `percent`, `listed`, the words for rarities, slots and colors. Core keeps its own English for the server and the Handbook, and
   `packages/app/test/shop-words.test.ts` holds the two equal, word for word. Names (items, crates, boards, champions, bosses) stay in
   English. Its guard entries are in `e2e/languages-shop.spec.ts` and `languages-coins.spec.ts`, a test a screen.

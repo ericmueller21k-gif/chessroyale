@@ -135,7 +135,7 @@
   "crates.chestLocked": "Finish all five tutorials to open your Welcome Chest.",
   "crates.oneOf": "One of {n} items",
   "crates.nth": "{at} of {n}",
-  "crates.toLocker": "▶ Go to your locker",
+  "crates.toLocker": "▶ Go to your inventory",
   "crates.next": "▶ Next",
   "crates.backGo": "‹ Back",
   "crates.boostBlurb": "{times}x coins for {minutes} minutes of play.",

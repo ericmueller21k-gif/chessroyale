@@ -47,7 +47,7 @@ const PLACE: Record<string, (page: Page, round: number, place: string) => Promis
   },
   async shop(page) {
     await open(page, "Shop & crates");
-    for (const tab of ["Crates", "Champions", "Locker", "Shop"]) {
+    for (const tab of ["Crates", "Champions", "Inventory", "Shop"]) {
       await page.getByRole("tab", { name: tab, exact: true }).click();
       await page.waitForTimeout(700);
     }
@@ -55,7 +55,7 @@ const PLACE: Record<string, (page: Page, round: number, place: string) => Promis
   },
   async locker(page) {
     await open(page, "Shop & crates");
-    await page.getByRole("tab", { name: "Locker", exact: true }).click();
+    await page.getByRole("tab", { name: "Inventory", exact: true }).click();
     await page.waitForTimeout(1200);
     await back(page);
   },

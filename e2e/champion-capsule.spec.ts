@@ -104,7 +104,7 @@ test("the Welcome Champion Capsule: locked with your level, then opened once to 
   // Gone for good, and he's in the locker, marked.
   await toTab(page);
   await expect(card).toHaveCount(0);
-  await page.getByRole("tab", { name: "Locker", exact: true }).click();
+  await page.getByRole("tab", { name: "Inventory", exact: true }).click();
   await page.locator(".locker-tabs").getByRole("tab", { name: "Champions", exact: true }).click();
   await expect(page.getByRole("radiogroup", { name: "Champions" }).getByRole("radio", { name: /Ninja/ })).toContainText("Not tradeable");
 });

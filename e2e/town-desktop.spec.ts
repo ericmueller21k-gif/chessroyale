@@ -413,7 +413,7 @@ test("phones and tablets: the town's boxes are main's at 390 × 844, 430 × 932,
 // The shop over the town on a computer (Eric, Dec 13: "it's supposed to keep the left and right, like the town chat and the left thing"):
 // its background fills the shop's own column, so the side menu and the right column keep their own color on all three tabs. (A
 // background is `pointer-events: none`, so a tap test can't see it: the colors of two blank points are compared, before and after.)
-test("the shop over the town (Dec 13): the side menu and the chat keep their color on the Shop, Crates and Locker tabs; the shop's background stays in its column", async ({ page }) => {
+test("the shop over the town (Dec 13): the side menu and the chat keep their color on the Shop, Crates and Inventory tabs; the shop's background stays in its column", async ({ page }) => {
   onlyComputer();
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
@@ -421,7 +421,7 @@ test("the shop over the town (Dec 13): the side menu and the chat keep their col
   await page.goto(`/town?sky=day&townroom=shopbg${Date.now().toString(36)}`);
   await ready(page);
   // (Blank points: the side menu between Profile and Settings, the right column above "Chat is off".)
-  const POINTS: [number, number][] = [[116, 650], [1140, 300]];
+  const POINTS: [number, number][] = [[116, 702], [1140, 300]];
   const colors = (): Promise<number[][]> =>
     page.screenshot().then((png) =>
       page.evaluate(
@@ -445,7 +445,7 @@ test("the shop over the town (Dec 13): the side menu and the chat keep their col
   await menu.getByRole("button", { name: "Shop & crates", exact: true }).click();
   const layer = page.getByTestId("town-layer");
   await expect(layer).toHaveAttribute("aria-label", "Shop & crates");
-  for (const tab of ["Shop", "Crates", "Locker"]) {
+  for (const tab of ["Shop", "Crates", "Inventory"]) {
     await layer.getByRole("tab", { name: tab, exact: true }).click();
     await expect(layer.getByRole("tab", { name: tab, exact: true })).toHaveAttribute("aria-selected", "true");
     await page.waitForTimeout(400);

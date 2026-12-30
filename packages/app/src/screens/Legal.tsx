@@ -135,7 +135,7 @@ export function Privacy() {
         }
       />
       <Item
-        title="Your locker and rewards"
+        title="Your inventory and rewards"
         what={<p>Your items,{CHAMPIONS_GIVEN ? " champions," : ""} coins, crates, keys, boss tokens, XP, quests and quick-chat picks, and a record of each change to them. The bosses you've unlocked for Boss Battle, and when.{TUTORIAL.live && " The tutorials you've started and finished, and when."}</p>}
         why="so what you own and earn is yours on every device, each reward counts once, and every coin and item can be accounted for."
         kept="until you use them or delete your account, but a boss token's record for 30 days, a daily quest until the day after it's finished and the weekly one until the week ends. After you delete your account, the record of changes stays without it."
@@ -221,7 +221,7 @@ export function Privacy() {
             keep trading: when, for which trade, and how many items you had received that week.
           </p>
         }
-        why="to move the items between your lockers, to check that it's you trading, and to look into a trade made from an account someone else got into."
+        why="to move the items between your inventories, to check that it's you trading, and to look into a trade made from an account someone else got into."
         kept={`an open trade until it's finished, canceled, or left unchanged for ${TRADES.openHours / 24} days; a finished trade's record and each confirmation for ${TRADES.keepDays} days.`}
       />
       <Item
@@ -267,7 +267,7 @@ export function Privacy() {
           </p>
         }
         why="to give you your starting coins, to know who's testing the game, and to let you try parts of it that aren't open to everyone yet."
-        kept="until we remove you from the testers or you delete your account. If you were given the coins, we keep a hash of your email address for as long as we run the game, so they're only given once. The record of the coins is kept as Your locker and rewards says above."
+        kept="until we remove you from the testers or you delete your account. If you were given the coins, we keep a hash of your email address for as long as we run the game, so they're only given once. The record of the coins is kept as Your inventory and rewards says above."
       />
       <Item
         title="Bug reports and feedback"
@@ -522,7 +522,7 @@ export function Terms() {
           <>
             <li>They have no cash value. We never buy them back, sell them for money or pay anything out for them.</li>
             <li>
-              You can trade items from your locker with your friends, or give them as gifts, as <a href="#hb-trades">Trades</a> says.
+              You can trade items from your inventory with your friends, or give them as gifts, as <a href="#hb-trades">Trades</a> says.
               Trades are final, and we can't undo one.
             </li>
             <li>

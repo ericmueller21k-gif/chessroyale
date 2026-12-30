@@ -245,7 +245,7 @@ test("a crate board on your boards traded away and back (Dec 21): off its giver'
     new MutationObserver(() => seen.push(document.documentElement.getAttribute("data-board-colors"))).observe(document.documentElement, { attributeFilter: ["data-board-colors"] });
   });
   await ann.page.goto("/shop?nolanding");
-  await ann.page.getByRole("tab", { name: "Locker" }).click();
+  await ann.page.getByRole("tab", { name: "Inventory" }).click();
   await ann.page.getByRole("tab", { name: "Boards", exact: true }).click();
   const boards = ann.page.getByRole("radiogroup", { name: "Boards" });
   await expect(boards.getByRole("radio", { name: "Santa's Board" })).toHaveAttribute("aria-checked", "false");
