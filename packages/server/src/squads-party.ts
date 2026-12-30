@@ -158,8 +158,10 @@ export interface PartyRecord {
   revokes?: string[];
   /** When the party's last game ended (gameOver, battleOver): an away leader's hold on the lead starts then (leadHeldUntil). */
   overAt?: number;
-  /** When a Squads or Boss Battle party next asks its game whether it's over (takeGameCheck). */
+  /** When a party whose leader is away next asks its game whether it's over (takeGameCheck; the tower's has its own). */
   gameCheckAt?: number;
+  /** A 50 v 50 party's lobby was still filling when last asked (good until gameCheckAt): no game holds the lead yet. */
+  filling?: true;
 }
 
 /** A 50 v 50 party: whether `userId` would come in by an invite (not a member yet, nor its maker coming in first). */
@@ -276,20 +278,21 @@ export class PartyCore {
 
   /**
    * The leader away (dropped, not left): until when they keep the lead; null when they don't (or aren't away). PARTY_LEAD.leadHoldMs from
-   * when they dropped (the fix round of #747, M2) or from the end of the party's game, for as long as it's on (Infinity): everyone's
-   * socket closes as a game opens, so before Dec 30 whoever came back first led, and a tower party then played their climb.
+   * when they dropped (the fix round of #747, M2) or afterGameMs from the end of the party's game, whichever is later; for as long as it's
+   * on, Infinity: everyone's socket closes as a game opens, so before Dec 30 whoever came back first led, and a tower party then played
+   * their climb.
    */
   private leadHeldUntil(): number | null {
     const lead = this.r.members.find((m) => m.id === this.r.leaderId);
     if (!lead || lead.connected || lead.goneAt === undefined) return null;
     if (this.gameOn) return Infinity;
-    const until = Math.max(lead.goneAt, this.r.kind === "crowd" ? 0 : (this.r.overAt ?? 0)) + PARTY_LEAD.leadHoldMs;
+    const until = Math.max(lead.goneAt + PARTY_LEAD.leadHoldMs, (this.r.overAt ?? -Infinity) + PARTY_LEAD.afterGameMs);
     return until > this.io.now() ? until : null;
   }
 
-  /** The party's game is on: placed (or its room being made) and not known to be over. (A 50 v 50 party's hold doesn't look at it.) */
+  /** The party's game is on: placed (or its room being made) and not known to be over, nor (50 v 50) its lobby still filling. */
   private get gameOn(): boolean {
-    if (this.r.kind === "crowd") return false;
+    if (this.r.filling && this.io.now() < (this.r.gameCheckAt ?? 0)) return false;
     if (this.seated) return !!this.r.starting || !!this.r.passes;
     return this.r.state === "placed" && !!this.r.placed && (this.r.overAt ?? 0) < this.r.placed.at;
   }
@@ -301,7 +304,7 @@ export class PartyCore {
   }
 
   /**
-   * When to ask the game whether it's over (Squads and Boss Battle; a tower party has its own check, takeFloorCheck): only while someone
+   * When to ask the game whether it's over (a tower party has its own check, takeFloorCheck): only while someone
    * is back and the leader isn't, so the lead waits on the answer. At once the first time.
    */
   private get gameCheckDue(): number | null {
@@ -315,7 +318,13 @@ export class PartyCore {
     const p = this.r.placed;
     if (due === null || due > this.io.now() || !p) return null;
     this.r.gameCheckAt = this.io.now() + PARTY_LEAD.gameCheckMs;
+    delete this.r.filling;
     return { lobby: p.lobby, pass: p.pass, start: this.r.placedStart ?? 0, at: p.at };
+  }
+
+  /** A 50 v 50 party's lobby, placed at `at`, still fills (its answer to takeGameCheck): the leader's drop counts as in the party. */
+  gameFilling(at: number) {
+    if (this.r.placed?.at === at && (this.r.overAt ?? 0) < at) this.r.filling = true;
   }
 
   /** The game placed at `at` is over (its room's answer to takeGameCheck). */
@@ -324,6 +333,7 @@ export class PartyCore {
     if (this.seated) return this.battleOver(this.r.placedStart ?? 0);
     this.r.overAt = this.io.now();
     delete this.r.gameCheckAt;
+    delete this.r.filling;
   }
 
   /**

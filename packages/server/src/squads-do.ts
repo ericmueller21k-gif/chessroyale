@@ -1092,20 +1092,24 @@ export class SquadsParty extends DurableObject<Env> {
     await this.persist(core);
   }
 
-  /** A Squads or Boss Battle party whose leader isn't back from its game: whether the game is over, asked of its room (takeGameCheck). */
+  /** A party whose leader isn't back from its game: whether the game is over, asked of its room (takeGameCheck). */
   private async checkGame() {
     if (!this.record) return;
     const core = this.core();
     const ask = core.takeGameCheck();
     if (!ask) return;
     await this.persist(core);
-    const done = await (this.record.kind === "boss"
+    const crowd = this.record.kind === "crowd";
+    const done = await (crowd
+      ? this.env.LOBBIES.get(this.env.LOBBIES.idFromName(ask.lobby)).status().then((s) => (s?.phase === "waiting" ? "filling" : !s || s.phase === "over"))
+      : this.record.kind === "boss"
       ? this.env.LOBBIES.get(this.env.LOBBIES.idFromName(ask.lobby)).partyBattleDone(this.record.code, ask.start)
       : this.env.SQUADS.get(this.env.SQUADS.idFromName(ask.lobby)).partyDone(ask.pass)
     ).catch(() => false);
     if (!done || !this.record) return;
     const after = this.core();
-    after.gameOver(ask.at);
+    if (done === "filling") after.gameFilling(ask.at);
+    else after.gameOver(ask.at);
     await this.persist(after);
   }
 

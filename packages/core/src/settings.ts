@@ -877,11 +877,11 @@ export const CROWD_PARTY: { ranked: boolean; awayStopMs: number } = {
 
 /**
  * Who leads a party of any kind (Dec 30, docs/decisions/2026-12-30-party-lead.md):
- * - `leadHoldMs`: how long an away leader (a reload, the app in the background) keeps the lead before it passes to someone who's here. It
- *   starts when they dropped or, in a Squads, Boss Battle or Battle Tower party, when the party's game ended, whichever is later.
- * - `gameCheckMs`: how often a Squads or Boss Battle party with someone back and its leader still away asks the game whether it's over.
+ * - `leadHoldMs`: how long a leader who dropped (a reload, the app in the background) keeps the lead before it passes to someone who's here.
+ * - `afterGameMs`: how long they keep it after the party's game ends (reading the end page is normal play). The later of the two counts.
+ * - `gameCheckMs`: how often a party with someone back and its leader still away asks the game whether it's over (the tower's has its own).
  */
-export const PARTY_LEAD = { leadHoldMs: 20_000, gameCheckMs: 10_000 } as const;
+export const PARTY_LEAD = { leadHoldMs: 20_000, afterGameMs: 60_000, gameCheckMs: 10_000 } as const;
 
 /** 32-bit FNV-1a of a string (a bot's name: its fixed rating). */
 function nameHash(name: string): number {

@@ -170,7 +170,7 @@ describe("parties", () => {
     expect(P.view(ids[2]!)!.party.leaderId).toBe(ids[2]);
   });
 
-  it("the leader keeps the lead while the game is on and 20 s after it, whoever is back first; back in time, still the leader (Dec 30)", () => {
+  it("the leader keeps the lead while the game is on and 60 s after it, whoever is back first; back in time, still the leader (Dec 30)", () => {
     const P = party();
     const seat = (name: string, token?: string) => {
       const r = P.core.connect(token, { name, v: SQUADS_PROTOCOL });
@@ -195,27 +195,27 @@ describe("parties", () => {
     const ask = P.core.takeGameCheck()!;
     expect(ask).toMatchObject({ lobby: "LOBBY", pass: P.core.record.placed!.pass });
     expect(P.core.nextAlarm).toBe(P.now + PARTY_LEAD.gameCheckMs);
-    P.tick(PARTY_LEAD.leadHoldMs * 3);
+    P.tick(PARTY_LEAD.afterGameMs * 3);
     P.core.tick();
     expect(P.core.view().leaderId, "still on").toBe(ann);
-    // Over: 20 s for Ann to come back, which she does.
+    // Over: 60 s for Ann to come back, which she does.
     P.core.gameOver(ask.at);
     expect(P.core.takeGameCheck()).toBeNull();
-    P.tick(PARTY_LEAD.leadHoldMs - 1);
+    P.tick(PARTY_LEAD.afterGameMs - 1);
     P.core.tick();
     expect(P.core.view().leaderId).toBe(ann);
     seat("Ann", token(ann));
-    P.tick(PARTY_LEAD.leadHoldMs);
+    P.tick(PARTY_LEAD.afterGameMs);
     expect(P.core.view().leaderId).toBe(ann);
     // The next game: an answer about the one before changes nothing; this one over and Ann gone for good, Bo leads.
     play();
     seat("Bo", token(bo));
     P.core.gameOver(ask.at);
-    P.tick(PARTY_LEAD.leadHoldMs);
+    P.tick(PARTY_LEAD.afterGameMs);
     expect(P.core.view().leaderId).toBe(ann);
     P.core.gameOver(P.core.takeGameCheck()!.at);
-    expect(P.core.nextAlarm).toBe(P.now + PARTY_LEAD.leadHoldMs);
-    P.tick(PARTY_LEAD.leadHoldMs);
+    expect(P.core.nextAlarm).toBe(P.now + PARTY_LEAD.afterGameMs);
+    P.tick(PARTY_LEAD.afterGameMs);
     P.core.tick();
     expect(P.core.view().leaderId).toBe(bo);
   });

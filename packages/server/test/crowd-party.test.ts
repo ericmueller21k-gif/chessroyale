@@ -145,6 +145,45 @@ describe("50 v 50's party: friends only, by invite", () => {
     expect(P.inbox.get(bo)?.at(-1)).toMatchObject({ t: "party", party: { leaderId: bo } });
   });
 
+  it("the leader keeps the lead while the match is on and 60 s after it; a lobby still filling holds it only as the party does (Dec 30)", () => {
+    const P = party();
+    const ann = member(P.join("u-ann"));
+    P.core.invited("u-ann", "u-bo", "Bo", P.now() + 600_000);
+    const bo = member(P.join("u-bo"));
+    P.core.message(ann, { t: "queue" });
+    P.core.answered(P.core.takeQueue()!.pass, { code: "LOBBY" });
+    expect(P.core.takeGameCheck(), "the leader's here: nothing asked").toBeNull();
+    // Ann drops while the lobby fills: asked at once, and 20 s after her drop Bo leads (he can cancel).
+    P.core.disconnect(ann);
+    let ask = P.core.takeGameCheck()!;
+    expect(ask).toMatchObject({ lobby: "LOBBY" });
+    P.core.gameFilling(ask.at);
+    expect(P.core.nextAlarm).toBe(P.now() + PARTY_LEAD.leadHoldMs);
+    P.tick(PARTY_LEAD.leadHoldMs);
+    P.core.gameFilling(P.core.takeGameCheck()!.at);
+    P.core.tick();
+    expect(P.view().leaderId).toBe(bo);
+    // Ann's back; the lobby fills, everyone's socket closes, and Ann is back first from the match: Bo leads while it's on.
+    P.join("u-ann");
+    P.core.disconnect(ann);
+    P.core.disconnect(bo);
+    P.tick(900_000);
+    P.join("u-ann");
+    expect(P.view().leaderId).toBe(bo);
+    ask = P.core.takeGameCheck()!;
+    P.tick(PARTY_LEAD.afterGameMs * 2);
+    P.core.tick();
+    expect(P.view().leaderId).toBe(bo);
+    // Over: 60 s for Bo's end page, then the lead passes on.
+    P.core.gameOver(ask.at);
+    P.tick(PARTY_LEAD.afterGameMs - 1);
+    P.core.tick();
+    expect(P.view().leaderId).toBe(bo);
+    P.tick(1);
+    P.core.tick();
+    expect(P.view().leaderId).toBe(ann);
+  });
+
   it("L5, N5: the leader's Cancel takes its ticket out of the matchmaker's line; a search with nobody here stops (and says so when they're back), and so does one everyone left", () => {
     const P = party();
     const ann = member(P.join("u-ann"));

@@ -301,7 +301,7 @@ describe("who leads after a floor (Dec 30: everyone's party socket closes as a f
     await W.party.alarm();
     expect(b.party()!.party.leaderId, "the floor still on").toBe(lead);
     await over();
-    vi.setSystemTime(Date.now() + PARTY_LEAD.leadHoldMs - 1000);
+    vi.setSystemTime(Date.now() + PARTY_LEAD.afterGameMs - 1000);
     await W.party.alarm();
     expect(b.party()!.party.leaderId).toBe(lead);
     expect(b.party()!.party.tower!.plan).not.toMatchObject({ kind: "host" });
@@ -314,13 +314,13 @@ describe("who leads after a floor (Dec 30: everyone's party socket closes as a f
     expect(b.party()!.party.tower!.plan).toMatchObject(plan);
   });
 
-  it("a leader really gone: PARTY_LEAD.leadHoldMs after the floor the lead passes on by the alarm, and the others can go on", async () => {
+  it("a leader really gone: PARTY_LEAD.afterGameMs after the floor the lead passes on by the alarm, and the others can go on", async () => {
     const { W, bo, lead, over } = await away();
     const cy = await signedIn(W.sql, "cy@example.com", Date.now());
     const b = await W.join(bo.id, "Bo");
     const c = await W.join(cy.id, "Cy");
     await over();
-    vi.setSystemTime(Date.now() + PARTY_LEAD.leadHoldMs);
+    vi.setSystemTime(Date.now() + PARTY_LEAD.afterGameMs);
     await W.party.alarm();
     const now = c.party()!.party;
     expect(now.leaderId).not.toBe(lead);
