@@ -20,6 +20,12 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+**Dec 30, 10:45Z (Eric asleep; "merge anything you want").** Main 9755c76c5: #1928 (Back on every screen, 715d121e) and #1929 (admin switch on the server) merged and live, looked at. Main's run on bbc5a292: 2,375 passed, 0/0.
+- #1933 champions at 3342f002f (review's word fixes, main merged in), full run going. #1934 seven small fixes (847d5bf59), targeted run going; its author checks BackPage's card behind the loading cover (small-fixes-dec30-2).
+- #1932 feel-1 (7f02ec4c): piece-sounds.spec.ts:73 needs check.mp3 in its list; side-same-size.spec.ts:16 read the figures before they were resized (retry). Author fixes both in one push after the run ends, with main merged in.
+- Party seats: both reviews say merge, c87a0780b; waits for #1927 on main, then a short last look at the merge.
+- Back sweep 2: Back never leaves a running game however it was opened; a finished one's page it leaves.
+
 - **Dec 30, 10:05Z.** **#1931 (50 v 50 rank words, XP when cut) merged** (f97b6e9b, live, looked at; its one retry was #1928's bug). **Main's run on 881ac2ff green** (2,372 passed, 0/0). **Both champions done and joined** on `claude/gallant-hamilton-laoi45` a586a198 = **PR #1933** (full run going; reviewer session_01JuCWRrgzyQy6GyRQ9q6zbk, brief `briefs/review-octopus-stargazer.md`); clips and looks for Eric in scratchpad `morning/`. **#1932 = 1v1-feel** 7f02ec4cd (full run going; then feel-2, then captured-pieces). Party seats' review fixes in at c87a0780b, same reviewer reading the difference. Smallest phone, boss fights: helper trying C (pieces under the board, room from the top row).
 
 - **Dec 30, 09:45Z.** **#1928 (Back): the retry was a real bug** (home reopened a window closed before its first effects ran; forced 6 of 6 on main's code), fixed at f8d50d105, new run. #1929 now 308596025 (main merged), full run; **#1931 = crowd-rank-words** 3c38313c, full run, sheets fine. **Party seats** is on `claude/party-squads` (e8f684c59): reviewed, MERGE AFTER FIXES, fixes going; its PR opens after #1927 merges into it (review details by message only). **Captured pieces**: reviewed at dfbdd65c2, seven fixes going (looking back shows the pieces of that position). **Board edges build brief**: `briefs/board-edges-build.md`; no guard position changes; at 360x640 the board would go from 310 to 289 px so the pieces fit: a picture with that and with the pieces in the arrows' row is being drawn for Eric to pick.
