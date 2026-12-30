@@ -614,15 +614,15 @@ export class NetDuel implements DuelSession {
     if (!p) return;
     const away = this.awayPly === p.ply ? this.awayN : 0;
     this.send({ t: "move", uci: p.uci, ply: p.ply, ...(away ? { away } : {}) });
-    // (A ping with it, unless one waits: a silent link is found within deadAfterMs of the move, while its clock runs.)
-    this.link.ping();
+    // (Its answer waited for: none within answerMs, while its clock runs, and the link is made again, which says it again.)
+    this.link.ask(() => this.pendingMove === p && this.due(p));
   }
 
   resign() {
     forgetDuel(this.code);
     this.asked = { t: "resign" };
     this.send(this.asked);
-    this.link.ping();
+    this.link.ask();
   }
 
   draw() {
@@ -637,7 +637,7 @@ export class NetDuel implements DuelSession {
     const v = this.view;
     if (this.asked?.t !== "resign") this.asked = v && { t, ply: v.moves.length, answer: v.drawOffer === other(this.you) };
     this.send({ t });
-    this.link.ping();
+    this.link.ask();
   }
 
   testEnd(win: boolean) {

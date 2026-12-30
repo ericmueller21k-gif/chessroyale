@@ -12,6 +12,8 @@ import type { NetDuel as NetDuelType } from "../src/duel.ts";
 
 const T0 = 1_800_000_000_000;
 const LAG = 40;
+/** One way, now: a slow line's in its own test. */
+let lag = LAG;
 const player = (uid: string, name: string): DuelPlayerView => ({ uid, name, look: null, rank: rankView(null) });
 
 type Wire = { held: (() => void)[]; side: Color; readyState: number; heard: boolean; onopen: (() => void) | null; onmessage: ((e: { data: string }) => void) | null; onclose: ((e: { code: number; reason: string }) => void) | null };
@@ -21,6 +23,7 @@ function world() {
   const down: Record<Color, boolean> = { w: false, b: false };
   let making: Color = "w";
   const wires: Wire[] = [];
+  const opened: Record<Color, number> = { w: 0, b: 0 };
   const record: DuelRecord = newDuelRecord("ABCDE", Date.now(), { w: player("uw", "Wendy"), b: player("ub", "Bo") });
   const hello = (c: Color) => wires.filter((x) => x.side === c && x.heard);
   /** Over the wire now; one that is only silent holds what was said (TCP does), for the end of the silence if the socket still lives then. */
@@ -30,7 +33,7 @@ function world() {
       now: () => Date.now(),
       send: (c, msg) => {
         const data = JSON.stringify({ ...msg, now: Date.now() });
-        for (const x of hello(c)) setTimeout(() => through(x, () => x.readyState === 1 && x.onmessage?.({ data })), LAG);
+        for (const x of hello(c)) setTimeout(() => through(x, () => x.readyState === 1 && x.onmessage?.({ data })), lag);
       },
       connected: (c) => hello(c).length > 0,
     });
@@ -60,11 +63,12 @@ function world() {
       onclose: Wire["onclose"] = null;
       constructor() {
         wires.push(this);
+        opened[this.side]++;
         setTimeout(() => {
           if (down[this.side]) return this.fail();
           this.readyState = 1;
           this.onopen?.();
-        }, LAG);
+        }, lag);
       }
       fail() {
         if (this.readyState === 3) return;
@@ -75,7 +79,7 @@ function world() {
       send(m: string) {
         const heard = () => {
           if (!wires.includes(this) || this.readyState !== 1) return;
-          if (m === DUEL_PING) return void setTimeout(() => through(this, () => this.readyState === 1 && this.onmessage?.({ data: DUEL_PONG })), LAG);
+          if (m === DUEL_PING) return void setTimeout(() => through(this, () => this.readyState === 1 && this.onmessage?.({ data: DUEL_PONG })), lag);
           const msg = JSON.parse(m);
           if (msg.t === "hello") {
             this.heard = true;
@@ -83,12 +87,12 @@ function world() {
           } else room().message(this.side, msg);
           after();
         };
-        setTimeout(() => through(this, heard), LAG);
+        setTimeout(() => through(this, heard), lag);
       }
       close() {
         // (Put down by the app: the room hears of it only if the wire still works.)
         this.readyState = 3;
-        if (!down[this.side]) setTimeout(() => forget(this), LAG);
+        if (!down[this.side]) setTimeout(() => forget(this), lag);
       }
     },
   );
@@ -99,6 +103,8 @@ function world() {
     room,
     apps,
     down,
+    /** How many sockets each side has opened. */
+    opened,
     /** Every socket this side opens from here on is theirs (the two apps share one page here). */
     as<T>(c: Color, f: () => T): T {
       making = c;
@@ -133,6 +139,7 @@ describe("a 1 v 1 whose connection drops", () => {
     vi.useFakeTimers({ now: T0 });
   });
   afterEach(() => {
+    lag = LAG;
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
@@ -148,7 +155,7 @@ describe("a 1 v 1 whose connection drops", () => {
       link.connect = () => w.as(c, connect);
       app.connect();
     }
-    await wait(LAG * 4 + VOTE_AT + 50);
+    await wait(lag * 4 + VOTE_AT + 50);
     expect(w.apps.w.snapshot().phase).toBe("vote");
     return w;
   }
@@ -235,4 +242,74 @@ describe("a 1 v 1 whose connection drops", () => {
         same(w);
       });
     }
+
+  /** Dec 30: a move was sent into a socket that had died without a word, and waited up to 15 s for its pings to say so, a quarter of a Bullet clock. */
+  it("a move into a silent socket: Reconnecting… after answerMs, and played as soon as there's a way through", async () => {
+    const w = await playing();
+    w.drop("w", "silent");
+    w.apps.w.move("g1f3");
+    await wait(DUEL_LINK.answerMs - 100);
+    expect(w.apps.w.snapshot().reconnecting).toBeUndefined();
+    await wait(200);
+    expect(w.apps.w.snapshot().reconnecting).toBe(true);
+    w.back("w");
+    await wait(DUEL_LINK.reconnectMaxMs + 500);
+    expect(w.record.game!.moves).toEqual(["e2e4", "e7e5", "g1f3"]);
+    same(w);
+  });
+
+  it("a move the server had, only its answer lost, is never played twice: not sent again after the reconnect, and one that comes late changes nothing", async () => {
+    const w = await playing();
+    w.apps.w.move("g1f3");
+    await wait(LAG + 10);
+    expect(w.record.game!.moves).toHaveLength(3);
+    w.drop("w", "silent");
+    await wait(DUEL_LINK.answerMs + 100);
+    expect(w.apps.w.snapshot().reconnecting).toBe(true);
+    w.back("w");
+    await wait(DUEL_LINK.reconnectMaxMs + 500);
+    same(w);
+    w.apps.b.move("b8c6");
+    await wait(200);
+    // (The old socket's copy, out of the network at last: with White to move again, and with Black to.)
+    const clocks = { ...w.record.game!.clocks };
+    w.room().message("w", { t: "move", uci: "g1f3", ply: 2 });
+    expect(w.record.game!.moves).toEqual(["e2e4", "e7e5", "g1f3", "b8c6"]);
+    expect(w.record.game!.clocks).toEqual(clocks);
+    await wait(200);
+    same(w);
+  });
+
+  /** Dec 30, the code report's 5: a move the server swallowed on a line that lived was never sent again. */
+  it("a move the server never acts on, on a line that lives: said again by a reconnect, and played once", async () => {
+    const w = await playing();
+    const lost = vi.spyOn(Object.getPrototypeOf(w.room()), "message").mockImplementationOnce(() => undefined);
+    w.apps.w.move("g1f3");
+    await wait(DUEL_LINK.answerMs - 100);
+    expect(lost).toHaveBeenCalledTimes(1);
+    expect(w.apps.w.snapshot()).toMatchObject({ pending: { move: "g1f3" } });
+    await wait(DUEL_LINK.reconnectMaxMs + 500);
+    expect(w.record.game!.moves).toEqual(["e2e4", "e7e5", "g1f3"]);
+    expect(w.apps.w.snapshot().pending).toBeUndefined();
+    expect(w.opened.w).toBe(2);
+    lost.mockRestore();
+    same(w);
+  });
+
+  for (const trip of [800, 2000, 4000])
+    it(`a slow line that lives (${trip} ms there and back) is never dropped: its moves play on the one socket`, async () => {
+      lag = trip / 2;
+      const w = await voting();
+      await wait(PLAY_AT + trip * 2);
+      for (const [i, m] of ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6"].entries()) {
+        const app = w.apps[i % 2 ? "b" : "w"];
+        app.move(m);
+        for (let t = 0; t < trip + 200; t += 100) {
+          await wait(100);
+          expect(app.snapshot().reconnecting).toBeUndefined();
+        }
+      }
+      expect(w.record.game!.moves).toHaveLength(6);
+      expect(w.opened).toEqual({ w: 1, b: 1 });
+    });
 });
