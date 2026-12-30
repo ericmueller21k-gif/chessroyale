@@ -1,6 +1,7 @@
 import { t } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
+import { BackStep } from "../back-steps.ts";
 import { tradesWaiting } from "../trades.ts";
 import { onOpeningUp, openingUp } from "../crate-open/cover.ts";
 import { CROWD_PARTY_MAX, FRIENDS, type FriendEntry, type InviteEntry } from "@chessroyale/core";
@@ -315,6 +316,7 @@ export function InviteSheet({ onClose, party, inParty = party?.inParty }: { onCl
   }, []);
   return (
     <div class="fd-sheet-scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <BackStep onClose={onClose} />
       <div class="fd-sheet" role="dialog" aria-modal="true" aria-labelledby="fr-invite-title">
         <div class="fd-sheet-head">
           <h2 id="fr-invite-title">{t("friends.inviteFriends")}</h2>
