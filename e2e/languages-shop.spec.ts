@@ -84,6 +84,13 @@ measureScreens([
     await page.locator(".locker").first().waitFor();
   }),
   shop("the Locker", ["locker"], locker),
+  shop("the Locker's Boards tab, a board for each color", ["locker"], async (page) => {
+    await tab(page, "locker");
+    await page.locator(".locker-tabs [role=tab]").nth(6).click();
+    await page.locator('.bplace[data-place="b"]').click();
+    await page.locator('.bcol-opt[data-board-colors="random"]').click();
+    await page.locator('.bplace[data-place="b"][data-board="random"]').waitFor();
+  }),
   shop("an item's card", ["locker"], async (page) => {
     await locker(page);
     await page.locator(".locker-peek").first().click();

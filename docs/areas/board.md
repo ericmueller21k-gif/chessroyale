@@ -67,10 +67,10 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
     nothing new: no timing signal there, and its clock charges each move what the server measures (a premove: a round trip).
 - **Board colors** (the locker's Boards tab since Dec 19, Settings → Board before; docs/decisions/2026-10-18-board-colors.md,
   [2026-12-19-boards-in-the-locker.md](../decisions/2026-12-19-boards-in-the-locker.md)): Classic (the board as it always
-  was), Green or Classic Gold (its name since Dec 12) for the dark squares, picked per device (`brc.boardColors`; `boardColors()` in `prefs.ts`, never
-  sent anywhere, other players see their own). A board keeper's board you bought and put on (the town shop, Dec 12: [shop.md](shop.md)), or a
-  crate board (Dec 19: Santa's Board, core `CRATE_BOARDS`), is saved on your account and wins over it (`setAccountBoard`, from
-  `account.ts accountBoardColors`; its `[data-board-colors="<id>"]` rules made from core's `boardVars`). A board with its own frame (Santa's Board,
+  was), Green or Classic Gold (its name since Dec 12) for the dark squares, picked per device, one for White and one for Black
+  (Dec 30, [2026-12-30-board-per-color.md](../decisions/2026-12-30-board-per-color.md); `brc.boardColors`, `brc.boardColorsBlack` when it differs; `boardPick(side)` in `prefs.ts`), never sent anywhere. A board keeper's board you bought and put on (the town shop, Dec 12: [shop.md](shop.md)), or a
+  crate board (Dec 19: Santa's Board, core `CRATE_BOARDS`), is saved on your account and wins over it, as Random is (`setAccountBoards`, from
+  `account.ts accountBoards`; its `[data-board-colors="<id>"]` rules made from core's `boardVars`). A board with its own frame (Santa's Board,
   and the keeper's three winter boards since Dec 19: core `WINTER_BOARDS`, Peppermint, Snow and Cranberry, unlocked by beating Santa: shop.md)
   draws that picture (`--sq-edge`, cut `--sq-edge-slice` from each side and its sides repeated `--sq-edge-repeat: round`: the lights), and it may
   be wider at its sides on a small board (`--sq-edge-scale`, 1.4 for the lights so they read on a phone; never past 10 px; its top and bottom
@@ -81,9 +81,12 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
   every pick), and `styles.css`, "Board colors", turns it into `--sq-*` variables: the squares (`--sq-dark` is the
   `.hb-board`'s ground, `--sq-light` its `::before` layer, masked to the 32 light squares: both plain CSS colors, so a
   pick shows at once on every board with nothing redrawn), the last move, the picked square, the move dots and capture
-  rings, and the coordinates' two inks. **Every board that goes through `OwnBoard` follows it** (Crowd, raids, Boss alone,
-  Squads, Classic, 1 v 1, votes, replays, history, the finals, the God King's moments, the mini boards, the home's live
-  window); the Boards tab's previews (`.bcol-opt`, each carrying its own `data-board-colors`) are drawn from the
+  rings, and the coordinates' two inks. **Every board that goes through `OwnBoard` follows it, by the color you play**
+  (`board/played.ts`: the screen says its game's id and your side, `PlayedIn`; the board's own `data-board-colors` carries it): 1 v 1 and its end page yours;
+  50 v 50, two boards, boss battles, raids and the tower your team's, their votes, reveals, end pages and replays too; Squads your color on each board, White's on one you watch; auto chess yours;
+  Classic, where you rotate, the side at the bottom. No color of yours, White's: puzzles, watching, the live windows, the Colosseum, tutorials, history, previews. Random is one of yours by the game's id
+  (core `randomBoard`), so a reload draws the same with nothing stored; it can change only if you gain or lose a board mid-game and reload.
+  And the Boards tab's previews (`.bcol-opt`, each carrying its own `data-board-colors`) are drawn from the
   same variables. Not covered: `TinyBoard`'s pixel boards (Classic's boards strip, Squads' thumbnails), which have
   always been their own muted blue-gray. **A new thing drawn over the squares is checked on all three** (in light and dark
   themes: the board's squares don't change with the theme, only what's around it); one that can't read on a scheme gets
@@ -231,7 +234,7 @@ game settings (`prefs.ts`). Your arrows' size: `USER_ARROW` (logic.ts); their co
   for a capture or a promotion, never for an allowed one or a turn nothing limits; the dock's words for it).
 - Board colors: `packages/app/test/board-colors.test.ts` (Classic by default, remembered, unknown values ignored, on `<html>`,
   nothing sent); `e2e/board-colors.spec.ts` (pick Green: a match's dark squares are green, computed and painted; a reload keeps
-  it; Classic gives today's colors back).
+  it; Classic gives today's colors back; the two places; a 1 v 1 by color with Random through reloads); app `board-places.test.ts`.
 - Arrows, highlights and premoves: `packages/app/test/board-tools.test.ts` (colors by the key held, drawing and taking
   away, the knight's L, premove destinations, the pieces with premoves made, the queue playing, a premove made illegal
   cancelling it and those after, a power's refusal, the phone's one, kept by key); `e2e/board-tools.spec.ts` (a 1 v 1

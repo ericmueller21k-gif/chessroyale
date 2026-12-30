@@ -15549,7 +15549,7 @@ a.fd-row-link {
   text-align: left;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   cursor: pointer;
 }
 .bplace.on {
@@ -15560,8 +15560,8 @@ a.fd-row-link {
 }
 .bplace .bcol-preview {
   flex: none;
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
 }
 .bplace .bcol-preview piece {
   position: absolute;
@@ -15570,19 +15570,22 @@ a.fd-row-link {
   height: 75%;
 }
 .bplace-text {
+  flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
+.bplace-text > * {
+  white-space: nowrap;
+}
+.bplace-text > .fit-two {
+  white-space: normal;
+}
 .bplace-name {
   font-weight: 500;
   font-size: 12px;
   color: var(--fd-sub);
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
 }
 .bcol-sq {
   position: absolute;

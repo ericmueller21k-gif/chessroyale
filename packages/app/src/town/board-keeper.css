@@ -1,7 +1,7 @@
 /*
  * The board keeper's list (town/BoardKeeper.tsx; the town shop, Dec 12): his card in the middle of the room, one size from its first paint
  * whatever it shows (the list, a board's preview, the question before a buy, the line after it), sized to stand above a phone's walking
- * keys on the smallest key size (360 x 640): the body's height follows the screen's, between 240 and 440 px.
+ * keys on the smallest key size (360 x 640): the body's height follows the screen's, between 180 and 380 px (the two places over it).
  */
 .town-card:has(.bk) {
   width: 330px;

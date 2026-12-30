@@ -1,9 +1,10 @@
+import { useRef } from "preact/hooks";
 import { RANDOM_BOARD, BOARD_SKINS, CRATE_BOARDS, type BoardSide } from "@chessroyale/core";
 import { BOARD_SIDES, boardPick, onPrefsChange, type BoardColors } from "../prefs.ts";
 import { useRedrawOn } from "../hooks.ts";
 import { play } from "../sound.ts";
 import { t } from "../i18n/index.ts";
-import { Fit } from "./Fit.tsx";
+import { Fit, useFitLines } from "./Fit.tsx";
 
 /** The place a tapped board goes in: the board you play on as White, as Black, or both (how the picker opens). */
 export type Place = BoardSide | "both";
@@ -29,6 +30,9 @@ export const RandomBoard = () => (
  */
 export function BoardPlaces({ place, onPlace }: { place: Place; onPlace: (p: Place) => void }) {
   useRedrawOn(onPrefsChange);
+  const root = useRef<HTMLDivElement>(null);
+  // (A word or a board's name too long for its place gets smaller, a long name two rows; the place keeps its size.)
+  useFitLines(root, [t("locker.white"), t("locker.black"), ...BOARD_SIDES.map((s) => boardName(boardPick(s)))].join("|"), 10);
   const tap = (p: Place) => () => {
     play("menuSelect");
     onPlace(p);
@@ -46,14 +50,14 @@ export function BoardPlaces({ place, onPlace }: { place: Place; onPlace: (p: Pla
           </span>
         )}
         <span class="bplace-text">
-          <strong>{label}</strong>
-          <span class="bplace-name">{boardName(colors)}</span>
+          <strong data-fit="1">{label}</strong>
+          <span class="bplace-name" data-fit="two">{boardName(colors)}</span>
         </span>
       </button>
     );
   };
   return (
-    <div class="bplaces" role="radiogroup" aria-label={`${t("locker.white")}, ${t("locker.black")}`}>
+    <div ref={root} class="bplaces" role="radiogroup" aria-label={`${t("locker.white")}, ${t("locker.black")}`}>
       {side("w")}
       <button type="button" role="radio" aria-checked={place === "both"} data-place="both" class={`bplace bplace-both${place === "both" ? " on" : ""}`} onClick={tap("both")}>
         <Fit k="locker.bothColors" />
