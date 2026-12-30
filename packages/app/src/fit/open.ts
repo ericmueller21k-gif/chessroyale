@@ -1,6 +1,6 @@
 import { answerWorker } from "../install.ts";
 import { THEME_COLOR } from "../theme.ts";
-import { fitSize, type Fit } from "./fit-size.ts";
+import { fitSize, zoomedBy, type Fit, type Measured } from "./fit-size.ts";
 import { FRAME_ID, framesHere, inFrame } from "./page.ts";
 
 /**
@@ -14,6 +14,9 @@ import { FRAME_ID, framesHere, inFrame } from "./page.ts";
  * drawn at the size they're shown); elsewhere a transform, and the frame's `devicePixelRatio` is corrected here (`joinPage`).
  */
 
+/** The browser's zoom in this tab (Ctrl +), with the pixel ratio it was seen at: a reload keeps it. */
+const ZOOM_KEY = "hunchess.fitZoom";
+
 /** The page becomes the frame's holder. */
 function openFrame(): void {
   const root = document.documentElement;
@@ -24,17 +27,43 @@ function openFrame(): void {
   document.getElementById("app")!.replaceWith(f);
   const zooms = Math.abs((f.contentWindow?.devicePixelRatio ?? 0) / devicePixelRatio - 2) < 0.01;
 
+  // The browser's own zoom gets through (someone who can't read the letters presses Ctrl +): the game is fitted to the window as it was
+  // before the zoom, so it's that much bigger, and the page scrolls to the rest of it.
+  let zoom = 1;
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(ZOOM_KEY) ?? "null") as { zoom: number; dpr: number } | null;
+    if (kept?.dpr === devicePixelRatio) zoom = kept.zoom;
+  } catch {
+    // (No storage: as the page opens.)
+  }
+  const measure = (): Measured => ({ w: innerWidth, h: innerHeight, outer: outerWidth, dpr: devicePixelRatio });
+  let seen = measure();
+
   let shown: Fit | null = null;
   const place = () => {
     // (A window made smaller than any screen, or put away: as it was.)
     if (!innerWidth || !innerHeight) return;
+    const by = zoomedBy(seen, measure());
+    seen = measure();
+    if (by !== 1) {
+      zoom = Math.abs(zoom * by - 1) < 0.02 ? 1 : zoom * by;
+      try {
+        sessionStorage.setItem(ZOOM_KEY, JSON.stringify({ zoom, dpr: devicePixelRatio }));
+      } catch {
+        // (Until the page loads again, then.)
+      }
+    }
     const was = shown;
-    shown = fitSize(innerWidth, innerHeight, was?.name ?? null);
+    shown = fitSize(innerWidth * zoom, innerHeight * zoom, was?.name ?? null);
     const { width, height, scale: k } = shown;
-    const whole = (n: number) => Math.round(n * devicePixelRatio) / devicePixelRatio;
+    root.style.overflow = zoom > 1 ? "auto" : "hidden";
+    // (The wheel over the game gets here once the game has nothing to scroll: styles.css keeps it to itself otherwise.)
+    const inside = f.contentDocument;
+    for (const el of [inside?.documentElement, inside?.body]) if (el) el.style.overscrollBehavior = zoom > 1 ? "auto" : "";
+    const whole = (n: number) => Math.max(0, Math.round(n * devicePixelRatio) / devicePixelRatio);
     const [x, y] = [whole((innerWidth - width * k) / 2), whole((innerHeight - height * k) / 2)];
     const how = zooms ? `zoom:${k};left:${x / k}px;top:${y / k}px` : `transform-origin:0 0;transform:scale(${k});left:${x}px;top:${y}px`;
-    f.style.cssText = `position:fixed;border:0;width:${width}px;height:${height}px;${how}`;
+    f.style.cssText = `position:absolute;border:0;width:${width}px;height:${height}px;${how}`;
     if (!zooms) f.dataset.scale = String(k);
     // (The splash stays up until the game's own is there under it, `joinPage`: the same logo, the same size. index.html's --splash-logo.)
     root.style.setProperty("--splash-logo", `${Math.max(34, Math.min(width * 0.085, height * 0.18)) * k}px`);
@@ -53,10 +82,10 @@ function openFrame(): void {
   };
   paint();
   f.addEventListener("load", () => {
+    place();
     paint();
     if (f.contentDocument) new MutationObserver(paint).observe(f.contentDocument.documentElement, { attributeFilter: ["data-theme"] });
   });
-  root.style.overflow = "hidden";
 
   // The keys stay the game's: a press on the blank takes no focus from it, focus that comes to the page goes to it, and the wheel scrolls it.
   document.addEventListener("mousedown", (e) => e.preventDefault());

@@ -1,0 +1,244 @@
+import { expect, type Browser, type Page } from "@playwright/test";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
+import { phase, play, squareAt, yourMove, yourTurn } from "./boss-battle.ts";
+import { asSignedIn, bossAloneFromHome, test } from "./helpers.ts";
+
+/**
+ * A computer window that isn't a real size shows one of them in a frame (Eric, Dec 29 and 30; packages/app/src/fit/,
+ * docs/decisions/2026-12-30-fit-screens.md). The e2e's build fits a window only where the device asks (FIT_ASKED), as these do.
+ */
+test.beforeEach(({}, info) => test.skip(info.project.name === "phone", "computer windows"));
+
+/** A computer window, `asked` as a player's: fitted unless it's a real size or close to one. */
+async function windowOf(browser: Browser, width: number, height: number, asked = true): Promise<Page> {
+  const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: "light" });
+  if (asked) await ctx.addInitScript(() => {
+    try {
+      localStorage.setItem("hunchess.test.fit", "1");
+    } catch {
+      // (A page of another site's, or a blank one: no storage.)
+    }
+  });
+  return ctx.newPage();
+}
+
+/** The game in the window's frame, once it has started there: its locators and `evaluate` are the frame's, its mouse and keys the page's. */
+async function gameIn(page: Page): Promise<Page> {
+  const el = await page.locator("iframe#fit").elementHandle({ timeout: 30_000 });
+  const frame = (await el!.contentFrame())!;
+  await frame.waitForFunction(() => !!document.querySelector("#app")?.childElementCount && !document.getElementById("shell"), null, { timeout: 30_000 });
+  return new Proxy(page, {
+    get: (p, k) => {
+      const from = (k in frame && k !== "page" ? frame : p) as unknown as Record<PropertyKey, unknown>;
+      const v = from[k];
+      return typeof v === "function" ? v.bind(from) : v;
+    },
+  });
+}
+
+const inner = (g: Page) => g.evaluate(() => `${innerWidth}x${innerHeight}`);
+/** The frame as the window shows it: whole, in the middle. */
+async function expectWholeAndCentered(page: Page) {
+  const b = (await page.locator("iframe#fit").boundingBox())!;
+  const vp = page.viewportSize()!;
+  expect(b.x).toBeGreaterThanOrEqual(-1);
+  expect(b.y).toBeGreaterThanOrEqual(-1);
+  expect(b.width).toBeLessThanOrEqual(vp.width + 1);
+  expect(b.height).toBeLessThanOrEqual(vp.height + 1);
+  expect(Math.abs(b.x * 2 + b.width - vp.width)).toBeLessThanOrEqual(2);
+  expect(Math.abs(b.y * 2 + b.height - vp.height)).toBeLessThanOrEqual(2);
+}
+
+for (const [w, h, real] of [[2560, 1300, "1920x1080"], [1280, 720, "1366x768"], [1100, 900, "900x700"]] as const)
+  test(`a boss battle at ${w} x ${h}: ${real} in a frame, and a click and a drag land where they look`, async ({ browser }) => {
+    const page = await windowOf(browser, w, h);
+    await page.goto("/?nolanding&debug");
+    let g = await gameIn(page);
+    expect(await inner(g)).toBe(real);
+    await expectWholeAndCentered(page);
+    // (Its canvases are drawn at the size they're shown: the frame's pixel ratio carries the scale.)
+    const [rw] = real.split("x").map(Number) as [number];
+    expect(await g.evaluate(() => devicePixelRatio)).toBeCloseTo((await page.locator("iframe#fit").boundingBox())!.width / rw, 2);
+    await page.goto("/boss?nolanding&debug");
+    g = await gameIn(page);
+    await g.getByRole("radiogroup", { name: "Bosses" }).getByRole("radio", { name: "Ginger", exact: true }).click();
+    await g.getByRole("button", { name: "START" }).first().click();
+    const moved = (move: string) => expect.poll(() => g.evaluate(() => (window as any).match.boss?.board?.history?.[0] ?? (window as any).match.phase.kind), { message: move, timeout: 15_000 }).not.toBe("play");
+    await yourMove(g);
+    const white = (await g.evaluate(() => (window as any).match.boss.crowdSide)) !== "b";
+    const [from, to] = white ? ["e2", "e4"] : ["e7", "e5"];
+    // By click.
+    let a = await squareAt(g, from!), b = await squareAt(g, to!);
+    await page.mouse.click(a.x, a.y);
+    await page.mouse.click(b.x, b.y);
+    await moved("the click");
+    // By drag.
+    await yourMove(g);
+    const before = await g.evaluate(() => (window as any).match.phase.board.fen as string);
+    const at = await g.evaluate(() => (window as any).match.boss?.powers?.allowed ?? null);
+    const drag = ["g1f3", "b1c3", "g8f6", "b8c6", "d2d3", "d7d6", "a2a3", "a7a6"].find((m) => (white ? /[123]/ : /[678]/).test(m[1]!) && (!at || at.includes(m)));
+    expect(drag, `a move to drag in ${before}`).toBeTruthy();
+    [a, b] = [await squareAt(g, drag!.slice(0, 2)), await squareAt(g, drag!.slice(2, 4))];
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 5 });
+    await page.mouse.move(b.x, b.y, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(() => phase(g), { timeout: 15_000 }).not.toBe("play");
+  });
+
+test("a real size, a window close to one, a sizes page and a phone get no frame; every other computer window does", async ({ browser }) => {
+  test.setTimeout(180_000);
+  for (const [w, h] of [...KEY_SIZES.filter((s) => !s.mobile).map((s) => [s.width, s.height]), [1440, 900], [1536, 730]] as [number, number][]) {
+    const page = await windowOf(browser, w, h);
+    await page.goto("/?nolanding");
+    await page.locator(".fd-home").waitFor();
+    await expect(page.locator("iframe#fit"), `${w} x ${h}`).toHaveCount(0);
+    await page.context().close();
+  }
+  // (Firefox makes no phone.)
+  if (browser.browserType().name() === "firefox") return;
+  const phone = await (await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true })).newPage();
+  await phone.addInitScript(() => localStorage.setItem("hunchess.test.fit", "1"));
+  await phone.goto("/?nolanding");
+  await phone.locator(".fd-home").waitFor();
+  await expect(phone.locator("iframe#fit")).toHaveCount(0);
+});
+
+test("Back, Forward, the address and a reload are the page's own; a resize fits again without a reload", async ({ browser }) => {
+  const page = await windowOf(browser, 1280, 720);
+  await page.goto("/?nolanding");
+  let g = await gameIn(page);
+  const steps = await page.evaluate(() => history.length);
+  await g.getByRole("button", { name: "Handbook" }).or(g.getByRole("link", { name: "Handbook" })).first().click();
+  await expect(page).toHaveURL(/\/handbook/);
+  expect(await page.evaluate(() => history.length), "one step, not two").toBe(steps + 1);
+  // (Every step back is heard once.)
+  await g.evaluate(() => {
+    (window as any).pops = 0;
+    addEventListener("popstate", () => (window as any).pops++);
+  });
+  await page.goBack();
+  await expect(g.locator(".fd-home")).toBeVisible();
+  await expect(page).toHaveURL(/\/\?nolanding$/);
+  expect(await g.evaluate(() => (window as any).pops)).toBe(1);
+  await page.goForward();
+  await expect(page).toHaveURL(/\/handbook/);
+  await expect(g.locator(".fd-faq")).toBeVisible();
+  expect(await g.evaluate(() => (window as any).pops)).toBe(2);
+  await page.reload();
+  g = await gameIn(page);
+  await expect(g.locator(".fd-faq")).toBeVisible();
+  await expect(page).toHaveURL(/\/handbook/);
+  await page.goBack();
+  await expect(g.locator(".fd-home")).toBeVisible();
+  await g.evaluate(() => void ((window as any).same = true));
+  await page.setViewportSize({ width: 2560, height: 1300 });
+  await expect.poll(() => inner(g)).toBe("1920x1080");
+  await expectWholeAndCentered(page);
+  expect(await g.evaluate(() => (window as any).same), "the same page, never loaded again").toBe(true);
+});
+
+test("the browser's own zoom (Ctrl +) makes the game bigger, and the page scrolls to the rest of it; a reload keeps it", async ({ browser }) => {
+  test.skip(browser.browserType().name() !== "chromium", "only Chromium's tools can zoom a page");
+  const page = await windowOf(browser, 1280, 720);
+  await page.addInitScript(() => Object.defineProperty(window, "outerWidth", { get: () => 1280 }));
+  await page.goto("/?nolanding");
+  let g = await gameIn(page);
+  const cdp = await page.context().newCDPSession(page);
+  const zoom = (z: number) => cdp.send("Emulation.setDeviceMetricsOverride", { width: Math.round(1280 / z), height: Math.round(720 / z), deviceScaleFactor: z, mobile: false });
+  const drawn = () => page.evaluate(() => document.querySelector("iframe#fit")!.getBoundingClientRect().width * devicePixelRatio);
+  await zoom(1.5);
+  await expect.poll(drawn).toBeCloseTo(1920, -1);
+  expect(await inner(g), "the same real size").toBe("1366x768");
+  await page.mouse.move(400, 300);
+  await page.mouse.wheel(0, 200);
+  await expect.poll(() => page.evaluate(() => scrollY), { message: "the wheel over the game scrolls the page" }).toBeGreaterThan(50);
+  await page.reload();
+  g = await gameIn(page);
+  await expect.poll(drawn).toBeCloseTo(1920, -1);
+  await zoom(1);
+  await expect.poll(drawn).toBeCloseTo(1280, -1);
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY)).toBe("hidden");
+});
+
+test("a reload in the middle of a battle comes back to it", async ({ browser }) => {
+  const page = await windowOf(browser, 1280, 720);
+  // (An account's battle is kept from its first move.)
+  await asSignedIn(page);
+  await page.goto("/?nolanding&debug");
+  let g = await gameIn(page);
+  await bossAloneFromHome(g, "Ginger");
+  await play(g, (await yourMove(g), (await yourTurn(g)).fen.includes(" w ") ? "d2d3" : "d7d6"));
+  await page.reload();
+  g = await gameIn(page);
+  await expect(g.getByRole("button", { name: "Resume" })).toBeVisible({ timeout: 20_000 });
+});
+
+test("a press on the blank keeps the game's focus, so it's no look away; the wheel there scrolls the game", async ({ browser }) => {
+  const page = await windowOf(browser, 2560, 1000);
+  await page.goto("/handbook");
+  const g = await gameIn(page);
+  await expect(g.locator(".fd-faq")).toBeVisible();
+  const b = (await page.locator("iframe#fit").boundingBox())!;
+  expect(b.x, "blank at the sides").toBeGreaterThan(20);
+  await g.evaluate(() => {
+    (window as any).blurs = 0;
+    addEventListener("blur", () => (window as any).blurs++);
+  });
+  for (const x of [5, b.x - 1, b.x, b.x + b.width, b.x + b.width + 2]) {
+    await page.mouse.click(x, 500);
+    expect(await g.evaluate(() => document.hasFocus()), `a press at ${x}`).toBe(true);
+  }
+  expect(await g.evaluate(() => (window as any).blurs)).toBe(0);
+  await page.mouse.move(5, 500);
+  await page.mouse.wheel(0, 400);
+  await expect.poll(() => g.evaluate(() => scrollY)).toBeGreaterThan(100);
+});
+
+test("Google's sign-in and Stripe's Checkout open in the page itself, and Back from Stripe comes back to the shop", async ({ browser }) => {
+  const page = await windowOf(browser, 1280, 720);
+  const ctx = page.context();
+  await ctx.route("**/api/auth/google/start**", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "<p>Google</p>" }));
+  await ctx.route("https://checkout.stripe.com/**", (r) => r.fulfill({ status: 200, contentType: "text/html", headers: { "x-frame-options": "DENY" }, body: "<p>Stripe</p>" }));
+  await ctx.route("**/api/buy", async (r) => {
+    const res = await r.fetch();
+    const buy = (await res.json()) as { packs: object[] };
+    await r.fulfill({ response: res, json: { ...buy, line: null, askBand: false, headsUp: false, checkout: "stripe", testMode: false, packs: buy.packs.map((p) => ({ ...p, line: null })) } });
+  });
+  await ctx.route("**/api/buy/purchases", (r) => r.fulfill({ json: { coins: 1234, refundable: 0, purchases: [], returns: { left: 2, items: [] } } }));
+  await ctx.route("**/api/buy/checkout", (r) => r.fulfill({ json: { url: "https://checkout.stripe.com/c/pay/cs_test_1", session: "cs_test_1" } }));
+  await page.goto("/shop");
+  let g = await gameIn(page);
+  await g.locator(".shop-coins-buy").click();
+  await g.locator(".coins-buy").first().click();
+  await g.locator("#coin-checkout .fd-btn.primary, .refund-card .fd-btn.primary").first().click();
+  await expect(page).toHaveURL(/^https:\/\/checkout\.stripe\.com\//);
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await page.goBack();
+  g = await gameIn(page);
+  await expect(page).toHaveURL(/\/shop/);
+  await expect(g.locator(".shop-cards")).toBeVisible();
+  await ctx.route("**/api/auth/config", (r) => r.fulfill({ json: { accounts: true, google: true, email: true, onlineNeedsSignIn: true, passwords: true, minAge: 13 } }));
+  await page.goto("/");
+  g = await gameIn(page);
+  await g.getByRole("button", { name: /Google/ }).first().click();
+  await expect(page).toHaveURL(/\/api\/auth\/google\/start/);
+  await expect(page.getByText("Google")).toBeVisible();
+});
+
+test("the browser's offer to install reaches the game's own Install button", async ({ browser }) => {
+  const page = await windowOf(browser, 1280, 720);
+  await page.goto("/settings");
+  const g = await gameIn(page);
+  const install = g.locator(".install-card").getByRole("button", { name: "Install app" });
+  await expect(install).toBeDisabled();
+  await page.evaluate(() => {
+    const e = new Event("beforeinstallprompt", { cancelable: true });
+    Object.assign(e, { prompt: async () => void ((window as any).prompted = true), userChoice: Promise.resolve({ outcome: "accepted" }) });
+    dispatchEvent(e);
+  });
+  await expect(install).toBeEnabled();
+  await install.click();
+  await expect.poll(() => page.evaluate(() => (window as any).prompted)).toBe(true);
+});

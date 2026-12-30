@@ -41,3 +41,25 @@ export function fitSize(w: number, h: number, was: string | null = null): Fit {
   const now = fits.find((f) => f.name === was);
   return now && score(best, w, h) < score(now, w, h) * FIT_WINDOWS.switchAt ? now : best;
 }
+
+/** A window as the page measures it: its inside (CSS px), its outside's width and its pixel ratio. */
+export interface Measured {
+  w: number;
+  h: number;
+  outer: number;
+  dpr: number;
+}
+
+/**
+ * How much the browser's own zoom (Ctrl +) changed between two looks at a window: 1 for a resize or another monitor. A zoom changes both
+ * sides alike while the window itself stays: its outside (Chrome, Safari), or its inside in the screen's own pixels (Firefox counts the
+ * outside in zoomed px).
+ */
+export function zoomedBy(was: Measured, now: Measured): number {
+  const by = was.w / now.w;
+  const alike = Math.abs(was.h / now.h / by - 1) < 0.02;
+  const stayed = now.outer === was.outer || Math.abs(now.w * now.dpr - was.w * was.dpr) <= 2 * now.dpr;
+  if (!alike || !stayed || Math.abs(by - 1) < 0.02) return 1;
+  // (Safari's pixel ratio doesn't say; where it does, it's exact.)
+  return now.dpr === was.dpr ? by : now.dpr / was.dpr;
+}

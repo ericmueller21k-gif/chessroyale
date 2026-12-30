@@ -7,7 +7,7 @@ import { opensAsIs } from "./fit-size.ts";
 
 /** The frame's id: how the game inside knows it (window.frameElement; index.html's Try again reads it too). */
 export const FRAME_ID = "fit";
-/** What the e2e sets on this device to have its windows fitted (`fitWindows`, e2e/helpers.ts): only builds made with FIT_ASKED=1 read it. */
+/** What the e2e sets on this device to have its windows fitted (e2e/fit.spec.ts): only builds made with FIT_ASKED=1 read it. */
 export const FIT_TEST_KEY = "hunchess.test.fit";
 declare const __FIT_ASKED__: boolean | undefined;
 
