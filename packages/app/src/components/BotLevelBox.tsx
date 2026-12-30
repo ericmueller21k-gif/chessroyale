@@ -1,5 +1,6 @@
 import { t } from "../i18n/index.ts";
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { BackStep } from "../back-steps.ts";
 import { BOT_LEVELS, BOT_LOBBY, botLevelMean, botRatingOf, type BotLevelId } from "@chessroyale/core";
 import { BOT_NAMES } from "@chessroyale/chess";
 
@@ -61,6 +62,7 @@ export function BotLevelBox({ rating, onStart, onClose }: { rating: number | nul
   };
   return (
     <div class="qo-back bl-back" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <BackStep onClose={onClose} />
       <div class="qo-card bl-card" role="dialog" aria-modal="true" aria-labelledby="bl-title" tabIndex={-1} ref={box}>
         <button type="button" class="qo-x" aria-label={t("common.close")} onClick={onClose}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">

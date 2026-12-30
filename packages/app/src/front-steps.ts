@@ -161,6 +161,15 @@ export function syncStep(v: FrontView): void {
   history.pushState({ front: v, under: cur }, "", url);
 }
 
+/**
+ * A screen that isn't a page, opened from the page `under` (Auto chess's): a step of its own, so Back is that page (Dec 30). Over a
+ * window's or an inner view's step it takes that one, as a page does (`syncStep`).
+ */
+export function screenStep(url: string, under: FrontView): void {
+  if (stepState()?.pageLayer) history.replaceState({ under }, "", url);
+  else history.pushState({ under }, "", url);
+}
+
 /** A Back on its way (the step taken, its popstate not here yet): a second tap waits, so a double tap never goes back twice. */
 let backing = false;
 

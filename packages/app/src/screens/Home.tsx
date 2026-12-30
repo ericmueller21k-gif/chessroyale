@@ -234,6 +234,7 @@ export function BossMenu({
   }, []);
   return (
     <div class="boss-menu-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <BackStep onClose={onClose} />
       <div class="boss-menu" role="dialog" aria-modal="true" aria-labelledby="boss-menu-title">
         <div class="boss-menu-head">
           <div>
@@ -998,6 +999,13 @@ export function HomeScreen({
   // walkthrough, a search or another notice. `?events=open` opens it (a test switch and a link).
   const events = useEvents();
   const [eventsOpen, setEventsOpen] = useState(() => new URLSearchParams(location.search).get("events") === "open");
+  // (The link opens it once: coming back to home, or a reload, doesn't open it again.)
+  useLayoutEffect(() => {
+    const u = new URL(location.href);
+    if (u.searchParams.get("events") !== "open") return;
+    u.searchParams.delete("events");
+    history.replaceState(history.state, "", u.pathname + u.search + u.hash);
+  }, []);
   useHoldTutorials(carded || queueing || !!raid || friends || party || !!bossMenu || botBox || chatSheet || quests.open || eventsOpen || !!cut.reward);
   // (Home's one pop-up a visit, after a first finished game: first-games.ts, Dec 3. A tap on the Events card always opens it.)
   const due = popDue(events);
@@ -1067,9 +1075,15 @@ export function HomeScreen({
       <TutorialsLink />
     </section>
   );
+  const closeFriends = () => {
+    setFriends(false);
+    if (joinCode) onInviteClosed?.();
+  };
   // The sheets and menus either view can open (and chat moderation's notice).
   const overlays = (
     <>
+      {/* (Its step here, not in the sheet: the town draws the same sheet in a layer, which has its own.) */}
+      {friends && <BackStep onClose={closeFriends} />}
       {friends && (
         <FriendsSheet
           mode={lobbyMode}
@@ -1090,10 +1104,7 @@ export function HomeScreen({
             setFriends(false);
             onFriends();
           }}
-          onClose={() => {
-            setFriends(false);
-            if (joinCode) onInviteClosed?.();
-          }}
+          onClose={closeFriends}
         />
       )}
       {botBox && (

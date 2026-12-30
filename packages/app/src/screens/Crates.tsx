@@ -4,7 +4,7 @@ import type { ComponentChildren, JSX } from "preact";
 import { Fragment } from "preact";
 import { memo } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { useInnerStep } from "../back-steps.ts";
+import { BackStep, useInnerStep } from "../back-steps.ts";
 import { useRedrawOn } from "../hooks.ts";
 import {
   BOSS_CRATES,
@@ -2451,6 +2451,7 @@ export function ItemPreview({ item, onClose, etchings }: { item: PeekItem; onClo
   }, []);
   return (
     <div class="locker-dialog-back" onClick={onClose}>
+      <BackStep onClose={onClose} />
       <div class="ff-window locker-dialog item-preview" role="dialog" aria-modal="true" aria-labelledby="item-preview-title" style={{ "--tier": tierInfo(d.tier).color }} onClick={(e) => e.stopPropagation()}>
         <span class={`item-preview-stage${frameClass(d.tier)}`} data-tier={d.tier}>
           {/* (A board, Dec 19: the board itself; it's never worn.) */}
@@ -2506,6 +2507,7 @@ function DeleteDialog({ stack, wornId, onClose }: { stack: ItemStack; wornId: st
   };
   return (
     <div class="locker-dialog-back" onClick={onClose}>
+      <BackStep onClose={onClose} />
       <div class="ff-window locker-dialog" role="dialog" aria-modal="true" aria-labelledby="locker-dialog-title" style={{ "--tier": tierInfo(d.tier).color }} onClick={(e) => e.stopPropagation()}>
         <span class="locker-dialog-art">
           <ItemArt def={top.def} finish={top} />

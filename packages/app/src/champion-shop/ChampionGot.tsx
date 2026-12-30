@@ -6,7 +6,6 @@
 import { useErrorBoundary, useState } from "preact/hooks";
 import { chanceOfColor, type ChromaId } from "@chessroyale/core";
 import { championsOwned } from "../account.ts";
-import { BackStep } from "../back-steps.ts";
 import type { ChampionId } from "../characters/champion-voices.ts";
 import { lazyGroup } from "../lazy.tsx";
 import { captureError } from "../problems.ts";
@@ -35,7 +34,6 @@ export function ChampionGot({ champion, chroma, roll, noTrade, won, onDone }: { 
   if (!broken && opening.loaded()) return <ChampionOpen champion={champion} chroma={chroma} odds={odds} noTrade={noTrade} won={won} onUse={use} onDone={onDone} />;
   return (
     <ShopPop label={t("champions.newOne")} onClose={onDone}>
-      <BackStep onClose={onDone} />
       <h2 class="ff-title shop-pop-title">{t("champions.newOne")}</h2>
       <p class="shop-pop-say" role="status">
         {t("champions.got", { name: named(champion), color: colorWord(chroma) })}
