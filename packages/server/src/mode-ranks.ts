@@ -22,7 +22,6 @@ import type { ModeSeat } from "./lobby.ts";
 import type { SquadsRecord } from "./squads-lobby.ts";
 import { modeRankOf, modeRecordFromRow, type ModeRow } from "./mode-ranks-schema.ts";
 import { rankedLeaves } from "./ranked-schema.ts";
-import { countCall } from "./ops.ts";
 import { readTogether } from "./reads.ts";
 
 /**
@@ -57,7 +56,6 @@ export const lockRefusal = (leaves: RankedLeaves, mode: LeaveMode): ModeRefusal 
  */
 export async function modeRefusal(env: object & { TEST_SWITCHES?: string; DB?: D1Database }, userId: string | undefined, mode: RankMode, now = Date.now()): Promise<ModeRefusal | null> {
   const leaves = userId && env.DB ? await modeLockOf(env, d1Sql(env.DB), userId, mode, now) : null;
-  if (leaves) countCall(`ranked.locked.${mode}`);
   return leaves && lockRefusal(leaves, mode);
 }
 

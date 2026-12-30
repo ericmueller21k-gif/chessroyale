@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { answerPings } from "./heartbeat.ts";
 import type { ClientMessage, LobbyCloseReason, Opening, ServerMessage } from "@chessroyale/chess";
 import openings from "@chessroyale/chess/data/openings.json";
-import { LobbyCore, MATCH_STARTED, atTheDoor, crowdEntrantsOf, crowdRankedLobby, etchLobby, hostBoardOk, lobbyClosing, messageTexts, newLobbyRecord, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest } from "./lobby.ts";
+import { LobbyCore, MATCH_STARTED, atTheDoor, crowdEntrantsOf, crowdPartyFor, crowdRankedLobby, etchLobby, hostBoardOk, lobbyClosing, messageTexts, newLobbyRecord, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest } from "./lobby.ts";
 import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOr503, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
 import { ICONS, d1Sql, ensureSchema, grantReward, isPixelIcon, ownedItems, recordResult, type ResultEtch } from "./accounts.ts";
 import { partyFloorWrite, towerCrateKey } from "./tower.ts";
@@ -38,7 +38,7 @@ import { readTogether } from "./reads.ts";
 import { socketAllows } from "./socket-limits.ts";
 import { wornLook } from "./locker.ts";
 import { socketChatNo, socketRefusal } from "./typed-chat.ts";
-import { modeRanksOn, modeRecordOf, modeRefusal, modeSeatOf, recordCrowdResult, type ModeRefusal, type ModeSeat } from "./mode-ranks.ts";
+import { modeRanksOn, modeRecordOf, modeRefusal, modeSeatOf, recordCrowdResult, type ModeSeat } from "./mode-ranks.ts";
 import type { SeatAccounts } from "./party-seats.ts";
 
 const library = openings as unknown as Opening[];
@@ -861,9 +861,6 @@ export class Lobby extends DurableObject<Env> {
     // a failed read lets them in, as a ban's does). Private lobbies and invites: anyone. The #618 review, m4.
     const pooled = account ? (check ? !!check.pooled : null) : false;
     const apart = !guest && !seated && !!this.record.auto && pooled !== null && pooled !== !!this.record.engine;
-    // (Locked out of 50 v 50: no new seat in a public one, PLAY's own check, mode-ranks.ts modeRefusal.)
-    const locked = !guest && !seated && crowdRankedLobby(this.record) ? await modeRefusal(this.env, account?.id, "crowd") : null;
-    if (!this.record) return new Response("No such lobby", { status: 404 });
     // (Admins, ADMIN_EMAILS as for the fair-play review: the boss battle's test trigger.)
     const admin = !guest && isAdmin(secrets, account);
     // Chat's sender marks (typed-chat.ts ChatSocket), set here and never from a message: a signed-in account sends (and types once its
@@ -874,7 +871,7 @@ export class Lobby extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server);
-    this.attach(server, { userId: account?.id, guest, banned, ...(apart ? { apart } : {}), ...(locked ? { locked } : {}), ...(admin ? { admin } : {}), ...(typer ? { typer } : {}), ...(resident ? { resident } : {}) });
+    this.attach(server, { userId: account?.id, guest, banned, ...(apart ? { apart } : {}), ...(admin ? { admin } : {}), ...(typer ? { typer } : {}), ...(resident ? { resident } : {}) });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -889,7 +886,7 @@ export class Lobby extends DurableObject<Env> {
       return;
     }
     if (!atTheDoor(msg)) return;
-    const attached = ws.deserializeAttachment() as { playerId?: string; userId?: string; guest?: boolean; banned?: boolean; apart?: boolean; locked?: ModeRefusal; admin?: boolean; typer?: boolean; resident?: boolean } | null;
+    const attached = ws.deserializeAttachment() as { playerId?: string; userId?: string; guest?: boolean; banned?: boolean; apart?: boolean; admin?: boolean; typer?: boolean; resident?: boolean } | null;
     // The residents' switches (PAUSE_RESIDENTS, or RESIDENTS_PLAY "0"; residents.ts): a resident's hello is refused, and any other message of theirs
     // closes their socket (their seat goes to a bot by LEAVING.awayMs, as anyone's who leaves).
     if (attached?.resident && residentsRefused(this.env)) return this.refuseResident(ws, attached.playerId);
@@ -918,6 +915,11 @@ export class Lobby extends DurableObject<Env> {
     // The mode ranks (PR 3): their 50 v 50 record, read as they take a seat in a public 50 v 50 while the ranks are recorded (once: not
     // again when they come back to it). A read that fails leaves them out of everyone's rank in this match, theirs too (logged).
     const modeSeat = joining && attached?.userId ? await this.readModeSeat(attached.userId) : null;
+    // Someone taking a seat of their own in a public 50 v 50: PLAY's own lock check, as above. A party's member had it as their party
+    // asked, so they're never refused for one, however late they come.
+    const rec = this.record;
+    const alone = !!joining && rec?.phase === "lobby" && crowdRankedLobby(rec) && !Object.values(rec.accounts ?? {}).includes(attached!.userId!) && !crowdPartyFor(rec, msg.t === "hello" ? msg.party : null, attached!.userId);
+    const locked = alone ? await modeRefusal(this.env, attached!.userId, "crowd") : null;
     // Chat moderation: a chatting player's chat ban, read again at most every CHAT_MOD.recheckMs, as above.
     const uid = attached?.userId;
     const recheck = msg.t === "chat" && this.env.DB && uid && Date.now() - (this.chatChecked.get(uid) ?? -Infinity) >= CHAT_MOD.recheckMs;
@@ -948,9 +950,9 @@ export class Lobby extends DurableObject<Env> {
       }
       // (The other side of the engine pool: told what anyone is told once a match has begun. Not a 50 v 50 party's member with
       // its pass, which is for its members' accounts: one pooled member takes the whole party to the pool's queue, so the server sent them
-      // here. The fix round of #747, H1. Nor is a member refused for a lock: their party's ask checked them.)
-      const no = attached?.apart ? MATCH_STARTED : attached?.locked?.message;
-      if (no && !core.crowdPassOpen(msg.party, attached?.userId)) {
+      // here. The fix round of #747, H1. Then a lock: `locked`, read above.)
+      const no = attached?.apart && !core.crowdPassOpen(msg.party, attached.userId) ? MATCH_STARTED : locked?.message;
+      if (no) {
         ws.send(JSON.stringify({ t: "error", message: no, now: Date.now() }));
         ws.close(1008, no.slice(0, 100));
         return;

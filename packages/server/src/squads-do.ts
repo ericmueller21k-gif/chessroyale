@@ -15,7 +15,7 @@ import { d1Sql, ensureSchema, grantReward, recordResult, type ResultEtch, type S
 import { cond, opKeys, type Cond, type Outcome } from "./ledger.ts";
 import { grantXp } from "./xp.ts";
 import { rankOf } from "./ranked-schema.ts";
-import { LOBBY_CODE, endRankWait, modeRanksOn, modeRecordOf, modeRefusal, modeSeatOf, recordModeRank, squadsSettled, type ModeRefusal, type ModeSeat } from "./mode-ranks.ts";
+import { LOBBY_CODE, endRankWait, modeRanksOn, modeRecordOf, modeRefusal, modeSeatOf, recordModeRank, squadsSettled, type ModeSeat } from "./mode-ranks.ts";
 import { grantWelcomeCrate } from "./welcome.ts";
 import { BANNED_MESSAGE, anyPooled, banCheck, eligibleForRanked, recordFairPlay, recordJudgeStrikes, type CaseMailer } from "./fairplay.ts";
 import { caseMailer } from "./fairplay-mail.ts";
@@ -59,8 +59,6 @@ interface Attached {
   banned?: boolean;
   /** In fair play's engine pool (null: not known, the read failed; false for no account). */
   pooled?: boolean | null;
-  /** Locked out of Squads as they connected to a matchmade lobby, for a new seat in it (mode-ranks.ts modeRefusal: PLAY's own check). */
-  locked?: ModeRefusal;
   /** May use the test controls (an admin, or SQUADS_TEST on). */
   test?: boolean;
   /** An admin (ADMIN_EMAILS): fair play never records their Squads picks (their Cheat lines never reach the server). */
@@ -500,16 +498,9 @@ export class SquadsLobby extends DurableObject<Env> {
     const accounts = new Set(Object.values(this.record.accounts));
     const who = await whoIsAsking(request, this.env, (p) => this.ctx.waitUntil(p), (id) => accounts.has(id));
     if (who instanceof Response) return who;
-    // (The lobby may close while something is read: asked again after each, as the main lobby's door does.)
-    if (!this.record) return new Response("No such lobby", { status: 404 });
-    const locks = !who.guest && !who.banned && squadsRankedLobby(this.record) && !(who.userId && accounts.has(who.userId));
-    const [badge, locked] = await Promise.all([
-      who.guest || who.banned ? undefined : badgeOf(this.env, who.userId).catch(() => undefined),
-      locks ? modeRefusal(this.env, who.userId, "squads") : null,
-    ]);
-    if (!this.record) return new Response("No such lobby", { status: 404 });
+    const badge = who.guest || who.banned ? undefined : await badgeOf(this.env, who.userId).catch(() => undefined);
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ ...who, ...(badge ? { badge } : {}), ...(locked ? { locked } : {}) } satisfies Attached);
+    server.serializeAttachment(badge ? { ...who, badge } : who);
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -549,13 +540,15 @@ export class SquadsLobby extends DurableObject<Env> {
       // members' accounts (SquadsCore.partySeats).
       const member = !!this.core().partySeats(msg.party, attached.userId);
       if (!known && this.record.auto && !member && attached.pooled !== undefined && attached.pooled !== null && attached.pooled !== !!this.record.engine) return refuse(SQUADS_STARTED);
-      if (!known && !member && attached.locked) return refuse(attached.locked.message);
       // The mode ranks (PR 4): their Squads record, read as they take a new seat in a ranked lobby while the ranks are recorded (once: not
       // again when they come back to it). A read that fails leaves them out of everyone's rank in this lobby, theirs too (logged).
       // What they wear: their locker's, read at the same time, never the app's `look` (audit job D, Dec 6: locker.ts wornLook).
-      const [modeSeat, look] = await Promise.all([!known && attached.userId ? this.readModeSeat(attached.userId) : null, wornLook(this.env.DB ? d1Sql(this.env.DB) : null, attached.userId, !!attached.admin)]);
+      // Someone taking a seat of their own: PLAY's own lock check (modeRefusal). A party's member had it as their party asked.
+      const alone = !known && !member && rec.phase === "waiting" && squadsRankedLobby(rec) && !Object.values(rec.accounts).includes(attached.userId ?? "");
+      const [locked, modeSeat, look] = await Promise.all([alone ? modeRefusal(this.env, attached.userId, "squads") : null, !known && attached.userId ? this.readModeSeat(attached.userId) : null, wornLook(this.env.DB ? d1Sql(this.env.DB) : null, attached.userId, !!attached.admin)]);
       // (Closed, or another lobby under this code, while that was being read.)
       if (this.record !== rec) return;
+      if (locked) return refuse(locked.message);
       if (known) ws.serializeAttachment({ ...attached, playerId: known.id });
       const core = this.core();
       const result = core.connect(token, {

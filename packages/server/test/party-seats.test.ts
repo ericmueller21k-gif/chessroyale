@@ -78,6 +78,26 @@ async function lock(sql: Sql, userId: string, mode: Mode): Promise<void> {
 }
 
 type Mode = "crowd" | "squads";
+
+/** The database with something happening while a table is read: `when(table, change)`, once, as that read is asked for. */
+function busy(d1: D1Database) {
+  let next: { table: string; change: () => unknown } | null = null;
+  const db = new Proxy(d1, {
+    get(on, k) {
+      const v = Reflect.get(on, k) as unknown;
+      if (typeof v !== "function") return v;
+      return (...a: unknown[]) => {
+        if (k === "prepare" && next && String(a[0]).includes(next.table)) {
+          const { change } = next;
+          next = null;
+          change();
+        }
+        return (v as (...a: unknown[]) => unknown).apply(on, a);
+      };
+    },
+  });
+  return { db, when: (table: string, change: () => unknown) => void (next = { table, change }), waiting: () => next !== null };
+}
 const STARTED = { crowd: MATCH_STARTED, squads: SQUADS_STARTED };
 const RealResponse = Response;
 let pair: FakeSocket[] = [];
@@ -107,27 +127,31 @@ afterEach(() => {
 async function world(mode: Mode) {
   const { sql, d1 } = memoryDb();
   await ensureSchema(sql, d1);
-  const env = { DB: d1, TEST_SWITCHES: "1" };
+  const { db, when, waiting } = busy(d1);
+  const env = { DB: db, TEST_SWITCHES: "1" };
   const overrides = modeSettings("crowd", { augments: true }) as LobbyRecord["overrides"];
   /** A public lobby under a code, on its object's own runtime. */
   const lobbyAt = async () => {
     const rt = runtime();
     const lobby = mode === "crowd" ? new Lobby(rt.ctx, env as never) : new SquadsLobby(rt.ctx, env as never);
     await rt.loaded();
-    /** Through the door as the app comes in: the socket (its account from the cookie), then hello. */
-    const join = async (u: User, party?: string) => {
+    /** Through the door as the app comes in: the socket (its account from the cookie), then hello (what `open` answers). */
+    const open = async (u: User, party?: string) => {
       const headers = { upgrade: "websocket", cookie: `hc_session=${await createSession(sql, u.id, Date.now())}` };
       await lobby.fetch(new Request("https://hunchess.test/ws", { headers }));
       const ws = pair[1]!;
-      await lobby.webSocketMessage(ws as unknown as WebSocket, JSON.stringify({ t: "hello", v: SQUADS_PROTOCOL, name: u.name, device: "computer", ...(party ? { party } : {}) }));
-      const id = (ws.deserializeAttachment() as { playerId?: string }).playerId;
-      return ws.sent.find((m) => m.t === "error")?.message ?? (id ? (group("pass-1").includes(id) || group("pass-2").includes(id) ? "with the party" : "alone") : "nothing");
+      return async () => {
+        await lobby.webSocketMessage(ws as unknown as WebSocket, JSON.stringify({ t: "hello", v: SQUADS_PROTOCOL, name: u.name, device: "computer", ...(party ? { party } : {}) }));
+        const id = (ws.deserializeAttachment() as { playerId?: string }).playerId;
+        return ws.sent.find((m) => m.t === "error")?.message ?? (id ? (group("pass-1").includes(id) || group("pass-2").includes(id) ? "with the party" : "alone") : "nothing");
+      };
     };
+    const join = async (u: User, party?: string) => (await open(u, party))();
     const record = () => rt.store.get("lobby");
     /** Who sits in the seats held under this pass. */
     const group = (pass: string): string[] =>
       mode === "crowd" ? ((record() as LobbyRecord).crowdParties?.[pass]?.ids ?? []) : Object.values((record() as SquadsRecord).parties).find((p) => p.pass === pass)?.members ?? [];
-    return { lobby, join, record, group };
+    return { lobby, open, join, record, group };
   };
   /** One made with a party's seats held (`accounts` left out: by a party that asked before the deploy). */
   const withParty = async (accounts: SeatAccounts | undefined, more: { engine?: boolean; size?: number } = {}) => {
@@ -138,7 +162,7 @@ async function world(mode: Mode) {
     else expect(await L.lobby.create("SEATS", { ...auto, reserve: [party] })).toEqual([0]);
     return L;
   };
-  return { sql, env, overrides, lobbyAt, withParty };
+  return { sql, env, overrides, lobbyAt, withParty, when, waiting };
 }
 
 describe.each<Mode>(["squads", "crowd"])("a party's seats are for its members' accounts (%s)", (mode) => {
@@ -175,6 +199,46 @@ describe.each<Mode>(["squads", "crowd"])("a party's seats are for its members' a
     expect(await L.join(bo, "pass-1")).toBe("with the party");
     await lock(W.sql, bo.id, mode);
     expect(await L.join(bo, "pass-1")).toBe("with the party");
+  });
+
+  it("a member is never refused for a lock, also after the time their seat was held for; a single player keeps the seat they have", async () => {
+    const W = await world(mode);
+    const [ann, bo, cy] = [await player(W.sql, "Ann"), await player(W.sql, "Bo"), await player(W.sql, "Cy")];
+    const L = await W.withParty([ann.id, bo.id]);
+    expect(await L.join(cy)).toBe("alone");
+    for (const u of [bo, cy]) await lock(W.sql, u.id, mode);
+    vi.setSystemTime(T0 + 25_000);
+    expect(await L.join(cy)).toBe("alone");
+    expect(await L.join(bo, "pass-1")).toBe("with the party");
+  });
+
+  it("the lock is read as they ask for their seat, whenever their connection opened", async () => {
+    const W = await world(mode);
+    const [ann, cy] = [await player(W.sql, "Ann"), await player(W.sql, "Cy")];
+    const L = await W.withParty([ann.id]);
+    const hello = await L.open(cy);
+    await lock(W.sql, cy.id, mode);
+    expect(await hello()).toBe(lockedLine("leaves", LEAVES, mode));
+  });
+
+  it("a private lobby takes anyone, a player locked out of the mode's queue too", async () => {
+    const W = await world(mode);
+    const cy = await player(W.sql, "Cy");
+    await lock(W.sql, cy.id, mode);
+    const L = await W.lobbyAt();
+    if (L.lobby instanceof Lobby) expect(await L.lobby.create("FRNDS", W.overrides)).toBe(true);
+    else expect(await L.lobby.create("FRNDS", { fillAt: null, test: { final: false } as never })).toEqual([]);
+    expect(await L.join(cy)).toBe("alone");
+  });
+
+  it("a lobby that closes while a newcomer is being checked seats nobody", async () => {
+    const W = await world(mode);
+    const [ann, cy] = [await player(W.sql, "Ann"), await player(W.sql, "Cy")];
+    const L = await W.withParty([ann.id]);
+    const hello = await L.open(cy);
+    W.when("ranked_conduct", () => void ((L.lobby as unknown as { record: unknown }).record = null));
+    expect(await hello()).toBe("nothing");
+    expect(W.waiting()).toBe(false);
   });
 
   it("a lobby from before the deploy (no accounts kept): a party's members sit together as before", async () => {
@@ -229,7 +293,8 @@ describe("what a Squads party asks with", () => {
       asked.push({ queue, ticket, size: info.size, ...(info.accounts ? { accounts: info.accounts } : {}) });
       return { busy: true, ticket: "ticket-1", position: 1, waitSeconds: 5, retryMs: 3000, message: "Servers are busy" };
     };
-    const env = { DB: d1, TEST_SWITCHES: "1", MATCHMAKER: { idFromName: (q: string) => q, get: (q: string) => ({ next: next(q), cancel: async () => ({}) }) } };
+    const { db, when, waiting } = busy(d1);
+    const env = { DB: db, TEST_SWITCHES: "1", MATCHMAKER: { idFromName: (q: string) => q, get: (q: string) => ({ next: next(q), cancel: async () => ({}) }) } };
     const rt = runtime();
     const open = async () => {
       const p = new SquadsParty(rt.ctx, env as never);
@@ -258,7 +323,7 @@ describe("what a Squads party asks with", () => {
       change(r);
       party = await open();
     };
-    return { sql, asked, hello, send, again, restored };
+    return { sql, asked, hello, send, again, restored, when, waiting };
   }
 
   it("the accounts of the members PLAY counted; one who leaves is out of the next ask, and nobody is added", async () => {
@@ -287,6 +352,26 @@ describe("what a Squads party asks with", () => {
     await P.send(a.ws, { t: "queue" });
     expect(P.asked).toHaveLength(asks);
     expect(a.ws.sent.flatMap((m) => m.party?.busy?.message ?? []).at(-1)).toBe(partyLockedLine("Cy"));
+  });
+
+  it("the accounts sent are the ones checked, whatever changes while they're read", async () => {
+    for (const table of ["fairplay_cases", "ranked_conduct"]) {
+      const P = await partyOf();
+      const [ann, bo, cy, di] = [await player(P.sql, "Ann"), await player(P.sql, "Bo"), await player(P.sql, "Cy"), await player(P.sql, "Di")];
+      await lock(P.sql, bo.id, "squads");
+      const [a, b] = [await P.hello(ann), await P.hello(bo)];
+      // Bo's device signs in to Cy's account meanwhile: Bo was asked for, so Bo is checked.
+      let change: Promise<unknown> | undefined;
+      P.when(table, () => (change = P.hello(cy, b.token)));
+      await P.send(a.ws, { t: "queue" });
+      expect(P.waiting()).toBe(false);
+      await change;
+      expect(P.asked).toEqual([]);
+      // Held by a lock, the next ask is for who's here by then: Cy. And Cy is who was checked, though it's Di's device by the time it's sent.
+      P.when(table, () => (change = P.hello(di, b.token)));
+      expect((await P.again()).accounts).toEqual([ann.id, cy.id]);
+      await change;
+    }
   });
 
   it("in line since before the deploy (a ticket, no accounts kept): asks with none until its next PLAY", async () => {

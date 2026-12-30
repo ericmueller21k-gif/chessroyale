@@ -37,7 +37,7 @@ import { coinsDay, ledgerCheck, ledgerCheckDue } from "./ledger.ts";
 import { duelEntrant, duelPgnOf, purgeConduct, purgeDuelGames, rankedLeaves } from "./ranked.ts";
 import { handleTestLadder, seatTestLadder, testLadderCode, testLadderOn, testLadderTicket } from "./test-ladder.ts";
 import { handleSantaUnlock } from "./santa-unlock.ts";
-import { lockRefusal, modeRefusal } from "./mode-ranks.ts";
+import { lockRefusal, modeRefusal, type ModeRefusal } from "./mode-ranks.ts";
 import { payPointsBackNow } from "./rank-protection.ts";
 import { orElse, overloadAnswer, overloaded, readTogether } from "./reads.ts";
 import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, accountOr503, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
@@ -524,7 +524,7 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
       // while the player is in line (#1252's review, F1). A raid is never ranked.)
       if (!raid && may.uid && env.DB) {
         const locked = await modeRefusal(env, may.uid, "crowd");
-        if (locked) return json(locked, 403);
+        if (locked) return lockedAnswer(locked, "ranked.locked.crowd");
       }
       const fill = Math.max(3, Math.min(600, Number(env.MATCH_FILL_SECONDS ?? 60) || 60));
       const type = url.searchParams.get("type") === "botsoff" ? "botsoff" : "default";
@@ -754,7 +754,7 @@ async function squadsRoute(request: Request, env: Env, url: URL, waitUntil: Wait
     // (Ranked's leave rules in Squads, Dec 5: as 50 v 50's, from Squads' own marks; read on every ask, a ticket or not, as 50 v 50's.)
     if (may.uid && env.DB) {
       const locked = await modeRefusal(env, may.uid, "squads");
-      if (locked) return json(locked, 403);
+      if (locked) return lockedAnswer(locked, "ranked.locked.squads");
     }
     const mm = env.MATCHMAKER.get(env.MATCHMAKER.idFromName(await queue(may.pooled)), region ? { locationHint: REGION_HINT[region] } : undefined);
     const ticket = url.searchParams.get("ticket");
@@ -842,7 +842,7 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
         // (The silent pool read again too: a ticket made before the account was pooled or released is dropped, and the app asks afresh.)
         const recheck = uid ? { uid, drop: !!leaves?.lockedUntil || cup, notBefore: leaves?.delaySec ? Date.now() + leaves.delaySec * 1000 : null, pool: may.pooled } : undefined;
         const answer = await (await queue(false)).duelNext(ticket, undefined, recheck);
-        if (leaves?.lockedUntil && !("code" in answer)) return lockedAnswer(leaves);
+        if (leaves?.lockedUntil && !("code" in answer)) return lockedAnswer(lockRefusal(leaves, "1v1"), "ranked.locked");
         if (cup && !("code" in answer)) return json({ message: WEEKLY_CUP_TEXT.inCup }, 409);
         return json(answer);
       }
@@ -861,7 +861,7 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
         isPaused(env, "leave-penalties") ? null : rankedLeaves(reads, me.id, now),
         inCupPlay(reads, me.id, now).catch(() => false),
       ]);
-      if (leaves?.lockedUntil) return lockedAnswer(leaves);
+      if (leaves?.lockedUntil) return lockedAnswer(lockRefusal(leaves, "1v1"), "ranked.locked");
       if (cup) return json({ message: WEEKLY_CUP_TEXT.inCup }, 409);
       if (leaves?.delaySec) countCall("ranked.delayed");
       const delay = leaves?.delaySec ? { notBefore: now + leaves.delaySec * 1000 } : {};
@@ -1084,10 +1084,10 @@ async function autochessRoute(request: Request, env: Env, url: URL, waitUntil: W
   return status.yours ? json({ open: true, phase: status.phase }) : json({ open: false, message: SERVER_LINES.othersGame }, 403);
 }
 
-/** Ranked 1 v 1's refusal while its leave rules lock it (403 { message, lockedUntil, lock }, as the other modes' modeRefusal; the app shows the message). */
-function lockedAnswer(leaves: RankedLeaves): Response {
-  countCall("ranked.locked");
-  return json(lockRefusal(leaves, "1v1"), 403);
+/** PLAY's refusal while a mode's leave rules lock it (403 { message, lockedUntil, lock }; the app shows the message), counted per mode (1 v 1's as `ranked.locked`). */
+function lockedAnswer(locked: ModeRefusal, count: string): Response {
+  countCall(count);
+  return json(locked, 403);
 }
 
 /**
