@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 05:19Z.** **#1909**'s short look on d0ccc1f1e: three fixes in one more push (Leave while connecting made a new party; signing out while a Squads party searches; the tower's join words), main merged in -> sha -> look at those three -> new full run. Its run is canceled. Runs going: #1906, #1915, #1908, #1913, #1910, #1914, main 8d54fff6 then 57c2d2dc.
+
 - **Dec 30 05:09Z.** **#1912 merged: crowded Chess Town, own name on top, the lobby's maker keeps Start; main 57c2d2dc8617, live** (2,314 passed, 0 flaky). `claude/1v1-feel` conflicts with main in duel.ts (it merges main anyway after #1906 and wake-fresh). **#1914**: delta clean; the cut-off log line goes to `claude/soundtrack-2` (session_01JuCWRtX2zoF2MLCEYdvu6E). **`claude/squads-party-seats`** starts from main after #1913 and #1909, covers the 50 v 50 too, full lane.
 
 - **Dec 30 05:14Z.** **`claude/wake-fresh`** c29549904 (a phone's clock right after a sleep; a second socket beside the first): independent review started (`notes/briefs/review-wake-fresh.md`); merges main after #1908 -> PR targeted (runs everything); then `1v1-feel` merges after it. **`claude/admin-as-player`** 28afc772b: review's fixes in, delta by session_01JuCWRw2veFnfEyYZ3FEVv9; merges main after #1910 -> PR full-e2e.
