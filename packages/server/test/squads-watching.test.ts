@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { FRONT_DOOR, SQUADS, SQUADS_LOBBY, voteResultMs } from "@chessroyale/core";
+import { FRONT_DOOR, PARTY_LEAD, SQUADS, SQUADS_LOBBY, voteResultMs } from "@chessroyale/core";
 import { SQUADS_PROTOCOL, squadsVotes } from "@chessroyale/chess/squads";
 import { squadsLobby } from "./squads-fixture.ts";
 
@@ -153,6 +153,9 @@ describe("squads lobby: who's watching", () => {
     for (const id of [a!, b!]) how === "canceled" ? L.core.message(id, { t: "leave" }) : L.core.disconnect(id);
     L.advance(6_000);
     expect(L.core.record.phase).toBe("waiting");
+    // (Past the fill time, but gone for less than a leader's hold: a short drop, never the end of their game.)
+    expect(L.core.partyState("PASS").is).toBe("on");
+    L.advance(PARTY_LEAD.leadHoldMs);
     expect(L.core.partyState("PASS").is).toBe("over");
   });
 

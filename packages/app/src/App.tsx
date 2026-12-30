@@ -564,6 +564,8 @@ function leftNote(how: LeftHow | null | undefined): string {
   if (how === "afk") return t("notices.leftAfk", { n: CROWD_MISSES.allowed + 1 });
   return t("notices.leftResigned");
 }
+/** Why a match's lobby is gone. */
+const endedNote = (why: LobbyGone, how?: LeftHow | null): string => (why === "idle" ? t("notices.lobbyClosed") : why === "left" ? leftNote(how) : t("notices.matchEnded"));
 
 /**
  * Back from Google: ?signin=google (or claim, failed, closed, young, paused: the effect that reads it). Read once, then tidied out of the address bar.
@@ -1138,6 +1140,8 @@ export function App() {
       if (m.towerParty && towerReturn.current) {
         setCurrentMatch(null);
         forgetSeat(m.code);
+        // (The room's own word is the town's while you wait in it; else why you're back: away too long, or it ended without you.)
+        if (!floorWaits) setTowerPartyNote(endedNote(m.gone!, m.leftHow));
         return intoTower(m, unmet(m), floorWaits);
       }
       showEnded(m.code, m.gone!, result, m.leftHow);
@@ -3398,7 +3402,7 @@ export function App() {
   // ?nolanding (a test switch): straight to home, without the landing page.
   const noLanding = testParams().has("nolanding");
   const inviteCode = invite === "open" ? linkCode : undefined;
-  const notice = ended ? (ended.why === "idle" ? t("notices.lobbyClosed") : ended.why === "left" ? leftNote(ended.how) : t("notices.matchEnded")) : (squadsNote ?? towerPartyNote ?? undefined);
+  const notice = ended ? endedNote(ended.why, ended.how) : (squadsNote ?? towerPartyNote ?? undefined);
   // Ranked's leave rules (L1): home's note after a dodge, or while finishing games would clear a delay; dismissed for the tab.
   // (50 v 50's and Squads' own marks warn the same way before their locks: Dec 5.)
   const leaves = leavesNote(profile?.leaves ?? null) ?? modeLeavesNote("crowd", profile?.modeLeaves?.crowd ?? null) ?? modeLeavesNote("squads", profile?.modeLeaves?.squads ?? null);

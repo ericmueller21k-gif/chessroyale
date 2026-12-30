@@ -668,6 +668,24 @@ test("kicked from a party, and invited back after it (Dec 30: neither said a wor
   await expect(clerk.locator(".tw-seat:not(.free)")).toHaveCount(1);
 });
 
+test("away from a party's floor too long (Dec 30: you were back in the tower with no word): back in the tower, told why @phone-only", async ({ browser }) => {
+  test.setTimeout(180_000);
+  let gone: () => void = () => undefined;
+  const { page, start } = await atClerk(browser, "Ann Away", true, (p) =>
+    p.routeWebSocket(/\/api\/lobby\/[^/]+\/ws/, (ws) => {
+      const server = ws.connectToServer();
+      let off = false;
+      server.onMessage((m) => void (off || ws.send(m)));
+      gone = () => ((off = true), ws.send(JSON.stringify({ t: "error", message: "", left: { how: "away", result: null } })));
+    }),
+  );
+  await start("Start together");
+  await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
+  gone();
+  await expect(page.getByText(/^You were away from that match too long/)).toBeVisible({ timeout: 40_000 });
+  await expect(page).toHaveURL(/\/town/);
+});
+
 /** An admin on the tower clerk's card, with two bots in their party (`party`). */
 test("a party floor's room closed before you got in (Dec 30: you stood in its floor room for good, with no word): down to the lobby, told so, still in your party @phone-only", async ({ browser }) => {
   test.setTimeout(180_000);
@@ -772,7 +790,9 @@ for (const lost of ["the server doesn't answer", "you go out during the walk"] a
       await card.getByRole("button", { name: "Go in" }).click();
       await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
     }
-    await tapRoom(page, "keeper", "Clerk");
+    const clerk = await tapRoom(page, "keeper", "Clerk");
+    // (Out during the walk, then in again: back in your party (Dec 30), so you leave it for a climb of your own.)
+    if (lost === "you go out during the walk") await clerk.getByRole("button", { name: "Leave party" }).click({ timeout: 20_000 });
     await start("Start");
     await expect.poll(async () => (await floorNow(page))?.mates ?? null, { timeout: 60_000 }).toBe(0);
   });

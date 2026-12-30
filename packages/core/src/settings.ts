@@ -881,11 +881,12 @@ export const CROWD_PARTY: { ranked: boolean; awayStopMs: number } = {
  * - `afterGameMs`: how long they keep it after the party's game ends (reading the end page is normal play). The later of the two counts.
  * - `gameCheckMs`: how often a party with someone back and its leader still away asks the game whether it's over (the tower's has its own).
  * - `missesOver`, `missesMs`: a game's room that can't be reached this many times in a row, over at least this long, counts as over.
+ * - `missGapMs`: a miss this long after the last one starts the count again (over the longest wait between two asks, `TOWER_PARTY.floorCheckMs`).
  * - `noShowMs`: a boss or tower room nobody has ever come into closes this long after START (one its players left: leadHoldMs after the last).
  * - `gameMaxMs`: a game counts as over this long after it was placed, whatever its room says: longer than any real one (`lobbyAbandonedMinutes`).
  * - `startMaxMs`: a START whose room still isn't there after this long (the server restarted while making it) is dropped, and may be pressed again.
  */
-export const PARTY_LEAD = { leadHoldMs: 20_000, afterGameMs: 60_000, gameCheckMs: 10_000, missesOver: 3, missesMs: 5 * 60_000, noShowMs: 120_000, gameMaxMs: 3 * 3_600_000, startMaxMs: 60_000 } as const;
+export const PARTY_LEAD = { leadHoldMs: 20_000, afterGameMs: 60_000, gameCheckMs: 10_000, missesOver: 3, missesMs: 5 * 60_000, missGapMs: 150_000, noShowMs: 120_000, gameMaxMs: 3 * 3_600_000, startMaxMs: 60_000 } as const;
 
 /** 32-bit FNV-1a of a string (a bot's name: its fixed rating). */
 function nameHash(name: string): number {

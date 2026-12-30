@@ -580,6 +580,15 @@ export const leaveIsFree = (crowdMoves: number): boolean => crowdMoves < BATTLE_
 export const floorOutcome = (r: "crowd" | "boss" | "draw"): FloorOutcome => (r === "crowd" ? "won" : r === "boss" ? "lost" : "drawn");
 
 /**
+ * A party floor over, as your climb's copy says it (`copy`: the open one, once its floor is written; none: the climb is over): `on` past
+ * the floor, `cleared` (won, maybe while you were away), or still at it (`again`: you left before it counted).
+ */
+export const floorAfter = (copy: Pick<TowerRun, "floor" | "lost"> | null | undefined, floor: number): { on: boolean; cleared: boolean; again: boolean } => {
+  const on = !!copy && copy.floor > floor;
+  return { on, cleared: on && !copy!.lost.includes(floor), again: !!copy && copy.floor === floor };
+};
+
+/**
  * The floor's end, as the result screen shows it: the server's word on the run (`status` "open": climbing on, after a win or a life spent;
  * "top": floor 99 played through; "out"), the lives left after it and the run's floors lost (Nov 20).
  */

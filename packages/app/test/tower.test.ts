@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { BATTLE_TOWER } from "@chessroyale/core";
-import { FloorPlay, MOST_LIVES, TOWER_WORDS, floorOutcome, floorPlan, floorRating, leaveIsFree, livesOf, lostWords, loadKept, readKept, saveKept, settleKept, spentLine, startOver, towerApi, towerBoss, type KeptFloor } from "../src/tower.ts";
+import { FloorPlay, MOST_LIVES, TOWER_WORDS, floorOutcome, floorPlan, floorRating, leaveIsFree, livesOf, lostWords, loadKept, readKept, saveKept, settleKept, spentLine, startOver, towerApi, towerBoss, floorAfter, type KeptFloor } from "../src/tower.ts";
 import { loadWords } from "../src/i18n/index.ts";
 
 beforeAll(() => loadWords(["tower"]));
@@ -314,5 +314,14 @@ describe("the party's plan in words (tower-plan.ts planWords; the review of #835
     // (With its lives once one is spent, Nov 20: no lives left is the longest; three lines at the card's 245 px, measured.)
     const worst = [planWords({ kind: "continue", floor: 98, back, lives: 0 }, "a").line, planWords({ kind: "new", ends: back }, "a").line].map((l) => planWaiting(l, 3));
     expect(worst).toEqual(["Your climb together goes on: floor 98, no lives left. Yours goes back from floor 99, and 3 more. 3 not ready yet.", "A new climb from floor 1. It ends yours on floor 99, and 3 more. 3 not ready yet."]);
+  });
+});
+
+describe("back from a party's floor (Dec 30)", () => {
+  it("won while you were away is cleared, a life spent isn't, left free is the same floor again, no climb left is over", () => {
+    expect(floorAfter({ floor: 5, lost: [2] }, 4)).toEqual({ on: true, cleared: true, again: false });
+    expect(floorAfter({ floor: 5, lost: [2, 4] }, 4)).toEqual({ on: true, cleared: false, again: false });
+    expect(floorAfter({ floor: 4, lost: [] }, 4)).toEqual({ on: false, cleared: false, again: true });
+    expect(floorAfter(null, 4)).toEqual({ on: false, cleared: false, again: false });
   });
 });

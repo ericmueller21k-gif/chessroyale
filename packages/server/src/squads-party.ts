@@ -169,8 +169,8 @@ export interface PartyRecord {
   gameCheckAt?: number;
   /** A 50 v 50 party's lobby was still filling when last asked (good until gameCheckAt): no game holds the lead yet. */
   filling?: true;
-  /** The game's room couldn't be reached: how many times in a row, and since when (gameMissed). */
-  gameMisses?: { n: number; since: number };
+  /** The game's room couldn't be reached: how many times in a row, since when, and the last time (gameMissed). */
+  gameMisses?: { n: number; since: number; last?: number };
 }
 
 /** A 50 v 50 party: whether `userId` would come in by an invite (not a member yet, nor its maker coming in first). */
@@ -353,11 +353,13 @@ export class PartyCore {
     if (this.r.placed?.at === at) delete this.r.gameMisses;
   }
 
-  /** The room of the game placed at `at` couldn't be reached: past PARTY_LEAD.missesOver times in a row and missesMs, the game counts as over. */
+  /** The room of the game placed at `at` couldn't be reached: past PARTY_LEAD.missesOver times in a row and missesMs, the game
+   * counts as over. A miss missGapMs after the last one starts again (nothing asked meanwhile: the leader was back). */
   gameMissed(at: number) {
     if (this.r.placed?.at !== at || !this.gameOn) return;
     const now = this.io.now();
-    const m = (this.r.gameMisses = { n: (this.r.gameMisses?.n ?? 0) + 1, since: this.r.gameMisses?.since ?? now });
+    const was = this.r.gameMisses && now - (this.r.gameMisses.last ?? -Infinity) <= PARTY_LEAD.missGapMs ? this.r.gameMisses : null;
+    const m = (this.r.gameMisses = { n: (was?.n ?? 0) + 1, since: was?.since ?? now, last: now });
     if (m.n >= PARTY_LEAD.missesOver && now - m.since >= PARTY_LEAD.missesMs) this.gameOver(at);
   }
 

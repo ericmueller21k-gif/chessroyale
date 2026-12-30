@@ -596,8 +596,12 @@ describe("Boss Battle party: the re-review's fixes (#420)", () => {
       expect(core.record.passes, `${ms / 1000} s`).toBeDefined();
       expect(core.leaderNow()).toBe("m1");
     }
+    // (Two misses, the leader back so nothing is asked for 6 minutes, then one more: not a room out of reach for five minutes.)
+    out(10_000);
+    wait(6 * 60_000);
     core.gameMissed(at);
-    expect(core.record.gameMisses).toBeDefined();
+    expect(core.record.passes).toBeDefined();
+    expect(core.record.gameMisses).toMatchObject({ n: 1 });
     core.record.starting = { id: 9, at: 0, members: [], bots: 0, leaderSeat: 0, boss: "gingerbread", difficulty: "normal" };
     core.placedIn("BATT2", 9);
     expect(core.record.gameMisses).toBeUndefined();
