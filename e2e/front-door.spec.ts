@@ -390,7 +390,17 @@ test("Back closes a window, and the page under it stays as you left it (Dec 30):
   await expect(play).toBeVisible();
   // Auto chess's first page: the browser's Back is home.
   await page.getByRole("main").getByRole("button", { name: /^Auto chess/ }).click();
-  await expect(page.getByRole("button", { name: "Play a bot" })).toBeVisible();
+  const bot = page.getByRole("button", { name: "Play a bot" });
+  await expect(bot).toBeVisible();
+  if (!isMobile) {
+    // (A page opened over it by the side menu: Back is Auto chess.)
+    await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Settings", exact: true }).click();
+    await expect(page).toHaveURL(/\/settings/);
+    expect(page.url()).not.toContain("start");
+    await page.getByRole("button", { name: /^Back/ }).first().click();
+    await expect(bot).toBeVisible();
+    expect(path()).toBe("/autochess");
+  }
   await page.evaluate(() => history.back());
   await expect(play).toBeVisible();
   // A link that opens a window opens it once.

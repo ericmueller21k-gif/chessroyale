@@ -30,7 +30,7 @@ import { QueueLine, QueueScreen } from "./screens/Queue.tsx";
 import { PlayerProfileScreen } from "./screens/PlayerProfile.tsx";
 import { showBanNotice } from "./components/FairPlay.tsx";
 import { closeProfile, openProfile, profileBack, profileTarget, useProfileTarget, type ProfileTarget } from "./profile-nav.ts";
-import { appDrawn, pageBack, screenStep, stepTaken, syncStep, viewId, viewOfAddress, viewOfStep, viewUnder, type FrontView } from "./front-steps.ts";
+import { appDrawn, onAutoChess, pageBack, screenStep, stepTaken, syncStep, viewId, viewOfAddress, viewOfStep, viewUnder, type FrontView } from "./front-steps.ts";
 import { ShopScreen } from "./screens/Shop.tsx";
 import { PageLayer, layerTakesPop } from "./components/PageLayer.tsx";
 import { closeOnTop } from "./back-steps.ts";
@@ -663,7 +663,12 @@ export function App() {
    * Open the home screen's boss menu or Play with friends: the computer's side menu, or the hidden /bosses (Eric's way
    * straight to the solo boss picker, unlisted, not admin-gated; Oct 16). Used once: a match started clears it.
    */
-  const [homeIntent, setHomeIntent] = useState<{ kind: "boss" | "friends" | "quests"; n: number } | null>(() => (location.pathname === "/bosses" ? { kind: "boss", n: 0 } : null));
+  const [homeIntent, setHomeIntent] = useState<{ kind: "boss" | "friends" | "quests"; n: number } | null>(() => {
+    if (location.pathname !== "/bosses") return null;
+    // (Its address goes as it's read, before the window's own step: closed, a reload is home.)
+    history.replaceState(history.state, "", `/${location.search}`);
+    return { kind: "boss", n: 0 };
+  });
   /** The Boss raid screen (the Solo Boss Mode card on home, the side menu's Solo Boss Mode, ?mode=raid). */
   // (/boss: Boss Battle's own address since Dec 3, so a reload stays on it.)
   const [raidOpen, setRaidOpen] = useState(() => raidInUrl() || location.pathname === "/boss" || !!bossPartyLinkCode || takePlace("raid") === true);
@@ -1711,6 +1716,11 @@ export function App() {
       // moves (as before: no page shows over a game).
       if (!frontDoor.current) return keepAddress();
       const step = leftover ? ({ page: "home" } as const) : viewOfStep();
+      // (Auto chess's own step, with a page over it from the side menu: Auto chess again. Dec 30.)
+      if (!step && onAutoChess()) {
+        showViewRef.current({ page: "home" });
+        return setShowAutoChess(true);
+      }
       // (A step of the page already on screen: what the town, a battle or a reload with a window open left behind. Back goes past it, or
       // the tap would do nothing. Dec 30.)
       if (step && viewId(step) === viewId(frontViewRef.current())) return history.back();
@@ -3209,7 +3219,7 @@ export function App() {
   // (What leaving would lose is the page's to say: a bot game, a game against a person, or nothing before one: AutoChess.tsx.)
   const autoExit: AcExit = useRef<MatchExit | null>(null);
   autoExit.redraw = () => rerender(null);
-  const autoNav = sideNav("auto", () => autoExit.current, autoOut);
+  const autoNav = sideNav("auto", () => autoExit.current, () => setShowAutoChess(false));
   // (Once the game is out, the page the side menu asked for: a match gone or at its results, a duel over, a squad out, auto chess left.)
   useEffect(() => {
     const s = sideNext;
@@ -4077,11 +4087,7 @@ export function App() {
         chat={chat}
         side={side}
         intent={homeIntent}
-        onIntentUsed={() => {
-          setHomeIntent(null);
-          // (/bosses has done its job: a reload is home.)
-          if (location.pathname === "/bosses") history.replaceState(history.state, "", `/${location.search}`);
-        }}
+        onIntentUsed={() => setHomeIntent(null)}
         raid={raidOpen}
         full={raidFull}
         onChessTown={nav.chessTown}

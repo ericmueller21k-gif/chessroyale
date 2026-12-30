@@ -51,6 +51,8 @@ function keptSearch(full = false): string {
   q.delete("at");
   // (The shop's Crates tab link is the shop's, read as it opens.)
   q.delete("crates");
+  // (Auto chess's own: its first page, or a game.)
+  if (onAutoChess()) for (const k of ["start", "game"]) q.delete(k);
   if (!full) q.delete("mode");
   else q.set("mode", "raid");
   // (As it was written: "?nolanding", not "?nolanding=".)
@@ -95,6 +97,9 @@ export function viewUrl(v: FrontView): string | null {
 /** Screens that aren't pages, with addresses of their own. */
 const SCREENS = /^\/(town|tower|colosseum|autochess)\/?$/;
 
+/** The step on top is Auto chess's own (its address, no page in it). */
+export const onAutoChess = (): boolean => !viewOfStep() && /^\/autochess\/?$/.test(location.pathname);
+
 /** The page an address opens (a step with no page of its own: one from before this, or a link): every page's address, else home. */
 export function viewOfAddress(path: string): FrontView {
   if (path === "/settings") return { page: "settings" };
@@ -133,6 +138,8 @@ export function syncStep(v: FrontView): void {
     if (JSON.stringify(cur) !== JSON.stringify(v)) history.replaceState({ ...s, front: v }, "", location.href);
     return;
   }
+  // (Out of Auto chess by the side menu: its step stays under the page, so Back is Auto chess. Dec 30.)
+  if (!cur && drawn && onAutoChess()) return history.pushState({ front: v, under: s?.under ?? { page: "home" } }, "", viewUrl(v) ?? "/");
   if (!cur) {
     // (A town's step it replaces isn't the town's any more: the town pushes its own again if it opens from here.)
     const { townStep: _, ...rest } = s ?? {};

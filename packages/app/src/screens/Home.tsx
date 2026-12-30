@@ -998,14 +998,14 @@ export function HomeScreen({
   // week at most (events.ts popDue; Eric, Dec 17), never for an event you've already seen it for, by itself or a tap, and never over the
   // walkthrough, a search or another notice. `?events=open` opens it (a test switch and a link).
   const events = useEvents();
-  const [eventsOpen, setEventsOpen] = useState(() => new URLSearchParams(location.search).get("events") === "open");
-  // (The link opens it once: coming back to home, or a reload, doesn't open it again.)
-  useLayoutEffect(() => {
-    const u = new URL(location.href);
-    if (u.searchParams.get("events") !== "open") return;
-    u.searchParams.delete("events");
-    history.replaceState(history.state, "", u.pathname + u.search + u.hash);
-  }, []);
+  const [eventsOpen, setEventsOpen] = useState(() => {
+    // (The link opens it once, so it goes as it's read, before the pop-up's own step: back on home, or a reload, doesn't open it again.)
+    const q = location.search;
+    const rest = q.replace(/([?&])events=open(&|$)/, (_, before, after) => (after ? before : ""));
+    if (rest === q) return false;
+    history.replaceState(history.state, "", location.pathname + rest + location.hash);
+    return true;
+  });
   useHoldTutorials(carded || queueing || !!raid || friends || party || !!bossMenu || botBox || chatSheet || quests.open || eventsOpen || !!cut.reward);
   // (Home's one pop-up a visit, after a first finished game: first-games.ts, Dec 3. A tap on the Events card always opens it.)
   const due = popDue(events);
