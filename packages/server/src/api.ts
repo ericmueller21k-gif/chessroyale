@@ -1094,7 +1094,12 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return json(await yours((await getUser(sql, current.id))!));
   }
 
-  // POST /api/me/email {email, code, now?}: ties an address to the account you're on, with the code emailed to it (POST /api/auth/email/start),
+  // A request about the account is for the account the page shows: it says which (`user`, its id), and another's is a 409, nothing done. None is
+  // a page from before it said so: told to reload, but for a sign-out and the download (`old`), which go on.
+  const forAnother = (user: unknown, old = false): Response | null =>
+    user === current.id || (old && user === undefined) ? null : json({ message: user === undefined ? SERVER_LINES.oldPage : SERVER_LINES.otherAccount }, 409);
+
+  // POST /api/me/email {email, code, now?, user}: ties an address to the account you're on, with the code emailed to it (POST /api/auth/email/start),
   // and the password the account has, if any (`now`), unless this browser just signed in: an address is a way in, and a borrowed phone's holder
   // may not add theirs.
   // It never switches to another account: an address one has already is refused, which only someone reading that mailbox can learn.
@@ -1104,8 +1109,10 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (!key) return json({ message: SERVER_LINES.emailOff }, 503);
     if (isPaused(env, "signin", now)) return pausedResponse("signin");
     if (!isSignedIn(current)) return json({ message: SIGN_IN_TO_PLAY }, 401);
+    const b = (await jsonBody(request)) as { email?: unknown; code?: unknown; now?: unknown; user?: unknown };
+    const no = forAnother(b.user);
+    if (no) return no;
     if (current.email) return json({ message: CONFIRM_EMAIL_LINES.has }, 409);
-    const b = (await jsonBody(request)) as { email?: unknown; code?: unknown; now?: unknown };
     const address = cleanEmail(b.email);
     if (!address || typeof b.code !== "string") return json({ message: SERVER_LINES.enterCode }, 400);
     if (current.pass_at && !(await callerMaySend(env, request, "change"))) return json({ message: SIGN_UP_LINES.fromHere }, 429);
@@ -1130,7 +1137,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return json(await yours(user));
   }
 
-  // POST /api/me/password {password, now?}: sets the account's password, or changes it, and signs out every other browser. Changing one
+  // POST /api/me/password {password, now?, user}: sets the account's password, or changes it, and signs out every other browser. Changing one
   // takes the password it has (`now`), unless this browser signed in within PASSWORD.freshMinutes: that's how a forgotten one is replaced,
   // after signing in with an emailed code. The owner hears of it by email, and trading pauses as after any new way in (trades.ts).
   if (path === "/api/me/password" && request.method === "POST") {
@@ -1139,7 +1146,9 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (!keys) return json({ message: SIGN_UP_LINES.off }, 503);
     if (isPaused(env, "signin", now)) return pausedResponse("signin");
     if (!isSignedIn(current) || !token) return json({ message: SIGN_IN_TO_PLAY }, 401);
-    const b = (await jsonBody(request)) as { password?: unknown; now?: unknown };
+    const b = (await jsonBody(request)) as { password?: unknown; now?: unknown; user?: unknown };
+    const no = forAnother(b.user);
+    if (no) return no;
     const weak = passwordProblem(b.password, current.name, current.email);
     if (weak) return json({ message: weak }, 400);
     // (The first password: a browser that just signed in, and the account's name has to be one it signs in by. Told before the caller's
@@ -1212,9 +1221,11 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return json({ ok: true });
   }
 
-  // GET /api/me/data: "Download my data" (Settings), everything kept about your account as a JSON file, the global
+  // GET /api/me/data?user=: "Download my data" (Settings), everything kept about your account as a JSON file, the global
   // chat's lines (the live hub's) included. See account-data.ts.
   if (path === "/api/me/data" && request.method === "GET") {
+    const no = forAnother(url.searchParams.get("user") ?? undefined, true);
+    if (no) return no;
     const hub = env.LIVE
       ? await liveHub(env as Required<Pick<AccountEnv, "LIVE">>)
           .accountData(current.id)
@@ -1229,7 +1240,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       },
     });
   }
-  // POST /api/me/delete {confirm: "delete"}: "Delete account" (Settings, after a confirmation). Everything personal goes
+  // POST /api/me/delete {confirm: "delete", user}: "Delete account" (Settings, after a confirmation). Everything personal goes
   // (account-data.ts), every session with it (signed out on every device), and the live hub forgets the account
   // (online now, its global chat lines). The app then starts afresh as a new guest.
   /** The live hub forgets an account that's gone: its chat lines and presence. */
@@ -1242,8 +1253,10 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   if (path === "/api/me/delete" && request.method === "POST") {
     // Only from this site's own page, as JSON (a form from anywhere else can't send it), and only confirmed.
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
-    const b = (await jsonBody(request)) as { confirm?: unknown };
+    const b = (await jsonBody(request)) as { confirm?: unknown; user?: unknown };
     if (b?.confirm !== "delete") return json({ message: SERVER_LINES.confirmDelete }, 400);
+    const no = forAnother(b.user);
+    if (no) return no;
     // (Its open checkouts closed at Stripe first (PR 8), so none is paid after it goes; one paid anyway is refunded at once: unclaimed.)
     const stripe = stripeOf(env, fetcher);
     if (stripe) for (const id of await openCheckouts(sql, current.id, now)) await expireSession(stripe, id).catch(() => undefined);
@@ -1926,9 +1939,13 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
 
   // POST /api/auth/logout: a fresh guest on this device (where sign-in is set up, the empty guest profile with no account or session, Dec 14;
   // elsewhere a guest account). POST /api/auth/logout/everywhere (Settings' "Sign out everywhere", Dec 3):
-  // every session of a signed-in account ends (another device, a copied cookie), then the same. A guest has only this device's.
+  // every session of a signed-in account ends (another device, a copied cookie), then the same. A guest has only this device's. Both take
+  // {user}, the page's, as the delete does; a page from before it said so can still sign out.
   const everywhere = path === "/api/auth/logout/everywhere";
   if ((path === "/api/auth/logout" || everywhere) && request.method === "POST") {
+    const said = (await jsonBody(request)).user;
+    const no = forAnother(said, true);
+    if (no) return no;
     if (everywhere && isSignedIn(current)) {
       await endForgotten(() => forgetUser(current.id), () => endAllSessions(sql, current.id));
     } else if (token) {

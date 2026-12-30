@@ -516,7 +516,7 @@ export async function accountHunt(
             });
         }
       } else if (a && !a.dead && special < 0.56) jobs.push({ a, b, act: { name: "log out", key: id(), send: () => call(b, `/api/auth/logout${rand() < 0.3 ? "/everywhere" : ""}`, {}), after: (r) => void (r.status === 200 && (b.who = null)) } });
-      else if (a && !a.dead && special < 0.64) jobs.push({ a, b, act: { name: "delete account", key: "deleted", send: () => call(b, "/api/me/delete", { confirm: "delete" }), after: (r) => void (r.status === 200 && (a.dead = true)) } });
+      else if (a && !a.dead && special < 0.64) jobs.push({ a, b, act: { name: "delete account", key: "deleted", send: () => call(b, "/api/me/delete", { confirm: "delete", user: a.id }), after: (r) => void (r.status === 200 && (a.dead = true)) } });
       else if (!a || a.dead) {
         // Signed in again (a new account, where the old one was deleted), here or on two devices at once.
         const email = a?.email ?? pick(everyone).email;
@@ -530,7 +530,7 @@ export async function accountHunt(
       const doomed = jobs.length && rand() < 0.08 ? pick(jobs) : null;
       if (doomed && !doomed.a.dead && !jobs.some((j) => j.act.name === "delete account")) {
         const d = doomed.b.who === doomed.a ? doomed : null;
-        if (d) jobs.push({ a: d.a, b: d.b, act: { name: "delete account", key: "deleted", send: () => call(d.b, "/api/me/delete", { confirm: "delete" }), after: (r) => void (r.status === 200 && (d.a.dead = true)) } });
+        if (d) jobs.push({ a: d.a, b: d.b, act: { name: "delete account", key: "deleted", send: () => call(d.b, "/api/me/delete", { confirm: "delete", user: d.a.id }), after: (r) => void (r.status === 200 && (d.a.dead = true)) } });
       }
 
       const names = jobs.map((j) => `${j.act.name} (${j.a.email})`).join(" + ");
