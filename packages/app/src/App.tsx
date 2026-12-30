@@ -34,6 +34,7 @@ import { appDrawn, onAutoChess, pageBack, screenStep, stepTaken, syncStep, viewI
 import { ShopScreen } from "./screens/Shop.tsx";
 import { PageLayer, layerTakesPop } from "./components/PageLayer.tsx";
 import { closeOnTop } from "./back-steps.ts";
+import { goToRoom } from "./town/spot.ts";
 import { closeSignUp, goSignUp, guestTap, openSignUp, setSignUpRoute } from "./signup-prompt.ts";
 import { useTrialOver } from "./trial.ts";
 import { PickName } from "./screens/PickName.tsx";
@@ -4087,6 +4088,7 @@ export function App() {
         initial={showShop === "shop" ? undefined : showShop}
         onTab={setShowShop}
         onHandbook={nav.handbook}
+        toSmith={() => (goToRoom("shop", "aside"), nav.chessTown())}
         onBack={() => pageBack(() => setShowShop(false))}
       />
       </FrontFrame>

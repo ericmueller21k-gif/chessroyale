@@ -2693,7 +2693,7 @@ test("locker: a copy that never trades says Not tradeable, stacks apart, and its
   const sizes = await tiles.evaluateAll((els) => els.map((e) => `${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`));
   expect(new Set(sizes).size, `every tile the same size: ${sizes.join(" ")}`).toBe(1);
   // The etched one: its corner mark clear of its ribbon.
-  const cell = page.locator(".locker-cell").filter({ has: page.getByRole("button", { name: /^Candy Cane, Red, purity [\d.]+%, not tradeable, with a scoresheet\./ }) });
+  const cell = page.locator(".locker-cell").filter({ has: page.getByRole("button", { name: /^Candy Cane, Red, purity [\d.]+%, not tradeable, with an etching\./ }) });
   const ribbon = await cell.locator(".locker-never .not-tradeable").boundingBox();
   const mark = await cell.getByTestId("etch-mark").boundingBox();
   expect(ribbon && mark, "the ribbon and the mark both show").toBeTruthy();

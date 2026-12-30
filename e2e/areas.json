@@ -440,6 +440,7 @@
       "paths": [
         "packages/server/src/boss-party.ts",
         "packages/server/src/squads-party.ts",
+        "packages/server/src/party-seats.ts",
         "packages/app/src/solo-party.ts"
       ],
       "specs": ["e2e/boss-party.spec.ts", "e2e/boss-select.spec.ts", "e2e/squads.spec.ts"]
@@ -902,6 +903,7 @@
         "packages/app/src/screens/Lobby.tsx",
         "packages/app/src/components/LobbyChat.tsx",
         "packages/server/src/matchmaker.ts",
+        "packages/server/src/party-seats.ts",
         "packages/server/src/queue.ts",
         "packages/server/src/codes.ts"
       ],
@@ -1097,7 +1099,7 @@
       "specs": ["e2e/trades.spec.ts"]
     },
     "scoresheets (Dec 17: etchings, the Forge's buy and use, a crate's etching, counting at a match's end; part 2's screens: the walrus's Forge, the item card's plate, the end page's line)": {
-      "paths": ["packages/server/src/scoresheets.ts", "packages/server/src/scoresheets-store.ts", "packages/server/src/scoresheets-count.ts", "packages/chess/src/etch-moves.ts", "packages/app/src/scoresheets/**", "packages/app/src/characters/walrus.ts", "e2e/scoresheets.spec.ts"],
+      "paths": ["packages/server/src/scoresheets.ts", "packages/server/src/scoresheets-store.ts", "packages/server/src/scoresheets-count.ts", "packages/chess/src/etch-moves.ts", "packages/app/src/scoresheets/**", "packages/app/src/characters/walrus.ts", "packages/app/src/characters/walrus-sounds.ts", "e2e/scoresheets.spec.ts"],
       "specs": ["e2e/scoresheets.spec.ts", "e2e/focus-mode.spec.ts", "e2e/trades.spec.ts", "e2e/shop.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/crowd.spec.ts", "e2e/squads.spec.ts", "e2e/xp.spec.ts"]
     },
     "friends": {
@@ -1235,6 +1237,7 @@
         "packages/app/src/duel.ts",
         "packages/app/src/duel-finisher.ts",
         "packages/app/src/duel-cues.ts",
+        "packages/app/src/duel-back.ts",
         "packages/app/src/components/BoardFinisher.tsx",
         "packages/app/src/components/board-finisher.css",
         "packages/app/src/ranked.ts",

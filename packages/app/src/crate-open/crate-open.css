@@ -534,6 +534,21 @@
 .reveal-actions.quiet {
   pointer-events: none;
 }
+/* (The Forge Crate's card: "To the blacksmith" across the top, Wear and Done half each under it, on every screen and in every language.
+   Three in one row had no room for "Wearing it", so a tap on Wear moved the buttons.) */
+.reveal-actions.to-smith {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+}
+.reveal-actions.to-smith > .ff-button {
+  justify-self: stretch;
+  padding-inline: 4px;
+}
+.reveal-actions.to-smith > .reveal-smith {
+  order: -1;
+  grid-column: 1 / -1;
+}
 /* (A long name's two rows apart, a name of one row as tall as before.) */
 .crate-opening .reveal-name {
   line-height: 1.35;

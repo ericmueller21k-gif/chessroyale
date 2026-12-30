@@ -24,7 +24,7 @@ import { BOARD } from "@chessroyale/core";
 import { haptic, hapticAtLift, hapticAtPress, type LiftTick } from "../haptics.ts";
 import { applyMove, isChess960Fen, pieceAt, sideToMove, touchesDark } from "@chessroyale/chess";
 import { BoardTurn, coordLabel, type QuarterTurn } from "../board-view.ts";
-import { BRUSHES, FILES, NO_MARKS, SLIDE_MS, arrowColor, boardInputs, boardSize, castleAim, cellOf, destsFor, drawArrows, follow, gestureMoves, highlightColor, inCheckDrawn, marksEmpty, pieceClass, pickedUp, pieceCloseTo, positionKey, premoveDests, premovePieces, premoveQueueTurn, promoAt, promoNow, premoveSquares, pressDown, promoPremoveAt, pressMove, pressUp, readPieces, refusedMove, slidePiece, squareAtPoint, stillRunning, toggleArrow, toggleSquare, userArrowShape, USER_ARROW, type BoardPiece, type Box, type PieceCode, type Premove, type Press, type PressBoard } from "./logic.ts";
+import { BRUSHES, FILES, NO_MARKS, SLIDE_MS, arrowColor, boardInputs, boardSize, castleAim, cellOf, destsFor, drawArrows, follow, gestureMoves, highlightColor, inCheckDrawn, marksEmpty, pieceClass, pickedUp, pieceCloseTo, positionKey, premoveDests, premovePieces, premoveQueueTurn, promoAt, promoNow, promoPicks, premoveSquares, pressDown, promoPremoveAt, pressMove, pressUp, readPieces, refusedMove, slidePiece, squareAtPoint, stillRunning, toggleArrow, toggleSquare, userArrowShape, USER_ARROW, type BoardPiece, type Box, type PieceCode, type Premove, type Press, type PressBoard } from "./logic.ts";
 import { boardRatio } from "../fit/page.ts";
 import type { BoardProps } from "./types.ts";
 import { boardMarksOn, premovesOn } from "../prefs.ts";
@@ -121,8 +121,8 @@ export function OwnBoard(props: BoardProps) {
   atRef.current = at;
   const premoveAt = promoPremoveAt(premove?.key, premovesOn());
   const [opened, setOpened] = useState<PromotionAt | null>(null);
-  /** The press now went down on the picker itself, around its pieces (only its click cancels). */
-  const promoDown = useRef(false);
+  /** What the last press on the picker went down on: only that press's click cancels or picks. */
+  const promoDown = useRef<Element | null>(null);
   const promotion = promoNow(opened, at, premoveAt);
   // (And forgotten, as the dark square is: it never comes back when the board does.)
   useLayoutEffect(() => setOpened((o) => promoNow(o, at, premoveAt)), [at, premoveAt]);
@@ -142,7 +142,7 @@ export function OwnBoard(props: BoardProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [promotion]);
 
-  const acts = useMemo<BoardActs>(() => ({ move: (uci, how) => onMoveRef.current?.(uci, how), darkTry: (uci) => onDarkRef.current?.(uci), refused: onRefusedRef, stopped: stoppedRef, promote: (p) => ((promoDown.current = false), setOpened({ ...p, at: p.premove ? `premove:${p.premove.key}` : atRef.current })), selectDark: setDarkSel, local }), []);
+  const acts = useMemo<BoardActs>(() => ({ move: (uci, how) => onMoveRef.current?.(uci, how), darkTry: (uci) => onDarkRef.current?.(uci), refused: onRefusedRef, stopped: stoppedRef, promote: (p) => ((promoDown.current = null), setOpened({ ...p, at: p.premove ? `premove:${p.premove.key}` : atRef.current })), selectDark: setDarkSel, local }), []);
   // (The same element while nothing it shows has changed: Preact leaves it, and everything in it, alone.)
   const layer = useMemo(
     () => <BoardLayer fen={fen} orientation={orientation} lastMove={lastMove} interactive={interactive} moves={moves} arrows={arrows} small={small} animate={animate} marks={marks} dark={dark} darkOn={darkOn} darkSel={darkSel} turn={turn} elephants={elephants} gold={gold} decor={decor} premove={premove} acts={acts} />,
@@ -156,22 +156,24 @@ export function OwnBoard(props: BoardProps) {
       {layer}
       <BoardTurn.Provider value={turn}>{children}</BoardTurn.Provider>
       {promotion && (
-        // (A tap outside the pieces' row cancels; one in it that misses a piece, a gap between two, does nothing: review of #1302, Minor 3.
-        // Only a tap that went down on the picker: the tap that opened it, a premove's tap-tap on a phone, ends with a click on it too.)
+        // (A tap outside the pieces cancels. Only a tap that went down on the picker counts, a piece's too: the tap that opened it, on the
+        // queen's own square, ends with a click there on a phone. A key's click has no `detail`.)
         <div
           class="promo"
           role="dialog"
           aria-label={t("common.promoteTo")}
-          onPointerDown={(e) => (promoDown.current = e.target === e.currentTarget)}
-          onClick={(e) => e.target === e.currentTarget && promoDown.current && cancelPromo()}
+          onPointerDown={(e) => (promoDown.current = e.target as Element)}
+          onClick={(e) => e.target === e.currentTarget && promoDown.current === e.target && cancelPromo()}
         >
-          <div class="promo-row">
-            {(["q", "r", "b", "n"] as const).map((p) => (
+          <div class={`promo-row${turn % 2 ? " across" : ""}`}>
+            {promoPicks(promotion.to).map(({ piece: p, square }) => (
               <button
                 type="button"
                 key={p}
                 class={`promo-piece ${promoWhite ? "white" : "black"} ${p}`}
-                onClick={() => {
+                style={{ transform: place(square, orientation, turn) }}
+                onClick={(e) => {
+                  if (e.detail && !e.currentTarget.contains(promoDown.current)) return;
                   const pr = promotion;
                   setOpened(null);
                   const uci = pr.from + pr.to + p;

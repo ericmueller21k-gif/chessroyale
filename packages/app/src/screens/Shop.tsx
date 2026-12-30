@@ -40,7 +40,7 @@ type Area = (typeof AREAS)[number][0];
  * with your crate items (one place to wear things, Eric, Oct 8, 2026). Chat packs are yours to use once you have
  * them. Your choices are saved to your account.
  */
-function ShopTabs({ onBack, initial, onTab, crate, onHandbook, demo }: { onBack: () => void; initial?: Area | "chat"; /** The tab on screen: kept in the page's step, so coming back or a reload shows it (front-steps.ts). */ onTab?: (tab: Area) => void; /** The Crates tab opened at this crate's page. */ crate?: string; onHandbook?: (section: string) => void; /** The locker walk's (tutorial/chest). */ demo?: LockerDemo }) {
+function ShopTabs({ onBack, initial, onTab, crate, toSmith, onHandbook, demo }: { onBack: () => void; /** To the blacksmith with the Forge Crate's item (the shop page's; none over a game or the town). */ toSmith?: () => void; initial?: Area | "chat"; /** The tab on screen: kept in the page's step, so coming back or a reload shows it (front-steps.ts). */ onTab?: (tab: Area) => void; /** The Crates tab opened at this crate's page. */ crate?: string; onHandbook?: (section: string) => void; /** The locker walk's (tutorial/chest). */ demo?: LockerDemo }) {
   const { profile, config, failed } = useAccount();
   // (Your account still on its way: the locker opens at once all the same, its free boards ready, LockerPanel `loading`.)
   const loadingAccount = !profile && !failed && (!config || config.accounts);
@@ -123,7 +123,7 @@ function ShopTabs({ onBack, initial, onTab, crate, onHandbook, demo }: { onBack:
       ) : area === "champions" ? (
         <ChampionsTab />
       ) : config?.accounts && profile && area === "crates" ? (
-        <CratesPanel at={crate} />
+        <CratesPanel at={crate} toSmith={toSmith} />
       ) : area === "locker" && ((config?.accounts && profile) || loadingAccount || demo) ? (
         <LockerPanel onShop={() => setArea("shop")} onChampions={() => setArea("champions")} loading={!profile} demo={demo} />
       ) : (

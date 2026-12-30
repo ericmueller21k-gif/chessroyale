@@ -9,6 +9,7 @@ import {
   boardInputs,
   boardSize,
   castleAim,
+  promoPicks,
   cellOf,
   destsFor,
   dragStarted,
@@ -561,4 +562,9 @@ describe("the promotion picker closes when the board moves on (Dec 6, audit pass
     const normal = { from: "e7", to: "e8", at: promoAt(fen, true) };
     expect(promoNow(normal, promoAt(moved, true), promoPremoveAt("raid:w", true))).toBeNull();
   });
+});
+
+it("a promotion's pieces: the queen on its square, the others down the pawn's own file, either color (Eric, Dec 30)", () => {
+  expect(promoPicks("a8").map((p) => p.piece + p.square)).toEqual(["qa8", "na7", "ra6", "ba5"]);
+  expect(promoPicks("h1").map((p) => p.piece + p.square)).toEqual(["qh1", "nh2", "rh3", "bh4"]);
 });

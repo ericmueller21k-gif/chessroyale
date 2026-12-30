@@ -15,8 +15,8 @@
  *     nor while held) and a mark (ranked_conduct, mode "crowd"), unless PAUSE_LEAVE_PENALTIES; the bot that takes their seat plays at
  *     their 50 v 50 rating (lobby.ts giveSeat, core leaverBotSkill). Too many marks lock the mode's queue (`modeLockOf`), as 1 v 1's.
  */
-import { LEAVES, MODE_API_NAMES, MODE_RANKS_LIVE, crowdRankOf, ladderAfterFee, modeRankSettings, newModeRecord, rankView, type CrowdEntrant, type ModeDone, type ModeRankResult, type ModeRecord, type RankMode, type RankedLeaves, type SquadEntrant } from "@chessroyale/core";
-import { recordResult, stmt, type MatchResult, type ResultEtch, type Sql, type Stmt } from "./accounts.ts";
+import { LEAVES, MODE_API_NAMES, MODE_RANKS_LIVE, crowdRankOf, ladderAfterFee, lockedLine, modeRankSettings, newModeRecord, rankView, type CrowdEntrant, type ModeDone, type ModeRankResult, type ModeRecord, type LeaveMode, type RankMode, type RankedLeaves, type SquadEntrant } from "@chessroyale/core";
+import { d1Sql, recordResult, stmt, type MatchResult, type ResultEtch, type Sql, type Stmt } from "./accounts.ts";
 import { isPaused } from "./kill-switches.ts";
 import type { ModeSeat } from "./lobby.ts";
 import type { SquadsRecord } from "./squads-lobby.ts";
@@ -43,6 +43,20 @@ export async function modeLockOf(env: object & { TEST_SWITCHES?: string }, sql: 
   if (!modeRanksOn(env, mode, now) || isPaused(env, "leave-penalties", now)) return null;
   const leaves = await rankedLeaves(readTogether(sql), userId, now, mode).catch(() => null);
   return leaves?.lockedUntil && leaves.lockedUntil > now ? leaves : null;
+}
+
+/** What a player locked out of a mode is told, where they ask for a seat (the app shows the message). */
+export type ModeRefusal = { message: string; lockedUntil: number | null; lock: RankedLeaves["lock"] };
+
+export const lockRefusal = (leaves: RankedLeaves, mode: LeaveMode): ModeRefusal => ({ message: lockedLine(leaves.lock, LEAVES, mode), lockedUntil: leaves.lockedUntil, lock: leaves.lock });
+
+/**
+ * The lock check for a seat in a mode's public match, one function for PLAY (index.ts), a party's ask (squads-do.ts) and the lobby
+ * (squads-do.ts, lobby-do.ts). Null: go ahead.
+ */
+export async function modeRefusal(env: object & { TEST_SWITCHES?: string; DB?: D1Database }, userId: string | undefined, mode: RankMode, now = Date.now()): Promise<ModeRefusal | null> {
+  const leaves = userId && env.DB ? await modeLockOf(env, d1Sql(env.DB), userId, mode, now) : null;
+  return leaves && lockRefusal(leaves, mode);
 }
 
 /**

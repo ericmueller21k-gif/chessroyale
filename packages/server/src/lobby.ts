@@ -113,6 +113,7 @@ import {
   RIDE_STAY,
 } from "@chessroyale/chess";
 import { seatName } from "./text-filter.ts";
+import { seatIsFor, type SeatAccounts } from "./party-seats.ts";
 import { noteCrowdRound } from "./scoresheets-count.ts";
 import { fightRow, fightStrength, type FightKind, type FightRow, type FightStart } from "./recluse-stats.ts";
 
@@ -429,9 +430,10 @@ export interface LobbyRecord {
   createdAt: number;
   /**
    * A matchmade 50 v 50's parties (Nov 16, docs/decisions/2026-11-16-crowd-party.md), by their pass: the seats held for them
-   * (`size`, until `until`: then any not taken go back to everyone), and who of them has joined. Each plays on one team.
+   * (`size`, until `until`: then any not taken go back to everyone), whose they are (`accounts`: party-seats.ts seatIsFor), and who of them has
+   * joined. Each plays on one team.
    */
-  crowdParties?: Record<string, { size: number; ids: string[]; until: number }>;
+  crowdParties?: Record<string, { size: number; ids: string[]; until: number; accounts?: SeatAccounts }>;
   /** (`phase2`: the Hidden Boss's phase change and four boards online, from the cutscene's hold on: `recluse2`.) */
   phase: "lobby" | "opening" | "vote" | "play" | "scoring" | "reveal" | "stageBreak" | "final" | "boss" | "phase2" | "results";
   humans: Human[];
@@ -1022,6 +1024,13 @@ export const etchLobby = (rec: Pick<LobbyRecord, "auto" | "party" | "overrides">
 export const crowdRankedLobby = (rec: Pick<LobbyRecord, "auto" | "party" | "overrides">): boolean =>
   !!rec.auto && !rec.party && rec.overrides?.mode === "crowd" && !rec.overrides.raid && !rec.overrides.tested;
 
+/** The 50 v 50 party held in a lobby under this pass (its own key only: a pass is the app's word), when its seats are this account's (party-seats.ts). */
+export function crowdPartyFor(rec: Pick<LobbyRecord, "crowdParties">, pass: unknown, userId: string | undefined): NonNullable<LobbyRecord["crowdParties"]>[string] | undefined {
+  const all = rec.crowdParties;
+  const p = typeof pass === "string" && all && Object.hasOwn(all, pass) ? all[pass] : undefined;
+  return p && seatIsFor(p.accounts, userId) ? p : undefined;
+}
+
 /** How a person who left the match is placed for the rank: mid-match (a result was taken: the last place still open), or not at all. */
 const LEFT_MID_MATCH = new Set(["resigned", "away", "kicked", "afk"]);
 
@@ -1462,9 +1471,9 @@ export class LobbyCore {
    * the seats of members still on their way); a `fresh` lobby, made for this party, holds them until its fill at most. True: held
    * (asked again for the same pass: as it was).
    */
-  reserveParty(size: number, pass: string, ms: number, singles = 0, fresh = false): boolean {
+  reserveParty(size: number, pass: string, ms: number, singles = 0, fresh = false, accounts?: SeatAccounts): boolean {
     if (!pass || !(size >= 1) || this.r.party || !isTeamMatch(this.settings)) return false;
-    if (this.crowdPartyOf(pass)) return true;
+    if (Object.hasOwn(this.r.crowdParties ?? {}, pass)) return true;
     if (size > this.seatsLeft() - singles) return false;
     const now = this.io.now();
     const fillAt = this.r.auto?.fillAt ?? null;
@@ -1473,14 +1482,8 @@ export class LobbyCore {
     const half = Math.floor(this.settings.lobbySize / 2);
     if (!packParties(sizes, half, this.settings.lobbySize - half, () => 0.5)) return false;
     const hold = fillAt !== null && fresh ? Math.max(0, Math.min(ms, fillAt - now)) : ms;
-    this.r.crowdParties = { ...(this.r.crowdParties ?? {}), [pass]: { size, ids: [], until: now + hold } };
+    this.r.crowdParties = { ...(this.r.crowdParties ?? {}), [pass]: { size, ids: [], until: now + hold, ...(accounts ? { accounts } : {}) } };
     return true;
-  }
-
-  /** The 50 v 50 party held here under this pass, if any (its own key only: a pass is the app's word). */
-  private crowdPartyOf(pass: unknown): NonNullable<LobbyRecord["crowdParties"]>[string] | undefined {
-    const all = this.r.crowdParties;
-    return typeof pass === "string" && all && Object.hasOwn(all, pass) ? all[pass] : undefined;
   }
 
   /**
@@ -1489,8 +1492,8 @@ export class LobbyCore {
    * (H1). Once the hold ends the door is shut (N4: a pooled friend who joined the party after its Find match can't take a late
    * member's seat in a clean lobby).
    */
-  crowdPassOpen(pass: unknown): boolean {
-    const p = this.crowdPartyOf(pass);
+  crowdPassOpen(pass: unknown, userId?: string): boolean {
+    const p = crowdPartyFor(this.r, pass, userId);
     return !!p && p.ids.length < p.size && p.until > this.io.now();
   }
 
@@ -1734,7 +1737,7 @@ export class LobbyCore {
       pl.members = { ...(pl.members ?? {}), [id]: admit.member };
     }
     // A 50 v 50 party's member: in its group (they'll play on one team), while it has room for them.
-    const crowd = !pl ? this.crowdPartyOf(party.pass) : undefined;
+    const crowd = !pl ? crowdPartyFor(this.r, party.pass, userId) : undefined;
     if (crowd && crowd.ids.length < crowd.size) crowd.ids.push(id);
     if (!this.r.hostId) {
       this.r.hostId = id;
