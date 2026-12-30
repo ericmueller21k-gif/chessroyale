@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30, 23:57Z:** **Board edges part 3** (Auto Chess, puzzles, replays, watched games) approved at a396219be (`claude/board-edges-3`), body `notes/pr-body-board-edges-3.md`: waits for part 1 on main, then one merge,
+  framed boards added to the shared check, new sha, PR. Main's full run on 3d2bf574f: 2,453 passed, 0/0. The next one runs on c6985d7d6.
+
 - **Dec 30, 23:42Z:** **#1956 (Bramble's bubbles) merged and live**, main c6985d7d6; #1965 (dungeon-tokens' lit tile) merged. **#1962** (board edges 1): its full run found 12 failures, seven points, one
   main cause (the boss's bar made as narrow as the 288 px board at 360 x 640: it keeps 332 px now, the one exception to "flush"). My calls: 50 v 50 on phones shows one scoreboard row less
   (2 / 8 / 10), told Eric; 768 x 1024 keeps its rows, pieces beside the arrows; framed boards capped at 4.5 px. New sha due, then one full run; parts 2 and 3 wait for it.

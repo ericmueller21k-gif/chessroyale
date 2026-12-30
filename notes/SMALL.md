@@ -26,3 +26,4 @@
 - **Next PR that touches e2e/helpers.ts:** in `asServerAdmin`, fail at once when repeats share the one admin address (found Dec 30 by the Back sweep's author, 6f6f8816b, unpushed):
   `if (test.info().repeatEachIndex > 0 && test.info().config.workers > 1) throw new Error("A spec file has one admin address: run --repeat-each with --workers 1.");`
 - **Tower split bar, a party at 900 x 700:** "Boingo the Clown" is cut by 19.4 px with "…" (on main too; found Dec 30 by the board-edges author). Eric's rule since Dec 30: names shrink their letters before any "…".
+- **Auto Chess fight in other languages:** the labels "Lv", "pieces", "Income" and the side column's round line run longer than the English in some languages; no check measures them (on main too; board-edges part 3's author, Dec 30).
