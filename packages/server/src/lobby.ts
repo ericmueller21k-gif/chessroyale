@@ -10,7 +10,7 @@ import { hearsTyped, holdTyped, typedReads, typedSay, typedSeat, type TypedHeld,
 import { QUICK_CHAT, botChatLines, canSay, canSayToAll, chatCheck, chatSay, chatSent, mulberry32, noChatSent, ownedChatPacks, type BotChatMoment, type ChatSent, SERVER_LINES } from "@chessroyale/core";
 import { CROWD_PARTY, CRYSTAL_BALL, FAIRPLAY, PLAY_COINS, botStrength, crowdCounts, leaverBotSkill, packParties, type CrowdEntrant, type GameStats, type ModeRecord } from "@chessroyale/core";
 import { crowdPicks, type CrowdBoard, type FairMove } from "@chessroyale/anticheat";
-import { SNOWMAN_MATCH, BOSS_BRAIN, BOSS_CHECK, BOSS_STAND_IN, BOSS_PARTY, BOSS_POWERS, SANTA_MATCH, levelForMaia, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, ENGINE_SERVER, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, steadyVoteOption, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, VOTE_CLOSE_MS, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
+import { PARTY_LEAD, SNOWMAN_MATCH, BOSS_BRAIN, BOSS_CHECK, BOSS_STAND_IN, BOSS_PARTY, BOSS_POWERS, SANTA_MATCH, levelForMaia, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, ENGINE_SERVER, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, steadyVoteOption, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, VOTE_CLOSE_MS, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
 import {
   MatchRunner,
   helpedOn,
@@ -923,6 +923,9 @@ export function lobbyClosing(r: LobbyRecord, connected: boolean, life = LOBBY_LI
   // (A refereed match nobody came to (santa-match.ts: a lost answer, an app closed before the join, a join that failed): it closes at
   // its `startBy`, so its account isn't held "in a match" for the idle rule's hour. The delta review of #1542, Dec 19.)
   if (r.phase === "lobby" && r.party?.referee && !r.humans.length) return { at: r.party.startBy, reason: "idle" };
+  // (A Boss Battle or Battle Tower party's room nobody is in, its members' time to arrive over: it never starts, so it closes.
+  // It held its party's floor, and the lead, for the idle rule's hour: Dec 30.)
+  if (r.phase === "lobby" && r.party?.partyCode && !connected) return { at: Math.max(r.party.startBy, (r.activeAt ?? r.createdAt) + PARTY_LEAD.leadHoldMs), reason: "idle" };
   if (r.phase === "lobby" && !r.auto?.filledAt) return { at: (r.activeAt ?? r.createdAt) + life.lobbyIdleMinutes * min, reason: "idle" };
   if (connected) return null;
   return { at: (r.activeAt ?? r.startedAt ?? r.createdAt) + life.lobbyAbandonedMinutes * min, reason: "abandoned" };

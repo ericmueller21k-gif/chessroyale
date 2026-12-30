@@ -130,18 +130,18 @@ describe("squads lobby: who's watching", () => {
     expect(L.core.record.views?.[b]).toBeUndefined();
   });
 
-  it("a party asks whether it's done here (partyDone, Dec 30): not while its squad plays; once it's placed, its people have left, or for a pass not seated here", () => {
+  it("a party asks whether it's done here (partyState, Dec 30): not while its squad plays; once it's placed, its people have left, or for a pass not seated here", () => {
     const { L, a, b } = relay();
     const home = Object.values(L.core.record.parties).find((p) => p.members.includes(a))!;
     home.pass = "PASS";
-    expect(L.core.partyDone("PASS")).toBe(false);
-    expect(L.core.partyDone("other")).toBe(true);
+    expect(L.core.partyState("PASS").is).toBe("on");
+    expect(L.core.partyState("other").is).toBe("over");
     const squad = L.core.record.squads.find((s) => s.players.some((p) => p.id === a))!;
     L.core.record.placed[squad.id] = 5;
-    expect(L.core.partyDone("PASS")).toBe(true);
+    expect(L.core.partyState("PASS").is).toBe("over");
     delete L.core.record.placed[squad.id];
     for (const id of home.members) L.core.message(id, { t: "leave" });
-    expect(L.core.partyDone("PASS")).toBe(true);
+    expect(L.core.partyState("PASS").is).toBe("over");
     expect(b).toBeTruthy();
   });
 

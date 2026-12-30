@@ -279,7 +279,7 @@ describe("the party's Durable Object (kind crowd)", () => {
     });
     // (The lobby a search found, as its status says.)
     const lobby = { phase: "waiting" as "waiting" | "playing" | "over" | null, asked: 0 };
-    const LOBBIES = { idFromName: (c: string) => c, get: () => ({ status: async () => (lobby.asked++, lobby.phase && { phase: lobby.phase }) }) };
+    const LOBBIES = { idFromName: (c: string) => c, get: () => ({ crowdState: async () => (lobby.asked++, { is: lobby.phase === "playing" ? "on" : lobby.phase === "waiting" ? "filling" : "over" }) }) };
     const env = { DB: d1, MATCHMAKER: { idFromName: (q: string) => q, get: matchmaker }, LOBBIES };
     const party = new SquadsParty(f.ctx, env as never);
     await f.loaded();
@@ -363,5 +363,47 @@ describe("the party's Durable Object (kind crowd)", () => {
     expect(await after(PARTY_LEAD.afterGameMs - 1)).toBe(annId);
     expect(await after(1)).toBe(boId);
     expect(W.lobby.asked).toBe(3);
+  });
+
+  it("a Squads party the same way: the first ask sets a real alarm; a game that ended long ago holds the lead no longer; a lobby that can't be reached counts as over at the third miss (Dec 30)", async () => {
+    let answer: () => { is: "on" | "over"; at?: number } = () => ({ is: "on" });
+    const f = fakeCtx();
+    const party = new SquadsParty(f.ctx, { SQUADS: { idFromName: (c: string) => c, get: () => ({ partyState: async () => answer() }) } } as never);
+    await f.loaded();
+    expect(await party.create("SQPTY", "q", 60_000)).toBe(true);
+    const hello = async (name: string, token?: string) => {
+      const ws = new FakeSocket();
+      ws.serializeAttachment({ name });
+      f.ctx.acceptWebSocket(ws as unknown as WebSocket);
+      await party.webSocketMessage(ws as unknown as WebSocket, JSON.stringify({ t: "hello", v: SQUADS_PROTOCOL, device: "phone", ...(token ? { token } : {}) }));
+      return { ws, ...(ws.sent.find((m) => (m as { t: string }).t === "welcome") as unknown as { memberId: string; token: string }) };
+    };
+    const [ann, bo] = [await hello("Ann"), await hello("Bo")];
+    const record = () => (party as unknown as { record: { leaderId: string; placed?: { at: number }; overAt?: number } }).record;
+    const play = async () => {
+      Object.assign(record(), { state: "placed", leaderId: ann.memberId, placed: { lobby: "SQLOB", pass: "p", at: Date.now() } });
+      for (const ws of f.ctx.getWebSockets()) {
+        ws.close(1000);
+        await party.webSocketClose(ws);
+      }
+      vi.setSystemTime(Date.now() + 40 * 60_000);
+      await hello("Bo", bo.token);
+    };
+    const after = async (ms: number) => (vi.setSystemTime(Date.now() + ms), await party.alarm(), record().leaderId);
+    await play();
+    expect(await after(0)).toBe(ann.memberId);
+    answer = () => ({ is: "over", at: Date.now() - 30 * 60_000 });
+    expect(await after(PARTY_LEAD.gameCheckMs)).toBe(bo.memberId);
+
+    await play();
+    answer = () => {
+      throw new Error("gone");
+    };
+    expect(await after(0)).toBe(ann.memberId);
+    expect(await after(PARTY_LEAD.gameCheckMs)).toBe(ann.memberId);
+    expect(record().overAt! < record().placed!.at).toBe(true);
+    expect(await after(PARTY_LEAD.gameCheckMs)).toBe(ann.memberId);
+    expect(record().overAt).toBe(Date.now());
+    expect(await after(PARTY_LEAD.afterGameMs)).toBe(bo.memberId);
   });
 });

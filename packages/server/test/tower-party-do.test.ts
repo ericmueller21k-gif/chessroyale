@@ -314,6 +314,21 @@ describe("who leads after a floor (Dec 30: everyone's party socket closes as a f
     expect(b.party()!.party.tower!.plan).toMatchObject(plan);
   });
 
+  it("the floor's room out of reach three times in a row counts as over, so the lead isn't held for good", async () => {
+    const { W, bo, lead } = await away();
+    const b = await W.join(bo.id, "Bo");
+    Object.defineProperty(W.room, "done", { get: () => { throw new Error("gone"); } });
+    for (let i = 0; i < PARTY_LEAD.missesOver; i++) {
+      expect(b.party()!.party.tower!.floor).toBe(true);
+      vi.setSystemTime(Date.now() + TOWER_PARTY.floorCheckMs);
+      await W.party.alarm();
+    }
+    expect(b.party()!.party.leaderId).toBe(lead);
+    vi.setSystemTime(Date.now() + PARTY_LEAD.afterGameMs);
+    await W.party.alarm();
+    expect(b.party()!.party.leaderId).not.toBe(lead);
+  });
+
   it("a leader really gone: PARTY_LEAD.afterGameMs after the floor the lead passes on by the alarm, and the others can go on", async () => {
     const { W, bo, lead, over } = await away();
     const cy = await signedIn(W.sql, "cy@example.com", Date.now());

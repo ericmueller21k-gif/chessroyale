@@ -128,5 +128,26 @@ describe("a Boss Battle party's Durable Object", () => {
     await send(party, again, { t: "hello", v: SQUADS_PROTOCOL });
     expect(again.sent.at(-1)).toMatchObject({ t: "error", message: "You were removed from the party." });
     expect(again.closed).not.toBeNull();
+    // (Kicked while away: `ended`, so their device forgets the party.)
+    expect(again.sent.at(-1)).toMatchObject({ ended: true });
+  });
+
+  it("two tabs of one member, one seat: only the one that came in last goes to the battle; the other stays in the party (Dec 30)", async () => {
+    const env = { LOBBIES: { idFromName: (c: string) => c, get: () => ({ create: async () => true, revokePartyMember: async () => undefined }) } };
+    const { party, socket } = await runtime(env);
+    await party.create("PARTY", "", 0, "boss");
+    const eric = socket({ userId: "u1", name: "Eric" });
+    const maya = socket({ userId: "u2", name: "Maya" });
+    await send(party, eric, { t: "hello", v: SQUADS_PROTOCOL });
+    await send(party, maya, { t: "hello", v: SQUADS_PROTOCOL });
+    const { token } = maya.sent.find((m) => m.t === "welcome") as { token: string };
+    vi.setSystemTime(Date.now() + 1000);
+    const newer = socket({ userId: "u2", name: "Maya" });
+    await send(party, newer, { t: "hello", v: SQUADS_PROTOCOL, token });
+    await send(party, maya, { t: "ready", on: true });
+    await send(party, eric, { t: "start" });
+    await vi.waitFor(() => expect(newer.party()?.party.placed?.pass).toBeTruthy());
+    expect(maya.party()!.party.placed!.pass).toBe("");
+    expect(eric.party()!.party.placed!.pass).toBeTruthy();
   });
 });

@@ -825,15 +825,16 @@ export class SquadsCore {
   }
 
   /**
-   * Whether the party that came in with `pass` is done here (it asks while its leader is away: squads-party.ts takeGameCheck): the lobby
-   * is at its results, its squad's placement is decided, or none of its people are left in it.
+   * Whether the game of the party that came in with `pass` is over here (it asks while its leader is away: squads-party.ts takeGameCheck):
+   * the lobby is at its results (`at`: since when), its squad's placement is decided, or none of its people are left in it.
    */
-  partyDone(pass: string): boolean {
-    if (this.r.phase === "results") return true;
+  partyState(pass: string): { is: "on" | "over"; at?: number } {
+    if (this.r.phase === "results") return { is: "over", ...(this.r.endedAt ? { at: this.r.endedAt } : {}) };
     const party = Object.values(this.r.parties).find((p) => p.pass === pass);
-    if (!party) return true;
-    if (this.r.phase === "waiting") return false;
-    return party.members.every((id) => !this.human(id) || !!this.human(id)!.left || this.r.placed[this.squadOf(id)?.id ?? -1] !== undefined);
+    if (!party) return { is: "over" };
+    if (this.r.phase === "waiting") return { is: "on" };
+    const out = party.members.every((id) => !this.human(id) || !!this.human(id)!.left || this.r.placed[this.squadOf(id)?.id ?? -1] !== undefined);
+    return { is: out ? "over" : "on" };
   }
 
   /**

@@ -536,7 +536,7 @@ describe("Boss Battle party: the re-review's fixes (#420)", () => {
     expect(core.takeRevokes()).toBeNull();
   });
 
-  it("the leader keeps the lead during the battle and 20 s after; Leave passes it at once, to someone who's here (Dec 30)", () => {
+  it("the leader keeps the lead during the battle and 60 s after; Leave passes it at once, to someone who's here (Dec 30)", () => {
     const { core } = party();
     const back = (id: string) => core.connect(core.record.members.find((m) => m.id === id)!.token, { name: "x", v: SQUADS_PROTOCOL });
     for (const id of ["m1", "m2", "m3"]) core.disconnect(id);
@@ -552,6 +552,59 @@ describe("Boss Battle party: the re-review's fixes (#420)", () => {
     back("m1");
     core.message("m1", { t: "leave" });
     expect(core.view("m3").leaderId).toBe("m3");
+  });
+
+  it("a START whose room never came (the server restarted while making it; one saved before Dec 30 has no time) is dropped: told so, and START works again", () => {
+    let now = 1_000_000;
+    const sent: { t: string }[] = [];
+    const core = new PartyCore(newPartyRecord("PARTY", now, "boss"), { now: () => now, send: (_id, m) => void sent.push(m) });
+    for (const name of ["Eric", "Maya"]) core.connect(undefined, { name, v: SQUADS_PROTOCOL });
+    core.message("m2", { t: "ready", on: true });
+    core.message("m1", { t: "start" });
+    core.disconnect("m1");
+    expect(core.nextAlarm).toBe(now + PARTY_LEAD.startMaxMs);
+    now += PARTY_LEAD.startMaxMs - 1;
+    core.tick();
+    expect(core.record.starting).toBeDefined();
+    now += 1;
+    core.tick();
+    expect(core.record.starting).toBeUndefined();
+    expect(sent.some((m) => m.t === "error")).toBe(true);
+    expect(core.view("m2").leaderId).toBe("m2");
+    core.message("m2", { t: "start" });
+    delete core.record.starting!.at;
+    expect(core.nextAlarm).toBe(now);
+    core.tick();
+    expect(core.record.starting).toBeUndefined();
+  });
+
+  it("a room that can't be reached three times in a row, or a battle past PARTY_LEAD.gameMaxMs, counts as over; a good answer between starts the count again", () => {
+    const { core } = party();
+    for (const id of ["m1", "m2", "m3"]) core.disconnect(id);
+    const at = core.record.placed!.at;
+    core.gameMissed(at);
+    core.gameMissed(at);
+    core.gameStillOn(at);
+    core.gameMissed(at);
+    core.gameMissed(at);
+    expect(core.record.passes).toBeDefined();
+    core.gameMissed(at);
+    expect(core.record.passes).toBeUndefined();
+    const long = party().core;
+    long.record.placed!.at -= PARTY_LEAD.gameMaxMs;
+    long.tick();
+    expect(long.record.passes).toBeUndefined();
+  });
+
+  it("the battle's room nobody is in, their time to arrive over, closes once the last one has been gone PARTY_LEAD.leadHoldMs; with someone there, or once it's on, as before (Dec 30)", () => {
+    const B = battle(3);
+    const rec = B.core.record;
+    rec.activeAt = rec.party!.startBy + 5000;
+    expect(lobbyClosing(rec, false)).toEqual({ at: rec.activeAt + PARTY_LEAD.leadHoldMs, reason: "idle" });
+    rec.activeAt = undefined;
+    rec.createdAt = B.now - 3_600_000;
+    expect(lobbyClosing(rec, false)).toEqual({ at: rec.party!.startBy, reason: "idle" });
+    expect(lobbyClosing(rec, true)!.at).toBe(rec.createdAt + 60 * 60_000);
   });
 
   it("3: the battle's AFK kick leaves every other pending revoke alone", () => {
