@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 04:50Z.** **#1911 merged: Bramble's Circus Unicycle and Honey Wand, main 96aa031d137c, live.** Its one retry was the known tokens' picture race above. `claude/etchings-blacksmith` conflicts in shops.ts (author merges main with the review's points).
+
 - **Dec 30 04:51Z, Eric (message 188):** "I don't think those things you mentioned for the tutorials, you can just, you can add a line, but they don't need their own like separate thing, like for the champions, coins, purity, etc." -> a sentence inside words already there, no new stops or pop-ups (gifts helper told).
 
 - **Dec 30 04:50Z.** **Known test fault, cause read:** `languages-shop.spec.ts` "Crates, with the ones you don't have" measured a tablet page before the boss tokens' pictures (their own chunk, `TokenArt.tsx`) were in, once, in #1911's run: "the same elements as English" missed 14 canvases. Not #1911's. Fix (guard file, so with Eric's next yes to a language-test change; adds waiting only): in `languages-guard.ts`'s quiet poll, count `.token-art:not([data-drawn])` as still loading. Same kind as the Weekly Cup page's. **Etchings B** at 303296a8c, waits for #1906. **Etchings A** at 2f33e3fbc, looks right; waits for its review. **#1910** a0f294e8, **#1913** d0450a657 (reviewed, final), **#1908** 1e3573b6 (delta clean): runs going.
