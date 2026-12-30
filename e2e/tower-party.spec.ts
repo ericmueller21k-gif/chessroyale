@@ -20,6 +20,7 @@ import { TOWER_PARTY_LINES } from "../packages/server/src/squads-party.ts";
 const TOWER: Record<string, string> = JSON.parse(readFileSync(new URL("../packages/app/src/i18n/tower/en.json", import.meta.url), "utf8"));
 const say = (key: string, vars?: Vars) => fill(TOWER[key]!, vars);
 
+const STILLS = process.env.STILLS;
 const NEWS = { timeout: 25_000 };
 const phase = (page: Page) => page.evaluate(() => (window as any).match?.phase?.kind ?? null);
 type Floor = { floor: number; mode: string; bosses: string[]; t: number | null; go: number | null; mates: number } | null;
