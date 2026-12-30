@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { XP } from "@chessroyale/core";
+import { PARTY_LEAD, XP } from "@chessroyale/core";
 import { SQUADS_PROTOCOL, type PartyServerMessage } from "@chessroyale/chess/squads";
 import { Matchmaker, type PlayAnswer } from "../src/matchmaker.ts";
 import { queueName } from "../src/queue.ts";
@@ -161,9 +161,127 @@ describe("parties", () => {
     expect(P.core.record.state).toBe("open");
     P.core.message(ids[0]!, { t: "leave" });
     expect(P.view(ids[1]!)!.party.leaderId).toBe(ids[1]);
-    // A leader who drops: the next connected member leads.
+    // A leader who drops keeps the lead PARTY_LEAD.leadHoldMs (Dec 30); then the next connected member leads.
     P.core.disconnect(ids[1]!);
-    expect(P.core.view().leaderId).toBe(ids[2]);
+    expect(P.core.view().leaderId).toBe(ids[1]);
+    expect(P.core.nextAlarm).toBe(P.now + PARTY_LEAD.leadHoldMs);
+    P.tick(PARTY_LEAD.leadHoldMs);
+    P.core.tick();
+    expect(P.view(ids[2]!)!.party.leaderId).toBe(ids[2]);
+  });
+
+  it("the leader keeps the lead while the game is on and 60 s after it, whoever is back first; back in time, still the leader (Dec 30)", () => {
+    const P = party();
+    const seat = (name: string, token?: string) => {
+      const r = P.core.connect(token, { name, v: SQUADS_PROTOCOL });
+      if (!r.ok) throw new Error(r.message);
+      return r.memberId;
+    };
+    const [ann, bo] = [seat("Ann"), seat("Bo")];
+    const token = (id: string) => P.core.record.members.find((m) => m.id === id)!.token;
+    const play = () => {
+      P.core.message(ann, { t: "queue" });
+      P.core.answered(P.core.takeQueue()!.pass, { code: "LOBBY" });
+      // (Every phone's party socket closes as the lobby opens: the leader's first.)
+      P.core.disconnect(ann);
+      P.core.disconnect(bo);
+      expect(P.core.takeGameCheck(), "nobody back: nothing asked").toBeNull();
+    };
+    play();
+    P.tick(600_000);
+    seat("Bo", token(bo));
+    expect(P.core.view().leaderId).toBe(ann);
+    // (Asked at once, then every PARTY_LEAD.gameCheckMs, while Bo waits; the alarm is set for it.)
+    const ask = P.core.takeGameCheck()!;
+    expect(ask).toMatchObject({ lobby: "LOBBY", pass: P.core.record.placed!.pass });
+    expect(P.core.nextAlarm).toBe(P.now + PARTY_LEAD.gameCheckMs);
+    P.tick(PARTY_LEAD.afterGameMs * 3);
+    P.core.tick();
+    expect(P.core.view().leaderId, "still on").toBe(ann);
+    // Over: 60 s for Ann to come back, which she does.
+    P.core.gameOver(ask.at);
+    expect(P.core.takeGameCheck()).toBeNull();
+    P.tick(PARTY_LEAD.afterGameMs - 1);
+    P.core.tick();
+    expect(P.core.view().leaderId).toBe(ann);
+    seat("Ann", token(ann));
+    P.tick(PARTY_LEAD.afterGameMs);
+    expect(P.core.view().leaderId).toBe(ann);
+    // The next game: an answer about the one before changes nothing; this one over and Ann gone for good, Bo leads.
+    play();
+    seat("Bo", token(bo));
+    P.core.gameOver(ask.at);
+    P.tick(PARTY_LEAD.afterGameMs);
+    expect(P.core.view().leaderId).toBe(ann);
+    P.core.gameOver(P.core.takeGameCheck()!.at);
+    expect(P.core.nextAlarm).toBe(P.now + PARTY_LEAD.afterGameMs);
+    P.tick(PARTY_LEAD.afterGameMs);
+    P.core.tick();
+    expect(P.core.view().leaderId).toBe(bo);
+  });
+
+  it("a member who leaves and comes back while the party is in line is checked like anyone joining: no seat until the next PLAY (Dec 30)", () => {
+    const P = party();
+    const join = (name: string) => {
+      const r = P.core.connect(undefined, { name, v: SQUADS_PROTOCOL, userId: `u-${name}` });
+      if (!r.ok) throw new Error(r.message);
+      return r.memberId;
+    };
+    const [a, b, c] = [join("Ann"), join("Bo"), join("Cy")];
+    P.core.message(a, { t: "queue" });
+    const want = P.core.takeQueue()!;
+    P.core.message(b, { t: "leave" });
+    const bo = join("Bo");
+    P.core.answered(want.pass, { code: "LOBBY" });
+    for (const id of [a, c]) expect(P.view(id)!.party.placed?.lobby).toBe("LOBBY");
+    expect(P.view(bo)!.party).toMatchObject({ state: "open" });
+    expect(P.view(bo)!.party.placed).toBeUndefined();
+    P.core.message(a, { t: "queue" });
+    expect(P.core.takeQueue()!.size).toBe(3);
+  });
+
+  it("each member's account goes with them, so the friends sheet can say who's in (Dec 30); a guest has none", () => {
+    const P = party();
+    const a = P.core.connect(undefined, { name: "Ann", v: SQUADS_PROTOCOL, userId: "u-ann" });
+    P.core.connect(undefined, { name: "Guest", v: SQUADS_PROTOCOL });
+    expect(P.view(a.ok ? a.memberId : "")!.party.members.map((m) => [m.name, m.uid])).toEqual([["Ann", "u-ann"], ["Guest", undefined]]);
+  });
+
+  it("only the members PLAY took seats for are sent to the lobby: one who was away, or came by the link after it, stays in the party (Dec 30)", () => {
+    const P = party();
+    const join = (name: string) => {
+      const r = P.core.connect(undefined, { name, v: SQUADS_PROTOCOL });
+      if (!r.ok) throw new Error(r.message);
+      return r.memberId;
+    };
+    const [a, b, c] = [join("Ann"), join("Bo"), join("Cy")];
+    P.core.disconnect(c);
+    P.core.message(a, { t: "queue" });
+    const want = P.core.takeQueue()!;
+    expect(want.size).toBe(2);
+    // Cy is back, and Di comes in by the link, while the party is in line: neither has a seat.
+    P.core.connect(P.core.record.members[2]!.token, { v: SQUADS_PROTOCOL });
+    const d = join("Di");
+    P.core.answered(want.pass, { code: "LOBBY" });
+    for (const id of [a, b]) expect(P.view(id)!.party).toMatchObject({ state: "placed", placed: { lobby: "LOBBY", pass: want.pass } });
+    for (const id of [c, d]) {
+      expect(P.view(id)!.party.state).toBe("open");
+      expect(P.view(id)!.party.placed).toBeUndefined();
+    }
+    // Bo, connecting again before he had the news, still gets it; Cy, again, still doesn't.
+    P.core.connect(P.core.record.members[1]!.token, { v: SQUADS_PROTOCOL });
+    expect(P.view(b)!.party.placed?.lobby).toBe("LOBBY");
+    expect(P.view(c)!.party.placed).toBeUndefined();
+    // The next PLAY counts everyone here.
+    P.core.message(a, { t: "queue" });
+    const next = P.core.takeQueue()!;
+    expect(next.size).toBe(4);
+    P.core.answered(next.pass, { code: "NEXT" });
+    for (const id of [a, b, c, d]) expect(P.view(id)!.party.placed?.lobby).toBe("NEXT");
+    // A party placed before the deploy (no list of members kept): its lobby is everyone's, as it was.
+    delete P.core.record.placedFor;
+    P.core.resendTo(c);
+    expect(P.view(c)!.party.placed?.lobby).toBe("NEXT");
   });
 
   it("the leader queues everyone connected: busy, ask again later; then placed, with the lobby and its pass for all", () => {

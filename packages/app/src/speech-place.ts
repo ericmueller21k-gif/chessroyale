@@ -50,6 +50,8 @@ export interface Place {
   row?: boolean;
   /** Its rows closer together, its letters the same size: three where two stood (`offYourRow`, a long tip on a short phone). */
   snug?: boolean;
+  /** No place clears a party's teammates: it lies over one, so a silly champion's noise goes first (SpeechBox). */
+  onMates?: boolean;
 }
 
 /** What a place sets of its box's own style besides where it stands: its width, whatever the stylesheet's most, and a snug one's rows. */
@@ -102,6 +104,18 @@ export const BUBBLE_DIP = 6;
  * kept line still fits as he breathes).
  */
 export const ABOVE_RISE = 24;
+/**
+ * With a party's teammates there (the ninja, Dec 30): how much higher, over them and their checks from a short champion's head too, and
+ * last, how much nearer his head (still clear of TAIL_TIP): at 1366 x 768 two rows are 1 px too tall between the chat and his head.
+ */
+export const MATES_ROOM = { up: 32, down: 3 } as const;
+/**
+ * The gap kept over a teammate: his idle's lower pixel and the step of his pop-in that's seen, 2 px lower (Dec 30, by the Hidden Boss: words
+ * right on a teammate's check dipped into it).
+ */
+export const MATE_GAP = 3;
+/** A party's teammates and their checks. */
+const MATE_SEL = ".dk-mate-art, .dk-mate-state";
 
 const hits = (a: Box, b: Box) => a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -131,19 +145,21 @@ function besideHead(head: Box, figs: readonly Box[], side: "left" | "right", gap
  * Where a `w` × `h` bubble goes for a speaker whose head is `head`, inside `bounds`, never over `hard` or `figs` (the figures), and above
  * him never over `soft` either; see the top of this file. `cap`: what stands on his head (CAP_SEL). Null when it fits neither above nor beside.
  */
-export function choosePlace(w: number, h: number, head: Box, bounds: Box, hard: readonly Box[], soft: readonly Box[], figs: readonly Box[] = [], gap = BUBBLE_GAP, cap: Box | null = null): Place | null {
+export function choosePlace(w: number, h: number, head: Box, bounds: Box, hard: readonly Box[], soft: readonly Box[], figs: readonly Box[] = [], gap = BUBBLE_GAP, cap: Box | null = null, room?: { up: number; down: number }): Place | null {
   const cx = (head.left + head.right) / 2;
   // (Clear of his head where it stands, and of everything else down to where its pop-in starts: BUBBLE_DIP lower.)
   const clear = (b: Box, list: readonly Box[]) => !hits(b, head) && list.every((o) => !hits({ ...b, bottom: b.bottom + BUBBLE_DIP }, o));
   // Above: its bottom `gap` over his head, slid sideways no further than its tail is still over his head; then a step higher at a time,
-  // up to ABOVE_RISE, when something beside his head stands taller (whole pixels, as it's drawn).
+  // up to ABOVE_RISE (`room.up`), when something beside his head stands taller (whole pixels, as it's drawn); last, up to `room.down` nearer it.
   const all = [...hard, ...figs, ...soft];
   const over = cap ? Math.min(cap.top, head.top) : head.top;
   const inX = Math.min(TAIL_INSET, w / 2);
   const lefts = around(cx - w / 2, Math.max(bounds.left, head.left - w + inX), Math.min(bounds.right - w, head.right - inX));
-  for (let rise = 0; rise <= ABOVE_RISE; rise += 2) {
+  const { up, down } = room ?? { up: ABOVE_RISE, down: 0 };
+  const rises = [...Array.from({ length: up / 2 + 1 }, (_, i) => i * 2), ...Array.from({ length: down }, (_, i) => -1 - i)];
+  for (const rise of rises) {
     const top = Math.round(over - gap - h) - rise;
-    if (top < bounds.top) break;
+    if (top < bounds.top) continue;
     for (const left of lefts) {
       const b = { left: Math.round(left), top, right: Math.round(left) + w, bottom: top + h };
       // (Its tail at his head's middle, or as near it as the box's corner allows: over his head either way.)
@@ -164,6 +180,8 @@ export function choosePlace(w: number, h: number, head: Box, bounds: Box, hard: 
       // anywhere level with his head, so it can sit under what's over him there (your clock's row).)
       const spots = [
         { left: side === "right" ? head.right + gap : head.left - gap - w, lo: cy - h + inY, hi: cy - inY },
+        // (With teammates by him: right by his head too, anywhere level with it, so it fits in over theirs.)
+        ...(room ? [{ left: side === "right" ? head.right + gap : head.left - gap - w, lo: head.top - h + inY, hi: head.bottom - inY }] : []),
         ...besideHead(head, figs, side, gap).map((f) => ({ left: side === "right" ? f.right + gap : f.left - gap - w, lo: head.top - h + inY, hi: head.bottom - inY })),
       ];
       for (const { left, lo, hi } of spots) {
@@ -541,12 +559,20 @@ export function placeBubble(e: HTMLElement, head: Box, ownSmall = false, away = 
   // offsetHeight, not its box, which its entrance moves.)
   const was = e.style.width;
   const wasSmall = e.classList.contains("fit1");
+  const across = !ownSmall && document.documentElement.classList.contains(ACROSS_CLASS) && !e.querySelector(".speech-sub");
+  // (A placement may have made its rows snug too.)
+  const { padding, lineHeight, maxWidth } = e.style;
+  Object.assign(e.style, { padding: "", lineHeight: "", maxWidth: "" });
   e.style.width = "";
   e.classList.toggle("fit1", ownSmall);
   const w = e.offsetWidth;
   const h = e.offsetHeight;
-  if (!w || !h) {
+  const back = () => {
     e.style.width = was;
+    Object.assign(e.style, { padding, lineHeight, maxWidth });
+  };
+  if (!w || !h) {
+    back();
     e.classList.toggle("fit1", wasSmall);
     return undefined;
   }
@@ -555,12 +581,13 @@ export function placeBubble(e: HTMLElement, head: Box, ownSmall = false, away = 
   const soft = visibleBoxes(SOFT_SEL, e).filter((b) => !hits(b, head));
   const figures = visibleBoxes(FIGURE_SEL, e);
   let figs = figures;
+  let off = soft;
+  let room: { up: number; down: number } | undefined;
   const cap = capOver(e);
   const bounds = bubbleBounds(e);
   const others = otherBosses(e);
-  const across = !ownSmall && document.documentElement.classList.contains(ACROSS_CLASS) && !e.querySelector(".speech-sub");
   const choose = (w: number, h: number): Place | null => {
-    const p = choosePlace(w, h, head, bounds, hard, soft, figs, BUBBLE_GAP, cap);
+    const p = choosePlace(w, h, head, bounds, hard, off, figs, BUBBLE_GAP, cap, room);
     if (p?.tail !== "down") return p;
     const b = { left: p.left, top: p.top, right: p.left + w, bottom: p.top + h };
     // (Up to the screen's top, or the lowest thing over him that it never covers.)
@@ -592,22 +619,62 @@ export function placeBubble(e: HTMLElement, head: Box, ownSmall = false, away = 
     return null;
   };
   const search = (): Search => {
-    let place = fitted();
+    // (With a party's teammates there, first a place over none of them, a little higher, narrower or in the smaller font: Dec 30, the ninja's
+    // words lay over two of them and their checks for the whole line.)
+    const mates = visibleBoxes(MATE_SEL, e);
+    let place: Place | null = null;
+    if (mates.length) {
+      off = soft.filter((b) => !mates.some((m) => m.left === b.left && m.top === b.top));
+      room = MATES_ROOM;
+      const over = (gap: number) => (figs = [...figures, ...mates.map((m) => ({ ...m, top: m.top + BUBBLE_DIP - gap }))]);
+      // (In the smaller font wider, so it takes fewer rows (over a Kick too, on a sideways tablet), or narrower, then its rows snug too.)
+      const squeezed = (): Place | null => {
+        if (e.querySelector(".speech-sub")) return null;
+        e.classList.add("fit1");
+        const widths = [];
+        for (let x = w; x <= Math.min(w * 2, bounds.right - bounds.left); x += 16) widths.push(x);
+        for (let x = w - 16; x >= BUBBLE_MIN_W; x -= 16) widths.push(x);
+        let found: Place | null = null;
+        for (const snug of [false, true]) {
+          for (const width of widths) {
+            Object.assign(e.style, { padding: "", lineHeight: "" }, placeSize({ width, snug }));
+            const p = choose(e.offsetWidth, e.offsetHeight);
+            if (p) found = { ...p, width, ...(small ? {} : { small: true }), ...(snug ? { snug } : {}) };
+            if (found) break;
+          }
+          if (found) break;
+        }
+        Object.assign(e.style, { padding: "", lineHeight: "", maxWidth: "" });
+        return found;
+      };
+      // (Clear of them all through its pop-in; else by MATE_GAP; last, before his words lie over anyone, right on their edge.)
+      over(BUBBLE_DIP);
+      place = fitted();
+      for (const gap of [MATE_GAP, 0]) {
+        if (place) break;
+        over(gap);
+        place = fitted() ?? squeezed();
+      }
+      (figs = figures), (off = soft), (room = undefined);
+    }
+    const clear = !mates.length || !!place;
+    place ??= fitted();
     // (No room anywhere: a figure his head reaches into may be covered then, as the last way before the box's own place.)
     if (!place && figures.some((b) => hits(b, head))) {
       figs = figures.filter((b) => !hits(b, head));
       place = fitted();
       if (place) place = { ...place, loose: true };
     }
+    if (place && !clear) place = { ...place, onMates: true };
     if (!place && you) {
       e.classList.toggle("fit1", ownSmall);
       place = offYourRow(e, you);
     }
     return { place, w, h };
   };
-  const reads = [w, h, innerWidth, innerHeight, document.fonts?.status, head, hard, soft, figures, cap, bounds, others, across, ownSmall, away, you && [you, ...rowReads(e)]];
+  const reads = [w, h, innerWidth, innerHeight, document.fonts?.status, head, hard, soft, visibleBoxes(MATE_SEL, e), figures, cap, bounds, others, across, ownSmall, away, you && [you, ...rowReads(e)]];
   const found = searchOnce(known, reads, search);
   e.classList.toggle("fit1", wasSmall);
-  e.style.width = was;
+  back();
   return found;
 }

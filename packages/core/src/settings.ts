@@ -868,14 +868,25 @@ export const CROWD_PARTY_MAX = 8;
  * - `ranked`: whether a 50 v 50 party's members (a party of 2 or more friends who played together) get a ranked result (the singles
  *   in the same match always do). Eric, Nov 16: yes, "It's always ranked. There is no unranked unless it's a private lobby."
  *   Off: their results and the party's screen say why, in one line each.
- * - `leadHoldMs`: how long a leader who dropped (a reload, the app in the background) keeps the lead before it passes on.
  * - `awayStopMs`: a search with nobody in the party connected for this long stops (its ticket is canceled).
  */
-export const CROWD_PARTY: { ranked: boolean; leadHoldMs: number; awayStopMs: number } = {
+export const CROWD_PARTY: { ranked: boolean; awayStopMs: number } = {
   ranked: true,
-  leadHoldMs: 20_000,
   awayStopMs: 20_000,
 };
+
+/**
+ * Who leads a party of any kind (Dec 30, docs/decisions/2026-12-30-party-lead.md):
+ * - `leadHoldMs`: how long a leader who dropped (a reload, the app in the background) keeps the lead before it passes to someone who's here.
+ * - `afterGameMs`: how long they keep it after the party's game ends (reading the end page is normal play). The later of the two counts.
+ * - `gameCheckMs`: how often a party with someone back and its leader still away asks the game whether it's over (the tower's has its own).
+ * - `missesOver`, `missesMs`: a game's room that can't be reached this many times in a row, over at least this long, counts as over.
+ * - `missGapMs`: a miss this long after the last one starts the count again (over the longest wait between two asks, `TOWER_PARTY.floorCheckMs`).
+ * - `noShowMs`: a boss or tower room nobody has ever come into closes this long after START (one its players left: leadHoldMs after the last).
+ * - `gameMaxMs`: a game counts as over this long after it was placed, whatever its room says: longer than any real one (`lobbyAbandonedMinutes`).
+ * - `startMaxMs`: a START whose room still isn't there after this long (the server restarted while making it) is dropped, and may be pressed again.
+ */
+export const PARTY_LEAD = { leadHoldMs: 20_000, afterGameMs: 60_000, gameCheckMs: 10_000, missesOver: 3, missesMs: 5 * 60_000, missGapMs: 150_000, noShowMs: 120_000, gameMaxMs: 3 * 3_600_000, startMaxMs: 60_000 } as const;
 
 /** 32-bit FNV-1a of a string (a bot's name: its fixed rating). */
 function nameHash(name: string): number {
@@ -4432,6 +4443,23 @@ export const BOSS_CHECK = {
  */
 export const TABLET_ACROSS = { width: 1366, height: 768 } as const;
 
+/**
+ * Which computer windows open as they are, and which are fitted to a real size (Eric, Dec 29 and 30: only the real sizes are built, "and
+ * other than that ... they're automatically fitted"; docs/decisions/2026-12-30-fit-screens.md, packages/app/src/fit/). A window inside one of
+ * `asIs` (CSS px, both ends counted; `shape`: width over height) is drawn as it is: near the laptop and the desktop, and near the small
+ * window. Any other shows a real size, scaled as one piece. `switchAt`: as a window is dragged, another size has to fill it this many
+ * times better before it takes over, so a pixel never flips it back and forth. `on` false: no window is fitted, every one opens as it is
+ * (the one line to change and deploy if fitting goes wrong on a real computer).
+ */
+export const FIT_WINDOWS = {
+  on: true as boolean,
+  asIs: [
+    { width: [1315, 1920], height: [650, 1080], shape: [1.5, 2.3] },
+    { width: [900, 1023], height: [640, 860], shape: [0, 99] },
+  ],
+  switchAt: 1.08,
+} as const;
+
 /** How long the cut screen shows: longer when there's an augment vote to make. */
 export const cutSeconds = (s: Pick<Settings, "cutClockVote" | "stageBreakSeconds">) => (s.cutClockVote ? Math.max(s.stageBreakSeconds, 7) : s.stageBreakSeconds);
 
@@ -5118,9 +5146,17 @@ export const SEARCH_PUZZLES = {
  * RANKED_1V1.joinSeconds, as its opponent may be found and waiting. Each one in a row waits twice as long, at most `askMaxMs`.
  */
 export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000, quickTries: 20, pingEveryMs: 5_000, deadAfterMs: 10_000, answerMs: 3_000, lateMs: 500, askMs: 6_000, askMaxMs: 24_000 };
+/**
+ * A match's page shown again (the 50 v 50, raids and Squads; the app's link.ts; Dec 30): hidden more than `awayMs`, it asks for the match afresh.
+ * For `queueMs` after it's shown, what's heard may have waited out the sleep and never sets the clock back. "Reconnecting…" waits `quietMs`.
+ * `settleMs`: what the match says again then is drawn as one. `sameWorkMs`: engine work asked for again while it's under way isn't begun
+ * twice, for this long (then it is, in case the engine hangs).
+ */
+export const WAKE = { awayMs: 5_000, queueMs: 1_000, quietMs: 1_500, settleMs: 60, sameWorkMs: 5_000 };
 /** The 50 v 50's and Squads' tries to connect again: DUEL_LINK's waits for the first `quickTries` (about 10 s), then up to `slowMs` apart.
- * `lateMs`: a party's first connection still not made says "Connecting…" from then on. */
-export const MATCH_LINK = { quickTries: 8, slowMs: 8_000, lateMs: 3_000 };
+ * `lateMs`: a party's first connection still not made says "Connecting…" from then on. `answerMs`: a party's Find match with no answer by
+ * then is given up (Dec 30: greyed for good, the party having nothing to say to someone it no longer has). */
+export const MATCH_LINK = { quickTries: 8, slowMs: 8_000, lateMs: 3_000, answerMs: 10_000 };
 
 export const RANKED_1V1 = {
   /**
@@ -5803,7 +5839,7 @@ export const CLAUS_CRATE_ODDS = {
  * The champions that are ready for players, by their ids in the app's champion-voices.ts: the Shop's random champion (`SHOP.champions.roll`)
  * and the Welcome Champion Capsule (`WELCOME_GIFT.championCapsule`) both draw from them. To change one alone, give it its own list there.
  */
-const READY_CHAMPIONS: readonly string[] = ["storm-wizard", "ninja", "reina", "god-queen", "goose", "bunny", "baboon", "turtle", "sumo", "t-rex"];
+const READY_CHAMPIONS: readonly string[] = ["storm-wizard", "ninja", "reina", "god-queen", "goose", "bunny", "baboon", "turtle", "sumo", "t-rex", "octopus", "stargazer"];
 
 /**
  * The Shop tab's page (Eric, Nov 9: his mockup, our art; docs/decisions/2026-11-09-shop-page.md). The Crate Key card sells for coins
@@ -6510,6 +6546,12 @@ export const PLAYER_AGE = {
 export const ADMIN = {
   sessionHours: 12,
   toolsShown: true as boolean,
+  /**
+   * The cookie that tells the server a device's choice, on its requests and its games' sockets alike: "0" as a player, "1" with the tools;
+   * none, `toolsShown`. Only a device that has made the choice has it (app admin-view.ts), and it only ever takes an admin's extras away
+   * (server admin.ts playsAsAdmin).
+   */
+  viewCookie: "hc_tools",
 } as const;
 
 /**
@@ -6800,6 +6842,12 @@ export const CAPACITY = {
     trades: { limit: 60, windowMs: 60_000 },
     /** The Holiday Dungeon's saves (POST /api/dungeon/run), per account: an honest run makes about 25, one at each checkpoint. */
     dungeonSaves: { limit: 60, windowMs: 60_000 },
+    /**
+     * The soundtrack's songs, covers, list and zip (/tracks/): budgets of their own, so listening never uses up a game's. One song is a few
+     * requests (a browser asks for it in parts, and again at each seek), the page 28, and every song downloaded one by one 27.
+     */
+    tracks: { limit: 600, windowMs: 60_000 },
+    tracksPerIp: { limit: 5_000, windowMs: 60_000 },
   },
 } as const;
 

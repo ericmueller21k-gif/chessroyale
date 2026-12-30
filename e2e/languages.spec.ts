@@ -65,6 +65,7 @@ measureScreens([
   { path: "/?nolanding", ready: ".fd-home" },
   { path: "/boss?nolanding", ready: ".rd-options" },
   { path: "/ladder?nolanding", ready: ".ld-cols" },
+  { path: "/soundtrack", ready: ".st-all" },
   { path: "/profile", ready: ".fd-page .fd-seen" },
   // (Signing up and in, Dec 24: the front door as it is where sign-in is set up, each of its forms, then the cards over it.)
   { path: "/", name: "the front door: create your account", ready: ".fd-home, .landing-signin", areas: ["signin", "landing"], open: (page) => frontDoor(page) },

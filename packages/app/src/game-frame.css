@@ -104,6 +104,13 @@
     margin: -3px;
   }
 }
+/* (A laptop's: 16 px between its parts, not 22, so Settings is whole down to 650 px high, the lowest window that opens as it is: settings.ts
+   FIT_WINDOWS. Dec 30.) */
+@media (min-width: 1200px) and (max-width: 1599px) and (hover: hover) and (pointer: fine) {
+  .gm-frame > .fd-side {
+    gap: 16px;
+  }
+}
 
 /* The chat beside the board (Nov 25, round 2): its emoji stay in one row, each as wide as the row allows up to its 34 px, so the column can
    narrow to its least (280 px) for the side menu's labels without the emoji taking a second row out of the messages (8 of them at 280 px:
@@ -283,5 +290,29 @@
 @media (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine) and (resolution: 1.5dppx) {
   .screen.game.duel-screen:is(.dv-frame, .dv-watch) {
     --dv-w: calc(round(down, min(100%, var(--bd-h)), 8px / 1.5) + 1px / 64);
+  }
+}
+/* (In the frame of a window that isn't a real size, fit/, the pixel ratio has the frame's scale in it, so none of the above is asked for:
+   the same rules at a plain screen's step, and the board's, page.ts `boardRatio`. The picture is the real size's, scaled whole.) */
+@media (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  :where(.in-fit) .screen.game:has(> .boss-dock) .board-area .board-wrap {
+    width: round(down, min(100% - 2 * max(0px, var(--bs-need)), var(--bd-h)), 8px);
+  }
+  :where(.in-fit) .screen.game:has(> .boss-dock) .board-row .eval-bar ~ .board-wrap {
+    width: round(down, min(100% - 48px - 2 * max(0px, var(--bs-need)), var(--bd-h)), 8px);
+  }
+  :where(.in-fit) .screen.game > .boss-dock,
+  :where(.in-fit) .screen.game:has(> .boss-dock) > .hud-row,
+  :where(.in-fit) .screen.game:has(> .boss-dock) > .boss-bar {
+    max-width: round(down, min(100% - 2 * max(0px, var(--bs-need)), var(--bd-h)), 8px);
+  }
+  /* (1 v 1's computer frame, and a watched game's: as above.) */
+  :where(.in-fit) .screen.game.duel-screen:is(.dv-frame, .dv-watch) {
+    --dv-w: round(down, min(100%, var(--bd-h)), 8px);
+  }
+  :where(.in-fit) .screen.game:has(.board-row > .eval-bar) > .boss-dock,
+  :where(.in-fit) .screen.game:has(> .boss-dock):has(.board-row > .eval-bar) > .hud-row,
+  :where(.in-fit) .screen.game:has(> .boss-dock):has(.board-row > .eval-bar) > .boss-bar {
+    max-width: round(down, min(100% - 48px - 2 * max(0px, var(--bs-need)), var(--bd-h)), 8px);
   }
 }

@@ -739,8 +739,9 @@ export type ClientMessage =
    * `seeded`: this app plays a boss request's `draw` (BOSS_CHECK): only such devices check the boss's moves or have theirs compared.
    * `steps`: it answers a boss request's `step` (NetBossStep): only such devices are asked one (a tab left open across a deploy isn't).
    * `firstGames`: the player is in their first games (FIRST_HOUR.steadyBotGames): a 50 v 50 of only such people has its bots vote Strong, Normal and Rapid.
+   * `awake`: the same page as before on a second socket, after a phone's sleep (the app's link.ts `renew`), its engines and work as they were.
    */
-  | { t: "hello"; token?: string; name?: string; device?: "phone" | "computer"; practice?: boolean; look?: unknown; lastBoss?: string | null; evalBar?: boolean; party?: string; seat?: number; seeded?: true; steps?: true; firstGames?: true }
+  | { t: "hello"; token?: string; name?: string; device?: "phone" | "computer"; practice?: boolean; look?: unknown; lastBoss?: string | null; evalBar?: boolean; party?: string; seat?: number; seeded?: true; steps?: true; firstGames?: true; awake?: true }
   | { t: "start" }
   /** A Boss Battle party's AFK kick: `playerId` hasn't picked a minute after the turn's first pick (the lobby's partyKickable). */
   | { t: "kick"; playerId: string }
@@ -951,7 +952,8 @@ export type ServerMessage = { now: number } & (
       /** A Boss Battle party's battle: each member's seat (player id → seat: their color), and its leader now. */
       party?: { seats: Record<string, number>; leader: string | null };
       /**
-       * This match counts for the 50 v 50 rank, for the match menu's cost line (Dec 5): a matchmade 50 v 50 (server lobby.ts
+       * This match counts for the 50 v 50 rank (or will, while it fills): the queue's and the end page's words (Dec 30) and the match
+       * menu's cost line (Dec 5). A matchmade 50 v 50 (server lobby.ts
        * crowdRankedLobby) with someone to compare with (core crowdCounts: another real player outside your party, as its results are
        * written; #1263's review, B1). Whether the rank is recorded at all, and your leaves, come from /api/me. Optional: an older server
        * doesn't send it.

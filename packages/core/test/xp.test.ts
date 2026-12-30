@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { END_SCREEN, XP } from "../src/settings.ts";
-import { XP_NONE_LINES, crateCount, everyLevel, gameXp, hasRewards, isXpNone, levelOf, ownMoves, tookTurn, levelProgress, levelReward, readRewards, rewardLines, xpAt, xpDayStart, xpFillMs, xpGrant, xpPingHz, xpInLevel, xpParts, xpShownParts, xpStretches, streakLine, waitLine } from "../src/xp.ts";
+import { XP_NONE_LINES, crateCount, everyLevel, gameXp, hasRewards, isXpNone, levelOf, ownMoves, tookTurn, levelProgress, levelReward, readRewards, rewardLines, xpAt, xpDayStart, xpFillMs, xpGrant, xpPingHz, xpInLevel, xpParts, xpShownParts, xpStretches, streakLine, waitLine, type XpFacts } from "../src/xp.ts";
 import { pausedLine, pauseVariable } from "../src/pauses.ts";
 
 const min = 60_000;
@@ -50,6 +50,33 @@ describe("XP and levels (Eric, Nov 9)", () => {
     expect(gameXp({ ...counted, moves: ownMoves(missed.slice(0, 11)) })).toEqual({ none: "short" });
   });
 
+  it("cut from a 50 v 50 before your 10th move (Dec 30): it pays if you answered at least half of the turns you had; every other way out keeps the 10", () => {
+    const paid = { minutes: 12, time: 120, win: 0 };
+    const cut = (moves: number, cutTurns: number, over: Partial<XpFacts> = {}) => gameXp({ ...counted, moves, cutTurns, pastMin: true, ...over });
+    // (A Random opening's first cut comes after your 10th turn, and at most 3 can be missed: the 4th removes you.)
+    expect(cut(7, 10)).toEqual(paid);
+    expect(cut(9, 10)).toEqual(paid);
+    // (The safety net, which today's settings never reach.)
+    expect(cut(6, 6)).toEqual(paid);
+    expect(cut(3, 6)).toEqual(paid);
+    expect(cut(3, 5)).toEqual(paid);
+    expect(cut(2, 5)).toEqual({ none: "few" });
+    expect(cut(0, 0)).toEqual({ none: "few" });
+    expect(cut(6, 6, { won: true })).toEqual({ ...paid, win: 50 });
+    // 10 or more pays as ever, whatever was missed.
+    expect(cut(XP.minMoves, 30)).toEqual(paid);
+    // Leaving (or being removed) never pays, nor a guest, a test game or a banned account.
+    expect(cut(6, 6, { abandoned: true })).toEqual({ none: "left" });
+    expect(cut(6, 6, { guest: true })).toEqual({ none: "guest" });
+    expect(cut(6, 6, { test: true })).toEqual({ none: "test" });
+    expect(cut(6, 6, { banned: true })).toEqual({ none: "banned" });
+    // Not cut, under 10 moves: the reason is true of the game. It reached move 10 without 10 of yours, or it (or you) ended sooner.
+    expect(gameXp({ ...counted, moves: 9, pastMin: true })).toEqual({ none: "few" });
+    expect(gameXp({ ...counted, moves: 6, pastMin: true, resigned: true })).toEqual({ none: "few" });
+    expect(gameXp({ ...counted, moves: 6 })).toEqual({ none: "short" });
+    expect(gameXp({ ...counted, moves: 6, resigned: true })).toEqual({ none: "resigned" });
+  });
+
   it("no XP for leaving, a guest, a test game or a banned account, in that order of what's said", () => {
     expect(gameXp({ ...counted, abandoned: true })).toEqual({ none: "left" });
     expect(gameXp({ ...counted, guest: true, abandoned: true })).toEqual({ none: "guest" });
@@ -69,6 +96,7 @@ describe("XP and levels (Eric, Nov 9)", () => {
       limit: "No XP: daily solo limit reached.",
       paused: "Rewards are paused for a moment.",
       unchecked: "No XP: we couldn't check this game.",
+      few: "No XP: you played fewer than 10 moves.",
     });
     expect(isXpNone("left")).toBe(true);
     expect(isXpNone("toString")).toBe(false);

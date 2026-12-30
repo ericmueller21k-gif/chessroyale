@@ -130,13 +130,15 @@ function PopTag({ pop, onDone }: { pop: ShownPop; onDone: () => void }) {
     const name = Math.max(who.getBoundingClientRect().left, ...(rank < 0 ? kids : kids.slice(0, rank)).map((k) => k.getBoundingClientRect().right)) + GAP;
     const rooms: [number, number][] = line ? [[name, line.left - GAP], [line.right + GAP, pieces]] : [[name, pieces]];
     const fits = () => rooms.find(([from, to]) => to - from >= el.offsetWidth)?.[1];
-    el.classList.remove("short");
+    // (A laptop's pop is 10 px: 8, as elsewhere, before its words go.)
+    el.classList.remove("ss-small", "short");
     let end = fits();
-    if (end === undefined) {
-      el.classList.add("short");
-      end = fits() ?? clock;
-    }
-    el.style.right = `${Math.round(box.right - end)}px`;
+    for (const less of ["ss-small", "short"])
+      if (end === undefined) {
+        el.classList.add(less);
+        end = fits();
+      }
+    el.style.right = `${Math.round(box.right - (end ?? clock))}px`;
   }, [pop.key]);
   useEffect(() => {
     if (held) return;

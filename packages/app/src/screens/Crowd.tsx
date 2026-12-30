@@ -890,6 +890,7 @@ export function CrowdCut({
   augments,
   moveClock,
   nextBoards,
+  mates,
 }: {
   match: GameView;
   stage: number;
@@ -901,6 +902,8 @@ export function CrowdCut({
   moveClock?: number;
   /** (The board the next stage plays on: the cut's move is the one before its move number.) */
   nextBoards?: BoardView[];
+  /** (Your party's friends, by account: the queue's dashed ring on their seats too, Dec 30.) */
+  mates?: ReadonlySet<string>;
 }) {
   const now = useFrameNow();
   const [why, setWhy] = useState(false);
@@ -1013,7 +1016,7 @@ export function CrowdCut({
           // (Going out: it glows until its turn, then fades as its name drops: --d, on the screen's clock.)
           const state = cutNow.has(p.id) ? (slammed ? " going cut-now" : " going doomed") : p.out ? " gone" : "";
           return (
-            <span key={p.id} class={`grid-pawn${state}${p.isYou ? " you" : ""}`} style={cutNow.has(p.id) ? `--d:${dropOf.get(p.id)}ms` : undefined} title={p.isYou ? tx("match.you") : p.name}>
+            <span key={p.id} class={`grid-pawn${state}${p.isYou ? " you" : p.uid && mates?.has(p.uid) ? " friend" : ""}`} style={cutNow.has(p.id) ? `--d:${dropOf.get(p.id)}ms` : undefined} title={p.isYou ? tx("match.you") : p.name}>
               <Avatar look={look} side={side} outlined="dark" />
             </span>
           );

@@ -13,6 +13,7 @@ import { RECLUSE_LINES } from "../characters/recluse-lines.ts";
 import { EFFECTS } from "../characters/power-art.ts";
 import { Board } from "../components/Board.tsx";
 import { boardSize } from "../board/logic.ts";
+import { boardRatio } from "../fit/page.ts";
 import { SpriteAnim } from "../components/BossEffect.tsx";
 import { BossSide } from "../components/BossCharacter.tsx";
 import { BossDock, clockLeft, type DockClockRun } from "../components/BossDock.tsx";
@@ -109,7 +110,7 @@ function quarterStyle(q: number, t: number, desk: boolean, width: number): Recor
 function playedBox(desk: boolean, slot: number, width: number): Slot {
   const to = desk ? FOUR.desk[slot]! : FOUR.phone[slot]!;
   if (!(width > 0)) return to;
-  const dpr = devicePixelRatio || 1;
+  const dpr = boardRatio();
   const whole = boardSize(width, dpr);
   const border = slot > 0 ? 2 : 0;
   const inner = to.s * width - 2 * border;

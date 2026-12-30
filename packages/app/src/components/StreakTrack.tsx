@@ -1,5 +1,6 @@
 import { locale, t } from "../i18n/index.ts";
 import { useLayoutEffect, useRef } from "preact/hooks";
+import { BackStep } from "../back-steps.ts";
 import { STREAK, XP, dayStreak, readStreak, streakPrize, streakToday, xpDayStart, type StreakView } from "@chessroyale/core";
 import { Fit } from "./Fit.tsx";
 import { BossCrateArt, KeyArt, WinterCrateArt } from "./Items.tsx";
@@ -139,6 +140,7 @@ export function StreakNote({ onClose }: { onClose: () => void }) {
   const p7 = streakPrize(7);
   return (
     <div class="locker-dialog-back streak-note-back" onClick={onClose}>
+      <BackStep onClose={onClose} />
       <div class="ff-window locker-dialog streak-note-card" role="dialog" aria-modal="true" aria-label={t("quests.streak")} onClick={(e) => e.stopPropagation()}>
         <h2 class="ff-title">{t("quests.streak")}</h2>
         <p>

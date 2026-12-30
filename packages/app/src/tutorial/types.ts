@@ -19,6 +19,8 @@ export interface TutorialPart<D> {
    * or takes it off (`ctx.pawn.off`). Without this it fades as the lights come up.
    */
   keepPawn?: boolean;
+  /** It starts on its own page, already dimmed, with no beam of light first: the page draws your pawn itself. (`opening` and `keepPawn` don't apply.) */
+  straight?: boolean;
   /** The screen under the opening draws you as the town does: in your own pawn color, on your ride. Without this, as a match does: White, on foot. */
   asInTown?: boolean;
   /** Played or skipped, the part just closes, with no end card (the locker walk played from the list; after a part's free crate, that part's end card comes after it). */

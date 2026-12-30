@@ -4,7 +4,7 @@
 // start and stepped 40 ms at a time, a frame of the board at each step (exact times, every frame), with full stills at
 // its beats; prints what's on screen as it changes. `gif` makes a GIF of each strip at its real speed (ffmpeg; any other word there, e.g. `-`, makes none).
 //   npm run frames:king-attack -- <out-dir> [a boss id: hollow, tiger, dash, …] [phone|desktop|both] [laststand|mate|both] [light|dark] [gif] [width] [sq=<square>] [stills]
-// `width` sets the phone's (or the computer's) window width in px (320, 360; 1280), the rest of the device unchanged.
+// `width` sets the phone's (or the computer's) window width in px (320, 360; 1366), the rest of the device unchanged.
 // `sq=a8` (the Last Stand only) sets a position on the board first so that your move lands on that square (a8, h8, e8,
 // a1 or h1 as White; mirrored top to bottom when the battle made you Black): the attack at the board's corners and top.
 // `stills` takes a frame only at the attack's beats (STILLS), not every 40 ms.
@@ -164,7 +164,7 @@ async function run(name, context) {
 
 const w = Number(width) || 0;
 if (which !== "desktop") await run(w ? `phone${w}` : "phone", { ...devices["iPhone 13"], ...(w ? { viewport: { width: w, height: devices["iPhone 13"].viewport.height } } : {}) });
-if (which !== "phone") await run(w ? `desktop${w}` : "desktop", { viewport: { width: w || 1440, height: w ? 800 : 900 } });
+if (which !== "phone") await run(w ? `desktop${w}` : "desktop", { viewport: { width: w || 1440, height: w ? 768 : 900 } });
 await browser.close();
 await server.close();
 console.log(`wrote ${outDir}/`);

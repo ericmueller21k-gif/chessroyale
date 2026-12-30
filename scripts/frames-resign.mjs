@@ -20,7 +20,7 @@ for (const layout of layouts) {
     const tag = `${mode}-${layout}-${scheme}`;
     const dir = `${out}/${tag}`;
     mkdirSync(dir, { recursive: true });
-    const opts = layout === "phone" ? { ...devices["iPhone 13"], viewport: { width: 390, height: 844 } } : { viewport: { width: 1280, height: 800 } };
+    const opts = layout === "phone" ? { ...devices["iPhone 13"], viewport: { width: 390, height: 844 } } : { viewport: { width: 1366, height: 768 } };
     const ctx = await b.newContext({ ...opts, colorScheme: scheme });
     const p = await ctx.newPage();
     p.on("pageerror", (e) => console.log("pageerror", e.message));

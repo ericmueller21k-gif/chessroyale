@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUBBLE_DIP, BUBBLE_GAP, choosePlace, liftOver, searchOnce, type Box, type Search } from "../src/speech-place.ts";
+import { BUBBLE_DIP, BUBBLE_GAP, MATES_ROOM, TAIL_TIP, choosePlace, liftOver, searchOnce, type Box, type Search } from "../src/speech-place.ts";
 
 /** The shared placement of a figure's words (Eric, Dec 2): above his head when the room is there, else beside it, never over it. */
 const screen: Box = { left: 4, top: 4, right: 1362, bottom: 764 };
@@ -85,6 +85,19 @@ describe("choosePlace", () => {
       return p.top;
     });
     expect(tops[0], "the same place for either frame").toBe(tops[1]);
+  });
+
+  it("fits two rows between the chat and a short champion's head with teammates there (the ninja, 1366 x 768, Dec 30)", () => {
+    const ninja: Box = { left: 1040, top: 543, right: 1165, bottom: 590 };
+    const chat: Box = { left: 1044, top: 325, right: 1324, bottom: 487 };
+    const mates: Box[] = [{ left: 1192, top: 553, right: 1220, bottom: 569 }, { left: 1266, top: 553, right: 1294, bottom: 569 }];
+    const window: Box = { left: 72, top: 4, right: 1340, bottom: 764 };
+    const at = (room?: { up: number; down: number }) => choosePlace(260, 43, ninja, window, [{ left: 447, top: 103, right: 1031, bottom: 687 }], [chat], mates, BUBBLE_GAP, null, room);
+    expect(at()?.tail, "as before: not above him").not.toBe("down");
+    const p = at(MATES_ROOM)!;
+    expect(p.tail).toBe("down");
+    for (const o of [chat, ...mates]) expect(overlaps(box(p, 260, 43), o)).toBe(false);
+    expect(ninja.top - (p.top + 43)).toBeGreaterThanOrEqual(TAIL_TIP);
   });
 
   it("never over your pawn: past it, beside the God King's head, when it stands right beside him (a phone's strip, 360 x 640, Dec 5)", () => {

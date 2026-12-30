@@ -83,7 +83,7 @@
   "chat.paused": "Chat is paused.",
   "chat.tooLong": "Messages are at most {n} characters.",
   "chat.typeFirst": "Type a message first.",
-  "chat.failed": "That didn't go ({code}).",
+  "chat.failed": "That didn't go.",
   "chat.noReach": "Couldn't reach the server. Try again in a moment.",
   "chat.signInReport": "Sign in to report chat.",
   "chat.removed": "Removed for everyone.",

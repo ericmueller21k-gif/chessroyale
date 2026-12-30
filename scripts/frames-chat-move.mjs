@@ -19,7 +19,7 @@ mkdirSync(out, { recursive: true });
 const b = await chromium.launch();
 const ctx = await b.newContext({ ...devices["iPhone 13"], colorScheme: scheme });
 const p = await ctx.newPage();
-const other = await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+const other = await (await b.newContext({ viewport: { width: 1366, height: 768 } })).newPage();
 for (const [pg, name] of [[p, "Framey"], [other, "Chatty"]]) {
   pg.on("pageerror", (e) => console.log("pageerror", name, e.message));
   await pg.addInitScript(([n, l]) => {

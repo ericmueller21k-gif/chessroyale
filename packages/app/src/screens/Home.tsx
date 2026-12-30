@@ -66,7 +66,7 @@ import { setSearchOnHome, type AwaySearch } from "../search.ts";
 import { fetchTownAhead } from "../town/baked-files.ts";
 import { clockShown } from "../clock-text.ts";
 import { hasFinishedGame, popupFree, popupVisitFree, startHomeVisit, takePopup } from "../first-games.ts";
-import { JoinCode } from "../components/JoinCode.tsx";
+import { JoinCode, typedCode } from "../components/JoinCode.tsx";
 
 const MODE_KEY = "brc.mode";
 
@@ -234,6 +234,7 @@ export function BossMenu({
   }, []);
   return (
     <div class="boss-menu-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <BackStep onClose={onClose} />
       <div class="boss-menu" role="dialog" aria-modal="true" aria-labelledby="boss-menu-title">
         <div class="boss-menu-head">
           <div>
@@ -480,11 +481,10 @@ function FriendsSheet({
               <input
                 class="fd-code"
                 value={code}
-                maxLength={5}
                 placeholder={t("common.code")}
                 aria-label={t("home.lobbyCode")}
                 autoFocus={!!initialCode}
-                onInput={(e) => setCode(e.currentTarget.value.toUpperCase())}
+                onInput={(e) => setCode(typedCode(e.currentTarget))}
               />
               <FdButton primary={!!initialCode} disabled={loading || code.trim().length !== 5} onClick={() => onJoin(code.trim())}>
                 {t("home.joinLobby")}
@@ -611,6 +611,7 @@ export function HomeScreen({
   chat,
   side = true,
   intent,
+  onIntentUsed,
   raid = false,
   full = false,
   loading,
@@ -654,6 +655,8 @@ export function HomeScreen({
   side?: boolean;
   /** The computer's side menu (or /bosses) asked for the boss menu or Play with friends. */
   intent?: { kind: "boss" | "friends" | "quests"; n: number } | null;
+  /** Home has opened what `intent` asked for: it's used once, so coming back to home never opens it again (Eric, Dec 30). */
+  onIntentUsed?: () => void;
   /** The Boss raid screen is open (the Solo Boss Mode card, the side menu's Solo Boss Mode, ?mode=raid). */
   raid?: boolean;
   /** With `raid`: the full Boss raid screen (?mode=raid, the test link: every raid choice), not the Solo Boss Mode form. */
@@ -854,12 +857,8 @@ export function HomeScreen({
     setBossMenu(null);
     onSolo("raid");
   };
-  useEffect(() => {
-    if (intent?.kind === "boss" && !rest("solo")) setBossMenu("pick");
-    if (intent?.kind === "friends") setFriends(true);
-  }, [intent?.n]);
-  // (An invite's code can arrive once its lobby is known to be open.)
-  useEffect(() => {
+  // (An invite's code can arrive once its lobby is known to be open. A layout effect, as `intent`'s below.)
+  useLayoutEffect(() => {
     if (joinCode) setFriends(true);
   }, [joinCode]);
   // What PLAY would start, if it's resting: Squads, 1 v 1 (PAUSE_RANKED1V1), Solo (you and bots), or 50 v 50 online.
@@ -999,7 +998,14 @@ export function HomeScreen({
   // week at most (events.ts popDue; Eric, Dec 17), never for an event you've already seen it for, by itself or a tap, and never over the
   // walkthrough, a search or another notice. `?events=open` opens it (a test switch and a link).
   const events = useEvents();
-  const [eventsOpen, setEventsOpen] = useState(() => new URLSearchParams(location.search).get("events") === "open");
+  const [eventsOpen, setEventsOpen] = useState(() => {
+    // (The link opens it once, so it goes as it's read, before the pop-up's own step: back on home, or a reload, doesn't open it again.)
+    const q = location.search;
+    const rest = q.replace(/([?&])events=open(&|$)/, (_, before, after) => (after ? before : ""));
+    if (rest === q) return false;
+    history.replaceState(history.state, "", location.pathname + rest + location.hash);
+    return true;
+  });
   useHoldTutorials(carded || queueing || !!raid || friends || party || !!bossMenu || botBox || chatSheet || quests.open || eventsOpen || !!cut.reward);
   // (Home's one pop-up a visit, after a first finished game: first-games.ts, Dec 3. A tap on the Events card always opens it.)
   const due = popDue(events);
@@ -1010,9 +1016,15 @@ export function HomeScreen({
     markPopSeen(due, true);
     setEventsOpen(true);
   }, [due, tourUp, queueing, inHand, !!notice, finished]);
-  // (A computer's entry is Daily Quests in its side menu (Eric, Nov 10: FrontMenu.tsx); a phone's is in the top bar.)
-  useEffect(() => {
-    if (intent?.kind === "quests") quests.show();
+  // What the side menu or /bosses asked home to open: opened once, then forgotten (onIntentUsed). (A layout effect: the window is there from
+  // home's first draw, and an effect runs after the paint, so a close before it was undone: the window opened again. Dec 30.)
+  useLayoutEffect(() => {
+    if (!intent) return;
+    if (intent.kind === "boss" && !rest("solo")) setBossMenu("pick");
+    if (intent.kind === "friends") setFriends(true);
+    // (A computer's entry is Daily Quests in its side menu (Eric, Nov 10: FrontMenu.tsx); a phone's is in the top bar.)
+    if (intent.kind === "quests") quests.show();
+    onIntentUsed?.();
   }, [intent?.n]);
   const computer = useMedia("(min-width: 1024px)");
   const questsLabel = t(questsOn === false ? "menu.questsSignIn" : "home.quests");
@@ -1064,9 +1076,15 @@ export function HomeScreen({
       <TutorialsLink />
     </section>
   );
+  const closeFriends = () => {
+    setFriends(false);
+    if (joinCode) onInviteClosed?.();
+  };
   // The sheets and menus either view can open (and chat moderation's notice).
   const overlays = (
     <>
+      {/* (Its step here, not in the sheet: the town draws the same sheet in a layer, which has its own.) */}
+      {friends && <BackStep onClose={closeFriends} />}
       {friends && (
         <FriendsSheet
           mode={lobbyMode}
@@ -1087,10 +1105,7 @@ export function HomeScreen({
             setFriends(false);
             onFriends();
           }}
-          onClose={() => {
-            setFriends(false);
-            if (joinCode) onInviteClosed?.();
-          }}
+          onClose={closeFriends}
         />
       )}
       {botBox && (

@@ -69,6 +69,15 @@ describe("GET /api/me answers what it did before its reads were joined (Dec 21)"
     await expect(out).toMatchFileSnapshot("./golden/me-answers.txt");
   });
 
+  it("an admin's answer reads their test ladder in a trip it makes already", async () => {
+    const { db, call, n } = await world();
+    const boss = await signedIn(db, "boss", "Cy", ADMIN);
+    const ladder = async (on: number | null) => (await db.sql.run("UPDATE users SET test_ladder = ? WHERE id = 'boss'", on), JSON.parse((await call("GET", "/api/me", boss)).body).testLadder);
+    await call("GET", "/api/me", boss);
+    expect([await ladder(null), await ladder(1)]).toEqual([false, true]);
+    expect(n.trips).toBeLessThanOrEqual(4);
+  });
+
   it("off the test servers no account counts as new to the tutorials until TUTORIAL.newFrom is set", async () => {
     const waiting = async (env: Record<string, unknown>) => {
       const { db, call } = await world(env);

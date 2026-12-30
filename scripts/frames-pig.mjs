@@ -206,6 +206,6 @@ async function run(name, context) {
 }
 
 if (which !== "desktop") await run("phone", { ...devices["iPhone 13"] });
-if (which !== "phone") await run("desktop", { viewport: { width: 1280, height: 800 } });
+if (which !== "phone") await run("desktop", { viewport: { width: 1366, height: 768 } });
 await browser.close();
 await server.close();

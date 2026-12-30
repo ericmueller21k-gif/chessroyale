@@ -115,8 +115,9 @@ locker only while they're friends. Both sides' open trades count toward `openPer
 - **The coin boost and the Crate Bonus** (Nov 26, PR 4; [2026-11-26-coin-boost.md](../decisions/2026-11-26-coin-boost.md); `COIN_BOOST`, `LEVEL_CRATE_BONUS`; core and server `coin-boost.ts`; storage and guards: [accounts.md](accounts.md), "Quests" and "Play coins"): a daily quest finished drops a Coin Boost Crate 4% or a Crate Bonus 4%; never sold. The crate opens free in the Crates tab (`POST /api/locker/boost`; `components/BoostCrate.tsx`, placeholder art `BoostArt.tsx`): 2.5x coins over 120 minutes of games that pay play coins (base coins toward the day's caps; another crate adds 120, never stacks; each game uses the minutes that earned its play coins, so the game reaching the day's 300 uses only part of its own, and at least `COIN_BOOST.minGameMinutes`, 5). The Crate Bonus doubles the crates of the next 5 paying levels. Shown: the Crates tab's two lines ("Coin boost: x2.5 coins · 95 min of play left", "Crate bonus: 4 level-ups left", greyed while off) and the crate's row and dialog, the reward card ("Coin Boost Crate!", "+2 Winter Crates (Crate bonus)"), the strip's "x2.5 BOOST · N MIN LEFT" badge and "Boost" part. Tests: core and server `coin-boost.test.ts`, `e2e/shop.spec.ts` ("the coin boost in the Crates tab").
 - **The board keeper's boards** (Dec 12, the town shop's room: [town-square.md](town-square.md); core `boards.ts`): 7 rank boards, 5 basics and
   (Dec 19) 3 winter boards, shop items in the "board" slot (`board-<id>`). Bought through `buyItem` at `SHOP.boards` (basic 150, rank 400), always for
-  coins; a rank board once your profile's peak reached it (`peakTier`); short of coins a 402 with its line. The one on your boards is the `equipped` row in slot "board"
-  (`ShopState.board`; `POST /api/shop/equip`, `/api/shop/board-off`); it wins over the device's free pick (`prefs.ts setAccountBoard`). The locker's
+  coins; a rank board once your profile's peak reached it (`peakTier`); short of coins a 402 with its line. The ones on your boards (Dec 30) are the `equipped` rows in slots "board", White's, and "board_b",
+  Black's: a board, `random`, or `none` (Black's only: a free one); no "board_b" row means the same as White's, which is how every board from before Dec 30 is on for both. `ShopState.boards`, `POST /api/shop/board {place, item}`
+  (`accounts.ts setBoard`); an app from before reads `ShopState.board` (White's, null for Random) and its `/api/shop/equip` and `/api/shop/board-off` set both. They win over the device's free picks (`prefs.ts setAccountBoards`). The locker's
   Boards tab lists your boards after Classic, Green and Classic Gold (Settings did until Dec 19). Tests: server `board-buy.test.ts`, app `town-shop.test.ts`, e2e `board-colors.spec.ts`.
   - **The winter boards** (Eric, Dec 19; [2026-12-19-boards-in-the-locker.md](../decisions/2026-12-19-boards-in-the-locker.md); core `WINTER_BOARDS`,
     last in his list): Peppermint, Snow and Cranberry, Santa's Board's three other color pairs in the same lights (twinkling), at a basic board's
@@ -126,13 +127,13 @@ locker only while they're friends. Both sides' open trades count toward `openPer
     `buyItem` refuses them with that line. The app reads the profile's `beatSanta` (GET /api/me). Browser checks stand an unlocked account with
     `beatSanta(page)` (e2e helpers: the grant's ledger row through the local database's test route).
 - **The locker's Boards tab and crate boards** (Dec 19, [2026-12-19-boards-in-the-locker.md](../decisions/2026-12-19-boards-in-the-locker.md)): the
-  board picker moved from Settings to the locker (`BoardsTab` in `Crates.tsx`): always the free three (this device's pick, never sent), then the
+  board picker moved from Settings to the locker (`BoardsTab` in `Crates.tsx`): the two places, White and Black, with Both between them (`BoardPlaces.tsx`, on the keeper's card too; Dec 30), then Random, the free three (this device's pick, never sent), the
   board keeper's boards you own, then your crate boards, one each. The free three and the keeper's say "Not tradeable" (core `boardNeverTrades`);
   a crate board trades as its copy does. The tabs are three rows of three on a phone and a tablet across (one row of nine places wider; Champions, Dec 21); the secret Outfit tab takes
   the ninth place. A **crate board** is a crate item in slot "board" (core `ItemSlot`; never a `WornSlot`, so never in `ITEM_SLOTS`, a look or
   `equipped_items`): its colors and frame in core `boards.ts` `CRATE_BOARDS`, its tile art in `Items.tsx`. Putting one on writes the same shop
   `equipped` row as a keeper's board, naming the copy (server `equipItem`; `shopState` reads the copy's item in the same read, so a copy traded or
-  deleted is off). A trade, a reversal or a locker delete takes the row with the copy, in the same batch, scoped to the giver (ledger.ts
+  deleted is off). A trade, a reversal or a locker delete takes its rows with the copy (Black's becomes `none`), in the same batch, scoped to the giver (ledger.ts
   `moveCopiesStatements`, `deleteItems`; Dec 21), so a copy traded back comes back off; rows left before then go at the schema run
   (`STALE_BOARD_ROWS` in `AFTER_COLUMNS`, until a later PR drops it). Putting a copy on (a board or a worn slot) checks it's yours in the
   statement that writes the row (locker.ts `wearCopy`), so a trade landing mid-equip leaves none; a coin item's row checks `inventory` the same way (`equipItem`), so an item return mid-equip leaves none (Dec 21). While your account loads, the locker opens at once with its frame, tabs and the
@@ -441,7 +442,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
     transaction: the drop row goes in only while the window (counted in the same statement) has room, and the token with it.
   - **The result screen** (`components/TokenBox.tsx`, on `ResultsScreen` for any boss battle): when the server says the battle dropped
     you a token, a square box in the gambling warning's look (the locker's dialog), the token turning in it, **"You got a Babur token!"**
-    (`tokenGotLine`: "an Alfil token", "a Boingo token") and **OK** (Escape or a tap outside close it too). Solo: the finish's answer.
+    (`tokenGotLine`: "an Alfil token", "a Boingo token"), then **"Spend it at Babur's shop in Chess Town."** where that boss's shop sells
+    a crate (`tokenSpendLine`; both the app's `boss-tokens.ts`, in every language, Dec 30), and **OK** (Escape or a tap outside close it too). Solo: the finish's answer.
     Online: `GET /api/boss/token?battle=CODE`, asked at 0.7, 2.2, 5.2, 11 and 21 s after the results while the room writes them.
   - **The inventory** (the Crates tab, `TokenStock`): under Ready to open, **"Boss tokens"** (even rows, none left alone: `tokenColumns`, Dec 24): every live boss's token with its count in a
     badge (Dec 6; "× N" before), greyed at none (shown, not hidden), an admin's admins-first boss's too. **Keys are counted now** (`wallets.crate_keys`; the Crates tab's "Keys × ∞" became the real count), and a boss crate

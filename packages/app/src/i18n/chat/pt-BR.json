@@ -83,7 +83,7 @@
   "chat.paused": "Chat em pausa.",
   "chat.tooLong": "Mensagens de no máximo {n} caracteres.",
   "chat.typeFirst": "Escreva algo antes.",
-  "chat.failed": "Não foi enviado ({code}).",
+  "chat.failed": "Não foi enviado.",
   "chat.noReach": "Sem resposta do servidor. Tente de novo daqui a pouco.",
   "chat.signInReport": "Entre para denunciar.",
   "chat.removed": "Removida para todos.",

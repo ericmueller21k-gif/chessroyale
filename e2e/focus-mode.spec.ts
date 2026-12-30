@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import sharp from "sharp";
 import { expect, type Browser, type Page } from "@playwright/test";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
@@ -609,6 +610,47 @@ test("a 16-letter name's draw offer in Focus mode is whole in every language, in
         expect(r.rows, at).toBeLessThanOrEqual(3);
         expect(r.spare, `${at}: inside the offer`).toBeGreaterThanOrEqual(0);
       }
+      await page.context().close();
+    }),
+  );
+});
+
+/** Looking back (Dec 30) puts "Move 13… · Back to live" where the line is, which on a computer is in your strip, beside the pieces and the clock. */
+test("looking back, at every key size, in every language, on both screens: its words are whole, nothing in or around the strips moves, and the pieces shown are those taken by then", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(6 * 60_000);
+  const words = Object.fromEntries(["en", "ru", "de", "es", "fr", "pt-BR"].map((l) => [l, JSON.parse(readFileSync(new URL(`../packages/app/src/i18n/duel/${l}.json`, import.meta.url), "utf8")) as Record<string, string>]));
+  await Promise.all(
+    KEY_SIZES.map(async (size) => {
+      const page = await (await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile })).newPage();
+      for (const focus of ["", "&focus"])
+        for (const [lang, w] of Object.entries(words)) {
+          await page.goto(`/?scene=duel-mid&long&flag&all${focus}`);
+          await page.evaluate((lang) => localStorage.setItem("brc.lang", lang), lang);
+          await page.reload();
+          await expect(page.locator(".dv-strip .cap")).toHaveCount(2, { timeout: 60_000 });
+          await page.evaluate(() => document.fonts.ready);
+          const at = `${size.name}${focus && ", Focus mode"}, ${lang}`;
+          const places = () => page.evaluate(() => [...document.querySelectorAll(".board-row, .dv-status, .dm-list, .dv-strip :is(.dv-name, .dv-flag, .dv-strip-emblem, .cap, .dv-clock, .dv-mode)")].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }));
+          const taken = () => page.evaluate(() => [...document.querySelectorAll(".dv-strip .cap")].map((c) => [...c.querySelectorAll<HTMLElement>(".cap-kind")].reduce((n, k) => n + Number(k.dataset.n), 0)));
+          const before = await places();
+          expect(await taken(), at).toEqual([15, 15]);
+          const back = page.locator(".dv-status .dv-back");
+          for (let i = 0; i < 8; i++) await page.keyboard.press("ArrowLeft");
+          await expect(back).toBeVisible();
+          await expect.poll(taken, { message: `${at}: 8 back` }).toEqual([13, 13]);
+          expect(await places(), `${at}: 8 back`).toEqual(before);
+          // (Its longest words, whole in the line.)
+          for (const text of [w["duel.backFromMove"]!.replace("{n}", "100…"), w["duel.backYourMove"]!, w["duel.backFromStart"]!]) {
+            const spare = await back.evaluate((e, text) => {
+              e.textContent = text;
+              const range = document.createRange();
+              range.selectNodeContents(e);
+              const [t, line] = [range.getBoundingClientRect(), e.closest(".dv-status")!.getBoundingClientRect()];
+              return Math.min(t.left - line.left, line.right - t.right);
+            }, text);
+            expect(spare, `${at}: "${text}" whole`).toBeGreaterThanOrEqual(0);
+          }
+        }
       await page.context().close();
     }),
   );

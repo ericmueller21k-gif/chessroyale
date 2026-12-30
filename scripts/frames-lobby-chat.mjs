@@ -19,7 +19,7 @@ const p = await ctx.newPage();
 const pool = `lcframes${Date.now().toString(36).slice(-6)}`;
 const others = [];
 const join = async (name) => {
-  const o = await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+  const o = await (await b.newContext({ viewport: { width: 1366, height: 768 } })).newPage();
   o.on("pageerror", (e) => console.log("pageerror", name, e.message));
   await o.addInitScript((n) => localStorage.setItem("brc.name", n), name);
   await o.goto(`${base}/?debug&pool=${pool}`);

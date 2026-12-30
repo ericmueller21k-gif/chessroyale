@@ -12,6 +12,16 @@ import { useFriends } from "../friends.ts";
 /** `text` with every `code` in it turned into as many dots. */
 export const maskCode = (text: string, code: string) => (code ? text.split(code).join("•".repeat(code.length)) : text);
 
+/**
+ * What a join code's box holds after an edit: 5 characters, in capitals, no spaces. Cleaned before it's cut, so a code pasted with a space
+ * in front keeps its last letter (a `maxLength` cuts first, Dec 30); written back, as the box shows what was typed otherwise.
+ */
+export function typedCode(box: HTMLInputElement): string {
+  box.value = cleanCode(box.value);
+  return box.value;
+}
+export const cleanCode = (text: string) => text.replace(/\s/g, "").toUpperCase().slice(0, 5);
+
 /** Codes tapped to show, shared by every place on screen: the heading and the big code reveal together. */
 const shown = new Set<string>();
 const listeners = new Set<() => void>();

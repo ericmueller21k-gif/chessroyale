@@ -2,6 +2,7 @@ import type { ComponentChildren, ComponentProps, VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { DUEL_ZONES, voteZoneCentre, type DuelZone, type RankView } from "@chessroyale/core";
 import { other, type Color } from "@chessroyale/chess/duel";
+import { PlayedIn, playedDuel } from "../board/played.ts";
 import { DuelRankPill } from "../components/DuelRankPill.tsx";
 import { FocusSwitch } from "../components/FocusSwitch.tsx";
 import { RankEmblem } from "../components/RankEmblem.tsx";
@@ -50,18 +51,20 @@ export function DuelFocus({ session, frame, gameFrame, onHome, onOver }: {
   if (lost) return <DuelGone why={snap.gone!} onHome={onHome} />;
   if (snap.phase === "waiting" || snap.phase === "versus") return frame(<Versus snap={snap} />);
   const board = (
-    <DuelPlay
-      session={session}
-      snap={snap}
-      now={now}
-      onHome={onHome}
-      strip={(s) => <StripRow {...s} />}
-      vote={(v) => <Vote {...v} them={snap.players[other(v.you)].name} onPick={(z) => session.pick(z)} />}
-      voteLine={t("duel.tapToVote")}
-      bare={BARE}
-      drawn={drawn}
-      heldLine={over ? resultReason(snap.end!, snap.you, snap.players[other(snap.you)].name, snap.left, snap.outcome, !!snap.event) : undefined}
-    />
+    <PlayedIn value={playedDuel(session, snap)}>
+      <DuelPlay
+        session={session}
+        snap={snap}
+        now={now}
+        onHome={onHome}
+        strip={(s) => <StripRow {...s} />}
+        vote={(v) => <Vote {...v} them={snap.players[other(v.you)].name} onPick={(z) => session.pick(z)} />}
+        voteLine={t("duel.tapToVote")}
+        bare={BARE}
+        drawn={drawn}
+        heldLine={over ? resultReason(snap.end!, snap.you, snap.players[other(snap.you)].name, snap.left, snap.outcome, !!snap.event) : undefined}
+      />
+    </PlayedIn>
   );
   return gameFrame ? gameFrame(board) : board;
 }

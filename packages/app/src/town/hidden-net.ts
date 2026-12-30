@@ -1,6 +1,7 @@
 import { HIDDEN_ROOM, HIDDEN_ROOM_LINES } from "@chessroyale/core";
 import { t } from "../i18n/index.ts";
 import { fromServer } from "../i18n/server-line.ts";
+import { beforeSignOut } from "../account.ts";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
 import { mayTownChat } from "./chat-net.ts";
 import { showBanNotice } from "../components/FairPlay.tsx";
@@ -71,6 +72,8 @@ export class HiddenRoomClient {
   private seen = new Set<number>();
   private done = false;
   private inFlight = false;
+  /** Signing out in his room leaves it (account.ts), your request with it. */
+  private signOut: (() => void) | null = null;
 
   constructor(
     /** Where you stand in the room (its squares); `idleMs` 0 (the town's own away rule handles idle: the header). */
@@ -159,6 +162,7 @@ export class HiddenRoomClient {
     this.stop();
     this.done = false;
     this.timer = setInterval(() => void this.look(), HIDDEN_ROOM.pollMs);
+    this.signOut = beforeSignOut(() => this.leave(true));
   }
 
   private async look() {
@@ -175,6 +179,8 @@ export class HiddenRoomClient {
   stop() {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    this.signOut?.();
+    this.signOut = null;
   }
 
   private async act(action: RoomAction) {

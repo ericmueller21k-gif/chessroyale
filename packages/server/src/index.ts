@@ -1,5 +1,5 @@
 import { stockfishRefuses } from "@chessroyale/chess";
-import { AUTOCHESS_PVP, LEAVES, OPS, PAYMENTS, RAID_SETTINGS, RANKED_EMAIL_LINE, SANTA_MATCH, WATCH_GUEST, WATCH_REFUSED, WEEKLY_CUP_TEXT, bossDef, bossIdFromLink, isGameCode, lockedLine, modeSettings, pawnColorOf, type LeaveMode, type RankedLeaves, SERVER_LINES } from "@chessroyale/core";
+import { AUTOCHESS_PVP, GUEST_LINES, LEAVES, OPS, PAYMENTS, RAID_SETTINGS, RANKED_EMAIL_LINE, SANTA_MATCH, WATCH_GUEST, WATCH_REFUSED, WEEKLY_CUP_TEXT, bossDef, bossIdFromLink, isGameCode, lockedLine, modeSettings, pawnColorOf, type LeaveMode, type RankedLeaves, SERVER_LINES } from "@chessroyale/core";
 import { Lobby } from "./lobby-do.ts";
 import { SquadsLobby, SquadsParty } from "./squads-do.ts";
 import { squadsTestAllowed, testLobbyOptions } from "./squads-lobby.ts";
@@ -16,6 +16,7 @@ import { eventsCron } from "./events-cron.ts";
 import { inCupPlay } from "./events.ts";
 import { LiveHub, liveHub } from "./live-hub.ts";
 import { appFile, secured } from "./security-headers.ts";
+import { handleSoundtrack } from "./soundtrack.ts";
 import { cachedUserId } from "./presence.ts";
 import { TOWER_PARTY_LINES } from "./squads-party.ts";
 import { openLobbyCode, randomCode } from "./codes.ts";
@@ -24,7 +25,7 @@ import { askedRun } from "./santa-run.ts";
 import { SNOWMAN, breakWallResponse, championShownResponse, snowmanQuestResponse, startSnowmanMatch } from "./snowman-quest.ts";
 import { MATCH_ENDED } from "./lobby.ts";
 import { towerUnlocks } from "./tower.ts";
-import { d1Sql, ensureSchema, lobbyResult, purgeEmailCodes, purgeSessions, sha256, type Sql, type User, flagsOf, getUser } from "./accounts.ts";
+import { d1Sql, ensureSchema, lobbyResult, purgeEmailCodes, purgeSessions, sha256, type Sql, type User, flagsOf, getUser, userFromToken } from "./accounts.ts";
 import { guestGate } from "./guest-gate.ts";
 import { purgeTokenDrops } from "./boss-tokens.ts";
 import { eraseClosed, purgeIdleGuests } from "./account-data.ts";
@@ -43,7 +44,7 @@ import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, accountOr503
 import { banCheck } from "./fairplay.ts";
 import { BAN_COOKIE, BAN_HEADER, UNMARK, banAnswer, banGate } from "./ban-gate.ts";
 import { caseMailer } from "./fairplay-mail.ts";
-import { handleAdmin, isAdmin, testSwitchesOn, type AdminEnv } from "./admin.ts";
+import { handleAdmin, isAdmin, playsAsAdmin, testSwitchesOn, type AdminEnv } from "./admin.ts";
 import { handleTestAccounts } from "./test-accounts.ts";
 import { handleResidents, residentGate } from "./residents.ts";
 import { residentsHostTick, type ResidentsHostEnv } from "./residents-host.ts";
@@ -309,13 +310,28 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
+/**
+ * The soundtrack (soundtrack.ts), for an account only: guests cost the server nothing (Eric, Dec 14). No session: 401, with nothing read;
+ * a session with no account behind it: the same answer. The account is read once, for both questions: is there one, does it play as an admin's
+ * (admin.ts playsAsAdmin). `?as=player`: the app's own word for the same. Where sign-in isn't set up (local, the e2e), a guest's account will do, as everywhere.
+ */
+async function soundtrackRoute(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUntil): Promise<Response> {
+  const env = await withSecrets(rawEnv);
+  const who = readCookie(request, SESSION_COOKIE) ? await accountOr503(request, env, waitUntil) : null;
+  if (who instanceof Response) return who;
+  if (!who || (signInRequired(env) && !isSignedIn(who))) return json({ message: GUEST_LINES.account, signUp: true }, 401, { "cache-control": "no-store" });
+  return handleSoundtrack(request, url.pathname, rawEnv.ASSETS, url.searchParams.get("as") !== "player" && playsAsAdmin(env, who, request), Date.now());
+}
+
 async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   // (The admin pages, fair play's, payments' and ops', are the Worker's own; everything else outside /api is the app. Every /admin/* path
   // reaches the Worker first (wrangler.jsonc's run_worker_first), so this list alone decides: a new admin page goes here.)
   const admin = /^\/admin\/(fairplay|payments|ops|events|testers)(\/|$)/.test(url.pathname);
+  // (The soundtrack's songs: through the same gates as the API's requests, then `soundtrackRoute`.)
+  const tracks = url.pathname.startsWith("/tracks/");
   // (The app's page, handed on under the app's own headers: security-headers.ts `appFile`, never the API's policy, which would blank it.)
-  if (!url.pathname.startsWith("/api/") && !admin) return appFile(rawEnv.ASSETS, request);
+  if (!url.pathname.startsWith("/api/") && !admin && !tracks) return appFile(rawEnv.ASSETS, request);
   // One Origin check for every request that changes something, the API's and the admin pages' (Dec 3, the accounts audit; it replaces the
   // copies each route had): a browser sends Origin with every request that isn't a GET, so one from another site (or "null") is refused
   // here, before any route runs. A request with no Origin is no browser's (a script: the residents program, the e2e's own requests, a
@@ -339,6 +355,7 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
       search: request.method === "GET" && url.pathname === "/api/friends/search",
       trades: request.method !== "GET" && (url.pathname === "/api/trades" || url.pathname.startsWith("/api/trades/")),
       dungeonSaves: request.method === "POST" && url.pathname === "/api/dungeon/run",
+      tracks,
     },
     t,
     rawEnv.LOAD_TEST === "1",
@@ -365,15 +382,16 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
   // Guests where sign-in is set up (Eric, Dec 14: "I don't want anything wasting our server resources for them"; guest-gate.ts): a request
   // with no signed-in session reaches only the few routes a guest's device needs (core's guestMayCall) and the machines' own; every other
   // route answers the sign-up line, before it runs. Its session's read is the ban gate's, kept. Where sign-in isn't set up, nothing.
+  // (The soundtrack asks for an account itself, below.)
   // (The sign-in secrets from the Secrets Store decide whether sign-in is set up: withSecrets, kept 5 minutes.)
-  const guestRefused = !admin && rawEnv.DB ? await guestGate(d1Sql(rawEnv.DB), await withSecrets(rawEnv), request, url, t) : null;
+  const guestRefused = !admin && !tracks && rawEnv.DB ? await guestGate(d1Sql(rawEnv.DB), await withSecrets(rawEnv), request, url, t) : null;
   if (guestRefused) {
     countRoute("guest", Date.now() - t);
     return guestRefused;
   }
-  const res = await route(request, rawEnv, url, (p) => ctx.waitUntil(p));
+  const res = await (tracks ? soundtrackRoute : route)(request, rawEnv, url, (p) => ctx.waitUntil(p));
   const ms = Date.now() - t;
-  countRoute(routeOf(request.method, url.pathname), ms);
+  countRoute(tracks ? "GET /tracks" : routeOf(request.method, url.pathname), ms);
   // How long the Worker took (the load test reads it; browsers show it in their network panel).
   if (res.status === 101 || res.webSocket) return res;
   const out = new Response(res.body, res);
@@ -756,7 +774,7 @@ async function squadsRoute(request: Request, env: Env, url: URL, waitUntil: Wait
   }
   if (url.pathname === "/api/squads/lobby" && request.method === "POST") {
     const me = await accountOf(request, env, waitUntil).catch(() => null);
-    if (!squadsTestAllowed(env.SQUADS_TEST, isAdmin(env, me))) return json({ message: "Not found" }, 404);
+    if (!squadsTestAllowed(env.SQUADS_TEST, playsAsAdmin(env, me, request))) return json({ message: "Not found" }, 404);
     const opts = testLobbyOptions(url.searchParams, Date.now());
     const code = await openLobbyCode(async (c) => (await env.SQUADS.get(env.SQUADS.idFromName(c)).create(c, opts)) !== false);
     return code ? json({ code }) : json({ message: SERVER_LINES.noLobby }, 500);
@@ -850,7 +868,7 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
       // (The test ladder, an admin's own switch: the server's bot sits down after a short wait, and the game is a test's. test-ladder.ts.
       // Asked before the entrant is read: a former admin's switch is turned off here, its rank back to the start, before it's read.)
       const testing = await testLadderOn(reads, env, me);
-      const { player, rating, rd, games, colors } = await duelEntrant(reads, me, now, isAdmin(env, me));
+      const { player, rating, rd, games, colors } = await duelEntrant(reads, me, now, playsAsAdmin(env, me, request));
       if (testing) {
         // (One game at a time, as the queue's: the account's open game, a test's or a real one, is in the same queue's memory.)
         const mm = await queue(false);
@@ -981,7 +999,7 @@ async function autochessRoute(request: Request, env: Env, url: URL, waitUntil: W
   const mayOpen = async (read?: User | null) => {
     if (AUTOCHESS_PVP.live || env.TEST_SWITCHES === "1") return true;
     const me = read === undefined ? await accountOf(request, env, waitUntil) : read;
-    if (testSwitchesOn(env, me)) return true;
+    if (testSwitchesOn(env, me, request)) return true;
     return !!me && isTester(d1Sql(env.DB!), me.id);
   };
   if (url.pathname === "/api/autochess/open" && request.method === "GET") return json({ open: !!env.AUTOCHESS && !!env.DB && (await mayOpen()) });
@@ -1002,7 +1020,7 @@ async function autochessRoute(request: Request, env: Env, url: URL, waitUntil: W
       const sql = d1Sql(env.DB);
       const reads = readTogether(sql);
       const [look, flag, blocks] = await Promise.all([
-        wornLook(reads, me.id, isAdmin(env, me)).then((l) => l ?? null),
+        wornLook(reads, me.id, playsAsAdmin(env, me, request)).then((l) => l ?? null),
         flagsOf(reads, [me.id]).then((f) => f.get(me.id) ?? null).catch(() => null),
         // (Not caught: a search that can't read its blocks isn't made, so nobody meets someone they blocked.)
         blocksOf(reads, me.id),
@@ -1078,7 +1096,7 @@ function lockedAnswer(leaves: RankedLeaves, mode: LeaveMode): Response {
  */
 async function testSwitches(request: Request, env: Env, waitUntil: WaitUntil): Promise<boolean> {
   if (env.TEST_SWITCHES === "1") return true;
-  return testSwitchesOn(env, await accountOf(request, env, waitUntil).catch(() => null));
+  return testSwitchesOn(env, await accountOf(request, env, waitUntil).catch(() => null), request);
 }
 
 /** ?pool=NAME, a queue of its own: a test switch (else the usual queue). */

@@ -45,7 +45,8 @@ export const MODE_RANKS_COLUMNS: { table: string; column: string; type: string }
   // writes `rp` and `ranked` and sets this back to NULL in the rank's own batch). NULL on every other row and every row from before.
   { table: "results", column: "rank_wait", type: "INTEGER" },
   // Rank Protection's share of a 50 v 50 match (Dec 2, the review of #1143, 2; rank-protection.ts): how many opponents the result was
-  // measured against (core ModeChange.opponents; null with no rp), and the player's matchmade party in that lobby (null: none), whose
+  // measured against (core ModeChange.opponents; a placement match's too since Dec 30, which moved no rp; null when the rank didn't
+  // move), and the player's matchmade party in that lobby (null: none), whose
   // members aren't measured against each other.
   { table: "results", column: "rp_opponents", type: "INTEGER" },
   { table: "results", column: "rp_party", type: "TEXT" },
