@@ -3,10 +3,13 @@ import { toolsChosenOff } from "./admin-view.ts";
 
 /**
  * The drawing switches in the address (`?sky=`, `?snow=`, `?town=`, `?fps`, `?report`, `?engine=old`, …: docs/areas/ops.md, "Test switches"):
- * they change only how things are drawn, and count where the test switches do. Most are read as the page opens, before the account is known,
+ * they change only how things are drawn, and count where the test switches do (`ANYONES` everywhere). Most are read as the page opens, before the account is known,
  * so a device keeps whether they counted the last time its account loaded (account.ts): an admin's first page on a new device ignores them.
  */
 const KEY = "hunchess.test.drawing";
+
+/** Anyone's until the public opening (Eric, Oct 30: no admin needed, the site is behind Cloudflare Access): the frame-rate pill, and a busier square to measure it in. */
+const ANYONES = ["fps", "crowd"];
 
 /** Whether this page is the preview (settings.ts `PREVIEW_TOWN`): its host starts with the preview's worker name and ends in workers.dev. */
 export function previewHost(host: string): boolean {
@@ -35,5 +38,11 @@ function drawingAllowed(): boolean {
   }
 }
 
-/** The address's query where the drawing switches count, else an empty one. Read every drawing switch through this. */
-export const drawingSearch = (): string => (typeof location === "undefined" || !drawingAllowed() ? "" : (location.search ?? ""));
+/** The address's query where the drawing switches count, else only what's anyone's in it. Read every drawing switch through this. */
+export function drawingSearch(): string {
+  if (typeof location === "undefined") return "";
+  const search = location.search ?? "";
+  if (drawingAllowed()) return search;
+  const open = [...new URLSearchParams(search)].filter(([k]) => ANYONES.includes(k));
+  return open.length ? `?${new URLSearchParams(open)}` : "";
+}

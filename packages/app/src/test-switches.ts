@@ -155,7 +155,7 @@ const TIMING_ASKED = (() => {
   }
 })();
 /**
- * `?crowd=N`, `?fps`, `?snow=1|0` (Nov 30, town/snow.ts: snow forced on or off) and `?report` (`?report=S`: its run S seconds long, Nov 26: frame-report.ts reportMs) as the page opened (the town reads them once, so a later replaceState that drops the query can't lose them). Each counts where the test switches do (drawing-switches.ts).
+ * `?crowd=N`, `?fps`, `?snow=1|0` (Nov 30, town/snow.ts: snow forced on or off) and `?report` (`?report=S`: its run S seconds long, Nov 26: frame-report.ts reportMs) as the page opened (the town reads them once, so a later replaceState that drops the query can't lose them). Each counts where the test switches do, `?crowd` and `?fps` anywhere (drawing-switches.ts).
  * (`?street=off`, the old town after the street town's WebGL failed, is gone since Nov 13: gl-fail.ts.) `?back=2d` (Nov 11): rooms draw their back the 2D way, as before
  * shops/back-gl.ts, so a phone's `?report` can compare the two. (`?paintall`, `?paintworkers` and `?paintslow`, the town painting its
  * pictures on the device, are gone since Nov 28: the build bakes them, town/baked.ts.)

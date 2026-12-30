@@ -67,13 +67,13 @@ describe("the drawing switches (drawing-switches.ts)", () => {
     vi.unstubAllEnvs();
   });
   /** What a page at this host reads of its address, as it opens: with this kept on the device, the tools' choice and the last account's word. */
-  async function page(hostname: string, kept: Record<string, string> = {}) {
+  async function page(hostname: string, kept: Record<string, string> = {}, search = "?sky=night&report") {
     vi.resetModules();
     vi.stubGlobal("localStorage", { getItem: (k: string) => kept[k] ?? null });
-    vi.stubGlobal("location", { hostname, search: "?sky=night&fps" });
+    vi.stubGlobal("location", { hostname, search });
     return (await import("../src/drawing-switches.ts")).drawingSearch();
   }
-  const on = "?sky=night&fps";
+  const on = "?sky=night&report";
 
   it("count nowhere in a player's address, and on a test server's, the preview's and an admin's device", async () => {
     expect(await page("hunchess.com")).toBe("");
@@ -83,6 +83,12 @@ describe("the drawing switches (drawing-switches.ts)", () => {
   });
   it("never while seeing the game as a player", async () => {
     for (const host of ["hunchess.com", "localhost"]) expect(await page(host, { "hunchess.adminTools": "0", "hunchess.test.drawing": "1" }), host).toBe("");
+  });
+  it("`?fps` and `?crowd` are anyone's until the opening (Eric, Oct 30), and nothing beside them", async () => {
+    for (const kept of [{}, { "hunchess.adminTools": "0" }]) {
+      const q = new URLSearchParams(await page("hunchess.com", kept as Record<string, string>, "?fps&sky=night&crowd=12&crowdRides=3"));
+      expect([...q]).toEqual([["fps", ""], ["crowd", "12"]]);
+    }
   });
   it("the device keeps an admin's word from the last account it loaded, and forgets it with a player's", async () => {
     const admin = await load(true);

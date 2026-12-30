@@ -7,4 +7,4 @@ The calls:
 - `playsAsAdmin` (server `admin.ts`) is what every extra asks. The cookie only takes extras away: it means nothing on a player's account, and no permission reads it.
 - A lobby seat and a tower floor keep the way they began.
 - Admins still trade only with admins, whatever the device says.
-- Drawing switches (`?sky=`, `?fps`, `?report` and the like) now count only where the test switches do. Until now they worked in anyone's address.
+- Drawing switches (`?sky=`, `?report` and the like) now count only where the test switches do. Until now they worked in anyone's address. `?fps` and `?crowd` stay anyone's until the public opening, as Eric said on Oct 30.
