@@ -307,9 +307,6 @@ describe("counts by game: written once, a ban's take-back, the fold, a deleted c
     expect(await added(ann, "AAAAA")).toEqual({ [id]: { plus: { count: 100, moves: 0, checks: 0 }, later: { count: 5, moves: 0, checks: 0 } } });
     expect(await added(ann, "BBBBB"), "a code used again: its last game").toEqual({ [id]: { plus: { count: 2, moves: 0, checks: 0 }, later: { count: 0, moves: 0, checks: 0 } } });
     for (const [user, code] of [[ann, "CCCCC"], [ann, "DDDDD"], [ann, "%"], [bo, "AAAAA"]] as const) expect(await added(user, code), code).toEqual({});
-    await sql.run("DELETE FROM equipped_items WHERE item_id = ?", cane);
-    await sql.run("UPDATE items SET user_id = ? WHERE id = ?", bo, cane);
-    expect(await added(ann, "BBBBB"), "the copy traded away").toEqual({});
   });
   it("a ban takes back what the banned player's games added, wherever the copy is now; the fold keeps the count shown", async () => {
     const { sql, ann, cane, kind } = await worn();

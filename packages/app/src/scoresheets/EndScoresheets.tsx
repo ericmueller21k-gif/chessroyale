@@ -3,8 +3,8 @@
  * foot of the quest box when a copy you wear counted this game: the game's best count, "Rook captures 1,235 +2 ›", or the round number it
  * reached (core `bestCount`; Dec 30). It opens a popup of each worn item with its etchings, each count with this game's +N.
  *
- * What a game added is what the server recorded for it (GET /api/scoresheets?game=, by the game's code; asked once the game's XP has come, as
- * the quests are: both are written in the same batch), so an earlier game's or another device's counts are never in it (Dec 30). Only asked
+ * What a game added is what the server recorded for it (GET /api/scoresheets?game=, by the game's code; asked once the game's XP has come, or that
+ * it gave none: the counts are written by then), so an earlier game's or another device's counts are never in it (Dec 30). Only asked
  * for an online game (a solo game never counts), when something you wear has an etching.
  */
 import { num, t } from "../i18n/index.ts";
@@ -68,7 +68,7 @@ export function scoresheetsMovedBy(grant: object, game: string): Promise<SheetMo
 let scene: { moved: SheetMoved[]; open: boolean } | null = null;
 export const setScoresheetsScene = (s: typeof scene) => (scene = s);
 
-/** The worn copies this game (its code; none: a solo game) counted on, once its XP has come (`grant`; null: none, so none). Null until then. */
+/** The worn copies this game (its code; none: a solo game) counted on, once its XP has come (`grant`; one that says it gave none, too). Null until then. */
 export function useScoresheetsMoved(grant: object | null | undefined, game: string | null | undefined): SheetMoved[] | null {
   const [moved, setMoved] = useState<SheetMoved[] | null>(scene?.moved ?? null);
   useEffect(() => {

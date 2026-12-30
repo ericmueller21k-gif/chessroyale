@@ -28,7 +28,7 @@ and after). Decisions: [2026-12-17-scoresheets-core.md](../decisions/2026-12-17-
     whole (Dec 24): smaller down to 11 px, then on two rows (`useFitLines`), the row 22 px. **Tiles:** the corner mark
     (`SheetMark`) in the Locker, trades and the public profile's worn tiles (a tap there shows that item's etchings, Dec 30); a copy with etchings never stacks in the Locker.
   - **The end page** (`scoresheets/EndScoresheets.tsx`): one line at the quest box's foot when a worn copy counted this game, always one row: its best count
-    (core `bestCount`: "Rook captures 1,235 +2 ›") or the round number it reached; its popup lists each with its +N. From `GET /api/scoresheets?game=CODE` once the XP has come: what the server recorded for that game (`etchingsAdded`), never a kept count.
+    (core `bestCount`: "Rook captures 1,235 +2 ›") or the round number it reached; its popup lists each with its +N. From `GET /api/scoresheets?game=CODE` once the XP has come (a game that gave none too): what the server recorded for that game (`etchingsAdded`), never a kept count.
   - **Crate openings:** the reveal card shows an opening's etching; the odds panels have an "Etchings" row (`crateEtchingOddsLine()`).
   - **The Handbook** has "Scoresheets and the Forge" once the switch is on; the internal handbook has the whole catalogue.
 - **In a 1 v 1** (part 3, Dec 17; `scoresheets/DuelEtchings.tsx`): queue games and the Weekly Cup's only. Every other mode has no pop and

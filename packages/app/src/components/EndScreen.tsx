@@ -779,8 +779,9 @@ export function EndRewards({ xp, game, none = t("results.noXp"), rp, middle, day
   const already = useRef<boolean | null>(null);
   if (xp !== undefined && already.current === null) already.current = !!xp && xpFilled(xp);
   const counted = !!xp && !xp.none;
-  // (Scoresheets, Dec 17: the copies you wear this game counted on, asked once its XP has come, as the quests are.)
-  const sheets = useScoresheetsMoved(counted ? xp : null, game);
+  // (Scoresheets, Dec 17: the copies you wear this game counted on, asked once its XP has come, as the quests are; a game that gave none (under
+  // 10 moves, the day's limit) too, since its etchings may have counted: Dec 30.)
+  const sheets = useScoresheetsMoved(xp, game);
   // The quests this game moved: asked once its XP has come (the server counted them in the same batch).
   const [moves, setMoves] = useState<(QuestMoved & { moved?: boolean })[] | null>(null);
   const yours = questsForYou();

@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from "@playwright/test";
-import { FORGE_CRATE_ID, FORGE_LINES, QUESTS, TRACKERS, TRADE_LINES, etchingDef, slotsUsed, centsForCoins, priceMoved } from "@chessroyale/core";
+import { FORGE_CRATE_ID, FORGE_LINES, QUESTS, TRACKERS, TRADE_LINES, XP_NONE_LINES, etchingDef, slotsUsed, centsForCoins, priceMoved } from "@chessroyale/core";
 import { BOARD_SEL, asServerAdmin, bossAloneFromHome, giveItems, localSql, named, oneXpDay, pageAccountId, setCoins, submitMove, tapInTown, test, watchFor } from "./helpers.ts";
 import { demoProfile, routeProfile } from "./public-profile-data.ts";
 
@@ -321,6 +321,13 @@ test("a 1 v 1 (part 3, Dec 17; Dec 30): each etching, forged too, pops once by i
   await expect(card).toHaveCount(0);
   // (Bo wears none: his pawn is a picture, as before.)
   await expect(bo.locator(".dv-strip.dv-you").getByTestId("etch-pawn")).toHaveCount(0);
+
+  // Bo resigns: Ann's win is too short for XP, and her etchings counted, so her end page still has their line.
+  await bo.getByRole("button", { name: "Match options" }).click();
+  await bo.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /Resign/ }).click();
+  await bo.getByRole("alertdialog").getByRole("button", { name: "Resign" }).click();
+  await expect(ann.getByTestId("scoresheets-line")).toHaveText(/^Pieces taken: you reached 100!/, { timeout: 30_000 });
+  await expect(ann.getByText(XP_NONE_LINES.short).first()).toBeVisible();
 
   // The end page's line (Dec 23; since Dec 30 the game's best count): readable on the quest box's cream, in light and in dark (almost white on it before).
   for (const theme of ["light", "dark"]) {
