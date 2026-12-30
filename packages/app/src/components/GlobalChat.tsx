@@ -2,6 +2,7 @@ import { Fit } from "./Fit.tsx";
 import { clockLocale, t, type Key } from "../i18n/index.ts";
 import { sayWords } from "../say-words.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { BackStep } from "../back-steps.ts";
 import { CHAT_TYPED, GLOBAL_CHAT, chatSay, defaultChatPicks, homeChatButtons, type ChatSay } from "@chessroyale/core";
 import { account, limitedGuest, onAccountChange, refreshChatStanding } from "../account.ts";
 import { guestTap } from "../signup-prompt.ts";
@@ -207,6 +208,7 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
         </button>
         {gear && (
           <div class="gchat-pop" role="dialog" aria-label={t("chat.settings")}>
+            <BackStep onClose={() => setGear(false)} />
             <button
               type="button"
               class="gchat-pop-row"

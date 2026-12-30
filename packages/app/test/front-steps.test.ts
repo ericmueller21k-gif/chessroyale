@@ -131,4 +131,87 @@ describe("one screen back (Eric, Dec 21): an inner view's step", () => {
     expect(path()).toBe("/settings?nolanding");
     expect(onAutoChess()).toBe(false);
   });
+
+  it("a queue, a lobby or a game takes a step over the page it began from, never that page's own (Dec 30)", async () => {
+    const { gameStep } = await steps();
+    const push = vi.spyOn(hist, "pushState");
+    const home = { page: "home" };
+    hist.replaceState({ front: home }, "", "/?nolanding");
+    gameStep("/1v1?nolanding");
+    expect(push).toHaveBeenCalledTimes(1);
+    expect([entry.state, path()]).toEqual([{ under: home }, "/1v1?nolanding"]);
+    // (Found: the game on the queue's step. A reload of it, home drawn on it first: no other step.)
+    gameStep("/1v1/ABCDE?nolanding");
+    hist.replaceState({ under: home, front: home }, "", "/1v1/ABCDE?nolanding");
+    gameStep("/1v1/ABCDE?nolanding");
+    expect(push).toHaveBeenCalledTimes(1);
+    expect([entry.state, path()]).toEqual([{ under: home }, "/1v1/ABCDE?nolanding"]);
+    // (Opened by its own link: home goes under it.)
+    hist.replaceState({ front: home }, "", "/1v1");
+    gameStep("/1v1");
+    expect(push).toHaveBeenCalledTimes(2);
+    // (Through a party's link: home under it at its own address.)
+    const replace = vi.spyOn(hist, "replaceState");
+    hist.replaceState({ front: home }, "", "/squads/party/ABCDE");
+    gameStep("/squads/FGHJK");
+    expect(replace).toHaveBeenCalledWith({ front: home }, "", "/");
+    expect([entry.state, path()]).toEqual([{ under: home }, "/squads/FGHJK"]);
+    // (The town's step was pushed over a page: in place. Back having taken it: a step again.)
+    hist.replaceState({ townStep: true }, "", "/town");
+    gameStep("/1v1/ABCDE");
+    expect(push).toHaveBeenCalledTimes(3);
+    expect(entry.state).toEqual({ under: home });
+    gameStep("/1v1/ABCDE", true);
+    expect(push).toHaveBeenCalledTimes(4);
+    // (A battle at Boss Battle's own address: over that page, once, a reload's too.)
+    const boss = { page: "boss" };
+    hist.replaceState({ front: boss, under: home }, "", "/boss");
+    gameStep("/boss");
+    expect(push).toHaveBeenCalledTimes(5);
+    expect(entry.state).toEqual({ under: boss });
+    hist.replaceState({ under: boss, front: boss }, "", "/boss");
+    gameStep("/boss");
+    expect(push).toHaveBeenCalledTimes(5);
+    expect(entry.state).toEqual({ under: boss });
+  });
+
+  it("a game on screen always has home or its page under it, however it came (Dec 30)", async () => {
+    const { holdStep } = await steps();
+    const push = vi.spyOn(hist, "pushState");
+    // (Reopened in a new tab: its waiting page was drawn first, no page of ours before it.)
+    hist.replaceState(null, "", "/1v1/ABCDE?nolanding");
+    const replace = vi.spyOn(hist, "replaceState");
+    holdStep();
+    expect(replace).toHaveBeenCalledWith({ front: { page: "home" } }, "", "/?nolanding");
+    expect([entry.state, path()]).toEqual([{ under: { page: "home" } }, "/1v1/ABCDE?nolanding"]);
+    // (Asked after every drawing: once is enough. A window's own step, and the town's, are let be.)
+    holdStep();
+    for (const state of [{ under: { page: "home" }, pageLayer: true }, { townStep: true }]) {
+      hist.replaceState(state, "", "/");
+      holdStep();
+      expect(entry.state).toEqual(state);
+    }
+    expect(push).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells Forward from Back by how deep each step is, whoever wrote it (Dec 30)", async () => {
+    const all: { state: unknown }[] = [{ state: null }];
+    let at = 0;
+    vi.stubGlobal("history", {
+      get state() {
+        return all[at]!.state;
+      },
+      replaceState: (state: unknown) => void (all[at] = { state }),
+      pushState: (state: unknown) => void all.splice(++at, all.length, { state }),
+    });
+    const { countSteps, stepTaken } = await steps();
+    countSteps();
+    history.pushState({ townStep: true }, "");
+    history.pushState(null, "");
+    history.replaceState({ pageLayer: true }, "");
+    const go = (by: number) => ((at += by), stepTaken());
+    expect([go(-1), go(-1), go(1), go(1), go(-2), go(2)]).toEqual([false, false, true, true, false, true]);
+    // (A step's own words are kept.)
+    expect(history.state).toMatchObject({ pageLayer: true });
+  });
 });

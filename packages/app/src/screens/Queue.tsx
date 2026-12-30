@@ -2,6 +2,7 @@ import { Component } from "preact";
 import { lang, t } from "../i18n/index.ts";
 import { Fit, useFitLines } from "../components/Fit.tsx";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useQueueBack } from "../back-steps.ts";
 import { CROWD_PARTY, CROWD_PARTY_MAX, FRONT_DOOR, MATCHMAKING, isRankedMatch, rankedMinHumans, type ItemLook, type MatchmakingType, type Settings } from "@chessroyale/core";
 import type { LobbyPlayer } from "@chessroyale/chess";
 import { BackButton, DressedPawn, FdButton } from "../components/FrontDoor.tsx";
@@ -34,6 +35,8 @@ export interface QueueView {
   readonly queueType: MatchmakingType;
   /** A 50 v 50 whose rank this match will move (the lobby says so: another ranked player outside your party is in it). */
   readonly modeRanked?: boolean;
+  /** You came with a party's pass: Back doesn't take you out of its lobby. */
+  readonly partyPass?: string | null;
 }
 
 /**
@@ -333,7 +336,7 @@ export function QueueScreen({
   const counts = fifty ? !!match.modeRanked : isRankedMatch(seats.length - bots, size);
   const unranked = type === "solo" ? "queue.unrankedSolo" : (filled || bots > 0) && !counts ? (fifty ? "queue.unrankedMatch" : "queue.unrankedFew") : null;
   const modeName = raid ? t("queue.bossBattle") : match.settings.mode === "classic" ? t("queue.classic", { size }) : t("queue.crowd");
-  const exit = useQueueExit(onCancel, onAway, filled);
+  const exit = useQueueExit(onCancel, onAway, filled, !!party || !!match.partyPass);
   // A party's row, in Cancel's place: Leave, and the leader's Find match (Cancel once searching; greyed once the lobby has
   // filled) or a member's greyed "Waiting for <leader>" (never hidden). Under it, greyed, that party matches aren't ranked
   // (CROWD_PARTY.ranked: the fix round of #747, M3), on every one of its screens, so nothing moves.
@@ -467,13 +470,15 @@ function partyLine(p: QueueParty): string {
  * Once the lobby has filled (the match is about to begin) a checked Exit greys: there's nothing left to wait for.
  * Without `onAway` (Solo filling, a raid's or a party's queue): Cancel, as before.
  */
-export function useQueueExit(onCancel: () => void, onAway: (() => void) | undefined, filled: boolean) {
+export function useQueueExit(onCancel: () => void, onAway: (() => void) | undefined, filled: boolean, party = false) {
   const [keep, setKeep] = useState(keepInQueue);
   // (Its words whole beside Exit on the narrowest phone, 320 px, in any language: smaller ones there. Dec 24.)
   const exitRow = useRef<HTMLDivElement>(null);
   useFitLines(exitRow, `${!!onAway} ${t("queue.keepMe")}`);
+  const stays = !!onAway && keep && filled;
+  // (The back gesture too, Dec 30. Not in a party, whose header's Back leaves the party, nor once the lobby has filled: Exit is the way out.)
+  useQueueBack(party || filled ? null : onAway && keep ? onAway : onCancel);
   if (!onAway) return { go: onCancel, label: t("queue.leaveQueue"), row: null };
-  const stays = keep && filled;
   const go = () => (keep ? !stays && onAway() : onCancel());
   const row = (
     <div class="fd-exit-row" ref={exitRow}>
@@ -502,6 +507,7 @@ export function useQueueExit(onCancel: () => void, onAway: (() => void) | undefi
  * queue, with "Servers are busy, you're in line: about N s" (the server's estimate, refreshed every few seconds).
  */
 export function QueueLine({ raid, waitSeconds, onCancel, title, seats }: { raid: boolean; waitSeconds: number; onCancel: () => void; title?: string; seats?: number }) {
+  useQueueBack(onCancel);
   const size = seats ?? (raid ? 50 : 100);
   return (
     <div class={`fd-page fd-queue${raid ? " raid" : ""}`}>
