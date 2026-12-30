@@ -16300,7 +16300,7 @@ a.fd-row-link {
   margin: calc(var(--edge) - var(--bm-gap)) 0 calc(var(--edge) + 20.8px);
 }
 .breakdown.inline > .bm-est + .bm-board-wrap {
-  margin-top: calc(var(--edge) - 2px - var(--bm-gap));
+  margin-top: calc(var(--edge) - var(--bm-gap));
 }
 .breakdown.inline > .bm-text {
   margin: calc(5px - var(--bm-gap)) 0 0;
@@ -29739,10 +29739,10 @@ p.dv-status > .dv-back::before {
 /* (Yours hangs from the board, theirs stands on it: their nearest letters and bars, `--edge` from it.) */
 .ac-me .ac-info {
   align-self: flex-start;
-  margin-top: -3px;
+  margin-top: -2.5px;
 }
 .ac-opp .ac-info {
-  margin-bottom: -1px;
+  margin-bottom: -1.5px;
 }
 .ac-me .ac-info:has(> .fit-two) {
   margin-bottom: -8px;

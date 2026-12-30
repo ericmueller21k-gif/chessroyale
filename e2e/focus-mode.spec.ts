@@ -471,7 +471,7 @@ test("the pieces taken at every key size, all 15 on both sides beside the longes
     KEY_SIZES.map(async (size) => {
       const page = await (await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile, deviceScaleFactor: 2, colorScheme: "light", reducedMotion: "reduce" })).newPage();
       // One distance around the board (Eric: "It's not random distances from it"), read off the drawn pixels. `parts`: of both strips
-      // (Focus mode has no pawns, a watched game no pieces taken).
+      // (Focus mode has no pawns).
       const even = async (at: string, parts: number) => {
         const gaps = await inkGaps(page, STRIP_PARTS);
         expect(gaps.length, `${at}: each part of both strips`).toBe(parts);
@@ -528,7 +528,7 @@ test("the pieces taken at every key size, all 15 on both sides beside the longes
       await page.goto("/?scene=duel-mid&watch&long");
       await expect(page.locator(".dv-watch .dv-strip-pawn")).toHaveCount(2, { timeout: 60_000 });
       await page.evaluate(() => document.fonts.ready);
-      await even(`${size.name}, watched`, 8);
+      await even(`${size.name}, watched`, 10);
       await page.context().close();
     }),
   );

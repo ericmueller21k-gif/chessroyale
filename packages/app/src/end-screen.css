@@ -1733,7 +1733,7 @@
  * that doesn't fit, the page scrolls, as a phone's does. The result above it takes less height with the end page's gaps tightened (8 px and
  * 4 px, the same one gap between every container); nothing in it is hidden or smaller.
  * - `.results-review` takes the screen's leftover height (flex) and is a size container, so its board reads that height (cqh).
- * - `--bm-lines`: the review's lines around the board: its title (29) and the gap under it, the stepper (36), "Est. rating" (21 with its
+ * - `--bm-lines`: the review's lines around the board: its title (29) and the gap under it, the stepper (36), "Est. rating" (23 with its
  *   spaces), the captured pieces (33 with theirs) and three lines of text (48, the longest; the board never moves as you step); a
  *   brilliant-move line adds 25 and a gap.
  */
@@ -1747,19 +1747,19 @@
   /* (Its least height: the lines around the board and a 320 px board.) */
   .boss-results:not(.es-no-review) > .results-review {
     flex: 1 1 0;
-    min-height: calc(29px + 36px + 21px + 33px + 48px + var(--es-gap) + 320px);
+    min-height: calc(29px + 36px + 23px + 33px + 48px + var(--es-gap) + 320px);
     container-type: size;
   }
   .boss-results > .results-review > .breakdown.inline {
-    --bm-lines: calc(29px + 36px + 21px + 33px + 48px + var(--es-gap));
+    --bm-lines: calc(29px + 36px + 23px + 33px + 48px + var(--es-gap));
     --bm-gap: var(--es-gap);
     width: max(320px, min(100cqw, 100cqh - var(--bm-lines)));
   }
   .boss-results > .results-review > .breakdown.inline:has(> .brilliant-line) {
-    --bm-lines: calc(29px + 36px + 21px + 33px + 48px + 25px + 2 * var(--es-gap));
+    --bm-lines: calc(29px + 36px + 23px + 33px + 48px + 25px + 2 * var(--es-gap));
   }
   .boss-results:not(.es-no-review) > .results-review:has(.brilliant-line) {
-    min-height: calc(29px + 36px + 21px + 33px + 48px + 25px + 2 * var(--es-gap) + 320px);
+    min-height: calc(29px + 36px + 23px + 33px + 48px + 25px + 2 * var(--es-gap) + 320px);
   }
   .boss-results > .results-review > .breakdown.inline .bm-text {
     min-height: 48px;
