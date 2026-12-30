@@ -3,7 +3,7 @@ import { CHAT_PACKS, DUEL_LINK, RANKED_1V1, SEARCH_PUZZLES, rankView } from "@ch
 import { applyMove, inCheck, legalMoves } from "@chessroyale/chess";
 import { DUEL_PONG } from "@chessroyale/chess/duel";
 import PUZZLES from "../packages/app/src/search-puzzles.json" with { type: "json" };
-import { BOARD_SEL, REAL_SCREENS, asServerAdmin, asSignedIn, chatTyper, endGaps, localSql, named, pickMode, realLayout, realScreenContext, test, watchFor, watchSpans, expectSameBoxes } from "./helpers.ts";
+import { BOARD_SEL, REAL_SCREENS, asServerAdmin, asSignedIn, chatTyper, endGaps, localSql, named, pickMode, realLayout, realScreenContext, test, watchFor, watchSpans, expectSameBoxes, settled } from "./helpers.ts";
 
 /**
  * Ranked 1 v 1 through the real server (docs/areas/ranked.md), two players on emulated phones (and computers): both
@@ -653,6 +653,8 @@ test("the line beside your clock is whole in every computer window, from the vot
   await waitForPlay(a, b);
   const { white, black } = await bySide(a, b);
   await Promise.all([whole(/^Your first move: \d+ s$/, white), whole(/^Their first move: \d+ s$/, black)]);
+  // (The last window's size has just been set: on a slow machine the board was still moving as it was tapped, and no move was made. Dec 30.)
+  await Promise.all([white, black].map((p) => settled(p, () => p.locator(`.board-area ${BOARD_SEL.squares}`).boundingBox())));
   await tapMove(white, "e2e4");
   await expect(black.locator(".dv-status")).toContainText("Your first move", { timeout: 10_000 });
   await tapMove(black, "e7e5");
