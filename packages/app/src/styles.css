@@ -26342,7 +26342,8 @@ button.sq-tiny {
   padding-bottom: clamp(14px, var(--app-h) * 0.04, 30px);
 }
 /* (Eric, Dec 17: "those puzzles are way too big": at most about 76% of the width, the room's height, and 440px. The room's height less the
-   head over the board and Retry under it, 28px each. In steps the board draws in whole squares, so both lines end at its edges; 1/64px more, so it never snaps a step under.) */
+   head over the board and Retry under it, 28px each. In steps the board draws in
+   whole squares, so both lines end at its edges; 1/64px more, so it never snaps a step under.) */
 .dv-pz > * {
   --pz: calc(round(down, min(77cqw, 100cqh - 56px, 440px), 8px) + 1px / 64);
   flex: none;
@@ -26366,17 +26367,24 @@ button.sq-tiny {
   color: var(--fd-sub);
   white-space: nowrap;
 }
-/* Filled stars solid gold; hollow ones the same star, its outline only. */
+/* Filled stars solid gold; hollow ones the same star, its outline only. (Drawn, so they are one size and one height in every font.) */
 .dv-pz-stars {
   margin-left: 0.1em;
   font-size: clamp(11px, var(--pz) * 0.1 - 9px, 17px);
   line-height: 0;
-  letter-spacing: 0.1em;
-  color: var(--fd-gold-text);
 }
-.dv-pz-hollow {
-  color: transparent;
-  -webkit-text-stroke: 1.3px var(--fd-gold-text);
+.dv-pz-stars svg {
+  width: 0.92em;
+  height: 0.86em;
+  margin-right: 0.05em;
+  vertical-align: -0.09em;
+  fill: var(--fd-gold-text);
+  stroke: var(--fd-gold-text);
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+}
+.dv-pz-stars .dv-pz-hollow {
+  fill: none;
 }
 .dv-pz-retry:disabled {
   cursor: default;
@@ -26423,13 +26431,13 @@ button.sq-tiny {
   transform: rotate(45deg);
 }
 /* Retry: under the board, its words' right edge on the board's (Eric, Dec 21: "just the text retry with the little icon … at the bottom
-   right of the board flush with the edge"), `--edge` under it. Its tap area: 44px tall from the board's bottom edge down, never over a
+   right of the board flush with the edge"), its letters `--edge` under it. Its tap area: 44px tall from the board's bottom edge down, never over a
    square. */
 .dv-pz-foot {
   display: flex;
   justify-content: flex-end;
   height: 28px;
-  padding-top: calc(var(--edge) - 3px);
+  padding-top: 0.5px;
 }
 .dv-pz-retry {
   position: relative;
@@ -26453,11 +26461,14 @@ button.sq-tiny {
 .dv-pz-retry::before {
   content: "";
   position: absolute;
-  inset: -4px -8px -16px -12px;
+  inset: 0 -8px -20px -12px;
 }
-.dv-pz-retry [aria-hidden] {
-  font-size: 16px;
-  line-height: 1;
+.dv-pz-retry svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
 }
 .dv-pz-retry:disabled {
   opacity: 0.4;
@@ -29633,6 +29644,21 @@ p.dv-status > .dv-back::before {
 }
 .ac-dock .ac-card-head {
   font-size: 15px;
+}
+/* (Its English words, unseen under its own, give the room: `CardWords`.) */
+.ac-card [data-en] {
+  display: grid;
+}
+.ac-card [data-en]::before {
+  content: attr(data-en);
+  visibility: hidden;
+}
+.ac-card [data-en]::before,
+.ac-card [data-en] > p {
+  grid-area: 1 / 1;
+}
+.ac-card [data-rows] {
+  margin: 0;
 }
 .ac-root button:active {
   transform: translateY(1px);

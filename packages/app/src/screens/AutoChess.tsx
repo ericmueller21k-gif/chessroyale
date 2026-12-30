@@ -23,7 +23,7 @@ import { watchLive } from "../live.ts";
 import { DuelQueue } from "../duel.ts";
 import { searchFoundAlert } from "../search.ts";
 import { AutoChessStart, type AcStartStep } from "./AutoChessStart.tsx";
-import { Fit, useFitLines } from "../components/Fit.tsx";
+import { Fit, useFitLines, useFitRows } from "../components/Fit.tsx";
 import { Avatar } from "../components/Items.tsx";
 import { StarArt } from "../components/AcStarArt.tsx";
 import { cellOf, dragStarted, squareAtPoint } from "../board/logic.ts";
@@ -142,7 +142,7 @@ import {
 } from "@chessroyale/chess/autochess";
 import { botEvaluator, enginePick, newFight, stallEngine, warmEngine } from "../autochess/engine.ts";
 import { firstHopMs, hopWaitMs } from "../autochess/hop.ts";
-import { t, told, type Key } from "../i18n/index.ts";
+import { asEnglish, lang, t, told, type Key } from "../i18n/index.ts";
 import { autoChessCode, GameWait, keepingPage } from "../match-wait.tsx";
 import { rich } from "../i18n/rich.ts";
 import { clockWords, damageWords, endedWords, endWords, fightRulesWords, goldWords, headline, incomeLines, matchWords, moveCount, moveWords, type EndDetail, type EndKind } from "../autochess/words.ts";
@@ -699,6 +699,20 @@ function AutoChessPeople({ code, accept, onBack, exit, leavingSearch }: { code: 
 
 /** Leaving a game against a person, before it's over: it loses at once. */
 const leaveOnline = () => ({ kind: "leave", note: t("autochess.leaveOnline"), joinNote: t("autochess.leaveOnlineJoin"), row: t("autochess.leave"), ask: t("autochess.leaveAsk") }) as const;
+
+/** The action box's words in the fight and the result: as tall as the English in every language, longer ones a smaller size, so the box and the board never move. */
+function CardWords({ say, gold }: { say: () => string; gold?: boolean }) {
+  const root = useRef<HTMLDivElement>(null);
+  const words = say();
+  useFitRows(root, words);
+  return (
+    <div ref={root}>
+      <div class={gold ? "ac-card-gold" : "ac-card-text"} data-en={lang() === "en" ? undefined : asEnglish(say)}>
+        <p data-rows>{words}</p>
+      </div>
+    </div>
+  );
+}
 
 /**
  * The game itself. `online`: a game against a person (autochess/online.ts): the state comes from the server, which decides everything;
@@ -1590,7 +1604,8 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
 
   const outcome = g.outcome;
   const ended = view?.end && view.end.why !== "hp" ? endedWords(view.end, theirName) : null;
-  const matchEnd = ended ?? (g.phase === "over" && outcome ? matchWords(outcome.result.outcome === "you") : null);
+  const endOf = () => (ended ? endedWords(view!.end!, theirName) : g.phase === "over" && outcome ? matchWords(outcome.result.outcome === "you") : null);
+  const matchEnd = endOf();
   // (Against a person: a dropped connection, or that you'll count as gone, in the message's place while it lasts.)
   const linkLine = online?.notice(theirName) ?? "";
   const waiting = !!view?.ready.you && g.phase === "result";
@@ -2058,7 +2073,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
             </div>
           ) : (
             <div class={`ac-card ac-card-${g.phase}`}>
-              {g.phase === "fight" && <p class="ac-card-text">{fightRulesWords(cfg)}</p>}
+              {g.phase === "fight" && <CardWords say={() => fightRulesWords(cfg)} />}
               {(g.phase === "result" || g.phase === "over") && (outcome || ended) && (
                 <>
                   <div class="ac-card-buttons">
@@ -2079,11 +2094,17 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
                   </div>
                   <div class="ac-card-body">
                     <p class="ac-card-head">{matchEnd ? matchEnd.head : headline(outcome!.result)}</p>
-                    <p class="ac-card-text">
-                      {outcome && `${endWords(outcome.end, outcome.result.outcome === "draw", cfg, outcome.detail)} ${damageWords(outcome.result)}`}
-                      {matchEnd ? ` ${matchEnd.sub}` : ""}
-                    </p>
-                    {outcome?.next && <p class="ac-card-gold">{goldWords(outcome.next)}</p>}
+                    <CardWords
+                      say={() =>
+                        [
+                          outcome && `${endWords(outcome.end, outcome.result.outcome === "draw", cfg, outcome.detail)} ${damageWords(outcome.result)}`,
+                          endOf()?.sub,
+                        ]
+                          .filter(Boolean)
+                          .join(" ")
+                      }
+                    />
+                    {outcome?.next && <CardWords gold say={() => goldWords(outcome.next!)} />}
                   </div>
                 </>
               )}
