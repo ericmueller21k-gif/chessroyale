@@ -3,7 +3,7 @@
  * the item card's plate (3/3 and 4/3) and the end page's popup, drawn by the real components with made-up copies, etchings and forges.
  * Nothing here talks to the server.
  */
-import { FORGE_LINES, HUNCHESS_FINISH, QUESTS, crateDef, type EtchTier, type ItemInstance, type QuestView, type StreakView } from "@chessroyale/core";
+import { HUNCHESS_FINISH, QUESTS, crateDef, type EtchTier, type ItemInstance, type QuestView, type StreakView } from "@chessroyale/core";
 import type { EtchingView, ForgeView } from "../account.ts";
 import { FreeCrate } from "../tutorial/crate/FreeCrate.tsx";
 import { CrateOpening, ForgeCrateOpening, ItemPreview } from "../screens/Crates.tsx";
@@ -11,6 +11,7 @@ import { QuestsOverlay } from "../components/QuestsOverlay.tsx";
 import { ItemForgerDone } from "./ItemForger.tsx";
 import { ForgeFlow, ForgeWindow, type FlowStep, type ForgeCopy } from "./Forge.tsx";
 import type { SheetMoved } from "./EndScoresheets.tsx";
+import { t } from "../i18n/index.ts";
 import "../town/town.css";
 
 const noop = () => undefined;
@@ -19,7 +20,7 @@ const etch = (id: string, etching: string, tier: EtchTier, slot: number, count: 
 
 /** The crown: its crate's Rook captures, and two forged singles (3/3). */
 const CROWN = copy("f1", "fire-ice-crown", "pearl", 8, 11);
-const CROWN_ON = [etch("e1", "by-rook", "gold", 0, 1235), etch("e2", "pawns-by-knight", "silver", 1, 412), etch("e3", "en-passant", "platinum", 2, 9)];
+const CROWN_ON = [etch("e1", "by-rook", "gold", 0, 1235), etch("e2", "knights", "silver", 1, 412), etch("e3", "by-queen", "platinum", 2, 96)];
 /** The Moon ride: its crate's Pawns taken and a forged Queen's Guard (4/3). */
 const MOON = copy("f2", "moon-ride", "galaxy", 12, 4);
 const MOON_ON = [etch("e4", "pawns", "silver", 0, 2087), etch("e5", "queens-guard", "transcendent", 1, 318, 4102, 655)];
@@ -28,7 +29,7 @@ const MOON_ON = [etch("e4", "pawns", "silver", 0, 2087), etch("e5", "queens-guar
 const COPIES: ForgeCopy[] = [
   { it: CROWN, on: CROWN_ON, block: null },
   { it: MOON, on: MOON_ON, block: null },
-  { it: copy("f3", "tommy-gun", "midnight", 33, 7), on: [etch("e6", "rooks-by-bishop", "gold", 1, 57)], block: null },
+  { it: copy("f3", "tommy-gun", "midnight", 33, 7), on: [etch("e6", "by-bishop", "gold", 1, 57)], block: null },
   { it: copy("f4", "pirate-hat", "red", 41, 8), on: [], block: null },
   { it: copy("f5", "candy-cane", "cobalt", 17, 12), on: [], block: null },
   { it: copy("f11", "moon-ride-hunchess", HUNCHESS_FINISH.color, 0, 3, HUNCHESS_FINISH.color2), on: [], block: "welcome" },
@@ -41,9 +42,9 @@ const COPIES: ForgeCopy[] = [
 const forge = (tier: EtchTier): ForgeView => ({ id: `scene-${tier}`, tier, gotAt: 0 });
 /** What each tier's forge made in the scenes. */
 const MADE: Record<EtchTier, EtchingView> = {
-  silver: etch("n1", "knights-by-bishop", "silver", 1, 0),
-  gold: etch("n2", "rooks-by-knight", "gold", 1, 0),
-  platinum: etch("n3", "queens-by-pawn", "platinum", 1, 0),
+  silver: etch("n1", "knights", "silver", 1, 0),
+  gold: etch("n2", "by-knight", "gold", 1, 0),
+  platinum: etch("n3", "by-queen", "platinum", 1, 0),
   transcendent: etch("n4", "rooks-rampart", "transcendent", 1, 0),
 };
 
@@ -54,19 +55,22 @@ const MADE: Record<EtchTier, EtchingView> = {
 export function ForgeWindowScene({ greyed = false }: { greyed?: boolean }) {
   return (
     <div class="fg-scene-room">
-      <div class="town-card town-mid fg-scene-card" role="dialog" aria-label="Forge">
-        <h2>Forge</h2>
-        <ForgeWindow scene={greyed ? { coins: 1240, forges: [], why: FORGE_LINES.noForgeable } : { coins: 1240, forges: [forge("gold")], why: null }} />
+      <div class="town-card town-mid fg-scene-card" role="dialog" aria-label={t("town.forge")}>
+        <h2>{t("town.forge")}</h2>
+        <ForgeWindow scene={greyed ? { coins: 1240, items: 0, forges: [], why: t("scoresheets.noForgeable") } : { coins: 1240, items: 5, forges: [forge("gold")], why: null }} />
       </div>
     </div>
   );
 }
 
-/** The forge's flow held at a step (and, for the sword and the anvil, a time): `tier`'s forge, onto `item` (the crown when none). */
-export function ForgeFlowScene({ step, tier = "gold", item, at }: { step: FlowStep; tier?: EtchTier; item?: string; at?: number }) {
+/**
+ * The flow held at a step (and, for the hammering, a time; none: it plays over and over): `tier`'s, onto `item` (the crown when none).
+ * `fresh`: just bought. `none`: nothing of yours can be etched, the Forge Crate still shut.
+ */
+export function ForgeFlowScene({ step, tier = "gold", item, at, fresh = false, none = false }: { step: FlowStep; tier?: EtchTier; item?: string; at?: number; fresh?: boolean; none?: boolean }) {
   return (
     <div class="fg-scene-room">
-      <ForgeFlow forge={forge(tier)} fresh={step === "sword"} onClose={noop} still={{ step, copies: COPIES, item: item ?? (step === "pick" ? "f4" : "f1"), made: MADE[tier], ...(at !== undefined ? { at } : {}) }} />
+      <ForgeFlow forge={forge(tier)} fresh={fresh} onClose={noop} still={{ step, copies: none ? [] : COPIES, crate: none, item: item ?? (step === "pick" ? "f4" : "f1"), made: MADE[tier], ...(at !== undefined ? { at } : {}) }} />
     </div>
   );
 }
@@ -77,7 +81,7 @@ export function ItemCardScene({ which }: { which: "three" | "four" }) {
   return <ItemPreview item={{ ...it, color2: it.color2 ?? undefined }} etchings={which === "three" ? CROWN_ON : MOON_ON} onClose={noop} />;
 }
 
-/** The end page's popup's made-up game: the crown's Rook captures +2 and Pawns taken with a knight +1; the Moon ride's Pawns taken +3, its Queen's Guard +1, +14, +2. */
+/** The end page's popup's made-up game: the crown's Rook captures +2 and Knights taken +1; the Moon ride's Pawns taken +3, its Queen's Guard +1, +14, +2. */
 export const END_MOVED: SheetMoved[] = [
   { it: CROWN, on: CROWN_ON, plus: { e1: { count: 2, moves: 0, checks: 0 }, e2: { count: 1, moves: 0, checks: 0 } } },
   { it: MOON, on: MOON_ON, plus: { e4: { count: 3, moves: 0, checks: 0 }, e5: { count: 1, moves: 14, checks: 2 } } },
@@ -106,11 +110,11 @@ export function ForgerQuestScene({ plain = false }: { plain?: boolean }) {
 }
 /** Scene `forger-done`: the Item Forger's "Quest complete!" pop-up. */
 export function ForgerDoneScene() {
-  return <ItemForgerDone onGo={noop} />;
+  return <ItemForgerDone onOpen={noop} onGo={noop} shut />;
 }
 /** Scene `forge-crate-reveal`: the Forge Crate opened, its Pirate Hat straight on the reveal card, not tradeable. */
 export function ForgeCrateRevealScene() {
-  return <ForgeCrateOpening onClose={noop} scene={{ item: copy("fc1", "pirate-hat", "red", 41, 8) }} />;
+  return <ForgeCrateOpening onClose={noop} toSmith={noop} scene={{ item: copy("fc1", "pirate-hat", "red", 41, 8) }} />;
 }
 
 /** An item as an opening answers it, for a scene. */

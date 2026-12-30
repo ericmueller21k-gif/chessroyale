@@ -41,6 +41,7 @@
       "packages/app/src/glyph-art.ts",
       "packages/app/src/admin-tools.ts",
       "packages/app/src/admin-view.ts",
+      "packages/app/src/drawing-switches.ts",
       "packages/app/src/test-switches.ts",
       "packages/app/src/screens/Hud.tsx",
       "packages/app/src/components/EvalBar.tsx",
@@ -146,6 +147,7 @@
     "packages/app/src/hooks.ts",
     "packages/app/src/admin-tools.ts",
     "packages/app/src/admin-view.ts",
+    "packages/app/src/drawing-switches.ts",
     "packages/app/src/test-switches.ts",
     "packages/app/src/screens/Play.tsx",
     "packages/app/src/screens/Hud.tsx",
@@ -221,6 +223,11 @@
     "e2e/long-play-probe.d.ts"
   ],
   "areas": {
+    "fit": {
+      "about": "A computer window that isn't a real size, fitted to one in a frame (Dec 30): only this spec's windows are, in the e2e's build.",
+      "paths": ["packages/app/src/fit/**"],
+      "specs": ["e2e/fit.spec.ts"]
+    },
     "The 1 v 1 tutorial (Dec 23)": {
       "paths": ["packages/app/src/tutorial/duel/**", "e2e/tutorial-walk.ts"],
       "specs": ["e2e/tutorial-duel.spec.ts"]
@@ -425,6 +432,10 @@
       ],
       "specs": ["e2e/alfil.spec.ts", "e2e/boss-select.spec.ts", "e2e/home-ranked.spec.ts", "e2e/boss-party.spec.ts", "e2e/hopper.spec.ts"]
     },
+    "party-pawns": {
+      "paths": ["e2e/party-pawns.ts"],
+      "specs": ["e2e/boss-party.spec.ts", "e2e/tower-party.spec.ts"]
+    },
     "Boss Battle's party (docs/decisions/2026-10-30-boss-party.md; solo's bot party since Dec 17: docs/decisions/2026-12-17-solo-bot-party.md)": {
       "paths": [
         "packages/server/src/boss-party.ts",
@@ -456,7 +467,9 @@
         "packages/app/src/characters/snowman*.ts",
         "packages/app/src/characters/turtle*.ts",
         "packages/app/src/characters/sumo*.ts",
+        "packages/app/src/characters/stargazer*.ts",
         "packages/app/src/characters/t-rex*.ts",
+        "packages/app/src/characters/octopus*.ts",
         "packages/app/src/champion-on.ts",
         "packages/app/src/champion-load.ts",
         "packages/app/public/sounds/god-king/**",
@@ -474,7 +487,7 @@
       ]
     },
     "Opening a champion (Dec 21; docs/areas/god-king.md)": {
-      "paths": ["packages/app/src/champion-open/**", "packages/app/src/characters/champion*.ts", "packages/app/src/characters/ninja*.ts", "packages/app/src/characters/storm-wizard.ts", "packages/app/src/characters/reina.ts", "packages/app/src/characters/goose.ts", "packages/app/src/characters/bunny.ts", "packages/app/src/characters/baboon.ts", "packages/app/src/characters/snowman.ts", "packages/app/src/characters/turtle.ts", "packages/app/src/characters/sumo.ts", "packages/app/src/characters/t-rex.ts"],
+      "paths": ["packages/app/src/champion-open/**", "packages/app/src/characters/champion*.ts", "packages/app/src/characters/ninja*.ts", "packages/app/src/characters/storm-wizard.ts", "packages/app/src/characters/reina.ts", "packages/app/src/characters/goose.ts", "packages/app/src/characters/bunny.ts", "packages/app/src/characters/baboon.ts", "packages/app/src/characters/snowman.ts", "packages/app/src/characters/turtle.ts", "packages/app/src/characters/sumo.ts", "packages/app/src/characters/t-rex.ts", "packages/app/src/characters/octopus.ts", "packages/app/src/characters/stargazer.ts"],
       "specs": ["e2e/champion-open.spec.ts"]
     },
     "Power tips (docs/decisions/2026-11-24-power-tips.md: a tip replaces its boss's line for that moment, so every tipped boss's spec)": {
@@ -945,7 +958,7 @@
       "specs": ["e2e/town-ranked.spec.ts", "e2e/town-afk.spec.ts", "e2e/ranked-1v1.spec.ts"]
     },
     "the town shop (Dec 12: the board keeper's room behind the shop's door, his list of boards, buying and putting one on)": {
-      "paths": ["packages/app/src/town/shops/pawnshop-*.ts", "packages/app/src/town/BoardKeeper.tsx", "packages/app/src/town/BoardPreview.tsx", "packages/app/src/town/board-cards.tsx", "packages/app/src/town/board-keeper.css", "packages/app/src/characters/sidekicks/pawnkeeper.ts", "packages/app/src/town/sidekicks/pawnkeeper.png"],
+      "paths": ["packages/app/src/town/shops/pawnshop-*.ts", "packages/app/src/town/BoardKeeper.tsx", "packages/app/src/components/BoardPlaces.tsx", "packages/app/src/town/BoardPreview.tsx", "packages/app/src/town/board-cards.tsx", "packages/app/src/town/board-keeper.css", "packages/app/src/characters/sidekicks/pawnkeeper.ts", "packages/app/src/town/sidekicks/pawnkeeper.png"],
       "specs": ["e2e/board-colors.spec.ts", "e2e/town-street.spec.ts"]
     },
     "Rolling Dough, Don Dough's bakery (Nov 11: the front room, the back room and the door between them, the guards, the chatter, the talk beat)": {
@@ -1023,6 +1036,10 @@
       "paths": ["packages/app/src/music.ts", "packages/app/public/music/**"],
       "specs": ["e2e/grex.spec.ts", "e2e/match-menu.spec.ts", "e2e/town-street.spec.ts", "e2e/town-street-render.spec.ts", "e2e/town-street-load.spec.ts", "e2e/zebra-home.spec.ts"]
     },
+    "the soundtrack (Dec 30): its page, the server's list, songs and zip": {
+      "paths": ["packages/app/src/screens/Soundtrack.tsx", "packages/app/public/tracks/**", "packages/server/src/soundtrack.ts", "packages/server/src/soundtrack-songs.json", "scripts/soundtrack.ts"],
+      "specs": ["e2e/soundtrack.spec.ts", "e2e/languages.spec.ts"]
+    },
     "ride sounds (Nov 14): your ride's moving loop in the town and its rooms": {
       "paths": ["packages/app/src/ride-sound.ts", "packages/app/public/sounds/rides/**"],
       "specs": ["e2e/town.spec.ts", "e2e/town-looks.spec.ts", "e2e/shop.spec.ts"]
@@ -1080,7 +1097,7 @@
       "specs": ["e2e/trades.spec.ts"]
     },
     "scoresheets (Dec 17: etchings, the Forge's buy and use, a crate's etching, counting at a match's end; part 2's screens: the walrus's Forge, the item card's plate, the end page's line)": {
-      "paths": ["packages/server/src/scoresheets.ts", "packages/server/src/scoresheets-store.ts", "packages/server/src/scoresheets-count.ts", "packages/chess/src/etch-moves.ts", "packages/app/src/scoresheets/**", "packages/app/src/characters/walrus.ts", "e2e/scoresheets.spec.ts"],
+      "paths": ["packages/server/src/scoresheets.ts", "packages/server/src/scoresheets-store.ts", "packages/server/src/scoresheets-count.ts", "packages/chess/src/etch-moves.ts", "packages/app/src/scoresheets/**", "packages/app/src/characters/walrus.ts", "packages/app/src/characters/walrus-sounds.ts", "e2e/scoresheets.spec.ts"],
       "specs": ["e2e/scoresheets.spec.ts", "e2e/focus-mode.spec.ts", "e2e/trades.spec.ts", "e2e/shop.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/crowd.spec.ts", "e2e/squads.spec.ts", "e2e/xp.spec.ts"]
     },
     "friends": {
@@ -1217,6 +1234,8 @@
         "packages/chess/src/duel/**",
         "packages/app/src/duel.ts",
         "packages/app/src/duel-finisher.ts",
+        "packages/app/src/duel-cues.ts",
+        "packages/app/src/duel-back.ts",
         "packages/app/src/components/BoardFinisher.tsx",
         "packages/app/src/components/board-finisher.css",
         "packages/app/src/ranked.ts",
@@ -1251,7 +1270,7 @@
         "packages/server/src/duel-room.ts",
         "packages/server/src/test-ladder.ts"
       ],
-      "specs": ["e2e/focus-mode.spec.ts", "e2e/finisher-1v1.spec.ts", "e2e/board-tools.spec.ts", "e2e/desktop-board.spec.ts", "e2e/home-ranked.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/ranked-1v1-browse.spec.ts", "e2e/ranked-tiers.spec.ts", "e2e/town.spec.ts", "e2e/town-looks.spec.ts", "e2e/vote-hint.spec.ts", "e2e/search-home.spec.ts", "e2e/town-ranked.spec.ts", "e2e/tutorial-duel.spec.ts"]
+      "specs": ["e2e/focus-mode.spec.ts", "e2e/finisher-1v1.spec.ts", "e2e/board-tools.spec.ts", "e2e/desktop-board.spec.ts", "e2e/home-ranked.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/ranked-1v1-browse.spec.ts", "e2e/ranked-tiers.spec.ts", "e2e/town.spec.ts", "e2e/town-looks.spec.ts", "e2e/vote-hint.spec.ts", "e2e/search-home.spec.ts", "e2e/town-ranked.spec.ts", "e2e/tutorial-duel.spec.ts", "e2e/board-colors.spec.ts"]
     },
     "errors, reports, kill switches and capacity": {
       "paths": [

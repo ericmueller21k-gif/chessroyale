@@ -496,14 +496,14 @@ test("captions", async ({ page }) => {
 
 test("landing", async ({ browser }) => {
   test.skip(isWide(), "once, in the phone project");
-  // The landing page with the reel at its new size: phones 320, 390 and 430 wide, computers 1280 × 800, 1440 × 900 and 1920 × 1080.
+  // The landing page with the reel at its new size: phones 320, 390 and 430 wide, computers 1366 × 768, 1440 × 900 and 1920 × 1080.
   // Stills to reports/demo/landing/, and the video's box and any sideways scroll, logged.
   mkdirSync(`${OUT}/landing`, { recursive: true });
   const sizes = [
     { w: 320, h: 640, phone: true },
     { w: 390, h: 844, phone: true },
     { w: 430, h: 932, phone: true },
-    { w: 1280, h: 800, phone: false },
+    { w: 1366, h: 768, phone: false },
     { w: 1440, h: 900, phone: false },
     { w: 1920, h: 1080, phone: false },
   ];

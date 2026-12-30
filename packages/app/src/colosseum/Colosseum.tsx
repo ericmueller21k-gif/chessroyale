@@ -36,6 +36,7 @@ import { FLOOR, FloorMatch, clockText, evalText, resultText, thinkMs, viewersTex
 import still from "./still.jpg";
 import "./colosseum.css";
 import { chunk } from "../stale.ts";
+import { drawingSearch } from "../drawing-switches.ts";
 import { media } from "../media";
 
 /**
@@ -160,7 +161,7 @@ export function ColosseumScreen({ onExit }: { onExit: () => void }) {
     ro.observe(el);
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     // The fps pill (`?fps`): plain counters, the text set twice a second.
-    const showFps = new URLSearchParams(location.search).has("fps");
+    const showFps = new URLSearchParams(drawingSearch()).has("fps");
     let n = 0;
     let at = 0;
     let raf = 0;

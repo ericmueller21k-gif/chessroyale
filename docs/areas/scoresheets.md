@@ -1,36 +1,45 @@
-# Scoresheets: etchings, the Forge and counting
+# Etchings: the blacksmith, the Forge Crate and counting
 
 Lane: the director (part 1 of 4: core and stored data, Dec 17; part 2: the screens, Dec 17; part 3: in game, Dec 17; part 4: the Item
 Forger quest and the Forge Crate, Dec 17). The design: branch `claude/director-notes`, `notes/briefs/item-trackers.md` ("THE DESIGN NOW"
 and after). Decisions: [2026-12-17-scoresheets-core.md](../decisions/2026-12-17-scoresheets-core.md),
 [2026-12-17-scoresheets-screens.md](../decisions/2026-12-17-scoresheets-screens.md),
 [2026-12-17-scoresheets-ingame.md](../decisions/2026-12-17-scoresheets-ingame.md),
-[2026-12-17-item-forger-quest.md](../decisions/2026-12-17-item-forger-quest.md).
+[2026-12-17-item-forger-quest.md](../decisions/2026-12-17-item-forger-quest.md),
+[2026-12-30-blacksmith.md](../decisions/2026-12-30-blacksmith.md).
+
+**Words (Dec 30):** players read one word, "etching", for what he sells and what's on an item, and "the blacksmith" for the walrus. The code
+and the tables keep `scoresheets` and `forge` (a forge: an etching bought or won and not used yet).
 
 ## How it works today
 
 - **Behind `TRACKERS.enabled`** (false): only admins buy and use forges, and only admins' crate openings roll an etching. Counting runs
   for everyone, but only an etched copy counts, so while it's off only admins' copies do. Players see the walrus and his window, its
-  Forge button greyed ("The forge isn't open yet."); every other screen shows etchings only where they exist (admins' copies).
+  button greyed ("The blacksmith isn't open yet."); every other screen shows etchings only where they exist (admins' copies).
 - **The screens** (part 2, Dec 17; the approved mockups):
   - **The walrus** (`characters/walrus.ts`, the town shop's second keeper, `shops.ts` `TOWN_SHOP.aside`) at his forge in the seasonal stall's
-    corner (`pawnshop-art.ts`, the `forge` piece). His card (`town/board-cards.tsx` `aside`) is **the Forge window**
-    (`scoresheets/Forge.tsx` `ForgeWindow`): his line, which items can be forged (italic), your unused forges (Use), the tiers' odds, the rarest etching's chance
-    (`forgeRows`; [shop.md](shop.md), "A buy's odds") and the Forge button with its price at the bottom, greyed in place with the reason under it (no account, not open, nothing forgeable, short of
-    coins). The server's refusals (Belgium, the shop resting) show on that line.
-  - **The flow** (`ForgeFlow`): a bought forge's sword (`SwordMoment`: the rank-up's window and light, end-screen.css `ru-*`; the sword is
-    `scoresheets/forge-swords.ts`, the Checkered Blade), then on the crate opening's layer the picker (each stored copy its own tile, greyed
-    with why: the locker's `scoresheets.blocks`), the replace step on a full item (core `planForge`: pick one, or a confirm naming what
-    goes), the anvil (`FORGE_MS` 2.3 s: the clang, the tier's sting) and the reveal (Eric, Dec 17: no card, one centered column: the tier big with a light sweeping across it, the etching's row, under it one line of what it counts (`etchingWhat`, Dec 17), the item, its name and description, Done; 1.4 zoom on a 740-820 px tall computer window, else 1.5). Later or Escape before the
-    forging keeps the forge.
-  - **The item card's plate** (`scoresheets/etchings.tsx` `EtchPlate`: "SCORESHEET 3/3"): the Locker's preview,
+    corner (`pawnshop-art.ts`, the `forge` piece). His card (`town/board-cards.tsx` `aside`) is **his window**
+    (`scoresheets/Forge.tsx` `ForgeWindow`): him at work with one sentence of what an etching does, an example row, the three terms before you
+    pay (how many of your items can be etched, or the kinds while he isn't open to you; it counts online games while worn; no trade for 30 days), your unused etchings by tier (Use), the
+    tiers' odds and the rarest etching's chance (`forgeRows`; [shop.md](shop.md), "A buy's odds"), and the button with its price at the
+    bottom, greyed in place with the reason under it. The server's refusals (Belgium, the shop resting) show on that line. Walking up to him
+    stops you on row 4, clear of him; row 3 talks to him too.
+  - **The flow** (`ForgeFlow`), all on the crate opening's layer: the picker (each stored copy its own tile, greyed with why: the locker's
+    `scoresheets.blocks`; with nothing to etch, why, and a button that opens the Forge Crate there), the replace step on a full item (core
+    `planForge`), his hammering (`walrus.ts` `etch`: three strikes on your item, `ETCH_ITEM` its place, a line of his), and at the last
+    strike the reveal: the tier big, the etching's row and what it counts, the item, Wear it and Done. A just-bought one's tier isn't said
+    before that, but on the replace step. Later, Escape or the back gesture before the hammering keeps it in his window; while an etch is
+    under way nothing closes it or changes the item, and what shows and is worn is always the item the server answers (a lost answer's too). Back closes his window too, after the
+    flow over it (`OnTop`); the end page's window, the 1 v 1's card and the Forge Crate's opening have a `BackStep`.
+  - **His sounds** (`characters/walrus-sounds.ts`): each quieter than a piece's move; at his forge his idle taps fade with your distance.
+  - **The item card's plate** (`scoresheets/etchings.tsx` `EtchPlate`: "ETCHINGS 3/3"): the Locker's preview,
     each worn row on a profile (`PublicProfile.etchings`, by slot), and Check your trade (`oneTrade`'s `etchings`). An etching's name is
     whole (Dec 24): smaller down to 11 px, then on two rows (`useFitLines`), the row 22 px. **Tiles:** the corner mark
     (`SheetMark`) in the Locker, trades and the public profile's worn tiles (a tap there shows that item's etchings, Dec 30); a copy with etchings never stacks in the Locker.
   - **The end page** (`scoresheets/EndScoresheets.tsx`): one line at the quest box's foot when a worn copy counted this game, always one row: its best count
-    (core `bestCount`: "Rook captures 1,235 +2 ›") or the round number it reached; its popup lists each with its +N. From `GET /api/scoresheets?game=CODE` once the XP has come (a game that gave none too): what the server recorded for that game (`etchingsAdded`), never a kept count.
+    (core `bestCount`: "Captures with a rook 1,235 +2 ›") or the round number it reached; its popup lists each with its +N. From `GET /api/scoresheets?game=CODE` once the XP has come (a game that gave none too): what the server recorded for that game (`etchingsAdded`), never a kept count.
   - **Crate openings:** the reveal card shows an opening's etching; the odds panels have an "Etchings" row (`crateEtchingOddsLine()`).
-  - **The Handbook** has "Scoresheets and the Forge" once the switch is on; the internal handbook has the whole catalogue.
+  - **The Handbook** has "Etchings" once the switch is on; the internal handbook has the whole catalogue.
 - **In a 1 v 1** (part 3, Dec 17; `scoresheets/DuelEtchings.tsx`): queue games and the Weekly Cup's only. Every other mode has no pop and
   no tap view (their counts still go up).
   - **What's sent:** each player's `DuelPlayerView.etchings` (core `WornEtching`): the crate etching (slot 0) on each copy they wear, and
@@ -90,20 +99,22 @@ and after). Decisions: [2026-12-17-scoresheets-core.md](../decisions/2026-12-17-
   the dailies on the quests card, its reroll greyed ("can't be swapped"), its picture the dull sword; shown until the XP day it was done
   on ends. Any finished game counts ("any"). The finishing game's one quest op pays the XP, a Forge (`leg.forgeIn`, source "quest", its
   tier rolled then and stored) and the Forge Crate (`leg.forgeCrateIn`), guarded on the account having none; the result's card says
-  "Quest done: Item Forger · +1 Forge · +1 Forge Crate". Its row shows only where scoresheets are open (switched off, it's hidden; its
+  "Quest done: Item Forger · +1 Etching · +1 Forge Crate". Its row shows only where scoresheets are open (switched off, it's hidden; its
   count goes on). Its reward's crate is captioned "Crate", as every quest crate (its art says FORGE). The test switch
   `?quests=item-forger:4,…` sets it, refused once the account has its Forge Crate (no row held at 5 of 5 unpaid); a list without it
   holds it as done.
 - **"Quest complete!"** (`scoresheets/ItemForger.tsx`, on home): due while `forge_crates.seen_at` is empty (the locker's
-  `scoresheets.crate.notice`); after the quests card closes in that visit, or by itself as the visit's one pop-up. Go there opens Chess
-  Town and, once it's drawn, walks you in at the town shop's door as its card's Go in does (`town/spot.ts` `goToRoom`, Town.tsx `goShop`);
-  Go there, Later, Escape or a tap outside close it for good (POST /api/locker/forge-crate/seen).
+  `scoresheets.crate.notice`); after the quests card closes in that visit, or by itself as the visit's one pop-up. It says the two steps in order.
+  With the crate shut its button is Open the crate, opened right there on home, whose card has "To the blacksmith"; with it opened, Go there.
+  Both open Chess Town and, once it's drawn, walk you in at the town shop's door and up to him, his window opening by itself
+  (`town/spot.ts` `goToRoom(home, keeper)`, Town.tsx). Later, Go there, Escape or a tap outside closes it for good (POST
+  /api/locker/forge-crate/seen); the crate's opening does too, from home, the Shop or his picker, once the item is on screen, so a lost answer (OK, or Try again: the same item) brings it back.
 - **The Forge Crate** (`forge_crates`, one per account; core `FORGE_CRATE_ID`, `forgeCrateItems`, `rollForgeCrate`): under Ready to open
   while held (`Crates.tsx` `ForgeCrateRow`, its own art `ForgeCrateArt`). Opening it (POST /api/locker/open `{crate: "forge-crate"}`,
   server scoresheets.ts `openForgeCrate`, one op `forge-crate-open:<ledger id>`) gives one item evenly from every forgeable Legendary and
   Mythic item that isn't a ride or the Mythic Crate's secret prize, with a crate's etching roll, as a copy marked `items.no_trade`
-  (forgeable, never traded). No spin: the reveal card at once, "Not tradeable", "From your Forge Crate. You can forge it at the
-  blacksmith."
+  (forgeable, never traded). No spin: the reveal card at once, "Not tradeable", "From your Forge Crate. The blacksmith in
+  the town shop can etch it."
 - **The locker** answers `scoresheets: {etchings, forges, crate?}` where they're open to the account. Deleting a copy deletes its etchings;
   deleting an account deletes its copies' etchings and forges, and its games on others' copies stay there naming nobody.
 
@@ -117,8 +128,8 @@ and after). Decisions: [2026-12-17-scoresheets-core.md](../decisions/2026-12-17-
 | The Forge's buy and use | `packages/server/src/scoresheets.ts`; routes in `api.ts` |
 | Counting per mode | `packages/server/src/scoresheets-count.ts`; `ranked.ts`, `lobby.ts`/`lobby-do.ts`, `squads-lobby.ts`/`squads-do.ts`; `accounts.ts` `recordResult` |
 | The forge's ledger legs | `packages/server/src/ledger.ts` (`leg.forgeIn`, `leg.forgeOut`) |
-| The screens: the Forge window and flow, the sword, the plate and rows, the end page's line, the scenes | `packages/app/src/scoresheets/` (`Forge.tsx`, `forge-swords.ts`, `etchings.tsx`, `EndScoresheets.tsx`, `scenes.tsx`, `forge.css`, `scoresheets.css`) |
-| The walrus and his forge | `packages/app/src/characters/walrus.ts`; `town/shops/pawnshop-art.ts` (`forge`), `shops.ts` (`TOWN_SHOP.aside`) |
+| The screens: his window and the flow, the sword's picture, the plate and rows, the end page's line, the scenes | `packages/app/src/scoresheets/` (`Forge.tsx`, `forge-swords.ts`, `etchings.tsx`, `EndScoresheets.tsx`, `scenes.tsx`, `forge.css`, `scoresheets.css`) |
+| The walrus and his forge | `packages/app/src/characters/walrus.ts`, `walrus-sounds.ts`; `town/shops/pawnshop-art.ts` (`forge`), `shops.ts` (`TOWN_SHOP.aside`) |
 | In a 1 v 1: the pop, the tap view, their scenes | `packages/app/src/scoresheets/DuelEtchings.tsx`; `screens/Duel.tsx` (`DuelStrip`'s `etch`); core `etchPops`, `etchingNow`, `WornEtching`; server `scoresheets-store.ts` (`wornInGame`, `wornEtchingsOf`), `ranked.ts` (`duelEntrant`), `event-do.ts`, `test-ladder.ts` |
 | The screens' reads | server `locker.ts` (`scoresheets.blocks`), `accounts.ts` (`publicProfile` `etchings`), `trades.ts` (`oneTrade` `etchings`), `api.ts` (`GET /api/scoresheets`) |
 | The Item Forger quest (part 4) | settings `QUESTS.forger`; server `quests.ts` (`dealForger`, its completion legs); app `components/QuestsOverlay.tsx`, `scoresheets/ItemForger.tsx`, `scoresheets/sword-art.tsx`, `screens/Home.tsx` |
@@ -142,13 +153,13 @@ Unit: `packages/core/test/scoresheets.test.ts` (the catalogue, one test per excl
 trades' holds), `packages/chess/test/etch-moves.test.ts` (real PGNs: the Opera Game, Teed vs Delmar, the Saavedra study; en passant,
 promotions, king captures, discovered and double checks, castling), `packages/server/test/scoresheets.test.ts` (buy, use, crate
 etching, trades, counts, the ban, the fold, deleting, the screens' reads), `scoresheets-count.test.ts` (each mode's counting and its rules),
-`packages/app/test/town-shop.test.ts` (the walrus's squares). Part 4: `packages/server/test/quests.test.ts` ("the Item Forger": dealt
+`packages/app/test/town-shop.test.ts` (the walrus's squares), `walrus.test.ts` (his sounds under a move's; his strikes). Part 4: `packages/server/test/quests.test.ts` ("the Item Forger": dealt
 once, paid once, the Forge's tier stored, shown then gone, the test switch, download and delete), `scoresheets.test.ts` ("the Forge
 Crate": opened once, forgeable non-rider `no_trade` copy, the etching roll, refused in trades), core `quests.test.ts` and
-`scoresheets.test.ts` (its pool and roll). E2E: `e2e/scoresheets.spec.ts` (the window greyed with why; a forge bought and used; the
-Locker's mark and plate; the Item Forger's 5th game, its pop-up's Go there, the crate's reveal, a trade refusing its copy; a 1 v 1's
-capture popping for both players once, a round number, a game in Focus mode (none of it, and it still counts), a pawn's tap; the full tap card, the end page's line, a
-profile's tile); `e2e/perf.spec.ts` "the Forge on a slow phone" and "the 1 v 1's
+`scoresheets.test.ts` (its pool and roll). E2E: `e2e/scoresheets.spec.ts` (the window greyed with why; one bought, kept, an answer
+lost, used, worn, a replace; the Locker's mark and plate; the picker's 60 items scrolled, a slow etch, the back gesture; the first etching from the pop-up, its answers lost, and from his empty picker; the Item Forger's 5th
+game, the crate's reveal, a trade refusing its copy; a 1 v 1's
+capture popping for both players once, a round number, a game in Focus mode (none of it, and it still counts), a pawn's tap; the full tap card, the end page's line, a profile's tile); `e2e/perf.spec.ts` "the blacksmith on a slow phone" and "the 1 v 1's
 scoresheet pops on a slow phone" (@perf). Scenes: `forge-*`, `scoresheet-*`, `duel-etch-*`, `forger-quest`, `forger-done`,
 `forge-crate-reveal`. Unit (part 3): core's pops, `roundPassed`, `bestCount` and `etchingNow`; the server's worn etchings (queue and Cup), the test ladder's
 seat without them.

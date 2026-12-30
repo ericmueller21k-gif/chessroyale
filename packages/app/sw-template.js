@@ -191,8 +191,8 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
-  // (The landing page's demo video: streamed too, never cached.)
-  if (url.pathname.startsWith("/media/")) return;
+  // (The landing page's demo video and the soundtrack's songs: streamed too, never cached.)
+  if (url.pathname.startsWith("/media/") || url.pathname.startsWith("/tracks/")) return;
 
   // Every page (including /lobby/CODE invite links) is the single-page app. Fetch it fresh so an
   // update shows up on the next open; fall back to the cached copy when offline, or when the network hasn't answered in PAGE_WAIT_MS.

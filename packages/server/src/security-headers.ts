@@ -2,9 +2,9 @@
  * The security headers (Dec 17, docs/decisions/2026-12-17-security-headers.md; docs/areas/ops.md, "Security headers"): one place for every
  * response the site sends.
  *
- * - The app's pages and files never reach the Worker (wrangler.jsonc runs it first only for /api/* and /admin/*): Cloudflare serves them
- *   from the build, with the rules of `dist/_headers`. The build writes that file from `headersFile` (packages/app/vite.config.ts), with
- *   the hashes of the page's own inline scripts, so the policy always matches the page it was built with.
+ * - The app's pages and files never reach the Worker (wrangler.jsonc runs it first only for /api/*, /admin/* and the soundtrack's /tracks/*):
+ *   Cloudflare serves them from the build, with the rules of `dist/_headers`. The build writes that file from `headersFile`
+ *   (packages/app/vite.config.ts), with the hashes of the page's own inline scripts, so the policy always matches the page it was built with.
  * - Everything the Worker answers goes through `secured` (index.ts): the API's answers, the admin pages, redirects, errors.
  * - The one app page the Worker does hand on (a path under /admin/ that isn't an admin page) goes through `appFile`, which sets the app's
  *   headers itself: it never counts on Cloudflare having applied `dist/_headers` to a file the Worker fetched.

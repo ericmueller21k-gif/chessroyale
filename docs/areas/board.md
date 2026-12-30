@@ -11,12 +11,12 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
   by side and couldn't tell them apart. If it ever has to go back, `DECISIONS.md` ("Our own board, the only board")
   says how.
 - **What every screen gets** (`components/Board.tsx`): the position, either way up, Boingo's quarter turns
-  (`turn`, board-view.ts), the last move and (switched off, as always: `BOARD.checkHighlight`) the check glow, the
+  (`turn`, board-view.ts), the last move and the red glow under a king in check (`BOARD.checkHighlight`, on since Dec 30, every mode), the
   selected square, the move dots and capture rings, tap-tap and drag (touch and mouse), view-only (`small`) and
   whose-turn locking (`interactive`, `moves`), the promotion picker, arrows with labels (power-up hints, the Last
   Stand's, Squads' picks and blocks), square marks (`marks`), Hollow's dark (`dark`, `onDarkTry`), a move tried that
   chess allows but `moves` doesn't (`onRefused`: a boss power stops it, so the screen can say why; `refusedMove` in
-  logic.ts, worked out only when the board has an `onRefused`; Oct 17), a knock for every move that appears (`components/Board.tsx` plays it), and
+  logic.ts, worked out only when the board has an `onRefused`; Oct 17), a knock for every move that appears (`components/Board.tsx` plays it; in a 1 v 1 a check's own, `check.mp3`, in its place; in a live game, `live`, two in quick succession both knock: `knockAt`), and
   what a screen draws on its pieces as part of each (`decor`, a `PieceDecor`: for the piece on a square a class and what goes inside its element, so it slides, is dragged and
   follows like the piece: Auto chess's stars and their outline, Oct 22; not on a piece fading away), and premoves for a
   screen that opts in (`premove`: below).
@@ -36,7 +36,7 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
     drag or tap-tap, anywhere their own pattern reaches (a slider through pieces, a pawn's diagonal with nothing there yet,
     your own piece's square; castling while the FEN's rights hold: `premoveDests`, chessground's). Each shows on its new
     square (`premovePieces`) with its from and to squares in the premove red (`square.premove`). A computer (a mouse)
-    lines up several, each from where the earlier ones leave the pieces; a phone holds one (a new one takes its place).
+    lines up several, each from where the earlier ones leave the pieces; a phone holds one (a new one takes its place, its first press on another of your pieces being enough; Dec 30).
     When the board is `interactive` with `side` to move, the first plays at once through `onMove(uci, { premove: true })`,
     a normal move from then on; one the game doesn't allow then (illegal, a power's limit, Smudgy's painted piece, Hollow's
     dark) is cancelled with every one after it, the pieces back at once, and a power's refusal goes to `onRefused` as a
@@ -45,10 +45,10 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
   - **The promotion picker** (Dec 6, audit pass 3 item 39: [decision](../decisions/2026-12-06-audit-e.md)) shows only on the
     position, and while the board takes moves, that it opened on (`promoAt`, `promoNow` in logic.ts): a new position or the board
     stopping closes it for good. A premove's picker stands on the board's premoves instead (`promoPremoveAt`): the other side moving
-    leaves it open, its pick queues and plays if still legal, and it closes only when the premoves go away or change. Escape or a tap
-    on the board outside the row of pieces (`.promo-row`) cancels it, and the pawn goes back to its square; a tap in the row that
-    misses a piece does nothing, and only a tap that went down on the picker cancels (the tap-tap that opens a premove's picker on a
-    phone ends with a click on it). Unit: board-logic.test.ts, "the promotion picker closes".
+    leaves it open, its pick queues and plays if still legal, and it closes only when the premoves go away or change. Its pieces stand on the pawn's
+    own file, a square each, the queen on the promotion square, then knight, rook, bishop (`promoPicks`; Eric, Dec 30). Escape or a tap
+    on the board outside them cancels it, and the pawn goes back to its square; only a press that began on the picker cancels or picks
+    (the tap that opens it on a phone ends with a click on the queen). Unit: board-logic.test.ts, "the promotion picker closes".
   - **Kept by the game** (`board/yours.ts`): your premoves, arrows and squares live under the board's `premove.key` (a
     game, a board and your side: `seatKey`), so they stay through every screen of that game that passes it (a raid's
     turn, the boss's, the reveal); a board without one keeps its own, dropped as it goes. `watch: true` only shows them (a
@@ -67,10 +67,10 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
     nothing new: no timing signal there, and its clock charges each move what the server measures (a premove: a round trip).
 - **Board colors** (the locker's Boards tab since Dec 19, Settings → Board before; docs/decisions/2026-10-18-board-colors.md,
   [2026-12-19-boards-in-the-locker.md](../decisions/2026-12-19-boards-in-the-locker.md)): Classic (the board as it always
-  was), Green or Classic Gold (its name since Dec 12) for the dark squares, picked per device (`brc.boardColors`; `boardColors()` in `prefs.ts`, never
-  sent anywhere, other players see their own). A board keeper's board you bought and put on (the town shop, Dec 12: [shop.md](shop.md)), or a
-  crate board (Dec 19: Santa's Board, core `CRATE_BOARDS`), is saved on your account and wins over it (`setAccountBoard`, from
-  `account.ts accountBoardColors`; its `[data-board-colors="<id>"]` rules made from core's `boardVars`). A board with its own frame (Santa's Board,
+  was), Green or Classic Gold (its name since Dec 12) for the dark squares, picked per device, one for White and one for Black
+  (Dec 30, [2026-12-30-board-per-color.md](../decisions/2026-12-30-board-per-color.md); `brc.boardColors`, `brc.boardColorsBlack` when it differs; `boardPick(side)` in `prefs.ts`), never sent anywhere. A board keeper's board you bought and put on (the town shop, Dec 12: [shop.md](shop.md)), or a
+  crate board (Dec 19: Santa's Board, core `CRATE_BOARDS`), is saved on your account and wins over it, as Random is (`setAccountBoards`, from
+  `account.ts accountBoards`; its `[data-board-colors="<id>"]` rules made from core's `boardVars`). A board with its own frame (Santa's Board,
   and the keeper's three winter boards since Dec 19: core `WINTER_BOARDS`, Peppermint, Snow and Cranberry, unlocked by beating Santa: shop.md)
   draws that picture (`--sq-edge`, cut `--sq-edge-slice` from each side and its sides repeated `--sq-edge-repeat: round`: the lights), and it may
   be wider at its sides on a small board (`--sq-edge-scale`, 1.4 for the lights so they read on a phone; never past 10 px; its top and bottom
@@ -81,9 +81,12 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
   every pick), and `styles.css`, "Board colors", turns it into `--sq-*` variables: the squares (`--sq-dark` is the
   `.hb-board`'s ground, `--sq-light` its `::before` layer, masked to the 32 light squares: both plain CSS colors, so a
   pick shows at once on every board with nothing redrawn), the last move, the picked square, the move dots and capture
-  rings, and the coordinates' two inks. **Every board that goes through `OwnBoard` follows it** (Crowd, raids, Boss alone,
-  Squads, Classic, 1 v 1, votes, replays, history, the finals, the God King's moments, the mini boards, the home's live
-  window); the Boards tab's previews (`.bcol-opt`, each carrying its own `data-board-colors`) are drawn from the
+  rings, and the coordinates' two inks. **Every board that goes through `OwnBoard` follows it, by the color you play**
+  (`board/played.ts`: the screen says its game's id and your side, `PlayedIn`; the board's own `data-board-colors` carries it): 1 v 1 (Focus mode too) and its end page yours;
+  50 v 50, two boards, boss battles, raids and the tower your team's, their votes, reveals, end pages and replays too; Squads your color on each board, White's on one you watch; auto chess yours;
+  Classic, where you rotate, the side at the bottom. No color of yours, White's: puzzles, watching, the live windows, the Colosseum, tutorials, history, previews. Random is one of yours by the game's id
+  (core `randomBoard`), kept on the device for the last few games (`brc.boardsDrawn`), so a reload draws the same even if you won a board meanwhile; one you trade away is drawn anew.
+  And the Boards tab's previews (`.bcol-opt`, each carrying its own `data-board-colors`) are drawn from the
   same variables. Not covered: `TinyBoard`'s pixel boards (Classic's boards strip, Squads' thumbnails), which have
   always been their own muted blue-gray. **A new thing drawn over the squares is checked on all three** (in light and dark
   themes: the board's squares don't change with the theme, only what's around it); one that can't read on a scheme gets
@@ -156,7 +159,7 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
     `e2e/perf.spec.ts`).
   - **Its elements and stacking:** `<piece class="white pawn">` (z-index 2; sliding `anim` 8; `dragging` 11; a
     captured one `fading` 1), `<square>` highlights (`last-move`, `selected`, `move-dest`, `oc`, and each `marks` class), arrows in `svg.hb-shapes`
-    (see-through, z-index 2) and their labels (`svg.hb-labels`, 9), the coordinates (`.hb-coords`) under the pieces.
+    (see-through, z-index 2; teammates on one move share an arrow, each color inside the last: `drawArrows`) and their labels (`svg.hb-labels`, 9), the coordinates (`.hb-coords`) under the pieces.
     Your own (above): `square.uh` with `uh-red`, `-yellow`, `-blue`, `-green` (first, under the rest), `square.premove`,
     `svg.hb-user-arrows` (z-index 2, before `svg.hb-shapes`).
     The board's own boxes: `.board.hb` (with `orientation-white`/`-black`), `.hb-container` (exactly the board),
@@ -181,7 +184,8 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
   rook castles; the king dragged onto the square it castles to (g1 or c1, as in normal chess) castles too wherever that
   can't mean anything else (the king isn't there already, its rook isn't standing there, no ordinary king move goes
   there). The dots show both. `destsFor` adds those squares and `gestureMoves` turns a gesture into its move
-  (`board/logic.ts`); a normal FEN gets exactly what it always did. Both pieces slide (`follow`), swaps included, and
+  (`board/logic.ts`); a normal FEN gets exactly what it always did, but the king
+  pressed onto its own rook castles there too, premoved as well, wherever the ordinary castling is legal (`castleAim`, Dec 30). Both pieces slide (`follow`), swaps included, and
   the sound is castling's (`move-sound.ts`).
 - **Four boards in one square** (the Hidden Boss's phase 2, `screens/Recluse2.tsx`): each board is an ordinary board in
   a cell of the square (`.rc-stage`; its board-wrap forced to the cell's width, since `.board-area .board-wrap` sizes
@@ -231,7 +235,7 @@ game settings (`prefs.ts`). Your arrows' size: `USER_ARROW` (logic.ts); their co
   for a capture or a promotion, never for an allowed one or a turn nothing limits; the dock's words for it).
 - Board colors: `packages/app/test/board-colors.test.ts` (Classic by default, remembered, unknown values ignored, on `<html>`,
   nothing sent); `e2e/board-colors.spec.ts` (pick Green: a match's dark squares are green, computed and painted; a reload keeps
-  it; Classic gives today's colors back).
+  it; Classic gives today's colors back; the two places; a 1 v 1 by color with Random through reloads, in Focus mode too); app `board-places.test.ts`.
 - Arrows, highlights and premoves: `packages/app/test/board-tools.test.ts` (colors by the key held, drawing and taking
   away, the knight's L, premove destinations, the pieces with premoves made, the queue playing, a premove made illegal
   cancelling it and those after, a power's refusal, the phone's one, kept by key); `e2e/board-tools.spec.ts` (a 1 v 1

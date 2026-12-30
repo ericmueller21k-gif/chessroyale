@@ -298,6 +298,29 @@ export function move(s0: DuelState, c: Color, uci: unknown, now: number, rules: 
   return { ok: true, state: g, san: played.san };
 }
 
+/**
+ * Whether the game has ended by itself on the board after these moves (`fen`: where they led): what `move` would have said. For an app that
+ * hears of a move a moment before its result.
+ */
+export function endsGame(fen: string, moves: readonly string[]): boolean {
+  const chess = new Chess(fen);
+  const quiet = Number(fen.split(" ")[4]);
+  if (chess.isCheckmate() || chess.isStalemate() || chess.isInsufficientMaterial() || quiet >= 100) return true;
+  // (A third time takes eight moves in a row with nothing taken and no pawn moved.)
+  if (quiet < 8) return false;
+  // (Only the moves since it last looked are played: a long game's from the start took a phone a moment at every move.)
+  if (!walked || !walked.moves.every((m, i) => m === moves[i])) walked = { chess: new Chess(START_FEN), moves: [], seen: new Map([[repKey(START_FEN), 1]]) };
+  for (const m of moves.slice(walked.moves.length)) {
+    walked.chess.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] });
+    walked.moves.push(m);
+    const key = repKey(walked.chess.fen());
+    walked.seen.set(key, (walked.seen.get(key) ?? 0) + 1);
+  }
+  return (walked.seen.get(repKey(fen)) ?? 0) >= 3;
+}
+/** The last game `endsGame` walked through, as far as it got, and how often each position came up. */
+let walked: { chess: Chess; moves: string[]; seen: Map<string, number> } | null = null;
+
 /** Resigning: a loss once both have made their first move; before that, it's an abort (no result). */
 export function resign(s0: DuelState, c: Color, now: number, rules: DuelRules = duelRules()): Acted {
   const s = tick(s0, now, rules);

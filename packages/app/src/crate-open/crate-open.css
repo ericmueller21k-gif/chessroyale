@@ -17,7 +17,8 @@
   align-items: center;
   gap: 0;
   box-sizing: border-box;
-  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  /* (The crate's name has a little room above it on a phone with no notch: Dec 30.) */
+  padding: max(20px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   overflow: hidden;
   /* (Never scrolled by anything: a tap on the end card's tiles as it still formed slid the whole layer up 25 px, Dec 24.) */
   overflow: clip;
@@ -62,6 +63,15 @@
 .cox-status.error {
   color: #fca5a5;
   font-weight: 700;
+}
+/* ("Opening…" only once the wait is long enough to read it.) */
+.cox-status.soon {
+  animation: cox-soon 200ms 500ms backwards;
+}
+@keyframes cox-soon {
+  from {
+    opacity: 0;
+  }
 }
 .cox-room {
   flex: 1 0 auto;
@@ -523,6 +533,21 @@
 /* (The item's buttons while the bonus card is up: `inert`, and this for a browser without it (Safari before 15.5).) */
 .reveal-actions.quiet {
   pointer-events: none;
+}
+/* (The Forge Crate's card: "To the blacksmith" across the top, Wear and Done half each under it, on every screen and in every language.
+   Three in one row had no room for "Wearing it", so a tap on Wear moved the buttons.) */
+.reveal-actions.to-smith {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+}
+.reveal-actions.to-smith > .ff-button {
+  justify-self: stretch;
+  padding-inline: 4px;
+}
+.reveal-actions.to-smith > .reveal-smith {
+  order: -1;
+  grid-column: 1 / -1;
 }
 /* (A long name's two rows apart, a name of one row as tall as before.) */
 .crate-opening .reveal-name {

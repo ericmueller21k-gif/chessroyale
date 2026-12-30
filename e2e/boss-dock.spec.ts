@@ -45,7 +45,7 @@ async function tappedSpent(page: Page) {
   return () => page.evaluate(() => (window as any).__cant as string[]);
 }
 
-for (const [champion, name, chroma, them] of [["storm-wizard", "Storm Wizard", "", "him"], ["ninja", "Ninja", "pearl", "him"], ["reina", "Reina", "opal", "her"], ["god-queen", "God Queen", "inferno", "her"], ["goose", "Goose", "opal", "him"], ["bunny", "Bunny", "sage", "him"], ["baboon", "Baboon", "inferno", "him"], ["abominable-snowman", "Snowman", "opal", "him"], ["turtle", "Turtle", "cobalt", "him"], ["sumo", "Sumo Wrestler", "royal", "him"], ["t-rex", "T-Rex", "cobalt", "him"]] as const)
+for (const [champion, name, chroma, them] of [["storm-wizard", "Storm Wizard", "", "him"], ["ninja", "Ninja", "pearl", "him"], ["reina", "Reina", "opal", "her"], ["god-queen", "God Queen", "inferno", "her"], ["goose", "Goose", "opal", "him"], ["bunny", "Bunny", "sage", "him"], ["baboon", "Baboon", "inferno", "him"], ["abominable-snowman", "Snowman", "opal", "him"], ["turtle", "Turtle", "cobalt", "him"], ["sumo", "Sumo Wrestler", "royal", "him"], ["t-rex", "T-Rex", "cobalt", "him"], ["octopus", "Octopus", "royal", "him"], ["stargazer", "Stargazer", "opal", "her"]] as const)
 test(`another champion (?champion=${champion}) stands in the God King's place at his size, strikes at his call, and nothing throws (Eric, Dec 21)`, async ({ page }) => {
   test.setTimeout(3 * 60_000);
   const errors: string[] = [];
@@ -569,11 +569,22 @@ test("the dock's line under the reveal: the verdict first and whole at 320, 360 
     [`${long("counted in full · gave up material")}${short("counted in full")}`, /^counted in full · gave up material$/],
     [`${long("Missed: a random move was picked (3 of 3)")}${short("Missed: a random pick (3 of 3)")}`, /^Missed: a random (pick|move was picked) \(3 of 3\)$/],
   ] as const;
+  // (The words are written straight into the dock here, so only a new width has them fitted at once; the game's own are fitted as they're
+  // drawn. The page must have drawn each width: 410 and 390 px once came with no frame between, and the line kept the last one's fit, 24 px
+  // too wide. Dec 30.)
+  const drawnAt = (width: number) =>
+    page.evaluate(async (width) => {
+      const frame = () => new Promise((r) => requestAnimationFrame(r));
+      do await frame();
+      while (innerWidth !== width);
+      await frame();
+    }, width);
   for (const [you, want] of yours) {
     await page.setViewportSize({ width: 410, height: 844 });
     await page.evaluate(([you, crowd]) => (document.querySelector(".boss-dock .dk-text")!.innerHTML = `<span class="dock-line">${you}</span><span class="dock-line dk-crowd">${crowd}</span>`), [you, crowd]);
+    await drawnAt(410);
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    await drawnAt(390);
     const shown = await page.evaluate(() => {
       const words = (n: Node): string => (n instanceof HTMLElement ? (getComputedStyle(n).display === "none" ? "" : (n.dataset.s ?? [...n.childNodes].map(words).join(""))) : (n.textContent ?? ""));
       const t = document.querySelector<HTMLElement>(".boss-dock .dk-text")!;
@@ -586,9 +597,9 @@ test("the dock's line under the reveal: the verdict first and whole at 320, 360 
     for (const [width, height] of [[430, 932], [390, 844], [360, 640]] as const) {
       await page.evaluate((line) => (document.querySelector(".boss-dock .dk-text")!.innerHTML = line.map((x) => `<span class="dock-line">${x}</span>`).join("")), line);
       await page.setViewportSize({ width: width + 20, height });
-      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      await drawnAt(width + 20);
       await page.setViewportSize({ width, height });
-      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      await drawnAt(width);
       const m = await page.evaluate(() => {
         const shown = [...document.querySelectorAll<HTMLElement>(".boss-dock .dk-text > .dock-line")].filter((e) => e.offsetWidth);
         return { shown: shown.length, cut: shown.map((e) => e.scrollWidth - e.clientWidth), size: Math.min(...shown.map((e) => parseFloat(getComputedStyle(e).fontSize))), cls: shown[0]!.parentElement!.className };

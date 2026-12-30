@@ -1,6 +1,6 @@
 import { BOSS_ROSTER, adminFirstBosses, bossDef, isPlayable, type BossDef } from "./boss.ts";
 import { BOSS_TOKENS, CLAW } from "./settings.ts";
-import { BOSS_CRATES, type BossCrateDef } from "./crates.ts";
+import { BOSS_CRATES, bossCrateOf, type BossCrateDef } from "./crates.ts";
 
 /**
  * Boss tokens' rules (Eric, Nov 2; BOSS_TOKENS in settings.ts; docs/decisions/2026-11-02-boss-tokens.md). Pure: the server decides
@@ -31,12 +31,6 @@ export const isTokenBoss = (id: unknown): id is string => typeof id === "string"
 
 /** The name on a boss's token: "Babur" ("Babur token"); a few say a shorter name than the boss's own (BOSS_TOKENS.shortNames). */
 export const tokenBossName = (id: string): string => BOSS_TOKENS.shortNames[id] ?? bossDef(id)?.name ?? id;
-
-/** The result screen's box: "You got a Babur token!", "You got an Alfil token!". */
-export function tokenGotLine(id: string): string {
-  const n = tokenBossName(id);
-  return `You got ${/^[aeiou]/i.test(n) ? "an" : "a"} ${n} token!`;
-}
 
 /** The claw machine's rule (CLAW): a roll (0 to 1, the server's) under CLAW.winChance wins that boss's crate. */
 export const clawWins = (roll: number): boolean => roll < CLAW.winChance;

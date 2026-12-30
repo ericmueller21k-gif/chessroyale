@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_CRATES, BOSS_TOKENS, RAID_SETTINGS, TOKEN_WINDOW_MS, battleCounts, bossCrateOf, dropBosses, itemChance, dropsToken, tokenGotLine } from "@chessroyale/core";
+import { BOSS_CRATES, BOSS_TOKENS, RAID_SETTINGS, TOKEN_WINDOW_MS, battleCounts, bossCrateOf, dropBosses, itemChance, dropsToken } from "@chessroyale/core";
 import { legalMoves } from "@chessroyale/chess";
 import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { handleAccountApi } from "../src/api.ts";
@@ -126,9 +126,6 @@ describe("the drop rule", () => {
     expect(await battleToken(sql, id, "ZZZZZ", T0 + MIN)).toBeNull();
     expect(await battleToken(sql, "someone-else", "QWERT", T0 + MIN)).toBeNull();
     expect(await battleToken(sql, id, "' OR 1", T0 + MIN)).toBeNull();
-    expect(tokenGotLine("tiger")).toBe("You got a Babur token!");
-    expect(tokenGotLine("alfil")).toBe("You got an Alfil token!");
-    expect(tokenGotLine("clown")).toBe("You got a Boingo token!");
   });
 });
 

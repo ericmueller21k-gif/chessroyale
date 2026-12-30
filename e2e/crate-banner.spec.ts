@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { CRATE_OPEN, ETCHINGS, bonusOddsLine, crateDef, itemDef, itemName } from "@chessroyale/core";
 import { expectOpeningStart, giveCrates, named, test, watchOpening, expectSameBoxes } from "./helpers.ts";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 
 // ("Show unowned" ticked (Dec 2): these tests are about the crates' pages, so the list shows every crate, held or not.)
 test.beforeEach(async ({ page }) => {
@@ -614,13 +615,14 @@ test("crates: the end card with both items ends above the page's foot on an upri
 });
 
 /** Every etching's name whole in the reveal's cream box (Dec 24: "Knights taken …"), inside the card, the box as tall as ever so nothing under it moves. */
-test("crates: every etching's name is whole on the reveal card, from a 320 px phone to a big window", { tag: "@phone-only" }, async ({ page }) => {
-  await page.setViewportSize({ width: 440, height: 786 });
+test("crates: every etching's name is whole on the reveal card, at every key size", { tag: "@phone-only" }, async ({ page }) => {
+  await page.setViewportSize({ width: 430, height: 932 });
   await page.goto("/?scene=bonus-opening");
   await expect(bonusParts(page).pair).toBeVisible({ timeout: 60_000 });
+  const names = ETCHINGS.filter((e) => e.stat.kind !== "grand").map((e) => e.name);
   // (Read, not a number: the device's own font sets it, 57 px with Inter and 56 with CI's.)
   const tall = await page.getByTestId("reveal-etching").evaluate((el) => (el as HTMLElement).offsetHeight);
-  for (const [width, height] of [[320, 568], [360, 640], [390, 844], [420, 800], [440, 786], [1886, 959]] as const) {
+  for (const { width, height } of KEY_SIZES) {
     await page.setViewportSize({ width, height });
     // (Each name in the row the scene draws, two pieces and "×"; one piece for a name that isn't "… taken with …".)
     const bad = await page.getByTestId("reveal-etching").evaluate((el, [names, tall]) => {
@@ -629,12 +631,13 @@ test("crates: every etching's name is whole on the reveal card, from a 320 px ph
       const card = box.closest<HTMLElement>(".reveal-card")!;
       return names.flatMap((n) => {
         name.textContent = n;
+        name.style.fontSize = "";
         box.querySelector<HTMLElement>(".ss-mark img:last-child")!.style.display = n.includes(" taken with ") ? "" : "none";
         const small = parseFloat(getComputedStyle(name).fontSize) < 11;
         const out = box.offsetWidth > card.clientWidth - 28;
         return name.scrollWidth > name.clientWidth || small || out || box.offsetHeight !== tall ? [`${n}: ${name.scrollWidth} in ${name.clientWidth} px, the box ${box.offsetWidth} × ${box.offsetHeight}`] : [];
       });
-    }, [ETCHINGS.filter((e) => e.stat.kind !== "grand").map((e) => e.name), tall] as const);
+    }, [names, tall] as const);
     expect(bad, `${width} × ${height}`).toEqual([]);
   }
 });
@@ -646,8 +649,8 @@ test("crates: every etching's name is whole on the reveal card, from a 320 px ph
 test("crates: a bonus crate held from before opens as ever and gives none; an older app's unseen opening comes back to its item", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(2 * 60_000);
   const { layer, card, bonus, pair } = bonusParts(page);
-  // (The narrowest phone: the line keeps to one row.)
-  await page.setViewportSize({ width: 320, height: 568 });
+  // (The smallest key size: the line keeps to one row.)
+  await page.setViewportSize({ width: 360, height: 640 });
   await named(page, "Bonus Holder");
   await giveCrates(page, "bonus:winter-1", 1, 1);
   await page.goto("/shop?crates&bonus=beta-001");

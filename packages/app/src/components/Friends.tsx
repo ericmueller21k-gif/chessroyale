@@ -1,7 +1,9 @@
 import { t } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
+import { BackStep } from "../back-steps.ts";
 import { tradesWaiting } from "../trades.ts";
+import { onOpeningUp, openingUp } from "../crate-open/cover.ts";
 import { CROWD_PARTY_MAX, FRIENDS, type FriendEntry, type InviteEntry } from "@chessroyale/core";
 import {
   addFriend,
@@ -186,11 +188,17 @@ export function FriendToast() {
   useFriends();
   const toast = friendToast();
   const n = toast && (toast.kind !== "invite" || toast.inv.expiresAt > Date.now()) ? toast : null;
+  // (Under a crate's opening it can't be seen: its time starts as the opening closes, Dec 30.)
+  const [covered, setCovered] = useState(openingUp);
+  useLayoutEffect(() => {
+    setCovered(openingUp());
+    return onOpeningUp(setCovered);
+  }, []);
   // (On screen now: it counts as shown, and goes after FRIENDS.toastMs. Waiting for this page, it hadn't.)
   const key = n ? noticeKey(n) : null;
   useEffect(() => {
-    if (n) toastOnScreen(n);
-  }, [key]);
+    if (n && !covered) toastOnScreen(n);
+  }, [key, covered]);
   if (!n) return null;
   if (n.kind === "accepted") return <AcceptedToast friend={n.friend} />;
   const invite = n.kind === "invite";
@@ -269,7 +277,7 @@ export function InviteRow({ inv, onNote }: { inv: InviteEntry; onNote: (t: strin
 }
 
 /** A lobby's or party's "Invite friends": a sheet of your friends (online first), each with Invite. */
-export function InviteFriends() {
+export function InviteFriends({ inParty }: { inParty?: ReadonlySet<string> }) {
   const [open, setOpen] = useState(false);
   const { status } = useFriends();
   // (Greyed while your list loads, so what's under it never moves down as the list comes.)
@@ -280,7 +288,7 @@ export function InviteFriends() {
       <FdButton class="fr-invite-friends" disabled={loading} onClick={() => setOpen(true)}>
         {t("friends.inviteFriends")}
       </FdButton>
-      {open && <InviteSheet onClose={() => setOpen(false)} />}
+      {open && <InviteSheet onClose={() => setOpen(false)} inParty={inParty} />}
     </>
   );
 }
@@ -291,11 +299,11 @@ export function InviteFriends() {
  * Invite greyed for everyone once the party has no room (never hidden). Auto chess's (Dec 23) picks one friend to play (`pick`); one who
  * is offline is greyed, as on the friends page.
  */
-export function InviteSheet({ onClose, party }: { onClose: () => void; party?: { inParty: ReadonlySet<string>; invited: ReadonlySet<string>; full: boolean; line?: string; pick?: (f: FriendEntry) => void } }) {
+export function InviteSheet({ onClose, party, inParty = party?.inParty }: { onClose: () => void; inParty?: ReadonlySet<string>; party?: { inParty: ReadonlySet<string>; invited: ReadonlySet<string>; full: boolean; line?: string; pick?: (f: FriendEntry) => void } }) {
   const { state } = useFriends(true);
   const [said, setSaid] = useState<{ uid: string; text: string } | null>(null);
   // ("Invited. …" goes once the friend it's about is in the party.)
-  const joined = !!said && !!party?.inParty.has(said.uid);
+  const joined = !!said && !!inParty?.has(said.uid);
   useEffect(() => {
     if (joined) setSaid(null);
   }, [joined]);
@@ -308,6 +316,7 @@ export function InviteSheet({ onClose, party }: { onClose: () => void; party?: {
   }, []);
   return (
     <div class="fd-sheet-scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <BackStep onClose={onClose} />
       <div class="fd-sheet" role="dialog" aria-modal="true" aria-labelledby="fr-invite-title">
         <div class="fd-sheet-head">
           <h2 id="fr-invite-title">{t("friends.inviteFriends")}</h2>
@@ -320,7 +329,7 @@ export function InviteSheet({ onClose, party }: { onClose: () => void; party?: {
         <div class="fr-list">
           {state?.friends.map((f) => (
             <FriendRow key={f.id} f={f}>
-              {party?.inParty.has(f.id) ? (
+              {inParty?.has(f.id) ? (
                 <FdButton class="small" disabled>
                   {t("friends.inParty")}
                 </FdButton>

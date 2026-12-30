@@ -40,6 +40,8 @@ export const CAPTURE_SOUNDS = [
 
 /** Castling with the default move sound: the classic king-and-rook knock (with another pick, it plays twice). */
 export const CASTLE_SOUND = "/sounds/castle.mp3";
+/** A move that gives check in a 1 v 1, in place of its own knock (Eric, Dec 30). */
+export const CHECK_SOUND = "/sounds/check.mp3";
 
 export const PIECE_SOUNDS: Record<PieceSoundKind, readonly PieceSoundOption[]> = { move: MOVE_SOUNDS, capture: CAPTURE_SOUNDS };
 

@@ -132,10 +132,13 @@ function PopTag({ pop, mine, onDone }: { pop: ShownPop; /** Yours: a soft sound 
     const seen = [...who.querySelectorAll<HTMLElement>(":scope > :not(.dv-rank-btn), .dv-strip-emblem, .dv-rank")];
     const room = (without: string) => end - Math.max(who.getBoundingClientRect().left, ...seen.filter((k) => !without || !k.matches(without)).map((k) => k.getBoundingClientRect().right)) - GAP;
     el.style.right = `${Math.round(box.right - end)}px`;
-    el.classList.remove("short");
+    // (A laptop's pop is 10 px: 8, as elsewhere, before its words go.)
+    el.classList.remove("ss-small", "short");
     if (el.offsetWidth <= room("")) return;
-    el.classList.add("short");
-    if (el.offsetWidth <= room("")) return;
+    for (const less of ["ss-small", "short"]) {
+      el.classList.add(less);
+      if (el.offsetWidth <= room("")) return;
+    }
     strip.dataset.pop = el.offsetWidth <= room(".dv-rank") ? "word" : "rank";
     el.hidden = el.offsetWidth > room(".dv-rank, .dv-strip-emblem, .dv-flag");
     if (el.hidden) delete strip.dataset.pop;

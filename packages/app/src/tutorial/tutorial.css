@@ -54,6 +54,16 @@ html.tut-on clipPath * {
   animation: wt-fade-in 250ms ease;
 }
 
+/* (A part with no beam first is dimmed from its first frame, before anything is lit.) */
+.tut-unlit {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.tut-over.straight .wt-dim {
+  animation: none;
+}
+
 /* The one thing that answers a tap. */
 .tut-glow {
   position: absolute;
@@ -268,6 +278,10 @@ html.tut-on clipPath * {
   font-size: 16px;
   font-weight: 700;
   cursor: pointer;
+}
+.tut-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 .tut-btn.main {
   border-color: #20242e;

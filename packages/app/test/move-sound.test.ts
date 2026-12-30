@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { applyMove } from "@chessroyale/chess";
-import { boardKnock, knockFor, moveKnock, resetKnocks } from "../src/move-sound.ts";
+import { boardKnock, knockAt, knockFor, moveKnock, resetKnocks } from "../src/move-sound.ts";
 import { LIVE_WINDOW_MEDIA } from "../src/bot-replays.ts";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -26,6 +26,17 @@ describe("the knock as a move appears on the board", () => {
     expect(moveKnock(open, after(open, "b1c1"), "b1c1")).toBe("move");
     const take = "r5kr/pppppp1p/8/8/8/8/PBPPPPPP/RK5R w HAha - 0 1";
     expect(moveKnock(take, after(take, "b2h8"), "b2h8")).toBe("capture");
+  });
+});
+
+describe("moves one right after another (Dec 30: your premove made no sound)", () => {
+  it("a game's are all heard, each a moment after the last; a replay's fast ones are left out", () => {
+    expect(knockAt(1000, 1004, true)).toBe(1110);
+    expect(knockAt(1110, 1120, true)).toBe(1220);
+    expect(knockAt(1000, 1500, true)).toBe(1500);
+    expect(knockAt(1000, 1179, false)).toBeNull();
+    expect(knockAt(1000, 1180, false)).toBe(1180);
+    expect(knockAt(-Infinity, 5, false)).toBe(5);
   });
 });
 

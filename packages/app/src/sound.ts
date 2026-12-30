@@ -36,6 +36,7 @@ import { santaSound, type SantaSound } from "./dungeon/holiday/santa-sounds.ts";
 import { clawSound, type ClawSound } from "./claw/sounds.ts";
 import { ticketSound } from "./tickets-sounds.ts";
 import { menuSound, type MenuSound } from "./menu-sounds.ts";
+import { walrusSound, type WalrusSound } from "./characters/walrus-sounds.ts";
 import { CRATE_SOUNDS, crateSound } from "./crate-open/sounds.ts";
 import { godKingSound } from "./characters/god-king-sounds.ts";
 import type { MadeSound } from "./characters/god-king-made.ts";
@@ -44,7 +45,7 @@ import { makeBossSound, type BossSound } from "./characters/boss-sounds.ts";
 import { championId } from "./champion-on.ts";
 import { CHAMPION_VOICES, championSound, type ChampionCue, type ChampionId } from "./characters/champion-voices.ts";
 import { soundCache } from "./characters/synth.ts";
-import { CASTLE_SOUND, MOVE_SOUNDS, CAPTURE_SOUNDS, defaultPieceSound, onPieceSoundChange, pieceSound, pieceSoundOption, type PieceSoundKind } from "./piece-sounds.ts";
+import { CASTLE_SOUND, CHECK_SOUND, MOVE_SOUNDS, CAPTURE_SOUNDS, defaultPieceSound, onPieceSoundChange, pieceSound, pieceSoundOption, type PieceSoundKind } from "./piece-sounds.ts";
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -96,6 +97,7 @@ const SAMPLE_FILES = {
   move: MOVE_SOUNDS[0].file,
   capture: CAPTURE_SOUNDS[0].file,
   castle: CASTLE_SOUND,
+  check: CHECK_SOUND,
   // The God King (boss battle): CC0 retro cuts, see public/sounds/god-king/CREDITS.md.
   // His sword-raise shout: one of four from Eric's own pack, picked at random each time (Eric, Nov 21: "use the 3 sound bites at
   // random in game for him, the most recent ones"; the music helper's cleaned, original-pitch cuts; was hyuah.mp3, a CC0 grunt).
@@ -530,7 +532,7 @@ const checked = new WeakSet<Float32Array>();
  * for good, and every sound after is silent while the context still says "running" (Timber's chitter at 48 kHz, Nov 3; Chrome:
  * "BiquadFilterNode: state is bad").
  */
-function buffer(data: Float32Array, at: number, rate = 1) {
+function buffer(data: Float32Array, at: number, rate = 1, level = 1) {
   if (!checked.has(data)) {
     for (let i = 0; i < data.length; i++) if (!Number.isFinite(data[i]!)) data[i] = 0;
     checked.add(data);
@@ -541,7 +543,13 @@ function buffer(data: Float32Array, at: number, rate = 1) {
   const src = c.createBufferSource();
   src.buffer = buf;
   src.playbackRate.value = rate;
-  src.connect(master!);
+  if (level === 1) src.connect(master!);
+  else {
+    const g = c.createGain();
+    g.gain.value = level;
+    src.connect(g);
+    g.connect(master!);
+  }
   src.start(at);
 }
 const autochess = (name: AutochessSound) => (t: number) => buffer(autochessSound(name, ctx!.sampleRate), t);
@@ -562,6 +570,7 @@ const tigerBoss = (name: TigerSound) => (t: number) => buffer(tigerSound(name, c
 const folioBoss = (name: FolioSound) => (t: number) => buffer(folioSound(name, ctx!.sampleRate), t);
 const timberBoss = (name: TimberSound) => (t: number) => buffer(timberSound(name, ctx!.sampleRate), t);
 const clawPlay = (name: ClawSound) => (t: number) => buffer(clawSound(name, ctx!.sampleRate), t);
+const smith = (name: WalrusSound, level = 1) => (t: number) => buffer(walrusSound(name, ctx!.sampleRate), t, 1, level);
 const menuPlay = (name: MenuSound) => (t: number) => buffer(menuSound(name, ctx!.sampleRate), t);
 const dashBoss = (name: DashSound) => (t: number) => buffer(dashSound(name, ctx!.sampleRate), t);
 const zebraBoss = (name: ZebraSound) => (t: number) => buffer(zebraSound(name, ctx!.sampleRate), t);
@@ -917,6 +926,7 @@ export type SoundName =
   | "move"
   | "capture"
   | "castle"
+  | "check"
   | "tick"
   | "reel"
   | "select"
@@ -940,6 +950,10 @@ export type SoundName =
   | "menuOpen"
   | "menuClose"
   | "menuSelect"
+  // The town shop's blacksmith's hammer (Dec 30): on your item, his last strike on it, and his work at the forge (`smithTap`).
+  | "smithStrike"
+  | "smithLast"
+  | "smithTap"
   | "gavel"
   | "pop"
   | "popSoft"
@@ -1444,12 +1458,17 @@ export type SoundName =
   // The end screen's rewards (mockup, Nov 20; xpPing below): a count's ping, the number landing in its bar, the bar's last soft note.
   | "xpPing"
   | "xpLand"
-  | "xpDing";
+  | "xpDing"
+  // A 1 v 1's own (Dec 30, duel-cues.ts): your clock running low, a draw offered to you, a drawn game.
+  | "duelLow"
+  | "duelOffer"
+  | "duelDraw";
 
 const SOUNDS: Record<SoundName, (t: number) => void> = {
   move: (t) => pieceSample("move", t),
   capture: (t) => pieceSample("capture", t),
   castle: castleSample,
+  check: (t) => sample("check", t),
   tick: (t) => clockTick(t),
   // One step of the "selecting move" reel: the next note up the arpeggio, with a quick grace note above.
   reel: (t) => {
@@ -1494,6 +1513,9 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
   menuOpen: menuPlay("open"),
   menuClose: menuPlay("close"),
   menuSelect: menuPlay("select"),
+  smithStrike: smith("strike"),
+  smithLast: smith("last"),
+  smithTap: smith("tap"),
   clawCoin: clawPlay("coin"),
   ticketBuy: (t) => buffer(ticketSound("buy", ctx!.sampleRate), t),
   ticketRiffle: (t) => buffer(ticketSound("riffle", ctx!.sampleRate), t),
@@ -1523,6 +1545,23 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
     tap(t, 900, 0.08);
   },
   xpDing: (t) => REEL_VOICES.pan.note(t, END_SCREEN.ding.hz, END_SCREEN.ding.level),
+  // Your clock is low: one wooden bar tapped twice, quick and dry, higher than any piece's knock.
+  duelLow: (t) => {
+    for (const dt of [0, 0.11]) {
+      strike(t + dt, 987.77, [[1, 1, 0.1], [3.93, 0.25, 0.03]], 0.2);
+      tap(t + dt, 2200, 0.1);
+    }
+  },
+  // A draw offered to you: two soft notes up, like a question.
+  duelOffer: (t) => {
+    strike(t, 392, [[1, 1, 0.2], [2, 0.2, 0.08]], 0.13);
+    strike(t + 0.13, 523.25, [[1, 1, 0.3], [2, 0.2, 0.1]], 0.13);
+  },
+  // A drawn game: after its last knock, two even notes that settle on an open fifth, neither up nor down.
+  duelDraw: (t) => {
+    strike(t + 0.22, 440, [[1, 1, 0.22], [2, 0.2, 0.08]], 0.12);
+    for (const f of [293.66, 440]) strike(t + 0.42, f, [[1, 1, 0.55], [2, 0.2, 0.16]], 0.11);
+  },
   questDone: (t) => (QUEST_SOUND_FILES.done ? fileSample(QUEST_SOUND_FILES.done, t) : levelUp(t)),
   sell: autochess("sell"),
   acReroll: autochess("reroll"),
@@ -2437,6 +2476,9 @@ const MAKE: Partial<Record<SoundName, readonly BossSound[]>> = {
   menuOpen: [["menu", "open"]],
   menuClose: [["menu", "close"]],
   menuSelect: [["menu", "select"]],
+  smithStrike: [["walrus", "strike"]],
+  smithLast: [["walrus", "last"]],
+  smithTap: [["walrus", "tap"]],
 };
 /** The sound worker (sound-worker.ts), started with the first warmSounds; null where there's none (or it failed). */
 let worker: Worker | null | undefined;
@@ -2520,9 +2562,12 @@ export function warmCrateSounds(tier?: string): void {
   warmMade([...(tier ? [`shake-${tier}`, `sting-${tier}`] : CRATE_SOUNDS).map((n): BossSound => ["crate", n]), ["godKing", "start"]]);
 }
 
-/** The forge's clang and its tier's sting (scoresheets/Forge.tsx), made ahead the same way as its flow opens. */
+/** The blacksmith at work in the town shop, as loud as he's near (`near`, 0 to 1: town/shops/ShopRoom.tsx). */
+export const smithTap = (near: number): void => void (near > 0 && play("smithTap", undefined, smith("tap", near)));
+
+/** The blacksmith's hammer and an etching's tier's sting (scoresheets/Forge.tsx), made ahead the same way as its flow opens. */
 export function warmForgeSounds(sting: string): void {
-  warmSounds(["strangerClang"]);
+  warmSounds(["smithStrike", "smithLast"]);
   warmMade([["crate", sting]]);
 }
 
@@ -2655,25 +2700,28 @@ export const questSound = (s: QuestSound) => play(s === "tick" ? "questTick" : "
 /** A quest pack's done sound fetched ahead, as the overlay opens to show progress (the placeholder is made as it plays). */
 export const warmQuestSounds = () => warmSounds(["questDone"]);
 
-/** What still sounds while a 1 v 1 in Focus mode is played (Eric, Dec 30): the moves. Its end does too: by then the game is over. */
-const FOCUS_SOUNDS: ReadonlySet<SoundName> = new Set<SoundName>(["move", "capture", "castle"]);
+/** A game was found for you: the one sound a hidden page makes too, as you may be waiting in another tab (Dec 30). Never with the Sound off. */
+export const playFound = () => play("bannerStart", undefined, undefined, true);
+
+/** What still sounds while a 1 v 1 in Focus mode is played (Eric, Dec 30): the moves, a check, your low clock, and a draw offered or made. Its end does too: by then the game is over. */
+const FOCUS_SOUNDS: ReadonlySet<SoundName> = new Set<SoundName>(["move", "capture", "castle", "check", "duelLow", "duelOffer", "duelDraw"]);
 
 /** Plays a sound; `voice` previews a roulette voice without choosing it, the Sound on or off (Settings → Sound, "Reveal sound"). */
-export function play(name: SoundName, voice?: ReelVoice, own?: (t: number) => void) {
-  if (quietGame() && !FOCUS_SOUNDS.has(name)) return;
+export function play(name: SoundName, voice?: ReelVoice, own?: (t: number) => void, hiddenToo = false) {
+  // (`hiddenToo`: the game just found, before it's played.)
+  if (quietGame() && !hiddenToo && !FOCUS_SOUNDS.has(name)) return;
   // Tests read this log (set window.__soundLog = [] to start one).
   (globalThis as { __soundLog?: string[] }).__soundLog?.push(`${name}:${ctx?.state ?? "none"}${muted ? ":muted" : ""}`);
   note(`play ${name}: ${ctx?.state ?? "none"}${ctx ? ` t=${ctx.currentTime.toFixed(2)}` : ""}${muted ? " muted" : ""}${pageHidden() ? " hidden" : ""}`);
-  if ((muted && !voice) || !ctx || !master || pageHidden()) return;
+  if ((muted && !voice) || !ctx || !master || (pageHidden() && !hiddenToo)) return;
   levelGame();
   // (Running; or a new context waking inside the tap that made it: the sound starts as it wakes.)
   if (ctx.state !== "running" && !(ctx.state === "suspended" && nowMs() < wakingUntil)) return;
   const chosen = reelVoice;
   const real = master;
-  if (voice) {
-    reelVoice = voice;
-    master = preview;
-  }
+  if (voice) reelVoice = voice;
+  // (The game's own way out is shut while the page is hidden.)
+  if (voice || hiddenToo) master = preview;
   try {
     (own ?? SOUNDS[name])(ctx.currentTime + 0.005);
   } catch {

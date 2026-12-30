@@ -1,6 +1,7 @@
 import { t, locale, type Key } from "../i18n/index.ts";
 import { Fragment } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { BackStep } from "../back-steps.ts";
 import { useEscape } from "../hooks.ts";
 import { FAIRPLAY, HIDDEN_ROOM, RECLUSE_FORMS, bossDef, bossInfo, itemDef, itemName, shownLook, tierInfo, type ItemLook, type RecluseForm } from "@chessroyale/core";
 import { wornDetails } from "../item-details.ts";
@@ -202,6 +203,7 @@ export function ReportSheet({ p, match, onClose, demo = false }: { p: Pick<Publi
   const typedWhy = mayTyped ? null : t("profile.reportSignIn");
   return (
     <div class="fd-sheet-scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      {!demo && <BackStep onClose={onClose} />}
       <div class="fd-sheet" role="dialog" aria-modal="true" aria-labelledby="report-title" data-tut="report-sheet">
         <div class="fd-sheet-head">
           <h2 id="report-title">{t("profile.reportName", { name: p.name })}</h2>

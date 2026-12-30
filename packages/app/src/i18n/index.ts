@@ -1,3 +1,4 @@
+import { pageLocation } from "../fit/page.ts";
 import { afresh, chunk } from "../stale.ts";
 import type { Area, Key } from "./areas.ts";
 
@@ -160,7 +161,7 @@ export function pickLang(code: Lang): void {
   } catch {
     // (No storage: for this page only.)
   }
-  location.reload();
+  pageLocation().reload();
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_PARTY, DEFAULT_SETTINGS, mulberry32, openRating, ownMoves, type Settings } from "@chessroyale/core";
+import { BOSS_PARTY, DEFAULT_SETTINGS, PARTY_LEAD, mulberry32, openRating, ownMoves, type Settings } from "@chessroyale/core";
 import { legalMoves, type BoardScore, type MatchRunner, type ServerMessage } from "@chessroyale/chess";
 import { SQUADS_PROTOCOL, type PartyServerMessage } from "@chessroyale/chess/squads";
 import { LobbyCore, PARTY_ONLY, lobbyClosing, newLobbyRecord } from "../src/lobby.ts";
@@ -482,14 +482,15 @@ describe("Boss Battle party: the review's fixes (#420)", () => {
 describe("Boss Battle party: the re-review's fixes (#420)", () => {
   function party() {
     let n = 0;
-    const core = new PartyCore(newPartyRecord("PARTY", 5_000_000, "boss"), { now: () => 5_000_000, send: () => undefined, random: () => `r${++n}`, close: () => undefined });
+    let now = 5_000_000;
+    const core = new PartyCore(newPartyRecord("PARTY", now, "boss"), { now: () => now, send: () => undefined, random: () => `r${++n}`, close: () => undefined });
     for (const name of ["Eric", "Sam", "Maya"]) core.connect(undefined, { name, v: SQUADS_PROTOCOL, userId: `u-${name}` });
     core.message("m2", { t: "ready", on: true });
     core.message("m3", { t: "ready", on: true });
     core.message("m1", { t: "start" });
     const want = core.takeStart()!;
     core.placedIn("BATTL", want.id);
-    return { core, want };
+    return { core, want, wait: (ms: number) => void (now += ms) };
   }
 
   it("1: a kick in the join window never closes the battle on the others (the kicked one was the only one in yet)", () => {
@@ -534,6 +535,95 @@ describe("Boss Battle party: the re-review's fixes (#420)", () => {
     core.battleOver(want.id);
     core.message("m1", { t: "kick", id: "m3" });
     expect(core.takeRevokes()).toBeNull();
+  });
+
+  it("the leader keeps the lead during the battle and 60 s after; Leave passes it at once, to someone who's here (Dec 30)", () => {
+    const { core } = party();
+    const back = (id: string) => core.connect(core.record.members.find((m) => m.id === id)!.token, { name: "x", v: SQUADS_PROTOCOL });
+    for (const id of ["m1", "m2", "m3"]) core.disconnect(id);
+    back("m3");
+    expect(core.view("m3").leaderId).toBe("m1");
+    // (Its room's word lost: asked for, so the lead can't wait for good.)
+    const ask = core.takeGameCheck()!;
+    expect(ask).toMatchObject({ lobby: "BATTL", start: core.record.placedStart });
+    core.gameOver(ask.at);
+    expect(core.record.passes).toBeUndefined();
+    expect(core.view("m3").leaderId).toBe("m1");
+    // (Eric back only to leave: Maya, who's here, leads; Sam, first to have joined, isn't.)
+    back("m1");
+    core.message("m1", { t: "leave" });
+    expect(core.view("m3").leaderId).toBe("m3");
+  });
+
+  it("a START whose room never came (the server restarted while making it; one saved before Dec 30 has no time) is dropped: told so, and START works again", () => {
+    let now = 1_000_000;
+    const sent: { t: string }[] = [];
+    const core = new PartyCore(newPartyRecord("PARTY", now, "boss"), { now: () => now, send: (_id, m) => void sent.push(m) });
+    for (const name of ["Eric", "Maya"]) core.connect(undefined, { name, v: SQUADS_PROTOCOL });
+    core.message("m2", { t: "ready", on: true });
+    core.message("m1", { t: "start" });
+    core.disconnect("m1");
+    expect(core.nextAlarm).toBe(now + PARTY_LEAD.startMaxMs);
+    now += PARTY_LEAD.startMaxMs - 1;
+    core.tick();
+    expect(core.record.starting).toBeDefined();
+    now += 1;
+    core.tick();
+    expect(core.record.starting).toBeUndefined();
+    expect(sent.some((m) => m.t === "error")).toBe(true);
+    expect(core.view("m2").leaderId).toBe("m2");
+    core.message("m2", { t: "start" });
+    delete core.record.starting!.at;
+    expect(core.nextAlarm).toBe(now);
+    core.tick();
+    expect(core.record.starting).toBeUndefined();
+  });
+
+  it("a room out of reach for five minutes, or a battle past PARTY_LEAD.gameMaxMs, counts as over; a shorter time out of reach never does, and a new battle starts the count again", () => {
+    const { core, wait } = party();
+    for (const id of ["m1", "m2", "m3"]) core.disconnect(id);
+    const { at } = core.record.placed!;
+    /** Out of reach, asked every 10 s, for `ms`. */
+    const out = (ms: number) => {
+      for (let t = 0; t <= ms; t += 10_000) {
+        core.gameMissed(at);
+        if (t < ms) wait(10_000);
+      }
+    };
+    for (const ms of [20_000, 130_000, 240_000]) {
+      out(ms);
+      core.gameStillOn(at);
+      expect(core.record.passes, `${ms / 1000} s`).toBeDefined();
+      expect(core.leaderNow()).toBe("m1");
+    }
+    // (Two misses, the leader back so nothing is asked for 6 minutes, then one more: not a room out of reach for five minutes.)
+    out(10_000);
+    wait(6 * 60_000);
+    core.gameMissed(at);
+    expect(core.record.passes).toBeDefined();
+    expect(core.record.gameMisses).toMatchObject({ n: 1 });
+    core.record.starting = { id: 9, at: 0, members: [], bots: 0, leaderSeat: 0, boss: "gingerbread", difficulty: "normal" };
+    core.placedIn("BATT2", 9);
+    expect(core.record.gameMisses).toBeUndefined();
+    const again = party();
+    for (const id of ["m1", "m2", "m3"]) again.core.disconnect(id);
+    const placed = again.core.record.placed!.at;
+    for (let i = 0; i <= 36; i++) again.core.gameMissed(placed), again.wait(10_000);
+    expect(again.core.record.passes).toBeUndefined();
+    const long = party().core;
+    long.record.placed!.at -= PARTY_LEAD.gameMaxMs;
+    long.tick();
+    expect(long.record.passes).toBeUndefined();
+  });
+
+  it("the battle's room nobody is in, their time to arrive over, closes once the last one has been gone PARTY_LEAD.leadHoldMs, or PARTY_LEAD.noShowMs after START when nobody ever came; with someone there, or once it's on, as before (Dec 30)", () => {
+    const B = battle(3);
+    const rec = B.core.record;
+    rec.activeAt = rec.party!.startBy + 5000;
+    expect(lobbyClosing(rec, false)).toEqual({ at: rec.activeAt + PARTY_LEAD.leadHoldMs, reason: "idle" });
+    rec.activeAt = undefined;
+    expect(lobbyClosing(rec, false)).toEqual({ at: rec.createdAt + PARTY_LEAD.noShowMs, reason: "idle" });
+    expect(lobbyClosing(rec, true)!.at).toBe(rec.createdAt + 60 * 60_000);
   });
 
   it("3: the battle's AFK kick leaves every other pending revoke alone", () => {

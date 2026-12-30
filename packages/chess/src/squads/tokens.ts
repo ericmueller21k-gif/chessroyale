@@ -29,7 +29,7 @@ export interface TokenUse {
 
 /**
  * The judge's verdict on a token use, with its numbers in pawns' worth (expected score over `tokens.pawnWorth`, one
- * decimal), for the post-match breakdown:
+ * decimal; two for a rival better by less than one shows, `betterBy`), for the post-match breakdown:
  * - only_move: refunded; every other move lost at least `pawns` (`rival`: the next best, when the judge listed one);
  * - close: kept; `rival` was within `pawns` (`mate`: it mates too);
  * - better: kept; `rival` was better by `pawns` (`atLeast`: the move wasn't among the judge's lines at all);
@@ -48,6 +48,9 @@ export interface TokenVerdict {
 /** An expected-score gap in pawns' worth, one decimal. */
 export const pawnsWorth = (gap: number, s: SquadsSettings = SQUADS) => Math.round((Math.max(0, gap) / s.tokens.pawnWorth) * 10) / 10;
 
+/** What a better rival gained: under 0.05 it keeps two decimals (at least 0.01), as "better by 0.0 pawns" read as a mistake (Dec 30). */
+const betterBy = (gap: number, s: SquadsSettings) => pawnsWorth(gap, s) || (gap > 0 ? Math.max(0.01, Math.round((gap / s.tokens.pawnWorth) * 100) / 100) : 0);
+
 /**
  * The judge's verdict on a token use, from its top moves for the position (best first or not: the best is the line
  * with the highest score). Null top: the judge wasn't available. Moves a block took away aren't counted.
@@ -61,9 +64,9 @@ export function judgeTokenUse(use: Pick<TokenUse, "fen" | "move" | "blocked">, t
   const best = lines[0];
   if (!mine) {
     // Not among the judge's lines: every one of them was better (by at least the gap to its last line).
-    return best ? { refunded: false, why: "better", rival: best.move, pawns: pawnsWorth(best.expected - floor, s), atLeast: true } : { refunded: false, why: "no_judge" };
+    return best ? { refunded: false, why: "better", rival: best.move, pawns: betterBy(best.expected - floor, s), atLeast: true } : { refunded: false, why: "no_judge" };
   }
-  if (best && best.move !== mine.move && best.expected > mine.expected) return { refunded: false, why: "better", rival: best.move, pawns: pawnsWorth(best.expected - mine.expected, s) };
+  if (best && best.move !== mine.move && best.expected > mine.expected) return { refunded: false, why: "better", rival: best.move, pawns: betterBy(best.expected - mine.expected, s) };
   const next = lines.find((t) => t.move !== use.move);
   if (next) {
     const gap = mine.expected - next.expected;

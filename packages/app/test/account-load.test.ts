@@ -997,4 +997,46 @@ describe("the bosses an account has unlocked (unlocks.ts; the Handbook tells of 
     await new Promise((r) => setTimeout(r, 20));
     expect(unlockedNow()).toEqual([]);
   });
+
+  it("this device's parties go with it: their seats, names and lobbies, and the lobby home goes back to, and nothing else it keeps (Dec 30)", async () => {
+    const theirs = ["brc.crowdparty.ABCDE", "brc.crowdparty.ABCDE.last", "brc.crowdparty.current", "brc.crowdparty.screen", "brc.crowdparty.pass", "brc.party.FGHJK", "brc.party.FGHJK.last", "brc.towerparty.current", "brc.current", "brc.squads.current"];
+    const kept: Record<string, string> = Object.fromEntries([...theirs, "brc.matchmaking", "brc.name"].map((k) => [k, "x"]));
+    const own = (v: unknown) => ({ value: v, enumerable: false });
+    vi.stubGlobal("localStorage", Object.defineProperties(kept, { getItem: own((k: string) => kept[k] ?? null), setItem: own((k: string, v: string) => void (kept[k] = v)), removeItem: own((k: string) => void delete kept[k]) }));
+    vi.stubGlobal("fetch", async (path: string) => Response.json(path.startsWith("/api/auth/config") ? CONFIG : PROFILE));
+    await loadAccount();
+    await signOut();
+    expect(Object.keys(kept).filter((k) => theirs.includes(k))).toEqual([]);
+    expect(kept).toMatchObject({ "brc.matchmaking": "x", "brc.name": "x" });
+  });
+});
+
+describe("what you close stays closed (Dec 30)", () => {
+  it("every \"seen\" and \"don't show this again\" outlives a page reloaded or left right after (keepalive), and so does chat's switch", async () => {
+    const notices = {
+      chatMod: { notice: { id: 1, kind: "warn", at: 1, until: null, note: null } },
+      pointsBack: { modes: [{ mode: "1v1", points: 18 }], upTo: 7 },
+      locker: { welcome: { notice: true }, scoresheets: { crate: { notice: true } } },
+    };
+    const sent = new Map<string, boolean>();
+    vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+      if (init?.method && init.method !== "GET" && !path.startsWith("/api/me?")) sent.set(path, !!init.keepalive);
+      return Response.json(path.startsWith("/api/auth/config") ? CONFIG : { ...PROFILE, ...notices });
+    });
+    // (One account for all of them: a test above starts the modules over, so this file's own import may be another.)
+    const a = await import("../src/account.ts");
+    await a.loadAccount();
+    const { chargebackSeen, headsUpOff } = await import("../src/payments.ts");
+    const { seenPrizes } = await import("../src/events.ts");
+    const { squadHeadsUp } = await import("../src/tower.ts");
+    sent.clear();
+    await Promise.all([a.pointsBackSeen(), a.chatNoticeSeen(), a.forgerNoticeSeen(), a.welcomeNoticeSeen(), a.updateChatOn(true), chargebackSeen(), headsUpOff(), seenPrizes().catch(() => undefined)]);
+    squadHeadsUp.no(true);
+    await vi.waitFor(() => expect(sent.size).toBe(9));
+    expect(Object.fromEntries(sent)).toEqual(
+      Object.fromEntries(
+        ["/api/me/points-back", "/api/chat/notice", "/api/locker/forge-crate/seen", "/api/locker/welcome/seen", "/api/me", "/api/buy/notice", "/api/buy/heads-up", "/api/events/prizes/seen", "/api/tower/notice"].map((p) => [p, true]),
+      ),
+    );
+  });
 });

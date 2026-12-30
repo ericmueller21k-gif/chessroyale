@@ -51,7 +51,7 @@ Use these words everywhere, so the same thing always has the same name.
 | clock, time control | reloj, ritmo |
 | Bullet, Blitz, Rapid | Bullet, Blitz, Rapid on buttons ("Rápidas" is too wide there) |
 | premove | premove (what Spanish-speaking online players say) |
-| scoresheet | planilla |
+| the blacksmith; what he sells and what's on an item (never "scoresheet" or "Forge", Dec 30) | el herrero; un grabado (grabar) |
 | square, board, piece | casilla, tablero, pieza |
 | capture | capturar |
 | draw, stalemate, checkmate | tablas, ahogado, jaque mate |
@@ -83,12 +83,11 @@ Use these words everywhere, so the same thing always has the same name.
 | purity, shiny | pureza ("puro 85%" in tight rows), brillante |
 | locker, inventory | armario, inventario |
 | ride, outfit, skin, rider | montura, traje, skin, jinete |
-| starter item (a welcome or tutorial item) | objeto inicial (on the forge's small tiles) |
+| starter item (a welcome or tutorial item) | objeto inicial (on the blacksmith's small tiles) |
 | top-spin item, Transcendent spin | objeto del giro Trascendente, giro Trascendente |
 | trade (to swap items) | intercambiar, intercambio |
 | tradeable, not tradeable (tags) | transferible, intransferible |
 | champion | campeón |
-| scoresheet, etching, forge | planilla, grabado, forja (forjar) |
 | refund, return, chargeback, checkout | reembolso, devolución, contracargo, pago |
 | balance | saldo |
 | mute, block, report, moderator | silenciar, bloquear, reportar, moderador |

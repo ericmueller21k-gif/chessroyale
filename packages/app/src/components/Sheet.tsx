@@ -1,5 +1,6 @@
 import { t } from "../i18n/index.ts";
 import type { ComponentChildren } from "preact";
+import { BackStep } from "../back-steps.ts";
 import { useEscape } from "../hooks.ts";
 
 /**
@@ -10,6 +11,7 @@ export function Sheet({ id, title, onClose, children, class: cls = "" }: { id: s
   useEscape(onClose);
   return (
     <div class="fd-sheet-scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <BackStep onClose={onClose} />
       <div class={`fd-sheet ${cls}`} role="dialog" aria-modal="true" aria-labelledby={id}>
         <div class="fd-sheet-head">
           <h2 id={id}>{title}</h2>

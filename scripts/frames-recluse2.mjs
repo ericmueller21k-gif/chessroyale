@@ -1,5 +1,5 @@
 // The Hidden Boss's phase 2, frame by frame in a real Boss alone battle, as an admin, on a phone (390 px) and a computer
-// (1280 px), with real taps: the phase change (?win=1: you mate him in phase 1; he absorbs the God King, gets up in a
+// (1366 px), with real taps: the phase change (?win=1: you mate him in phase 1; he absorbs the God King, gets up in a
 // rage, leaps onto the board, throws the book down, chants over its light, the split into four with its arcs, the book
 // back in his hands, the Chess960 shuffle), the four boards in play (?phase=2: a few of your moves against him), a win
 // (?win=1: your Qxf7 mates on your board, the bots mate on theirs: "Victory!") and a loss (?win=1, then you resign
@@ -252,7 +252,7 @@ const loss = async (ctx) => {
 
 const runs = [];
 if (which !== "desktop") runs.push(["phone", { ...devices["iPhone 13"] }]);
-if (which !== "phone") runs.push(["desktop", { viewport: { width: 1280, height: 800 } }]);
+if (which !== "phone") runs.push(["desktop", { viewport: { width: 1366, height: 768 } }]);
 // (`only=change`: the phase change alone.)
 const onlyChange = process.argv.includes("only=change");
 for (const [name, context] of runs) {

@@ -1041,3 +1041,10 @@
     --cf-snap: calc(1px / 64);
   }
 }
+/* (In a fitted window's frame: a plain screen's, at any scale. game-frame.css.) */
+@media (min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  :where(.in-fit) .screen.game:is(.crowd-50, .cf-vote, .sq-game, .bf-frame) {
+    --cf-step: 8px;
+    --cf-snap: 0px;
+  }
+}

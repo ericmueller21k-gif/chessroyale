@@ -176,6 +176,13 @@ export const ROUTES: Row[] = [
   { method: "GET", path: "/api/shop", who: "player" },
   { method: "POST", path: "/api/shop/buy", who: "player", body: { item: "@board", price: "@boardPrice" }, fields: { item: field("an item in the shop", none("That item isn't in the shop.")), price: shownPrice } },
   { method: "POST", path: "/api/shop/equip", who: "player", body: { item: "king-holy" }, fields: { item: field("an item you own", none("That item isn't in the shop.")) } },
+  {
+    method: "POST",
+    path: "/api/shop/board",
+    who: "player",
+    body: { place: "both", item: "random" },
+    fields: { place: field("w, b or both", none("That item isn't in the shop.")), item: field("a board you own, random or null (your device's)", refused([7, {}, ["random"], "", "nope", LONG], 400, "That item isn't in the shop.")) },
+  },
   { method: "POST", path: "/api/shop/board-off", who: "player", body: {} },
   { method: "POST", path: "/api/shop/key", who: "player", body: { request: "request-key-1", price: "@keyPrice" }, fields: { request: requestId(), price: shownPrice } },
   { method: "POST", path: "/api/shop/crate", who: "player", body: { offer: "boss", request: "request-crate-1", price: "@cratePrice" }, fields: { offer: field("one of the shop's crate offers", none("That isn't on sale yet.")), request: requestId(), price: shownPrice } },

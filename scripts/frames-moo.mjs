@@ -24,8 +24,8 @@ const server = await createServer({ root: "packages/app", configFile: "packages/
 await server.listen();
 const url = server.resolvedUrls.local[0];
 const browser = await chromium.launch();
-const wide = Number(widthArg) || (device === "desktop" ? 1280 : 390);
-const context = device === "desktop" ? { viewport: { width: wide, height: 800 } } : { ...devices["iPhone 13"], viewport: { width: wide, height: 844 } };
+const wide = Number(widthArg) || (device === "desktop" ? 1366 : 390);
+const context = device === "desktop" ? { viewport: { width: wide, height: 768 } } : { ...devices["iPhone 13"], viewport: { width: wide, height: 844 } };
 const gifWidth = device === "desktop" ? 720 : Math.min(390, wide);
 
 function gif(dir, file, fps = 12) {

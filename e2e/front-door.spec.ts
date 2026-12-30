@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { asAdmin, asSignedIn, bossAloneFromHome, named, openBossRaid, switchesOff, test, openPlayWithFriends, pickMode, leaveQueue } from "./helpers.ts";
+import { asAdmin, asSignedIn, bossAloneFromHome, giveItems, named, openBossRaid, switchesOff, test, openPlayWithFriends, pickMode, leaveQueue } from "./helpers.ts";
 
 const live = (p: import("@playwright/test").Page) => p.evaluate(() => fetch("/api/live").then((r) => r.json()));
 
@@ -328,7 +328,90 @@ test("a window over a page is the first thing Escape and Back close: the page un
   await expect(page).toHaveURL(/\/events/);
 });
 
-test("Back in a lobby, on Auto chess's page or in the Colosseum moves nothing, its address included: a reload comes back to it (Dec 24, the tapper)", async ({ page, isMobile }) => {
+test("Back closes a window, and the page under it stays as you left it (Dec 30): home's, the shop's, the locker's and your profile's; the shop comes back on the tab you left, and no Back does nothing", async ({ page, isMobile }) => {
+  await page.goto("/?nolanding&noevents");
+  await asSignedIn(page, "closes");
+  await giveItems(page, [{ def: "beanie", color: "red" }]);
+  await page.goto("/?nolanding&noevents");
+  const windows = page.getByRole("dialog");
+  const path = () => new URL(page.url()).pathname;
+  const tab = (name: string) => page.getByRole("tab", { name, exact: true });
+  /** `open` shows a window: Back closes it and nothing else. */
+  const closes = async (what: string, open: () => Promise<void>) => {
+    const at = path();
+    await open();
+    await expect(windows, what).toHaveCount(1);
+    await page.goBack();
+    await expect(windows, `${what}, closed by Back`).toHaveCount(0);
+    expect(path(), what).toBe(at);
+  };
+  const play = page.getByRole("button", { name: "PLAY", exact: true });
+  await expect(play).toBeVisible();
+  await closes("the Weekly Cup", () => page.getByRole("main").getByRole("button", { name: /^Events/ }).click());
+  await expect(play).toBeVisible();
+  if (!isMobile) {
+    await closes("Play with friends", () => openPlayWithFriends(page));
+    await expect(play).toBeVisible();
+  }
+
+  // The shop: a price's pop-up; then the locker's preview, the tab kept through Back from another page and a reload.
+  await page.getByRole("button", { name: "Shop & crates", exact: true }).first().click();
+  await closes("a price's pop-up", () => page.locator(".shop-price").first().click());
+  await tab("Crates").click();
+  await closes("the gambling warning", () => page.getByRole("button", { name: "Gambling warning" }).click());
+  await tab("Locker").click();
+  await closes("an item's preview", () => page.getByRole("button", { name: "Preview Beanie" }).click());
+  await expect(tab("Locker")).toHaveAttribute("aria-selected", "true");
+  await page.reload();
+  await expect(tab("Locker")).toHaveAttribute("aria-selected", "true");
+  if (!isMobile) {
+    await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Settings", exact: true }).click();
+    await expect(page).toHaveURL(/\/settings/);
+    await page.goBack();
+    await expect(tab("Locker")).toHaveAttribute("aria-selected", "true");
+  }
+  // (One Back from the shop is home: no window left a step behind.)
+  await page.goBack();
+  await expect(play).toBeVisible();
+
+  await page.locator(".fd-hero").getByRole("button", { name: "View profile", exact: true }).click();
+  await closes("your name and icon", () => page.getByRole("button", { name: "Edit name & icon" }).click());
+  await page.goBack();
+  await expect(play).toBeVisible();
+
+  // A reload with a crate's page open is the Crates tab, and one Back from it is home (it took two).
+  await page.getByRole("button", { name: "Shop & crates", exact: true }).first().click();
+  await tab("Crates").click();
+  await page.locator(".series-crate-row, .crate-row").first().click();
+  await expect(page.locator(".crate-page")).toBeVisible();
+  await page.reload();
+  await expect(tab("Crates")).toHaveAttribute("aria-selected", "true");
+  await page.evaluate(() => history.back());
+  await expect(play).toBeVisible();
+  // Auto chess's first page: the browser's Back is home.
+  await page.getByRole("main").getByRole("button", { name: /^Auto chess/ }).click();
+  const bot = page.getByRole("button", { name: "Play a bot" });
+  await expect(bot).toBeVisible();
+  if (!isMobile) {
+    // (A page opened over it by the side menu: Back is Auto chess.)
+    await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Settings", exact: true }).click();
+    await expect(page).toHaveURL(/\/settings/);
+    expect(page.url()).not.toContain("start");
+    await page.getByRole("button", { name: /^Back/ }).first().click();
+    await expect(bot).toBeVisible();
+    expect(path()).toBe("/autochess");
+  }
+  await page.evaluate(() => history.back());
+  await expect(play).toBeVisible();
+  // A link that opens a window opens it once.
+  await page.goto("/?nolanding&events=open");
+  await windows.getByRole("button", { name: "Close" }).click();
+  await page.reload();
+  await expect(play).toBeVisible();
+  await expect(windows).toHaveCount(0);
+});
+
+test("Back in a lobby, in an Auto chess game or in the Colosseum moves nothing, its address included: a reload comes back to it (Dec 24, the tapper); from Auto chess's first page it's the page before (Dec 30)", async ({ page, isMobile }) => {
   const path = () => page.evaluate(() => location.pathname);
   // (Not `goBack`, which waits for an address the app has already put back.)
   const back = () => page.evaluate(() => new Promise((ok) => (addEventListener("popstate", () => setTimeout(ok, 50), { once: true }), history.back())));
@@ -343,8 +426,15 @@ test("Back in a lobby, on Auto chess's page or in the Colosseum moves nothing, i
     await menu.getByRole("button", { name: "Main menu", exact: true }).click();
     await page.getByRole("main").getByRole("button", { name: /^Auto chess/ }).click();
     await expect(page).toHaveURL(/\/autochess\?.*start/);
+    // (Its first page: Back is home. In a game it stays.)
     await back();
-    await expect(page).toHaveURL(/\/autochess\?.*start/);
+    await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+    await page.getByRole("main").getByRole("button", { name: /^Auto chess/ }).click();
+    await page.getByRole("button", { name: "Play a bot" }).click();
+    await expect(page.locator(".ac-root")).toBeVisible();
+    await back();
+    await expect(page.locator(".ac-root")).toBeVisible();
+    await expect(page).toHaveURL(/\/autochess/);
     await page.goto("/?nolanding");
     await settings.click();
     await expect(page).toHaveURL(/\/settings/);
