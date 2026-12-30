@@ -832,7 +832,9 @@ export class SquadsCore {
     if (this.r.phase === "results") return { is: "over", ...(this.r.endedAt ? { at: this.r.endedAt } : {}) };
     const party = Object.values(this.r.parties).find((p) => p.pass === pass);
     if (!party) return { is: "over" };
-    if (this.r.phase === "waiting") return { is: "on" };
+    // (Still waiting past its fill time: nobody is in it, and with nobody there it never fills, so the party's game isn't coming.)
+    const empty = !this.r.humans.some((h) => h.connected && !h.left);
+    if (this.r.phase === "waiting") return { is: empty && this.r.fillAt !== null && this.io.now() >= this.r.fillAt ? "over" : "on" };
     const out = party.members.every((id) => !this.human(id) || !!this.human(id)!.left || this.r.placed[this.squadOf(id)?.id ?? -1] !== undefined);
     return { is: out ? "over" : "on" };
   }

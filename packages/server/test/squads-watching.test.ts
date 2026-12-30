@@ -145,6 +145,17 @@ describe("squads lobby: who's watching", () => {
     expect(b).toBeTruthy();
   });
 
+  it.each(["canceled", "closed their tabs"])("a party's lobby still waiting past its fill time, everyone gone (%s): over, as with nobody in it it never fills (Dec 30: it held the lead for up to 3 h)", (how) => {
+    const L = squadsLobby({ seed: 3, test: { start: 0 }, fillInMs: 5_000 });
+    const [a, b] = ["Ann", "Bo"].map((n) => L.join(n));
+    L.core.record.parties["p"] = { ...Object.values(L.core.record.parties)[0]!, pass: "PASS", members: [a!, b!] };
+    expect(L.core.partyState("PASS").is).toBe("on");
+    for (const id of [a!, b!]) how === "canceled" ? L.core.message(id, { t: "leave" }) : L.core.disconnect(id);
+    L.advance(6_000);
+    expect(L.core.record.phase).toBe("waiting");
+    expect(L.core.partyState("PASS").is).toBe("over");
+  });
+
   it("an app that never says what it shows is never shown watching, hears nothing of it, and still plays", () => {
     const { L, a, b, c } = relay();
     L.core.message(b, { t: "view", key: "r0m0", board: 0 });
