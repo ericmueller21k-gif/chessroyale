@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 ~02:30Z. Party faults so far:** (1) tower: the lead passes to whoever is back first after each floor (also a reload); fix for EVERY kind of party goes with the tower helper (`claude/party-tower`, own commit first; then tell Squads' helper the sha). (2) Squads: a friend or away member who opens the invite mid-game lands on an error page; fix with Squads' helper (`placed`, `squads-party.ts`). Both change saved party state: one reviewer for both.
+
 - **Dec 30 ~02:30Z. #1902 (three guard fixes) MERGED** as 3102fa420 (2,309 passed, 0 failed, 0 flaky). Main's own run being watched.
 
 - **Dec 30 ~02:45Z. Etchings report `notes/explore-etchings.md`** (pictures: branch `claude/explore-etchings`, `stills/etchings-look/`). Keep and polish; switch stays off. SENT to Eric with one question: build it like the drawings (etching as the one word, the walrus does the work, first-time fix, trade wait shown before paying, dead counters dropped, tapping a pawn in a match shows its etchings)?
