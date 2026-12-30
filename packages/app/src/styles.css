@@ -16292,7 +16292,8 @@ a.fd-row-link {
 /* Its rows stand at the board's edges (`--edge`), the drawn board's width, whatever the gap between the others: the stepper or "Est. rating" over
    it (letters 12 px tall, 2 px over their line's foot), the captured pieces' line under it (its tallest, 20.8 px), then the words. */
 .breakdown.inline > :is(.bm-step, .bm-est, .bm-text) {
-  width: var(--board-px, 100%);
+  /* (Never wider than the column: the old board's width held it open as the window got smaller, and the board with it.) */
+  width: min(100%, var(--board-px, 100%));
 }
 .breakdown.inline > .bm-est {
   margin: calc(4px - var(--bm-gap)) 0 0;
