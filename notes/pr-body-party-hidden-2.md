@@ -14,7 +14,7 @@ From the Hidden Boss's party test. The Battle Tower's party floor and Boss Battl
 
 **Changed checks (old → new):** none. Two new e2e tests, one in `boss-party.spec.ts`, which is a guard file: nothing already in it changed. `tower-party.spec.ts`: the Babur test's setup moved into a function, its checks as they were.
 
-**Tests:** both new tests go through all 8 key sizes and fail on the app as it was. The party of four's also holds your pawn's and the boss's heights to half a pixel, and the God King's words clear of the team and the chat. On the merge with main: every unit test folder (12,795 tests), the typecheck, both new tests and the Hidden Boss's four-player test pass. Before it: all of `boss-party` and `tower-party` on phone and computer, and `hidden-boss-room` on computer.
+**Tests:** both new tests go through all 8 key sizes and fail on the app as it was. The party of four's also holds your pawn's and the boss's heights to half a pixel, and the God King's words clear of the team and the chat. On the merge with main (#1915 in): the whole `packages/app/test` folder (5,356 tests), the typecheck, `boss-party` on phone and computer, and `tower-party`'s new and moved tests pass. On the merge before it: every unit test folder, and the Hidden Boss's four-player test. Before both: all of `tower-party` on phone and computer, and `hidden-boss-room` on computer.
 
 **Not done**
 - The God King's longest line (98 letters) reaches over the chat's bottom on a laptop and a desktop. On main it covers the teammates.
