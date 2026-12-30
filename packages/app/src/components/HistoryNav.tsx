@@ -11,10 +11,14 @@ export function useHistoryView(history: readonly string[], bases?: readonly Base
   const [ply, setPly] = useState<number | null>(null);
   const live = history.length;
   const at = ply ?? live;
-  const go = (p: number) => setPly(p >= live ? null : Math.max(0, p));
+  // (Before any move there is nothing to look back at.)
+  const go = (p: number) => setPly(p >= live || live === 0 ? null : Math.max(0, p));
   useLayoutEffect(() => {
     // Desktop: arrow keys step through the game.
     const onKey = (e: KeyboardEvent) => {
+      // (Words being written keep their arrows, and Alt and Left stays the browser's own.)
+      const on = e.target;
+      if (e.altKey || e.ctrlKey || e.metaKey || (on instanceof HTMLElement && (on.isContentEditable || on.closest("input, textarea, select")))) return;
       if (e.key === "ArrowLeft") go(at - 1);
       else if (e.key === "ArrowRight") go(at + 1);
       else return;

@@ -17,6 +17,8 @@ import { duelExit, yourRankShown } from "../ranked.ts";
 import { clockShown } from "../clock-text.ts";
 import { clockTime } from "../events.ts";
 import { t } from "../i18n/index.ts";
+import { Chevrons } from "../components/HistoryNav.tsx";
+import { useLookBack } from "../duel-back.ts";
 
 /**
  * A 1 v 1 game, shared by its two screens (Dec 30): the normal one (Duel.tsx: pawns, champions, chat, scoresheets) and Focus mode's
@@ -332,8 +334,16 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
   // while it's the other side's move in play: the first plays the moment your turn comes (docs/areas/board.md). Nothing
   // marks them for the server: 1 v 1 has no timing signal, and its clock charges what it measures (a round trip).
   const premove = snap.phase === "play" && !over && !snap.loading ? { key: seatKey(session, "duel", you), side: you } : undefined;
+  const { can, looking, view, words } = useLookBack(session, snap, premove);
+  // (Looking back: a tap on the line returns to the game. A dropped connection still says so there.)
+  const back = looking && (
+    <button type="button" class="dv-back" onClick={view.live}>
+      {link.line ?? words}
+    </button>
+  );
+  const seen = looking ? { fen: view.fen!, lastMove: view.lastMove } : { fen: snap.fen, lastMove: snap.lastMove, interactive: myTurn && !snap.pending, marks: waitMarks, arrows, premove };
   const board = (
-    <Board live fen={snap.fen} orientation={orientation} lastMove={snap.lastMove} interactive={myTurn && !snap.pending} marks={waitMarks} arrows={arrows} onMove={(m) => session.move(m)} premove={premove}>
+    <Board live {...seen} orientation={orientation} onMove={(m) => session.move(m)}>
       {/* A town bot's game: Maia's loading step over the board first (Boss alone's; its Leave goes back to the town). */}
       {snap.loading && (
         <BrainLoadingCard
@@ -352,7 +362,7 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
     // (The vote's line in your strip is short; the zones on the board say the rest. The control through its result and the countdown.)
     const chip = (!over || !snap.end || drawn) && (
       <span data-tut="duel-status" class={`dv-status dv-chip${link.down ? " dv-link" : myTurn ? " mine" : ""}`} role="status">
-        {snap.phase === "vote" && !link.line ? voteLine : (drawn ?? status ?? "")}
+        {back || (snap.phase === "vote" && !link.line ? voteLine : (drawn ?? status ?? ""))}
       </span>
     );
     // One row under the chat: Offer a draw and Resign (greyed until they apply); a draw offer's Accept and Decline take the row. Once it's
@@ -421,9 +431,16 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
         {/* (Once it's over (an aborted game, a bot's or the town's) both stay, the line empty and Offer a draw greyed: the result is over the
             board, Dec 17.) */}
         <p data-tut="duel-status" class={`dv-status${link.down ? " dv-link" : myTurn ? " mine" : ""}`} role="status">
-          {drawn ?? heldLine ?? status ?? " "}
+          {back || (drawn ?? heldLine ?? status ?? " ")}
         </p>
+        {/* (The arrows look back through the game, greyed until they can. Their draw offer's two buttons take the whole row, as they take
+            the row on a computer.) */}
         <div class="dv-draw-slot">
+          {!(!over && snap.drawOffer === them) && (
+            <button type="button" class="nav-btn" aria-label={t("match.previousMove")} disabled={!can || view.ply === 0} onClick={() => view.go(view.ply - 1)}>
+              <Chevrons back />
+            </button>
+          )}
           {!over && snap.drawOffer === them ? (
               <div class="dv-draw" role="alert">
                 <span class="dv-draw-words">{t("duel.offersDraw", { name: theirName })}</span>
@@ -441,6 +458,11 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
                 <Fit k="duel.offerDraw" />
               </button>
             )}
+          {!(!over && snap.drawOffer === them) && (
+            <button type="button" class="nav-btn" aria-label={t("match.nextMove")} disabled={!looking} onClick={() => view.go(view.ply + 1)}>
+              <Chevrons />
+            </button>
+          )}
         </div>
       </div>
       {chat}
