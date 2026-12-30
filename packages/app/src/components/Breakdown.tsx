@@ -278,7 +278,6 @@ const moveWords = (before: string, move: string) => `${moveNo(before)}${before.s
 /** The stepper alone: ◀ "2 of 2 · 1… e5" ▶, one line (a 1 v 1 end page's strip, Nov 25). */
 export function StepNav({ s, class: cls = "" }: { s: ReturnType<typeof useSteps>; class?: string }) {
   if (s.last < 0) return <span class={`dv-steps ${cls}`} />;
-  const most = Math.max(...s.all.map((w) => w.length));
   return (
     <span class={`dv-steps ${cls}`} data-testid="dv-steps">
       <button type="button" class="nav-btn" aria-label={t("results.previousMove")} disabled={s.at === 0} onClick={() => s.step(-1)}>
@@ -289,7 +288,7 @@ export function StepNav({ s, class: cls = "" }: { s: ReturnType<typeof useSteps>
           {stepWords(s.at, s.last)} · {s.words}
         </span>
         {/* (The room of the game's widest move, so the arrows and the name beside them stay put from move to move.) */}
-        {s.all.map((w) => w.length >= most - 1 && <span class="dv-steps-room">{`${stepWords(s.last, s.last)} · ${w}`}</span>)}
+        {s.all.map((w, i) => <span class="dv-steps-room">{`${stepWords(i, s.last)} · ${w}`}</span>)}
       </span>
       <button type="button" class="nav-btn" aria-label={t("results.nextMove")} disabled={s.at === s.last} onClick={() => s.step(1)}>
         <Chevrons />

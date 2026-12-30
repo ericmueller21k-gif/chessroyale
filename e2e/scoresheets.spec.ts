@@ -326,7 +326,6 @@ test("a 1 v 1 (part 3, Dec 17): a capture pops by the player's clock for both pl
   }
 });
 
-// (Dec 24: the window opened inside the quest box's own layer, so the end page's board, its gear and Download PGN drew over it.)
 /** The pieces taken have their room by the clock since Dec 30: the pop uses its empty part, and lies over pieces only with no other room. */
 test("a pop never covers a name, its flag or the clock, at every key size: short names and 16 letters, one piece taken and all 15", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
@@ -362,6 +361,7 @@ test("a pop never covers a name, its flag or the clock, at every key size: short
   );
 });
 
+// (Dec 24: the window opened inside the quest box's own layer, so the end page's board, its gear and Download PGN drew over it.)
 test("the end page's Item scoresheets window is over everything on the page, on a phone and an upright tablet", async ({ page }) => {
   for (const [width, height] of [[390, 844], [768, 1024]] as const) {
     await page.setViewportSize({ width, height });

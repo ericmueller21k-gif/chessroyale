@@ -681,15 +681,19 @@ test("a computer's end page: 16-letter names beside a flag are whole in every co
       await whole("", 7);
       await expect(text).toHaveAttribute("aria-label", "Move 7 of 7 · 4. Qxf7#");
       for (const lang of ["de", "ru", "es", "fr", "pt-BR"]) await whole("&turns=28", 119, lang);
-      await whole("&turns=28", 119);
-      await whole("&finisher&king=corner", 81);
-      const places = () => p.evaluate(() => [...document.querySelectorAll(".dv-you .dv-name, .dv-you .dv-clock, .dv-steps .nav-btn")].map((e) => e.getBoundingClientRect()).flatMap((r) => [Math.round(r.left), Math.round(r.right)]));
-      const before = await places();
-      for (let i = 80; i > 60; i--) {
-        await p.locator(".dv-steps .nav-btn").first().click();
-        await expect(text.locator("span").first()).toContainText(`${i} of 81`);
-        const now = await places();
-        for (const [k, x] of now.entries()) expect(Math.abs(x - before[k]!), `${width} × ${height}, at ${i}: nothing beside the steps moves`).toBeLessThanOrEqual(1);
+      // Back through every step: your clock, the pieces' room, the arrows and the name stay where they are, and the name stays whole.
+      for (const [q, of] of [["&finisher&king=corner", 81], ["&turns=28", 119]] as const) {
+        await whole(q, of);
+        const places = () => p.evaluate(() => [...document.querySelectorAll(".dv-you :is(.dv-name, .cap, .dv-clock, .nav-btn)")].map((e) => e.getBoundingClientRect()).flatMap((r) => [r.left, r.right]));
+        const before = await places();
+        expect(before).toHaveLength(10);
+        for (let n = of - 1; n >= 1; n--) {
+          await p.locator(".dv-steps .nav-btn").first().click();
+          await expect(text.locator("span").first()).toHaveText(new RegExp(`^${n} of ${of} · `));
+          const at = `${width} × ${height}, ${n} of ${of}`;
+          for (const [k, x] of (await places()).entries()) expect(Math.abs(x - before[k]!), `${at}: moved`).toBeLessThan(0.1);
+          expect(await lettersSeen(p, ".dv-you .dv-name"), at).toEqual([16]);
+        }
       }
       await p.context().close();
     }),
