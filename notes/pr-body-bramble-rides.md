@@ -18,9 +18,9 @@
 - `boss-tokens.test.ts`: each crate holds `c.ride` → every one of `c.rides`. `town-rides.test.ts`: ride list + unicycle. `shop-words.test.ts`: added the colors line for one ride and for two.
 - `e2e/profile.spec.ts`: 44 rides → 45. `e2e/shop.spec.ts`: Bramble's first prize is the Honey Wand → his prizes are exactly the Honey Wand and the Circus Unicycle; Babur's colors line, the new words above. Neither is one of that file's checks named in `eric.md`.
 
-**Lane:** full (odds). Please add `full-e2e`; a fresh reviewer is needed. Overlap: `claude/admin-sweep` and `claude/fit-screens` also change `Crates.tsx` and `settings.ts`.
+**Lane:** full (odds). Please add `full-e2e`; a fresh reviewer is needed. Main with #1903 is merged in; `claude/fit-screens` also changes `Crates.tsx`, `Town.tsx` and `settings.ts`.
 
-**Tests run here:** typecheck; 1,951 unit tests in 70 files (every one that reads crates or rides); e2e, 9 passed: Bramble's Honey Tree (phone, computer), the admin's ride list, boss tokens, the Mythic Crate, two other shops. The whole suite wasn't run. Looked at in all 8 key sizes and from all four sides in the town: stills on `stills/bramble-rides`, `stills/game/`. The sounds were measured (no click at the loop, under the loudest OK'd); only Eric can judge them by ear.
+**Tests run here:** typecheck; 1,951 unit tests in 70 files (every one that reads crates or rides); e2e, 9 passed: Bramble's Honey Tree (phone, computer), the admin's ride list, boss tokens, the Mythic Crate, two other shops. After #1903 was merged in, only the typecheck and 225 unit tests ran again. The whole suite wasn't run. Looked at in all 8 key sizes and from all four sides in the town: stills on `stills/bramble-rides`, `stills/game/`. The sounds were measured (no click at the loop, under the loudest OK'd); only Eric can judge them by ear.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 https://claude.ai/code/session_01JuCWRsMrJqzJTjYWeCS68x
