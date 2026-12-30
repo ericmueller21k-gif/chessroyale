@@ -978,7 +978,7 @@ export class Lobby extends DurableObject<Env> {
       // (the outside review of Dec 3: a signed-out socket's hellos in a loop kept the container up). (Not for a resident: a lobby of
       // residents alone never asks it, lobby.ts residentsOnly; a real person's hello wakes it.)
       if (!attached?.resident) this.ctx.waitUntil(warmEngine(this.env).then((up) => void (this.engineUp = up)));
-      this.attach(ws, { playerId: result.playerId, userId: attached?.userId, ...(attached?.admin ? { admin: true } : {}), ...(attached?.typer ? { typer: true } : {}), ...(attached?.resident ? { resident: true } : {}) });
+      this.attach(ws, { playerId: result.playerId, userId: attached?.userId, ...(attached?.admin ? { admin: true } : {}), ...(attached?.staff ? { staff: true } : {}), ...(attached?.typer ? { typer: true } : {}), ...(attached?.resident ? { resident: true } : {}) });
       core.keepModeSeat(result.playerId, modeSeat);
       // (Is the account's chat on: read from a `typer` socket only. Another socket's hello leaves it as it was: the review of
       // #1228, S1.)

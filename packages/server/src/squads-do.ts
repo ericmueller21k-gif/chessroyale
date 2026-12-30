@@ -497,8 +497,7 @@ export class SquadsLobby extends DurableObject<Env> {
     if (!this.record || (await this.closeIfDue())) return new Response("No such lobby", { status: 404 });
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
-    const seats = new Map(this.record.humans.map((h) => [this.record!.accounts[h.id], h]));
-    const who = await whoIsAsking(request, this.env, (p) => this.ctx.waitUntil(p), (id) => seats.has(id), (id) => seats.get(id));
+    const who = await whoIsAsking(request, this.env, (p) => this.ctx.waitUntil(p), (id) => Object.values(this.record?.accounts ?? {}).includes(id), (id) => this.record?.humans.find((h) => this.record!.accounts[h.id] === id));
     if (who instanceof Response) return who;
     const badge = who.guest || who.banned ? undefined : await badgeOf(this.env, who.userId).catch(() => undefined);
     this.ctx.acceptWebSocket(server);
