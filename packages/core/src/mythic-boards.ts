@@ -2,9 +2,9 @@
  * MOCK-UP (Dec 30): the five Mythic boards Eric picks from. Not on sale and not owned by anyone: the board keeper's list shows them as
  * the mock, and the scene `mythic-board` puts one on a 1 v 1's board. The server knows none of them.
  *
- * Each has a frame like Santa's Board's (boards.ts BoardEdge: one picture, cut 20 from each side), and at most three moving layers over it
- * that change only opacity or transform: `a` and `b`, two pictures with the frame's cut, faded in and out on their own cycles, and `glint`,
- * one small round light carried round the frame.
+ * Each has a frame like Santa's Board's (boards.ts BoardEdge: one picture, cut 20 from each side), and moving layers over it that change
+ * only opacity or transform: two pictures with the frame's cut, faded in and out on their own cycles, and the moving border's own
+ * (packages/app/src/board/MythicBorder.tsx, whose pictures are MYTHIC_ART).
  */
 import type { BoardEdge, BoardSkin } from "./boards.ts";
 
@@ -68,55 +68,74 @@ const shard = (x: number, w: number, h: number, lean: number) => {
 const spark = (x: number, y: number, r: number, fill: string) =>
   `<path fill='${fill}' d='M${n(x)} ${n(y - r)}L${n(x + r * 0.22)} ${n(y - r * 0.22)}L${n(x + r)} ${n(y)}L${n(x + r * 0.22)} ${n(y + r * 0.22)}L${n(x)} ${n(y + r)}L${n(x - r * 0.22)} ${n(y + r * 0.22)}L${n(x - r)} ${n(y)}L${n(x - r * 0.22)} ${n(y - r * 0.22)}Z'/>`;
 
-function fireAndIce() {
+/** One side's strip, `L` long and 20 deep, as a picture that repeats along the side (drawn as `frame` draws a side: x along, up and out of the board). */
+const strip = (L: number, body: string, defs = "") => svg(L, B, `<g transform='translate(0 ${B})'>${body}</g>`, defs);
+const svg = (w: number, h: number, body: string, defs = "") =>
+  `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}' preserveAspectRatio='none'><defs>${defs}</defs>${body}</svg>`)}")`;
+
+const fireStrip = (() => {
   const L = 360;
-  // (Fire on the top and the left, where it rises, and on his sword hand's side; ice on the right and the bottom, where it hangs.)
-  const hot = (s: Side) => s === "t" || s === "l";
-  const base = frame(
-    L,
-    "",
-    (s) => {
-      const r = seeded(hot(s) ? 11 : 23);
-      let out = "";
-      if (hot(s)) {
-        out += `<rect y='-7' width='${L}' height='7' fill='${FIRE.dark}'/>`;
-        for (let x = 6; x < L; x += 12) out += flame(x, 16, 14 + r() * 6, r() * 5 - 2.5, FIRE.red);
-        for (let x = 10; x < L - 3; x += 15) out += flame(x, 12, 10 + r() * 5, r() * 4 - 2, FIRE.orange);
-        for (let x = 8; x < L - 3; x += 18) out += flame(x, 8, 6 + r() * 4, r() * 2 - 1, FIRE.gold);
-      } else {
-        out += `<rect y='-7' width='${L}' height='7' fill='${ICE.deep}'/>`;
-        for (let x = 9; x < L; x += 18) out += shard(x - 7, 11, 8 + r() * 4, r() * 3 - 1.5) + shard(x + r() * 3 - 1.5, 15, 13 + r() * 7, r() * 4 - 2);
-        out += `<rect y='-2.4' width='${L}' height='2.4' fill='${ICE.cyan}'/>`;
-      }
-      return out;
-    },
-    (c) => {
-      const fire = `<path fill='${FIRE.dark}' d='M20 20V11H11V20Z'/><g transform='translate(20 20) rotate(-45)'>${flame(-4, 12, 17, -2, FIRE.red)}${flame(4, 12, 19, 2, FIRE.red)}${flame(0, 9, 14, 0, FIRE.orange)}${flame(0, 5, 8, 0, FIRE.gold)}</g>`;
-      const ice = `<path fill='${ICE.deep}' d='M20 20V11H11V20Z'/><g transform='translate(20 20) rotate(-45)'>${shard(-6, 9, 13, -4)}${shard(6, 9, 13, 4)}${shard(0, 10, 21, 0)}</g>`;
-      // (Where they meet: his crown's jewel, half ruby and half sapphire, in its gold.)
-      const meet = `<circle cx='11.5' cy='11.5' r='8.2' fill='#7a5418'/><circle cx='11.5' cy='11.5' r='7' fill='#f2c14e'/><path fill='${c === "tr" ? "#d8203a" : "#2f9bff"}' d='M11.5 6L6 11.5L11.5 17Z' transform='rotate(45 11.5 11.5)'/><path fill='${c === "tr" ? "#2f9bff" : "#d8203a"}' d='M11.5 6L17 11.5L11.5 17Z' transform='rotate(45 11.5 11.5)'/>`;
-      return c === "tl" ? fire : c === "br" ? ice : meet;
-    },
-  );
-  const over = (seed: number, step: number, from: number) =>
-    frame(
-      L,
-      "",
-      (s) => {
-        const r = seeded(seed + (s === "t" || s === "r" ? 1 : 2));
-        let out = "";
-        if (hot(s))
-          for (let x = from; x < L - 6; x += step) {
-            const [h, lean] = [15 + r() * 4, r() * 6 - 3];
-            out += flame(x, 12, h, lean, FIRE.orange) + flame(x, 8, h * 0.72, lean * 0.6, FIRE.gold) + flame(x, 4, h * 0.42, 0, FIRE.white);
-          }
-        else for (let x = from; x < L - 6; x += step * 1.7) out += spark(x + r() * 8, -8 - r() * 4, 7, ICE.white);
-        return out;
-      },
-      () => "",
-    );
-  return { image: base, a: over(5, 27, 12), b: over(9, 33, 24) };
-}
+  const r = seeded(11);
+  let out = `<rect y='-7' width='${L}' height='7' fill='${FIRE.dark}'/>`;
+  for (let x = 6; x < L; x += 12) out += flame(x, 16, 14 + r() * 6, r() * 5 - 2.5, FIRE.red);
+  for (let x = 10; x < L - 3; x += 15) out += flame(x, 12, 10 + r() * 5, r() * 4 - 2, FIRE.orange);
+  for (let x = 8; x < L - 3; x += 18) out += flame(x, 8, 6 + r() * 4, r() * 2 - 1, FIRE.gold);
+  return strip(L, out);
+})();
+const flickerStrip = (() => {
+  const L = 360;
+  const r = seeded(6);
+  let out = "";
+  for (let x = 12; x < L - 6; x += 24) {
+    const [h, lean] = [15 + r() * 4, r() * 6 - 3];
+    out += flame(x, 12, h, lean, FIRE.orange) + flame(x, 8, h * 0.72, lean * 0.6, FIRE.gold) + flame(x, 4, h * 0.42, 0, FIRE.white);
+  }
+  return strip(L, out);
+})();
+const iceStrip = (() => {
+  const L = 360;
+  const r = seeded(23);
+  let out = `<rect y='-7' width='${L}' height='7' fill='${ICE.deep}'/>`;
+  for (let x = 9; x < L; x += 18) out += shard(x - 7, 11, 8 + r() * 4, r() * 3 - 1.5) + shard(x + r() * 3 - 1.5, 15, 13 + r() * 7, r() * 4 - 2);
+  return strip(L, out + `<rect y='-2.4' width='${L}' height='2.4' fill='${ICE.cyan}'/>`);
+})();
+/** His crown's jewel, half ruby and half sapphire, in its gold: every corner. */
+const jewel = (flip: boolean) =>
+  `<circle cx='10.8' cy='10.8' r='9' fill='#7a5418'/><circle cx='10.8' cy='10.8' r='7.8' fill='#f2c14e'/><g transform='rotate(45 10.8 10.8)'><path fill='${flip ? "#2f9bff" : "#d8203a"}' d='M10.8 4.6L4.6 10.8L10.8 17Z'/><path fill='${flip ? "#d8203a" : "#2f9bff"}' d='M10.8 4.6L17 10.8L10.8 17Z'/></g><path d='M7.6 7.4L10 6.2' stroke='#fff' stroke-width='1.2' opacity='.8'/>`;
+/** Way 1's fronts, 60 x 28, the squares' edge along the bottom, moving to the right: fire licking forward over the ice; ice growing back over the fire. */
+const fireFront = svg(60, 28, `<g transform='translate(30 28)'><circle cx='6' cy='-9' r='17' fill='url(#h)'/>${flame(-16, 14, 19, 5, FIRE.red)}${flame(-6, 15, 23, 9, FIRE.red)}${flame(3, 15, 21, 13, FIRE.orange)}${flame(-10, 10, 14, 5, FIRE.orange)}${flame(4, 10, 14, 10, FIRE.gold)}${flame(-3, 7, 10, 5, FIRE.gold)}${flame(6, 6, 9, 6, FIRE.white)}</g>`, `<radialGradient id='h'><stop offset='0' stop-color='#ffc45a' stop-opacity='.8'/><stop offset='1' stop-color='#ff7a2a' stop-opacity='0'/></radialGradient>`);
+const iceFront = svg(60, 28, `<g transform='translate(30 28)'><circle cx='4' cy='-9' r='17' fill='url(#h)'/>${shard(-15, 12, 17, 2)}${shard(9, 11, 13, 8)}${shard(-6, 13, 23, 5)}${shard(3, 13, 19, 9)}${spark(3, -17, 7, ICE.white)}${spark(-12, -10, 4.5, ICE.white)}</g>`, `<radialGradient id='h'><stop offset='0' stop-color='#cdf5ff' stop-opacity='.85'/><stop offset='1' stop-color='#7fd6ff' stop-opacity='0'/></radialGradient>`);
+const puff = svg(20, 20, `<circle cx='10' cy='10' r='10' fill='url(#p)'/>`, `<radialGradient id='p'><stop offset='0' stop-color='#eef4fa' stop-opacity='.6'/><stop offset='.5' stop-color='#d3dee9' stop-opacity='.28'/><stop offset='1' stop-color='#c3d0de' stop-opacity='0'/></radialGradient>`);
+
+/** Way 2: ice all the way round, cracked, and the same cracks with the fire that runs inside it. */
+const cracks = (() => {
+  const r = seeded(31);
+  let d = "M0 -7";
+  for (let x = 0; x < 360; x += 12) d += `L${n(x + 6)} ${n(-4 - r() * 6)}L${x + 12} ${x + 12 === 360 ? -7 : n(-5 - r() * 5)}`;
+  for (let x = 14; x < 350; x += 22) d += `M${x} ${n(-6 - r() * 2)}L${n(x + r() * 8 - 4)} ${n(-13 - r() * 2)}L${n(x + r() * 12 - 6)} -18M${x + 9} -6L${n(x + 9 + r() * 6 - 3)} -1`;
+  return d;
+})();
+const slab = (() => {
+  const L = 360;
+  const r = seeded(47);
+  let out = `<rect y='-13' width='${L}' height='13' fill='url(#i)'/>`;
+  for (let x = 9; x < L; x += 18) out += `<path fill='#9fdcf7' d='M${x - 9} -12L${n(x - 5)} ${n(-15 - r() * 3)}L${n(x - 1 + r() * 3)} ${n(-17 - r() * 3)}L${n(x + 5)} ${n(-14 - r() * 3)}L${x + 9} -12Z'/><path fill='#e9fbff' opacity='.7' d='M${x - 7} -12L${n(x - 3)} -5L${n(x - 1)} -5L${x - 4} -12Z'/>`;
+  return strip(L, out + `<path d='${cracks}' fill='none' stroke='#1d4f7c' stroke-width='1.3'/><rect y='-1.6' width='${L}' height='1.6' fill='#e9fbff'/>`, `<linearGradient id='i' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#7cc9ee'/><stop offset='1' stop-color='#2f79b2'/></linearGradient>`);
+})();
+const veins = (() => {
+  const L = 360;
+  const r = seeded(53);
+  let out = `<path d='${cracks}' fill='none' stroke='#e2491a' stroke-width='6' opacity='.8'/><path d='${cracks}' fill='none' stroke='${FIRE.orange}' stroke-width='4'/><path d='${cracks}' fill='none' stroke='${FIRE.gold}' stroke-width='2.6'/><path d='${cracks}' fill='none' stroke='${FIRE.white}' stroke-width='1'/>`;
+  for (let x = 14; x < L - 8; x += 44) {
+    const y = -10;
+    const h = 8 + r() * 2;
+    out += `<g transform='translate(0 ${y})'>${flame(x, 10, h, 2, FIRE.orange)}${flame(x, 6, h * 0.65, 1, FIRE.gold)}</g>`;
+  }
+  return strip(L, out);
+})();
+
+/** Fire & Ice's frame at rest: the corners' jewels (way 1: its fire and ice are the moving strips), and way 2's cracked ice. */
+const jewels = () => frame(360, "", () => "", (c) => jewel(c === "tl" || c === "br"));
 
 // ---------------- Starlight ----------------
 
@@ -212,8 +231,11 @@ function colosseum() {
       for (let i = 0; i < L / STEP; i++) if (pick(i, s)) out += arch(STEP / 2 + i * STEP, "url(#t)");
       return out;
     }, () => "");
+  let lit = `<rect y='-20' width='${L}' height='20' fill='#ffb23c' opacity='.28'/>`;
+  for (let x = STEP / 2; x < L; x += STEP) lit += arch(x, "#ffe9a8", 1.4) + arch(x, "url(#t)");
+  const all = strip(L, lit, `<radialGradient id='t' cy='.8'><stop offset='0' stop-color='#fffbe0'/><stop offset='.5' stop-color='#ffd25e'/><stop offset='1' stop-color='#f58a22'/></radialGradient>`);
   const k = (i: number, s: Side) => (i * 5 + SIDES.indexOf(s) * 4) % 9;
-  return { image: base, a: torches((i, s) => k(i, s) < 3), b: torches((i, s) => k(i, s) === 4 || k(i, s) === 6 || k(i, s) === 7) };
+  return { image: base, a: torches((i, s) => k(i, s) < 3), b: torches((i, s) => k(i, s) === 4 || k(i, s) === 6 || k(i, s) === 7), all };
 }
 
 // ---------------- Crown Jewels ----------------
@@ -244,20 +266,53 @@ function crownJewels() {
     },
     (c) => `<rect x='1' y='1' width='19' height='19' rx='4' fill='#d79f34'/><rect x='1' y='1' width='19' height='19' rx='4' fill='none' stroke='#ffe58a' stroke-width='1.4'/>${gem(10.5, 10.5, GEMS[c === "tl" || c === "br" ? 0 : 1]!, 6)}`,
   );
+  // (The gleam's: the gold bright and every stone alight, side by side with the frame's own.)
+  const bright = SIDES.map((_, k) => {
+    let out = `<rect y='-19' width='${L}' height='19' fill='#ffdf70' opacity='.6'/>`;
+    for (const [i, x] of spots.entries()) {
+      const g = GEMS[(i + k) % 3]!;
+      out += `<circle cx='${x}' cy='-10' r='9.6' fill='${g[1]}' opacity='.9'/>` + gem(x, -10, [g[0], "#ffffff", g[1]] as unknown as (typeof GEMS)[number], 7.2) + spark(x - 1.5, -12, 7, "#ffffff") + `<circle cx='${x + 20}' cy='-10' r='4.2' fill='#ffffff'/>`;
+    }
+    return strip(L, out);
+  });
   const shine = (from: number) =>
     frame(L, "", (s) => spots.filter((_, i) => (i + SIDES.indexOf(s)) % 5 === from).map((x) => spark(x - 1.5, -12, 8.5, "#ffffff")).join(""), (c) => ((c === "tr" && from === 1) || (c === "bl" && from === 3) ? spark(9, 8, 9, "#ffffff") : ""));
-  return { image: base, a: shine(1), b: shine(3) };
+  return { image: base, a: shine(1), b: shine(3), bright };
 }
 
 // ---------------- The five ----------------
 
-const edge = (f: { image: string; a: string; b: string }, a: string, b: string, glint?: string): BoardEdge => ({ image: f.image, slice: B, scale: 1.4, twinkle: [f.a, f.b], cycles: [a, b], glint });
+const COLOSSEUM = colosseum();
+const JEWELS = crownJewels();
+const petals = (count: number, len: number, wide: number, fill: string) => Array.from({ length: count }, (_, i) => `<path fill='${fill}' transform='rotate(${n((360 / count) * i)})' d='M0 0C${-wide} ${n(-len * 0.4)} ${n(-wide * 0.8)} ${n(-len * 0.85)} 0 ${-len}C${n(wide * 0.8)} ${n(-len * 0.85)} ${wide} ${n(-len * 0.4)} 0 0Z'/>`).join("");
+const glow = (id: string, a: string, b: string) => `<radialGradient id='${id}'><stop offset='0' stop-color='${a}'/><stop offset='.35' stop-color='${b}' stop-opacity='.8'/><stop offset='1' stop-color='${b}' stop-opacity='0'/></radialGradient>`;
+
+/** MOCK-UP: the moving parts' pictures (the app's board/MythicBorder.tsx lays them round the board). */
+export const MYTHIC_ART = {
+  fire: fireStrip, flicker: flickerStrip, ice: iceStrip, fireFront, iceFront, puff, slab, veins,
+  frost: svg(40, 28, `<g transform='translate(20 28)'><circle cy='-10' r='14' fill='url(#g)'/>${spark(-8, -10, 6, "#ffffff")}${spark(4, -15, 8, "#ffffff")}${spark(10, -6, 5, "#ffffff")}</g>`, glow("g", "#ffffff", "#bfeeff")),
+  star: svg(160, 20, `<path d='M0 10L148 7.6V12.4Z' fill='url(#t)'/><circle cx='148' cy='10' r='10' fill='url(#g)'/>${spark(148, 10, 9.5, "#ffffff")}`, `<linearGradient id='t'><stop offset='0' stop-color='#9fc0ff' stop-opacity='0'/><stop offset='.7' stop-color='#cfe0ff' stop-opacity='.6'/><stop offset='1' stop-color='#ffffff'/></linearGradient>${glow("g", "#ffffff", "#bcd6ff")}`),
+  fly: svg(40, 40, `<circle cx='20' cy='20' r='20' fill='url(#f)'/><circle cx='20' cy='20' r='3.4' fill='#ffffe6'/>`, glow("f", "#fbffb0", "#e2ff50")),
+  bud: svg(40, 40, `<path d='M20 38C14 32 12 24 20 10C28 24 26 32 20 38Z' fill='#c5a3f2'/><path d='M20 38C15 33 14 27 17 20L20 38L23 20C26 27 25 33 20 38Z' fill='#4c8f45'/>`),
+  bloom: svg(40, 40, `<circle cx='20' cy='20' r='20' fill='url(#w)' opacity='.45'/><g transform='translate(20 20)'>${petals(8, 19, 7, "#a97fe8")}<g transform='rotate(22)'>${petals(8, 14, 5, "#dcc7ff")}</g><circle r='4.6' fill='#ffd45e'/><circle r='2.2' fill='#fff7c8'/></g>`, glow("w", "#fff7c8", "#f3ff9a")),
+  torches: COLOSSEUM.all,
+  torch: svg(40, 28, `<g transform='translate(20 28)'><circle cy='-11' r='17' fill='url(#g)'/>${flame(0, 13, 23, -5, "#ff8a2a")}${flame(0.5, 8, 16, -3, "#ffd25e")}${flame(1, 4, 9, -1, "#fffbe0")}</g>`, glow("g", "#fff2b0", "#ffb23c")),
+  bright: JEWELS.bright,
+} as const;
+
+const edge = (f: { image: string; a: string; b: string }, a: string, b: string): BoardEdge => ({ image: f.image, slice: B, scale: 1.4, twinkle: [f.a, f.b], cycles: [a, b] });
 
 export const MYTHIC_BOARDS: readonly MythicBoard[] = [
   {
-    id: "fire-and-ice", name: "Fire and Ice", rank: null, blurb: "Beat the Stranger on floor 30 of the Battle Tower",
+    id: "fire-and-ice", name: "Fire & Ice", rank: null, blurb: "Beat the Stranger on floor 30 of the Battle Tower",
     light: "#dcebf4", dark: "#7b7fb8", last: "rgba(255, 138, 50, 0.5)", ink: "21, 19, 48",
-    edge: edge(fireAndIce(), "mb-flicker-a 2.9s ease-in-out infinite", "mb-flicker-b 3.7s ease-in-out -1.3s infinite"),
+    edge: { image: jewels(), slice: B, scale: 1.4 },
+  },
+  // (MOCK-UP: Fire & Ice's second way, beside the first; only one of them would be built.)
+  {
+    id: "fire-in-ice", name: "Fire & Ice, way 2", rank: null, blurb: "Beat the Stranger on floor 30 of the Battle Tower",
+    light: "#dcebf4", dark: "#7b7fb8", last: "rgba(255, 138, 50, 0.5)", ink: "21, 19, 48",
+    edge: { image: jewels(), slice: B, scale: 1.4 },
   },
   {
     id: "starlight", name: "Starlight", rank: null, blurb: "A night sky whose stars twinkle",
@@ -272,11 +327,11 @@ export const MYTHIC_BOARDS: readonly MythicBoard[] = [
   {
     id: "colosseum", name: "Colosseum", rank: null, blurb: "Stone arches lit by torches",
     light: "#f3e4c8", dark: "#b07f6c", last: "rgba(64, 134, 214, 0.5)", ink: "52, 20, 28",
-    edge: edge(colosseum(), "mb-torch-a 4.3s ease-in-out infinite", "mb-torch-b 5.9s ease-in-out -2.1s infinite"),
+    edge: edge(COLOSSEUM, "mb-torch-a 4.3s ease-in-out infinite", "mb-torch-b 5.9s ease-in-out -2.1s infinite"),
   },
   {
     id: "crown-jewels", name: "Crown Jewels", rank: null, blurb: "Gold set with rubies, sapphires and emeralds",
     light: "#f2ead6", dark: "#82868f", last: "rgba(240, 184, 40, 0.5)", ink: "30, 26, 40",
-    edge: edge(crownJewels(), "mb-star-a 8.3s ease-in-out -1.4s infinite", "mb-star-b 6.7s ease-in-out -4.1s infinite", "#fffbe0"),
+    edge: edge(JEWELS, "mb-star-a 8.3s ease-in-out -1.4s infinite", "mb-star-b 6.7s ease-in-out -4.1s infinite"),
   },
 ];

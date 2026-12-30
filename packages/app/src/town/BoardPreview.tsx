@@ -34,7 +34,7 @@ export function BoardPreview({ board }: { board: BoardSkin }) {
   return (
     <div class="bk-board-wrap">
       <div class="bk-board" data-board-colors={board.id} data-ply={i}>
-        <OwnBoard fen={fen} orientation="white" lastMove={uci} small silent animate />
+        <OwnBoard skin={board.id} fen={fen} orientation="white" lastMove={uci} small silent animate />
       </div>
       <p class="bk-moves" aria-hidden="true">
         {LINE.slice(1).map(([, , san], k) => (

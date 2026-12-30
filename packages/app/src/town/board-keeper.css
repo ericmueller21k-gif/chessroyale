@@ -265,6 +265,7 @@
   right: 14px;
   width: 504px;
   height: 504px;
+  --board-width: 504px;
   --edge-w: 14px;
   --edge-side: 14px;
 }

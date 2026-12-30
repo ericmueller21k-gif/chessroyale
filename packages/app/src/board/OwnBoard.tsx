@@ -26,7 +26,8 @@ import { applyMove, isChess960Fen, pieceAt, sideToMove, touchesDark } from "@che
 import { BoardTurn, coordLabel, type QuarterTurn } from "../board-view.ts";
 import { BRUSHES, FILES, NO_MARKS, SLIDE_MS, arrowColor, boardInputs, boardSize, cellOf, destsFor, drawArrows, follow, gestureMoves, highlightColor, inCheckDrawn, marksEmpty, pieceClass, pickedUp, pieceCloseTo, positionKey, premoveDests, premovePieces, premoveQueueTurn, promoAt, promoNow, premoveSquares, pressDown, promoPremoveAt, pressMove, pressUp, readPieces, refusedMove, slidePiece, squareAtPoint, stillRunning, toggleArrow, toggleSquare, userArrowShape, USER_ARROW, type BoardPiece, type Box, type PieceCode, type Premove, type Press, type PressBoard } from "./logic.ts";
 import type { BoardProps } from "./types.ts";
-import { boardMarksOn, premovesOn } from "../prefs.ts";
+import { MythicBorder } from "./MythicBorder.tsx";
+import { boardColorsShown, boardMarksOn, premovesOn } from "../prefs.ts";
 import { t, type Key } from "../i18n/index.ts";
 import { addPremove, dropYours, onYours, setMarks, setQueue, yours } from "./yours.ts";
 
@@ -144,7 +145,7 @@ export function OwnBoard(props: BoardProps) {
   const acts = useMemo<BoardActs>(() => ({ move: (uci, how) => onMoveRef.current?.(uci, how), darkTry: (uci) => onDarkRef.current?.(uci), refused: onRefusedRef, stopped: stoppedRef, promote: (p) => ((promoDown.current = false), setOpened({ ...p, at: p.premove ? `premove:${p.premove.key}` : atRef.current })), selectDark: setDarkSel, local }), []);
   // (The same element while nothing it shows has changed: Preact leaves it, and everything in it, alone.)
   const layer = useMemo(
-    () => <BoardLayer fen={fen} orientation={orientation} lastMove={lastMove} interactive={interactive} moves={moves} arrows={arrows} small={small} animate={animate} marks={marks} dark={dark} darkOn={darkOn} darkSel={darkSel} turn={turn} elephants={elephants} gold={gold} decor={decor} premove={premove} acts={acts} />,
+    () => <BoardLayer skin={props.skin} fen={fen} orientation={orientation} lastMove={lastMove} interactive={interactive} moves={moves} arrows={arrows} small={small} animate={animate} marks={marks} dark={dark} darkOn={darkOn} darkSel={darkSel} turn={turn} elephants={elephants} gold={gold} decor={decor} premove={premove} acts={acts} />,
     [...boardInputs(props), darkOn, darkSel, cleared.current],
   );
   const promoWhite = promotion?.premove ? promotion.premove.side === "w" : sideToMove(fen) === "w";
@@ -199,7 +200,7 @@ type LayerProps = Omit<BoardProps, "children" | "silent" | "onMove" | "onDarkTry
  * The board's drawing: the squares and their highlights, the pieces (sliding, fading, following a drag), the arrows and
  * the coordinates, and the taps and drags on them. Drawn again only when what it shows changes (see OwnBoard).
  */
-function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, small, animate = true, marks, dark, darkOn, darkSel, turn = 0, elephants, gold, decor, premove, acts }: LayerProps) {
+function BoardLayer({ skin, fen, orientation, lastMove, interactive, moves, arrows, small, animate = true, marks, dark, darkOn, darkSel, turn = 0, elephants, gold, decor, premove, acts }: LayerProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
@@ -796,6 +797,8 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
         )}
         {ghost && <piece class={`ghost ${look(ghost)}`} style={{ transform: place(ghost.square, orientation, turn) }} />}
       </div>
+      {/* (MOCK-UP: a Mythic board's moving border.) */}
+      <MythicBorder skin={skin ?? boardColorsShown()} />
     </div>
   );
 }

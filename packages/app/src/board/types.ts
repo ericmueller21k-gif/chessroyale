@@ -21,6 +21,8 @@ export interface PieceDecor {
 
 /** The board's props (components/Board.tsx, board/OwnBoard.tsx). */
 export interface BoardProps {
+  /** MOCK-UP: the board colors this board wears, where they aren't the page's (a preview). */
+  skin?: string;
   fen: string;
   /**
    * Draw `fen` as the game holds it, whatever the battle hides (Smudgy's hidden rook is otherwise drawn as one of his

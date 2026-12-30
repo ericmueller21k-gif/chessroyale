@@ -585,7 +585,6 @@ p {
   --sq-edge-repeat: stretch;
   --sq-edge-scale: 1;
   --sq-twinkle: none;
-  --sq-glint: none;
   /* The 32 light squares (a8 first), as a mask for the board's light layer. */
   --sq-light-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v1h-1zM2 0h1v1h-1zM4 0h1v1h-1zM6 0h1v1h-1zM1 1h1v1h-1zM3 1h1v1h-1zM5 1h1v1h-1zM7 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM1 3h1v1h-1zM3 3h1v1h-1zM5 3h1v1h-1zM7 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM1 5h1v1h-1zM3 5h1v1h-1zM5 5h1v1h-1zM7 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM4 6h1v1h-1zM6 6h1v1h-1zM1 7h1v1h-1zM3 7h1v1h-1zM5 7h1v1h-1zM7 7h1v1h-1z'/%3E%3C/svg%3E");
 }
@@ -604,7 +603,6 @@ p {
   --sq-edge-repeat: stretch;
   --sq-edge-scale: 1;
   --sq-twinkle: none;
-  --sq-glint: none;
 }
 [data-board-colors="gold"] {
   --sq-light: #f0d9b5;
@@ -621,7 +619,6 @@ p {
   --sq-edge-repeat: stretch;
   --sq-edge-scale: 1;
   --sq-twinkle: none;
-  --sq-glint: none;
 }
 .hb-board {
   position: absolute;
@@ -841,34 +838,7 @@ p {
   52% { opacity: 0.7; }
   76% { opacity: 0; }
 }
-/* The glint (Crown Jewels): one small round light carried round the frame every 9 s, under the squares as the frame is, so only the part
-   over the gold shows. Transform and opacity only. */
-.hb::before {
-  content: "";
-  position: absolute;
-  z-index: -2;
-  pointer-events: none;
-  display: var(--sq-glint);
-  --g: calc(var(--edge-w) * 1.1);
-  top: calc((var(--edge-w) + var(--g)) / -2);
-  left: calc((var(--edge-side) + var(--g)) / -2);
-  width: var(--g);
-  height: var(--g);
-  border-radius: 50%;
-  background: radial-gradient(closest-side, var(--sq-glint-color) 0 55%, transparent);
-  animation: mb-glint 9s linear infinite;
-}
-@keyframes mb-glint {
-  0% { transform: none; opacity: 0; }
-  2% { opacity: 1; }
-  17% { transform: translate(calc(var(--board-width) + var(--edge-side)), 0); }
-  34% { transform: translate(calc(var(--board-width) + var(--edge-side)), calc(var(--board-height) + var(--edge-w))); }
-  51% { transform: translate(0, calc(var(--board-height) + var(--edge-w))); }
-  66% { opacity: 1; }
-  68%, 100% { transform: none; opacity: 0; }
-}
 @media (prefers-reduced-motion: reduce) {
-  .hb::before,
   .hb-container::after,
   .hb::after {
     display: none;

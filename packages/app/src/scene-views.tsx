@@ -205,7 +205,7 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
   // (`&play`: the game goes on, a move every 700 ms, for the frame measurement.)
   if (mid && q.has("play")) {
     const rest = (FINISHER_GAMES[q.get("game") ?? "corner"] ?? "").split(" ").slice(mid.length);
-    setInterval(() => rest.length > 1 && (midGo(rest[0]!), mid.push(rest.shift()!), listeners.forEach((l) => l())), 700);
+    setInterval(() => rest.length > 1 && (midGo(rest[0]!), mid.push(rest.shift()!), listeners.forEach((l) => l())), Number(q.get("pace") ?? 700));
   }
   const moves = () => mid ?? finMoves() ?? etchMoves() ?? (ends ? (step === "win" ? UCI : UCI.slice(0, 6)) : reconnect ? UCI.slice(0, 4) : []);
   const sans = () => (mid ? [...midSans] : etch ? ETCH_SAN.slice(0, played) : ends ? (step === "win" ? SAN : SAN.slice(0, 6)) : reconnect ? SAN.slice(0, 4) : []);

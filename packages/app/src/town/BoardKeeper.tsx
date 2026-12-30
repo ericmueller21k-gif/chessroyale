@@ -21,6 +21,7 @@ import { Coin } from "../components/Coin.tsx";
 import { Fit } from "../components/Fit.tsx";
 import { t } from "../i18n/index.ts";
 import { chunk } from "../stale.ts";
+import { MythicBorder } from "../board/MythicBorder.tsx";
 import "./board-keeper.css";
 
 /** Why a board isn't for sale to you yet (the server's own refusal is core's `reachLine`). */
@@ -59,9 +60,9 @@ export function boardRows(a: { coins: number; owned: readonly string[]; worn: st
 }
 
 /** MOCK-UP: the Mythic boards' price, Eric's to pick, and their rows (nothing here is sold: the buttons do nothing). */
-const MYTHIC_PRICE = 800;
+const MYTHIC_PRICE = 250;
 const mythicRows = (coins: number): BoardRow[] =>
-  MYTHIC_BOARDS.map((board) => {
+  MYTHIC_BOARDS.filter((b) => b.id !== "fire-in-ice").map((board) => {
     const base = { board, item: boardItemId(board.id), price: MYTHIC_PRICE, mythic: true, line: board.blurb };
     if (board.id === "fire-and-ice") return { ...base, state: "earn" };
     return coins < MYTHIC_PRICE ? { ...base, state: "short", line: t("town.needCoins", { n: MYTHIC_PRICE - coins }) } : { ...base, state: "buy" };
@@ -79,6 +80,7 @@ function MythicSwatch({ board }: { board: BoardSkin }) {
         <span class="hb-container">
           <span class="hb-board" />
         </span>
+        <MythicBorder skin={board.id} still />
       </span>
     </span>
   );

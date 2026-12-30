@@ -20,9 +20,8 @@ export interface BoardEdge {
   scale: number;
   /** Its twinkle (Dec 19): two pictures with the frame's cut, laid over it and faded in and out (styles.css), or none: still. */
   twinkle?: readonly [string, string];
-  /** The two pictures' own cycles, as CSS animations (none: the lights' twinkle), and the color of a small light carried round the frame. */
+  /** The two pictures' own cycles, as CSS animations (none: the lights' twinkle). */
   cycles?: readonly [string, string];
-  glint?: string;
 }
 
 export interface BoardSkin {
@@ -287,7 +286,5 @@ export function boardVars(b: Pick<BoardSkin, "light" | "dark" | "last" | "ink" |
     "--sq-twinkle-b": b.edge?.twinkle?.[1] ?? "none",
     "--sq-cycle-a": b.edge?.cycles?.[0] ?? "hb-twinkle-a 11.3s ease-in-out -2.4s infinite",
     "--sq-cycle-b": b.edge?.cycles?.[1] ?? "hb-twinkle-b 7.9s ease-in-out -5.1s infinite",
-    "--sq-glint": b.edge?.glint ? "block" : "none",
-    "--sq-glint-color": b.edge?.glint ?? "transparent",
   };
 }
