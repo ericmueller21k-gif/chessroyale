@@ -2,8 +2,8 @@
 
 Lane: the director. A TFT-style auto battler with chess pieces, against a bot, all in the browser (`/autochess`). A demo to
 feel it ("it might just be terrible"): nothing is recorded, rewarded or sent. **Shelved** (Eric, Oct 19: "it's going to take
-more work than I realized to make this balanced and fun"): no button on home; admins open it from Settings → TESTING ("Auto
-chess (shelved demo) ›"). Why it is the way it is: [docs/decisions/2026-10-19-autochess-demo.md](../decisions/2026-10-19-autochess-demo.md)
+more work than I realized to make this balanced and fun"): home's card has
+opened it since Oct 24 (the row in Settings → TESTING went on Dec 30). Why it is the way it is: [docs/decisions/2026-10-19-autochess-demo.md](../decisions/2026-10-19-autochess-demo.md)
 (v6 is its last design section; the HunChess engine, Oct 21, after it; [drags, silhouettes and one offer to a square](../decisions/2026-10-21-autochess-drag-fixes.md), Oct 21, after that;
 [v7: the new screen, the move step, odds by level, four slots, no lock-in](../decisions/2026-10-21-autochess-v7.md), Oct 21, after that;
 [v7.1: benches on the board's edges, a bigger board, the clock in the gold row, calmer hops, the reroll price, the damage](../decisions/2026-10-22-autochess-v7-1.md), Oct 22, after that;

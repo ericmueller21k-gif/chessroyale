@@ -3815,12 +3815,6 @@ export function App() {
         <SettingsScreen
           onBack={() => pageBack(() => setShowSettings(false))}
           onHandbook={() => openHandbook("settings")}
-          onAutoChess={() => {
-            closeProfile();
-            setShowSettings(false);
-            setShowAutoChess(true);
-            history.replaceState(null, "", "/autochess");
-          }}
         />
       </FrontFrame>
     );

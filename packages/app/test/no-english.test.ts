@@ -54,7 +54,6 @@ const TEXTS: Readonly<Record<string, readonly string[]>> = {
     "Eval bar",
     "Off for now: the engine's winning chances in a bar beside the board, shown on no screen.",
     "Screen sizes ›",
-    "Auto chess (shelved demo) ›",
   ],
   "screens/Squads.tsx": ["Skip votes", "Skip votes (test)"],
   "screens/SquadsMatch.tsx": ["Next round (test)", "Cheat lines (test)"],

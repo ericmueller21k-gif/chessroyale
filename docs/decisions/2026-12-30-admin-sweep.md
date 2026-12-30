@@ -7,4 +7,5 @@ The calls:
 - It turns off the test switches as well, on a test server too, or a practice mode left on would run unseen.
 - Turning it on or off loads the page again, because the town and most test switches are read once.
 - It hides and never allows: the server checks every admin request as before.
+- The Auto chess row in Testing is gone: home's card opens the same screen.
 - `ADMIN.toolsShown` stays on until the opening.

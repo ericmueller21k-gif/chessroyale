@@ -472,9 +472,9 @@ function FlagChoice({ flag }: { flag: Flag | undefined }) {
  * Settings (Eric, Oct 15: "smoothness, quickness, with some variety offered"): the theme, sound (the move, capture and
  * reveal sounds, vibration), the board (its colors, animations, motion trail, premoves, arrows and highlights), quick chat,
  * friends, how to play (the HunChess Handbook, with the privacy policy and terms in it: Eric, Dec 1), help (the feedback sheet:
- * bugs, feedback, ideas), installing and your sign-in; and for admins, testing (practice mode, the eval bar, and the shelved Auto chess demo).
+ * bugs, feedback, ideas), installing and your sign-in; and for admins, testing (See the game as a player, practice mode, the eval bar).
  */
-function SettingsPage({ onBack, onHandbook, onAutoChess }: { onBack: () => void; onHandbook?: () => void; onAutoChess?: () => void }) {
+function SettingsPage({ onBack, onHandbook }: { onBack: () => void; onHandbook?: () => void }) {
   const { config, profile, failed } = useAccount();
   useRedrawOn(onMuteChange);
   useRedrawOn(onMusicChange);
@@ -789,12 +789,6 @@ function SettingsPage({ onBack, onHandbook, onAutoChess }: { onBack: () => void;
               <a class="fd-row-link" href="/sizes" data-testid="sizes-link">
                 Screen sizes ›
               </a>
-              {/* (Auto chess, the demo, shelved: Eric, Oct 19. Testers only; its screen is /autochess.) */}
-              {onAutoChess && (
-                <button type="button" class="fd-row-link" onClick={onAutoChess}>
-                  Auto chess (shelved demo) ›
-                </button>
-              )}
             </>
           )}
         </section>
