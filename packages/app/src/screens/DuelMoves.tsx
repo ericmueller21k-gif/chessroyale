@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import { memo } from "preact/compat";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BackStep } from "../back-steps.ts";
-import { Piece, useAway } from "../components/Captured.tsx";
+import { Piece } from "../components/Captured.tsx";
 import { FlagIcon } from "../components/MatchMenu.tsx";
 import { t, type Key } from "../i18n/index.ts";
 import type { PieceType, PlyRow } from "../move-list.ts";
@@ -101,6 +101,25 @@ export function DuelMoves({ line, offer, look, ...moves }: { line: ComponentChil
       </div>
     </section>
   );
+}
+
+/** Closes what's open over a game at a press anywhere outside `root`, heard on its way and left to do what it does, and at Escape. */
+function useAway<T extends HTMLElement>(open: boolean, close: () => void) {
+  const root = useRef<T>(null);
+  const shut = useRef(close);
+  shut.current = close;
+  useLayoutEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => !root.current?.contains(e.target as Node) && shut.current();
+    const key = (e: KeyboardEvent) => e.key === "Escape" && shut.current();
+    addEventListener("pointerdown", away, true);
+    addEventListener("keydown", key);
+    return () => {
+      removeEventListener("pointerdown", away, true);
+      removeEventListener("keydown", key);
+    };
+  }, [open]);
+  return root;
 }
 
 /** The flag beside the gear: "Offer a draw" and "Resign" (or "Leave"), each greyed while it doesn't apply. */

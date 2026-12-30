@@ -1,39 +1,50 @@
-/* The pieces a player has taken (components/Captured.tsx; Eric, Dec 30): the pawn by the clock, and its bubble. */
+/* The pieces a player has taken (components/Captured.tsx; Eric, Dec 30). `--cap`: a piece's size, from the player's line's own width (it's a
+   container): a 360 px phone's; a phone's and a small window's; a tablet's and a computer's. Five places of 1.4 pieces, always. */
 .cap {
+  --cap: 20px;
   flex: none;
   display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  width: calc(var(--cap) * 7);
+  height: var(--cap);
 }
-.cap-btn {
-  position: relative;
-  width: 36px;
-  height: 30px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  border: none;
-  border-radius: 8px;
-  background: var(--sq-dark);
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
+@container (max-width: 590px) {
+  .cap {
+    --cap: 18px;
+  }
 }
-/* (A thumb's room around it.) */
-.cap-btn::before {
-  content: "";
-  position: absolute;
-  inset: -7px -3px;
+/* (390 px: a 16-letter name whole beside them.) */
+@container (max-width: 380px) {
+  .cap {
+    --cap: 17px;
+  }
 }
-.cap-btn.on {
-  box-shadow: 0 0 0 2px var(--accent);
+@container (max-width: 330px) {
+  .cap {
+    --cap: 14px;
+  }
 }
-.cap-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
+.cap-kind {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  width: calc(var(--cap) * 1.4);
+}
+.cap-kind .cap-pc + .cap-pc {
+  margin-left: calc(var(--cap) * -0.6);
+}
+.cap-n {
+  margin-left: -1px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
 }
 .cap-pc {
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: var(--cap);
+  height: var(--cap);
 }
 /* (Every piece here and in the move list stands still: no layer of its own for each.) */
 .cap-pc piece {
@@ -43,63 +54,7 @@
   height: 100%;
   will-change: auto;
 }
-.cap-n {
-  position: absolute;
-  top: -3px;
-  right: -3px;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 3px;
-  box-sizing: border-box;
-  border-radius: 8px;
-  background: #1d1b19;
-  color: #fff;
-  font: 800 10px/15px Archivo, system-ui, sans-serif;
-  text-align: center;
-}
-/* The bubble, in the player's line: on a phone under it, over the list or the board; on a computer beside the board, clear of it. */
-.cap-bub {
-  position: absolute;
-  z-index: 1;
-  top: calc(100% + 6px);
-  right: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--sq-dark) 60%, var(--sq-light));
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-  transform-origin: calc(100% - 95px) 0;
-  animation: cap-grow 150ms ease-out;
-}
-@keyframes cap-grow {
-  from {
-    transform: scale(0.1);
-  }
-}
-.cap-row {
-  display: flex;
-  gap: 2px;
-}
-.cap-row .cap-pc {
-  width: 28px;
-  height: 28px;
-}
-@media (min-width: 900px) and (min-height: 600px) {
-  .cap-bub {
-    right: auto;
-    left: calc(100% + 10px);
-    transform-origin: -95px -20px;
-  }
-  .cap-bub.up {
-    top: auto;
-    bottom: 0;
-    transform-origin: -95px calc(100% - 17px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .cap-bub {
-    animation: none;
-  }
+/* (A black piece on the dark page: a light edge.) */
+:root[data-theme="dark"] .cap-pc piece.black {
+  filter: drop-shadow(0 0 0.7px #fff) drop-shadow(0 0 0.7px #fff);
 }

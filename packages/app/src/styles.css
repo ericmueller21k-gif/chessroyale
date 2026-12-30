@@ -26300,11 +26300,6 @@ button.sq-tiny {
   box-sizing: border-box;
   /* (Its width is the board's, never its content's: a container, so a narrow strip can give its name more room, below.) */
   container-type: inline-size;
-  position: relative;
-}
-/* (The pieces taken laid out, components/Captured.tsx: over the board and what's beside it.) */
-.dv-strip:has(> .cap > .cap-bub) {
-  z-index: 30;
 }
 /* A narrow strip (a 360 px phone's is 290 px, Dec 17): the rank pill gives up its points ("Gold III", the emblem and the Ranks pop-up say
    the rest; placements "0/5", Dec 22) and the clock its spare width, so a 10-letter name reads whole instead of "An…". */
@@ -26322,6 +26317,12 @@ button.sq-tiny {
 .dv-strip[data-tight] :is(.dv-rank-pts, .dv-rank-word),
 .dv-strip[data-tight="2"] .dv-rank-btn .dv-rank {
   display: none;
+}
+/* (Beside the pieces taken, a phone's rank is its emblem alone, a tap still opening Ranks: Eric, Dec 30.) */
+@container (max-width: 480px) {
+  .dv-strip:has(> .cap) .dv-rank-btn .dv-rank {
+    display: none;
+  }
 }
 /* (Its least, 220 px: a short computer window's phone column. The emblem alone (a tap still opens Ranks), so the names keep some room.) */
 @container (max-width: 260px) {

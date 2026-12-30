@@ -6,15 +6,22 @@ import { newPlyCache, plyRows, type PieceType, type PlyRow } from "./move-list.t
  * moves, never from what's missing on the board: en passant is a pawn, and a promoted piece counts as what it was when it was taken. A piece
  * a boss's power removes was never taken, so it isn't here. Pure, for every mode: the rows are move-list.ts `plyRows`' (with its bases).
  */
-export type Taken = Record<"w" | "b", PieceType[]>;
+export interface TakenKind {
+  piece: PieceType;
+  n: number;
+}
+export type Taken = Record<"w" | "b", TakenKind[]>;
 
-/** The order the pieces are laid out in, pawns first. */
-export const TAKEN_ORDER: readonly PieceType[] = ["p", "n", "b", "r", "q"];
-
-/** What each side has taken, by the color that took it, pawns first. */
+/** What each side has taken, by the color that took it: one entry a kind, the kind taken first first. */
 export function takenIn(rows: readonly Pick<PlyRow, "color" | "captured">[]): Taken {
-  const by = (c: "w" | "b") => TAKEN_ORDER.flatMap((k) => rows.filter((r) => r.color === c && r.captured === k).map(() => k));
-  return { w: by("w"), b: by("b") };
+  const taken: Taken = { w: [], b: [] };
+  for (const { color, captured } of rows) {
+    if (!captured) continue;
+    const kind = taken[color].find((k) => k.piece === captured);
+    if (kind) kind.n++;
+    else taken[color].push({ piece: captured, n: 1 });
+  }
+  return taken;
 }
 
 /** A 1 v 1's moves as rows, each worked out once, as it comes: the same array until the next move. */

@@ -375,6 +375,12 @@ describe("1 v 1's room: playing", () => {
     r.set(start + 9000);
     r.send("b", { t: "move", uci: "e7e5", ply: 1 });
     expect(r.last("w", "move")).toMatchObject({ ply: 1, running: true, turnAt: start + 9000, clocks: { w: 300_000, b: 300_000 } });
+    // (How long each move took, for Focus mode's move list: with the move, and all of them with the game.)
+    const times = r.record.game!.times;
+    expect(times).toHaveLength(2);
+    expect(r.last("w", "move").took).toBe(times[1]);
+    r.come("b");
+    expect(r.last("b", "welcome").game.times).toEqual(times);
     // The same move sent again (a reconnect): nothing.
     const before = r.inbox.w.length;
     r.send("b", { t: "move", uci: "e7e5", ply: 1 });

@@ -57,6 +57,7 @@ We say "du" to the player, as German games do. Chess words are the ones German c
 | **Chess** | | |
 | game (one chess game), match | Partie, Match | |
 | move, premove, capture | Zug, Vorauszug, schlagen | |
+| pieces taken (beside a clock) | geschlagene Figuren | |
 | board, square, piece | Brett, Feld, Figur | |
 | rank, file (of the board) | Reihe, Linie | The back rank is the Grundreihe. |
 | pick (a player's move choice) | Wahl, wählen | |

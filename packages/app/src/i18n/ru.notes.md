@@ -39,6 +39,7 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 | piece | фигура | |
 | pawn | пешка | |
 | capture (to take) | взятие (бить) | |
+| pieces taken (beside a clock) | взятые фигуры | |
 | move | ход | |
 | engine | движок | |
 | account | аккаунт | |

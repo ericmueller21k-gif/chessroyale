@@ -1,5 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
-import { BOARD_SEL, chatTyper, named, test, watchFor } from "./helpers.ts";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
+import { BOARD_SEL, chatTyper, expectSameBoxes, named, test, watchFor } from "./helpers.ts";
 
 /**
  * Focus mode (Eric, Dec 30; docs/areas/ranked.md): its switch on the 1 v 1's search and in Settings, one and the same; and a real game
@@ -28,9 +29,11 @@ async function tapSquares(p: Page, uci: string) {
     await p.mouse.click(box.x + (((white ? f : 7 - f) + 0.5) * box.width) / 8, box.y + (((white ? 7 - r : r) + 0.5) * box.height) / 8);
   }
 }
+/** It's your turn, as both screens show it: your first move's line, then your clock running (Focus mode has no "Your move"; Dec 30). */
+const myTurn = (p: Page) => p.locator(".dv-status", { hasText: "Your first move" }).or(p.locator(".dv-you .dv-clock.on"));
 /** A move by two taps on the board; it's in the game when this returns. */
 async function move(p: Page, uci: string, ply: number) {
-  await expect(p.locator(".dv-status")).toContainText(/Your (first )?move/, { timeout: 15_000 });
+  await expect(myTurn(p)).toBeVisible({ timeout: 15_000 });
   await tapSquares(p, uci);
   await expect.poll(async () => (await snapOf(p))?.moves.length).toBe(ply);
 }
@@ -38,9 +41,11 @@ async function move(p: Page, uci: string, ply: number) {
 const extras = (p: Page) =>
   p.evaluate(() => Object.fromEntries(Object.entries({ pawns: ".dv-strip-pawn, .vote-pawn, .dv-st-pawn, .dv-st-ghost", flags: ".dv-flag", chat: ".lchat, .dv-sx-lines, .dv-sx-say", etchings: ".ss-pop, .ss-pawn-btn", menuPawn: ".fd-side .fd-pawn-box, .fd-side .fd-pawn" }).map(([k, s]) => [k, document.querySelectorAll(s).length])));
 const NONE = { pawns: 0, flags: 0, chat: 0, etchings: 0, menuPawn: 0 };
-/** The board, both strips and the draw's button, to the pixel. */
-const boxes = (p: Page) =>
-  p.evaluate(() => [".board-area .board-row", ".dv-strip.dv-you", ".dv-strip.dv-them", ".dv-strip.dv-you .dv-clock", ".dv-offer"].map((s) => { const r = document.querySelector(s)!.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }));
+/** The board, both strips, and the clock and the room for the pieces taken in each, to the pixel; `more`: other parts of the screen. */
+const boxes = (p: Page, ...more: string[]) =>
+  p.evaluate((more) => [".board-area .board-row", ...[".dv-strip.dv-you", ".dv-strip.dv-them"].flatMap((s) => [s, `${s} .cap`, `${s} .dv-clock`]), ...more].map((s) => { const r = document.querySelector(s)!.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }), more);
+/** Focus mode's own parts: the line, the moves' room, the flag and the gear. */
+const FOCUS = [".dm-line", ".dm-room", ".dm-list", ".dm-flag .mm-more", ".dm-tools"];
 
 test("the switch: off at first, always in its place on the search, its ? says what it does, and Settings has the same one", async ({ browser }) => {
   const p = await player(browser, "Ann Switch");
@@ -101,7 +106,7 @@ test("a real game, one player with it on and one without: the bare screen to the
   await expect(b.locator(".dv-strip-pawn")).toHaveCount(2);
   await expect(b.locator(".dv-chat .qhead-title")).toBeVisible();
   // (Bo's page has no banner over it, Ann's holds hers: the same room on both.)
-  expect(await boxes(a), "the same board, strips and buttons as the normal screen's").toEqual(await boxes(b));
+  expect(await boxes(a), "the same board and strips as the normal screen's").toEqual(await boxes(b));
 
   // Bo writes: nothing of it on Ann's screen.
   const field = b.locator(".dv-chat").getByRole("textbox", { name: "Send a message" });
@@ -207,7 +212,8 @@ test("looking back in play: no move or premove from there, their move leaves you
   for (const p of [a, b]) await p.goto(`/1v1?nolanding&debug&pool=${at}`);
   for (const p of [a, b]) await expect(p.locator(".dv-status")).toContainText(/first move/, { timeout: 40_000 });
   const phone = test.info().project.name === "phone";
-  const step = (p: Page, way: "back" | "on") => (phone ? p.getByRole("button", { name: way === "back" ? "Previous move" : "Next move" }).click() : p.keyboard.press(way === "back" ? "ArrowLeft" : "ArrowRight"));
+  // (Focus mode has no arrow buttons: its moves are tapped, below, and a keyboard's arrows work on both.)
+  const step = (p: Page, way: "back" | "on") => (phone && p === b ? p.getByRole("button", { name: way === "back" ? "Previous move" : "Next move" }).click() : p.keyboard.press(way === "back" ? "ArrowLeft" : "ArrowRight"));
   const line = (p: Page) => p.locator(".dv-back");
   const status = (p: Page) => p.locator(".dv-status");
   const marks = (p: Page) => p.locator(".board-area square.last-move");
@@ -221,7 +227,8 @@ test("looking back in play: no move or premove from there, their move leaves you
   const black = white === a ? b : a;
   // (Before any move there's nothing to look back at: the line keeps counting down the first move.)
   await a.keyboard.press("ArrowLeft");
-  if (phone) await expect(a.getByRole("button", { name: "Previous move" })).toBeDisabled();
+  await expect(a.getByRole("button", { name: "Previous move" })).toHaveCount(0);
+  if (phone) await expect(b.getByRole("button", { name: "Previous move" })).toBeDisabled();
   await expect(line(a)).toHaveCount(0);
   await move(white, "e2e4", 1);
   await move(black, "e7e5", 2);
@@ -287,7 +294,7 @@ test("a promotion in Focus mode: the picker stands on the pawn's own file, and t
     await plays(a, m);
     await plays(b, bo.shift()!);
   }
-  await expect(a.locator(".dv-status")).toHaveText("Your move");
+  await expect(myTurn(a)).toBeVisible();
   await tapSquares(a, mine("b7a8"));
   const picks = a.locator(".board-area .promo-piece");
   await expect(picks).toHaveCount(4);
@@ -300,4 +307,127 @@ test("a promotion in Focus mode: the picker stands on the pawn's own file, and t
   expect(await extras(a)).toEqual(NONE);
   await picks.nth(1).click();
   await expect.poll(async () => (await snapOf(b))?.moves.at(-1)).toBe(`${mine("b7a8")}n`);
+});
+
+/** Dec 30 (docs/decisions/2026-12-30-captured-pieces.md): the moves under one line, the flag by the gear, and the pieces taken by each clock. */
+test("Focus mode's screen: nothing moves from the start to a move, a capture, a draw offer and a lost connection; the flag has the draw and Resign; a move tapped is looked at", async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const a = await player(browser, "Ann Focus");
+  const b = await player(browser, "Bo Normal");
+  await a.evaluate(() => localStorage.setItem("brc.focusMode", "1"));
+  // (Ann's game socket goes through the test, so it can be cut and kept cut.)
+  let cut = false;
+  const open: { close(): Promise<void> }[] = [];
+  await a.routeWebSocket(/\/api\/1v1\/game\/[A-Z2-9]{5}\/ws/, (ws) => {
+    if (cut) return void ws.close();
+    open.push(ws, ws.connectToServer());
+  });
+  const at = pool();
+  for (const p of [a, b]) await p.goto(`/1v1?nolanding&debug&pool=${at}`);
+  for (const p of [a, b]) await expect(p.locator(".dv-status")).toContainText(/first move/, { timeout: 40_000 });
+  const line = a.locator(".dm-line");
+  const flag = a.getByRole("button", { name: "Draw or resign" });
+  const item = (name: string) => a.locator(".dm-menu").getByRole("menuitem", { name });
+  const start = await boxes(a, ...FOCUS);
+  const same = async (when: string) => expectSameBoxes(await boxes(a, ...FOCUS), start, `nothing moves: ${when}`);
+  // Before the first moves the flag's second row leaves the game; no draw yet. Escape closes it.
+  await flag.click();
+  await expect(item("Leave")).toBeEnabled();
+  await expect(item("Offer a draw")).toBeDisabled();
+  await same("the flag's menu open");
+  await a.keyboard.press("Escape");
+  await expect(a.locator(".dm-menu")).toHaveCount(0);
+
+  const white = (await snapOf(a))!.you === "w" ? a : b;
+  const black = white === a ? b : a;
+  const moves = ["e2e4", "d7d5", "e4d5", "d8d5", "b1c3", "d5e5"];
+  for (const [i, m] of moves.entries()) {
+    await move(i % 2 ? black : white, m, i + 1);
+    await expect(a.locator(".dm-half")).toHaveCount(i + 1);
+    if (i > 0) await same(`after ${m}`);
+  }
+  await expect(line, "no word for whose turn it is").toHaveText("");
+  await expect(a.locator(".dm-half b")).toHaveText(["e4", "d5", "×d5", "×d5", "c3", "e5"]);
+  await expect(a.locator(".dm-half i").first()).toHaveText(/^\d:\d\d$/);
+  // A pawn each, beside each clock, on both screens.
+  for (const p of [a, b]) for (const s of [".dv-you", ".dv-them"]) await expect(p.locator(`${s} .cap [data-kind=p][data-n="1"]`)).toHaveCount(1);
+  await expect(a.locator(".dv-you .cap")).toHaveAttribute("aria-label", "Pieces you've taken: 1");
+
+  // A tap on a move looks back at it; the line returns to the game.
+  await a.locator('.dm-half[data-ply="1"]').click();
+  await expect(line).toHaveText("Move 1… · Back to live");
+  await expect(a.locator(".dm-half.lit")).toHaveAttribute("data-ply", "1");
+  await same("looking back");
+  await line.locator(".dv-back").click();
+  await expect(a.locator(".dm-half.lit")).toHaveAttribute("data-ply", "5");
+
+  // Bo offers a draw: over the list's top, both answers a full tap tall.
+  await b.evaluate(() => (window as unknown as { duel: { draw(): void } }).duel.draw());
+  const offer = a.locator(".dm-offer");
+  await expect(offer).toContainText("Bo Normal offers a draw");
+  await same("their draw offer");
+  for (const name of ["Accept", "Decline"]) expect((await offer.getByRole("button", { name }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await offer.getByRole("button", { name: "Decline" }).click();
+  await expect(offer).toHaveCount(0);
+
+  // The connection lost: said on the line.
+  cut = true;
+  for (const s of open.splice(0)) await s.close().catch(() => undefined);
+  await expect(line).toHaveText("Reconnecting…");
+  await same("a lost connection");
+  cut = false;
+  await expect(line).toHaveText("", { timeout: 20_000 });
+
+  // Resign, from the flag, asks as ever.
+  await expect(a.getByRole("button", { name: "Resign", exact: true })).toHaveCount(0);
+  await flag.click();
+  await item("Resign").click();
+  await a.getByRole("alertdialog").getByRole("button", { name: "Resign" }).click();
+  await expect(a.getByTestId("es-title")).toHaveText("Defeat", { timeout: 20_000 });
+});
+
+/** Eric, Dec 30: "make sure on all the different screen sizes that it's not going to fuck with anything." The most there can be, everywhere. */
+test("the pieces taken at every key size, all 15 on both sides beside the longest names and rank: whole, clear of the name and the clock, the board and the clocks where they were with none", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(4 * 60_000);
+  await Promise.all(
+    KEY_SIZES.map(async (size) => {
+      const page = await (await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile })).newPage();
+      for (const focus of ["", "&focus"]) {
+        const at = `${size.name}${focus && ", Focus mode"}`;
+        const look = async (scene: string) => {
+          await page.goto(`/?scene=${scene}&long${focus}`);
+          await expect(page.locator(".dv-strip .cap")).toHaveCount(2, { timeout: 60_000 });
+          await page.evaluate(() => document.fonts.ready);
+          return page.evaluate(() => {
+            const box = (e: Element) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; };
+            return {
+              board: [document.querySelector(".board-area .board-row")!, ...document.querySelectorAll(".dv-clock, .dv-strip .cap")].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }),
+              strips: [...document.querySelectorAll<HTMLElement>(".dv-strip")].map((s) => ({
+                strip: box(s), who: box(s.querySelector(".dv-strip-who")!), cap: box(s.querySelector(".cap")!), clock: box(s.querySelector(".dv-clock")!),
+                kinds: [...s.querySelectorAll<HTMLElement>(".cap-kind")].map((k) => ({ ...box(k), what: `${k.dataset.kind}${k.dataset.n}`, wide: k.scrollWidth - k.clientWidth })),
+                px: parseFloat(getComputedStyle(s.querySelector(".dv-name")!).fontSize),
+              })),
+            };
+          });
+        };
+        const none = await look("duel-mid&none");
+        const all = await look("duel-mid&all");
+        expect(none.strips.map((s) => s.kinds.length), `${at}: none taken yet`).toEqual([0, 0]);
+        expectSameBoxes(all.board, none.board, `${at}: the board, the clocks and the pieces' room`);
+        expect(all.strips.map((s) => s.kinds.map((k) => k.what).sort()), at).toEqual([["b2", "n2", "p8", "q1", "r2"], ["b2", "n2", "p8", "q1", "r2"]]);
+        for (const s of all.strips) {
+          for (const k of s.kinds) {
+            expect(k.wide, `${at}: ${k.what} whole in its place`).toBeLessThanOrEqual(0);
+            expect(k.l, `${at}: ${k.what} clear of the name`).toBeGreaterThanOrEqual(s.who.r - 0.5);
+            expect(k.r, `${at}: ${k.what} clear of the clock`).toBeLessThanOrEqual(s.clock.l + 0.5);
+          }
+          // (Taken first, nearest the clock.)
+          expect(s.kinds.map((k) => k.l), at).toEqual(s.kinds.map((k) => k.l).sort((x, y) => y - x));
+          expect(s.clock.r, `${at}: the clock inside its line`).toBeLessThanOrEqual(s.strip.r + 0.5);
+          expect(s.px, `${at}: the name's size`).toBeGreaterThanOrEqual(11);
+        }
+      }
+      await page.context().close();
+    }),
+  );
 });

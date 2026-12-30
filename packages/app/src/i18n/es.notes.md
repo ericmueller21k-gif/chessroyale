@@ -54,6 +54,7 @@ Use these words everywhere, so the same thing always has the same name.
 | scoresheet | planilla |
 | square, board, piece | casilla, tablero, pieza |
 | capture | capturar |
+| pieces taken (beside a clock) | piezas capturadas |
 | draw, stalemate, checkmate | tablas, ahogado, jaque mate |
 | quick chat | Frases |
 | sign in, sign up, sign out | entrar, registrarse, salir ("cerrar sesión" where there's room) |

@@ -19,9 +19,9 @@ import { clockTime } from "../events.ts";
 import { t } from "../i18n/index.ts";
 import { Chevrons } from "../components/HistoryNav.tsx";
 import { useLookBack } from "../duel-back.ts";
-import { takenIn, useMoveRows } from "../captures.ts";
+import { takenIn, useMoveRows, type TakenKind } from "../captures.ts";
 import { Captured } from "../components/Captured.tsx";
-import type { PieceType, PlyRow } from "../move-list.ts";
+import type { PlyRow } from "../move-list.ts";
 
 /**
  * A 1 v 1 game, shared by its two screens (Dec 30): the normal one (Duel.tsx: pawns, champions, chat, scoresheets) and Focus mode's
@@ -154,8 +154,8 @@ export interface StripProps {
   running: boolean;
   clockShownNow: boolean;
   away: boolean;
-  /** The pieces they've taken, pawns first (missing: a watched game's strip, which doesn't show them yet). */
-  taken?: readonly PieceType[];
+  /** The pieces they've taken (missing: a watched game's strip, which doesn't show them yet). */
+  taken?: readonly TakenKind[];
   lead?: ComponentChildren;
   tail?: ComponentChildren;
 }
@@ -170,7 +170,8 @@ export function StripRow({ p, c, you, ms, running, clockShownNow, away, taken, l
   // first, and its words last, only where the name needs the room; Dec 23.)
   const strip = useRef<HTMLDivElement>(null);
   const wide = useMedia(MOUSE_LAYOUT);
-  useFitLines(strip, `${p.name} ${p.rank.label} ${p.flag ?? ""} ${away}`, 11, !wide);
+  useFitLines(strip, `${p.name} ${p.rank.label} ${p.flag ?? ""} ${away}`, 11, !wide || !!taken);
+  const took = taken?.reduce((sum, k) => sum + k.n, 0) ?? 0;
   return (
     <div ref={strip} class={`dv-strip${you ? " dv-you" : " dv-them"}`} data-side={c} data-tut={you ? "duel-you" : "duel-them"}>
       {pawn}
@@ -185,7 +186,7 @@ export function StripRow({ p, c, you, ms, running, clockShownNow, away, taken, l
       </span>
       {lead}
       {pop}
-      {taken && <Captured taken={taken} of={other(c)} up={you} tut={you ? "duel-your-taken" : undefined} label={you ? t("duel.youTook", { n: taken.length }) : t("duel.theyTook", { name: p.name, n: taken.length })} />}
+      {taken && <Captured taken={taken} of={other(c)} tut={you ? "duel-your-taken" : undefined} label={you ? t("duel.youTook", { n: took }) : t("duel.theyTook", { name: p.name, n: took })} />}
       {/* (An end page's `tail`, the steps: your own final time shows beside them; Dec 30.) */}
       {(!tail || clockShownNow) && (
         <span data-tut={you ? "duel-your-clock" : undefined} class={`dv-clock${running ? " on" : ""}${low ? " low" : ""}`} aria-label={((time) => (you ? t("duel.yourClock", { time }) : t("duel.theirClock", { name: p.name, time })))(clockShownNow ? clockShown(ms, { tenths: true }) : t("duel.clockNotSet"))}>

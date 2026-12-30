@@ -115,8 +115,7 @@ p.dv-status.dm-line > .dv-back::before {
   background: color-mix(in srgb, var(--accent) 20%, transparent);
 }
 .dm-half .cap-pc {
-  width: 18px;
-  height: 18px;
+  --cap: 18px;
 }
 .dm-half i {
   margin-left: auto;
@@ -125,10 +124,6 @@ p.dv-status.dm-line > .dv-back::before {
   font-weight: 400;
   font-style: normal;
   font-variant-numeric: tabular-nums;
-}
-/* (A black piece on the dark page: a light edge.) */
-:root[data-theme="dark"] .dm-half piece.black {
-  filter: drop-shadow(0 0 0.7px #fff) drop-shadow(0 0 0.7px #fff);
 }
 /* Their draw offer, over the top of the list. */
 .dm-offer {
