@@ -868,14 +868,15 @@ export const CROWD_PARTY_MAX = 8;
  * - `ranked`: whether a 50 v 50 party's members (a party of 2 or more friends who played together) get a ranked result (the singles
  *   in the same match always do). Eric, Nov 16: yes, "It's always ranked. There is no unranked unless it's a private lobby."
  *   Off: their results and the party's screen say why, in one line each.
- * - `leadHoldMs`: how long a leader who dropped (a reload, the app in the background) keeps the lead before it passes on.
  * - `awayStopMs`: a search with nobody in the party connected for this long stops (its ticket is canceled).
  */
-export const CROWD_PARTY: { ranked: boolean; leadHoldMs: number; awayStopMs: number } = {
+export const CROWD_PARTY: { ranked: boolean; awayStopMs: number } = {
   ranked: true,
-  leadHoldMs: 20_000,
   awayStopMs: 20_000,
 };
+
+/** How long a 50 v 50 or Squads party's leader who dropped (a reload, the app in the background) keeps the lead before it passes on. */
+export const PARTY_LEAD_HOLD_MS = 20_000;
 
 /** 32-bit FNV-1a of a string (a bot's name: its fixed rating). */
 function nameHash(name: string): number {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CROWD_PARTY, CROWD_PARTY_MAX, FRIENDS, modeSettings, type Settings } from "@chessroyale/core";
+import { CROWD_PARTY, CROWD_PARTY_MAX, FRIENDS, modeSettings, type Settings, PARTY_LEAD_HOLD_MS } from "@chessroyale/core";
 import { SQUADS_PROTOCOL, type PartyServerMessage } from "@chessroyale/chess/squads";
 import { CROWD_PARTY_LINES, PartyCore, newPartyRecord } from "../src/squads-party.ts";
 import { Matchmaker, type PlayAnswer } from "../src/matchmaker.ts";
@@ -127,10 +127,10 @@ describe("50 v 50's party: friends only, by invite", () => {
     P.core.disconnect(ann);
     expect(P.view().leaderId).toBe(ann);
     // (The alarm comes when the hold ends, to pass the lead on then.)
-    expect(P.core.nextAlarm).toBe(P.now() + CROWD_PARTY.leadHoldMs);
+    expect(P.core.nextAlarm).toBe(P.now() + PARTY_LEAD_HOLD_MS);
     P.core.message(bo, { t: "queue" });
     expect(P.core.record.state).toBe("open");
-    P.tick(CROWD_PARTY.leadHoldMs - 1000);
+    P.tick(PARTY_LEAD_HOLD_MS - 1000);
     P.core.tick();
     expect(P.view().leaderId).toBe(ann);
     expect(member(P.join("u-ann"))).toBe(ann);
@@ -138,7 +138,7 @@ describe("50 v 50's party: friends only, by invite", () => {
     expect(P.core.nextAlarm).toBeNull();
     // Gone past the hold: Bo leads, and everyone is told so by the alarm.
     P.core.disconnect(ann);
-    P.tick(CROWD_PARTY.leadHoldMs);
+    P.tick(PARTY_LEAD_HOLD_MS);
     P.inbox.clear();
     P.core.tick();
     expect(P.view().leaderId).toBe(bo);

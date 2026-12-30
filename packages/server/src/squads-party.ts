@@ -1,4 +1,4 @@
-import { BOSS_DIFFICULTY, BOSS_PARTY, CROWD_PARTY, CROWD_PARTY_MAX, FIRST_DIFFICULTY, SQUADS, SQUADS_LOBBY, TOWER_PARTY, TOWN_CHAT, botLook, cleanLook, idHash, type BossDifficultyId, type ItemLook, SERVER_LINES } from "@chessroyale/core";
+import { BOSS_DIFFICULTY, BOSS_PARTY, CROWD_PARTY, CROWD_PARTY_MAX, FIRST_DIFFICULTY, SQUADS, SQUADS_LOBBY, PARTY_LEAD_HOLD_MS, TOWER_PARTY, TOWN_CHAT, botLook, cleanLook, idHash, type BossDifficultyId, type ItemLook, SERVER_LINES } from "@chessroyale/core";
 import { BOT_NAMES, type LobbyCloseReason } from "@chessroyale/chess";
 import { seatName } from "./text-filter.ts";
 import { SQUADS_PROTOCOL, type NetParty, type NetTowerFloorAt, type NetTowerPlan, type PartyClientMessage, type PartyServerMessage } from "@chessroyale/chess/squads";
@@ -258,8 +258,8 @@ export class PartyCore {
   }
 
   /**
-   * The leader: the first to join who's still here (connected), else the first who is (never a bot). A 50 v 50 party's leader who
-   * dropped (a reload) keeps the lead CROWD_PARTY.leadHoldMs first (the fix round of #747, M2).
+   * The leader: the first to join who's still here (connected), else the first who is (never a bot). A 50 v 50 or Squads
+   * party's leader who dropped (a reload) keeps the lead PARTY_LEAD_HOLD_MS first (the fix round of #747, M2; Squads since Dec 30).
    */
   leaderNow(): string | null {
     const lead = this.r.members.find((m) => m.id === this.r.leaderId);
@@ -270,12 +270,12 @@ export class PartyCore {
     return this.r.leaderId;
   }
 
-  /** A 50 v 50 party's leader away (dropped, not left): until when they keep the lead; null when they don't (or aren't away). */
+  /** A 50 v 50 or Squads party's leader away (dropped, not left): until when they keep the lead; null when they don't (or aren't away). */
   private leadHeldUntil(): number | null {
-    if (this.r.kind !== "crowd") return null;
+    if (this.seated) return null;
     const lead = this.r.members.find((m) => m.id === this.r.leaderId);
     if (!lead || lead.connected || lead.goneAt === undefined) return null;
-    const until = lead.goneAt + CROWD_PARTY.leadHoldMs;
+    const until = lead.goneAt + PARTY_LEAD_HOLD_MS;
     return until > this.io.now() ? until : null;
   }
 
@@ -309,9 +309,9 @@ export class PartyCore {
     return t;
   }
 
-  /** The alarm: a 50 v 50 party's lead passed on once its away leader's hold ends; a deserted search stopped. */
+  /** The alarm: a 50 v 50 or Squads party's lead passed on once its away leader's hold ends; a 50 v 50's deserted search stopped. */
   tick() {
-    if (this.r.kind !== "crowd") return;
+    if (this.seated) return;
     const was = this.r.leaderId;
     const stopped = this.stopIfDeserted();
     if (this.leaderNow() !== was || stopped) this.broadcast();
@@ -856,7 +856,7 @@ export class PartyCore {
     return { ticket: q.ticket, size: q.size, pass: q.pass };
   }
 
-  /** When to ask again (the Durable Object's alarm), or when a 50 v 50 party's away leader's hold on the lead ends. */
+  /** When to ask again (the Durable Object's alarm), or when a 50 v 50 or Squads party's away leader's hold on the lead ends. */
   get nextAlarm(): number | null {
     const times = [this.r.state === "queueing" && this.r.queue ? this.r.queue.retryAt : null, this.leadHeldUntil(), this.r.tower?.recheckAt ?? null, this.r.tower?.floorCheckAt ?? null, this.openLapsesAt].filter((t): t is number => t !== null);
     return times.length ? Math.min(...times) : null;

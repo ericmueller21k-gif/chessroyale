@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { XP } from "@chessroyale/core";
+import { XP, PARTY_LEAD_HOLD_MS } from "@chessroyale/core";
 import { SQUADS_PROTOCOL, type PartyServerMessage } from "@chessroyale/chess/squads";
 import { Matchmaker, type PlayAnswer } from "../src/matchmaker.ts";
 import { queueName } from "../src/queue.ts";
@@ -161,9 +161,20 @@ describe("parties", () => {
     expect(P.core.record.state).toBe("open");
     P.core.message(ids[0]!, { t: "leave" });
     expect(P.view(ids[1]!)!.party.leaderId).toBe(ids[1]);
-    // A leader who drops: the next connected member leads.
+    // A leader who drops keeps the lead for PARTY_LEAD_HOLD_MS (Dec 30, as a 50 v 50 party's: a reload cost them the lead for good); back in
+    // time, still the leader; gone longer, the alarm passes it to the next connected member and tells everyone.
     P.core.disconnect(ids[1]!);
-    expect(P.core.view().leaderId).toBe(ids[2]);
+    expect(P.core.view().leaderId).toBe(ids[1]);
+    expect(P.core.nextAlarm).toBe(P.now + PARTY_LEAD_HOLD_MS);
+    P.tick(PARTY_LEAD_HOLD_MS - 1000);
+    expect(P.core.connect(P.core.record.members[0]!.token, { v: SQUADS_PROTOCOL })).toEqual({ ok: true, memberId: ids[1] });
+    P.core.tick();
+    expect(P.core.view().leaderId).toBe(ids[1]);
+    expect(P.core.nextAlarm).toBeNull();
+    P.core.disconnect(ids[1]!);
+    P.tick(PARTY_LEAD_HOLD_MS);
+    P.core.tick();
+    expect(P.view(ids[2]!)!.party.leaderId).toBe(ids[2]);
   });
 
   it("the leader queues everyone connected: busy, ask again later; then placed, with the lobby and its pass for all", () => {
