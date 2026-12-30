@@ -1923,3 +1923,11 @@ Eric opened a tutorial's free crate on his iPhone and saw a gold beam cut off fl
 the crate's card. The beam moved by `transform`, which goes on while the page is busy, but the card was un-hidden by an animation of
 `visibility`, which only the page can run, and 100 ms later. Holding the page for 0.9 s at that moment gave his picture exactly, and even at full speed
 the beam was alone for about five frames. The tests waited for the card to be visible, which it always was in the end.
+
+## The clock that took back its jump (Dec 30, 2026)
+
+A test moved its page's clock 31 seconds on, and now and then the page behaved as if it hadn't. Playwright's fake clock runs a page's timers one
+at a time, and when a run ends it sets the clock to the time that run was for, even if the test has jumped it since. The jump had already
+fired its timers, so the page showed the later state while its clock said the earlier one. Three tests had met this since Dec 4, and each
+was given its own way around it. The fourth got the clock fixed instead: in every spec, it never goes back.
+docs/decisions/2026-12-30-three-retried-tests.md.

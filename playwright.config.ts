@@ -104,6 +104,30 @@ function noIdleReuse() {
 }
 noIdleReuse();
 
+/**
+ * A page's fake clock (`page.clock`) never goes back (Dec 30, docs/decisions/2026-12-30-three-retried-tests.md). Playwright runs the page's
+ * due timers with a real task between each, then sets the clock to the time that run was for (clockSource `_runTo`), though a `fastForward`
+ * may have moved it on meanwhile: the whole jump was undone (landing.spec, #1935; town-afk and town-chat-box hold the clock for the same
+ * reason). 8 of 400 jumps were lost on a quiet page. A Playwright whose clock changed stops the run here, so an upgrade can't drop this unseen.
+ */
+function steadyClock() {
+  const require = createRequire(import.meta.url);
+  const lib = join(dirname(require.resolve("playwright-core/package.json")), "lib");
+  const [file, source] = [join(lib, "server", "clock.js"), join(lib, "generated", "clockSource.js")];
+  type Clock = { _initScripts: unknown[]; _browserContext: { addInitScript(progress: unknown, script: string): Promise<unknown> }; _installIfNeeded(progress: unknown): Promise<void>; _evaluateInFrames(script: string): Promise<void> };
+  const clock: Clock | undefined = existsSync(file) ? require(file).Clock?.prototype : undefined;
+  if (!clock?._installIfNeeded || !clock._evaluateInFrames || !/_advanceNow\(to\) \{/.test(existsSync(source) ? require(source).source : "")) throw new Error(`playwright.config.ts: Playwright's page clock is no longer ${file}'s; update steadyClock for this Playwright.`);
+  const install = clock._installIfNeeded;
+  const script = "{ const c = globalThis.__pwClock.controller; if (!Object.hasOwn(c, '_advanceNow')) { const on = c._advanceNow; c._advanceNow = (to) => { if (to > c._now.ticks) on.call(c, to); }; } }";
+  clock._installIfNeeded = async function (progress) {
+    if (this._initScripts.length) return;
+    await install.call(this, progress);
+    this._initScripts.push(await this._browserContext.addInitScript(progress, script));
+    await this._evaluateInFrames(script);
+  };
+}
+steadyClock();
+
 export default defineConfig({
   testDir: "e2e",
   timeout: 300_000,

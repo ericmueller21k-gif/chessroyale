@@ -156,7 +156,9 @@ test("an email typed at sign-up is confirmed by its code on a small card home sh
   const next = `Max${tag()}`;
   await sheet.getByLabel("Your name").fill(next);
   await sheet.getByRole("button", { name: "Save name" }).click();
-  await expect.poll(async () => (await me(other)).name).toBe(next);
+  // (The window closes as the answer lands, and takes its step in the history with it: a reload under way then is canceled. Dec 30.)
+  await expect(sheet).toHaveCount(0);
+  expect((await me(other)).name).toBe(next);
   await other.reload();
   await edit.click();
   await expect(sheet).toContainText(NAME_CHANGE_LINES.used);
