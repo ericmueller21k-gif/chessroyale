@@ -164,8 +164,8 @@
   "scoresheets.xpMark": "XP",
   "scoresheets.oddsGrand": "Считает 3 вещи, как {etching}",
   "scoresheets.what": "Я нанесу на твой предмет счётчик. Он считает что-то одно в твоих партиях.",
-  "scoresheets.online": "Он считает онлайн-партии с другими людьми, пока предмет на тебе.",
-  "scoresheets.noTrade": "После этого предмет нельзя обменять {n} {n|день|дня|дней}.",
+  "scoresheets.online": "Считает онлайн-партии, пока предмет на тебе.",
+  "scoresheets.noTrade": "Потом {n} {n|день|дня|дней} без обмена.",
   "scoresheets.example": "Пример гравировки",
   "scoresheets.newEtching": "Новая гравировка",
   "scoresheets.kept": "Нажмёшь «Позже», и кузнец сохранит её для тебя.",
@@ -178,5 +178,6 @@
   "scoresheets.wearing": "Надето",
   "scoresheets.etchIt": "Нанести",
   "scoresheets.firstStep": "Открой кейс и забери предмет.",
-  "scoresheets.openIt": "Открыть кейс"
+  "scoresheets.openIt": "Открыть кейс",
+  "scoresheets.canEtch": "Для гравировки есть {n} {n|предмет|предмета|предметов}."
 }

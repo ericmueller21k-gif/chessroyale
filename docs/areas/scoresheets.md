@@ -20,7 +20,7 @@ and the tables keep `scoresheets` and `forge` (a forge: an etching bought or won
   - **The walrus** (`characters/walrus.ts`, the town shop's second keeper, `shops.ts` `TOWN_SHOP.aside`) at his forge in the seasonal stall's
     corner (`pawnshop-art.ts`, the `forge` piece). His card (`town/board-cards.tsx` `aside`) is **his window**
     (`scoresheets/Forge.tsx` `ForgeWindow`): him at work with one sentence of what an etching does, an example row, the three terms before you
-    pay (which items; it counts online games with other people while worn; no trade for 30 days), your unused etchings by tier (Use), the
+    pay (how many of your items can be etched; it counts online games while worn; no trade for 30 days), your unused etchings by tier (Use), the
     tiers' odds and the rarest etching's chance (`forgeRows`; [shop.md](shop.md), "A buy's odds"), and the button with its price at the
     bottom, greyed in place with the reason under it. The server's refusals (Belgium, the shop resting) show on that line. Walking up to him
     stops you on row 4, clear of him; row 3 talks to him too.

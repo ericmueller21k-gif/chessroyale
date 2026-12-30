@@ -164,8 +164,8 @@
   "scoresheets.xpMark": "XP",
   "scoresheets.oddsGrand": "Compte 3 choses : {etching}",
   "scoresheets.what": "Je grave un compteur sur votre objet. Il compte une chose que vous faites en partie.",
-  "scoresheets.online": "Il compte les parties en ligne avec d'autres personnes quand vous portez l'objet.",
-  "scoresheets.noTrade": "Ensuite, vous ne pouvez pas échanger l'objet pendant {n} {n|jour|jours}.",
+  "scoresheets.online": "Compte les parties en ligne si vous le portez.",
+  "scoresheets.noTrade": "Ensuite, aucun échange pendant {n} {n|jour|jours}.",
   "scoresheets.example": "Un exemple de gravure",
   "scoresheets.newEtching": "Nouvelle gravure",
   "scoresheets.kept": "Si vous touchez Plus tard, le forgeron vous la garde.",
@@ -178,5 +178,6 @@
   "scoresheets.wearing": "Porté",
   "scoresheets.etchIt": "Graver",
   "scoresheets.firstStep": "Prenez un objet dans la caisse.",
-  "scoresheets.openIt": "Ouvrir la caisse"
+  "scoresheets.openIt": "Ouvrir la caisse",
+  "scoresheets.canEtch": "{n} de vos objets {n|peut être gravé|peuvent être gravés}."
 }

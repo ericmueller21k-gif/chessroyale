@@ -164,8 +164,8 @@
   "scoresheets.xpMark": "XP",
   "scoresheets.oddsGrand": "Cuenta 3 cosas: {etching}",
   "scoresheets.what": "Te grabo un contador en un objeto. Cuenta una cosa que haces en tus partidas.",
-  "scoresheets.online": "Cuenta las partidas en línea con otras personas mientras llevas el objeto.",
-  "scoresheets.noTrade": "Después no puedes intercambiar el objeto durante {n} {n|día|días}.",
+  "scoresheets.online": "Cuenta partidas en línea si lo llevas.",
+  "scoresheets.noTrade": "No podrás intercambiarlo en {n} {n|día|días}.",
   "scoresheets.example": "Un grabado de ejemplo",
   "scoresheets.newEtching": "Grabado nuevo",
   "scoresheets.kept": "Si tocas Luego, el herrero te lo guarda.",
@@ -178,5 +178,6 @@
   "scoresheets.wearing": "Equipado",
   "scoresheets.etchIt": "Grabar",
   "scoresheets.firstStep": "Saca un objeto de la caja.",
-  "scoresheets.openIt": "Abrir la caja"
+  "scoresheets.openIt": "Abrir la caja",
+  "scoresheets.canEtch": "{n} de tus objetos se {n|puede|pueden} grabar."
 }

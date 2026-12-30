@@ -46,7 +46,7 @@ test("the blacksmith (Dec 17, Dec 30): greyed with why when nothing can be etche
 
   // Nothing of yours can be etched: the button stays in place, greyed, the reason under it; the terms are said before you pay.
   let card = await walrusCard(page);
-  for (const words of ["For Legendary and Mythic items, riders and top-spin items.", "It counts online games with other people while you wear the item.", `You can't trade the item for ${TRACKERS.forgedTradeDays} days afterward.`]) await expect(card.getByText(words)).toBeVisible();
+  for (const words of ["0 of your items can be etched.", "It counts online games while you wear it.", `You can't trade the item for ${TRACKERS.forgedTradeDays} days afterward.`]) await expect(card.getByText(words)).toBeVisible();
   await expect(card.locator(".fg-odds li")).toHaveCount(4);
   await expect(card.getByTestId("forge-buy")).toBeDisabled();
   await expect(card.locator("#fg-buy-why")).toHaveText(FORGE_LINES.noForgeable);

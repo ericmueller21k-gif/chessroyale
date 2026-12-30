@@ -164,8 +164,8 @@
   "scoresheets.xpMark": "XP",
   "scoresheets.oddsGrand": "Zählt 3 Dinge, wie „{etching}“",
   "scoresheets.what": "Ich graviere dir einen Zähler auf dein Item. Er zählt eine Sache aus deinen Partien.",
-  "scoresheets.online": "Er zählt Online-Partien mit anderen Leuten, solange du das Item trägst.",
-  "scoresheets.noTrade": "Danach kannst du das Item {n} {n|Tag|Tage} lang nicht tauschen.",
+  "scoresheets.online": "Zählt Online-Partien, solange du es trägst.",
+  "scoresheets.noTrade": "Danach {n} {n|Tag|Tage} lang nicht tauschbar.",
   "scoresheets.example": "Eine Beispielgravur",
   "scoresheets.newEtching": "Neue Gravur",
   "scoresheets.kept": "Tippst du auf Später, hebt der Schmied sie für dich auf.",
@@ -178,5 +178,6 @@
   "scoresheets.wearing": "Angelegt",
   "scoresheets.etchIt": "Gravieren",
   "scoresheets.firstStep": "Hol dir ein Item aus der Kiste.",
-  "scoresheets.openIt": "Kiste öffnen"
+  "scoresheets.openIt": "Kiste öffnen",
+  "scoresheets.canEtch": "{n} deiner Items {n|ist|sind} gravierbar."
 }

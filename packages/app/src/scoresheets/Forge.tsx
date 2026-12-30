@@ -135,7 +135,7 @@ const SAMPLE = { etching: "by-knight", tier: "gold", slot: 1, count: 128, moves:
  * The walrus's window (his card in the room; its head, "Blacksmith", is the room's): what he does, the terms, your unused etchings, the
  * odds, and the button at the very bottom with the line under it (your coins, why it's greyed, or the server's refusal).
  */
-export function ForgeWindow({ scene }: { /** A scene's made-up window (scenes.ts `forge-window*`): its coins, forges and greyed reason. */ scene?: { coins: number; forges: ForgeView[]; why: string | null } }) {
+export function ForgeWindow({ scene }: { /** A scene's made-up window (scenes.ts `forge-window*`): its coins, items to etch, forges and greyed reason. */ scene?: { coins: number; items: number; forges: ForgeView[]; why: string | null } }) {
   useRedrawOn(onAccountChange);
   const [flow, setFlow] = useState<{ forge: ForgeView; fresh: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -166,7 +166,7 @@ export function ForgeWindow({ scene }: { /** A scene's made-up window (scenes.ts
         <EtchRow e={SAMPLE} />
       </div>
       <ul class="fg-card-terms">
-        <li>{t("scoresheets.which")}</li>
+        <li>{t("scoresheets.canEtch", { n: scene ? scene.items : forgeCopies().filter((c) => !c.block).length })}</li>
         <li>{t("scoresheets.online")}</li>
         <li>{t("scoresheets.noTrade", { n: TRACKERS.forgedTradeDays })}</li>
       </ul>
@@ -220,7 +220,7 @@ function NoItem({ crate }: { crate: boolean }) {
 
 function PickGrid({ copies, chosen, onPick }: { copies: readonly ForgeCopy[]; chosen: string | null; onPick: (c: ForgeCopy) => void }) {
   return (
-    <div class="fg-pick-grid">
+    <div class="fg-pick-grid" style={{ "--copies": copies.length }}>
       {copies.map((c) => {
         const d = itemDef(c.it.def)!;
         return (

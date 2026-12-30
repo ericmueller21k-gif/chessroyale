@@ -57,7 +57,7 @@ export function ForgeWindowScene({ greyed = false }: { greyed?: boolean }) {
     <div class="fg-scene-room">
       <div class="town-card town-mid fg-scene-card" role="dialog" aria-label={t("town.forge")}>
         <h2>{t("town.forge")}</h2>
-        <ForgeWindow scene={greyed ? { coins: 1240, forges: [], why: t("scoresheets.noForgeable") } : { coins: 1240, forges: [forge("gold")], why: null }} />
+        <ForgeWindow scene={greyed ? { coins: 1240, items: 0, forges: [], why: t("scoresheets.noForgeable") } : { coins: 1240, items: 5, forges: [forge("gold")], why: null }} />
       </div>
     </div>
   );

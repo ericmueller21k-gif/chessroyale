@@ -164,7 +164,7 @@
   "scoresheets.xpMark": "XP",
   "scoresheets.oddsGrand": "Counts 3 things, like {etching}",
   "scoresheets.what": "I'll etch a counter onto your item. It counts one thing you do in your games.",
-  "scoresheets.online": "It counts online games with other people while you wear the item.",
+  "scoresheets.online": "It counts online games while you wear it.",
   "scoresheets.noTrade": "You can't trade the item for {n} {n|day|days} afterward.",
   "scoresheets.example": "An example etching",
   "scoresheets.newEtching": "New etching",
@@ -178,5 +178,6 @@
   "scoresheets.wearing": "Wearing it",
   "scoresheets.etchIt": "Etch it",
   "scoresheets.firstStep": "Open the crate for an item you can etch.",
-  "scoresheets.openIt": "Open the crate"
+  "scoresheets.openIt": "Open the crate",
+  "scoresheets.canEtch": "{n} of your {n|items|items} can be etched."
 }
