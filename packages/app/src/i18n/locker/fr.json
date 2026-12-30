@@ -70,6 +70,8 @@
   "locker.worn": "Porté",
   "locker.hidden": "Caché par votre tenue",
   "locker.pickBoard": "Vous seul voyez votre plateau.",
+  "locker.bothColors": "Les deux",
+  "locker.randomBoard": "Au hasard",
   "locker.cantDelete": "Suppression impossible.",
   "locker.delete": "Supprimer {item} ?",
   "locker.deleteMany": "Supprimer {item} ×{n} ?",

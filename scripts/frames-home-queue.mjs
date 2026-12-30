@@ -151,7 +151,7 @@ const named = (ctx, n) =>
 
 // 1. Computer: PLAY, the lobby fills in place (someone else joins, then the bots), then the vote.
 for (const scheme of ["dark", "light"]) {
-  const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: scheme });
+  const ctx = await b.newContext({ viewport: { width: 1366, height: 768 }, colorScheme: scheme });
   await named(ctx, "Framer");
   const p = await ctx.newPage();
   p.on("pageerror", (e) => log(`pageerror ${e.message}`));
@@ -159,7 +159,7 @@ for (const scheme of ["dark", "light"]) {
   await p.getByRole("button", { name: "PLAY", exact: true }).waitFor();
   await p.waitForTimeout(1200);
   await p.screenshot({ path: `${out}/desktop-home-${scheme}.png` });
-  const other = await b.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: scheme });
+  const other = await b.newContext({ viewport: { width: 1366, height: 768 }, colorScheme: scheme });
   await named(other, "Joiner");
   const o = await other.newPage();
   await o.goto(`${base}/?pool=${pool}-${scheme}`);
@@ -192,7 +192,7 @@ for (const scheme of ["dark", "light"]) {
   await other.close();
   await ctx.close();
   // 2. PLAY then Cancel (a device that isn't in a match: one that is would go back into it).
-  const ctx2 = await b.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: scheme });
+  const ctx2 = await b.newContext({ viewport: { width: 1366, height: 768 }, colorScheme: scheme });
   await named(ctx2, "Framer");
   const p2 = await ctx2.newPage();
   await p2.goto(`${base}/?debug&pool=${pool}-${scheme}-cancel`);
@@ -222,7 +222,7 @@ for (const scheme of ["dark", "light"]) {
 // 3. Settings → Theme (computer): light to dark and back. 4. Reloading with a pick: that theme from the first frame.
 const themePick = (p, name) => p.getByRole("radiogroup", { name: "Theme" }).getByRole("radio", { name, exact: true });
 {
-  const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: "light" });
+  const ctx = await b.newContext({ viewport: { width: 1366, height: 768 }, colorScheme: "light" });
   await named(ctx, "Framer");
   const p = await ctx.newPage();
   await p.goto(`${base}/settings`);

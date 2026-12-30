@@ -1197,6 +1197,10 @@
   min-height: 64px;
   justify-content: center;
 }
+/* (Four long names take two lines on a phone: both centered under the tag, Dec 30.) */
+.es-squad .sq-row-members {
+  justify-content: center;
+}
 .dv-end .dv-result-actions {
   display: flex;
   gap: 10px;

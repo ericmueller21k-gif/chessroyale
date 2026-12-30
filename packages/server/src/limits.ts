@@ -56,6 +56,8 @@ const friends = new RateLimiter(L.friends.limit, L.friends.windowMs);
 const search = new RateLimiter(L.search.limit, L.search.windowMs);
 const trades = new RateLimiter(L.trades.limit, L.trades.windowMs);
 const dungeonSaves = new RateLimiter(L.dungeonSaves.limit, L.dungeonSaves.windowMs);
+const tracks = new RateLimiter(L.tracks.limit, L.tracks.windowMs);
+const tracksPerIp = new RateLimiter(L.tracksPerIp.limit, L.tracksPerIp.windowMs);
 
 export const TOO_MANY = "Too many requests. Wait a few seconds and try again.";
 
@@ -71,11 +73,12 @@ export const isSessionToken = (v: string | null): v is string => v !== null && /
  * like a session token (isSessionToken), and the limits are counted in order, the address first, stopping at the first
  * that refuses: a refused request uses up nothing further.
  */
-export function rateLimited(req: { ip: string | null; session: string | null; play: boolean; friends?: boolean; search?: boolean; trades?: boolean; dungeonSaves?: boolean }, now: number, ipExempt = false): number | null {
+export function rateLimited(req: { ip: string | null; session: string | null; play: boolean; friends?: boolean; search?: boolean; trades?: boolean; dungeonSaves?: boolean; tracks?: boolean }, now: number, ipExempt = false): number | null {
   const session = isSessionToken(req.session) ? req.session : null;
   const checks: [RateLimiter, string][] = [];
-  if (req.ip && !ipExempt) checks.push([perIp, req.ip]);
-  if (session) checks.push([perUser, session]);
+  // (The soundtrack counts by itself, never toward what the game's own requests may use.)
+  if (req.ip && !ipExempt) checks.push([req.tracks ? tracksPerIp : perIp, req.ip]);
+  if (session) checks.push([req.tracks ? tracks : perUser, session]);
   if (req.play) checks.push([play, session ?? `ip:${req.ip}`]);
   // (Friends' actions: a burst limit here; the daily and hourly caps are counted in D1, friends.ts.)
   if (req.friends) checks.push([friends, session ?? `ip:${req.ip}`]);

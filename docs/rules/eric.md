@@ -88,8 +88,9 @@ removed (old → new) and says whether any of them guards a rule here.
   - The real sizes are the key sizes below. Another size shows one of them, the whole page scaled as one piece, with blank space where the
     shape differs: a wide monitor keeps a height that works and gets blank space at its sides; an iPad gets a smaller real screen.
   - Never design, build or fix a layout for a size in between. Something wrong at an odd window size is fixed by fitting it to a real one.
-  - Today: a sideways tablet is the laptop's screen with bars above and below (`tablet-across.ts`). Computer windows between the key sizes
-    still rearrange themselves; fitting them is planned work (`docs/decisions/2026-12-29-only-real-sizes.md`), with its guard test.
+  - Today: a sideways tablet is the laptop's screen with bars above and below (`tablet-across.ts`). A computer window near the
+    laptop, the desktop or the small window opens as it is (`FIT_WINDOWS`, settings.ts); any other shows a real size in a scaled frame
+    (`packages/app/src/fit/`, `docs/decisions/2026-12-30-fit-screens.md`). Guards: `e2e/fit.spec.ts`, `packages/app/test/fit-size.test.ts`.
 - **Every screen change is looked at in every key size, and the idea holds in all of them (Eric, Dec 4, a standing rule).**
   "For any UI change, it has to go through every single thing we've discussed. The tablet, the phone sizes, the desktop sizes ...
   They all have to be observed based on what I'm saying, and then what like the approved fix looks like roughly ... you got to like

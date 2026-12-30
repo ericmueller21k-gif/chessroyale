@@ -25,6 +25,7 @@ import { haptic, hapticAtLift, hapticAtPress, type LiftTick } from "../haptics.t
 import { applyMove, isChess960Fen, pieceAt, sideToMove, touchesDark } from "@chessroyale/chess";
 import { BoardTurn, coordLabel, type QuarterTurn } from "../board-view.ts";
 import { BRUSHES, FILES, NO_MARKS, SLIDE_MS, arrowColor, boardInputs, boardSize, castleAim, cellOf, destsFor, drawArrows, follow, gestureMoves, highlightColor, inCheckDrawn, marksEmpty, pieceClass, pickedUp, pieceCloseTo, positionKey, premoveDests, premovePieces, premoveQueueTurn, promoAt, promoNow, premoveSquares, pressDown, promoPremoveAt, pressMove, pressUp, readPieces, refusedMove, slidePiece, squareAtPoint, stillRunning, toggleArrow, toggleSquare, userArrowShape, USER_ARROW, type BoardPiece, type Box, type PieceCode, type Premove, type Press, type PressBoard } from "./logic.ts";
+import { boardRatio } from "../fit/page.ts";
 import type { BoardProps } from "./types.ts";
 import { boardMarksOn, premovesOn } from "../prefs.ts";
 import { t, type Key } from "../i18n/index.ts";
@@ -151,7 +152,7 @@ export function OwnBoard(props: BoardProps) {
 
   // (The browser's menu never opens over the board, nor over what the screen draws on it: a right-click there is yours.)
   return (
-    <div class={`board-wrap ${small ? "board-small" : ""}`} data-tut={props.tut} data-dark-sel={darkSel ?? undefined} data-turn={turn || undefined} onContextMenu={(e) => e.preventDefault()}>
+    <div class={`board-wrap ${small ? "board-small" : ""}`} data-board-colors={props.colors} data-tut={props.tut} data-dark-sel={darkSel ?? undefined} data-turn={turn || undefined} onContextMenu={(e) => e.preventDefault()}>
       {layer}
       <BoardTurn.Provider value={turn}>{children}</BoardTurn.Provider>
       {promotion && (
@@ -668,7 +669,7 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
     const wrap = root.parentElement!;
     const size = (w: number, h: number) => {
       if (!(w > 0)) return;
-      const width = boardSize(w, window.devicePixelRatio || 1);
+      const width = boardSize(w, boardRatio());
       const height = h > 0 ? width * (h / w) : width;
       box.style.width = `${width}px`;
       box.style.height = `${height}px`;
@@ -769,7 +770,7 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
                 a.circle ? (
                   <circle key={a.key} stroke={BRUSHES[a.brush].color} stroke-width={4 / 64} fill="none" opacity={BRUSHES[a.brush].opacity} cx={a.circle.x} cy={a.circle.y} r={a.circle.r} />
                 ) : (
-                  <line key={a.key} stroke={BRUSHES[a.brush].color} stroke-width={BRUSHES[a.brush].width / 64} stroke-linecap="round" marker-end={`url(#${uid}-${a.brush})`} opacity={BRUSHES[a.brush].opacity} x1={a.x1} y1={a.y1} x2={a.x2} y2={a.y2} />
+                  <line key={a.key} stroke={BRUSHES[a.brush].color} stroke-width={a.width / 64} stroke-linecap="round" marker-end={`url(#${uid}-${a.brush})`} opacity={a.opacity} x1={a.x1} y1={a.y1} x2={a.x2} y2={a.y2} />
                 ),
               )}
             </g>

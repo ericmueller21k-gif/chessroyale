@@ -1,7 +1,7 @@
 import { mulberry32, CRYSTAL_BALL, BIRDIE_ULT, DASH_STALL, stackBeats, stackEndMs, stackRun, stackSliding, stackTapMs, stackTapsFor, RECLUSE_CHILD, RECLUSE_CUTSCENE, RECLUSE_PHASE2, BOSS_ALONE_SCORING, bossClockSettings, matchClockSettings, botSkillForRating, BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, MATCHMAKING, tookTurn, type ItemLook, type MatchmakingType, botVotes, steadyVoteOption, castPregameVote, clockAfterVote, closePregameVote, cutSeconds, extraTimeAt, midgameVote, midgameVoteAfter, pregameVotes, voteResultMs, type MidgameVoteId, type Augment, type BossBrain, type PlayerState, type Settings, type ChallengeResult } from "@chessroyale/core";
 import { GUARD_WORDS, roundDecided, MatchRunner, START_FEN, baseAt, fenAtPly, ShowdownScout, brainLine as brainWords, boardSlots, type HumanUciEngine, netBoard, type LobbyPlayer, type LivePick, toSan, type BoardSlot, type BoardState, type NetFinal, type Opening, type RoundReport, type SoloLog, type UciEngine } from "@chessroyale/chess";
 import { DICE_STEP, helpedOn, type Phase2Board, bulletClock, crowdRace, phase2Numbers, phase2Standings, phase2ToMove, botRoster, bossIntroTimeline, openingSceneMs, bossThinkMs, fireShows, bossTurnHoldMs, turnHoldKey, birdieTurnMs, birdieTurnBeats, birdieImpactMs, powerWinShowMs, dodgeTimeline, dodgeArena, dodgeEndAt, dodgeLeadMs, dodgeOver, bossTurnShowMs, judgeTaps, bossRules, kingHelpBlocked, kingMoveMs, kingStrikeMs, lightsDeadline, lightsOutTimeline, lightsRoundEnd, lastStandMs, KIT_TURN_STEPS, rushBeats, rushKeep, rushMovesLeft, rushSquares, rushTimeline, stallTimeline, nextBeat, type DueStep, type StallPlan, type TimedStep } from "@chessroyale/chess";
-import type { BossView, BoardView, DarkNote, ExitKind, FinalView, GameView, Hint, LightsView, MoveRecord, RushView, Phase, SimulView, Standing, StackView, VoteView } from "./game.ts";
+import type { BossView, BoardView, DarkNote, ExitKind, FinalView, GameView, Hint, LightsView, MoveRecord, RushView, Phase, ShownPick, SimulView, Standing, StackView, VoteView } from "./game.ts";
 import { PHASE_CHANGE, Phase2Game, cueSlash, phase2Follows, phase2Mates, phaseChangeRun } from "./recluse-phase2.ts";
 import { RECLUSE_LINES } from "./characters/recluse-lines.ts";
 import { playInPlace, resetBeats, setSuitAt, setFigureRun } from "./components/BossCharacter.tsx";
@@ -49,7 +49,7 @@ const BOSS_KILL_MS = 3800;
  */
 const REVEAL_LEAD_MS = 100;
 /** What a kept game holds beside the snapshot, your moves and the intro (KeptGame). */
-type Extras = Pick<KeptGame, "turnMs" | "powerUp" | "pending" | "moment">;
+type Extras = Pick<KeptGame, "turnMs" | "powerUp" | "pending" | "planned" | "moment">;
 /**
  * The opening library (packages/chess/data/openings.json: 350 kB of the first load's main chunk until Nov 6): its own chunk now,
  * loaded on first use. Home asks for it once the page is idle (App.tsx), and a solo match waits for it before it starts
@@ -95,6 +95,8 @@ export class SoloMatch implements GameView {
   readonly ranked = false;
   /** A solo match (App.tsx tells it apart by this, without loading this chunk). */
   readonly isSolo = true;
+  /** This game's id, kept with it on the device (KeptGame.id), so a resumed one is the same game ("?", board/played.ts). */
+  gameId = Math.random().toString(36).slice(2);
   /** The queue screen (Solo): who has a seat so far, and when they're all in. */
   readonly queueType: MatchmakingType = "solo";
   auto = false;
@@ -247,16 +249,19 @@ export class SoloMatch implements GameView {
     });
   }
 
-  livePicks(): LivePick[] | null {
+  livePicks(): ShownPick[] | null {
     const live = this.live;
-    // Hidden until you've picked; the watching team sees them all along.
-    if (!live?.picks || this.phase.kind === "play") return null;
-    const out: LivePick[] = [];
+    // Hidden until you've picked; the watching team sees them all along, and so do you beside your own party's bots (Eric, Oct 30: "You
+    // see your teammates' picks as they happen"): their arrows, and a check over each one's pawn, as in a party of people. (But a pick
+    // made with a power-up is the engine's best move: its check alone until you've picked.)
+    if (!live?.picks || (this.phase.kind === "play" && !this.settings.soloParty)) return null;
+    const secret = this.phase.kind === "play" ? this.runner.plannedPicks().powerUps : [];
+    const out: ShownPick[] = [];
     let k = 0;
     for (const [playerId, move] of live.picks) {
       let at = live.startsAt + (live.times[playerId] ?? 0);
       if (live.rushFrom !== null && at > live.rushFrom) at = live.rushFrom + 15 * k++;
-      out.push({ playerId, move, at });
+      out.push({ playerId, move: secret.includes(playerId) ? null : move, at });
     }
     if (live.mine) out.push(live.mine);
     return out;
@@ -535,7 +540,7 @@ export class SoloMatch implements GameView {
     this.watchAway();
     // (Until a rejoin's first round is under way, what it was kept with: its first keeps, the brain's loading among them, lose nothing.)
     const { turnMs, moment, ...rest } = this.resumed ?? this.extras();
-    const game = { snapshot: this.runner.snapshot(), moves: this.moves, intro: this.bossIntroDone, ...rest };
+    const game = { snapshot: this.runner.snapshot(), moves: this.moves, intro: this.bossIntroDone, id: this.gameId, ...rest };
     const key = JSON.stringify(moment ? { ...game, moment: { mine: moment.mine } } : game);
     if (!force && key === this.keptKey) return;
     this.keptKey = key;
@@ -567,8 +572,10 @@ export class SoloMatch implements GameView {
     const pending = this.scored ? { ...this.scored, ...this.plannedPicks() } : null;
     // (This turn's power-up used, its hints seen (D4).)
     const powerUp = !pending && this.phase.kind === "play" && this.hint !== null && !this.ballHint;
+    // (Beside your party's bots, their picks show before yours (livePicks): kept through your turn.)
+    const plan = !pending && this.phase.kind === "play" && this.settings.soloParty ? this.plannedPicks() : {};
     const moment = this.momentNow();
-    return { ...(turnMs > 0 ? { turnMs } : {}), ...(powerUp ? { powerUp: true as const } : {}), ...(pending ? { pending } : {}), ...(moment ? { moment } : {}) };
+    return { ...(turnMs > 0 ? { turnMs } : {}), ...(powerUp ? { powerUp: true as const } : {}), ...(pending ? { pending } : {}), ...(plan.picks ? { planned: { ...plan, picks: plan.picks } } : {}), ...(moment ? { moment } : {}) };
   }
   /**
    * A Solo raid's bot picks planned this round, kept with your move (KeptGame.pending): from your pick on they're on screen (livePicks), so
@@ -696,6 +703,7 @@ export class SoloMatch implements GameView {
       library: openings(),
       clock: gardenClock,
     });
+    this.gameId = game.id ?? this.gameId;
     this.moves = [...game.moves];
     // (Kept from before the bots beside you shared your clock (Dec 24): yours is the team's. One that had run out meanwhile, which lost
     // nothing then, gets a move's increment, so the battle isn't lost as it opens.)
@@ -2342,7 +2350,9 @@ export class SoloMatch implements GameView {
     this.kingCalled = false;
     // (A move kept as it was accepted (I2): the crowd's picks planned by then, as they were shown (D1); the God King called to play it, so
     // it's scored as his move, a charge spent, not as no move in time (D5).)
-    if (pending?.picks) this.runner.restorePlannedPicks({ picks: pending.picks, ...(pending.botPowerUps ? { powerUps: pending.botPowerUps } : {}) });
+    // (Your party's bots' picks, shown before yours, the same: `planned`.)
+    const botPlan = pending ?? r?.planned;
+    if (botPlan?.picks) this.runner.restorePlannedPicks({ picks: botPlan.picks, ...(botPlan.botPowerUps ? { powerUps: botPlan.botPowerUps } : {}) });
     if (pending?.king) {
       this.kingCalled = true;
       this.runner.kingCallers.add(HUMAN);

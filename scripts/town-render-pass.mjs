@@ -1,5 +1,5 @@
 // The town's render pass (Dec 6, notes/briefs/town-render-pass.md on claude/director-notes): one walk of the town, measured.
-// A slowed phone (Playwright's iPhone 13, CPU 4x) or a computer's window (1360 x 948 at 1x, CPU 2x), at day or night, walking the
+// A slowed phone (Playwright's iPhone 13, CPU 4x) or a computer's window (1366 x 768 at 1x, CPU 2x), at day or night, walking the
 // route of e2e/perf.spec.ts's "Chess Town" tests under `?report`: the frame report's parts (ms a frame), the frame rate's percentiles,
 // the share of frames over 20 ms and the stalls outside our code. `trace=1`: one more run under a browser-wide Chrome trace for
 // `traceSecs` of the walk: per frame, the GPU process's busy time (its main thread and Viz's), the renderer's Layerize / UpdateLayers /
@@ -28,7 +28,7 @@ const RATE = Number(arg("rate", PHONE ? "4" : "2"));
 // (`dpr=2`, Dec 6, the town engine: the window's device pixels a CSS pixel; a computer's 1 and the phone's own 3 unless given.)
 const DPR = Number(arg("dpr", "0"));
 const LOAD = arg("load", "") === "1";
-const CTX = PHONE ? { ...devices["iPhone 13"], ...(DPR ? { deviceScaleFactor: DPR } : {}) } : { viewport: { width: 1360, height: 948 }, deviceScaleFactor: DPR || 1 };
+const CTX = PHONE ? { ...devices["iPhone 13"], ...(DPR ? { deviceScaleFactor: DPR } : {}) } : { viewport: { width: 1366, height: 768 }, deviceScaleFactor: DPR || 1 };
 // (e2e/perf.spec.ts's walk: the promenade, South Street, Seam Avenue, Fountain Street, the park; START is (22, 17).)
 const ROUTE = [[22, 14], [50, 14], [53, 14], [53, 29], [34, 29], [25, 27], [22, 17]];
 const P = { outside: 18 };

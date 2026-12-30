@@ -91,9 +91,20 @@ test("chat is off by default; turning it on shows the notice once (Not now keeps
   await notice.getByRole("button", { name: "Not now" }).click();
   await expect(notice).toBeHidden();
   await expect(chat.getByRole("button", { name: "Turn on chat" })).toBeVisible();
+  // (Turn on chat closes it at once, the save still on its way: closed by the save's answer, it canceled a reload made as that landed,
+  // Dec 30.)
+  let answer = () => {};
+  const held = new Promise<void>((r) => (answer = r));
+  const save = /\/api\/me(\?|$)/;
+  await ann.route(save, async (route) => {
+    if (route.request().method() === "PATCH") await held;
+    await route.continue();
+  });
   await chat.getByRole("button", { name: "Turn on chat" }).click();
   await notice.getByRole("button", { name: "Turn on chat" }).click();
+  await expect(notice, "closed before its save is answered").toBeHidden();
   await expect(field(ann)).toBeEnabled();
+  answer();
   await expect(field(ann)).toHaveAttribute("placeholder", "Send a message");
   // Kept with the account (the server's), not only on this device. (The switch shows on at once and its save follows: read the server
   // until the save has landed, not the moment after the tap, Nov 13.)

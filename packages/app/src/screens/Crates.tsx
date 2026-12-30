@@ -1,3 +1,4 @@
+import { pageLocation } from "../fit/page.ts";
 import { PageLoading } from "../components/PageLoading.tsx";
 import type { ComponentChildren, JSX } from "preact";
 import { Fragment } from "preact";
@@ -89,14 +90,17 @@ import {
   type LockerCopy,
   type PawnColor,
   type PresentTier,
+  RANDOM_BOARD,
+  type BoardSide,
 } from "@chessroyale/core";
 import { showChest, useChestShown } from "../tutorial/ChestButton.tsx";
 import { WelcomeChestArt } from "../welcome-chest/ChestArt.tsx";
 import { chestWaits } from "../welcome-chest/unseen.ts";
 import { sayWhy } from "../said.ts";
-import { account, accountBoardColors, boardOn, deleteLockerItems, equipLockerItem, equipShopItem, grantSnowman, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, priceNow, putOnBoard, setPawnColor, type EtchingView, type ForgeCrateOpened, type Locker, type OpenForce, type Opened, type OpenedCrate, type OpenedEtching } from "../account.ts";
+import { account, boardsOn, pickBoard, deleteLockerItems, equipLockerItem, equipShopItem, grantSnowman, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, priceNow, putOnBoard, setPawnColor, type EtchingView, type ForgeCrateOpened, type Locker, type OpenForce, type Opened, type OpenedCrate, type OpenedEtching } from "../account.ts";
+import { BOARD_COLORS, BOARD_SIDES, boardPick, onPrefsChange } from "../prefs.ts";
+import { BoardPlaces, RandomBoard, boardName, sidesOf, type Place } from "../components/BoardPlaces.tsx";
 import { adminTools } from "../admin-tools.ts";
-import { BOARD_COLORS, boardColorsShown, onPrefsChange, setAccountBoard, setBoardColors, type BoardColors } from "../prefs.ts";
 import { SnowmanWon } from "../dungeon/holiday/SnowmanWon.tsx";
 import { asEnglish, inEnglish, num, t, type Key } from "../i18n/index.ts";
 import { Fit, FitWords } from "../components/Fit.tsx";
@@ -218,7 +222,7 @@ function getUnseen(): Unseen | ForgeUnseen | null {
 }
 /** In Done's place when the item is newer than this page (an installed app has no reload of its own): loads the page again at the crates, where its reveal shows. */
 export const ReloadGo = ({ cls }: { cls: string }) => (
-  <button type="button" class={`ff-button ${cls}`} onClick={() => location.assign("/shop?crates")}>
+  <button type="button" class={`ff-button ${cls}`} onClick={() => pageLocation().assign("/shop?crates")}>
     ▶ {t("notices.reload")}
   </button>
 );
@@ -1818,23 +1822,27 @@ export function BonusCard({ crate, says = t("crates.bonusBanner") }: { crate: Cr
   const { Crate } = CRATE_LOOKS[crate.look];
   const boss = isBossCrate(crate) ? crate.boss : null;
   const drawn = boss && BOSS_CRATE_PICS[boss] ? boss : null;
-  return (
-    <>
-      <span class="reveal-tier">{says}</span>
-      <span class="reveal-art cox-bonus-art">
-        {drawn ? <BossCratePic boss={drawn} /> : <Crate />}
-        {!drawn && boss && (
-          <span class="crate-row-token">
-            <TokenArt boss={boss} />
-          </span>
-        )}
-      </span>
-      <strong class="reveal-name">
-        <CrateName name={crate.name} />
-      </strong>
-    </>
-  );
+  return BonusFace({
+    says,
+    under: <strong class="reveal-name"><CrateName name={crate.name} /></strong>,
+    children: [
+      drawn ? <BossCratePic boss={drawn} /> : <Crate />,
+      !drawn && boss && (
+        <span class="crate-row-token">
+          <TokenArt boss={boss} />
+        </span>
+      ),
+    ],
+  });
 }
+/** What a card on the short beam holds (`BonusStage`): its line, its picture and what goes under it (a crate's name). (The Welcome Chest's own too.) */
+export const BonusFace = ({ says, under, children }: { says: string; under: ComponentChildren; children: ComponentChildren }) => (
+  <>
+    <span class="reveal-tier">{says}</span>
+    <span class="reveal-art cox-bonus-art">{children}</span>
+    {under}
+  </>
+);
 
 /** An opening's two items (a bonus crate's and the first's, Dec 23): which card is up, and a tap for the other. */
 type Pair = { items: ItemInstance[]; at: number; onPick: (i: number) => void };
@@ -2054,7 +2062,7 @@ export function LockerPanel({ onShop, onChampions, loading, demo }: { onShop?: (
   // (Boards and Champions show their own choices, not items.)
   const ownTab = tab === "boards" || tab === "champions";
   const wornIn = (s: ItemStack) => {
-    const id = wornOf(locker, itemDef(top(s).def)!.slot);
+    const id = wornOf(locker, s);
     return s.items.some((i) => i.id === id);
   };
   return (
@@ -2137,7 +2145,7 @@ export function LockerPanel({ onShop, onChampions, loading, demo }: { onShop?: (
                     // (Shown at once; a failed save puts the last look back and the line says so: account.ts. A board, Dec 19, goes on your
                     // boards instead, or comes off them.)
                     const slot = d.slot;
-                    if (slot === "board") void putCrateBoard(worn ? null : it.id).catch(sayWhy);
+                    if (slot === "board") void (worn ? putCrateBoard(null, placesWith(s.items.map((i) => i.id))) : putCrateBoard(it.id)).catch(sayWhy);
                     else equipLockerItem(slot, worn ? null : it.id).catch(() => undefined);
                   }}
                   onHold={
@@ -2225,121 +2233,114 @@ export function LockerPanel({ onShop, onChampions, loading, demo }: { onShop?: (
         </>
       )}
       {peek}
-      {deleting && <DeleteDialog stack={deleting} wornId={wornOf(locker, itemDef(top(deleting).def)!.slot)} onClose={() => setDeleting(null)} />}
+      {deleting && <DeleteDialog stack={deleting} wornId={wornOf(locker, deleting)} onClose={() => setDeleting(null)} />}
     </div>
   );
 }
 
-/** The copy in a slot now: a worn slot's (the locker's), or a board's (the copy on your boards, Dec 19: the shop's `board`). */
-function wornOf(locker: { equipped: Partial<Record<WornSlot, string>> }, slot: ItemSlot): string | undefined {
-  return slot === "board" ? (boardOn() ?? undefined) : locker.equipped[slot];
+/** The places (White's, Black's) holding one of these copies of a crate board. */
+const placesWith = (ids: readonly string[]): BoardSide[] => {
+  const on = boardsOn();
+  return BOARD_SIDES.filter((s) => ids.includes(on[s] ?? ""));
+};
+/** Which of a stack's copies is on: a worn slot's (the locker's), or a board's (Dec 19: the one in White's or Black's place). */
+function wornOf(locker: { equipped: Partial<Record<WornSlot, string>> }, stack: ItemStack): string | undefined {
+  const slot = itemDef(stack.items[0]!.def)!.slot;
+  if (slot !== "board") return locker.equipped[slot];
+  return stack.items.find((i) => placesWith([i.id]).length)?.id;
 }
 
 /**
- * Puts a crate board's copy on your boards (Dec 19), or (null) takes the board on them off, back to your device's free colors. Every board
- * changes at once; a failed save puts the account's board back.
+ * Puts a crate board's copy on your boards (Dec 19), for both colors unless said, or (null) takes them back to your device's free colors.
+ * Every board changes at once; a failed save puts the account's back.
  */
-export function putCrateBoard(copy: string | null): Promise<void> {
-  setAccountBoard(copy ? (crateBoardOf(account().profile?.locker?.items.find((i) => i.id === copy)?.def)?.id ?? null) : null);
-  return putOnBoard(copy).catch((e: unknown) => {
-    setAccountBoard(accountBoardColors());
-    throw e;
-  });
+export function putCrateBoard(copy: string | null, sides?: readonly BoardSide[]): Promise<void> {
+  const colors = copy ? crateBoardOf(account().profile?.locker?.items.find((i) => i.id === copy)?.def)?.id : undefined;
+  return colors ? pickBoard(colors, copy, sides) : putOnBoard(null, sides);
 }
-
-/** The free three's names (Dec 12: "Gold" became "Classic Gold", beside the board keeper's Gold Board). */
-const FREE_BOARD_NAMES = (): Record<BoardColors, string> => ({ classic: t("settings.boardClassic"), green: t("settings.boardGreen"), gold: t("settings.boardGold") });
 
 /** A square of a board preview's four by four, by column and row from its top left. */
 const at = (col: number, row: number) => ({ transform: `translate(${col * 100}%, ${row * 100}%)` });
 
 /**
  * The locker's Boards tab (Eric, Dec 19: "remove it from the settings and put it in your locker as one of the clickable things that says
- * ... boards"; Settings' board list before): small boards side by side, each a few squares in its own colors with the last move, a piece,
- * its dots and a capture ring (the stylesheet colors each from its own `data-board-colors`), so you see how it will look. Always the free
- * three (this device's pick, never sent anywhere), then every board you own: the board keeper's in his list's order, then your crate
- * boards (one each, however many copies). Tap one and every board changes at once; a bought or crate board is saved on your account, and
- * a free one tapped takes it off. Only you see your board. "Not tradeable" under every board that never trades (core boardNeverTrades:
- * the free three and the keeper's); a crate board trades as its copy does, so nothing shows under it.
+ * ... boards"; Settings' board list before): the two places at its top, White's and Black's (BoardPlaces, Dec 30), then small boards side by
+ * side, each a few squares in its own colors with the last move, a piece, its dots and a capture ring (the stylesheet colors each from its
+ * own `data-board-colors`), so you see how it will look. "?" first (a random one of yours each game), the free three (this device's pick),
+ * then every board you own: the board keeper's in his list's order, then your crate boards (one each, however many copies). Tap one and it
+ * goes in the place picked (both, as the tab opens) at once; a small king marks each color it's on for. Saved on your account; a free one is
+ * this device's. Only you see your board. "Not tradeable" under every board that never trades (core boardNeverTrades: the free three and
+ * the keeper's); a crate board trades as its copy does, so nothing shows under it.
  */
 function BoardsTab() {
   const { profile } = useAccount();
   // (A free pick changes only this device's prefs, not the account: drawn again on either.)
   useRedrawOn(onPrefsChange);
+  const [place, setPlace] = useState<Place>("both");
   const owned = profile?.shop?.owned ?? [];
   const copies = profile?.locker?.items ?? [];
-  const on = boardOn();
-  const chosen = boardColorsShown();
-  const back = (e: unknown) => {
-    setAccountBoard(accountBoardColors());
-    sayWhy(e);
-  };
-  const choices: { id: string; label: string; never: boolean; pick: () => void }[] = [
-    ...BOARD_COLORS.map((id) => ({
-      id: id as string,
-      label: FREE_BOARD_NAMES()[id],
-      never: boardNeverTrades({}),
-      pick: () => {
-        setBoardColors(id);
-        // (Your account still loading: the pick is kept and saved once it loads, so its board never comes back over the pick.)
-        if (boardOn() || !account().profile) {
-          setAccountBoard(null);
-          void putOnBoard(null).catch(back);
-        }
-      },
-    })),
-    ...BOARD_SKINS.filter((b) => owned.includes(boardItemId(b.id))).map((b) => ({
-      id: b.id,
-      label: b.name,
-      never: boardNeverTrades({}),
-      pick: () => {
-        setAccountBoard(b.id);
-        void putOnBoard(boardItemId(b.id)).catch(back);
-      },
-    })),
+  const sides = sidesOf(place);
+  const on = boardsOn();
+  const picks = { w: boardPick("w"), b: boardPick("b") };
+  // (`item`: what's saved on the account; null: a free board, this device's.)
+  const choices: { id: string; item: string | null; never: boolean }[] = [
+    { id: RANDOM_BOARD, item: RANDOM_BOARD, never: false },
+    ...BOARD_COLORS.map((id) => ({ id: id as string, item: null, never: boardNeverTrades({}) })),
+    ...BOARD_SKINS.filter((b) => owned.includes(boardItemId(b.id))).map((b) => ({ id: b.id, item: boardItemId(b.id), never: boardNeverTrades({}) })),
     ...CRATE_BOARDS.flatMap((b) => {
       const mine = copies.filter((i) => i.def === b.def);
       // (The copy on your boards, else the first: the board looks the same whichever copy it is.)
-      const copy = mine.find((i) => i.id === on) ?? mine[0];
-      if (!copy) return [];
-      return [{ id: b.id, label: b.name, never: isAdminCopy(copy.id) || boardNeverTrades({ copy }), pick: () => void putCrateBoard(copy.id).catch(sayWhy) }];
+      const copy = mine.find((i) => i.id === on.w || i.id === on.b) ?? mine[0];
+      return copy ? [{ id: b.id, item: copy.id, never: isAdminCopy(copy.id) || boardNeverTrades({ copy }) }] : [];
     }),
   ];
   return (
     <div class="locker-boards">
       <p class="muted small">{t("locker.pickBoard")}</p>
+      <BoardPlaces place={place} onPlace={setPlace} />
       <div class="bcol-list" role="radiogroup" aria-label={t("locker.tab.boards")}>
-        {choices.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            role="radio"
-            aria-checked={chosen === c.id}
-            aria-label={c.label}
-            data-board-colors={c.id}
-            class={`bcol-opt${chosen === c.id ? " on" : ""}`}
-            onClick={() => {
-              play("menuSelect");
-              c.pick();
-            }}
-          >
-            <span class="bcol-preview hb-pieces" aria-hidden="true">
-              <i class="bcol-sq bcol-last" style={at(2, 3)} />
-              <i class="bcol-sq bcol-last" style={at(2, 2)} />
-              <i class="bcol-sq bcol-sel" style={at(1, 2)} />
-              <i class="bcol-sq bcol-dot" style={at(0, 0)} />
-              <i class="bcol-sq bcol-dot" style={at(2, 0)} />
-              <i class="bcol-sq bcol-dot" style={at(3, 1)} />
-              <i class="bcol-sq bcol-ring" style={at(3, 3)} />
-              <piece class="pawn black" style={at(3, 3)} />
-              <piece class="pawn white" style={at(2, 2)} />
-              <piece class="knight white" style={at(1, 2)} />
-            </span>
-            <strong>{c.label}</strong>
-            {/* (Its place is always there, so every board's box is the same height.) */}
-            <span class="bcol-trade">{c.never ? <NotTradeable /> : null}</span>
-          </button>
-        ))}
+        {choices.map((c) => {
+          const chosen = sides.every((s) => picks[s] === c.id);
+          return (
+            <button
+              key={c.id}
+              type="button"
+              role="radio"
+              aria-checked={chosen}
+              aria-label={boardName(c.id)}
+              data-board-colors={c.id}
+              class={`bcol-opt${chosen ? " on" : ""}`}
+              onClick={() => {
+                play("menuSelect");
+                void pickBoard(c.id, c.item, sides).catch(sayWhy);
+              }}
+            >
+              {c.id === RANDOM_BOARD ? (
+                <RandomBoard />
+              ) : (
+                <span class="bcol-preview hb-pieces" aria-hidden="true">
+                  <i class="bcol-sq bcol-last" style={at(2, 3)} />
+                  <i class="bcol-sq bcol-last" style={at(2, 2)} />
+                  <i class="bcol-sq bcol-sel" style={at(1, 2)} />
+                  <i class="bcol-sq bcol-dot" style={at(0, 0)} />
+                  <i class="bcol-sq bcol-dot" style={at(2, 0)} />
+                  <i class="bcol-sq bcol-dot" style={at(3, 1)} />
+                  <i class="bcol-sq bcol-ring" style={at(3, 3)} />
+                  <piece class="pawn black" style={at(3, 3)} />
+                  <piece class="pawn white" style={at(2, 2)} />
+                  <piece class="knight white" style={at(1, 2)} />
+                </span>
+              )}
+              {/* (Over the preview's corner, so nothing moves as it comes and goes.) */}
+              <span class="bcol-for hb-pieces" aria-hidden="true">
+                {BOARD_SIDES.map((s) => picks[s] === c.id && <piece key={s} data-for={s} class={`king ${s === "w" ? "white" : "black"}`} />)}
+              </span>
+              <strong>{boardName(c.id)}</strong>
+              {/* (Its place is always there, so every board's box is the same height.) */}
+              <span class="bcol-trade">{c.never ? <NotTradeable /> : null}</span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );
@@ -2489,9 +2490,10 @@ function DeleteDialog({ stack, wornId, onClose }: { stack: ItemStack; wornId: st
     setBusy(true);
     setError(null);
     try {
-      await deleteLockerItems(ids);
       const slot = d.slot;
-      if (keep && wornId && ids.includes(wornId)) await (slot === "board" ? putCrateBoard(keep.id) : equipLockerItem(slot, keep.id));
+      const places = placesWith(ids);
+      await deleteLockerItems(ids);
+      if (keep && wornId && ids.includes(wornId)) await (slot === "board" ? putCrateBoard(keep.id, places) : equipLockerItem(slot, keep.id));
       play("menuClose");
       onClose();
     } catch (e) {

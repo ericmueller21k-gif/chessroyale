@@ -4432,6 +4432,23 @@ export const BOSS_CHECK = {
  */
 export const TABLET_ACROSS = { width: 1366, height: 768 } as const;
 
+/**
+ * Which computer windows open as they are, and which are fitted to a real size (Eric, Dec 29 and 30: only the real sizes are built, "and
+ * other than that ... they're automatically fitted"; docs/decisions/2026-12-30-fit-screens.md, packages/app/src/fit/). A window inside one of
+ * `asIs` (CSS px, both ends counted; `shape`: width over height) is drawn as it is: near the laptop and the desktop, and near the small
+ * window. Any other shows a real size, scaled as one piece. `switchAt`: as a window is dragged, another size has to fill it this many
+ * times better before it takes over, so a pixel never flips it back and forth. `on` false: no window is fitted, every one opens as it is
+ * (the one line to change and deploy if fitting goes wrong on a real computer).
+ */
+export const FIT_WINDOWS = {
+  on: true as boolean,
+  asIs: [
+    { width: [1315, 1920], height: [650, 1080], shape: [1.5, 2.3] },
+    { width: [900, 1023], height: [640, 860], shape: [0, 99] },
+  ],
+  switchAt: 1.08,
+} as const;
+
 /** How long the cut screen shows: longer when there's an augment vote to make. */
 export const cutSeconds = (s: Pick<Settings, "cutClockVote" | "stageBreakSeconds">) => (s.cutClockVote ? Math.max(s.stageBreakSeconds, 7) : s.stageBreakSeconds);
 
@@ -5118,9 +5135,17 @@ export const SEARCH_PUZZLES = {
  * RANKED_1V1.joinSeconds, as its opponent may be found and waiting. Each one in a row waits twice as long, at most `askMaxMs`.
  */
 export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000, quickTries: 20, pingEveryMs: 5_000, deadAfterMs: 10_000, answerMs: 3_000, lateMs: 500, askMs: 6_000, askMaxMs: 24_000 };
+/**
+ * A match's page shown again (the 50 v 50, raids and Squads; the app's link.ts; Dec 30): hidden more than `awayMs`, it asks for the match afresh.
+ * For `queueMs` after it's shown, what's heard may have waited out the sleep and never sets the clock back. "Reconnecting…" waits `quietMs`.
+ * `settleMs`: what the match says again then is drawn as one. `sameWorkMs`: engine work asked for again while it's under way isn't begun
+ * twice, for this long (then it is, in case the engine hangs).
+ */
+export const WAKE = { awayMs: 5_000, queueMs: 1_000, quietMs: 1_500, settleMs: 60, sameWorkMs: 5_000 };
 /** The 50 v 50's and Squads' tries to connect again: DUEL_LINK's waits for the first `quickTries` (about 10 s), then up to `slowMs` apart.
- * `lateMs`: a party's first connection still not made says "Connecting…" from then on. */
-export const MATCH_LINK = { quickTries: 8, slowMs: 8_000, lateMs: 3_000 };
+ * `lateMs`: a party's first connection still not made says "Connecting…" from then on. `answerMs`: a party's Find match with no answer by
+ * then is given up (Dec 30: greyed for good, the party having nothing to say to someone it no longer has). */
+export const MATCH_LINK = { quickTries: 8, slowMs: 8_000, lateMs: 3_000, answerMs: 10_000 };
 
 export const RANKED_1V1 = {
   /**
@@ -6798,6 +6823,12 @@ export const CAPACITY = {
     trades: { limit: 60, windowMs: 60_000 },
     /** The Holiday Dungeon's saves (POST /api/dungeon/run), per account: an honest run makes about 25, one at each checkpoint. */
     dungeonSaves: { limit: 60, windowMs: 60_000 },
+    /**
+     * The soundtrack's songs, covers, list and zip (/tracks/): budgets of their own, so listening never uses up a game's. One song is a few
+     * requests (a browser asks for it in parts, and again at each seek), the page 28, and every song downloaded one by one 27.
+     */
+    tracks: { limit: 600, windowMs: 60_000 },
+    tracksPerIp: { limit: 5_000, windowMs: 60_000 },
   },
 } as const;
 

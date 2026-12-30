@@ -190,6 +190,8 @@ function serviceWorker(): Plugin {
         // Nor the bosses' music (Nov 11, 1 to 2 MB a piece): fetched after the town's first frame or when its battle needs it
         // (music.ts), then kept in a cache of its own, piece by piece (MUSIC_HASHES below, MUSIC in sw-template.js).
         .filter((f) => !f.startsWith("/music/"))
+        // Nor the soundtrack's songs (Dec 30, about 70 MB): only its page plays them (the server's soundtrack.ts).
+        .filter((f) => !f.startsWith("/tracks/"))
         // Nor the baked town (Nov 28): its files are fetched by the town's loading screen or by home when idle (town/baked-files.ts),
         // then kept by the worker and copied to each later version that still has them (TOWN_FILES below).
         .filter((f) => !f.startsWith(`/${TOWN_PICTURES_DIR}/`))
@@ -314,6 +316,9 @@ export default defineConfig(async ({ command }) => {
       __APP_VERSION__: JSON.stringify(VERSION),
       __THEMES_HASH__: JSON.stringify(createHash("sha256").update(readFileSync(join(APP, "public/music/themes.json"))).digest("hex").slice(0, 12)),
       __TOWN_PICTURES__: JSON.stringify(baked?.manifestName ?? "order.json"),
+      // (`FIT_ASKED=1`, the e2e's builds and the dev server: a window that isn't a real size is fitted to one only where a test asks
+      // (src/fit/page.ts), as many specs and scripts use other sizes. A deploy's build never has it: there every such window is fitted.)
+      __FIT_ASKED__: JSON.stringify(command === "serve" || process.env.FIT_ASKED === "1"),
       __TOWN_TEST_PLAN__: JSON.stringify(doubled?.manifestName ?? ""),
       __TOWN_PAGES__: JSON.stringify(baked ? Object.fromEntries(TOWNS.map((t) => [t, filesOf(baked.manifest, t).map((i) => baked.manifest.files[i]!.name)])) : {}),
     },

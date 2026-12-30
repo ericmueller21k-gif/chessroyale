@@ -340,6 +340,9 @@ export interface LeftResult {
  */
 export type ExitKind = "resign" | "leave";
 
+/** A pick on screen (livePicks): its move, or null when only that it's in may show. */
+export type ShownPick = Omit<LivePick, "move"> & { move: string | null };
+
 export interface GameView {
   readonly settings: Settings;
   /** Multiplayer: the server moves the match on, so there are no "continue" taps. */
@@ -407,8 +410,9 @@ export interface GameView {
    * Crowd: the picks you're allowed to see this round, each visible from `at`
    * (local time): none until you've picked, then everyone's as they come in.
    * The watching team sees them all along. Null when hidden.
+   * A pick with no move (`null`): only that it's in shows (solo's party, a bot's power-up pick, until you've picked).
    */
-  livePicks(): LivePick[] | null;
+  livePicks(): ShownPick[] | null;
   /**
    * A Boss Battle party's battle (online): each member's seat (their color) and the leader now; your pick this turn (it
    * can change until the turn resolves); the AFK kick (docs/decisions/2026-10-30-boss-party.md). Missing elsewhere.
@@ -571,6 +575,12 @@ export const bossEndAlone = (m: Pick<GameView, "phase" | "totalPlayers">) =>
  * so it has no chat and no word on ranking (Eric, Dec 20, on Santa's result: "Is this chat supposed to be above the back to dungeon?").
  */
 export const oneSeat = (m: Pick<GameView, "settings">) => m.settings.lobbySize === 1;
+
+/**
+ * Two or more real people in a boss battle, whoever is out (Dec 30): its end page says nothing of ranking. The line counts real players
+ * against the mode's need, and told a team of four "fewer than 2 real players".
+ */
+export const bossTogether = (m: Pick<GameView, "settings" | "standings">) => !!m.settings.raid && m.standings().filter((s) => !s.isBot).length >= 2;
 
 /** A Boss Battle party's battle: you and your teammates from the Boss Battle screen (not a tower party's floor, not the Hidden Boss's room). */
 export const bossTeam = (m: Pick<GameView, "settings" | "party" | "towerParty" | "hiddenRoom">) => !!m.settings.raid && !!m.party && !m.towerParty && !m.hiddenRoom;
