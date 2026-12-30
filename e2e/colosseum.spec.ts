@@ -251,3 +251,26 @@ test("sound: no crowd noise (nothing streamed, no gear row); each floor move pla
   expect(crowd, "no crowd sound fetched").toEqual([]);
   expect(errors.filter((e) => !/WebGL|GPU stall|willReadFrequently/i.test(e))).toEqual([]);
 });
+
+test("a friend's invite shows over the arena (Dec 30), under the bar's buttons, a 16-letter name's line whole; Accept leaves for their lobby", async ({ page }) => {
+  await page.route("**/api/friends", async (route) => {
+    const now = Date.now();
+    const inv = { from: "u-wil", name: "WilhelminaWWWWWW", kind: "crowd", code: "ZZZZZ", at: now, expiresAt: now + 600_000 };
+    await route.fulfill({ json: { state: { friends: [], requests: [], sent: [], invites: [inv], blocked: [], settings: { invites: "friends", showOnline: true, dnd: false } }, now } });
+  });
+  await page.goto("/colosseum");
+  await expect(page.getByRole("heading", { name: "The Colosseum" })).toBeVisible();
+  const toast = page.locator(".fr-toast");
+  await expect(toast).toContainText("WilhelminaWWWWWW invited you", { timeout: 30_000 });
+  const at = await toast.evaluate((el) => {
+    const line = el.querySelector("strong")!;
+    const bar = document.querySelector(".col-bar")!.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    return { cut: line.scrollWidth > line.clientWidth, under: box.top >= bar.bottom, inside: box.left >= 0 && box.right <= innerWidth };
+  });
+  expect(at).toEqual({ cut: false, under: true, inside: true });
+  await page.route("**/api/lobby/ZZZZZ", (route) => route.fulfill({ json: { open: true, phase: "over" } }));
+  await toast.getByRole("button", { name: "Accept" }).click();
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/");
+});

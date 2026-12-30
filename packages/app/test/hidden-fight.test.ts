@@ -1,0 +1,47 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { account } from "../src/account.ts";
+import { forgetSeat } from "../src/net.ts";
+import { HIDDEN_FIGHT_KEY, keepHiddenFight, keptHiddenFight } from "../src/town/hidden-fight.ts";
+
+/** The Hidden Boss's fight kept on the device (Dec 30: a page loaded again during the summoning or the fight goes on as his room's). */
+beforeEach(() => {
+  const m = new Map<string, string>();
+  vi.stubGlobal("localStorage", { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+it("is kept by its lobby's code, however it's typed, and no other's", () => {
+  keepHiddenFight({ uid: "me", lobby: "ab2cd", pass: "p", seat: 2 });
+  for (const code of [undefined, "AB2CD", "ab2cd"]) expect(keptHiddenFight(code)).toEqual({ uid: "me", lobby: "AB2CD", pass: "p", seat: 2 });
+  expect(keptHiddenFight("ZZZZZ")).toBeNull();
+});
+
+it("goes with the device's seat, however you left (resigned, put out, over), and stays when another lobby's goes", () => {
+  keepHiddenFight({ uid: "me", lobby: "AB2CD", pass: "p", seat: 0 });
+  forgetSeat("ZZZZZ");
+  expect(keptHiddenFight()).not.toBeNull();
+  forgetSeat("ab2cd");
+  expect(keptHiddenFight()).toBeNull();
+});
+
+it("is its account's: another account on the device neither sees it nor drops it", () => {
+  keepHiddenFight({ uid: "me", lobby: "AB2CD", pass: "p", seat: 0 });
+  const state = account() as { profile: unknown };
+  const was = state.profile;
+  try {
+    state.profile = { user: { id: "someone" } };
+    expect(keptHiddenFight()).toBeNull();
+    forgetSeat("AB2CD");
+    state.profile = { user: { id: "me" } };
+    expect(keptHiddenFight()).toMatchObject({ uid: "me", lobby: "AB2CD" });
+  } finally {
+    state.profile = was;
+  }
+});
+
+it("reads anything else there as none", () => {
+  for (const v of ["", "{", "null", "[]", '{"lobby":"AB2CD"}', '{"uid":"me","lobby":5,"pass":"p","seat":1}', '{"lobby":"AB2CD","pass":"p","seat":1}']) {
+    localStorage.setItem(HIDDEN_FIGHT_KEY, v);
+    expect(keptHiddenFight(), v).toBeNull();
+  }
+});

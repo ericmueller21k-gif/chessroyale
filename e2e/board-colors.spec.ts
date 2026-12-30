@@ -446,7 +446,9 @@ async function boardPlayer(browser: Browser, name: string, picks: { w: string; b
     const w = window as unknown as { __drawn: string[] };
     w.__drawn = [];
     const frame = () => {
-      const c = document.querySelector(".board-wrap[data-board-colors], .mw-board[data-board-colors], .mw-board [data-board-colors]")?.getAttribute("data-board-colors");
+      const board = document.querySelector(".board-wrap[data-board-colors], .mw-board[data-board-colors], .mw-board [data-board-colors]");
+      // (The search's puzzle, before a 1 v 1, isn't the game's board.)
+      const c = !board?.closest(".dv-search") && board?.getAttribute("data-board-colors");
       if (c && w.__drawn.at(-1) !== c) w.__drawn.push(c);
       requestAnimationFrame(frame);
     };
@@ -489,4 +491,51 @@ test("a board for each color in a 1 v 1 (Dec 30): the player of White sees their
   for (const p of [each, any]) await expect(p.getByTestId("es-title")).toBeVisible({ timeout: 20_000 });
   expect([await colorsOf(each), await colorsOf(any)]).toEqual([mine, random]);
   expect([await drawn(each), await drawn(any)]).toEqual([[mine], [random]]);
+});
+
+test("a board for each color in Focus mode's 1 v 1 (Dec 30): White's player sees their White board, Black's their Black one, the same after a reload; Random is one board per game, on the end page too", async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const two = await Promise.all(["Fay", "Fox"].map((n) => boardPlayer(browser, n, { w: "green", b: "gold" })));
+  // (Runs after boardPlayer's own: these picks, once the test has set them.)
+  for (const p of two)
+    await p.addInitScript(() => {
+      localStorage.setItem("brc.focusMode", "1");
+      if (sessionStorage.getItem("random")) for (const k of ["brc.boardColors", "brc.boardColorsBlack"]) localStorage.setItem(k, "random");
+    });
+  type Duel = { move(m: string): void; resign(): void; snapshot(): { phase: string; moves: string[]; you: "w" | "b" } };
+  const snap = (p: Page) => p.evaluate(() => (window as unknown as { duel?: Duel | null }).duel?.snapshot() ?? null).catch(() => null);
+  const drawn = (p: Page) => p.evaluate(() => (window as unknown as { __drawn: string[] }).__drawn);
+  const pool = `bf${Math.random().toString(36).slice(2, 9)}`;
+  await Promise.all(two.map((p) => p.goto(`/1v1?nolanding&debug&pool=${pool}`)));
+  /** In play on Focus mode's own screen (no pawns by the names), with one board drawn since the page opened: which. */
+  const board = async (p: Page) => {
+    await expect.poll(async () => (await snap(p))?.phase, { timeout: 45_000 }).toBe("play");
+    await expect(p.locator(".board-wrap[data-board-colors]").first()).toBeVisible();
+    await expect(p.locator(".dv-strip.dv-you")).toBeVisible();
+    await expect(p.locator(".dv-strip-pawn")).toHaveCount(0);
+    const all = await drawn(p);
+    expect(all).toHaveLength(1);
+    return all[0]!;
+  };
+  const sides = await Promise.all(two.map(async (p) => [await board(p), (await snap(p))!.you] as const));
+  expect([...sides].sort()).toEqual([["gold", "b"], ["green", "w"]]);
+  await Promise.all(two.map((p) => p.reload()));
+  expect(await Promise.all(two.map(board))).toEqual(sides.map(([b]) => b));
+  // Random for both. (The first page after it waits with the board last on screen, the old pick's: match-wait.tsx. From then on, one board.)
+  await Promise.all(two.map((p) => p.evaluate(() => sessionStorage.setItem("random", "1"))));
+  await Promise.all(two.map((p) => p.reload()));
+  for (const p of two) await expect(p.locator(".board-wrap[data-board-colors]").first()).toBeVisible({ timeout: 30_000 });
+  const random = await Promise.all(two.map(colorsOf));
+  for (const r of random) expect(["classic", "green", "gold"]).toContain(r);
+  await Promise.all(two.map((p) => p.reload()));
+  expect(await Promise.all(two.map(board))).toEqual(random);
+  // (A move each, so it counts and its end page comes.)
+  const order = sides[0]![1] === "w" ? two : [...two].reverse();
+  for (const [i, m] of ["e2e4", "e7e5"].entries()) {
+    await order[i]!.evaluate((m) => (window as unknown as { duel: Duel }).duel.move(m), m);
+    for (const p of two) await expect.poll(async () => (await snap(p))?.moves.length).toBe(i + 1);
+  }
+  await two[0]!.evaluate(() => (window as unknown as { duel: Duel }).duel.resign());
+  for (const p of two) await expect(p.getByTestId("es-title")).toBeVisible({ timeout: 20_000 });
+  expect(await Promise.all(two.map(drawn))).toEqual(random.map((r) => [r]));
 });

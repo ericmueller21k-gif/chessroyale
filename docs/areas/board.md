@@ -82,7 +82,7 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
   `.hb-board`'s ground, `--sq-light` its `::before` layer, masked to the 32 light squares: both plain CSS colors, so a
   pick shows at once on every board with nothing redrawn), the last move, the picked square, the move dots and capture
   rings, and the coordinates' two inks. **Every board that goes through `OwnBoard` follows it, by the color you play**
-  (`board/played.ts`: the screen says its game's id and your side, `PlayedIn`; the board's own `data-board-colors` carries it): 1 v 1 and its end page yours;
+  (`board/played.ts`: the screen says its game's id and your side, `PlayedIn`; the board's own `data-board-colors` carries it): 1 v 1 (Focus mode too) and its end page yours;
   50 v 50, two boards, boss battles, raids and the tower your team's, their votes, reveals, end pages and replays too; Squads your color on each board, White's on one you watch; auto chess yours;
   Classic, where you rotate, the side at the bottom. No color of yours, White's: puzzles, watching, the live windows, the Colosseum, tutorials, history, previews. Random is one of yours by the game's id
   (core `randomBoard`), kept on the device for the last few games (`brc.boardsDrawn`), so a reload draws the same even if you won a board meanwhile; one you trade away is drawn anew.
@@ -234,7 +234,7 @@ game settings (`prefs.ts`). Your arrows' size: `USER_ARROW` (logic.ts); their co
   for a capture or a promotion, never for an allowed one or a turn nothing limits; the dock's words for it).
 - Board colors: `packages/app/test/board-colors.test.ts` (Classic by default, remembered, unknown values ignored, on `<html>`,
   nothing sent); `e2e/board-colors.spec.ts` (pick Green: a match's dark squares are green, computed and painted; a reload keeps
-  it; Classic gives today's colors back; the two places; a 1 v 1 by color with Random through reloads); app `board-places.test.ts`.
+  it; Classic gives today's colors back; the two places; a 1 v 1 by color with Random through reloads, in Focus mode too); app `board-places.test.ts`.
 - Arrows, highlights and premoves: `packages/app/test/board-tools.test.ts` (colors by the key held, drawing and taking
   away, the knight's L, premove destinations, the pieces with premoves made, the queue playing, a premove made illegal
   cancelling it and those after, a power's refusal, the phone's one, kept by key); `e2e/board-tools.spec.ts` (a 1 v 1

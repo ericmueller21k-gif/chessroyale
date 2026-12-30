@@ -48,3 +48,6 @@ export function useBoardColors(orientation: "white" | "black"): string {
  */
 export const playedMatch = (m: Pick<GameView, "standings" | "boss"> & { code?: string; gameId?: string }): Played =>
   played(m.code ?? m.gameId ?? gameId(m), myTeam(m) ?? m.boss?.crowdSide ?? null);
+
+/** A 1 v 1's, on its normal screen and Focus mode's: your color, and its code (one with none: a game on this device). */
+export const playedDuel = (session: object, snap: { code?: string | null; you: BoardSide }): Played => played(snap.code ?? gameId(session), snap.you);
