@@ -166,6 +166,13 @@ describe("parties", () => {
     expect(P.core.view().leaderId).toBe(ids[2]);
   });
 
+  it("each member's account goes with them, so the friends sheet can say who's in (Dec 30); a guest has none", () => {
+    const P = party();
+    const a = P.core.connect(undefined, { name: "Ann", v: SQUADS_PROTOCOL, userId: "u-ann" });
+    P.core.connect(undefined, { name: "Guest", v: SQUADS_PROTOCOL });
+    expect(P.view(a.ok ? a.memberId : "")!.party.members.map((m) => [m.name, m.uid])).toEqual([["Ann", "u-ann"], ["Guest", undefined]]);
+  });
+
   it("only the members PLAY took seats for are sent to the lobby: one who was away, or came by the link after it, stays in the party (Dec 30)", () => {
     const P = party();
     const join = (name: string) => {

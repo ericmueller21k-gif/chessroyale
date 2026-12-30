@@ -8,3 +8,6 @@ Eric: "Send a helper to test parties in each mode where you can have multiple pe
 - **The waiting room** seats your party beside you, as 50 v 50 does. The frames no longer overlap, and pawns there are a tenth
   smaller, so tall hats clear the squad's name.
 - **The final's card** on the small phone no longer covers the clocks. The tips' ring on a sideways tablet is on its button.
+- **Small ones (the director's list):** a token's rival better by under a tenth of a pawn shows two decimals, as "better by 0.0 pawns" read
+  as a mistake ("was within" says the rival was *worse* in German and Russian). A code pasted with a space in front keeps its last letter. A
+  code no party has says so. The friends sheet shows a joined friend "In party" (members carry their account's id, as in 50 v 50).

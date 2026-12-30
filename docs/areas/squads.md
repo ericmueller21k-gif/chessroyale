@@ -145,7 +145,7 @@ move.
     differ (`choose`: "no_tokens"). After the half the server asks the judge (`judgeTokenUse` over the bot engine's
     top moves for the position, from players' devices): the best move, and every other worse by `refundGap` (0.37 of
     expected score, about two pawns from level), refunds it (`settleTokenUse`); no judge, no refund. Every use, its
-    verdict and its numbers (pawns' worth: the gap over `pawnWorth`) make the post-match breakdown.
+    verdict and its numbers (pawns' worth: the gap over `pawnWorth`) make the post-match breakdown (a better rival under 0.1: two decimals).
   - **The final** (one board): the whole squad to move votes (one duty, four players). Every pick made in time counts
     once; the most picked move plays; a tie for the most, a seeded coin between the tied moves; nobody picked, the
     timeout move (the "vote" event, `random: true`). Picks show live to their own squad only. No tokens.

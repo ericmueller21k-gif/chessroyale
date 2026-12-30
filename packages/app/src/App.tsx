@@ -2087,7 +2087,8 @@ export function App() {
     forgetParty(code, "boss");
     setSquadsNote(t("notices.partyClosed"));
   }, [raidOpen, !!match]);
-  const joinParty = async (code: string) => {
+  /** `typed`: a code from the join form, so with no such party it may be a slip: "There's no party with that code." (Dec 30). */
+  const joinParty = async (code: string, typed = false) => {
     setPartyError(null);
     setPartyOpen(true);
     const p = new PartyClient(code.toUpperCase(), partyPlaced);
@@ -2105,7 +2106,7 @@ export function App() {
     if (open === false) {
       forgetParty(code);
       setParty((old) => (old === p ? null : old));
-      return setPartyError(t("notices.partyClosed"));
+      return setPartyError(t(typed ? "notices.noParty" : "notices.partyClosed"));
     }
     show();
     if (location.pathname !== "/") history.replaceState(null, "", `/${location.search}`);
@@ -2156,7 +2157,7 @@ export function App() {
       onlineLocked={mustSignInToPlayOnline()}
       admin={!!profile?.admin}
       onCreate={() => void makeParty()}
-      onJoin={(code) => void joinParty(code)}
+      onJoin={(code) => void joinParty(code, code !== partyLinkCode)}
       onTest={(start) => {
         setPartyOpen(false);
         void squadsTestLobby(start).then((r) => ("code" in r ? joinSquads(r.code) : setPartyError("error" in r ? r.error : "Couldn't make a test lobby.")));

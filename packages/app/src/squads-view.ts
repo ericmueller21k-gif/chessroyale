@@ -541,13 +541,15 @@ export function tokenWords(u: Pick<TokenUse, "fen" | "move" | "verdict">): strin
   const v = u.verdict;
   if (!v) return t("squads.tokenWaiting", { move });
   const rival = v.rival ? sanOf(u.fen, v.rival) : null;
-  const pawns = (x: number | undefined) => (x === 1 ? t("squads.onePawn", { n: dec(1) }) : t("squads.pawns", { n: dec(x ?? 0) }));
+  const pawns = (x: number | undefined) => (x === 1 ? t("squads.onePawn", { n: dec(1) }) : t("squads.pawns", { n: dec(x ?? 0, x && x < 0.1 ? 2 : 1) }));
   switch (v.why) {
     case "only_move":
       return t("squads.tokenOnly", { move, pawns: pawns(v.pawns) });
     case "close":
       return v.mate ? t("squads.tokenMates", { move, rival: `${rival}` }) : v.pawns ? t("squads.tokenWithin", { move, rival: `${rival}`, n: dec(v.pawns) }) : t("squads.tokenAsGood", { move, rival: `${rival}` });
     case "better":
+      // (None of the judge's moves stood out, and yours wasn't among them: no number to give.)
+      if (!v.pawns) return t("squads.tokenAsGood", { move, rival: `${rival}` });
       return t(v.atLeast ? "squads.tokenBetterLeast" : "squads.tokenBetter", { move, rival: `${rival}`, pawns: pawns(v.pawns) });
     case "unranked":
       return t("squads.tokenUnranked", { move });

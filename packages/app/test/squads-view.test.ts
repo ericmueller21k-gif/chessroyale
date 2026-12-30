@@ -395,6 +395,9 @@ describe("Squads v2 on screen: blocks and tokens", () => {
     expect(tokenWords(use({ refunded: false, why: "close", rival: "g1f3", pawns: 0 }))).toBe("e4: not refunded, Nf3 was just as good");
     expect(tokenWords(use({ refunded: false, why: "close", rival: "g1f3", pawns: 0, mate: true }))).toBe("e4: not refunded, Nf3 mates too");
     expect(tokenWords(use({ refunded: false, why: "better", rival: "g1f3", pawns: 0.6 }))).toBe("e4: not refunded, Nf3 was better by 0.6 pawns");
+    // (Under a tenth of a pawn: "better by 0.0 pawns" read as a mistake. Dec 30.)
+    expect(tokenWords(use({ refunded: false, why: "better", rival: "g1f3", pawns: 0.04 }))).toBe("e4: not refunded, Nf3 was better by 0.04 pawns");
+    expect(tokenWords(use({ refunded: false, why: "better", rival: "g1f3", pawns: 0, atLeast: true }))).toBe("e4: not refunded, Nf3 was just as good");
     expect(tokenWords(use({ refunded: false, why: "better", rival: "g1f3", pawns: 1, atLeast: true }))).toBe("e4: not refunded, Nf3 was better by at least 1.0 pawn");
     expect(tokenWords(use({ refunded: false, why: "no_judge" }))).toBe("e4: not refunded, no device could judge it");
     expect(tokenWords(use({ refunded: false, why: "unranked" }))).toBe("e4: not refunded, the judge couldn't rank the other moves");
