@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 ~02:40Z. Five Mythic boards SENT to Eric** (`stills/mythic-boards` 4f9915a1): Fire & Ice (earned), Starlight, Firefly Garden, Colosseum, Crown Jewels. Asked: build all five at 800 coins, with the wider computer shop card? The helper waits; step 2 after board-per-color merges, full lane.
+- 50 v 50 party tester: friends get the queue's dashed ring in the cut grid (own last commit, Eric sees a still first).
+
 - **Dec 30 ~02:30Z. Party faults so far:** (1) tower: the lead passes to whoever is back first after each floor (also a reload); fix for EVERY kind of party goes with the tower helper (`claude/party-tower`, own commit first; then tell Squads' helper the sha). (2) Squads: a friend or away member who opens the invite mid-game lands on an error page; fix with Squads' helper (`placed`, `squads-party.ts`). Both change saved party state: one reviewer for both.
 
 - **Dec 30 ~02:30Z. #1902 (three guard fixes) MERGED** as 3102fa420 (2,309 passed, 0 failed, 0 flaky). Main's own run being watched.
