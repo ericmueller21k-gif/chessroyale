@@ -7,5 +7,6 @@ Eric: every piece taken shows left of the clock, in the order taken: one, a stac
 - Looking back shows the pieces taken by then, as the end page does (the director's call).
 - A scoresheet's pop ends at the clock. It lies over pieces, in its short form, only with no other room.
 - The name gives way: on the normal screen at 360 px a 16-letter one can end in "…".
+- The end page's steps say "81 of 81 · 41. Qg7#", without "Move" (the director's call), in the room of the game's widest move.
 - The server sends each move's time, for the list. An older server's game shows none.
 - The tutorial's match has a new capture (3… d5 4. Bxd5): its only one was the mate.

@@ -208,7 +208,9 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
   const etchMoves = () => (etch ? etchGame.slice(0, played) : null);
   const finMoves = () => fin && (ended && fin.reason === "checkmate" ? fin.moves : fin.moves.slice(0, -1));
   const over = () => ends && ended;
-  const moves = () => (mid ? midMoves : null) ?? finMoves() ?? etchMoves() ?? (ends ? (step === "win" ? UCI : UCI.slice(0, 6)) : reconnect || step === "play" ? UCI.slice(0, 4) : []);
+  // (The end page's `&turns=28`: the knights out and back that many times before the mate, a game of 119 moves.)
+  const turns = Array.from({ length: 4 * Number(q.get("turns") ?? 0) }, (_, i) => ["g1f3", "g8f6", "f3g1", "f6g8"][i % 4]!);
+  const moves = () => (mid ? midMoves : null) ?? finMoves() ?? etchMoves() ?? (ends ? [...turns, ...(step === "win" ? UCI : UCI.slice(0, 6))] : reconnect || step === "play" ? UCI.slice(0, 4) : []);
   const sans = () => (mid ? MID_SAN : etch ? ETCH_SAN.slice(0, played) : ends ? (step === "win" ? SAN : SAN.slice(0, 6)) : reconnect || step === "play" ? SAN.slice(0, 4) : []);
   const xp = sampleXp(step === "win");
   const talk: DuelTalk = {

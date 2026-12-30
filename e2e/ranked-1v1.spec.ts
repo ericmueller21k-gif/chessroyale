@@ -660,21 +660,40 @@ test("the line beside your clock is whole in every computer window, from the vot
 });
 
 /**
- * The end page has the moves' steps in your strip as well as the clock and the pieces (the review of Dec 30), and its words are wider in a long
- * game: the scene's 7 moves, then the finisher's 81. In the smallest window a 16-letter name beside a flag is cut in a long game.
+ * The end page has the moves' steps in your strip as well as the clock and the pieces (the review of Dec 30). They say "119 of 119 · 60. Qxf7#",
+ * the whole sentence in their label (the director), in the room of the game's widest move: nothing beside them moves as you step.
  */
-test("a computer's end page: 16-letter names are whole in both strips in every computer window, after a short game and a long one", async ({ browser }) => {
+test("a computer's end page: 16-letter names beside a flag are whole in every computer window and language, after 7 moves, 81 and 119, and stay put as you step", async ({ browser }) => {
   test.skip(!isComputer(), "a computer only: a phone's end page has no strips");
-  const p = await (await browser.newContext({ viewport: { width: 900, height: 700 } })).newPage();
-  for (const [width, height] of [[900, 700], [1366, 768], [1920, 1080]] as const) {
-    await p.setViewportSize({ width, height });
-    for (const [q, of] of [["&flag", 7], [width === 900 ? "&finisher&king=corner" : "&flag&finisher&king=corner", 81]] as const) {
-      await p.goto(`/?scene=duel-win&long${q}`);
-      await expect(p.locator(".dv-steps-text")).toContainText(`of ${of}`, { timeout: 30_000 });
-      await p.evaluate(() => document.fonts.ready);
-      expect(await lettersSeen(p, ".dv-strip .dv-name"), `${width} × ${height}, ${of} moves`).toEqual([16, 16]);
-    }
-  }
+  test.setTimeout(3 * 60_000);
+  await Promise.all(
+    ([[900, 700], [1366, 768], [1920, 1080]] as const).map(async ([width, height]) => {
+      const p = await (await browser.newContext({ viewport: { width, height } })).newPage();
+      const text = p.locator(".dv-steps-text");
+      const whole = async (q: string, of: number, lang = "en") => {
+        await p.goto(`/?scene=duel-win&long&flag${q}`);
+        await p.evaluate((lang) => localStorage.setItem("brc.lang", lang), lang);
+        await p.reload();
+        await expect(text.locator("span").first()).toHaveText(new RegExp(`^${of}\\D+${of} · \\d+[.…] \\S+$`), { timeout: 30_000 });
+        await p.evaluate(() => document.fonts.ready);
+        expect(await lettersSeen(p, ".dv-strip .dv-name"), `${width} × ${height}, ${of} moves, ${lang}`).toEqual([16, 16]);
+      };
+      await whole("", 7);
+      await expect(text).toHaveAttribute("aria-label", "Move 7 of 7 · 4. Qxf7#");
+      for (const lang of ["de", "ru", "es", "fr", "pt-BR"]) await whole("&turns=28", 119, lang);
+      await whole("&turns=28", 119);
+      await whole("&finisher&king=corner", 81);
+      const places = () => p.evaluate(() => [...document.querySelectorAll(".dv-you .dv-name, .dv-you .dv-clock, .dv-steps .nav-btn")].map((e) => e.getBoundingClientRect()).flatMap((r) => [Math.round(r.left), Math.round(r.right)]));
+      const before = await places();
+      for (let i = 80; i > 60; i--) {
+        await p.locator(".dv-steps .nav-btn").first().click();
+        await expect(text.locator("span").first()).toContainText(`${i} of 81`);
+        const now = await places();
+        for (const [k, x] of now.entries()) expect(Math.abs(x - before[k]!), `${width} × ${height}, at ${i}: nothing beside the steps moves`).toBeLessThanOrEqual(1);
+      }
+      await p.context().close();
+    }),
+  );
 });
 
 /**

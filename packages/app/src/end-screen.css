@@ -1381,15 +1381,28 @@
   font-weight: 700;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+  display: inline-grid;
+  justify-items: center;
 }
-/* (A small window's strip: closer together, so a 16-letter name is whole there, but for a flag's in a long game; Dec 30.) */
+.dv-steps-text > span {
+  grid-area: 1 / 1;
+}
+.dv-steps-room {
+  visibility: hidden;
+}
+/* (A small window's strip: closer together, the clock only as wide as its time, so a 16-letter name beside a flag is whole there after a
+   long game too; Dec 30.) */
 @container (max-width: 560px) {
   .dv-strip > .dv-steps {
     gap: 2px;
     margin-left: -3px;
   }
   .dv-steps .nav-btn {
-    width: 26px;
+    width: 24px;
+    padding: 0;
+  }
+  .dv-strip:has(.dv-steps) > .dv-clock::before {
+    content: none;
   }
   .dv-steps-text {
     font-size: 11px;
