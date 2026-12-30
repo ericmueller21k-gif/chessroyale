@@ -77,6 +77,7 @@
   "notices.leftResigned": "Você abandonou a partida.",
   "notices.matchEnded": "Essa partida terminou.",
   "notices.partyClosed": "Esse grupo foi fechado.",
+  "notices.noParty": "Não há nenhum grupo com esse código.",
   "notices.lobbyClosed": "Essa sala foi fechada.",
   "notices.lobbyStarted": "Essa sala já começou ou foi fechada.",
   "notices.noResume": "Não deu para retomar a partida.",

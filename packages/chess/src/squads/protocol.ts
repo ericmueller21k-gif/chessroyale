@@ -477,7 +477,7 @@ export interface NetPartyMember {
   look?: ItemLook;
   ready?: boolean;
   bot?: true;
-  /** Their account (View profile; a 50 v 50 party's friends sheet shows them "In party"). */
+  /** Their account (View profile; the party's friends sheet shows them "In party"). */
   uid?: string;
 }
 

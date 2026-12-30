@@ -109,9 +109,14 @@ export interface PartyRecord {
   counter: number;
   state: NetParty["state"];
   /** In line: the matchmaker's ticket, the seats asked for and their pass, and when to ask again. */
-  queue?: { ticket: string | null; size: number; pass: string; retryAt: number };
+  queue?: { ticket: string | null; size: number; pass: string; retryAt: number; members?: string[] };
   busy?: NetParty["busy"];
   placed?: NonNullable<NetParty["placed"]>;
+  /**
+   * A Squads party: the members (ids) its last PLAY took seats for. `placed` is theirs alone: anyone who came, or came back, after it has
+   * no seat there and stays in the party (Dec 30: they were sent to "Can't join"). Missing (a party from before): everyone's, as it was.
+   */
+  placedFor?: string[];
   /** The last time anyone did anything (a party nobody is in closes SQUADS_LOBBY.partyIdleMinutes after it). */
   activeAt: number;
   /**
@@ -229,7 +234,9 @@ export class PartyCore {
     const boss = this.seated;
     const crowd = this.r.kind === "crowd";
     const tower = this.r.kind === "tower";
-    const placed = this.r.placed ? (boss ? { ...this.r.placed, pass: (forId && this.r.passes?.[forId]) || "" } : { ...this.r.placed }) : null;
+    // (A Squads party's lobby has seats for the members its PLAY counted: to anyone else the party is simply open.)
+    const noSeat = !!forId && this.r.state === "placed" && !!this.r.placedFor && !this.r.placedFor.includes(forId);
+    const placed = this.r.placed && !noSeat ? (boss ? { ...this.r.placed, pass: (forId && this.r.passes?.[forId]) || "" } : { ...this.r.placed }) : null;
     const look = (m: PartyMember) => (m.look && Object.keys(m.look).length ? { look: m.look } : {});
     return {
       code: this.r.code,
@@ -238,14 +245,15 @@ export class PartyCore {
         id: m.id,
         name: m.name,
         connected: m.connected,
-        ...(boss ? { seat: m.seat ?? 0, ready: !!m.ready, ...look(m), ...(m.bot ? { bot: true as const } : {}), ...(m.userId ? { uid: m.userId } : {}) } : {}),
-        ...(crowd ? { ...look(m), ...(m.userId ? { uid: m.userId } : {}) } : {}),
+        ...(boss ? { seat: m.seat ?? 0, ready: !!m.ready, ...look(m), ...(m.bot ? { bot: true as const } : {}) } : {}),
+        ...(crowd ? look(m) : {}),
+        ...(m.userId ? { uid: m.userId } : {}),
       })),
       max: this.max,
       ...(boss && this.r.boss ? { boss: { ...this.r.boss } } : {}),
       ...(crowd ? { kind: "crowd" as const, invited: this.openInvites().map(({ uid, name, expiresAt }) => ({ uid, name, expiresAt })) } : {}),
       ...(tower ? { kind: "tower" as const, tower: { plan: this.towerPlanView(), open: !!this.r.tower?.open, ...(this.towerFloorOn ? { floor: true as const } : {}), ...(this.towerContinues ? { closed: true as const } : {}), ...(this.r.tower?.at ? { at: this.r.tower.at } : {}) } } : {}),
-      state: this.r.state,
+      state: noSeat ? "open" : this.r.state,
       ...(placed ? { placed } : {}),
       ...(this.r.state === "queueing" && this.r.busy ? { busy: { ...this.r.busy } } : {}),
       ...(crowd && this.r.awayStopped && this.r.state === "open" ? { stopped: "away" as const } : {}),
@@ -253,7 +261,7 @@ export class PartyCore {
   }
 
   private broadcast() {
-    const shared: PartyOutgoing | null = this.seated ? null : { t: "party", party: this.view() };
+    const shared: PartyOutgoing | null = this.r.kind !== "crowd" ? null : { t: "party", party: this.view() };
     for (const m of this.r.members) if (m.connected) this.io.send(m.id, shared ?? { t: "party", party: this.view(m.id) });
   }
 
@@ -835,8 +843,9 @@ export class PartyCore {
     delete this.r.awayStopped;
     this.r.state = "queueing";
     delete this.r.placed;
+    delete this.r.placedFor;
     delete this.r.busy;
-    this.r.queue = { ticket: null, size, pass: this.random(), retryAt: this.io.now() };
+    this.r.queue = { ticket: null, size, pass: this.random(), retryAt: this.io.now(), ...(this.r.kind ? {} : { members: this.r.members.filter((m) => m.connected).map((m) => m.id) }) };
     this.broadcast();
   }
 
@@ -869,6 +878,7 @@ export class PartyCore {
     if (a && "code" in a) {
       this.r.state = "placed";
       this.r.placed = { lobby: a.code, pass: q.pass, at: this.io.now() };
+      if (q.members) this.r.placedFor = q.members;
       delete this.r.queue;
       delete this.r.busy;
     } else {
