@@ -8,3 +8,7 @@ Nothing in the game changes.
 - **back-into-match, a phone asleep in Squads:** the test slept the phone for 7 seconds and expected a message to have waited for it. A quiet
   match can go longer than that without one. The phone now sleeps until a message is waiting, up to 45 seconds more. What it checks on waking
   is the same.
+
+**A third, the same day:** dungeon-save, "a move before the server answers". The pieces and Start over stay greyed for 4 seconds, and the test looked
+at them one after the other from outside; on a slow machine the 4 seconds ran out in between. The page now notes both itself, on the first
+frame the maze is ready. With Start over left ungreyed on purpose, the test fails as it should.
