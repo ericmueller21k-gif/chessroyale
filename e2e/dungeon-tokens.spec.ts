@@ -214,19 +214,24 @@ test("the token maze: the roll, a token's tiles glow, a tap walks you there, a p
   expect(key((await state(page)).glow)).toEqual(key([2, 3, 4, 5, 6, 7].map((r) => ({ c: 10, r }))));
   // (A glowing tile reads as the whole square lit, Eric Dec 19: "they need to look like they occupy the square": its middle and a point
   // most of the way to its corner both turn gold over the path's tan, its blue well down, against the same spots unlit.)
-  await page.waitForTimeout(600);
-  const spots = [await tileAt(page, 10, 3), await tileAt(page, 10, 3, 0.7)];
-  const lit = await Promise.all(spots.map((p) => pixel(page, p.x, p.y)));
+  // (Each look finds the two spots and reads them again until they show it: on a slow machine the camera is still on its way, or the glow not
+  // drawn yet, after any fixed wait, and the pixel read was the snow beside the path. Dec 30.)
+  const look = async () => {
+    const spots = [await tileAt(page, 10, 3), await tileAt(page, 10, 3, 0.7)];
+    return Promise.all(spots.map((p) => pixel(page, p.x, p.y)));
+  };
+  let lit: [number, number, number][] = [];
+  await expect(async () => {
+    lit = await look();
+    lit.forEach((c, i) => expect(c[0], `the lit tile's red at spot ${i} (${c})`).toBeGreaterThan(c[2] + 100));
+  }).toPass({ timeout: 20_000 });
   // Tapped again, the token goes back and nothing glows.
   await page.locator('[data-piece="rook"]').click();
   expect((await state(page)).glow).toEqual([]);
-  await page.waitForTimeout(800);
-  const spots2 = [await tileAt(page, 10, 3), await tileAt(page, 10, 3, 0.7)];
-  const unlit = await Promise.all(spots2.map((p) => pixel(page, p.x, p.y)));
-  lit.forEach((c, i) => {
-    expect(c[2], `the lit tile's blue at spot ${i} (lit ${c}, unlit ${unlit[i]})`).toBeLessThan(unlit[i]![2] - 30);
-    expect(c[0], `the lit tile's red at spot ${i}`).toBeGreaterThan(c[2] + 100);
-  });
+  await expect(async () => {
+    const unlit = await look();
+    lit.forEach((c, i) => expect(c[2], `the lit tile's blue at spot ${i} (lit ${c}, unlit ${unlit[i]})`).toBeLessThan(unlit[i]![2] - 30));
+  }).toPass({ timeout: 20_000 });
   // (The camera looks down the path, Dec 18: the queen's tiles up the corridor are all on screen, above the tray, and a thumb's height
   // apart at the far end, so each can be tapped.)
   await page.locator('[data-piece="queen"]').click();
