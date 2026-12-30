@@ -438,6 +438,13 @@ test("an etching's name is whole (Dec 24) in the end page's window and on an ite
     }
 });
 
+/** Back, on the page it was on: with no step of the card's own it loads the page before, and the game is found again there with no card. */
+async function backHere(page: Page) {
+  await page.evaluate(() => void ((window as unknown as { __here?: boolean }).__here = true));
+  await page.goBack();
+  expect(await page.evaluate(() => (window as unknown as { __here?: boolean }).__here), "Back left the page").toBe(true);
+}
+
 test("a 1 v 1 (part 3, Dec 17; Dec 30): each etching, forged too, pops once by its player's clock for both players, then only as it passes a round number; a tap on their pawn shows every etching, and a tap on the board or a move closes it", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   // Ann (an admin: scoresheets are off for others until launch) wears a crown with its crate's Pieces taken, 98 so far, and a
@@ -522,7 +529,7 @@ test("a 1 v 1 (part 3, Dec 17; Dec 30): each etching, forged too, pops once by i
   // Back closes it too, and the game stays (Dec 30).
   await pawn.click();
   await expect(card).toBeVisible();
-  await bo.goBack();
+  await backHere(bo);
   await expect(card).toHaveCount(0);
   await expect(bo.locator(`.board-area ${BOARD_SEL.squares}`)).toBeVisible();
   // (Bo wears none: his pawn is a picture, as before.)
@@ -537,7 +544,7 @@ test("a 1 v 1 (part 3, Dec 17; Dec 30): each etching, forged too, pops once by i
   // Its window has each count with what the server recorded for this game; Back closes the window, and the page stays (Dec 30).
   await ann.getByTestId("scoresheets-line").click();
   await expect(ann.getByTestId("scoresheets-popup").getByTestId("etch-row")).toHaveText([/Pieces taken\s*100\s*\+2$/, annWhite ? /Pawns taken\s*8\s*\+1$/ : /Pawns taken\s*9\s*\+2$/]);
-  await ann.goBack();
+  await backHere(ann);
   await expect(ann.getByTestId("scoresheets-popup")).toHaveCount(0);
   await expect(ann.getByTestId("scoresheets-line")).toBeVisible();
 
@@ -559,15 +566,16 @@ test("a 1 v 1 (part 3, Dec 17; Dec 30): each etching, forged too, pops once by i
   }
 });
 
-test("a game in Focus mode (Dec 30): no pop, no sound of one and no card on its player's screen, while the other's shows them; its moves still count, and the end page says so", { tag: "@phone-only" }, async ({ browser }) => {
+test("a game in Focus mode (Dec 30): no pop, no sound of one and no card on its player's screen, while the other's shows them; its moves still count, and the end page says so; the card switched between two players closes with one Back", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   const ann = await player(browser, "Ann Focus");
   const bo = await player(browser, "Bo Normal");
-  await asServerAdmin(ann, "ops");
-  const me = await pageAccountId(ann);
-  const [crown] = await giveItems(ann, [{ def: "fire-ice-crown", color: "pearl" }]);
-  await localSql(ann, `INSERT INTO equipped_items (user_id, slot, item_id) VALUES ('${me}', 'head', '${crown}')`);
-  await localSql(ann, `INSERT INTO etchings (id, item_id, etching, slot, tier, count, moves, checks, made_at) VALUES ('e2e-focus-${crown}', '${crown}', 'pieces', 0, 'gold', 40, 0, 0, ${Date.now()})`);
+  for (const [p, admin, etching] of [[ann, "ops", "pieces"], [bo, "chat", "wins"]] as const) {
+    await asServerAdmin(p, admin);
+    const [crown] = await giveItems(p, [{ def: "fire-ice-crown", color: "pearl" }]);
+    await localSql(p, `INSERT INTO equipped_items (user_id, slot, item_id) VALUES ('${await pageAccountId(p)}', 'head', '${crown}')`);
+    await localSql(p, `INSERT INTO etchings (id, item_id, etching, slot, tier, count, moves, checks, made_at) VALUES ('e2e-focus-${crown}', '${crown}', '${etching}', 0, 'gold', 40, 0, 0, ${Date.now()})`);
+  }
   await ann.evaluate(() => localStorage.setItem("brc.focusMode", "1"));
   const pool = `sf${Math.random().toString(36).slice(2, 9)}`;
   await ann.goto(`/1v1?nolanding&debug&pool=${pool}`);
@@ -589,6 +597,15 @@ test("a game in Focus mode (Dec 30): no pop, no sound of one and no card on its 
   await ann.mouse.click(strip.x + 14, strip.y + strip.height / 2);
   await bo.locator(".dv-strip.dv-them").getByTestId("etch-pawn").click();
   await expect(bo.getByTestId("etch-tap")).toContainText("Pieces taken");
+  // Switched to his own and back to hers, it has one back step: one Back closes it, and the game is on the step it opened from.
+  await bo.locator(".dv-strip.dv-you").getByTestId("etch-pawn").click();
+  await expect(bo.getByTestId("etch-tap")).toContainText("Wins");
+  await bo.locator(".dv-strip.dv-them").getByTestId("etch-pawn").click();
+  await expect(bo.getByTestId("etch-tap")).toContainText("Pieces taken");
+  await backHere(bo);
+  await expect(bo.getByTestId("etch-tap")).toHaveCount(0);
+  await expect(bo.locator(".dv-strip.dv-them").getByTestId("etch-pawn")).toBeVisible();
+  expect(await bo.evaluate(() => !!(history.state as { pageLayer?: boolean } | null)?.pageLayer), "a back step left behind").toBe(false);
   await expect(bo.getByTestId("etch-pop")).toHaveCount(0, { timeout: 10_000 });
   expect(await onAnn.seen()).toEqual({ pop: false, pawn: false, card: false });
   expect(await ann.evaluate(() => (window as unknown as { __soundLog: string[] }).__soundLog.filter((x) => x.startsWith("etchPop")))).toEqual([]);
