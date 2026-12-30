@@ -10,7 +10,7 @@ Every 1 v 1 shows the pieces each player has taken, beside their clock, and ever
 - A scoresheet's pop never covers a name or the clock. It lies over pieces only with no other room.
 - A bought board's frame, the Christmas lights too, is thinner in a 1 v 1 (at most 4.5 px, 10 elsewhere), so it stays clear of the names and clocks.
 - A 16-letter name beside a flag can end in "…" at 360 px with all 15 pieces taken.
-- The 1 v 1 end page's steps say "81 of 81 · 41. Qg7#", without "Move". The clock, the arrows and the name stay put as you step.
+- The 1 v 1 end page's steps say "81 of 81 · 41. Qg7#", without "Move". Their room is the same in every language, and the clock, the arrows and the name stay put as you step.
 
 **Protocol (full lane):** two optional fields, `DuelView.times` and a move's `took`. An older app or server ignores them.
 
@@ -25,9 +25,9 @@ Every 1 v 1 shows the pieces each player has taken, beside their clock, and ever
 
 **New checks:** the pieces taken from the moves; each piece's and medal's drawing against the real pictures; even gaps; nothing moves in Focus mode through a move, an offer and a lost connection; the distances read off the drawn pixels at all 8 key sizes, both screens and a watched game; the pop clear of the name and clock; the draw offer in 6 languages; looking back while moves come, and its line whole with nothing moving at 8 sizes in 6 languages on both screens; a lit board's frame inside the 7 px; the end page's names whole, and nothing beside the steps moving, through every step of games of 81 and 119 moves.
 
-**Results:** main (`c5606d79e`) is merged in. On the last commit, `11e228ea6`: typecheck clean; app unit tests 5,524 passed, 4 skipped; `focus-mode`, `ranked-1v1`, `scoresheets` and `board-colors` on phone and desktop 75 passed, 5 skipped. On the merge before it, `0377fcbc6`: `ranked-tiers`, `finisher-1v1`, `tutorial-duel`, `languages`, `fit`, `town-ranked` and `castling` passed on both; server and core 4,793 passed. The whole suite hasn't run: this touches shared files, so the PR runs it.
+**Results:** main (`c5606d79e`) is merged in. On `4ccb0ba91`: typecheck clean; app unit tests 5,524 passed, 4 skipped; `ranked-1v1`, `focus-mode`, `scoresheets`, `ranked-tiers`, `languages-coins` and `languages-match` passed on phone and desktop in the plain letters (104) and, with `tutorial-duel` and `finisher-1v1`, in GitHub's (120). Server and core 4,793 passed on the merge, `0377fcbc6`. The whole suite: the PR's run.
 
-Stills: branch `stills/captured-pieces`, commit 0ee2e6c80.
+Stills: branch `stills/captured-pieces`, commit 7ad42656f.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
