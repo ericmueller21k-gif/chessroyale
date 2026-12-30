@@ -158,37 +158,39 @@ const arm = (name: ArmName, path: Path, side: 1 | -1, r0 = 3.3, r1 = 1.5, from =
 // (Exported for his effects, octopus-fx.tsx.)
 
 export const DRILL = [
-  "rrrrrrrr....mmMMMnn....rrrrrrrR",
-  "rRrRrRrRmmmmmmMMMnnmmmmRrRrRrRR",
-  "RRRRRRRRmMMMM55567nnMMMRRRRRRRR",
-  ".RRRRRR....55566666777...RRRRR.",
-  ".........5556666666778.........",
-  ".........556NNNNNNN778.........",
-  ".........5566666666778.........",
-  ".........556NNNNNNN778.........",
-  ".........5566666666778.........",
-  ".........5566666666778.........",
-  ".........5566666666778.........",
-  ".........5566666666778.........",
-  ".........5566666666778.........",
-  ".........5666666667788.........",
-  "..........66666667788..........",
-  "...........66666778............",
-  "..........mmmMMMMnnn...........",
-  "..........mmmMMMMnnn...........",
-  "............mmMMnn.............",
-  "...........mmMMMMnn............",
-  "...........NNNNNNNN............",
-  ".............mMMn..............",
-  ".............mMMn..............",
-  ".............mMMn..............",
-  ".............mMMn..............",
-  ".............mMMn..............",
-  ".............mMMn..............",
-  "..............MM...............",
-  "..............MM...............",
+  "rrrrrrrrrr....mmMMMnn....rrrrrrrrrR",
+  "rRrRrRrRrRmmmmmmMMMnnmmmmRrRrRrRrRR",
+  "RRRRRRRRRRmMMMM55567nnMMMRRRRRRRRRR",
+  ".RRRRRRRR....55566666777...RRRRRRR.",
+  "...........5556666666778...........",
+  "...........556NNNNNNN778...........",
+  "...........5566666666778...........",
+  "...........556NNNNNNN778...........",
+  "...........5566666666778...........",
+  "...........556NNNNNNN778...........",
+  "...........5566666666778...........",
+  "...........5566666666778...........",
+  "...........5566666666778...........",
+  "...........5666666667788...........",
+  "............66666667788............",
+  "............mmmMMMMnnn.............",
+  "............mmmMMMMnnn.............",
+  "..............mmMMnn...............",
+  ".............mmMMMMnn..............",
+  ".............NNNNNNNN..............",
+  "...............mMMn................",
+  "...............mMMn................",
+  "...............mMMn................",
+  "...............mMMn................",
+  "...............mMMn................",
+  "...............mMMn................",
+  "...............mMMn................",
+  "..............mmMMnn...............",
+  "..............mmMMnn...............",
+  "...............mMMn................",
+  "................MM.................",
 ] as const;
-const [BAR_X, BAR_Y] = [15, 1];
+const [BAR_X, BAR_Y] = [17, 1];
 /** The drill's place: its bar's middle, and which way its point is, degrees round to the left from straight down. */
 interface Drill {
   at: Pt;
@@ -206,7 +208,7 @@ const drill = ({ at: [x, y], deg = 0 }: Drill): Layer => moved(part(`drill:${deg
 
 // ---- His head and his hat.
 
-type Eyes = "bright" | "down" | "left" | "wide" | "fierce" | "shut" | "happy" | "tight" | "dizzy" | "sad";
+type Eyes = "bright" | "down" | "left" | "wide" | "fierce" | "shut" | "happy" | "tight" | "dizzy" | "sad" | "joltUp" | "joltDown";
 type Mouth = "smile" | "grin" | "oh" | "shout" | "grit" | "flat" | "frown";
 const [EYE_L, EYE_R, EYE_Y] = [23.5, 36.5, 15];
 /** Where his pupils look, and how big they are. */
@@ -215,6 +217,9 @@ const LOOKS: Partial<Record<Eyes, readonly [x: number, y: number, rx: number, ry
   left: [-1.4, 0.2, 2.7, 3.5],
   down: [0, 1.9, 2.8, 2.9],
   wide: [0, 0, 1.6, 2],
+  // (Shaken: his eyes go up as he comes down, and down as he goes up.)
+  joltUp: [0, -2.4, 1.7, 2.1],
+  joltDown: [0, 2.4, 1.7, 2.1],
   fierce: [-0.8, 0.8, 2.6, 3],
   sad: [0, 1.2, 2.8, 3.1],
 };
@@ -378,12 +383,12 @@ function figure(p: Pose): Layer[] {
   const { x = 0, y = 0, squash = 0, drill: d = STOOD, sway = [0, 1], hat: h = {} } = p;
   const path = (name: ArmName, rest: () => Path, from = 0): Layer => {
     const [rx, ry] = ROOTS[name];
-    return arm(name, [[rx + x, ry + y + squash], ...(p.arms?.[name] ?? rest())], SIDES[name], name.startsWith("hold") ? 2.5 : name.startsWith("hug") ? 2.6 : 3.3, 1.5, from);
+    return arm(name, [[rx + x, ry + y + squash], ...(p.arms?.[name] ?? rest())], SIDES[name], name.startsWith("hold") ? 2.3 : name.startsWith("hug") ? 2.2 : 3.3, 1.5, from);
   };
   const shift = (pts: Path): Path => pts.map(([X, Y]): Pt => [X + x, Y + y]);
-  const hold = (s: -1 | 1): Path => [on(d, s * 9.6, -2.8), on(d, s * 9, 1), on(d, s * 8.6, 4.4), on(d, s * 6, 5)];
-  const hug = (s: -1 | 1, v: number): Path => [on(d, s * 11.5, 5), on(d, s * 12, v - 3), on(d, s * 8, v + 0.8), on(d, s * 3, v + 0.5), on(d, -s * 0.5, v - 2)];
-  const hugs: Record<"hugL" | "hugR", () => Path> = { hugL: () => hug(-1, 13.5), hugR: () => hug(1, 16.5) };
+  const hold = (s: -1 | 1): Path => [on(d, s * 9.8, -2.6), on(d, s * 9.8, 0.6), on(d, s * 9.4, 3.4), on(d, s * 7.6, 4.2)];
+  const hug = (s: -1 | 1, v: number): Path => [on(d, s * 11.5, 6), on(d, s * 11.5, v - 4), on(d, s * 7.5, v), on(d, s * 2.5, v + 0.4), on(d, -s * 1.5, v - 0.6)];
+  const hugs: Record<"hugL" | "hugR", () => Path> = { hugL: () => hug(-1, 16), hugR: () => hug(1, 19.5) };
   const loose: Record<string, () => Path> = { standL: () => STAND.standL, standR: () => STAND.standR, freeL: () => shift(free(-1, sway[0])), freeR: () => shift(free(1, sway[1])) };
   const front = p.front ?? [];
   const some = (his: boolean) => (["standL", "standR", "freeL", "freeR"] as const).filter((n) => front.includes(n) === his).map((n) => path(n, loose[n]!));
@@ -425,10 +430,10 @@ const heldFrame = (i: number, p: Partial<Pose> = {}): Drawn => {
 /** Riding it as it hammers: up on its bar, his legs in the air. `n` counts the blows. */
 function riding(n: number, p: Partial<Pose> = {}, thin = false): Drawn {
   const [down, x] = [n % 2, n % 4 < 2 ? 0 : 1];
-  const d: Drill = { at: [27 + x, STOOD.at[1] + (down ? 1 : -2)] };
+  const d: Drill = { at: [27 + x, STOOD.at[1] + (down ? 1 : -3)] };
   return show(
     {
-      x: -3 + x, y: down ? -1 : -5, eyes: "wide", mouth: "shout", drill: d, hat: { by: [down ? 0 : 1, down ? -5 : -2], deg: down ? -8 : 6 }, sway: down ? [2, -2] : [-2, 2],
+      x: -3 + x, y: down ? 0 : -5, eyes: down ? "joltUp" : "joltDown", mouth: "shout", drill: d, hat: { by: [down ? 0 : 1, down ? -6 : -1], deg: down ? -8 : 6 }, sway: down ? [2, -2] : [-2, 2],
       arms: { standL: down ? [[12, 34], [6, 40], [-1, 42], [-5, 39], [-3, 36]] : [[12, 36], [7, 44], [1, 48], [-4, 46], [-3, 42]], standR: down ? [[46, 36], [51, 44], [57, 48], [61, 45], [59, 42]] : [[46, 34], [52, 40], [59, 42], [62, 38], [59, 36]] },
       ...p,
     },
@@ -476,6 +481,8 @@ const CLINGING = (d: Drill): Pose["arms"] => ({
   freeL: [[11, 28], [12, 36], on(d, -7, 9), on(d, 0, 10), on(d, 6, 8)],
   freeR: [[49, 28], [48, 38], on(d, 8, 13), on(d, 1, 14), on(d, -5, 12)],
 });
+/** His drill at the top of a blow. */
+const JOLTED: Drill = { at: [30, STOOD.at[1] - 3] };
 /** Where his drill came to a stop: its point in the ground behind him. */
 const STUCK: Drill = { at: [44, 28], deg: 12 };
 /** In a heap: his arms every way, his hat down over his eyes, and one arm still on his drill, stuck in the ground behind him. */
@@ -505,6 +512,9 @@ const BLOWS: readonly Pt[] = [[10, 38], [48, 30], [18, 12], [46, 46], [32, 4], [
 function lastStandFrame(b: KingBeat, i: number, k: number): Drawn {
   if (b.fallen !== undefined) return fallenFrame(b.fallen);
   const cling: Pose = { y: 1, squash: 1, drill: STOOD, arms: CLINGING(STOOD), front: ["standL", "standR", "freeL", "freeR"] };
+  /** His drill hammering on in the ink, and him with it, his hat a beat behind. */
+  const high = i % 2 === 1;
+  const jolt: Pose = high ? { ...cling, y: -1, squash: 0, drill: JOLTED, arms: CLINGING(JOLTED), eyes: "joltDown" } : { ...cling, eyes: "joltUp", hat: { by: [0, -3], deg: 4 } };
   if (i === 0) return riding(0, { y: -8, drill: { at: [30, STOOD.at[1] - 5] }, x: 0, eyes: "fierce", sway: [2, 2] }, true);
   if (b.arm === "plant" && b.flame !== "dim") {
     if (b.crouch === 4) return show({ ...cling, y: k ? 2 : 4, squash: k ? 2 : 3, eyes: "tight", mouth: "grit", hat: { by: [0, k ? -2 : -6] } }, { specks: [...dust(k * 0.4, 3, 18), ...chips([30, 56], 24, -80, 80, 10, 5)] });
@@ -520,11 +530,11 @@ function lastStandFrame(b: KingBeat, i: number, k: number): Drawn {
       return show({ ...cling, x: left ? 1 : -1, squash: 2, worn, eyes: "tight", mouth: tired ? "oh" : "grit", hat: { by: [left ? 1 : -1, -2], deg: left ? 7 : -7 } }, { hit: true, front: [cloud(i), star(at)], specks: chips(at, 15, left ? -150 : 10, left ? -10 : 150, 11, i, "iIjc") });
     }
     if (tired) return show({ ...cling, worn, eyes: i % 4 < 2 ? "dizzy" : "sad", mouth: "frown" }, { front: [cloud(i)] });
-    if (worn) return show({ ...cling, worn, eyes: i % 4 < 2 ? "fierce" : "wide", mouth: "grit" }, { front: [cloud(i)] });
+    if (worn) return show({ ...jolt, worn, mouth: "grit" }, { front: [cloud(i)], specks: chips([30, 46], 16, -80, 80, 6, i, "cCc") });
     // Before them: he looks one way and the other over his ink, and shakes an arm at them.
     const cross = i % 12 >= 6;
-    const arms = CLINGING(STOOD)!;
-    return show({ ...cling, y: cross && i % 2 ? 0 : 1, eyes: cross ? "fierce" : i % 12 < 3 ? "bright" : "left", mouth: cross ? "shout" : "flat", arms: cross ? { ...arms, freeL: i % 2 ? [[8, 24], [3, 16], [5, 9], [10, 10], [10, 14]] : [[7, 26], [0, 20], [-2, 12], [2, 8], [5, 12]] } : arms }, { front: [cloud(i >> 1)] });
+    const arms = jolt.arms!;
+    return show({ ...jolt, ...(cross || i % 12 < 3 ? {} : { eyes: "left" }), mouth: cross ? "shout" : "grit", arms: cross ? { ...arms, freeL: i % 2 ? [[8, 24], [3, 16], [5, 9], [10, 10], [10, 14]] : [[7, 26], [0, 20], [-2, 12], [2, 8], [5, 12]] } : arms }, { front: [cloud(i >> 1)], specks: chips([30, 46], 16, -80, 80, 6, i, "cCc") });
   }
   // Beaten: his drill starts up by itself, and off it goes, one way and the other, with him on the end of it.
   if (b.arm === "low") {
@@ -591,7 +601,7 @@ const ANIMS: Record<GodKingAnim | "cant", Anim> = {
   slash: like("slash", (_, i, k) => {
     if (i === 0) return show(JAB_UP);
     if (i === 1) return show(JAB, { specks: [...chips(JAB_AT, 18, -110, 60, 12, 21), ...dust(0.1, 21, 6, JAB_AT[0])] });
-    if (i === 2) return show({ ...JAB, x: k % 2 ? -3 : -5, y: k % 2 ? 1 : 4, drill: { deg: 38, at: [26 + (k % 2), 34 - (k % 2) * 3] }, hat: { by: [0, k % 2 ? -7 : -3], deg: k % 2 ? 6 : -6 }, sway: k % 2 ? [2, 0] : [-2, -1] }, { specks: chips(JAB_AT, 20, -110, 60, 9, 24 + k) });
+    if (i === 2) return show({ ...JAB, x: k % 2 ? -3 : -5, y: k % 2 ? 0 : 4, eyes: k % 2 ? "joltDown" : "joltUp", mouth: "shout", drill: { deg: 38, at: [26 + (k % 2), 34 - (k % 2) * 4] }, hat: { by: [0, k % 2 ? -2 : -7], deg: k % 2 ? 6 : -6 }, sway: k % 2 ? [2, 0] : [-2, -1] }, { specks: [...chips(JAB_AT, 20, -110, 60, 9, 24 + k), ...dust(k % 2 ? 0.4 : 0.1, 22 + k, 6, JAB_AT[0])] });
     if (i === 3) return show({ ...JAB, x: k ? 0 : -3, y: 1, squash: 0, eyes: k ? "bright" : "fierce", mouth: "grin", drill: { deg: 38, at: [28, 31] }, hat: { by: [0, k ? 0 : -2] }, sway: [0, 0] }, { specks: k ? [] : dust(0.7, 25, 6, JAB_AT[0]) });
     return show({ ...JAB_UP, x: 1, y: 0, drill: { at: [36, 12], deg: 60 }, hat: {}, mouth: "grin" });
   }, (i) => (i === 2 ? 3 : i === 3 ? 2 : 1)),

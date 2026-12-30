@@ -213,7 +213,7 @@ export const OCTOPUS_FX: ChampionFx = {
     const hammering = t >= 0 && t < HAMMERS;
     const jump = hammering && flight ? (Math.floor(t / 20) % 2 ? 5 : 0) : 0;
     const off = Math.max(0, t - HAMMERS) / 14;
-    const scale = 2.7 + i * 0.1;
+    const scale = 2.6 + i * 0.1;
     const grown = Math.min(1, 0.5 + t / 160);
     return (
       <g transform={`translate(${x} ${y}) scale(${u})`} shape-rendering="crispEdges">
@@ -223,7 +223,7 @@ export const OCTOPUS_FX: ChampionFx = {
             {chips(8 + 4 * i, 56 + 14 * i, Math.min(1, 0.3 + t / 240), 6, i * 0.5, "cC6c", fx)}
           </g>
         )}
-        <g transform={`rotate(${lean}) translate(0 ${-14.5 * scale + 8 - jump - off}) scale(${scale})`} opacity={t < 0 ? 0.7 + (t + 60) / 200 : fade(t, HAMMERS, HAMMERS + 90)}>
+        <g transform={`rotate(${lean}) translate(0 ${-16.5 * scale + 10 - jump - off}) scale(${scale})`} opacity={t < 0 ? 0.7 + (t + 60) / 200 : fade(t, HAMMERS, HAMMERS + 90)}>
           {picture(drillArt(), colors)}
         </g>
       </g>
