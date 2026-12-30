@@ -66,6 +66,8 @@ export interface Profile {
   recent: { mode: string; online: boolean; placement: number; players: number; teamWon: boolean | null; playedAt: number }[];
   /** An admin (ADMIN_EMAILS, as for the fair-play review): sees the boss battle's test trigger, may use the test switches. */
   admin?: boolean;
+  /** An admin's own 1 v 1 test ladder is on, as ranked itself asks: for the line under "See the game as a player" alone, so it stays in the player's view. */
+  testLadder?: boolean;
   /** Auto chess against people is open to this account before it is to everyone (the server decides, and again at each search). */
   autochessOpen?: boolean;
   /** Your chat ban in force, and a moderator's warning or chat ban you haven't seen yet (chat-mod.ts). */

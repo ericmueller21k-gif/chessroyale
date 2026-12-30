@@ -388,19 +388,11 @@ function TestLadder() {
 
 /**
  * Under "See the game as a player": while the test ladder is on, ranked 1 v 1 still seats this admin against its bot (its rank must never meet a
- * real player), so it says so. Its space is always there. (Unread, it says why, as the ladder's own line does.)
+ * real player), so it says so. The account itself says whether it's on, however old the sign-in. Its space is always there.
  */
 function LadderWhileAPlayer() {
-  const [line, setLine] = useState("");
-  useEffect(() => {
-    if (adminTools()) return;
-    void testLadderAsk("/api/admin/test-ladder").then((a) => setLine(a?.on ? "The 1 v 1 test ladder is on, so your ranked games are against the test bot." : (a?.message ?? "")));
-  }, []);
-  return (
-    <p class="fd-note as-player-line" role="status">
-      {line}
-    </p>
-  );
+  const { profile } = useAccount();
+  return <p class="fd-note as-player-line">{!adminTools() && profile?.testLadder ? "The 1 v 1 test ladder is on, so your ranked games are against the test bot." : ""}</p>;
 }
 
 /**

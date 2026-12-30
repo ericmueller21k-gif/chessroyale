@@ -172,7 +172,9 @@ describe("See the game as a player", () => {
 
   it("the admin's copies, and what isn't open to players yet, are gone; what the account owns stays", async () => {
     const { view } = await load(true);
-    const p = view.playerView(profile(true));
+    const p = view.playerView({ ...profile(true), testLadder: true });
+    // (Kept for the one line that says ranked games are against the test bot: Settings.)
+    expect([p.admin, p.testLadder]).toEqual([undefined, true]);
     expect(p.shop!.owned).toEqual(["king-holy", "king-green"]);
     expect(p.shop!.equipped).toEqual({ king: "king-holy" });
     expect(p.shop!.board).toBeNull();

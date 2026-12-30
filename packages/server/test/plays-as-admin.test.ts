@@ -7,6 +7,7 @@ import { createSession, ensureSchema, signInWithIdentity } from "../src/accounts
 import { isAdmin, playsAsAdmin, seenAsPlayer, testSwitchesOn } from "../src/admin.ts";
 import { forgetSecrets } from "../src/api.ts";
 import { forgetLook } from "../src/town-here-api.ts";
+import { testLadderOn } from "../src/test-ladder.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /**
@@ -56,8 +57,7 @@ const ASKS_THE_ACCOUNT: Record<string, [line: string, why: string, times?: numbe
     ["const adminsFor = (me: Pick<User, \"email\">)", "the person asking by playsAsAdmin; anyone else as they are"],
     ["townHereResponse(", "handed `asPlayer` beside it"],
     ["hiddenRoomResponse(", "handed `asPlayer` beside it"],
-    ["...(admins(u) ? { admin: true } : {})", "the mark the app's own switch reads"],
-    ["...(admins(current) ? { admin: true } : {})", "the mark the app's own switch reads"],
+    ["read: (reads: Sql) => void (admins(u) &&", "the mark the app's own switch reads, and their test ladder's state"],
     ["const staff = admins(current)", "staff's names"],
     ["checkName(", "staff's names"],
     ["if (!admins(current)) return json({ message: \"Not found\" }, 404)", "the admins' grants"],
@@ -215,6 +215,22 @@ describe("an admin's rolls, buys and lists", () => {
     const shop = async (c: string) => ((await w.call(c, "/api/shop")).body.admin as string[] | undefined)?.length ?? 0;
     expect(await shop(w.tools)).toBeGreaterThan(0);
     expect(await shop(w.player)).toBe(0);
+  });
+
+  it("an admin's own account says whether their test ladder is on, as ranked asks, in both views and however old the sign-in; a player's never has the field", async () => {
+    const old = `hc_session=${await createSession(w.sql, w.eric.id, Date.now() - (ADMIN.sessionHours + 1) * 3_600_000)}`;
+    const said = async (c: string, method = "GET") => (await w.call(c, "/api/me", undefined, method)).body;
+    for (const on of [false, true]) {
+      // (Ann's too: an account that was an admin's once. Its answer reads nothing and changes nothing.)
+      await w.sql.run("UPDATE users SET test_ladder = ?", on ? 1 : null);
+      expect(await testLadderOn(w.sql, w.env as never, w.eric.user)).toBe(on);
+      for (const c of [w.tools, w.player, old, `${old}; ${OFF}`]) for (const method of ["GET", "POST"]) expect((await said(c, method)).testLadder, method).toBe(on);
+      for (const c of [w.ann.cookie, `${w.ann.cookie}; ${ON}`]) for (const method of ["GET", "POST"]) expect("testLadder" in (await said(c, method))).toBe(false);
+      expect((await w.sql.first<{ on: number | null }>("SELECT test_ladder AS \"on\" FROM users WHERE id = ?", w.ann.id))?.on).toBe(on ? 1 : null);
+    }
+    // Turning it on or off still needs a recent sign-in.
+    expect((await w.call(old, "/api/admin/test-ladder", { on: false })).status).toBe(401);
+    await w.sql.run("UPDATE users SET test_ladder = NULL");
   });
 
   it("what isn't open to players yet: Auto chess, the scoresheets, the tutorials' crates, trading", async () => {

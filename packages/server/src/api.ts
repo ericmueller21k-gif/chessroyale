@@ -13,6 +13,7 @@ import { banAnswer, banRedirect } from "./ban-gate.ts";
 import { NAME_HELD, chatNoticeSeen } from "./chat-mod.ts";
 import { pointsBackSeen } from "./rank-protection.ts";
 import { isAdmin, playsAsAdmin, seenAsPlayer, testSwitchesOn, type AdminEnv } from "./admin.ts";
+import { testLadderOn } from "./test-ladder.ts";
 import { isPaused, pausedBosses, pausedResponse } from "./kill-switches.ts";
 import { jsonBody } from "./body.ts";
 import { battleToken, buyBossCrate, endSoloBattle, grantTestItems, openBossCrate, startSoloBattle } from "./boss-tokens.ts";
@@ -606,18 +607,29 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     headers.set("content-type", "application/json");
     return meOrBusy(yours(user), headers);
   };
+  // An admin's own mark, and whether their 1 v 1 test ladder is on, as ranked itself asks (testLadderOn), for the line in Settings: read with the
+  // profile's own reads. Nobody else's answer has either, and nothing is read for them.
+  const adminMarks = (u: User) => {
+    let ladder: Promise<boolean> | null = null;
+    return {
+      read: (reads: Sql) => void (admins(u) && (ladder = testLadderOn(reads, env as AdminEnv, u)).catch(() => undefined)),
+      given: async () => (ladder ? { admin: true, testLadder: await ladder } : {}),
+    };
+  };
   /**
    * An account's own profile, as its app is given it after a sign-in or a change: with an admin's mark, and auto chess against people while
    * it's open to some only (as GET /api/me's below), so an app that takes this answer for its account keeps both (Dec 24).
    */
   const yours = async (u: User) => {
     let autochess: Promise<boolean> | null = null;
+    const marks = adminMarks(u);
     const after = (reads: Sql) => {
+      marks.read(reads);
       if (!AUTOCHESS_PVP.live) (autochess = accountRow(reads, u.id).then((a) => !!a.tester)).catch(() => undefined);
       return Promise.resolve();
     };
     const me = await profile(sql, u, adminsFor(u), { ...leaves, after });
-    return { ...me, ...(admins(u) ? { admin: true } : {}), ...((await autochess) ? { autochessOpen: true } : {}) };
+    return { ...me, ...(await marks.given()), ...((await autochess) ? { autochessOpen: true } : {}) };
   };
   // A new session's first profile. An overload as it's read: "busy", with the session's cookie, so the app asks for the account again: a
   // sign-in never costs its code for nothing, and a guest just made is never made twice.
@@ -661,7 +673,9 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       let open: Promise<boolean> | null = null;
       // (Auto chess against people, while it's open to some only: a beta tester's app is told it may show it, by the row profile() reads anyway. The server decides again: index.ts.)
       let autochess: Promise<boolean> | null = null;
+      const marks = adminMarks(current);
       const after = (reads: Sql) => {
+        marks.read(reads);
         if (!AUTOCHESS_PVP.live) (autochess = accountRow(reads, current.id).then((a) => !!a.tester)).catch(() => undefined);
         const settled = orElse(abandonSoloGame(reads, current.id, which), false, "solo game left");
         if (resume) (open = settled.then(() => soloGameOpen(reads, current.id, resume))).catch(() => undefined);
@@ -670,7 +684,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       // (Admins, ADMIN_EMAILS as for the fair-play review, also see the boss battle's test trigger.)
       // (`country`: the request's, Cloudflare's, saved as the 1 v 1 flag's country the first time an account is seen: accounts.ts profile.)
       const me = await profile(sql, current, adminsFor(current), { ...leaves, after, country: countryOf(request) });
-      return new Response(JSON.stringify({ ...me, ...(admins(current) ? { admin: true } : {}), ...(open ? { soloOpen: await open } : {}), ...((await autochess) ? { autochessOpen: true } : {}) }), { headers });
+      return new Response(JSON.stringify({ ...me, ...(await marks.given()), ...(open ? { soloOpen: await open } : {}), ...((await autochess) ? { autochessOpen: true } : {}) }), { headers });
     }
     const g = await createGuest(sql, now, url.searchParams.get("name") ?? "Player");
     headers.append("set-cookie", sessionCookie(g.token));

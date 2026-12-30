@@ -316,7 +316,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     device tells the server in the cookie `hc_tools` (`ADMIN.viewCookie`), and every extra the server gives an admin asks `playsAsAdmin` (`admin.ts`): bonus pools, etchings, copies,
     what isn't open yet. Who may do something still asks `isAdmin`; `server/test/plays-as-admin.test.ts` lists each such place. A lobby seat and a tower floor keep how they began: a seat goes by the device that took it, and
     their other devices play it the same way (`playsAs` in `lobby-do.ts` and `squads-do.ts`). Two things stay in the player's view: the 1 v 1 test ladder while it's on (that rank must never meet a real
-    player; a line under the switch says so), and Santa unlocked by the testing switch (it writes the same row a win does, so nothing can tell them apart). `e2e/admin-tools.spec.ts`.
+    player; a line under the switch says so, from `testLadder` in an admin's own `/api/me`, read as ranked reads it, however old the sign-in), and Santa unlocked by the testing switch (it writes the same row a win does, so nothing can tell them apart). `e2e/admin-tools.spec.ts`.
   - **The server's:** a new lobby's `rounds`, `clock`, `finalTurns`, `limit` (the 50 v 50 rework's move limit, `crowdMoveLimit`), `bossMoves`, `draw`, `power`, `format`, `speed`, `start`,
     `weakbots`, `keep`, `pace=quick` (a test switch since Oct 15: players always play the mode's own pace), `augments=0`
     (no pre-game votes; a test switch since Oct 15: players always vote), `afk=0` (50 v 50's AFK rule off, CrowdMisses: for tests that
