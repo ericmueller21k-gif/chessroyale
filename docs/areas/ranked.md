@@ -216,12 +216,13 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
 - **Sockets** (Dec 3, the ranked audit's issue 5; [decision](../decisions/2026-12-03-duel-socket-hello.md)): each socket's rate and size
   limits arrive with the online audit's PR #1194 (`socket-limits.ts`, `SOCKET_LIMITS`, messages past them dropped unread), which merges
   first; until then a game's socket has none. A player's first hello on a socket sets the socket's flag before anything is read (#1195's
-  review, S4: a burst all took the full path), sends the game, then reads their chat packs, ban and switch and sends the chat (Dec 30, [decision](../decisions/2026-12-30-duel-clocks-and-coming-back.md): typed and quick lines wait till they're read, "Servers are busy" if that fails); a hello again on the same socket is
+  review, S4: a burst all took the full path), sends the game, then reads their chat packs, ban and switch and sends the chat (Dec 30, [decision](../decisions/2026-12-30-duel-clocks-and-coming-back.md): typed and quick lines wait till they're read as you join, "Servers are busy" if that fails); a hello again on the same socket is
   answered from the room alone (`rewelcome`): that socket only, nothing read or stored, so a flood reaches nobody and the other player's
   clock doesn't pay for it.
 - **Timing** is the rules' own: `tick` moves the game on (the vote's close, the start after the result and the countdown, a first move that never came, a
   flag at the moment the clock reached zero), and the object's alarm is the next deadline. However it ends, the side to move's thinking comes off its clock
-  (Dec 30). The app keeps the server's times as they come and turns them into the device's in `snapshot()`. A move after the flag is
+  (Dec 30). The app keeps the server's times as they come and turns them into the device's in `snapshot()`; only the game's own messages may
+  give a turn on screen time back, and the page shown again asks for the game (`sync`). A move after the flag is
   never played. Moves carry their ply, so a move resent after a reconnect is never played twice; a refused move
   answers with the game, and the app's board goes back to it. **A dropped socket** (Dec 17, F04; [decision](../decisions/2026-12-17-duel-reconnect.md);
   `NetDuel`, `linkShown`, `DUEL_LINK`): your status line says "Reconnecting…" (red, in its place); your move is drawn at once over the server's

@@ -174,7 +174,7 @@ export class MatchChat {
 
   /** The server dropped a line: gray the buttons until it says (or, your chat banned, say why instead of them). */
   onRefused(say: string, reason: ChatRefusal, retryAt: number, block?: ChatBlock, message?: string) {
-    if (message && (reason === "typed" || reason === "text" || (reason === "gap" && !say))) this.setNote(fromServer(message));
+    if (message && (reason === "typed" || reason === "text" || reason === "gap")) this.setNote(fromServer(message));
     if (reason === "gap" && !say) this.typedAt = this.host.local(retryAt) - GLOBAL_CHAT.gapMs;
     if (reason === "mod") setChatBlock(block ? { ...block, until: block.until === null ? null : this.host.local(block.until) } : { until: null });
     if (reason === "gap" || reason === "burst") this.blockedUntil = Math.max(this.blockedUntil, this.host.local(retryAt));

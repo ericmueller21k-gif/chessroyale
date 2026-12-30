@@ -21,6 +21,7 @@ import {
   pick as castPick,
   resign as resignGame,
   tick,
+  type Acted,
   type Color,
   type DuelClientMessage,
   type DuelConduct,
@@ -276,10 +277,19 @@ export class NetDuel implements DuelSession {
       return true;
     },
     changed: () => this.emit(),
-    visibility: () => this.notePageSwitch(),
+    visibility: () => {
+      this.notePageSwitch();
+      // (Shown again: the game asked for afresh. What was heard meanwhile may have waited out a phone's sleep, and says the time wrongly.)
+      if (document.visibilityState === "visible" && this.view && !this.view.end) this.send({ t: "sync" });
+    },
     quickTries: DUEL_LINK.quickTries,
   });
   private readonly clock = new ServerClock();
+  /**
+   * The clock difference the game is shown by. The game's own messages bring the one known then; any other can only take time off a turn
+   * already on screen, never give it back: one heard late (it waited out a sleep, or the kept sample is old) reads as an earlier server.
+   */
+  private offset = 0;
   private get url(): string {
     return `${wsBase()}/api/1v1/game/${this.code}/ws${this.watch ? "?watch=1" : ""}`;
   }
@@ -337,7 +347,7 @@ export class NetDuel implements DuelSession {
   }
 
   private local(t: number): number {
-    return t - this.clock.offset;
+    return t - this.offset;
   }
 
   connect() {
@@ -399,12 +409,12 @@ export class NetDuel implements DuelSession {
   }
 
   /**
-   * The server's view, in this device's time: turned as it's read, by the clock difference known now, so a slow first message's wrong times
+   * The server's view, in this device's time: turned as it's read, by the clock difference known now (`offset`), so a slow first message's wrong times
    * are put right by the next quicker one (Dec 30). The same object until the game or the difference changes.
    */
   private localView(): DuelView | null {
     const g = this.view;
-    const offset = this.clock.offset;
+    const offset = this.offset;
     if (this.shown?.of === g && this.shown.offset === offset) return this.shown.view;
     const l = <T extends number | null>(t: T) => (t === null ? t : this.local(t)) as T;
     const view = g && {
@@ -423,7 +433,11 @@ export class NetDuel implements DuelSession {
   private shown: { of: DuelView | null; offset: number; view: DuelView | null } | null = null;
 
   private onMessage(msg: DuelServerMessage) {
-    if (typeof msg.now === "number") this.clock.heard(msg.now, Date.now());
+    if (typeof msg.now === "number") {
+      this.clock.heard(msg.now, Date.now());
+      const game = msg.t === "welcome" || msg.t === "game" || msg.t === "move" || msg.t === "moveNo";
+      this.offset = game ? this.clock.offset : Math.max(this.offset, this.clock.offset);
+    }
     switch (msg.t) {
       case "welcome":
         this.you = msg.you;
@@ -879,10 +893,16 @@ export class BotDuel implements DuelSession {
     return now;
   }
 
-  private botPick(zone: DuelZone) {
-    if (this.disposed) return;
-    const r = castPick(this.state, this.botColor, zone, this.wake());
+  /** One thing done in the game, by either side: the time first, as a sleep moves the turn on, then on the game as that leaves it. */
+  private act(does: (s: DuelState, now: number) => Acted): boolean {
+    const now = this.wake();
+    const r = does(this.state, now);
     if (r.ok) this.set(r.state);
+    return r.ok;
+  }
+
+  private botPick(zone: DuelZone) {
+    if (!this.disposed) this.act((s, now) => castPick(s, this.botColor, zone, now));
   }
 
   private tick() {
@@ -934,8 +954,7 @@ export class BotDuel implements DuelSession {
     const wait = think - (Date.now() - started);
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     if (this.disposed || this.state.moves.length !== ply || this.state.end || !move) return;
-    const r = playMove(this.state, this.botColor, move, this.wake());
-    if (r.ok) this.set(r.state);
+    this.act((s, now) => playMove(s, this.botColor, move, now));
   }
 
   /**
@@ -996,32 +1015,26 @@ export class BotDuel implements DuelSession {
   }
 
   pick(zone: DuelZone) {
-    const r = castPick(this.state, this.you, zone, this.wake());
-    if (r.ok) this.set(r.state);
+    this.act((s, now) => castPick(s, this.you, zone, now));
   }
 
   move(uci: string) {
-    const r = playMove(this.state, this.you, uci, this.wake());
-    if (r.ok) this.set(r.state);
-    else this.emit();
+    if (!this.act((s, now) => playMove(s, this.you, uci, now))) this.emit();
   }
 
   resign() {
-    const r = resignGame(this.state, this.you, this.wake());
-    if (r.ok) this.set(r.state);
+    this.act((s, now) => resignGame(s, this.you, now));
   }
 
   /** Your draw offer: the bot looks at the position now and answers it a moment later (`answerOffer`, from the ticker). */
   draw() {
-    const now = this.wake();
-    const r = offerDraw(this.state, this.you, now);
-    if (!r.ok) return;
-    this.set(r.state);
+    if (!this.act((s, now) => offerDraw(s, this.you, now))) return;
+    const s = this.state;
     const [lo, hi] = RANKED_1V1.bot.draw.answerMs;
-    const offer = { ply: r.state.moves.length, at: now + rnd(lo, hi), expected: null as number | null };
+    const offer = { ply: s.moves.length, at: Date.now() + rnd(lo, hi), expected: null as number | null };
     this.offer = offer;
-    const fen = r.state.fen;
-    const botToMove = sideOf(r.state.moves) === this.botColor;
+    const fen = s.fen;
+    const botToMove = sideOf(s.moves) === this.botColor;
     void ownEngine()
       .then((e) => e.topMovesAt(fen, 1, RANKED_1V1.bot.draw.evalNodes))
       .then(([best]) => {
@@ -1046,8 +1059,7 @@ export class BotDuel implements DuelSession {
   }
 
   drawNo() {
-    const r = declineDraw(this.state, this.you, this.wake());
-    if (r.ok) this.set(r.state);
+    this.act((s, now) => declineDraw(s, this.you, now));
   }
 
   dispose() {
@@ -1247,7 +1259,7 @@ export class DuelQueue {
           if (ask.signal.aborted || res.ok) throw e;
           return {};
         });
-        if (!body || typeof body !== "object") throw new Error("not an answer");
+        if (!body || (res.ok && !(body.code || body.searching || body.busy || body.expired || body.ended))) throw new Error("not an answer");
         limit = DUEL_LINK.askMs;
       } catch {
         this.setLost(true);

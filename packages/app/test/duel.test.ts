@@ -107,7 +107,7 @@ describe("the 1 v 1 queue and game in the app", () => {
     vi.stubGlobal("location", { search: "" });
     vi.useFakeTimers();
     try {
-      const answers = ["<html>Sign in to Wi-Fi</html>", "", "null", JSON.stringify({ code: "ABCDE" })];
+      const answers = ["<html>Sign in to Wi-Fi</html>", "", "null", "{}", '{"status":"ok"}', JSON.stringify({ code: "ABCDE" })];
       let asked = 0;
       // (Past the answers it hangs, so a loop with no wait in it ends here instead of running the test out of memory.)
       vi.stubGlobal("fetch", (_url: string) => (++asked > 20 ? new Promise(() => undefined) : Promise.resolve(new Response(answers[Math.min(asked, answers.length) - 1]!, { status: 200 }))));
@@ -115,7 +115,7 @@ describe("the 1 v 1 queue and game in the app", () => {
       const { DuelQueue } = await import("../src/duel.ts");
       const q = new DuelQueue();
       void q.start();
-      for (const n of [1, 2, 3]) {
+      for (const n of [1, 2, 3, 4, 5]) {
         await vi.advanceTimersByTimeAsync(n === 1 ? 1900 : 2000);
         expect(asked).toBe(n);
         expect(q.state).toMatchObject({ kind: "searching", lost: true });
@@ -521,6 +521,62 @@ describe("the 1 v 1 queue and game in the app", () => {
       vi.useRealTimers();
     }
   });
+  it("a turn on screen never gets time back from a message heard late; the page shown again asks for the game afresh (the review of Dec 30)", async () => {
+    vi.stubGlobal("location", { protocol: "https:", host: "hunchess.test", search: "" });
+    vi.stubGlobal("document", { addEventListener() {}, removeEventListener() {}, visibilityState: "visible" });
+    vi.stubGlobal("WebSocket", { OPEN: 1, CONNECTING: 0 });
+    vi.resetModules();
+    const T = 1_800_000_000_000;
+    vi.useFakeTimers({ now: T, toFake: ["Date", "performance", "setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+    try {
+      const { NetDuel, clockAt } = await import("../src/duel.ts");
+      const side = (uid: string) => ({ uid, name: uid, look: null, rank: rankView(null) });
+      const start = () => {
+        vi.setSystemTime(T);
+        const game = {
+          code: "ABCDE", phase: "play", players: { w: side("a"), b: side("b") }, versusAt: null, voteAt: T - 9e4, voteEndsAt: T - 8e4, picks: { w: null, b: null }, control: "rapid", clock: { baseSeconds: 600, incrementSeconds: 0 }, startsAt: T - 7e4,
+          fen: "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2", moves: ["e2e4", "e7e5"], sans: ["e4", "e5"], clocks: { w: 600_000, b: 600_000 }, turnAt: T, running: true, firstMoveBy: null, drawOffer: null, canOffer: { w: true, b: true }, connected: { w: true, b: true }, end: null,
+        };
+        const d = new NetDuel("ABCDE");
+        const sent: string[] = [];
+        const link = (d as unknown as { link: { onVisibility(): void } }).link;
+        Object.assign(link, { ws: { readyState: 1, send: (m: string) => sent.push(m), close() {} } });
+        const hear = (m: object, now: number) => (d as unknown as { onMessage(m: object): void }).onMessage({ ...m, now });
+        hear({ t: "welcome", you: "w", game, v: 1 }, T);
+        return { d, game, sent, link, hear, clock: () => clockAt(d.snapshot(), "w", Date.now()) };
+      };
+      const presence = { t: "presence", connected: { w: true, b: false } };
+      // Asleep for two minutes on your turn (the wall clock goes on, the page's steady one doesn't), a word queued a second into it.
+      const a = start();
+      vi.advanceTimersByTime(10_000);
+      vi.setSystemTime(Date.now() + 120_000);
+      expect(a.clock()).toBe(470_000);
+      a.hear(presence, T + 11_000);
+      expect(a.clock()).toBe(470_000);
+      // Shown again: asked for, and answered with the game as it is.
+      a.sent.length = 0;
+      a.link.onVisibility();
+      expect(a.sent.filter((m) => m.includes('"sync"'))).toHaveLength(1);
+      a.hear({ t: "game", game: a.game }, Date.now());
+      expect(a.clock()).toBe(470_000);
+      // Your opponent's move queued through the sleep gives your clock too much until that answer comes, which puts it right.
+      const c = start();
+      vi.setSystemTime(T + 120_000);
+      const moved = { ...c.game, moves: [...c.game.moves, "g1f3", "b8c6"], sans: [...c.game.sans, "Nf3", "Nc6"], turnAt: T + 1000 };
+      c.hear({ t: "game", game: moved }, T + 1000);
+      c.hear({ t: "game", game: moved }, T + 120_000);
+      expect(c.clock()).toBe(481_000);
+      // No sleep, the kept sample over five minutes old: a word 1.5 s late.
+      const b = start();
+      vi.advanceTimersByTime(301_000);
+      b.hear(presence, Date.now() - 1500);
+      expect(b.clock()).toBe(299_000);
+      for (const x of [a, b, c]) x.d.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("the game comes before its chat (Dec 30): the chat's panel is there at once, greyed until the chat so far has come; back after a drop it stays open; a watcher has none", async () => {
     device();
     vi.stubGlobal("location", { protocol: "https:", host: "hunchess.test", search: "" });

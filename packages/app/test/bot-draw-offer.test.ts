@@ -159,6 +159,39 @@ describe("the page asleep during a bot's game (Dec 30)", () => {
     g.dispose();
   });
 
+  // (The review of Dec 30: whichever runs first as the page wakes, the ticker, the think's own timer or the engine's answer.)
+  for (const [first, ms] of [["timer", 30_000], ["timer", HOUR], ["answer", 30_000], ["answer", HOUR]] as const)
+    it(`its ${first} is the first thing to run after ${ms / 1000} s asleep: it moves, and isn't charged for the sleep`, async () => {
+      engine.move = quick;
+      const { BotDuel } = await import("../src/duel.ts");
+      const g = new BotDuel(1400, { name: "Tempo Tess (bot)", look: null });
+      await toYourMove(g);
+      let answer = (_: string) => {};
+      if (first === "answer") engine.move = () => new Promise((r) => (answer = r));
+      const random = vi.spyOn(Math, "random").mockReturnValue(0.33);
+      try {
+        g.move(firstMove(g.snapshot().fen));
+        const s = g.snapshot();
+        const them = s.you === "w" ? "b" : "w";
+        const [lo, hi] = RANKED_1V1.bot.thinkMs;
+        const think = Math.max(200, Math.min(lo + 0.33 * (hi - lo), s.clocks[them] * RANKED_1V1.bot.clockShare));
+        // The ticker starts the think at a tenth of a second; asleep from 5 ms before the think ends.
+        for (let i = 0; i < 200 && (g as unknown as { thinking: number | null }).thinking !== s.moves.length; i++) await vi.advanceTimersByTimeAsync(1);
+        await vi.advanceTimersByTimeAsync(Math.floor(think) - 5);
+        expect(g.snapshot().moves.length).toBe(s.moves.length);
+        sleep(ms);
+        answer(firstMove(s.fen));
+        await vi.advanceTimersByTimeAsync(20);
+        const back = g.snapshot();
+        expect(back.end).toBeNull();
+        expect(back.moves.length).toBe(s.moves.length + 1);
+        expect(back.clocks[them]).toBeGreaterThan(s.clocks[them] - 4000);
+      } finally {
+        random.mockRestore();
+        g.dispose();
+      }
+    });
+
   it("an engine cut off by the sleep gets its time again: no move at random the moment you're back", async () => {
     engine.move = quick;
     const { BotDuel } = await import("../src/duel.ts");
