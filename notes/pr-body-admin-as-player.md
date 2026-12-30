@@ -13,14 +13,14 @@
 
 **Still an admin's on purpose:** the admin pages, the grants, the tower's jump, a chat line's Remove, staff's names, the test ladder if left on, what the account really owns. Admins trade only with admins, whatever the device says.
 
-**The drawing switches** (`?sky=`, `?snow=`, `?fps`, `?report`, `?engine=old`, …) now count only where the test switches do; they worked in anyone's address, `?fps` since Eric's note of Oct 30. An admin's first page on a new device ignores them, and a reload has them. `?boss=…&wip=1` was behind the test switches already.
+**The drawing switches** (`?sky=`, `?snow=`, `?report`, `?engine=old`, …) now count only where the test switches do; they worked in anyone's address. `?fps` and `?crowd` stay anyone's until the public opening (Eric, Oct 30). An admin's first page on a new device ignores the rest, and a reload has them. `?boss=…&wip=1` was behind the test switches already.
 
 **Checks changed**
 - `test-switches.test.ts`: `testSwitchesOn(env, user)` → `testSwitchesOn(env, user, request)`, same expectations.
 - `admin-tools.spec.ts`: the same walk → also what `/api/shop`, `/api/locker` and `/api/me` answer before, during and after.
 - New: `plays-as-admin.test.ts` (each place both ways; it fails when a new place asks `isAdmin` without a listed reason), and in `admin-tools.test.ts` the cookie and the drawing switches.
 
-**Tests:** typecheck passes. Unit: app 5,319 pass; server 4,008 of 4,009 on the full run, and the one failure (a Squads room whose account read fails) was this change's own: fixed, and it and the 29 files around it pass since. Local e2e: `admin-tools` on phone and desktop, `?fps` in a room, and three `?sky=` town tests pass. The PR's own CI hasn't run.
+**Tests:** on b25e0706f, with main merged in: the typecheck passes, and so do all of the server, app and core unit tests (597 files, 10,072 pass, 4 skipped). Local e2e, run before the last two fixes and the merge: `admin-tools` on phone and desktop, `?fps` in a room, and three `?sky=` town tests pass.
 
 Lane: full (rolls and stored items). Please add the `full-e2e` label.
 
