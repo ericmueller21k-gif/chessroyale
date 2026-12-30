@@ -1,10 +1,11 @@
 import { rich } from "../i18n/rich.ts";
-import { t } from "../i18n/index.ts";
+import { t, type Key } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { pawnColorOf, rankView, sideOfPawn, type RankView } from "@chessroyale/core";
 import { BackButton, DressedPawn } from "../components/FrontDoor.tsx";
 import { BossArt } from "../components/BossPortrait.tsx";
+import { Fit } from "../components/Fit.tsx";
 import { FriendsBadge, InviteButton, useProfileActions } from "../components/Friends.tsx";
 import { lazyGroup } from "../lazy.tsx";
 import { onTradesChange, openTradeWith, tradesWaiting, tradingOn } from "../trades.ts";
@@ -594,14 +595,14 @@ export function PublicProfileScreen({ target, onBack, onPrivate, match }: { targ
   // The buttons: greyed (never gone) on your own page, with a guest or a young device where friends are off, while loading, and for someone you blocked.
   const idle = loading || own;
   const friendOff = idle || !act.on || blocked;
-  const friend =
+  const friend: { k: Key; go: () => void } =
     act.rel === "friend"
-      ? { label: t(act.confirm === "remove" ? "profile.removeAgain" : "profile.removeFriend"), go: act.remove }
+      ? { k: act.confirm === "remove" ? "profile.removeAgain" : "profile.removeFriend", go: act.remove }
       : act.rel === "sent"
-        ? { label: t("profile.cancelRequest"), go: act.cancel }
+        ? { k: "profile.cancelRequest", go: act.cancel }
         : act.rel === "received"
-          ? { label: t("profile.acceptFriend"), go: act.accept }
-          : { label: t("profile.addFriend"), go: act.add };
+          ? { k: "profile.acceptFriend", go: act.accept }
+          : { k: "profile.addFriend", go: act.add };
   const sk = loading && !name ? " sk" : "";
   const note = loading ? error?.none : act.note;
 
@@ -682,7 +683,7 @@ export function PublicProfileScreen({ target, onBack, onPrivate, match }: { targ
           <InviteButton uid={uid ?? ""} onNote={act.setNote} label={t("profile.challenge")} small={false} primary greyed disabled={idle || blocked} icon={<Swords />} title={t("profile.inviteToPlay")} />
           <button type="button" class="fd-btn pp-friend" disabled={friendOff} onClick={friend.go}>
             {act.confirm === "remove" ? null : <PersonPlus />}
-            {friend.label}
+            <Fit k={friend.k} />
           </button>
           {/* (Friend trades, Dec 16: under Challenge and the friend button, the whole row; greyed until you're friends. Only where trading
               is open to you: TRADES.enabled, or an admin while it's off.) */}

@@ -161,4 +161,4 @@ in the menu's fixed width, and its items are `Fit` labels, so a word that ever w
 The front door's font, Archivo, has no Cyrillic letters; the game ships a Cyrillic face with Archivo's sizes (#1526,
 `archivo-cyrillic.woff2`), so Russian lines are as tall as the English.
 
-Dec 30, your own public profile: the tab "Viewing public profile" is "Публичный профиль", the link "View private profile" is "Личный профиль". "Viewing" is left out: the tab has two short lines on a phone.
+Dec 30, your own public profile: the tab "Viewing public profile" is "Публичный профиль", the link "View private profile" is "Личный профиль". "Viewing" is left out: the tab has two short lines on a phone. The friend button on a public profile, for its 149 px on a small phone: "Tap again to remove" is "Нажми ещё раз".

@@ -341,7 +341,8 @@
 }
 .pp-actions {
   display: grid;
-  grid-template-columns: 6fr 5fr;
+  /* (Never wider for a longer word: the label gets smaller, `Fit`. Dec 30: German's friend button ran off a small phone.) */
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
   gap: 11.7px;
   width: 100%;
   margin-top: 13.9px;

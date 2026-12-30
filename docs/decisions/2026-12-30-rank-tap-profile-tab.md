@@ -11,3 +11,4 @@ view private profile, and you can click that to go to your private profile."
 - **The tab** is gold and grows out of the top card's corner, as a folder's does. A phone has no card there, so it comes off the screen's
   edge, where the dots were. The dots are gone on your own page only.
 - **Your two pages** never pile up: each link is a step back when the other page is the one just before, so Back never goes back and forth.
+- **The friend button** keeps its width, its words fitted: German's ran off a small phone.

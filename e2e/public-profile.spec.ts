@@ -855,7 +855,7 @@ test("your two pages (Eric, Dec 30): View private profile and View public profil
     await expect(page.locator(".pp:not(.pp-loading) .pp-yours-tab")).toBeVisible();
     for (const s of KEY_SIZES) {
       await page.setViewportSize({ width: s.width, height: s.height });
-      // (Asked until it holds: the page measures itself for its one or two columns a frame after the window changes.)
+      // (Asked until it holds: the page measures itself for its one or two columns a frame after the window changes, and `Fit` its labels 0.2 s after.)
       const at = () => page.evaluate(() => {
         const B = (q: string) => document.querySelector(q)!.getBoundingClientRect();
         const T = (q: string) => { const g = document.createRange(); g.selectNodeContents(document.querySelector(q)!); return g.getBoundingClientRect(); };
@@ -871,7 +871,7 @@ test("your two pages (Eric, Dec 30): View private profile and View public profil
         };
       });
       await expect.poll(at, { message: `${lang}, ${s.name} ${s.width}×${s.height}` }).toEqual({ joined: true, whole: true, over: 0, finger: true });
-      expect(await noSideScroll(page), `${lang}, ${s.name}`).toBe(0);
+      await expect.poll(() => noSideScroll(page), { message: `${lang}, ${s.name}` }).toBe(0);
     }
   }
   // Someone else's: no tab, ••• as it was, every part in the same place.
