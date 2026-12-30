@@ -102,5 +102,13 @@ it("a move that ends the game by itself is known at once (no \"Your move\" after
   const dance = ["g1f3", "g8f6", "f3g1", "f6g8"];
   expect(endsGame("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 4 3", dance)).toBe(false);
   expect(endsGame("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 8 5", [...dance, ...dance])).toBe(true);
+  // (It remembers the last game it walked: a third time a few moves on, another game's moves, and the first again.)
+  const other = ["b1c3", "b8c6", "c3b1", "c6b8"];
+  const start8 = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 8 5";
+  const after9 = "rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R b KQkq - 9 5";
+  expect(endsGame(after9, [...dance, ...dance, "g1f3"])).toBe(true);
+  expect(endsGame(after9, [...other, ...other, "g1f3"])).toBe(false);
+  expect(endsGame(start8, [...dance, ...other])).toBe(true);
+  expect(endsGame(after9, [...dance, ...other, "g1f3"])).toBe(false);
   expect(RANKED_1V1.drawHoldMs).toBeLessThan(2000);
 });
