@@ -1,4 +1,4 @@
-/** All of the Stargazer that isn't on the first load (champion-voices.ts has the rest), as one file, loaded when it's needed (champion-load.ts). */
+/** All of Vela that isn't on the first load (champion-voices.ts has the rest), as one file, loaded when it's needed (champion-load.ts). */
 import { addChampion } from "./champions.ts";
 import { STARGAZER, STARGAZER_PORTRAIT, STARGAZER_TIP } from "./stargazer.ts";
 import { STARGAZER_FX } from "./stargazer-fx.tsx";

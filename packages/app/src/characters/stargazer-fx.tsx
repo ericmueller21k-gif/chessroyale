@@ -1,5 +1,5 @@
 /**
- * The Stargazer's effects on the board (champion-fx.tsx): for Play move, a shooting star that leaves her planet and bursts into small stars
+ * Vela's effects on the board (champion-fx.tsx): for Play move, a shooting star that leaves her planet and bursts into small stars
  * on the square; for a strike, three zodiac signs that light up one after another as constellations and hit the boss's king, the last with
  * her planet's full beam. Their colors are her planet's own (stargazer.ts PLANET: one for Play move, one for a strike), so no chroma
  * hides them, and her stars'. The signs are drawn here as dots and lines.

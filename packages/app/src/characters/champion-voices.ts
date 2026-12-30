@@ -26,7 +26,7 @@ export interface ChampionVoice {
   title: string;
   /** What the battle calls him ("The <name> has fallen", his banner's label): the God King's unless he has his own. */
   name: string;
-  /** The name is a person's (Reina): no "the" before it ("Reina has fallen"). */
+  /** The name is a person's (Reina, Vela): no "the" before it ("Reina has fallen"). */
   proper?: true;
   /** What texts call the champion. */
   pronoun: "he" | "she";
@@ -62,7 +62,7 @@ export const CHAMPION_VOICES: Readonly<Record<ChampionId, ChampionVoice>> = {
   sumo: { title: "Sumo Wrestler", name: "Sumo Wrestler", pronoun: "he", line: "classic", lines: null, sounds: null },
   "t-rex": { title: "T-Rex", name: "T-Rex", pronoun: "he", line: "silly", talks: true, lines: null, sounds: null },
   octopus: { title: "Octopus", name: "Octopus", pronoun: "he", line: "silly", talks: true, lines: null, sounds: null },
-  stargazer: { title: "Stargazer", name: "Stargazer", pronoun: "she", line: "classic", lines: null, sounds: null },
+  stargazer: { title: "Vela", name: "Vela", pronoun: "she", proper: true, line: "classic", lines: null, sounds: null },
   // (Won, never sold: core SNOWMAN_PRIZE.champion.)
   "abominable-snowman": { title: "Abominable Snowman", name: "Snowman", pronoun: "he", line: "silly", talks: true, lines: null, sounds: null },
 };
