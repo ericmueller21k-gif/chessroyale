@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, RAID_SETTINGS, bannerPlusMs, championDown, countedOf, lastStandBar, lastStandDue, mulberry32, type DiceMoveId, type Settings, type TowerItemPlay } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, RAID_SETTINGS, bannerPlusMs, championDown, countedOf, lastStandBar, lastStandDue, mulberry32, soloPartySettings, type DiceMoveId, type Settings, type TowerItemPlay } from "@chessroyale/core";
 import { LAST_STAND, lastStandMs, MatchRunner, blunderCost, fenAfter, lastStandHits, legalMoves, sanLineToUci, toSan, type EngineLike, type Opening, type UciEngine } from "../src/index.ts";
 import { createNodeEngine } from "../src/node.ts";
 
@@ -324,6 +324,30 @@ describe("the God King's Last Stand: the rule", () => {
     expect(b.result.playedMove).not.toBe("d2d4");
     expect(b.result.players.find((p) => p.playerId === "h0")!.move).toBeNull();
     expect(runner.bossKillDue()).toBe(true);
+  });
+
+  it("solo's party (Dec 30): his charges go to you, never to your bots, so a bot's arrow never shows a power-up's best move, only its own pick, the one scored", async () => {
+    const base = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, raidOpening: true, bossFixedElo: 2000 } as Settings;
+    const team = [{ name: "Bea", rating: 600 }, { name: "Cal", rating: 600 }];
+    // (Every other move is far below d2d4: the turn a bot holding a power-up would spend it on. As a raid's bot does: below.)
+    for (const party of [true, false]) {
+      const settings = { ...base, ...(party ? soloPartySettings(team, base) : {}) } as Settings;
+      const engine = judge({ best: "d2d4", bestExpected: 0.55, blunder: "c2c3", blunderExpected: 0.05 });
+      const entrants = [{ id: "you", name: "You", isBot: false }, ...["bot0", "bot1"].map((id) => ({ id, name: id, isBot: true, skill: 0.1 }))];
+      const runner = new MatchRunner({ settings, rng: mulberry32(9), engines: [engine], library: [opening(RUY)], entrants });
+      runner.forceLastStand = true;
+      runner.deal();
+      const stand = await runner.score(new Map([["you", { move: "c2c3", thinkMs: 1000 }]]));
+      expect(stand.boards[0]!.lastStand).toBeTruthy();
+      const left = (id: string) => runner.state.players.find((p) => p.id === id)!.powerUps;
+      expect(left("you")).toBeGreaterThan(0);
+      for (const id of ["bot0", "bot1"]) expect(left(id)).toBe(party ? 0 : left("you"));
+      // What's shown before you move (the plan) is what's scored.
+      runner.deal();
+      const shown = Object.fromEntries(await runner.planBotPicks());
+      const r = await runner.score(new Map([["you", { move: legalMoves(runner.boards.get(0)!.fen)[0]!, thinkMs: 1000 }]]));
+      for (const id of ["bot0", "bot1"]) expect(r.boards[0]!.result.players.find((p) => p.playerId === id)!.move).toBe(shown[id]);
+    }
   });
 
   it("the move he took back doesn't bring the boss's strike closer, and the strike still weighs that round's picks", async () => {

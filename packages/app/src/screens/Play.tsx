@@ -226,8 +226,9 @@ export function PlayScreen({
   const arrows: Arrow[] = [
     ...(!waiting && hint && !history.browsing ? hint.map((h, i) => ({ move: h.move, brush: HINT_BRUSHES[i]!, label: dec(h.expected * 100) })) : []),
     ...(barred && !waiting && !history.browsing ? [{ move: barred, brush: "paleGrey" as const, label: "✕" }] : []),
-    // A Boss Battle party: everyone's pick this turn, live, an arrow in each one's color (yours too).
-    ...(partySeats && !waiting && !history.browsing ? (match.livePicks() ?? []).filter((p) => p.at <= now && partySeats[p.playerId] !== undefined).map((p) => ({ move: p.move, brush: partyBrush(partySeats[p.playerId]!) })) : []),
+    // A Boss Battle party: everyone's pick this turn, live, an arrow in each one's color (yours too), the first to pick first: a teammate's
+    // pick of the same move goes inside it (drawArrows).
+    ...(partySeats && !waiting && !history.browsing ? (match.livePicks() ?? []).filter((p) => p.at <= now && partySeats[p.playerId] !== undefined).sort((a, b) => a.at - b.at).map((p) => ({ move: p.move, brush: partyBrush(partySeats[p.playerId]!) })) : []),
   ];
   // (Dash's stall skit: his fake second move on the board, until it slides back. DashStall.tsx.)
   const faked = history.browsing ? null : stallBoard(board.fen, stall, now);
