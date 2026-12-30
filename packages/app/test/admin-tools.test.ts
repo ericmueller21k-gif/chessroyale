@@ -170,6 +170,27 @@ describe("See the game as a player", () => {
     }
   });
 
+  it("the boards for White and Black (Dec 30): an admin's own copy is gone from either place and from Random's boards, the one the account owns stays", async () => {
+    const mine = ["board-walnut", "xmas-1"];
+    const theirs = ["admin:christmas-board", "board-snow"];
+    const base = profile(true);
+    const { account, tools } = await load(true);
+    for (const [w, b] of [...theirs.flatMap((t) => mine.flatMap((m) => [[t, m], [m, t]])), theirs, ["random", theirs[0]]] as [string, string][]) {
+      const shop = { ...base.shop!, owned: ["king-holy", "board-walnut", "board-snow"], admin: ["board-snow"], board: w === "random" ? null : w, boards: { w, b } };
+      const items = [{ id: "xmas-1", def: "christmas-board" }, { id: "admin:christmas-board", def: "christmas-board" }];
+      vi.stubGlobal("fetch", async (url: string) => Response.json(String(url).includes("/api/auth/config") ? { accounts: true, google: false, email: false } : { ...base, shop, locker: { ...base.locker!, items } }));
+      await account.loadAccount();
+      tools.showAdminTools(true);
+      expect(account.boardsOn()).toEqual({ w, b });
+      expect(account.accountBoards().owned).toEqual(["walnut", "snow", "christmas"]);
+      tools.showAdminTools(false);
+      const kept = (id: string) => (theirs.includes(id) ? null : id);
+      expect(account.boardsOn(), `${w}, ${b}`).toEqual({ w: kept(w), b: kept(b) });
+      expect(account.accountBoards().owned).toEqual(["walnut", "christmas"]);
+      expect(Object.values(account.account().profile!.shop!.boards!).filter((id) => id?.startsWith("admin:"))).toEqual([]);
+    }
+  });
+
   it("the admin's copies, and what isn't open to players yet, are gone; what the account owns stays", async () => {
     const { view } = await load(true);
     const p = view.playerView({ ...profile(true), testLadder: true });

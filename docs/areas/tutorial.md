@@ -53,12 +53,16 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 - **Progress** is one row a part in the `tutorials` table (server `tutorial.ts`), by the server's clock, never finished sooner after its start than
   `minPlaySec`. A finish the server hasn't answered for stays on the device, under its account, and is sent again. A skipped part isn't ticked.
 - **All five finished** is one condition (`tutorialsDone`). The Welcome Chest opens on it, and the server says whether it waits or has been opened (`chestState`).
+- **The end card** (`EndCard.tsx`): the fifth finished part, whichever it is, has "Open your Welcome Chest" as its one dark button; any other has the next part that isn't finished.
+  The button starts the opening itself (`showChest("opening")`), and the card stays until that can be drawn. The chest then shows on the free crate's beam (`BonusStage`'s `wait`:
+  its items' drawings and the champion's code). It counts as opened on this device once its first card shows (Dec 30; [2026-12-30-welcome-chest-opens.md](../decisions/2026-12-30-welcome-chest-opens.md)).
+- **Between a part's last line and what follows** the page stays dark (`tut-scrim`), so it never shows in full light for a moment.
 - **A finished part's free crate** (Dec 27, `TUTORIAL.crates`; [2026-12-27-tutorial-crates.md](../decisions/2026-12-27-tutorial-crates.md)): it opens by itself between the
   part and its end card (`Stage.tsx`, `crate/FreeCrate.tsx`; what it draws is made ready during the last step, `warmFreeCrate`; scene `free-crate`), once the server has the finish. One op a part (`tutorial-crate:<account>:<part>`, server `tutorial-crate.ts`)
   is its state, and asked again it answers the same item. One unopened, or whose item never showed on this device (`crates.ts`), is "Open crate" on the checklist.
   A real match that starts closes the checklist and the Welcome Chest too, with any crate opening over them (`matchStarts`, `open.ts`): the crate waits. If its code doesn't
   load, the end card comes and the checklist's row says so. Once the item has shown, Back does what the card's button does.
-- **The locker walk** (`chest/`) follows the first crate whose item shows, whatever its slot, and the checklist plays it again while you still have an item from one. With the switch off it follows the Welcome Chest.
+- **The locker walk** (`chest/`) follows the first crate whose item shows, whatever its slot, and the checklist plays it again while you still have an item from one. It starts straight on the dimmed locker, with no beam of light (`straight`, types.ts), so the locker's own pawn is the only one; its code loads while the crate's item is up (`walkCode`, Stage.tsx), so nothing black comes between. With the switch off it follows the Welcome Chest.
 - **Renaming a part's id** renames its rows in the same change, or it drops out of everyone's five.
 
 ## Trying one

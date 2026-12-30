@@ -66,7 +66,7 @@ import { setSearchOnHome, type AwaySearch } from "../search.ts";
 import { fetchTownAhead } from "../town/baked-files.ts";
 import { clockShown } from "../clock-text.ts";
 import { hasFinishedGame, popupFree, popupVisitFree, startHomeVisit, takePopup } from "../first-games.ts";
-import { JoinCode } from "../components/JoinCode.tsx";
+import { JoinCode, typedCode } from "../components/JoinCode.tsx";
 
 const MODE_KEY = "brc.mode";
 
@@ -480,11 +480,10 @@ function FriendsSheet({
               <input
                 class="fd-code"
                 value={code}
-                maxLength={5}
                 placeholder={t("common.code")}
                 aria-label={t("home.lobbyCode")}
                 autoFocus={!!initialCode}
-                onInput={(e) => setCode(e.currentTarget.value.toUpperCase())}
+                onInput={(e) => setCode(typedCode(e.currentTarget))}
               />
               <FdButton primary={!!initialCode} disabled={loading || code.trim().length !== 5} onClick={() => onJoin(code.trim())}>
                 {t("home.joinLobby")}
@@ -611,6 +610,7 @@ export function HomeScreen({
   chat,
   side = true,
   intent,
+  onIntentUsed,
   raid = false,
   full = false,
   loading,
@@ -654,6 +654,8 @@ export function HomeScreen({
   side?: boolean;
   /** The computer's side menu (or /bosses) asked for the boss menu or Play with friends. */
   intent?: { kind: "boss" | "friends" | "quests"; n: number } | null;
+  /** Home has opened what `intent` asked for: it's used once, so coming back to home never opens it again (Eric, Dec 30). */
+  onIntentUsed?: () => void;
   /** The Boss raid screen is open (the Solo Boss Mode card, the side menu's Solo Boss Mode, ?mode=raid). */
   raid?: boolean;
   /** With `raid`: the full Boss raid screen (?mode=raid, the test link: every raid choice), not the Solo Boss Mode form. */
@@ -854,10 +856,6 @@ export function HomeScreen({
     setBossMenu(null);
     onSolo("raid");
   };
-  useEffect(() => {
-    if (intent?.kind === "boss" && !rest("solo")) setBossMenu("pick");
-    if (intent?.kind === "friends") setFriends(true);
-  }, [intent?.n]);
   // (An invite's code can arrive once its lobby is known to be open.)
   useEffect(() => {
     if (joinCode) setFriends(true);
@@ -1010,9 +1008,14 @@ export function HomeScreen({
     markPopSeen(due, true);
     setEventsOpen(true);
   }, [due, tourUp, queueing, inHand, !!notice, finished]);
-  // (A computer's entry is Daily Quests in its side menu (Eric, Nov 10: FrontMenu.tsx); a phone's is in the top bar.)
+  // What the side menu or /bosses asked home to open: opened once, then forgotten (onIntentUsed).
   useEffect(() => {
-    if (intent?.kind === "quests") quests.show();
+    if (!intent) return;
+    if (intent.kind === "boss" && !rest("solo")) setBossMenu("pick");
+    if (intent.kind === "friends") setFriends(true);
+    // (A computer's entry is Daily Quests in its side menu (Eric, Nov 10: FrontMenu.tsx); a phone's is in the top bar.)
+    if (intent.kind === "quests") quests.show();
+    onIntentUsed?.();
   }, [intent?.n]);
   const computer = useMedia("(min-width: 1024px)");
   const questsLabel = t(questsOn === false ? "menu.questsSignIn" : "home.quests");

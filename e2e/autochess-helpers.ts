@@ -48,8 +48,23 @@ export const root = (p: Page) => p.locator(".ac-root");
  * own chunk and the sign-in options (/api/auth/config, which say whether the address's test switches apply). On a busy CI shard one of
  * them took over expect's 5 s once (main c6e216d9, Dec 2: an empty page, and the retry drew in 1.5 s). So the wait is the app's own limit
  * for that request (FRONT_DOOR.accountTimeoutMs), after which it draws the game anyway. Every Auto Chess address opens through this.
+ * The splash gives up sooner (FRONT_DOOR.splashWaitMs) and opens the page without the sign-in options, so the address's switches were
+ * ignored and a game at its real times began (#1903's run, Dec 30: 5 s in "meet"). Its timer, the page's first of that length, gets the
+ * request's own limit here.
  */
 export async function openAutoChess(page: Page, url: string) {
+  await page.addInitScript(
+    ([splash, limit]) => {
+      const real = window.setTimeout;
+      let seen = false;
+      window.setTimeout = ((fn: TimerHandler, ms?: number, ...rest: unknown[]) => {
+        const first = !seen && ms === splash;
+        seen ||= first;
+        return real(fn, first ? limit : ms, ...rest);
+      }) as typeof window.setTimeout;
+    },
+    [FRONT_DOOR.splashWaitMs, FRONT_DOOR.accountTimeoutMs] as const,
+  );
   await page.goto(url);
   await expect(root(page)).toBeAttached({ timeout: FRONT_DOOR.accountTimeoutMs });
 }

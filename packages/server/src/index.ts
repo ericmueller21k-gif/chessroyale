@@ -1,5 +1,5 @@
 import { stockfishRefuses } from "@chessroyale/chess";
-import { AUTOCHESS_PVP, LEAVES, OPS, PAYMENTS, RAID_SETTINGS, RANKED_EMAIL_LINE, SANTA_MATCH, WATCH_GUEST, WATCH_REFUSED, WEEKLY_CUP_TEXT, bossDef, bossIdFromLink, isGameCode, lockedLine, modeSettings, pawnColorOf, type LeaveMode, type RankedLeaves, SERVER_LINES } from "@chessroyale/core";
+import { AUTOCHESS_PVP, GUEST_LINES, LEAVES, OPS, PAYMENTS, RAID_SETTINGS, RANKED_EMAIL_LINE, SANTA_MATCH, WATCH_GUEST, WATCH_REFUSED, WEEKLY_CUP_TEXT, bossDef, bossIdFromLink, isGameCode, lockedLine, modeSettings, pawnColorOf, type LeaveMode, type RankedLeaves, SERVER_LINES } from "@chessroyale/core";
 import { Lobby } from "./lobby-do.ts";
 import { SquadsLobby, SquadsParty } from "./squads-do.ts";
 import { squadsTestAllowed, testLobbyOptions } from "./squads-lobby.ts";
@@ -16,6 +16,7 @@ import { eventsCron } from "./events-cron.ts";
 import { inCupPlay } from "./events.ts";
 import { LiveHub, liveHub } from "./live-hub.ts";
 import { appFile, secured } from "./security-headers.ts";
+import { handleSoundtrack } from "./soundtrack.ts";
 import { cachedUserId } from "./presence.ts";
 import { TOWER_PARTY_LINES } from "./squads-party.ts";
 import { openLobbyCode, randomCode } from "./codes.ts";
@@ -24,7 +25,7 @@ import { askedRun } from "./santa-run.ts";
 import { SNOWMAN, breakWallResponse, championShownResponse, snowmanQuestResponse, startSnowmanMatch } from "./snowman-quest.ts";
 import { MATCH_ENDED } from "./lobby.ts";
 import { towerUnlocks } from "./tower.ts";
-import { d1Sql, ensureSchema, lobbyResult, purgeEmailCodes, purgeSessions, sha256, type Sql, type User, flagsOf, getUser } from "./accounts.ts";
+import { d1Sql, ensureSchema, lobbyResult, purgeEmailCodes, purgeSessions, sha256, type Sql, type User, flagsOf, getUser, userFromToken } from "./accounts.ts";
 import { guestGate } from "./guest-gate.ts";
 import { purgeTokenDrops } from "./boss-tokens.ts";
 import { eraseClosed, purgeIdleGuests } from "./account-data.ts";
@@ -309,13 +310,28 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
+/**
+ * The soundtrack (soundtrack.ts), for an account only: guests cost the server nothing (Eric, Dec 14). No session: 401, with nothing read;
+ * a session with no account behind it: the same answer. The account is read once, for both questions: is there one, does it play as an admin's
+ * (admin.ts playsAsAdmin). `?as=player`: the app's own word for the same. Where sign-in isn't set up (local, the e2e), a guest's account will do, as everywhere.
+ */
+async function soundtrackRoute(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUntil): Promise<Response> {
+  const env = await withSecrets(rawEnv);
+  const who = readCookie(request, SESSION_COOKIE) ? await accountOr503(request, env, waitUntil) : null;
+  if (who instanceof Response) return who;
+  if (!who || (signInRequired(env) && !isSignedIn(who))) return json({ message: GUEST_LINES.account, signUp: true }, 401, { "cache-control": "no-store" });
+  return handleSoundtrack(request, url.pathname, rawEnv.ASSETS, url.searchParams.get("as") !== "player" && isAdmin(env, who), Date.now());
+}
+
 async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   // (The admin pages, fair play's, payments' and ops', are the Worker's own; everything else outside /api is the app. Every /admin/* path
   // reaches the Worker first (wrangler.jsonc's run_worker_first), so this list alone decides: a new admin page goes here.)
   const admin = /^\/admin\/(fairplay|payments|ops|events|testers)(\/|$)/.test(url.pathname);
+  // (The soundtrack's songs: through the same gates as the API's requests, then `soundtrackRoute`.)
+  const tracks = url.pathname.startsWith("/tracks/");
   // (The app's page, handed on under the app's own headers: security-headers.ts `appFile`, never the API's policy, which would blank it.)
-  if (!url.pathname.startsWith("/api/") && !admin) return appFile(rawEnv.ASSETS, request);
+  if (!url.pathname.startsWith("/api/") && !admin && !tracks) return appFile(rawEnv.ASSETS, request);
   // One Origin check for every request that changes something, the API's and the admin pages' (Dec 3, the accounts audit; it replaces the
   // copies each route had): a browser sends Origin with every request that isn't a GET, so one from another site (or "null") is refused
   // here, before any route runs. A request with no Origin is no browser's (a script: the residents program, the e2e's own requests, a
@@ -339,6 +355,7 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
       search: request.method === "GET" && url.pathname === "/api/friends/search",
       trades: request.method !== "GET" && (url.pathname === "/api/trades" || url.pathname.startsWith("/api/trades/")),
       dungeonSaves: request.method === "POST" && url.pathname === "/api/dungeon/run",
+      tracks,
     },
     t,
     rawEnv.LOAD_TEST === "1",
@@ -365,15 +382,16 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
   // Guests where sign-in is set up (Eric, Dec 14: "I don't want anything wasting our server resources for them"; guest-gate.ts): a request
   // with no signed-in session reaches only the few routes a guest's device needs (core's guestMayCall) and the machines' own; every other
   // route answers the sign-up line, before it runs. Its session's read is the ban gate's, kept. Where sign-in isn't set up, nothing.
+  // (The soundtrack asks for an account itself, below.)
   // (The sign-in secrets from the Secrets Store decide whether sign-in is set up: withSecrets, kept 5 minutes.)
-  const guestRefused = !admin && rawEnv.DB ? await guestGate(d1Sql(rawEnv.DB), await withSecrets(rawEnv), request, url, t) : null;
+  const guestRefused = !admin && !tracks && rawEnv.DB ? await guestGate(d1Sql(rawEnv.DB), await withSecrets(rawEnv), request, url, t) : null;
   if (guestRefused) {
     countRoute("guest", Date.now() - t);
     return guestRefused;
   }
-  const res = await route(request, rawEnv, url, (p) => ctx.waitUntil(p));
+  const res = await (tracks ? soundtrackRoute : route)(request, rawEnv, url, (p) => ctx.waitUntil(p));
   const ms = Date.now() - t;
-  countRoute(routeOf(request.method, url.pathname), ms);
+  countRoute(tracks ? "GET /tracks" : routeOf(request.method, url.pathname), ms);
   // How long the Worker took (the load test reads it; browsers show it in their network panel).
   if (res.status === 101 || res.webSocket) return res;
   const out = new Response(res.body, res);

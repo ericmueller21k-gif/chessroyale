@@ -370,6 +370,21 @@ test("the coach marks keep their place as the big board jumps to your next one, 
   await expect(marks).toHaveCount(0);
 });
 
+test("the coach marks on a tablet on its side (Dec 30): the ring is round the gear, not lower by the black bar over the page", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(120_000);
+  const { width, height } = KEY_SIZES.find((s) => s.mobile && s.width > s.height)!;
+  const page = await (await browser.newContext({ viewport: { width, height }, screen: { width, height }, isMobile: true, hasTouch: true })).newPage();
+  await relayLobby(page, "&coach");
+  await expect(page.locator(".cm")).toHaveAttribute("data-mark", "settings", { timeout: 60_000 });
+  const at = () =>
+    page.evaluate(() => {
+      const [ring, gear] = [".cm-ring", ".mm-more"].map((q) => document.querySelector(q)?.getBoundingClientRect());
+      return { across: document.documentElement.classList.contains("tablet-across"), off: ring && gear ? Math.max(Math.abs(ring.x + 4 - gear.x), Math.abs(ring.y + 4 - gear.y)) : 999 };
+    });
+  expect((await at()).across).toBe(true);
+  await expect.poll(async () => (await at()).off, { message: "the ring round the gear", timeout: 3_000 }).toBeLessThanOrEqual(3);
+});
+
 test("nothing below the screen's bottom edge at the phone sizes with their browser bars; the turn order's 8 rows fill the rest and scroll inside their box, never the page", async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "a phone's sizes");
   test.setTimeout(240_000);
@@ -708,9 +723,16 @@ test("long names (Dec 23, the layout audit's 87 and 88): \"Pick with …\" stays
           await page.waitForTimeout(150);
           const seen = await page.evaluate(() => {
             const all = [...document.querySelectorAll<HTMLElement>(".sq-banner-teams .player-name")];
-            return { cut: all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => `${e.textContent}: ${e.clientWidth} of ${e.scrollWidth} px`), small: all.some((e) => parseFloat(getComputedStyle(e).fontSize) < 11), n: all.length };
+            const card = document.querySelector(".sq-banner")!.getBoundingClientRect();
+            const under = [...document.querySelectorAll(".sq-clockline .sq-clock, .sq-tiny")].flatMap((e) => {
+              const b = e.getBoundingClientRect();
+              const [w, h] = [Math.min(b.right, card.right) - Math.max(b.left, card.left), Math.min(b.bottom, card.bottom) - Math.max(b.top, card.top)];
+              return b.width && w > 1 && h > 1 ? [`${e.className}: ${Math.round(h)} px`] : [];
+            });
+            return { cut: all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => `${e.textContent}: ${e.clientWidth} of ${e.scrollWidth} px`), small: all.some((e) => parseFloat(getComputedStyle(e).fontSize) < 11), n: all.length, under };
           });
-          expect.soft(seen, `${name}, ${width} × ${height}`).toEqual({ cut: [], small: false, n: 8 });
+          // (`under`: clocks and tiny boards the card is drawn over, as on the small phone until Dec 30.)
+          expect.soft(seen, `${name}, ${width} × ${height}`).toEqual({ cut: [], small: false, n: 8, under: [] });
         }
       }
       await page.context().close();

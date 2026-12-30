@@ -29,6 +29,7 @@ export function LobbyScreen({ match, onLeave, onLetBotsFill }: { match: NetMatch
   const copied = useLinkCopied(match.code);
   if (match.auto) return <QueueScreen match={match} onCancel={onLeave} onLetBotsFill={onLetBotsFill} />;
   const humans = match.players.filter((p) => !p.isBot);
+  const empty = match.settings.lobbySize - humans.length;
   const share = async () => {
     try {
       if (navigator.share) await navigator.share({ title: "HunChess", text: t("match.joinLobby", { code: match.code }), url: match.inviteUrl });
@@ -58,7 +59,7 @@ export function LobbyScreen({ match, onLeave, onLetBotsFill }: { match: NetMatch
         <InviteFriends />
       </div>
       <h2 class="muted small">
-        {t("match.playersOf", { n: humans.length, of: match.settings.lobbySize })}{match.settings.raid ? "" : ` · ${t("match.seatsFill")}`}
+        {t("match.playersOf", { n: humans.length, of: match.settings.lobbySize })}{match.settings.raid || !empty ? "" : ` · ${t("match.seatsFill")}`}
       </h2>
       <ul class="lobby-players">
         {humans.map((p) => (
@@ -76,8 +77,8 @@ export function LobbyScreen({ match, onLeave, onLetBotsFill }: { match: NetMatch
       {match.isHost ? (
         <>
           <button type="button" class="btn btn-primary btn-wide" onClick={() => match.startMatch()}>
-            {/* (A boss raid has no bots.) */}
-            {match.settings.raid ? t("match.startWith", { n: humans.length }) : t("match.startWithBots", { n: humans.length, bots: match.settings.lobbySize - humans.length })}
+            {/* (A boss raid has no bots, nor a full lobby.) */}
+            {match.settings.raid || !empty ? t("match.startWith", { n: humans.length }) : t("match.startWithBots", { n: humans.length, bots: empty })}
           </button>
           <p class="muted small">
             {t("match.hostNote")}

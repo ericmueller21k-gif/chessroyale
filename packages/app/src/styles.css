@@ -907,7 +907,8 @@ p {
    over the pieces and under the screen's arrows; a premove's from and to squares in chess.com's premove red. Each is
    checked on Classic, Green and Gold (the squares don't change with the theme); a scheme gives its own where one doesn't
    read (Gold, below). */
-:root {
+:root,
+[data-board-colors] {
   --uh-red: rgba(235, 97, 80, 0.8);
   --uh-yellow: rgba(255, 170, 0, 0.8);
   --uh-blue: rgba(82, 176, 220, 0.8);
@@ -921,13 +922,13 @@ p {
 /* (Green: Shift's green is deeper, so it reads on the green squares. Gold: Ctrl's yellow square and the plain arrow's
    yellow-orange are deeper oranges, so they read on the gold squares. The board keeper's Paragon and Gold Boards, green and gold
    squares too, take the same.) */
-:root[data-board-colors="green"],
-:root[data-board-colors="paragon-board"] {
+[data-board-colors="green"],
+[data-board-colors="paragon-board"] {
   --uh-green: rgba(64, 140, 36, 0.8);
   --ua-green: #3f9a22;
 }
-:root[data-board-colors="gold"],
-:root[data-board-colors="gold-board"] {
+[data-board-colors="gold"],
+[data-board-colors="gold-board"] {
   --uh-yellow: rgba(240, 118, 0, 0.8);
   --ua-orange: #f07a00;
 }
@@ -1554,12 +1555,17 @@ p {
   user-select: text;
 }
 
+/* (A box of one size, three names and the edge of a fourth, that scrolls: until Dec 30 each player who joined pushed the chat and Start further down, off the screen from the sixth.) */
 .lobby-players {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 2px;
   display: grid;
+  align-content: start;
   gap: 4px;
+  height: 140px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .lobby-players li {
@@ -5625,6 +5631,13 @@ button.history-label {
   font-variant-numeric: tabular-nums;
   color: rgba(255, 255, 255, 0.72);
   transform-origin: 0 50%;
+}
+/* (A laptop's: 11 px in the same 11 px row, so it stays over 8 px in a window fitted to the laptop's size, 1280 x 600. Dec 30.) */
+@media (min-width: 1200px) and (max-width: 1599px) and (hover: hover) and (pointer: fine) {
+  .boss-level {
+    font-size: 11px;
+    line-height: 1;
+  }
 }
 .boss-level .lv-text {
   position: relative;
@@ -9959,6 +9972,10 @@ body:has(.gk-command) > .dk-plus {
    right column (the frame's own sizes), so both stay put and usable. Under the town's "Leave Chess Town?" (a sheet, 60) and the pages'
    overlays; over the town. Its page in the page's own column (920 px, centered), as from the main menu. A pop-up's card (Daily Quests,
    Play with friends: `see`) dims the town under it, its back the column's, not the window's. */
+/* (Taking over from a dark opening: a fade would show the page washed out white.) */
+.page-layer.at-once .screen {
+  animation: none;
+}
 .page-layer.in-town {
   z-index: 55;
 }
@@ -14610,7 +14627,8 @@ button.fd-logo {
 .bs-bots {
   display: flex;
   gap: 10px;
-  width: var(--bs-sw);
+  /* (Never narrower than two sliders a thumb can set: a short screen's figures can be 55 px across. Dec 30.) */
+  width: max(var(--bs-sw), 140px);
   max-width: 100%;
   height: 46px;
   margin-top: 2px;
@@ -15206,16 +15224,26 @@ button.fd-logo {
   width: 50%;
   max-width: 220px;
   min-height: 44px;
-  padding: 0 6px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: var(--surface);
+  background-color: var(--surface);
   color: var(--text);
   font: 14px "Twemoji Country Flags", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   text-overflow: ellipsis;
 }
 .fd-country select:disabled {
   cursor: default;
+}
+/* (Safari on a Mac draws its own menu 22 px tall, whatever height it's given: the look is ours, with an arrow in the text's color.) */
+.fd-country select,
+.coin-born select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 0 24px 0 10px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 15px center, right 10px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
 }
 .fd-toggle-text {
   display: flex;
@@ -15490,6 +15518,102 @@ a.fd-row-link {
   -webkit-mask: var(--sq-light-mask) 0 0 / 200% 200% no-repeat;
   mask: var(--sq-light-mask) 0 0 / 200% 200% no-repeat;
 }
+/* "?": a random one of your boards each game. */
+.bcol-random {
+  display: grid;
+  place-items: center;
+  background: #4a4f5e;
+  color: #fff;
+  container-type: inline-size;
+}
+.bcol-random::before {
+  display: none;
+}
+.bcol-random b {
+  font: 800 60cqw/1 Archivo, system-ui, sans-serif;
+}
+/* The colors a board is on for: a small king each, over its preview's corner. */
+.bcol-opt {
+  position: relative;
+}
+.bcol-for {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  gap: 3px;
+  pointer-events: none;
+}
+.bcol-for piece,
+.bplace piece {
+  position: static;
+  display: block;
+  background-size: contain;
+}
+.bcol-for piece {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: var(--fd-gold);
+  box-shadow: 0 0 0 1.5px var(--fd-gold-ink);
+}
+/* The board picker's two places (BoardPlaces.tsx, Dec 30): the board you play on as White and as Black, and Both between them. */
+.bplaces {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr);
+  gap: 8px;
+  margin: 8px 0 10px;
+}
+.bplace {
+  min-width: 0;
+  height: 64px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  padding: 6px;
+  background: var(--fd-panel-2);
+  color: var(--fd-text);
+  font: 700 14px/1.15 Archivo, system-ui, sans-serif;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.bplace.on {
+  border-color: var(--fd-gold);
+}
+.bplace-both {
+  justify-content: center;
+}
+.bplace .bcol-preview {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+.bplace .bcol-preview piece {
+  position: absolute;
+  inset: 12.5%;
+  width: 75%;
+  height: 75%;
+}
+.bplace-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bplace-text > * {
+  white-space: nowrap;
+}
+.bplace-text > .fit-two {
+  white-space: normal;
+}
+.bplace-name {
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--fd-sub);
+}
 .bcol-sq {
   position: absolute;
   top: 0;
@@ -15538,6 +15662,170 @@ a.fd-row-link {
 }
 .fd-rules strong {
   color: var(--fd-text);
+}
+
+/* -- The soundtrack (screens/Soundtrack.tsx): the player, which stays in view, then a row a song -- */
+.st-player {
+  position: sticky;
+  /* (Under the search bar or the maintenance banner, when one shows: --banner-h is 0 otherwise.) */
+  top: calc(max(env(safe-area-inset-top), var(--banner-h)) + 8px);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--fd-panel-2);
+  box-shadow: 0 0 0 1px var(--fd-line);
+}
+.st-player > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/* (What scrolls under it doesn't show again in the gap above it. The page's head stays over that strip: with a notch it reaches Back.) */
+.st-player::before {
+  content: "";
+  position: absolute;
+  inset: calc(-10px - env(safe-area-inset-top)) 0 calc(100% + 1px);
+  background: var(--fd-bg);
+}
+.st > .fd-page-head {
+  position: relative;
+  z-index: 2;
+}
+.st-player > .st-play {
+  background: var(--fd-gold);
+  color: var(--fd-gold-ink);
+}
+.st-now {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  height: 22px;
+  color: var(--fd-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.st-now span {
+  flex: none;
+}
+/* (Two rows of it run past the line's own height into the room above and under it, so nothing moves.) */
+.st-now.failed {
+  align-items: center;
+}
+.st-now.failed strong {
+  white-space: normal;
+  font-size: 13px;
+  line-height: 15px;
+}
+.st-player input {
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  background: none;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+  touch-action: none;
+  /* (Drawn here: with a light accent color the browser makes the part still to play nearly black, which reads as filled.) */
+  --bar: linear-gradient(to right, var(--fd-gold) calc(8px + (100% - 16px) * var(--at)), color-mix(in srgb, var(--fd-muted) 40%, transparent) 0);
+}
+.st-player input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bar);
+}
+.st-player input::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bar);
+}
+.st-player input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--fd-gold);
+}
+.st-player input::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--fd-gold);
+}
+.st img {
+  flex: none;
+  border-radius: 8px;
+  background: var(--fd-seat);
+}
+.st strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fd-text);
+  font-size: 15px;
+}
+.st-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.st-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 0 8px;
+  border-radius: 14px;
+  background: var(--fd-panel);
+}
+.st-list li.on {
+  box-shadow: inset 0 0 0 1.5px var(--fd-gold);
+}
+.st-play,
+.st-get {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fd-panel-2);
+  color: var(--fd-text);
+  cursor: pointer;
+}
+.st-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--fd-muted);
+  font-size: 13px;
+}
+.st-all {
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+}
+.st-failed {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  gap: 12px;
+  text-align: center;
+  color: var(--fd-sub);
 }
 
 /* -- The FAQ, "How HunChess works" (screens/Faq.tsx): a readable column in the app's type and colors -- */
@@ -21503,8 +21791,8 @@ img.qicon {
 }
 /* On the Gold board (Settings → Board colors) and the board keeper's Gold Board a gold glow would melt into the gold squares: blue, from
    his caparison. */
-[data-board-colors="gold"] .al-glow,
-[data-board-colors="gold-board"] .al-glow {
+.board-wrap[data-board-colors="gold"] .al-glow,
+.board-wrap[data-board-colors="gold-board"] .al-glow {
   background: radial-gradient(circle at 50% 58%, rgba(255, 249, 220, 0.95) 0 16%, rgba(52, 104, 214, 0.75) 34%, rgba(52, 104, 214, 0.35) 52%, rgba(52, 104, 214, 0) 70%);
   box-shadow: inset 0 0 0 max(1.5px, calc(var(--board-size, 100%) / 8 * 0.05)) rgba(31, 79, 163, 0.9);
 }
@@ -23357,6 +23645,14 @@ button.sq-tiny {
     width: calc(100% + 16px);
     font-size: 11px;
   }
+  /* (And the final's title on one line, the countdown smaller: on two, the card was drawn over the clocks and the tiny boards. Dec 30.) */
+  .sq-is-final .sq-banner-title {
+    font-size: 19px;
+    white-space: nowrap;
+  }
+  .sq-is-final .sq-banner-count {
+    font-size: 22px;
+  }
 }
 .sq-banner-rules {
   font-size: 12px;
@@ -23805,6 +24101,15 @@ button.sq-tiny {
   outline: 2px dashed var(--fd-gold);
   outline-offset: 1px;
   border-radius: 6px;
+}
+/* (A party of four is four frames side by side, Dec 30: each stays inside its share of the gap, or they were drawn over each other, and the
+   pawns a tenth smaller, so a tall hat clears the squad's name and a long weapon its neighbor's frame.) */
+.sq-room .fd-seat:is(.you, .friend) {
+  outline-offset: -1px;
+}
+.sq-room .fd-pawn-box {
+  scale: 0.9;
+  transform-origin: 50% 90%;
 }
 /*
  * A computer's lobby (the home frame, 1024 px and up): the box is the seats' cell of the queue's grid, as wide as its column, on the panel;
@@ -24677,8 +24982,9 @@ button.sq-tiny {
   font-size: min(12px, 5.9cqw);
   line-height: 1.3;
 }
-/* A phone's small boards: the name and clock just above each, off its pieces (Eric, Oct 15), in the room over the row; the name cut
-   short ("Castling…") so the tag stays within its board's width, the clock whole (Nov 14). */
+/* A phone's small boards: the name and clock just above each, off its pieces (Eric, Oct 15), in the room over the row; a long name cut
+   short ("Castling…"), the clock whole (Nov 14). The tag may be wider than its board, up to just short of the next one's (the boards
+   are 2.2 of their widths apart: FOUR). Dec 30: kept to the board's own width, a phone showed one letter of a name, or none. */
 .rc-mini .rc-tag {
   top: auto;
   bottom: calc(100% + 3px);
@@ -24687,7 +24993,7 @@ button.sq-tiny {
   display: flex;
   gap: 0.35em;
   box-sizing: border-box;
-  max-width: 100%;
+  max-width: 200%;
   padding: 0 4px;
   font-size: 10px;
 }
@@ -24702,6 +25008,7 @@ button.sq-tiny {
 /* (A computer's small boards are bigger than a phone's: their tags a little bigger too, in the tag row's height, 3.5% of the
    square: about a tenth of the board's own width.) */
 .rc-desk .rc-mini .rc-tag {
+  max-width: 155%;
   font-size: min(13px, 10.5cqw);
   line-height: 1.3;
 }
@@ -25062,10 +25369,9 @@ button.sq-tiny {
   font-size: 14px;
   line-height: 1.3;
 }
+/* (Two lines for a long name: one cut "WilhelminaWWWWWW invited y…" on a computer. Dec 30.) */
 .fr-toast-text strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .fr-toast-text span {
   color: var(--fd-muted);
@@ -26174,6 +26480,77 @@ button.sq-tiny {
   }
 }
 
+/*
+ * Focus mode (Eric, Dec 30; components/FocusSwitch.tsx): its switch at the stage's top right, two short lines in the title's own height
+ * (its name; the switch and "?"), so nothing on the stage gives up room for it. The switch is Settings' own, a little smaller.
+ */
+.dv-focus.fd-toggle {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 16px);
+  right: calc(12px + env(safe-area-inset-right));
+  z-index: 3;
+  display: block;
+  width: 104px;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  border-radius: 0;
+}
+.dv-focus-label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  cursor: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+  color: var(--fd-sub);
+  white-space: nowrap;
+}
+.dv-focus.fd-toggle input[type="checkbox"] {
+  width: 44px;
+  height: 26px;
+  margin-right: 34px;
+}
+.dv-focus.fd-toggle input[type="checkbox"]::before {
+  width: 20px;
+  height: 20px;
+}
+.dv-focus.fd-toggle input[type="checkbox"]:checked::before {
+  transform: translateX(18px);
+}
+.dv-focus-about {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1.5px solid var(--fd-sub);
+  border-radius: 50%;
+  background: none;
+  color: var(--fd-sub);
+  font: 800 14px/1 Archivo, system-ui, sans-serif;
+  cursor: pointer;
+}
+/* (Its tap area, 44 px: down and to the edge, never over the switch.) */
+.dv-focus-about::before {
+  content: "";
+  position: absolute;
+  inset: -4px -12px -16px -5px;
+}
+.dv-focus-line {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+}
+@media (min-width: 1024px) {
+  .fd-root.framed .dv-focus.fd-toggle {
+    top: 0;
+    right: 0;
+  }
+}
 /* The game: the board between the two players' strips, the same width as the board. */
 .screen.game.duel-screen {
   --dv-w: min(100%, calc(var(--app-h) - 350px));
@@ -27413,8 +27790,7 @@ p.dv-status {
 }
 /* Classic's dark squares a touch darker on this board (Eric, Nov 10: "the colors fuse"), so they still part from the light ones
    under their half's dim layer (.ac-theirs): color distance 16 → 22, 14 → 18 dimmed. Other boards and schemes are as they were. */
-:root:not([data-board-colors]) .ac-board,
-[data-board-colors="classic"] .ac-board {
+.ac-board [data-board-colors="classic"] {
   --sq-dark: #b39c7c;
 }
 /* What is drawn over the squares: exactly the board (eighths of --board-size), the taps and drags of the buy and adjust steps. */
@@ -30767,8 +31143,8 @@ body.mo-on .mm-scrim {
 }
 /* ---- Boss Battle's party in the battle (components/BossDock.tsx, PartyMates; docs/decisions/2026-10-30-boss-party.md) ----
    Your teammates' pawns, small, no names, each on a disc of its seat's color (its arrows' color), a check once it has
-   picked this turn or "…" while it thinks, and for whoever may kick a small Kick under one who hasn't (grey for the first
-   minute). Your own pawn stands on your color's disc beside teammates, on nothing alone. Placed over the dock's room, so nothing in it moves. */
+   picked this turn or "…" while it thinks, and for whoever may kick a small Kick in the "…"'s place (grey for the first
+   minute). They stand over the hat, never on it (Dec 30): no item's drawing rises more than 9% of the pawn's box over it (Items.tsx, CAP). Your own pawn stands on your color's disc beside teammates, on nothing alone. Placed over the dock's room, so nothing in it moves. */
 .pt-disc {
   position: absolute;
   left: 50%;
@@ -30791,6 +31167,8 @@ body.mo-on .mm-scrim {
   z-index: 2;
 }
 .dk-mate {
+  --ma: 42px;
+  --mb: 2px;
   position: relative;
   width: 36px;
   height: 42px;
@@ -30805,10 +31183,10 @@ body.mo-on .mm-scrim {
   z-index: 0;
   position: absolute;
   left: 50%;
-  bottom: 2px;
-  width: 42px;
-  height: 42px;
-  margin-left: -21px;
+  bottom: var(--mb);
+  width: var(--ma);
+  height: var(--ma);
+  margin-left: calc(var(--ma) / -2);
 }
 .dk-mate-art .avatar {
   width: 100%;
@@ -30817,7 +31195,7 @@ body.mo-on .mm-scrim {
 .dk-mate-state {
   position: absolute;
   left: 50%;
-  top: -12px;
+  bottom: calc(var(--mb) + var(--ma) * 1.09 + 1px);
   translate: -50% 0;
   display: grid;
   place-items: center;
@@ -30848,19 +31226,23 @@ body.mo-on .mm-scrim {
   background: #1d1f24;
   opacity: 0.6;
 }
+.dk-mate-state.ask {
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+/* (One width for "Kick" and "Kick?", so three stand side by side clear of each other.) */
 .dk-kick {
-  position: absolute;
-  left: 50%;
-  top: 100%;
-  translate: -50% 4px;
-  min-width: 44px;
-  height: 26px;
-  padding: 0 8px;
+  width: 40px;
+  height: 24px;
+  padding: 0;
   border: 0;
   border-radius: 13px;
   background: #c22222;
   color: #fff;
-  font: 700 12px/26px Archivo, system-ui, sans-serif;
+  font: 700 12px/24px Archivo, system-ui, sans-serif;
   pointer-events: auto;
   z-index: 5;
   cursor: pointer;
@@ -30889,14 +31271,30 @@ body.mo-on .mm-scrim {
   z-index: 0;
 }
 .you-pawn > .dk-mates > .dk-mate {
+  --ma: calc(var(--pw) * 0.5);
+  --mb: calc(var(--pw) * -0.05);
   width: calc(var(--pw) * 0.42);
   height: calc(var(--pw) * 0.5);
 }
-.you-pawn > .dk-mates .dk-mate-art {
-  bottom: calc(var(--pw) * -0.05);
-  width: calc(var(--pw) * 0.5);
-  height: calc(var(--pw) * 0.5);
-  margin-left: calc(var(--pw) * -0.25);
+/* (On a phone their marks a little outward, clear of a wide hat of yours. A computer's group stands over the board's edge: no further.) */
+.dk-strip > .you-pawn > .dk-mates .dk-mate-state {
+  left: calc(50% - var(--pw) * 0.05);
+}
+.dk-strip > .you-pawn > .dk-mates .dk-mate:nth-child(2) .dk-mate-state {
+  left: calc(50% + var(--pw) * 0.05);
+}
+/* (A small phone's strip, too short to stack: the first mark clear of the panel; no room for two Kicks over them, so those are in the free
+   row under your pawn and the God King.) */
+.boss-dock.dk-strip.dk-team:not(.dk-stack) .dk-mate:first-child .dk-mate-state {
+  left: calc(50% + 4px);
+}
+.boss-dock.dk-strip.dk-team:not(.dk-stack) .dk-mate .dk-mate-state.ask {
+  left: calc(50% + 11px);
+  top: calc(100% + 20px);
+  bottom: auto;
+}
+.boss-dock.dk-strip.dk-team:not(.dk-stack) .dk-mate:nth-child(2) .dk-mate-state.ask {
+  left: calc(50% + 17px);
 }
 /* (Your own seat's disc under your pawn's base, a little wider than it at any size.) */
 .boss-dock.dk-team > .you-pawn > .pt-disc {
@@ -30911,13 +31309,23 @@ body.mo-on .mm-scrim {
   height: calc(var(--pw) * 0.07);
   margin-left: calc(var(--pw) * -0.17);
 }
-/* A phone's strip: under your pawn and the God King, in the room below them (the panel's row: nothing grows). */
+/* A phone's strip: under your pawn and the God King, in the room below them (the panel's row: nothing grows). Every figure at its full
+   size (Dec 30): three side by side between the panel and the screen's edge, 42 px each, their marks over their hats clear of your pawn's
+   feet, and their own feet just over a small phone's bottom edge. */
 @media (max-width: 899px) and (min-height: 520px) {
-  .boss-dock.dk-strip.dk-pawn > .dk-mates {
+  .boss-dock.dk-strip.dk-party > .dk-mates {
     grid-column: 3 / 5;
     grid-row: 2;
     align-self: start;
-    margin-top: 84px;
+    justify-self: end;
+    gap: 0;
+    margin: 92px calc(4px - var(--gutter)) 0 0;
+  }
+  .boss-dock.dk-strip.dk-party > .dk-mates .dk-mate {
+    --mb: 0px;
+    flex: none;
+    width: 42px;
+    height: 42px;
   }
   /* (His words in the same place, just under the panel's switch, and every line he has above the team's heads (Nov 14, #713's CI: "Another
      tyrant on a borrowed throne. Let's take it back." took three rows at an iPhone 13's 245 px and ran 11 px onto a teammate; at 320 x 568
@@ -30942,8 +31350,9 @@ body.mo-on .mm-scrim {
    rather than shrinking the board". */
 @media (min-width: 900px) and (min-height: 600px) {
   .screen.game > .boss-dock.dk-party {
+    /* (A row holds your pawn's hat, or a teammate with a Kick over its hat, at full size: Dec 30.) */
     --pt-cell: 74px;
-    --pt-row: 84px;
+    --pt-row: 96px;
     --pt-left: calc(100% + var(--gk-off, 2px) + var(--bs-out, 0px) + 112px);
   }
   .screen.game > .boss-dock.dk-party > .gk-unit {
@@ -30956,26 +31365,29 @@ body.mo-on .mm-scrim {
   /* (With it, the chat in the column under the moves, ending above the team: the 2 x 2 and their checks over their heads.) */
   .screen.game:has(> .mv-side):has(> .boss-dock.dk-party) > .under-board.side {
     margin-left: 0;
-    --gk-zone: calc(2 * var(--pt-row, 84px) + 32px);
+    --gk-zone: calc(2 * var(--pt-row, 96px) + 46px);
+  }
+  /* (The room the team's rows took comes from the Moves list: the chat keeps its height. A tower's own: tower.css.) */
+  .screen.game:has(> .mv-side):has(> .boss-dock.dk-party) {
+    --mv-h: max(120px, calc(var(--board-px, 456px) / 2 - 73px - 38px));
   }
   /* (His words above the team's heads and their checks, under the chat (Nov 14: a three-row line ran 17 px into the chat at 1280 and
-     onto the top-left teammate at 1920): the bottom 142 px over the board's bottom line, three rows at a phone's 8 px in the 58 px up
-     to the chat's foot (--gk-zone, 200 px). The same place when he lies fallen (his unit 14 px higher).) */
+     onto the top-left teammate at 1920): just over the top Kick, in the room up to the chat's foot
+     (--gk-zone, 238 px). The same place when he lies fallen (his unit 14 px higher).) */
   .screen.game > .boss-dock.dk-party > .gk-unit > .gk-bubble {
-    bottom: calc(100% + 22px);
+    bottom: calc(100% + 60px);
     padding: 8px 9px 7px;
     font-size: calc(8px * var(--across, 1));
     line-height: 1.4;
   }
-  /* (As wide as the team reaches: the 2 x 2 starts 112 px right of his unit, his box 4 px in, so it ends 4 px inside the team's right
-     edge, 252 px, inside the chat's column. Every line he has is then two rows at most, and none reaches the chat (Nov 14, main red
-     after #712: "Careful. My strength feels faint against this one." took four rows at the side column's 182 px and ran 8 px into
-     it). The :has outranks the side column's cap, `.screen.game:has(> .boss-dock):has(.you-pawn) > .boss-dock .gk-bubble`.) */
+  /* (146 px at most: over his head, between the board and the nearest Kick, under the chat. Any wider and they went beside him, over his
+     teammates (Dec 30: speech-place.ts lifts them no more than 24 px clear of what stands beside his head). The :has outranks the side column's cap,
+     `.screen.game:has(> .boss-dock):has(.you-pawn) > .boss-dock .gk-bubble`.) */
   .screen.game:has(> .boss-dock.dk-party):has(.you-pawn) > .boss-dock.dk-party > .gk-unit > .gk-bubble {
-    max-width: calc(112px + 2 * var(--pt-cell) - 8px);
+    max-width: 146px;
   }
   .screen.game > .boss-dock.dk-party > .gk-unit.fallen.has-power > .gk-bubble {
-    bottom: calc(100% + 8px);
+    bottom: calc(100% + 46px);
   }
   .screen.game > .boss-dock.dk-party > .you-pawn {
     --pw: 92px;
@@ -31002,10 +31414,16 @@ body.mo-on .mm-scrim {
     gap: 0;
   }
   .screen.game > .boss-dock.dk-party > .dk-mates .dk-mate {
+    --ma: 62px;
     width: 60px;
     height: 58px;
     justify-self: center;
     align-self: end;
+  }
+  /* (3 px right of its cell's middle: clear of your pawn's box beside it.) */
+  .screen.game > .boss-dock.dk-party > .dk-mates .dk-mate:nth-child(n + 2) {
+    justify-self: end;
+    margin-right: 4px;
   }
   /* (Your teammates above you and beside you: the cell at the bottom left is yours.) */
   .screen.game > .boss-dock.dk-party > .dk-mates .dk-mate:nth-child(1) {
@@ -31016,17 +31434,6 @@ body.mo-on .mm-scrim {
   }
   .screen.game > .boss-dock.dk-party > .dk-mates .dk-mate:nth-child(3) {
     grid-area: 2 / 2;
-  }
-  .screen.game > .boss-dock.dk-party > .dk-mates .dk-mate-art {
-    width: 62px;
-    height: 62px;
-    margin-left: -31px;
-  }
-  /* (Over the teammate's feet: the row under them stays clear.) */
-  .screen.game > .boss-dock.dk-party > .dk-mates .dk-kick {
-    top: auto;
-    bottom: -4px;
-    translate: -50% 0;
   }
 }
 
@@ -36774,7 +37181,7 @@ html:has(.coins-scrim) {
   justify-content: center;
 }
 .refund-card .coin-born select {
-  background: var(--fd-bg);
+  background-color: var(--fd-bg);
   color: var(--fd-text);
   border: 1px solid var(--fd-line);
 }

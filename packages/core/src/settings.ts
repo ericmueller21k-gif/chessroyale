@@ -4432,6 +4432,23 @@ export const BOSS_CHECK = {
  */
 export const TABLET_ACROSS = { width: 1366, height: 768 } as const;
 
+/**
+ * Which computer windows open as they are, and which are fitted to a real size (Eric, Dec 29 and 30: only the real sizes are built, "and
+ * other than that ... they're automatically fitted"; docs/decisions/2026-12-30-fit-screens.md, packages/app/src/fit/). A window inside one of
+ * `asIs` (CSS px, both ends counted; `shape`: width over height) is drawn as it is: near the laptop and the desktop, and near the small
+ * window. Any other shows a real size, scaled as one piece. `switchAt`: as a window is dragged, another size has to fill it this many
+ * times better before it takes over, so a pixel never flips it back and forth. `on` false: no window is fitted, every one opens as it is
+ * (the one line to change and deploy if fitting goes wrong on a real computer).
+ */
+export const FIT_WINDOWS = {
+  on: true as boolean,
+  asIs: [
+    { width: [1315, 1920], height: [650, 1080], shape: [1.5, 2.3] },
+    { width: [900, 1023], height: [640, 860], shape: [0, 99] },
+  ],
+  switchAt: 1.08,
+} as const;
+
 /** How long the cut screen shows: longer when there's an augment vote to make. */
 export const cutSeconds = (s: Pick<Settings, "cutClockVote" | "stageBreakSeconds">) => (s.cutClockVote ? Math.max(s.stageBreakSeconds, 7) : s.stageBreakSeconds);
 
@@ -5177,6 +5194,8 @@ export const RANKED_1V1 = {
    */
   recordRetrySeconds: 60,
   recordRetryHours: 24,
+  /** A game played in Focus mode: its last position is held this long at most for the winner's champion, which only then loads (ms). */
+  focusEndWaitMs: 1_500,
   /** In the queue: after this long, PLAY's search says "Expanding the search…"; a town table's offers Keep waiting and Play a bot (unranked). */
   fewPlayersSeconds: 45,
   /** A search the server fails under (an update restarts it) asks again this many times in a row, 2 s apart, before it says there's no match. */
@@ -5732,8 +5751,8 @@ export const SPRING_CRATE = {
 
 /**
  * The boss crates' random riders (Eric, Dec 5; docs/decisions/2026-12-05-boss-crate-riders.md; core's `RIDER`, crates.ts). The five
- * crate riders (`CRATE_RIDES`) come only from boss crates, through a rider tile on the strip. The boss's own ride, won from its own
- * crate's Transcendent spin (its odds unchanged), always comes in one of `exclusiveColors`, and nothing else can roll Rainbow, Gold Leaf, Aurora or Galaxy.
+ * crate riders (`CRATE_RIDES`) come only from boss crates, through a rider tile on the strip. A boss's own ride, won from its own
+ * crate's Transcendent spin, always comes in one of `exclusiveColors`, and nothing else can roll Rainbow, Gold Leaf, Aurora or Galaxy.
  */
 export const BOSS_CRATE_RIDERS = {
   /** The rider tile's weight on a boss crate's strip, out of 100 ("I'd rather it be 2%"), taken from Common's 40. */
@@ -5742,7 +5761,13 @@ export const BOSS_CRATE_RIDERS = {
   tease: 0.1,
   /** How likely each tease is (Eric: "it either like shoots, or it like bounces back, or it like moves forward and it misses it"). */
   teases: { shoot: 1, back: 1, miss: 1 },
-  /** The boss's own ride's colors from its own crate, each as likely (Eric, Dec 5: all five of the mockup's). */
+  /**
+   * A boss's second ride's share of its crate's Transcendent spin, out of 100, by item id (Dec 30: the unicycle 20, so 0.4% a crate, and
+   * the Honey Wand the other 80, 1.6%). A ride not listed shares what's left: all 100 (2% a crate) where it's its boss's only one.
+   * Leave at least one ride of each boss unlisted: with every one listed, these shares are ignored and the rides split the spin evenly.
+   */
+  rideShares: { unicycle: 20 } as Readonly<Record<string, number>>,
+  /** The boss's own rides' colors from its own crate, each as likely (Eric, Dec 5: all five of the mockup's). */
   exclusiveColors: ["pearl", "rainbow", "gold-leaf", "aurora", "galaxy"] as readonly string[],
 } as const;
 
@@ -6787,6 +6812,12 @@ export const CAPACITY = {
     trades: { limit: 60, windowMs: 60_000 },
     /** The Holiday Dungeon's saves (POST /api/dungeon/run), per account: an honest run makes about 25, one at each checkpoint. */
     dungeonSaves: { limit: 60, windowMs: 60_000 },
+    /**
+     * The soundtrack's songs, covers, list and zip (/tracks/): budgets of their own, so listening never uses up a game's. One song is a few
+     * requests (a browser asks for it in parts, and again at each seek), the page 28, and every song downloaded one by one 27.
+     */
+    tracks: { limit: 600, windowMs: 60_000 },
+    tracksPerIp: { limit: 5_000, windowMs: 60_000 },
   },
 } as const;
 
@@ -7063,8 +7094,10 @@ export const RIDE_SOUND = {
     "boingo-pogo": { kind: "steps", level: 0.3, boings: [0, 0.245, 0.49, 0.735], lengthS: 0.245, on: "takeoff" },
     /** Birdie's Train (Nov 23): his own train run, made in code as his sounds are (birdie-sounds.ts BIRDIE_RIDE_LOOP), no file. */
     "birdie-train": { kind: "loop", rate: 1, synth: "birdie" },
-    /** Honey Wand (Dec 28): the Magic Carpet's twinkle (its file a copy of the carpet's); both float. */
+    /** Honey Wand (Dec 30, its own; the Magic Carpet's twinkle until then): a low, soft hum and one slow drip a second. */
     "honey-wand": { kind: "loop", rate: 1 },
+    /** Circus Unicycle (Eric, Dec 30: "something subtle like a wheel moving"): only the tire's soft hum and a spoke's light tick. */
+    unicycle: { kind: "loop", rate: 1 },
     // (Dec 2: the rides that had none, made in code by scripts/ride-sounds.ts into files (scripts/ride-synths.ts says how each is
     // made); Eric's OK on these eight, and on the last five on Dec 6 (Riding Chirp, Alfil's Howdah, Balloon Pup, Big Boy's Buggy and the
     // Paper Crane): docs/decisions/2026-12-02-ride-sounds-all.md, docs/decisions/2026-12-06-ride-sounds-five.md.)

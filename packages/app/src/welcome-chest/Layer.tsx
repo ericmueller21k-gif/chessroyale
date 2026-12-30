@@ -1,16 +1,15 @@
 import { useEffect, useState } from "preact/hooks";
 import { account, onAccountChange } from "../account.ts";
 import { InventoryLayer } from "../components/PageLayer.tsx";
-import { lazyGroup } from "../lazy.tsx";
-import { showChest, useChestShown } from "../tutorial/ChestButton.tsx";
+import { chestPage, showChest, useChestShown } from "../tutorial/ChestButton.tsx";
 import { onMatchStart } from "../tutorial/open.ts";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
 import { chestReloads } from "./unseen.ts";
 
-const ChestPage = lazyGroup(() => import("./ChestPage.tsx"), ["crates", "locker", "scoresheets", "champions"]).screen("ChestPageLayer", "over home");
+const ChestPage = chestPage.screen("ChestPageLayer", "over home");
 
 /**
- * The Welcome Chest's page over the app, once asked for (main.tsx; the last end card, the checklist, the Crates tab). On a test server
+ * The Welcome Chest's page over the app, once asked for (main.tsx; the checklist, the Crates tab), or straight at its opening (the last end card). On a test server
  * `/?chest=earned` opens it as the page loads and opens the chest as if every tutorial were finished.
  */
 export function WelcomeChestLayer() {
@@ -43,8 +42,8 @@ export function WelcomeChestLayer() {
   useEffect(() => onMatchStart(() => (showChest(false), setLocker(false))), []);
   return (
     <>
-      {shown && <ChestPage onClose={() => showChest(false)} onLocker={() => setLocker(true)} />}
-      {locker && <InventoryLayer initial="locker" onClose={() => setLocker(false)} />}
+      {shown && <ChestPage straight={shown === "opening"} onClose={() => showChest(false)} onLocker={() => setLocker(true)} />}
+      {locker && <InventoryLayer initial="locker" atOnce onClose={() => setLocker(false)} />}
     </>
   );
 }

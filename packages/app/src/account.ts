@@ -1,11 +1,12 @@
-import { CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, TUTORIAL_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SHOP, SOLO_ABANDON, TRACKERS, boardOfItem, crateBoardOf, guestMayCall, pawnColorOf, shopItem, shopPrice, shopPrices, type ChampionCopy, type CrateOffer, type PriceId, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
+import { CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, TUTORIAL_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SHOP, SOLO_ABANDON, TRACKERS, BOARD_SKINS, CRATE_BOARDS, RANDOM_BOARD, boardItemId, boardOfItem, crateBoardOf, guestMayCall, pawnColorOf, shopItem, shopPrice, shopPrices, type BoardPicks, type BoardSide, type ChampionCopy, type CrateOffer, type PriceId, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
 import { supportCode } from "./support-code.ts";
+import { pageLocation } from "./fit/page.ts";
 import { playerView, toolsShown } from "./admin-view.ts";
 import { keepDrawing } from "./drawing-switches.ts";
 import { testSwitchesFor } from "./test-switches.ts";
 import { t, type Key } from "./i18n/index.ts";
 import { fromServer } from "./i18n/server-line.ts";
-import { devicePawnColor, searchPuzzlesHidden, setDevicePawnColor } from "./prefs.ts";
+import { BOARD_SIDES, devicePawnColor, parseBoardColors, searchPuzzlesHidden, setAccountBoards, setBoardColors, setDevicePawnColor, showAccountBoard, type AccountBoards } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptFightLost, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
 import { chunk } from "./stale.ts";
@@ -757,14 +758,18 @@ function retryOnReturn() {
   onSiteGate(() => void (!siteSignedOut() && state.failed === "gate" && retryAccount()));
 }
 
-/** You've read a moderator's notice (a warning, a chat ban): it goes from your profile here, and on the server. */
+/**
+ * You've read a moderator's notice (a warning, a chat ban): it goes from your profile here, and on the server.
+ * (`keepalive`, on this and on every "seen" the app sends as something closes: a reload right after dropped the request, and the notice was
+ * back. Dec 30.)
+ */
 export async function chatNoticeSeen(): Promise<void> {
   const p = state.profile;
   if (p?.chatMod?.notice) {
     const { notice: _seen, ...rest } = p.chatMod;
     set({ profile: { ...p, chatMod: rest.block ? rest : undefined } });
   }
-  await fetch("/api/chat/notice", { method: "POST", credentials: "same-origin" }).catch(() => undefined);
+  await fetch("/api/chat/notice", { method: "POST", credentials: "same-origin", keepalive: true }).catch(() => undefined);
 }
 
 /** You've read Rank Protection's notice (its OK): it goes from your profile here, and on the server up to the give-backs it showed. */
@@ -773,7 +778,7 @@ export async function pointsBackSeen(): Promise<void> {
   if (!p?.pointsBack) return;
   const { upTo } = p.pointsBack;
   set({ profile: { ...p, pointsBack: undefined } });
-  await fetch("/api/me/points-back", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ upTo }) }).catch(() => undefined);
+  await fetch("/api/me/points-back", { method: "POST", credentials: "same-origin", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ upTo }) }).catch(() => undefined);
 }
 
 let chatReadAt = -Infinity;
@@ -839,7 +844,7 @@ export async function updateChatOn(on: boolean): Promise<void> {
     chatWanted = { user: p.user.id, on };
     set({ profile: { ...p, chatOn: on } });
   }
-  const save = chatSaves.then(() => api<Profile>("/api/me", { method: "PATCH", body: JSON.stringify({ chatOn: on }) }));
+  const save = chatSaves.then(() => api<Profile>("/api/me", { method: "PATCH", body: JSON.stringify({ chatOn: on }), keepalive: true }));
   chatSaves = save.catch(() => undefined);
   try {
     const answer = await save;
@@ -876,6 +881,7 @@ const BOUGHT = (a: ShopState, now: ShopState): Partial<ShopState> => ({
   equipped: now.equipped,
   chat: now.chat,
   board: now.board,
+  boards: now.boards,
   champions: a.champions && { ...a.champions, on: now.champions?.on ?? null },
 });
 /**
@@ -948,21 +954,26 @@ export async function buyBoard(item: string): Promise<void> {
   await buyItemNow(item, BOUGHT);
 }
 /**
- * Your latest board pick until its own save is answered (else null): boardOn shows it, so a pick always wins over a profile that lands
- * meanwhile, and the saves go one at a time with the latest pick sent last (as the locker's look: equipLockerItem). A free board picked
- * while your account is still loading (the locker opens before it answers, #1592) is sent once it loads: before, its load put the account's
- * board back (the board-colors flake, Dec 21).
+ * Your latest board picks until their own saves are answered (else null), one for each place (Dec 30: White's, Black's): boardsOn shows
+ * them, so a pick always wins over a profile that lands meanwhile, and the saves go one at a time with the latest pick sent last (as the
+ * locker's look: equipLockerItem). A board picked while your account is still loading (the locker opens before it answers, #1592) is sent
+ * once it loads: before, its load put the account's board back (the board-colors flake, Dec 21).
  */
-let boardWanted: { by: string | null; item: string | null } | null = null;
+let boardWanted: { by: string | null; picks: Partial<BoardPicks> } | null = null;
 let boardSaving: Promise<void> | null = null;
+/** The places a shop answer says. A server from before Dec 30 has one board, on both. */
+const placesOf = (s: ShopState | null | undefined): BoardPicks => s?.boards ?? { w: s?.board ?? null, b: s?.board ?? null };
 /** Your account on its way: no profile yet, and none failed (Shop.tsx's `loadingAccount`). */
 export const accountLoading = () => !state.profile && !state.failed && (!state.config || state.config.accounts);
 /** Nobody can say yet whose account this is: on its way, or still out after the splash gave up on it (chat-on.ts). */
 export const accountUnknown = () => accountLoading() || (splashGaveUp && !state.profile);
-export function putOnBoard(item: string | null): Promise<void> {
+/** Puts a board in `sides` (both unless said): a board keeper's item, a crate board's copy, RANDOM_BOARD, or null, this device's free pick. */
+export function putOnBoard(item: string | null, sides: readonly BoardSide[] = BOARD_SIDES): Promise<void> {
   if (!state.profile && !accountLoading()) return Promise.resolve();
-  // (`by`: whose pick it is; null while the account loads, and that account's once it has: sendBoard.)
-  boardWanted = { by: state.profile?.user.id ?? null, item };
+  // (`by`: whose picks they are; null while the account loads, and that account's once it has: sendBoard.)
+  const by = state.profile?.user.id ?? null;
+  const before = boardWanted && (!boardWanted.by || boardWanted.by === by) ? boardWanted.picks : {};
+  boardWanted = { by, picks: { ...before, ...Object.fromEntries(sides.map((s) => [s, item])) } };
   set({});
   return sendBoard();
 }
@@ -971,28 +982,45 @@ function sendBoard(): Promise<void> {
   boardWanted.by ??= state.profile.user.id;
   // (Signed out, or in as another, since: never sent as this account's.)
   if (boardWanted.by !== state.profile.user.id) return Promise.resolve(void (boardWanted = null));
-  // (Nothing out, and the pick is the board the account has: nothing to save.)
-  if (!boardSaving && boardWanted.item === (state.profile.shop?.board ?? null)) return Promise.resolve(void (boardWanted = null));
+  // (Nothing out, and the picks are what the account has: nothing to save.)
+  const has = placesOf(state.profile.shop);
+  if (!boardSaving && BOARD_SIDES.every((s) => boardWanted!.picks[s] === undefined || boardWanted!.picks[s] === has[s])) return Promise.resolve(void (boardWanted = null));
   return (boardSaving ??= saveBoard());
 }
+/** One save: both places in one request when they're the same (as an app from before Dec 30 sends it, so any server takes it), else one place's. */
+const saveBoardIn = (item: string | null, sides: readonly BoardSide[]) => {
+  const post = (path: string, body?: object) => api<ShopState>(path, { method: "POST", ...(body ? { body: JSON.stringify(body) } : {}), keepalive: true });
+  if (sides.length < 2 || item === RANDOM_BOARD) return post("/api/shop/board", { place: sides.length < 2 ? sides[0] : "both", item });
+  return item ? post("/api/shop/equip", { item }) : post("/api/shop/board-off");
+};
 async function saveBoard(): Promise<void> {
+  const mine = () => (boardWanted?.by && boardWanted.by === state.profile?.user.id ? boardWanted : null);
+  /** The picks of `sides` still `item` are done with; a newer one stays, and goes next. */
+  const settle = (item: string | null, sides: readonly BoardSide[]) => {
+    const w = mine();
+    const left = w ? BOARD_SIDES.filter((s) => w.picks[s] !== undefined && !(sides.includes(s) && w.picks[s] === item)) : [];
+    const newer = sides.some((s) => left.includes(s));
+    if (w) boardWanted = left.length ? { by: w.by, picks: Object.fromEntries(left.map((s) => [s, w.picks[s]])) } : null;
+    return newer;
+  };
+  let failed: { why: unknown } | null = null;
   try {
-    while (boardWanted?.by && boardWanted.by === state.profile?.user.id) {
-      const want = boardWanted;
-      const by = boardWanted.by;
+    for (let w = mine(); w; w = mine()) {
+      const by = w.by!;
+      const sides = BOARD_SIDES.filter((s) => w!.picks[s] !== undefined);
+      const item = w.picks[sides[0]!]!;
+      const now = sides.length === 2 && w.picks.w === w.picks.b ? sides : [sides[0]!];
       try {
-        const shop = want.item ? await api<ShopState>("/api/shop/equip", { method: "POST", body: JSON.stringify({ item: want.item }), keepalive: true }) : await api<ShopState>("/api/shop/board-off", { method: "POST", keepalive: true });
-        // (Picked again meanwhile: the newer pick shows, and goes next. This one is still what the account has, should that one fail.)
-        if (boardWanted === want) boardWanted = null;
-        takeShop(by, shop, (a) => ({ board: a.board }));
+        const shop = await saveBoardIn(item, now);
+        settle(item, now);
+        takeShop(by, shop, (a) => ({ board: a.board, boards: a.boards }));
       } catch (e) {
         // (Not saved: the board the server last answered shows again, or a newer pick is sent.)
-        if (boardWanted !== want) continue;
-        boardWanted = null;
+        if (!settle(item, now)) failed = { why: e };
         set({});
-        throw e;
       }
     }
+    if (failed) throw failed.why;
   } finally {
     boardSaving = null;
     // (Signed out or in as another meanwhile: the last one's pick is let go.)
@@ -1000,23 +1028,47 @@ async function saveBoard(): Promise<void> {
   }
 }
 /**
- * The board on your boards now: a board keeper's (its item id, while you own it) or a crate board (Dec 19: its copy's id, while it's in your
- * locker), or null: your device's free colors. Your latest pick while it's saving (boardWanted).
+ * What each place holds now: a board keeper's board (its item id, while you own it), a crate board (Dec 19: its copy's id, while it's in
+ * your locker), RANDOM_BOARD, or null: your device's free colors. Your latest picks while they're saving (boardWanted).
  */
-export const boardOn = (): string | null => {
+export const boardsOn = (): BoardPicks => {
   const s = account().profile?.shop;
-  const mine = boardWanted && (!boardWanted.by || boardWanted.by === state.profile?.user.id);
-  const board = mine ? boardWanted!.item : s?.board;
-  if (!s || !board) return null;
-  if (s.owned.includes(board)) return board;
-  return crateBoardOf(account().profile?.locker?.items.find((i) => i.id === board)?.def) ? board : null;
+  const wanted = boardWanted && (!boardWanted.by || boardWanted.by === state.profile?.user.id) ? boardWanted.picks : {};
+  const now = { ...placesOf(s), ...wanted };
+  const yours = (item: string | null): string | null => (s && item && (item === RANDOM_BOARD || s.owned.includes(item) || crateBoardCopy(item)) ? item : null);
+  return { w: yours(now.w), b: yours(now.b) };
 };
-/** The colors the board on your boards gives every board (prefs.ts setAccountBoard: "walnut", "christmas"), or null: your device's free pick. */
-export const accountBoardColors = (): string | null => {
-  const on = boardOn();
-  if (!on) return null;
-  return boardOfItem(on)?.id ?? crateBoardOf(account().profile?.locker?.items.find((i) => i.id === on)?.def)?.id ?? null;
+const crateBoardCopy = (id: string) => crateBoardOf(account().profile?.locker?.items.find((i) => i.id === id)?.def);
+/** The same as the colors they give (prefs.ts setAccountBoards: "walnut", "christmas"), with every board the account owns, for "?". */
+export const accountBoards = (): AccountBoards => {
+  const on = boardsOn();
+  const colors = (item: string | null) => (item === RANDOM_BOARD ? item : item ? (boardOfItem(item)?.id ?? crateBoardCopy(item)?.id ?? null) : null);
+  const crate = CRATE_BOARDS.filter((b) => account().profile?.locker?.items.some((i) => i.def === b.def));
+  return { w: colors(on.w), b: colors(on.b), owned: [...BOARD_SKINS.filter((b) => account().profile?.shop?.owned.includes(boardItemId(b.id))), ...crate].map((b) => b.id) };
 };
+/** The account's boards on every board, as it loads and changes (main.tsx). Not while it's unknown: what this device last knew stays (prefs.ts). */
+export function followBoards(): void {
+  if (state.profile) setAccountBoards(accountBoards());
+  else if (!accountUnknown() && !state.failed) {
+    // (Random picked while the account loaded, and there is none: this device's pick.)
+    if (boardWanted && !boardWanted.by) setBoardColors(RANDOM_BOARD, BOARD_SIDES.filter((s) => boardWanted!.picks[s] === RANDOM_BOARD));
+    boardWanted = null;
+    setAccountBoards(null);
+  }
+}
+/**
+ * A board picked for `sides`, wherever it's picked (the locker, the board keeper): it shows at once, and is saved on your account. `colors`:
+ * its colors' id; `item`: as putOnBoard's. A free board is this device's pick, saved on it; "?" is only where there's no account, as an
+ * account's holds it (else another device couldn't turn it off here). One that isn't saved throws, and the account's boards show again.
+ */
+export function pickBoard(colors: string, item: string | null, sides: readonly BoardSide[] = BOARD_SIDES): Promise<void> {
+  if (item === null || (item === RANDOM_BOARD && !state.profile && !accountUnknown())) setBoardColors(parseBoardColors(colors), sides);
+  showAccountBoard(item === null ? null : colors, sides);
+  return putOnBoard(item, sides).catch((e: unknown) => {
+    followBoards();
+    throw e;
+  });
+}
 /**
  * The champion you wear in the God King's place (Dec 21; server champions.ts), or null: the God King. Your latest pick while it's saving
  * (championWanted), saved as a board's is: one at a time, the latest last; one that fails puts back what the account has. (Tapped through
@@ -1254,7 +1306,7 @@ export async function forgerNoticeSeen(): Promise<void> {
   // (Closed here at once; the server's answer follows.)
   if (state.profile && l?.scoresheets?.crate) set({ profile: { ...state.profile, locker: { ...l, scoresheets: { ...l.scoresheets, crate: { ...l.scoresheets.crate, notice: false } } } } });
   try {
-    const locker = await api<Locker>("/api/locker/forge-crate/seen", { method: "POST", body: "{}" });
+    const locker = await api<Locker>("/api/locker/forge-crate/seen", { method: "POST", body: "{}", keepalive: true });
     if (state.profile) set({ profile: { ...state.profile, locker } });
   } catch {
     // Not important enough to bother the player: it shows again next time.
@@ -1267,7 +1319,7 @@ export async function welcomeNoticeSeen(): Promise<void> {
   // (Closed here at once; the server's answer follows.)
   if (state.profile && l?.welcome) set({ profile: { ...state.profile, locker: { ...l, welcome: { ...l.welcome, notice: false } } } });
   try {
-    const locker = await api<Locker>("/api/locker/welcome/seen", { method: "POST", body: "{}" });
+    const locker = await api<Locker>("/api/locker/welcome/seen", { method: "POST", body: "{}", keepalive: true });
     if (state.profile) set({ profile: { ...state.profile, locker } });
   } catch {
     // Not important enough to bother the player: it shows again next time.
@@ -1633,7 +1685,7 @@ export async function deleteLockerItems(items: string[]): Promise<void> {
  */
 export const signInWithGoogle = (next = location.pathname) => {
   void sendUnsentResult();
-  location.href = `/api/auth/google/start?next=${encodeURIComponent(next)}`;
+  pageLocation().href = `/api/auth/google/start?next=${encodeURIComponent(next)}`;
 };
 
 /** Online play needs signing in (once sign-in is set up). */
@@ -1804,7 +1856,7 @@ export const askForPassword = (from: AccountState["passwording"]): void => set({
 /** Shows why an account is closed (components/ClosedCard.tsx), and its OK. */
 export const showClosed = (line: string, out = false): void => set({ closedNote: { line, out, code: out ? null : supportCode() } });
 export function closedNoteRead(): void {
-  if (state.closedNote?.out) location.replace("/");
+  if (state.closedNote?.out) pageLocation().replace("/");
   else set({ closedNote: null });
 }
 
@@ -1853,7 +1905,7 @@ export async function deleteMyAccount(): Promise<void> {
   } catch {
     // No storage to clear.
   }
-  location.replace("/");
+  pageLocation().replace("/");
 }
 
 /** A solo match's result, onto your profile (online matches are saved by the server). */

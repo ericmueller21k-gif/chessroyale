@@ -7,7 +7,7 @@
  * Every category has a free default that everyone owns.
  */
 
-import { BOARD_SKINS, boardItemId, boardPrice } from "./boards.ts";
+import { BOARD_SKINS, boardItemId, boardPrice, type BoardPicks } from "./boards.ts";
 import { CHAT_PACKS, chatPackItem, type ChatPicks } from "./chat.ts";
 import { adminFirst } from "./boss.ts";
 import { BOSS_CRATES, CRATES, MYTHIC_CRATE, bossCrateDef, crateDef, itemChance, liveStrip, presentChance, type BossCrateDef, type CrateDef } from "./crates.ts";
@@ -109,9 +109,11 @@ export interface ShopState {
   chat: ChatPicks;
   /**
    * The board on your boards: a board keeper's (its item id, "board-walnut"), or a crate board (Dec 19: the id of its copy in your locker),
-   * or null: the free colors this device picked (the locker's Boards tab).
+   * or null: the free colors this device picked (the locker's Boards tab). White's since Dec 30, for an app from before `boards`.
    */
   board: string | null;
+  /** The board you play on as White and as Black (Dec 30; boards.ts BoardPicks). Missing from a server before it: `board` for both. */
+  boards?: BoardPicks;
   /** Your champions in their colors, and the one you wear (Dec 21; champions.ts). Missing from a server before it. */
   champions?: ChampionsState;
   /** An admin's: the items in `owned` that are admin copies (admin-copies.ts; never stored). */

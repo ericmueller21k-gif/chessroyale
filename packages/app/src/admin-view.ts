@@ -50,8 +50,9 @@ export function playerView({ admin: _admin, autochessOpen: _autochess, ...p }: P
   const { shop, locker } = p;
   if (shop) {
     const { admin: copies = [], ...rest } = shop;
+    const yours = (board: string | null) => (isAdminCopy(board) ? null : board);
     const equipped = Object.fromEntries(Object.entries(shop.equipped).map(([slot, id]) => [slot, copies.includes(id) ? starterItem(slot as EquipSlot).id : id])) as typeof shop.equipped;
-    p.shop = { ...rest, owned: shop.owned.filter((id) => !copies.includes(id)), equipped, board: isAdminCopy(shop.board) ? null : shop.board };
+    p.shop = { ...rest, owned: shop.owned.filter((id) => !copies.includes(id)), equipped, board: yours(shop.board), ...(shop.boards ? { boards: { w: yours(shop.boards.w), b: yours(shop.boards.b) } } : {}) };
   }
   if (locker) {
     const { scoresheets, chest, tutorialCrates, ...rest } = locker;

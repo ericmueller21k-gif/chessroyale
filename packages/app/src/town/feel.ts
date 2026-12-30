@@ -703,6 +703,8 @@ export const TOWN_FEEL = {
     "birdie-train": { foot: 96, shadow: 0 },
     // (Dec 28: Bramble's wand floats, over its own ground shadow.)
     "honey-wand": { foot: 98, shadow: 0 },
+    // (Dec 30: the unicycle stands on its own ground shadow, under its wheel, in every view.)
+    unicycle: { foot: 98, shadow: 0 },
     // (The crate riders, Nov 27: the cart's and the board's wheels, the vacuum's base; the carpet and the rocket float, their own shadow.)
     "shopping-cart": { foot: 97, shadow: 1.2 },
     "robot-vacuum": { foot: 96, shadow: 1.1 },
@@ -753,6 +755,22 @@ export const TOWN_FEEL = {
    */
   nameEaseMs: 150,
   nameEaseStep: 0.5,
+  /**
+   * A tag mostly covered by nearer ones fades, over `nameEaseMs` too (Dec 30; tags.ts `coverTags`): from this share of it under them,
+   * and back only once less than the second is.
+   */
+  tagCoverHide: 0.5,
+  tagCoverBack: 0.3,
+
+  // ---- The others' rides (Dec 30, ride-seats.ts).
+  /**
+   * How many different rides show besides yours: the nearest ones', a friend's first; the rest are on foot. Each is a set of pictures of
+   * about 28 MB, canvas and GPU together. One that shows counts as `ridersGive` squares nearer, so two never take turns, and who shows
+   * is worked out every `ridersCheckMs`.
+   */
+  ridersMost: 12,
+  ridersGive: 6,
+  ridersCheckMs: 500,
 
   // ---- The homes' names (two styles, for Eric to compare: either can be turned off here).
   /** Each home's name floats over it, white with a dark outline, as you come near. */

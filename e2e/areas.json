@@ -223,6 +223,11 @@
     "e2e/long-play-probe.d.ts"
   ],
   "areas": {
+    "fit": {
+      "about": "A computer window that isn't a real size, fitted to one in a frame (Dec 30): only this spec's windows are, in the e2e's build.",
+      "paths": ["packages/app/src/fit/**"],
+      "specs": ["e2e/fit.spec.ts"]
+    },
     "The 1 v 1 tutorial (Dec 23)": {
       "paths": ["packages/app/src/tutorial/duel/**", "e2e/tutorial-walk.ts"],
       "specs": ["e2e/tutorial-duel.spec.ts"]
@@ -426,6 +431,10 @@
         "packages/app/src/power-words.ts"
       ],
       "specs": ["e2e/alfil.spec.ts", "e2e/boss-select.spec.ts", "e2e/home-ranked.spec.ts", "e2e/boss-party.spec.ts", "e2e/hopper.spec.ts"]
+    },
+    "party-pawns": {
+      "paths": ["e2e/party-pawns.ts"],
+      "specs": ["e2e/boss-party.spec.ts", "e2e/tower-party.spec.ts"]
     },
     "Boss Battle's party (docs/decisions/2026-10-30-boss-party.md; solo's bot party since Dec 17: docs/decisions/2026-12-17-solo-bot-party.md)": {
       "paths": [
@@ -669,7 +678,7 @@
       "specs": ["e2e/bramble.spec.ts", "e2e/bramble-whole.spec.ts", "e2e/king-attack.spec.ts"]
     },
     "Bramble's Honey Tree (Dec 28: the hollow tree on Meadow Street, the room inside it, the bee, his challenge, his ride and token)": {
-      "paths": ["packages/app/src/town/houses/bramble.ts", "packages/app/src/town/houses/honey-kit.ts", "packages/app/src/town/shops/bramble-*.ts", "packages/app/src/town/shops/intros/bramble.ts", "packages/app/src/characters/sidekicks/bramblebee.ts", "packages/app/src/town/sidekicks/bramblebee.png", "packages/app/src/town/shops/boss-crates/bramble.png", "packages/app/src/components/rides/honey-wand.tsx", "packages/app/src/components/tokens/token-bramble.ts", "packages/app/public/sounds/rides/honey-wand.wav"],
+      "paths": ["packages/app/src/town/houses/bramble.ts", "packages/app/src/town/houses/honey-kit.ts", "packages/app/src/town/shops/bramble-*.ts", "packages/app/src/town/shops/intros/bramble.ts", "packages/app/src/characters/sidekicks/bramblebee.ts", "packages/app/src/town/sidekicks/bramblebee.png", "packages/app/src/town/shops/boss-crates/bramble.png", "packages/app/src/components/rides/honey-wand.tsx", "packages/app/src/components/rides/unicycle.tsx", "packages/app/src/components/tokens/token-bramble.ts", "packages/app/public/sounds/rides/honey-wand.wav", "packages/app/public/sounds/rides/unicycle.wav"],
       "specs": ["e2e/shop.spec.ts", "e2e/boss-challenge.spec.ts"]
     },
     "The circus tiger (tiger)": {
@@ -762,6 +771,7 @@
         "packages/app/src/maia-gate.ts",
         "packages/app/src/boss-brain.ts",
         "packages/app/src/components/BrainLoading.tsx",
+        "packages/app/src/components/BrainLoadingCard.tsx",
         "packages/server/src/engine.ts",
         "packages/server/src/engine-calls.ts",
         "packages/server/src/judges.ts",
@@ -946,7 +956,7 @@
       "specs": ["e2e/town-ranked.spec.ts", "e2e/town-afk.spec.ts", "e2e/ranked-1v1.spec.ts"]
     },
     "the town shop (Dec 12: the board keeper's room behind the shop's door, his list of boards, buying and putting one on)": {
-      "paths": ["packages/app/src/town/shops/pawnshop-*.ts", "packages/app/src/town/BoardKeeper.tsx", "packages/app/src/town/BoardPreview.tsx", "packages/app/src/town/board-cards.tsx", "packages/app/src/town/board-keeper.css", "packages/app/src/characters/sidekicks/pawnkeeper.ts", "packages/app/src/town/sidekicks/pawnkeeper.png"],
+      "paths": ["packages/app/src/town/shops/pawnshop-*.ts", "packages/app/src/town/BoardKeeper.tsx", "packages/app/src/components/BoardPlaces.tsx", "packages/app/src/town/BoardPreview.tsx", "packages/app/src/town/board-cards.tsx", "packages/app/src/town/board-keeper.css", "packages/app/src/characters/sidekicks/pawnkeeper.ts", "packages/app/src/town/sidekicks/pawnkeeper.png"],
       "specs": ["e2e/board-colors.spec.ts", "e2e/town-street.spec.ts"]
     },
     "Rolling Dough, Don Dough's bakery (Nov 11: the front room, the back room and the door between them, the guards, the chatter, the talk beat)": {
@@ -970,7 +980,7 @@
       "specs": ["e2e/town-street.spec.ts", "e2e/town-street-render.spec.ts", "e2e/town-street-load.spec.ts", "e2e/hidden-boss-room.spec.ts"]
     },
     "the Hidden Boss's room challenge (Nov 13: four at most in his room, the request's count, the locked door, the summoning, his fight of four, the admin's test bots and online trophy)": {
-      "paths": ["e2e/hidden-boss-room.spec.ts", "packages/server/src/hidden-room.ts", "packages/server/src/hidden-room-api.ts", "packages/app/src/town/hidden-net.ts", "packages/app/src/town/HiddenRoom.tsx", "packages/app/src/town/LeaveTown.tsx"],
+      "paths": ["e2e/hidden-boss-room.spec.ts", "packages/server/src/hidden-room.ts", "packages/server/src/hidden-room-api.ts", "packages/app/src/town/hidden-net.ts", "packages/app/src/town/hidden-fight.ts", "packages/app/src/town/HiddenRoom.tsx", "packages/app/src/town/LeaveTown.tsx"],
       "specs": ["e2e/hidden-boss-room.spec.ts", "e2e/town-leave.spec.ts", "e2e/town-street.spec.ts", "e2e/town-street-render.spec.ts", "e2e/town-street-load.spec.ts"]
     },
     "Boingo's claw machine in his Funhouse (the play on the server, the cabinet in the room)": {
@@ -1023,6 +1033,10 @@
     "boss music (Nov 11): each boss's theme from the battle's start to its result, the Music switch; the town's own theme (Nov 15)": {
       "paths": ["packages/app/src/music.ts", "packages/app/public/music/**"],
       "specs": ["e2e/grex.spec.ts", "e2e/match-menu.spec.ts", "e2e/town-street.spec.ts", "e2e/town-street-render.spec.ts", "e2e/town-street-load.spec.ts", "e2e/zebra-home.spec.ts"]
+    },
+    "the soundtrack (Dec 30): its page, the server's list, songs and zip": {
+      "paths": ["packages/app/src/screens/Soundtrack.tsx", "packages/app/public/tracks/**", "packages/server/src/soundtrack.ts", "packages/server/src/soundtrack-songs.json", "scripts/soundtrack.ts"],
+      "specs": ["e2e/soundtrack.spec.ts", "e2e/languages.spec.ts"]
     },
     "ride sounds (Nov 14): your ride's moving loop in the town and its rooms": {
       "paths": ["packages/app/src/ride-sound.ts", "packages/app/public/sounds/rides/**"],
@@ -1082,7 +1096,7 @@
     },
     "scoresheets (Dec 17: etchings, the Forge's buy and use, a crate's etching, counting at a match's end; part 2's screens: the walrus's Forge, the item card's plate, the end page's line)": {
       "paths": ["packages/server/src/scoresheets.ts", "packages/server/src/scoresheets-store.ts", "packages/server/src/scoresheets-count.ts", "packages/chess/src/etch-moves.ts", "packages/app/src/scoresheets/**", "packages/app/src/characters/walrus.ts", "e2e/scoresheets.spec.ts"],
-      "specs": ["e2e/scoresheets.spec.ts", "e2e/trades.spec.ts", "e2e/shop.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/crowd.spec.ts", "e2e/squads.spec.ts", "e2e/xp.spec.ts"]
+      "specs": ["e2e/scoresheets.spec.ts", "e2e/focus-mode.spec.ts", "e2e/trades.spec.ts", "e2e/shop.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/crowd.spec.ts", "e2e/squads.spec.ts", "e2e/xp.spec.ts"]
     },
     "friends": {
       "paths": [
@@ -1223,6 +1237,15 @@
         "packages/app/src/ranked.ts",
         "packages/app/src/pgn-download.ts",
         "packages/app/src/screens/Duel.tsx",
+        "packages/app/src/screens/duel-game.tsx",
+        "packages/app/src/screens/DuelFocus.tsx",
+        "packages/app/src/screens/duel-focus.css",
+        "packages/app/src/components/DuelScreen.tsx",
+        "packages/app/src/components/FocusSwitch.tsx",
+        "packages/app/src/components/StageFrame.tsx",
+        "packages/app/src/components/VoteFrame.tsx",
+        "packages/app/src/components/Popups.tsx",
+        "e2e/focus-mode.spec.ts",
         "packages/app/src/components/SearchBar.tsx",
         "packages/app/src/search.ts",
         "packages/app/src/components/DuelRankPill.tsx",
@@ -1243,7 +1266,7 @@
         "packages/server/src/duel-room.ts",
         "packages/server/src/test-ladder.ts"
       ],
-      "specs": ["e2e/finisher-1v1.spec.ts", "e2e/board-tools.spec.ts", "e2e/desktop-board.spec.ts", "e2e/home-ranked.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/ranked-1v1-browse.spec.ts", "e2e/ranked-tiers.spec.ts", "e2e/town.spec.ts", "e2e/town-looks.spec.ts", "e2e/vote-hint.spec.ts", "e2e/search-home.spec.ts", "e2e/town-ranked.spec.ts", "e2e/tutorial-duel.spec.ts"]
+      "specs": ["e2e/focus-mode.spec.ts", "e2e/finisher-1v1.spec.ts", "e2e/board-tools.spec.ts", "e2e/desktop-board.spec.ts", "e2e/home-ranked.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/ranked-1v1-browse.spec.ts", "e2e/ranked-tiers.spec.ts", "e2e/town.spec.ts", "e2e/town-looks.spec.ts", "e2e/vote-hint.spec.ts", "e2e/search-home.spec.ts", "e2e/town-ranked.spec.ts", "e2e/tutorial-duel.spec.ts", "e2e/board-colors.spec.ts"]
     },
     "errors, reports, kill switches and capacity": {
       "paths": [

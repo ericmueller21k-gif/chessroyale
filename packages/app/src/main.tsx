@@ -1,6 +1,8 @@
 // First, before anything is laid out: a sizes page's frame answers as a touch screen if it's told to (sizes/device.ts; Eric, Dec 13), then a
 // tablet held sideways lays the page out at the laptop's width (tablet-across.ts; Eric, Dec 7), asking through it.
 import { SIZES_PATH, sizesFrame } from "./sizes/device.ts";
+// (A computer window that isn't a real size: the page stops here and shows the game in a frame that is one. fit/open.ts; Eric, Dec 30.)
+import "./fit/open.ts";
 import "./tablet-across.ts";
 // (Safari's boxes in a zoomed page, before anything measures one.)
 import "./zoom-rects.ts";
@@ -18,11 +20,13 @@ import { WelcomeChestLayer } from "./welcome-chest/Layer.tsx";
 import { ClosedCard } from "./components/ClosedCard.tsx";
 import { SignUpPrompt } from "./components/SignUpPrompt.tsx";
 import { SaidNote } from "./components/SaidNote.tsx";
+import { Popups } from "./components/Popups.tsx";
 import { SiteGateNotice } from "./components/SiteGateNotice.tsx";
 import { SearchBar } from "./components/SearchBar.tsx";
 import { GameInProgress } from "./components/GameInProgress.tsx";
 import { startStatus } from "./status.ts";
 import { hapticsDebug } from "./haptics.ts";
+import { pageWindow } from "./fit/page.ts";
 import { setUpInstall, sizeAppWindow } from "./install.ts";
 import { watchErrors } from "./problems.ts";
 import { watchStaleChunks } from "./stale.ts";
@@ -33,12 +37,12 @@ import { chosenLang, loadAllWords, loadLang, matchLang } from "./i18n/index.ts";
 import { loadServerWords } from "./i18n/server-line.ts";
 import { warmWords } from "./lazy.tsx";
 import { testSwitchesAllowed } from "./test-switches.ts";
-import { applyBoardColors, setAccountBoard } from "./prefs.ts";
+import { applyBoardColors } from "./prefs.ts";
 import { LETTERS_WAIT_MS, mountOf, setBannerPlusSource, shownLook } from "@chessroyale/core";
 import { bannerPlusAsked } from "./test-switches.ts";
 import { askChampion, championFile } from "./champion-load.ts";
 import { setAccountChampion } from "./champion-on.ts";
-import { account, accountBoardColors, accountUnknown, championWorn, guardGuestRequests, loadAccount, onAccountChange } from "./account.ts";
+import { account, accountUnknown, championWorn, followBoards, guardGuestRequests, loadAccount, onAccountChange } from "./account.ts";
 import { adminTools } from "./admin-tools.ts";
 import { loadRide } from "./components/rides/load.ts";
 import "./styles.css";
@@ -82,7 +86,7 @@ watchErrors();
 watchStaleChunks();
 setUpInstall();
 // The installed app on a computer opens once at a computer size, not Chrome's narrow default (install.ts).
-sizeAppWindow();
+sizeAppWindow(pageWindow());
 // A phone is upright (Eric, Nov 11): where the browser allows a lock (an installed app, or full screen) it is locked to portrait. Elsewhere
 // index.html's panel covers a phone held sideways. Refused or unsupported (a computer): nothing happens.
 try {
@@ -95,12 +99,11 @@ try {
 watchTheme();
 // The board colors picked on this device (the locker's Boards tab): on the page before any board is drawn.
 applyBoardColors();
-// The board on your account (the town shop's board keeper's, Dec 12; a crate board, Dec 19): on every board while it's on, as the account
-// loads and changes.
+// The boards on your account (the town shop's board keeper's, Dec 12; a crate board, Dec 19; one for each color, Dec 30), as it loads and
+// changes.
 {
-  const followBoard = () => setAccountBoard(accountBoardColors());
-  onAccountChange(followBoard);
-  followBoard();
+  onAccountChange(followBoards);
+  followBoards();
 }
 // The champion on your account (the Shop's, Dec 21), in the God King's place in your battles: his file is asked for at once.
 onAccountChange(() => {
@@ -134,19 +137,22 @@ function Root() {
     <ErrorBoundary>
       <App />
       <ReportSheet />
-      <MaintenanceBanner />
       <SiteGateNotice />
       <SearchBar />
-      {/* (A solo boss battle kept on this device: Resume or Forfeit, over any screen; step 2, Nov 22.) */}
-      <GameInProgress />
-      {/* (A guest's sign-up prompt, over any screen: Dec 2, signup-prompt.ts.) */}
-      <SignUpPrompt />
-      <ClosedCard />
+      {/* (What can pop up by itself: it all waits while a 1 v 1 in Focus mode is played, Dec 30.) */}
+      <Popups>
+        <MaintenanceBanner />
+        {/* (A solo boss battle kept on this device: Resume or Forfeit, over any screen; step 2, Nov 22.) */}
+        <GameInProgress />
+        {/* (A guest's sign-up prompt, over any screen: Dec 2, signup-prompt.ts.) */}
+        <SignUpPrompt />
+        <ClosedCard />
+        {/* (Why your last tap changed nothing, over any screen: said.ts, Dec 24.) */}
+        <SaidNote />
+      </Popups>
       {/* (A tutorial, over any screen: tutorial/, Dec 23.) */}
       <WelcomeChestLayer />
       <TutorialLayer />
-      {/* (Why your last tap changed nothing, over any screen: said.ts, Dec 24.) */}
-      <SaidNote />
     </ErrorBoundary>
   );
 }

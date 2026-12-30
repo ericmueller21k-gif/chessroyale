@@ -39,13 +39,15 @@ import { useTrialOver } from "./trial.ts";
 import { PickName } from "./screens/PickName.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { noteGameFinished } from "./first-games.ts";
-import { postFor, KEPT_ELSEWHERE, KEPT_ENDED, KEPT_NOT_LOADED, account, askForEmailCode, askWhose, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, needsEmailForRanked, offerKeptSolo, playerName, recordSoloResult, refreshProfile, reofferKeptSolo, setTestXp, showClosed, takeKeptSolo } from "./account.ts";
+import { postFor, KEPT_ELSEWHERE, KEPT_ENDED, KEPT_NOT_LOADED, account, accountLoading, askForEmailCode, askWhose, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, needsEmailForRanked, offerKeptSolo, onAccountChange, playerName, recordSoloResult, refreshProfile, reofferKeptSolo, setTestXp, showClosed, takeKeptSolo } from "./account.ts";
 import { SoloKeep, clearKeptSolo, forfeitAsk, keptSoloFor, noteResuming, onKeptAnswers, takeCarriedResume, type KeptFight, type KeptSolo } from "./solo-kept.ts";
 import { duelExit, leavesNote, modeLeavesNote } from "./ranked.ts";
 import { maiaEarly } from "./boss-brain.ts";
 import { adminTools } from "./admin-tools.ts";
 import { difficultyElo, difficultyMaia } from "./boss-difficulty.ts";
 import { setLiveBusy, setLiveDoing, startLive } from "./live.ts";
+import { DuelScreen } from "./components/DuelScreen.tsx";
+import { focusFor } from "./scoresheets/focus.ts";
 import { inviteToast, onFriendsChange, setInviteHost } from "./friends.ts";
 import { busyChanged, holdTutorials, setBusy } from "./tutorial/open.ts";
 import { FriendsScreen } from "./screens/Friends.tsx";
@@ -68,6 +70,7 @@ import { EventLoading, NoEvents, EventPage, PastPage } from "./events/EventsUI.t
 import { currentEvent, pullNow, useEvents, yourLiveGame } from "./events.ts";
 import { FrontFrame, GameFrame, type FrontNav, type FrontPage } from "./components/FrontMenu.tsx";
 import { showAwayNote } from "./components/AwayNote.tsx";
+import { FriendToast } from "./components/Friends.tsx";
 import { useAccount } from "./screens/Profile.tsx";
 import { LandingScreen } from "./screens/Landing.tsx";
 import { handbookPathOf, leaveLink } from "./handbook/route.ts";
@@ -93,6 +96,7 @@ import { breadcrumbs, noteWhere } from "./problems.ts";
 import { useWakeLock } from "./wake-lock.ts";
 import { debugSwitch, queuePool, spareSwitch, testParams, testSwitchesAllowed, unlimitedSwitch } from "./test-switches.ts";
 import type { FightAsk, FightResult } from "./dungeon-tokens/DungeonTokens.tsx";
+import { forgetHiddenFight, keptHiddenFight } from "./town/hidden-fight.ts";
 import { keepFightResult, keepMazeMatch, keptFightResult, keptMazeMatch, type KeptMazeMatch } from "./dungeon-tokens/kept-result.ts";
 import { SANTA_ASK_KEEP_MS, SANTA_PRIZE_LINES, SANTA_REFUSED_LINES, askSantaMatch, santaJustUnlocked, santaPrizeLine, santaPrizeNow, type SantaFought } from "./dungeon/holiday/santa-match-net.ts";
 import { SNOWMAN_REFUSED_LINES, askSnowmanMatch, breakWallNow, championSeen, presentLine, questAfterWin, snowClockAsked, snowmanQuestNow, wallCan, wallSay, wonLine, type SnowmanQuest } from "./dungeon/holiday/snowman-net.ts";
@@ -106,7 +110,8 @@ import { partyMayMeet } from "./solo-party.ts";
 import { isPaused, pausedBosses } from "./status.ts";
 import { kingSay, type KingCue } from "./godKing.ts";
 import { championFile, useBattleChampion } from "./champion-load.ts";
-import { battleScreens, game, searchOnceDrawn } from "./lazy-game.ts";
+import { PlayedIn, playedMatch } from "./board/played.ts";
+import { battleScreens, focusScreen, game, searchOnceDrawn } from "./lazy-game.ts";
 import { dropPlace, reloadOnTap, setPlace, setStart, takePlace } from "./stale.ts";
 
 // Off the first load (Nov 10, phone load: home starts fast), each its own chunk: a match's screens (preloaded when play is
@@ -132,7 +137,6 @@ const SquadsQueue = game.screen("SquadsQueue");
 const SquadsScreen = game.screen("SquadsScreen");
 // (A piece inside the match screen, so nothing shows until the chunk is here; in a match it always is.)
 const DashTap = game.screen("DashTap", null);
-const DuelFront = game.screen("DuelFront");
 const DuelWatch = game.screen("DuelWatch");
 /**
  * A computer's scoreboard beside the match (here, not with the match's screens: it waits for its words, i18n/). Drawn only in a window
@@ -175,6 +179,7 @@ const pageLoading = (
   </div>
 );
 const HandbookScreen = lazyGroup(() => import("./screens/Handbook.tsx"), ["handbook"]).screen("HandbookScreen", pageLoading);
+const SoundtrackScreen = lazyGroup(() => import("./screens/Soundtrack.tsx"), ["soundtrack"]).screen("SoundtrackScreen", pageLoading);
 const AutoChessScreen = lazyGroup(() => import("./screens/AutoChess.tsx"), ["autochess", "duel", "match"]).screen("AutoChessScreen", <GameWait code={autoChessCode()} else={pageLoading} />);
 /** How long the maze's wipe waits for Santa's refereed match to come up before it lifts anyway (ms). */
 const SANTA_JOIN_WAIT_MS = 12_000;
@@ -479,6 +484,26 @@ const awayLobby = savedAwayLobby();
  * as you join one, so a 1 v 1 still kept is the newest. (Not over a search or a lobby this tab has gone on to since.)
  */
 const duelRejoin = location.pathname === "/" && !awayLobby && !savedDuelQueue() ? keptDuel() : null;
+/**
+ * Loaded again during the Hidden Boss's summoning, before his fight's lobby gave you your seat: into the fight, from any page. A link in the
+ * address wins (a Squads, party or 1 v 1 link; a lobby's own link is `linkCode`). Whose fight it is waits for the account (`fightIsMine`).
+ */
+const fightRejoin = (() => {
+  if (linkCode || duelRejoin || /^\/(squads|boss\/party|1v1)(\/|$)/.test(location.pathname)) return null;
+  const fight = keptHiddenFight();
+  return fight && !hasSeat(fight.lobby) ? fight.lobby : null;
+})();
+/** The kept fight in this lobby is the signed-in account's, once the account is read. */
+const fightIsMine = (code: string) =>
+  new Promise<boolean>((ok) => {
+    const off = onAccountChange(() => read());
+    const read = () => {
+      if (accountLoading()) return;
+      off();
+      ok(!!account().profile && !!keptHiddenFight(code));
+    };
+    read();
+  });
 /** Opened from scratch at home (not a link) with a seat in a match (or anywhere, stepped out of its lobby): check it's still on, and go back in. */
 const rejoinCode = (() => {
   if (linkCode || duelRejoin) return null;
@@ -627,6 +652,8 @@ export function App() {
   const [showFriends, setShowFriends] = useState(() => location.pathname === "/friends");
   /** The season ladder (/ladder: screens/Ladder.tsx; Eric, Nov 25). */
   const [showLadder, setShowLadder] = useState(() => location.pathname === "/ladder");
+  /** The game's songs (/soundtrack: screens/Soundtrack.tsx; Eric, Dec 30). By its address, and Settings' row. */
+  const [showSoundtrack, setShowSoundtrack] = useState(() => location.pathname === "/soundtrack");
   /** The Weekly Cup's pages (docs/areas/events.md): an event's (/events/ID; /events opens the live or next one) or Past winners (/events/past). */
   const [eventView, setEventView] = useState<{ id: string | null } | { past: true } | null>(() => {
     const m = location.pathname.match(/^\/events(?:\/(past|wc-\d{4}-\d{2}-\d{2}))?\/?$/);
@@ -800,10 +827,10 @@ export function App() {
    * An invite link's lobby: being checked (a moment's splash), still open (the join form opens with its code), or
    * gone (null: home with the note instead). A device with a seat in it rejoins straight away.
    */
-  const [invite, setInvite] = useState<"checking" | "open" | null>(() => (!linkCode ? null : hasSeat(linkCode) ? "open" : "checking"));
+  const [invite, setInvite] = useState<"checking" | "open" | null>(() => (!linkCode ? null : hasSeat(linkCode) && !keptHiddenFight(linkCode) ? "open" : "checking"));
   const [ended, setEnded] = useState<EndedNote | null>(null);
   /** Opened from scratch with a seat in a match: a moment's splash while we check it's still on. */
-  const [rejoining, setRejoining] = useState(!!rejoinCode || !!squadsRejoin || !!duelRejoin || !!squadsTestStart);
+  const [rejoining, setRejoining] = useState(!!fightRejoin || !!rejoinCode || !!squadsRejoin || !!duelRejoin || !!squadsTestStart);
   /** You went Home from the page of a game on its way (outOfWait): a late answer doesn't take you in. */
   const leftWait = useRef(false);
   /** Squads: the lobby you're in, your party (its sheet), and a note when a lobby or party has gone. */
@@ -835,6 +862,8 @@ export function App() {
    */
   const showEnded = (code: string, why: LobbyGone, result: LobbyResult | null, how: LeftHow | null = null) => {
     forgetSeat(code);
+    // (Home, not the town: the next match's Home isn't this one's way back.)
+    townReturn.current = null;
     if (currentMatch() === code) setCurrentMatch(null);
     setInvite(null);
     if (location.pathname !== "/") history.replaceState(null, "", "/");
@@ -887,7 +916,7 @@ export function App() {
     setRaidOpen(false);
     if (location.pathname !== "/") history.replaceState(null, "", "/");
   }, [trialOver]);
-  const guestOut = !!profile && limitedGuest() && (!!showShop || showTown || showColosseum || showAutoChess || showFriends || showLadder || !!eventView);
+  const guestOut = !!profile && limitedGuest() && (!!showShop || showTown || showColosseum || showAutoChess || showFriends || showLadder || showSoundtrack || !!eventView);
   useEffect(() => {
     if (!guestOut) return;
     setShowShop(false);
@@ -896,6 +925,7 @@ export function App() {
     setShowAutoChess(false);
     setShowFriends(false);
     setShowLadder(false);
+    setShowSoundtrack(false);
     setEventView(null);
     if (location.pathname !== "/") history.replaceState(null, "", "/");
     openSignUp();
@@ -1033,27 +1063,50 @@ export function App() {
   // (an invite) ask first: a match that's over, or a lobby that's gone, is a note on the home screen, not a join form.
   useEffect(() => {
     if (!linkCode) return;
-    if (hasSeat(linkCode)) return void joinLobby(linkCode);
-    void lobbyStatus(linkCode).then((s) => {
+    const kept = keptHiddenFight(linkCode);
+    if (hasSeat(linkCode) && !kept) return void joinLobby(linkCode);
+    void (async () => {
+      // (The Hidden Boss's fight's own address, loaded again: your pass goes in, once the account says it's yours.)
+      if ((kept && (await fightIsMine(linkCode))) || hasSeat(linkCode)) {
+        setInvite("open");
+        return void joinLobby(linkCode);
+      }
+      const s = await lobbyStatus(linkCode);
       if (s && (!s.open || s.phase === "over")) {
         setInvite(null);
         showEnded(linkCode, s.open ? "ended" : "unknown", s.result ?? null);
       } else setInvite("open");
-    });
+    })();
   }, []);
   // Opened from scratch with a seat in a match that's still on (waiting or playing): back in. Not if it's over.
   useEffect(() => {
-    if (!rejoinCode) return;
-    void lobbyStatus(rejoinCode).then((s) => {
+    if (!rejoinCode && !fightRejoin) return;
+    void (async () => {
+      const fight = fightRejoin && (await fightIsMine(fightRejoin)) ? fightRejoin : null;
+      const code = fight ?? rejoinCode;
+      if (!code) return setRejoining(false);
+      if (!fight && keptHiddenFight(code)) await fightIsMine(code);
+      const s = await lobbyStatus(code);
       if (leftWait.current) return;
       if (s) heardNow();
+      if (fight) {
+        // (Every page closed, as going in from his room does: a note about the fight is home's, never under the town or the shop.)
+        if (s?.open && s.phase !== "over") {
+          goHome();
+          setDungeonTokens(false);
+          setHomeIntent(null);
+          setRaidOpen(false);
+          joinLobby(fight);
+        } else if (s) forgetHiddenFight(fight);
+        return setRejoining(false);
+      }
       // (Stepped out of its lobby to browse and it's still filling: browsing still, its search on home's rows or the bar.)
-      const away = awayLobby?.kind === "crowd" && awayLobby.code === rejoinCode && s?.open && s.phase === "waiting" ? awayLobby.since : undefined;
+      const away = awayLobby?.kind === "crowd" && awayLobby.code === code && s?.open && s.phase === "waiting" ? awayLobby.since : undefined;
       if (away === undefined) saveAwayLobby(null);
-      if (s?.open && s.phase !== "over") joinLobby(rejoinCode, { resume: s.phase === "playing", away });
+      if (s?.open && s.phase !== "over") joinLobby(code, { resume: s.phase === "playing", away });
       else if (s) setCurrentMatch(null);
       setRejoining(false);
-    });
+    })();
   }, []);
   // A match that has ended isn't one to come back to.
   useEffect(() => {
@@ -1083,6 +1136,22 @@ export function App() {
     };
     if (m.goneResult !== undefined) go(m.goneResult);
     else void lobbyStatus(m.code, 3000).then((s) => go(s?.result ?? null));
+  });
+
+  // The Hidden Boss's fight refused you (it began without you, or is another account's): home with the server's words, and the pass forgotten,
+  // so a page loaded again doesn't ask again. (Before the first paint, so "Can't join" never flashes.)
+  useLayoutEffect(() => {
+    if (!(match instanceof NetMatch) || !match.hiddenRoom || !match.error) return;
+    const why = match.error;
+    forgetSeat(match.code);
+    if (currentMatch() === match.code) setCurrentMatch(null);
+    townReturn.current = null;
+    match.dispose();
+    setMatch(null);
+    setInvite(null);
+    goHome();
+    if (location.pathname !== "/") history.replaceState(null, "", "/");
+    setError(why);
   });
 
   // ---------------- Ranked 1 v 1 ----------------
@@ -1418,6 +1487,8 @@ export function App() {
       ? { page: "events", event: eventView }
       : showLadder
       ? { page: "ladder" }
+      : showSoundtrack
+      ? { page: "soundtrack" }
       : showFriends
       ? { page: "friends" }
       : showShop
@@ -1447,6 +1518,7 @@ export function App() {
     setShowSettings(v.page === "settings");
     setEventView(v.page === "events" ? v.event : null);
     setShowLadder(v.page === "ladder");
+    setShowSoundtrack(v.page === "soundtrack");
     setShowFriends(v.page === "friends");
     setShowShop(v.page === "shop" ? (v.tab ?? "shop") : false);
     setRaidOpen(v.page === "boss");
@@ -1534,7 +1606,7 @@ export function App() {
     setHomeIntent(null);
     setRaidOpen(false);
     history.replaceState(null, "", `/${location.search}`);
-    joinLobby(lobby, { party: { pass, seat, boss: HIDDEN_ROOM.boss, difficulty: "normal", hidden: true } });
+    joinLobby(lobby, { room: { pass, seat } });
   };
   /**
    * Santa's refereed match from the token maze (Dec 19; dungeon/holiday/santa-match-net.ts): into the one-seat lobby the server made,
@@ -2088,7 +2160,8 @@ export function App() {
     forgetParty(code, "boss");
     setSquadsNote(t("notices.partyClosed"));
   }, [raidOpen, !!match]);
-  const joinParty = async (code: string) => {
+  /** `typed`: a code from the join form, so with no such party it may be a slip: "There's no party with that code." (Dec 30). */
+  const joinParty = async (code: string, typed = false) => {
     setPartyError(null);
     setPartyOpen(true);
     const p = new PartyClient(code.toUpperCase(), partyPlaced);
@@ -2106,12 +2179,18 @@ export function App() {
     if (open === false) {
       forgetParty(code);
       setParty((old) => (old === p ? null : old));
-      return setPartyError(t("notices.partyClosed"));
+      return setPartyError(t(typed ? "notices.noParty" : "notices.partyClosed"));
     }
     show();
     if (location.pathname !== "/") history.replaceState(null, "", `/${location.search}`);
     p.connect();
   };
+  // (Turned away from a party you were never in (full): the ways to make or join one again, with why, never an empty card to leave. Dec 30.)
+  useLayoutEffect(() => {
+    if (!party?.done || !party.error || party.memberId || party.last) return;
+    setPartyError(party.error);
+    setParty(null);
+  });
   const openParty = () => {
     unlockAudio();
     setPartyOpen(true);
@@ -2151,7 +2230,7 @@ export function App() {
       onlineLocked={mustSignInToPlayOnline()}
       admin={adminTools()}
       onCreate={() => void makeParty()}
-      onJoin={(code) => void joinParty(code)}
+      onJoin={(code) => void joinParty(code, code !== partyLinkCode)}
       onTest={(start) => {
         setPartyOpen(false);
         void squadsTestLobby(start).then((r) => ("code" in r ? joinSquads(r.code) : setPartyError("error" in r ? r.error : "Couldn't make a test lobby.")));
@@ -2553,7 +2632,11 @@ export function App() {
    * Into a lobby by code. A queue lobby (PLAY) brings the queue's own settings (the server's, remembered with the
    * code for a reload); a lobby you made, the mode you made it in.
    */
-  const joinLobby = (code: string, opts: { queue?: "crowd" | "raid"; mode?: ModeChoiceId; typed?: boolean; resume?: boolean; away?: number; party?: { pass: string; seat: number; boss: string; difficulty: string; hidden?: boolean; /** Santa's refereed match (the token maze's boss): the server's own settings for it. */ santa?: boolean; /** The Abominable Snowman's refereed match (Dec 21), as Santa's. */ snowman?: boolean }; crowdPass?: string } = {}): NetMatch => {
+  const joinLobby = (code: string, opts: { queue?: "crowd" | "raid"; mode?: ModeChoiceId; typed?: boolean; resume?: boolean; away?: number; party?: { pass: string; seat: number; boss: string; difficulty: string; /** Santa's refereed match (the token maze's boss): the server's own settings for it. */ santa?: boolean; /** The Abominable Snowman's refereed match (Dec 21), as Santa's. */ snowman?: boolean }; /** The Hidden Boss's fight from his room: your pass and seat. */ room?: { pass: string; seat: number }; crowdPass?: string } = {}): NetMatch => {
+    // (The Hidden Boss's fight from his room, kept as you went in: a page loaded again during it is still his room's, and its way out is his door.)
+    const room = opts.room ?? (opts.party ? null : keptHiddenFight(code));
+    if (room) townReturn.current ??= { c: -1, r: -1, facing: 1, view: 0 };
+    const party = room ? { pass: room.pass, seat: room.seat, boss: HIDDEN_ROOM.boss, difficulty: "normal" } : opts.party;
     const key = `brc.queue.${code.toUpperCase()}`;
     let queue = opts.queue;
     try {
@@ -2576,32 +2659,32 @@ export function App() {
     }
     m.settings = floor
       ? { ...DEFAULT_SETTINGS, ...towerPartySettings({ towerFloor: floor.floor, bossId: floor.bosses[0] ?? "", bossIds: floor.bosses, bossAvoid: "" }) }
-      : opts.party?.hidden
+      : room
       ? { ...DEFAULT_SETTINGS, ...hiddenRoomSettings() }
       : opts.party?.santa
       ? { ...DEFAULT_SETTINGS, ...santaMatchSettings() }
       : opts.party?.snowman
       ? { ...DEFAULT_SETTINGS, ...snowmanMatchSettings(snowmanClockSeconds(snowClockAsked())) }
-      : opts.party
-      ? { ...DEFAULT_SETTINGS, ...bossPartySettings(opts.party.difficulty), ...(opts.party.boss ? { bossId: opts.party.boss } : {}) }
+      : party
+      ? { ...DEFAULT_SETTINGS, ...bossPartySettings(party.difficulty), ...(party.boss ? { bossId: party.boss } : {}) }
       : queue
         ? { ...DEFAULT_SETTINGS, ...(queue === "raid" ? RAID_SETTINGS : modeSettings("crowd", { augments: true })) }
         : { ...DEFAULT_SETTINGS, ...overridesFromUrl(opts.mode) };
-    if (opts.party) {
-      m.partyPass = opts.party.pass;
-      m.partySeat = opts.party.seat;
+    if (party) {
+      m.partyPass = party.pass;
+      m.partySeat = party.seat;
       m.auto = true;
-      m.hiddenRoom = !!opts.party.hidden;
+      m.hiddenRoom = !!room;
     }
     // (A 50 v 50 party's lobby: its seats held under the party's pass, so everyone in it plays on one team. A reload there: the pass
     // it was joined with, so it's still the party's: M2.)
-    const crowd = opts.party ? null : (opts.crowdPass ?? crowdPassFor(code));
+    const crowd = party ? null : (opts.crowdPass ?? crowdPassFor(code));
     if (crowd) {
       m.partyPass = crowd;
       crowdPass.current = crowd;
     }
     // (The maze's refereed match joined again after a reload: its pass, which says it's the maze's (`fromMaze`), and where leaving goes.)
-    mazeMatch.current = opts.party ? null : keptMazeMatch(code);
+    mazeMatch.current = party ? null : keptMazeMatch(code);
     if (mazeMatch.current) m.partyPass = mazeMatch.current.pass;
     // The queue shows at once (not "Connecting…"); the lobby confirms it.
     if (queue) m.auto = true;
@@ -2733,7 +2816,7 @@ export function App() {
   // solo's code and its opening library (Nov 10, phone load: none of it on home), so entering a match doesn't wait for them.
   /** The match's screens are in (or wouldn't load, which they say themselves). */
   const [screensIn, setScreensIn] = useState(!!game.loaded());
-  const playNear = !!match || !!inLine || raidOpen || !!squads || !!duelQueue || !!duel || !!awayMatch || !!awaySquads;
+  const playNear = !!match || !!inLine || raidOpen || !!squads || !!duelQueue || (!!duel && !focusFor(duel)) || !!awayMatch || !!awaySquads;
   useEffect(() => {
     if (!playNear) return;
     void enginePool().catch(() => {});
@@ -2741,6 +2824,9 @@ export function App() {
     void championFile.load();
     void solo.preload().then((m) => m?.loadOpenings().catch(() => {}));
   }, [playNear]);
+  // (A 1 v 1 in Focus mode opened in the middle needs none of that, only its own small screen; its end asks for what it needs.)
+  const focused = !playNear && !!duel;
+  useEffect(() => void (focused && focusScreen.preload().then(() => setScreensIn(true))), [focused]);
   const lineState = useRef(inLine);
   lineState.current = inLine;
   const inLineNow = (run: number) => run === lineRun.current && !!lineState.current;
@@ -2910,6 +2996,7 @@ export function App() {
     setShowShop(false);
     setShowFriends(false);
     setShowLadder(false);
+    setShowSoundtrack(false);
     setEventView(null);
     // (Auto chess, the Colosseum and a game watched are left too: audit pass 3, item 31, a Weekly Cup game pulled you out of one, and
     // Back to the event or Home then landed back in it, a watched game's socket still open.)
@@ -3319,7 +3406,7 @@ export function App() {
       inGame.current = code;
       return null;
     }
-    if (rejoining) return rejoinCode ?? squadsRejoin ?? duelRejoin?.code ?? null;
+    if (rejoining) return fightRejoin ?? rejoinCode ?? squadsRejoin ?? duelRejoin?.code ?? null;
     // (The first drawing of all, before the game's link is followed.)
     return linksFollowed.current ? null : (linkCode ?? duelLinkCode ?? null);
   }
@@ -3368,7 +3455,7 @@ export function App() {
     // (One component from the search to the result, so the stage stays mounted from the search to the versus moment.)
     return (
       <>
-        <DuelFront
+        <DuelScreen
           queue={duelQueue}
           session={duel}
           frame={(stage) => homeFrame(stage, undefined, false)}
@@ -3469,14 +3556,18 @@ export function App() {
   }
   if (!match && showColosseum) {
     // (Its own Stockfish, started and ended with it: the pool isn't warmed here.)
+    // (An invite's notice shows over it, as over the town: you only watch here, no game of yours is on. Dec 30.)
     return (
-      <ColosseumPage
-        onExit={() => {
-          setShowColosseum(false);
-          setShowTown(true);
-          history.replaceState(null, "", "/town");
-        }}
-      />
+      <>
+        <ColosseumPage
+          onExit={() => {
+            setShowColosseum(false);
+            setShowTown(true);
+            history.replaceState(null, "", "/town");
+          }}
+        />
+        <FriendToast />
+      </>
     );
   }
   /** The side menu item lit while a town layer is open: its page's (none for someone else's profile shown in it). */
@@ -3754,7 +3845,7 @@ export function App() {
         {/* A table's Ranked (Nov 27): the 1 v 1 search over the town, you seated under it; Cancel closes it, still seated. */}
         {townSearch && duelQueue && (
           <div class="dv-town-search" role="dialog" aria-label={t("queue.findingOpponent")}>
-            <DuelFront
+            <DuelScreen
               queue={duelQueue}
               session={null}
               frame={(stage) => <div class="dv-town-box">{stage}</div>}
@@ -3815,6 +3906,10 @@ export function App() {
         <SettingsScreen
           onBack={() => pageBack(() => setShowSettings(false))}
           onHandbook={() => openHandbook("settings")}
+          onSoundtrack={() => {
+            setShowSettings(false);
+            setShowSoundtrack(true);
+          }}
         />
       </FrontFrame>
     );
@@ -3860,6 +3955,13 @@ export function App() {
         ) : (
           <EventLoading onBack={() => pageBack(nav.home)} />
         )}
+      </FrontFrame>
+    );
+  }
+  if (!match && showSoundtrack) {
+    return (
+      <FrontFrame nav={nav}>
+        <SoundtrackScreen onBack={() => pageBack(() => setShowSoundtrack(false))} />
       </FrontFrame>
     );
   }
@@ -3943,6 +4045,7 @@ export function App() {
         chat={chat}
         side={side}
         intent={homeIntent}
+        onIntentUsed={() => setHomeIntent(null)}
         raid={raidOpen}
         full={raidFull}
         onChessTown={nav.chessTown}
@@ -4107,7 +4210,7 @@ export function App() {
     // (Solo again as it was: through the queue screen, or Boss alone straight in.)
     // (A random boss fight while the search goes on: another, if it's still going.)
     // (A dungeon fight has no "again" (Eric, Dec 19): its one way out is "Back to the dungeon", where the next fight is.)
-    again: dungeonReturn.current ? undefined : () => (match && waitingBattles.has(match) ? (duelQueue?.state.kind === "searching" ? bossWhileWaiting() : leave()) : isSolo(match) ? void startSolo(match.settings.raid ? "raid" : match.settings.mode, soloAgain(match.settings, match.players.length > 0)) : fiftyAgain()),
+    again: dungeonReturn.current || match?.hiddenRoom ? undefined : () => (match && waitingBattles.has(match) ? (duelQueue?.state.kind === "searching" ? bossWhileWaiting() : leave()) : isSolo(match) ? void startSolo(match.settings.raid ? "raid" : match.settings.mode, soloAgain(match.settings, match.players.length > 0)) : fiftyAgain()),
     asking: againFrom === match,
     homeTo: dungeonReturn.current ? "dungeon" : townReturn.current ? "town" : undefined,
   });
@@ -4172,7 +4275,12 @@ export function App() {
     return match instanceof NetMatch && match.auto && (k === "loading" || k === "lobby");
   }
 
-  function renderPhase(match: AnyMatch, actions: { leave: () => void; again?: () => void; asking?: boolean; homeTo?: "dungeon" | "town"; /** Its screens are still loading (a tower party's floor), or your champion is. */ splash?: boolean }) {
+  /** The match's screens, their boards your color's in it (board/played.ts). */
+  function renderPhase(match: AnyMatch, actions: Parameters<typeof phaseScreen>[1]) {
+    return <PlayedIn value={playedMatch(match)}>{phaseScreen(match, actions)}</PlayedIn>;
+  }
+
+  function phaseScreen(match: AnyMatch, actions: { leave: () => void; again?: () => void; asking?: boolean; homeTo?: "dungeon" | "town"; /** Its screens are still loading (a tower party's floor), or your champion is. */ splash?: boolean }) {
     const p = match.phase;
     if (actions.splash || resumingSplash(match))
       return (
