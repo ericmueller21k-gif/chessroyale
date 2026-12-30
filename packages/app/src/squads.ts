@@ -1266,6 +1266,8 @@ export class PartyClient {
 
   private onMessage(msg: PartyServerMessage) {
     if (typeof msg.now === "number") this.skew = msg.now - deviceNow();
+    // (Left, with the server's word still on its way: this device would remember the party again, and the next Party would go back into it.)
+    if (this.done && (msg.t === "welcome" || msg.t === "party")) return;
     switch (msg.t) {
       case "welcome":
         this.memberId = msg.memberId;

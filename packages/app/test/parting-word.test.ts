@@ -269,3 +269,53 @@ describe("a party's socket", () => {
     p.close();
   });
 });
+
+describe("a 50 v 50 party on this device (Dec 30)", () => {
+  const welcome = { t: "welcome", memberId: "m1", token: "tok" };
+  const party = { t: "party", party: { code: "ABCDE", state: "open", leaderId: "m1", members: [{ id: "m1", name: "Ann", connected: true }, { id: "m2", name: "Bo", connected: true }] } };
+  const keptNow = () => [...kept.keys()].filter((k) => k.startsWith("brc.crowdparty."));
+  const word = (ws: Sock, msg: object) => ws.onmessage({ data: JSON.stringify({ ...msg, now: Date.now() }) });
+  const join = async () => {
+    const { PartyClient } = await import("../src/squads.ts");
+    const p = new PartyClient("ABCDE", () => undefined, "crowd");
+    p.connect();
+    const ws = made.at(-1)!;
+    open(ws, welcome);
+    word(ws, party);
+    return { p, ws, PartyClient };
+  };
+
+  it("its people are remembered while you're in it", async () => {
+    const { PartyClient } = await join();
+    expect(new PartyClient("ABCDE", () => undefined, "crowd").last).toMatchObject({ me: "m1", party: { members: [{ name: "Ann" }, { name: "Bo" }] } });
+  });
+
+  it("left: it's forgotten, and the server's word still on its way doesn't bring it back", async () => {
+    const { p, ws, PartyClient } = await join();
+    p.leave();
+    expect(keptNow()).toEqual([]);
+    word(ws, welcome);
+    word(ws, party);
+    expect(keptNow()).toEqual([]);
+    expect(new PartyClient("ABCDE", () => undefined, "crowd").last).toBeNull();
+  });
+
+  it("closed, or turned away: it's forgotten", async () => {
+    const a = await join();
+    word(a.ws, { t: "closed" });
+    expect(keptNow()).toEqual([]);
+    const { p } = await join();
+    p.close();
+    // (Back later: the party's gone, so the server turns this device away.)
+    const { PartyClient } = a;
+    const again = new PartyClient("ABCDE", () => undefined, "crowd");
+    expect(again.last).not.toBeNull();
+    again.connect();
+    const ws = made.at(-1)!;
+    ws.readyState = 1;
+    ws.onopen();
+    word(ws, { t: "error", message: "That party has closed." });
+    expect(keptNow()).toEqual([]);
+    expect(again.done).toBe(true);
+  });
+});
