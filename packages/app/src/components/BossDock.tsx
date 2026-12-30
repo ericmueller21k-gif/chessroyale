@@ -7,6 +7,7 @@ import { BOSS_PARTY, BOSS_POWERS, championDown, isTowerItem, type ItemLook } fro
 import { PARTY_COLORS } from "../board/logic.ts";
 import { bossRules, hangOnClock, hangOnTimeline, stormOn } from "@chessroyale/chess";
 import { account } from "../account.ts";
+import { adminTools } from "../admin-tools.ts";
 import { aloneFrame, bossAlone, bossTeam, reconnecting, type GameView, type StrikeState } from "../game.ts";
 import { pawnLook } from "../looks.ts";
 import { kingSay, kingVoice, setKingFallen, type KingCue } from "../godKing.ts";
@@ -662,13 +663,13 @@ export function UltimateTest({ match, icon = false }: { match: GameView; icon?: 
   // (The Hidden Boss's phase 2 has no ultimate since Nov 16: the trigger cuts one of your hearts, the slash on demand; greyed off your
   // move.)
   const simul = match.simul;
-  if (BOSS_POWERS.ultimateTestButton && account().profile?.admin && simul) {
+  if (BOSS_POWERS.ultimateTestButton && adminTools() && simul) {
     if (!simul.playing || simul.decided) return null;
     const mine = simul.boards.find((b) => b.you);
     const can = !!mine && !mine.result && mine.toMove === "crowd" && mine.turnAt !== null && simul.paused == null;
     return <TestButton cls="ult-test" icon={icon} glyph="bolt" label="Lose a heart (testing)" disabled={!can} onClick={() => match.triggerUltimate()} />;
   }
-  if (!BOSS_POWERS.ultimateTestButton || !account().profile?.admin || !boss || !p || boss.result || match.bossNote != null || (bossRules(boss)?.ultimateOnce && p.ults) || (p.ults ?? 0) >= Math.min(bossRules(boss)?.ultimateMax ?? Infinity, p.ultMax ?? Infinity)) return null;
+  if (!BOSS_POWERS.ultimateTestButton || !adminTools() || !boss || !p || boss.result || match.bossNote != null || (bossRules(boss)?.ultimateOnce && p.ults) || (p.ults ?? 0) >= Math.min(bossRules(boss)?.ultimateMax ?? Infinity, p.ultMax ?? Infinity)) return null;
   // (Hollow's Lights out: the full meter has it on its way until the test has begun.)
   const lights = p.ultimate === "lightsout";
   const underWay = p.ultAt !== null && (!lights || (p.lightsAt != null && p.lightsAt >= p.ultAt));
@@ -772,7 +773,7 @@ export const winFormLabel = (form: boolean, armed: boolean): string => {
  */
 export function BrainDebug({ match, hidden = false }: { match: GameView; hidden?: boolean }) {
   const line = brainLine(match);
-  if (!line || !account().profile?.admin) return null;
+  if (!line || !adminTools()) return null;
   return (
     <div class="brain-debug" hidden={hidden} aria-label="Boss brain (testing)" title={line}>
       <Glyph id="brain" /> {line}
@@ -971,7 +972,7 @@ function CommandMenu({ strike, struck, kingOff = false, items: yours = [], onPic
             {/* (Eric's layout, Dec 9: the icon and the name side by side, centered as one, the note centered under them.) */}
             <span class="gk-command-label">
               {/* (Each item's own icon, the shop's (Dec 7).) */}
-              {it.icon && isTowerItem(it.icon) && <TowerItemIcon id={it.icon} glow={false} class="gk-item-icon" />}
+              {it.icon && isTowerItem(it.icon) && <TowerItemIcon id={it.icon} class="gk-item-icon" />}
               <span class="gk-command-name">{it.label}</span>
             </span>
             <span class="gk-command-note">{it.note}</span>

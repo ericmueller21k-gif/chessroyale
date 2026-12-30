@@ -130,8 +130,8 @@ export type DuelClientMessage =
   | { t: "move"; uci: string; ply: number; away?: number }
   /** Resign; before both first moves, abort. */
   | { t: "resign" }
-  /** Offer a draw, or accept the other side's offer. */
-  | { t: "draw" }
+  /** Offer a draw, or accept the other side's offer. `accept`: only an accept (Dec 30): with no offer of theirs standing, nothing happens. */
+  | { t: "draw"; accept?: true }
   | { t: "drawNo" }
   /** The test ladder's Win and Lose (its tester only, once both first moves are made): the bot resigns, or the tester does, with no leave mark. */
   | { t: "testWin" }

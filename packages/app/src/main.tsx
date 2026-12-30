@@ -18,6 +18,7 @@ import { WelcomeChestLayer } from "./welcome-chest/Layer.tsx";
 import { ClosedCard } from "./components/ClosedCard.tsx";
 import { SignUpPrompt } from "./components/SignUpPrompt.tsx";
 import { SaidNote } from "./components/SaidNote.tsx";
+import { Popups } from "./components/Popups.tsx";
 import { SiteGateNotice } from "./components/SiteGateNotice.tsx";
 import { SearchBar } from "./components/SearchBar.tsx";
 import { GameInProgress } from "./components/GameInProgress.tsx";
@@ -39,7 +40,7 @@ import { bannerPlusAsked } from "./test-switches.ts";
 import { askChampion, championFile } from "./champion-load.ts";
 import { setAccountChampion } from "./champion-on.ts";
 import { account, accountBoardColors, accountUnknown, championWorn, guardGuestRequests, loadAccount, onAccountChange } from "./account.ts";
-import { isAdmin } from "./boss-brain.ts";
+import { adminTools } from "./admin-tools.ts";
 import { loadRide } from "./components/rides/load.ts";
 import "./styles.css";
 // (A computer's board as big as the window's height: after styles.css, whose computer sizes it takes over.)
@@ -134,19 +135,22 @@ function Root() {
     <ErrorBoundary>
       <App />
       <ReportSheet />
-      <MaintenanceBanner />
       <SiteGateNotice />
       <SearchBar />
-      {/* (A solo boss battle kept on this device: Resume or Forfeit, over any screen; step 2, Nov 22.) */}
-      <GameInProgress />
-      {/* (A guest's sign-up prompt, over any screen: Dec 2, signup-prompt.ts.) */}
-      <SignUpPrompt />
-      <ClosedCard />
+      {/* (What can pop up by itself: it all waits while a 1 v 1 in Focus mode is played, Dec 30.) */}
+      <Popups>
+        <MaintenanceBanner />
+        {/* (A solo boss battle kept on this device: Resume or Forfeit, over any screen; step 2, Nov 22.) */}
+        <GameInProgress />
+        {/* (A guest's sign-up prompt, over any screen: Dec 2, signup-prompt.ts.) */}
+        <SignUpPrompt />
+        <ClosedCard />
+        {/* (Why your last tap changed nothing, over any screen: said.ts, Dec 24.) */}
+        <SaidNote />
+      </Popups>
       {/* (A tutorial, over any screen: tutorial/, Dec 23.) */}
       <WelcomeChestLayer />
       <TutorialLayer />
-      {/* (Why your last tap changed nothing, over any screen: said.ts, Dec 24.) */}
-      <SaidNote />
     </ErrorBoundary>
   );
 }
@@ -155,7 +159,7 @@ if (location.pathname === "/chandy") {
   const app = document.getElementById("app")!;
   app.textContent = "Admins only.";
   const open = () => {
-    if (!isAdmin()) return;
+    if (!adminTools()) return;
     off();
     void import("./dev/chandy-preview.tsx");
   };

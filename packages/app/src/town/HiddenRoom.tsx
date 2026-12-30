@@ -4,6 +4,7 @@ import { OnTop } from "../back-steps.ts";
 import { Fit } from "../components/Fit.tsx";
 import { t } from "../i18n/index.ts";
 import { countText, type HiddenRoomClient } from "./hidden-net.ts";
+import { seeingAsPlayer } from "../admin-tools.ts";
 
 /**
  * The Hidden Boss's room challenge on screen (Eric, Nov 12 and 13; hidden-net.ts, server/src/hidden-room.ts): his card's own buttons in
@@ -41,7 +42,7 @@ export function HiddenCard({ client }: { client: HiddenRoomClient }) {
         <Fit k="town.cancel" />
       </button>
       {/* (Eric's test kit, Nov 13: admins only, as the server says, and the server checks again. Greyed once the bots are in.) */}
-      {info?.admin && (
+      {info?.admin && !seeingAsPlayer() && (
         <button type="button" class="town-btn hb-bots" disabled={info.bots || client.busy || info.people + HIDDEN_ROOM.bots > info.max} onClick={client.fill}>
           <Fit k="town.fillBots" vars={{ n: HIDDEN_ROOM.bots }} />
         </button>
@@ -56,7 +57,8 @@ export function HiddenCard({ client }: { client: HiddenRoomClient }) {
  */
 export function HiddenCount({ client }: { client: HiddenRoomClient }) {
   useClient(client);
-  const n = client.info?.count ?? 0;
+  // (Your four are set: the server has taken you out of the room, and its count with it. Dec 30: "3 of 4", then "0 of 4" all through the summoning.)
+  const n = client.info?.outcome?.kind === "fight" ? HIDDEN_ROOM.players : (client.info?.count ?? 0);
   return (
     <div class={`hb-count${client.refused ? " off" : ""}`} role="status" aria-label={t("town.challengersName", { count: countText(n) })}>
       <span class="hb-count-label">{t("town.challengers")}</span> {countText(n)}

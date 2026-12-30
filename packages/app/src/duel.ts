@@ -1,5 +1,5 @@
 import { sayWords } from "./say-words.ts";
-import { controlLabel, BOSS_BRAIN, BOT_STAND_IN, DUEL_LINK, ENGINE_MAX_ELO, ENGINE_MIN_ELO, QUICK_CHAT, RANKED_1V1, RESIDENTS, TEST_LADDER, WATCH_REFUSED, botLook, chatCheck, chatPicks, chatSay, chatSays, chatSent, cleanCountry, noChatSent, rankView, votedControl, type ChatSay, type ChatSent, type DuelControl, type DuelZone, type ChampionWorn, type InviteEnd, type ItemLook, type RankView, type WornEtching } from "@chessroyale/core";
+import { controlLabel, BOSS_BRAIN, BOT_STAND_IN, DUEL_LINK, ENGINE_MAX_ELO, ENGINE_MIN_ELO, QUICK_CHAT, RANKED_1V1, RESIDENTS, TEST_LADDER, WATCH_REFUSED, botLook, chatCheck, chatPicks, chatSay, chatSays, chatSent, cleanCountry, noChatSent, ownedChatPacks, rankView, votedControl, type ChatSay, type ChatSent, type DuelControl, type DuelZone, type ChampionWorn, type InviteEnd, type ItemLook, type RankView, type WornEtching } from "@chessroyale/core";
 import { applyMove, legalMoves, toSan, type ClientMessage, type HumanUciEngine } from "@chessroyale/chess";
 import {
   DUEL_PING,
@@ -21,6 +21,7 @@ import {
   pick as castPick,
   resign as resignGame,
   tick,
+  type Acted,
   type Color,
   type DuelClientMessage,
   type DuelConduct,
@@ -236,11 +237,11 @@ function yourSide(): DuelSide {
 
 /**
  * A ranked game through its server object (`/api/1v1/game/CODE/ws`): the game's view as the server sends it, its
- * times turned into this device's; your move drawn at once over it, as waiting, until the server's answer (which plays it, or puts the
+ * times turned into this device's as they're read; your move drawn at once over it, as waiting, until the server's answer (which plays it, or puts the
  * board back). A dropped socket reconnects, said on screen ("Reconnecting…"), your clock running meanwhile; a game that has gone is said so.
  */
 export class NetDuel implements DuelSession {
-  /** The game as the server last said it. Your own move never changes it before the server's answer (`pendingMove`). */
+  /** The game as the server last said it, its times the server's (`localView` turns them into this device's). Your own move never changes it before the server's answer (`pendingMove`). */
   private view: DuelView | null = null;
   private you: Color = "w";
   private outcome: DuelOutcome | null = null;
@@ -278,10 +279,19 @@ export class NetDuel implements DuelSession {
       return true;
     },
     changed: () => this.emit(),
-    visibility: () => this.notePageSwitch(),
+    visibility: () => {
+      this.notePageSwitch();
+      // (Shown again: the game asked for afresh. What was heard meanwhile may have waited out a phone's sleep, and says the time wrongly.)
+      if (document.visibilityState === "visible" && this.view && !this.view.end) this.send({ t: "sync" });
+    },
     quickTries: DUEL_LINK.quickTries,
   });
   private readonly clock = new ServerClock();
+  /**
+   * The clock difference the game is shown by. The game's own messages bring the one known then; any other can only take time off a turn
+   * already on screen, never give it back: one heard late (it waited out a sleep, or the kept sample is old) reads as an earlier server.
+   */
+  private offset = 0;
   private get url(): string {
     return `${wsBase()}/api/1v1/game/${this.code}/ws${this.watch ? "?watch=1" : ""}`;
   }
@@ -339,7 +349,7 @@ export class NetDuel implements DuelSession {
   }
 
   private local(t: number): number {
-    return t - this.clock.offset;
+    return t - this.offset;
   }
 
   connect() {
@@ -400,30 +410,45 @@ export class NetDuel implements DuelSession {
     this.link.send(msg);
   }
 
-  /** The server's view, in this device's time. */
-  private localView(g: DuelView): DuelView {
-    const l = (t: number | null) => (t === null ? null : this.local(t));
-    return {
+  /**
+   * The server's view, in this device's time: turned as it's read, by the clock difference known now (`offset`), so a slow first message's wrong times
+   * are put right by the next quicker one (Dec 30). The same object until the game or the difference changes.
+   */
+  private localView(): DuelView | null {
+    const g = this.view;
+    const offset = this.offset;
+    if (this.shown?.of === g && this.shown.offset === offset) return this.shown.view;
+    const l = <T extends number | null>(t: T) => (t === null ? t : this.local(t)) as T;
+    const view = g && {
       ...g,
       versusAt: l(g.versusAt),
       voteAt: l(g.voteAt),
       voteEndsAt: l(g.voteEndsAt),
       startsAt: l(g.startsAt),
-      turnAt: this.local(g.turnAt),
+      turnAt: l(g.turnAt),
       firstMoveBy: l(g.firstMoveBy),
-      end: g.end ? { ...g.end, at: this.local(g.end.at) } : null,
+      end: g.end && { ...g.end, at: l(g.end.at) },
     };
+    this.shown = { of: g, offset, view };
+    return view;
   }
+  private shown: { of: DuelView | null; offset: number; view: DuelView | null } | null = null;
 
   private onMessage(msg: DuelServerMessage) {
-    if (typeof msg.now === "number") this.clock.heard(msg.now, Date.now());
+    if (typeof msg.now === "number") {
+      this.clock.heard(msg.now, Date.now());
+      const game = msg.t === "welcome" || msg.t === "game" || msg.t === "move" || msg.t === "moveNo";
+      this.offset = game ? this.clock.offset : Math.max(this.offset, this.clock.offset);
+    }
     switch (msg.t) {
       case "welcome":
         this.you = msg.you;
-        this.view = this.localView(msg.game);
+        this.view = msg.game;
         this.seated = true;
         this.keepSeat();
         this.link.welcomed();
+        // (The game comes before its chat, which waits for the database: the chat's panel is in its place from the start.)
+        if (!this.watch) this.chat.open(ownedChatPacks(account().profile?.shop?.owned));
         this.chat.onWelcome();
         this.askAgain();
         // Back after a dropped socket with your move unanswered: sent again if the game is still waiting for it (the
@@ -431,7 +456,7 @@ export class NetDuel implements DuelSession {
         if (this.pendingMove && this.due(this.pendingMove)) this.sendMove();
         break;
       case "game":
-        this.view = this.localView(msg.game);
+        this.view = msg.game;
         this.keepSeat();
         break;
       case "picks":
@@ -447,9 +472,9 @@ export class NetDuel implements DuelSession {
           moves: known ? v.moves.slice(0, msg.ply).concat(msg.uci) : [...v.moves, msg.uci],
           sans: known ? v.sans.slice(0, msg.ply).concat(msg.san) : [...v.sans, msg.san],
           clocks: msg.clocks,
-          turnAt: this.local(msg.turnAt),
+          turnAt: msg.turnAt,
           running: msg.running,
-          firstMoveBy: msg.firstMoveBy === null ? null : this.local(msg.firstMoveBy),
+          firstMoveBy: msg.firstMoveBy,
           drawOffer: msg.drawOffer,
           canOffer: msg.canOffer,
         };
@@ -457,7 +482,7 @@ export class NetDuel implements DuelSession {
       }
       case "moveNo":
         crumb(`1v1 move refused: ${msg.reason}`);
-        this.view = this.localView(msg.game);
+        this.view = msg.game;
         this.pendingMove = null;
         break;
       case "draw":
@@ -523,7 +548,9 @@ export class NetDuel implements DuelSession {
   private askAgain() {
     const v = this.view!;
     if (this.myPick && v.phase === "vote" && v.picks[this.you] !== this.myPick) this.send({ t: "pick", zone: this.myPick });
-    if (this.asked && this.stands(this.asked)) this.send({ t: this.asked.t });
+    if (!this.asked || !this.stands(this.asked)) return;
+    if (this.asked.t === "resign") this.send(this.asked);
+    else this.sendDraw(this.asked.t, this.asked.answer);
   }
 
   /** Whether the server's game still waits for your move at this ply. */
@@ -533,7 +560,7 @@ export class NetDuel implements DuelSession {
   }
 
   snapshot(): DuelSnapshot {
-    const v = this.view;
+    const v = this.localView();
     const you = this.you;
     const fallback: DuelSide = { uid: null, name: "…", look: null, rank: rankView(null) };
     // (The versus moment ends at the vote's opening by the clock: the server sends nothing then.)
@@ -638,8 +665,13 @@ export class NetDuel implements DuelSession {
   private askDraw(t: "draw" | "drawNo") {
     const v = this.view;
     if (this.asked?.t !== "resign") this.asked = v && { t, ply: v.moves.length, answer: v.drawOffer === other(this.you) };
-    this.send({ t });
+    this.sendDraw(t, v?.drawOffer === other(this.you));
     this.link.ping();
+  }
+
+  /** `answer`: it answers their offer, so an accept is only ever that: one that comes after the offer lapsed isn't a new offer of yours. */
+  private sendDraw(t: "draw" | "drawNo", answer: boolean) {
+    this.send(t === "draw" && answer ? { t, accept: true } : { t });
   }
 
   testEnd(win: boolean) {
@@ -736,6 +768,9 @@ export class BotDuel implements DuelSession {
   private thinking: number | null = null;
   private maia: HumanUciEngine | null = null;
   private disposed = false;
+  /** When this page last looked at the game, and when it last came back from a sleep (`wake`). */
+  private seenAt = Date.now();
+  private awakeSince = 0;
   /** A town bot's game: Maia's loading step (Boss alone's: this device's Stockfish paused, Maia loaded alone). */
   private gate: MaiaGate | null = null;
   private readonly town: TownBotGame | null;
@@ -842,15 +877,39 @@ export class BotDuel implements DuelSession {
     setTimeout(() => !this.disposed && !this.state.end && this.speak(this.botColor, line, Date.now()), rnd(RANKED_1V1.bot.greetMs[0], RANKED_1V1.bot.greetMs[1]));
   }
 
-  private botPick(zone: DuelZone) {
-    if (this.disposed) return;
-    const r = castPick(this.state, this.botColor, zone, Date.now());
+  /**
+   * The time, for everything that acts on the game. The page may have slept since the last look (a locked phone, another tab): the bot
+   * couldn't think meanwhile, so on its turn that time is taken off its clock (and its first move's window). On your turn your clock ran on.
+   */
+  private wake(): number {
+    const now = Date.now();
+    const from = this.seenAt;
+    this.seenAt = now;
+    if (now - from <= RANKED_1V1.bot.sleptMs || this.state.end) return now;
+    this.awakeSince = now;
+    // (Slept through the start: each step at its own time, so the bot's first move is still to come.)
+    let s = this.state;
+    while (s.phase !== "play" && (nextDeadline(s) ?? Infinity) <= now) s = tick(s, nextDeadline(s)!);
+    if (s.phase === "play" && sideOf(s.moves) === this.botColor) s = { ...s, turnAt: s.turnAt + now - Math.max(s.turnAt, from) };
+    this.set(s);
+    return now;
+  }
+
+  /** One thing done in the game, by either side: the time first, as a sleep moves the turn on, then on the game as that leaves it. */
+  private act(does: (s: DuelState, now: number) => Acted): boolean {
+    const now = this.wake();
+    const r = does(this.state, now);
     if (r.ok) this.set(r.state);
+    return r.ok;
+  }
+
+  private botPick(zone: DuelZone) {
+    if (!this.disposed) this.act((s, now) => castPick(s, this.botColor, zone, now));
   }
 
   private tick() {
     if (this.disposed) return;
-    const now = Date.now();
+    const now = this.wake();
     const before = this.state;
     const next = tick(before, now);
     if (next.phase !== before.phase || next.end !== before.end) this.set(next);
@@ -880,9 +939,16 @@ export class BotDuel implements DuelSession {
     const left = clocksRun(s) ? s.clocks[this.botColor] : RANKED_1V1.firstMoveSeconds * 1000;
     const think = Math.max(200, Math.min(rnd(lo, hi), left * RANKED_1V1.bot.clockShare));
     // An engine that errs or hangs (a paused or broken worker) never leaves the bot sitting: past `stallMs` it plays a legal move at
-    // random, as a resident does while Maia is down.
+    // random, as a resident does while Maia is down. (A sleep of the page isn't the engine's: it gets `stallMs` again from there.)
     let gaveUp: ReturnType<typeof setTimeout> | undefined;
-    const stalled = new Promise<null>((r) => (gaveUp = setTimeout(() => r(null), think + RANKED_1V1.bot.stallMs)));
+    const stalled = new Promise<null>((r) => {
+      const giveUp = () => {
+        const more = this.awakeSince + RANKED_1V1.bot.stallMs - this.wake();
+        if (more > 0) gaveUp = setTimeout(giveUp, more);
+        else r(null);
+      };
+      gaveUp = setTimeout(giveUp, think + RANKED_1V1.bot.stallMs);
+    });
     let move = await Promise.race([this.engineMove(s.fen, think).catch(() => null), stalled]);
     clearTimeout(gaveUp);
     const legal = legalMoves(s.fen);
@@ -890,8 +956,7 @@ export class BotDuel implements DuelSession {
     const wait = think - (Date.now() - started);
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     if (this.disposed || this.state.moves.length !== ply || this.state.end || !move) return;
-    const r = playMove(this.state, this.botColor, move, Date.now());
-    if (r.ok) this.set(r.state);
+    this.act((s, now) => playMove(s, this.botColor, move, now));
   }
 
   /**
@@ -952,32 +1017,26 @@ export class BotDuel implements DuelSession {
   }
 
   pick(zone: DuelZone) {
-    const r = castPick(this.state, this.you, zone, Date.now());
-    if (r.ok) this.set(r.state);
+    this.act((s, now) => castPick(s, this.you, zone, now));
   }
 
   move(uci: string) {
-    const r = playMove(this.state, this.you, uci, Date.now());
-    if (r.ok) this.set(r.state);
-    else this.emit();
+    if (!this.act((s, now) => playMove(s, this.you, uci, now))) this.emit();
   }
 
   resign() {
-    const r = resignGame(this.state, this.you, Date.now());
-    if (r.ok) this.set(r.state);
+    this.act((s, now) => resignGame(s, this.you, now));
   }
 
   /** Your draw offer: the bot looks at the position now and answers it a moment later (`answerOffer`, from the ticker). */
   draw() {
-    const now = Date.now();
-    const r = offerDraw(this.state, this.you, now);
-    if (!r.ok) return;
-    this.set(r.state);
+    if (!this.act((s, now) => offerDraw(s, this.you, now))) return;
+    const s = this.state;
     const [lo, hi] = RANKED_1V1.bot.draw.answerMs;
-    const offer = { ply: r.state.moves.length, at: now + rnd(lo, hi), expected: null as number | null };
+    const offer = { ply: s.moves.length, at: Date.now() + rnd(lo, hi), expected: null as number | null };
     this.offer = offer;
-    const fen = r.state.fen;
-    const botToMove = sideOf(r.state.moves) === this.botColor;
+    const fen = s.fen;
+    const botToMove = sideOf(s.moves) === this.botColor;
     void ownEngine()
       .then((e) => e.topMovesAt(fen, 1, RANKED_1V1.bot.draw.evalNodes))
       .then(([best]) => {
@@ -1002,13 +1061,7 @@ export class BotDuel implements DuelSession {
   }
 
   drawNo() {
-    const r = declineDraw(this.state, this.you, Date.now());
-    if (r.ok) this.set(r.state);
-  }
-
-  /** When the bot game next needs to wake (the screens' clocks run on their own). */
-  next(): number | null {
-    return nextDeadline(this.state);
+    this.act((s, now) => declineDraw(s, this.you, now));
   }
 
   dispose() {
@@ -1203,10 +1256,12 @@ export class DuelQueue {
       const timer = setTimeout(() => this.stopped || ask.abort(), limit);
       try {
         res = await fetch(`/api/${this.game}/play${this.params()}`, { method: "POST", signal: ask.signal });
+        // (A good answer that isn't ours, such as a Wi-Fi sign-in page's, is a lost ask: asked again after the wait below, never at once.)
         body = await res.json().catch((e: unknown) => {
-          if (ask.signal.aborted) throw e;
+          if (ask.signal.aborted || res.ok) throw e;
           return {};
         });
+        if (!body || (res.ok && !(body.code || body.searching || body.busy || body.expired || body.ended))) throw new Error("not an answer");
         limit = DUEL_LINK.askMs;
       } catch {
         this.setLost(true);

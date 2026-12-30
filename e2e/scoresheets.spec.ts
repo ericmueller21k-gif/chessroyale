@@ -237,7 +237,7 @@ test("an etching's name is whole (Dec 24) in the end page's window and on an ite
     }
 });
 
-test("a 1 v 1 (part 3, Dec 17; Dec 30): each etching, forged too, pops once by its player's clock for both players, then only as it passes a round number; Focus mode hides the pops; a tap on their pawn shows every etching, and a tap on the board or a move closes it", { tag: "@phone-only" }, async ({ browser }) => {
+test("a 1 v 1 (part 3, Dec 17; Dec 30): each etching, forged too, pops once by its player's clock for both players, then only as it passes a round number; a tap on their pawn shows every etching, and a tap on the board or a move closes it", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   // Ann (an admin: scoresheets are off for others until launch) wears a crown with its crate's Pieces taken, 98 so far, and a
   // forged Pawns taken, 7. Bo wears none.
@@ -280,12 +280,12 @@ test("a 1 v 1 (part 3, Dec 17; Dec 30): each etching, forged too, pops once by i
   for (const w of first) await expect.poll(() => w.seen(), { message: "Ann's pops, in her strip only", timeout: 10_000 }).toEqual({ hers: true, forged: true, his: false });
   expect(await Promise.all([ann, bo].map(sounds)), "the pops' sound: Ann's two, none on Bo's side").toEqual([2, 0]);
 
-  // Bo turns Focus mode on (Settings → 1 V 1; stored on his device): Ann's next capture takes her Pieces taken
-  // to 100, a round number, which pops (in gold) on her screen only; her Pawns taken had its pop.
+  // Ann's next capture takes her Pieces taken to 100, a round number, which pops (in gold) on both screens; her Pawns taken had its pop. Bo
+  // turning Focus mode on (stored on his device) changes nothing here: it's the next game's (the test after this one).
   await bo.evaluate(() => localStorage.setItem("brc.focusMode", "1"));
   // (The first pop gone from both screens first, then watched for again.)
   for (const p of [ann, bo]) await expect(p.getByTestId("etch-pop")).toHaveCount(0, { timeout: 10_000 });
-  const [onAnn, onBo] = await Promise.all([watchFor(ann, { pop: { selector: `${popIn(ann, "ann", "PIECES TAKEN 100")}.ss-round` }, again: { selector: popIn(ann, "ann", "PAWNS TAKEN 9") } }), watchFor(bo, { pop: { selector: '[data-testid="etch-pop"]' } })]);
+  const [onAnn, onBo] = await Promise.all([ann, bo].map((p) => watchFor(p, { pop: { selector: `${popIn(p, "ann", "PIECES TAKEN 100")}.ss-round` }, again: { selector: popIn(p, "ann", "PAWNS TAKEN 9") } })));
   if (annWhite) {
     await play(black, "d8d5", 4);
     await play(ann, "b1c3", 5);
@@ -295,11 +295,10 @@ test("a 1 v 1 (part 3, Dec 17; Dec 30): each etching, forged too, pops once by i
     await play(white, "d2d3", 5);
     await play(ann, "e4d3", 6);
   }
-  await expect.poll(async () => (await onAnn.seen()).pop).toBe(true);
-  // (Her pop's whole time, so one after it would show: none, and none on Bo's screen.)
-  await expect(ann.getByTestId("etch-pop")).toHaveCount(0, { timeout: 10_000 });
-  expect(await onAnn.seen()).toEqual({ pop: true, again: false });
-  expect(await onBo.seen()).toEqual({ pop: false });
+  for (const w of [onAnn!, onBo!]) await expect.poll(async () => (await w.seen()).pop).toBe(true);
+  // (Its whole time, so one after it would show: none.)
+  for (const p of [ann, bo]) await expect(p.getByTestId("etch-pop")).toHaveCount(0, { timeout: 10_000 });
+  for (const w of [onAnn!, onBo!]) expect(await w.seen()).toEqual({ pop: true, again: false });
 
   // Bo taps Ann's pawn: her crown and both its etchings with their counts now (as Black she took a second pawn).
   await annStrip(bo).getByTestId("etch-pawn").click();
@@ -345,6 +344,46 @@ test("a 1 v 1 (part 3, Dec 17; Dec 30): each etching, forged too, pops once by i
     });
     expect(contrast, `its contrast in ${theme}`).toBeGreaterThan(4.5);
   }
+});
+
+test("a game in Focus mode (Dec 30): no pop, no sound of one and no card on its player's screen, while the other's shows them; its moves still count, and the end page says so", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const ann = await player(browser, "Ann Focus");
+  const bo = await player(browser, "Bo Normal");
+  await asServerAdmin(ann, "ops");
+  const me = await pageAccountId(ann);
+  const [crown] = await giveItems(ann, [{ def: "fire-ice-crown", color: "pearl" }]);
+  await localSql(ann, `INSERT INTO equipped_items (user_id, slot, item_id) VALUES ('${me}', 'head', '${crown}')`);
+  await localSql(ann, `INSERT INTO etchings (id, item_id, etching, slot, tier, count, moves, checks, made_at) VALUES ('e2e-focus-${crown}', '${crown}', 'pieces', 0, 'gold', 40, 0, 0, ${Date.now()})`);
+  await ann.evaluate(() => localStorage.setItem("brc.focusMode", "1"));
+  const pool = `sf${Math.random().toString(36).slice(2, 9)}`;
+  await ann.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  await expect(ann.locator(".dv-search")).toContainText("Finding opponent…");
+  await bo.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  for (const p of [ann, bo]) await expect(p.locator(".dv-status")).toContainText(/first move/, { timeout: 45_000 });
+  await ann.evaluate(() => ((window as unknown as { __soundLog: string[] }).__soundLog = []));
+  const onAnn = await watchFor(ann, { pop: { selector: ".ss-ping" }, pawn: { selector: ".dv-strip-pawn" }, card: { selector: ".ss-tap" } });
+  const onBo = await watchFor(bo, { pop: { selector: '.dv-strip.dv-them [data-testid="etch-pop"][aria-label="PIECES TAKEN 41"]' } });
+  const annWhite = (await ann.locator(".dv-strip.dv-you").getAttribute("data-side")) === "w";
+  const line: [Page, string][] = annWhite ? [[ann, "e2e4"], [bo, "d7d5"], [ann, "e4d5"]] : [[bo, "e2e4"], [ann, "d7d5"], [bo, "a2a3"], [ann, "d5e4"]];
+  for (const [i, [p, uci]] of line.entries()) {
+    await tapMove(p, uci);
+    for (const q of [ann, bo]) await expect.poll(() => q.evaluate(() => (window as unknown as { duel?: { snapshot(): { moves: string[] } } }).duel?.snapshot().moves.length ?? 0)).toBe(i + 1);
+  }
+  await expect.poll(async () => (await onBo.seen()).pop).toBe(true);
+  // (Where her pawn would be tapped: nothing there to open. Bo's screen opens her card.)
+  const strip = (await ann.locator(".dv-strip.dv-you").boundingBox())!;
+  await ann.mouse.click(strip.x + 14, strip.y + strip.height / 2);
+  await bo.locator(".dv-strip.dv-them").getByTestId("etch-pawn").click();
+  await expect(bo.getByTestId("etch-tap")).toContainText("Pieces taken");
+  await expect(bo.getByTestId("etch-pop")).toHaveCount(0, { timeout: 10_000 });
+  expect(await onAnn.seen()).toEqual({ pop: false, pawn: false, card: false });
+  expect(await ann.evaluate(() => (window as unknown as { __soundLog: string[] }).__soundLog.filter((x) => x.startsWith("etchPop")))).toEqual([]);
+
+  await bo.getByRole("button", { name: "Match options" }).click();
+  await bo.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /Resign/ }).click();
+  await bo.getByRole("alertdialog").getByRole("button", { name: "Resign" }).click();
+  await expect(ann.getByTestId("scoresheets-line")).toHaveText("Pieces taken 41+1›", { timeout: 30_000 });
 });
 
 // (Dec 24: the window opened inside the quest box's own layer, so the end page's board, its gear and Download PGN drew over it.)

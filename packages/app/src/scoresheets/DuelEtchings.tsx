@@ -23,7 +23,6 @@ import { num, t } from "../i18n/index.ts";
 import { worded } from "../lazy.tsx";
 import { play } from "../sound.ts";
 import { EtchMark, EtchRow, TIER_COLOR, etchingWord } from "./etchings.tsx";
-import { focusMode } from "./focus.ts";
 import "./scoresheets.css";
 
 type Color = "w" | "b";
@@ -71,7 +70,7 @@ export function useDuelEtchings(players: Record<Color, Worn>, moves: readonly st
     if (moves.length < r.n || (r.n > 0 && moves[r.n - 1] !== r.last)) {
       r = read.current = { n: 0, fen: START, last: null, stats: { w: emptyStats(), b: emptyStats() }, primed: false };
     }
-    const pops = live && r.primed && !focusMode();
+    const pops = live && r.primed;
     const add: Record<Color, ShownPop[]> = { w: [], b: [] };
     for (let i = r.n; i < moves.length; i++) {
       const m = etchMove(r.fen, moves[i]!);

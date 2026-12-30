@@ -359,8 +359,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   knight saddled, the knight your pawn's color, only its blanket the item's color) and **Birdie's Train** (Nov 23, in his crate from the
   start: his little diesel, long and low, its body the item's color, Yellow his train's own; its moving sound his own train run, made in
   code: [2026-11-23-birdie-ride-crate.md](../decisions/2026-11-23-birdie-ride-crate.md)), **Santa's Sleigh** (Dec 17, only from the Claus
-  Crate: above) and the **Honey Wand** (Dec 28, the only Mythic in Bramble's crate: ridden on its handle, which is the item's color; it borrows the
-  Magic Carpet's sound). Their names and lines are the drawings' own. **In no crate yet** (the
+  Crate: above) and the **Honey Wand** (Dec 28, in Bramble's crate: ridden on its handle, which is the item's color; its own low
+  hum since Dec 30) and the **Circus Unicycle** (Dec 30, Bramble's second, only from his crate: `only`). Their names and lines are the drawings' own. **In no crate yet** (the
   crate comes later): only admins have them, as admin copies (red, emerald second color, 100%: "Admins own one of every item", below).
   **Where the drawings came from:** copied as drawn from `claude/boss-art` (`scripts/boss-art/out/<ride>/<ride>.tsx`; their
   `summary.md`, `views-summary.md` and `trail-summary.md` there have the artist's notes; Nov 1; Moon's Ride redrawn as a rounded star Nov 17, from `out/star-ride/`, its id kept; the same day its pawn sunk into a hollowed-out seat, cut 70, and the edge round the seat curved so nothing beside the pawn is cut straight; then the star drawn once, behind the pawn, which a ride's `pose.hide` clips below the seat's lip: nothing of a ride's drawing over the pawn, [2026-11-17-star-seat-one-layer.md](../decisions/2026-11-17-star-seat-one-layer.md)) into
@@ -393,7 +393,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
     crate's strip is Common 38, Uncommon 26, Rare 18, Epic 14, Transcendent 2, Rider 2 (`tile`, taken from Common's 40). The rider tile
     gives one of the five evenly (0.4% each), no second spin, an ordinary color roll (`rollCrate`). Nothing stores how an item was won:
     core's `landedOn(crate, roll)` reads it back (a crate rider not through Fischer Random is the rider tile), so a retried open lands the same.
-  - **The boss's own ride** (Transcendent's only item, 2%, odds unchanged) always comes in Pearl, Rainbow, Gold Leaf, Aurora or Galaxy, evenly
+  - **The boss's own ride** (Transcendent's only item, 2%; `rides` lists them, and Bramble's crate has two since Dec 30: the Honey Wand 1.6%, the
+    Circus Unicycle 0.4%, by `BOSS_CRATE_RIDERS.rideShares`; [2026-12-30-bramble-unicycle.md](../decisions/2026-12-30-bramble-unicycle.md)) always comes in Pearl, Rainbow, Gold Leaf, Aurora or Galaxy, evenly
     (`exclusiveColors`; Eric, Dec 5: all five). Rainbow, Gold Leaf, Aurora and Galaxy are `EXCLUSIVE_COLORS`, kept out of `ITEM_COLORS`, so no other roll gives them; `itemColor`
     knows them (the locker, profiles and looks from other players read them by name; `cleanLook` keeps one only as a boss ride's first
     color, and any other item's color or any second color goes to an ordinary one); their paint is banded (`stops`) in `item-paint.tsx`,

@@ -1,5 +1,5 @@
 import { WEEKLY_CUP, WEEKLY_CUP_TEXT } from "./settings.ts";
-import { BOSS_CRATES, CRATE_RIDES, ITEM_COLORS, ITEM_DEFS, isHunchess, itemDef, rollBlemish, type CrateRoll } from "./crates.ts";
+import { CRATE_RIDES, ITEM_COLORS, ITEM_DEFS, bossOfRide, isHunchess, itemDef, rollBlemish, type CrateRoll } from "./crates.ts";
 import { adminFirst } from "./boss.ts";
 import type { Rng } from "./rng.ts";
 
@@ -557,7 +557,7 @@ export function entryRefusal(f: EntryFacts, s: Cup = WEEKLY_CUP): string | null 
  */
 export function cupChestRides(): string[] {
   return ITEM_DEFS.filter(
-    (d) => d.slot === "ride" && !isHunchess(d.id) && !CRATE_RIDES.includes(d.id) && !d.only && !adminFirst({ id: BOSS_CRATES.find((c) => c.ride === d.id)?.boss ?? "" }),
+    (d) => d.slot === "ride" && !isHunchess(d.id) && !CRATE_RIDES.includes(d.id) && !d.only && !adminFirst({ id: bossOfRide(d.id) ?? "" }),
   ).map((d) => d.id);
 }
 

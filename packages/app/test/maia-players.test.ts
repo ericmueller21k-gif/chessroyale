@@ -1,6 +1,7 @@
 import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BOSS_BRAIN, BOSS_ROSTER, DEFAULT_SETTINGS, RAID_SETTINGS, bossBrainFor, isPlayable, maiaRatingFor, type Settings } from "@chessroyale/core";
-import { isAdmin, maiaAllowed, maiaLikely, soloBrain } from "../src/boss-brain.ts";
+import { maiaAllowed, maiaLikely, soloBrain } from "../src/boss-brain.ts";
+import { adminTools } from "../src/admin-tools.ts";
 import { loadOpenings, SoloMatch } from "../src/solo.ts";
 
 // (The opening library is its own chunk, loaded on first use: solo.ts.)
@@ -43,7 +44,7 @@ describe("Maia for players (BOSS_BRAIN.forPlayers)", () => {
 
   it("on: a player's device may run Maia (and fetch it ahead for a boss under Stockfish's start), with no admin's pick", () => {
     setForPlayers(true);
-    expect(isAdmin()).toBe(false);
+    expect(adminTools()).toBe(false);
     expect(maiaAllowed()).toBe(true);
     expect(soloBrain(true)).toEqual({ picked: "", maia: true });
     expect(soloBrain(false)).toEqual({ picked: "", maia: true });
