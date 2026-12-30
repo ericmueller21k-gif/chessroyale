@@ -20,6 +20,11 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30, 23:23Z:** merged and live: **#1961 the payment window** (main 61c504d6b): off until Eric adds STRIPE_PUBLISHABLE_KEY (pk_test_, to match the test secret key), so Pay still
+  opens Stripe's page; steps in ERIC-SETUP. #1964 (dungeon-save's 4 s race) merged, main eb026a7cf. **#1965** (mine, d6a4b5bc8) = dungeon-tokens:147's lit tile read after a fixed wait.
+  **#1962** (board edges 1) needs another round, four faults with its author: old 5 px bar check; Santa's frame meets the opening's name on a phone (frame capped at 4.5 px);
+  names cut in a Tower floor's split bar at 360; one 8 -> 7 gap. Told parts 2 and 3 about frames and old numbers. Their runs wait for part 1 on main.
+
 - **Dec 30, 23:08Z:** merged and live: #1960 (tutorials start right away, told), #1944 (etchings in game, admins only; main e19b790b7), and #1963 (two test faults).
   **#1964** (mine, 887f5bf28) = the dungeon-save test's 4 s race. **#1962** (board edges 1): match-screen.spec.ts:65 wanted bars of 5 px (4 now, by design); its run is
   left to finish to show every failure, its author changes that check, merges main once and looks for other old numbers. Then one more full run.
