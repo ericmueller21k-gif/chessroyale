@@ -69,7 +69,8 @@ function idleReach(side: "w" | "b", ch: Character): HeadRows | null {
   const known = reaches.get(key);
   if (known !== undefined) return known;
   reaches.set(key, null);
-  const { frames } = ch.anims.idle!;
+  // (Each drawing once: the Turtle's loop shows his many times.)
+  const frames = [...new Set(ch.anims.idle!.frames)];
   prewarmKing(
     side,
     frames,
