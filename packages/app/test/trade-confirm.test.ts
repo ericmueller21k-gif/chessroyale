@@ -12,6 +12,9 @@ afterEach(() => void vi.unstubAllGlobals());
 /** "Check your trade" with who has confirmed: is Confirm greyed? */
 function greyed(me: boolean, them: boolean): boolean {
   stubPage();
+  // (The check takes a step in the history, as every window: Dec 30.)
+  vi.stubGlobal("history", { state: null, length: 1, pushState: () => undefined });
+  vi.stubGlobal("location", { href: "https://hunchess.test/" });
   const noop = () => undefined;
   const final = { ready: { me: true, them: true }, confirmed: { me, them }, final: true, started: true, endsAt: 0 };
   const trade = { id: "0123456789abcdef01234567", with: { id: "maya", name: "Maya", icon: "" }, status: "open", version: 4, give: [], get: [], ...final } as TradeView;

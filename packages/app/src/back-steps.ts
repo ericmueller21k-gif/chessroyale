@@ -10,8 +10,10 @@ import { holdTutorials } from "./tutorial/open.ts";
 const STEP = "pageLayer";
 /** Pops of our own step to let pass (a close by Back or Escape, or the layer going with its screen, goes back itself). */
 let skip = 0;
-/** What's open with a step of its own, the one on top last: its close, for the back gesture, and whether it's an inner view (`useInnerStep`). */
-const open: { close: () => void; inner: boolean }[] = [];
+/**
+ * What's open with a step of its own, the one on top last: its close, for the back gesture, whether it's an inner view (`useInnerStep`), and
+ * `take` while its step waits for another's to land. */
+const open: { close: () => void; inner: boolean; take?: () => void }[] = [];
 
 /**
  * A screen's top Back (`BackButton`), first thing (Eric, Dec 21: "This back button should always go one screen back"): an inner view
@@ -33,6 +35,8 @@ export function layerTakesPop(): boolean {
     skip--;
     carried?.();
     carried = null;
+    // (Windows opened meanwhile take their steps now.)
+    if (!skip) for (const w of open) w.take?.();
     return true;
   }
   if (held) {
@@ -46,12 +50,6 @@ export function layerTakesPop(): boolean {
   return !!top;
 }
 
-/**
- * Steps whose window has just closed, not gone back from yet: a window that opens in its place in the same draw takes the step over (a
- * menu's Report). The browser would take both: the step pushed goes with the back asked for before it. Dec 30.
- */
-let freed = 0;
-
 const ours = () => !!(history.state as Record<string, unknown> | null)?.[STEP];
 
 /**
@@ -64,11 +62,18 @@ export function useBackStep(onClose: () => void, isInner = false) {
   closeRef.current = onClose;
   // (A layout effect, as every pop-up's: its step is there in the commit that shows it. LESSONS.md, Nov 11.)
   useLayoutEffect(() => {
-    const onPage = !!(history.state as { front?: unknown } | null)?.front;
-    if (freed > 0 && ours()) freed--;
-    else history.pushState({ ...((history.state as object | null) ?? {}), [STEP]: true }, "", location.href);
-    const mine = { close: () => closeRef.current(), inner: isInner };
-    const steps = history.length;
+    let onPage = false;
+    let steps = 0;
+    const mine: (typeof open)[number] = { close: () => closeRef.current(), inner: isInner };
+    mine.take = () => {
+      mine.take = undefined;
+      onPage = !!(history.state as { front?: unknown } | null)?.front;
+      history.pushState({ ...((history.state as object | null) ?? {}), [STEP]: true }, "", location.href);
+      steps = history.length;
+    };
+    // (Another window's step still on its way back, a menu's as its Report opens: this one's waits for it to land. Pushed before, the browser
+    // took back both, and Back left the page. Dec 30.)
+    if (!skip) mine.take();
     open.push(mine);
     return () => {
       // (Closed by the back gesture: that took it off the list, and its step, already.)
@@ -76,15 +81,11 @@ export function useBackStep(onClose: () => void, isInner = false) {
       if (at < 0) return;
       // (Only its own: the ones over and under it, whichever closes first, keep theirs.)
       open.splice(at, 1);
+      if (mine.take) return;
       // (Closed by its Back, Escape or its screen moving on: its step goes too.)
       if (ours()) {
-        freed++;
-        queueMicrotask(() => {
-          if (!freed) return;
-          freed--;
-          skip++;
-          history.back();
-        });
+        skip++;
+        history.back();
         return;
       }
       // (A game started from it, and wrote its own address over our step: the game moves to the step under it, or one Back would do
