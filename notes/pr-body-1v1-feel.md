@@ -6,7 +6,7 @@ Eric (Dec 30): "I want this mode to feel fucking flawless."
 1. On a phone, a new premove takes the first one's place in the same press. A tap on an empty square still only cancels.
 2. Every move in a live 1 v 1 makes its sound, a premove right behind its reply too. Fast replays stay quiet.
 3. In another tab, the title says "Game found!" and then "Your move", and the found sound plays there. Guests and watchers get neither.
-4. A move with no answer for 3 s reconnects, and the reconnect sends it again. It covers a dead line and a move the server lost (the code report's finding 5). The move's number keeps it from being played twice. The 1 v 1 only: 50 v 50 and Squads keep their timing. Lines of 800 ms, 2 s and 4 s there and back keep their one connection.
+4. A move with no answer for 3 s reconnects, and the reconnect sends it again. It covers a dead line and a move the server lost (the code report's finding 5). The move's number keeps it from being played twice. A server that never acts on a move is asked again after 3, 6, 12, then every 24 s. The 1 v 1 only: 50 v 50 and Squads keep their timing. Lines of 800 ms, 2 s and 4 s there and back keep their one connection.
 5. One low-time sound a game: at 10 s in Bullet, at 20 s in longer games.
 6. One soft sound for the player who is offered a draw.
 7. A drawn game holds its last position 1.2 s with the reason in the status line and a short sound, then its end page.
@@ -22,7 +22,7 @@ Eric (Dec 30): "I want this mode to feel fucking flawless."
 
 **Tests:** typecheck and the app's 5,325 unit tests pass. New browser checks are in `board-tools`, `castling` and `finisher-1v1`; the ones for items 1, 2, 3, 7, 8 and 9 (the finger) fail on the old code. The new link tests fail without the change. Run here, phone and desktop: `castling`, `board-tools`, the checkmate and stalemate finishers, the dropped socket and the reload in `ranked-1v1`: all pass. The rest is CI's, the glow's effect on the other modes' specs included.
 
-**Not done:** the review pass on `link.ts` (a helper can't start one). Nobody has listened to the sounds in a real game on a phone. Eric may still change the gap between the check sound's ticks (125 ms now; 105 and 145 are on the stills branch). `claude/1v1-clocks` (#1904) and `claude/focus-mode` (#1906) land first, then main is merged in here.
+**Not done:** the review pass on `link.ts` is with the clocks' reviewer; its findings come here. Nobody has listened to the sounds in a real game on a phone. Eric may still change the gap between the check sound's ticks (125 ms now; 105 and 145 are on the stills branch). `claude/1v1-clocks` (#1904) and `claude/focus-mode` (#1906) land first, then main is merged in here.
 
 **Lane:** targeted, plus one review pass of the link. Stills and sounds: `stills/1v1-feel`, 706045392.
 
