@@ -27,7 +27,7 @@ export function takenIn(rows: readonly Pick<PlyRow, "color" | "captured">[]): Ta
 }
 
 /** The part of a match's board the pieces taken are read from. */
-interface TakenBoard {
+export interface TakenBoard {
   id: string | number;
   generation?: number;
   history: readonly string[];
@@ -57,6 +57,13 @@ export function takenAt(match: object, board: TakenBoard, ply = board.history.le
   const seen = !camoHidden() ? rows : rows.map((r) => (r.captured === "r" ? { ...r, captured: pieceOn(seenFen(r.fenBefore), r.to)?.type ?? r.captured } : r));
   known.key = key;
   return (known.taken = takenIn(seen));
+}
+
+/** How many moves a match's board had when a position stood on it, by the move played there (none, as when time ran out: by the position's own count). */
+export function plyOf(board: TakenBoard, fen: string): number {
+  const rows = plyRows(newPlyCache(), "", board.history, board.bases);
+  const [, side, , , , move] = fen.split(" ");
+  return rows.filter((r) => r.fenBefore === fen).at(-1)?.ply ?? Math.min(rows.length, 2 * (Number(move) - 1) + (side === "b" ? 1 : 0));
 }
 
 /**

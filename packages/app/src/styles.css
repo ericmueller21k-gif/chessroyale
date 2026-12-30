@@ -16284,6 +16284,26 @@ a.fd-row-link {
      683 × 768 the window's width less 32 ran 44 px off the right edge and the page scrolled sideways.) */
   width: min(calc(100vw - 32px), 100%);
   margin: 0 auto;
+  --bm-gap: 10px;
+  gap: var(--bm-gap);
+}
+/* Its rows stand at the board's edges (`--edge`), the drawn board's width, whatever the gap between the others: the stepper or "Est. rating" over
+   it (letters 12 px tall, 2 px over their line's foot), the captured pieces' line under it (its tallest, 20.8 px), then the words. */
+.breakdown.inline > :is(.bm-step, .bm-est, .bm-text) {
+  width: var(--board-px, 100%);
+}
+.breakdown.inline > .bm-est {
+  margin: calc(4px - var(--bm-gap)) 0 0;
+  line-height: 1;
+}
+.breakdown.inline > .bm-board-wrap {
+  margin: calc(var(--edge) - var(--bm-gap)) 0 calc(var(--edge) + 20.8px);
+}
+.breakdown.inline > .bm-est + .bm-board-wrap {
+  margin-top: calc(var(--edge) - 2px - var(--bm-gap));
+}
+.breakdown.inline > .bm-text {
+  margin: calc(5px - var(--bm-gap)) 0 0;
 }
 /* The review's stepper (one move at a time, ◀ ▶ as the game's replay buttons): a fixed height, as wide as the board, so the board under it
    never moves. A line too long for its width takes two in the same height, whole to its last word, the points (finding 68, Dec 22). */
@@ -16296,7 +16316,6 @@ a.fd-row-link {
 }
 .breakdown.inline .bm-step {
   height: 36px;
-  width: 100%;
 }
 .bm-step-mid {
   min-width: 0;

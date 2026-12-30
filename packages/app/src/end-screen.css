@@ -1039,7 +1039,6 @@
 
 /* The review's estimate (Eric: "tuck it in as est. rating below YOUR GAME, MOVE BY MOVE and the small move line"). */
 .bm-est {
-  margin: 2px 0 6px;
   text-align: center;
   font-size: 12px;
   font-weight: 700;
@@ -1734,8 +1733,9 @@
  * that doesn't fit, the page scrolls, as a phone's does. The result above it takes less height with the end page's gaps tightened (8 px and
  * 4 px, the same one gap between every container); nothing in it is hidden or smaller.
  * - `.results-review` takes the screen's leftover height (flex) and is a size container, so its board reads that height (cqh).
- * - `--bm-lines`: the review's lines around the board: its title (29), the stepper (36), "Est. rating" (23 with its margins), three lines
- *   of text under the board (48, the longest; the board never moves as you step) and the four gaps; a brilliant-move line adds 25.
+ * - `--bm-lines`: the review's lines around the board: its title (29) and the gap under it, the stepper (36), "Est. rating" (21 with its
+ *   spaces), the captured pieces (33 with theirs) and three lines of text (48, the longest; the board never moves as you step); a
+ *   brilliant-move line adds 25 and a gap.
  */
 @media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
   .screen.results.boss-results:not(.es-no-review) {
@@ -1747,36 +1747,35 @@
   /* (Its least height: the lines around the board and a 320 px board.) */
   .boss-results:not(.es-no-review) > .results-review {
     flex: 1 1 0;
-    min-height: calc(29px + 36px + 23px + 48px + 4 * var(--es-gap) + 320px);
+    min-height: calc(29px + 36px + 21px + 33px + 48px + var(--es-gap) + 320px);
     container-type: size;
   }
   .boss-results > .results-review > .breakdown.inline {
-    --bm-lines: calc(29px + 36px + 23px + 48px + 4 * var(--es-gap));
-    gap: var(--es-gap);
+    --bm-lines: calc(29px + 36px + 21px + 33px + 48px + var(--es-gap));
+    --bm-gap: var(--es-gap);
     width: max(320px, min(100cqw, 100cqh - var(--bm-lines)));
   }
   .boss-results > .results-review > .breakdown.inline:has(> .brilliant-line) {
-    --bm-lines: calc(29px + 36px + 23px + 48px + 25px + 5 * var(--es-gap));
+    --bm-lines: calc(29px + 36px + 21px + 33px + 48px + 25px + 2 * var(--es-gap));
   }
   .boss-results:not(.es-no-review) > .results-review:has(.brilliant-line) {
-    min-height: calc(29px + 36px + 23px + 48px + 25px + 5 * var(--es-gap) + 320px);
+    min-height: calc(29px + 36px + 21px + 33px + 48px + 25px + 2 * var(--es-gap) + 320px);
   }
   .boss-results > .results-review > .breakdown.inline .bm-text {
     min-height: 48px;
   }
-  /* The 1 v 1's review (GameSteps) has only its title and the stepper around the board (no "Est. rating", no text under it), so its board
+  /* The 1 v 1's review (GameSteps) has only its title, the stepper and the captured pieces around the board, so its board
      takes that room too, up to the chat under it (Dec 2, the layout sweep: it reserved the boss review's lines and left a band empty). */
   .dv-end > .results-review > .breakdown.inline {
-    --bm-lines: calc(29px + 36px + 2 * var(--es-gap));
+    --bm-lines: calc(29px + 36px + var(--es-gap) + 2 * var(--edge) + 21px);
   }
   /* (Its board never under the chat (Dec 13: Eric, at 768 × 1024, "the move-by-move board runs off" the screen): the page was held to the
      window's height, and under the result and over the chat's 240 px there was less room than the board's 260 px floor, so the board ran
      under the chat. The board still fills the room down to the chat where there is room (the Dec 2 sweep: no scroll at 1024 × 1366), but
      never under 320 px (its title, "The game, move by move", stays one line); where that doesn't fit (768 × 1024) the review keeps it and
-     the page scrolls down to the chat, as a phone's does. The review's least height: its title and stepper (29 + 36), their two gaps and
-     the 320 px board.) */
+     the page scrolls down to the chat, as a phone's does. The review's least height: those lines and the 320 px board.) */
   .boss-results.dv-end > .results-review {
-    min-height: calc(29px + 36px + 2 * var(--es-gap) + 320px);
+    min-height: calc(29px + 36px + var(--es-gap) + 2 * var(--edge) + 21px + 320px);
   }
 }
 

@@ -4,6 +4,8 @@ import { useEscape } from "../hooks.ts";
 import { START_FEN, applyMove, toSan } from "@chessroyale/chess";
 import { Board } from "./Board.tsx";
 import { Chevrons } from "./HistoryNav.tsx";
+import { TakenLine } from "./Captured.tsx";
+import { plyOf, takenAt, takenIn, useMoveRows, type TakenBoard } from "../captures.ts";
 import type { MoveRecord, SimulBoardView } from "../game.ts";
 import { nth } from "../screens/StageBreak.tsx";
 import { dec, t } from "../i18n/index.ts";
@@ -31,6 +33,7 @@ export function Breakdown({
   inline = false,
   solo = false,
   estRating,
+  board,
 }: {
   moves: readonly MoveRecord[];
   you?: number;
@@ -51,6 +54,8 @@ export function Breakdown({
   solo?: boolean;
   /** Inline: the engine's estimate of your rating this game, in a small centered line under the stepper (Eric, Nov 20). */
   estRating?: number | null;
+  /** Inline: the game's board, whose moves say which pieces had been taken. */
+  board?: TakenBoard;
 }) {
   const played = moves.filter((m) => m.bestMove);
   const costly = [...played].filter((m) => m.roundScore < 0).sort((a, b) => a.roundScore - b.roundScore).slice(0, 3);
@@ -59,7 +64,7 @@ export function Breakdown({
   const [open, setOpen] = useState<MoveRecord | null>(costly[0] ?? null);
   const short = you !== undefined && line !== undefined ? line - you : null;
   useEscape(() => onClose?.(), !inline);
-  if (inline) return <InlineReview moves={moves} dp={dp} solo={solo} estRating={estRating} />;
+  if (inline) return <InlineReview moves={moves} dp={dp} solo={solo} estRating={estRating} board={board} />;
   return (
     <div class="breakdown" role="dialog" aria-label={t("results.moveByMove")}>
       <OnTop game close={() => onClose?.()} />
@@ -177,7 +182,7 @@ export const reviewTurns = (moves: readonly MoveRecord[]) => moves.filter((m) =>
  * The result page's review (a boss battle): one board, stepped with ◀ ▶ (and the ← → keys on a computer). The stepper row, the
  * board and the text under it keep their places from move to move: stepping only changes the board, the arrows and the words.
  */
-function InlineReview({ moves, dp, solo, estRating }: { moves: readonly MoveRecord[]; dp: number; solo: boolean; estRating?: number | null }) {
+function InlineReview({ moves, dp, solo, estRating, board }: { moves: readonly MoveRecord[]; dp: number; solo: boolean; estRating?: number | null; board?: TakenBoard }) {
   const played = reviewTurns(moves);
   const brilliant = played.filter((m) => m.brilliant);
   const last = played.length - 1;
@@ -185,6 +190,7 @@ function InlineReview({ moves, dp, solo, estRating }: { moves: readonly MoveReco
   const step = (d: number) => setAt((p) => Math.min(last, Math.max(0, p + d)));
   useStepKeys(last, setAt);
   const m = played[at];
+  const ply = useMemo(() => (board && m ? plyOf(board, m.fen) : 0), [board, m?.fen]);
   if (!m) return null;
   const same = m.move === m.bestMove;
   const best = m.bestMove ? toSan(m.fen, m.bestMove) : "?";
@@ -237,7 +243,9 @@ function InlineReview({ moves, dp, solo, estRating }: { moves: readonly MoveReco
           small
           animate={false}
           arrows={[...(m.move && !same ? [{ move: m.move, brush: "red" as const }] : []), ...(m.bestMove ? [{ move: m.bestMove, brush: "green" as const }] : [])]}
-        />
+        >
+          {board && <TakenLine taken={takenAt(board, board, ply)} you={side === "white" ? "w" : "b"} />}
+        </Board>
       </div>
       <p class="small bm-text">
         {playedWords(m)}
@@ -309,6 +317,8 @@ export function GameSteps({ moves, orientation }: { moves: readonly string[]; or
   const [at, setAt] = useState(last);
   const step = (d: number) => setAt((p) => Math.min(last, Math.max(0, p + d)));
   useStepKeys(last, setAt);
+  const rows = useMoveRows(moves);
+  const taken = useMemo(() => takenIn(rows.slice(0, at + 1)), [rows, at]);
   if (last < 0) return null;
   const words = moveWords(fens[at]!, moves[at]!);
   return (
@@ -330,7 +340,9 @@ export function GameSteps({ moves, orientation }: { moves: readonly string[]; or
         </button>
       </div>
       <div class="bm-board-wrap">
-        <Board fen={fens[at + 1]!} orientation={orientation} lastMove={moves[at]} small animate={false} />
+        <Board fen={fens[at + 1]!} orientation={orientation} lastMove={moves[at]} small animate={false}>
+          <TakenLine taken={taken} you={orientation === "white" ? "w" : "b"} />
+        </Board>
       </div>
     </div>
   );
@@ -365,7 +377,7 @@ export function boardEndWords(r: SimulBoardView["result"]): string {
  * InlineReview's places (the same stepper, board and text under it). It opens on the end. Phase 2's moves aren't judged: it says
  * who moved and what, no scores (you're White on every board, he's Black).
  */
-export function BoardReview({ board }: { board: Pick<SimulBoardView, "history" | "bases" | "result"> }) {
+export function BoardReview({ board }: { board: Pick<SimulBoardView, "id" | "history" | "bases" | "result"> }) {
   const steps = useMemo(() => boardSteps(board), [board]);
   const last = steps.length - 1;
   const [at, setAt] = useState(last);
@@ -390,7 +402,9 @@ export function BoardReview({ board }: { board: Pick<SimulBoardView, "history" |
         </button>
       </div>
       <div class="bm-board-wrap">
-        <Board fen={s.fen} orientation="white" lastMove={s.move} small animate={false} silent />
+        <Board fen={s.fen} orientation="white" lastMove={s.move} small animate={false} silent>
+          <TakenLine taken={takenAt(board, board, s.ply)} you="w" />
+        </Board>
       </div>
       <p class="small bm-text">
         {said}
