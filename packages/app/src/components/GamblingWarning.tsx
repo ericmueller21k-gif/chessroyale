@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { BackStep } from "../back-steps.ts";
 import { t } from "../i18n/index.ts";
 import { play } from "../sound.ts";
 
@@ -40,6 +41,7 @@ export function GamblingWarning() {
       </button>
       {open && (
         <div class="locker-dialog-back" onClick={close}>
+          <BackStep onClose={close} />
           <div class="ff-window locker-dialog gamble-dialog" role="dialog" aria-modal="true" aria-label={t("crates.gamblingLabel")} onClick={(e) => e.stopPropagation()}>
             <p>{t("crates.gambling")}</p>
             <div class="locker-dialog-actions">

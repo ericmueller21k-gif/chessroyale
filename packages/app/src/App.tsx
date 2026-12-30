@@ -30,7 +30,7 @@ import { QueueLine, QueueScreen } from "./screens/Queue.tsx";
 import { PlayerProfileScreen } from "./screens/PlayerProfile.tsx";
 import { showBanNotice } from "./components/FairPlay.tsx";
 import { closeProfile, openProfile, profileBack, profileTarget, useProfileTarget, type ProfileTarget } from "./profile-nav.ts";
-import { appDrawn, pageBack, stepTaken, syncStep, viewId, viewOfAddress, viewOfStep, viewUnder, type FrontView } from "./front-steps.ts";
+import { appDrawn, onAutoChess, pageBack, screenStep, stepTaken, syncStep, viewId, viewOfAddress, viewOfStep, viewUnder, type FrontView } from "./front-steps.ts";
 import { ShopScreen } from "./screens/Shop.tsx";
 import { PageLayer, layerTakesPop } from "./components/PageLayer.tsx";
 import { closeOnTop } from "./back-steps.ts";
@@ -664,7 +664,12 @@ export function App() {
    * Open the home screen's boss menu or Play with friends: the computer's side menu, or the hidden /bosses (Eric's way
    * straight to the solo boss picker, unlisted, not admin-gated; Oct 16). Used once: a match started clears it.
    */
-  const [homeIntent, setHomeIntent] = useState<{ kind: "boss" | "friends" | "quests"; n: number } | null>(() => (location.pathname === "/bosses" ? { kind: "boss", n: 0 } : null));
+  const [homeIntent, setHomeIntent] = useState<{ kind: "boss" | "friends" | "quests"; n: number } | null>(() => {
+    if (location.pathname !== "/bosses") return null;
+    // (Its address goes as it's read, before the window's own step: closed, a reload is home.)
+    history.replaceState(history.state, "", `/${location.search}`);
+    return { kind: "boss", n: 0 };
+  });
   /** The Boss raid screen (the Solo Boss Mode card on home, the side menu's Solo Boss Mode, ?mode=raid). */
   // (/boss: Boss Battle's own address since Dec 3, so a reload stays on it.)
   const [raidOpen, setRaidOpen] = useState(() => raidInUrl() || location.pathname === "/boss" || !!bossPartyLinkCode || takePlace("raid") === true);
@@ -1527,6 +1532,20 @@ export function App() {
   };
   const showViewRef = useRef(showView);
   showViewRef.current = showView;
+  const frontViewRef = useRef(frontView);
+  frontViewRef.current = frontView;
+  /** Auto chess on screen: what leaving it would lose. Set as it draws. */
+  const autoLive = useRef<AcExit | null>(null);
+  autoLive.current = null;
+  /** Its own Back or Leave took the step: it goes, whatever is on. */
+  const autoLeaving = useRef(false);
+  /** Opens Auto chess from the page on screen (over a game or a search there, its step stays). */
+  const openAutoChess = (url = "/autochess") => {
+    autoLeaving.current = false;
+    if (frontDoor.current) screenStep(url, frontView());
+    else history.replaceState(history.state, "", url);
+    setShowAutoChess(true);
+  };
   // (After the first draw, a page on a step with no page is one a game or a screen left: it takes its own address. front-steps.ts.)
   useEffect(appDrawn, []);
 
@@ -1660,6 +1679,15 @@ export function App() {
       };
       if (layerTakesPop()) return frontDoor.current ? undefined : keepAddress();
       if (townSkip.current) return void (townSkip.current = false);
+      // (Auto chess: Back from its first page is the page it was opened from, as its own Back is. In a game or a search nothing moves: its
+      // step goes back, its address with it, so a reload still comes back to it. Dec 24, Dec 30.)
+      const auto = autoLive.current;
+      if (auto) {
+        if (!autoLeaving.current && (auto.on || auto.busy?.())) return screenStep(auto.at ?? "/autochess", viewOfStep() ?? { page: "home" });
+        autoLeaving.current = false;
+        setShowAutoChess(false);
+        return showViewRef.current(viewOfStep() ?? viewOfAddress(location.pathname));
+      }
       // (Watching a game from the town: back is Back to town.)
       if (watchingRef.current) {
         backFromWatchRef.current();
@@ -1687,8 +1715,17 @@ export function App() {
       if (leftover) history.replaceState(null, "", "/");
       // At the front door (Dec 3): the step's page (front-steps.ts), or the one its address opens. In a match, a queue or a game, nothing
       // moves (as before: no page shows over a game).
-      if (frontDoor.current) showViewRef.current(leftover ? { page: "home" } : (viewOfStep() ?? viewOfAddress(location.pathname)));
-      else keepAddress();
+      if (!frontDoor.current) return keepAddress();
+      const step = leftover ? ({ page: "home" } as const) : viewOfStep();
+      // (Auto chess's own step, with a page over it from the side menu: Auto chess again. Dec 30.)
+      if (!step && onAutoChess()) {
+        showViewRef.current({ page: "home" });
+        return setShowAutoChess(true);
+      }
+      // (A step of the page already on screen: what the town, a battle or a reload with a window open left behind. Back goes past it, or
+      // the tap would do nothing. Dec 30.)
+      if (step && viewId(step) === viewId(frontViewRef.current())) return history.back();
+      showViewRef.current(step ?? viewOfAddress(location.pathname));
     };
     addEventListener("popstate", onPop);
     return () => removeEventListener("popstate", onPop);
@@ -3174,9 +3211,14 @@ export function App() {
   const duelNav = sideNav("duel", () => (duel ? duelExit(duel) : null), leaveDuel);
   const squadsNav = sideNav("squads", () => (squads ? squadsExit(squads, { onHome: leaveSquads, onResign: () => squads.resign(), onAgain: squadsAgain, party: !!squads.party }) : null), leaveSquads);
   // (Auto chess's own leave: its gear's row and question.)
-  const autoBack = () => {
+  const autoOut = () => {
+    autoLeaving.current = false;
     setShowAutoChess(false);
     history.replaceState(null, "", "/");
+  };
+  const autoBack = () => {
+    autoLeaving.current = true;
+    pageBack(autoOut);
   };
   // (A two-board match's: mid-match, a fight's own Resign and its confirm (the gear's and the side menu's), then the page; over, the page at once.)
   // (Before the first move: Leave, with nothing recorded, as in a fight of one board. Asked again at the tap: a move may have come meanwhile.)
@@ -3200,7 +3242,7 @@ export function App() {
   // (What leaving would lose is the page's to say: a bot game, a game against a person, or nothing before one: AutoChess.tsx.)
   const autoExit: AcExit = useRef<MatchExit | null>(null);
   autoExit.redraw = () => rerender(null);
-  const autoNav = sideNav("auto", () => autoExit.current, autoBack);
+  const autoNav = sideNav("auto", () => autoExit.current, () => setShowAutoChess(false));
   // (Once the game is out, the page the side menu asked for: a match gone or at its results, a duel over, a squad out, auto chess left.)
   useEffect(() => {
     const s = sideNext;
@@ -3295,8 +3337,7 @@ export function App() {
             if (party) closeParty();
             if (crowdParty) leaveCrowdParty();
             setAutoAccept({ invite: code, name: from });
-            setShowAutoChess(true);
-            history.replaceState(null, "", `/autochess${location.search}`);
+            openAutoChess(`/autochess${location.search}`);
           });
         // (Held before the invite counts as taken: no tutorial opens in between.)
         joining(tower ? joinTowerFromInvite(code, inTown) : joinNow(kind, code));
@@ -3558,6 +3599,7 @@ export function App() {
       </>
     );
   if (!match && showAutoChess) {
+    autoLive.current = autoExit;
     return (
       <>
         {/* The front door's frame (Nov 8): the same side menu and right column as home, so neither moves on the way in. */}
@@ -4017,6 +4059,7 @@ export function App() {
       <FrontFrame page="shop" nav={nav}>
       <ShopScreen
         initial={showShop === "shop" ? undefined : showShop}
+        onTab={setShowShop}
         onHandbook={nav.handbook}
         onBack={() => pageBack(() => setShowShop(false))}
       />
@@ -4081,10 +4124,7 @@ export function App() {
           else pageBack(go);
         }}
         onRanked1v1={startRanked1v1}
-        onAutoChess={() => {
-          setShowAutoChess(true);
-          history.replaceState(null, "", "/autochess");
-        }}
+        onAutoChess={() => openAutoChess()}
         loading={loading}
         error={error}
         joinCode={mustSignInToPlayOnline() ? undefined : inviteCode}

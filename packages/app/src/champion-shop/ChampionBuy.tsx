@@ -8,7 +8,6 @@ import { pageLocation } from "../fit/page.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { PAYMENTS, type ChampionCopy } from "@chessroyale/core";
 import { championsOwned, priceNow } from "../account.ts";
-import { BackStep } from "../back-steps.ts";
 import { Fit } from "../components/Fit.tsx";
 import { t } from "../i18n/index.ts";
 import { wordsOf } from "../i18n/shop-parts.tsx";
@@ -68,7 +67,6 @@ export function ChampionBuyPop({ onClose, onGot }: { onClose: () => void; onGot:
   const close = () => (sending.current === "buy" ? (closeAfter.current = true) : onClose());
   return (
     <ShopPop label={t("champions.random")} onClose={close} class="shop-pop-buy">
-      <BackStep onClose={close} />
       <h2 class="ff-title shop-pop-title">{t("champions.random")}</h2>
       <span class="shop-pop-art">
         <svg viewBox="7 6 31 37" width="100%" height="100%" aria-hidden="true">

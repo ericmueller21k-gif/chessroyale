@@ -469,7 +469,7 @@ ranks paused meanwhile, ends it unranked; a match that didn't count with
 other people in it reads "Gold II – 45 (no change)"), the profile card's
 mode entries and rows' RP, home's line and each mode's leave warning and lock (`/api/me`'s `crowdRank`, `squadsRank`, `modeLeaves`; one
 read of each mode's row for its rank and its leaves), the ladder's mode tabs and the Handbook's lines. The match menu's Resign confirm in a
-lobby that counts (the lobby's message says `ranked` only then: a ranked lobby, `crowdRankedLobby` in `lobby.ts` or `squadsRankedLobby` in
+lobby that counts (the lobby's message says `ranked` only then, while a 50 v 50 fills too since Dec 30, for its queue and end page: a ranked lobby, `crowdRankedLobby` in `lobby.ts` or `squadsRankedLobby` in
 `squads-lobby.ts`, with someone to compare with, core `crowdCounts` / `squadsCounts` over the entrants its results use; never bots, your
 party or guests alone) adds what
 leaving costs when your leaves count (`modeLeaveCost`: "Leaving puts you in the lowest place still open and costs 10 RP more."; in

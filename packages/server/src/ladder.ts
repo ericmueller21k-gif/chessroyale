@@ -1,7 +1,7 @@
 import { LADDER, RANKED_1V1, ladderPlaces, modeRankSettings, rankView, type LadderAnswer, type LadderMode, type LadderRow, type LadderYou, type RankMode, SERVER_LINES } from "@chessroyale/core";
 import { d1Sql, ensureSchema, userOfRequest, type Sql, type User } from "./accounts.ts";
 import { SESSION_COOKIE, isSignedIn, readCookie, signInRequired, type AccountEnv } from "./api.ts";
-import { isAdmin, type AdminEnv } from "./admin.ts";
+import { isAdmin, playsAsAdmin, type AdminEnv } from "./admin.ts";
 import { NO_ADMINS, looksOf, type AdminCheck } from "./locker.ts";
 import { LEFT_OUT, placeOf, shownAbove } from "./ranked-schema.ts";
 import { modePlaceOf, modeShownAbove } from "./mode-ranks-schema.ts";
@@ -215,7 +215,7 @@ export async function handleLadder(request: Request, env: AccountEnv & AdminEnv 
     tops.set(mode, { at: now, top: fresh });
     return fresh;
   };
-  const [shared, standing] = await Promise.all([top(), userOfRequest(sql, request, readCookie(request, SESSION_COOKIE), now).then((u) => ladderYou(sql, u, !signInRequired(env), admins, mode))]);
+  const [shared, standing] = await Promise.all([top(), userOfRequest(sql, request, readCookie(request, SESSION_COOKIE), now).then((u) => ladderYou(sql, u, !signInRequired(env), (me) => playsAsAdmin(env, me, request), mode))]);
   const answer: LadderAnswer = { season: LADDER.season, mode, ...ladderFor(shared, standing, mode), you: standing.you };
   return json(answer);
 }

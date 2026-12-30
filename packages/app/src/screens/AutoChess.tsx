@@ -519,7 +519,7 @@ type AcWith = { friend: string; name: string } | AcAccept;
 const invitedAt = new Map<string, number>();
 
 /** What leaving the page now would lose (null: nothing), for the app's side menu. */
-export type AcExit = { current: MatchExit | null; /** In a game against a person that isn't over, or may be: nothing may start another game over it, and joining one asks first. */ playing?: boolean; /** In a game that isn't over, a bot's too: joining a friend's asks first. */ on?: boolean; /** The app's: draws its question again, as the game ends under it. */ redraw?: () => void };
+export type AcExit = { current: MatchExit | null; /** In a game against a person that isn't over, or may be: nothing may start another game over it, and joining one asks first. */ playing?: boolean; /** In a game that isn't over, a bot's too: joining a friend's asks first. */ on?: boolean; /** The app's: draws its question again, as the game ends under it. */ redraw?: () => void; /** Its address now, put back when Back moves nothing. */ at?: string; /** Searching, or finding a game: Back moves nothing. */ busy?: () => boolean };
 
 /**
  * The choice, the search and a game against a person, by its code (`/autochess?game=CODE`, so a reload comes back to it). The start's
@@ -546,7 +546,8 @@ function AutoChessPeople({ code, accept, onBack, exit, leavingSearch }: { code: 
     q.delete("game");
     q.delete("start");
     if (key) q.set(key, value);
-    history.replaceState(null, "", `/autochess${q.size ? `?${q}` : ""}`);
+    exit.at = `/autochess${q.size ? `?${q}` : ""}`;
+    history.replaceState(history.state, "", exit.at);
   };
   /** Until the server says where that game is, it may be running: leaving it asks first. */
   const mayBeOn = () => !!online.current && begun.current && !online.current.view;
@@ -608,12 +609,6 @@ function AutoChessPeople({ code, accept, onBack, exit, leavingSearch }: { code: 
     void q.start();
     redraw((n) => n + 1);
   };
-  // (Back moves only the address while this page is up: its own goes back, so a reload still comes back to the game. App.tsx's onPop.)
-  useEffect(() => {
-    const put = () => location.pathname !== "/autochess" && (online.current ? address("game", online.current.code) : address("start"));
-    addEventListener("popstate", put);
-    return () => removeEventListener("popstate", put);
-  }, []);
   useEffect(() => {
     if (accept) find(accept);
     else if (code) join(code, false);
@@ -645,6 +640,7 @@ function AutoChessPeople({ code, accept, onBack, exit, leavingSearch }: { code: 
   const unsure = mayBeOn();
   const leave: MatchExit = { ...leaveOnline(), go: () => (online.current?.leave(), onBack()) };
   useLayoutEffect(() => {
+    exit.busy = () => !!queue.current || (!!online.current && !online.current.view?.you);
     if (!playing) exit.playing = unsure;
     if (!playing && !bot) exit.on = unsure;
     if (!playing && !bot) exit.current = unsure ? leave : null;
