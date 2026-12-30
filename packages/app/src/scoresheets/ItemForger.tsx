@@ -4,6 +4,7 @@ import { account, forgerNoticeSeen } from "../account.ts";
 import { ForgeCrateArt } from "../components/Items.tsx";
 import { play } from "../sound.ts";
 import { num, t } from "../i18n/index.ts";
+import { Fit } from "../components/Fit.tsx";
 import { worded } from "../lazy.tsx";
 import { SwordArt } from "./sword-art.tsx";
 import "./item-forger.css";
@@ -51,7 +52,7 @@ function ForgerDone({ onOpen, onGo, shut = account().profile?.locker?.scoresheet
             <span class="fg-first-pic" aria-hidden="true">
               <SwordArt look="dull" />
             </span>
-            <span>{t("scoresheets.aForge")}</span>
+            <span><Fit k="scoresheets.aForge" /></span>
           </li>
           <li>
             <span class="fg-first-pic" aria-hidden="true">

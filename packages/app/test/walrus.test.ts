@@ -32,7 +32,7 @@ describe("the blacksmith walrus's hammer (Dec 30)", () => {
     expect(level(walrusSound("tap", RATE)).db).toBeLessThan(level(walrusSound("strike", RATE)).db - 6);
   });
 
-  it("he strikes your item three times, the last a cue of its own, and is done within 3 seconds", () => {
+  it("he strikes your item three times, the last a cue of its own, and is done in about 3 seconds", () => {
     const etch = SIDEKICK_WALRUS.anims.etch!;
     expect(etch.frames.flatMap((f) => f.cue ?? [])).toEqual(["clang", "clang", "last"]);
     expect(cueAt(etch, "last")!).toBeGreaterThan(cueAt(etch, "clang")! + 1000);

@@ -153,7 +153,7 @@
   "scoresheets.questDone": "Missão completa!",
   "scoresheets.questGot": "Forjador: você jogou {n} {n|partida|partidas}.",
   "scoresheets.xp": "{n} XP",
-  "scoresheets.aForge": "Uma gravura",
+  "scoresheets.aForge": "Gravura",
   "scoresheets.aForgeCrate": "Forge Crate",
   "scoresheets.takeIt": "Leve o item ao ferreiro na loja da vila.",
   "scoresheets.goThere": "Ir até lá",
@@ -177,6 +177,6 @@
   "scoresheets.wear": "Vestir",
   "scoresheets.wearing": "Em uso",
   "scoresheets.etchIt": "Gravar",
-  "scoresheets.firstStep": "Abra a caixa para ter um item que dá para gravar.",
+  "scoresheets.firstStep": "Abra a caixa e pegue um item.",
   "scoresheets.openIt": "Abrir a caixa"
 }

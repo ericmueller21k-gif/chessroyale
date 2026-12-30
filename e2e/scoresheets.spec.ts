@@ -290,11 +290,12 @@ test("an etching's name is whole (Dec 24) in the end page's window and on an ite
       const rows = await page.locator(".ss-row:not(.ss-row-grand)").evaluateAll((all) =>
         all.map((row) => {
           const name = row.querySelector<HTMLElement>(".ss-row-name")!;
+          // (Off beside a name on two rows, Dec 30.)
           const own = row.querySelector(".ss-own")?.getBoundingClientRect();
           const words = document.createRange();
           words.selectNodeContents(name);
           const [w, box] = [words.getBoundingClientRect(), name.getBoundingClientRect()];
-          return { name: name.textContent, past: Math.max(w.right - box.right, w.bottom - box.bottom - 2), px: parseFloat(getComputedStyle(name).fontSize), under: own ? own.top - box.bottom : 0, tall: (row as HTMLElement).offsetHeight };
+          return { name: name.textContent, past: Math.max(w.right - box.right, w.bottom - box.bottom - 2), px: parseFloat(getComputedStyle(name).fontSize), under: own?.height ? own.top - box.bottom : 0, tall: (row as HTMLElement).offsetHeight };
         }),
       );
       expect(rows.length, at).toBeGreaterThan(2);

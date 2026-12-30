@@ -153,8 +153,8 @@
   "scoresheets.questDone": "Quête terminée !",
   "scoresheets.questGot": "Forgeron : vous avez joué {n} {n|partie|parties}.",
   "scoresheets.xp": "{n} XP",
-  "scoresheets.aForge": "Une gravure",
-  "scoresheets.aForgeCrate": "Une Forge Crate",
+  "scoresheets.aForge": "Gravure",
+  "scoresheets.aForgeCrate": "Forge Crate",
   "scoresheets.takeIt": "Apportez l'objet au forgeron, dans la boutique de la ville.",
   "scoresheets.goThere": "Y aller",
   "scoresheets.popCaptures": "{etching} : PRISES",
@@ -177,6 +177,6 @@
   "scoresheets.wear": "Porter",
   "scoresheets.wearing": "Porté",
   "scoresheets.etchIt": "Graver",
-  "scoresheets.firstStep": "Ouvrez la caisse pour avoir un objet à graver.",
+  "scoresheets.firstStep": "Prenez un objet dans la caisse.",
   "scoresheets.openIt": "Ouvrir la caisse"
 }

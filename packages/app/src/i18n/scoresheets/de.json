@@ -153,8 +153,8 @@
   "scoresheets.questDone": "Ziel geschafft!",
   "scoresheets.questGot": "Item-Schmied: Du hast {n} {n|Partie|Partien} gespielt.",
   "scoresheets.xp": "{n} XP",
-  "scoresheets.aForge": "Eine Gravur",
-  "scoresheets.aForgeCrate": "Eine Forge Crate",
+  "scoresheets.aForge": "Gravur",
+  "scoresheets.aForgeCrate": "Forge Crate",
   "scoresheets.takeIt": "Bring das Item zum Schmied im Dorfladen.",
   "scoresheets.goThere": "Hingehen",
   "scoresheets.popCaptures": "{etching} SCHLÄGT",
@@ -177,6 +177,6 @@
   "scoresheets.wear": "Tragen",
   "scoresheets.wearing": "Angelegt",
   "scoresheets.etchIt": "Gravieren",
-  "scoresheets.firstStep": "Öffne die Kiste für ein Item zum Gravieren.",
+  "scoresheets.firstStep": "Hol dir ein Item aus der Kiste.",
   "scoresheets.openIt": "Kiste öffnen"
 }

@@ -153,8 +153,8 @@
   "scoresheets.questDone": "¡Misión completa!",
   "scoresheets.questGot": "Forjador: jugaste {n} {n|partida|partidas}.",
   "scoresheets.xp": "{n} XP",
-  "scoresheets.aForge": "Un grabado",
-  "scoresheets.aForgeCrate": "Una Forge Crate",
+  "scoresheets.aForge": "Grabado",
+  "scoresheets.aForgeCrate": "Forge Crate",
   "scoresheets.takeIt": "Lleva el objeto al herrero, en la tienda de la villa.",
   "scoresheets.goThere": "Ir allí",
   "scoresheets.popCaptures": "{etching}: CAPTURAS",
@@ -177,6 +177,6 @@
   "scoresheets.wear": "Equipar",
   "scoresheets.wearing": "Equipado",
   "scoresheets.etchIt": "Grabar",
-  "scoresheets.firstStep": "Abre la caja para tener un objeto que grabar.",
+  "scoresheets.firstStep": "Saca un objeto de la caja.",
   "scoresheets.openIt": "Abrir la caja"
 }

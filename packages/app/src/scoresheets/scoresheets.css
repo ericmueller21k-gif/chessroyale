@@ -46,6 +46,10 @@
   justify-content: center;
   width: 43px;
 }
+/* (A name on two rows fills the row's height: no "In game" under it.) */
+.ss-row-name.fit-two + .ss-own {
+  display: none;
+}
 .ss-mark.ss-many img + img {
   margin-left: -0.75em;
 }
