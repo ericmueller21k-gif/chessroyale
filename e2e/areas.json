@@ -221,6 +221,11 @@
     "e2e/long-play-probe.d.ts"
   ],
   "areas": {
+    "fit": {
+      "about": "A computer window that isn't a real size, fitted to one in a frame (Dec 30): only this spec's windows are, in the e2e's build.",
+      "paths": ["packages/app/src/fit/**"],
+      "specs": ["e2e/fit.spec.ts"]
+    },
     "The 1 v 1 tutorial (Dec 23)": {
       "paths": ["packages/app/src/tutorial/duel/**", "e2e/tutorial-walk.ts"],
       "specs": ["e2e/tutorial-duel.spec.ts"]
@@ -424,6 +429,10 @@
         "packages/app/src/power-words.ts"
       ],
       "specs": ["e2e/alfil.spec.ts", "e2e/boss-select.spec.ts", "e2e/home-ranked.spec.ts", "e2e/boss-party.spec.ts", "e2e/hopper.spec.ts"]
+    },
+    "party-pawns": {
+      "paths": ["e2e/party-pawns.ts"],
+      "specs": ["e2e/boss-party.spec.ts", "e2e/tower-party.spec.ts"]
     },
     "Boss Battle's party (docs/decisions/2026-10-30-boss-party.md; solo's bot party since Dec 17: docs/decisions/2026-12-17-solo-bot-party.md)": {
       "paths": [
@@ -945,7 +954,7 @@
       "specs": ["e2e/town-ranked.spec.ts", "e2e/town-afk.spec.ts", "e2e/ranked-1v1.spec.ts"]
     },
     "the town shop (Dec 12: the board keeper's room behind the shop's door, his list of boards, buying and putting one on)": {
-      "paths": ["packages/app/src/town/shops/pawnshop-*.ts", "packages/app/src/town/BoardKeeper.tsx", "packages/app/src/town/BoardPreview.tsx", "packages/app/src/town/board-cards.tsx", "packages/app/src/town/board-keeper.css", "packages/app/src/characters/sidekicks/pawnkeeper.ts", "packages/app/src/town/sidekicks/pawnkeeper.png"],
+      "paths": ["packages/app/src/town/shops/pawnshop-*.ts", "packages/app/src/town/BoardKeeper.tsx", "packages/app/src/components/BoardPlaces.tsx", "packages/app/src/town/BoardPreview.tsx", "packages/app/src/town/board-cards.tsx", "packages/app/src/town/board-keeper.css", "packages/app/src/characters/sidekicks/pawnkeeper.ts", "packages/app/src/town/sidekicks/pawnkeeper.png"],
       "specs": ["e2e/board-colors.spec.ts", "e2e/town-street.spec.ts"]
     },
     "Rolling Dough, Don Dough's bakery (Nov 11: the front room, the back room and the door between them, the guards, the chatter, the talk beat)": {
@@ -1022,6 +1031,10 @@
     "boss music (Nov 11): each boss's theme from the battle's start to its result, the Music switch; the town's own theme (Nov 15)": {
       "paths": ["packages/app/src/music.ts", "packages/app/public/music/**"],
       "specs": ["e2e/grex.spec.ts", "e2e/match-menu.spec.ts", "e2e/town-street.spec.ts", "e2e/town-street-render.spec.ts", "e2e/town-street-load.spec.ts", "e2e/zebra-home.spec.ts"]
+    },
+    "the soundtrack (Dec 30): its page, the server's list, songs and zip": {
+      "paths": ["packages/app/src/screens/Soundtrack.tsx", "packages/app/public/tracks/**", "packages/server/src/soundtrack.ts", "packages/server/src/soundtrack-songs.json", "scripts/soundtrack.ts"],
+      "specs": ["e2e/soundtrack.spec.ts", "e2e/languages.spec.ts"]
     },
     "ride sounds (Nov 14): your ride's moving loop in the town and its rooms": {
       "paths": ["packages/app/src/ride-sound.ts", "packages/app/public/sounds/rides/**"],
@@ -1253,7 +1266,7 @@
         "packages/server/src/duel-room.ts",
         "packages/server/src/test-ladder.ts"
       ],
-      "specs": ["e2e/focus-mode.spec.ts", "e2e/finisher-1v1.spec.ts", "e2e/board-tools.spec.ts", "e2e/desktop-board.spec.ts", "e2e/home-ranked.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/ranked-1v1-browse.spec.ts", "e2e/ranked-tiers.spec.ts", "e2e/town.spec.ts", "e2e/town-looks.spec.ts", "e2e/vote-hint.spec.ts", "e2e/search-home.spec.ts", "e2e/town-ranked.spec.ts", "e2e/tutorial-duel.spec.ts"]
+      "specs": ["e2e/focus-mode.spec.ts", "e2e/finisher-1v1.spec.ts", "e2e/board-tools.spec.ts", "e2e/desktop-board.spec.ts", "e2e/home-ranked.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/ranked-1v1-browse.spec.ts", "e2e/ranked-tiers.spec.ts", "e2e/town.spec.ts", "e2e/town-looks.spec.ts", "e2e/vote-hint.spec.ts", "e2e/search-home.spec.ts", "e2e/town-ranked.spec.ts", "e2e/tutorial-duel.spec.ts", "e2e/board-colors.spec.ts"]
     },
     "errors, reports, kill switches and capacity": {
       "paths": [

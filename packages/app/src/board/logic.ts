@@ -363,6 +363,10 @@ export interface DrawnArrow {
   y1: number;
   x2: number;
   y2: number;
+  /** The line's width in 64ths of a square (the head grows with it): its brush's, less where teammates pick the same move (drawArrows). */
+  width: number;
+  /** Its brush's; 1 for one inside another, or the colors would mix. */
+  opacity: number;
   /** A label at the junction of shaft and head. */
   label?: { text: string; x: number; y: number; size: number; textY: number };
   /** A circle on one square (an arrow from a square to itself). */
@@ -372,7 +376,12 @@ export interface DrawnArrow {
 /** An arrow's direction as one of 16 slots (arrows into one square from directions this close shorten). */
 const slot = (dx: number, dy: number) => (Math.round(((Math.atan2(dy, dx) + Math.PI) * 8) / Math.PI) + 16) % 16;
 
-/** The arrows drawn for a list of moves, in squares from the board's center (the old board's arrows, measured). */
+const isParty = (b: Brush) => b.startsWith("party");
+
+/**
+ * The arrows drawn for a list of moves, in squares from the board's center (the old board's arrows, measured). Teammates who picked the
+ * same move share one arrow, each color inside the last (the first at full width), so every color shows and nothing moves.
+ */
 export function drawArrows(arrows: readonly ArrowShape[], orientation: Orientation, turn: QuarterTurn = 0): DrawnArrow[] {
   const at = (sq: string) => {
     const { col, row } = cellOf(sq, orientation, turn);
@@ -392,7 +401,9 @@ export function drawArrows(arrows: readonly ArrowShape[], orientation: Orientati
     const slots = into.get(a.move.slice(2, 4))!;
     const short = slots.size > 1;
     const key = `${i}:${a.move}:${a.brush}:${a.label ?? ""}`;
-    const out: DrawnArrow = { key, brush: a.brush, x1: f.x, y1: f.y, x2: t.x, y2: t.y };
+    const same = isParty(a.brush) ? arrows.filter((b) => isParty(b.brush) && b.move.slice(0, 4) === a.move.slice(0, 4)) : [a];
+    const width = (BRUSHES[a.brush].width * (same.length - same.indexOf(a))) / same.length;
+    const out: DrawnArrow = { key, brush: a.brush, x1: f.x, y1: f.y, x2: t.x, y2: t.y, width, opacity: same[0] === a ? BRUSHES[a.brush].opacity : 1 };
     if (f.x === t.x && f.y === t.y) out.circle = { x: f.x, y: f.y, r: 0.5 - 4 / 64 / 2 };
     else {
       const angle = Math.atan2(t.y - f.y, t.x - f.x);

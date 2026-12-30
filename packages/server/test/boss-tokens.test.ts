@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_CRATES, BOSS_TOKENS, RAID_SETTINGS, TOKEN_WINDOW_MS, battleCounts, bossCrateOf, dropBosses, itemChance, dropsToken, tokenGotLine } from "@chessroyale/core";
+import { BOSS_CRATES, BOSS_TOKENS, RAID_SETTINGS, TOKEN_WINDOW_MS, battleCounts, bossCrateOf, dropBosses, itemChance, dropsToken, tokenGotLine, tokenSpendLine } from "@chessroyale/core";
 import { legalMoves } from "@chessroyale/chess";
 import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { handleAccountApi } from "../src/api.ts";
@@ -129,6 +129,10 @@ describe("the drop rule", () => {
     expect(tokenGotLine("tiger")).toBe("You got a Babur token!");
     expect(tokenGotLine("alfil")).toBe("You got an Alfil token!");
     expect(tokenGotLine("clown")).toBe("You got a Boingo token!");
+    expect(tokenSpendLine("tiger")).toBe("Spend it at Babur's shop in Chess Town.");
+    expect(tokenSpendLine("gardener")).toBe("Spend it at Puddles' shop in Chess Town.");
+    // (Sent to a shop only where one sells that boss's crate.)
+    for (const b of dropBosses()) expect(tokenSpendLine(b.id) !== null, b.id).toBe(!!bossCrateOf(b.id));
   });
 });
 

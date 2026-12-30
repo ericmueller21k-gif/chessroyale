@@ -7,6 +7,7 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { RANKED_1V1, duelControl } from "@chessroyale/core";
 import { other, type Color, type DuelReason } from "@chessroyale/chess/duel";
 import { clockAt, type DuelSnapshot } from "./duel.ts";
+import { pageWindow } from "./fit/page.ts";
 import { play, type SoundName } from "./sound.ts";
 import { t, type Key } from "./i18n/index.ts";
 
@@ -58,14 +59,15 @@ export function tabWords(s: DuelSnapshot, looked: boolean): Key | null {
   return looked || s.phase === "over" ? null : "duel.tabFound";
 }
 
-/** The page's own title, kept while a game's words are in its place. */
+/** The page's own title, kept while a game's words are in its place. (The page's, in a fitted window too: the frame's shows nowhere, fit/page.ts.) */
 let own: string | null = null;
 function setTab(words: string | null) {
   if (words !== null) {
-    own ??= document.title;
-    document.title = words;
+    const tab = pageWindow().document;
+    own ??= tab.title;
+    tab.title = words;
   } else if (own !== null) {
-    document.title = own;
+    pageWindow().document.title = own;
     own = null;
   }
 }

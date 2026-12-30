@@ -496,6 +496,8 @@ Worker variables and secrets (see `DEPLOY.md`): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIE
 - The app's `api()` (`account.ts`) never takes an answer it couldn't read for one: a 2xx that isn't a JSON object fails like a server
   error (502, asked again where a server error is), so a cut-off `/api/me` never becomes a profile without its `user` (Nov 11:
   every screen reading `profile.user` threw). `account-load.test.ts`.
+- What a player closes for good (a notice, a "Don't show this again") is sent with `keepalive`, or a reload right after drops it and it comes
+  back (Dec 30). A new one goes in `account-load.test.ts`'s list, "what you close stays closed".
 - No screen waits on the account for good (Nov 20): a failed load sets `failed`, and whatever shows the account shows why with Try
   again. `api()` keeps `redirect: "manual"` (our API never redirects a script's request). Tests: `account-load.test.ts` (each failure
   kind, the timeout, Try again), `sw-versions.test.ts` (a page's redirect passed on, the saved app only offline), `e2e/profile.spec.ts`,

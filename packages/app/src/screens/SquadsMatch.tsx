@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { SQUADS, SQUADS_LOBBY, bannerPlusMs } from "@chessroyale/core";
 import { applyMove, fenAtPly, inCheck, legalMoves, toSan, type MoveScore } from "@chessroyale/chess";
 import { matchClockLine, minutesName, tokenLines, type Colour, type Side, type SquadsEvent } from "@chessroyale/chess/squads";
+import { PlayedIn, played } from "../board/played.ts";
 import { Board, type Arrow } from "../components/Board.tsx";
 import { TimerBar, useFrameNow } from "../components/Countdown.tsx";
 import { HistoryNav, useHistoryView } from "../components/HistoryNav.tsx";
@@ -481,7 +482,8 @@ export function SquadsMatchScreen({
   const myColour: Colour = mySide === null ? "w" : colourOf(vb, mySide);
   const orientation = myColour === "w" ? "white" : "black";
   return (
-    <>
+    // (Each board by your color on it; one of another squad's match is White's, as any game watched.)
+    <PlayedIn value={played(client.code, myColour)}>
       <MatchView
         key={`${vm.key}/${vb.id}`}
         client={client}
@@ -514,7 +516,7 @@ export function SquadsMatchScreen({
       {vm.format === "relay" && mySide !== null && (
         <CoachMarks code={client.code} at={coachStart()} paused={!client.me?.botPlays && !!dutyOf(vm, me) && !vm.visible[me ?? ""] && !vm.locked.includes(me ?? "")} />
       )}
-    </>
+    </PlayedIn>
   );
 }
 

@@ -190,6 +190,11 @@ describe("Squads v2: same-move tokens (Pairs)", () => {
       expect(judgeTokenUse({ ...use, move: "a2a3" }, top(0.1))).toEqual({ refunded: false, why: "better", rival: "e2e4", pawns: 2.7, atLeast: true });
     });
 
+    it("better by less than a tenth of a pawn: two decimals, at least 0.01, never 0.0 (Dec 30)", () => {
+      const by = (gap: number) => judgeTokenUse({ ...use, move: "d2d4" }, top(gap)).pawns;
+      expect([0.0074, 0.0085, 0.0001, 0.02].map(by)).toEqual([0.04, 0.05, 0.01, 0.1]);
+    });
+
     it("the best line is the one with the highest score, not the first; a mating rival is said to mate too", () => {
       const shuffled = [top(0.4)[2]!, top(0.4)[1]!, top(0.4)[0]!];
       expect(judgeTokenUse(use, shuffled)).toMatchObject({ refunded: true, rival: "d2d4" });

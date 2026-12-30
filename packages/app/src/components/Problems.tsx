@@ -1,3 +1,4 @@
+import { pageLocation } from "../fit/page.ts";
 import { rich } from "../i18n/rich.ts";
 import { t, type Key } from "../i18n/index.ts";
 import { Component, type ComponentChildren } from "preact";
@@ -36,7 +37,7 @@ export class ErrorBoundary extends Component<{ children: ComponentChildren }, { 
       <div class="screen center crash">
         <h1>{t("notices.wrong")}</h1>
         <p class="muted">{t("notices.wrongAbout")}</p>
-        <button type="button" class="btn btn-primary" onClick={() => location.reload()}>
+        <button type="button" class="btn btn-primary" onClick={() => pageLocation().reload()}>
           {t("notices.reload")}
         </button>
       </div>

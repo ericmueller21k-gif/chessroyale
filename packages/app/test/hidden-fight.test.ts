@@ -45,3 +45,30 @@ it("reads anything else there as none", () => {
     expect(keptHiddenFight(), v).toBeNull();
   }
 });
+
+it("signing out in his room leaves it, before the account goes; once out of the room, nothing is said (Dec 30)", async () => {
+  const { signOut } = await import("../src/account.ts");
+  const { HiddenRoomClient } = await import("../src/town/hidden-net.ts");
+  const state = account() as { profile: unknown };
+  const was = state.profile;
+  const said: string[] = [];
+  vi.stubGlobal("document", { hidden: false });
+  vi.stubGlobal("location", { search: "", hostname: "localhost" });
+  vi.stubGlobal("fetch", async (url: string, init?: { body?: string }) => {
+    said.push(url === "/api/town/hidden" ? (JSON.parse(init!.body!) as { action: string }).action : url);
+    return new Response(JSON.stringify({ in: false, people: 0, max: 4, count: 0, yours: false, names: [], others: [], bots: false, user: { id: "guest", signedIn: false } }), { status: 200, headers: { "content-type": "application/json" } });
+  });
+  try {
+    for (const [out, want] of [[false, ["leave", "/api/auth/logout"]], [true, ["/api/auth/logout"]]] as const) {
+      state.profile = { user: { id: "me", signedIn: true } };
+      const c = new HiddenRoomClient(() => null, () => undefined, () => undefined);
+      c.start();
+      if (out) c.leave();
+      said.length = 0;
+      await signOut();
+      expect(said).toEqual(want);
+    }
+  } finally {
+    state.profile = was;
+  }
+});
