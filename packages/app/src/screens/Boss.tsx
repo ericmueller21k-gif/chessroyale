@@ -32,6 +32,7 @@ import { SideFigures } from "./TowerBar.tsx";
 import { usePane } from "../pane.ts";
 import { moverOf, onSide, partOf, partsOf, sideOf } from "../boss-side.ts";
 import { BossDock, Dots, matchClockRun } from "../components/BossDock.tsx";
+import { takenAt } from "../captures.ts";
 import { Extra, Long, Say, Short, struckWords } from "../components/DockWords.tsx";
 import { SnowmanTimeUp, timeUpFen } from "../dungeon/holiday/SnowmanTimeUp.tsx";
 import { santaIntroDecor } from "../dungeon/holiday/SantaHats.tsx";
@@ -162,8 +163,9 @@ export function BossBar({ boss, match, move }: { boss: BossView; match?: GameVie
  * The boss's name in his bar, on one line, whole: a name longer than its column's room (the Abominable Snowman's on a phone, Boingo's beside
  * "Strikes after this move") gets a smaller font, half a pixel at a time, only until it fits, never under 11 px. Measured before the paint, as
  * it shows and whenever its row or the status beside it changes size (Dec 22: it was cut when the status grew). Its line stays as tall, so
- * nothing under it moves; a name that fits is never touched. Still cut at 11 px (Boingo's on a small phone's shared floor, Dec 23), its row
- * is marked `name-long`: a tower card's status then takes two rows (tower.css), and the name is fitted to the room that leaves.
+ * nothing under it moves; a name that fits is never touched. Still cut at 11 px (Boingo's on a small phone's shared floor, Dec 23), or at 12
+ * in the lone bar, its row is marked `name-long`: the status then takes two rows (tower.css, styles.css), and the name is fitted to the room
+ * that leaves.
  */
 export function BarName({ name }: { name: string }) {
   const ref = useRef<HTMLElement>(null);
@@ -176,12 +178,16 @@ export function BarName({ name }: { name: string }) {
     text.selectNodeContents(el);
     const cut = () => text.getBoundingClientRect().width > el.getBoundingClientRect().width + 0.05;
     const fit = () => {
+      const alone = !row.closest(".tw-bcard");
+      const least = alone ? 12 : 11;
       for (const long of [false, true]) {
         row.classList.toggle("name-long", long);
         el.style.fontSize = el.style.lineHeight = "";
         const { fontSize, lineHeight } = getComputedStyle(el);
-        for (let size = parseFloat(fontSize); cut() && size > 11; ) {
-          size = Math.max(11, size - 0.5);
+        // (Alone, beside two rows: small at once, so the status has the most room.)
+        if (long && alone) Object.assign(el.style, { fontSize: `${least}px`, lineHeight });
+        for (let size = parseFloat(fontSize); cut() && size > least; ) {
+          size = Math.max(least, size - 0.5);
           el.style.fontSize = `${size}px`;
           el.style.lineHeight = lineHeight;
         }
@@ -546,10 +552,13 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   // (Lights out, before its first round, as the night falls: the dock as on every other screen, your clock held, what
   // it means for you; its rounds take the whole box, with the crowd's meter: LightsDock.)
   const lightsStart = !!lights && lightsStatus(lights, match.settings.lateGraceMs, now).key === "start";
+  // (The pieces taken in the position shown: the entrance's replay as far as it is, his newest move once it's on the board.)
+  const taken = takenAt(match, boss.board, intro ? plies : history.length - ((funMove?.move && !funPlayed) || hush ? 1 : 0));
   const dock = useMemo(
     () => (
       <BossDock
         match={match}
+        taken={taken}
         side={boss.crowdSide}
         cues={kingCues}
         wide={!!lights && !lightsStart}
@@ -663,7 +672,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
         }
       />
     ),
-    [match, still, kingCues, lights, lights ? now : 0, rushLines?.line, rushLines?.sub, !!stack, snacking, funPlayed, momentLine, diceLine, burnLine, left, noMove, hush, layout.strip, gagAt],
+    [match, still, kingCues, lights, lights ? now : 0, rushLines?.line, rushLines?.sub, !!stack, snacking, funPlayed, momentLine, diceLine, burnLine, left, noMove, hush, layout.strip, gagAt, taken],
   );
   return (
     <div class={`screen ${pane ? "tb-one" : "game"} boss-screen${!pane && bossFramed(match) ? " bf-frame" : ""}${victim ? " striking" : ""}`}>

@@ -26,6 +26,62 @@
     --cap: 16px;
   }
 }
+/* ---- On a board's edge (TakenSide): yours from its left edge, theirs from its right ----
+   A piece is as big as its line (`--cap-line`: styles.css, with `--edge`). The line under a 50 v 50's board: its room is in every layout. */
+.cap-line {
+  display: flex;
+  justify-content: space-between;
+  height: var(--cap-line);
+}
+@container (min-width: 591px) {
+  .cap-line {
+    --cap-line: 20.8px;
+  }
+}
+@media (min-width: 600px) and (max-width: 899px) {
+  .screen.game:is(.crowd-50, .cf-vote) {
+    --cap-line: 20.8px;
+  }
+}
+.cap-line > .cap,
+.boss-dock-main > .cap {
+  --cap: calc(var(--cap-line) / 0.8);
+}
+/* A boss fight's, in the dock's row (BossDock.tsx): beside the arrows on a computer and an upright tablet, their tops the row's. Too narrow
+   for that (a phone, a 900 px window): a line of their own over the row, `--cap-room` its height and the gap under it, there with or
+   without pieces, so nothing ever moves. A phone under 360 px wide or on its side has neither. */
+.boss-dock-main > .cap {
+  display: none;
+}
+@media (min-width: 591px) and (max-width: 899px) and (min-height: 600px), (min-width: 1100px) and (min-height: 600px) {
+  .boss-dock-main:has(> .cap) {
+    grid-template-columns: 40px auto minmax(0, 1fr) auto 40px;
+    gap: 10px;
+  }
+  .boss-dock-main > .cap {
+    display: block;
+    align-self: start;
+  }
+}
+@media (min-width: 360px) and (max-width: 590px) and (min-height: 520px), (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) {
+  .screen.game:has(> .boss-dock) {
+    --cap-room: calc(var(--cap-line) + var(--edge));
+  }
+  .boss-dock-main {
+    position: relative;
+  }
+  .boss-dock-main > .cap {
+    display: block;
+    position: absolute;
+    bottom: calc(100% + var(--edge));
+  }
+  .boss-dock-main > .cap-left {
+    left: 0;
+  }
+  .boss-dock-main > .cap-right {
+    right: 0;
+  }
+}
 .cap-kind {
   display: contents;
 }

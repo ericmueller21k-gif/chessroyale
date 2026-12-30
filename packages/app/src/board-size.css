@@ -336,7 +336,7 @@
  * beside it (300 px where there's room, down to its 280 least first, FrontMenu.tsx useMenuLabels), one gap between them (`--cf-gap`, the
  * screen's column gap), the three centered as one block in the window.
  * - The top row is the status line, labeled (MOVE · PICKED · NEXT CUT · YOUR PLACE · YOUR POINTS · CUT LINE: Hud.tsx), right on the board,
- *   centered on it and clear of the board's own clock pill at its top right (which stays where it always was). No line over the board.
+ *   centered on it and clear of the board's own clock at its top right (which stays where it always was). No line over the board.
  * - The column: the power-ups row (the history arrows and the power-ups) on the board's top line with the gear beside it, then the vote
  *   box (its standing skeleton), the status box (always there: "Waiting…" on your own pick), then the chat to the board's foot.
  * - The board: the window's height less 92 px (the 44 px row over it, its clock's bar under it and the room the mock keeps), as wide as
@@ -390,8 +390,8 @@
     display: none;
   }
 
-  /* The top row: each number under a small gray label, bottom-aligned 9 px over the board's top (its clock's bar under them), centered on
-     the board. The board's clock pill keeps the row's right end (`--cf-pill`): the row starts that much in from the left too, so it stays
+  /* The top row: each number under a small gray label, `--edge` over the board's top (its clock's bar between them), centered on
+     the board. The board's clock keeps the row's right end (`--cf-pill`): the row starts that much in from the left too, so it stays
      centered. Each number has its widest one's room, always ("T34/50", "+112.5", "1 v 1 at move 43"), so none moves another. The type goes
      by the board's width, 11 px at the least; where that's still too wide the room on the left goes first, then words (`.cf-long`: "Place",
      "in 11"; a board under 496 px), and over the narrowest boards (under 400 px) the row reaches left over the empty strip above the scoreboard, never under the clock (its widest, 102 px, has the Extra time dots). Dec 24. */
@@ -413,7 +413,8 @@
     min-height: 0;
     height: 40px;
     margin: 0 var(--cf-pill) 0 0;
-    padding: 0 0 9px;
+    /* (The numbers stand `--edge` over the board: 0.166 em of a line under its letters.) */
+    padding: 0 0 calc(var(--edge) - 0.166em);
     border: 0;
     border-radius: 0;
     background: none;
@@ -477,9 +478,11 @@
   .cf-val.hud-score {
     font-size: 1.15em;
     line-height: calc(1em / 1.15);
+    translate: 0 -0.03em;
   }
   .cf-val.hud-cut {
-    padding: 0 0.3em;
+    padding: 0;
+    background: none;
     font-size: 1em;
   }
   /* The gear: the column's first line, at its right end, beside the power-ups row (as tall as the row, 32 px). */
@@ -622,7 +625,7 @@
     align-content: end;
     justify-items: center;
     gap: 3px;
-    padding: 0 0 9px;
+    padding: 0 0 calc(var(--edge) - 0.166 * 20px);
     border: 0;
     background: none;
     text-align: center;

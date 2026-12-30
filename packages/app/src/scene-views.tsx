@@ -745,6 +745,9 @@ const midMoves = (): string[] => {
 };
 const midBoard = (history: string[]): BoardView => ({ id: 0, fen: fenAfter(history), lastMove: history.at(-1) ?? null, openingName: "Ruy Lopez", generation: 0, ply: history.length, recent: [], recentFrom: fenAfter(history), history });
 
+/** (The board has been seen: its moves aren't replayed.) */
+const midSeen = (): Partial<GameView> => ({ seen: new Map([["0:0", 999]]) });
+
 /** A 50 v 50 on White's move: yours (`&team=b`: Black's, so theirs and you watch), 26 moves in, with its clocks and chat. */
 function CrowdPlayScene() {
   const [{ match, board, startsAt }] = useState(() => {
@@ -754,7 +757,7 @@ function CrowdPlayScene() {
     );
     const board = midBoard(midMoves());
     const phase = { kind: yours === "w" ? "play" : "watching", board, startsAt: 0, deadline: 0 } as unknown as GameView["phase"];
-    return { match: sceneMatch({ settings: { ...DEFAULT_SETTINGS, ...CROWD_SETTINGS } as Settings, totalPlayers: 100, serverPaced: true, chat: sceneChat(), phase }, standings), board, startsAt: Date.now() };
+    return { match: sceneMatch({ settings: { ...DEFAULT_SETTINGS, ...CROWD_SETTINGS } as Settings, totalPlayers: 100, serverPaced: true, chat: sceneChat(), phase, ...midSeen() }, standings), board, startsAt: Date.now() };
   });
   const clock = { startsAt, deadline: startsAt + 90_000 };
   return <InMatch match={match}>{match.phase.kind === "play" ? <PlayScreen match={match} board={board} {...clock} allowedMs={90_000} extras={2} coach={false} /> : <WatchScreen match={match} board={board} {...clock} />}</InMatch>;
@@ -775,13 +778,13 @@ function BossPlayScene({ kind }: { kind: "alone" | "raid" | "four" }) {
     const four = kind === "four" ? { towerParty: { floor: 4, bosses: ids, beaten: [["gingerbread"]], lives: 2, mine: "party" as const }, party: { seats: Object.fromEntries(standings.map((s, i) => [s.id, i])), leader: "you" }, myId: "you", chat: sceneChat(), serverPaced: true } : {};
     const his = new URLSearchParams(location.search).has("his");
     const phase = (his ? { kind: "boss", boss } : { kind: "play", board: boss.board, startsAt: 0, deadline: 0 }) as unknown as GameView["phase"];
-    return { match: sceneMatch({ settings, totalPlayers: players, boss, phase, ...four }, standings), his };
+    return { match: sceneMatch({ settings, totalPlayers: players, boss, phase, ...four, ...midSeen() }, standings), his };
   });
   // (Its clock stands at 0:42.)
   const at = Date.now();
   return (
     <InMatch match={match}>
-      {his ? <BossScreen match={match} boss={match.boss!} until={at + DAY_MS} thinking /> : <PlayScreen match={match} board={match.boss!.board} deadline={at + 42_000} allowedMs={60_000} still={{ at, until: at + DAY_MS }} />}
+      {his ? <BossScreen match={match} boss={match.boss!} until={at + DAY_MS} thinking /> : <PlayScreen match={match} board={match.boss!.board} deadline={at + DAY_MS + 42_000} allowedMs={60_000} still={{ at, until: at + DAY_MS }} />}
     </InMatch>
   );
 }

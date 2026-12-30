@@ -12,6 +12,8 @@ import { Board } from "../components/Board.tsx";
 import { seatKey } from "../board/yours.ts";
 import { TimerBar, useFrameNow } from "../components/Countdown.tsx";
 import { BoardClock } from "../components/BoardClock.tsx";
+import { TakenLine } from "../components/Captured.tsx";
+import { takenAt } from "../captures.ts";
 import { EvalBar } from "../components/EvalBar.tsx";
 import { ChatSection, CROWD_MID, LOCKED_PHONE, UnderBoard, useMedia } from "../components/QuickChat.tsx";
 import { HistoryNav, type useHistoryView } from "../components/HistoryNav.tsx";
@@ -182,6 +184,7 @@ export function WatchScreen({
           <Board fen={shown.fen} orientation={team === "w" ? "white" : "black"} lastMove={shown.lastMove} premove={spectating ? undefined : { key: seatKey(match, board.id, team), side: team }}>
             {!counting && deadline > 0 && <TimerBar startsAt={startsAt} deadline={deadline} total={Math.max(1, deadline - startsAt)} />}
             <BoardClock match={match} you={standings.find((s) => s.isYou)} turn={!counting && deadline > 0 ? { startsAt, deadline, yours: false } : null} />
+            {fifty && <TakenLine taken={takenAt(match, board)} you={team} />}
             {/* (The picks come in over the board as it stands, once its replay is done.) */}
             {!shown.replaying && <LiveGhosts match={match} fen={board.fen} orientation={team === "w" ? "white" : "black"} />}
             <OneVOneBanner match={match} />
@@ -363,6 +366,8 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
     if (at === "back" && !kingMoved) return { fen: clearSquare(fen, to), lastMove: board.lastMove };
     return { fen, lastMove: board.lastMove };
   }, [played, stand && lastStandBoard(ts)]);
+  // (The pieces taken in the position shown: the move's own once it's played, till a Last Stand takes it back.)
+  const taken = takenAt(match, board, undefined, onBoard.lastMove !== board.lastMove ? mine.result.playedMove : null);
   // The God King commanding the move from his spot: his bolt hits the piece he moves.
   const command = useMemo(() => {
     if (!mine.king || onBoardKing) return null;
@@ -496,6 +501,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
           match={match}
           side={sideToMove(fen)}
           cues={mine.king ? kingCues : landed ? kingCues : []}
+          taken={taken}
           away={away}
           command={dockCommand}
           leaping={leaping}
@@ -623,7 +629,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
           }
         />
       ) : null,
-    [match, mine, still, landed, played, away, leaping, charges, fallen, risesAt, warning, blow, dockCommand, layout.strip],
+    [match, mine, still, landed, played, away, leaping, charges, fallen, risesAt, warning, blow, dockCommand, layout.strip, taken],
   );
   // (Crowd: the vote bars count up as the ghosts come in, then hold. Nov 1: the box is as tall as the bars and the one
   // result line; the brilliant find is a mark on its bar; the result is one line, the score then your move and the best.)
@@ -756,6 +762,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
             />
           )}
           {boardClock}
+          {isCrowdFifty(match) && <TakenLine taken={taken} you={team ?? sideToMove(fen)} />}
           {godKing && t >= godKing.startAt - start && <KingSummon {...godKing} />}
           {command && t >= command.startAt - start && <KingCommand {...command} />}
           {stand && standMove && played && <LastStand side={sideToMove(fen)} orientation={orientation} fen={fen} move={standMove} startAt={start + playAt} boss={match.boss} quiet={!!match.party && layout.strip} />}

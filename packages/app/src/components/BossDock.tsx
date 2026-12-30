@@ -36,6 +36,8 @@ import { itemRows, type ItemRow } from "./TowerItemChip.tsx";
 import { TowerItemIcon } from "./TowerItemIcon.tsx";
 import { Glyph, type GlyphId } from "./Glyph.tsx";
 import { usePane } from "../pane.ts";
+import type { Taken } from "../captures.ts";
+import { TakenSide } from "./Captured.tsx";
 import { useStartDelay } from "./Timed.tsx";
 
 /** What a boss screen tells its dock (a two-board match's board passes them on: pane.ts). */
@@ -46,6 +48,8 @@ export interface BossDockProps {
   canCall?: boolean;
   strike?: StrikeState;
   status: ComponentChildren;
+  /** What each side has taken, beside the arrows, or in a line of its own over the row (captures.ts takenAt). */
+  taken?: Taken;
   /** The status takes the whole row, no « » (Hollow's Lights out: his prompt and the crowd's meter need the room). */
   wide?: boolean;
   /** The crowd's color, for the God King's armor. */
@@ -133,6 +137,7 @@ export function BossDock(props: BossDockProps) {
     canCall = false,
     strike,
     status,
+    taken,
     wide = false,
     side = "w",
     cues = [],
@@ -228,6 +233,8 @@ export function BossDock(props: BossDockProps) {
     warmSounds(["kingCant", "bannerStart", ...GOD_KING_MADE]);
     warmChampion();
   }, []);
+  // (Two boards' rows have none yet. In Hollow's Lights out the status takes the row: their line's room stays.)
+  const sides = taken && boss && !pane && !wide ? taken : null;
   const row = (
       <div class={`history-nav boss-dock-main${view?.browsing ? " browsing" : ""}${wide ? " wide" : ""}`}>
         {!wide && (
@@ -235,6 +242,7 @@ export function BossDock(props: BossDockProps) {
             <Chevrons back />
           </button>
         )}
+        {sides && <TakenSide taken={sides} by={boss!.crowdSide} end="left" />}
         <div class="boss-dock-status">
           {/* (Chub & Chirp's carrot race: the count and your moves left, at the box's left, for as long as it's on.) */}
           {!wide && raceInBox && <RaceBadge boss={boss} />}
@@ -252,6 +260,7 @@ export function BossDock(props: BossDockProps) {
           {/* (Lights out's prompt takes the whole box, as it takes the arrows' room.) */}
           {!wide && !pane && clock !== null && <DockClock match={match} boss={boss} run={clock} gagAt={gagAt} />}
         </div>
+        {sides && <TakenSide taken={sides} by={boss!.crowdSide === "w" ? "b" : "w"} end="right" />}
         {!wide && (
           <button type="button" class="nav-btn" aria-label={say("boss.nextMove")} disabled={!view?.browsing} onClick={() => view?.go(view.ply + 1)}>
             <Chevrons />
@@ -501,6 +510,9 @@ function lineUpWithBoard(dock: HTMLElement, onBeside?: (beside: boolean) => void
     dock.style.setProperty("--dk-w", `${width}px`);
     // (The board's size for what's beside it on a computer: the move list stops above the God King, styles.css .mv-side.)
     dock.parentElement?.style.setProperty("--board-px", `${width}px`);
+    // (Where the drawn board starts in the column, and what its place leaves empty under it: a phone's boss bar and row go by them.)
+    dock.parentElement?.style.setProperty("--board-x", `${left}px`);
+    dock.parentElement?.style.setProperty("--board-slack", `${Math.max(0, wrap.offsetHeight - board.offsetHeight)}px`);
     // (Room in the screen's column right of the board for the God King: he stands beside the row, not under it.)
     const beside = !!onBeside && dock.clientWidth - left - width >= KING_BESIDE_PX;
     dock.classList.toggle("dk-beside", beside);

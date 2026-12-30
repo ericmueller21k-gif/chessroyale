@@ -1,4 +1,7 @@
-import { ROOM, ROW, layTaken, type TakenKind } from "../captures.ts";
+import { useLayoutEffect, useRef } from "preact/hooks";
+import { ROOM, ROW, layTaken, type RowEnd, type Taken, type TakenKind } from "../captures.ts";
+import { pieceWord } from "../boss-words.ts";
+import { t } from "../i18n/index.ts";
 import type { PieceType } from "../move-list.ts";
 import "./captured.css";
 
@@ -20,15 +23,15 @@ export const Piece = ({ color, type, style }: { color: "w" | "b"; type: PieceTyp
 
 const caps = (n: number) => `calc(var(--cap) * ${n.toFixed(4)})`;
 
-export const Captured = ({ taken, of, label, tut }: { taken: readonly TakenKind[]; /** The color of the pieces taken. */ of: "w" | "b"; label: string; tut?: string }) => (
-  <span class="cap" role="img" aria-label={label} data-tut={tut} style={{ width: caps(ROOM), height: caps(ROW) }}>
-    {layTaken(taken).map(({ piece, n, pieces, count }) => (
+export const Captured = ({ taken, of, label, end = "right", tut }: { taken: readonly TakenKind[]; /** The color of the pieces taken. */ of: "w" | "b"; label: string; /** The end the kind taken first is at. */ end?: RowEnd; tut?: string }) => (
+  <span class={`cap cap-${end}`} role="img" aria-label={label} data-tut={tut} style={{ width: caps(ROOM), height: caps(ROW) }}>
+    {layTaken(taken, end).map(({ piece, n, pieces, count }) => (
       <span key={piece} class="cap-kind" data-kind={piece} data-n={n}>
         {pieces.map((p, i) => (
-          <Piece key={i} color={of} type={piece} style={{ width: caps(p.size), height: caps(p.size), right: caps(p.right), bottom: caps(p.bottom) }} />
+          <Piece key={i} color={of} type={piece} style={{ width: caps(p.size), height: caps(p.size), [end]: caps(p.at), bottom: caps(p.bottom) }} />
         ))}
         {count !== null && (
-          <small class="cap-n" style={{ right: caps(count) }}>
+          <small class="cap-n" style={{ [end]: caps(count) }}>
             ×{n}
           </small>
         )}
@@ -36,3 +39,42 @@ export const Captured = ({ taken, of, label, tut }: { taken: readonly TakenKind[
     ))}
   </span>
 );
+
+/**
+ * One side's pieces taken on the board's edge (Eric, Dec 30: "the same distance from the board"): yours from its left edge, theirs from its
+ * right. In a line under a 50 v 50's board (`TakenLine`), or in a boss fight's dock (BossDock.tsx).
+ */
+export const TakenSide = ({ taken, by, end }: { taken: Taken; /** The side that took them. */ by: "w" | "b"; end: RowEnd }) => {
+  const of = by === "w" ? "b" : "w";
+  const said = taken[by].map((k) => `${t("match.takes", { piece: pieceWord(k.piece) })}${k.n > 1 ? ` ×${k.n}` : ""}`).join(", ");
+  return <Captured taken={taken[by]} of={of} end={end} label={`${t(by === "w" ? "match.white" : "match.black")}: ${said || "0"}`} />;
+};
+
+/**
+ * The line under a board (a Board child): the drawn board's width, `--edge` under it. What stands under it on a phone has that width too, by
+ * --board-px and its neighbors, which this writes on the screen as a boss fight's dock does (BossDock.tsx lineUpWithBoard).
+ */
+export const TakenLine = ({ taken, you }: { taken: Taken; you: "w" | "b" }) => {
+  const line = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = line.current!;
+    const screen = el.closest<HTMLElement>(".screen");
+    if (!screen) return;
+    // (Read as the browser hands it over, laid out already: no layout forced in a new screen's first render.)
+    const watch = new ResizeObserver(() => {
+      const x = el.getBoundingClientRect().left - screen.getBoundingClientRect().left - parseFloat(getComputedStyle(screen).paddingLeft);
+      screen.style.setProperty("--board-px", `${el.offsetWidth}px`);
+      screen.style.setProperty("--board-x", `${x}px`);
+      screen.style.setProperty("--board-slack", `${Math.max(0, el.offsetParent!.clientHeight - el.offsetWidth)}px`);
+    });
+    watch.observe(el);
+    watch.observe(screen);
+    return () => watch.disconnect();
+  }, []);
+  return (
+    <div ref={line} class="cap-line edge-under">
+      <TakenSide taken={taken} by={you} end="left" />
+      <TakenSide taken={taken} by={you === "w" ? "b" : "w"} end="right" />
+    </div>
+  );
+};
