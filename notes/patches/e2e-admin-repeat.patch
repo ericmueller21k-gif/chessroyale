@@ -1,0 +1,33 @@
+From 6f6f8816b1e4748859b9a79f646cd69512bfbb48 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 19:08:50 +0000
+Subject: [PATCH] Repeats of an admin's test on several workers fail at once,
+ with the reason
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+A spec file has one admin address, and giving it to one account takes it off the other: with --repeat-each and two workers, tower-party's
+"a party's floor left after…" waited 3 minutes for an "Add a bot" that only an admin sees. CI never repeats a test this way.
+
+Claude-Session: https://claude.ai/code/session_01JuCWRudcfDQ6tyKdZHXx6m
+---
+ e2e/helpers.ts | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/e2e/helpers.ts b/e2e/helpers.ts
+index 80229232d..17c699225 100644
+--- a/e2e/helpers.ts
++++ b/e2e/helpers.ts
+@@ -933,6 +933,8 @@ export async function asAdmin(page: Page) {
+  * message. Answers the account's id.
+  */
+ export async function asServerAdmin(page: Page, who: "ops" | "chat" = "ops") {
++  // (Repeats of a test on several workers share the address too: one took the other's, whose page then waited for good. Dec 30.)
++  if (test.info().repeatEachIndex > 0 && test.info().config.workers > 1) throw new Error("A spec file has one admin address: run --repeat-each with --workers 1.");
+   const file = test.info().file.split(/[\\/]/).pop()!.replace(/\.spec\.ts$/, "");
+   return withEmail(page, `${who}-admin-${file}-${test.info().project.name}@e2e.test`);
+ }
+-- 
+2.43.0
+
