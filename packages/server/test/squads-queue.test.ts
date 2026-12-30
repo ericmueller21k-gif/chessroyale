@@ -166,6 +166,41 @@ describe("parties", () => {
     expect(P.core.view().leaderId).toBe(ids[2]);
   });
 
+  it("a counted member who leaves and comes back while the party is in line has their seat again, on the same account only and once (Dec 30)", () => {
+    const P = party();
+    const join = (name: string, userId?: string) => {
+      const r = P.core.connect(undefined, { name, v: SQUADS_PROTOCOL, ...(userId ? { userId } : {}) });
+      if (!r.ok) throw new Error(r.message);
+      return r.memberId;
+    };
+    const [a, b, c] = [join("Ann", "u-ann"), join("Bo", "u-bo"), join("Cy", "u-cy")];
+    P.core.message(a, { t: "queue" });
+    const want = P.core.takeQueue()!;
+    P.core.message(b, { t: "leave" });
+    // Di has Bo's place in the party, never Bo's seat in the lobby. Di goes, and Bo comes back.
+    const d = join("Di", "u-di");
+    P.core.message(d, { t: "leave" });
+    const d2 = join("Di", "u-di");
+    const bo = join("Bo", "u-bo");
+    P.core.answered(want.pass, { code: "LOBBY" });
+    for (const id of [a, bo, c]) expect(P.view(id)!.party.placed?.lobby).toBe("LOBBY");
+    expect(P.view(d2)!.party.placed).toBeUndefined();
+    expect(P.core.record.placedFor).toEqual([a, bo, c]);
+  });
+
+  it("a member back in line twice, on two devices: one seat, the first one's (Dec 30)", () => {
+    const P = party();
+    const join = (name: string) => P.core.connect(undefined, { name, v: SQUADS_PROTOCOL, userId: `u-${name}` });
+    const [a, b] = [join("Ann"), join("Bo")];
+    if (!a.ok || !b.ok) throw new Error("join");
+    P.core.message(a.memberId, { t: "queue" });
+    const want = P.core.takeQueue()!;
+    P.core.message(b.memberId, { t: "leave" });
+    const [one, two] = [join("Bo"), join("Bo")];
+    P.core.answered(want.pass, { code: "LOBBY" });
+    expect([one, two].map((m) => P.view(m.ok ? m.memberId : "")!.party.placed?.lobby)).toEqual(["LOBBY", undefined]);
+  });
+
   it("each member's account goes with them, so the friends sheet can say who's in (Dec 30); a guest has none", () => {
     const P = party();
     const a = P.core.connect(undefined, { name: "Ann", v: SQUADS_PROTOCOL, userId: "u-ann" });

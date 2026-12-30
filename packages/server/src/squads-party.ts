@@ -108,8 +108,11 @@ export interface PartyRecord {
   leaderId: string | null;
   counter: number;
   state: NetParty["state"];
-  /** In line: the matchmaker's ticket, the seats asked for and their pass, and when to ask again. */
-  queue?: { ticket: string | null; size: number; pass: string; retryAt: number; members?: string[] };
+  /**
+   * In line: the matchmaker's ticket, the seats asked for and their pass, and when to ask again. A Squads party's: the `members` (ids) they're
+   * for, and `left`, those of them who left meanwhile (account → id): back in line on the same account, the seat is theirs again (Dec 30).
+   */
+  queue?: { ticket: string | null; size: number; pass: string; retryAt: number; members?: string[]; left?: Record<string, string> };
   busy?: NetParty["busy"];
   placed?: NonNullable<NetParty["placed"]>;
   /**
@@ -368,6 +371,12 @@ export class PartyCore {
     };
     this.r.members.push(member);
     this.r.leaderId ??= id;
+    const q = this.r.queue;
+    const seat = opts.userId ? q?.left?.[opts.userId] : undefined;
+    if (q?.members && seat) {
+      q.members = q.members.map((m) => (m === seat ? id : m));
+      delete q.left![opts.userId!];
+    }
     this.io.send(id, { t: "welcome", v: SQUADS_PROTOCOL, memberId: id, token: member.token, code: this.r.code });
     this.broadcast();
     return { ok: true, memberId: id };
@@ -447,6 +456,8 @@ export class PartyCore {
         this.stopSearch();
         return this.broadcast();
       case "leave": {
+        const account = this.r.members.find((m) => m.id === id)?.userId;
+        if (account && this.r.queue?.members?.includes(id)) (this.r.queue.left ??= {})[account] = id;
         this.r.members = this.r.members.filter((m) => m.id !== id);
         if (this.r.leaderId === id) this.r.leaderId = this.r.members[0]?.id ?? null;
         // (A 50 v 50 party's last one here leaving: its search stops.)
