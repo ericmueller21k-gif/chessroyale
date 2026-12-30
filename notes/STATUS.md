@@ -20,6 +20,13 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30, 21:48Z:** merged and live: #1955 (puzzles hidden; main c9e09a7e7) and #1957 (sign-out gives up the seat first; main 7a63c118b, full run going). Told Eric.
+  New heads testing: #1956 0a816a27d (Bramble's queen no longer crosses the board's edge; every spec), #1944 67cb95d4d (etchings, main merged in; every spec).
+  **#1962 = board edges part 1** (claude/board-edges-1 f5682f46f, read, stills looked at, pictures sent to Eric; watcher running). Parts 2 and 3 started from it:
+  session_01JuCWRtjCjBYS82UfCqijX2 (Squads, two boards, Hidden Boss) and session_01JuCWRtJGYbnh51WtvfvMRm (Auto Chess, puzzles, replays, watched),
+  brief `notes/briefs/board-edges-2-3.md`; tell both when #1962 merges (merge main once). Also testing: #1953, #1958, #1959, #1960, #1961.
+  Check-in trig_014GBZQfeCVQk14uTrgX3Rpp (22:34Z).
+
 - **Dec 30, 21:25Z.** #1949 and #1952 LIVE, told. **#1956 Bramble: own failure** (bramble-whole.spec.ts:215 at 1920x1080: a new piece's first frames cross the board's edge; the guard stays, author narrows the drawing). Its crate-banner:381 second try was a real small bug on main -> **#1959** (mine, 2d15a76a3, targeted; merge on green, live check, tell Eric).
   New runs: **#1953** fea795aa4 (German friend button fixed), **#1960 tutorial-start** a4028d88a (targeted), **#1961 payment window** c7aa032d5 (full; then Eric's clicks one at a time). Still running: #1955, #1957, #1958, main d4974d79d. Waiting on: #1944's and #1956's new shas, board-edges-1.
 
