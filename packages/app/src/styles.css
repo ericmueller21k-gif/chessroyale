@@ -707,8 +707,10 @@ p {
      frame and the twinkle's two layers over it share them.) */
   --edge-side: clamp(calc(3px * var(--sq-edge-scale)), calc(2cqw * var(--sq-edge-scale)), 10px);
 }
-/* (A 1 v 1's names and clocks are 7 px from the squares, Dec 30: the frame, the lights' too, fits in that room.) */
-.duel-screen .hb {
+/* (A 1 v 1's names and clocks are 7 px from the squares, Dec 30: the frame, the lights' too, fits in that room. So do a puzzle's and a review's lines.) */
+.duel-screen .hb,
+.dv-pz .hb,
+.breakdown .hb {
   --edge-w: clamp(3px, 2cqw, 4.5px);
   --edge-side: calc(var(--edge-w) * var(--sq-edge-scale));
 }
@@ -16297,6 +16299,8 @@ a.fd-row-link {
   line-height: 1;
 }
 .breakdown.inline > .bm-board-wrap {
+  /* (A bought board's frame, drawn behind the board, stays over the page's own background: it was cut off at the first window's foot.) */
+  isolation: isolate;
   margin: calc(var(--edge) - var(--bm-gap)) 0 calc(var(--edge) + 20.8px);
 }
 .breakdown.inline > .bm-est + .bm-board-wrap {
