@@ -22,7 +22,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 - **Dec 30 ~02:20Z. Eric: parties.** (1) A tester for each mode with more than one person (looks with extra pawns, bugs): brief `party-test-common.md`, sections boss, tower, hidden, squads, crowd, rest. They fix their own mode's bugs; shared party code goes through me.
   (2) A party that stays together from mode to mode, with the friends window as its home ("start a party" on top, who's in it, promote, kick): design and pictures first, brief `party-together.md`. Sessions:
-PARTY_HERE
+  - boss session_01JuCWRrpm3AmvSPvDX1nSq2 `claude/party-boss`; tower session_01JuCWRs5cFXnn6otrperTNX `claude/party-tower`; hidden session_01JuCWRsHeJT7DRQZH5QiDcB `claude/party-hidden`
+  - squads session_01JuCWRvBr99L6cV4K8k8Uje `claude/party-squads`; crowd session_01JuCWRu8hbixgj51qXkJSwY `claude/party-crowd`; rest session_01JuCWRtFFUWaarn4jtJqCwK `claude/party-rest`
+  - party that stays together (design) session_01JuCWRvV8hDwUJhJmj7rHWF, `notes/party-together-design.md`, `stills/party-together`
 
 - **Dec 30 ~02:10Z. Eric's newest:** tower shop design liked ("New shop looks much better") = build it. New: focus mode in 1 v 1; a board for White and one for Black with "?" = random owned; look over 1 v 1 ("flawless"); a few Mythic boards for sale, one a twinkle,
   one Fire and Ice (earned: the Stranger on floor 30), with a preview in the shop; look at the etchings and blacksmith ("half assed", he doesn't know what it needs). Mock-ups first: Bramble's rides, Mythic boards. Helpers (briefs of the same name), all from main:
