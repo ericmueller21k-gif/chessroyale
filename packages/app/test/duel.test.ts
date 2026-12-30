@@ -446,6 +446,39 @@ describe("the 1 v 1 queue and game in the app", () => {
     expect(d.snapshot().phase).toBe("play");
     vi.useRealTimers();
   });
+  it("the game comes before its chat (Dec 30): the chat's panel is there at once, greyed until the chat so far has come; back after a drop it stays open; a watcher has none", async () => {
+    device();
+    vi.stubGlobal("location", { protocol: "https:", host: "hunchess.test", search: "" });
+    vi.stubGlobal("document", { addEventListener() {}, removeEventListener() {}, visibilityState: "visible" });
+    vi.resetModules();
+    const { NetDuel } = await import("../src/duel.ts");
+    const state = (await import("../src/account.ts")).account() as { profile: unknown };
+    state.profile = { user: { id: "me", name: "Ann", signedIn: true }, chatOn: true };
+    const game = { code: "ABCDE", phase: "play", players: { w: { uid: "me", name: "Ann" }, b: { uid: "them", name: "Bo" } }, moves: [], turnAt: 0, end: null };
+    const open = (watch: boolean) => {
+      const d = new NetDuel("ABCDE", watch);
+      const sent: { t: string; text?: string }[] = [];
+      Object.assign((d as unknown as { link: object }).link, { ws: { readyState: 1, send: (m: string) => sent.push(JSON.parse(m)), close() {} } });
+      return { d, sent, hear: (m: object) => (d as unknown as { onMessage(m: object): void }).onMessage(m) };
+    };
+    vi.stubGlobal("WebSocket", { OPEN: 1, CONNECTING: 0 });
+    const { d, sent, hear } = open(false);
+    const said = () => sent.filter((m) => m.t === "chat").length;
+    hear({ t: "welcome", you: "w", game });
+    expect([d.chat.enabled, d.chat.typeLock()]).toEqual([true, "wait"]);
+    expect([d.chat.canSay("good-luck"), d.talk.canSay("good-luck"), d.chat.type("hello"), said()]).toEqual([false, false, false, 0]);
+    hear({ t: "chatLog", lines: [], packs: [] });
+    expect([d.chat.typeLock(), d.chat.canSay("good-luck"), d.chat.type("hello"), said()]).toEqual([null, true, true, 1]);
+    hear({ t: "welcome", you: "w", game });
+    expect(d.chat.typeLock(), "back after a drop: a line said now waits on the server").toBeNull();
+    d.dispose();
+    const w = open(true);
+    w.hear({ t: "welcome", you: "w", game, watch: true });
+    expect(w.d.chat.enabled).toBe(false);
+    w.d.dispose();
+    state.profile = null;
+  });
+
   it("the chat's messages go as they are (Nov 25: a typed line went without its text, an empty line the server refused unseen)", async () => {
     const { NetDuel } = await import("../src/duel.ts");
     const sent: unknown[] = [];

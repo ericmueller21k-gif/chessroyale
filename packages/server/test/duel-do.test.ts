@@ -72,11 +72,17 @@ async function runtime(envExtra: Record<string, unknown> = {}) {
   await ensureSchema(sql);
   const ann = (await createGuest(sql, T0, "Ann")).user;
   const bob = (await createGuest(sql, T0, "Bob")).user;
-  const slow = { hang: false, fail: null as ((e: Error) => void) | null, down: false, xpFails: 0, prepared: 0 };
+  const slow = { hang: false, fail: null as ((e: Error) => void) | null, down: false, xpFails: 0, prepared: 0, gate: null as Promise<void> | null, dead: false };
   const db = new Proxy(d1 as object, {
     get(t, k) {
       // (Every D1 statement the game asks for, counted.)
       if (k === "prepare") slow.prepared++;
+      // (`dead`: nothing D1 is asked works. `gate`: it says nothing until then.)
+      if (slow.dead && (k === "prepare" || k === "batch"))
+        return () => {
+          throw new Error("D1 is dead");
+        };
+      if (k === "batch" && slow.gate) return (stmts: unknown[]) => slow.gate!.then(() => (slow.dead ? Promise.reject(new Error("D1 is dead")) : (d1.batch as (s: unknown[]) => Promise<unknown>)(stmts)));
       // (`down`: every batch fails at once, as in a D1 outage.)
       if (k === "batch" && slow.down) return () => Promise.reject(new Error("D1 is down"));
       // (`xpFails`: the next that many XP grants' batches (their ops keyed "xp:duel:…", "coins:duel:…" and so on) fail; the rest go in.)
@@ -802,5 +808,158 @@ describe("the same two players' win bonus (Dec 23): from their 4th game in 24 ho
     for (let i = 1; i <= PAIR.gamesPerDay; i++) expect(await coins(1 * MIN, i * 5)).toBe(5);
     expect(await coins(1 * MIN, 20)).toBe(2);
     expect(await coins(3 * MIN, 30)).toBe(5);
+  });
+});
+
+describe("coming back into a game while the database is slow (Dec 30)", () => {
+  type Rt = Awaited<ReturnType<typeof runtime>>;
+  const send = (g: DuelGame, ws: FakeSocket, msg: object) => g.webSocketMessage(ws as never, JSON.stringify(msg));
+  const hello = { t: "hello", v: DUEL_PROTOCOL };
+  const typed = (text: string) => ({ t: "chat", say: "", text });
+  const lines = (ws: FakeSocket) => ws.sent.flatMap((m) => (m.t === "chat" ? [m.line.text ?? m.line.say] : []));
+  const refusals = (ws: FakeSocket) => ws.sent.flatMap((m) => (m.t === "chatNo" ? [{ reason: m.reason, message: m.message }] : []));
+  const count = (ws: FakeSocket, t: string) => ws.sent.filter((m) => m.t === t).length;
+  const flush = () => vi.advanceTimersByTimeAsync(0);
+  const ban = (rt: Rt, id: string) => rt.sql.run("INSERT INTO chat_mod_log (user_id, at, action, until, by, reason, seen) VALUES (?, ?, 'ban', NULL, 'admin:test', 'a test ban', 0)", id, T0);
+
+  /** Both in and in play, chat on for both and typed lines read by both; then the connection of White's drops. */
+  async function inPlay(chatOn = true) {
+    const rt = await runtime();
+    const game = await rt.make();
+    if (chatOn) for (const u of [rt.ann, rt.bob]) await rt.sql.run("UPDATE users SET chat_on = 1 WHERE id = ?", u.id);
+    await game.create("ABCDE", { w: (await duelEntrant(rt.sql, rt.ann)).player, b: (await duelEntrant(rt.sql, rt.bob)).player });
+    const w = rt.socket("w", rt.ann.id, { typer: true });
+    const b = rt.socket("b", rt.bob.id, { typer: true });
+    for (const ws of [w, b]) {
+      await send(game, ws, hello);
+      if (chatOn) await send(game, ws, { t: "chatPrefs", typed: true });
+    }
+    vi.setSystemTime(Date.now() + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000 + RANKED_1V1.overlayMs + RANKED_1V1.countdownMs + 100);
+    await game.alarm();
+    expect(w.last("game")!.game.phase).toBe("play");
+    w.closed = 1006;
+    await game.webSocketClose(w as never);
+    return { rt, game, b };
+  }
+  /** D1 says nothing until `open` is called. */
+  const silence = (rt: Rt) => {
+    let open = () => {};
+    rt.slow.gate = new Promise<void>((r) => (open = r));
+    return () => {
+      rt.slow.gate = null;
+      open();
+    };
+  };
+
+  it("D1 silent: the game comes at once and is played, its chat once D1 answers; a line said meanwhile waits and goes", async () => {
+    const { rt, game, b } = await inPlay();
+    await send(game, b, typed("while you were gone"));
+    const open = silence(rt);
+    const w = rt.socket("w", rt.ann.id, { typer: true });
+    void send(game, w, hello);
+    await flush();
+    expect(w.last("welcome")!.game.phase).toBe("play");
+    expect(count(w, "chatLog")).toBe(0);
+    // Played, with D1 still silent.
+    await send(game, w, { t: "move", uci: "e2e4", ply: 0 });
+    expect(b.last("move")).toMatchObject({ uci: "e2e4", ply: 0 });
+    // Its device's own chat choices: no chat before the reads, whatever they are.
+    void send(game, w, { t: "chatPrefs", typed: true });
+    void send(game, w, typed("back"));
+    void send(game, w, { t: "chat", say: "good-luck" });
+    await flush();
+    expect([count(w, "chatLog"), lines(b), refusals(w)]).toEqual([0, ["while you were gone"], []]);
+    // The other player's line reaches them as ever, with no word that it won't be seen.
+    vi.setSystemTime(Date.now() + 6000);
+    await send(game, b, typed("hello again"));
+    expect(lines(w)).toEqual(["hello again"]);
+    expect(b.sent.filter((m) => m.t === "chat" && m.note)).toEqual([]);
+    open();
+    await flush();
+    expect(w.last("chatLog")!.lines.map((l) => l.text)).toEqual(["while you were gone", "hello again"]);
+    expect(count(w, "chatLog")).toBe(1);
+    expect(lines(b)).toEqual(["while you were gone", "hello again", "back", "good-luck"]);
+    expect(refusals(w)).toEqual([]);
+  });
+
+  it("a ban made while they were gone: nothing they say before it's read goes through, typed or a quick line", async () => {
+    const { rt, game, b } = await inPlay();
+    await ban(rt, rt.ann.id);
+    const open = silence(rt);
+    const w = rt.socket("w", rt.ann.id, { typer: true });
+    void send(game, w, hello);
+    void send(game, w, typed("let me in"));
+    void send(game, w, { t: "chat", say: "good-luck" });
+    await flush();
+    expect(lines(b)).toEqual([]);
+    open();
+    await flush();
+    expect(lines(b)).toEqual([]);
+    expect(refusals(w).map((r) => r.reason)).toEqual(["mod", "mod"]);
+  });
+
+  it("a read that fails: the chat so far comes, and nothing goes out until the ban and the switch are read", async () => {
+    const { rt, game, b } = await inPlay();
+    rt.slow.dead = true;
+    const w = rt.socket("w", rt.ann.id, { typer: true });
+    await send(game, w, hello);
+    expect(w.last("welcome")!.game.phase).toBe("play");
+    expect(count(w, "chatLog")).toBe(1);
+    await send(game, w, { t: "chatPrefs", typed: true });
+    await send(game, w, typed("one"));
+    await send(game, w, { t: "chat", say: "good-luck" });
+    expect(lines(b)).toEqual([]);
+    // (Told why, and never "Turn on chat to type.": theirs is on.)
+    expect(refusals(w)).toEqual(Array(2).fill({ reason: "gap", message: "Servers are busy. Try again in a moment." }));
+    // After a restart of the room the same: it's still not read.
+    const again = await rt.make();
+    await send(again, w, typed("two"));
+    expect(lines(b)).toEqual([]);
+    // D1 back: the next line reads them and goes.
+    rt.slow.dead = false;
+    await send(again, w, typed("three"));
+    await send(again, w, { t: "chat", say: "good-luck" });
+    expect(lines(b)).toEqual(["three", "good-luck"]);
+    // A ban in force once it's back is read before the line.
+    const { rt: r2, game: g2, b: b2 } = await inPlay();
+    await ban(r2, r2.ann.id);
+    r2.slow.dead = true;
+    const w2 = r2.socket("w", r2.ann.id, { typer: true });
+    await send(g2, w2, hello);
+    r2.slow.dead = false;
+    await send(g2, w2, { t: "chat", say: "good-luck" });
+    expect([lines(b2), refusals(w2).map((r) => r.reason)]).toEqual([[], ["mod"]]);
+  });
+
+  it("chat turned on during the game: read again, so they may type; one with chat off is told to turn it on", async () => {
+    const { rt, game, b } = await inPlay(false);
+    const w = rt.socket("w", rt.ann.id, { typer: true });
+    await send(game, w, hello);
+    await send(game, w, typed("off"));
+    expect(refusals(w)).toEqual([{ reason: "typed", message: "Turn on chat to type." }]);
+    await rt.sql.run("UPDATE users SET chat_on = 1 WHERE id = ?", rt.ann.id);
+    // (Typed right after the switch: the line waits for it.)
+    await Promise.all([send(game, w, { t: "chatPrefs", typed: true }), send(game, w, typed("on"))]);
+    expect(refusals(w)).toHaveLength(1);
+    expect(b.last("chat")).toBeUndefined();
+    await send(game, b, { t: "chatPrefs", typed: true });
+    expect(b.last("chatLog")!.lines.map((l) => l.text)).toEqual(["on"]);
+  });
+
+  it("back twice while D1 is silent: the newest hello's reads count, and the chat comes once", async () => {
+    const { rt, game } = await inPlay();
+    const open = silence(rt);
+    const first = rt.socket("w", rt.ann.id, { typer: true });
+    void send(game, first, hello);
+    await flush();
+    first.closed = 1006;
+    await game.webSocketClose(first as never);
+    const w = rt.socket("w", rt.ann.id, { typer: true });
+    void send(game, w, hello);
+    await flush();
+    expect(w.last("welcome")!.game.connected).toEqual({ w: true, b: true });
+    open();
+    await flush();
+    expect([count(first, "chatLog"), count(w, "chatLog")]).toEqual([0, 1]);
   });
 });

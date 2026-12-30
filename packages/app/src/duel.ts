@@ -1,5 +1,5 @@
 import { sayWords } from "./say-words.ts";
-import { controlLabel, BOSS_BRAIN, BOT_STAND_IN, DUEL_LINK, ENGINE_MAX_ELO, ENGINE_MIN_ELO, QUICK_CHAT, RANKED_1V1, RESIDENTS, TEST_LADDER, WATCH_REFUSED, botLook, chatCheck, chatPicks, chatSay, chatSays, chatSent, cleanCountry, noChatSent, rankView, votedControl, type ChatSay, type ChatSent, type DuelControl, type DuelZone, type ChampionWorn, type InviteEnd, type ItemLook, type RankView, type WornEtching } from "@chessroyale/core";
+import { controlLabel, BOSS_BRAIN, BOT_STAND_IN, DUEL_LINK, ENGINE_MAX_ELO, ENGINE_MIN_ELO, QUICK_CHAT, RANKED_1V1, RESIDENTS, TEST_LADDER, WATCH_REFUSED, botLook, chatCheck, chatPicks, chatSay, chatSays, chatSent, cleanCountry, noChatSent, ownedChatPacks, rankView, votedControl, type ChatSay, type ChatSent, type DuelControl, type DuelZone, type ChampionWorn, type InviteEnd, type ItemLook, type RankView, type WornEtching } from "@chessroyale/core";
 import { applyMove, legalMoves, toSan, type ClientMessage, type HumanUciEngine } from "@chessroyale/chess";
 import {
   DUEL_PING,
@@ -422,6 +422,8 @@ export class NetDuel implements DuelSession {
         this.seated = true;
         this.keepSeat();
         this.link.welcomed();
+        // (The game comes before its chat, which waits for the database: the chat's panel is in its place from the start.)
+        if (!this.watch) this.chat.open(ownedChatPacks(account().profile?.shop?.owned));
         this.chat.onWelcome();
         this.askAgain();
         // Back after a dropped socket with your move unanswered: sent again if the game is still waiting for it (the

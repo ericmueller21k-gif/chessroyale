@@ -4,7 +4,7 @@ import { CHAT_MOD, TOWN_TABLES, WATCH_REFUSED, coinsPaid, pairWinShare, SERVER_L
 import { DUEL_PROTOCOL, DUEL_UPDATE, type Color, type DuelClientMessage, type DuelOutcome, type DuelPlayerView } from "@chessroyale/chess/duel";
 import { DuelCore, RECORD_RETRY_MS, newDuelRecord, type DuelRecord } from "./duel-room.ts";
 import { accountOr503, isSignedIn, signInRequired, withSecrets } from "./api.ts";
-import { d1Sql, ensureSchema, ownedItems } from "./accounts.ts";
+import { d1Sql, ensureSchema, ownedItems, type Sql } from "./accounts.ts";
 import { readTogether } from "./reads.ts";
 import { chatBlock } from "./chat-mod.ts";
 import { recordDuel, recordEventGame, type FinishedDuel } from "./ranked.ts";
@@ -54,6 +54,8 @@ export class DuelGame extends DurableObject<Env> {
   private recording = false;
   /** Chat moderation: when each side's chat ban was last read (in memory: a wake reads it again). */
   private chatChecked = new Map<Color, number>();
+  /** Each side's chat reads still out (`readChat`): what it says in chat waits for them. (In memory: a wake reads again as it next chats.) */
+  private chatReading = new Map<Color, Promise<void>>();
   /** Telling the town its table is free is under way (`tellTown`; in memory: a wake tries again). */
   private townTelling = false;
 
@@ -493,44 +495,78 @@ export class DuelGame extends DurableObject<Env> {
       } catch {
         // Already gone.
       }
-      // Their chat packs (shop items) and any chat ban, read as they connect: never per move. In one trip; each fails on its own.
-      const reads = sql && readTogether(sql);
-      const [owned, block, chatOn] = reads
-        ? await Promise.all([
-            ownedItems(reads, attached.uid!).catch(() => null),
-            chatBlock(reads, attached.uid!, now).catch(() => undefined),
-            attached.typer ? reads.first<{ chat_on: number | null }>("SELECT chat_on FROM users WHERE id = ?", attached.uid!).then((r) => r?.chat_on === 1).catch(() => false) : false,
-          ])
-        : [null, undefined, false];
+      // The game first (Dec 30: a slow D1 kept a player out of it as their clock ran), then what their chat needs, read as they connect.
       if (!this.record) return;
       const core = this.core();
-      // (Is the account's chat on: read from a `typer` socket only. Another socket's hello leaves it as it was: the review of
-      // #1228, S1.)
-      if (attached.typer) core.chatTyping(color, chatOn);
-      if (owned) core.chatOwned(color, owned);
-      if (block !== undefined) {
-        this.chatChecked.set(color, now);
-        core.chatStanding(color, block);
-      }
-      core.connect(color);
+      if (attached.typer) core.chatTyping(color, false);
+      core.connect(color, !sql);
+      const reading = sql && this.readChat(sql, color, attached);
       await this.persist(core);
+      await reading;
       return;
     }
-    // Chat turned on during the game (its opt-in): may they type now? The account's switch, read again.
-    const typing = msg.t === "chatPrefs" && msg.typed === true && attached.typer && sql ? (await sql.first<{ chat_on: number | null }>("SELECT chat_on FROM users WHERE id = ?", attached.uid!).catch(() => null))?.chat_on === 1 : null;
+    if (msg.t === "chat" && sql) {
+      // Nothing is said in chat before their ban and switch are read: a line waits for the reads, and asks again for ones that failed.
+      await this.chatSettled(color);
+      if (this.record?.chat.unread?.[color]) await this.readChat(sql, color, attached);
+    }
     // A chatting player's chat ban, read again at most every CHAT_MOD.recheckMs.
-    const recheck = msg.t === "chat" && sql && now - (this.chatChecked.get(color) ?? -Infinity) >= CHAT_MOD.recheckMs;
+    const recheck = msg.t === "chat" && sql && !this.record?.chat.unread?.[color] && now - (this.chatChecked.get(color) ?? -Infinity) >= CHAT_MOD.recheckMs;
     const block = recheck ? await chatBlock(sql!, attached.uid!, now).catch(() => undefined) : undefined;
     if (!this.record) return;
     const core = this.core();
-    await this.change(core, () => {
-      if (typing !== null) core.chatTyping(color, typing);
+    const done = this.change(core, () => {
       if (block !== undefined) {
         this.chatChecked.set(color, now);
         core.chatStanding(color, block);
       }
       core.message(color, msg);
     });
+    // Chat turned on during the game (its opt-in): may they type now? The account's switch, read again unless it's known to be on. (Asked
+    // before anything is waited for, so a line typed right after waits for it.)
+    const reading = msg.t === "chatPrefs" && msg.typed === true && attached.typer && sql && !core.r.chat.typed?.may?.[color] ? this.readChat(sql, color, attached) : null;
+    await done;
+    await reading;
+  }
+
+  /** Once none of this side's chat reads is out. */
+  private async chatSettled(color: Color) {
+    while (this.chatReading.has(color)) await this.chatReading.get(color);
+  }
+
+  /**
+   * What a side's chat needs from D1, in one trip, each failing on its own: their chat packs (shop items), any chat ban, and whether the
+   * account's chat is on (from a `typer` socket only; another socket leaves it as it was: the review of #1228, S1). Read as they connect,
+   * never per move, and again when a read failed. Newer reads take over from older ones.
+   */
+  private readChat(sql: Sql, color: Color, { uid, typer }: Attached): Promise<void> {
+    const game = this.record;
+    const now = Date.now();
+    const reads = readTogether(sql);
+    const run: Promise<void> = Promise.all([
+      ownedItems(reads, uid!).catch(() => null),
+      chatBlock(reads, uid!, now).catch(() => undefined),
+      typer ? reads.first<{ chat_on: number | null }>("SELECT chat_on FROM users WHERE id = ?", uid!).then((r) => r?.chat_on === 1).catch(() => undefined) : false,
+    ])
+      .then(async ([owned, block, chatOn]) => {
+        // (The game has closed meanwhile, or a newer read is out.)
+        if (!game || this.record !== game || this.chatReading.get(color) !== run) return;
+        const core = this.core();
+        await this.change(core, () => {
+          if (typer) core.chatTyping(color, chatOn === true);
+          if (owned) core.chatOwned(color, owned);
+          if (block !== undefined) {
+            this.chatChecked.set(color, now);
+            core.chatStanding(color, block);
+          }
+          core.chatIn(color, block !== undefined && chatOn !== undefined);
+        });
+      })
+      .finally(() => {
+        if (this.chatReading.get(color) === run) this.chatReading.delete(color);
+      });
+    this.chatReading.set(color, run);
+    return run;
   }
 
   /**
