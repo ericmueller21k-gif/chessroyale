@@ -183,7 +183,7 @@ export function heldTapDue(now: number): boolean {
 export const loadBuy = async () => having(await api<BuyAnswer>("/api/buy"), "packs");
 
 /** The heads-up's box ticked: never again on this account. */
-export const headsUpOff = () => api<{ ok: true }>("/api/buy/heads-up", { method: "POST" });
+export const headsUpOff = () => api<{ ok: true }>("/api/buy/heads-up", { method: "POST", keepalive: true });
 
 /** The band question's answer: worked out here from the birth month and year, which never leave the device; only the band is
  * posted. Under the age for an account (`minAge`, BuyStatus's) the server closes it, and says for how long it's kept. */
@@ -253,7 +253,7 @@ export async function returnShopItem(item: string): Promise<{ coins: number }> {
   }
 }
 /** The chargeback message seen: it shows once. */
-export const chargebackSeen = () => post<{ ok: true }>("/api/buy/notice", {}).catch(() => undefined);
+export const chargebackSeen = () => api<{ ok: true }>("/api/buy/notice", { method: "POST", body: "{}", keepalive: true }).catch(() => undefined);
 
 /**
  * The test servers' stand-in checkout (POST /api/buy/fake, a checkout made and paid at once through the real rule and credit, only where
