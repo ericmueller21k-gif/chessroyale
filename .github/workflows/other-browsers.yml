@@ -22,7 +22,6 @@ jobs:
       E2E_PREBUILT: "1"
       E2E_PORT: "8790"
       WRANGLER_SEND_METRICS: "false"
-      MOZ_BIN: /Applications/Firefox.app/Contents/MacOS/firefox
       OUT: ${{ github.workspace }}/ob-shots
     steps:
       - uses: actions/checkout@v7
@@ -33,12 +32,21 @@ jobs:
       - run: npm ci
       - run: npx playwright install ${{ matrix.browser }}
       - if: matrix.browser == 'firefox'
-        run: brew install --cask firefox && "$MOZ_BIN" --version
+        run: |
+          for v in 144.0.2 153.9.0esr 162.0.2; do
+            f="Firefox $v.dmg"; u="https://ftp.mozilla.org/pub/firefox/releases/$v"
+            curl -sSf -o ff.dmg "$u/mac/en-US/Firefox%20$v.dmg"; [ "$(shasum -a 256 ff.dmg | cut -d' ' -f1)" = "$(curl -s "$u/SHA256SUMS" | grep "mac/en-US/$f" | cut -d' ' -f1)" ]
+            hdiutil attach -quiet -nobrowse -mountpoint "/tmp/m$v" ff.dmg; mkdir -p "/tmp/ff/$v"; cp -R /tmp/m$v/Firefox.app "/tmp/ff/$v/"; hdiutil detach -quiet "/tmp/m$v"
+          done
       - run: npm run build
       - run: |
           mkdir -p "$OUT"
-          grep "^${{ matrix.browser }} " .github/ob-tmp/run.txt | while read -r _ project specs grep; do
-            OB_RUN="$specs" npx playwright test -c .github/ob-tmp/playwright.config.ts --project "$project" ${grep:+--grep "$grep"} < /dev/null 2>&1 | grep -v WebServer | tee -a "$OUT/log.txt" || true
+          # (run.txt: job, project, Firefox version or -, specs, the tests' names or -.)
+          grep "^${{ matrix.browser }} " .github/ob-tmp/run.txt | while read -r _ project v specs grep; do
+            [ "$v" = 144.0.2 ] && export OB_NOCSP=1 || unset OB_NOCSP
+            [ "$v" = - ] && export OB_TAG= || export OB_TAG="$v"
+            echo "### $project $v $specs $grep" >> "$OUT/log.txt"
+            MOZ_BIN="/tmp/ff/$v/Firefox.app/Contents/MacOS/firefox" OB_RUN="$specs" npx playwright test -c .github/ob-tmp/playwright.config.ts --project "$project" $([ "$grep" = - ] || echo --grep "$grep") < /dev/null 2>&1 | grep -v WebServer | tee -a "$OUT/log.txt" || true
           done
       - if: always()
         env:

@@ -1,7 +1,7 @@
 import { test } from "../../e2e/helpers.ts";
 const [w, h] = (process.env.SIZE ?? "2560x1300").split("x").map(Number) as [number, number];
 for (let i = 0; i < Number(process.env.N ?? 3); i++) test(`town ${i}`, async ({ browser }, info) => {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: "light" });
+  const ctx = await browser.newContext({ viewport: process.env.OB_NOVIEW ? null : { width: w, height: h }, colorScheme: "light" });
   const page = await ctx.newPage(); const log: string[] = [];
   page.on("console", (m) => /warn|error/.test(m.type()) && log.push(m.text().slice(0, 300))); page.on("pageerror", (e) => log.push("ERR " + e.message));
   const t0 = Date.now(); await page.goto(process.env.AT ?? "/town?nolanding&debug");
