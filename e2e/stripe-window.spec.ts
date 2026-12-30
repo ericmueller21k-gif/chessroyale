@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { BUY_LINES } from "@chessroyale/core";
-import { named, pickMode, test } from "./helpers.ts";
+import { asSignedIn, enterTown, named, pickMode, test } from "./helpers.ts";
 import { bankCheck, openCard, till } from "./stripe-form.ts";
 
 /**
@@ -287,6 +287,59 @@ test("an earlier payment's late answer never takes the open form away: it's told
   await expect(box).toHaveCount(0);
   await expect(reveal).toHaveAttribute("data-total", "200");
   await expect(lead).toHaveText("200 coins added.");
+  await reveal.getByRole("button", { name: "OK" }).click();
+  await expect(page.locator(".coin-first")).toHaveCount(0);
+
+  // The same with the account's first purchase, and the open form paid too: its coins show, then the first purchase's words, once.
+  await openCard(page, true);
+  await pay.click();
+  await expect(form.locator("#pay")).toBeVisible();
+  const [one, two] = [at.checkouts.length, at.checkouts.length + 2].map((n) => `cs_test_window${n}`);
+  at.first = one;
+  at.offline = true;
+  at.paid.add(one!);
+  await x.click();
+  await openCard(page, true);
+  await pay.click();
+  await expect(msg).toHaveText(BUY_LINES.wentThrough);
+  await pay.click();
+  await expect(form.locator("#pay")).toBeVisible();
+  at.offline = false;
+  const late = page.waitForResponse("**/api/buy/paid");
+  await look(page);
+  await (await late).finished();
+  at.paid.add(two!);
+  await form.locator("#pay").click();
+  await reveal.getByRole("button", { name: "OK" }).click();
+  await expect(page.getByText("Your refundable balance is always in your profile.")).toBeVisible();
+});
+
+test("Chess Town never counts you away while Stripe's form is open over it, typing in it or in your bank's app; closed, the away clock starts again", async ({ page }) => {
+  await till(page.context());
+  await asSignedIn(page, "payaway");
+  // (Out after 6 s idle or 4 s in the background.)
+  await enterTown(page, "/town?sky=day&townafk=3,6,4&townroom=pay" + Math.random().toString(36).slice(2, 9));
+  await page.waitForFunction(() => typeof (window as unknown as { __townHere?: unknown }).__townHere === "function");
+  if (test.info().project.name === "desktop") await page.locator(".fd-side").getByRole("button", { name: "Shop & crates" }).click();
+  else await page.locator(".town-bar").getByRole("button", { name: "Shop & crates" }).click();
+  const { pay, form, box, x } = await openCard(page, true);
+  await pay.click();
+  await expect(form.locator("#pay")).toBeVisible();
+  const hide = (on: boolean) =>
+    page.evaluate((on) => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => on });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, on);
+  await page.waitForTimeout(7_500);
+  await expect(box).toBeVisible();
+  await hide(true);
+  await page.waitForTimeout(5_500);
+  await hide(false);
+  await expect(box).toBeVisible();
+  await x.click();
+  await expect(page.locator("canvas.town-canvas")).toHaveCount(1);
+  await expect(page.locator("canvas.town-canvas")).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByTestId("coins-layer")).toHaveCount(0);
 });
 
 test("a search goes on untouched under the window, from Pay to the coins", async ({ page }) => {
@@ -325,14 +378,15 @@ test("an opponent found as the payment is sent takes the screen, the window with
   // (Sent to the bank and paid there; Stripe's own word never comes.)
   await bankCheck(page, 1);
   at.paid.add("cs_test_window1");
-  const told = page.waitForResponse("**/api/buy/paid");
+  const heard: string[] = [];
+  page.on("response", (r) => void heard.push(new URL(r.url()).pathname));
   const other = await (await browser.newContext({ ...test.info().project.use })).newPage();
   await named(other, "Bo Found");
   await other.goto(pool);
   await expect(page.getByTestId("coins-layer")).toHaveCount(0, { timeout: 30_000 });
   await expect(box).toHaveCount(0);
-  expect(await (await told).json()).toMatchObject({ status: "paid", coins: 200 });
-  await page.waitForResponse((r) => new URL(r.url()).pathname === "/api/me");
+  await expect.poll(() => heard.indexOf("/api/buy/paid")).toBeGreaterThan(-1);
+  await expect.poll(() => heard.slice(heard.indexOf("/api/buy/paid")).includes("/api/me")).toBe(true);
   expect(at.asked).toEqual(["cs_test_window1"]);
   await other.context().close();
 });

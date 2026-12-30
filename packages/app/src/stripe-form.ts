@@ -1,4 +1,5 @@
 import { PAYMENTS } from "@chessroyale/core";
+import { deviceNow } from "./device-time.ts";
 
 /**
  * Stripe's payment form in a window over the game (Eric, Dec 30: "Ideally, it doesn't close out of their game"; screens/Coins.tsx
@@ -16,6 +17,10 @@ type StripeJs = (key: string) => { initEmbeddedCheckout(o: { fetchClientSecret: 
 const SRC = "https://js.stripe.com/v3/";
 const stripeJs = () => (window as unknown as { Stripe?: StripeJs }).Stripe;
 const waited = () => new Promise<null>((ok) => setTimeout(() => ok(null), PAYMENTS.stripeWaitMs));
+
+/** Since when the form has been open (`deviceNow`), or null: the town's away clock holds meanwhile (town/here-net.ts). */
+let openSince: number | null = null;
+export const stripeFormSince = () => openSince;
 
 let script: Promise<boolean> | null = null;
 /** Is Stripe's script here, in time? One that failed is asked for again by the next checkout; a slow one goes on loading for it. */
@@ -42,8 +47,9 @@ export async function openStripeForm(key: string, secret: string, onComplete: ()
     const made = stripeJs()!(key).initEmbeddedCheckout({ fetchClientSecret: async () => secret, onComplete });
     const form = await Promise.race([made, waited()]);
     // (Stripe allows one at a time: one that comes too late goes.)
-    if (!form) void made.then((late) => late.destroy(), () => undefined);
-    return form;
+    if (!form) return void made.then((late) => late.destroy(), () => undefined), null;
+    openSince = deviceNow();
+    return { mount: (el) => form.mount(el), destroy: () => ((openSince = null), form.destroy()) };
   } catch {
     return null;
   }

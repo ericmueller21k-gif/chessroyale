@@ -3,6 +3,7 @@ import { TOWN_AFK, cleanLook, type ItemLook, type PawnColor } from "@chessroyale
 import { lookKey } from "./you-look.ts";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
 import { account } from "../account.ts";
+import { stripeFormSince } from "../stripe-form.ts";
 import { AWAY_LIMITS, AwayClock, GuestTime, readAwaySwitch, readGuestSwitch, type AwayLimits, type AwayState } from "./afk.ts";
 import { mayTownChat, mayWatchTown } from "./chat-net.ts";
 import { TOWN_D, TOWN_W } from "./camera.ts";
@@ -307,10 +308,16 @@ export function watchAway(o: {
     done = true;
     if (online) void post({ leave: true }, true).catch(() => undefined);
   };
+  /** Stripe's form open over the town holds the clock, TOWN_AFK.payHoldSec at most. */
+  const holdForPay = (now: number) => {
+    const since = stripeFormSince();
+    clock.hold(since === null ? null : since + TOWN_AFK.payHoldSec * 1000, now);
+  };
   /** Every second (and on any change): the clock, your "zzz", and a beat when it's due or something changed. */
   const check = () => {
     if (done) return;
     const now = deviceNow();
+    holdForPay(now);
     clock.setBusy(o.busy(), now);
     clock.setLoading(o.loading?.() ?? false, now);
     if (o.town.you.walker.moving()) clock.act(now);
@@ -331,6 +338,7 @@ export function watchAway(o: {
   };
   const onVisibility = () => {
     const now = deviceNow();
+    holdForPay(now);
     if (document.hidden) {
       clock.hidden(true, now);
       // (One beat as the page goes: the server counts you away from now, whether or not this phone runs another timer.)

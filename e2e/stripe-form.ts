@@ -10,6 +10,8 @@ export type Till = {
   checkouts: { request: string; after?: string; embedded?: boolean }[];
   asked: string[];
   paid: Set<string>;
+  /** The session whose payment is the account's first. */
+  first?: string;
   /** Stripe's script asked for; `down`: it doesn't load, `stuck`: its form never opens. */
   scripts: number;
   script?: "down" | "stuck";
@@ -62,7 +64,7 @@ export async function till(ctx: BrowserContext, stripeKey: string | undefined = 
     if (at.switched) return r.fulfill({ json: { status: "ended", message: BUY_LINES.paidUnknown } });
     // (As the server: a new checkout closes the one before it.)
     const closed = at.checkouts.length > Number(/\d+$/.exec(session)![0]);
-    await r.fulfill({ json: at.paid.has(session) ? { status: "paid", coins: 200, first: false } : closed ? { status: "ended", message: BUY_LINES.paidEnded } : { status: "pending", message: BUY_LINES.paidPending } });
+    await r.fulfill({ json: at.paid.has(session) ? { status: "paid", coins: 200, first: session === at.first } : closed ? { status: "ended", message: BUY_LINES.paidEnded } : { status: "pending", message: BUY_LINES.paidPending } });
   });
   await ctx.route("https://js.stripe.com/v3/", (r) => (at.scripts++, at.script === "down" ? r.abort() : r.fulfill({ contentType: "text/javascript", body: script(at.script === "stuck") })));
   await ctx.route("https://js.stripe.com/v3/stood-in.html*", (r) => r.fulfill({ contentType: "text/html", body: FORM }));

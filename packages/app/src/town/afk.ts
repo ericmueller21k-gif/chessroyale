@@ -43,6 +43,8 @@ export class AwayClock {
   private hiddenAt: number | null = null;
   private busy = false;
   private loading = false;
+  /** How far the clock is held (`hold`): both limits count from here at the earliest. */
+  private held = -Infinity;
 
   /** `limits` null: the rule is off (always "here"). */
   constructor(
@@ -70,6 +72,14 @@ export class AwayClock {
   }
 
   /**
+   * Stripe's payment form is open (Dec 30; TOWN_AFK.payHoldSec): nobody's away before `until`, hidden too (a bank's app), and both limits
+   * count from there. Null: it's closed, so they count from now. A time, so a phone that ran no timer meanwhile still knows it's over.
+   */
+  hold(until: number | null, now: number): void {
+    this.held = until ?? Math.min(this.held, now);
+  }
+
+  /**
    * The town's loading screen is up (true) or gone. Nothing can be tapped under it, so it holds the idle clock (no zzz, never out for
    * idling; it starts again from when it goes), but not the background's: a page put away as the town loads is out after the limit
    * like any other (Nov 14: it was held as a challenge is, and the hidden time was dropped as the page came back still loading; a phone
@@ -82,16 +92,16 @@ export class AwayClock {
 
   /** How long since your last input (0 while busy or loading): each beat sends it. */
   idleMs(now: number): number {
-    return this.busy || this.loading ? 0 : Math.max(0, now - this.lastInput);
+    return this.busy || this.loading ? 0 : Math.max(0, now - Math.max(this.lastInput, this.held));
   }
 
   /** Here, away (the zzz), or out (boot). */
   state(now: number): AwayState {
     const L = this.limits;
     if (!L || this.busy) return "here";
-    if (this.hiddenAt !== null && now - this.hiddenAt >= L.hiddenBootMs) return "out";
+    if (this.hiddenAt !== null && now - Math.max(this.hiddenAt, this.held) >= L.hiddenBootMs) return "out";
     if (this.loading) return "here";
-    const idle = now - this.lastInput;
+    const idle = now - Math.max(this.lastInput, this.held);
     if (idle >= L.bootMs) return "out";
     return idle >= L.zzzMs ? "zzz" : "here";
   }
