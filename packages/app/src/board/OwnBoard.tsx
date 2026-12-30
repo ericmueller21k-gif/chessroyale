@@ -755,7 +755,7 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
                 a.circle ? (
                   <circle key={a.key} stroke={BRUSHES[a.brush].color} stroke-width={4 / 64} fill="none" opacity={BRUSHES[a.brush].opacity} cx={a.circle.x} cy={a.circle.y} r={a.circle.r} />
                 ) : (
-                  <line key={a.key} stroke={BRUSHES[a.brush].color} stroke-width={BRUSHES[a.brush].width / 64} stroke-linecap="round" marker-end={`url(#${uid}-${a.brush})`} opacity={BRUSHES[a.brush].opacity} x1={a.x1} y1={a.y1} x2={a.x2} y2={a.y2} />
+                  <line key={a.key} stroke={BRUSHES[a.brush].color} stroke-width={a.width / 64} stroke-linecap="round" marker-end={`url(#${uid}-${a.brush})`} opacity={a.opacity} x1={a.x1} y1={a.y1} x2={a.x2} y2={a.y2} />
                 ),
               )}
             </g>

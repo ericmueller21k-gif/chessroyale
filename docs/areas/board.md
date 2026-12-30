@@ -159,7 +159,7 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
     `e2e/perf.spec.ts`).
   - **Its elements and stacking:** `<piece class="white pawn">` (z-index 2; sliding `anim` 8; `dragging` 11; a
     captured one `fading` 1), `<square>` highlights (`last-move`, `selected`, `move-dest`, `oc`, and each `marks` class), arrows in `svg.hb-shapes`
-    (see-through, z-index 2) and their labels (`svg.hb-labels`, 9), the coordinates (`.hb-coords`) under the pieces.
+    (see-through, z-index 2; teammates on one move share an arrow, each color inside the last: `drawArrows`) and their labels (`svg.hb-labels`, 9), the coordinates (`.hb-coords`) under the pieces.
     Your own (above): `square.uh` with `uh-red`, `-yellow`, `-blue`, `-green` (first, under the rest), `square.premove`,
     `svg.hb-user-arrows` (z-index 2, before `svg.hb-shapes`).
     The board's own boxes: `.board.hb` (with `orientation-white`/`-black`), `.hb-container` (exactly the board),

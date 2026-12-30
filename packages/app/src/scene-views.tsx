@@ -53,7 +53,7 @@ import { EventLoading } from "./events/EventsUI.tsx";
 import { TradePage, heldWhy } from "./components/Trade.tsx";
 import { TradeCheckCard, type TradeCheckProps } from "./components/TradeCheck.tsx";
 import { BuyPop } from "./screens/Shop.tsx";
-import { ChestFrame, ChestOpening, ChestPage } from "./welcome-chest/ChestPage.tsx";
+import { ChestFrame, ChestOpening, ChestPage, type ChestGot } from "./welcome-chest/ChestPage.tsx";
 import { sampleItems } from "./welcome-chest/got.ts";
 import { AcceptedToast } from "./components/Friends.tsx";
 import { END_MOVED, ForgeCrateRevealScene, ForgeFlowScene, ForgeWindowScene, ForgerDoneScene, ForgerQuestScene, ItemCardScene, BonusOpeningScene, FreeCrateScene } from "./scoresheets/scenes.tsx";
@@ -71,6 +71,8 @@ import type { ShownModeRank } from "./ranked.ts";
 import type { FloorPlay } from "./tower.ts";
 
 const noop = () => undefined;
+/** A made-up Welcome Chest: four items and a champion. */
+const SCENE_CHEST: ChestGot = { items: sampleItems(), champion: { champion: "ninja", chroma: "yellow", noTrade: true } };
 /** Whose edit sheet the name-change scenes draw (the longest name). */
 const SHEET_USER = { id: "you", name: "Knightrider12345", icon: "pawn", signedIn: true, email: null, google: false };
 /** The side menu's taps (a computer's game frame): nowhere to go in a scene. */
@@ -933,7 +935,12 @@ export const VIEWS: Record<string, () => VNode> = {
   ),
   welcomeChestReveal: () => (
     <ChestFrame>
-      <ChestOpening onDone={noop} scene={sampleItems()} />
+      <ChestOpening onDone={noop} scene={SCENE_CHEST} still />
+    </ChestFrame>
+  ),
+  welcomeChestOpening: () => (
+    <ChestFrame>
+      <ChestOpening onDone={noop} scene={SCENE_CHEST} />
     </ChestFrame>
   ),
   // (The bundle bought, Dec 21: its drop plays as it opens. `&crates=mythic,winter-1,spring-1` for others than 2 Spring and a Winter;

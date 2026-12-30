@@ -87,16 +87,17 @@ function Locker({ demo: d }: { demo: Demo }) {
 export const part: TutorialPart<Demo> = {
   id: "chest",
   plainEnd: true,
+  // (Straight on the dimmed locker, whose own pawn is the only one: Dec 30. `asInTown`: its ride is loaded first.)
+  straight: true,
+  asInTown: true,
   load: async () => void (walk = await walkItems()),
-  get opening() {
-    return [walk.again ? "tutorial.chest.again" : walk.items.length === 1 ? "tutorial.chest.helloOne" : { k: "tutorial.chest.hello", vars: { items: walk.items.length } }];
-  },
   open: start,
   get steps(): TutorialPart<Demo>["steps"] {
     // (A board is on your boards, not your pawn: its own tile says it's on.)
+    const hello = walk.again ? "tutorial.chest.again" : walk.items.length === 1 ? "tutorial.chest.helloOne" : { k: "tutorial.chest.hello", vars: { items: walk.items.length } };
     const shows = slotOf(pick()) === "board" ? "locker-pick" : "locker-pawn";
     return [
-      { id: "locker", before: see("locker-items"), say: "tutorial.chest.locker", light: "locker-items" },
+      { id: "locker", before: see("locker-items"), say: [hello, "tutorial.chest.locker"], light: "locker-items" },
       { id: "slots", before: see("locker-tabs"), say: "tutorial.chest.slots", light: "locker-tabs" },
       { id: "wear", before: see("locker-pick"), say: "tutorial.chest.wear", vars: () => ({ item: itemDef(pick().def)!.name }), only: "locker-pick", after: putOn },
       { id: "worn", before: see(shows), say: worn(), light: shows, after: outfitBack },
