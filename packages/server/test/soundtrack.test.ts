@@ -54,6 +54,8 @@ describe("the soundtrack", () => {
     const listed = async (as: "guest" | "player" | "admin") => ((await (await ask("/tracks/list.json", as)).json()) as { songs: Song[] }).songs.map((s) => s.id);
     expect(await listed("admin")).toEqual(songs.map((s) => s.id));
     const out = await listed("guest");
+    // (An admin seeing the game as a player: a player's list.)
+    expect(((await (await ask("/tracks/list.json?as=player", "admin")).json()) as { songs: Song[] }).songs.map((s) => s.id)).toEqual(out);
     expect(await listed("player")).toEqual(out);
     for (const id of ["hidden-boss", "hidden-boss-prelude", "stranger", "santa", "dungeon-holiday", ...BOSS_ADMIN_FIRST]) expect(out).not.toContain(id);
     // (Their numbers run on from 1: a gap would say a song is missing.)

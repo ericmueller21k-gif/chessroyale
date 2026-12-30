@@ -323,8 +323,8 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
   // reaches the Worker first (wrangler.jsonc's run_worker_first), so this list alone decides: a new admin page goes here.)
   const admin = /^\/admin\/(fairplay|payments|ops|events|testers)(\/|$)/.test(url.pathname);
   // (The app's page, handed on under the app's own headers: security-headers.ts `appFile`, never the API's policy, which would blank it.)
-  // (The soundtrack's list, songs, covers and zip: soundtrack.ts.)
-  if (url.pathname.startsWith("/tracks/")) return handleSoundtrack(request, url.pathname, rawEnv.ASSETS, () => askedByAdmin(rawEnv, request), Date.now());
+  // (The soundtrack's list, songs, covers and zip: soundtrack.ts. `?as=player`: an admin seeing the game as a player.)
+  if (url.pathname.startsWith("/tracks/")) return handleSoundtrack(request, url.pathname, rawEnv.ASSETS, async () => url.searchParams.get("as") !== "player" && askedByAdmin(rawEnv, request), Date.now());
   if (!url.pathname.startsWith("/api/") && !admin) return appFile(rawEnv.ASSETS, request);
   // One Origin check for every request that changes something, the API's and the admin pages' (Dec 3, the accounts audit; it replaces the
   // copies each route had): a browser sends Origin with every request that isn't a GET, so one from another site (or "null") is refused

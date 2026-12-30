@@ -53,4 +53,9 @@ test("an admin: the songs players haven't met too, and theirs play", async ({ pa
   for (const name of HIDDEN) await expect(page.locator(".st-list").getByText(name, { exact: true })).toBeVisible();
   await page.locator("li").getByRole("button", { name: "Play The Stranger" }).click();
   await expect.poll(async () => (await player(page)).at).toBeGreaterThan(0);
+  // Seeing the game as a player: a player's list.
+  await page.evaluate(() => localStorage.setItem("hunchess.adminTools", "0"));
+  await page.reload();
+  await expect(page.locator(".st-list")).toContainText("Chess Town");
+  for (const name of HIDDEN) await expect(page.locator("main")).not.toContainText(name);
 });

@@ -10,6 +10,7 @@
 - **Who gets what** (`packages/server/src/soundtrack.ts`): Cloudflare hands every `/tracks/` request to the Worker first (`wrangler.jsonc`,
   `run_worker_first`). A song with `"only": "admins"`, or whose id is in `BOSS_ADMIN_FIRST`, is an admin's alone; `"only": "dungeon"` opens
   with `HOLIDAY_DUNGEON.from`. For anyone else it isn't in `/tracks/list.json` or the zip, and its files answer 404.
+  An admin with "See the game as a player" on gets a player's list and zip (`?as=player`).
   Taking a boss out of `BOSS_ADMIN_FIRST` puts its song on everyone's page with no other change.
 - **What that doesn't hide:** the game's own loops stay at `/music/` for anyone who knows a name, and this repo is public.
 - **Seeking:** the Worker reads the Range header itself and answers 206 with that part (an iPhone plays nothing without it).

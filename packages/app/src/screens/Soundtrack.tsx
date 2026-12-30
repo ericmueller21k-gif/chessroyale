@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import { toolsShown } from "../admin-view.ts";
 import { Fit } from "../components/Fit.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
 import { PageLoading } from "../components/PageLoading.tsx";
@@ -21,13 +22,15 @@ interface List {
   zipBytes: number;
 }
 
+/** An admin seeing the game as a player gets a player's list and zip (Settings → Testing; the server ignores it for anyone else). */
+const asked = () => (toolsShown() ? "" : "?as=player");
 const length = (s: number) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}`;
 
 export function SoundtrackScreen({ onBack }: { onBack: () => void }) {
   const [list, setList] = useState<List | "failed" | null>(null);
   const load = () => {
     setList(null);
-    fetch("/tracks/list.json")
+    fetch(`/tracks/list.json${asked()}`)
       .then((r) => (r.ok ? (r.json() as Promise<List>) : Promise.reject(new Error(String(r.status)))))
       .then(setList, () => setList("failed"));
   };
@@ -121,7 +124,7 @@ function Songs({ songs, zipBytes }: List) {
           onError={() => (setFailed(true), setPlaying(false))}
         />
       </div>
-      <a class="fd-btn st-all" href="/tracks/all.zip" download="HunChess Soundtrack.zip">
+      <a class="fd-btn st-all" href={`/tracks/all.zip${asked()}`} download="HunChess Soundtrack.zip">
         <Fit k="soundtrack.all" vars={{ n: Math.round(zipBytes / 1e6) }} />
       </a>
       <ol class="st-list">

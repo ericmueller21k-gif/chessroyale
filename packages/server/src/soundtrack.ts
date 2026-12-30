@@ -10,6 +10,7 @@ import SONGS from "./soundtrack-songs.json" with { type: "json" };
  *   GET /tracks/list.json     the songs this visitor may have, in order, and the zip's size
  *   GET /tracks/<id>.mp3      a song (a Range gets its part: an iPhone plays nothing without it), and <id>.jpg its cover
  *   GET /tracks/all.zip       those songs in one file, stored as they are and sent as they're read
+ * `?as=player` on any of them: an admin gets a player's answer (the app's "See the game as a player").
  * No sign-in is needed. The database is read only for a visitor with a session, and never for a song everyone may have.
  */
 export interface Song {
