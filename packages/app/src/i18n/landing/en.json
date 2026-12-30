@@ -12,7 +12,7 @@
   "landing.privacy": "Privacy",
   "landing.terms": "Terms",
   "landing.copyright": "Copyright",
-  "landing.soundCredit": "Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves. None of it was made with AI.",
+  "landing.soundCredit": "Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves.",
   "landing.guestTitle": "Guest play is limited",
   "landing.guestBody": "Guests can play the first {bosses} solo boss battles for {n} minutes. They can't play against other people. An account makes cheating much harder, which keeps every match fair.",
   "landing.guestOk": "I understand",

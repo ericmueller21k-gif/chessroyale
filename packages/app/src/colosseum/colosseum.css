@@ -36,6 +36,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* An invite's notice (App.tsx): under the bar, so Exit, Change seat and the gear stay in reach. */
+.col-screen ~ .fr-toast {
+  top: calc(var(--banner-h, 0px) + env(safe-area-inset-top) + 62px);
+}
 .col-exit,
 .col-seat {
   flex: none;

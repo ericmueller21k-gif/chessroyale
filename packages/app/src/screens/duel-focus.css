@@ -1,0 +1,34 @@
+/* Focus mode's 1 v 1 screen (DuelFocus.tsx; Eric, Dec 30). The game's own layout is styles.css's (`.duel-screen`, `.dv-`). */
+
+/* The versus moment: each rank's emblem in the middle of the room the normal screen has its pawn in, with no light behind it. */
+.dv-st-bare {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.dv-st-bare::before {
+  content: none;
+}
+/* The vote: a name in the zone its player picked, yours in the zone's own blue (.dv-label.mine). */
+.dv-pick {
+  position: absolute;
+  z-index: 4;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  max-width: 23.5%;
+  padding: 0 6px;
+  border-radius: 7px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: #fff;
+  color: #1d1b19;
+  font-size: calc(var(--board-size) * 0.034);
+  font-weight: 800;
+  line-height: 1.6;
+  pointer-events: none;
+}
+.dv-pick.mine {
+  background: #3b82f6;
+  color: #fff;
+}

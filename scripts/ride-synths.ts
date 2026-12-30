@@ -1002,6 +1002,66 @@ function rocketB(r: number): Buf {
   });
 }
 
+/** A bubble opening in something thick (Bramble's `goo`, characters/bramble-sounds.ts): a round note rising as it opens, `d` s long. */
+const glub = (r: number, f: number, d: number, rise: number): Buf =>
+  tone(r, d, (t) => f * (1 + rise * (t / d) ** 2), [
+    [1, 1],
+    [2, 0.12],
+  ]).map((v, i) => v * Math.sin((Math.PI * i) / (d * r)) ** 1.4);
+
+/**
+ * Honey Wand (Eric, Dec 30, the quietest of three takes, made softer still): the wand's low, sweet hum (G and D, breathing once a second),
+ * a faint wet film under it, one slow glub and one small drop falling a second.
+ */
+function honeyWand(r: number): Buf {
+  return loop(r, 183, (lay, next) => {
+    for (const [f, g] of [
+      [196, 0.8],
+      [294, 0.8],
+      [392, 0.7],
+    ] as const)
+      lay(
+        0,
+        tone(r, 1, (t) => f + 1.2 * Math.sin(TAU * t)).map(
+          (v, i) => v * (0.8 + 0.2 * Math.sin((TAU * i) / r)),
+        ),
+        0.13 * g,
+      );
+    const wet = bed(r, next, (x) =>
+      lp(
+        sweep(x, r, (t) => 520 - 140 * Math.cos(TAU * t), 1.8),
+        r,
+        1200,
+      ),
+    );
+    lay(
+      0,
+      env(wet, r, (t) => 0.4 + 0.6 * Math.sin(Math.PI * t) ** 2),
+      0.22,
+    );
+    lay(0.2, glub(r, 270, 0.18, 0.5), 0.24);
+    lay(0.72, glub(r, 470, 0.06, 1.3), 0.2);
+  });
+}
+
+/**
+ * Circus Unicycle (Eric, Dec 30: "make it something subtle like a wheel moving"): only its wheel. The tire's soft, low hum on the
+ * paving, swelling a little once a turn, and a spoke's very light tick four times a second, no two as loud.
+ */
+function unicycleWheel(r: number): Buf {
+  return loop(r, 191, (lay, next) => {
+    const tire = bed(r, next, (x) => lp(lp(biquad(x, r, "hp", 130), r, 480), r, 800));
+    lay(
+      0,
+      env(tire, r, (t) => 0.85 + 0.15 * Math.sin(TAU * t)),
+      0.95,
+    );
+    [0.34, 0.14, 0.24, 0.12].forEach((g, j) =>
+      lay(j / 4, tick(r, next, 0.012, 1100, 2, 0.003), g),
+    );
+  });
+}
+
 /** The rides made here, by item id. */
 const MAKERS: Record<
   string,
@@ -1037,6 +1097,8 @@ const MAKERS: Record<
   "magic-carpet": { kind: "loop", make: magicCarpet },
   skateboard: { kind: "loop", make: skateboardB },
   rocket: { kind: "loop", make: rocketRide },
+  "honey-wand": { kind: "loop", trimDb: 2, make: honeyWand },
+  unicycle: { kind: "loop", trimDb: 4, make: unicycleWheel },
 };
 
 /** Both takes of the Dec 17 remakes (the game plays the one MAKERS names: B for the vacuum and the skateboard, A for the others). */

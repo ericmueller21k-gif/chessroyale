@@ -6,10 +6,11 @@ import { account, type AccountState } from "./account.ts";
  * list: docs/areas/ops.md, "Test switches"), which would make easy wins. They work only for an admin (ADMIN_EMAILS),
  * where the server has TEST_SWITCHES on (local, e2e, staging: /api/auth/config says so), and on the local dev server
  * (Vite's). For everyone else they're ignored, as if they weren't there. The server checks its own the same way (a
- * lobby's options, a queue's pool, a crate's forced roll).
+ * lobby's options, a queue's pool, a crate's forced roll). Never for an admin seeing the game as a player, on a test
+ * server too (admin-tools.ts).
  */
 export function testSwitchesFor(dev: boolean, state: AccountState): boolean {
-  return dev || !!state.config?.testSwitches || !!state.profile?.admin;
+  return !state.asPlayer && (dev || !!state.config?.testSwitches || !!state.profile?.admin);
 }
 
 export const testSwitchesAllowed = () => testSwitchesFor(import.meta.env.DEV, account());

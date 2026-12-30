@@ -9,7 +9,7 @@ import {
 } from "./autochess-helpers.ts";
 
 /**
- * Auto chess, the demo (/autochess; docs/areas/autochess.md; shelved: Settings' Testing section, for admins, opens it): a
+ * Auto chess, the demo (/autochess; docs/areas/autochess.md; home's card opens it since Oct 24): a
  * round is played from buying to the fight's end, on a phone and a computer. `?quick=1` (a test switch) shortens the steps (buy 7 s with the last
  * 2 locked, a reveal every 1.5 s, the move step still 7 s, a fight move every 60 ms); `?adjust=0` turns the move step
  * off; `?seed=` fixes the kings, the shop and the bot; `?gold=N` adds gold; `?level=N` starts both sides at level N (rooks and queens in the shop at
@@ -31,16 +31,17 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => ((window as any).__soundLog = []));
 });
 
-test("shelved (Eric, Oct 19; home's card came on Oct 24, home-ranked.spec.ts): no row in a player's Settings; an admin opens it from Settings' Testing; the gear's Leave goes home", { tag: "@phone-only" }, async ({ page }) => {
+test("home's card opens it (Oct 24, home-ranked.spec.ts): no row in Settings, a player's or an admin's (Dec 30); the gear's Leave goes home", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto("/settings");
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Auto chess/ })).toHaveCount(0);
   await asAdmin(page);
   await page.goto("/settings");
-  const row = page.getByRole("button", { name: "Auto chess (shelved demo) ›" });
-  await expect(row).toBeVisible();
-  await row.click();
+  await expect(page.getByRole("switch", { name: /Practice mode/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Auto chess/ })).toHaveCount(0);
+  await page.goto("/?nolanding");
+  await page.getByRole("main").getByRole("button", { name: /^Auto chess/ }).click();
   // (Games against people are open to an admin: the choice first. AutoChessStart.tsx.)
   await page.getByRole("button", { name: "Play a bot" }).click();
   await expect(root(page)).toBeVisible();

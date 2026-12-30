@@ -297,7 +297,7 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   bigger than the shelf keeps the spot's item. The spots bought are kept as `tower_shop.shelf` (a TOWER_COLUMNS column, JSON `{roll,
   draw, bought}`, read only for the roll and draw it names), written in the buy's own batch, so a reload or a second tab shows the same.
   A buy never touches the refresh: the refresh's three are its own, and a floor's end deals a whole new counter. The page shows the new
-  item in that spot (no shift: the slots keep their boxes), fading in with the tower's `tw-tt-fade` (`.tws-slot[data-dealt]`).
+  item in that spot (no shift: the cases keep their boxes), fading in with the tower's `tw-tt-fade` (`.tws-case[data-dealt]`).
 - **The free refresh** (Eric, Dec 6: "1 refresh is free every time you go to the shop"): `POST /api/tower/shop/refresh {roll}` sets
   `tower_shop.refreshed` (the roll it was used on; a TOWER_COLUMNS column) once a visit, so the counter shows draw 1: three new items
   while the pool has them (drawn first from the ones draw 0 left out), filled from the first three when it doesn't. A retry or a
@@ -319,29 +319,25 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   a refusal says why from the card as it is then: "The shop has new items" when the counter moved or the item is off the shelf (bought
   from another tab), one held at its `holdMax` "You can only carry one Dice Block at a time." (`TOWER_SHOP_LINES.holdOne`, Dec 10), else
   the item's own note).
-  `GET /api/tower/shop` answers the card (his page reads it through `POST /api/tower/shop/visit` since Dec 8: the start tickets first), with `paused` while PAUSE_SHOP rests the shop: the Buy then greys, the chosen item's why reads
+  `GET /api/tower/shop` answers the card (his page reads it through `POST /api/tower/shop/visit` since Dec 8: the start tickets first), with `paused` while PAUSE_SHOP rests the shop: every Buy then greys, the why under one you could buy reads
   "Shop resting" and the paused line ("The shop is resting for a bit. Back soon.") takes the page's foot (step 2; the review of #1276, m4).
-- **The shop page** (`town/TowerShop.tsx`, ShopRoom's `asideCard`, given what closes it; Eric's pick B of three mockups, Dec 6:
-  [2026-12-06-seal-shop-page.md](../decisions/2026-12-06-seal-shop-page.md), the stills in director-notes `notes/assets/seal-shop-look/`):
-  a page over the whole room's box (a computer's middle column), opaque, in #1276's charcoal and gold, the room and the town drawing no
-  frames under it (crate-open/cover.ts `holdOpening`, as under a crate opening). Back (top left; Escape too) closes it; your tickets in a
-  purse (top right); the seal behind his counter with one of `SHOPS.tower.aside.says` in his bubble, a tap on him saying his next one (no
-  Talk button; his first line waits for the card: the start tickets', the closed shop's or a stocked shop's); the three items on a shelf (each its icon, its price tag, name and why it's greyed, "Coming soon",
-  "Unlocks after floor N"…); the chosen one below (its line and why) with one **Buy for N**, centered, the same size and place for every
-  item, greyed when it can't be bought; beside it the free refresh, the same size (**Refresh items** with "1/1", greyed "0/1" once used, or greyed while it has nothing new), then the
-  foot's line. v2: each tier's color on the slot's frame and its word under a slot you can buy (gray, green, blue, purple; the very rare
-  glow); your items (`.tws-mine`, three places, empty ones dashed) in the Inventory box: choose one and the one button reads
-  **Sell for N** in Buy's box, greyed "Finish your floor to sell it." while a floor is under way; the line under it is the item's tier, as
-  when it was for sale (Eric, Dec 11: "The seal pays half what you paid" went). Every row keeps its size loaded or not. A room's
-  box 800 px wide or more: the seal on the left, the shelves and the inventory on the right; 700 px tall or less: everything a step smaller.
-  **The layout since Dec 8** (Eric's Dec 7 ask, his OK of the mockup Dec 8): the seal's bubble comes from his mouth (he stands at his
-  box's right, facing it; `.tws-keeper` is a size container, so his height and the bubble's room come from the box); the shelves' box
-  holds the chosen item's picture, name, rarity and line under the shelf; the Inventory box holds your three slots, then Buy (Sell) and
-  the refresh side by side, the same size, and the foot's line. "More items unlock as you climb." went. A phone: the same boxes stacked
-  (the refresh's arrow icon goes, so both buttons fit).
+- **The shop page** (`town/TowerShop.tsx`, ShopRoom's `asideCard`, given what closes it; redrawn Dec 30:
+  [2026-12-30-tower-shop-stand.md](../decisions/2026-12-30-tower-shop-stand.md)): a page over the whole room's box (a computer's middle
+  column), opaque, the town drawing no frames under it (crate-open/cover.ts `holdOpening`, as under a crate opening). It's drawn as the
+  lobby, the same in both themes: Back (Escape too), the SHOP sign and your tickets on the cream and gold wall; the seal behind a gold-topped
+  counter, his feet never seen over it, his line in a bubble from his mouth (a tap on him: the next; his first line waits for the card: the
+  start tickets', the closed shop's or a stocked shop's); a dark checkered floor.
+  - **The counter** holds his three items in glass cases (`.tws-case`), each with its icon, name, tier (its color on the frame), line and its
+    own **Buy** with the price: one tap buys. Why it's greyed ("Not enough tickets", "Your hands are full", "Shop resting"…) shows under it.
+  - **Your items** (`.tws-place`, three, empty ones dashed): each with its tier's word and its own **Sell** for half its price; a tap on one has
+    the seal say its name and line. Beside them the free refresh: **New items** with "1/1", greyed "0/1" once used or with nothing new to show.
+  - **The foot's line** (`.tws-foot`): what the last tap did, the paused line, or "Finish your floor to sell it." mid-floor; else blank.
+  - **Nothing moves:** every part has a fixed size whatever it says, in any language, and a reason's room is kept when there is none. The row
+    with the seal takes the height left. Layouts go by the page's box (`@container seal-shop`): under 700 px wide the cases are stacked, else
+    side by side; 700 px tall or less a step smaller; a big computer's a step bigger. No climb open: the cases are shuttered in place.
   **Every item drawn (Dec 7):** `components/TowerItemIcon.tsx` `TOWER_ICONS`, a `Record<TowerItemId, …>` (every item, the ones not built
   too, so an item without an icon doesn't compile), 32 x 32 each, a cream figure with a dark outline (`tws-ink`) or the item's own
-  colors, its tint glowing behind it on the shop's slots; the same icons, bare, in the match's top bar chip (every item that isn't a
+  colors, drawn bare in the shop's cases; the same icons in the match's top bar chip (every item that isn't a
   piece, the Dice Block too), in the God King's menu rows and in the dice line. Its own sheet's sizes weigh nothing (`:where`), so the
   menu's and the dice line's 15 px win in any load order (Eric's phone, Dec 9: [2026-12-09-tower-menu-icons.md](../decisions/2026-12-09-tower-menu-icons.md)). His lines are a stocked shop's (`SHOPS.tower.aside.says`: the counter is never empty while you climb); as a buy or a sale goes through he
   says one of his buy or sell lines, general ones and the item's own, never the one he just said (Eric, Dec 11; `town/seal-lines.ts`
@@ -382,8 +378,8 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   refresh, the buy path with its draw and why a refused buy says what it says, hands full and `holdMax`, selling, the download
   and deleting; the review of #1316: a host's guest can't sell or begin a floor mid-floor and their counter moves once, no floor begins
   beside another, the odds' floor kept through a replaced climb and a START, "none", a sale sent again, the roll in its end's batch), `ledger.test.ts` (`tower_items` a balance only ledger.ts writes), `e2e/battle-tower.spec.ts` ("the seal's shop": the page,
-  its one Buy's box, a tap on him, Back; "the seal's shop v2": buy, refresh, hands full, sell in Buy's box and a shop item tapped back to
-  Buy there; "the seal outside a climb, and a climb's start tickets": his line alone and no shelf, then +100 on the first visit, never again; "an admin's Win this match":
+  each case's own Buy, a tap on him, Back; "the seal's shop v2": buy, hands full, sell and refresh, one tap each, every box on the page the
+  same after each; "the seal outside a climb, and a climb's start tickets": his line alone and no shelf, then +100 on the first visit, never again; "an admin's Win this match":
   the tickets in the XP's box after the sequence, every card's and the button's box the same every frame through them, the total counting
   up by one to the total).
 

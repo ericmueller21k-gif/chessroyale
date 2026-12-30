@@ -95,6 +95,7 @@ import { WelcomeChestArt } from "../welcome-chest/ChestArt.tsx";
 import { chestWaits } from "../welcome-chest/unseen.ts";
 import { sayWhy } from "../said.ts";
 import { account, accountBoardColors, boardOn, deleteLockerItems, equipLockerItem, equipShopItem, grantSnowman, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, priceNow, putOnBoard, setPawnColor, type EtchingView, type ForgeCrateOpened, type Locker, type OpenForce, type Opened, type OpenedCrate, type OpenedEtching } from "../account.ts";
+import { adminTools } from "../admin-tools.ts";
 import { BOARD_COLORS, boardColorsShown, onPrefsChange, setAccountBoard, setBoardColors, type BoardColors } from "../prefs.ts";
 import { SnowmanWon } from "../dungeon/holiday/SnowmanWon.tsx";
 import { asEnglish, inEnglish, num, t, type Key } from "../i18n/index.ts";
@@ -315,7 +316,7 @@ export function CratesPanel({ at }: { /** Opened at this crate's page (the rewar
   // Each crate is in one place: Ready to open while you hold it, More crates otherwise.
   const unseen = getUnseen();
   const welcomeShown = welcomeRowsShown(welcome, unseen && isWelcomeCrate(unseen.crate) ? welcomeResumeRow(welcome) : null);
-  const bosses = BOSS_CRATES.filter((c) => profile?.admin || heldOf(locker, c) > 0 || !adminFirst({ id: c.boss }));
+  const bosses = BOSS_CRATES.filter((c) => adminTools() || heldOf(locker, c) > 0 || !adminFirst({ id: c.boss }));
   const heldBoss = bossCratesShown(bosses, (c) => heldOf(locker, c), false);
   // ("Show unowned" (Nov 24; every crate since Dec 2) covers the crates you don't hold, in More crates: the ones you hold are under Ready to open.)
   const moreBoss = showUnowned ? bosses.filter((c) => heldOf(locker, c) === 0) : [];
@@ -369,7 +370,7 @@ export function CratesPanel({ at }: { /** Opened at this crate's page (the rewar
         {heldSeries.filter((c) => !opens(c)).map(seriesRow)}
         {nothingReady && <p class="small muted crates-none">{t("crates.nothing")}</p>}
       </section>
-      <TokenStock tokens={locker?.tokens ?? {}} admin={!!profile?.admin} />
+      <TokenStock tokens={locker?.tokens ?? {}} admin={adminTools()} />
       {/* More crates has no heading or line of its own since Eric's Dec 6 follow-up: under the tokens, the page's one gap, then the
           Welcome Crates still to earn and, with "Show unowned" ticked, the crates you don't hold. Empty, it takes no room. */}
       <section class="crates-section crates-more" aria-label={t("crates.more")}>
@@ -389,7 +390,7 @@ export function CratesPanel({ at }: { /** Opened at this crate's page (the rewar
       {boostOpen && <BoostCrateDialog held={boostCrates} minutes={locker?.boostMinutes ?? 0} onClose={() => setBoostOpen(false)} />}
       {forgeOpen && <ForgeCrateOpening onClose={() => setForgeOpen(false)} />}
       {/* (Admins only, at the very bottom: the page above it is what every player sees. Eric, Nov 25.) */}
-      {profile?.admin && <AdminGrants />}
+      {adminTools() && <AdminGrants />}
     </div>
   );
 }
@@ -816,13 +817,13 @@ export function RoomStage({ art, onBack, onArt, className = "", back = "crates.b
 }
 
 /**
- * A boss crate's line on its boss's ride's colors (Eric, Dec 5): "Balloon Pup from this crate always comes in Pearl, Rainbow, Gold
- * Leaf, Aurora or Galaxy, each equally likely. Rainbow, Gold Leaf, Aurora and Galaxy come from nowhere else."
+ * A boss crate's line on its boss's rides' colors (Eric, Dec 5): "Balloon Pup from this crate always comes in Pearl, Rainbow, Gold
+ * Leaf, Aurora or Galaxy, each color equally likely. Rainbow, Gold Leaf, Aurora and Galaxy come from nowhere else."
  */
 export function exclusiveColorsLine(crate: BossCrateDef): string {
   const names = BOSS_CRATE_RIDERS.exclusiveColors.map(colorWord);
   const only = BOSS_CRATE_RIDERS.exclusiveColors.filter((id) => EXCLUSIVE_COLORS.some((c) => c.id === id)).map(colorWord);
-  const always = t("crates.exclusive", { ride: itemDef(crate.ride)!.name, colors: listed(names, "or") });
+  const always = t("crates.exclusive", { ride: listed(crate.rides.map((id) => itemDef(id)!.name)), n: crate.rides.length, colors: listed(names, "or") });
   return only.length ? `${always} ${t("crates.exclusiveOnly", { colors: listed(only), n: only.length })}` : always;
 }
 
@@ -882,8 +883,8 @@ function CrateInside({ crate, onPeek }: { crate: CrateDef; onPeek: (it: PeekItem
               <div class="tier-items" data-tier={tier}>
                 {defs.map((def) => {
                   const d = itemDef(def)!;
-                  // (A boss crate's own ride in Rainbow, one of the exclusive colors it always comes in: the review, Dec 5.)
-                  const ride = def === (crate as Partial<BossCrateDef>).ride;
+                  // (A boss crate's own rides in Rainbow, one of the exclusive colors it always comes in: the review, Dec 5.)
+                  const ride = (crate as Partial<BossCrateDef>).rides?.includes(def);
                   const finish = { def, color: ride ? "rainbow" : "red", color2: "emerald", blemish: 12, seed: 1 };
                   return (
                     <button type="button" key={def} class={`crate-tile${frameClass(d.tier)}`} aria-label={t("locker.preview", { item: d.name })} onClick={() => onPeek(finish)}>
@@ -919,7 +920,7 @@ function CratePage({ crate, resume, direct = false, onResumed, onBack }: { crate
   const { profile } = useAccount();
   const locker = profile?.locker;
   // (An admin's bonus pool has the bosses not yet released too, as the server rolls it: bonusPool(admin). #923's review, Nov 25.)
-  const admin = !!profile?.admin;
+  const admin = adminTools();
   const held = heldOf(locker, crate);
   const keys = keysOf(locker);
   // (The Claus Crate, Dec 17: Santa's prize opens with no key.)
@@ -1363,7 +1364,7 @@ const bossRideColor = () => BOSS_CRATE_RIDERS.exclusiveColors[Math.floor(Math.ra
 /** A second spin's decoys: the crate's Transcendent items by their odds. */
 const itemTile = (crate: CrateDef) => {
   const list = fischerOdds(crate);
-  const ride = (crate as Partial<BossCrateDef>).ride;
+  const { rides } = crate as Partial<BossCrateDef>;
   return (): Tile => {
     const def = pickWeighted(list).item;
     // (A HunChess ride's decoy in its own finish: no blotches, no other colors. A boss crate's own ride in one of its exclusive colors.)
@@ -1371,7 +1372,7 @@ const itemTile = (crate: CrateDef) => {
     const finish = decoyFinish();
     // (An item with colors of its own, the Carrot sword: a decoy in one of them, by their odds.)
     const own = ownColors(def);
-    return { kind: "item", def, finish: def === ride ? { ...finish, color: bossRideColor() } : own ? { ...finish, color: pickWeighted(own).id } : finish };
+    return { kind: "item", def, finish: rides?.includes(def) ? { ...finish, color: bossRideColor() } : own ? { ...finish, color: pickWeighted(own).id } : finish };
   };
 };
 
@@ -1817,23 +1818,27 @@ export function BonusCard({ crate, says = t("crates.bonusBanner") }: { crate: Cr
   const { Crate } = CRATE_LOOKS[crate.look];
   const boss = isBossCrate(crate) ? crate.boss : null;
   const drawn = boss && BOSS_CRATE_PICS[boss] ? boss : null;
-  return (
-    <>
-      <span class="reveal-tier">{says}</span>
-      <span class="reveal-art cox-bonus-art">
-        {drawn ? <BossCratePic boss={drawn} /> : <Crate />}
-        {!drawn && boss && (
-          <span class="crate-row-token">
-            <TokenArt boss={boss} />
-          </span>
-        )}
-      </span>
-      <strong class="reveal-name">
-        <CrateName name={crate.name} />
-      </strong>
-    </>
-  );
+  return BonusFace({
+    says,
+    under: <strong class="reveal-name"><CrateName name={crate.name} /></strong>,
+    children: [
+      drawn ? <BossCratePic boss={drawn} /> : <Crate />,
+      !drawn && boss && (
+        <span class="crate-row-token">
+          <TokenArt boss={boss} />
+        </span>
+      ),
+    ],
+  });
 }
+/** What a card on the short beam holds (`BonusStage`): its line, its picture and what goes under it (a crate's name). (The Welcome Chest's own too.) */
+export const BonusFace = ({ says, under, children }: { says: string; under: ComponentChildren; children: ComponentChildren }) => (
+  <>
+    <span class="reveal-tier">{says}</span>
+    <span class="reveal-art cox-bonus-art">{children}</span>
+    {under}
+  </>
+);
 
 /** An opening's two items (a bonus crate's and the first's, Dec 23): which card is up, and a tap for the other. */
 type Pair = { items: ItemInstance[]; at: number; onPick: (i: number) => void };

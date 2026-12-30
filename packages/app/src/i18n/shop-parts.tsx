@@ -79,7 +79,7 @@ export function purityOdds(weight: number, total = 100, english = false): string
   return english ? `${Number(p.toFixed(3))}%` : percent(Number(p.toFixed(3)));
 }
 /** What a crate is or holds, under its name: core's `blurb` in the language shown (a boss's crate: its ride and the Beta Crate's gear). */
-export const crateBlurb = (c: { id: string; ride?: string }): string => (c.ride ? t("crates.blurb.boss", { ride: itemDef(c.ride)!.name }) : t(`crates.blurb.${c.id}` as Key));
+export const crateBlurb = (c: { id: string; rides?: readonly string[] }): string => (c.rides ? t("crates.blurb.boss", { ride: c.rides.map((id) => itemDef(id)!.name).join(", ") }) : t(`crates.blurb.${c.id}` as Key));
 /** "Not tradeable", or the crate's items that trade all the same (core's crateTradeLine). */
 export function tradeWords(crate: { id: string; items: readonly string[] }): string {
   const the = (name: string) => (lang() !== "en" || /^\S+'s /.test(name) ? name : `the ${name}`);

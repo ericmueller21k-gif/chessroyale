@@ -177,6 +177,65 @@ describe("a solo boss battle kept on the device, resumed (step 2)", () => {
     }
   }, 120_000);
 
+  it("bots beside you, a reload on your turn: the picks they'd made, on screen before yours, are the ones the rejoin plays (Dec 30)", async () => {
+    const m = battle({ ...ALONE, ...soloPartySettings([{ name: "Bea", rating: 700 }, { name: "Cal", rating: 700 }], ALONE) });
+    m.start();
+    await until(m, () => yourTurn(m), "your first turn");
+    // (A battle is kept from your first move on.)
+    pick(m);
+    await until(m, () => yourTurn(m) && m.moves.length === 1, "your 2nd turn");
+    const bots = (g: SoloMatch) => new Map((g.livePicks() ?? []).filter((p) => p.playerId !== HUMAN).map((p) => [p.playerId, p.move]));
+    await until(m, () => bots(m).size === 2, "both bots' picks");
+    const shown = bots(m);
+    const k = loadKeptSolo()!;
+    expect(new Map(k.kept.planned?.picks)).toEqual(shown);
+    m.dispose();
+    // (Drawn afresh they'd differ now and then: several rejoins.)
+    for (let i = 0; i < 6; i++) {
+      const r = resumed(structuredClone(k));
+      await until(r, () => yourTurn(r) && bots(r).size === 2, "your turn, resumed");
+      expect(bots(r)).toEqual(shown);
+      r.dispose();
+    }
+  }, 120_000);
+
+  it("a bot's power-up pick, the engine's best move: its check on your turn and no move with it, a reload the same; the move once you've picked (Dec 30)", async () => {
+    // (Each move far worse than the one before it, from the last one listed: whichever a power bars, a bot spends its power-up on the best left.)
+    const lines = (fen: string, moves: string[]) =>
+      moves.map((move) => ({ move, expected: Math.max(0.05, 0.9 - 0.2 * [...legalMoves(fen)].reverse().indexOf(move)) })).sort((a, b) => b.expected - a.expected);
+    const sharp = { ...engine, topMoves: async (fen: string, n: number) => lines(fen, legalMoves(fen)).slice(0, n), scoreMoves: async (fen: string, moves: string[]) => lines(fen, moves), scoreMovesAt: async (fen: string, moves: string[]) => lines(fen, moves) } as unknown as UciEngine;
+    const alone = { ...ALONE, bossId: "gingerbread", bossPowerTest: undefined } as Settings;
+    const m = battle({ ...alone, ...soloPartySettings([{ name: "Bea", rating: 700 }, { name: "Cal", rating: 700 }], alone) }, false, Date.now(), [sharp]);
+    m.start();
+    await until(m, () => yourTurn(m), "your first turn");
+    pick(m);
+    await until(m, () => m.phase.kind === "reveal" || m.phase.kind === "boss", "the move played");
+    // (As the Last Stand gives them.)
+    m.runner.state = { ...m.runner.state, players: m.runner.state.players.map((p) => (p.id === "bot0" ? { ...p, powerUps: 1 } : p)) };
+    const seen = (g: SoloMatch, id = "bot0") => (g.livePicks() ?? []).find((p) => p.playerId === id && p.at <= Date.now());
+    const hidden = (g: SoloMatch) => {
+      expect(g.runner.plannedPicks().powerUps).toEqual(["bot0"]);
+      expect(seen(g)).toEqual({ playerId: "bot0", move: null, at: expect.any(Number) });
+      expect(seen(g, "bot1")!.move).toEqual(expect.any(String));
+      // Counted as picked like any other; its power-up isn't taken off until the move is scored.
+      expect(g.done.has("bot0")).toBe(true);
+      expect(g.standings().find((x) => x.id === "bot0")!.powerUps).toBe(1);
+    };
+    await until(m, () => yourTurn(m) && m.moves.length === 1 && !!seen(m) && !!seen(m, "bot1"), "both bots' checks");
+    hidden(m);
+    const k = structuredClone(loadKeptSolo()!);
+    m.dispose();
+    const r = resumed(k, [sharp]);
+    await until(r, () => yourTurn(r) && !!seen(r) && !!seen(r, "bot1"), "the same, resumed");
+    hidden(r);
+    const move = new Map(k.kept.planned!.picks).get("bot0");
+    expect(move).toBe(lines(board(r).fen, r.runner.crowdAllowed() ?? legalMoves(board(r).fen))[0]!.move);
+    pick(r);
+    await until(r, () => !yourTurn(r) && !!seen(r)?.move, "its move, once you've picked");
+    expect(seen(r)!.move).toBe(move);
+    r.dispose();
+  }, 120_000);
+
   it("kept with your move in: a reload before his reply never takes it back (his reply is played on the rejoin)", async () => {
     // (Ginger, no power's test switch: his first turn is a move.)
     const m = battle({ ...ALONE, bossId: "gingerbread", bossPowerTest: undefined } as Settings);
