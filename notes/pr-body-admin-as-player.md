@@ -24,7 +24,7 @@
 - `soundtrack.test.ts`: an admin seen as a player by `?as=player` → also by the cookie alone.
 - New: `plays-as-admin.test.ts` (each place both ways; it fails when a new place asks `isAdmin` or a seat's `staff` without a listed reason), and in `admin-tools.test.ts` the cookie and the drawing switches.
 
-**Tests:** on 375026a4c, with main and #1910 merged in: the typecheck and every unit test folder pass (12,895 pass, 6 skipped). Local e2e: `admin-tools` passes on phone and desktop. `?fps` in a room and three `?sky=` town tests passed before the last fixes and the last merge of main. In a browser with two tabs, on a server without test switches: flipped in one tab, a ranked 1 v 1 and a Squads lobby from each tab were a player's, and seats already held kept how they were taken.
+**Tests:** on 308596025, with main and #1924 merged in: the typecheck and every unit test folder pass (12,926 pass, 6 skipped). Local e2e: `admin-tools` passes on phone and desktop. `?fps` in a room and three `?sky=` town tests passed before the last fixes and the last merge of main. In a browser with two tabs, on a server without test switches: flipped in one tab, a ranked 1 v 1 and a Squads lobby from each tab were a player's, and seats already held kept how they were taken.
 
 Lane: full (rolls and stored items). Please add the `full-e2e` label.
 
