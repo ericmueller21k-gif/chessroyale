@@ -23806,6 +23806,15 @@ button.sq-tiny {
   outline-offset: 1px;
   border-radius: 6px;
 }
+/* (A party of four is four frames side by side, Dec 30: each stays inside its share of the gap, or they were drawn over each other, and the
+   pawns a tenth smaller, so a tall hat clears the squad's name and a long weapon its neighbor's frame.) */
+.sq-room .fd-seat:is(.you, .friend) {
+  outline-offset: -1px;
+}
+.sq-room .fd-pawn-box {
+  scale: 0.9;
+  transform-origin: 50% 90%;
+}
 /*
  * A computer's lobby (the home frame, 1024 px and up): the box is the seats' cell of the queue's grid, as wide as its column, on the panel;
  * the seats keep their width inside it (--q-grid), and the squads use the whole width, four across (until Dec 17 they had no cell of their
