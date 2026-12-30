@@ -298,13 +298,19 @@ export class SquadsClient {
       return true;
     },
     changed: () => this.emit(),
+    // (Back on the page: the match as it stands, so its clock is right.)
+    woke: () => {
+      if (!this.lobby || this.lobby.phase === "waiting" || this.lobby.phase === "results" || this.placed || this.left) return false;
+      this.sync();
+      return null;
+    },
   });
   private get closed(): boolean {
     return this.link.closed;
   }
   /** The connection dropped and is being made again: the screens say "Reconnecting…". */
   get reconnecting(): boolean {
-    return this.link.down;
+    return this.link.downShown;
   }
   private readonly clock = new ServerClock();
   private get url(): string {
@@ -636,7 +642,9 @@ export class SquadsClient {
 
   protected onMessage(msg: SquadsServerMessage) {
     // (The clock on the screen, not `deviceNow`: in the Squads tutorial both ends run on the tutorial's. A real match never runs under one: link.ts.)
-    this.clock.heard(msg.now, Date.now());
+    const asked = msg.t === "welcome" ? this.link.asked : null;
+    if (asked !== null) this.clock.woke(msg.now, Date.now(), asked);
+    else this.clock.heard(msg.now, Date.now(), this.link.late);
     switch (msg.t) {
       case "welcome":
         this.link.welcomed();

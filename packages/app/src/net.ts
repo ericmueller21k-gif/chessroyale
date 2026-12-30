@@ -7,7 +7,7 @@ import { engineSpeed, ownEngine } from "./engine.ts";
 import { lastBoss } from "./boss-history.ts";
 import { steadyBots } from "./first-games.ts";
 import { showBanNotice } from "./components/FairPlay.tsx";
-import { BOSS_BRAIN, BOSS_POWERS, CRYSTAL_BALL, DEFAULT_SETTINGS, LEAVING, SERVER_LINES, stackEndMs, stackSliding, stackTapMs, heldVotes, isMidgameVote, mulberry32, type MatchmakingType, botChoose, botLeanFor, botThinkMs as thinkMs, castPregameVote, type Augment, type ItemLook, type SantaHats, type Settings, type SlamPiece } from "@chessroyale/core";
+import { BOSS_BRAIN, BOSS_POWERS, CRYSTAL_BALL, DEFAULT_SETTINGS, LEAVING, SERVER_LINES, WAKE, stackEndMs, stackSliding, stackTapMs, heldVotes, isMidgameVote, mulberry32, type MatchmakingType, botChoose, botLeanFor, botThinkMs as thinkMs, castPregameVote, type Augment, type ItemLook, type SantaHats, type Settings, type SlamPiece } from "@chessroyale/core";
 import {
   legalMoves,
   toSan,
@@ -337,6 +337,12 @@ export class NetMatch implements GameView {
       this.droppedIn = this.key;
       this.emit();
     },
+    // (Back on the page: the turn as it stands, on a fresh socket, so its clock is right. A live match only.)
+    woke: () => {
+      if (!this.started || this.phase.kind === "results" || this.phase.kind === "loading" || this.resigning) return false;
+      this.droppedIn = this.key;
+      return this.helloNow();
+    },
   });
   /** The round this page's connection dropped in, till it's back: a party's pick changed meanwhile is the newer one ("round"). */
   private droppedIn: string | null = null;
@@ -347,7 +353,7 @@ export class NetMatch implements GameView {
   }
   /** The connection dropped mid-match and is being made again: the screens say "Reconnecting…". */
   get reconnecting(): boolean {
-    return this.link.down;
+    return this.link.downShown;
   }
   private listeners = new Set<() => void>();
   private readonly clock = new ServerClock();
@@ -635,7 +641,17 @@ export class NetMatch implements GameView {
     };
   }
   private emit() {
+    if (this.settling) return;
     this.listeners.forEach((l) => l());
+  }
+  /** Back on the page and the match told again (`woke`): its messages come one after another, and are drawn as one. */
+  private settling: ReturnType<typeof setTimeout> | null = null;
+  private settle() {
+    if (this.settling) clearTimeout(this.settling);
+    this.settling = setTimeout(() => {
+      this.settling = null;
+      this.emit();
+    }, WAKE.settleMs);
   }
   private setPhase(p: Phase) {
     this.phase = p;
@@ -688,6 +704,7 @@ export class NetMatch implements GameView {
 
   dispose() {
     this.link.dispose();
+    if (this.settling) clearTimeout(this.settling);
     this.stackStop();
     this.phase2.dispose();
     this.unPremoves();
@@ -758,7 +775,11 @@ export class NetMatch implements GameView {
   }
 
   private onMessage(m: ServerMessage) {
-    this.clock.heard(m.now, deviceNow());
+    const asked = m.t === "welcome" ? this.link.asked : null;
+    if (asked !== null) {
+      this.clock.woke(m.now, deviceNow(), asked);
+      this.settle();
+    } else this.clock.heard(m.now, deviceNow(), this.link.late);
     if ("slots" in m && m.slots) this.slotList = m.slots;
     switch (m.t) {
       case "welcome":
@@ -825,9 +846,12 @@ export class NetMatch implements GameView {
       case "opening":
         return this.setPhase({ kind: "opening", boards: m.boards.map((b) => this.toView(b)) });
       case "round":
-        this.extraWaits.clear();
         this.begun = true;
         const same = m.key === this.key;
+        // (The round this page is already on, sent again: what the page has of it stays, a power-up's moves and his strike with it.)
+        const on = same && (this.phase.kind === "play" || this.phase.kind === "scoring" || this.phase.kind === "watching") ? this.phase : null;
+        const strike = on && on.kind !== "watching" ? on.strike : undefined;
+        if (!same) this.extraWaits.clear();
         // (Back in a round: your pick as the server has it, else the one made here as the connection dropped, which goes again below.)
         const kept = same ? this.myPick : null;
         // (A party's pick can change: one changed here while the connection was down is kept over the server's older one. Only on the page
@@ -837,16 +861,16 @@ export class NetMatch implements GameView {
         const mine = m.back?.pick !== undefined && !newer ? m.back.pick : kept;
         this.key = m.key;
         this.kingCalled = !!m.back?.king;
-        this.darkNote = null;
+        if (!same) this.darkNote = null;
         // Boss battle: the battle as it stands (his charges; after his Last Stand, the move he took back).
         if (m.boss) this.setBoss(m.boss);
         // (Wrangler's showdown may follow this turn: the host scouts line-ups while the crowd thinks.)
         if (m.boss) this.scoutShowdown(m.boss);
-        this.tally = null;
+        if (!same) this.tally = null;
         this.myPick = mine;
         this.myPickAt = same && mine === kept ? this.myPickAt : mine ? Date.now() : null;
-        this.hint = null;
-        this.progress.start(m.botsDoneIn ?? {}, this.local(m.startsAt ?? m.now) - Date.now());
+        if (!same) this.hint = null;
+        if (!on) this.progress.start(m.botsDoneIn ?? {}, this.local(m.startsAt ?? m.now) - Date.now());
         for (const id of m.back?.moved ?? []) this.progress.mark(id);
         this.stage = m.stage;
         this.roundsPlayed = m.round;
@@ -878,12 +902,13 @@ export class NetMatch implements GameView {
             if (this.myId) this.progress.mark(this.myId);
           }
           if (!this.party && (mine !== null || m.back?.pick !== undefined)) {
-            return this.setPhase({ kind: "scoring", board: this.toView(m.board), move: mine, ...(stall ? { stall } : {}), movedAt: Date.now() });
+            return this.setPhase({ kind: "scoring", board: this.toView(m.board), move: mine, ...(strike ? { strike } : {}), ...(stall ? { stall } : {}), movedAt: (on?.kind === "scoring" ? on.movedAt : undefined) ?? Date.now() });
           }
-          this.lookAways.start();
-          this.setPhase({ kind: "play", board: this.toView(m.board), startsAt, deadline, allowedMs: Math.max(0, deadline - startsAt - paused), ...(m.moveClock ? { clock: m.moveClock } : {}), ...(stall ? { stall } : {}), ...(m.extras !== undefined ? { extras: m.extras } : {}) });
+          // (Fair play's count for this turn goes on: looking away is what brought it here again.)
+          if (on?.kind !== "play") this.lookAways.start();
+          this.setPhase({ kind: "play", board: this.toView(m.board), startsAt, deadline, allowedMs: Math.max(0, deadline - startsAt - paused), ...(m.moveClock ? { clock: m.moveClock } : {}), ...(strike ? { strike } : {}), ...(stall ? { stall } : {}), ...(m.extras !== undefined ? { extras: m.extras } : {}) });
           // (Back on a turn your Crystal Ball helped (a reload or reconnect; v2, Dec 7, phase C): its lines again, until your move goes in.)
-          if (this.myId && this.boss && helpedOn(this.boss.towerItems, this.myId, this.boss.crowdMoves)) this.showHints();
+          if (this.myId && !this.hint && this.boss && helpedOn(this.boss.towerItems, this.myId, this.boss.crowdMoves)) this.showHints();
           return;
         }
         return this.emit();

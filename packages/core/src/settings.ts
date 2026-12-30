@@ -5113,6 +5113,12 @@ export const SEARCH_PUZZLES = {
  * RANKED_1V1.joinSeconds, as its opponent may be found and waiting. Each one in a row waits twice as long, at most `askMaxMs`.
  */
 export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000, quickTries: 20, pingEveryMs: 5_000, deadAfterMs: 10_000, askMs: 6_000, askMaxMs: 24_000 };
+/**
+ * A match's page shown again (the 50 v 50, raids and Squads; the app's link.ts; Dec 30): hidden more than `awayMs`, it asks for the match afresh.
+ * For `queueMs` after it's shown, what's heard may have waited out the sleep and never sets the clock back. "Reconnecting…" waits `quietMs`.
+ * `settleMs`: what the match says again then is drawn as one.
+ */
+export const WAKE = { awayMs: 5_000, queueMs: 1_000, quietMs: 1_500, settleMs: 60 };
 /** The 50 v 50's and Squads' tries to connect again: DUEL_LINK's waits for the first `quickTries` (about 10 s), then up to `slowMs` apart.
  * `lateMs`: a party's first connection still not made says "Connecting…" from then on. */
 export const MATCH_LINK = { quickTries: 8, slowMs: 8_000, lateMs: 3_000 };
