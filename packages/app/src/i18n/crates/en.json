@@ -53,7 +53,7 @@
   "crates.picked": "{crate} is in your inventory.",
   "crates.openThis": "Open this crate",
   "crates.inside": "What's inside",
-  "crates.exclusive": "{ride} from this crate always comes in {colors}, each equally likely.",
+  "crates.exclusive": "{ride} from this crate always {n|comes|come} in {colors}, each color equally likely.",
   "crates.exclusiveOnly": "{colors} {n|comes|come} from nowhere else.",
   "crates.spin": "Transcendent spin",
   "crates.rider": "Rider",
