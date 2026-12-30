@@ -15,10 +15,15 @@ passes about 400 lines, move everything older than a week to the top of the arch
 - **Helpers:** lettering session_01JuCWRrWWC9BFZauxun14qF done. **Screen fitting: Eric said YES (Dec 30, ~01:40Z).** Building: session_01JuCWRvhCES6zHsthTgyUCq, `claude/fit-screens`, `briefs/fit-screens-build.md` (full lane: a fresh reviewer after it). Proof's helper done. **Admin sweep (Eric, Dec 30):** `claude/admin-sweep`, `briefs/admin-sweep.md`, session_01JuCWRs5aXXhBJduHcN7DZA. Both slots used. Watch: languages-guard's Weekly Cup page can be measured before the account's answer
   (home's chat box "turn on chat" missing in one language): its ready check needs that wait; the file is a guard, so the fix needs Eric's OK if it ever fails in CI.
 - **Walking Eric through the opening setup, ONE step per message** (`notes/ERIC-SETUP.md`, end). Done: public pages, Stripe activated. Now: Stripe's public details.
-- **Limit: two helpers at once** (Eric, Dec 25), reviewers included; Opus 5.6 at high.
+- **NO limit on helpers until about Jan 1, 02:05Z** (Eric, Dec 30), then two at once again; Opus 5.6 at high.
 - **To do after these:** raids' "cut" pop-up if Eric likes the 50 v 50 one; Bramble opened to players when Eric says.
 
 ## Newest first
+
+- **Dec 30 ~02:10Z. Eric's newest:** tower shop design liked ("New shop looks much better") = build it. New: focus mode in 1 v 1; a board for White and one for Black with "?" = random owned; look over 1 v 1 ("flawless"); a few Mythic boards for sale, one a twinkle,
+  one Fire and Ice (earned: the Stranger on floor 30), with a preview in the shop; look at the etchings and blacksmith ("half assed", he doesn't know what it needs). Mock-ups first: Bramble's rides, Mythic boards. Helpers (briefs of the same name), all from main:
+HELPERS_HERE
+- **Admin sweep's first answers:** unlimited power-ups = Practice mode in his own Settings (players can't have it); the Handbook is the same for him and players (terms, privacy lines mention testers).
 
 - **Dec 30 ~02:00Z. Eric's new asks** ("gonna try to knock out as much as we can these next 2 days"):
   1. **Battle Tower shop revamp:** he sees a proposed design BEFORE anything is built. The director is drawing it (page: `town/TowerShop.tsx`, `tower.css` `.tws*`; alone at `/tower-shop-preview.html`).
