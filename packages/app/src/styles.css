@@ -26339,42 +26339,39 @@ button.sq-tiny {
   /* (Right under the pawns; what's left goes under the board, above the row. Its padding keeps a clear buffer over the row: with the
      foot's 10px gap, about 36px on a small phone and 40px from 750px tall up.) */
   justify-content: flex-start;
-  gap: 6px;
   padding-bottom: clamp(14px, var(--app-h) * 0.04, 30px);
 }
-/* (Eric, Dec 17: "those puzzles are way too big": at most 76% of the width, the room's height, and 440px. The room's height less the
-   head's 38px over the board and Retry's 30px under it.) */
-.dv-pz-board,
-.dv-pz-foot {
+/* (Eric, Dec 17: "those puzzles are way too big": at most about 76% of the width, the room's height, and 440px. The room's height less the
+   head over the board and Retry under it, 28px each. In steps the board draws in whole squares, so both lines end at its edges; 1/64px more, so it never snaps a step under.) */
+.dv-pz > * {
+  --pz: calc(round(down, min(77cqw, 100cqh - 56px, 440px), 8px) + 1px / 64);
   flex: none;
-  width: min(76cqw, 100cqh - 68px, 440px);
+  width: var(--pz);
 }
-/* (Its line as wide as the board, and never too narrow for the stars and "Hide puzzles": wider than a really small phone's board.) */
-.dv-pz-head {
-  flex: none;
-  width: min(100cqw, max(min(76cqw, 100cqh - 68px, 440px), 270px));
-}
+/* (`--edge` over the board; its letters get smaller on a small board, to 11px, the stars first, so the line is never wider.) */
 .dv-pz-head {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 8px;
-  height: 32px;
+  height: 28px;
+  padding-bottom: calc(var(--edge) - 1px);
+  font-size: clamp(11px, var(--pz) * 0.049, 13px);
+  line-height: 1;
 }
 .dv-pz-level .fit {
   vertical-align: baseline;
 }
 .dv-pz-level {
-  font-size: 13px;
   font-weight: 700;
   color: var(--fd-sub);
   white-space: nowrap;
 }
 /* Filled stars solid gold; hollow ones the same star, its outline only. */
 .dv-pz-stars {
-  margin-left: 4px;
-  font-size: 17px;
-  letter-spacing: 2px;
+  margin-left: 0.1em;
+  font-size: clamp(11px, var(--pz) * 0.1 - 9px, 17px);
+  line-height: 0;
+  letter-spacing: 0.1em;
   color: var(--fd-gold-text);
 }
 .dv-pz-hollow {
@@ -26389,15 +26386,13 @@ button.sq-tiny {
 .dv-pz-hide {
   position: relative;
   display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 32px;
+  align-items: baseline;
+  gap: 0.35em;
   padding: 0;
   border: 0;
   background: none;
   color: var(--fd-sub);
   font: inherit;
-  font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
@@ -26405,11 +26400,14 @@ button.sq-tiny {
 .dv-pz-hide::before {
   content: "";
   position: absolute;
-  inset: -12px 0 0 0;
+  inset: auto 0 0 0;
+  height: 44px;
 }
 .dv-pz-box {
-  width: 14px;
-  height: 14px;
+  box-sizing: border-box;
+  translate: 0 0.15em;
+  width: 1.1em;
+  height: 1.1em;
   border: 1.5px solid var(--fd-sub);
   border-radius: 3px;
   display: grid;
@@ -26425,11 +26423,13 @@ button.sq-tiny {
   transform: rotate(45deg);
 }
 /* Retry: under the board, its words' right edge on the board's (Eric, Dec 21: "just the text retry with the little icon … at the bottom
-   right of the board flush with the edge"). Its tap area: 44px tall from the board's bottom edge down, never over a square. */
+   right of the board flush with the edge"), `--edge` under it. Its tap area: 44px tall from the board's bottom edge down, never over a
+   square. */
 .dv-pz-foot {
   display: flex;
   justify-content: flex-end;
-  height: 24px;
+  height: 28px;
+  padding-top: calc(var(--edge) - 3px);
 }
 .dv-pz-retry {
   position: relative;
@@ -26442,6 +26442,7 @@ button.sq-tiny {
   background: none;
   color: var(--fd-text);
   font: inherit;
+  line-height: 1;
   /* (The room its words have in every language: free under the board.) */
   min-width: 9em;
   justify-content: flex-end;
@@ -26452,7 +26453,7 @@ button.sq-tiny {
 .dv-pz-retry::before {
   content: "";
   position: absolute;
-  inset: -6px -8px -14px -12px;
+  inset: -4px -8px -16px -12px;
 }
 .dv-pz-retry [aria-hidden] {
   font-size: 16px;
