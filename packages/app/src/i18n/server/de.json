@@ -6,6 +6,7 @@
   "server.accountsOff": "Konten sind noch nicht eingerichtet.",
   "server.noAccount": "Auf diesem Gerät gibt es noch kein Konto.",
   "server.otherAccount": "Ein anderes Konto ist angemeldet.",
+  "server.oldPage": "Diese Seite ist veraltet. Lade sie neu und versuch es nochmal.",
   "server.emailOff": "Die Anmeldung per E-Mail ist noch nicht eingerichtet.",
   "server.googleOff": "Die Anmeldung mit Google ist noch nicht eingerichtet.",
   "server.notEmail": "Das sieht nicht nach einer E-Mail-Adresse aus.",

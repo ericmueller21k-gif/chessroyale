@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { CODE_LINES, codeHash, createGuest, createSession, ensureSchema, googleVouches, purgeEmailCodes, purgeSessions, recordResult, sha256, startEmailCode, userFromToken, verifyEmailCode } from "../src/accounts.ts";
 import { purgeIdleGuests } from "../src/account-data.ts";
 import { cachedUserId } from "../src/presence.ts";
-import { ADMIN, CAPACITY, PAGE_TOO_OLD, SERVER_LINES } from "@chessroyale/core";
+import { ADMIN, CAPACITY, SERVER_LINES } from "@chessroyale/core";
 import { STALE_ADMIN, adminPage } from "../src/admin.ts";
 import { handlePaymentsAdmin } from "../src/payments-admin.ts";
 import { GOOGLE_ADDED, SENDS_FROM_HERE, TURNSTILE_LINE, handleAccountApi, longCodeRefused, readCookie } from "../src/api.ts";
@@ -131,29 +131,46 @@ describe("issue 1: a new session at every sign-in, and Sign out everywhere", () 
   });
 });
 
-it("a sign-out, everywhere too, or a delete is for the account the page shows: another's id is refused with nothing done; none is a page from before (Dec 30)", async () => {
-  const s = await setUp();
+it("a request about the account is for the account the page shows: another's id is refused with nothing done; none is a page from before (Dec 30)", async () => {
+  const s = await setUp({ PASSWORD_KEY: "k".repeat(40) });
   const count = (id: string) => (s.db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?").get(id) as { n: number }).n;
+  const account = (id: string) => ({ ...(s.db.prepare("SELECT email, pass_at FROM users WHERE id = ?").get(id) as object) });
   let n = 0;
-  for (const [path, body, old] of [["/api/auth/logout", {}, 200], ["/api/auth/logout/everywhere", {}, 200], ["/api/me/delete", { confirm: "delete" }, 409]] as const) {
+  // [the route, its body, the answer with the right id, with none]
+  for (const [path, body, right, old] of [
+    ["/api/auth/logout", {}, 200, 200],
+    ["/api/auth/logout/everywhere", {}, 200, 200],
+    ["/api/me/delete", { confirm: "delete" }, 200, 409],
+    ["/api/me/password", { password: "nine quiet harbors" }, 200, 409],
+    // (These accounts have an email already: past the check, that's what they're told.)
+    ["/api/me/email", { email: "new@example.com", code: "000000" }, 409, 409],
+    ["/api/me/data", null, 200, 200],
+  ] as const) {
     const signedIn = async () => {
       const token = sessionOf(await signUp(s, sessionOf(await s.call("/api/me"))!, `shown${n++}@example.com`))!;
-      return { token, id: (await userFromToken(s.sql, token, Date.now()))!.id };
+      const { id } = (await userFromToken(s.sql, token, Date.now()))!;
+      const name = await s.call("/api/me/name", { method: "POST", cookie: `hc_session=${token}`, body: { name: `Shown${n}` } });
+      expect(name.status).toBe(200);
+      return { token, id };
     };
     const [me, bo, third] = [await signedIn(), await signedIn(), await signedIn()];
-    const ask = async (who: { token: string }, more: object) => {
-      const r = await s.call(path, { method: "POST", cookie: `hc_session=${who.token}`, body: { ...body, ...more } });
+    const ask = async (who: { token: string }, more: { user?: string }) => {
+      const cookie = `hc_session=${who.token}`;
+      const r = await (body ? s.call(path, { method: "POST", cookie, body: { ...body, ...more } }) : s.call(`${path}${more.user ? `?user=${more.user}` : ""}`, { cookie }));
       return { status: r.status, message: ((await r.json()) as { message?: string }).message };
     };
+    const before = [account(me.id), account(bo.id)];
     expect(await ask(me, { user: bo.id }), path).toEqual({ status: 409, message: SERVER_LINES.otherAccount });
-    expect([count(me.id), count(bo.id)], path).toEqual([1, 1]);
+    expect([count(me.id), count(bo.id), account(me.id), account(bo.id)], path).toEqual([1, 1, ...before]);
     expect((await userFromToken(s.sql, me.token, Date.now()))?.id, path).toBe(me.id);
-    expect((await ask(me, { user: me.id })).status, path).toBe(200);
-    expect([count(me.id), count(bo.id)], path).toEqual([0, 1]);
+    const mine = await ask(me, { user: me.id });
+    expect([mine.status, mine.message === SERVER_LINES.otherAccount], path).toEqual([right, false]);
+    expect([count(me.id), count(bo.id)], path).toEqual([/logout|delete/.test(path) ? 0 : 1, 1]);
+    const was = account(third.id);
     const none = await ask(third, {});
     expect(none.status, path).toBe(old);
-    if (old === 409) expect(none.message).toBe(PAGE_TOO_OLD);
-    expect(count(third.id), path).toBe(old === 409 ? 1 : 0);
+    if (old === 409) expect([none.message, count(third.id), account(third.id)], path).toEqual([SERVER_LINES.oldPage, 1, was]);
+    else expect(count(third.id), path).toBe(/logout/.test(path) ? 0 : 1);
   }
 });
 

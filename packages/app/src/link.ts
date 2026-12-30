@@ -466,27 +466,37 @@ export function saying(word: Promise<unknown>): void {
   unsaid.add(till);
 }
 
-/**
- * Once every last word on its way has been said, or after LEAVING.confirmWaitMs (no way through; those aren't waited for again). At once
- * when the page is hidden or closed, which may be the last thing it does: false.
- */
-export async function partingsSaid(): Promise<boolean> {
-  if (!unsaid.size) return true;
-  if (document.visibilityState === "hidden") return false;
-  const waited = [...unsaid];
-  let end!: (here: boolean) => void;
-  const enough = new Promise<boolean>((done) => (end = done));
-  const timer = setTimeout(() => end(true), LEAVING.confirmWaitMs);
-  const hidden = () => document.visibilityState === "hidden" && end(false);
-  const closed = () => end(false);
+/** Once `till` is done: true. At once when the page is hidden or closed, which may be the last thing it does: false. */
+export async function whileHere(till: Promise<unknown>): Promise<boolean> {
+  let gone!: () => void;
+  const left = new Promise<boolean>((done) => (gone = () => done(false)));
+  const hidden = () => globalThis.document?.visibilityState === "hidden" && gone();
+  hidden();
   globalThis.addEventListener?.("visibilitychange", hidden);
-  globalThis.addEventListener?.("pagehide", closed);
-  const here = await Promise.race([Promise.all(waited).then(() => true), enough]);
-  clearTimeout(timer);
-  globalThis.removeEventListener?.("visibilitychange", hidden);
-  globalThis.removeEventListener?.("pagehide", closed);
-  for (const word of waited) unsaid.delete(word);
-  return here;
+  globalThis.addEventListener?.("pagehide", gone);
+  try {
+    return await Promise.race([left, till.then(() => true)]);
+  } finally {
+    globalThis.removeEventListener?.("visibilitychange", hidden);
+    globalThis.removeEventListener?.("pagehide", gone);
+  }
+}
+
+/**
+ * Once every last word on its way has been said, or after LEAVING.confirmWaitMs (no way through). `waited`: the words this sign-out has
+ * waited for already, not waited for again. False: the page is hidden or closed (`whileHere`).
+ */
+export async function partingsSaid(waited = new Set<Promise<unknown>>()): Promise<boolean> {
+  const words = [...unsaid].filter((w) => !waited.has(w));
+  if (!words.length) return true;
+  for (const w of words) waited.add(w);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const enough = new Promise<void>((done) => (timer = setTimeout(done, LEAVING.confirmWaitMs)));
+  try {
+    return await whileHere(Promise.race([Promise.all(words), enough]));
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** The match, lobby or party at this socket's address has closed, by the server's word (its status: the same address without the "/ws"). */

@@ -6,6 +6,7 @@
   "server.accountsOff": "Pas encore de comptes ici.",
   "server.noAccount": "Pas encore de compte sur cet appareil.",
   "server.otherAccount": "Un autre compte est connecté.",
+  "server.oldPage": "Cette page n'est plus à jour. Rechargez-la et réessayez.",
   "server.emailOff": "Connexion par e-mail pas encore en place.",
   "server.googleOff": "Connexion Google pas encore en place.",
   "server.notEmail": "Cela ne ressemble pas à une adresse e-mail.",

@@ -55,12 +55,13 @@ it("signing out in his room leaves it, before the account goes; once out of the 
   vi.stubGlobal("document", { hidden: false });
   vi.stubGlobal("location", { search: "", hostname: "localhost" });
   vi.stubGlobal("fetch", async (url: string, init?: { body?: string }) => {
+    if (url.startsWith("/api/me")) return Response.json({ user: { id: "me", signedIn: true } });
     said.push(url === "/api/town/hidden" ? (JSON.parse(init!.body!) as { action: string }).action : url);
     return new Response(JSON.stringify({ in: false, people: 0, max: 4, count: 0, yours: false, names: [], others: [], bots: false, user: { id: "guest", signedIn: false } }), { status: 200, headers: { "content-type": "application/json" } });
   });
   try {
     for (const [out, want] of [[false, ["leave", "/api/auth/logout"]], [true, ["/api/auth/logout"]]] as const) {
-      state.profile = { user: { id: "me", signedIn: true } };
+      (account() as { profile: unknown }).profile = { user: { id: "me", signedIn: true } };
       const c = new HiddenRoomClient(() => null, () => undefined, () => undefined);
       c.start();
       if (out) c.leave();
@@ -83,6 +84,7 @@ it("the session ends only once his room has answered the leave (Dec 30)", async 
   vi.stubGlobal("document", { hidden: false });
   vi.stubGlobal("location", { search: "", hostname: "localhost" });
   vi.stubGlobal("fetch", async (url: string) => {
+    if (url.startsWith("/api/me")) return Response.json({ user: { id: "me", signedIn: true } });
     said.push(url);
     if (url === "/api/town/hidden") await new Promise<void>((done) => (answer = done));
     return Response.json({ user: { id: "guest", signedIn: false } });

@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Browser, type Page } from "@playwright/test";
 import { LEAVING, NAME_CHANGE_LINES, PASSWORD_CARD_LINES, PLAYER_AGE, RANKED_EMAIL_LINE, SIGN_UP_LINES, SUPPORT_CODE_LINE, ageClosedLine } from "@chessroyale/core";
 import { localSql, named, pageAccountId, pickMode, test } from "./helpers.ts";
 import { plainTag } from "./plain-tag.ts";
@@ -697,9 +697,11 @@ test("a sign-out still waiting for its lobby: the page loaded again is signed ou
   page.on("websocket", (ws) => /\/api\/lobby\//.test(ws.url()) && ws.on("framesent", (f) => said.push(`${ws.url().split("/").at(-2)} ${f.payload}`)));
   /** In a lobby, then Settings loaded by its address, where the leave's own socket waits for `go`. */
   let first = "";
+  let gone = Promise.resolve();
   let go = () => {};
   await page.routeWebSocket(/\/api\/lobby\//, async (ws) => {
-    if (first && ws.url().includes(first)) await new Promise<void>((done) => (go = done));
+    // (Every try of it: a socket held for long is given up and tried again.)
+    if (first && ws.url().includes(first)) await gone;
     ws.connectToServer();
   });
   const signOutHeld = async () => {
@@ -709,6 +711,7 @@ test("a sign-out still waiting for its lobby: the page loaded again is signed ou
     await play(page).click();
     await expect(page.locator(".fd-count-of")).toHaveText("/ 100", { timeout: 15_000 });
     first = await keptLobby(page);
+    gone = new Promise((done) => (go = done));
     await page.goto("/settings?nolanding");
     await page.getByRole("button", { name: "Sign out", exact: true }).click({ timeout: 10_000 });
   };
@@ -717,10 +720,13 @@ test("a sign-out still waiting for its lobby: the page loaded again is signed ou
     const real = window.setTimeout;
     window.setTimeout = ((fn: () => void, ms?: number) => real(fn, ms === most ? 60_000 : ms)) as typeof window.setTimeout;
   }, LEAVING.confirmWaitMs);
+  // (No route left as the page goes: the browser drops what a closing page sends while Playwright is stopping requests for one.)
+  await page.unrouteAll();
   await signOutHeld();
   await page.reload();
   await expect.poll(async () => (await me(page)).signedIn).toBe(false);
   await page.goto("about:blank");
+  await signInOn(page);
   expect((await page.request.post("/api/auth/password", { data: { who: name, password: PASS } })).status()).toBe(200);
   await signOutHeld();
   // (Its button greyed while it waits, in its place.)
@@ -730,12 +736,15 @@ test("a sign-out still waiting for its lobby: the page loaded again is signed ou
   await play(page).click();
   const second = await keptLobby(page);
   expect(second).not.toBe(first);
+  const out = page.waitForResponse("**/api/auth/logout");
   go();
-  await expect.poll(async () => (await me(page)).signedIn).toBe(false);
+  expect((await out).status()).toBe(200);
+  expect((await me(page)).signedIn).toBe(false);
   await expect.poll(() => said.filter((m) => m.endsWith(' {"t":"leave"}')).sort()).toEqual([`${first} {"t":"leave"}`, `${second} {"t":"leave"}`].sort());
 });
 
-test("a sign-out or a delete is for the account the page shows (Dec 30)", async ({ page, browser }) => {
+/** Two accounts, this page on the first: `as` signs its browser in to either, the page as it was. */
+async function twoAccounts(page: Page, browser: Browser) {
   await signInOn(page);
   const [mine, other] = [`Max${tag()}`, `Sam${tag()}`];
   const elsewhere = await browser.newContext(test.info().project.use);
@@ -749,6 +758,11 @@ test("a sign-out or a delete is for the account the page shows (Dec 30)", async 
   await signUp(page, mine);
   await closeWelcome(page);
   const as = async (who: string) => expect((await page.request.post("/api/auth/password", { data: { who, password: PASS } })).status()).toBe(200);
+  return { mine, other, as };
+}
+
+test("a sign-out or a delete is for the account the page shows (Dec 30)", async ({ page, browser }) => {
+  const { mine, other, as } = await twoAccounts(page, browser);
   await page.goto("/settings");
   await as(other);
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
@@ -765,4 +779,25 @@ test("a sign-out or a delete is for the account the page shows (Dec 30)", async 
   expect(await me(page)).toMatchObject({ name: other, signedIn: true });
   await as(mine);
   expect(await me(page)).toMatchObject({ name: mine, signedIn: true });
+});
+
+test("a new password is for the account its card opened for (Dec 30)", async ({ page, browser }) => {
+  const { mine, other, as } = await twoAccounts(page, browser);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Change your password" }).click();
+  const card = page.locator(".password-card");
+  await expect(card).toBeVisible();
+  await as(other);
+  if (await card.locator('[autocomplete="current-password"]').count()) await card.locator('[autocomplete="current-password"]').fill(PASS);
+  await card.locator('[autocomplete="new-password"]').fill("nine quiet harbors");
+  // (Asked twice: the page has read its account again by the second.)
+  for (let n = 0; n < 2; n++) {
+    const answer = page.waitForResponse((r) => r.url().endsWith("/api/me/password"));
+    await card.locator('[type="submit"]').click();
+    expect((await answer).status()).toBe(409);
+    await expect(card.getByRole("status")).toHaveText("Another account is signed in.");
+  }
+  // Both passwords are as they were.
+  await as(mine);
+  await as(other);
 });

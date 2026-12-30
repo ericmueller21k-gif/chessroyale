@@ -149,15 +149,16 @@ export const ROUTES: Row[] = [
   },
   {
     // (Asked by an account without an email; the code is wrong.)
-    method: "POST", path: "/api/me/email", who: "player", body: { email: "@email", code: "000000" }, ok: 400,
+    method: "POST", path: "/api/me/email", who: "player", body: { email: "@email", code: "000000", user: "@me" }, ok: 400,
     fields: {
       email: field("an email address", refused([...NOT_TEXT, "", "x", LONG], 400, SERVER_LINES.enterCode)),
       code: field("the code from the email", refused([...NOT_TEXT, "", "12345", LONG], 400, null)),
+      user: ownAccount,
     },
   },
   {
-    method: "POST", path: "/api/me/password", who: "player", body: { password: "a long password" }, first: [["POST", "/api/me/name", { name: "@name" }]],
-    fields: { password: newPassword },
+    method: "POST", path: "/api/me/password", who: "player", body: { password: "a long password", user: "@me" }, first: [["POST", "/api/me/name", { name: "@name" }]],
+    fields: { password: newPassword, user: ownAccount },
   },
   {
     method: "POST", path: "/api/me/flag", who: "player", body: { show: true, country: "US" },
@@ -171,7 +172,7 @@ export const ROUTES: Row[] = [
     method: "POST", path: "/api/me/points-back", who: "player", body: { upTo: 1 },
     fields: { upTo: field("the notice's number", refused(["x", {}, ["x"], TOO_BIG], 400, "Which notice?")) },
   },
-  { method: "GET", path: "/api/me/data", who: "player" },
+  { method: "GET", path: "/api/me/data", who: "player", fields: { "?user": field("the account's own id, or none", refused(["", "someone-else", LONG], 409, SERVER_LINES.otherAccount)) } },
   { method: "POST", path: "/api/me/delete", who: "player", body: { confirm: "delete", user: "@me" }, fields: { confirm: field('"delete"', refused([...NOT_TEXT, "", "yes", LONG], 400, SERVER_LINES.confirmDelete)), user: ownAccount } },
 
   // ---------------- The shop and the locker ----------------

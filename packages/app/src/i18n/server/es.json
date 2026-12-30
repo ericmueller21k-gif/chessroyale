@@ -6,6 +6,7 @@
   "server.accountsOff": "Las cuentas aún no están configuradas.",
   "server.noAccount": "Aún no hay ninguna cuenta en este dispositivo.",
   "server.otherAccount": "Hay otra cuenta abierta.",
+  "server.oldPage": "Esta página no está actualizada. Recárgala y vuelve a intentarlo.",
   "server.emailOff": "Entrar con email aún no está configurado.",
   "server.googleOff": "Entrar con Google aún no está configurado.",
   "server.notEmail": "Eso no parece una dirección de email.",

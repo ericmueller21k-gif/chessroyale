@@ -12,6 +12,8 @@ export const SERVER_LINES = {
   accountsOff: "Accounts aren't set up yet.",
   noAccount: "No account on this device yet.",
   otherAccount: "Another account is signed in.",
+  /** A page open since before a request about the account said which account it shows. */
+  oldPage: "This page is out of date. Reload it and try again.",
   emailOff: "Email sign-in isn't set up yet.",
   googleOff: "Google sign-in isn't set up yet.",
   notEmail: "That doesn't look like an email address.",

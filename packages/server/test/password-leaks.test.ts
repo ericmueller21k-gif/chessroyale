@@ -76,7 +76,7 @@ describe("a password and its hash", () => {
     await w.browser().call("POST", "/api/auth/password", { who: "Ann Lee", password: WRONG });
     await w.browser().call("POST", "/api/auth/password", { who: "Nobody", password: WRONG });
     await w.browser().call("POST", "/api/auth/signup", { name: "Ann Lee", password: PASS });
-    expect((await b.call("POST", "/api/me/password", { password: NEXT, now: PASS })).status).toBe(200);
+    expect((await b.call("POST", "/api/me/password", { user: id, password: NEXT, now: PASS })).status).toBe(200);
     hashes.push((await w.sql.first<{ hash: string }>("SELECT hash FROM passwords"))!.hash);
     for (const path of ["/api/me", "/api/me/data", "/api/auth/config", `/api/profile/${id}`, "/api/friends", "/api/shop", "/api/live"]) await b.call("GET", path);
     expect(w.said.some((s) => s.startsWith("GET /api/me/data 200"))).toBe(true);
@@ -84,7 +84,7 @@ describe("a password and its hash", () => {
     const real = w.env.DB as { batch: unknown; prepare: (q: string) => unknown };
     w.env.DB = { ...real, prepare: (q: string) => real.prepare(q), batch: async () => Promise.reject(new Error("D1_ERROR: the batch failed")) };
     await w.browser().call("POST", "/api/auth/signup", { name: "Bo Ray", password: PASS });
-    await b.call("POST", "/api/me/password", { password: PASS, now: NEXT });
+    await b.call("POST", "/api/me/password", { user: id, password: PASS, now: NEXT });
     w.env.DB = { ...real, prepare: (q: string) => (/\bpasswords\b/.test(q) ? (() => { throw new Error(`D1_ERROR: near ${q}`); })() : real.prepare(q)), batch: real.batch };
     await w.browser().call("POST", "/api/auth/password", { who: "Ann Lee", password: NEXT });
     w.env.DB = real;
