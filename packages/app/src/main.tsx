@@ -37,12 +37,12 @@ import { chosenLang, loadAllWords, loadLang, matchLang } from "./i18n/index.ts";
 import { loadServerWords } from "./i18n/server-line.ts";
 import { warmWords } from "./lazy.tsx";
 import { testSwitchesAllowed } from "./test-switches.ts";
-import { applyBoardColors, setAccountBoard } from "./prefs.ts";
+import { applyBoardColors } from "./prefs.ts";
 import { LETTERS_WAIT_MS, mountOf, setBannerPlusSource, shownLook } from "@chessroyale/core";
 import { bannerPlusAsked } from "./test-switches.ts";
 import { askChampion, championFile } from "./champion-load.ts";
 import { setAccountChampion } from "./champion-on.ts";
-import { account, accountBoardColors, accountUnknown, championWorn, guardGuestRequests, loadAccount, onAccountChange } from "./account.ts";
+import { account, accountUnknown, championWorn, followBoards, guardGuestRequests, loadAccount, onAccountChange } from "./account.ts";
 import { adminTools } from "./admin-tools.ts";
 import { loadRide } from "./components/rides/load.ts";
 import "./styles.css";
@@ -99,12 +99,11 @@ try {
 watchTheme();
 // The board colors picked on this device (the locker's Boards tab): on the page before any board is drawn.
 applyBoardColors();
-// The board on your account (the town shop's board keeper's, Dec 12; a crate board, Dec 19): on every board while it's on, as the account
-// loads and changes.
+// The boards on your account (the town shop's board keeper's, Dec 12; a crate board, Dec 19; one for each color, Dec 30), as it loads and
+// changes.
 {
-  const followBoard = () => setAccountBoard(accountBoardColors());
-  onAccountChange(followBoard);
-  followBoard();
+  onAccountChange(followBoards);
+  followBoards();
 }
 // The champion on your account (the Shop's, Dec 21), in the God King's place in your battles: his file is asked for at once.
 onAccountChange(() => {

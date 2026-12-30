@@ -1,4 +1,4 @@
-import { BOARD_SKINS, CRATE_BOARDS, DEFAULT_PAWN_COLOR, SQUADS_LOBBY, boardVars, pawnColorOf, type PawnColor } from "@chessroyale/core";
+import { BOARD_SKINS, CRATE_BOARDS, DEFAULT_PAWN_COLOR, RANDOM_BOARD, SQUADS_LOBBY, boardVars, pawnColorOf, randomBoard, type BoardPicks, type BoardSide, type PawnColor } from "@chessroyale/core";
 import { testSwitchesAllowed } from "./test-switches.ts";
 
 /** Small per-device preferences. */
@@ -86,45 +86,122 @@ export function setCrowdTrail(on: boolean) {
 }
 
 /**
- * Board colors (Eric, Oct 18; the locker's Boards tab since Dec 19, Settings before): the dark squares of every board this device draws. Only this device:
- * it's never sent anywhere, and other players see their own. Remembered in localStorage; the page carries it as
- * `<html data-board-colors>`, and the stylesheet's colors hang off that (styles.css, "Board colors"), so a pick shows at
- * once on every board with nothing redrawn.
+ * Board colors (Eric, Oct 18; the locker's Boards tab since Dec 19, Settings before): the squares of every board this device draws. One pick
+ * for the board you play on as White and one for Black's since Dec 30, each a free board or RANDOM_BOARD ("?"). Only this device: never sent
+ * anywhere, and other players see their own. Remembered in localStorage; Black's follows White's until it has its own.
  */
 export const BOARD_COLORS = ["classic", "green", "gold"] as const;
 export type BoardColors = (typeof BOARD_COLORS)[number];
+export type DeviceBoard = BoardColors | typeof RANDOM_BOARD;
+export const BOARD_SIDES = ["w", "b"] as const;
 
-const BOARD_COLORS_KEY = "brc.boardColors";
+const BOARD_COLORS_KEY: Record<BoardSide, string> = { w: "brc.boardColors", b: "brc.boardColorsBlack" };
 
-/** What a stored value means: one of the three; anything else (nothing, junk, a newer build's name) is Classic. */
-export function parseBoardColors(stored: unknown): BoardColors {
-  return BOARD_COLORS.find((c) => c === stored) ?? "classic";
+/** What a stored value means: one of the three, or "?"; anything else (nothing, junk, a newer build's name) is Classic. */
+export function parseBoardColors(stored: unknown): DeviceBoard {
+  return stored === RANDOM_BOARD ? RANDOM_BOARD : (BOARD_COLORS.find((c) => c === stored) ?? "classic");
 }
 
 /** (Without storage, a pick lasts as long as the page.) */
-let boardColorsMemory: BoardColors | null = null;
+let boardColorsMemory: Partial<Record<BoardSide, DeviceBoard>> = {};
 
-export function boardColors(): BoardColors {
-  if (boardColorsMemory) return boardColorsMemory;
+export function boardColors(side: BoardSide = "w"): DeviceBoard {
+  const memory = boardColorsMemory[side] ?? boardColorsMemory.w;
+  if (memory) return memory;
   try {
-    return parseBoardColors(localStorage.getItem(BOARD_COLORS_KEY));
+    return parseBoardColors((side === "b" ? localStorage.getItem(BOARD_COLORS_KEY.b) : null) ?? localStorage.getItem(BOARD_COLORS_KEY.w));
   } catch {
     return "classic";
   }
 }
 
 /**
- * The board on your account (the town shop's board keeper's, Dec 12: a skin's id, "walnut"; or a crate board's, Dec 19: "christmas"), or
- * null: this device's free pick. Set from the account as it loads and changes (main.tsx); it wins over the device's pick while it's on.
+ * The boards on your account, by their colors' ids (a board keeper's skin, Dec 12: "walnut"; a crate board's, Dec 19: "christmas"): White's
+ * and Black's place (RANDOM_BOARD: "?"; null: this device's pick), and every one you own, for "?". They win over the device's picks. Set
+ * from the account as it loads and changes (main.tsx), and kept on the device, so a page that opens into a game has them before the account
+ * answers; a sign-out clears them with the rest (account.ts).
  */
-let accountBoard: string | null = null;
-/** The board colors every board draws now: the account's board keeper's board, or this device's free pick. */
-export const boardColorsShown = (): string => accountBoard ?? boardColors();
-export function setAccountBoard(skin: string | null) {
-  if (skin === accountBoard) return;
-  accountBoard = skin;
+export interface AccountBoards extends BoardPicks {
+  owned: readonly string[];
+}
+const NO_BOARDS: AccountBoards = { w: null, b: null, owned: [] };
+const ACCOUNT_BOARDS_KEY = "brc.accountBoards";
+const isBoard = (id: unknown): id is string => BOARD_SKINS.some((b) => b.id === id) || CRATE_BOARDS.some((b) => b.id === id);
+const placeOf = (id: unknown): string | null => (id === RANDOM_BOARD || isBoard(id) ? id : null);
+let accountBoards: AccountBoards = ((): AccountBoards => {
+  try {
+    const v = JSON.parse(globalThis.localStorage?.getItem(ACCOUNT_BOARDS_KEY) ?? "null") as Partial<AccountBoards> | null;
+    return v ? { w: placeOf(v.w), b: placeOf(v.b), owned: Array.isArray(v.owned) ? v.owned.filter(isBoard) : [] } : NO_BOARDS;
+  } catch {
+    return NO_BOARDS;
+  }
+})();
+/** Whether the account has answered (or there's none): until then "?" is drawn from what this device last knew, and not held to it. */
+let boardsKnown = false;
+/** What this device has kept (a pick shows before it's kept: showAccountBoard). */
+let boardsKept = JSON.stringify(accountBoards);
+export function setAccountBoards(boards: AccountBoards | null) {
+  const next = boards ?? NO_BOARDS;
+  boardsKnown = true;
+  const text = JSON.stringify(next);
+  if (text !== boardsKept) {
+    boardsKept = text;
+    try {
+      if (boards) localStorage.setItem(ACCOUNT_BOARDS_KEY, text);
+      else localStorage.removeItem(ACCOUNT_BOARDS_KEY);
+    } catch {
+      // Not important: the next page shows the device's pick until the account answers.
+    }
+  }
+  if (text === JSON.stringify(accountBoards)) return;
+  accountBoards = next;
   applyBoardColors();
   listeners.forEach((l) => l());
+}
+
+/** A pick on its way to the account, shown at once in `sides` (`colors` null: this device's pick); setAccountBoards says what became of it. */
+export function showAccountBoard(colors: string | null, sides: readonly BoardSide[] = BOARD_SIDES) {
+  accountBoards = { ...accountBoards, ...Object.fromEntries(sides.map((s) => [s, colors])) };
+  applyBoardColors();
+  listeners.forEach((l) => l());
+}
+
+/** What a place holds now: a board's colors, or RANDOM_BOARD. */
+export const boardPick = (side: BoardSide): string => accountBoards[side] ?? boardColors(side);
+/** Where there's no game (a puzzle, a preview, a board watched with no id): "?" is one board for this visit. */
+const VISIT = Math.random().toString(36).slice(2);
+/**
+ * The boards "?" has drawn, by game and color, the last few games' kept on this device: a game keeps its board while you own it, whatever you
+ * win or trade away meanwhile and however often the page loads again.
+ */
+const DRAWN_KEY = "brc.boardsDrawn";
+const DRAWN_KEPT = 12;
+const drawnKept = (): [string, string][] => {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(DRAWN_KEY) ?? "[]");
+    return Array.isArray(kept) ? kept.filter((e) => Array.isArray(e) && typeof e[0] === "string" && (isBoard(e[1]) || BOARD_COLORS.includes(e[1]))) : [];
+  } catch {
+    return [];
+  }
+};
+const drawn = new Map(drawnKept());
+/** The colors a board draws: the place's own, or "?"'s in the game `game` (core randomBoard), the same for the whole game and after a reload. */
+export function boardColorsShown(side: BoardSide = "w", game: string = VISIT): string {
+  const pick = boardPick(side);
+  if (pick !== RANDOM_BOARD) return pick;
+  const key = `${game}|${side}`;
+  const owned = [...BOARD_COLORS, ...accountBoards.owned];
+  const had = drawn.get(key);
+  if (had && owned.includes(had)) return had;
+  const board = randomBoard(game, side, owned);
+  if (!boardsKnown) return board;
+  drawn.set(key, board);
+  try {
+    if (game !== VISIT) localStorage.setItem(DRAWN_KEY, JSON.stringify([...new Map([...drawnKept(), [key, board]])].slice(-DRAWN_KEPT)));
+  } catch {
+    // Not important: the game's id gives the same board again while you own the same ones.
+  }
+  return board;
 }
 
 /**
@@ -140,7 +217,10 @@ function installBoardSkins() {
   document.head.append(style);
 }
 
-/** Puts the pick on the page (`<html data-board-colors>`). Called once at start-up (main.tsx) and by every pick. */
+/**
+ * Puts White's board on the page (`<html data-board-colors>`): the colors of whatever draws squares outside a board. Each board carries its
+ * own (components/Board.tsx). Called once at start-up (main.tsx) and by every pick.
+ */
 export function applyBoardColors() {
   if (typeof document === "undefined") return;
   installBoardSkins();
@@ -148,13 +228,18 @@ export function applyBoardColors() {
   if (document.documentElement.getAttribute("data-board-colors") !== c) document.documentElement.setAttribute("data-board-colors", c);
 }
 
-export function setBoardColors(c: BoardColors) {
+/** This device's pick for `sides`: a place left out keeps what it had (Black's, which followed White's, is written down first). */
+export function setBoardColors(c: DeviceBoard, sides: readonly BoardSide[] = BOARD_SIDES) {
   const pick = parseBoardColors(c);
+  const next = { w: boardColors("w"), b: boardColors("b") };
+  for (const s of sides) next[s] = pick;
   try {
-    localStorage.setItem(BOARD_COLORS_KEY, pick);
-    boardColorsMemory = null;
+    localStorage.setItem(BOARD_COLORS_KEY.w, next.w);
+    if (next.b === next.w) localStorage.removeItem(BOARD_COLORS_KEY.b);
+    else localStorage.setItem(BOARD_COLORS_KEY.b, next.b);
+    boardColorsMemory = {};
   } catch {
-    boardColorsMemory = pick;
+    boardColorsMemory = next;
   }
   applyBoardColors();
   listeners.forEach((l) => l());

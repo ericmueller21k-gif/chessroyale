@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Browser, type Locator, type Page } from "@playwright/test";
 import { SHOP, priceMoved } from "@chessroyale/core";
 import { BOARD_SEL, asSignedIn, beatSanta, giveItems, localSql, named, setCoins, soloFromHome, tapInTown, test } from "./helpers.ts";
 
@@ -75,16 +75,16 @@ test("board colors: pick Green and a match's dark squares are green, a reload ke
   await page.goto("/settings?debug");
   await expect(page.getByRole("heading", { name: "BOARD" })).toBeVisible();
   await expect(choice(page)).toHaveCount(0);
-  // The choice: three boards side by side, Classic marked until someone picks, each preview in its own colors, each "Not tradeable".
+  // The choice: Random and three boards side by side (Random first since Dec 30), Classic marked until someone picks, each preview in its own colors, each "Not tradeable".
   await boardsTab(page);
-  await expect(choice(page).getByRole("radio").locator("strong")).toHaveText(["Classic", "Green", "Classic Gold"]);
-  await expect(choice(page).locator(".bcol-trade")).toHaveText(["Not tradeable", "Not tradeable", "Not tradeable"]);
+  await expect(choice(page).getByRole("radio").locator("strong")).toHaveText(["Random", "Classic", "Green", "Classic Gold"]);
+  await expect(choice(page).locator(".bcol-trade")).toHaveText(["", "Not tradeable", "Not tradeable", "Not tradeable"]);
   await expect(choice(page).getByRole("radio", { checked: true })).toHaveAccessibleName("Classic");
-  const previews = choice(page).locator(".bcol-preview");
+  const previews = choice(page).locator(".bcol-preview:not(.bcol-random)");
   expect(await previews.evaluateAll((els) => els.map((e) => ({ dark: getComputedStyle(e).backgroundColor, light: getComputedStyle(e, "::before").backgroundColor })))).toEqual([CLASSIC, GREEN, GOLD]);
-  // (Side by side, on a phone too: one row.)
+  // (Side by side, on a phone too: Random, Classic and Green in one row.)
   const tops = await choice(page).getByRole("radio").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-  expect(new Set(tops).size).toBe(1);
+  expect(new Set(tops.slice(0, 3)).size).toBe(1);
   // Today's board until a pick.
   expect(await page.evaluate(() => document.documentElement.getAttribute("data-board-colors"))).toBe("classic");
 
@@ -170,7 +170,7 @@ test("the locker's free boards show while the account is still loading, and pick
   await page.goto("/shop?debug");
   await page.getByRole("tab", { name: "Locker" }).click();
   await page.getByRole("tab", { name: "Boards", exact: true }).click();
-  await expect(choice(page).getByRole("radio").locator("strong")).toHaveText(["Classic", "Green", "Classic Gold"]);
+  await expect(choice(page).getByRole("radio").locator("strong")).toHaveText(["Random", "Classic", "Green", "Classic Gold"]);
   await choice(page).getByRole("radio", { name: "Green", exact: true }).click();
   await expect(choice(page).getByRole("radio", { checked: true })).toHaveAccessibleName("Green");
   await expect(page.getByRole("group", { name: "Your default pawn color" })).toHaveCount(0);
@@ -190,7 +190,7 @@ test("the town shop's board keeper (Dec 12): in at the shop's door, his list; Wa
   await expect.poll(async () => ((await ups())?.ups ?? 0) > 0).toBe(true);
   expect((await ups())?.upsSmooth).toBe(0);
   // His list of fifteen boards (the three winter boards last since Dec 19) and your coins.
-  const rows = keeper.locator(".bk-row");
+  const rows = keeper.locator(".bk-row[data-board]");
   await expect(rows).toHaveCount(15);
   await expect(keeper.locator(".bk-coins")).toHaveText("500");
   // A rank board not reached: greyed, its line says why. A basic board: its price.
@@ -279,8 +279,8 @@ test("the town shop's board keeper (Dec 12): in at the shop's door, his list; Wa
   expect(await board.evaluate((el) => parseFloat(getComputedStyle(el, "::after").borderImageOutset))).toBeGreaterThanOrEqual(3);
   // The Boards tab: Walnut beside the free three, marked, and like them never tradeable; Classic takes it off (the account keeps the board).
   await boardsTab(page);
-  await expect(choice(page).getByRole("radio").locator("strong")).toHaveText(["Classic", "Green", "Classic Gold", "Walnut"]);
-  await expect(choice(page).locator(".bcol-trade").nth(3)).toHaveText("Not tradeable");
+  await expect(choice(page).getByRole("radio").locator("strong")).toHaveText(["Random", "Classic", "Green", "Classic Gold", "Walnut"]);
+  await expect(choice(page).locator(".bcol-trade").nth(4)).toHaveText("Not tradeable");
   await expect(choice(page).getByRole("radio", { checked: true })).toHaveAccessibleName("Walnut");
   await choice(page).getByRole("radio", { name: "Classic", exact: true }).click();
   await expect(choice(page).getByRole("radio", { checked: true })).toHaveAccessibleName("Classic");
@@ -322,7 +322,7 @@ test("Santa's Board (Dec 19; the Christmas Board until Eric named it): a crate b
   // In the Boards tab after the free three, with nothing under it: it trades, though the Claus Crate's other items don't.
   await boardsTab(page);
   const xmas = choice(page).getByRole("radio", { name: "Santa's Board" });
-  await expect(choice(page).getByRole("radio").locator("strong")).toHaveText(["Classic", "Green", "Classic Gold", "Santa's Board"]);
+  await expect(choice(page).getByRole("radio").locator("strong")).toHaveText(["Random", "Classic", "Green", "Classic Gold", "Santa's Board"]);
   await expect(xmas.locator(".bcol-trade")).toHaveText("");
   // (Every board's box the same height, its two-line name and its trade line's place kept: rounded, as rows land on sub-pixels.)
   const box = await xmas.boundingBox();
@@ -397,4 +397,145 @@ test("a free board picked while your account still loads (Dec 21: the locker ope
   await expect(choice(page).getByRole("radio", { name: "Santa's Board" })).toBeVisible();
   await expect.poll(() => page.evaluate(() => fetch("/api/shop").then((r) => r.json()).then((s: { board: string | null }) => s.board))).toBeNull();
   await expect(choice(page).getByRole("radio", { checked: true })).toHaveAccessibleName("Classic");
+});
+
+/**
+ * A board for White and a board for Black (Eric, Dec 30; docs/decisions/2026-12-30-board-per-color.md): two places over the list, each a
+ * board of yours or Random. A 1 v 1's board is the one of the color you play, "Random" one of yours for the whole game.
+ */
+const places = (page: Page) => page.getByRole("radiogroup", { name: "White, Black" });
+const colorsOf = (page: Page) => page.locator(".board-wrap[data-board-colors]").first().getAttribute("data-board-colors");
+
+test("the two places (Dec 30): Both as it opens, so one tap changes both; a board for White, Random for Black, each place showing its own, nothing moving, kept after a reload", async ({ page }) => {
+  await named(page, "Two Boards");
+  await boardsTab(page);
+  const place = (name: RegExp) => places(page).getByRole("radio", { name });
+  const boxes = () => page.locator(".bplace, .bcol-opt").evaluateAll((els) => els.map((e) => ((r) => [r.x, r.y + scrollY, r.width, r.height].map(Math.round))(e.getBoundingClientRect())));
+  await expect(place(/^Both$/)).toHaveAttribute("aria-checked", "true");
+  const was = await boxes();
+  await choice(page).getByRole("radio", { name: "Green", exact: true }).click();
+  await expect(place(/^White: Green$/)).toBeVisible();
+  await expect(place(/^Black: Green$/)).toBeVisible();
+  // White's alone, then Black's.
+  await place(/^White: /).click();
+  await choice(page).getByRole("radio", { name: "Classic Gold", exact: true }).click();
+  await place(/^Black: /).click();
+  await expect(choice(page).getByRole("radio", { checked: true })).toHaveAccessibleName("Green");
+  await choice(page).getByRole("radio", { name: "Random", exact: true }).click();
+  await expect(place(/^White: Classic Gold$/)).toBeVisible();
+  await expect(place(/^Black: Random$/)).toHaveAttribute("aria-checked", "true");
+  // (Two different ones: none of the list is marked for Both, the small kings say which is whose.)
+  await place(/^Both$/).click();
+  await expect(choice(page).getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(choice(page).getByRole("radio", { name: "Classic Gold", exact: true }).locator("[data-for]")).toHaveAttribute("data-for", "w");
+  await expect(choice(page).getByRole("radio", { name: "Random", exact: true }).locator("[data-for]")).toHaveAttribute("data-for", "b");
+  expect(await boxes()).toEqual(was);
+  await boardsTab(page);
+  await expect(place(/^White: Classic Gold$/)).toBeVisible();
+  await expect(place(/^Black: Random$/)).toBeVisible();
+});
+
+/** A guest with these boards on (each side's, or both), its page keeping every board's colors it ever drew. */
+async function boardPlayer(browser: Browser, name: string, picks: { w: string; b: string }): Promise<Page> {
+  const page = await (await browser.newContext({ ...test.info().project.use })).newPage();
+  await named(page, name);
+  await page.addInitScript((p) => {
+    localStorage.setItem("hunchess.tutorial.dismissed", "1");
+    localStorage.setItem("brc.boardColors", p.w);
+    localStorage.setItem("brc.boardColorsBlack", p.b);
+    const w = window as unknown as { __drawn: string[] };
+    w.__drawn = [];
+    const frame = () => {
+      const board = document.querySelector(".board-wrap[data-board-colors], .mw-board[data-board-colors], .mw-board [data-board-colors]");
+      // (The search's puzzle, before a 1 v 1, isn't the game's board.)
+      const c = !board?.closest(".dv-search") && board?.getAttribute("data-board-colors");
+      if (c && w.__drawn.at(-1) !== c) w.__drawn.push(c);
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }, picks);
+  return page;
+}
+
+test("a board for each color in a 1 v 1 (Dec 30): the player of White sees their White board, Black's theirs; Random stays one board through reloads and on the end page, never another drawn", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const each = await boardPlayer(browser, "Each", { w: "green", b: "gold" });
+  const any = await boardPlayer(browser, "Any", { w: "random", b: "random" });
+  type Duel = { move(m: string): void; resign(): void; snapshot(): { phase: string; moves: string[] } };
+  const phaseOf = (p: Page) => p.evaluate(() => (window as unknown as { duel?: Duel | null }).duel?.snapshot().phase ?? null).catch(() => null);
+  const drawn = (p: Page) => p.evaluate(() => (window as unknown as { __drawn: string[] }).__drawn);
+  const pool = `bc${Math.random().toString(36).slice(2, 9)}`;
+  await Promise.all([each, any].map((p) => p.goto(`/1v1?nolanding&debug&pool=${pool}`)));
+  for (const p of [each, any]) await expect.poll(() => phaseOf(p), { timeout: 45_000 }).toBe("play");
+  const mine = (await each.locator(".dv-strip.dv-you").getAttribute("data-side")) === "w" ? "green" : "gold";
+  await expect.poll(() => colorsOf(each)).toBe(mine);
+  const random = await colorsOf(any);
+  expect(["classic", "green", "gold"]).toContain(random);
+  for (const _ of [1, 2, 3]) {
+    await any.reload();
+    await expect.poll(() => phaseOf(any), { timeout: 30_000 }).toBe("play");
+    await expect(any.locator(".board-wrap[data-board-colors]").first()).toBeVisible();
+    expect(await drawn(any)).toEqual([random]);
+  }
+  await each.reload();
+  await expect.poll(() => phaseOf(each), { timeout: 30_000 }).toBe("play");
+  await expect.poll(() => colorsOf(each)).toBe(mine);
+  expect(await drawn(each)).toEqual([mine]);
+  // (A move each, so it counts and its end page comes.)
+  const [white, black] = mine === "green" ? [each, any] : [any, each];
+  for (const [i, p, m] of [[1, white, "e2e4"], [2, black, "e7e5"]] as const) {
+    await p.evaluate((m) => (window as unknown as { duel: Duel }).duel.move(m), m);
+    for (const q of [each, any]) await expect.poll(() => q.evaluate(() => (window as unknown as { duel: Duel }).duel.snapshot().moves.length)).toBe(i);
+  }
+  await each.evaluate(() => (window as unknown as { duel: Duel }).duel.resign());
+  for (const p of [each, any]) await expect(p.getByTestId("es-title")).toBeVisible({ timeout: 20_000 });
+  expect([await colorsOf(each), await colorsOf(any)]).toEqual([mine, random]);
+  expect([await drawn(each), await drawn(any)]).toEqual([[mine], [random]]);
+});
+
+test("a board for each color in Focus mode's 1 v 1 (Dec 30): White's player sees their White board, Black's their Black one, the same after a reload; Random is one board per game, on the end page too", async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const two = await Promise.all(["Fay", "Fox"].map((n) => boardPlayer(browser, n, { w: "green", b: "gold" })));
+  // (Runs after boardPlayer's own: these picks, once the test has set them.)
+  for (const p of two)
+    await p.addInitScript(() => {
+      localStorage.setItem("brc.focusMode", "1");
+      if (sessionStorage.getItem("random")) for (const k of ["brc.boardColors", "brc.boardColorsBlack"]) localStorage.setItem(k, "random");
+    });
+  type Duel = { move(m: string): void; resign(): void; snapshot(): { phase: string; moves: string[]; you: "w" | "b" } };
+  const snap = (p: Page) => p.evaluate(() => (window as unknown as { duel?: Duel | null }).duel?.snapshot() ?? null).catch(() => null);
+  const drawn = (p: Page) => p.evaluate(() => (window as unknown as { __drawn: string[] }).__drawn);
+  const pool = `bf${Math.random().toString(36).slice(2, 9)}`;
+  await Promise.all(two.map((p) => p.goto(`/1v1?nolanding&debug&pool=${pool}`)));
+  /** In play on Focus mode's own screen (no pawns by the names), with one board drawn since the page opened: which. */
+  const board = async (p: Page) => {
+    await expect.poll(async () => (await snap(p))?.phase, { timeout: 45_000 }).toBe("play");
+    await expect(p.locator(".board-wrap[data-board-colors]").first()).toBeVisible();
+    await expect(p.locator(".dv-strip.dv-you")).toBeVisible();
+    await expect(p.locator(".dv-strip-pawn")).toHaveCount(0);
+    const all = await drawn(p);
+    expect(all).toHaveLength(1);
+    return all[0]!;
+  };
+  const sides = await Promise.all(two.map(async (p) => [await board(p), (await snap(p))!.you] as const));
+  expect([...sides].sort()).toEqual([["gold", "b"], ["green", "w"]]);
+  await Promise.all(two.map((p) => p.reload()));
+  expect(await Promise.all(two.map(board))).toEqual(sides.map(([b]) => b));
+  // Random for both. (The first page after it waits with the board last on screen, the old pick's: match-wait.tsx. From then on, one board.)
+  await Promise.all(two.map((p) => p.evaluate(() => sessionStorage.setItem("random", "1"))));
+  await Promise.all(two.map((p) => p.reload()));
+  for (const p of two) await expect(p.locator(".board-wrap[data-board-colors]").first()).toBeVisible({ timeout: 30_000 });
+  const random = await Promise.all(two.map(colorsOf));
+  for (const r of random) expect(["classic", "green", "gold"]).toContain(r);
+  await Promise.all(two.map((p) => p.reload()));
+  expect(await Promise.all(two.map(board))).toEqual(random);
+  // (A move each, so it counts and its end page comes.)
+  const order = sides[0]![1] === "w" ? two : [...two].reverse();
+  for (const [i, m] of ["e2e4", "e7e5"].entries()) {
+    await order[i]!.evaluate((m) => (window as unknown as { duel: Duel }).duel.move(m), m);
+    for (const p of two) await expect.poll(async () => (await snap(p))?.moves.length).toBe(i + 1);
+  }
+  await two[0]!.evaluate(() => (window as unknown as { duel: Duel }).duel.resign());
+  for (const p of two) await expect(p.getByTestId("es-title")).toBeVisible({ timeout: 20_000 });
+  expect(await Promise.all(two.map(drawn))).toEqual(random.map((r) => [r]));
 });
