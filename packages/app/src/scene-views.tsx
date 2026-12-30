@@ -45,6 +45,7 @@ import { DuelFront, DuelWatch, searchStage } from "./screens/Duel.tsx";
 import { CrowdCut, WatchScreen } from "./screens/Crowd.tsx";
 import { BossScreen } from "./screens/Boss.tsx";
 import { PlayScreen } from "./screens/Play.tsx";
+import { setSuitAt } from "./components/boss-figure.ts";
 import { SimulScreen } from "./screens/Recluse2.tsx";
 import { TwoBoardsScreen } from "./screens/TwoBoards.tsx";
 import type { TwoBoardMatch } from "./two-boards.ts";
@@ -821,9 +822,10 @@ function TwoBoardsScene() {
 /** The Hidden Boss's phase 2: your board on your move, three teammates' boards, one heart gone on yours. */
 function HiddenFourScene() {
   const [match] = useState(() => {
-    const settings = bossSettings("recluse", { lobbySize: 1 });
+    const settings = bossSettings("recluse", { bossHidden: true, lobbySize: 1 });
     const START_BASE = [{ ply: 0, fen: START }];
     const at = Date.now();
+    setSuitAt(1);
     const names = ["You", "Outpost Ollie", "Fianchetto Fay", "Passer Penny"];
     const boards = names.map((name, id) => {
       const history = id ? MID_UCI.slice(0, 8 + 4 * id) : midMoves();
@@ -831,7 +833,7 @@ function HiddenFourScene() {
     });
     const boss = { ...bossAtEnd(settings, 1), raid: false, crowdSide: "w" as const, board: midBoard(midMoves()) };
     const simul = { from: START, boards, playing: true, won: 0, lost: 0, drawn: 0, of: 4, decided: false, beaten: false };
-    return sceneMatch({ settings, totalPlayers: 1, boss, simul, phase: { kind: "simul", at: 0 }, ...midSeen() } as unknown as Parameters<typeof sceneMatch>[0], [standing({ id: "you", name: youName(), placement: 1, isYou: true, look: youLook() ?? undefined })]);
+    return sceneMatch({ settings, totalPlayers: 1, boss, simul, bossNote: t("boss.wonOf", { n: 0, of: 4 }), phase: { kind: "simul", at: 0 }, ...midSeen() } as unknown as Parameters<typeof sceneMatch>[0], [standing({ id: "you", name: youName(), placement: 1, isYou: true, look: youLook() ?? undefined })]);
   });
   return (
     <InMatch match={match}>
@@ -910,21 +912,25 @@ function SquadsPlayScene({ format }: { format: "relay" | "pairs" | "final" }) {
     const round = { relay: 0, pairs: 1, final: 2 }[format] as 0 | 1 | 2;
     const at = Date.now();
     lobby.bracket = lobby.bracket.filter((b) => b.round === round).map((b) => ({ ...b, winner: null, state: "live" })) as unknown as typeof lobby.bracket;
+    const on = lobby.bracket.flatMap((b) => b.squads);
+    lobby.squads = lobby.squads.map((sq) => (on.includes(sq.id) ? { ...sq, placement: null } : sq)) as typeof lobby.squads;
     lobby.clocks = lobby.squads.map(({ id }) => ({ squadId: id, bankMs: 583_000 - 7000 * id, suddenDeath: false, key: null, since: null }));
     c.clocks = lobby.clocks;
     for (const { key, index, squads: ids } of lobby.bracket) {
       const mine = ids[0] === 0;
       const seats = ids.map((id) => lobby.squads[id!]!.seats);
       const boards = Array.from({ length: { relay: 3, pairs: 2, final: 1 }[format] }, (_, id) => {
-        const moves = mine && id === 0 ? midMoves() : MID_UCI.slice(0, 6 + 4 * id);
+        const moves = mine ? midMoves() : MID_UCI.slice(0, 6 + 4 * id);
         return { id, startFen: START, openingId: null, fen: fenAfter(moves), moves, ply: moves.length, lastMove: moves.at(-1)!, white: 0, result: null };
       });
       const players = { relay: 1, pairs: 2, final: 4 }[format];
-      const duties = boards.map((b) => ({ board: b.id, side: 0, role: format === "relay" ? "move" : format === "pairs" ? "pick" : "vote", players: seats[0]!.slice(b.id * (format === "final" ? 0 : players), b.id * players + players), deadline: at + DAY_MS }));
+      // (A Relay's first seat is on the last board.)
+      const from = (b: number) => (format === "relay" ? 2 - b : b * players);
+      const duties = boards.map((b) => ({ board: b.id, side: 0, role: format === "relay" ? "move" : format === "pairs" ? "pick" : "vote", players: seats[0]!.slice(from(b.id), from(b.id) + players), deadline: at + DAY_MS }));
       const current = { seq: 0, turn: 0, half: "w", startedAt: at, duties, scouts: [], forced: [], chips: [] };
       c.matches.set(key, {
         ...{ key, round, index, format, armageddon: false, sides: ids.map((squadId, i) => ({ squadId, seats: seats[i] })), boards, turn: 0, half: "w", banks: [583_000 - 7000 * ids[0]!, 583_000 - 7000 * ids[1]!] },
-        ...{ delayMs: DAY_MS, incrementMs: 2000, capMs: DAY_MS, tokens: format === "pairs" ? [5, 5] : null, blockBanks: [0, 0], blocks: [], tokenLog: [], mode: "classic", kit: null, stockfish: [0, 0], shields: [0, 0], chips: [0, 0], assists: [], coins: [0, 0] },
+        ...{ delayMs: 20_000, incrementMs: 2000, capMs: DAY_MS, tokens: format === "pairs" ? [5, 5] : null, blockBanks: [0, 0], blocks: [], tokenLog: [], mode: "classic", kit: null, stockfish: [0, 0], shields: [0, 0], chips: [0, 0], assists: [], coins: [0, 0] },
         ...{ state: "half", startsAt: null, current, result: null, visible: {}, locked: [], lockedAt: {}, choiceAt: {}, placed: [], blockAt: {}, last: null, assisting: [] },
       } as unknown as LocalMatch);
     }
