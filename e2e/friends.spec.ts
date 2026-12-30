@@ -1,6 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { ACTIVITY_LINES, FRIEND_BOTS, type Activity } from "@chessroyale/core";
-import { matchScreens, named, pagesSeen, pickMode, test, expectSameBoxes } from "./helpers.ts";
+import { asSignedIn, matchScreens, named, pagesSeen, pickMode, test, expectSameBoxes } from "./helpers.ts";
 import { plainTag } from "./plain-tag.ts";
 
 /**
@@ -917,4 +917,55 @@ test("a Squads party (Dec 30): the friends sheet says a friend is in once they'v
   await join.click();
   await expect(bo.page.locator(".sq-party-members li:not(.empty)")).toHaveCount(2);
   await expect(row.getByRole("button", { name: "In party" })).toBeDisabled();
+});
+
+test("Settings never moves as it loads (Dec 30: the friends section came in above How to play, and a press just then was lost): every section's heading keeps its place from the first draw, signed in and as a guest, the friends list or the account failing too", async ({ browser }) => {
+  const viewport = isComputer() ? { width: 1366, height: 768 } : { width: 390, height: 844 };
+  const signInSetUp = { accounts: true, google: true, email: true, onlineNeedsSignIn: true, passwords: true, minAge: 13 };
+  const cases = { "signed in": "on", "a guest": "greyed", "no friends list": "greyed", "no account": "greyed" } as const;
+  await Promise.all(
+    (Object.keys(cases) as (keyof typeof cases)[]).map(async (who) => {
+      const context = await browser.newContext({ ...test.info().project.use, viewport });
+      const page = await context.newPage();
+      await named(page, "Still Page");
+      await page.goto("/?nolanding");
+      if (who !== "a guest") await asSignedIn(page, "still");
+      // (Each answer a second late, so a section that waits on one can't be there at the first draw by luck.)
+      await page.route("**/api/**", async (route) => {
+        await new Promise((r) => setTimeout(r, 1_000));
+        const { pathname } = new URL(route.request().url());
+        const down = (who === "no friends list" && pathname === "/api/friends") || (who === "no account" && pathname === "/api/me");
+        await (down ? route.fulfill({ status: 500, json: {} }) : pathname === "/api/auth/config" ? route.fulfill({ json: signInSetUp }) : route.continue()).catch(() => undefined);
+      });
+      await page.addInitScript(() => {
+        const tops: Record<string, number[]> = {};
+        let first = 0;
+        const look = () => {
+          for (const h of document.querySelectorAll(".fd-settings .fd-label")) {
+            first ||= performance.now();
+            const top = Math.round(h.getBoundingClientRect().top + scrollY);
+            const was = (tops[h.textContent!] ??= []);
+            if (was.at(-1) !== top) was.push(top);
+          }
+          if (first && performance.now() - first > 5_000) Object.assign(window, { tops });
+          else requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+        // (Chrome's offer to install comes after the page: THE APP's line changes.)
+        setTimeout(() => dispatchEvent(new Event("beforeinstallprompt")), 2_500);
+      });
+      await page.goto("/settings?nolanding");
+      const dnd = page.getByRole("switch", { name: /^Do Not Disturb/ });
+      await expect(dnd, `${who}: there from the first draw, greyed`).toBeDisabled();
+      const tops = (await (await page.waitForFunction(() => (window as { tops?: Record<string, number[]> }).tops, undefined, { timeout: 30_000 })).jsonValue())!;
+      expect(Object.keys(tops), who).toEqual(expect.arrayContaining(["THE APP", "FRIENDS", "HOW TO PLAY", "HELP", "ACCOUNT", ...(who === "no account" ? [] : ["EMAIL"])]));
+      expect(Object.entries(tops).filter(([, at]) => at.length > 1), `${who}: headings that moved, with each place they were`).toEqual([]);
+      if (cases[who] === "on") await expect(dnd).toBeEnabled();
+      else await expect(dnd).toBeDisabled();
+      const line = page.getByText("Sign in to add friends and choose who can invite you.");
+      if (who === "a guest") await expect(line).toBeVisible();
+      else await expect(line).toBeHidden();
+      await context.close();
+    }),
+  );
 });

@@ -593,8 +593,20 @@ test("a reload mid-game comes back to the same game, its clocks running; a decli
   expect(await record(white)).toMatchObject({ games: 1, draws: 1 });
 });
 
+/** How many of a name's letters are in its box: one cut to a letter would still have the size asked of it. */
+const lettersSeen = (p: Page, names: string) =>
+  p.evaluate((names) => {
+    return [...document.querySelectorAll<HTMLElement>(names)].map((name) => {
+      const text = document.createTreeWalker(name, NodeFilter.SHOW_TEXT).nextNode() as Text;
+      const range = document.createRange();
+      range.setStart(text, 0);
+      const end = name.getBoundingClientRect().right + 0.5;
+      return [...text.data].filter((_, i) => (range.setEnd(text, i + 1), range.getBoundingClientRect().right <= end)).length;
+    });
+  }, names);
+
 /** The line in your strip on a computer (Dec 22, the layout audit's 70): its seconds were cut first, and with a long name so was the vote's line. */
-test("the line beside your clock is whole in every computer window, from the vote to the second move, for both players, 16-letter names beside it whole too", async ({ browser }) => {
+test("the line beside your clock is whole in every computer window, from the vote to the second move, for both players, 16-letter names beside it whole too but at 1280 × 600", async ({ browser }) => {
   test.skip(!isComputer(), "a computer only: a phone has its own row for it");
   test.setTimeout(3 * 60_000);
   const windows = [[900, 700], [1280, 600], [1366, 768], [1536, 730], [1920, 1080]] as const;
@@ -621,7 +633,9 @@ test("the line beside your clock is whole in every computer window, from the vot
             });
             expect(g.over, `${width} × ${height}: "${g.words}" cut`).toBeLessThanOrEqual(0);
             expect(g.px, `${width} × ${height}: its size`).toBeGreaterThanOrEqual(11);
-            expect(g.name, `${width} × ${height}: the name beside "${g.words}" cut`).toBeLessThan(0.02);
+            // (1280 × 600, no key size: the pieces taken have the room, and the name ends in "…"; Eric, Dec 30.)
+            if (height > 600) expect(g.name, `${width} × ${height}: the name beside "${g.words}" cut`).toBeLessThan(0.02);
+            else expect((await lettersSeen(p, ".dv-you .dv-name"))[0], `${width} × ${height}: letters of the name shown`).toBeGreaterThanOrEqual(12);
             expect(g.namePx, `${width} × ${height}: the name's size`).toBeGreaterThanOrEqual(11);
           }).toPass({ timeout: 3_000 });
         }),
@@ -645,8 +659,66 @@ test("the line beside your clock is whole in every computer window, from the vot
   await Promise.all([whole(/^Your move$/, white), whole(/^Their move$/, black)]);
 });
 
-/** A phone's strips (Dec 23, the layout audit's 74): once ranks and points showed, a 16-letter name was cut ("Maximi…" at 390 px). */
-test("on a phone a 16-letter name beside a rank and a flag is whole in both strips, for both players, before the game and in it: the rank gives up its room first, then the name gets smaller words", { tag: "@phone-only" }, async ({ browser }) => {
+/**
+ * The end page has the moves' steps in your strip as well as the clock and the pieces (the review of Dec 30). They say "119 of 119 · 60. Qxf7#",
+ * the whole sentence in their label (the director), in the room of the game's widest move: nothing beside them moves as you step.
+ */
+test("a computer's end page: 16-letter names beside a flag are whole in every computer window and language, after 7 moves, 81 and 119, and stay put as you step", async ({ browser }) => {
+  test.skip(!isComputer(), "a computer only: a phone's end page has no strips");
+  test.setTimeout(3 * 60_000);
+  await Promise.all(
+    ([[900, 700], [1366, 768], [1920, 1080]] as const).map(async ([width, height]) => {
+      const p = await (await browser.newContext({ viewport: { width, height } })).newPage();
+      const text = p.locator(".dv-steps-text");
+      const whole = async (q: string, of: number, lang = "en") => {
+        await p.goto(`/?scene=duel-win&long&flag${q}`);
+        await p.evaluate((lang) => localStorage.setItem("brc.lang", lang), lang);
+        await p.reload();
+        await expect(text.locator("span").first()).toHaveText(new RegExp(`^${of}\\D+${of} · \\d+[.…] \\S+$`), { timeout: 30_000 });
+        await p.evaluate(() => document.fonts.ready);
+        expect(await lettersSeen(p, ".dv-strip .dv-name"), `${width} × ${height}, ${of} moves, ${lang}`).toEqual([16, 16]);
+        // (One room for the words in every game and language, with the longest step of a game under 100 whole in it.)
+        const [room, longest] = await text.evaluate((e) => {
+          const words = e.firstElementChild!.textContent!.replace(/^\d+(\D+)\d+ · .*/, "82$182 · 41… gxh1=Q#");
+          const room = e.getBoundingClientRect().width;
+          const it = e.appendChild(Object.assign(document.createElement("span"), { textContent: words }));
+          it.style.position = "absolute";
+          const longest = it.getBoundingClientRect().width;
+          it.remove();
+          return [room, longest] as const;
+        });
+        expect(room, `${width} × ${height}, ${of} moves, ${lang}: the steps' room`).toBe(width === 900 ? 122 : 144);
+        expect(longest, `${width} × ${height}, ${lang}: the longest step in it`).toBeLessThanOrEqual(room);
+      };
+      await whole("", 7);
+      for (const lang of ["de", "ru", "es", "fr", "pt-BR"]) await whole("", 7, lang);
+      await whole("", 7);
+      await expect(text).toHaveAttribute("aria-label", "Move 7 of 7 · 4. Qxf7#");
+      for (const lang of ["de", "ru", "es", "fr", "pt-BR"]) await whole("&turns=28", 119, lang);
+      // Back through every step: your clock, the pieces' room, the arrows and the name stay where they are, and the name stays whole.
+      for (const [q, of] of [["&finisher&king=corner", 81], ["&turns=28", 119]] as const) {
+        await whole(q, of);
+        const places = () => p.evaluate(() => [...document.querySelectorAll(".dv-you :is(.dv-name, .cap, .dv-clock, .nav-btn)")].map((e) => e.getBoundingClientRect()).flatMap((r) => [r.left, r.right]));
+        const before = await places();
+        expect(before).toHaveLength(10);
+        for (let n = of - 1; n >= 1; n--) {
+          await p.locator(".dv-steps .nav-btn").first().click();
+          await expect(text.locator("span").first()).toHaveText(new RegExp(`^${n} of ${of} · `));
+          const at = `${width} × ${height}, ${n} of ${of}`;
+          for (const [k, x] of (await places()).entries()) expect(Math.abs(x - before[k]!), `${at}: moved`).toBeLessThan(0.1);
+          expect(await lettersSeen(p, ".dv-you .dv-name"), at).toEqual([16]);
+        }
+      }
+      await p.context().close();
+    }),
+  );
+});
+
+/**
+ * A phone's strips (Dec 23, the layout audit's 74). Since Dec 30 (Eric) the pieces taken have their room beside the clock from the start: the
+ * rank is its emblem alone, and the name gives way, smaller words down to 11 px and then "…".
+ */
+test("on a phone a 16-letter name beside a rank and a flag gives way to the pieces taken in both strips, for both players, before the game and in it: the rank its emblem alone, the name whole from 390 px, never under 11 px", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   const a = await player(browser, "Maximilian Wolfe");
   const b = await player(browser, "Bartholomew Fox1");
@@ -664,7 +736,7 @@ test("on a phone a 16-letter name beside a rank and a flag is whole in both stri
         if (!strip.querySelector(".dv-flag")) strip.querySelector(".dv-name")!.insertAdjacentHTML("afterend", '<span class="cf-flag dv-flag">🇺🇸</span>');
       }
     }, tier);
-  // (The longest rank. A 360 px strip has 62 px for a name beside it, too few at 11 px: there its emblem stands alone.)
+  // (With a flag too, a 16-letter name is whole from 390 px, and ends in "…" at 360.)
   const sizes = [[430, 932], [390, 844], [360, 640]] as const;
   const whole = async (when: string) => {
     for (const [width, height] of sizes)
@@ -691,11 +763,12 @@ test("on a phone a 16-letter name beside a rank and a flag is whole in both stri
               }),
             );
             expect(strips.length, `${width} px, ${when}: both strips`).toBe(2);
+            for (const n of await lettersSeen(p, ".dv-strip .dv-name")) expect(n, `${width} px, ${when}: letters of a name shown`).toBeGreaterThanOrEqual(width >= 390 ? 16 : 8);
             for (const s of strips) {
               const at = `${width} px, ${when}, "${s.name}" beside "${s.rank}"`;
-              expect(s.over, `${at}: cut`).toBeLessThan(0.02);
+              if (width >= 390) expect(s.over, `${at}: cut`).toBeLessThan(0.02);
               expect(s.px, `${at}: its size`).toBeGreaterThanOrEqual(11);
-              expect(s.rank, `${at}: the rank's words`).toBe(width < 390 ? "" : "Transcendent");
+              expect(s.rank, `${at}: the rank's words`).toBe("");
               expect(s.tall, `${at}: the strip's height`).toBe(34);
               expect(s.clock, `${at}: the clock cut`).toBeLessThanOrEqual(0.5);
             }
@@ -703,15 +776,14 @@ test("on a phone a 16-letter name beside a rank and a flag is whole in both stri
         }),
       );
   };
-  await expect(a.locator(".dv-you .dv-rank")).toBeVisible();
-  await expect(b.locator(".dv-you .dv-rank")).toBeVisible();
+  for (const p of [a, b]) await expect(p.locator(".dv-you .dv-strip-emblem")).toBeVisible();
   await whole("the vote");
   await waitForPlay(a, b);
   await whole("the game");
 });
 
 /** Dec 24 (the layout audit's 120 and 121): names whole in the vote were cut once "10:00" showed, and an offer moved the chat 28 to 48 px. */
-test("on a phone at Rapid the names keep one size from the vote to 9:59, whole; a draw offer from a 16-letter name keeps the row's height and both buttons whole, and nothing under it moves; every phrase fits its tile in the start", { tag: "@phone-only" }, async ({ browser }) => {
+test("on a phone at Rapid the names keep one size from the vote to 9:59; a draw offer from a 16-letter name keeps the row's height and both buttons whole, and nothing under it moves; every phrase fits its tile in the start", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   const a = await player(browser, "Maximilian Wolfe");
   const b = await player(browser, "Bartholomew King");
@@ -731,7 +803,9 @@ test("on a phone at Rapid the names keep one size from the vote to 9:59, whole; 
   for (const p of [a, b]) await expect(p.locator(".dv-strip .dv-clock").first()).toHaveText("–:––");
   await a.evaluate(() => document.fonts.ready);
   const vote = [await strips(a), await strips(b)];
-  for (const s of vote.flat()) expect(s.whole, `"${s.name}" in the vote`).toBe(true);
+  // (With a browser's bars on screen the pieces taken have the room, and a 16-letter name ends in "…", from the vote on; Eric, Dec 30.)
+  for (const s of vote.flat()) expect(parseFloat(s.px), `"${s.name}" in the vote`).toBeGreaterThanOrEqual(11);
+  for (const [p, least] of [[a, 12], [b, 8]] as const) for (const n of await lettersSeen(p, ".dv-strip .dv-name")) expect(n, "letters of a name shown").toBeGreaterThanOrEqual(least);
   for (const p of [a, b]) await p.evaluate(() => (window as unknown as { duel: { pick(zone: string): void } }).duel.pick("rapid"));
   // Every phrase a player can pick, in a tile of the start: whole inside it on each phone, in letters 10% wider than this machine's (the
   // words are in the device's own font, wider on some).

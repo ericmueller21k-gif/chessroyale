@@ -47,6 +47,7 @@ an adjective about the player stays in the masculine (`Connecté`, `invité`), a
 | pawn | pion | |
 | move | coup | |
 | capture (a take) | prise | |
+| pieces taken (beside a clock) | pièces prises | |
 | premove | précoup | |
 | pick (a player's chosen move) | choix | |
 | the crowd | la foule | |
