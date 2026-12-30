@@ -141,3 +141,5 @@ Parts 1 and 3 build on the fixes running now (the lead after a tower floor, join
 3. **May your party's names always show in Chess Town, near or far?** Your rule shows names only near you. *My answer: yes, only for your own party.*
 
 - **From the party tests (Dec 30):** after a private lobby's match, Play again takes everyone back to one lobby together (today each goes home alone, with new invites each time).
+
+- (Dec 30, tower party) A friend you kicked can still be invited, though the kick box says they can't come back: grey Invite for them. Goes into part 1 or 5 of the party design.

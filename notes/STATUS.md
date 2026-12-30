@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 06:40Z.** **PR #1919** (test-retries part A: closed notices stay closed after a reload; "Turn on chat?" closes on the tap; 3fb68040, targeted, runs every spec). Part B `claude/test-retries-guards` 69f5abbc is ready but edits guard files: **needs Eric's OK** (ask once, plainly, after his Focus mode pick). **party-tower** 4d42270a (main merged in): plays four more things, then final sha + body + stills → reviewer's look → PR full-e2e. For the party-together design: Invite greyed for a friend who was kicked.
+
 - **Dec 30 06:42Z.** **#1914 (soundtrack page) MERGED, LIVE** at hunchess.com/soundtrack (main 12989192; 2,322 passed, 0 flaky; signed out it shows the sign-in page, as meant). Follow-up **PR #1918** (soundtrack-2, 2660bbe4, targeted) running. **party-hidden-2** ec4554c7: looks approved on all 8 sizes; merges main in once more (boss-party.spec.ts), then its PR. **gifts part 5** (three lines): `claude/gifts-5-lines`, session_01JuCWRsJpWGNmHoPqgJmHvY.
 
 - **Dec 30 06:32Z.** **#1913 (Squads party) MERGED, LIVE** (8b163dbf). **#1916 (Welcome Chest opens properly, gifts part 1) MERGED** (main 884a1ffc; admins only, like the tutorials; 0 flaky). `squads-party-seats` waits for #1909 only; `party-tower` merges main in (startQueue), then its last short look. Focus mode's option 1 or 2: asked, not answered.
