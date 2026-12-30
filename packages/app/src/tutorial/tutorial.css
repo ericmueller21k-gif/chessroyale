@@ -54,6 +54,16 @@ html.tut-on clipPath * {
   animation: wt-fade-in 250ms ease;
 }
 
+/* (A part with no beam first is dimmed from its first frame, before anything is lit.) */
+.tut-unlit {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.tut-over.straight .wt-dim {
+  animation: none;
+}
+
 /* The one thing that answers a tap. */
 .tut-glow {
   position: absolute;
@@ -364,10 +374,6 @@ html.tut-on clipPath * {
 }
 /* (Squads: your seat is empty until your pawn from the beam lands in it.) */
 .tut-root[data-tutorial="squads"]:is([data-step="opening"], [data-step="lights"], [data-step="squad"][data-state="scene"]) [data-tut="sq-seat"] .avatar {
-  visibility: hidden;
-}
-/* (The locker walk: the locker's own pawn is there once yours from the beam has landed on it, so there are never two.) */
-.tut-root[data-tutorial="chest"]:is([data-step="opening"], [data-step="lights"], [data-step="locker"][data-state="scene"]) [data-tut="locker-pawn"] .avatar {
   visibility: hidden;
 }
 /* (Over a hat that rises past your pawn's square.) */

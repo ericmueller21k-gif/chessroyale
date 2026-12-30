@@ -46,6 +46,13 @@ const isPart = (p: TutorialId): p is TutorialPartId => (TUTORIAL.parts as readon
 type AnyPart = TutorialPart<unknown>;
 /** A part with everything it shows first loaded, your own pawn too. */
 type Ready = { part: AnyPart; you: OpeningPawn };
+const codeOf = async (id: TutorialId): Promise<AnyPart> => {
+  const [p] = await Promise.all([PARTS[id](), document.fonts?.ready]);
+  await loadWords(p.words ?? [id]);
+  return p;
+};
+/** The locker's walk, asked for while a crate's item is up: it's drawn on the tap, with no black before it. */
+let walkCode: Promise<AnyPart> | null = null;
 
 export function TutorialStage({ part, at, after }: Opened) {
   const [ready, setReady] = useState<Ready | null>(null);
@@ -56,15 +63,17 @@ export function TutorialStage({ part, at, after }: Opened) {
   });
   const load = async () => {
     try {
-      const [p] = await Promise.all([PARTS[part](), document.fonts?.ready]);
-      await loadWords(p.words ?? [part]);
+      const ahead = part === "chest" ? walkCode : null;
+      walkCode = null;
+      const p = await (ahead ?? codeOf(part));
       const [you] = await Promise.all([openingPawn(p.asInTown), p.load?.()]);
-      return { part: p as AnyPart, you };
+      return { part: p, you };
     } catch {
       return null;
     }
   };
-  useEffect(() => {
+  // (Before the first frame, for a part that's here already: `walkCode`.)
+  useLayoutEffect(() => {
     let live = true;
     void load().then((p) => live && (p ? setReady(p) : setFailed(true)));
     return () => void (live = false);
@@ -144,8 +153,8 @@ function Running({ part, you, at, after, back }: { part: AnyPart; you: OpeningPa
   const over = useRef<HTMLDivElement>(null);
   const pawnEl = useRef<HTMLDivElement>(null);
   const darkEl = useRef<HTMLDivElement>(null);
-  const look = useRef<OpeningLook>("dark");
-  const pawnUp = useRef(true);
+  const look = useRef<OpeningLook>(part.straight ? "gone" : "dark");
+  const pawnUp = useRef(!part.straight);
   const [skipped, setSkipped] = useState(false);
   const [asking, setAsking] = useState(false);
   const [quiet, setQuiet] = useState(voiceOff);
@@ -224,7 +233,7 @@ function Running({ part, you, at, after, back }: { part: AnyPart; you: OpeningPa
     // (Eric, Dec 26: what the buttons at the top do, said "once in one tutorial only": as the first part begins, the first time this account plays it here.)
     const first = part.id === TUTORIAL.parts[0] && !at && !kept && !toldButtons() && !finishedTutorials().includes(part.id);
     if (first || at === BUTTONS) opening.push({ id: BUTTONS, say: "tutorial.kit.buttons", light: "tut-buttons" });
-    const runner: Runner<unknown> = new Runner<unknown>({ ...part, steps: [...opening, ...part.steps] }, part.open(ctx), {
+    const runner: Runner<unknown> = new Runner<unknown>({ ...part, steps: [...(part.straight ? [] : opening), ...part.steps] }, part.open(ctx), {
       changed: () => redraw(),
       now: deviceNow,
       failed: (e) => closeOn(e, part.id),
@@ -310,6 +319,12 @@ function Running({ part, you, at, after, back }: { part: AnyPart; you: OpeningPa
     // (And the Welcome Chest's, as the last of the five comes to its end: its card's button starts it at once.)
     if (runner.index === runner.part.steps.length - 1 && isPart(part.id) && TUTORIAL.parts.every((p) => p === part.id || finishedTutorials().includes(p))) void chestPage.preload().then((m) => m?.warmChest());
   }, [runner.index]);
+  useEffect(() => {
+    if (end !== "crate") return;
+    walkCode = codeOf("chest");
+    // (It didn't load: asked for again as the walk opens.)
+    walkCode.catch(() => (walkCode = null));
+  }, [end]);
   // What's on the layer: the line up, or the last one for a moment after it (LINGER_MS).
   const shown = useRef<{ step: Step<unknown>; line: Extract<typeof state, { kind: "line" }> } | null>(null);
   if (state.kind === "line" && step) shown.current = { step, line: state };
@@ -400,7 +415,7 @@ function Running({ part, you, at, after, back }: { part: AnyPart; you: OpeningPa
       {createPortal(
         <div
           ref={over}
-          class="tut-over"
+          class={`tut-over${part.straight ? " straight" : ""}`}
           role="dialog"
           aria-modal="true"
           aria-label={tt(`tutorial.kit.${part.id}`)}
@@ -423,6 +438,8 @@ function Running({ part, you, at, after, back }: { part: AnyPart; you: OpeningPa
           }}
         >
           <Opening upMs={beam.upMs} look={look.current} name={ctx.you.name} you={you} pawn={pawnUp.current} pawnRef={pawnEl} />
+          {/* (No light yet: as dark as round one.) */}
+          {part.straight && !done && !lit.length && <div class="tut-unlit" style={{ background: `rgba(8, 10, 14, ${DARK})` }} />}
           {!done && lit.length > 0 && <Dim id="tut-holes" class="tut-dim" holes={lit.map(holeOf)} half={half} spare={BOARD_SPARED} dark={DARK} glide={gliding} />}
           {!done && lit.length > 0 && <Edge lit={lit} tapped={cur?.step.only && cur.line.last ? target : null} glide={gliding} W={over.current!.clientWidth} H={over.current!.clientHeight} />}
           {/* (Under the glow: a glowing Back button beside it is the one tapped.) */}

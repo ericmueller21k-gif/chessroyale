@@ -62,7 +62,7 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
   is its state, and asked again it answers the same item. One unopened, or whose item never showed on this device (`crates.ts`), is "Open crate" on the checklist.
   A real match that starts closes the checklist and the Welcome Chest too, with any crate opening over them (`matchStarts`, `open.ts`): the crate waits. If its code doesn't
   load, the end card comes and the checklist's row says so. Once the item has shown, Back does what the card's button does.
-- **The locker walk** (`chest/`) follows the first crate whose item shows, whatever its slot, and the checklist plays it again while you still have an item from one. Your pawn from the beam glides onto the locker's own, which is hidden until then. With the switch off it follows the Welcome Chest.
+- **The locker walk** (`chest/`) follows the first crate whose item shows, whatever its slot, and the checklist plays it again while you still have an item from one. It starts straight on the dimmed locker, with no beam of light (`straight`, types.ts), so the locker's own pawn is the only one; its code loads while the crate's item is up (`walkCode`, Stage.tsx), so nothing black comes between. With the switch off it follows the Welcome Chest.
 - **Renaming a part's id** renames its rows in the same change, or it drops out of everyone's five.
 
 ## Trying one

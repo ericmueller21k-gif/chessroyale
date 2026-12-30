@@ -83,15 +83,15 @@ async function walked(page: Page) {
   return { seen, covered };
 }
 
-/** Every frame of the locker walk (Dec 30): how many of your pawn show, the beam's and the locker's, and whether the page is up over, its end card not there yet. */
+/** Every frame of the locker walk (Dec 30): how many of your pawn show, the beam's and the locker's, whether the page is in full light, and any black over it. */
 const watchWalk = (page: Page) =>
   page.evaluate(() => {
     const frames: unknown[] = ((window as any).__walk = []);
     const shows = (e: Element | null) => !!e && getComputedStyle(e).visibility === "visible";
     const tick = () => {
       const root = document.querySelector<HTMLElement>('.tut-root[data-tutorial="chest"]');
-      // (Under the opening's black the locker's own pawn can't be seen, but it's as hidden there.)
-      if (root) frames.push({ pawns: [".tut-you .avatar", '[data-tut="locker-pawn"] .avatar'].filter((s) => shows(document.querySelector(s))).length, bare: root.dataset.state === "done" && !document.querySelector(".tut-scrim") });
+      if (document.querySelector(".tut-loading, .tut-black")) frames.push({ black: true });
+      else if (root) frames.push({ pawns: [".tut-you .avatar", '[data-tut="locker-pawn"] .avatar'].filter((s) => shows(document.querySelector(s))).length, bare: !document.querySelector(".tut-scrim, .tut-unlit, .tut-dim") });
       requestAnimationFrame(tick);
     };
     tick();
@@ -111,11 +111,10 @@ test("a finished part's crate opens by itself and the first one leads to the wal
   await watchWalk(page);
   await go.click();
   const { seen, covered } = await walked(page);
-  const walkFrames = await page.evaluate(() => (window as any).__walk as { pawns: number; bare: boolean }[]);
+  const walkFrames = await page.evaluate(() => (window as any).__walk as { pawns: number; bare?: boolean; black?: boolean }[]);
   expect(walkFrames.length).toBeGreaterThan(30);
-  expect(walkFrames.filter((f) => f.pawns > 1 || f.bare), "one pawn at a time, and the page is never bright before the end card").toEqual([]);
-  // (`quick`: its lights come on at once.)
-  expect(seen.filter((s) => s !== "lights")).toEqual(["opening", "locker", "slots", "wear", "worn", "off", "keep", "find"]);
+  expect(walkFrames.filter((f) => f.pawns !== 1 || f.bare || f.black), "straight onto the dimmed locker: one pawn, no black and never in full light").toEqual([]);
+  expect(seen).toEqual(["locker", "slots", "wear", "worn", "off", "keep", "find"]);
   expect(covered, name).toEqual([]);
   await expect(page.getByTestId("tut-end")).toContainText("Tutorial: 1 of 5");
   await expect(page.getByTestId("tut-end").getByRole("button", { name: "Next: Boss Battle" })).toBeVisible();
@@ -294,12 +293,22 @@ test("the fifth part finished, whichever it is, offers the chest: one tap opens 
   await expect(page.locator('.reveal-card .item-art[data-drawn="1"]')).toHaveCount(1);
   together(await cardFrames(page));
   expect(await page.evaluate(() => [(window as any).__bare, !!(window as any).__page]), "no frame of home, nor of the chest's page").toEqual([0, false]);
-  // (The champion is still to come after the fourth.)
+  // (The champion is still to come after the fourth; drawn while the items are up, he shows with it gone.)
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__empty = 0;
+    const tick = () => {
+      if (!document.querySelector(".reveal-card, .cho.ready")) w.__empty++;
+      if (!document.querySelector(".cho.ready")) requestAnimationFrame(tick);
+    };
+    tick();
+  });
   for (let i = 1; i <= 4; i++) {
     await expect(page.locator(".cox-status")).toHaveText(`${i} of 5`);
     await page.getByTestId("chest-open").getByRole("button", { name: "▶ Next" }).click();
   }
   await expect(page.getByTestId("champion-open")).toHaveClass(/ready/, { timeout: 15_000 });
+  expect(await page.evaluate(() => (window as any).__empty), "no frame with neither an item nor the champion").toBe(0);
 });
 
 test("a crate whose picture never comes opens all the same, after its wait @phone-only", async ({ page }) => {

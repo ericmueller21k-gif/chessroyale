@@ -1818,16 +1818,18 @@ export function BonusCard({ crate, says = t("crates.bonusBanner") }: { crate: Cr
   const { Crate } = CRATE_LOOKS[crate.look];
   const boss = isBossCrate(crate) ? crate.boss : null;
   const drawn = boss && BOSS_CRATE_PICS[boss] ? boss : null;
-  return (
-    <BonusFace says={says} under={<strong class="reveal-name"><CrateName name={crate.name} /></strong>}>
-      {drawn ? <BossCratePic boss={drawn} /> : <Crate />}
-      {!drawn && boss && (
+  return BonusFace({
+    says,
+    under: <strong class="reveal-name"><CrateName name={crate.name} /></strong>,
+    children: [
+      drawn ? <BossCratePic boss={drawn} /> : <Crate />,
+      !drawn && boss && (
         <span class="crate-row-token">
           <TokenArt boss={boss} />
         </span>
-      )}
-    </BonusFace>
-  );
+      ),
+    ],
+  });
 }
 /** What a card on the short beam holds (`BonusStage`): its line, its picture and what goes under it (a crate's name). (The Welcome Chest's own too.) */
 export const BonusFace = ({ says, under, children }: { says: string; under: ComponentChildren; children: ComponentChildren }) => (

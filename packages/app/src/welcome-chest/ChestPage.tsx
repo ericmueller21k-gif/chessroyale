@@ -2,7 +2,7 @@ import { CHEST_SLOTS, TUTORIAL, chestChampions, chestChance, chestSure, champion
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { championsOwned, openWelcomeChest } from "../account.ts";
-import { ChampionGot, loadOpening } from "../champion-shop/ChampionGot.tsx";
+import { ChampionGot, drawAhead, loadOpening } from "../champion-shop/ChampionGot.tsx";
 import { OddsPop } from "../champion-tab/OddsPop.tsx";
 import { isChampion } from "../characters/champion-voices.ts";
 import { Fit } from "../components/Fit.tsx";
@@ -187,6 +187,9 @@ export function ChestOpening({ onGot, onRefused, onDone, scene, still = false }:
   const [at, setAt] = useState(still ? 0 : -1);
   const [up, setUp] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** His opening, drawn while the items are up, and whether the last item's button is waiting for it. */
+  const his = useRef<Promise<unknown>>();
+  const [calling, setCalling] = useState(false);
   useEffect(() => {
     warmCrateSounds();
     if (scene) return;
@@ -219,12 +222,23 @@ export function ChestOpening({ onGot, onRefused, onDone, scene, still = false }:
   const champion = got?.champion;
   const all = (got?.items.length ?? 0) + (champion ? 1 : 0);
   const last = at === all - 1;
+  const opened = at >= 0;
+  useEffect(() => {
+    if (opened && champion && isChampion(champion.champion) && isChroma(champion.chroma)) his.current = drawAhead(champion.champion, champion.chroma);
+  }, [opened]);
+  // (The last item stays up until he can be drawn, so nothing empty comes between them.)
+  const next = () => {
+    if (last) return onDone();
+    if (at + 1 < got!.items.length) return setAt(at + 1);
+    setCalling(true);
+    void Promise.resolve(his.current).then(() => (setCalling(false), setAt(at + 1)));
+  };
   return (
     <OpenLayer label={t("tutorials.chest")}>
       <div class="cox-head over">
         <h2 class="ff-title">{t("tutorials.chest")}</h2>
-        <p class={`cox-status${error ? " error" : ""}`} aria-live="polite">
-          {error ?? (at >= 0 ? t("crates.nth", { at: at + 1, n: all }) : up ? "" : t("crates.opening"))}
+        <p class={`cox-status${error ? " error" : calling || (!opened && !up) ? " soon" : ""}`} aria-live="polite">
+          {error ?? (opened && !calling ? t("crates.nth", { at: at + 1, n: all }) : up && !calling ? "" : t("crates.opening"))}
         </p>
       </div>
       <div class="cox-room" data-testid="chest-open">
@@ -236,7 +250,7 @@ export function ChestOpening({ onGot, onRefused, onDone, scene, still = false }:
               </BonusFace>
             </BonusStage>
           )}
-          {it && <Reveal key={it.id} item={it} noTrade only={t(last ? "crates.toLocker" : "crates.next")} onAgain={onDone} onClose={() => (last ? onDone() : setAt(at + 1))} />}
+          {it && <Reveal key={it.id} item={it} noTrade only={t(last ? "crates.toLocker" : "crates.next")} onAgain={onDone} onClose={next} />}
           {error && (
             <div class="reveal-actions">
               {error === t("crates.reload") || error === t("champions.reload") ? (
