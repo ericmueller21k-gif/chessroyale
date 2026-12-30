@@ -11,7 +11,7 @@ import { account } from "../account.ts";
 import { play } from "../sound.ts";
 import { openProfile } from "../profile-nav.ts";
 import { pawnLook } from "../looks.ts";
-import { RECONNECTING } from "../game.ts";
+import { reconnecting } from "../game.ts";
 import { LobbyChat } from "../components/LobbyChat.tsx";
 import type { MatchChat } from "../chat.ts";
 import { clockShown } from "../clock-text.ts";
@@ -33,6 +33,8 @@ export interface QueueView {
   /** The seats were filled then; the match begins a moment later. */
   readonly filledAt: number | null;
   readonly queueType: MatchmakingType;
+  /** A 50 v 50 whose rank this match will move (the lobby says so: another ranked player outside your party is in it). */
+  readonly modeRanked?: boolean;
 }
 
 /**
@@ -61,6 +63,14 @@ export interface QueueParty {
    * leave rules) and its wait (seconds), or null while the matchmaker answers.
    */
   asking?: { busy: number | null; line?: string };
+  /** Connected to the party: until then, and while its connection is down, Find match and Cancel would reach nobody. */
+  live: boolean;
+  /** Find match tapped, the party not heard from yet: greyed. */
+  finding?: boolean;
+  /** The connection dropped before the party answered Find match, and no search began: the line says so until the next tap. */
+  notStarted?: boolean;
+  /** Its connection dropped, or is slow to be made: the line says "Connecting…". */
+  down: boolean;
   /** A "+" tapped: the friends sheet. */
   onInvite: () => void;
   onFind: () => void;
@@ -295,13 +305,15 @@ export function QueueScreen({
   );
   const idle = !!party?.idle;
   const members = 1 + (partySeats?.players.length ?? 0);
-  const line = party?.asking
+  const line = party?.down
+    ? t("notices.connecting")
+    : party?.asking
     ? party.asking.busy !== null
       ? (party.asking.line ?? t("queue.busy", { n: party.asking.busy }))
       : t("queue.findingLobby")
     : idle
       ? party!.leading
-        ? t("queue.tapToInvite")
+        ? t(party!.notStarted ? "queue.notStarted" : party!.slots.some((x) => x.kind === "open") ? "queue.tapToInvite" : party!.slots.every((x) => x.kind === "friend") ? "queue.partyFull" : "queue.waitOrFind")
         : t("queue.leaderStarts", { name: party!.leaderName })
       : filled
     ? raid
@@ -316,8 +328,11 @@ export function QueueScreen({
           ? t("queue.noBotsRaid", { time: clockShown(now - since.current), min: MATCHMAKING.raidBotsOffMinPlayers })
           : t("queue.noBotsAll", { time: clockShown(now - since.current), size })
         : t("queue.finding", { s: left ?? "…" });
-  // Whether it will count for your ranking, in words: Solo never does; online, once the bots are in.
-  const unranked = type === "solo" ? "queue.unrankedSolo" : (filled || bots > 0) && !isRankedMatch(seats.length - bots, size) ? "queue.unrankedFew" : null;
+  // Whether it will count, in words: Solo never does; online, once the seats are full. A 50 v 50 by its rank's own rule, which the lobby
+  // knows (Dec 30); a raid (and Classic) by the older rating's, enough real players.
+  const fifty = match.settings.mode === "crowd" && !raid;
+  const counts = fifty ? !!match.modeRanked : isRankedMatch(seats.length - bots, size);
+  const unranked = type === "solo" ? "queue.unrankedSolo" : (filled || bots > 0) && !counts ? (fifty ? "queue.unrankedMatch" : "queue.unrankedFew") : null;
   const modeName = raid ? t("queue.bossBattle") : match.settings.mode === "classic" ? t("queue.classic", { size }) : t("queue.crowd");
   const exit = useQueueExit(onCancel, onAway, filled, !!party);
   // A party's row, in Cancel's place: Leave, and the leader's Find match (Cancel once searching; greyed once the lobby has
@@ -337,11 +352,11 @@ export function QueueScreen({
             <span class="fd-party-wait" data-fit>{t("queue.waitingFor", { name: party.leaderName })}</span>
           </FdButton>
         ) : idle ? (
-          <FdButton primary class="fd-party-go" onClick={party.onFind}>
+          <FdButton primary class="fd-party-go" disabled={!party.live || party.finding} onClick={party.onFind}>
             {t("queue.findMatch")}
           </FdButton>
         ) : (
-          <FdButton class="fd-party-go" disabled={filled} onClick={party.onCancel}>
+          <FdButton class="fd-party-go" disabled={filled || !party.live} onClick={party.onCancel}>
             <Fit k="queue.cancel" />
           </FdButton>
         )}
@@ -369,7 +384,7 @@ export function QueueScreen({
           </span>{" "}
           <span class="fd-count-of">/ {idle || party?.asking ? CROWD_PARTY_MAX : size}</span>
         </div>
-        <div class={`fd-queue-line${match.reconnecting ? " link-down" : ""}`}>{match.reconnecting ? RECONNECTING : line}</div>
+        <div class={`fd-queue-line${match.reconnecting || party?.down ? " link-down" : ""}`}>{match.reconnecting ? reconnecting() : line}</div>
         {/* (Its room is kept from the start, so nothing under it moves as the bots fill in: Dec 21, 28 px on a phone. With Bots off
             none come, so no room.) */}
         {(unranked || type !== "botsoff") && (

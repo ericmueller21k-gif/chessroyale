@@ -652,6 +652,113 @@ test("50 v 50 Party: a search stopped because everyone was away says so on the p
   await same();
 });
 
+test("50 v 50 Party (Dec 30): with your connection down the screen says so and Find match is greyed (a tap was lost, with no word), and a tap lost with it is told; a full party isn't told to tap +", async ({ browser }) => {
+  test.setTimeout(2 * 60_000);
+  const ann = await player(browser, "Ann Link");
+  // (Seven friends in, added to the party's own messages once `full` is set: the server's eight are crowd-party.test.ts's.)
+  let full = false;
+  // (Seven invites out and nobody in, the same way.)
+  let sent = false;
+  // (A link that died without a word: what's said on it goes nowhere.)
+  let silent = false;
+  // (Its connection down: closed, and each new one closed too, until `down` ends.)
+  let down = false;
+  let hangUp = () => {};
+  await ann.page.routeWebSocket(/\/api\/crowd\/party\/[A-Z2-9]{5}\/ws/, (ws) => {
+    if (down) return void ws.close();
+    const server = ws.connectToServer();
+    hangUp = () => (server.close(), ws.close());
+    ws.onMessage((m) => silent || server.send(m));
+    server.onMessage((m) => {
+      if (silent) return;
+      const msg = typeof m === "string" && m.startsWith("{") ? JSON.parse(m) : null;
+      if (sent && msg?.t === "party") msg.party.invited = Array.from({ length: 7 }, (_, i) => ({ uid: `i${i}`, name: `Asked ${i}`, expiresAt: msg.now + 60_000 }));
+      const friends = Array.from({ length: 7 }, (_, i) => ({ id: `f${i}`, name: `Friend ${i}`, connected: true }));
+      ws.send(full && msg?.t === "party" ? JSON.stringify({ ...msg, party: { ...msg.party, members: [...msg.party.members, ...friends] } }) : msg ? JSON.stringify(msg) : m);
+    });
+  });
+  await ann.page.goto(`/?nolanding&debug&pool=plk-${test.info().project.name[0]}${Date.now().toString(36).slice(-5)}`);
+  await pickMode(ann.page, "50 v 50");
+  await ann.page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Party/ }).click();
+  await ann.page.getByRole("button", { name: "PLAY", exact: true }).click();
+  const find = ann.page.getByRole("button", { name: "Find match" });
+  const line = ann.page.locator(".fd-queue-line");
+  await expect(find).toBeEnabled();
+  await expect(line).toHaveText("Tap + to invite friends, then Find match");
+  const at = async () => [await find.boundingBox(), await ann.page.locator(".fd-seats").boundingBox()];
+  const before = await at();
+  // Tapped on a link that has died: greyed at once. The link found dead: no search began, it says so, and none begins by itself.
+  silent = true;
+  await find.click();
+  await expect(find).toBeDisabled();
+  [silent, down] = [false, true];
+  hangUp();
+  await expect(line).toHaveText("Connecting…");
+  down = false;
+  await expect(line).toHaveText("Your search didn't start: tap Find match", { timeout: 30_000 });
+  await expect(find).toBeEnabled();
+  expectSameBoxes(await at(), before, "nothing moves");
+  // Back in with seven invites out and nobody in: not a full party.
+  sent = true;
+  await ann.page.reload();
+  await expect(line).toHaveText("Wait for friends, or tap Find match", { timeout: 20_000 });
+  await expect(ann.page.locator(".fd-queue-count")).toHaveText("1 / 8");
+  [down, full, sent] = [true, true, false];
+  hangUp();
+  await expect(line).toHaveText("Connecting…");
+  await expect(find).toBeDisabled();
+  expectSameBoxes(await at(), before, "nothing moves");
+  down = false;
+  await expect(find).toBeEnabled({ timeout: 30_000 });
+  await expect(ann.page.locator(".fd-queue-count")).toHaveText("8 / 8");
+  await expect(line).toHaveText("Your party is full: tap Find match");
+  expectSameBoxes(await at(), before, "nothing moves");
+});
+
+test("50 v 50 Party: Leave while the party you were in is still connecting goes home, and makes no new party (Dec 30)", async ({ browser }) => {
+  const { page } = await player(browser, "Ann Waits");
+  let silent = false;
+  await page.routeWebSocket(/\/api\/crowd\/party\/[A-Z2-9]{5}\/ws/, (ws) => {
+    if (silent) return;
+    const server = ws.connectToServer();
+    ws.onMessage((m) => server.send(m));
+    server.onMessage((m) => ws.send(m));
+  });
+  const made: string[] = [];
+  page.on("request", (r) => r.method() === "POST" && /\/api\/crowd\/party/.test(r.url()) && made.push(r.url()));
+  const party = async () => {
+    await pickMode(page, "50 v 50");
+    await page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Party/ }).click();
+    await page.getByRole("button", { name: "PLAY", exact: true }).click();
+  };
+  await party();
+  await expect(page.getByRole("button", { name: "Find match" })).toBeEnabled();
+  expect(made).toHaveLength(1);
+  // (Home with the party remembered, as after its match; its server says nothing from here.)
+  await page.evaluate(() => localStorage.removeItem("brc.crowdparty.screen"));
+  silent = true;
+  await page.goto("/?nolanding");
+  await party();
+  await expect(page.locator(".fd-queue-line")).toHaveText("Connecting…", { timeout: 10_000 });
+  await page.locator(".fd-party-leave").click();
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await page.waitForTimeout(1_500);
+  expect(made, "no new party").toHaveLength(1);
+  await expect(page.locator(".fd-party-leave")).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("brc.crowdparty.current"))).toBeNull();
+});
+
+test("50 v 50's cut: your party's friends have the queue's dashed ring on their seats, inside them; you keep yours (Dec 30)", async ({ page }) => {
+  await page.goto("/?scene=crowd-cut");
+  const rings = page.locator(".crowd-cut .grid-pawn.friend");
+  await expect(rings).toHaveCount(4);
+  await expect(page.locator(".crowd-cut .grid-pawn.you:not(.friend)")).toHaveCount(1);
+  for (const r of await rings.evaluateAll((els) => els.map((e) => ((s) => ({ style: s.outlineStyle, out: parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset) }))(getComputedStyle(e))))) {
+    expect(r.style).toBe("dashed");
+    // (Seats are 2 px apart: a ring reaches at most half of that.)
+    expect(r.out, "how far the ring reaches out of its seat (px)").toBeLessThanOrEqual(1);
+  }
+});
 test("50 v 50 Party: Play again on the results goes back to the party you came with, ready to find another match (Dec 21: it went home)", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   const { page } = await player(browser, "Ann Again");

@@ -59,6 +59,9 @@ import {
   type CrateOffer,
   type Rng,
   boardOfItem,
+  RANDOM_BOARD,
+  type BoardPicks,
+  type BoardSide,
   boardPrice,
   canBuyBoard,
   reachLine,
@@ -69,12 +72,12 @@ import {
   priceMoved,
   SERVER_LINES,
 } from "@chessroyale/core";
-import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, clausCrateWon, lockerState, openingRng, wearCopy, type AdminCheck, type LockerState } from "./locker.ts";
+import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, clausCrateWon, lockerState, openingRng, type AdminCheck, type LockerState } from "./locker.ts";
 import { BOSS_TOKENS_SCHEMA } from "./boss-tokens.ts";
 import { CLAW_SCHEMA } from "./claw.ts";
 import { WELCOME_SCHEMA, finishedGames, grantWelcomeCrate } from "./welcome.ts";
 import { TUTORIAL_SCHEMA, finishedParts, partsWaiting, towerBegun } from "./tutorial.ts";
-import { ACCOUNT_THERE, LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, type Cond, type Leg, type OpKey, type Outcome } from "./ledger.ts";
+import { ACCOUNT_THERE, BOARD_SLOT, NO_BOARD, LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, type Cond, type Leg, type OpKey, type Outcome } from "./ledger.ts";
 import { LIVE_SCHEMA } from "./live.ts";
 import { accountRow, orElse, rankedRow, readTogether, resultSums, wearRows, type ModeSums } from "./reads.ts";
 import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, keepIdentities } from "./fairplay-schema.ts";
@@ -513,7 +516,7 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
  * an admin copy's names a copy of yours or goes, so a rerun finds none. One pass over `equipped` (a row per account per slot worn), each
  * board row a search of `items` by its key; with the statements after the columns, so only when the schema changes.
  */
-const STALE_BOARD_ROWS = `DELETE FROM equipped WHERE slot = 'board' AND item_id NOT LIKE '${boardItemId("")}%' AND item_id NOT LIKE '${ADMIN_COPY_PREFIX}%'
+const STALE_BOARD_ROWS = `DELETE FROM equipped WHERE slot = 'board' AND item_id NOT LIKE '${boardItemId("")}%' AND item_id NOT LIKE '${ADMIN_COPY_PREFIX}%' AND item_id <> '${RANDOM_BOARD}'
   AND NOT EXISTS (SELECT 1 FROM items i WHERE i.id = equipped.item_id AND i.user_id = equipped.user_id)`;
 const AFTER_COLUMNS = [
   // (Fair play's kept identities by their owner, for setCase's forgetting and purgeEvidence's end date: without it each read the table. Here,
@@ -1430,7 +1433,7 @@ export interface ResultRankPart {
   guard?: Stmt;
   rp: number | null;
   waits?: boolean;
-  /** How many opponents the rank points were measured against (null: none moved), and the player's party in the lobby (null: none). */
+  /** How many opponents the rank was measured against, a placement match's too (null: it didn't move), and the player's party in the lobby (null: none). */
   opponents?: number | null;
   party?: string | null;
 }
@@ -1516,7 +1519,7 @@ export async function recordResult(sql: Sql, userId: string, r: MatchResult, now
       formsBeaten,
       part?.rp ?? null,
       part?.waits ? 1 : null,
-      part?.rp == null ? null : (part.opponents ?? null),
+      part?.opponents ?? null,
       part?.party ?? null,
       // (An account deleted mid-match gets nothing new.)
       userId,
@@ -1882,6 +1885,7 @@ interface ResultRow {
   ranked: number | null;
   held: number | null;
   rp?: number | null;
+  rp_opponents?: number | null;
 }
 
 /** The sum of a column over the rows that have it (null if none do). */
@@ -1963,7 +1967,7 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
   if (!u) return null;
   const rows = await sql.all<ResultRow>(
     `SELECT mode, online, placement, players, team, team_won, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes,
-       strikes_survived, survived, last_stand, boss_elo, boss_id, forms_beaten, ranked, held, rp
+       strikes_survived, survived, last_stand, boss_elo, boss_id, forms_beaten, ranked, held, rp, rp_opponents
      FROM results WHERE user_id = ? ORDER BY played_at DESC, id DESC`,
     userId,
   );
@@ -2031,7 +2035,8 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
       // (His fights' only: null on an older row of his, as on everyone else's.)
       formsBeaten: r.forms_beaten ?? null,
       playedAt: r.played_at,
-      ranked: r.ranked === null ? null : r.ranked === 1,
+      // (A 50 v 50 that moved their rank was ranked, however few people it had: the row's own flag is the older rating's, 30 of 100. Dec 30.)
+      ranked: shown(r.mode) && (r.rp_opponents ?? 0) > 0 ? true : r.ranked === null ? null : r.ranked === 1,
       rp: !banned && shown(r.mode) ? (r.rp ?? null) : null,
     })),
   };
@@ -2054,14 +2059,18 @@ export async function shopState(sql: Sql, userId: string, admin = false): Promis
   const equipped = Object.fromEntries(SHOP_CATEGORIES.filter((c) => !c.ownOnly).map((c) => [c.slot, starterItem(c.slot).id])) as Record<EquipSlot, string>;
   // (The board on your boards: its `equipped` row, slot "board": a board keeper's while you own it (Dec 12), or a crate board's copy while
   // it's in your locker (Dec 19; an admin's admin copy too); none: the free colors.)
-  let board: string | null = null;
+  // (White's place, and Black's: no row of its own is the same as White's, so an account from before Dec 30 has its board on both.)
+  const places: Partial<BoardPicks> = {};
   for (const r of rows) {
     const item = shopItem(r.item_id);
-    if (item?.slot === "board" && r.slot === "board" && owned.includes(item.id)) board = item.id;
-    else if (!item && r.slot === "board" && crateBoardOf(r.def ?? (admin ? adminCopyDef(r.item_id)?.id : null))) board = r.item_id;
-    else if (item && item.slot !== "chat" && item.slot !== "board" && item.slot === r.slot && owned.includes(item.id)) equipped[item.slot] = item.id;
+    if (r.slot === BOARD_SLOT.w || r.slot === BOARD_SLOT.b) {
+      const yours = r.item_id === RANDOM_BOARD || (item ? item.slot === "board" && owned.includes(item.id) : !!crateBoardOf(r.def ?? (admin ? adminCopyDef(r.item_id)?.id : null)));
+      places[r.slot === BOARD_SLOT.w ? "w" : "b"] = yours ? r.item_id : null;
+    } else if (item && item.slot !== "chat" && item.slot !== "board" && item.slot === r.slot && owned.includes(item.id)) equipped[item.slot] = item.id;
   }
-  return { coins: me.coins ?? 0, owned, equipped, chat: chatPicks(storedChatPicks(me), all), board, champions, ...(copies.length ? { admin: copies } : {}) };
+  const boards: BoardPicks = { w: places.w ?? null, b: places.b === undefined ? (places.w ?? null) : places.b };
+  const board = boards.w === RANDOM_BOARD ? null : boards.w;
+  return { coins: me.coins ?? 0, owned, equipped, chat: chatPicks(storedChatPicks(me), all), board, boards, champions, ...(copies.length ? { admin: copies } : {}) };
 }
 
 /** The shop items an account has, from its rows: the starters, then what it got (never an admin's copies). */
@@ -2295,28 +2304,71 @@ export async function buyShopCrates(
   }
 }
 
+/** Which place a board goes in: White's, Black's, or both (what an app from before Dec 30 means). */
+export type BoardPlace = BoardSide | "both";
+const isPlace = (v: unknown): v is BoardPlace => v === "w" || v === "b" || v === "both";
+
 /**
- * Takes the board on your boards off (the board keeper's, Dec 12; a crate board, Dec 19): back to the free colors your device picked. You
- * keep the board.
+ * Puts a board in a place (Dec 30): a board keeper's you own (Dec 12), a crate board's copy in your locker (Dec 19), RANDOM_BOARD ("?"), or
+ * null, the free colors your device picked. You keep what was there. White's place is the `equipped` row "board" (none: free); Black's is
+ * BOARD_SLOT.b, where no row means the same as White's, so a pick for White alone writes down what Black has first. That it's yours is
+ * checked in the statement that writes the row (Dec 21), so a trade landing meanwhile leaves none.
  */
+export async function setBoard(sql: Sql, userId: string, place: unknown, itemId: unknown, admin = false): Promise<{ ok: true; shop: ShopState } | { ok: false; message: string }> {
+  if (!isPlace(place)) return { ok: false, message: SERVER_LINES.notInShop };
+  let yours: Cond = cond(ACCOUNT_THERE, userId);
+  if (itemId !== null && itemId !== RANDOM_BOARD) {
+    if (typeof itemId !== "string") return { ok: false, message: SERVER_LINES.notInShop };
+    if (shopItem(itemId)?.slot === "board") yours = cond("EXISTS (SELECT 1 FROM inventory WHERE user_id = ? AND item_id = ?)", userId, itemId);
+    else if (isAdminCopy(itemId)) {
+      if (!admin || !crateBoardOf(adminCopyDef(itemId)?.id)) return { ok: false, message: SERVER_LINES.notInShop };
+    } else {
+      const copy = await sql.first<{ def: string }>("SELECT def FROM items WHERE id = ? AND user_id = ?", itemId, userId);
+      if (!crateBoardOf(copy?.def)) return { ok: false, message: SERVER_LINES.notInShop };
+      yours = cond("EXISTS (SELECT 1 FROM items WHERE id = ? AND user_id = ?)", itemId, userId);
+    }
+  }
+  const put = (slot: string, value: string) =>
+    stmt(`INSERT INTO equipped (user_id, slot, item_id) SELECT ?, ?, ? WHERE ${yours.sql} ON CONFLICT (user_id, slot) DO UPDATE SET item_id = excluded.item_id`, userId, slot, value, ...yours.params);
+  const off = (slot: string) => stmt("DELETE FROM equipped WHERE user_id = ? AND slot = ?", userId, slot);
+  const value = itemId as string | null;
+  await sql.batch(
+    place === "b"
+      ? [put(BOARD_SLOT.b, value ?? NO_BOARD)]
+      : [
+          ...(place === "w"
+            ? [
+                stmt(
+                  `INSERT OR IGNORE INTO equipped (user_id, slot, item_id) SELECT ?, ?, COALESCE((SELECT item_id FROM equipped WHERE user_id = ? AND slot = ?), ?) WHERE ${ACCOUNT_THERE}`,
+                  userId, BOARD_SLOT.b, userId, BOARD_SLOT.w, NO_BOARD, userId,
+                ),
+              ]
+            : []),
+          value === null ? off(BOARD_SLOT.w) : put(BOARD_SLOT.w, value),
+          // (Both: Black's own row goes, so it's White's again; only once White's holds the pick.)
+          ...(place === "w" ? [] : value === null ? [off(BOARD_SLOT.b)] : [stmt("DELETE FROM equipped WHERE user_id = ? AND slot = ? AND EXISTS (SELECT 1 FROM equipped e WHERE e.user_id = ? AND e.slot = ? AND e.item_id = ?)", userId, BOARD_SLOT.b, userId, BOARD_SLOT.w, value)]),
+        ],
+  );
+  const shop = await shopState(sql, userId, admin);
+  const is = (side: BoardSide) => place === (side === "w" ? "b" : "w") || shop.boards![side] === value;
+  // (Another device's pick right after this one: it stands, and this one wasn't refused while the board is still yours.)
+  const done = (is("w") && is("b")) || !!(await sql.first(`SELECT 1 AS yours WHERE ${yours.sql}`, ...yours.params));
+  return done ? { ok: true, shop } : { ok: false, message: shopItem(value ?? "") ? SERVER_LINES.getFirst : SERVER_LINES.notInShop };
+}
+
+/** The board off both places (an app from before Dec 30): back to the free colors your device picked. You keep the board. */
 export async function takeOffBoard(sql: Sql, userId: string, admin = false): Promise<ShopState> {
-  await sql.run("DELETE FROM equipped WHERE user_id = ? AND slot = 'board'", userId);
+  await setBoard(sql, userId, "both", null, admin);
   return shopState(sql, userId, admin);
 }
 
 /**
- * Equips an item you own in its slot (a board: puts it on your boards). `admin`: as shopState's, so an admin may wear any God King effect.
- * A crate board (Dec 19, the locker's Boards tab): one of your locker's copies whose item is a board (core crateBoardOf) goes on your boards
- * in the same row as a board keeper's, so one board is on at a time and nobody else's look can carry it.
+ * Equips an item you own in its slot. `admin`: as shopState's, so an admin may wear any God King effect. A board (a board keeper's, or a
+ * crate board's copy) goes on for both colors: an app from before Dec 30 asks here, a newer one asks setBoard.
  */
 export async function equipItem(sql: Sql, userId: string, itemId: unknown, admin = false): Promise<{ ok: true; shop: ShopState } | { ok: false; message: string }> {
   const item = typeof itemId === "string" ? shopItem(itemId) : undefined;
-  if (!item && typeof itemId === "string") {
-    const def = isAdminCopy(itemId) ? (admin ? adminCopyDef(itemId)?.id : undefined) : (await sql.first<{ def: string }>("SELECT def FROM items WHERE id = ? AND user_id = ?", itemId, userId))?.def;
-    // (Not written, the copy traded or deleted since the read: answered as any copy that isn't yours. Dec 21.)
-    if (crateBoardOf(def) && (await wearCopy(sql, "equipped", userId, "board", itemId))) return { ok: true, shop: await shopState(sql, userId, admin) };
-  }
-  if (!item) return { ok: false, message: SERVER_LINES.notInShop };
+  if (!item || item.slot === "board") return setBoard(sql, userId, "both", itemId ?? "", admin);
   const state = await shopState(sql, userId, admin);
   if (!state.owned.includes(item.id)) return { ok: false, message: SERVER_LINES.getFirst };
   // Chat packs aren't equipped: every one you own is yours to use.

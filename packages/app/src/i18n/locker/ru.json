@@ -70,6 +70,8 @@
   "locker.worn": "Надето",
   "locker.hidden": "Скрыто костюмом",
   "locker.pickBoard": "Твою доску видишь только ты.",
+  "locker.bothColors": "Обе",
+  "locker.randomBoard": "Случайная",
   "locker.cantDelete": "Не удалось удалить.",
   "locker.delete": "Удалить {item}?",
   "locker.deleteMany": "Удалить {item} ×{n}?",

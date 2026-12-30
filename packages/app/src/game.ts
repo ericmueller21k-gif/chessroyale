@@ -530,7 +530,7 @@ export interface GameView {
   readonly seatToBot?: boolean;
   /** A token dungeon's fight, a minion's on the device or a boss's refereed match: leaving takes you back to its maze. */
   readonly fromMaze?: boolean;
-  /** Online: a matchmade 50 v 50 that counts for the mode's rank (the lobby says so; Dec 5), for the Resign confirm's cost line. */
+  /** Online: a matchmade 50 v 50 that counts for the mode's rank (the lobby says so): its end page's rank, the Resign confirm's cost (Dec 5). */
   readonly modeRanked?: boolean;
   /**
    * Resign (or leave: see `exit`). Solo: the match stops here (every timer, engine search and worker with it) and the

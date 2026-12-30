@@ -118,8 +118,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     pick's options or words (Nov 9, [2026-11-09-home-modes-options.md](../decisions/2026-11-09-home-modes-options.md)): 50 v 50's
     **Solo queue** (the public queue), **Party** (Nov 16, [decision](../decisions/2026-11-16-crowd-party.md): PLAY opens your party's queue screen, idle: your seat,
     up to 7 friends' (`CROWD_PARTY_MAX` = 8), "+" opens your friends sheet, "…" an invite out; the leader's Find match queues all
-    into the public matchmaking on one team; members see "Waiting for <leader>" greyed; back and Leave leave; "Party matches aren't
-    ranked" greyed under the row; the screen stays through the fill; a reload goes back to it and its lobby; a search stopped with everyone
+    into the public matchmaking on one team; members see "Waiting for <leader>" greyed; all seven friends in, the leader reads "Your party is full: tap Find match"; its connection down:
+    "Connecting…", Find match and Cancel greyed; Find match greyed from the tap to the party's answer, and a link lost between, or no answer in 10 s, says "Your search didn't start" (Dec 30); signing out leaves the party, and any online game this page is in or waits for, first; back and Leave leave; the screen stays through the fill; a reload goes back to it and its lobby; a search stopped with everyone
     away says so on top (`.fd-notice`, its X); `screens/CrowdParty.tsx`) and **Bots** (you and 99 bots in your
     browser: PLAY opens **the Bot level box**, [2026-11-09-home-modes-bot-level.md](../decisions/2026-11-09-home-modes-bot-level.md):
     My level, Very easy … Very hard, Random, each with its average; OK greyed until a pick, remembered on the device, `BOT_LEVELS`;

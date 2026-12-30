@@ -954,7 +954,7 @@
       "specs": ["e2e/town-ranked.spec.ts", "e2e/town-afk.spec.ts", "e2e/ranked-1v1.spec.ts"]
     },
     "the town shop (Dec 12: the board keeper's room behind the shop's door, his list of boards, buying and putting one on)": {
-      "paths": ["packages/app/src/town/shops/pawnshop-*.ts", "packages/app/src/town/BoardKeeper.tsx", "packages/app/src/town/BoardPreview.tsx", "packages/app/src/town/board-cards.tsx", "packages/app/src/town/board-keeper.css", "packages/app/src/characters/sidekicks/pawnkeeper.ts", "packages/app/src/town/sidekicks/pawnkeeper.png"],
+      "paths": ["packages/app/src/town/shops/pawnshop-*.ts", "packages/app/src/town/BoardKeeper.tsx", "packages/app/src/components/BoardPlaces.tsx", "packages/app/src/town/BoardPreview.tsx", "packages/app/src/town/board-cards.tsx", "packages/app/src/town/board-keeper.css", "packages/app/src/characters/sidekicks/pawnkeeper.ts", "packages/app/src/town/sidekicks/pawnkeeper.png"],
       "specs": ["e2e/board-colors.spec.ts", "e2e/town-street.spec.ts"]
     },
     "Rolling Dough, Don Dough's bakery (Nov 11: the front room, the back room and the door between them, the guards, the chatter, the talk beat)": {
@@ -1264,7 +1264,7 @@
         "packages/server/src/duel-room.ts",
         "packages/server/src/test-ladder.ts"
       ],
-      "specs": ["e2e/focus-mode.spec.ts", "e2e/finisher-1v1.spec.ts", "e2e/board-tools.spec.ts", "e2e/desktop-board.spec.ts", "e2e/home-ranked.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/ranked-1v1-browse.spec.ts", "e2e/ranked-tiers.spec.ts", "e2e/town.spec.ts", "e2e/town-looks.spec.ts", "e2e/vote-hint.spec.ts", "e2e/search-home.spec.ts", "e2e/town-ranked.spec.ts", "e2e/tutorial-duel.spec.ts"]
+      "specs": ["e2e/focus-mode.spec.ts", "e2e/finisher-1v1.spec.ts", "e2e/board-tools.spec.ts", "e2e/desktop-board.spec.ts", "e2e/home-ranked.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/ranked-1v1-browse.spec.ts", "e2e/ranked-tiers.spec.ts", "e2e/town.spec.ts", "e2e/town-looks.spec.ts", "e2e/vote-hint.spec.ts", "e2e/search-home.spec.ts", "e2e/town-ranked.spec.ts", "e2e/tutorial-duel.spec.ts", "e2e/board-colors.spec.ts"]
     },
     "errors, reports, kill switches and capacity": {
       "paths": [

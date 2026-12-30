@@ -4,6 +4,7 @@ import type { ComponentChildren } from "preact";
 import { AUTOCHESS, AUTOCHESS_PVP, AUTOCHESS_QUICK, FRIENDS, bannerPlusMs, botLook, mulberry32, type AutoChessSettings } from "@chessroyale/core";
 import { account } from "../account.ts";
 import { useAccount } from "./Profile.tsx";
+import { PlayedIn, played } from "../board/played.ts";
 import { Board } from "../components/Board.tsx";
 import type { PieceDecor } from "../board/types.ts";
 import { createPortal } from "preact/compat";
@@ -1737,6 +1738,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
 
         <div class="ac-frame">
           <div class="ac-board">
+            <PlayedIn value={played(online?.code ?? `auto ${g.match.seed}`, mine)}>
             <Board fen={fen} orientation={orientation} lastMove={lastMove} animate={animOn && (g.phase === "adjust" || g.phase === "fight")} silent={g.phase !== "fight"} decor={starDecor}>
               <div
                 ref={layerRef}
@@ -1851,6 +1853,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
                 </div>
               )}
             </Board>
+            </PlayedIn>
           </div>
           {/* A short message, for a moment, over the board's foot (the box under it never grows for one). */}
           {(msg || linkLine) && (
