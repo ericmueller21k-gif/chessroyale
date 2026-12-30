@@ -210,7 +210,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     bishop: `canMate`); stalemate, threefold repetition (a position count kept with the game), the 50-move rule (at
     100 half-moves, a mate on that move still wins), not enough material; a draw both agree to (an offer lapses when
     the other player moves; after a decline or a lapse its maker offers again after `drawOfferEveryMoves`, 3, moves of
-    their own). A disconnected player's clock keeps running; back, they're in the same game;
+    their own); a drawn game holds its last position `drawHoldMs`, its reason in the status line (`useDrawHold`). A disconnected player's clock keeps running; back, they're in the same game;
   - **over:** recorded (below), each player told what it did for them (`outcome`), the results up
     `resultsKeepMinutes` (10), then the object deletes everything it stored and its code is free again.
 - **Sockets** (Dec 3, the ranked audit's issue 5; [decision](../decisions/2026-12-03-duel-socket-hello.md)): each socket's rate and size
@@ -227,7 +227,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   game, the turn and your clock running the server's until it answers, its squares in the premove color while reconnecting or after
   `pendingShowMs` ("Sending your move…" then; test: `ranked-1v1.spec.ts` "a dropped socket"; scene `duel-reconnecting`). **A silent socket**
   (Dec 18; [decision](../decisions/2026-12-18-duel-heartbeat.md)): open on both ends with nothing getting through (a phone changing networks),
-  which a browser can take minutes to notice. While linked and on screen the app pings (`DUEL_PING`) every `pingEveryMs` (5 s), with each move,
+  which a browser can take minutes to notice. While linked and on screen the app pings (`DUEL_PING`) every `pingEveryMs` (5 s), with each move (`MatchLink.ask`: that ping or the move itself
+  unanswered for `answerMs`, 3 s, or twice the line's trip if slower, reconnects at once, which says the move again; the 1 v 1 only; Dec 30, `duel-drops.test.ts`),
   and at once when the page comes back; the game object answers through the runtime's auto-response (`setWebSocketAutoResponse`: no wake, no
   socket limit). A ping with nothing heard back for `deadAfterMs` (10 s) drops the socket and reconnects as above (tests: `duel.test.ts` "a
   silent socket", `duel-do.test.ts` "heartbeat", the same e2e). Since Dec 21 all this is `link.ts` (`MatchLink`), the 50 v 50's and Squads' too, and it tries at once when the browser is back online or the page comes back; after `DUEL_LINK.quickTries` tries in a row (about 30 s) they come up to 8 s apart (Dec 22). **Pressed as it drops** (Dec 24,
@@ -593,6 +594,7 @@ entry says the same.
 | The top tiers' place (the count and its minute's cache), a rank with it | `packages/server/src/ranked-schema.ts` (`topPlace`, `rankOf`) |
 | The stage, recorded (GIFs and stills, light and dark, 320-1280 px) | `scripts/frames-versus.mjs` |
 | Browsing while queued (every queue's since Nov 10): the search, the bar, the leave confirm, the found alert; App's `duelAway` | `packages/app/src/search.ts`, `components/SearchBar.tsx` (mounted in `main.tsx`), `App.tsx`; home's rows in `screens/Home.tsx`; recorded by `scripts/frames-queue-browse.mjs` |
+| The sounds for your low clock (`lowTime`), an offered draw and a drawn game; the tab's title while you're in another tab; the held draw (Dec 30) | `packages/app/src/duel-cues.ts` (`useDuelCues`, `useDrawHold`; tests: `duel-cues.test.ts`, `board-tools.spec.ts`, `finisher-1v1.spec.ts`) |
 | The home screen's helper; an admin's `?rank=` | `packages/app/src/ranked.ts` (`ranked1v1Label`, `ranked1v1Rank`, `rankFromSwitch`, `yourRankShown`) |
 | Wiring (`/1v1`, `/1v1/CODE`) | `packages/app/src/App.tsx` |
 

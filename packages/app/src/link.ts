@@ -157,7 +157,7 @@ export class MatchLink {
 
   /**
    * With something that matters just sent, and a clock running on it (a 1 v 1's): a ping of its own goes too. After DUEL_LINK.answerMs, or
-   * twice the last ping's trip on a slower line, the socket is dropped and made again if that ping has no answer, or if `still` says the
+   * twice the last ping's trip on a slower line (deadAfterMs at most), the socket is dropped and made again if that ping has no answer, or if `still` says the
    * server hasn't acted on what was sent (the ping can't tell: the runtime answers it by itself). The welcome says it again.
    */
   ask(still?: () => boolean) {
@@ -166,7 +166,7 @@ export class MatchLink {
     const ping = this.ping();
     setTimeout(() => {
       if (!this.closed && this.ws === ws && this.linked && (this.waiting.includes(ping) || still?.())) this.silent();
-    }, Math.max(DUEL_LINK.answerMs, 2 * this.trip));
+    }, Math.min(DUEL_LINK.deadAfterMs, Math.max(DUEL_LINK.answerMs, 2 * this.trip)));
   }
 
   private ping(): { at: number } {
