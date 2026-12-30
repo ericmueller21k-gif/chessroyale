@@ -28,3 +28,6 @@ One recommendation, and one alternative only where the choice is real.
 **4. The plan:** the parts in order, each able to ship by itself, what each touches, its lane (protocol, stored data), its tests, how long, and what could go wrong. At most three questions for Eric, in plain words, each with your answer.
 
 **Deliver:** `notes/party-together-design.md` on the notes branch (at most 150 lines), pictures on `stills/party-together`, a message to me. Then stop. Six helpers are testing today's parties beside you (`party-test-common.md`); read their reports as they come (`notes/party-test-*.md`).
+
+**Members who aren't the host (Eric, Dec 30):** "gray out modes they can't choose and just make it say 'leave current party to queue' or something, and an option maybe just make that instead 'leave current party?' on the same popup". So: modes and PLAY greyed in place; a tap opens
+one pop-up, "Leave current party?", with Leave party and Stay.
