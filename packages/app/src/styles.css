@@ -23079,9 +23079,12 @@ button.sq-tiny {
    pawns; Oct 14). The pawns stand a little taller than the line and spill into the gaps around it, so the line keeps
    its height and the board never moves as people come and go. */
 .sq-status-row {
-  justify-self: stretch;
+  /* (As wide as the drawn board, its number and its letters standing on the board's line, `--edge`: useBoardEdges.) */
+  justify-self: start;
+  width: var(--board-px, 100%);
+  margin-left: var(--board-x, 0px);
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
   gap: 6px;
   min-width: 0;
@@ -23090,6 +23093,18 @@ button.sq-tiny {
 .sq-status-row > .sq-status {
   flex: 0 1 auto;
   min-width: 0;
+  white-space: nowrap;
+  /* (The box's foot is on the board's line and Archivo's letters stand this far over it, whatever their size in it.) */
+  translate: 0 calc(0.5lh - 0.334em);
+}
+/* (Too long at 10 px: two lines in the row's own height.) */
+.sq-status-row > .sq-status.fit-two {
+  white-space: normal;
+  line-height: 10px;
+}
+.sq-status.fit-two .sq-status-pick {
+  display: inline;
+  white-space: normal;
 }
 /* With the board's number (Dec 11, nothing shifts): the number at the row's left edge, the words centered, the watchers at the right,
    so the number stays put as the words change ("Pick with …", "Moved · Board 2", a block's line). */
@@ -23224,9 +23239,70 @@ button.sq-tiny {
 .sq-game .board-area .board-wrap {
   width: min(100%, calc(var(--app-h) - 318px));
   min-width: 250px;
-  /* The big board's frame: the ring of its tiny board in the strip (Eric, Oct 18). */
+}
+/* The big board's frame: the ring of its tiny board in the strip (Eric, Oct 18), on its squares. */
+.sq-game .board-area > .board-row > .board-wrap > .board > .hb-container {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+/* What's round it (Eric, Dec 30, `--edge`): the pieces taken in their line under it, then the arrows and the clocks, as wide as it. In a
+   computer's frame the pieces are beside the arrows. */
+.screen.game.sq-game > .board-area {
+  gap: var(--edge);
+}
+.sq-game .history-nav {
+  justify-self: start;
+  width: var(--board-px, 100%);
+  margin: calc(var(--cap-line) + var(--edge) - var(--board-slack, 0px)) 0 0 var(--board-x, 0px);
+}
+/* (Between the arrows of the smallest phone's Relay and final boards, 240 px or so, the clocks wouldn't fit: as wide as the panel under them.) */
+@media (max-width: 389px) {
+  .sq-game:is(.sq-relay, .sq-final) .history-nav {
+    width: 100%;
+    margin-left: 0;
+  }
+}
+/* On the smallest phone and an upright tablet the top gives the pieces taken their line, so the board keeps its size: 3 px over the top row,
+   that row 32 px, 4 px between the rows. The gear keeps its 36 px box and its 44 px tap box, on the screen. */
+@media (max-width: 389px) and (min-height: 520px), (max-width: 590px) and (min-height: 520px) and (max-height: 799px), (min-width: 591px) and (max-width: 899px) and (orientation: portrait) {
+  .screen.game.sq-game {
+    padding-top: calc(env(safe-area-inset-top) + 3px);
+    row-gap: 4px;
+  }
+  .screen.game.sq-game > .hud-row,
+  .screen.game.sq-game > .hud-row > .hud {
+    height: 32px;
+    min-height: 0;
+  }
+  .screen.game.sq-game > .hud-row > .hud {
+    padding-block: 0;
+  }
+  .screen.game.sq-game > .hud-row > .mm {
+    z-index: 4;
+  }
+  .screen.game.sq-game > .hud-row :is(.mm-more, .rp-btn) {
+    margin-block: -2px;
+  }
+  .screen.game.sq-game > .hud-row .mm-more::after {
+    inset: -1px -4px -7px;
+  }
+  .screen.game.sq-game > .sq-boards {
+    row-gap: 4px;
+  }
+}
+@media (min-width: 591px) and (max-width: 899px) and (orientation: portrait) {
+  .sq-game.sq-pairs .board-area .board-wrap {
+    max-width: calc(var(--app-h) - 336px);
+  }
+}
+/* (A phone with its browser's bars: the few px the line needs past that.) */
+@media (max-width: 590px) and (min-height: 641px) and (max-height: 799px) {
+  .sq-game.sq-pairs .board-area .board-wrap {
+    max-width: calc(var(--app-h) - 332px);
+  }
+  .sq-game.sq-relay .board-area .board-wrap {
+    max-width: calc(var(--app-h) - 394px);
+  }
 }
 /* The line above the board starts with the board's number, white or black as you play it there (Eric, Oct 18). */
 .sq-board-no {
@@ -23608,7 +23684,7 @@ button.sq-tiny {
 }
 /* The final on a phone or tablet: a smaller board (Eric, Dec 6: the easiest fix), so the whole squad's four rows and Lock in fit
    above the screen's foot (the page can't scroll, and the squad's clock drains). An upright tablet's card is two columns: 652 px at
-   1024. A one-column card (a phone, any height) or a short screen: 244 px at 640, 268 at a 390 phone's 664 with its browser bars. */
+   1024. A one-column card (a phone, any height) or a short screen: 238 px at 640, 262 at a 390 phone's 664 with its browser bars. */
 @media (max-width: 899px) {
   .sq-game.sq-final .board-area .board-wrap {
     width: min(100%, calc(var(--app-h) - 372px));
@@ -23617,7 +23693,7 @@ button.sq-tiny {
 }
 @media (max-width: 507px), (max-width: 899px) and (max-height: 650px) {
   .sq-game.sq-final .board-area .board-wrap {
-    width: min(100%, calc(var(--app-h) - 396px));
+    width: min(100%, calc(var(--app-h) - 402px));
   }
 }
 /* A Mercenary final on a phone or tablet (Dec 17): the coins' line under the vote card too, so the board is 20 px smaller than a
@@ -23655,11 +23731,11 @@ button.sq-tiny {
     }
   }
 }
-/* (A phone's or small screen's Mercenary final: 204 px at 640, room for three Copy buttons and a two-line shield note too; on a short
+/* (A phone's or small screen's Mercenary final: 198 px at 640, room for three Copy buttons and a two-line shield note too; on a short
    screen Lock in and Block 40 px.) */
 @media (max-width: 507px), (max-width: 899px) and (max-height: 650px) {
   .sq-game.sq-final:has(.mc-kitline) .board-area .board-wrap {
-    width: min(100%, calc(var(--app-h) - 436px));
+    width: min(100%, calc(var(--app-h) - 442px));
   }
 }
 @media (max-width: 899px) and (max-height: 650px) {
@@ -24437,7 +24513,7 @@ button.sq-tiny {
     align-self: start;
   }
   .screen.game.sq-game .board-area .board-wrap {
-    width: min(100%, calc(var(--app-h) - 230px));
+    width: min(100%, calc(var(--app-h) - 246px));
   }
   .screen.game.sq-game.sq-relay .board-area .board-wrap {
     width: min(100%, calc(var(--app-h) - 250px));
@@ -32999,7 +33075,7 @@ body.mo-on .mm-scrim {
     font-size: 11px;
   }
   .sq-game.sq-relay .board-area .board-wrap {
-    width: min(100%, calc(var(--app-h) - 338px));
+    width: min(100%, calc(var(--app-h) - 341px));
     min-width: 200px;
   }
 }

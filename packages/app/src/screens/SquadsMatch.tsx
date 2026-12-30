@@ -4,7 +4,9 @@ import { SQUADS, SQUADS_LOBBY, bannerPlusMs } from "@chessroyale/core";
 import { applyMove, fenAtPly, inCheck, legalMoves, toSan, type MoveScore } from "@chessroyale/chess";
 import { matchClockLine, minutesName, tokenLines, type Colour, type Side, type SquadsEvent } from "@chessroyale/chess/squads";
 import { PlayedIn, played } from "../board/played.ts";
+import { takenAt } from "../captures.ts";
 import { Board, type Arrow } from "../components/Board.tsx";
+import { TakenLine, TakenSide } from "../components/Captured.tsx";
 import { TimerBar, useFrameNow } from "../components/Countdown.tsx";
 import { HistoryNav, useHistoryView } from "../components/HistoryNav.tsx";
 import { COMPUTER_LAYOUT, CROWD_FRAME, MatchMenu, SwitchRow, type MatchExit } from "../components/MatchMenu.tsx";
@@ -670,6 +672,10 @@ function MatchView({
   const shownBlocks = history.browsing ? [] : blocksShown(m, boardId);
   const onBoard = client.bannerOn(m.key, boardId);
   const banner = onBoard && now - onBoard.at < bannerMs() ? onBoard : null;
+  // (Its words whole on the board's own width: smaller ones first, then two lines in the same room.)
+  const statusRow = useRef<HTMLDivElement>(null);
+  const said = client.reconnecting ? "" : banner && !revealing ? banner.text() : wordsIn(status);
+  useFitLines(statusRow, `${lang()} ${said}`, 10);
   // (The banner goes when its time is up, whatever else is drawn meanwhile.)
   useEffect(() => {
     if (!banner) return;
@@ -679,6 +685,10 @@ function MatchView({
   const sideTag = (s: Side) => <SquadTag id={m.sides[s].squadId} you={s === mySide} />;
   const computer = useMedia(COMPUTER_LAYOUT);
   const framed = useMedia(CROWD_FRAME);
+  // The pieces taken in the position on the board: under it, or beside the arrows in a computer's frame.
+  const shownPly = history.browsing ? history.ply : replay.frame ? b.moves.length - replay.count + replay.step : revealing ? b.moves.length - 1 : b.moves.length;
+  const taken = takenAt(client, { id: `${m.key}/${b.id}`, history: b.moves, bases: [{ ply: 0, fen: b.startFen }] }, shownPly, !history.browsing && !revealing ? relayMine : null);
+  const you = orientation === "white" ? "w" : "b";
   const turnBox = m.format === "relay" ? <TurnOrderBox client={client} m={m} board={boardId} computer={computer} onRow={canShow ? onShow : null} shownPly={history.browsing ? history.ply : null} /> : null;
   return (
     <div class={`screen game sq-game sq-${m.format}${m.round === 2 ? " sq-is-final" : ""}`}>
@@ -717,14 +727,14 @@ function MatchView({
       <StandingsStrip client={client} onLeave={onLeave} exit={exit} />
       <SquadsBoards client={client} watching={`${m.key}/${boardId}`} onWatch={canWatch ? onWatch : null} />
       <div class="board-area">
-        <div class="sq-status-row">
+        <div class="sq-status-row" ref={statusRow}>
           {/* Which board this is at a glance (Eric, Oct 18): its number, in the color you play on it. */}
           {m.boards.length > 1 && (
             <span class={`sq-board-no${mySide === null ? "" : ` is-${colourOf(b, mySide)}`}`} aria-hidden="true">
               {boardId + 1}
             </span>
           )}
-          <div class={`opening-name sq-status${client.reconnecting ? " link-down" : ""}`} aria-live="polite">
+          <div class={`opening-name sq-status${client.reconnecting ? " link-down" : ""}`} data-fit="two" aria-live="polite">
             {/* (A block placed or lifted: said here for a few seconds, both squads; the reveal's words come first.) */}
             {client.reconnecting ? (
               reconnecting()
@@ -743,6 +753,7 @@ function MatchView({
         {/* (data-arrived: the board's move count when it came on screen, which decides a replay; tests read it.) */}
         <div class="board-row" data-arrived={replay.arrivedAt} onPointerDownCapture={replay.frame ? replay.skip : undefined}>
           <Board tut="sq-board" fen={fen} orientation={orientation} lastMove={lastMove} interactive={choosing && !blocking} moves={allowed} onMove={(mv) => client.choose(m.key, mv)} arrows={boardArrows}>
+            {!framed && <TakenLine taken={taken} you={you} />}
             {replay.frame && <ReplayLayer client={client} m={m} frame={replay.frame} orientation={orientation} />}
             {(choosing || canBlock) && myDeadline && m.current && <TimerBar startsAt={m.current.startedAt} deadline={myDeadline} total={Math.max(1, myDeadline - m.current.startedAt)} quiet />}
             {revealing && reveal && <Reveal client={client} e={reveal} fen={before} orientation={orientation} at={m.last!.at} until={m.last!.until} />}
@@ -803,7 +814,12 @@ function MatchView({
             )}
           </Board>
         </div>
-        <HistoryNav view={history} total={b.moves.length} clock={<ClockLine client={client} m={m} board={boardId} />} />
+        <HistoryNav
+          view={history}
+          total={b.moves.length}
+          clock={<ClockLine client={client} m={m} board={boardId} />}
+          taken={framed ? [<TakenSide taken={taken} by={you} end="left" />, <TakenSide taken={taken} by={you === "w" ? "b" : "w"} end="right" />] : undefined}
+        />
       </div>
       {/* The panel: beside the board on a computer; under it on a phone, with the rest of the screen as its own room (styles.css). */}
       <div class="sq-panel">
@@ -1226,6 +1242,10 @@ function scoreOf(m: LocalMatch, side: Side): number {
   }
   return pts;
 }
+
+/** The words in something drawn. */
+const wordsIn = (x: ComponentChildren): string =>
+  Array.isArray(x) ? x.map(wordsIn).join("") : typeof x === "string" || typeof x === "number" ? String(x) : x && typeof x === "object" && "props" in x ? wordsIn(x.props.children) : "";
 
 /** What's happening on the big board, in one line above it. */
 function statusLine(
