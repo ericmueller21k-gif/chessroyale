@@ -652,11 +652,15 @@ test("50 v 50 Party: a search stopped because everyone was away says so on the p
   await same();
 });
 
-test("50 v 50 Party (Dec 30): with your connection down the screen says so and Find match is greyed (a tap was lost, with no word); a full party isn't told to tap +", async ({ browser }) => {
+test("50 v 50 Party (Dec 30): with your connection down the screen says so and Find match is greyed (a tap was lost, with no word), and a tap lost with it is told; a full party isn't told to tap +", async ({ browser }) => {
   test.setTimeout(2 * 60_000);
   const ann = await player(browser, "Ann Link");
   // (Seven friends in, added to the party's own messages once `full` is set: the server's eight are crowd-party.test.ts's.)
   let full = false;
+  // (Seven invites out and nobody in, the same way.)
+  let sent = false;
+  // (A link that died without a word: what's said on it goes nowhere.)
+  let silent = false;
   // (Its connection down: closed, and each new one closed too, until `down` ends.)
   let down = false;
   let hangUp = () => {};
@@ -664,11 +668,13 @@ test("50 v 50 Party (Dec 30): with your connection down the screen says so and F
     if (down) return void ws.close();
     const server = ws.connectToServer();
     hangUp = () => (server.close(), ws.close());
-    ws.onMessage((m) => server.send(m));
+    ws.onMessage((m) => silent || server.send(m));
     server.onMessage((m) => {
-      const msg = typeof m === "string" ? JSON.parse(m) : null;
+      if (silent) return;
+      const msg = typeof m === "string" && m.startsWith("{") ? JSON.parse(m) : null;
+      if (sent && msg?.t === "party") msg.party.invited = Array.from({ length: 7 }, (_, i) => ({ uid: `i${i}`, name: `Asked ${i}`, expiresAt: msg.now + 60_000 }));
       const friends = Array.from({ length: 7 }, (_, i) => ({ id: `f${i}`, name: `Friend ${i}`, connected: true }));
-      ws.send(full && msg?.t === "party" ? JSON.stringify({ ...msg, party: { ...msg.party, members: [...msg.party.members, ...friends] } }) : m);
+      ws.send(full && msg?.t === "party" ? JSON.stringify({ ...msg, party: { ...msg.party, members: [...msg.party.members, ...friends] } }) : msg ? JSON.stringify(msg) : m);
     });
   });
   await ann.page.goto(`/?nolanding&debug&pool=plk-${test.info().project.name[0]}${Date.now().toString(36).slice(-5)}`);
@@ -681,7 +687,23 @@ test("50 v 50 Party (Dec 30): with your connection down the screen says so and F
   await expect(line).toHaveText("Tap + to invite friends, then Find match");
   const at = async () => [await find.boundingBox(), await ann.page.locator(".fd-seats").boundingBox()];
   const before = await at();
-  [down, full] = [true, true];
+  // Tapped on a link that has died: greyed at once. The link found dead: no search began, it says so, and none begins by itself.
+  silent = true;
+  await find.click();
+  await expect(find).toBeDisabled();
+  [silent, down] = [false, true];
+  hangUp();
+  await expect(line).toHaveText("Connecting…");
+  down = false;
+  await expect(line).toHaveText("Your search didn't start: tap Find match", { timeout: 30_000 });
+  await expect(find).toBeEnabled();
+  expectSameBoxes(await at(), before, "nothing moves");
+  // Back in with seven invites out and nobody in: not a full party.
+  sent = true;
+  await ann.page.reload();
+  await expect(line).toHaveText("Wait for friends, or tap Find match", { timeout: 20_000 });
+  await expect(ann.page.locator(".fd-queue-count")).toHaveText("1 / 8");
+  [down, full, sent] = [true, true, false];
   hangUp();
   await expect(line).toHaveText("Connecting…");
   await expect(find).toBeDisabled();

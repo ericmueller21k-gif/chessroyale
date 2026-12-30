@@ -7,6 +7,13 @@ import { DUEL_PING } from "@chessroyale/chess/duel";
  * that seat, once there's a way through, though the screen has long gone. And a party's socket is watched as a match's is.
  */
 
+/** The account on this device. */
+const who = vi.hoisted(() => ({ id: "u1" as string | null }));
+vi.mock("../src/account.ts", async (real) => {
+  const m = await real<typeof import("../src/account.ts")>();
+  return { ...m, account: () => ({ ...m.account(), profile: who.id ? { user: { id: who.id } } : null }) };
+});
+
 type Sock = { url: string; readyState: number; sent: { t: string; token?: string }[]; raw: string[]; onopen: () => void; onmessage: (e: { data: string }) => void; onclose: (e: { code: number }) => void };
 const made: Sock[] = [];
 const kept = new Map<string, string>();
@@ -14,6 +21,7 @@ const kept = new Map<string, string>();
 beforeEach(() => {
   made.length = 0;
   kept.clear();
+  who.id = "u1";
   vi.stubGlobal(
     "WebSocket",
     class {
@@ -288,6 +296,54 @@ describe("a 50 v 50 party on this device (Dec 30)", () => {
   it("its people are remembered while you're in it", async () => {
     const { PartyClient } = await join();
     expect(new PartyClient("ABCDE", () => undefined, "crowd").last).toMatchObject({ me: "m1", party: { members: [{ name: "Ann" }, { name: "Bo" }] } });
+  });
+
+  it("and shown to the account that was in it alone: another one on this device never sees its names, nor one not known yet (Dec 30)", async () => {
+    const { PartyClient } = await join();
+    const [other, unknown] = [new PartyClient("ABCDE", () => undefined, "crowd"), new PartyClient("ABCDE", () => undefined, "crowd")];
+    who.id = "u2";
+    expect(other.last).toBeNull();
+    who.id = null;
+    expect(unknown.last).toBeNull();
+    // (A reload: its own account is known a moment later.)
+    who.id = "u1";
+    expect(unknown.last?.party.members).toHaveLength(2);
+  });
+
+  it("Find match: greyed from the tap to the party's answer; lost with its connection, it says so and never goes by itself (Dec 30)", async () => {
+    const { p, ws } = await join();
+    p.queue();
+    p.queue();
+    expect(ws.sent.filter((x) => x.t === "queue")).toHaveLength(1);
+    expect(ws.raw.at(-1), "a ping goes with it, so a dead link is found the sooner").toBe(DUEL_PING);
+    // (A friend's news isn't the answer; the search is.)
+    word(ws, party);
+    expect(p.search).toBe("asked");
+    word(ws, { ...party, party: { ...party.party, state: "queueing" } });
+    expect(p.search).toBeNull();
+    // Back in the party (its last placing still there), again, and the link goes silent.
+    const back = { ...party, party: { ...party.party, state: "placed", placed: { lobby: "LBBYA", pass: "x", at: 5 } } };
+    word(ws, back);
+    p.queue();
+    word(ws, back);
+    expect(p.search).toBe("asked");
+    await vi.advanceTimersByTimeAsync(DUEL_LINK.deadAfterMs + 2 * DUEL_LINK.pingEveryMs);
+    expect({ search: p.search, down: p.down }).toEqual({ search: "dropped", down: true });
+    const again = made.at(-1)!;
+    open(again, welcome);
+    word(again, back);
+    expect(p.search).toBe("lost");
+    expect(again.sent.map((x) => x.t)).toEqual(["hello"]);
+    // The next tap goes; and one the party did hear before the drop is a search, with nothing to say.
+    p.queue();
+    expect(again.sent.map((x) => x.t)).toEqual(["hello", "queue"]);
+    cut(again);
+    expect(p.search).toBe("dropped");
+    await vi.advanceTimersByTimeAsync(2_000);
+    open(made.at(-1)!, welcome);
+    word(made.at(-1)!, { ...party, party: { ...party.party, state: "queueing" } });
+    expect(p.search).toBeNull();
+    p.close();
   });
 
   it("left: it's forgotten, and the server's word still on its way doesn't bring it back", async () => {

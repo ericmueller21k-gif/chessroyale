@@ -971,4 +971,16 @@ describe("the bosses an account has unlocked (unlocks.ts; the Handbook tells of 
     await new Promise((r) => setTimeout(r, 20));
     expect(unlockedNow()).toEqual([]);
   });
+
+  it("this device's parties go with it: their seats, names and lobbies, and nothing else it keeps (Dec 30)", async () => {
+    const theirs = ["brc.crowdparty.ABCDE", "brc.crowdparty.ABCDE.last", "brc.crowdparty.current", "brc.crowdparty.screen", "brc.crowdparty.pass", "brc.party.FGHJK", "brc.party.FGHJK.last", "brc.towerparty.current"];
+    const kept: Record<string, string> = Object.fromEntries([...theirs, "brc.matchmaking", "brc.name"].map((k) => [k, "x"]));
+    const own = (v: unknown) => ({ value: v, enumerable: false });
+    vi.stubGlobal("localStorage", Object.defineProperties(kept, { getItem: own((k: string) => kept[k] ?? null), setItem: own((k: string, v: string) => void (kept[k] = v)), removeItem: own((k: string) => void delete kept[k]) }));
+    vi.stubGlobal("fetch", async (path: string) => Response.json(path.startsWith("/api/auth/config") ? CONFIG : PROFILE));
+    await loadAccount();
+    await signOut();
+    expect(Object.keys(kept).filter((k) => theirs.includes(k))).toEqual([]);
+    expect(kept).toMatchObject({ "brc.matchmaking": "x", "brc.name": "x" });
+  });
 });

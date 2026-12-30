@@ -4,6 +4,8 @@
   "queue.findingLobby": "Ищем лобби для пати…",
   "queue.tapToInvite": "Жми + и зови друзей, затем «Искать»",
   "queue.partyFull": "Твоя пати полная: жми «Искать»",
+  "queue.waitOrFind": "Жди друзей или жми «Искать»",
+  "queue.notStarted": "Поиск не начался: жми «Искать»",
   "queue.leaderStarts": "Поиск начинает {name}",
   "queue.bossBegins": "Поехали: Босс-битва начинается",
   "queue.fullGo": "Полно · поехали",

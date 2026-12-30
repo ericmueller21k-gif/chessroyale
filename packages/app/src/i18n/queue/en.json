@@ -4,6 +4,8 @@
   "queue.findingLobby": "Finding a lobby for your party…",
   "queue.tapToInvite": "Tap + to invite friends, then Find match",
   "queue.partyFull": "Your party is full: tap Find match",
+  "queue.waitOrFind": "Wait for friends, or tap Find match",
+  "queue.notStarted": "Your search didn't start: tap Find match",
   "queue.leaderStarts": "{name} starts the search",
   "queue.bossBegins": "Here we go: the Boss Battle begins",
   "queue.fullGo": "Full · here we go",

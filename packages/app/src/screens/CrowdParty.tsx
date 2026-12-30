@@ -85,6 +85,8 @@ export function CrowdPartyScreen({
     idle: !searching && !asking,
     ...(asking ? { asking: p?.busy ? { busy: p.busy.waitSeconds, line: fromServer(p.busy.message) } : { busy: null } } : {}),
     live: client.live,
+    finding: client.search === "asked",
+    notStarted: client.search === "lost",
     down: client.down && !client.done,
     onInvite: () => setSheet(true),
     onFind: () => client.queue(),

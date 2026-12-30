@@ -62,6 +62,10 @@ export interface QueueParty {
   asking?: { busy: number | null; line?: string };
   /** Connected to the party: until then, and while its connection is down, Find match and Cancel would reach nobody. */
   live: boolean;
+  /** Find match tapped, the party not heard from yet: greyed. */
+  finding?: boolean;
+  /** The connection dropped before the party answered Find match, and no search began: the line says so until the next tap. */
+  notStarted?: boolean;
   /** Its connection dropped, or is slow to be made: the line says "Connecting…". */
   down: boolean;
   /** A "+" tapped: the friends sheet. */
@@ -306,7 +310,7 @@ export function QueueScreen({
       : t("queue.findingLobby")
     : idle
       ? party!.leading
-        ? t(party!.slots.some((x) => x.kind === "open") ? "queue.tapToInvite" : "queue.partyFull")
+        ? t(party!.notStarted ? "queue.notStarted" : party!.slots.some((x) => x.kind === "open") ? "queue.tapToInvite" : party!.slots.every((x) => x.kind === "friend") ? "queue.partyFull" : "queue.waitOrFind")
         : t("queue.leaderStarts", { name: party!.leaderName })
       : filled
     ? raid
@@ -342,7 +346,7 @@ export function QueueScreen({
             <span class="fd-party-wait" data-fit>{t("queue.waitingFor", { name: party.leaderName })}</span>
           </FdButton>
         ) : idle ? (
-          <FdButton primary class="fd-party-go" disabled={!party.live} onClick={party.onFind}>
+          <FdButton primary class="fd-party-go" disabled={!party.live || party.finding} onClick={party.onFind}>
             {t("queue.findMatch")}
           </FdButton>
         ) : (

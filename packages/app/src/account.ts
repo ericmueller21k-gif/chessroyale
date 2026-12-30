@@ -1820,7 +1820,19 @@ export async function signOut(everywhere = false): Promise<void> {
   // then be recorded as left.)
   await sendUnsentResult();
   // (`everywhere`: Settings' "Sign out everywhere", Dec 3: every device signed in to this account is signed out, this one too.)
-  set({ profile: await api<Profile>(everywhere ? "/api/auth/logout/everywhere" : "/api/auth/logout", { method: "POST" }) });
+  const profile = await api<Profile>(everywhere ? "/api/auth/logout/everywhere" : "/api/auth/logout", { method: "POST" });
+  // (Its parties are its own, squads.ts's keys: the next account on this device doesn't come back to them, or see who was in them.)
+  forgetKept((k) => /^brc\.(party|crowdparty|bossparty|towerparty)\./.test(k));
+  set({ profile });
+}
+
+/** Drops what this device keeps under the keys that pass `which`. */
+function forgetKept(which: (key: string) => boolean): void {
+  try {
+    for (const k of Object.keys(localStorage)) if (which(k)) localStorage.removeItem(k);
+  } catch {
+    // No storage to clear.
+  }
 }
 
 /** "Download my data" (Settings): everything the server keeps about your account, as a JSON file. */
@@ -1833,12 +1845,8 @@ export const ACCOUNT_DATA_URL = "/api/me/data";
  */
 export async function deleteMyAccount(): Promise<void> {
   await api("/api/me/delete", { method: "POST", body: JSON.stringify({ confirm: "delete" }) });
-  try {
-    // (`hunchess.` too, Dec 21: the maze's run and its record, the quests', events' and crates' notes and the rest were left behind.)
-    for (const k of Object.keys(localStorage)) if (k.startsWith("brc.") || k.startsWith("hunchess-") || k.startsWith("hunchess.")) localStorage.removeItem(k);
-  } catch {
-    // No storage to clear.
-  }
+  // (`hunchess.` too, Dec 21: the maze's run and its record, the quests', events' and crates' notes and the rest were left behind.)
+  forgetKept((k) => k.startsWith("brc.") || k.startsWith("hunchess-") || k.startsWith("hunchess."));
   location.replace("/");
 }
 

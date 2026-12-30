@@ -134,7 +134,7 @@ export function PartySheet({
                 )}
               </div>
             ) : youLead ? (
-              <button type="button" class="fd-play sq-party-play" disabled={!connected || !party.live || !party.party || party.done} onClick={() => party.queue()}>
+              <button type="button" class="fd-play sq-party-play" disabled={!connected || !party.live || !party.party || party.done || party.search === "asked"} onClick={() => party.queue()}>
                 {party.down && !party.done ? t("notices.connecting") : t("party.play", { n: connected })}
               </button>
             ) : (
