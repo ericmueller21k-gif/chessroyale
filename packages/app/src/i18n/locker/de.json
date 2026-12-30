@@ -70,6 +70,8 @@
   "locker.worn": "Getragen",
   "locker.hidden": "Von deinem Outfit verdeckt",
   "locker.pickBoard": "Nur du siehst dein Brett.",
+  "locker.bothColors": "Beide",
+  "locker.randomBoard": "Zufall",
   "locker.cantDelete": "Löschen nicht möglich.",
   "locker.delete": "{item} löschen?",
   "locker.deleteMany": "{item} ×{n} löschen?",

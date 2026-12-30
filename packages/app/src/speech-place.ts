@@ -109,6 +109,11 @@ export const ABOVE_RISE = 24;
  * last, how much nearer his head (still clear of TAIL_TIP): at 1366 x 768 two rows are 1 px too tall between the chat and his head.
  */
 export const MATES_ROOM = { up: 32, down: 3 } as const;
+/**
+ * The gap kept over a teammate: his idle's lower pixel and the step of his pop-in that's seen, 2 px lower (Dec 30, by the Hidden Boss: words
+ * right on a teammate's check dipped into it).
+ */
+export const MATE_GAP = 3;
 /** A party's teammates and their checks. */
 const MATE_SEL = ".dk-mate-art, .dk-mate-state";
 
@@ -619,27 +624,36 @@ export function placeBubble(e: HTMLElement, head: Box, ownSmall = false, away = 
     const mates = visibleBoxes(MATE_SEL, e);
     let place: Place | null = null;
     if (mates.length) {
-      // (Clear of them where it stands: its pop-in's dip, 160 ms, may touch their dots.)
-      figs = [...figures, ...mates.map((m) => ({ ...m, top: m.top + BUBBLE_DIP }))];
       off = soft.filter((b) => !mates.some((m) => m.left === b.left && m.top === b.top));
       room = MATES_ROOM;
-      place = fitted();
-      // (Then in the smaller font wider, so it takes fewer rows, or narrower, then its rows snug too, before his words lie over anyone.)
-      if (!place && !e.querySelector(".speech-sub")) {
+      const over = (gap: number) => (figs = [...figures, ...mates.map((m) => ({ ...m, top: m.top + BUBBLE_DIP - gap }))]);
+      // (In the smaller font wider, so it takes fewer rows (over a Kick too, on a sideways tablet), or narrower, then its rows snug too.)
+      const squeezed = (): Place | null => {
+        if (e.querySelector(".speech-sub")) return null;
         e.classList.add("fit1");
         const widths = [];
-        for (let x = w; x <= Math.min(w * 1.3, bounds.right - bounds.left); x += 16) widths.push(x);
+        for (let x = w; x <= Math.min(w * 2, bounds.right - bounds.left); x += 16) widths.push(x);
         for (let x = w - 16; x >= BUBBLE_MIN_W; x -= 16) widths.push(x);
+        let found: Place | null = null;
         for (const snug of [false, true]) {
           for (const width of widths) {
             Object.assign(e.style, { padding: "", lineHeight: "" }, placeSize({ width, snug }));
             const p = choose(e.offsetWidth, e.offsetHeight);
-            if (p) place = { ...p, width, ...(small ? {} : { small: true }), ...(snug ? { snug } : {}) };
-            if (p) break;
+            if (p) found = { ...p, width, ...(small ? {} : { small: true }), ...(snug ? { snug } : {}) };
+            if (found) break;
           }
-          if (place) break;
+          if (found) break;
         }
         Object.assign(e.style, { padding: "", lineHeight: "", maxWidth: "" });
+        return found;
+      };
+      // (Clear of them all through its pop-in; else by MATE_GAP; last, before his words lie over anyone, right on their edge.)
+      over(BUBBLE_DIP);
+      place = fitted();
+      for (const gap of [MATE_GAP, 0]) {
+        if (place) break;
+        over(gap);
+        place = fitted() ?? squeezed();
       }
       (figs = figures), (off = soft), (room = undefined);
     }

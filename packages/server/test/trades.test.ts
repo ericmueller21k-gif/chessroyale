@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HUNCHESS_RIDES, PAYMENTS, SIGN_IN, SUPPORT_EMAIL, TRADES, TRADE_LINES, WEEKLY_CUP, WELCOME_CRATE_ID, copyTradeableAt, crateBuyingHere, readOffer, traderHold, tradeDay } from "@chessroyale/core";
-import { createGuest, createSession, ensureSchema, equipItem, getUser, shopState, signInWithIdentity, type Sql } from "../src/accounts.ts";
+import { createGuest, createSession, ensureSchema, equipItem, getUser, setBoard, shopState, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { handleAccountApi } from "../src/api.ts";
 import { rateLimited } from "../src/limits.ts";
 import { CAPACITY } from "@chessroyale/core";
@@ -1015,6 +1015,26 @@ describe("a crate board on your boards (Dec 21)", () => {
     await deleteItems(sql, (await ledgerAccount(sql, bo))!, [board], T0 + wait + 2 * DAY);
     expect([await owner(sql, board), await boardRow(sql, bo)]).toEqual([null, null]);
     for (const u of [ann, bo]) expect(await ledgerMismatches(sql, u)).toEqual([]);
+  });
+
+  it("on for Black alone (Dec 30): traded away, Black's place is the free colors, never White's board; White's stays, and traded back it stays off", async () => {
+    const { sql, ids } = await world();
+    const [ann, bo] = ids as [string, string];
+    await befriend(sql, ann, bo);
+    const board = await copy(sql, ann, "christmas-board", T0 - 20 * DAY, "claus-1");
+    const boards = async () => (await shopState(sql, ann)).boards;
+    expect((await setBoard(sql, ann, "w", "random")).ok).toBe(true);
+    expect((await setBoard(sql, ann, "b", board)).ok).toBe(true);
+    expect(await downloadedEquipped(sql, ann, T0)).toEqual([{ slot: "board", item_id: "random" }, { slot: "board_b", item_id: board }]);
+    await doneTrade(sql, ann, bo, [board], [], T0);
+    expect(await boards()).toEqual({ w: "random", b: null });
+    await doneTrade(sql, bo, ann, [board], [], T0 + (TRADES.receivedDays + 1) * DAY);
+    expect(await boards()).toEqual({ w: "random", b: null });
+    // On both, then deleted from her locker: both free.
+    expect((await setBoard(sql, ann, "both", board)).ok).toBe(true);
+    await setBoard(sql, ann, "b", board);
+    await deleteItems(sql, (await ledgerAccount(sql, ann))!, [board], T0 + (TRADES.receivedDays + 2) * DAY);
+    expect(await boards()).toEqual({ w: null, b: null });
   });
 
   it("a swap with both boards worn: both rows go in the one batch; swapped back, neither comes on", async () => {
