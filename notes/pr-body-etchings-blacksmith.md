@@ -3,8 +3,8 @@
 Etchings, part A. Still admins only: `TRACKERS.enabled` stays false. Prices, odds, slots, etching ids and server rules are unchanged.
 
 **What changes for players**
-- **The first etching:** "Quest complete!" says the two steps in order and opens the Forge Crate right there. The crate's card has "To the blacksmith", which walks you in and up to him, and his window opens by itself. With nothing to etch, his picker says why and opens the crate there.
-- **He does the work:** the sword's moment is gone. The walrus hammers your item on his own anvil (three strikes, a line of his, new sounds quieter than a move), and the tier and the etching show together on the last strike. "Wear it" is on that screen.
+- **The first etching:** "Quest complete!" says the two steps in order and opens the Forge Crate right there. The crate's card has "To the blacksmith" (on a phone across the top, with Wear and Done half each under it), which walks you in and up to him, and his window opens by itself. With nothing to etch, his picker says why and opens the crate there.
+- **He does the work:** the sword's moment is gone. The walrus hammers your item on his own anvil (three strikes, a line of his in a bubble over his head, new sounds quieter than a move), and the tier and the etching show together on the last strike. "Wear it" is on that screen.
 - **Before you pay:** his window says in one sentence what an etching does, shows an example, and says how many of your items can be etched, what counts and the 30 days without trades. Each is one line on a 390 px phone, in all six languages.
 - **One word:** "etching" replaces scoresheet and Forge in everything players read, in six languages. "Forge" stays on his hearth's sign and in "Forge Crate"; the quest is still "Item Forger". "Rook captures" is now "Captures with a rook", so it no longer reads like "Rooks taken".
 - **A lost answer:** if the reply is lost and you pick another item, the screen shows the item that was really etched.
