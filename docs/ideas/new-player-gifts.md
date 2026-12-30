@@ -110,14 +110,15 @@ From the first chest card to "Wear it" the mock-up took 50 seconds and 10 taps, 
 **What went wrong before:** on Dec 2 the page behind redrew during an opening, the first opening made its shapes while playing, and a box was
 measured while still falling. On Dec 6 the Mythic crate's second strip started before its rides were in. On Dec 27 the free crate's beam showed before its card.
 
-**What I tried:** each opening at normal speed, and with the processor slowed 4 times on a slow connection (1.6 Mbps, 300 ms delay), reading every frame.
+**What I tried:** each opening at normal speed, and with the processor slowed 4 times on a slow connection (1.6 Mbps, 300 ms delay), reading every
+frame. A short stop seen only with the processor slowed isn't counted as a fault.
 
 | Opening | Normal | Slow | Still wrong |
 |---|---|---|---|
-| Free crate | clean | clean | nothing found |
+| Free crate | clean | nothing shown before it was ready; stops of up to 0.4 s, all but one while it says "Opening…" | nothing found |
 | Champion Capsule | clean | 1.1 s of dark before the light comes up | nothing broken |
 | Welcome Chest | the first card stops for 0.2 s as it appears | 6.5 s of "Opening…" with no picture, then a 0.6 s stop | see below |
-| Chessboard Crate (mock-up) | clean | clean | nothing found |
+| Chessboard Crate (mock-up) | clean | nothing shown before it was ready; five stops of 0.2 to 0.4 s | nothing found; watch the stops when it's built |
 
 **The Welcome Chest is the one to fix.**
 - It has no waiting step. Its first card comes up when the server answers and the champion's code is in, and nothing checks its pictures, letters,
