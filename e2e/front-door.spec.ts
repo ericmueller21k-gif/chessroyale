@@ -428,16 +428,6 @@ test("Back in a queue begun on the site's first page is home with the search on,
   await page.locator(".fd-search-acts").getByRole("button", { name: /^Cancel/ }).click();
   await page.locator(".fd-search-acts").getByRole("button", { name: /^Yes/ }).click();
   await expect(play).toBeEnabled();
-  // A lobby: Back twice, and it's still there.
-  await openPlayWithFriends(page);
-  await page.getByRole("button", { name: "Get friend code" }).click();
-  await expect.poll(path).toMatch(/^\/lobby\/[A-Z2-9]{5}$/);
-  const lobby = await path();
-  for (let i = 0; i < 2; i++) {
-    await back();
-    await expect(page.locator(".screen.lobby")).toBeVisible();
-    expect(await path()).toBe(lobby);
-  }
   // A solo battle: Back stays and keeps its address; with the gear open, it closes the gear.
   await page.goto("/?nolanding&debug&boss=gingerbread");
   await bossAloneFromHome(page);
@@ -451,6 +441,21 @@ test("Back in a queue begun on the site's first page is home with the search on,
     await expect(gear).toHaveCount(0);
     expect(await page.evaluate(() => (window as any).match?.phase?.kind)).toBe("play");
     expect(await path()).toBe(battle);
+  }
+  await page.getByRole("button", { name: "Match options" }).click();
+  await gear.getByRole("button", { name: /^(Resign|Leave the match)$/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: /^(Resign|Leave)$/ }).click();
+  await expect(gear).toHaveCount(0);
+  // A lobby: Back twice, and it's still there. (Last: a load comes back to it.)
+  await page.goto("/?nolanding");
+  await openPlayWithFriends(page);
+  await page.getByRole("button", { name: "Get friend code" }).click();
+  await expect.poll(path).toMatch(/^\/lobby\/[A-Z2-9]{5}$/);
+  const lobby = await path();
+  for (let i = 0; i < 2; i++) {
+    await back();
+    await expect(page.locator(".screen.lobby")).toBeVisible();
+    expect(await path()).toBe(lobby);
   }
 });
 
