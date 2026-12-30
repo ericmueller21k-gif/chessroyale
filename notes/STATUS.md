@@ -20,6 +20,10 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30, 23:08Z:** merged and live: #1960 (tutorials start right away, told), #1944 (etchings in game, admins only; main e19b790b7), and #1963 (two test faults).
+  **#1964** (mine, 887f5bf28) = the dungeon-save test's 4 s race. **#1962** (board edges 1): match-screen.spec.ts:65 wanted bars of 5 px (4 now, by design); its run is
+  left to finish to show every failure, its author changes that check, merges main once and looks for other old numbers. Then one more full run.
+
 - **Dec 30, 22:16Z:** #1953 (tap your rank, profile tab) merged and live, main 9346e8afd, told. Board edges part 2 asked twice about the Hidden Boss's four boards on a
   computer: answer A (the big board stays centered, the three small ones grow; no guard changes) plus the watched player's name moving beside the small boards.
 
