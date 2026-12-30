@@ -4432,6 +4432,21 @@ export const BOSS_CHECK = {
  */
 export const TABLET_ACROSS = { width: 1366, height: 768 } as const;
 
+/**
+ * Which computer windows open as they are, and which are fitted to a real size (Eric, Dec 29 and 30: only the real sizes are built, "and
+ * other than that ... they're automatically fitted"; docs/decisions/2026-12-30-fit-screens.md, packages/app/src/fit/). A window inside one of
+ * `asIs` (CSS px, both ends counted; `shape`: width over height) is drawn as it is: near the laptop and the desktop, and near the small
+ * window. Any other shows a real size, scaled as one piece. `switchAt`: as a window is dragged, another size has to fill it this many
+ * times better before it takes over, so a pixel never flips it back and forth.
+ */
+export const FIT_WINDOWS = {
+  asIs: [
+    { width: [1315, 1920], height: [650, 1080], shape: [1.5, 2.3] },
+    { width: [900, 1023], height: [640, 860], shape: [0, 99] },
+  ],
+  switchAt: 1.08,
+} as const;
+
 /** How long the cut screen shows: longer when there's an augment vote to make. */
 export const cutSeconds = (s: Pick<Settings, "cutClockVote" | "stageBreakSeconds">) => (s.cutClockVote ? Math.max(s.stageBreakSeconds, 7) : s.stageBreakSeconds);
 

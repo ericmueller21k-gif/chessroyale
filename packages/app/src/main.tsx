@@ -1,6 +1,8 @@
 // First, before anything is laid out: a sizes page's frame answers as a touch screen if it's told to (sizes/device.ts; Eric, Dec 13), then a
 // tablet held sideways lays the page out at the laptop's width (tablet-across.ts; Eric, Dec 7), asking through it.
 import { SIZES_PATH, sizesFrame } from "./sizes/device.ts";
+// (A computer window that isn't a real size: the page stops here and shows the game in a frame that is one. fit/open.ts; Eric, Dec 30.)
+import "./fit/open.ts";
 import "./tablet-across.ts";
 // (Safari's boxes in a zoomed page, before anything measures one.)
 import "./zoom-rects.ts";
@@ -23,6 +25,7 @@ import { SearchBar } from "./components/SearchBar.tsx";
 import { GameInProgress } from "./components/GameInProgress.tsx";
 import { startStatus } from "./status.ts";
 import { hapticsDebug } from "./haptics.ts";
+import { pageWindow } from "./fit/page.ts";
 import { setUpInstall, sizeAppWindow } from "./install.ts";
 import { watchErrors } from "./problems.ts";
 import { watchStaleChunks } from "./stale.ts";
@@ -82,7 +85,7 @@ watchErrors();
 watchStaleChunks();
 setUpInstall();
 // The installed app on a computer opens once at a computer size, not Chrome's narrow default (install.ts).
-sizeAppWindow();
+sizeAppWindow(pageWindow());
 // A phone is upright (Eric, Nov 11): where the browser allows a lock (an installed app, or full screen) it is locked to portrait. Elsewhere
 // index.html's panel covers a phone held sideways. Refused or unsupported (a computer): nothing happens.
 try {

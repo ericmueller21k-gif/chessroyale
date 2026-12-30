@@ -1,3 +1,4 @@
+import { pageLocation } from "../fit/page.ts";
 import { PageLoading } from "../components/PageLoading.tsx";
 import type { ComponentChildren, JSX } from "preact";
 import { Fragment } from "preact";
@@ -217,7 +218,7 @@ function getUnseen(): Unseen | ForgeUnseen | null {
 }
 /** In Done's place when the item is newer than this page (an installed app has no reload of its own): loads the page again at the crates, where its reveal shows. */
 export const ReloadGo = ({ cls }: { cls: string }) => (
-  <button type="button" class={`ff-button ${cls}`} onClick={() => location.assign("/shop?crates")}>
+  <button type="button" class={`ff-button ${cls}`} onClick={() => pageLocation().assign("/shop?crates")}>
     ▶ {t("notices.reload")}
   </button>
 );

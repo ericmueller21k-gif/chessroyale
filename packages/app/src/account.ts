@@ -1791,7 +1791,7 @@ export const askForPassword = (from: AccountState["passwording"]): void => set({
 /** Shows why an account is closed (components/ClosedCard.tsx), and its OK. */
 export const showClosed = (line: string, out = false): void => set({ closedNote: { line, out, code: out ? null : supportCode() } });
 export function closedNoteRead(): void {
-  if (state.closedNote?.out) location.replace("/");
+  if (state.closedNote?.out) pageLocation().replace("/");
   else set({ closedNote: null });
 }
 
@@ -1840,7 +1840,7 @@ export async function deleteMyAccount(): Promise<void> {
   } catch {
     // No storage to clear.
   }
-  location.replace("/");
+  pageLocation().replace("/");
 }
 
 /** A solo match's result, onto your profile (online matches are saved by the server). */

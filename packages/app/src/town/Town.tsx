@@ -32,6 +32,7 @@
  * with someone unseen (no table is free for a game: a bot's card greys its Play); `__townTags()` the name tags drawn in the last frame.
  * docs/areas/town-square.md.
  */
+import { pageLocation } from "../fit/page.ts";
 import { t } from "../i18n/index.ts";
 import { roomLoadSlice } from "./shops/load-slice.ts";
 import { F as RF, CardWatch, FPS, FpsCount, FrameRec, NP, P, REC, browserOf, reportMs, setFps, setRec, summarize, timerStep, watchLongFrames, watchPrograms } from "./frame-report.ts";
@@ -1819,7 +1820,7 @@ export function TownScreen({
           <div class="boss-loading town-loading town-broken" role="alert">
             <strong class="boss-loading-title">{broken === "unsupported" ? t("town.cantRun") : t("town.didntLoad")}</strong>
             {broken === "retry" && (
-              <button type="button" class="town-btn" onClick={() => location.reload()}>
+              <button type="button" class="town-btn" onClick={() => pageLocation().reload()}>
                 <Fit k="town.retry" />
               </button>
             )}
@@ -1987,7 +1988,7 @@ function startTown(
     reportTownFallback(why);
     const u = new URL(location.href);
     u.pathname = "/town";
-    location.replace(u.href);
+    pageLocation().replace(u.href);
   };
   /** The context that draws the town is lost: the world engine's once it's started (it draws on this canvas), else the painter's. */
   const glLost = () => (eng ? eng.lost : painter.lost);

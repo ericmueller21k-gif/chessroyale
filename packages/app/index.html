@@ -129,7 +129,9 @@
         }
         if (shell.querySelector(".fd-splash")) host();
         var fill = bar.firstChild.firstChild, line = bar.childNodes[1], at = 0.1, stall = 0;
-        bar.lastChild.onclick = function () { location.reload(); };
+        // (In the frame of a window that isn't a real size, fit/page.ts, the whole page loads again.)
+        var page = window.frameElement && window.frameElement.id === "fit" ? parent : window;
+        bar.lastChild.onclick = function () { page.location.reload(); };
         function fail(text) {
           if (!shell.isConnected) return;
           host();
@@ -155,7 +157,7 @@
               var KEY = "brc.staleReloadAt";
               if (!res.ok || !shell.isConnected || Date.now() - Number(sessionStorage.getItem(KEY)) < 60000) return;
               sessionStorage.setItem(KEY, Date.now());
-              location.reload();
+              page.location.reload();
             }).catch(function () {});
           }, AGAIN);
         };
@@ -178,6 +180,6 @@
       <p>Turn your phone upright to play</p>
     </div>
     <div id="app"></div>
-    <script type="module" src="/src/start.ts"></script>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
