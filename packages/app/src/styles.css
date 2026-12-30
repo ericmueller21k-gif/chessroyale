@@ -15223,16 +15223,26 @@ button.fd-logo {
   width: 50%;
   max-width: 220px;
   min-height: 44px;
-  padding: 0 6px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: var(--surface);
+  background-color: var(--surface);
   color: var(--text);
   font: 14px "Twemoji Country Flags", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   text-overflow: ellipsis;
 }
 .fd-country select:disabled {
   cursor: default;
+}
+/* (Safari on a Mac draws its own menu 22 px tall, whatever height it's given: the look is ours, with an arrow in the text's color.) */
+.fd-country select,
+.coin-born select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 0 24px 0 10px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 15px center, right 10px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
 }
 .fd-toggle-text {
   display: flex;
@@ -37039,7 +37049,7 @@ html:has(.coins-scrim) {
   justify-content: center;
 }
 .refund-card .coin-born select {
-  background: var(--fd-bg);
+  background-color: var(--fd-bg);
   color: var(--fd-text);
   border: 1px solid var(--fd-line);
 }
