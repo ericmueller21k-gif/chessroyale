@@ -122,13 +122,15 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   - **searching** (PLAY's; Eric, Dec 17: [2026-12-17-duel-search-puzzles.md](../decisions/2026-12-17-duel-search-puzzles.md)): "1 v 1 /
     Classic chess" at the top; your dressed pawn drops onto a platform on the left (gold rim), your name and rank under it; on the right
     an empty platform, a faint pawn's outline breathing and rings rising off it, "Finding opponent…" and the time waited under it
-    ("Expanding the search…" after `fewPlayersSeconds`: the search widens by itself, no Keep waiting). Under them a puzzle board
+    ("Expanding the search…" after `fewPlayersSeconds`: the search widens by itself, no Keep waiting). Under them, once you've asked for it, a puzzle board
     (`components/SearchPuzzle.tsx`, `search-puzzles.ts`, `SEARCH_PUZZLES`): 100 Lichess puzzles (CC0, `search-puzzles.json`), their
     difficulty in 1 to 5 filled and hollow stars and "Hide puzzles" over the board, Retry (text and ↻) under it flush right; the other side's
     moves play themselves, a wrong move shows red and is taken back, no skip; solved, a word in the board's middle, then the next (at
     random, unsolved on this device first). "Hide puzzles" (Dec 26, [2026-12-26-hide-puzzles-whole.md](../decisions/2026-12-26-hide-puzzles-whole.md)):
     the whole of it goes, the pawns as big as with no puzzles in the game, a small "Show puzzles" over the row's right end; saved to the
-    account (`users.puzzles_off`, `usePuzzles`) and nothing loads, in Auto chess too. (Where the page is short, the pawns give the board the
+    account (`users.puzzles_off`, `usePuzzles`) and nothing loads, in Auto chess too. Never chosen is hidden (Dec 30,
+    [2026-12-30-puzzles-by-asking.md](../decisions/2026-12-30-puzzles-by-asking.md)), and the first search of either kind has a bubble over
+    "Show puzzles" that asks (`ShowPuzzles`, once per account on a device: `firstPuzzlesOffer`), in the room the foot keeps, so nothing moves. (Where the page is short, the pawns give the board the
     room, Dec 22: `.dv-puzzling`.) A tap within `SEARCH_PUZZLES.hideTapMs` of the last change is ignored. At the
     bottom one row: Back (home, still searching: below), Inventory (your inventory, still searching), Random boss fight (a solo boss battle
     against a random boss on this device, the search going on; not kept or recorded, and a found game ends it with the found sound; its

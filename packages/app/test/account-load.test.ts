@@ -705,7 +705,7 @@ describe("a change the server didn't save says so (Dec 24: Settings' switches an
     expect(account().profile?.chatOn).toBe(true);
   });
 
-  it("the hidden puzzles: two quick changes that both failed go back to before the first; a first choice that wasn't saved goes back to the device's", async () => {
+  it("the hidden puzzles: two quick changes that both failed go back to before the first; a first choice that wasn't saved goes back to hidden (Dec 30)", async () => {
     let profile: object = { ...PROFILE, puzzlesHidden: false };
     let up = true;
     vi.stubGlobal("fetch", async (path: string) => {
@@ -724,12 +724,12 @@ describe("a change the server didn't save says so (Dec 24: Settings' switches an
     up = false;
     await savePuzzlesHidden(false);
     expect(account().profile?.puzzlesHidden).toBe(true);
-    // (Never chosen: the device's own, shown.)
+    // (Never chosen, on the account or here: hidden.)
     profile = PROFILE;
     await loadAccount();
     expect(account().profile?.puzzlesHidden).toBeUndefined();
-    await savePuzzlesHidden(true);
-    expect(account().profile?.puzzlesHidden).toBe(false);
+    await savePuzzlesHidden(false);
+    expect(account().profile?.puzzlesHidden).toBe(true);
     clearSaid();
   });
 });

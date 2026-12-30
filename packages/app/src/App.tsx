@@ -2267,13 +2267,12 @@ export function App() {
   useEffect(() => {
     if (bossPartyLinkCode) history.replaceState(null, "", `/boss${location.search}`);
   }, []);
-  // (A Boss Battle party this device still remembers from before Dec 17: its note once on the Boss Battle screen, then forgotten.)
+  // (A Boss Battle party this device still remembers from before Dec 17: forgotten without a word. Eric, Dec 30: "That party has closed."
+  // came up on Boss Battle, and he had been in no party.)
   useEffect(() => {
     const code = currentParty("boss");
-    if (!raidOpen || match || !code) return;
-    forgetParty(code, "boss");
-    setSquadsNote(t("notices.partyClosed"));
-  }, [raidOpen, !!match]);
+    if (code) forgetParty(code, "boss");
+  }, []);
   /** `typed`: a code from the join form, so with no such party it may be a slip: "There's no party with that code." (Dec 30). */
   const joinParty = async (code: string, typed = false) => {
     setPartyError(null);

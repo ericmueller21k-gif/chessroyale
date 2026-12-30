@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { pausedLine } from "@chessroyale/core";
-import { asSignedIn, test, pageAccountId } from "./helpers.ts";
+import { asSignedIn, test, pageAccountId, puzzlesOn } from "./helpers.ts";
 import { plainTag } from "./plain-tag.ts";
 
 /**
@@ -171,6 +171,7 @@ test("the start: a bot or a player on one stage where nothing moves, a found gam
   const bob = await other.newPage();
   await comeIn(page, "ann");
   await comeIn(bob, "bob");
+  await puzzlesOn(page);
   const start = `/autochess?start&quick=1&pool=ac-${Date.now().toString(36)}`;
   await Promise.all([page.goto(start), bob.goto(start)]);
   await expect(page.locator(".dv-st-them")).toContainText("Invite a friend");
@@ -410,6 +411,7 @@ test("inviting a friend: the empty platform, their box, Decline, Accept and Play
   expect((await page.request.post("/api/friends/request", { data: { id: his } })).status()).toBe(200);
   expect((await bob.request.post("/api/friends/answer", { data: { id: ann, accept: true } })).status()).toBe(200);
   const q = `quick=1&pool=ac-${Date.now().toString(36)}`;
+  await puzzlesOn(page);
   await Promise.all([page.goto(`/autochess?start&${q}`), bob.goto(`/?nolanding&${q}`)]);
   const them = (p: Page) => p.locator(".dv-st-them");
   const box = (p: Page) => p.locator(".fr-toast");

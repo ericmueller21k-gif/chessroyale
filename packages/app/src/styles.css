@@ -26345,6 +26345,7 @@ button.sq-tiny {
 /* Puzzles hidden (Eric, Dec 26): the stage is the plain one, its pawns as big as they'd be with no puzzles in the game, and "Show puzzles"
    sits over the row's right end, its tap area 44px tall upward. The versus moment has which side you play there, as tall. */
 .dv-pz-hidden {
+  position: relative;
   display: flex;
   justify-content: flex-end;
   width: min(100%, 640px);
@@ -26371,6 +26372,28 @@ button.sq-tiny {
   content: "";
   position: absolute;
   inset: -20px 0 0 -12px;
+}
+/* The first search's bubble over "Show puzzles" (Eric, Dec 30), its arrow on those words: in the free room the foot keeps, so it takes
+   none and covers nothing. One line, in the first vote's hint's look, but it takes a tap (that look lets taps through). */
+.first-vote-hint.dv-pz-offer {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  min-height: 40px;
+  border: 0;
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.dv-pz-offer::after {
+  content: "";
+  position: absolute;
+  right: 36px;
+  bottom: -6px;
+  border: 6px solid transparent;
+  border-bottom: none;
+  border-top-color: var(--accent);
 }
 .dv-pz-board {
   position: relative;
