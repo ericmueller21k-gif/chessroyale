@@ -120,8 +120,8 @@ describe("Bramble online", () => {
 
   it("his bubble: a pawn's asked for with his move, popping with no answer; no message carries his secret or what it will do", () => {
     const L = lobby({ bossPowerTest: "" });
-    // (The one to land pops with no answer, so every one after it is a pawn too.)
-    withSecret(L.runner(), LANDS);
+    // (The one to land pops with no answer; the next, a pawn here too, tries again.)
+    withSecret(L.runner(), secretFor((st) => honeyLands(st) && honeyShape({ ...st, sent: 1 }) === "p"));
     let asked = 0;
     for (let i = 0; i < 8; i++) {
       L.advance(20_000);

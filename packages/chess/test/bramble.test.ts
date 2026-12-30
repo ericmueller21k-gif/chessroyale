@@ -109,7 +109,7 @@ describe("his honey bubbles", () => {
   it("the first after a minute of battle time, then one every 90 seconds, asked for at his next turn, gone at its end; several waiting go one a turn", async () => {
     expect([0, 1, 2, 3].map((n) => honeyDueAt(5000, n) - 5000)).toEqual([60_000, 150_000, 240_000, 330_000]);
     const b = battle({ seed: 5 });
-    // (His first bubble is the one to land: with no answer it pops, and every one after it is a pawn trying again.)
+    // (His first bubble is the one to land: a pawn. With no answer it pops.)
     onPosition(b.r, fenOf(b.r), { secret: secretFor((st) => honeyLands(st)) });
     await crowd(b.r);
     expect(b.r.balloonAsk()).toBeNull();
@@ -155,14 +155,26 @@ describe("his honey bubbles", () => {
     for (const n of Object.values(second!)) expect(Math.abs(n / N - 1 / 3)).toBeLessThan(0.02);
   });
 
-  it("with no square for it, the next one tries, and so on until one has landed", () => {
-    for (let i = 0; i < 300; i++) {
-      const due = played(i * 7919, 40).landed[0]!;
-      expect(played(i * 7919, 40, (k) => k >= 8).landed[0]).toBe(8);
-      expect(played(i * 7919, 8, (k) => k >= 8).shapes.slice(due - 1)).toEqual(Array(9 - due).fill("p"));
-      // (None before the 12th: the second is still one of the 11th to 13th, or the next.)
-      expect(played(i * 7919, 40, (k) => k >= 12).landed).toEqual([12, 13]);
+  it("with no square for it, every second bubble is a pawn that tries again, rooks and queens between them, and one lands soon after a square opens", () => {
+    const between: Record<string, number> = {};
+    for (let i = 0; i < 600; i++) {
+      const secret = i * 7919;
+      const pick = played(secret, 4).landed[0]!;
+      const { shapes, landed } = played(secret, 40, () => false);
+      expect(landed).toEqual([]);
+      shapes.slice(pick - 1).forEach((k, n) => (n % 2 ? (between[k] = (between[k] ?? 0) + 1) : expect(k).toBe("p")));
+      // (Room from the 7th on: the 7th or 8th lands.)
+      const first = played(secret, 40, (k) => k >= 7);
+      expect([7, 8]).toContain(first.landed[0]);
+      expect(first.landed).toHaveLength(2);
+      // (From the 12th on: both, one after the other, and never a third.)
+      const late = played(secret, 40, (k) => k >= 12).landed;
+      expect(late).toHaveLength(2);
+      expect([12, 13]).toContain(late[0]);
+      expect(late[1]! - late[0]!).toBeLessThanOrEqual(2);
     }
+    const all = Object.values(between).reduce((x, y) => x + y, 0);
+    for (const k of ["p", "n", "b", "r", "q"] as const) expect(Math.abs((100 * between[k]!) / all - S.honeyOdds[k]), k).toBeLessThan(2);
   });
 
   it("a bubble that pops is a pawn, knight, bishop, rook or queen by honeyOdds, from his secret alone; a queen or a rook always pops", () => {
@@ -190,7 +202,8 @@ describe("his honey bubbles", () => {
 
   it("a battle begun under the rules before Dec 30 goes on: whatever it had counted, its next bubbles come and none lands past the second", async () => {
     for (const [sent, landed] of [[6, 0], [6, 1], [9, 3]] as const) {
-      const { r } = await due(3);
+      // (With none landed, a secret that makes this one a pawn.)
+      const { r } = await due(secretFor((st) => honeyShape(st) === "p", sent, landed));
       const { queens: _new, ...old } = his(r);
       const boss = r.state.boss!;
       r.state = { ...r.state, boss: { ...boss, powers: { ...boss.powers!, bramble: { ...old, sent, landed, since: -1e9 } } } };

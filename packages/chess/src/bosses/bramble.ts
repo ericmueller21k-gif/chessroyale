@@ -5,7 +5,8 @@
  * - The first is blown after `honeyFirstSec` of battle time (Battle.now), then one every `honeyEverySec`, and holds nothing up. It bobs
  *   beside him until the end of his next turn, then goes over the board and pops or lands. One goes a turn; the rest wait.
  * - Only a pawn ever lands (Eric, Dec 30; docs/decisions/2026-12-30-bramble-bubbles.md): one of the first four bubbles, and one of the 11th
- *   to 13th (`landIn`), or the next after it that finds a square. The rest are for show: shapes by honeyOdds, and all of them pop.
+ *   to 13th (`landIn`), or the next pawn after it that finds a square (every second bubble after it is one). The rest are for show: shapes by
+ *   honeyOdds, and all of them pop.
  * - Which lands and every shape come from the battle's own secret, and the host is asked for a square for every pawn, so nothing tells one
  *   that will land from one that will pop.
  * - It lands by Babur's guards (tiger.ts landCheck, landFrom). With all his pawns, or no square, it pops.
@@ -223,22 +224,31 @@ const TEST_SHAPE: Record<NonNullable<Settings["bossBalloonTest"]>, HoneyShape> =
 const fresh = (since: number, secret: number): BrambleState => ({ since, secret, sent: 0, landed: 0, last: null, comb: null, sealed: null });
 export const brambleOf = (p: Pick<BossPowerState, "bramble"> | null | undefined): BrambleState => p?.bramble ?? fresh(0, 0);
 
-/** Whether the next bubble to go is one that lands if it finds a square (always a pawn), from the battle's secret (BOSS_POWERS.bramble.landIn). */
-export function honeyLands(st: Pick<BrambleState, "sent" | "landed" | "secret" | "test">, s: Pick<BrambleSettings, "landIn"> = BOSS_POWERS.bramble): boolean {
-  if (st.test) return st.test === "p";
+type HoneyDraw = Pick<BrambleState, "sent" | "landed" | "secret" | "queens" | "test">;
+/** How many bubbles past the battle's next landing's own (landIn, picked from the secret) the next one to go is: 0, that one; below, not yet; null: no more land. */
+function pastPick(st: HoneyDraw, s: Pick<BrambleSettings, "landIn">): number | null {
   const span = s.landIn[st.landed];
-  return !!span && st.sent + 1 >= span[0] + Math.floor(powerRoll(st.secret, "honey-land", st.landed) * (span[1] - span[0] + 1));
+  return span ? st.sent + 1 - span[0] - Math.floor(powerRoll(st.secret, "honey-land", st.landed) * (span[1] - span[0] + 1)) : null;
 }
 
-/** The shape of the bubble beside him, or the next one: a pawn when it's to land, else by honeyOdds. (From the secret, never the seed, which a screen could work it out from: a pawn that should have been a rook would land.) */
-export function honeyShape(st: Pick<BrambleState, "sent" | "landed" | "secret" | "queens" | "test">, s: Pick<BrambleSettings, "honeyOdds" | "landIn"> = BOSS_POWERS.bramble): HoneyShape {
+/**
+ * The shape of the bubble beside him, or the next one: a pawn for the one picked to land and every second one after it until one has (rooks
+ * and queens still show between them), else by honeyOdds. (From the secret, never the seed, which a screen could work it out from: a pawn
+ * that should have been a rook would be one that lands.)
+ */
+export function honeyShape(st: HoneyDraw, s: Pick<BrambleSettings, "honeyOdds" | "landIn"> = BOSS_POWERS.bramble): HoneyShape {
   if (st.test) return st.test;
-  if (honeyLands(st, s)) return "p";
+  const past = pastPick(st, s);
+  if (past !== null && past >= 0 && past % 2 === 0) return "p";
   const r = powerRoll(st.secret, "honey", st.sent) * 100;
   let edge = 0;
   const shape = (["p", "n", "b", "r", "q"] as const).find((k) => r < (edge += s.honeyOdds[k])) ?? "p";
   return shape === "q" && !st.queens ? "r" : shape;
 }
+
+/** Whether the next bubble to go lands if it finds a square: any pawn from the one picked on. */
+export const honeyLands = (st: HoneyDraw, s: Pick<BrambleSettings, "honeyOdds" | "landIn"> = BOSS_POWERS.bramble): boolean =>
+  honeyShape(st, s) === "p" && (!!st.test || (pastPick(st, s) ?? -1) >= 0);
 
 type HoneyClock = Pick<BrambleSettings, "honeyFirstSec" | "honeyEverySec">;
 /** When he blows bubble `n` (0: the first), on the battle's clock. */
