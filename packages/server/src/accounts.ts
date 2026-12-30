@@ -72,7 +72,7 @@ import {
   priceMoved,
   SERVER_LINES,
 } from "@chessroyale/core";
-import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, clausCrateWon, lockerState, openingRng, wearCopy, type AdminCheck, type LockerState } from "./locker.ts";
+import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, clausCrateWon, lockerState, openingRng, type AdminCheck, type LockerState } from "./locker.ts";
 import { BOSS_TOKENS_SCHEMA } from "./boss-tokens.ts";
 import { CLAW_SCHEMA } from "./claw.ts";
 import { WELCOME_SCHEMA, finishedGames, grantWelcomeCrate } from "./welcome.ts";

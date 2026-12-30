@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { RANDOM_BOARD, SHOP, boardItemId } from "@chessroyale/core";
 import { buyItem, createGuest, ensureSchema, equipItem, grantReward, profile, schemaParts, setBoard, shopState, takeOffBoard } from "../src/accounts.ts";
 import { clausCrateWon, equipLocker, grantClausCrate } from "../src/locker.ts";
+import { returnItem } from "../src/purchases.ts";
 import { releaseClausHold } from "../src/santa-match.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -236,6 +237,21 @@ describe("the board keeper's boards", () => {
         await go?.();
       } };
       expect(await setBoard(raced, id, "both", OAK)).toMatchObject({ ok: true, shop: { boards: { w: OAK, b: "xmas-1" } } });
+    });
+
+    it("a board returned for its coins leaves the place it was in, the other stays, and it isn't back on when bought again", async () => {
+      const { sql, id, boards } = await owner();
+      await setBoard(sql, id, "w", WALNUT);
+      await setBoard(sql, id, "b", OAK);
+      expect(await returnItem(sql, id, OAK, 1200)).toEqual({ ok: true, coins: SHOP.boards.basic });
+      expect(await boards()).toEqual({ w: WALNUT, b: null });
+      expect((await buyItem(sql, id, OAK, 1300)).ok).toBe(true);
+      expect(await boards()).toEqual({ w: WALNUT, b: null });
+      // (On both, from one row: off both.)
+      await setBoard(sql, id, "both", OAK);
+      expect((await returnItem(sql, id, OAK, 1400)).ok).toBe(true);
+      expect((await buyItem(sql, id, OAK, 1500)).ok).toBe(true);
+      expect(await boards()).toEqual({ w: null, b: null });
     });
 
     it("each place takes only what you own, and a refusal changes nothing", async () => {
