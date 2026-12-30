@@ -25,3 +25,4 @@
 - **Later (Eric, Dec 30):** what to do with duplicate items: "a trade system where you can trade up 5 duplicates". And a safe way to delete an item (right-click and hold are switched off until then). Both his to decide; bring a proposal when he asks.
 - **Next PR that touches e2e/helpers.ts:** in `asServerAdmin`, fail at once when repeats share the one admin address (found Dec 30 by the Back sweep's author, 6f6f8816b, unpushed):
   `if (test.info().repeatEachIndex > 0 && test.info().config.workers > 1) throw new Error("A spec file has one admin address: run --repeat-each with --workers 1.");`
+- **Tower split bar, a party at 900 x 700:** "Boingo the Clown" is cut by 19.4 px with "…" (on main too; found Dec 30 by the board-edges author). Eric's rule since Dec 30: names shrink their letters before any "…".
