@@ -15,7 +15,7 @@
 - `App.tsx`: the 1 v 1 link's hold now counts only when there is a link or a saved search to follow. It was on for every account's first frame.
 
 **Changed checks (old → new)**
-- `tutorial-kit.spec`: "is taken into the first tutorial as home's walkthrough closes" → "goes straight into the first tutorial": no frame shows home, and the walkthrough never comes. The guest's half is the same.
+- `tutorial-kit.spec`: "is taken into the first tutorial as home's walkthrough closes" → "goes straight into the first tutorial": no frame shows home, and the walkthrough never comes. The guest's half is the same. It also checks Back in the opening: it asks to skip, then keeps going, and never leaves the page.
 - `welcome-chest.spec`: home's button reads "Tutorial 5/5" with the chest unopened → it's gone, and the chest and a free crate open from Settings' list.
 - New: the part doesn't load, or its request hangs and lands late, under the walkthrough or after it (`tutorial-kit`), the skip question and the narrator's line (`tutorial-kit`), sign-up with and without an email (`signup.spec`), and unit checks in `tutorial-progress` and `tutorial-crates`.
 - No guard of `docs/rules/eric.md` changed.
