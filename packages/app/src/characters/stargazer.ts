@@ -1,0 +1,749 @@
+/**
+ * The Stargazer, a champion (champions.ts; Eric, Dec 30: "a star moon, astronomy even … a more anime style … a staff that has … a radiating
+ * planet that … hovers above the staff"; docs/decisions/2026-12-30-stargazer-champion.md): a grown young woman with big bright eyes and long
+ * sunset-colored hair, in a long night-sky coat with gold star trim, and a staff in both hands with a small ringed planet over its crescent.
+ *
+ * In the God King's frame (60 x 60, her feet at the bottom center), facing front, light from the top left. Only the God King's timing is
+ * hers (`likeKing`: the frames' times and cues). A pose is a set of joints (`Pose`); the staff goes through her right hand at an angle, and
+ * her left hand holds it further down (`gripL`), so both stay on it however it swings. Her hair and coat stream with `blow`.
+ *
+ * The planet shows what's happening (`PLANET`, a frame's own palette change, so no chroma touches it). A chroma's cloth is her coat
+ * (`abcd`), its trim the edging and the staff (`yYgG`), its cloak the coat's lining (`nNM`). The `black` look is her own secondary colors.
+ */
+import { canvas, toGrid, type Canvas } from "./paint.ts";
+import { lazyAnim, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
+import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
+import { chromaLooks } from "./champion-chromas.ts";
+import { likeKing } from "./champion-frames.ts";
+
+export const STARGAZER_PALETTE = {
+  k: "#0c0a18", // outline
+  a: "#5f74d8", // the coat, light to dark (the black look swaps these)
+  b: "#35449f",
+  c: "#232d72",
+  d: "#161b4a",
+  y: "#fff0ae", // its edging, her star, the belt and the staff
+  Y: "#f6c44c",
+  g: "#c98c2a",
+  G: "#7d4f18",
+  n: "#6a4bb0", // the coat's lining
+  N: "#47307f",
+  M: "#2c1d56",
+  l: "#fbf6ff", // her dress under it
+  L: "#d9d0ec",
+  j: "#a89cc8",
+  h: "#ffc3a0", // hair, light to dark
+  H: "#f58a78",
+  i: "#cf4f6d",
+  I: "#87305f",
+  t: "#ffe4cf", // skin
+  T: "#f2b99c",
+  S: "#c27f70",
+  B: "#ff9f94", // blush
+  x: "#33142e", // lashes and brows
+  E: "#ffffff",
+  P: "#0c4f66", // her eyes, dark to light
+  q: "#17a5a0",
+  p: "#8ff5d6",
+  m: "#b6434f", // mouth
+  1: "#a9b4e6", // the planet, light to dark
+  2: "#7482c4",
+  3: "#4d579a",
+  4: "#30366b",
+  5: "#8f7fc0", // its bands and its spot
+  6: "#c9bfe8",
+  7: "#cfc6ee", // its ring
+  8: "#847bb4",
+  9: "#8fa2ff70", // its light, see-through (none when it's calm or out)
+  0: "#8fa2ff38",
+  f: "#ffffff", // stars and sparks
+  F: "#ffeeb0",
+  s: "#ffd25c",
+  W: "#3a2f52", // scuffs on her coat
+} as const;
+
+/** Her own secondary colors, the moon to the night: a white coat with a sky-blue lining, its trim steel blue. */
+export const STARGAZER_BLACK = { a: "#ffffff", b: "#e9edf8", c: "#bcc4de", d: "#8088ae", y: "#cfe4ff", Y: "#6f9fe8", g: "#3f66b8", G: "#27407e", n: "#8fd0f5", N: "#5799d0", M: "#2f5f97", l: "#47548f", L: "#343f73", j: "#232b54" } as const;
+
+/** What the planet shows: calm, thinking, Play move, a strike, a cheer, losing, the Last Stand's shell. */
+type Mood = "calm" | "think" | "move" | "strike" | "cheer" | "out" | "shell";
+const mood = (p: string, band: string, ring: string, glow: string): Record<string, string> => {
+  const [a, b, c, d] = p.split(" ") as [string, string, string, string];
+  const [e, f] = band.split(" ") as [string, string];
+  const [g, h] = ring.split(" ") as [string, string];
+  const [i, j] = glow.split(" ") as [string, string];
+  return { 1: a, 2: b, 3: c, 4: d, 5: e, 6: f, 7: g, 8: h, 9: i, 0: j };
+};
+export const PLANET: Readonly<Record<Mood, Readonly<Record<string, string>>>> = {
+  calm: {},
+  think: mood("#e6ecff #a9b8ff #7484ea #4a53b4", "#c9a8ff #f1e2ff", "#ffffff #a9b2f0", "#8fa2ff70 #8fa2ff38"),
+  move: mood("#f0ffff #8df3ff #2fc0ee #1679b8", "#d2fff4 #ffffff", "#ffffff #7fe3ff", "#4fdcff88 #4fdcff44"),
+  strike: mood("#fff0fb #ff9be0 #ee4fb8 #a3248a", "#ffd0f0 #ffffff", "#ffffff #ff9fdc", "#ff5fc888 #ff5fc844"),
+  cheer: mood("#fffbe0 #ffe07a #ffb233 #d9741a", "#fff3b8 #ffffff", "#ffffff #ffdf80", "#ffc44a90 #ffc44a48"),
+  out: mood("#5d6078 #45475e #333548 #232433", "#3d3f55 #55586f", "#5a5c74 #3e4056", "#5a5c7440 #5a5c7420"),
+  shell: mood("#ffffff #f2f6ff #c3d4ff #8fa6ee", "#ffffff #ffffff", "#ffffff #d8e4ff", "#e2ebffa0 #e2ebff50"),
+};
+
+type Pt = readonly [number, number];
+const { x: OX, y: OY, size: SIZE } = GOD_KING_BOX;
+const round = Math.round;
+/** A direction from an angle in degrees: 0 up, 90 to the right, -90 to the left, 180 down. */
+const way = (deg: number): Pt => [Math.sin((deg * Math.PI) / 180), -Math.cos((deg * Math.PI) / 180)];
+/** Deterministic noise (no trig, so every browser draws the same pixels). */
+function hash(a: number, b: number): number {
+  let h = Math.imul(a + 7, 374761393) ^ Math.imul(b + 13, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+/** A ramp's key (light to dark) for a light value, 0 dark to 1 light. */
+const lit = (ramp: string, light: number): string => ramp[Math.max(0, Math.min(ramp.length - 1, Math.floor((1 - light) * ramp.length)))]!;
+const stamp = (cv: Canvas, x: number, y: number, rows: readonly string[]) => rows.forEach((r, j) => [...r].forEach((c, i) => c !== "." && cv[y + j]?.[x + i] !== undefined && (cv[y + j]![x + i] = c)));
+
+const PARTS: Record<string, Part> = {};
+const made = new Map<string, Pt>();
+/** A part painted the first time a frame draws it, and where its top left goes. */
+function part(name: string, paint: () => { part: Part; x?: number; y?: number }): { part: string; x: number; y: number } {
+  let at = made.get(name);
+  if (!at) {
+    const p = paint();
+    PARTS[name] = p.part;
+    made.set(name, (at = [p.x ?? 0, p.y ?? 0]));
+  }
+  return { part: name, x: at[0], y: at[1] };
+}
+const plain = (name: string, paint: () => Part): string => part(name, () => ({ part: paint() })).part;
+
+// ---- Her head: a round face, big eyes, a side-swept fringe, a gold star over one ear.
+
+type Eyes = "open" | "shut" | "wide" | "set" | "hurt" | "happy" | "wink";
+type Mouth = "smile" | "grin" | "oh" | "flat" | "grit";
+const HAIR = [
+  "........hhhHHHH.......",
+  "......hhhhhHHHHHi.....",
+  "....hhhhhhhHHHHHHii...",
+  "...hhhhhhhHHHHHHHHii..",
+  "..hhhHhhhhHHHHHiHHHii.",
+  "..hhHhhhhHHHHHiHHHHHi.",
+  ".hhhHhhhHHHHHiiHHHHHii",
+  ".hhHhhhhHHHHittHHiHHii",
+  ".hhHhhhHHHitttttHHiHiI",
+  "hhHHhhHHittttttttHiHiI",
+  "hhHHhHittttttttttTiHiI",
+  "hhHHHtttttttttttttiHiI",
+  "hhHHittttttttttttTiHiI",
+  "hhHHittttttttttttTiHiI",
+  "hhHiittttttttttttTIiiI",
+  "hHHi.tttttttttttt.IiiI",
+  "hHHi.tttttttttttT.IiiI",
+  "hHi..ttttttttttT..iiI",
+  "hHi....ttttttTS....iI.",
+  ".........TSS..........",
+  ".........TTS..........",
+] as const;
+/** Her eyes, 14 wide, big, with a light in each. */
+const EYES: Record<Eyes, readonly string[]> = {
+  open: [".xxxx....xxxx.", "xxPPPx..xPPPxx", ".EEPPE..EEPPE.", ".EPPqE..EPPqE.", ".EqqpE..EqqpE.", "..qpp....qpp.."],
+  wide: [".xxxx....xxxx.", "xxEEEx..xEEExx", ".EEPPE..EEPPE.", ".EPPqE..EPPqE.", ".EPqpE..EPqpE.", "..EEE....EEE.."],
+  set: ["xx..........xx", "xxxxx....xxxxx", ".EEPPx..xEEPE.", ".EPPqE..EPPqE.", "..qpp....qpp..", ".............."],
+  shut: ["..............", "..............", "..............", "x...x....x...x", ".xxxx....xxxx.", "..x.x....x.x.."],
+  happy: ["..............", "..............", "..xxx....xxx..", ".x...x..x...x.", "..............", ".............."],
+  wink: [".xxxx.........", "xxPPPx........", ".EEPPE...xxx..", ".EPPqE..x...x.", ".EqqpE........", "..qpp........."],
+  hurt: ["...xx....xx...", ".xx........xx.", ".xxxx....xxxx.", ".EPPqE..EPPqE.", "..qpp....qpp..", ".............."],
+};
+/** Her mouth, 6 wide. */
+const MOUTHS: Record<Mouth, readonly string[]> = {
+  smile: ["m....m", ".mmmm."],
+  grin: [".mmmm.", "..mm.."],
+  oh: ["..mm..", "..mm.."],
+  flat: ["......", ".mmmm."],
+  grit: ["..mm..", ".m..m."],
+};
+const HEAD_MID = 11;
+const paintHead = (eyes: Eyes, mouth: Mouth): Part => {
+  const cv = HAIR.map((r) => [...r]);
+  stamp(cv, 4, 9, EYES[eyes]);
+  stamp(cv, 4, 15, [eyes === "hurt" ? "" : ".BB........BB."]);
+  stamp(cv, 8, 16, MOUTHS[mouth]);
+  return { grid: toGrid(cv) };
+};
+/** The star in her hair. */
+const pin: Part = { grid: ["...y...", "..yyY..", "yyyyYYg", ".yyYYg.", ".yYYgg.", ".Yg.gg."] };
+
+// ---- Hair and cloth along curves.
+
+type Blow = Pt;
+const BOX = { w: 116, h: 112, x: 54, y: 46 } as const;
+interface Lock {
+  /** Its curve: root, two handles, tip. */
+  pts: readonly [Pt, Pt, Pt, Pt];
+  r: number;
+  ramp: string;
+  seed: number;
+}
+/** Locks of hair laid one over the next, each shaded across and with strands along it; the box's own zero is her head's middle, and what's long enough lies on the `floor`. */
+function paintLocks(locks: readonly Lock[], phase: number, floor: number): Part {
+  const cv = canvas(BOX.w, BOX.h);
+  const N = 80;
+  for (const { pts: P, r, ramp, seed } of locks) {
+    const [tx, ty] = [P[3][0] - P[0][0], P[3][1] - P[0][1]];
+    const long = Math.hypot(tx, ty) || 1;
+    const spine = Array.from({ length: N + 1 }, (_, n) => {
+      const t = n / N;
+      const u = 1 - t;
+      const q = [0, 1].map((i) => u * u * u * P[0][i]! + 3 * u * u * t * P[1][i]! + 3 * u * t * t * P[2][i]! + t * t * t * P[3][i]!);
+      // (The ripple runs across the way the lock goes, more toward its tip.)
+      const w = Math.sin((phase / 8) * 2 * Math.PI - t * 5 + seed) * 1.8 * t;
+      const thick = t < 0.35 ? r * (0.72 + 0.8 * t) : r * (1 - ((t - 0.35) / 0.65) ** 1.8) + 0.3;
+      return { x: q[0]! + (w * -ty) / long, y: Math.min(floor - thick, q[1]! + (w * tx) / long), r: thick };
+    });
+    const best = new Map<number, [d: number, n: number]>();
+    spine.forEach((s, n) => {
+      for (let y = Math.max(0, Math.floor(s.y + BOX.y - s.r)); y <= Math.min(BOX.h - 1, s.y + BOX.y + s.r); y++)
+        for (let x = Math.max(0, Math.floor(s.x + BOX.x - s.r)); x <= Math.min(BOX.w - 1, s.x + BOX.x + s.r); x++) {
+          const d = Math.hypot(x - BOX.x - s.x, y - BOX.y - s.y) / s.r;
+          const i = y * BOX.w + x;
+          if (d < (best.get(i)?.[0] ?? 1)) best.set(i, [d, n]);
+        }
+    });
+    for (const [i, [d, at]] of best) {
+      const [x, y] = [i % BOX.w, Math.floor(i / BOX.w)];
+      const s = spine[at]!;
+      const [near, back] = [spine[Math.min(N, at + 2)]!, spine[Math.max(0, at - 2)]!];
+      const len = Math.hypot(near.x - back.x, near.y - back.y) || 1;
+      const [dx, dy] = [(x - BOX.x - s.x) / s.r, (y - BOX.y - s.y) / s.r];
+      const across = (dx * (near.y - back.y) - dy * (near.x - back.x)) / len;
+      const t = at / N;
+      const light = 0.7 - 0.34 * dx - 0.2 * dy + (Math.abs(t - 0.42) < 0.07 ? 0.16 : 0) - (Math.abs(across - 0.3) < 0.13 || Math.abs(across + 0.45) < 0.1 ? 0.24 : 0) - 0.3 * t * t;
+      cv[y]![x] = d > 0.86 && s.r > 2.4 && across * (near.y - back.y >= 0 ? 1 : -1) > 0.3 ? ramp.at(-1)! : lit(ramp, light);
+    }
+  }
+  return { grid: toGrid(cv) };
+}
+/** Her long hair behind her: most of it to her left (our right), waving like a comet's tail. */
+const backHair = ([bx, by]: Blow): Lock[] => [
+  { pts: [[-7, 2], [-17, 14], [-8 + bx * 0.4, 24 - by * 0.3], [-15 + bx * 0.7, 37 - by * 0.7]], r: 4.6, ramp: "HiiI", seed: 2 },
+  { pts: [[6, 0], [24, 14], [5 + bx * 0.5, 26 - by * 0.5], [20 + bx * 0.8, 44 - by]], r: 6, ramp: "HiiI", seed: 1 },
+  { pts: [[7, 0], [22, 8], [12 + bx * 0.6, 22 - by * 0.5], [26 + bx * 0.8, 32 - by * 1.1]], r: 5.4, ramp: "hHHiI", seed: 0 },
+];
+/** The two locks that frame her face, over her shoulders. */
+const frontLocks = ([bx, by]: Blow): Lock[] => [
+  { pts: [[-8, 5], [-12, 12], [-6 + bx * 0.2, 17 - by * 0.15], [-10 + bx * 0.35, 25 - by * 0.3]], r: 2.5, ramp: "hhHi", seed: 1 },
+  { pts: [[8, 5], [13, 12], [7 + bx * 0.2, 18 - by * 0.15], [12 + bx * 0.35, 27 - by * 0.3]], r: 2.5, ramp: "HHiI", seed: 3 },
+];
+
+/** The coat's tails behind her, their lining to us: a piece of night sky, with stars in it. */
+function paintTails([bx, by]: Blow, phase: number, H: number): Part {
+  const cv = canvas(BOX.w, BOX.h);
+  for (let i = 0; i <= H * 2; i++) {
+    const v = i / (H * 2);
+    const half = 5 + 13 * v ** 0.9;
+    const cx = BOX.x + 8 * v + bx * v * v + Math.sin((phase / 8) * 2 * Math.PI - v * 4) * 1.2 * v;
+    for (let s = -half * 2; s <= half * 2; s++) {
+      const u = s / 2 / half;
+      const [x, y] = [round(cx + s / 2), round(20 + v * (H - by) - 1.5 * v * u * u - (u > 0 ? 3 * v * u * u : 0))];
+      if (cv[y]?.[x] === undefined) continue;
+      const fold = Math.sin(u * 8 + phase * 0.4) * 0.5 + 0.5;
+      cv[y]![x] = v > 0.95 ? (u < 0 ? "Y" : "g") : v < 0.25 ? "M" : hash(round(u * 9), round(v * 14)) > 0.93 ? "y" : fold > 0.66 ? "n" : fold > 0.28 ? "N" : "M";
+    }
+  }
+  return { grid: toGrid(cv) };
+}
+
+// ---- Her coat: fitted to the waist, then wide and long, open in front over a pale dress.
+
+const GOWN = { w: 72, mid: 36, waist: 11 } as const;
+/** Half her width from her shoulders to her waist. */
+const BODICE = [3.6, 6.2, 7, 7, 6.8, 6.6, 6.2, 5.6, 5, 4.6, 4.4, 4.6];
+/** A constellation on the coat's left side: stars and the lines between them, from the waist's middle. */
+const STARS: readonly Pt[] = [[8, 9], [11, 14], [8, 19], [13, 23]];
+/** Her shoulders `lean` pixels to a side of her hips; the hem `sway` pixels aside, `flare` wider and `rows` under her shoulders. */
+function paintGown(lean: number, sway: number, flare: number, rows: number, phase: number): Part {
+  const cv = canvas(GOWN.w, rows);
+  const skirt = rows - GOWN.waist - 1;
+  const mid = (y: number) => GOWN.mid + (y <= GOWN.waist ? lean * (1 - y / GOWN.waist) : sway * ((y - GOWN.waist) / skirt) ** 1.4);
+  for (let y = 0; y < rows; y++) {
+    const v = Math.max(0, (y - GOWN.waist) / skirt);
+    const half = y <= GOWN.waist ? BODICE[y]! : 4.8 + (9.6 + flare) * v ** 0.72;
+    const cx = mid(y);
+    for (let x = 0; x < GOWN.w; x++) {
+      const nx = x + 0.5 - cx - 0.5;
+      const u = nx / half;
+      if (Math.abs(u) > 1) continue;
+      let k: string;
+      if (y <= GOWN.waist) {
+        k = lit("abbcd", 0.72 - 0.42 * u - 0.02 * y);
+        // Its closed front, edged, down to the belt; a high soft neck.
+        if (y === 0) k = nx < 1 ? "y" : "Y";
+        const v0 = 3.4 - y * 0.42;
+        if (y > 0 && y < 9 && Math.abs(nx) < v0) k = nx < 0 ? "l" : "L";
+        else if (y > 0 && y < 9 && Math.abs(nx) < v0 + 1) k = nx < 0 ? "y" : "Y";
+        if (y >= 10) k = lit("yYgG", 0.75 - 0.4 * u - (y - 10) * 0.2);
+      } else {
+        // Folds fan out from the waist; the front opens wider toward the hem.
+        const fold = Math.sin(u * 7.5 + 0.6 + Math.sin((phase / 8) * 2 * Math.PI) * 0.35 * v) * 0.5 + 0.5;
+        const open = 0.2 + 3.6 * v ** 1.2;
+        const front = nx + 1.2 * v;
+        if (Math.abs(front) < open) k = v > 0.97 ? "j" : front < -open * 0.2 ? "l" : fold > 0.4 ? "L" : "j";
+        else if (Math.abs(front) < open + 1.1) k = front < 0 ? "y" : "Y";
+        else k = lit("abbccd", 0.62 - 0.38 * u + 0.3 * (fold - 0.5) - 0.1 * v);
+        const hem = rows - 1 - y - 1.2 * u * u;
+        if (Math.abs(front) >= open + 1.1) {
+          if (hem < 1) k = u < 0 ? "y" : u < 0.5 ? "Y" : "g";
+          else if (hem >= 2 && hem < 3 && round(u * 12 + 24) % 4 === 0) k = "y";
+        }
+        if (y === rows - 1 && Math.abs(u) > 0.9) continue;
+      }
+      cv[y]![x] = k;
+    }
+  }
+  // The stars on it, joined up.
+  const on = ([x, y]: Pt): Pt => [round(mid(GOWN.waist + y) + x * (0.75 + y / 90)), GOWN.waist + y];
+  if (rows > 32) {
+    STARS.slice(1).forEach((b, i) => {
+      const [[x0, y0], [x1, y1]] = [on(STARS[i]!), on(b)];
+      for (let n = 1; n < 4; n++) {
+        const [X, Y] = [round(x0 + ((x1 - x0) * n) / 4), round(y0 + ((y1 - y0) * n) / 4)];
+        if (/[bcd]/.test(cv[Y]?.[X] ?? "")) cv[Y]![X] = "a";
+      }
+    });
+    for (const s of STARS) {
+      const [X, Y] = on(s);
+      if (/[abcd]/.test(cv[Y]?.[X] ?? "")) cv[Y]![X] = "y";
+    }
+  }
+  return { grid: toGrid(cv) };
+}
+/** The belt's clasp: a crescent moon on its side. */
+const clasp: Part = { grid: [".yy.", "yG..", "yg..", "yYYg", ".gg."], outline: false };
+
+/** A sleeve: fitted to the elbow, then wide, edged at its end. */
+function paintArm(s: Pt, e: Pt, h: Pt): { part: Part; x: number; y: number } {
+  const x0 = Math.floor(Math.min(s[0], e[0], h[0]) - 6);
+  const y0 = Math.floor(Math.min(s[1], e[1], h[1]) - 6);
+  const cv = canvas(Math.ceil(Math.max(s[0], e[0], h[0]) + 6) - x0 + 1, Math.ceil(Math.max(s[1], e[1], h[1]) + 6) - y0 + 1);
+  const bone = (a: Pt, b: Pt, r0: number, r1: number, cuff: boolean) => {
+    const [bx, by] = [b[0] - a[0], b[1] - a[1]];
+    const l2 = bx * bx + by * by || 1;
+    const len = Math.sqrt(l2);
+    for (let y = 0; y < cv.length; y++)
+      for (let x = 0; x < cv[0]!.length; x++) {
+        const [px, py] = [x0 + x - a[0], y0 + y - a[1]];
+        const along = (px * bx + py * by) / l2;
+        // (The cuff is cut straight across.)
+        if (cuff && along * len > len - 1.6) continue;
+        const t = Math.max(0, Math.min(1, along));
+        const [dx, dy] = [px - t * bx, py - t * by];
+        const r = r0 + (r1 - r0) * t ** 1.5;
+        if (Math.hypot(dx, dy) > r) continue;
+        const light = 0.66 - (0.36 * dx) / r - (0.3 * dy) / r;
+        cv[y]![x] = cuff && along * len > len - 3.2 ? (light > 0.5 ? "y" : "Y") : lit("abbcd", light);
+      }
+  };
+  bone(s, e, 2.7, 2.1, false);
+  bone(e, h, 2.1, 3.7, true);
+  return { part: { grid: toGrid(cv) }, x: x0, y: y0 };
+}
+const fist: Part = { grid: [".tt.", "tttT", "tTTS", ".TS."] };
+const palm: Part = { grid: [".t.t.", ".tttT", "ttttT", ".tTT.", "..TS."] };
+/** A boot's toe under the hem, and the whole of one in the air. */
+const toe: Part = { grid: [".abbc.", "abbbcd", "YYYYgg"] };
+const boot: Part = { grid: ["yYg", "abc", "abc", "abc", "abc", ".bd", ".d."] };
+
+// ---- Her staff and its planet.
+
+/** From her right hand to the staff's end, and from there to the planet's middle. */
+const STAFF = { up: 11, down: 26, planet: 25 } as const;
+function paintStaff(deg: number, down: number): { part: Part; r: number } {
+  const r = 32;
+  const cv = canvas(2 * r + 1, 2 * r + 1);
+  const [ux, uy] = way(deg);
+  // (Its lit side is the one toward the top left.)
+  const side = uy + ux <= 0 ? 1 : -1;
+  for (let y = 0; y < cv.length; y++)
+    for (let x = 0; x < cv.length; x++) {
+      const [px, py] = [x - r, y - r];
+      const along = px * ux + py * uy;
+      const across = (-px * uy + py * ux) * side;
+      if (along >= -down && along <= STAFF.up && Math.abs(across) <= 1.02) cv[y]![x] = along < -down + 2.5 || Math.abs(along - STAFF.up + 1) < 1 ? "y" : across < -0.4 ? "Y" : across < 0.5 ? "g" : "G";
+      // The crescent on its end, its horns up round the planet.
+      const [cx, cy] = [along - STAFF.up - 5.4, across];
+      if (Math.hypot(cx, cy) <= 6.3 && Math.hypot(cx - 3.2, cy) > 5.6) cv[y]![x] = cy < -2 ? "y" : cy < 2 ? "Y" : "g";
+    }
+  return { part: { grid: toGrid(cv) }, r };
+}
+const PLANET_R = 5.6;
+const RING = { rx: 10, ry: 2.7, tilt: -0.32 } as const;
+/** The planet, turned `turn` eighths round: bands, a spot, and a tilted ring that goes behind it and before it. */
+function paintPlanet(turn: number): Part {
+  const n = 25;
+  const c = 12;
+  const cv = canvas(n, n);
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const [px, py] = [x - c, y - c];
+      const [rx, ry] = [px * Math.cos(RING.tilt) + py * Math.sin(RING.tilt), -px * Math.sin(RING.tilt) + py * Math.cos(RING.tilt)];
+      const ball = Math.hypot(px, py) <= PLANET_R;
+      if (ball) {
+        const light = 0.72 - (0.4 * px) / PLANET_R - (0.42 * py) / PLANET_R;
+        const wide = Math.sqrt(Math.max(0.01, 1 - (ry / PLANET_R) ** 2)) * PLANET_R;
+        const lon = Math.asin(Math.max(-1, Math.min(1, rx / wide))) / Math.PI + turn / 8;
+        const spot = Math.abs((((lon % 1) + 1) % 1) - 0.5) < 0.12 && Math.abs(ry + 2.6) < 1.2;
+        const band = Math.abs(ry - 3 + 0.6 * Math.sin(lon * 4 * Math.PI)) < 0.8;
+        cv[y]![x] = spot ? "6" : band && light > 0.3 ? "5" : lit("1234", light);
+      }
+      const d = Math.hypot(rx / RING.rx, ry / RING.ry);
+      if (d <= 1.06 && d > 0.8 && (!ball || ry > 0)) cv[y]![x] = rx < 3 ? "7" : "8";
+    }
+  return { grid: toGrid(cv) };
+}
+/** Its light: a soft round glow and eight short rays, longer and shorter by turns. */
+const paintGlow = (beat: number): Part => {
+  const n = 41;
+  const c = 20;
+  const cv = canvas(n, n);
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const d = Math.hypot(x - c, y - c);
+      if (d <= 9.5 + beat * 0.6) cv[y]![x] = d <= 7.8 ? "9" : "0";
+    }
+  for (let j = 0; j < 8; j++) {
+    const [ux, uy] = way(j * 45 + 22);
+    for (let d = 11; d <= ((j + beat) % 2 ? 13 : 11); d++) cv[round(c + uy * d)]![round(c + ux * d)] = "9";
+  }
+  return { grid: toGrid(cv), outline: false };
+};
+
+// ---- Poses.
+
+type Limb = readonly [elbow: Pt, hand: Pt];
+interface Pose {
+  /** Her body's move from standing tall: sideways and down. */
+  x?: number;
+  y?: number;
+  /** Her shoulders and head, sideways from her hips. */
+  lean?: number;
+  /** Her head's own nod. */
+  nod?: Pt;
+  /** Elbow and hand, moving with her shoulders: `R` her right (on our left), which the staff goes through. */
+  armR: Limb;
+  armL: Limb;
+  /** Her left hand on the staff, this far under her right one (its place comes from the staff); left out, it's where `armL` says, open. */
+  gripL?: number;
+  /** The staff's angle (`way`), and how much of it is under her hand. */
+  staff: number;
+  down?: number;
+  /** The planet, moved off its place over the staff. */
+  planetAt?: Pt;
+  mood?: Mood;
+  /** Where her boots are, sideways from standing; and off the ground, how far up the hem is. */
+  feet?: readonly [number, number];
+  air?: number;
+  eyes?: Eyes;
+  mouth?: Mouth;
+  /** Her hair's and coat's sweep, and their ripple (of 8). */
+  blow?: Blow;
+  phase?: number;
+  sway?: number;
+  flare?: number;
+  worn?: number;
+  hit?: boolean;
+}
+
+/** Her middle; her feet's too. */
+const MID = 32;
+const TOP = 22;
+const SHOULDER_R: Pt = [MID - 5.5, TOP + 3];
+const SHOULDER_L: Pt = [MID + 5.5, TOP + 3];
+const moved = (p: Pose, [x, y]: Pt): Pt => [x + (p.x ?? 0) + (p.lean ?? 0), y + (p.y ?? 0)];
+const onStaff = (p: Pose, along: number): Pt => {
+  const [hx, hy] = moved(p, p.armR[1]);
+  const [ux, uy] = way(p.staff);
+  return [hx + ux * along, hy + uy * along];
+};
+/** Calm and out, the planet gives no light of its own. */
+const shines = (p: Pose): boolean => !!p.mood && p.mood !== "calm" && p.mood !== "out";
+/** The planet's middle, in her drawing space. */
+const planetOf = (p: Pose): Pt => p.planetAt ?? (onStaff(p, STAFF.planet).map(round) as unknown as Pt);
+const keyOf = (...l: readonly Pt[]) => l.flat().map((n) => round(n * 2) / 2).join(",");
+
+function figure(p: Pose): Layer[] {
+  const [x, y, lean] = [p.x ?? 0, p.y ?? 0, p.lean ?? 0];
+  const [nx, ny] = p.nod ?? [0, 0];
+  const at = (name: string, X: number, Y: number, extra: Partial<Layer> = {}): Layer => ({ part: name, x: OX + round(X), y: OY + round(Y), ...extra });
+  const sx = x + lean;
+  const ph = ((Math.floor(p.phase ?? 0) % 8) + 8) % 8;
+  const blow = p.blow ?? [0, 0];
+  const headAt: Pt = [MID + sx + nx, y + ny + 10];
+  const floor = Math.min(60, 58 - headAt[1]);
+  const arm = (name: string, root: Pt, [e, h]: Limb): Layer => {
+    const m = part(`${name}:${keyOf(root, e, h)}`, () => paintArm(root, e, h));
+    return at(m.part, m.x + sx, m.y + y);
+  };
+  const grip = p.gripL === undefined ? undefined : onStaff(p, -p.gripL);
+  const handL: Pt = grip ? [grip[0] - sx, grip[1] - y] : p.armL[1];
+  const down = p.down ?? STAFF.down;
+  const staff = part(`staff:${round(p.staff)}:${down}`, () => {
+    const s = paintStaff(round(p.staff), down);
+    return { part: s.part, x: -s.r, y: -s.r };
+  });
+  const [hx, hy] = moved(p, p.armR[1]);
+  const [plx, ply] = planetOf(p);
+  const [f0, f1] = p.feet ?? [0, 0];
+  const rows = p.air ? 34 - p.air : 35 - y;
+  const [sway, flare] = [p.sway ?? 0, p.flare ?? 0];
+  const boots = p.air
+    ? [at(plain("boot", () => boot), MID - 5 + x + f0, TOP + y + rows - 2), at(plain("boot", () => boot), MID + 1 + x + f1, TOP + y + rows - 3)]
+    : [at(plain("toe", () => toe), MID - 8 + x + f0, 57), at(plain("toe", () => toe), MID + 1 + x + f1, 57, { flipX: true })];
+  return [
+    at(plain(`tails:${blow}:${ph}:${rows}`, () => paintTails([blow[0] * 0.8, blow[1] * 0.7], ph, rows - 1)), MID + sx - BOX.x, TOP - 20 + y),
+    at(plain(`hair:${blow}:${ph}:${floor}`, () => paintLocks(backHair(blow), ph, floor)), headAt[0] - BOX.x, headAt[1] - BOX.y),
+    ...boots,
+    at(plain(`gown:${lean}:${sway}:${flare}:${rows}:${ph}`, () => paintGown(lean, sway, flare, rows, ph)), MID - GOWN.mid + x, TOP + y),
+    at(plain("clasp", () => clasp), MID - 2 + x, TOP + 8 + y),
+    at(plain(`locks:${blow}:${ph}:${floor}`, () => paintLocks(frontLocks(blow), ph, floor)), headAt[0] - BOX.x, headAt[1] - BOX.y),
+    at(plain(`head:${p.eyes ?? "open"}:${p.mouth ?? "smile"}`, () => paintHead(p.eyes ?? "open", p.mouth ?? "smile")), headAt[0] - HEAD_MID, headAt[1] - 10),
+    at(plain("pin", () => pin), headAt[0] + 5, headAt[1] - 9),
+    arm("armL", SHOULDER_L, [p.armL[0], handL]),
+    arm("armR", SHOULDER_R, p.armR),
+    at(staff.part, hx + staff.x, hy + staff.y),
+    p.gripL === undefined ? at(plain("palm", () => palm), handL[0] + sx - 2, handL[1] + y - 3, { flipX: true }) : at(plain("fist", () => fist), handL[0] + sx - 1, handL[1] + y - 1),
+    at(plain("fist", () => fist), hx - 2, hy - 1),
+    ...(shines(p) ? [at(plain(`glow:${ph % 2}`, () => paintGlow(ph % 2)), plx - 20, ply - 20)] : []),
+    at(plain(`planet:${ph}`, () => paintPlanet(ph)), plx - 12, ply - 12),
+  ];
+}
+
+// ---- Stars, as specks.
+
+const speck = (x: number, y: number, k: string): Speck => [OX + round(x), OY + round(y), k];
+/** A four-pointed star, its arms `r` long. */
+const star = (x: number, y: number, r: number, hot = true): Speck[] =>
+  [[0, 0], ...[[0, -1], [1, 0], [0, 1], [-1, 0]].flatMap(([ux, uy]) => Array.from({ length: r }, (_, d) => [ux! * (d + 1), uy! * (d + 1)]))].map(([dx, dy]) => speck(round(x) + dx!, round(y) + dy!, Math.abs(dx! + dy!) < r * 0.6 || !r ? (hot ? "f" : "F") : hot ? "F" : "s"));
+/** Stars flying out from a point, `t` from 0 (new) to 1 (gone). */
+function burst([x, y]: Pt, n: number, spread: number, t: number, seed: number): Speck[] {
+  return Array.from({ length: n }, (_, j) => {
+    const [ux, uy] = way((j * 360) / n + hash(seed, j) * 40);
+    const r = spread * (0.5 + 0.5 * hash(seed + 1, j)) * (0.45 + 0.55 * t);
+    return star(x + ux * r, y + uy * r, t < 0.35 ? 2 : t < 0.75 ? 1 : 0, j % 2 === 0);
+  }).flat();
+}
+/** Stars circling her, on a tilted orbit about her waist: those before her (`front`) or behind. */
+const orbit = (turn: number, n = 7): Speck[] =>
+  Array.from({ length: n }, (_, j) => {
+    const [ux, uy] = way(((j + turn) * 360) / n);
+    // (Behind her they aren't seen, but past her sides.)
+    if (uy < 0 && Math.abs(ux) < 0.72) return [];
+    return star(30 + ux * 31, 37 + uy * 7 - ux * 5, j % 2 ? 1 : 2, j % 2 === 0);
+  }).flat();
+/** The arc the planet leaves behind it, from one angle to another about a point. */
+function sweep([cx, cy]: Pt, r: number, from: number, to: number, faded: boolean): Speck[] {
+  const n = Math.ceil(Math.abs(to - from) / 3);
+  return Array.from({ length: n }, (_, i) => {
+    const t = i / n;
+    if (faded && i % 2) return [];
+    const [ux, uy] = way(from + (to - from) * t);
+    return Array.from({ length: faded ? 1 : 1 + round(2 * t) }, (_, d) => speck(cx + ux * (r - d), cy + uy * (r - d), faded ? "s" : d ? "F" : "f"));
+  }).flat();
+}
+
+/** Her dome: stars on a round sky about her, joined by lines, on a rim of faint glass. `gone`: how many stars have gone out. */
+const DOME = { x: 30, y: 29, r: 33 } as const;
+const NODES: readonly Pt[] = [[-31, 9], [-28, -14], [-13, -30], [8, -32], [25, -21], [32, -1], [29, 14], [-15, -9], [2, -17], [16, -5]];
+/** The first of them are on its rim, before her; the rest are behind her, clear of her face. */
+const RIM = 7;
+const JOINS: readonly Pt[] = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [1, 7], [7, 8], [8, 3], [8, 9], [9, 5], [0, 7], [4, 9]];
+/** The order its stars go out in under the blows. */
+const OUT = [7, 1, 9, 4, 0, 8, 6, 2, 5, 3];
+const paintDome = (gone: number, beat: number, glass: boolean): Part => {
+  const n = 2 * DOME.r + 5;
+  const c = DOME.r + 2;
+  const cv = canvas(n, c + 30);
+  for (let y = 0; glass && y < cv.length; y++)
+    for (let x = 0; x < n; x++) {
+      const d = Math.hypot(x - c, y - c);
+      if (d <= DOME.r && d > DOME.r - 1) cv[y]![x] = (x * 3 + y * 5 + beat) % 7 < (gone > 5 ? 3 : 5) ? "9" : "0";
+      else if (d <= DOME.r - 1 && d > DOME.r - 4 && (x + y) % 2 === 0) cv[y]![x] = "0";
+    }
+  const dark = new Set(OUT.slice(0, gone));
+  for (const [i, j] of JOINS) {
+    if (dark.has(i) || dark.has(j) || glass !== (i < RIM && j < RIM)) continue;
+    const [[x0, y0], [x1, y1]] = [NODES[i]!, NODES[j]!];
+    const m = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+    for (let s = 0; s <= m; s++) cv[round(c + y0 + ((y1 - y0) * s) / m)]![round(c + x0 + ((x1 - x0) * s) / m)] = "1";
+  }
+  NODES.forEach(([x, y], i) => {
+    if (dark.has(i) || glass !== i < RIM) return;
+    for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], ...((i + beat) % 2 ? [[2, 0], [-2, 0], [0, 2], [0, -2]] : [])]) if (cv[c + y + dy!]?.[c + x + dx!] !== undefined) cv[c + y + dy!]![c + x + dx!] = Math.abs(dx!) + Math.abs(dy!) > 1 ? "s" : dx || dy ? "F" : "f";
+  });
+  return { grid: toGrid(cv), outline: false };
+};
+
+type Drawn = Omit<Frame, "ms" | "cue">;
+/** A blow landing: she flashes red-white. */
+const FLASH: Record<string, string> = { a: "#ffffff", b: "#ffd9d2", c: "#ff9e8f", d: "#c8453b", l: "#ffffff", L: "#ffd9d2", j: "#ff9e8f" };
+/** Scuffs on her coat, more at each level, from her waist's middle. */
+const SCUFFS: readonly (readonly Pt[])[] = [
+  [[-6, 8], [-5, 9], [-6, 10], [7, 12], [8, 13]],
+  [[-9, 15], [-8, 16], [-8, 17], [5, 5], [6, 6], [10, 17]],
+  [[-4, 13], [-5, 14], [-4, 15], [9, 9], [10, 10], [-10, 11], [-11, 12]],
+];
+function draw(p: Pose, extra: readonly Speck[] = [], behind: readonly Layer[] = [], before: readonly Layer[] = []): Drawn {
+  const scuffs = SCUFFS.slice(0, p.worn ?? 0).flat().map(([X, Y]) => speck(MID + X + (p.x ?? 0), Math.min(55, TOP + GOWN.waist + Y + (p.y ?? 0)), "W"));
+  // A thread of its own light ties the planet to the staff, unless it's out.
+  const thread = p.planetAt || p.mood === "out" ? [] : [15, 17, 19].map((along): Speck => speck(...onStaff(p, along), "7"));
+  // (Nothing flies off under the ground, or past the room beside her.)
+  const her = figure(p);
+  // (The planet and its light, her last layers, are over everything.)
+  const last = shines(p) ? -2 : -1;
+  return { layers: [...behind, ...her.slice(0, last), ...before, ...her.slice(last)], specks: [...scuffs, ...thread, ...extra].filter(([X, Y]) => Y < OY + SIZE && X <= OX + 65 && X > 0), pal: { ...PLANET[p.mood ?? "calm"], ...(p.hit ? FLASH : {}) } };
+}
+const inDome = (gone: number, beat: number, p: Pose, extra: readonly Speck[]): Drawn => {
+  const [stars, glass] = [false, true].map((g): Layer => ({ part: plain(`dome:${g}:${gone}:${beat}`, () => paintDome(gone, beat, g)), x: OX + DOME.x - DOME.r - 2, y: OY + DOME.y - DOME.r - 2 }));
+  return draw(p, extra, [stars!], [glass!]);
+};
+
+// ---- Frames.
+
+/** Standing by: the staff slanting before her in both hands, the planet over her right shoulder. */
+const STAND: Pose = { armR: [[22, 34], [17, 28]], armL: [[42, 34], [30, 40]], gripL: 15, staff: -28 };
+/** The staff high over her, her other arm out: the planet blazes. */
+const HIGH: Pose = { x: -1, armR: [[18, 18], [18, 8]], armL: [[43, 31], [51, 24]], staff: -9, down: 22, mood: "cheer", eyes: "happy", mouth: "grin", blow: [2, 9], flare: 2, sway: 1 };
+/** Wound up: the staff back over her shoulder, all of her behind it. */
+const WIND: Pose = { x: 3, y: 2, lean: 2, armR: [[25, 17], [30, 11]], armL: [[46, 30], [44, 20]], staff: 38, down: 20, eyes: "set", mouth: "flat", blow: [-8, 3], sway: -3, feet: [-2, 3] };
+/** Play move: a long step in, the planet thrown out ahead of her. */
+const POINT: Pose = { x: -4, y: 3, lean: -5, armR: [[21, 25], [12, 23]], armL: [[42, 34], [30, 31]], gripL: 17, staff: -72, down: 30, mood: "move", eyes: "set", mouth: "grin", blow: [16, 14], sway: 5, flare: 3, feet: [-5, 6] };
+/** A strike: the same, swung through and down across her. */
+const CUT: Pose = { ...POINT, armR: [[20, 32], [13, 29]], staff: -98, mood: "strike", blow: [18, 18] };
+/** Holding the dome up: both hands on the upright staff, her feet set wide. */
+const GUARD: Pose = { y: 3, armR: [[21, 34], [16, 27]], armL: [[38, 36], [19, 34]], gripL: 8, staff: -8, down: 26, mood: "shell", eyes: "set", mouth: "flat", blow: [7, 6], flare: 3, feet: [-3, 4] };
+/** Down on her knees, her coat round her, her head bowed; the planet fell and rolled away, dark. */
+const DOWN: Pose = { y: 15, flare: 7, armR: [[21, 34], [18, 31]], armL: [[42, 34], [30, 38]], gripL: 7, staff: -28, down: 10, planetAt: [5, 53], mood: "out", eyes: "shut", mouth: "flat", nod: [-2, 3], blow: [2, 14], worn: 3 };
+
+/** Standing by: she breathes, her hair and coat drift, the planet turns; and once a round she looks up at it, thinking, and it brightens. */
+function idleFrame(i: number, k: number): Drawn {
+  const base: Pose = { ...STAND, y: i >= 6 && i < 18 ? 1 : 0, phase: i / 3, eyes: i === 3 || i === 20 ? "shut" : "open" };
+  if (i < 9 || i > 16) return draw(base);
+  const t = (i - 9) * 2 + k; // 0 to 15
+  const [px, py] = planetOf(base);
+  return draw({ ...base, mood: t > 0 && t < 15 ? "think" : "calm", nod: t > 1 && t < 14 ? [-1, 0] : [0, 0], eyes: t > 8 && t < 14 ? "happy" : "open" }, t > 3 && t < 13 ? star(px + [-9, 8, 3][t % 3]!, py + [6, 7, -9][t % 3]!, t % 2) : []);
+}
+const raisedFrame = (n: number, p: Partial<Pose> = {}): Drawn => draw({ ...HIGH, y: n % 6 < 3 ? 0 : 1, phase: n, ...p }, orbit(n / 4));
+const fallenFrame = (i: number): Drawn => draw({ ...DOWN, y: i >= 2 && i < 5 ? 15 : 16, phase: 0 });
+
+/** Her Last Stand, by the King's beats: a falling star, her dome under the blows, its stars going out, and her down. */
+function lastStandFrame(b: KingBeat, i: number, k: number): Drawn {
+  if (b.fallen !== undefined) {
+    if (b.fallen || k > 2) return fallenFrame(0);
+    // The planet rolls away from her, and stops.
+    return draw({ ...DOWN, y: 16, phase: [6, 4, 2][k]!, planetAt: [[12, 53], [8, 53], [5, 53]][k] as unknown as Pt, eyes: k ? "shut" : "hurt" });
+  }
+  if (i === 0) return draw({ ...HIGH, y: -4, air: 5, mood: "shell", staff: -30, eyes: "wide", mouth: "oh", blow: [12, 40], armL: [[44, 22], [50, 14]] }, [...star(44, -6, 2), ...star(52, 4, 1), ...star(38, -14, 1)]);
+  if (b.arm === "plant" && b.flame !== "dim") {
+    const landed = b.crouch === 4;
+    const p: Pose = { ...GUARD, down: landed ? 20 : 24, y: landed ? 9 : 5, flare: landed ? 6 : 4, blow: landed ? [8, 26] : [7, 12], mouth: "grit" };
+    return landed ? draw(p, burst([30, 50], 9, 20, 0.2, 3)) : inDome(0, 1, p, burst([30, 50], 9, 30, 0.7, 3));
+  }
+  if (b.arm === "guard") {
+    const worn = b.cracks ?? 0;
+    const tired = b.flame === "dim";
+    const gone = Math.min(9, worn * 2 + (tired ? 3 : 0));
+    const p: Pose = { ...GUARD, y: 3 + (b.bob ?? 0) * 2 + (tired ? 2 : 0), x: b.hit ? 1 : 0, phase: i, worn, hit: b.hit, eyes: b.hit ? "hurt" : "set", mouth: b.hit ? "grit" : "flat", blow: b.hit ? [10, 14] : [4, 6], mood: tired && !b.hit ? "think" : "shell" };
+    const [x, y] = NODES[[1, 4, 2, 5, 0, 3][i % 6]!]!;
+    return inDome(gone, i % 2, p, b.hit ? [...star(DOME.x + x, DOME.y + y, 4), ...burst([DOME.x + x, DOME.y + y], 4, 8, 0.8, i)] : []);
+  }
+  // The dome is gone: she sways on the staff, the planet flickering, then goes down on her knees and it drops.
+  if (b.arm === "plant") return b.bob === 4 ? draw({ ...DOWN, y: 14, planetAt: [14, 51], phase: 7, eyes: "hurt", mouth: "oh", nod: [-1, 1] }) : draw({ ...DOWN, y: 11, flare: 5, planetAt: [10, 34], phase: 7, eyes: "hurt", mouth: "oh", nod: [0, 0], blow: [3, 8] });
+  return draw({ ...GUARD, x: b.dx, lean: (b.dx ?? 0) > 0 ? 2 : -2, y: 5 + (b.bob ?? 0), nod: [0, 1], staff: -14 + 3 * (b.dx ?? 0), mood: (i + k) % 2 ? "out" : "calm", eyes: "hurt", mouth: "oh", worn: 3, blow: [-2 * (b.dx ?? 0), 0], phase: i * 2 + k });
+}
+
+const like = (name: GodKingAnim, frame: (b: KingBeat, i: number, k: number) => Drawn, split?: (i: number) => number) => likeKing(name, frame, split);
+/** The King's frame, counted from the end (the blows before it vary), in which the planet rolls away; and those she sways in. */
+const standSplit = (name: GodKingAnim) => (i: number): number => {
+  const left = GOD_KING.anims[name]!.frames.length - i;
+  return left === 2 ? 4 : left >= 5 && left <= 7 ? 2 : 1;
+};
+
+/** No charges left (400 ms): she shakes her head, and the planet only flickers. */
+const cant: Anim = lazyAnim(() => ({
+  loop: false,
+  frames: ([[0, "out"], [-2, "think"], [2, "out"], [-2, "calm"], [2, "out"], [0, "calm"]] as const).map(([turn, m], i): Frame => ({ ms: i < 4 ? 70 : 60, ...draw({ ...STAND, y: 1, nod: [turn, 0], mood: m, phase: i, eyes: i < 5 ? "shut" : "open", mouth: "flat" }) })),
+}));
+
+const ANIMS: Record<GodKingAnim | "cant", Anim> = {
+  cant,
+  idle: like("idle", (_, i, k) => idleFrame(i, k), (i) => (i >= 9 && i <= 16 ? 2 : 1)),
+  // She comes down as a falling star does, and lands with the planet alight.
+  appear: like("appear", (_, i, k) => {
+    if (i === 0) return draw({ ...HIGH, y: k ? 9 : 4, eyes: "shut", mouth: "smile", blow: k ? [4, 20] : [8, 36], flare: k ? 6 : 1, mood: "shell" }, burst([30, 46], 8, 30, k * 0.4, 1));
+    if (i === 1) return draw({ ...STAND, y: 4, mood: "think", blow: [2, 10], flare: 4 }, burst([30, 44], 8, 34, 0.7, 1));
+    return draw({ ...STAND, y: 1, mood: "think", mouth: "grin", blow: [1, 3], flare: 1 }, burst([30, 42], 8, 36, 0.95, 1));
+  }, (i) => (i ? 1 : 2)),
+  // The staff goes once round over her head, and up.
+  raise: like("raise", (_, i, k) => {
+    if (i === 0) return draw({ ...HIGH, y: 3, armR: [[19, 22], [19, 15]], staff: k ? 130 : -75, down: 16, mood: "think", eyes: "open", blow: k ? [6, 4] : [-4, 2], flare: 1 }, k ? sweep([19, 18], STAFF.planet, -60, 110, false) : []);
+    if (i === 1) return draw({ ...HIGH, y: -1, staff: 24, blow: [2, 12], flare: 4 }, sweep([17, 7], STAFF.planet, 130, 40, false));
+    return raisedFrame(k, { y: 0, blow: [4, 12 - 2 * k], flare: 3 });
+  }, (i) => (i === 1 ? 1 : 2)),
+  raised: like("raised", (_, i, k) => raisedFrame(i * 2 + k), () => 2),
+  point: like("point", (_, i, k) => {
+    if (i === 0) return draw({ ...WIND, mood: "move" });
+    if (i === 1) return draw(POINT, [...sweep([12, 26], STAFF.planet + 2, 20, -50, false), ...burst(planetOf(POINT), 6, 15, 0.2, 2)]);
+    if (i === 2) return draw({ ...POINT, phase: 1 + k }, burst(planetOf(POINT), 6, 18, 0.5 + 0.4 * k, 2));
+    if (i === 3) return draw({ ...POINT, x: -3, lean: -3, blow: [10, 8], sway: 3, phase: 3, eyes: "open" });
+    return draw({ ...HIGH, x: -2, y: 1, armR: [[18, 24], [14, 15]], staff: -18, mood: "move", eyes: "open", blow: [2, 8] });
+  }, (i) => (i === 2 ? 2 : 1)),
+  // The planet swung down across her, a trail of light behind it.
+  slash: like("slash", (_, i, k) => {
+    if (i === 0) return draw({ ...WIND, mood: "strike" });
+    if (i === 1) return draw({ ...CUT, armR: [[19, 25], [11, 20]], staff: -55 }, sweep([14, 24], STAFF.planet + 2, 30, -52, false));
+    if (i === 2) return draw({ ...CUT, phase: 1 + k }, [...sweep([13, 28], STAFF.planet + 2, -20, k ? -70 : -95, !!k), ...burst(planetOf(CUT), 6, 16, 0.2 + 0.5 * k, 5)]);
+    if (i === 3) return draw({ ...CUT, x: -3, lean: -3, phase: 3, blow: [12, 8], sway: 3 }, burst(planetOf(CUT), 6, 18, 0.95, 5));
+    return draw({ ...HIGH, x: -2, y: 1, armR: [[18, 24], [14, 15]], staff: -18, mood: "strike", eyes: "set", mouth: "flat", blow: [2, 8] });
+  }, (i) => (i === 2 ? 2 : 1)),
+  // Down again, her coat settling.
+  lower: like("lower", (_, i, k) => (i ? draw({ ...STAND, y: 1, mood: "think", blow: [1, 3], flare: 1 }) : draw({ ...STAND, armR: [[20, 30 - (k ? 1 : 4)], [16, k ? 24 : 18]], staff: k ? -30 : -22, y: 0, mood: "think", blow: [3, 8 - 3 * k], flare: 2 })), (i) => (i ? 1 : 2)),
+  // A low dip, and up out of the dock like a rocket, stars under her.
+  leap: like("leap", (_, i, k) => {
+    if (i === 0) return draw({ ...GUARD, y: 9, flare: 6, mood: "think", blow: [0, 10], staff: -25 });
+    const up: Pose = { ...HIGH, x: 0, y: -5, air: 6, mood: "shell", eyes: "wide", mouth: "grin", blow: [2, -6], flare: -2 };
+    if (i === 1) return draw(up, burst([31, 54], 7, 14, 0.2, 6));
+    return draw({ ...up, y: -7, air: 8, blow: [[2, -4], [-6, 0], [1, 2]][k] as unknown as Blow, flare: k, phase: k * 3 }, burst([31, 52], 7, 20, 0.4 + k * 0.25, 6));
+  }, (i) => (i === 2 ? 3 : 1)),
+  lastStand: like("lastStand", lastStandFrame, standSplit("lastStand")),
+  lastStandAttacked: like("lastStandAttacked", lastStandFrame, standSplit("lastStandAttacked")),
+  fallen: like("fallen", (_, i) => fallenFrame(i)),
+  // She looks at the planet; it stirs, lifts and lights again, and she gets up with it.
+  rise: like("rise", (_, i, k) => {
+    if (i === 0) return fallenFrame(0);
+    if (i === 1) return draw({ ...DOWN, y: 14, nod: [-2, k ? 1 : 2], eyes: "open", mouth: "flat", mood: k ? "calm" : "out", planetAt: k ? [5, 47] : [5, 53], worn: 2, phase: k });
+    if (i === 2) return draw({ ...DOWN, y: k ? 8 : 12, flare: 5, nod: [0, 0], eyes: "open", mouth: "smile", mood: "think", planetAt: k ? [5, 22] : [4, 36], gripL: 10, worn: 1, phase: 2 + k }, star(4, k ? 34 : 48, 1));
+    if (i === 3) return draw({ ...STAND, y: k ? 0 : 3, mood: k ? "cheer" : "think", eyes: k ? "happy" : "open", mouth: "grin", blow: [0, 6 + 4 * k], flare: 2 });
+    return raisedFrame(k, { y: k ? 0 : -1, blow: [4, 14 - 3 * k], flare: 4 - k });
+  }, (i) => (i === 0 ? 1 : i === 4 ? 3 : 2)),
+  // Her portraits: the planet alight beside her face; and battle-worn, nearly out.
+  portrait: like("portrait", () => draw({ ...STAND, mood: "think", mouth: "grin", blow: [3, 4], phase: 2 }, [...star(-1, 22, 1), ...star(15, -4, 1)])),
+  portraitHurt: like("portraitHurt", () => draw({ ...STAND, y: 2, mood: "out", eyes: "hurt", mouth: "grit", worn: 3, phase: 3 })),
+};
+
+export const STARGAZER: Character = {
+  id: "stargazer",
+  boss: true,
+  name: "The Stargazer",
+  w: GOD_KING.w,
+  h: GOD_KING.h,
+  foot: GOD_KING.foot,
+  palette: STARGAZER_PALETTE,
+  halo: "#3a3560",
+  looks: {
+    black: STARGAZER_BLACK,
+    ...chromaLooks(({ cloth: [a, b, c, d], trim: [y, Y, g, G], cloak: [, n, N, M] }) => ({ a, b, c, d, y, Y, g, G, n, N, M })),
+  },
+  parts: PARTS,
+  anims: ANIMS,
+};
+
+/** Where the planet is, from the top left of her square, in squares: thrown out, and held high (KING_TIP). */
+const inSquares = ([x, y]: Pt): Pt => [x / SIZE, y / SIZE];
+export const STARGAZER_TIP = { point: inSquares(planetOf(POINT)), raised: inSquares(planetOf(HIGH)) };
+/** The part of her her banners show: the planet beside her face. */
+export const STARGAZER_PORTRAIT = { x: OX - 5, y: OY - 5, w: 50, h: 37 } as const;
