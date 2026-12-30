@@ -1,7 +1,7 @@
 import { countFunnel, funnelStmt } from "./funnel.ts";
 import { capsuleShown, openCapsule } from "./champion-capsule.ts";
 import { buyChampion, wearChampion } from "./champions.ts";
-import { deleteLockerItems, equipLocker, lockerState, openCrate, type AdminCheck, type BonusMode } from "./locker.ts";
+import { deleteLockerItems, equipLocker, lockerState, openCrate, NO_ADMINS, type AdminCheck, type BonusMode } from "./locker.ts";
 import { buyForge, openForgeCrate, seenForgeCrate, useForge } from "./scoresheets.ts";
 import { etchingsOf, trackersOpen } from "./scoresheets-store.ts";
 import { liveCounts, pruneLive, type LiveCounts } from "./live.ts";
@@ -12,7 +12,7 @@ import { bossLevelOf, outcomeOf, recordBossBattle } from "./fairplay-bosses.ts";
 import { banAnswer, banRedirect } from "./ban-gate.ts";
 import { NAME_HELD, chatNoticeSeen } from "./chat-mod.ts";
 import { pointsBackSeen } from "./rank-protection.ts";
-import { isAdmin, testSwitchesOn, type AdminEnv } from "./admin.ts";
+import { isAdmin, playsAsAdmin, seenAsPlayer, testSwitchesOn, type AdminEnv } from "./admin.ts";
 import { isPaused, pausedBosses, pausedResponse } from "./kill-switches.ts";
 import { jsonBody } from "./body.ts";
 import { battleToken, buyBossCrate, endSoloBattle, grantTestItems, openBossCrate, startSoloBattle } from "./boss-tokens.ts";
@@ -425,6 +425,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // Who's an admin (ADMIN_EMAILS): an admin owns one of every item, never stored (core/admin-copies.ts), so the profile,
   // shop and locker answers carry their admin copies, and others see the ones they wear.
   const admins: AdminCheck = (u) => isAdmin(env as AdminEnv, u);
+  // Your own profile's: as `admins`, but your own account a player's from a device that sees the game as one (admin.ts playsAsAdmin).
+  const adminsFor = (me: Pick<User, "email">): AdminCheck => (u) => (u.email === me.email ? playsAsAdmin(env as AdminEnv, me, request) : admins(u));
   // (Ranked's leave rules on the profile, L1: none while PAUSE_LEAVE_PENALTIES is on.)
   // (And 50 v 50's and Squads' ranks and leave rules on your own profile, R2: each only while that mode's rank is recorded.)
   const leaves = { leaves: !isPaused(env, "leave-penalties"), modes: { crowd: modeRanksOn(env, "crowd", now), squads: modeRanksOn(env, "squads", now) }, newFrom: TUTORIAL.newFrom ?? ((env as AdminEnv).TEST_SWITCHES === "1" ? 0 : null) };
@@ -500,14 +502,14 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   if (path === "/api/town/here" && request.method === "POST") {
     if (!env.LIVE) return json({ others: [] });
     // (Where sign-in is set up a guest never gets here: the guest gate refuses it, guest-gate.ts.)
-    return townHereResponse(request, sql, liveHub(env as Required<Pick<AccountEnv, "LIVE">>), { token, testSwitches: (env as AdminEnv).TEST_SWITCHES === "1", admin: (email) => isAdmin(env as AdminEnv, { email }) }, now);
+    return townHereResponse(request, sql, liveHub(env as Required<Pick<AccountEnv, "LIVE">>), { token, testSwitches: (env as AdminEnv).TEST_SWITCHES === "1", admin: (email) => isAdmin(env as AdminEnv, { email }), asPlayer: seenAsPlayer(request) }, now);
   }
 
   // POST /api/town/hidden: a device at the Hidden Boss's room in the town (hidden-room-api.ts: the room's four, its request, the start
   // of his fight; "Fill with 3 bots" for admins only). No session lookup past the cached ones.
   if (path === "/api/town/hidden" && request.method === "POST") {
     if (!env.LIVE) return json({ message: SERVER_LINES.townOff }, 503);
-    return hiddenRoomResponse(request, sql, liveHub(env as Required<Pick<AccountEnv, "LIVE">>), { token, device: readCookie(request, DEVICE_COOKIE), testSwitches: (env as AdminEnv).TEST_SWITCHES === "1", admin: (email) => isAdmin(env as AdminEnv, { email }), paused: isPaused(env, "raid", now) ? "raid" : isPaused(env, `boss:${HIDDEN_ROOM.boss}`, now) ? `boss:${HIDDEN_ROOM.boss}` : null }, now);
+    return hiddenRoomResponse(request, sql, liveHub(env as Required<Pick<AccountEnv, "LIVE">>), { token, device: readCookie(request, DEVICE_COOKIE), testSwitches: (env as AdminEnv).TEST_SWITCHES === "1", admin: (email) => isAdmin(env as AdminEnv, { email }), asPlayer: seenAsPlayer(request), paused: isPaused(env, "raid", now) ? "raid" : isPaused(env, `boss:${HIDDEN_ROOM.boss}`, now) ? `boss:${HIDDEN_ROOM.boss}` : null }, now);
   }
 
   // GET /api/chat/icon/KEY: a drawn icon on a line in the global chat (anyone may read the chat).
@@ -519,7 +521,9 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // GET /api/profile/ID: anyone's public profile (what any player can see; nothing private).
   const pm = path.match(/^\/api\/profile\/([A-Za-z0-9_-]{1,64})$/);
   if (pm && request.method === "GET") {
-    const p = await publicProfile(sql, pm[1]!, now, admins, { modeRanks: { crowd: modeRanksOn(env, "crowd", now), squads: modeRanksOn(env, "squads", now) } });
+    // (Your own, from a device that sees the game as a player: without an admin's copies, as you'd wear it. Everyone else sees what's worn.)
+    const ownAsPlayer = seenAsPlayer(request) && (await cachedUserId(sql, token, now).catch(() => null)) === pm[1];
+    const p = await publicProfile(sql, pm[1]!, now, ownAsPlayer ? NO_ADMINS : admins, { modeRanks: { crowd: modeRanksOn(env, "crowd", now), squads: modeRanksOn(env, "squads", now) } });
     if (!p) return json({ message: SERVER_LINES.noPlayer }, 404);
     // Hiding when you're online hides when you played too: others get each recent match's day, not its time (you get
     // yours exact: "See your result" finds a match by it). The session from this instance's cache, usually no D1 read.
@@ -546,7 +550,9 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   };
   const signedInHere = isSignedIn(current) ? current : null;
   const joiner = async () => (signedInHere && (await justSignedIn()) ? signedInHere : null);
-  const admin = isAdmin(env as AdminEnv, current);
+  // Everything this request's account gets as an admin that a player doesn't: its copies, the crates' pools, what isn't open to players yet.
+  // (Who may do something only an admin may, a grant or a line's Remove, asks `admins`: a device's view of the game never changes that.)
+  const admin = playsAsAdmin(env as AdminEnv, current, request);
 
   /**
    * Whether a change to how an account is signed in to is its owner's: null, or the refusal. It takes a browser that just signed in, or
@@ -610,7 +616,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       if (!AUTOCHESS_PVP.live) (autochess = accountRow(reads, u.id).then((a) => !!a.tester)).catch(() => undefined);
       return Promise.resolve();
     };
-    const me = await profile(sql, u, admins, { ...leaves, after });
+    const me = await profile(sql, u, adminsFor(u), { ...leaves, after });
     return { ...me, ...(admins(u) ? { admin: true } : {}), ...((await autochess) ? { autochessOpen: true } : {}) };
   };
   // A new session's first profile. An overload as it's read: "busy", with the session's cookie, so the app asks for the account again: a
@@ -663,8 +669,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       };
       // (Admins, ADMIN_EMAILS as for the fair-play review, also see the boss battle's test trigger.)
       // (`country`: the request's, Cloudflare's, saved as the 1 v 1 flag's country the first time an account is seen: accounts.ts profile.)
-      const me = await profile(sql, current, admins, { ...leaves, after, country: countryOf(request) });
-      return new Response(JSON.stringify({ ...me, ...(admin ? { admin: true } : {}), ...(open ? { soloOpen: await open } : {}), ...((await autochess) ? { autochessOpen: true } : {}) }), { headers });
+      const me = await profile(sql, current, adminsFor(current), { ...leaves, after, country: countryOf(request) });
+      return new Response(JSON.stringify({ ...me, ...(admins(current) ? { admin: true } : {}), ...(open ? { soloOpen: await open } : {}), ...((await autochess) ? { autochessOpen: true } : {}) }), { headers });
     }
     const g = await createGuest(sql, now, url.searchParams.get("name") ?? "Player");
     headers.append("set-cookie", sessionCookie(g.token));
@@ -1581,7 +1587,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // (crate keys, up to BOSS_TOKENS.keysGrantMax (100) at once; a boss's tokens; crates; since Nov 26 Coin Boost Crates and Crate Bonuses; since Dec 22 coins;
   // once per request id); for anyone else it isn't there. Answers the locker.
   if (path === "/api/locker/grant" && request.method === "POST") {
-    if (!admin) return json({ message: "Not found" }, 404);
+    if (!admins(current)) return json({ message: "Not found" }, 404);
     const b = (await jsonBody(request)) as { keys?: unknown; boss?: unknown; tokens?: unknown; crate?: unknown; crates?: unknown; boost?: unknown; crateBonus?: unknown; coins?: unknown; request?: unknown };
     const r = await grantTestItems(sql, current.id, b && typeof b === "object" ? b : {}, now);
     return r.ok ? json(await lockerState(sql, current.id, admin)) : json({ message: r.message }, 400);
@@ -1589,7 +1595,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // POST /api/locker/grant/snowman: an admin's test grant of the Abominable Snowman as a champion to their own account, once (Dec 27;
   // snowman-quest.ts giveSnowmanTest); for anyone else it isn't there. Answers {got, shop}.
   if (path === "/api/locker/grant/snowman" && request.method === "POST") {
-    if (!admin) return json({ message: "Not found" }, 404);
+    if (!admins(current)) return json({ message: "Not found" }, 404);
     const got = await giveSnowmanTest(sql, current.id, now);
     return got ? json({ got, shop: await shopState(sql, current.id, admin) }) : json({ message: CHAMPION_LINES.all }, 400);
   }
@@ -1641,7 +1647,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   if ((path === "/api/town/chat" || path === "/api/town/chat/remove") && request.method === "POST") {
     if (!env.LIVE) return json({ message: SERVER_LINES.chatOff }, 503);
     const hub = liveHub(env as Required<Pick<AccountEnv, "LIVE">>);
-    if (path === "/api/town/chat/remove") return townRemoveResponse(request, hub, isAdmin(env as AdminEnv, current), now, waitUntil, (env as AdminEnv).TEST_SWITCHES === "1");
+    if (path === "/api/town/chat/remove") return townRemoveResponse(request, hub, admins(current), now, waitUntil, (env as AdminEnv).TEST_SWITCHES === "1");
     return townPostResponse(request, sql, hub, { user: current, paused: isPaused(env, "town-chat", now), testSwitches: (env as AdminEnv).TEST_SWITCHES === "1" }, now, waitUntil);
   }
 
@@ -1689,7 +1695,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const b = (await jsonBody(request)) as { xpgame?: unknown; unsent?: unknown; mode?: unknown } | null;
     // (?xpgame=MINUTES counts the game that long only where TEST_SWITCHES is "1" (local, e2e, staging). Anywhere else, an admin's
     // included, it's a test switch like the others: the game is a test game, no XP (SOLO_TESTED). Review m1, Nov 9.)
-    const asked = typeof b?.xpgame === "number" && Number.isFinite(b.xpgame) && testSwitchesOn(env as AdminEnv, current);
+    const asked = typeof b?.xpgame === "number" && Number.isFinite(b.xpgame) && testSwitchesOn(env as AdminEnv, current, request);
     const minutes = !asked ? null : (env as AdminEnv).TEST_SWITCHES === "1" ? Math.max(0, Math.min(XP.maxMinutes, Math.floor(b!.xpgame as number))) : SOLO_TESTED;
     return json({ game: await startSoloGame(sql, current.id, now, minutes, soloGameKey(b?.unsent), soloModeOf(b?.mode)) });
   }
@@ -1775,6 +1781,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
         soloPaused: isPaused(env, "solo", now),
         testSwitches: (env as AdminEnv).TEST_SWITCHES === "1",
         admin,
+        staff: admins(current),
         ...(lobbyGone ? { lobbyGone } : {}),
         // (The seal's shop, Dec 5: tickets earned only by signed-in accounts where signing in is set up; nothing sold while the shop rests.)
         signedInOnly: signInRequired(env),

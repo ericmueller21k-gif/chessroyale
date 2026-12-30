@@ -195,6 +195,8 @@ export interface Fight {
    * begins until it ends (tower-shop.ts guestOnFloor), and their counters move with its end (partyFloorWrite). Cleared with the fight.
    */
   with?: string[];
+  /** Begun by an admin playing as one (admin.ts playsAsAdmin): the floor goes on so to its end, whatever the device says by then (beganAsAdmin). */
+  asAdmin?: true;
 }
 
 /**
@@ -430,6 +432,7 @@ export function fightOf(text: string | null): Fight | null {
         ...itemsOf(f),
         ...(Array.isArray(f.off) ? { off: [...new Set(f.off.filter(isTowerItem))] } : {}),
         ...(Array.isArray(f.with) ? { with: strings(f.with) } : {}),
+        ...(f.asAdmin === true ? { asAdmin: true as const } : {}),
       }
     : null;
 }
@@ -754,7 +757,7 @@ export async function endTowerRun(sql: Sql, userId: string, now: number, opts: {
  * (`paused`, which refuses only a new floor); `resting` when its bosses no longer pass the pool (floorResting: leaving it is free).
  * Answers the floor's settings for the match runner.
  */
-export async function startTowerFloor(sql: Sql, userId: string, now: number, opts: { pool: readonly string[]; paused?: boolean; device?: unknown; kind?: TowerKind; lobbyGone?: LobbyGone }): Promise<TowerAnswer> {
+export async function startTowerFloor(sql: Sql, userId: string, now: number, opts: { pool: readonly string[]; paused?: boolean; device?: unknown; kind?: TowerKind; lobbyGone?: LobbyGone; asAdmin?: boolean }): Promise<TowerAnswer> {
   const device = typeof opts.device === "string" && DEVICE_ID.test(opts.device) ? opts.device : undefined;
   const kind = opts.kind ?? "solo";
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -788,7 +791,7 @@ export async function startTowerFloor(sql: Sql, userId: string, now: number, opt
     const carried = offOnClimb(started.run, (await carriedItemsOf(sql, userId)).map((item) => ({ item })));
     const items = carried.filter((c) => !c.off).map((c) => c.item);
     const off = carried.filter((c) => c.off).map((c) => c.item);
-    const fight: Fight = { id: randomHex(9), startedAt: now, ...(device ? { device } : {}), ...(items.length ? { items } : {}), ...(off.length ? { off } : {}) };
+    const fight: Fight = { id: randomHex(9), startedAt: now, ...(device ? { device } : {}), ...(items.length ? { items } : {}), ...(off.length ? { off } : {}), ...(opts.asAdmin ? { asAdmin: true as const } : {}) };
     // (A party copy played on alone is marked so (PartyMembers.alone) as its first floor alone begins; its party floor and the deal
     // there are kept as they stand then (`party`, `partyMet`): the party's to climb on from, never moved by a floor alone.)
     const m = kind === "party" ? membersOf(row.members) : null;
@@ -1178,16 +1181,29 @@ export interface TowerEnv {
    */
   testSwitches: boolean;
   /**
-   * The session is an admin's (ADMIN_EMAILS, api.ts): neither is their win (the 🏆 "Win this match" ends a floor on their next move:
+   * Played as an admin (admin.ts playsAsAdmin): neither is their win (the 🏆 "Win this match" ends a floor on their next move:
    * Eric, Nov 20, docs/decisions/2026-11-20-admin-win-match.md). Everyone else's still is.
    */
   admin?: boolean;
+  /** An admin's account (ADMIN_EMAILS), however they play: may jump to a floor (ADMIN_FLOOR). */
+  staff?: boolean;
   /** Whether a party floor's match room has gone (a party copy's floor whose room never wrote its result: settleStale). */
   lobbyGone?: LobbyGone;
   /** Sign-in is set up here: only a signed-in account earns tickets (Dec 5), as XP and boss tokens. */
   signedInOnly?: boolean;
   /** The shop resting (PAUSE_SHOP): the seal's shop sells nothing (Dec 5); its card still shows. */
   shopPaused?: boolean;
+}
+
+/**
+ * Whether an admin's floor under way on a device of theirs was begun as an admin (its fight's `asAdmin`); null: none under way (a party's
+ * floor, its room's, isn't one). One look, asked for an admin's account only. "See the game as a player", turned on or off mid-floor, waits
+ * for the next floor (docs/decisions/2026-12-30-admin-as-player.md).
+ */
+async function beganAsAdmin(sql: Sql, userId: string): Promise<boolean | null> {
+  const rows = await sql.all<{ fight: string | null }>("SELECT fight FROM tower_runs WHERE user_id = ? AND status = 'open' AND fight IS NOT NULL", userId);
+  const fight = rows.map((r) => fightOf(r.fight)).find((f) => f && !f.lobby);
+  return fight ? !!fight.asAdmin : null;
 }
 
 /** An admin's jump to a floor (setTowerFloor): admins only, by the server's own list (ADMIN_EMAILS); anyone else is answered 404. */
@@ -1241,7 +1257,9 @@ export async function towerResponse(request: Request, sql: Sql, userId: string, 
   if (path !== "/api/tower" && path !== SHOP && !POSTS.has(path)) return null;
   // (A boss of his own floors (the Stranger) while he's admins first: an admin's climb meets him (`admin`); where TEST_SWITCHES is on,
   // anyone's (core towerPool's `unfinished`).)
-  const pool = towerPool(env.off, undefined, { unfinished: env.testSwitches, admin: !!env.admin });
+  // (A floor of an admin's under way keeps the way it began: beganAsAdmin.)
+  const admin = env.staff || env.admin ? ((await beganAsAdmin(sql, userId)) ?? !!env.admin) : false;
+  const pool = towerPool(env.off, undefined, { unfinished: env.testSwitches, admin });
   const answer = (a: TowerAnswer) => json(a.body, a.status);
   // (With the bosses beaten, for the boss tiles' marks: boss-marks.ts, Dec 3.)
   if (path === "/api/tower") {
@@ -1256,7 +1274,7 @@ export async function towerResponse(request: Request, sql: Sql, userId: string, 
   if (path === SHOP) return request.method === "GET" ? json({ ...(await towerShopState(sql, userId, await best())), ...(env.shopPaused ? { paused: true } : {}) }) : null;
   if (request.method !== "POST") return null;
   if (path === ADMIN_FLOOR) {
-    if (!env.admin) return json({ message: "Not found" }, 404);
+    if (!env.staff) return json({ message: "Not found" }, 404);
     const body = ((await request.json().catch(() => null)) ?? {}) as { floor?: unknown };
     return answer(await setTowerFloor(sql, userId, now, body, { pool }));
   }
@@ -1278,9 +1296,9 @@ export async function towerResponse(request: Request, sql: Sql, userId: string, 
   // (The clerk's End run, Dec 11: the solo run ends and nothing starts; even while solo rests, as ending frees what it holds.)
   if (path === "/api/tower/end") return kind === "party" ? json({ message: TOWER_LINES.bad }, 400) : answer(await endTowerRun(sql, userId, now, env.lobbyGone ? { lobbyGone: env.lobbyGone } : {}));
   if (path === "/api/tower/item/use") return answer(await useFloorItem(sql, userId, now, b, { kind }));
-  if (path === "/api/tower/floor/start") return answer(await startTowerFloor(sql, userId, now, { pool, paused: env.soloPaused, device: b.device, kind, ...(env.lobbyGone ? { lobbyGone: env.lobbyGone } : {}) }));
+  if (path === "/api/tower/floor/start") return answer(await startTowerFloor(sql, userId, now, { pool, paused: env.soloPaused, device: b.device, kind, asAdmin: admin, ...(env.lobbyGone ? { lobbyGone: env.lobbyGone } : {}) }));
   if (path === "/api/tower/floor/finish")
-    return answer(await finishTowerFloor(sql, userId, now, b, { pool, ...(env.testSwitches || env.admin ? { minWinMs: 0, stackGapMs: [0, 0] as const } : { minWinMs: BATTLE_TOWER.soloWinMinSeconds * 1000 }), kind, ...(env.signedInOnly ? { signedInOnly: true } : {}) }));
+    return answer(await finishTowerFloor(sql, userId, now, b, { pool, ...(env.testSwitches || admin ? { minWinMs: 0, stackGapMs: [0, 0] as const } : { minWinMs: BATTLE_TOWER.soloWinMinSeconds * 1000 }), kind, ...(env.signedInOnly ? { signedInOnly: true } : {}) }));
   return answer(await stopTower(sql, userId, now, b, { pool, kind }));
 }
 

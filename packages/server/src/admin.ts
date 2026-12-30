@@ -59,6 +59,19 @@ export function isAdmin(env: AdminEnv, user: Pick<User, "email"> | null): boolea
   return list.includes(user.email.toLowerCase());
 }
 
+/** Whether this device sees the game as a player ("See the game as a player", Settings, Testing): its own word, and nothing without an admin's account. */
+export function seenAsPlayer(request: Request): boolean {
+  const v = readCookie(request, ADMIN.viewCookie);
+  return v === "0" || (v !== "1" && !ADMIN.toolsShown);
+}
+
+/**
+ * Whether a play, a roll or a list this request asks for is an admin's, with what a player doesn't get: an admin's account, unless its device
+ * sees the game as a player (docs/decisions/2026-12-30-admin-as-player.md). Every extra asks here. `isAdmin` alone is for who may do
+ * something (the admin pages and APIs, a moderator's Remove, staff's names): test/plays-as-admin.test.ts lists each place that asks it.
+ */
+export const playsAsAdmin = (env: AdminEnv, user: Pick<User, "email"> | null, request: Request): boolean => isAdmin(env, user) && !seenAsPlayer(request);
+
 /**
  * The admin behind a request to the admin pages or an admin API (Dec 3, the accounts audit): an admin (ADMIN_EMAILS) whose session was made
  * by a sign-in in the last ADMIN.sessionHours. `stale`: an admin's older session (the page asks them to sign in again: STALE_ADMIN); null:
@@ -80,11 +93,11 @@ export const staleAdmin = (request: Request): Response =>
 
 /**
  * Whether this person may use the test switches: playtest shortcuts that would make easy wins (a lobby's `?rounds=`,
- * `?weakbots=1`, …: lobby-options.ts; a queue's own `?pool=`; a crate's forced Fischer or Shiny). An admin may, and
- * anyone where TEST_SWITCHES is "1"; for everyone else they're ignored, silently (docs/areas/ops.md, "Test switches").
+ * `?weakbots=1`, …: lobby-options.ts; a queue's own `?pool=`; a crate's forced Fischer or Shiny). An admin may (not from a
+ * device that sees the game as a player), and anyone where TEST_SWITCHES is "1"; for everyone else they're ignored, silently (docs/areas/ops.md, "Test switches").
  */
-export function testSwitchesOn(env: AdminEnv, user: Pick<User, "email"> | null): boolean {
-  return env.TEST_SWITCHES === "1" || isAdmin(env, user);
+export function testSwitchesOn(env: AdminEnv, user: Pick<User, "email"> | null, request: Request): boolean {
+  return env.TEST_SWITCHES === "1" || playsAsAdmin(env, user, request);
 }
 
 /** Constant-time comparison of the reviewer's token. */

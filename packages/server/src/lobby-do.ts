@@ -25,7 +25,7 @@ import { spendRun } from "./santa-run.ts";
 import { settleSnowmanWin } from "./snowman-quest.ts";
 import { skipReason } from "@chessroyale/anticheat";
 import { caseMailer } from "./fairplay-mail.ts";
-import { isAdmin } from "./admin.ts";
+import { isAdmin, seenAsPlayer } from "./admin.ts";
 import { isPaused, pausedBosses, RESIDENTS_PAUSED, residentsRefused } from "./kill-switches.ts";
 import { countBossBattle } from "./boss-tokens.ts";
 import { opKeys } from "./ledger.ts";
@@ -860,8 +860,11 @@ export class Lobby extends DurableObject<Env> {
     // a failed read lets them in, as a ban's does). Private lobbies and invites: anyone. The #618 review, m4.
     const pooled = account ? (check ? !!check.pooled : null) : false;
     const apart = !guest && !seated && !!this.record.auto && pooled !== null && pooled !== !!this.record.engine;
-    // (Admins, ADMIN_EMAILS as for the fair-play review: the boss battle's test trigger.)
-    const admin = !guest && isAdmin(secrets, account);
+    // (Admins, ADMIN_EMAILS as for the fair-play review: the boss battle's test trigger. Not from a device that sees the game as a player;
+    // a seat already taken keeps the way it was taken, so turning that on or off mid-battle changes nothing in it.)
+    const staff = !guest && isAdmin(secrets, account);
+    const seat = seated ? this.record.humans.find((h) => this.record!.accounts?.[h.id] === account!.id) : undefined;
+    const admin = staff && (seat ? !!seat.admin : !seenAsPlayer(request));
     // Chat's sender marks (typed-chat.ts ChatSocket), set here and never from a message: a signed-in account sends (and types once its
     // chat is on). A socket with no `typer` mark sends nothing.
     const typer = isSignedIn(account);
@@ -870,7 +873,7 @@ export class Lobby extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server);
-    this.attach(server, { userId: account?.id, guest, banned, ...(apart ? { apart } : {}), ...(admin ? { admin } : {}), ...(typer ? { typer } : {}), ...(resident ? { resident } : {}) });
+    this.attach(server, { userId: account?.id, guest, banned, ...(apart ? { apart } : {}), ...(admin ? { admin } : {}), ...(staff ? { staff } : {}), ...(typer ? { typer } : {}), ...(resident ? { resident } : {}) });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -885,7 +888,7 @@ export class Lobby extends DurableObject<Env> {
       return;
     }
     if (!atTheDoor(msg)) return;
-    const attached = ws.deserializeAttachment() as { playerId?: string; userId?: string; guest?: boolean; banned?: boolean; apart?: boolean; admin?: boolean; typer?: boolean; resident?: boolean } | null;
+    const attached = ws.deserializeAttachment() as { playerId?: string; userId?: string; guest?: boolean; banned?: boolean; apart?: boolean; admin?: boolean; staff?: boolean; typer?: boolean; resident?: boolean } | null;
     // The residents' switches (PAUSE_RESIDENTS, or RESIDENTS_PLAY "0"; residents.ts): a resident's hello is refused, and any other message of theirs
     // closes their socket (their seat goes to a bot by LEAVING.awayMs, as anyone's who leaves).
     if (attached?.resident && residentsRefused(this.env)) return this.refuseResident(ws, attached.playerId);
@@ -958,7 +961,7 @@ export class Lobby extends DurableObject<Env> {
       // from its session as it's taken (residents.ts): the host rule passes over it while a real person is here, and a lobby of
       // residents alone never asks the engine server (lobby.ts). What they wear is their locker's, never the app's word (`msg.look`, a
       // modified app's, would show everyone an item it doesn't own: audit job D, Dec 6); none read leaves a held seat's look as it was.
-      const result = core.connect(msg.token, joining?.name ?? msg.name, msg.device, practice, joining?.rating ?? null, joining?.look, attached?.userId, typeof msg.lastBoss === "string" ? msg.lastBoss : null, typeof msg.evalBar === "boolean" ? msg.evalBar : null, !!attached?.admin || this.env.MAIA_TEST === "1", { pass: msg.party, seat: msg.seat }, msg.seeded === true, !!attached?.resident, msg.steps === true, msg.firstGames === true);
+      const result = core.connect(msg.token, joining?.name ?? msg.name, msg.device, practice, joining?.rating ?? null, joining?.look, attached?.userId, typeof msg.lastBoss === "string" ? msg.lastBoss : null, typeof msg.evalBar === "boolean" ? msg.evalBar : null, !!attached?.admin || this.env.MAIA_TEST === "1", { pass: msg.party, seat: msg.seat }, msg.seeded === true, !!attached?.resident, msg.steps === true, msg.firstGames === true, !!attached?.staff);
       // A new player took a seat: the one held for their account, else the oldest held for the players on their way. (A party's member
       // had their own.) Their account's hold goes once they're seated anyway (a second tab: reserveSeats held nothing more for it).
       if (result.ok && !core.inCrowdParty(result.playerId)) {

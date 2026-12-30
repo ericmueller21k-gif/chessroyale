@@ -43,7 +43,7 @@ import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, accountOr503
 import { banCheck } from "./fairplay.ts";
 import { BAN_COOKIE, BAN_HEADER, UNMARK, banAnswer, banGate } from "./ban-gate.ts";
 import { caseMailer } from "./fairplay-mail.ts";
-import { handleAdmin, isAdmin, testSwitchesOn, type AdminEnv } from "./admin.ts";
+import { handleAdmin, isAdmin, playsAsAdmin, testSwitchesOn, type AdminEnv } from "./admin.ts";
 import { handleTestAccounts } from "./test-accounts.ts";
 import { handleResidents, residentGate } from "./residents.ts";
 import { residentsHostTick, type ResidentsHostEnv } from "./residents-host.ts";
@@ -756,7 +756,7 @@ async function squadsRoute(request: Request, env: Env, url: URL, waitUntil: Wait
   }
   if (url.pathname === "/api/squads/lobby" && request.method === "POST") {
     const me = await accountOf(request, env, waitUntil).catch(() => null);
-    if (!squadsTestAllowed(env.SQUADS_TEST, isAdmin(env, me))) return json({ message: "Not found" }, 404);
+    if (!squadsTestAllowed(env.SQUADS_TEST, playsAsAdmin(env, me, request))) return json({ message: "Not found" }, 404);
     const opts = testLobbyOptions(url.searchParams, Date.now());
     const code = await openLobbyCode(async (c) => (await env.SQUADS.get(env.SQUADS.idFromName(c)).create(c, opts)) !== false);
     return code ? json({ code }) : json({ message: SERVER_LINES.noLobby }, 500);
@@ -850,7 +850,7 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
       // (The test ladder, an admin's own switch: the server's bot sits down after a short wait, and the game is a test's. test-ladder.ts.
       // Asked before the entrant is read: a former admin's switch is turned off here, its rank back to the start, before it's read.)
       const testing = await testLadderOn(reads, env, me);
-      const { player, rating, rd, games, colors } = await duelEntrant(reads, me, now, isAdmin(env, me));
+      const { player, rating, rd, games, colors } = await duelEntrant(reads, me, now, playsAsAdmin(env, me, request));
       if (testing) {
         // (One game at a time, as the queue's: the account's open game, a test's or a real one, is in the same queue's memory.)
         const mm = await queue(false);
@@ -981,7 +981,7 @@ async function autochessRoute(request: Request, env: Env, url: URL, waitUntil: W
   const mayOpen = async (read?: User | null) => {
     if (AUTOCHESS_PVP.live || env.TEST_SWITCHES === "1") return true;
     const me = read === undefined ? await accountOf(request, env, waitUntil) : read;
-    if (testSwitchesOn(env, me)) return true;
+    if (testSwitchesOn(env, me, request)) return true;
     return !!me && isTester(d1Sql(env.DB!), me.id);
   };
   if (url.pathname === "/api/autochess/open" && request.method === "GET") return json({ open: !!env.AUTOCHESS && !!env.DB && (await mayOpen()) });
@@ -1002,7 +1002,7 @@ async function autochessRoute(request: Request, env: Env, url: URL, waitUntil: W
       const sql = d1Sql(env.DB);
       const reads = readTogether(sql);
       const [look, flag, blocks] = await Promise.all([
-        wornLook(reads, me.id, isAdmin(env, me)).then((l) => l ?? null),
+        wornLook(reads, me.id, playsAsAdmin(env, me, request)).then((l) => l ?? null),
         flagsOf(reads, [me.id]).then((f) => f.get(me.id) ?? null).catch(() => null),
         // (Not caught: a search that can't read its blocks isn't made, so nobody meets someone they blocked.)
         blocksOf(reads, me.id),
@@ -1078,7 +1078,7 @@ function lockedAnswer(leaves: RankedLeaves, mode: LeaveMode): Response {
  */
 async function testSwitches(request: Request, env: Env, waitUntil: WaitUntil): Promise<boolean> {
   if (env.TEST_SWITCHES === "1") return true;
-  return testSwitchesOn(env, await accountOf(request, env, waitUntil).catch(() => null));
+  return testSwitchesOn(env, await accountOf(request, env, waitUntil).catch(() => null), request);
 }
 
 /** ?pool=NAME, a queue of its own: a test switch (else the usual queue). */

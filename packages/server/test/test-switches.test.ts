@@ -18,12 +18,13 @@ const playable = BOSS_ROSTER.find((b) => isPlayable(b))!.id;
 describe("who may use them", () => {
   const env = { ADMIN_EMAILS: "eric@example.com, other@example.com" };
   it("an admin, or anyone where TEST_SWITCHES is exactly 1", () => {
-    expect(testSwitchesOn(env, { email: "Eric@Example.com" })).toBe(true);
-    expect(testSwitchesOn(env, { email: "player@example.com" })).toBe(false);
-    expect(testSwitchesOn(env, { email: null })).toBe(false);
-    expect(testSwitchesOn(env, null)).toBe(false);
-    expect(testSwitchesOn({ ...env, TEST_SWITCHES: "1" }, null)).toBe(true);
-    for (const v of ["0", "", "true", "yes"]) expect(testSwitchesOn({ ...env, TEST_SWITCHES: v }, null)).toBe(false);
+    const plain = new Request("https://hunchess.test/");
+    expect(testSwitchesOn(env, { email: "Eric@Example.com" }, plain)).toBe(true);
+    expect(testSwitchesOn(env, { email: "player@example.com" }, plain)).toBe(false);
+    expect(testSwitchesOn(env, { email: null }, plain)).toBe(false);
+    expect(testSwitchesOn(env, null, plain)).toBe(false);
+    expect(testSwitchesOn({ ...env, TEST_SWITCHES: "1" }, null, plain)).toBe(true);
+    for (const v of ["0", "", "true", "yes"]) expect(testSwitchesOn({ ...env, TEST_SWITCHES: v }, null, plain)).toBe(false);
   });
 });
 

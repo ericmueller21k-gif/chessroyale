@@ -274,7 +274,7 @@ export interface Human {
   evalBar?: boolean;
   /** When they dropped (not connected since). */
   goneAt?: number;
-  /** An admin (ADMIN_EMAILS, as the Durable Object found on connecting): a lobby of admins only meets the Maia boss. */
+  /** Plays as an admin (ADMIN_EMAILS, and not as a player: admin.ts playsAsAdmin, as they took the seat): a lobby of them only meets the Maia boss. */
   admin?: boolean;
   /** Its app plays a boss request's seed (hello's `seeded`): it may check the boss's moves, and have its own compared (BOSS_CHECK). */
   seeded?: true;
@@ -1586,6 +1586,8 @@ export class LobbyCore {
     steps = false,
     // (A new player's first games, hello's `firstGames`: Dec 3, the first-hour review.)
     firstGames = false,
+    // (An admin's account, whether or not they play as a player: staff's names stay theirs.)
+    staff = admin,
   ) {
     // (`activeAt` moves only for someone who gets in, below: a connect that's refused never keeps a lobby nobody starts open. The delta
     // review of #1542, Dec 19: anyone with a party's code could push its closing back.)
@@ -1668,7 +1670,7 @@ export class LobbyCore {
     this.r.activeAt = this.io.now();
     // (A name the filter refuses becomes "Player N", like an empty one: text-filter.ts.)
     // ("HunChess" in a name is staff's only, Nov 27: a non-admin's seat gets "Player N" for it.)
-    const clean = seatName(name, `Player ${this.r.humans.length + 1}`, admin);
+    const clean = seatName(name, `Player ${this.r.humans.length + 1}`, admin || staff);
     const id = `p${++this.r.counter}`;
     const newToken = reseat ? token! : Array.from({ length: 24 }, () => Math.floor(this.rng() * 16).toString(16)).join("");
     this.r.humans.push({

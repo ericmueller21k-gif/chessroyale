@@ -19,7 +19,7 @@ import { LOBBY_CODE, endRankWait, modeLockOf, modeRanksOn, modeRecordOf, modeSea
 import { grantWelcomeCrate } from "./welcome.ts";
 import { BANNED_MESSAGE, anyPooled, banCheck, eligibleForRanked, recordFairPlay, recordJudgeStrikes, type CaseMailer } from "./fairplay.ts";
 import { caseMailer } from "./fairplay-mail.ts";
-import { isAdmin } from "./admin.ts";
+import { isAdmin, seenAsPlayer } from "./admin.ts";
 import { serverJudgeAt } from "./engine.ts";
 import { countCall } from "./ops.ts";
 import { LiveReporter } from "./live.ts";
@@ -61,7 +61,7 @@ interface Attached {
   pooled?: boolean | null;
   /** May use the test controls (an admin, or SQUADS_TEST on). */
   test?: boolean;
-  /** An admin (ADMIN_EMAILS): fair play never records their Squads picks (their Cheat lines never reach the server). */
+  /** Plays as an admin (ADMIN_EMAILS, and not as a player: admin.ts playsAsAdmin): fair play never records their Squads picks (their Cheat lines never reach the server). */
   admin?: boolean;
   /** A resident's (residents.ts): refused while PAUSE_RESIDENTS is on. */
   resident?: boolean;
@@ -88,9 +88,10 @@ export async function badgeOf(env: Pick<Env, "DB">, userId: string | undefined):
 
 /**
  * Who is asking (from the session cookie): their account and its name; refused as a guest where sign-in is set up, or banned; an admin. A
- * 503 to answer instead when the account can't be read.
+ * 503 to answer instead when the account can't be read. `seat`: the seat the account already holds here, which keeps the way it was taken (as an
+ * admin, or as a player: admin.ts playsAsAdmin), whatever the device says now.
  */
-async function whoIsAsking(request: Request, env: Env, waitUntil: (p: Promise<unknown>) => void, seated: (userId: string) => boolean): Promise<Attached | Response> {
+async function whoIsAsking(request: Request, env: Env, waitUntil: (p: Promise<unknown>) => void, seated: (userId: string) => boolean, seat?: (userId: string) => { admin?: true } | undefined): Promise<Attached | Response> {
   const account = await accountOr503(request, env, waitUntil);
   if (account instanceof Response) return account;
   const secrets = await withSecrets(env);
@@ -98,7 +99,8 @@ async function whoIsAsking(request: Request, env: Env, waitUntil: (p: Promise<un
   const check = !guest && !!account && !seated(account.id) && !!env.DB ? await banCheck(d1Sql(env.DB), account, readCookie(request, DEVICE_COOKIE), Date.now()).catch(() => null) : null;
   const banned = !!check?.banned;
   const pooled = account ? (check ? !!check.pooled : null) : false;
-  const admin = !guest && isAdmin(secrets, account);
+  const held = account ? seat?.(account.id) : undefined;
+  const admin = !guest && isAdmin(secrets, account) && (held ? !!held.admin : !seenAsPlayer(request));
   const test = admin || (!guest && env.SQUADS_TEST === "1");
   return {
     userId: account?.id,
@@ -495,8 +497,8 @@ export class SquadsLobby extends DurableObject<Env> {
     if (!this.record || (await this.closeIfDue())) return new Response("No such lobby", { status: 404 });
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
-    const accounts = new Set(Object.values(this.record.accounts));
-    const who = await whoIsAsking(request, this.env, (p) => this.ctx.waitUntil(p), (id) => accounts.has(id));
+    const seats = new Map(this.record.humans.map((h) => [this.record!.accounts[h.id], h]));
+    const who = await whoIsAsking(request, this.env, (p) => this.ctx.waitUntil(p), (id) => seats.has(id), (id) => seats.get(id));
     if (who instanceof Response) return who;
     const badge = who.guest || who.banned ? undefined : await badgeOf(this.env, who.userId).catch(() => undefined);
     this.ctx.acceptWebSocket(server);
