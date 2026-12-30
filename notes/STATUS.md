@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 03:05Z (real clock; the four entries below are stamped too late).** Champion on check: session_01JuCWRrMjaqdKT58vniFM2g (drawings first). **Party lead review: two fixes** on party-tower (no upper limit on the hold; 50 v 50's Leave), with session_01JuCWRs5cFXnn6otrperTNX, delta by session_01JuCWRrLrWSqNZa5hfQba5f. **New etchings list** `notes/etchings-new-list.md` sent to Eric in short; on his yes tell part A (session_01JuCWRu5gXRUCcv2ESVPnhj). My call: Checkmates stays in Silver; a game counts only after 5 moves by each side.
+
 - **Dec 30 ~03:55Z. ERIC (message 179, voice):** 1 v 1 ideas: 1 promotion YES, 2 Always queen NO, 3 red glow YES, 4 looking back YES. Sounds fine except CHECK: a quick double tap like other sites' (three takes coming). NEW: your champion does a short threatening animation when you give check, all champions, off in Focus mode (brief `champion-check.md`, drawings first). **Spotify: he only meant his own offline files; NO public release** (soundtrack helper told; only the page stays).
 
 - **Dec 30 ~03:35Z.** Soundtrack helper session_01JuCWRtX2zoF2MLCEYdvu6E. **Focus mode = PR #1906** (ee65b903f, full run; pictures sent to Eric). **#1904's review: two faults** (bot freeze after a sleep; your clock showing too much after a sleep), back with session_01JuCWRu5CFkUsyQBCbBMy7r, its CI run canceled; delta review by session_01JuCWRs33E1UBAE2gZ1sfc8 next. Bramble's final ride sounds sent to Eric. 1 v 1 feel merges after #1904 and #1906 (its new sounds go into `FOCUS_SOUNDS`).
