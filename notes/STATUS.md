@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 ~03:35Z.** Soundtrack helper session_01JuCWRtX2zoF2MLCEYdvu6E. **Focus mode = PR #1906** (ee65b903f, full run; pictures sent to Eric). **#1904's review: two faults** (bot freeze after a sleep; your clock showing too much after a sleep), back with session_01JuCWRu5CFkUsyQBCbBMy7r, its CI run canceled; delta review by session_01JuCWRs33E1UBAE2gZ1sfc8 next. Bramble's final ride sounds sent to Eric. 1 v 1 feel merges after #1904 and #1906 (its new sounds go into `FOCUS_SOUNDS`).
+
 - **Dec 30 ~03:20Z. ERIC (message 178): the whole soundtrack in one place he can always reach: /soundtrack on the site AND ready for Spotify.** Brief `briefs/soundtrack.md`, branch `claude/soundtrack`. Rights checked song by song before any goes to Spotify. The distributor's sign-up and fee are Eric's. The songs were composed in code by Claude, so a distributor's AI question must be answered yes (told Eric); the Handbook's sounds line is his own choice and stays.
 
 - **Dec 30 ~03:10Z. 1 v 1 feel: four drawings and six sounds SENT to Eric** (`stills/1v1-feel` a4d4d3f6c): 1 promotion column on the pawn's file, 2 "Always queen" switch, 3 red glow on a king in check + sound, 4 looking back at moves mid-game. Built only after his yes, as a second branch; low-time sound A is in until he says otherwise. Items 1 to 9 (premoves, tab title, sounds…) finish without them.
