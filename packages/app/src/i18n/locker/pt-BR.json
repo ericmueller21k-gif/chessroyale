@@ -70,6 +70,8 @@
   "locker.worn": "Em uso",
   "locker.hidden": "Por baixo da sua roupa",
   "locker.pickBoard": "Só você vê seu tabuleiro.",
+  "locker.bothColors": "Ambos",
+  "locker.randomBoard": "Aleatório",
   "locker.cantDelete": "Não deu para excluir.",
   "locker.delete": "Excluir {item}?",
   "locker.deleteMany": "Excluir {item} ×{n}?",

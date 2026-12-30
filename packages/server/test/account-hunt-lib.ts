@@ -326,6 +326,7 @@ export async function accountHunt(
     }],
     [1, (b, a) => post(b, "bug report", "/api/problems", { kind: "bug", note: "stuck", account: a.id })],
     [1, (b) => post(b, "board off", "/api/shop/board-off", {})],
+    [2, (b, a) => post(b, "board place", "/api/shop/board", { place: pick(["w", "b", "both"]), item: pick([null, "random", ...keys(a, "shop:board-").map((k) => `board-${k}`)]) })],
     [1, (b) => post(b, "quest list", "/api/quests/reroll", { quest: "0123456789abcdef01" })],
     [2, (b, a) => ({
       name: "reroll",
@@ -435,7 +436,7 @@ export async function accountHunt(
   const twice = [
     ["two accounts with one email", "SELECT email FROM users WHERE email IS NOT NULL GROUP BY email HAVING COUNT(*) > 1"],
     ["a copy worn that isn't its account's", "SELECT l.item_id FROM equipped_items l WHERE NOT EXISTS (SELECT 1 FROM items i WHERE i.id = l.item_id AND i.user_id = l.user_id)"],
-    ["an item equipped that isn't owned", "SELECT e.item_id FROM equipped e WHERE e.item_id NOT IN (SELECT value FROM json_each(?)) AND NOT EXISTS (SELECT 1 FROM inventory i WHERE i.item_id = e.item_id AND i.user_id = e.user_id)"],
+    ["an item equipped that isn't owned", "SELECT e.item_id FROM equipped e WHERE e.item_id NOT IN (SELECT value FROM json_each(?)) AND NOT (e.slot = 'board' AND e.item_id = 'random') AND NOT (e.slot = 'board_b' AND e.item_id IN ('random', 'none')) AND NOT EXISTS (SELECT 1 FROM inventory i WHERE i.item_id = e.item_id AND i.user_id = e.user_id)"],
     ["friends and blocked at once", "SELECT 1 FROM friends f JOIN blocks b ON b.user_id IN (f.user_id, f.friend_id) AND b.blocked_id IN (f.user_id, f.friend_id)"],
     ["friends one way only", "SELECT 1 FROM friends f WHERE NOT EXISTS (SELECT 1 FROM friends g WHERE g.user_id = f.friend_id AND g.friend_id = f.user_id)"],
   ] as const;

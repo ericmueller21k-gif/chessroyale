@@ -4,7 +4,8 @@
  * colors, its name, a line and one button: its price to buy, "Put on" for one you own, "✓ On" (greyed) for the one on your boards. A rank
  * board you haven't reached is greyed with "Reach <Rank> to buy"; a winter board, until you've beaten Santa, greyed with "Complete the
  * Holiday Dungeon to unlock" (Eric, Dec 19); short of coins, greyed with how many more you need; a guest, greyed with "Make a free account
- * to buy". Your coins at its top right.
+ * to buy". Your coins at its top right. Over the list, the board picker's two places, White's and Black's (components/BoardPlaces.tsx, Dec
+ * 30): Put on puts a board in the place picked, both as the card opens, and "?" (a random one of yours each game) is the list's first row.
  *
  * Buying asks first ("Buy the Walnut board for 150 coins?"), then says it's yours, with Put on (Eric, Dec 12: "what it should look like
  * when you actually purchase"): both over the list, the list's size kept. A tap on a board's colors or name opens its preview over the
@@ -12,8 +13,10 @@
  * loads). The server checks everything again: its price, the rank, the win against Santa, the coins (accounts.ts buyItem).
  */
 import { useEffect, useState } from "preact/hooks";
-import { BOARD_SKINS, boardFrame, boardItemId, canBuyBoard, type BoardSkin } from "@chessroyale/core";
-import { account, beatSantaOf, boardOn, buyBoard, itemPrice, limitedGuest, onAccountChange, peakTierOf, putOnBoard } from "../account.ts";
+import { BOARD_SKINS, boardFrame, boardItemId, canBuyBoard, RANDOM_BOARD, type BoardSkin } from "@chessroyale/core";
+import { account, beatSantaOf, boardsOn, buyBoard, itemPrice, limitedGuest, onAccountChange, peakTierOf, pickBoard } from "../account.ts";
+import { boardPick, onPrefsChange } from "../prefs.ts";
+import { BoardPlaces, RandomBoard, boardName, sidesOf, type Place } from "../components/BoardPlaces.tsx";
 import { useRedrawOn } from "../hooks.ts";
 import { OnTop } from "../back-steps.ts";
 import { Coin } from "../components/Coin.tsx";
@@ -64,9 +67,13 @@ type Preview = typeof import("./BoardPreview.tsx");
 
 export function BoardKeeper({ close }: { close: () => void }) {
   useRedrawOn(onAccountChange);
+  useRedrawOn(onPrefsChange);
+  const [place, setPlace] = useState<Place>("both");
+  const sides = sidesOf(place);
+  const on = boardsOn();
   const shop = account().profile?.shop;
   const coins = shop?.coins ?? 0;
-  const rows = boardRows({ coins, owned: shop?.owned ?? [], worn: boardOn(), peak: peakTierOf(), santa: beatSantaOf(), guest: !account().profile || limitedGuest() });
+  const rows = boardRows({ coins, owned: shop?.owned ?? [], worn: sides.every((s) => on[s] === on[sides[0]!]) ? on[sides[0]!] : null, peak: peakTierOf(), santa: beatSantaOf(), guest: !account().profile || limitedGuest() });
   /** The buy asked about, the one just bought, the board previewed (by its id). */
   const [ask, setAsk] = useState<string | null>(null);
   const [got, setGot] = useState<string | null>(null);
@@ -97,12 +104,12 @@ export function BoardKeeper({ close }: { close: () => void }) {
       setBusy(false);
     }
   };
-  const putOn = async (r: BoardRow) => {
+  const putOn = async (colors: string, item: string) => {
     if (busy) return;
     setBusy(true);
     setMsg("");
     try {
-      await putOnBoard(r.item);
+      await pickBoard(colors, item, sides);
       setGot(null);
     } catch (e) {
       setMsg(e instanceof Error ? e.message : t("town.didntGo"));
@@ -113,7 +120,7 @@ export function BoardKeeper({ close }: { close: () => void }) {
   /** A row's button: its price (to buy, or greyed), Put on, or ✓ On (greyed). */
   const act = (r: BoardRow, wide = false) =>
     r.state === "on" ? (
-      <button type="button" class="bk-act bk-put" disabled={busy} onClick={() => void putOn(r)}>
+      <button type="button" class="bk-act bk-put" disabled={busy} onClick={() => void putOn(r.board.id, r.item)}>
         <Fit k="town.putOn" />
       </button>
     ) : r.state === "worn" ? (
@@ -134,8 +141,26 @@ export function BoardKeeper({ close }: { close: () => void }) {
         <Coin size={18} />
         {coins}
       </p>
+      <BoardPlaces place={place} onPlace={setPlace} />
       <div class="bk-body">
         <ul class="bk-list" aria-label={t("town.boards")}>
+          <li class="bk-row bk-random">
+            <span class="bk-look">
+              <RandomBoard />
+              <span class="bk-text">
+                <strong>{boardName(RANDOM_BOARD)}</strong>
+              </span>
+            </span>
+            {sides.every((s) => boardPick(s) === RANDOM_BOARD) ? (
+              <button type="button" class="bk-act bk-worn" disabled>
+                ✓ <Fit k="town.on" />
+              </button>
+            ) : (
+              <button type="button" class="bk-act bk-put" disabled={busy} onClick={() => void putOn(RANDOM_BOARD, RANDOM_BOARD)}>
+                <Fit k="town.putOn" />
+              </button>
+            )}
+          </li>
           {rows.map((r) => (
             <li key={r.board.id} class={`bk-row bk-${r.state}`} data-board={r.board.id} data-state={r.state}>
               <button type="button" class="bk-look" aria-label={t("town.previewOf", { board: r.board.name })} onClick={() => (setMsg(""), setView(r.board.id))}>
@@ -193,7 +218,7 @@ export function BoardKeeper({ close }: { close: () => void }) {
             <p class="bk-pop-text">{t(bought.board.rank ? "town.isYoursRank" : "town.isYours", { board: bought.board.name })}</p>
             {msg && <p class="bk-msg">{msg}</p>}
             <div class="bk-buttons">
-              <button type="button" class="bk-act bk-yes" disabled={busy || bought.state !== "on"} onClick={() => void putOn(bought)}>
+              <button type="button" class="bk-act bk-yes" disabled={busy || bought.state !== "on"} onClick={() => void putOn(bought.board.id, bought.item)}>
                 <Fit k="town.putOn" />
               </button>
               <button type="button" class="bk-act" disabled={busy} onClick={() => setGot(null)}>

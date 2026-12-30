@@ -1,7 +1,7 @@
 /*
  * The board keeper's list (town/BoardKeeper.tsx; the town shop, Dec 12): his card in the middle of the room, one size from its first paint
  * whatever it shows (the list, a board's preview, the question before a buy, the line after it), sized to stand above a phone's walking
- * keys on the smallest key size (360 x 640): the body's height follows the screen's, between 240 and 440 px.
+ * keys on the smallest key size (360 x 640): the body's height follows the screen's, between 180 and 380 px (the two places over it).
  */
 .town-card:has(.bk) {
   width: 330px;
@@ -13,10 +13,37 @@
   display: none;
 }
 .bk {
-  --bk-h: clamp(240px, calc(100dvh - 360px), 440px);
+  --bk-h: clamp(180px, calc(100dvh - 420px), 380px);
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+/* (The board picker's two places, on the card's dark: the list gives up their height, so the card is as tall as it was.) */
+.bk .bplaces {
+  --fd-panel-2: #2b2d38;
+  --fd-text: #fff;
+  --fd-sub: #c8cad3;
+  --fd-gold: var(--card-gold, #d9bb8c);
+  grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr);
+  gap: 6px;
+  margin: 0;
+}
+.bk .bplace {
+  height: 52px;
+  padding: 4px 6px;
+  gap: 6px;
+  font-size: 13px;
+}
+.bk .bplace .bcol-preview,
+.bk-look > .bcol-preview {
+  width: 40px;
+  height: 40px;
+}
+.bk-look > .bcol-preview {
+  flex: none;
+}
+.bk-random .bk-look {
+  cursor: default;
 }
 .bk-coins {
   position: absolute;

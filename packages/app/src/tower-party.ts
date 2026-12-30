@@ -170,8 +170,9 @@ async function answered(code: string, waitMs: number): Promise<string | null> {
     off = c.subscribe(check);
     timer = setTimeout(() => {
       // (No answer: out again, so the line's Join and the clerk agree.)
-      if (!c.memberId && client === c) leaveTowerParty();
+      // (Answered first: leaving tells `check`, whose words are for one that turned you away.)
       end(t("tower.partyNoReach"));
+      if (!c.memberId && client === c) leaveTowerParty();
     }, waitMs);
     check();
   });

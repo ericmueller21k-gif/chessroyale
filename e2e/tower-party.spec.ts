@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { expect, type Browser, type Page } from "@playwright/test";
 import { BANNED_LINE, GLOBAL_CHAT, pausedLine } from "@chessroyale/core";
 import { test, named, pickMove, submitMove, tapInTown, localSql, asServerAdmin } from "./helpers.ts";
+import { partyPawnsClear } from "./party-pawns.ts";
 import { SILLY, sillyFits } from "./silly-fit.ts";
 import { planWaiting, planWords } from "../packages/app/src/tower-plan.ts";
 import { fill, type Vars } from "../packages/app/src/i18n/index.ts";
@@ -355,10 +356,8 @@ test("an admin and two bots climb floor 1 (Eric, Nov 28: \"can I already queue u
   expect(JSON.parse((await climbs(eric.page, eric.id))[0]!.members!).uids).toEqual([eric.id]);
 });
 
-/** The layout audit's 73 (Dec 23): his pump's taller bar and a board of 536 px left the crowd's list one player of four, and the chat no whole line. */
-test("a party of four on Babur's floor in a computer window under 1100 px: his board the size every other boss's is, the crowd's four and the chat whole in the row under it", async ({ browser }) => {
-  test.skip(test.info().project.name !== "desktop", "a computer window's layout");
-  test.setTimeout(4 * 60_000);
+/** You and three bots on floor 1, `boss` on it, in the battle. */
+async function fourOnFloor(browser: Browser, boss: string): Promise<Page> {
   const eric = await player(browser, "Eric Tower");
   // (The ninja by them, kept on this device: his words are checked at the end.)
   await eric.page.addInitScript(() => localStorage.setItem("hunchess.test.champion", "ninja"));
@@ -366,7 +365,7 @@ test("a party of four on Babur's floor in a computer window under 1100 px: his b
   const { page } = eric;
   // (His floor dealt in the local database: a floor's boss is random.)
   expect(await page.evaluate(() => fetch("/api/tower/run", { method: "POST", body: "{}", headers: { "content-type": "application/json" } }).then((r) => r.ok))).toBe(true);
-  await localSql(page, "UPDATE tower_runs SET met = ? WHERE user_id = ? AND status = 'open'", JSON.stringify({ floors: [["tiger"]], deck: [], decks: 1 }), eric.id);
+  await localSql(page, "UPDATE tower_runs SET met = ? WHERE user_id = ? AND status = 'open'", JSON.stringify({ floors: [[boss]], deck: [], decks: 1 }), eric.id);
   await intoTower(page);
   const clerk = await tapRoom(page, "keeper", "Clerk");
   for (const n of [2, 3, 4]) {
@@ -375,6 +374,14 @@ test("a party of four on Babur's floor in a computer window under 1100 px: his b
   }
   await clerk.getByRole("button", { name: "Start together", exact: true }).click({ timeout: 20_000 });
   await expect.poll(() => phase(page), { timeout: 120_000 }).toBe("play");
+  return page;
+}
+
+/** The layout audit's 73 (Dec 23): his pump's taller bar and a board of 536 px left the crowd's list one player of four, and the chat no whole line. */
+test("a party of four on Babur's floor in a computer window under 1100 px: his board the size every other boss's is, the crowd's four and the chat whole in the row under it", async ({ browser }) => {
+  test.skip(test.info().project.name !== "desktop", "a computer window's layout");
+  test.setTimeout(4 * 60_000);
+  const page = await fourOnFloor(browser, "tiger");
   // (The board's size with any other boss in his place, measured Dec 22 and 23.)
   for (const [width, height, size] of [[900, 700, 400], [1024, 768, 464], [1098, 800, 496]] as const) {
     await page.setViewportSize({ width, height });
@@ -450,6 +457,17 @@ test("a sideways tablet, a party of three: the ninja's longest words over no tea
   });
   await wordsClear(page, "a sideways tablet", 2);
   await still(page, "ninja-words-tablet-across");
+});
+
+/** Dec 30: the marks lay on the hats, your pawn on a teammate, and Kick over the list or a weapon, or under a small phone's screen. */
+test("a party of four's pawns at every key size (Dec 30): each mark and Kick over its pawn's hat, clear of every figure, button and panel, on the screen; your pawn and the God King's words clear of your teammates; your pawn and the boss at their own sizes", async ({ browser }) => {
+  test.skip(test.info().project.name !== "desktop", "one page, put at each key size");
+  test.setTimeout(4 * 60_000);
+  const page = await fourOnFloor(browser, "smudgy");
+  // (The sizes a party of four had before its marks moved: nothing shrinks to make room for them.)
+  const [phone, narrow, wide] = [[68, 99.1], [92, 84], [92, 168]] as const;
+  const sizes = { "small phone": phone, phone, "big phone": phone, tablet: phone, "tablet across": narrow, "small window": narrow, laptop: wide, desktop: wide };
+  await partyPawnsClear(page, 3, { still: (width) => still(page, `party-pawns-${width}`), sizes });
 });
 
 test("friends in your solo climb (Eric, Dec 4): floor 3 with a friend stays solo; at floor 11 the heads-up, until said yes once; the climb then squad; the profile's line", { tag: "@phone-only" }, async ({ browser }) => {
