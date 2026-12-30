@@ -7,16 +7,18 @@
 
 - **The songs:** `packages/app/public/tracks/<id>.mp3` (128 kbps, tagged with title, artist, album, number and cover) and `<id>.jpg`, 71 MB
   in all. `packages/server/src/soundtrack-songs.json` lists them in album order with each one's length, bytes and CRC-32.
-- **Accounts only** (Eric, Dec 14: guests cost the server nothing). A `/tracks/` request with no signed-in session answers 401, the same for
-  every address, before any file is read, and with no session before the database is (`packages/server/src/index.ts`, `hasAccount`). In the
-  app a guest gets the sign-up prompt at home (`App.tsx`, `guestOut`), and Settings' row is greyed.
+- **Accounts only** (Eric, Dec 14: guests cost the server nothing). A song's request goes through the same gates as every other, then needs an
+  account (`packages/server/src/index.ts`, `soundtrackRoute`): without one it's 401, the same for every address, before any file is read. In
+  the app a guest gets the sign-up prompt at home (`App.tsx`, `guestOut`), and Settings' row is greyed.
+- **Rate limits** of its own (`CAPACITY.rateLimits.tracks`, `tracksPerIp`), so listening never uses up what a game's requests need.
 - **Who gets what** (`packages/server/src/soundtrack.ts`): Cloudflare hands every `/tracks/` request to the Worker first (`wrangler.jsonc`,
   `run_worker_first`). A song with `"only": "admins"`, or whose id is in `BOSS_ADMIN_FIRST`, is an admin's alone; `"only": "dungeon"` opens
   with `HOLIDAY_DUNGEON.from`. For anyone else it isn't in `/tracks/list.json` or the zip, and its files answer 404.
   An admin with "See the game as a player" on gets a player's list and zip (`?as=player`).
   Taking a boss out of `BOSS_ADMIN_FIRST` puts its song on everyone's page with no other change.
 - **What that doesn't hide:** the game's own loops stay at `/music/` for anyone who knows a name, and this repo is public.
-- **Seeking:** the Worker reads the Range header itself and answers 206 with that part (an iPhone plays nothing without it).
+- **Seeking:** the Worker reads the Range header itself and answers 206 with that part (an iPhone plays nothing without it). No song is held
+  whole in memory: lengths come from the list, and a file is sent as it's read.
 - **The zip** is built as it's sent, each song stored as it is, from the lengths and CRCs in the list.
 - **Never precached** by the service worker, and never kept by it (`vite.config.ts`, `sw-template.js`).
 - **The page** (`packages/app/src/screens/Soundtrack.tsx`) has one `<audio>`. No music of the game's plays on the front door's pages.

@@ -143,3 +143,22 @@ test("a 1 v 1 found while a song plays stops it; until then the player stays in 
   await expect(a!.locator(".dv-versus .dv-st-them .dv-st-name")).toHaveText("Bo Song", { timeout: 20_000 });
   expect(await songOn(a!)).toBe(false);
 });
+
+test("a song that can't be had says so whole, in every language, on the narrowest phones, and nothing moves", { tag: "@phone-only" }, async ({ page }) => {
+  await page.route("**/tracks/*.mp3", (r) => r.abort());
+  await page.goto("/soundtrack");
+  for (const code of ["en", "es", "pt-BR", "fr", "de", "ru"])
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 740 });
+      await page.evaluate((c) => localStorage.setItem("brc.lang", c), code);
+      await page.reload();
+      const line = page.locator(".st-player strong");
+      await expect(line).toHaveText("Chess Town");
+      const boxes = () => page.evaluate(() => [".st-player", ".st-player input", ".st-player .st-play", ".st-all"].map((s) => { const r = document.querySelector(s)!.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }));
+      const before = await boxes();
+      await page.locator(".st-player .st-play").click();
+      await expect(line).not.toHaveText("Chess Town");
+      expect(await line.evaluate((e) => [e.scrollWidth - e.clientWidth, e.scrollHeight - e.clientHeight].every((over) => over <= 1)), `${code} ${width}`).toBe(true);
+      expect(await boxes(), `${code} ${width}`).toEqual(before);
+    }
+});

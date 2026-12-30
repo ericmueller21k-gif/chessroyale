@@ -113,9 +113,10 @@ function Songs({ songs, zipBytes }: List) {
       <div class="st-player">
         <img src={`/tracks/${song.id}.jpg`} width="64" height="64" alt="" />
         <div>
-          <span class="st-now">
+          {/* (A song that can't be had has no time to show: its line has the whole width, in two rows where it needs them.) */}
+          <span class={`st-now${failed ? " failed" : ""}`}>
             <strong role="status">{failed ? t("common.tryAgain") : song.name}</strong>
-            <span>{`${length(time)} / ${length(song.seconds)}`}</span>
+            {!failed && <span>{`${length(time)} / ${length(song.seconds)}`}</span>}
           </span>
           <input
             type="range"

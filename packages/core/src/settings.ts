@@ -6781,6 +6781,12 @@ export const CAPACITY = {
     trades: { limit: 60, windowMs: 60_000 },
     /** The Holiday Dungeon's saves (POST /api/dungeon/run), per account: an honest run makes about 25, one at each checkpoint. */
     dungeonSaves: { limit: 60, windowMs: 60_000 },
+    /**
+     * The soundtrack's songs, covers, list and zip (/tracks/): budgets of their own, so listening never uses up a game's. One song is a few
+     * requests (a browser asks for it in parts, and again at each seek), the page 28, and every song downloaded one by one 27.
+     */
+    tracks: { limit: 600, windowMs: 60_000 },
+    tracksPerIp: { limit: 5_000, windowMs: 60_000 },
   },
 } as const;
 

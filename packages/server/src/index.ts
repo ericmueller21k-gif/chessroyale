@@ -42,7 +42,7 @@ import { payPointsBackNow } from "./rank-protection.ts";
 import { orElse, overloadAnswer, overloaded, readTogether } from "./reads.ts";
 import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, accountOr503, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
 import { banCheck } from "./fairplay.ts";
-import { BAN_COOKIE, BAN_HEADER, UNMARK, banAnswer, banGate, sessionSignedIn } from "./ban-gate.ts";
+import { BAN_COOKIE, BAN_HEADER, UNMARK, banAnswer, banGate } from "./ban-gate.ts";
 import { caseMailer } from "./fairplay-mail.ts";
 import { handleAdmin, isAdmin, testSwitchesOn, type AdminEnv } from "./admin.ts";
 import { handleTestAccounts } from "./test-accounts.ts";
@@ -310,23 +310,17 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
-/** Whether an admin is asking (their session, whatever its age: nothing here can be changed). No, when the database doesn't answer. */
-async function askedByAdmin(env: Env, request: Request): Promise<boolean> {
-  const token = readCookie(request, SESSION_COOKIE);
-  if (!token || !env.DB) return false;
-  return isAdmin(env, await userFromToken(d1Sql(env.DB), token, Date.now()).catch(() => null));
-}
-
 /**
- * Whether an account is asking (the soundtrack, which is no `/api/*` route, so the guest gate never sees it). No session: no, with nothing
- * read. One: the guest gate's own read, kept. A database that doesn't answer: no, as nothing after this asks again. Where sign-in isn't set
- * up (local, the e2e), a guest's session will do, as everywhere.
+ * The soundtrack (soundtrack.ts), for an account only: guests cost the server nothing (Eric, Dec 14). No session: 401, with nothing read;
+ * a session with no account behind it: the same answer. The account is read once, for both questions: is there one, is it an admin's.
+ * `?as=player`: an admin seeing the game as a player. Where sign-in isn't set up (local, the e2e), a guest's account will do, as everywhere.
  */
-async function hasAccount(env: Env, request: Request): Promise<boolean> {
-  const token = readCookie(request, SESSION_COOKIE);
-  if (!token || !env.DB) return false;
-  if (!signInRequired(await withSecrets(env))) return true;
-  return sessionSignedIn(d1Sql(env.DB), env.DB, request, token, Date.now()).catch(() => false);
+async function soundtrackRoute(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUntil): Promise<Response> {
+  const env = await withSecrets(rawEnv);
+  const who = readCookie(request, SESSION_COOKIE) ? await accountOr503(request, env, waitUntil) : null;
+  if (who instanceof Response) return who;
+  if (!who || (signInRequired(env) && !isSignedIn(who))) return json({ message: GUEST_LINES.account, signUp: true }, 401, { "cache-control": "no-store" });
+  return handleSoundtrack(request, url.pathname, rawEnv.ASSETS, url.searchParams.get("as") !== "player" && isAdmin(env, who), Date.now());
 }
 
 async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Promise<Response> {
@@ -334,12 +328,10 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
   // (The admin pages, fair play's, payments' and ops', are the Worker's own; everything else outside /api is the app. Every /admin/* path
   // reaches the Worker first (wrangler.jsonc's run_worker_first), so this list alone decides: a new admin page goes here.)
   const admin = /^\/admin\/(fairplay|payments|ops|events|testers)(\/|$)/.test(url.pathname);
+  // (The soundtrack's songs: through the same gates as the API's requests, then `soundtrackRoute`.)
+  const tracks = url.pathname.startsWith("/tracks/");
   // (The app's page, handed on under the app's own headers: security-headers.ts `appFile`, never the API's policy, which would blank it.)
-  // The soundtrack's list, songs, covers and zip (soundtrack.ts), for an account only: guests cost the server nothing (Eric, Dec 14).
-  // (`?as=player`: an admin seeing the game as a player.)
-  if (url.pathname.startsWith("/tracks/") && !(await hasAccount(rawEnv, request))) return json({ message: GUEST_LINES.account, signUp: true }, 401, { "cache-control": "no-store" });
-  if (url.pathname.startsWith("/tracks/")) return handleSoundtrack(request, url.pathname, rawEnv.ASSETS, async () => url.searchParams.get("as") !== "player" && askedByAdmin(rawEnv, request), Date.now());
-  if (!url.pathname.startsWith("/api/") && !admin) return appFile(rawEnv.ASSETS, request);
+  if (!url.pathname.startsWith("/api/") && !admin && !tracks) return appFile(rawEnv.ASSETS, request);
   // One Origin check for every request that changes something, the API's and the admin pages' (Dec 3, the accounts audit; it replaces the
   // copies each route had): a browser sends Origin with every request that isn't a GET, so one from another site (or "null") is refused
   // here, before any route runs. A request with no Origin is no browser's (a script: the residents program, the e2e's own requests, a
@@ -363,6 +355,7 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
       search: request.method === "GET" && url.pathname === "/api/friends/search",
       trades: request.method !== "GET" && (url.pathname === "/api/trades" || url.pathname.startsWith("/api/trades/")),
       dungeonSaves: request.method === "POST" && url.pathname === "/api/dungeon/run",
+      tracks,
     },
     t,
     rawEnv.LOAD_TEST === "1",
@@ -389,15 +382,16 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
   // Guests where sign-in is set up (Eric, Dec 14: "I don't want anything wasting our server resources for them"; guest-gate.ts): a request
   // with no signed-in session reaches only the few routes a guest's device needs (core's guestMayCall) and the machines' own; every other
   // route answers the sign-up line, before it runs. Its session's read is the ban gate's, kept. Where sign-in isn't set up, nothing.
+  // (The soundtrack asks for an account itself, below.)
   // (The sign-in secrets from the Secrets Store decide whether sign-in is set up: withSecrets, kept 5 minutes.)
-  const guestRefused = !admin && rawEnv.DB ? await guestGate(d1Sql(rawEnv.DB), await withSecrets(rawEnv), request, url, t) : null;
+  const guestRefused = !admin && !tracks && rawEnv.DB ? await guestGate(d1Sql(rawEnv.DB), await withSecrets(rawEnv), request, url, t) : null;
   if (guestRefused) {
     countRoute("guest", Date.now() - t);
     return guestRefused;
   }
-  const res = await route(request, rawEnv, url, (p) => ctx.waitUntil(p));
+  const res = await (tracks ? soundtrackRoute : route)(request, rawEnv, url, (p) => ctx.waitUntil(p));
   const ms = Date.now() - t;
-  countRoute(routeOf(request.method, url.pathname), ms);
+  countRoute(tracks ? "GET /tracks" : routeOf(request.method, url.pathname), ms);
   // How long the Worker took (the load test reads it; browsers show it in their network panel).
   if (res.status === 101 || res.webSocket) return res;
   const out = new Response(res.body, res);
