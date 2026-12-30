@@ -25,7 +25,7 @@ computer size: closed every way, then left, then back by the top Back, the brows
 **Left as they are:** Back during a crate opening is the Crates tab, not the crate's page. Back from a 1 v 1 queue begun on the site's first
 page leaves the site. The Squads party window has no step (closing it leaves your party), nor do small menus and notices that open by themselves.
 
-**Lane:** targeted (App.tsx, back-steps.ts, front-steps.ts and the windows). It includes #1923's commits, so merge that first.
+**Lane:** targeted (App.tsx, back-steps.ts, front-steps.ts and the windows).
 Decision: `docs/decisions/2026-12-30-back-sweep.md`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
