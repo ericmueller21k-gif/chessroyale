@@ -413,8 +413,7 @@
     min-height: 0;
     height: 40px;
     margin: 0 var(--cf-pill) 0 0;
-    /* (The numbers stand `--edge` over the board: 0.166 em of a line under its letters.) */
-    padding: 0 0 calc(var(--edge) - 0.166em);
+    padding: 0 0 var(--edge);
     border: 0;
     border-radius: 0;
     background: none;
@@ -461,7 +460,9 @@
       min-width: 5.6em;
     }
   }
+  /* (Each line has a few px under its letters: they're lowered to stand `--edge` over the board, their boxes where they were.) */
   .cf-stat > i {
+    translate: 0 2px;
     font: 700 9px/1 Archivo, system-ui, sans-serif;
     font-style: normal;
     letter-spacing: 0.06em;
@@ -470,6 +471,7 @@
     white-space: nowrap;
   }
   .cf-val {
+    translate: 0 2px;
     display: inline-flex;
     align-items: baseline;
     line-height: 1;
@@ -478,7 +480,6 @@
   .cf-val.hud-score {
     font-size: 1.15em;
     line-height: calc(1em / 1.15);
-    translate: 0 -0.03em;
   }
   .cf-val.hud-cut {
     padding: 0;
