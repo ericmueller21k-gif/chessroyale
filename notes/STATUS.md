@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 04:36Z.** **#1915 Boss Battle with two bots** (`claude/party-boss` f183e2b08, targeted but runs everything; conflicts with #1910 in app tower.ts: the second merges main in). **Eric's messages 186 and 187 (~04:21Z):** his Windows folder showed the OLD song set (26 loose files from an earlier zip; Jefferson = Grex) beside the new folder, he'd already uploaded the old ones; sent him the three he lacked as single files (28 Santa, 29 The Holiday Dungeon, 30 Bramble). Lesson: a new download never takes an old one's name.
+
 - **Dec 30 04:30Z.** **admin-as-player** at b25e0706f (all unit tests pass), waits for its review and for #1910 to merge. **For the opening PR (#1846): empty `ANYONES` in `packages/app/src/drawing-switches.ts`** (`?fps`, `?crowd` for everyone until then).
 
 - **Dec 30 04:28Z.** **#1914 soundtrack page** (`claude/soundtrack` e7fb5840b, full-e2e) open; reviewer "Review: the soundtrack page". **Screen fitting** done at 8acf50025 (`claude/fit-screens`, body `notes/pr-body-fit-screens.md`): reviewer session_01JuCWRrT5Jd5Jev352ZwQn9; the author adds one switch that turns it all off; then PR full-e2e; live unless Eric objects to the four pictures. Conflicts with #1909 in account.ts (whoever is second). **Firefox and Safari** helper session_01JuCWRtVzzBx1NmkCsqqPVv, `claude/other-browsers` (brief `notes/briefs/firefox-fixes.md`): Resume and Back after a reload in Firefox. Blacksmith's reviewer: session_01JuCWRw1LdsRJxCQCnVUhNu.
