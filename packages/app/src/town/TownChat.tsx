@@ -45,6 +45,7 @@ import { ChatText } from "../chat-emoji.tsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { VNode } from "preact";
 import { account, onAccountChange } from "../account.ts";
+import { adminTools } from "../admin-tools.ts";
 import { mutes } from "../chat-mod.ts";
 import { openProfile } from "../profile-nav.ts";
 import { useServerStatus } from "../status.ts";
@@ -620,7 +621,7 @@ function LineMenu({ box, log }: { box: { current: HTMLDivElement | null }; log: 
             <Fit k="town.report" />
           </button>
           {noReport && <p class="tc-menu-why">{noReport}</p>}
-          {me?.admin && (
+          {adminTools() && (
             <button type="button" class="town-btn" onClick={() => void act(() => removeTownLine(line.n!))}>
               <Fit k="town.remove" />
             </button>

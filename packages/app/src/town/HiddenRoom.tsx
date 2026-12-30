@@ -4,6 +4,7 @@ import { OnTop } from "../back-steps.ts";
 import { Fit } from "../components/Fit.tsx";
 import { t } from "../i18n/index.ts";
 import { countText, type HiddenRoomClient } from "./hidden-net.ts";
+import { seeingAsPlayer } from "../admin-tools.ts";
 
 /**
  * The Hidden Boss's room challenge on screen (Eric, Nov 12 and 13; hidden-net.ts, server/src/hidden-room.ts): his card's own buttons in
@@ -41,7 +42,7 @@ export function HiddenCard({ client }: { client: HiddenRoomClient }) {
         <Fit k="town.cancel" />
       </button>
       {/* (Eric's test kit, Nov 13: admins only, as the server says, and the server checks again. Greyed once the bots are in.) */}
-      {info?.admin && (
+      {info?.admin && !seeingAsPlayer() && (
         <button type="button" class="town-btn hb-bots" disabled={info.bots || client.busy || info.people + HIDDEN_ROOM.bots > info.max} onClick={client.fill}>
           <Fit k="town.fillBots" vars={{ n: HIDDEN_ROOM.bots }} />
         </button>
