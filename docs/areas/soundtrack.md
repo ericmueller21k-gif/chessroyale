@@ -18,7 +18,9 @@
   Taking a boss out of `BOSS_ADMIN_FIRST` puts its song on everyone's page with no other change.
 - **What that doesn't hide:** the game's own loops stay at `/music/` for anyone who knows a name, and this repo is public.
 - **Seeking:** the Worker reads the Range header itself and answers 206 with that part (an iPhone plays nothing without it). No song is held
-  whole in memory: lengths come from the list, and a file is sent as it's read.
+  whole in memory: lengths come from the list, and a file is sent as it's read (a part of up to 1 MB is gathered first).
+- **"Network connection lost" in the logs** from `/tracks/` is a visitor who left in the middle of the zip (or of a long part), not a fault: Workers
+  logs it for any body our code is still feeding. Whole songs never log it, and seeking rarely does (1 of 20 cuts).
 - **The zip** is built as it's sent, each song stored as it is, from the lengths and CRCs in the list.
 - **Never precached** by the service worker, and never kept by it (`vite.config.ts`, `sw-template.js`).
 - **The page** (`packages/app/src/screens/Soundtrack.tsx`) has one `<audio>`. No music of the game's plays on the front door's pages.

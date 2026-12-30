@@ -155,14 +155,14 @@ export const squadHeadsUp = {
     if (run) saidYes.add(run.id);
     if (never) {
       noticeOn = false;
-      void ask("/api/tower/notice", {});
+      void ask("/api/tower/notice", {}, true);
     }
   },
   /** Its Cancel: only the box is kept (Eric: "Don't show this again" whatever the button). */
   no: (never: boolean) => {
     if (never) {
       noticeOn = false;
-      void ask("/api/tower/notice", {});
+      void ask("/api/tower/notice", {}, true);
     }
   },
 };
@@ -200,12 +200,12 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * One ask; asked once more after a moment when it fails on the way or on the server (a refusal, a 4xx, isn't asked again). A 503 is the
- * tower resting, not asked again either, unless it's a read that busy servers turned away (Dec 21).
+ * tower resting, not asked again either, unless it's a read that busy servers turned away (Dec 21). `keepalive`: it outlives a page that goes.
  */
-async function ask<T>(path: string, body?: object): Promise<Answer<T>> {
+async function ask<T>(path: string, body?: object, keepalive = false): Promise<Answer<T>> {
   // (Your account first: a guest's is made as the app opens, and the tower opened straight from its address asked before it was.)
   await accountReady();
-  const init: RequestInit = body ? { method: "POST", body: JSON.stringify(body), credentials: "same-origin", headers: { "content-type": "application/json" } } : { credentials: "same-origin" };
+  const init: RequestInit = body ? { method: "POST", body: JSON.stringify(body), keepalive, credentials: "same-origin", headers: { "content-type": "application/json" } } : { credentials: "same-origin" };
   for (let tries = 0; ; tries++) {
     let status = 0;
     let read: unknown = null;
@@ -335,6 +335,8 @@ export interface KeptGame {
   moves: MoveRecord[];
   /** The bosses' entrance has played. */
   intro: boolean;
+  /** The game's own id (solo.ts gameId). Unset: kept before Dec 30. */
+  id?: string;
   /**
    * The time you've used on this turn of yours (ms), kept as you go away (the page hidden or closed): a rejoin gives it back as used,
    * and no time passes while you're away (the director's call on audit 2's finding 2). Unset: none used, or not your turn.
@@ -496,7 +498,7 @@ export function readKeptGame(v: unknown): KeptGame | null {
   const m = g.moment;
   const moment = m && typeof m === "object" && typeof m.ms === "number" && Number.isFinite(m.ms) && m.ms >= 0 ? { ms: m.ms, ...(m.mine !== undefined ? { mine: m.mine } : {}) } : null;
   const pending = p && typeof p === "object" && (p.move === null || typeof p.move === "string") && typeof p.thinkMs === "number" && Number.isFinite(p.thinkMs) ? { move: p.move, thinkMs: Math.max(0, p.thinkMs), ...(p.powerUp ? { powerUp: true as const } : {}), ...(p.darkOut ? { darkOut: true as const } : {}), ...(p.king === true && p.move === null ? { king: true as const } : {}), ...planOf(p) } : null;
-  return { snapshot: g.snapshot, moves: g.moves, intro: !!g.intro, ...(typeof g.turnMs === "number" && Number.isFinite(g.turnMs) && g.turnMs > 0 ? { turnMs: g.turnMs } : {}), ...(g.powerUp === true ? { powerUp: true as const } : {}), ...(moment ? { moment } : {}), ...(pending ? { pending } : {}), ...(planned.picks ? { planned: { ...planned, picks: planned.picks } } : {}) };
+  return { snapshot: g.snapshot, moves: g.moves, intro: !!g.intro, ...(typeof g.id === "string" ? { id: g.id } : {}), ...(typeof g.turnMs === "number" && Number.isFinite(g.turnMs) && g.turnMs > 0 ? { turnMs: g.turnMs } : {}), ...(g.powerUp === true ? { powerUp: true as const } : {}), ...(moment ? { moment } : {}), ...(pending ? { pending } : {}), ...(planned.picks ? { planned: { ...planned, picks: planned.picks } } : {}) };
 }
 
 /** A kept floor read back, or null when there's none or it isn't one (another version, a damaged entry). */

@@ -9,6 +9,7 @@ import { COMPUTER_LAYOUT, GAME_MENU, MatchMenu, type MatchExit } from "../compon
 import { useMedia } from "../components/QuickChat.tsx";
 import { twoBoardSizes, type TwoBoardSizes } from "../characters/two-boards-size.ts";
 import { useRedrawOn } from "../hooks.ts";
+import { PlayedIn, playedMatch } from "../board/played.ts";
 import { PaneProvider, type Pane } from "../pane.ts";
 import { play } from "../sound.ts";
 import { theChampion } from "../champion-on.ts";
@@ -194,15 +195,17 @@ function PairResults({ tb, games, onLeave }: { tb: TwoBoardMatch; games: GameVie
   const name = lost ? bossIn(lost, true) : "";
   const line = r.won ? L.resultWon : r.end === "time" ? L.resultTime : r.end === "left" ? L.resultLeft : r.end === "draw" ? L.resultDraw : L.resultLost(name);
   return (
-    <ResultsScreen
-      match={view}
-      placement={1}
-      winner=""
-      pair={{ line, names: games.map((g) => g.boss?.name ?? "") }}
-      onAgain={tb.options.again === false ? undefined : () => tb.again()}
-      onHome={onLeave}
-      homeText={say(tb.options.backText ?? "common.back")}
-    />
+    <PlayedIn value={playedMatch(game)}>
+      <ResultsScreen
+        match={view}
+        placement={1}
+        winner=""
+        pair={{ line, names: games.map((g) => g.boss?.name ?? "") }}
+        onAgain={tb.options.again === false ? undefined : () => tb.again()}
+        onHome={onLeave}
+        homeText={say(tb.options.backText ?? "common.back")}
+      />
+    </PlayedIn>
   );
 }
 

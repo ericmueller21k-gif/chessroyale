@@ -5,6 +5,7 @@ import { restLine } from "./rest-words.ts";
  * with the fields its screen reads (its boss's view from a real match runner with a stand-in engine), and its XP and rank are given up
  * front (xp.ts `sceneGame`), so no screen asks for them. Loaded only when a scene opens (main.tsx).
  */
+import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { useMedia } from "./components/QuickChat.tsx";
 import { t } from "./i18n/index.ts";
@@ -24,6 +25,7 @@ import {
   mulberry32,
   rankView,
   votedControl,
+  isXpNone,
   xpGrant,
   type ItemLook,
   type WornEtching,
@@ -38,6 +40,7 @@ import type { GameView, MoveRecord, Standing } from "./game.ts";
 import { FocusSwitch } from "./components/FocusSwitch.tsx";
 import { DuelFocus } from "./screens/DuelFocus.tsx";
 import { DuelFront, DuelWatch, searchStage } from "./screens/Duel.tsx";
+import { CrowdCut } from "./screens/Crowd.tsx";
 import { ResultsScreen } from "./screens/Results.tsx";
 import { SquadsScreen } from "./screens/Squads.tsx";
 import { QueueScreen, type QueueView } from "./screens/Queue.tsx";
@@ -609,7 +612,9 @@ function CrowdScene({ ranked, unscored, left }: { ranked: boolean; unscored?: bo
         totalPlayers: total,
         placement: 7,
         serverPaced: left !== "out",
-        ranked,
+        // (`ranked`: the older rating's flag, left off: a 50 v 50's page goes by the rank's own rule. Dec 30.)
+        ranked: false,
+        modeRanked: ranked,
         ...(unscored ? { unvouched: true, unscored: true } : {}),
         moves: sampleMoves(),
         slots: () => [{ fen: fenAfter(UCI) } as never],
@@ -622,21 +627,40 @@ function CrowdScene({ ranked, unscored, left }: { ranked: boolean; unscored?: bo
       standings,
     );
     const rank: ShownModeRank | null = ranked ? { mode: "50v50" as ShownModeRank["mode"], counted: true, rp: 18, rank: goldRank(18) } : null;
-    sceneGame(m, sampleXp(true), rank);
+    // (`&none=few`, a reason with no XP: its line in the box, for the sheets.)
+    const none = new URLSearchParams(location.search).get("none");
+    sceneGame(m, isXpNone(none) ? { ...xpGrant(1240, [], none), coins: { play: 0, bonus: 0, parts: [], step: null, today: { play: 96, bonus: 30 }, none } } : sampleXp(true), rank);
     return m;
   });
   return <ResultsScreen match={match} placement={left === "out" ? 23 : left ? 100 : 7} winner="Knightowl" onAgain={noop} onHome={noop} />;
 }
 
-/** The queue: 37 people and you in, bots in 40 seconds. */
+/** The queue's place in home (Home.tsx, `queueing`): a phone's is the whole screen; a computer's has your card's column beside it. */
+function QueueFrame({ children }: { children: ComponentChildren }) {
+  const computer = useMedia("(min-width: 1024px)");
+  return (
+    <FrontFrame page="queue" nav={computer ? NO_NAV : undefined}>
+      <div class="fd-home queueing">
+        <div class="fd-home-main">
+          {computer && <div class="fd-wait-side" />}
+          {children}
+        </div>
+      </div>
+    </FrontFrame>
+  );
+}
+
+/** The queue: 37 people and you in, bots in 40 seconds. `&filled`: bots in the empty seats, a match that isn't ranked (`&filled=ranked`: one that is). */
 function QueueScene() {
+  const filled = new URLSearchParams(location.search).get("filled");
   const [q] = useState((): QueueView => ({
     settings: { ...DEFAULT_SETTINGS, ...CROWD_SETTINGS } as Settings,
     myId: "you",
-    players: Array.from({ length: 38 }, (_, i) => ({ id: i ? `p${i}` : "you", name: i ? `${CROWD_NAMES[i % CROWD_NAMES.length]}${i}` : youName(), isBot: false, connected: true })),
+    players: Array.from({ length: filled === null ? 38 : 100 }, (_, i) => ({ id: i ? `p${i}` : "you", name: i ? `${CROWD_NAMES[i % CROWD_NAMES.length]}${i}` : youName(), isBot: i >= 38, connected: true })),
     looks: new Map(),
     fillAt: Date.now() + 40_000,
-    filledAt: null,
+    filledAt: filled === null ? null : Date.now(),
+    modeRanked: filled === "ranked",
     queueType: "default",
   }));
   return <QueueScreen match={q} onCancel={noop} onAway={noop} chat={false} />;
@@ -647,6 +671,7 @@ function CrowdPartyScene() {
   const [client] = useState(() => {
     const c = new PartyClient("SCENE", noop, "crowd");
     c.memberId = "you";
+    c.live = true;
     c.party = {
       code: "SCENE",
       kind: "crowd",
@@ -670,6 +695,25 @@ function CrowdVoteScene() {
     return { match: sceneMatch({ settings: { ...DEFAULT_SETTINGS, ...CROWD_SETTINGS } as Settings, totalPlayers: 100, phase: { kind: "vote", vote } as GameView["phase"] }, standings), vote };
   });
   return <VoteScreen match={match} vote={vote} frame={match} chime={false} firstHint={false} />;
+}
+
+/** Four friends' looks: a tall hat, a wide weapon, an outfit and a ride. */
+const FRIEND_LOOKS: ItemLook[] = [["head:rabbit-top-hat", "weapon:gift-tube"], ["head:antlers", "weapon:tommy-gun"], ["outfit:banana-suit", "weapon:carrot-sword"], ["head:wizard-hat", "ride:rocket"]].map(
+  (worn) => Object.fromEntries(worn.map((w) => w.split(":")).map(([slot, def]) => [slot, { def, color: "red", blemish: 0, seed: 1 }])) as ItemLook,
+);
+
+/** The first cut, 32 out: you came with a party of five, and one of your friends is among them. */
+function CrowdCutScene() {
+  const [{ match, standings }] = useState(() => {
+    // (Seats go by id: you and your friends side by side, as a party's are.)
+    const friend = (i: number) => i >= 2 && i <= 8 && i % 2 === 0;
+    const standings = Array.from({ length: 100 }, (_, i) =>
+      standing({ id: `p${String(i).padStart(2, "0")}`, name: i ? `${CROWD_NAMES[i % CROWD_NAMES.length]}${i}` : youName(), placement: i + 1, points: -i / 10, isYou: i === 0, isBot: i > 60, team: i % 2 ? "b" : "w", ...(friend(i) ? { uid: `f${i}`, look: FRIEND_LOOKS[i / 2 - 1] } : {}), ...(i === 0 && youLook() ? { look: youLook()! } : {}) }),
+    );
+    const match = sceneMatch({ settings: { ...DEFAULT_SETTINGS, ...CROWD_SETTINGS } as Settings, totalPlayers: 100, serverPaced: true, phase: { kind: "stageBreak" } as GameView["phase"] }, standings);
+    return { match, standings };
+  });
+  return <CrowdCut match={match} stage={0} standings={standings} knockedOut={standings.filter((_, i) => i === 6 || i >= 69)} youOut={false} nextBoards={[]} mates={new Set(["f2", "f4", "f6", "f8"])} />;
 }
 
 // ---------------- Squads ----------------
@@ -824,6 +868,11 @@ export const VIEWS: Record<string, () => VNode> = {
       <CrowdScene ranked={false} left="out" />
     </GameFrame>
   ),
+  crowdCut: () => (
+    <GameFrame nav={NO_NAV}>
+      <CrowdCutScene />
+    </GameFrame>
+  ),
   crowdAway: () => (
     <GameFrame nav={NO_NAV}>
       <CrowdScene ranked left="afk" />
@@ -838,14 +887,14 @@ export const VIEWS: Record<string, () => VNode> = {
     </FrontFrame>
   ),
   queue: () => (
-    <FrontFrame page="queue" nav={NO_NAV}>
+    <QueueFrame>
       <QueueScene />
-    </FrontFrame>
+    </QueueFrame>
   ),
   crowdParty: () => (
-    <FrontFrame page="queue" nav={NO_NAV}>
+    <QueueFrame>
       <CrowdPartyScene />
-    </FrontFrame>
+    </QueueFrame>
   ),
   crowdVote: () => <CrowdVoteScene />,
   claw: () => <ClawMachine onClose={noop} />,

@@ -1,6 +1,7 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { SOLO_PARTY, botSkillForRating } from "@chessroyale/core";
 import { BOARD_SEL, asAdmin, named, openSoloBoss, test } from "./helpers.ts";
+import { partyPawnsClear } from "./party-pawns.ts";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 
 /**
@@ -190,6 +191,15 @@ test("on a computer the party's pawns and the God King are whole, clear of the m
       expect(x.left >= 0 && x.top >= 0 && x.right <= r.w && x.bottom <= r.h, `${size.width}: ${name} inside the window`).toBe(true);
     }
   }
+});
+
+/** Dec 30: the marks lay on the teammates' hats, and a small phone's two Kicks on each other and the list. */
+test("a Boss Battle party's marks and Kicks at every key size (Dec 30): over the hats, clear of each other and the list, on the screen", async ({ page }, info) => {
+  test.setTimeout(3 * 60_000);
+  test.skip(info.project.name === "phone", "one page, put at each key size");
+  await withBots(page, 2);
+  await intoBattle(page);
+  await partyPawnsClear(page, 2);
 });
 
 /** The figures' and the board's drawn sizes (px, to the half): the boss, your pawn, the God King, the board; and the teammates shown. */

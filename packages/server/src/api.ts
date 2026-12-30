@@ -65,6 +65,7 @@ import {
   endSession,
   ensureSchema,
   equipItem,
+  setBoard,
   takeOffBoard,
   getUser,
   googleLink,
@@ -1352,7 +1353,15 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const r = await equipItem(sql, current.id, b?.item, admin);
     return r.ok ? json(r.shop) : json({ message: r.message }, 400);
   }
-  // POST /api/shop/board-off: the board keeper's board off your boards (Dec 12), back to your device's free colors; you keep it.
+  // POST /api/shop/board {place: "w" | "b" | "both", item}: the board you play on as White, as Black, or both (Dec 30): a board keeper's
+  // item, a crate board's copy, "random" ("?") or null (your device's free colors). Answers your shop.
+  if (path === "/api/shop/board" && request.method === "POST") {
+    const b = (await jsonBody(request)) as { place?: unknown; item?: unknown };
+    const r = await setBoard(sql, current.id, b?.place, b?.item, admin);
+    return r.ok ? json(r.shop) : json({ message: r.message }, 400);
+  }
+  // POST /api/shop/board-off: both places back to your device's free colors, you keep the board: an app from before Dec 30 (and its boards'
+  // /api/shop/equip, which puts one in both).
   if (path === "/api/shop/board-off" && request.method === "POST") return json(await takeOffBoard(sql, current.id, admin));
   // ---- Who may buy coins (Nov 26, payments PR 6; purchases.ts; docs/areas/payments.md). Nothing is sold yet: PR 7's coin screen renders
   // these, PR 8's checkout refuses by the same rule (recordCheckout). The request's country is Cloudflare's (`request.cf.country`), and

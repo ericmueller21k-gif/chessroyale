@@ -29,7 +29,8 @@ and the tables keep `scoresheets` and `forge` (a forge: an etching bought or won
     `planForge`), his hammering (`walrus.ts` `etch`: three strikes on your item, `ETCH_ITEM` its place, a line of his), and at the last
     strike the reveal: the tier big, the etching's row and what it counts, the item, Wear it and Done. A just-bought one's tier isn't said
     before that, but on the replace step. Later, Escape or the back gesture before the hammering keeps it in his window; while an etch is
-    under way nothing closes it or changes the item, and what shows and is worn is always the item the server answers (a lost answer's too).
+    under way nothing closes it or changes the item, and what shows and is worn is always the item the server answers (a lost answer's too). Back closes his window too, after the
+    flow over it (`OnTop`); the end page's window, the 1 v 1's card and the Forge Crate's opening have a `BackStep`.
   - **His sounds** (`characters/walrus-sounds.ts`): each quieter than a piece's move; at his forge his idle taps fade with your distance.
   - **The item card's plate** (`scoresheets/etchings.tsx` `EtchPlate`: "ETCHINGS 3/3", the crate's one "In game"): the Locker's preview,
     each worn row on a profile (`PublicProfile.etchings`, by slot), and Check your trade (`oneTrade`'s `etchings`). An etching's name is

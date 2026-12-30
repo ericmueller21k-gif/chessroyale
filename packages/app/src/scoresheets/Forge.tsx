@@ -16,6 +16,7 @@
  */
 import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { OnTop } from "../back-steps.ts";
 import {
   ETCH_TIERS,
   PAYMENTS,
@@ -135,7 +136,7 @@ const SAMPLE = { etching: "by-knight", tier: "gold", slot: 1, count: 128, moves:
  * The walrus's window (his card in the room; its head, "Blacksmith", is the room's): what he does, the terms, your unused etchings, the
  * odds, and the button at the very bottom with the line under it (your coins, why it's greyed, or the server's refusal).
  */
-export function ForgeWindow({ scene }: { /** A scene's made-up window (scenes.ts `forge-window*`): its coins, items to etch, forges and greyed reason. */ scene?: { coins: number; items: number; forges: ForgeView[]; why: string | null } }) {
+export function ForgeWindow({ scene, onClose }: { /** Closes his card (the shop room's): the back gesture does, as it closes the flow over it first. */ onClose?: () => void; /** A scene's made-up window (scenes.ts `forge-window*`): its coins, items to etch, forges and greyed reason. */ scene?: { coins: number; items: number; forges: ForgeView[]; why: string | null } }) {
   useRedrawOn(onAccountChange);
   const [flow, setFlow] = useState<{ forge: ForgeView; fresh: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -158,6 +159,7 @@ export function ForgeWindow({ scene }: { /** A scene's made-up window (scenes.ts
   };
   return (
     <div class="fg-card" data-testid="forge-card">
+      {onClose && <OnTop close={() => !busy && onClose()} />}
       <div class="fg-card-top">
         <SpriteAnim ch={SIDEKICK_WALRUS} anim="idle" since={0} class="fg-card-walrus" still={reduced()} />
         <p class="fg-card-say">{t("scoresheets.what")}</p>

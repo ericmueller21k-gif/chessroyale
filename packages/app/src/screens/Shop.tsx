@@ -21,6 +21,7 @@ import { coinSalesAsked } from "../test-switches.ts";
 import { useAccount } from "./Profile.tsx";
 import { ChampionsLoading, CratesPanel, KingEffectPreview, LockerPanel, type LockerDemo } from "./Crates.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
+import { BackStep } from "../back-steps.ts";
 import { Coin } from "../components/Coin.tsx";
 import { GamblingWarning } from "../components/GamblingWarning.tsx";
 import { CoinsPopup } from "./Coins.tsx";
@@ -39,7 +40,7 @@ type Area = (typeof AREAS)[number][0];
  * with your crate items (one place to wear things, Eric, Oct 8, 2026). Chat packs are yours to use once you have
  * them. Your choices are saved to your account.
  */
-function ShopTabs({ onBack, initial, crate, toSmith, onHandbook, demo }: { onBack: () => void; /** To the blacksmith with the Forge Crate's item (the shop page's; none over a game or the town). */ toSmith?: () => void; initial?: Area | "chat"; /** The Crates tab opened at this crate's page. */ crate?: string; onHandbook?: (section: string) => void; /** The locker walk's (tutorial/chest). */ demo?: LockerDemo }) {
+function ShopTabs({ onBack, initial, onTab, crate, toSmith, onHandbook, demo }: { onBack: () => void; /** To the blacksmith with the Forge Crate's item (the shop page's; none over a game or the town). */ toSmith?: () => void; initial?: Area | "chat"; /** The tab on screen: kept in the page's step, so coming back or a reload shows it (front-steps.ts). */ onTab?: (tab: Area) => void; /** The Crates tab opened at this crate's page. */ crate?: string; onHandbook?: (section: string) => void; /** The locker walk's (tutorial/chest). */ demo?: LockerDemo }) {
   const { profile, config, failed } = useAccount();
   // (Your account still on its way: the locker opens at once all the same, its free boards ready, LockerPanel `loading`.)
   const loadingAccount = !profile && !failed && (!config || config.accounts);
@@ -52,6 +53,10 @@ function ShopTabs({ onBack, initial, crate, toSmith, onHandbook, demo }: { onBac
   const [area, setArea] = useState<Area>(() =>
     initial && initial !== "chat" ? initial : new URLSearchParams(location.search).has("crates") ? "crates" : "shop",
   );
+  const opened = !initial || initial === "chat" ? "shop" : initial;
+  useEffect(() => {
+    if (area !== opened) onTab?.(area);
+  }, [area, opened]);
   /** After getting a chat pack: which of its lines went into your quick chat's empty slots, and which didn't fit. */
   const [gotPack, setGotPack] = useState<{ pack: string; added: string[]; left: number } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -363,7 +368,7 @@ function Price({ id, onTap }: { id: Offer; onTap: () => void }) {
 /**
  * The shop's pop-up (the limited clock's words, "This crate isn't out yet.", every buy): the crate screens' blue window (`ff-window`, the
  * locker's dialog over its dimmed back, as the reward card and the token box; Eric, Dec 13: "same kind of blue visual style"). Its words
- * and ▶ OK, or `children` (a buy's own contents). Escape or a tap outside closes it.
+ * and ▶ OK, or `children` (a buy's own contents). Escape, a tap outside or the back gesture closes it.
  */
 export function ShopPop({ text, label = t("shop.tabShop"), onClose, children, class: cls }: { text?: string; label?: string; onClose: () => void; children?: ComponentChildren; class?: string }) {
   // (The latest onClose, so the listener below stays the one added as it opened.)
@@ -381,6 +386,7 @@ export function ShopPop({ text, label = t("shop.tabShop"), onClose, children, cl
   }, []);
   return (
     <div class="locker-dialog-back" ref={back} onClick={() => close.current()}>
+      <BackStep onClose={() => close.current()} />
       <div class={`ff-window locker-dialog shop-pop${cls ? ` ${cls}` : ""}`} role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
         {children ?? (
           <>

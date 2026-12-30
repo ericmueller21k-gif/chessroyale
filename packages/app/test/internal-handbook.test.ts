@@ -493,6 +493,8 @@ describe("the FAQ's numbers come from the settings", () => {
     expect(t).toContain("Every turn you take is one of your moves, a turn you call the God King to play included; a turn you let run out isn't.");
     expect(t).toContain('"No XP: the game ended before move 10."');
     expect(t).toContain('"No XP: you resigned before move 10."');
+    // (Dec 30: cut from a 50 v 50 counts as finishing it, from half of your turns.)
+    expect(t).toContain("it counts as finishing if you moved on at least half of the turns you had until the cut");
     expect(t).toContain("if you left the match");
     expect(t).toContain("sign in to earn XP");
     expect(t).toContain("5 wins a day");

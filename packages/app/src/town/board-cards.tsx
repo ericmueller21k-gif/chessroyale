@@ -10,10 +10,10 @@ import { ForgeWindow } from "../scoresheets/Forge.tsx";
 export const BOARD_SHOP_CARDS: RoomCards = {
   talk: (_h, close) => <BoardKeeper close={close} />,
   // (Dec 17: the blacksmith walrus's card, the Forge's window: scoresheets/Forge.tsx.)
-  aside: () => (
+  aside: (_h, _room, close) => (
     <>
       <h2>{t("town.forge")}</h2>
-      <ForgeWindow />
+      <ForgeWindow onClose={close} />
     </>
   ),
 };

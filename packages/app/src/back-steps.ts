@@ -60,6 +60,7 @@ export function useBackStep(onClose: () => void, isInner = false) {
   useLayoutEffect(() => {
     history.pushState({ ...((history.state as object | null) ?? {}), [STEP]: true }, "", location.href);
     const mine = { close: () => closeRef.current(), inner: isInner };
+    const steps = history.length;
     open.push(mine);
     return () => {
       // (Closed by the back gesture: that took it off the list, and its step, already.)
@@ -71,7 +72,15 @@ export function useBackStep(onClose: () => void, isInner = false) {
       if (ours()) {
         skip++;
         history.back();
+        return;
       }
+      // (A game started from it, and wrote its own address over our step: the game moves to the step under it, or one Back would do
+      // nothing later. A page that took the step, front-steps.ts `syncStep`, keeps it.)
+      const [state, url] = [history.state as { front?: unknown } | null, location.href];
+      if (state?.front || history.length !== steps) return;
+      carried = () => history.replaceState(state, "", url);
+      skip++;
+      history.back();
     };
   }, []);
 }
@@ -86,7 +95,7 @@ export function useInnerStep(onClose: () => void) {
   useBackStep(onClose, true);
 }
 
-/** What the step just gone back to takes over from the one above it (`BackHeld`). */
+/** What the step just gone back to takes over from the one above it (`useBackStep`). */
 let carried: (() => void) | null = null;
 
 /** A tutorial's: while one is open every back gesture is its own, whatever is open over it (a pop-up its script opened stays). */
@@ -97,16 +106,7 @@ export function BackHeld({ onBack }: { onBack: () => void }) {
   useBackStep(() => ref.current());
   useLayoutEffect(() => {
     held = () => ref.current();
-    const steps = history.length;
-    return () => {
-      held = null;
-      // (A match closed it, and wrote its own address over our step: the match moves to the step under it, or one Back would do nothing.)
-      if (ours() || history.length !== steps) return;
-      const [state, url] = [history.state as unknown, location.href];
-      carried = () => history.replaceState(state, "", url);
-      skip++;
-      history.back();
-    };
+    return () => void (held = null);
   }, []);
   return null;
 }

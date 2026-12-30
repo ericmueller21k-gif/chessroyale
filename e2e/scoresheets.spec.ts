@@ -318,6 +318,12 @@ test("the picker (Dec 30): an etch under way keeps its item and its reveal; many
   await page.goBack();
   await expect(layer).toHaveCount(0);
   await expect(page.getByRole("alertdialog", { name: "Leave Chess Town?" })).toHaveCount(0);
+  // Then his window, as every window (Dec 30); with nothing open, Back asks to leave the town.
+  await page.goBack();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole("alertdialog", { name: "Leave Chess Town?" })).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByRole("alertdialog", { name: "Leave Chess Town?" })).toBeVisible();
 });
 
 test("the first etching (Dec 30): \"Quest complete!\" opens the crate on home, its card leads on to the blacksmith with his window open; and with the crate still shut, his empty picker says why and opens it there", { tag: "@phone-only" }, async ({ browser, page }) => {
@@ -331,10 +337,24 @@ test("the first etching (Dec 30): \"Quest complete!\" opens the crate on home, i
   // (The answer lost: OK brings "Quest complete!" back, and Try again shows the one item the crate gave.)
   const me = await pageAccountId(page);
   const seen = () => localSql<{ seen: number; items: number }>(page, `SELECT seen_at IS NOT NULL AS seen, (SELECT COUNT(*) FROM items WHERE user_id = '${me}') AS items FROM forge_crates WHERE user_id = '${me}'`);
-  await page.route("**/api/locker/open", async (r) => (await r.fetch(), await r.abort()), { times: 2 });
+  let answer = () => {};
+  const held = new Promise<void>((r) => (answer = r));
+  let asked = 0;
+  await page.route("**/api/locker/open", async (r) => (await r.fetch(), ++asked === 2 && (await held), await r.abort()), { times: 3 });
   const open = page.getByTestId("forge-crate-open");
   await done.getByRole("button", { name: "▶ Open the crate" }).click();
   await open.getByRole("button", { name: "▶ OK" }).click({ timeout: 20_000 });
+  await expect(done).toBeVisible();
+  // (Back: nothing while its item is on the way, then what OK does, never the page before home.)
+  await done.getByRole("button", { name: "▶ Open the crate" }).click();
+  await expect.poll(() => asked).toBe(2);
+  await page.goBack();
+  await page.waitForTimeout(300);
+  await expect(open).toBeVisible();
+  answer();
+  await expect(open.getByRole("button", { name: "▶ OK" })).toBeVisible({ timeout: 20_000 });
+  await page.goBack();
+  await expect(open).toHaveCount(0);
   await expect(done).toBeVisible();
   await done.getByRole("button", { name: "▶ Open the crate" }).click();
   const again = open.getByRole("button", { name: "▶ Try again" });
@@ -487,8 +507,39 @@ test("a 1 v 1 (part 3, Dec 17): a capture pops by the player's clock for both pl
   await bo.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(card).toHaveCount(0);
   expect(await bo.evaluate(() => (window as unknown as { duel?: { snapshot(): { fen: string } } }).duel?.snapshot().fen)).toBe(fen);
+  // Back closes it too, and the game stays (Dec 30).
+  await annStrip(bo).getByTestId("etch-pawn").click();
+  await expect(card).toBeVisible();
+  await bo.goBack();
+  await expect(card).toHaveCount(0);
+  expect(await bo.evaluate(() => (window as unknown as { duel?: { snapshot(): { fen: string } } }).duel?.snapshot().fen)).toBe(fen);
   // (Bo wears none: his pawn is a picture, as before.)
   await expect(bo.locator(".dv-strip.dv-you").getByTestId("etch-pawn")).toHaveCount(0);
+
+  // Ann's own end page: Back closes its "Item etchings" window, and the page stays (Dec 30). (Quiet pawn moves first: a game that ends before
+  // move XP.minMoves pays none, and has no etchings line.)
+  const [w, b] = annWhite
+    ? [["a2a3", "h2h3", "g2g3", "f2f3", "b2b3", "h3h4", "a3a4", "d2d3"], ["h7h6", "a6a5", "g7g6", "f7f6", "h6h5", "b7b6", "e7e6", "g6g5"]]
+    : [["h2h3", "g2g3", "f2f3", "b2b3", "h3h4", "a3a4", "c2c3", "g3g4"], ["h7h6", "g7g6", "f7f6", "e7e6", "b7b6", "a7a6", "c7c6", "h6h5"]];
+  let n = annWhite ? 7 : 6;
+  for (let i = 0; i < 8; i++)
+    for (const [p, uci] of annWhite ? ([[black, b[i]!], [white, w[i]!]] as const) : ([[white, w[i]!], [black, b[i]!]] as const)) await play(p, uci, ++n);
+  // (The counts it asks for come one higher: the profile read at a 1 v 1's end already has this game's, so the line wouldn't show.)
+  await ann.route("**/api/scoresheets", async (r) => {
+    const res = await r.fetch();
+    const all = (await res.json()) as { etchings: Record<string, { count: number }[]> };
+    for (const e of Object.values(all.etchings).flat()) e.count++;
+    await r.fulfill({ response: res, json: all });
+  });
+  await ann.getByRole("button", { name: "Match options" }).click();
+  await ann.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /Resign/ }).click();
+  await ann.getByRole("alertdialog").getByRole("button", { name: "Resign" }).click();
+  const etched = ann.getByTestId("scoresheets-line");
+  await etched.click({ timeout: 30_000 });
+  await expect(ann.getByTestId("scoresheets-popup")).toBeVisible();
+  await ann.goBack();
+  await expect(ann.getByTestId("scoresheets-popup")).toHaveCount(0);
+  await expect(etched).toBeVisible();
 
   // The end page's "Item etchings ›" (Dec 23): readable on the quest box's cream, in light and in dark (almost white on it before).
   for (const theme of ["light", "dark"]) {

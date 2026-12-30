@@ -158,6 +158,29 @@ describe("whether it's recorded: the setting, test servers and the kill switch",
   });
 });
 
+describe("while the lobby fills (Dec 30: the queue's word)", () => {
+  it("it says it will count once someone outside your party has a record, tells everyone then, and takes it back when they leave", () => {
+    const seat = { rating: 1600, rd: 80, lastAt: null };
+    const inbox = new Map<string, { t: string; ranked?: true }[]>();
+    const core = new LobbyCore(newLobbyRecord("ABCDE", T0, { mode: "crowd" } as LobbyRecord["overrides"]), { now: () => T0, send: (id, m) => inbox.set(id, [...(inbox.get(id) ?? []), m as { t: string }]) }, library, mulberry32(7), { ...DEFAULT_SETTINGS, ...modeSettings("crowd", { augments: false }) });
+    core.setAuto(T0 + 60_000);
+    const told = (id: string) => inbox.get(id)!.filter((m) => m.t === "lobby").at(-1)!.ranked;
+    core.reserveParty(2, "PASS", 50_000);
+    const join = (i: number, pass?: string) => {
+      core.connect(undefined, `P${i}`, "phone", false, 1500, undefined, `u${i}`, null, null, false, pass ? { pass } : {});
+      core.keepModeSeat(`p${i}`, seat);
+    };
+    join(1, "PASS");
+    join(2, "PASS");
+    expect([told("p1"), told("p2")]).toEqual([undefined, undefined]);
+    join(3);
+    expect(core.record.phase).toBe("lobby");
+    expect([told("p1"), told("p2"), told("p3")]).toEqual([true, true, true]);
+    core.leave("p3");
+    expect([told("p1"), told("p2")]).toEqual([undefined, undefined]);
+  });
+});
+
 describe("the join's read (the snapshot)", () => {
   it("a stored row as it is; none: seeded from the 1 v 1 rating, else the start, never the account's Rating; no account: null", async () => {
     const { sql, user } = await setup();
@@ -468,6 +491,23 @@ describe("the ladder, the profile and the results screen", () => {
     // Banned: none, as 1 v 1's.
     await setCase(sql, ids[2]!, "banned", "admin:test", "a test", T0);
     expect((await publicProfile(sql, ids[2]!, T0, undefined, { modeRanks: true }))!.crowdRank).toBeNull();
+  });
+
+  it("a recent row reads ranked when the match moved your 50 v 50 rank, though the older rating's flag says no (under 30 people; Dec 30), a placement match too", async () => {
+    const { sql, user } = await setup();
+    const ann = await user("Ann");
+    const few = (lobby: string) => ({ ...result(lobby), ranked: false });
+    const play = (lobby: string, at: number, entrants: CrowdEntrant[]) => recordCrowdResult(sql, ann, few(lobby), at, at - 1, work(entrants));
+    await play("AAAAA", T0, field(1, 1));
+    await play("BBBBB", T0 + MIN, [field(1)[0]!]);
+    await sql.run("UPDATE ranked_modes SET games = 20, ladder = 900 WHERE user_id = ?", ann);
+    await play("CCCCC", T0 + 2 * MIN, field(1, 1));
+    const recent = async (modeRanks: boolean) => (await publicProfile(sql, ann, T0 + 3 * MIN, undefined, { modeRanks }))!.recent.map((r) => [r.ranked, r.rp !== null]);
+    // (Newest first: rank points; nobody to compare with; a placement match.)
+    expect(await recent(true)).toEqual([[true, true], [false, false], [true, false]]);
+    expect(await recent(false)).toEqual([[false, false], [false, false], [false, false]]);
+    // The older rating stays where it was.
+    expect((await sql.first<{ rating: number | null }>("SELECT rating FROM users WHERE id = ?", ann))!.rating).toBeNull();
   });
 
   it("your own profile (GET /api/me, R2): each mode's entry and its leave standing, only for a mode the caller says is recorded", async () => {

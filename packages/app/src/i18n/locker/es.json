@@ -70,6 +70,8 @@
   "locker.worn": "Puesto",
   "locker.hidden": "Oculto por tu traje",
   "locker.pickBoard": "Solo tú ves tu tablero.",
+  "locker.bothColors": "Ambos",
+  "locker.randomBoard": "Al azar",
   "locker.cantDelete": "No se pudo eliminar.",
   "locker.delete": "¿Eliminar {item}?",
   "locker.deleteMany": "¿Eliminar {item} ×{n}?",

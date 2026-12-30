@@ -530,7 +530,7 @@ export interface GameView {
   readonly seatToBot?: boolean;
   /** A token dungeon's fight, a minion's on the device or a boss's refereed match: leaving takes you back to its maze. */
   readonly fromMaze?: boolean;
-  /** Online: a matchmade 50 v 50 that counts for the mode's rank (the lobby says so; Dec 5), for the Resign confirm's cost line. */
+  /** Online: a matchmade 50 v 50 that counts for the mode's rank (the lobby says so): its end page's rank, the Resign confirm's cost (Dec 5). */
   readonly modeRanked?: boolean;
   /**
    * Resign (or leave: see `exit`). Solo: the match stops here (every timer, engine search and worker with it) and the
@@ -575,6 +575,12 @@ export const bossEndAlone = (m: Pick<GameView, "phase" | "totalPlayers">) =>
  * so it has no chat and no word on ranking (Eric, Dec 20, on Santa's result: "Is this chat supposed to be above the back to dungeon?").
  */
 export const oneSeat = (m: Pick<GameView, "settings">) => m.settings.lobbySize === 1;
+
+/**
+ * Two or more real people in a boss battle, whoever is out (Dec 30): its end page says nothing of ranking. The line counts real players
+ * against the mode's need, and told a team of four "fewer than 2 real players".
+ */
+export const bossTogether = (m: Pick<GameView, "settings" | "standings">) => !!m.settings.raid && m.standings().filter((s) => !s.isBot).length >= 2;
 
 /** A Boss Battle party's battle: you and your teammates from the Boss Battle screen (not a tower party's floor, not the Hidden Boss's room). */
 export const bossTeam = (m: Pick<GameView, "settings" | "party" | "towerParty" | "hiddenRoom">) => !!m.settings.raid && !!m.party && !m.towerParty && !m.hiddenRoom;

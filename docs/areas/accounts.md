@@ -149,7 +149,8 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   per player. 10 XP a whole minute you played (up to 30), +50 a win, from 10 of your own moves (every turn you took: a pick, a
   turn you called the God King to play, a turn Hollow's dark ended at your last wrong try; never a missed one: core's `ownMoves` on a
   device, the match room's `lock` online, Nov 21: [2026-11-21-xp-king-turns.md](../decisions/2026-11-21-xp-king-turns.md)); none for leaving, a test game, a banned
-  account, or a guest where sign-in is set up. Your level is 1 + XP ÷ 500 (`levelOf`; 1,000 until Nov 20: [2026-11-20-levels-500.md](../decisions/2026-11-20-levels-500.md)). Each result row keeps the game's `play_ms`,
+  account, or a guest where sign-in is set up. Cut from a 50 v 50 sooner, you're paid if you answered at least half of the turns you had
+  (`XpFacts.cutTurns`, the room's `xpSpan`; Dec 30: [2026-12-30-xp-when-cut.md](../decisions/2026-12-30-xp-when-cut.md)). Your level is 1 + XP ÷ 500 (`levelOf`; 1,000 until Nov 20: [2026-11-20-levels-500.md](../decisions/2026-11-20-levels-500.md)). Each result row keeps the game's `play_ms`,
   `moves` and its XP (`xp_before`, `xp_parts`, `xp_none`); a solo game is timed by the server between `POST /api/xp/solo/start` and its
   `POST /api/results` (table `solo_games`); a solo result it never timed earns nothing, a solo win needs 5 of its minutes, and solo time
   XP is capped at `XP.soloMinutesPerDay` (120) minutes an XP day. **Since Dec 3 a solo result pays only on a game the server replays**
@@ -496,6 +497,8 @@ Worker variables and secrets (see `DEPLOY.md`): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIE
 - The app's `api()` (`account.ts`) never takes an answer it couldn't read for one: a 2xx that isn't a JSON object fails like a server
   error (502, asked again where a server error is), so a cut-off `/api/me` never becomes a profile without its `user` (Nov 11:
   every screen reading `profile.user` threw). `account-load.test.ts`.
+- What a player closes for good (a notice, a "Don't show this again") is sent with `keepalive`, or a reload right after drops it and it comes
+  back (Dec 30). A new one goes in `account-load.test.ts`'s list, "what you close stays closed".
 - No screen waits on the account for good (Nov 20): a failed load sets `failed`, and whatever shows the account shows why with Try
   again. `api()` keeps `redirect: "manual"` (our API never redirects a script's request). Tests: `account-load.test.ts` (each failure
   kind, the timeout, Try again), `sw-versions.test.ts` (a page's redirect passed on, the saved app only offline), `e2e/profile.spec.ts`,

@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { answerPings } from "./heartbeat.ts";
 import type { ClientMessage, LobbyCloseReason, Opening, ServerMessage } from "@chessroyale/chess";
 import openings from "@chessroyale/chess/data/openings.json";
-import { LobbyCore, MATCH_STARTED, atTheDoor, crowdEntrantsOf, crowdRankedLobby, etchLobby, hostBoardOk, lobbyClosing, messageTexts, newLobbyRecord, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest } from "./lobby.ts";
+import { LobbyCore, MATCH_STARTED, atTheDoor, crowdEntrantsOf, crowdRankedLobby, etchLobby, hostBoardOk, lobbyClosing, messageTexts, newLobbyRecord, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest, type XpSpan } from "./lobby.ts";
 import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOr503, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
 import { ICONS, d1Sql, ensureSchema, grantReward, isPixelIcon, ownedItems, recordResult, type ResultEtch } from "./accounts.ts";
 import { partyFloorWrite, towerCrateKey } from "./tower.ts";
@@ -958,7 +958,7 @@ export class Lobby extends DurableObject<Env> {
       // from its session as it's taken (residents.ts): the host rule passes over it while a real person is here, and a lobby of
       // residents alone never asks the engine server (lobby.ts). What they wear is their locker's, never the app's word (`msg.look`, a
       // modified app's, would show everyone an item it doesn't own: audit job D, Dec 6); none read leaves a held seat's look as it was.
-      const result = core.connect(msg.token, joining?.name ?? msg.name, msg.device, practice, joining?.rating ?? null, joining?.look, attached?.userId, typeof msg.lastBoss === "string" ? msg.lastBoss : null, typeof msg.evalBar === "boolean" ? msg.evalBar : null, !!attached?.admin || this.env.MAIA_TEST === "1", { pass: msg.party, seat: msg.seat }, msg.seeded === true, !!attached?.resident, msg.steps === true, msg.firstGames === true);
+      const result = core.connect(msg.token, joining?.name ?? msg.name, msg.device, practice, joining?.rating ?? null, joining?.look, attached?.userId, typeof msg.lastBoss === "string" ? msg.lastBoss : null, typeof msg.evalBar === "boolean" ? msg.evalBar : null, !!attached?.admin || this.env.MAIA_TEST === "1", { pass: msg.party, seat: msg.seat }, msg.seeded === true, !!attached?.resident, msg.steps === true, msg.firstGames === true, msg.awake === true);
       // A new player took a seat: the one held for their account, else the oldest held for the players on their way. (A party's member
       // had their own.) Their account's hold goes once they're seated anyway (a second tab: reserveSeats held nothing more for it).
       if (result.ok && !core.inCrowdParty(result.playerId)) {
@@ -1077,7 +1077,8 @@ export class Lobby extends DurableObject<Env> {
 /**
  * One player's XP game for a match room's match (server/xp.ts): their moves and time as the room counted them (`span`: xpSpan); a
  * win is 1st in Classic, their team's (or the crowd's against the boss) otherwise; nothing for leaving (abandoned), practice or a
- * lobby a test switch made (except ?xpgame=MINUTES: that long, with enough moves). A friends' lobby (not matchmade) pays the win
+ * lobby a test switch made (except ?xpgame=MINUTES: that long, with enough moves). Cut from a 50 v 50 counts as finishing it for someone
+ * who answered at least half of the turns they had (core gameXp, Dec 30). A friends' lobby (not matchmade) pays the win
  * once an XP day per set of opponents (`opponents`: player ids, xpOpponents; only those with accounts count). A match where one
  * device's word stood alone (`unvouched`) pays as a solo game, and so does a judge's whose job went unchecked (unauditedFor). A Boss
  * Battle party's, a tower party floor's, the Hidden Boss's room's and a one-person raid's pay by SOLO_PAY too (soloPayRoom: coins only from the day's SOLO_PAY.coinsPerDay, its
@@ -1087,7 +1088,7 @@ export function lobbyXpGame(
   rec: LobbyRecord,
   r: { playerId: string; placement: number; teamWon: boolean | null; abandoned?: true },
   userId: string,
-  span: { moves: number; ms: number },
+  span: XpSpan,
   mode: string,
   opponents: readonly string[],
   signedInOnly: boolean,
@@ -1103,6 +1104,8 @@ export function lobbyXpGame(
     facts: {
       ms: forced !== null ? forced * 60_000 : span.ms,
       moves: forced !== null ? Math.max(span.moves, XP.minMoves) : span.moves,
+      ...(span.cutTurns !== undefined ? { cutTurns: span.cutTurns } : {}),
+      ...(span.pastMin ? { pastMin: true } : {}),
       won: mode === "classic" ? r.placement === 1 : r.teamWon === true,
       resigned: left?.how === "resigned",
       abandoned: !!r.abandoned,

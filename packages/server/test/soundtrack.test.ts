@@ -121,7 +121,7 @@ describe("the soundtrack", () => {
     expect([r.status, r.headers.get("content-range"), r.headers.get("content-length")]).toEqual([206, `bytes 1000-1999/${all.length}`, "1000"]);
     expect(Buffer.from(await r.arrayBuffer()).equals(all.subarray(1000, 2000))).toBe(true);
     // (The first and last bytes, and a part over many of the file's pieces.)
-    for (const [from, to] of [[0, 0], [70_000, 900_000], [all.length - 10, all.length - 1]] as const)
+    for (const [from, to] of [[0, 0], [70_000, 900_000], [1000, 2_100_000], [500_000, all.length - 1], [all.length - 10, all.length - 1]] as const)
       expect(Buffer.from(await (await ask("/tracks/grex.mp3", "player", { range: `bytes=${from}-${to}` })).arrayBuffer()).equals(all.subarray(from, to + 1)), `${from}-${to}`).toBe(true);
     // A range that's no range: the whole song.
     const whole = await ask("/tracks/grex.mp3", "player", { range: "bytes=5-2" });
@@ -139,18 +139,24 @@ describe("the soundtrack", () => {
   it("a song is sent as it's read: a part lets the rest of the file go, and a visitor who leaves the zip ends its reading", async () => {
     let read = 0;
     let gone = 0;
-    const piece = new Uint8Array(1000);
-    const assets = { fetch: async () => new Response(new ReadableStream({ pull: (c) => void (read++ < 1000 ? c.enqueue(piece) : c.close()), cancel: () => void gone++ })) };
+    const assets = { fetch: async () => new Response(new ReadableStream({ type: "bytes", pull: (c: ReadableByteStreamController) => void (read++ < 1000 ? c.enqueue(new Uint8Array(1000)) : c.close()), cancel: () => void gone++ })) };
     const long: Song[] = [{ id: "a", name: "Long", n: 1, seconds: 1, bytes: 1_000_000, crc: 0 }];
     const get = (path: string, headers = {}) => handleSoundtrack(new Request(`https://hunchess.test${path}`, { headers }), path, assets, false, NOW, long);
     expect((await (await get("/tracks/a.mp3", { range: "bytes=2500-4499" })).arrayBuffer()).byteLength).toBe(2000);
     await vi.waitFor(() => expect(gone).toBe(1));
     expect(read).toBeLessThan(20);
+    // A part to the song's end: a visitor who leaves ends its reading too.
+    read = 0;
+    const rest = (await get("/tracks/a.mp3", { range: "bytes=2500-" })).body!.getReader();
+    await rest.read();
+    await rest.cancel();
+    await vi.waitFor(() => expect(gone).toBe(2));
+    expect(read).toBeLessThan(80);
     read = 0;
     const zip = (await get("/tracks/all.zip")).body!.getReader();
     for (let i = 0; i < 6; i++) await zip.read(); // (Its header, its name, and into the song itself.)
     await zip.cancel();
-    await vi.waitFor(() => expect(gone).toBe(2));
+    await vi.waitFor(() => expect(gone).toBe(3));
     expect(read).toBeLessThan(20);
   });
 
