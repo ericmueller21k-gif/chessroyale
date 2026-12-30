@@ -53,12 +53,15 @@ describe("XP and levels (Eric, Nov 9)", () => {
   it("cut from a 50 v 50 before your 10th move (Dec 30): it pays if you answered at least half of the turns you had; every other way out keeps the 10", () => {
     const paid = { minutes: 12, time: 120, win: 0 };
     const cut = (moves: number, cutTurns: number, over: Partial<XpFacts> = {}) => gameXp({ ...counted, moves, cutTurns, pastMin: true, ...over });
-    // (A Random opening leaves 6 turns before the first cut, and at most 3 can be missed: the 4th removes you.)
+    // (A Random opening's first cut comes after your 10th turn, and at most 3 can be missed: the 4th removes you.)
+    expect(cut(7, 10)).toEqual(paid);
+    expect(cut(9, 10)).toEqual(paid);
+    // (The safety net, which today's settings never reach.)
     expect(cut(6, 6)).toEqual(paid);
     expect(cut(3, 6)).toEqual(paid);
     expect(cut(3, 5)).toEqual(paid);
-    expect(cut(2, 5)).toEqual({ none: "missed" });
-    expect(cut(0, 0)).toEqual({ none: "missed" });
+    expect(cut(2, 5)).toEqual({ none: "few" });
+    expect(cut(0, 0)).toEqual({ none: "few" });
     expect(cut(6, 6, { won: true })).toEqual({ ...paid, win: 50 });
     // 10 or more pays as ever, whatever was missed.
     expect(cut(XP.minMoves, 30)).toEqual(paid);
@@ -93,7 +96,6 @@ describe("XP and levels (Eric, Nov 9)", () => {
       limit: "No XP: daily solo limit reached.",
       paused: "Rewards are paused for a moment.",
       unchecked: "No XP: we couldn't check this game.",
-      missed: "No XP: you missed more than half of your turns.",
       few: "No XP: you played fewer than 10 moves.",
     });
     expect(isXpNone("left")).toBe(true);

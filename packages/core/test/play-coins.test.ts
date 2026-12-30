@@ -42,8 +42,8 @@ describe("play coins (PLAY_COINS, Nov 25; the payments design's section 6)", () 
     expect(gameCoins({ xp: xp(15, { banned: true }) }, fresh).none).toBe("banned");
     // (Cut from a 50 v 50, Dec 30: its coins as its XP.)
     expect(gameCoins({ xp: xp(8, { moves: 6, cutTurns: 6 }) }, fresh).play).toBeGreaterThan(0);
-    expect(gameCoins({ xp: xp(8, { moves: 2, cutTurns: 5 }) }, fresh).none).toBe("missed");
-    expect([COIN_NONE_LINES.missed, COIN_NONE_LINES.few]).toEqual(["No coins: you missed most of your turns.", "No coins: under 10 moves."]);
+    expect(gameCoins({ xp: xp(8, { moves: 2, cutTurns: 5 }) }, fresh).none).toBe("few");
+    expect(COIN_NONE_LINES.few).toBe("No coins: under 10 moves.");
     const held = gameCoins({ xp: xp(15, { won: true }), held: true, result: { won: true } }, { play: 40, bonus: 20 });
     expect(held).toEqual({ play: 0, bonus: 0, parts: [], step: null, today: { play: 40, bonus: 20 }, none: "held" });
   });

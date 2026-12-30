@@ -607,7 +607,7 @@ function CrowdScene({ ranked, unscored, left }: { ranked: boolean; unscored?: bo
       standings,
     );
     const rank: ShownModeRank | null = ranked ? { mode: "50v50" as ShownModeRank["mode"], counted: true, rp: 18, rank: goldRank(18) } : null;
-    // (`&none=missed`, a reason with no XP: its line in the box, for the sheets.)
+    // (`&none=few`, a reason with no XP: its line in the box, for the sheets.)
     const none = new URLSearchParams(location.search).get("none");
     sceneGame(m, isXpNone(none) ? { ...xpGrant(1240, [], none), coins: { play: 0, bonus: 0, parts: [], step: null, today: { play: 96, bonus: 30 }, none } } : sampleXp(true), rank);
     return m;

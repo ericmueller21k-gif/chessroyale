@@ -6298,7 +6298,7 @@ export class LobbyCore {
    * the God King to play one, since Nov 21) and their time in it as this room measured it, from the match's start to their last
    * move that went in (knocked out at 8 minutes: 8 minutes; watching after adds nothing). Null: the match never started.
    * `cutTurns`: the turns someone cut from a 50 v 50 had until then (Dec 30: being cut is finishing it, if you answered half of them;
-   * never someone who left). `pastMin`: the board's game reached move XP.minMoves, so no line says it ended before.
+   * never someone who left). `pastMin`: the board's game reached move XP.minMoves (always so once started over, after a cut), so no line says it ended before.
    */
   xpSpan(playerId: string): XpSpan | null {
     if (!this.r.startedAt) return null;
@@ -6309,7 +6309,7 @@ export class LobbyCore {
       moves: this.r.picked?.[playerId] ?? 0,
       ms: last === undefined ? 0 : Math.max(0, last - this.r.startedAt),
       ...(cut ? { cutTurns: p.movesTimed } : {}),
-      ...(this.settings.mode === "crowd" && this.runner && this.runner.clockMove() >= XP.minMoves ? { pastMin: true } : {}),
+      ...(this.settings.mode === "crowd" && this.runner && (this.settings.crowdStageFrom || this.runner.clockMove() >= XP.minMoves) ? { pastMin: true } : {}),
     };
   }
 

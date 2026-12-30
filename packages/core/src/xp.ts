@@ -9,7 +9,7 @@ import { BOOST_CRATE_NAME, CRATE_BONUS_NAME } from "./coin-boost.ts";
  */
 
 /** Why a game earned no XP. */
-export type XpNone = "short" | "resigned" | "left" | "guest" | "test" | "banned" | "limit" | "paused" | "unchecked" | "missed" | "few";
+export type XpNone = "short" | "resigned" | "left" | "guest" | "test" | "banned" | "limit" | "paused" | "unchecked" | "few";
 
 /** What each reason says on the result screen, in plain words. */
 export const XP_NONE_LINES: Readonly<Record<XpNone, string>> = {
@@ -25,9 +25,7 @@ export const XP_NONE_LINES: Readonly<Record<XpNone, string>> = {
   // (A solo result the server's check didn't take (Dec 3; SOLO_CHECK): no game came with it, or not a game of chess. An honest game on
   // an app from before the check, the once.)
   unchecked: "No XP: we couldn't check this game.",
-  // (A 50 v 50, Dec 30: cut after missing more than half of your own turns; or under the minimum though the game itself reached it: a
-  // Random opening's moves aren't yours, nor is a turn you missed.)
-  missed: "No XP: you missed more than half of your turns.",
+  // (Dec 30: under the minimum though the game itself reached it: a Random opening's moves aren't yours, nor is a turn you missed.)
   few: `No XP: you played fewer than ${XP.minMoves} moves.`,
 };
 /** The daily reward's part in the box ("Daily reward +200"; Nov 9, phase 2). */
@@ -337,10 +335,10 @@ export function gameXp(f: XpFacts): GameXp {
   if (f.unchecked) return { none: "unchecked" };
   if (f.abandoned) return { none: "left" };
   if (!(f.moves >= XP.minMoves)) {
-    // (Cut from a 50 v 50, Dec 30: that's finishing it for someone who answered at least half of the turns they had.)
+    // (Cut from a 50 v 50, Dec 30: that's finishing it for someone who answered at least half of the turns they had. Under half is a safety
+    // net only: the 4th miss removes you (CROWD_MISSES), and no first cut comes before your 10th turn.)
     const cut = f.cutTurns !== undefined;
-    if (cut && !(f.moves > 0 && f.moves * 2 >= f.cutTurns!)) return { none: "missed" };
-    if (!cut) return { none: f.pastMin ? "few" : f.resigned ? "resigned" : "short" };
+    if (!cut || !(f.moves > 0 && f.moves * 2 >= f.cutTurns!)) return { none: cut || f.pastMin ? "few" : f.resigned ? "resigned" : "short" };
   }
   const minutes = Math.min(XP.maxMinutes, Math.floor(Math.max(0, f.ms) / 60_000));
   return { minutes, time: minutes * XP.perMinute, win: f.won ? Math.round(XP.win * (f.winShare ?? 1)) : 0 };
