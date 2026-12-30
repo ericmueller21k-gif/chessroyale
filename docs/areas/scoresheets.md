@@ -105,7 +105,7 @@ and the tables keep `scoresheets` and `forge` (a forge: an etching bought or won
   With the crate shut its button is Open the crate, opened right there on home, whose card has "To the blacksmith"; with it opened, Go there.
   Both open Chess Town and, once it's drawn, walk you in at the town shop's door and up to him, his window opening by itself
   (`town/spot.ts` `goToRoom(home, keeper)`, Town.tsx). Later, Go there, Escape or a tap outside closes it for good (POST
-  /api/locker/forge-crate/seen); Open the crate does once the item is on screen, so a lost answer (OK, or Try again: the same item) brings it back.
+  /api/locker/forge-crate/seen); the crate's opening does too, from home, the Shop or his picker, once the item is on screen, so a lost answer (OK, or Try again: the same item) brings it back.
 - **The Forge Crate** (`forge_crates`, one per account; core `FORGE_CRATE_ID`, `forgeCrateItems`, `rollForgeCrate`): under Ready to open
   while held (`Crates.tsx` `ForgeCrateRow`, its own art `ForgeCrateArt`). Opening it (POST /api/locker/open `{crate: "forge-crate"}`,
   server scoresheets.ts `openForgeCrate`, one op `forge-crate-open:<ledger id>`) gives one item evenly from every forgeable Legendary and

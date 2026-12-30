@@ -15,7 +15,7 @@ import "./item-forger.css";
  * the blacksmith, and **Open the crate** opens it right there on home (Home.tsx `forgeCrate`; its card has a button on to the blacksmith).
  * With the crate opened already: the blacksmith alone, and **Go there** (Chess Town opens and walks you up to him, his window open:
  * town/spot.ts `goToRoom`). **Later**, Escape or a tap outside only closes it. Any of them closes it for good (the server keeps that it was
- * seen: `forge_crates.seen_at`); Open the crate only once its item has shown (Dec 30). Home shows it: after the quests card closes in the same visit, or by itself as home's one pop-up of a visit.
+ * seen: `forge_crates.seen_at`); the crate's own opening does too, wherever it's opened, once its item has shown (Dec 30, Crates.tsx). Home shows it: after the quests card closes in the same visit, or by itself as home's one pop-up of a visit.
  */
 export const ItemForgerDone = worded(ForgerDone, ["scoresheets"], null);
 function ForgerDone({ onOpen, onGo, shut = account().profile?.locker?.scoresheets?.crate?.status === "ready" }: { onOpen: () => void; onGo: () => void; /** The Forge Crate isn't opened yet (a scene's says so itself). */ shut?: boolean }) {

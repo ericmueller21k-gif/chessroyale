@@ -95,7 +95,7 @@ import { showChest, useChestShown } from "../tutorial/ChestButton.tsx";
 import { WelcomeChestArt } from "../welcome-chest/ChestArt.tsx";
 import { chestWaits } from "../welcome-chest/unseen.ts";
 import { sayWhy } from "../said.ts";
-import { account, accountBoardColors, answerLost, boardOn, deleteLockerItems, equipLockerItem, equipShopItem, grantSnowman, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, priceNow, putOnBoard, setPawnColor, type EtchingView, type ForgeCrateOpened, type Locker, type OpenForce, type Opened, type OpenedCrate, type OpenedEtching } from "../account.ts";
+import { account, accountBoardColors, answerLost, boardOn, deleteLockerItems, equipLockerItem, equipShopItem, forgerNoticeSeen, grantSnowman, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, priceNow, putOnBoard, setPawnColor, type EtchingView, type ForgeCrateOpened, type Locker, type OpenForce, type Opened, type OpenedCrate, type OpenedEtching } from "../account.ts";
 import { adminTools } from "../admin-tools.ts";
 import { BOARD_COLORS, boardColorsShown, onPrefsChange, setAccountBoard, setBoardColors, type BoardColors } from "../prefs.ts";
 import { SnowmanWon } from "../dungeon/holiday/SnowmanWon.tsx";
@@ -1273,7 +1273,7 @@ function WelcomeChestRow({ onOpen }: { onOpen: () => void }) {
  * crate opening's layer as its reveal card, with "Not tradeable" and where it's from. Wear, or Done; no Open another (there's only one).
  * A refusal says the server's line with OK; an answer that never came has Try again too, which shows the same item (the server keeps it).
  */
-export function ForgeCrateOpening({ onClose, toSmith, onShown, scene }: { onClose: () => void; /** Its third button (Dec 30): on to the blacksmith with the item. */ toSmith?: () => void; /** Its item is on screen (home: its "Quest complete!" is done with). */ onShown?: () => void; /** A scene's (scenes.ts `forge-crate-reveal`): its copy, with no server. */ scene?: ForgeCrateOpened }) {
+export function ForgeCrateOpening({ onClose, toSmith, scene }: { onClose: () => void; /** Its third button (Dec 30): on to the blacksmith with the item. */ toSmith?: () => void; /** A scene's (scenes.ts `forge-crate-reveal`): its copy, with no server. */ scene?: ForgeCrateOpened }) {
   const [got, setGot] = useState<ForgeCrateOpened | null>(scene ?? null);
   const [error, setError] = useState<string | null>(null);
   const [lost, setLost] = useState(false);
@@ -1294,7 +1294,8 @@ export function ForgeCrateOpening({ onClose, toSmith, onShown, scene }: { onClos
         if (!live) return;
         if (!known) return setError(t("crates.reload"));
         setGot(r);
-        onShown?.();
+        // (Home's "Quest complete!" is done with, wherever the crate was opened: home, the Shop or the blacksmith's picker.)
+        void forgerNoticeSeen();
       })
       .catch((e: unknown) => live && (setError(wordsOf(e, "crates.cantOpenIt")), setLost(answerLost(e))));
     return () => {

@@ -355,7 +355,8 @@ test("the first etching (Dec 30): \"Quest complete!\" opens the crate on home, i
   const bo = await (await browser.newContext({ ...test.info().project.use })).newPage();
   await bo.goto("/?nolanding");
   await asServerAdmin(bo, "chat");
-  await heldForge(bo, await pageAccountId(bo), "silver", true);
+  const boId = await pageAccountId(bo);
+  await heldForge(bo, boId, "silver", true);
   await (await walrusCard(bo)).getByTestId("forge-use").click();
   await expect(bo.getByTestId("forge-none")).toContainText("You don't have an item to etch yet.");
   await expect(bo.getByTestId("forge-none")).toContainText("Your Forge Crate has one inside.");
@@ -363,6 +364,8 @@ test("the first etching (Dec 30): \"Quest complete!\" opens the crate on home, i
   await bo.getByTestId("forge-crate-open").getByRole("button", { name: "▶ Done" }).click({ timeout: 20_000 });
   await expect(bo.getByTestId("forge-copy")).toHaveCount(1);
   await expect(bo.getByTestId("forge-copy")).toBeEnabled();
+  // (Opened here, so home has no "Quest complete!" left to say.)
+  await expect.poll(() => localSql(bo, `SELECT seen_at IS NOT NULL AS seen FROM forge_crates WHERE user_id = '${boId}'`)).toEqual([{ seen: 1 }]);
   await bo.context().close();
 });
 
