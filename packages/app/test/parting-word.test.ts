@@ -572,7 +572,8 @@ describe("while a sign-out waits for a Leave (Dec 30)", () => {
       if (url.startsWith("/api/auth/config")) return Response.json({ accounts: true, google: true, email: true });
       if (/logout|delete/.test(url)) return ends.push({ url, body: JSON.parse(String(init!.body)), keepalive: init!.keepalive }), server.end();
       if (url.startsWith("https://")) return server.place();
-      return Response.json(await server.me);
+      const me = await server.me;
+      return me instanceof Response ? me.clone() : Response.json(me);
     });
     const listening = new Map<string, Set<() => void>>();
     vi.stubGlobal("addEventListener", (e: string, fn: () => void) => void listening.set(e, (listening.get(e) ?? new Set()).add(fn)));
@@ -620,6 +621,49 @@ describe("while a sign-out waits for a Leave (Dec 30)", () => {
     await h.settled();
     expect(h.ends).toEqual([{ url: "/api/auth/logout", body: { user: "me" }, keepalive: true }]);
     h.off();
+  });
+
+  it("hidden while it's still reading that, and back in view after: the read's late answer doesn't show the account signed in again", async () => {
+    const h = await here();
+    const { account } = await vi.importActual<typeof import("../src/account.ts")>("../src/account.ts");
+    let answer!: (me: object) => void;
+    h.server.me = new Promise((done) => (answer = done));
+    const out = h.signOut();
+    await h.settled();
+    h.fire("pagehide");
+    await out;
+    expect(account().profile?.user.id).toBe("guest");
+    answer(ME);
+    await h.settled();
+    expect(account().profile?.user.id).toBe("guest");
+    h.off();
+  });
+
+  it("the servers can't say whose account is signed in (a 5xx): asked once, and the sign-out, or the delete, goes on; offline or refused, it fails with nothing left", async () => {
+    for (const what of ["signOut", "deleteMyAccount"] as const) {
+      const url = what === "signOut" ? "/api/auth/logout" : "/api/me/delete";
+      for (const body of [{ message: "No." }, { message: "Busy.", busy: true }]) {
+        made.length = 0;
+        const h = await here();
+        h.server.me = Response.json(body, { status: 503 });
+        const out = h[what]();
+        await h.settled();
+        expect(made, `${what}, ${body.message}`).toHaveLength(1);
+        open(made[0]!, welcome);
+        await out;
+        expect(h.ends.map((e) => [e.url, (e.body as { user: string }).user]), `${what}, ${body.message}`).toEqual([[url, "me"]]);
+        h.off();
+      }
+      for (const no of ["offline", "refused"]) {
+        made.length = 0;
+        const h = await here();
+        put();
+        h.server.me = no === "refused" ? Response.json({ message: "No." }, { status: 400 }) : Promise.reject(new TypeError("Failed to fetch"));
+        await expect(h[what](), `${what}, ${no}`).rejects.toThrow();
+        expect([h.ends, made.length, places()], `${what}, ${no}`).toEqual([[], 0, PLACES]);
+        h.off();
+      }
+    }
   });
 
   it("a game gone into meanwhile is left too, before the session ends", async () => {

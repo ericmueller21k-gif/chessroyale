@@ -1916,7 +1916,19 @@ async function leaveAndEnd<T>(path: () => string, body: object = {}): Promise<T 
   const closing = () => void (closed = true);
   globalThis.addEventListener?.("pagehide", closing);
   try {
-    let here = await whileHere(refreshProfile());
+    // (Asked once. Servers that can't say, any 5xx: on with it, as the request names its account and is refused for another. An answer that
+    // comes once this has gone on, the page hidden, is dropped: it would show the account signed in again.)
+    let reading = true;
+    const read = async () => {
+      try {
+        const profile = having(await ask<Profile>(meUrl()), "user");
+        if (reading) set({ profile });
+      } catch (e) {
+        if (!((e as { status?: number }).status! >= 500)) throw e;
+      }
+    };
+    let here = !hasAccount() || (await whileHere(read()));
+    reading = false;
     if (!shown()) {
       if (state.profile?.user.signedIn) throw new Error(fromServer(SERVER_LINES.otherAccount));
       return null;
