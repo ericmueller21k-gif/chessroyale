@@ -14615,7 +14615,8 @@ button.fd-logo {
 .bs-bots {
   display: flex;
   gap: 10px;
-  width: var(--bs-sw);
+  /* (Never narrower than two sliders a thumb can set: a short screen's figures can be 55 px across. Dec 30.) */
+  width: max(var(--bs-sw), 140px);
   max-width: 100%;
   height: 46px;
   margin-top: 2px;
