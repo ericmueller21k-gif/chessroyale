@@ -7,7 +7,7 @@
  * Nothing about a ride is drawn in the town's frame loop beyond one picture a rider, as a pawn is. Each rider's frames are
  * composed once, as the rider is first needed: every frame of every view, from the ride's own drawing (components/rides/, its
  * own chunk, loaded first if it hasn't: load.ts; as SVG made into an image: draw.tsx) in the ride's colors, at the rider's size, with the rider's pawn on its seat (the ride's
- * back, the pawn, the ride's front), one frame an animation frame, never all at once; then its trail marks the same way. Nothing
+ * back, the pawn, the ride's front), a few ms an animation frame for all the riders together, never all at once (`takeTurns`); then its trail marks the same way. Nothing
  * is fetched (until Nov 1 each ride came as WebP sheets baked in every color: two rides were 2 MB, fifteen with three views
  * would have been about 40 MB). Riders on the same ride, in the same colors and size, with the same pawn share one set of frames,
  * and every set is freed when the town closes (`dropRiders`). Until its frames are ready a person walks on foot as before, in the
@@ -174,7 +174,45 @@ interface Job {
   done: (imgs: HTMLImageElement[]) => void;
 }
 
-const nextFrame = () => new Promise<number>((r) => requestAnimationFrame(r));
+/**
+ * One line for every rider's jobs (Dec 30): each animation frame does what fits in `RIDE_MS`, and at least one. Each rider did a job of its
+ * own in every frame until then, so the cost grew with how many came together: about 4 ms a job, 33 riders were 125 ms of every frame.
+ * The rider who came first goes first, so rides appear one after another, each as soon as it can. Yours never waits in it (`hurry`).
+ */
+const RIDE_MS = 4;
+interface Turn {
+  /** Its rider's place in the line. */
+  n: number;
+  go: () => void;
+}
+const turns: Turn[] = [];
+let lineNo = 0;
+/** One frame's turns taken from the line (`turns`), the first rider's first: at least one, then as many as fit in `ms`. */
+export function takeTurns(line: Turn[], ms: number, now: () => number = () => performance.now()): void {
+  const t0 = now();
+  // (Only those waiting as the frame starts: a turn's own next job waits for its pictures, so for a later frame.)
+  line.sort((a, b) => a.n - b.n);
+  for (let left = line.length; left > 0; left--) {
+    line.shift()!.go();
+    if (now() - t0 >= ms) return;
+  }
+}
+const frameOfTurns = () => {
+  takeTurns(turns, RIDE_MS);
+  if (turns.length) requestAnimationFrame(frameOfTurns);
+};
+/** `f` run when rider `n`'s turn comes, and what it gives. */
+const turn = <T>(n: number, f: () => T): Promise<Awaited<T>> =>
+  new Promise((done, fail) => {
+    const go = () => {
+      try {
+        Promise.resolve(f()).then(done as (x: unknown) => void, fail);
+      } catch (e) {
+        fail(e);
+      }
+    };
+    if (turns.push({ n, go }) === 1) requestAnimationFrame(frameOfTurns);
+  });
 
 /**
  * One rider: a pawn on its ride, in its three views (`views[0]` side, `[1]` back, `[2]` front: the side's own when the ride has
@@ -247,7 +285,7 @@ export class Rider {
     else this.ending.push(f);
   }
   private readonly ending: (() => void)[] = [];
-  /** Loads the ride's drawing (its own chunk, once for everyone: load.ts), then composes its frames from it, one an animation frame; then it's ready. */
+  /** Loads the ride's drawing (its own chunk, once for everyone: load.ts), then composes its frames from it, on its turns; then it's ready. */
   private start(): void {
     void loadRide(this.id)
       .then((d) => {
@@ -325,7 +363,8 @@ export class Rider {
   }
   private fast = false;
   /**
-   * The jobs, one an animation frame: each puts down what the one before made, then makes its own (its images decode in between).
+   * The jobs, each on its turn in everyone's line (`turn`): each puts down what the one before made, then makes the next's (its images
+   * decode in between).
    * Hurried (`hurry`): every job's pictures made and decoded together, then all put down in one go (Nov 10, headless: about 0.25 s for a
    * ride's 78 jobs on a computer, 1 s on a phone slowed four times; one an animation frame they took 1.5 to 2 s).
    */
@@ -335,16 +374,15 @@ export class Rider {
       if (!this.dead) jobs.forEach((j, i) => j.done(all[i]!));
       return;
     }
-    await nextFrame();
     if (this.dead || !jobs.length) return;
-    let next = Promise.all(jobs[0]!.make().map(svgImage));
-    for (let j = 0; j < jobs.length; j++) {
-      const imgs = await next;
-      await nextFrame();
-      if (this.dead) return;
-      jobs[j]!.done(imgs);
-      if (j + 1 < jobs.length) next = Promise.all(jobs[j + 1]!.make().map(svgImage));
-    }
+    const n = ++lineNo;
+    const make = (j: number) => (this.dead || j >= jobs.length ? [] : Promise.all(jobs[j]!.make().map(svgImage)));
+    let imgs = await turn(n, () => make(0));
+    for (let j = 0; j < jobs.length && !this.dead; j++)
+      imgs = await turn(n, () => {
+        if (!this.dead) jobs[j]!.done(imgs);
+        return make(j + 1);
+      });
   }
   /**
    * Every picture it draws, once ready: each view's frames and its trail marks (Nov 28: the town's loading screen keeps them on the GPU, so
@@ -492,6 +530,8 @@ export function leaveRider(r: Rider): void {
 export function dropRiders(): void {
   for (const r of riders.values()) r.drop();
   riders.clear();
+  // (Those still in the line go now: dropped, their turns do nothing.)
+  for (const t of turns.splice(0)) t.go();
 }
 
 /** (Tests) How many sets of rider frames are held now. */

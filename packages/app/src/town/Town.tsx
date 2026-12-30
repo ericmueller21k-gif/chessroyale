@@ -78,6 +78,8 @@ import { baseHeading, stripAt } from "./strips.ts";
 import { StreetZoom, parkSide } from "./zoom-steps.ts";
 import { Renderer, pawnImage, pawnSvg, type Hit, type PlainPawn, type YouArt } from "./render.ts";
 import { dropRiders, leaveRider, ridersHeld, shareRider, watchRiderDrops, type Rider } from "./rides.ts";
+import { RideSeats } from "./ride-seats.ts";
+import { relationTo } from "../friends.ts";
 import { rideSpeed } from "../components/rides/scale.ts";
 import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sound.ts";
 import { tutorialWaits } from "../tutorial/progress.ts";
@@ -2267,6 +2269,28 @@ function startTown(
   /** The rider your look asked for last (its frames may still be coming), and the one drawn now: each holds a share. */
   let youRide: Rider | null = null;
   let youShown: Rider | null = null;
+  /** Which of the others show their ride: the nearest different ones, a friend's first (ride-seats.ts, Dec 30). Settled as the frames run. */
+  const seats = new RideSeats<Person>({
+    max: TOWN_FEEL.ridersMost,
+    give: TOWN_FEEL.ridersGive,
+    dist: (p) => {
+      // (A bot at home: last.)
+      if (p.home) return 1e6;
+      const [a, b] = [p.walker.here(), town.you.walker.here()];
+      return Math.max(Math.abs(wrapFX(a.c - b.c)), Math.abs(wrapFY(a.r - b.r)));
+    },
+    friend: (p) => !!p.uid && relationTo(p.uid) === "friend",
+    // (Its frames on their way: on foot meanwhile, in its rider's box.)
+    coming: (p, rd) => void r.ridersSoon.set(p.id, rd),
+    ready: (p, rd) => void (alive && r.riders.set(p.id, rd)),
+    off: (p, rd) => {
+      if (r.riders.get(p.id) === rd) (forget3d(p), r.forgetLook(p));
+      r.riders.delete(p.id);
+      r.ridersSoon.delete(p.id);
+    },
+    leave: leaveRider,
+  });
+  let seatsAt = 0;
   /**
    * (Nov 26) The pawns' crate items on their way (the bots', yours as the town opens): the loading screen waits for them (with no time
    * cap since Nov 28: `loadTown`) and keeps their pictures. A bot's dressed pawn was made just after it and uploaded the first time it showed.
@@ -2317,9 +2341,8 @@ function startTown(
     // (Its pace on its ride, as yours: Cheetah Shoes twice a bot's.)
     p.walker.stepMs = TOWN_FEEL.botStepMs / rideSpeed(on?.def);
     const mount = (art: YouArt | null, back: YouArt | null) => {
-      const rd = on && ride(on, art, back, plain, lk.side === "dark" ? "b" : "w", `${lk.side}|${lk.tint ?? ""}|${lookKey(wear)}`, (rd) => alive && r.riders.set(p.id, rd));
-      // (Its frames on their way: on foot meanwhile, in its rider's box.)
-      if (rd && alive) r.ridersSoon.set(p.id, rd);
+      const pawn = `${lk.side}|${lk.tint ?? ""}|${lookKey(wear)}`;
+      if (on && alive && !hasLeft(p)) seats.want(p, `${JSON.stringify(on)}|${pawn}`, (done) => ride(on, art, back, plain, lk.side === "dark" ? "b" : "w", pawn, done));
     };
     if (!lookKey(wear)) mount(null, null);
     else
@@ -2689,6 +2712,7 @@ function startTown(
     if (press.hold(performance.now())) startRun(performance.now());
     keysWalk();
     tick(town, now);
+    if (now - seatsAt > f.ridersCheckMs) ((seatsAt = now), seats.settle());
     // (Your ride's moving sound: only "you moved, on this ride" here; ride-sound.ts does the rest off the frame.)
     if (town.you.walker.moving()) rideMoving(r.youRider?.id);
     // A bot's card: whether a table is free for you both, to grey its Play (checked only while one is open: no search).
@@ -3988,8 +4012,11 @@ function startTown(
       bar.say("items");
       await wait("items", dressing);
       bar.say("rides");
-      const riders = new Set([r.youSoon, ...r.ridersSoon.values()].filter((rd): rd is Rider => !!rd));
-      await wait("rides", [...riders].map((rd) => new Promise<void>((go) => rd.settled(go))));
+      // (Only yours, Dec 30: the others' are made a few ms a frame from here on and appear as each is ready. Waiting for all of them, a town
+      // with 33 riders kept its card up for over two minutes on a software GPU.)
+      seats.settle();
+      const mine = r.youSoon;
+      await wait("rides", mine ? [new Promise<void>((go) => mine.settled(go))] : []);
       if (!alive) return;
       // (Each one's outfit and ride, and an item's loop frames, Nov 27: asked of the picture service now, uploaded below with the rest,
       // so walking uploads none. And whatever else was asked for meanwhile, someone come in during the load: made now.)
@@ -4281,6 +4308,7 @@ function startTown(
     others: (left: Person[], dressed: Person[], came: Person[] = []) => {
       if (card?.kind === "person" && left.includes(town.people[card.i]!)) setCard(null);
       for (const p of left) {
+        seats.gone(p);
         forget3d(p);
         r.forgetLook(p);
       }
@@ -4295,11 +4323,10 @@ function startTown(
         pumpSoon();
       }
       for (const p of dressed) {
+        seats.gone(p);
         forget3d(p);
         r.forgetLook(p);
         r.botArt.delete(p.id);
-        r.riders.delete(p.id);
-        r.ridersSoon.delete(p.id);
         p.walker.stepMs = TOWN_FEEL.botStepMs;
         dressPerson(p);
       }
