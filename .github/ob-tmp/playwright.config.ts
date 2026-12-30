@@ -1,0 +1,13 @@
+import base from "../../playwright.config.ts";
+const moz = process.env.MOZ_BIN;
+export default {
+  ...base, testDir: "../..", testMatch: (process.env.OB_RUN ?? ".github/ob-tmp/walk.spec.ts").split(","), timeout: 180_000, workers: Number(process.env.OB_WORKERS ?? 1), outputDir: process.env.OB_OUT ?? "out", retries: 0,
+  webServer: { ...(base.webServer as object), cwd: "../..", timeout: 240_000 },
+  projects: [
+    { name: "webkit", use: { browserName: "webkit" as const, launchOptions: {} } },
+    { name: "firefox", use: { browserName: "firefox" as const, launchOptions: {} } },
+    { name: "chromium", use: { browserName: "chromium" as const, launchOptions: process.env.CI ? {} : { executablePath: "/opt/pw-browsers/chromium" } } },
+    // Stock Firefox (Mozilla's own build) over WebDriver BiDi.
+    { name: "moz", use: { browserName: "_bidiFirefox" as any, trace: "off", headless: !process.env.DISPLAY, launchOptions: { executablePath: moz, firefoxUserPrefs: { "webgl.force-enabled": true } } } },
+  ],
+};

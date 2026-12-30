@@ -1,0 +1,46 @@
+# Temporary (Dec 30): the game in Firefox's and Safari's engines. Taken out in the branch's last commit.
+name: other-browsers
+on:
+  push:
+    branches: [claude/other-browsers]
+    paths: [".github/ob-tmp/run.txt"]
+permissions:
+  contents: write
+concurrency:
+  group: other-browsers
+  cancel-in-progress: true
+jobs:
+  run:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit, firefox]
+    env:
+      TOWN_DOUBLED: "1"
+      E2E_PREBUILT: "1"
+      E2E_PORT: "8790"
+      WRANGLER_SEND_METRICS: "false"
+      MOZ_BIN: /Applications/Firefox.app/Contents/MacOS/firefox
+      OUT: ${{ github.workspace }}/ob-shots
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install ${{ matrix.browser }}
+      - if: matrix.browser == 'firefox'
+        run: brew install --cask firefox && "$MOZ_BIN" --version
+      - run: npm run build
+      - run: |
+          mkdir -p "$OUT"
+          grep "^${{ matrix.browser }} " .github/ob-tmp/run.txt | while read -r _ project specs grep; do
+            OB_RUN="$specs" npx playwright test -c .github/ob-tmp/playwright.config.ts --project "$project" ${grep:+--grep "$grep"} < /dev/null 2>&1 | grep -v WebServer | tee -a "$OUT/log.txt" || true
+          done
+      - if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash .github/ob-tmp/keep.sh ob-shots ${{ matrix.browser }}
