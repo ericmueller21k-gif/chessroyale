@@ -63,8 +63,8 @@ function openFrame(): void {
     const whole = (n: number) => Math.max(0, Math.round(n * devicePixelRatio) / devicePixelRatio);
     const [x, y] = [whole((innerWidth - width * k) / 2), whole((innerHeight - height * k) / 2)];
     const how = zooms ? `zoom:${k};left:${x / k}px;top:${y / k}px` : `transform-origin:0 0;transform:scale(${k});left:${x}px;top:${y}px`;
-    // (Its last pixel is clipped: where the frame's edge falls inside a screen pixel, Chrome drew a thin blue line down the town's side.)
-    f.style.cssText = `position:absolute;border:0;clip-path:inset(0 1px 1px 0);width:${width}px;height:${height}px;${how}`;
+    // (Beside the blank its last pixel is clipped: Chrome drew a thin blue line down the town's side where that edge is inside a screen pixel.)
+    f.style.cssText = `position:absolute;border:0;clip-path:inset(0 ${x ? 1 : 0}px ${y ? 1 : 0}px 0);width:${width}px;height:${height}px;${how}`;
     if (!zooms) f.dataset.scale = String(k);
     // (The splash stays up until the game's own is there under it, `joinPage`: the same logo, the same size. index.html's --splash-logo.)
     root.style.setProperty("--splash-logo", `${Math.max(34, Math.min(width * 0.085, height * 0.18)) * k}px`);
