@@ -60,7 +60,7 @@ export function useQuiet(): boolean {
   return quietGame();
 }
 
-/** Holds everything that isn't the game while `on` (screens/Duel.tsx, from the game being found to its end). */
+/** Holds everything that isn't the game while `on` (screens/DuelFocus.tsx, from the game being found to its end). */
 export function useHoldQuiet(on: boolean): void {
   useLayoutEffect(() => {
     if (!on) return;

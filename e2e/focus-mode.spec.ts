@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from "@playwright/test";
-import { BOARD_SEL, chatTyper, named, test } from "./helpers.ts";
+import { BOARD_SEL, chatTyper, named, test, watchFor } from "./helpers.ts";
 
 /**
  * Focus mode (Eric, Dec 30; docs/areas/ranked.md): its switch on the 1 v 1's search and in Settings, one and the same; and a real game
@@ -120,11 +120,13 @@ test("a real game, one player with it on and one without: the bare screen to the
 
   await move(white, "g2g4", 3);
   expect((await a.evaluate(() => (window as unknown as { __soundLog: string[] }).__soundLog)).filter((s) => !/^(move|capture|castle):/.test(s)), "only the moves sound").toEqual([]);
+  const end = await watchFor(a, { finisher: { selector: "[data-testid=board-finisher]" } });
   await move(black, "d8h4", 4);
 
-  // Over: the normal end page, with the chat and what was held.
+  // Over: the normal end page, the winner's champion first as ever, with the chat and what was held.
   await expect(a.getByTestId("es-title")).toHaveText(black === a ? "Victory!" : "Defeat", { timeout: 20_000 });
   await expect(b.getByTestId("es-title")).toHaveText(black === b ? "Victory!" : "Defeat", { timeout: 20_000 });
+  expect(await end.seen(), "the winner's champion on the final board").toEqual({ finisher: true });
   await expect(banner, "shown once the game is over").toBeVisible();
   if (test.info().project.name === "desktop") {
     await expect(a.locator(".dv-strip-pawn")).toHaveCount(2);

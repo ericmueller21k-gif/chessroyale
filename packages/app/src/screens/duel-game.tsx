@@ -20,7 +20,7 @@ import { t } from "../i18n/index.ts";
 /**
  * A 1 v 1 game, shared by its two screens (Dec 30): the normal one (Duel.tsx: pawns, champions, chat, scoresheets) and Focus mode's
  * (DuelFocus.tsx: none of them). Everything here is what both need: the layout, the strips, the clocks, whose turn it is, moves, premoves,
- * the draw, the way out, and the words of a result. It imports no pawn, champion, chat or scoresheet (test/duel-focus.test.ts).
+ * the draw, the way out, and the words of a result. It imports no pawn, champion, chat or scoresheet (test/focus-mode.test.ts).
  */
 
 /**

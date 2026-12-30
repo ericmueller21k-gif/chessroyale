@@ -9,6 +9,7 @@ an adjective about the player stays in the masculine (`Connecté`, `invité`), a
 | --- | --- | --- |
 | HunChess, Classic Gold, the God King, boss names | unchanged | names stay in English (README) |
 | Chess Town | Échecville | a place name |
+| Focus mode | Mode focus | The 1 v 1 switch: a short label over it. |
 | Boss Battle | Défi boss | the mode; "Combat boss" ran wider than "Boss Battle" |
 | Battle Tower | Tour de combat | |
 | Welcome Chest | Coffre d'accueil | "Coffre de bienvenue" wraps in the tutorials' list on a small phone |
