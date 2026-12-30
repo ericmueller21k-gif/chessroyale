@@ -1220,7 +1220,7 @@ export class Town3D {
     return { n, more: this.busy };
   }
   /** A label's picture at world point (x, y, z): its body `size` px tall of its made `made`, its body's bottom middle `dy` px from the point. */
-  private put(key: string, kind: string, a: LabelArt, x: number, y: number, z: number, scale: number, dx: number, dy: number, alpha: number, who = -1): void {
+  private put(key: string, kind: string, a: LabelArt, x: number, y: number, z: number, scale: number, dx: number, dy: number, alpha: number, who = -1, depth = 0): void {
     const l = this.lab;
     l.img = a.cv;
     l.x = x;
@@ -1233,7 +1233,9 @@ export class Town3D {
     l.dx = dx;
     l.dy = dy;
     l.alpha = alpha;
+    l.depth = depth;
     this.engine.label(l);
+    l.depth = 0;
     if (!this.engine.project(x, y, z, this.pt)) return;
     const r = (this.labelsDrawn[this.nLabels++] ??= { text: "", kind: "", x: 0, y: 0, alpha: 0, w: 0, h: 0, size: 0, who: -1 });
     r.who = who;
@@ -1247,7 +1249,7 @@ export class Town3D {
     r.size = scale;
   }
 
-  /** The frame's labels: the name tags (yours always; the others' near you, tags.ts), the homes' names as you come near, a boss's line. */
+  /** The frame's labels: the name tags (yours always, over the rest; the others' near you, tags.ts, a nearer one's over a farther one's), the homes' names as you come near, a boss's line. */
   private labels(now: number): void {
     const f = TOWN_FEEL;
     const v = this.view;
@@ -1294,7 +1296,7 @@ export class Town3D {
       const name = p.name;
       const art = this.art(tk.key, (dpr) => paintTag(name, kind, one ? (dpr * one) / TAG_PX : dpr), tk.last);
       // (Drawn at the size it was made at there, pixel for pixel. Until Dec 23 at `size` itself: made at 9 and shrunk to 8.5, its text went dim.)
-      if (art) this.put(name, kind, art, d.wx, d.wy, d.hz, (one || size) / TAG_PX, 0, -2, a, i);
+      if (art) this.put(name, kind, art, d.wx, d.wy, d.hz, (one || size) / TAG_PX, 0, -2, a, i, p.you ? 0 : d.depth);
       tk.last = art ?? tk.last;
     }
     // The homes' names: as you come within a few squares of a home's ground, over its roof.
@@ -1433,6 +1435,7 @@ export class Town3D {
     l.z = d.hz;
     l.ax = 0.5;
     l.ay = 1;
+    l.depth = you ? 0 : d.depth;
     for (let k = 0; k < ZZZ_ZS; k++) {
       const z = zAt(k, now, s, this.zq);
       l.w = l.h = Math.round(z.size);
@@ -1442,6 +1445,7 @@ export class Town3D {
       l.alpha = d.alpha * z.a;
       this.engine.label(l);
     }
+    l.depth = 0;
     l.crisp = false;
   }
   /** (Tests, `__townRide`) Your trail now (render.ts `marksShown`): the ride's marks showing (by view: side, back, front) and the droplets showing. */
