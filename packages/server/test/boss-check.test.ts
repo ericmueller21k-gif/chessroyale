@@ -375,7 +375,7 @@ describe("the boss's move, played by two devices with one seed (the review's lyi
     expect(hello("p2")[0]).toBe(0);
     expect([person("p1").maiaReady, person("p2").maiaReady, L.core.record.hostId, L.core.record.bossKey]).toEqual([true, true, "p1", key]);
     expect(L.core.record.timer).toEqual(timer);
-    // Truly gone, and back: its Maia is asked about anew, and the work with it.
+    // Truly gone, and back, its hello still saying `awake`: the server goes by the seat it saw drop. Its Maia is asked about anew, and the work with it.
     L.core.disconnect("p2");
     expect(hello("p2").every((n) => n > 0)).toBe(true);
     expect(person("p2").maiaReady).toBeUndefined();

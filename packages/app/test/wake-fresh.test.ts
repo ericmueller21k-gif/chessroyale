@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS, WAKE } from "@chessroyale/core";
-import { START_FEN } from "@chessroyale/chess";
+import { START_FEN, legalMoves } from "@chessroyale/chess";
 import { DUEL_PING } from "@chessroyale/chess/duel";
 import { NetMatch } from "../src/net.ts";
 import { SquadsClient } from "../src/squads.ts";
@@ -244,6 +244,36 @@ describe("back on the page of a live 50 v 50 after a sleep (Dec 30)", () => {
     pass(WAKE.sameWorkMs + 1);
     ask("b1");
     expect(work).toHaveBeenCalledTimes(4);
+    m.dispose();
+  });
+
+  it("the Hidden Boss's four boards: your clock is right though its turn came in the sleep, a move on its way stays and goes again, a bot's move is worked out once", () => {
+    const { m, ws } = inMatch();
+    const x = m as any;
+    const work = (x.hostPhase2 = vi.fn(() => new Promise<void>(() => {})));
+    const four = (turnAt: number) => {
+      const s = turnAt + AHEAD;
+      const boards = [0, 1, 2, 3].map((id) => ({ id, player: id === 0 ? "me" : `b${id}`, name: "", number: id, fen: START_FEN, lastMove: null, history: [], bases: [{ ply: 0, fen: START_FEN }], bankMs: 120_000, turnAt: s, result: null }));
+      return { t: "phase2", p2: { key: "p2", cutAt: s - 90_000, at: s - 90_000, clocksAt: s - 1_000, from: START_FEN, boards, slow: 0, lastSlow: null, ultAt: null } };
+    };
+    const ask = { t: "phase2Ask", id: "w1", fen: START_FEN, elo: 1500, nodes: 1000, moveMs: 500 };
+    say(ws, four(Date.now() - 100));
+    say(ws, ask);
+    page("hidden");
+    sleep(12_000);
+    const turnAt = Date.now() - 9_000;
+    page("visible");
+    say(ws, four(turnAt), 9_000);
+    expect(Math.abs(m.simul!.boards[0]!.turnAt! - turnAt)).toBeLessThanOrEqual(50);
+    const move = legalMoves(START_FEN)[0]!;
+    x.phase2.move(0, move);
+    opens(made[1]!);
+    // (The server hadn't heard it: its word is the board before it.)
+    for (const msg of [welcome, lobby, four(turnAt), ask]) say(made[1]!, msg);
+    expect(m.simul!.boards[0]!.history).toEqual([move]);
+    expect(made[1]!.sent.filter((s) => s.t === "phase2Move")).toEqual([expect.objectContaining({ board: 0, move, ply: 0 })]);
+    expect(work).toHaveBeenCalledTimes(1);
+    expect(m.reconnecting).toBe(false);
     m.dispose();
   });
 

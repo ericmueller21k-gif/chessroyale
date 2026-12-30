@@ -1162,7 +1162,7 @@ export class NetMatch implements GameView {
         }
         return this.phase2.onMessage(m.p2, !!m.refused);
       case "phase2Ask":
-        return void this.hostPhase2(m.id, m.fen, m.elo, m.nodes, m.moveMs);
+        return this.work(m, () => this.hostPhase2(m.id, m.fen, m.elo, m.nodes, m.moveMs));
       case "bossBrain":
         // The battle is on the Maia brain and this device plays the boss (Maia loads during the intro), or (`check`) it was drawn
         // to check his moves (BOSS_CHECK): a computer or a fast tablet loads it, a phone only if its files are saved here already.
