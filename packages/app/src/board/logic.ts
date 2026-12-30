@@ -670,6 +670,10 @@ export const promoPremoveAt = (key: string | undefined, on: boolean): string | n
 export const promoNow = <P extends { at: string; premove?: unknown }>(p: P | null, at: string, premoveAt: string | null = null): P | null =>
   p && p.at === (p.premove ? premoveAt : at) ? p : null;
 
+/** The picker's pieces, each with its square (Eric, Dec 30): the queen on the promotion square, the others down the pawn's own file from it. */
+export const promoPicks = (to: string): readonly { piece: "q" | "n" | "r" | "b"; square: string }[] =>
+  (["q", "n", "r", "b"] as const).map((piece, i) => ({ piece, square: `${to[0]}${to[1] === "8" ? 8 - i : 1 + i}` }));
+
 // ---------------- When the board draws again ----------------
 
 /**
