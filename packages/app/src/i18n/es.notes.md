@@ -12,6 +12,7 @@ Use these words everywhere, so the same thing always has the same name.
 | --- | --- |
 | HunChess, the God King, boss names, Classic Gold | stay in English |
 | boss | jefe |
+| Focus mode | Modo foco |
 | Boss Battle | Contra jefe |
 | Battle Tower | Torre de batalla |
 | Chess Town | Villa Peón |

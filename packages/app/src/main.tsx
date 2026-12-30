@@ -18,6 +18,7 @@ import { WelcomeChestLayer } from "./welcome-chest/Layer.tsx";
 import { ClosedCard } from "./components/ClosedCard.tsx";
 import { SignUpPrompt } from "./components/SignUpPrompt.tsx";
 import { SaidNote } from "./components/SaidNote.tsx";
+import { Popups } from "./components/Popups.tsx";
 import { SiteGateNotice } from "./components/SiteGateNotice.tsx";
 import { SearchBar } from "./components/SearchBar.tsx";
 import { GameInProgress } from "./components/GameInProgress.tsx";
@@ -134,19 +135,22 @@ function Root() {
     <ErrorBoundary>
       <App />
       <ReportSheet />
-      <MaintenanceBanner />
       <SiteGateNotice />
       <SearchBar />
-      {/* (A solo boss battle kept on this device: Resume or Forfeit, over any screen; step 2, Nov 22.) */}
-      <GameInProgress />
-      {/* (A guest's sign-up prompt, over any screen: Dec 2, signup-prompt.ts.) */}
-      <SignUpPrompt />
-      <ClosedCard />
+      {/* (What can pop up by itself: it all waits while a 1 v 1 in Focus mode is played, Dec 30.) */}
+      <Popups>
+        <MaintenanceBanner />
+        {/* (A solo boss battle kept on this device: Resume or Forfeit, over any screen; step 2, Nov 22.) */}
+        <GameInProgress />
+        {/* (A guest's sign-up prompt, over any screen: Dec 2, signup-prompt.ts.) */}
+        <SignUpPrompt />
+        <ClosedCard />
+        {/* (Why your last tap changed nothing, over any screen: said.ts, Dec 24.) */}
+        <SaidNote />
+      </Popups>
       {/* (A tutorial, over any screen: tutorial/, Dec 23.) */}
       <WelcomeChestLayer />
       <TutorialLayer />
-      {/* (Why your last tap changed nothing, over any screen: said.ts, Dec 24.) */}
-      <SaidNote />
     </ErrorBoundary>
   );
 }

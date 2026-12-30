@@ -1,6 +1,7 @@
 import { championFile } from "./champion-load.ts";
 import type { Area } from "./i18n/index.ts";
 import { lazyGroup } from "./lazy.tsx";
+import { focusMode } from "./scoresheets/focus.ts";
 
 /** The areas a match's screens' texts are in (i18n/). Anything else that draws those screens (a tutorial) loads the same. */
 export const GAME_WORDS: readonly Area[] = ["match", "crowd", "squads", "duel", "vote", "results", "boss", "tower"];
@@ -26,12 +27,15 @@ export const game = lazyGroup(
   GAME_WORDS,
 );
 
+/** Focus mode's 1 v 1 screen (screens/DuelFocus.tsx), a small chunk of its own: loaded only by a player who has it on. */
+export const focusScreen = lazyGroup(() => import("./screens/DuelFocus.tsx"), ["duel", "match"]);
+
 /**
  * The 1 v 1 search starts once its stage can be drawn (Dec 21, docs/decisions/2026-12-21-duel-search-after-stage.md): the stage is in the
  * match's chunk, and a search sent before it loaded could meet a waiting opponent at once, so the versus moment (2.5 s, the server's
  * clock) ran out behind the plain loading screen and the game opened on the vote. (A chunk that won't load: the search starts anyway, as
- * before; its screen says so with Try again.)
+ * before; its screen says so with Try again.) In Focus mode, its own screen too: that versus moment is drawn there.
  */
-export const searchOnceDrawn = (q: { start(): void }) => void game.preload().then(() => q.start());
+export const searchOnceDrawn = (q: { start(): void }) => void Promise.all([game.preload(), focusMode() && focusScreen.preload()]).then(() => q.start());
 /** A battle's screens before it starts: a boss's (`boss`) with your champion too (champion-load.ts). */
 export const battleScreens = (boss: boolean) => (boss ? Promise.all([game.preload(), championFile.load()]).then(([m]) => m) : game.preload());
