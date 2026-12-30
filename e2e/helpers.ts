@@ -544,6 +544,17 @@ export async function named(page: Page, name: string) {
   }, name);
 }
 
+/** This device chose to see the searches' puzzles before (Dec 30: with nothing chosen they're hidden). From the page's next load. */
+export async function puzzlesOn(page: Page) {
+  await page.addInitScript(() => {
+    try {
+      if (!localStorage.getItem("brc.searchPuzzlesHidden")) localStorage.setItem("brc.searchPuzzlesHidden", "0");
+    } catch {
+      // No storage.
+    }
+  });
+}
+
 /**
  * Sound off in a match: the gear's list and its Sound switch (MatchMenu.tsx; the same on a phone and a computer).
  */

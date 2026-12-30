@@ -329,11 +329,12 @@ const heldPuzzles = (hidden: boolean, offer = false): Puzzles => ({ hidden, offe
  * screen on a phone), your dressed pawn with its rank, the other platform waiting, the puzzle board, and the row of four buttons. Stills
  * (the clock and the puzzle don't run): `start`, at 0:05, a puzzle's first move played; `mid`, at 0:52 ("Expanding the search…"), a
  * puzzle one right move and its reply in; `solved`, its last move played and the solved word in the board's middle; `hidden`, no
- * puzzles; `offer`, the same with the first search's bubble over "Show puzzles".
+ * puzzles; `offer`, the same at 0:05 with the first search's bubble over "Show puzzles".
  */
 function DuelSearchScene({ step }: { step: "start" | "mid" | "solved" | "hidden" | "offer" }) {
   const computer = useMedia("(min-width: 1024px)");
-  const waited = step === "start" ? 5_000 : 52_000;
+  const early = step === "start" || step === "offer";
+  const waited = early ? 5_000 : 52_000;
   const [since] = useState(() => Date.now() - waited);
   const [puzzle] = useState(() => {
     // (A 2-star puzzle with two of your moves: the first, its reply, then the last.)
@@ -344,7 +345,7 @@ function DuelSearchScene({ step }: { step: "start" | "mid" | "solved" | "hidden"
     return step === "mid" ? st : tryMove(st, p.moves.split(" ")[3]!);
   });
   const wait = { onLocker: noop, onBoss: noop, puzzles: heldPuzzles(step === "hidden" || step === "offer", step === "offer"), puzzle: <SearchPuzzle initial={puzzle} initialWord={step === "solved" ? "Nice solve!" : undefined} /> };
-  const stage = searchStage({ state: { kind: "searching", since } }, since + waited, step !== "start", noop, noop, noop, noop, wait, { name: youName(), look: ETCH_LOOK.w, rank: goldRank(34) }, <FocusSwitch />);
+  const stage = searchStage({ state: { kind: "searching", since } }, since + waited, !early, noop, noop, noop, noop, wait, { name: youName(), look: ETCH_LOOK.w, rank: goldRank(34) }, <FocusSwitch />);
   return (
     <FrontFrame page="queue" nav={computer ? NO_NAV : undefined}>
       <div class="fd-home queueing">
