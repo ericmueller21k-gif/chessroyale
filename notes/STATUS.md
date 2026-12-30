@@ -20,6 +20,13 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+**Dec 30, 19:25Z.** Main 62cadf9ae = champion price 250 (#1948 merged; its only retry was ranked-1v1.spec:609, tapped before the board settled after a resize: the fix is one line on `claude/gallant-hamilton-laoi45`). Inventory (#1945) live and told.
+- **#1949 Back sweep** 14f8f2289 in its full run. After it merges: tell the payment window's author (session_01JuCWRvHWhU1uU15oq5nseZ) to merge main. "Add a bot" sticking was only `--repeat-each` with 2 workers (patch in SMALL.md / notes/patches).
+- **#1944 etchings** author merging main. **signout-seat** e7c08acd5 (A to H in): last small delta with session_01JuCWRv3qvK5bixTvahUJx5, then PR, full lane.
+- **New helpers:** inventory-filters session_01JuCWRto8NJmW7xqNHj9Wnn (Etched filter, the paper opens the etchings, delete off); turtle-calm session_01JuCWRtNZ1LKxWbHvMDjsCd; bramble-bubbles session_01JuCWRs25gctDvsWjn5fzNy (then one fresh review pass); rank-tap-profile-tab session_01JuCWRu1Lqhe8ZZs5wM99w6 (look A sent to Eric); tutorial-champion session_01JuCWRvrN8swVhLRfAweHpn (pictures sent to Eric; he has not answered; falls must land before the light); tutorial-start session_01JuCWRsf2vN4pmYRmPjLzNb; puzzles-default session_01JuCWRvL5V35qNSLxpcYdpm; board-edges-1 session_01JuCWRtDzowmF28zpqRaU3K.
+- "That party has closed." came from a mark left in the browser before Dec 17; puzzles-default makes it forgotten silently.
+- Later, Eric's: trade up 5 duplicates; a safe way to delete items (SMALL.md).
+
 ### Dec 30, 18:57Z
 - **Merged and live:** #1939 captured pieces, #1947 50 v 50 party lead (main 39870d3da: 2,426 passed, 0 flaky). **#1945 Inventory merged** (bebc4b192; 2,428 passed, 0 flaky): live check, tell Eric.
 - **Eric's new asks:** champion price 250 (**#1948**, 912e09db0, full run under way); tutorials (session_01JuCWRsf2vN4pmYRmPjLzNb `claude/tutorial-start`; session_01JuCWRvrN8swVhLRfAweHpn `claude/tutorial-champion`, first pictures go to Eric);
