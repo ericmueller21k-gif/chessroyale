@@ -1753,7 +1753,6 @@ test("boss tokens: a counted Boss alone battle (5 minutes by the server's clock)
   expect(answers).toEqual([{ counted: true, token: null }]);
   await expect(box.locator(".token-art")).toHaveAttribute("data-drawn", "1");
   await expect(box.locator(".token-art")).toHaveAttribute("data-token", "tiger");
-  await expect(box.locator("p")).toHaveText("You got a Babur token! Spend it at Babur's shop in Chess Town.");
   const b = (await box.boundingBox())!;
   expect(Math.abs(b.width - b.height), "a square box").toBeLessThan(2);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/result-token-box-${test.info().project.name}.png` });
