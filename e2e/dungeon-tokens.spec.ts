@@ -145,11 +145,20 @@ async function fillWithin(page: Page, view: string) {
 }
 
 test("the token maze: the roll, a token's tiles glow, a tap walks you there, a piece picked up, the pawn's two-step and staying picked, the big map, Jingle stops the queen on the first tile of his line, a lost fight costs an extra life, and the minimap paints only after a move", async ({ page }) => {
-  // (It takes about 1.5 minutes on a quiet runner since #1550 added the roll, the pickups and the big map; on main's full run it ran past 2
-  // minutes on a busy one (Dec 19), so it gets twice what it needs.)
-  test.setTimeout(240_000);
+  // (It takes about 2.2 minutes on GitHub's phone runs; on Dec 30 a machine nearly three times slower ran out of 4 minutes on the last lines,
+  // so it gets three times what it needs.)
+  test.setTimeout(400_000);
   // (The music's log: the maze's theme carried through Jingle's fight and back, Eric Dec 19.)
   await page.addInitScript(() => void ((window as unknown as { __soundLog: string[] }).__soundLog = []));
+  // (The pop-up's words, written down in the page as they show: a pop-up lasts 2.3 s, and on that slow machine it was gone before the test
+  // looked.)
+  await page.addInitScript(() => {
+    const said: string[] = ((window as unknown as { __popsSaid: string[] }).__popsSaid = []);
+    new MutationObserver(() => {
+      const words = document.querySelector('[data-testid="dt-pop"]')?.textContent;
+      if (words && words !== said.at(-1)) said.push(words);
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  });
   // The roll (Eric, Dec 19), from a fixed seed (`?seed=6`: the rook, then the knight): only the pawn and the lit piece can be used, the
   // rest greyed in place; after a move another piece is lit. The line explains it the first time.
   await page.goto("/dungeon-tokens?seed=6");
@@ -283,7 +292,7 @@ test("the token maze: the roll, a token's tiles glow, a tap walks you there, a p
   expect((await state(page)).grabbed).toEqual(["14,7"]);
   expect((await state(page)).roll).toBe("knight");
   await expect(page.locator('[data-piece="knight"]')).toHaveClass(/dt-rolled/);
-  await expect(page.getByTestId("dt-pop")).toHaveText("You picked up a knight token, and the knight is lit for your next move.");
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __popsSaid: string[] }).__popsSaid.at(-1))).toBe("You picked up a knight token, and the knight is lit for your next move.");
   // The pawn stays picked after its move, its new tiles glowing at once: a tap on one moves it again with no tap on the token.
   await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "picked");
   await expect(page.locator('[data-piece="pawn"]')).toHaveAttribute("aria-pressed", "true");
