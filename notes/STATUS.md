@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30, 22:16Z:** #1953 (tap your rank, profile tab) merged and live, main 9346e8afd, told. Board edges part 2 asked twice about the Hidden Boss's four boards on a
+  computer: answer A (the big board stays centered, the three small ones grow; no guard changes) plus the watched player's name moving beside the small boards.
+
 - **Dec 30, 22:05Z:** merged and live: #1958 (inventory filters, main 3d2bf574f, told) and #1959 (crate tap fix, main e1c4c59e0; its full run going).
   **#1963** (mine, de2bfbb86) = two test faults fixed at their causes: Chandy's smoke test (1...b5 kept the bishop from a6; the earlier reading "he leaves
   the bishop" was wrong) and the phone asleep in Squads. My branch was restarted from main.
