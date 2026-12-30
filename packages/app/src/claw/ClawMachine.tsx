@@ -2,6 +2,7 @@ import { render } from "preact";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
 import { BOSS_CRATES, CLAW, adminFirst, bossCrateDef, tokenBossName, type BossCrateDef } from "@chessroyale/core";
 import { grantTestItems, playClawOnServer } from "../account.ts";
+import { adminTools } from "../admin-tools.ts";
 import { Fit } from "../components/Fit.tsx";
 import { TokenArt } from "../components/TokenArt.tsx";
 import { t } from "../i18n/index.ts";
@@ -37,7 +38,7 @@ const testSeed = (): number | undefined => {
 export function ClawMachine({ onClose }: { onClose: () => void }) {
   const { profile } = useAccount();
   const tokens = profile?.locker?.tokens ?? {};
-  const admin = !!profile?.admin;
+  const admin = adminTools();
   const [s, dispatch] = useReducer(clawStep, CLAW_START);
   const [granting, setGranting] = useState(false);
 
