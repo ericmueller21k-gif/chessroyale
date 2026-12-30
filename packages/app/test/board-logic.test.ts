@@ -8,6 +8,8 @@ import {
   SLIDE_MS,
   boardInputs,
   boardSize,
+  castleAim,
+  promoPicks,
   cellOf,
   destsFor,
   dragStarted,
@@ -309,6 +311,21 @@ describe("Chess960 castling on the board", () => {
   });
 });
 
+describe("the king taken onto its own rook (Dec 30)", () => {
+  const home = readPieces("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1");
+  it("means the square it castles to, both ways, for both colors", () => {
+    expect([castleAim(home, "e1", "h1"), castleAim(home, "e1", "a1"), castleAim(home, "e8", "h8"), castleAim(home, "e8", "a8")]).toEqual(["g1", "c1", "g8", "c8"]);
+  });
+  it("means itself for anything else: another square, another piece, their rook, a king that has left home", () => {
+    expect(castleAim(home, "e1", "f1")).toBe("f1");
+    expect(castleAim(home, "e1", "h8")).toBe("h8");
+    expect(castleAim(home, "h1", "e1")).toBe("e1");
+    expect(castleAim(readPieces("4k3/8/8/8/8/8/8/4K2N w - - 0 1"), "e1", "h1")).toBe("h1");
+    expect(castleAim(readPieces("4k3/8/8/8/8/8/8/4K2r w - - 0 1"), "e1", "h1")).toBe("h1");
+    expect(castleAim(readPieces("4k3/8/8/8/8/8/8/3K3R w - - 0 1"), "d1", "h1")).toBe("h1");
+  });
+});
+
 describe("which piece went where", () => {
   let id = 1;
   const ids = () => id++;
@@ -545,4 +562,9 @@ describe("the promotion picker closes when the board moves on (Dec 6, audit pass
     const normal = { from: "e7", to: "e8", at: promoAt(fen, true) };
     expect(promoNow(normal, promoAt(moved, true), promoPremoveAt("raid:w", true))).toBeNull();
   });
+});
+
+it("a promotion's pieces: the queen on its square, the others down the pawn's own file, either color (Eric, Dec 30)", () => {
+  expect(promoPicks("a8").map((p) => p.piece + p.square)).toEqual(["qa8", "na7", "ra6", "ba5"]);
+  expect(promoPicks("h1").map((p) => p.piece + p.square)).toEqual(["qh1", "nh2", "rh3", "bh4"]);
 });

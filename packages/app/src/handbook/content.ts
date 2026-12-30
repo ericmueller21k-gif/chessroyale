@@ -539,7 +539,7 @@ function crates(src: HandbookSources): HandbookSection {
   // (The tutorials' free crates and the Welcome Chest, once the tutorials are out for players.)
   const pool = TUTORIAL.crates ? tutorialPool().length : 0;
   const chest = TUTORIAL.live ? `${pool ? `
-- **You get a free crate the first time you finish each tutorial.** It's one of ${n(pool, "crate")}, each equally likely, at that crate's own odds. Its item can never be traded or forged.` : ""}
+- **You get a free crate the first time you finish each tutorial.** It's one of ${n(pool, "crate")}, each equally likely, at that crate's own odds. Its item can never be traded or etched.` : ""}
 - **The Welcome Chest** is your prize for finishing every tutorial. It gives ${n(CHEST_SLOTS.length, "item")}${chestSure() ? ", and one of them is always Legendary or Mythic" : ""}.${C.capsule.length && chestChampions().length ? " It also gives a random champion." : ""} None of it can be traded. The chest's page shows every chance.` : "";
   return {
     id: "crates",
@@ -587,7 +587,7 @@ function xp(src: HandbookSources): HandbookSection {
     id: "xp",
     title: "XP, quests and coins",
     body: `
-- **Every game of ${num(X.minMoves)} moves or more that you finish earns XP.** Longer games earn more, a win adds up to ${num(X.win)}, and each level takes ${num(X.perLevel)} XP.
+- **Every game of ${num(X.minMoves)} moves or more that you finish earns XP.** A 50 v 50 that cuts you sooner earns it too. Longer games earn more, a win adds up to ${num(X.win)}, and each level takes ${num(X.perLevel)} XP.
 - **Guests can try the first ${num(GUEST.bosses)} bosses for ${num(GUEST.trialMinutes)} minutes.** Signing up is free and opens everything else, including XP.
 - **Your first game each day with ${num(X.dailyMinMoves)} or more moves of your own** gives +${num(X.dailyBonus)} XP and a crate.${X.firstDailyKeys ? ` Your very first one also gives ${X.firstDailyKeys === 1 ? "a crate key" : n(X.firstDailyKeys, "crate key")}.` : ""}
 - **Play one of those every day to build a day streak.** Day 3 of each week of your streak adds a crate key, and day 7 adds a boss crate of your choice. You can miss one day in any 7 and keep your streak.
@@ -695,17 +695,17 @@ export function scoresheets(): HandbookSection {
   const odds = ETCH_TIERS.map((t) => `${ETCH_TIER_NAMES[t]} ${pct(tierChance(t), 2)}`).join(", ");
   return {
     id: "scoresheets",
-    title: "Scoresheets and the Forge",
+    title: "Etchings",
     body: `
-**An etching on an item keeps count of something you do while you wear it,** like the pawns you take or the rooks you take with a knight. Each item's etchings are on its scoresheet, which you can see on the item's card. The counts stay with the item, even when you trade it.
+**An etching on an item keeps count of something you do while you wear it,** like the pawns you take or the rooks you take with a knight. You can see an item's etchings on its card. The counts stay with the item, even when you trade it.
 
-- **The blacksmith in the town shop sells forges for ${n(T.forgePrice, "coin")}.** A forge etches one etching onto an item you pick, and its tier is random: ${odds}. Within a tier, every etching is equally likely. In Belgium, forges can't be bought with coins.
-- **${FORGE_LINES.block.tier}** Welcome items, HunChess rides and the Weekly Cup's prize can't be forged.
-- **An item has ${n(T.slots, "slot")}.** A Silver, Gold or Platinum etching takes one, and a Transcendent etching takes all ${num(T.slots)} and counts one piece's captures, moves and checks. Forging onto a full item replaces an etching you pick, and that etching's count is gone for good.
+- **The blacksmith in the town shop etches an item for ${n(T.forgePrice, "coin")}.** You pick the item, and the etching's tier is random: ${odds}. Within a tier, every etching is equally likely. In Belgium, etchings can't be bought with coins.
+- **${FORGE_LINES.block.tier}** Welcome items, HunChess rides and the Weekly Cup's prize can't be etched.
+- **An item has ${n(T.slots, "slot")}.** A Silver, Gold or Platinum etching takes one, and a Transcendent etching takes all ${num(T.slots)} and counts one piece's captures, moves and checks. Etching a full item replaces an etching you pick, and that etching's count is gone for good.
 - **When you open one of these items from a crate, it has a ${pct(T.crateChance, 0)} chance of coming with its own etching.** That one is shown in your games and is never replaced. In a 1 v 1, when a move adds to it, both players see its new count pop up by your clock, and either player can tap your pawn to see it. Focus mode in Settings turns the pop-ups off.
 - **Only online games against other people count,** and games in private lobbies don't.
-- **An item you forge can be traded again ${n(T.forgedTradeDays, "day")} after.**
-- **The Item Forger quest gives you a forge and the Forge Crate for playing ${n(QUESTS.forger.target, "game")}, and the item in that crate can be forged but never traded.**
+- **You can't trade an item for ${n(T.forgedTradeDays, "day")} after the blacksmith etches it.**
+- **The Item Forger quest gives you an etching and the Forge Crate for playing ${n(QUESTS.forger.target, "game")}.** You can etch the item in that crate, but you can never trade it.
 `,
   };
 }

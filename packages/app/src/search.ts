@@ -1,5 +1,5 @@
 import { t } from "./i18n/index.ts";
-import { isMuted, play, warmSounds } from "./sound.ts";
+import { isMuted, playFound, warmSounds } from "./sound.ts";
 import { haptic } from "./haptics.ts";
 
 /**
@@ -120,7 +120,7 @@ export function watchSearch(f: () => void): () => void {
 
 /** A match found while you browse: a sound and a short buzz (the buzz off with Sound off, as it always was for 1 v 1). */
 export function searchFoundAlert() {
-  play("bannerStart");
+  playFound();
   if (!isMuted()) haptic("duelFound");
 }
 

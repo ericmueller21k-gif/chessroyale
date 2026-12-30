@@ -167,7 +167,7 @@ export class GlobalChatStore {
         this.error = chatBlockText(body.block);
       } else {
         if (typeof body.retryMs === "number") this.waitUntil = Date.now() + body.retryMs;
-        this.error = fromServer(body.message) ?? t("chat.failed", { code: res.status });
+        this.error = fromServer(body.message) ?? t("chat.failed");
       }
     } catch {
       this.error = t("chat.noReach");

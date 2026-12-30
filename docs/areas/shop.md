@@ -186,7 +186,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   animation but the bundle's drop; one size through every step (shop.spec measures the crate's, the key's and the bundle's). CSS: `.shop-pop*` in styles.css.
 - **A buy's odds** (Dec 23; [2026-12-23-buy-odds.md](../decisions/2026-12-23-buy-odds.md)): under the coin rows, every random buy shows its odds by rarity (a champion's:
   its colors), the rarest item's chance, a crate's bonus item, a crate with its key in coins, and dollars only while coins are sold (`PAYMENTS.live`; tests: `?coinsales`). The facts are
-  `components/buy-odds.ts`, from core's `offerOdds`, `keyOdds`, `crateAndKey`, `centsForCoins` (the cheapest packs that cover the price); `BuyOdds.tsx` draws them, and the Forge window uses its rows. Chances show one place from 1% up and two under it (the Handbook's are exact). Tests: app
+  `components/buy-odds.ts`, from core's `offerOdds`, `keyOdds`, `crateAndKey`, `centsForCoins` (the cheapest packs that cover the price); `BuyOdds.tsx` draws them, and the blacksmith's window uses its rows. Chances show one place from 1% up and two under it (the Handbook's are exact). Tests: app
   `buy-odds.test.ts` (against the Handbook's table and the real rolls), shop.spec "crates and the bundle".
 - **The bundle's drop** (Dec 21; [2026-12-21-bundle-drop.md](../decisions/2026-12-21-bundle-drop.md)): bought, the bundle's art box (196 × 124 at every step) shows
   `BundleDrop` (components/BundleDrop.tsx; timings `BUNDLE_DROP`): the crates it gave, in their own art, fall onto a stack (a Mythic Crate on top) with the crate
@@ -443,7 +443,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   - **The result screen** (`components/TokenBox.tsx`, on `ResultsScreen` for any boss battle): when the server says the battle dropped
     you a token, a square box in the gambling warning's look (the locker's dialog), the token turning in it, **"You got a Babur token!"**
     (`tokenGotLine`: "an Alfil token", "a Boingo token"), then **"Spend it at Babur's shop in Chess Town."** where that boss's shop sells
-    a crate (`tokenSpendLine`, Dec 30), and **OK** (Escape or a tap outside close it too). Solo: the finish's answer.
+    a crate (`tokenSpendLine`; both the app's `boss-tokens.ts`, in every language, Dec 30), and **OK** (Escape or a tap outside close it too). Solo: the finish's answer.
     Online: `GET /api/boss/token?battle=CODE`, asked at 0.7, 2.2, 5.2, 11 and 21 s after the results while the room writes them.
   - **The inventory** (the Crates tab, `TokenStock`): under Ready to open, **"Boss tokens"** (even rows, none left alone: `tokenColumns`, Dec 24): every live boss's token with its count in a
     badge (Dec 6; "× N" before), greyed at none (shown, not hidden), an admin's admins-first boss's too. **Keys are counted now** (`wallets.crate_keys`; the Crates tab's "Keys × ∞" became the real count), and a boss crate
@@ -606,7 +606,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
 
 - **The crate opening** (Nov 24; [2026-11-24-crate-open-build.md](../decisions/2026-11-24-crate-open-build.md); `crate-open/`): every
   crate opens the same way (its page's Open, the Welcome Crate, a boss crate's "Open now" in its shop, Boingo's claw machine), on its own
-  layer over the screen it came from (`OpenLayer`): the whole phone screen (an upright tablet's too, its stage scaled up whole to the
+  layer over the screen it came from (`OpenLayer`; over Chess Town the back gesture is its Done, `back`, or nothing yet; only a list in it with
+  `overscroll-behavior: contain` scrolls): the whole phone screen (an upright tablet's too, its stage scaled up whole to the
   window as a computer's is, up to 1.8: Dec 2), or a computer's middle column, top to bottom, on a blue-black
   background; the screen under it stays as it was, and draws nothing while it's up: the town and the shop rooms stop their frames
   (`crate-open/cover.ts`, Dec 2; [2026-12-02-boss-crate-open.md](../decisions/2026-12-02-boss-crate-open.md)), so a boss crate's opening

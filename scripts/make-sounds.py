@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
 The default piece sounds, ours, made here from nothing: packages/app/public/sounds/move.mp3 ("Classic knock"),
-capture.mp3 ("Classic double knock") and castle.mp3 (castling). Eric, Dec 1, 2026, after six rounds of listening:
+capture.mp3 ("Classic double knock"), castle.mp3 (castling) and, since Dec 30, check.mp3 (a check). Eric, on the first three, Dec 1, 2026, after six rounds of listening:
 "Yep, you got it now. Do letter A over B. A is the way to go." (docs/decisions/2026-12-01-own-sounds.md).
 
-    python3 scripts/make-sounds.py            # needs numpy and ffmpeg; writes the three mp3s and prints their numbers
+    python3 scripts/make-sounds.py            # needs numpy and ffmpeg; writes the four mp3s and prints their numbers
 
 How a knock is made: a very short push (a bump under a millisecond long plus a pinch of noise: the moment of contact)
 rings a handful of damped resonances (the wood: each a sine that dies away), with a burst of hiss on top (the snap that
@@ -27,7 +27,9 @@ BANDS = [(0, 200), (200, 500), (500, 1000), (1000, 2000), (2000, 4000), (4000, 2
 # What each sound is leveled and cut to, measured from the files these replaced (decoded mp3): loudness as K-weighted
 # energy over one 400 ms block (BS.1770's weighting: the sounds are too short for a LUFS meter's own 400 ms), and the
 # decoded length.
-TARGET = {"move": {"lufs": -31.3, "ms": 42}, "capture": {"lufs": -29.4, "ms": 239}, "castle": {"lufs": -29.2, "ms": 364}}
+TARGET = {"move": {"lufs": -31.3, "ms": 42}, "capture": {"lufs": -29.4, "ms": 239}, "castle": {"lufs": -29.2, "ms": 364},
+          # (Check, Dec 30: new, so as loud as the take Eric picked.)
+          "check": {"lufs": -27.6, "ms": 190}}
 
 
 # ---------- the synth ----------
@@ -142,7 +144,7 @@ MOVE_SNAP = [(1800, -30), (2500, 0), (3500, -9), (5000, -25), (7500, -22), (1200
 CLICK_SNAP = [(2400, -30), (3000, 0), (3900, 0), (5000, -16), (7500, -25), (12000, -42), (16000, -52)]
 
 
-# ---------- the three sounds ----------
+# ---------- the four sounds ----------
 
 def move_knock():
     """The move, before leveling. A piece doesn't land once: it touches again 3 ms later, and the wood keeps faintly
@@ -191,6 +193,23 @@ def castle_knock():
 
 # ---------- measuring and leveling ----------
 
+def check_piece(freq, seed):
+    """One of check's two knocks: castling's, harder and brighter still (the capture click's snap), `freq` times the move knock's pitch."""
+    wood = scale(MOVE_WOOD + [(1500, 1.6, 0.7), (1900, 1.4, 0.7), (2400, 1.2, 0.5), (3100, 1.0, 0.35)], freq, 0.85)
+    return place(40,
+                 (1, 0, knock(wood, 38, 0.28, 0.2, seed=seed, floor_hz=260, crisp=(-7, 1.4, CLICK_SNAP))),
+                 (3.5, -13, knock(scale(wood, 1.03), 28, 0.3, 0.15, seed=seed + 1, floor_hz=260, crisp=(-12, 1.4, CLICK_SNAP))))
+
+
+CHECK_GAP_MS = 125
+
+
+def check_knock(gap_ms=CHECK_GAP_MS):
+    """Check, before leveling (Eric's pick of three, Dec 30: C, with "a slight more delay between the double tap"): two short, bright knocks,
+    the second higher. Closer together than the capture's (151.5 ms), and both of them ticks, with no landing."""
+    return place(gap_ms + 65, (0, -1.5, check_piece(1.12, 11)), (gap_ms, 0, check_piece(1.42, 15)))
+
+
 def k_loudness(x):
     """K-weighted energy over one 400 ms block, in LUFS (BS.1770's two filters, worked out for 44.1 kHz)."""
     x = np.concatenate([x.astype(float), np.zeros(int(0.15 * SR))])
@@ -228,7 +247,7 @@ def leveled(kind, x, path):
     return x
 
 
-BUILD = {"move": move_knock, "capture": capture_knock, "castle": castle_knock}
+BUILD = {"move": move_knock, "capture": capture_knock, "castle": castle_knock, "check": check_knock}
 
 
 def make(kind, path=None):

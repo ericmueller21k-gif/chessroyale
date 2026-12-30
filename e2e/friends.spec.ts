@@ -731,21 +731,29 @@ test("50 v 50 Party: Leave while the party you were in is still connecting goes 
     await page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Party/ }).click();
     await page.getByRole("button", { name: "PLAY", exact: true }).click();
   };
-  await party();
-  await expect(page.getByRole("button", { name: "Find match" })).toBeEnabled();
-  expect(made).toHaveLength(1);
-  // (Home with the party remembered, as after its match; its server says nothing from here.)
-  await page.evaluate(() => localStorage.removeItem("brc.crowdparty.screen"));
-  silent = true;
-  await page.goto("/?nolanding");
-  await party();
-  await expect(page.locator(".fd-queue-line")).toHaveText("Connecting…", { timeout: 10_000 });
-  await page.locator(".fd-party-leave").click();
-  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
-  await page.waitForTimeout(1_500);
-  expect(made, "no new party").toHaveLength(1);
-  await expect(page.locator(".fd-party-leave")).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem("brc.crowdparty.current"))).toBeNull();
+  for (const back of ["a reload with its screen up", "home's Party"]) {
+    silent = false;
+    made.length = 0;
+    await party();
+    await expect(page.getByRole("button", { name: "Find match" })).toBeEnabled();
+    expect(made, back).toHaveLength(1);
+    // (Its server says nothing from here.)
+    silent = true;
+    if (back === "home's Party") {
+      // (Home with the party remembered, as after its match. The mark that brings its screen back goes as the new page starts: the old one
+      // writes it again whenever it draws, so taken off there it could be back by the load. Dec 30, #1927's retry.)
+      await page.addInitScript(() => localStorage.removeItem("brc.crowdparty.screen"));
+      await page.goto("/?nolanding");
+      await party();
+    } else await page.reload();
+    await expect(page.locator(".fd-queue-line"), back).toHaveText("Connecting…", { timeout: 10_000 });
+    await page.locator(".fd-party-leave").click();
+    await expect(page.getByRole("button", { name: "PLAY", exact: true }), back).toBeVisible();
+    await page.waitForTimeout(1_500);
+    expect(made, `${back}: no new party`).toHaveLength(1);
+    await expect(page.locator(".fd-party-leave"), back).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem("brc.crowdparty.current")), back).toBeNull();
+  }
 });
 
 test("50 v 50's cut: your party's friends have the queue's dashed ring on their seats, inside them; you keep yours (Dec 30)", async ({ page }) => {
@@ -897,8 +905,12 @@ test("a Squads party (Dec 30): the friends sheet says a friend is in once they'v
   const box = bo.page.locator(".sq-party .fd-code");
   const join = bo.page.getByRole("button", { name: "Join party" });
   await box.fill("ZZZZZ");
+  const card = () => bo.page.locator(".sq-party").boundingBox();
+  const before = await card();
   await join.click();
   await expect(bo.page.locator(".sq-party .fd-error")).toHaveText("There's no party with that code.");
+  // (The card keeps its size and place as it says so: Dec 30.)
+  expect(await card()).toEqual(before);
   await box.selectText();
   await bo.page.keyboard.insertText(` ${code.toLowerCase()} `);
   await expect(box).toHaveValue(code);

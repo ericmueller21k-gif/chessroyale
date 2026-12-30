@@ -83,8 +83,8 @@
   "crates.bonusItemAt": "Бонусный предмет · {chance}",
   "crates.welcomeAbout": "Welcome Crate 1 — за первый визит, Welcome Crate 2 — за {n} законченных партий в любом режиме или с любым боссом. Маунты в них всегда разные.",
   "crates.rides": "Возможные маунты",
-  "crates.forgeLine": "Из твоего Forge Crate. Его можно ковать у кузнеца.",
-  "crates.forgeBlurb": "Один предмет «Легенда» или «Мифик», который можно ковать",
+  "crates.forgeLine": "Из твоего Forge Crate. Кузнец в городской лавке может нанести гравировку.",
+  "crates.forgeBlurb": "Один предмет «Легенда» или «Мифик» для гравировки",
   "crates.haveOne": "У тебя 1 · Ключ не нужен",
   "crates.chestBlurb": "Твой приз за все пройденные обучения",
   "crates.chestSure": "Один предмет всегда «Легенда» или «Мифик».",
@@ -152,5 +152,6 @@
   "crates.kingEffect": "Эффект God King",
   "crates.on": "Вкл.",
   "crates.moreKingEffects": "Другие эффекты God King: {shop}",
-  "crates.shopLink": "Лавка ›"
+  "crates.shopLink": "Лавка ›",
+  "crates.toSmith": "▶ К кузнецу"
 }

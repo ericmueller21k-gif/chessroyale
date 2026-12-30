@@ -8,7 +8,7 @@ import { CutRewardCard } from "../components/RewardBox.tsx";
 import { useCutReward } from "../cut-reward.ts";
 import { CROWD_PARTY_MAX, BOSS_TIERS, type SoloBot, FRONT_DOOR, adminPlayable, bossDef, bossIdFromLink, bossThreat, canPick, dungeonOnly, menuBosses, unlockBosses, CROWD_SETTINGS, DEFAULT_SETTINGS as S, MATCHMAKING, MATCHMAKING_TYPES, PRIOR_RATING, RAID_SETTINGS, SQUADS, TUTORIAL, type BossDifficultyId, type MatchmakingType, type ModeChoiceId, type Pausable, type RankMode } from "@chessroyale/core";
 import { useAccount } from "./Profile.tsx";
-import { warmLocker } from "./Crates.tsx";
+import { ForgeCrateOpening, warmLocker } from "./Crates.tsx";
 import { bossAloneElo, chosenDifficulty, rememberDifficulty } from "../boss-difficulty.ts";
 import { powersLine } from "../power-words.ts";
 import { BossDifficulty } from "../components/BossDifficulty.tsx";
@@ -64,6 +64,7 @@ import { markPopSeen, popDue, unseenEvent, useEvents } from "../events.ts";
 import { TOWN_PICTURE, TOWN_SCENE, TOWN_SKY, TOWN_SNOW } from "../home-art/town.ts";
 import { setSearchOnHome, type AwaySearch } from "../search.ts";
 import { fetchTownAhead } from "../town/baked-files.ts";
+import { goToRoom } from "../town/spot.ts";
 import { clockShown } from "../clock-text.ts";
 import { hasFinishedGame, popupFree, popupVisitFree, startHomeVisit, takePopup } from "../first-games.ts";
 import { JoinCode, typedCode } from "../components/JoinCode.tsx";
@@ -234,6 +235,7 @@ export function BossMenu({
   }, []);
   return (
     <div class="boss-menu-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <BackStep onClose={onClose} />
       <div class="boss-menu" role="dialog" aria-modal="true" aria-labelledby="boss-menu-title">
         <div class="boss-menu-head">
           <div>
@@ -856,8 +858,8 @@ export function HomeScreen({
     setBossMenu(null);
     onSolo("raid");
   };
-  // (An invite's code can arrive once its lobby is known to be open.)
-  useEffect(() => {
+  // (An invite's code can arrive once its lobby is known to be open. A layout effect, as `intent`'s below.)
+  useLayoutEffect(() => {
     if (joinCode) setFriends(true);
   }, [joinCode]);
   // What PLAY would start, if it's resting: Squads, 1 v 1 (PAUSE_RANKED1V1), Solo (you and bots), or 50 v 50 online.
@@ -971,7 +973,9 @@ export function HomeScreen({
   const taking = useTakeIn(TUTORIAL.parts[0], !touring);
   // (Nor under "Confirm your email" or the password's card, over home after a sign-up or a sign-in: one at a time, Dec 24.)
   const { confirming, passwording } = useAccount();
-  const carded = !!confirming || !!passwording;
+  // (The Item Forger's crate, opened right here, Dec 30: the item first, then the blacksmith's window in the town shop.)
+  const [forgeCrate, setForgeCrate] = useState(false);
+  const carded = !!confirming || !!passwording || forgeCrate;
   const tourUp = !!useTutorialOpen() || touring || taking || carded;
   // (Never opening by itself over the queue or another notice: it waits for the next home visit. Review of #575, m3. Nor over the
   // walkthrough: it opens, if still due, once that closes.)
@@ -987,7 +991,11 @@ export function HomeScreen({
     setQuestsClosed(true);
   }, [quests.close]);
   const forgerUp =
-    profile?.locker?.scoresheets?.crate?.notice === true && !tourUp && !inHand && !queueing && !quests.open && quests.settled && !otherNoticeUp() && (questsClosed || popupFree("forger"));
+    profile?.locker?.scoresheets?.crate?.notice === true && !forgeCrate && !tourUp && !inHand && !queueing && !quests.open && quests.settled && !otherNoticeUp() && (questsClosed || popupFree("forger"));
+  const toSmith = () => {
+    goToRoom("shop", "aside");
+    onChessTown();
+  };
   useLayoutEffect(() => {
     if (forgerUp && !questsClosed) takePopup("forger");
   }, [forgerUp]);
@@ -997,7 +1005,14 @@ export function HomeScreen({
   // week at most (events.ts popDue; Eric, Dec 17), never for an event you've already seen it for, by itself or a tap, and never over the
   // walkthrough, a search or another notice. `?events=open` opens it (a test switch and a link).
   const events = useEvents();
-  const [eventsOpen, setEventsOpen] = useState(() => new URLSearchParams(location.search).get("events") === "open");
+  const [eventsOpen, setEventsOpen] = useState(() => {
+    // (The link opens it once, so it goes as it's read, before the pop-up's own step: back on home, or a reload, doesn't open it again.)
+    const q = location.search;
+    const rest = q.replace(/([?&])events=open(&|$)/, (_, before, after) => (after ? before : ""));
+    if (rest === q) return false;
+    history.replaceState(history.state, "", location.pathname + rest + location.hash);
+    return true;
+  });
   useHoldTutorials(carded || queueing || !!raid || friends || party || !!bossMenu || botBox || chatSheet || quests.open || eventsOpen || !!cut.reward);
   // (Home's one pop-up a visit, after a first finished game: first-games.ts, Dec 3. A tap on the Events card always opens it.)
   const due = popDue(events);
@@ -1008,8 +1023,9 @@ export function HomeScreen({
     markPopSeen(due, true);
     setEventsOpen(true);
   }, [due, tourUp, queueing, inHand, !!notice, finished]);
-  // What the side menu or /bosses asked home to open: opened once, then forgotten (onIntentUsed).
-  useEffect(() => {
+  // What the side menu or /bosses asked home to open: opened once, then forgotten (onIntentUsed). (A layout effect: the window is there from
+  // home's first draw, and an effect runs after the paint, so a close before it was undone: the window opened again. Dec 30.)
+  useLayoutEffect(() => {
     if (!intent) return;
     if (intent.kind === "boss" && !rest("solo")) setBossMenu("pick");
     if (intent.kind === "friends") setFriends(true);
@@ -1067,9 +1083,15 @@ export function HomeScreen({
       <TutorialsLink />
     </section>
   );
+  const closeFriends = () => {
+    setFriends(false);
+    if (joinCode) onInviteClosed?.();
+  };
   // The sheets and menus either view can open (and chat moderation's notice).
   const overlays = (
     <>
+      {/* (Its step here, not in the sheet: the town draws the same sheet in a layer, which has its own.) */}
+      {friends && <BackStep onClose={closeFriends} />}
       {friends && (
         <FriendsSheet
           mode={lobbyMode}
@@ -1090,10 +1112,7 @@ export function HomeScreen({
             setFriends(false);
             onFriends();
           }}
-          onClose={() => {
-            setFriends(false);
-            if (joinCode) onInviteClosed?.();
-          }}
+          onClose={closeFriends}
         />
       )}
       {botBox && (
@@ -1123,7 +1142,8 @@ export function HomeScreen({
       {/* (The Welcome Crate earned, Nov 6: its one-time notice; WelcomeNotice.tsx.) */}
       <WelcomeNotice held={tourUp || inHand} onShop={onShop} />
       {/* (The Item Forger done, Dec 17: its one-time pop-up; scoresheets/ItemForger.tsx.) */}
-      {forgerUp && <ItemForgerDone onGo={onChessTown} />}
+      {forgerUp && <ItemForgerDone onOpen={() => setForgeCrate(true)} onGo={toSmith} />}
+      {forgeCrate && <ForgeCrateOpening onClose={() => setForgeCrate(false)} toSmith={toSmith} />}
       {cut.reward && <CutRewardCard reward={cut.reward} onClose={cut.close} />}
       {/* (Each with its own step in the history, as a page layer's: the phone's back gesture closes it, Dec 3.) */}
       {chatSheet && !computer && (

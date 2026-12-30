@@ -45,7 +45,6 @@
   "common.difficulty.hardest": "Очень сложно",
   "common.screenFailed": "Экран не загрузился",
   "common.screenFailedAbout": "Проверь соединение и попробуй ещё раз.",
-  "common.failedCode": "Что-то пошло не так ({code}).",
   "common.gotIt": "Понятно",
   "common.done": "Готово",
   "common.home": "Главная",

@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { crc32 } from "node:zlib";
-import { BOSS_ADMIN_FIRST, CAPACITY } from "@chessroyale/core";
+import { ADMIN, BOSS_ADMIN_FIRST, CAPACITY } from "@chessroyale/core";
 import { describe, expect, it, vi } from "vitest";
 import { createGuest, createSession, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
 import { BAN_HEADER } from "../src/ban-gate.ts";
@@ -40,7 +40,7 @@ async function setUp() {
       env as never,
       { waitUntil: () => {}, passThroughOnException: () => {} } as never,
     ) as Promise<Response>;
-  return Object.assign(ask, { env, sql, session });
+  return Object.assign(ask, { env, sql, session, who });
 }
 
 describe("the soundtrack", () => {
@@ -59,6 +59,10 @@ describe("the soundtrack", () => {
     const out = await listed("player");
     // (An admin seeing the game as a player: a player's list.)
     expect(((await (await ask("/tracks/list.json?as=player", "admin")).json()) as { songs: Song[] }).songs.map((s) => s.id)).toEqual(out);
+    // (By the device's cookie alone too, as every extra of an admin's: admin.ts playsAsAdmin. A song's own address with it.)
+    const seen = { cookie: `hc_session=${ask.who.admin}; ${ADMIN.viewCookie}=0` };
+    expect(((await (await ask("/tracks/list.json", "admin", seen)).json()) as { songs: Song[] }).songs.map((s) => s.id)).toEqual(out);
+    expect([(await ask("/tracks/hidden-boss.mp3", "admin", seen)).status, (await ask("/tracks/hidden-boss.mp3", "admin")).status]).toEqual([(await ask("/tracks/hidden-boss.mp3", "player")).status, 200]);
     for (const id of ["hidden-boss", "hidden-boss-prelude", "stranger", "santa", "dungeon-holiday", ...BOSS_ADMIN_FIRST]) expect(out).not.toContain(id);
     // (Their numbers run on from 1: a gap would say a song is missing.)
     expect(songs.filter((s) => out.includes(s.id)).map((s) => s.n)).toEqual(out.map((_, i) => i + 1));

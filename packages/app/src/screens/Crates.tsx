@@ -4,7 +4,7 @@ import type { ComponentChildren, JSX } from "preact";
 import { Fragment } from "preact";
 import { memo } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { useInnerStep } from "../back-steps.ts";
+import { BackStep, useInnerStep } from "../back-steps.ts";
 import { useRedrawOn } from "../hooks.ts";
 import {
   BOSS_CRATES,
@@ -97,7 +97,7 @@ import { showChest, useChestShown } from "../tutorial/ChestButton.tsx";
 import { WelcomeChestArt } from "../welcome-chest/ChestArt.tsx";
 import { chestWaits } from "../welcome-chest/unseen.ts";
 import { sayWhy } from "../said.ts";
-import { account, boardsOn, pickBoard, deleteLockerItems, equipLockerItem, equipShopItem, grantSnowman, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, priceNow, putOnBoard, setPawnColor, type EtchingView, type ForgeCrateOpened, type Locker, type OpenForce, type Opened, type OpenedCrate, type OpenedEtching } from "../account.ts";
+import { account, answerLost, boardsOn, pickBoard, deleteLockerItems, equipLockerItem, equipShopItem, forgerNoticeSeen, grantSnowman, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, priceNow, putOnBoard, setPawnColor, type EtchingView, type ForgeCrateOpened, type Locker, type OpenForce, type Opened, type OpenedCrate, type OpenedEtching } from "../account.ts";
 import { BOARD_COLORS, BOARD_SIDES, boardPick, onPrefsChange } from "../prefs.ts";
 import { BoardPlaces, RandomBoard, boardName, sidesOf, type Place } from "../components/BoardPlaces.tsx";
 import { adminTools } from "../admin-tools.ts";
@@ -126,6 +126,7 @@ import { bossCratesShown, readShowUnowned, saveShowUnowned } from "../boss-crate
 import { BoostCrateDialog, BoostCrateRow } from "../components/BoostCrate.tsx";
 import { CoinBoostCrateArt, CrateBonusArt } from "../components/BoostArt.tsx";
 import { Glyph } from "../components/Glyph.tsx";
+import { drawingSearch } from "../drawing-switches.ts";
 import { EtchPlate, EtchRow, SheetMark, tierName } from "../scoresheets/etchings.tsx";
 
 /** The champions' drawings, off the first load (Dec 24): the locker's Champions tab, its list and its window, loaded as the tab opens. */
@@ -245,7 +246,7 @@ const crateSwitchesHere = () => import.meta.env.DEV || !!account().config?.testS
  * always). As the page opened (the town's own steps can drop the query later); only where the crate switches apply.
  */
 const TEASE_ASKED = (() => {
-  const t = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("tease");
+  const t = new URLSearchParams(drawingSearch()).get("tease");
   return TEASES.find((x) => x === t);
 })();
 
@@ -254,7 +255,7 @@ const TEASE_ASKED = (() => {
  * `CRATES_TAB.background` (Eric, Dec 6). `?cratesbg=blue|purple` in the address shows one anyway. As the page opened.
  */
 const CRATES_BG = (() => {
-  const b = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("cratesbg");
+  const b = new URLSearchParams(drawingSearch()).get("cratesbg");
   return b === "blue" || b === "purple" ? b : SHOP_COLORS ? CRATES_TAB.background : "plain";
 })();
 
@@ -275,7 +276,7 @@ function CrateName({ name }: { name: string }) {
 }
 
 /** Your crates and keys, and each crate's page: what's inside and the odds, and the button to open one. */
-export function CratesPanel({ at }: { /** Opened at this crate's page (the reward card's "Open it now"), its Back the screen you came from. */ at?: string }) {
+export function CratesPanel({ at, toSmith }: { /** The Forge Crate's "To the blacksmith" (Dec 30): the shop page's, where Chess Town can open. */ toSmith?: () => void; /** Opened at this crate's page (the reward card's "Open it now"), its Back the screen you came from. */ at?: string }) {
   const { profile } = useAccount();
   const locker = profile?.locker;
   // A crate you left during its spin opens straight to its reveal (unless that item's gone, e.g. deleted, or newer than this page).
@@ -392,7 +393,7 @@ export function CratesPanel({ at }: { /** Opened at this crate's page (the rewar
         {moreBoss.map(bossRow)}
       </section>
       {boostOpen && <BoostCrateDialog held={boostCrates} minutes={locker?.boostMinutes ?? 0} onClose={() => setBoostOpen(false)} />}
-      {forgeOpen && <ForgeCrateOpening onClose={() => setForgeOpen(false)} />}
+      {forgeOpen && <ForgeCrateOpening onClose={() => setForgeOpen(false)} toSmith={toSmith} />}
       {/* (Admins only, at the very bottom: the page above it is what every player sees. Eric, Nov 25.) */}
       {adminTools() && <AdminGrants />}
     </div>
@@ -1274,15 +1275,19 @@ function WelcomeChestRow({ onOpen }: { onOpen: () => void }) {
 /**
  * Opening the Forge Crate (Eric, Dec 16 night: "I don't think it needs like a shuffle thing for it"): the server's one item straight on the
  * crate opening's layer as its reveal card, with "Not tradeable" and where it's from. Wear, or Done; no Open another (there's only one).
- * A refusal says the server's line with OK.
+ * A refusal says the server's line with OK; an answer that never came has Try again too, which shows the same item (the server keeps it).
  */
-export function ForgeCrateOpening({ onClose, scene }: { onClose: () => void; /** A scene's (scenes.ts `forge-crate-reveal`): its copy, with no server. */ scene?: ForgeCrateOpened }) {
+export function ForgeCrateOpening({ onClose, toSmith, scene }: { onClose: () => void; /** Its third button (Dec 30): on to the blacksmith with the item. */ toSmith?: () => void; /** A scene's (scenes.ts `forge-crate-reveal`): its copy, with no server. */ scene?: ForgeCrateOpened }) {
   const [got, setGot] = useState<ForgeCrateOpened | null>(scene ?? null);
   const [error, setError] = useState<string | null>(null);
+  const [lost, setLost] = useState(false);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     if (scene) return;
     openTap();
     let live = true;
+    setError(null);
+    setLost(false);
     // (`?etch` asks for its etching roll where the server's test switches are on, as a crate's opening does.)
     void openForgeCrate(crateSwitchesHere() && testParams().has("etch"))
       .then((r) => {
@@ -1290,16 +1295,25 @@ export function ForgeCrateOpening({ onClose, scene }: { onClose: () => void; /**
         // (Newer than this page: kept, so the crates open it again once the page is loaded again; the server answers the same copy.)
         if (!known) setUnseen({ crate: FORGE_CRATE_ID, ...r });
         else if (getUnseen()?.crate === FORGE_CRATE_ID) setUnseen(null);
-        if (live) known ? setGot(r) : setError(t("crates.reload"));
+        if (!live) return;
+        if (!known) return setError(t("crates.reload"));
+        setGot(r);
+        // (Home's "Quest complete!" is done with, wherever the crate was opened: home, the Shop or the blacksmith's picker.)
+        void forgerNoticeSeen();
       })
-      .catch((e: unknown) => live && setError(wordsOf(e, "crates.cantOpenIt")));
+      .catch((e: unknown) => live && (setError(wordsOf(e, "crates.cantOpenIt")), setLost(answerLost(e))));
     return () => {
       live = false;
     };
-  }, []);
+  }, [tries]);
+  const [held, setHeld] = useState(0);
+  const back = () => !!(got || error) && (onClose(), true);
   // (As a crate opening's still reveal: its head (the name, "Opening…" or the server's line), then the card on the stage's room.)
   return (
-    <OpenLayer label={FORGE_CRATE_NAME}>
+    <OpenLayer label={FORGE_CRATE_NAME} back={back}>
+      {/* (Outside Chess Town too, Dec 30: Back closes it, not the page under it. While its item is on the way there's nothing to close yet, so
+          the step Back took is put back: a new BackStep.) */}
+      <BackStep key={held} onClose={() => back() || setHeld((n) => n + 1)} />
       <div class="cox-head">
         <h2 class="ff-title">{FORGE_CRATE_NAME}</h2>
         <p class={`cox-status${error ? " error" : ""}`} aria-live="polite">
@@ -1308,15 +1322,22 @@ export function ForgeCrateOpening({ onClose, scene }: { onClose: () => void; /**
       </div>
       <div class="cox-room" data-testid="forge-crate-open">
         <div class="cox-stages">
-          {got && <Reveal item={got.item} etching={got.etching} again={false} forge onAgain={onClose} onClose={onClose} />}
+          {got && <Reveal item={got.item} etching={got.etching} again={false} forge toSmith={toSmith} onAgain={onClose} onClose={onClose} />}
           {error && (
             <div class="reveal-actions">
               {error === t("crates.reload") ? (
                 <ReloadGo cls="small" />
               ) : (
-                <button type="button" class="ff-button small" onClick={onClose}>
-                  {t("crates.okGo")}
-                </button>
+                <>
+                  {lost && (
+                    <button type="button" class="ff-button small" onClick={() => setTries((n) => n + 1)}>
+                      ▶ {t("common.tryAgainButton")}
+                    </button>
+                  )}
+                  <button type="button" class="ff-button small" onClick={onClose}>
+                    {t("crates.okGo")}
+                  </button>
+                </>
               )}
             </div>
           )}
@@ -1721,7 +1742,7 @@ export function CrateOpening({
   const details = props && <RevealDetails {...props} />;
   const one = strips?.one ?? decoys;
   return (
-    <OpenLayer label={crate.name}>
+    <OpenLayer label={crate.name} back={() => (error ? onClose() : (shown || still || at !== null) && !quiet && onDone())}>
       <div class="cox-head">
         <h2 class="ff-title">
           {/* (At the end, the crate of the item shown.) */}
@@ -1858,7 +1879,7 @@ function revealClass(item: ItemInstance) {
 /**
  * The reveal card already opened and not seen (you left during the spin, Oct 8): the card alone, at once, with the game's reveal sound.
  */
-export function Reveal({ item, etching, again = true, quiet = false, forge = false, free = false, noTrade = false, only, pair, onAgain, onClose, onWear }: { pair?: Pair; item: ItemInstance; etching?: OpenedEtching; again?: boolean; quiet?: boolean; forge?: boolean; free?: boolean; noTrade?: boolean; only?: string; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
+export function Reveal({ item, etching, again = true, quiet = false, forge = false, toSmith, free = false, noTrade = false, only, pair, onAgain, onClose, onWear }: { pair?: Pair; item: ItemInstance; etching?: OpenedEtching; again?: boolean; quiet?: boolean; forge?: boolean; toSmith?: () => void; free?: boolean; noTrade?: boolean; only?: string; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
   const d = itemDef(item.def)!;
   const cls = revealClass(item);
   useEffect(() => {
@@ -1870,7 +1891,7 @@ export function Reveal({ item, etching, again = true, quiet = false, forge = fal
       <span class="reveal-art">
         <ItemArt def={item.def} finish={item} live />
       </span>
-      <RevealDetails item={item} etching={etching} again={again} quiet={quiet} forge={forge} free={free} noTrade={noTrade} only={only} pair={pair} onAgain={onAgain} onClose={onClose} onWear={onWear} />
+      <RevealDetails item={item} etching={etching} again={again} quiet={quiet} forge={forge} toSmith={toSmith} free={free} noTrade={noTrade} only={only} pair={pair} onAgain={onAgain} onClose={onClose} onWear={onWear} />
     </div>
   );
 }
@@ -1881,7 +1902,7 @@ export function Reveal({ item, etching, again = true, quiet = false, forge = fal
  * `noTrade`: its crate's items never trade (core neverTrades), so "Not tradeable" shows, as on a HunChess ride or the Forge Crate's copy.
  * `only`: one button in place of the three, with these words (the Welcome Chest's "Next": its items are put on in the walk after it).
  */
-function RevealDetails({ item, etching, again, quiet, forge = false, free = false, noTrade = false, only, pair, onAgain, onClose, onWear }: { pair?: Pair; item: ItemInstance; etching?: OpenedEtching; again: boolean; quiet: boolean; forge?: boolean; free?: boolean; noTrade?: boolean; only?: string; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
+function RevealDetails({ item, etching, again, quiet, forge = false, toSmith, free = false, noTrade = false, only, pair, onAgain, onClose, onWear }: { pair?: Pair; item: ItemInstance; etching?: OpenedEtching; again: boolean; quiet: boolean; forge?: boolean; toSmith?: () => void; free?: boolean; noTrade?: boolean; only?: string; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
   const d = itemDef(item.def)!;
   const hc = isHunchess(item.def);
   const shiny = !hc && isShiny(item.blemish);
@@ -1920,7 +1941,7 @@ function RevealDetails({ item, etching, again, quiet, forge = false, free = fals
           ))}
         </div>
       )}
-      <div class={`reveal-actions${quiet ? " quiet" : ""}`} inert={quiet}>
+      <div class={`reveal-actions${toSmith ? " to-smith" : ""}${quiet ? " quiet" : ""}`} inert={quiet}>
         {only ? (
           <button type="button" class="ff-button small" onClick={unlessQuiet(onClose)}>
             {only}
@@ -1946,6 +1967,11 @@ function RevealDetails({ item, etching, again, quiet, forge = false, free = fals
             {!forge && !free && (
               <button type="button" class="ff-button small" disabled={!again} onClick={unlessQuiet(onAgain)}>
                 {t("crates.another")}
+              </button>
+            )}
+            {toSmith && (
+              <button type="button" class="ff-button small reveal-smith" onClick={unlessQuiet(toSmith)}>
+                {t("crates.toSmith")}
               </button>
             )}
             <button type="button" class="ff-button small" onClick={unlessQuiet(onClose)}>
@@ -2447,6 +2473,7 @@ export function ItemPreview({ item, onClose, etchings }: { item: PeekItem; onClo
   }, []);
   return (
     <div class="locker-dialog-back" onClick={onClose}>
+      <BackStep onClose={onClose} />
       <div class="ff-window locker-dialog item-preview" role="dialog" aria-modal="true" aria-labelledby="item-preview-title" style={{ "--tier": tierInfo(d.tier).color }} onClick={(e) => e.stopPropagation()}>
         <span class={`item-preview-stage${frameClass(d.tier)}`} data-tier={d.tier}>
           {/* (A board, Dec 19: the board itself; it's never worn.) */}
@@ -2503,6 +2530,7 @@ function DeleteDialog({ stack, wornId, onClose }: { stack: ItemStack; wornId: st
   };
   return (
     <div class="locker-dialog-back" onClick={onClose}>
+      <BackStep onClose={onClose} />
       <div class="ff-window locker-dialog" role="dialog" aria-modal="true" aria-labelledby="locker-dialog-title" style={{ "--tier": tierInfo(d.tier).color }} onClick={(e) => e.stopPropagation()}>
         <span class="locker-dialog-art">
           <ItemArt def={top.def} finish={top} />

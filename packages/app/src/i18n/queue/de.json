@@ -16,6 +16,7 @@
   "queue.finding": "Suche Spieler · {s} s, dann füllen Bots auf",
   "queue.unrankedSolo": "Ungewertet: Solo zählt nicht für den Rang",
   "queue.unrankedFew": "Ungewertet: unter {n} echte Spieler",
+  "queue.unrankedMatch": "Ungewertetes Match",
   "queue.bossBattle": "Bosskampf",
   "queue.classic": "Klassik · {size} Spieler",
   "queue.crowd": "Menge · 50 v 50",

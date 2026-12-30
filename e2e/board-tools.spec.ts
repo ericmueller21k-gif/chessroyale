@@ -268,6 +268,86 @@ test("a phone: a premove by tap-tap and one by a drag, each played as the turn c
   expect(await pieceOn(white, "c5")).toBe("");
 });
 
+/**
+ * Dec 30 (docs/decisions/2026-12-30-1v1-feel.md): Black in another tab as the game is found and as its turn comes (the title, the found sound);
+ * a second premove takes the first one's place in the same press, by tap-tap and by a drag; every move knocks, a premove right after its reply
+ * too; a finger resting beside the board stops no tap on it; and the king premoved onto its own rook castles.
+ */
+test("a phone: found in another tab, a premove in another's place, each move's knock, a resting finger, and the king premoved onto its rook", async ({ browser }) => {
+  test.skip(isComputer(), "a phone's premoves");
+  test.setTimeout(3 * 60_000);
+  /** The page in another tab, or back (the browser's own word for it, as the app reads it). */
+  const away = (p: Page, hidden: boolean) =>
+    p.evaluate((hidden) => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (hidden ? "hidden" : "visible") });
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  const log = (p: Page) => p.evaluate(() => (window as unknown as { __soundLog: string[] }).__soundLog.map((x) => x.split(":")[0]));
+  const clear = (p: Page) => p.evaluate(() => void ((window as unknown as { __soundLog: string[] }).__soundLog = []));
+  const a = await player(browser, "Ann Feel");
+  const b = await player(browser, "Bo Feel");
+  for (const p of [a, b]) await p.addInitScript(() => ((window as unknown as { __soundLog: string[] }).__soundLog = []));
+  const pool = poolName();
+  await b.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  await expect(b.locator(".dv-search")).toContainText("Finding opponent…", { timeout: 15_000 });
+  const title = await b.title();
+  await away(b, true);
+  await clear(b);
+  await a.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  await expect.poll(() => b.title(), { timeout: 20_000 }).toBe("Game found!");
+  expect((await log(b)).filter((x) => x === "bannerStart")).toHaveLength(1);
+  await away(b, false);
+  expect(await b.title()).toBe(title);
+  for (const p of [a, b]) await expect(p.locator(".dv-status")).toContainText(/first move/, { timeout: 40_000 });
+  const [white, black] = (await a.locator(".dv-strip.dv-you").getAttribute("data-side")) === "w" ? [a, b] : [b, a];
+  await away(black, true);
+  expect(await black.title()).toBe(title);
+  await tapMove(white, "e2e4");
+  await expect.poll(() => black.title(), { timeout: 10_000 }).toBe("Your move");
+  await away(black, false);
+  expect(await black.title()).toBe(title);
+  await tapMove(black, "e7e5");
+  await lastMoveIs(white, "e7e5");
+
+  // ...Nc6, then ...Nf6 by tap-tap, then ...Bc5 by a drag: each in the last one's place at its first press.
+  await tapMove(black, "b8c6");
+  await expect(premoveSquares(black)).toHaveCount(2);
+  await tapMove(black, "g8f6");
+  expect([await pieceOn(black, "b8"), await pieceOn(black, "f6")]).toEqual(["bn", "bn"]);
+  await touchDrag(black, "f8c5");
+  expect([await pieceOn(black, "g8"), await pieceOn(black, "c5")]).toEqual(["bn", "bb"]);
+  await expect(premoveSquares(black)).toHaveCount(2);
+  // White's move and the premove right behind it: a knock each.
+  await clear(black);
+  await tapMove(white, "g1f3");
+  await lastMoveIs(white, "f8c5");
+  await expect.poll(async () => (await log(black)).filter((x) => x === "move").length).toBe(2);
+
+  // A finger resting beside the board, from before the tap to after it: the tap plays.
+  const box = (await board(white).boundingBox())!;
+  const rest = { x: box.x + box.width / 2, y: box.y + box.height + 90, id: 1 };
+  const cdp = await white.context().newCDPSession(white);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [rest] });
+  for (const sq of ["f1", "c4"]) {
+    const at = await center(white, sq);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [rest, { ...at, id: 2 }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [rest] });
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await lastMoveIs(black, "f1c4");
+  await tapMove(black, "g8f6");
+  await lastMoveIs(white, "g8f6");
+
+  // Castling may come: White's king onto its rook castles; Black's premoved the same way castles after it.
+  await tapMove(black, "e8h8");
+  await expect(premoveSquares(black)).toHaveCount(2);
+  expect([await pieceOn(black, "g8"), await pieceOn(black, "f8")]).toEqual(["bk", "br"]);
+  await tapMove(white, "e1h1");
+  await lastMoveIs(white, "e8g8");
+  expect([await pieceOn(white, "g1"), await pieceOn(white, "f1"), await pieceOn(white, "g8"), await pieceOn(white, "f8")]).toEqual(["wk", "wr", "bk", "br"]);
+});
+
 /** A finger pressed on a square and held `ms`, then (`to`) dragged there, or let go where it is (real touch events). */
 async function heldPress(page: Page, from: string, ms: number, to?: string) {
   const a = await center(page, from);

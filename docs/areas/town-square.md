@@ -1074,7 +1074,8 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
     leaves its seat empty: the others start at `joinWaitSec`.
   - **A page loaded again** (Dec 30; `town/hidden-fight.ts`): the device keeps your pass from the summoning's start until you're done with
     the lobby (`forgetSeat`), so a reload in the summoning goes on into the fight, and one in the fight is still his room's (no places in
-    the players box, "Back to town"). Only its own account uses it; a link in the address wins; refused, you're home with why. The count over
+    the players box, "Back to town"). Until the four are there it's one waiting page, the logo with "Waiting for other players" and Leave
+    (`resumingSplash`), never the queue's or the invite lobby. Only its own account uses it; a link in the address wins; refused, you're home with why. The count over
     the room reads "4 of 4" through the summoning.
   - **The cap:** not four by `capSec` (shown nowhere): everyone waiting gets "Sorry, not enough players." with OK, and stays in the room.
   - **At four:** the hub makes the fight (a party battle's lobby: `hiddenRoomSettings`, `PartyLobby.room`, each person's own pass into
@@ -1130,8 +1131,8 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
   his counter; his card ("Boards", opens at the counter's four squares) is his list (`town/BoardKeeper.tsx`, preview `BoardPreview.tsx`, a chunk of
   its own); the King's stall is "Coming soon", the rest display only. Boards: [shop.md](shop.md). [2026-12-12-town-shop-boards.md](../decisions/2026-12-12-town-shop-boards.md)
   Since Dec 17 the seasonal stall's corner is the walrus's forge (the `forge` piece, its fire four frames), and the walrus
-  (`characters/walrus.ts`) is the room's second keeper (`TOWN_SHOP.aside`, "Forge", on squares 7-8 of row 2, talked to from row 3): his card is
-  the Forge window ([scoresheets.md](scoresheets.md)).
+  (`characters/walrus.ts`) is the room's second keeper (`TOWN_SHOP.aside`, "Blacksmith", on squares 7-8 of row 2, talked to from rows 3 and 4): his
+  card is his window ([scoresheets.md](scoresheets.md)).
 - **Out front** (Dec 17; [2026-12-17-shop-front-penguin.md](../decisions/2026-12-17-shop-front-penguin.md)):
   - **The sign:** a "BIG SALE" A-frame (`houses/sale-sign.ts`), a prop of its own kind (`sign`, `world.ts SALE_SIGN_PROP`) on the sidewalk
     west of the door, `TOWN_FEEL.saleSignIn` in from the front's west end. It's walked round like a lamp, and a tap on its square is the shop's.

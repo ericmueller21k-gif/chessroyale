@@ -35,21 +35,26 @@ const SEEN_MS = 60_000;
 const SEEN_MAX = 20_000;
 const seen = new Map<string, { name: string; look: ItemLook | null; pawn: PawnColor; until: number }>();
 
+/** An admin's look from a device that sees the game as a player: kept apart from their own with its copies. */
+const asPlayerKey = (id: string) => `${id}|player`;
+
 /** Reads a player's name, look and pawn color again on their next beat (after a change of pawn color: PATCH /api/me). */
 export function forgetLook(id: string): void {
   seen.delete(id);
+  seen.delete(asPlayerKey(id));
 }
 
 /** A player's name, what they wear (an admin's own copies included, as `looksOf` reads them) and pawn color, from this instance's cache or D1. */
-async function profileOf(sql: Sql, id: string, now: number, admin: (email: string | null) => boolean): Promise<{ name: string; look: ItemLook | null; pawn: PawnColor }> {
-  const hit = seen.get(id);
+async function profileOf(sql: Sql, id: string, now: number, admin: (email: string | null) => boolean, asPlayer: boolean): Promise<{ name: string; look: ItemLook | null; pawn: PawnColor }> {
+  const key = asPlayer ? asPlayerKey(id) : id;
+  const hit = seen.get(key);
   if (hit && hit.until > now) return hit;
   const row = await sql.first<{ name: string; email: string | null; pawn_color: string | null }>("SELECT name, email, pawn_color FROM users WHERE id = ?", id);
   const name = row?.name && !isBlockedText(row.name) ? row.name : "Player";
-  const look = (await looksOf(sql, [id], admin(row?.email ?? null) ? new Set([id]) : new Set())).get(id) ?? null;
+  const look = (await looksOf(sql, [id], !asPlayer && admin(row?.email ?? null) ? new Set([id]) : new Set())).get(id) ?? null;
   if (seen.size >= SEEN_MAX) seen.delete(seen.keys().next().value!);
   const p = { name, look, pawn: pawnColorOf(row?.pawn_color), until: now + SEEN_MS };
-  seen.set(id, p);
+  seen.set(key, p);
   return p;
 }
 
@@ -91,7 +96,7 @@ export async function townHereResponse(
   request: Request,
   sql: Sql,
   hub: HereHub,
-  a: { token: string | null; testSwitches: boolean; admin: (email: string | null) => boolean },
+  a: { token: string | null; testSwitches: boolean; admin: (email: string | null) => boolean; asPlayer?: boolean },
   now: number,
 ): Promise<Response> {
   // (Read within the cap, body.ts: a bigger one is never held.)
@@ -108,6 +113,6 @@ export async function townHereResponse(
   // (The doubled test town, `?towndouble`, is the plan twice side by side: only where the test switches are on.)
   const beat = readBeat(body, a.testSwitches ? 2 * TOWN_MAP.cols : TOWN_MAP.cols);
   if (!beat) return json({ message: "Not a beat." }, 400);
-  const me = await profileOf(sql, id, now, a.admin);
+  const me = await profileOf(sql, id, now, a.admin, !!a.asPlayer);
   return json(await hub.townHere(id, me.name, room, beat, a.testSwitches ? readLimits(body.limits) : undefined, me.look, me.pawn));
 }

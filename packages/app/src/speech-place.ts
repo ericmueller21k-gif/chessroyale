@@ -546,6 +546,35 @@ export function searchOnce(known: Map<string, Search>, reads: unknown, search: (
   return found;
 }
 
+/** A box's own size. */
+interface Size {
+  w: number;
+  h: number;
+}
+/** The box's size in the smaller font or not (`fit`), at `width` (none: its own), its rows snug or not: laid out once each in a search (`lay`). */
+export function sizesOf(lay: (fit: boolean, width?: number, snug?: boolean) => Size): (fit: boolean, width?: number, snug?: boolean) => Size {
+  const known = new Map<string, Size>();
+  return (fit, width, snug = false) => {
+    const key = `${fit}|${width}|${snug}`;
+    const size = known.get(key) ?? lay(fit, width, snug);
+    known.set(key, size);
+    return size;
+  };
+}
+/**
+ * The first of `widths` whose box has a place (`choose`). `low`: the height at the widest, so none is shorter; a width with no place even for
+ * a box that low isn't laid out (`sizeAt`). Most of a phone's lines with teammates have no place at any: main's e2e run took twice as long (Dec 30).
+ */
+export function firstFit(widths: readonly number[], low: number, sizeAt: (width: number) => Size, choose: (w: number, h: number) => Place | null): { place: Place; width: number } | null {
+  for (const width of widths) {
+    if (!choose(width, low)) continue;
+    const { w, h } = sizeAt(width);
+    const place = choose(w, h);
+    if (place) return { place, width };
+  }
+  return null;
+}
+
 /**
  * Where a bubble `e` goes for a speaker whose head is `head` (drawnHead), from the page as laid out now (choosePlace); at its own
  * width first, then narrower a step at a time (its words wrapped, down to BUBBLE_MIN_W) when the room there is is narrower. With its
@@ -594,27 +623,28 @@ export function placeBubble(e: HTMLElement, head: Box, ownSmall = false, away = 
     const lift = liftOver(b, others, Math.max(bounds.top, ...hard.filter((o) => o.left < b.right && o.right > b.left && o.bottom <= b.top).map((o) => o.bottom)));
     return lift ? { ...p, top: p.top - lift, lift } : p;
   };
+  const at = sizesOf((fit, width, snug) => {
+    e.classList.toggle("fit1", fit);
+    Object.assign(e.style, { width: "", maxWidth: "", padding: "", lineHeight: "" }, placeSize({ width, snug }));
+    return { w: e.offsetWidth, h: e.offsetHeight };
+  });
   // (Narrower a step at a time; then in the smaller font, from its own width down.)
   const small = ownSmall;
   const fitted = (): Place | null => {
-    e.classList.toggle("fit1", ownSmall);
-    e.style.width = "";
     const own = choose(w, h);
     if (own && !(across && overList(e, own, w, h))) return own;
     // (A sideways tablet: the pixel font is bigger there, so a tip that would lie over the move list is in the plain one, no taller than before. Dec 22.)
     if (own) {
-      e.classList.add("fit1");
-      const plain = choose(e.offsetWidth, e.offsetHeight);
+      const size = at(true);
+      const plain = choose(size.w, size.h);
       return plain ? { ...plain, small: true } : own;
     }
     for (const fit of small ? [true] : [false, true]) {
-      e.classList.toggle("fit1", fit);
-      e.style.width = "";
-      for (let tw = e.offsetWidth - (fit ? 0 : 16); tw >= BUBBLE_MIN_W * (fit ? 8 / 9 : 1); tw -= 8) {
-        e.style.width = `${tw}px`;
-        const p = choose(e.offsetWidth, e.offsetHeight);
-        if (p) return { ...p, width: tw, ...(fit && !small ? { small: true } : {}) };
-      }
+      const full = at(fit);
+      const widths = [];
+      for (let tw = full.w - (fit ? 0 : 16); tw >= BUBBLE_MIN_W * (fit ? 8 / 9 : 1); tw -= 8) widths.push(tw);
+      const got = firstFit(widths, full.h, (tw) => at(fit, tw), choose);
+      if (got) return { ...got.place, width: got.width, ...(fit && !small ? { small: true } : {}) };
     }
     return null;
   };
@@ -630,22 +660,15 @@ export function placeBubble(e: HTMLElement, head: Box, ownSmall = false, away = 
       // (In the smaller font wider, so it takes fewer rows (over a Kick too, on a sideways tablet), or narrower, then its rows snug too.)
       const squeezed = (): Place | null => {
         if (e.querySelector(".speech-sub")) return null;
-        e.classList.add("fit1");
+        const most = Math.min(w * 2, bounds.right - bounds.left);
         const widths = [];
-        for (let x = w; x <= Math.min(w * 2, bounds.right - bounds.left); x += 16) widths.push(x);
+        for (let x = w; x <= most; x += 16) widths.push(x);
         for (let x = w - 16; x >= BUBBLE_MIN_W; x -= 16) widths.push(x);
-        let found: Place | null = null;
         for (const snug of [false, true]) {
-          for (const width of widths) {
-            Object.assign(e.style, { padding: "", lineHeight: "" }, placeSize({ width, snug }));
-            const p = choose(e.offsetWidth, e.offsetHeight);
-            if (p) found = { ...p, width, ...(small ? {} : { small: true }), ...(snug ? { snug } : {}) };
-            if (found) break;
-          }
-          if (found) break;
+          const got = firstFit(widths, at(true, Math.max(w, most), snug).h, (x) => at(true, x, snug), choose);
+          if (got) return { ...got.place, width: got.width, ...(small ? {} : { small: true }), ...(snug ? { snug } : {}) };
         }
-        Object.assign(e.style, { padding: "", lineHeight: "", maxWidth: "" });
-        return found;
+        return null;
       };
       // (Right on their edge first: what finds no place there finds none with a gap either, so it isn't tried again. Then clear of them all
       // through its pop-in, else by MATE_GAP; the first place is the last resort, before his words lie over anyone.)

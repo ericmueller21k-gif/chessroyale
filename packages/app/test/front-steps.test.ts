@@ -118,4 +118,17 @@ describe("one screen back (Eric, Dec 21): an inner view's step", () => {
     expect(entry.state).toEqual({ front: { page: "settings" }, under: { page: "shop" } });
     expect(path()).toBe("/settings");
   });
+
+  it("a page from Auto chess's side menu opens over its step, without its ?start: Back is Auto chess (Dec 30)", async () => {
+    const { appDrawn, onAutoChess, syncStep } = await steps();
+    appDrawn();
+    hist.replaceState({ under: { page: "home" } }, "", "/autochess?nolanding&start");
+    const push = vi.spyOn(hist, "pushState");
+    expect(onAutoChess()).toBe(true);
+    syncStep({ page: "settings" });
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(entry.state).toEqual({ front: { page: "settings" }, under: { page: "home" } });
+    expect(path()).toBe("/settings?nolanding");
+    expect(onAutoChess()).toBe(false);
+  });
 });

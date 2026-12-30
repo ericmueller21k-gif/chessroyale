@@ -1,29 +1,30 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { QUESTS } from "@chessroyale/core";
-import { forgerNoticeSeen } from "../account.ts";
+import { account, forgerNoticeSeen } from "../account.ts";
 import { ForgeCrateArt } from "../components/Items.tsx";
 import { play } from "../sound.ts";
-import { goToRoom } from "../town/spot.ts";
 import { num, t } from "../i18n/index.ts";
+import { Fit } from "../components/Fit.tsx";
 import { worded } from "../lazy.tsx";
 import { SwordArt } from "./sword-art.tsx";
 import "./item-forger.css";
 
 /**
- * The Item Forger's finish (Dec 17, scoresheets part 4; the approved mockup's "Quest complete!"): what the quest gave (its XP, a Forge and
- * the Forge Crate, each with its picture), where to take the Forge ("Take your Forge to the blacksmith in the town shop.") and two buttons:
- * **Go there** (Chess Town opens and walks you into the town shop, where the walrus is: town/spot.ts `goToRoom`) and **Later**. Either, Escape or a tap
- * outside closes it for good (the server keeps that it was seen: `forge_crates.seen_at`). Home shows it (Home.tsx): after the quests card
- * closes in the same visit, or by itself as home's one pop-up of a visit.
+ * The Item Forger's finish (Dec 17, scoresheets part 4; the crate first since Dec 30): what the quest gave (its XP, an etching and the Forge
+ * Crate, each with its picture), what to do with them, and two buttons. While the crate is shut: open it for an item, then take the item to
+ * the blacksmith, and **Open the crate** opens it right there on home (Home.tsx `forgeCrate`; its card has a button on to the blacksmith).
+ * With the crate opened already: the blacksmith alone, and **Go there** (Chess Town opens and walks you up to him, his window open:
+ * town/spot.ts `goToRoom`). **Later**, Escape or a tap outside only closes it. Any of them closes it for good (the server keeps that it was
+ * seen: `forge_crates.seen_at`); the crate's own opening does too, wherever it's opened, once its item has shown (Dec 30, Crates.tsx). Home shows it: after the quests card closes in the same visit, or by itself as home's one pop-up of a visit.
  */
 export const ItemForgerDone = worded(ForgerDone, ["scoresheets"], null);
-function ForgerDone({ onGo }: { onGo: () => void }) {
+function ForgerDone({ onOpen, onGo, shut = account().profile?.locker?.scoresheets?.crate?.status === "ready" }: { onOpen: () => void; onGo: () => void; /** The Forge Crate isn't opened yet (a scene's says so itself). */ shut?: boolean }) {
   const go = useRef<HTMLButtonElement>(null);
   const close = () => {
     play("menuClose");
     void forgerNoticeSeen();
   };
-  // (A layout effect, as the other notices': Escape closes it from its first frame, and Go there has the focus.)
+  // (A layout effect, as the other notices': Escape closes it from its first frame, and the first button has the focus.)
   useLayoutEffect(() => {
     go.current?.focus({ preventScroll: true });
     const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopImmediatePropagation(), close());
@@ -51,7 +52,7 @@ function ForgerDone({ onGo }: { onGo: () => void }) {
             <span class="fg-first-pic" aria-hidden="true">
               <SwordArt look="dull" />
             </span>
-            <span>{t("scoresheets.aForge")}</span>
+            <span><Fit k="scoresheets.aForge" /></span>
           </li>
           <li>
             <span class="fg-first-pic" aria-hidden="true">
@@ -60,19 +61,23 @@ function ForgerDone({ onGo }: { onGo: () => void }) {
             <span>{t("scoresheets.aForgeCrate")}</span>
           </li>
         </ul>
-        <p class="fg-first-go">{t("scoresheets.takeIt")}</p>
+        <ol class="fg-first-go">
+          {shut && <li>{t("scoresheets.firstStep")}</li>}
+          <li>{t("scoresheets.takeIt")}</li>
+        </ol>
         <div class="locker-dialog-actions fg-first-actions">
           <button
             type="button"
             class="ff-button small"
             ref={go}
             onClick={() => {
+              // (The crate's own opening closes it for good, once its item is on screen: an answer lost on the way brings it back.)
+              if (shut) return play("menuSelect"), onOpen();
               close();
-              goToRoom("shop");
               onGo();
             }}
           >
-            ▶ {t("scoresheets.goThere")}
+            ▶ {t(shut ? "scoresheets.openIt" : "scoresheets.goThere")}
           </button>
           <button type="button" class="ff-button small" onClick={close}>
             ▶ {t("scoresheets.later")}

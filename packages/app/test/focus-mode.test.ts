@@ -50,6 +50,21 @@ describe("the gate", () => {
   });
 });
 
+describe("its sounds", () => {
+  it("while such a game is played: the moves, a check, your low clock, a draw offered or made, and the game just found; nothing else", async () => {
+    vi.resetModules();
+    vi.doMock("../src/scoresheets/focus.ts", () => ({ quietGame: () => true }));
+    const log: string[] = [];
+    vi.stubGlobal("__soundLog", log);
+    const { play, playFound } = await import("../src/sound.ts");
+    for (const s of ["move", "capture", "castle", "check", "duelLow", "duelOffer", "duelDraw", "xpPing", "questDone", "bannerStart"] as const) play(s);
+    playFound();
+    expect(log.map((s) => s.split(":")[0])).toEqual(["move", "capture", "castle", "check", "duelLow", "duelOffer", "duelDraw", "bannerStart"]);
+    vi.doUnmock("../src/scoresheets/focus.ts");
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("the switch", () => {
   let kept: Map<string, string>;
   beforeEach(() => {

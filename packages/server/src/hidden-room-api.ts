@@ -94,7 +94,7 @@ export async function hiddenRoomResponse(
   request: Request,
   sql: Sql,
   hub: RoomHub,
-  a: { token: string | null; device: string | null; testSwitches: boolean; admin: (email: string | null) => boolean; paused: Pausable | null },
+  a: { token: string | null; device: string | null; testSwitches: boolean; admin: (email: string | null) => boolean; asPlayer?: boolean; paused: Pausable | null },
   now: number,
 ): Promise<Response> {
   // (Read within the cap, body.ts: a bigger one is never held.)
@@ -112,6 +112,8 @@ export async function hiddenRoomResponse(
   if ((action === "enter" || action === "challenge") && (await bannedNow(sql, id, a.device, now))) return json({ message: BANNED_MESSAGE, banned: true }, 403, { [BAN_HEADER]: "1" });
   const room = !a.testSwitches ? "town" : typeof body.room === "string" && /^[\w-]{1,40}$/.test(body.room) ? `test:${body.room}` : `alone:${id}`;
   const me = await whoIs(sql, id, now, a.admin);
-  const view = await hub.hiddenRoom({ id, name: me.name, room, action, admin: me.admin, beat: readRoomBeat(body), ...(a.testSwitches ? { limits: readRoomLimits(body.limits) } : {}) });
-  return json({ ...view, ...(me.admin ? { admin: true } : {}) });
+  // (The test bots are an admin's, from a device with its tools on: admin.ts playsAsAdmin.)
+  const admin = me.admin && !a.asPlayer;
+  const view = await hub.hiddenRoom({ id, name: me.name, room, action, admin, beat: readRoomBeat(body), ...(a.testSwitches ? { limits: readRoomLimits(body.limits) } : {}) });
+  return json({ ...view, ...(admin ? { admin: true } : {}) });
 }

@@ -11,12 +11,12 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
   by side and couldn't tell them apart. If it ever has to go back, `DECISIONS.md` ("Our own board, the only board")
   says how.
 - **What every screen gets** (`components/Board.tsx`): the position, either way up, Boingo's quarter turns
-  (`turn`, board-view.ts), the last move and (switched off, as always: `BOARD.checkHighlight`) the check glow, the
+  (`turn`, board-view.ts), the last move and the red glow under a king in check (`BOARD.checkHighlight`, on since Dec 30, every mode), the
   selected square, the move dots and capture rings, tap-tap and drag (touch and mouse), view-only (`small`) and
   whose-turn locking (`interactive`, `moves`), the promotion picker, arrows with labels (power-up hints, the Last
   Stand's, Squads' picks and blocks), square marks (`marks`), Hollow's dark (`dark`, `onDarkTry`), a move tried that
   chess allows but `moves` doesn't (`onRefused`: a boss power stops it, so the screen can say why; `refusedMove` in
-  logic.ts, worked out only when the board has an `onRefused`; Oct 17), a knock for every move that appears (`components/Board.tsx` plays it), and
+  logic.ts, worked out only when the board has an `onRefused`; Oct 17), a knock for every move that appears (`components/Board.tsx` plays it; in a 1 v 1 a check's own, `check.mp3`, in its place; in a live game, `live`, two in quick succession both knock: `knockAt`), and
   what a screen draws on its pieces as part of each (`decor`, a `PieceDecor`: for the piece on a square a class and what goes inside its element, so it slides, is dragged and
   follows like the piece: Auto chess's stars and their outline, Oct 22; not on a piece fading away), and premoves for a
   screen that opts in (`premove`: below).
@@ -36,7 +36,7 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
     drag or tap-tap, anywhere their own pattern reaches (a slider through pieces, a pawn's diagonal with nothing there yet,
     your own piece's square; castling while the FEN's rights hold: `premoveDests`, chessground's). Each shows on its new
     square (`premovePieces`) with its from and to squares in the premove red (`square.premove`). A computer (a mouse)
-    lines up several, each from where the earlier ones leave the pieces; a phone holds one (a new one takes its place).
+    lines up several, each from where the earlier ones leave the pieces; a phone holds one (a new one takes its place, its first press on another of your pieces being enough; Dec 30).
     When the board is `interactive` with `side` to move, the first plays at once through `onMove(uci, { premove: true })`,
     a normal move from then on; one the game doesn't allow then (illegal, a power's limit, Smudgy's painted piece, Hollow's
     dark) is cancelled with every one after it, the pieces back at once, and a power's refusal goes to `onRefused` as a
@@ -45,10 +45,10 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
   - **The promotion picker** (Dec 6, audit pass 3 item 39: [decision](../decisions/2026-12-06-audit-e.md)) shows only on the
     position, and while the board takes moves, that it opened on (`promoAt`, `promoNow` in logic.ts): a new position or the board
     stopping closes it for good. A premove's picker stands on the board's premoves instead (`promoPremoveAt`): the other side moving
-    leaves it open, its pick queues and plays if still legal, and it closes only when the premoves go away or change. Escape or a tap
-    on the board outside the row of pieces (`.promo-row`) cancels it, and the pawn goes back to its square; a tap in the row that
-    misses a piece does nothing, and only a tap that went down on the picker cancels (the tap-tap that opens a premove's picker on a
-    phone ends with a click on it). Unit: board-logic.test.ts, "the promotion picker closes".
+    leaves it open, its pick queues and plays if still legal, and it closes only when the premoves go away or change. Its pieces stand on the pawn's
+    own file, a square each, the queen on the promotion square, then knight, rook, bishop (`promoPicks`; Eric, Dec 30). Escape or a tap
+    on the board outside them cancels it, and the pawn goes back to its square; only a press that began on the picker cancels or picks
+    (the tap that opens it on a phone ends with a click on the queen). Unit: board-logic.test.ts, "the promotion picker closes".
   - **Kept by the game** (`board/yours.ts`): your premoves, arrows and squares live under the board's `premove.key` (a
     game, a board and your side: `seatKey`), so they stay through every screen of that game that passes it (a raid's
     turn, the boss's, the reveal); a board without one keeps its own, dropped as it goes. `watch: true` only shows them (a
@@ -184,7 +184,8 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
   rook castles; the king dragged onto the square it castles to (g1 or c1, as in normal chess) castles too wherever that
   can't mean anything else (the king isn't there already, its rook isn't standing there, no ordinary king move goes
   there). The dots show both. `destsFor` adds those squares and `gestureMoves` turns a gesture into its move
-  (`board/logic.ts`); a normal FEN gets exactly what it always did. Both pieces slide (`follow`), swaps included, and
+  (`board/logic.ts`); a normal FEN gets exactly what it always did, but the king
+  pressed onto its own rook castles there too, premoved as well, wherever the ordinary castling is legal (`castleAim`, Dec 30). Both pieces slide (`follow`), swaps included, and
   the sound is castling's (`move-sound.ts`).
 - **Four boards in one square** (the Hidden Boss's phase 2, `screens/Recluse2.tsx`): each board is an ordinary board in
   a cell of the square (`.rc-stage`; its board-wrap forced to the cell's width, since `.board-area .board-wrap` sizes

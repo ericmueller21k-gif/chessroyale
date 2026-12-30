@@ -1,7 +1,9 @@
 import { t } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
+import { BackStep } from "../back-steps.ts";
 import { tradesWaiting } from "../trades.ts";
+import { onOpeningUp, openingUp } from "../crate-open/cover.ts";
 import { CROWD_PARTY_MAX, FRIENDS, type FriendEntry, type InviteEntry } from "@chessroyale/core";
 import {
   addFriend,
@@ -186,11 +188,17 @@ export function FriendToast() {
   useFriends();
   const toast = friendToast();
   const n = toast && (toast.kind !== "invite" || toast.inv.expiresAt > Date.now()) ? toast : null;
+  // (Under a crate's opening it can't be seen: its time starts as the opening closes, Dec 30.)
+  const [covered, setCovered] = useState(openingUp);
+  useLayoutEffect(() => {
+    setCovered(openingUp());
+    return onOpeningUp(setCovered);
+  }, []);
   // (On screen now: it counts as shown, and goes after FRIENDS.toastMs. Waiting for this page, it hadn't.)
   const key = n ? noticeKey(n) : null;
   useEffect(() => {
-    if (n) toastOnScreen(n);
-  }, [key]);
+    if (n && !covered) toastOnScreen(n);
+  }, [key, covered]);
   if (!n) return null;
   if (n.kind === "accepted") return <AcceptedToast friend={n.friend} />;
   const invite = n.kind === "invite";
@@ -308,6 +316,7 @@ export function InviteSheet({ onClose, party, inParty = party?.inParty }: { onCl
   }, []);
   return (
     <div class="fd-sheet-scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <BackStep onClose={onClose} />
       <div class="fd-sheet" role="dialog" aria-modal="true" aria-labelledby="fr-invite-title">
         <div class="fd-sheet-head">
           <h2 id="fr-invite-title">{t("friends.inviteFriends")}</h2>

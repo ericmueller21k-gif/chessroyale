@@ -8,7 +8,6 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ownsChampion, type ChampionColors, type ChampionWorn, type ChromaId } from "@chessroyale/core";
-import { BackStep } from "../back-steps.ts";
 import { CHAMPION_VOICES, isChampion, type ChampionId } from "../characters/champion-voices.ts";
 import { CHAMPIONS } from "../characters/champions-all.ts";
 import { GOD_KING } from "../characters/god-king.ts";
@@ -239,7 +238,6 @@ function Preview({ id, pictures, onClose }: { id: ChampionId; pictures: Pictures
   const { title } = CHAMPION_VOICES[id];
   return (
     <ShopPop label={title} class="ct-preview" onClose={onClose}>
-      <BackStep onClose={onClose} />
       <h2 class="ff-title shop-pop-title">{title}</h2>
       <div class="ct-stage" ref={stage}>
         <canvas ref={canvas} width={W} height={H} data-look={lookOf(on.chroma, on.colors) ?? ""} role="img" aria-label={title} />
