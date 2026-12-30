@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { GLOBAL_CHAT, QUICK_CHAT } from "@chessroyale/core";
-import { asSignedIn, chatTyper, createLobbyFromHome, named, pickMode, quickLine, soloFromHome, test, expectSameBoxes } from "./helpers.ts";
+import { anotherPlayer, asSignedIn, chatTyper, createLobbyFromHome, joinFromInvite, named, pickMode, quickLine, soloFromHome, test, expectSameBoxes } from "./helpers.ts";
 
 /**
  * Quick chat in the lobby, before the match (DECISIONS.md, "Lobby chat"): one channel for everyone waiting, the same
@@ -313,7 +313,7 @@ test("Solo's queue: the bots say hello, your line shows, and a 50 v 50's chat ca
   expect(await page.evaluate(() => [(window as any).match.chat.enabled, (window as any).match.chat.hasTeams()])).toEqual([true, true]);
 });
 
-test("a private lobby: chat while you wait for the host", { tag: "@phone-only" }, async ({ page }) => {
+test("a private lobby: chat while you wait for the host", { tag: "@phone-only" }, async ({ page, browser }) => {
   await named(page, "Host Hal");
   await page.goto("/?debug");
   // (Signed in with chat on: a guest sends nothing since Dec 3.)
@@ -352,5 +352,13 @@ test("a private lobby: chat while you wait for the host", { tag: "@phone-only" }
   const start = page.getByRole("button", { name: /^Start with/ });
   await expect(start).toBeVisible();
   expect(overlaps(await box(chat), await box(start))).toBe(false);
+  // Someone joining moves neither the chat nor Start (Dec 30: each new name pushed both further down).
+  const before = [await box(chat), await box(start)];
+  const pal = await anotherPlayer(browser);
+  await named(pal, "Pal Pip");
+  await pal.goto(new URL(page.url()).pathname);
+  await joinFromInvite(pal);
+  await expect(page.locator(".lobby-players li")).toHaveCount(2);
+  expect([await box(chat), await box(start)]).toEqual(before);
 });
 

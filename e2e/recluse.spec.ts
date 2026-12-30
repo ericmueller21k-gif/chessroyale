@@ -429,10 +429,11 @@ test("his chatter all through phase 1 (Eric, Oct 15: he went quiet after move 10
   const chatter = lines.filter((l) => p1.includes(l.text)).map((l) => l.at);
   const gaps = chatter.slice(1).map((t, i) => t - chatter[i]!);
   // Steady from the start to the end of what was played: the first within an interval or so, then no long gap. (By the setting,
-  // the same margins as at 15 s: a line at least every interval + 5 s, the first by interval + jitter + 7 s, no gap past interval +
+  // the same margins as at 15 s: a line at least every interval + jitter + 5 s, the first by interval + jitter + 7 s, no gap past interval +
   // jitter + 12 s. Dec 6: the e2e had kept 15 s's numbers when the interval became 30 s.)
   const { everyMs, jitterMs } = RECLUSE_TALK;
-  expect(chatter.length).toBeGreaterThanOrEqual(Math.floor((end - t0) / (everyMs + 5_000)));
+  // (Dec 30: a line at least every interval + jitter + 5 s. Without the jitter, a run of long gaps he's allowed gave 3 lines in 140 s for 4.)
+  expect(chatter.length).toBeGreaterThanOrEqual(Math.floor((end - t0) / (everyMs + jitterMs + 5_000)));
   expect(chatter[0]! - t0).toBeLessThanOrEqual(everyMs + jitterMs + 7_000);
   expect(Math.max(...gaps)).toBeLessThanOrEqual(everyMs + jitterMs + 12_000);
   expect(end - chatter.at(-1)!).toBeLessThanOrEqual(everyMs + jitterMs + 12_000);
@@ -798,11 +799,16 @@ test("phase 2 (?phase=2): four boards, each its own Chess960 start; Stockfish 27
   await expect(moves).toHaveCount(2);
   // His row's face is his face now, in his final form, as the bar's (not the plain portrait in his shirt).
   await expect(moves.nth(1).locator(".mv-who img")).toHaveAttribute("data-face", /:true$/);
-  // A phone's small boards: whose each is, by name, cut short to the board's width, the clock whole (#7).
+  // A phone's small boards: whose each is, by name, the clock whole (#7), each tag clear of the next (Dec 30: it was kept within its
+  // board's own width, where a name showed one letter or none).
   if (test.info().project.name === "phone") {
-    const tags = await page.evaluate(() => [...document.querySelectorAll(".rc-mini")].map((m) => { const t = m.querySelector(".rc-tag")!.getBoundingClientRect(); const r = m.getBoundingClientRect(); return { name: m.querySelector(".rc-tag-name")?.textContent?.trim() ?? "", clock: m.querySelector(".rc-tag-clock")!.textContent, inside: t.left >= r.left - 0.5 && t.right <= r.right + 0.5 }; }));
+    const tags = await page.evaluate(() => [...document.querySelectorAll(".rc-mini")].map((m) => { const t = m.querySelector(".rc-tag")!.getBoundingClientRect(); const n = m.querySelector(".rc-tag-name"); return { name: n?.textContent?.trim() ?? "", shown: n?.clientWidth ?? 0, clock: m.querySelector(".rc-tag-clock")!.textContent, l: t.left, r: t.right }; }));
     expect(tags).toHaveLength(3);
-    for (const t of tags) expect(t).toMatchObject({ name: expect.stringMatching(/\S/), clock: expect.stringMatching(/^\d+:\d\d$/), inside: true });
+    for (const [i, t] of tags.entries()) {
+      expect(t).toMatchObject({ name: expect.stringMatching(/\S/), clock: expect.stringMatching(/^\d+:\d\d$/) });
+      expect(t.shown, `${t.name}: at least two letters' room`).toBeGreaterThanOrEqual(10);
+      expect(t.l, `${t.name}'s tag clear of the last`).toBeGreaterThanOrEqual(i ? tags[i - 1]!.r : 0);
+    }
   }
   // Engine move (admins): Stockfish's best on your Chess960 board, played as yours.
   const btn = page.getByRole("button", { name: "Engine move", exact: true });

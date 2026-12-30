@@ -169,8 +169,9 @@ export function firstMoveBy(s: DuelState, rules: DuelRules = duelRules()): numbe
 /** Abort, rather than resign: before both players have made their first move (the vote, its result and the countdown included). Never in a Weekly Cup game. */
 export const canAbort = (s: DuelState) => !s.event && s.phase !== "over" && s.moves.length < 2;
 
+/** The game over at `at`. Each side keeps the time it had then: the side to move's thinking since its turn began comes off (a flag: to zero). */
 function finish(s: DuelState, result: DuelResult, reason: DuelReason, by: Color | null, at: number): DuelState {
-  return { ...s, phase: "over", end: { result, reason, by, at }, drawOffer: null };
+  return { ...s, clocks: { w: clockLeft(s, "w", at), b: clockLeft(s, "b", at) }, phase: "over", end: { result, reason, by, at }, drawOffer: null };
 }
 
 const winFor = (c: Color): DuelResult => (c === "w" ? "1-0" : "0-1");
@@ -210,8 +211,8 @@ export function tick(s: DuelState, now: number, rules: DuelRules = duelRules()):
     if (now >= flagAt) {
       const them = other(c);
       return canMate(g.fen, them)
-        ? finish({ ...g, clocks: { ...g.clocks, [c]: 0 } }, winFor(them), "timeout", c, flagAt)
-        : finish({ ...g, clocks: { ...g.clocks, [c]: 0 } }, "1/2-1/2", "timeout_vs_insufficient", c, flagAt);
+        ? finish(g, winFor(them), "timeout", c, flagAt)
+        : finish(g, "1/2-1/2", "timeout_vs_insufficient", c, flagAt);
     }
   }
   return g;

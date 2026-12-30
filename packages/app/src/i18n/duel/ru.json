@@ -51,6 +51,7 @@
   "duel.thinking": "{name} думает",
   "duel.loadingBot": "Загружаем бота…",
   "duel.dragToVote": "Перетащи пешку, чтобы выбрать",
+  "duel.tapToVote": "Нажми на скорость",
   "duel.accept": "Принять",
   "duel.decline": "Отклонить",
   "duel.declinedDraw": "{name} против ничьей",

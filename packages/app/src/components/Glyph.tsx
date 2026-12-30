@@ -19,7 +19,7 @@ const CHAT = { crown: "crown", trophy: "trophy", clock: "clock", knight: "knight
 const DRAWN: Record<"bolt" | "fire" | "dice", () => JSX.Element> = {
   bolt: () => <Bolt />,
   fire: () => <Flame width={12} height={16} />,
-  dice: () => <TowerItemIcon id="dice-block" glow={false} />,
+  dice: () => <TowerItemIcon id="dice-block" />,
 };
 
 export type GlyphId = GlyphArtId | keyof typeof CHAT | keyof typeof DRAWN;

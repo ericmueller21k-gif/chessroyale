@@ -7,6 +7,7 @@
  * choice is remembered on the device.
  */
 
+import { quietGame } from "./scoresheets/focus.ts";
 import { END_SCREEN, QUICK_CHAT, TOWER_SHOP, xpPingHz } from "@chessroyale/core";
 import { autochessSound, type AutochessSound } from "./autochess/sounds.ts";
 import { clownSound, type ClownSound } from "./characters/clown-sounds.ts";
@@ -2678,8 +2679,13 @@ export const warmQuestSounds = () => warmSounds(["questDone"]);
 /** A game was found for you: the one sound a hidden page makes too, as you may be waiting in another tab (Dec 30). Never with the Sound off. */
 export const playFound = () => play("bannerStart", undefined, undefined, true);
 
+/** What still sounds while a 1 v 1 in Focus mode is played (Eric, Dec 30): the moves, a check, your low clock, and a draw offered or made. Its end does too: by then the game is over. */
+const FOCUS_SOUNDS: ReadonlySet<SoundName> = new Set<SoundName>(["move", "capture", "castle", "check", "duelLow", "duelOffer", "duelDraw"]);
+
 /** Plays a sound; `voice` previews a roulette voice without choosing it, the Sound on or off (Settings → Sound, "Reveal sound"). */
 export function play(name: SoundName, voice?: ReelVoice, own?: (t: number) => void, hiddenToo = false) {
+  // (`hiddenToo`: the game just found, before it's played.)
+  if (quietGame() && !hiddenToo && !FOCUS_SOUNDS.has(name)) return;
   // Tests read this log (set window.__soundLog = [] to start one).
   (globalThis as { __soundLog?: string[] }).__soundLog?.push(`${name}:${ctx?.state ?? "none"}${muted ? ":muted" : ""}`);
   note(`play ${name}: ${ctx?.state ?? "none"}${ctx ? ` t=${ctx.currentTime.toFixed(2)}` : ""}${muted ? " muted" : ""}${pageHidden() ? " hidden" : ""}`);

@@ -1,5 +1,6 @@
 import { TRADES, tradeWaiting, type TradeHolds, type TradeItem, type TradePulse, type TradeView, type TradeWhys, type TraderHold } from "@chessroyale/core";
 import { account, api, onAccountChange, type EtchingView } from "./account.ts";
+import { adminTools } from "./admin-tools.ts";
 import { fromServer } from "./i18n/server-line.ts";
 import { liveNow, onLive } from "./live.ts";
 
@@ -24,7 +25,7 @@ export function onTradesChange(fn: () => void): () => void {
 /** Whether trading is open to you: the switch, or (while it's off) an admin. A signed-in account only. */
 export function tradingOn(): boolean {
   const p = account().profile;
-  return !!p?.user?.signedIn && (TRADES.enabled || !!p.admin);
+  return !!p?.user?.signedIn && (TRADES.enabled || adminTools());
 }
 
 /** Trades waiting for you (core tradeWaiting), all of them or with one friend. */

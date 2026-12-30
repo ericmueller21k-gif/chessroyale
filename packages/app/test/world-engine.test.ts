@@ -242,6 +242,21 @@ describe("the world engine: the figures' meshes (Dec 7, the audit)", async () =>
   });
 });
 
+describe("the world engine: labels in a crowd", async () => {
+  const THREE = await import("three");
+  const { Batch, Engine, newLabel } = await import("../src/world/engine.ts");
+  it("a nearer pawn's name tag is drawn over a farther one's, and yours (depth 0) over all of them, whatever order they came in", () => {
+    const b = new Batch(new THREE.MeshBasicMaterial(), 0, 4, true);
+    const on = { spotOf: () => null, ownTexture: () => null, labelBatch: () => b, near: (x: number) => x, DPR: 1 };
+    // (You first, as the people are listed; then others who came in no order of depth.)
+    for (const [x, depth] of [[1, 0], [2, 4], [3, 9], [4, 6]] as const) Engine.prototype.label.call(on as never, { ...newLabel({} as TexImageSource), x, depth });
+    expect(b.near).toBe(0);
+    b.end();
+    const at = b.geo.getAttribute("position");
+    expect([0, 1, 2, 3].map((k) => at.getX(b.geo.getIndex()!.getX(k * 6)!))).toEqual([3, 4, 2, 1]);
+  });
+});
+
 describe("the world engine: nothing piles up off the screen (Dec 8, neon's second audit, #1)", async () => {
   const THREE = await import("three");
   const { Anims, OwnSet, RANGES, upload } = await import("../src/world/engine.ts");

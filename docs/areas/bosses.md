@@ -722,7 +722,7 @@ below):
   the boards are phase 2's. His rivals' last names are fine; never their country or its people; nothing says Korchnoi
   threw games; each QUOTE in one phase only.
 - **Layouts:** a phone and a computer alike (Eric, Nov 16: "replicate how it is on mobile"): the other three boards small above
-  yours (tap one to watch it; "Back to my board"), the split growing the quarters straight into those slots. A computer's board is
+  yours (tap one to watch it; "Back to my board"; it opens on yours whichever seat is yours, Dec 30), the split growing the quarters straight into those slots. A computer's board is
   three quarters of phase 1's, its foot and middle kept (the three need the room above it: 448 of 600 px at 1280 x 800, 568 of 760
   at 1440 x 900, 536 of 720 at 1611 x 843, 712 of 952 at 1920 x 1080; [decision](../decisions/2026-11-16-recluse-p2-desktop-layout.md)).
   Each board keeps its own layers to itself (`isolation`), so his bubble sits over all of them (Eric, Oct 14: a long line was covered).

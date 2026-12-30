@@ -262,7 +262,8 @@ describe("buying a boss's crate", () => {
       ["birdie", "birdie-train"],
       ["bramble", "honey-wand"],
     ]);
-    for (const c of BOSS_CRATES) expect(c.items).toContain(c.ride);
+    for (const c of BOSS_CRATES) for (const ride of c.rides) expect(c.items).toContain(ride);
+    expect(bossCrateOf("bramble")!.rides).toEqual(["honey-wand", "unicycle"]);
     const { sql, id } = await account();
     expect(await openCrate(sql, id, babur.id, {}, T0)).toEqual({ ok: false, message: "No such crate." });
   });
