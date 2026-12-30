@@ -2,7 +2,7 @@ import { expect, type Browser, type Page, type Route } from "@playwright/test";
 import { FIT_WINDOWS } from "../packages/core/src/settings.ts";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { phase, play, squareAt, yourMove, yourTurn } from "./boss-battle.ts";
-import { BOARD_SEL, asSignedIn, bossAloneFromHome, named, test } from "./helpers.ts";
+import { BOARD_SEL, asSignedIn, bossAloneFromHome, named, soloFromHome, test } from "./helpers.ts";
 
 /**
  * A computer window that isn't a real size shows one of them in a frame (Eric, Dec 29 and 30; packages/app/src/fit/,
@@ -141,6 +141,38 @@ for (const [w, h, framed] of [[1536, 730, false], [1280, 720, true]] as const)
     await expect.poll(() => page.title()).toBe("Your move");
     await away(false);
     await expect.poll(() => page.title()).toBe(title);
+  });
+
+for (const [w, h, framed] of [[1536, 730, false], [1280, 720, true]] as const)
+  test(`the promotion picker at ${w} x ${h}, ${framed ? "in a frame" : "as it is"}: each piece on its square, and a click takes the one under it`, async ({ browser }) => {
+    const page = await windowOf(browser, w, h, true, 1.25);
+    await page.goto("/?nolanding&debug&mode=classic");
+    const g = framed ? await gameIn(page) : page;
+    await soloFromHome(g);
+    await g.waitForFunction(() => (window as any).match?.phase.kind === "play", null, { timeout: 20_000 });
+    await g.evaluate(() => {
+      const m = (window as any).match;
+      clearTimeout(m.timer);
+      (window as any).picked = [];
+      m.submit = (mv: string) => (window as any).picked.push(mv);
+      m.hint = [];
+      const fen = "1k6/7P/8/8/8/8/8/6K1 w - - 0 40";
+      m.set({ kind: "play", board: { id: 60, generation: 0, ply: 78, fen, lastMove: null, openingName: "Promotion test", recent: [], recentFrom: fen, history: [] }, startsAt: Date.now() - 1, deadline: Date.now() + 60_000, allowedMs: 60_000 });
+    });
+    await page.waitForTimeout(400);
+    const b = (await g.locator(`.board-area ${BOARD_SEL.squares}`).first().boundingBox())!;
+    const size = b.width / 8;
+    // (The h-file, at the board's far edge, where any difference in size adds up.)
+    const middle = (rank: number) => ({ x: b.x + 7.5 * size, y: b.y + (8 - rank + 0.5) * size });
+    for (const r of [7, 8]) await page.mouse.click(middle(r).x, middle(r).y);
+    const picks = g.locator(".board-area .promo-piece");
+    await expect(picks).toHaveCount(4);
+    for (let i = 0; i < 4; i++) {
+      const r = (await picks.nth(i).boundingBox())!, on = middle(8 - i);
+      for (const [what, off] of [["x", r.x + r.width / 2 - on.x], ["y", r.y + r.height / 2 - on.y], ["its size", r.width - size]] as const) expect(Math.abs(off), `piece ${i}: ${what}`).toBeLessThan(0.75);
+    }
+    await page.mouse.click(middle(6).x, middle(6).y);
+    await expect.poll(() => g.evaluate(() => (window as any).picked)).toEqual(["h7h8r"]);
   });
 
 test("a real size, a window close to one, a sizes page and a phone get no frame; every other computer window does", async ({ browser }) => {

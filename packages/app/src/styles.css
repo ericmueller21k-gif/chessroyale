@@ -1053,37 +1053,54 @@ p {
 
 /* ---- Promotion picker ---- */
 
+/* (The board's squares exactly, which stop a hair short of the wrap: --board-size.) */
 .promo {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: var(--board-size, 100%);
+  height: var(--board-size, 100%);
   z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(0, 0, 0, 0.35);
 }
-
-/* The four pieces' row: a tap inside it (a gap between two) does nothing, one outside it cancels (OwnBoard.tsx). Four buttons each 22% of the
-   board wide and 8px apart, as before the row. */
+/* The four pieces on the pawn's own file, a square each (Eric, Dec 30; OwnBoard.tsx places them as the board places its pieces). A phone's
+   small square takes a thumb from a quarter of a square to each side of it too (::before); a mouse's click beside a piece cancels. */
 .promo-row {
-  display: flex;
-  gap: 8px;
-  width: calc(88% + 24px);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.45));
 }
-
 .promo-piece {
-  width: calc((100% - 24px) / 4);
-  aspect-ratio: 1;
-  border-radius: 12px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 12.5%;
+  height: 12.5%;
+  padding: 0;
   border: none;
-  background: var(--surface);
-  position: relative;
+  /* (Light in dark mode too, like the board: a black piece all but vanished on the dark surface.) */
+  background: #fff;
   cursor: pointer;
+  pointer-events: auto;
 }
-
+.promo-piece.q {
+  background: #ead3a3;
+}
+@media (pointer: coarse) {
+  .promo-piece::before {
+    content: "";
+    position: absolute;
+    inset: 0 -25%;
+  }
+  /* (A boss's quarter turn: the file runs across.) */
+  .promo-row.across .promo-piece::before {
+    inset: -25% 0;
+  }
+}
 .promo-piece piece {
   position: absolute;
-  inset: 8%;
+  inset: 5%;
   background-size: contain;
   background-repeat: no-repeat;
 }
@@ -26910,6 +26927,56 @@ p.dv-status {
   align-items: center;
   justify-content: center;
   height: 40px;
+  align-self: stretch;
+}
+/* (Looking back, Dec 30: an arrow at each end of the row, a thumb wide.) */
+.dv-draw-slot > .nav-btn {
+  flex: none;
+  width: 60px;
+  height: 40px;
+  border: none;
+  padding: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.dv-draw-slot > .nav-btn:first-child {
+  margin-right: auto;
+}
+.dv-draw-slot > .nav-btn:last-child {
+  margin-left: auto;
+}
+.dv-draw-slot > .dv-offer {
+  flex: none;
+  width: auto;
+}
+.dv-draw-slot > .dv-draw-sent {
+  padding: 0 8px;
+}
+.dv-draw-slot > .nav-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+/* (The line while you look back, a tap back to the game: taller for a thumb than it looks.) */
+.dv-back {
+  position: relative;
+  border: none;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+p.dv-status > .dv-back {
+  color: var(--accent);
+}
+p.dv-status > .dv-back::before {
+  content: "";
+  position: absolute;
+  inset: -12px -24px -8px;
 }
 .dv-draw-slot :is(.dv-draw-words, .dv-draw-sent) {
   display: -webkit-box;
