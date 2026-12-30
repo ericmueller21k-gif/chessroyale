@@ -20,6 +20,31 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 07:52Z.** main 6bf5d5bf live, looked at, no new live errors. Night helpers: Octopus session_01JuCWRthBgy1xuGSZN8xXDL; Stargazer session_01JuCWRw5LFgG284CuEYPc6r; board edges session_01JuCWRuHrGZnMtUXZFytY9P; feel-2 review session_01JuCWRvxmMoqUvHb1nmzrk9;
+  Chandy's frame budget session_01JuCWRrzvDrKgjes7k41nYR (`claude/chandy-perf`). Runs going: #1909, #1910, #1922, #1923, #1924, #1925, #1926. Check-in 08:48Z.
+
+- **Dec 30 07:49Z. Eric (message 195, going to bed): "Go ahead and merge anything you want, and keep grinding through stuff."** Merging is open again. Merged: **#1920** (Safari menus), **#1921** (party marks and Kicks), **#1919** (closed notices): main **6bf5d5bf**.
+  Stripe: "I never got to the Stripe thing, but I will." **Two more champions overnight, no mockups, live by the morning** (`briefs/eric-dec30-octopus-stargazer.md`): the Octopus with a pneumatic drill and a sailor hat (`claude/champion-octopus`), the Stargazer
+  with a hovering planet on her staff (`claude/champion-stargazer`); briefs `champion-build-dec30.md`, `champion-octopus.md`, `champion-stargazer.md`. Then twelve, 8.3% each. I check the looks, join both on my branch, one independent review, merge.
+
+- **Dec 30 07:43Z.** **Message 194:** captured pieces: two stacked, then a tiny ×3 at the upper right; tight, even gaps; he likes the rest ("for the most part it does look good"). New pictures sent, builder told. He didn't answer about
+  merging: still waiting for his OK (#1920 and #1921 green, 0 flaky; #1921 = 937 passed).
+
+- **Dec 30 07:36Z.** **MERGING IS WAITING FOR ERIC'S OK:** auto mode blocked my merge of #1920 (Safari menus, 9231be41, green, 0 flaky; "Destructive or Unwanted Actions"). Nothing was merged; main is still dd509602. Asked him; no merge by any other route.
+  **PR #1926** (dock-line-retry f06d83d0, one spec): the cause of main's one retry is the test's own (410 and 390 px with no frame between; forced 15 of 20 before, 0 of 20 after). All ten open branches fit main.
+
+- **Dec 30 07:31Z.** Full runs going: **#1909** (50 v 50 party, 952930d4), **#1924** (wake-fresh, b2214489; reviewer's last look clean), **#1925** (etchings part A, 859f798e; LONG=1 for its area page), #1910 (0d556ab4).
+  Board edges in every mode: session_01JuCWRuHrGZnMtUXZFytY9P (`stills/board-edges`). Back sweep: told yes to change front-door.spec.ts's Auto chess step (Back on its first page goes one screen back).
+  When merged: #1909 → tell crowd-rank-words' and Squads' authors; #1910 → admin-as-player, captured-pieces; #1924 → 1v1-feel; #1925 → etchings part B.
+
+- **Dec 30 07:30Z.** **Message 193 (Eric): everything around the board the same small distance from it, in every mode; no box around the 1 v 1 clock; pairs of captured pieces on a diagonal.** New mockups sent (`briefs/pics/board-edge-*.png`);
+  1 v 1 goes into `claude/captured-pieces`; every other mode: new helper, brief `board-edges.md`, pictures first. **Main's run on 884a1ffc: one retry** (boss-dock.spec.ts:507 phone); session_01JuCWRvRbsXWv4pDyWUX8u1 is on it,
+  branch `claude/dock-line-retry`: main counts as red, nothing else merges until it's in. **#1920 green** (434 passed, 0 flaky, 9231be41), waits for that. **PR #1923** (back-reopens, 7d368c80) running.
+
+- **Dec 30 07:14Z.** **#1918 (soundtrack follow-up) MERGED, LIVE** (main dd509602; 84 passed, 0 flaky). **Eric decided the captured pieces (message 192):** all of them left of each clock, no background, in the
+  order taken, first one beside the clock; pawns as one pawn and a tiny gray number; two of a kind stacked; a fixed container, the name gives way. New mockups sent. Building: session_01JuCWRw1KeBfsuhGiBeE5xx,
+  `claude/captured-pieces` (off feel-2). **PR #1922** (gifts part 5, a33d6272) going. **back-reopens** 7d368c80 ready → PR. #1910's full run going.
+
 - **Dec 30 07:05Z.** **#1917 SCREEN FITTING MERGED, LIVE** (main 1d2245079; 2,335 passed, 0 flaky; live look normal). **Eric's message 190:** Focus mode gets a flag icon on top (Offer a draw, Resign)
   and a move list below; and Auto Chess's Back brought back the friends window he had closed: cause = `homeIntent` in App.tsx never cleared; helper session_01JuCWRudcfDQ6tyKdZHXx6m,
   `briefs/back-reopens.md` (part 1 the fix `claude/back-reopens`, part 2 the sweep `claude/back-sweep`). **Message 191:** captured pieces: one small pawn left of each clock, tap = a bubble with all
