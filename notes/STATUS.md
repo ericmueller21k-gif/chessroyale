@@ -20,6 +20,10 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30, 22:05Z:** merged and live: #1958 (inventory filters, main 3d2bf574f, told) and #1959 (crate tap fix, main e1c4c59e0; its full run going).
+  **#1963** (mine, de2bfbb86) = two test faults fixed at their causes: Chandy's smoke test (1...b5 kept the bishop from a6; the earlier reading "he leaves
+  the bishop" was wrong) and the phone asleep in Squads. My branch was restarted from main.
+
 - **Dec 30, 21:48Z:** merged and live: #1955 (puzzles hidden; main c9e09a7e7) and #1957 (sign-out gives up the seat first; main 7a63c118b, full run going). Told Eric.
   New heads testing: #1956 0a816a27d (Bramble's queen no longer crosses the board's edge; every spec), #1944 67cb95d4d (etchings, main merged in; every spec).
   **#1962 = board edges part 1** (claude/board-edges-1 f5682f46f, read, stills looked at, pictures sent to Eric; watcher running). Parts 2 and 3 started from it:
