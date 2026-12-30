@@ -70,6 +70,8 @@
   "notices.noAnswer": "HunChess n'a pas répondu. Vérifiez votre connexion et réessayez.",
   "notices.reported": "Merci, nous allons regarder.",
   "notices.leftAway": "Vous avez été absent trop longtemps de cette partie : un bot a pris votre place, et elle compte comme une défaite.",
+  "notices.awayFloor": "Absence trop longue : vous quittez l'étage.",
+  "notices.awayFloorLife": "Absence trop longue : vous quittez l'étage et perdez une vie.",
   "notices.leftEarly": "Vous avez quitté cette partie avant son début.",
   "notices.leftOut": "Vous avez quitté cette partie après votre élimination.",
   "notices.leftKicked": "Vous avez été retiré du groupe.",

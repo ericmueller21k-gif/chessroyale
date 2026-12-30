@@ -20,7 +20,6 @@ import { TOWER_PARTY_LINES } from "../packages/server/src/squads-party.ts";
 const TOWER: Record<string, string> = JSON.parse(readFileSync(new URL("../packages/app/src/i18n/tower/en.json", import.meta.url), "utf8"));
 const say = (key: string, vars?: Vars) => fill(TOWER[key]!, vars);
 
-const STILLS = process.env.STILLS;
 const NEWS = { timeout: 25_000 };
 const phase = (page: Page) => page.evaluate(() => (window as any).match?.phase?.kind ?? null);
 type Floor = { floor: number; mode: string; bosses: string[]; t: number | null; go: number | null; mates: number } | null;
@@ -668,23 +667,39 @@ test("kicked from a party, and invited back after it (Dec 30: neither said a wor
   await expect(clerk.locator(".tw-seat:not(.free)")).toHaveCount(1);
 });
 
-test("away from a party's floor too long (Dec 30: you were back in the tower with no word): back in the tower, told why @phone-only", async ({ browser }) => {
-  test.setTimeout(180_000);
-  let gone: () => void = () => undefined;
-  const { page, start } = await atClerk(browser, "Ann Away", true, (p) =>
-    p.routeWebSocket(/\/api\/lobby\/[^/]+\/ws/, (ws) => {
-      const server = ws.connectToServer();
-      let off = false;
-      server.onMessage((m) => void (off || ws.send(m)));
-      gone = () => ((off = true), ws.send(JSON.stringify({ t: "error", message: "", left: { how: "away", result: null } })));
-    }),
-  );
-  await start("Start together");
-  await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
-  gone();
-  await expect(page.getByText(/^You were away from that match too long/)).toBeVisible({ timeout: 40_000 });
-  await expect(page).toHaveURL(/\/town/);
-});
+for (const [moves, asked, told] of [
+  [0, /Leaving is free before your 2nd move/, "You were away too long, so you left the floor."],
+  [2, /it costs a life/, "You were away too long, so you left the floor and lost a life."],
+] as const)
+  test(`a party's floor left after ${moves} moves (Dec 30: Resign said a loss at once, and away too long said nothing in the tower): Resign says what it costs, and so does the note back in the tower @phone-only`, async ({ browser }) => {
+    test.setTimeout(180_000);
+    let gone: () => void = () => undefined;
+    const { page, start } = await atClerk(browser, "Ann Away", true, (p) =>
+      p.routeWebSocket(/\/api\/lobby\/[^/]+\/ws/, (ws) => {
+        const server = ws.connectToServer();
+        let off = false;
+        server.onMessage((m) => void (off || ws.send(m)));
+        gone = () => ((off = true), server.send(JSON.stringify({ t: "resign" })), ws.send(JSON.stringify({ t: "error", message: "", left: { how: "away", result: null } })));
+      }),
+    );
+    await start("Start together");
+    await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
+    const played = () => page.evaluate(() => (window as any).match.boss?.crowdMoves ?? 0);
+    while ((await played()) < moves) {
+      const s = await page.evaluate(() => { const m = (window as any).match; return m.phase.kind === "play" ? { fen: m.phase.board.fen as string, at: m.boss?.crowdMoves ?? 0 } : null; });
+      if (s && / w /.test(s.fen)) await submitMove(page, pickMove(s.fen), s.fen);
+      await page.waitForTimeout(1000);
+    }
+    await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+    await page.getByRole("button", { name: "Match options" }).first().click();
+    await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: "Resign", exact: true }).click();
+    const ask = page.getByRole("alertdialog");
+    await expect(ask).toContainText(asked);
+    await ask.getByRole("button", { name: "Cancel" }).click();
+    gone();
+    await expect(page.getByText(told, { exact: true })).toBeVisible({ timeout: 40_000 });
+    await expect(page).toHaveURL(/\/town/);
+  });
 
 /** An admin on the tower clerk's card, with two bots in their party (`party`). */
 test("a party floor's room closed before you got in (Dec 30: you stood in its floor room for good, with no word): down to the lobby, told so, still in your party @phone-only", async ({ browser }) => {
