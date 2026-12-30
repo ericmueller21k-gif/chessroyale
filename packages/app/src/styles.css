@@ -17025,8 +17025,9 @@ button.fd-seat {
   }
   /* (A short window, a laptop's: the menu's rows 40 px, not 48, and 16 px above and below the column, not 24, so it fits with the Handbook's
      row (Dec 1) and Events' (Dec 3); 48 px is a phone's tap target, and here it's a mouse's. Measured at 1280 x 600: the column was 23 px over
-     with 48 px rows and ten items, and 9 px over with 42 px rows and eleven; now it fits with 5 px to spare.) */
-  @media (max-height: 700px) {
+     with 48 px rows and ten items, and 9 px over with 42 px rows and eleven; with twelve, Inventory's (Dec 30), 48 px rows need a window 751 px
+     high, and 40 px ones are whole down to 650, the lowest that opens as it is: settings.ts FIT_WINDOWS.) */
+  @media (max-height: 750px) {
     .fd-side {
       padding-block: 16px;
     }

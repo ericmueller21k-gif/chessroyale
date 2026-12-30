@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { PAYMENTS, CLAUS_CRATE, CRATES, CRATE_BONUS, CRATE_OPEN, MYTHIC_CRATE, PURITY_BANDS, SHOP, bossCrateOf, crateDef, discountLabel, itemDef, keyPrice, crateAndKey, offerLine, offerOdds, offerPrice, presentItems, shopBossCrates } from "@chessroyale/core";
 import { asAdmin, asServerAdmin, asSignedIn, backdateSoloBattle, bossAloneFromHome, expectOpeningStart, giveCrates, giveItems, localSql, setCoins, tapInTown, test, townTapPoint, watchOpening, wearItem, townReady, expectSameBoxes, readsProfile } from "./helpers.ts";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 
 /**
  * Inside a shop (Nov 2, round 1; docs/areas/town-square.md, "Inside a shop"), on a phone and a computer: walk up to Babur's
@@ -2659,7 +2660,7 @@ test("rare frames: gold Legendary, diamond Mythic, commons plain; the magnifier 
 /**
  * "Not tradeable" in the locker (Dec 18): a copy that never trades (here a Claus Crate's) says so in a ribbon on its bottom edge, keeps
  * its color and purity, stacks only with copies like it, and its tile is the size of every other tile. On an etched copy that never
- * trades, the scoresheet corner mark sits clear of the ribbon (the review of the locker's ribbon, S1). (Scoresheets are open only to
+ * trades, the etching mark sits clear of the ribbon (the review of the locker's ribbon, S1). (Scoresheets are open only to
  * admins until launch, so the locker's answer gets the etching here: this is the tile's layout, not the forge.)
  */
 test("locker: a copy that never trades says Not tradeable, stacks apart, and its tile keeps the same size", async ({ page }) => {
@@ -2699,6 +2700,74 @@ test("locker: a copy that never trades says Not tradeable, stacks apart, and its
   expect(ribbon && mark, "the ribbon and the mark both show").toBeTruthy();
   const meet = mark!.y + mark!.height + 1.5 > ribbon!.y && mark!.x - 1.5 < ribbon!.x + ribbon!.width && mark!.x + mark!.width + 1.5 > ribbon!.x;
   expect(meet, `the corner mark (and its 1.5 px ring) clear of the ribbon: mark ${JSON.stringify(mark)}, ribbon ${JSON.stringify(ribbon)}`).toBe(false);
+});
+
+/**
+ * An etched copy's mark covers no word or number of its tile (Dec 30: "90.6%" read "0.6%" on the Tommy Gun at 1920 wide), at every key
+ * size, in English and in the language with the longest words here; nor the magnifier, Worn, "Hidden by your outfit" or the ribbon.
+ */
+test("the inventory's etching mark is clear of every word and number on its tile, at every key size (Dec 30) @phone-only", async ({ page, browser }) => {
+  test.setTimeout(4 * 60_000);
+  await asSignedIn(page, "mark-clear");
+  await page.goto("/shop");
+  const given = [
+    { def: "tommy-gun", color: "red", blemish: 9.4 },
+    { def: "beanie", color: "midnight", blemish: 0.12 },
+    { def: "candy-cane", color: "red", blemish: 15 },
+    { def: "ski-goggles", color: "emerald", blemish: 88.88 },
+    { def: "fire-ice-crown", color: "pearl", blemish: 9.41 },
+  ].filter((i) => itemDef(i.def));
+  const ids = await giveItems(page, given);
+  await localSql(page, "UPDATE items SET crate = ? WHERE id = ?", CLAUS_CRATE.id, ids[2]!);
+  const state = await page.context().storageState();
+  const etchings = Object.fromEntries(ids.map((id, i) => [id, [{ id: `e2e-mark-${i}`, etching: "pieces", tier: "gold", slot: 0, count: 41, moves: 0, checks: 0, madeAt: Date.now() }]]));
+  const etched = (l: { scoresheets?: unknown } | undefined) => l && { ...l, scoresheets: { forges: [], blocks: {}, etchings } };
+  const at = async (size: (typeof KEY_SIZES)[number]) => {
+    const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile, storageState: state, serviceWorkers: "block" });
+    const p = await ctx.newPage();
+    await p.route(/\/api\/(me|locker)(\?|$)/, async (route) => {
+      if (!readsProfile(route.request())) return route.continue();
+      const res = await route.fetch();
+      const body = await res.json().catch(() => null);
+      if (!body) return route.fulfill({ response: res });
+      await route.fulfill({ response: res, json: "items" in body ? etched(body) : { ...body, locker: etched(body.locker) } });
+    });
+    for (const lang of ["en", "de"]) {
+      await p.goto(`/shop?lang=${lang}`);
+      await p.locator(".area-tabs button").nth(3).click();
+      await expect(p.getByTestId("etch-mark")).toHaveCount(given.length);
+      await p.evaluate(() => document.fonts.ready);
+      const bad = await p.evaluate(() => {
+        const out: string[] = [];
+        for (const mark of document.querySelectorAll('[data-testid="etch-mark"]')) {
+          const m = mark.getBoundingClientRect();
+          const tile = mark.closest(".locker-item")!;
+          // (As it is, worn, and worn or not under an outfit: the tile's own classes and labels.)
+          const label = (cls: string, text: string) => Object.assign(document.createElement("span"), { className: cls, textContent: text });
+          for (const kind of ["plain", "worn", "covered"]) {
+            const added = kind === "plain" ? [] : [label("locker-worn", "Getragen"), ...(kind === "covered" ? [label("locker-covered", "Vom Outfit verdeckt")] : [])];
+            tile.append(...added);
+            tile.classList.toggle("covered", kind === "covered");
+            const r = mark.getBoundingClientRect();
+            const words = [...tile.querySelectorAll("strong, .small, .not-tradeable, .locker-worn, .locker-covered")].flatMap((e) => {
+              const range = document.createRange();
+              range.selectNodeContents(e);
+              return [...range.getClientRects()].map((q) => ({ q, text: e.textContent ?? "" }));
+            });
+            words.push({ q: tile.parentElement!.querySelector(".locker-peek")!.getBoundingClientRect(), text: "the magnifier" });
+            for (const { q, text } of words) if (q.right > r.left - 1.5 && q.left < r.right + 1.5 && q.bottom > r.top - 1.5 && q.top < r.bottom + 1.5) out.push(`${tile.querySelector("strong")!.textContent}, ${kind}: the mark covers "${text}"`);
+            added.forEach((e) => e.remove());
+            tile.classList.remove("covered");
+          }
+          if (m.width < 15) out.push("the mark isn't drawn");
+        }
+        return out;
+      });
+      expect(bad, `${size.name}, ${lang}`).toEqual([]);
+    }
+    await ctx.close();
+  };
+  for (let i = 0; i < KEY_SIZES.length; i += 2) await Promise.all(KEY_SIZES.slice(i, i + 2).map(at));
 });
 
 // (No service worker: page.route sees every save. The saves go with `keepalive`, and in a page the worker has taken, Chromium shows a
