@@ -19,7 +19,7 @@ A party's seats are for its members' accounts, in Squads and 50 v 50 (a Battle T
 
 A party in line, or a lobby waiting, from before the deploy has none. Its members sit by the pass as before, for that one search and lobby. An old server ignores the new field.
 
-**Tests:** typecheck and all of `packages/server/test` (4,032) pass. 17 party tests on the phone (Squads and 50 v 50) and `packages/app/test` passed before the review's fixes, which are server only.
+**Tests:** with main merged (the Battle Tower's parties, #1927): typecheck, all of `packages/server/test` (4,089) and the party tests of Squads, 50 v 50, Boss Battle and the Battle Tower on phone and computer pass. `packages/app/test` passed before the review's fixes, which are server only.
 
 **Lane:** full (the `full-e2e` label), with an independent review.
 
