@@ -11089,9 +11089,8 @@ body:has(.gk-command) > .dk-plus {
   }
 }
 /* What you can trade, what you can't and what's etched (Dec 23, Dec 30): one row of small buttons over the items, each as wide as its words,
-   with room for one or two more on a small phone. */
+   from the left as the tabs over it, with room for one more on a small phone. */
 .locker-trade {
-  justify-content: center;
   gap: 4px;
 }
 .locker-trade button {
@@ -11099,11 +11098,15 @@ body:has(.gk-command) > .dk-plus {
   z-index: 1;
   flex: none;
   min-width: 36px;
-  padding: 4px 8px;
+  padding: 4px 6px;
   border-width: 1.5px;
   border-radius: 8px;
   font-size: 12px;
   line-height: 16px;
+}
+/* (Wide enough for the longest of the languages' words, Russian's, at 11 px.) */
+.locker-trade button[data-filter="etched"] {
+  min-width: 72px;
 }
 /* (A finger's room, 40 px tall and wide or more: over the gaps around it, short of the tabs and the items. `z-index`: a tile's art has 16 px of
    room for a pom-pom, which reaches over the gap.) */

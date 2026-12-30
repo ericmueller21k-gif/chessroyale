@@ -2763,7 +2763,7 @@ test("an item in the inventory can't be deleted by a right-click, a hold or a ke
 });
 
 /**
- * The inventory's second row (Dec 30): small buttons, as wide as their words, on one row at every key size in every language, each with
+ * The inventory's second row (Dec 30): small buttons from the left, as the tabs over them, on one row at every key size in every language, each with
  * 40 px or more for a finger, clear of the tabs over it and the items under it, and room for another button on the smallest phone.
  */
 test("the inventory's small filter row: one row, 40 px a tap and room for one more, at every key size in every language (Dec 30) @phone-only", async ({ page, browser }) => {
@@ -2795,12 +2795,14 @@ test("the inventory's small filter row: one row, 40 px a tap and room for one mo
         const boxes = buttons.map((b) => b.getBoundingClientRect());
         const last = boxes.at(-1)!;
         if (new Set(boxes.map((b) => Math.round(b.top))).size > 1) out.push("more than one row");
-        const free = row.getBoundingClientRect().width - (last.right - boxes[0]!.left);
-        if (free < 54) out.push(`${Math.round(free)} px left for one more`);
+        const start = document.querySelector(".locker-tabs button")!.getBoundingClientRect().left;
+        if (Math.abs(boxes[0]!.left - start) > 0.5) out.push(`it starts at ${boxes[0]!.left}, the tabs at ${start}`);
+        const free = row.getBoundingClientRect().right - last.right;
+        if (free < 46) out.push(`${Math.round(free)} px left for one more`);
         buttons.forEach((b, i) => {
           const words = b.querySelector(".fit")!;
           if (words.getBoundingClientRect().width > boxes[i]!.width) out.push(`"${b.textContent}" runs out of its button`);
-          if (parseFloat(getComputedStyle(words).fontSize) < 8.5) out.push(`"${b.textContent}" is ${getComputedStyle(words).fontSize}`);
+          if (parseFloat(getComputedStyle(words).fontSize) < (b.dataset.filter === "etched" ? 11 : 10)) out.push(`"${b.textContent}" is ${getComputedStyle(words).fontSize}`);
           // (Where a finger lands: from the button's middle out, how far its own tap area goes.)
           const [x, y] = [boxes[i]!.x + boxes[i]!.width / 2, boxes[i]!.y + boxes[i]!.height / 2];
           const reach = (dx: number, dy: number) => { let n = 0; while (n < 100 && document.elementFromPoint(x + dx * n, y + dy * n)?.closest("button") === b) n += 0.5; return n; };

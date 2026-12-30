@@ -2139,8 +2139,8 @@ export function LockerPanel({ onShop, onChampions, loading, demo }: { onShop?: (
       {!ownTab && (
         <div class="shop-tabs locker-trade" role="group" aria-label={t("locker.show")} data-testid="locker-trade">
           {TRADE_FILTERS.filter((f) => f !== "etched" || etchOpen).map((f) => (
-            <button type="button" key={f} aria-pressed={trade === f} class={trade === f ? "on" : ""} data-tut={f === "no" ? "locker-never" : undefined} onClick={() => setTrade(f)}>
-              <Fit k={`locker.trade.${f}`} room={[6, 6]} />
+            <button type="button" key={f} data-filter={f} aria-pressed={trade === f} class={trade === f ? "on" : ""} data-tut={f === "no" ? "locker-never" : undefined} onClick={() => setTrade(f)}>
+              <Fit k={`locker.trade.${f}`} room={[5, 5]} />
             </button>
           ))}
         </div>
