@@ -13,8 +13,6 @@ import { App } from "./App.tsx";
 import { watchShell } from "./shell.ts";
 import { loadStep } from "./loadbar.ts";
 import { BanScreen, useBanned } from "./components/FairPlay.tsx";
-import { PayTab, useSignedOutReturn } from "./components/PayTab.tsx";
-import { leftOpen } from "./pay-tab.ts";
 import { ErrorBoundary, ReportSheet } from "./components/Problems.tsx";
 import { MaintenanceBanner } from "./components/MaintenanceBanner.tsx";
 import { TutorialLayer } from "./tutorial/Layer.tsx";
@@ -134,9 +132,7 @@ watchShell();
 // feedback sheet sits over any screen, from the match menu or Settings, and the maintenance banner, at the top, with the 1 v 1
 // search's bar under it while you browse, and a solo boss battle kept on this device asks Resume or Forfeit. A render error anywhere shows "Something went wrong" instead of a blank page.)
 function Root() {
-  const payLine = useSignedOutReturn();
   if (useBanned()) return <BanScreen />;
-  if (payLine) return <PayTab line={payLine} />;
   return (
     <ErrorBoundary>
       <App />
@@ -187,8 +183,6 @@ async function openApp() {
   // (The app's own styles didn't load: index.html says so and loads the page again, so nothing is drawn without them. Dec 24.)
   if ((window as { hcLoadFailed?: boolean }).hcLoadFailed) return;
   const asked = new URLSearchParams(location.search);
-  // (Back from Stripe's page in a tab of its own, with the game's tab waiting: this one closes. pay-tab.ts, Dec 30.)
-  const left = leftOpen();
   // (The language first, so the first screen is already in it: the pick, else the browser's; a `?lang=` frame's at once, not kept.)
   // (With the page's letters, so no screen shows the device's own first; Russian's too. A font that won't load, or is slower than
   // LETTERS_WAIT_MS, leaves the device's until it lands.)
@@ -196,7 +190,6 @@ async function openApp() {
   const letters = document.fonts?.load('16px "Archivo Game"', lang === "ru" ? "Aя" : "A").catch(() => []);
   await Promise.all([loadLang(lang), Promise.race([letters, new Promise((done) => setTimeout(done, LETTERS_WAIT_MS))])]);
   void loadServerWords();
-  if (await left) return render(<PayTab line="coins.closeTab" />, document.getElementById("app")!);
   const theme = asked.get("theme");
   const held = () => (theme === "light" || theme === "dark" ? holdTheme(theme) : undefined);
   if (sizesFrame()) held();

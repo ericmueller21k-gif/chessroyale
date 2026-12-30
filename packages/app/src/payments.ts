@@ -8,8 +8,8 @@ import { fromServer } from "./i18n/server-line.ts";
  * Buying coins, the app's side (payments PR 7, Dec 2; docs/areas/payments.md; the coin screen is screens/Coins.tsx). The screen renders
  * the server's answer (`GET /api/buy`, core's BuyStatus) as it is, with no rule of its own: every greyed line is the server's, and every
  * pack's coins and price are the server's too (packRows; review M2), so a cached app never shows a price the server won't charge. The
- * checkout (PR 8, Dec 13) is Stripe's page where the server has a key, in a tab of its own since Dec 30 (pay-tab.ts; `startStripeCheckout`,
- * `watchPaid`; that tab comes back to `/shop?paid=<session>`: `checkoutReturn`), else the test servers' stand-in (`checkout`, TEST_SWITCHES), as the server's answer says (`checkout`).
+ * checkout (PR 8, Dec 13) is Stripe's page where the server has a key (`startStripeCheckout`, then back to `/shop?paid=<session>`:
+ * `checkoutReturn`, `confirmPaid`), else the test servers' stand-in (`checkout`, TEST_SWITCHES), as the server's answer says (`checkout`).
  */
 
 /**
@@ -273,21 +273,21 @@ export const checkoutRequest = () => newRequestId();
 let last: string | undefined;
 /**
  * Stripe's payment page for a pack (POST /api/buy/checkout, PR 8): the pack and the price on screen (the server refuses one that changed,
- * with `reload`), and this Buy's request id. Answers the page's address and its checkout; the caller goes there. Throws the server's line (`reload` on it
+ * with `reload`), and this Buy's request id. Answers the page's address; the caller goes there. Throws the server's line (`reload` on it
  * when the packs should be read again). It names the page the player was last sent to (`after`): paid, the server says so instead of opening
  * another (`ended` on the error, the coins read again), and the next press is a new Buy.
  */
-export async function startStripeCheckout(pack: { id: string; cents: number }, request: string): Promise<{ url: string; session: string }> {
-  const r = await api<{ url: string; session: string }>("/api/buy/checkout", { method: "POST", body: JSON.stringify({ pack: pack.id, cents: pack.cents, request, after: last }) }).catch(async (e: unknown) => {
+export async function startStripeCheckout(pack: { id: string; cents: number }, request: string): Promise<string> {
+  const r = await api<{ url: string; session?: string }>("/api/buy/checkout", { method: "POST", body: JSON.stringify({ pack: pack.id, cents: pack.cents, request, after: last }) }).catch(async (e: unknown) => {
     if ((e as { ended?: boolean }).ended) {
       last = undefined;
       await refreshProfile().catch(() => undefined);
     }
     throw e;
   });
-  if (typeof r.url !== "string" || !/^https:\/\/checkout\.stripe\.com\//.test(r.url) || typeof r.session !== "string") throw new Error(t("coins.retry"));
+  if (typeof r.url !== "string" || !/^https:\/\/checkout\.stripe\.com\//.test(r.url)) throw new Error(t("coins.retry"));
   last = r.session;
-  return { url: r.url, session: r.session };
+  return r.url;
 }
 
 /** What the way back from Stripe answers: the coins added, still confirming, or why not (the server's line, in the language shown). */
@@ -304,15 +304,14 @@ export async function confirmPaid(session: string): Promise<PaidAnswer> {
 /** Ends the watch before, when another starts. */
 let endWatch: () => void = () => undefined;
 /**
- * On the way to Stripe's page, or back from it: asks how the payment went until it's settled (Dec 23), as PAYMENTS.paidAsk says: soon, then
- * more slowly, and at once when the page is looked at again or the connection comes back. `ask`: its tab is back from Stripe's page, so
- * at once, and soon again. `hear` gets each answer, a failure as "pending" with its line. The
+ * Back from Stripe's page: asks how the payment went until it's settled (Dec 23), as PAYMENTS.paidAsk says: soon, then more slowly, and at
+ * once when the page is looked at again or the connection comes back. `hear` gets each answer, a failure as "pending" with its line. The
  * coins show in the count as they land (confirmPaid reads the account again), after `stop` too: that only stops the telling.
  */
-export function watchPaid(session: string, hear: (r: PaidAnswer) => void): { stop: () => void; ask: () => void } {
+export function watchPaid(session: string, hear: (r: PaidAnswer) => void): { stop: () => void } {
   endWatch();
   const W = PAYMENTS.paidAsk;
-  let [telling, over, asking, again, n] = [true, false, false, false, 0];
+  let [telling, over, asking, n] = [true, false, false, 0];
   let timer: ReturnType<typeof setTimeout> | undefined;
   const seen = () => document.visibilityState === "visible" && ask();
   const end = () => {
@@ -322,9 +321,8 @@ export function watchPaid(session: string, hear: (r: PaidAnswer) => void): { sto
     removeEventListener("online", ask);
   };
   function ask(): void {
-    // (One already on its way may have been answered from before the payment: asked once more after it.)
-    if (over || asking) return void (again = asking);
-    [asking, again] = [true, false];
+    if (over || asking) return;
+    asking = true;
     clearTimeout(timer);
     void confirmPaid(session)
       .catch((e: unknown): PaidAnswer => {
@@ -336,7 +334,6 @@ export function watchPaid(session: string, hear: (r: PaidAnswer) => void): { sto
         asking = false;
         if (over) return;
         if (r.status !== "pending") end();
-        else if (again) ask();
         else if (++n < W.soon + W.later) timer = setTimeout(ask, n < W.soon ? W.soonMs : W.laterMs);
         if (telling) hear(r);
       });
@@ -345,7 +342,7 @@ export function watchPaid(session: string, hear: (r: PaidAnswer) => void): { sto
   addEventListener("online", ask);
   endWatch = end;
   ask();
-  return { stop: () => void (telling = false), ask: () => ((n = 0), ask()) };
+  return { stop: () => void (telling = false) };
 }
 
 let returned: string | null | undefined;

@@ -115,29 +115,6 @@ describe("back from Stripe's page", () => {
   });
 });
 
-describe("paid in another tab (Dec 30)", () => {
-  it("its tab back from Stripe's page: asked at once, and soon again; back while an ask is on its way, asked once more after it", async () => {
-    const { watchPaid } = await import("../src/payments.ts");
-    const heard: PaidAnswer[] = [];
-    const watch = watchPaid("cs_1", (r) => heard.push(r));
-    // (Asked for as long as it goes on its own: then only a look, or its tab.)
-    await vi.advanceTimersByTimeAsync(W.soonMs * W.soon + W.laterMs * (W.later + 2));
-    const n = W.soon + W.later;
-    expect(sent).toHaveLength(n);
-    watch.ask();
-    watch.ask();
-    await flush();
-    expect(sent).toHaveLength(n + 2);
-    answers = [{ status: "paid", coins: 200, first: false }];
-    await vi.advanceTimersByTimeAsync(W.soonMs);
-    expect(sent).toHaveLength(n + 3);
-    expect(heard.at(-1)).toEqual({ status: "paid", coins: 200, first: false });
-    watch.ask();
-    await vi.advanceTimersByTimeAsync(W.laterMs);
-    expect(sent).toHaveLength(n + 3);
-  });
-});
-
 it("a Refund with no answer, pressed again: it says so, and gets the refund made", async () => {
   const { refundPurchase } = await import("../src/payments.ts");
   const { NO_ANSWER } = await import("../src/account.ts");

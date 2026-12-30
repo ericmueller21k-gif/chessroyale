@@ -806,10 +806,10 @@ test("buying coins: the pop-up over the shop (✕, Escape, Back), Best value com
  * Buying coins through Stripe (payments PR 8, Dec 13; checkout.ts, Coins.tsx StripeCheckout): this server has no Stripe key, so the
  * answers a server with Stripe's test key gives an admin are stood in here (`/api/buy` saying Stripe and test mode, the checkout's
  * address, Stripe's page, the way back's answer). The app's side: the test-mode line, the checkout card with the test card, Pay posting
- * the pack, the price shown and a request id and opening Stripe's page in a new tab (Dec 30; e2e/pay-tab.spec.ts has the two tabs); back at /shop?paid=… the coin pop-up opens and says how it went
+ * the pack, the price shown and a request id and going to Stripe's page; back at /shop?paid=… the coin pop-up opens and says how it went
  * (left without paying; paid, with the first purchase's pop-up), and the address is tidied.
  */
-test("buying coins through Stripe (PR 8): the test-mode line and card, Pay opens Stripe's page in a new tab; back at /shop?paid=… the pop-up says how it went, the coin reveal plays once (Dec 13), the best-value pack's bonus pile matching its +30%", async ({ page }) => {
+test("buying coins through Stripe (PR 8): the test-mode line and card, Pay goes to Stripe's page; back at /shop?paid=… the pop-up says how it went, the coin reveal plays once (Dec 13), the best-value pack's bonus pile matching its +30%", async ({ page }) => {
   test.setTimeout(60_000);
   await asSignedIn(page, "stripe");
   await page.route("**/api/buy", async (route) => {
@@ -819,9 +819,9 @@ test("buying coins through Stripe (PR 8): the test-mode line and card, Pay opens
   let posted: unknown = null;
   await page.route("**/api/buy/checkout", async (route) => {
     posted = route.request().postDataJSON();
-    await route.fulfill({ json: { url: "https://checkout.stripe.com/c/pay/cs_test_e2e", session: "cs_test_e2e" } });
+    await route.fulfill({ json: { url: "https://checkout.stripe.com/c/pay/cs_test_e2e" } });
   });
-  await page.context().route("https://checkout.stripe.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<title>Stripe</title><p>Stripe's page</p>" }));
+  await page.route("https://checkout.stripe.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<title>Stripe</title><p>Stripe's page</p>" }));
   await page.goto("/shop");
   await page.locator(".shop-coins-buy").click();
   const lead = page.locator(".coins-lead");
@@ -838,7 +838,7 @@ test("buying coins through Stripe (PR 8): the test-mode line and card, Pay opens
   await expect(card).toContainText("200 coins for $1.99");
   // Right under Pay, in test mode too (Eric, Dec 13).
   const under = card.locator(".coin-checkout-redirect");
-  await expect(under).toHaveText("Stripe opens in a new tab.");
+  await expect(under).toHaveText("You'll be redirected to Stripe for payment.");
   // (Once the card's slide-in (fd-sheet-in, 220 ms) is over: the two boxes are read one after the other, and mid-slide the card moved
   // between them, the line reading above Pay's foot. Dec 19.)
   await card.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
@@ -846,11 +846,8 @@ test("buying coins through Stripe (PR 8): the test-mode line and card, Pay opens
   const underBox = (await under.boundingBox())!;
   expect(underBox.y).toBeGreaterThanOrEqual(payBox.y + payBox.height);
   expect(underBox.y - (payBox.y + payBox.height)).toBeLessThan(16);
-  const opened = page.waitForEvent("popup");
   await card.getByRole("button", { name: "Pay $1.99" }).click();
-  const tab = await opened;
-  await tab.waitForURL("https://checkout.stripe.com/**");
-  await tab.close();
+  await page.waitForURL("https://checkout.stripe.com/**");
   expect(posted).toMatchObject({ pack: "coins-200", cents: 199, request: expect.stringMatching(/^[A-Za-z0-9_-]{8,64}$/) });
   // Back after leaving Stripe's page without paying: the shop, the coin pop-up and its line; the address tidied.
   await page.goto("/shop?paid=canceled");
@@ -907,7 +904,7 @@ test("buying coins through Stripe (PR 8): the test-mode line and card, Pay opens
 
 /**
  * What a player sees when buying goes wrong (Dec 23, the payments audit): Stripe's answers stood in, as above. A dropped connection says so in
- * our words; where the browser refuses the new tab (Dec 30), Stripe's page opens in this one, and the browser's back to the page as it was left (kept whole: `pageshow`, persisted) frees Pay and Cancel; coins that come late
+ * our words; the browser's back to the page as it was left (kept whole: `pageshow`, persisted) frees Pay and Cancel; coins that come late
  * show when the page is looked at again; an account below zero reads why at once, with no heads-up card first, and its count has its comma.
  */
 test("buying coins when something goes wrong (Dec 23): a dropped connection, the browser's back from Stripe, coins that come late, and a balance below zero", async ({ page }) => {
@@ -924,8 +921,6 @@ test("buying coins when something goes wrong (Dec 23): a dropped connection, the
     if (answer === "paid") return route.fulfill({ status: 409, json: { message: BUY_LINES.wentThrough, ended: true } });
     await route.fulfill({ json: { url: "https://checkout.stripe.com/c/pay/cs_test_back0001", session: "cs_test_back0001" } });
   });
-  // (No new tab here, as a browser that blocks it: Stripe's page opens in this one.)
-  await page.addInitScript(() => (window.open = () => null));
   // (Stripe's page never answers, so the card stays as it was left, busy.)
   await page.route("https://checkout.stripe.com/**", (route) => route.fulfill({ status: 204 }));
   await page.goto("/shop");

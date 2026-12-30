@@ -286,7 +286,7 @@ test("a press on the blank keeps the game's focus, so it's no look away; the whe
   await expect.poll(() => g.evaluate(() => scrollY)).toBeGreaterThan(100);
 });
 
-test("Google's sign-in opens in the page itself, and Stripe's Checkout in a new tab that closes itself on the way back", async ({ browser }) => {
+test("Google's sign-in and Stripe's Checkout open in the page itself, and Back from Stripe comes back to the shop", async ({ browser }) => {
   const page = await windowOf(browser, 1280, 720);
   const ctx = page.context();
   await ctx.route("**/api/auth/google/start**", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "<p>Google</p>" }));
@@ -302,20 +302,13 @@ test("Google's sign-in opens in the page itself, and Stripe's Checkout in a new 
   let g = await gameIn(page);
   await g.locator(".shop-coins-buy").click();
   await g.locator(".coins-buy").first().click();
-  await ctx.route("**/api/buy/paid", (r) => r.fulfill({ json: { status: "pending", message: "soon" } }));
-  const opened = page.waitForEvent("popup");
   await g.locator("#coin-checkout .fd-btn.primary, .refund-card .fd-btn.primary").first().click();
-  const tab = await opened;
-  await tab.waitForURL(/^https:\/\/checkout\.stripe\.com\//);
-  await expect(tab.locator("iframe")).toHaveCount(0);
-  await expect(page).toHaveURL(/\/shop$/);
-  await expect(g.locator(".coin-checkout")).toContainText("Finish paying in the other tab.");
-  await ctx.route("**/api/buy/paid", (r) => r.fulfill({ json: { status: "paid", coins: 200, first: false } }));
-  // (That tab opens in a frame too, and it's the whole tab that closes.)
-  const closed = tab.waitForEvent("close");
-  await tab.evaluate((to) => void (location.href = to), new URL("/shop?paid=cs_test_1", page.url()).href).catch(() => undefined);
-  await closed;
-  await expect(g.getByTestId("coin-reveal")).toHaveAttribute("data-total", "200");
+  await expect(page).toHaveURL(/^https:\/\/checkout\.stripe\.com\//);
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await page.goBack();
+  g = await gameIn(page);
+  await expect(page).toHaveURL(/\/shop/);
+  await expect(g.locator(".shop-cards")).toBeVisible();
   await ctx.route("**/api/auth/config", (r) => r.fulfill({ json: { accounts: true, google: true, email: true, onlineNeedsSignIn: true, passwords: true, minAge: 13 } }));
   await page.goto("/");
   g = await gameIn(page);
