@@ -23,7 +23,7 @@ Code, keys, `/api/locker/*` and stored data keep the old name. Decision: `docs/d
 
 **Tests:** all on `9e3c8a71c` (on main as it was before #1940 and #1937; it merges cleanly with both, but wasn't run with them).
 - Typecheck passes. Unit tests of app, core and server: 10,310 passed, 4 skipped, 0 failed.
-- e2e, desktop-board on the computer project: 23 passed. Named tests from home-layout, front-door, home-card, profile, welcome-chest, tutorial-crates, champion-capsule, landing, town-desktop, ranked-1v1-browse, handbook, trades and scoresheets: 89 passed, 14 skipped, 0 failed. The new etching-mark check passed on the phone project.
+- e2e, desktop-board on the computer project: 23 passed. The whole of front-door, both projects: 20 passed. Named tests from home-layout, front-door, home-card, profile, welcome-chest, tutorial-crates, champion-capsule, landing, town-desktop, ranked-1v1-browse, handbook, trades and scoresheets: 89 passed, 14 skipped, 0 failed. The new etching-mark check passed on the phone project.
 - Not run here, so CI is their first run: the languages specs, and the rest of the shop and crates specs. This PR's run covers every spec.
 
 Lane: targeted. Sheets (home, Inventory, 1 v 1 search; light and dark): branch `stills/inventory`.
