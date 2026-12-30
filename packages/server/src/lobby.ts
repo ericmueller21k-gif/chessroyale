@@ -909,8 +909,8 @@ export function refereeBoard(job: ScoreJob, scores: readonly MoveScore[]): Board
 export const PARTY_ONLY = SERVER_LINES.partyBattle;
 
 /**
- * Since when an account is out of a match under way, as the match counts it: they left it (resigned, or gone LEAVING.awayMs: their
- * closed tab counts the same once they're cut), or never came in (its start). Null: still in it.
+ * Since when an account is out of a match under way, as the match counts it: they left it (resigned, taken out for missed moves, or
+ * gone LEAVING.awayMs: their closed tab counts the same once they're cut), or never came in (its start). Null: still in it.
  */
 export function outOfMatchSince(rec: Pick<LobbyRecord, "accounts" | "humans" | "left" | "startedAt">, userId: string, now: number): number | null {
   const theirs = (x: { id: string }) => rec.accounts?.[x.id] === userId;
