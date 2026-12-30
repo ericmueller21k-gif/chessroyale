@@ -22,7 +22,13 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 - **Dec 30 ~02:10Z. Eric's newest:** tower shop design liked ("New shop looks much better") = build it. New: focus mode in 1 v 1; a board for White and one for Black with "?" = random owned; look over 1 v 1 ("flawless"); a few Mythic boards for sale, one a twinkle,
   one Fire and Ice (earned: the Stranger on floor 30), with a preview in the shop; look at the etchings and blacksmith ("half assed", he doesn't know what it needs). Mock-ups first: Bramble's rides, Mythic boards. Helpers (briefs of the same name), all from main:
-HELPERS_HERE
+  - tower-shop-build: session_01JuCWRv2wrD1a8HCWgg19sn `claude/tower-shop-stand` (targeted)
+  - focus-mode: session_01JuCWRvvFZAP1jVE6HYVws5 `claude/focus-mode` (targeted; Eric: its own clean, stripped screen loaded as the match loads, told the helper; early stills to Eric)
+  - board-per-color: session_01JuCWRw12JBPq2ZKqEDuCM9 `claude/board-per-color` (FULL lane, reviewer after; early stills to Eric)
+  - explore-1v1-play: session_01JuCWRvC3Yjc4mRhmriY2nt; explore-1v1-code: session_01JuCWRrNYxLsjQfriSoxo7m (reports only)
+  - bramble-rides: session_01JuCWRsMrJqzJTjYWeCS68x `claude/bramble-rides` (mock-ups, stops for Eric; then FULL lane)
+  - mythic-boards: session_01JuCWRrkUKnM1PQiX9RopXT `claude/mythic-boards` (mock-ups, stops for Eric; then FULL lane, after board-per-color)
+  - explore-etchings: session_01JuCWRuoS1cg1EoNVHHQYWU (report and mock-ups only)
 - **Admin sweep's first answers:** unlimited power-ups = Practice mode in his own Settings (players can't have it); the Handbook is the same for him and players (terms, privacy lines mention testers).
 
 - **Dec 30 ~02:00Z. Eric's new asks** ("gonna try to knock out as much as we can these next 2 days"):

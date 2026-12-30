@@ -20,6 +20,9 @@ state, an offered draw). That's all.
 - It changes only your own screen. The other player notices nothing except that you don't chat; nobody is told, no server change. If they write to you, those lines aren't shown and aren't counted as unread.
 - Works in every real 1 v 1 game on this screen (ranked, the Weekly Cup, a town game, a game against a bot), a reload in the middle and the way back into a game. Never in the tutorial or when watching.
 
+**How it's built (Eric, Dec 30: "when 1v1 match loads have it load new focus version so it's a clean separate code for it stripped of the extras"):** its own small screen, chosen once as the match loads, never importing
+pawns, champions, chat, etchings or the finisher. The session, clock, premoves, board and confirms stay shared and single. No reload of the site.
+
 **The switch:** off to begin with, remembered. On the 1 v 1 search screen (the stage), always in the same place, with a "?" beside it that opens a small box with one plain sentence. The same switch in
 Settings' "1 V 1" section. Both show the same state at once. It can be changed until the game starts; a change in Settings during a game applies at the next one. Decide device or
 account the way the neighboring settings do, and don't add a stored column just for this. Reuse the game's own switch and info box.
