@@ -70,6 +70,8 @@
   "notices.noAnswer": "HunChess didn't answer. Check your connection and try again.",
   "notices.reported": "Thanks, we'll look into it.",
   "notices.leftAway": "You were away from that match too long: a bot took your seat, and it counted as a loss.",
+  "notices.awayFloor": "You were away too long, so you left the floor.",
+  "notices.awayFloorLife": "You were away too long, so you left the floor and lost a life.",
   "notices.leftEarly": "You left that match before it began.",
   "notices.leftOut": "You left that match after you were out.",
   "notices.leftKicked": "You were removed from the party.",

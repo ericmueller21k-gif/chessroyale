@@ -53,6 +53,9 @@ const STEPS: readonly DuelStep[] = [
   { id: "protect", say: say("protect"), only: "duel-your-rank", before: at("qf3"), after: (d) => d.open("ranks") },
   { id: "back", say: say("back"), light: "ranks-protect", before: (d) => d.open("ranks") },
   { id: "ranks", say: say("ranks", "divisions"), light: "ranks-list", before: (d) => d.open("ranks") },
+  // (Your first capture: what you've taken is pointed at; Eric, Dec 30.)
+  ...yourMove("take", "take", "c4d5", "d5", async (d) => (d.show("bxd5"), d.pause(700))),
+  { id: "taken", say: say("taken"), light: "duel-your-taken", before: at("bxd5") },
   { id: "decline", say: say("offer", "decline"), only: "duel-decline", before: at("bc5"), after: at("declined") },
   ...yourMove("mate", "mate", "f3f7", "declined", async (d) => (d.show("mate"), d.pause(300))),
   { id: "won", say: say("won"), light: "end-head", before: at("mate") },

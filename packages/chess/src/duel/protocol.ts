@@ -70,6 +70,8 @@ export interface DuelView {
   fen: string;
   moves: string[];
   sans: string[];
+  /** How long each move took (ms), for Focus mode's move list (Dec 30). Missing: an older server. */
+  times?: number[];
   /** Each side's time left as of `turnAt`, and whether the side to move's clock is running. */
   clocks: Record<Color, number>;
   turnAt: number;
@@ -146,7 +148,8 @@ export type DuelServerMessage = (
   /** The game in full (a phase change, a sync). */
   | { t: "game"; game: DuelView }
   | { t: "picks"; picks: Record<Color, DuelZone | null> }
-  | { t: "move"; uci: string; san: string; ply: number; fen: string; clocks: Record<Color, number>; turnAt: number; running: boolean; firstMoveBy: number | null; drawOffer: Color | null; canOffer: Record<Color, boolean> }
+  /** `took`: how long the move took (ms; missing: an older server). */
+  | { t: "move"; uci: string; san: string; ply: number; took?: number; fen: string; clocks: Record<Color, number>; turnAt: number; running: boolean; firstMoveBy: number | null; drawOffer: Color | null; canOffer: Record<Color, boolean> }
   | { t: "moveNo"; ply: number; reason: string; game: DuelView }
   | { t: "draw"; drawOffer: Color | null; canOffer: Record<Color, boolean> }
   | { t: "presence"; connected: Record<Color, boolean> }

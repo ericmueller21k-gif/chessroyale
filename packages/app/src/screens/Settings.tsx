@@ -508,12 +508,14 @@ function SettingsPage({ onBack, onHandbook, onSoundtrack }: { onBack: () => void
   const [greyed] = useState(() => vibrationGreyed(hapticWay()));
   const canVibrate = greyed === null;
   const u = profile?.user;
+  // (A server with no accounts, local dev's: nothing to wait for.)
+  const noAccounts = !!config && !config.accounts && !failed;
   const address = u?.email ?? u?.typedEmail ?? null;
   // (An address its emails could go to: a confirmed one, or Google's.)
   const mails = !!u?.signedIn && (!!u.email || u.google);
   // (Tests: `data-settled` once the account's answers are in (its profile and then the friends list, or why either failed; none to wait
-  // for with accounts off), so the sections that wait on them are drawn: e2e/languages.spec.ts measures the page then, Dec 19. "1": all
-  // came; "failed": one didn't, so a section is missing or in trouble, and the page isn't the one to compare.)
+  // for with accounts off), so what waits on them is drawn: e2e/languages.spec.ts measures the page then, Dec 19. "1": all
+  // came; "failed": one didn't, so a section is missing, greyed or in trouble, and the page isn't the one to compare.)
   useFriends();
   const friends = friendsLoad();
   const settled = !!config && (!config.accounts || !!failed || (!!profile && friends !== "waiting"));
@@ -671,13 +673,12 @@ function SettingsPage({ onBack, onHandbook, onSoundtrack }: { onBack: () => void
       </section>
 
 
-      {/* (Your account didn't load: why, and Try again, where it shows; Nov 20.) */}
-      {!u && failed && (
+      {/* (Nothing moves as the page loads, Dec 30: until your account is here, ACCOUNT is the last thing on the page, as it's far taller for a
+          guest than signed in, and everything from here down comes in with it at once. Didn't load: why, and Try again; Nov 20.) */}
+      {!u && !noAccounts && (
         <section class="fd-section">
           <h2 class="fd-label">{t("settings.account")}</h2>
-          <div class="fd-panel">
-            <AccountTrouble failed={failed} />
-          </div>
+          <div class="fd-panel">{failed ? <AccountTrouble failed={failed} /> : <p class="fd-sub">{t("common.loading")}</p>}</div>
         </section>
       )}
       {config?.accounts && u && (
@@ -766,7 +767,7 @@ function SettingsPage({ onBack, onHandbook, onSoundtrack }: { onBack: () => void
       )}
 
       {/* (The tutorials, at the bottom for good: Eric, Dec 23. Only an admin's testing comes after.) */}
-      <TutorialsSection />
+      {(u || noAccounts) && <TutorialsSection />}
 
       {/* (The switch stays when it hides everything else: it's the way back. Every admin tool asks admin-tools.ts. Dec 30.) */}
       {adminAccount() && (

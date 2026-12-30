@@ -95,6 +95,8 @@ export interface DuelSnapshot {
   fen: string;
   moves: readonly string[];
   sans: readonly string[];
+  /** How long each move took (ms, the server's own times). Missing: an older server. */
+  times?: readonly number[];
   lastMove: string | null;
   clocks: Record<Color, number>;
   turnAt: number;
@@ -476,6 +478,7 @@ export class NetDuel implements DuelSession {
           fen: msg.fen,
           moves: known ? v.moves.slice(0, msg.ply).concat(msg.uci) : [...v.moves, msg.uci],
           sans: known ? v.sans.slice(0, msg.ply).concat(msg.san) : [...v.sans, msg.san],
+          ...(v.times && msg.took !== undefined ? { times: [...v.times.slice(0, msg.ply), msg.took] } : {}),
           clocks: msg.clocks,
           turnAt: msg.turnAt,
           running: msg.running,
@@ -595,6 +598,7 @@ export class NetDuel implements DuelSession {
       fen: p?.fen ?? v?.fen ?? "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
       moves: v?.moves ?? [],
       sans: v?.sans ?? [],
+      ...(v?.times ? { times: v.times } : {}),
       lastMove: p?.uci ?? v?.moves.at(-1) ?? null,
       clocks: v?.clocks ?? { w: 0, b: 0 },
       turnAt: v?.turnAt ?? Date.now(),
@@ -1012,6 +1016,7 @@ export class BotDuel implements DuelSession {
       fen: s.fen,
       moves: s.moves,
       sans: s.sans,
+      times: s.times,
       lastMove: s.moves.at(-1) ?? null,
       clocks: s.clocks,
       turnAt: s.turnAt,

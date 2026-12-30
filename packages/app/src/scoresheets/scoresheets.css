@@ -336,8 +336,9 @@
   position: relative;
 }
 /* The pop: a slip of scoresheet paper edged in its tier's color, before the clock, never over a word (Dec 30). It fades in (the menus' fade,
-   mm-fade), holds and fades out by itself; taps pass through it. Too narrow for the words, `.short` shows the mark and the count; too narrow
-   for that too, the strip's rank fades out meanwhile (`data-pop`), its words first, in place. */
+   mm-fade), holds and fades out by itself; taps pass through it. With no room beside the strip's rank, the
+   rank fades out meanwhile (`data-pop`), its words first, in place; then `.short` shows the mark and the count; last, it lies over the pieces
+   taken. */
 .ss-ping {
   position: absolute;
   top: 50%;
@@ -362,14 +363,11 @@
     mm-fade 220ms ease-out,
     ss-ping-out 400ms ease-in calc(var(--pop-ms) - 400ms) forwards;
 }
-.ss-ping[hidden] {
-  display: none;
-}
-.dv-strip :is(.dv-rank, .dv-strip-emblem, .dv-flag) {
+.dv-strip :is(.dv-rank, .dv-strip-emblem) {
   transition: opacity 200ms;
 }
 .dv-strip[data-pop] .dv-rank,
-.dv-strip[data-pop="rank"] :is(.dv-strip-emblem, .dv-flag) {
+.dv-strip[data-pop="rank"] .dv-strip-emblem {
   opacity: 0;
 }
 @keyframes ss-ping-out {

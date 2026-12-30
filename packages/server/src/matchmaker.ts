@@ -8,6 +8,7 @@ import { serverError } from "./problems.ts";
 import { d1Sql } from "./accounts.ts";
 import { acInviteBetween, closedEarly, endAcInvite, takeAcInvite } from "./friends.ts";
 import { FILL_IN_ORDER, PAIR_BY_RATING, PAIR_OLDEST, PLAYING_KEEP_MS, QueueCore, duelTicketComplete, inviteOf, type AcInvite, type MatchRules, type SearchId, type Ticket } from "./queue.ts";
+import type { SeatAccounts } from "./party-seats.ts";
 import type { AcPlayer } from "@chessroyale/chess/autochess";
 import type { DuelPlayerView } from "@chessroyale/chess/duel";
 import type { TableSeat } from "./town-tables.ts";
@@ -44,7 +45,7 @@ export interface PlayOptions {
   since?: number;
   /**
    * Squads: this queue's lobbies are Squads lobbies (SquadsLobby objects, 32 seats in squads of 4). Each ticket is a
-   * group, `info` { size, pass }: a party of `size` under its pass (a solo player: size 1, no pass), seated whole.
+   * group, `info` { size, pass, accounts }: a party of `size` under its pass (a solo player: size 1, no pass), seated whole.
    */
   squads?: boolean;
   /**
@@ -444,7 +445,7 @@ export class Matchmaker extends DurableObject<Env> {
     const code = this.current.get(key);
     if (code) {
       countCall("mm.reserve");
-      if (await this.lobby(code).reserveParty(party.size, party.pass, CAPACITY.queue.reservationMs).catch(() => false)) {
+      if (await this.lobby(code).reserveParty(party.size, party.pass, CAPACITY.queue.reservationMs, party.accounts).catch(() => false)) {
         this.placeAll([t], code);
         return true;
       }
@@ -568,7 +569,7 @@ export class Matchmaker extends DurableObject<Env> {
    * holds one seat per account (squads-do.ts reserveGroups).
    */
   private async seatSquads(key: string, tickets: Ticket[]): Promise<boolean> {
-    const groups = (ts: Ticket[]) => ts.map((t) => ({ size: Math.max(1, Math.round(Number(t.info?.size) || 1)), pass: typeof t.info?.pass === "string" ? t.info.pass : "" }));
+    const groups = (ts: Ticket[]) => ts.map((t) => ({ size: Math.max(1, Math.round(Number(t.info?.size) || 1)), pass: typeof t.info?.pass === "string" ? t.info.pass : "", ...seatAccounts(t) }));
     let rest = tickets;
     const code = this.current.get(key);
     if (code) {
@@ -729,11 +730,14 @@ async function soon<T>(call: Promise<T>): Promise<T | null> {
   }
 }
 
-/** A 50 v 50 party's ticket (its Durable Object asks with `info` { size, pass }): its seats and pass, else null (one player). */
-function crowdParty(t: Ticket): { size: number; pass: string } | null {
+/** Whose a party's seats are, as its ticket says (party-seats.ts seatIsFor). */
+const seatAccounts = (t: Ticket): { accounts?: SeatAccounts } => (Array.isArray(t.info?.accounts) ? { accounts: t.info.accounts as SeatAccounts } : {});
+
+/** A 50 v 50 party's ticket (its Durable Object asks with `info` { size, pass, accounts }): its seats, their pass and whose they are, else null (one player). */
+function crowdParty(t: Ticket): { size: number; pass: string; accounts?: SeatAccounts } | null {
   const pass = t.info?.pass;
   if (typeof pass !== "string" || !pass) return null;
-  return { size: Math.max(1, Math.min(CROWD_PARTY_MAX, Math.round(Number(t.info?.size) || 1))), pass };
+  return { size: Math.max(1, Math.min(CROWD_PARTY_MAX, Math.round(Number(t.info?.size) || 1))), pass, ...seatAccounts(t) };
 }
 
 /** A ranked 1 v 1 ticket's colors in its player's last ranked games, newest first (none, or anything else: no history). */

@@ -104,11 +104,11 @@ export const holdPops = () => void (held = true);
 const GAP = 4;
 
 /**
- * A pop in a player's strip (`.dv-strip`, its parent): it sits just before what follows the name (the clock, or a computer's line before
- * it), in the strip's free room, and never over a word (Dec 30; it reached over the rank before). Too narrow for its words, it shows the mark
- * and the count only (`.short`). Too narrow for that too (a phone with a long name), the rank's words fade out while it shows, then its
- * emblem and the flag too (`data-pop` on the strip; nothing moves, and a tap there still opens Ranks). Beside a name that fills the strip it isn't
- * drawn. Taps go through it. It fades in, holds and fades out (TRACKERS.popMs), then calls `onDone`.
+ * A pop in a player's strip (`.dv-strip`, its parent), between the name's block and the clock: before a computer's line there, or over the
+ * empty part of the pieces taken's room. Never over a word. With no room beside the rank it takes the rank's place: the rank's words fade out
+ * while it shows, then its emblem too (`data-pop` on the strip; nothing moves, and a tap there still opens Ranks). With no room for its words
+ * even so, it shows the mark and the count only (`.short`), and with none for those it lies over the pieces, by the clock (Dec 30). Taps go
+ * through it. It fades in, holds and fades out (TRACKERS.popMs), then calls `onDone`.
  */
 export const EtchPopTag = worded(PopTag, ["scoresheets"], null);
 /** The words before a pop's count, in capitals (core's EtchPop `words`): the etching's name, and for a Transcendent which of its counts. */
@@ -125,26 +125,37 @@ function PopTag({ pop, mine, onDone }: { pop: ShownPop; /** Yours: a soft sound 
     const who = strip?.querySelector<HTMLElement>(".dv-strip-who");
     if (!el || !strip || !who) return;
     const place = () => {
-      // (What follows the name's block: a computer's line before the clock, or the clock itself.)
-      let next = who.nextElementSibling as HTMLElement | null;
-      while (next && (next === el || next.classList.contains("ss-ping"))) next = next.nextElementSibling as HTMLElement | null;
       const box = strip.getBoundingClientRect();
-      const end = (next ? next.getBoundingClientRect().left : box.right) - GAP;
+      const all = (q: string) => [...strip.querySelectorAll(q)].map((e) => e.getBoundingClientRect());
+      const clock = Math.min(box.right, ...all(".dv-clock").map((r) => r.left)) - GAP;
+      const pieces = Math.min(clock, ...all(".cap-pc, .cap-n").map((r) => r.left - GAP));
+      const line = all(".dv-mode, .dv-chip")[0];
       const seen = [...who.querySelectorAll<HTMLElement>(":scope > :not(.dv-rank-btn), .dv-strip-emblem, .dv-rank")];
-      const room = (without: string) => end - Math.max(who.getBoundingClientRect().left, ...seen.filter((k) => !without || !k.matches(without)).map((k) => k.getBoundingClientRect().right)) - GAP;
-      el.style.right = `${Math.round(box.right - end)}px`;
-      // (A laptop's pop is 10 px: 8, as elsewhere, before its words go.)
+      /** The right edge of the first room it fits, the name's block taken without the parts that fade; none: undefined. */
+      const fits = (faded = "") => {
+        const from = Math.max(who.getBoundingClientRect().left, ...seen.filter((k) => !faded || !k.matches(faded)).map((k) => k.getBoundingClientRect().right)) + GAP;
+        const rooms: [number, number][] = line ? [[from, line.left - GAP], [line.right + GAP, pieces]] : [[from, pieces]];
+        return rooms.find(([a, b]) => b - a >= el.offsetWidth)?.[1];
+      };
+      // (Its words first, beside the rank or in its place; a laptop's pop is 10 px: 8, as elsewhere, before that.)
       el.classList.remove("ss-small", "short");
-      el.hidden = false;
       delete strip.dataset.pop;
-      if (el.offsetWidth <= room("")) return;
-      for (const less of ["ss-small", "short"]) {
-        el.classList.add(less);
-        if (el.offsetWidth <= room("")) return;
+      let end = fits();
+      if (end === undefined) {
+        el.classList.add("ss-small");
+        end = fits();
       }
-      strip.dataset.pop = el.offsetWidth <= room(".dv-rank") ? "word" : "rank";
-      el.hidden = el.offsetWidth > room(".dv-rank, .dv-strip-emblem, .dv-flag");
-      if (el.hidden) delete strip.dataset.pop;
+      const inRank = () => {
+        for (const [pop, faded] of [["word", ".dv-rank"], ["rank", ".dv-rank, .dv-strip-emblem"]] as const)
+          if (end === undefined && (end = fits(faded)) !== undefined) strip.dataset.pop = pop;
+      };
+      inRank();
+      if (end === undefined) {
+        el.classList.add("short");
+        end = fits();
+        inRank();
+      }
+      el.style.right = `${Math.round(box.right - (end ?? clock))}px`;
     };
     place();
     // (Its own letters can come in after it: Russian ones are wider than the device's, Dec 30.)
@@ -155,7 +166,7 @@ function PopTag({ pop, mine, onDone }: { pop: ShownPop; /** Yours: a soft sound 
     };
   }, [pop.key]);
   useLayoutEffect(() => {
-    if (mine && !held && !ref.current?.hidden) play("etchPop");
+    if (mine && !held) play("etchPop");
   }, [pop.key]);
   useEffect(() => {
     if (held) return;

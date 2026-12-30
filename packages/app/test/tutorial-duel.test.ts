@@ -17,7 +17,7 @@ describe("the 1 v 1 tutorial's match", () => {
 
   it("is played by the game's own rules, from the vote to checkmate", () => {
     expect(at.result.state.control).toBe("blitz-rapid");
-    expect(at.mate.state.moves).toEqual([MOVES.e4, MOVES.e5, MOVES.bc4, MOVES.nc6, MOVES.qf3, MOVES.bc5, MOVES.mate]);
+    expect(at.mate.state.moves).toEqual([MOVES.e4, MOVES.e5, MOVES.bc4, MOVES.nc6, MOVES.qf3, MOVES.d5, MOVES.bxd5, MOVES.bc5, MOVES.mate]);
     expect(at.mate.state.end).toMatchObject({ result: "1-0", reason: "checkmate" });
     expect(at.bc5.state.drawOffer).toBe("b");
     expect(at.declined.state.drawOffer).toBeNull();
@@ -52,7 +52,7 @@ describe("the 1 v 1 tutorial's match", () => {
     const clock = new TutorialClock();
     const d = new DuelDemo({ clock, you: { name: "You" }, wait: async () => undefined, redraw: () => undefined, onLeave: () => undefined });
     const phases = POINTS.map((p) => (d.show(p), d.snapshot().phase));
-    expect(phases).toEqual(["versus", "vote", "vote", "vote", "overlay", "overlay", ...Array(10).fill("play"), "over"]);
+    expect(phases).toEqual(["versus", "vote", "vote", "vote", "overlay", "overlay", ...Array(12).fill("play"), "over"]);
     d.show("play");
     const s = d.snapshot();
     expect(Math.ceil((s.firstMoveBy! - clock.now()) / 1000)).toBe(RANKED_1V1.firstMoveSeconds);

@@ -1,5 +1,5 @@
 /**
- * What the Stargazer says (stargazer.ts), for each of the God King's cues (godKing.ts KING_LINES): as many lines for each, in the same
+ * What Vela says (stargazer.ts), for each of the God King's cues (godKing.ts KING_LINES): as many lines for each, in the same
  * order, each about as long as his, since the bubbles and the banners are sized for his. She is calm, playful and sure of the stars, and
  * jokes about signs, orbits, eclipses and wishes. She never tells a player their future or what they're like by their sign.
  */

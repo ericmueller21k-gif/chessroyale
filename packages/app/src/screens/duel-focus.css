@@ -32,3 +32,200 @@
   background: #3b82f6;
   color: #fff;
 }
+
+/* ---- In play (DuelMoves.tsx; Eric, Dec 30): the moves on the page's own background, under one fixed line; the flag by the gear ---- */
+
+/* (`.screen.duel-screen`: over styles.css's `.screen.game > *`, which lets nothing on a phone grow.) */
+.screen.duel-screen .dm {
+  --dm-row: 28px;
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* (Its room is kept when it's empty.) */
+.dv-status.dm-line {
+  flex: none;
+  height: var(--dm-row);
+  line-height: var(--dm-row);
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+p.dv-status.dm-line > .dv-back::before {
+  inset: -8px -24px;
+}
+.dm-room {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+}
+/* The list: whole rows only, from the top of its room, and each scroll stops at a row. */
+.dm-list {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100%;
+  height: round(down, 100%, var(--dm-row));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+}
+.dm-list::-webkit-scrollbar {
+  display: none;
+}
+.dm-row {
+  display: grid;
+  grid-template-columns: 30px 1fr 1fr;
+  align-items: center;
+  height: var(--dm-row);
+  scroll-snap-align: start;
+}
+.dm-no {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.dm-half {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 10px 0 6px;
+  border: none;
+  border-radius: 7px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.dm-half:disabled {
+  cursor: default;
+}
+.dm-half.lit {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.dm-half .cap-pc {
+  --cap: 18px;
+}
+.dm-half i {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+/* Their draw offer, over the list's first two rows exactly. */
+.dv-draw.dm-offer {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  right: 0;
+  box-sizing: border-box;
+  height: calc(var(--dm-row) * 2);
+  padding: 0 6px 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+.dm-offer .dv-draw-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.15;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 380px) {
+  .dm-offer .dv-draw-words {
+    font-size: 13px;
+  }
+}
+/* (Russian's words are the longest: beside a 16-letter name they still fit in three rows.) */
+.dm-offer .dv-draw-words:lang(ru) {
+  font-size: 12px;
+}
+.dm-offer > .btn.dv-small {
+  flex: none;
+  padding-inline: 10px;
+  min-height: 44px;
+}
+/* The flag and the gear, and the flag's menu under them. */
+.dm-tools {
+  position: relative;
+  flex: none;
+  display: flex;
+  gap: 6px;
+}
+.dm-flag {
+  position: static;
+}
+.dm-menu {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 190px;
+  box-sizing: border-box;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+}
+.dm-item {
+  height: 46px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.dm-item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+/* A phone and a touch tablet: the title, the flag and the gear on one line over the board's own width, the board as big as leaves the moves
+   five rows, and the moves from under your line to the bottom. */
+.screen.game.duel-screen.dv-bare:not(.dv-frame) {
+  --dv-most: min(100%, calc(var(--app-h) - 300px));
+}
+.dv-bare:not(.dv-frame) :is(.dv-strip, .hud-row, .dm) {
+  width: var(--dv-w);
+  margin-inline: auto;
+}
+.dv-bare:not(.dv-frame) .dv-strip {
+  height: 24px;
+}
+.dv-bare:not(.dv-frame) .hud-row {
+  margin-bottom: -4px;
+}
+/* (The gear's drawing ends where the board does.) */
+.dv-bare:not(.dv-frame) .dm-tools {
+  margin-right: -8px;
+}
+@media (min-width: 900px) and (min-height: 600px) {
+  .screen.duel-screen .dm {
+    --dm-row: 30px;
+  }
+}

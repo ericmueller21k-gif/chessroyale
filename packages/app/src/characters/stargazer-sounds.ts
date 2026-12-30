@@ -1,5 +1,5 @@
 /**
- * The Stargazer's sounds (stargazer.ts), made here from nothing: no files, no samples and no voice. One for each of the God King's cues
+ * Vela's sounds (stargazer.ts), made here from nothing: no files, no samples and no voice. One for each of the God King's cues
  * (champion-voices.ts `ChampionCue`), as long as his and as loud (PEAK below), so each fits the moment it plays in.
  *
  * They're built from three things: a soft glass note (`glass`: two tones a hair apart, so it wavers as it rings), light rising or falling

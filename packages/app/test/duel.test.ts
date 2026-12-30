@@ -445,6 +445,15 @@ describe("the 1 v 1 queue and game in the app", () => {
     // The socket drops before the answer; back, the game still waits for ply 0: sent again.
     d.onMessage({ t: "welcome", you: "w", game: view([]), v: 1 });
     expect(sent).toEqual([{ t: "move", uci: "e2e4", ply: 0 }, { t: "move", uci: "e2e4", ply: 0 }]);
+    // (Each move's time joins the game's, from a server that sends them; Focus mode's list has none from an older one, Dec 30.)
+    const n = new NetDuel("ABCDE") as unknown as NetDuelInside & { snapshot(): { times?: readonly number[] } };
+    const played = { t: "move", ply: 1, uci: "e7e5", san: "e5", fen: START_FEN, clocks: { w: 1, b: 1 }, turnAt: 0, running: true, firstMoveBy: null, drawOffer: null, canOffer: { w: false, b: false } };
+    n.onMessage({ t: "welcome", you: "w", game: view(["e2e4"]), v: 1 });
+    n.onMessage(played);
+    expect(n.snapshot().times).toBeUndefined();
+    n.onMessage({ t: "welcome", you: "w", game: { ...view(["e2e4"]), times: [900] }, v: 1 });
+    n.onMessage({ ...played, took: 2_100 });
+    expect(n.snapshot().times).toEqual([900, 2_100]);
     // Dropped again; back, the move was played meanwhile: nothing more.
     d.onMessage({ t: "welcome", you: "w", game: view(["e2e4"]), v: 1 });
     expect(sent).toHaveLength(2);
