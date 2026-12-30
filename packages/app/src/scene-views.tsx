@@ -194,13 +194,21 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
   const q = new URLSearchParams(location.search);
   const mid = step === "mid" ? (FINISHER_GAMES[q.get("game") ?? "corner"] ?? FINISHER_GAMES.corner!).split(" ").slice(0, Number(q.get("ply") ?? 26)) : null;
   if (mid) setAccountBoard(q.get("board"));
+  // (Its names and position, worked out once a move: a snapshot is read many times a second.)
+  const midSans: string[] = [];
+  let midFen = START;
+  const midGo = (m: string) => {
+    midSans.push(toSan(midFen, m));
+    midFen = applyMove(midFen, m);
+  };
+  mid?.forEach(midGo);
   // (`&play`: the game goes on, a move every 700 ms, for the frame measurement.)
   if (mid && q.has("play")) {
     const rest = (FINISHER_GAMES[q.get("game") ?? "corner"] ?? "").split(" ").slice(mid.length);
-    setInterval(() => rest.length > 1 && (mid.push(rest.shift()!), listeners.forEach((l) => l())), 700);
+    setInterval(() => rest.length > 1 && (midGo(rest[0]!), mid.push(rest.shift()!), listeners.forEach((l) => l())), 700);
   }
   const moves = () => mid ?? finMoves() ?? etchMoves() ?? (ends ? (step === "win" ? UCI : UCI.slice(0, 6)) : reconnect ? UCI.slice(0, 4) : []);
-  const sans = () => (mid ? mid.map((m, i) => toSan(fenAfter(mid.slice(0, i)), m)) : etch ? ETCH_SAN.slice(0, played) : ends ? (step === "win" ? SAN : SAN.slice(0, 6)) : reconnect ? SAN.slice(0, 4) : []);
+  const sans = () => (mid ? [...midSans] : etch ? ETCH_SAN.slice(0, played) : ends ? (step === "win" ? SAN : SAN.slice(0, 6)) : reconnect ? SAN.slice(0, 4) : []);
   const xp = sampleXp(step === "win");
   const talk: DuelTalk = {
     lines: () => [],
@@ -233,7 +241,7 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
       control: voted.id,
       clock: { baseSeconds: voted.baseSeconds, incrementSeconds: voted.incrementSeconds },
       startsAt,
-      fen: fenAfter(reconnect ? [...moves(), UCI[4]!] : moves()),
+      fen: mid ? midFen : fenAfter(reconnect ? [...moves(), UCI[4]!] : moves()),
       moves: moves(),
       sans: sans(),
       lastMove: reconnect ? UCI[4]! : (moves().at(-1) ?? null),
