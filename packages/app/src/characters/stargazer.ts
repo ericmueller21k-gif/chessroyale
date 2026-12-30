@@ -396,6 +396,9 @@ interface Outfit {
   /** Where the boot starts, down her leg from hip (0) to ankle (1). */
   bootAt: number;
   knee?: readonly string[];
+  /** Where her legs start under her shoulders, and how far each foot is from her middle. */
+  hipAt?: number;
+  stance?: number;
   tails?: readonly Panel[];
   cape?: readonly Panel[];
   flaps?: readonly Panel[];
@@ -443,24 +446,24 @@ const COMET: Outfit = {
   id: "comet",
   torso: [
     ".....yyyYYYg.....",
-    "...aabyYYgbbcc...",
-    "..aaabbbbbbbccd..",
+    "...aabbbbbbcc...",
     "..aabbbYYbbbbcd..",
     "..aabbYYbbbbbcd..",
-    "..aabbYYbbYbbcd..",
-    "..aabbYYYYgbccd..",
-    "...aabbYggbbcd...",
-    "...cabbbbbbccd...",
+    "...abbYYbbYbcd...",
+    "...abbYYYYgbcd...",
+    "....abbYggbcd....",
+    "....cabbbbccd....",
+    ".....yyYYYgg.....",
+    "......bbccd......",
+    ".....bbbccdd.....",
     "....yyyYYYYgg....",
-    ".....bbcccdd.....",
-    ".....bbcccdd.....",
-    "....yyyYYYYgg....",
-    "...yyYY.y.YYgg...",
-    "...bbbbyyYcccd...",
-    "..bbbbccYcccddd..",
-    "..bbbbccdcccddd..",
+    "....bbyYYgccd....",
+    "...bbbbyYcccdd...",
+    "...bbbbcccccdd...",
     "...bbbc...cddd...",
   ],
+  hipAt: 12,
+  stance: 3.5,
   pads: [
     ["...yyyyY..", ".yyaaabbY.", "yaaabbbbbg", "yaabbbYYYg", "yabbYYg...", "yYYYg.....", ".Yg......."],
     ["..yyYYY...", ".ynnnNNNg.", "ynnnNNNNMg", "ynnNNNNNMg", ".ynNNNNMMg", "..yYNNNMMg", "....YYNMg.", "......gg.."],
@@ -471,9 +474,9 @@ const COMET: Outfit = {
   gauntlet: "yYgG",
   thigh: "bbcd",
   boot: "lLLj",
-  bootAt: 0.45,
+  bootAt: 0.48,
   knee: ["..y..", ".yYg.", "....."],
-  cape: [{ top: [2, 8], hem: [6, 22], y0: 5, len: 29, ramp: "nnNNM", slant: 4, stars: true }],
+  cape: [{ top: [8, 10], hem: [7, 22], y0: 5, len: 29, ramp: "nnNNM", slant: 4, stars: true }],
 };
 const MOON: Outfit = {
   id: "moon",
@@ -554,7 +557,7 @@ function paintCoat(panels: readonly Panel[], [bx, by]: Blow, phase: number): Par
   return { grid: toGrid(cv) };
 }
 /** Her leg's width a row, from hip to ankle: thigh, knee, calf, ankle. */
-const LEG = [6, 6, 6, 6, 6, 5, 5, 4, 4, 4, 5, 5, 5, 4, 3, 3, 3, 3, 3] as const;
+const LEG = [6, 6, 6, 5, 5, 5, 5, 4, 4, 4, 5, 5, 5, 4, 4, 3, 3, 3, 3] as const;
 /** A leg, painted a row at a time, with a tall boot and its foot. */
 function paintLeg(hip: Pt, knee: Pt, foot: Pt, side: -1 | 1, O: Outfit): { part: Part; x: number; y: number } {
   const [x0, y0] = [Math.floor(Math.min(hip[0], knee[0], foot[0])) - 7, Math.floor(hip[1])];
@@ -760,9 +763,9 @@ function figure(p: Pose): Layer[] {
   const [f0, f1] = p.feet ?? [0, 0];
   const [sway] = [p.sway ?? 0];
   const legs = ([[-1, f0], [1, f1]] as const).map(([side, f]) => {
-    const hip: Pt = [MID + side * 2.9 + x, TOP + 14 + y];
-    const foot: Pt = [MID + side * 4.6 + x + f, 57];
-    const bend = Math.max(0, 57 - hip[1] - 18) + Math.max(0, y) * 0.5;
+    const hip: Pt = [MID + side * 2.9 + x, TOP + (O.hipAt ?? 14) + y];
+    const foot: Pt = [MID + side * (O.stance ?? 4.6) + x + f, 57];
+    const bend = Math.max(0, 57 - hip[1] - 32 + (O.hipAt ?? 14)) + Math.max(0, y) * 0.5;
     const knee: Pt = [(hip[0] + foot[0]) / 2 + side * (0.3 + bend * 0.5), (hip[1] + foot[1]) / 2 - 0.5];
     const m = part(`${O.id}:leg:${side}:${keyOf(hip, knee, foot)}`, () => paintLeg(hip, knee, foot, side, O));
     return at(m.part, m.x, m.y);
@@ -781,7 +784,7 @@ function figure(p: Pose): Layer[] {
     ...legs,
     ...(O.flaps ? [at(plain(`${O.id}:flaps:${blow}:${ph}`, () => paintCoat(O.flaps!, blow, ph)), MID + x - BOX.x, TOP + 11 + y - 4)] : []),
     at(plate, plateAt, TOP + y),
-    ...(O.id === "comet" ? ([[-1, "bbbbc"], [1, "ccddd"]] as const).map(([side, k]) => at(plain(`seam:${side}`, () => ({ grid: [k, k, k], outline: false })), MID + (side < 0 ? -6 : 1) + x, TOP + 16 + y)) : []),
+    ...(O.id === "comet" ? ([[-1, "bbbbc"], [1, "ccddd"]] as const).map(([side, k]) => at(plain(`seam:${side}`, () => ({ grid: [k, k, k], outline: false })), MID + (side < 0 ? -6 : 1) + x, TOP + 14 + y)) : []),
     at(plain(`locks:${blow}:${ph}:${floor}`, () => paintLocks(frontLocks(blow), ph, floor)), headAt[0] - BOX.x, headAt[1] - BOX.y),
     at(plain(`head:${p.eyes ?? "open"}:${p.mouth ?? "smile"}`, () => paintHead(p.eyes ?? "open", p.mouth ?? "smile")), headAt[0] - HEAD_MID, headAt[1] - 10),
     at(plain("pin", () => pin), headAt[0] + 5, headAt[1] - 9),
