@@ -352,8 +352,9 @@
   gap: 8px;
 }
 .fg-title-sword {
-  /* (A thin light edge: the dull sword is nearly the window's own dark blue.) */
-  filter: drop-shadow(0 0 1px #c7d2fe) drop-shadow(0 0 1px #c7d2fe);
+  /* (A thin light edge: the dull sword is nearly the window's own dark blue. 1.5px: at 1px a page fitted smaller, the sideways tablet's,
+     lost it.) */
+  filter: drop-shadow(0 0 1.5px #c7d2fe) drop-shadow(0 0 1.5px #c7d2fe);
   display: inline-block;
   width: 13px;
   height: 38px;
@@ -375,7 +376,6 @@
   --z: 4;
   display: grid;
   justify-items: center;
-  gap: 14px;
 }
 @media (min-width: 700px) and (min-height: 700px) {
   .fg-work {
@@ -410,8 +410,18 @@
   width: 100%;
   height: 100%;
 }
+/* (His line, over his head: its room is centered on his cap, and a line longer than the room starts at its left edge, so it's whole on the
+   smallest phone in every language. It ends above the hammer at its highest.) */
+.fg-work-talk {
+  position: absolute;
+  bottom: calc(65px * var(--z));
+  left: calc(6px * var(--z));
+  width: calc(46px * var(--z));
+  display: flex;
+  justify-content: safe center;
+}
 .fg-work-say {
-  position: relative;
+  flex: none;
   margin: 0;
   padding: 8px 12px;
   border: 2px solid #1b1d24;
@@ -420,18 +430,25 @@
   color: #1d1d1f;
   font-size: 15px;
   font-weight: 700;
+  white-space: nowrap;
 }
-.fg-work-say::after {
+/* (The tail: down to his cap, left of the raised hammer; its dark edge, then its face over the bubble's border.) */
+.fg-work-talk::before,
+.fg-work-talk::after {
   content: "";
   position: absolute;
-  bottom: -8px;
-  left: calc(50% - 7px);
+  top: calc(100% - 2px);
+  left: calc(50% - 9px);
+  width: 18px;
+  height: calc(13px * var(--z));
+  background: #1b1d24;
+  clip-path: polygon(0 0, 100% 0, 60% 100%);
+}
+.fg-work-talk::after {
+  left: calc(50% - 6px);
   width: 12px;
-  height: 12px;
-  border: solid #1b1d24;
-  border-width: 0 2px 2px 0;
+  height: calc(13px * var(--z) - 7px);
   background: #fffdf7;
-  rotate: 45deg;
 }
 /* (The last strike's light, over the whole layer, on into the reveal: one element through both steps.) */
 .fg-flash {

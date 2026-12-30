@@ -1912,7 +1912,7 @@ function RevealDetails({ item, etching, again, quiet, forge = false, toSmith, fr
           ))}
         </div>
       )}
-      <div class={`reveal-actions${quiet ? " quiet" : ""}`} inert={quiet}>
+      <div class={`reveal-actions${toSmith ? " to-smith" : ""}${quiet ? " quiet" : ""}`} inert={quiet}>
         {only ? (
           <button type="button" class="ff-button small" onClick={unlessQuiet(onClose)}>
             {only}
@@ -1941,7 +1941,7 @@ function RevealDetails({ item, etching, again, quiet, forge = false, toSmith, fr
               </button>
             )}
             {toSmith && (
-              <button type="button" class="ff-button small" onClick={unlessQuiet(toSmith)}>
+              <button type="button" class="ff-button small reveal-smith" onClick={unlessQuiet(toSmith)}>
                 {t("crates.toSmith")}
               </button>
             )}

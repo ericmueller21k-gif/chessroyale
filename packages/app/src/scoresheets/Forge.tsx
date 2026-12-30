@@ -291,8 +291,10 @@ function Forging({ it, at, live }: { it: ItemInstance; at?: number; live?: boole
   const box = { left: `${(ETCH_ITEM.x / SIDEKICK_WALRUS.w) * 100}%`, top: `${(ETCH_ITEM.y / SIDEKICK_WALRUS.h) * 100}%`, width: `${(ETCH_ITEM.size / SIDEKICK_WALRUS.w) * 100}%` };
   return (
     <div class="fg-work" role="img" aria-label={t("scoresheets.forging")} data-testid="forge-anvil">
-      <p class="fg-work-say">{t(say)}</p>
       <div class="fg-work-stage">
+        <div class="fg-work-talk">
+          <p class="fg-work-say">{t(say)}</p>
+        </div>
         <span class="fg-work-item" ref={item} style={box}>
           <ItemArt def={it.def} finish={{ ...it, color2: it.color2 ?? undefined }} />
         </span>
