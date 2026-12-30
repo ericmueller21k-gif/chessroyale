@@ -1,0 +1,26 @@
+diff --git a/scripts/reel/music/phases_v.py b/scripts/reel/music/phases_v.py
+index 7246d2b25..c8f330cd2 100644
+--- a/scripts/reel/music/phases_v.py
++++ b/scripts/reel/music/phases_v.py
+@@ -144,7 +144,7 @@ def main(out: str) -> None:
+             x = files[name] = ceiling(x)
+             if name.endswith("-loop"):
+                 x = np.concatenate([x[:, -pad:], x, x[:, :pad]], axis=1)
+-            save(wav, x[:1] if handoff.MONO else x)
++            save(f"{out}/{name}.wav", x); save(wav, x)
+             for ext, codec in (("ogg", ["-c:a", "libvorbis", "-q:a", "3"]), ("mp3", handoff.MP3)):
+                 subprocess.run(["ffmpeg", "-hide_banner", "-v", "error", "-y", "-i", wav, *codec, f"{out}/{name}.{ext}"], check=True)
+ 
+diff --git a/scripts/reel/music/town.py b/scripts/reel/music/town.py
+index c189dd64a..532ad3016 100644
+--- a/scripts/reel/music/town.py
++++ b/scripts/reel/music/town.py
+@@ -51,7 +51,7 @@ def main(out: str) -> None:
+         loop = ceiling(theme * g)
+         files = {"town-loop": np.concatenate([loop[:, -pad:], loop, loop[:, :pad]], axis=1), **{f"town-solo-{name}": ceiling(x * g) for name, x in solos.items()}}
+         for name, x in files.items():
+-            save(wav, x[:1] if handoff.MONO else x)
++            save(f"{out}/{name}.wav", x); save(wav, x)
+             for ext, codec in (("ogg", ["-c:a", "libvorbis", "-q:a", "3"]), ("mp3", handoff.MP3)):
+                 subprocess.run(["ffmpeg", "-hide_banner", "-v", "error", "-y", "-i", wav, *codec, f"{out}/{name}.{ext}"], check=True)
+         save(wav, loop)
