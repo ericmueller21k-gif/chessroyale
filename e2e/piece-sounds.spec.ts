@@ -60,19 +60,19 @@ test("piece sounds: pick a move and a capture sound, hear one, and they're kept 
   // Kept on the device: the same after a reload.
   requested.length = 0;
   await page.reload();
-  // (Opening the lists is the first tap of this visit: it loads the picked sounds, the classics and castling's classic knock.)
+  // (Opening the lists is the first tap of this visit: it loads the picked sounds, the classics, castling's classic knock and the check's.)
   await openSound(page, "Move sound");
   await openSound(page, "Capture sound");
   await expect(page.getByRole("radiogroup", { name: "Move sound" }).getByRole("radio", { checked: true })).toHaveAccessibleName(/^Wooden tap/);
   await expect(page.getByRole("radiogroup", { name: "Capture sound" }).getByRole("radio", { checked: true })).toHaveAccessibleName(/^Classic soft double/);
   expect(await page.evaluate(() => [localStorage.getItem("brc.moveSound"), localStorage.getItem("brc.captureSound")])).toEqual(["wood-tap", "classic-soft-double"]);
 
-  // The first tap loads the picked sounds, the classics (the defaults: the judge's gavel is built from them) and
-  // castling's classic knock, not the other options; ▶ then loads the one it plays.
+  // The first tap loads the picked sounds, the classics (the defaults: the judge's gavel is built from them),
+  // castling's classic knock and the check's (Dec 30), not the other options; ▶ then loads the one it plays.
   await page.getByRole("button", { name: "Play Classic deep double" }).click();
   await expect
     .poll(() => pieceFiles(requested), { timeout: 10_000 })
-    .toEqual(["/sounds/capture.mp3", "/sounds/castle.mp3", "/sounds/move.mp3", "/sounds/pieces/capture-classic-deep.mp3", "/sounds/pieces/capture-classic-soft.mp3", "/sounds/pieces/move-wood-tap.mp3"]);
+    .toEqual(["/sounds/capture.mp3", "/sounds/castle.mp3", "/sounds/check.mp3", "/sounds/move.mp3", "/sounds/pieces/capture-classic-deep.mp3", "/sounds/pieces/capture-classic-soft.mp3", "/sounds/pieces/move-wood-tap.mp3"]);
 
   // A move in a game plays the pick: "move", rendered as the game plays it, is the classic with that picked, and the
   // Wooden tap once it's picked (and loaded: until then the default stands in).
