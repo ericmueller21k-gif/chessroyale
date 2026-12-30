@@ -412,13 +412,12 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
 });
 
 describe("the credits (in the terms)", () => {
-  it("four lines (Eric, Dec 1): Stockfish and Maia with their source, everything else one link to the licenses file, and every sound ours, none made with AI", () => {
+  it("four lines (Eric, Dec 1): Stockfish and Maia with their source, everything else one link to the licenses file, and every sound ours", () => {
     const blocks = parse(CREDITS);
     expect(blocks).toHaveLength(1);
     expect(blocks[0]!.kind === "list" && blocks[0]!.items.length).toBe(4);
-    // (Eric, Dec 1: "none of the music, in fact none of the sounds in the game, were generated with AI... it's too important to leave out.")
-    // (Eric, Dec 3–4, word for word, in the credits and under the Handbook's title: docs/decisions/2026-12-04-every-sound-ours.md.)
-    const LINE = "Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves. None of it was made with AI.";
+    // (In the credits and under the Handbook's title: docs/decisions/2026-12-30-sound-line.md.)
+    const LINE = "Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves.";
     expect(CREDITS).toContain(`**Music and sounds:** ${LINE}`);
     expect(HANDBOOK_INTRO).toContain(LINE);
     expect(linksOf(blocks)).toEqual(["/engine/stockfish-source.tar.gz", "/engine/COPYING.txt", "/engine/maia/maia-box-source.tar.gz", "/licenses/third-party.txt"]);
