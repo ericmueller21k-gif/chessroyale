@@ -8,6 +8,7 @@ import {
   SLIDE_MS,
   boardInputs,
   boardSize,
+  castleAim,
   cellOf,
   destsFor,
   dragStarted,
@@ -306,6 +307,21 @@ describe("Chess960 castling on the board", () => {
     expect(gestureMoves(f, undefined, "e1", "g1")).toEqual(["e1g1"]);
     expect(gestureMoves(f, undefined, "e1", "h1")).toEqual([]);
     expect(destsFor(f).get("e1")!.sort()).toEqual(["c1", "d1", "d2", "e2", "f1", "f2", "g1"]);
+  });
+});
+
+describe("the king taken onto its own rook (Dec 30)", () => {
+  const home = readPieces("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1");
+  it("means the square it castles to, both ways, for both colors", () => {
+    expect([castleAim(home, "e1", "h1"), castleAim(home, "e1", "a1"), castleAim(home, "e8", "h8"), castleAim(home, "e8", "a8")]).toEqual(["g1", "c1", "g8", "c8"]);
+  });
+  it("means itself for anything else: another square, another piece, their rook, a king that has left home", () => {
+    expect(castleAim(home, "e1", "f1")).toBe("f1");
+    expect(castleAim(home, "e1", "h8")).toBe("h8");
+    expect(castleAim(home, "h1", "e1")).toBe("e1");
+    expect(castleAim(readPieces("4k3/8/8/8/8/8/8/4K2N w - - 0 1"), "e1", "h1")).toBe("h1");
+    expect(castleAim(readPieces("4k3/8/8/8/8/8/8/4K2r w - - 0 1"), "e1", "h1")).toBe("h1");
+    expect(castleAim(readPieces("4k3/8/8/8/8/8/8/3K3R w - - 0 1"), "d1", "h1")).toBe("h1");
   });
 });
 

@@ -19,15 +19,19 @@ const pool = () => `f${test.info().project.name.slice(0, 1)}${Math.random().toSt
 type Snap = { phase: string; moves: string[]; you: "w" | "b" };
 const snapOf = (p: Page) => p.evaluate(() => (window as unknown as { duel?: { snapshot(): unknown } | null }).duel?.snapshot() ?? null).catch(() => null) as Promise<Snap | null>;
 
-/** A move by two taps on the board; it's in the game when this returns. */
-async function move(p: Page, uci: string, ply: number) {
-  await expect(p.locator(".dv-status")).toContainText(/Your (first )?move/, { timeout: 15_000 });
+/** Two taps on the board: a move, or a premove. */
+async function tapSquares(p: Page, uci: string) {
   const box = (await p.locator(`.board-area ${BOARD_SEL.squares}`).boundingBox())!;
   const white = (await snapOf(p))!.you === "w";
   for (const sq of [uci.slice(0, 2), uci.slice(2, 4)]) {
     const [f, r] = [sq.charCodeAt(0) - 97, Number(sq[1]) - 1];
     await p.mouse.click(box.x + (((white ? f : 7 - f) + 0.5) * box.width) / 8, box.y + (((white ? 7 - r : r) + 0.5) * box.height) / 8);
   }
+}
+/** A move by two taps on the board; it's in the game when this returns. */
+async function move(p: Page, uci: string, ply: number) {
+  await expect(p.locator(".dv-status")).toContainText(/Your (first )?move/, { timeout: 15_000 });
+  await tapSquares(p, uci);
   await expect.poll(async () => (await snapOf(p))?.moves.length).toBe(ply);
 }
 /** What Focus mode leaves out of a game, as the page has it. */
@@ -134,4 +138,61 @@ test("a real game, one player with it on and one without: the bare screen to the
     await a.getByTestId("dv-open-chat").click();
   }
   await expect(a.locator(".dv-chat .qline", { hasText: "hello Ann" })).toBeVisible();
+});
+
+/** Dec 30 (docs/decisions/2026-12-30-1v1-feel.md): what makes a 1 v 1 quick to play is Focus mode's too, with nothing more on its screen. */
+test("the game's feel: found in another tab, a premove, the red glow and a check's sound, a draw offered, and a stalemate held a moment", async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const a = await player(browser, "Ann Focus");
+  const b = await player(browser, "Bo Normal");
+  await a.evaluate(() => localStorage.setItem("brc.focusMode", "1"));
+  const away = (hidden: boolean) =>
+    a.evaluate((hidden) => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (hidden ? "hidden" : "visible") });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  const log = () => a.evaluate(() => (window as unknown as { __soundLog: string[] }).__soundLog.map((s) => s.split(":")[0]!));
+  const plays = (p: Page, uci: string) => p.evaluate((m) => (window as unknown as { duel: { move(m: string): void } }).duel.move(m), uci);
+  const ply = (n: number) => Promise.all([a, b].map((p) => expect.poll(async () => (await snapOf(p))?.moves.length, { timeout: 15_000 }).toBe(n)));
+  const at = pool();
+  await a.goto(`/1v1?nolanding&debug&pool=${at}`);
+  await expect(a.locator(".dv-search")).toContainText("Finding opponent…");
+  await away(true);
+  await b.goto(`/1v1?nolanding&debug&pool=${at}`);
+  await expect.poll(() => a.title(), { timeout: 20_000 }).toBe("Game found!");
+  expect((await log()).filter((s) => s === "bannerStart")).toHaveLength(1);
+  await away(false);
+  for (const p of [a, b]) await expect(p.locator(".dv-status")).toContainText(/first move/, { timeout: 40_000 });
+  await a.evaluate(() => ((window as unknown as { __soundLog: string[] }).__soundLog.length = 0));
+  const white = (await snapOf(a))!.you === "w" ? a : b;
+  const black = white === a ? b : a;
+  const moves = "e2e3 a7a5 d1h5 a8a6 h5a5 h7h5 h2h4 a6h6 a5c7 f7f6 c7d7 e8f7 d7b7 d8d3 b7b8 d3h7 b8c8 f7g6 c8e6".split(" ");
+  // (Ann's third move, premoved by two taps while Bo thinks.)
+  const pre = white === a ? 4 : 5;
+  for (const [i, m] of moves.entries()) {
+    if (i === pre) {
+      await ply(i + 1);
+      continue;
+    }
+    if (i === pre - 1) {
+      await tapSquares(a, moves[pre]!);
+      await expect(a.locator(".board-area square.premove")).toHaveCount(2);
+    }
+    if (i === 8) {
+      await b.evaluate(() => (window as unknown as { duel: { draw(): void } }).duel.draw());
+      await expect(a.locator(".dv-draw-words")).toBeVisible();
+    }
+    await plays(i % 2 ? black : white, m);
+    if (i !== pre - 1 && i < moves.length - 1) await ply(i + 1);
+    if (i !== 10) continue;
+    await expect(a.locator(".board-area square.check")).toHaveCount(1);
+    // (The moves come faster here than knocks are heard, 110 ms apart.)
+    await expect.poll(log).toContain("check");
+  }
+  await expect(a.locator(".dv-status")).toHaveText("Draw by stalemate");
+  expect(await extras(a)).toEqual(NONE);
+  await expect(a.getByTestId("es-title")).toHaveText("A draw", { timeout: 10_000 });
+  const heard = await log();
+  expect(heard.filter((s) => s === "check" || s.startsWith("duel"))).toEqual(["duelOffer", "check", "duelDraw"]);
+  expect(heard.slice(0, heard.indexOf("duelDraw")).filter((s) => !/^(move|capture|castle|check|duelOffer)$/.test(s)), "nothing else sounds in play").toEqual([]);
 });
