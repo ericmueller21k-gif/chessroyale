@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUBBLE_DIP, BUBBLE_GAP, MATES_ROOM, TAIL_TIP, choosePlace, liftOver, searchOnce, type Box, type Search } from "../src/speech-place.ts";
+import { BUBBLE_DIP, BUBBLE_GAP, MATES_ROOM, TAIL_TIP, choosePlace, firstFit, liftOver, searchOnce, sizesOf, type Box, type Search } from "../src/speech-place.ts";
 
 /** The shared placement of a figure's words (Eric, Dec 2): above his head when the room is there, else beside it, never over it. */
 const screen: Box = { left: 4, top: 4, right: 1362, bottom: 764 };
@@ -162,5 +162,32 @@ describe("searchOnce: a line no place fits (the ninja's on a phone, Dec 24)", ()
     look(him, []);
     look(him, []);
     expect(searches()).toBe(2);
+  });
+});
+
+describe("firstFit and sizesOf: a search lays the box out as little as it can (Dec 30, main's e2e run)", () => {
+  // 240 px of words, 20 px a row: 1 row at 240, 2 at 120.
+  const run = () => {
+    let laid = 0;
+    const at = sizesOf((_fit, width = 240) => (laid++, { w: width, h: 20 * Math.ceil(240 / width) }));
+    return { at, laid: () => laid };
+  };
+  const widths = [224, 200, 160, 120, 96];
+  const place = { left: 0, top: 0, tail: "down" as const, at: 10 };
+  const room = (w: number, h: number) => (mw: number, mh: number) => (mw <= w && mh <= h ? place : null);
+  it("no place even for its fewest rows: no width is laid out, however often it's looked for", () => {
+    const { at, laid } = run();
+    const low = at(true).h;
+    for (let i = 0; i < 3; i++) expect(firstFit(widths, low, (x) => at(true, x), room(300, 10))).toBeNull();
+    expect(laid()).toBe(1);
+  });
+  it("the first width that fits, those too wide never laid out, and each size laid out once", () => {
+    const { at, laid } = run();
+    const low = at(true).h;
+    for (let i = 0; i < 3; i++) expect(firstFit(widths, low, (x) => at(true, x), room(130, 40))).toEqual({ place, width: 120 });
+    expect(laid()).toBe(2);
+    // (Too tall at 160 and 120: laid out to know it, once.)
+    for (let i = 0; i < 3; i++) expect(firstFit([160, 120], low, (x) => at(true, x), room(170, 30))).toBeNull();
+    expect(laid()).toBe(3);
   });
 });
