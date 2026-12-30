@@ -23,7 +23,7 @@ have it make sure there's no bugs." Eight real browsers, each its own account; t
 - New: `e2e/friends.spec.ts`, the connection and the full party (fails on the old build, passes on this one), and the cut's rings;
   and Leave while a party connects; `parting-word.test.ts`, nine: leaving, a closed party, the rings, another account, a lost or
   unanswered Find match, signing out, the town's Join on a silent tower party;
-  `account-load.test.ts`, what signing out forgets; `signup.spec.ts`, signing out with a 50 v 50 party up, and from
+  `account-load.test.ts`, what signing out forgets; `hidden-fight.test.ts`, signing out in the Hidden Boss's room leaves it; `signup.spec.ts`, signing out with a 50 v 50 party up, and from
   a Squads party's lobby (each fails on the old build).
 - Changed: none. `party-line.test.ts`'s made-up party gained the two new fields, `live` and `down`. No guard test touched.
 
