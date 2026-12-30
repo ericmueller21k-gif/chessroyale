@@ -4,7 +4,7 @@ Etchings show where people see them: once a game in the 1 v 1, on a tap, on prof
 - Each worn etching, the forged ones too, pops once a game by its player's clock, the first time a move adds to it. Passing 100, 500 or a thousand pops again in gold. Both players see it. Your own has a soft sound.
 - A pop never covers a word. It sits between the name and the pieces taken (#1939). Short of room, the rank fades out so the pop keeps its words. Shorter still, it is the icon and the number, and last it lies over the pieces, by the clock. The rank is gone while pops show: 3.2 seconds for one, about 6.4 for two in a row and 9.6 for three.
 - A tap on a player's pawn shows everything they wear with its counts now. Any tap, a move or a new turn closes it, and that tap still counts on the board, but never moves a piece picked up before the card opened. A double tap on the card does nothing to the board under it.
-- On a profile, a worn item with etchings has the Locker's mark, and a tap shows them.
+- On a profile, a worn item with etchings has the Inventory's mark, and a tap shows them.
 - The end page names the game's best count ("Pieces taken 92 +2"), or the round number it reached. A game too short for XP shows it too, if it added to an etching.
 - A player in Focus mode sees no pop and no card, and their moves still count. The other player sees them as usual.
 
@@ -25,9 +25,10 @@ Etchings show where people see them: once a game in the 1 v 1, on a tap, on prof
 - New e2e: a whole game in Focus mode, the full card at 360 x 640 (at least 11 px), a pop never over a word, the round-number end line, the profile. New: the card switched between players, and taps on it and beside it with a piece picked up or a premove waiting.
 - New e2e: a pop up before its Russian letters are in is measured again as they land. They are wider (142 px, then 177) and covered the end of the rank by 29 px.
 - e2e from #1939, a pop at every key size: also covers no word, the rank and its emblem included. Its scene with every piece taken starts its counts so the last captures pass 2,000, since a late capture no longer pops by itself.
+- The profile test here also checks that the mark is in the picture's bottom left corner: #1945 moved the Inventory's own mark, which would have moved this one too.
 - New unit tests: what one game added, by its code and only to its player; the end line shows that alone. Permissions table: `/api/scoresheets` → with its `?game=`.
 
-**Lane:** full (`full-e2e`); reviewed twice, no blockers. Ran here with main (97fc64373) merged in: every typecheck, every unit test (726 files), and the scoresheets, crate banner, Focus mode and shop languages e2e on phone and computer (65 of 65). Looked at by eye in every key size, and in German at 360 x 640. `@perf` for the pops, 5 runs with the Russian fix and 5 without: 16.8 ms at the 95th percentile and a longest frame of 83 to 133 ms both ways. With #1939 merged in (98f048b2a): typechecks, the app's and core's unit tests (6,261), scoresheets e2e with GitHub's letters and with the container's (20 of 20 each), Focus mode (17 of 17) and the 1 v 1's rank and strip tests (33). Stills: `stills/etchings-in-game` at 03e2ae23a, taken before the blacksmith's new words and the pieces taken.
+**Lane:** full (`full-e2e`); reviewed twice with no blockers, before #1939 and #1945 were merged in. Ran here on ef6f641af, with main (bebc4b192) in: every typecheck, every unit test (13,093 pass, 6 skipped), and the scoresheets e2e on phone and computer, with GitHub's letters and with the container's (20 of 20 each). Before #1945 was in: Focus mode (17 of 17) and the 1 v 1's rank and strip tests (33). `@perf` for the pops, 5 runs: 16.8 ms at the 95th percentile, longest frame 100 to 150 ms; the Russian fix made no difference (5 runs with it, 5 without). Looked at by eye in every key size, light and dark. Stills: `stills/etchings-in-game` at cda44fd00.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
