@@ -1,8 +1,6 @@
-firefox firefox - .github/ob-tmp/ground.spec.ts -
-firefox moz 144.0.2 .github/ob-tmp/ground.spec.ts asis|walk
-firefox moz 153.9.0esr .github/ob-tmp/ground.spec.ts asis|walk
-firefox moz 162.0.2 .github/ob-tmp/ground.spec.ts asis
-firefox firefox - .github/ob-tmp/probe.spec.ts back|resume
-webkit webkit - .github/ob-tmp/probe.spec.ts back|reload
-webkit webkit - .github/ob-tmp/walk.spec.ts -
-# 3
+firefox moz 153.9.0esr .github/ob-tmp/ground.spec.ts -
+firefox firefox - .github/ob-tmp/ground.spec.ts trace|nocull|rows|offset|twice
+firefox firefox - .github/ob-tmp/probe.spec.ts resume
+webkit webkit - .github/ob-tmp/probe.spec.ts reload
+webkit webkit - .github/ob-tmp/safari.spec.ts -
+# 4

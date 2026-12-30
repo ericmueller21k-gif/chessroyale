@@ -42,6 +42,7 @@ jobs:
       - run: |
           mkdir -p "$OUT"
           # (run.txt: job, project, Firefox version or -, specs, the tests' names or -.)
+          [ "${{ matrix.browser }}" = webkit ] && { sudo safaridriver --enable || true; }
           grep "^${{ matrix.browser }} " .github/ob-tmp/run.txt | while read -r _ project v specs grep; do
             [ "$v" = 144.0.2 ] && export OB_NOCSP=1 || unset OB_NOCSP
             [ "$v" = - ] && export OB_TAG= || export OB_TAG="$v"

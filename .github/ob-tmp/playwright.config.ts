@@ -8,6 +8,6 @@ export default {
     { name: "firefox", use: { browserName: "firefox" as const, launchOptions: {} } },
     { name: "chromium", use: { browserName: "chromium" as const, launchOptions: process.env.CI ? {} : { executablePath: "/opt/pw-browsers/chromium" } } },
     // Stock Firefox (Mozilla's own build) over WebDriver BiDi.
-    { name: "moz", use: { browserName: "_bidiFirefox" as any, trace: "off", headless: !process.env.DISPLAY, launchOptions: { executablePath: moz, firefoxUserPrefs: { "webgl.force-enabled": true, ...(process.env.OB_NOCSP ? { "security.csp.enable": false } : {}) } } } },
+    { name: "moz", use: { browserName: "_bidiFirefox" as any, trace: "off", headless: !process.env.DISPLAY || !!process.env.OB_HEADLESS, launchOptions: { executablePath: moz, firefoxUserPrefs: { "webgl.force-enabled": true, ...(process.env.OB_NOCSP ? { "security.csp.enable": false } : {}) } } } },
   ],
 };
