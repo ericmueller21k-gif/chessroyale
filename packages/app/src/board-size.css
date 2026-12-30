@@ -222,8 +222,9 @@
   .screen.game:has(> .boss-dock):has(> .under-board) > .under-board > .mini-tower:not(.closed) {
     align-self: stretch;
   }
-  /* (Right of the board and its row, the chat reaches up beside the captured pieces' line, so it's as tall as without it.) */
-  .screen.game:has(> .boss-dock):has(> .under-board) > .under-board:not(.closed) > .qchat {
+  /* (A tower's floor, its bar the tallest: right of the board and its row, the chat reaches up beside the captured pieces' line, as tall as
+     without it.) */
+  .screen.game:has(> .boss-dock.dk-party):has(> .under-board) > .under-board:not(.closed) > .qchat {
     margin-top: calc(-1 * var(--cap-room, 0px));
   }
   .screen.game:has(> .boss-dock):has(> .under-board) > .under-board > .mini-tower:not(:only-child) {

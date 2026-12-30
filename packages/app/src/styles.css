@@ -3362,7 +3362,7 @@ button.history-label {
   gap: var(--edge);
 }
 .screen.game:is(.crowd-50, .cf-vote) > .board-area > .opening-name {
-  margin-bottom: -3px;
+  margin: 3px 0 -3px;
   line-height: 14px;
 }
 .screen.game.crowd-50 > .board-area > .history-nav {
@@ -31295,14 +31295,14 @@ body.mo-on .mm-scrim {
    the columns tighter still, "+38.91" whole, so the names keep their room.) */
 @media (max-width: 379px) and (min-height: 520px) {
   .boss-dock.dk-strip > .dk-panel {
-    margin-right: 4px;
+    margin-right: 2px;
   }
   .boss-dock.dk-strip.dk-party > .dk-panel {
     margin-right: -6px;
   }
   .bp-tower .tower-mini .tower-head,
   .bp-tower .tower-mini .tower-row {
-    grid-template-columns: 22px minmax(0, 1fr) 42px 38px 13px;
+    grid-template-columns: 22px minmax(0, 1fr) 42px 37px 12px;
     column-gap: 2px;
   }
 }

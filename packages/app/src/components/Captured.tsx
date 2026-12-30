@@ -61,16 +61,23 @@ export function useBoardEdges(inside: RefObject<HTMLElement>) {
     const el = wrap?.querySelector<HTMLElement>(".hb-container");
     const screen = wrap?.closest<HTMLElement>(".screen");
     if (!wrap || !el || !screen) return;
-    // (Read as the browser hands it over, laid out already: no layout forced in a new screen's first render.)
-    const watch = new ResizeObserver(() => {
+    let on = true;
+    const write = () => {
+      if (!on) return;
       const x = el.getBoundingClientRect().left - screen.getBoundingClientRect().left - parseFloat(getComputedStyle(screen).paddingLeft);
       screen.style.setProperty("--board-px", `${el.offsetWidth}px`);
       screen.style.setProperty("--board-x", `${x}px`);
       screen.style.setProperty("--board-slack", `${Math.max(0, wrap.clientHeight - el.offsetWidth)}px`);
-    });
+    };
+    // (Once the board has sized itself, before the first frame: nothing under it is ever another width.)
+    queueMicrotask(write);
+    const watch = new ResizeObserver(write);
     watch.observe(el);
     watch.observe(screen);
-    return () => watch.disconnect();
+    return () => {
+      on = false;
+      watch.disconnect();
+    };
   }, []);
 }
 
