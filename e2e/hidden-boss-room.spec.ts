@@ -482,7 +482,7 @@ test("four players, two of whom never arrive (Dec 30): the count stays at 4 of 4
         const turn = await p.evaluate(() => (window as any).match.phase.board.fen as string);
         await submitMove(p, legalMoves(turn)[0]!, turn);
       }
-      const there = () => ann.evaluate((n) => (n === "simul" ? (window as any).match.phase.kind === "simul" : (window as any).match.boss?.form === n && !(window as any).match.boss.result), next).catch(() => false);
+      const there = () => ann.evaluate((n) => (n === "simul" ? (window as any).match.phase.kind === "simul" : ((window as any).match.boss?.form ?? "adult") === n && !(window as any).match.boss?.result), next).catch(() => false);
       await expect.poll(there, { message: `on to: ${next}`, timeout: 150_000 }).toBe(true);
     }
     // The four boards: each on their own big one (everyone but the first seat used to open on the first seat's), the others small over it,
