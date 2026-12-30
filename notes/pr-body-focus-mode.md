@@ -10,7 +10,8 @@ Eric, Dec 30: a switch in the 1 v 1 search for a Focus mode that "makes the enti
 **Measured**, a reload into a game under way, cache off, file sizes before compression, the chess engine (the same in both) left out: 45 files and 3.27 MB against 116 files and 5.77 MB on the normal screen; the scripts are 2.34 MB against 4.78 MB. Elements drawn in the game: 96 against 130 on a phone, 99 against 133 on a computer. A game reached from home saves less download, because home already fetches the match's screens.
 
 **What players see**
-- "Focus mode" with a switch and a "?" by the 1 v 1 search's title, and the same switch in Settings, 1 V 1. It's off to begin with and kept per device. Whoever had the old Focus mode on keeps it on.
+- "Focus mode" with a switch and a "?" by the 1 v 1 search's title, and the same switch in Settings, 1 V 1. It's off to begin with and kept per device. A device that had the old Focus mode on keeps it on, and now gets all of this: there's one switch with one meaning.
+- No etching pop-ups, yours or your opponent's, and no pawn's tap card. The counts still go up on the server, and an opponent without Focus mode sees everything. On a computer the left menu stays (Eric, Dec 30).
 - The "?" says: "Your 1 v 1 games show only the board, the names and the clocks, with chat and notifications off until the game is over."
 - During the vote the line reads "Tap a time to vote". All of it is in the six languages.
 - Only moves, captures and castling sound during the game.
