@@ -523,20 +523,21 @@ function lastStandFrame(b: KingBeat, i: number, k: number): Drawn {
     return show({ ...cling, eyes: "tight", mouth: "oh" }, { front: [ink(k ? 0.85 : 0.5, k)] });
   }
   if (b.arm === "guard") {
+    const n = STEADY ? 0 : i;
     const worn = Math.min(3, b.cracks ?? 0);
     const tired = b.flame === "dim";
-    const cloud = (n: number) => ink([1, 0.9, 0.8, 0.65][worn]!, n);
+    const cloud = (at: number) => ink([1, 0.9, 0.8, 0.65][worn]!, at);
     if (b.hit) {
       const at = BLOWS[(i * 3) % BLOWS.length]!;
       const left = at[0] < 30;
-      return show({ ...cling, x: left ? 1 : -1, squash: 2, worn, eyes: "tight", mouth: tired ? "oh" : "grit", hat: { by: [left ? 1 : -1, -2], deg: left ? 7 : -7 } }, { hit: true, front: [cloud(i), star(at)], specks: chips(at, 15, left ? -150 : 10, left ? -10 : 150, 11, i, "iIjc") });
+      return show({ ...cling, x: STEADY ? 0 : left ? 1 : -1, squash: 2, worn, eyes: "tight", mouth: tired ? "oh" : "grit", hat: STEADY ? {} : { by: [left ? 1 : -1, -2], deg: left ? 7 : -7 } }, { hit: true, front: [cloud(n), star(at)], specks: chips(at, 15, left ? -150 : 10, left ? -10 : 150, 11, i, "iIjc") });
     }
-    if (tired) return show({ ...cling, worn, eyes: i % 4 < 2 ? "dizzy" : "sad", mouth: "frown" }, { front: [cloud(i)] });
-    if (worn) return show({ ...jolt, worn, mouth: "grit" }, { front: [cloud(i)], specks: chips([30, 46], 16, -80, 80, 6, i, "cCc") });
+    if (tired) return show({ ...cling, worn, eyes: n % 4 < 2 ? "dizzy" : "sad", mouth: "frown" }, { front: [cloud(n)] });
+    if (worn) return show({ ...jolt, worn, mouth: "grit" }, { front: [cloud(n)], specks: chips([30, 46], 16, -80, 80, 6, n, "cCc") });
     // Before them: he looks one way and the other over his ink, and shakes an arm at them.
     const cross = i % 12 >= 6;
     const arms = jolt.arms!;
-    return show({ ...jolt, ...(cross || i % 12 < 3 ? {} : { eyes: "left" }), mouth: cross ? "shout" : "grit", arms: cross ? { ...arms, freeL: i % 2 ? [[8, 24], [3, 16], [5, 9], [10, 10], [10, 14]] : [[7, 26], [0, 20], [-2, 12], [2, 8], [5, 12]] } : arms }, { front: [cloud(i >> 1)], specks: chips([30, 46], 16, -80, 80, 6, i, "cCc") });
+    return show({ ...jolt, ...(cross || i % 12 < 3 ? {} : { eyes: "left" }), mouth: cross ? "shout" : "grit", arms: cross ? { ...arms, freeL: n % 2 ? [[8, 24], [3, 16], [5, 9], [10, 10], [10, 14]] : [[7, 26], [0, 20], [-2, 12], [2, 8], [5, 12]] } : arms }, { front: [cloud(n >> 1)], specks: chips([30, 46], 16, -80, 80, 6, n, "cCc") });
   }
   // Beaten: his drill starts up by itself, and off it goes, one way and the other, with him on the end of it.
   if (b.arm === "low") {
