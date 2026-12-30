@@ -524,19 +524,13 @@ test("a 1 v 1 (part 3, Dec 17): a capture pops by the player's clock for both pl
   let n = annWhite ? 7 : 6;
   for (let i = 0; i < 8; i++)
     for (const [p, uci] of annWhite ? ([[black, b[i]!], [white, w[i]!]] as const) : ([[white, w[i]!], [black, b[i]!]] as const)) await play(p, uci, ++n);
-  // (The counts it asks for come one higher: the profile read at a 1 v 1's end already has this game's, so the line wouldn't show.)
-  await ann.route("**/api/scoresheets", async (r) => {
-    const res = await r.fetch();
-    const all = (await res.json()) as { etchings: Record<string, { count: number }[]> };
-    for (const e of Object.values(all.etchings).flat()) e.count++;
-    await r.fulfill({ response: res, json: all });
-  });
   await ann.getByRole("button", { name: "Match options" }).click();
   await ann.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /Resign/ }).click();
   await ann.getByRole("alertdialog").getByRole("button", { name: "Resign" }).click();
   const etched = ann.getByTestId("scoresheets-line");
   await etched.click({ timeout: 30_000 });
-  await expect(ann.getByTestId("scoresheets-popup")).toBeVisible();
+  // (The server's own counts: her two captures this game.)
+  await expect(ann.getByTestId("scoresheets-popup")).toContainText("+2");
   await ann.goBack();
   await expect(ann.getByTestId("scoresheets-popup")).toHaveCount(0);
   await expect(etched).toBeVisible();

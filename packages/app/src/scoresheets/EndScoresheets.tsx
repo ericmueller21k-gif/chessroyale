@@ -4,8 +4,7 @@
  * this game's +N.
  *
  * What a game added: the etchings' counts now (GET /api/scoresheets, one read, asked once the game's XP has come, as the quests are: the
- * server counted both in the same batch) against the counts this page last read (your locker's as it loaded, then each end page's own), so
- * each game shows its own. Only asked when something you wear has an etching.
+ * server counted both in the same batch) against the counts from before the game (account.ts etchingsBefore), so each game shows its own. Only asked when something you wear has an etching.
  */
 import { t } from "../i18n/index.ts";
 import { Fit } from "../components/Fit.tsx";
@@ -13,7 +12,7 @@ import { createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { BackStep } from "../back-steps.ts";
 import { itemDef, itemName, tierInfo, type EtchCounts, type ItemInstance } from "@chessroyale/core";
-import { account, fetchEtchings, noteEtchings, type EtchingView } from "../account.ts";
+import { account, etchingsBefore, fetchEtchings, noteEtchings, type EtchingView } from "../account.ts";
 import { ItemArt } from "../components/Items.tsx";
 import { worded } from "../lazy.tsx";
 import { EtchRow, Slots } from "./etchings.tsx";
@@ -25,10 +24,6 @@ export interface SheetMoved {
   plus: Record<string, EtchCounts>;
 }
 
-/** The counts this page last read, by etching id, per account. */
-let seen: { user: string; at: Record<string, EtchCounts> } | null = null;
-const countsOf = (all: Record<string, EtchingView[]>): Record<string, EtchCounts> =>
-  Object.fromEntries(Object.values(all).flatMap((list) => list.map((e) => [e.id, { count: e.count, moves: e.moves, checks: e.checks }])));
 /** The answer for each grant, asked once: a second end screen for the same game (Squads' card, then its results) shows the same. */
 const movedBy = new WeakMap<object, Promise<SheetMoved[]>>();
 
@@ -47,13 +42,11 @@ function wornEtched(): { it: ItemInstance; id: string }[] {
 export function scoresheetsMovedBy(grant: object): Promise<SheetMoved[]> {
   let p = movedBy.get(grant);
   if (p) return p;
-  const user = account().profile?.user.id ?? "";
   const worn = wornEtched();
   if (!worn.length) return Promise.resolve([]);
-  const before = seen?.user === user ? seen.at : countsOf(account().profile?.locker?.scoresheets?.etchings ?? {});
+  const before = etchingsBefore();
   p = fetchEtchings()
     .then((now) => {
-      seen = { user, at: countsOf(now) };
       noteEtchings(now);
       return worn.flatMap(({ it }) => {
         const on = now[it.id] ?? [];

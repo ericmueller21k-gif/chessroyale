@@ -12,7 +12,7 @@ import { deviceNow } from "./device-time.ts";
 import { gateAnswered, noteSiteReached, noteSiteSignedOut, onSiteGate, siteSignedOut } from "./site-gate.ts";
 import { askAgain } from "./ask-again.ts";
 import { sayWhy } from "./said.ts";
-import type { CapsuleState, CrateRoll, EtchTier, ForgeBlock, ItemInstance, ItemLook, ItemSlot, LockerCopy, WornSlot, QuestsAnswer, ModeRankResult, ModeSummary, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
+import type { CapsuleState, CrateRoll, EtchCounts, EtchTier, ForgeBlock, ItemInstance, ItemLook, ItemSlot, LockerCopy, WornSlot, QuestsAnswer, ModeRankResult, ModeSummary, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
 import type { ChatBlock, SoloLog } from "@chessroyale/chess";
 import { clearKeptPair, keptPairGame } from "./two-boards-kept.ts";
 
@@ -1235,8 +1235,23 @@ export async function forgeItem(forge: string, item: string, replace: readonly s
   return { made: r.etching, item: r.item };
 }
 
-/** Your copies' etchings as just read (the end page's read): your locker has them at once. */
+/**
+ * Your etchings' counts, by etching id, as each was before the first refreshProfile since the end page last read them (noteEtchings): a
+ * game's end reads the profile again, often before its end page asks what the game added, and that profile has the game's counts already
+ * (Dec 30: a 1 v 1's end page never had its line).
+ */
+let etchingsHeld: { user: string; at: Record<string, EtchCounts> } | null = null;
+/** The counts to compare a game's end with: those held, else your locker's. */
+export function etchingsBefore(): Record<string, EtchCounts> {
+  const p = state.profile;
+  const all = Object.values(p?.locker?.scoresheets?.etchings ?? {}).flat();
+  const now = Object.fromEntries(all.map((e) => [e.id, { count: e.count, moves: e.moves, checks: e.checks }]));
+  return etchingsHeld && etchingsHeld.user === p?.user.id ? { ...now, ...etchingsHeld.at } : now;
+}
+
+/** Your copies' etchings as just read (the end page's read): your locker has them at once, and the next game is compared with them. */
 export function noteEtchings(etchings: Record<string, EtchingView[]>): void {
+  etchingsHeld = null;
   setScoresheets((s) => ({ ...s, etchings }));
 }
 
@@ -1557,7 +1572,9 @@ export async function onlineBattleToken(code: string): Promise<string | null> {
 
 /** Your profile again (after a token dropped: its count in your locker). */
 export async function refreshProfile(): Promise<void> {
-  if (hasAccount()) set({ profile: await readMe() });
+  if (!hasAccount()) return;
+  if (state.profile?.locker?.scoresheets) etchingsHeld = { user: state.profile.user.id, at: etchingsBefore() };
+  set({ profile: await readMe() });
 }
 
 /** What a crate's opening can be asked for in a test (the test switches): Fischer Random, a shiny, a bonus crate (any, or that one). */

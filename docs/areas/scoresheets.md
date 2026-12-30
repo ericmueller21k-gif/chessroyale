@@ -37,7 +37,8 @@ and the tables keep `scoresheets` and `forge` (a forge: an etching bought or won
     whole (Dec 24): smaller down to 11 px, then on two rows (`useFitLines`), "In game" under it, the row 22 px. **Tiles:** the corner mark
     (`SheetMark`) in the Locker and trades; a copy with etchings never stacks in the Locker.
   - **The end page** (`scoresheets/EndScoresheets.tsx`): "Item etchings ›" at the quest box's foot when a worn copy counted this game; its
-    popup lists each with its +N. From `GET /api/scoresheets` once the XP has come, against the counts last read.
+    popup lists each with its +N. From `GET /api/scoresheets` once the XP has come, against the counts from
+    before the game: `refreshProfile` holds them (`account.ts` `etchingsBefore`), as a game's end often reads the profile again first.
   - **Crate openings:** the reveal card shows an opening's etching; the odds panels have an "Etchings" row (`crateEtchingOddsLine()`).
   - **The Handbook** has "Etchings" once the switch is on; the internal handbook has the whole catalogue.
 - **In a 1 v 1** (part 3, Dec 17; `scoresheets/DuelEtchings.tsx`): queue games and the Weekly Cup's only. Every other mode has no pop and
@@ -150,7 +151,8 @@ Unit: `packages/core/test/scoresheets.test.ts` (the catalogue, one test per excl
 trades' holds), `packages/chess/test/etch-moves.test.ts` (real PGNs: the Opera Game, Teed vs Delmar, the Saavedra study; en passant,
 promotions, king captures, discovered and double checks, castling), `packages/server/test/scoresheets.test.ts` (buy, use, crate
 etching, trades, counts, the ban, the fold, deleting, the screens' reads), `scoresheets-count.test.ts` (each mode's counting and its rules),
-`packages/app/test/town-shop.test.ts` (the walrus's squares), `walrus.test.ts` (his sounds under a move's; his strikes). Part 4: `packages/server/test/quests.test.ts` ("the Item Forger": dealt
+`packages/app/test/town-shop.test.ts` (the walrus's squares), `walrus.test.ts` (his sounds under a move's; his strikes), `end-etchings.test.ts` (what a game added, however often the
+profile was read first). Part 4: `packages/server/test/quests.test.ts` ("the Item Forger": dealt
 once, paid once, the Forge's tier stored, shown then gone, the test switch, download and delete), `scoresheets.test.ts` ("the Forge
 Crate": opened once, forgeable non-rider `no_trade` copy, the etching roll, refused in trades), core `quests.test.ts` and
 `scoresheets.test.ts` (its pool and roll). E2E: `e2e/scoresheets.spec.ts` (the window greyed with why; one bought, kept, an answer
