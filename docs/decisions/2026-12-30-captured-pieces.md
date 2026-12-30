@@ -2,7 +2,7 @@
 
 Eric: every piece taken shows left of the clock, in the order taken. "Everything around the board should look nice. It's not random distances from it." No boxes in the strips. In Focus mode a flag has the draw and Resign, over a list of the moves.
 
-- Pawn, name, medal, pieces and clock end about 7 px from the drawn board, tested at every key size.
+- Pawn, name, medal, pieces and clock end about 7 px from the drawn board, tested at every key size. A bought board's frame is at most 4.5 px there (10 elsewhere), clear of the names.
 - The pieces' room never changes size. Looking back shows those taken by then (the director).
 - A scoresheet's pop lies over pieces only with no other room.
 - The name gives way: at 360 px a 16-letter one can end in "…".

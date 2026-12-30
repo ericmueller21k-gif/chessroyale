@@ -500,6 +500,15 @@ test("the pieces taken at every key size, all 15 on both sides beside the longes
           expect(g.px, `${at}: ${g.what}'s distance from the board`).toBeGreaterThanOrEqual(5.25);
           expect(g.px, `${at}: ${g.what}'s distance from the board`).toBeLessThanOrEqual(8.25);
         }
+        // (A bought board's frame, the lights too, is drawn outside the squares: inside that distance, so it never touches the names or the clocks.)
+        const frame = await page.evaluate(() => {
+          document.querySelectorAll("[data-board-colors]").forEach((e) => e.setAttribute("data-board-colors", "christmas"));
+          const css = getComputedStyle(document.querySelector(".board-area .hb-board")!, "::after");
+          return { lights: css.borderImageSource.startsWith("url("), out: parseFloat(css.borderImageOutset) };
+        });
+        expect(frame.lights, `${at}: the lights' frame`).toBe(true);
+        expect(frame.out, `${at}: how far the frame reaches`).toBeGreaterThanOrEqual(3);
+        expect(frame.out, `${at}: how far the frame reaches`).toBeLessThanOrEqual(4.5);
       };
       for (const focus of ["", "&focus"]) {
         const at = `${size.name}${focus && ", Focus mode"}`;

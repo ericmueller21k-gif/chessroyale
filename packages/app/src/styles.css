@@ -707,6 +707,11 @@ p {
      frame and the twinkle's two layers over it share them.) */
   --edge-side: clamp(calc(3px * var(--sq-edge-scale)), calc(2cqw * var(--sq-edge-scale)), 10px);
 }
+/* (A 1 v 1's names and clocks are 7 px from the squares, Dec 30: the frame, the lights' too, fits in that room.) */
+.duel-screen .hb {
+  --edge-w: clamp(3px, 2cqw, 4.5px);
+  --edge-side: calc(var(--edge-w) * var(--sq-edge-scale));
+}
 .hb-board::after {
   content: "";
   position: absolute;
