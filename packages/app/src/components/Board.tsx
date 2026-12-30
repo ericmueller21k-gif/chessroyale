@@ -4,7 +4,8 @@ import { useRedrawOn } from "../hooks.ts";
 import { balloonFen, nextPoof, onTigerChange } from "../tiger-show.ts";
 import { honeyFen, nextHoney, onBrambleChange } from "../bramble-show.ts";
 import { play } from "../sound.ts";
-import { boardKnock, knockAt } from "../move-sound.ts";
+import { CHECK_GAP_MS, boardKnock, knockAt } from "../move-sound.ts";
+import { inCheckDrawn } from "../board/logic.ts";
 import { OwnBoard } from "../board/OwnBoard.tsx";
 import type { BoardProps } from "../board/types.ts";
 
@@ -36,9 +37,12 @@ export function Board(props: BoardProps) {
     const now = performance.now();
     const at = knockAt(lastSound.current, now, !!live);
     if (at === null) return;
-    lastSound.current = at;
-    if (at > now) setTimeout(() => play(knock), at - now);
-    else play(knock);
+    // (In a 1 v 1, a move that gives check, mate too, sounds as a check in place of its own knock; Eric, Dec 30.)
+    const check = !!live && inCheckDrawn(fen);
+    lastSound.current = at + (check ? CHECK_GAP_MS : 0);
+    const heard = check ? "check" : knock;
+    if (at > now) setTimeout(() => play(heard), at - now);
+    else play(heard);
   }, [fen]);
 
   return <OwnBoard {...props} fen={fen} />;

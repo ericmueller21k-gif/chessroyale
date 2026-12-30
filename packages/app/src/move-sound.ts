@@ -66,6 +66,9 @@ const REPLAY_GAP_MS = 180;
 /** A game's knocks are all heard, a premove's right after the move it answers: two never closer than this, so they're two (ms). */
 const LIVE_GAP_MS = 110;
 
+/** A check's sound is two knocks, the second this long after the first (scripts/make-sounds.py, CHECK_GAP_MS): the next knock waits for it. */
+export const CHECK_GAP_MS = 125;
+
 /** When a knock asked for at `now` plays, the board's last one at `last`: in a game always (`live`), a moment later if it must be; null, it's left out. */
 export function knockAt(last: number, now: number, live: boolean): number | null {
   if (live) return Math.max(now, last + LIVE_GAP_MS);

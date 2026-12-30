@@ -43,7 +43,7 @@ import { makeBossSound, type BossSound } from "./characters/boss-sounds.ts";
 import { championId } from "./champion-on.ts";
 import { CHAMPION_VOICES, championSound, type ChampionCue, type ChampionId } from "./characters/champion-voices.ts";
 import { soundCache } from "./characters/synth.ts";
-import { CASTLE_SOUND, MOVE_SOUNDS, CAPTURE_SOUNDS, defaultPieceSound, onPieceSoundChange, pieceSound, pieceSoundOption, type PieceSoundKind } from "./piece-sounds.ts";
+import { CASTLE_SOUND, CHECK_SOUND, MOVE_SOUNDS, CAPTURE_SOUNDS, defaultPieceSound, onPieceSoundChange, pieceSound, pieceSoundOption, type PieceSoundKind } from "./piece-sounds.ts";
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -95,6 +95,7 @@ const SAMPLE_FILES = {
   move: MOVE_SOUNDS[0].file,
   capture: CAPTURE_SOUNDS[0].file,
   castle: CASTLE_SOUND,
+  check: CHECK_SOUND,
   // The God King (boss battle): CC0 retro cuts, see public/sounds/god-king/CREDITS.md.
   // His sword-raise shout: one of four from Eric's own pack, picked at random each time (Eric, Nov 21: "use the 3 sound bites at
   // random in game for him, the most recent ones"; the music helper's cleaned, original-pitch cuts; was hyuah.mp3, a CC0 grunt).
@@ -916,6 +917,7 @@ export type SoundName =
   | "move"
   | "capture"
   | "castle"
+  | "check"
   | "tick"
   | "reel"
   | "select"
@@ -1451,6 +1453,7 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
   move: (t) => pieceSample("move", t),
   capture: (t) => pieceSample("capture", t),
   castle: castleSample,
+  check: (t) => sample("check", t),
   tick: (t) => clockTick(t),
   // One step of the "selecting move" reel: the next note up the arpeggio, with a quick grace note above.
   reel: (t) => {

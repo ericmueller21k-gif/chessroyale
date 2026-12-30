@@ -16,7 +16,7 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
   whose-turn locking (`interactive`, `moves`), the promotion picker, arrows with labels (power-up hints, the Last
   Stand's, Squads' picks and blocks), square marks (`marks`), Hollow's dark (`dark`, `onDarkTry`), a move tried that
   chess allows but `moves` doesn't (`onRefused`: a boss power stops it, so the screen can say why; `refusedMove` in
-  logic.ts, worked out only when the board has an `onRefused`; Oct 17), a knock for every move that appears (`components/Board.tsx` plays it; in a live game, `live`, two in quick succession both knock: `knockAt`), and
+  logic.ts, worked out only when the board has an `onRefused`; Oct 17), a knock for every move that appears (`components/Board.tsx` plays it; in a 1 v 1 a check's own, `check.mp3`, in its place; in a live game, `live`, two in quick succession both knock: `knockAt`), and
   what a screen draws on its pieces as part of each (`decor`, a `PieceDecor`: for the piece on a square a class and what goes inside its element, so it slides, is dragged and
   follows like the piece: Auto chess's stars and their outline, Oct 22; not on a piece fading away), and premoves for a
   screen that opts in (`premove`: below).
