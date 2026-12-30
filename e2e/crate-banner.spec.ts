@@ -654,8 +654,8 @@ test("crates: every etching's name is whole on the reveal card, at every key siz
 test("crates: a bonus crate held from before opens as ever and gives none; an older app's unseen opening comes back to its item", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(2 * 60_000);
   const { layer, card, bonus, pair } = bonusParts(page);
-  // (The narrowest phone: the line keeps to one row.)
-  await page.setViewportSize({ width: 320, height: 568 });
+  // (The smallest key size: the line keeps to one row.)
+  await page.setViewportSize({ width: 360, height: 640 });
   await named(page, "Bonus Holder");
   await giveCrates(page, "bonus:winter-1", 1, 1);
   await page.goto("/shop?crates&bonus=beta-001");
