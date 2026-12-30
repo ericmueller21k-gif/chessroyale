@@ -3866,8 +3866,9 @@ button.history-label {
     margin: 0;
   }
   /* (Under the board, flush with its edges: Captured.tsx TakenLine writes them.) */
-  .screen.game.crowd-50 > :is(.play-footer, .poll) {
+  .screen.game.crowd-50 > :is(.play-footer, .poll, .under-board) {
     width: var(--board-px, 100%);
+    margin-right: 0;
     margin-left: var(--board-x, 0px);
   }
   /* Nov 8 (Eric: nothing on the match screen moves): the power-up row sits at the top of the box, right under the board, on
@@ -31283,14 +31284,18 @@ body.mo-on .mm-scrim {
 .bp-tower .tower-mini .t-avg {
   display: none;
 }
-/* (The smallest phone, its list as wide as the board: nearer the God King in a raid and, in a party, into the room your pawn's art leaves; the columns tighter still, "+38.91" whole, so
-   the names keep their room.) */
+/* (The smallest phone, its list as wide as the board: nearer the God King in a raid and, in a party, into the room your pawn's art leaves;
+   the columns tighter still, "+38.91" whole, so the names keep their room.) */
 @media (max-width: 379px) and (min-height: 520px) {
   .boss-dock.dk-strip > .dk-panel {
     margin-right: 4px;
   }
   .boss-dock.dk-strip.dk-party > .dk-panel {
     margin-right: -6px;
+  }
+  /* (The teammates' feet clear of the screen's bottom edge.) */
+  .boss-dock.dk-strip.dk-party > .dk-mates {
+    margin-top: 85px;
   }
   .bp-tower .tower-mini .tower-head,
   .bp-tower .tower-mini .tower-row {

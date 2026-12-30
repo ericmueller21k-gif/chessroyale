@@ -31,7 +31,7 @@ const SCREENS: readonly Screen[] = [
   {
     scene: "crowd-play",
     next: [...CLOCKS, { what: "your place", at: ".cf-row .hud-rank", on: "computer" }, { what: "your points", at: ".cf-row .hud-score", on: "computer" }, TAKEN],
-    flush: [{ at: ".cap-line" }, { at: ".screen > .play-footer", on: "phone" }],
+    flush: [{ at: ".cap-line" }, { at: ".screen > .play-footer", on: "phone" }, { at: ".screen > .under-board", on: "phone" }],
   },
   { scene: "crowd-vote", next: [{ what: "the vote's cards", at: ".vote-cards", box: true, on: "phone" }], flush: [{ at: ".vote-cards", on: "phone" }], bare: true },
   { scene: "boss-play", ...BOSS },
