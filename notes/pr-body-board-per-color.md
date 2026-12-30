@@ -16,13 +16,14 @@
 
 **Changed checks (old → new):**
 - `board-colors.spec.ts`: the Boards tab lists Classic, Green, Classic Gold → Random first, then those (four lists, and the "Not tradeable" ones). The free three in one row → Random, Classic and Green in one row. The keeper's 15 rows are now counted as rows with a board, as Random is a row too.
-- `board-pick.test.ts`, `shop-answers.test.ts`: `boardOn()` → `boardsOn().w`, the same values.
+- `board-pick.test.ts`, `shop-answers.test.ts`: `boardOn()` → `boardsOn()`, both places compared.
+- `account-hunt-lib.ts`: its "equipped but not owned" check now allows `random` and `none` in the board rows, and the hunt calls the new endpoint.
 - `permissions-table.ts`: a row for the new endpoint. No check guarding a rule in `eric.md` changed.
-- Added: `board-places.test.ts`, cases in `board-buy.test.ts` and `trades.test.ts`, two browser tests (the picker; a 1 v 1 by color, with Random through three reloads and the end page), and the Boards tab in the language guard.
+- Added: `board-places.test.ts`, cases in `board-pick.test.ts` (the next page's first paint, Random from another device), `board-buy.test.ts` and `trades.test.ts`, two browser tests (the picker; a 1 v 1 by color, with Random through three reloads and the end page), and the Boards tab in the language guard.
 
 **Tests:** typecheck passes. The unit tests of what changed pass. In the browser, `board-colors` passes on phone and computer; `back-into-match`, the traded crate board and the Boards tab in every language pass on the phone. The rest of the languages specs and the full suite haven't run.
 
-**Random through a trade:** the device keeps the board drawn for its last few games, so one you win or trade away mid-game changes nothing until the next game.
+**Random:** the device keeps the board drawn for its last few games, so one you win mid-game changes nothing until the next game. If you trade away the one being shown, another is drawn. Random is saved on the account, so any device can turn it off.
 
 **Main merged in (#1903, the admin sweep):** seeing the game as a player hides an admin's own copies in both places too.
 
