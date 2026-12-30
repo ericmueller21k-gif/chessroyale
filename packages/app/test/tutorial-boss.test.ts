@@ -99,7 +99,7 @@ describe("the Boss Battle tutorial", () => {
     const { run, leave } = open(true);
     void run.start("late");
     await vi.advanceTimersByTimeAsync(5000);
-    expect([run.step!.id, run.state.kind, stands().history]).toEqual(["late", "line", PLY.end]);
+    expect([run.step!.id, run.state.kind, stands().history]).toEqual(["late", "line", PLY.late]);
     leave();
   });
 
