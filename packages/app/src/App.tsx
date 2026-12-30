@@ -1507,6 +1507,8 @@ export function App() {
   /** A game's with no address of its own (alone, against a bot; a line, a party): where it began, for the same. */
   const offlineAddress = useRef<string | null>(null);
   frontDoor.current = false;
+  /** A game that's over, its end page (or its error) up: its Home. `world`: that's back to the town, the tower or the maze. Set below. */
+  const gameOver = useRef<() => { go: () => void; world: boolean } | null>(() => null);
   /** Home itself is on screen, nothing started or on its way: a 1 v 1 whose account came late may still take you in. Set as it draws. */
   const homeIdle = useRef(false);
   homeIdle.current = false;
@@ -1721,7 +1723,20 @@ export function App() {
       // At the front door (Dec 3): the step's page (front-steps.ts), or the one its address opens. In a match, a queue or a game, nothing
       // moves (as before: no page shows over a game).
       // (A window open over it closes: the gear, the moves. In a queue: its own Back. Dec 30.)
-      if (!frontDoor.current) return !closeOnTop() && queueBack() ? undefined : keepAddress();
+      if (!frontDoor.current) {
+        if (closeOnTop()) return keepAddress();
+        if (queueBack()) return;
+        // (A game under way: Back never leaves it, however it was opened. Dec 30.)
+        const over = gameOver.current();
+        if (!over) return keepAddress();
+        // (Over: its Home, to the page it began from, whose step this is. From the town, the tower or the maze: back there, in a step of its own.)
+        const [state, url] = [history.state, location.href];
+        if (over.world) history.pushState(null, "", url);
+        over.go();
+        if (over.world) return;
+        history.replaceState(state, "", url);
+        return showViewRef.current(viewOfStep() ?? viewOfAddress(location.pathname));
+      }
       const step = leftover ? ({ page: "home" } as const) : viewOfStep();
       // (Auto chess's own step, with a page over it from the side menu: Auto chess again. Dec 30.)
       if (!step && onAutoChess()) {
@@ -3034,6 +3049,21 @@ export function App() {
       return;
     }
     history.replaceState(null, "", "/");
+  };
+
+  // (Asked at the tap, never kept from the app's last draw: a game's end doesn't always draw the app again.)
+  gameOver.current = () => {
+    if (match) {
+      if (match.phase.kind !== "results" && !(match instanceof NetMatch && match.error)) return null;
+      return { go: leave, world: towerReturn.current || !!dungeonReturn.current || !!townReturn.current };
+    }
+    if (squads) return squads.lobby?.phase === "results" || squads.resigned || squads.error ? { go: leaveSquads, world: false } : null;
+    if (duel) {
+      const snap = duel.snapshot();
+      if (snap.phase !== "over" && !snap.gone) return null;
+      return duelTown.current ? { go: () => backFromTownDuel(false), world: true } : { go: leaveDuel, world: false };
+    }
+    return twoBoards?.result ? { go: () => leaveTwoBoards(), world: true } : null;
   };
 
   /** Where the computer's side menu goes (front-door pages and, since Oct 29, the town square, outside a match). */

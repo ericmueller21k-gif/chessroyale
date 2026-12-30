@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { asAdmin, asSignedIn, bossAloneFromHome, giveItems, named, openBossRaid, switchesOff, test, openPlayWithFriends, pickMode, leaveQueue } from "./helpers.ts";
 
 const live = (p: import("@playwright/test").Page) => p.evaluate(() => fetch("/api/live").then((r) => r.json()));
@@ -446,6 +446,11 @@ test("Back in a queue begun on the site's first page is home with the search on,
   await gear.getByRole("button", { name: /^(Resign|Leave the match)$/ }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: /^(Resign|Leave)$/ }).click();
   await expect(gear).toHaveCount(0);
+  // Over: Back leaves its end page for home, where it began.
+  await expect(page.getByRole("heading", { name: "You resigned" })).toBeVisible({ timeout: 30_000 });
+  await back();
+  await expect(play).toBeVisible();
+  expect(await path()).toBe("/");
   // A lobby: Back twice, and it's still there. (Last: a load comes back to it.)
   await page.goto("/?nolanding");
   await openPlayWithFriends(page);
@@ -457,6 +462,44 @@ test("Back in a queue begun on the site's first page is home with the search on,
     await expect(page.locator(".screen.lobby")).toBeVisible();
     expect(await path()).toBe(lobby);
   }
+});
+
+test("a 1 v 1 opened by its link, nothing before it: Back stays in the game, and from its end page it's home; one found from the shop ends on the shop (Dec 30)", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const path = (p: Page) => p.evaluate(() => location.pathname);
+  const back = (p: Page) => p.evaluate(() => new Promise((ok) => (addEventListener("popstate", () => setTimeout(ok, 50), { once: true }), history.back())));
+  const pool = `link-${test.info().project.name}-${test.info().repeatEachIndex}-${test.info().retry}`;
+  const [a, b] = await Promise.all([0, 1].map(async () => (await browser.newContext({ ...test.info().project.use })).newPage()));
+  // (Ann from the link. Bo's search began at home, and the shop was open as the game was found.)
+  await b!.goto(`/?nolanding&debug&pool=${pool}`);
+  await pickMode(b!, "1 v 1");
+  await b!.getByRole("button", { name: "PLAY", exact: true }).click();
+  await expect(b!.locator(".dv-search")).toBeVisible();
+  await back(b!);
+  await b!.getByRole("button", { name: "Shop & crates" }).filter({ visible: true }).first().click();
+  await expect.poll(() => path(b!)).toBe("/shop");
+  await a!.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  const gear = (p: Page) => p.getByRole("button", { name: "Match options" });
+  for (const p of [a!, b!]) {
+    await expect(gear(p)).toBeVisible({ timeout: 40_000 });
+    const game = await path(p);
+    expect(game).toMatch(/^\/1v1\/\w+$/);
+    for (let i = 0; i < 2; i++) {
+      await back(p);
+      expect(await path(p)).toBe(game);
+      await expect(gear(p)).toBeVisible();
+    }
+  }
+  await gear(a!).click();
+  await a!.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^(Resign|Leave)/ }).click();
+  await a!.getByRole("alertdialog").getByRole("button", { name: /^(Resign|Leave)/ }).click();
+  for (const p of [a!, b!]) await expect(p.getByRole("button", { name: "Play again" })).toBeVisible({ timeout: 20_000 });
+  await back(a!);
+  await expect(a!.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  expect(await path(a!)).toBe("/");
+  await back(b!);
+  await expect.poll(() => path(b!)).toBe("/shop");
+  await expect(b!.getByRole("tab", { name: "Shop", exact: true })).toHaveAttribute("aria-selected", "true");
 });
 
 test("Back in a lobby, in an Auto chess game or in the Colosseum moves nothing, its address included: a reload comes back to it (Dec 24, the tapper); from Auto chess's first page it's the page before (Dec 30)", async ({ page, isMobile }) => {
