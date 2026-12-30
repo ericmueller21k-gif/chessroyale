@@ -446,8 +446,11 @@ test("Back in a queue begun on the site's first page is home with the search on,
   await gear.getByRole("button", { name: /^(Resign|Leave the match)$/ }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: /^(Resign|Leave)$/ }).click();
   await expect(gear).toHaveCount(0);
-  // Over: Back leaves its end page for home, where it began.
+  // Over: Back leaves its end page for Boss Battle, where it began, and the next one is home.
   await expect(page.getByRole("heading", { name: "You resigned" })).toBeVisible({ timeout: 30_000 });
+  await back();
+  await expect(page.getByRole("heading", { name: "Boss Battle", exact: true })).toBeVisible();
+  expect(await path()).toBe("/boss");
   await back();
   await expect(play).toBeVisible();
   expect(await path()).toBe("/");

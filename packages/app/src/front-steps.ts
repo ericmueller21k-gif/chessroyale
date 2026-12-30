@@ -185,8 +185,11 @@ export function screenStep(url: string, under: FrontView): void {
 export function gameStep(url = location.pathname + location.search): void {
   const s = stepState();
   const here = location.pathname === url.split("?")[0];
-  if (!s?.front || (here && s.under)) return history.replaceState(s?.under ? { under: s.under } : null, "", url);
-  if (here) history.replaceState(s, "", viewUrl(s.front) ?? "/");
+  // (A page at the game's own address: Boss Battle's, home's. Its step carries itself as `under` only once a reload has drawn it for the game.)
+  const own = !!s?.front && !!s.under && viewUrl(s.front)?.split("?")[0] === location.pathname && viewId(s.front) !== viewId(s.under);
+  if (!s?.front || (here && s.under && !own)) return history.replaceState(s?.under ? { under: s.under } : null, "", url);
+  // (Home under a link's address, a party's: its own, or a reload there after the game would open the link again.)
+  if (here || (s.front.page === "home" && location.pathname !== "/")) history.replaceState(s, "", viewUrl(s.front) ?? "/");
   screenStep(url, s.front);
 }
 

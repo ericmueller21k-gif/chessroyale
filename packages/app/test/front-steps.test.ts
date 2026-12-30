@@ -150,10 +150,26 @@ describe("one screen back (Eric, Dec 21): an inner view's step", () => {
     hist.replaceState({ front: home }, "", "/1v1");
     gameStep("/1v1");
     expect(push).toHaveBeenCalledTimes(2);
+    // (Through a party's link: home under it at its own address.)
+    const replace = vi.spyOn(hist, "replaceState");
+    hist.replaceState({ front: home }, "", "/squads/party/ABCDE");
+    gameStep("/squads/FGHJK");
+    expect(replace).toHaveBeenCalledWith({ front: home }, "", "/");
+    expect([entry.state, path()]).toEqual([{ under: home }, "/squads/FGHJK"]);
     // (The town's step is replaced, as before.)
     hist.replaceState({ townStep: true }, "", "/town");
     gameStep("/1v1/ABCDE");
-    expect(push).toHaveBeenCalledTimes(2);
+    expect(push).toHaveBeenCalledTimes(3);
     expect(entry.state).toBeNull();
+    // (A battle at Boss Battle's own address: over that page, once, a reload's too.)
+    const boss = { page: "boss" };
+    hist.replaceState({ front: boss, under: home }, "", "/boss");
+    gameStep("/boss");
+    expect(push).toHaveBeenCalledTimes(4);
+    expect(entry.state).toEqual({ under: boss });
+    hist.replaceState({ under: boss, front: boss }, "", "/boss");
+    gameStep("/boss");
+    expect(push).toHaveBeenCalledTimes(4);
+    expect(entry.state).toEqual({ under: boss });
   });
 });
