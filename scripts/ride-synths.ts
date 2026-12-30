@@ -1002,6 +1002,127 @@ function rocketB(r: number): Buf {
   });
 }
 
+// ---- Bramble's two rides (Eric, Dec 30): the Honey Wand's own sound, three takes, and the unicycle's, two. Mock-ups until Eric picks:
+// in TAKES only, so `--game` writes none of them.
+
+/** A bubble opening in something thick (his `goo`, characters/bramble-sounds.ts): a round note rising as it opens, `d` s long. */
+const glub = (r: number, f: number, d: number, rise = 1.1): Buf =>
+  tone(r, d, (t) => f * (1 + rise * (t / d) ** 2), [
+    [1, 1],
+    [2, 0.12],
+  ]).map((v, i) => v * Math.sin((Math.PI * i) / (d * r)) ** 1.4);
+
+/** A small bubble's pop: a quick wet lip, and a round note jumping up under it. */
+function pop(r: number, next: () => number, f: number): Buf {
+  const out = shape(
+    tone(r, 0.11, (t) => f * (1 + 1.7 * Math.min(1, t / 0.045))),
+    r,
+    0.002,
+    0.022,
+  );
+  lay(out, r, 0, tick(r, next, 0.03, 1500, 1.2, 0.006), 0.5);
+  return out;
+}
+
+/** Honey stretching (his `strand`): sticky little catches from `a` s to `b` s, closer together as it thins, their note climbing. */
+function strand(r: number, next: () => number, add: Lay, a: number, b: number, f0: number, f1: number, g: number) {
+  for (let t = a; t < b; ) {
+    const u = (t - a) / (b - a);
+    const f = (f0 + (f1 - f0) * u) * (1 + 0.1 * next());
+    add(t, shape(tone(r, 0.05, (x) => f * (1 + 4 * x)), r, 0.004, 0.011), g * (0.8 + 0.2 * next()) * Math.sin(Math.PI * (0.12 + 0.8 * u)));
+    add(t, tick(r, next, 0.02, f * 2.4, 2, 0.005), g * 0.35);
+    t += (0.05 - 0.026 * u) * (1 + 0.3 * next());
+  }
+}
+
+/** The wet film honey makes as it moves: soft noise whose color slides `f(t)`, as loud as `g(t)`; the same every second. */
+const film = (r: number, next: () => number, f: (t: number) => number, g: (t: number) => number, q = 1.6): Buf =>
+  env(bed(r, next, (x) => lp(sweep(x, r, f, q), r, 2200)), r, g);
+
+/** Honey Wand A, "the stretch": one slow, sticky pull a second, its note climbing over a wet film, let go with a small bubble's pop. */
+function honeyWandA(r: number): Buf {
+  return loop(r, 181, (lay, next) => {
+    lay(0, film(r, next, (t) => 520 + 330 * Math.sin(Math.PI * t) ** 2, (t) => 0.35 + 0.65 * Math.sin(Math.PI * t) ** 2), 0.55);
+    strand(r, next, lay, 0.04, 0.68, 330, 640, 0.75);
+    // (The pull itself: a soft, round note bending up with it.)
+    lay(0.02, tone(r, 0.72, (t) => 210 + 170 * (t / 0.72) ** 1.6, [[1, 1], [2, 0.35], [3, 0.1]]).map((v, i) => v * Math.sin((Math.PI * i) / (0.72 * r)) ** 1.6), 0.15);
+    lay(0.76, pop(r, next, 430), 0.75);
+    lay(0.87, glub(r, 300, 0.09), 0.4);
+  });
+}
+
+/** Honey Wand B, "the jar": slow round bubbles opening in thick honey, seven a second at uneven times, high ones and low ones, one of them popping. */
+function honeyWandB(r: number): Buf {
+  const bubbles: readonly (readonly [number, number, number, number])[] = [
+    [0, 300, 0.11, 0.8], [0.17, 420, 0.08, 0.5], [0.27, 350, 0.09, 0.6], [0.45, 270, 0.12, 0.8], [0.66, 470, 0.07, 0.45], [0.75, 380, 0.09, 0.6], [0.88, 330, 0.09, 0.5],
+  ];
+  return loop(r, 182, (lay, next) => {
+    lay(0, film(r, next, (t) => 480 + 90 * Math.sin(TAU * t), (t) => 0.7 + 0.3 * Math.sin(TAU * (t - 0.1))), 0.42);
+    for (const [at, f, d, g] of bubbles) lay(at, glub(r, f, d), g);
+    strand(r, next, lay, 0.3, 0.52, 420, 560, 0.14);
+    lay(0.57, pop(r, next, 520), 0.6);
+  });
+}
+
+/** Honey Wand C, "the drip": the wand's soft, sweet hum (a glass rubbed: G and D), a wet squish twice a second under it, and drops falling with a plip. */
+function honeyWandC(r: number): Buf {
+  return loop(r, 183, (lay, next) => {
+    for (const [f, g] of [[392, 1], [588, 0.6], [784, 0.25]] as const)
+      lay(0, tone(r, 1, (t) => f + 1.5 * Math.sin(TAU * 2 * t)).map((v, i) => v * (0.75 + 0.25 * Math.sin((TAU * i) / r))), 0.055 * g);
+    lay(0, film(r, next, (t) => 620 - 260 * Math.cos(TAU * 2 * t), (t) => 0.25 + 0.75 * Math.sin(TAU * t) ** 2, 2.4), 0.34);
+    for (const [at, f] of [[0.12, 260], [0.62, 290]] as const) lay(at, glub(r, f, 0.16, 0.6), 0.5);
+    lay(0.36, pop(r, next, 560), 0.55);
+    lay(0.86, glub(r, 640, 0.05, 1.6), 0.4);
+    lay(0.94, glub(r, 480, 0.05, 1.6), 0.22);
+  });
+}
+
+/** The unicycle's wheel on the paving: a soft, low roll that swells as it goes round, its spokes flicking by (`flicks` a second). */
+function rollingWheel(r: number, next: () => number, lay: Lay, turns: number, flicks: number) {
+  lay(0, env(bed(r, next, (x) => lp(lp(biquad(x, r, "hp", 140), r, 520), r, 900)), r, (t) => 0.75 + 0.25 * Math.sin(TAU * turns * t)), 0.95);
+  for (let j = 0; j < flicks; j++) lay(j / flicks, tick(r, next, 0.012, 1500, 2, 0.0035), 0.2 * (j % 2 ? 0.6 : 1));
+}
+
+/** Its dry axle: a light squeak sliding from `f0` to `f1` Hz, a little shaky. */
+const squeak = (r: number, secs: number, f0: number, f1: number): Buf =>
+  tone(r, secs, (t) => (f0 + (f1 - f0) * (t / secs)) * (1 + 0.012 * Math.sin(TAU * 38 * t)), [[1, 1], [2, 0.3], [3, 0.12]]).map((v, i) => v * Math.sin((Math.PI * i) / (secs * r)) ** 1.3);
+
+/** A bicycle bell's ding: two close partials and one over them, so it shimmers. */
+const bell = (r: number, f: number, decay: number) => ring(r, f, decay, [[1, 1], [1.006, 0.7], [2.76, 0.22]]);
+
+/** Unicycle A, "the bell": the wheel rolling, an "eek-ook" from its axle twice a second, and a clown bike's bell jingling four notes. */
+function unicycleA(r: number): Buf {
+  return loop(r, 191, (lay, next) => {
+    rollingWheel(r, next, lay, 2, 12);
+    for (const at of [0.06, 0.56]) {
+      lay(at, squeak(r, 0.09, 1050, 1290), 0.13);
+      lay(at + 0.2, squeak(r, 0.08, 930, 820), 0.09);
+    }
+    [[0, 1568], [0.125, 1976], [0.25, 2349], [0.5, 1976]].forEach(([at, f]) => lay(at!, bell(r, f!, 0.12), 0.17));
+  });
+}
+
+/**
+ * Unicycle B, "the circus organ": the wheel rolling with one light squeak a second, and a toy steam organ playing one bar of our own
+ * round and round: a low note and a chord by turns ("oom-pah"), a run that climbs by half steps and comes back over it.
+ */
+function unicycleB(r: number): Buf {
+  /** A small pipe, a breath at its start, trembling a little. */
+  const pipe = (f: number, secs: number) =>
+    tone(r, secs, (t) => f * (1 + 0.006 * Math.sin(TAU * 7 * t)), [[1, 1], [2, 0.28], [3, 0.16]]).map((v, i) => v * Math.min(1, i / (0.012 * r)) * Math.min(1, (secs * r - i) / (0.03 * r)));
+  const G = 392;
+  const run = [4, 3, 4, 7, 12, 9, 7, 2];
+  return loop(r, 192, (lay, next) => {
+    rollingWheel(r, next, lay, 2, 12);
+    lay(0.7, squeak(r, 0.09, 1050, 1290), 0.1);
+    run.forEach((half, j) => lay(j / 8, pipe(2 * G * 2 ** (half / 12), 0.105), 0.12));
+    for (const [at, bass] of [[0, 0], [0.5, -5]] as const) {
+      lay(at, pipe(G * 2 ** (bass / 12), 0.15), 0.2);
+      for (const half of bass ? [2, 5, 11] : [4, 7, 12]) lay(at + 0.25, pipe(G * 2 ** (half / 12), 0.09), 0.07);
+    }
+  });
+}
+
 /** The rides made here, by item id. */
 const MAKERS: Record<
   string,
@@ -1040,13 +1161,18 @@ const MAKERS: Record<
 };
 
 /** Both takes of the Dec 17 remakes (the game plays the one MAKERS names: B for the vacuum and the skateboard, A for the others). */
-const TAKES: Record<string, Record<"A" | "B", (r: number) => Buf>> = {
+type Take = "A" | "B" | "C";
+const TAKES: Record<string, Partial<Record<Take, (r: number) => Buf>>> = {
   "robot-vacuum": { A: robotVacuum, B: robotVacuumB },
   "magic-carpet": { A: magicCarpet, B: magicCarpetB },
   skateboard: { A: skateboard, B: skateboardB },
   rocket: { A: rocketRide, B: rocketB },
+  // (Bramble's, Dec 30: waiting for Eric's pick, so in no MAKERS yet.)
+  "honey-wand": { A: honeyWandA, B: honeyWandB, C: honeyWandC },
+  unicycle: { A: unicycleA, B: unicycleB },
 };
-export const TAKE_B_RIDES = Object.keys(TAKES);
+/** Each ride with more than one take, and its takes. */
+export const RIDE_TAKES: readonly (readonly [string, readonly Take[]])[] = Object.entries(TAKES).map(([id, t]) => [id, Object.keys(t) as Take[]]);
 
 // ---- Level.
 
@@ -1116,16 +1242,17 @@ export function rideSynth(
   id: string,
   rate: number,
   stepS = 0.09,
-  take?: "A" | "B",
+  take?: Take,
 ): {
   kind: "loop" | "steps";
   lengthS: number;
   offsets: number[];
   samples: Float32Array;
 } | null {
-  const m = MAKERS[id];
+  const made = take && TAKES[id]?.[take];
+  const m = MAKERS[id] ?? (made && { kind: "loop" as const, make: made });
   if (!m) return null;
-  const raw = (take ? TAKES[id]![take] : m.make)(rate);
+  const raw = (made || m.make)(rate);
   const lengthS = m.lengthS ?? 1.2;
   // (Leveled by what's heard: a loop's 1 s, or a walk of 12 squares.)
   const heard =
