@@ -1747,7 +1747,7 @@ let puzzlesStored = false;
 export async function savePuzzlesHidden(hidden: boolean): Promise<void> {
   const p = state.profile;
   if (!p || !hasAccount()) return;
-  // (Never chosen on the account: what this device had stands, so a first change that isn't saved goes back too.)
+  // (Never chosen on the account: what this device had stands, else hidden, so a first change that isn't saved goes back too.)
   if (!puzzlesPending++) puzzlesStored = p.puzzlesHidden ?? searchPuzzlesHidden();
   const n = ++puzzlesAsked;
   set({ profile: { ...p, puzzlesHidden: hidden } });

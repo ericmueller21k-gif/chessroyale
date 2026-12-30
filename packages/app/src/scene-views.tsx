@@ -9,7 +9,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { useMedia } from "./components/QuickChat.tsx";
 import { t } from "./i18n/index.ts";
-import { SearchPuzzle } from "./components/SearchPuzzle.tsx";
+import { SearchPuzzle, type Puzzles } from "./components/SearchPuzzle.tsx";
 import { AutoChessStart, type AcStartStep } from "./screens/AutoChessStart.tsx";
 import { autoMove, puzzleStars, startPuzzle, tryMove, type Puzzle } from "./search-puzzles.ts";
 import PUZZLE_LIST from "./search-puzzles.json" with { type: "json" };
@@ -321,14 +321,17 @@ function DuelScene({ step, move, tap }: { step: DuelStep; move?: RankMove; tap?:
   );
 }
 
+/** The search scenes' puzzles: shown, hidden, or hidden with the first search's bubble held up. */
+const heldPuzzles = (hidden: boolean, offer = false): Puzzles => ({ hidden, offer: offer && "still", hide: noop, show: noop });
+
 /**
  * The 1 v 1's search (Eric, Dec 17), as PLAY opens it: in the home screen's frame (the side menu and the chat panel on a computer, the whole
  * screen on a phone), your dressed pawn with its rank, the other platform waiting, the puzzle board, and the row of four buttons. Stills
  * (the clock and the puzzle don't run): `start`, at 0:05, a puzzle's first move played; `mid`, at 0:52 ("Expanding the search…"), a
- * puzzle one right move and its reply in; `solved`, its last move played and the solved word in the board's middle; `hidden`, "Hide
- * puzzles" checked (an empty, dimmed board).
+ * puzzle one right move and its reply in; `solved`, its last move played and the solved word in the board's middle; `hidden`, no
+ * puzzles; `offer`, the same with the first search's bubble over "Show puzzles".
  */
-function DuelSearchScene({ step }: { step: "start" | "mid" | "solved" | "hidden" }) {
+function DuelSearchScene({ step }: { step: "start" | "mid" | "solved" | "hidden" | "offer" }) {
   const computer = useMedia("(min-width: 1024px)");
   const waited = step === "start" ? 5_000 : 52_000;
   const [since] = useState(() => Date.now() - waited);
@@ -340,7 +343,7 @@ function DuelSearchScene({ step }: { step: "start" | "mid" | "solved" | "hidden"
     st = autoMove(tryMove(st, p.moves.split(" ")[1]!));
     return step === "mid" ? st : tryMove(st, p.moves.split(" ")[3]!);
   });
-  const wait = { onLocker: noop, onBoss: noop, puzzles: { hidden: step === "hidden", hide: noop, show: noop }, puzzle: <SearchPuzzle initial={puzzle} initialWord={step === "solved" ? "Nice solve!" : undefined} /> };
+  const wait = { onLocker: noop, onBoss: noop, puzzles: heldPuzzles(step === "hidden" || step === "offer", step === "offer"), puzzle: <SearchPuzzle initial={puzzle} initialWord={step === "solved" ? "Nice solve!" : undefined} /> };
   const stage = searchStage({ state: { kind: "searching", since } }, since + waited, step !== "start", noop, noop, noop, noop, wait, { name: youName(), look: ETCH_LOOK.w, rank: goldRank(34) }, <FocusSwitch />);
   return (
     <FrontFrame page="queue" nav={computer ? NO_NAV : undefined}>
@@ -352,12 +355,12 @@ function DuelSearchScene({ step }: { step: "start" | "mid" | "solved" | "hidden"
 }
 
 /** Auto chess's start (Dec 23), in the front door's frame as /autochess draws it: choosing, searching, found, and its longest line. */
-function AutoChessStartScene({ step }: { step: AcStartStep }) {
+function AutoChessStartScene({ step, offer = false }: { step: AcStartStep; offer?: boolean }) {
   const computer = useMedia("(min-width: 1024px)");
   const [puzzle] = useState(() => autoMove(startPuzzle(PUZZLES.find((x) => puzzleStars(x.rating) === 2)!)));
   return (
     <FrontFrame page="autochess" nav={computer ? NO_NAV : undefined}>
-      <AutoChessStart step={step} you={{ name: youName(), look: ETCH_LOOK.w, rank: null }} puzzle={<SearchPuzzle initial={puzzle} />} onBack={noop} onBot={noop} onFind={noop} onCancel={noop} onInvite={noop} />
+      <AutoChessStart step={step} you={{ name: youName(), look: ETCH_LOOK.w, rank: null }} puzzle={<SearchPuzzle initial={puzzle} />} held={heldPuzzles(offer, offer)} onBack={noop} onBot={noop} onFind={noop} onCancel={noop} onInvite={noop} />
     </FrontFrame>
   );
 }
@@ -782,8 +785,10 @@ export const VIEWS: Record<string, () => VNode> = {
   duelSearchPuzzle: () => <DuelSearchScene step="mid" />,
   duelSearchSolved: () => <DuelSearchScene step="solved" />,
   duelSearchHidden: () => <DuelSearchScene step="hidden" />,
+  duelSearchOffer: () => <DuelSearchScene step="offer" />,
   autochessStart: () => <AutoChessStartScene step={{ kind: "choose" }} />,
   autochessSearch: () => <AutoChessStartScene step={{ kind: "searching", waitedMs: 65_000 }} />,
+  autochessSearchOffer: () => <AutoChessStartScene step={{ kind: "searching", waitedMs: 5_000 }} offer />,
   autochessWaiting: () => <AutoChessStartScene step={{ kind: "searching", waitedMs: 65_000, with: { words: t("autochess.waitingFor"), name: "QueensideCastler" } }} />,
   autochessDeclined: () => <AutoChessStartScene step={{ kind: "choose", note: t("autochess.unanswered", { name: "QueensideCastler" }) }} />,
   autochessFound: () => <AutoChessStartScene step={{ kind: "found" }} />,

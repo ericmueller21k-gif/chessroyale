@@ -3,9 +3,10 @@ import { Fit } from "./Fit.tsx";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { SEARCH_PUZZLES } from "@chessroyale/core";
 import { Board } from "./Board.tsx";
-import { savePuzzlesHidden } from "../account.ts";
-import { searchPuzzlesHidden, setSearchPuzzlesHidden } from "../prefs.ts";
+import { account, savePuzzlesHidden } from "../account.ts";
+import { firstPuzzlesOffer, searchPuzzlesChoice, setSearchPuzzlesHidden } from "../prefs.ts";
 import { useAccount } from "../screens/Profile.tsx";
+import { useTutorialOpen } from "../tutorial/open.ts";
 import { autoMove, loadPuzzles, markSolved, puzzleAfter, puzzleStars, puzzleUpNow, solvedWord, startPuzzle, takeBack, tryMove, yourTurn, type Puzzle, type PuzzleState } from "../search-puzzles.ts";
 
 /** The board with no pieces: while the puzzles load. */
@@ -14,16 +15,25 @@ const EMPTY = "8/8/8/8/8/8/8/8 w - - 0 1";
 /** When the choice last changed, on either button (the two are never on screen together). */
 let changedAt = 0;
 
+export interface Puzzles {
+  hidden: boolean;
+  offer: boolean | "still";
+  hide: () => void;
+  show: () => void;
+}
+
 /**
  * Whether the search screens' puzzles are hidden, and the change (Eric, Dec 26: "When you tap hide puzzle, it should remove the whole
  * thing, the whole container … it should switch to show there, and then it should stay there forever"). Hidden, nothing of a puzzle loads
  * or takes room, and "Show puzzles" sits in the corner over the row of buttons (ShowPuzzles). The account's choice (account.ts), kept on
- * the device too. A tap within SEARCH_PUZZLES.hideTapMs of the last change is ignored.
+ * the device too. A tap within SEARCH_PUZZLES.hideTapMs of the last change is ignored. Never chosen, they're hidden (Eric, Dec 30), and
+ * `offer`: the search's bubble may ask (ShowPuzzles; "still": a scene's, held up).
  */
-export function usePuzzles(): { hidden: boolean; hide: () => void; show: () => void } {
-  const mine = useAccount().profile?.puzzlesHidden;
+export function usePuzzles(): Puzzles {
+  const { profile } = useAccount();
+  const mine = profile?.puzzlesHidden;
   const [, redraw] = useState(0);
-  const hidden = mine ?? searchPuzzlesHidden();
+  const chosen = mine ?? searchPuzzlesChoice();
   useEffect(() => {
     if (mine !== undefined) setSearchPuzzlesHidden(mine);
   }, [mine]);
@@ -36,13 +46,35 @@ export function usePuzzles(): { hidden: boolean; hide: () => void; show: () => v
     setSearchPuzzlesHidden(next);
     redraw((n) => n + 1);
   };
-  return { hidden, hide: () => change(true), show: () => change(false) };
+  return { hidden: chosen ?? true, offer: !!profile && chosen === null, hide: () => change(true), show: () => change(false) };
 }
 
-/** "Show puzzles", in the puzzles' place while they're hidden: small, over the row's right end. */
-export function ShowPuzzles({ onShow }: { onShow?: () => void }) {
+/**
+ * "Show puzzles", in the puzzles' place while they're hidden: small, over the row's right end. The first time a player who never chose
+ * searches (`offer`), a bubble over it asks (Eric, Dec 30: "a little pop up that's small"): it takes no room and covers nothing, a tap on
+ * it shows the puzzles, a tap anywhere else only closes it, and it goes with the search. Never over a tutorial.
+ */
+export function ShowPuzzles({ onShow, offer = false }: { onShow?: () => void; offer?: Puzzles["offer"] }) {
+  const [asking, setAsking] = useState(offer === "still");
+  const bubble = useRef<HTMLButtonElement>(null);
+  const tutorial = !!useTutorialOpen();
+  useEffect(() => {
+    if (offer !== true || tutorial || !firstPuzzlesOffer(account().profile?.user.id ?? "")) return;
+    setAsking(true);
+    const tap = (e: PointerEvent) => !bubble.current?.contains(e.target as Node) && setAsking(false);
+    addEventListener("pointerdown", tap, true);
+    return () => {
+      removeEventListener("pointerdown", tap, true);
+      setAsking(false);
+    };
+  }, [offer, tutorial]);
   return (
     <div class="dv-pz-hidden">
+      {asking && (
+        <button type="button" ref={bubble} class="first-vote-hint dv-pz-offer" onClick={onShow}>
+          <Fit k="queue.offerPuzzles" />
+        </button>
+      )}
       <button type="button" class="dv-pz-show" onClick={onShow}>
         <Fit k="queue.showPuzzles" />
       </button>

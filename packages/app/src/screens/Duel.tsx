@@ -26,7 +26,7 @@ import { DuelVote } from "../components/DuelVote.tsx";
 import { FocusSwitch } from "../components/FocusSwitch.tsx";
 import { DuelRankButton, DuelRankPill } from "../components/DuelRankPill.tsx";
 import { DuelStage, type StageSide } from "../components/DuelStage.tsx";
-import { SearchPuzzle, ShowPuzzles, usePuzzles } from "../components/SearchPuzzle.tsx";
+import { SearchPuzzle, ShowPuzzles, usePuzzles, type Puzzles } from "../components/SearchPuzzle.tsx";
 import { clockAt, controlShown, linkShown, type DuelQueue, type DuelSession, type DuelSide, type DuelSnapshot } from "../duel.ts";
 import { boardFree, useDuelChampions, useFinisher, useHold, type FinisherWho } from "../duel-finisher.ts";
 import { account, fetchProfile } from "../account.ts";
@@ -63,7 +63,7 @@ export interface SearchWait {
   onBoss: () => void;
   puzzle?: ComponentChildren;
   /** "Hide puzzles" and "Show puzzles" (SearchPuzzle.tsx usePuzzles). */
-  puzzles: ReturnType<typeof usePuzzles>;
+  puzzles: Puzzles;
 }
 
 /** The row of buttons under the puzzle (the versus moment: the same row, greyed, so nothing moves as the opponent arrives). */
@@ -116,7 +116,7 @@ export function searchStage(queue: Pick<DuelQueue, "state">, now: number, few: b
     >
       {wait ? (
         <>
-          {wait.puzzles.hidden ? <ShowPuzzles onShow={wait.puzzles.show} /> : (wait.puzzle ?? <SearchPuzzle onHide={wait.puzzles.hide} />)}
+          {wait.puzzles.hidden ? <ShowPuzzles onShow={wait.puzzles.show} offer={wait.puzzles.offer} /> : (wait.puzzle ?? <SearchPuzzle onHide={wait.puzzles.hide} />)}
           <WaitRow onBack={onAway ?? undefined} onLocker={wait.onLocker} onBoss={wait.onBoss} onCancel={onCancel} />
         </>
       ) : (
