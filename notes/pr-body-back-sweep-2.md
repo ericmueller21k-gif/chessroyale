@@ -18,10 +18,10 @@ The second half of the Back sweep (#1928). Eric, Dec 30: "the back button is tak
 **Checks**
 - New, `front-door.spec.ts`: "Back in a queue begun on the site's first page…", "a 1 v 1 opened by its link…", "a running game reopened in a new
   tab…", "a 50 v 50 party on a computer, the shop…", "Forward onto a screen that's gone…", "a 50 v 50 lobby that has filled…",
-  "a 50 v 50 lobby on a computer, the queue not kept…".
+  "a 50 v 50 lobby on a computer, the queue not kept…", "Forward after a window closed on Auto chess's first page…".
 - New, unit: `front-steps.test.ts`, "a queue, a lobby or a game takes a step…", "a game on screen always has home or its page
   under it…" and "tells Forward from Back…"; `open-windows.test.ts`, "a window opened as another closes…".
-- Added to: `battle-tower`, `dungeon-gate`, `two-boards` and `hidden-boss-room.spec.ts`, Back twice in the battle; `front-door.spec.ts`, the
+- `scoresheets.spec.ts`: Back through `historyGo`, stricter. Added to: `battle-tower`, `dungeon-gate`, `two-boards` and `hidden-boss-room.spec.ts`, Back twice in the battle; `front-door.spec.ts`, the
   leaderboard's profile; `claw.spec.ts`, the token row. `trade-confirm.test.ts` gets a stand-in for the browser's history; it checks the same.
 - Changed (approved by the director; not one of Eric's guards): `tutorial-kit.spec.ts`, "a match that starts closes a tutorial…: one Back leaves
   the match's page" → "…: Back stays in the match, and once it's over and left, one Back is the page before". Back never leaves a running game.
