@@ -26264,7 +26264,36 @@ button.sq-tiny {
 }
 /* The game: the board between the two players' strips, the same width as the board. */
 .screen.game.duel-screen {
-  --dv-w: min(100%, calc(var(--app-h) - 350px));
+  --dv-most: min(100%, calc(var(--app-h) - 350px));
+  --dv-w: var(--dv-most);
+}
+/* (The board as drawn: whole multiples of 8 device pixels, board/logic.ts boardSize. So the strips end where it ends, game-frame.css'
+   `--bd-step` on a computer. 1/64 px more: it never snaps just under a step.) */
+@supports (width: round(down, 9px, 8px)) {
+  .screen.game.duel-screen {
+    --dv-step: 1px;
+    --dv-w: calc(round(down, var(--dv-most), var(--dv-step)) + 1px / 64);
+  }
+  @media (resolution: 1dppx) {
+    .screen.game.duel-screen {
+      --dv-step: 8px;
+    }
+  }
+  @media (resolution: 2dppx) {
+    .screen.game.duel-screen {
+      --dv-step: 4px;
+    }
+  }
+  @media (resolution: 2.625dppx) {
+    .screen.game.duel-screen {
+      --dv-step: calc(8px / 2.625);
+    }
+  }
+  @media (resolution: 3dppx) {
+    .screen.game.duel-screen {
+      --dv-step: calc(8px / 3);
+    }
+  }
 }
 .screen.game.duel-screen .board-area .board-wrap {
   width: var(--dv-w);
@@ -26275,6 +26304,11 @@ button.sq-tiny {
   align-items: baseline;
   gap: 8px;
   min-width: 0;
+}
+/* (In the middle of its line, level with the gear.) */
+.hud-row > .hud.dv-title {
+  align-self: center;
+  min-height: 0;
 }
 .dv-title h1 {
   font-size: 18px;
@@ -26288,11 +26322,13 @@ button.sq-tiny {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* (Its gaps, the rank's and the pill's padding are tight since the flag came, Dec 6: at 360 px every name that fit before still fits beside
-   its flag (docs/decisions/2026-12-06-country-flags.md; before: gaps 8, 6 and 3 px, the pill's padding 6 px).) */
+/* One distance around the board (Eric, Dec 30: "why does it keep drifting?"): the name, the medal, the pieces taken and the clock all end
+   7 px from it, above and below, measured on what's drawn: a line of text is as tall as its capitals (Archivo's are 0.69 of its size, in the
+   middle of the line), a medal and a piece as their drawing (emblem-ink.ts, captures.ts). `--off`: the board is 8 px from the strip. */
 .dv-strip {
+  --off: -1px;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: 5px;
   width: var(--dv-w);
   min-width: 220px;
@@ -26307,10 +26343,18 @@ button.sq-tiny {
   .dv-strip :is(.dv-rank-pts, .dv-rank-word) {
     display: none;
   }
-  .dv-strip .dv-clock {
-    min-width: 0;
-    padding: 0 3px;
-  }
+}
+.dv-strip.dv-you {
+  align-items: flex-start;
+}
+.dv-them > :is(.dv-strip-who, .dv-mode, .dv-chip, .cap, .dv-clock) {
+  margin-bottom: var(--off);
+}
+.dv-you > :is(.dv-strip-who, .dv-mode, .dv-chip, .cap, .dv-clock) {
+  margin-top: var(--off);
+}
+.dv-strip > :is(.dv-strip-pawn, .dv-steps) {
+  align-self: center;
 }
 /* (Any phone's strip, only while its name is too long: the points go first, then the name gets smaller words, and a name still cut at
    11 px leaves the emblem alone. Duel.tsx, useFitLines. Dec 23.) */
@@ -26318,14 +26362,8 @@ button.sq-tiny {
 .dv-strip[data-tight="2"] .dv-rank-btn .dv-rank {
   display: none;
 }
-/* (Beside the pieces taken, a phone's rank is its emblem alone, a tap still opening Ranks: Eric, Dec 30.) */
+/* (A phone's rank is its emblem alone, a tap still opening Ranks: Eric, Dec 30.) */
 @container (max-width: 480px) {
-  .dv-strip:has(> .cap) .dv-rank-btn .dv-rank {
-    display: none;
-  }
-}
-/* (Its least, 220 px: a short computer window's phone column. The emblem alone (a tap still opens Ranks), so the names keep some room.) */
-@container (max-width: 260px) {
   .dv-strip .dv-rank-btn .dv-rank {
     display: none;
   }
@@ -26347,9 +26385,32 @@ button.sq-tiny {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
-  align-items: center;
-  gap: 4px;
+  align-items: inherit;
+  gap: 5px;
   overflow: hidden;
+}
+/* (Room for a letter's tail, a flag and a tap inside what they're cut to, taking none in the strip.) */
+.dv-them > .dv-strip-who {
+  padding-block: 12px;
+  margin-block: -12px calc(var(--off) - 12px);
+}
+.dv-you > .dv-strip-who {
+  padding-block: 12px;
+  margin-block: calc(var(--off) - 12px) -12px;
+}
+/* (Over the size a long name is fitted to, Fit.tsx: its line stays as tall as its capitals.) */
+.dv-strip .dv-name {
+  font-size: 17px;
+  line-height: 0.69 !important;
+  position: relative;
+  top: 0.02em;
+  padding-block: 6px;
+  margin-block: -6px;
+}
+@container (min-width: 591px) {
+  .dv-strip .dv-name {
+    font-size: 19px;
+  }
 }
 .dv-name {
   font-weight: 800;
@@ -26360,9 +26421,11 @@ button.sq-tiny {
 }
 .dv-strip .dv-rank {
   flex: none;
-  font-size: 11px;
-  line-height: 16px;
-  padding: 0 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  line-height: 0.69;
 }
 /* A player's country flag (Dec 6; components/CountryFlag.tsx): the emoji at the name's size, whole, right after the name; a long name is
    cut before it. Windows draws it with the Twemoji flags font (added only there); every other system with its own emoji. */
@@ -26378,13 +26441,13 @@ button.sq-tiny {
   font-size: 12px;
   margin-left: -2px;
 }
-/* (The rank in a strip: the emblem and the pill, one button that opens the Ranks pop-up; the strip's height, a tap target the strip's.) */
+/* (The rank in a strip: the emblem and its words, one button that opens the Ranks pop-up; its tap area the strip's height.) */
 .dv-rank-btn {
   flex: none;
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: 1px;
-  height: 34px;
+  align-items: inherit;
+  gap: 5px;
   padding: 0;
   border: 0;
   background: none;
@@ -26398,6 +26461,11 @@ button.sq-tiny {
   width: 24px;
   height: 24px;
   overflow: hidden;
+}
+.dv-rank-btn::after {
+  content: "";
+  position: absolute;
+  inset: -12px -2px;
 }
 .dv-strip-emblem .re-box {
   transform: scale(0.5);
@@ -26536,22 +26604,31 @@ button.sq-tiny {
 .dv-away {
   flex: none;
   font-size: 11px;
+  line-height: 0.69;
   color: var(--bad);
   font-weight: 700;
 }
 /* The clock: always here, in chess's own style (m:ss, the last ten seconds in tenths). */
 /* (It holds an unseen "10:00", so it's one width whatever it shows, in any font. The name beside it is fitted once, in the vote; at Rapid
-   the clock then took 9 px of it. Dec 24.) */
+   the clock then took 9 px of it. Dec 24. No box around it (Eric, Dec 30): the running clock in the text's color, the waiting one gray.) */
 .dv-clock {
   flex: none;
-  min-width: 72px;
-  text-align: center;
-  font: 800 20px/30px "Archivo", sans-serif;
+  text-align: right;
+  font: 800 26px/0.69 "Archivo", sans-serif;
+  position: relative;
+  top: 0.045em;
   font-variant-numeric: tabular-nums;
-  padding: 0 6px;
-  border-radius: 8px;
-  background: var(--surface-2);
   color: var(--muted);
+}
+@container (max-width: 590px) {
+  .dv-clock {
+    font-size: 22px;
+  }
+}
+@container (max-width: 310px) {
+  .dv-clock {
+    font-size: 20px;
+  }
 }
 .dv-clock::before {
   content: "10:00";
@@ -26561,15 +26638,10 @@ button.sq-tiny {
   visibility: hidden;
 }
 .dv-clock.on {
-  background: var(--text);
-  color: var(--bg);
+  color: var(--text);
 }
 .dv-clock.low {
   color: var(--bad);
-}
-.dv-clock.on.low {
-  background: var(--bad);
-  color: #fff;
 }
 
 .dv-panel {
@@ -26958,7 +27030,8 @@ p.dv-status > .dv-back::before {
     /* (The width of "1 v 1 · Classic chess", so it keeps its size once the time control is decided: Eric's "nothing shifts".) */
     min-width: 126px;
     display: flex;
-    align-items: baseline;
+    align-items: flex-end;
+    line-height: 0.69;
     gap: 5px;
     font-size: 13px;
     color: var(--muted);
@@ -26966,6 +27039,7 @@ p.dv-status > .dv-back::before {
   }
   .dv-mode h1 {
     margin: 0;
+    line-height: inherit;
     font-size: 14px;
     color: var(--text);
   }

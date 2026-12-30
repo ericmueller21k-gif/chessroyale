@@ -88,7 +88,7 @@ p.dv-status.dm-line > .dv-back::before {
 .dm-no {
   color: var(--muted);
   font-size: 12px;
-  text-align: center;
+  text-align: left;
   font-variant-numeric: tabular-nums;
 }
 .dm-half {
@@ -193,11 +193,24 @@ p.dv-status.dm-line > .dv-back::before {
   opacity: 0.4;
   cursor: default;
 }
-/* A phone: from under your line to the bottom. */
-@media (max-width: 899px) {
-  .screen.duel-screen .dm {
-    margin: 0 10px;
-  }
+/* A phone and a touch tablet: the title, the flag and the gear on one line over the board's own width, the board as big as leaves the moves
+   five rows, and the moves from under your line to the bottom. */
+.screen.game.duel-screen.dv-bare:not(.dv-frame) {
+  --dv-most: min(100%, calc(var(--app-h) - 300px));
+}
+.dv-bare:not(.dv-frame) :is(.dv-strip, .hud-row, .dm) {
+  width: var(--dv-w);
+  margin-inline: auto;
+}
+.dv-bare:not(.dv-frame) .dv-strip {
+  height: 24px;
+}
+.dv-bare:not(.dv-frame) .hud-row {
+  margin-bottom: -4px;
+}
+/* (The gear's drawing ends where the board does.) */
+.dv-bare:not(.dv-frame) .dm-tools {
+  margin-right: -8px;
 }
 @media (min-width: 900px) and (min-height: 600px) {
   .screen.duel-screen .dm {

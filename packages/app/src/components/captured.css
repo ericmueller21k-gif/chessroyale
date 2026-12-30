@@ -1,45 +1,42 @@
-/* The pieces a player has taken (components/Captured.tsx; Eric, Dec 30). `--cap`: a piece's size, from the player's line's own width (it's a
-   container): a 360 px phone's; a phone's and a small window's; a tablet's and a computer's. Five places of 1.4 pieces, always. */
+/* The pieces a player has taken (components/Captured.tsx; Eric, Dec 30). `--cap`: a lone piece's square, from the player's line's own width
+   (it's a container): the normal screen's at 360 px; a phone's; a tablet's and a computer's. Where each goes: captures.ts. */
 .cap {
-  --cap: 20px;
+  --cap: 26px;
   flex: none;
-  display: flex;
-  flex-direction: row-reverse;
-  align-items: center;
-  width: calc(var(--cap) * 7);
-  height: var(--cap);
+  position: relative;
 }
 @container (max-width: 590px) {
   .cap {
-    --cap: 18px;
+    --cap: 21px;
   }
 }
-/* (390 px: a 16-letter name whole beside them.) */
-@container (max-width: 380px) {
+@container (max-width: 350px) {
   .cap {
-    --cap: 17px;
+    --cap: 19px;
   }
 }
-@container (max-width: 330px) {
+@container (max-width: 310px) {
   .cap {
-    --cap: 14px;
+    --cap: 16px;
   }
 }
 .cap-kind {
-  flex: none;
-  display: flex;
-  align-items: flex-end;
-  width: calc(var(--cap) * 1.4);
+  display: contents;
 }
-.cap-kind .cap-pc + .cap-pc {
-  margin-left: calc(var(--cap) * -0.6);
+.cap .cap-pc {
+  position: absolute;
 }
+/* (Its top is the stack's.) */
 .cap-n {
-  margin-left: -1px;
+  position: absolute;
+  top: 0;
+  width: calc(var(--cap) * 0.5);
   color: var(--muted);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
+  font-size: clamp(9px, var(--cap) * 0.46, 11px);
+  font-weight: 600;
+  line-height: 0.69;
+  letter-spacing: -0.3px;
+  white-space: nowrap;
 }
 .cap-pc {
   flex: none;
