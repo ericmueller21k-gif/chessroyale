@@ -20,6 +20,10 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 07:30Z.** **Message 193 (Eric): everything around the board the same small distance from it, in every mode; no box around the 1 v 1 clock; pairs of captured pieces on a diagonal.** New mockups sent (`briefs/pics/board-edge-*.png`);
+  1 v 1 goes into `claude/captured-pieces`; every other mode: new helper, brief `board-edges.md`, pictures first. **Main's run on 884a1ffc: one retry** (boss-dock.spec.ts:507 phone); session_01JuCWRvRbsXWv4pDyWUX8u1 is on it,
+  branch `claude/dock-line-retry`: main counts as red, nothing else merges until it's in. **#1920 green** (434 passed, 0 flaky, 9231be41), waits for that. **PR #1923** (back-reopens, 7d368c80) running.
+
 - **Dec 30 07:14Z.** **#1918 (soundtrack follow-up) MERGED, LIVE** (main dd509602; 84 passed, 0 flaky). **Eric decided the captured pieces (message 192):** all of them left of each clock, no background, in the
   order taken, first one beside the clock; pawns as one pawn and a tiny gray number; two of a kind stacked; a fixed container, the name gives way. New mockups sent. Building: session_01JuCWRw1KeBfsuhGiBeE5xx,
   `claude/captured-pieces` (off feel-2). **PR #1922** (gifts part 5, a33d6272) going. **back-reopens** 7d368c80 ready → PR. #1910's full run going.

@@ -21,20 +21,23 @@ Read `notes/briefs/rules-common.md` first. Pictures (the director's mockups, sen
 - "Your first move: 19 s", "Reconnecting…", "Draw offered", "Move 6 · Back to live": one fixed line of its own above the list, empty otherwise. The other player's draw offer, with
   Accept and Decline at full tap size, lies over the top of the list; the list under it doesn't move. Nothing shifts, ever.
 
-## Part 2 (as Eric decided, Dec 30, message 192; pictures `pics/captured-phone.png`, `captured-computer.png`): every 1 v 1, Focus mode and the normal screen
+## Part 2 (as Eric decided, Dec 30, message 192; pictures `pics/board-edge-phone.png`, `board-edge-computer.png`, drawn by `pics/e.cjs`): every 1 v 1, Focus mode and the normal screen
 - Every captured piece shows left of each clock, straight on the page: no background, no bubble, nothing to tap.
 - In the order they were taken: the first kind sits right beside the clock and never moves; the next kind goes to its left.
-- Several pawns: one pawn and a tiny gray number (plain text). Two of another kind: a tight stack. Three or more: the piece and the tiny gray number.
+- Several pawns: one pawn and a tiny gray number (plain text). Two of another kind: a small diagonal stack (the back one up and to the right), about as wide as one piece. Three or more: the piece and the tiny gray number.
+- **One distance around the board (Eric, message 193: "why does it keep drifting? … everything around the board should look nice. It's not random distances from it").** The name, the medal, the
+  pieces and the clock all end the same few px from the board: their bottoms above it, their tops below it, measured on the ink (letters' caps and digits, the drawn piece), not on boxes with padding. 7 px in the
+  mock at every size. Left and right they line up with the board's own edges. On a phone the title, the flag and the gear share one line, and the space saved goes to the board (at 360x640 it's 328 px in the mock, 288 today) and the list.
+- **No box around the clock** (his words: "this dark thing around the clock … We probably don't even need that"): plain digits, the running clock in the text's color, the waiting one gray. The low-time warning stays,
+  as the digits' color. The clock's width is fixed for its widest time, so nothing beside it moves.
+- A test measures those distances on the ink at all 8 sizes, for all four parts, above and below.
 - A fixed container that always fits the most there can be, empty until something is taken; nothing moves as it fills. The name gives way (smaller, then "…"), never the clock, the pieces or
   the board. On phones the rank shows as its medal only.
 - Checked with a 16-letter name, the widest rank and clock and all 15 pieces taken, at all 8 sizes, light and dark. Black pieces get a light edge in the dark theme.
 - Counted from the game's own moves (en passant too; a promoted piece counts as what it was when taken). Never from the material difference.
 - One shared component and one pure function with unit tests: every other mode will use them.
 
-## Part 3: pictures first, no code: every other mode
-Boss battle, a raid, 50 v 50, Squads' three boards, the tower, two boards, the Hidden Boss's phases, a watched game: where the captured pieces go on phone and computer without anything moving or
-shrinking. Say what "captured" means where a boss's power removes or adds pieces (a capture is a move that takes a piece; what a power removes isn't). Real screens, one sheet for phones and one
-for computers, on `stills/captured-pieces`. The director sends them to Eric before anything is built there.
+## Part 3: moved to another helper (`board-edges.md`): the other modes' pictures. Not yours.
 
 ## Part 4: the tutorial line, in the 1 v 1 tutorial, after your first capture: one sentence pointing at them: "The pieces you've taken show up here."
 
