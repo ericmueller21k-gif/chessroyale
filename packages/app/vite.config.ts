@@ -316,6 +316,9 @@ export default defineConfig(async ({ command }) => {
       __APP_VERSION__: JSON.stringify(VERSION),
       __THEMES_HASH__: JSON.stringify(createHash("sha256").update(readFileSync(join(APP, "public/music/themes.json"))).digest("hex").slice(0, 12)),
       __TOWN_PICTURES__: JSON.stringify(baked?.manifestName ?? "order.json"),
+      // (`FIT_ASKED=1`, the e2e's builds and the dev server: a window that isn't a real size is fitted to one only where a test asks
+      // (src/fit/page.ts), as many specs and scripts use other sizes. A deploy's build never has it: there every such window is fitted.)
+      __FIT_ASKED__: JSON.stringify(command === "serve" || process.env.FIT_ASKED === "1"),
       __TOWN_TEST_PLAN__: JSON.stringify(doubled?.manifestName ?? ""),
       __TOWN_PAGES__: JSON.stringify(baked ? Object.fromEntries(TOWNS.map((t) => [t, filesOf(baked.manifest, t).map((i) => baked.manifest.files[i]!.name)])) : {}),
     },

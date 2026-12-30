@@ -1,3 +1,5 @@
+import { pageWindow } from "./fit/page.ts";
+
 /**
  * Fair play's one signal from the device: how many times the page was hidden or lost focus during a move's clock,
  * before the pick (someone switching to a chess engine on the same phone). Weak on its own: the server only weighs it
@@ -10,8 +12,11 @@ export class LookAways {
 
   constructor() {
     if (typeof window === "undefined") return;
-    const leave = () => {
+    const page = pageWindow();
+    const leave = (e: Event) => {
       if (!this.on || this.away) return;
+      // (In a frame, fit/open.ts: focus that went to the page around the game is still here, a press on the blank or the frame's edge.)
+      if (page !== window && e.type === "blur" && page.document.hasFocus()) return;
       this.away = true;
       this.count++;
     };
@@ -19,8 +24,10 @@ export class LookAways {
       if (document.visibilityState === "visible" && document.hasFocus()) this.away = false;
     };
     window.addEventListener("blur", leave);
+    // (And if it left from there, only the page hears it.)
+    if (page !== window) page.addEventListener("blur", leave);
     window.addEventListener("focus", back);
-    document.addEventListener("visibilitychange", () => (document.visibilityState === "hidden" ? leave() : back()));
+    document.addEventListener("visibilitychange", (e) => (document.visibilityState === "hidden" ? leave(e) : back()));
   }
 
   /** A move's clock starts: count from zero. */

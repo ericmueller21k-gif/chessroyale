@@ -221,6 +221,11 @@
     "e2e/long-play-probe.d.ts"
   ],
   "areas": {
+    "fit": {
+      "about": "A computer window that isn't a real size, fitted to one in a frame (Dec 30): only this spec's windows are, in the e2e's build.",
+      "paths": ["packages/app/src/fit/**"],
+      "specs": ["e2e/fit.spec.ts"]
+    },
     "The 1 v 1 tutorial (Dec 23)": {
       "paths": ["packages/app/src/tutorial/duel/**", "e2e/tutorial-walk.ts"],
       "specs": ["e2e/tutorial-duel.spec.ts"]

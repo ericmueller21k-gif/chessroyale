@@ -406,10 +406,10 @@ test("stills", async ({ browser }) => {
       notes.push(`phone ${theme}: ${JSON.stringify(sizes)}`);
       await ctx.close();
     }
-    // Computers: does it all fit? (1440 × 900 the still; 1280 × 800 and 1920 × 1080 measured.)
+    // Computers: does it all fit? (1440 × 900 the still; 1366 × 768 and 1920 × 1080 measured.)
     for (const [w, h] of [
       [1440, 900],
-      [1280, 800],
+      [1366, 768],
       [1920, 1080],
     ] as const) {
       const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: theme });
@@ -453,14 +453,14 @@ test("whole", async ({ browser }) => {
 });
 
 test("options", async ({ browser }) => {
-  // A computer at 1440 × 900 and 1280 × 720, in this project's theme: a still each, whether it fits with no scroll, and where the demo,
+  // A computer at 1440 × 900 and 1366 × 768, in this project's theme: a still each, whether it fits with no scroll, and where the demo,
   // the wordmark, the caption and the promises' rule are (to compare with an earlier version).
   mkdirSync(`${OUT}/stills/options`, { recursive: true });
   const notes: string[] = [];
   for (const d of ["b"])
     for (const [w, h] of [
       [1440, 900],
-      [1280, 720],
+      [1366, 768],
     ] as const) {
       const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: theme() });
       const page = await ctx.newPage();
