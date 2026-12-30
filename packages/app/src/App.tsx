@@ -2111,6 +2111,12 @@ export function App() {
     if (location.pathname !== "/") history.replaceState(null, "", `/${location.search}`);
     p.connect();
   };
+  // (Turned away from a party you were never in (full): the ways to make or join one again, with why, never an empty card to leave. Dec 30.)
+  useLayoutEffect(() => {
+    if (!party?.done || !party.error || party.memberId || party.last) return;
+    setPartyError(party.error);
+    setParty(null);
+  });
   const openParty = () => {
     unlockAudio();
     setPartyOpen(true);
