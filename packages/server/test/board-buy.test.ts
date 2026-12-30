@@ -226,6 +226,18 @@ describe("the board keeper's boards", () => {
       expect(await boards()).toEqual({ w: null, b: null });
     });
 
+    it("another device's pick landing right after this one: it stands, and this one isn't refused", async () => {
+      const { sql, id } = await owner();
+      let other: (() => Promise<unknown>) | null = () => setBoard(sql, id, "b", "xmas-1");
+      const raced = { ...sql, batch: async (s: Parameters<typeof sql.batch>[0]) => {
+        await sql.batch(s);
+        const go = other;
+        other = null;
+        await go?.();
+      } };
+      expect(await setBoard(raced, id, "both", OAK)).toMatchObject({ ok: true, shop: { boards: { w: OAK, b: "xmas-1" } } });
+    });
+
     it("each place takes only what you own, and a refusal changes nothing", async () => {
       const { sql, id, boards } = await owner();
       await setBoard(sql, id, "w", OAK);

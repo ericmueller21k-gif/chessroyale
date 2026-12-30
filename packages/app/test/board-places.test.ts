@@ -73,18 +73,21 @@ describe('"?"', () => {
     }
   }, 30_000);
 
-  it("a game's board is kept on the device: a reload after boards won and the one drawn traded away shows it still; the last few games only, junk left out", async () => {
+  it("a game's board is kept on the device: a reload after boards won shows it still; one you no longer own is let go; the last few games only, junk left out", async () => {
     const few = { w: RANDOM_BOARD, b: RANDOM_BOARD, owned: ["walnut"] };
     let p = await page();
     p.setAccountBoards(few);
-    // (A game that draws Walnut, traded away during it; every other board won.)
-    const game = Array.from({ length: 200 }, (_, i) => `K${i}`).find((g) => randomBoard(g, "w", ["classic", "green", "gold", "walnut"]) === "walnut")!;
+    // (A game that draws Walnut, and another board with every board won.)
+    const game = Array.from({ length: 200 }, (_, i) => `K${i}`).find((g) => randomBoard(g, "w", ["classic", "green", "gold", "walnut"]) === "walnut" && randomBoard(g, "w", ["classic", "green", "gold", ...BOARD_SKINS.map((b) => b.id)]) !== "walnut")!;
     expect(p.boardColorsShown("w", game)).toBe("walnut");
     p = await page();
     expect(p.boardColorsShown("w", game)).toBe("walnut");
-    p.setAccountBoards({ ...few, owned: BOARD_SKINS.map((b) => b.id).filter((id) => id !== "walnut") });
+    p.setAccountBoards({ ...few, owned: BOARD_SKINS.map((b) => b.id) });
     expect(p.boardColorsShown("w", game)).toBe("walnut");
+    p.setAccountBoards({ ...few, owned: ["slate"] });
+    expect(p.boardColorsShown("w", game)).not.toBe("walnut");
     // (Twelve later games, and it's let go: never a list that grows.)
+    p.setAccountBoards(few);
     for (let i = 0; i < 12; i++) p.boardColorsShown("w", `LATER${i}`);
     expect((JSON.parse(stored.get("brc.boardsDrawn")!) as [string, string][]).map(([k]) => k)).toEqual(Array.from({ length: 12 }, (_, i) => `LATER${i}|w`));
     p = await page();

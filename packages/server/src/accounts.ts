@@ -2349,7 +2349,9 @@ export async function setBoard(sql: Sql, userId: string, place: unknown, itemId:
   );
   const shop = await shopState(sql, userId, admin);
   const is = (side: BoardSide) => place === (side === "w" ? "b" : "w") || shop.boards![side] === value;
-  return is("w") && is("b") ? { ok: true, shop } : { ok: false, message: shopItem(value ?? "") ? SERVER_LINES.getFirst : SERVER_LINES.notInShop };
+  // (Another device's pick right after this one: it stands, and this one wasn't refused while the board is still yours.)
+  const done = (is("w") && is("b")) || !!(await sql.first(`SELECT 1 AS yours WHERE ${yours.sql}`, ...yours.params));
+  return done ? { ok: true, shop } : { ok: false, message: shopItem(value ?? "") ? SERVER_LINES.getFirst : SERVER_LINES.notInShop };
 }
 
 /** The board off both places (an app from before Dec 30): back to the free colors your device picked. You keep the board. */

@@ -1039,15 +1039,20 @@ export const accountBoards = (): AccountBoards => {
 /** The account's boards on every board, as it loads and changes (main.tsx). Not while it's unknown: what this device last knew stays (prefs.ts). */
 export function followBoards(): void {
   if (state.profile) setAccountBoards(accountBoards());
-  else if (!accountUnknown() && !state.failed) setAccountBoards(null);
+  else if (!accountUnknown() && !state.failed) {
+    // (Random picked while the account loaded, and there is none: this device's pick.)
+    if (boardWanted && !boardWanted.by) setBoardColors(RANDOM_BOARD, BOARD_SIDES.filter((s) => boardWanted!.picks[s] === RANDOM_BOARD));
+    boardWanted = null;
+    setAccountBoards(null);
+  }
 }
 /**
  * A board picked for `sides`, wherever it's picked (the locker, the board keeper): it shows at once, and is saved on your account. `colors`:
- * its colors' id; `item`: as putOnBoard's. A free board (or "?") is this device's pick as well, which is all a page with no account has. One
- * that isn't saved throws, and the account's boards show again.
+ * its colors' id; `item`: as putOnBoard's. A free board is this device's pick, saved on it; "?" is only where there's no account, as an
+ * account's holds it (else another device couldn't turn it off here). One that isn't saved throws, and the account's boards show again.
  */
 export function pickBoard(colors: string, item: string | null, sides: readonly BoardSide[] = BOARD_SIDES): Promise<void> {
-  if (item === null || item === RANDOM_BOARD) setBoardColors(parseBoardColors(colors), sides);
+  if (item === null || (item === RANDOM_BOARD && !state.profile && !accountUnknown())) setBoardColors(parseBoardColors(colors), sides);
   showAccountBoard(item === null ? null : colors, sides);
   return putOnBoard(item, sides).catch((e: unknown) => {
     followBoards();

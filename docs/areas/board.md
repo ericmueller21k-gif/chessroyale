@@ -85,7 +85,7 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
   (`board/played.ts`: the screen says its game's id and your side, `PlayedIn`; the board's own `data-board-colors` carries it): 1 v 1 and its end page yours;
   50 v 50, two boards, boss battles, raids and the tower your team's, their votes, reveals, end pages and replays too; Squads your color on each board, White's on one you watch; auto chess yours;
   Classic, where you rotate, the side at the bottom. No color of yours, White's: puzzles, watching, the live windows, the Colosseum, tutorials, history, previews. Random is one of yours by the game's id
-  (core `randomBoard`), kept on the device for the last few games (`brc.boardsDrawn`), so a reload draws the same even if you won or traded a board meanwhile.
+  (core `randomBoard`), kept on the device for the last few games (`brc.boardsDrawn`), so a reload draws the same even if you won a board meanwhile; one you trade away is drawn anew.
   And the Boards tab's previews (`.bcol-opt`, each carrying its own `data-board-colors`) are drawn from the
   same variables. Not covered: `TinyBoard`'s pixel boards (Classic's boards strip, Squads' thumbnails), which have
   always been their own muted blue-gray. **A new thing drawn over the squares is checked on all three** (in light and dark

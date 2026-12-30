@@ -138,18 +138,23 @@ let accountBoards: AccountBoards = ((): AccountBoards => {
 })();
 /** Whether the account has answered (or there's none): until then "?" is drawn from what this device last knew, and not held to it. */
 let boardsKnown = false;
+/** What this device has kept (a pick shows before it's kept: showAccountBoard). */
+let boardsKept = JSON.stringify(accountBoards);
 export function setAccountBoards(boards: AccountBoards | null) {
   const next = boards ?? NO_BOARDS;
   boardsKnown = true;
   const text = JSON.stringify(next);
+  if (text !== boardsKept) {
+    boardsKept = text;
+    try {
+      if (boards) localStorage.setItem(ACCOUNT_BOARDS_KEY, text);
+      else localStorage.removeItem(ACCOUNT_BOARDS_KEY);
+    } catch {
+      // Not important: the next page shows the device's pick until the account answers.
+    }
+  }
   if (text === JSON.stringify(accountBoards)) return;
   accountBoards = next;
-  try {
-    if (boards) localStorage.setItem(ACCOUNT_BOARDS_KEY, text);
-    else localStorage.removeItem(ACCOUNT_BOARDS_KEY);
-  } catch {
-    // Not important: the next page shows the device's pick until the account answers.
-  }
   applyBoardColors();
   listeners.forEach((l) => l());
 }
@@ -166,8 +171,8 @@ export const boardPick = (side: BoardSide): string => accountBoards[side] ?? boa
 /** Where there's no game (a puzzle, a preview, a board watched with no id): "?" is one board for this visit. */
 const VISIT = Math.random().toString(36).slice(2);
 /**
- * The boards "?" has drawn, by game and color, the last few games' kept on this device: a game keeps its board to its end, whatever you win
- * or trade away meanwhile and however often the page loads again.
+ * The boards "?" has drawn, by game and color, the last few games' kept on this device: a game keeps its board while you own it, whatever you
+ * win or trade away meanwhile and however often the page loads again.
  */
 const DRAWN_KEY = "brc.boardsDrawn";
 const DRAWN_KEPT = 12;
@@ -187,7 +192,7 @@ export function boardColorsShown(side: BoardSide = "w", game: string = VISIT): s
   const key = `${game}|${side}`;
   const owned = [...BOARD_COLORS, ...accountBoards.owned];
   const had = drawn.get(key);
-  if (had && (game !== VISIT || owned.includes(had))) return had;
+  if (had && owned.includes(had)) return had;
   const board = randomBoard(game, side, owned);
   if (!boardsKnown) return board;
   drawn.set(key, board);
