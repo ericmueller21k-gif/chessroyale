@@ -92,7 +92,7 @@ import { breadcrumbs, noteWhere } from "./problems.ts";
 import { useWakeLock } from "./wake-lock.ts";
 import { debugSwitch, queuePool, spareSwitch, testParams, testSwitchesAllowed, unlimitedSwitch } from "./test-switches.ts";
 import type { FightAsk, FightResult } from "./dungeon-tokens/DungeonTokens.tsx";
-import { keepHiddenFight, keptHiddenFight } from "./town/hidden-fight.ts";
+import { forgetHiddenFight, keptHiddenFight } from "./town/hidden-fight.ts";
 import { keepFightResult, keepMazeMatch, keptFightResult, keptMazeMatch, type KeptMazeMatch } from "./dungeon-tokens/kept-result.ts";
 import { SANTA_ASK_KEEP_MS, SANTA_PRIZE_LINES, SANTA_REFUSED_LINES, askSantaMatch, santaJustUnlocked, santaPrizeLine, santaPrizeNow, type SantaFought } from "./dungeon/holiday/santa-match-net.ts";
 import { SNOWMAN_REFUSED_LINES, askSnowmanMatch, breakWallNow, championSeen, presentLine, questAfterWin, snowClockAsked, snowmanQuestNow, wallCan, wallSay, wonLine, type SnowmanQuest } from "./dungeon/holiday/snowman-net.ts";
@@ -485,6 +485,9 @@ const duelRejoin = location.pathname === "/" && !awayLobby && !savedDuelQueue() 
 /** Opened from scratch at home (not a link) with a seat in a match (or anywhere, stepped out of its lobby): check it's still on, and go back in. */
 const rejoinCode = (() => {
   if (linkCode || duelRejoin) return null;
+  // (Loaded again during his room's summoning, before the fight's lobby gave you your seat: into the fight, from any page.)
+  const fight = keptHiddenFight();
+  if (fight && !hasSeat(fight.lobby)) return fight.lobby;
   const away = awayLobby?.kind === "crowd" ? awayLobby.code : null;
   if (location.pathname !== "/" && !away) return null;
   const code = away ?? currentMatch();
@@ -1056,7 +1059,10 @@ export function App() {
       const away = awayLobby?.kind === "crowd" && awayLobby.code === rejoinCode && s?.open && s.phase === "waiting" ? awayLobby.since : undefined;
       if (away === undefined) saveAwayLobby(null);
       if (s?.open && s.phase !== "over") joinLobby(rejoinCode, { resume: s.phase === "playing", away });
-      else if (s) setCurrentMatch(null);
+      else if (s) {
+        setCurrentMatch(null);
+        forgetHiddenFight(rejoinCode);
+      }
       setRejoining(false);
     });
   }, []);
@@ -1539,7 +1545,6 @@ export function App() {
     setHomeIntent(null);
     setRaidOpen(false);
     history.replaceState(null, "", `/${location.search}`);
-    keepHiddenFight({ lobby, pass, seat });
     joinLobby(lobby, { room: { pass, seat } });
   };
   /**
@@ -2859,7 +2864,6 @@ export function App() {
     else match?.dispose();
     // Done with a match that's over: this device forgets its seat (its old link then says it has ended).
     if (match instanceof NetMatch && match.phase.kind === "results") forgetSeat(match.code);
-    if (match?.hiddenRoom) keepHiddenFight(null);
     setMatch(null);
     // A Battle Tower floor: back into the town's tower (the floor room, or the lobby after a free leave), its result sent there.
     const play = match instanceof NetMatch ? null : (match?.tower ?? null);
