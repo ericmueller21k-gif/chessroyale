@@ -817,7 +817,7 @@ test("the end page names a round number reached, on one line of the same height,
     return { text: await words.innerText(), h: (await line.boundingBox())!.height, past: await words.evaluate((e) => Math.max(0, e.scrollWidth - e.clientWidth - 1)) };
   };
   const plain = await at("scoresheet-end");
-  expect(await at("scoresheet-end-round")).toEqual({ text: "Knights taken with a knight: you reached 1,000!", h: plain.h, past: 0 });
+  expect(await at("scoresheet-end-round")).toEqual({ text: "Knights taken with a knight: you reached 1,000!›", h: plain.h, past: 0 });
 });
 
 test("a profile (Dec 30): a worn item with etchings has the Inventory's mark, and a tap shows that item's etchings; the others are as before", async ({ page }) => {

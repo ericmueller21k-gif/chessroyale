@@ -138,8 +138,8 @@ function Line({ moved }: { moved: readonly SheetMoved[] | null }) {
   const line = useRef<HTMLButtonElement>(null);
   const best = moved && bestCount(moved.flatMap(({ on, plus }) => on.flatMap((e) => (plus[e.id] ? [{ e, plus: plus[e.id]! }] : []))));
   const words = best ? bestWords(best) : "";
-  // (One line always: a long one gets smaller words, in the same box.)
-  useFitLines(line, words, 10);
+  // (One line always, as wide as the quest box in every language: a long one gets smaller words.)
+  useFitLines(line, words, 11);
   if (!moved || !best) return null;
   return (
     <>
@@ -147,8 +147,8 @@ function Line({ moved }: { moved: readonly SheetMoved[] | null }) {
         <span class="ss-end-words" data-fit>
           {words}
           {!best.round && <i class="ss-plus">+{num(best.plus)}</i>}
+          <span class="ss-end-go" aria-hidden="true">›</span>
         </span>
-        <span aria-hidden="true">›</span>
       </button>
       {/* (On the body: the quest box is a layer of its own, and the page's board and gear drew over a window inside it. Dec 24.) */}
       {open && createPortal(<ScoresheetsPopup moved={moved} onClose={() => setOpen(false)} />, document.body)}
