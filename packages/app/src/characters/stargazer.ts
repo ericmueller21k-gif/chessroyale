@@ -60,13 +60,10 @@ export const STARGAZER_PALETTE = {
   F: "#ffeeb0",
   s: "#ffd25c",
   W: "#3a2f52", // scuffs on her coat
-  u: "#4f5298", // the suit under her armor, light to dark
-  U: "#393c7a",
-  v: "#262955",
 } as const;
 
 /** Her own secondary colors, the moon to the night: a white coat with a sky-blue lining, its trim steel blue. */
-export const STARGAZER_BLACK = { a: "#ffffff", b: "#e9edf8", c: "#bcc4de", d: "#8088ae", y: "#cfe4ff", Y: "#6f9fe8", g: "#3f66b8", G: "#27407e", n: "#8fd0f5", N: "#5799d0", M: "#2f5f97", l: "#47548f", L: "#343f73", j: "#232b54", u: "#5a6596", U: "#434c7c", v: "#2f3660" } as const;
+export const STARGAZER_BLACK = { a: "#ffffff", b: "#e9edf8", c: "#bcc4de", d: "#8088ae", y: "#cfe4ff", Y: "#6f9fe8", g: "#3f66b8", G: "#27407e", n: "#8fd0f5", N: "#5799d0", M: "#2f5f97", l: "#47548f", L: "#343f73", j: "#232b54" } as const;
 
 /** What the planet shows: calm, thinking, Play move, a strike, a cheer, losing, the Last Stand's shell. */
 type Mood = "calm" | "think" | "move" | "strike" | "cheer" | "out" | "shell";
@@ -126,7 +123,6 @@ const HAIR = [
   ".....hhhhhhhHHHHHHii...",
   "....hhhhhhhHHHHHHHHii..",
   "...hhHhhhhHHHHHHiHHHii.",
-  "..hhHhhhhhHHHHHiHHHHHi.",
   "..hhHhhhhHHHHHiiHHHHHii",
   ".hhHhhhhHHHHHiittHHiHii",
   ".hhHhhhHHHHiittttttiHiI",
@@ -144,7 +140,7 @@ const HAIR = [
   "hHi......tttTSS.....iI.",
   "..........TSS..........",
 ] as const;
-/** Her fringe, over her eyes: a few strands across the top and outer corner of the one on our left, a short one by the other. From the head's row 7. */
+/** Her fringe, over her eyes: a few strands across the top and outer corner of the one on our left, a short one by the other. From the head's row 6. */
 const FRINGE = [
   ".hhHhhhhHHHHHii..HHiHii",
   ".hhHhhhhHHHii.....HiHiI",
@@ -172,24 +168,14 @@ const MOUTHS: Record<Mouth, readonly string[]> = {
   flat: ["......", ".mmmm."],
   grit: ["..mm..", ".m..m."],
 };
-/** The columns of the drawing left out, so her head is narrower: a strand of each side's hair, and at 4 a column of each eye. */
-const CUTS: Record<number, readonly number[]> = { 0: [], 2: [2, 20], 4: [2, 8, 15, 20] };
 const HEAD_MID = 12;
 const paintHead = (eyes: Eyes, mouth: Mouth): Part => {
   const cv = HAIR.map((r) => [...r]);
-  stamp(cv, 5, 9, EYES[eyes]);
-  stamp(cv, 5, 15, [eyes === "hurt" ? "" : "BB..........BB"]);
-  stamp(cv, 9, 17, MOUTHS[mouth]);
-  stamp(cv, 0, 7, FRINGE);
-  const out = cv.map((r) => r.filter((_, x) => !CUTS[outfit.slim]!.includes(x)));
-  // (Four wide, her eyes keep a square light and one curved lash when they're shut.)
-  if (outfit.slim === 4)
-    for (const x0 of [5, 11]) {
-      const eye = (y: number, row: string) => [...row].forEach((k, i) => /[PEx]/.test(out[y]![x0 + i]!) && (out[y]![x0 + i] = k));
-      if (eyes === "open") [["PEEP"], ["PEEP"], ["PPPE"]].forEach(([row], j) => eye(10 + j, j ? row! : "PPPP"));
-      if (eyes === "shut") eye(15, "tttt");
-    }
-  return { grid: toGrid(out) };
+  stamp(cv, 5, 8, EYES[eyes]);
+  stamp(cv, 5, 14, [eyes === "hurt" ? "" : "BB..........BB"]);
+  stamp(cv, 9, 16, MOUTHS[mouth]);
+  stamp(cv, 0, 6, FRINGE);
+  return { grid: toGrid(cv) };
 };
 /** The star in her hair. */
 const pin: Part = { grid: ["...y...", "..yyY..", "yyyyYYg", ".yyYYg.", ".yYYgg.", ".Yg.gg."] };
@@ -250,8 +236,6 @@ const backHair = ([bx, by]: Blow): Lock[] => [
   { pts: [[6, 0], [24, 14], [5 + bx * 0.5, 26 - by * 0.5], [20 + bx * 0.8, 44 - by]], r: 6, ramp: "HiiI", seed: 1 },
   { pts: [[7, 0], [22, 8], [12 + bx * 0.6, 22 - by * 0.5], [26 + bx * 0.8, 32 - by * 1.1]], r: 5.4, ramp: "hHHiI", seed: 0 },
 ];
-/** Locks moved in toward her head's middle, `by` pixels a side. */
-const tucked = (locks: readonly Lock[], by: number): Lock[] => locks.map((l) => ({ ...l, pts: l.pts.map(([x, y]): Pt => [x - Math.sign(l.pts[0][0]) * by, y]) as unknown as Lock["pts"] }));
 /** The two locks that frame her face, over her shoulders. */
 const frontLocks = ([bx, by]: Blow): Lock[] => [
   { pts: [[-8, 5], [-12, 12], [-6 + bx * 0.2, 17 - by * 0.15], [-10 + bx * 0.35, 25 - by * 0.3]], r: 2.5, ramp: "hhHi", seed: 1 },
@@ -380,249 +364,6 @@ const palm: Part = { grid: [".t.t.", ".tttT", "ttttT", ".tTT.", "..TS."] };
 const toe: Part = { grid: [".abbc.", "abbbcd", "YYYYgg"] };
 const boot: Part = { grid: ["yYg", "abc", "abc", "abc", "abc", ".bd", ".d."] };
 
-// ---- Her armor.
-
-/** Cloth hanging from her waist or a shoulder: panels, each by its top edge, its bottom edge and its ramp, its hem in gold. */
-interface Panel {
-  /** Its top's left and right, its hem's left and right (from her middle), its top and length. */
-  top: readonly [number, number];
-  hem: readonly [number, number];
-  y0: number;
-  len: number;
-  ramp: string;
-  /** The hem's slope: how much longer its outer side is. */
-  slant: number;
-  stars?: boolean;
-}
-interface Outfit {
-  id: string;
-  torso: readonly string[];
-  pads: readonly [readonly string[] | null, readonly string[] | null];
-  padAt: readonly [Pt, Pt];
-  sleeve: string;
-  /** How far up her forearm (0 to 1) the gauntlet starts, and its ramp. */
-  cuff: number;
-  gauntlet: string;
-  thigh: string;
-  boot: string;
-  /** Where the boot starts, down her leg from hip (0) to ankle (1). */
-  bootAt: number;
-  knee?: readonly string[];
-  /** Where her legs start under her shoulders, and how far each foot is from her middle. */
-  hipAt?: number;
-  stance?: number;
-  tails?: readonly Panel[];
-  cape?: readonly Panel[];
-  flaps?: readonly Panel[];
-}
-export const outfit = { on: 1, slim: 4 };
-const KNIGHT: Outfit = {
-  id: "knight",
-  torso: [
-    ".....yyyYYYg.....",
-    "...aabbyYYbbcc...",
-    "..aaabbbbbbbccd..",
-    "..aabbbbYbbbbcd..",
-    "..aabbbYYgbbccd..",
-    "..aabYYYYYggccd..",
-    "..aabbYYYggbccd..",
-    "...abbYYgggbcd...",
-    "...cabYbbbgbcd...",
-    "....cabbbbccd....",
-    ".....yyYYYYg.....",
-    ".....abbbccd.....",
-    "....ddccccddd....",
-    "...yyyyYYYYYgg...",
-    "...aabbcyccccd...",
-    "..aaabbUyUbcccd..",
-    "..aabbUUUUvbccd..",
-    "..yYYgUUUvvyYYg..",
-  ],
-  pads: [
-    ["...yyyy..", ".yyaabbY.", "yaaabbbbY", "yaabbbbcg", "yYYYYYYg.", ".aabbbc..", ".YYYYg..."],
-    ["..yyYY...", ".YbbbccY.", "ybbbbcccg", "Ybbbccccg", ".gYYYYYgg", "..bbcccd.", "...YYggg."],
-  ],
-  padAt: [[-12, 1], [4, 1]],
-  sleeve: "uUUv",
-  cuff: 0.1,
-  gauntlet: "abbcd",
-  thigh: "uUUv",
-  boot: "aabbcd",
-  bootAt: 0.42,
-  knee: ["..y..", ".yYY.", "yyYYg", ".YYg.", "..g.."],
-  cape: [
-    { top: [2, 6], hem: [6, 20], y0: 16, len: 19, ramp: "nnNNM", slant: 4 },
-  ],
-};
-const COMET: Outfit = {
-  id: "comet",
-  torso: [
-    ".....yyyYYYg.....",
-    "...aabbbbbbcc...",
-    "..aabbbYYbbbbcd..",
-    "..aabbYYbbbbbcd..",
-    "...abbYYbbYbcd...",
-    "...abbYYYYgbcd...",
-    "....abbYggbcd....",
-    "....cabbbbccd....",
-    ".....yyYYYgg.....",
-    "......bbccd......",
-    ".....bbbccdd.....",
-    "....yyyYYYYgg....",
-    "....bbyYYgccd....",
-    "...bbbbyYcccdd...",
-    "...bbbbcccccdd...",
-    "...bbbc...cddd...",
-  ],
-  hipAt: 12,
-  stance: 3.5,
-  pads: [
-    ["...yyyyY..", ".yyaaabbY.", "yaaabbbbbg", "yaabbbYYYg", "yabbYYg...", "yYYYg.....", ".Yg......."],
-    ["..yyYYY...", ".ynnnNNNg.", "ynnnNNNNMg", "ynnNNNNNMg", ".ynNNNNMMg", "..yYNNNMMg", "....YYNMg.", "......gg.."],
-  ],
-  padAt: [[-13, 1], [4, 1]],
-  sleeve: "bbcd",
-  cuff: 0.35,
-  gauntlet: "yYgG",
-  thigh: "bbcd",
-  boot: "lLLj",
-  bootAt: 0.48,
-  knee: ["..y..", ".yYg.", "....."],
-  cape: [{ top: [8, 10], hem: [7, 22], y0: 5, len: 29, ramp: "nnNNM", slant: 4, stars: true }],
-};
-const MOON: Outfit = {
-  id: "moon",
-  torso: [
-    ".....yyyYYYg.....",
-    "...yllllLLLLjg...",
-    "..ylllllLLLLLjg..",
-    "..yllllgYLLLLjg..",
-    "..ylllgYLLLLLjg..",
-    "..ylllgYLLyLLjg..",
-    "..yLllgYYYgLjjg..",
-    "...yLllgggLLjg...",
-    "...cyLLLLLLjgd...",
-    "....yyLLLLjgg....",
-    ".....yYYYYgg.....",
-    ".....abbbccd.....",
-    "....yyyYYYYgg....",
-    "...aabbyYgbccd...",
-    "..aaabbUyUbbccd..",
-    "..aabbUUUUvbccd..",
-    "..aabbUUUvvbccd..",
-  ],
-  pads: [
-    ["..yyyy...", ".yllLLYY.", "yllLLLLjg", "yyyYYYYg.", ".aabbc..."],
-    ["..yyYY...", ".YLLLjjY.", "yLLLLjjjg", ".YYYYYggg", "..bbccd.."],
-  ],
-  padAt: [[-12, 1], [4, 1]],
-  sleeve: "abbcd",
-  cuff: 0.25,
-  gauntlet: "lLLj",
-  thigh: "uUUv",
-  boot: "llLLj",
-  bootAt: 0.45,
-  knee: [".yY.", "yYYg", ".Yg."],
-  flaps: [
-    { top: [-6, -2], hem: [-13, -6], y0: 5, len: 17, ramp: "abbc", slant: 4 },
-    { top: [2, 6], hem: [6, 13], y0: 5, len: 17, ramp: "bccd", slant: 4 },
-  ],
-  tails: [
-    { top: [-5, 0], hem: [-10, -1], y0: 4, len: 19, ramp: "nNNM", slant: 0 },
-    { top: [0, 5], hem: [1, 10], y0: 4, len: 19, ramp: "NNMM", slant: 0 },
-  ],
-};
-const OUTFITS: readonly Outfit[] = [KNIGHT, COMET, MOON];
-
-/** Her breastplate to her hips, her shoulders `lean` pixels to a side of her hips. */
-function paintTorso(O: Outfit, lean: number): Part {
-  const cv = canvas(17 + 8, O.torso.length);
-  O.torso.forEach((row, y) => {
-    const off = 4 + round(lean * Math.max(0, 1 - y / 12));
-    [...row].forEach((k, x) => k !== "." && cv[y]![x + off] !== undefined && (cv[y]![x + off] = k));
-  });
-  return { grid: toGrid(cv) };
-}
-/** Panels of cloth, `blow` sweeping their hems. In the box of `paintLocks`, their zero its (BOX.x, 4). */
-function paintCoat(panels: readonly Panel[], [bx, by]: Blow, phase: number): Part {
-  const cv = canvas(BOX.w, 60);
-  for (const p of panels) {
-    const out = p.hem[0] + p.hem[1] < 0 ? -1 : 1;
-    for (let y = 0; y < p.len + p.slant; y++) {
-      const v = y / p.len;
-      const e = v ** 1.25;
-      const [l, r] = [0, 1].map((i) => p.top[i]! + (p.hem[i]! - p.top[i]!) * e + bx * 0.5 * v * v + Math.sin((phase / 8) * 2 * Math.PI - v * 4) * 0.8 * v) as [number, number];
-      for (let x = Math.ceil(l); x <= Math.floor(r); x++) {
-        const u = (x - l) / Math.max(1, r - l);
-        const end = p.len + p.slant * (out > 0 ? u : 1 - u) - 1;
-        if (y > end) continue;
-        const fold = Math.sin(u * 9 + v * 1.5) * 0.16;
-        let k = lit(p.ramp, 0.75 - 0.5 * u + fold);
-        if (p.stars && hash(x + 40, y) > 0.955 && v > 0.15) k = "y";
-        const rim = out > 0 ? r - x < 1 : x - l < 1;
-        if (y > end - 1.6 || rim) k = u < 0.4 ? "y" : u < 0.75 ? "Y" : "g";
-        const Y = round(p.y0 + y - by * 0.25 * v * v);
-        if (cv[Y]?.[BOX.x + x] !== undefined) cv[Y]![BOX.x + x] = k;
-      }
-    }
-  }
-  return { grid: toGrid(cv) };
-}
-/** Her leg's width a row, from hip to ankle: thigh, knee, calf, ankle. */
-const LEG = [6, 6, 6, 5, 5, 5, 5, 4, 4, 4, 5, 5, 5, 4, 4, 3, 3, 3, 3] as const;
-/** A leg, painted a row at a time, with a tall boot and its foot. */
-function paintLeg(hip: Pt, knee: Pt, foot: Pt, side: -1 | 1, O: Outfit): { part: Part; x: number; y: number } {
-  const [x0, y0] = [Math.floor(Math.min(hip[0], knee[0], foot[0])) - 7, Math.floor(hip[1])];
-  const cv = canvas(Math.ceil(Math.max(hip[0], knee[0], foot[0])) + 8 - x0, 60 - y0);
-  const long = 57 - y0;
-  const boot = round(O.bootAt * long);
-  for (let j = 0; j < long; j++) {
-    const y = y0 + j;
-    const up = y < knee[1];
-    const cx = up ? hip[0] + ((knee[0] - hip[0]) * (y - y0)) / (knee[1] - y0) : knee[0] + ((foot[0] - knee[0]) * (y - knee[1])) / (foot[1] - knee[1]);
-    const w = LEG[Math.min(LEG.length - 1, Math.floor((j / long) * LEG.length))]!;
-    const l = round(cx - w / 2) - x0;
-    for (let i = 0; i < w; i++) {
-      const u = w > 1 ? (i / (w - 1)) * 2 - 1 : 0;
-      cv[j]![l + i] = j === boot ? (u < -0.3 ? "y" : u < 0.6 ? "Y" : "g") : lit(j > boot ? O.boot : O.thigh, 0.72 - 0.42 * u - (j < boot ? 0.15 * (j / boot) : 0));
-    }
-  }
-  const pale = O.boot[0] === "l";
-  const [A, B, C] = pale ? ["l", "L", "j"] : ["a", "b", "c"];
-  const l = round(foot[0] - 1.5) - x0;
-  stamp(cv, side < 0 ? l - 2 : l, 57 - y0, side < 0 ? [`.${A}${B}${B}${C}`, `${A}${A}${B}${B}${C}`, "yYYYg"] : [`${A}${B}${B}${C}.`, `${A}${A}${B}${B}${C}`, "yYYYg"]);
-  if (O.knee) stamp(cv, round(knee[0] - O.knee[0]!.length / 2) - x0, round(knee[1]) - y0 - 2, O.knee);
-  return { part: { grid: toGrid(cv) }, x: x0, y: y0 };
-}
-/** An arm: a fitted sleeve and a gauntlet, its cuff flared and edged. */
-function paintSleeve(s: Pt, e: Pt, h: Pt, O: Outfit): { part: Part; x: number; y: number } {
-  const x0 = Math.floor(Math.min(s[0], e[0], h[0]) - 6);
-  const y0 = Math.floor(Math.min(s[1], e[1], h[1]) - 6);
-  const cv = canvas(Math.ceil(Math.max(s[0], e[0], h[0]) + 6) - x0 + 1, Math.ceil(Math.max(s[1], e[1], h[1]) + 6) - y0 + 1);
-  const bone = (a: Pt, b: Pt, r0: number, r1: number, fore: boolean) => {
-    const [bx, by] = [b[0] - a[0], b[1] - a[1]];
-    const l2 = bx * bx + by * by || 1;
-    for (let y = 0; y < cv.length; y++)
-      for (let x = 0; x < cv[0]!.length; x++) {
-        const [px, py] = [x0 + x - a[0], y0 + y - a[1]];
-        const along = (px * bx + py * by) / l2;
-        const t = Math.max(0, Math.min(1, along));
-        const metal = fore && along >= O.cuff;
-        const rim = metal && (along - O.cuff) * Math.sqrt(l2) < 1.2;
-        const r = r0 + (r1 - r0) * t + (metal ? 0.75 * (1 - (t - O.cuff)) : 0);
-        const [dx, dy] = [px - t * bx, py - t * by];
-        if (Math.hypot(dx, dy) > r) continue;
-        const light = 0.66 - (0.36 * dx) / r - (0.3 * dy) / r;
-        cv[y]![x] = rim ? (light > 0.5 ? "y" : "Y") : lit(metal ? O.gauntlet : O.sleeve, light);
-      }
-  };
-  bone(s, e, 2.4, 1.9, false);
-  bone(e, h, 1.9, 1.5, true);
-  return { part: { grid: toGrid(cv) }, x: x0, y: y0 };
-}
-/** Her hand on her hip. */
-const hipHand: Part = { grid: [".ttT.", "tttTS", ".TTS."] };
-
 // ---- Her staff and its planet.
 
 /** From her right hand to the staff's end, and from there to the planet's middle. */
@@ -727,8 +468,6 @@ interface Pose {
   flare?: number;
   worn?: number;
   hit?: boolean;
-  /** Her left hand on her hip. */
-  hip?: boolean;
 }
 
 /** Her middle; her feet's too. */
@@ -758,10 +497,8 @@ function figure(p: Pose): Layer[] {
   const blow = p.blow ?? [0, 0];
   const headAt: Pt = [MID + sx + nx, y + ny + 10];
   const floor = Math.min(60, 58 - headAt[1]);
-  const O = OUTFITS[outfit.on]!;
-  const cut = outfit.slim / 2;
   const arm = (name: string, root: Pt, [e, h]: Limb): Layer => {
-    const m = part(`${O.id}:${name}:${keyOf(root, e, h)}`, () => paintSleeve(root, e, h, O));
+    const m = part(`${name}:${!!grip}:${keyOf(root, e, h)}`, () => paintArm(root, e, h, name === "armL" && !!grip));
     return at(m.part, m.x + sx, m.y + y);
   };
   const grip = p.gripL === undefined ? undefined : onStaff(p, -p.gripL);
@@ -774,39 +511,24 @@ function figure(p: Pose): Layer[] {
   const [hx, hy] = moved(p, p.armR[1]);
   const [plx, ply] = planetOf(p);
   const [f0, f1] = p.feet ?? [0, 0];
-  const [sway] = [p.sway ?? 0];
-  const legs = ([[-1, f0], [1, f1]] as const).map(([side, f]) => {
-    const hip: Pt = [MID + side * 2.9 + x, TOP + (O.hipAt ?? 14) + y];
-    const foot: Pt = [MID + side * (O.stance ?? 4.6) + x + f, 57];
-    const bend = Math.max(0, 57 - hip[1] - 32 + (O.hipAt ?? 14)) + Math.max(0, y) * 0.5;
-    const knee: Pt = [(hip[0] + foot[0]) / 2 + side * (0.3 + bend * 0.5), (hip[1] + foot[1]) / 2 - 0.5];
-    const m = part(`${O.id}:leg:${side}:${keyOf(hip, knee, foot)}`, () => paintLeg(hip, knee, foot, side, O));
-    return at(m.part, m.x, m.y);
-  });
-  const [plate, plateAt] = [plain(`${O.id}:torso:${lean}`, () => paintTorso(O, lean)), MID - 8 - 4 + x];
-  const pad = (side: 0 | 1): Layer[] => {
-    const g = O.pads[side];
-    if (!g) return [];
-    const [px, py] = O.padAt[side];
-    return [at(plain(`${O.id}:pad:${side}`, () => ({ grid: g })), MID + px + sx, TOP + py + y)];
-  };
+  const rows = p.air ? 34 - p.air : 35 - y;
+  const [sway, flare] = [p.sway ?? 0, p.flare ?? 0];
+  const boots = p.air
+    ? [at(plain("boot", () => boot), MID - 5 + x + f0, TOP + y + rows - 2), at(plain("boot", () => boot), MID + 1 + x + f1, TOP + y + rows - 3)]
+    : [at(plain("toe", () => toe), MID - 8 + x + f0, 57), at(plain("toe", () => toe), MID + 1 + x + f1, 57, { flipX: true })];
   return [
-    ...(O.tails ? [at(plain(`${O.id}:tails:${blow}:${ph}:${sway}`, () => paintCoat(O.tails!, blow, ph)), MID + x - BOX.x, TOP + 11 + y - 4)] : []),
-    at(plain(`hair:${cut}:${blow}:${ph}:${floor}`, () => paintLocks(tucked(backHair(blow), cut), ph, floor)), headAt[0] - BOX.x, headAt[1] - BOX.y),
-    ...(O.cape ? [at(plain(`${O.id}:cape:${blow}:${ph}`, () => paintCoat(O.cape!, blow, ph)), MID + sx - BOX.x, TOP + y - 4)] : []),
-    ...legs,
-    ...(O.flaps ? [at(plain(`${O.id}:flaps:${blow}:${ph}`, () => paintCoat(O.flaps!, blow, ph)), MID + x - BOX.x, TOP + 11 + y - 4)] : []),
-    at(plate, plateAt, TOP + y),
-    ...(O.id === "comet" ? ([[-1, "bbbbc"], [1, "ccddd"]] as const).map(([side, k]) => at(plain(`seam:${side}`, () => ({ grid: [k, k, k], outline: false })), MID + (side < 0 ? -6 : 1) + x, TOP + 14 + y)) : []),
-    at(plain(`locks:${cut}:${blow}:${ph}:${floor}`, () => paintLocks(tucked(frontLocks(blow), cut), ph, floor)), headAt[0] - BOX.x, headAt[1] - BOX.y),
-    at(plain(`head:${cut}:${p.eyes ?? "open"}:${p.mouth ?? "smile"}`, () => paintHead(p.eyes ?? "open", p.mouth ?? "smile")), headAt[0] - HEAD_MID + cut, headAt[1] - 10),
-    at(plain("pin", () => pin), headAt[0] + 5 - cut, headAt[1] - 9),
+    at(plain(`tails:${blow}:${ph}:${rows}`, () => paintTails([blow[0] * 0.8, blow[1] * 0.7], ph, rows - 1)), MID + sx - BOX.x, TOP - 20 + y),
+    at(plain(`hair:${blow}:${ph}:${floor}`, () => paintLocks(backHair(blow), ph, floor)), headAt[0] - BOX.x, headAt[1] - BOX.y),
+    ...boots,
+    at(plain(`gown:${lean}:${sway}:${flare}:${rows}:${ph}`, () => paintGown(lean, sway, flare, rows, ph)), MID - GOWN.mid + x, TOP + y),
+    at(plain("clasp", () => clasp), MID - 2 + x, TOP + 8 + y),
+    at(plain(`locks:${blow}:${ph}:${floor}`, () => paintLocks(frontLocks(blow), ph, floor)), headAt[0] - BOX.x, headAt[1] - BOX.y),
+    at(plain(`head:${p.eyes ?? "open"}:${p.mouth ?? "smile"}`, () => paintHead(p.eyes ?? "open", p.mouth ?? "smile")), headAt[0] - HEAD_MID, headAt[1] - 10),
+    at(plain("pin", () => pin), headAt[0] + 5, headAt[1] - 9),
     arm("armL", SHOULDER_L, [p.armL[0], handL]),
-    ...pad(1),
     arm("armR", SHOULDER_R, p.armR),
-    ...pad(0),
     at(staff.part, hx + staff.x, hy + staff.y),
-    p.gripL === undefined ? at(plain(p.hip ? "hipHand" : "palm", () => (p.hip ? hipHand : palm)), handL[0] + sx - 2, handL[1] + y - (p.hip ? 2 : 3), { flipX: true }) : at(plain("fist", () => fist), handL[0] + sx - 1, handL[1] + y - 1),
+    p.gripL === undefined ? at(plain("palm", () => palm), handL[0] + sx - 2, handL[1] + y - 3, { flipX: true }) : at(plain("fist", () => fist), handL[0] + sx - 1, handL[1] + y - 1),
     at(plain("fist", () => fist), hx - 2, hy - 1),
     ...(rests(p) ? [at(plain(`faint:${ph >> 2}`, () => paintFaint(ph >> 2)), plx - 10, ply - 10)] : shines(p) ? [at(plain(`glow:${ph % 2}`, () => paintGlow(ph % 2)), plx - 20, ply - 20)] : []),
     at(plain(`planet:${ph}`, () => paintPlanet(ph)), plx - 12, ply - 12),
@@ -905,7 +627,7 @@ const inDome = (gone: number, beat: number, p: Pose, extra: readonly Speck[]): D
 // ---- Frames.
 
 /** Standing by: the staff slanting before her in both hands, the planet over her right shoulder. */
-const STAND: Pose = { armR: [[21, 33], [14, 31]], armL: [[46.5, 31.5], [39, 36]], hip: true, staff: -17, down: 26, feet: [0, 3] };
+const STAND: Pose = { armR: [[22, 34], [17, 28]], armL: [[42, 34], [30, 40]], gripL: 15, staff: -28 };
 /** The planet held out beside her head, blazing, and her free hand thrown up. (No higher: over her head, a phone's clock bar hides it.) */
 const HIGH: Pose = { x: -1, armR: [[19, 30], [11, 31]], armL: [[46, 21], [49, 11]], staff: -4, down: 24, mood: "cheer", eyes: "happy", mouth: "grin", blow: [2, 9], flare: 2, sway: 1 };
 /** Wound up: the staff back over her shoulder, all of her behind it. */
@@ -920,7 +642,7 @@ const GUARD: Pose = { y: 3, armR: [[21, 34], [16, 27]], armL: [[38, 36], [19, 34
 const DOWN: Pose = { y: 15, flare: 7, armR: [[21, 34], [18, 31]], armL: [[42, 34], [30, 38]], gripL: 7, staff: -28, down: 10, planetAt: [5, 53], mood: "out", eyes: "shut", mouth: "flat", nod: [-2, 3], blow: [2, 14], worn: 3 };
 
 /** Standing by: she breathes, her hair and coat drift, the planet turns; and once a round she looks up at it, thinking, and it brightens. */
-export function idleFrame(i: number, k: number): Drawn {
+function idleFrame(i: number, k: number): Drawn {
   const base: Pose = { ...STAND, y: i >= 6 && i < 18 ? 1 : 0, phase: i / 3, eyes: i === 3 || i === 20 ? "shut" : "open" };
   if (i < 9 || i > 16) return draw(base);
   const t = (i - 9) * 2 + k; // 0 to 15
