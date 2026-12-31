@@ -1,0 +1,135 @@
+/**
+ * The move-choice read (choice.ts): how likely a person of a rating is to choose each move of a position, how likely an engine's reader is,
+ * and the evidence between the two over many games. Pure; a prototype measured beside the shipped level, not part of the game.
+ *
+ * A person: Maia's chances at the level, reshaped by two numbers that move with the rating: `beta` (how closely they keep to the likely
+ * moves) and `kappa` (how much more a costly move is avoided than Maia says), fitted on clean real players. Everybody also has their own
+ * strength against their rating (`delta`), known only as a spread (`sigma`): the evidence weighs a stronger person against an engine.
+ * An engine's reader: another engine's first choice, or its second or third, by the judge's rank and loss.
+ * The evidence is a Bayes factor: averages over the shares and strengths rather than the best fit, so it doesn't creep up with more games.
+ */
+export interface Choice {
+  /** Losses (points) and Maia's chances of the judge's top moves, best first; then every other move Maia gave, at `restLoss`. */
+  loss: number[];
+  maia: number[];
+  /** The other moves: their Maia chances one by one, and how many more legal ones share what's left. */
+  rest: number[];
+  tail: { n: number; p: number };
+  restLoss: number;
+  /** The move played: its place in `loss`, or null (outside the judge's top moves) with its Maia chance. */
+  played: number | null;
+  playedMaia: number;
+  rating: number;
+}
+
+export interface PersonFit {
+  beta: [number, number];
+  kappa: [number, number];
+  sigma: number;
+}
+const EPS = 0.002;
+const CAP = 30;
+
+/** The chance of each of the judge's top moves for a person of `rating` (their strength included), and of the move played. */
+export function personChance(c: Choice, rating: number, f: PersonFit): { top: number[]; played: number } {
+  const x = (rating - 1800) / 400;
+  const beta = Math.max(0.2, f.beta[0] + f.beta[1] * x);
+  const kappa = f.kappa[0] + f.kappa[1] * x;
+  const w = (q: number, l: number) => Math.pow(q + EPS, beta) * Math.exp((-kappa * Math.min(CAP, l)) / 10);
+  const top = c.loss.map((l, i) => w(c.maia[i]!, l));
+  let z = top.reduce((a, b) => a + b, 0);
+  for (const q of c.rest) z += w(q, c.restLoss);
+  if (c.tail.n > 0) z += c.tail.n * w(c.tail.p / c.tail.n, c.restLoss);
+  return { top: top.map((v) => v / z), played: (c.played === null ? w(c.playedMaia, c.restLoss) : top[c.played]!) / z };
+}
+
+/** An engine reader's choice among the judge's top moves: a weight by the judge's rank and the loss. */
+export interface EngineFit {
+  rank: number[];
+  loss: number;
+  /** The chance of a move outside the judge's top moves. */
+  out: number;
+}
+export function engineChance(c: Choice, f: EngineFit): number {
+  if (c.played === null) return f.out / Math.max(1, c.rest.length + c.tail.n);
+  const w = c.loss.map((l, i) => Math.exp((f.rank[i] ?? -5) - (f.loss * Math.min(CAP, l)) / 10));
+  return ((1 - f.out) * w[c.played]!) / w.reduce((a, b) => a + b, 0);
+}
+
+export interface Model {
+  person: PersonFit;
+  first: EngineFit;
+  other: EngineFit;
+}
+
+/** What the evidence averages over: the engine's share at quiet and critical moments, how much of it is the second or third choice. */
+const QUIET = [0, 0.1, 0.2, 0.35, 0.6, 0.95];
+const CRIT = [0.1, 0.2, 0.35, 0.6, 0.95];
+export const SHARES: { q: number; c: number; o: number }[] = QUIET.flatMap((q) => CRIT.filter((c) => c >= q).flatMap((c) => [0, 0.5, 1].map((o) => ({ q, c, o }))));
+export const DELTAS = [-200, 0, 150, 300, 450, 600];
+
+export const logSum = (xs: ArrayLike<number>): number => {
+  let m = -Infinity;
+  for (let i = 0; i < xs.length; i++) if (xs[i]! > m) m = xs[i]!;
+  if (m === -Infinity) return m;
+  let t = 0;
+  for (let i = 0; i < xs.length; i++) t += Math.exp(xs[i]! - m);
+  return m + Math.log(t);
+};
+
+/** The prior over a person's strength against their rating. */
+export function deltaPrior(sigma: number): number[] {
+  const w = DELTAS.map((d) => Math.exp(-0.5 * (d / sigma) ** 2));
+  const z = w.reduce((a, b) => a + b, 0);
+  return w.map((v) => Math.log(v / z));
+}
+
+/** One game's log-likelihoods: [strength][0: the person alone, 1…: each share]. */
+export function gameLikelihood(cs: readonly Choice[], m: Model): Float64Array {
+  const S = SHARES.length + 1;
+  const out = new Float64Array(DELTAS.length * S);
+  for (const c of cs) {
+    const e1 = engineChance(c, m.first);
+    const e2 = engineChance(c, m.other);
+    // (A critical moment: a person of their rating loses 5 points or more here at least half the time.)
+    const own = personChance(c, c.rating, m.person).top;
+    const crit = own.reduce((t, p, i) => t + (c.loss[i]! <= 5 ? p : 0), 0) <= 0.5;
+    DELTAS.forEach((d, i) => {
+      const h = Math.max(1e-4, personChance(c, c.rating + d, m.person).played);
+      out[i * S]! += Math.log(h);
+      for (let s = 1; s < S; s++) {
+        const sh = SHARES[s - 1]!;
+        const p = crit ? sh.c : sh.q;
+        out[i * S + s]! += Math.log((1 - p) * h + p * ((1 - sh.o) * e1 + sh.o * e2));
+      }
+    });
+  }
+  return out;
+}
+
+/** The evidence of some games together (their likelihoods added): the engine's reader's average over the person's. */
+export function evidenceOf(sum: Float64Array, prior: readonly number[]): number {
+  const S = SHARES.length + 1;
+  const person: number[] = [];
+  const engine: number[] = [];
+  const lp = -Math.log(SHARES.length);
+  prior.forEach((w, i) => {
+    person.push(w + sum[i * S]!);
+    for (let s = 1; s < S; s++) engine.push(w + lp + sum[i * S + s]!);
+  });
+  return logSum(engine) - logSum(person);
+}
+
+/** The runs read after each game: every run of the newest 1 to `max` games, weighed 1 / (k (k + 1)) (a start nobody knows), as one number. */
+export function careerEvidence(games: readonly Float64Array[], prior: readonly number[], max = 30): number[] {
+  return games.map((_, t) => {
+    const sum = new Float64Array(games[0]!.length);
+    const parts: number[] = [];
+    for (let k = 1; k <= Math.min(max, t + 1); k++) {
+      const g = games[t - k + 1]!;
+      for (let i = 0; i < sum.length; i++) sum[i]! += g[i]!;
+      parts.push(evidenceOf(sum, prior) - Math.log(k * (k + 1)));
+    }
+    return logSum(parts);
+  });
+}
