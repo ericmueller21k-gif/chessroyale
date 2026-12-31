@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 00:18Z:** Main's run on c6985d7d6: one retry so far, the languages guard's Weekly Cup on a phone (ru, 1366 x 768): measured before the global chat's button had arrived. Known, cause read; the fix is in
+  `claude/test-retries-guards`, which waits for Eric's question 7 (it edits guard tests). Merging goes on.
+
 - **Dec 30, 23:57Z:** **Board edges part 3** (Auto Chess, puzzles, replays, watched games) approved at a396219be (`claude/board-edges-3`), body `notes/pr-body-board-edges-3.md`: waits for part 1 on main, then one merge,
   framed boards added to the shared check, new sha, PR. Main's full run on 3d2bf574f: 2,453 passed, 0/0. The next one runs on c6985d7d6.
 
