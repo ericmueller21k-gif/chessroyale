@@ -28,6 +28,8 @@ interface Out {
   games: number;
   moves: number;
   bar: number;
+  /** The bar on the games without their first 4 counted moves (left out: the same; Infinity: never let out on them). */
+  later?: number;
 }
 const TODAY: Out = { games: 0, moves: 0, bar: 0 };
 /** A game drawn: as played, and whether the engine helped in it. */
@@ -58,7 +60,7 @@ class Stay {
     if (k < o.games) return false;
     return this.views(k).some(([name, r]) => {
       const sum = (f: (t: Read["toward"]) => number) => r.reduce((t, g) => t + f(g.toward), 0);
-      return sum((t) => t.counted) >= o.moves && Math.min(sum((t) => t.share), sum((t) => t.some), sum((t) => t.other)) >= o.bar && this.isClean(`${name} ${k}`, r);
+      return sum((t) => t.counted) >= o.moves && Math.min(sum((t) => t.share), sum((t) => t.some), sum((t) => t.other)) >= (name === "whole" ? o.bar : (o.later ?? o.bar)) && this.isClean(`${name} ${k}`, r);
     });
   }
   /** The pool game the shipped lock would close on, at `times` the review bars (Infinity: none in this stay). */
@@ -87,6 +89,8 @@ const LADDERS: Record<string, Out[]> = {
   "8 games 60 moves, then a person": [e(8, 60)],
   "3 games 20 moves, then a person": [e(3, 20)],
   "4 games 30 moves, then a person": [e(4, 30)],
+  "4 games 30 moves, 3.5 on later moves, then a person": [{ ...e(4, 30), later: 3.5 }],
+  "4 games 30 moves, never on later moves, then a person": [{ ...e(4, 30), later: Infinity }],
   "3 games 20 moves, 8 games 60 moves, a person": [e(3, 20), e(8, 60)],
   "4 games 30 moves, 8 games 60 moves, a person": [e(4, 30), e(8, 60)],
   "4 games 30 moves, today's, a person": [e(4, 30), TODAY],
