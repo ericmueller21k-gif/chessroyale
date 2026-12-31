@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 12:49Z.** #1977 (boss bar test) merged 2ed48b178. **#1978, the 22 champions (switch `RUSH.champs.on` off), merged abd4cf28** (162/0/0); going live. Main 317e4851 clean: 2,559/0/0, 20 artifacts. The hunter's second list: 16 battles clean, the outer files' last leak fixed before the merge. Champions' balance (Sawyer 42%, Big Boy 56%) waits for the pieces' round. Pieces' round (claude/rush-pieces ab45fb5da and on, session_01JuCWRubRBunu5WGhdy3a5Z): new goal too, at most 1 battle in 10 with over 45 s without a point (now hard 14%, normal 16%, good players 60%); due about 13:45Z. Then: Rush 8 merges words and look, PR, balance pass, then the switch on.
+
 - **Dec 31, 12:00Z.** #1976 merged (317e4851) and LIVE 11:11Z. Main a9dae6d0 clean; main 57e2baeda one retry (boss-bar.spec:63, Moo & Moon: measured during the entrance screen's change) -> #1977 (test only, ab3fc5614) in its run. Champions: claude/rush-champs-stage 3b3c705ba (all of the hunter's list fixed, outer files guarded, switch off); the hunter tries it again at 8 sizes; Rush 17 writes the PR body; then I open it. Sawyer 42% and Big Boy 56% wait for the balance pass after the pieces' round.
 
 - **Dec 31, 11:00Z.** #1975 merged (57e2baeda) and LIVE 10:51Z. #1976 open (claude/rush-feel b14a57fdd: queen's turn-back look, stopped pieces under walkers, Hand's text). Bug hunter's list on the champions version sent to Rush 17 (dead cards after a quick double tap; double tap plays two; outer files cut drawings; five texts); after it: the hunter tries again, my look at 8 sizes, PR. Rush 8 rests until the pieces' round.
