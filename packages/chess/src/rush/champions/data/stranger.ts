@@ -5,7 +5,7 @@ import type { ChampionDef } from "../types.ts";
 export const STRANGER: ChampionDef = {
   id: "stranger",
   name: "The Stranger",
-  cost: 8, drawn: 1100, hp: 100,
+  cost: 8, drawn: 1100, hp: 92,
   passive: {
     name: "Frostfire", text: "He freezes one piece of theirs, and when the ice breaks it burns.", every: s(8),
     parts: [

@@ -15,7 +15,7 @@ export const GREX: ChampionDef = {
   ult: {
     name: "Roman Candles", text: "5 rockets fly up the files, and each one bursts on the first piece it meets.", fills: s(22),
     parts: [
-      { do: "shot", look: "rocket", count: 5, speed: 300, burst: 1100, each: [{ do: "damage", amount: 42 }] },
+      { do: "shot", look: "rocket", count: 5, speed: 300, burst: 1100, each: [{ do: "damage", amount: 38 }] },
     ],
   },
 };
