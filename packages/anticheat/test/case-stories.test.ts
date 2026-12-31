@@ -47,7 +47,8 @@ function player(seed: number, k: Kind): CasePlayer {
     moves: Array.from({ length: k.stretch ? 25 : 15 }, (_, j): CaseMove => {
       const loss = [0, 0.5 + 3 * rand(), 3 + 4 * rand(), 6 + 8 * rand(), 10 + 12 * rand(), 14 + 14 * rand()];
       const taste = loss.map(() => 0.15 + rand() ** 2);
-      const ply = 14 + 2 * j;
+      // (To about move 29; with stretches, 25 moves in a row to move 32.)
+      const ply = 14 + 2 * (k.stretch ? j : Math.floor(1.5 * j));
       const inside = j >= from && j < from + long;
       const own = inside && k.stretch!.by === "engine" ? 0 : draw(chances(loss, taste, inside ? (k.stretch!.by as number) : k.strength), rand());
       const at = k.help?.({ loss, ply, game: i, r: rand() }) ?? own;
@@ -114,6 +115,17 @@ describe("the case reader's stories", () => {
     const people = [{ games: 0.4, by: 2000 }, { games: 0.033, by: "engine" as const }].flatMap((stretch) => seeds.map((s) => read(s, { games: 30, strength: 1500, stretch })));
     expect(Math.max(...people.map((r) => r.evidence))).toBeLessThan(HONEST_MOST);
     expect(median(people.map((r) => r.evidence))).toBeLessThan(0);
+  });
+
+  it("reads openings prepared to move 20 as preparation, the depth the same or another every game, and an engine to the end as an engine", () => {
+    const none = { games: 0, by: 1500 };
+    const until = (end: (game: number) => number, share: number): Kind => ({ games: 30, strength: 1500, stretch: none, help: ({ ply, game, r }) => (ply < end(game) && r < share ? 0 : null) });
+    for (const k of [until(() => 40, 0.4), until(() => 40, 0.6), until((g) => [20, 26, 34, 40, 46][g % 5]!, 0.6)]) {
+      const rs = seeds.map((s) => read(s, k));
+      expect(Math.max(...rs.map((r) => r.evidence))).toBeLessThan(HONEST_MOST);
+      expect(rs.filter((r) => r.stories.prepared > 0.5).length).toBeGreaterThanOrEqual(30);
+    }
+    for (const s of seeds) expect(read(s, { ...until(() => 999, 0.95), games: 5 }).evidence).toBeGreaterThan(HONEST_MOST);
   });
 
   it("averages a stretch over every place and length it could have", () => {

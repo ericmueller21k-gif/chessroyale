@@ -21,7 +21,7 @@ const HONEST = CASE_STORIES.filter((s) => !CASE_ENGINE_STORIES.includes(s));
 /** What a player is known to be: a simulated player's story, or "real" (any honest story). */
 type Truth = CaseStory | "real";
 /** The numbers fitted here, each tried a step up and down (a factor), and the step's least size. */
-const FITTED = ["engineSpread", "strongSpread", "strongOver", "slip", "strengthSd", "improverUp", "gameSd", "streakRate", "engineDown", "trust"] as const;
+const FITTED = ["engineSpread", "strongSpread", "strongOver", "slip", "strengthSd", "improverUp", "gameSd", "streakRate", "preparedFade", "engineDown", "trust"] as const;
 const FIRST_STEP = 1.35;
 const LAST_STEP = 1.06;
 

@@ -29,6 +29,8 @@ export interface StoryNumbers {
   gameSd: number;
   /** The part of an honest person's games with a stretch played well above themselves (STREAK_UP): one good run is never an engine's sign. */
   streakRate: number;
+  /** Preparation reaching this many plies deeper is e times rarer. */
+  preparedFade: number;
   /** How far below their rating the person inside an engine user can be (the engine lifted it). */
   engineDown: number;
   /** The log odds are multiplied by this before the percentages (1: the model taken at its word; fitted on players it never learned from). */
@@ -47,6 +49,7 @@ export const STORY_START: StoryNumbers = {
   improverUp: 400,
   gameSd: 150,
   streakRate: 0.15,
+  preparedFade: 12,
   engineDown: 300,
   trust: 0.5,
   prior: { honest: 0.5, improver: 0.25, prepared: 0.25, every: 0.2, some: 0.2, hard: 0.2, hidden: 0.2, spikes: 0.2 },
@@ -55,7 +58,11 @@ export const STORY_START: StoryNumbers = {
 /** Strengths read, as points above the rating. */
 export const OFFSETS: readonly number[] = Array.from({ length: 21 }, (_, i) => -800 + 100 * i);
 const PREPARED = [0.3, 0.6, 0.9];
-const PREPARED_UNTIL = 30;
+/**
+ * Where a game's preparation can end (plies: moves 10 to 26). It starts at the first move and ends for good, at another place each game;
+ * a deeper end is rarer (`preparedFade`). From there on the person plays alone, so what follows has to look like them.
+ */
+const PREPARED_ENDS = [20, 24, 28, 32, 36, 40, 44, 48, 52];
 const EVERY = [0.8, 0.9, 1];
 const SOME = [0.1, 0.2, 0.3, 0.45, 0.6];
 const HARD = [0.4, 0.7, 1];
@@ -133,11 +140,17 @@ export function stretchLog(gains: readonly { at: number; gain: number }[]): numb
   return mean(all);
 }
 
+/** The log of how much likelier a game is prepared from the first move to an end nobody knows, averaged over PREPARED_ENDS. */
+function preparedLog(gains: readonly { ply: number; gain: number }[], fade: number): number {
+  const weight = PREPARED_ENDS.map((end) => (PREPARED_ENDS[0]! - end) / fade);
+  return logSumExp(PREPARED_ENDS.map((end, i) => weight[i]! + gains.reduce((t, g) => (g.ply < end ? t + g.gain : t), 0))) - logSumExp(weight);
+}
+
 export function gameTable(g: CaseGame, n: StoryNumbers = STORY_START): GameTable {
   const moves = g.moves.filter((m) => m.maia && caseCounts(m));
   const base = g.rating ?? g.levels[g.own]!;
   const raw = WAYS.map(() => OFFSETS.map(() => 0));
-  const chances: { at: number; person: number[]; engine: number }[] = [];
+  const chances: { ply: number; at: number; person: number[]; engine: number }[] = [];
   for (const m of moves) {
     const any = n.slip / m.legal;
     const slipped = (p: number) => (1 - n.slip) * p + any;
@@ -146,10 +159,10 @@ export function gameTable(g: CaseGame, n: StoryNumbers = STORY_START): GameTable
     const hidden = slipped(hiddenChance(m));
     const hard = hardMoment(m, g.own);
     const person = OFFSETS.map((o) => slipped(personChance(m, g.levels, base + o, strong, n.strongOver)));
-    chances.push({ at: m.ply >> 1, person, engine });
+    chances.push({ ply: m.ply, at: m.ply >> 1, person, engine });
     WAYS.forEach((way, w) => {
-      // (A spike starts from the person alone; its stretch is added below, over the whole game.)
-      const share = way.story === "spikes" ? 0 : way.story === "prepared" ? (m.ply < PREPARED_UNTIL ? way.share : 0) : way.story === "hard" ? (hard ? way.share : 0) : way.share;
+      // (Spikes and preparation start from the person alone; their part of the game is added below, over the whole game.)
+      const share = way.story === "spikes" || way.story === "prepared" ? 0 : way.story === "hard" ? (hard ? way.share : 0) : way.share;
       const other = way.story === "hidden" ? hidden : engine;
       person.forEach((p, o) => (raw[w]![o]! += Math.log((1 - share) * p + share * other)));
     });
@@ -160,6 +173,7 @@ export function gameTable(g: CaseGame, n: StoryNumbers = STORY_START): GameTable
     const streak = stretchLog(chances.map((c) => ({ at: c.at, gain: Math.log(c.person[top]! / c.person[o]!) })));
     WAYS.forEach((way, w) => {
       if (way.story === "honest") raw[w]![o]! += logSumExp([Math.log(1 - n.streakRate), Math.log(n.streakRate) + streak]);
+      if (way.story === "prepared") raw[w]![o]! += preparedLog(chances.map((c) => ({ ply: c.ply, gain: Math.log(1 + way.share * (c.engine / c.person[o]! - 1)) })), n.preparedFade);
       if (way.story === "spikes") raw[w]![o]! += stretchLog(chances.map((c) => ({ at: c.at, gain: Math.log(1 + way.share * (c.engine / c.person[o]! - 1)) })));
     });
   });
