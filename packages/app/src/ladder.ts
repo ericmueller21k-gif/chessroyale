@@ -1,5 +1,5 @@
 import { t, num } from "./i18n/index.ts";
-import { type LadderAnswer, type LadderMode, type LadderRow, type RankView } from "@chessroyale/core";
+import { type LadderAnswer, type LadderMode, type LadderRow } from "@chessroyale/core";
 import { api } from "./account.ts";
 import { backFrom, openProfile, type ProfileTarget } from "./profile-nav.ts";
 

@@ -39,7 +39,7 @@ import { LIVE_WINDOW_MEDIA } from "../bot-replays.ts";
 import { friendsBadge, useFriends } from "../friends.ts";
 import { FriendsBadge } from "../components/Friends.tsx";
 import { noteLinkCopied } from "./Lobby.tsx";
-import { testParams, testSwitchesAllowed } from "../test-switches.ts";
+import { testParams } from "../test-switches.ts";
 import { tutorialsHeld, useTutorialOpen, useTutorialsHeld } from "../tutorial/open.ts";
 import { useHoldTutorials, useHomeDark, useStraightIn, useTakeIn } from "../tutorial/take-in.ts";
 import { TutorialsLink } from "../tutorial/TutorialsLink.tsx";

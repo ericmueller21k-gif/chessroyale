@@ -1,5 +1,4 @@
 import { t } from "./i18n/index.ts";
-import { fromServer } from "./i18n/server-line.ts";
 import { deviceNow } from "./device-time.ts";
 import { useLayoutEffect, useState } from "preact/hooks";
 import { FRIENDS, type Activity, type FriendRequestEntry, type FriendsAnswer, type FriendsState, type InviteEntry, type InviteKind, type PlayerSearchEntry } from "@chessroyale/core";

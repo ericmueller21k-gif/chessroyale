@@ -1,4 +1,4 @@
-import { BUY_LINES, PAYMENTS, buyBandOf, cratesFor, type AgeClosed, type BuyPack, type BuyStatus } from "@chessroyale/core";
+import { PAYMENTS, buyBandOf, cratesFor, type AgeClosed, type BuyPack, type BuyStatus } from "@chessroyale/core";
 import { api, having, newRequestId, priceNow, refreshProfile } from "./account.ts";
 import { locale, num, t } from "./i18n/index.ts";
 import { usd } from "./i18n/shop-parts.tsx";
