@@ -247,6 +247,10 @@ export class Build {
   stamp(at: V3, out: V3, rows: readonly string[]) {
     this.stamps.push({ at: spot(this.at, at), out: turnVec(this.at, out), rows });
   }
+  /** How high it reaches. */
+  top(): number {
+    return Math.max(...this.solids.flatMap((s) => s.box.map((v) => spot(s.place, v)[2])));
+  }
   /** Where the key goes in, here. */
   keyAt(at: V3) {
     this.key = spot(this.at, at);

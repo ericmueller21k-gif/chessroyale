@@ -7,13 +7,13 @@ export const CLOWN: ChampionDef = {
   name: "Boingo",
   cost: 3,
   passive: {
-    name: "Pie", text: "A pie sticks one piece of theirs to the floor for a second.", every: s(4),
+    name: "Pie", text: "He throws a pie that sticks one piece of theirs to the floor for 1 second.", every: s(4),
     parts: [
       { do: "touch", look: "pie", pick: { who: "theirs", ranks: 5 }, each: [{ do: "status", status: "stuck", steps: s(1) }] },
     ],
   },
   ult: {
-    name: "Funhouse", text: "Every piece of theirs on 3 files turns around and walks home.", fills: s(18),
+    name: "Funhouse", text: "Crooked mirrors turn every piece of theirs on 3 files around.", fills: s(18),
     parts: [
       { do: "touch", look: "funhouse", pick: { who: "theirs", files: 3, count: "all" }, each: [{ do: "turn" }] },
     ],

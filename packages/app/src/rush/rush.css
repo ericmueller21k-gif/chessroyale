@@ -127,6 +127,11 @@
   font: 900 18px/1.1 "Archivo Black", Archivo, sans-serif;
   font-variant-numeric: tabular-nums;
 }
+/* (The last 30 seconds are red, and each of the last ten jumps.) */
+.rb-clock.late b {
+  color: #ff6a5c;
+  animation: rb-pop 0.3s ease-out;
+}
 .rb-clock span {
   /* (On one line, past the clock's own width, under the scores' bars: on two it ran into their arrow.) */
   display: flex;
@@ -235,7 +240,7 @@
   top: calc(var(--strip) + var(--rq) * 1.5);
   width: min(340px, calc(100% - 12px));
   max-width: none;
-  height: 96px;
+  height: 124px;
   padding: 0;
   text-align: left;
 }
@@ -260,6 +265,15 @@
 .rb-over.dim {
   background: rgba(10, 8, 5, 0.6);
   cursor: default;
+  animation: rb-show 0.2s ease-out;
+}
+.rb-over.dim .rb-card {
+  animation: rb-up 0.26s cubic-bezier(0.2, 1.3, 0.5, 1);
+}
+@keyframes rb-up {
+  from {
+    transform: translateY(14px) scale(0.94);
+  }
 }
 .rb-count {
   font: 900 calc(var(--rq) * 2.4) / 1 "Archivo Black", Archivo, sans-serif;
@@ -282,11 +296,40 @@
 }
 .rb-count.wait {
   font-size: calc(var(--rq) * 0.8);
-  animation: none;
+  /* (Not for a wait too short to read it.) */
+  animation: rb-show 0.15s 0.2s both;
 }
 .rb-count.level {
   font-size: calc(var(--rq) * 1.35);
   white-space: nowrap;
+  /* (Wide words: they start no bigger than the board.) */
+  animation-name: rb-level;
+}
+@keyframes rb-level {
+  from {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.rb-count.go {
+  animation: rb-go 0.45s ease-out both;
+}
+@keyframes rb-go {
+  from {
+    transform: scale(0.7);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.3);
+  }
 }
 .rb-over.level {
   pointer-events: none;
@@ -394,6 +437,39 @@
 .rb-slot.dimmed .rc {
   filter: brightness(0.55) saturate(0.6);
 }
+/* (In your hand over the board, it stands up out of its place. It only moves: its place stays.) */
+.rb-slot.lifted {
+  transform: translateY(-6px) scale(1.04);
+  box-shadow: 0 0 0 3px #ffc83d;
+  z-index: 3;
+}
+.rb-slot.no {
+  animation: rb-nod 0.26s;
+}
+@keyframes rb-nod {
+  25% {
+    transform: translateX(-5px);
+  }
+  75% {
+    transform: translateX(5px);
+  }
+}
+/* How much of its price is in the bar. */
+.rb-paid {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 4px;
+  height: 3px;
+  border-radius: 2px;
+  background: #ffc83d;
+  transform-origin: 0 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.rb-slot.dimmed .rb-paid {
+  opacity: 1;
+}
 .rb-shut {
   position: absolute;
   inset: auto 0 38%;
@@ -479,8 +555,8 @@
   }
 }
 
-/* A tall phone shows all twelve at once, six and six. */
-@container rush (max-aspect-ratio: 1 / 2) {
+/* A phone shows all twelve at once, six and six. */
+@container rush (max-aspect-ratio: 3 / 5) {
   .rb-page {
     grid-template-rows: var(--top) calc(var(--strip) + var(--board) + var(--lane)) var(--bar) minmax(var(--hand), 1fr) calc(2 * var(--tray) + 6px + var(--over) * 0.07);
   }
@@ -489,6 +565,26 @@
     grid-template: repeat(2, minmax(0, 1fr)) / repeat(6, minmax(0, 1fr));
     overflow: hidden;
     touch-action: none;
+  }
+}
+
+/* (A short phone makes room for both rows: lower tiles, a slimmer arrow's strip. The board keeps nearly all its size.) */
+@container rush (min-aspect-ratio: 1 / 2) and (max-aspect-ratio: 3 / 5) {
+  .rb-page {
+    --strip: 22px;
+    --lane: 40px;
+    --tray: 48px;
+    --rest: calc(var(--top) + var(--strip) + var(--lane) + var(--bar) + var(--hand) + 2 * var(--tray) + 6px + 6 * var(--gap));
+  }
+  .rb-piece {
+    padding: 1px 2px 3px;
+  }
+  /* (A name on one line takes one, and its picture has the rest, clear of it.) */
+  .rb-slot .rc-mini .rc-name {
+    height: auto;
+  }
+  .rb-slot .rc-mini .rc-in {
+    gap: 3px;
   }
 }
 
@@ -528,6 +624,10 @@
   .rb-about:has(.rc) {
     padding: 0;
     align-content: stretch;
+  }
+  /* (Its words no bigger than they need to be: its picture gets the rest.) */
+  .rb-about .rc-tall .rc-text {
+    font-size: min(8.4cqw, 13px);
   }
   /* (A card being read is in the side box there.) */
   .rb-read {

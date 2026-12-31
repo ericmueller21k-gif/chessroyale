@@ -1,0 +1,230 @@
+/* Rush's champions (docs/areas/rush.md): their cards, the champion bar and the row in battle, the deck's page. The champion bar and a card's
+   cost are violet and the meter is gold, so what a card waits for reads by color. */
+.rb,
+.rk-page {
+  --champ: #a78bff;
+  --champ-deep: #6b4fd8;
+}
+
+/* -- A card -- */
+.cf {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #241f33;
+  box-shadow: inset 0 0 0 2px var(--champ);
+  color: #f4f0ff;
+  text-align: left;
+}
+.cf-in {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+.cf-pic {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.cf-pic > * {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.cf-cost {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--champ-deep);
+  box-shadow: 0 0 0 1.5px #17130e;
+  font: 900 12px/1 Archivo, sans-serif;
+  color: #fff;
+}
+.cf-tile .cf-in {
+  flex-direction: column;
+  padding: 3px 3px 4px;
+}
+.cf-name {
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  white-space: nowrap;
+}
+.cf-whole .cf-in {
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 8px 8px;
+}
+.cf-whole .cf-pic {
+  flex: none;
+  width: 74px;
+  height: 74px;
+}
+.cf-whole .cf-cost {
+  left: 6px;
+  top: 6px;
+  width: 24px;
+  height: 24px;
+  font-size: 15px;
+}
+.cf-words {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.22;
+  color: #dcd5ee;
+}
+.cf-words strong {
+  font-size: 15px;
+  color: #fff;
+}
+.cf-words b {
+  margin-right: 5px;
+  color: #ffc83d;
+}
+.cf-words .cf-ult b {
+  color: var(--champ);
+}
+.cf-tag {
+  position: absolute;
+  inset: auto 0 34%;
+  padding: 2px 0;
+  background: rgba(10, 8, 16, 0.82);
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+}
+
+/* -- The champion bar -- */
+.cb {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  height: 14px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #2b2540;
+}
+.cb-fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#b9a2ff, #7d5cf0);
+  transform-origin: 0 0;
+}
+.cb i {
+  position: relative;
+  display: grid;
+  place-items: center;
+  box-shadow: inset -1px 0 rgba(16, 11, 34, 0.55);
+  font: 800 11px/1 Archivo, sans-serif;
+  color: #fff;
+}
+.cb i:last-child {
+  box-shadow: none;
+}
+
+/* -- The battle's page with champions: each bar stands right over what it pays for, the champion bar over the cards and the meter over the tray -- */
+.rb-page.champs {
+  --cbar: 14px;
+}
+.rb-page.champs .cb {
+  grid-area: cbar;
+  width: var(--board);
+  margin: 0 auto;
+}
+.rb-page.champs .rb-slot.dimmed .cf {
+  filter: grayscale(0.9) brightness(0.72);
+}
+@container rush (max-aspect-ratio: 3 / 5) {
+  .rb-page.champs {
+    --gap: 6px;
+    --rest: calc(var(--top) + var(--strip) + 48px + var(--bar) + var(--cbar) + var(--hand) + 2 * var(--tray) + 6px + 6 * var(--gap));
+    grid-template: "top" var(--top) "field" calc(var(--strip) + var(--board) + var(--lane)) "cbar" var(--cbar) "hand" minmax(var(--hand), 1fr) "bar" var(--bar) "tray" calc(2 * var(--tray) + 6px + var(--over) * 0.07) / minmax(0, 1fr);
+  }
+}
+@container rush (min-aspect-ratio: 1 / 2) and (max-aspect-ratio: 3 / 5) {
+  .rb-page.champs {
+    --gap: 5px;
+    --bar: 14px;
+    --hand: 56px;
+    --tray: 47px;
+    --rest: calc(var(--top) + var(--strip) + var(--lane) + var(--bar) + var(--cbar) + var(--hand) + 2 * var(--tray) + 6px + 6 * var(--gap));
+  }
+}
+@container rush (min-aspect-ratio: 1 / 1) {
+  .rb-page.champs .cb {
+    grid-area: hand;
+    align-self: start;
+    width: 100%;
+    height: 18px;
+    margin-top: var(--strip);
+  }
+  .rb-page.champs .rb-hand {
+    margin-top: calc(var(--strip) + 26px);
+  }
+  .rb-about:has(.cf) {
+    padding: 0;
+    align-content: stretch;
+  }
+  .rb-about .cf-whole .cf-in {
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 10px 12px;
+    text-align: center;
+  }
+  .rb-about .cf-words b {
+    display: block;
+    margin: 0;
+    font-size: 13px;
+  }
+  .rb-about .cf-words {
+    align-content: start;
+    gap: 6px;
+  }
+  .rb-about .cf-words strong {
+    font-size: 17px;
+  }
+}
+
+/* -- An ult goes off: on their arrow's strip, clear of the board and of everything you tap -- */
+.ub {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 1px;
+  height: calc(var(--strip) - 3px);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 6px;
+  background: #ffc83d;
+  color: #2b1a02;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.ub b {
+  font-weight: 900;
+}
+.ub.them {
+  background: #d8463b;
+  color: #fff;
+}

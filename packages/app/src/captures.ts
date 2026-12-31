@@ -1,5 +1,7 @@
+import { START_FEN, type Base } from "@chessroyale/chess";
 import { useMemo, useRef } from "preact/hooks";
-import { newPlyCache, plyRows, type PieceType, type PlyRow } from "./move-list.ts";
+import { camoHidden, seenFen } from "./camo.ts";
+import { newPlyCache, pieceOn, plyRow, plyRows, type PieceType, type PlyCache, type PlyRow } from "./move-list.ts";
 
 /**
  * The pieces each side has taken in a game (Eric, Dec 30: "there's nowhere to see which pieces have been captured"), counted from its own
@@ -24,6 +26,39 @@ export function takenIn(rows: readonly Pick<PlyRow, "color" | "captured">[]): Ta
   return taken;
 }
 
+/** The part of a match's board the pieces taken are read from. */
+interface TakenBoard {
+  id: string | number;
+  generation?: number;
+  history: readonly string[];
+  bases?: readonly Base[] | null;
+}
+const boards = new WeakMap<object, { cache: PlyCache; key: string; taken: Taken }>();
+
+/**
+ * What each side has taken on a match's board after `ply` moves (looking back, the entrance's replay; else all of them), and after `move`
+ * too, a move the board shows that the history doesn't have yet. Moves Folio's Revision crossed out were taken back, so their pieces were
+ * too; and Smudgy's hidden rook is the pawn everyone sees. The same object until something is taken or the position shown changes.
+ */
+export function takenAt(match: object, board: TakenBoard, ply = board.history.length, move: string | null = null): Taken {
+  let known = boards.get(match);
+  if (!known) boards.set(match, (known = { cache: newPlyCache(), key: "", taken: { w: [], b: [] } }));
+  const { history, bases } = board;
+  const key = [board.id, board.generation ?? 0, history.length, history.at(-1), bases?.length ?? 0, ply, move, camoHidden()].join();
+  if (known.key === key) return known.taken;
+  const all = plyRows(known.cache, `${board.id}:${board.generation ?? 0}`, history, bases);
+  const back = (bases ?? []).filter((b) => b.from !== undefined && b.ply <= ply);
+  const rows = all.slice(0, ply).filter((r) => !back.some((b) => r.ply >= b.from! && r.ply < b.ply));
+  if (move) {
+    const fen = bases?.filter((b) => b.ply === ply).at(-1)?.fen ?? all[ply - 1]?.fenAfter ?? START_FEN;
+    const row = plyRow(ply, move, fen);
+    if (row) rows.push(row);
+  }
+  const seen = !camoHidden() ? rows : rows.map((r) => (r.captured === "r" ? { ...r, captured: pieceOn(seenFen(r.fenBefore), r.to)?.type ?? r.captured } : r));
+  known.key = key;
+  return (known.taken = takenIn(seen));
+}
+
 /**
  * Each piece's drawing in its square (board/pieces/hunchess): its left and right edges and its height, as shares of the square. Every one
  * stands on the same line, `FOOT` from the top. test/captures.test.ts reads them off the pictures.
@@ -44,51 +79,57 @@ const STACKED = 0.82;
 const BACK = 0.246;
 const COUNT = 0.5;
 
+/** The end of the row the kind taken first is at: beside a clock at its right, or at the board's left edge. */
+export type RowEnd = "left" | "right";
 export interface LaidPiece {
   piece: PieceType;
-  /** Its square's size, right and bottom edges, from the row's right end and foot. */
+  /** Its square's size, and how far its near side is from the row's end and its foot from the row's. */
   size: number;
-  right: number;
+  at: number;
   bottom: number;
 }
 export interface LaidKind extends TakenKind {
   /** One piece, or two for a stack: the back one first. */
   pieces: LaidPiece[];
-  /** The right end of the count's room ("×3"), for three or more. */
+  /** Where the count's room ("×3") begins, from the row's end, for three or more. */
   count: number | null;
 }
 
 /**
- * Where each piece goes, in pieces (1 is a lone piece's square), from the row's right end: the kind taken first at the right, then each next
- * one the same small gap from the drawing beside it (Eric, Dec 30). One is the piece; two or more are a stack of two, the back one up and to
- * the right; three or more have their count at the stack's upper right.
+ * Where each piece goes, in pieces (1 is a lone piece's square), from the row's `end`: the kind taken first there, then each next one the
+ * same small gap from the drawing beside it (Eric, Dec 30). One is the piece; two or more are a stack of two, the back one up and to the
+ * right; three or more have their count at the stack's upper right.
  */
-function lay(taken: readonly TakenKind[]): { kinds: LaidKind[]; width: number } {
-  let right = 0;
+function lay(taken: readonly TakenKind[], end: RowEnd = "right"): { kinds: LaidKind[]; width: number } {
+  let from = 0;
   const kinds = taken.map(({ piece, n }): LaidKind => {
     const [l, r, height] = PIECE_INK[piece];
-    const put = (size: number, at: number, up: number): LaidPiece => ({ piece, size, right: at - (1 - r) * size, bottom: up - (1 - FOOT) * size });
-    const count = n > 2 ? right : null;
-    if (count !== null) right += COUNT;
-    const pieces = n > 1 ? [put(STACKED, right, ROW - height * STACKED), put(STACKED, right + BACK, 0)] : [put(1, right, 0)];
-    right += (n > 1 ? (r - l) * STACKED + BACK : r - l) + GAP;
+    const near = end === "right" ? 1 - r : l;
+    const put = (size: number, at: number, up: number): LaidPiece => ({ piece, size, at: at - near * size, bottom: up - (1 - FOOT) * size });
+    const stack = (r - l) * STACKED + BACK;
+    const count = n > 2 ? from + (end === "right" ? 0 : stack) : null;
+    if (count !== null && end === "right") from += COUNT;
+    const [back, front] = end === "right" ? [0, BACK] : [BACK, 0];
+    const pieces = n > 1 ? [put(STACKED, from + back, ROW - height * STACKED), put(STACKED, from + front, 0)] : [put(1, from, 0)];
+    if (count !== null && end === "left") from += COUNT;
+    from += (n > 1 ? stack : r - l) + GAP;
     return { piece, n, pieces, count };
   });
-  return { kinds, width: right - GAP };
+  return { kinds, width: from - GAP };
 }
 
 /** The row's room, the same from the start: all fifteen taken. */
 export const ROOM = lay([{ piece: "p", n: 8 }, { piece: "n", n: 2 }, { piece: "b", n: 2 }, { piece: "r", n: 2 }, { piece: "q", n: 1 }]).width;
 
 /** The row, never wider than its room: with several promoted pieces taken, it's all a little smaller. */
-export function layTaken(taken: readonly TakenKind[]): LaidKind[] {
-  const { kinds, width } = lay(taken);
+export function layTaken(taken: readonly TakenKind[], end: RowEnd = "right"): LaidKind[] {
+  const { kinds, width } = lay(taken, end);
   const k = Math.min(1, ROOM / width);
   if (k === 1) return kinds;
   return kinds.map((kind) => ({
     ...kind,
     count: kind.count === null ? null : kind.count * k,
-    pieces: kind.pieces.map((p) => ({ ...p, size: p.size * k, right: p.right * k, bottom: p.bottom * k })),
+    pieces: kind.pieces.map((p) => ({ ...p, size: p.size * k, at: p.at * k, bottom: p.bottom * k })),
   }));
 }
 
