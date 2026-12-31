@@ -471,6 +471,8 @@ export function runPool(lib: PoolLib): void {
             g.played.input = { ...g.played.input, score: s, opp: before.get(me)!.rating };
             const rec: Rec = { played: g.played, input: lib.gameOf(g.played), read: pooled || me.watchFrom };
             me.pre.push({ r: me.r.rating, rd: me.r.rd });
+            // (A game that ended in the opening, with no move of theirs to read, is no game to the server's window: fairplay-duel.ts levelInput.)
+            const read = rec.input.moves.some((m) => m.ply >= FAIRPLAY.signals.bookPlies && m.legal > 1);
             const old = me.r.rating;
             me.r = glickoUpdate(me.r, before.get(me)!, s);
             me.n++;
@@ -479,7 +481,7 @@ export function runPool(lib: PoolLib): void {
               me.poolScore.push(s);
               // (An engine user playing their own moves in the pool, to get out or to lose, is "clean"; one still using the engine there is "cheat".)
               me.poolVs.push(opp ? (opp.kind.honest ? "honest" : (opp.kind.gamer && opp.kind.gamer !== "cycle") || opp.poolMode === "off" ? "clean" : "cheat") : "resident");
-              me.poolGames.push(rec);
+              if (read) me.poolGames.push(rec);
               // (As many as the server reads for the release, FAIRPLAY.anticheat.release.read: short ones are passed over.)
               if (me.poolGames.length > FAIRPLAY.anticheat.release.read) me.poolGames.shift();
             } else {
@@ -487,7 +489,7 @@ export function runPool(lib: PoolLib): void {
               if (opp) me.normalLog.push({ opp: opp.id, delta });
               if (opp && !opp.kind.honest && delta < 0) me.lostToCheats -= delta;
               if (!me.kind.honest && me.released > 0 && me.phase === "normal") me.normalAfterRelease++;
-              me.window.push(rec);
+              if (read) me.window.push(rec);
               if (me.window.length > Math.max(D.windowGames, D.slow.games)) me.window.shift();
             }
           }
