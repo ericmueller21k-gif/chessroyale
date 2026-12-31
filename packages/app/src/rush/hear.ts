@@ -5,13 +5,15 @@
  * - `heard(events, met, battle, already)` with each step's events (`already`: your piece among them was heard at the tap);
  * - `clockwork(battle)` on every frame under way and `clockwork(null)` when it isn't (clockwork.ts);
  * - `heroCries(ids)` wherever it asks for heroes' pictures ahead;
+ * - `champion(id, "enter" | "ult", side)` as he walks on and as his ult goes off; `championSoundSteps(ids)` (sounds.ts) makes a deck's ahead;
  * - `rushSong(live)` as a battle starts and ends.
  */
-import { TICK_MS, type Battle, type PieceId, type RushEvent, type UnitKind } from "@chessroyale/chess/rush";
+import { TICK_MS, type Battle, type PieceId, type RushEvent, type Side, type UnitKind } from "@chessroyale/chess/rush";
 import { SELECT_SOUND } from "../characters/boss-select.ts";
 import { championSound, isChampion } from "../characters/champion-voices.ts";
 import { demoMusic } from "../music.ts";
 import { gameBus, play, playChampion, warmSounds } from "../sound.ts";
+import { CHAMPIONS_HEARD, type ChampionMoment, type Heard } from "./champion-sounds.ts";
 import { clockwork as bed, isBig } from "./clockwork.ts";
 import type { Met } from "./feel.ts";
 import { HERO_LANDS } from "./figures/index.ts";
@@ -65,6 +67,14 @@ export function heroCries(ids: readonly string[]): void {
     else if (id !== "god-king")
       void import("../characters/champion-sounds.ts").then((m) => (m.addChampionSounds(), championSound(`${id}:shout`, rate))).catch(() => void warmed.delete(id));
   }
+}
+
+/** A champion walks on, or his ult goes off. (`playRush("ready")` is the champion bar filled for a card.) */
+export function champion(id: string, moment: ChampionMoment, side: Side): void {
+  if (!Object.hasOwn(CHAMPIONS_HEARD, id)) return;
+  const level = side === 0 ? 1 : 0.6;
+  playRush(`${id as Heard}:${moment}`, { level });
+  if (moment === "enter") playRush("hero", { level: 0.5 * level, after: HERO_LANDS });
 }
 
 /** Half steps lower for the big ones as they break. */

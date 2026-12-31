@@ -4,7 +4,7 @@ import { CARDS } from "../packages/chess/src/rush/index.ts";
 import { test } from "./helpers.ts";
 
 /**
- * Rush's cards (docs/areas/rush.md): every one of them whole on the packs page, as My deck's big card and as it's read in a battle, at every real size: its words
+ * Rush's cards (docs/areas/rush.md): every one of them whole on the packs page and as My deck's big card, at every real size: its words
  * inside its edge, clear of its picture, and big enough to read (as drawn: a tablet across shows a computer's page smaller). The ten best hold
  * only a pack's last cards, rare ones and up, so only those are looked at there.
  */

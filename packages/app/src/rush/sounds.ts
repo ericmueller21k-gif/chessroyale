@@ -9,6 +9,7 @@
 import type { PieceId } from "@chessroyale/chess/rush";
 import { bandpass, lowpass, noise, osc, saw, soft, soundCache } from "../characters/synth.ts";
 import { audioRunning, gameBus, isMuted, isPageHidden } from "../sound.ts";
+import { CHAMPION_CUES, CHAMPIONS_HEARD, type ChampionCue } from "./champion-sounds.ts";
 import { CRIES, type Take } from "./cries.ts";
 import { arc, blow, blows, DRUM, grind, horn, IRON, line, mix, shaped, spring, STONE, teeth, times, TIN, TOOTH, WOOD } from "./parts.ts";
 
@@ -99,6 +100,8 @@ const CUES = {
   // A card pulled off the pile, onto wood.
   draw: [(r) => [0.13, mix(shaped((t) => Math.sin(Math.min(1, t / 0.08) * Math.PI), grind(r, (t) => 700 + 3500 * t, 1500, 53)), blows(r, [blow(WOOD, 0.08, 310, 0.35)], 54))]],
   level: [engine],
+  // A champion can come: three cogs line up and the bolt drops.
+  ready: [(r) => [0.42, blows(r, [0, 0.07, 0.14].flatMap((at, i) => [blow(TOOTH, at, 400 + i * 45, 0.7), blow(WOOD, at + 0.002, 230 + i * 20, 0.6)]).concat([blow(IRON, 0.23, 215, 1.1), blow(WOOD, 0.232, 330, 0.7), blow(DRUM, 0.23, 110, 0.6)]), 68)]],
   // He lands.
   hero: [(r) => [0.8, mix(blows(r, [blow(DRUM, 0, 58, 1.2), blow(DRUM, 0.003, 140, 0.7), blow(STONE, 0.003, 300, 1), blow(WOOD, 0.005, 420, 0.7), ...[0.12, 0.19, 0.25, 0.34, 0.42].map((at, i) => blow(i % 2 ? WOOD : STONE, at, 260 + i * 30, 0.3 - i * 0.045))], 59), shaped((t) => 0.7 * Math.min(1, t / 0.003) * Math.exp(-t / 0.1), lowpass(r, 700, noise(60))))]],
   // The ratchet won't take: a dull double clunk.
@@ -129,17 +132,21 @@ const BED = {
 } satisfies Record<string, readonly Take[]>;
 
 export type Crier = PieceId | "tiny";
-export type RushSound = keyof typeof CUES | keyof typeof BED | `cry:${Crier}`;
-const MAKE = { ...CUES, ...BED, ...Object.fromEntries(Object.entries(CRIES).map(([who, takes]) => [`cry:${who}`, takes])) } as unknown as Readonly<Record<RushSound, readonly Take[]>>;
-export const RUSH_SOUNDS = Object.keys(MAKE) as RushSound[];
+export type RushSound = keyof typeof CUES | keyof typeof BED | `cry:${Crier}` | ChampionCue;
+/** Every battle's, made before it starts. */
+const EVERY = { ...CUES, ...BED, ...Object.fromEntries(Object.entries(CRIES).map(([who, takes]) => [`cry:${who}`, takes])) } as unknown as Readonly<Record<RushSound, readonly Take[]>>;
+export const RUSH_SOUNDS = Object.keys(EVERY) as RushSound[];
+/** (And the champions', only for those in the two decks.) */
+const MAKE = { ...EVERY, ...Object.fromEntries(CHAMPION_CUES.map((cue) => [cue, [CHAMPIONS_HEARD[cue.split(":")[0] as keyof typeof CHAMPIONS_HEARD][cue.split(":")[1] as "enter" | "ult"]]])) } as Readonly<Record<RushSound, readonly Take[]>>;
 export const takesOf = (name: RushSound): number => MAKE[name].length;
 
 /**
  * How loud each is: the level of its loudest 40 ms, dBFS. The bed is played far under this (`clockwork.ts`). `TOP`: no peak goes past it, half
  * a piece's move (synth.ts MOVE_PEAK).
  */
-const LOUD: Partial<Record<RushSound, number>> = { wind: -23, send: -22, sendHeavy: -20.5, crank: -20, points: -22, counted: -19.5, draw: -27, card: -19.5, stopped: -23, refused: -22, turn: -21, shove: -20, hop: -20.5, gone: -20, zap: -21, frost: -22, cross: -17.5, lost: -18, hero: -17.5, burst: -17.5, stomp: -18.5, win: -18, lose: -19, level: -20.5, whirr: -20, tick: -20, tread: -18, "cry:queen": -20.5 };
+const LOUD: Partial<Record<RushSound, number>> = { wind: -23, send: -22, sendHeavy: -20.5, crank: -20, points: -22, counted: -19.5, draw: -27, card: -19.5, stopped: -23, refused: -22, turn: -21, shove: -20, hop: -20.5, gone: -20, zap: -21, frost: -22, cross: -17.5, lost: -18, hero: -17.5, burst: -17.5, stomp: -18.5, win: -18, lose: -19, level: -20.5, ready: -20, whirr: -20, tick: -20, tread: -18, "cry:queen": -20.5 };
 const CRY = -20;
+const CHAMPION = -20;
 const TOP = 0.31;
 
 /**
@@ -161,7 +168,7 @@ function finish(out: Float32Array, name: RushSound): Float32Array {
     sum += v * v - (i >= part ? out[i - part]! ** 2 : 0);
     if (sum > most) most = sum;
   });
-  const by = 10 ** ((LOUD[name] ?? CRY) / 20) / Math.sqrt(most / part);
+  const by = 10 ** ((LOUD[name] ?? (name.startsWith("cry:") ? CRY : CHAMPION)) / 20) / Math.sqrt(most / part);
   const [n, edge] = [out.length, Math.floor(RATE * EDGE)];
   if (name === "whirr") {
     const [over, whole] = [LOOP * RATE, n - LOOP * RATE];
@@ -211,7 +218,7 @@ const GAP: Partial<Record<RushSound, number>> = { wind: 30, send: 60, sendHeavy:
 /** At most this many at once; past the first number only those worth hearing over the rest. */
 const AT_ONCE = 7;
 const ALWAYS = 11;
-const FIRST: ReadonlySet<string> = new Set<RushSound>(["cross", "lost", "points", "counted", "level", "hero", "win", "lose", "send", "sendHeavy", "crank"]);
+const FIRST: ReadonlySet<string> = new Set<RushSound>([...CHAMPION_CUES, "ready", "cross", "lost", "points", "counted", "level", "hero", "win", "lose", "send", "sendHeavy", "crank"]);
 const last = new Map<RushSound, number>();
 const takes = new Map<RushSound, number>();
 /** When each one playing ends (ms). By the clock and not by the sounds' own word: one whose audio was made anew under it never says it ended. */
@@ -252,6 +259,9 @@ export function playRush(name: RushSound, { notch = 0, level = 1, after = 0 }: P
 
 /** How many samples a step makes: a few ms on a slow phone. */
 const SOME = 2048;
+/** These champions' sounds made ahead, a part of one a step (his pack's own part of the work comes with its first). */
+export const championSoundSteps = (ids: readonly string[]): (() => void)[] =>
+  CHAMPION_CUES.filter((cue) => ids.includes(cue.split(":")[0]!)).flatMap((cue) => Array.from({ length: Math.ceil((1.1 * RATE) / SOME) }, () => () => void makeSome(cue, 0, SOME)));
 /** Makes every sound ahead, a piece of one a step, behind the loading screen. */
 export const rushSoundSteps = (): (() => void)[] =>
   RUSH_SOUNDS.flatMap((name) => MAKE[name].flatMap((take, n) => Array.from({ length: Math.ceil((take(RATE)[0] * RATE) / SOME) }, () => () => void makeSome(name, n, SOME))));
