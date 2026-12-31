@@ -470,9 +470,13 @@ export async function residentsJudgeList(sql: Sql, limit = 5, now = Date.now(), 
     else games.push({ game: r.id, moves, plies: need });
   }
   if (games.length < want) {
-    // (Settled with plies nobody scored, a side still waiting for the deep check: our program's late numbers count. The index of the few
-    // waiting is named: SQLite would read every game ever played by its end, to save a sort. accounts.ts makes it, AFTER_COLUMNS.)
-    const late = await sql.all<GameRow>(`SELECT ${GAME_COLS} FROM ranked_1v1_games INDEXED BY ranked_1v1_games_wait WHERE server_wait > 0 AND fair_at IS NOT NULL ORDER BY ended_at LIMIT ?`, RESIDENT_SCAN);
+    // (Settled with plies nobody scored, a side still waiting for the deep check: our program's late numbers count. The oldest of each
+    // tier, read along the index of the few waiting (accounts.ts makes it, AFTER_COLUMNS): sorting every one waiting read them all.)
+    const late = await sql.all<GameRow>(
+      `SELECT * FROM (${WAIT_TIERS.map((k) => `SELECT * FROM (SELECT ${GAME_COLS} FROM ranked_1v1_games INDEXED BY ranked_1v1_games_wait WHERE server_wait = ${k} AND server_wait > 0 AND fair_at IS NOT NULL ORDER BY ended_at LIMIT ?1)`).join(" UNION ALL ")})
+       ORDER BY ended_at LIMIT ?1`,
+      RESIDENT_SCAN,
+    );
     for (const r of late) {
       if (games.length >= want) break;
       if (!mine(r.id)) continue;
@@ -713,6 +717,8 @@ async function decisionTop(sql: Sql, userId: string, c?: Case | null): Promise<n
 
 /** Why a settled side waits for the deep check when nobody scored some of its plies (our program's wait ran out). */
 const WANT_MISSING = "plies nobody scored (our program's wait ran out)";
+/** The values `server_wait` takes for a waiting side: its tier (core duelDeepTier, 0 to 3) + 1. */
+const WAIT_TIERS = [1, 2, 3, 4] as const;
 /** A row's `server_wait` from its sides: the most urgent waiting side's tier + 1, 0 when neither waits. */
 const SERVER_WAIT_SQL = `CASE WHEN json_extract(checked, '$.w.want') IS NULL AND json_extract(checked, '$.b.want') IS NULL THEN 0 ELSE MIN(
   CASE WHEN json_extract(checked, '$.w.want') IS NULL THEN 9 ELSE COALESCE(json_extract(checked, '$.w.t'), 3) END,
@@ -969,6 +975,9 @@ async function riseOf(sql: Sql, userId: string, now: number, rating: number | un
   return then === undefined ? null : Math.round(rating - then);
 }
 
+/** How many of each tier's newest waiting games the deep check's list looks through for a player at watch, in review or reported. */
+const DEEP_SCAN = 100;
+
 /**
  * The deep check's list (GET /api/admin/residents/deep, residents.ts): the sides waiting, in core's order (duelDeepOrder: reported games
  * and a player in review's or at watch's, whatever their age, then the first `duel.deep.candidates` by their stored tier), each with its
@@ -979,9 +988,10 @@ export async function residentsDeepList(sql: Sql, limit = 1, now = Date.now(), s
   const want = Math.max(1, Math.min(RESIDENT_LIST_MAX, Math.floor(limit)));
   const n = FAIRPLAY.duel.deep.candidates;
   const cols = GAME_COLS.split(", ").map((c) => `g.${c}`).join(", ");
-  // (Its index named, as residentsJudgeList's: only the games waiting are read.)
+  // (Among the newest DEEP_SCAN of each tier, along the index of those waiting: every one of them was read before.)
+  const newest = WAIT_TIERS.map((k) => `SELECT * FROM (SELECT ${GAME_COLS} FROM ranked_1v1_games INDEXED BY ranked_1v1_games_wait WHERE server_wait = ${k} AND server_wait > 0 ORDER BY ended_at DESC LIMIT ${DEEP_SCAN})`).join(" UNION ALL ");
   const first = await sql.all<GameRow>(
-    `SELECT ${cols} FROM ranked_1v1_games g INDEXED BY ranked_1v1_games_wait WHERE g.server_wait > 0 AND (
+    `SELECT ${cols} FROM (${newest}) g WHERE (
        EXISTS (SELECT 1 FROM reports r WHERE r.match = substr(g.id, 1, 5) AND r.target IN (g.white_id, g.black_id))
        OR EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (g.white_id, g.black_id) AND c.status IN ('review', 'watch', 'pool')))
      ORDER BY g.ended_at DESC LIMIT ?`,
