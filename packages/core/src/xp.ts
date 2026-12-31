@@ -378,41 +378,6 @@ export function xpDayStart(t: number): number {
   return Math.floor((t - shift) / 86_400_000) * 86_400_000 + shift;
 }
 
-/** One stretch of the bar: a level's fill from one share to another (the bar empties between stretches: a level-up). */
-export interface XpStretch {
-  level: number;
-  from: number;
-  to: number;
-}
-
-/** How the bar moves from `before` to `after`: one stretch per level it passes through (a level-up ends a stretch at 1). */
-export function xpStretches(before: number, after: number): XpStretch[] {
-  const a = Math.max(0, before);
-  const b = Math.max(a, after);
-  const out: XpStretch[] = [];
-  for (let level = levelOf(a); ; level++) {
-    const start = (level - 1) * XP.perLevel;
-    const end = level * XP.perLevel;
-    const from = (Math.max(a, start) - start) / XP.perLevel;
-    if (b < end) {
-      out.push({ level, from, to: (b - start) / XP.perLevel });
-      return out;
-    }
-    out.push({ level, from, to: 1 });
-    // (Exactly on a level's end: the next level shows, empty.)
-    if (b === end) {
-      out.push({ level: level + 1, from: 0, to: 0 });
-      return out;
-    }
-  }
-}
-
-/** How long the box's fill takes for a gain (ms): XP.fillMs, longer for more XP, between its two ends. */
-export function xpFillMs(gain: number): number {
-  const { min, max } = XP.fillMs;
-  return gain <= 0 ? 0 : Math.round(min + (max - min) * Math.min(1, gain / XP.perLevel));
-}
-
 /**
  * The pitch (Hz) of an end screen ping once `xpSoFar` XP has been counted (END_SCREEN.ping): it follows the XP counted, not the
  * game's share, easing up to its top and holding there. `count`: the count-up's (lower).
@@ -422,20 +387,4 @@ export function xpPingHz(xpSoFar: number, count = false): number {
   const fullAt = topXp * (1 - holdMs / END_SCREEN.fillMs.max);
   const r = Math.max(0, Math.min(1, xpSoFar / fullAt));
   return hz * 2 ** (((1 - (1 - r) ** 2) * semitones) / 12) * (count ? countRatio : 1);
-}
-
-/**
- * Where the box is at `t` ms into its fill (`ms` long, `xpFillMs`): the XP counted so far, the level shown and its bar's share. The
- * XP rises at an even pace (eased at the ends), so the bar never jumps: a level-up reaches the end, then starts again from empty.
- */
-export function xpAt(before: number, after: number, t: number, ms = xpFillMs(after - before)): { xp: number; level: number; share: number } {
-  const gain = Math.max(0, after - before);
-  const k = ms <= 0 || t >= ms ? 1 : t <= 0 ? 0 : t / ms;
-  // (Ease in and out: smooth at both ends, never backwards.)
-  const eased = k * k * (3 - 2 * k);
-  const xp = before + gain * eased;
-  const shown = Math.round(xp);
-  // (At a level's exact end mid-fill, the bar shows it full; it empties only as the next XP comes.)
-  const full = shown > before && shown % XP.perLevel === 0 && shown < after;
-  return full ? { xp: shown, level: levelOf(shown) - 1, share: 1 } : { xp: shown, level: levelOf(xp), share: levelProgress(xp) };
 }

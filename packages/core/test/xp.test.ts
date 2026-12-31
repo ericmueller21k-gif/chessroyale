@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { END_SCREEN, XP } from "../src/settings.ts";
-import { XP_NONE_LINES, crateCount, everyLevel, gameXp, hasRewards, isXpNone, levelOf, ownMoves, tookTurn, levelProgress, levelReward, readRewards, rewardLines, xpAt, xpDayStart, xpFillMs, xpGrant, xpPingHz, xpInLevel, xpParts, xpShownParts, xpStretches, streakLine, waitLine, type XpFacts } from "../src/xp.ts";
+import { XP_NONE_LINES, crateCount, everyLevel, gameXp, hasRewards, isXpNone, levelOf, ownMoves, tookTurn, levelProgress, levelReward, readRewards, rewardLines, xpDayStart, xpGrant, xpPingHz, xpInLevel, xpParts, xpShownParts, streakLine, waitLine, type XpFacts } from "../src/xp.ts";
 import { pausedLine, pauseVariable } from "../src/pauses.ts";
 
 const min = 60_000;
@@ -157,26 +157,6 @@ describe("XP and levels (Eric, Nov 9)", () => {
 });
 
 describe("the XP box's fill (Eric, Nov 9: it never skips)", () => {
-  it("the stretches: within a level one; a level-up fills to the end and goes on from empty", () => {
-    expect(xpStretches(6_200, 6_370)).toEqual([{ level: 13, from: 0.4, to: 0.74 }]);
-    expect(xpStretches(6_900, 7_070)).toEqual([
-      { level: 14, from: 0.8, to: 1 },
-      { level: 15, from: 0, to: 0.14 },
-    ]);
-    expect(xpStretches(900, 1000)).toEqual([
-      { level: 2, from: 0.8, to: 1 },
-      { level: 3, from: 0, to: 0 },
-    ]);
-    expect(xpStretches(250, 250)).toEqual([{ level: 1, from: 0.5, to: 0.5 }]);
-  });
-
-  it("its length: 1.5 s up to 2.5 s, longer for more XP; nothing to fill, none", () => {
-    expect(xpFillMs(0)).toBe(0);
-    expect(xpFillMs(1)).toBeGreaterThanOrEqual(XP.fillMs.min);
-    expect(xpFillMs(170)).toBeGreaterThan(xpFillMs(50));
-    expect(xpFillMs(5_000)).toBe(XP.fillMs.max);
-  });
-
   it("the end screen's pings (Eric, Nov 20: \"it sounds like it jumps\"): the pitch follows the XP counted so far, a smooth rise from C6 up a major sixth that a top game holds for about a second; a 100 XP game only climbs a little; the count-up's an octave down", () => {
     const { hz, semitones, topXp, holdMs } = END_SCREEN.ping;
     const top = hz * 2 ** (semitones / 12);
@@ -204,37 +184,6 @@ describe("the XP box's fill (Eric, Nov 9: it never skips)", () => {
     expect(ms - reached).toBeGreaterThan(holdMs * 0.8);
     expect(ms - reached).toBeLessThan(holdMs * 1.3);
     expect(xpPingHz(120, true)).toBeCloseTo(xpPingHz(120) / 2, 6);
-  });
-
-  it("sampled every frame it only rises, by small steps; a level-up reaches the end and starts again from empty", () => {
-    const before = 6_900;
-    const after = 7_070;
-    const ms = xpFillMs(after - before);
-    let last = xpAt(before, after, 0, ms);
-    expect(last).toEqual({ xp: before, level: 14, share: 0.8 });
-    let wraps = 0;
-    for (let t = 16; t <= ms + 16; t += 16) {
-      const now = xpAt(before, after, t, ms);
-      expect(now.xp).toBeGreaterThanOrEqual(last.xp);
-      if (now.level === last.level) {
-        expect(now.share).toBeGreaterThanOrEqual(last.share);
-        // (A 60 fps frame moves the bar no more than 2% of its length.)
-        expect(now.share - last.share).toBeLessThan(0.02);
-      } else {
-        wraps++;
-        expect(now.level).toBe(last.level + 1);
-        expect(last.share).toBeGreaterThan(0.98);
-        expect(now.share).toBeLessThan(0.02);
-      }
-      last = now;
-    }
-    expect(wraps).toBe(1);
-    expect(last).toEqual({ xp: after, level: 15, share: 0.14 });
-  });
-
-  it("the end of a fill is exactly the grant's XP; nothing gained stays put", () => {
-    expect(xpAt(100, 280, 99_999)).toEqual({ xp: 280, level: 1, share: 0.56 });
-    expect(xpAt(250, 250, 0)).toEqual({ xp: 250, level: 1, share: 0.5 });
   });
 });
 
