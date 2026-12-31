@@ -192,6 +192,12 @@
     --hand: 56px;
     --rest: calc(var(--top) + var(--strip) + var(--lane) + var(--bar) + var(--cbar) + var(--hand) + 2 * var(--tray) + 6px + 6 * var(--gap));
   }
+  /* (A queen's +10 beside her 9.5.) */
+  .rb-page.champs .rb-worth {
+    right: 3px;
+    font-size: 11px;
+    letter-spacing: -0.4px;
+  }
 }
 @container rush (min-aspect-ratio: 1 / 1) {
   .rb-page.champs .cb {
@@ -261,6 +267,22 @@
   .rb-page.champs .rb-slot > .cf {
     animation: none;
   }
+}
+
+/* (Under "Level 3": what's new about it.) */
+.rb-count.level {
+  text-align: center;
+}
+.rb-more {
+  margin: 10px auto 0;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: #2b1a02;
+  font: 700 15px/1.25 Archivo, sans-serif;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  text-align: center;
+  width: fit-content;
 }
 
 /* -- An ult goes off: on their arrow's strip, clear of the board and of everything you tap -- */

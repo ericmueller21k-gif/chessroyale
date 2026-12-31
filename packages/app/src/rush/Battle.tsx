@@ -6,7 +6,7 @@ import { testSwitchesAllowed } from "../test-switches.ts";
 import { Painter } from "./draw.ts";
 import { outside, type Met } from "./feel.ts";
 import { ART, drawFigure } from "./figures/index.ts";
-import { BAR_MAX, CARDS, CHAMP_BAR, HAND, TIME_STEPS, TO_WIN, TRAY, cardDef, championDef, heroesIn, unitDef, units, whyNot } from "./rules.ts";
+import { extraPoints, BAR_MAX, CARDS, CHAMP_BAR, HAND, TIME_STEPS, TO_WIN, TRAY, cardDef, championDef, heroesIn, unitDef, units, whyNot } from "./rules.ts";
 import { champion, clockwork, heard, heroCries, rushSong, tapped } from "./hear.ts";
 import { championSoundSteps, playRush } from "./sounds.ts";
 import { CardFace, cardSaid } from "./CardFace.tsx";
@@ -420,7 +420,7 @@ function OneBattle({ decks, champs, skill, onBack, onEnd, still, again }: RushBa
 
   useEffect(() => {
     if (!risen) return;
-    const t = setTimeout(() => setRisen(null), risen === WORDS.go ? 450 : 1300);
+    const t = setTimeout(() => setRisen(null), risen === WORDS.go ? 450 : extraPoints(run.battle) ? 2600 : 1300);
     return () => clearTimeout(t);
   }, [risen]);
 
@@ -507,6 +507,7 @@ function OneBattle({ decks, champs, skill, onBack, onEnd, still, again }: RushBa
 
   const b = run.battle;
   const left = TIME_STEPS - b.tick;
+  const more = extraPoints(b);
   // (A card played by its number leaves from under the mouse, which never says it left.)
   const shown = read && you.hand.includes(read) ? cardDef(read) : null;
   const champShown = champRead && you.champs.cards.includes(champRead.id) ? champRead : null;
@@ -537,7 +538,7 @@ function OneBattle({ decks, champs, skill, onBack, onEnd, still, again }: RushBa
           <>
             <Fig piece={picked} ready={phase !== "loading"} />
             <b>{PIECE_NAME[picked]}</b>
-            <i>{WORDS.points(unitDef(b, 0, picked).points)}</i>
+            <i>{WORDS.points(unitDef(b, 0, picked).points + more)}</i>
             <p>{PIECE_DOES[picked]}</p>
           </>
         )}
@@ -578,7 +579,10 @@ function OneBattle({ decks, champs, skill, onBack, onEnd, still, again }: RushBa
         {hint && phase === "on" && <div class={`rb-hint ${hint}`}>{hint === "tap" ? (mouse ? WORDS.hintTapMouse : WORDS.hintTap) : hint === "aim" ? (mouse ? WORDS.hintAimMouse : WORDS.hintAim) : hint === "hand" ? WORDS.hintHand : run.champs ? WORDS.hintChamp : WORDS.hintCard}</div>}
         {risen && phase === "on" && (
           <div class="rb-over level">
-            <div key={risen} class={`rb-count ${risen === WORDS.go ? "go" : "level"}`}>{risen}</div>
+            <div key={risen} class={`rb-count ${risen === WORDS.go ? "go" : "level"}`}>
+              {risen}
+              {more > 0 && risen !== WORDS.go && <p class="rb-more">{WORDS.scoresMore(more)}</p>}
+            </div>
           </div>
         )}
         {phase === "count" && (
@@ -685,7 +689,7 @@ function OneBattle({ decks, champs, skill, onBack, onEnd, still, again }: RushBa
             <div
               key={p}
               role="button"
-              aria-label={WORDS.tile(PIECE_NAME[p], units(d.cost), d.points)}
+              aria-label={WORDS.tile(PIECE_NAME[p], units(d.cost), d.points + more)}
               data-piece={p}
               class={`rb-piece${mouse && picked === p ? " picked" : ""}${run.bar < d.cost ? " dimmed" : ""}${hint === "hand" && p === "hand" ? " shown" : ""}`}
               onPointerDown={(e) => {
@@ -700,7 +704,7 @@ function OneBattle({ decks, champs, skill, onBack, onEnd, still, again }: RushBa
               {mouse && <span class="rb-key">{KEY_NAMES[i]}</span>}
               <span class="rb-name">
                 {name}
-                <b class="rb-worth">+{d.points}</b>
+                <b class="rb-worth">+{d.points + more}</b>
               </span>
             </div>
           );

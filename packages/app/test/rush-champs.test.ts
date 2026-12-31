@@ -1,7 +1,8 @@
 import { BOSS_ROSTER, RUSH } from "@chessroyale/core";
-import { CHAMPIONS } from "@chessroyale/chess/rush";
+import { CHAMPIONS, championDeck, newBattle, step } from "@chessroyale/chess/rush";
 import { describe, expect, it } from "vitest";
 import { portraitName, portraitOf } from "../src/characters/portraits.ts";
+import { extraPoints } from "../src/rush/rules.ts";
 import { DECK_SIZE, EMPTY, fillUp, filled, putIn, READY, readDeck, takeOut, type Places } from "../src/rush/champs/deck.ts";
 
 /** Rush's champions on screen (docs/areas/rush.md): the ten you pick, what the device keeps, and each one's card. */
@@ -43,4 +44,19 @@ it("each champion has a drawing, and a price the bar can pay", () => {
     expect(portraitOf(portraitName(BOSS_ROSTER.find((b) => b.id === c.id))), c.id).toBeTruthy();
     expect(c.cost >= 1 && c.cost * 1000 <= RUSH.champs.bar.max, c.id).toBe(true);
   }
+});
+
+describe("a piece's points on screen", () => {
+  it("are what it scores as it crosses, at every level, with champions and without", () => {
+    for (const ten of [championDeck(0), []])
+      for (const level of [0, 1, 2]) {
+        const b = newBattle(1, [[], []], [ten, []]);
+        b.tick = level ? RUSH.levelSteps[level - 1]! : 0;
+        step(b, [{ side: 0, do: "send", piece: "pawn" }]);
+        const shown = () => RUSH.pieces.pawn.points + extraPoints(b);
+        b.units[0]!.y = 7999;
+        const said = shown();
+        expect(step(b, []).find((e) => e.e === "crossed")).toMatchObject({ points: said });
+      }
+  });
 });

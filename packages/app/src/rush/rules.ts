@@ -14,6 +14,8 @@ export const CARDS = (RUSH.cards as { on?: boolean }).on === true;
 /** Champions in the battle, and the page for your ten on the start page. Off till the pieces have been played alone (Eric, Dec 31); the scenes have them anyway. */
 export const CHAMPS = (RUSH.champs as { on?: boolean }).on === true;
 export const CHAMP_BAR = RUSH.champs.bar.max;
+/** What each crossing scores on top of its piece's points now: with champions, one more at level 3. */
+export const extraPoints = (b: Battle): number => (b.champions ? RUSH.champs.extraPoints[b.level - 1]! : 0);
 
 /** The tray, from the least a piece costs to the most, so it lights up in order as the bar fills. */
 export const TRAY: readonly PieceId[] = [...PIECES].sort((p, q) => RUSH.pieces[p].cost - RUSH.pieces[q].cost || PIECES.indexOf(p) - PIECES.indexOf(q));

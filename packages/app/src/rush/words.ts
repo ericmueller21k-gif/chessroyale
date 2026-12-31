@@ -39,6 +39,7 @@ export const WORDS = {
   you: "You",
   them: "Computer",
   level: (n: number) => `Level ${n}`,
+  scoresMore: (n: number) => `Every piece that crosses scores ${n} more.`,
   timeUp: "Next to cross wins",
   go: "Go!",
   paused: "Paused",

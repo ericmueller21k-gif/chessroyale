@@ -111,7 +111,7 @@ Names, prices and texts come from the rules' `CHAMPIONS`. `ChampFace.tsx` is a c
 `whyNot`), `over-head.ts` a champion's two bars, `UltBanner.tsx` an ult's names on their arrow's strip. `.rb-page.champs` (`champs.css`) puts each bar over what it
 pays for. `ChampDeck.tsx` is the page for your ten, kept in `hunchess.rush.champs` (`deck.ts`): a gap stays where it is, and Fill the rest uses the ready-made deck.
 `CHAMPS` (`rules.ts`) puts the row in the battle and the page for your ten on the start page; the scenes have champions either way. A tap plays a card (`Runner.ask`, as a
-piece is), Q to T are the five on a computer, and a card that both bars have just come to flashes and sounds. `Battle.tsx` hands `RushBattle`'s `champs` to the rules.
+piece is), Q to T are the five on a computer, and a card that both bars have just come to flashes and sounds. Each point more a crossing scores (`extraPoints`, `rules.ts`) is in the tray's numbers and said under "Level 3". `Battle.tsx` hands `RushBattle`'s `champs` to the rules.
 
 ## Tests
 
