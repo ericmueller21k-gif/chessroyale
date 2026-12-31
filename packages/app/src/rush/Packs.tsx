@@ -17,11 +17,12 @@ const TALL = "(min-width: 1024px)";
 
 /**
  * Ten packs: a tap turns a pack's five cards over, the next tap brings the next pack's. "Open all" goes straight to the end, where the ten
- * best cards show, one a pack. The cards are kept with the first tap (`onOpened`), so leaving half way loses none. `at`: a scene's pack.
+ * best cards show, one a pack. The cards are kept with the first tap (`onOpened`), so leaving half way loses none. `packs` and `at`: a
+ * scene's packs, and the one it's at.
  */
-export function PacksView({ onBack, onOpened, onDeck, seed, at = 0 }: { onBack: () => void; onOpened: (cards: CardId[]) => void; onDeck: () => void; seed?: number; at?: number }) {
+export function PacksView({ onBack, onOpened, onDeck, packs: given, at = 0 }: { onBack: () => void; onOpened: (cards: CardId[]) => void; onDeck: () => void; packs?: CardId[][]; at?: number }) {
   useInnerStep(onBack);
-  const [packs] = useState(() => openPacks(seed ?? seedNow()));
+  const [packs] = useState(() => given ?? openPacks(seedNow()));
   /** How many packs are open: the last of them is on the table (0: the first, still face down). Past the last, the best ten. */
   const [opened, setOpened] = useState(at);
   const told = useRef(at > 0);

@@ -1,16 +1,51 @@
+/**
+ * How a champion's passive and ult look, one file each (`champ-fx/<id>.ts`, `export const LOOKS`), by the names his data gives (`look:` in
+ * packages/chess/src/rush/champions/data/<id>.ts). stage.ts plays them: it knows when and where, a look only draws.
+ * See them all at `?scene=rush-champ`, one at `?scene=rush-champ&who=<id>&power=passive|ult` (ChampScene.tsx says what else it takes).
+ */
+
+/**
+ * On the canvas, in its own pixels, y downward. A piece's or a champion's is the middle of the square it stands on (it follows him as he
+ * moves), so his feet are `FEET` squares lower and his body's middle is over it: `BODY` for a piece, `CHEST` for a champion, `HEAD` his top.
+ */
 export interface At { x: number; y: number }
-export interface Fx { ctx: CanvasRenderingContext2D; sq: number /* a square, in pixels */; ms: number /* since it began */; side: 0 | 1; seed: number; up: 1 | -1 /* the way its side walks on screen: 1 up */ }
+export const FEET = 0.34;
+export const BODY = -0.1;
+export const CHEST = -0.45;
+export const HEAD = -1.4;
+
+export interface Fx {
+  /** Untransformed: one unit is one of the canvas's own pixels, so pictures stamped at whole numbers stay crisp. */
+  ctx: CanvasRenderingContext2D;
+  /** A square, in pixels. */
+  sq: number;
+  /** Since it began. */
+  ms: number;
+  /** Whose: 0 is yours (edged blue), 1 theirs (edged red): `EDGE` in stamp.ts. */
+  side: 0 | 1;
+  /** The same for one thing's whole life, and another one's for the next, so two of them differ. */
+  seed: number;
+  /** The way its side walks on screen: 1 up. */
+  up: 1 | -1;
+}
+
 export interface Look {
-  /** A touch, or a passive or ult's one moment: from the champion to the pieces it reached. */
+  /**
+   * A touch, or a passive's or an ult's one moment: from the champion to the pieces it reached (none: it missed). A shot, a field or a wall
+   * with a `touch` too has it played as it's sent off, `to` where it comes to lie. Pieces he sends (`do: "send"`) are LOOKS.send.touch.
+   */
   touch?: { ms: number; draw(fx: Fx, from: At, to: readonly At[]): void };
   /** Something flying, drawn where it is now. */
   shot?(fx: Fx, at: At): void;
   /** On the ground: half its width and depth in pixels, and how much of its life is left, 1 to 0. `under`: below the pieces. */
   field?: { under?: boolean; draw(fx: Fx, at: At, half: { w: number; h: number }, left: number): void };
-  /** Across files, from its left end; `life` 1 to 0 as it's broken. */
+  /** Across files, from its left end, `at` on the line it stops them at; `life` 1 to 0 as it's broken. */
   wall?(fx: Fx, at: At, width: number, life: number): void;
-  /** A shot's burst, a field's or a wall's end. */
-  end?: { ms: number; draw(fx: Fx, at: At, why: "hit" | "used" | "time" | "broken"): void };
-  /** What a piece wears while a status of this champion is on it (under "on:<status>"); `left` 1 to 0. */
+  /**
+   * On a piece for as long as something of his is on it: LOOKS.frozen.worn is his ice, LOOKS.marked.worn his mark (a status's own name,
+   * `StatusId`). `left`: steps still to go. Left out: the piece is drawn as for anyone's freeze, fire or shield.
+   */
   worn?: { under?: boolean; draw(fx: Fx, at: At, left: number): void };
+  /** A shot's burst, a field's or a wall's end, and a field doing its thing to a piece ("hit", at the piece). A wall's `at` is its middle. */
+  end?: { ms: number; draw(fx: Fx, at: At, why: "hit" | "used" | "time" | "broken"): void };
 }

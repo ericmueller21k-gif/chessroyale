@@ -299,7 +299,7 @@ test("the scoreboard box is built once: the same element and header, the same bo
   // frame, the rest wiping in. Now it's one element for the match: QuickChat.tsx, KeptBox.)
   test.setTimeout(5 * 60_000);
   test.skip(test.info().project.name !== "phone", "a phone's locked screen");
-  await page.setViewportSize({ width: 390, height: 750 });
+  await page.setViewportSize({ width: 390, height: 844 });
   // (A cut after each team's move; loose bots, so you're through it and see the box again.)
   await page.goto("/?debug&pace=quick&mode=crowd&augments=0&rounds=2&clock=20&weakbots=1");
   await soloFromHome(page);
@@ -360,7 +360,7 @@ test("the scoreboard box is built once: the same element and header, the same bo
   expect(b.heads, where).toBe(1);
   // Its place and size never change.
   expect(b.boxes, where).toHaveLength(1);
-  // Never the three rows of a scoreboard that hasn't measured its box yet (on a 390 × 750 phone it shows about nine).
+  // Never the three rows of a scoreboard that hasn't measured its box yet (on a 390 × 844 phone it shows about eight).
   expect(b.fewest, where).toBeGreaterThan(3);
 });
 
