@@ -102,6 +102,17 @@ describe("the 50 v 50's votes during the game online (CROWD_MIDGAME)", () => {
     expect(L.last("p2", "lobby")!.voted!.crowdStageFrom).toBeDefined();
   });
 
+  it("the results carry the board as the game ended, for a page that comes back at the end", () => {
+    const L = setup({ ...modeSettings("crowd", { augments: false }), ...WEAK_BOTS, stageRounds: [], firstStageRounds: 1, roundsPerStage: 1, crowdMoveLimit: 8, crowdMidgame: undefined });
+    L.core.connect(undefined, "Ann", "computer");
+    L.core.connect(undefined, "Bo", "phone");
+    L.core.message("p1", { t: "start" });
+    L.playUntil(() => L.core.record.phase === "results");
+    const end = L.last("p1", "results")!;
+    expect(end.podium).toBeDefined();
+    expect(end.slots?.map((x) => x.fen)).toEqual([L.runner().boards.get(L.runner().state.boards[0]!)!.fen]);
+  });
+
   it("after the first cut and the cut to 4 a side: the people still in vote (bots don't), the winner's change on the board, in the overrides and in the message", () => {
     // (A cut every ply: ?rounds=1. People rank first, so both people are still in at the 6th cut.)
     const L = setup({ ...modeSettings("crowd", { augments: true }), ...WEAK_BOTS, stageRounds: [], firstStageRounds: 1, roundsPerStage: 1, crowdMoveLimit: 30 });

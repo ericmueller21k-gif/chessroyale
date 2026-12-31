@@ -6654,7 +6654,8 @@ export class LobbyCore {
       winner: winner ? this.nameOf(winner.id) : "",
       lossesByStage: Object.fromEntries(this.r.humans.map((h) => [h.id, runner.player(h.id).lossesByStage])),
       standings: rework ? st.map((row) => ({ ...row, ...(rework.players[row.id] ?? {}) })) : st,
-      ...(rework ? { podium: rework.podium } : {}),
+      // (With the last position: the headline's "by checkmate" and move number, for a page that comes back at the end.)
+      ...(rework ? { podium: rework.podium, slots: this.slots() } : {}),
       ...(this.settings.mode === "crowd" ? { gameWinner: runner.gameWinner() } : {}),
       ...(runner.boss?.result ? { bossResult: runner.boss.result } : {}),
       // (The Hidden Boss's bullet clock ran out: he won on time. Read in the same event as the battle ended.)
