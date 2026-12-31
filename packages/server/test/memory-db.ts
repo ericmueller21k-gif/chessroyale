@@ -13,9 +13,41 @@ function bound(values: readonly unknown[]): never[] {
   return values as never[];
 }
 
+/** D1's limit on a LIKE or GLOB pattern, in bytes. */
+const PATTERN_BYTES = 50;
+const patterns = new Map<string, RegExp>();
+/** A LIKE (`escape`: its ESCAPE character) or GLOB pattern as SQLite reads it, refused past D1's limit (Dec 31: SQLite itself takes 50,000 bytes, so every test passed). */
+function pattern(kind: "LIKE" | "GLOB", text: string, escape = ""): RegExp {
+  if (Buffer.byteLength(text) > PATTERN_BYTES) throw new Error(`D1 refuses a ${kind} pattern over ${PATTERN_BYTES} bytes: ${text}`);
+  const key = `${kind}${escape}:${text}`;
+  const had = patterns.get(key);
+  if (had) return had;
+  const plain = (c: string) => c.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&");
+  const [many, one] = kind === "LIKE" ? ["%", "_"] : ["*", "?"];
+  let out = "";
+  const chars = [...text];
+  for (let i = 0; i < chars.length; i++) {
+    const c = chars[i]!;
+    if (escape && c === escape) out += plain(chars[++i] ?? "");
+    else if (c === many) out += ".*";
+    else if (c === one) out += ".";
+    else if (kind === "GLOB" && c === "[") throw new Error("memory-db's GLOB has no [sets]: add them here if a query needs one");
+    else out += plain(c);
+  }
+  const made = new RegExp(`^${out}$`, "su");
+  patterns.set(key, made);
+  return made;
+}
+/** (LIKE takes A to Z as a to z, and no other letters.) */
+const lower = (s: unknown) => String(s).replace(/[A-Z]/g, (c) => c.toLowerCase());
+
 /** An in-memory SQLite standing in for D1: the SQL interface, and a fake D1 binding over the same database. */
 export function memoryDb() {
   const db = new DatabaseSync(":memory:");
+  const like = (p: unknown, text: unknown, escape?: unknown) => (p === null || text === null ? null : Number(pattern("LIKE", lower(p), escape === undefined ? "" : lower(escape)).test(lower(text))));
+  db.function("like", { deterministic: true }, (p, text) => like(p, text));
+  db.function("like", { deterministic: true }, (p, text, escape) => like(p, text, escape));
+  db.function("glob", { deterministic: true }, (p, text) => (p === null || text === null ? null : Number(pattern("GLOB", String(p)).test(String(text)))));
   const sql: Sql = {
     async run(q, ...p) {
       db.prepare(q).run(...bound(p));

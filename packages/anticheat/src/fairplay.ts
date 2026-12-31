@@ -421,24 +421,30 @@ export function playerLevel(matches: readonly LevelInput[], now: number, lv: Lev
   const strong = sustainedStrength(recent, lv);
   if (strong !== null) return { level: "ban", path: "strength", reasons: [`strength: ${strong.toLocaleString("en-US")} average over ${lv.poolStrengthMatches} matches`] };
   const read = reviewAverage(inWindow, lv);
-  if (read.avg >= lv.reviewAverage) return { level: "review", reasons: [averageLine(read, lv)] };
+  if (atReview(read, lv)) return { level: "review", reasons: [averageLine(read, lv)] };
   if (top >= lv.watch) return { level: "watch", reasons: [`a match scored ${top}`] };
   return { level: "none", reasons: [] };
 }
+
+/** A player's average (reviewAverage): over how many matches, and how many of them at the watch bar (`high`). */
+export type ReviewRead = { avg: number; matches: number; high: number };
 
 /**
  * The review's number (Dec 31; `levels.reviewAverage`): the scores of a player's newest `windowMatches` matches with `reviewCounted`
  * counted moves or more (`matches` newest first, already in the window) added up and divided by how many there are, or by `reviewOver`
  * with fewer. So a review rests on several matches, and doesn't come from how many someone plays.
  */
-export function reviewAverage(matches: readonly Pick<LevelInput, "score" | "counted">[], lv: Levels = FAIRPLAY.levels): { avg: number; matches: number } {
+export function reviewAverage(matches: readonly Pick<LevelInput, "score" | "counted">[], lv: Levels = FAIRPLAY.levels): ReviewRead {
   const read = matches.filter((m) => m.counted >= lv.reviewCounted).slice(0, lv.windowMatches);
   // (Scores are in hundredths: the sum is put back on them, so a player exactly at the bar reads as at it.)
-  return { avg: Math.round(read.reduce((t, m) => t + m.score, 0) * 100) / 100 / Math.max(lv.reviewOver, read.length), matches: read.length };
+  return { avg: Math.round(read.reduce((t, m) => t + m.score, 0) * 100) / 100 / Math.max(lv.reviewOver, read.length), matches: read.length, high: read.filter((m) => m.score >= lv.watch).length };
 }
 
+/** Whether a player's average is at the review bar: `levels.reviewAverage` or more, with `reviewMatches` matches or more at the watch bar (one strong match never opens a review by itself). */
+export const atReview = (r: ReviewRead, lv: Levels = FAIRPLAY.levels): boolean => r.high >= lv.reviewMatches && r.avg >= lv.reviewAverage;
+
 /** A review's reason, and the case page's words for it: "9 matches averaged 3.8", or with fewer than `reviewOver`, what they're counted over. */
-export const averageLine = (r: { avg: number; matches: number }, lv: Levels = FAIRPLAY.levels): string =>
+export const averageLine = (r: Pick<ReviewRead, "avg" | "matches">, lv: Levels = FAIRPLAY.levels): string =>
   `${r.matches} ${r.matches === 1 ? "match" : "matches"} averaged ${Math.round(r.avg * 100) / 100}${r.matches < lv.reviewOver ? `, counted over ${lv.reviewOver}` : ""}`;
 
 /**

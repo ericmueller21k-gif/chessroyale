@@ -10,14 +10,14 @@
  * bans, decides appeals, nor changes a ban (fairplay.ts, decide).
  */
 import { ADMIN, ALERTS, CHAT_MOD, FAIRPLAY, RANKED_1V1, controlLabel, duelControl, isTowerItem, towerItem } from "@chessroyale/core";
-import { atBanBar, averageLine, crowdRate, looksHuman, nearBest, skipReason, duelLevel, playerLevel, reviewAverage, type DuelReason, type DuelVerdict, type FairMove, type FairSummary, type ReleaseInput } from "@chessroyale/anticheat";
+import { atBanBar, atReview, averageLine, crowdRate, looksHuman, nearBest, skipReason, duelLevel, playerLevel, reviewAverage, type DuelReason, type DuelVerdict, type FairMove, type FairSummary, type ReleaseInput } from "@chessroyale/anticheat";
 import { toSan, type ChatBlock } from "@chessroyale/chess";
 import { DELETED_NAME, d1Sql, ensureSchema, randomToken, sha256, userFromToken, type Sql, type User } from "./accounts.ts";
 import { bossBattles, bossFlagCounts, bossFlagList, bossFlagOf, clearBossFlag, weighPlayer, type BossBattleRow, type BossFlag } from "./fairplay-bosses.ts";
 import { clausHoldOf, holdOf, releaseClausHold, releaseHold, voidClausHold, voidHold, type ClausHold } from "./santa-match.ts";
 import { GOLDEN_PRESENT } from "./snowman-quest.ts";
 import { SESSION_COOKIE, readCookie, type AccountEnv } from "./api.ts";
-import { LINK_LIVE, OLDER_REVIEW, caseOf, decide, decideAppeal, purgeEvidence, type Appeal, type Case, type CaseMailer } from "./fairplay.ts";
+import { LINK_LIVE, OLDER_REVIEW, PLACE_LINE, caseOf, decide, decideAppeal, purgeEvidence, type Appeal, type Case, type CaseMailer } from "./fairplay.ts";
 import { deepCheckRun, type DeepSearch } from "./fairplay-deep.ts";
 import { checkDuelGames, duelDigestLine, duelEvidence, duelFlagList, duelRelevel, type DuelEvidence, type DuelRead } from "./fairplay-duel.ts";
 import { chatModDetail, decideChat, type ChatLogRow } from "./chat-mod.ts";
@@ -870,7 +870,8 @@ export async function handleAdmin(
     // (The boss results guard's tab: its flags, fairplay-bosses.ts. The 1 v 1 tab: players at watch or review, fairplay-duel.ts.)
     const bosses = status === BOSS_TAB ? await bossFlagList(sql) : null;
     const duels = status === DUEL_TAB ? await duelFlagList(sql) : null;
-    const cases = pool || bosses || duels ? [] : await openCases(sql, now, (LISTS as readonly string[]).includes(status) ? (status as "open") : "open");
+    const reported = status === REPORTED_TAB ? await reportedList(sql, now) : null;
+    const cases = pool || bosses || duels || reported ? [] : await openCases(sql, now, (LISTS as readonly string[]).includes(status) ? (status as "open") : "open");
     // (Pooled with no lock past personAfterDays: their own block above the lists, as appeals are; the pool tab has them all.)
     const long = await longPooled(sql, now);
     const appeals = await sql.all<Appeal & { name: string }>(
@@ -880,7 +881,7 @@ export async function handleAdmin(
       `SELECT l.user_id, l.at, l.action, l.by, l.reason, u.name FROM fairplay_log l LEFT JOIN users u ON u.id = l.user_id
        WHERE l.by != 'detection' AND l.by != 'reports' ORDER BY l.at DESC, l.id DESC LIMIT 40`,
     );
-    return adminPage("Fair play", listPage(cases, appeals, log, status, by, pool, bosses, duels, long), "fairplay");
+    return adminPage("Fair play", listPage(cases, appeals, log, status, by, pool, bosses, duels, long, reported), "fairplay");
   }
   return notFound();
 }
@@ -1009,6 +1010,33 @@ ${suggest.length ? `<p><b class="cleared">${esc(RELEASE_LINES.suggest)}</b> ${su
 ${pool.length ? pool.map(row).join("") : `<tr><td colspan="9" class="muted">Nobody is in the pool.</td></tr>`}</table></div>`;
 }
 
+/** The review page's tab for players reported for cheating with no case open: a report opens none (fairplay.ts askDeep), so no list has them. */
+const REPORTED_TAB = "reported";
+interface Reported {
+  id: string;
+  name: string;
+  latest: number;
+  players: number;
+  asked: number | null;
+}
+/** Players reported for cheating in the last `cleanDays` with no case open, the newest report first. */
+export async function reportedList(sql: Sql, now: number): Promise<Reported[]> {
+  return sql.all<Reported>(
+    `SELECT u.id, u.name, MAX(r.at) AS latest, COUNT(DISTINCT r.reporter) AS players,
+       (SELECT MAX(pl.at) FROM fairplay_log pl WHERE pl.user_id = u.id AND ${PLACE_LINE("pl")}) AS asked
+     FROM reports r JOIN users u ON u.id = r.target
+     WHERE r.reason = 'Cheating' AND r.at > ? AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = u.id AND c.status IN ('watch', 'review', 'pool', 'banned'))
+     GROUP BY u.id ORDER BY latest DESC LIMIT 100`,
+    now - FAIRPLAY.reports.cleanDays * DAY,
+  );
+}
+const REPORTED_ABOUT = `Players reported for cheating in the last ${FAIRPLAY.reports.cleanDays} days who have no case open, the newest report first. A report opens no case by itself: it can ask the deep check to read the player's games, and what the games show decides.`;
+function reportedSection(rows: Reported[]): string {
+  return `<h2>Reported for cheating (${rows.length})</h2><p class="muted">${esc(REPORTED_ABOUT)}</p>
+<div class="card scroll"><table><tr><th>Player</th><th>Newest report</th><th>Reported by</th><th>Deep check last asked</th></tr>
+${rows.length ? rows.map((r) => `<tr><td><a href="/admin/fairplay/case/${esc(r.id)}">${esc(r.name)}</a></td><td>${when(r.latest)}</td><td>${r.players} ${r.players === 1 ? "player" : "players"}</td><td>${r.asked ? when(r.asked) : "–"}</td></tr>`).join("") : `<tr><td colspan="4" class="muted">Nobody.</td></tr>`}</table></div>`;
+}
+
 /** The review page's tab for the boss results guard's flags, and how many battles a player's page lists. */
 const BOSS_TAB = "bosses";
 const BOSS_PAGE_BATTLES = 40;
@@ -1093,8 +1121,9 @@ function listPage(
   bosses: (BossFlag & { name: string | null })[] | null = null,
   duels: Awaited<ReturnType<typeof duelFlagList>> | null = null,
   long: LongPooled[] = [],
+  reported: Reported[] | null = null,
 ): string {
-  const tabs = [...LISTS, BOSS_TAB, DUEL_TAB].map((s) => (s === status ? `<b>${s}</b>` : `<a href="/admin/fairplay?status=${s}">${s}</a>`)).join(" · ");
+  const tabs = [...LISTS, REPORTED_TAB, BOSS_TAB, DUEL_TAB].map((s) => (s === status ? `<b>${s}</b>` : `<a href="/admin/fairplay?status=${s}">${s}</a>`)).join(" · ");
   return `<h1>Fair play</h1>
 <p class="muted">Signed in as ${esc(by.replace("admin:", ""))}. Detection: <b>${esc(FAIRPLAY.enforcement)}</b>${FAIRPLAY.enforcement === "watch" ? " (records only)" : FAIRPLAY.enforcement === "pool" ? " (reviews; a ban level goes to the engine pool, never a ban)" : ""}.</p>
 ${appeals.length ? `<h2>Appeals waiting (${appeals.length})</h2><div class="card scroll"><table><tr><th>When</th><th>Player</th><th>Appeal</th></tr>${appeals
@@ -1106,7 +1135,7 @@ ${long.length ? `<h2>Pooled ${FAIRPLAY.anticheat.personAfterDays} days or more, 
     .join("")}${long.length > LONG_SHOWN ? `<tr><td colspan="3"><a href="/admin/fairplay?status=pool">${long.length - LONG_SHOWN} more: the pool tab</a></td></tr>` : ""}</table></div>` : ""}
 <form class="row" method="get" action="/admin/fairplay/find"><input type="text" name="q" placeholder="A player's id or profile link" aria-label="A player's id or profile link"><button>Open</button></form>
 <h2>Cases</h2><nav>${tabs}</nav>
-${pool ? poolSection(pool) : bosses ? bossSection(bosses) : duels ? duelSection(duels) : `<div class="card scroll"><table><tr><th>Player</th><th>Status</th><th>Why</th><th>Cheating reports (7 d)</th><th>Max score (30 d)</th><th>Latest strength</th><th>Matches</th><th>Updated</th></tr>
+${pool ? poolSection(pool) : bosses ? bossSection(bosses) : duels ? duelSection(duels) : reported ? reportedSection(reported) : `<div class="card scroll"><table><tr><th>Player</th><th>Status</th><th>Why</th><th>Cheating reports (7 d)</th><th>Max score (30 d)</th><th>Latest strength</th><th>Matches</th><th>Updated</th></tr>
 ${cases.length ? cases
     .map(
       (c) =>
@@ -1309,7 +1338,7 @@ export function caseLine(d: CaseDetail, flag: BossFlag | null, held: boolean, no
     const one = Math.max(0, ...recent.map((m) => m.score));
     const read = reviewAverage(inWindow, lv);
     const line =
-      read.avg >= lv.reviewAverage
+      atReview(read, lv)
         ? `${averageLine(read, lv)}, ${timesBar(read.avg, lv.reviewAverage, "review")}`
         : one >= lv.watch
           ? `${recent.length === 1 ? "one match" : `the strongest of ${recent.length}`} scored ${one}, ${timesBar(one, lv.watch, "watch")}`
