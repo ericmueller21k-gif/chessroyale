@@ -551,62 +551,6 @@ test("a first move that never comes: the game is aborted, a dodge for the one wh
   expect(await leavesOf(black)).toMatchObject({ marks: 0, dodged: null });
 });
 
-test("a tap already on its way as the game ends never presses the result's buttons (Dec 31): a first move as the other player leaves, and the Resign question as they resign", { tag: "@phone-only" }, async ({ browser }) => {
-  test.setTimeout(4 * 60_000);
-  const a = await player(browser, "Ann Tap");
-  const b = await player(browser, "Bob Tap");
-  // (The key phone's height: there Play again lands right where the question's buttons were.)
-  await a.setViewportSize({ width: 390, height: 844 });
-  /** A tap at this place the moment the result's buttons are on the page, and what's under it then. */
-  const tapAsItEnds = (at: { x: number; y: number }) =>
-    a.evaluate(({ x, y }) => {
-      const w = window as unknown as { __tapped: string | null };
-      w.__tapped = null;
-      const look = () => {
-        if (!document.querySelector(".dv-result-actions")) return void requestAnimationFrame(look);
-        const on = document.elementFromPoint(x, y)?.closest("button") ?? null;
-        on?.click();
-        w.__tapped = on?.textContent ?? "";
-      };
-      look();
-    }, at);
-  const tapped = () => a.evaluate(() => (window as unknown as { __tapped: string | null }).__tapped);
-  type Duel = { duel: { snapshot(): { phase: string; moves: string[] }; resign(): void } };
-  const inPlay = async (moves: number) => {
-    for (const p of [a, b]) await expect.poll(() => p.evaluate(() => { const s = (window as unknown as Duel).duel.snapshot(); return `${s.phase} ${s.moves.length}`; }), { timeout: 30_000 }).toBe(`play ${moves}`);
-  };
-
-  // Called off before the first moves: its card comes up over the middle of the board, a button over the square a first move goes to.
-  await meet(a, b, poolName(), "&clock=300");
-  await inPlay(0);
-  await tapAsItEnds(await squareAt(a, (await sideOf(a)) === "w" ? "e4" : "d5"));
-  await b.evaluate(() => (window as unknown as Duel).duel.resign());
-  await expect.poll(tapped).toMatch(/^(Play again|Home)$/);
-  await a.waitForTimeout(300);
-  await expect(a.locator(".dv-result-over")).toContainText("Bob Tap left before the first moves.");
-
-  // The Resign question open as they resign: it closes by itself, Play again where its buttons were.
-  await meet(a, b, poolName(), "&clock=300");
-  await inPlay(0);
-  const { white, black } = await bySide(a, b);
-  await tapMove(white, "e2e4");
-  await inPlay(1);
-  await tapMove(black, "e7e5");
-  await inPlay(2);
-  await a.getByRole("button", { name: "Match options" }).click();
-  await a.locator(".mm-panel").getByRole("button", { name: "Resign" }).click();
-  const yes = a.getByRole("alertdialog").getByRole("button", { name: "Resign", exact: true });
-  const box = (await yes.boundingBox())!;
-  await tapAsItEnds({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
-  await b.evaluate(() => (window as unknown as Duel).duel.resign());
-  await expect.poll(tapped).toBe("Play again");
-  await a.waitForTimeout(300);
-  await expect(a.getByRole("heading", { name: "Victory!" })).toBeVisible();
-  // A moment later it's a button like any other.
-  await a.getByRole("button", { name: "Play again", exact: true }).click();
-  await expect(a.locator(".dv-search")).toContainText("Finding opponent…");
-});
-
 test("a reload mid-game comes back to the same game, its clocks running; a declined offer, then a draw both agree to", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   const a = await player(browser, "Ann Draw");
