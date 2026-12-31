@@ -86,7 +86,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   point (a small round world), cut at a rim that forms the horizon. Two tuned sets, the phone's and the computer's,
   blended by the box's width / height (0.6 = all phone, 1.4 = all computer). Zooming out raises the camera, moves it back,
   pitches it down and lets the rim reach further; the page opens zoomed out (`startZoomedOut`). The world is 46 × 46 squares (40 × 40 until slice 6) and wraps both ways. A tap picks the
-  nearest drawn square under it (`pickSquare`). The far band of ground dissolves into the sky; things in it fade, haze
+  nearest drawn square under it (`engine3d.ts`). The far band of ground dissolves into the sky; things in it fade, haze
   and blur, and are drawn whole, never cut by the rim. (Each is softened through a scratch canvas of its own that frame,
   cleared only where it's used: `blitSoft`. Oct 28: one shared canvas, the size of the biggest picture it ever held,
   cleared and copied whole for each thing, cost the frames south of the park, where the whole park and the Colosseum

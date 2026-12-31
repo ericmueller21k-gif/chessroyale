@@ -14,7 +14,8 @@ report, and the load and the bake. Moved from [town-square.md](town-square.md) o
 - **When it can't start** (Eric, Dec 7: "We're not going to support these random ass old phones anyway."). Never the old town. No
   WebGL 2: "Chess Town can't run on this device." at once, nothing loaded. The engine failing to start (`startTown3D` throws: no context,
   or Three.js; its decoded pages let go) or its context lost and not back within `LOST_WAIT_MS` of the page showing: one reload of the 3D
-  town, then "The town didn't load. Please retry." (`Town.tsx fail`, gl-fail.ts), reported as "no-context" or "not-back", then "retry".
+  town; failing again within 2 minutes of that reload (`RETRY_WINDOW_MS`), "The town didn't load. Please retry." with Retry instead of a
+  second reload (`Town.tsx fail`, gl-fail.ts), reported as "no-context" or "not-back", then "retry".
   (Dec 7 to 8 a failing start loaded the old town once instead.) A context lost and back: the loading card comes up, the town's pages are
   fetched again and put on the GPU (`Town3D.refill`, `Town.tsx restoreTown3D`), then it draws again; nothing is drawn meanwhile
   (`dark()`). Guards (unchanged, now on the engine): `e2e/town-street-render.spec.ts` "the street town's WebGL context lost: …",

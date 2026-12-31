@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 // The street town (everyone's since Nov 13), as an admin's (every home): its boxes and its turning camera (Nov 5, round 3).
 vi.mock("../src/town/admin-town.ts", () => ({ ADMIN_TOWN: true }));
 
-const { N, newView, pickSquare, proj, rel, setHeading, setView, wrapI } = await import("../src/town/camera.ts");
+const { N, newView, proj, rel, setHeading, setView } = await import("../src/town/camera.ts");
 const PLAN = (await import("../src/town/street-plan.json")).default;
 const { PROPS } = await import("../src/town/world.ts");
 const { geomOf, streetBoxes, faceLight, wallShade, boxPoint } = await import("../src/town/boxes.ts");
@@ -172,18 +172,4 @@ describe("the street town's camera turns (Nov 5, round 3; round 4 aims it at the
       expect(Math.abs(b.x - a.x)).toBeLessThan(1e-6);
     }
   });
-
-  it("a tap goes through the heading: the square under it is the one drawn there, facing north, east and midway", () => {
-    for (const h of [0, 45, 90]) {
-      const v = view(h);
-      const q = { dx: 0, dz: 0 };
-      const p = { x: 0, y: 0, k: 0, depth: 0 };
-      for (const [c, r] of [[45, 22], [46, 22], [45, 24], [43, 21], [1, 19]] as const) {
-        rel(v, 45, 20, c, r, q);
-        if (!proj(v, q.dx, q.dz, 0, p) || p.y < 0 || p.y > v.H || p.x < 0 || p.x > v.W) continue;
-        expect(pickSquare(v, 45, 20, p.x, p.y), `${c},${r} at ${h}`).toEqual({ c: wrapI(c), r: wrapI(r) });
-      }
-    }
-  });
-
 });

@@ -346,18 +346,6 @@ export function tableLift(v: View, dx: number, dz: number, topPx: number, thickP
 /** Distance from the focus point in rim units (the rim's sideways stretch taken out). */
 // (Math.sqrt, not Math.hypot: called for every thing every frame, and hypot's result is boxed, Nov 27.)
 export const radial = (v: View, dx: number, dz: number): number => Math.sqrt((dx / v.rimX) ** 2 + dz * dz);
-/** The horizon's y at screen x (null off its ends). */
-export function rimYAt(v: View, x: number): number | null {
-  const px = v.rimPx;
-  const py = v.rimPy;
-  for (let i = 1; i < v.rimN; i++)
-    if ((px[i - 1]! - x) * (px[i]! - x) <= 0) {
-      const t = (x - px[i - 1]!) / (px[i]! - px[i - 1]! || 1);
-      return py[i - 1]! + t * (py[i]! - py[i - 1]!);
-    }
-  return null;
-}
-
 /** A drawn square's corners, far-left, far-right, near-right, near-left: (x, y) pairs in q[0..7]. */
 export type Quad = Float64Array;
 
@@ -522,37 +510,6 @@ function turnedSquares(v: View, camX: number, camY: number, nearFirst: boolean, 
     if (visit(colI(cu), rowI(ru), cu, ru, quad)) return true;
   }
   return false;
-}
-
-/** Is (x, y) inside a convex quad? */
-export function inQuad(x: number, y: number, q: Quad): boolean {
-  let pos = 0;
-  let neg = 0;
-  for (let i = 0; i < 4; i++) {
-    const ax = q[2 * i]!;
-    const ay = q[2 * i + 1]!;
-    const bx = q[(2 * i + 2) % 8]!;
-    const by = q[(2 * i + 3) % 8]!;
-    const cross = (bx - ax) * (y - ay) - (by - ay) * (x - ax);
-    if (cross > 0) pos++;
-    else if (cross < 0) neg++;
-  }
-  return pos === 0 || neg === 0;
-}
-
-/** The square under a tap at (x, y) in the box, or null (the sky, or nothing drawn there). Nearest square wins. */
-export function pickSquare(v: View, camX: number, camY: number, x: number, y: number): { c: number; r: number } | null {
-  const rim = rimYAt(v, x);
-  if (rim !== null && y < rim) return null; // the sky, above the horizon
-  let hit: { c: number; r: number } | null = null;
-  forEachSquare(v, camX, camY, true, (c, r, _cu, _ru, q) => {
-    if (!inQuad(x, y, q)) return false;
-    // (Off the world, past the street town's north or south edge: no square.)
-    if (c < 0 || r < 0) return true;
-    hit = { c, r };
-    return true;
-  });
-  return hit;
 }
 
 /** How many rows show between the bottom of the box and the horizon, straight ahead. */
