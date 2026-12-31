@@ -306,14 +306,15 @@ export async function confirmPaid(session: string): Promise<PaidAnswer> {
   return r;
 }
 
-/** Ends the watch before, when another starts. */
+/** Ends the watch before, when another starts: asked one last time. */
 let endWatch: () => void = () => undefined;
 /**
  * After Stripe's form or page: asks how the payment went until it's settled (Dec 23), as PAYMENTS.paidAsk says: soon, then more slowly, and at
  * once when the page is looked at again or the connection comes back. `hear` gets each answer, a failure as "pending" with its line. The
- * coins show in the count as they land (confirmPaid reads the account again), after `stop` too: that only stops the telling.
+ * coins show in the count as they land (confirmPaid reads the account again), after `stop` too: that only stops the telling. `late`: paid,
+ * but heard after another watch took this one's place.
  */
-export function watchPaid(session: string, hear: (r: PaidAnswer) => void): { stop: () => void } {
+export function watchPaid(session: string, hear: (r: PaidAnswer, late?: boolean) => void): { stop: () => void } {
   endWatch();
   const W = PAYMENTS.paidAsk;
   let [telling, over, asking, n] = [true, false, false, 0];
@@ -337,7 +338,7 @@ export function watchPaid(session: string, hear: (r: PaidAnswer) => void): { sto
       })
       .then((r) => {
         asking = false;
-        if (over) return;
+        if (over) return void (telling && r.status === "paid" && hear(r, true));
         if (r.status !== "pending") end();
         else if (++n < W.soon + W.later) timer = setTimeout(ask, n < W.soon ? W.soonMs : W.laterMs);
         if (telling) hear(r);
@@ -345,7 +346,7 @@ export function watchPaid(session: string, hear: (r: PaidAnswer) => void): { sto
   }
   document.addEventListener("visibilitychange", seen);
   addEventListener("online", ask);
-  endWatch = end;
+  endWatch = () => (ask(), end());
   ask();
   return { stop: () => void (telling = false) };
 }
