@@ -24,7 +24,8 @@ function sound(events: readonly RushEvent[]): void {
     } else if (e.e === "crossed") {
       playRush(e.side === 0 ? "cross" : "lost");
       if (e.side === 0) playRush("points");
-    } else if (e.e === "gone") playRush(e.why === "zapped" ? "zap" : "gone", { level: e.why === "faded" ? 0.4 : 0.8 });
+    } else if (e.e === "gone") playRush("gone", { level: e.why === "faded" ? 0.4 : 0.8 });
+    else if (e.e === "zapped") playRush("zap");
     else if (e.e === "bumped") playRush("shove", { level: 0.6 });
     else if (e.e === "hopped") playRush("hop", { level: 0.7 });
     else if (e.e === "turned") playRush("turn", { level: 0.8 });

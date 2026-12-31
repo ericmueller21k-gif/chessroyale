@@ -48,6 +48,8 @@ export const FOOT = 12;
 const HEAD = 51;
 /** A figure's feet are this far under its middle, in squares. */
 const FEET = 0.34;
+/** Lightning's beat between two pieces it jumps to, ms. */
+const JUMP_MS = 60;
 /** A hop in the air, ms (the rules' steps). */
 const HOP_MS = 8 * TICK_MS;
 const heroId = (kind: UnitKind): string => kind.slice("hero:".length);
@@ -105,7 +107,6 @@ export class Painter {
 
   hear(events: readonly RushEvent[], run: Runner, now: number): void {
     const at = now;
-    let zapped: { x: number; y: number; side: Side; kind: UnitKind } | null = null;
     const effect = (id: EffectId, x: number, y: number, side: Side = 0, big?: number, wait = 0) => this.add({ kind: "effect", id, x, y, side, big, at: at + wait });
     const of = (id: number) => run.battle.units.find((u) => u.id === id);
     for (const e of events) {
@@ -128,12 +129,17 @@ export class Painter {
       } else if (e.e === "gone") {
         this.looks.delete(e.unit);
         if (e.why !== "burst") this.fallen.push({ kind: e.kind, side: e.side, x: e.x, y: e.y, up: e.side === 0, at: now });
-        if (e.why === "zapped") {
-          effect("zap", e.x, e.y);
-          // (A fork's lightning runs through the ones of a kind it takes together.)
-          if (zapped && zapped.kind === e.kind && zapped.side === e.side) this.add({ kind: "bolt", x: zapped.x, y: zapped.y, x1: e.x, y1: e.y, side: e.side, at });
-          zapped = e;
-        } else if (e.why === "beaten") effect("puff", e.x, e.y);
+        if (e.why === "beaten") effect("puff", e.x, e.y);
+      } else if (e.e === "acted") this.look(e.unit, now).act = now;
+      else if (e.e === "zapped") {
+        if (e.by !== null) this.look(e.by, now).act = now;
+        // The lightning jumps from piece to piece, a beat for each jump.
+        e.units.forEach((u, i) => {
+          const wait = Math.min(i, 6) * JUMP_MS;
+          effect("zap", u.x, u.y, e.side, undefined, wait);
+          const from = e.units.find((v) => v.id === u.from);
+          if (from) this.add({ kind: "bolt", x: from.x, y: from.y, x1: u.x, y1: u.y, side: e.side, at: at + wait });
+        });
       } else if (e.e === "crossed") {
         this.looks.delete(e.unit);
         const y = e.side === 0 ? RANKS * SQUARE : 0;
