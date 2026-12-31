@@ -568,6 +568,23 @@ describe("the computer", () => {
     expect(alone("normal")).toBeGreaterThan(1.7);
     expect(alone("easy")).toBeGreaterThan(alone("normal"));
   });
+  it.each(["easy", "normal", "hard"] as const)("%s sends its first piece 3 to 5 seconds in, and is never quiet for much over 6 while its bar can pay", (skill) => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const b = newBattle(seed, [[], deckFor(seed)]);
+      const m = newBotMemory(seed + 500);
+      let first = 0;
+      let quiet = 0;
+      while (!b.over) {
+        const ev = step(b, botCommands(b, 1, skill, m));
+        const acted = ev.some((e) => (e.e === "sent" && e.kind !== "tiny") || e.e === "card");
+        if (acted && !first) first = b.tick;
+        quiet = acted ? 0 : b.sides[1].winding || b.sides[1].bar >= 5 * baseDef("pawn").notchCost ? quiet + 1 : quiet;
+        if (first) expect(quiet, `seed ${seed}, step ${b.tick}`).toBeLessThan(140);
+      }
+      expect(first, `seed ${seed}`).toBeGreaterThanOrEqual(60);
+      expect(first, `seed ${seed}`).toBeLessThanOrEqual(100);
+    }
+  });
   it("gets better with its level", () => {
     const wins = (a: BotSkill, c: BotSkill): number => Array.from({ length: 30 }, (_, i) => fight(i + 1, a, c)).filter((b) => b.over?.winner === 0).length;
     expect(wins("normal", "easy")).toBeGreaterThan(18);

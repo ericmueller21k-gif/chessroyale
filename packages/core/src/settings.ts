@@ -10036,8 +10036,6 @@ export const RUSH = {
   } satisfies Record<string, RushPieceSettings>,
   /** A knight goes over the first `hops` pieces in its way at `speed`, coming down right behind each. */
   knight: { hops: 2, speed: 170 },
-  /** A rook uses this many steps of wind for each step it shoves one of the other side's pieces. */
-  rook: { shoveWind: 1 },
   /** A queen that's turned comes back to face the other side by herself after `back` steps, and nothing turns her a second time. */
   queen: { back: 40 },
   /** A bishop pressed against a piece slides off it at this percent of its sideways speed. */
@@ -10066,11 +10064,12 @@ export const RUSH = {
    * the next file. `wrong`: how often (percent) it answers with the wrong piece or a file off. `keep`: the bar it saves for an answer before
    * it attacks. `cards`: how often (percent) it looks at its cards when it decides. `rest`: steps between two attacks of its own, so a first
    * try has time to learn, and `restIdle` while the other side has nothing on the board. `saves`: how often (percent) it saves up for a card of 5 or more once it holds one, attacking with nothing else.
+   * `quiet`: steps without a piece or a card before it sends a light one, so the board is never still for long, and `short`: how often (percent) that one is wound too little to get across.
    * `care`: what a card must be worth right then to be played, in percent of its cost.
    */
   bot: {
-    easy: { think: 37, sees: 40, aim: 6, wrong: 42, keep: 1000, cards: 15, rest: 480, restIdle: 560, saves: 15, care: 110 },
-    normal: { think: 24, sees: 28, aim: 4, wrong: 22, keep: 2500, cards: 20, rest: 450, restIdle: 390, saves: 20, care: 150 },
-    hard: { think: 8, sees: 12, aim: 2, wrong: 8, keep: 3000, cards: 60, rest: 60, restIdle: 60, saves: 50, care: 160 },
+    easy: { think: 39, sees: 40, aim: 6, wrong: 42, keep: 1000, cards: 15, rest: 480, restIdle: 850, quiet: 85, short: 75, saves: 15, care: 110 },
+    normal: { think: 25, sees: 28, aim: 4, wrong: 14, keep: 2500, cards: 10, rest: 450, restIdle: 620, quiet: 85, short: 90, saves: 20, care: 150 },
+    hard: { think: 8, sees: 10, aim: 2, wrong: 8, keep: 3000, cards: 60, rest: 60, restIdle: 60, quiet: 90, short: 0, saves: 50, care: 160 },
   },
 } as const;
