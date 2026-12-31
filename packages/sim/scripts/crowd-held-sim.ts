@@ -84,6 +84,9 @@ interface RoomRead {
   picks: Record<string, number>;
 }
 const model = (JSON.parse(readFileSync(MODEL_FILE, "utf8")) as Record<string, Models>).mixed!;
+// (How much more a strength matters in real people than in the simulation's: `spread` on the first month of real games. The second month tests it.)
+const REAL_SLOPE = (process.env.REAL_SLOPE ?? "0.11,0.11,0.17").split(",").map(Number);
+for (const read of READS) model[read] = { ...model[read], slope: model[read].slope.map((b, k) => b + REAL_SLOPE[k]!) };
 const rooms = new Map<Pos, RoomRead[]>();
 export function roomFor(pos: Held, others = PEOPLE): RoomRead {
   let all = rooms.get(pos);
@@ -143,8 +146,8 @@ export const HONEST: Who[] = [
 ];
 /** Told apart from the rest: these can look like an engine for an honest reason. */
 export const APART: Who[] = [
-  ...[2, 4, 6].map((n) => flat(1700, { name: `${n} prepared engine moves a match`, play: (p, own, k) => (k < n ? p.cheat[0]! : own) })),
-  flat(1700, { name: "Prepared to move 10 (ply 20), 1700 after", play: (p, own) => (p.ply < 20 ? p.cheat[0]! : own) }),
+  // (Prepared for this many of their own moves from the first that counts, FAIRPLAY.signals.bookPlies.)
+  ...[2, 4, 6, 8, 10].map((n) => flat(1700, { name: `${n} prepared engine moves a match`, play: (p, own) => (p.ply < FAIRPLAY.signals.bookPlies + 2 * n ? p.cheat[0]! : own) })),
   ...[1600, 2000, 2400, 2600].map((e) => flat(e, { name: `Always the likeliest move, maia ${e}`, likeliest: true })),
 ];
 const user = (name: string, elo: number, play: NonNullable<Who["play"]>): Who => ({ name, honest: false, elo: () => elo, rating: () => elo, play });
@@ -344,6 +347,16 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       if ([5, 10, 20, 30].includes(m + 1)) for (const f of folk) f.at.push(Math.round(f.top * 100) / 100);
     }
     for (const f of folk) console.log(JSON.stringify({ k: f.w.name, h: f.w.honest, apart: false, run: { "either.tg": f.at }, shut: f.shut, end: f.now }));
+  }
+  if (mode === "spread") {
+    // How much people of one strength differ from each other in finding the best move (and a good one), past the luck of the draw: every
+    // real player's counted picks with the room's chances, one line a pick.
+    for (const s of sides) for (const pos of s) {
+      const room = roomFor(pos);
+      if (skipReason(fairMove(pos, room, pos.real!.move)) !== null) continue;
+      const twin = person(pos, pos.real!.elo);
+      console.log(JSON.stringify({ p: pos.real!.p, g: pos.real!.g, elo: pos.real!.elo, c: classOf(pos, "either", pos.real!.move), t: classOf(pos, "either", twin), h: [...room.h.either].map((x) => Math.round(x * 1e4) / 1e4) }));
+    }
   }
   if (mode === "real") {
     const by = new Map<number, Held[][]>();
