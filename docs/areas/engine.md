@@ -20,7 +20,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   One that dies in the middle of a search says nothing (Dec 31): `UciEngine` (`work`) starts it afresh after `DEVICE_ENGINES.silentMs` (10 s) without
   a line, or twice the time the search's nodes take at `slowNps` if that's longer (never over its `movetime` plus 10 s), and searches again, with
   the same numbers. Silent again: `gone`. The pool leaves it out, solo hands the search to its next engine (`withSpares`), and with none left, or
-  none finishing a search for `sparesMs` (20 s), the page says "Something went wrong" with Reload, the battle kept with your move in it. Tests: `uci-silent.test.ts`, `engine-silent.test.ts`.
+  none finishing a search for its own first wait and `sparesMs` (20 s for 250k nodes), `SoloMatch.stuck` keeps the battle and stops it, then shows "Something went wrong" with Reload. Tests: `uci-silent.test.ts`, `engine-silent.test.ts`.
 - **The best move is the highest-scored pick** (`docs/decisions/2026-10-16-the-best-move-is-the-highest-scored.md`):
   the judge's best (the top-8 search's first line, or what the re-check made best), unless a pick scored above it
   (`bestOf` in `packages/core/src/scoring.ts`; a tie keeps the judge's best). `resolveBoard` names it on every path, so

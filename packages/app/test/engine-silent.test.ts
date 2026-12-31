@@ -22,6 +22,9 @@ class FakeWorker {
   /** Whether a search asked for now ends its worker: the first it's true for, or (`none`) every one. */
   static dies: (() => boolean) | null = null;
   static none = false;
+  /** How long a worker takes to start (ms), and its speed (nodes a second; none given: at once). */
+  static boot = 1;
+  static nps = Infinity;
   onmessage: ((e: { data: string }) => void) | null = null;
   onerror = null;
   dead = false;
@@ -33,12 +36,12 @@ class FakeWorker {
     if (!String(url).includes("stockfish")) this.dead = true;
     else FakeWorker.made.push(this);
   }
-  say(line: string) {
-    setTimeout(() => this.onmessage?.({ data: line }), 1);
+  say(line: string, ms = 1) {
+    setTimeout(() => this.onmessage?.({ data: line }), ms);
   }
   postMessage(c: string) {
     if (this.dead || typeof c !== "string") return;
-    if (c === "uci") this.say("uciok");
+    if (c === "uci") this.say("uciok", FakeWorker.boot);
     if (c === "isready") this.say("readyok");
     if (c.startsWith("position fen ")) this.fen = c.slice(13);
     if (c.startsWith("setoption name MultiPV")) this.lines = Number(c.split(" ").at(-1));
@@ -50,8 +53,9 @@ class FakeWorker {
     }
     this.searches++;
     const moves = (c.split("searchmoves ")[1]?.split(" ") ?? legalMoves(this.fen)).slice(0, this.lines);
-    moves.forEach((m, i) => this.say(`info depth 9 multipv ${i + 1} score cp 0 wdl ${500 - i} 0 ${500 + i} pv ${m}`));
-    this.say(`bestmove ${moves[0] ?? "(none)"}`);
+    const ms = 1 + (Number(/nodes (\d+)/.exec(c)?.[1] ?? 0) / FakeWorker.nps) * 1000;
+    moves.forEach((m, i) => this.say(`info depth 9 multipv ${i + 1} score cp 0 wdl ${500 - i} 0 ${500 + i} pv ${m}`, ms));
+    this.say(`bestmove ${moves[0] ?? "(none)"}`, ms);
   }
   terminate() {
     this.dead = true;
@@ -93,6 +97,7 @@ const ALONE = { ...raid, bossId: "grex", bossFixedElo: 1600, bossAloneClock: tru
 const floor = { towerFloor: 2, bossId: "gingerbread", bossIds: ["gingerbread", "clown"], bossAvoid: "" } satisfies Partial<Settings>;
 const FLOOR = { ...raid, ...floor } as Settings;
 
+const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const board = (m: SoloMatch) => m.runner.boards.get(m.runner.state.boards[0]!)!;
 const pick = (m: SoloMatch) => {
   const move = (m.runner.crowdAllowed() ?? legalMoves(board(m).fen))[0]!;
@@ -108,6 +113,8 @@ beforeEach(() => {
   FakeWorker.made = [];
   FakeWorker.dies = null;
   FakeWorker.none = false;
+  FakeWorker.boot = 1;
+  FakeWorker.nps = Infinity;
   vi.stubGlobal("Worker", FakeWorker);
   vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
   vi.stubGlobal("location", { search: "", origin: "http://x", protocol: "http:", host: "x" });
@@ -229,10 +236,10 @@ describe("an engine silent once started afresh too", () => {
     pick(m);
     await until(() => m.phase.kind === "play" && board(m).history.length === 2, "your next turn, on the second engine", 15_000);
     expect(crashes).toEqual([]);
-    // (None left: 20 s for the engines after the first.)
+    // (None left: 20 s for the engines after the first, a 250k search's own first wait and sparesMs.)
     FakeWorker.none = true;
     const mine = pick(m);
-    await step(sparesMs - 2000);
+    await step(silentMs + sparesMs - 2000);
     expect(crashes).toEqual([]);
     await step(4000);
     expect(crashes).toHaveLength(1);
@@ -281,6 +288,116 @@ describe("an engine silent once started afresh too", () => {
     expect(done).toHaveLength(4);
     await step(60_000);
     expect(none).not.toHaveBeenCalled();
+  });
+
+  describe("the page to reload up: nothing goes on behind it", () => {
+    /** A battle kept in memory, your turn come and 8 s of it gone; `page` waits for the page. */
+    async function battle(settings = ALONE) {
+      const on = await engines(3);
+      const m = new SoloMatch(on, "Ann", settings, false, false);
+      const kept = { game: null as KeptGame | null, keeps: 0, ended: 0 };
+      m.kept = { keep: (g: KeptGame) => void ((kept.game = structuredClone(g)), kept.keeps++), end: () => void kept.ended++ } as unknown as SoloMatch["kept"];
+      m.start();
+      await until(() => m.phase.kind === "play", "your turn");
+      await step(8000);
+      return { on, m, kept };
+    }
+    const page = () => until(() => crashes.length > 0, "the page to reload", 200_000);
+    const stands = (m: SoloMatch, kept: { game: KeptGame | null; keeps: number; ended: number }) => ({ moves: board(m).history.length, phase: m.phase.kind, result: m.runner.boss?.result ?? null, ...structuredClone(kept) });
+
+    it("on your turn: your clock doesn't run out, the battle stays kept, and a resume has the time that was left", async () => {
+      const { on, m, kept } = await battle();
+      const bank = m.runner.player("you").bankMs;
+      pick(m);
+      // (Dead from his turn on: the searches for your next one find out.)
+      await until(() => m.phase.kind === "boss", "his turn");
+      FakeWorker.none = true;
+      const turn = until(() => m.phase.kind === "play", "your next turn").then(() => Date.now());
+      const began = await turn;
+      await page();
+      const used = Date.now() - began;
+      expect(m.phase.kind).toBe("play");
+      const then = stands(m, kept);
+      expect(Math.abs(kept.game!.turnMs! - used), "the turn's time as it stood").toBeLessThan(500);
+      const deadline = (m.phase as { deadline: number }).deadline - Date.now();
+      await step(10 * 60_000);
+      // (Reload pressed: the page goes, which keeps a battle still on.)
+      (m as unknown as { goneAway(): void }).goneAway();
+      expect(stands(m, kept)).toEqual(then);
+      expect(kept.ended).toBe(0);
+      expect(crashes).toHaveLength(1);
+      m.dispose();
+      FakeWorker.none = false;
+      for (const e of on) giveUp(e);
+      const again = new SoloMatch(await engines(3), "Ann", ALONE, false, false);
+      void again.resume(kept.game!);
+      await until(() => again.phase.kind === "play", "your turn again");
+      const left = (again.phase as { deadline: number }).deadline - Date.now();
+      expect(Math.abs(left - deadline), `${left} left, ${deadline} then (bank ${bank})`).toBeLessThan(1000);
+      again.dispose();
+    });
+
+    it("an engine that answers after it: his move isn't played, and nothing more is kept", async () => {
+      const { on, m, kept } = await battle();
+      giveUp(on[0]!);
+      FakeWorker.dies = () => true;
+      FakeWorker.boot = 12_000;
+      pick(m);
+      await page();
+      const then = stands(m, kept);
+      await step(12 * 60_000);
+      expect(stands(m, kept)).toEqual(then);
+      expect(kept.ended).toBe(0);
+      m.dispose();
+    });
+
+    for (const first of [0, 1])
+      it(`two boards, board ${first + 1} the one that finds out: both stop, kept with your clock as it stood`, async () => {
+        const on = await engines(3);
+        const made: SoloMatch[] = [];
+        const results: unknown[] = [];
+        const make = () =>
+          new TwoBoardMatch({ opponents: [{ bossId: "gingerbread", maia: 900 }, { bossId: "grex", maia: 900 }], keep: "t", onResult: (r) => void results.push(r) }, (o) => {
+            const m = new SoloMatch(on, "Ann", { ...ALONE, bossId: o.bossId }, false, false);
+            made.push(m);
+            return soloBoard(m);
+          });
+        const pair = make();
+        pair.start();
+        await until(() => made.every((m) => m.phase.kind === "play"), "your turn on both");
+        await step(5000);
+        FakeWorker.none = true;
+        pick(made[first]!);
+        await page();
+        const raw = localStorage.getItem("brc.pairKept")!;
+        const bank = pair.bankLeft();
+        const then = made.map((m) => [board(m).history.length, m.phase.kind]);
+        expect(Math.abs((JSON.parse(raw) as { bank: number }).bank - bank)).toBeLessThan(200);
+        expect(bank).toBeLessThan(pair.bankSeconds * 1000);
+        await step(30 * 60_000);
+        for (const m of made) (m as unknown as { goneAway(): void }).goneAway();
+        expect(made.map((m) => [board(m).history.length, m.phase.kind])).toEqual(then);
+        expect(pair.bankLeft()).toBe(bank);
+        expect(localStorage.getItem("brc.pairKept")).toBe(raw);
+        expect(results).toEqual([]);
+        expect(crashes).toHaveLength(1);
+        pair.dispose();
+      });
+  });
+
+  it("solo: a spare dead once in a handed 700k re-check starts afresh and answers, with no page to reload", async () => {
+    const on = await engines(3);
+    FakeWorker.nps = 90_000;
+    const none = vi.fn();
+    const [first] = withSpares(on, none);
+    giveUp(on[0]!);
+    FakeWorker.dies = () => true;
+    let answered = 0;
+    const from = Date.now();
+    void first!.scoreMovesAt(START, ["e2e4", "d2d4"], 700_000).then(() => (answered = Date.now() - from));
+    await step(60_000);
+    expect(none).not.toHaveBeenCalled();
+    expect(answered).toBeGreaterThan(28_000);
   });
 
   it("the speed check: asked of the next engine when one refuses it, and afresh after none could", async () => {

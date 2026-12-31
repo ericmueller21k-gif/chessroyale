@@ -4828,10 +4828,10 @@ export interface JudgeConfig {
  * there too, it's given up (chess uci.ts, `work`). A search can be silent for nearly its whole budget: measured over 120 positions, at most
  * 249,507 of 250k nodes, 268,137 of 300k, 698,522 of 700k and 989,418 of 1M. So a device is taken to do `slowNps` nodes a second and a search
  * gets twice that long over its own budget, never under `silentMs` (one with a time limit: that and `silentMs`, if it's less); its second
- * try `silentAgainMs` at least. In a solo battle the engines left then have `sparesMs` together to finish a search (or its own first wait,
- * if longer) before the page to reload shows: a minute in all, however many engines the device has (the director's call).
+ * try `silentAgainMs` at least. In a solo battle the engines left then have that search's own first wait and `sparesMs` together to finish
+ * one before the page to reload shows: a minute in all for a 250k search, however many engines the device has (the director's call).
  */
-export const DEVICE_ENGINES = { startLateMs: 8_000, giveUpMs: 30_000, slowNps: 50_000, silentMs: 10_000, silentAgainMs: 30_000, sparesMs: 20_000 };
+export const DEVICE_ENGINES = { startLateMs: 8_000, giveUpMs: 30_000, slowNps: 50_000, silentMs: 10_000, silentAgainMs: 30_000, sparesMs: 10_000 };
 
 export const JUDGES: JudgeConfig = {
   /** The switch: off, the lobby's host scores every round as before (one device, the engine server re-checking close calls). */

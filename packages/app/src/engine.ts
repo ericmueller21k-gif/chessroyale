@@ -151,8 +151,8 @@ export const SEARCHES = new Set<PropertyKey>(["topMoves", "topMovesAt", "scoreMo
 
 /**
  * Solo's engines, each handing a search it refuses (it's gone, uci.ts) to the next one here. None left, or none of them finishing a
- * search for DEVICE_ENGINES.sparesMs (or a handed search's own first wait, if longer: a slow phone's healthy engine): `none` is told,
- * once, and the search waits forever, so whatever awaits it ends there.
+ * search for the longest handed search's own first wait and DEVICE_ENGINES.sparesMs more (a slow phone's healthy engine; one started
+ * afresh meanwhile): `none` is told, once, and the search waits forever, so whatever awaits it ends there.
  */
 export function withSpares<E extends object>(engines: readonly E[], none: (e: EngineGone) => void): E[] {
   let told = false;
@@ -167,7 +167,7 @@ export function withSpares<E extends object>(engines: readonly E[], none: (e: En
     told = true;
   };
   const handOn = (e: EngineGone, waitMs: number) => {
-    limit = Math.max(handed++ ? limit : DEVICE_ENGINES.sparesMs, waitMs);
+    limit = Math.max(handed++ ? limit : 0, waitMs + DEVICE_ENGINES.sparesMs);
     if (handed > 1 || told) return;
     quiet = 0;
     tick = setInterval(() => (quiet += 1000) >= limit && over(e), 1000);
