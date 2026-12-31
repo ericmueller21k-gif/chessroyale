@@ -45,4 +45,13 @@ export function duel(up: PieceId, down: PieceId, seed = 1, file = 3): [number, n
   return play(line(up), line(down), { seed }).points;
 }
 
-export const other = (side: Side): Side => (side === 0 ? 1 : 0);
+/** Nothing but one piece, as often as the bar has it, on the file with the fewest of the other side's pieces. */
+export const spammer = (piece: PieceId) => (b: Battle, side: Side): Command[] => {
+  const s = b.sides[side];
+  const notches = notchesFor(piece);
+  if (s.winding) return s.winding.notches >= notches ? [{ side, do: "send" }] : [];
+  if (s.bar < notches * baseDef(piece).notchCost) return [];
+  const n = (f: number): number => b.units.filter((u) => u.side !== side && Math.abs(u.x - f * 1000 - 500) < 700).length * 10 + ((f * 5 + b.tick) % 8);
+  const file = [0, 1, 2, 3, 4, 5, 6, 7].sort((p, q) => n(p) - n(q))[0]!;
+  return [{ side, do: "aim", file }, { side, do: "wind", piece }];
+};
