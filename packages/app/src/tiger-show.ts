@@ -245,8 +245,6 @@ export function pumpShows(rec: TigerShow | null, balloon: PumpBalloon | null, cl
   return { anim: hold, since: 0, look, wake: wakeOf(nextAt) };
 }
 
-/** The pump's animation name for a stage, for tests and the e2e: `stage1`, `stage3Knight`, `readyQueen`… */
-export const pumpStageAnim = (shape: BalloonShape, stage: number, ready = false): string => (ready ? pumpAnim("ready", PIECE_OF[shape]) : pumpAnim("stage", PIECE_OF[shape], stage as Stage));
 export const flyAnim = (shape: BalloonShape) => `fly${cap(PIECE_OF[shape])}`;
 export const landAnim = (shape: BalloonShape) => `land${cap(PIECE_OF[shape])}`;
 

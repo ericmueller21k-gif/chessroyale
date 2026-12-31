@@ -14,7 +14,7 @@ import { fromServer } from "../i18n/server-line.ts";
 import { LastStandCard } from "../components/LastStand.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
 import { ChatSection, chatOf, useMedia } from "../components/QuickChat.tsx";
-import { GUEST_LINES, crowdFinalists, openRating, rankedMinHumans } from "@chessroyale/core";
+import { GUEST_LINES, openRating, rankedMinHumans } from "@chessroyale/core";
 import { limitedGuest } from "../account.ts";
 import { goSignUp } from "../signup-prompt.ts";
 import { FdButton } from "../components/FrontDoor.tsx";
@@ -81,9 +81,6 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
   const simul = match.phase.kind === "results" ? match.phase.simul : undefined;
   // (`board`: you played one of its boards, nothing counts for or against you; `watched`: a Crowd final's others, your place stands.)
   const noResult = match.phase.kind === "results" ? match.phase.noResult : undefined;
-  // Boss battle: those still standing at the end share the result (a raid's whole crowd fought; the Crowd's, its
-  // finalists: crowdFinalists, the top 4).
-  const survived = !!match.boss && !match.boss.kills.some((k) => match.isYou(k.id)) && (match.boss.raid || placement <= crowdFinalists("boss"));
   const me = standings.find((s) => s.isYou);
   const scariest = standings
     .filter((s) => s.rating !== null)

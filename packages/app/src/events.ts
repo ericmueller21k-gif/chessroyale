@@ -13,7 +13,6 @@ import {
   type CupPage,
   type CupPast,
   type CupSummary,
-  type CupYou,
 } from "@chessroyale/core";
 import { account, api, badAnswer, failureOf, having, type AccountFailure } from "./account.ts";
 
@@ -68,12 +67,6 @@ export function pullNow(g: CupYourGame | null, pulled: ReadonlySet<string>, busy
   if (!g || g.over || pulled.has(g.code) || busy) return false;
   if (onScreen && (onScreen.code === g.code || onScreen.phase !== "over")) return false;
   return true;
-}
-
-/** You in the current event (null: not signed up). */
-export function youNow(l: CupList | null = list): CupYou | null {
-  const e = currentEvent(l);
-  return e && l ? (l.you[e.id] ?? null) : null;
 }
 
 /** It starts within seconds, or its time has come and the answer here is from before: ask often, so 0:00 turns into Live (Dec 24). */

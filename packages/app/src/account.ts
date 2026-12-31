@@ -1497,9 +1497,6 @@ export const KEY_LOST_LINE = "We couldn't reach the server. Tap Buy to try again
 export const SIGNED_OUT_LINE = "You signed out before this was bought, so no coins were spent.";
 export const NEEDS_ACCOUNT_LINE = "Make a free account to buy.";
 
-/** How many of a boss crate ("boss-tiger") you hold, unopened, as your locker has it now. */
-export const bossCrateCount = (crate: string): number => state.profile?.locker?.bossCrates?.[crate] ?? 0;
-
 /**
  * An admin's test grant to themselves: crate keys, a boss's tokens, crates, Coin Boost Crates and Crate Bonuses (Nov 26), coins (Dec 22)
  * (once: postOnce). Your locker comes back with it; your coins are read again.

@@ -88,7 +88,6 @@ export function tagText(names: readonly string[]): string {
  * board; "off": none. Off on a device's first match (`SQUADS_LOBBY.replay.mode`).
  */
 export type ReplayMode = "off" | "two" | "all";
-export const REPLAY_MODES: readonly ReplayMode[] = ["off", "two", "all"];
 
 /** The next setting a tap gives: off → the last 2 → all → off. */
 export const nextReplayMode = (m: ReplayMode): ReplayMode => (m === "off" ? "two" : m === "two" ? "all" : "off");
@@ -160,7 +159,6 @@ export const COACH_MARKS = [
   { id: "replay", target: ".rp-btn", text: "Tap to replay moves: the last 2, all of them, or off." },
   { id: "boards", target: ".sq-match.ours", text: "Tap a board to watch it. Tap yours to come back." },
 ] as const;
-export type CoachMark = (typeof COACH_MARKS)[number];
 
 const COACH_KEY = "brc.squads.coach";
 let coachFor: string | null = null;

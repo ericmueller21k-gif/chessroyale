@@ -427,7 +427,6 @@ export class CrowdDemo implements GameView {
   }
   private bots = () => this.runner.state.players.filter((p) => p.isBot).map((p) => p.id);
   private sideOf = (id: string) => this.runner.player(id).colour ?? "w";
-  private team = () => this.standings().filter((s) => !s.out && s.team === "w");
 
   /** The picking team's bots decide: most of them on the game's move, the rest on their own. */
   private async planPicks(): Promise<void> {

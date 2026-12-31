@@ -42,10 +42,6 @@ export function difficultyMaia(id: BossDifficultyId = chosenDifficulty()): numbe
   return BOSS_DIFFICULTY.find((d) => d.id === id)?.maia ?? 1400;
 }
 
-/** A difficulty's name on screen ("Hard"). */
-export function difficultyLabel(id: BossDifficultyId): string {
-  return BOSS_DIFFICULTY.find((d) => d.id === id)?.label ?? "Medium";
-}
 
 /**
  * Boss alone's level for a boss: the rating it picks its moves at, your difficulty's (difficultyMaia, Oct 18: whatever

@@ -91,7 +91,6 @@ import {
   isPlayable,
   liveStrip,
   purityOddsText,
-  romanDivision,
   tierItems,
   unlockBosses,
   zoneControl,
@@ -102,7 +101,7 @@ import {
   type SquadsSettings,
   type UltQuietSettings,
 } from "@chessroyale/core";
-import { clockLabel, defaultClock } from "@chessroyale/chess/squads";
+import { clockLabel } from "@chessroyale/chess/squads";
 import { anchorsOf, parse, plainText, type Block } from "./markdown.ts";
 import { powersLine } from "../power-words.ts";
 import { COIN_WORDS, count, gamesOfPlay, price } from "../payments.ts";
@@ -501,7 +500,6 @@ function crates(src: HandbookSources): HandbookSection {
   const onlyHere = src.bossRideColors.filter((id) => !src.colors.some((c) => c.name === itemColor(id).name)).map((id) => itemColor(id).name);
   const pTotal = sum(src.purity.map((b) => b.weight)) || 1;
   const purity = src.purity.map((b) => `| ${b.low === b.high ? `exactly ${num(b.low, 1)}%` : `${num(b.low, 1)}% to ${num(b.high, 1)}%`} | ${purityOddsText(b.weight, pTotal)} |`).join("\n");
-  const X = src.xp;
   const bp = src.bossCratePrice;
   // (The Shop's crates for coins, Dec 13: each price, and the Boss Crate's and the bundle's odds as their pop-ups say them.)
   const S = src.shopCrates;

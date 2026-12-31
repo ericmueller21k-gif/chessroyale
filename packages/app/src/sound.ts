@@ -463,15 +463,11 @@ export function forgetAudioFile(url: string) {
 /** (For the tests) The recorded files whose decoded audio is kept now. */
 export const decodedFilesNow = (): string[] => [...decoded.keys()];
 
-/** Fetches and decodes a recorded file a screen will play (`fileSample`), if sound has been made ready. */
-export function warmFile(url: string) {
-  if (ctx) void loadFile(url);
-}
-/** A file loaded by `warmFile`; still loading, it plays as soon as it's in (or never, if it failed). */
-function fileSample(url: string, at: number, level = 1) {
+/** A recorded file; still loading, it plays as soon as it's in (or never, if it failed). */
+function fileSample(url: string, at: number) {
   const buf = decoded.get(url);
-  if (buf) return startBuffer(buf, at, level, 1);
-  void loadFile(url).then((b) => b && ctx && !muted && startBuffer(b, Math.max(at, ctx.currentTime), level, 1));
+  if (buf) return startBuffer(buf, at, 1, 1);
+  void loadFile(url).then((b) => b && ctx && !muted && startBuffer(b, Math.max(at, ctx.currentTime), 1, 1));
 }
 
 /** The God King's sword-raise shouts, one at random each time (`gkHyuah`). */

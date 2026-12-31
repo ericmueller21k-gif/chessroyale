@@ -16,7 +16,6 @@ const EVERY_MS = 60_000;
 let state: ServerStatus = { paused: [], banner: null };
 const listeners = new Set<() => void>();
 
-export const serverStatus = () => state;
 export const isPaused = (what: Pausable) => state.paused.includes(what);
 /** The bosses resting, by id (a solo game's `bossesOff`, the boss menu). */
 export const pausedBosses = () => bossesOff(state.paused);

@@ -107,10 +107,9 @@ function eventType(): string {
 }
 
 /**
- * The events WebKit surely counts as a tap (a gesture): an iPhone's tick plays inside them. In a pointer event (a
- * board's press or lift) it waits for the touch's own `touchend` (or the `click`), which follows within the same tap.
+ * In a pointer event (a board's press or lift) an iPhone's tick waits for the touch's own `touchend` (or the `click`), which follows within
+ * the same tap: WebKit surely counts those as a gesture, and a tick plays only inside one.
  */
-const GESTURES = new Set(["touchend", "click", "mouseup", "keydown", "keyup"]);
 const WAIT_MS = 600;
 let waiting: { n: number; at: number } | null = null;
 let listening = false;
