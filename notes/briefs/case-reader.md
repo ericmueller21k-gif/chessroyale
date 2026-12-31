@@ -31,7 +31,7 @@ session_01JuCWRroZbnvRLFgebHi6PR have today's best rules and numbers. The case r
 
 **Limits**
 - It gives a reading. It changes nobody's status: first it runs beside today's rules and is only logged; what it may decide later is Eric's and the director's.
-- Detection only. Nothing here tells anyone how to go unnoticed; weak spots and catch rates go to the director by message, never in a file, commit, PR or report on GitHub.
+- Detection only. Nothing here tells anyone how to go unnoticed; since tonight (Eric) numbers and weak spots may stand on your lane's page in `notes/anticheat/`; the exam's kept-back kinds never do.
 - The repository is public: code may be there. The lead proposes where the trained numbers live (not in the repository).
 - No paid service, no API. Learning runs on GitHub's machines (8 at a time for the whole anti-cheat group: share the queue) or in your own container. Running it for a player: about a second on the residents' host; give the cost at 1,000 and 10,000 players a day.
 - Licenses: data and any model used must allow it; list them. Maia stays a separate program as today (AGPL).

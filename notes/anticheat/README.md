@@ -1,0 +1,90 @@
+# HunChess AntiCheat: start here
+
+Everything we know, are building and still can't do, in one place, for any agent that lends a hand. Eric, Dec 31: "we definitely need all of this somewhere consolidated … where the agents can be collaboratively kind of seeing this."
+He knows the repository is public and decided that numbers and weak spots may stand here. **Not here:** which kinds of engine user the locked exam keeps back (the builders read this page), names of real players, keys, anything
+about accounts, coins or sign-in, and step-by-step ways to act on a hole that's open today (say what must be fixed, not how to use it).
+
+Live system: `docs/areas/fairplay.md` (main), code `packages/anticheat`, `packages/server/src/fairplay*.ts`, the host's program `scripts/residents/`. Reports: `reports/fairplay*.md`, `reports/anticheat-pool.md`. Reviewer's API: `docs/fairplay-reviewer.md`.
+**Each lane keeps its own page here: `notes/anticheat/<lane>.md`** (newest first: what was tried, on how many players, the result, dead or alive). Edit only your own; the director keeps this one.
+
+## What Eric wants
+- "The best anti-cheat chess system"; released only once it's robust. Honest players come first: no idea ships that flags more of them.
+- Blatant engine users sure within 3 to 5 games. **Top priority among part-time users: spikes,** a run of moves far above their level, in game after game. Two or three spread-out engine moves a game: low priority.
+- Flagged by mistake: watched until the number falls; out of the pool fast (he'd like 3 or 4 games). Someone who stops cheating and gets out is fine; who goes on is locked or comes back.
+- A strong player playing stronger still (2500 like 2800) should stand out against how 2500s play.
+- They aren't told. It runs by itself, start to finish; a person only when somebody writes in. No API bill: scheduled agents run on his plan. Small server costs are fine (he OK'd about 12 cents a day per 1,000 players); anything bigger is asked first.
+
+## The stages
+| Stage | How in | What it means | How out |
+|---|---|---|---|
+| Watch | a first sign | deeper checks; nothing changes for them | 30 quiet days |
+| Review (gray area) | stronger evidence | off others' ladders; a person or later the rules decide | reads clean (being built: closes itself) |
+| The silent pool | 1 v 1: review level; crowd: the pool's bar | they meet only pooled players and practice bots | 1 v 1 today: 10 solid clean games (median 30 games in the sim); crowd: one look after 20 matches |
+| The lock (sure) | goes on in the pool | being built: no trading, gifts, parties or Weekly Cup, off everyone else's boards; they still earn as anyone; nothing to pay back if we were wrong | a person |
+| Ban | a person only | can't sign in | an appeal by email |
+
+True texts only: "Trading isn't available right now.", "You can't join a party right now.", "You can't join the Weekly Cup right now." Never a made-up error.
+
+## How it reads a player today
+- **1 v 1:** each move against what people of that level play (Maia-3, up to about 2400 here), over many games; the engine's 2nd and 3rd choices; a deep check with the full network. Moves are scored by both players' devices, checked by our host.
+- **Crowd modes (50 v 50, Squads, raids):** each match's score from strength, hard finds against the room, timing, look-aways; a deep re-check; levels over matches.
+- **The judges:** devices that score a round are audited by the engine server and struck when their numbers don't hold.
+
+## Numbers so far (Dec 31; simulated unless it says real; small samples: directions, not promises)
+| What | Today | Best tried |
+|---|---|---|
+| 1 v 1, engine every move | all found, median 1 to 4 games by level (trial) | |
+| 1 v 1, engine on 40% / 30% / 20% of moves at 1500, reviewed by 30 games (trial, easier than real games) | 95% / 40% / 3% | |
+| the same at 2100 | 75% / 5% / 0% | |
+| 1 v 1, runs of 4 to 8 engine moves in a game, 90 games | 0 to 3% | the case reader's own pass mark |
+| 1 v 1, only in hard moments, 30 games | 100% of 40 at 1500 and at 2100 (trial) | |
+| 1 v 1, 2400 and up, engine on 40% of moves or less | 0% | |
+| 1 v 1 honest, 30 games, real people | 3 of 5,125 reviewed | |
+| Strong every-move users past Maia's range, 85 deep reads a day | 28% | 92% with their games read first; HELD: also flags prepared strong players |
+| Crowd, engine every move: median match pooled | 3 to 6 | 2 ("room record" with an early bar) |
+| Crowd, 30% / 20% of moves, pooled within 30 matches | 0 / 0 | 57 to 71% / 19 to 23% |
+| Crowd honest, sent to review within 30 matches | about 41 per 1,000 human-like, nearly all strong; 0 pooled | 0 of 100 real people pooled or watched by the record |
+| Way out, 1 v 1, honest | median about 30 games | 8 to 10 games on evidence (tiny sample) |
+| Way out, crowd, honest | 55% freed | 95%, middle 9 matches |
+
+## Known weak spots (help wanted)
+1. **Prepared players.** Honest people who play many memorized engine moves look like engine users to every check. One rule for all lanes: leave out what's prepared, or judge only later moves (the crowd's first test: counting from move 15 took them from 58 to 100% pooled to at most 1%).
+2. **Bursts** (spikes): barely seen today.
+3. **Engine on under a third of moves,** worse the stronger the player; past Maia's range only the deep check sees anything.
+4. Someone on the engine in some games only, or who picks among sound moves that look human.
+5. Somebody who stops in the pool gets out as fast as an honest player: accepted, if the second stay is stricter.
+6. Squads has no data of its own; the crowd rests mostly on simulated people.
+7. Two devices scoring a game could agree on a wrong number: our host will re-score a few random moves (planned).
+8. Things that aren't engines: win trading, second accounts, losing on purpose. A lane since tonight.
+
+## Tried and dead (don't redo without a new reason)
+- One threshold per match in the crowd, and a review by the best one or two matches: piles up honest strong players. Replaced by the average of the newest 10 (claude/fair-reviews).
+- Think time as evidence by itself (the December run on real games): separates too poorly.
+- Deep-checking only a side's heaviest moves: hardly better than the devices' numbers (90% against 88%; the full check 97%). A quarter of the nodes on every move looks as good at a quarter of the time: needs hundreds of honest sides.
+- Counting clean moves alone to leave the pool (every 30%-user got out at 80 moves). It has to be evidence toward a person.
+- Simulated honest players to measure the honest rate: too odd. Honest rates come from real people's games (Lichess open database, names dropped).
+
+## Who's on what
+| Lane, page | Branch | Session |
+|---|---|---|
+| Case reader A: stories and odds, `case-reader-a.md` | claude/case-reader | session_01JuCWRtzK5BdM6e4Jjv9TRF |
+| Case reader B: a model that learns, `case-reader-b.md` | claude/case-reader-b | session_01JuCWRrJ1rMx8Byd29d8Rfv |
+| Real people's games, `people.md` | claude/case-people | session_01JuCWRshoMrTsGtJPryYBTB |
+| Test players and the locked exam, `exam.md` | claude/case-exam | session_01JuCWRsb82UXtJx5iJxaQgE |
+| 1 v 1 rules, `duel.md` | claude/anticheat-duel | session_01JuCWRroZbnvRLFgebHi6PR |
+| Crowd rules (room record), `crowd.md` | claude/anticheat-crowd | session_01JuCWRsxLEWTcmfGWm5e5nJ |
+| Ideas from public games, `ideas.md` | claude/anticheat-ideas | session_01JuCWRsQqeitAY9iJ8E9GAB |
+| Cost, speed, the deep check's order, `speed.md` | claude/anticheat-speed (PR #1995) | session_01JuCWRuLityjszPahDDxDSW |
+| The devices that score, `judges.md` | claude/anticheat-judges | session_01JuCWRtWVkafY8ikhuYHd1q |
+| Fairer reviews and reports, `reviews.md` | claude/fair-reviews | session_01JuCWRvsuuFqCZXYjFaLYq8 |
+| What the lock does, `lock.md` | claude/after-caught | session_01JuCWRs95cnjMGpLHsu9cwE |
+| Running by itself, support mail, `by-itself.md` | claude/fairplay-runs-itself | session_01JuCWRsY8TEHRznCmRthSDn |
+| Not engines: win trading and second accounts, `not-engines.md` | claude/anticheat-not-engines | see STATUS |
+| The whole thing at once, a season with cheaters in it, `season.md` | claude/anticheat-season | see STATUS |
+| The modes without a check of their own, `modes.md` | claude/anticheat-modes | see STATUS |
+
+The two case-reader builders don't read each other's page until both have had one run of the exam.
+
+## How a change gets in
+Beats what's live at the same or a lower honest rate, on people it never saw → its own PR, full lane, an independent reviewer → merged by the director. Anything new that judges people runs logged only first. GitHub's machines: 8 at a time for the whole group, more overnight when the director says so.
+Before the opening: the bars can be set by a server secret (`FAIRPLAY_BARS`), so the public code needn't show the exact ones in use.
