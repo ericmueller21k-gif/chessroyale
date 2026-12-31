@@ -80,7 +80,8 @@ const latheMeet = (rows: readonly (readonly [number, number])[]): Meet => (o, d)
     const q = b * b - a * c;
     if (q < 0 || Math.abs(a) < 1e-9) continue;
     const s = Math.sqrt(q);
-    for (const t of [(-b + s) / a, (-b - s) / a]) {
+    for (let w = 0; w < 2; w++) {
+      const t = (w ? -b - s : -b + s) / a;
       if (t <= best) continue;
       const z = o[2] + d[2] * t;
       if (z < z0 || z > z1) continue;
@@ -125,7 +126,10 @@ const boxMeet: Meet = (o, d) => {
 };
 
 /** A board cut to an outline (across, up), `half` thick each way, its edges rounded `round` deep. */
-const cutMeet = (line: readonly (readonly [number, number])[], half: number, round: number): Meet => (o, d) => {
+const cutMeet = (line: readonly (readonly [number, number])[], half: number, round: number): Meet => {
+  // Which way round it was drawn says which side of each edge is out.
+  const way = Math.sign(line.reduce((s, [bx, bz], i) => { const [ax, az] = line[(i || line.length) - 1]!; return s + ax * bz - bx * az; }, 0));
+  return (o, d) => {
   let best = -Infinity;
   let n: V3 = [0, 1, 0];
   const edge = (x: number, z: number): { in: boolean; far: number; nx: number; nz: number } => {
@@ -157,7 +161,6 @@ const cutMeet = (line: readonly (readonly [number, number])[], half: number, rou
   for (let i = 0, j = line.length - 1; i < line.length; j = i++) {
     const [ax, az] = line[j]!;
     const [bx, bz] = line[i]!;
-    // The side's own way out: found by which side of it is in.
     const [ex, ez] = [bz - az, ax - bx];
     const den = ex * d[0] + ez * d[2];
     if (Math.abs(den) < 1e-9) continue;
@@ -167,11 +170,11 @@ const cutMeet = (line: readonly (readonly [number, number])[], half: number, rou
     const u = ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2 || 1);
     if (u < 0 || u > 1) continue;
     const l = Math.hypot(ex, ez) || 1;
-    const s = edge(ax + (bx - ax) * 0.5 + (ex / l) * 0.05, az + (bz - az) * 0.5 + (ez / l) * 0.05).in ? -1 : 1;
     best = t;
-    n = [(ex / l) * s, 0, (ez / l) * s];
+    n = [(ex / l) * way, 0, (ez / l) * way];
   }
   return best === -Infinity ? null : { t: best, n };
+  };
 };
 
 /** A turned body's outline drawn smooth through a few heights. */
