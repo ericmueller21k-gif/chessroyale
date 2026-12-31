@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { test } from "./helpers.ts";
+import { asAdmin, test } from "./helpers.ts";
 
 /**
  * Rush (docs/areas/rush.md), the battle: the way in from /rush, the hold that winds a piece and the letting go that sends it, a card, the
@@ -156,4 +156,39 @@ test("every piece in the tray and every card's picture is drawn whole", async ({
     await expect(page.locator(".rb-hand .rc-pic > *")).toHaveCount(3, { timeout: 60_000 });
     await expect.poll(() => cut(page), `${width} x ${height}`).toEqual([]);
   }
+});
+
+test("only the key that holds a piece lets it go", async ({ page }) => {
+  test.skip(test.info().project.name === "phone", "a keyboard's");
+  await page.addInitScript(() => localStorage.setItem("hunchess.rush.hints", "wind aim card"));
+  await page.goto("/?scene=rush-live");
+  await inBattle(page);
+  const winding = () => battle(page, (b) => b.sides[0]!.winding?.piece ?? null);
+  await page.keyboard.down("Space");
+  await expect.poll(winding).toBe("pawn");
+  await page.keyboard.press("w");
+  // (Two steps on: anything it said has been heard.)
+  const from = await battle(page, (b) => b.tick);
+  await expect.poll(() => battle(page, (b) => b.tick)).toBeGreaterThan(from + 2);
+  expect(await winding()).toBe("pawn");
+  await page.keyboard.up("Space");
+  await expect.poll(() => mine(page)).toHaveLength(1);
+});
+
+test("an admin's home keeps Auto chess's card until Rush has been opened on the device", async ({ page }) => {
+  await asAdmin(page);
+  await page.goto("/?nolanding");
+  const rush = page.getByRole("button", { name: "Rush", exact: true });
+  const auto = page.locator(".rd-card", { hasText: "Auto chess" });
+  await expect(auto).toBeVisible();
+  // (Known as an admin by now: the card would have changed.)
+  await page.evaluate(() => fetch("/api/me"));
+  await expect(rush).toHaveCount(0);
+  await page.goto("/rush");
+  await expect(page.locator(".rk-start .fd-play")).toBeVisible();
+  await page.goto("/?nolanding");
+  await expect(rush).toBeVisible();
+  await expect(auto).toHaveCount(0);
+  await rush.click();
+  await expect(page.locator(".rk-start .fd-play")).toBeVisible();
 });
