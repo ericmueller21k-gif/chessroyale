@@ -389,21 +389,23 @@ function pushing(ms: readonly Mover[]): [Mover, Mover][] {
 }
 
 function settle(line: readonly Mover[]): void {
-  let up = 0;
-  let down = 0;
+  const ups: number[] = [];
+  const downs: number[] = [];
   let dead = 0;
   let upSpeed = Infinity;
   let downSpeed = Infinity;
   for (const { u, def, going, push } of line) {
     if (!going) dead += push;
-    else if (u.dir === 1) up += push;
-    else down += push;
+    else (u.dir === 1 ? ups : downs).push(push);
     if (going) {
       const speed = u.resting || has(u, "stuck") ? 0 : def.speed;
       if (u.dir === 1) upSpeed = Math.min(upSpeed, speed);
       else downSpeed = Math.min(downSpeed, speed);
     }
   }
+  // (Only the strongest few of a line push.)
+  const most = (pushes: number[]): number => pushes.sort((p, q) => q - p).slice(0, RUSH.pushers).reduce((n, p) => n + p, 0);
+  const [up, down] = [most(ups), most(downs)];
   const net = up - down;
   const v = net === 0 ? 0 : Math.trunc(((net > 0 ? upSpeed : downSpeed) * net) / (up + down + dead));
   for (const m of line) m.vy = v;

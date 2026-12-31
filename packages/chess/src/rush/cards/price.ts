@@ -6,7 +6,7 @@
  *   - An effect on both sides costs under half of one on theirs alone.
  *   - Pieces a card sends cost a little less than winding them would (they come where the card says, not where you'd choose).
  *   - A stronger card of a family always costs at least 1 more than the one below it, and a legendary at least 6.
- *   - A hero is 7.9, and what he does as he lands is half its own.
+ *   - A hero is 6, and what he does as he lands is half its own.
  * The numbers are set by whole decks of each kind against each other: `rush-balance.ts decks` and `effects` (reports/rush-balance.md).
  */
 import { RUSH } from "@chessroyale/core";
@@ -42,7 +42,7 @@ export function worthOf(e: CardEffect): number {
     case "bar": return (0.4 * e.amount) / UNIT;
     case "draw": return 0.6 * e.count;
     case "upgrade": return 0.8 + (Math.abs(e.percent) / 100) * 1.6 * UPGRADE[e.stat] * (e.kinds === "all" ? 2.6 : 0.7 + 0.3 * e.kinds.length);
-    case "hero": return 7.9;
+    case "hero": return 6;
   }
 }
 

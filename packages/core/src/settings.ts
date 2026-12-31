@@ -10014,10 +10014,12 @@ export const RUSH = {
   cards: { hand: 3, max: 5, drawSteps: 240 },
   /** Two pieces pass each other when their middles are this far apart sideways, in percent of both radiuses (along the file they need all of it). */
   lane: 62,
+  /** How many pieces of a line push at once, the strongest first. */
+  pushers: 2,
   /** What a stopped or frozen piece weighs against a push, in percent of its own push. */
   deadWeight: 50,
   pieces: {
-    pawn: { points: 1, walk: "straight", speed: 58, push: 26, hp: 70, hit: 1, radius: 380, windPerNotch: 29, notches: 7, notchCost: 170 },
+    pawn: { points: 1, walk: "straight", speed: 58, push: 26, hp: 75, hit: 1, radius: 380, windPerNotch: 29, notches: 7, notchCost: 160 },
     passer: { points: 1, walk: "straight", speed: 95, push: 6, hp: 16, hit: 1, radius: 380, windPerNotch: 20, notches: 6, notchCost: 310 },
     knight: { points: 3, walk: "hop", speed: 62, push: 10, hp: 30, hit: 1, radius: 400, windPerNotch: 29, notches: 7, notchCost: 760 },
     bishop: { points: 3, walk: "diagonal", speed: 52, push: 14, hp: 70, hit: 2, radius: 390, windPerNotch: 31, notches: 7, notchCost: 535 },
@@ -10053,7 +10055,7 @@ export const RUSH = {
   /** A hand gives each friend it touches this many notches, once. */
   hand: { notches: 3 },
   /** A broker leaves a tiny pawn with `notches` of wind every `every` steps. */
-  broker: { every: 45, notches: 5 },
+  broker: { every: 40, notches: 5 },
   /**
    * A hero a card drops: a notch takes it `perNotch` thousandths of a square, and every `every` steps it strikes the other side's pieces on
    * its file for `damage`. `plain`: one with no build of its own (packages/chess/src/rush/heroes.ts).
@@ -10067,8 +10069,8 @@ export const RUSH = {
    * `care`: what a card must be worth right then to be played, in percent of its cost.
    */
   bot: {
-    easy: { think: 40, sees: 40, aim: 6, wrong: 42, keep: 1000, cards: 15, rest: 480, restIdle: 560, saves: 15, care: 110 },
-    normal: { think: 26, sees: 28, aim: 4, wrong: 28, keep: 2500, cards: 20, rest: 450, restIdle: 360, saves: 20, care: 150 },
-    hard: { think: 10, sees: 14, aim: 2, wrong: 8, keep: 3000, cards: 60, rest: 60, restIdle: 60, saves: 50, care: 160 },
+    easy: { think: 37, sees: 40, aim: 6, wrong: 42, keep: 1000, cards: 15, rest: 480, restIdle: 560, saves: 15, care: 110 },
+    normal: { think: 26, sees: 28, aim: 4, wrong: 24, keep: 2500, cards: 20, rest: 450, restIdle: 360, saves: 20, care: 150 },
+    hard: { think: 8, sees: 14, aim: 2, wrong: 8, keep: 3000, cards: 60, rest: 60, restIdle: 60, saves: 50, care: 160 },
   },
 } as const;

@@ -67,10 +67,38 @@ describe("what beats what", () => {
       expect(o.events.some((e) => e.e === "turned" && e.unit === 1), piece).toBe(false);
     }
   });
-  it("a queen breaks whatever comes at her alone, but a jester turns her and two clocks finish her", () => {
+  it("a queen breaks whatever comes at her alone, but two rooks, four clocks or a line of pawns stop her", () => {
     for (const piece of ["pawn", "fork", "hand", "broker", "king", "passer"] as const) expect(play([{ piece: "queen" }], [{ piece }]).points, piece).toEqual([9, 0]);
-    better("jester", "queen");
-    expect(play([{ piece: "queen" }], [{ piece: "clock" }, { piece: "clock", at: 30 }]).points[0]).toBe(0);
+    expect(play([{ piece: "queen" }], line("clock", 4)).points[0]).toBe(0);
+    expect(play([{ piece: "queen" }], line("pawn", 4)).points[0]).toBe(0);
+    expect(play([{ piece: "queen" }], line("rook", 2)).points[0]).toBe(0);
+  });
+  it("a queen a jester turns comes back by herself, and nothing turns her a second time", () => {
+    for (const side of [0, 1] as const) {
+      const sent: [Sent[], Sent[]] = side ? [line("jester", 2), [{ piece: "queen" }]] : [[{ piece: "queen" }], line("jester", 2)];
+      const b = play(...sent, { steps: 1 }).b;
+      const queen = b.units.find((u) => u.kind === "queen")!;
+      const ways: number[] = [];
+      // The two jesters stand right in front of her.
+      const { b: near } = play(...sent, { steps: 20 });
+      const her = near.units.find((u) => u.kind === "queen")!;
+      near.units.filter((u) => u.kind === "jester").forEach((u, i) => Object.assign(u, { x: her.x, y: her.y + her.dir * (900 + i * 800), dx: 0, next: 999 }));
+      for (let i = 0; i < 160; i++) {
+        step(near, []);
+        ways.push(her.dir * queen.dir);
+      }
+      expect(ways.filter((w, i) => i > 0 && w !== ways[i - 1]).length + (ways[0] === -1 ? 1 : 0), `side ${side}`).toBe(2);
+      expect(ways.filter((w) => w === -1).length, `side ${side}`).toBe(RUSH.queen.back);
+      expect(ways.at(-1)).toBe(1);
+    }
+  });
+  it("a clock that's stomped or touched by a jester goes off where it stands", () => {
+    for (const piece of ["king", "jester"] as const) {
+      const o = play([{ piece: "clock", notches: 8 }], [{ piece, file: 3 }], { steps: 160 });
+      expect(o.events.some((e) => e.e === "burst" && e.unit === 1), piece).toBe(true);
+      expect(o.events.some((e) => e.e === "turned" && e.unit === 1), piece).toBe(false);
+      expect(o.points, piece).toEqual([0, 0]);
+    }
   });
   it("a king turns knights and pawns", () => {
     better("king", "knight");
@@ -350,7 +378,7 @@ describe("the cards' parts", () => {
     const from = theirs(shoved)!.y;
     expect(theirs(later(shoved, 18))!.y).toBeGreaterThan(from);
     expect(theirs(later(shoved, 1))!.y).toBeLessThan(8000);
-    expect(theirs(with_([{ do: "damage", who: "theirs", where: "file", amount: 60 }]))).toBeUndefined();
+    expect(theirs(with_([{ do: "damage", who: "theirs", where: "file", amount: baseDef("pawn").hp }]))).toBeUndefined();
     expect(theirs(with_([{ do: "zapSame", where: "file", amount: 20 }]))!.hp).toBe(baseDef("pawn").hp - 20);
     expect(with_([{ do: "wall", ranks: 2, steps: 90, hp: 50 }]).walls).toHaveLength(2);
     expect(theirs(later(with_([{ do: "pull", steps: 60 }]), 50))).toMatchObject({ x: 4000 });
@@ -401,7 +429,7 @@ describe("the cards' parts", () => {
   });
   it("stops the other side at a wall until it's worn down", () => {
     const b = with_([{ do: "wall", ranks: 1, steps: 400, hp: 30 }]);
-    later(b, 85);
+    later(b, 60);
     expect(theirs(b)!.y).toBe(2000 + baseDef("pawn").radius);
     later(b, 60);
     expect(b.walls).toHaveLength(0);
@@ -427,9 +455,9 @@ describe("the cards' parts", () => {
   });
   it("adds upgrades up for its own side alone", () => {
     const b = with_([{ do: "upgrade", kinds: ["pawn"], stat: "hp", percent: 50 }], { type: "passive" });
-    expect(unitDef(b, 0, "pawn").hp).toBe(90);
+    expect(unitDef(b, 0, "pawn").hp).toBe(Math.round(baseDef("pawn").hp * 1.5));
     expect(unitDef(b, 0, "rook").hp).toBe(baseDef("rook").hp);
-    expect(unitDef(b, 1, "pawn").hp).toBe(60);
+    expect(unitDef(b, 1, "pawn").hp).toBe(baseDef("pawn").hp);
   });
   it("draws only what the level allows, and lower ones still at level 3", () => {
     registerCards([card("one", []), card("three", [], { tier: 3 })]);

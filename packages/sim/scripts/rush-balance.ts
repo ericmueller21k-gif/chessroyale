@@ -150,6 +150,20 @@ async function main(): Promise<void> {
       console.log("good v good: " + shape(rs!));
       return;
     }
+    case "heroes": {
+      const h = WAYS.find((w) => w.name === "heroes")!;
+      const rest = WAYS.filter((w) => ["good", "one, answers", "spread, ans.", "defends", "many cards"].includes(w.name));
+      const out = await run([...rest.map((c): Job => ({ a: h, c, seeds: [1, 1 + n] })), { a: { ...good, deck: "heroes" }, c: good, seeds: [1, 1 + 2 * n] }]);
+      console.log("saves for heroes, v " + rest.map((c, i) => `${c.name} ${pct(wins(out[i]!), n)}`).join(", ") + `; good with a deck of them v good ${pct(wins(out.at(-1)!), 2 * n)}`);
+      return;
+    }
+    case "one": {
+      const one = WAYS.find((w) => w.name === "one, answers")!;
+      const rest = WAYS.filter((w) => ["good", "spread, ans.", "defends", "many cards"].includes(w.name));
+      const out = await run(rest.map((c): Job => ({ a: one, c, seeds: [1, 1 + n] })));
+      console.log("one file, and it answers, v " + rest.map((c, i) => `${c.name} ${pct(wins(out[i]!), n)}`).join(", "));
+      return;
+    }
     case "mains": {
       // Why each piece wins or loses as a side's main one: what becomes of it, and what the good player does with the bar meanwhile.
       const ps = ALL_PIECES.filter((p) => !of || of.includes(p));
