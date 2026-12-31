@@ -9996,11 +9996,11 @@ export const RUSH = {
   endStep: 6000,
   /** The steps levels 2 and 3 start at (0:45 and 1:45). */
   levelSteps: [900, 2100],
-  bar: { start: 4000, max: 10000, perStep: 20, crossBack: 300,
+  bar: { start: 4000, max: 10000, perStep: 18, crossBack: 300,
     /** How fast it fills at each level, in percent of `perStep`. */
-    byLevel: [100, 100, 100],
+    byLevel: [100, 100, 270],
     /** More of it for the side that's behind, in percent for each point. */
-    behind: 0 },
+    behind: 3 },
   /** Holding a piece pours a notch in this often. The first goes in at the touch. */
   notchSteps: 4,
   /** A stopped piece goes after this many steps. */
@@ -10021,11 +10021,11 @@ export const RUSH = {
     bishop: { points: 3, walk: "diagonal", speed: 48, push: 14, hp: 70, hit: 2, radius: 390, windPerNotch: 33, notches: 7, notchCost: 620 },
     rook: { points: 5, walk: "straight", speed: 30, push: 60, hp: 300, hit: 3, radius: 460, windPerNotch: 32, notches: 7, notchCost: 520 },
     queen: { points: 9, walk: "straight", speed: 27, push: 40, hp: 140, hit: 6, radius: 450, windPerNotch: 40, notches: 9, notchCost: 1000 },
-    king: { points: 4, walk: "straight", speed: 50, push: 30, hp: 110, hit: 2, radius: 430, windPerNotch: 36, notches: 7, notchCost: 650 },
+    king: { points: 4, walk: "straight", speed: 50, push: 30, hp: 110, hit: 2, radius: 430, windPerNotch: 36, notches: 7, notchCost: 720 },
     jester: { points: 2, walk: "wander", speed: 42, push: 10, hp: 34, hit: 1, radius: 390, windPerNotch: 38, notches: 7, notchCost: 460 },
     clock: { points: 2, walk: "straight", speed: 40, push: 16, hp: 50, hit: 1, radius: 390, windPerNotch: 28, notches: 8, notchCost: 300 },
     hand: { points: 1, walk: "straight", speed: 62, push: 8, hp: 24, hit: 1, radius: 380, windPerNotch: 30, notches: 6, notchCost: 220 },
-    fork: { points: 2, walk: "straight", speed: 50, push: 14, hp: 50, hit: 1, radius: 380, windPerNotch: 32, notches: 7, notchCost: 420 },
+    fork: { points: 2, walk: "straight", speed: 50, push: 14, hp: 50, hit: 1, radius: 380, windPerNotch: 32, notches: 7, notchCost: 480 },
     broker: { points: 2, walk: "straight", speed: 24, push: 16, hp: 70, hit: 1, radius: 400, windPerNotch: 60, notches: 7, notchCost: 500 },
     /** The tiny pawn a broker leaves; it comes with `broker.notches` of its own wind. */
     tiny: { points: 1, walk: "straight", speed: 56, push: 8, hp: 10, hit: 1, radius: 290, windPerNotch: 28, notches: 5, notchCost: 0 },
@@ -10063,8 +10063,8 @@ export const RUSH = {
    * `care`: what a card must be worth right then to be played, in percent of its cost.
    */
   bot: {
-    easy: { think: 34, sees: 40, aim: 6, wrong: 40, keep: 1000, cards: 15, rest: 100, restIdle: 560, saves: 15, care: 110 },
-    normal: { think: 18, sees: 22, aim: 4, wrong: 16, keep: 2500, cards: 35, rest: 40, restIdle: 360, saves: 60, care: 150 },
+    easy: { think: 40, sees: 40, aim: 6, wrong: 42, keep: 1000, cards: 15, rest: 480, restIdle: 560, saves: 15, care: 110 },
+    normal: { think: 23, sees: 28, aim: 4, wrong: 28, keep: 2500, cards: 35, rest: 200, restIdle: 360, saves: 60, care: 150 },
     hard: { think: 8, sees: 10, aim: 2, wrong: 4, keep: 3000, cards: 60, rest: 10, restIdle: 60, saves: 50, care: 160 },
   },
 } as const;

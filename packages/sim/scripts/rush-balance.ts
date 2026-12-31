@@ -153,9 +153,14 @@ async function main(): Promise<void> {
       return;
     }
     case "levels": {
-      const jobs: Job[] = [beginner, good, { ...good, name: "no cards", cards: "none" }].flatMap((a) => (["easy", "normal", "hard"] as const).map((c): Job => ({ a: a as Way, c, seeds: [1, 1 + n] })));
+      const skills = ["easy", "normal", "hard"] as const;
+      const jobs: Job[] = [...[beginner, good].flatMap((a) => skills.map((c): Job => ({ a, c, seeds: [1, 1 + n] }))), ...([["normal", "easy"], ["hard", "normal"]] as const).map(([a, c]): Job => ({ a, c, seeds: [1, 1 + n] })), ...skills.map((k): Job => ({ a: k, c: k, seeds: [1, 1 + n] }))];
       const out = await run(jobs);
-      jobs.forEach((j, i) => console.log(`${(j.a as Way).name.padEnd(9)} v ${String(j.c).padEnd(7)} wins ${pct(wins(out[i]!), n).padStart(4)}   ${shape(out[i]!)}`));
+      jobs.forEach((j, i) => {
+        const rs = out[i]!;
+        const name = (w: Who): string => (typeof w === "string" ? w : w.name);
+        console.log(`${name(j.a)} v ${name(j.c)}`.padEnd(19), `wins ${pct(wins(rs), rs.length).padStart(4)}   half the battles over by ${at(rs.map((r) => r.minutes), 0.5).toFixed(1)}   8 ahead at 1:00 ${pct(rs.filter((r) => Math.abs(r.lead1) >= 8).length, rs.length)}`);
+      });
       return;
     }
     case "reader": {
