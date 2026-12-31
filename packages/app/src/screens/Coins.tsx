@@ -377,7 +377,7 @@ type Moment =
   | { kind: "headsUp" }
   | { kind: "band"; pack: string }
   | { kind: "checkout"; pack: BuyPack }
-  | { kind: "reveal"; base: number; bonus: number; percent: number | null; img: HTMLImageElement | null }
+  | { kind: "reveal"; session: string; base: number; bonus: number; percent: number | null; img: HTMLImageElement | null }
   | null;
 
 /**
@@ -437,14 +437,16 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
   // the window is closed. The other paid too: its own coins are told, the count has both.)
   const formUp = useRef(false);
   const held = useRef<(() => void) | null>(null);
+  const lastLeft = useRef(false);
   const follow = (session: string, left = false) => {
+    lastLeft.current = left;
     if (!left) setNote(t("coins.checking"));
     setComing(!left);
     const tell = (r: PaidAnswer, late = false): void => {
       if (!live.current) return;
       if (r.status === "paid" && r.first) setFirstOwed(true);
-      // (Another payment is followed by now: only the first purchase's pop-up is still owed.)
-      if (late) return;
+      // (Another payment is followed by now: no reveal for this one, and its line only if that one's form was closed, with nothing to say.)
+      if (late) return void (lastLeft.current && r.status === "paid" && setNote(t("coins.added", { n: num(r.coins) })));
       if (formUp.current) return void (held.current = () => tell(r));
       if (r.status !== "paid") return void (left || (setComing(false), setNote(r.message)));
       setNote(t("coins.added", { n: num(r.coins) }));
@@ -464,7 +466,7 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
           if (formUp.current) return void (held.current = show);
           markRevealShown(session);
           setComing(false);
-          setMoment({ kind: "reveal", ...revealSplit(r.coins, sold), img });
+          setMoment({ kind: "reveal", session, ...revealSplit(r.coins, sold), img });
         };
         show();
       });
@@ -624,6 +626,7 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
         )}
         {moment?.kind === "reveal" && (
           <CoinReveal
+            key={moment.session}
             base={moment.base}
             bonus={moment.bonus}
             percent={moment.percent}

@@ -20,6 +20,8 @@ export type Till = {
   offline?: boolean;
   /** The server's word on this session is on its way until `until`. */
   slow?: { session: string; until: Promise<void> };
+  /** What a session's pack gives, when it isn't 200. */
+  coins?: Record<string, number>;
   /** This page's account isn't the one that opened the checkout any more. */
   switched?: boolean;
 };
@@ -67,7 +69,7 @@ export async function till(ctx: BrowserContext, stripeKey: string | undefined = 
     if (at.switched) return r.fulfill({ json: { status: "ended", message: BUY_LINES.paidUnknown } });
     // (As the server: a new checkout closes the one before it.)
     const closed = at.checkouts.length > Number(/\d+$/.exec(session)![0]);
-    await r.fulfill({ json: at.paid.has(session) ? { status: "paid", coins: 200, first: session === at.first } : closed ? { status: "ended", message: BUY_LINES.paidEnded } : { status: "pending", message: BUY_LINES.paidPending } });
+    await r.fulfill({ json: at.paid.has(session) ? { status: "paid", coins: at.coins?.[session] ?? 200, first: session === at.first } : closed ? { status: "ended", message: BUY_LINES.paidEnded } : { status: "pending", message: BUY_LINES.paidPending } });
   });
   await ctx.route("https://js.stripe.com/v3/", (r) => (at.scripts++, at.script === "down" ? r.abort() : r.fulfill({ contentType: "text/javascript", body: script(at.script === "stuck") })));
   await ctx.route("https://js.stripe.com/v3/stood-in.html*", (r) => r.fulfill({ contentType: "text/html", body: FORM }));
