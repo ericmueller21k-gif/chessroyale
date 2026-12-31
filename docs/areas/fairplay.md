@@ -421,7 +421,9 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     review (D2). The pricing loop reads a deep side whenever a pass priced
     nothing (M1), starts its engines outside the per-side catch so one that won't load charges no side, and posts a deep read refused
     as malformed (400) again as failed (D1). The case page's press sends a player's 20 newest games at tier 0
-    (`checkDuelGames`), with or without the engine server (N2).
+    (`checkDuelGames`), with or without the engine server (N2). Dec 31: the list looks through the newest 100 of each tier
+    ([why](../decisions/2026-12-31-bounded-deep-queue.md)), and between two of a read's positions the program prices the games that came
+    in meanwhile (`deep.priceEvery`; [why](../decisions/2026-12-31-pricing-between-deep-reads.md)).
     The engine server no longer checks 1 v 1.
   - **The 1 v 1 level** (core `duelLevel`, after every check: `duelRelevel`): the newest `windowGames` checked games of `windowDays`
     since the case's last decision. Every counted, priced move is near the engine's best, good or a mistake; a person at the game's
