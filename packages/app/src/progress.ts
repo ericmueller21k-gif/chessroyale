@@ -12,6 +12,8 @@ export class RoundProgress {
   private timer: ReturnType<typeof setTimeout> | undefined;
   /** When each bot still thinking finishes (Date.now() values). */
   private due = new Map<string, number>();
+  /** When bots' marks were last drawn. */
+  private drawnAt = 0;
 
   constructor(private readonly onChange: () => void) {}
 
@@ -38,13 +40,15 @@ export class RoundProgress {
     clearTimeout(this.timer);
     let next = Infinity;
     for (const [id, at] of this.due) if (!this.done.has(id)) next = Math.min(next, at);
-    if (next < Infinity) this.timer = setTimeout(() => this.markDue(), Math.max(0, next - Date.now()) + MARK_STEP_MS);
+    // (On time, unless marks were drawn less than a step ago: then with whoever else is due by the step's end.)
+    if (next < Infinity) this.timer = setTimeout(() => this.markDue(), Math.max(0, next - Date.now(), Math.min(MARK_STEP_MS, this.drawnAt + MARK_STEP_MS - Date.now())));
   }
 
   /** Everyone whose time has come, in one redraw. */
   private markDue() {
     const now = Date.now();
     for (const [id, at] of this.due) if (at <= now) this.done.add(id);
+    this.drawnAt = now;
     this.schedule();
     this.onChange();
   }

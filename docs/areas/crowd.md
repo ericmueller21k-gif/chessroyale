@@ -87,6 +87,9 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   keeps no fair-play evidence. An audit the server can't make makes the match pay as a solo game. Two accounts that always agree can
   have a lie stand only on their first round together each match (80% of the time). The 50 v 50's rank is on for players since Dec 5
   (Eric); what it rests on in these scores: [the decision note](../decisions/2026-12-05-mode-ranks-live.md).
+- **From the last pick to the reveal** (Dec 31): as soon as the move is scored, solo too. The bots' marks light up in steps of 50 ms
+  (`MARK_STEP_MS`: each one redraws the match) and stop at the reveal (`RoundProgress.rest`). The `@perf` test "a 50 v 50's turns" holds
+  the redraws, restyling and dropped frames; `has-css.test.ts` keeps `:has()` rules from restyling the whole page.
 - **The opening allowance** (Eric, Oct 15; docs/decisions/2026-10-15-opening-allowance-and-ties.md;
   `OPENING_ALLOWANCE`, `reports/opening-allowance.md`). A pick's **counted loss** is its raw loss less
   `openingAllowance(n)`: `points` (8) through move `flatThrough` (10), then in a line to nothing at `goneBy` (14). `n`
