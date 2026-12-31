@@ -1,5 +1,5 @@
 import { RUSH } from "@chessroyale/core";
-import { between, countUnits, fileX, homeY, LENGTH, putStatus, rewind, roll, spawn, strike, turnBack, turnHome, WIDTH, zap } from "./acts.ts";
+import { between, countUnits, fileOf, fileX, homeY, LENGTH, putStatus, rewind, roll, spawn, strike, turnBack, turnHome, WIDTH, zap } from "./acts.ts";
 import { runEffects } from "./effects.ts";
 import { heroOf } from "./heroes.ts";
 import { cardDef } from "./registry.ts";
@@ -240,8 +240,10 @@ function mover(b: Battle, ev: RushEvent[], u: Unit): Mover {
     const hero = heroOf(u.kind);
     if (--u.next! <= 0) {
       u.next = hero.every;
-      ev.push({ e: "acted", unit: u.id });
-      runEffects(b, ev, u.side, Math.floor(u.x / 1000), hero.trick);
+      const file = fileOf(u.x);
+      const acted: RushEvent & { e: "acted" } = { e: "acted", unit: u.id, side: u.side, hero: u.kind.slice("hero:".length), file, trick: hero.trick, units: [] };
+      ev.push(acted);
+      acted.units = [...new Set(runEffects(b, ev, u.side, file, hero.trick).map((v) => v.id))];
     }
   }
   return { u, def, going, push, hit, vx, vy, ghost: untouchable(u), line: -1 };

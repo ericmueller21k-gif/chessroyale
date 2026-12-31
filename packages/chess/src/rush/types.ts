@@ -188,8 +188,11 @@ export type RushEvent =
    * from. Each also gives its "hurt", and one it kills "gone" with why "zapped".
    */
   | { e: "zapped"; side: Side; by: number | null; units: { id: number; x: number; y: number; from: number | null }[] }
-  /** A hero does the thing it does every few seconds. */
-  | { e: "acted"; unit: number }
+  /**
+   * A hero does its trick (heroes.ts), on the file it's on. `units`: the pieces it reached or sent, in no order that matters; none for a wall
+   * or more in the bar. What it sets off tells its own story too, right after (`turned`, `wound`, `sent`, `zapped`).
+   */
+  | { e: "acted"; unit: number; side: Side; hero: string; file: number; trick: readonly CardEffect[]; units: number[] }
   | { e: "wound"; unit: number; by: number }
   | { e: "stopped"; unit: number }
   | { e: "card"; side: Side; card: CardId; file: number }
