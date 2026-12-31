@@ -5,6 +5,8 @@ import { HOW, later, LENGTH, put, ready, standing, up } from "./rush-champs.ts";
 /** Alfil: his tusks, and the Mammoth Slam. */
 
 const sides = [0, 1] as const;
+const slam = championDef("alfil").ult.parts[0]!;
+const stuns = slam.do === "touch" ? Math.max(...slam.each.map((e) => (e.do === "status" ? e.steps : 0))) : 0;
 
 it.each(sides)("his tusks shove back a piece that's at him, and leave one that isn't, for side %i", (side) => {
   const b = ready([]);
@@ -35,6 +37,6 @@ it.each(sides)("the slam throws back and stuns every piece of theirs in your hal
   const from = here.map((u) => up(side, u.y));
   later(b, 19);
   here.forEach((u, i) => expect(up(side, u.y)).toBeGreaterThan(from[i]! + 1500));
-  later(b, 25);
+  later(b, stuns - 15);
   for (const u of here) expect(u.on).toEqual([]);
 });

@@ -1,7 +1,7 @@
 import { s } from "../seconds.ts";
 import type { ChampionDef } from "../types.ts";
 
-/** Chub & Chirp. The numbers are a first try. */
+/** Chub & Chirp. */
 export const HOPPER: ChampionDef = {
   id: "hopper",
   name: "Chub & Chirp",

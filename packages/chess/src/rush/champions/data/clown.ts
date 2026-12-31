@@ -1,7 +1,7 @@
 import { s } from "../seconds.ts";
 import type { ChampionDef } from "../types.ts";
 
-/** Boingo. The numbers are a first try. */
+/** Boingo. */
 export const CLOWN: ChampionDef = {
   id: "clown",
   name: "Boingo",

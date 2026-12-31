@@ -1,21 +1,21 @@
 import { s } from "../seconds.ts";
 import type { ChampionDef } from "../types.ts";
 
-/** Big Boy. The numbers are a first try. */
+/** Big Boy. */
 export const BIGBOY: ChampionDef = {
   id: "bigboy",
   name: "Big Boy",
-  cost: 6,
+  cost: 6, hp: 90,
   passive: {
-    name: "Candy Block", text: "He puts a candy block in front of the piece of theirs nearest your edge.", every: s(5),
+    name: "Candy Block", text: "He puts a candy block in front of the piece of theirs nearest your edge.", every: s(4),
     parts: [
-      { do: "wall", look: "candy", place: { at: "piece", pick: { who: "theirs", ranks: 6 }, ahead: 650 }, steps: s(4), hp: 40 },
+      { do: "wall", look: "candy", place: { at: "piece", pick: { who: "theirs", ranks: 6 }, ahead: 650 }, steps: s(5), hp: 70 },
     ],
   },
   ult: {
-    name: "The Candy Wall", text: "A candy wall blocks every file for 6 seconds, or until the other side breaks it.", fills: s(18),
+    name: "The Candy Wall", text: "A candy wall blocks every file for 6 seconds, or until the other side breaks it.", fills: s(15),
     parts: [
-      { do: "wall", look: "candy", place: { at: "rank", rank: 4, files: 8 }, steps: s(6), hp: 400 },
+      { do: "wall", look: "candy", place: { at: "rank", rank: 4, files: 8 }, steps: s(6), hp: 700 },
     ],
   },
 };

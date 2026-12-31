@@ -21,7 +21,7 @@ export function wants(b: Battle, side: Side, pick: Dice): Wanted | null {
   return open.find((o) => (at -= weight(o)) < 0) ?? null;
 }
 
-const weight = (w: Wanted): number => 1 + championDef(w.champ).cost;
+const weight = (w: Wanted): number => 4 + championDef(w.champ).cost ** 2;
 
 /** Still there to be played: his card hasn't gone and he isn't out. */
 export const stillWants = (b: Battle, side: Side, w: Wanted): boolean => {

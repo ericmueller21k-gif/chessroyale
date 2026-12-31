@@ -5,6 +5,9 @@ import { HOW, later, LENGTH, put, ready, standing, up } from "./rush-champs.ts";
 /** Puddles: the seed that grabs whoever steps on it, and the watering that turns his seeds into pawns. */
 
 const sides = [0, 1] as const;
+const seeds = championDef("gardener").passive.parts[0]!;
+if (seeds.do !== "field" || seeds.each?.[0]?.do !== "status") throw new Error("not a seed that holds any more");
+const holds = seeds.each[0].steps;
 
 it.each(sides)("a seed grabs the first piece of theirs to step on it and lets it go again, for side %i", (side) => {
   const b = ready([]);
@@ -19,7 +22,7 @@ it.each(sides)("a seed grabs the first piece of theirs to step on it and lets it
   expect(pawn.on).toEqual([expect.objectContaining({ effect: "stuck", by: "gardener" })]);
   expect(b.fields).toHaveLength(0);
   const at = pawn.y;
-  later(b, 30);
+  later(b, holds - 10);
   expect(pawn.y).toBe(at);
   later(b, 25);
   expect(up(side, pawn.y)).toBeLessThan(up(side, at));

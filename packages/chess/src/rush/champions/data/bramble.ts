@@ -1,7 +1,7 @@
 import { s } from "../seconds.ts";
 import type { ChampionDef } from "../types.ts";
 
-/** Bramble. The numbers are a first try. */
+/** Bramble. */
 export const BRAMBLE: ChampionDef = {
   id: "bramble",
   name: "Bramble",

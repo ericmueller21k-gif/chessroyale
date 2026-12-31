@@ -1,7 +1,7 @@
 import { s } from "../seconds.ts";
 import type { ChampionDef } from "../types.ts";
 
-/** Hollow. The numbers are a first try. */
+/** Hollow. */
 export const HOLLOW: ChampionDef = {
   id: "hollow",
   name: "Hollow",
@@ -9,7 +9,7 @@ export const HOLLOW: ChampionDef = {
   passive: {
     name: "Drain", text: "He drains some wind from one piece of theirs.", every: s(4),
     parts: [
-      { do: "touch", look: "drain", pick: { who: "theirs", by: "him", reach: 4500 }, each: [{ do: "wind", percent: -15 }] },
+      { do: "touch", look: "drain", pick: { who: "theirs", by: "him", reach: 4500 }, each: [{ do: "wind", percent: -16 }] },
     ],
   },
   ult: {
