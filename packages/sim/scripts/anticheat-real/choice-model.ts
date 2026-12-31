@@ -84,18 +84,37 @@ export function deltaPrior(sigma: number): number[] {
   return w.map((v) => Math.log(v / z));
 }
 
+/** What a read leaves out, to see what each part earns. */
+export interface Parts {
+  /** Count each move only as near the best, good or a mistake, as the shipped level does. */
+  classes?: boolean;
+  /** No second or third choice. */
+  firstOnly?: boolean;
+  /** Everybody exactly as strong as their rating. */
+  noStrength?: boolean;
+}
+const classOf = (l: number) => (l <= 1 ? 0 : l <= 5 ? 1 : 2);
+
 /** One game's log-likelihoods: [strength][0: the person alone, 1…: each share]. */
-export function gameLikelihood(cs: readonly Choice[], m: Model): Float64Array {
+export function gameLikelihood(cs: readonly Choice[], m: Model, parts: Parts = {}): Float64Array {
   const S = SHARES.length + 1;
   const out = new Float64Array(DELTAS.length * S);
+  // (By class: the chance of every move of the played one's class together.)
+  const total = (c: Choice, top: number[]) => {
+    const k = c.played === null ? 2 : classOf(c.loss[c.played]!);
+    const inTop = top.reduce((t, p, i) => t + (classOf(c.loss[i]!) === k ? p : 0), 0);
+    return k === 2 ? inTop + Math.max(0, 1 - top.reduce((a, b) => a + b, 0)) : inTop;
+  };
+  const engine = (c: Choice, f: EngineFit) => (parts.classes ? total(c, c.loss.map((_, i) => engineChance({ ...c, played: i }, f))) : engineChance(c, f));
   for (const c of cs) {
-    const e1 = engineChance(c, m.first);
-    const e2 = engineChance(c, m.other);
+    const e1 = engine(c, m.first);
+    const e2 = parts.firstOnly ? e1 : engine(c, m.other);
     // (A critical moment: a person of their rating loses 5 points or more here at least half the time.)
     const own = personChance(c, c.rating, m.person).top;
     const crit = own.reduce((t, p, i) => t + (c.loss[i]! <= 5 ? p : 0), 0) <= 0.5;
     DELTAS.forEach((d, i) => {
-      const h = Math.max(1e-4, personChance(c, c.rating + d, m.person).played);
+      const pc = personChance(c, c.rating + (parts.noStrength ? 0 : d), m.person);
+      const h = Math.max(1e-4, parts.classes ? total(c, pc.top) : pc.played);
       out[i * S]! += Math.log(h);
       for (let s = 1; s < S; s++) {
         const sh = SHARES[s - 1]!;

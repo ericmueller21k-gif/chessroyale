@@ -7,16 +7,19 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { mulberry32 } from "@chessroyale/core";
 import { duelSkip, type DuelMove } from "@chessroyale/anticheat";
-import { CACHE, fnv1a } from "./common.ts";
+import { CACHE, fnv1a, groupOf } from "./common.ts";
+import type { Label } from "./labels.ts";
 import { allMoves, duelMove, gameInput, replaced, replay } from "./analyze.ts";
 import type { Judged, Side } from "./judge.ts";
-import { DELTAS, SHARES, careerEvidence, deltaPrior, gameLikelihood, logSum, personChance, type Choice, type EngineFit, type Model, type PersonFit } from "./choice-model.ts";
+import { DELTAS, SHARES, careerEvidence, deltaPrior, gameLikelihood, logSum, personChance, type Choice, type EngineFit, type Model, type Parts, type PersonFit } from "./choice-model.ts";
 
 const N = Number(process.argv[2] ?? 20);
+/** READ_PARTS=classes,firstOnly,noStrength: what the move-choice read leaves out. */
+const PARTS: Parts = Object.fromEntries((process.env.READ_PARTS ?? "").split(",").filter(Boolean).map((k) => [k, true]));
 const MIN = Number(process.env.READ_MIN ?? 5);
 type Ply = { j: Judged; m: DuelMove; c: Choice; moves: string[]; alt: string[] | null };
 type Game = { side: Side; judged: Judged[]; plies: Ply[] };
-export type Person = { key: string; group: string; split: 0 | 1; rating: number; title: string; games: Game[] };
+export type Person = { key: string; set: string; group: string; split: 0 | 1; rating: number; title: string; games: Game[] };
 
 const read = (re: RegExp) => readdirSync(CACHE).filter((f) => re.test(f)).flatMap((f) => readFileSync(CACHE + f, "utf8").split("\n").filter(Boolean));
 
@@ -38,9 +41,12 @@ export function choiceOf(j: Judged, m: DuelMove, rating: number, move: string): 
 }
 
 export function load(): Person[] {
-  const sides = new Map(readFileSync(CACHE + "sides.jsonl", "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as Side).map((s) => [s.key + ":" + s.g, s]));
+  const labels = JSON.parse(readFileSync(CACHE + "labels.json", "utf8")) as Record<string, Label>;
+  const files = readdirSync(CACHE).filter((f) => /^sides.*\.jsonl$/.test(f)).map((f) => readFileSync(CACHE + f, "utf8")).join("\n");
+  const sides = new Map(files.split("\n").filter(Boolean).map((l) => JSON.parse(l) as Side).map((s) => [s.key + ":" + s.g, s]));
   const alt = new Map(read(/^alt-\d+\.jsonl$/).map((l) => JSON.parse(l) as { id: string; top: Record<string, string[]> }).map((o) => [o.id, o.top]));
   const by = new Map<string, Game[]>();
+  const seen = new Set<string>();
   for (const l of read(/^judged-\d+\.jsonl$/)) {
     let o: { key: string; g: string; plies: Judged[] };
     try {
@@ -49,7 +55,8 @@ export function load(): Person[] {
       continue;
     }
     const side = sides.get(o.key + ":" + o.g);
-    if (!side || side.n >= N) continue;
+    if (!side || side.n >= N || seen.has(o.key + ":" + o.g)) continue;
+    seen.add(o.key + ":" + o.g);
     const top = alt.get(o.key + ":" + o.g);
     const plies: Ply[] = [];
     for (const j of o.plies) {
@@ -68,7 +75,10 @@ export function load(): Person[] {
     const run = games.filter((g, i) => g.side.n === i);
     if (run.length < MIN) continue;
     const r = run.map((g) => g.side.rating).sort((a, b) => a - b);
-    out.push({ key, group: run[0]!.side.group, split: run[0]!.side.split, rating: r[Math.floor(r.length / 2)]!, title: run[0]!.side.title, games: run });
+    // (A key past "~" is a copy of a player read another way: the same label and half.)
+    const group = groupOf(labels[key.split("~")[0]!]);
+    if (!group) continue;
+    out.push({ key, set: (run[0]!.side as Side & { set: string }).set, group, split: run[0]!.side.split, rating: r[Math.floor(r.length / 2)]!, title: run[0]!.side.title, games: run });
   }
   return out;
 }
@@ -205,7 +215,7 @@ export interface Read {
 }
 function readPerson(p: Person, m: Model, prior: number[]): Read {
   const r = replay(p.games.map((g) => gameInput(g.side, mergeMoves(g))));
-  return { today: r.review, watch: r.watch, near: Math.max(r.fastMax / 8, r.runMax / 14), ev: careerEvidence(p.games.map((g) => gameLikelihood(g.plies.map((x) => x.c), m)), prior) };
+  return { today: r.review, watch: r.watch, near: Math.max(r.fastMax / 8, r.runMax / 14), ev: careerEvidence(p.games.map((g) => gameLikelihood(g.plies.map((x) => x.c), m, PARTS)), prior) };
 }
 /** The game's checked moves with the counted ones as they now stand (planted or not). */
 function mergeMoves(g: Game): DuelMove[] {
@@ -217,7 +227,8 @@ const q = (x: number[], p: number) => [...x].sort((a, b) => a - b)[Math.min(x.le
 
 function main(): void {
   const all = load();
-  const clean = all.filter((p) => p.group === "clean");
+  const clean = all.filter((p) => p.group === "clean" && p.set === "R");
+  const others = [["improvers", "I"], ["new accounts", "N"], ["rated 200 under their strength", "U"]].map(([name, set]) => ({ name: name!, people: all.filter((p) => p.group === "clean" && p.set === set) }));
   const fit = clean.filter((p) => p.split === 0);
   const held = clean.filter((p) => p.split === 1);
   const marked = all.filter((p) => p.group !== "clean");
@@ -243,6 +254,7 @@ function main(): void {
   console.log(`\n| who | players | today | ${bars.map((b) => `new, bar ${b}`).join(" | ")} |\n|---|---|---|${bars.map(() => "---|").join("")}`);
   line("clean, fit half (count)", rf, true);
   line("clean, held out (count)", rh, true);
+  for (const o of others) if (o.people.length) line(o.name + " (count)", o.people.map((p) => readPerson(p, m, prior)), true);
   line("marked (count)", rm, true);
   const ready = held.filter((p) => process.env.READ_JUDGE || p.games.every((g) => g.plies.every((x) => x.alt)));
   const dump: Record<string, Read[]> = { fit: rf, held: rh, marked: rm };

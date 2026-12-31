@@ -54,7 +54,7 @@ async function labelsFor(names: string[]): Promise<Record<string, Label>> {
     for (const id of ids) if (!seen.has(id)) labels[id] = { tos: false, disabled: false, seen: null, created: null, title: "", perfs: {}, missing: true };
     i += ids.length;
     writeFileSync(file, JSON.stringify(labels));
-    if (i < todo.length) await sleep(20);
+    if (i < todo.length) await sleep(45);
   }
   return labels;
 }
