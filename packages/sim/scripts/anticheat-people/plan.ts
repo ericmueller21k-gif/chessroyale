@@ -248,9 +248,16 @@ export function sides(x: Pick<Person, "p" | "rows" | "from"> & { isNew: boolean 
   return out;
 }
 
-function cut(name: string, sets: string[], from: number, to: number, shards: number): void {
+function writePlan(name: string, sets: string[], from: number, to: number, shards: number): void {
   // (ALT_ONLY: those with the second engine's read, who go on past the first games. PLAYERS, SKIP: a part of them, in the order of their random numbers, so it's as mixed as the whole.)
-  const who = chosen(sets).filter((x) => x.rows.length - x.from >= to).filter((x) => !process.env.ALT_ONLY || x.alt).sort((x, y) => x.p - y.p).slice(num("SKIP", 0), num("SKIP", 0) + num("PLAYERS", 1e9));
+  // (A plan never says who is marked: they go in one mixed part, MIXED=1, with the last HOLD unmarked players; every other part has none.)
+  const able = chosen(sets).filter((x) => x.rows.length - x.from >= to && (!process.env.ALT_ONLY || x.alt)).sort((x, y) => x.p - y.p);
+  const marked = able.filter((x) => x.mark.mark === "marked");
+  const honest = able.filter((x) => x.mark.mark !== "marked");
+  const hold = num("HOLD", 300);
+  if (marked.length > hold / 5) throw new Error(`${marked.length} marked players need a HOLD of ${marked.length * 5} or more`);
+  const cut = marked.length ? honest.length - hold : honest.length;
+  const who = process.env.MIXED ? [...marked, ...honest.slice(cut)] : honest.slice(0, cut).slice(num("SKIP", 0), num("SKIP", 0) + num("PLAYERS", 1e9));
   const list = who.flatMap((x) => sides(x, from, to)).sort((a, b) => a.r[6] - b.r[6] || a.r[7] - b.r[7]);
   const cost = (x: { r: Row }) => 10 + Math.min(80, x.r[9]);
   const total = list.reduce((t, x) => t + cost(x), 0);
@@ -283,7 +290,7 @@ if (process.argv[1]?.endsWith("anticheat-people/plan.ts")) {
   const [mode, a, b, c, d, e] = process.argv.slice(2);
   if (mode === "people") people();
   else if (mode === "labels") await labels();
-  else if (mode === "cut") cut(a!, b!.split(","), Number(c), Number(d), Number(e));
+  else if (mode === "cut") writePlan(a!, b!.split(","), Number(c), Number(d), Number(e));
   else if (mode === "table") table(a!.split(","));
   else if (mode === "marks") {
     const who = chosen(a!.split(","));
