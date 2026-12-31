@@ -225,6 +225,7 @@
   "results.xpShort": "No XP: the game ended before move {n}.",
   "results.xpResigned": "No XP: you resigned before move {n}.",
   "results.xpLeft": "No XP: you were removed from the match.",
+  "results.xpBotSeat": "No XP: a bot took over your seat.",
   "results.xpGuest": "Sign in to earn XP.",
   "results.xpTest": "No XP: test game.",
   "results.xpBanned": "No XP: this account is banned.",

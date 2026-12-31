@@ -18,6 +18,7 @@ import { ErrorBoundary, ReportSheet } from "./components/Problems.tsx";
 import { MaintenanceBanner } from "./components/MaintenanceBanner.tsx";
 import { TutorialLayer } from "./tutorial/Layer.tsx";
 import { WelcomeChestLayer } from "./welcome-chest/Layer.tsx";
+import { ChatNotice } from "./components/ChatOptIn.tsx";
 import { ClosedCard } from "./components/ClosedCard.tsx";
 import { SignUpPrompt } from "./components/SignUpPrompt.tsx";
 import { SaidNote } from "./components/SaidNote.tsx";
@@ -226,7 +227,12 @@ async function openScene(view: NonNullable<Scene["view"]>, app: HTMLElement, hel
  * page. Top's one vnode is always current, so a screen once gone is let go.)
  */
 function Top() {
-  return <Root />;
+  return (
+    <>
+      <Root />
+      <ChatNotice />
+    </>
+  );
 }
 
 // Your own worn ride's drawing (its own chunk, rides/load.ts), asked for after the first paint and again whenever your look

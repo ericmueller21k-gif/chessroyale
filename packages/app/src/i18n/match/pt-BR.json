@@ -76,7 +76,7 @@
   "match.leaderboard": "Placar",
   "match.previousMove": "Lance anterior",
   "match.backToLiveLabel": "Voltar à posição ao vivo",
-  "match.backToLive": "Lance {n} · {ply}/{total} · ao vivo",
+  "match.backToLive": "Voltar ao vivo · lance {n}",
   "match.nextMove": "Próximo lance",
   "match.dontShowThese": "Não mostrar mais",
   "match.stepOf": "{n} de {of}",

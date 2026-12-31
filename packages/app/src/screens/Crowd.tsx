@@ -272,7 +272,7 @@ const COMPUTER_SLOT = CROWD_FRAME;
 export function LockedPowerRow({ match }: { match: GameView }) {
   const you = match.standings().find((s) => s.isYou);
   const noHistory = { ply: 0, browsing: false, go: () => {}, live: () => {} } as unknown as ReturnType<typeof useHistoryView>;
-  return <HistoryNav view={noHistory} total={0} extra={<PowerUps count={you?.out ? 0 : match.practice ? Infinity : (you?.powerUps ?? 0)} max={match.settings.powerUpsMax} used={false} disabled onUse={() => {}} />} />;
+  return <HistoryNav view={noHistory} extra={<PowerUps count={you?.out ? 0 : match.practice ? Infinity : (you?.powerUps ?? 0)} max={match.settings.powerUpsMax} used={false} disabled onUse={() => {}} />} />;
 }
 
 
@@ -463,6 +463,8 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
   // The vote box's bars: how many its height holds (see useBarSlots); yours and the brilliant find's move come first.
   const pollBox = useRef<HTMLDivElement>(null);
   const slots = useBarSlots(pollBox);
+  // (A move too long for its column, "axb1=Q+", gets smaller words, never under 11 px; every other move keeps its size.)
+  useFitLines(pollBox, `${rows.map((r) => r.move).join(" ")} ${slots} ${landed}`);
   const powerInBox = [useMedia(LOCKED_PHONE), useMedia(CROWD_FRAME)].some(Boolean) && isCrowdFifty(match);
 
   // The ghosts come in silently; the winner gets three tones as it blinks.
@@ -656,7 +658,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
           const marked = !!mark && mark.moves.includes(r.move);
           return (
             <div key={r.move} class={`poll-row${win ? " win" : ""}${landed && !win ? " lose" : ""}${r.you ? " you" : ""}`}>
-              <span class="poll-move">{seenSan(fen, r.move)}</span>
+              <span class="poll-move" data-fit>{seenSan(fen, r.move)}</span>
               <span class="poll-bar">
                 <i style={{ width: `${(100 * r.votes * grow) / top}%` }} />
               </span>

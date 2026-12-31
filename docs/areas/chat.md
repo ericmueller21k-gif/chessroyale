@@ -58,6 +58,7 @@ Lane: `social`.
 - **A message is read whole** (Dec 24): wherever a match's, a lobby's (a phone's too, and the queue's) or an end page's feed scrolls it wraps, the feed keeping its size; a phone's split feed (`.qfeed.fit`) keeps one row a line. The match's
   and the global chat's fields stop at the server's limit (`GLOBAL_CHAT.maxChars`, counted as the server does: `cutTownText`), an emoji code that won't fit left out.
 - **"Turn on chat?"** (`ChatOptIn.tsx`) opens over the phone's chat sheet too (Dec 24: it opened behind it, and the tap did nothing).
+  One window for the whole app, drawn beside it (`ChatNotice`, main.tsx), so a match moving on to its next phase never closes it (Dec 31).
   Its button closes it at once, the save behind it (Dec 30: closed by the save's answer, its step back in the history canceled a reload made then).
 - **Until the account is known** (`accountUnknown`: past the 4 s the splash waits too, until the load answers or fails) `chatOn()` (chat-on.ts) is null, neither on nor off: the global chat keeps its box with no words, its field and switches greyed (Dec 24; it said "Chat is off").
 - **The town square's chat log** is its own thing (a fading log in the top left of `/town`: the bosses' and kids' chatter,

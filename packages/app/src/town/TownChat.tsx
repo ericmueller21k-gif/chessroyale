@@ -59,7 +59,7 @@ import { useChatBackground, useChatMode } from "./TownChatTools.tsx";
 import "./town-chat.css";
 import { media } from "../media";
 import { TYPE_LOCK_TEXT, onChatOn } from "../chat-on.ts";
-import { useTurnChatOn } from "../components/ChatOptIn.tsx";
+import { turnChatOn } from "../components/ChatOptIn.tsx";
 import { Fit } from "../components/Fit.tsx";
 import { t } from "../i18n/index.ts";
 /**
@@ -101,7 +101,6 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
   const [computer, setComputer] = useState(() => matchMedia(media(CHAT.computerQuery)).matches);
   /** What of the town's lines this device reads: every one (an account here with chat on, a guest's too), the server's own lines alone (chat off, Dec 3), or none (no account yet). */
   const [hear, setHear] = useState(hearing);
-  const turnOn = useTurnChatOn();
   /** Typing is open: a tap on the box opened it; a send, a press on the map or Escape closes it. (`typingNow`: the same, for the handlers set up once.) */
   const [typing, setTyping] = useState(false);
   const typingNow = useRef(false);
@@ -504,9 +503,8 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
         {/* A guest (Eric, on #542): the greyed line says "Make a free account to chat." and a tap on it is the app's sign-in. */}
         {off === guestChat() && onSignIn && <button type="button" class="tc-signup" aria-label={guestChat()} onClick={onSignIn} />}
         {/* Chat's opt-in off (Dec 3): a tap on the greyed line turns chat on, the notice first once, as in every chat. */}
-        {(off === TYPE_LOCK_TEXT.off || off === TYPE_LOCK_TEXT.guestOff) && <button type="button" class="tc-signup" aria-label={off} onClick={turnOn.ask} />}
+        {(off === TYPE_LOCK_TEXT.off || off === TYPE_LOCK_TEXT.guestOff) && <button type="button" class="tc-signup" aria-label={off} onClick={turnChatOn} />}
       </form>
-      {turnOn.notice}
       {/* The hint (Eric, Nov 12: "in very faint, like gray… tap the box to type… it will disappear when the text box disappears as well"):
           on the typing line's strip, in line with the timestamps' "[", while the box shows and you aren't typing (the form's `data-open`
           hides it the instant a tap opens typing: town-chat.css); it fades and goes with the box. Not a line, not the field's placeholder. */}
