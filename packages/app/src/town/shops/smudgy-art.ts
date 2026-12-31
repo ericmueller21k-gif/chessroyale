@@ -25,7 +25,7 @@
  * tiles are flat, 37 x 37, foot at their middle, and seamless. The east wall's pieces are the west's mirrored.
  */
 import { frameKeys, type Character, type Frame, type Layer, type Part } from "../../characters/sprite.ts";
-import { signFace, type LightPool, type LightSpot } from "../houses/kit.ts";
+import type { LightPool, LightSpot } from "../houses/kit.ts";
 import { DABBLE_GROUND, DABBLE_PARTS, DABBLE_SIT, dabbleLayers, SIDEKICK_PALETTE } from "../../characters/sidekicks/smudgy.ts";
 import { MODELS, drawModel, type Kind, type Model, type Side } from "../../colosseum/pieces-gba.ts";
 import { PAINT_PALETTE, PAINTS, abstract, cv, drip, ellipse, face, frame, get, hash, line, put, rect, shadow, skein, splat, type Cv, type Pt } from "./paint-kit.ts";
@@ -324,7 +324,6 @@ const CH = 40;
 const CFOOT = CH - 3;
 const CTOP = 18;
 const PLQ = { x: 8, y: 3, w: 44, h: 13 } as const;
-export const SHOP_SMUDGY_COUNTER_SIGN = signFace(PLQ.x, PLQ.y, PLQ.w, PLQ.h);
 export const SHOP_SMUDGY_CRATE_AT: Pt = [122, CTOP + 3];
 export const SHOP_SMUDGY_COUNTER = (() => {
   const c = cv(CW, CH);

@@ -17,8 +17,8 @@
  * a deep piece stands on its south row). Floor tiles are flat, top-down, 37 x 37, foot at their middle; some are turned
  * by `rot` (quarter turns clockwise) or mirrored (`flip`), and the east wall is the west one mirrored.
  */
-import { frameKeys, type Anim, type Character, type Frame, type Layer, type Part } from "../../characters/sprite.ts";
-import { grain, groundShadow, LANTERN_LIGHT, paint, signBoard, signFace, type LightPool, type LightSpot, type Pt } from "../houses/kit.ts";
+import type { Character, Frame, Part } from "../../characters/sprite.ts";
+import { grain, groundShadow, LANTERN_LIGHT, paint, signBoard, type LightPool, type LightSpot, type Pt } from "../houses/kit.ts";
 
 const PALETTE: Record<string, string> = {
   k: "#2a1712", // outline (Big Boy's)
@@ -1169,7 +1169,6 @@ const CFOOT = CH - 3;
 const CTOP = 12; // the board's top: the counter itself is 30 px tall
 /** The plaque on its front (blank: the game writes on it). */
 const PLQ = { x: 43, y: CTOP + 8, w: 62, h: 17 } as const;
-export const SHOP_BIGBOY_COUNTER_SIGN = signFace(PLQ.x, PLQ.y, PLQ.w, PLQ.h);
 /** Where the crate stands on the counter: its foot, in the counter's pixels (on the right, clear of the plaque). */
 export const SHOP_BIGBOY_CRATE_AT: Pt = [124, CTOP + 3];
 export const SHOP_BIGBOY_COUNTER = (() => {
@@ -1702,8 +1701,6 @@ export const SHOP_BIGBOY_TOY_TRAIN = (() => {
   const frames = puffs.map((ps) => {
     const s = cv(TRW, TRH);
     for (const [px, py] of ps) {
-      const k = cloudAt(0, 0, 0, 0, 1);
-      void k;
       for (let y = 0; y < 6; y++) for (let x = 0; x < 7; x++) if (Math.hypot(x + 0.5 - 3.5, y + 0.5 - 3) < 3.1) put(s, px + x - 3, py + y, y < 3 ? "F" : "W");
     }
     const sb = cropBit(s, true);
@@ -1873,11 +1870,4 @@ export const SHOP_BIGBOY_LAYOUT: readonly ShopPlace[] = [...LAYOUT.slice(0, FLOO
 /** Every piece by its name (as SHOP_BIGBOY_LAYOUT names them), each its own Character `shop-bigboy-<name>`. */
 export const SHOP_BIGBOY_PIECES: Readonly<Record<string, Character>> = Object.fromEntries(Object.values(PIECES).map((p) => [p.name, toChar(p)]));
 
-void signBoard;
-void signFace;
-void groundShadow;
-void LANTERN_LIGHT;
-void get;
-void asPart;
-void stamp;
 export type { LightPool, LightSpot };

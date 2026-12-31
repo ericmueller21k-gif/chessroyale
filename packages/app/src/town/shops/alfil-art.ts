@@ -13,8 +13,8 @@
  * a deep piece stands on its south row). Floor tiles are flat, top-down, 37 x 37, foot at their middle; the circle's edge
  * tiles are turned by `rot` (quarter turns clockwise) and the east wall is the west one mirrored (`flip`).
  */
-import { frameKeys, type Anim, type Character, type Frame, type Layer, type Part } from "../../characters/sprite.ts";
-import { grain, groundShadow, paint, signBoard, signFace, TORCH, type LightPool, type LightSpot, type Pt } from "../houses/kit.ts";
+import type { Character, Frame, Part } from "../../characters/sprite.ts";
+import { grain, groundShadow, paint, signBoard, TORCH, type LightPool, type LightSpot, type Pt } from "../houses/kit.ts";
 
 const PALETTE: Record<string, string> = {
   k: "#1d120d", // outline (Alfil's)
@@ -351,14 +351,6 @@ const mark = (x: number, y: number): string | null => {
   if (d > -2.2) return "Y";
   if (d > -3) return "O";
   // A lotus: three petals fanning up from a little cup.
-  const petal = (ang: number, len: number) => {
-    const c = Math.cos(ang);
-    const s = Math.sin(ang);
-    const u = (X * s - (Y - 5) * -c) / len; // along it (up and out)
-    const v = (X * c + (Y - 5) * s) / (len * 0.32);
-    return u > 0 && u < 1 && Math.abs(v) < Math.sin(Math.PI * u) ? (v < 0 ? "y" : "Y") : null;
-  };
-  void petal;
   const lx = Math.floor(X + 6.5);
   const ly = Math.floor(Y + 5.5);
   const k = LOTUS[ly]?.[lx];
@@ -922,10 +914,8 @@ const CFOOT = CH - 3;
 const CTOP = 12; // the top's upper edge: the counter itself is 30 px tall
 /** The plaque on its front (blank: the game writes on it). */
 const PLQ = { x: 43, y: CTOP + 9, w: 62, h: 17 } as const;
-export const SHOP_ALFIL_COUNTER_SIGN = signFace(PLQ.x, PLQ.y, PLQ.w, PLQ.h);
 /** Where the crate stands on the counter: its foot, in the counter's pixels (on the right, clear of the plaque). */
 export const SHOP_ALFIL_CRATE_AT: Pt = [122, CTOP + 3];
-const CRATE_AT: Pt = SHOP_ALFIL_CRATE_AT;
 export const SHOP_ALFIL_COUNTER = (() => {
   const body = paint(2, CTOP, CW - 4, CFOOT - CTOP, (x, y) => {
     const j = y - CTOP;

@@ -751,18 +751,6 @@ at("entrance", 4, N - 1, false, { exit: true });
 export const SHOP_PAWNSHOP_LAYOUT: readonly ShopPlace[] = [...LAYOUT.slice(0, FLOOR_COUNT), ...LAYOUT.slice(FLOOR_COUNT).sort((a, b) => a.row - b.row || a.col - b.col)];
 /** Every piece by its name, each its own Character `shop-pawnshop-<name>`. */
 export const SHOP_PAWNSHOP_PIECES: Readonly<Record<string, Character>> = Object.fromEntries(Object.values(PIECES).map((p) => [p.name, toChar(p)]));
-/** The keeper's squares (behind the counter, row 2) and where he stands (square coordinates). */
-export const SHOP_PAWNSHOP_KEEPER: readonly { c: number; r: number }[] = [
-  { c: 4, r: 2 },
-  { c: 5, r: 2 },
-];
-export const SHOP_PAWNSHOP_KEEPER_AT = [4.5, 2.5] as const;
-/** The walrus's squares (before his forge, row 2) and where he stands. */
-export const SHOP_PAWNSHOP_SMITH: readonly { c: number; r: number }[] = [
-  { c: 7, r: 2 },
-  { c: 8, r: 2 },
-];
-export const SHOP_PAWNSHOP_SMITH_AT = [7.35, 2.55] as const;
 /** The two shoppers' squares (the scene draws them: a pawn in a Beanie and Scarf by the God King's stand, one in a Party Hat by the season's). */
 export const SHOP_PAWNSHOP_SHOPPERS: readonly { c: number; r: number }[] = [
   { c: 1, r: 4 },

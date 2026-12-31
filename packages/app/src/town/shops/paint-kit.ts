@@ -179,5 +179,3 @@ export function frame(c: Cv, x: number, y: number, w: number, h: number) {
   rect(c, x - 1, y + h, w + 2, 1, "v");
 }
 
-/** A polygon filled in one key (the paper kit's `face`, unlit). */
-export const poly = (c: Cv, pts: readonly Pt[], k: string) => face(c, pts, k);

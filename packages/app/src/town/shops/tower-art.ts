@@ -288,23 +288,11 @@ def("wall-none", [1, 1], 1, 1, [0, 0], [[whole(cv(1, 1))]]);
 /** Where the side walls' pilasters and sconces stand along them (picture pixels from the back corner). */
 const SIDE_PILASTERS = [55, 166, 277, 388];
 const SIDE_SCONCES = [111, 333];
-/** The side walls' sconces, in the side wall picture's pixels (x along the wall from the back corner; y from its top): for the scene's lights. */
-export const SHOP_TOWER_SIDE_LIGHTS: readonly { x: number; y: number; w: number; h: number; keys: string; color: string; strength: number; halo: number }[] = SIDE_SCONCES.map((x) => ({
-  x: x - 9,
-  y: SCONCE_Y - 8,
-  w: 19,
-  h: 11,
-  keys: "LW",
-  color: "#ffe2a0",
-  strength: 0.6,
-  halo: 30,
-}));
 /** A side wall's picture, one surface `run` squares long (side-walls.ts): the plaster over the dado, pilasters, two sconces. */
 export function SHOP_TOWER_SIDE_WALL_GRID(west: boolean, run: number): { grid: string[]; palette: Record<string, string> } {
   const c = wallCv(run * T);
   for (const x of SIDE_PILASTERS) if (x < run * T - 8) pilaster(c, x);
   for (const x of SIDE_SCONCES) if (x < run * T - 10) sconce(c, x, SCONCE_Y);
-  void west;
   return { grid: c.map((r) => r.join("")), palette: PALETTE };
 }
 /**

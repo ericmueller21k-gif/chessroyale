@@ -421,7 +421,3 @@ export function bulbs(c: Cv, x0: number, x1: number, y: number, every = 12, seed
 /** A canvas cropped to what's on it (an outlined Bit), or a blank 1-px one. */
 export const bit = (c: Cv, outline = true): Bit => cropBit(c, outline) ?? { part: { grid: ["."], outline: false }, at: [0, 0] };
 
-/** Draw a canvas `src` onto `dst` at (x, y), skipping empty pixels. */
-export function paste(dst: Cv, src: Cv, x: number, y: number): void {
-  src.forEach((row, j) => row.forEach((k, i) => k !== "." && put(dst, x + i, y + j, k)));
-}

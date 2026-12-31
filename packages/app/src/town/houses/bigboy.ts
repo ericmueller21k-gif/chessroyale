@@ -7,7 +7,7 @@
  */
 import type { Anim, Character, Frame, Layer, Part } from "../../characters/sprite.ts";
 import { BIGBOY_PALETTE } from "../../characters/bigboy.ts";
-import { ball, groundShadow, LANTERN_LIGHT, paint, signBoard, signFace, type LightSpot, type Pt } from "./kit.ts";
+import { groundShadow, LANTERN_LIGHT, paint, signBoard, signFace, type LightSpot, type Pt } from "./kit.ts";
 import { lazyAnim } from "../../characters/sprite.ts";
 
 const B = BIGBOY_PALETTE;
@@ -279,7 +279,6 @@ export const HOUSE_BIGBOY: Character = {
 /** Where the sign's blank face is (frame pixels), for the game to write "Big Boy's Crib" on. */
 export const HOUSE_BIGBOY_SIGN = signFace(BOARD[0], BOARD[1], BW, BH);
 
-void ball;
 
 /** Its lights at dusk and night (Oct 27): a crib has no inside, so the toy train's windows glow, like a nightlight. */
 export const HOUSE_BIGBOY_LIGHTS: readonly LightSpot[] = [{ x: 42, y: TRAIN_Y - 9, w: 48, h: 7, keys: "q", color: LANTERN_LIGHT, strength: 1 }];

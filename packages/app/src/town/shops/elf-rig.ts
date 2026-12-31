@@ -20,8 +20,6 @@ export const W = 36;
 export const H = 44;
 export const GROUND = 41;
 export const FOOT: Pt = [17, GROUND];
-/** An elf's height at rest from his boots to his hat's tip (px, 1:1 at the room's 37 a square). */
-export const ELF_TALL = 25;
 
 const BASE: Record<string, string> = {
   k: "#1d1410", // outline

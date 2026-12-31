@@ -18,7 +18,7 @@
  * Its palette and light are today's picture's (coliseum.ts). Pure data and pictures: no canvas.
  */
 import type { Character, Layer, Part } from "../../characters/sprite.ts";
-import { box, character, flatRoof, quadF, sideArt, type Face, type Piece, type TownBox } from "../town-kit.ts";
+import { box, flatRoof, quadF, sideArt, type Face, type Piece, type TownBox } from "../town-kit.ts";
 import { signFace, TORCH, type LightPool, type LightSpot } from "./kit.ts";
 import { COLISEUM_PALETTE, COLISEUM_PARTS, COLISEUM_SIZES } from "./coliseum.ts";
 import { CAVEA, CHORD, COL_SCALE, RING, RING_M, RING_PX, RING_W, WALL_H, PORTAL_DEPTH, PORTAL_W } from "./coliseum-shape.ts";
@@ -132,13 +132,12 @@ function frontOf(k: number): Character {
   layers.push({ part: "wall", x: wall.at[0], y: wall.at[1] });
   const frames = [0, 1, 2, 3].map((f) => ({ ms: 260, layers: [...layers] as Layer[], ph: (f * Math.PI) / 2 }));
   if (banner) {
-    const [bw, bh] = COLISEUM_SIZES.banner;
+    const [bw] = COLISEUM_SIZES.banner;
     parts.banner = COLISEUM_PARTS.banner;
     // Hung from the attic's foot down over the upper tiers, scaled to the taller wall: the same banner, twice (one under the other)
     // would read as two; one long banner reads as today's.
     for (const fr of frames)
       fr.layers.push({ part: "banner", x: Math.round(BAN_X - bw / 2), y: F - ATTIC0 + 2, wave: { along: "rows", amp: 1.4, len: 48, phase: fr.ph + k * 1.4, pin: "top" } } as Layer);
-    void bh;
   }
   if (flagged) {
     // The flag on its mast over the rim, behind the portal.

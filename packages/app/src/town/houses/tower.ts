@@ -131,7 +131,6 @@ function shaft(c: Cv, x0: number, x1: number, y0: number, y1: number): void {
     const j = y - floorTop(r);
     for (let x = x0; x <= x1; x++) {
       // The edge piers: lit left, a gold line, shade right.
-      const e = Math.min(x - x0, x1 - x);
       if (x - x0 < 8 || x1 - x < 8) {
         const left = x - x0 < 8;
         const i = left ? x - x0 : x - (x1 - 7);
@@ -152,7 +151,6 @@ function shaft(c: Cv, x0: number, x1: number, y0: number, y1: number): void {
       const p = (x - 20) % 12 - 8;
       const gold = x === 65 || x === 78;
       put(c, x, y, gold ? (x < 72 ? "G" : "g") : p === 0 ? "6" : p === 1 ? "5" : p === 3 ? "3" : "4");
-      void e;
     }
   }
 }

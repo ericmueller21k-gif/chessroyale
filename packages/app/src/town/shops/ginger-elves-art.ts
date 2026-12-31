@@ -20,7 +20,7 @@
  *   ELF_BOARD_HANDS: where their hands (the board) are per frame, px over the foot, for the code to hang the board there.
  */
 import type { Anim, Character, Speck } from "../../characters/sprite.ts";
-import { ELF_TALL, elfPalette, FOOT, frame, GROUND, H, OUTFITS, PARTS, RUN, W, WALK, WALK_ARMS, type Look, type Outfit, type Pose } from "./elf-rig.ts";
+import { elfPalette, FOOT, frame, GROUND, H, OUTFITS, PARTS, RUN, W, WALK, WALK_ARMS, type Look, type Outfit, type Pose } from "./elf-rig.ts";
 
 const ELF = (id: string, name: string, outfit: Outfit, anims: Record<string, Anim>): Character => ({
   id,
@@ -108,8 +108,6 @@ export const NPC_GINGER_ELF_BOX = ELF("npc-ginger-elf-box", "Ginger's elf (the b
     ],
   },
 });
-/** Elf A's box: where it is (its middle at its top, px over his foot and ahead of it) while held out; ELF_BOX_DX in the room is 7. */
-export const ELF_BOX_AT = { dx: 7, h: 11 } as const;
 
 const B: Look = { id: "pad", hat: "elf", beard: true };
 const PAD: Pose = { hold: "pad" };
@@ -169,4 +167,3 @@ export const ELF_BOARD_HANDS = {
   toss: [8, 7, 15, null, null] as const,
   dx: { a: -5, b: 6 },
 } as const;
-export { ELF_TALL };

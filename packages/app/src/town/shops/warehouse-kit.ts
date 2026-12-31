@@ -97,7 +97,6 @@ export const put = (c: Cv, x: number, y: number, k: string) => {
   if (y >= 0 && y < c.length && x >= 0 && x < c[0]!.length) c[y]![x] = k;
 };
 export const get = (c: Cv, x: number, y: number) => c[y]?.[x] ?? ".";
-export const fill = (c: Cv, fn: (x: number, y: number) => Key) => c.forEach((row, y) => row.forEach((_, x) => (row[x] = fn(x, y) ?? row[x]!)));
 export const rect = (c: Cv, x0: number, y0: number, w: number, h: number, k: string | ((x: number, y: number) => Key)) => {
   for (let y = y0; y < y0 + h; y++)
     for (let x = x0; x < x0 + w; x++) {

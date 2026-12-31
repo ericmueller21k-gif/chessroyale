@@ -21,7 +21,7 @@
  * the build Nov 4), its imports moved, its room still and review sheets (HOUSE_SHOP_PIG) left there. Built as Hollow's shop is in the
  * app (shops/hollow-art.ts). The notes: scripts/boss-art/out/shop-pig-nov4.md on that branch.
  */
-import { frameKeys, type Anim, type Character, type Frame, type Layer, type Part } from "../../characters/sprite.ts";
+import type { Character, Frame, Part } from "../../characters/sprite.ts";
 import { grain, groundShadow, LANTERN_LIGHT, paint, signBoard, signFace, WARM, type LightPool, type LightSpot, type Pt } from "../houses/kit.ts";
 import { BUCKET_PALETTE, standingBucket } from "./hunchess-bucket.ts";
 

@@ -18,8 +18,8 @@
  * Copied as drawn from `claude/boss-art` (scripts/boss-art/out/house-shop-folio/house-shop-folio.ts at e7e08bcf, Nov 5), its imports
  * moved, its room still and review strips (HOUSE_SHOP_FOLIO) left there. The notes: scripts/boss-art/out/shop-folio-nov5.md there.
  */
-import { frameKeys, type Anim, type Character, type Frame, type Layer, type Part } from "../../characters/sprite.ts";
-import { signFace, type LightPool, type LightSpot } from "../houses/kit.ts";
+import type { Character, Frame, Part } from "../../characters/sprite.ts";
+import type { LightPool, LightSpot } from "../houses/kit.ts";
 import {
   PAPER_PALETTE as PALETTE,
   crop,
@@ -30,13 +30,11 @@ import {
   get,
   gilt,
   hash,
-  inPoly,
   inkLine,
   inkPath,
   line,
   paragraph,
   put,
-  putOn,
   rect,
   seal,
   shadow,
@@ -235,15 +233,11 @@ function pageKey(gx: number, gy: number): string {
     return hash(gx, gy, 77) < 0.006 ? "a" : "A";
   }
   // The shadow under the lifted edge, on the floor: a band south and east of the sheet, wider at the corners.
-  const sx = gx - 1;
-  const sy = gy - 1;
   for (let s = 1; s <= 5; s++) {
     const ox = Math.min(PG.x1, Math.max(PG.x0, gx - s));
     const oy = Math.min(PG.y1, Math.max(PG.y0, gy - s));
     if (inSheet(gx - s, gy - s) && !inSheet(gx, gy) && s <= 1 + 4 * lift(ox, oy)) return s <= 1 + 2 * lift(ox, oy) ? "D" : "C";
   }
-  void sx;
-  void sy;
   const col = Math.floor(gx / T);
   const row = Math.floor(gy / T);
   return foldedKey(gx - col * T, gy - row * T, (col + row) % 2 === 1);
@@ -605,7 +599,6 @@ const CH = 40;
 const CFOOT = CH - 3;
 const CTOP = 18;
 const PLQ = { x: 8, y: 3, w: 44, h: 13 } as const;
-export const SHOP_FOLIO_COUNTER_SIGN = signFace(PLQ.x, PLQ.y, PLQ.w, PLQ.h);
 export const SHOP_FOLIO_CRATE_AT: Pt = [122, CTOP + 3];
 export const SHOP_FOLIO_COUNTER = (() => {
   const c = cv(CW, CH);

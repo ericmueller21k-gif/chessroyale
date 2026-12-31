@@ -10,8 +10,8 @@
  * a deep piece, the pond garden, stands on its south row). Floor tiles are flat, top-down, 37 x 37, foot at their middle;
  * the circle's edge tiles are turned by `rot` (quarter turns clockwise) and the east wall is the west one mirrored (`flip`).
  */
-import { frameKeys, type Anim, type Character, type Frame, type Layer, type Part } from "../../characters/sprite.ts";
-import { crate, flower, grain, groundShadow, paint, signBoard, signFace, type Pt } from "../houses/kit.ts";
+import type { Character, Frame, Part } from "../../characters/sprite.ts";
+import { crate, grain, groundShadow, paint, signBoard, type Pt } from "../houses/kit.ts";
 import { BUCKET_PALETTE, standingBucket } from "./hunchess-bucket.ts";
 
 const PALETTE: Record<string, string> = {
@@ -166,8 +166,6 @@ export const SHOP_PUDDLES_FLOOR_B = tileDef("floor-b", (x, y) => terra(x, y, TB,
 /** Variety on a: moss creeping along the grout, thickest at one corner. */
 export const SHOP_PUDDLES_FLOOR_C = tileDef("floor-c", (x, y) => {
   const base = terra(x, y, TA, 11);
-  // How near the grout (0 on it), and a soft amount of moss along it, more toward the lower-left corner.
-  const e = Math.min(x, y, T - 1 - x, T - 1 - y);
   // A soft clump in the lower-left corner, thinning out along the two cracks from it.
   const r = Math.hypot(x, T - 1 - y);
   const n = vnoise(x, y, 3, 31);
@@ -178,7 +176,6 @@ export const SHOP_PUDDLES_FLOOR_C = tileDef("floor-c", (x, y) => {
     if (r + n * 5 > 9.8 && clump) return "F";
     return vnoise(x, y, 2, 36) > 0.6 ? "H" : grain(x, y, 37) < 0.55 ? "G" : "F";
   }
-  void e;
   return base;
 });
 
@@ -686,7 +683,6 @@ const CFOOT = CH - 3;
 const CTOP = 13; // the top's upper edge: the counter itself is 29 px tall
 /** The plaque on its front (blank: the game writes on it). */
 const PLQ = { x: 34, y: CTOP + 7, w: 62, h: 16 } as const;
-export const SHOP_PUDDLES_COUNTER_SIGN = signFace(PLQ.x, PLQ.y, PLQ.w, PLQ.h);
 /** Where the crate stands on the counter: its foot, in the counter's pixels (on the right, clear of the plaque). */
 export const SHOP_PUDDLES_CRATE_AT: Pt = [119, CTOP + 3];
 export const SHOP_PUDDLES_COUNTER = (() => {

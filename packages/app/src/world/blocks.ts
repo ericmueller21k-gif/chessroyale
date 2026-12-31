@@ -75,9 +75,6 @@ export function packAtlas(pages: readonly Pick<Page, "w" | "h">[], minH = 1024):
   return { W, H, layers: Math.max(1, layers.length), at };
 }
 
-/** Whether a block is closed: every edge of its footprint has a wall, and it has a lid (a filled block always is, by `meshes`). */
-export const closed = (b: Block): boolean => filled(b) && b.foot.length >= 3;
-
 /** One mesh: a chunk's blocks, or a coarser chunk's sprites or lights of a kind. */
 export interface MeshData {
   /** (`soft`: the sprites whose pictures have see-through pixels, again, for the blended pass: Dec 8, neon's second audit, #2.) */

@@ -48,7 +48,7 @@ import { anyHeld, keyWalk, seen as keysSeen } from "../arrows.ts";
 import { PAWN_HEAD, PAWN_PATH, type YouArt } from "../render.ts";
 import { SIDEKICK_SHEETS, type SidekickSheet } from "../sidekick-sheets.ts";
 import { TAG_STYLE, type TagKind } from "../tags.ts";
-import { Walker, type HomeId } from "../world.ts";
+import { Walker } from "../world.ts";
 import type { Rider } from "../rides.ts";
 import { rideSpeed } from "../../components/rides/scale.ts";
 import { STORE_PANELS, goesThru, opaqueNear, atDoor, doorGoal, doorOf, type DoorTo, onDoorPic, driftAt, type PoolDrift, camFocus, ceilingPanel, inAsideRange, inTalkRange, lightsAt, litDx, overlaps, upAlpha, walkable, youBox, isFloor, makeRoom, onDoor, onPass, passArrive, passAt, type RoomPart, tapTarget, findPath, stepRound, type Room, type ShopPlace, type Sq } from "./room.ts";

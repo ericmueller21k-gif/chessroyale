@@ -20,8 +20,8 @@
  * tiles are each drawn where they lie (its court boards run east to west, so its quarters don't turn); the east wall is
  * the west one mirrored (`flip`).
  */
-import { frameKeys, type Anim, type Character, type Frame, type Layer, type Part } from "../../characters/sprite.ts";
-import { grain, groundShadow, paint, signBoard, signFace, WARM, type LightPool, type LightSpot, type Pt } from "../houses/kit.ts";
+import type { Character, Frame, Part } from "../../characters/sprite.ts";
+import { grain, groundShadow, paint, signBoard, WARM, type LightPool, type LightSpot, type Pt } from "../houses/kit.ts";
 
 const PALETTE: Record<string, string> = {
   k: "#1a1210", // outline (Blitz's)
@@ -404,7 +404,6 @@ export const SHOP_BLITZ_WALL_PILLAR = (() => {
 const WIN_T = 16;
 const SILL = 102;
 const GT = WIN_T + 3;
-const GB = SILL - 1;
 const GROUND = 84;
 function view(vx: number, y: number): string {
   // The skate park's concrete, a quarter pipe on the left, a rail in the middle, a palm on the right.
@@ -611,7 +610,6 @@ const CFOOT = CH - 3;
 const CTOP = 14; // the counter is 30 px tall
 /** The plaque on its front (blank: the game writes on it). */
 const PLQ = { x: 43, y: CTOP + 7, w: 62, h: 17 } as const;
-export const SHOP_BLITZ_COUNTER_SIGN = signFace(PLQ.x, PLQ.y, PLQ.w, PLQ.h);
 /** Where the crate stands on the counter: its foot, in the counter's pixels (on the right, clear of the plaque). */
 export const SHOP_BLITZ_CRATE_AT: Pt = [124, CTOP + 2];
 export const SHOP_BLITZ_COUNTER = (() => {
@@ -1132,7 +1130,4 @@ export const SHOP_BLITZ_LAYOUT: readonly ShopPlace[] = [...LAYOUT.slice(0, FLOOR
 export const SHOP_BLITZ_PIECES: Readonly<Record<string, Character>> = Object.fromEntries(Object.values(PIECES).map((p) => [p.name, toChar(p)]));
 
 
-void signBoard;
-void signFace;
-void WARM;
 export type { LightPool, LightSpot };

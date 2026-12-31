@@ -25,9 +25,9 @@
  * the art Nov 3), its imports moved, its room still and review strips (HOUSE_SHOP_HOLLOW) left there. Built as Dash's shop is in the
  * app (shops/blitz-art.ts). The notes: scripts/boss-art/out/shop-hollow-nov3.md on that branch.
  */
-import { frameKeys, type Anim, type Character, type Frame, type Layer, type Part } from "../../characters/sprite.ts";
+import type { Character, Frame, Part } from "../../characters/sprite.ts";
 import { flame } from "../../characters/paint.ts";
-import { grain, groundShadow, ICE_LIGHT, LANTERN_LIGHT, paint, signBoard, signFace, TORCH, WARM, type LightPool, type LightSpot, type Pt } from "../houses/kit.ts";
+import { grain, groundShadow, ICE_LIGHT, LANTERN_LIGHT, paint, signBoard, TORCH, WARM, type LightPool, type LightSpot, type Pt } from "../houses/kit.ts";
 
 const PALETTE: Record<string, string> = {
   k: "#08070c", // outline (Hollow's)
@@ -142,13 +142,11 @@ function def(name: string, sq: readonly [number, number], w: number, h: number, 
 
 type Cv = string[][];
 const cv = (w: number, h: number): Cv => Array.from({ length: h }, () => Array<string>(w).fill("."));
-const fill = (c: Cv, fn: (x: number, y: number) => Key) => c.forEach((row, y) => row.forEach((_, x) => (row[x] = fn(x, y) ?? row[x]!)));
 const put = (c: Cv, x: number, y: number, k: string) => {
   x = Math.round(x);
   y = Math.round(y);
   if (y >= 0 && y < c.length && x >= 0 && x < c[0]!.length) c[y]![x] = k;
 };
-const get = (c: Cv, x: number, y: number) => c[y]?.[x] ?? ".";
 const asPart = (c: Cv, outline = false): Part => ({ grid: c.map((r) => r.join("")), outline });
 const stamp = (c: Cv, x: number, y: number, rows: readonly string[]) => rows.forEach((r, j) => [...r].forEach((k, i) => k !== "." && put(c, x + i, y + j, k)));
 const whole = (c: Cv, outline = false): Bit => ({ part: asPart(c, outline), at: [0, 0] });
@@ -875,7 +873,6 @@ const CFOOT = CH - 3;
 const CTOP = 14; // the counter is 30 px tall
 /** The plaque on its front (blank: the game writes on it). */
 const PLQ = { x: 44, y: CTOP + 9, w: 60, h: 16 } as const;
-export const SHOP_HOLLOW_COUNTER_SIGN = signFace(PLQ.x, PLQ.y, PLQ.w, PLQ.h);
 /** Where the crate stands on the counter: its foot, in the counter's pixels (on the right, clear of the plaque). */
 export const SHOP_HOLLOW_CRATE_AT: Pt = [122, CTOP + 2];
 export const SHOP_HOLLOW_COUNTER = (() => {
@@ -1131,7 +1128,6 @@ const BOXES: readonly (readonly [number, number, number, string, string, string,
     for (const [x, w, p] of row) {
       const [shade, mid, rib, ribS] = PAPER[p]!;
       (BOXES as (readonly [number, number, number, string, string, string, string, string])[]).push([x, w, H[r]!, mid, shade, p === "t" ? "u" : mid, rib, ribS]);
-      void y;
     }
     y -= H[r]!;
   });
@@ -1231,7 +1227,6 @@ export const SHOP_HOLLOW_SHOWPIECE = (() => {
     // A glint on an ornament, moving up the pile.
     return bits(groundShadow(SPW / 2, SPF, 52, 4), ...boxBits, cropBit(trinkets), cropBit(s, false), cropBit(star), cropBit(sp, false));
   });
-  void k;
   return def("showpiece", [3, 2], SPW, SPH, [Math.floor(SPW / 2), SPF], frames, 150);
 })();
 

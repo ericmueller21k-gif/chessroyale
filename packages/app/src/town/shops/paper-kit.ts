@@ -13,7 +13,6 @@
  * Copied as drawn from `claude/boss-art` (scripts/boss-art/out/house-shop-folio/paper-kit.ts at e7e08bcf, Nov 5), its imports moved. The
  * notes: scripts/boss-art/out/shop-folio-nov5.md and intro-folio-nov5.md on that branch.
  */
-import type { Part } from "../../characters/sprite.ts";
 
 export type Pt = readonly [number, number];
 
@@ -89,8 +88,6 @@ export const PAPER_PALETTE: Record<string, string> = {
 
 export type Cv = string[][];
 export const cv = (w: number, h: number): Cv => Array.from({ length: h }, () => Array<string>(w).fill("."));
-export const W_ = (c: Cv) => c[0]?.length ?? 0;
-export const H_ = (c: Cv) => c.length;
 export const put = (c: Cv, x: number, y: number, k: string) => {
   x = Math.round(x);
   y = Math.round(y);
@@ -103,9 +100,6 @@ export const putOn = (c: Cv, x: number, y: number, k: string) => {
   if (c[y]?.[x] !== undefined && c[y]![x] !== ".") c[y]![x] = k;
 };
 export const get = (c: Cv, x: number, y: number) => c[Math.round(y)]?.[Math.round(x)] ?? ".";
-export const fill = (c: Cv, fn: (x: number, y: number, k: string) => string | null) =>
-  c.forEach((row, y) => row.forEach((k, x) => (row[x] = fn(x, y, k) ?? k)));
-export const asPart = (c: Cv, outline = false): Part => ({ grid: c.map((r) => r.join("")), outline });
 export const stamp = (c: Cv, x: number, y: number, rows: readonly string[]) =>
   rows.forEach((r, j) => [...r].forEach((k, i) => k !== "." && k !== " " && put(c, x + i, y + j, k)));
 

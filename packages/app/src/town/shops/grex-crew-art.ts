@@ -164,7 +164,7 @@ export const NPC_GREX_CREW_C = char("npc-grex-crew-c", "The clipboard guy", {
   walk: walkAnim(LOOKS.crewC, { armF: ARMS.clip }, (i) => clipboard(clipAt(LOOKS.crewC, { armF: ARMS.clip, bob: WALK[i]!.bob }), 2), false),
   watch: watchAnim(LOOKS.crewC, { armF: ARMS.clip, armN: ARMS.hangN }, (i) => clipboard(clipAt(LOOKS.crewC, { armF: ARMS.clip, bob: i >= 2 && i <= 3 ? 1 : 0 }), 3)),
 });
-/** The dozer's pallet seat height (SHOP_GREX_PALLET_SEAT_H). */
+/** The dozer's pallet seat height. */
 const SEAT = 9;
 const DZ: Pose = { sit: SEAT, armF: ARMS.fold, armN: ARMS.foldN, eyes: "shut", mouth: "o", hy: 4, hx: -1, tipped: true, feet: [[2, 0], [5, 0]] };
 export const NPC_GREX_CREW_D = char("npc-grex-crew-d", "The dozer", {
@@ -190,7 +190,7 @@ export const NPC_GREX_CREW_D = char("npc-grex-crew-d", "The dozer", {
   walk: walkAnim(LOOKS.crewD, { eyes: "half" }),
   watch: watchAnim(LOOKS.crewD, { armF: ARMS.fold, armN: ARMS.foldN, eyes: "half", mouth: "flat" }),
 });
-/** Where the dozer sits: the seat's height over the ground (his pallet's `SHOP_GREX_PALLET_SEAT_H`). */
+/** Where the dozer sits: the seat's height over the ground (his pallet's). */
 export const NPC_GREX_CREW_D_SEAT = SEAT;
 
 // ==== The machines (room scale, side on, facing our right).

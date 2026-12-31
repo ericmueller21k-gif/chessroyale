@@ -227,7 +227,6 @@ function crewIn(R: RoomKit, imgs: Readonly<Record<CrewName, HTMLImageElement>>):
       if (name === "forklift") addPallet({ ...pose, anim, frame: fr });
     }
     const wakeA = sheetAnim("crew-d", "wake");
-    const wakeLen = wakeA.ms.reduce((a, b) => a + b, 0);
     for (const w of walks!) {
       const t = stopped - w.start;
       if (t < 0) {
@@ -248,7 +247,6 @@ function crewIn(R: RoomKit, imgs: Readonly<Record<CrewName, HTMLImageElement>>):
       const name = crewSheet(w.key);
       if (at3.done) addCrew(name, "watch", frameOf(sheetAnim(name, "watch").ms, now + (OFFSET[w.key] ?? 400), true), at3.c, at3.r, flip);
       else addCrew(name, "walk", frameOf(sheetAnim(name, "walk").ms, t, true), at3.c, at3.r, flip);
-      void wakeLen;
     }
   };
   /**
