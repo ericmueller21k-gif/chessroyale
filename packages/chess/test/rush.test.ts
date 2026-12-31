@@ -1,9 +1,8 @@
 import { RUSH } from "@chessroyale/core";
 import { describe, expect, it } from "vitest";
 import { baseDef, botCommands, deckFor, newBattle, newBotMemory, PIECES, registerCards, step, unitDef, type Battle, type BotSkill, type CardDef, type CardEffect, type Command, type PieceId, type RushEvent } from "../src/rush/index.ts";
+import { turnHome } from "../src/rush/acts.ts";
 import { HEROES, heroOf } from "../src/rush/heroes.ts";
-import { player } from "../../sim/src/rush/players.ts";
-import { WAYS } from "../../sim/src/rush/ways.ts";
 import { duel, play, spammer, type Outcome, type Sent } from "./rush-duel.ts";
 
 /** Rush's rules: what each piece beats and loses to (the table in docs/areas/rush.md), scoring, cards' parts and the computer. */
@@ -95,6 +94,26 @@ describe("what beats what", () => {
       expect(back.filter(Boolean).length, `side ${side}`).toBe(RUSH.queen.back - 1);
       expect(back.lastIndexOf(true) - back.indexOf(true), `side ${side}`).toBe(RUSH.queen.back - 2);
       expect(b.units.some((u) => u.kind === "jester"), `side ${side}`).toBe(false);
+    }
+  });
+  it("any other piece that's turned walks back more slowly, comes back by itself, and nothing turns it a second time", () => {
+    for (const piece of ["pawn", "knight", "bishop", "broker"] as const) {
+      const { b } = play([{ piece }], [], { steps: 20 });
+      const u = b.units[0]!;
+      Object.assign(u, { y: 6000, wind: 999 });
+      const on = u.dir;
+      expect(turnHome([], u), piece).toBe(true);
+      const from = u.y;
+      let back = 0;
+      while (u.dir !== on && back < 500) {
+        step(b, []);
+        back++;
+      }
+      expect(back, piece).toBe(RUSH.turnedFor);
+      // (It faces ahead again at the end of the last of them.)
+      expect((Math.abs(u.y - from) / back / baseDef(piece).speed) * 100, piece).toBeCloseTo(RUSH.turnedSpeed, -1);
+      expect(turnHome([], u), piece).toBe(false);
+      expect(u.dir, piece).toBe(on);
     }
   });
   it("a clock that's stomped or touched by a jester goes off where it stands", () => {
@@ -540,17 +559,6 @@ describe("the computer", () => {
   // (Hard, against a good player, is in packages/sim/test/rush.test.ts.)
   it.each(["easy", "normal"] as const)("%s against itself takes 2.5 to 4.5 minutes, in the middle", (skill) => {
     const minutes = Array.from({ length: 40 }, (_, i) => fight(i + 1, skill, skill).tick / 1200).sort((a, c) => a - c);
-    expect(minutes[20]).toBeGreaterThan(2.3);
-    expect(minutes[20]).toBeLessThan(4.5);
-  });
-  // (Hard against itself runs to the whistle behind walls of stopped pieces. What a player meets is hard against a person.)
-  it("hard takes 2.5 to 4.5 minutes against a good player, in the middle", () => {
-    const minutes = Array.from({ length: 40 }, (_, i) => {
-      const b = newBattle(i + 1, [[], []]);
-      const [good, m] = [player({ ...WAYS[0]!, cards: "none" }, i + 1), newBotMemory(i + 501)];
-      while (!b.over) step(b, [...good(b, 0), ...botCommands(b, 1, "hard", m)]);
-      return b.tick / 1200;
-    }).sort((a, c) => a - c);
     expect(minutes[20]).toBeGreaterThan(2.3);
     expect(minutes[20]).toBeLessThan(4.5);
   });
