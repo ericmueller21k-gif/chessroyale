@@ -17,6 +17,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Dec 31 21:00Z.** Main 4297dd024's whole run: 2,573 passed, 0 failed, one retry: `match-menu.spec.ts:103` (phone), the first scene's page drawn just after the 5 s limit (its picture shows it whole). Known fault now;
+  the fix (that first `toBeVisible` gets 30 s) goes with my next change after #1987.
 - **Dec 31 20:57Z. #1987 open** (b442b1a44, my branch: round two + the silent engine server), whole suite. Sweep helpers: Squads session_01JuCWRsyvEbR5pVupifbvWt, 1 v 1 session_01JuCWRtkwfBto41QYM97TY4,
   Boss + engine session_01JuCWRw4sDP5AffUKfTMS5u, Tower + two boards session_01JuCWRsxe5iSb3WMAf4tLhU, Auto chess and the rest session_01JuCWRuX9y94Jch2Hf1tMWt.
   First find (Boss): one dead Stockfish worker stops a solo battle for good. OK'd: 10 s of silence → a fresh worker and the same search again (30 s), then refused → the pool's next engine → the page with Reload. Own PR, own review.
