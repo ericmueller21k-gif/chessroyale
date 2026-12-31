@@ -821,3 +821,28 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
       for (const s of of) normal[s.name]!.forEach((w, i) => expect(Math.abs(pair[s.name]![i]! - w), `${s.name}: ${["the God King", "your pawn", "the side menu", "his menu"][i]}, ${pair[s.name]![i]} against ${w}`).toBeLessThanOrEqual(w * (s.name === "Eric's window" ? 0.04 : 0.03)));
     });
 });
+
+/** The page's clock stands still at the match's start, so the pop is there however slowly the page loads; it's read at its highest, as it ends. */
+test('the clock\'s "+10" is whole beside its number at every key size: inside the page, clear of the number and the buttons', { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  for (const size of sizes) {
+    const page = await (await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile })).newPage();
+    await page.clock.setFixedTime(Date.now());
+    await page.addInitScript(() => localStorage.setItem("hunchess.tutorial.dismissed", "1"));
+    await page.goto("/?scene=two-boards");
+    const plus = page.locator("body > .dk-plus");
+    await expect(plus).toHaveText("+10", { timeout: 60_000 });
+    await plus.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
+    const at = await plus.evaluate((e) => {
+      const box = (x: Element) => { const r = x.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; };
+      return { plus: box(e), page: box(document.documentElement), clock: box(document.querySelector(".tb-clock .dk-time")!), buttons: [...document.querySelectorAll(".tb-top button")].map(box) };
+    });
+    const where = `${size.name}: ${JSON.stringify(at)}`;
+    expect(at.plus.t, where).toBeGreaterThanOrEqual(at.page.t);
+    expect(at.plus.l, where).toBeGreaterThan(at.clock.r);
+    expect(at.plus.l, where).toBeLessThanOrEqual(at.clock.r + 12);
+    expect(Math.abs((at.plus.t + at.plus.b - at.clock.t - at.clock.b) / 2), `${where}: on the number's line`).toBeLessThanOrEqual(6);
+    for (const b of at.buttons) expect(at.plus.r <= b.l || at.plus.l >= b.r, `${where}: clear of the buttons`).toBe(true);
+    await page.context().close();
+  }
+});

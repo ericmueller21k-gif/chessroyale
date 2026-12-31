@@ -44,6 +44,10 @@
 .tb-clock .dk-clock {
   font-size: 20px;
 }
+/* (Its "+10" beside the number: the line is the screen's top, so over it the pop was cut.) */
+body:has(.tb-screen) > .dk-plus {
+  translate: 6px 0;
+}
 /* (A phone's testing buttons, admins only, at the line's left end: his words never reach them there.) */
 @media (max-width: 899px), (max-height: 599px) {
   .tb-top > .match-tools {

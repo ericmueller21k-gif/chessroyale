@@ -52,7 +52,7 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
   difference should be 2 boards than our normal goddamn code"). Each board is drawn by the fight's own screens (`App.tsx` `renderPhase`:
   Play, the reveal, Boss) inside a **pane** (`pane.ts`), which tells them what the match draws once: the clock, the gear, the challenges,
   your pawn and the God King. So a change to the fight's screens reaches both. The bar, the minion's figure and speech, the row with its
-  arrows, premoves, board colors and hints are the fight's.
+  arrows, premoves, board colors and hints are the fight's. The clock's "+10" shows beside its number (no room over it).
 - **Sizes** (`characters/two-boards-size.ts`): the side menu shows icons or labels where a fight of one board does. The figures come first, each as big as a fight of one board draws it in the same window, and
   the boards take the room left. Side by side on a computer, your pawn and the God King on one line under the right board and both move
   lists under the left, each named for its minion; stacked on a phone, each minion's bar a column at its board's left. Left out on a phone: the move list (the arrows
