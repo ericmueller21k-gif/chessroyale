@@ -116,7 +116,7 @@ export function walkPath(i: number): readonly (readonly [number, number])[] {
 }
 const pathLen = (pts: readonly (readonly [number, number])[]) => pts.slice(1).reduce((n, q, i) => n + Math.hypot(q[0] - pts[i]![0], q[1] - pts[i]![1]), 0);
 /** Each half-move's own think (ms): each move different, 0.6 to 1.6 times the setting (a fixed pattern, no randomness). */
-const thinkOf = (i: number): number => Math.round(F.think * (0.6 + ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1));
+export const thinkOf = (i: number): number => Math.round(F.think * (0.6 + ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1));
 /** The steps of half-move `i` and their lengths (ms). */
 export function stepsOf(i: number): readonly (readonly [Step, number])[] {
   const walk = Math.round((pathLen(walkPath(i)) / F.walk) * 1000);

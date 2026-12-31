@@ -10,7 +10,7 @@ import { project, type Lens } from "./lens.ts";
 import type { Block, WorldData } from "./types.ts";
 
 /** What a world says of its blocks beyond the data. */
-interface IndexOpts {
+export interface IndexOpts {
   /** Block `i` takes a tap and hides what's behind it (none of the town's hedges and sheds: you see over them). Default: all. */
   solid?: (i: number) => boolean;
   /** Block `i`'s top as drawn (squares). Default: its tallest wall, extra wall or roof corner. */

@@ -225,7 +225,7 @@ const newState = (): State => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, alpha: 1, b
 /** A CSS color as premultiplied bytes packed little-endian (r, g, b, a), and its alpha; made once a color. */
 const colors = new Map<string, readonly [number, number, number, number]>();
 let colorCtx: CanvasRenderingContext2D | null = null;
-function rgbaOf(css: string): readonly [number, number, number, number] {
+export function rgbaOf(css: string): readonly [number, number, number, number] {
   let c = colors.get(css);
   if (c) return c;
   let r = 0;

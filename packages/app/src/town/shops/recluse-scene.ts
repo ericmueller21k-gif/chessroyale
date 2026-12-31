@@ -68,7 +68,7 @@ const FORE = 0.85;
  * A board square's place from where he kneels on `side`, `scoot` squares toward us along that side, in his drawing's pixels as he's
  * drawn facing the board (facing our right).
  */
-function squareFrom(side: -1 | 1, i: number, scoot = 0): readonly [number, number] {
+export function squareFrom(side: -1 | 1, i: number, scoot = 0): readonly [number, number] {
   const px = (cell * SQ) / K.scale;
   const rank = Math.floor(i / 8);
   // (How far in from his edge, and how far toward us; the hand holds the piece by its top, about 6 room pixels up.)
@@ -459,7 +459,7 @@ function drawArm(d: FxDraw, k: KidDraw, box: KidBox) {
 
 const PAWN = typeof Path2D === "undefined" ? null : pathOf(PAWN_PATH);
 const PAWN_FOOT = (39.5 + 0.75) / 45;
-const STAND_INS = ["#ffffff", "#2b2b33", "#8fc7ff", "#ffb3c9"] as const;
+export const STAND_INS = ["#ffffff", "#2b2b33", "#8fc7ff", "#ffb3c9"] as const;
 const STAND_IN_PAWNS = SHOP_RECLUSE_SCENE.players.map(([c, r], i) => ({ c, r, color: STAND_INS[i]! }));
 function drawPawn(d: FxDraw, i: number, now: number, still: boolean, alpha = 1) {
   const [c, r] = SHOP_RECLUSE_SCENE.players[i]!;
@@ -544,7 +544,7 @@ function burst(d: FxDraw, pawns: readonly { c: number; r: number; color: string 
 }
 
 /** The summoning now, from its start (ms): each beat's 0 to 1. */
-interface SummonNow {
+export interface SummonNow {
   t: number;
   flash: number;
   rays: number;
@@ -598,7 +598,7 @@ export interface LivePawn {
   spot?: number;
 }
 /** Each person's pawn color, the same on every screen: one of the mockup's four, by their id. */
-function liveColor(id: string): string {
+export function liveColor(id: string): string {
   let h = 0;
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
   return STAND_INS[h % STAND_INS.length]!;

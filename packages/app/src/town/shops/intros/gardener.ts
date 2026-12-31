@@ -16,7 +16,7 @@ import { faceBeat, hopBack, lenOf, pauseBeat, tableBeat, tableIn } from "./commo
 const F = CHALLENGE_FEEL;
 const K = F.gardener;
 /** His plant with only the two animations the intro plays (only these are drawn as it loads): the sprout and the bud. */
-const INTRO_GARDEN_PLANT: Character = { ...GARDEN_PLANT, id: "gardenerIntroPlant", anims: { sprout: GARDEN_PLANT.anims.sprout!, bud: GARDEN_PLANT.anims.bud! } };
+export const INTRO_GARDEN_PLANT: Character = { ...GARDEN_PLANT, id: "gardenerIntroPlant", anims: { sprout: GARDEN_PLANT.anims.sprout!, bud: GARDEN_PLANT.anims.bud! } };
 const P = clipsOf(INTRO_GARDEN_PLANT);
 /** The bud's pop: the table is there from it. */
 const popAt = frameStart(P.bud!, "pop");

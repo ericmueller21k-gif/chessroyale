@@ -12,14 +12,13 @@
  * them from its own room's clock: no server state.
  */
 import { CREW_SHEETS, type CrewName } from "./grex-crew-sheets.ts";
-import { frameOf } from "./timeline.ts";
 
 export interface Sq {
   c: number;
   r: number;
 }
 /** Where the loose pallet is: on the floor, on the forks or on the shelf slot. */
-type PalletAt = "floor" | "forks" | "shelf";
+export type PalletAt = "floor" | "forks" | "shelf";
 /** One leg of a machine's loop. */
 export interface Leg {
   /** A step to the next square (`from` to `to`, adjacent), or a beat in place (`from` = `to`). */
@@ -41,7 +40,7 @@ export interface Waypoint {
   readonly beat: string;
 }
 /** The loops' numbers (SHOP_FEEL.crew). */
-interface CrewFeel {
+export interface CrewFeel {
   stepMs: number;
   upHoldMs: number;
   endMs: number;
@@ -150,6 +149,18 @@ export interface MachinePose {
   frame: number;
   flip: boolean;
   waiting: boolean;
+}
+
+/** The frame (from 0) `t` ms into frames of these times: looping, or held on its last. */
+export function frameOf(ms: readonly number[], t: number, loop: boolean): number {
+  const total = sum(ms);
+  if (!ms.length || total <= 0) return 0;
+  let u = loop ? ((t % total) + total) % total : Math.max(0, t);
+  for (let i = 0; i < ms.length; i++) {
+    if (u < ms[i]!) return i;
+    u -= ms[i]!;
+  }
+  return ms.length - 1;
 }
 
 /**

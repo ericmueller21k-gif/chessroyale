@@ -16,7 +16,7 @@
 import type { Character, Frame, Part } from "../../characters/sprite.ts";
 import { grain, paint, type Pt } from "../houses/kit.ts";
 
-const INTRO_CHANDY_PALETTE: Record<string, string> = {
+export const INTRO_CHANDY_PALETTE: Record<string, string> = {
   k: "#13200f", // outline
   "1": "#2e2216", // old wet wood: deep, dark, mid, light
   "2": "#4d3a28",
@@ -123,7 +123,7 @@ const FD = 40; // its deck seen from a little above: how tall its top face shows
 const FT = 10; // its front edge's thickness
 const FH = FD + FT + 18;
 const FF = FD + FT; // its foot: the front edge's bottom (the waterline once it's up)
-const CHANDY_PLATFORM_TOP = Math.round(FD * 0.55); // where things stand on it (from the frame's top: the battle spot's row)
+export const CHANDY_PLATFORM_TOP = Math.round(FD * 0.55); // where things stand on it (from the frame's top: the battle spot's row)
 /** Its foot (where the battle spot's middle stands on it): 4.5 squares from its west end. */
 export const CHANDY_PLATFORM_FOOT: Pt = [Math.round(4.5 * 37), CHANDY_PLATFORM_TOP];
 /** How far its front edge's foot lies under its foot (its pixels): where the water first hides it. */

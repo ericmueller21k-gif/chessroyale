@@ -20,7 +20,7 @@ export interface Rect {
 }
 
 /** Wall `i` of a block: where it stands (left to right seen from outside) and how tall it is. */
-function wallOf(b: Block, i: number): { from: P2; to: P2; h: number } {
+export function wallOf(b: Block, i: number): { from: P2; to: P2; h: number } {
   const art = b.walls[i];
   if (art) return art;
   return { from: b.foot[i]!, to: b.foot[(i + 1) % b.foot.length]!, h: b.height };
@@ -74,6 +74,9 @@ export function packAtlas(pages: readonly Pick<Page, "w" | "h">[], minH = 1024):
   }
   return { W, H, layers: Math.max(1, layers.length), at };
 }
+
+/** Whether a block is closed: every edge of its footprint has a wall, and it has a lid (a filled block always is, by `meshes`). */
+export const closed = (b: Block): boolean => filled(b) && b.foot.length >= 3;
 
 /** One mesh: a chunk's blocks, or a coarser chunk's sprites or lights of a kind. */
 export interface MeshData {

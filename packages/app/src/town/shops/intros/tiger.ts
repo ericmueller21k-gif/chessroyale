@@ -18,7 +18,7 @@ const Q = "queen" as const;
 /** The pump's animations the intro plays (only these are drawn as it loads): bare, the put, the three grows, the ready bob, the pop. */
 const NAMES = [pumpAnim("bare", Q), pumpAnim("put", Q), pumpAnim("grow", Q, 2), pumpAnim("grow", Q, 3), pumpAnim("grow", Q, 4), pumpAnim("ready", Q), pumpAnim("pop", Q, 4)] as const;
 const [BARE, PUT, GROW2, GROW3, GROW4, READY, POP] = NAMES;
-const INTRO_TIGER_PUMP: Character = { ...TIGER_PUMP, id: "tigerIntroPump", anims: Object.fromEntries(NAMES.map((n) => [n, TIGER_PUMP.anims[n]!])) };
+export const INTRO_TIGER_PUMP: Character = { ...TIGER_PUMP, id: "tigerIntroPump", anims: Object.fromEntries(NAMES.map((n) => [n, TIGER_PUMP.anims[n]!])) };
 
 const P = clipsOf(INTRO_TIGER_PUMP);
 /** The limp balloon goes on (the put, to its last frame) and sits there a moment; then each grow in turn. */

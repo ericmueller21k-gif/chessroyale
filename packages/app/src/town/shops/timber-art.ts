@@ -15,9 +15,8 @@
  * room still and review strips (HOUSE_SHOP_TIMBER) left there, and the showpiece's squares made its picture's four (below). Built as
  * Big Boy's shop is (shops/bigboy-art.ts).
  */
-import type { Character, Frame, Part } from "../../characters/sprite.ts";
-import { cropBit, grain, groundShadow, paint, signBoard, TORCH, WARM, type LightPool, type LightSpot, type Pt } from "../houses/kit.ts";
-import type { Piece, ShopPlace } from "./room.ts";
+import { frameKeys, type Anim, type Character, type Frame, type Layer, type Part } from "../../characters/sprite.ts";
+import { grain, groundShadow, paint, signBoard, signFace, TORCH, WARM, type LightPool, type LightSpot, type Pt } from "../houses/kit.ts";
 
 const PALETTE: Record<string, string> = {
   k: "#1e130d", // outline (Timber's)
@@ -90,6 +89,16 @@ const PALETTE: Record<string, string> = {
 const T = 37;
 type Key = string | null;
 type Bit = { part: Part; at: Pt };
+interface Piece {
+  name: string;
+  /** Its footprint in squares (wide, deep) and its picture's size and foot in pixels. */
+  sq: readonly [number, number];
+  w: number;
+  h: number;
+  foot: Pt;
+  frames: Bit[][];
+  ms: number;
+}
 const PIECES: Record<string, Piece> = {};
 
 function toChar(p: Piece): Character {
@@ -120,8 +129,41 @@ const put = (c: Cv, x: number, y: number, k: string) => {
 const asPart = (c: Cv, outline = false): Part => ({ grid: c.map((r) => r.join("")), outline });
 const stamp = (c: Cv, x: number, y: number, rows: readonly string[]) => rows.forEach((r, j) => [...r].forEach((k, i) => k !== "." && put(c, x + i, y + j, k)));
 const whole = (c: Cv, outline = false): Bit => ({ part: asPart(c, outline), at: [0, 0] });
+/** A canvas cropped to what's drawn on it, as a Bit; null if it's empty. */
+const cropBit = (c: Cv, outline = true): Bit | null => {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -1;
+  let y1 = -1;
+  c.forEach((row, y) =>
+    row.forEach((k, x) => {
+      if (k === ".") return;
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+    }),
+  );
+  if (x1 < 0) return null;
+  return { part: { grid: c.slice(y0, y1 + 1).map((r) => r.slice(x0, x1 + 1).join("")), outline }, at: [x0, y0] };
+};
 const bits = (...bs: (Bit | null)[]): Bit[] => bs.filter((b): b is Bit => b !== null);
 
+/** Smooth value noise (soft blobs, not specks), cell `s` px. */
+function vnoise(x: number, y: number, s: number, seed: number): number {
+  const gx = x / s;
+  const gy = y / s;
+  const x0 = Math.floor(gx);
+  const y0 = Math.floor(gy);
+  const sm = (t: number) => t * t * (3 - 2 * t);
+  const u = sm(gx - x0);
+  const v = sm(gy - y0);
+  const a = grain(x0, y0, seed);
+  const b = grain(x0 + 1, y0, seed);
+  const c = grain(x0, y0 + 1, seed);
+  const d = grain(x0 + 1, y0 + 1, seed);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const bayer = (x: number, y: number) => (BAYER[(((y % 4) + 4) % 4) * 4 + (((x % 4) + 4) % 4)]! + 0.5) / 16;
 /** A shade by how far across a round form `X` (-1 its left edge to 1 its right): lit on the left. `ramp` light to dark (4). */
@@ -356,6 +398,7 @@ const SILL = 96; // the sill's top
 const WX0 = 3; // the frame's outer west and east
 const WX1 = 33;
 const GT = WIN_T + 3; // the glass
+const GB = SILL - 1;
 const GX0 = WX0 + 3;
 const GX1 = WX1 - 3;
 const HILLS = 60;
@@ -749,6 +792,7 @@ const CFOOT = CH - 3;
 const CTOP = 14; // the bench is 30 px tall
 /** The plaque on its front (blank: the game writes on it). */
 const PLQ = { x: 43, y: CTOP + 8, w: 62, h: 17 } as const;
+export const SHOP_TIMBER_COUNTER_SIGN = signFace(PLQ.x, PLQ.y, PLQ.w, PLQ.h);
 /** Where the crate stands on the counter: its foot, in the counter's pixels (on the right, clear of the plaque). */
 export const SHOP_TIMBER_CRATE_AT: Pt = [120, CTOP + 3];
 export const SHOP_TIMBER_COUNTER = (() => {
@@ -1407,6 +1451,21 @@ export const SHOP_TIMBER_POOLS: readonly (LightPool & { piece: string })[] = [
 
 // ==== The layout.
 
+export interface ShopPlace {
+  name: string;
+  col: number;
+  row: number;
+  solid: boolean;
+  /** Quarter turns clockwise (floor tiles only), and mirrored left to right (the east wall). */
+  rot?: 0 | 1 | 2 | 3;
+  flip?: boolean;
+  /** Squares wide, for the wide pieces, from `col` east. */
+  w?: number;
+  /** Squares deep, for the deep pieces, from `row` north: it stands on `row`, and covers the rows north of it too. */
+  d?: number;
+  /** The way out (the entrance): walking into it leaves the lodge. */
+  exit?: boolean;
+}
 const LAYOUT: ShopPlace[] = [];
 const at = (name: string, col: number, row: number, solid: boolean, more: Partial<ShopPlace> = {}) => {
   const p = PIECES[name];
@@ -1495,4 +1554,10 @@ export const SHOP_TIMBER_LAYOUT: readonly ShopPlace[] = [...LAYOUT.slice(0, FLOO
 export const SHOP_TIMBER_PIECES: Readonly<Record<string, Character>> = Object.fromEntries(Object.values(PIECES).map((p) => [p.name, toChar(p)]));
 
 
+void signBoard;
+void signFace;
+void vnoise;
+void groundShadow;
+void TORCH;
+void WARM;
 export type { LightPool, LightSpot };

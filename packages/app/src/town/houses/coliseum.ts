@@ -63,7 +63,7 @@ const PALETTE: Record<string, string> = {
  * The two statues stand before its ground's first and last columns (their viewing squares right in front, world.ts
  * STATUES): this far either side of its axis, from its ground's size (so they follow it as it grows).
  */
-const STATUE_OFF = Math.round((COLISEUM.size / 2 - 0.5) * TOWN_FEEL.housePxPerSquare);
+export const STATUE_OFF = Math.round((COLISEUM.size / 2 - 0.5) * TOWN_FEEL.housePxPerSquare);
 /** The chess pieces' size against the first Colosseum's (slice 5): half as big again, beside the bigger walls. */
 const PS = 1.5;
 /** A plinth under a chess piece. */

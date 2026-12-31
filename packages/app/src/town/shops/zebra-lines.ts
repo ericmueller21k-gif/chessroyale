@@ -10,7 +10,7 @@
 /** A zebra who talks. */
 export type ZebraWho = "crew-c" | "crew-d" | "crew-e" | "don" | "guard-a" | "guard-b" | "keeper";
 /** One line: who says it, and whether it's the kingpin correcting them (his `sitScoff`) or a crew member arguing (`sitArgue`). */
-interface ZebraLine {
+export interface ZebraLine {
   readonly who: ZebraWho;
   readonly text: string;
   readonly scoff?: true;

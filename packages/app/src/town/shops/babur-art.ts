@@ -8,9 +8,8 @@
  * Floor tiles are flat, top-down, 37 x 37, foot at their middle; the ring's edge tiles are turned by `rot` (quarter turns
  * clockwise) and the east wall is the west one mirrored (`flip`).
  */
-import type { Character, Frame, Part } from "../../characters/sprite.ts";
-import { crate, grain, groundShadow, paint, signBoard, TORCH, type LightPool, type LightSpot, type Pt } from "../houses/kit.ts";
-import type { Piece } from "./room.ts";
+import { frameKeys, type Anim, type Character, type Frame, type Layer, type Part } from "../../characters/sprite.ts";
+import { ball, crate, grain, groundShadow, paint, signBoard, signFace, TORCH, type LightPool, type LightSpot, type Pt } from "../houses/kit.ts";
 
 const PALETTE: Record<string, string> = {
   k: "#1f1210", // outline (the tiger's)
@@ -84,6 +83,16 @@ const PALETTE: Record<string, string> = {
 const T = 37;
 type Key = string | null;
 type Bit = { part: Part; at: Pt };
+interface Piece {
+  name: string;
+  /** Its footprint in squares (wide, deep) and its picture's size and foot in pixels. */
+  sq: readonly [number, number];
+  w: number;
+  h: number;
+  foot: Pt;
+  frames: Bit[][];
+  ms: number;
+}
 const PIECES: Record<string, Piece> = {};
 
 function toChar(p: Piece): Character {
@@ -548,6 +557,7 @@ const CFOOT = CH - 3;
 const CTOP = 10; // the top's upper edge
 /** The plaque on its front (blank: the game writes on it). */
 const PLQ = { x: 44, y: 27, w: 60, h: 20 } as const;
+export const SHOP_BABUR_COUNTER_SIGN = signFace(PLQ.x, PLQ.y, PLQ.w, PLQ.h);
 /** Where the crate stands on the counter: its foot, in the counter's pixels. */
 export const SHOP_BABUR_CRATE_AT: Pt = [112, CTOP + 3];
 const STAR = ["...L...", "..LML..", "LLLMLLK", ".LLLLK.", "..LKK..", ".LK.KK.", ".K...K."];

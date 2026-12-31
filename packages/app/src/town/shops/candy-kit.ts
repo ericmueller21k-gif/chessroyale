@@ -197,7 +197,7 @@ export function caneOn(c: Cv, x0: number, y0: number, x1: number, y1: number, in
 // ---- A gravity-bin dispenser (Eric's photo, lower row): a clear bin tipped toward us, a striped lid, candy inside, a handle on its
 //      right, a steel chute under it. Top left (x, y), `w` wide, `h` tall (bin and lid; the chute hangs under it, 4 px).
 
-const BIN_CHUTE_H = 4;
+export const BIN_CHUTE_H = 4;
 export function gravityBin(c: Cv, x: number, y: number, w: number, h: number, mix: Mix, seed: number, lidInk = "r", empty = 0): void {
   const lid = 3;
   for (let j = 0; j < h; j++)
@@ -239,7 +239,7 @@ export function gravityBin(c: Cv, x: number, y: number, w: number, h: number, mi
 // ---- A tall clear tube of candy (Eric's photo, upper row): its top-left (x, y), `w` wide, `h` tall; a steel cap; a spout with a
 //      little lever at its foot (3 px, below y + h).
 
-const TUBE_SPOUT_H = 4;
+export const TUBE_SPOUT_H = 4;
 export function candyTube(c: Cv, x: number, y: number, w: number, h: number, mix: Mix, seed: number): void {
   for (let j = 0; j < h; j++)
     for (let i = 0; i < w; i++) {
@@ -421,3 +421,7 @@ export function bulbs(c: Cv, x0: number, x1: number, y: number, every = 12, seed
 /** A canvas cropped to what's on it (an outlined Bit), or a blank 1-px one. */
 export const bit = (c: Cv, outline = true): Bit => cropBit(c, outline) ?? { part: { grid: ["."], outline: false }, at: [0, 0] };
 
+/** Draw a canvas `src` onto `dst` at (x, y), skipping empty pixels. */
+export function paste(dst: Cv, src: Cv, x: number, y: number): void {
+  src.forEach((row, j) => row.forEach((k, i) => k !== "." && put(dst, x + i, y + j, k)));
+}

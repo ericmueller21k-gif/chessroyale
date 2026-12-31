@@ -22,7 +22,7 @@ import { ZEBRA_AIM_ANGLES, ZEBRA_AIM_LOOP, ZEBRA_WATCH_FRAME } from "./zebra-cre
 import { ZEBRA_CHATTER, ZEBRA_GUARD_LINES, ZEBRA_TALK, type ZebraWho } from "./zebra-lines.ts";
 
 /** A clip as the scene needs it: each frame's ms (the art's), and whether it loops. */
-interface SceneClip {
+export interface SceneClip {
   readonly ms: readonly number[];
   readonly loop: boolean;
 }
@@ -55,7 +55,7 @@ export const ZEBRA_GUARDS = [
   { who: "guard-b", name: "guard-b", at: [11, 17.2], face: -1 },
 ] as const;
 /** The back room: Don Dough in his wingback (facing east, as drawn), the crew on the bench turned to him (the art's SHOP_ZEBRA_BACK_SEATS). */
-const ZEBRA_DON = { who: "don", name: "don", at: [4.3, 6.82], face: 1 } as const;
+export const ZEBRA_DON = { who: "don", name: "don", at: [4.3, 6.82], face: 1 } as const;
 export const ZEBRA_CREW = [
   { who: "crew-c", name: "crew-c", at: [5.15, 5.06], face: -1 },
   { who: "crew-d", name: "crew-d", at: [6.15, 5.06], face: -1 },
@@ -64,7 +64,7 @@ export const ZEBRA_CREW = [
 
 const sum = (ms: readonly number[]) => ms.reduce((a, b) => a + b, 0);
 /** The frame `t` ms into a clip: looping, or held on its last. */
-function clipFrame(c: SceneClip | undefined, t: number): number {
+export function clipFrame(c: SceneClip | undefined, t: number): number {
   if (!c || !c.ms.length) return 0;
   const total = sum(c.ms);
   let u = c.loop ? ((t % total) + total) % total : Math.max(0, t);
@@ -75,7 +75,7 @@ function clipFrame(c: SceneClip | undefined, t: number): number {
   return c.ms.length - 1;
 }
 /** A clip's length (ms). */
-const clipLen = (c: SceneClip | undefined): number => (c ? sum(c.ms) : 0);
+export const clipLen = (c: SceneClip | undefined): number => (c ? sum(c.ms) : 0);
 
 /**
  * Which way a standing crew member at `at` points his roll at you at (x, y) (your foot, squares): mirrored when you're west of him,
@@ -334,7 +334,7 @@ const LANE: readonly P2[] = [
   [9.1, 5.1],
   [9.1, 9],
 ];
-const ZEBRA_OUT: readonly { name: string; item: SetupItem; start: number; to: readonly P2[] }[] = [
+export const ZEBRA_OUT: readonly { name: string; item: SetupItem; start: number; to: readonly P2[] }[] = [
   { name: "guard-a", item: "youChair", start: 0, to: [[4.1, 11], [4.1, 9.6], [5.3, 9]] },
   { name: "crew-e", item: "bossChair", start: 0, to: [[7.15, 5.06], ...LANE, [6.2, 9]] },
   { name: "crew-d", item: "board", start: 1, to: [[6.15, 5.06], ...LANE, [7.1, 9]] },

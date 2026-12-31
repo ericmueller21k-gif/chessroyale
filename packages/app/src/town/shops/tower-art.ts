@@ -10,9 +10,9 @@
  * the blank "Best floors" board (the game writes on it); glass doors open on the bright street (the way out). Nothing else.
  */
 import { renderFrame, type Character, type Frame, type Part } from "../../characters/sprite.ts";
-import type { Piece, ShopPlace } from "./room.ts";
+import type { ShopPlace } from "./room.ts";
 import { noteArtIn } from "./load-slice.ts";
-import { cropBit, grain, groundShadow, signBoard, signFace, type LightPool, type LightSpot, type Pt } from "../houses/kit.ts";
+import { grain, groundShadow, signBoard, signFace, type LightPool, type LightSpot, type Pt } from "../houses/kit.ts";
 
 const T = 37;
 /** The room's size in squares, each way. */
@@ -88,7 +88,34 @@ const line = (c: Cv, x0: number, y0: number, x1: number, y1: number, k: string) 
 /** A fixed hash of (x, y): scatter that stays put. */
 const hash = (x: number, y: number, seed = 1) => grain(x, y, seed);
 const whole = (c: Cv, outline = false): Bit => ({ part: { grid: c.map((r) => r.join("")), outline }, at: [0, 0] });
+/** A canvas cropped to what's drawn on it, as a Bit (outlined by default); null if empty. */
+const cropBit = (c: Cv, outline = true): Bit | null => {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -1;
+  let y1 = -1;
+  c.forEach((row, y) =>
+    row.forEach((k, x) => {
+      if (k === ".") return;
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+    }),
+  );
+  if (x1 < 0) return null;
+  return { part: { grid: c.slice(y0, y1 + 1).map((r) => r.slice(x0, x1 + 1).join("")), outline }, at: [x0, y0] };
+};
 
+interface Piece {
+  name: string;
+  sq: readonly [number, number];
+  w: number;
+  h: number;
+  foot: Pt;
+  frames: Bit[][];
+  ms: number;
+}
 const PIECES: Record<string, Piece> = {};
 function toChar(p: Piece): Character {
   const parts: Record<string, Part> = {};
@@ -261,11 +288,23 @@ def("wall-none", [1, 1], 1, 1, [0, 0], [[whole(cv(1, 1))]]);
 /** Where the side walls' pilasters and sconces stand along them (picture pixels from the back corner). */
 const SIDE_PILASTERS = [55, 166, 277, 388];
 const SIDE_SCONCES = [111, 333];
+/** The side walls' sconces, in the side wall picture's pixels (x along the wall from the back corner; y from its top): for the scene's lights. */
+export const SHOP_TOWER_SIDE_LIGHTS: readonly { x: number; y: number; w: number; h: number; keys: string; color: string; strength: number; halo: number }[] = SIDE_SCONCES.map((x) => ({
+  x: x - 9,
+  y: SCONCE_Y - 8,
+  w: 19,
+  h: 11,
+  keys: "LW",
+  color: "#ffe2a0",
+  strength: 0.6,
+  halo: 30,
+}));
 /** A side wall's picture, one surface `run` squares long (side-walls.ts): the plaster over the dado, pilasters, two sconces. */
 export function SHOP_TOWER_SIDE_WALL_GRID(west: boolean, run: number): { grid: string[]; palette: Record<string, string> } {
   const c = wallCv(run * T);
   for (const x of SIDE_PILASTERS) if (x < run * T - 8) pilaster(c, x);
   for (const x of SIDE_SCONCES) if (x < run * T - 10) sconce(c, x, SCONCE_Y);
+  void west;
   return { grid: c.map((r) => r.join("")), palette: PALETTE };
 }
 /**

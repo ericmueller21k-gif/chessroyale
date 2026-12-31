@@ -287,6 +287,8 @@ const HAND: Record<string, readonly string[]> = {
 // (The lower-case letters and the small marks sit low: drawn this many px down so they line up with the capitals' foot.)
 const HAND_DROP: Record<string, number> = { a: 1, b: 1, c: 1, d: 1, e: 1, f: 1, g: 1, h: 1, x: 2, "=": 1 };
 export const handText = (c: Cv, x: number, y: number, s: string, ink: string) => text(c, x, y, s, ink, HAND);
+export const handTextC = (c: Cv, cx: number, y: number, s: string, ink: string) => textC(c, cx, y, s, ink, HAND);
+export const handWidth = (s: string) => textWidth(s, HAND);
 
 // ---- The bread.
 

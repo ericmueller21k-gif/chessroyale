@@ -23,12 +23,21 @@
 import type { Character, Frame, Part } from "../../characters/sprite.ts";
 import type { LightPool, LightSpot } from "../houses/kit.ts";
 import { barrel, bossCrate, bulbs, CANDY_PALETTE, candyAt, candyTube, caneOn, cv, gravityBin, hash, heap, iceBlock, icicles, MIXES, put, rect, sack, text, textWidth, whole, bit, type Bit, type Cv, type Key, type Mix, type Pt } from "./candy-kit.ts";
-import type { Piece, ShopPlace } from "./room.ts";
 
 const PALETTE: Record<string, string> = { ...CANDY_PALETTE };
 
 const T = 37;
 const N = 20;
+interface Piece {
+  name: string;
+  /** Its footprint in squares (wide, deep) and its picture's size and foot in pixels. */
+  sq: readonly [number, number];
+  w: number;
+  h: number;
+  foot: Pt;
+  frames: Bit[][];
+  ms: number;
+}
 const PIECES: Record<string, Piece> = {};
 
 function toChar(p: Piece): Character {
@@ -114,7 +123,7 @@ const zoneD = (gx: number, gy: number) => Math.hypot((gx + 0.5 - CX) / ZX, (gy +
 export const SHOP_GINGER_MARKS = { boss: [8, 9.5], you: [11, 9.5] } as const;
 const markPx = (m: readonly number[]): Pt => [m[0]! * T + 18.5, m[1]! * T + 18.5];
 /** The marks' size: 26 px across. */
-const SHOP_GINGER_MARK = 26;
+export const SHOP_GINGER_MARK = 26;
 /** His mark: a big peppermint, red pinwheel on white, a dark red rim. */
 function mintMark(dx: number, dy: number): Key {
   const r = Math.hypot(dx, dy);
@@ -203,7 +212,7 @@ const TUBE = { y: yOf(103), h: 47, w: 9, xs: [2 + OV, 14 + OV, 26 + OV] } as con
 const LEDGE: { top: number; foot: number } = { top: 52, foot: 42 }; // the tubes' shelf behind the deck
 const RIM: { top: number; foot: number } = { top: 109, foot: 104 }; // the top shelf over the tubes
 /** A dispenser's chute foot (px over the foot of its card) and its middle (px across its 45 px card), per row: where the candy comes out. */
-const SHOP_GINGER_CHUTES = {
+export const SHOP_GINGER_CHUTES = {
   lower: { h: 11, x: BIN.xs.map((x) => x + Math.floor(BIN.w / 2)) },
   upper: { h: 53, x: TUBE.xs.map((x) => x + Math.floor(TUBE.w / 2)) },
 } as const;
@@ -667,6 +676,21 @@ export const SHOP_GINGER_ICE_POOL = { at: [9.5, 9.5], rx: ZX, ry: ZY * 0.9, colo
 
 // ==== The layout.
 
+export interface ShopPlace {
+  name: string;
+  col: number;
+  row: number;
+  solid: boolean;
+  /** Quarter turns clockwise (floor tiles only), and mirrored left to right. */
+  rot?: 0 | 1 | 2 | 3;
+  flip?: boolean;
+  /** Squares wide, for the wide pieces, from `col` east. */
+  w?: number;
+  /** Squares deep, for the deep pieces, from `row` north: it stands on `row`, and covers the rows north of it too. */
+  d?: number;
+  /** The way out (the entrance): walking into it leaves the shop. */
+  exit?: boolean;
+}
 const LAYOUT: ShopPlace[] = [];
 const at = (name: string, col: number, row: number, solid: boolean, more: Partial<ShopPlace> = {}) => {
   const p = PIECES[name];

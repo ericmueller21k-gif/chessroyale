@@ -251,7 +251,7 @@ L0.forEach((l, i) => {
 // -- The gates (SHOP_BIRDIE_GATES: their squares): idle as the art's room stands, and their `lower` and `down` (SHOP_BIRDIE_GATE_PLAYS).
 const GATE_NAMES = ["gate-w", "gate-e"] as const;
 /** Where each gate stands in the room (the art's squares, the east one moved: GATE_SHIFT). */
-const SHOP_BIRDIE_GATE_AT = SHOP_BIRDIE_GATES.map((g, i) => ({ col: g.col + GATE_SHIFT[i]!, row: g.row }));
+export const SHOP_BIRDIE_GATE_AT = SHOP_BIRDIE_GATES.map((g, i) => ({ col: g.col + GATE_SHIFT[i]!, row: g.row }));
 gateRuns.forEach((idx, g) => {
   const at = SHOP_BIRDIE_GATE_AT[g]!;
   const dx = GATE_SHIFT[g]! * T;
@@ -421,10 +421,10 @@ const partAt = (name: string, part: string) => {
 const boardAt = partAt("board", "flap-board");
 const boardPic = picAt(placesOf("board")[0]!);
 /** The art's board (140 x 74): its flaps' box (inside its dark face, y 12 to 71), its header strip (y 3 to 11) and the gap under it. */
-const SHOP_BIRDIE_BOARD_BOX = { x: 6, y: 15, w: 128, h: 52 } as const;
+export const SHOP_BIRDIE_BOARD_BOX = { x: 6, y: 15, w: 128, h: 52 } as const;
 const HEADER = 9;
 const HEADER_GAP = 3;
-const SHOP_BIRDIE_FLAPS = {
+export const SHOP_BIRDIE_FLAPS = {
   piece: "board",
   box: { x: boardAt.x - boardPic.x + SHOP_BIRDIE_BOARD_BOX.x, y: boardAt.y - boardPic.y + SHOP_BIRDIE_BOARD_BOX.y, w: SHOP_BIRDIE_BOARD_BOX.w, h: SHOP_BIRDIE_BOARD_BOX.h },
 } as const;

@@ -99,7 +99,7 @@ function within(x: number, y: number, foot: readonly P2[], ox: number): boolean 
 }
 
 /** The pools as a picture: RGBA, `w` x `h` texels, rows from the south; texel (i, j)'s middle is at ((i + 0.5) / texels - 0.5, ...). */
-interface PoolMap {
+export interface PoolMap {
   w: number;
   h: number;
   data: Uint8Array<ArrayBuffer>;

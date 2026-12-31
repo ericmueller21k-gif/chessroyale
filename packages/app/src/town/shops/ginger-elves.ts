@@ -46,7 +46,7 @@ export function walkerLegs(pts: readonly { at: Pt; pause: number }[], speed: num
 }
 
 /** The art's dispensing path (SHOP_GINGER_DISPENSE_PATH): its waypoints, the stops among them (where A faces, B's place). */
-interface DispenseStop {
+export interface DispenseStop {
   at: Pt;
   stop?: { face: 1 | -1 };
   b?: readonly [number, number, number];

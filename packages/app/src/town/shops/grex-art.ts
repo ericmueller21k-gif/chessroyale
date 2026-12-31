@@ -28,11 +28,20 @@
 import type { Character, Frame, Part } from "../../characters/sprite.ts";
 import { groundShadow, type LightPool, type LightSpot } from "../houses/kit.ts";
 import { bits, burst, crate, cropBit, cv, DESIGNS, get, hash, load, openBox, put, rect, shopSign, textC, WAREHOUSE_PALETTE, whole, type Bit, type Cv, type Key, type Pt } from "./warehouse-kit.ts";
-import type { Piece, ShopPlace } from "./room.ts";
 
 const PALETTE: Record<string, string> = { ...WAREHOUSE_PALETTE };
 
 const T = 37;
+interface Piece {
+  name: string;
+  /** Its footprint in squares (wide, deep) and its picture's size and foot in pixels. */
+  sq: readonly [number, number];
+  w: number;
+  h: number;
+  foot: Pt;
+  frames: Bit[][];
+  ms: number;
+}
 const PIECES: Record<string, Piece> = {};
 
 function toChar(p: Piece): Character {
@@ -331,6 +340,7 @@ const RACK_H = 176;
 const RACK_F = RACK_H - 3; // its foot (the front face's foot)
 /** Each level's beam top over the floor (the floor's own level is 0: loads stand on the floor). */
 const LEVELS = [0, 46, 92, 138] as const;
+export const SHOP_GREX_RACK_LEVELS = LEVELS;
 type Row = readonly [string, number] | readonly [string, number, string, number];
 type Bay = readonly Row[] | null;
 /** An upright: a blue post 5 wide with a column of slots, a lit edge, a foot plate. */
@@ -432,6 +442,8 @@ export const SHOP_GREX_CORNER = (() => {
   rect(c, 51, RACK_F - 10, 16, 4, (x, y) => (y === 0 ? "u" : y === 3 ? "0" : x % 2 ? "0" : "M"));
   return def("corner-shop", [2, 1], w, RACK_H, [w / 2, RACK_F], [[whole(c, true)]]);
 })();
+/** Where the sign is in `corner-shop`'s pixels (its top-left, 29 x 15): for the code's close camera. */
+export const SHOP_GREX_SIGN_AT = { x: 3, y: RACK_F - 76, w: 29, h: 15 } as const;
 
 // ==== Stock on the floor.
 
@@ -445,6 +457,8 @@ function stackDef(name: string, rows: readonly Row[], seed: number): Character {
 }
 export const SHOP_GREX_STACK = stackDef("pallet-stack", [["roman", 15], ["roman", 14], ["moon", 12]], 21);
 export const SHOP_GREX_STACK_B = stackDef("pallet-stack-b", [["boingo", 16], ["stripes", 14, "fizz", 11]], 22);
+/** The dozer's pallet: a low pallet with a flattened carton on it for a seat (crew-d sits here: its seat is 9 px up). */
+export const SHOP_GREX_PALLET_SEAT_H = 9;
 export const SHOP_GREX_PALLET_SEAT = (() => {
   const c = cv(T, 16);
   const sh = groundShadow(18, 12, 17, 3);
@@ -552,7 +566,9 @@ export const SHOP_GREX_CRATE = (() => {
 /** The crate's square on the floor (beside the dealer, west of him): no counter, it stands where it is. */
 export const SHOP_GREX_CRATE_AT = { col: 15, row: 3 } as const;
 /** The fuse's tip in the crate's pixels (its sparks, for a light). */
-const SHOP_GREX_FUSE_TIP: Pt = [25, XH - 30];
+export const SHOP_GREX_FUSE_TIP: Pt = [25, XH - 30];
+/** None needed: the shop has no counter (a guy in a corner; his sign is drawn on `corner-shop`, see SHOP_GREX_SIGN_AT). */
+export const SHOP_GREX_COUNTER_SIGN = null;
 
 /** A high-bay lamp hanging from the roof: its cord out of the top, a steel dome shade, the bulb glowing under it (not solid). */
 const LP_H = 150;
@@ -587,6 +603,21 @@ export const SHOP_GREX_POOLS: readonly (LightPool & { piece: string })[] = [
 
 // ==== The layout.
 
+export interface ShopPlace {
+  name: string;
+  col: number;
+  row: number;
+  solid: boolean;
+  /** Quarter turns clockwise (floor tiles only), and mirrored left to right. */
+  rot?: 0 | 1 | 2 | 3;
+  flip?: boolean;
+  /** Squares wide, for the wide pieces, from `col` east. */
+  w?: number;
+  /** Squares deep, for the deep pieces, from `row` north: it stands on `row`, and covers the rows north of it too. */
+  d?: number;
+  /** The way out (the entrance): walking into it leaves the shop. */
+  exit?: boolean;
+}
 const LAYOUT: ShopPlace[] = [];
 const at = (name: string, col: number, row: number, solid: boolean, more: Partial<ShopPlace> = {}) => {
   const p = PIECES[name];
@@ -704,7 +735,7 @@ export const SHOP_GREX_CREW = {
   "leaner-a": { at: [2, 16], face: 1 }, // against the bare west wall, under the NO SMOKING sign
   "leaner-b": { at: [2, 18], face: 1 },
   "crew-c": { at: [11, 4], face: 1 }, // the clipboard guy, checking the pallet at (12, 4)
-  "crew-d": { at: [4, 17], face: 1 }, // the dozer, on his pallet (seat 9 px up)
+  "crew-d": { at: [4, 17], face: 1 }, // the dozer, on his pallet (seat SHOP_GREX_PALLET_SEAT_H up)
   lift: { at: [4, 5], face: 1 }, // (the lift's home: its loop's start)
   forklift: { at: [13, 18], face: 1 }, // (the forklift's home)
 } as const;

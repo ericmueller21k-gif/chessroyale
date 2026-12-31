@@ -8,8 +8,7 @@
  */
 import type { Character, Part } from "../../characters/sprite.ts";
 import { groundShadow, paint } from "../houses/kit.ts";
-import { SHOP_TIMBER_CRATE_AT, SHOP_TIMBER_LAYOUT, SHOP_TIMBER_LIGHTS, SHOP_TIMBER_MARKS, SHOP_TIMBER_PIECES, SHOP_TIMBER_POOLS } from "./timber-art.ts";
-import type { ShopPlace } from "./room.ts";
+import { SHOP_TIMBER_CRATE_AT, SHOP_TIMBER_LAYOUT, SHOP_TIMBER_LIGHTS, SHOP_TIMBER_MARKS, SHOP_TIMBER_PIECES, SHOP_TIMBER_POOLS, type ShopPlace } from "./timber-art.ts";
 
 const T = 37;
 /** Timber's colors as the shed's: weathered boards and logs, a dusty floor, his saw's red, his hard hat's yellow. */
@@ -122,7 +121,7 @@ function emblem(c: Character, mid: readonly [number, number]): Character {
 const BW = 40;
 const BH = 42;
 const BF = BH - 3;
-const SHOP_SAWYER_BLADE: Character = (() => {
+export const SHOP_SAWYER_BLADE: Character = (() => {
   const cx = BW / 2;
   const cy = BF - 18;
   const disc = paint(cx - 19, cy - 19, 39, 39, (x, y) => bladeAt(x + 0.5 - cx, y + 0.5 - cy, 18.5));

@@ -4,9 +4,7 @@
  * the camera looks north. Its pieces come from the art's layout (shops/babur-art.ts, shops/puddles-art.ts: `ShopPlace`s).
  * No DOM; tested in packages/app/test/shop-room.test.ts.
  */
-import type { Part } from "../../characters/sprite.ts";
 import { SHOP_FEEL } from "../feel.ts";
-import type { Pt } from "../houses/kit.ts";
 import { isUp, linksOf, type Levels } from "./levels.ts";
 
 export interface Sq {
@@ -37,18 +35,6 @@ export interface ShopPlace {
   door?: RoomPart;
   /** How far into its loop it stands (ms): Smudgy's painters, the same frames each starting at its own time. */
   t0?: number;
-}
-
-/** A picture a room's art file draws, before it's placed. */
-export interface Piece {
-  name: string;
-  /** Its footprint in squares (wide, deep) and its picture's size and foot in pixels. */
-  sq: readonly [number, number];
-  w: number;
-  h: number;
-  foot: Pt;
-  frames: { part: Part; at: Pt }[][];
-  ms: number;
 }
 
 /**
@@ -462,7 +448,7 @@ const talkSpot = (room: Room, c: number, r: number): number | null => (inTalkRan
  * What a tap means inside: a square to walk to, the Shopkeeper (walk to a talk square), the door (walk to the way out) or the door to
  * the other room (walk to just inside it).
  */
-type RoomTap = { kind: "square" | "keeper" | "aside" | "door" | "pass"; dest: Sq | null };
+export type RoomTap = { kind: "square" | "keeper" | "aside" | "door" | "pass"; dest: Sq | null };
 
 /**
  * Where a tap on the square (c, r) sends you from `from`: the Shopkeeper or the counter, to the nearest talk square

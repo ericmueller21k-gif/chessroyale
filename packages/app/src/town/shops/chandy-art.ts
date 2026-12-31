@@ -18,7 +18,6 @@
 import type { Character, Frame, Part } from "../../characters/sprite.ts";
 import { grain, groundShadow, paint, signBoard, type LightPool, type LightSpot, type Pt } from "../houses/kit.ts";
 import type { RoomLight } from "../sky.ts";
-import type { Piece, ShopPlace } from "./room.ts";
 
 const PALETTE: Record<string, string> = {
   k: "#13200f", // outline
@@ -82,6 +81,15 @@ const T = 37;
 export const SHOP_CHANDY_N = 20;
 
 type Bit = { part: Part; at: Pt };
+interface Piece {
+  name: string;
+  sq: readonly [number, number];
+  w: number;
+  h: number;
+  foot: Pt;
+  frames: Bit[][];
+  ms: number;
+}
 const PIECES: Record<string, Piece> = {};
 function toChar(p: Piece, pal: Record<string, string>): Character {
   const parts: Record<string, Part> = {};
@@ -384,6 +392,17 @@ def("cattails", [1, 1], T, 40, [18, 36], [[
 
 // ==== The layout.
 
+export interface ShopPlace {
+  name: string;
+  col: number;
+  row: number;
+  solid: boolean;
+  rot?: 0 | 1 | 2 | 3;
+  flip?: boolean;
+  w?: number;
+  d?: number;
+  exit?: boolean;
+}
 const LAYOUT: ShopPlace[] = [];
 const at = (name: string, col: number, row: number, solid: boolean, more: Partial<ShopPlace> = {}) => {
   const p = PIECES[name]!;

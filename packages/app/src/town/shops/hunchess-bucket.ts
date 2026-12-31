@@ -19,7 +19,7 @@ type Pt = readonly [number, number];
 type Bit = { part: Part; at: Pt };
 /** The bucket's colors: the intro's black (his stool) and white (yours), and the decoration's muted green, red and yellow.
  *  Each: body, shade, deep, lit, highlight stripe, inside, far inside wall, lettering (black or white, contrasting). */
-type BucketColor = "b" | "w" | "green" | "red" | "yellow";
+export type BucketColor = "b" | "w" | "green" | "red" | "yellow";
 const HEX: Record<BucketColor, readonly string[]> = {
   b: ["#3d3c45", "#302f37", "#26252b", "#5e5d6a", "#5e5d6a", "#1f1e22", "#302f37", "#ffffff"],
   w: ["#f4f3ef", "#d2d1ca", "#a5a49c", "#f4f3ef", "#ffffff", "#a5a49c", "#d2d1ca", "#1f1e22"],
@@ -63,11 +63,11 @@ const cropBit = (c: Cv, outline = true): Bit | null => {
 export const BW = 64;
 export const BH = 72;
 export const BF: Pt = [32, 64];
-const HALF_BODY = 13;
-const HALF_BAND = 14.6;
+export const HALF_BODY = 13;
+export const HALF_BAND = 14.6;
 export const BAND = 6; // the rim band's depth, px from the mouth (two ridges)
 export const TALL = 26; // mouth to base
-const HALF_MOUTH = HALF_BAND; // (the widest at the mouth end: the band)
+export const HALF_MOUTH = HALF_BAND; // (the widest at the mouth end: the band)
 export const HALF_BASE = HALF_BODY;
 
 export type Ink = Record<(typeof ROLES)[number], string>;

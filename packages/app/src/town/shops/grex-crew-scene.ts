@@ -10,8 +10,7 @@ import { SHOP_FEEL, TOWN_FEEL } from "../feel.ts";
 import { CHALLENGE_FEEL } from "./challenge.ts";
 import { SHOP_GREX_CREW, SHOP_GREX_FORK_PATH, SHOP_GREX_LIFT_PATH, SHOP_GREX_PALLET_AT, SHOP_GREX_SHELF_SLOT } from "./grex-art.ts";
 import { CREW_FORK_AT, CREW_SHEETS, CREW_STEP_OFF, type CrewName } from "./grex-crew-sheets.ts";
-import { Machine, along, forkLegs, liftLegs, routeLength, type MachinePose, type Sq as CrewSq, type Waypoint } from "./grex-crew.ts";
-import { frameOf } from "./timeline.ts";
+import { Machine, along, forkLegs, frameOf, liftLegs, routeLength, type MachinePose, type Sq as CrewSq, type Waypoint } from "./grex-crew.ts";
 import { playCue, type CrewKey } from "./intro.ts";
 import type { RoomKit } from "./room-kit.ts";
 import { findPath, type Room, type Sq } from "./room.ts";
@@ -228,6 +227,7 @@ function crewIn(R: RoomKit, imgs: Readonly<Record<CrewName, HTMLImageElement>>):
       if (name === "forklift") addPallet({ ...pose, anim, frame: fr });
     }
     const wakeA = sheetAnim("crew-d", "wake");
+    const wakeLen = wakeA.ms.reduce((a, b) => a + b, 0);
     for (const w of walks!) {
       const t = stopped - w.start;
       if (t < 0) {
@@ -248,6 +248,7 @@ function crewIn(R: RoomKit, imgs: Readonly<Record<CrewName, HTMLImageElement>>):
       const name = crewSheet(w.key);
       if (at3.done) addCrew(name, "watch", frameOf(sheetAnim(name, "watch").ms, now + (OFFSET[w.key] ?? 400), true), at3.c, at3.r, flip);
       else addCrew(name, "walk", frameOf(sheetAnim(name, "walk").ms, t, true), at3.c, at3.r, flip);
+      void wakeLen;
     }
   };
   /**

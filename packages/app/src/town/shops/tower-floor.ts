@@ -315,7 +315,7 @@ export type FloorMode = "fight" | "won" | "out";
  * to the next floor (`won`), or the way down to the lobby (`out`: the run over, the elevator shut). Its middle (squares) and which way it
  * points along the rows (-1 north, to the back wall; 1 south). None during a fight. Gone as you go through: the room goes with you.
  */
-interface FloorArrow {
+export interface FloorArrow {
   readonly to: "top" | "front";
   readonly c: number;
   readonly r: number;

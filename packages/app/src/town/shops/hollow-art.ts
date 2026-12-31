@@ -25,10 +25,9 @@
  * the art Nov 3), its imports moved, its room still and review strips (HOUSE_SHOP_HOLLOW) left there. Built as Dash's shop is in the
  * app (shops/blitz-art.ts). The notes: scripts/boss-art/out/shop-hollow-nov3.md on that branch.
  */
-import type { Character, Frame, Part } from "../../characters/sprite.ts";
+import { frameKeys, type Anim, type Character, type Frame, type Layer, type Part } from "../../characters/sprite.ts";
 import { flame } from "../../characters/paint.ts";
-import { cropBit, grain, groundShadow, ICE_LIGHT, LANTERN_LIGHT, paint, signBoard, TORCH, WARM, type LightPool, type LightSpot, type Pt } from "../houses/kit.ts";
-import type { Piece, ShopPlace } from "./room.ts";
+import { grain, groundShadow, ICE_LIGHT, LANTERN_LIGHT, paint, signBoard, signFace, TORCH, WARM, type LightPool, type LightSpot, type Pt } from "../houses/kit.ts";
 
 const PALETTE: Record<string, string> = {
   k: "#08070c", // outline (Hollow's)
@@ -110,6 +109,16 @@ const PALETTE: Record<string, string> = {
 const T = 37;
 type Key = string | null;
 type Bit = { part: Part; at: Pt };
+interface Piece {
+  name: string;
+  /** Its footprint in squares (wide, deep) and its picture's size and foot in pixels. */
+  sq: readonly [number, number];
+  w: number;
+  h: number;
+  foot: Pt;
+  frames: Bit[][];
+  ms: number;
+}
 const PIECES: Record<string, Piece> = {};
 
 function toChar(p: Piece): Character {
@@ -133,14 +142,34 @@ function def(name: string, sq: readonly [number, number], w: number, h: number, 
 
 type Cv = string[][];
 const cv = (w: number, h: number): Cv => Array.from({ length: h }, () => Array<string>(w).fill("."));
+const fill = (c: Cv, fn: (x: number, y: number) => Key) => c.forEach((row, y) => row.forEach((_, x) => (row[x] = fn(x, y) ?? row[x]!)));
 const put = (c: Cv, x: number, y: number, k: string) => {
   x = Math.round(x);
   y = Math.round(y);
   if (y >= 0 && y < c.length && x >= 0 && x < c[0]!.length) c[y]![x] = k;
 };
+const get = (c: Cv, x: number, y: number) => c[y]?.[x] ?? ".";
 const asPart = (c: Cv, outline = false): Part => ({ grid: c.map((r) => r.join("")), outline });
 const stamp = (c: Cv, x: number, y: number, rows: readonly string[]) => rows.forEach((r, j) => [...r].forEach((k, i) => k !== "." && put(c, x + i, y + j, k)));
 const whole = (c: Cv, outline = false): Bit => ({ part: asPart(c, outline), at: [0, 0] });
+/** A canvas cropped to what's drawn on it, as a Bit; null if it's empty. */
+const cropBit = (c: Cv, outline = true): Bit | null => {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -1;
+  let y1 = -1;
+  c.forEach((row, y) =>
+    row.forEach((k, x) => {
+      if (k === ".") return;
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+    }),
+  );
+  if (x1 < 0) return null;
+  return { part: { grid: c.slice(y0, y1 + 1).map((r) => r.slice(x0, x1 + 1).join("")), outline }, at: [x0, y0] };
+};
 const bits = (...bs: (Bit | null)[]): Bit[] => bs.filter((b): b is Bit => b !== null);
 const fromGrid = (g: readonly string[], x: number, y: number, outline = false): Bit => ({ part: { grid: g, outline }, at: [x, y] });
 /** A soft value noise that repeats every `per` pixels both ways (so a tile joins itself seamlessly): 0 to 1. */
@@ -846,6 +875,7 @@ const CFOOT = CH - 3;
 const CTOP = 14; // the counter is 30 px tall
 /** The plaque on its front (blank: the game writes on it). */
 const PLQ = { x: 44, y: CTOP + 9, w: 60, h: 16 } as const;
+export const SHOP_HOLLOW_COUNTER_SIGN = signFace(PLQ.x, PLQ.y, PLQ.w, PLQ.h);
 /** Where the crate stands on the counter: its foot, in the counter's pixels (on the right, clear of the plaque). */
 export const SHOP_HOLLOW_CRATE_AT: Pt = [122, CTOP + 2];
 export const SHOP_HOLLOW_COUNTER = (() => {
@@ -1101,6 +1131,7 @@ const BOXES: readonly (readonly [number, number, number, string, string, string,
     for (const [x, w, p] of row) {
       const [shade, mid, rib, ribS] = PAPER[p]!;
       (BOXES as (readonly [number, number, number, string, string, string, string, string])[]).push([x, w, H[r]!, mid, shade, p === "t" ? "u" : mid, rib, ribS]);
+      void y;
     }
     y -= H[r]!;
   });
@@ -1200,6 +1231,7 @@ export const SHOP_HOLLOW_SHOWPIECE = (() => {
     // A glint on an ornament, moving up the pile.
     return bits(groundShadow(SPW / 2, SPF, 52, 4), ...boxBits, cropBit(trinkets), cropBit(s, false), cropBit(star), cropBit(sp, false));
   });
+  void k;
   return def("showpiece", [3, 2], SPW, SPH, [Math.floor(SPW / 2), SPF], frames, 150);
 })();
 
@@ -1445,6 +1477,21 @@ export function rockPiece(col: number, row: number): { kind: "back" | "corner-ou
 
 // ==== The layout.
 
+export interface ShopPlace {
+  name: string;
+  col: number;
+  row: number;
+  solid: boolean;
+  /** Quarter turns clockwise (floor tiles only), and mirrored left to right. */
+  rot?: 0 | 1 | 2 | 3;
+  flip?: boolean;
+  /** Squares wide, for the wide pieces, from `col` east. */
+  w?: number;
+  /** Squares deep, for the deep pieces, from `row` north: it stands on `row`, and covers the rows north of it too. */
+  d?: number;
+  /** The way out (the entrance): walking into it leaves the shop. */
+  exit?: boolean;
+}
 const LAYOUT: ShopPlace[] = [];
 const at = (name: string, col: number, row: number, solid: boolean, more: Partial<ShopPlace> = {}) => {
   const p = PIECES[name];

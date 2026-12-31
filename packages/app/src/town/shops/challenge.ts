@@ -876,7 +876,7 @@ export interface DrawnMarks {
  * A room whose art exports its marks (`drawn`: Big Boy's, west and east) has you stand on them across, the table halfway between.
  */
 /** The numbers `marksOf` places you, the boss and the stools by (CHALLENGE_FEEL's, or a boss's own clear place: `marksFeel`). */
-interface MarksFeel {
+export interface MarksFeel {
   standOff: { readonly across: number; readonly facing: number };
   stoolOff: number;
   clearOff: number;
@@ -999,13 +999,13 @@ export function darkAnims(w: {
 export const ROPE_MOVES = ["spin", "throw", "yank", "reel", "crossThrow", "doubleYank", "brag"] as const;
 export type RopeMove = (typeof ROPE_MOVES)[number];
 /** His props' animations (shops/pig-intro-art.ts): the loop's flight, catch and flick free; the bale's slide and landing; a bucket's tumble and its landing (`drop`). */
-const ROPE_GEAR = ["fly", "catch", "free", "slide", "land", "tumble", "drop"] as const;
-type RopeGear = (typeof ROPE_GEAR)[number];
+export const ROPE_GEAR = ["fly", "catch", "free", "slide", "land", "tumble", "drop"] as const;
+export type RopeGear = (typeof ROPE_GEAR)[number];
 /**
  * Wrangler's lasso (Nov 4; CHALLENGE_FEEL.rope): each frame's ms and cue (the art's) for his moves and his props', and the frame each
  * throw's rope leaves his sprite and becomes the code's (PIG_INTRO_RELEASE).
  */
-interface RopeAnims {
+export interface RopeAnims {
   moves: { readonly [m in RopeMove]: readonly number[] };
   gear: { readonly [g in RopeGear]: readonly number[] };
   cues: { readonly [k in RopeMove | RopeGear]: readonly (string | undefined)[] };
@@ -1031,7 +1031,7 @@ export type CrewMove = (typeof CREW_MOVES)[number];
  * Grex's crew (Nov 4; CHALLENGE_FEEL.crew): each frame's ms and cue (the art's) for his moves, your lift's rise (INTRO_GREX_LIFT)
  * and the crate-stack table's wobbles (INTRO_GREX_TABLE: `tableIdle`, and its bigger `creak` as your lift clunks home).
  */
-interface CrewAnims {
+export interface CrewAnims {
   moves: { readonly [m in CrewMove]: readonly number[] };
   rise: readonly number[];
   creak: readonly number[];
@@ -1064,7 +1064,7 @@ export type IceElf = (typeof ICE_ELF)[number];
  * things happen on (the blast leaving his hook, the board leaving the carriers' hands, the light starting on the board); and the
  * board's route's length (squares, INTRO_GINGER_BOARD_ROUTE).
  */
-interface IceAnims {
+export interface IceAnims {
   ice: true;
   moves: { readonly [m in IceMove]: readonly number[] };
   gear: { readonly [m in IceGear]: readonly number[] };
@@ -1115,15 +1115,15 @@ export type BlitzMove = (typeof BLITZ_MOVES)[number];
  */
 export const BLITZ_DASHES = ["dashTable", "dashBoard", "dashPieces", "dashStools"] as const;
 /** His props' animations (shops/blitz-intro-art.ts): the table's and a stool's landing, his dust trail, the pieces' pop. */
-const BLITZ_GEAR = ["table", "stool", "dust", "pop"] as const;
-type BlitzGear = (typeof BLITZ_GEAR)[number];
+export const BLITZ_GEAR = ["table", "stool", "dust", "pop"] as const;
+export type BlitzGear = (typeof BLITZ_GEAR)[number];
 /**
  * Dash's intro (Nov 5; CHALLENGE_FEEL.blitz): each frame's ms and cue (the art's) for his moves and his props', and the frames things
  * happen on: the bolt's launch (his dust trail starts at his spot; from it he's running, off his spot), the arrive's skid (from it
  * he's back on his spot), its toss (what he brought lands: BLITZ_INTRO_DROP_AT, the
  * table's foot), the pop's (the pieces show).
  */
-interface BlitzAnims {
+export interface BlitzAnims {
   blitz: true;
   moves: { readonly [m in BlitzMove]: readonly number[] };
   gear: { readonly [g in BlitzGear]: readonly number[] };
@@ -1151,7 +1151,7 @@ export type FolioMove = (typeof FOLIO_MOVES)[number];
 export const FOLIO_PLANE = ["fly", "bank", "drop", "away"] as const;
 export type FolioPlane = (typeof FOLIO_PLANE)[number];
 /** A point of the plane's route: [column, row, lift in squares] and when it passes (ms from the plane's start). */
-interface FolioRoutePoint {
+export interface FolioRoutePoint {
   readonly at: readonly [number, number, number];
   readonly ms: number;
 }
@@ -1159,7 +1159,7 @@ interface FolioRoutePoint {
  * Folio's intro (Nov 5; CHALLENGE_FEEL.folio): each frame's ms and cue (the art's) for its moves, a stool's and the table's folding,
  * the plane's, the board's unfolding; and the plane's route.
  */
-interface FolioAnims {
+export interface FolioAnims {
   folio: true;
   moves: { readonly [m in FolioMove]: readonly number[] };
   stool: readonly number[];
@@ -1191,11 +1191,11 @@ export function folioAnims(w: { mover: ArtLike; stool: ArtLike; table: ArtLike; 
  */
 export type IntroAnims = DarkAnims | RopeAnims | CrewAnims | IceAnims | BlitzAnims | FolioAnims;
 export const isFolio = (a: IntroAnims): a is FolioAnims => "folio" in a;
-const isBlitz = (a: IntroAnims): a is BlitzAnims => "blitz" in a;
+export const isBlitz = (a: IntroAnims): a is BlitzAnims => "blitz" in a;
 export const isIce = (a: IntroAnims): a is IceAnims => "ice" in a;
 export const isDark = (a: IntroAnims): a is DarkAnims => "gutter" in a;
-const isRope = (a: IntroAnims): a is RopeAnims => "release" in a;
-const isCrew = (a: IntroAnims): a is CrewAnims => "creak" in a && "tableIdle" in a;
+export const isRope = (a: IntroAnims): a is RopeAnims => "release" in a;
+export const isCrew = (a: IntroAnims): a is CrewAnims => "creak" in a && "tableIdle" in a;
 /**
  * The intro's steps, for the default's and the intros still on their own state machines (an intro as data names its own beats:
  * shops/intros/<boss>.ts). Hollow's own (the dark): after the table, "charge", "swell", "drink" (the drain), "full", "blackout",
@@ -1458,7 +1458,7 @@ export interface IntroNow {
   folio: FolioNow | null;
 }
 /** A board carrier in Ginger's intro: where (squares), which way, its animation and frame; null: still in the stockroom. */
-interface CarrierNow {
+export interface CarrierNow {
   c: number;
   r: number;
   face: 1 | -1;
@@ -1725,7 +1725,7 @@ export function blitzAt(a: BlitzAnims, t: number, feel: Pick<typeof CHALLENGE_FE
  * toss, the brag's two brushes and its ding); the table's thud as it lands, the board's as it touches down, the pop as the pieces
  * appear, the stools' thud (both as one: they land together). (The dust trail's own whoosh is the bolt's, on the same frame: once.)
  */
-function blitzCues(a: BlitzAnims, feel: Pick<typeof CHALLENGE_FEEL, "faceMs" | "blitz" | "boardDropMs"> = CHALLENGE_FEEL): { cue: string; at: number }[] {
+export function blitzCues(a: BlitzAnims, feel: Pick<typeof CHALLENGE_FEEL, "faceMs" | "blitz" | "boardDropMs"> = CHALLENGE_FEEL): { cue: string; at: number }[] {
   const T = blitzTimes(a, feel);
   const out: { cue: string; at: number }[] = [];
   const play = (ms: readonly number[], cues: readonly (string | undefined)[], from: number) => {
@@ -1782,7 +1782,7 @@ export type FoldNow = { anim: "sheet" } | { anim: "fold" | "idle"; frame: number
  * it is, `lift` squares up, its animation); the packet falling (where, how high); the board on the table's top (the packet, its
  * unfolding, then the game's own board: `real`).
  */
-interface FolioNow {
+export interface FolioNow {
   move: { anim: FolioMove; frame: number };
   stools: readonly [FoldNow, FoldNow];
   table: FoldNow;
@@ -1800,7 +1800,7 @@ interface FolioNow {
 }
 const easeIO = (u: number) => u * u * (3 - 2 * u);
 /** Where the plane is `pt` ms along its route (eased between its points, as the art plays it): into `out`. */
-function folioPlaneAt(route: readonly FolioRoutePoint[], pt: number, out: { c: number; r: number; lift: number }): void {
+export function folioPlaneAt(route: readonly FolioRoutePoint[], pt: number, out: { c: number; r: number; lift: number }): void {
   let k = 0;
   while (k < route.length - 2 && pt > route[k + 1]!.ms) k++;
   const a = route[k]!;
@@ -1844,7 +1844,7 @@ export function folioAt(a: FolioAnims, t: number, feel: Pick<typeof CHALLENGE_FE
  * stands), the plane's glide in as it starts, the packet's landing, the board's two unfolds on their frames, the bow's on its frame.
  * (The crumple's and the open's are the transition's: crumple-gl.ts.)
  */
-function folioCues(a: FolioAnims, feel: Pick<typeof CHALLENGE_FEEL, "faceMs" | "folio"> = CHALLENGE_FEEL): { cue: string; at: number }[] {
+export function folioCues(a: FolioAnims, feel: Pick<typeof CHALLENGE_FEEL, "faceMs" | "folio"> = CHALLENGE_FEEL): { cue: string; at: number }[] {
   const T = folioTimes(a, feel);
   const out: { cue: string; at: number }[] = [];
   const play = (ms: readonly number[], cues: readonly (string | undefined)[], from: number) => {
@@ -1868,7 +1868,7 @@ function folioCues(a: FolioAnims, feel: Pick<typeof CHALLENGE_FEEL, "faceMs" | "
  * Grex's intro `t` ms in (CHALLENGE_FEEL.crew): his move, the crew's clock (the room walks each of them), your lift and the table.
  * He and you stand on your marks from the start to the end (he stands; you on your lift).
  */
-interface CrewNow {
+export interface CrewNow {
   /** His own move and frame (BOSS_GREX_INTRO, as drawn), or null: his idle (his town figure's frames). */
   move: { anim: CrewMove; frame: number } | null;
   /** Ms since the crew stopped work (-1: not yet): the machines parked where they are, the guys stepping off, the dozer waking. */
@@ -1908,7 +1908,7 @@ export function crewAt(beats: readonly IntroBeat[], a: CrewAnims, t: number, fee
  * Wrangler's intro `t` ms in (CHALLENGE_FEEL.rope): his move, his ropes, the bale with the board and the buckets. Nobody walks: he and
  * you stand where you walked on to, clear of the stools, from the start to the end.
  */
-interface RopeNow {
+export interface RopeNow {
   /** His own move and frame (BOSS_PIG_INTRO, as drawn: not mirrored), or null: his idle (his town figure's frames, as drawn). */
   move: { anim: RopeMove; frame: number } | null;
   /** The lasso's loop: flying to the bale (`u` 0 his hand to 1 the bale), dropping over it, cinched round it, flicked free; null: none. */
@@ -2174,7 +2174,7 @@ export function introCues(beats: readonly IntroBeat[], a: IntroAnims | null): { 
  * whirl, tip, laugh, snort and stomp); the loop's catch and snap, and its flick free; the bale's scrape each slide loop and its thunk;
  * the buckets' clatter as they tumble and land, and their thunk (both buckets as one: they tumble in step).
  */
-function ropeCues(beats: readonly IntroBeat[], a: RopeAnims, feel: Pick<typeof CHALLENGE_FEEL, "rope"> = CHALLENGE_FEEL): { cue: string; at: number }[] {
+export function ropeCues(beats: readonly IntroBeat[], a: RopeAnims, feel: Pick<typeof CHALLENGE_FEEL, "rope"> = CHALLENGE_FEEL): { cue: string; at: number }[] {
   const at = (s: IntroStep) => stepAt(beats, s);
   const out: { cue: string; at: number }[] = [];
   const play = (ms: readonly number[], cues: readonly (string | undefined)[], from: number, to: number, loop: boolean) => {
@@ -2256,7 +2256,7 @@ export function crewCues(
  * string's run as it starts, a tick as its bulbs go dark (at most one a `tinkGapMs`); the tree's run and its star on its frames; your
  * pawn's light leaving; the blackout; his settle. (A mote's sip is the room's: when one lands, at most one a `sipGapMs`.)
  */
-function darkCues(beats: readonly IntroBeat[], a: DarkAnims, feel: Pick<typeof CHALLENGE_FEEL, "dark"> = CHALLENGE_FEEL): { cue: string; at: number }[] {
+export function darkCues(beats: readonly IntroBeat[], a: DarkAnims, feel: Pick<typeof CHALLENGE_FEEL, "dark"> = CHALLENGE_FEEL): { cue: string; at: number }[] {
   const at = (s: IntroStep) => stepAt(beats, s);
   const out: { cue: string; at: number }[] = [{ cue: "table", at: at("pop") }];
   const play = (ms: readonly number[], cues: readonly (string | undefined)[], from: number, to: number, loop: boolean, as?: string) => {

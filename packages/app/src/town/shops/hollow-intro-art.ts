@@ -250,7 +250,7 @@ export const INTRO_HOLLOW_BULB_PIECES: Readonly<Record<string, Character>> = Obj
  * placement (col, row, piece, flip), which of that placement's bulbs it is in the run (`n`: so its anim is `l<n + 1>`,
  * or `r<n + 1>` for a flipped placement), and its middle in the piece's own pixels (as drawn, before any flip).
  */
-interface RunBulb {
+export interface RunBulb {
   col: number;
   row: number;
   piece: string;

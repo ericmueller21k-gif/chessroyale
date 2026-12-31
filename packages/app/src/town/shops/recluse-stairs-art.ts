@@ -328,12 +328,12 @@ function stairsUp(seed: number): Cv {
 
 // ==== The lights: each room's sconce, and the hall's day through the street door.
 
-const RECLUSE_HALL_LIGHTS: readonly (LightSpot & { piece: string })[] = [
+export const RECLUSE_HALL_LIGHTS: readonly (LightSpot & { piece: string })[] = [
   { piece: "mailboxes", x: 13, y: 14, w: 11, h: 9, color: "#ffd890", strength: 0.6, halo: 30 },
   { piece: "entrance", x: 12, y: 18, w: 50, h: 60, color: "#e8f4ff", strength: 0.35, halo: 26 },
 ];
 export const RECLUSE_HALL_POOLS: readonly (LightPool & { piece: string })[] = [{ piece: "mailboxes", x: 18, y: WALL_H + 40, rx: 44, ry: 26, color: "#ffd890", strength: 0.22 }];
-const RECLUSE_LANDING_LIGHTS: readonly (LightSpot & { piece: string })[] = [
+export const RECLUSE_LANDING_LIGHTS: readonly (LightSpot & { piece: string })[] = [
   { piece: "sconce", x: 13, y: 21, w: 11, h: 10, color: "#ffd890", strength: 0.6, halo: 30 },
   { piece: "window", x: 6, y: 20, w: 25, h: 46, color: "#dde6ee", strength: 0.25, halo: 18 },
 ];
@@ -416,7 +416,7 @@ const LIGHT_OF: Readonly<Record<Exclude<RoomLight, "day">, { hall: readonly (Lig
   },
 };
 /** The hall and the landing at one time of day: their pieces (both rooms'), each room's lights, the wash (none by day). */
-interface RecluseStairsLit {
+export interface RecluseStairsLit {
   pieces: Readonly<Record<string, Character>>;
   hall: readonly (LightSpot & { piece: string })[];
   landing: readonly (LightSpot & { piece: string })[];

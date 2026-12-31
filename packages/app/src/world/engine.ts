@@ -1163,7 +1163,7 @@ interface Stand {
  * the audit's section 6 #4: 0.3 until then, which brought a tree or a pawn standing a quarter square behind a corner or a fence in
  * front of it). A figure's foot is half a square from a wall behind its square; this clears that wall's own thickness of art and no more.
  */
-const SPRITE_NEAR = 0.12;
+export const SPRITE_NEAR = 0.12;
 /** (`draw`) The near side's plane, `back` squares behind the focus across the view (null: none), into `v`. */
 const cutPlane = (v: THREE.Vector4, l: Lens, back: number | null): THREE.Vector4 => {
   const ax = l.ahead[0]!;
@@ -1179,7 +1179,7 @@ const GRID = 30;
  * on one canvas, read back once). Only those are drawn again, blended (Dec 8, neon's second audit, #2: every sprite chunk was drawn
  * twice). No canvas to read with (a test): all of them.
  */
-function softOf(world: WorldData, pages: readonly Page[]): (s: Sprite) => boolean {
+export function softOf(world: WorldData, pages: readonly Page[]): (s: Sprite) => boolean {
   const key = (p: Pic) => `${p.page}|${p.x}|${p.y}|${p.w}|${p.h}`;
   const pics = new Map<string, { p: Pic; x: number; y: number; soft: boolean }>();
   // (A solid sprite has no see-through pixels by its mark, and its picture may start between texels: not read.)
@@ -1239,7 +1239,7 @@ export async function programsReady(r: Pick<THREE.WebGLRenderer, "compile" | "pr
  * (The game's loading card) A step of `load` or `warmUp` begun (`within` 0) or `within` of the way through (0 to 1), or a new line of
  * it (`line`: the shader it's compiling).
  */
-type EngineStep = (part: "upload" | "soft" | "meshes" | "pools" | "scene" | "shaders", within: number, line?: string) => void;
+export type EngineStep = (part: "upload" | "soft" | "meshes" | "pools" | "scene" | "shaders", within: number, line?: string) => void;
 
 export class Engine {
   /** The camera: set it (`lens.ts setLens`) before each `draw`. */

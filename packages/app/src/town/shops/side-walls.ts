@@ -12,7 +12,7 @@ const SQ = 37;
 const STRIPS = 72;
 
 /** A wall's picture as the art gives it: rows of palette keys (`.` see-through), `run` squares long, and its palette. */
-type WallGrid = (west: boolean, run: number) => { grid: readonly string[]; palette: Readonly<Record<string, string>> };
+export type WallGrid = (west: boolean, run: number) => { grid: readonly string[]; palette: Readonly<Record<string, string>> };
 
 /** A wall's picture made once, as a canvas (its palette's colors, `.` see-through). */
 function pictureOf(grid: readonly string[], palette: Readonly<Record<string, string>>): HTMLCanvasElement {

@@ -304,7 +304,7 @@ const rimBot = (u: number) => {
   return b;
 };
 /** Woven twigs: strands following the curve `ref`, broken into short tilted lengths. A light offset for the pixel. */
-function weave(X: number, lat: number, seed: number): { d: number; top: boolean } {
+function weave(x: number, X: number, lat: number, seed: number): { d: number; top: boolean } {
   const s = Math.floor((lat + 60) / 3);
   const len = 6 + Math.floor(grain(s, 0, seed) * 9);
   const off = grain(s, 1, seed) * len;
@@ -321,6 +321,7 @@ function weave(X: number, lat: number, seed: number): { d: number; top: boolean 
   const r = ((Math.floor(lat2 + 60) % 3) + 3) % 3;
   const pos = X + 100 + off - seg * len;
   if (pos < 1) return { d: -0.3, top: false };
+  void x;
   return r === 0 ? { d: 0.22, top: true } : r === 1 ? { d: 0, top: false } : { d: -0.32, top: false };
 }
 const nt = (l: number) => (l < 0.16 ? "1" : l < 0.42 ? "2" : l < 0.7 ? "3" : "4");
@@ -343,7 +344,7 @@ const nest = paint(CX - NR - 1, NC - 16, 2 * NR + 3, 76, (x, y) => {
   const hy = (Y - (NC + 0.5)) / 6;
   if (hx * hx + hy * hy < 1) {
     if (Y < NC - 1) {
-      const w = weave(X, Y - (NC - 12 * Math.sqrt(Math.max(0, 1 - hx * hx))), 41);
+      const w = weave(x, X, Y - (NC - 12 * Math.sqrt(Math.max(0, 1 - hx * hx))), 41);
       return w.d > 0 ? "2" : w.d < -0.2 ? "0" : "1";
     }
     return grain(x, y, 12) < 0.12 ? "1" : "0";
@@ -351,7 +352,7 @@ const nest = paint(CX - NR - 1, NC - 16, 2 * NR + 3, 76, (x, y) => {
   const bot = rimBot(u);
   if (Y < NC) {
     // The back rim, lit on top.
-    const w = weave(X, Y - outerTop(u), 51);
+    const w = weave(x, X, Y - outerTop(u), 51);
     const l = 0.72 + lit + w.d;
     if (w.top && l > 0.6 && grain(x, y, 9) < 0.06) return "5";
     return nt(l);
@@ -360,7 +361,7 @@ const nest = paint(CX - NR - 1, NC - 16, 2 * NR + 3, 76, (x, y) => {
     // The front rim: thick, round, lit on its upper half.
     const ref = NC + 6 * Math.sqrt(Math.max(0, 1 - hx * hx));
     const depth = (Y - ref) / Math.max(4, bot - ref);
-    const w = weave(X, Y - ref, 61);
+    const w = weave(x, X, Y - ref, 61);
     const l = 0.9 - 0.65 * depth + lit + w.d;
     if (w.top && l > 0.55 && grain(x, y, 9) < 0.05) return "5";
     return nt(l);
@@ -370,7 +371,7 @@ const nest = paint(CX - NR - 1, NC - 16, 2 * NR + 3, 76, (x, y) => {
   const by = (Y - 104) / 20;
   if (bx * bx + by * by > 1 || Y < NC) return null;
   if (Y < bot + 2) return "1";
-  const w = weave(X, Y - bot, 71);
+  const w = weave(x, X, Y - bot, 71);
   return nt(0.36 + lit + w.d - 0.25 * Math.max(0, by));
 });
 

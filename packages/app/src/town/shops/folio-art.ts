@@ -18,8 +18,8 @@
  * Copied as drawn from `claude/boss-art` (scripts/boss-art/out/house-shop-folio/house-shop-folio.ts at e7e08bcf, Nov 5), its imports
  * moved, its room still and review strips (HOUSE_SHOP_FOLIO) left there. The notes: scripts/boss-art/out/shop-folio-nov5.md there.
  */
-import type { Character, Frame, Part } from "../../characters/sprite.ts";
-import type { LightPool, LightSpot } from "../houses/kit.ts";
+import { frameKeys, type Anim, type Character, type Frame, type Layer, type Part } from "../../characters/sprite.ts";
+import { signFace, type LightPool, type LightSpot } from "../houses/kit.ts";
 import {
   PAPER_PALETTE as PALETTE,
   crop,
@@ -30,11 +30,13 @@ import {
   get,
   gilt,
   hash,
+  inPoly,
   inkLine,
   inkPath,
   line,
   paragraph,
   put,
+  putOn,
   rect,
   seal,
   shadow,
@@ -43,11 +45,20 @@ import {
   type Cv,
   type Pt,
 } from "./paper-kit.ts";
-import type { Piece, ShopPlace } from "./room.ts";
 
 const T = 37;
 type Key = string | null;
 type Bit = { part: Part; at: Pt };
+interface Piece {
+  name: string;
+  /** Its footprint in squares (wide, deep) and its picture's size and foot in pixels. */
+  sq: readonly [number, number];
+  w: number;
+  h: number;
+  foot: Pt;
+  frames: Bit[][];
+  ms: number;
+}
 const PIECES: Record<string, Piece> = {};
 
 function toChar(p: Piece): Character {
@@ -224,11 +235,15 @@ function pageKey(gx: number, gy: number): string {
     return hash(gx, gy, 77) < 0.006 ? "a" : "A";
   }
   // The shadow under the lifted edge, on the floor: a band south and east of the sheet, wider at the corners.
+  const sx = gx - 1;
+  const sy = gy - 1;
   for (let s = 1; s <= 5; s++) {
     const ox = Math.min(PG.x1, Math.max(PG.x0, gx - s));
     const oy = Math.min(PG.y1, Math.max(PG.y0, gy - s));
     if (inSheet(gx - s, gy - s) && !inSheet(gx, gy) && s <= 1 + 4 * lift(ox, oy)) return s <= 1 + 2 * lift(ox, oy) ? "D" : "C";
   }
+  void sx;
+  void sy;
   const col = Math.floor(gx / T);
   const row = Math.floor(gy / T);
   return foldedKey(gx - col * T, gy - row * T, (col + row) % 2 === 1);
@@ -590,6 +605,7 @@ const CH = 40;
 const CFOOT = CH - 3;
 const CTOP = 18;
 const PLQ = { x: 8, y: 3, w: 44, h: 13 } as const;
+export const SHOP_FOLIO_COUNTER_SIGN = signFace(PLQ.x, PLQ.y, PLQ.w, PLQ.h);
 export const SHOP_FOLIO_CRATE_AT: Pt = [122, CTOP + 3];
 export const SHOP_FOLIO_COUNTER = (() => {
   const c = cv(CW, CH);
@@ -1040,6 +1056,21 @@ export const SHOP_FOLIO_POOLS: readonly (LightPool & { piece: string; drift?: Po
 
 // ==== The layout.
 
+export interface ShopPlace {
+  name: string;
+  col: number;
+  row: number;
+  solid: boolean;
+  /** Quarter turns clockwise (floor tiles only), and mirrored left to right. */
+  rot?: 0 | 1 | 2 | 3;
+  flip?: boolean;
+  /** Squares wide, for the wide pieces, from `col` east. */
+  w?: number;
+  /** Squares deep, for the deep pieces, from `row` north. */
+  d?: number;
+  /** The way out (the entrance): walking into it leaves the shop. */
+  exit?: boolean;
+}
 const LAYOUT: ShopPlace[] = [];
 const at = (name: string, col: number, row: number, solid: boolean, more: Partial<ShopPlace> = {}) => {
   const p = PIECES[name];
@@ -1061,7 +1092,7 @@ export function unwritten(col: number, row: number): number {
 }
 /** Below this the floor is folded (written); below `SKETCH`, sketched; above, ruled blank (the back row unruled). */
 export const WRITTEN = 0.66;
-const SKETCH = 0.82;
+export const SKETCH = 0.82;
 const WRITING = new Set(["6,7", "12,6", "5,10", "14,9", "8,15", "11,5", "13,14", "6,12"]);
 for (let row = 0; row < 20; row++)
   for (let col = 0; col < 20; col++) {

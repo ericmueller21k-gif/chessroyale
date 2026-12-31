@@ -39,7 +39,7 @@ const F = SHOP_FEEL.birds;
 // ---------------------------------------------------------------- the sheet
 
 /** The poses, in the sheet's columns. */
-const BIRD_POSES = ["idle", "look", "peck", "peck2", "crouch", "air", "up", "level", "down"] as const;
+export const BIRD_POSES = ["idle", "look", "peck", "peck2", "crouch", "air", "up", "level", "down"] as const;
 type PoseName = (typeof BIRD_POSES)[number];
 const PI = Object.fromEntries(BIRD_POSES.map((p, i) => [p, i])) as Record<PoseName, number>;
 const FLAP = [PI.up, PI.level, PI.down, PI.level] as const;
@@ -49,7 +49,7 @@ const CH = 14;
 const FOOT_X = 8;
 const FOOT_Y = 12;
 /** The colors (B body, C breast, D wing and tail, F wing marks, H head, b beak, E feet; k the outline, the art's dark brown). */
-const BIRD_LOOKS: readonly Readonly<Record<string, string>>[] = [
+export const BIRD_LOOKS: readonly Readonly<Record<string, string>>[] = [
   { B: "#b09684", C: "#d9c3ab", D: "#8a735f", F: "#2e2622", H: "#a39791", b: "#3b302c", E: "#c77d7d" }, // a mourning dove
   { B: "#c0a893", C: "#e6d6c2", D: "#9a836d", F: "#3a302a", H: "#b4a89f", b: "#3b302c", E: "#c77d7d" }, // a paler dove
   { B: "#9a6a40", C: "#ddcfb2", D: "#5c3a20", F: "#efe2c6", H: "#8e9196", b: "#e0a33d", E: "#d9a066" }, // a house sparrow (gray crown)
@@ -110,7 +110,7 @@ const PILE_PAL = { Z: "#7a4a22", r: "#a8743c", q: "#d8b067" };
 /** The sheet's rows: each look facing west, then east; then the piles (columns 0 to 2: sizes 1 to 3). */
 const PILE_ROW = BIRD_LOOKS.length * 2;
 /** The sheet's pixels (pure: the tests and previews read them): every look's poses facing west, then east, then the piles. */
-function sheetPixels(): { w: number; h: number; data: Uint8ClampedArray } {
+export function sheetPixels(): { w: number; h: number; data: Uint8ClampedArray } {
   const parts: Record<string, Part> = {};
   for (const p of BIRD_POSES) parts[p] = { grid: toGrid(birdGrid(p)) };
   for (const s of [1, 2, 3]) parts[`pile${s}`] = { grid: toGrid(pileGrid(s)), outline: false };
@@ -129,7 +129,7 @@ function sheetPixels(): { w: number; h: number; data: Uint8ClampedArray } {
 }
 let sheet: HTMLCanvasElement | null = null;
 /** The sheet, drawn the first time the room loads (behind its fade) and kept for the page: one canvas, 162 x 126. */
-function birdSheet(): HTMLCanvasElement {
+export function birdSheet(): HTMLCanvasElement {
   if (sheet) return sheet;
   const { w, h, data } = sheetPixels();
   const c = document.createElement("canvas");
@@ -332,7 +332,7 @@ export function pileSize(k: number, now: number): number {
 const canPeck = (s: Spot, now: number) => (s.on === "stool" ? false : s.on !== "run" || s.pile < 0 ? true : pileSize(s.pile, now) > 0);
 
 /** A bird's pose (written into `out`): its feet (x, Y), its row (R), its cell (BIRD_POSES), facing, how solid, and its leg's kind. */
-interface BirdPose {
+export interface BirdPose {
   x: number;
   Y: number;
   R: number;

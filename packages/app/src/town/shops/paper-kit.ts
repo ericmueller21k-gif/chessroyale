@@ -13,6 +13,7 @@
  * Copied as drawn from `claude/boss-art` (scripts/boss-art/out/house-shop-folio/paper-kit.ts at e7e08bcf, Nov 5), its imports moved. The
  * notes: scripts/boss-art/out/shop-folio-nov5.md and intro-folio-nov5.md on that branch.
  */
+import type { Part } from "../../characters/sprite.ts";
 
 export type Pt = readonly [number, number];
 
@@ -88,6 +89,8 @@ export const PAPER_PALETTE: Record<string, string> = {
 
 export type Cv = string[][];
 export const cv = (w: number, h: number): Cv => Array.from({ length: h }, () => Array<string>(w).fill("."));
+export const W_ = (c: Cv) => c[0]?.length ?? 0;
+export const H_ = (c: Cv) => c.length;
 export const put = (c: Cv, x: number, y: number, k: string) => {
   x = Math.round(x);
   y = Math.round(y);
@@ -100,6 +103,9 @@ export const putOn = (c: Cv, x: number, y: number, k: string) => {
   if (c[y]?.[x] !== undefined && c[y]![x] !== ".") c[y]![x] = k;
 };
 export const get = (c: Cv, x: number, y: number) => c[Math.round(y)]?.[Math.round(x)] ?? ".";
+export const fill = (c: Cv, fn: (x: number, y: number, k: string) => string | null) =>
+  c.forEach((row, y) => row.forEach((k, x) => (row[x] = fn(x, y, k) ?? k)));
+export const asPart = (c: Cv, outline = false): Part => ({ grid: c.map((r) => r.join("")), outline });
 export const stamp = (c: Cv, x: number, y: number, rows: readonly string[]) =>
   rows.forEach((r, j) => [...r].forEach((k, i) => k !== "." && k !== " " && put(c, x + i, y + j, k)));
 
@@ -232,7 +238,7 @@ export function inkPath(c: Cv, pts: readonly Pt[], k: string, o: { seed?: number
  * or -1 for a blank between words. Words of 6 to 14 px: an entry stroke, rounded humps every 3 to 4 px (n, m, u), now and
  * then a tall loop (l, h), 2 or 3 px between words. No letters: it reads as handwriting, not as words.
  */
-function cursiveLifts(len: number, seed: number): number[] {
+export function cursiveLifts(len: number, seed: number): number[] {
   const a: number[] = [];
   for (let n = 0; a.length < len; n++) {
     const wl = 6 + Math.floor(hash(n, 1, seed) * 9);
@@ -289,7 +295,7 @@ export function gilt(c: Cv, a: Pt, b: Pt, o: { glint?: number; deep?: boolean } 
 
 /** Folio's seal: a vermilion stamp turned a hair, as pressed by hand, the paper pawn knocked out in it (6 x 6; small, 4 x 4). */
 export const SEAL = [".vvvvv", "vvvBvv", "vvvBvv", "vvBBBv", "vvvvvw", "vvvww."];
-const SEAL_SMALL = ["vvvv", "vBBv", "vvvw", ".ww."];
+export const SEAL_SMALL = ["vvvv", "vBBv", "vvvw", ".ww."];
 export const seal = (c: Cv, x: number, y: number, small = false) => stamp(c, x, y, small ? SEAL_SMALL : SEAL);
 
 /** A tiny paper crane, 7 x 5, in a tissue color (`lit`, `deep`), facing right or left: a V of wings, a neck, a gold beak. */

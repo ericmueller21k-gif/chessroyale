@@ -118,7 +118,7 @@ const one = (name: string, w: number, h: number, foot: Pt, parts: Record<string,
 });
 
 /** A wooden crate heaped with carrots, their tops sticking up: one square. */
-const SHOP_HOPPER_CARROT_CRATE: Character = (() => {
+export const SHOP_HOPPER_CARROT_CRATE: Character = (() => {
   const W = 37, Hh = 44, F = Hh - 3;
   const box = paint(4, F - 18, 29, 18, (x, y) => {
     const j = y - (F - 18);
@@ -137,7 +137,7 @@ const SHOP_HOPPER_CARROT_CRATE: Character = (() => {
   return one("carrot-crate", W, Hh, [18, F], { shadow, tops, box });
 })();
 /** A few carrots lying in a pile on the floor, their leaves every way: one square. */
-const SHOP_HOPPER_CARROT_PILE: Character = (() => {
+export const SHOP_HOPPER_CARROT_PILE: Character = (() => {
   const W = 37, Hh = 22, F = Hh - 4;
   const pile = paint(0, 0, W, Hh, (x, y) => {
     for (const [cx, cy, a] of [[12, 15, 0.25], [24, 16, 2.9], [17, 11, 0.55]] as const) {

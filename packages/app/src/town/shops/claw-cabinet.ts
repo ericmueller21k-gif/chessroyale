@@ -15,7 +15,7 @@ import type { Shape, V3 } from "../kit/prims.ts";
 import { CLAW_CABINET, CLAW_W, CLAW_Y, inX, inZ } from "../kit/models/claw-cabinet.ts";
 
 /** The cabinet's box in the room (its squares' edges, a little inside them) and its heights. */
-interface Cabinet {
+export interface Cabinet {
   x0: number;
   x1: number;
   z0: number;
@@ -36,7 +36,7 @@ export const slotOf = (c: Cabinet) => ({ x: c.x0 + (c.x1 - c.x0) * 0.52, hw: 0.0
 export type P3 = (x: number, z: number, y: number, out: Pt) => boolean;
 
 /** What the room needs back after drawing: the coin slot's box on screen (for a tap). */
-interface CabinetHits {
+export interface CabinetHits {
   slot: { x0: number; y0: number; x1: number; y1: number; on: boolean };
 }
 export const newHits = (): CabinetHits => ({ slot: { x0: 0, y0: 0, x1: 0, y1: 0, on: false } });

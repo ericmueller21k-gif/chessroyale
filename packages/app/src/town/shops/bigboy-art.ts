@@ -17,9 +17,8 @@
  * a deep piece stands on its south row). Floor tiles are flat, top-down, 37 x 37, foot at their middle; some are turned
  * by `rot` (quarter turns clockwise) or mirrored (`flip`), and the east wall is the west one mirrored.
  */
-import type { Character, Frame, Part } from "../../characters/sprite.ts";
-import { cropBit, grain, groundShadow, LANTERN_LIGHT, paint, signBoard, type LightPool, type LightSpot, type Pt } from "../houses/kit.ts";
-import type { Piece, ShopPlace } from "./room.ts";
+import { frameKeys, type Anim, type Character, type Frame, type Layer, type Part } from "../../characters/sprite.ts";
+import { grain, groundShadow, LANTERN_LIGHT, paint, signBoard, signFace, type LightPool, type LightSpot, type Pt } from "../houses/kit.ts";
 
 const PALETTE: Record<string, string> = {
   k: "#2a1712", // outline (Big Boy's)
@@ -101,6 +100,16 @@ const TNT = "()[]{}";
 const T = 37;
 type Key = string | null;
 type Bit = { part: Part; at: Pt };
+interface Piece {
+  name: string;
+  /** Its footprint in squares (wide, deep) and its picture's size and foot in pixels. */
+  sq: readonly [number, number];
+  w: number;
+  h: number;
+  foot: Pt;
+  frames: Bit[][];
+  ms: number;
+}
 const PIECES: Record<string, Piece> = {};
 
 function toChar(p: Piece): Character {
@@ -132,6 +141,24 @@ const get = (c: Cv, x: number, y: number) => (y >= 0 && y < c.length && x >= 0 &
 const asPart = (c: Cv, outline = false): Part => ({ grid: c.map((r) => r.join("")), outline });
 const stamp = (c: Cv, x: number, y: number, rows: readonly string[]) => rows.forEach((r, j) => [...r].forEach((k, i) => k !== "." && put(c, x + i, y + j, k)));
 const whole = (c: Cv, outline = false): Bit => ({ part: asPart(c, outline), at: [0, 0] });
+/** A canvas cropped to what's drawn on it, as a Bit; null if it's empty. */
+const cropBit = (c: Cv, outline = true): Bit | null => {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -1;
+  let y1 = -1;
+  c.forEach((row, y) =>
+    row.forEach((k, x) => {
+      if (k === ".") return;
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+    }),
+  );
+  if (x1 < 0) return null;
+  return { part: { grid: c.slice(y0, y1 + 1).map((r) => r.slice(x0, x1 + 1).join("")), outline }, at: [x0, y0] };
+};
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const bayer = (x: number, y: number) => (BAYER[(((y % 4) + 4) % 4) * 4 + (((x % 4) + 4) % 4)]! + 0.5) / 16;
 
@@ -1142,6 +1169,7 @@ const CFOOT = CH - 3;
 const CTOP = 12; // the board's top: the counter itself is 30 px tall
 /** The plaque on its front (blank: the game writes on it). */
 const PLQ = { x: 43, y: CTOP + 8, w: 62, h: 17 } as const;
+export const SHOP_BIGBOY_COUNTER_SIGN = signFace(PLQ.x, PLQ.y, PLQ.w, PLQ.h);
 /** Where the crate stands on the counter: its foot, in the counter's pixels (on the right, clear of the plaque). */
 export const SHOP_BIGBOY_CRATE_AT: Pt = [124, CTOP + 3];
 export const SHOP_BIGBOY_COUNTER = (() => {
@@ -1674,6 +1702,8 @@ export const SHOP_BIGBOY_TOY_TRAIN = (() => {
   const frames = puffs.map((ps) => {
     const s = cv(TRW, TRH);
     for (const [px, py] of ps) {
+      const k = cloudAt(0, 0, 0, 0, 1);
+      void k;
       for (let y = 0; y < 6; y++) for (let x = 0; x < 7; x++) if (Math.hypot(x + 0.5 - 3.5, y + 0.5 - 3) < 3.1) put(s, px + x - 3, py + y, y < 3 ? "F" : "W");
     }
     const sb = cropBit(s, true);
@@ -1728,6 +1758,21 @@ export const SHOP_BIGBOY_POOLS: readonly (LightPool & { piece: string })[] = [
 
 // ==== The layout.
 
+export interface ShopPlace {
+  name: string;
+  col: number;
+  row: number;
+  solid: boolean;
+  /** Quarter turns clockwise (floor tiles only), and mirrored left to right (the east wall). */
+  rot?: 0 | 1 | 2 | 3;
+  flip?: boolean;
+  /** Squares wide, for the wide pieces, from `col` east. */
+  w?: number;
+  /** Squares deep, for the deep pieces, from `row` north: it stands on `row`, and covers the rows north of it too. */
+  d?: number;
+  /** The way out (the entrance): walking into it leaves the crib. */
+  exit?: boolean;
+}
 const LAYOUT: ShopPlace[] = [];
 const at = (name: string, col: number, row: number, solid: boolean, more: Partial<ShopPlace> = {}) => {
   const p = PIECES[name];
@@ -1828,4 +1873,11 @@ export const SHOP_BIGBOY_LAYOUT: readonly ShopPlace[] = [...LAYOUT.slice(0, FLOO
 /** Every piece by its name (as SHOP_BIGBOY_LAYOUT names them), each its own Character `shop-bigboy-<name>`. */
 export const SHOP_BIGBOY_PIECES: Readonly<Record<string, Character>> = Object.fromEntries(Object.values(PIECES).map((p) => [p.name, toChar(p)]));
 
+void signBoard;
+void signFace;
+void groundShadow;
+void LANTERN_LIGHT;
+void get;
+void asPart;
+void stamp;
 export type { LightPool, LightSpot };

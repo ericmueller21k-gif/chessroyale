@@ -22,7 +22,7 @@
  * Footing: a piece's foot is the middle of its square (a wide piece's: the middle of its width, on the middle of its row). Floor tiles
  * are flat, top-down, 37 x 37, foot at their middle. North is up the picture; the camera looks north.
  */
-import type { Character, Frame, Part, Speck } from "../../characters/sprite.ts";
+import type { Anim, Character, Frame, Layer, Part, Speck } from "../../characters/sprite.ts";
 import type { LightPool, LightSpot } from "../houses/kit.ts";
 import {
   arrow,
@@ -38,6 +38,7 @@ import {
   cv,
   get,
   handText,
+  handTextC,
   hash,
   line,
   put,
@@ -341,11 +342,13 @@ for (let col = 1; col <= 18; col++) {
 const SH = 130;
 function sideCard(name: string, deco?: (c: Cv) => void): void {
   const c = cv(T, SH);
+  const rail = RAIL - (WH - SH);
   for (let y = 0; y < SH; y++)
     for (let x = 0; x < T; x++) {
       const yy = y + (WH - SH); // the same heights over the floor as the back wall
       c[y]![x] = yy < WH - SH + 4 ? "7" : plaster(x + 3, yy);
     }
+  void rail;
   deco?.(c);
   still(name, [1, 1], c, [18, SH - 1]);
 }
@@ -415,6 +418,8 @@ const ENT = { w: 2 * T, h: 112 };
 // ---- The counter (columns 9-15, row 8): a glass case of pastries under a marble top; the register; the bell; a stack of paper bags.
 
 const CT = { w: 7 * T, h: 66, top: 16 }; // its top is `h - 1 - top` px over its foot... see CT_TOP
+/** The counter's top, in px over its foot (what stands on it stands this high). */
+export const SHOP_ZEBRA_COUNTER_TOP = CT.h - 1 - CT.top;
 {
   const { w, h, top } = CT;
   const c = cv(w, h);
@@ -486,6 +491,7 @@ const CR = { w: 36, h: 44 };
     blob(c, x0 + 23, y0 + 13, 4, 4, (dx, dy) => (dx + dy < -0.5 ? "Y" : "y"));
     put(c, x0 + 23, y0 + 13, "Y");
     // Steam: two curls rising from under the lid's front edge, drifting up as the frames go.
+    const sp: Speck[] = [];
     for (const [sx, ph] of [[x0 + 6, 0], [x0 + 25, 3]] as const) {
       const t = (f + ph) % 6;
       for (let k = 0; k < 4; k++) {
@@ -503,7 +509,7 @@ const CR = { w: 36, h: 44 };
 
 const MX = { w: 3 * T, h: 176 };
 /** The mixer's loop: 12 frames x 110 ms (1.32 s a turn of the hook). Cues: `thump` f0 and f6 (the dough slapping the bowl). */
-const SHOP_ZEBRA_MIXER_MS = 110;
+export const SHOP_ZEBRA_MIXER_MS = 110;
 {
   const { w, h } = MX;
   const frames: Bit[][] = [];
@@ -779,6 +785,8 @@ export const SHOP_ZEBRA_LAYOUT: readonly ShopPlace[] = [
   ...FRONT.list.slice(FRONT_FLOOR_COUNT).sort((a, b) => a.row - b.row || a.col - b.col),
 ];
 
+/** The counter zebra (the Shopkeeper): behind the counter, left of the register; his squares. Faces the camera (south). */
+export const SHOP_ZEBRA_KEEPER = { at: [12.5, 7.3], keeper: [{ c: 12, r: 7 }, { c: 13, r: 7 }], face: 1 } as const;
 /**
  * The two guards by the door, just inside it, flanking the walkway (each on its square, solid). `face` is their resting facing (1:
  * east, -1: west, mirrored); `watch` turns them to you (see the notes: they face toward your column and, once you're past them, look
@@ -967,7 +975,7 @@ for (let col = 1; col <= 12; col++) if (col !== 8 && col !== 9) still(`bb-${col}
 const TV = { x: 6, y: 26, w: 62, h: 40 };
 /** The stream's moves, in the TV's little board (files a-h left to right, ranks 8-1 top to bottom), from the start position: 1.e4 c5
  * 2.Nf3 d6 3.d4 cxd4 4.Nxd4 Nf6 5.Nc3 a6 (the Najdorf, a nod to the chatter). Two frames a move, then a held frame. */
-const SHOP_ZEBRA_TV_MOVES = ["e2e4", "c7c5", "g1f3", "d7d6", "d2d4", "c5d4", "f3d4", "g8f6", "b1c3", "a7a6"] as const;
+export const SHOP_ZEBRA_TV_MOVES = ["e2e4", "c7c5", "g1f3", "d7d6", "d2d4", "c5d4", "f3d4", "g8f6", "b1c3", "a7a6"] as const;
 {
   const frames: Bit[][] = [];
   const start = ["rnbqkbnr", "pppppppp", "........", "........", "........", "........", "PPPPPPPP", "RNBQKBNR"];
@@ -1129,7 +1137,7 @@ export const SHOP_ZEBRA_BACK_TABLE_TOP = 27; // (the crew rig's ZEBRA_TABLE_TOP:
 export const SHOP_ZEBRA_BACK_TABLE_ROW = 7;
 const TB = { w: 3 * T + 8, h: 84 };
 /** Where the board lies on the table (its middle), in the table's pixels; the scattered pieces and cups keep clear of it. */
-const SHOP_ZEBRA_BACK_BOARD_PX: Pt = [Math.floor(TB.w / 2), 48];
+export const SHOP_ZEBRA_BACK_BOARD_PX: Pt = [Math.floor(TB.w / 2), 48];
 {
   const { w, h } = TB;
   const c = cv(w, h);
@@ -1237,6 +1245,8 @@ const SHOP_ZEBRA_BACK_BOARD_PX: Pt = [Math.floor(TB.w / 2), 48];
   blob(c, 3 * T / 2, F + 1, 3 * T / 2 - 4, 2, () => "`");
   still("bench", [3, 1], c, [Math.floor((3 * T) / 2), F], true);
 }
+/** The seats' height over the floor, px (the bench's and the wingback's, the zebra rig's `sit: 11`). */
+export const SHOP_ZEBRA_BACK_SEAT_H = 11;
 {
   // The green card-table lamp, hanging low over the table on a long cord. Not solid.
   const c = cv(T + 20, 150);
@@ -1396,5 +1406,8 @@ export const SHOP_ZEBRA_BACK_POOLS: readonly (LightPool & { piece: string })[] =
 
 /** Every piece by its name (as the layouts name them), each its own Character `shop-zebra-<name>`. Both rooms' pieces are here. */
 export const SHOP_ZEBRA_PIECES: Readonly<Record<string, Character>> = Object.fromEntries(Object.values(PIECES).map((p) => [p.name, toChar(p)]));
+/** The bakery's palette (the crew's props use the same colors). */
+export const SHOP_ZEBRA_PALETTE: Readonly<Record<string, string>> = PALETTE;
+export const SHOP_ZEBRA_SQ = T;
 
 export type { LightPool, LightSpot };

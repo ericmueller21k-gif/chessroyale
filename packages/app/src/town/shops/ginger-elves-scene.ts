@@ -12,7 +12,7 @@ import { SHOP_FEEL } from "../feel.ts";
 import { SHOP_GINGER_DISPENSE_PATH, SHOP_GINGER_WALKERS } from "./ginger-art.ts";
 import { NPC_GINGER_ELF_BLUE, NPC_GINGER_ELF_BOX, NPC_GINGER_ELF_GREEN, NPC_GINGER_ELF_PAD, NPC_GINGER_ELF_RED } from "./ginger-elves-art.ts";
 import { ElfLoop, elfB, pairLegs, stopJob, walkerLegs, type ElfPose } from "./ginger-elves.ts";
-import { frameOf } from "./timeline.ts";
+import { frameOf } from "./grex-crew.ts";
 import { isUp, levelZ, liftAt, squareOf } from "./levels.ts";
 import type { RoomKit } from "./room-kit.ts";
 import { findPath, type Room, type Sq } from "./room.ts";
