@@ -188,7 +188,6 @@ const RushScreen = lazyGroup(() => import("./rush/Start.tsx")).screen("RushScree
 const AutoChessScreen = lazyGroup(() => import("./screens/AutoChess.tsx"), ["autochess", "boss", "duel", "match"]).screen("AutoChessScreen", <GameWait code={autoChessCode()} else={pageLoading} />);
 /** How long the maze's wipe waits for Santa's refereed match to come up before it lifts anyway (ms). */
 const SANTA_JOIN_WAIT_MS = 12_000;
-/** Every line the maze's end card can say of the Claus Crate: the card keeps room for the longest from its first frame. */
 /** The token dungeon (Dec 18; admins only at /dungeon-tokens: docs/areas/dungeon-tokens.md). */
 const DungeonTokensScreen = lazyGroup(() => import("./dungeon-tokens/DungeonTokens.tsx"), ["dungeon"]).screen("DungeonTokensScreen", pageLoading);
 /** A solo start as a reload keeps it (startSolo's own words; stale.ts `setStart`). */
@@ -262,13 +261,13 @@ function soloResult(solo: SoloMatch, phase: Results) {
   };
 }
 
+/** The random boss fights played while the 1 v 1 search goes on (App's bossWaitRef): nothing of them is recorded. */
+const waitingBattles = new WeakSet<object>();
+
 /**
  * A solo game as xp.ts watches it for your SOLO_ABANDON.minMoves-th own move: its loss row's facts as its result would give them;
  * its result from the moment it's decided (to keep on the device before any end moment plays); the page going (SoloMatch.endOnHide).
  */
-/** The random boss fights played while the 1 v 1 search goes on (App's bossWaitRef): nothing of them is recorded. */
-const waitingBattles = new WeakSet<object>();
-
 const soloWatch = (m: SoloMatch): SoloGameWatch => ({
   get moves() {
     return m.moves;
@@ -326,18 +325,18 @@ function withTestDice(items: Settings["towerItems"]): NonNullable<Settings["towe
   return list.some((i) => i.item === DICE_ITEM && i.holder === "you") ? list : [...list, { item: DICE_ITEM, holder: "you" }];
 }
 
-/**
- * A match's settings: the mode and the choices made on the home screen, plus playtest overrides from the URL, e.g.
- * ?rounds=4&clock=15&draw=weighted (test switches: only for those allowed them, test-switches.ts; else ignored).
- * `matchBoss`: a Solo raid (you and bots): its strength is matched to you, with no difficulty on top; its boss is the
- * Boss raid screen's pick, as Boss alone's is.
- */
 /** A solo game's "again": the same bots (a Solo raid's, home's Bot level) or the same party (solo's party, its bots and their ratings). */
 function soloAgain(s: Settings, filled: boolean): { fill: boolean; botLevel?: number | "random"; party?: readonly SoloBot[] } {
   if (s.soloParty?.length) return { fill: false, party: s.soloParty };
   return { fill: filled, ...(s.botLevel !== undefined ? { botLevel: s.botLevel } : {}) };
 }
 
+/**
+ * A match's settings: the mode and the choices made on the home screen, plus playtest overrides from the URL, e.g.
+ * ?rounds=4&clock=15&draw=weighted (test switches: only for those allowed them, test-switches.ts; else ignored).
+ * `matchBoss`: a Solo raid (you and bots): its strength is matched to you, with no difficulty on top; its boss is the
+ * Boss raid screen's pick, as Boss alone's is.
+ */
 function overridesFromUrl(modeId?: ModeChoiceId, matchBoss = false): Partial<Settings> {
   const q = testParams();
   const n = (k: string) => (q.has(k) ? Number(q.get(k)) : undefined);
@@ -852,12 +851,12 @@ export function App() {
   const [party, setParty] = useState<PartyClient | null>(null);
   const [partyOpen, setPartyOpen] = useState(!!partyLinkCode);
   const [partyError, setPartyError] = useState<string | null>(null);
+  /** What a 50 v 50 party's placing does (set further down): a ref, so a client made before that still finds it. */
+  const crowdPlaced = useRef<(p: PartyClient, lobby: string, pass: string) => void>(() => undefined);
   /**
    * 50 v 50's party (Nov 16; docs/decisions/2026-11-16-crowd-party.md): its socket while its screen or its lobby's queue is up
    * (closed as the match begins; home's Party then opens it again), and the pass of the lobby it placed you in.
    */
-  /** What a 50 v 50 party's placing does (set further down): a ref, so a client made before that still finds it. */
-  const crowdPlaced = useRef<(p: PartyClient, lobby: string, pass: string) => void>(() => undefined);
   // (A reload with its screen up, or its lobby's queue: back to it, quietly; connected once the page is up. The fix round of #747, M2.)
   const [crowdParty, setCrowdParty] = useState<PartyClient | null>(() => ((code) => (code ? newCrowdClient(code, crowdPlaced) : null))(crowdPartyScreen()));
   const crowdPass = useRef<string | null>(null);
@@ -2948,7 +2947,6 @@ export function App() {
       if (run === lineRun.current) setLoading(false);
     }
   };
-  /** Whether PLAY run `run` is already waiting in line (a 429 then means "ask later", not an error). */
   // Once play is near (a match, the queue, the Boss raid screen, Squads, 1 v 1): the whole engine pool, the match's screens,
   // solo's code and its opening library (Nov 10, phone load: none of it on home), so entering a match doesn't wait for them.
   /** The match's screens are in (or wouldn't load, which they say themselves). */

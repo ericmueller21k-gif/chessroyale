@@ -117,7 +117,6 @@ function saveMatchmaking(t: MatchmakingType) {
 const BOSS_KEY = "brc.bossId";
 /** The boss just picked from the menu ("" for a random one; kept here too, for when there's no storage). */
 let pickedBoss: string | null = null;
-/** Remembers the boss picked from the menu (for this solo raid or lobby, and next time): an id, or "" for random. */
 /**
  * Boss alone's Maia files fetched ahead, as Boss Battle's START does before the battle (only when the boss picked, or any of them
  * for a random pick, is likely to pick its moves with Maia at that difficulty). The town's challenge (Pokémon-gym style) too.
@@ -137,6 +136,7 @@ export function aloneBosses() {
   return [...list, ...won];
 }
 
+/** Remembers the boss picked from the menu (for this solo raid or lobby, and next time): an id, or "" for random. */
 export function rememberBossPick(id: string) {
   pickedBoss = id;
   try {
@@ -308,7 +308,7 @@ export function BossMenu({
 /**
  * The home screen's pick in the RANKED row (Eric, Oct 16): 50 v 50 (Crowd), 1 v 1 (ranked chess, its own queue) or
  * Squads (online only, its own queue and parties); Classic only with ?mode=classic. The boss raid has a screen of its
- * own (`BossRaidScreen`), opened from its card under the row.
+ * own, opened from its card under the row.
  */
 export type HomeMode = Exclude<ModeChoiceId, "raid"> | "1v1" | "squads";
 
@@ -318,9 +318,8 @@ const RAID_SIZE = RAID_SETTINGS.lobbySize ?? S.lobbySize;
 
 /**
  * The RANKED row's three choices, left to right (Eric, Oct 16: "so that way it's clear that they're all ranked"). Classic
- * is still played with ?mode=classic while it's reworked; the boss raid is its own card and screen.
+ * is still played with ?mode=classic while it's reworked; the boss raid is its own card and screen. The season ladder's tabs follow this order (screens/Ladder.tsx).
  */
-/** The RANKED row's modes, in its order (the season ladder's tabs follow it: screens/Ladder.tsx). */
 export const MODES: { id: HomeMode; label: Key; sub: () => string }[] = [
   { id: "crowd", label: "common.crowd", sub: () => t("home.crowdSub") },
   { id: "1v1", label: "common.duel", sub: () => t("home.duelSub") },
@@ -710,7 +709,6 @@ export function HomeScreen({
   onSettings: () => void;
   /** "Chess first ⓘ" under a phone's wordmark: the Handbook at Chess first (a computer's is under the side menu's). */
   onChessFirst?: () => void;
-  /** The phone's shop icon in the top bar. */
   /** The shop (`crates`: on its Crates tab, the walkthrough's way there). */
   onShop: (tab?: "crates") => void;
   /** "LADDER ›" at the end of the RANKED label: the season ladder (/ladder). */

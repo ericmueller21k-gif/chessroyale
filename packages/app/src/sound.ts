@@ -519,7 +519,6 @@ export function previewPieceSound(kind: PieceSoundKind, id: string): void {
   });
 }
 
-/** Plays synthesised samples (a boss character's sounds, see characters/), at `rate` (a little higher or lower). */
 /** Synthesized sounds already checked for samples that aren't numbers (`buffer`). */
 const checked = new WeakSet<Float32Array>();
 /**

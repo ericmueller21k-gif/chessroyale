@@ -406,7 +406,6 @@ This section is the ${C.name}'s official rules. Along with everything above:
   };
 }
 
-/** Bosses: Boss Battle, powers and the rage meter, your champion, each boss's powers in the boss menu's own words, Chess Town. */
 /** The quiet around a boss's ultimate, in a player's words (BOSS_POWERS.ultQuiet): a line of the Powers list, or none when it's off. */
 function quietLine(q: UltQuietSettings): string {
   if (!q.on) return "";
@@ -415,6 +414,7 @@ function quietLine(q: UltQuietSettings): string {
   return `- A boss uses no other power from ${from} through ${to}.${q.floorWide ? " On a Battle Tower floor, the other bosses wait too." : ""}\n`;
 }
 
+/** Bosses: Boss Battle, powers and the rage meter, your champion, each boss's powers in the boss menu's own words, Chess Town. */
 function bosses(src: HandbookSources): HandbookSection {
   const meet = src.roster.filter(isPlayable);
   // (A boss unlocked by a win is told only to an account that has unlocked him: Eric, Dec 26, "it's, like, giving away things".)

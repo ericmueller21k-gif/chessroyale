@@ -19,9 +19,9 @@ export const UPDATED = "December 30, 2026";
 /** How long a sale's record is kept after its account is deleted, in years from the sale (tax records; PAYMENTS.salesKeepYears, erased by the server since Dec 3). */
 export const SALES_KEEP_YEARS = PAYMENTS.salesKeepYears;
 
-/** The report sheet's reason for a name or icon. */
 /** Whether players can get a champion: bought in the Shop, or free in the Welcome Champion Capsule. */
 const CHAMPIONS_GIVEN = SHOP.champions.roll.length + WELCOME_GIFT.championCapsule.length > 0;
+/** The report sheet's reason for a name or icon. */
 const OFFENSIVE = FAIRPLAY.reports.reasons.find((r) => r.startsWith("Offensive")) ?? "Offensive name or icon";
 
 const Mail = () => <a href={`mailto:${CONTACT}`}>{CONTACT}</a>;

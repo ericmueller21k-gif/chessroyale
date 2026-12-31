@@ -39,9 +39,8 @@ export interface ModeStats {
 export type { RankedSummary };
 
 export interface Profile {
-  /** `nameHeld`: a moderator reset the name and icon and holds them (Dec 3): the edit sheet shows them greyed, with why. */
   /**
-   * `nameHeld` above. `email`: a confirmed one. `password`: the account has one. `typedEmail`: typed at sign-up and not confirmed yet. `pickName`: it hasn't picked its username yet (made with
+   * `nameHeld`: a moderator reset the name and icon and holds them (Dec 3): the edit sheet shows them greyed, with why. `email`: a confirmed one. `password`: the account has one. `typedEmail`: typed at sign-up and not confirmed yet. `pickName`: it hasn't picked its username yet (made with
    * Google or a code, or its name was reset): PickName's step. `nameUsed`: its one name change is used (Dec 24).
    */
   user: { id: string; name: string; icon: string; signedIn: boolean; email: string | null; google: boolean; pawn?: PawnColor; nameHeld?: true; password?: true; typedEmail?: string; pickName?: true; nameUsed?: true };
@@ -1599,7 +1598,6 @@ export async function pickBossCrate(crate: string): Promise<string> {
   return r.crate;
 }
 
-/** Wears a crate item in its slot (null empties the slot). */
 /**
  * A locker with picks applied (equipLockerItem's, shown before the server answers): each slot worn with that item of yours (its look
  * as the server would give it) or emptied. A pick of an item no longer there (deleted meanwhile) is left out.
