@@ -50,7 +50,7 @@ const good: Way = { name: "good", hands: GOOD, attack: MIX, where: "open", keep:
 /** The ways the brief names, each with a good player's hands but the beginner. */
 export const WAYS: readonly Way[] = [
   good,
-  { ...good, name: "one file", where: "one", answer: 25, answerFrom: 3, keep: 0, combos: 70 },
+  { ...good, name: "one file", where: "one", attack: { rook: 8, clock: 5, pawn: 3, bishop: 1, jester: 1, hand: 1 }, answer: 30, answerFrom: 3, keep: 0, combos: 20 },
   { ...good, name: "spreads out", where: "spread", attack: { pawn: 5, passer: 5, hand: 1, knight: 2 }, keep: 0, answer: 35, answerFrom: 3, combos: 0 },
   { ...good, name: "defends", keep: 7500, answer: 100, attack: { rook: 3, pawn: 3, queen: 2, king: 2 } },
   { ...good, name: "attacks", keep: 0, answer: 20, answerFrom: 4 },

@@ -10014,6 +10014,10 @@ export const RUSH = {
   lane: 62,
   /** What a stopped or frozen piece weighs against a push, in percent of its own push. */
   deadWeight: 50,
+  /** A run-up: a walking piece pushes and hits this many percent harder for each square it has come. */
+  runUp: 0,
+  /** Steps of its own wind a piece spends to beat or turn another, for each point that one is worth: a pawn takes a little, a queen a lot. */
+  beatWind: 0,
   pieces: {
     pawn: { points: 1, walk: "straight", speed: 46, push: 20, hp: 60, hit: 1, radius: 380, windPerNotch: 36, notches: 7, notchCost: 200 },
     passer: { points: 1, walk: "straight", speed: 95, push: 6, hp: 16, hit: 1, radius: 380, windPerNotch: 20, notches: 6, notchCost: 280 },

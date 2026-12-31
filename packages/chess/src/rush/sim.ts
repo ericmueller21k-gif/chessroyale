@@ -184,6 +184,11 @@ function mover(b: Battle, ev: RushEvent[], u: Unit): Mover {
     else if (s.effect === "stuck") speed = 0;
   }
   if (!going) return { u, def, going, push: scaled(push, RUSH.deadWeight), hit: 0, vx: 0, vy: 0, ghost: untouchable(u), line: -1 };
+  if (RUSH.runUp && !isTurned(u)) {
+    const come = 100 + Math.round((RUSH.runUp * Math.max(0, (u.y - homeY(u.side)) * u.dir)) / 1000);
+    push = scaled(push, come);
+    hit = scaled(hit, come);
+  }
   let vx = 0;
   let vy = speed * u.dir;
   if (has(u, "hopping")) vy = RUSH.knight.speed * u.dir;
@@ -245,7 +250,14 @@ function mover(b: Battle, ev: RushEvent[], u: Unit): Mover {
 /** Everyone near him turns around, one in the air too. A queen stands her ground, and a bishop comes in from the side, so it misses them. */
 function stomp(b: Battle, ev: RushEvent[], king: Unit): void {
   ev.push({ e: "stomped", unit: king.id, x: king.x, y: king.y });
-  for (const u of b.units) if (u.side !== king.side && u.kind !== "queen" && u.kind !== "bishop" && near(king, u, RUSH.king.reach)) turnHome(ev, u);
+  let points = 0;
+  for (const u of b.units) if (u.side !== king.side && u.kind !== "queen" && u.kind !== "bishop" && near(king, u, RUSH.king.reach) && turnHome(ev, u)) points += baseDef(u.kind).points;
+  tire(king, points);
+}
+
+/** Beating or turning a piece takes some of the winner's own wind, so what stops an attack doesn't always walk on across. */
+function tire(u: Unit, points: number): void {
+  if (points > 0 && u.wind > 0) u.wind = Math.max(1, u.wind - points * RUSH.beatWind);
 }
 
 const near = (a: Unit, b: Unit, reach: number): boolean => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= reach * reach;
@@ -536,6 +548,7 @@ function bury(b: Battle, ev: RushEvent[]): void {
       const burst = u.kind === "clock" && (beaten || u.wind === 0);
       if (!beaten && !burst && u.idle < RUSH.fadeSteps) continue;
       b.units.splice(b.units.indexOf(u), 1);
+      if (beaten) for (const o of b.units) if (o.against === u.id && o.side !== u.side) tire(o, baseDef(u.kind).points);
       ev.push({ e: "gone", unit: u.id, kind: u.kind, side: u.side, x: u.x, y: u.y, why: burst ? "burst" : beaten ? (zapped.has(u.id) ? "zapped" : "beaten") : "faded" });
       if (!burst) continue;
       again = true;
