@@ -647,7 +647,7 @@ if (process.env.SEASON) {
   // SEASON=parity: a small one, everything in it replayed through the real server functions (server scripts/season-parity.ts).
   const { runSeason } = await import("./fairplay-season-sim.ts");
   const parity = process.env.SEASON === "parity" ? ((await import(new URL("../../server/scripts/season-parity.ts", import.meta.url).href)) as { seasonParity(): { trace: import("./fairplay-season-sim.ts").SeasonLib["trace"]; replay(): Promise<void> } }).seasonParity() : null;
-  runSeason({ trace: parity?.trace, bankGames, setSeed: (seed: number) => (draw = mulberry32(seed)), rng, gauss, skillMove, maiaPick, engineMove, humanMistake, gameOf, deepOf, root } as unknown as import("./fairplay-season-sim.ts").SeasonLib);
+  await runSeason({ trace: parity?.trace, bankGames, setSeed: (seed: number) => (draw = mulberry32(seed)), rng, gauss, skillMove, maiaPick, engineMove, humanMistake, gameOf, deepOf, root } as unknown as import("./fairplay-season-sim.ts").SeasonLib);
   await parity?.replay();
   process.exit(0);
 }

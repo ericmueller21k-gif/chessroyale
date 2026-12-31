@@ -131,13 +131,32 @@ export interface Rules {
   crowdSearches: number;
   /** Cases a person decides a day, always rightly (null: nobody does). */
   desk: number | null;
+  /**
+   * The 1 v 1 lane's way out and lock in place of the live ones: STAY_RULES' names for the first stay, the second… (a stay past the last
+   * waits for a person), and LOCK_RULES' name. From claude/anticheat-duel's anticheat-real/release-rule.ts, not merged yet: SEASON_STAYS
+   * names the file.
+   */
+  stays?: string[];
+  lock?: string;
 }
 const TODAY: Rules = { name: "today", hostSides: 589, crowdSearches: FAIRPLAY.deep.dailySearches, desk: 10 };
+const NEW_LOCK = "nearly 12, 3+ games, 2 after 8";
 const RULES: Rules[] = [
   TODAY,
   { ...TODAY, name: "nobody", desk: null },
   { ...TODAY, name: "nolimit", hostSides: Infinity, crowdSearches: Infinity },
+  { ...TODAY, name: "stay3", stays: ["each 2, 20 moves, 3 games, or after 4"], lock: NEW_LOCK },
+  { ...TODAY, name: "stay4", stays: ["each 2, 30 moves, 4 games, or after 4"], lock: NEW_LOCK },
+  { ...TODAY, name: "stay6", stays: ["each 2, 40 moves, 6 games, or after 4"], lock: NEW_LOCK },
+  { ...TODAY, name: "stay8", stays: ["each 2, 60 moves, 8 games, or after 4"], lock: NEW_LOCK },
+  { ...TODAY, name: "stay4then8", stays: ["each 2, 30 moves, 4 games, or after 4", "each 2, 60 moves, 8 games, or after 4"], lock: NEW_LOCK },
 ];
+/** What this sim uses of claude/anticheat-duel's release-rule.ts. */
+interface StayLib {
+  stayGame(g: DuelGameInput): unknown;
+  STAY_RULES: Record<string, (newestFirst: readonly unknown[], rating: number | null) => boolean>;
+  LOCK_RULES: Record<string, (newestFirst: readonly unknown[]) => boolean>;
+}
 
 interface Rec {
   played: Played;
@@ -145,6 +164,8 @@ interface Rec {
   deep?: DuelMove[];
   wait: Waiting | null;
   game: string;
+  /** The game as the 1 v 1 lane's way out reads it (stayGame), made once a read. */
+  stay?: unknown;
 }
 interface Waiting extends DuelDeepCandidate {
   p: Player;
@@ -203,12 +224,17 @@ interface Player {
   reviews: number;
   released: number;
   personCleared: number;
+  /** Their 1 v 1 games and 50 v 50 matches with the engine's help against honest people outside the pool; an honest player's own inside it. */
+  helped: number;
+  helpedCrowd: number;
+  inside: number;
+  insideCrowd: number;
 }
 
 /** The emulated deep check of one crowd pick (fairplay-sim.ts deepCheck): the engine's best, the pick's rank and loss, its order of moves. */
 export let deepOf: (fen: string, move: string) => { best: string; rank: number; loss: number; order: string[] } | null = () => null;
 
-export function runSeason(lib: SeasonLib): void {
+export async function runSeason(lib: SeasonLib): Promise<void> {
   const { rng, gauss } = lib;
   const PLAYERS = Number(process.env.SEASON_PLAYERS ?? 3000);
   const DAYS = Number(process.env.SEASON_DAYS ?? 90);
@@ -216,6 +242,7 @@ export function runSeason(lib: SeasonLib): void {
   const dir = process.env.SEASON_DIR ?? `${lib.root}packages/sim/.season-runs/`;
   if (process.env.SEASON_REPORT) return;
   mkdirSync(dir, { recursive: true });
+  const stays = process.env.SEASON_STAYS ? ((await import(process.env.SEASON_STAYS)) as StayLib) : null;
   const SHORT = (JSON.parse(readFileSync(`${lib.root}packages/sim/data/duel-counted.json`, "utf8")) as { share: number[] }).share;
   const clip = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
   const eloP = (a: number, b: number) => 1 / (1 + 10 ** ((b - a) / 400));
@@ -244,11 +271,11 @@ export function runSeason(lib: SeasonLib): void {
     { name: "40% of moves", honest: false, share: 0.08, base: at1500, rated: same, cheat: some(0.4), plays: lerp(0.4) },
     { name: "30% of moves", honest: false, share: 0.08, base: at1500, rated: same, cheat: some(0.3), plays: lerp(0.3) },
     { name: "20% of moves", honest: false, share: 0.06, base: at1500, rated: same, cheat: some(0.2), plays: lerp(0.2) },
-    { name: "A run of 4 to 8 moves each game", honest: false, share: 0.14, base: at1500, rated: same, cheat: (p, c) => (c.i >= c.run[0] && c.i < c.run[1] ? every(p) : null), plays: lerp(0.3) },
+    { name: "A run of 2 to 8 moves in most games", honest: false, share: 0.14, base: at1500, rated: same, gameShare: 0.8, cheat: (p, c) => (c.i >= c.run[0] && c.i < c.run[1] ? every(p) : null), plays: lerp(0.3) },
     { name: "Hard moments only", honest: false, share: 0.08, base: at1500, rated: same, cheat: (p, c) => (lib.humanMistake(p, c.level) >= D.human.critMistake ? every(p) : null), plays: lerp(0.35) },
     { name: "Every move in 1 game of 3", honest: false, share: 0.08, base: at1500, rated: same, gameShare: 1 / 3, cheat: every, plays: () => ENGINE },
     { name: "Every move, a 2400+ player", honest: false, share: 0.04, base: () => 2400 + 200 * rng(), rated: same, cheat: every, plays: () => ENGINE },
-    { name: "Every move, clean while pooled", honest: false, share: 0.05, base: at1500, rated: same, gamer: "clean", cheat: every, plays: () => ENGINE },
+    { name: "Every move, stops while pooled, starts again", honest: false, share: 0.05, base: at1500, rated: same, gamer: "clean", cheat: every, plays: () => ENGINE },
     { name: "Every move, loses on purpose while pooled", honest: false, share: 0.03, base: at1500, rated: same, gamer: "throw", cheat: every, plays: () => ENGINE },
   ];
 
@@ -300,6 +327,10 @@ export function runSeason(lib: SeasonLib): void {
           reviews: 0,
           released: 0,
           personCleared: 0,
+          helped: 0,
+          helpedCrowd: 0,
+          inside: 0,
+          insideCrowd: 0,
         });
       }
     };
@@ -436,9 +467,10 @@ export function runSeason(lib: SeasonLib): void {
       p.status = "pool";
       p.updated = p.since = now;
       p.mode = mode;
-      p.again = pooledAgain(p.lastRelease, now);
-      p.locked = false;
       p.poolings++;
+      // (A ladder of stays: the second within the 90 days has its own way out, one past the last a person.)
+      p.again = pooledAgain(p.lastRelease, now) && !(o.stays && p.poolings <= o.stays.length);
+      p.locked = false;
       p.poolBy.push(by);
       p.poolDays.push(dayNow);
       p.firstOut ??= dayNow;
@@ -501,9 +533,15 @@ export function runSeason(lib: SeasonLib): void {
       if (p.status === "banned") return "none";
       if (p.status === "pool") {
         if (p.locked) return "none";
-        const read = poolRead(p.poolGames.map(inputOf), p.snapshot!.rating, now, { again: p.again, locked: false, mode: p.mode }, 0);
-        if (read.action === "lock") lock(p);
-        else if (read.action === "release") {
+        let action = "none" as string;
+        if (o.stays) {
+          const newest = [...p.poolGames].sort((a, b) => b.input.at - a.input.at);
+          const gs = newest.map((r) => (r.stay ??= stays!.stayGame(inputOf(r))));
+          if (stays!.LOCK_RULES[o.lock!]!(gs)) action = "lock";
+          else if (p.mode === "1v1" && !p.again && !newest.some((r) => r.wait) && stays!.STAY_RULES[o.stays[Math.min(p.poolings, o.stays.length) - 1]!]!(gs, p.snapshot!.rating)) action = "release";
+        } else action = poolRead(p.poolGames.map(inputOf), p.snapshot!.rating, now, { again: p.again, locked: false, mode: p.mode }, 0).action;
+        if (action === "lock") lock(p);
+        else if (action === "release") {
           p.released++;
           release(p, now, now);
         }
@@ -537,7 +575,7 @@ export function runSeason(lib: SeasonLib): void {
     };
     const runOf = (): [number, number] => {
       const from = 5 + Math.floor(rng() * 10);
-      return [from, from + 4 + Math.floor(rng() * 5)];
+      return [from, from + 2 + Math.floor(rng() * 7)];
     };
     function play(p: Player, at: number) {
       const pooled = p.status === "pool";
@@ -612,14 +650,18 @@ export function runSeason(lib: SeasonLib): void {
         const game = `${at}-${a.id}`;
         const sides: DuelSide[] = [];
         const before = [{ ...a.r }, b ? { ...b.r } : { rating: a.r.rating, rd: 80 }] as const;
-        for (const [me, g, s, opp, og] of [
-          [a, ga, score, before[1], gb],
-          [b, gb, 1 - score, before[0], ga],
+        for (const [me, g, s, opp, og, opp1] of [
+          [a, ga, score, before[1], gb, b],
+          [b, gb, 1 - score, before[0], ga, a],
         ] as const) {
           if (!me || !g) continue;
+          if (pooled) me.inside++;
           if (!pooled && me.kind.honest) {
             today.duel++;
-            if (og?.engines) today.duelMet++;
+            if (og?.engines) {
+              today.duelMet++;
+              opp1!.helped++;
+            }
             if (og?.heavy) today.duelHeavy++;
           }
           const was = { ...me.r };
@@ -633,7 +675,7 @@ export function runSeason(lib: SeasonLib): void {
           if (!rec.input.moves.some((m) => m.ply >= S.bookPlies && m.legal > 1)) continue;
           const into = pooled ? me.poolGames : me.window;
           into.push(rec);
-          if (into.length > (pooled ? FAIRPLAY.anticheat.release.read : Math.max(D.windowGames, D.slow.games))) into.shift();
+          if (into.length > (pooled ? FAIRPLAY.anticheat.release.read : Math.max(D.windowGames, D.slow.games))) into.shift()!.wait = null;
           touched.push([me, rec, opp.rating]);
         }
         lib.trace?.({ t: "duel", at, game, w: sides[0]!, b: sides[1] ?? null, score });
@@ -660,6 +702,8 @@ export function runSeason(lib: SeasonLib): void {
     /** The host's deep checks of this slot, in the server's order. */
     function hostRun(now: number) {
       waiting = waiting.filter((w) => {
+        // (Out of every window: nothing reads it any more, and the newest first order would come to it last. It only shortens the list.)
+        if (w.rec.wait !== w) return false;
         const p = w.p;
         w.reported = p.status === "review" || p.status === "pool";
         w.watch = p.status === "watch";
@@ -676,6 +720,7 @@ export function runSeason(lib: SeasonLib): void {
       for (const w of now2) {
         w.rec.wait = null;
         w.rec.deep = lib.deepOf(w.rec.played);
+        delete w.rec.stay;
         lib.trace?.({ t: "deep", at: now, game: w.rec.game, id: w.p.id, moves: w.rec.deep });
         read.add(w.p);
       }
@@ -790,9 +835,11 @@ export function runSeason(lib: SeasonLib): void {
       team(game, 0, seats.slice(0, 50));
       team(game, 1, seats.slice(50));
       const engines = seats.filter((s) => s.engines > 0);
+      for (const s of engines) if (s.p!.status !== "pool") s.p!.helpedCrowd++;
       for (const s of seats) {
         const p = s.p;
         if (!p) continue;
+        if (p.status === "pool") p.insideCrowd++;
         if (p.kind.honest && p.status !== "pool") {
           today.crowd++;
           today.crowdEngines += engines.length;
@@ -974,6 +1021,10 @@ export function runSeason(lib: SeasonLib): void {
       reviews: p.reviews,
       released: p.released,
       personCleared: p.personCleared,
+      helped: p.helped,
+      helpedCrowd: p.helpedCrowd,
+      inside: p.inside,
+      insideCrowd: p.insideCrowd,
     }));
     writeFileSync(`${dir}/${j.o.name}.${j.share}.${j.model}.${j.seed}.json`, JSON.stringify({ rules: j.o, share: j.share, model: j.model, seed: j.seed, players: PLAYERS, days: DAYS, rows, daily }));
     const h = rows.filter((r) => r.honest);
