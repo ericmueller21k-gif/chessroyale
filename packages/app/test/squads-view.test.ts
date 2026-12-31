@@ -277,6 +277,29 @@ describe("Squads screens: jump to my next board, and who's watching (Oct 14)", (
     vi.useRealTimers();
   });
 
+  it("a drawn final's last move is shown until the 6 s to pick a color begin, back after a reload too; an older server's (6 s from the move) comes at once (Dec 31)", () => {
+    vi.useFakeTimers();
+    const seen = (c: SquadsClient) => c.matches.get("r0m0")!.state;
+    const drawn = (c: SquadsClient, ms: number) =>
+      (c as any).onMessage({ now: Date.now(), t: "match", match: { ...match(), round: 2, state: "armageddon", startsAt: null, result: { winner: null, points: [0.5, 0.5], reason: "points" }, armageddonChoice: { chooser: 0, until: Date.now() + ms, colour: null } }, visible: {}, locked: [] });
+    const c = new SquadsClient("ABCDE");
+    drawn(c, 10_500);
+    expect(seen(c)).toBe("show");
+    vi.advanceTimersByTime(2000);
+    // (Said again as the choice is, by an app from before this; and the page of someone back just now.)
+    const back = new SquadsClient("ABCDE");
+    drawn(c, 8500);
+    drawn(back, 8500);
+    vi.advanceTimersByTime(2400);
+    expect([seen(c), seen(back)]).toEqual(["show", "show"]);
+    vi.advanceTimersByTime(200);
+    expect([seen(c), seen(back)]).toEqual(["armageddon", "armageddon"]);
+    const old = new SquadsClient("ABCDE");
+    drawn(old, 6000);
+    expect(seen(old)).toBe("armageddon");
+    vi.useRealTimers();
+  });
+
   it("a page opened on the results knows it (what you earned isn't counted up again); one that played there doesn't (Dec 31)", () => {
     const told = (...phases: string[]) => {
       const c = new SquadsClient("ABCDE");

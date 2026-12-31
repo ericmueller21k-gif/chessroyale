@@ -240,6 +240,32 @@ for (const [start, fen, card, ms] of [
     await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible({ timeout: 20_000 });
   });
 
+test("a drawn final's last move is shown before Armageddon, whose 6 s to pick a color are whole (Dec 31: it was never seen)", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => {
+    const at: { drawn?: number; caps?: number } = ((window as any).__last = {});
+    const look = () => {
+      if (/draw/.test(document.querySelector(".sq-status")?.textContent ?? "")) at.drawn ??= performance.now();
+      if (/ARMAGEDDON/.test(document.querySelector(".sq-banner-title")?.textContent ?? "")) at.caps ??= performance.now();
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await named(page, "Tess");
+  // (White's one move takes the queen: king against king.)
+  await page.goto(`/squads/test/final?nolanding&debug&seat=white&mode=classic&clock=blitz&bots=strong&fen=${encodeURIComponent("k7/8/8/8/8/8/6q1/7K w - - 0 1")}`);
+  await page.getByRole("button", { name: "Skip votes" }).click({ timeout: 40_000 });
+  await expect(page.locator(".sq-banner-title")).toHaveText("ARMAGEDDON", { timeout: 60_000 });
+  const got = await page.evaluate(() => {
+    const m: any = [...(window as any).squads.matches.values()].pop();
+    return { ...(window as any).__last, left: m.armageddonChoice.until - Date.now() } as { drawn: number; caps: number; left: number };
+  });
+  expect(got.caps - got.drawn).toBeGreaterThan(2000);
+  expect(got.left).toBeGreaterThan(4500);
+  // (Then its board, played on.)
+  await expect.poll(() => page.evaluate(() => { const m: any = [...(window as any).squads.matches.values()].pop(); return m.armageddon && m.state === "half"; }), { timeout: 20_000 }).toBe(true);
+});
+
 for (const mode of ["classic", "mercenary"] as const)
 test(`the final (a test lobby${mode === "mercenary" ? ", Mercenary" : ""}): the whole squad votes, teammates' picks named on the board, Lock in and every Copy whole on a small phone and in a computer's panel, copy one, lock in, the most picked plays`, { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(300_000);

@@ -719,6 +719,7 @@ export class SquadsClient {
         for (const b of m.placed) m.blockAt[blockKey(b)] ??= Date.now();
         this.serverChoices(m, msg.visible, msg.locked);
         this.matches.set(m.key, m);
+        this.holdArmageddon(m);
         // (Back after a drop with a choice the server doesn't have: again, as `mine` still says.)
         const again = this.unheard;
         if (again?.key === m.key) {
@@ -913,6 +914,20 @@ export class SquadsClient {
 
   private setBanner(b: SquadsBanner) {
     this.banners = { ...this.banners, [bannerKey(b.key, b.board)]: b };
+  }
+
+  /** A drawn final's last move is shown before Armageddon comes over it: the time to pick a color begins once it has been (the server's `until`). */
+  private holdArmageddon(m: LocalMatch) {
+    if (m.state !== "armageddon" || !m.armageddonChoice) return;
+    const wait = m.armageddonChoice.until - SQUADS.armageddonIntroSeconds * 1000 - Date.now();
+    if (wait <= 0) return;
+    m.state = "show";
+    setTimeout(() => {
+      const now = this.matches.get(m.key);
+      if (now?.state !== "show" || !now.armageddonChoice) return;
+      this.matches.set(m.key, { ...now, state: "armageddon" });
+      this.emit();
+    }, wait);
   }
 
   /** A half has been played: its moves join each board's list (checked against the server's count; "sync" if off). */
