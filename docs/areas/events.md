@@ -181,7 +181,7 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   inside 2 s; the fallback past the budget), standings and tiebreaks (a shared place by id, never seed), struck players, paid places and
   ties (an admin's short table), a simulated event, eligibility, the chest's draw.
 - `packages/chess/test/duel-rules.test.ts`: the event mode.
-- `packages/server/test/events.test.ts`, `events-do.test.ts`: sign-up and each refusal (fair play none), one entry per device (two at
+- `packages/server/test/events.test.ts`, `events-do.test.ts`: sign-up and each refusal (fair play: a limited account only), one entry per device (two at
   once too), a missed check-in joining late, rounds and results (forfeits, double forfeits), the finish; look, then pay (the checks pay
   nothing, the sign-off pays every place once, two sign-offs at once), the review's three probes (accounts that never played aren't
   paid; a disqualified paid winner never shown; a ban disqualifies), the prize floor, disqualify and undo before and after the sign-off,

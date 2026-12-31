@@ -301,3 +301,35 @@ test("no event coming (Dec 22): the pop-up's words are on one line, and the Even
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
 });
+
+test("a limited account (Dec 31): Register greyed with its line where the button's own line goes, and a party refused with one", async ({ page }) => {
+  await page.goto("/?nolanding&noevents&debug");
+  const me = await asSignedIn(page, "cuplimit");
+  const now = Date.now();
+  const id = eventId();
+  ownEvents.push(id);
+  await localSql(page, `UPDATE users SET created_at = ${now - 30 * DAY} WHERE id = '${me}'`);
+  await localSql(page, `INSERT OR REPLACE INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder) VALUES ('${me}', 1500, 60, 12, 0, 0, 0, 500)`);
+  await localSql(page, `INSERT OR REPLACE INTO events (id, kind, starts_at, status, updated_at) VALUES ('${id}', 'weekly', ${now + DAY}, 'scheduled', ${now})`);
+  const register = page.getByRole("button", { name: "Register" });
+  const places = async () => {
+    await page.goto(`/events/${id}?nolanding&noevents&debug`);
+    await expect(register).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    return page.evaluate(() => [".ev-page h1", ".ev-big", ".ev-yours-sub"].map((q) => { const r = document.querySelector(q)!.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }));
+  };
+  const open = await places();
+  await expect(register).toBeEnabled();
+  await localSql(page, `INSERT INTO fairplay_cases (user_id, status, reason, opened_at, updated_at) VALUES ('${me}', 'pool', 'e2e', ${now}, ${now})`);
+  await localSql(page, `INSERT OR REPLACE INTO anticheat_pool (user_id, since, locked_at) VALUES ('${me}', ${now}, ${now})`);
+  expect(await places()).toEqual(open);
+  await expect(register).toBeDisabled();
+  await expect(page.locator(".ev-yours-sub")).toHaveText("You can't join the Weekly Cup right now.");
+  // Squads' party: its sheet's own line.
+  await page.goto("/?nolanding&noevents&debug");
+  await page.getByRole("radio", { name: /Squads/ }).click();
+  await page.getByRole("radio", { name: /^Party/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Squads party" });
+  await sheet.getByRole("button", { name: "Create a party" }).click();
+  await expect(sheet).toContainText("You can't start a party right now.");
+});

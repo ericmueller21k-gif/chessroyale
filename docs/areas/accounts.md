@@ -182,7 +182,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   earlier step and the last ones may get nothing. A D1 failure settling them throws, so the room tries the grant again, paying once
   (ranked: 3 tries at once, then the room's retry from its kept ranks; Squads and 50 v 50: held up to `MATCH_SAVE.strictMinutes`). A
   game the code before Nov 25 paid coins for (`ranked:<duel id>:<color>`, a Squads reward's coins leg) pays none again. XP's eligibility, plus none while fair play holds the
-  player (review or banned: `held`). Solo (and an online game on one device's word, a Squads squad on its own party's devices' word
+  player (banned; since Dec 31 a player in review earns as anyone). Solo (and an online game on one device's word, a Squads squad on its own party's devices' word
   too): the minutes XP paid under its solo cap, no minimum, no bonus. **A game whose pay rests on one device's word pays from a small
   allowance only** (Dec 3, Eric's option 2, none; Dec 5, Eric, up to `SOLO_PAY.coinsPerDay` 30 a day: `SOLO_PAY` in settings.ts,
   `XpGame.soloPay`; [2026-12-03-solo-pays-little.md](../decisions/2026-12-03-solo-pays-little.md),
