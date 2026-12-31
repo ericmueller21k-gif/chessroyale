@@ -138,11 +138,54 @@ export interface Rules {
    */
   stays?: string[];
   lock?: string;
+  /** 50 v 50 alone: nobody plays 1 v 1, and every engine user is one there (the crowd's deep check by itself). */
+  crowdOnly?: boolean;
+  /**
+   * The order the crowd's deep check reads in when it's short. None: today's. "best2": at any hour, first each player's two highest unread
+   * matches (a pooling needs two, or one far past the bars), the highest first, for everyone not pooled; then the rest as today. The
+   * looks keep their share either way.
+   */
+  crowdOrder?: "best2";
+  /** The crowd's review from the average of the newest matches (claude/fair-reviews, not merged yet: reviewAverage, reviewOver, reviewCounted). */
+  fairReview?: boolean;
+  /**
+   * A position's answer kept for everyone else who faced it in the same match (the server searches it again for each: searchPosition).
+   * Only within a match here, since the bank's games come back in other matches and real ones hardly do.
+   */
+  reuse?: boolean;
+  /** Real people in one 50 v 50 match at most (100: everyone in the slot together, the most a saving from `reuse` can be). */
+  lobby?: number;
 }
 const TODAY: Rules = { name: "today", hostSides: 589, crowdSearches: FAIRPLAY.deep.dailySearches, desk: 10 };
 const NEW_LOCK = "nearly 12, 3+ games, 2 after 8";
+/** The crowd's deep check by itself, with nobody to decide a review: what the searches a day and their order do. */
+const CROWD: Rules = { ...TODAY, name: "crowd500", crowdOnly: true, desk: null };
 const RULES: Rules[] = [
   TODAY,
+  CROWD,
+  { ...CROWD, name: "crowd500best", crowdOrder: "best2" },
+  ...[1000, 2000, 4000, 8000].flatMap((n): Rules[] => [
+    { ...CROWD, name: `crowd${n}`, crowdSearches: n },
+    { ...CROWD, name: `crowd${n}best`, crowdSearches: n, crowdOrder: "best2" },
+  ]),
+  { ...CROWD, name: "crowdall", crowdSearches: Infinity },
+  { ...CROWD, name: "crowd500fair", fairReview: true },
+  { ...CROWD, name: "crowd500fairbest", fairReview: true, crowdOrder: "best2" },
+  { ...CROWD, name: "crowdallfair", crowdSearches: Infinity, fairReview: true },
+  ...[500, 1000, 2000, 4000].flatMap((n): Rules[] => [
+    { ...CROWD, name: `crowd${n}reuse`, crowdSearches: n, reuse: true },
+    { ...CROWD, name: `crowd${n}all3`, crowdSearches: n, reuse: true, crowdOrder: "best2", fairReview: true },
+    { ...CROWD, name: `crowd${n}all3room20`, crowdSearches: n, reuse: true, crowdOrder: "best2", fairReview: true, lobby: 20 },
+  ]),
+  { ...CROWD, name: "crowdallreuse", crowdSearches: Infinity, reuse: true },
+  { ...CROWD, name: "crowdallroom20", crowdSearches: Infinity, lobby: 20 },
+  { ...CROWD, name: "crowdallreuseroom20", crowdSearches: Infinity, reuse: true, lobby: 20 },
+  { ...CROWD, name: "crowdallall3", crowdSearches: Infinity, reuse: true, fairReview: true },
+  { ...CROWD, name: "crowdallall3room20", crowdSearches: Infinity, reuse: true, fairReview: true, lobby: 20 },
+  { ...CROWD, name: "crowd500person", desk: 10 },
+  { ...CROWD, name: "crowdallperson", crowdSearches: Infinity, desk: 10 },
+  { ...TODAY, name: "fair", fairReview: true },
+  { ...TODAY, name: "best", crowdOrder: "best2" },
   { ...TODAY, name: "nobody", desk: null },
   { ...TODAY, name: "nolimit", hostSides: Infinity, crowdSearches: Infinity },
   { ...TODAY, name: "stay3", stays: ["each 2, 20 moves, 3 games, or after 4"], lock: NEW_LOCK },
@@ -179,6 +222,8 @@ interface Match {
   sum: FairSummary;
   queued: boolean;
   done: boolean;
+  /** The match's positions the deep check has answers for, shared by everyone in it (Rules.reuse). */
+  known: Set<string>;
 }
 type Status = "none" | "watch" | "review" | "pool" | "banned";
 interface Player {
@@ -229,6 +274,8 @@ interface Player {
   helpedCrowd: number;
   inside: number;
   insideCrowd: number;
+  /** Their 50 v 50 matches played when they were first pooled or banned. */
+  matchesOut: number | null;
 }
 
 /** The emulated deep check of one crowd pick (fairplay-sim.ts deepCheck): the engine's best, the pick's rank and loss, its order of moves. */
@@ -279,7 +326,7 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
     { name: "Every move, loses on purpose while pooled", honest: false, share: 0.03, base: at1500, rated: same, gamer: "throw", cheat: every, plays: () => ENGINE },
   ];
 
-  function population(cheatShare: number): Player[] {
+  function population(cheatShare: number, crowdOnly = false): Player[] {
     const out: Player[] = [];
     const add = (kind: Kind, count: number) => {
       for (let i = 0; i < count; i++) {
@@ -292,10 +339,10 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
           base,
           // (Six in ten are here on day 0, the rest join over the season.)
           joins: rng() < 0.6 ? 0 : Math.floor(rng() * DAYS),
-          duelRate: clip(Math.exp(Math.log(2) + 0.7 * gauss()), 0.3, 10),
+          duelRate: clip(Math.exp(Math.log(2) + 0.7 * gauss()), 0.3, 10) * (crowdOnly ? 0 : 1),
           crowdRate: clip(Math.exp(Math.log(1) + 0.7 * gauss()), 0.1, 6),
           // (Half use the engine in both modes, a quarter in each alone.)
-          cheatsIn: kind.honest ? { duel: false, crowd: false } : { duel: u < 0.75, crowd: u < 0.5 || u >= 0.75 },
+          cheatsIn: kind.honest ? { duel: false, crowd: false } : crowdOnly ? { duel: false, crowd: true } : { duel: u < 0.75, crowd: u < 0.5 || u >= 0.75 },
           inPool: (["harder", "same", "off"] as const)[Math.floor(rng() * 3)]!,
           r: { rating, rd: kind.rated ? RANKED_1V1.rating.minRd : RANKED_1V1.rating.startRd },
           pre: [],
@@ -331,6 +378,7 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
           helpedCrowd: 0,
           inside: 0,
           insideCrowd: 0,
+          matchesOut: null,
         });
       }
     };
@@ -398,7 +446,7 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
   // ---------------- One run ----------------
   function run(o: Rules, cheatShare: number, model: "skill" | "maia", seed: number) {
     lib.setSeed(seed);
-    const ps = population(cheatShare);
+    const ps = population(cheatShare, o.crowdOnly);
     const daily = Array.from({ length: DAYS }, () => ({
       duel: 0, // honest sides played outside the pool, those against an engine in use, those against one on half the moves or more
       duelMet: 0,
@@ -424,6 +472,14 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
       hostQueue: 0,
       crowdAsked: 0,
       crowdSearched: 0,
+      // (The crowd's searches by whose match: in review or closely watched, a look, a pooled player's other ones, watch, no case; an honest player's; and players here.)
+      byReview: 0,
+      byLook: 0,
+      byPool: 0,
+      byWatch: 0,
+      byNone: 0,
+      onHonest: 0,
+      here: 0,
       crowdQueue: 0,
     }));
     let today = daily[0]!;
@@ -442,13 +498,14 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
       for (const m of p.crowd) if (m.moves) m.keep = Math.max(m.keep, now + FAIRPLAY.evidenceDays * DAY);
       queueAll(p);
     };
+    /** Moves of a match read at most (outside a review and the pool only as far as a ban could need; fair reviews: a match scoring 8 in full). */
+    const capOf = (p: Player, m: Match, close: boolean) => (p.status === "review" || p.status === "pool" || close || (o.fairReview && m.sum.score >= FAIRPLAY.levels.reviewOne) ? Infinity : FAIRPLAY.levels.banMatchChecked);
     const queueAll = (p: Player) => {
       if (p.locked) return;
       for (const m of p.crowd)
         if (m.moves && !m.done && !m.queued) {
           m.queued = true;
-          // (Outside a review and the pool a match is read only as far as a ban could need.)
-          const full = p.status === "review" || p.status === "pool" ? Infinity : FAIRPLAY.levels.banMatchChecked;
+          const full = capOf(p, m, false);
           for (const x of m.moves.filter((y) => skipReason(y) === null).slice(0, full)) if (!x.deep) today.crowdAsked += byFen.get(x.fen)!.groups;
           queue.add(p);
         }
@@ -474,6 +531,7 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
       p.poolBy.push(by);
       p.poolDays.push(dayNow);
       p.firstOut ??= dayNow;
+      p.matchesOut ??= p.crowd.length;
       p.snapshot = { ...p.r };
       const A = D.human.anchor.games;
       p.anchorThen = p.n >= A ? p.pre[p.n - A]! : p.settledAt !== null ? { r: p.settledAt, rd: RANKED_1V1.rating.minRd } : null;
@@ -508,6 +566,7 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
       if (!p.kind.honest) {
         p.status = "banned";
         p.firstOut ??= dayNow;
+        p.matchesOut ??= p.crowd.length;
         p.firstBan = dayNow;
         for (const m of p.crowd) m.moves = null;
         queue.delete(p);
@@ -728,6 +787,17 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
     }
 
     // ---- 50 v 50 ----
+    const levelOf = (ms: readonly ReleaseInput[], now: number): LevelVerdict => {
+      if (!o.fairReview) return playerLevel(ms, now);
+      // (As claude/fair-reviews' playerLevel: the ban's bars and the watch as they were, a review from the average.)
+      const v = playerLevel(ms, now, { ...FAIRPLAY.levels, reviewOne: Infinity, reviewTwo: Infinity });
+      if (v.level === "ban") return v;
+      const read = ms
+        .filter((m) => m.at > now - FAIRPLAY.levels.windowDays * DAY && m.counted >= 4)
+        .sort((a, b) => b.at - a.at)
+        .slice(0, 10);
+      return read.reduce((t, m) => t + m.score, 0) / Math.max(5, read.length) >= 3.5 ? { level: "review", reasons: [] } : v;
+    };
     const asRelease = (m: Match): ReleaseInput => ({ ...m.sum, at: m.at, deepDone: m.done });
     const inputs = (p: Player) => p.crowd.slice(-20).filter((m) => m.at > p.decided || (m.at > p.look && m.done)).map(asRelease);
     const watched = (p: Player, now: number) => p.status !== "pool" && p.lastRelease !== null && now - p.lastRelease < FAIRPLAY.release.watchDays * DAY;
@@ -834,6 +904,7 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
       const game = crowdGames[Math.floor(rng() * crowdGames.length)]!;
       team(game, 0, seats.slice(0, 50));
       team(game, 1, seats.slice(50));
+      const known = new Set<string>();
       const engines = seats.filter((s) => s.engines > 0);
       for (const s of engines) if (s.p!.status !== "pool") s.p!.helpedCrowd++;
       for (const s of seats) {
@@ -850,10 +921,10 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
         lib.trace?.({ t: "crowd", at, id: p.id, lobby: `${at}-${players[0]!.id}`, moves: structuredClone(s.moves) });
         const ref = referenceStrength(p.crowd.slice(-10).map((m) => m.sum.perf), null);
         const sum = matchSignals(s.moves, ref);
-        const v = playerLevel([...inputs(p), { ...sum, at }], at);
+        const v = levelOf([...inputs(p), { ...sum, at, deepDone: false }], at);
         const close = watched(p, at);
         const flagged = sum.score >= FAIRPLAY.levels.watch || v.level !== "none" || p.status !== "none" || close;
-        p.crowd.push({ at, moves: s.moves, keep: at + (flagged ? FAIRPLAY.evidenceDays : FAIRPLAY.evidenceDaysUnflagged) * DAY, ref, sum, queued: false, done: false });
+        p.crowd.push({ at, moves: s.moves, keep: at + (flagged ? FAIRPLAY.evidenceDays : FAIRPLAY.evidenceDaysUnflagged) * DAY, ref, sum, queued: false, done: false, known });
         if (sum.score >= FAIRPLAY.deep.queueScore || v.level !== "none" || close || p.status === "pool") queueAll(p);
         actCrowd(p, v, at);
       }
@@ -869,6 +940,8 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
         const close = watched(p, now);
         const looks = p.status === "pool" && p.mode === "crowd" && !p.again ? new Set(p.crowd.filter((m) => m.at > p.since).slice(0, FAIRPLAY.release.lookAt)) : null;
         let any = false;
+        // (Their two highest matches waiting; nothing for the pooled.)
+        const best = new Set(o.crowdOrder && p.status !== "pool" ? p.crowd.filter((m) => m.queued && m.moves).sort((a, b) => b.sum.score - a.sum.score).slice(0, 2) : []);
         for (const m of p.crowd) {
           if (!m.queued) continue;
           if (!m.moves) {
@@ -877,14 +950,14 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
           }
           any = true;
           const first = p.status === "review" || close;
-          if (!quiet && !first && o.crowdSearches !== Infinity) continue;
+          if (!quiet && !first && !best.has(m) && o.crowdSearches !== Infinity) continue;
           const look = !!looks?.has(m);
-          jobs.push({ p, m, look, rank: first ? 0 : look ? 1 : p.status === "watch" || p.status === "pool" ? 2 : 3 });
+          jobs.push({ p, m, look, rank: best.has(m) ? -1 : first ? 0 : look ? 1 : p.status === "watch" || p.status === "pool" ? 2 : 3 });
         }
         if (!any) queue.delete(p);
       }
       const looking = quiet && jobs.some((j) => j.look);
-      jobs.sort((a, b) => (looking ? Number(b.look) - Number(a.look) : 0) || a.rank - b.rank || (a.look && b.look ? a.m.at - b.m.at : b.m.at - a.m.at));
+      jobs.sort((a, b) => (looking ? Number(b.look) - Number(a.look) : 0) || a.rank - b.rank || (a.rank === -1 ? b.m.sum.score - a.m.sum.score : 0) || (a.look && b.look ? a.m.at - b.m.at : b.m.at - a.m.at));
       const read = new Set<Player>();
       const hadLeft = left;
       for (const { p, m, look } of jobs) {
@@ -894,7 +967,7 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
           if (!looking) break;
           continue;
         }
-        const cap = p.status === "review" || p.status === "pool" || watched(p, now) ? Infinity : FAIRPLAY.levels.banMatchChecked;
+        const cap = capOf(p, m, watched(p, now));
         let had = 0;
         let spent = 0;
         let whole = true;
@@ -910,11 +983,13 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
             break;
           }
           const c = byFen.get(x.fen)!;
-          if (spent + c.groups > can) {
+          const cost = o.reuse && m.known.has(x.fen) ? 0 : c.groups;
+          if (spent + cost > can) {
             whole = false;
             break;
           }
-          spent += c.groups;
+          spent += cost;
+          m.known.add(x.fen);
           const d = deepOf(x.fen, x.move)!;
           x.deep = { best: d.best, rank: d.rank, loss: d.loss, top: d.order.slice(0, 3) };
           had++;
@@ -922,6 +997,8 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
         left -= spent;
         if (look) lookLeft = Math.max(0, lookLeft - spent);
         today.crowdSearched += spent;
+        today[p.status === "review" || watched(p, now) ? "byReview" : look ? "byLook" : p.status === "pool" ? "byPool" : p.status === "watch" ? "byWatch" : "byNone"] += spent;
+        if (p.kind.honest) today.onHonest += spent;
         if (whole) {
           m.queued = false;
           m.done = !capped;
@@ -931,7 +1008,7 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
           read.add(p);
         }
       }
-      for (const p of read) actCrowd(p, playerLevel(inputs(p), now), now);
+      for (const p of read) actCrowd(p, levelOf(inputs(p), now), now);
       lib.trace?.({ t: "crowdRun", at: now, searches: hadLeft - left });
     }
 
@@ -969,11 +1046,12 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
           [crowd[i], crowd[j]] = [crowd[j]!, crowd[i]!];
         }
         for (const some2 of [crowd.filter((p) => p.status !== "pool"), crowd.filter((p) => p.status === "pool")])
-          for (let i = 0; i < some2.length; i += 100) crowdMatch(some2.slice(i, i + 100), at + 2);
+          for (let i = 0; i < some2.length; i += o.lobby ?? 100) crowdMatch(some2.slice(i, i + (o.lobby ?? 100)), at + 2);
         check(at, "50 v 50");
         crowdRun(at + HOUR);
         check(at, "the crowd's deep check");
       }
+      today.here = here.filter((p) => p.status !== "banned").length;
       for (const p of here) {
         if (p.status === "pool" || p.status === "banned") p.outDays++;
         if (p.status === "pool") {
@@ -1025,6 +1103,7 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
       helpedCrowd: p.helpedCrowd,
       inside: p.inside,
       insideCrowd: p.insideCrowd,
+      matchesOut: p.matchesOut,
     }));
     writeFileSync(`${dir}/${j.o.name}.${j.share}.${j.model}.${j.seed}.json`, JSON.stringify({ rules: j.o, share: j.share, model: j.model, seed: j.seed, players: PLAYERS, days: DAYS, rows, daily }));
     const h = rows.filter((r) => r.honest);
