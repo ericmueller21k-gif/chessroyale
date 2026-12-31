@@ -73,5 +73,10 @@
   "queue.hidePuzzles": "Esconder",
   "queue.showPuzzles": "Ver puzzles",
   "queue.offerPuzzles": "Quer puzzles na espera? Toque aqui.",
+  "queue.solvedGreat": "Ótimo!",
+  "queue.solvedNice": "Muito bem!",
+  "queue.solvedWellDone": "Parabéns!",
+  "queue.solvedDone": "Resolvido!",
+  "queue.solvedBrilliant": "Brilhante!",
   "queue.squads": "Times · 8 times de 4"
 }
