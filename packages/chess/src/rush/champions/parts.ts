@@ -213,12 +213,16 @@ function spots(b: Battle, ev: RushEvent[], from: From, place: Place, count: numb
     }
     case "squares": {
       const free: Spot[] = [];
+      /** Under his own feet, where nobody would see it: only if there's nowhere else. */
+      const hidden: Spot[] = [];
       for (let file = 0; file < FILES; file++)
         for (let rank = place.ranks[0]; rank <= place.ranks[1]; rank++) {
           const [x, y] = [fileX(file), side === 0 ? rank * SQUARE - 500 : LENGTH - rank * SQUARE + 500];
           if (place.near !== undefined && Math.abs(file - fileOf(from.x)) > place.near) continue;
-          if (!b.fields.some((f) => f.side === side && !f.roams && Math.abs(f.x - x) < 500 && Math.abs(f.y - y) < 500)) free.push({ x, y });
+          if (!b.fields.some((f) => f.side === side && !f.roams && Math.abs(f.x - x) < 500 && Math.abs(f.y - y) < 500))
+            (Math.abs(x - from.x) < (from.wide ?? -250) + 250 && Math.abs(y - from.y) < (from.deep ?? 0) ? hidden : free).push({ x, y });
         }
+      if (!free.length) free.push(...hidden);
       return Array.from({ length: Math.min(count, free.length) }, () => free.splice(roll(b, free.length), 1)[0]!);
     }
     case "fields": {
