@@ -46,6 +46,8 @@ export interface CaseMove {
   away?: number;
   /** The crowd's modes: the others picking in this position, those who found the best, and those who picked this same move. */
   crowd?: [others: number, found: number, same: number];
+  /** Another strong engine's top 3, as places in `loss`, best first (each scored by the judge too). */
+  alt?: number[];
   /** The deep check's loss for the played move and its place among those searched (1: the best). */
   deep?: [loss: number, rank: number];
 }
