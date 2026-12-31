@@ -11,6 +11,7 @@ const line = (n: number, extra: Partial<CaseLine> = {}): CaseLine => ({
       m: { ply: 2, move: "g1f3", best: "d2d4", loss: 1.5, rank: 2, bestExp: 0.55, gap: 1.5, near: 1, legal: 29, classes: { near: ["d2d4"], good: ["g1f3"] } },
       scores: [["g1f3", 0.535], ["d2d4", 0.55], ["a2a3", 0.45]],
       maia: [[["g1f3", 0.5], ["d2d4", 0.1]], [["g1f3", 0.6], ["d2d4", 0.2]], [["g1f3", 0.65], ["d2d4", 0.3]]],
+      more: [["h2h4", 0.5]],
       other: ["d2d4", "g1f3", "h2h4"],
     },
   ],
@@ -24,7 +25,7 @@ describe("the case reader's lines", () => {
     expect(p.games[0]!.own).toBe(1);
     expect(p.games[0]!.moves).toHaveLength(1);
     const m = p.games[0]!.moves[0]!;
-    expect(m).toMatchObject({ ply: 2, loss: [0, 1.5, 10], at: 1, exp: 0.55, legal: 29, think: 3000, clock: 179_000, alt: [0, 1] });
+    expect(m).toMatchObject({ ply: 2, loss: [0, 1.5, 5, 10], at: 1, exp: 0.55, legal: 29, think: 3000, clock: 179_000, alt: [0, 1, 2] });
     expect(m.maia!.map((row) => row.slice(0, 2))).toEqual([[1000, 5000], [2000, 6000], [3000, 6500]]);
     // (A move past Maia's likeliest: its part of what they leave.)
     expect(m.maia![1]![2]).toBe(Math.round((10_000 * 0.2) / 27));

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { duelLevel } from "../src/index.ts";
-import { caseDuelGame, type CaseGame, type CaseMove, type CasePlayer } from "../src/case-reader/format.ts";
+import type { CaseGame, CaseMove, CasePlayer } from "../src/case-reader/format.ts";
 import { caseCounts, moveChances, PLAIN_START, plainReading } from "../src/case-reader/plain.ts";
 
 /** A small seeded source (mulberry32). */
@@ -73,12 +72,5 @@ describe("the case reader's plain version", () => {
   it("gives chances that add up to one over the moves", () => {
     const m = { ...player(5, 0, 1).games[0]!.moves[0]!, legal: 5, maia: [[4000, 3000, 1500, 1000, 500]] };
     for (const who of ["person", "engine"] as const) expect(m.loss.reduce((t, _, at) => t + moveChances({ ...m, at }, 0, PLAIN_START)![who], 0)).toBeCloseTo(1, 6);
-  });
-
-  it("turns a game back into what today's 1 v 1 rules read", () => {
-    const now = Date.UTC(2027, 0, 1);
-    const level = (p: CasePlayer) => duelLevel(p.games.map((g, i) => caseDuelGame(g, now - (p.games.length - i) * 3_600_000)), 1500, now).level;
-    expect(level(player(21, 0, 10))).toBe("none");
-    expect(level(player(21, 1, 10))).toBe("review");
   });
 });

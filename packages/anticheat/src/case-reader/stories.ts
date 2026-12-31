@@ -205,24 +205,32 @@ export const ENOUGH = Math.log(3);
 
 const HONEST = CASE_STORIES.filter((s) => !CASE_ENGINE_STORIES.includes(s));
 
-function weigh(tables: readonly GameTable[], rd: number, n: StoryNumbers): { logs: Record<CaseStory, number>; evidence: number } {
-  const logs = Object.fromEntries(CASE_STORIES.map((s) => [s, storyLog(s, tables, rd, n)])) as Record<CaseStory, number>;
+export type StoryLogs = Record<CaseStory, number>;
+export const storyLogs = (tables: readonly GameTable[], rd: number, n: StoryNumbers = STORY_START): StoryLogs => Object.fromEntries(CASE_STORIES.map((s) => [s, storyLog(s, tables, rd, n)])) as StoryLogs;
+
+/** The log odds of an engine story against an honest one. */
+export function storyEvidence(logs: StoryLogs, n: Pick<StoryNumbers, "trust" | "prior">): number {
   const group = (ss: readonly CaseStory[]) => logSumExp(ss.map((s) => n.trust * logs[s] + Math.log(n.prior[s])));
-  return { logs, evidence: group(CASE_ENGINE_STORIES) - group(HONEST) };
+  return group(CASE_ENGINE_STORIES) - group(HONEST);
+}
+
+/** A player's games shrunk, those with moves to read, and the rating's doubt at the first: with a new account a person can be anywhere. */
+export function caseTables(p: Pick<CasePlayer, "games">, n: StoryNumbers = STORY_START) {
+  const read = p.games.map((g, game) => ({ game, table: gameTable(g, n) })).filter((x) => x.table.moves > 0);
+  return { read, tables: read.map((x) => x.table), rd: p.games[read[0]?.game ?? 0]?.rd ?? 0 };
 }
 
 /** A player's reading from their games, oldest first. `assumed`: the share of engine users in the crowd they come from. */
 export function readCase(p: Pick<CasePlayer, "games">, assumed: number, n: StoryNumbers = STORY_START, keep = 5): CaseReading {
-  const read = p.games.map((g, game) => ({ game, table: gameTable(g, n) })).filter((x) => x.table.moves > 0);
-  const tables = read.map((x) => x.table);
-  // (The rating's doubt at the first game read: with a new account, every story's person can be anywhere.)
-  const rd = p.games[read[0]?.game ?? 0]?.rd ?? 0;
-  const { logs, evidence } = weigh(tables, rd, n);
+  const { read, tables, rd } = caseTables(p, n);
+  const logs = storyLogs(tables, rd, n);
+  const evidence = storyEvidence(logs, n);
   const part = (s: CaseStory) => n.trust * logs[s] + Math.log(n.prior[s]) + Math.log(CASE_ENGINE_STORIES.includes(s) ? assumed : 1 - assumed);
   const z = logSumExp(CASE_STORIES.map(part));
   const stories = Object.fromEntries(CASE_STORIES.map((s) => [s, Math.exp(part(s) - z)])) as Record<CaseStory, number>;
-  const weighMost = read
-    .map((x, i) => ({ game: x.game, evidence: evidence - weigh(tables.filter((_, j) => j !== i), rd, n).evidence }))
+  // (Each game read again without it: skipped when none are asked for.)
+  const weighMost = (keep > 0 ? read : [])
+    .map((x, i) => ({ game: x.game, evidence: evidence - storyEvidence(storyLogs(tables.filter((_, j) => j !== i), rd, n), n) }))
     .sort((a, b) => Math.abs(b.evidence) - Math.abs(a.evidence))
     .slice(0, keep);
   return {

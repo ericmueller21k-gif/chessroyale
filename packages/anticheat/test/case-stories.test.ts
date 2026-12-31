@@ -52,7 +52,7 @@ function player(seed: number, k: Kind): CasePlayer {
 }
 
 const ASSUMED = 0.02;
-const read = (seed: number, k: Kind) => readCase(player(seed, k), ASSUMED);
+const read = (seed: number, k: Kind, keep = 0) => readCase(player(seed, k), ASSUMED, STORY_START, keep);
 const seeds = Array.from({ length: 40 }, (_, i) => 100 + i);
 const median = (xs: readonly number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
 /** No honest player here may read past this evidence. */
@@ -101,7 +101,8 @@ describe("the case reader's stories", () => {
   });
 
   it("finds an engine switched on late, and its games weigh most", () => {
-    const r = read(5, { games: 24, strength: 1500, help: ({ game, r }) => (game >= 16 && r < 0.9 ? 0 : null) });
+    const r = read(5, { games: 24, strength: 1500, help: ({ game, r }) => (game >= 16 && r < 0.9 ? 0 : null) }, 5);
+    expect(r.weighMost).toHaveLength(5);
     expect(r.engine).toBeGreaterThan(0.9);
     for (const g of r.weighMost.filter((x) => x.evidence > 0)) expect(g.game).toBeGreaterThanOrEqual(16);
   });
