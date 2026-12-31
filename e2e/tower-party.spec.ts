@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { expect, type Browser, type Page } from "@playwright/test";
 import { BANNED_LINE, GLOBAL_CHAT, pausedLine } from "@chessroyale/core";
 import { test, named, pickMove, submitMove, tapInTown, localSql, asServerAdmin } from "./helpers.ts";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { partyPawnsClear } from "./party-pawns.ts";
 import { SILLY, sillyFits } from "./silly-fit.ts";
 import { planWaiting, planWords } from "../packages/app/src/tower-plan.ts";
@@ -703,11 +704,13 @@ test("kicked from a party, and invited back after it (Dec 30: neither said a wor
   await expect(clerk.locator(".tw-seat:not(.free)")).toHaveCount(1);
 });
 
-for (const [moves, asked, told] of [
-  [0, /Leaving is free before your 2nd move/, "You were away too long, so you left the floor."],
-  [2, /it costs a life/, "You were away too long, so you left the floor and lost a life."],
+for (const [moves, how, asked, told] of [
+  [0, "away", /Leaving is free before your 2nd move/, "You were away too long, so you left the floor."],
+  [2, "away", /it costs a life/, "You were away too long, so you left the floor and lost a life."],
+  [0, "kicked", /Leaving is free before your 2nd move/, "You were removed from the party."],
+  [2, "kicked", /it costs a life/, "You were kicked and lost a life."],
 ] as const)
-  test(`a party's floor left after ${moves} moves (Dec 30: Resign said a loss at once, and away too long said nothing in the tower): Resign says what it costs, and so does the note back in the tower @phone-only`, async ({ browser }) => {
+  test(`a party's floor left after ${moves} moves, ${how} (Dec 30: Resign said a loss at once, and away too long said nothing in the tower; Dec 31: a kick never said the life it cost): Resign says what it costs, and so does the note back in the tower @phone-only`, async ({ browser }) => {
     test.setTimeout(180_000);
     let gone: () => void = () => undefined;
     const { page, start } = await atClerk(browser, "Ann Away", true, (p) =>
@@ -715,7 +718,7 @@ for (const [moves, asked, told] of [
         const server = ws.connectToServer();
         let off = false;
         server.onMessage((m) => void (off || ws.send(m)));
-        gone = () => ((off = true), server.send(JSON.stringify({ t: "resign" })), ws.send(JSON.stringify({ t: "error", message: "", left: { how: "away", result: null }, now: Date.now() })));
+        gone = () => ((off = true), server.send(JSON.stringify({ t: "resign" })), ws.send(JSON.stringify(how === "kicked" ? { t: "resigned", how, result: null, now: Date.now() } : { t: "error", message: "", left: { how, result: null }, now: Date.now() })));
       }),
     );
     await start("Start together");
@@ -732,9 +735,36 @@ for (const [moves, asked, told] of [
     const ask = page.getByRole("alertdialog");
     await expect(ask).toContainText(asked);
     await ask.getByRole("button", { name: "Cancel" }).click();
+    // (Every word the note says, from its first frame: never one line and then another.)
+    await page.evaluate(() => {
+      const said = ((window as any).__said = new Set<string>());
+      new MutationObserver(() => { const e = document.querySelector(".hb-note-text"); if (e) said.add(e.textContent!); }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
     gone();
     await expect(page.getByText(told, { exact: true })).toBeVisible({ timeout: 40_000 });
     await expect(page).toHaveURL(/\/town/);
+    expect(await page.evaluate(() => [...(window as any).__said])).toEqual([told]);
+    if (how !== "kicked") return;
+    // (As many rows as without the life, in each language at each key size.)
+    const words = ["en", "es", "pt-BR", "fr", "de", "ru"].map((l) => JSON.parse(readFileSync(new URL(`../packages/app/src/i18n/notices/${l}.json`, import.meta.url), "utf8")));
+    for (const { width, height } of KEY_SIZES) {
+      await page.setViewportSize({ width, height });
+      for (const w of words) {
+        const rows = (text: string) =>
+          page.locator(".hb-note-text").evaluate((e, text) => {
+            const was = e.firstChild!.nodeValue;
+            e.firstChild!.nodeValue = text;
+            const range = document.createRange();
+            range.selectNodeContents(e);
+            const n = new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+            e.firstChild!.nodeValue = was;
+            return n;
+          }, text);
+        expect(await rows(w["notices.kickedFloorLife"]), `${width}: ${w["notices.kickedFloorLife"]}`).toBeLessThanOrEqual(await rows(w["notices.leftKicked"]));
+      }
+    }
+    await page.getByRole("button", { name: "OK", exact: true }).click();
+    await expect(page.locator(".hb-note")).toHaveCount(0);
   });
 
 /** An admin on the tower clerk's card, with two bots in their party (`party`). */

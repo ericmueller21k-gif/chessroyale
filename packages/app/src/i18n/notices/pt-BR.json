@@ -75,6 +75,7 @@
   "notices.leftEarly": "Você saiu antes de a partida começar.",
   "notices.leftOut": "Você saiu depois de ser eliminado.",
   "notices.leftKicked": "Você foi tirado do grupo.",
+  "notices.kickedFloorLife": "Você foi tirado do grupo e perdeu uma vida.",
   "notices.leftAfk": "Você foi tirado dessa partida por ausência (perdeu {n} lances): contou como derrota.",
   "notices.leftResigned": "Você abandonou a partida.",
   "notices.matchEnded": "Essa partida terminou.",

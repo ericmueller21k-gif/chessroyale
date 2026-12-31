@@ -217,7 +217,7 @@ const bossReady = (id: string): boolean => bossIn(id) || testParams().has("intro
  * Back into the tower: a floor's match just ended (its result, sent once: tower.ts FloorPlay.settle), a party floor's (its result the
  * room's: Nov 20), or a friend's party joined from their invite (`lobby`: the tower's lobby, to its clerk).
  */
-export type TowerBack = { play: FloorPlay } | { party: TowerStripInfo & { won?: boolean; /** The room let you go: gone too long. */ away?: boolean } } | { lobby: true };
+export type TowerBack = { play: FloorPlay } | { party: TowerStripInfo & { won?: boolean; /** The room let you go: gone too long. */ away?: boolean; /** Your party kicked you. */ kicked?: boolean } } | { lobby: true };
 /** Reduced motion asked for: no walking in the tower's floor room (the design's §4). */
 const stillNow = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -494,6 +494,8 @@ export function TownScreen({
   const livePeople = useRef<readonly LivePawn[]>([]);
   /** A small note with OK (his door's lines, "Sorry, not enough players."). */
   const [note, setNote] = useState<string | null>(null);
+  // (Kicked from a tower party's floor: "You were removed from the party." waits till your climb says whether it cost a life, and says it.)
+  const [kicked, setKicked] = useState<"asking" | "free" | "life" | null>(() => (tower && "party" in tower && tower.party.kicked ? "asking" : null));
   /** "Cancel your game request?" before leaving his room with your request in: where you were going. */
   const [asking, setAsking] = useState(false);
   const cancelGo = useRef<(() => void) | null>(null);
@@ -981,6 +983,7 @@ export function TownScreen({
     if (roomMusicOn("tower")) roomMusicLoad(homeTheme("tower"));
     const back: TowerBackTo = "play" in b ? await towerBackSolo(b.play) : "party" in b ? await towerBackParty(b.party) : { lobby: true, error: null, floor: 1, mode: "out", lives: 0 };
     const { floor } = back;
+    if ("party" in b && b.party.kicked) setKicked(back.life ? "life" : "free");
     // (The climb is over: the lobby, by the clerk, never the floor room with its elevator shut.)
     const ended = !back.lobby && back.mode === "out";
     const lobby = back.lobby || ended;
@@ -1579,7 +1582,7 @@ export function TownScreen({
             (0 of 4), the summoning's freeze over it all; the tower's floor room's lives in its corner, always (Nov 20). */}
         {inside?.cards?.over?.(host) ?? null}
         {frozen && <div class="hb-freeze" aria-hidden="true" />}
-        {note ? <RoomNote text={note} onOk={() => setNote(null)} /> : partyOver && <RoomNote text={partyOver.text} onOk={partyOver.onOk} />}
+        {note ? <RoomNote text={note} onOk={() => setNote(null)} /> : partyOver && kicked !== "asking" && <RoomNote text={kicked === "life" ? t("notices.kickedFloorLife") : partyOver.text} onOk={() => (setKicked(null), partyOver.onOk())} />}
         {/* (His "now available in Boss Battle", once, after his farewell in the floor room: unlocks.ts showUnlockNotice.) */}
         <UnlockNotice />
         {towerAsk && (
