@@ -15,6 +15,11 @@ export const wideOf = (c: Champ): number => championDef(c.champ).wide ?? HOW.wid
 /** The nearest place to this one where all of him is on the board. */
 export const whole = (def: { drawn: number }, x: number): number => Math.max(def.drawn, Math.min(WIDTH - def.drawn, x));
 const lane = (radius: number, c: Champ): number => Math.round(((radius + wideOf(c)) * RUSH.lane) / 100);
+/** Whether a piece at `x` is in his way sideways, with him at `at`. As far to a side as he gets, he's in the way out to the board's edge on that side: his drawing reaches it, so nothing gets by behind his back. */
+const meets = (radius: number, c: Champ, x: number, at = c.x): boolean => {
+  const { drawn } = championDef(c.champ);
+  return Math.abs(at - x) < lane(radius, c) || (at <= drawn && x < at) || (at >= WIDTH - drawn && x > at);
+};
 
 /**
  * Everything the champions do in a step, before the pieces move. All that's due is decided on the board as it is, then all of it happens
@@ -64,7 +69,7 @@ function walk(b: Battle, c: Champ): void {
   const pressed = c.pressed;
   delete c.pressed;
   if (pressed || c.doing.length || untouchable(c) || has(c, "frozen") || has(c, "stuck")) return;
-  const comer = b.units.filter((u) => u.side !== c.side && u.wind > 0 && !isTurned(u) && !untouchable(u) && Math.abs(u.x - c.homeX) <= HOW.wander.side && Math.abs(u.x - whole(def, u.x)) < lane(400, c)
+  const comer = b.units.filter((u) => u.side !== c.side && u.wind > 0 && !isTurned(u) && !untouchable(u) && Math.abs(u.x - c.homeX) <= HOW.wander.side
     && (u.y - c.y) * u.dir < 0 && Math.abs(u.y - c.y) < HOW.meets).sort((p, q) => Math.abs(p.y - c.y) - Math.abs(q.y - c.y) || p.id - q.id)[0];
   if (comer) {
     c.pause = 0;
@@ -87,7 +92,7 @@ function walk(b: Battle, c: Champ): void {
   const nearer = (o: { x: number; y: number }): boolean => (o.x - x) ** 2 + (o.y - y) ** 2 < (o.x - c.x) ** 2 + (o.y - c.y) ** 2;
   const blocked =
     friends.some((o) => Math.abs(o.x - x) < Math.abs(o.x - c.x) && Math.abs(o.x - x) < (comer ? Math.max(HOW.apart.meets, wideOf(o) + wideOf(c)) : HOW.apart.walks))
-    || b.units.some((u) => u.side !== c.side && !untouchable(u) && nearer(u) && Math.abs(u.x - x) < lane(400, c) && Math.abs(u.y - y) < 400 + HOW.deep);
+    || b.units.some((u) => u.side !== c.side && !untouchable(u) && nearer(u) && meets(400, c, u.x, x) && Math.abs(u.y - y) < 400 + HOW.deep);
   if (!blocked) [c.x, c.y] = [x, y];
   if (comer || (!blocked && (c.x !== c.toX || c.y !== c.toY))) return;
   wander(b, c, friends);
@@ -120,7 +125,7 @@ function wearOff(c: Champ): void {
 export function stopAt(b: Battle, u: Unit, radius: number, from: number): Champ | null {
   if (isTurned(u)) return null;
   for (const c of b.champs) {
-    if (c.side === u.side || untouchable(c) || Math.abs(c.x - u.x) >= lane(radius, c) || (c.y - from) * u.dir <= 0) continue;
+    if (c.side === u.side || untouchable(c) || !meets(radius, c, u.x) || (c.y - from) * u.dir <= 0) continue;
     const at = c.y - u.dir * (radius + HOW.deep);
     if ((at - u.y) * u.dir > TOUCH) continue;
     // (One he came down on is eased out, never thrown.)
@@ -132,7 +137,7 @@ export function stopAt(b: Battle, u: Unit, radius: number, from: number): Champ 
 
 /** Whether a piece may go to this x beside him: one that would walk into his side can't. */
 export const wayAcross = (b: Battle, u: Unit, radius: number, x: number): boolean =>
-  !b.champs.some((c) => c.side !== u.side && !untouchable(c) && !isTurned(u) && Math.abs(c.y - u.y) < Math.round((radius + HOW.deep) * 0.8) && Math.abs(c.x - x) < lane(radius, c) && Math.abs(c.x - u.x) >= lane(radius, c));
+  !b.champs.some((c) => c.side !== u.side && !untouchable(c) && !isTurned(u) && Math.abs(c.y - u.y) < Math.round((radius + HOW.deep) * 0.8) && meets(radius, c, x) && !meets(radius, c, u.x));
 
 /** A piece that presses on him wears him down, and a fork zaps him. He hits back, unless he's frozen. */
 export function press(b: Battle, ev: RushEvent[], u: Unit, hit: number, c: Champ): void {

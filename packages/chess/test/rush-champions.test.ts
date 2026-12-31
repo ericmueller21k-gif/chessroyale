@@ -248,6 +248,32 @@ describe("a champion on the board", () => {
       expect(pawn.y - c.y, id).toBe(HOW.deep + RUSH.pieces.pawn.radius);
     }
   });
+  it("stops a pawn on any of the eight files when he stands as near it as he gets, out to the board's edge, and steps over to it by himself", () => {
+    for (const side of [0, 1] as const)
+      for (const { id, drawn } of CHAMPIONS)
+        for (let file = 0; file < 8; file++) {
+          const b = ready([]);
+          const c = standing(b, side, id, file);
+          const near = Math.max(drawn, Math.min(LENGTH - drawn, file * 1000 + 500));
+          expect(c.x, id).toBe(near);
+          // (He starts a square to the inside of it.)
+          c.x += file < 4 ? 1000 : -1000;
+          const pawn = put(b, (1 - side) as Side, "pawn", file, 2500);
+          later(b, 70);
+          expect([pawn.x, up(side, pawn.y) - up(side, c.y)], `${id}, file ${file}, side ${side}`).toEqual([file * 1000 + 500, HOW.deep + RUSH.pieces.pawn.radius]);
+          expect(pawn.against, id).toBe(c.id);
+          expect(pawn.hp, id).toBeLessThan(pawn.maxHp);
+        }
+  });
+  it("lets a piece on the outer file by when he stands a step in from as far as he gets", () => {
+    const b = ready([]);
+    const c = standing(b, 0, "chandy", 0);
+    c.x += 100;
+    c.on = [{ effect: "stuck", left: 9999 }];
+    const pawn = put(b, 1, "pawn", 0, 4500);
+    later(b, 50);
+    expect(pawn.y).toBeLessThan(c.y);
+  });
   it("a block in front of a piece is always whole on the board, and never a second one", () => {
     const b = ready([]);
     const c = standing(b, 0, "bigboy", 6);

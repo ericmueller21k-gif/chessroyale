@@ -164,7 +164,7 @@ export class Stage {
   depth(u: Unit, b: Battle): number {
     for (const w of b.walls) if (w.side === u.side && w.look && u.y >= w.y && u.y < w.y + 900 && u.x >= (w.from ?? 0) * SQUARE && u.x <= ((w.to ?? 7) + 1) * SQUARE) return w.y - 1;
     // (One that's hitting a champion is in front of him, so both can be seen.)
-    for (const c of b.champs) if (c.side !== u.side && u.y >= c.y && u.y < c.y + 1500 && Math.abs(u.x - c.x) < 900) return c.y - 1;
+    for (const c of b.champs) if (c.side !== u.side && u.y >= c.y && u.y < c.y + 1500 && Math.abs(u.x - c.x) < Math.max(900, championDef(c.champ).drawn)) return c.y - 1;
     return u.y;
   }
   /** How a piece is drawn with this on it: colored, off the ground (in squares), and without what a shield, fire or goo usually puts on it (`own`). */
