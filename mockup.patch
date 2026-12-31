@@ -1,0 +1,332 @@
+diff --git a/packages/app/src/tutorial/duel/Soon.tsx b/packages/app/src/tutorial/duel/Soon.tsx
+new file mode 100644
+index 000000000..87b666234
+--- /dev/null
++++ b/packages/app/src/tutorial/duel/Soon.tsx
+@@ -0,0 +1,53 @@
++import { PAWN_PATH } from "../../components/Items.tsx";
++import { tt } from "../words.ts";
++import "./soon.css";
++
++/**
++ * MOCKUP. How soon our system detects cheaters, counted in games, as a moving picture: a red pawn walks along a row of games until the light
++ * lands on him, sooner in the first row than in the second. The numbers are medians from our own tests, so the words say "half". `part`: fewer
++ * than half of the second row's players are found in the games shown, so it says how many of ten, and a second pawn walks on unlit.
++ * Every number is a blank until the real ones come, and each row has a break in it, so its tiles can't be counted as a number either.
++ */
++const ROWS: { id: "open" | "hidden"; stop: number }[] = [
++  { id: "open", stop: 3 },
++  { id: "hidden", stop: 8 },
++];
++const SLOTS = 10;
++/** The slot drawn as a break. */
++const BREAK = 2;
++
++const Blank = () => <i class="blank">N</i>;
++const Pawn = ({ on }: { on?: boolean }) => (
++  <span class={`tsoon-pawn${on ? " on" : ""}`}>
++    <svg viewBox="8 6 29 35">
++      <path d={PAWN_PATH} />
++    </svg>
++  </span>
++);
++
++export function SoonPage({ part = false }: { part?: boolean }) {
++  return (
++    <div class="tsoon-page">
++      <div class="tsoon" data-tut="soon" aria-hidden="true">
++        {ROWS.map((r) => (
++          <section key={r.id} class="tsoon-row" style={{ "--stop": r.stop }}>
++            <h2>{tt(`tutorial.duel.soon.${r.id}`)}</h2>
++            <div class="tsoon-lane">
++              <i class="tsoon-beam" />
++              {Array.from({ length: SLOTS }, (_, i) => (
++                <i key={i} class={`tsoon-game${i + 1 === BREAK ? " break" : ""}${i + 1 < r.stop ? " played" : i + 1 === r.stop ? " played last" : ""}`} style={{ "--i": i }} />
++              ))}
++              <i class="tsoon-pool" />
++              {part && r.id === "hidden" && <Pawn on />}
++              <Pawn />
++              <p class={`tsoon-found${part && r.id === "hidden" ? " part" : ""}`}>
++                {part && r.id === "hidden" ? <><Blank /> in 10 are</> : "Half are"} detected within <b><Blank /> games</b>
++              </p>
++            </div>
++          </section>
++        ))}
++        <p class="tsoon-from">{tt("tutorial.duel.soon.from")}</p>
++      </div>
++    </div>
++  );
++}
+diff --git a/packages/app/src/tutorial/duel/View.tsx b/packages/app/src/tutorial/duel/View.tsx
+index c9da99c7b..72f3fd8b0 100644
+--- a/packages/app/src/tutorial/duel/View.tsx
++++ b/packages/app/src/tutorial/duel/View.tsx
+@@ -7,6 +7,7 @@ import { useMedia } from "../../components/QuickChat.tsx";
+ import { DuelFront } from "../../screens/Duel.tsx";
+ import { CHEAT_BRUSHES } from "../../squads-view.ts";
+ import { CheckPage } from "./Check.tsx";
++import { SoonPage } from "./Soon.tsx";
+ import { CasePage } from "./Case.tsx";
+ import { CHEAT_PATH, LINES, THEM, YOU_RANK, type DuelDemo } from "./demo.ts";
+ import "./duel.css";
+@@ -39,7 +40,7 @@ export function DuelTutorialView({ demo }: { demo: DuelDemo }) {
+   if (demo.page)
+     return (
+       <FrontFrame page="queue" nav={computer ? NO_NAV : undefined}>
+-        {demo.page === "agree" || demo.page === "differ" ? <CheckPage key="check" scene={demo.page} /> : <CasePage key="case" flagged={demo.page === "flagged"} />}
++        {demo.page === "soon" || demo.page === "soonpart" ? <SoonPage key={demo.page} part={demo.page === "soonpart"} /> : demo.page === "agree" || demo.page === "differ" ? <CheckPage key="check" scene={demo.page} /> : <CasePage key="case" flagged={demo.page === "flagged"} />}
+       </FrontFrame>
+     );
+   return (
+diff --git a/packages/app/src/tutorial/duel/demo.ts b/packages/app/src/tutorial/duel/demo.ts
+index ebaf986a2..efc5de032 100644
+--- a/packages/app/src/tutorial/duel/demo.ts
++++ b/packages/app/src/tutorial/duel/demo.ts
+@@ -140,7 +140,7 @@ export class DuelDemo implements DuelSession {
+   /** The engine's choices are drawn on the board. */
+   lines = false;
+   /** A page in the game's place: how a move is checked (the answers agree, then one differs), or the example case, and whether its stamp has landed. */
+-  page: "agree" | "differ" | "case" | "flagged" | null = null;
++  page: "agree" | "differ" | "soon" | "soonpart" | "case" | "flagged" | null = null;
+ 
+   readonly chat = new MatchChat({ code: () => "TUTORIAL", me: () => "w", send: () => undefined, emit: () => this.emit(), local: (at) => at, teams: () => false, picks: () => null });
+   readonly talk: DuelTalk = {
+diff --git a/packages/app/src/tutorial/duel/soon.css b/packages/app/src/tutorial/duel/soon.css
+new file mode 100644
+index 000000000..e055f26f6
+--- /dev/null
++++ b/packages/app/src/tutorial/duel/soon.css
+@@ -0,0 +1,205 @@
++/* MOCKUP: how many games it takes to detect a cheater (Soon.tsx). Two dark rows in both themes, as the light only shows in the dark. */
++.tsoon-page {
++  container-type: inline-size;
++  display: grid;
++  justify-items: center;
++  color: var(--fd-text);
++}
++.tsoon {
++  --step: 360ms;
++  --tall: clamp(128px, 21dvh, 200px);
++  display: grid;
++  gap: 12px;
++  width: min(100cqw - 2 * var(--gutter, 16px), 720px);
++  margin-top: max(10px, (100dvh - 180px - 2 * var(--tall) - 105px) / 2);
++  font-family: Archivo, sans-serif;
++}
++.tsoon h2,
++.tsoon p {
++  margin: 0;
++}
++.tsoon-row {
++  display: grid;
++  gap: 5px;
++}
++.tsoon-row h2 {
++  font: 400 clamp(16px, 2.6cqw, 20px) / 1.2 "Archivo Black", Archivo, sans-serif;
++}
++.tsoon-lane {
++  --pitch: 9.6cqw;
++  --game: min(7.8cqw, 46px);
++  --pawn: calc(var(--tall) * 0.35);
++  --x: calc(2cqw + (var(--stop) - 0.5) * var(--pitch));
++  --lands: calc(500ms + (var(--stop) - 1) * var(--step));
++  --floor: calc(34px + var(--game));
++  position: relative;
++  height: var(--tall);
++  box-sizing: border-box;
++  overflow: hidden;
++  border-radius: 14px;
++  background: #0b0c10;
++  color: #fff;
++  container-type: inline-size;
++}
++.tsoon-game,
++.tsoon-beam,
++.tsoon-pool,
++.tsoon-pawn,
++.tsoon-found {
++  position: absolute;
++  translate: -50% 0;
++}
++/* A game is a small board: faint until he has played it. */
++.tsoon-game {
++  left: calc(2cqw + (var(--i) + 0.5) * var(--pitch));
++  bottom: 34px;
++  width: var(--game);
++  height: var(--game);
++  border-radius: 4px;
++  background: repeating-conic-gradient(#b58863 0 25%, #f0d9b5 0 50%) 0 0 / 50% 50%;
++  opacity: 0.2;
++}
++.tsoon-game.played {
++  opacity: 0.85;
++  animation: tsoon-played 160ms ease-out calc(500ms + var(--i) * var(--step)) backwards;
++}
++@keyframes tsoon-played {
++  from {
++    opacity: 0.2;
++  }
++}
++.tsoon-game.last {
++  opacity: 1;
++  box-shadow: 0 0 0 3px #f5c542;
++  animation: tsoon-last 200ms ease-out var(--lands) backwards;
++}
++@keyframes tsoon-last {
++  from {
++    opacity: 0.2;
++    box-shadow: 0 0 0 0 #f5c542;
++  }
++}
++/* (Three dots: more games than are drawn.) */
++.tsoon-game.break {
++  height: calc(var(--game) * 0.2);
++  bottom: calc(34px + var(--game) * 0.4);
++  background: radial-gradient(circle closest-side, #fff 92%, transparent) 0 0 / 33.33% 100%;
++  border-radius: 0;
++}
++.tsoon-beam {
++  left: var(--x);
++  top: 0;
++  bottom: var(--floor);
++  width: calc(var(--pawn) * 1.9);
++  clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%);
++  background: linear-gradient(to bottom, rgba(255, 241, 196, 0.85), rgba(255, 236, 178, 0.4) 65%, rgba(255, 236, 178, 0.2));
++  animation: tsoon-light 420ms steps(1) var(--lands) backwards;
++}
++.tsoon-pool {
++  left: var(--x);
++  bottom: calc(var(--floor) - var(--pawn) * 0.16);
++  width: calc(var(--pawn) * 1.9);
++  height: calc(var(--pawn) * 0.32);
++  border-radius: 50%;
++  background: radial-gradient(closest-side, rgba(255, 243, 205, 0.75), rgba(255, 240, 196, 0.25) 60%, transparent);
++  animation: tsoon-light 420ms steps(1) var(--lands) backwards;
++}
++@keyframes tsoon-light {
++  from {
++    opacity: 0;
++  }
++  30% {
++    opacity: 1;
++  }
++  50% {
++    opacity: 0.2;
++  }
++  75% {
++    opacity: 1;
++  }
++}
++.tsoon-pawn {
++  left: var(--x);
++  bottom: calc(var(--floor) - 3px);
++  height: var(--pawn);
++  aspect-ratio: 29 / 35;
++  animation: tsoon-walk calc((var(--stop) - 1) * var(--step)) linear 500ms backwards;
++}
++@keyframes tsoon-walk {
++  from {
++    transform: translateX(calc((var(--from, 0) + 1 - var(--stop)) * var(--pitch)));
++  }
++}
++.tsoon-pawn svg {
++  display: block;
++  width: 100%;
++  height: 100%;
++  overflow: visible;
++  animation: tsoon-hop calc(var(--step) / 2) ease-out 500ms calc((var(--stop) - 1) * 2) alternate;
++}
++@keyframes tsoon-hop {
++  to {
++    transform: translateY(-16%);
++  }
++}
++.tsoon-pawn path {
++  fill: #e5342f;
++  stroke: #fff;
++  stroke-width: 1.3;
++  stroke-linejoin: round;
++}
++.tsoon-found {
++  left: clamp(var(--half, 134px), var(--x), 100cqw - var(--half, 134px));
++  bottom: 6px;
++  font-size: 14px;
++  line-height: 20px;
++  font-weight: 600;
++  white-space: nowrap;
++  animation: tsoon-found 260ms ease-out calc(var(--lands) + 350ms) backwards;
++}
++@keyframes tsoon-found {
++  from {
++    opacity: 0;
++    scale: 0.7;
++  }
++}
++.tsoon-found b,
++.tsoon-found .blank {
++  color: #f5c542;
++  font: 400 15px/20px "Archivo Black", Archivo, sans-serif;
++}
++.tsoon-found i {
++  font-style: normal;
++}
++.tsoon-found .blank {
++  display: inline-block;
++  padding: 0 7px;
++  border: 1.5px dashed currentColor;
++  border-radius: 4px;
++  line-height: 16px;
++}
++.tsoon-from {
++  text-align: center;
++  color: var(--fd-sub);
++  font-size: 13px;
++  line-height: 18px;
++}
++/* ("N in 10 are detected within N games" is longer.) */
++.tsoon-found.part {
++  --half: 152px;
++}
++/* (The one who isn't found: he walks on past the light, unlit.) */
++.tsoon-pawn.on {
++  --from: -1.6;
++  left: calc(var(--x) + 1.6 * var(--pitch));
++  opacity: 0.55;
++  animation-duration: calc((var(--stop) + 1) * var(--step));
++}
++.tsoon-pawn.on svg {
++  animation-iteration-count: calc((var(--stop) + 1) * 2);
++}
++@media (prefers-reduced-motion: reduce) {
++  .tsoon * {
++    animation: none !important;
++  }
++}
+diff --git a/packages/app/src/tutorial/duel/steps.ts b/packages/app/src/tutorial/duel/steps.ts
+index dfaaeed92..b690650c4 100644
+--- a/packages/app/src/tutorial/duel/steps.ts
++++ b/packages/app/src/tutorial/duel/steps.ts
+@@ -50,6 +50,8 @@ const STEPS: readonly DuelStep[] = [
+   { id: "one", say: say("one"), light: ["case-game", "case-one"], before: (d) => d.file("case") },
+   { id: "flagged", say: say("ten"), light: ["case-stamp", "case-games"], before: (d) => d.file("flagged") },
+   { id: "acts", say: say("acts", "sooner"), clear: ["case-games", "case-one", "case-stamp"], before: (d) => d.file("flagged") },
++  { id: "soon", say: say("soon"), skipAhead: true, clear: ["soon"], under: "soon", before: (d) => d.file("soon") },
++  { id: "soonpart", say: say("soon"), skipAhead: true, clear: ["soon"], under: "soon", before: (d) => d.file("soonpart") },
+   { id: "report", say: say("report"), skipAhead: true, only: "duel-their-name", before: at("qf3"), after: (d) => d.open("report") },
+   { id: "sheet", say: say("sheet", "reads"), light: "report-sheet", before: (d) => d.open("report") },
+   { id: "protect", say: say("protect"), only: "duel-your-rank", before: at("qf3"), after: (d) => d.open("ranks") },
+diff --git a/packages/app/src/tutorial/duel/words/en.json b/packages/app/src/tutorial/duel/words/en.json
+index 00eccc8b0..e4aa68bdc 100644
+--- a/packages/app/src/tutorial/duel/words/en.json
++++ b/packages/app/src/tutorial/duel/words/en.json
+@@ -38,6 +38,10 @@
+   "tutorial.duel.ten": "One game like this can be luck. Ten in a row got this player flagged automatically.",
+   "tutorial.duel.acts": "Our system acts on obvious cheaters by itself, without waiting for anyone.",
+   "tutorial.duel.sooner": "A report from a player helps us get to a cheater sooner.",
++  "tutorial.duel.soon": "This is how soon our system detects cheaters, counted in games.",
++  "tutorial.duel.soon.open": "Cheats on every move",
++  "tutorial.duel.soon.hidden": "Cheats on some moves to hide it",
++  "tutorial.duel.soon.from": "These numbers come from our own tests.",
+   "tutorial.duel.case.example": "Example",
+   "tutorial.duel.case.games": "Last {n} games, 1 v 1",
+   "tutorial.duel.case.flagged": "Flagged",
