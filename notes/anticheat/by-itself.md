@@ -12,6 +12,10 @@ Branch `claude/fairplay-runs-itself`. Newest first. Nothing here changes how a p
 
 **A review closes by itself (`closeClean`).** Each 15-minute run looks at up to 10 reviews. One the crowd's rule opened goes back to watch when every match it was opened on is deep-checked, none of theirs waits, and by the scores now the rule wouldn't have opened it then or at any match since. Reviews opened by reports, evasion, the reviewer or a person stay. It can only be as quick as the deep check, whose searches are capped a day.
 
+**What it costs the deep check.** Every legal move of a counted move is searched, 8 at a time: about 4.9 searches a move (35 legal moves on average over the 1,311 positions of the fair play bank). A crowd match has 8 to 13 counted moves in the sim (medians, 1500 to 2400), so about 40 to 65 searches. A review of ten matches takes about 400 to 650, less what was read before it opened. **At 500 searches a day for everyone, that's about one ten-match review a day, or two of five matches,** if nothing else is waiting. With more reviews than that, they pile up, and honest players wait in review. These are estimates from simulated matches, not a count from the live game; one from a live demo had 9 to 32 moves read a match, which would cost more.
+
+So the closing itself is not the limit, the search budget is. Until the speed lane has something better, honest players' reviews will mostly be waiting for searches, or for a person.
+
 ## From start to finish without a person
 | Step | Who |
 |---|---|

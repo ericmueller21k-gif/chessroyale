@@ -1,0 +1,428 @@
+From cde271fe221098de30be7712dfcb7d885ed0e5a1 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 23:23:51 +0000
+Subject: [PATCH 1/2] A reply to an owner's notice about how their account is
+ signed in to reaches support@
+
+Claude-Session: https://claude.ai/code/session_01JuCWRsY8TEHRznCmRthSDn
+---
+ docs/areas/accounts.md               |  2 +-
+ packages/server/src/api.ts           |  4 ++--
+ packages/server/test/sign-up.test.ts | 10 +++++-----
+ 3 files changed, 8 insertions(+), 8 deletions(-)
+
+diff --git a/docs/areas/accounts.md b/docs/areas/accounts.md
+index 66b616998..2ea80c7f8 100644
+--- a/docs/areas/accounts.md
++++ b/docs/areas/accounts.md
+@@ -76,7 +76,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
+   `server/test/throwaway-emails.test.ts`. Codes are stored as an HMAC under `SIGNIN_KEY` (else `RESEND_API_KEY`) with the seed that makes them again (only
+   with the key); session tokens as SHA-256 (random 32 bytes: nothing to guess). Google's ID token comes straight from Google's token
+   endpoint over TLS; `aud` is checked and the email used only when Google marks it verified. **A Google account added** to an account
+-  that signs in by email emails its owner (`GOOGLE_ADDED`); Sign out everywhere doesn't remove it (removing a way in from Settings is
++  that signs in by email emails its owner (`GOOGLE_ADDED`; a reply to an owner's notice goes to support@); Sign out everywhere doesn't remove it (removing a way in from Settings is
+   still to come). **Google after an email sign-up** (Dec 4, the outside audit's finding 4,
+   [note](../decisions/2026-12-04-audit-accounts.md)): a Google account new to us whose verified email is an account's with no Google
+   account yet signs in to that account and is linked to it (`googleLink`; the owner is emailed as above), when it signs in signed out, as a
+diff --git a/packages/server/src/api.ts b/packages/server/src/api.ts
+index c103468e4..6532ac8ca 100644
+--- a/packages/server/src/api.ts
++++ b/packages/server/src/api.ts
+@@ -731,13 +731,13 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
+         html: `<p>Your HunChess sign-in code is</p>${bigCode(c)}<p>It works for ${SIGN_IN.codeMinutes} minutes.${c.why} If you didn't ask for it, ignore this email.</p>`,
+       }),
+     });
+-  /** Tells an account's owner about a change to how it's signed in to, by email if it has one. Never in the way of the change. */
++  /** Tells an account's owner about a change to how it's signed in to, by email if it has one; a reply goes to support. Never in the way of the change. */
+   const tellOwner = async (to: string | null | undefined, mail: { subject: string; text: string }) => {
+     if (!to || !env.RESEND_API_KEY) return;
+     const told = fetcher("https://api.resend.com/emails", {
+       method: "POST",
+       headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
+-      body: JSON.stringify({ from: env.EMAIL_FROM ?? "HunChess <login@hunchess.com>", to: [to], subject: mail.subject, text: mail.text }),
++      body: JSON.stringify({ from: env.EMAIL_FROM ?? "HunChess <login@hunchess.com>", to: [to], reply_to: SUPPORT_EMAIL, subject: mail.subject, text: mail.text }),
+     }).catch((e: unknown) => console.log(`the owner's email failed (${mail.subject}): ${String(e)}`));
+     if (waitUntil) waitUntil(told);
+     else await told;
+diff --git a/packages/server/test/sign-up.test.ts b/packages/server/test/sign-up.test.ts
+index 419583a42..e6373040c 100644
+--- a/packages/server/test/sign-up.test.ts
++++ b/packages/server/test/sign-up.test.ts
+@@ -1,5 +1,5 @@
+ import { afterEach, describe, expect, it, vi } from "vitest";
+-import { BUY_LINES, CONFIRM_EMAIL_LINES, NAME_CHANGE_LINES, PASSWORD, SIGN_UP_LINES } from "@chessroyale/core";
++import { BUY_LINES, CONFIRM_EMAIL_LINES, NAME_CHANGE_LINES, PASSWORD, SIGN_UP_LINES, SUPPORT_EMAIL } from "@chessroyale/core";
+ import { createSession, ensureSchema, getUser, signInWithIdentity } from "../src/accounts.ts";
+ import { deleteAccount, purgeIdleGuests } from "../src/account-data.ts";
+ import { handleAccountApi } from "../src/api.ts";
+@@ -22,12 +22,12 @@ const PASS = "seven green lanterns";
+ async function setUp(more: Record<string, unknown> = {}) {
+   const { db, sql, d1 } = memoryDb();
+   await ensureSchema(sql, d1);
+-  const mails: { to: string; subject: string; text: string }[] = [];
++  const mails: { to: string; subject: string; text: string; replyTo?: string }[] = [];
+   const google = { sub: "g-1", email: "gia@gmail.com" };
+   const fetcher = (async (url: string, init: RequestInit) => {
+     if (url.startsWith("https://api.resend.com")) {
+-      const b = JSON.parse(String(init.body)) as { to: string[]; subject: string; text: string };
+-      mails.push({ to: b.to[0]!, subject: b.subject, text: b.text });
++      const b = JSON.parse(String(init.body)) as { to: string[]; subject: string; text: string; reply_to?: string };
++      mails.push({ to: b.to[0]!, subject: b.subject, text: b.text, replyTo: b.reply_to });
+       return new Response("{}");
+     }
+     const claims = btoa(JSON.stringify({ sub: google.sub, aud: "cid", email: google.email, email_verified: true }));
+@@ -366,7 +366,7 @@ describe("accounts from before", () => {
+     expect((await there.call("/api/me")).body.user.nameUsed).toBeUndefined();
+     expect((await there.call("/api/me")).body.user.signedIn).toBe(true);
+     expect((await here.call("/api/me")).body.user.signedIn).toBe(false);
+-    expect(w.mails.at(-1)).toMatchObject({ to: "ann@example.com", subject: "Your HunChess password was set" });
++    expect(w.mails.at(-1)).toMatchObject({ to: "ann@example.com", subject: "Your HunChess password was set", replyTo: SUPPORT_EMAIL });
+     expect(w.mails.at(-1)!.text).not.toContain(PASS);
+     for (const who of ["ann@example.com", "Ann"]) expect((await browser(w).signIn(who)).body.user.id, who).toBe(u.id);
+   });
+-- 
+2.43.0
+
+
+From 9f9591ccf99f69405ff84750f22f1dc2fc7e9161 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 23:27:59 +0000
+Subject: [PATCH 2/2] Fair play: a review the crowd's rule opened closes to
+ watch once its games read clean
+
+Claude-Session: https://claude.ai/code/session_01JuCWRsY8TEHRznCmRthSDn
+---
+ docs/areas/fairplay.md                       |   5 +-
+ docs/decisions/2026-12-31-review-closes.md   |  10 ++
+ packages/core/src/settings.ts                |   2 +
+ packages/server/src/fairplay.ts              |  54 ++++++-
+ packages/server/src/index.ts                 |   8 +-
+ packages/server/test/fairplay-review.test.ts | 146 ++++++++++++++++++-
+ 6 files changed, 219 insertions(+), 6 deletions(-)
+ create mode 100644 docs/decisions/2026-12-31-review-closes.md
+
+diff --git a/docs/areas/fairplay.md b/docs/areas/fairplay.md
+index e7bad5d22..4dd394c9b 100644
+--- a/docs/areas/fairplay.md
++++ b/docs/areas/fairplay.md
+@@ -301,6 +301,9 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
+   many chat reports from the last `CHAT_MOD.keepDecisionsDays` wait. Both keep their words `CHAT_MOD.keepDecisionsDays` after the report. The automated reviewer's API gets
+   either without the words and refuses to let it clear such a case: a moderator reads the lines first. `purgeEvidence` lets go of cases open from
+   before Dec 31 that rest only on the rules that ended then (`letGoOld`); one a person opened, decided or added to stays.
++- **A review the crowd's rule opened closes to watch by itself** (`closeClean`, each 15-minute run; [note](../decisions/2026-12-31-review-closes.md))
++  once every match it was opened on is deep-checked, none of theirs waits, and by the scores now the rule wouldn't have opened it then or at
++  any match since. One that reports, evasion, the reviewer or a person opened stays, and so does one the last three added to. Held results count again.
+ - **Residents** (Nov 25; [accounts.md](accounts.md)): their matches are recorded as anyone's, with what detection would have done in
+   `fairplay_matches.would`. Detection, reports and evasion never open or move their case (`setCase`, `raiseCase`; a person still can); their
+   own reports are dropped; a report of one is kept, with no case; never pooled; the deep re-check skips them. A real person's crowd
+@@ -623,7 +626,7 @@ switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_
+   `fairplay-bosses.test.ts` ("the way out of the engine pool"), the crowd's lock in `engine-pool.test.ts` ("the level path"), a case in
+   review pooled with no mode by both the level path and the new-account rule (D5), every pool match queued for the deep re-check (P1)
+   and the pool tab's "Pooled by" (D6), and its
+-  matchmaking in `duel-queue.test.ts` (a resident takes a person's game after a minute, pooled or not), `engine-pool.test.ts`; `packages/server/test/fairplay.test.ts`, `fairplay-review.test.ts` (the crowd's review at its bar, old cases let go), `fairplay-reports.test.ts` (a report's place and its limits), `fairplay-lobby.test.ts`,
++  matchmaking in `duel-queue.test.ts` (a resident takes a person's game after a minute, pooled or not), `engine-pool.test.ts`; `packages/server/test/fairplay.test.ts`, `fairplay-review.test.ts` (the crowd's review at its bar, old cases let go, a review closed once its games read clean), `fairplay-reports.test.ts` (a report's place and its limits), `fairplay-lobby.test.ts`,
+   `fairplay-deep.test.ts`, `fairplay-admin.test.ts`, `engine-pool.test.ts`, `fairplay-bosses.test.ts`,
+   `squads-fairplay.test.ts` (Squads: a pick recorded, a pick outside the top scored after it or bounded by the top's lowest, idle
+   devices only, each skip, a test lobby, guests, never the pickers' own parties' devices, whose word a job rests on read as it settled,
+diff --git a/docs/decisions/2026-12-31-review-closes.md b/docs/decisions/2026-12-31-review-closes.md
+new file mode 100644
+index 000000000..e4c45d28f
+--- /dev/null
++++ b/docs/decisions/2026-12-31-review-closes.md
+@@ -0,0 +1,10 @@
++# A review closes by itself once its games read clean (Dec 31, 2026)
++
++Eric, Dec 31, asked for fair play that runs itself: "the only human intervention is truly, like, where somebody puts in a request".
++The crowd's rule could open a review, and only a person or the reviewer could close it, even after the deep check had cleared every game.
++
++- **The rule** (`closeClean`, each 15-minute run): every match the review was opened on is read, none of theirs waits, and by the scores now
++  the rule wouldn't have opened it then or at any match since. It goes to watch, and their held results count again.
++- **It stays** when reports, evasion, the reviewer or a person opened it, when one of the last three added to it, or at 1 v 1's review level.
++- **Calls made here:** to watch, since one strong match may still be there; by "detection", so it's no decision and can open again; no email,
++  since they were never told of the review; `deep.closePerRun` cases a run. 1 v 1's review level pools, so nothing of its own closes here.
+diff --git a/packages/core/src/settings.ts b/packages/core/src/settings.ts
+index c974eb7d7..ffd1c4733 100644
+--- a/packages/core/src/settings.ts
++++ b/packages/core/src/settings.ts
+@@ -8021,6 +8021,8 @@ export const FAIRPLAY = {
+     /** Players one scheduled run reads at most: each one's level is worked out again after it, with `levelQueries` of the run's D1 queries (`OPS.schedule`) kept for it. */
+     perRunPlayers: 8,
+     levelQueries: 30,
++    /** Reviews a scheduled run looks at, to close to watch those whose games this check has read clean (server fairplay.ts closeClean). */
++    closePerRun: 10,
+     /**
+      * The share of the day's searches kept for the crowd's one look while one waits (`release.lookAt`; Dec 22): its matches go first in the
+      * off-peak hours until it's spent, and reviews and the closer watch keep the rest. What it hasn't used when those hours end goes back to them.
+diff --git a/packages/server/src/fairplay.ts b/packages/server/src/fairplay.ts
+index 40a020b50..5184c9412 100644
+--- a/packages/server/src/fairplay.ts
++++ b/packages/server/src/fairplay.ts
+@@ -22,7 +22,7 @@
+  * when the player was flagged or reported, and never deleted while their case is open (see purgeEvidence).
+  */
+ import { BANNED_LINE, FAIRPLAY, RANK_PROTECTION, SERVER_LINES } from "@chessroyale/core";
+-import { looksHuman, matchSignals, newAccountPool, playerLevel, pooledAgain, referenceStrength, type FairLevel, type FairMove, type FairSummary, type LevelInput, type LevelVerdict, type ReleaseInput } from "@chessroyale/anticheat";
++import { averageLine, looksHuman, matchSignals, newAccountPool, playerLevel, pooledAgain, referenceStrength, reviewAverage, type FairLevel, type FairMove, type FairSummary, type LevelInput, type LevelVerdict, type ReleaseInput } from "@chessroyale/anticheat";
+ import { getUser, googleLink, guardRefused, identityHashes, ratingAgain, signInWithIdentity, stmt, type SignInExtra, type Sql, type Stmt, type User } from "./accounts.ts";
+ import { forgetBanChecks } from "./ban-cache.ts";
+ import { mergeHeld, parseHeld, storedHeld, type HeldReport } from "./chat-report.ts";
+@@ -1103,8 +1103,9 @@ async function weighed(sql: Sql, userId: string, c: Case | null): Promise<{ at:
+ 
+ /** A player's stored matches as playerLevel reads them: those the case's last decision didn't weigh (weighed). */
+ function levelInputs(history: readonly HistoryRow[], w: { at: number; look: number }): LevelInput[] {
+-  return history.filter((h) => h.played_at > w.at || (h.played_at > w.look && h.deep_done === 1)).map((h) => releaseInput(h));
++  return history.filter((h) => unweighed(h, w)).map((h) => releaseInput(h));
+ }
++const unweighed = (h: HistoryRow, w: { at: number; look: number }): boolean => h.played_at > w.at || (h.played_at > w.look && h.deep_done === 1);
+ 
+ /** A stored match as playerLevel reads it, with the deep re-check's very best and top 3 picks that "Looks human now" reads too. */
+ function releaseInput(h: HistoryRow, deepDone?: boolean): ReleaseInput {
+@@ -1344,6 +1345,55 @@ export async function letGoOld(sql: Sql, now: number, limit = 20): Promise<void>
+ /** The log's line for a case letGoOld let go. */
+ export const LET_GO = "the rule that opened this case has ended, and their games don't put them there by today's";
+ 
++/**
++ * Reviews the crowd's rule opened, closed to watch once the deep check has read their games clean (docs/decisions/2026-12-31-review-closes.md):
++ * every match the review was opened on is read (those whose moves are gone count as they were scored), none of theirs still waits, and by
++ * the scores as they are now the rule wouldn't have opened it then, nor at any match since. A review that reports, evasion, the reviewer or
++ * a person opened, or that any of the last three added to, stays, as does one with 1 v 1's own review level, or whose account is gone. By "detection", so it's no decision: their matches still count, and it can open again. At most
++ * `limit` a call, in a random order, so those that stay never keep the others from being read. Returns how many it closed.
++ */
++export async function closeClean(sql: Sql, now: number, limit: number = FAIRPLAY.deep.closePerRun): Promise<number> {
++  // (The matches waiting, read once for every review: asked for each, SQLite without the table's statistics read the whole queue each time.)
++  const rows = await sql.all<Case & { opened: number }>(
++    `WITH open AS (SELECT c.*, (SELECT MAX(l.at) FROM fairplay_log l WHERE l.user_id = c.user_id AND l.action = 'review' AND l.at >= COALESCE(c.decided_at, 0)) AS opened
++       FROM fairplay_cases c INDEXED BY fairplay_cases_status WHERE c.status = 'review')
++     SELECT c.user_id, c.status, c.reason, c.opened_at, c.updated_at, c.decided_at, c.decided_by, c.opened FROM open c
++     WHERE c.opened IS NOT NULL AND EXISTS (SELECT 1 FROM users u WHERE u.id = c.user_id)
++       AND NOT EXISTS (SELECT 1 FROM fairplay_log l WHERE l.user_id = c.user_id AND l.at >= c.opened
++         AND (l.by NOT IN ('detection', 'reports', 'judges', 'santa', 'snowman') OR (l.action = 'review' AND (l.by != 'detection' OR l.reason LIKE '1 v 1:%'))))
++       AND NOT EXISTS (SELECT 1 FROM fairplay_duel d WHERE d.user_id = c.user_id AND d.level = 'review' AND d.at > COALESCE(c.decided_at, 0))
++       AND c.user_id NOT IN (SELECT m.user_id FROM fairplay_matches m INDEXED BY fairplay_matches_deep WHERE m.deep_queued = 1 AND m.moves IS NOT NULL)
++     ORDER BY random() LIMIT ?`,
++    limit,
++  );
++  const lv = FAIRPLAY.levels;
++  const flags = (matches: readonly LevelInput[], at: number) => ["review", "ban"].includes(playerLevel(matches, at, lv).level);
++  let closed = 0;
++  for (const c of rows) {
++    const w = await weighed(sql, c.user_id, c);
++    const cols = "id, perf, score, counted, played_at, summary, deep_done, moves IS NOT NULL AS kept";
++    const then = (
++      await sql.all<HistoryRow & { kept: number }>(`SELECT ${cols} FROM fairplay_matches WHERE user_id = ? AND played_at <= ? ORDER BY played_at DESC, id DESC LIMIT 20`, c.user_id, c.opened)
++    ).filter((h) => unweighed(h, w) && h.played_at > c.opened - lv.windowDays * DAY);
++    const read = then.filter((h) => h.counted >= lv.reviewCounted).slice(0, lv.windowMatches);
++    if (!read.some((h) => h.deep_done === 1) || read.some((h) => h.deep_done !== 1 && h.kept)) continue;
++    const matches = levelInputs(then, w);
++    if (flags(matches, c.opened)) continue;
++    // (Each match since, as the rule would have read them after it.)
++    const since = await sql.all<HistoryRow>("SELECT id, perf, score, counted, played_at, summary, deep_done FROM fairplay_matches WHERE user_id = ? AND played_at > ? ORDER BY played_at, id", c.user_id, c.opened);
++    const again = levelInputs(since, w).some((m) => {
++      matches.unshift(m);
++      return flags(matches.slice(0, 20), m.at);
++    });
++    if (again) continue;
++    const why = `${CLOSED_CLEAN}: ${averageLine(reviewAverage(read, lv), lv)}`;
++    if ((await setCase(sql, c.user_id, "watch", "detection", why, now, null, null, c)) === "set") closed++;
++  }
++  return closed;
++}
++/** How the log's line for a review closeClean closed starts. */
++export const CLOSED_CLEAN = "the deep check read the games this review was opened on, and they don't put them there";
++
+ let purgedAt = 0;
+ /**
+  * Deletes old evidence (at most every 10 minutes per instance): picks past their keep date, unless the player's case
+diff --git a/packages/server/src/index.ts b/packages/server/src/index.ts
+index e57d80575..958dba8bc 100644
+--- a/packages/server/src/index.ts
++++ b/packages/server/src/index.ts
+@@ -41,7 +41,7 @@ import { lockRefusal, modeRefusal, type ModeRefusal } from "./mode-ranks.ts";
+ import { payPointsBackNow } from "./rank-protection.ts";
+ import { orElse, overloadAnswer, overloaded, readTogether } from "./reads.ts";
+ import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, accountOr503, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
+-import { banCheck } from "./fairplay.ts";
++import { banCheck, closeClean } from "./fairplay.ts";
+ import { BAN_COOKIE, BAN_HEADER, UNMARK, banAnswer, banGate } from "./ban-gate.ts";
+ import { caseMailer } from "./fairplay-mail.ts";
+ import { handleAdmin, isAdmin, playsAsAdmin, testSwitchesOn, type AdminEnv } from "./admin.ts";
+@@ -274,6 +274,12 @@ export default {
+       // the ban), then what isn't paid yet (its own try failed, or PAUSE_POINTS_BACK held it).
+       await step("points-back", (sql) => payPointsBackNow(sql, rawEnv, Date.now(), { relist: true }));
+ 
++      // Fair play's reviews whose games the deep check has read clean, closed to watch (fairplay.ts closeClean).
++      await step("reviews", async (sql) => {
++        const n = await closeClean(sql, Date.now());
++        if (n) console.log(`fair play: ${n} reviews closed to watch, their games read clean`);
++      });
++
+       // ---- The jobs that share what's left, each going on at the next run ----
+       // Guests unused for GUEST.idleDays erased as Delete account erases them (Dec 3, the accounts audit's issue 4: account-data.ts
+       // purgeIdleGuests; the privacy policy says how long each is kept).
+diff --git a/packages/server/test/fairplay-review.test.ts b/packages/server/test/fairplay-review.test.ts
+index b1bcfb101..e40943754 100644
+--- a/packages/server/test/fairplay-review.test.ts
++++ b/packages/server/test/fairplay-review.test.ts
+@@ -1,11 +1,14 @@
+-import { describe, expect, it } from "vitest";
++import { afterEach, describe, expect, it, vi } from "vitest";
+ import { FAIRPLAY } from "@chessroyale/core";
+ import type { FairMove } from "@chessroyale/anticheat";
+ import { createGuest, ensureSchema, recordResult, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
+-import { caseOf, decide, LET_GO, letGoOld, purgeEvidence, raiseCase, recordFairPlay, setCase } from "../src/fairplay.ts";
++import { caseOf, CLOSED_CLEAN, closeClean, decide, LET_GO, letGoOld, purgeEvidence, raiseCase, recordFairPlay, setCase } from "../src/fairplay.ts";
+ import { deepCheckRun, type DeepSearch } from "../src/fairplay-deep.ts";
+ import { memoryDb } from "./memory-db.ts";
+ 
++// (The Worker's own file reads the container package, which only loads on Cloudflare.)
++vi.mock("@cloudflare/containers", () => ({ Container: class {}, getContainer: () => null }));
++
+ const DAY = 86_400_000;
+ const LV = FAIRPLAY.levels;
+ /** Noon (UTC): not one of the deep check's off-peak hours. */
+@@ -134,3 +137,142 @@ describe("cases open from before Dec 31 that rest only on the rules that ended (
+     for (const p of [target, ann, bo, cy]) expect(await status(sql, p.id), p.name).toBe("review");
+   });
+ });
++
++describe("a review the crowd's rule opened closes to watch once its games read clean (closeClean)", () => {
++  afterEach(() => vi.useRealTimers());
++  const status = async (sql: Sql, id: string) => (await caseOf(sql, id))?.status;
++  const HIGH = LV.reviewAverage + 1;
++  /** `n` matches at `HIGH`, the newest at `at`, and the review they open there. */
++  const opened = async (sql: Sql, id: string, at = T - DAY, n: number = LV.reviewOver) => {
++    for (let i = 0; i < n; i++) await scored(sql, id, at - i * 1000, HIGH);
++    await raiseCase(sql, id, "review", "detection", `${n} matches averaged ${HIGH}`, at);
++  };
++  /** The deep check reads all their waiting matches, each at `score` after it. */
++  const read = (sql: Sql, id: string, score: number) => sql.run("UPDATE fairplay_matches SET deep_done = 1, deep_queued = 0, score = ? WHERE user_id = ? AND deep_queued = 1", score, id);
++
++  it("from the match to the close: the judges' numbers open it, the deep check reads every move otherwise, and it closes to watch", async () => {
++    const { sql, target } = await world();
++    for (let i = 0; i < LV.reviewOver; i++) await recordFairPlay(sql, target.id, { lobby: `CL${i}`, mode: "crowd", moves: [...picks(9, true), ...picks(3, false)] }, T - 10_000 + i);
++    const matches = await sql.all<{ score: number }>("SELECT score FROM fairplay_matches WHERE user_id = ?", target.id);
++    expect(matches.reduce((t, m) => t + m.score, 0) / LV.reviewOver).toBeGreaterThanOrEqual(LV.reviewAverage);
++    expect(await status(sql, target.id)).toBe("review");
++    const otherwise: DeepSearch = async (_fen, moves) => moves.map((m) => ({ move: m, expected: m === "f1b5" ? 0.3 : 0.6 }));
++    let runs = 0;
++    while ((await deepCheckRun(sql, otherwise, T + runs * 1000, { perRun: 100 })).searches && ++runs < 20) if (runs === 1) expect(await closeClean(sql, T)).toBe(0);
++    expect(runs).toBeGreaterThan(1);
++    expect(await closeClean(sql, T + DAY)).toBe(1);
++    expect(await status(sql, target.id)).toBe("watch");
++  });
++
++  it("its held results count again, it's no decision, a second pass writes nothing, and new matches can open it again", async () => {
++    const { sql, target } = await world();
++    await recordResult(sql, target.id, { mode: "crowd", online: true, placement: 1, players: 100, rating: 2000, ranked: true }, T - DAY);
++    await opened(sql, target.id);
++    expect(await sql.first("SELECT held FROM results WHERE user_id = ?", target.id)).toEqual({ held: 1 });
++    await read(sql, target.id, 1);
++    expect(await closeClean(sql, T)).toBe(1);
++    expect(await caseOf(sql, target.id)).toMatchObject({ status: "watch", decided_at: null, reason: `${CLOSED_CLEAN}: ${LV.reviewOver} matches averaged 1` });
++    expect(await sql.first("SELECT held FROM results WHERE user_id = ?", target.id)).toEqual({ held: 0 });
++    const lines = (await sql.all("SELECT id FROM fairplay_log")).length;
++    expect(await closeClean(sql, T + 1)).toBe(0);
++    expect((await sql.all("SELECT id FROM fairplay_log")).length).toBe(lines);
++    await opened(sql, target.id, T + DAY, LV.windowMatches);
++    expect(await status(sql, target.id)).toBe("review");
++    // (Read, and still at the bar.)
++    await read(sql, target.id, HIGH);
++    expect(await closeClean(sql, T + 2 * DAY)).toBe(0);
++  });
++
++  it("not while a match of theirs waits, nor with one it was opened on never read", async () => {
++    const { sql, target, ann } = await world();
++    for (const p of [target, ann]) {
++      await opened(sql, p.id);
++      await read(sql, p.id, 1);
++    }
++    await scored(sql, target.id, T - 1000, 2);
++    await sql.run("UPDATE fairplay_matches SET deep_queued = 1 WHERE user_id = ? AND played_at = ?", target.id, T - 1000);
++    await sql.run("UPDATE fairplay_matches SET deep_done = 0 WHERE user_id = ? AND played_at = ?", ann.id, T - DAY);
++    expect(await closeClean(sql, T)).toBe(0);
++    await read(sql, target.id, 1);
++    // (Its moves gone, it counts as it was scored.)
++    await sql.run("UPDATE fairplay_matches SET moves = NULL WHERE user_id = ? AND played_at = ?", ann.id, T - DAY);
++    expect(await closeClean(sql, T)).toBe(2);
++  });
++
++  it("by the games it was opened on and each one since: later quiet matches change nothing, and a later run at the bar keeps it", async () => {
++    const { sql, target, ann } = await world();
++    await opened(sql, target.id);
++    await read(sql, target.id, LV.reviewAverage);
++    await opened(sql, ann.id, T - 2 * DAY);
++    await read(sql, ann.id, 0);
++    for (let i = 0; i < LV.windowMatches; i++) await scored(sql, ann.id, T - DAY + i, HIGH + 1);
++    for (const p of [target, ann]) for (let i = 0; i < 2 * LV.windowMatches; i++) await scored(sql, p.id, T - 5000 + i, 0);
++    expect(await closeClean(sql, T)).toBe(0);
++    await sql.run("UPDATE fairplay_matches SET score = 0 WHERE user_id = ?", ann.id);
++    expect(await closeClean(sql, T)).toBe(1);
++    expect(await status(sql, target.id)).toBe("review");
++  });
++
++  it("what a person, the reviewer, evasion, reports or 1 v 1 opened or added to stays, and so does a deleted account's", async () => {
++    const { sql } = await world();
++    const cases: Record<string, (id: string) => Promise<unknown>> = {
++      Opened: (id) => setCase(sql, id, "review", "admin:e", "a person looks", T - 1000),
++      Decided: (id) => decide(sql, id, "review", "admin:e", "still looking", T - 1000),
++      Reviewer: (id) => decide(sql, id, "review", "reviewer", "still looking", T - 1000),
++      Evasion: (id) => raiseCase(sql, id, "review", "evasion", "shares a device", T - 1000),
++      Duel: (id) => sql.run("INSERT INTO fairplay_duel (user_id, at, level, score, verdict) VALUES (?, ?, 'review', 15, '{}')", id, T - 1000),
++      Gone: (id) => sql.run("DELETE FROM users WHERE id = ?", id),
++    };
++    const ids: string[] = [];
++    for (const [name, then] of Object.entries(cases)) {
++      const p = await player(sql, name);
++      await opened(sql, p.id);
++      await read(sql, p.id, 1);
++      await then(p.id);
++      await sql.run("UPDATE fairplay_matches SET deep_done = 1, deep_queued = 0 WHERE user_id = ?", p.id);
++      ids.push(p.id);
++    }
++    for (const [by, reason] of [["reports", "3 players reported cheating within 7 days"], ["detection", "1 v 1: a solid score"]] as const) {
++      const p = await player(sql, by);
++      for (let i = 0; i < LV.reviewOver; i++) await scored(sql, p.id, T - DAY - i, 1);
++      await raiseCase(sql, p.id, "review", by, reason, T - DAY);
++      await read(sql, p.id, 1);
++      ids.push(p.id);
++    }
++    expect(await closeClean(sql, T)).toBe(0);
++    for (const id of ids) expect(await status(sql, id), id).toBe("review");
++  });
++
++  it("a person's watch from before the review doesn't hold it, and one call looks at no more than its limit", async () => {
++    const { sql, target, ann } = await world();
++    await setCase(sql, target.id, "watch", "admin:e", "keep an eye on them", T - 3 * DAY);
++    for (const p of [target, ann]) {
++      await opened(sql, p.id);
++      await read(sql, p.id, 1);
++    }
++    expect(await closeClean(sql, T, 1)).toBe(1);
++    expect(await closeClean(sql, T, 1)).toBe(1);
++    expect([await status(sql, target.id), await status(sql, ann.id)]).toEqual(["watch", "watch"]);
++  });
++
++  it("wired in: the Worker's 15-minute schedule closes it", async () => {
++    vi.useFakeTimers({ now: T });
++    const { default: worker } = await import("../src/index.ts");
++    const { sql, d1 } = memoryDb();
++    await ensureSchema(sql, d1);
++    const p = await player(sql, "Target");
++    await opened(sql, p.id);
++    await read(sql, p.id, 1);
++    const pending: Promise<unknown>[] = [];
++    const ctx = { waitUntil: (x: Promise<unknown>) => void pending.push(x), passThroughOnException() {} } as unknown as ExecutionContext;
++    const quiet = [vi.spyOn(console, "log").mockImplementation(() => undefined), vi.spyOn(console, "error").mockImplementation(() => undefined)];
++    await worker.scheduled({ scheduledTime: T } as ScheduledController, { DB: d1, ASSETS: { fetch: async () => new Response("{}") }, ENGINE: {} } as never, ctx);
++    while (pending.length) {
++      let done = false;
++      void pending.shift()!.finally(() => (done = true));
++      while (!done) await vi.advanceTimersByTimeAsync(1_000);
++    }
++    for (const q of quiet) q.mockRestore();
++    expect(await status(sql, p.id)).toBe("watch");
++  });
++});
+-- 
+2.43.0
+
