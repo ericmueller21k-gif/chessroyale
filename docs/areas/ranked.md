@@ -18,6 +18,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
 - **A tap already on its way** (Dec 31; [2026-12-31-duel-taps.md](../decisions/2026-12-31-duel-taps.md)): a result's buttons (the end page's and the card's over the board) take no tap for their first
   `RANKED_1V1.drawAnswerWaitMs`, as a draw offer's Accept and Decline (`useTapReady`, `duel-game.tsx`); they look the same. Test: `e2e/finisher-1v1.spec.ts`. Back on the page with the connection gone,
   "Reconnecting…" waits `WAKE.quietMs`, as in a 50 v 50 (`MatchLink.downShown`).
+  Known limit: back online after the finished game is gone (`resultsKeepMinutes`, 10), it says "That game has ended.", not how.
 - **Looking back in play** (Dec 30; [2026-12-30-looking-back.md](../decisions/2026-12-30-looking-back.md)): `duel-back.ts` (`useLookBack`), used by `DuelPlay` for both screens: arrows by the phone's draw button, the arrow keys on a computer.
   The board takes nothing meanwhile, so the hook sounds the game's own moves and plays a waiting premove. Tests: `e2e/focus-mode.spec.ts`.
 - **The pieces taken** (Dec 30; [2026-12-30-captured-pieces.md](../decisions/2026-12-30-captured-pieces.md)): left of each clock on both screens and a computer's end page. `captures.ts` `takenIn` counts them from the moves (pure, for
