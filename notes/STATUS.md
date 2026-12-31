@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 16:44Z. Clean-up, section 5 (the match) reported:** claude/lean-5-match b10dc975d, +20/-68, no big dead chunk. Worth taking at most: 0287622a5 (FriendsPanel, 34 lines, imported by nothing), 71f74feed (quests box's unused "day" mode, 33 lines), b10dc975d (doc phrase); never the whole branch (it carries four small edits and their undo). By its report: typecheck and unit tests of app, server and core clean, no e2e, and no open-everything check on the two chunks. Decide when all ten are in. It reviews section 6 next, when I send the branch. Off settings (kingOnBoard etc.) stay.
+
 - **Dec 31, 16:38Z. RUSH, Eric's first real words after playing it (~16:25Z to 16:31Z, with IMG_1227):** "Where are the champion cards? and also the games too fast should be like first to 100"; "Change clock to 10 min"; "I feel like the bar fills too fast and if possible can slow down all the movement of the units a hair like 20% slower without breaking anything". → #1981 (4d2382254, my branch): target 100, 10 minutes, `RUSH.pace` 80, bar 85/85/130, behind 1, `champs.on` true. Merge on green, then he reloads /rush. (The cut-off right side in his picture was his own cropping.)
   Next: the pieces helper (session_01JuCWRubRBunu5WGhdy3a5Z; its last sha 4fa6cb5f3, #1979 stays a draft) merges that and retunes the computer WITH champions for tappers at 1.2 to 6 s: a new player isn't buried in the first minute (Eric was down 4 to 20 after a minute), slow beginner 50%+ on easy, 25%+ on normal, 4 to 7 minutes.
 
