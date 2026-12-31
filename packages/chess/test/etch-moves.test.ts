@@ -1,7 +1,7 @@
 import { gameEtchings, gameStats, type EtchMove } from "@chessroyale/core";
 import { Chess } from "chess.js";
 import { describe, expect, it } from "vitest";
-import { START_FEN, etchMove, etchMoves, etchPlies, applyMove } from "../src/index.ts";
+import { START_FEN, etchMove, etchMoves } from "../src/index.ts";
 
 /** A PGN's moves as UCI, from its start (or a FEN). */
 function uciOf(pgn: string, fen?: string): string[] {
@@ -90,14 +90,5 @@ describe("etchMove's edge cases", () => {
   it("a move that isn't the position's stops the reading there, never a made-up capture", () => {
     expect(etchMoves(START_FEN, ["e2e4", "e2e4", "d7d5"])).toHaveLength(1);
     expect(etchMove(START_FEN, "e4e5")).toBeNull();
-  });
-  it("etchPlies reads chosen plies of a history from their own positions", () => {
-    const g = uciOf("1.e4 d5 2.exd5 Qxd5");
-    const got = etchPlies(g, [3, 2, 9]);
-    expect(got.map((x) => [x.ply, x.color, x.move.piece, x.move.captured])).toEqual([
-      [2, "w", "p", "p"],
-      [3, "b", "q", "p"],
-    ]);
-    expect(applyMove(START_FEN, g[0]!)).toContain("4P3");
   });
 });

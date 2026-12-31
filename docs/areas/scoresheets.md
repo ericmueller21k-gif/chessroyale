@@ -123,7 +123,7 @@ and the tables keep `scoresheets` and `forge` (a forge: an etching bought or won
 | What | Where |
 | --- | --- |
 | The catalogue, `forgeable`, rolls, slots, counting, `gameCounts`, lines | `packages/core/src/scoresheets.ts` |
-| Reading a game's moves as etchings see them | `packages/chess/src/etch-moves.ts` (`etchMove`, `etchMoves`, `etchPlies`) |
+| Reading a game's moves as etchings see them | `packages/chess/src/etch-moves.ts` (`etchMove`, `etchMoves`) |
 | Tables, reads, the count, void and fold statements, the download and erase | `packages/server/src/scoresheets-store.ts` |
 | The Forge's buy and use | `packages/server/src/scoresheets.ts`; routes in `api.ts` |
 | Counting per mode | `packages/server/src/scoresheets-count.ts`; `ranked.ts`, `lobby.ts`/`lobby-do.ts`, `squads-lobby.ts`/`squads-do.ts`; `accounts.ts` `recordResult` |

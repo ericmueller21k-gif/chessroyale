@@ -1,7 +1,7 @@
 import type { EtchMove, PieceLetter } from "@chessroyale/core";
 import { Chess, type Square } from "chess.js";
 import { isChess960Fen } from "./chess960.ts";
-import { applyMove, plainFen, type Base, fenAtPly } from "./rules.ts";
+import { applyMove, plainFen } from "./rules.ts";
 
 /**
  * Scoresheets' counting (Dec 17; core scoresheets.ts `gameStats`): a game's moves read as etchings see them, from the server's own record
@@ -74,24 +74,6 @@ export function etchMoves(start: string, ucis: readonly string[]): { color: "w" 
     if (!r) break;
     out.push({ color: r.color, move: r.move });
     fen = r.fenAfter;
-  }
-  return out;
-}
-
-/**
- * The moves of some plies of a board whose history may have been rebased (a boss's powers set positions: `bases`, as fenAtPly reads them):
- * each ply read from its own position before it. A ply past the history, or one whose move isn't its position's, is left out.
- */
-export function etchPlies(history: readonly string[], plies: readonly number[], bases?: readonly Base[] | null): { ply: number; color: "w" | "b"; move: EtchMove }[] {
-  const out: { ply: number; color: "w" | "b"; move: EtchMove }[] = [];
-  for (const ply of [...new Set(plies)].sort((a, b) => a - b)) {
-    if (ply < 0 || ply >= history.length) continue;
-    try {
-      const r = etchMove(fenAtPly(history, ply, bases), history[ply]!);
-      if (r) out.push({ ply, color: r.color, move: r.move });
-    } catch {
-      // (A move its position doesn't hold: left out.)
-    }
   }
   return out;
 }
