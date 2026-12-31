@@ -7,6 +7,30 @@ import { drawingSearch } from "./drawing-switches.ts";
 const ANIM_KEY = "brc.crowdAnim";
 const listeners = new Set<() => void>();
 
+/** What this device keeps under `key`: null for nothing, or without storage. */
+function kept(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+/** Kept on this device; without storage it isn't, and a pick lasts until a reload at most. */
+function keep(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Not important.
+  }
+}
+
+/** A switch's new place, kept, and told to whatever draws it. */
+function keepSwitch(key: string, on: boolean) {
+  keep(key, on ? "1" : "0");
+  listeners.forEach((l) => l());
+}
+
 /**
  * Settings → Board, "Animations": every pick as a ghost piece on its square (on), or just name tags and only the chosen
  * piece moves (off). Wherever picks show: Crowd, raids, Classic's and Squads' reveals.
@@ -14,20 +38,11 @@ const listeners = new Set<() => void>();
 export function crowdAnimations(): boolean {
   const q = new URLSearchParams(drawingSearch()).get("anim");
   if (q !== null) return q !== "0";
-  try {
-    return localStorage.getItem(ANIM_KEY) !== "0";
-  } catch {
-    return true;
-  }
+  return kept(ANIM_KEY) !== "0";
 }
 
 export function setCrowdAnimations(on: boolean) {
-  try {
-    localStorage.setItem(ANIM_KEY, on ? "1" : "0");
-  } catch {
-    // Not important.
-  }
-  listeners.forEach((l) => l());
+  keepSwitch(ANIM_KEY, on);
 }
 
 export function onPrefsChange(fn: () => void): () => void {
@@ -43,21 +58,12 @@ const JUMP_NEXT_KEY = "brc.squads.jumpNext";
  * device; a device that hasn't set it gets SQUADS_LOBBY.watching.jumpToNext (on).
  */
 export function squadsJumpNext(): boolean {
-  try {
-    const v = localStorage.getItem(JUMP_NEXT_KEY);
-    return v === null ? SQUADS_LOBBY.watching.jumpToNext : v === "1";
-  } catch {
-    return SQUADS_LOBBY.watching.jumpToNext;
-  }
+  const v = kept(JUMP_NEXT_KEY);
+  return v === null ? SQUADS_LOBBY.watching.jumpToNext : v === "1";
 }
 
 export function setSquadsJumpNext(on: boolean) {
-  try {
-    localStorage.setItem(JUMP_NEXT_KEY, on ? "1" : "0");
-  } catch {
-    // Not important: it lasts until a reload.
-  }
-  listeners.forEach((l) => l());
+  keepSwitch(JUMP_NEXT_KEY, on);
 }
 
 const TRAIL_KEY = "brc.crowdTrail";
@@ -70,20 +76,11 @@ const TRAIL_KEY = "brc.crowdTrail";
 export function crowdTrail(): boolean {
   const q = new URLSearchParams(drawingSearch()).get("trail");
   if (q !== null) return q !== "0";
-  try {
-    return localStorage.getItem(TRAIL_KEY) !== "0";
-  } catch {
-    return true;
-  }
+  return kept(TRAIL_KEY) !== "0";
 }
 
 export function setCrowdTrail(on: boolean) {
-  try {
-    localStorage.setItem(TRAIL_KEY, on ? "1" : "0");
-  } catch {
-    // Not important.
-  }
-  listeners.forEach((l) => l());
+  keepSwitch(TRAIL_KEY, on);
 }
 
 /**
@@ -109,11 +106,7 @@ let boardColorsMemory: Partial<Record<BoardSide, DeviceBoard>> = {};
 export function boardColors(side: BoardSide = "w"): DeviceBoard {
   const memory = boardColorsMemory[side] ?? boardColorsMemory.w;
   if (memory) return memory;
-  try {
-    return parseBoardColors((side === "b" ? localStorage.getItem(BOARD_COLORS_KEY.b) : null) ?? localStorage.getItem(BOARD_COLORS_KEY.w));
-  } catch {
-    return "classic";
-  }
+  return parseBoardColors((side === "b" ? kept(BOARD_COLORS_KEY.b) : null) ?? kept(BOARD_COLORS_KEY.w));
 }
 
 /**
@@ -254,20 +247,11 @@ const BOARD_MARKS_KEY = "brc.boardMarks";
  * (docs/areas/board.md, "Arrows, highlights and premoves"). Per device.
  */
 export function premovesOn(): boolean {
-  try {
-    return localStorage.getItem(PREMOVES_KEY) !== "0";
-  } catch {
-    return true;
-  }
+  return kept(PREMOVES_KEY) !== "0";
 }
 
 export function setPremovesOn(on: boolean) {
-  try {
-    localStorage.setItem(PREMOVES_KEY, on ? "1" : "0");
-  } catch {
-    // Not important.
-  }
-  listeners.forEach((l) => l());
+  keepSwitch(PREMOVES_KEY, on);
 }
 
 /**
@@ -275,20 +259,11 @@ export function setPremovesOn(on: boolean) {
  * off). Per device; what you draw is never sent anywhere.
  */
 export function boardMarksOn(): boolean {
-  try {
-    return localStorage.getItem(BOARD_MARKS_KEY) !== "0";
-  } catch {
-    return true;
-  }
+  return kept(BOARD_MARKS_KEY) !== "0";
 }
 
 export function setBoardMarksOn(on: boolean) {
-  try {
-    localStorage.setItem(BOARD_MARKS_KEY, on ? "1" : "0");
-  } catch {
-    // Not important.
-  }
-  listeners.forEach((l) => l());
+  keepSwitch(BOARD_MARKS_KEY, on);
 }
 
 const VIBRATION_KEY = "brc.vibration";
@@ -298,20 +273,11 @@ const VIBRATION_KEY = "brc.vibration";
  * moves and the boss moments. Per device; greyed where the device can't vibrate.
  */
 export function vibrationOn(): boolean {
-  try {
-    return localStorage.getItem(VIBRATION_KEY) !== "0";
-  } catch {
-    return true;
-  }
+  return kept(VIBRATION_KEY) !== "0";
 }
 
 export function setVibrationOn(on: boolean) {
-  try {
-    localStorage.setItem(VIBRATION_KEY, on ? "1" : "0");
-  } catch {
-    // Not important.
-  }
-  listeners.forEach((l) => l());
+  keepSwitch(VIBRATION_KEY, on);
 }
 
 const PRACTICE_KEY = "brc.practice";
@@ -334,20 +300,11 @@ export const evalBarOn = (): boolean => false;
 /** Practice mode (unlimited power-ups, the engine's top 3 at any time): for testers, off unless switched on. */
 export function practiceOn(): boolean {
   if (!testSwitchesAllowed()) return false;
-  try {
-    return localStorage.getItem(PRACTICE_KEY) === "1";
-  } catch {
-    return false;
-  }
+  return kept(PRACTICE_KEY) === "1";
 }
 
 export function setPracticeOn(on: boolean) {
-  try {
-    localStorage.setItem(PRACTICE_KEY, on ? "1" : "0");
-  } catch {
-    // Not important.
-  }
-  listeners.forEach((l) => l());
+  keepSwitch(PRACTICE_KEY, on);
 }
 
 const PUZZLES_HIDDEN_KEY = "brc.searchPuzzlesHidden";
@@ -357,23 +314,15 @@ const PUZZLES_HIDDEN_KEY = "brc.searchPuzzlesHidden";
  * (Dec 26, account.ts puzzlesHidden), for before the account has loaded and for one that never chose. Null: nothing chosen on this device.
  */
 export function searchPuzzlesChoice(): boolean | null {
-  try {
-    const kept = localStorage.getItem(PUZZLES_HIDDEN_KEY);
-    return kept === null ? null : kept === "1";
-  } catch {
-    return null;
-  }
+  const v = kept(PUZZLES_HIDDEN_KEY);
+  return v === null ? null : v === "1";
 }
 
 /** Never chosen is hidden (Eric, Dec 30: "We can just hide puzzles by default"). */
 export const searchPuzzlesHidden = (): boolean => searchPuzzlesChoice() ?? true;
 
 export function setSearchPuzzlesHidden(hidden: boolean) {
-  try {
-    localStorage.setItem(PUZZLES_HIDDEN_KEY, hidden ? "1" : "0");
-  } catch {
-    // Not important.
-  }
+  keep(PUZZLES_HIDDEN_KEY, hidden ? "1" : "0");
 }
 
 /** The search's "Want puzzles while you wait?" (SearchPuzzle.tsx ShowPuzzles), once per account on this device: true the first time it's asked for. */
@@ -393,20 +342,11 @@ const CHAT_OFF_KEY = "brc.chatOff";
 
 /** Quick chat off: nothing shows and nothing can be sent (remembered on the device). */
 export function chatOff(): boolean {
-  try {
-    return localStorage.getItem(CHAT_OFF_KEY) === "1";
-  } catch {
-    return false;
-  }
+  return kept(CHAT_OFF_KEY) === "1";
 }
 
 export function setChatOff(off: boolean) {
-  try {
-    localStorage.setItem(CHAT_OFF_KEY, off ? "1" : "0");
-  } catch {
-    // Not important.
-  }
-  listeners.forEach((l) => l());
+  keepSwitch(CHAT_OFF_KEY, off);
 }
 
 /**
@@ -455,11 +395,7 @@ export function underBoardView(): UnderBoardView {
 
 function saveUnderBoardView(next: UnderBoardView) {
   view = next;
-  try {
-    localStorage.setItem(UNDER_BOARD_VIEW_KEY, JSON.stringify(next));
-  } catch {
-    // Not important: it lasts until a reload.
-  }
+  keep(UNDER_BOARD_VIEW_KEY, JSON.stringify(next));
   listeners.forEach((l) => l());
 }
 
