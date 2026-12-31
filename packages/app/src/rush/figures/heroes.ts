@@ -73,16 +73,17 @@ function inkOf(hero: Hero, side: Side, look?: HeroLook): Uint32Array {
   if (!ink) {
     hero.inks.set(id, (ink = new Uint32Array(512)));
     const bytes = new Uint8ClampedArray(ink.buffer);
-    const [to, by] = look ? TINTS[look] : [[0, 0, 0], 0];
-    const put = (key: string, color: string) => {
+    const [to, far] = look ? TINTS[look] : [[0, 0, 0], 0];
+    const put = (key: string, color: string, by: number) => {
       const at = key.charCodeAt(0) * 4;
       for (let c = 0; c < 4; c++) {
         const v = parseInt(color.slice(c * 2, c * 2 + 2), 16);
         bytes[at + c] = c < 3 ? v + (to[c]! - v) * by : v;
       }
     };
-    put(RIM_KEY, RIM[side]);
-    hero.colors.forEach((color, n) => put(inkKey(n), color));
+    // (Out of wind his rim keeps its color: it says whose he is.)
+    put(RIM_KEY, RIM[side], look === "spent" ? 0 : far);
+    hero.colors.forEach((color, n) => put(inkKey(n), color, far));
   }
   return ink;
 }

@@ -1,6 +1,6 @@
 import { FILES, RANKS, SQUARE, TICK_MS, type CardDef, type PieceId, type RushEvent, type Side, type Unit, type UnitKind } from "@chessroyale/chess/rush";
 import { ACT_MS, BOLT_MS, EFFECTS, GOING_MS, HERO_DROP_MS, HERO_GOING_MS, HERO_LANDS, POINTS_MS, WALK_MS, drawBolt, drawEffect, drawFigure, drawHero, drawPoints, drawWall, heroIn, isDrawn, type EffectId, type FigureLook, type FigureState } from "./figures/index.ts";
-import { EASE_MS, GAITS, LEAP_MS, PIECE_SIZE, STAGGER, TIRED_STEPS, inHand, reachesOf, recoil, squash, stanceOf, type InHand, type Met } from "./feel.ts";
+import { EASE_MS, GAITS, LEAP_MS, PIECE_SIZE, STAGGER, Sharpness, TIRED_STEPS, inHand, reachesOf, recoil, squash, stanceOf, type InHand, type Met } from "./feel.ts";
 import { heroReady } from "./ready.ts";
 import { IDLE_STEPS, reachOf, unitDef, upgradesOf } from "./rules.ts";
 import { trickShows } from "./tricks.ts";
@@ -82,6 +82,8 @@ const JUMP_MS = 60;
 const STOMP_STEPS = 4;
 /** Where a walking piece is in its walk's frames (`TIMES.walk`), by the way it has come. */
 const walkMs = (kind: PieceId | "tiny", went: number): number => ((went / GAITS[kind].stride) % 1) * WALK_MS;
+/** (Kept from battle to battle, while the page is open.) */
+const sharpness = new Sharpness();
 const heroId = (kind: UnitKind): string => kind.slice("hero:".length);
 
 /**
@@ -129,7 +131,7 @@ export class Painter {
     const at = this.canvas.getBoundingClientRect();
     // (The front door's column may be zoomed: the page's own px are the canvas's, the boxes are the window's.)
     const zoom = at.width / (this.canvas.offsetWidth || at.width || 1) || 1;
-    this.dpr = Math.min(3, (window.devicePixelRatio || 1) * zoom);
+    this.dpr = Math.min(sharpness.most, (window.devicePixelRatio || 1) * zoom);
     this.w = at.width / zoom;
     this.h = at.height / zoom;
     this.canvas.width = Math.round(this.w * this.dpr);
@@ -139,6 +141,9 @@ export class Painter {
     this.sq = board.width / zoom / FILES;
     this.strip = this.h - FOOT - this.by - this.sq * RANKS;
   }
+
+  /** After a frame of `ms`: true when frames stay slow and it's to be fitted again, less sharp. */
+  slowed = (ms: number): boolean => sharpness.frame(ms, this.dpr);
 
   private px = (x: number) => this.bx + (x / SQUARE) * this.sq;
   private py = (y: number) => this.by + (RANKS - y / SQUARE) * this.sq;

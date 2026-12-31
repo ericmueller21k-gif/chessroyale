@@ -121,3 +121,33 @@ export function reachesOf(card: CardDef, aim: number): { from: number; to: numbe
   }
   return to < 0 ? null : { from, to, drops, wall };
 }
+
+/** Frames this long (ms, the middle one of so many) are slow, and the battle is then drawn at the next of these: canvas pixels for one of the page's. */
+const SLOW_MS = 20;
+const SLOW_OVER = 60;
+const SHARPNESS = [2, 1.5];
+/** How sharp a battle is drawn, at most: as sharp as the screen (up to 3) until its frames stay slow, then less. */
+export class Sharpness {
+  most = 3;
+  private times: number[] = [];
+  private first = 0;
+  private settled = false;
+  /** After each frame of a battle under way, drawn at `drawn`: true when it's to be drawn at another sharpness from now on. */
+  frame(ms: number, drawn: number): boolean {
+    if (this.settled || this.times.push(ms) < SLOW_OVER) return false;
+    const middle = this.times.sort((a, b) => a - b)[SLOW_OVER / 2]!;
+    this.times = [];
+    const next = SHARPNESS.find((s) => s < drawn - 0.01);
+    if (next && middle > SLOW_MS) {
+      this.first ||= middle;
+      this.most = next;
+      return true;
+    }
+    if (next) return false;
+    // (The least sharp, and no faster for it: the phone itself holds the page to 30 a second, as a low battery does. It's sharp again, for good.)
+    this.settled = true;
+    if (!this.first || middle < this.first * 0.9) return false;
+    this.most = 3;
+    return true;
+  }
+}

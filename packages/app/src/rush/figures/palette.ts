@@ -23,8 +23,10 @@ export const PALETTES: readonly [Record<string, string>, Record<string, string>]
 export const paletteOf = (side: Side) => PALETTES[side];
 
 const swap = (from: string, to: string) => Object.fromEntries([...from].map((k, i) => [k, SHARED[to[i]!]!]));
-/** What a frozen or a struck figure, or one out of wind, turns toward, and how far. */
+/** What a frozen or a struck figure, or a hero out of wind, turns toward, and how far. */
 export const TINTS: Record<"frozen" | "flash" | "spent", readonly [readonly number[], number]> = { frozen: [[150, 215, 255], 0.62], flash: [[255, 255, 255], 0.75], spent: [[128, 122, 114], 0.55] };
+/** A piece out of wind: white goes a light gray and black a dark one, and its cloth keeps more of its blue or red, so its side still shows. */
+const SPENT: readonly (readonly number[])[] = [[176, 176, 180], [96, 92, 94]];
 /** A look any piece can wear over its own colors: its metal made steel or gold (an upgrade), all of it frozen, burning, flashing white, or gray once its wind is out. */
 export const LOOKS: Record<"steel" | "gold" | "frozen" | "burning" | "flash" | "spent", (side: Side) => Record<string, string>> = {
   steel: () => swap("fghi", "2345"),
@@ -32,13 +34,13 @@ export const LOOKS: Record<"steel" | "gold" | "frozen" | "burning" | "flash" | "
   frozen: (side) => iced(PALETTES[side], ...TINTS.frozen),
   burning: (side) => iced(PALETTES[side], [255, 110, 30], 0.4),
   flash: (side) => iced(PALETTES[side], ...TINTS.flash),
-  spent: (side) => iced(PALETTES[side], ...TINTS.spent),
+  spent: (side) => iced(PALETTES[side], SPENT[side]!, 0.68, 0.5),
 };
-function iced(pal: Record<string, string>, to: readonly number[], by: number): Record<string, string> {
+function iced(pal: Record<string, string>, to: readonly number[], by: number, cloth = by): Record<string, string> {
   return Object.fromEntries(
     Object.entries(pal).map(([k, c]) => {
       const n = parseInt(c.slice(1), 16);
-      const mix = [n >> 16, (n >> 8) & 255, n & 255].map((v, i) => Math.round(v + (to[i]! - v) * (k === "k" ? by * 0.35 : by)));
+      const mix = [n >> 16, (n >> 8) & 255, n & 255].map((v, i) => Math.round(v + (to[i]! - v) * (k === "k" ? by * 0.35 : "lmno".includes(k) ? cloth : by)));
       return [k, `#${mix.map((v) => v.toString(16).padStart(2, "0")).join("")}`];
     }),
   );

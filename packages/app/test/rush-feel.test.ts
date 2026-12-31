@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Battle, Command, PieceId, Unit } from "@chessroyale/chess/rush";
 import { HOLD_MS, Winder } from "../src/rush/controls.ts";
-import { GAITS, Meetings, inHand, reachesOf, recoil, squash, stanceOf } from "../src/rush/feel.ts";
+import { GAITS, Meetings, Sharpness, inHand, reachesOf, recoil, squash, stanceOf } from "../src/rush/feel.ts";
 import { cardDef, newBattle, step } from "../src/rush/rules.ts";
 
 /** How Rush feels (rush/feel.ts): the hand answers at once, two pieces meet when they touch, and a card shows where it lands. */
@@ -90,4 +90,30 @@ it("a card lights the files it reaches, and what it drops there", () => {
   expect(reachesOf(cardDef("funhouse"), 5)).toMatchObject({ from: 5, to: 5 });
   expect(reachesOf(cardDef("hero-grex"), 0)).toEqual({ from: 0, to: 1, drops: "hero:grex", wall: undefined });
   expect(reachesOf(cardDef("toy-wall"), 3)).toMatchObject({ from: 0, to: 7, wall: 2 });
+});
+
+describe("how sharp it's drawn", () => {
+  /** A second of frames each `ms` long, on a screen three times as sharp as the page. */
+  const second = (s: Sharpness, ms: number) => Array.from({ length: 60 }, () => s.frame(ms, Math.min(3, s.most))).filter(Boolean).length;
+
+  it("stays as sharp as the screen while frames are quick, one slow frame or not", () => {
+    const s = new Sharpness();
+    for (let i = 0; i < 300; i++) s.frame(i % 5 ? 16.7 : 90, 3);
+    expect(s.most).toBe(3);
+  });
+  it("goes down a step at a time while frames stay slow, and stays there once they're quicker", () => {
+    const s = new Sharpness();
+    expect([second(s, 40), s.most]).toEqual([1, 2]);
+    expect([second(s, 28), s.most]).toEqual([1, 1.5]);
+    expect([second(s, 17), second(s, 60), s.most]).toEqual([0, 0, 1.5]);
+  });
+  it("is sharp again for good where less made no difference (a phone that holds the page to 30 a second)", () => {
+    const s = new Sharpness();
+    for (let i = 0; i < 5; i++) second(s, 33.3);
+    expect(s.most).toBe(3);
+  });
+  it("leaves a computer's own screen alone", () => {
+    const s = new Sharpness();
+    for (let i = 0; i < 180; i++) expect(s.frame(50, 1)).toBe(false);
+  });
 });

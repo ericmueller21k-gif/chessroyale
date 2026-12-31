@@ -299,6 +299,8 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
       const held = s.winding ? (s.winding.notches * unitDef(run.battle, 0, s.winding.piece).notchCost) / BAR_MAX : 0;
       if (fill.current) fill.current.style.transform = `scaleX(${bar})`;
       if (spent.current) spent.current.style.transform = `scaleX(${Math.min(1, bar + held)})`;
+      // (A canvas given a new size is empty: it's drawn in this same frame.)
+      if (on && painter.slowed(ms)) fit();
       painter.draw(run, winder, live.aim, performance.now(), ms);
       // What the page itself shows is drawn again only when it changed.
       const b = run.battle;
