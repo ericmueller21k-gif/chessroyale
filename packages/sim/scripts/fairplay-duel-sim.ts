@@ -642,6 +642,13 @@ if (process.env.POOL) {
   process.exit(0);
 }
 
+if (process.env.SEASON) {
+  // A whole season of fair play, every mode's rules at once (fairplay-season-sim.ts), with this sim's bank, players and checks.
+  const { runSeason } = await import("./fairplay-season-sim.ts");
+  runSeason({ bankGames, setSeed: (seed: number) => (draw = mulberry32(seed)), rng, gauss, skillMove, maiaPick, engineMove, humanMistake, gameOf, deepOf, root } as unknown as import("./fairplay-season-sim.ts").SeasonLib);
+  process.exit(0);
+}
+
 const t0 = Date.now();
 const N_HONEST = PLAYERS;
 const N_CHEAT = Math.round(PLAYERS / 2);
