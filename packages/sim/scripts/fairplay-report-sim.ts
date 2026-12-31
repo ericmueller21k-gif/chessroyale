@@ -172,7 +172,7 @@ export function runReports(lib: PoolLib): void {
   const RANK = { none: 0, watch: 1, review: 2 } as const;
   /** The same games with the same reads give the same verdict, whoever paid for them: each is worked out once. */
   const seen = new Map<string, { level: keyof typeof RANK; over: number; first: number[] }>();
-  type Mode = "none" | "waiting" | "range" | "rangeOnly" | "reported" | "suspicious" | "random" | "all";
+  type Mode = "none" | "waiting" | "range" | "rangeOnly" | "rangeTop" | "reported" | "suspicious" | "random" | "all";
   interface State {
     read: Set<number>;
     /** The games the verdict itself names for the deep check, and those from the first watch on (today's rules). */
@@ -226,7 +226,7 @@ export function runReports(lib: PoolLib): void {
    * `depth` newest games of a player the day's reports name (rated `x` or more), then the rest as "waiting". An engine user counts for
    * SHARE's part, so the day's reads go round as they would. A side waits `deep.waitDays` at most, as in production.
    */
-  function replay(mode: Mode, perThousand: number, o: { x?: number; depth?: number } & Rule = {}): Result {
+  function replay(mode: Mode, perThousand: number, o: { x?: number; depth?: number; only?: boolean } & Rule = {}): Result {
     const depth = o.depth ?? 5;
     const st: State[] = players.map(() => ({ read: new Set(), asked: new Set(), watchFrom: Infinity, named: -1, pooledAt: null, over: 0 }));
     const next = players.map(() => 0);
@@ -257,8 +257,8 @@ export function runReports(lib: PoolLib): void {
           const fromTop = next[i]! - 1 - n;
           const named = mode === "reported" && s.named === day && fromTop < depth;
           const above = isAbove(p.games[n]!);
-          if (mode === "rangeOnly" ? !above : !wants && !named && mode !== "suspicious" && !(mode === "range" && above)) continue;
-          jobs.push({ i, n, first: mode === "suspicious" ? s.over - 0.001 * fromTop : mode === "random" ? pick() : (named || (mode !== "waiting" && mode !== "reported" && above) ? 1e6 : 0) + p.games[n]!.input.at / DAY });
+          if (mode === "rangeOnly" || (mode === "rangeTop" && o.only) ? !above : !wants && !named && mode !== "suspicious" && !((mode === "range" || mode === "rangeTop") && above)) continue;
+          jobs.push({ i, n, first: mode === "suspicious" ? s.over - 0.001 * fromTop : mode === "rangeTop" ? (above ? 1e6 + s.over : p.games[n]!.input.at / DAY) : mode === "random" ? pick() : (named || (mode !== "waiting" && mode !== "reported" && above) ? 1e6 : 0) + p.games[n]!.input.at / DAY });
         }
       });
       jobs.sort((a, b) => b.first - a.first);
@@ -289,7 +289,14 @@ export function runReports(lib: PoolLib): void {
   const none = replay("none", 0);
   put("None read", none);
   const ROUND = process.env.REPORT_ROUND ?? "order";
-  if (ROUND === "order")
+  if (ROUND === "final")
+    for (const n of READS) {
+      put(`${n} a day: the newest waiting first`, replay("waiting", n));
+      put(`${n} a day: past the range first, most suspicious of them first`, replay("rangeTop", n));
+      put(`${n} a day: the same, inside the range it may only clear`, replay("rangeTop", n, { clear: true }));
+      put(`${n} a day: past the range only, most suspicious first`, replay("rangeTop", n, { only: true }));
+    }
+  else if (ROUND === "order")
     for (const n of READS) {
       put(`${n} a day: the newest waiting first`, replay("waiting", n));
       for (const x of [0, 1400, 1800]) put(`${n} a day: reported first, rated ${x || "any"}`, replay("reported", n, { x }));
