@@ -30892,6 +30892,24 @@ body.mo-on .mm-scrim {
   color: var(--fd-dim, #8f95a0);
   cursor: default;
 }
+/* (On a phone a tap area of 44 x 44 px, unseen, down over the teammate it's for: they take no tap, and the God King above keeps his. Side by
+   side they're 42 px apart, so the outer ones reach outward.) */
+@media (max-width: 899px) {
+  .dk-kick {
+    position: relative;
+  }
+  .dk-kick::after {
+    content: "";
+    position: absolute;
+    inset: 1px -2px -20px;
+  }
+  .dk-mate:first-child:not(:only-child) .dk-kick::after {
+    inset: 1px 0 -20px -4px;
+  }
+  .dk-mate:last-child:not(:only-child) .dk-kick::after {
+    inset: 1px -4px -20px 0;
+  }
+}
 /* A Boss Battle party's battle (`dk-team`; Eric, Dec 17: the boss, your pawn and the God King the same size with teammates or without):
    the teammates stand behind your pawn, one each side and a little higher, as the stage's back platforms stand behind yours, each half
    your pawn's size, your pawn drawn over their inner edges. They're in your pawn's own box, so they go where it goes and grow with it
