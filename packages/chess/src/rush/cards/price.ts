@@ -34,7 +34,7 @@ export function worthOf(e: CardEffect): number {
     case "pull": return 1.5 + e.steps / 20;
     case "wind": case "unwind": return 0.9 + 0.4 * e.notches * REACH[e.where];
     case "send": return (1.1 * e.count * Math.max(100, e.kind.startsWith("hero:") ? 700 : RUSH.pieces[e.kind as keyof typeof RUSH.pieces].notchCost) * e.notches) / UNIT;
-    case "swap": return 3.5 + 2 * e.count;
+    case "swap": return 3.5 + 2 * e.count + { file: 0, wide: 1, board: 1.5 }[e.where];
     case "wall": return e.ranks * 0.6 + (e.steps / 20) * 0.1 + (e.hp * e.ranks) / 200;
     case "zapSame": return 1.8 * Math.sqrt(e.amount / PAWN_HP) * (e.where === "file" ? 1 : 1.6);
     case "bar": return (0.4 * e.amount) / UNIT;

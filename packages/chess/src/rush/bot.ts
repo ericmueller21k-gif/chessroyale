@@ -78,7 +78,7 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
         if (resting && idle(b, side)) {
           // It goes easy on someone who isn't answering yet, cards and all.
         } else if (memory.saving || pick(100) < how.cards) {
-          const card = playCard(b, side, memory.saving, how.care, pick);
+          const card = playCard(b, side, memory, how.care, pick);
           if (card) {
             if (idle(b, side)) memory.rest = b.tick + how.restIdle;
             memory.saving = null;
@@ -224,6 +224,9 @@ function crowdOf(b: Battle, side: Side): { kind: PieceId | "tiny"; file: number 
   return { kind: most[0]!.kind as PieceId | "tiny", file: files.indexOf(Math.max(...files)) };
 }
 
+/** The cards worth saving for: those of the top level, and any that cost 5 or more. */
+const isBig = (card: CardDef): boolean => card.tier === 3 || card.cost >= 5000;
+
 /** Now and then it sets its mind on a big card it holds, and lets the bar fill for it. It gives up on one it can't play any more. */
 function saveUp(b: Battle, side: Side, saves: number, memory: BotMemory, pick: Pick): void {
   const { hand } = b.sides[side];
@@ -234,7 +237,7 @@ function saveUp(b: Battle, side: Side, saves: number, memory: BotMemory, pick: P
   if (memory.saving) return;
   const big = hand.filter((id) => {
     const card = cardDef(id);
-    return card && card.tier <= b.level && card.cost >= 5000 && card.cost <= RUSH.bar.max - 500 && memory.passed !== id;
+    return card && card.tier <= b.level && isBig(card) && card.cost <= RUSH.bar.max - 500 && memory.passed !== id;
   });
   const card = big[pick(Math.max(1, big.length))];
   if (!card) return;
@@ -246,15 +249,18 @@ function saveUp(b: Battle, side: Side, saves: number, memory: BotMemory, pick: P
   else memory.passed = card;
 }
 
-/** The card that would do the most right now, on the file where it does it, if that's `care` percent of its cost. `only`: the one it has saved for. */
-function playCard(b: Battle, side: Side, only: CardId | null, care: number, pick: Pick): Command[] | null {
+/** The card that would do the most right now, on the file where it does it, if that's `care` percent of its cost. With one it has saved for, only that one. */
+function playCard(b: Battle, side: Side, memory: BotMemory, care: number, pick: Pick): Command[] | null {
+  const only = memory.saving;
   const s = b.sides[side];
   let best: { card: CardDef; file: number; worth: number } | null = null;
   for (const id of only ? [only] : s.hand) {
     const card = cardDef(id);
     if (!card || card.tier > b.level || card.cost > s.bar) continue;
     for (let file = 0; file < FILES; file++) {
-      const worth = worthOf(b, side, card, file) - (card.cost * care) / 100 + pick(400);
+      // A big one goes out once it's worth about its cost. One it has saved for: the longer it has waited, the less the moment has to be right.
+      const enough = only ? Math.max(20, Math.min(90, (memory.until - b.tick) / 4)) : isBig(card) ? Math.min(care, 90) : care;
+      const worth = worthOf(b, side, card, file) - (card.cost * enough) / 100 + pick(400);
       if (worth > 0 && (!best || worth > best.worth)) best = { card, file, worth };
       if (card.aim !== "file") break;
     }
@@ -270,6 +276,8 @@ function valueOf(b: Battle, u: Unit): number {
   const walking = u.dir === forward(u.side) && u.wind > 15;
   return unitDef(b, u.side, u.kind).points * (walking ? 350 + 750 * gone : 150);
 }
+
+const top = (ns: number[], count: number): number => ns.sort((p, q) => q - p).slice(0, count).reduce((n, v) => n + v, 0);
 
 /** What a card would do on a file now, in the bar's own thousandths: a guess, as a person's is. */
 function worthOf(b: Battle, side: Side, card: CardDef, file: number): number {
@@ -290,8 +298,13 @@ function worthOf(b: Battle, side: Side, card: CardDef, file: number): number {
       case "damage": case "zapSame":
         worth += on("theirs", e.where).reduce((n, u) => n + valueOf(b, u) * (e.amount >= u.hp ? 1.2 : (0.5 * e.amount) / u.hp), 0);
         break;
-      case "turn": worth += value(on("theirs", e.where).filter((u) => u.kind !== "rook" && u.kind !== "fork" && !isHero(u.kind) && u.dir !== forward(side))) * 1.6; break;
-      case "swap": worth += on("theirs", e.where).map((u) => valueOf(b, u) * 1.5).sort((p, q) => q - p).slice(0, e.count).reduce((n, v) => n + v, 0); break;
+      case "turn": {
+        const can = on("theirs", e.where).filter((u) => u.kind !== "rook" && u.kind !== "fork" && !isHero(u.kind) && u.dir !== forward(side));
+        worth += top(can.map((u) => valueOf(b, u) * 1.6), e.count ?? Infinity);
+        break;
+      }
+      // One fewer coming here, and one more going there.
+      case "swap": worth += top(on("theirs", e.where).filter((u) => !isHero(u.kind)).map((u) => valueOf(b, u) + unitDef(b, side, u.kind).points * 900), e.count); break;
       case "shove": worth += value(on("theirs", e.where)) * 0.2 * e.squares; break;
       case "pull": worth += value(on("theirs", "board")) * 0.6 - value(on("yours", "board")) * 0.6; break;
       // Wind is worth it for a big piece that's running down.
