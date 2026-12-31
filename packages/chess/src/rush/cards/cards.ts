@@ -14,10 +14,6 @@ export type CardRow = Omit<CardDef, "cost">;
 const s = (seconds: number): number => (seconds * 1000) / TICK_MS;
 
 /** The bosses' powers (and two champions'), in three strengths each. */
-/** The bosses' powers (and two champions'), in three strengths each. */
-/** The bosses' powers (and two champions'), in three strengths each. */
-/** The bosses' powers (and two champions'), in three strengths each. */
-/** The bosses' powers (and two champions'), in three strengths each. */
 const POWERS: readonly CardRow[] = [
   // Ginger
   { id: "frost", family: "frost", name: "Frost", type: "action", rarity: "common", tier: 1, aim: "file", from: "gingerbread", text: "Freezes their pieces on your file for 5 seconds.", effects: [{ do: "status", who: "theirs", where: "file", status: "frozen", steps: s(5) }] },
@@ -85,7 +81,7 @@ const UPGRADES: readonly CardRow[] = [
   { id: "sharp-queens", family: "sharp-queens", name: "Sharp Queens", type: "passive", rarity: "uncommon", tier: 2, aim: "self", text: "Your queens hit 50% harder.", effects: [{ do: "upgrade", kinds: ["queen"], stat: "hit", percent: 50 }] },
   { id: "long-springs", family: "long-springs", name: "Long Springs", type: "passive", rarity: "rare", tier: 2, aim: "self", text: "All your pieces walk 10% further on each notch.", effects: [{ do: "upgrade", kinds: "all", stat: "wind", percent: 10 }] },
   { id: "iron-army", family: "iron-army", name: "Iron Army", type: "passive", rarity: "rare", tier: 3, aim: "self", text: "All your pieces have 30% more life.", effects: [{ do: "upgrade", kinds: "all", stat: "hp", percent: 30 }] },
-  { id: "golden-passers", family: "golden-passers", name: "Golden Passed Pawns", type: "passive", rarity: "uncommon", tier: 2, aim: "self", text: "Your passed pawns score 100% more points.", effects: [{ do: "upgrade", kinds: ["passer"], stat: "points", percent: 100 }] },
+  { id: "golden-passers", family: "golden-passers", name: "Golden Passed Pawns", type: "passive", rarity: "uncommon", tier: 2, aim: "self", text: "Your passed pawns score twice their points.", effects: [{ do: "upgrade", kinds: ["passer"], stat: "points", percent: 100 }] },
   { id: "iron-kings", family: "iron-kings", name: "Iron Kings", type: "passive", rarity: "uncommon", tier: 2, aim: "self", text: "Your kings have 50% more life.", effects: [{ do: "upgrade", kinds: ["king"], stat: "hp", percent: 50 }] },
   { id: "jumpy-jesters", family: "jumpy-jesters", name: "Jumpy Jesters", type: "passive", rarity: "common", tier: 1, aim: "self", text: "Your jesters walk 35% faster.", effects: [{ do: "upgrade", kinds: ["jester"], stat: "speed", percent: 35 }] },
   { id: "steel-clocks", family: "steel-clocks", name: "Steel Clocks", type: "passive", rarity: "common", tier: 1, aim: "self", text: "Your clocks have 40% more life.", effects: [{ do: "upgrade", kinds: ["clock"], stat: "hp", percent: 40 }] },
