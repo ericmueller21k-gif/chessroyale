@@ -1001,7 +1001,7 @@
     },
     "Rush, a prototype for admins (/rush)": {
       "paths": ["packages/app/src/rush/**", "packages/chess/src/rush/**", "docs/areas/rush.md", "scripts/bake-rush.ts"],
-      "specs": ["e2e/front-door.spec.ts", "e2e/rush.spec.ts", "e2e/rush-hands.spec.ts"]
+      "specs": ["e2e/front-door.spec.ts", "e2e/rush.spec.ts", "e2e/rush-hands.spec.ts", "e2e/rush-cards.spec.ts"]
     },
     "Auto chess, the demo": {
       "paths": [

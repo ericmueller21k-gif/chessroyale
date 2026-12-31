@@ -158,35 +158,6 @@ test("every piece in the tray and every card's picture is drawn whole", async ({
   }
 });
 
-test("the longest card's words are whole as it's read in a battle, under the mouse or held", async ({ page }) => {
-  const phone = test.info().project.name === "phone";
-  await page.addInitScript(() => localStorage.setItem("hunchess.rush.hints", "wind aim card"));
-  for (const [width, height] of phone ? ([[360, 640], [768, 1024]] as const) : ([[900, 700], [1366, 768]] as const)) {
-    await page.setViewportSize({ width, height });
-    await page.goto("/?scene=rush-live");
-    await expect(page.locator(".rb[data-phase=on]")).toBeVisible({ timeout: 60_000 });
-    // (The longest words of any card.)
-    await page.evaluate(() => {
-      const { run } = (window as unknown as { __rush: { run: { battle: { sides: { hand: string[] }[] } } } }).__rush;
-      run.battle.sides[0]!.hand = ["hero-turtle"];
-    });
-    const card = page.locator('.rb-slot [data-card="hero-turtle"]');
-    await expect(card).toBeVisible();
-    await card.hover();
-    if (phone) await page.mouse.down();
-    const read = page.locator(phone ? '.rb-read [data-card="hero-turtle"]' : '.rb-about [data-card="hero-turtle"]');
-    await expect(read).toBeVisible();
-    const cutOff = () =>
-      read.evaluate((c) => {
-        const box = c.getBoundingClientRect();
-        const parts = [...c.querySelectorAll(".rc-name, .rc-text, .rc-kind")].map((p) => p.getBoundingClientRect());
-        return parts.length !== 3 || parts.some((p, i) => p.top < box.top + 2 || p.bottom > box.bottom - 2 || (i > 0 && p.top < parts[i - 1]!.bottom - 1));
-      });
-    await expect.poll(cutOff, `${width} x ${height}`).toBe(false);
-    if (phone) await page.mouse.up();
-  }
-});
-
 test("only the key that holds a piece lets it go", async ({ page }) => {
   test.skip(test.info().project.name === "phone", "a keyboard's");
   await page.addInitScript(() => localStorage.setItem("hunchess.rush.hints", "wind aim card"));

@@ -530,10 +530,7 @@
     padding: 0;
     align-content: stretch;
   }
-  /* (A smaller picture and words, so the longest card's are whole.) */
-  .rb-about .rc-tall .rc-pic {
-    height: 38cqh;
-  }
+  /* (Its words no bigger than they need to be: its picture gets the rest.) */
   .rb-about .rc-tall .rc-text {
     font-size: min(8.4cqw, 13px);
   }
