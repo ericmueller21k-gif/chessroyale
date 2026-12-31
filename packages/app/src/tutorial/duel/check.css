@@ -429,8 +429,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tck,
-  .tck * {
+  .tck *,
+  .tck *::after {
     animation: none !important;
   }
 }
