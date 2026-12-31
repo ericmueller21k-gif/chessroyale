@@ -46,12 +46,12 @@ const ANSWERS: Readonly<Record<PieceId | "tiny", readonly PieceId[]>> = {
   knight: ["jester", "king"],
   bishop: ["jester", "fork"],
   rook: ["broker", "clock", "pawn"],
-  queen: ["rook", "clock"],
+  queen: ["clock", "jester"],
   king: ["clock", "fork"],
-  jester: ["clock", "pawn"],
+  jester: ["fork", "clock"],
   clock: ["pawn"],
   hand: ["pawn", "fork"],
-  fork: ["clock", "rook"],
+  fork: ["clock", "queen"],
   broker: ["fork"],
   tiny: ["fork", "king"],
 };
@@ -60,6 +60,9 @@ const CROWDS: Readonly<Partial<Record<PieceId | "tiny", readonly PieceId[]>>> = 
   pawn: ["knight", "fork", "knight", "clock"],
   tiny: ["fork", "knight"],
   rook: ["knight", "bishop"],
+  fork: ["clock"],
+  broker: ["fork"],
+  knight: ["king"],
 };
 /** What it keeps the battle going with when it has nothing better to do. */
 const LIGHT: readonly PieceId[] = ["pawn", "pawn", "pawn", "passer"];
@@ -224,13 +227,13 @@ function light(b: Battle, side: Side, pick: Pick): Send[] {
   return [{ piece, file: files.sort((p, q) => p.n - q.n)[0]!.f }];
 }
 
-/** The kind the other side has at least four of on the board, and the file they're thickest on. */
+/** The kind the other side has a crowd of (four, or two worth 2 points or more), and the file they're thickest on. */
 function crowdOf(b: Battle, side: Side): { kind: PieceId | "tiny"; file: number } | null {
   const kinds = new Map<UnitKind, Unit[]>();
   for (const u of b.units) if (u.side !== side && !isHero(u.kind) && !has(u, "hidden")) kinds.set(u.kind, [...(kinds.get(u.kind) ?? []), u]);
   let most: Unit[] = [];
-  for (const us of kinds.values()) if (us.length > most.length) most = us;
-  if (most.length < 4) return null;
+  for (const us of kinds.values()) if (us.length > most.length || (us.length === most.length && unitDef(b, (1 - side) as Side, us[0]!.kind).points > unitDef(b, (1 - side) as Side, most[0]!.kind).points)) most = us;
+  if (!most.length || most.length * Math.min(2, unitDef(b, (1 - side) as Side, most[0]!.kind).points) < 4) return null;
   const files = Array.from({ length: FILES }, (_, f) => most.filter((u) => fileOf(u.x) === f).length);
   return { kind: most[0]!.kind as PieceId | "tiny", file: files.indexOf(Math.max(...files)) };
 }
