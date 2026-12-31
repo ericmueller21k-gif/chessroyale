@@ -7,7 +7,7 @@
  *    is code's: a 2 px twisted rope (INTRO_PIG_ROPE_INK) from PIG_INTRO_HANDS (boss-pig) to INTRO_PIG_ROPE_KNOT.
  * 2. INTRO_PIG_TABLE: the hay bale the board stands on (PARK_TABLE's geometry: 111 x 50, foot [55, 44], the slab's top 27 over
  *    the foot; the bale alone, the renderer draws the slab and the board), the same bale as the barn's `board-stand`. `idle`,
- *    `slide` (dragged: bumping, straw flying), `land` (it stops in the middle). INTRO_PIG_TABLE_PALETTE, INTRO_PIG_TABLE_INK,
+ *    `slide` (dragged: bumping, straw flying), `land` (it stops in the middle). INTRO_PIG_TABLE_PALETTE,
  *    INTRO_PIG_TABLE_LIFT (the slab's lift on each slide frame).
  * 3. INTRO_PIG_BUCKET_B and INTRO_PIG_BUCKET_W: the black bucket (from our left) and the white one (from our right), big
  *    classic 5-gallon hardware buckets ("HunChess" on each) with wire handles, the rope's end knotted on the handle: `tumble` (end over end), `land`
@@ -21,8 +21,7 @@
  * re-exported at the end). The notes: scripts/boss-art/out/intro-pig-nov4.md on that branch.
  */
 import type { Anim, Character, Frame, Layer, Part, Speck } from "../../characters/sprite.ts";
-import { grain, groundShadow, paint } from "../houses/kit.ts";
-import { TOWN_FEEL } from "../feel.ts";
+import { grain, groundShadow } from "../houses/kit.ts";
 import { SHOP_PIG_PALETTE, standBale } from "./pig-art.ts";
 import { BF, BH, BUCKET_PALETTE, BW, INK, TALL, pail, restY } from "./hunchess-bucket.ts";
 
@@ -202,7 +201,6 @@ const TW = 3 * PX; // 111
 const TH = 50;
 const TFOOT = TH - 6; // 44
 const TCX = Math.floor(TW / 2); // 55
-const SEAT_H = Math.round(TOWN_FEEL.sitSeat * PX);
 
 const baleBit = (() => {
   const c = cv(TW, TH);
@@ -277,15 +275,6 @@ export const INTRO_PIG_TABLE_PALETTE: Record<string, string> = {
   P: "#fbfbf6",
   Q: "#262321",
 };
-/** The board in his barn's colors: straw cream and barn red (light enough that the charcoal pieces show on it). */
-export const INTRO_PIG_TABLE_INK = {
-  light: "#efd9a4",
-  lightShade: "#d9bd84",
-  lightLine: "#b39060",
-  dark: "#b5523a",
-  darkShade: "#94402c",
-  darkLine: "#6e2c1e",
-} as const;
 
 // ================================================================================================================
 // 3. The buckets: the HunChess bucket (house-shop-pig/hunchess-bucket.ts), 64 x 72, foot [32, 64]: a straight cylinder 26 px
@@ -618,7 +607,6 @@ export const INTRO_PIG_FRONT: Character = {
   anims: { idle: { loop: true, frames: frontFrames } },
 };
 
-void paint;
 
 // His own moves (characters/pig-intro.ts), loaded with the props: the intro's one chunk.
 export { BOSS_PIG_INTRO, PIG_INTRO_HANDS, PIG_INTRO_HANDS2, PIG_INTRO_RELEASE } from "../../characters/pig-intro.ts";

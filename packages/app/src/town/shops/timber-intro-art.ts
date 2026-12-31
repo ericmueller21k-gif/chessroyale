@@ -3,7 +3,7 @@
  *
  * 1. INTRO_TIMBER_LOG: the giant log. `lying` on the floor (64 x 30, east to west, its left cut end showing rings),
  *    `standing` on end in the middle (32 x 52, its top showing rings), `gnawed` (6 frames: bites, chips, an hourglass).
- *    Foot: the log's bottom middle. INTRO_TIMBER_LOG_LOOK: notes for Timber's own run (he carries this log).
+ *    Foot: the log's bottom middle.
  * 2. INTRO_TIMBER_SHAVINGS: the storm of shavings and sawdust (rise, hold, settle). Foot = the table's foot.
  * 3. INTRO_TIMBER_TABLE: PARK_TABLE's geometry, its leg a gnawed log pedestal, no stools. INTRO_TIMBER_TABLE_PALETTE.
  * 4. INTRO_TIMBER_STUMP: a seat (idle, pop). INTRO_TIMBER_STUMP_SEAT_H.
@@ -278,36 +278,6 @@ export const INTRO_TIMBER_LOG: Character = {
   },
 };
 
-/** For Timber's own run (boss-beaver): how to draw this same log in his paws. */
-export const INTRO_TIMBER_LOG_LOOK = `
-The giant log (house-intro-timber, INTRO_TIMBER_LOG; picture 80 x 68, foot [40, 64] = the log's bottom middle).
-Outline k #1e130d, 1 px round every part, as everywhere.
-Bark (his fur browns, dark to light): a #3e2415, b #5d361d, c #7d4a27, d #9c6334, e #b97f4a.
-  Lit from the top left; plates mostly c/d, e on the lit side, b/a in shade. Furrows run ALONG the log (about 7 round
-  its girth, so 3 to 4 show), each a dark line (2 keys darker than its plate) with a lit lip beside it, wiggling a pixel;
-  every 7 px or so a short dark crack crosses a plate. Two knots on the lying log's side: a dark "a" ring round a "j" eye.
-Cut face (growth rings): rim of bark 1 px (d lit / c shade), then a 1 px ring of pale sapwood p #fff0c8, then the wood
-  h #e0aa5c (H #f6d38e on its lit upper left) with 3 thin rings j #b47b36 at 30%, 56%, 80% of the radius, a heart
-  J #7e5222 and one seasoning crack (J) from the heart toward the lower right.
-Lying (east to west): 64 px long (x 8 to 72), 30 px thick (y 34 to 64); its LEFT end shows the cut face as an oval
-  12 x 30 (middle x 14); the right end is bark rolling away into shade. Shadow under it.
-Standing on end: 32 px across, 52 px tall (y 12 to 64); its top is the cut face as an oval 32 x 14; its foot an
-  oval of the same size (front edge on the ground). Furrows run up and down.
-Carried: draw it as the lying log (64 x 30), the cut face toward the left, at most a little tilted; it can be the
-  INTRO_TIMBER_LOG_GRIDS.lying grid itself (outline it).
-`;
-/** The log's grids, cropped to their pixels (no outline yet: the sprite format adds it): lying 64 x 30, standing 32 x 52. */
-export const INTRO_TIMBER_LOG_GRIDS = (() => {
-  const crop = (g: readonly string[]) => {
-    const rows = g.map((r, y) => [r, y] as const).filter(([r]) => /[^.]/.test(r));
-    const xs = g.flatMap((r) => [...r].map((c, x) => (c !== "." ? x : -1)).filter((x) => x >= 0));
-    const x0 = Math.min(...xs);
-    const x1 = Math.max(...xs);
-    return rows.map(([r]) => r.slice(x0, x1 + 1));
-  };
-  return { lying: crop(logParts.lying!.grid), standing: crop(logParts.standing!.grid) };
-})();
-
 // ================================================================================================================
 // 3. The table: PARK_TABLE's geometry (111 x 50, foot [55, 44], the slab's top 27 over the foot), its leg a log
 //    pedestal he chewed out: an hourglass of chisel-marked raw wood, bark and roots left at its foot. No stools.
@@ -378,15 +348,6 @@ export const INTRO_TIMBER_TABLE_PALETTE: Record<string, string> = {
   P: "#fbfbf6",
   Q: "#262321",
 };
-/** The board in his woods: maple and walnut (a mid walnut, so the charcoal pieces still show on it). */
-export const INTRO_TIMBER_TABLE_INK = {
-  light: PALETTE["6"]!,
-  lightShade: PALETTE["7"]!,
-  lightLine: PALETTE["8"]!,
-  dark: PALETTE["9"]!,
-  darkShade: PALETTE["0"]!,
-  darkLine: PALETTE["="]!,
-} as const;
 
 // ================================================================================================================
 // 4. The stump: 34 x 40, foot [17, 35]; its sawn top at SEAT_H over the foot (the park stools' seat).
