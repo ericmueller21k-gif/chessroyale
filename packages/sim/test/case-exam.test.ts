@@ -1,0 +1,188 @@
+import { describe, expect, it } from "vitest";
+import { mulberry32 } from "@chessroyale/core";
+import { duelLevel } from "@chessroyale/anticheat";
+import { applyMove, legalMoves } from "@chessroyale/chess";
+import { duelMoveFromScores, duelPositions } from "@chessroyale/chess/duel";
+import { counts, duelInput, levelsOf, plant, price, ready, result, rowAt, type Kind, type Line, type Ply, type Row } from "../scripts/case-exam/lines.ts";
+import { KINDS } from "../scripts/case-exam/kinds.ts";
+import { calibrated, gain, honest, marks, upper95, type Sitter } from "../scripts/case-exam/score.ts";
+
+const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+/** A legal game of random moves with made-up scores and chances, in the shared file's shape. */
+function game(n: number, rnd: () => number, rating = 1500): Line {
+  const moves: string[] = [];
+  let fen = START;
+  for (let i = 0; i < 50; i++) {
+    const legal = legalMoves(fen);
+    if (!legal.length) break;
+    const m = legal[Math.floor(rnd() * legal.length)]!;
+    moves.push(m);
+    fen = applyMove(fen, m);
+  }
+  const fens = duelPositions(moves);
+  const lv = [rating - 400, rating, rating + 400];
+  const plies: Ply[] = [];
+  for (let ply = 12; ply < moves.length; ply += 2) {
+    const shuffled = legalMoves(fens[ply]!).map((m) => [rnd(), m] as const).sort((a, b) => a[0] - b[0]).map(([, m]) => m);
+    if (shuffled.length < 12) continue;
+    let e = 0.6;
+    const scored = shuffled.slice(0, 11).map((m): [string, number] => [m, (e = Math.round((e - 0.015 * rnd()) * 1e4) / 1e4)]);
+    const move = moves[ply]!;
+    const top = scored.slice(0, 8);
+    const scores: [string, number][] = top.some(([m]) => m === move) ? top : [...top, [move, 0.3]];
+    const m = duelMoveFromScores(fens[ply]!, move, ply, moves[ply - 1]!, scores.map(([k, expected]) => ({ move: k, expected })))!;
+    const maia = lv.map((): Row => shuffled.slice(0, 11).map((k): [string, number] => [k, Math.round((900 * rnd()) / 11) / 1e3]));
+    const more = scored.slice(8).filter(([k]) => k !== move);
+    const other = [scored[9]![0], scored[0]![0], scored[2]![0]].filter((k) => k !== move);
+    const j: Ply = { ply, m, scores, maia, more, other };
+    plies.push({ ...j, human: price(m, maia[1]!, more) });
+  }
+  return { p: 7, n, day: n / 3, tc: "300+3", speed: "blitz", side: "w", rating, opp: rating + 20, score: rnd() < 0.5 ? 1 : 0, rd: 60, then: rating, ...levelsOf(rating, 60, rating), level: rating, lv, term: "Normal", moves, think: moves.map(() => 4000), clock: moves.map((_, i) => 300 - Math.floor(i / 2)), plies };
+}
+const career = (games: number, seed = 5) => {
+  const rnd = mulberry32(seed);
+  return Array.from({ length: games }, (_, n) => game(n, rnd));
+};
+const every: Kind = KINDS.find((k) => k.name === "every move")!;
+const never: Kind = { name: "never", story: "some", start: () => () => null };
+
+describe("the exam's players", () => {
+  it("leaves a player who never asks the engine exactly as they were", () => {
+    const lines = career(6);
+    const got = plant(lines, never, mulberry32(1));
+    expect(got.lines).toEqual(lines);
+    expect(got.engine.flat()).toEqual([]);
+  });
+
+  it("shows no reader the planting engine or the opponent's moves, honest or planted", () => {
+    const lines = career(6);
+    for (const l of [...lines, ...plant(lines, every, mulberry32(2)).lines].map((x) => ready(x, 1))) {
+      expect(JSON.stringify(l)).not.toContain('"other"');
+      expect(l.moves.every((m, i) => (i % 2 === 0) === (m !== ""))).toBe(true);
+      expect(l.lv).toContain(l.level);
+      if (l.top !== undefined) expect(l.lv).toContain(l.top);
+      for (const j of l.plies) {
+        if (!j.scores) continue;
+        // The move played is among the judge's scores, ninth at most, and never repeated in `more`.
+        expect(j.scores.length).toBeLessThanOrEqual(9);
+        expect(j.scores.map(([m]) => m)).toContain(l.moves[j.ply]);
+        expect(j.m!.move).toBe(l.moves[j.ply]);
+        const nearGood = j.m!.classes.near.length + j.m!.classes.good.length;
+        if (nearGood < 8) expect(j.more ?? []).toEqual([]);
+        for (const [m] of j.more ?? []) expect(j.scores.some(([k]) => k === m)).toBe(false);
+      }
+    }
+  });
+
+  it("reads an honest player the same before and after the preparation", () => {
+    const lines = career(12);
+    const verdict = (ls: Line[]) => duelLevel(ls.map(duelInput), 1500, 1e12).signals.evidence;
+    expect(lines.map((l) => duelInput(ready(l, 1)))).toEqual(lines.map(duelInput));
+    expect(verdict(lines.map((l) => ready(l, 1)))).toBe(verdict(lines));
+  });
+
+  it("swaps in the engine's moves on counted plies and takes the honest move out", () => {
+    const lines = career(4);
+    const { lines: got, engine } = plant(lines, every, mulberry32(3));
+    let swapped = 0;
+    got.forEach((l, g) => {
+      const counted = lines[g]!.plies.filter(counts).map((j) => j.ply);
+      expect(engine[g]!.length).toBeGreaterThan(0);
+      for (const ply of engine[g]!) {
+        expect(counted).toContain(ply);
+        const [was, now] = [lines[g]!.plies.find((j) => j.ply === ply)!, l.plies.find((j) => j.ply === ply)!];
+        expect([...was.other!, ...was.scores!.map(([m]) => m)]).toContain(l.moves[ply]);
+        if (was.m!.move !== now.m!.move && !was.scores!.slice(0, 8).some(([m]) => m === was.m!.move)) {
+          expect(now.scores!.some(([m]) => m === was.m!.move)).toBe(false);
+          swapped++;
+        }
+      }
+    });
+    expect(swapped).toBeGreaterThan(0);
+  });
+
+  it("lets an engine user's rating climb, the opponents' with it, and sets the level by the game's own rules", () => {
+    const { lines } = plant(career(40), every, mulberry32(4));
+    const last = lines.at(-1)!;
+    expect(last.rating).toBeGreaterThan(1600);
+    expect(last.opp - last.rating).toBeCloseTo(20, 6);
+    expect(last.level).toBe(levelsOf(last.rating, 60, last.then).level);
+  });
+
+  it("moves results to the expected score, never past it", () => {
+    const rnd = mulberry32(6);
+    const mean = (was: number, now: number) => {
+      let t = 0;
+      for (let i = 0; i < 40_000; i++) t += result(rnd() < was ? 1 : 0, was, now, rnd());
+      return t / 40_000;
+    };
+    expect(mean(0.5, 0.9)).toBeCloseTo(0.9, 1.5);
+    expect(mean(0.5, 0.2)).toBeCloseTo(0.2, 1.5);
+    expect(result(1, 0.5, 0.5, 0)).toBe(1);
+  });
+
+  it("reads Maia between the levels asked, and never past them", () => {
+    const rows: Row[] = [[["e2e4", 0.4]], [["e2e4", 0.1]]];
+    expect(rowAt(rows, [1000, 1400], 1200)[0]![1]).toBeCloseTo(0.2, 3);
+    expect(rowAt(rows, [1000, 1400], 900)).toBe(rows[0]);
+    expect(rowAt(rows, [1000, 1400], 2000)).toBe(rows[1]);
+  });
+
+  it("plays runs of 2 to 8 moves in most games (Eric's spikes)", () => {
+    const pick = KINDS.find((k) => k.name === "runs of 2 to 8 moves, most games")!.start(mulberry32(8));
+    let games = 0;
+    for (let g = 0; g < 400; g++) {
+      const on = Array.from({ length: 24 }, (_, k) => pick({ game: g, k, engine: ["e2e4"] } as never) !== null);
+      const n = on.filter(Boolean).length;
+      if (n) games++;
+      expect(n === 0 || (n >= 2 && n <= 16)).toBe(true);
+    }
+    expect(games / 400).toBeGreaterThan(0.7);
+    expect(games / 400).toBeLessThan(0.9);
+  });
+});
+
+describe("the exam's marks", () => {
+  const sitter = (p: number, kind: string | null, today: boolean, reader: boolean, engine = reader ? 0.9 : 0.05, tags: string[] = []): Sitter => {
+    const at = { today: { flag: today }, reader: { flag: reader, engine, enough: true } };
+    return { p, base: p % 1000, kind, rating: 1500, speed: "blitz", tags, weight: 1, at: { 30: at, 60: at, 90: at } };
+  };
+
+  it("gives exact limits: none of 3,000 shows at most 1.0 per 1,000", () => {
+    expect(1000 * upper95(0, 3000)).toBeCloseTo(0.998, 2);
+    expect(1000 * upper95(4, 2000)).toBeCloseTo(4.57, 1);
+    expect(upper95(5, 5)).toBe(1);
+  });
+
+  it("counts the honest flagged and pairs the catch by person", () => {
+    const all = [...Array.from({ length: 1000 }, (_, i) => sitter(i, null, i < 1, i < 2)), ...Array.from({ length: 200 }, (_, i) => sitter(5000 + i, "a", i < 40, i < 100))];
+    expect(honest(all, 30)).toMatchObject({ n: 1000, today: 1, reader: 2 });
+    const g = gain(all, 30);
+    expect(g.gain).toBeCloseTo(0.3, 6);
+    expect(g.low).toBeGreaterThan(0.2);
+    expect(g.high).toBeLessThan(0.4);
+  });
+
+  it("counts a player it can't tell as not caught", () => {
+    const s = sitter(1, "a", false, true);
+    s.at[30] = { today: { flag: false }, reader: { flag: true, engine: 0.9, enough: false } };
+    expect(gain([s], 30).reader).toBe(0);
+  });
+
+  it("reads a percentage at the share of engine users assumed", () => {
+    const all = [...Array.from({ length: 1000 }, (_, i) => sitter(i, null, false, false, i < 10 ? 0.9 : 0.01)), ...Array.from({ length: 100 }, (_, i) => sitter(5000 + i, "a", false, true, i < 90 ? 0.9 : 0.2))];
+    // 1% of honest and 90% of engine users are called 90%: at 5% engine users that's 0.045 / (0.045 + 0.0095).
+    expect(calibrated(all, 30, 0.05, 0.85, 0.95).true).toBeCloseTo(0.826, 2);
+  });
+
+  it("fails a program that flags more honest people than today's rules by two", () => {
+    const users = Array.from({ length: 200 }, (_, i) => sitter(5000 + i, i % 2 ? "a" : "kept", false, true));
+    const set = { kept: ["kept"], spikes: ["a"], light: [], rows: ["new"] };
+    const crowd = (flagged: number) => Array.from({ length: 2000 }, (_, i) => sitter(i, null, false, i < flagged, undefined, i > 1800 ? ["new"] : []));
+    const met = (flagged: number) => marks([...crowd(flagged), ...users], set).find((m) => m.mark === "honest, 30 games")!.met;
+    expect(met(1)).toBe(true);
+    expect(met(2)).toBe(false);
+    expect(marks([...crowd(0), ...users], set).filter((m) => m.mark.startsWith("catch")).every((m) => m.met)).toBe(true);
+  });
+});
