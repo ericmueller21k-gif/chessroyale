@@ -13,9 +13,9 @@ export const CLOWN: ChampionDef = {
     ],
   },
   ult: {
-    name: "Funhouse", text: "Crooked mirrors turn every piece of theirs on 3 files around.", fills: s(18),
+    name: "Funhouse", text: "Crooked mirrors turn every piece of theirs around on 3 files in your half.", fills: s(18),
     parts: [
-      { do: "touch", look: "funhouse", pick: { who: "theirs", files: 3, count: "all" }, each: [{ do: "turn" }] },
+      { do: "touch", look: "funhouse", pick: { who: "theirs", files: 3, ranks: 4, count: "all" }, each: [{ do: "turn" }] },
     ],
   },
 };

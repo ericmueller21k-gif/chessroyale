@@ -5,8 +5,8 @@ import type { Fx, Look } from "../src/rush/champ-fx/types.ts";
 
 /** The champions who throw, trap and trick (Rush): every look their data names is drawn, at every moment, for either side. */
 
-const WHO = ["clown", "chandy"];
-interface File { LOOKS: Record<string, Look>; CAST: { passive?: string; ult?: string }; STEPS: readonly (() => void)[] }
+const WHO = ["alfil", "bramble", "chandy", "clown", "dash", "gardener", "hopper", "pig"];
+interface File { LOOKS: Record<string, Look> }
 
 let copies = 0;
 const canvas = () => ({ getContext: () => ctx });
@@ -16,18 +16,17 @@ const ctx = new Proxy({ globalAlpha: 1, imageSmoothingEnabled: false, canvas: {}
 }) as unknown as CanvasRenderingContext2D;
 beforeAll(() => {
   vi.stubGlobal("document", { createElement: canvas });
-  vi.stubGlobal("ImageData", class { constructor(readonly data: Uint8ClampedArray, readonly width: number, readonly height: number) {} });
+  vi.stubGlobal("ImageData", class {});
 });
 afterAll(() => vi.unstubAllGlobals());
 
 /** Each look with what it's named by. */
 const named = (p: Part): [string, "touch" | "field" | "wall" | "shot"][] =>
-  p.do === "oneOf" ? p.of.flatMap(([, q]) => (q ? named(q) : [])) : [...(p.do !== "send" && p.look ? [[p.look, p.do] as [string, "touch"]] : []), ...(p.do === "field" ? (p.then ?? []).flatMap(named) : [])];
+  p.do === "oneOf" ? p.of.flatMap(([, q]) => (q ? named(q) : [])) : [...(p.do === "send" ? [["send", "touch"] as [string, "touch"]] : p.look ? [[p.look, p.do] as [string, "touch"]] : []), ...(p.do === "field" ? (p.then ?? []).flatMap(named) : [])];
 
 describe.each(WHO)("%s", (id) => {
   it("has every look his data names, each drawn from its first moment to its last", async () => {
-    const { LOOKS, STEPS } = (await import(`../src/rush/champ-fx/${id}.ts`)) as File;
-    for (const paint of STEPS) paint();
+    const { LOOKS } = (await import(`../src/rush/champ-fx/${id}.ts`)) as File;
     const def = championDef(id);
     for (const [look, as] of [...def.passive.parts, ...def.ult.parts].flatMap(named)) expect(LOOKS[look]?.[as], `${look} as a ${as}`).toBeDefined();
     const at = { x: 140, y: 140 };

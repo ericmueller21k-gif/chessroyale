@@ -5,11 +5,11 @@ import type { ChampionDef } from "../types.ts";
 export const ALFIL: ChampionDef = {
   id: "alfil",
   name: "Alfil",
-  cost: 7,
+  cost: 7, wide: 750,
   passive: {
     name: "Tusks", text: "He shoves back a piece of theirs that touches him.", every: s(2),
     parts: [
-      { do: "touch", look: "tusks", pick: { who: "theirs", by: "him", reach: 1200 }, each: [{ do: "shove", squares: 1 }, { do: "damage", amount: 10 }] },
+      { do: "touch", look: "tusks", pick: { who: "theirs", by: "him", reach: 600 }, each: [{ do: "shove", squares: 1 }, { do: "damage", amount: 10 }] },
     ],
   },
   ult: {

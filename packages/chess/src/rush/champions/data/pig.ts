@@ -5,7 +5,7 @@ import type { ChampionDef } from "../types.ts";
 export const PIG: ChampionDef = {
   id: "pig",
   name: "Wrangler",
-  cost: 4,
+  cost: 4, wide: 700,
   passive: {
     name: "Lasso", text: "His lasso drags one piece of theirs back 2 squares.", every: s(5),
     parts: [
@@ -13,7 +13,7 @@ export const PIG: ChampionDef = {
     ],
   },
   ult: {
-    name: "Showdown", text: "He draws on their strongest piece in your half, and he nearly always beats it.", fills: s(16),
+    name: "Showdown", text: "He takes on the strongest piece of theirs in your half, and he wins 9 times out of 10.", fills: s(16),
     parts: [
       { do: "touch", look: "showdown", pick: { who: "theirs", by: "worth", ranks: 4 }, chance: 90, each: [{ do: "damage", amount: 400 }] },
     ],

@@ -111,7 +111,8 @@ export class Stage {
           if (to[0]) body.look(to[0].x - e.x);
         }
         if (!laid || hasLook(e.by, name, "touch")) {
-          const { ms } = lookOf(e.by, name, "touch");
+          const { ms, hops } = lookOf(e.by, name, "touch");
+          if (body && hops && to[0]) body.hop = { at: now, ...hops, dx: to[0].x - e.x, dy: to[0].y - e.y };
           this.add({ kind: "touch", at: now, ms, side: e.side, by: e.by, look: name, seed: b.nextId + e.x, champ: body?.id ?? null, from: { x: e.x, y: e.y }, ids: to.map((o) => o.id), to: to.map(({ x, y }) => ({ x, y })) });
         }
       } else if (e.e === "shotHit") this.end(e, now, "hit", e);
@@ -316,6 +317,9 @@ export class Stage {
       }
     };
     basic(true);
+    // (Leaping onto a piece and back, he's drawn over where he is.)
+    const hop = body.hop && leapt(body.hop, v.now - body.hop.at);
+    if (hop) (x += (hop.x / SQUARE) * v.sq), (y -= (hop.y / SQUARE + hop.high) * v.sq);
     this.heads.set(c.id, drawChampion(v.g, body, { x, y, sq: v.sq, now: v.now, windup: WINDUP_MS, frozen: c.on.some((s) => s.effect === "frozen"), weak: c.hp < c.maxHp * 0.3 }));
     basic(false);
   }
@@ -330,6 +334,14 @@ export class Stage {
   }
 }
 
+/** Where he is in his leap, from where he stands, and how high (squares). */
+function leapt(h: NonNullable<Body["hop"]>, ms: number): { x: number; y: number; high: number } | null {
+  if (ms < 0 || ms >= h.out + h.back) return null;
+  const there = ms < h.out;
+  const t = there ? ms / h.out : (ms - h.out) / h.back;
+  const k = there ? t : 1 - t;
+  return { x: h.dx * k, y: h.dy * k, high: Math.sin(t * Math.PI) * 0.8 + 0.45 * (there ? t : 1 - t) };
+}
 const nearest = (b: Battle, c: Champ): Unit | null => {
   let best: { u: Unit; d: number } | null = null;
   for (const u of b.units) {

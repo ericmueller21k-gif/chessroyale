@@ -5,7 +5,7 @@ import type { ChampionDef } from "../types.ts";
 export const CHANDY: ChampionDef = {
   id: "chandy",
   name: "Chandy",
-  cost: 6,
+  cost: 6, wide: 650,
   passive: {
     name: "Pot Shots", text: "Every second he shoots the nearest piece of theirs, and he shields your edge from one that is about to cross.", every: s(1),
     parts: [
