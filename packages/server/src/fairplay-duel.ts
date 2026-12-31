@@ -28,6 +28,7 @@ import type { JudgeReport } from "@chessroyale/chess";
 import type { Sql, User } from "./accounts.ts";
 import { LINKED_SQL, caseOf, isResident, logCase, raiseCase, setCase, type Case } from "./fairplay.ts";
 import { adoptPool, lockPool, setPoolLevel } from "./fairplay-pool.ts";
+import { SERVER_WAIT_SQL, WAIT_TIERS, raiseWaits } from "./fairplay-queue.ts";
 import { ACCOUNT_THERE } from "./ledger.ts";
 import { counted } from "./query-count.ts";
 import { overloaded } from "./reads.ts";
@@ -717,12 +718,6 @@ async function decisionTop(sql: Sql, userId: string, c?: Case | null): Promise<n
 
 /** Why a settled side waits for the deep check when nobody scored some of its plies (our program's wait ran out). */
 const WANT_MISSING = "plies nobody scored (our program's wait ran out)";
-/** The values `server_wait` takes for a waiting side: its tier (core duelDeepTier, 0 to 3) + 1. */
-const WAIT_TIERS = [1, 2, 3, 4] as const;
-/** A row's `server_wait` from its sides: the most urgent waiting side's tier + 1, 0 when neither waits. */
-const SERVER_WAIT_SQL = `CASE WHEN json_extract(checked, '$.w.want') IS NULL AND json_extract(checked, '$.b.want') IS NULL THEN 0 ELSE MIN(
-  CASE WHEN json_extract(checked, '$.w.want') IS NULL THEN 9 ELSE COALESCE(json_extract(checked, '$.w.t'), 3) END,
-  CASE WHEN json_extract(checked, '$.b.want') IS NULL THEN 9 ELSE COALESCE(json_extract(checked, '$.b.t'), 3) END) + 1 END`;
 
 /**
  * A game's check from the numbers in, for each person: our program's number for each ply where it scored one (a game against a resident:
@@ -976,11 +971,12 @@ async function riseOf(sql: Sql, userId: string, now: number, rating: number | un
 }
 
 /** How many of each tier's newest waiting games the deep check's list looks through for a player at watch, in review or reported. */
-const DEEP_SCAN = 100;
+export const DEEP_SCAN = 100;
 
 /**
- * The deep check's list (GET /api/admin/residents/deep, residents.ts): the sides waiting, in core's order (duelDeepOrder: reported games
- * and a player in review's or at watch's, whatever their age, then the first `duel.deep.candidates` by their stored tier), each with its
+ * The deep check's list (GET /api/admin/residents/deep, residents.ts): the sides waiting, in core's order (duelDeepOrder) from two
+ * looks: the first `duel.deep.candidates` by their stored tier, and among the newest DEEP_SCAN of each tier, those reported or of a player
+ * at watch, in review or the pool. An older game of theirs is found by its tier, which the case or the report moved up (raiseWaits). Each has its
  * level and plies. A side nobody acts on (a resident's, a deleted player's) or with nothing to read stops waiting. `slot`: the loop of
  * `slots`.
  */
@@ -988,7 +984,7 @@ export async function residentsDeepList(sql: Sql, limit = 1, now = Date.now(), s
   const want = Math.max(1, Math.min(RESIDENT_LIST_MAX, Math.floor(limit)));
   const n = FAIRPLAY.duel.deep.candidates;
   const cols = GAME_COLS.split(", ").map((c) => `g.${c}`).join(", ");
-  // (Among the newest DEEP_SCAN of each tier, along the index of those waiting: every one of them was read before.)
+  // (Along the index of those waiting, a tier at a time: every waiting game was read before.)
   const newest = WAIT_TIERS.map((k) => `SELECT * FROM (SELECT ${GAME_COLS} FROM ranked_1v1_games INDEXED BY ranked_1v1_games_wait WHERE server_wait = ${k} AND server_wait > 0 ORDER BY ended_at DESC LIMIT ${DEEP_SCAN})`).join(" UNION ALL ");
   const first = await sql.all<GameRow>(
     `SELECT ${cols} FROM (${newest}) g WHERE (
@@ -1151,19 +1147,22 @@ export async function duelRun(sql: Sql, now: number, opts: { queries?: number } 
 /**
  * Ends the deep check's waits at tier 2 or 3 (new accounts, fast risers, plies nobody scored) for games `deep.waitDays` old or more: the
  * devices' numbers stand (the #1127 review's S5). At launch nearly every account is new, so tier 2 alone outgrows the host, and the list
- * and the late scan (residentsJudgeList) read the oldest waiting rows: a stale backlog would hide newer games. Reported games and the games
- * of a player at watch or review wait until they're read, whatever tier their side stored (a report or a case can come after the game
- * settled: the delta review's D2; the same test as the deep list's first query). Three statements a run; the last touches only rows whose
- * every waiting side was at tier 2 or 3 (N-b).
+ * and the late scan (residentsJudgeList) read the oldest waiting rows: a stale backlog would hide newer games. A reported side, and
+ * one of a player at watch, in review or the pool, waits until it's read (the delta review's D2): a case or a report moves it up as it comes
+ * (raiseWaits), and one still at tier 2 or 3 here (it waited before that rule) goes up to that tier now, where the list finds it. Three
+ * statements a run; the last touches only rows whose every waiting side was at tier 2 or 3 (N-b).
  */
 export async function endStaleWaits(sql: Sql, now: number): Promise<void> {
   const before = now - FAIRPLAY.duel.deep.waitDays * 86_400_000;
   for (const c of ["w", "b"] as const) {
+    const user = c === "w" ? "white_id" : "black_id";
     await sql.run(
-      `UPDATE ranked_1v1_games AS g SET checked = json_remove(g.checked, '$.${c}.want', '$.${c}.t')
-       WHERE g.server_wait > 0 AND g.ended_at < ? AND json_extract(g.checked, '$.${c}.want') IS NOT NULL AND COALESCE(json_extract(g.checked, '$.${c}.t'), 3) >= 2
-         AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.match = substr(g.id, 1, 5) AND r.target IN (g.white_id, g.black_id))
-         AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (g.white_id, g.black_id) AND c.status IN ('review', 'watch', 'pool'))`,
+      `UPDATE ranked_1v1_games AS g SET checked = CASE
+         WHEN EXISTS (SELECT 1 FROM fairplay_cases k WHERE k.user_id = g.${user} AND k.status IN ('review', 'pool'))
+           OR EXISTS (SELECT 1 FROM reports r WHERE r.match = substr(g.id, 1, 5) AND r.target = g.${user}) THEN json_set(g.checked, '$.${c}.t', 0)
+         WHEN EXISTS (SELECT 1 FROM fairplay_cases k WHERE k.user_id = g.${user} AND k.status = 'watch') THEN json_set(g.checked, '$.${c}.t', 1)
+         ELSE json_remove(g.checked, '$.${c}.want', '$.${c}.t') END
+       WHERE g.server_wait > 0 AND g.ended_at < ? AND json_extract(g.checked, '$.${c}.want') IS NOT NULL AND COALESCE(json_extract(g.checked, '$.${c}.t'), 3) >= 2`,
       before,
     );
   }
@@ -1262,11 +1261,7 @@ export async function duelRelevel(sql: Sql, userId: string, now: number): Promis
     return { verdict, acted: "none" };
   }
   // (Watch or more: every other side of theirs already waiting goes to tier 1: the delta review, D2.)
-  for (const c of ["w", "b"] as const)
-    await sql.run(
-      `UPDATE ranked_1v1_games SET checked = json_set(checked, '$.${c}.t', 1), server_wait = MIN(server_wait, 2) WHERE ${c === "w" ? "white_id" : "black_id"} = ? AND server_wait > 0 AND json_extract(checked, '$.${c}.t') > 1 AND json_extract(checked, '$.${c}.want') IS NOT NULL`,
-      userId,
-    );
+  await sql.batch(raiseWaits(userId, 1));
   const stored = await sql.first(
     `INSERT INTO fairplay_duel (user_id, level, score, verdict, at) SELECT ?, ?, ?, ?, ? WHERE ${ACCOUNT_THERE}
      ON CONFLICT (user_id) DO UPDATE SET level = excluded.level, score = excluded.score, verdict = excluded.verdict, at = excluded.at RETURNING user_id`,
