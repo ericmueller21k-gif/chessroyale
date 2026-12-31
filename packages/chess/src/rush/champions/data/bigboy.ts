@@ -5,7 +5,7 @@ import type { ChampionDef } from "../types.ts";
 export const BIGBOY: ChampionDef = {
   id: "bigboy",
   name: "Big Boy",
-  cost: 6, drawn: 1300, hp: 105,
+  cost: 6, drawn: 1300, hp: 90,
   passive: {
     name: "Candy Block", text: "He puts a candy block in front of the piece of theirs nearest your edge.", every: s(3.5),
     parts: [

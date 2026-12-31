@@ -5,7 +5,7 @@ import type { ChampionDef } from "../types.ts";
 export const ALFIL: ChampionDef = {
   id: "alfil",
   name: "Alfil",
-  cost: 7, drawn: 1350, wide: 750, hp: 125,
+  cost: 7, drawn: 1350, wide: 750, hp: 108,
   passive: {
     name: "Tusks", text: "He shoves back a piece of theirs that comes near him.", every: s(3),
     parts: [

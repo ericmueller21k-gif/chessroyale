@@ -6,7 +6,7 @@ export const BIRDIE: ChampionDef = {
   id: "birdie",
   name: "Birdie",
   cost: 6, drawn: 1400,
-  wide: 800, hp: 100,
+  wide: 800, hp: 90,
   passive: {
     name: "Toot", text: "He toots his train's horn and shoves a piece of theirs back a square.", every: s(7),
     parts: [
