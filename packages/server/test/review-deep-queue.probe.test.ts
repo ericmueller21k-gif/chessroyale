@@ -22,7 +22,7 @@ function reportOf(fen: string, played: string, ply: number): JudgeReport {
 }
 async function world() {
   const m = memoryDb(); const { sql } = m; await ensureSchema(sql);
-  const p = []; for (let i = 0; i < 8; i++) p.push((await createGuest(sql, T0, `P${i}`)).user);
+  const p: Awaited<ReturnType<typeof createGuest>>["user"][] = []; for (let i = 0; i < 8; i++) p.push((await createGuest(sql, T0, `P${i}`)).user);
   const game = async (id: string, w: number, b: number, at: number, seed = 5) => {
     const moves = line(seed);
     await recordDuel(sql, { id, players: { w: p[w]!.id, b: p[b]!.id }, control: "blitz", result: "1-0", reason: "resign", moves, times: moves.map(() => 3000), startedAt: at - 5 * MIN, endedAt: at });
