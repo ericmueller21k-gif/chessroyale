@@ -5,8 +5,8 @@
  * ShopRoom); on the marks a beat; a hold while the last of them step back to watch (SHOP_FEEL.zebra.setup.holdMs); his line ("Hope you
  * studied. Pop!"); his `breadPop` (Eric: "he pulls out his bread and holds it like a rifle … a little pop, and then he just starts
  * laughing"); Beanie's line over him ("Ha! He always does that."); his bread splash as the wipe (Eric: "loaves of bread as the splash screen":
- * zebra-intro-art.ts INTRO_ZEBRA_STORM and _FRONT, played as Ginger's blizzard is). No God King attack. His moves and his figure are his art's (shops/zebra-don.ts, a copy
- * of the art branch's until his boss lands). Played only once his boss is in the game (shops.ts canChallengeInside).
+ * zebra-intro-art.ts INTRO_ZEBRA_STORM and _FRONT, played as Ginger's blizzard is). No God King attack. His moves and his figure are his battle's own
+ * drawing (shops/zebra-don.ts). Played only once his boss is in the game (shops.ts canChallengeInside).
  */
 import { CHALLENGE_FEEL } from "../challenge.ts";
 import { SHOP_FEEL } from "../../feel.ts";
