@@ -177,6 +177,7 @@ export class Painter {
     this.order.length = 0;
     for (const u of b.units) this.order.push(u);
     this.order.sort((p, q) => q.y - p.y || p.id - q.id);
+    this.effects(now, true);
     let falling = 0;
     for (const f of this.fallen) {
       if (now - f.at >= (isDrawn(f.kind) ? GOING_MS : HERO_GOING_MS)) continue;
@@ -204,7 +205,7 @@ export class Painter {
 
     this.arrow(1, now);
     this.arrow(0, now);
-    this.effects(now);
+    this.effects(now, false);
   }
 
   /** Your arrow's file, lit, with how far the wind in your hand would carry the piece. */
@@ -290,6 +291,7 @@ export class Painter {
     const spin = Math.min(1, (now - l.turn) / 300);
     const grow = born < 1 ? 0.72 + 0.28 * easeOut(born) + Math.sin(born * Math.PI) * 0.16 : 1;
     const up = (u.dir === 1) !== (spin < 1 && Math.cos(spin * Math.PI * 3) < 0);
+    this.wears(u, x, y, big, now, true);
     const drop = !isDrawn(u.kind) && now - l.born < HERO_DROP_MS;
     const t = frozen ? 0 : drop ? now - l.born : now - l.since + (state === "walk" ? (u.id % 6) * 85 : 0);
     this.figure(u.kind, u.side, drop ? "drop" : state, t, x, y - (drop ? leap : 0), up, u.dx, u.wind * TICK_MS, grow, alpha, look);
@@ -308,9 +310,8 @@ export class Painter {
         g.stroke();
       }
     }
+    this.wears(u, x, y, big, now, false);
     for (const o of u.on) {
-      const worn = WORN[o.effect];
-      if (worn) this.raw(() => drawEffect(g, { id: worn, t: now, px: sq * this.dpr, x: x * this.dpr, y: y * this.dpr, side: u.side, big }));
       const ring = RINGS[o.effect];
       if (!ring) continue;
       g.strokeStyle = ring;
@@ -328,6 +329,13 @@ export class Painter {
     }
   }
 
+  /** The shield, flames or goo a piece wears. */
+  private wears(u: Unit, x: number, y: number, big: number, now: number, under: boolean): void {
+    for (const o of u.on) {
+      const id = WORN[o.effect];
+      if (id && EFFECTS[id].under === under) this.raw(() => drawEffect(this.g, { id, t: now, px: this.sq * this.dpr, x: x * this.dpr, y: y * this.dpr, side: u.side, big }));
+    }
+  }
   /** Draws in the screen's own pixels: the figures copy their pictures to whole ones. */
   private raw(draw: () => void): void {
     this.g.setTransform(1, 0, 0, 1, Math.round(this.shake * this.dpr), 0);
@@ -403,7 +411,8 @@ export class Painter {
     }
   }
 
-  private effects(now: number): void {
+  /** What just happened: what lies on the ground under the pieces, the rest over them. */
+  private effects(now: number, under: boolean): void {
     const { g, sq, dpr } = this;
     // (Rings and dust end at the board's own edge.)
     g.save();
@@ -415,7 +424,7 @@ export class Painter {
       if (now - f.at >= lasts(f)) continue;
       this.fx[kept++] = f;
       const t = now - f.at;
-      if (t < 0) continue;
+      if (t < 0 || (f.kind === "effect" && EFFECTS[f.id].under) !== under) continue;
       const [x, y] = [this.px(f.x), this.py(f.y) + (f.kind === "effect" || f.kind === "bolt" ? sq * FEET : 0)];
       if (f.kind === "cross") {
         const out = easeOut(t / CROSS_MS);
