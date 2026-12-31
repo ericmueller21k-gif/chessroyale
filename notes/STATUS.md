@@ -18,6 +18,11 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+**23:04Z Dec 31.** Eric (message 251): wants our own anti-cheat engine, "feed it data and it spits out" how likely each kind of cheating is; "the best anti-cheat chess system". Brief `case-reader.md`; lead session_01JuCWRtzK5BdM6e4Jjv9TRF
+(claude/case-reader), people session_01JuCWRshoMrTsGtJPryYBTB (claude/case-people), exam session_01JuCWRsb82UXtJx5iJxaQgE (claude/case-exam). A reading only: it runs beside today's rules and is logged first.
+after-caught's design approved (stops at the lock, `holdFrom`; building on claude/after-caught, full lane; the release rule waits for the big samples). fairplay-runs-itself's design approved: now (a) reply-to on fair-play emails,
+(b) reviews that close themselves, (c) mockups of the /contact form and "Needs you" (Eric sees the form first). The scheduled reader and support mail into the list: after the opening.
+
 **23:02Z Dec 31.** Merged and live: #1989, #1990 (Chess Town), #1991 (1 v 1). Open: #1992 (Squads), #1993 (50 v 50 double tap), #1994 (town table test; mine).
 Eric (messages 249, 250): the reports fix stays public ("the risk we're taking"); about 12 cents a day per 1,000 players of extra server cost is fine; keep the anti-cheat group going a couple more hours, blatant
 users faster, part-time ones sooner; people flagged by mistake are watched until the number falls. New helpers: session_01JuCWRs95cnjMGpLHsu9cwE (what happens once it's sure, brief after-caught.md: design first),
