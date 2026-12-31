@@ -73,10 +73,10 @@ is `RUSH.champs` (settings.ts), and each champion is one file of data, `champion
 - **Playing:** `newBattle(seed, [[], []], [deck, deck])` with 10 ids a side (`championDeck(seed)` is a ready-made one). A side's `champs` holds the
   champion bar (`bar`), the 5 cards you see (`cards`; null is an empty place) and the rest (`deck`). A tap is `{ side, do: "champ", slot, champ }`.
   It takes the cost from both bars, and the next card comes into the same slot. `whyNot` (`hand.ts`) says why a card can't be played now.
-- **Points:** in a battle with champions each crossing scores one more at level 2 and two more at level 3 (`RUSH.champs.extraPoints`; the `crossed` event's `points` has it in).
+- **Points:** in a battle with champions each crossing at level 3 scores one more (`RUSH.champs.extraPoints`; the `crossed` event's `points` has it in).
 - **His room:** half his width is `RUSH.champs.wide` (or his own `wide`) and half his depth `deep`, both ways from `x` and `y`. Pieces that fight him
   stand at its edge, so his drawing fits inside it and hides none of them. `reach` in a pick is measured from that edge.
-- **On the board:** `b.champs`. He drops in on the arrow's file, walks out and wanders, and steps in the way of a piece that comes close. He hits back at what presses on him (`RUSH.champs.hit`). Pieces of the other side stop at him and wear him down.
+- **On the board:** `b.champs`. He drops in on the arrow's file at `RUSH.champs.wander.from`, walks out a little and wanders (never nearer to his edge than that, or his head and bars would be off the board), and steps in the way of a piece that comes close. He hits back at what presses on him (`RUSH.champs.hit`). Pieces of the other side stop at him and wear him down.
   `ult` out of his ult's `fills` is the bar over his head, `doing` is what's still to come of an ult he has started, and `on` is as a piece's.
 - **What they do** is made of five parts (`Part` in `champions/types.ts`): `touch` (something happens to pieces he picks), `shot` (flies up a file),
   `field` (lies on the ground, or roams), `wall` and `send`, with `oneOf` for luck. What happens to a piece is an `Effect`: a status, damage, wind

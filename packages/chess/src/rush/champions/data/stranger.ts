@@ -5,7 +5,7 @@ import type { ChampionDef } from "../types.ts";
 export const STRANGER: ChampionDef = {
   id: "stranger",
   name: "The Stranger",
-  cost: 8, hp: 115,
+  cost: 8, hp: 140,
   passive: {
     name: "Frostfire", text: "He freezes one piece of theirs, and when the ice breaks it burns.", every: s(6),
     parts: [
@@ -17,9 +17,9 @@ export const STRANGER: ChampionDef = {
     ],
   },
   ult: {
-    name: "The Storm of Two Worlds", text: "A storm of fire and ice roams the board for 7 seconds, and it freezes and burns the pieces of theirs it passes over.", fills: s(29),
+    name: "The Storm of Two Worlds", text: "A storm of fire and ice roams the board for 7 seconds, and it freezes and burns the pieces of theirs it passes over.", fills: s(26),
     parts: [
-      { do: "field", look: "storm", place: { at: "rank", rank: 3, files: 1 }, size: [1200, 1200], steps: s(7), who: "theirs", every: s(3), roams: 90, each: [{ do: "status", status: "frozen", steps: s(1) }, { do: "status", status: "burning", steps: s(2), power: 1 }] },
+      { do: "field", look: "storm", place: { at: "rank", rank: 3, files: 1 }, size: [1200, 1200], steps: s(7), who: "theirs", every: s(3), roams: 90, each: [{ do: "status", status: "frozen", steps: s(1) }, { do: "status", status: "burning", steps: s(2.5), power: 1 }] },
     ],
   },
 };

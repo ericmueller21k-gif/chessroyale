@@ -9,14 +9,14 @@ export const CHANDY: ChampionDef = {
   passive: {
     name: "Pot Shots", text: "Every second he shoots the nearest piece of theirs, and he shields your edge from one that is about to cross.", every: s(1),
     parts: [
-      { do: "touch", look: "shot", pick: { who: "theirs", by: "him", reach: 5000 }, each: [{ do: "damage", amount: 5 }] },
+      { do: "touch", look: "shot", pick: { who: "theirs", by: "him", reach: 5000 }, each: [{ do: "damage", amount: 6 }] },
       { do: "wall", look: "shield", place: { at: "piece", pick: { who: "theirs", ranks: 1.8 }, ahead: 550 }, steps: s(1), hp: 20 },
     ],
   },
   ult: {
-    name: "Rapid Fire", text: "He fires 12 hard shots, each at the piece of theirs nearest your edge.", fills: s(20),
+    name: "Rapid Fire", text: "He fires 12 hard shots, each at the piece of theirs nearest your edge.", fills: s(18),
     parts: [
-      { do: "touch", look: "rapid", pick: { who: "theirs" }, times: 12, again: 3, each: [{ do: "damage", amount: 18 }] },
+      { do: "touch", look: "rapid", pick: { who: "theirs" }, times: 12, again: 3, each: [{ do: "damage", amount: 23 }] },
     ],
   },
 };

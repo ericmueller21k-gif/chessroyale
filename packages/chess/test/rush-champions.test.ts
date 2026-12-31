@@ -71,7 +71,7 @@ describe("a champion on the board", () => {
         expect(b.sides[side].points).toBe(points);
       }
   });
-  it("walks out, then wanders in his own three ranks, never far from where he came in", () => {
+  it("lands and walks out, then wanders in his own three ranks, never far from where he came in and never too near his edge to be seen whole", () => {
     for (const side of [0, 1] as const) {
       const b = ready(["dash"], ["dash"]);
       play(b, side, 6);
@@ -79,7 +79,8 @@ describe("a champion on the board", () => {
       const seen = new Set<number>();
       for (let i = 0; i < 1500; i++) {
         step(b, []);
-        expect(up(side, c.y)).toBeGreaterThanOrEqual(RUSH.startY);
+        // (From the moment he lands: nearer to his edge, his head and both bars would be off the board.)
+        expect(up(side, c.y)).toBeGreaterThanOrEqual(1700);
         expect(up(side, c.y)).toBeLessThanOrEqual(3000);
         expect(Math.abs(c.x - 6500)).toBeLessThanOrEqual(HOW.wander.side);
         expect(c.x).toBeLessThanOrEqual(LENGTH - HOW.wide);

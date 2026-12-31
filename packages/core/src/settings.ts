@@ -10070,18 +10070,18 @@ export const RUSH = {
   champs: {
     bar: { start: 1000, max: 8000, perStep: 9, byLevel: [100, 130, 170] },
     deck: 10, shown: 5, out: 2,
-    /** What each crossing scores on top of the piece's own points, at each level, in a battle with champions: they hold pieces up, and with one more at level 2 and two at level 3 few battles last until the whistle. */
-    extraPoints: [0, 1, 2],
+    /** What each crossing scores on top of the piece's own points, at each level, in a battle with champions: they hold pieces up, and with one more at level 3 few battles last until the whistle. */
+    extraPoints: [0, 0, 1],
     /** His life, by his cost (1 to 8). */
-    hp: [35, 50, 65, 80, 95, 110, 125, 140],
+    hp: [55, 72, 88, 104, 118, 132, 148, 165],
     /** What he does to each piece that presses on him, a step, by his cost: attacking him costs pieces. */
     hit: [1, 1, 2, 2, 3, 3, 4, 4],
     /** Half the room he takes, across the files and along them: about his drawing, so whoever fights him stands clear of it. A broad one has his own `wide`. */
     wide: 500, deep: 1000, speed: 32,
     /** Steps he takes to drop in, out of everyone's reach. */
     drop: 12,
-    /** He walks out this far from his edge, then wanders between these two, this far to each side of where he came in. He stands around for `pause` steps (from, to). A piece this close to him along the files (`meets`) finds him in its way. */
-    walksTo: 2000, wander: { from: 1000, to: 2100, side: 1500 }, pause: [10, 50], meets: 3500,
+    /** He lands at `from`, walks out to `walksTo`, then wanders between `from` and `to` (from his edge; nearer to it, his head and both bars would be off the board), this far to each side of where he came in. He stands around for `pause` steps (from, to). A piece this close to him along the files (`meets`) finds him in its way. */
+    walksTo: 2100, wander: { from: 1800, to: 2500, side: 1500 }, pause: [10, 50], meets: 3500,
     /** The ult's bar when he comes in, in percent, and the steps between his starting it and its first part. */
     ultStart: 75, windup: 10,
     /** How long a freeze, a slow or a hold lasts on him, in percent. */
