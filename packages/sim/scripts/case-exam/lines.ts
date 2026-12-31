@@ -1,6 +1,6 @@
 /**
  * The case reader's exam (notes/briefs/case-reader.md on the director's notes): the shared file's lines, one side of one judged game each
- * (claude/case-people's judge.ts writes them, always sealed), made ready for a reader, and an engine user planted in an honest player's games.
+ * (anticheat-people/score.ts writes them, always sealed), made ready for a reader, and an engine user planted in an honest player's games.
  *
  * Every player a reader sees, honest or planted, goes through `ready`, so how a player was made never tells them apart: no second engine's
  * moves (`other`: the engine planted), no opponent's moves (the positions no longer follow from a planted one), only the fields listed.
