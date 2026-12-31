@@ -35,10 +35,11 @@ import {
   RANKED_1V1,
   glickoUpdate,
 } from "@chessroyale/core";
-import { duelAnchor } from "@chessroyale/anticheat";
+import { duelAnchor, duelSkip } from "@chessroyale/anticheat";
 import {
   HumanUciEngine,
   runQuickJob,
+  type MoveScore,
   type UciEngine,
 } from "@chessroyale/chess";
 import { createNodeEngine } from "@chessroyale/chess/node";
@@ -137,6 +138,11 @@ export interface Judged {
   /** An anchored side's prices at the top of their rating (the review's level since #1157's Fable point 5): the scale run. */
   humanTop?: [number, number, number];
   maia?: [string, number][];
+  /** The case reader's people (anticheat-people): her 20 likeliest at each of `levels`, in order, and another engine's three best moves. */
+  maiaLv?: [string, number][][];
+  other?: string[];
+  /** Moves outside the judge's top 8 it scored on their own: Maia's likely ones (the pricing's: where the top 8 are all sound), and `other`'s. */
+  more?: [string, number][];
   /** A mistake's move: Maia's chance of it at MISTAKE_LEVELS (her 20 likeliest; past them, the rest shared out): the `mistakes` pass. */
   lv?: number[];
 }
@@ -401,7 +407,13 @@ export async function judgeSide(
   side: Pick<Side, "side" | "level" | "moves">,
   engine: UciEngine,
   maiaReady: () => Promise<HumanUciEngine>,
-  opts: { top?: number; keepMaia?: boolean } = {},
+  opts: {
+    top?: number;
+    keepMaia?: boolean;
+    /** Maia's answers kept at these levels (`maiaLv`), and Maia and `other` asked only on the moves that count (duelSkip). */
+    levels?: readonly number[];
+    other?: (fen: string) => Promise<string[]>;
+  } = {},
 ): Promise<Judged[]> {
   const parity = side.side === "w" ? 0 : 1;
   const fens = duelPositions(side.moves);
@@ -454,13 +466,32 @@ export async function judgeSide(
       return seen.get(k)!;
     },
   };
+  const priced = (j: Judged) =>
+    !!j.m && (!opts.levels || duelSkip({ ...j.m, thinkMs: 0 }) === null);
+  // (What the pricing scores on its own is kept too, for the levels read.)
+  const more = new Map<string, Map<string, number>>();
+  const scorer: Pick<UciEngine, "scoreMoves"> = opts.levels
+    ? {
+        scoreMoves: async (fen, moves) => {
+          let had = more.get(fen);
+          if (!had) more.set(fen, (had = new Map()));
+          const fresh = moves.filter((m) => !had.has(m));
+          if (fresh.length)
+            for (const x of await engine.scoreMoves(fen, fresh))
+              had.set(x.move, x.expected);
+          return moves.flatMap((move) =>
+            had.has(move) ? [{ move, expected: had.get(move)! } as MoveScore] : [],
+          );
+        },
+      }
+    : engine;
   const ask = {
     game: "",
     side: side.side,
     moves: side.moves,
     level: side.level,
     plies: out
-      .filter((j) => j.m)
+      .filter(priced)
       .map((j) => ({
         ply: j.ply,
         near: j.m!.classes.near,
@@ -472,16 +503,32 @@ export async function judgeSide(
           : {}),
       })),
   };
-  const prices = await priceSide(once, ask, engine);
+  const prices = await priceSide(once, ask, scorer);
+  for (const level of opts.levels ?? [])
+    if (level !== side.level) await priceSide(once, { ...ask, level }, scorer);
   // (An anchored side priced again at the top of their rating, as the residents' program does since #1157: the review's level.)
   const top =
     typeof opts.top === "number" && opts.top !== side.level
-      ? await priceSide(once, { ...ask, level: opts.top }, engine)
+      ? await priceSide(once, { ...ask, level: opts.top }, scorer)
       : null;
   for (const j of out) {
-    if (!j.m) continue;
+    if (!j.m || !priced(j)) continue;
     j.human = prices[String(j.ply)];
     if (top) j.humanTop = top[String(j.ply)];
+    if (opts.other) {
+      j.other = await opts.other(fens[j.ply]!);
+      const unscored = j.other.filter((m) => !j.scores!.some((x) => x[0] === m));
+      if (unscored.length) await scorer.scoreMoves(fens[j.ply]!, unscored);
+    }
+    const extra = more.get(fens[j.ply]!);
+    if (extra?.size) j.more = [...extra].map(([m, e]) => [m, r4(e)]);
+    if (opts.levels) {
+      j.maiaLv = [];
+      for (const level of opts.levels) {
+        const a = await once.candidates(fens[j.ply]!, level, null, { temperature: 0, topP: 1, multipv: 20 });
+        j.maiaLv.push((a?.moves ?? []).map((c: { move: string; p: number }) => [c.move, r4(c.p)] as [string, number]));
+      }
+    }
     if (opts.keepMaia === false) continue;
     const a = await once.candidates(fens[j.ply]!, side.level, null, {
       temperature: 0,
