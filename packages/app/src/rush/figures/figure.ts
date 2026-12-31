@@ -1,13 +1,15 @@
 /**
- * Drawing a Rush piece: `drawFigure(g, { kind, side, state, t, px, x, y, up })`, one call a piece a frame. Each picture is made once, at the
- * drawing's own size, onto a shared sheet; after that a piece is two copies (its body and its key). `figureSteps` makes them ahead, in small
+ * Drawing a Rush piece: `drawFigure(g, { kind, side, state, t, px, x, y, up })`, one call a piece a frame. Its shapes come painted
+ * (shapes.txt, from shape-art.ts); each is colored once, at the drawing's own size, onto a shared sheet; after that a piece is two copies
+ * (its body and its key). `figureSteps` makes them ahead, in small
  * steps for behind the loading screen. Nothing here keeps time or knows the rules.
  */
 import type { Side, UnitKind } from "../../../../chess/src/rush/types.ts";
-import { renderFrame } from "../../characters/sprite.ts";
 import { LOOKS, paletteOf } from "./palette.ts";
-import { ART, build, buildKey, DRAWN, type Drawn } from "./pieces.ts";
-import { poseOf, TIMES, type PoseName } from "./pose.ts";
+import { ART, DRAWN, type Drawn } from "./pieces.ts";
+import { TIMES, type PoseName } from "./pose.ts";
+import { ASIDES, asidesOf, bodyId, keyId, KEY_FRAMES, paintShape, readShapes, RIM_KEY, viewOf, type Shape } from "./shape-art.ts";
+import SHAPES from "./shapes.txt?raw";
 
 export type FigureState = PoseName;
 export type FigureLook = keyof typeof LOOKS;
@@ -36,33 +38,17 @@ export interface FigureDraw {
   alpha?: number;
 }
 
-/** A picture's frame, in the drawing's pixels, and where the feet are in it: room for the king falling over (test/rush-figures.test.ts). */
-export const W = 86;
-export const H = 84;
-export const FOOT = [43, 61] as const;
-/** The picture for a sideways step is turned this far from straight. */
-const ASIDE = 32;
-const ASIDES: ReadonlySet<PoseName> = new Set<PoseName>(["walk", "act"]);
-const KEY_FRAMES = 8;
 /** How long going takes: it falls, lies and fades. */
 export const GOING_MS = 700;
 export const ACT_MS = TIMES.act.frames * TIMES.act.ms;
 
 export interface Cell { page: HTMLCanvasElement; x: number; y: number; w: number; h: number; /** Its top left from the feet. */ left: number; top: number }
-interface Shape { rows: string[]; key: readonly [number, number] | null }
 
+let painted: Map<string, () => Shape> | null = null;
 const shapes = new Map<string, Shape>();
-/** A pose's picture as palette keys: the same for both sides and every look. */
-function shapeOf(kind: Drawn, name: PoseName, i: number, view: number): Shape {
-  const id = `${kind}|${name}|${i}|${view}`;
+function shapeOf(id: string): Shape {
   let s = shapes.get(id);
-  if (!s) shapes.set(id, (s = build(kind, poseOf(name, i)).draw(W, H, FOOT[0], FOOT[1], view)));
-  return s;
-}
-function keyShape(small: boolean, i: number, view: number): Shape {
-  const id = `key|${small}|${i}|${view}`;
-  let s = shapes.get(id);
-  if (!s) shapes.set(id, (s = buildKey((i / KEY_FRAMES) * 180, small).draw(W, H, FOOT[0], FOOT[1], view)));
+  if (!s) shapes.set(id, (s = (painted ??= readShapes(SHAPES)).get(id)?.() ?? paintShape(id)));
   return s;
 }
 
@@ -70,44 +56,49 @@ function keyShape(small: boolean, i: number, view: number): Shape {
 const PAGE = 512;
 let page: { g: CanvasRenderingContext2D; x: number; y: number; row: number } | null = null;
 const cells = new Map<string, Cell>();
-export function cellOf(id: string, rows: () => readonly string[], palette: Record<string, string>, foot: readonly [number, number] = FOOT, outline = true, halo?: string): Cell {
-  return cells.get(id) ?? keep(id, foot, () => {
-    // Only the part of it that's drawn, with room for its outline and rim: most of a frame is empty.
-    const all = rows();
-    if (!all.some((r) => /[^.]/.test(r))) return { w: 1, h: 1, data: new Uint8ClampedArray(4) };
-    const drawn = all.flatMap((r, y) => (/[^.]/.test(r) ? [y] : []));
-    const left = Math.min(...drawn.map((y) => all[y]!.search(/[^.]/)));
-    const right = Math.max(...drawn.map((y) => all[y]!.replace(/\.+$/, "").length));
-    const grid = all.slice(drawn[0], drawn[drawn.length - 1]! + 1).map((r) => r.slice(left, right));
-    const [w, h] = [right - left + 4, grid.length + 4];
-    const pic = renderFrame({ id: "rush", name: "", w, h, foot, palette, halo, parts: { it: { grid, outline } }, anims: {} }, { ms: 0, layers: [{ part: "it", x: 2, y: 2 }] });
-    return { ...pic, foot: [foot[0] - left + 2, foot[1] - drawn[0]! + 2] };
-  });
+/** A shape's picture in a side's colors and a look, made once. */
+export function cellOf(shape: string, side: Side, look?: FigureLook): Cell {
+  const id = `${shape}|${side}|${look ?? ""}`;
+  return cells.get(id) ?? keep(id, shapeOf(shape), () => inkOf(side, look));
 }
-/** Puts a picture on a sheet, trimmed to what it draws, once per `id`. */
-export function keep(id: string, foot: readonly [number, number], make: () => { w: number; h: number; data: Uint8ClampedArray; foot?: readonly [number, number] }): Cell {
+/** Each key's color as a pixel, by the key's own char code. */
+const inks = new Map<string, Uint32Array>();
+function inkOf(side: Side, look?: FigureLook): Uint32Array {
+  const id = `${side}|${look ?? ""}`;
+  let ink = inks.get(id);
+  if (!ink) {
+    inks.set(id, (ink = new Uint32Array(128)));
+    const bytes = new DataView(ink.buffer);
+    const all = { ...paletteOf(side), ...(look && LOOKS[look](side)), [RIM_KEY]: (look && RIM[look]) ?? CLEAR };
+    for (const [k, c] of Object.entries(all)) bytes.setUint32(k.charCodeAt(0) * 4, parseInt(c.slice(1).padEnd(8, "f"), 16));
+  }
+  return ink;
+}
+/** A shape's rows in these inks, pixel by pixel. */
+function colored(w: number, h: number, rows: string, ink: Uint32Array): ImageData {
+  const pic = new ImageData(w, h);
+  const to = new Uint32Array(pic.data.buffer);
+  for (let i = 0, at = 0, line = 0; i < rows.length; i++) {
+    const c = rows.charCodeAt(i);
+    if (c === 10) at = line += w;
+    else to[at++] = ink[c]!;
+  }
+  return pic;
+}
+/** Puts a shape's picture on a sheet, once per `id`. */
+export function keep(id: string, { w, h, left, top, rows }: Shape, ink: () => Uint32Array): Cell {
   const had = cells.get(id);
   if (had) return had;
-  const pic = make();
-  const { w, h } = pic;
-  const at = pic.foot ?? foot;
-  let [x0, y0, x1, y1] = [w, h, 0, 0];
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++)
-      if (pic.data[(y * w + x) * 4 + 3]) {
-        x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1);
-      }
-  const [cw, chigh] = [Math.max(1, x1 - x0), Math.max(1, y1 - y0)];
-  if (page && page.x + cw > PAGE) page = { ...page, x: 0, y: page.y + page.row + 1, row: 0 };
-  if (!page || page.y + chigh > PAGE) {
+  if (page && page.x + w > PAGE) page = { ...page, x: 0, y: page.y + page.row + 1, row: 0 };
+  if (!page || page.y + h > PAGE) {
     const c = document.createElement("canvas");
     c.width = c.height = PAGE;
     page = { g: c.getContext("2d")!, x: 0, y: 0, row: 0 };
   }
-  page.g.putImageData(new ImageData(new Uint8ClampedArray(pic.data), w, h), page.x - x0, page.y - y0, x0, y0, cw, chigh);
-  const cell: Cell = { page: page.g.canvas, x: page.x, y: page.y, w: cw, h: chigh, left: x0 - at[0], top: y0 - at[1] };
-  page.x += cw + 1;
-  page.row = Math.max(page.row, chigh);
+  page.g.putImageData(colored(w, h, rows, ink()), page.x, page.y);
+  const cell: Cell = { page: page.g.canvas, x: page.x, y: page.y, w, h, left, top };
+  page.x += w + 1;
+  page.row = Math.max(page.row, h);
   cells.set(id, cell);
   return cell;
 }
@@ -121,13 +112,6 @@ export function copy(g: CanvasRenderingContext2D, c: Cell, x: number, y: number,
 const CLEAR = "#e8d3aedd";
 /** An upgraded piece has a thin rim there instead, so it shows on either side's colors at any size. */
 const RIM: Partial<Record<FigureLook, string>> = { steel: "#dfe9f7", gold: "#ffd23e" };
-
-const viewOf = (up: boolean, dx: number) => (up ? 180 + dx * ASIDE : (360 - dx * ASIDE) % 360);
-export const colors = (side: Side, look?: FigureLook) => (look ? { ...paletteOf(side), ...LOOKS[look](side) } : paletteOf(side));
-const body = (kind: Drawn, side: Side, name: PoseName, i: number, view: number, look?: FigureLook) =>
-  cellOf(`${kind}|${name}|${i}|${view}|${side}|${look ?? ""}`, () => shapeOf(kind, name, i, view).rows, colors(side, look), FOOT, true, (look && RIM[look]) ?? CLEAR);
-const keyCell = (small: boolean, side: Side, i: number, view: number, look?: FigureLook) =>
-  cellOf(`key|${small}|${i}|${view}|${side}|${look ?? ""}`, () => keyShape(small, i, view).rows, colors(side, look));
 
 /** The frame of a state at `t`. */
 export function frameAt(name: PoseName, t: number): number {
@@ -155,11 +139,12 @@ export function drawFigure(g: CanvasRenderingContext2D, f: FigureDraw): void {
   g.imageSmoothingEnabled = false;
   // (No shadow under it: Eric has had them taken out from under every figure. Its outline lifts it off the squares.)
   g.globalAlpha = was * alpha;
-  const at = shapeOf(f.kind, f.state, i, view).key;
-  const key = at && f.state !== "going" ? keyCell(f.kind === "tiny", f.side, keyAt(f.wind ?? 0), view, f.look) : null;
-  const drawKey = () => key && copy(g, key, Math.round(f.x + (at![0] - FOOT[0]) * s), Math.round(f.y + (at![1] - FOOT[1]) * s), s);
+  const body = bodyId(f.kind, f.state, i, view);
+  const at = shapeOf(body).key;
+  const key = at && f.state !== "going" ? cellOf(keyId(f.kind === "tiny", keyAt(f.wind ?? 0), view), f.side, f.look) : null;
+  const drawKey = () => key && copy(g, key, Math.round(f.x + at![0] * s), Math.round(f.y + at![1] * s), s);
   if (!f.up) drawKey();
-  copy(g, body(f.kind, f.side, f.state, i, view, f.look), f.x, f.y, s);
+  copy(g, cellOf(body, f.side, f.look), f.x, f.y, s);
   if (f.up) drawKey();
   g.globalAlpha = was;
   g.imageSmoothingEnabled = smooth;
@@ -172,11 +157,11 @@ export function figureSteps(kinds: readonly Drawn[] = DRAWN, looks: readonly (Fi
     for (const side of [0, 1] as const) {
       const up = (side === 0) === ahead;
       for (const look of looks) {
-        for (const small of [false, true]) for (let i = 0; i < KEY_FRAMES; i++) steps.push(() => void keyCell(small, side, i, viewOf(up, 0), look));
+        for (const small of [false, true]) for (let i = 0; i < KEY_FRAMES; i++) steps.push(() => void cellOf(keyId(small, i, viewOf(up, 0)), side, look));
         for (const kind of kinds)
           for (const name of Object.keys(TIMES) as PoseName[])
-            for (const dx of (kind === "bishop" || kind === "jester") && ASIDES.has(name) ? [0, -1, 1] : [0])
-              for (let i = 0; i < TIMES[name].frames; i++) steps.push(() => void body(kind, side, name, i, viewOf(up, dx), look));
+            for (const dx of asidesOf(kind, name))
+              for (let i = 0; i < TIMES[name].frames; i++) steps.push(() => void cellOf(bodyId(kind, name, i, viewOf(up, dx)), side, look));
       }
     }
   return steps;

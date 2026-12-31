@@ -1000,7 +1000,7 @@
       "specs": ["e2e/colosseum.spec.ts"]
     },
     "Rush, a prototype for admins (/rush)": {
-      "paths": ["packages/app/src/rush/**", "packages/chess/src/rush/**", "docs/areas/rush.md"],
+      "paths": ["packages/app/src/rush/**", "packages/chess/src/rush/**", "docs/areas/rush.md", "scripts/bake-rush.ts"],
       "specs": ["e2e/front-door.spec.ts", "e2e/rush.spec.ts"]
     },
     "Auto chess, the demo": {
