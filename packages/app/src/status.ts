@@ -7,7 +7,7 @@ import { gateAnswered, noteSiteReached, noteSiteSignedOut } from "./site-gate.ts
  * and their lines: pauses.ts in core). Asked as the app starts, then every minute and whenever the app comes back to
  * the screen. Without an answer (offline, no server) nothing is resting: the server still refuses what it must.
  */
-export interface ServerStatus {
+interface ServerStatus {
   paused: readonly string[];
   banner: string | null;
 }
@@ -20,7 +20,7 @@ export const isPaused = (what: Pausable) => state.paused.includes(what);
 /** The bosses resting, by id (a solo game's `bossesOff`, the boss menu). */
 export const pausedBosses = () => bossesOff(state.paused);
 
-export async function refreshStatus(): Promise<void> {
+async function refreshStatus(): Promise<void> {
   try {
     // (Asked every minute: also how an open page learns it was signed out of the site's gate, site-gate.ts, and that it's back in.)
     const res = await fetch("/api/status", { credentials: "same-origin", redirect: "manual" });

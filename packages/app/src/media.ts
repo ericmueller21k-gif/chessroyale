@@ -22,7 +22,7 @@
 import { TABLET_ACROSS } from "../../core/src/settings.ts";
 
 /** The narrowest window a computer's layout is drawn for (the widest phone layout is one pixel less). */
-export const COMPUTER_FROM = 900;
+const COMPUTER_FROM = 900;
 
 /** An upright touch screen: the phone's layout at any width. */
 export const UPRIGHT_TOUCH = "(orientation: portrait) and (pointer: coarse)";
@@ -40,7 +40,7 @@ const px = (q: string, side: "min" | "max"): number => {
 };
 
 /** A touch screen on its side at least the laptop's width (a tablet laid out that wide: tablet-across.ts). */
-export const ACROSS_TOUCH = `(pointer: coarse) and (orientation: landscape) and (min-width: ${TABLET_ACROSS.width}px)`;
+const ACROSS_TOUCH = `(pointer: coarse) and (orientation: landscape) and (min-width: ${TABLET_ACROSS.width}px)`;
 
 /** A mouse query's computer layout for a sideways tablet: its mouse parts swapped for ACROSS_TOUCH. */
 const across = (q: string): string =>

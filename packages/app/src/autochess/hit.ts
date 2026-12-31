@@ -93,7 +93,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** One particle: from its piece, a lob through `q` to `p1`, a hang drifting to `p2`, then a dart to `to`. Times in ms from the result. */
-export interface Particle {
+interface Particle {
   from: Pt;
   q: Pt;
   p1: Pt;
@@ -105,7 +105,7 @@ export interface Particle {
   dart: number;
   size: number;
 }
-export interface HitGroup {
+interface HitGroup {
   /** The piece (its index in the list handed in). */
   piece: number;
   share: number;
@@ -120,7 +120,7 @@ export interface HitGroup {
  * to the hang point `p1`. Both shrink, keeping their shape, until they lie `m` px inside the window, and are then clamped to it: the lob
  * is a quadratic curve and the dart a straight line, so the whole path lies inside the points' hull, inside the window.
  */
-export function lobPoints(from: Pt, to: Pt, up: number, out: number, lean: number, win: Win, m: number): { q: Pt; p1: Pt } {
+function lobPoints(from: Pt, to: Pt, up: number, out: number, lean: number, win: Win, m: number): { q: Pt; p1: Pt } {
   let dir = Math.sign(to.x - from.x);
   if (Math.abs(to.x - from.x) < up * 0.15 || dir === 0) dir = lean < 0 ? -1 : 1;
   // (The peak: the control point stands higher than the hang point and only partway out, so the path rises steeply and arcs over.)
@@ -184,7 +184,7 @@ export function planHits(input: { pieces: readonly { kind: FireKind; at: Pt }[];
 }
 
 /** How many points of the lob a particle's animation samples (its keyframes; between them it moves in straight lines). */
-export const LOB_STEPS = 9;
+const LOB_STEPS = 9;
 
 /**
  * A particle's keyframes (for `Element.animate`, positions relative to `origin`): it grows in at its piece, lobs (fast, then slowing to its

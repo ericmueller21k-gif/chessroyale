@@ -26,11 +26,11 @@ import { tutorialOpen } from "./tutorial/open.ts";
  * - The test switch `?tip=all` plays every tip in every battle (stills, e2e).
  */
 
-export interface TipLine {
+interface TipLine {
   who: "boss" | "king";
   text: string;
 }
-export interface PowerTip {
+interface PowerTip {
   /** The boss's id (BOSS_ROSTER). */
   boss: string;
   /** A short key for the power, for its count. */
@@ -105,7 +105,7 @@ export function tipFor(bossId: string, m: { kind: PowerEventKind; first?: true; 
 const countKey = (t: PowerTip) => `brc.tips.${account().profile?.user.id ?? "guest"}.${t.boss}.${t.power}`;
 
 /** One more battle in which this power was seen (this device, this account): the count now; null when the store can't be read. */
-export function countTip(t: PowerTip): number | null {
+function countTip(t: PowerTip): number | null {
   try {
     const n = (Number(localStorage.getItem(countKey(t))) || 0) + 1;
     try {

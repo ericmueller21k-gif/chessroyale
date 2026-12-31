@@ -163,7 +163,7 @@ export const COACH_MARKS = [
 const COACH_KEY = "brc.squads.coach";
 let coachFor: string | null = null;
 
-export function coachSeen(): boolean {
+function coachSeen(): boolean {
   try {
     return localStorage.getItem(COACH_KEY) === "1";
   } catch {

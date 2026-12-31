@@ -60,13 +60,13 @@ export function startMaia(loadTimeoutMs = 60_000, after?: Promise<unknown>): Hum
 // ---------------- The download, for the loading step's bar ----------------
 
 /** One file of the download: the bytes read so far, and its size when known (null: unknown). */
-export interface FileProgress {
+interface FileProgress {
   loaded: number;
   total: number | null;
 }
 
 /** The files there are (a file not started yet counts as one of unknown size). */
-export const MAIA_FILE_COUNT = FILES.length;
+const MAIA_FILE_COUNT = FILES.length;
 
 /**
  * How far the download is, for the bar: the share done (null while any file's size is unknown: an indeterminate bar),
@@ -92,7 +92,7 @@ export function fileTotal(built: number | undefined, contentLength: string | nul
 }
 
 /** The download as the loading step shows it. */
-export interface MaiaDownload {
+interface MaiaDownload {
   /**
    * "checking": looking in the service worker's cache; "fetching": not all here yet; "done": all here (just fetched, or
    * saved already); "failed": the worker fetches what it needs itself.

@@ -11,11 +11,11 @@ export const FLOOR = 6;
 /** Its bosses, the one who answers first first. */
 export const BOSSES = ["gingerbread", "moo"] as const;
 /** The item brought up to it, and the one bought after it. */
-export const BROUGHT: TowerItemId = "dice-block";
+const BROUGHT: TowerItemId = "dice-block";
 export const BOUGHT: TowerItemId = "extra-pawn";
 /** The seal's three items after it, cheapest first as his are, the one to buy first (the tutorial points at the first case's Buy); and the one dealt into its spot. */
-export const SHELF: readonly TowerItemId[] = [BOUGHT, "lullaby", "reinforcement-bishop"];
-export const DEALT: TowerItemId = "extra-strike";
+const SHELF: readonly TowerItemId[] = [BOUGHT, "lullaby", "reinforcement-bishop"];
+const DEALT: TowerItemId = "extra-strike";
 
 /**
  * The floor's battle, both sides' moves. Its powers come from the seed: Ginger freezes your queen after your first move, and the Dice Block

@@ -10,7 +10,7 @@ import { RANKED_1V1, XP, rankView, type RankChange, type RankView } from "@chess
  */
 
 /** What a bar's row shows at one point of its count. */
-export interface RowShown {
+interface RowShown {
   /** The row's name: a division ("Gold III"), a top tier ("Transcendent") or a level ("Level 2"). */
   label: string;
   /** RP: the emblem's id ("gold-d3", "transcendent"). */
@@ -64,7 +64,7 @@ export const startShown = (stretches: readonly Stretch[]): RowShown => shownAt(s
  * frame's first number (its bar full there: the moment it's crossed), and the next starts there at 0. Going down, a stretch ends at its own
  * last number (a division's 0) and the next starts one lower, at its top (79), since that step is the crossing itself.
  */
-export function stretchesOf(before: number, after: number, frameAt: (n: number) => Frame): Stretch[] {
+function stretchesOf(before: number, after: number, frameAt: (n: number) => Frame): Stretch[] {
   const dir = Math.sign(after - before);
   const runs: { frame: Frame; first: number; last: number }[] = [];
   for (let n = before; ; n += dir) {
@@ -108,13 +108,13 @@ const TIER_NAMES = RANKED_1V1.tiers.map((t) => t.name);
 const TOP_NAMES = RANKED_1V1.topTiers.map((t) => t.name);
 
 /** A ladder's rank with no place among the top ladders (below the floor, or Radiant I counting on past 80). */
-export const ladderView = (at: number): RankView => rankView({ games: RANKED_1V1.placements.games, ladder: Math.max(0, at) });
+const ladderView = (at: number): RankView => rankView({ games: RANKED_1V1.placements.games, ladder: Math.max(0, at) });
 
 /**
  * A rank's frame. A division runs over its 80 points (Radiant I's counts on past them, its bar then full and its span gone, as home's row
  * shows it); a top tier counts its points above the floor, its bar full.
  */
-export function rankFrame(v: RankView): Frame {
+function rankFrame(v: RankView): Frame {
   const per = RANKED_1V1.pointsPerDivision;
   const ladder = v.ladder ?? 0;
   if (v.division === null) {

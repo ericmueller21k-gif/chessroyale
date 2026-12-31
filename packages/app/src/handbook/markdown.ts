@@ -29,13 +29,13 @@ export type Block =
   | { kind: "emblems"; items: { id: string; caption: string }[] };
 
 /** An emblem's caption from its id: "gold-d3" → "Gold III" (the division as the rank pill names it), "transcendent" → "Transcendent". */
-export const emblemCaption = (id: string) => {
+const emblemCaption = (id: string) => {
   const [tier = "", d] = id.split("-d");
   return `${tier.charAt(0).toUpperCase()}${tier.slice(1)}${d ? ` ${romanDivision(Number(d))}` : ""}`;
 };
 
 /** An anchor from words: lower case, letters and digits, dashes between. */
-export const slug = (s: string) =>
+const slug = (s: string) =>
   s
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")

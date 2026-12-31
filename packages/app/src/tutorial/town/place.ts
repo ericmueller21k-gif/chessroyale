@@ -19,7 +19,7 @@ import type { Sprite, WorldData } from "../../world/types.ts";
 export const W = 76;
 export const D = 34;
 /** The street's middle row (you walk along it), the sidewalk before the fronts, and the fronts' own line. */
-export const STREET_ROW = 12;
+const STREET_ROW = 12;
 const WALK_ROW = 14;
 const FRONT_Y = 14.95;
 /** The square: its paving's corners, and its fountain's foot. */

@@ -16,7 +16,7 @@ import { t } from "./i18n/index.ts";
  */
 
 /** What the locker says about the Welcome Crates (the subset this reads; `WelcomeState` on the server). */
-export interface WelcomeIn {
+interface WelcomeIn {
   games: number;
   next?: number | null;
   unopened?: number;

@@ -6,7 +6,7 @@
  */
 import { lineLength } from "./speech-icons.ts";
 
-export interface LinePace {
+interface LinePace {
   typeMs: number;
   sentencePauseMs: number;
   readMs: number;

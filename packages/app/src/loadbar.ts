@@ -13,8 +13,8 @@ export const LOAD_STEPS = {
   last: [0.85, "Almost there…"],
 } as const satisfies Record<string, readonly [number, string]>;
 /** The servers are too busy to read your account (Dec 21): it's asked for again by itself (account.ts), in place of "Loading your account…". */
-export const BUSY_STEP = [0.6, "Servers are busy. You're in line…"] as const;
-export type LoadStep = keyof typeof LOAD_STEPS | "busy";
+const BUSY_STEP = [0.6, "Servers are busy. You're in line…"] as const;
+type LoadStep = keyof typeof LOAD_STEPS | "busy";
 
 export function loadStep(step: LoadStep): void {
   const [to, text] = step === "busy" ? BUSY_STEP : LOAD_STEPS[step];

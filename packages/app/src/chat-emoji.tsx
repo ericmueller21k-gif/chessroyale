@@ -25,7 +25,7 @@ export const INK: Readonly<Record<string, string>> = {
   p: "#f39cb3",
 };
 
-export interface ChatEmojiDef {
+interface ChatEmojiDef {
   /** Its code, without the colons. */
   name: string;
   /** What the picker says (and a screen reader). */
@@ -207,7 +207,7 @@ export function pixelPaths(key: string, rows: readonly string[], ink: Readonly<R
 }
 
 /** An emoji, drawn crisp at `size` px (the line's height by default). */
-export function ChatEmoji({ e, size }: { e: ChatEmojiDef; size?: number }) {
+function ChatEmoji({ e, size }: { e: ChatEmojiDef; size?: number }) {
   return (
     <svg class="chat-emo" viewBox="0 0 12 12" width={size} height={size} shape-rendering="crispEdges" role="img" aria-label={`:${e.name}:`} data-emoji={e.name}>
       <title>{emojiTitle(e.name)}</title>

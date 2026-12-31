@@ -25,7 +25,7 @@ export const MOVES = { e4: "e2e4", e5: "e7e5", bc4: "f1c4", nc6: "b8c6", qf3: "d
 /** The rook's way to your queen: the square it leaves, those it slides over (three have a piece on them), and the one it lands on. */
 export const CHEAT_PATH = ["a8", "b7", "c6", "d5", "e4", "f3"] as const;
 /** What the countdown's first line is: the one you say, and theirs back. */
-export const YOUR_LINE = "good-luck";
+const YOUR_LINE = "good-luck";
 const THEIR_LINE = "have-fun";
 
 /** Stockfish's first three choices for Black after 3. Qf3, best first (the test lobby's cheat lines, 300,000 positions searched). */
@@ -104,7 +104,7 @@ const borrowed = (points: number): RankedRecord => {
   return { ...newRankedRecord(null), games: 40, ladder, rating: ladderRating(ladder), rd: RANKED_1V1.rating.minRd };
 };
 export const YOU_RANK = borrowed(45);
-export const THEM_RANK = borrowed(52);
+const THEM_RANK = borrowed(52);
 
 /** The numbers and names his lines are filled with (`{name}` in words/en.json), all from settings. */
 export function duelVars(): Record<string, string | number> {

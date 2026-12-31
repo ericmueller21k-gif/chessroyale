@@ -118,7 +118,7 @@ export const streakText = (streak: number): string => String(streak);
  * their rank alone: a record with no games is "Placement 0/5", so an admin's `?rank=` shown in its place (your own page)
  * reads as ranked.
  */
-export type RankedState = "banned" | "unranked" | "placement" | "ranked";
+type RankedState = "banned" | "unranked" | "placement" | "ranked";
 export function rankedState(rank: RankView | null | undefined, banned: boolean): RankedState {
   if (banned) return "banned";
   if (!rank || (rank.placement && rank.placement.played === 0)) return "unranked";
@@ -256,7 +256,7 @@ export function recentRows(ranked: RankedRecentGame[], recent: PublicProfile["re
  */
 const WORN: readonly WornSlot[] = ["outfit", "skin", "head", "face", "weapon"];
 
-export interface WornTile {
+interface WornTile {
   slot: WornSlot;
   def: string;
   /** The item as it looks on them (colors, blotches), for ItemArt. */

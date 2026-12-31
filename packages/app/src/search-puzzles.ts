@@ -112,7 +112,7 @@ export function solvedWord(last: string | null, rand: number): string {
 
 const SOLVED_KEY = "hunchess.searchPuzzles.solved";
 
-export function solvedHere(): Set<string> {
+function solvedHere(): Set<string> {
   try {
     const v: unknown = JSON.parse(localStorage.getItem(SOLVED_KEY) ?? "[]");
     return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);

@@ -9,7 +9,7 @@ import KEY_SIZES from "../sizes/key-sizes.json" with { type: "json" };
  * double). The share alone blows the small window up 1.46 times in a 1366 × 1024 window, and can't tell the laptop from the desktop (the
  * same shape). Never cut off: the scale is the one at which the whole size fits.
  */
-export interface Size {
+interface Size {
   name: string;
   width: number;
   height: number;

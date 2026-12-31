@@ -76,7 +76,7 @@ export const POWER_WORDS: Record<PowerId, string> = {
 export const SECOND_ULTIMATE: Readonly<Partial<Record<string, PowerId>>> = { clown: "stack" };
 
 /** The Stranger's ultimates by name (BATTLE_TOWER.soloUltimates' words), as their warnings name them. */
-export const STRANGER_ULT_WORDS: Readonly<Record<string, string>> = { storm: POWER_WORDS.storm, gravity: "Gravity Well", soulblade: "Soul Blade" };
+const STRANGER_ULT_WORDS: Readonly<Record<string, string>> = { storm: POWER_WORDS.storm, gravity: "Gravity Well", soulblade: "Soul Blade" };
 
 /**
  * A boss's card line for its powers: its passive, then its ultimate (two that take turns: both); empty for a boss without powers yet.

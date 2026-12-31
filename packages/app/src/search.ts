@@ -13,7 +13,7 @@ import { haptic } from "./haptics.ts";
 export type SearchMode = "crowd" | "1v1" | "squads";
 
 /** A question asked in place, in the action row (no pop-up): its words, and Yes's line and color. */
-export interface SearchAsk {
+interface SearchAsk {
   question: string;
   note: string;
   yes: string;
@@ -143,7 +143,7 @@ export function rememberKeepInQueue(v: boolean) {
 
 const AWAY_KEY = "hunchess.awaySearch";
 /** The lobby you browse away from (this tab), so a reload on any page carries on with it, as 1 v 1's search does. */
-export interface AwayLobby {
+interface AwayLobby {
   kind: "crowd" | "squads";
   code: string;
   since: number;

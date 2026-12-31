@@ -178,7 +178,7 @@ export interface TurnInput {
 }
 
 /** One board's watched turns: when each ply's turn started and its move was in (ms), and a raid's picks. */
-export interface TurnBook {
+interface TurnBook {
   key: string;
   start: Map<number, number>;
   end: Map<number, number>;

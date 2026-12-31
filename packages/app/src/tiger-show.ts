@@ -17,7 +17,7 @@ import type { BalloonShape } from "@chessroyale/core";
 import { BALLOON_COLOR_NAMES, pumpAnim, type BalloonPiece, type Stage } from "./characters/tiger-names.ts";
 
 /** The piece a balloon's shape is (a fake queen is a queen). */
-export const PIECE_OF: Record<BalloonShape, BalloonPiece> = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen" };
+const PIECE_OF: Record<BalloonShape, BalloonPiece> = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen" };
 /** A balloon's color as the sprites' look (0-5). */
 export const colorLook = (c: number): string => BALLOON_COLOR_NAMES[((c % 6) + 6) % 6]!;
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
@@ -25,7 +25,7 @@ const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 // ---------------- The beats (ms) ----------------
 
 /** The release's lifted looks (the pump's `release<Piece>`: 70 + 80 + 80): the flight takes over from its last. */
-export const RELEASE_LIFT_MS = 230;
+const RELEASE_LIFT_MS = 230;
 /** The balloon's flight from the pump to its square. */
 export const FLY_MS = 520;
 /** Its landing on the square (BALLOON_LAND `land<Piece>`), and the `poof` in it where his piece goes on. */
@@ -35,9 +35,9 @@ export const POOF_AT = 520;
 export const POP_MS = TIGER_ANIM.pumpPop;
 export const PUT_MS = 160;
 /** A stage step of the pump (`grow<n><Piece>`). */
-export const GROW_MS = TIGER_ANIM.pumpStage;
+const GROW_MS = TIGER_ANIM.pumpStage;
 /** A stage reached up to this long ago (real ms) still plays its step as it's drawn; older, it just shows. */
-export const GROW_FRESH_MS = 2500;
+const GROW_FRESH_MS = 2500;
 
 /** When a landing's beats come, from its start `at` (as your turn begins): the flight, the landing, his piece on, his cheer. */
 export const landBeats = (at: number) => {
@@ -49,7 +49,7 @@ export const landBeats = (at: number) => {
 export const popReactAt = (at: number) => at + POP_MS;
 
 /** Each hoop's ring lands as its hoop arrives (ms into the cast): its throw, then its flight. */
-export const ringLandAt = (i: number): number => HOOPS_BEATS.throwsAt[i]! + HOOPS_BEATS.flyMs;
+const ringLandAt = (i: number): number => HOOPS_BEATS.throwsAt[i]! + HOOPS_BEATS.flyMs;
 
 // ---------------- The store ----------------
 
@@ -112,7 +112,7 @@ export function resetTiger(): void {
 }
 
 type BossLike = { id?: string; startMove: number; board: { fen: string; generation: number }; powers?: { events: readonly TigerEvent[] } | null };
-export const battleKey = (boss: Pick<BossLike, "id" | "startMove" | "board">): string => `${boss.id}:${boss.startMove}:${boss.board.generation}`;
+const battleKey = (boss: Pick<BossLike, "id" | "startMove" | "board">): string => `${boss.id}:${boss.startMove}:${boss.board.generation}`;
 const eventKey = (e: Pick<TigerEvent, "kind" | "turn">) => `${e.kind}:${e.turn}`;
 
 /**
@@ -178,13 +178,13 @@ export function nextPoof(now: number): number | null {
 
 // ---------------- The pump ----------------
 
-export interface PumpBalloon {
+interface PumpBalloon {
   shape: BalloonShape;
   color: number;
   at: number;
   readyAt: number;
 }
-export interface PumpShow {
+interface PumpShow {
   /** The pump's animation, since when (Date.now()), what follows it, its look (the balloon's color). */
   anim: string;
   since: number;
@@ -250,11 +250,11 @@ export const landAnim = (shape: BalloonShape) => `land${cap(PIECE_OF[shape])}`;
 
 // ---------------- The rings ----------------
 
-export type RingState = "land" | "burn" | "dying" | "out";
+type RingState = "land" | "burn" | "dying" | "out";
 /** A burning ring's state by the crowd moves the hoops still stand for (the view's `left`): 2 (or more) burning, 1 dying. */
 export const ringState = (left: number): "burn" | "dying" => (left >= 2 ? "burn" : "dying");
 
-export interface RingShow {
+interface RingShow {
   corner: string;
   anim: RingState;
   since: number;

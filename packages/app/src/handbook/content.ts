@@ -107,7 +107,7 @@ import { powersLine } from "../power-words.ts";
 import { COIN_WORDS, count, gamesOfPlay, price } from "../payments.ts";
 
 /** Everything the Handbook quotes. The defaults are the game's; tests pass changed ones. */
-export interface HandbookSources {
+interface HandbookSources {
   crowd: Settings;
   raid: Settings;
   crowdVotes: readonly PregameVote[];
@@ -239,7 +239,7 @@ const lockoutWords = (min: number) => (min >= 60 && min % 60 === 0 ? n(min / 60,
 
 // ---------------- The sections ----------------
 
-export interface HandbookSection {
+interface HandbookSection {
   id: string;
   title: string;
   body: string;
@@ -727,7 +727,7 @@ export const CREDITS = `
 `;
 
 /** The legal sections, drawn from `screens/Legal.tsx` after the Handbook's own (their ids are /privacy's, /terms' and /contact's). */
-export const LEGAL_SECTIONS = [
+const LEGAL_SECTIONS = [
   { id: "privacy", title: "Privacy policy" },
   { id: "terms", title: "Terms of service" },
   { id: "contact", title: "Contact" },
@@ -736,7 +736,7 @@ export const LEGAL_SECTIONS = [
 /** The line under the title. */
 export const HANDBOOK_INTRO = "Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves.";
 
-export interface HandbookPage {
+interface HandbookPage {
   sections: (HandbookSection & { blocks: Block[] })[];
   /** The contents: every section, the Handbook's own and the legal ones. */
   toc: { id: string; title: string }[];

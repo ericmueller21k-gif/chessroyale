@@ -4,7 +4,7 @@ import type { Line, Step, TutorialPart } from "./types.ts";
  * Walks a part's steps (no screen in here: Stage.tsx draws it, the unit tests play it). A step sets its scene (`before`), says its lines
  * one box at a time, waits for a tap or for its one glowing thing, does what the tap does (`after`), and the next begins. Nothing times out.
  */
-export type RunnerState =
+type RunnerState =
   /** The scene is being set or the tap is being played out: no box, no tap taken. */
   | { kind: "scene"; dark: boolean }
   /**

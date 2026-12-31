@@ -26,7 +26,7 @@ import { makePlace, placePics, type Place, type Spot } from "./place.ts";
 import { SHADOW_PX, STEP_MS, shadowFrames, type ShadowFrames, type ShadowView } from "./shadow-figure.ts";
 
 /** The tutorial town's own numbers. */
-export const WALK = {
+const WALK = {
   /**
    * The camera: the town's zoom step it stands at (feel.ts `streetZoomSteps`), its lens drawn so that at your pawn's row the box shows at
    * least `wide` squares across and `tall` squares down (the two bosses' homes and everyone before them, in any box), and where that row

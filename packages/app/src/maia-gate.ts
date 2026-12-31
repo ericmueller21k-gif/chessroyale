@@ -9,7 +9,7 @@ import type { HumanUciEngine } from "@chessroyale/chess";
  */
 export type GateEnd = "ready" | "failed" | "timeout" | "stopped";
 
-export interface MaiaGateDeps {
+interface MaiaGateDeps {
   /** Starts Maia's worker, its load once `after` settles (startMaia); null if it can't run here. */
   start: (after: Promise<void>) => HumanUciEngine | null;
   /** Pauses this device's Stockfish until `until` settles (pauseEngines); resolves once its workers have ended. */

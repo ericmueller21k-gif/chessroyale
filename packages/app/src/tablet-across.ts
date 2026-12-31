@@ -18,7 +18,7 @@ import { tabletScreen } from "./device-class.ts";
 export const DEVICE_VIEWPORT = "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover";
 
 /** A sideways tablet's viewport: `width` CSS px wide, scaled to the screen. */
-export const acrossViewport = (width: number): string => `width=${width}, user-scalable=no, viewport-fit=cover`;
+const acrossViewport = (width: number): string => `width=${width}, user-scalable=no, viewport-fit=cover`;
 
 /** The width a window lays its page out at, or null for the device's own width. */
 export function acrossWidth(d: { touchNoHover: boolean; landscape: boolean; screenW: number; screenH: number }, width: number = TABLET_ACROSS.width): number | null {
@@ -32,7 +32,7 @@ const LANDSCAPE = "(orientation: landscape)";
 const LAID_OUT = `(min-width: ${TABLET_ACROSS.width}px)`;
 
 /** This window's viewport, now (the meta tag's content). */
-export function viewportNow(): string {
+function viewportNow(): string {
   const w = acrossWidth({ touchNoHover: matchMedia(TOUCH).matches, landscape: matchMedia(LANDSCAPE).matches, screenW: screen.width, screenH: screen.height });
   return w === null ? DEVICE_VIEWPORT : acrossViewport(w);
 }
@@ -53,7 +53,7 @@ export const ACROSS_CLASS = "tablet-across";
  * (LAID_OUT, asked again as it changes): a computer with touch and no mouse (a Windows tablet without its keyboard)
  * keeps its window's width, so the 768 px frame cut its page (Dec 23). A touch laptop's trackpad is a mouse: it never gets here.
  */
-export function watchTabletAcross(): void {
+function watchTabletAcross(): void {
   const meta = document.querySelector('meta[name="viewport"]');
   if (!meta || typeof matchMedia !== "function" || typeof screen === "undefined") return;
   const apply = () => {

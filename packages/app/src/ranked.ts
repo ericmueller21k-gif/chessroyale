@@ -67,7 +67,7 @@ export function ranked1v1Rank(): RankView | null {
 export type HomeRankLine = RankView | "unranked" | null;
 
 /** Home's line under your name (Oct 28: the rank shown everywhere is ranked 1 v 1's). */
-export function homeRankLine(): HomeRankLine {
+function homeRankLine(): HomeRankLine {
   const p = account().profile;
   if (!p) return null;
   const shown = ranked1v1Rank()!;

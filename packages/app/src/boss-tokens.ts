@@ -51,7 +51,7 @@ export const soloBattleId = (match: object): Promise<string | null> => solo.get(
  * How a finished boss battle went, for the town's chat (the server posts it only for a challenge from the town): won, lost,
  * drawn or surrendered (a resign: the server posts it only after enough moves), and your moves; null for a leave (no line).
  */
-export function battleOutcome(match: TokenMatch): { outcome: "won" | "lost" | "drew" | "surrendered"; moves: number } | null {
+function battleOutcome(match: TokenMatch): { outcome: "won" | "lost" | "drew" | "surrendered"; moves: number } | null {
   const p = match.phase;
   if (p?.kind !== "results" || !p.bossResult) return null;
   const moves = ownMoves(match.moves ?? []);

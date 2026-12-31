@@ -13,7 +13,7 @@ import { hash } from "./characters/boss-beats.ts";
 
 type Garden = Pick<GardenView, "since" | "base" | "fixed" | "taken">;
 
-export interface SeedReading {
+interface SeedReading {
   /** The seeds waiting. */
   count: number;
   /** The bar toward the next seed, 0 to 1 (1 at the cap). */
@@ -96,7 +96,7 @@ const listeners = new Set<() => void>();
 const played = new Set<string>();
 
 /** How long a toss stays in the store: a seed's flight and its plop (a little over; a screen's drawing drops what's over). */
-export const TOSS_KEEP_MS = 3000;
+const TOSS_KEEP_MS = 3000;
 
 export const hasTossed = (id: string): boolean => played.has(id);
 

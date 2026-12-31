@@ -23,7 +23,7 @@ export const engineMoveAllowed = (bossAlone: boolean) => BOSS_POWERS.engineMoveB
 export const winFormAllowed = (bossOn: boolean) => bossOn && adminTools();
 
 /** The brain an admin asked for in the link ("" for the boss's own). */
-export function pickedBrain(): BossBrain | "" {
+function pickedBrain(): BossBrain | "" {
   const q = new URLSearchParams(location.search).get("brain");
   return known(q) ? q : "";
 }

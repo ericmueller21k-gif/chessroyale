@@ -71,7 +71,7 @@ export function debugSwitch(): boolean {
 }
 
 /** Where `?unlimited=1` was asked for: remembered on this device until `?unlimited=0`. */
-export const UNLIMITED_TEST_KEY = "hunchess.test.unlimited";
+const UNLIMITED_TEST_KEY = "hunchess.test.unlimited";
 /**
  * `?unlimited=1` (a test switch, Eric's preview, Dec 9: "give me infinite dice blocks in my inventory to test with"): a solo floor's Dice
  * Block refills (settings.towerUnlimitedTest). Only where the server has TEST_SWITCHES on, or the local dev server: never production, an
@@ -101,7 +101,7 @@ export function unlimitedSwitch(): boolean {
 }
 
 /** Set by the e2e harness in every context it makes (e2e/helpers.ts, `bossesSpare`): `?spare`'s default there. */
-export const SPARE_TEST_KEY = "hunchess.test.spare";
+const SPARE_TEST_KEY = "hunchess.test.spare";
 /**
  * `?spare` (a test switch): in a solo boss battle the boss never plays a move that ends the game while he has another
  * (settings.bossSpareTest), so a battle a test plays lasts until the test ends it. `?spare=1` on, `?spare=0` off; without it, on where

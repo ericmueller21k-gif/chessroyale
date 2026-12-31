@@ -9,7 +9,7 @@ import { t } from "./i18n/index.ts";
  * Each line fits the phone's one-line status box at 320 px. A match counts as it's first coached (kept in storage), so leaving one
  * early still counts.
  */
-export const COACHED_KEY = "hunchess.crowdCoached";
+const COACHED_KEY = "hunchess.crowdCoached";
 
 const coached = new WeakMap<object, boolean>();
 

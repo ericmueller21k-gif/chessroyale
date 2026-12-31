@@ -14,7 +14,7 @@ import { onTradesChange, tradesWaiting } from "./trades.ts";
  */
 
 /** "on": the list is here; "off": switched off for now; "signIn": a guest where signing in is set up. */
-export type FriendsStatus = "unknown" | "on" | "off" | "signIn";
+type FriendsStatus = "unknown" | "on" | "off" | "signIn";
 
 let state: FriendsState | null = null;
 let status: FriendsStatus = "unknown";
@@ -31,7 +31,7 @@ export const friendsLoading = () => !!forAccount && status === "unknown";
  * came (offline, a server error; the list stays as it was), else "done". Settings' `data-settled` waits on it: FriendSettings is
  * greyed until the list is here, so a capture taken before would show it so (e2e/languages.spec.ts on main ffeb4d3c, Dec 19).
  */
-export type FriendsLoad = "waiting" | "failed" | "done";
+type FriendsLoad = "waiting" | "failed" | "done";
 let load: FriendsLoad = "waiting";
 export const friendsLoad = () => load;
 /** Why the first load failed (its second try too), until a list comes: the friends page says so, with Try again (null: no failure). */
@@ -53,7 +53,7 @@ export const openInvites = (now = Date.now()) => (state?.invites ?? []).filter((
 /** Requests, open invites and trades waiting for you (trades.ts, Dec 16): the badge. */
 export const friendsBadge = () => (state?.requests.length ?? 0) + openInvites().length + tradesWaiting();
 
-export type Relation = "self" | "friend" | "sent" | "received" | "blocked" | "none";
+type Relation = "self" | "friend" | "sent" | "received" | "blocked" | "none";
 export function relationTo(uid: string): Relation {
   if (uid === account().profile?.user.id) return "self";
   if (!state) return "none";
@@ -70,7 +70,7 @@ export function relationTo(uid: string): Relation {
  * What the toast shows: an invite to a game, a friend request (Eric, Dec 17: one look for both), or your request accepted (Dec 18: the
  * notice the 17th left open). `at` on an accepted one is when this app saw it happen.
  */
-export type FriendNotice =
+type FriendNotice =
   | { kind: "invite"; inv: InviteEntry }
   | { kind: "request"; req: FriendRequestEntry }
   | { kind: "accepted"; friend: { id: string; name: string; at: number } };
@@ -369,13 +369,13 @@ export async function findPlayers(q: string, signal?: AbortSignal): Promise<Play
 
 // ---------------- Inviting, and joining an invite ----------------
 
-export interface InviteTarget {
+interface InviteTarget {
   kind: InviteKind;
   code: string;
 }
 
 /** What the app (App.tsx) can do about invites: the game you're in, making one, and joining someone's. */
-export interface InviteHost {
+interface InviteHost {
   /** Your game others can be invited to right now (a private lobby still waiting, or your Squads party), or null. */
   target(): InviteTarget | null;
   /** Whether a game can be made to invite into (at the front door, not in a match). */

@@ -44,7 +44,7 @@ export interface ChatFloat {
 }
 
 /** What the chat needs from its match. */
-export interface ChatHost {
+interface ChatHost {
   code: () => string;
   me: () => string | null;
   send: (msg: ClientMessage) => void;

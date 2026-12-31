@@ -24,7 +24,7 @@ const ZOOMS = [0.25, 0.33, 0.5, 0.75, 1] as const;
 const startZoom = () => (innerWidth >= 1800 ? 0.5 : 0.33);
 
 /** A frame's address: the scene's (or the typed address), told its theme, and for a phone or a tablet to be a touch screen. */
-export function frameUrl(target: { scene: string } | { path: string }, s: KeySize, theme: Theme): string {
+function frameUrl(target: { scene: string } | { path: string }, s: KeySize, theme: Theme): string {
   const f = frameSize(s);
   const own = "scene" in target ? `/?scene=${encodeURIComponent(target.scene)}` : target.path.startsWith("/") ? target.path : `/${target.path}`;
   const q = [`theme=${theme}`, ...(s.mobile ? ["device=touch"] : []), ...(f.screen ? [`screen=${f.screen}`] : [])].join("&");

@@ -14,7 +14,7 @@ import { tutorialsHeld } from "./tutorial/open.ts";
  */
 
 /** This device's last XP day the overlay showed itself (a number: the day's start). e2e/helpers.ts starts every test with it set. */
-export const QUESTS_SEEN_KEY = "hunchess.quests.seenDay";
+const QUESTS_SEEN_KEY = "hunchess.quests.seenDay";
 
 /** Quests are yours: signed in, or anyone where sign-in isn't set up (as XP is). Null: not known yet (no account or config loaded). */
 export function questsForYou(): boolean | null {
@@ -27,7 +27,7 @@ export function questsForYou(): boolean | null {
  * The overlay shows itself on the XP day's first home visit (the design: "the first time you open the app each day"): signed in
  * (an account, not a guest), on this device, once a day. Everyone opens it from the Quests button any time.
  */
-export function questsDueToday(a: QuestsAnswer): boolean {
+function questsDueToday(a: QuestsAnswer): boolean {
   if (!account().profile?.user.signedIn) return false;
   try {
     // (Never over the first-time walkthrough: useQuests's `wait` holds it until the walkthrough closes, Dec 9.)
@@ -37,7 +37,7 @@ export function questsDueToday(a: QuestsAnswer): boolean {
     return false;
   }
 }
-export function markQuestsSeen(a: QuestsAnswer): void {
+function markQuestsSeen(a: QuestsAnswer): void {
   try {
     localStorage.setItem(QUESTS_SEEN_KEY, String(a.day));
   } catch {
@@ -50,7 +50,7 @@ export function markQuestsSeen(a: QuestsAnswer): void {
  * went up since was moved by a game: the Quests button gets its green dot, and the overlay's next opening slides it (Dec 17: a move no
  * longer opens it by itself). Stored per account, so another account's never counts.
  */
-export const QUESTS_SHOWN_KEY = "hunchess.quests.shown";
+const QUESTS_SHOWN_KEY = "hunchess.quests.shown";
 
 /**
  * The green dot on the Quests button (Eric, Dec 17: "a little green indicator light ... you made progress on the quest", phone and
@@ -93,7 +93,7 @@ function rememberShown(user: string, a: QuestsAnswer): void {
   }
 }
 /** The quests a game moved since this device last saw them (the same quest, its count up): its id and the count it had. */
-export function questsMoved(before: Readonly<Record<string, number>> | null, a: QuestsAnswer): Record<string, number> {
+function questsMoved(before: Readonly<Record<string, number>> | null, a: QuestsAnswer): Record<string, number> {
   const moved: Record<string, number> = {};
   for (const q of a.quests) {
     const was = before?.[q.id];

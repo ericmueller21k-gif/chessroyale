@@ -19,9 +19,9 @@ import { newestCapture, type Capture } from "@chessroyale/chess";
  * tied to their own events already: each power moment's (PowerMoment's `banner`) is keyed to its use (the event's kind
  * and turn) and drawn only within that moment's beats.
  */
-export type QueenBannerKind = "down" | "slain";
+type QueenBannerKind = "down" | "slain";
 
-export interface QueenBanner {
+interface QueenBanner {
   kind: QueenBannerKind;
   /** The capture's ply (the moves on the board once it was played). */
   ply: number;
@@ -30,7 +30,7 @@ export interface QueenBanner {
 }
 
 /** Which banner a capture plays for the crowd on `crowdSide`: his of your queen, yours of his; any other, none. */
-export function queenBannerOf(c: Capture, crowdSide: "w" | "b", battle = ""): QueenBanner | null {
+function queenBannerOf(c: Capture, crowdSide: "w" | "b", battle = ""): QueenBanner | null {
   if (c.piece !== "q") return null;
   const kind: QueenBannerKind | null = c.side !== crowdSide && c.color === crowdSide ? "down" : c.side === crowdSide && c.color !== crowdSide ? "slain" : null;
   return kind ? { kind, ply: c.ply, key: `${battle}:${kind}:${c.ply}:${c.from}${c.to}` } : null;

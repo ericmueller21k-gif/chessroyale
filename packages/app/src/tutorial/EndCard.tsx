@@ -9,7 +9,7 @@ import { finishedTutorials } from "./progress.ts";
 import { tt } from "./words.ts";
 
 /** The next part after this one that isn't finished yet: they can be played in any order. */
-export function nextPart(part: TutorialId, done: readonly TutorialPartId[]): TutorialPartId | null {
+function nextPart(part: TutorialId, done: readonly TutorialPartId[]): TutorialPartId | null {
   if (part === "sample" || part === "chest") return null;
   return TUTORIAL.parts.slice(TUTORIAL.parts.indexOf(part) + 1).find((p) => !done.includes(p)) ?? null;
 }

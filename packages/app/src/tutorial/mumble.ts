@@ -71,7 +71,7 @@ export function syllables(rate: number): Float32Array[] {
   return v.vowels.flatMap((p) => v.glide.map((g) => syllable(p, g, rate)));
 }
 
-export interface Mumbled {
+interface Mumbled {
   /** When it's heard (ms from the line's first letter), which of the bank, how much faster it plays (its pitch) and how loud. */
   at: number;
   n: number;

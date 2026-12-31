@@ -5,7 +5,7 @@ import { lazyGroup } from "../lazy.tsx";
 export const chestPage = lazyGroup(() => import("../welcome-chest/ChestPage.tsx"), ["crates", "locker", "scoresheets", "champions"]);
 
 /** Whether the Welcome Chest is open, over whatever you're on (welcome-chest/Layer.tsx draws it): its page, or straight at its `opening`. */
-export type ChestShown = boolean | "opening";
+type ChestShown = boolean | "opening";
 let open: ChestShown = false;
 const subs = new Set<(o: ChestShown) => void>();
 export function showChest(on: ChestShown): void {

@@ -87,7 +87,7 @@ async function statusOf(code: string): Promise<{ open: boolean; message?: string
 }
 
 /** What the screen hears besides the game itself. */
-export interface OnlineHeard {
+interface OnlineHeard {
   /** A line said in the meeting. */
   said(from: "you" | "them", line: number): void;
   /** Something to tell the player for a moment. */

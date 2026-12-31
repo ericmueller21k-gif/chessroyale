@@ -53,7 +53,7 @@ let inFlight = false;
  * Something that rides on the live line's request: the home page's global chat asks for its new lines this way, so it
  * adds no request of its own (global-chat.ts). `query` is added to the URL; `take` gets the whole answer, unless it got off meanwhile.
  */
-export interface LiveRider {
+interface LiveRider {
   query(): string;
   take(body: unknown): void;
 }

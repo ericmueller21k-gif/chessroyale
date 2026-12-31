@@ -19,7 +19,7 @@ export const HONEY_PIECE: Record<HoneyShape, HoneyPiece> = { p: "pawn", n: "knig
 // ---------------- The beats (ms) ----------------
 
 /** His dip and blow where he stands, and when the bubble leaves the ring in them. */
-export const DIP_MS = 2530;
+const DIP_MS = 2530;
 export const LEAVE_AT = DIP_MS + 2310;
 /** A bubble due while he's busy waits this long for him; then it's just there. */
 export const BLOW_WAIT_MS = 3000;
@@ -102,7 +102,7 @@ export function resetBramble(): void {
 }
 
 type BossLike = { id?: string; startMove: number; crowdMoves?: number; result?: unknown; board: { fen: string; generation: number }; powers?: { turn: number; noAdd?: boolean; events: readonly BrambleEvent[]; bramble?: BrambleView | null } | null };
-export const battleKey = (boss: Pick<BossLike, "id" | "startMove" | "board">): string => `${boss.id}:${boss.startMove}:${boss.board.generation}`;
+const battleKey = (boss: Pick<BossLike, "id" | "startMove" | "board">): string => `${boss.id}:${boss.startMove}:${boss.board.generation}`;
 const eventKey = (e: Pick<BrambleEvent, "kind" | "turn">) => `${e.kind}:${e.turn}`;
 
 /** The square a bubble that pops floats to: an empty one in the middle of the board, the same on every device. */
@@ -212,7 +212,7 @@ export function nextHoney(now: number): number | null {
 
 // ---------------- The comb ----------------
 
-export interface CellShow {
+interface CellShow {
   square: string;
   anim: "spread" | "hold" | "dry" | "wipe";
   since: number;

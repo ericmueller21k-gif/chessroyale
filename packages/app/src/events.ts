@@ -144,7 +144,7 @@ export function useEvents(): CupList | null {
 }
 
 /** The card's chip, from the list: the countdown, ✓ when you're in, Check in in its window, LIVE while it runs, or the medal alone. */
-export type ChipState =
+type ChipState =
   | { kind: "soon" | "in"; left: number }
   | { kind: "checkin" }
   | { kind: "live" }

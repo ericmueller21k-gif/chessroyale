@@ -19,7 +19,7 @@ export const named = (name: string): HTMLElement[] => [...document.querySelector
  * board and anything on one, a card with padding of its own. `data-tut-room="4 6"` on it says otherwise: px in the order CSS has a padding's (top,
  * right, bottom, left; or fewer), 0 for none, less than 0 to stop short of its edge.
  */
-export function roomOf(el: HTMLElement, css: CSSStyleDeclaration): readonly [top: number, right: number, bottom: number, left: number] {
+function roomOf(el: HTMLElement, css: CSSStyleDeclaration): readonly [top: number, right: number, bottom: number, left: number] {
   const [NONE, ROOM] = [[0, 0, 0, 0], [4, 6, 4, 6]] as const;
   const said = el.dataset.tutRoom?.split(" ").map(Number);
   if (said) return [said[0]!, said[1] ?? said[0]!, said[2] ?? said[0]!, said[3] ?? said[1] ?? said[0]!];

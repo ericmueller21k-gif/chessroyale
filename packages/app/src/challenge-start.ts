@@ -12,7 +12,7 @@ export function challengeIds(opt: MatchChallengesOption): ChallengeId[] {
 }
 
 /** The pick's seed for a match that names none: any. */
-export const anySeed = () => Math.floor(Math.random() * 2 ** 31);
+const anySeed = () => Math.floor(Math.random() * 2 ** 31);
 
 /**
  * `?challenges=` (a test switch, admins and local only): a solo boss battle started from Boss Battle gets three challenges. `1` (or any

@@ -51,7 +51,7 @@ export const TUTORIAL_ANYWHERE_SLIDE = spot("anywhere", "tutorials.tour.anywhere
 /** The Welcome Crates' stored keys (the first given on your first visit, the second at 25 games): the crates slide shows both, as the Crates tab does. */
 export const TUTORIAL_CRATE_GOALS: readonly number[] = WELCOME_GIFT.milestones;
 
-export interface TutorialCrateBar {
+interface TutorialCrateBar {
   goal: number;
   /** Games played so far, capped at the goal. */
   done: number;

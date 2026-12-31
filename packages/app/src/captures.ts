@@ -95,14 +95,14 @@ const COUNT = 0.5;
 
 /** The end of the row the kind taken first is at: beside a clock at its right, or at the board's left edge. */
 export type RowEnd = "left" | "right";
-export interface LaidPiece {
+interface LaidPiece {
   piece: PieceType;
   /** Its square's size, and how far its near side is from the row's end and its foot from the row's. */
   size: number;
   at: number;
   bottom: number;
 }
-export interface LaidKind extends TakenKind {
+interface LaidKind extends TakenKind {
   /** One piece, or two for a stack: the back one first. */
   pieces: LaidPiece[];
   /** Where the count's room ("×3") begins, from the row's end, for three or more. */

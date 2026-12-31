@@ -10,7 +10,7 @@ import { tutorialsHeld } from "./tutorial/open.ts";
  * with everyone, at the match's end, when they're long gone. So Leave notes the match on this device (`noteCutLeave`), and home asks for its
  * reward (`GET /api/xp`, as the end page does) until it's there, then shows it once (components/RewardBox.tsx `CutRewardCard`).
  */
-export interface CutLeave {
+interface CutLeave {
   code: string;
   /** Your place as the cut gave it, out of everyone the match began with. Null: not known (left before the app heard it). */
   place: number | null;
@@ -29,7 +29,7 @@ export function noteCutLeave(c: CutLeave): void {
   }
 }
 
-export function cutLeave(now = Date.now()): CutLeave | null {
+function cutLeave(now = Date.now()): CutLeave | null {
   try {
     const c = JSON.parse(localStorage.getItem(KEY) ?? "null") as CutLeave | null;
     if (!c) return null;
@@ -52,7 +52,7 @@ function takeCutLeave(c: CutLeave): boolean {
 let asked: { of: number; at: number } | null = null;
 /** How long until the next ask: a first one soon after you left (a match nobody is left in ends at once), then one every `askMs`. Null: no
  * more on this page (the match is long over, and it has been asked for). */
-export const nextAskIn = (c: CutLeave, last: { of: number; at: number } | null, now = Date.now()): number | null =>
+const nextAskIn = (c: CutLeave, last: { of: number; at: number } | null, now = Date.now()): number | null =>
   last?.of !== c.at ? Math.max(0, c.at + CUT_REWARD.firstAskMs - now) : now - c.at > CUT_REWARD.overHours * 3_600_000 ? null : Math.max(0, last.at + CUT_REWARD.askMs - now);
 
 /** The XP and the coins a grant paid. */

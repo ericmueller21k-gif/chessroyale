@@ -93,7 +93,7 @@ function rewriteAll() {
 }
 
 /** `?device=touch`, as the page opens: this window answers as a touch screen from now on. Once (main.tsx, before anything is laid out). */
-export function watchDeviceTouch(): void {
+function watchDeviceTouch(): void {
   if (typeof document === "undefined" || !sizesFrame()) return;
   const q = new URLSearchParams(location.search);
   if (q.get("device") !== "touch") return;

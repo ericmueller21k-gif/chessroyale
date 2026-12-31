@@ -510,7 +510,7 @@ const LEGACY_ICONS = {
   "\u{1F3AF}": "target",
   "\u{1F9E0}": "brain",
 } as const satisfies Record<string, string>;
-export type LegacyIconGlyph = (typeof LEGACY_ICONS)[keyof typeof LEGACY_ICONS];
+type LegacyIconGlyph = (typeof LEGACY_ICONS)[keyof typeof LEGACY_ICONS];
 
 /** The default icon as the server stores it (accounts.ts, `icon TEXT NOT NULL DEFAULT`): the pawn. */
 export const DEFAULT_ICON = "\u265F";

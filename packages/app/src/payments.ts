@@ -80,7 +80,7 @@ export const statusWord = (status: string): string =>
  * What a tap on a pack's Buy does, from the server's answer: show its greyed line (and, while held, count the tap), ask the band
  * question first, or go to the checkout. `null` status: still loading, so nothing.
  */
-export type PackTap = { kind: "line"; line: string; held: boolean } | { kind: "band" } | { kind: "checkout"; pack: BuyPack } | { kind: "wait" };
+type PackTap = { kind: "line"; line: string; held: boolean } | { kind: "band" } | { kind: "checkout"; pack: BuyPack } | { kind: "wait" };
 export function packTap(status: BuyStatus | null, packId: string): PackTap {
   if (!status) return { kind: "wait" };
   const pack = status.packs.find((p) => p.id === packId);
@@ -273,7 +273,7 @@ export const checkoutRequest = () => newRequestId();
 /** The Stripe session this page last opened: closing its window, or the browser's back from Stripe's page, can leave it paid (Dec 23). */
 let last: string | undefined;
 /** What opens the checkout: Stripe's page (`url`), or its form here (`secret`). */
-export type StripeStart = { url: string; session?: string } | { secret: string; session: string };
+type StripeStart = { url: string; session?: string } | { secret: string; session: string };
 /**
  * Stripe's checkout for a pack (POST /api/buy/checkout, PR 8): the pack and the price on screen (the server refuses one that changed,
  * with `reload`), and this Buy's request id. `embedded` asks for the form's secret, else it's the page's address; the caller opens it. Throws
@@ -297,7 +297,7 @@ export async function startStripeCheckout(pack: { id: string; cents: number }, r
 export type PaidAnswer = { status: "paid"; coins: number; first: boolean } | { status: "pending"; message: string } | { status: "ended"; message: string };
 
 /** Back from Stripe's page: the server credits the account's own checkout from Stripe's word (never from this address's). */
-export async function confirmPaid(session: string): Promise<PaidAnswer> {
+async function confirmPaid(session: string): Promise<PaidAnswer> {
   const r = await api<PaidAnswer>("/api/buy/paid", { method: "POST", body: JSON.stringify({ session }) });
   // (Settled and told, so the next Buy on this page doesn't ask about it again: the server would say so instead of opening it. Dec 30.)
   if (r.status !== "pending" && session === last) last = undefined;

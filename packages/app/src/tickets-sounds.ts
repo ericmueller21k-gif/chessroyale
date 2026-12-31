@@ -11,7 +11,7 @@
 import { TICKET_STACK } from "@chessroyale/core";
 import { MOVE_MEAN_DB, bandpass, lowpass, noise, render, soft, soundCache, type Voice } from "./characters/synth.ts";
 
-export type TicketSound = "buy" | "riffle";
+type TicketSound = "buy" | "riffle";
 
 /** Up in `attack`, then down by e every `decay` (seconds); silent before `at`. */
 const env = (t: number, at: number, attack: number, decay: number) => (t < at ? 0 : Math.min(1, (t - at) / attack) * Math.exp(-(t - at) / decay));

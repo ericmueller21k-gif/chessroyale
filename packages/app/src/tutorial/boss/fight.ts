@@ -12,7 +12,7 @@ import type { TutorialContext } from "../types.ts";
  * fills his meter, and Lights Out comes after 7. d4. Checked move by move in packages/app/test/tutorial-boss.test.ts.
  */
 const MOVES = "e4 e5 Nf3 Nf6 Nxe5 Nxe4 Qe2 Nf6 Nc6+ Be7 Nxd8 Kxd8 d4 Re8 Be3 Nc6 c3 a6 Nd2 d6 Nf3 Bd7 Ng5 Rc8 Nxf7#".split(" ");
-export const SCRIPT: SoloDemo = {
+const SCRIPT: SoloDemo = {
   moves: MOVES,
   seed: 4,
   expected: (ply) => (ply < 11 ? 0.61 + Math.floor(ply / 2) * 0.01 : 0.95),

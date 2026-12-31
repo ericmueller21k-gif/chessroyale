@@ -6,7 +6,7 @@ import type { BossView } from "./game.ts";
  * here, so a screen draws each boss as it would draw him alone. With one boss every helper answers the boss himself, as before.
  */
 
-export interface Side {
+interface Side {
   bosses: BossView[];
   toMove: number;
   moved: number;

@@ -13,9 +13,9 @@ import { account } from "./account.ts";
  *   so it opens on a later visit. A tap that opens one (the Quests button, the Events card) is never held back.
  * - The bots' votes in a player's first FIRST_HOUR.steadyBotGames games: `steadyBots`.
  */
-export const GAMES_KEY = "hunchess.gamesFinished";
+const GAMES_KEY = "hunchess.gamesFinished";
 
-export type HomePopup = "welcome" | "quests" | "cup" | "forger" | "cut";
+type HomePopup = "welcome" | "quests" | "cup" | "forger" | "cut";
 
 let here = 0;
 
@@ -38,7 +38,7 @@ export function noteGameFinished(): void {
 }
 
 /** The games this player has finished: this device's count, or the server's for the account, whichever is more. */
-export function gamesFinished(): number {
+function gamesFinished(): number {
   return Math.max(here, stored(), account().profile?.locker?.welcome?.games ?? 0);
 }
 

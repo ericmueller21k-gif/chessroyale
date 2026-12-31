@@ -5,7 +5,7 @@ import { DUEL_PING, DUEL_PONG } from "@chessroyale/chess/duel";
 import { crumb } from "./problems.ts";
 
 /** What a match gives its link: where its server is, and what to do as it opens, hears and closes. */
-export interface LinkHost {
+interface LinkHost {
   /** Its name in a problem report's trail. */
   label: string;
   url(): string;

@@ -50,7 +50,7 @@ export function useEscape(onClose: () => void, on = true): void {
 export const seenKey = (b: Pick<BoardView, "id" | "generation">) => `${b.id}:${b.generation}`;
 
 /** How often a screen that draws every frame draws its still parts (ms): as often as your move's screen draws (Play). */
-export const STILL_MS = 200;
+const STILL_MS = 200;
 
 /**
  * For a screen that draws every frame (a boss's effects), when its still parts are drawn: the header, the boss by the

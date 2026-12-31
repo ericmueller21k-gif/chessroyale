@@ -42,7 +42,7 @@ export interface ReplayFile {
  */
 export const LIVE_WINDOW_MEDIA = `(min-width: 1280px) and (min-height: 600px) and (hover: hover) and (pointer: fine) and ${REAL_MOUSE}`;
 
-export const REPLAYS_URL = "/replays/crowd-bots.json";
+const REPLAYS_URL = "/replays/crowd-bots.json";
 
 type Timing = Pick<typeof LIVE_WINDOW, "plySeconds" | "finalPlySeconds" | "startSeconds" | "endSeconds">;
 
@@ -65,7 +65,7 @@ export function cycleMs(file: ReplayFile, t: Timing = LIVE_WINDOW): number {
  * What's showing at `now` (ms since 1970, the same clock for everyone): which replay, which ply (-1 = the starting
  * position, `plies.length` = the result), and when that changes next.
  */
-export interface ReplayMoment {
+interface ReplayMoment {
   replay: number;
   ply: number;
   /** Until this time (ms since 1970) nothing changes. */
@@ -113,7 +113,7 @@ export function replayPositions(r: Replay): string[] {
 }
 
 /** The position, move and words to show for a moment of a replay. */
-export interface ReplayView {
+interface ReplayView {
   fen: string;
   lastMove: string | null;
   /** The side whose crowd (or finalist) just moved. */

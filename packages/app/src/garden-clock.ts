@@ -8,7 +8,7 @@
  */
 import { testParams } from "./test-switches.ts";
 
-export interface VisibleClock {
+interface VisibleClock {
   (): number;
 }
 
@@ -42,7 +42,7 @@ const SPEED_ASKED = (() => {
   }
 })();
 /** How many times faster the page's garden clock runs: 1, unless a test link asked and may. */
-export const gardenSpeed = (): number => (SPEED_ASKED > 1 && testParams().has("seedspeed") ? SPEED_ASKED : 1);
+const gardenSpeed = (): number => (SPEED_ASKED > 1 && testParams().has("seedspeed") ? SPEED_ASKED : 1);
 
 /** The page's clock (made on first use: nothing for the gardener is made as the app loads). */
 export function gardenClock(): number {

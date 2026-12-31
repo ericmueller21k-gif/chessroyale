@@ -19,7 +19,7 @@ const BOSS_WORDS = 100;
 /** The board's squares in the arena's screen: their box is what OwnBoard sizes (a whole multiple of 8 device pixels). */
 const SQUARES = ":scope > .screen.game .board-area .board-row > .board-wrap > .board > .hb-container";
 
-export function measureBoardFoot(arena: HTMLElement) {
+function measureBoardFoot(arena: HTMLElement) {
   // (Only where board-size.css reads them, a computer's frame: on a phone, reading the boxes here forced the new screen's whole layout
   // inside the render's own task, three times over. Dec 11, docs/decisions/2026-12-11-solo-first-render.md.)
   if (!matchMedia(media(CROWD_FRAME)).matches) return;

@@ -22,7 +22,7 @@ interface Box {
   bg?: string;
   r?: string;
 }
-export interface KeptPage {
+interface KeptPage {
   code: string;
   at: number;
   /** The window it was drawn in, and light or dark: in another one its boxes stand elsewhere or in the wrong colors, so they aren't drawn. */
@@ -142,7 +142,7 @@ function useFits(page: KeptPage | null): boolean {
  * No answer for LEAVING.wayOutMs, from here or from the last word heard: so it says, with the way home, on a card over the page. The page
  * stays, and an answer still takes you in.
  */
-export function WayOut({ onHome }: { onHome: () => void }) {
+function WayOut({ onHome }: { onHome: () => void }) {
   const [late, setLate] = useState(false);
   useEffect(() => {
     const since = Date.now();

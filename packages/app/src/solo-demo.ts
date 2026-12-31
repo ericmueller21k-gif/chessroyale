@@ -35,7 +35,7 @@ export interface SoloDemo {
 }
 
 /** A position's pieces and side to move (what `also` is keyed by). */
-export const demoKey = (fen: string): string => fen.split(" ").slice(0, 2).join(" ");
+const demoKey = (fen: string): string => fen.split(" ").slice(0, 2).join(" ");
 
 /** The scripted move in each position, and the engine that answers with it. */
 export function demoScript(demo: SoloDemo): { best: (fen: string) => string | undefined; engine: UciEngine } {

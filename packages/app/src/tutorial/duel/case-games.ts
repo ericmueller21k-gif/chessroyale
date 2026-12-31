@@ -3,7 +3,7 @@
  * Stockfish's best move wherever fair play's check calls the moment critical (`duelMoveRatio`, "crit"). The check itself flags these ten.
  * A move is a character: `x` the engine's, `o` an easier move missed (a mistake most players at that level don't make), `.` any other.
  */
-export interface CaseGame {
+interface CaseGame {
   result: "won" | "lost" | "drew";
   moves: string;
 }

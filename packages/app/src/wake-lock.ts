@@ -19,7 +19,7 @@ interface WakeDocument {
   addEventListener(type: "visibilitychange", fn: () => void): void;
 }
 
-export interface WakeLock {
+interface WakeLock {
   /** Wanted (a queue or a match is on screen) or not. */
   set(on: boolean): void;
 }
