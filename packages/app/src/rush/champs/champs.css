@@ -142,6 +142,12 @@
 .rb-page.champs {
   --cbar: 14px;
 }
+@container rush (max-aspect-ratio: 999 / 1000) {
+  .rb-page.champs {
+    --rest: calc(var(--top) + var(--strip) + 48px + var(--bar) + var(--cbar) + var(--hand) + var(--tray) + 7 * var(--gap));
+    grid-template: "top" var(--top) "field" calc(var(--strip) + var(--board) + var(--lane)) "cbar" var(--cbar) "hand" minmax(var(--hand), 1fr) "bar" var(--bar) "tray" calc(var(--tray) + min(24px, var(--over) * 0.3)) / minmax(0, 1fr);
+  }
+}
 .rb-page.champs .cb {
   grid-area: cbar;
   width: var(--board);
@@ -175,7 +181,10 @@
     margin-top: var(--strip);
   }
   .rb-page.champs .rb-hand {
-    margin-top: calc(var(--strip) + 26px);
+    /* (One column of five, from under the bar to the board's own bottom edge.) */
+    margin-top: calc(var(--strip) + 24px);
+    height: calc(var(--board) - 24px);
+    grid-template: repeat(5, minmax(0, 1fr)) / minmax(0, 1fr);
   }
   .rb-about:has(.cf) {
     padding: 0;
@@ -201,6 +210,22 @@
   }
 }
 
+/* (The next card slides up into the place of the one played, and nothing else moves.) */
+.rb-page.champs .rb-slot > .cf {
+  animation: cf-in 0.2s ease-out;
+}
+@keyframes cf-in {
+  from {
+    transform: translateY(60%);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rb-page.champs .rb-slot > .cf {
+    animation: none;
+  }
+}
+
 /* -- An ult goes off: on their arrow's strip, clear of the board and of everything you tap -- */
 .ub {
   position: absolute;
@@ -220,6 +245,13 @@
   font-weight: 700;
   white-space: nowrap;
   pointer-events: none;
+  animation: ub-in 0.14s ease-out;
+}
+@keyframes ub-in {
+  from {
+    transform: scaleX(0.7);
+    opacity: 0;
+  }
 }
 .ub b {
   font-weight: 900;
@@ -227,4 +259,47 @@
 .ub.them {
   background: #d8463b;
   color: #fff;
+}
+
+/* -- The page where you pick your ten: the places, the one you look at, and all 22, with nothing that scrolls -- */
+.fd-root .rk-page.ck {
+  gap: 8px;
+}
+.ck-places,
+.ck-all {
+  display: grid;
+  gap: 5px;
+}
+.ck-places {
+  grid-template: repeat(2, clamp(50px, 8.2vh, 84px)) / repeat(5, minmax(0, 1fr));
+}
+.ck-look {
+  height: 112px;
+}
+.ck-all {
+  flex: 1 1 0 !important;
+  min-height: 0;
+  max-height: 560px;
+  grid-template: repeat(5, minmax(0, 1fr)) / repeat(5, minmax(0, 1fr));
+}
+.ck-has {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  background: #ffc83d;
+  color: #2b1a02;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+}
+@media (min-width: 1024px) {
+  .ck-places {
+    grid-template: 92px / repeat(10, minmax(0, 1fr));
+  }
+  .ck-all {
+    grid-template: repeat(2, minmax(0, 1fr)) / repeat(11, minmax(0, 1fr));
+    max-height: 280px;
+  }
 }

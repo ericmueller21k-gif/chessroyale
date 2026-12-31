@@ -61,8 +61,14 @@ The computer's opening is `OPENS` in `bot.ts`, and `quiet` in `RUSH.bot` is how 
 computer, run `npx tsx packages/sim/scripts/rush-balance.ts levels`, `mains`, `decks` and `field` (about a minute each) and compare with
 `reports/rush-balance.md`. The players it uses are in `packages/sim/src/rush/`.
 
+## Champions on screen (`packages/app/src/rush/champs/`; being built, not in the battle yet)
+
+`roster.ts` is a stand-in for the rules' table of 22. `ChampFace.tsx` is a card, `ChampRow.tsx` the numbered bar and the five cards (`waits` says why one is
+gray), `over-head.ts` a champion's two bars, `UltBanner.tsx` an ult's names on their arrow's strip. `.rb-page.champs` (`champs.css`) puts each bar over what it
+pays for. `ChampDeck.tsx` is the page for your ten, kept in `hunchess.rush.champs` (`deck.ts`): a gap stays where it is, and Fill the rest uses the ready-made deck.
+
 ## Tests
 
-`packages/app/test/rush-cards.test.ts`, `rush-hold.test.ts` (holding a piece), `rush-feel.test.ts` (first touches, gaits, the piece in the hand, the sharpness), `rush-ready.test.ts` (the pictures made ahead), `rush-tricks.test.ts` (every hero's trick is seen); `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards); `e2e/rush.spec.ts` (the battle: the hold, a
-card, the end, the pause, every drawing whole), `e2e/rush-cards.spec.ts` (every card whole and readable at the 8 sizes, in the packs, in My deck and as it's read in a battle), `e2e/rush-hands.spec.ts` (a finger, a mouse, a card aimed and taken back, all twelve pieces on a phone, a resize and a hidden page). Scenes: `rush-start`, `rush-packs` (`&shut`, `&best`, `&all=0` to 8: every card in turn), `rush-deck` (`&all`), `rush-live` (to play), `rush-battle` (30 pieces,
+`packages/app/test/rush-champs.test.ts` (your ten, and when a card lights), `rush-cards.test.ts`, `rush-hold.test.ts` (holding a piece), `rush-feel.test.ts` (first touches, gaits, the piece in the hand, the sharpness), `rush-ready.test.ts` (the pictures made ahead), `rush-tricks.test.ts` (every hero's trick is seen); `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards); `e2e/rush.spec.ts` (the battle: the hold, a
+card, the end, the pause, every drawing whole), `e2e/rush-cards.spec.ts` (every card whole and readable at the 8 sizes, in the packs, in My deck and as it's read in a battle), `e2e/rush-hands.spec.ts` (a finger, a mouse, a card aimed and taken back, all twelve pieces on a phone, a resize and a hidden page). Scenes: `rush-start`, `rush-packs` (`&shut`, `&best`, `&all=0` to 8: every card in turn), `rush-deck` (`&all`), `rush-champs` (picking your ten), `rush-live` (to play), `rush-battle` (30 pieces,
 standing still), `rush-end`.

@@ -37,7 +37,7 @@ export const CHAMPS: readonly Champ[] = [
   c("pig", "Wrangler", 4, ["Lasso", "Drags one piece back two squares."], ["Showdown", "Draws against the strongest enemy piece in your half and nearly always wins."]),
   c("moo", "Moo & Moon", 4, ["Moonbeam", "Stuns one piece."], ["Full Moon", "Sends down five moonbeams, one after another."], "Moo"),
   c("tiger", "Babur", 5, ["Balloon", "Sends a balloon that pops, or lands as a pawn or a knight of yours."], ["Hoops", "Drops two burning rings that hold and burn what's inside."]),
-  c("zebra", "Don Dough", 5, ["Dough", "Drops dough that rises into a pawn unless it's squashed."], ["Gold Plate", "Your best piece can't be hurt or turned around for 6 seconds."]),
+  c("zebra", "Don Dough", 5, ["Dough", "Drops dough that rises into a pawn unless it's squashed."], ["Gold Plate", "Your best piece can't be hurt or turned around for 6 seconds."], "Dough"),
   c("hollow", "Hollow", 5, ["Drain", "Drains wind from one piece."], ["Lights Out", "Every enemy piece loses a third of its wind."]),
   c("folio", "Folio", 5, ["Ink", "Marks one piece, which then takes double damage."], ["Crease", "Folds the board for 4 seconds, and no enemy piece can cross the fold."]),
   c("bigboy", "Big Boy", 6, ["Candy Block", "Puts a candy block in front of the piece nearest your edge."], ["The Candy Wall", "Builds a wall across all eight files that lasts 6 seconds or until it's broken."]),

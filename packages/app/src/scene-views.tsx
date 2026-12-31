@@ -11,6 +11,7 @@ import { useMedia } from "./components/QuickChat.tsx";
 import { t } from "./i18n/index.ts";
 import { SearchPuzzle, type Puzzles } from "./components/SearchPuzzle.tsx";
 import { BattleScene } from "./rush/scenes.tsx";
+import { ChampsScene } from "./rush/champs/scene.tsx";
 import { AutoChessStart, type AcStartStep } from "./screens/AutoChessStart.tsx";
 import { RushScreen, type RushView } from "./rush/Start.tsx";
 import { PacksView } from "./rush/Packs.tsx";
@@ -905,6 +906,7 @@ export const VIEWS: Record<string, () => VNode> = {
   duelSearchOffer: () => <DuelSearchScene step="offer" />,
   rushStart: () => <RushPages view="start" />,
   rushPacks: () => <RushPages view="packs" />,
+  rushChamps: () => <RushFrame><ChampsScene /></RushFrame>,
   rushDeck: () => <RushPages view="deck" />,
   autochessStart: () => <AutoChessStartScene step={{ kind: "choose" }} />,
   autochessSearch: () => <AutoChessStartScene step={{ kind: "searching", waitedMs: 65_000 }} />,

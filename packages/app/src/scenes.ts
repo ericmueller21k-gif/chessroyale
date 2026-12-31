@@ -49,6 +49,7 @@ export const SCENES: readonly Scene[] = [
   { id: "autochess-declined", name: "Auto chess: a friend's invite came to nothing", view: "autochessDeclined" },
   { id: "autochess-found", name: "Auto chess: opponent found", view: "autochessFound" },
   { id: "autochess-refused", name: "Auto chess: people resting (its longest line)", view: "autochessRefused" },
+  { id: "rush-champs", name: "Rush: picking your ten champions, 8 of 10", view: "rushChamps" },
   { id: "rush-live", name: "Rush: a battle, to play", view: "rushLive" },
   { id: "rush-battle", name: "Rush: mid-battle, 30 pieces on the board", view: "rushBattle" },
   { id: "rush-end", name: "Rush: the end, a win", view: "rushEnd" },
