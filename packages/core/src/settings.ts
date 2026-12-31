@@ -1401,14 +1401,12 @@ export const BOSS_CLOCK = { bankSeconds: 600, incrementSeconds: 10 } as const;
  *   least one board waits for your move, at normal speed even when both wait; each move you're given adds the increment once, as
  *   Boss Battle's clock adds it as a move begins. Each opponent has its own clock, as a boss has.
  * - `drawLoses`: a drawn board ends the match as a loss (Eric's design: win every board to win).
- * - `glowMs`: one breath of the soft glow on the boards the God King can play on, while you pick one for his move.
  * - `boards`: how many boards the layout holds (two for now).
  * - `testMaia`: the opponents' Maia rating at the test address (/?twoboards=1).
  */
 export const TWO_BOARDS = {
   clock: { bankSeconds: 600, incrementSeconds: 10 },
   drawLoses: true,
-  glowMs: 1600,
   boards: 2,
   testMaia: 900,
 } as const;
@@ -4007,11 +4005,10 @@ export const VOTE_CLOSE_MS = 1000;
  * rests about 3 s once typed, a two-row one (50 characters) about 5.5 s, none over 6.5 s.
  */
 /**
- * The result screen's conversation after a Last Stand (Eric, Nov 8): the boss says its line above him, and once it has typed out
- * it stays `bossHoldMs` more and fades; then the God King answers above him. Never both together.
+ * The result screen's conversation after a Last Stand (Eric, Nov 8): the boss says its line above him; then the God King answers
+ * above him. Never both together.
  */
 export const RESULT_TALK = {
-  bossHoldMs: 1200,
   /** If the boss says nothing, the God King speaks after this long (ms from the result). */
   kingAfterMs: 3000,
 } as const;
@@ -6642,9 +6639,6 @@ export const PASSWORD = {
   supportCode: { letters: 10, days: 7, showMinutes: 10 },
 } as const;
 
-/** How many times an account may change its name (Eric, Dec 24: "if we do it's just one per account"). */
-export const NAME_CHANGES = 1;
-
 /**
  * Guests where sign-in is set up (Eric, Dec 14: "I would limit guests to honestly just playing against the bosses"; guest.ts;
  * docs/decisions/2026-12-14-guests-bosses-only.md, replacing Dec 2's). A guest plays the first few bosses on the device alone for a short
@@ -7326,9 +7320,7 @@ export const CUT_REWARD = { firstAskMs: 10_000, askMs: 60_000, overHours: 3, kee
  *     Eric may change the number. A solo result the server never timed earns no XP at all (review M1).
  *   - A private room's time XP (every room but a matchmade one: a player's own, a party's, one the server opens for one player) is capped at `roomMinutesPerDay` minutes an XP day
  *     ("Daily limit"; Dec 23, docs/decisions/2026-12-23-pvp-pay.md). Its win keeps the friends' rule above.
- *   - The result screen's XP box: the bar fills from the old XP to the new over `fillMs` (by how much it gains, between the two),
- *     each part appearing in turn; a level-up fills to the end, pops "Level N!" for `levelUpMs`, and carries on from empty. Online,
- *     the screen asks the server for its game's XP after each of `asksMs`, one after another (the room may still be writing it). Together
+ *   - The result screen's XP box (its fill: END_SCREEN; the app's end-bars.ts). Online, the screen asks the server for its game's XP after each of `asksMs`, one after another (the room may still be writing it). Together
  *     they outlast a Squads reward's hold (SQUADS_LOBBY.fairHoldMs) and 10 s for the held ones to be written one by one (Dec 24).
  *   - `testMax`: the most XP the test switch `?xp=` sets (test servers and admins only).
  *
@@ -7345,7 +7337,7 @@ export const CUT_REWARD = { firstAskMs: 10_000, askMs: 60_000, overHours: 3, kee
  *     docs/decisions/2026-11-20-levels-500.md). Changing `perLevel`, `levelRewardEvery` or `bossCrateEvery` renumbers every
  *     account's levels: server/rewards.ts maps the levels paid under the old numbers onto the new (paidLevels), so none is paid
  *     twice; a later change needs its own mapping there.
- *   - The result screen shows what a game paid beside its XP in a toast at the top once the XP bar has filled, for `rewardToastMs`.
+ *   - The result screen shows what a game paid beside its XP in a toast at the top once the XP bar has filled.
  */
 export const XP = {
   /** 500 since Nov 20 (was 1,000; Eric: "Like double the levels needed?"). Renumbers levels: see the comment above. */
@@ -7359,8 +7351,6 @@ export const XP = {
   soloMinutesPerDay: 120,
   roomMinutesPerDay: 240,
   dayStartUtcHour: 8,
-  fillMs: { min: 1500, max: 2500 },
-  levelUpMs: 700,
   asksMs: [700, 1500, 3000, 6000, 10_000, 10_000],
   testMax: 100_000,
   dailyBonus: 200,
@@ -7385,7 +7375,6 @@ export const XP = {
   bossCrateEvery: 20,
   levelsPerGame: 20,
   rewardCrate: "winter-1",
-  rewardToastMs: 6000,
 } as const;
 
 /**
@@ -9770,9 +9759,8 @@ export const MATCH_CHALLENGES = {
   clearNeedsMandatory: true,
   /** A challenge pays only when the match is cleared (a loss, or a win without the mandatory one, pays nothing). */
   payOnlyWhenCleared: true,
-  /** The intro at the match's start: each card's time on screen (ms) and the stack's fold into the corner. */
+  /** The intro at the match's start: each card's time on screen (ms). */
   introCardMs: 1300,
-  introFoldMs: 450,
   /** A completed challenge: the list opens by itself, shows the check this long (ms), then closes. */
   doneOpenMs: 2200,
   mandatory: {
@@ -9799,7 +9787,6 @@ export const MATCH_CHALLENGES = {
   clearNeedsMandatory: boolean;
   payOnlyWhenCleared: boolean;
   introCardMs: number;
-  introFoldMs: number;
   doneOpenMs: number;
   mandatory: Record<string, { goal: number; reward: { piece: "p" | "n" | "b" | "r" | "q"; count: number } }>;
   optional: Record<string, { goal: number; reward: { piece: "p" | "n" | "b" | "r" | "q"; count: number } }>;

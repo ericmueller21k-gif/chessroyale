@@ -77,7 +77,7 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
 
 ## Settings
 
-`TWO_BOARDS` in `packages/core/src/settings.ts`: `clock` (bank and increment), `drawLoses`, `glowMs`, `boards`, `testMaia`.
+`TWO_BOARDS` in `packages/core/src/settings.ts`: `clock` (bank and increment), `drawLoses`, `boards`, `testMaia`.
 
 ## Test address and switches
 
