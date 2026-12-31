@@ -18,7 +18,7 @@ const POWERS: readonly CardRow[] = [
   // Ginger
   { id: "frost", family: "frost", name: "Frost", type: "action", rarity: "common", tier: 1, aim: "file", from: "gingerbread", text: "Freezes their pieces on your file for 5 seconds.", effects: [{ do: "status", who: "theirs", where: "file", status: "frozen", steps: s(5) }] },
   { id: "mega-frost", family: "frost", name: "Mega Frost", type: "action", rarity: "uncommon", tier: 2, aim: "file", from: "gingerbread", text: "Freezes their pieces on 3 files for 6 seconds.", effects: [{ do: "status", who: "theirs", where: "wide", status: "frozen", steps: s(6) }] },
-  { id: "omega-frost", family: "frost", name: "Omega Frost", type: "action", rarity: "rare", tier: 3, aim: "board", from: "gingerbread", text: "Freezes every piece of theirs for 7 seconds.", effects: [{ do: "status", who: "theirs", where: "board", status: "frozen", steps: s(7) }] },
+  { id: "omega-frost", family: "frost", name: "Omega Frost", type: "action", rarity: "rare", tier: 3, aim: "board", from: "gingerbread", text: "Freezes every piece of theirs for 5 seconds.", effects: [{ do: "status", who: "theirs", where: "board", status: "frozen", steps: s(5) }] },
   // Grex
   { id: "fire", family: "fire", name: "Fire", type: "action", rarity: "common", tier: 1, aim: "file", from: "grex", text: "Burns their pieces on your file for 60 damage.", effects: [{ do: "damage", who: "theirs", where: "file", amount: 60 }] },
   { id: "mega-fire", family: "fire", name: "Mega Fire", type: "action", rarity: "uncommon", tier: 2, aim: "file", from: "grex", text: "Burns their pieces on 3 files for 70 damage.", effects: [{ do: "damage", who: "theirs", where: "wide", amount: 70 }] },
