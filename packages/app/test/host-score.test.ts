@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "@chessroyale/core";
-import { judgedBoard, legalMoves, runJudgeJob, type BoardScore, type ClientMessage, type EngineLike, type JudgeJob, type ScoreJob, type UciEngine } from "@chessroyale/chess";
+import { EngineGone, judgedBoard, legalMoves, runJudgeJob, type BoardScore, type ClientMessage, type EngineLike, type JudgeJob, type ScoreJob, type UciEngine } from "@chessroyale/chess";
 import { NetMatch } from "../src/net.ts";
 
 /**
@@ -85,5 +85,45 @@ describe("a settled job's close calls, asked of this device (`again`: the engine
     expect(sent[0]).toMatchObject({ t: "judgedDeep", key: "k", id: "k/0~check" });
     const { deep } = sent[0] as Extract<ClientMessage, { t: "judgedDeep" }>;
     expect(Object.fromEntries(deep.map((d) => [d.move, d.expected]))).toEqual({ [FIRST]: 0.5, [OVER]: 0.51 });
+  });
+});
+
+describe("an engine of this judge's gone silent for good (uci.ts `gone`)", () => {
+  /** Judges six boards on `n` engines, the first `dead` of them gone at the first search asked of them: the jobs answered, and the searches each was asked for. */
+  async function judged(n: number, dead: number) {
+    const asked = Array.from({ length: n }, () => 0);
+    const on = asked.map((_, i) => {
+      const e = engine() as EngineLike & { gone: boolean };
+      const { topMoves } = e;
+      e.gone = false;
+      e.topMoves = async (...a) => {
+        asked[i]!++;
+        // (A gone engine refuses at once, long before another has an answer.)
+        if (i < dead) return (e.gone = true), Promise.reject(new EngineGone());
+        await new Promise((ok) => setTimeout(ok, 5));
+        return topMoves(...a);
+      };
+      return e as unknown as UciEngine;
+    });
+    const m = new NetMatch("TEST", "Ann", async () => on);
+    const sent: ClientMessage[] = [];
+    (m as unknown as { send: (msg: ClientMessage) => void }).send = (msg) => sent.push(msg);
+    const rules = { botCandidateMoves: 8, botRandomMoveChance: 0.02, botPowerUpLoss: 15 };
+    // (Six positions: one searched twice would be searched once.)
+    const jobs: JudgeJob[] = legalMoves(FEN).slice(0, 6).map((_, i) => ({ id: `k/${i}`, fen: FEN.replace("2 3", `2 ${3 + i}`), picks: [], bots: [], seed: 1, rules }));
+    await (m as unknown as { judge: (key: string, jobs: JudgeJob[]) => Promise<void> }).judge("k", jobs);
+    return { asked, answered: sent.map((x) => (x as Extract<ClientMessage, { t: "judged" }>).id) };
+  }
+
+  it("takes no more jobs: only the one it had goes unanswered (the lobby gives it to another device), the engines still here do the rest", async () => {
+    const { asked, answered } = await judged(2, 1);
+    expect(asked[0]).toBe(1);
+    expect(answered).toEqual(["k/1", "k/2", "k/3", "k/4", "k/5"]);
+  });
+
+  it("with none left, it's over at once and nothing is sent", async () => {
+    const { asked, answered } = await judged(2, 2);
+    expect(asked).toEqual([1, 1]);
+    expect(answered).toEqual([]);
   });
 });
