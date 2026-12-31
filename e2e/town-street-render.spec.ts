@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
-import { asAdmin, settled, tapInTown, test, townHeld, townTap } from "./helpers.ts";
+import { asAdmin, enterTown, settled, tapInTown, test, townHeld, townTap } from "./helpers.ts";
 import { TOWN_FEEL } from "../packages/app/src/town/feel.ts";
 import { snowOn } from "../packages/app/src/town/snow.ts";
 
@@ -200,6 +200,137 @@ test("the street town's WebGL context lost: nothing drawn until it's back, then 
   await expect.poll(() => page.evaluate(() => (window as unknown as R).__town3d()?.triangles ?? 0), { message: "the street is drawn by the same engine", timeout: 30_000 }).toBeGreaterThan(1000);
   expect((await paint())!.lost).toBe(false);
   expect(await marked(), "still the same page").toBe(true);
+});
+
+// (The bubble comes a frame or two after its line starts: it's made between frames, once a frame has asked for it.)
+test("a boss's line on the street has its bubble whole: once it shows, every frame to the line's last draws it with that line's words and its tail, and none is left once the line is over", async ({ page }) => {
+  type Frame = { line: string; bubble: string | null; tail: boolean };
+  const errors = watchErrors(page);
+  await enterTown(page, "/town?sky=day&snow=0");
+  // To Smudgy's front: he stands there, in plain view, near enough to talk. (A boss behind a building has no bubble.)
+  await page.evaluate(() => (window as any).__townWalk([19, 15]));
+  await page.waitForTimeout(300);
+  await page.waitForFunction(() => !(window as any).__townYou()?.moving, null, { timeout: 30_000 });
+  await page.evaluate(() => {
+    const w = window as any;
+    const said: Frame[] = (w.__said = []);
+    const f = () => {
+      const labels = w.__town3d().labels as { kind: string; text: string }[];
+      said.push({ line: w.__townCam().speechLine, bubble: labels.find((l) => l.kind === "bubble")?.text ?? null, tail: labels.some((l) => l.kind === "tail") });
+      // (The next line right away: the bosses' turn to talk brought forward.)
+      if (!said.at(-1)!.line) w.__townHush(false);
+      requestAnimationFrame(f);
+    };
+    requestAnimationFrame(f);
+  });
+  const read = () => page.evaluate(() => (window as any).__said as Frame[]);
+  // (A line that showed a bubble, over by now.)
+  const over = (all: Frame[]) => { const last = all.findLastIndex((f) => f.bubble !== null); return last >= 0 && all.slice(last).some((f) => f.line !== all[last]!.line); };
+  await expect.poll(async () => over(await read()), { message: "a line said in a bubble, start to end", timeout: 60_000 }).toBe(true);
+  const all = await read();
+  const first = all.findIndex((f) => f.bubble !== null);
+  const line = all[first]!.line;
+  const frames = all.slice(first, all.findIndex((f, i) => i > first && f.line !== line));
+  expect(frames.length).toBeGreaterThan(5);
+  expect(frames.filter((f) => f.bubble !== line || !f.tail), `frames of "${line}" without its whole bubble (of ${frames.length} since it showed)`).toEqual([]);
+  expect(all.filter((f) => (f.bubble !== null) !== f.tail || (f.bubble !== null && f.bubble !== f.line)), "a bubble without its tail, or not its line's").toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("a line said in a room has its bubble whole from its first frame: the box and its words come together", async ({ page }) => {
+  const errors = watchErrors(page);
+  await asAdmin(page);
+  await enterTown(page, "/town?sky=day&snow=0");
+  const home = page.getByRole("dialog", { name: "Moo & Moon Meadow", exact: true });
+  await tapInTown(page, "home", "moo", home);
+  await home.getByRole("button", { name: "Go in" }).click();
+  const room = page.locator("canvas.town-shop-canvas");
+  await expect(room).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  const at = (...a: unknown[]) => page.evaluate((a) => (window as any).__shopAt(...a) as { x: number; y: number }, a);
+  const tap = async (p: { x: number; y: number }) => { const cv = (await room.boundingBox())!; await page.mouse.click(cv.x + p.x, cv.y + p.y); };
+  await tap(await at("square", [7, 7]));
+  await expect(room).toHaveAttribute("data-you", "7,7", { timeout: 20_000 });
+  await settled(page, () => at("keeper"));
+  // Each frame: the keeper's line, and the bubble's white and the ink of its words as the canvas has them.
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__said = [];
+    const src = document.querySelector<HTMLCanvasElement>("canvas.town-canvas")!;
+    const c = document.createElement("canvas");
+    [c.width, c.height] = [src.width, src.height];
+    const g = c.getContext("2d", { willReadFrequently: true })!;
+    const f = () => {
+      g.clearRect(0, 0, c.width, c.height);
+      g.drawImage(src, 0, 0);
+      const d = g.getImageData(0, 0, c.width, c.height).data;
+      let [white, ink] = [0, 0];
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] === 255 && d[i + 1] === 255 && d[i + 2] === 255) white++;
+        else if (d[i] === 0x1d && d[i + 1] === 0x1b && d[i + 2] === 0x19) ink++;
+      }
+      w.__said.push([w.__shopKeeperSay(), white, ink]);
+      requestAnimationFrame(f);
+    };
+    requestAnimationFrame(f);
+  });
+  await tap(await at("keeper"));
+  await page.getByRole("dialog", { name: "Shopkeeper", exact: true }).getByRole("button", { name: "Talk" }).click();
+  const read = () => page.evaluate(() => (window as any).__said as [string | null, number, number][]);
+  await expect.poll(async () => (await read()).filter((f) => f[0]).length, { message: "frames of his line", timeout: 20_000 }).toBeGreaterThan(5);
+  const all = await read();
+  const i = all.findIndex((f) => f[0]);
+  const [before, first, later] = [all[i - 1]!, all[i]!, all[i + 5]!];
+  expect(later[1] - before[1], "the bubble's white").toBeGreaterThan(1000);
+  expect(later[2] - before[2], "its words' ink").toBeGreaterThan(15);
+  expect((first[1] - before[1]) / (later[1] - before[1]), "the white there in the line's first frame").toBeGreaterThan(0.9);
+  expect((first[2] - before[2]) / (later[2] - before[2]), "the words there in it too").toBeGreaterThan(0.9);
+  expect(errors).toEqual([]);
+});
+
+/** Your name tag's pixels on the town's canvas, in a frame held still, and the canvas's pixels a CSS pixel. */
+const yourTag = (p: Page) =>
+  townHeld(p, () =>
+    p.evaluate(() => {
+      const cv = document.querySelector<HTMLCanvasElement>("canvas.town-canvas")!;
+      const k = cv.width / cv.clientWidth;
+      const t = (window as unknown as { __townTags: () => { kind: string; x: number; y: number; w: number; h: number }[] }).__townTags().find((x) => x.kind === "you")!;
+      const [x, y, w, h] = [t.x, t.y, t.w, t.h].map((v) => Math.round(v * k)) as [number, number, number, number];
+      return { ratio: Math.round(k * 100) / 100, size: [w, h], px: [...cv.getContext("2d")!.getImageData(x, y, w, h).data] };
+    }),
+  );
+test("the screen's pixel ratio changes and comes back (a window moved to another screen, the browser's zoom): the town and your tag are drawn at the new screen's own pixels, as in a town opened there, then as before", async ({ page, context }) => {
+  test.setTimeout(3 * 60_000);
+  const errors = watchErrors(page);
+  const vp = page.viewportSize()!;
+  const mobile = test.info().project.name === "phone";
+  const screen = async (p: Page, zoom: number, deviceScaleFactor: number) =>
+    (await context.newCDPSession(p)).send("Emulation.setDeviceMetricsOverride", { width: Math.round(vp.width / zoom), height: Math.round(vp.height / zoom), deviceScaleFactor, mobile });
+  const open = async (p: Page) => {
+    await enterTown(p, "/town?sky=day&snow=0");
+    // (Nobody talking or setting off, so the same things stand behind your tag.)
+    await p.evaluate(() => ((window as any).__townHush(true), (window as any).__townStill()));
+    await expect.poll(() => p.evaluate(() => (window as any).__townBots().some((b: { moving: boolean }) => b.moving)), { timeout: 30_000 }).toBe(false);
+  };
+  /** The share of your tag's pixels that differ; 1: another size. */
+  const off = (a: Awaited<ReturnType<typeof yourTag>>, b: typeof a) =>
+    a.px.length !== b.px.length ? 1 : a.px.filter((v, i) => Math.abs(v - b.px[i]!) > 12).length / a.px.length;
+  await screen(page, 1, 2);
+  await open(page);
+  const before = await yourTag(page);
+  expect(before.ratio).toBe(2);
+  for (const [zoom, ratio] of [[1, 1], [1.25, 1.5]] as const) {
+    const there = await context.newPage();
+    await screen(there, zoom, ratio);
+    await open(there);
+    const fresh = await yourTag(there);
+    await there.close();
+    await screen(page, zoom, ratio);
+    await expect.poll(async () => off(await yourTag(page), fresh), { message: `at ${ratio}, your tag against a town's opened there`, timeout: 20_000 }).toBeLessThan(0.01);
+    expect((await yourTag(page)).ratio, "the canvas at the screen's own pixels").toBeCloseTo(ratio, 1);
+  }
+  await screen(page, 1, 2);
+  await expect.poll(async () => off(await yourTag(page), before), { message: "back at 2, as before", timeout: 20_000 }).toBeLessThan(0.01);
+  expect(errors).toEqual([]);
 });
 
 test("/town?report (Eric, Nov 11): it waits for your first move, records 3 s of walking and turning, and Done shows one panel with the numbers, inside the box; without ?report there's no pill and no panel", { tag: "@phone-only" }, async ({ page }) => {
