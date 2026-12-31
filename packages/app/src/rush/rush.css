@@ -1,13 +1,14 @@
 /* Rush, the battle (docs/areas/rush.md). One still page: the top line, the field (their arrow's strip, the board, yours), the bar, the cards
    and the tray. Upright, they're one under the other with the thumbs' parts lowest; on a wide screen the cards stand beside the board and
    the picked piece's words on its other side. Every size comes from one length, --rq, a square of the board: the largest that fits both ways. */
-.fd-center:has(> .rush) {
+.fd-root .fd-center:has(> .rush) {
   width: 100%;
   max-width: none;
+  /* (An upright tablet's column is zoomed: the battle has the whole window.) */
   zoom: 1;
 }
 .rush {
-  height: calc(100dvh - var(--banner-h, 0px));
+  height: calc(var(--app-h) * var(--rush-tz, 1));
   container: rush / size;
   overflow: hidden;
   overscroll-behavior: none;
@@ -36,7 +37,7 @@
   display: grid;
   gap: var(--gap);
   /* (What a taller phone has over goes to the cards first, then to the tray.) */
-  grid-template: "top" var(--top) "field" calc(var(--strip) + var(--board) + var(--lane)) "bar" var(--bar) "hand" minmax(var(--hand), 1fr) "tray" minmax(var(--tray), 0.55fr) / minmax(0, 1fr);
+  grid-template: "top" var(--top) "field" calc(var(--strip) + var(--board) + var(--lane)) "bar" var(--bar) "hand" minmax(var(--hand), 1fr) "tray" minmax(var(--tray), 0.6fr) / minmax(0, 1fr);
   align-content: space-between;
 }
 .rush-page > * {
@@ -141,12 +142,14 @@
   touch-action: none;
   cursor: crosshair;
 }
+/* (12 px under your strip: draw.ts FOOT.) */
 .rush-canvas {
   position: absolute;
   top: 0;
   left: calc(-1 * var(--gap));
   width: calc(100% + 2 * var(--gap));
-  height: 100%;
+  height: calc(100% + 12px);
+  z-index: 1;
   pointer-events: none;
 }
 .rush-board {
@@ -219,6 +222,15 @@
     opacity: 0;
     transform: translateX(-50%) scale(0.85);
   }
+}
+.rush-wait {
+  font-weight: 700;
+}
+.rush-over,
+.rush-note,
+.rush-hint,
+.rush-read {
+  z-index: 2;
 }
 .rush-over {
   position: absolute;
@@ -323,7 +335,6 @@
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
-  max-height: 104px;
   width: 100%;
   max-width: 560px;
   margin: 0 auto;
@@ -363,7 +374,6 @@
 /* -- The tray -- */
 .rush-tray {
   grid-area: tray;
-  max-height: 96px;
   display: flex;
   gap: 6px;
   margin: 0 calc(-1 * var(--gap));
@@ -380,6 +390,7 @@
   position: relative;
   box-sizing: border-box;
   flex: 1 0 64px;
+  min-width: 0;
   max-width: 104px;
   border-radius: 11px;
   background: #2e2419;
@@ -421,6 +432,12 @@
 }
 .rush-piece.dimmed .rush-fig {
   opacity: 0.4;
+}
+
+@media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
+  .rush {
+    --rush-tz: var(--tz);
+  }
 }
 
 /* -- The picked piece's words: a wide screen's left side only -- */
@@ -475,15 +492,13 @@
     align-self: start;
     margin: var(--strip) 0 0;
     height: var(--board);
-    max-height: none;
-    grid-template: repeat(5, minmax(0, 1fr)) / minmax(0, 1fr);
+      grid-template: repeat(5, minmax(0, 1fr)) / minmax(0, 1fr);
   }
   .rush-slot {
     font-size: 15px;
     padding: 10px 6px;
   }
   .rush-tray {
-    max-height: none;
-    justify-content: safe center;
+      justify-content: safe center;
   }
 }

@@ -5,10 +5,10 @@ import { unlockAudio } from "../sound.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
 import { Winder, outside } from "./controls.ts";
 import { Painter } from "./draw.ts";
-import { figure, loadFigures } from "./figures-plain.ts";
-import { BAR_MAX, TIME_STEPS, TO_WIN, cardDef, unitDef } from "./rules.ts";
+import { ART, drawFigure, figureSteps } from "./figures/index.ts";
+import { BAR_MAX, BAR_UNIT, HAND, PIECES, TIME_STEPS, TO_WIN, cardDef, unitDef } from "./rules.ts";
 import { Runner, type Skill } from "./runner.ts";
-import { PIECES, PIECE_DOES, PIECE_NAME, WORDS } from "./words.ts";
+import { PIECE_DOES, PIECE_NAME, WORDS } from "./words.ts";
 import "./rush.css";
 
 export interface RushBattleProps {
@@ -24,7 +24,6 @@ type Phase = "loading" | "count" | "on" | "paused" | "end";
 /** The hints a first battle gives, each once, in this order; which were seen is kept on the device. */
 type Hint = "wind" | "aim" | "card";
 const HINTS_KEY = "hunchess.rush.hints";
-const HAND = 5;
 const COUNT_MS = 650;
 /** A card held this long is being read, so letting go doesn't play it. */
 const READ_MS = 350;
@@ -54,7 +53,9 @@ function Fig({ piece, ready }: { piece: PieceId; ready: boolean }) {
       const px = Math.round(c.offsetWidth * Math.min(3, devicePixelRatio || 1));
       if (!px) return;
       c.width = c.height = px;
-      c.getContext("2d")!.drawImage(figure(piece, 0, px), 0, 0);
+      // (Its face to us, its drawing's own pixels each a whole number of the screen's where there's room.)
+      const s = Math.max(1, Math.floor((px / 46) * 2) / 2);
+      drawFigure(c.getContext("2d")!, { kind: piece, side: 0, state: "walk", t: 0, px: ART * s, x: px / 2, y: px * 0.9, up: false, wind: 0 });
     };
     draw();
     const sized = new ResizeObserver(draw);
@@ -214,7 +215,19 @@ function Battle({ decks, skill, onBack, still, again }: RushBattleProps & { agai
       const key = `${s.points} ${b.sides[1].points} ${b.level} ${Math.ceil(((TIME_STEPS - b.tick) * TICK_MS) / 1000)} ${can} ${cards}`;
       if (key !== shown) ((shown = key), redraw(0));
     };
-    void Promise.all([loadFigures(), document.fonts?.ready]).then(() => {
+    // (Every picture is made behind the loading screen, a few at a time. Its frozen and flashing looks are only recolored, half a
+    // millisecond each, as they come.)
+    const making = async () => {
+      let at = performance.now();
+      for (const make of figureSteps()) {
+        make();
+        if (performance.now() - at < 12) continue;
+        await new Promise((next) => setTimeout(next));
+        at = performance.now();
+        if (gone) return;
+      }
+    };
+    void Promise.all([making(), document.fonts?.ready]).then(() => {
       if (gone) return;
       fit();
       sized.observe(field.current!);
@@ -402,6 +415,7 @@ function Battle({ decks, skill, onBack, still, again }: RushBattleProps & { agai
         <div class="rush-strip" />
         <div class="rush-board" ref={board} />
         <div class="rush-lane" />
+        {phase === "loading" && <div class="rush-over rush-wait">{WORDS.loading}</div>}
         <canvas class="rush-canvas" ref={canvas} aria-hidden="true" />
         {note && phase === "on" && (
           <div key={note.n} class={`rush-note${note.side === 0 ? " you" : note.side === 1 ? " them" : ""}`}>
@@ -483,7 +497,7 @@ function Battle({ decks, skill, onBack, still, again }: RushBattleProps & { agai
               onPointerLeave={(e) => e.pointerType === "mouse" && endRead()}
             >
               <b>{c.name}</b>
-              <span>{shut ? WORDS.needsLevel(c.tier) : Math.round(c.cost / (BAR_MAX / 20))}</span>
+              <span>{shut ? WORDS.needsLevel(c.tier) : Math.round(c.cost / BAR_UNIT)}</span>
             </button>
           );
         })}

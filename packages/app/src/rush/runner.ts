@@ -1,5 +1,5 @@
 import { TICK_MS, type Battle, type CardId, type Command, type RushEvent, type Side } from "@chessroyale/chess/rush";
-import { botCommands, newBattle, newBotMemory, step } from "./rules.ts";
+import { botCommands, newBattle, newBotMemory, step, type BotMemory } from "./rules.ts";
 
 export type Skill = "easy" | "normal" | "hard";
 
@@ -19,12 +19,12 @@ export class Runner {
   part = 0;
   private left = 0;
   private queue: Command[] = [];
-  private bots: { side: Side; skill: Skill; memory: ReturnType<typeof newBotMemory> }[];
+  private bots: { side: Side; skill: Skill; memory: BotMemory }[];
 
   constructor(seed: number, decks: [CardId[], CardId[]], skill: Skill, private onEvents: (events: RushEvent[]) => void, both = false) {
     this.battle = newBattle(seed, decks);
     this.barWas = [this.battle.sides[0].bar, this.battle.sides[1].bar];
-    this.bots = (both ? [0, 1] : [1]).map((side) => ({ side: side as Side, skill, memory: newBotMemory() }));
+    this.bots = (both ? [0, 1] : [1]).map((side) => ({ side: side as Side, skill, memory: newBotMemory(seed + side) }));
   }
 
   /** Yours, played at the next step. */

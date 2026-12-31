@@ -1,7 +1,6 @@
 import { RushBattle } from "./Battle.tsx";
-import { deckFor } from "./rules.ts";
+import { PIECES, deckFor } from "./rules.ts";
 import type { Runner } from "./runner.ts";
-import { PIECES } from "./words.ts";
 
 /** Rush's scenes (scenes.ts): a battle to play, one mid-fight with 30 pieces that stands still, and the end. */
 const decks = (): ReturnType<Parameters<typeof RushBattle>[0]["decks"]> => [deckFor(1), deckFor(2)];

@@ -1,17 +1,27 @@
-import { FILES, RANKS, SQUARE, type RushEvent, type Side, type Unit } from "@chessroyale/chess/rush";
-import { figure, forgetFigures } from "./figures-plain.ts";
-import { IDLE_STEPS, unitDef } from "./rules.ts";
+import { FILES, RANKS, SQUARE, TICK_MS, type RushEvent, type Side, type Unit, type UnitKind } from "@chessroyale/chess/rush";
+import { ACT_MS, GOING_MS, drawFigure, isDrawn, type Drawn, type FigureLook, type FigureState } from "./figures/index.ts";
+import { IDLE_STEPS, reachOf, unitDef } from "./rules.ts";
 import type { Runner } from "./runner.ts";
 import type { Winder } from "./controls.ts";
 
-/** What a piece did lately, for how it's drawn: the times (ms) of its last knock, hop, turn, and when it came. */
+/** What a piece did lately, for how it's drawn: when it came, was last hurt, did its own move and was turned, and the state it's in (ms). */
 interface Look {
   born: number;
   hurt: number;
+  act: number;
   hop: number;
   turn: number;
-  /** The way it faces, eased from one to the other: 1 up, -1 down. */
-  face: number;
+  state: FigureState;
+  since: number;
+}
+/** A piece that's gone, falling where it was. */
+interface Fallen {
+  kind: Drawn;
+  side: Side;
+  x: number;
+  y: number;
+  up: boolean;
+  at: number;
 }
 type Fx = { kind: "ring" | "burst" | "zap" | "puff" | "points" | "cross"; x: number; y: number; at: number; ms: number; text?: string; side?: Side; color?: string };
 
@@ -19,6 +29,15 @@ const GOLD = "#ffc83d";
 const THEIRS = "#e2574c";
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 const NEVER = -1e9;
+/** The canvas reaches this far under your strip, so the ring of notches is whole. */
+export const FOOT = 12;
+/** A figure's feet are this far under its middle, in squares. */
+const FEET = 0.34;
+/** A hop in the air, ms (the rules' steps). */
+const HOP_MS = 8 * TICK_MS;
+/** What a kind is drawn as (a hero as a big king, until his own drawing is here), and how big. */
+const drawnAs = (kind: UnitKind): Drawn => (isDrawn(kind) ? kind : "king");
+const bigness = (kind: UnitKind): number => (isDrawn(kind) ? 1 : 1.6);
 
 /**
  * The battle's one canvas: their arrow's strip, the board and your arrow's strip, with a margin all round so a figure at the edge is whole.
@@ -36,6 +55,7 @@ export class Painter {
   private strip = 40;
   private looks = new Map<number, Look>();
   private fx: Fx[] = [];
+  private fallen: Fallen[] = [];
   private order: Unit[] = [];
   private aim: [number, number] = [3.5, 3.5];
   /** Your wind as it's shown: the notches it has, eased, and when the last one came. */
@@ -44,6 +64,7 @@ export class Painter {
   private notches = 0;
   private refusedAt = NEVER;
   private shakeAt = NEVER;
+  private shake = 0;
 
   constructor(private canvas: HTMLCanvasElement) {
     this.g = canvas.getContext("2d")!;
@@ -62,8 +83,7 @@ export class Painter {
     this.bx = (board.left - at.left) / zoom;
     this.by = (board.top - at.top) / zoom;
     this.sq = board.width / zoom / FILES;
-    this.strip = this.h - this.by - this.sq * RANKS;
-    forgetFigures();
+    this.strip = this.h - FOOT - this.by - this.sq * RANKS;
   }
 
   private px = (x: number) => this.bx + (x / SQUARE) * this.sq;
@@ -72,13 +92,16 @@ export class Painter {
   hear(events: readonly RushEvent[], run: Runner, now: number): void {
     for (const e of events) {
       if (e.e === "hurt") this.look(e.unit, now).hurt = now;
-      else if (e.e === "hopped") this.look(e.unit, now).hop = now;
+      else if (e.e === "hopped") this.look(e.unit, now).hop = this.look(e.unit, now).act = now;
       else if (e.e === "turned") this.look(e.unit, now).turn = now;
       else if (e.e === "bumped") this.add({ kind: "puff", x: e.x, y: e.y, at: now, ms: 260 });
-      else if (e.e === "stomped") this.add({ kind: "ring", x: e.x, y: e.y, at: now, ms: 460, color: "#fff" });
-      else if (e.e === "burst") ((this.shakeAt = now), this.add({ kind: "burst", x: e.x, y: e.y, at: now, ms: 520 }));
+      else if (e.e === "stomped") {
+        this.look(e.unit, now).act = now;
+        this.add({ kind: "ring", x: e.x, y: e.y, at: now, ms: 460, color: "#fff" });
+      } else if (e.e === "burst") ((this.shakeAt = now), this.add({ kind: "burst", x: e.x, y: e.y, at: now, ms: 520 }));
       else if (e.e === "gone") {
         this.looks.delete(e.unit);
+        if (e.why !== "burst") this.fallen.push({ kind: drawnAs(e.kind), side: e.side, x: e.x, y: e.y, up: e.side === 0, at: now });
         this.add({ kind: e.why === "zapped" ? "zap" : e.why === "burst" ? "burst" : "puff", x: e.x, y: e.y, at: now, ms: 420 });
       } else if (e.e === "crossed") {
         this.looks.delete(e.unit);
@@ -87,6 +110,7 @@ export class Painter {
         this.add({ kind: "points", x: e.x, y: e.side === 0 ? y - 300 : 300, at: now, ms: 1100, side: e.side, text: `+${e.points}` });
       } else if (e.e === "wound") {
         const u = run.battle.units.find((v) => v.id === e.unit);
+        this.look(e.by, now).act = now;
         if (u) this.add({ kind: "ring", x: u.x, y: u.y, at: now, ms: 360, color: GOLD });
       } else if (e.e === "refused" && e.side === 0) this.refusedAt = now;
     }
@@ -97,17 +121,17 @@ export class Painter {
   }
   private look(id: number, now: number): Look {
     let l = this.looks.get(id);
-    if (!l) this.looks.set(id, (l = { born: now, hurt: NEVER, hop: NEVER, turn: NEVER, face: 0 }));
+    if (!l) this.looks.set(id, (l = { born: now, hurt: NEVER, act: NEVER, hop: NEVER, turn: NEVER, state: "walk", since: now }));
     return l;
   }
 
   draw(run: Runner, winder: Winder, aim: number, now: number, ms: number): void {
-    const { g, sq } = this;
+    const { g } = this;
     const b = run.battle;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     g.clearRect(0, 0, this.w, this.h);
-    const shake = now - this.shakeAt < 180 ? Math.sin(now / 11) * 2.5 * (1 - (now - this.shakeAt) / 180) : 0;
-    if (shake) g.translate(shake, 0);
+    this.shake = now - this.shakeAt < 180 ? Math.sin(now / 11) * 2.5 * (1 - (now - this.shakeAt) / 180) : 0;
+    g.translate(this.shake, 0);
 
     // The arrows glide to their files: yours almost at once, theirs as they are.
     const glide = 1 - Math.exp(-ms / 28);
@@ -120,7 +144,14 @@ export class Painter {
     this.order.length = 0;
     for (const u of b.units) this.order.push(u);
     this.order.sort((p, q) => q.y - p.y || p.id - q.id);
-    for (const u of this.order) this.unit(run, u, now, ms);
+    let falling = 0;
+    for (const f of this.fallen) {
+      if (now - f.at >= GOING_MS) continue;
+      this.fallen[falling++] = f;
+      this.figure(f.kind, f.side, "going", now - f.at, this.px(f.x), this.py(f.y) + this.sq * FEET, f.up, 0, 0, 1, 1);
+    }
+    this.fallen.length = falling;
+    for (const u of this.order) this.unit(run, u, now);
 
     this.arrow(1, now);
     this.arrow(0, now);
@@ -145,8 +176,9 @@ export class Painter {
       this.notchAt = now;
     }
     this.wound += (w.notches - this.wound) * (1 - Math.exp(-ms / 45));
-    const d = unitDef(run.battle, 0, w.piece);
-    const reach = Math.min(RANKS, (this.wound * d.windPerNotch * d.speed) / SQUARE);
+    const [low, part] = [Math.floor(this.wound), this.wound % 1];
+    const from = low ? reachOf(run.battle, w.piece, low) : 0;
+    const reach = part > 0.01 ? from + (reachOf(run.battle, w.piece, low + 1) - from) * part : from;
     const top = bottom - reach * sq;
     const over = reach >= RANKS - 0.02;
     g.fillStyle = over ? "rgba(255, 200, 61, 0.42)" : "rgba(255, 200, 61, 0.3)";
@@ -174,104 +206,74 @@ export class Painter {
     g.fillRect(x - kick * 3, top - 2 - kick * 1.5, sq + kick * 6, 4 + kick * 3);
   }
 
-  private unit(run: Runner, u: Unit, now: number, ms: number): void {
+  private unit(run: Runner, u: Unit, now: number): void {
     const { g, sq } = this;
     const was = run.was.get(u.id);
     const k = run.part;
     const ux = was ? was.x + (u.x - was.x) * k : u.x;
     const uy = was ? was.y + (u.y - was.y) * k : u.y;
     const l = this.look(u.id, now);
-    if (!l.face) l.face = u.dir;
-    l.face += (u.dir - l.face) * (1 - Math.exp(-ms / 70));
-    const hero = u.kind.startsWith("hero:");
-    const tiny = u.kind === "tiny";
-    const size = sq * (hero ? 1.7 : tiny ? 0.6 : 0.98);
+    const hidden = u.on.some((o) => o.effect === "hidden");
+    if (hidden && u.side === 1) return;
+    const frozen = u.on.some((o) => o.effect === "frozen");
     const x = this.px(ux);
-    let y = this.py(uy);
-    const going = u.wind > 0 && !u.on.some((o) => o.effect === "frozen" || o.effect === "stuck");
-    const speed = was ? Math.hypot(u.x - was.x, u.y - was.y) : 0;
+    const hop = (now - l.hop) / HOP_MS;
+    const y = this.py(uy) + sq * FEET - (hop < 1 ? Math.sin(hop * Math.PI) * sq * 0.65 : 0);
 
-    // Walking: a waddle with a little lift, faster as it's faster. Standing: slumped a little.
-    const beat = going ? Math.sin(now / Math.max(45, 130 - speed) + u.id) : 0;
-    const lift = Math.abs(beat) * sq * 0.05;
-    const hop = Math.min(1, (now - l.hop) / 340);
-    const jump = hop < 1 ? Math.sin(hop * Math.PI) * sq * 0.6 : 0;
-    const born = Math.min(1, (now - l.born) / 170);
-    const hurt = Math.max(0, 1 - (now - l.hurt) / 170);
-    const spin = Math.min(1, (now - l.turn) / 320);
-    let alpha = 1;
+    const state: FigureState =
+      now - l.act < ACT_MS ? "act" : u.wind <= 0 ? "stopped" : now - l.hurt < 180 ? "hurt" : u.against !== undefined || u.on.some((o) => o.effect === "shoved") ? "push" : u.resting ? "stopped" : "walk";
+    if (state !== l.state) ((l.state = state), (l.since = now));
+    const look: FigureLook | undefined = frozen ? "frozen" : now - l.hurt < 70 ? "flash" : undefined;
+
+    // Out of wind it's paler, and blinks before it goes.
+    let alpha = hidden ? 0.35 : 1;
     if (u.wind <= 0) {
       const left = 1 - u.idle / IDLE_STEPS;
-      alpha = left < 0.35 ? 0.35 + 0.5 * Math.abs(Math.sin(now / 110)) * left : 0.82;
+      alpha *= left < 0.35 ? 0.3 + 0.5 * Math.abs(Math.sin(now / 110)) : 0.8;
     }
+    const big = bigness(u.kind);
+    // It lands on the board with a bounce, and spins as it's turned.
+    const born = Math.min(1, (now - l.born) / 190);
+    const spin = Math.min(1, (now - l.turn) / 300);
+    const grow = born < 1 ? 0.72 + 0.28 * easeOut(born) + Math.sin(born * Math.PI) * 0.16 : 1;
+    const up = (u.dir === 1) !== (spin < 1 && Math.cos(spin * Math.PI * 3) < 0);
+    this.figure(drawnAs(u.kind), u.side, state, frozen ? 0 : now - l.since + (state === "walk" ? (u.id % 6) * 85 : 0), x, y, up, u.dx, u.wind * TICK_MS, big * grow, alpha, look);
 
-    // Its shadow, and a ring in its side's color.
-    g.globalAlpha = alpha * 0.28;
-    g.fillStyle = "#000";
-    g.beginPath();
-    g.ellipse(x, y + size * 0.36, size * 0.33 * (1 - jump / sq / 3), size * 0.12, 0, 0, 7);
-    g.fill();
-    g.globalAlpha = alpha;
-
-    y -= lift + jump;
-    const pic = figure(u.kind, u.side, Math.max(8, Math.round(size * this.dpr)));
-    g.save();
-    g.translate(x + (hurt ? Math.sin(now / 9) * hurt * sq * 0.05 : 0), y + size * 0.4);
-    if (spin < 1) g.scale(Math.cos(spin * Math.PI * 2) || 0.01, 1);
-    g.rotate(beat * 0.09 + (u.wind <= 0 ? 0.13 : 0));
-    const grow = born < 1 ? 0.7 + 0.3 * easeOut(born) + Math.sin(born * Math.PI) * 0.14 : 1;
-    g.scale(grow, grow * (1 + (u.wind <= 0 ? -0.05 : 0)));
-    g.drawImage(pic, -size / 2, -size * 0.9, size, size);
-    g.restore();
-
-    // The key at its back: it turns with its wind, slower as it runs down, and stands still when it's out.
-    if (!tiny) {
-      const share = u.maxWind ? Math.min(1, u.wind / u.maxWind) : 0;
-      const turn = going ? now / (70 + 170 * (1 - share)) : 0;
-      const ky = y + (u.side === 0 ? size * 0.3 : -size * 0.36);
-      const half = size * 0.17;
-      const wide = Math.abs(Math.cos(turn)) * half + 1.5;
-      g.fillStyle = "#3a2508";
-      g.fillRect(x - wide - 1, ky - size * 0.06 - 1, wide * 2 + 2, size * 0.12 + 2);
-      g.fillStyle = share > 0.25 || !going ? "#d9a441" : "#e2574c";
-      g.fillRect(x - wide, ky - size * 0.06, wide * 2, size * 0.12);
+    const size = sq * big;
+    // Turned back: an arrow says it's walking home.
+    if ((u.side === 0) === u.dir < 0 && u.wind > 0) {
+      const [cy, d] = [this.py(uy) - u.dir * size * 0.58, u.dir * sq * 0.09];
+      for (const [color, wide] of [["#000", 5], [u.side ? GOLD : "#ff8d80", 2.5]] as const) {
+        g.strokeStyle = color;
+        g.lineWidth = wide;
+        g.beginPath();
+        g.moveTo(x - sq * 0.14, cy + d);
+        g.lineTo(x, cy - d);
+        g.lineTo(x + sq * 0.14, cy + d);
+        g.stroke();
+      }
     }
-
-    // The way it's going, once it's been turned back.
-    if ((u.side === 0) === u.dir < 0) {
-      g.strokeStyle = "#fff";
-      g.lineWidth = 2;
-      const [cy, d] = [this.py(uy) - u.dir * size * 0.56, u.dir * sq * 0.09];
-      g.beginPath();
-      g.moveTo(x - sq * 0.13, cy + d);
-      g.lineTo(x, cy - d);
-      g.lineTo(x + sq * 0.13, cy + d);
-      g.stroke();
-    }
-    for (const o of u.on) this.status(o.effect, x, y, size, now);
+    for (const o of u.on) this.status(o.effect, x, this.py(uy), size, now);
     if (u.hp < u.maxHp) {
-      const [bw, top] = [size * 0.6, y - size * 0.56];
-      g.fillStyle = "rgba(0,0,0,0.65)";
+      const [bw, top] = [size * 0.56, y + 2];
+      g.fillStyle = "rgba(0,0,0,0.7)";
       g.fillRect(x - bw / 2 - 1, top - 1, bw + 2, 5);
       g.fillStyle = u.side ? THEIRS : "#58c46a";
       g.fillRect(x - bw / 2, top, bw * Math.max(0, u.hp / u.maxHp), 3);
     }
-    g.globalAlpha = 1;
+  }
+
+  /** One figure, its feet at (x, y) of the page's px. The pictures are copied to whole pixels of the screen, so the canvas's own scale is off. */
+  private figure(kind: Drawn, side: Side, state: FigureState, t: number, x: number, y: number, up: boolean, dx: -1 | 0 | 1, wind: number, scale: number, alpha: number, look?: FigureLook): void {
+    const { g, dpr } = this;
+    g.setTransform(1, 0, 0, 1, this.shake * dpr, 0);
+    drawFigure(g, { kind, side, state, t, px: this.sq * dpr * scale, x: x * dpr, y: y * dpr, up, dx, wind, look, alpha });
+    g.setTransform(dpr, 0, 0, dpr, this.shake * dpr, 0);
   }
 
   private status(effect: string, x: number, y: number, size: number, now: number): void {
     const { g } = this;
-    if (effect === "frozen") {
-      g.fillStyle = "rgba(150, 215, 255, 0.55)";
-      g.strokeStyle = "#e9f8ff";
-      g.lineWidth = 1.5;
-      g.beginPath();
-      g.roundRect(x - size * 0.42, y - size * 0.46, size * 0.84, size * 0.88, size * 0.12);
-      g.fill();
-      g.stroke();
-      return;
-    }
-    const color = { slowed: "#8fb7ff", hasted: "#ffe066", shielded: "#ffffff", stuck: "#b98a5a", hidden: "#9a7bd6", strong: "#ffb03a", burning: "#ff6a2b" }[effect];
+    const color = { slowed: "#8fb7ff", hasted: "#ffe066", shielded: "#ffffff", stuck: "#b98a5a", strong: "#ffb03a", burning: "#ff6a2b" }[effect];
     if (!color) return;
     g.strokeStyle = color;
     g.lineWidth = 2;
@@ -315,12 +317,11 @@ export class Painter {
     const tight = w.notches / d.notches;
     const kick = mine ? Math.max(0, 1 - (now - this.notchAt) / 150) : 0;
     const shiver = mine ? Math.sin(now / 13) * tight * 1.6 : 0;
-    const size = Math.min(room * 0.98, sq) * (1 + kick * 0.16);
-    const pic = figure(w.piece, side, Math.max(8, Math.round(Math.min(room * 0.98, sq) * this.dpr)));
-    g.drawImage(pic, x - size / 2 + shiver, y - size / 2, size, size);
+    const size = Math.min(room * 0.92, sq);
+    this.figure(w.piece, side, "walk", 0, x + shiver, y + size * 0.36, mine, 0, w.notches * d.windPerNotch * TICK_MS, (size / sq) * (1 + kick * 0.18), 1);
     if (!mine) return;
     // Its notches, a ring of them.
-    const ring = Math.max(size * 0.62, room * 0.5);
+    const ring = room * 0.5 + 2;
     g.lineWidth = Math.max(4, sq * 0.11);
     g.lineCap = "butt";
     const each = (Math.PI * 2) / d.notches;
@@ -404,5 +405,6 @@ export class Painter {
     this.winder = winder;
     this.looks.clear();
     this.fx.length = 0;
+    this.fallen.length = 0;
   }
 }

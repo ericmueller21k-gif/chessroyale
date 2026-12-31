@@ -1,7 +1,6 @@
 import type { PieceId } from "@chessroyale/chess/rush";
 
 /** Rush's words on the battle's screen, in English only for now (docs/areas/rush.md). */
-export const PIECES: readonly PieceId[] = ["pawn", "passer", "knight", "bishop", "rook", "queen", "king", "jester", "clock", "hand", "fork", "broker"];
 export const PIECE_NAME: Record<PieceId, string> = {
   pawn: "Pawn",
   passer: "Passed Pawn",
@@ -34,6 +33,7 @@ export const PIECE_DOES: Record<PieceId, string> = {
 
 export const WORDS = {
   back: "Back",
+  loading: "Loading…",
   you: "You",
   them: "Computer",
   level: (n: number) => `Level ${n}`,
