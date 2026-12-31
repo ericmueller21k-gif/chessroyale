@@ -1,13 +1,12 @@
 import { account } from "../../account.ts";
 import { DressedPawn } from "../../components/FrontDoor.tsx";
-import { FrontFrame, GameFrame, type FrontNav } from "../../components/FrontMenu.tsx";
+import { FrontFrame, GameFrame } from "../../components/FrontMenu.tsx";
 import { useMedia } from "../../components/QuickChat.tsx";
 import { SquadsQueue, SquadsScreen, squadsWaiting } from "../../screens/Squads.tsx";
 import type { SquadsDemo } from "./demo.ts";
+import { NO_NAV } from "../no-nav.ts";
 
 const noop = () => undefined;
-/** The side menu's taps: nowhere to go in the tutorial. */
-const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, inventory: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
 const ACTIONS = { onHome: noop, onResign: noop, onAgain: noop, party: false };
 
 /** The Squads tutorial's screen: the real waiting room, votes, matches and bracket (screens/Squads.tsx) on the stand-in lobby. */

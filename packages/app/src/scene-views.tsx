@@ -84,7 +84,6 @@ import { ChampionOpenScene, OPEN_STILLS } from "./champion-open/scenes.tsx";
 import { setScoresheetsScene } from "./scoresheets/EndScoresheets.tsx";
 import { holdPops } from "./scoresheets/DuelEtchings.tsx";
 import type { ItemInstance, TradeView } from "@chessroyale/core";
-import type { FrontNav } from "./components/FrontMenu.tsx";
 import { PartyClient, SquadsClient } from "./squads.ts";
 import { askDuelChampion, championFile } from "./champion-load.ts";
 import { foughtHere } from "./finisher.ts";
@@ -92,14 +91,13 @@ import { sceneGame } from "./xp.ts";
 import { account } from "./account.ts";
 import type { ShownModeRank } from "./ranked.ts";
 import type { FloorPlay } from "./tower.ts";
+import { NO_NAV } from "./tutorial/no-nav.ts";
 
 const noop = () => undefined;
 /** A made-up Welcome Chest: four items and a champion. */
 const SCENE_CHEST: ChestGot = { items: sampleItems(), champion: { champion: "ninja", chroma: "yellow", noTrade: true } };
 /** Whose edit sheet the name-change scenes draw (the longest name). */
 const SHEET_USER = { id: "you", name: "Knightrider12345", icon: "pawn", signedIn: true, email: null, google: false };
-/** The side menu's taps (a computer's game frame): nowhere to go in a scene. */
-const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, inventory: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
 
 /** You, as your account shows you (a guest's name until it loads), and your pawn's look. */
 const youName = () => account().profile?.user.name ?? "You";

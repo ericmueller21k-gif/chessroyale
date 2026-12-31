@@ -1,6 +1,6 @@
 import { createPortal } from "preact/compat";
 import { rankView } from "@chessroyale/core";
-import { FrontFrame, GameFrame, type FrontNav } from "../../components/FrontMenu.tsx";
+import { FrontFrame, GameFrame } from "../../components/FrontMenu.tsx";
 import { RanksSheet } from "../../components/DuelRankPill.tsx";
 import { ReportSheet } from "../../components/ProfileParts.tsx";
 import { useMedia } from "../../components/QuickChat.tsx";
@@ -8,6 +8,7 @@ import { DuelFront } from "../../screens/Duel.tsx";
 import { CHEAT_BRUSHES } from "../../squads-view.ts";
 import { CasePage } from "./Case.tsx";
 import { CHEAT_PATH, LINES, THEM, YOU_RANK, type DuelDemo } from "./demo.ts";
+import { NO_NAV } from "../no-nav.ts";
 import "./duel.css";
 
 /**
@@ -19,8 +20,6 @@ import "./duel.css";
 const ENGINE = LINES.map((move, i) => ({ move, brush: CHEAT_BRUSHES[i]!, label: String(i + 1) }));
 
 const noop = () => undefined;
-/** The side menu's taps: nowhere to go in the tutorial. */
-const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, inventory: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
 
 /** A square's place on the board from White's side, in percent. */
 const place = (sq: string) => ({ left: `${(sq.charCodeAt(0) - 97) * 12.5}%`, top: `${(8 - Number(sq[1])) * 12.5}%` });

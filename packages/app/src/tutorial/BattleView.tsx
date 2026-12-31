@@ -1,11 +1,12 @@
 import { useLayoutEffect } from "preact/hooks";
 import { BoardFoot } from "../board-foot.ts";
 import { useRedrawOn } from "../hooks.ts";
-import { GameFrame, type FrontNav } from "../components/FrontMenu.tsx";
+import { GameFrame } from "../components/FrontMenu.tsx";
 import { championFile, useBattleChampion } from "../champion-load.ts";
 import { game } from "../lazy-game.ts";
 import { demoMusic, themeKnown } from "../music.ts";
 import type { SoloMatch } from "../solo.ts";
+import { NO_NAV } from "./no-nav.ts";
 
 type Screens = NonNullable<Awaited<ReturnType<typeof game.preload>>>;
 let screens: Screens | null = null;
@@ -15,9 +16,6 @@ export async function loadBattle(): Promise<Screens> {
   if (!m) throw new Error("The match's screens didn't load");
   return (screens = m);
 }
-
-const noop = () => undefined;
-const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, inventory: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
 
 /**
  * A scripted battle (solo-demo.ts) on the game's own screens, in the frame App.tsx gives a battle alone, with its boss's music from his entrance's

@@ -1,7 +1,7 @@
 import { CROWD_SETTINGS, XP } from "@chessroyale/core";
 import { createPortal } from "preact/compat";
 import { BoardFoot } from "../../board-foot.ts";
-import { GameFrame, type FrontNav } from "../../components/FrontMenu.tsx";
+import { GameFrame } from "../../components/FrontMenu.tsx";
 import { MatchMenu } from "../../components/MatchMenu.tsx";
 import { useMedia, WIDE } from "../../components/QuickChat.tsx";
 import { LeaderboardSheet } from "../../components/LeaderboardSheet.tsx";
@@ -14,6 +14,7 @@ import { VoteScreen } from "../../screens/Vote.tsx";
 import type { Step, TutorialPart } from "../types.ts";
 import { CrowdDemo, LAST_MOVE, whiteMove } from "./demo.ts";
 import { RankExample } from "./RankExample.tsx";
+import { NO_NAV } from "../no-nav.ts";
 import "./crowd.css";
 
 /**
@@ -132,8 +133,6 @@ const steps: Step<CrowdDemo>[] = [
 ];
 
 const noop = () => undefined;
-/** (The side menu beside a computer's game: seen, never tapped.) */
-const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, inventory: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
 
 /** The match's screen, as the app shows each phase of a 50 v 50 (App.tsx, renderPhase). */
 function Screen({ demo }: { demo: CrowdDemo }) {

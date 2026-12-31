@@ -1,12 +1,13 @@
 import { itemDef, shownLook, type ItemLook, type LockerCopy, type WornSlot } from "@chessroyale/core";
 import { account, equipLockerItem } from "../../account.ts";
-import { RightPanel, SideMenu, type FrontNav } from "../../components/FrontMenu.tsx";
+import { RightPanel, SideMenu } from "../../components/FrontMenu.tsx";
 import { useMedia } from "../../components/QuickChat.tsx";
 import { t } from "../../i18n/index.ts";
 import { putCrateBoard } from "../../screens/Crates.tsx";
 import { ShopScreen } from "../../screens/Shop.tsx";
 import { walkItems } from "../../welcome-chest/got.ts";
 import type { TutorialContext, TutorialPart } from "../types.ts";
+import { NO_NAV } from "../no-nav.ts";
 import "./chest.css";
 
 /**
@@ -67,8 +68,6 @@ const worn = (): string => {
 };
 
 const noop = () => undefined;
-/** The side menu's taps: nowhere to go in the tutorial. */
-const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, inventory: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
 
 /** The shop's page as it is from the main menu, a computer's side columns too: FrontFrame's, without its boxes that open by themselves. */
 function Locker({ demo: d }: { demo: Demo }) {
