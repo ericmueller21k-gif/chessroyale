@@ -557,7 +557,7 @@ function OneBattle({ decks, champs, skill, onBack, onEnd, still, again }: RushBa
             {note.text}
           </div>
         )}
-        {hint && phase === "on" && <div class={`rb-hint ${hint}`}>{hint === "cross" ? WORDS.hintCross(PIECE_NAME[picked], unitDef(run.battle, 0, picked).points) : hint === "tap" ? (mouse ? WORDS.hintTapMouse : WORDS.hintTap) : hint === "aim" ? (mouse ? WORDS.hintAimMouse : WORDS.hintAim) : hint === "hand" ? WORDS.hintHand : run.champs ? WORDS.hintChamp : WORDS.hintCard}</div>}
+        {hint && phase === "on" && <div class={`rb-hint ${hint}`}>{hint === "cross" ? WORDS.hintCross(PIECE_NAME[picked], unitDef(run.battle, 0, picked).points + more) : hint === "tap" ? (mouse ? WORDS.hintTapMouse : WORDS.hintTap) : hint === "aim" ? (mouse ? WORDS.hintAimMouse : WORDS.hintAim) : hint === "hand" ? WORDS.hintHand : run.champs ? WORDS.hintChamp : WORDS.hintCard}</div>}
         {risen && phase === "on" && (
           <div class="rb-over level">
             <div key={risen} class={`rb-count ${risen === WORDS.go ? "go" : "level"}`}>

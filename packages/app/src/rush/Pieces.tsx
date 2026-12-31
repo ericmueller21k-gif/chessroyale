@@ -4,7 +4,7 @@ import { useInnerStep } from "../back-steps.ts";
 import { BackButton } from "../components/FrontDoor.tsx";
 import { Fig } from "./Fig.tsx";
 import { MATCHUPS } from "./matchups.ts";
-import { TRAY, units } from "./rules.ts";
+import { CHAMPS, TRAY, units } from "./rules.ts";
 import { PIECE_DOES, PIECE_NAME, WORDS } from "./words.ts";
 
 /** The other pieces a piece meets, as small pictures; "3×" for as many as it takes, and what they cost together where that's a lot more than the piece (`fair`: the most that isn't). */
@@ -36,6 +36,7 @@ export function PiecesView({ onBack }: { onBack: () => void }) {
         <span class="fd-head-spacer" />
       </header>
       <div class="rk-list">
+        {CHAMPS && <p class="rk-later">{WORDS.scoresLater(RUSH.champs.extraPoints)}</p>}
         {TRAY.map((p) => (
           <section class="rk-piece" key={p} data-piece={p}>
             <div class="rk-pic">

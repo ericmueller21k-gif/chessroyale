@@ -3,6 +3,7 @@ import { CHAMPIONS, championDeck, newBattle, step } from "@chessroyale/chess/rus
 import { describe, expect, it } from "vitest";
 import { portraitName, portraitOf } from "../src/characters/portraits.ts";
 import { extraPoints } from "../src/rush/rules.ts";
+import { WORDS } from "../src/rush/words.ts";
 import { DECK_SIZE, EMPTY, fillUp, filled, putIn, READY, readDeck, takeOut, type Places } from "../src/rush/champs/deck.ts";
 
 /** Rush's champions on screen (docs/areas/rush.md): the ten you pick, what the device keeps, and each one's card. */
@@ -58,5 +59,8 @@ describe("a piece's points on screen", () => {
         const said = shown();
         expect(step(b, []).find((e) => e.e === "crossed")).toMatchObject({ points: said });
       }
+  });
+  it("are said on the Pieces page for each level that has more", () => {
+    expect(WORDS.scoresLater([0, 1, 2])).toBe("With champions, a piece that crosses scores 1 more in level 2 and 2 more in level 3.");
   });
 });

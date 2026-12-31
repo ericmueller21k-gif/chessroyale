@@ -1,4 +1,5 @@
 import type { PieceId } from "@chessroyale/chess/rush";
+import { RUSH } from "@chessroyale/core";
 
 /** Rush's words on the battle's screen, in English only for now (docs/areas/rush.md). */
 export const PIECE_NAME: Record<PieceId, string> = {
@@ -40,6 +41,8 @@ export const WORDS = {
   them: "Computer",
   level: (n: number) => `Level ${n}`,
   scoresMore: (n: number) => `Every piece that crosses scores ${n} more.`,
+  /** The same for the whole battle, on the Pieces page: `more` for each level. */
+  scoresLater: (more: readonly number[]) => `With champions, a piece that crosses scores ${more.flatMap((n, i) => (n ? [`${n} more in level ${i + 1}`] : [])).join(" and ")}.`,
   timeUp: "Next to cross wins",
   go: "Go!",
   paused: "Paused",
@@ -52,7 +55,7 @@ export const WORDS = {
   points: (n: number) => (n === 1 ? "1 point" : `${n} points`),
   hintTap: "Tap a piece to send it.",
   hintTapMouse: "Click a piece to send it, or press its number.",
-  hintCross: (name: string, points: number) => `A ${name} that gets across scores ${points === 1 ? "1 point" : `${points} points`}. The first side to 21 wins.`,
+  hintCross: (name: string, points: number) => `A ${name} that gets across scores ${points === 1 ? "1 point" : `${points} points`}. The first side to ${RUSH.target} wins.`,
   hintAim: "Drag the arrow to choose where it goes.",
   hintAimMouse: "Move over the board to aim, and click there to send the lit piece. Scroll to light another.",
   hintHand: "Being blocked runs a piece's wind down. Send a Hand behind it to wind it up again.",

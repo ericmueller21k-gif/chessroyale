@@ -10,7 +10,7 @@ import { rushOpened } from "./HomeCard.tsx";
 import { keep, loadKept, SKILLS, type Kept } from "./kept.ts";
 import { PacksView } from "./Packs.tsx";
 import { PiecesView } from "./Pieces.tsx";
-import { CARDS, CHAMPS } from "./rules.ts";
+import { CARDS, CHAMPS, TO_WIN } from "./rules.ts";
 import { ChampDeck } from "./champs/ChampDeck.tsx";
 import { DECK_SIZE, filled, keepDeck, loadDeck, type Places } from "./champs/deck.ts";
 import "./cards.css";
@@ -55,7 +55,7 @@ export function RushScreen({ onBack, view: first = "start", kept: given }: { onB
       </header>
       <div class="rk-hero">
         <Pic ch={RUSH_CARD} scale={4} />
-        <p>Tap your wind-up pieces to send them across the board. The first side to 21 points wins.</p>
+        <p>Tap your wind-up pieces to send them across the board. The first side to {TO_WIN} points wins.</p>
       </div>
       <div class="fd-modes" role="radiogroup" aria-label="The computer's level">
         {SKILLS.map((s) => (
