@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BOSS_ROSTER } from "@chessroyale/core";
-import { CARDS, DECK, PACK, PAWN_WORTH, buildDeck, cardDef, copiesAllowed, deckFor, deckProblem, openPacks, TICK_MS, type CardDef, type CardEffect } from "@chessroyale/chess/rush";
+import { CARDS, DECK, PACK, UNIT, buildDeck, cardDef, copiesAllowed, deckFor, deckProblem, openPacks, TICK_MS, type CardDef, type CardEffect } from "@chessroyale/chess/rush";
 
 /** The numbers a player reads for an effect. */
 function shown(e: CardEffect): number[] {
@@ -14,12 +14,13 @@ function shown(e: CardEffect): number[] {
     case "shove": return [...files, e.squares];
     case "pull": return [secs(e.steps)];
     case "wind": case "unwind": return [...files, e.notches];
-    case "send": return e.count > 1 ? [e.count] : [];
+    case "send": return [e.count];
     case "wall": return [secs(e.steps), ...(e.ranks > 1 ? [e.ranks] : [])];
-    case "bar": return [e.amount / 10];
+    case "bar": return [e.amount / UNIT];
     case "draw": return [e.count];
     case "upgrade": return [Math.abs(e.percent)];
-    case "swap": case "hero": return [];
+    case "swap": return [];
+    case "hero": return [];
   }
 }
 const read = (text: string): number[] => [...text.matchAll(/\d+(\.\d+)?/g)].map((m) => Number(m[0]));
@@ -31,7 +32,7 @@ describe("Rush's cards", () => {
     expect(new Set(CARDS.map((c) => c.name)).size).toBe(CARDS.length);
     each((c) => {
       expect(c.text, c.id).toMatch(/^[A-Z][^.!?]*\.$/);
-      expect(c.text.length, c.id).toBeLessThanOrEqual(110);
+      expect(c.text.length, c.id).toBeLessThanOrEqual(105);
       expect(c.name.length, c.id).toBeLessThanOrEqual(20);
     });
   });
@@ -48,7 +49,7 @@ describe("Rush's cards", () => {
     each((c) => {
       const wheres = c.effects.flatMap((e) => ("where" in e ? [e.where] : e.do === "hero" ? ["file"] : []));
       if (wheres.includes("file")) expect(c.text, c.id).toMatch(/your file/);
-      if (wheres.includes("board")) expect(c.text, c.id).toMatch(/every|all /);
+      if (wheres.includes("board")) expect(c.text, c.id).toMatch(/every|all |any piece|nearest your edge/);
       if (wheres.includes("file") || wheres.includes("wide")) expect(c.aim, c.id).toBe("file");
       if (c.aim === "file") expect(wheres.some((w) => w === "file" || w === "wide"), c.id).toBe(true);
       if (c.effects.every((e) => e.do === "upgrade" || e.do === "bar" || e.do === "draw")) expect(c.aim, c.id).toBe("self");
@@ -71,19 +72,21 @@ describe("Rush's cards", () => {
     });
   });
 
-  it("a price is fair to the bar: at least half a pawn, never more than a full bar", () => {
+  it("a price is a whole number from 1 to 9, and a hero is never cheap", () => {
     each((c) => {
-      expect(c.cost, c.id).toBeGreaterThanOrEqual(PAWN_WORTH / 2);
-      expect(c.cost, c.id).toBeLessThanOrEqual(PAWN_WORTH * 4.5);
+      expect(Number.isInteger(c.cost / UNIT), c.id).toBe(true);
+      expect(c.cost / UNIT, c.id).toBeGreaterThanOrEqual(c.type === "hero" ? 6 : 1);
+      expect(c.cost / UNIT, c.id).toBeLessThanOrEqual(9);
     });
   });
 
   it("nothing tells of the Hidden Boss or the Snowman, nor of what a locked boss does", () => {
     each((c) => {
       expect(["recluse", "abominable-snowman"], c.id).not.toContain(c.from);
-      expect(`${c.name} ${c.text}`, c.id).not.toMatch(/hidden boss|fischer|snowman|gravity|cyclone|frostfire|soul blade|sleigh|two worlds|naughty|tower/i);
+      expect(`${c.name} ${c.text}`, c.id).not.toMatch(/hidden boss|fischer|snowman|cyclone|frostfire|soul blade|sleigh|two worlds|naughty|tower/i);
       const locked = BOSS_ROSTER.find((b) => b.id === c.from)?.unlock;
-      if (locked) expect(c.type, c.id).toBe("hero");
+      // (Gravity Well is Eric's own ask; cards.ts marks it LOCKED.)
+      if (locked) expect(c.type === "hero" || c.id === "gravity-well", c.id).toBe(true);
     });
   });
 });
@@ -131,6 +134,6 @@ describe("Rush's packs and decks", () => {
     expect(deckProblem([...deck.slice(1), "no-such-card"])).toBe("unknown");
     expect(deckProblem(Array(DECK.size).fill("frost"))).toBe("copies");
     expect(deckProblem(deck, deck.slice(1))).toBe("notOwned");
-    expect(copiesAllowed(cardDef("whirlpool")!)).toBe(1);
+    expect(copiesAllowed(cardDef("gravity-well")!)).toBe(1);
   });
 });

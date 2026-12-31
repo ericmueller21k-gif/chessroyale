@@ -1,14 +1,13 @@
-/** Rush's cards: `CARDS` (every one, with its price), `cardDef(id)`, the packs and the decks. */
-import type { CardDef, CardId } from "../types.ts";
+/** Rush's cards: `CARDS` (every one, with its price), the packs and the decks. Loading this gives the rules the cards (registry.ts). */
+import type { CardDef } from "../types.ts";
+import { registerCards } from "../registry.ts";
 import { CARD_ROWS } from "./cards.ts";
 import { packTools } from "./packs.ts";
 import { costOf } from "./price.ts";
 
 export const CARDS: readonly CardDef[] = CARD_ROWS.map((row) => ({ ...row, cost: costOf(row) }));
-
-const BY_ID: ReadonlyMap<CardId, CardDef> = new Map(CARDS.map((c) => [c.id, c]));
-export const cardDef = (id: CardId): CardDef | undefined => BY_ID.get(id);
+registerCards(CARDS);
 
 export const { openPacks, deckProblem, buildDeck, deckFor } = packTools(CARDS);
 export { DECK, PACK, copiesAllowed } from "./packs.ts";
-export { PAWN_WORTH, PAWN_HP, costOf } from "./price.ts";
+export { costOf, UNIT } from "./price.ts";
