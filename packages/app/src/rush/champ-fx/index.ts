@@ -46,22 +46,27 @@ export function lookSteps(ids: readonly string[], sq: number): (() => void)[] {
     c.width = c.height = 64;
     return (ctx = c.getContext("2d")!);
   };
-  const through = (ms: number, draw: (fx: Fx, at: number) => void): void => {
-    for (const side of [0, 1] as const) for (let t = 0; t < ms; t += 40) draw({ ctx: g(), sq, ms: t, side, seed: 1 + Math.floor(chance(t, side) * 99), up: side ? -1 : 1, board: { x: 0, y: 0 } }, t / ms);
-  };
+  /** A step for each moment of it: one paints a picture or two at most, so none holds up a frame. */
+  const through = (id: string, ms: number, draw: (fx: Fx, at: number) => void): (() => void)[] =>
+    ([0, 1] as const).flatMap((side) => Array.from({ length: Math.ceil(ms / 40) }, (_, i) => () => {
+      const t = i * 40;
+      drawsFor(id);
+      draw({ ctx: g(), sq, ms: t, side, seed: 1 + Math.floor(chance(t, side) * 99), up: side ? -1 : 1, board: { x: 0, y: 0 } }, t / ms);
+    }));
   const at = { x: 32, y: 32 };
   const to = [{ x: 32, y: 32 - sq * 3 }, { x: 32 + sq, y: 32 - sq * 2 }];
-  return [blowSteps(), ...ids.map((id) => [
+  return [...blowSteps(), ...ids.flatMap((id) => [
     ...(looks.get(id)?.STEPS ?? []).map((make) => () => (drawsFor(id), make())),
-    ...Object.values(looks.get(id)?.LOOKS ?? {}).map((look) => () => {
-      drawsFor(id);
+    ...Object.values(looks.get(id)?.LOOKS ?? {}).flatMap((look) => {
       const { touch, shot, field, wall, worn, end } = look;
-      if (touch) through(touch.ms, (fx) => touch.draw(fx, at, to));
-      if (shot) through(1200, (fx) => shot.call(look, fx, at));
-      if (field) through(2400, (fx, t) => field.draw(fx, at, { w: sq * 0.9, h: sq * 0.9 }, 1 - t));
-      if (wall) through(1200, (fx, t) => wall.call(look, fx, { x: 0, y: 32 }, sq * 8, 1 - t));
-      if (worn) through(1200, (fx, t) => worn.draw(fx, at, 1 - t));
-      if (end) for (const why of ["hit", "used", "time", "broken"] as const) through(end.ms, (fx) => end.draw(fx, at, why));
+      return [
+        ...(touch ? through(id, touch.ms, (fx) => touch.draw(fx, at, to)) : []),
+        ...(shot ? through(id, 1200, (fx) => shot.call(look, fx, at)) : []),
+        ...(field ? through(id, 2400, (fx, t) => field.draw(fx, at, { w: sq * 0.9, h: sq * 0.9 }, 1 - t)) : []),
+        ...(wall ? through(id, 1200, (fx, t) => wall.call(look, fx, { x: 0, y: 32 }, sq * 8, 1 - t)) : []),
+        ...(worn ? through(id, 1200, (fx, t) => worn.draw(fx, at, 1 - t)) : []),
+        ...(end ? (["hit", "used", "time", "broken"] as const).flatMap((why) => through(id, end.ms, (fx) => end.draw(fx, at, why))) : []),
+      ];
     }),
-  ])].flat();
+  ])];
 }
