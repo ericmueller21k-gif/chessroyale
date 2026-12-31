@@ -85,7 +85,7 @@ function shape(rs: readonly Result[]): string {
   const down = rs.flatMap((r) => ([0, 1] as const).filter((s) => r.behind[s] >= 8).map((s) => r.winner === s));
   return `minutes ${at(mins, 0.1).toFixed(1)} / ${at(mins, 0.5).toFixed(1)} / ${at(mins, 0.9).toFixed(1)}, by the whistle ${pct(rs.filter((r) => r.why === "time").length, rs.length)}, 3 to 4 min ${pct(mins.filter((m) => m >= 3 && m <= 4).length, rs.length)}, `
     + `lead changes ${mean(rs.map((r) => r.leads)).toFixed(1)} (none in ${pct(rs.filter((r) => r.leads === 0).length, rs.length)}), won from 8 behind ${pct(down.filter(Boolean).length, down.length)} of ${down.length}, `
-    + `8 ahead at 1:00 ${pct(rs.filter((r) => Math.abs(r.lead1) >= 8).length, rs.length)}, bar full ${pct(mean(rs.map((r) => (r.full[0] + r.full[1]) / 2 / (r.minutes * 1200))), 1)}`;
+    + `8 ahead at 1:00 ${pct(rs.filter((r) => Math.abs(r.lead1) >= 8).length, rs.length)}, bar full ${pct(mean(rs.map((r) => (r.full[0] + r.full[1]) / 2 / (r.minutes * 12 * RUSH.pace))), 1)}`;
 }
 
 function parts(rs: readonly Result[], sides: readonly (0 | 1)[]): void {
@@ -176,7 +176,7 @@ async function main(): Promise<void> {
         const sent = sum("sent");
         console.log(p.padEnd(9), pct(wins(rs), rs.length).padStart(5), `${mean(rs.map((r) => r.points[0])).toFixed(1)}:${mean(rs.map((r) => r.points[1])).toFixed(1)}`.padStart(11), at(rs.map((r) => r.minutes), 0.5).toFixed(1).padStart(8), pct(rs.filter((r) => r.why === "time").length, rs.length).padStart(8),
           (sent / rs.length).toFixed(1).padStart(5), (sum("bar") / Math.max(1, sent)).toFixed(0).padStart(9), pct(sum("across"), sent).padStart(7), pct(sum("home"), sent).padStart(5), pct(sum("beaten"), sent).padStart(7),
-          (((sum("for") - sum("against")) * 10000) / Math.max(1, sum("bar"))).toFixed(1).padStart(23), ...([0, 1] as const).map((k) => pct(mean(rs.map((r) => r.full[k] / (r.minutes * 1200))), 1).padStart(10)));
+          (((sum("for") - sum("against")) * 10000) / Math.max(1, sum("bar"))).toFixed(1).padStart(23), ...([0, 1] as const).map((k) => pct(mean(rs.map((r) => r.full[k] / (r.minutes * 12 * RUSH.pace))), 1).padStart(10)));
       });
       return;
     }
