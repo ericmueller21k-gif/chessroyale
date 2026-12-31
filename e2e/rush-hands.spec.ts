@@ -88,3 +88,35 @@ test("a card under the mouse is read whole beside the board, and goes once it's 
   await page.keyboard.press("1");
   await expect(page.locator(`.rb-about .rc[data-card="${read}"]`)).toHaveCount(0);
 });
+
+test("time up: a tie says what decides it on one line, clear of their arrow; a decided battle doesn't", async ({ page }, info) => {
+  await open(page);
+  await isOn(page);
+  const text = page.locator(".rb-clock span");
+  const end = (points: [number, number]) =>
+    page.evaluate((points) => {
+      const b = (window as any).__rush.run.battle;
+      b.tick = 5_999;
+      b.units = [];
+      b.sides.forEach((s: { points: number }, i: number) => (s.points = points[i]!));
+    }, points);
+  await end([4, 4]);
+  await expect(text).toHaveText("Next to cross wins");
+  for (const width of info.project.name === "phone" ? [360, 390, 768] : [1366]) {
+    await page.setViewportSize({ width, height: width === 360 ? 640 : 768 });
+    const line = await text.evaluate((el) => {
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      const { height, top, bottom } = r.getBoundingClientRect();
+      const bars = Math.max(...[...document.querySelectorAll(".rb-score i")].map((i) => i.getBoundingClientRect().bottom));
+      return { height, top, bottom, bars, field: document.querySelector(".rb-field")!.getBoundingClientRect().top };
+    });
+    expect(line.height, `${width}: two lines`).toBeLessThan(20);
+    // (Its letters start 2 px or more below its box's top.)
+    expect(line.top + 2, `${width}: on the scores' bars`).toBeGreaterThanOrEqual(line.bars);
+    expect(line.bottom, `${width}: over the board's strip`).toBeLessThanOrEqual(line.field + 1);
+  }
+  await end([4, 9]);
+  await expect(page.locator('.rb[data-phase="end"]')).toBeVisible();
+  await expect(text).toHaveText(/^Level \d$/);
+});

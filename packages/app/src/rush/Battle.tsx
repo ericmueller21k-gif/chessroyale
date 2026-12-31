@@ -439,7 +439,7 @@ function OneBattle({ decks, skill, onBack, still, again }: RushBattleProps & { a
         <Score name={WORDS.you} points={you.points} side="you" />
         <div class="rb-clock">
           <b>{left > 0 ? clockText(left) : "0:00"}</b>
-          <span>{left > 0 ? WORDS.level(b.level) : WORDS.timeUp}</span>
+          <span>{left > 0 || b.over ? WORDS.level(b.level) : WORDS.timeUp}</span>
         </div>
         <Score name={WORDS.them} points={them.points} side="them" />
       </header>
