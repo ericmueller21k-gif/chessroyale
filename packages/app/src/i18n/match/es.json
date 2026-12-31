@@ -76,7 +76,7 @@
   "match.leaderboard": "Clasificación",
   "match.previousMove": "Jugada anterior",
   "match.backToLiveLabel": "Volver a la posición actual",
-  "match.backToLive": "Jugada {n} · {ply}/{total} · volver al vivo",
+  "match.backToLive": "Volver al vivo · jugada {n}",
   "match.nextMove": "Jugada siguiente",
   "match.dontShowThese": "No mostrar más",
   "match.stepOf": "{n} de {of}",

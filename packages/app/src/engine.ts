@@ -224,17 +224,20 @@ export function withServerRecheck(engine: UciEngine, boards: () => number = () =
 
 /**
  * The engine server said no for this game: none here (404, e.g. the dev server), not signed in (401; 403 from the guest gate since Dec 14, a session ended
- * elsewhere) or today's calls used up (429).
+ * elsewhere) or today's calls used up (429), or it didn't answer in time twice (once can be the container still starting; without this
+ * every close call waited the full limit when it had gone silent, and then for this device's own search).
  * This device re-checks for the rest of the game, asking nothing more (the review of #610, m5); a new game asks again.
  */
 let serverDown = false;
+let lateAnswers = 0;
+const LATE_ANSWERS = 2;
 const refusal = (status: number) => status === 404 || status === 401 || status === 403 || status === 429;
 
 async function serverScoreAt(fen: string, moves: readonly string[], boards: number): Promise<MoveScore[] | null> {
   // (A guest where sign-in is set up never asks the engine server, Dec 14: its boss battle is this device's alone.)
   if (serverDown || limitedGuest()) return null;
+  const ctl = new AbortController();
   try {
-    const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), 9000);
     const res = await fetch("/api/engine/score", { method: "POST", body: JSON.stringify({ fen, moves, boards }), signal: ctl.signal });
     clearTimeout(t);
@@ -243,6 +246,7 @@ async function serverScoreAt(fen: string, moves: readonly string[], boards: numb
     const body = (await res.json()) as { moves?: MoveScore[] };
     return Array.isArray(body.moves) && body.moves.length ? body.moves : null;
   } catch {
+    if (ctl.signal.aborted && ++lateAnswers >= LATE_ANSWERS) serverDown = true;
     return null;
   }
 }
@@ -250,6 +254,7 @@ async function serverScoreAt(fen: string, moves: readonly string[], boards: numb
 /** Wakes the engine server as a game starts (so the first re-check doesn't wait for it to boot); its refusal holds for the game. */
 export function warmEngineServer() {
   serverDown = false;
+  lateAnswers = 0;
   if (limitedGuest()) return;
   void fetch("/api/engine/ping", { method: "POST" })
     .then((res) => void (refusal(res.status) && (serverDown = true)))

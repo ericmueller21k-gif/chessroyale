@@ -450,6 +450,16 @@ describe("the 50 v 50 rework (C2): one game to its end, cuts to a 1 v 1, no endi
     }
   }, 60_000);
 
+  it("mate on the last move the limit allows is a win by the rules, not the judge's verdict (Black mates on move 2 of 2)", async () => {
+    const settings: Settings = { ...rework, stageRounds: [], firstStageRounds: 40, roundsPerStage: 40, crowdMoveLimit: 2 };
+    const runner = new MatchRunner({ settings, rng: mulberry32(1), engines: [scripted(["f2f3", "e7e5", "g2g4", "d8h4"])], library, entrants: crowdOf(100) });
+    await playOut(runner);
+    expect(runner.boards.get(runner.state.boards[0]!)!.history).toEqual(["f2f3", "e7e5", "g2g4", "d8h4"]);
+    expect(runner.isOver()).toBe(true);
+    expect(runner.gameWinner()).toBe("b");
+    expect(runner.state.players.find((p) => p.placement === 1)!.colour).toBe("b");
+  });
+
   it("a game over by the rules ends the match at once, and on a cut's move cuts nobody: Black mates on move 2 (a test's 4-ply stage), Black's 50 place first", async () => {
     const settings: Settings = { ...rework, stageRounds: [], firstStageRounds: 4, roundsPerStage: 4 };
     // 1.f3 e5 2.g4 Qh4#: the engine rates each of these far above the rest, so Strong plays them.

@@ -3,17 +3,17 @@ import { describe, expect, it, vi } from "vitest";
 // The street town (everyone's since Nov 13), as an admin's (every home): its boxes and its turning camera (Nov 5, round 3).
 vi.mock("../src/town/admin-town.ts", () => ({ ADMIN_TOWN: true }));
 
-const { N, newView, pickSquare, proj, rel, setHeading, setView, wrapI } = await import("../src/town/camera.ts");
+const { N, newView, proj, rel, setHeading, setView } = await import("../src/town/camera.ts");
 const PLAN = (await import("../src/town/street-plan.json")).default;
 const { PROPS } = await import("../src/town/world.ts");
-const { geomOf, newPlan, planBox, streetBoxes, faceLight, wallShade, boxPoint } = await import("../src/town/boxes.ts");
+const { geomOf, streetBoxes, faceLight, wallShade, boxPoint } = await import("../src/town/boxes.ts");
 const { Turn, quarterOf, screenStep } = await import("../src/town/turn.ts");
 const { STREET_LOTS } = await import("../src/town/street.ts");
 const { TOWN_FEEL } = await import("../src/town/feel.ts");
 
 /**
  * The street town, round 3: the buildings as boxes and the turning camera (Nov 5; docs/decisions/2026-11-05-street-town-boxes.md). The
- * boxes' faces and their drawing order; the sides a neighbour at least as tall covers, never drawn; the turn's easing; taps and the
+ * boxes' faces; the sides a neighbour at least as tall covers; the turn's easing; taps and the
  * arrow keys through the heading. Round 4 (the rows, the chase camera, the town wrapping
  * east-west only): fronts face all four ways, so "before a front" is on its own street whichever way it faces; the heading on every
  * square (round 3's `camAt`) and the far Colosseum's 45 degrees went with the chase camera (town-rows.test.ts has their successors).
@@ -28,14 +28,6 @@ function view(heading: number, W = 390, H = 844) {
   setHeading(v, heading);
   return v;
 }
-/** The heading that looks at a front facing `f` (a front facing south is seen looking north). */
-const facingHeading = (f: string) => ({ S: 0, W: 90, N: 180, E: 270 })[f as "S"]!;
-/** Where the camera stands to look at box `b` from its street: on the street before its front, facing it (`side`: that far to its left). */
-function before(b: (typeof BOXES)[number], back = 4, side = 0): [number, number] {
-  // (Out of the front is minus the way back; the camera's left, looking at it, is the front's left too: minus the way along it.)
-  return [b.fx - b.bx * back - b.ux * side, b.fy - b.by * back - b.uy * side];
-}
-
 describe("the street town's buildings are boxes (Nov 5, round 3)", () => {
   it("every lot is a box facing its street: a home on its lot's front line (centred, or slid along its row to fit), a row's front where its row put it; the sheds and hedges too", () => {
     expect(LOTS).toHaveLength(STREET_LOTS.length);
@@ -82,45 +74,7 @@ describe("the street town's buildings are boxes (Nov 5, round 3)", () => {
       }
   });
 
-  it("is drawn in the art's order: each part by its own depth (back, sides, roof, front), its roof's faces far to near", () => {
-    let roofs = 0;
-    for (const b of LOTS) {
-      const v = view(facingHeading(b.facing));
-      // (Off to the left a little, so a side shows.)
-      const [x, y] = before(b, 5, 3);
-      const p = newPlan(b.box);
-      planBox(p, b, b.box, v, x, y, -Infinity);
-      expect(p.front.on, b.box.id).toBe(true);
-      if (p.back.on) expect(p.back.dz).toBeGreaterThan(p.roofDz);
-      for (const w of [p.left, p.right]) if (w.on) expect(w.dz).toBeGreaterThan(p.roofDz);
-      if (p.nOrder) {
-        expect(p.roofDz).toBeGreaterThan(p.front.dz);
-        roofs++;
-      }
-      for (let k = 1; k < p.nOrder; k++) expect(p.faces[p.order[k - 1]!]!.dz).toBeGreaterThanOrEqual(p.faces[p.order[k]!]!.dz);
-    }
-    // (The Colosseum's ring stretches, the north edge round: from a camera lower than their rim, their bowl is hidden behind their wall and left out.)
-    expect(roofs).toBeGreaterThan(LOTS.filter((b) => b.kind !== "ring").length - 4);
-  });
-
-  it("a face turned away from the camera isn't drawn: a gable's far slope, a side wall facing away", () => {
-    // (Timber's Lumber Lodge: a hipped roof, on Fountain Street's north row.)
-    const b = LOTS.find((o) => o.home === "timber")!;
-    const v = view(0);
-    const p = newPlan(b.box);
-    // From well off to the right: the right side shows, the left faces away.
-    planBox(p, b, b.box, v, b.fx + 6, b.fy - 5, -Infinity);
-    expect(p.left.on).toBe(false);
-    expect(p.right.on || b.hideR).toBe(true);
-    const g = geomOf(b.box);
-    // Each drawn face's outward normal points toward the camera's side of it.
-    for (let k = 0; k < p.nOrder; k++) {
-      const fg = g.faces[p.order[k]!]!;
-      expect(fg.nz > 0.05 || fg.nx > -0.05).toBe(true);
-    }
-  });
-
-  it("skips a side a neighbour at least as tall covers: never drawn; a row's end and a taller building's side over a lower one are", () => {
+  it("marks a side a neighbour at least as tall covers; never a row's end or a taller building's side over a lower one", () => {
     const hidden = LOTS.filter((b) => b.hideL || b.hideR);
     // (Round 4: the rows' party walls. Most fronts butt a neighbour at least as tall on one side or both.)
     expect(hidden.length).toBeGreaterThanOrEqual(50);
@@ -145,13 +99,6 @@ describe("the street town's buildings are boxes (Nov 5, round 3)", () => {
         return Math.hypot(((((q.x - a.x + N / 2) % N) + N) % N) - N / 2, q.y - a.y) < 0.45 + Math.abs(o.box.inset - b.box.inset);
       });
       expect(n, `${b.box.id}'s ${right ? "right" : "left"} side`).toBeTruthy();
-      // And it's never drawn, from either side.
-      for (const dx of [-6, 6]) {
-        const p = newPlan(b.box);
-        const [sx, sy] = before(b, 5, dx);
-        planBox(p, b, b.box, view(facingHeading(b.facing)), sx, sy, -Infinity);
-        expect(right ? p.right.on : p.left.on).toBe(false);
-      }
     }
   });
 
@@ -173,17 +120,6 @@ describe("the street town's buildings are boxes (Nov 5, round 3)", () => {
 
   it("a dome is one mesh's many faces, whole (no cut-down copy)", () => {
     for (const id of ["gingerbread", "hopper"]) expect(geomOf(LOTS.find((o) => o.home === id)!.box).faces.length).toBe(50);
-  });
-
-  it("leaves out what's nearer the camera than the cut (nothing between the camera and you), hedges aside", () => {
-    // (A south-facing front on South Street's north row.)
-    const b = LOTS.find((o) => o.facing === "S" && STREET_LOTS[o.lot]!.street === "south-st" && STREET_LOTS[o.lot]!.look)!;
-    const p = newPlan(b.box);
-    // The camera's focus 3 squares beyond the bakery's front, the cut 0.9 squares nearer than the focus: the front isn't drawn.
-    planBox(p, b, b.box, view(0), b.fx, b.fy + 3, -TOWN_FEEL.streetNearCut);
-    expect(p.front.on).toBe(false);
-    planBox(p, b, b.box, view(0), b.fx, b.fy - 4, -TOWN_FEEL.streetNearCut);
-    expect(p.front.on).toBe(true);
   });
 });
 
@@ -236,18 +172,4 @@ describe("the street town's camera turns (Nov 5, round 3; round 4 aims it at the
       expect(Math.abs(b.x - a.x)).toBeLessThan(1e-6);
     }
   });
-
-  it("a tap goes through the heading: the square under it is the one drawn there, facing north, east and midway", () => {
-    for (const h of [0, 45, 90]) {
-      const v = view(h);
-      const q = { dx: 0, dz: 0 };
-      const p = { x: 0, y: 0, k: 0, depth: 0 };
-      for (const [c, r] of [[45, 22], [46, 22], [45, 24], [43, 21], [1, 19]] as const) {
-        rel(v, 45, 20, c, r, q);
-        if (!proj(v, q.dx, q.dz, 0, p) || p.y < 0 || p.y > v.H || p.x < 0 || p.x > v.W) continue;
-        expect(pickSquare(v, 45, 20, p.x, p.y), `${c},${r} at ${h}`).toEqual({ c: wrapI(c), r: wrapI(r) });
-      }
-    }
-  });
-
 });

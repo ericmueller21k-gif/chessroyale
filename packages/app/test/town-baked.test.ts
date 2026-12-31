@@ -1,16 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { loadBaked, settledOrStalled, type Baked, type BakedNet, type NetAsk } from "../src/town/baked.ts";
-import { Pictures, packPictures, type Page, type PageIO, type PicSource } from "../src/town/keep-pictures.ts";
+import { letGo, loadBaked, settledOrStalled, type Baked, type BakedNet, type Decoded, type NetAsk } from "../src/town/baked.ts";
+import { packPictures } from "../src/town/keep-pictures.ts";
 import { BAKED_NAME, aheadOf, districtFiles, districtsOf, filesOf, manifestFrom, type TownManifest } from "../src/town/manifest.ts";
-import { FileRoom, countPages } from "../src/town/paint-gl.ts";
 import { ATLAS } from "../src/town/paint.ts";
 
 /**
  * The town loads the build's baked pictures (Nov 28, the town's structure, phase 1: town/baked.ts, town/manifest.ts,
  * docs/decisions/2026-11-28-town-load-baked.md, 2026-11-28-town-no-device-painting.md): the manifest read and checked, this town's
- * files fetched and decoded, each picture a canvas standing in for it by name, the files placed whole on the atlas's layers, then let
- * go and fetched again after a lost context; a file that fails asked for again, twice; and anything still odd gives nothing at all
- * and says why (the loading card then says the town didn't load: the device paints nothing since phase 1c).
+ * files fetched and decoded; a file that fails asked for again, twice; and anything still odd gives nothing at all and says why (the loading card then says the town didn't load: the device paints nothing since phase 1c).
  */
 const H = "0123456789ab";
 /**
@@ -49,40 +46,18 @@ const manifest = (): TownManifest => ({
 });
 
 const closed: string[] = [];
-type Stand = { width: number; height: number; cuts: string[]; source: () => PicSource | null };
-/** What a stand-in was last filled from: its page and place there, "gpu" for pixels read back; none: nowhere to read it. */
-const cutsOf = (c: unknown) => (c as Stand).cuts;
-/**
- * Files as blobs naming themselves; decoding gives a page of the manifest's size (or `width`; or fails, `fail` times at most if
- * `failTimes` is given); a stand-in keeps what gives its pixels, and `fill` notes where they came from.
- */
-const io = (m: TownManifest, o: { fail?: string; failTimes?: number; width?: number } = {}): PageIO & { decodes: string[]; recut: string[] } => {
+/** Files as blobs naming themselves; decoding gives a page of the manifest's size (or `width`; or fails, `fail` times at most if `failTimes` is given). */
+const io = (m: TownManifest, o: { fail?: string; failTimes?: number; width?: number } = {}) => {
   const decodes: string[] = [];
-  const recut: string[] = [];
-  return {
-    decodes,
-    recut,
-    decode: async (b) => {
-      const name = await b.text();
-      decodes.push(name);
-      if (name === o.fail && (o.failTimes === undefined || decodes.filter((d) => d === name).length <= o.failTimes)) throw new Error("decode");
-      const f = m.files.find((x) => x.name === name)!;
-      let open = true;
-      return { width: o.width ?? f.w, height: f.h, name, close: () => void (open && ((open = false), closed.push(name))) } as Page;
-    },
-    standIn: (w, h, source) => ({ width: w, height: h, cuts: [], source }) as unknown as HTMLCanvasElement,
-    fill: (c) => {
-      const from = (c as unknown as Stand).source();
-      if (!from) return false;
-      cutsOf(c).push("page" in from ? `${(from.page as Page & { name: string }).name}@${from.x},${from.y}` : "gpu");
-      return true;
-    },
-    // (Asked to cut a stand-in again (one that was cut from its far copy): what it would be cut from now.)
-    again: (c) => {
-      const from = (c as unknown as Stand).source();
-      recut.push(from && "page" in from ? `${(from.page as Page & { name: string }).name}@${from.x},${from.y}` : "none");
-    },
-  } as PageIO & { decodes: string[]; recut: string[] };
+  const decode = async (b: Blob): Promise<Decoded> => {
+    const name = await b.text();
+    decodes.push(name);
+    if (name === o.fail && (o.failTimes === undefined || decodes.filter((d) => d === name).length <= o.failTimes)) throw new Error("decode");
+    const f = m.files.find((x) => x.name === name)!;
+    let open = true;
+    return { width: o.width ?? f.w, height: f.h, name, close: () => void (open && ((open = false), closed.push(name))) } as Decoded;
+  };
+  return Object.assign(decode, { decodes });
 };
 const net = (m: TownManifest | null, o: { missing?: string; missingTimes?: number; manifestFails?: number } = {}): BakedNet & { asked: string[]; manifests: number } => {
   const asked: string[] = [];
@@ -162,47 +137,33 @@ describe("the baked town's manifest (town/manifest.ts)", () => {
 });
 
 describe("loading the baked town (town/baked.ts)", () => {
-  it("fetches this town's files alone, tells its share as each lands, and stands a canvas in for each picture asked for, on its file", async () => {
+  it("fetches this town's files alone, tells its share as each lands, and gives them decoded in their order, with where each picture is", async () => {
     const m = manifest();
     const n = net(m);
     const shares: number[] = [];
-    const d = io(m);
-    const b = (await loadBaked("player", n, d, { onShare: (s) => shares.push(s) })) as Baked;
+    const b = (await loadBaked("player", n, io(m), { onShare: (s) => shares.push(s) })) as Baked;
     expect(n.asked.sort()).toEqual([m.files[0]!.name, m.files[1]!.name]);
     // (Its bytes in so far, of this town's 4,000: one file, then both.)
     expect(shares.length).toBe(2);
     expect([0.25, 0.75]).toContain(shares[0]);
     expect(shares[1]).toBe(1);
-    expect({ files: b.files, bytes: b.bytes, open: b.open }).toEqual({ files: 2, bytes: 4000, open: true });
-    // (A player's town has no picture of an admin's home or sidekick, nor one the manifest doesn't name.)
-    expect([b.has("a#0"), b.has("x#0"), b.has("b#0"), b.has("sidekick:moo:idle#0"), b.has("nope")]).toEqual([true, true, false, false, false]);
-    expect(() => b.pic("b#0")).toThrow(/no picture/);
-    const a0 = b.pic("a#0");
-    expect(a0).toMatchObject({ width: 40, height: 30 });
-    // (A new canvas each time it's asked for, as the device kept a canvas a painting; two names of the same pixels share a place.)
-    const again = b.pic("a#0");
-    const a1 = b.pic("a#1");
-    const x0 = b.pic("x#0");
-    expect(again).not.toBe(a0);
-    const pages = b.pages();
-    expect(pages.map((p) => [p.id, p.far, p.width, p.height, p.pics.length])).toEqual([[0, false, 200, 100, 3], [1, false, 300, 50, 1]]);
-    expect(pages[0]!.pics).toEqual([{ src: a0, x: 2, y: 2 }, { src: again, x: 2, y: 2 }, { src: a1, x: 2, y: 2 }]);
-    expect(pages[1]!.pics).toEqual([{ src: x0, x: 2, y: 2 }]);
-    expect(b.pages([1]).map((p) => p.id), "those of a few files").toEqual([1]);
-    // (Its pixels, asked for: cut from its file's page, at its place there.)
-    expect(d.fill(x0)).toBe(true);
-    expect(cutsOf(x0)).toEqual([`${m.files[1]!.name}@2,2`]);
+    expect(b.bytes).toBe(4000);
+    expect(b.pages.map((p) => [(p.img as unknown as { name: string }).name, p.w, p.h])).toEqual([[m.files[0]!.name, 200, 100], [m.files[1]!.name, 300, 50]]);
+    // (A player's town has no picture of an admin's home or sidekick, nor one the manifest doesn't name; two names of the same pixels share a place.)
+    expect(["b#0", "sidekick:moo:idle#0", "nope"].map((k) => b.pics.pic(k))).toEqual([null, null, null]);
+    expect(b.pics.pic("a#0")).toEqual({ page: 0, x: 2, y: 2, w: 40, h: 30 });
+    expect(b.pics.pic("a#1")).toEqual({ page: 0, x: 2, y: 2, w: 40, h: 30 });
+    expect(b.pics.pic("x#0")).toEqual({ page: 1, x: 2, y: 2, w: 100, h: 40 });
     closed.length = 0;
-    b.close();
+    letGo(b.pages);
     expect(closed.sort()).toEqual([m.files[0]!.name, m.files[1]!.name]);
-    expect(b.open).toBe(false);
   });
   it("an admin's town fetches its own files, its sidekick's frames among them", async () => {
     const m = manifest();
     const n = net(m);
     const b = (await loadBaked("admin", n, io(m))) as Baked;
     expect(n.asked.sort()).toEqual([m.files[0]!.name, m.files[2]!.name, m.files[3]!.name].sort());
-    expect([b.has("b#0"), b.has("x#0"), b.has("sidekick:moo:idle#1")]).toEqual([true, false, true]);
+    expect(["b#0", "x#0", "sidekick:moo:idle#1"].map((k) => !!b.pics.pic(k))).toEqual([true, false, true]);
   });
   it("a file that fails is asked for again, twice (phase 1c: nothing is painted on the device, so a hiccup mustn't cost the town): the manifest, a file that didn't come, one that didn't decode; the third try in, the town loads", async () => {
     const m = manifest();
@@ -215,7 +176,7 @@ describe("loading the baked town (town/baked.ts)", () => {
     // (One that didn't decode is fetched again, then decoded again.)
     expect(n.asked.filter((a) => a === m.files[0]!.name).length).toBe(3);
     expect(d.decodes.filter((x) => x === m.files[0]!.name).length).toBe(3);
-    expect(b.pages().length).toBe(2);
+    expect(b.pages.length).toBe(2);
     // (The waits between tries are the setting's: 500 ms, then 1,500.)
     vi.useFakeTimers();
     try {
@@ -324,83 +285,6 @@ describe("loading the baked town (town/baked.ts)", () => {
     expect(await loadBaked("player", n, io(m), { closed: shut.signal })).toBeNull();
     expect(n.asked).toEqual([]);
   });
-  it("memory (phase 1c, the review of 1b, S6): once uploaded the decoded files are let go, and a picture's pixels then come from the GPU; after a lost context the files are fetched again for the painter, the same pictures on them; a file that won't come again says why", async () => {
-    const m = manifest();
-    const n = net(m);
-    const d = io(m);
-    const b = (await loadBaked("player", n, d)) as Baked;
-    const a0 = b.pic("a#0");
-    const x0 = b.pic("x#0");
-    const early = b.pic("glow:a");
-    // (Read while its file is in memory: cut from it, once, and its canvas keeps them.)
-    d.fill(early);
-    closed.length = 0;
-    let gpu: boolean = true;
-    const read: unknown[] = [];
-    b.release((c) => (read.push(c), gpu ? ({ width: c.width, height: c.height } as ImageData) : null));
-    expect(b.open).toBe(false);
-    expect(closed.sort(), "every decoded file let go").toEqual([m.files[0]!.name, m.files[1]!.name]);
-    // (Asked for now: what the GPU holds for it.)
-    expect(d.fill(a0)).toBe(true);
-    expect([cutsOf(a0), read]).toEqual([["gpu"], [a0]]);
-    // (The context lost: nothing to read just now; it says so, and is asked again later.)
-    gpu = false;
-    expect(d.fill(x0)).toBe(false);
-    expect(cutsOf(x0)).toEqual([]);
-    // (Fetched again: the same files, decoded again, the same pictures standing on them, the ones made since too.)
-    n.asked.length = 0;
-    const shares: number[] = [];
-    const late = b.pic("roof:a/0");
-    expect(await b.load([0, 1], n, { onShare: (s) => shares.push(s) })).toBe("ok");
-    expect([b.open, n.asked.sort(), shares.at(-1)]).toEqual([true, [m.files[0]!.name, m.files[1]!.name], 1]);
-    const pages = b.pages();
-    expect(pages.map((p) => [p.width, p.height])).toEqual([[200, 100], [300, 50]]);
-    expect(pages[0]!.pics.map((p) => p.src)).toEqual([a0, early, late]);
-    expect(d.fill(x0)).toBe(true);
-    expect(cutsOf(x0)).toEqual([`${m.files[1]!.name}@2,2`]);
-    // (Let go again once uploaded; a file that fails then, three times: why, and nothing left open.)
-    b.release(() => null);
-    expect(await b.load([0, 1], net(m, { missing: m.files[0]!.name }), NOW)).toBe("file");
-    expect(b.open).toBe(false);
-    // (The town closing meanwhile: stopped, nothing to say.)
-    const shut = new AbortController();
-    shut.abort();
-    expect(await b.load([0, 1], n, { closed: shut.signal })).toBeNull();
-  });
-  it("by district (phase 4, job C): the loading card's files are the ones it's told; a district in from afar is its far copy, each picture standing on it at its place there, and read from it at half size; its full page comes later, alone, and is let go alone", async () => {
-    const m = manifest();
-    const n = net(m);
-    const d = io(m);
-    // (The start district in full, the east from afar.)
-    const b = (await loadBaked("player", n, d, { first: () => [0, 5] })) as Baked;
-    expect(n.asked.sort()).toEqual([m.files[0]!.name, m.files[5]!.name].sort());
-    expect({ files: b.files, bytes: b.bytes }).toEqual({ files: 2, bytes: 3300 });
-    // (Its pictures are the town's all the same: a picture of the east has a stand-in, on its far copy's page for now.)
-    const x0 = b.pic("x#0");
-    const a0 = b.pic("a#0");
-    expect(b.pages().map((p) => [p.id, p.far, p.pics.map((q) => [q.src, q.x, q.y])])).toEqual([[0, false, [[a0, 2, 2]]], [5, true, [[x0, 2, 2]]]]);
-    // (Read now: from its far copy, marked half size.)
-    expect((x0 as unknown as Stand).source()).toMatchObject({ x: 2, y: 2, half: true });
-    expect((a0 as unknown as Stand).source()).not.toHaveProperty("half");
-    // (Its full page, later: fetched alone; the same stand-in is on it, at its own place.)
-    n.asked.length = 0;
-    expect(await b.load([1], n)).toBe("ok");
-    expect(n.asked).toEqual([m.files[1]!.name]);
-    expect({ files: b.files, bytes: b.bytes }).toEqual({ files: 3, bytes: 4300 });
-    expect(b.pages([1]).map((p) => [p.id, p.far, p.pics])).toEqual([[1, false, [{ src: x0, x: 2, y: 2 }]]]);
-    expect((x0 as unknown as Stand).source()).not.toHaveProperty("half");
-    // (Open already: not fetched again. Another town's file: never.)
-    n.asked.length = 0;
-    expect([await b.load([0, 1], n), await b.load([2], n), n.asked]).toEqual(["ok", "ok", []]);
-    // (Let go alone, once it's uploaded: the others stay open. Its pictures are cut again first, from it, while it's open: a park
-    // thing's tap mask cut from its far copy is its full page's for the rest of the visit.)
-    closed.length = 0;
-    b.release(() => null, [1]);
-    expect([closed, b.pages().map((p) => p.id), d.recut]).toEqual([[m.files[1]!.name], [0, 5], [`${m.files[1]!.name}@2,2`]]);
-    // (One that doesn't come is no failure of the town: why, and what's open stays open.)
-    expect(await b.load([1], net(m, { missing: m.files[1]!.name }), NOW)).toBe("file");
-    expect(b.pages().map((p) => p.id)).toEqual([0, 5]);
-  });
 });
 
 describe("the loading screen's waits with no time cap (baked.ts settledOrStalled; Eric, Nov 27-28: load first, then show)", () => {
@@ -456,31 +340,8 @@ describe("the loading screen's waits with no time cap (baked.ts settledOrStalled
   });
 });
 
-describe("the baked pictures in the loading screen's list (keep-pictures.ts Pictures)", () => {
-  it("a baked picture is listed once (the list has no way to hand one to the painter: its file is adopted whole); a roof's pieces come from the manifest, a piece a face (phase 3), each sheet one canvas a roof", async () => {
-    const m = manifest();
-    const d = io(m);
-    const b = (await loadBaked("player", net(m), d)) as Baked;
-    const P = new Pictures(b);
-    const a0 = b.pic("a#0");
-    P.add(a0);
-    P.add(a0);
-    expect(P.list).toEqual([a0]);
-    const roof = P.bakedRoof("roof:a");
-    expect(roof.faces.map((p) => [p.sx, p.sy, p.w, p.h, p.ox, p.oy])).toEqual([[0, 0, 30, 30, 0.5, 1.5], [0, 30, 20, 20, -1, 2]]);
-    expect(P.bakedRoof("roof:none").faces, "a building with no roof (the Battle Tower)").toEqual([]);
-    const sheets = new Set(roof.faces.map((p) => p.cv));
-    expect(sheets.size, "one canvas for the roof's one sheet").toBe(1);
-    const sheet = [...sheets][0] as HTMLCanvasElement;
-    expect(sheet).toMatchObject({ width: 60, height: 60 });
-    d.fill(sheet);
-    expect(cutsOf(sheet)).toEqual([`${m.files[0]!.name}@50,2`]);
-    // (Another roof of the same name, a second box of the same art: sheets of its own, as the device painted it twice.)
-    expect(P.bakedRoof("roof:a").faces[0]!.cv).not.toBe(roof.faces[0]!.cv);
-    for (const p of roof.faces) P.add(p.cv as HTMLCanvasElement);
-    expect(P.list.length).toBe(2);
-  });
-  it("pictures are packed as the WebGL atlas holds them (Nov 25; the bake packs each group's with it): pages no bigger than its, the padding clear round each, a big one alone", () => {
+describe("the bake's files are packed (keep-pictures.ts)", () => {
+  it("pictures are packed onto pages (Nov 25): pages no bigger than `ATLAS.page`, the padding clear round each, a big one alone", () => {
     const { page, pad, big } = ATLAS;
     const sizes = [...Array.from({ length: 400 }, (_, i) => [10 + ((i * 41) % 500), 10 + ((i * 29) % 300)] as const), [3000, 40] as const, [1025, 1025] as const, [1024, 1024] as const];
     const { at, pages } = packPictures(sizes);
@@ -488,7 +349,7 @@ describe("the baked pictures in the loading screen's list (keep-pictures.ts Pict
     for (const r of rects) {
       const [pw, ph] = pages[r.p]!;
       if (r.w > big || r.h > big) {
-        // (A big one: alone, at its page's top left, its page its size: the atlas gives it a texture of its own.)
+        // (A big one: alone, at its page's top left, its page its size.)
         expect([r.x, r.y, pw, ph]).toEqual([0, 0, r.w, r.h]);
         expect(rects.filter((o) => o.p === r.p).length).toBe(1);
         continue;
@@ -508,83 +369,6 @@ describe("the baked pictures in the loading screen's list (keep-pictures.ts Pict
         if (a.p === b.p) expect(a.x + a.w + pad <= b.x - pad || b.x + b.w + pad <= a.x - pad || a.y + a.h + pad <= b.y - pad || b.y + b.h + pad <= a.y - pad).toBe(true);
       }
     expect(new Set(rects.filter((r) => r.w > big || r.h > big).map((r) => r.p)).size).toBe(2);
-  });
-});
-
-describe("whole files on the town's layers of the atlas (paint-gl.ts FileRoom, countPages)", () => {
-  const S = ATLAS.page;
-  // The town's own shapes: files nearly a layer wide, some hundreds of pixels tall, and a few narrow ones.
-  const sizes: [number, number][] = [[2047, 2042], [2036, 504], [2048, 695], [872, 116], [958, 171], [2002, 1059], [2035, 86], [1325, 158], [2048, 1156], [1912, 417]];
-  const tallestFirst = sizes.map((_, i) => i).sort((a, b) => sizes[b]![1] - sizes[a]![1] || sizes[b]![0] - sizes[a]![0]);
-  it("places each file as it is, tallest first, one under another and side by side where both fit, none over another", () => {
-    const room = new FileRoom();
-    const at: { layer: number; x: number; y: number }[] = [];
-    for (const i of tallestFirst) at[i] = room.place(sizes[i]![0], sizes[i]![1], 8)!;
-    for (let i = 0; i < sizes.length; i++) {
-      const { layer: l, x, y } = at[i]!;
-      expect(x >= 0 && y >= 0 && x + sizes[i]![0] <= S && y + sizes[i]![1] <= room.layers[l]!.top && room.layers[l]!.top <= S, `file ${i} on its layer`).toBe(true);
-      for (let j = 0; j < i; j++) {
-        const { layer: l2, x: x2, y: y2 } = at[j]!;
-        const apart = l !== l2 || x + sizes[i]![0] <= x2 || x2 + sizes[j]![0] <= x || y + sizes[i]![1] <= y2 || y2 + sizes[j]![1] <= y;
-        expect(apart, `files ${i} and ${j} apart`).toBe(true);
-      }
-    }
-    // (The tallest takes a layer nearly whole; the rest stack on three more, as their heights need: 12.6 M pixels on four layers of
-    // 4.2 M. The two narrow ones go beside each other.)
-    expect(room.used).toBe(4);
-    expect([at[3]!.layer, at[3]!.y], "the two narrow files share a shelf").toEqual([at[4]!.layer, at[4]!.y]);
-  });
-  it("a file bigger than a layer can't be placed, nor one more than the layers it may have", () => {
-    const room = new FileRoom();
-    expect([room.place(S + 1, 10, 4), room.place(10, S + 1, 4), room.used]).toEqual([null, null, 0]);
-    expect([room.place(S, S, 2), room.place(S, S, 2), room.place(10, 10, 2), room.used]).toEqual([{ layer: 0, x: 0, y: 0 }, { layer: 1, x: 0, y: 0 }, null, 2]);
-  });
-  it("a file let go leaves its place to the next that fits (phase 4, job C: a far district's full page goes, a nearer one's comes): beside a neighbor still there, or its whole shelf given back", () => {
-    const room = new FileRoom();
-    const a = room.place(S, 1000, 1)!;
-    const b = room.place(1000, 600, 1)!;
-    const c = room.place(1000, 500, 1)!;
-    // (The layer: a 1,000 tall shelf, then a 600 tall one with two files side by side; 448 rows left.)
-    expect([a, b, c, room.layers[0]!.top]).toEqual([{ layer: 0, x: 0, y: 0 }, { layer: 0, x: 0, y: 1000 }, { layer: 0, x: 1000, y: 1000 }, 1600]);
-    expect(room.place(S, 500, 1), "no room for a full-width file 500 tall").toBeNull();
-    // (One of the two goes: its place takes a file no wider and no taller; not a wider one.)
-    room.free(0, b.x, b.y, 1000);
-    expect(room.place(1001, 500, 1)).toBeNull();
-    expect(room.place(900, 600, 1)).toEqual({ layer: 0, x: 0, y: 1000 });
-    // (Both go: the shelf, at the bottom of the layer, is given back, and a file of any height that fits under the first takes it.)
-    room.free(0, 0, 1000, 900);
-    room.free(0, c.x, c.y, 1000);
-    expect(room.layers[0]!.top).toBe(1000);
-    expect(room.place(S, 1048, 1)).toEqual({ layer: 0, x: 0, y: 1000 });
-    // (An empty shelf taller than the file is cut in two: a far copy 150 tall in the place a full page 600 tall left takes its 150
-    // rows, and the 450 under it take the next; both gone, the 600 are one shelf again.)
-    const cut = new FileRoom();
-    cut.place(S, 1000, 1);
-    const gone = cut.place(S, 600, 1)!;
-    cut.place(S, 448, 1);
-    cut.free(0, gone.x, gone.y, S);
-    const far1 = cut.place(2041, 150, 1)!;
-    const far2 = cut.place(888, 92, 1)!;
-    const far3 = cut.place(S, 350, 1)!;
-    expect([far1, far2, far3]).toEqual([{ layer: 0, x: 0, y: 1000 }, { layer: 0, x: 0, y: 1150 }, { layer: 0, x: 0, y: 1242 }]);
-    expect(cut.place(S, 9, 1), "8 rows left of the 600, and 1,160 texels beside the second").toBeNull();
-    expect(cut.place(1000, 92, 1)).toEqual({ layer: 0, x: 888, y: 1150 });
-    cut.free(0, 888, 1150, 1000);
-    for (const f of [[far1, 2041], [far2, 888], [far3, S]] as const) cut.free(0, f[0].x, f[0].y, f[1]);
-    expect(cut.place(S, 600, 1)).toEqual({ layer: 0, x: 0, y: 1000 });
-    // (The shortest shelf that takes it is taken first: a small file doesn't break up a tall shelf while a low one has room.)
-    const two = new FileRoom();
-    two.place(1000, 900, 1);
-    expect(two.place(1100, 200, 1), "too wide to go beside the first: a shelf of its own").toEqual({ layer: 0, x: 0, y: 900 });
-    expect(two.place(500, 150, 1)).toEqual({ layer: 0, x: 1100, y: 900 });
-  });
-  it("the kept pictures' pages are counted with the room left under the adopted pages", () => {
-    // A layer filled 1,500 px down by adopted pages has 548 px left: three shelves of 150 (padding included) go there, the fourth on a new page.
-    const open = [{ shelves: [], top: 1500 }];
-    expect(countPages([[2048, 150], [2048, 150], [2048, 150]], open)).toBe(0);
-    expect(countPages([[2048, 150], [2048, 150], [2048, 150], [2048, 150]], open)).toBe(1);
-    expect(open, "the pages there aren't changed").toEqual([{ shelves: [], top: 1500 }]);
-    expect(countPages([[2048, 1024]], [{ shelves: [], top: S }])).toBe(1);
   });
 });
 

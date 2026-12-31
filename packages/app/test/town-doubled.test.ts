@@ -2,18 +2,14 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { TOWN_PICTURES } from "@chessroyale/core";
 import { bakeTown, type BakeResult } from "../../../scripts/bake-town.ts";
-import { Districts, type DistrictPort } from "../src/town/district-load.ts";
-import { COMMON, TOWNS, districtFiles, filesOf, manifestFrom } from "../src/town/manifest.ts";
-import { FileRoom } from "../src/town/paint-gl.ts";
+import { manifestFrom } from "../src/town/manifest.ts";
 import { doublePlan } from "../src/town/plan.ts";
 import BASE from "../src/town/street-plan.json" with { type: "json" };
 
 /**
  * The test plan: the town twice, side by side (Nov 29, the town's structure, phase 4, job D: docs/ideas/town-districts.md; plan.ts
- * `doublePlan`, `?towndouble`). Its plan, its bake (the second half's pictures its own files), and the room its loading card's files
- * take on the atlas from anywhere in it: what `TOWN_PICTURES.atlasPages` must be for a town that size.
+ * `doublePlan`, `?towndouble`). Its plan, and its bake (the second half's pictures its own files).
  */
 const PLAN = doublePlan(BASE);
 const S = BASE.size;
@@ -38,12 +34,12 @@ describe("the town doubled: its plan (plan.ts doublePlan)", () => {
   });
 });
 
-describe("the town doubled: its bake and its room on the atlas", () => {
+describe("the town doubled: its bake", () => {
   let dir = "";
   let baked: BakeResult;
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), "town-doubled-"));
-    // (The quickest PNGs: the pixels and the files' sizes on the atlas are the same.)
+    // (The quickest PNGs: the pixels and the files' sizes are the same.)
     baked = await bakeTown(dir, 1, true);
   }, 120_000);
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -67,36 +63,4 @@ describe("the town doubled: its bake and its room on the atlas", () => {
     for (const [name, p] of Object.entries(m.pictures)) if (/@2/.test(name)) expect(own.has(p.slice(0, 3).join()), `${name} shares the first half's place`).toBe(false);
     expect(Object.keys(m.pictures).filter((n) => /@2/.test(n)).length).toBeGreaterThan(1000);
   });
-
-  it(`the loading card's files fit ${TOWN_DOUBLE_ROOM} atlas pages from every square, at a phone's reach and a computer's: more than today's ${TOWN_PICTURES.atlasPages}`, () => {
-    const m = baked.manifest;
-    const W = PLAN.size;
-    const dist = (id: string, x: number, y: number): number => {
-      let best = Infinity;
-      for (const [c0, r0, c1, r1] of PLAN.districts.find((d) => d.id === id)!.squares) for (const sx of [-W, 0, W]) best = Math.min(best, Math.hypot(Math.max(c0! - 0.5 + sx - x, 0, x - (c1! + 0.5 + sx)), Math.max(r0! - 0.5 - y, 0, y - (r1! + 0.5))));
-      return best;
-    };
-    const port: DistrictPort = { fetch: async () => true, adopt: () => true, placed: () => true, drop: () => {}, close: () => {}, now: () => 0 };
-    /** The pages the card's files take from (x, y): placed tallest first, as the painter keeps them (paint-gl.ts `FileRoom`). */
-    const pages = (kind: (typeof TOWNS)[number], reach: number, x: number, y: number) => {
-      const files = new Districts(m, kind, reach, port, TOWN_PICTURES, dist).first(x, y).map((i) => m.files[i]!);
-      const room = new FileRoom();
-      let n = 0;
-      for (const f of [...files].sort((a, b) => b.h - a.h || b.w - a.w)) n = Math.max(n, room.place(f.w, f.h, 99)!.layer + 1);
-      return { n, full: files.filter((f) => !f.far && f.district !== COMMON).length };
-    };
-    const most: Record<string, number> = {};
-    // (A phone's reach, a 1280 x 800 computer's and the widest computer's: render.ts `reachAll`, measured in e2e.)
-    for (const [name, reach] of [["phone", 29.3], ["computer", 33.2], ["wide", 46]] as const)
-      for (const kind of TOWNS) {
-        let worst = 0;
-        for (let y = 1; y < S; y += 3) for (let x = 0; x < W; x += 3) worst = Math.max(worst, pages(kind, reach, x, y).n);
-        most[`${name} ${kind}`] = worst;
-      }
-    console.log(`the town doubled: atlas pages the loading card's files take, at most, from any square: ${JSON.stringify(most)}; every file of a player's town ${filesOf(m, "player").length}, a district's full pages ${districtFiles(m, "player", "south-e").length}`);
-    expect(Math.max(...Object.values(most))).toBeLessThanOrEqual(TOWN_DOUBLE_ROOM);
-    expect(Math.max(most["phone player"]!, most["computer player"]!), "a town twice the size outgrows today's room").toBeGreaterThan(TOWN_PICTURES.atlasPages);
-  });
 });
-/** The atlas pages a town twice the size needs for its own pictures (today's: `TOWN_PICTURES.atlasPages`, 6). */
-const TOWN_DOUBLE_ROOM = 10;

@@ -142,14 +142,14 @@ describe("?rideScale= (Eric, Nov 1: \"I wanna see it at 75%\")", () => {
   });
 });
 
-describe("?ride= (Dec 7: your pawn on a ride in the town, to check it in either renderer)", () => {
+describe("?ride= (Dec 7: your pawn on a ride in the town, to check it)", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     vi.resetModules();
   });
   it("read from the address once, as the page opens; counts only where the test switches do; absent without it", async () => {
-    vi.stubGlobal("location", { search: "?engine=3d&ride=riding-chirp" });
+    vi.stubGlobal("location", { search: "?ride=riding-chirp" });
     vi.resetModules();
     const sw = await import("../src/test-switches.ts");
     vi.stubGlobal("location", { search: "" });
@@ -160,20 +160,6 @@ describe("?ride= (Dec 7: your pawn on a ride in the town, to check it in either 
     vi.resetModules();
     vi.stubEnv("DEV", true);
     expect((await import("../src/test-switches.ts")).townRideAsked()).toBeNull();
-  });
-});
-
-describe("?engine= (Dec 7: the world engine draws everyone's town; `?engine=old` the old one, our own switch for now)", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    vi.resetModules();
-  });
-  it("the world engine unless the page opened with `?engine=old`; `?engine=3d` asks for the default", async () => {
-    for (const [q, on] of [["", true], ["?engine=3d", true], ["?sky=night&engine=old", false], ["?engine=x", true]] as const) {
-      vi.stubGlobal("location", { search: q });
-      vi.resetModules();
-      expect((await import("../src/test-switches.ts")).TOWN_ASKED.engine3d, q).toBe(on);
-    }
   });
 });
 
@@ -204,16 +190,10 @@ describe("the preview's town (Eric, Dec 7: a busy town on the preview only; sett
   });
 });
 
-describe("the town's pixel changes (Dec 6, the render pass: ?opaque, ?msaa=0, ?dpr=, ?lighthalf, ?snowcap=)", () => {
-  it("none of them without its switch: the town draws as it always has", () => {
-    const none = { opaque: false, msaa: true, dpr: 2, lightHalf: false, snowCap: null };
-    expect(drawAsked(new URLSearchParams(""))).toEqual(none);
-    expect(drawAsked(new URLSearchParams("sky=day&report&fps&msaa=1"))).toEqual(none);
-    expect(TOWN_ASKED.draw).toEqual(none);
-  });
-  it("each with its switch; a value out of its range is ignored", () => {
-    expect(drawAsked(new URLSearchParams("opaque&msaa=0&dpr=1.5&lighthalf&snowcap=1"))).toEqual({ opaque: true, msaa: false, dpr: 1.5, lightHalf: true, snowCap: 1 });
-    for (const q of ["dpr=0.5", "dpr=3", "dpr=x", "dpr="]) expect(drawAsked(new URLSearchParams(q)).dpr).toBe(2);
-    for (const q of ["snowcap=0", "snowcap=5", "snowcap=1.5", "snowcap="]) expect(drawAsked(new URLSearchParams(q)).snowCap).toBe(null);
+describe("the town's sharpness switch (Dec 6, the render pass: ?dpr=)", () => {
+  it("2 without its switch; a value out of its range is ignored", () => {
+    for (const q of ["", "sky=day&report&fps", "dpr=0.5", "dpr=3", "dpr=x", "dpr="]) expect(drawAsked(new URLSearchParams(q))).toEqual({ dpr: 2 });
+    expect(TOWN_ASKED.draw).toEqual({ dpr: 2 });
+    expect(drawAsked(new URLSearchParams("dpr=1.5"))).toEqual({ dpr: 1.5 });
   });
 });

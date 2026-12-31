@@ -4,7 +4,7 @@ import type { Color } from "@chessroyale/chess/duel";
 import { Avatar } from "./Items.tsx";
 import { VoteHint, useVoteHint } from "./VoteHint.tsx";
 import { ChatText } from "../chat-emoji.tsx";
-import { useTurnChatOn } from "./ChatOptIn.tsx";
+import { turnChatOn } from "./ChatOptIn.tsx";
 import { readMs } from "../speech.tsx";
 import type { DuelTalk, PawnLine } from "../duel.ts";
 import { t } from "../i18n/index.ts";
@@ -210,7 +210,6 @@ function DuelLines({ talk, now }: { talk: DuelTalk; now: number }) {
   const lines = talk.lines().slice(0, QUICK_CHAT.maxLines);
   // (Chat's opt-in off: the buttons show grayed, and a tap asks to turn chat on, as the chat's field does: "Turn on chat".)
   const optIn = talk.lock() === "off";
-  const turnOn = useTurnChatOn();
   return (
     <div class="dv-sx-lines" data-tut="duel-lines" role="group" aria-label={optIn ? t("duel.yourLinesOff") : t("duel.yourLines")}>
       {lines.map((l, i) => (
@@ -223,14 +222,13 @@ function DuelLines({ talk, now }: { talk: DuelTalk; now: number }) {
           disabled={!optIn && !talk.canSay(l.id, now)}
           onClick={(e) => {
             e.stopPropagation();
-            if (optIn) turnOn.ask();
+            if (optIn) turnChatOn();
             else talk.say(l.id);
           }}
         >
           <ChatText text={l.text} />
         </button>
       ))}
-      {turnOn.notice}
     </div>
   );
 }

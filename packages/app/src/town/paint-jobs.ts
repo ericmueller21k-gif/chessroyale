@@ -1,7 +1,6 @@
 /**
  * Chess Town's pictures as pure pixel work (Nov 23): what each picture is painted from, with no canvas. The build's bake runs it in
- * Node (bake.ts, scripts/bake-town.ts: Nov 28, the town's structure, phase 1), and the device loads what it made; render.ts still calls
- * it for the few pictures not on the town's list (a frame painted the first time it's drawn). Until phase 1c the device painted the
+ * Node (bake.ts, scripts/bake-town.ts: Nov 28, the town's structure, phase 1), and the device loads what it made. Until phase 1c the device painted the
  * whole list with it, in paint workers too. docs/decisions/2026-11-28-town-no-device-painting.md.
  */
 import { frameKeys, renderFrame, type Character } from "../characters/sprite.ts";
@@ -19,7 +18,7 @@ export interface Pixels {
   data: Uint8ClampedArray;
 }
 
-/** A character's idle frame `i` as pixels (render.ts FrameCache: a frame's canvas holds exactly these). */
+/** A character's idle frame `i` as pixels. */
 export function framePixels(ch: Character, i: number): Pixels {
   return renderFrame(ch, ch.anims.idle!.frames[i]!);
 }
@@ -50,7 +49,7 @@ export function paintSpec(s: PaintSpec): Painted {
  * A picture's lights at dusk and night (houses/kit.ts LightSpot, LightPool), baked: each spot's lit pixels warm and bright with the glow
  * spilling round them (and a lantern's halo), each pool on the ground; one piece a light, only as big as it needs, all on one sheet
  * GLOW_GAP clear pixels apart (as the atlas pads a picture, so a smoothed draw of one reads the same clear pixels round it as a canvas of
- * its own did). Laid on with "lighter" (render.ts lightUp, lightT).
+ * its own did). Laid on with "lighter".
  */
 export interface GlowPixels {
   /** The sheet (null: no piece lit anything). */

@@ -47,13 +47,13 @@ export const Chevrons = ({ back }: { back?: boolean }) => (
   </svg>
 );
 
-const backWords = (ply: number, total: number) => t("match.backToLive", { n: `${Math.ceil(ply / 2)}${ply % 2 === 1 ? "" : "…"}`, ply, total });
+const backWords = (ply: number) => t("match.backToLive", { n: `${Math.ceil(ply / 2)}${ply % 2 === 1 ? "" : "…"}` });
 
 /**
- * "Move 14 · 27/30 · back to live" as a 50 v 50's status box while you look back (Dec 31: in the arrows' row the words folded over « and
+ * "Back to live · move 14" as a 50 v 50's status box while you look back (Dec 31: in the arrows' row the words folded over « and
  * pushed everything under it down). No move can be made on an old position: a tap on its board lights the box up.
  */
-export function BackToLive({ view, total }: { view: ReturnType<typeof useHistoryView>; total: number }) {
+export function BackToLive({ view }: { view: ReturnType<typeof useHistoryView> }) {
   const box = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const board = document.querySelector(".screen.game .board-wrap");
@@ -63,7 +63,7 @@ export function BackToLive({ view, total }: { view: ReturnType<typeof useHistory
   }, []);
   return (
     <button ref={box} type="button" class="waiting-banner slot-back" onClick={() => view.live()} aria-label={t("match.backToLiveLabel")}>
-      {backWords(view.ply, total)}
+      {backWords(view.ply)}
     </button>
   );
 }
@@ -71,19 +71,17 @@ export function BackToLive({ view, total }: { view: ReturnType<typeof useHistory
 /**
  * The line of controls under the board: back on the left, forward on the
  * right (double chevrons in soft rounded boxes), and between them `clock`
- * (hidden while looking back, when "Move 14 · back to live" shows instead;
+ * (hidden while looking back, when "Back to live · move 14" shows instead;
  * tap it to return) and `extra` (the power-up). `bare`: those words stand elsewhere (BackToLive), so the row never changes.
  */
 export function HistoryNav({
   view,
-  total,
   clock,
   extra,
   taken,
   bare,
 }: {
   view: ReturnType<typeof useHistoryView>;
-  total: number;
   clock?: ComponentChildren;
   extra?: ComponentChildren;
   /** The pieces each side has taken, beside the arrows (Captured.tsx TakenSide). */
@@ -99,7 +97,7 @@ export function HistoryNav({
       <div class="nav-middle">
         {view.browsing && !bare ? (
           <button type="button" class="history-label" onClick={() => view.live()} aria-label={t("match.backToLiveLabel")}>
-            {backWords(view.ply, total)}
+            {backWords(view.ply)}
           </button>
         ) : (
           clock && <span class="history-label">{clock}</span>

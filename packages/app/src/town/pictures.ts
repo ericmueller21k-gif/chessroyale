@@ -3,7 +3,7 @@
  * picture the town draws that is the same for every player, each with its name, where it's drawn and how it's painted (paint-jobs.ts: pure
  * pixel work, no browser). One copy, read by both sides:
  * - the build (scripts/bake-town.ts) paints the list in Node and writes it as picture files with a manifest;
- * - the loading screen (render.ts `plan`) takes its jobs from `townWants`, in this order, and puts the build's picture of each name in
+ * - the loading screen takes its jobs from `townWants`, in this order, and puts the build's picture of each name in
  *   its place (since phase 1c nothing of the list is painted on the device).
  * Until this, the list was the body of render.ts's `plan`: nothing outside a running town could say what the town draws.
  *
@@ -84,7 +84,7 @@ export const figureArt = (id: HomeId): Character => (id === "zebra" ? STAND_IN_A
 
 // ---- The town's art, by where the renderer keeps it.
 
-/** One of the renderer's frame caches (render.ts FrameCache): a character whose idle frames are each painted once. */
+/** One of the renderer's frame caches: a character whose idle frames are each painted once. */
 export interface ArtCache {
   readonly ch: Character;
 }

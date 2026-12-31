@@ -168,7 +168,15 @@ export function boardBefore(after: NetBoard, fenBefore: string): NetBoard {
   // (A move taken back, his Last Stand, isn't on the board after it.)
   if (after.fen === fenBefore) return after;
   const history = after.history.slice(0, -1);
-  return { ...after, fen: fenBefore, ply: after.ply - 1, history, lastMove: history.at(-1) ?? null, recent: after.recent.slice(0, -1) };
+  return {
+    ...after,
+    fen: fenBefore,
+    ply: after.ply - 1,
+    history,
+    lastMove: history.at(-1) ?? null,
+    recent: after.recent.slice(0, -1),
+    ...(after.captures ? { captures: after.captures.filter((c) => c.ply < after.ply) } : {}),
+  };
 }
 
 /**
