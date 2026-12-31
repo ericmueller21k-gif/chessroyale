@@ -336,7 +336,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   whole match (Nov 1: each phase's screen used to build it anew, and its rows wiped in; `KeptBox`, QuickChat.tsx;
   docs/decisions/2026-11-01-crowd-steady-box.md); "Black" starts in line with "POS".
   It shows as many rows as fit (`pickRows`, most important first; a row that doesn't fit is skipped, not the end of the list:
-  Nov 26, docs/decisions/2026-11-26-scoreboard-rows-skip.md), whole ones: 2 at 360 × 640, 8 at 390 × 844, 10 at 430 × 932, 6 at 768 × 1024 (Dec 30).
+  Nov 26, docs/decisions/2026-11-26-scoreboard-rows-skip.md), with room for 2 at 360 × 640, 8 at 390 × 844, 10 at 430 × 932 and 6 at 768 × 1024 (Dec 30; its "⋯" gaps and the cut line use some of it).
   Its full list (the sheet a tap opens) pins your row over row 1 when you're in it, as a computer's does (Dec 3).
   Guards: `e2e/crowd.spec.ts`, "the scoreboard never moves" and "the scoreboard box is built once"; `e2e/panel.spec.ts`,
   "a phone's 50 v 50 box".
