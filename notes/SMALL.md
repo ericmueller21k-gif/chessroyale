@@ -29,3 +29,7 @@
 - **Auto Chess fight in other languages:** the labels "Lv", "pieces", "Income" and the side column's round line run longer than the English in some languages; no check measures them (on main too; board-edges part 3's author, Dec 30).
 - **champion-capsule.spec.ts:17** (`toTab`): the champions' cards wait for their drawings, which took over the 5 s wait on a cold GitHub machine once (Dec 31, #1966, phone, the shard's second test); the page was right a moment later. Give that one wait 30 s with the next test change.
 - Home's **Towers tile** name is cut on phones in Spanish ("Torreones") and French ("Remparts") (Dec 31).
+- (Dec 31, clean-up helper 6) The Boss Battle tutorial asks for `town.insideShop` before the town's words are loaded (ShopRoom.tsx:753): a screen reader hears the raw key as the shop's label.
+- (Dec 31, clean-up helper 6) Weekly Cup: tapping a player's row opens nothing; it was built to open a profile and never connected.
+- (Dec 31, clean-up helper 3) e2e/zebra-home.spec.ts:112 fails at 1366x768 on main; it passes at its own window size.
+- (Dec 31, clean-up helper 10) `npm run preview:cutscene` is broken; bake-grex-crew.ts and boss-art/smudgy-stills.ts import `png` from bake-sidekicks.ts, which no longer exports it.
