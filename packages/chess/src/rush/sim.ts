@@ -3,7 +3,7 @@ import { between, countUnits, fileOf, fileX, friendAt, homeY, LENGTH, putStatus,
 import { runEffects } from "./effects.ts";
 import { heroOf } from "./heroes.ts";
 import { cardDef } from "./registry.ts";
-import { FILES, type Battle, type CardId, type Command, type Level, type RushEvent, type Side, type SideState, type Unit, type UnitDef } from "./types.ts";
+import { FILES, type Battle, type CardId, type Command, type Level, type PieceId, type RushEvent, type Side, type SideState, type Unit, type UnitDef } from "./types.ts";
 import { baseDef, forward, has, isHero, isTurned, statusOf, unitDef, untouchable } from "./units.ts";
 
 /** The battle itself: one `step` is 50 ms. Pure: the same seed and the same commands always give the same battle. */
@@ -18,7 +18,7 @@ const APART = 90;
 
 export function newBattle(seed: number, decks: [CardId[], CardId[]]): Battle {
   const side = (deck: CardId[]): SideState => ({
-    aim: 3, bar: RUSH.bar.start, winding: null, points: 0, hand: [], deck: [...deck], discard: [], passives: [], drawIn: RUSH.cards.drawSteps,
+    aim: 3, bar: RUSH.bar.start, waiting: [], points: 0, hand: [], deck: [...deck], discard: [], passives: [], drawIn: RUSH.cards.drawSteps,
   });
   const b: Battle = { tick: 0, seed, rng: seed >>> 0, level: 1, sides: [side(decks[0]), side(decks[1])], units: [], walls: [], nextId: 1, pull: 0, over: null };
   for (const s of b.sides) {
@@ -69,7 +69,6 @@ export function step(b: Battle, commands: readonly Command[]): RushEvent[] {
   for (const side of [0, 1] as const) refill(b, ev, side);
   for (const side of [0, 1] as const) letOut(b, ev, side);
   for (const c of commands) obey(b, ev, c);
-  for (const side of [0, 1] as const) pour(b, side);
   moveAll(b, ev);
   cross(b, ev);
   bury(b, ev);
@@ -101,36 +100,23 @@ function refill(b: Battle, ev: RushEvent[], side: Side): void {
   }
 }
 
-function drop(b: Battle, side: Side): void {
-  const s = b.sides[side];
-  if (!s.winding) return;
-  s.bar = Math.min(RUSH.bar.max, s.bar + s.winding.notches * unitDef(b, side, s.winding.piece).notchCost);
-  s.winding = null;
-}
-
 function obey(b: Battle, ev: RushEvent[], c: Command): void {
   const s = b.sides[c.side];
   switch (c.do) {
     case "aim":
       s.aim = Math.max(0, Math.min(FILES - 1, Math.trunc(c.file)));
       return;
-    case "wind": {
-      drop(b, c.side);
-      const cost = unitDef(b, c.side, c.piece).notchCost;
-      if (countUnits(b, c.side) >= RUSH.maxUnits) return void ev.push({ e: "refused", side: c.side, why: "full" });
+    case "send": {
+      const cost = unitDef(b, c.side, c.piece).cost;
       if (s.bar < cost) return void ev.push({ e: "refused", side: c.side, why: "bar" });
+      if (countUnits(b, c.side) + s.waiting.length >= RUSH.maxUnits) return void ev.push({ e: "refused", side: c.side, why: "full" });
+      if (!setOff(b, ev, c.side, c.piece, s.aim)) {
+        if (s.waiting.length >= RUSH.waits) return void ev.push({ e: "refused", side: c.side, why: "full" });
+        s.waiting.push({ piece: c.piece, file: s.aim });
+      }
       s.bar -= cost;
-      s.winding = { piece: c.piece, notches: 1, since: b.tick };
       return;
     }
-    case "send":
-      if (!s.winding || s.winding.waits !== undefined) return;
-      s.winding = { ...s.winding, waits: s.aim, since: b.tick };
-      letOut(b, ev, c.side);
-      return;
-    case "drop":
-      drop(b, c.side);
-      return;
     case "card": {
       const at = s.hand.indexOf(c.card);
       const card = cardDef(c.card);
@@ -148,24 +134,17 @@ function obey(b: Battle, ev: RushEvent[], c: Command): void {
   }
 }
 
-/** A piece that has been let go sets off once its home square is clear of friends and the side has fewer than its most pieces. */
-function letOut(b: Battle, ev: RushEvent[], side: Side): void {
-  const s = b.sides[side];
-  const w = s.winding;
-  if (w?.waits === undefined || countUnits(b, side) >= RUSH.maxUnits || friendAt(b, side, w.piece, fileX(w.waits), homeY(side))) return;
-  spawn(b, ev, side, w.piece, fileX(w.waits), homeY(side), w.notches);
-  s.winding = null;
+/** Puts a piece on its home square, if that's clear of friends and the side has fewer than its most pieces. */
+function setOff(b: Battle, ev: RushEvent[], side: Side, piece: PieceId, file: number): boolean {
+  if (countUnits(b, side) >= RUSH.maxUnits || friendAt(b, side, piece, fileX(file), homeY(side))) return false;
+  spawn(b, ev, side, piece, fileX(file), homeY(side));
+  return true;
 }
 
-/** The piece being wound takes its next notch when it's time and the bar has it. */
-function pour(b: Battle, side: Side): void {
+/** The pieces that wait set off by themselves, the first sent first. */
+function letOut(b: Battle, ev: RushEvent[], side: Side): void {
   const s = b.sides[side];
-  const w = s.winding;
-  if (!w || w.waits !== undefined || b.tick === w.since || (b.tick - w.since) % RUSH.notchSteps !== 0) return;
-  const def = unitDef(b, side, w.piece);
-  if (w.notches >= def.notches || s.bar < def.notchCost) return;
-  s.bar -= def.notchCost;
-  w.notches++;
+  if (s.waiting.length) s.waiting = s.waiting.filter((w) => !setOff(b, ev, side, w.piece, w.file));
 }
 
 /** One piece's part in this step. `vy` is what it's really doing once the pushing is settled. */
@@ -256,7 +235,7 @@ function tricks(b: Battle, ev: RushEvent[]): void {
     } else if (u.kind === "broker") {
       u.next = RUSH.broker.every;
       const y = u.y + u.dir * (unitDef(b, u.side, u.kind).radius + RUSH.pieces.tiny.radius);
-      if (countUnits(b, u.side) < RUSH.maxUnits && y > 0 && y < LENGTH) spawn(b, ev, u.side, "tiny", u.x, y, RUSH.broker.notches);
+      if (countUnits(b, u.side) < RUSH.maxUnits && y > 0 && y < LENGTH) spawn(b, ev, u.side, "tiny", u.x, y);
     } else {
       const hero = heroOf(u.kind);
       u.next = hero.every;
@@ -307,7 +286,7 @@ function moveAll(b: Battle, ev: RushEvent[]): void {
     u.hp -= amount;
     if (b.tick % 10 === 0) ev.push({ e: "hurt", unit: u.id, amount: amount * 10 });
   }
-  for (const m of ms) if (m.u.kind === "hand" && m.going) windFriends(b, ev, m, ms);
+  for (const m of ms) if (m.u.kind === "hand" && m.going) windFriends(ev, m, ms);
   for (const { u, going } of ms) wearOff(ev, u, going);
 }
 
@@ -389,21 +368,23 @@ function pushing(ms: readonly Mover[]): [Mover, Mover][] {
 }
 
 function settle(line: readonly Mover[]): void {
-  let up = 0;
-  let down = 0;
+  const ups: number[] = [];
+  const downs: number[] = [];
   let dead = 0;
   let upSpeed = Infinity;
   let downSpeed = Infinity;
   for (const { u, def, going, push } of line) {
     if (!going) dead += push;
-    else if (u.dir === 1) up += push;
-    else down += push;
+    else (u.dir === 1 ? ups : downs).push(push);
     if (going) {
       const speed = u.resting || has(u, "stuck") ? 0 : def.speed;
       if (u.dir === 1) upSpeed = Math.min(upSpeed, speed);
       else downSpeed = Math.min(downSpeed, speed);
     }
   }
+  // (Only the strongest few of a line push.)
+  const most = (pushes: number[]): number => pushes.sort((p, q) => q - p).slice(0, RUSH.pushers).reduce((n, p) => n + p, 0);
+  const [up, down] = [most(ups), most(downs)];
   const net = up - down;
   const v = net === 0 ? 0 : Math.trunc(((net > 0 ? upSpeed : downSpeed) * net) / (up + down + dead));
   for (const m of line) m.vy = v;
@@ -523,8 +504,8 @@ function hop(b: Battle, ev: RushEvent[], m: Mover, over: Mover, way: 1 | -1): vo
 /** What a piece does to one of the other side it touches, besides pushing. */
 function touch(ev: RushEvent[], all: readonly (Unit | Mover)[], m: Mover, other: Mover): void {
   if (!m.going || other.ghost) return;
-  // (Every turn takes some of a jester's own wind.)
-  if (m.u.kind === "jester" && turnHome(ev, other.u)) m.u.wind = Math.max(1, m.u.wind - RUSH.jester.turnWind);
+  // (Every turn takes some of a jester's own wind. A knight with a hop left is over it before it can be turned.)
+  if (m.u.kind === "jester" && !other.u.hops && turnHome(ev, other.u)) m.u.wind = Math.max(1, m.u.wind - RUSH.jester.turnWind);
   if (m.u.kind === "fork" && !m.u.next) {
     m.u.next = RUSH.fork.every;
     const kin = all.map((a) => ("u" in a ? a.u : a)).filter((u) => u.kind === other.u.kind && u.side === other.u.side && !untouchable(u));
@@ -532,7 +513,7 @@ function touch(ev: RushEvent[], all: readonly (Unit | Mover)[], m: Mover, other:
   }
 }
 
-function windFriends(b: Battle, ev: RushEvent[], hand: Mover, ms: readonly Mover[]): void {
+function windFriends(ev: RushEvent[], hand: Mover, ms: readonly Mover[]): void {
   for (const o of ms) {
     const { u } = o;
     if (u.side !== hand.u.side || u.kind === "hand" || o.ghost || hand.u.wound!.includes(u.id)) continue;
@@ -540,7 +521,7 @@ function windFriends(b: Battle, ev: RushEvent[], hand: Mover, ms: readonly Mover
     if (Math.abs(u.x - hand.u.x) >= lane(hand, o) || Math.abs(u.y - hand.u.y) >= reach) continue;
     hand.u.wound!.push(u.id);
     turnBack(ev, u);
-    rewind(b, ev, u, RUSH.hand.notches, hand.u.id);
+    rewind(ev, u, RUSH.hand.winds, hand.u.id);
   }
 }
 
@@ -548,9 +529,10 @@ function windFriends(b: Battle, ev: RushEvent[], hand: Mover, ms: readonly Mover
 function wearOff(ev: RushEvent[], u: Unit, going: boolean): void {
   const burning = statusOf(u, "burning");
   if (burning) u.hp -= burning.power ?? 1;
-  if (going) u.wind = Math.max(0, u.wind - (u.kind === "rook" && u.against !== undefined ? RUSH.rook.shoveWind : 1));
+  if (going) u.wind = Math.max(0, u.wind - 1);
+  // (A queen comes back by herself. At 0 she has been turned once, and never is again.)
+  if (going && u.kind === "queen" && u.next && --u.next === 0) turnBack(ev, u);
   if (going && u.wind === 0) ev.push({ e: "stopped", unit: u.id });
-  if (!going && u.wind === 0 && !has(u, "frozen")) u.idle++;
   if (u.on.length) {
     for (const s of u.on) s.left--;
     u.on = u.on.filter((s) => s.left > 0);
@@ -566,13 +548,14 @@ function cross(b: Battle, ev: RushEvent[]): void {
     const points = side === u.side ? unitDef(b, side, u.kind).points : baseDef(u.kind).points;
     const s = b.sides[side];
     s.points += points;
-    if (side === u.side) s.bar = Math.min(RUSH.bar.max, s.bar + RUSH.bar.crossBack);
+    // (A broker's tiny pawns give no bar back, or a row of brokers would pay for itself.)
+    if (side === u.side && u.kind !== "tiny") s.bar = Math.min(RUSH.bar.max, s.bar + RUSH.bar.crossBack);
     ev.push({ e: "crossed", unit: u.id, side, kind: u.kind, points, x: u.x });
     return false;
   });
 }
 
-/** Beaten and stopped pieces go; a clock that's beaten or run down bursts, and the burst can set off the next one. */
+/** Beaten pieces go, and a stopped one never does by itself; a clock that's beaten or run down bursts, and the burst can set off the next one. */
 function bury(b: Battle, ev: RushEvent[]): void {
   const zapped = new Set(ev.flatMap((e) => (e.e === "zapped" ? e.units.map((u) => u.id) : [])));
   for (let again = true; again; ) {
@@ -580,9 +563,9 @@ function bury(b: Battle, ev: RushEvent[]): void {
     for (const u of [...b.units]) {
       const beaten = u.hp <= 0;
       const burst = u.kind === "clock" && (beaten || u.wind === 0);
-      if (!beaten && !burst && u.idle < RUSH.fadeSteps) continue;
+      if (!beaten && !burst) continue;
       b.units.splice(b.units.indexOf(u), 1);
-      ev.push({ e: "gone", unit: u.id, kind: u.kind, side: u.side, x: u.x, y: u.y, why: burst ? "burst" : beaten ? (zapped.has(u.id) ? "zapped" : "beaten") : "faded" });
+      ev.push({ e: "gone", unit: u.id, kind: u.kind, side: u.side, x: u.x, y: u.y, why: burst ? "burst" : zapped.has(u.id) ? "zapped" : "beaten" });
       if (!burst) continue;
       again = true;
       ev.push({ e: "burst", unit: u.id, x: u.x, y: u.y });

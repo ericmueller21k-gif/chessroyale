@@ -9,8 +9,7 @@ export interface Hands {
   react: number;
   think: number;
   aim: readonly [number, number];
-  /** Winds up to this many notches too few or too many, answers with a wrong piece, and lands a file off (percent). */
-  windOff: number;
+  /** Answers with a wrong piece, and lands a file off (percent). */
   wrong: number;
   fileOff: number;
 }
@@ -40,8 +39,8 @@ export interface Way {
   never?: PieceId;
 }
 
-export const GOOD: Hands = { react: 7, think: 6, aim: [3, 1], windOff: 0, wrong: 3, fileOff: 1 };
-export const BEGINNER: Hands = { react: 16, think: 22, aim: [8, 2], windOff: 2, wrong: 40, fileOff: 12 };
+export const GOOD: Hands = { react: 7, think: 6, aim: [3, 1], wrong: 3, fileOff: 1 };
+export const BEGINNER: Hands = { react: 16, think: 22, aim: [8, 2], wrong: 40, fileOff: 12 };
 
 const MIX = { pawn: 5, passer: 3, knight: 4, bishop: 4, rook: 2, queen: 2, king: 3, jester: 2, fork: 2, broker: 2, clock: 1 } as const;
 export const ALL_PIECES: readonly PieceId[] = ["pawn", "passer", "knight", "bishop", "rook", "queen", "king", "jester", "clock", "hand", "fork", "broker"];

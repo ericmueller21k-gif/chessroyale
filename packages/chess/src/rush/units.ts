@@ -41,9 +41,9 @@ export function unitDef(b: Battle, side: Side, kind: UnitKind): UnitDef {
     push: by(base.push, more.push),
     speed: by(base.speed, more.speed),
     hit: by(base.hit, more.hit),
-    windPerNotch: by(base.windPerNotch, more.wind),
+    wind: by(base.wind, more.wind),
     points: by(base.points, more.points),
-    notchCost: by(base.notchCost, more.cost),
+    cost: by(base.cost, more.cost),
   };
   kept.defs.set(kind, def);
   return def;
