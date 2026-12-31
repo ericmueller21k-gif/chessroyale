@@ -30,7 +30,7 @@ const add = (name: string, p: Placed) => {
 add("ground", paint(1, 26, 110, 9, (x, y) => {
   const row = y - 26;
   const off = row % 2 ? 2 : 0;
-  if ((x + off) % 4 === 0 || row % 2 === 1 && false) return "3";
+  if ((x + off) % 4 === 0) return "3";
   if (row === 0) return "3";
   const g = grain(Math.floor((x + off) / 4), y, 3);
   if (row === 8) return "3";
@@ -38,7 +38,7 @@ add("ground", paint(1, 26, 110, 9, (x, y) => {
 }));
 
 // ---- House fronts: a gable roof, a wall, a window, a striped awning over a shop window, a door.
-function house(x0: number, w: number, peak: number, wallTop: number, roof: string, wall: string, awn: string, doorLeft: boolean, seed: number): Placed {
+function house(x0: number, w: number, peak: number, wallTop: number, roof: string, wall: string, awn: string, seed: number): Placed {
   const cx = x0 + (w - 1) / 2;
   const foot = 26;
   return paint(x0 - 1, peak, w + 2, foot - peak, (x, y) => {
@@ -58,8 +58,8 @@ function house(x0: number, w: number, peak: number, wallTop: number, roof: strin
       return x === wx + 1 && r === 2 ? "a" : r === 2 ? "a" : "e";
     }
     // awning over the shop front
-    const ax0 = doorLeft ? x0 + 8 : x0 + 1;
-    const ax1 = doorLeft ? x0 + w - 2 : x0 + w - 9;
+    const ax0 = x0 + 8;
+    const ax1 = x0 + w - 2;
     const ar = foot - 9; // awning top row
     if (!awn) {
       // no shop: a plain wall behind the table, a flower box under the window
@@ -74,7 +74,7 @@ function house(x0: number, w: number, peak: number, wallTop: number, roof: strin
       return (x - ax0) % 4 === 0 ? "V" : y === ar + 4 ? "a" : "e";
     }
     // door
-    const dx0 = doorLeft ? x0 + 2 : x0 + w - 7;
+    const dx0 = x0 + 2;
     if (x >= dx0 && x <= dx0 + 4 && y >= foot - 8) {
       if (x === dx0 + 3 && y === foot - 4) return "Y";
       return x === dx0 ? "W" : x === dx0 + 4 ? "V" : "w";
@@ -84,9 +84,9 @@ function house(x0: number, w: number, peak: number, wallTop: number, roof: strin
     return wall[0]!;
   });
 }
-add("h1", house(13, 25, 3, 12, "TRr", "cd", "RM", true, 1));
-add("h2", house(40, 27, 1, 11, "Bnn", "pq", "", true, 2));
-add("h3", house(69, 25, 4, 13, "TRr", "st", "NY", true, 3));
+add("h1", house(13, 25, 3, 12, "TRr", "cd", "RM", 1));
+add("h2", house(40, 27, 1, 11, "Bnn", "pq", "", 2));
+add("h3", house(69, 25, 4, 13, "TRr", "st", "NY", 3));
 
 // ---- A round tree on the left.
 add("trunk", paint(7, 18, 3, 9, (x) => (x === 7 ? "W" : x === 8 ? "w" : "V")));
@@ -101,7 +101,7 @@ add("crown", paint(1, 3, 16, 17, (x, y) => {
 
 // ---- A lamppost on the right.
 add("lampFoot", paint(97, 31, 5, 2, (x, y) => (y === 31 && (x === 97 || x === 101) ? null : x < 99 ? "J" : "I")));
-add("pole", paint(98, 9, 3, 22, (x, y) => (y === 18 ? (x === 98 ? "J" : "I") : x === 99 ? (x === 99 && y > 9 ? "I" : "I") : x === 98 ? "J" : null)));
+add("pole", paint(98, 9, 3, 22, (x, y) => (y === 18 ? (x === 98 ? "J" : "I") : x === 99 ? "I" : x === 98 ? "J" : null)));
 add("lamp", paint(96, 2, 7, 7, (x, y) => {
   const i = x - 96, j = y - 2;
   if (j === 0) return i >= 2 && i <= 4 ? "I" : null;
