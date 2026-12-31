@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import type { Base } from "@chessroyale/chess";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { PIECE_INK, ROOM, ROW, layTaken, takenAt, takenIn, type TakenKind } from "../src/captures.ts";
+import { PIECE_INK, ROOM, ROW, layTaken, plyOf, takenAt, takenIn, type TakenKind } from "../src/captures.ts";
 import { emblemInk } from "../src/emblems/emblem-ink.ts";
 import { EMBLEMS, EMBLEM_SHEET, EMBLEM_SIZE } from "../src/emblems/rank-emblems.ts";
 import type { PieceType } from "../src/move-list.ts";
@@ -55,6 +55,14 @@ describe("the pieces taken (Eric, Dec 30)", () => {
     expect(at(5, "d5g2")).toEqual({ w: p, b: [{ piece: "p", n: 2 }] });
     // (The same object while nothing changes, so what shows it isn't drawn again.)
     expect(at()).toBe(at());
+  });
+
+  it("on a replay's position: as many moves as had been played, by the move played there, or by the position's own count", () => {
+    const board = { id: "main", history: "e2e4 d7d5 e4d5 d8d5".split(" ") };
+    const rows = plyRows(newPlyCache(), "k", board.history);
+    expect(rows.map((r) => plyOf(board, r.fenBefore))).toEqual([0, 1, 2, 3]);
+    expect(plyOf(board, rows[3]!.fenAfter)).toBe(4);
+    expect(plyOf(board, "8/8/8/8/8/8/8/K6k b - - 0 2")).toBe(3);
   });
 
   it("what Folio crossed out was never taken: the moves from its first on, once the page is turned back", () => {

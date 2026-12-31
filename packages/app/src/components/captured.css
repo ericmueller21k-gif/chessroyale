@@ -39,11 +39,12 @@
   }
 }
 @media (min-width: 600px) and (max-width: 899px) {
-  .screen.game:is(.crowd-50, .cf-vote) {
+  .screen.game:is(.crowd-50, .cf-vote, .sq-game) {
     --cap-line: 20.8px;
   }
 }
 .cap-line > .cap,
+.history-nav > .cap,
 .boss-dock-main > .cap {
   --cap: calc(var(--cap-line) / 0.8);
   /* (A drawing's edge is half a pixel over its box.) */

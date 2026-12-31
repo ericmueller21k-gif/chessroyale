@@ -393,7 +393,7 @@ export function PlayScreen({
             {godKing && <KingSummon {...godKing} />}
             {command && <KingCommand {...command} />}
             {crowd && waiting && !history.browsing && <LiveGhosts match={match} fen={board.fen} orientation={orientation} />}
-            {fifty && <TakenLine taken={taken} you={side} />}
+            {(fifty || pane) && <TakenLine taken={taken} you={side} />}
             <OneVOneBanner match={match} />
           </Board>
         </div>

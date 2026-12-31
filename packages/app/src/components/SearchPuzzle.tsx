@@ -149,8 +149,11 @@ export function SearchPuzzle({ initial, initialWord, onHide }: { initial?: Puzzl
         <span class="dv-pz-level" aria-label={s ? t("queue.stars", { n: stars }) : t("queue.difficulty")}>
           <Fit k="queue.difficulty" hold />{" "}
           <span class="dv-pz-stars" aria-hidden="true">
-            {"★".repeat(stars)}
-            <span class="dv-pz-hollow">{"★".repeat(5 - stars)}</span>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <svg key={n} class={n > stars ? "dv-pz-hollow" : ""} viewBox="0 0 20 18.6">
+                <path d="M10.0 1.2L12.3 7.0L18.6 7.4L13.7 11.4L15.3 17.5L10.0 14.1L4.7 17.5L6.3 11.4L1.4 7.4L7.7 7.0Z" />
+              </svg>
+            ))}
           </span>
         </span>
         <button type="button" role="checkbox" aria-checked={false} class="dv-pz-hide" onClick={onHide}>
@@ -176,7 +179,11 @@ export function SearchPuzzle({ initial, initialWord, onHide }: { initial?: Puzzl
       </div>
       <div class="dv-pz-foot">
         <button type="button" class="dv-pz-retry" onClick={retry} disabled={!on}>
-          <span aria-hidden="true">↻</span> <Fit k="common.retry" />
+          {/* (Drawn: a letter's arrow is another height in every font, and the row is 7 px from the board.) */}
+          <svg viewBox="0 0 12 12" aria-hidden="true">
+            <path d="M10.2 6.6A4.3 4.3 0 1 1 9 3.4M9.6 1v2.8H6.8" />
+          </svg>
+          <Fit k="common.retry" />
         </button>
       </div>
     </div>

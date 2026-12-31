@@ -8,8 +8,8 @@ import type { Way } from "./ways.ts";
 export type Who = Way | BotSkill;
 export const nameOf = (w: Who): string => (typeof w === "string" ? `computer ${w}` : w.name);
 
-/** What a side did with one kind of piece: sent, across, home over its own edge, faded, beaten; the bar it took; points for and against. */
-export interface Part { sent: number; across: number; home: number; faded: number; beaten: number; bar: number; for: number; against: number }
+/** What a side did with one kind of piece: sent, across, home over its own edge, beaten; the bar it took; points for and against. */
+export interface Part { sent: number; across: number; home: number; beaten: number; bar: number; for: number; against: number }
 
 export interface Result {
   winner: 0 | 1 | null;
@@ -27,7 +27,7 @@ export interface Result {
   parts: [Record<string, Part>, Record<string, Part>];
 }
 
-const none = (): Part => ({ sent: 0, across: 0, home: 0, faded: 0, beaten: 0, bar: 0, for: 0, against: 0 });
+const none = (): Part => ({ sent: 0, across: 0, home: 0, beaten: 0, bar: 0, for: 0, against: 0 });
 
 export function battle(a: Who, c: Who, seed: number, limit = 12000): Result {
   const deck = (w: Who, s: number): CardId[] => (typeof w === "string" ? deckFor(s) : w.cards === "none" ? [] : deckOf(w, s, deckFor));
@@ -59,7 +59,7 @@ export function battle(a: Who, c: Who, seed: number, limit = 12000): Result {
         const p = part(mine, e.kind);
         if (mine === e.side) (p.across++, (p.for += e.points));
         else (p.home++, (p.against += e.points));
-      } else if (e.e === "gone") part(e.side, e.kind)[e.why === "faded" ? "faded" : "beaten"]++;
+      } else if (e.e === "gone") part(e.side, e.kind).beaten++;
       else if (e.e === "card") r.cards[e.side].push(e.card);
     }
     for (const side of [0, 1] as const) {

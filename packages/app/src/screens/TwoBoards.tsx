@@ -69,7 +69,7 @@ export function TwoBoardsScreen({ tb, draw, exit, onLeave }: { tb: TwoBoardMatch
   const now = Date.now();
   const acting = asks.current.find((a) => a && (a.command || a.away || a.leaping || a.king)) ?? asks.current[Math.max(0, fell)];
   return (
-    <div class={`screen game tb-screen${size.side ? " tb-side" : ""}${size.over ? " tb-over" : ""}`} data-round={tb.round} style={{ "--tb-size": `${size.board}px`, "--tb-who": `${size.who}px`, "--tb-strip": `${size.strip}px`, "--tb-list": `${size.list}px`, "--tb-say": `${size.say}px` }}>
+    <div class={`screen game tb-screen${size.side ? " tb-side" : ""}${size.over ? " tb-over" : ""}`} data-round={tb.round} style={{ "--tb-size": `${size.board}px`, "--tb-who": `${size.who}px`, "--tb-strip": `${size.strip}px`, "--tb-list": `${size.list}px`, "--tb-say": `${size.say}px`, "--cap-line": `${size.cap}px` }}>
       <div class="tb-top">
         {/* (Its place kept while the clock hasn't started, so nothing in the line moves.) */}
         <span class="tb-clock">{dockMatch && <DockClock match={dockMatch} boss={dockMatch.boss} run={tb.clockRun()} />}</span>

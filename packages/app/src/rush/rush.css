@@ -23,16 +23,16 @@
 .rb-page {
   --gap: 7px;
   --strip: 26px;
-  --bar: 16px;
+  --bar: 24px;
   --top: 44px;
   --hand: 58px;
   --tray: 74px;
-  --rest: calc(var(--top) + var(--strip) + 48px + var(--bar) + var(--hand) + var(--tray) + 6 * var(--gap));
+  --rest: calc(var(--top) + var(--strip) + 42px + var(--bar) + var(--hand) + var(--tray) + 6 * var(--gap));
   --rq: min(calc((100cqw - 2 * var(--gap)) / 8), calc((100cqh - var(--rest)) / 8));
   --board: calc(8 * var(--rq));
   /* What a taller phone has over goes to the thumbs: your arrow's strip, the cards and bigger pieces in the tray. */
   --over: max(0px, calc(100cqh - var(--rest) - var(--board)));
-  --lane: calc(48px + min(20px, var(--over) * 0.12));
+  --lane: calc(42px + min(20px, var(--over) * 0.12));
   box-sizing: border-box;
   height: 100%;
   padding: 0 var(--gap) var(--gap);
@@ -366,17 +366,21 @@
   color: #2b1a02;
 }
 
-/* -- The bar -- */
+/* -- The bar: ten units, how many are in it, what just went and what a tap too early was short of -- */
 .rb-bar {
   grid-area: bar;
   position: relative;
   width: var(--board);
   margin: 0 auto;
+}
+.rb-bar-in {
+  position: absolute;
+  inset: 0;
   border-radius: 8px;
   overflow: hidden;
   background: #33291e;
 }
-.rb-bar > div {
+.rb-bar-in > div {
   position: absolute;
   inset: 0;
   transform-origin: 0 0;
@@ -385,23 +389,38 @@
   background: linear-gradient(#ffdf7e, #f2a91b);
 }
 .rb-bar-spent {
-  background: #8a5a12;
+  background: #fff3c4;
+  transform: scaleX(0);
+}
+.rb-bar-in > .rb-bar-short {
+  right: auto;
+  background: #e2574c;
+  opacity: 0;
 }
 .rb-bar-marks {
-  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(43, 26, 2, 0.45) calc(10% - 1px) 10%);
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), rgba(20, 14, 6, 0.75) calc(10% - 2px) 10%);
 }
-.rb-bar.no {
-  animation: rb-no 0.26s;
+.rb-bar-has,
+.rb-bar-went {
+  position: absolute;
+  font: 900 17px/1 "Archivo Black", Archivo, sans-serif;
+  color: #fff;
+  -webkit-text-stroke: 4px #2b1a02;
+  paint-order: stroke fill;
+  pointer-events: none;
 }
-@keyframes rb-no {
-  25% {
-    transform: translateX(-5px);
-    box-shadow: 0 0 0 2px #e2574c;
-  }
-  75% {
-    transform: translateX(5px);
-    box-shadow: 0 0 0 2px #e2574c;
-  }
+.rb-bar-has {
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+/* (Over your arrow's strip as it rises.) */
+.rb-bar-went {
+  z-index: 3;
+  bottom: 55%;
+  font-size: 22px;
+  color: #ffdf7e;
+  opacity: 0;
 }
 
 /* -- The cards: five places that stay where they are -- */
@@ -443,17 +462,6 @@
   box-shadow: 0 0 0 3px #ffc83d;
   z-index: 3;
 }
-.rb-slot.no {
-  animation: rb-nod 0.26s;
-}
-@keyframes rb-nod {
-  25% {
-    transform: translateX(-5px);
-  }
-  75% {
-    transform: translateX(5px);
-  }
-}
 /* How much of its price is in the bar. */
 .rb-paid {
   position: absolute;
@@ -479,36 +487,41 @@
   font-weight: 800;
 }
 
-/* -- The tray -- */
+/* -- The tray: all twelve pieces in every size, so nothing swipes and a tap counts as it lands -- */
 .rb-tray {
   grid-area: tray;
-  display: flex;
+  display: grid;
+  grid-template: minmax(0, 1fr) / repeat(12, minmax(0, 104px));
+  justify-content: center;
   gap: 6px;
-  margin: 0 calc(-1 * var(--gap));
-  padding: 0 var(--gap);
-  overflow: auto hidden;
-  scrollbar-width: none;
-  touch-action: pan-x;
-  overscroll-behavior: contain;
-}
-.rb-tray::-webkit-scrollbar {
-  display: none;
+  touch-action: none;
 }
 .rb-piece {
   position: relative;
   box-sizing: border-box;
-  flex: 1 0 62px;
   min-width: 0;
-  max-width: 104px;
   border-radius: 11px;
+  overflow: hidden;
+  isolation: isolate;
   background: #2e2419;
-  box-shadow: inset 0 0 0 2px #453623;
+  box-shadow: inset 0 0 0 2px #6b5433;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   justify-items: center;
   padding: 3px 2px 5px;
   cursor: pointer;
-  transition: transform 0.08s;
+}
+/* (How much of its cost is in the bar, rising behind it: gone once it's all there.) */
+.rb-piece > .rb-fills {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #54452f;
+  transform-origin: 0 100%;
+  opacity: 0;
+}
+.rb-piece.dimmed > .rb-fills {
+  opacity: 1;
 }
 .rb-fig {
   width: 100%;
@@ -523,23 +536,72 @@
   font-weight: 700;
   line-height: 1.1;
   white-space: nowrap;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 .rb-worth {
-  margin-left: 3px;
+  margin-left: 2px;
   color: #ffc83d;
   font-weight: 900;
+}
+/* (As on a card.) */
+.rb-piece > .rb-cost {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  min-width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: #f2c14e;
+  color: #1a1406;
+  font: 900 13px/18px Archivo, sans-serif;
+  text-align: center;
+}
+.rb-piece > .rb-key {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #a8977a;
+}
+/* (The hand's own color: it's the one you look for when a piece has stopped.) */
+.rb-piece[data-piece="hand"] {
+  background: #17404a;
+  box-shadow: inset 0 0 0 2px #3f8fa0;
+}
+.rb-piece[data-piece="hand"] > .rb-fills {
+  background: #2a606d;
 }
 .rb-piece.picked {
   box-shadow: inset 0 0 0 2px #ffc83d;
 }
-.rb-piece.down {
-  background: #5a4115;
-  box-shadow: inset 0 0 0 3px #ffc83d;
-  transform: scale(0.93);
+.rb-piece.dimmed {
+  background: #1d1710;
+  box-shadow: inset 0 0 0 2px #3a2e1f;
+}
+.rb-piece.dimmed.picked {
+  box-shadow: inset 0 0 0 2px #94762f;
 }
 .rb-piece.dimmed .rb-fig {
-  opacity: 0.4;
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+.rb-piece.dimmed > .rb-cost {
+  background: #9a917f;
+}
+.rb-piece.dimmed .rb-worth,
+.rb-piece.dimmed .rb-name {
+  color: #a8977a;
+}
+.rb-piece.shown {
+  animation: rb-shown 0.9s ease-in-out infinite alternate;
+}
+@keyframes rb-shown {
+  to {
+    box-shadow: inset 0 0 0 3px #ffc83d;
+  }
 }
 
 @media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
@@ -548,10 +610,14 @@
   }
 }
 
-/* (An upright tablet has room for all twelve side by side.) */
-@container rush (min-width: 700px) {
-  .rb-piece {
-    flex-basis: 0;
+/* Pieces only: the cards' row goes to the bar and the tray. The board stays the size it is with them, since a row of five champion cards comes back
+   between the two (and beside the board on a wide screen). */
+@container rush (max-aspect-ratio: 1 / 1) {
+  .plain .rb-page {
+    grid-template: "top" var(--top) "field" calc(var(--strip) + var(--board) + var(--lane)) "bar" calc(var(--bar) + 8px) "tray" minmax(var(--tray), 130px) / minmax(0, 1fr);
+  }
+  .plain .rb-bar-has {
+    font-size: 21px;
   }
 }
 
@@ -560,11 +626,24 @@
   .rb-page {
     grid-template-rows: var(--top) calc(var(--strip) + var(--board) + var(--lane)) var(--bar) minmax(var(--hand), 1fr) calc(2 * var(--tray) + 6px + var(--over) * 0.07);
   }
+  .plain .rb-page {
+    grid-template-rows: var(--top) calc(var(--strip) + var(--board) + var(--lane)) calc(var(--bar) + 8px) minmax(0, 216px);
+  }
   .rb-tray {
-    display: grid;
     grid-template: repeat(2, minmax(0, 1fr)) / repeat(6, minmax(0, 1fr));
-    overflow: hidden;
-    touch-action: none;
+  }
+  /* (Narrow tiles: its points are in the corner across from its cost, and its picture is under both.) */
+  .rb-piece {
+    padding-top: 14px;
+  }
+  .rb-worth {
+    position: absolute;
+    top: 4px;
+    right: 5px;
+    font-size: 13px;
+  }
+  .rb-key {
+    display: none;
   }
 }
 
@@ -572,12 +651,22 @@
 @container rush (min-aspect-ratio: 1 / 2) and (max-aspect-ratio: 3 / 5) {
   .rb-page {
     --strip: 22px;
-    --lane: 40px;
+    --bar: 22px;
+    --lane: 36px;
     --tray: 48px;
     --rest: calc(var(--top) + var(--strip) + var(--lane) + var(--bar) + var(--hand) + 2 * var(--tray) + 6px + 6 * var(--gap));
   }
   .rb-piece {
-    padding: 1px 2px 3px;
+    padding: 14px 2px 3px;
+  }
+  .rb-piece > .rb-cost {
+    padding: 0 3px;
+    font-size: 12px;
+    letter-spacing: -0.03em;
+  }
+  .rb-worth {
+    right: 4px;
+    font-size: 11px;
   }
   /* (A name on one line takes one, and its picture has the rest, clear of it.) */
   .rb-slot .rc-mini .rc-name {
@@ -595,7 +684,7 @@
 @container rush (min-aspect-ratio: 1 / 1) {
   .rb-page {
     --strip: 32px;
-    --lane: 54px;
+    --lane: 46px;
     --tray: 86px;
     --hand: 0px;
     --side: clamp(140px, calc((100cqw - var(--board) - 4 * var(--gap)) / 2), 190px);
@@ -658,8 +747,5 @@
     align-self: start;
     margin: var(--strip) 0 0;
     grid-template: repeat(3, calc(var(--card) * 1.4)) / repeat(2, var(--card));
-  }
-  .rb-tray {
-    justify-content: safe center;
   }
 }

@@ -7,7 +7,8 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
 
 - **What stands around a board** (Dec 30; [2026-12-30-board-edges.md](../decisions/2026-12-30-board-edges.md)): the nearest ink above and below is 7 px from it (`--edge` in styles.css, `.edge-over`, `.edge-under`; the clock
   bars, `--timer-bar-h`, lie inside), and the rows are as wide as the board as drawn (`--board-px`, `--board-x`, `--board-slack` on the screen: `useBoardEdges`, or a boss fight's `lineUpWithBoard`, written as the board sizes itself: `BOARD_SIZED`). The pieces taken: `captures.ts` `takenAt`, `TakenLine` under a
-  board, `TakenSide` in the boss dock. The 50 v 50, its vote and boss fights so far, and the 1 v 1. Another screen: a line in `SCREENS`, `e2e/board-edges.spec.ts` (every key size; `board-ink.ts` reads the pixels).
+  board, `TakenSide` in the boss dock. The 50 v 50, its vote, boss fights, Squads (`HistoryNav`'s `taken` on a computer), the two boards, the Hidden Boss's four, the 1 v 1 (watched too), Auto Chess (from its frame), the search's puzzle and
+  the end pages' replays ([more screens](../decisions/2026-12-30-board-edges-more-screens.md)). Another screen: a line in `SCREENS`, `e2e/board-edges.spec.ts` (every key size; `board-ink.ts` reads the pixels).
 - **Our own board** (Oct 12, 2026), on every screen that draws one: Crowd, raids, Boss alone, Squads, replays, votes,
   the finals, the God King's moments, Classic, the mini boards and the live window (the tiny boards are an SVG of their
   own). It replaced chessground, which is GPL-3 and doesn't fit a game whose source stays closed: Eric played both side

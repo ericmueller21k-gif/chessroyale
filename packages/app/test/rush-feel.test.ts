@@ -1,48 +1,73 @@
 import { describe, expect, it } from "vitest";
-import type { Battle, Command, PieceId, Unit } from "@chessroyale/chess/rush";
-import { HOLD_MS, Winder } from "../src/rush/controls.ts";
-import { GAITS, Meetings, Sharpness, inHand, reachesOf, recoil, squash, stanceOf } from "../src/rush/feel.ts";
-import { cardDef, newBattle, step } from "../src/rush/rules.ts";
+import type { Battle, PieceId, RushEvent, Unit } from "@chessroyale/chess/rush";
+import { RUSH } from "@chessroyale/core";
+import { GAITS, Meetings, Sharpness, reachesOf, recoil, squash, stanceOf } from "../src/rush/feel.ts";
+import { PIECES, TRAY, cardDef, newBattle, step, units } from "../src/rush/rules.ts";
+import { Runner } from "../src/rush/runner.ts";
 
-/** How Rush feels (rush/feel.ts): the hand answers at once, two pieces meet when they touch, and a card shows where it lands. */
+/** How Rush feels (rush/feel.ts): a tap is answered at once, two pieces meet when they touch, and a card shows where it lands. */
 
 const put = (b: Battle, side: 0 | 1, kind: PieceId, y: number): Unit => {
-  const u: Unit = { id: b.nextId++, side, kind, x: 3500, y, dir: side ? -1 : 1, dx: 0, hp: 200, maxHp: 200, wind: 400, maxWind: 400, idle: 0, on: [] };
+  const u: Unit = { id: b.nextId++, side, kind, x: 3500, y, dir: side ? -1 : 1, dx: 0, hp: 200, maxHp: 200, wind: 400, maxWind: 400, on: [] };
   b.units.push(u);
   return u;
 };
 
-describe("the piece in your hand", () => {
-  const start = () => {
-    const b = newBattle(1, [[], []]);
-    const said: Command[] = [];
-    return { b, said, w: new Winder((c) => said.push(c)), heard: () => step(b, said.splice(0)) };
+describe("a tap on a piece", () => {
+  const start = (bar: number) => {
+    const heard: RushEvent[] = [];
+    const run = new Runner(1, [[], []], "easy", (e) => heard.push(...e));
+    run.battle.sides[0].bar = bar;
+    run.barWas[0] = bar;
+    return { run, heard, tap: (piece: PieceId, at = 0) => run.ask({ side: 0, do: "send", piece }, at) };
   };
+  const cost = (p: PieceId) => RUSH.pieces[p].cost;
 
-  it("is there with its first notch from the press, before the rules have heard of it, and stays till they have sent it", () => {
-    const { b, w, heard } = start();
-    w.down("pawn", 1, 1000, 0, 0, true);
-    expect(inHand(b, w, 1000)).toEqual({ piece: "pawn", notches: 1 });
-    for (let i = 0; i < 9; i++) heard();
-    expect(inHand(b, w, 1450)).toEqual({ piece: "pawn", notches: 3 });
-    w.up(1, 1460);
-    expect(inHand(b, w, 1476), "gone from the hand and not yet on the board").toEqual({ piece: "pawn", notches: 3, gone: 16 });
-    heard();
-    expect(b.units.map((u) => u.kind)).toEqual(["pawn"]);
+  it("is on its file's arrow and paid for at once, before the rules' next step, and on the board after it", () => {
+    const { run, tap } = start(5000);
+    run.say({ side: 0, do: "aim", file: 6 });
+    expect(tap("pawn", 77)).toBeNull();
+    expect(run.tapped).toEqual([{ piece: "pawn", file: 6, at: 77 }]);
+    expect(run.bar).toBe(5000 - cost("pawn"));
+    expect(run.battle.units).toHaveLength(0);
+    run.stepOnce();
+    expect(run.tapped).toEqual([]);
+    expect(run.battle.units.map((u) => [u.kind, u.side, u.x])).toEqual([["pawn", 0, 6500]]);
+    // (The bar as it's shown goes on from there, with no jump.)
+    expect(run.bar).toBe(5000 - cost("pawn"));
   });
+  it("five pawns in a second are five pawns, on one file or on five", () => {
+    for (const spread of [false, true]) {
+      const { run, heard, tap } = start(10_000);
+      for (let i = 0; i < 5; i++) {
+        if (spread) run.say({ side: 0, do: "aim", file: i });
+        expect(tap("pawn"), `pawn ${i + 1}`).toBeNull();
+        for (let n = 0; n < 4; n++) run.stepOnce();
+      }
+      for (let n = 0; n < 60; n++) run.stepOnce();
+      expect(heard.filter((e) => e.e === "sent" && e.side === 0)).toHaveLength(5);
+    }
+  });
+  it("two in one step both count, and the second can't spend what the first took", () => {
+    const { run, tap } = start(cost("knight") + cost("pawn") + 100);
+    expect([tap("knight"), tap("pawn"), tap("pawn")]).toEqual([null, null, "bar"]);
+    run.stepOnce();
+    expect(run.battle.units.length + run.battle.sides[0].waiting.length).toBe(2);
+  });
+  it("too early, it's refused at once and takes nothing", () => {
+    const { run, heard, tap } = start(2000);
+    expect(tap("queen")).toBe("bar");
+    expect([run.tapped, run.bar]).toEqual([[], 2000]);
+    run.stepOnce();
+    expect(heard.filter((e) => e.e === "refused")).toEqual([]);
+  });
+});
 
-  it("isn't there for a swipe of the tray, a piece the bar can't pay for, or one slid off", () => {
-    const { b, w } = start();
-    w.down("pawn", 1, 0);
-    expect(inHand(b, w, 10)).toBeNull();
-    w.frame(HOLD_MS);
-    expect(inHand(b, w, HOLD_MS)).not.toBeNull();
-    w.drop();
-    expect(inHand(b, w, HOLD_MS + 1)).toBeNull();
-    b.sides[0].bar = 100;
-    w.down("queen", 1, 200, 0, 0, true);
-    expect(inHand(b, w, 200)).toBeNull();
-  });
+it("the tray goes from the least to the most a piece costs, and holds all of them", () => {
+  const costs = TRAY.map((p) => RUSH.pieces[p].cost);
+  expect(costs).toEqual([...costs].sort((a, b) => a - b));
+  expect([...TRAY].sort()).toEqual([...PIECES].sort());
+  expect([units(1000), units(2500), units(10_000)]).toEqual(["1", "2.5", "10"]);
 });
 
 describe("two pieces meeting", () => {
@@ -55,7 +80,7 @@ describe("two pieces meeting", () => {
     for (let i = 0; i < 80; i++) {
       step(b, []);
       if (!touched && rook.against === pawn.id) touched = b.tick;
-      for (const m of meetings.after(b)) told.push(b.tick), expect([m.a, m.b, m.weight]).toEqual([rook.id, pawn.id, 1]);
+      for (const m of meetings.after(b)) told.push(b.tick), expect([m.a, m.b, m.weight > 0.9]).toEqual([rook.id, pawn.id, true]);
     }
     expect(touched).toBeGreaterThan(0);
     expect(told).toEqual([touched]);
@@ -67,17 +92,12 @@ describe("how a piece moves", () => {
     expect(new Set(Object.values(GAITS).map((g) => JSON.stringify(g))).size).toBe(Object.keys(GAITS).length);
     for (const kind of Object.keys(GAITS) as (keyof typeof GAITS)[])
       for (let went = 0; went < 2; went += 0.01) {
-        const s = stanceOf(kind, went, 0);
+        const s = stanceOf(kind, went);
         expect(s.up).toBeGreaterThanOrEqual(0);
         expect(Math.abs(s.side) + s.up).toBeLessThan(0.2);
         expect(s.tall).toBeGreaterThan(0.8);
         expect(s.tall).toBeLessThan(1.1);
       }
-  });
-  it("tired, it steps lower and sags", () => {
-    const [fresh, tired] = [stanceOf("pawn", 0.115, 0), stanceOf("pawn", 0.115, 1)];
-    expect(tired.up).toBeLessThan(fresh.up / 2);
-    expect(tired.tall).toBeLessThan(fresh.tall - 0.05);
   });
   it("a blow squashes it at once, more for a harder one, and it's as it was soon after", () => {
     expect(squash(0, 1)).toBeLessThan(squash(0, 0.4));

@@ -58,10 +58,9 @@ export interface Unit {
   dx: -1 | 0 | 1;
   hp: number;
   maxHp: number;
-  /** Steps of wind left. 0: it stands still, and goes after `idle` reaches the limit. */
+  /** Steps of wind left. 0: it stands still where it is, until it's wound up, beaten or pushed home. */
   wind: number;
   maxWind: number;
-  idle: number;
   /** What's on it now, each with the steps left. `by`: the champion it's from, for its look. */
   on: { effect: StatusId; left: number; power?: number; by?: ChampionId }[];
   /** A piece's own memory: steps to a king's next stomp, a broker's next pawn, a fork's next zap, a wanderer's next change of way, a queen's coming back once she's turned (0: she has been, and can't be again). */
@@ -185,7 +184,7 @@ export type RushEvent =
   | { e: "crossed"; unit: number; side: Side; kind: UnitKind; points: number; x: number }
   | { e: "bumped"; a: number; b: number; x: number; y: number }
   | { e: "hurt"; unit: number; amount: number }
-  | { e: "gone"; unit: number; kind: UnitKind; side: Side; x: number; y: number; why: "beaten" | "faded" | "burst" | "zapped" }
+  | { e: "gone"; unit: number; kind: UnitKind; side: Side; x: number; y: number; why: "beaten" | "burst" | "zapped" }
   | { e: "turned"; unit: number }
   | { e: "hopped"; unit: number }
   | { e: "stomped"; unit: number; x: number; y: number }

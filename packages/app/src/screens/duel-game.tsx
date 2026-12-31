@@ -156,8 +156,8 @@ export interface StripProps {
   running: boolean;
   clockShownNow: boolean;
   away: boolean;
-  /** The pieces they've taken (missing: a watched game's strip, which doesn't show them yet). */
-  taken?: readonly TakenKind[];
+  /** The pieces they've taken. */
+  taken: readonly TakenKind[];
   lead?: ComponentChildren;
   tail?: ComponentChildren;
 }
@@ -168,12 +168,10 @@ export interface StripProps {
  */
 export function StripRow({ p, c, you, below = you, ms, running, clockShownNow, away, taken, lead, tail, ranked, pawn, flag, pop }: StripProps & { pawn?: ComponentChildren; flag?: ComponentChildren; /** Over the strip, by the clock (a scoresheet's pop). */ pop?: ComponentChildren }) {
   const low = clockShownNow && ms < 20_000;
-  // (Beside a long name the rank gives up its points, then its words, and then the name gets smaller, down to 11 px; Dec 30. A watched
-  // game's strips on a computer keep the rank whole.)
+  // (Beside a long name the rank gives up its points, then its words, and then the name gets smaller, down to 11 px; Dec 30.)
   const strip = useRef<HTMLDivElement>(null);
-  const wide = useMedia(MOUSE_LAYOUT);
-  useFitLines(strip, `${p.name} ${p.rank.label} ${p.flag ?? ""} ${away}`, 11, (!wide || !!taken) && "all");
-  const took = taken?.reduce((sum, k) => sum + k.n, 0) ?? 0;
+  useFitLines(strip, `${p.name} ${p.rank.label} ${p.flag ?? ""} ${away}`, 11, "all");
+  const took = taken.reduce((sum, k) => sum + k.n, 0);
   return (
     <div ref={strip} class={`dv-strip${below ? " dv-you" : " dv-them"}`} data-side={c} data-tut={you ? "duel-you" : "duel-them"}>
       {pawn}
@@ -188,7 +186,7 @@ export function StripRow({ p, c, you, below = you, ms, running, clockShownNow, a
       </span>
       {lead}
       {pop}
-      {taken && <Captured taken={taken} of={other(c)} tut={you ? "duel-your-taken" : undefined} label={you ? t("duel.youTook", { n: took }) : t("duel.theyTook", { name: p.name, n: took })} />}
+      <Captured taken={taken} of={other(c)} tut={you ? "duel-your-taken" : undefined} label={you ? t("duel.youTook", { n: took }) : t("duel.theyTook", { name: p.name, n: took })} />
       {/* (An end page's `tail`, the steps: your own final time shows beside them; Dec 30.) */}
       {(!tail || clockShownNow) && (
         <span data-tut={you ? "duel-your-clock" : undefined} class={`dv-clock${running ? " on" : ""}${low ? " low" : ""}`} aria-label={((time) => (you ? t("duel.yourClock", { time }) : t("duel.theirClock", { name: p.name, time })))(clockShownNow ? clockShown(ms, { tenths: true }) : t("duel.clockNotSet"))}>

@@ -708,8 +708,8 @@ p {
   --edge-side: clamp(calc(3px * var(--sq-edge-scale)), calc(2cqw * var(--sq-edge-scale)), 10px);
 }
 /* (Where everything stands `--edge`, 7 px, from the squares, Dec 30: the frame, the lights' too, fits in that room. A 1 v 1, a 50 v 50 and its
-   vote, a boss fight on one board.) */
-:is(.duel-screen, .screen.game.crowd-50, .screen.game.cf-vote, .screen.game:has(> .boss-dock):not(.tb-screen)) .hb {
+   vote, a boss fight on one board, a puzzle, a review.) */
+:is(.duel-screen, .dv-pz, .breakdown, .screen.game.crowd-50, .screen.game.cf-vote, .screen.game:has(> .boss-dock):not(.tb-screen)) .hb {
   --edge-w: clamp(3px, 2cqw, 4.5px);
   --edge-side: calc(var(--edge-w) * var(--sq-edge-scale));
 }
@@ -8696,10 +8696,10 @@ body:has(.gk-command) > .dk-plus {
 .bm-board {
   display: grid;
   justify-items: center;
-  gap: 6px;
-  padding: 8px 0 4px;
+  gap: 4px;
+  padding: var(--edge) 0 4px;
 }
-/* A move's board in the list: as wide as the list, no taller than the window leaves room for its row and caption (Dec 2, the layout
+/* A move's board in the list (`--edge` from its row and, by the letters, from its words): as wide as the list, no taller than the window leaves room for its row and caption (Dec 2, the layout
    sweep: it was 260 px at most, a third of a computer's list and two thirds of a phone's). docs/decisions/2026-12-02-layout-sweep.md. */
 .bm-board-wrap {
   width: min(100%, calc(var(--app-h, 100vh) - 150px));
@@ -16360,6 +16360,29 @@ a.fd-row-link {
      683 × 768 the window's width less 32 ran 44 px off the right edge and the page scrolled sideways.) */
   width: min(calc(100vw - 32px), 100%);
   margin: 0 auto;
+  --bm-gap: 10px;
+  gap: var(--bm-gap);
+}
+/* Its rows stand at the board's edges (`--edge`), the drawn board's width, whatever the gap between the others: the stepper or "Est. rating" over
+   it (letters 12 px tall, 2 px over their line's foot), the captured pieces' line under it (its tallest, 20.8 px), then the words. */
+.breakdown.inline > :is(.bm-step, .bm-est, .bm-text) {
+  /* (Never wider than the column: the old board's width held it open as the window got smaller, and the board with it.) */
+  width: min(100%, var(--board-px, 100%));
+}
+.breakdown.inline > .bm-est {
+  margin: calc(4px - var(--bm-gap)) 0 0;
+  line-height: 1;
+}
+.breakdown.inline > .bm-board-wrap {
+  /* (A bought board's frame, drawn behind the board, stays over the page's own background: it was cut off at the first window's foot.) */
+  isolation: isolate;
+  margin: calc(var(--edge) - var(--bm-gap)) 0 calc(var(--edge) + 20.8px);
+}
+.breakdown.inline > .bm-est + .bm-board-wrap {
+  margin-top: calc(var(--edge) - var(--bm-gap));
+}
+.breakdown.inline > .bm-text {
+  margin: calc(5px - var(--bm-gap)) 0 0;
 }
 /* The review's stepper (one move at a time, ◀ ▶ as the game's replay buttons): a fixed height, as wide as the board, so the board under it
    never moves. A line too long for its width takes two in the same height, whole to its last word, the points (finding 68, Dec 22). */
@@ -16372,7 +16395,6 @@ a.fd-row-link {
 }
 .breakdown.inline .bm-step {
   height: 36px;
-  width: 100%;
 }
 .bm-step-mid {
   min-width: 0;
@@ -23165,9 +23187,12 @@ button.sq-tiny {
    pawns; Oct 14). The pawns stand a little taller than the line and spill into the gaps around it, so the line keeps
    its height and the board never moves as people come and go. */
 .sq-status-row {
-  justify-self: stretch;
+  /* (As wide as the drawn board, its number and its letters standing on the board's line, `--edge`: useBoardEdges.) */
+  justify-self: start;
+  width: var(--board-px, 100%);
+  margin-left: var(--board-x, 0px);
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
   gap: 6px;
   min-width: 0;
@@ -23176,6 +23201,21 @@ button.sq-tiny {
 .sq-status-row > .sq-status {
   flex: 0 1 auto;
   min-width: 0;
+  white-space: nowrap;
+  /* (The box's foot is on the board's line and Archivo's letters stand this far over it, whatever their size in it.) */
+  translate: 0 calc(0.5lh - 0.334em);
+}
+/* (Too long at 10 px: two lines in the row's own height; the final's, one board and no number, has 14 px and the 6 over it.) */
+.sq-status-row > .sq-status.fit-two {
+  white-space: normal;
+  line-height: 10px;
+}
+.sq-status-row:not(:has(> .sq-board-no)) > .sq-status.fit-two {
+  margin-top: -6px;
+}
+.sq-status.fit-two .sq-status-pick {
+  display: inline;
+  white-space: normal;
 }
 /* With the board's number (Dec 11, nothing shifts): the number at the row's left edge, the words centered, the watchers at the right,
    so the number stays put as the words change ("Pick with …", "Moved · Board 2", a block's line). */
@@ -23310,9 +23350,74 @@ button.sq-tiny {
 .sq-game .board-area .board-wrap {
   width: min(100%, calc(var(--app-h) - 318px));
   min-width: 250px;
-  /* The big board's frame: the ring of its tiny board in the strip (Eric, Oct 18). */
+}
+/* The big board's frame: the ring of its tiny board in the strip (Eric, Oct 18), on its squares. */
+.sq-game .board-area > .board-row > .board-wrap > .board > .hb-container {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+/* What's round it (Eric, Dec 30, `--edge`): the pieces taken in their line under it, then the arrows and the clocks, as wide as it. In a
+   computer's frame the pieces are beside the arrows. */
+.screen.game.sq-game > .board-area {
+  gap: var(--edge);
+}
+.sq-game .history-nav {
+  justify-self: start;
+  width: var(--board-px, 100%);
+  margin: calc(var(--cap-line) + var(--edge) - var(--board-slack, 0px)) 0 0 var(--board-x, 0px);
+}
+/* (Between the arrows of the smallest phone's Relay and final boards, 240 px or so, the clocks wouldn't fit: as wide as the panel under them.) */
+@media (max-width: 389px) {
+  .sq-game:is(.sq-relay, .sq-final) .history-nav {
+    width: 100%;
+    margin-left: 0;
+  }
+}
+/* On the smallest phone and an upright tablet the top gives the pieces taken their line, so the board keeps its size: 3 px over the top row,
+   that row 32 px, 4 px between the rows. The gear keeps its 36 px box and its 44 px tap box, on the screen. */
+@media (max-width: 389px) and (min-height: 520px), (max-width: 590px) and (min-height: 520px) and (max-height: 799px), (min-width: 591px) and (max-width: 899px) and (orientation: portrait) {
+  .screen.game.sq-game {
+    padding-top: calc(env(safe-area-inset-top) + 3px);
+    row-gap: 4px;
+  }
+  .screen.game.sq-game > .hud-row,
+  .screen.game.sq-game > .hud-row > .hud {
+    height: 32px;
+    min-height: 0;
+  }
+  .screen.game.sq-game > .hud-row > .hud {
+    padding-block: 0;
+  }
+  .screen.game.sq-game > .hud-row > .mm {
+    z-index: 4;
+  }
+  .screen.game.sq-game > .hud-row :is(.mm-more, .rp-btn) {
+    margin-block: -2px;
+  }
+  .screen.game.sq-game > .hud-row .mm-more::after {
+    inset: -1px -4px -7px;
+  }
+  .screen.game.sq-game > .sq-boards {
+    row-gap: 4px;
+  }
+}
+@media (min-width: 591px) and (max-width: 899px) and (orientation: portrait) {
+  .sq-game.sq-pairs .board-area .board-wrap {
+    max-width: calc(var(--app-h) - 340px);
+  }
+  /* (The turn order's eight rows, whole.) */
+  .sq-game.sq-relay .board-area .board-wrap {
+    max-width: calc(var(--app-h) - 400px);
+  }
+}
+/* (A phone with its browser's bars: the few px the line needs past that.) */
+@media (max-width: 590px) and (min-height: 641px) and (max-height: 799px) {
+  .sq-game.sq-pairs .board-area .board-wrap {
+    max-width: calc(var(--app-h) - 332px);
+  }
+  .sq-game.sq-relay .board-area .board-wrap {
+    max-width: calc(var(--app-h) - 394px);
+  }
 }
 /* The line above the board starts with the board's number, white or black as you play it there (Eric, Oct 18). */
 .sq-board-no {
@@ -23694,7 +23799,7 @@ button.sq-tiny {
 }
 /* The final on a phone or tablet: a smaller board (Eric, Dec 6: the easiest fix), so the whole squad's four rows and Lock in fit
    above the screen's foot (the page can't scroll, and the squad's clock drains). An upright tablet's card is two columns: 652 px at
-   1024. A one-column card (a phone, any height) or a short screen: 244 px at 640, 268 at a 390 phone's 664 with its browser bars. */
+   1024. A one-column card (a phone, any height) or a short screen: 238 px at 640, 262 at a 390 phone's 664 with its browser bars. */
 @media (max-width: 899px) {
   .sq-game.sq-final .board-area .board-wrap {
     width: min(100%, calc(var(--app-h) - 372px));
@@ -23703,7 +23808,7 @@ button.sq-tiny {
 }
 @media (max-width: 507px), (max-width: 899px) and (max-height: 650px) {
   .sq-game.sq-final .board-area .board-wrap {
-    width: min(100%, calc(var(--app-h) - 396px));
+    width: min(100%, calc(var(--app-h) - 402px));
   }
 }
 /* A Mercenary final on a phone or tablet (Dec 17): the coins' line under the vote card too, so the board is 20 px smaller than a
@@ -23741,11 +23846,11 @@ button.sq-tiny {
     }
   }
 }
-/* (A phone's or small screen's Mercenary final: 204 px at 640, room for three Copy buttons and a two-line shield note too; on a short
+/* (A phone's or small screen's Mercenary final: 198 px at 640, room for three Copy buttons and a two-line shield note too; on a short
    screen Lock in and Block 40 px.) */
 @media (max-width: 507px), (max-width: 899px) and (max-height: 650px) {
   .sq-game.sq-final:has(.mc-kitline) .board-area .board-wrap {
-    width: min(100%, calc(var(--app-h) - 436px));
+    width: min(100%, calc(var(--app-h) - 442px));
   }
 }
 @media (max-width: 899px) and (max-height: 650px) {
@@ -24523,7 +24628,7 @@ button.sq-tiny {
     align-self: start;
   }
   .screen.game.sq-game .board-area .board-wrap {
-    width: min(100%, calc(var(--app-h) - 230px));
+    width: min(100%, calc(var(--app-h) - 246px));
   }
   .screen.game.sq-game.sq-relay .board-area .board-wrap {
     width: min(100%, calc(var(--app-h) - 250px));
@@ -25071,7 +25176,43 @@ button.sq-tiny {
 /* Each board's squares centered in its slot (Eric, Nov 14): the squares are a whole multiple of 8 device pixels, a hair smaller
    than the slot. The whole wrap moves: its overlays with it. */
 .rc-stage > .rc-played > .board-wrap {
-  translate: calc((100% - var(--board-size)) / 2) calc((100% - var(--board-size)) / 2);
+  translate: calc((100% - var(--board-size)) / 2) 0;
+}
+/* The big board's pieces taken, where they have a line of their own (captured.css): from its edges, the row under them as wide as the square. */
+@media (max-width: 590px), (min-width: 900px) and (max-width: 1099px) {
+  .rc-simul .boss-dock-main > .cap-left {
+    left: var(--rc-l);
+  }
+  .rc-simul .boss-dock-main > .cap-right {
+    right: var(--rc-r);
+  }
+}
+/* Beside the arrows (captured.css): the row under the big board, from edge to edge. */
+@media (min-width: 591px) and (max-width: 899px) and (min-height: 600px), (min-width: 1100px) and (min-height: 600px) {
+  .screen.game.rc-simul > .boss-dock > .boss-dock-main {
+    width: calc(var(--dk-w, 100%) - var(--rc-l) - var(--rc-r));
+    margin-left: calc(var(--dk-left, 0px) + var(--rc-l));
+  }
+}
+/* (An upright tablet's strip starts its column at the square's edge.) */
+@media (min-width: 591px) and (max-width: 899px) and (min-height: 600px) {
+  .screen.game.rc-simul > .boss-dock.dk-strip > .boss-dock-main {
+    margin-left: var(--rc-l);
+  }
+}
+/* ("Your board:" left out, its result starts the line.) */
+.rc-simul .dk-text.fit-tight > .dock-line::first-letter {
+  text-transform: uppercase;
+}
+/* (A laptop's board is small for the arrows, the pieces and the words: closer together, so his longest line is whole.) */
+@media (min-width: 1100px) and (max-width: 1599px) and (min-height: 600px) {
+  .screen.game.rc-simul > .boss-dock > .boss-dock-main {
+    gap: 5px;
+  }
+  .rc-simul .boss-dock-status {
+    column-gap: 4px;
+    padding: 0 6px;
+  }
 }
 /* The crack lines: Sawyer's board-saw gap down the middle, and the same turned across. */
 .rc-crack {
@@ -25197,18 +25338,40 @@ button.sq-tiny {
 .rc-tag.low .rc-tag-clock {
   color: #ff7a7a;
 }
-/* The big board's tag (the name of a board you watch) in the gap above it, at its left, off its back rank; its text in the board's
-   own width (cqw), so it fits at any size. */
-.rc-played .rc-tag {
-  top: auto;
-  bottom: calc(100% + 1px);
-  left: 0;
-  font-size: min(12px, 5.9cqw);
-  line-height: 1.3;
+/* The name of a board you watch: between the first small board's hearts and the second, on the line they stand on, clear of both by 1 px.
+   A name too long at 11 px takes a second row (Recluse2.tsx, Watched). It never takes a tap. */
+.rc-watched {
+  position: absolute;
+  bottom: calc(100% + var(--edge));
+  --rc-hearts-w: calc(var(--rc-mini) / 8 + max(2px, var(--rc-mini) * 0.012));
+  left: calc(var(--rc-third) / 2 + var(--rc-mini) / 2 + var(--rc-hearts-w) - var(--rc-l) + 1px);
+  z-index: 9;
+  display: flex;
+  justify-content: center;
+  width: calc(var(--rc-third) - var(--rc-mini) - var(--rc-hearts-w) - 2px);
+  pointer-events: none;
+}
+.rc-watched > .rc-tag {
+  position: static;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 1px 3px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.1;
+  text-align: center;
+}
+.rc-watched > .rc-tag.fit-two {
+  width: var(--two, auto);
+  max-width: 100%;
+  padding: 1px 0;
+  letter-spacing: -0.03em;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 /* A phone's small boards: the name and clock just above each, off its pieces (Eric, Oct 15), in the room over the row; a long name cut
-   short ("Castling…"), the clock whole (Nov 14). The tag may be wider than its board, up to just short of the next one's (the boards
-   are 2.2 of their widths apart: FOUR). Dec 30: kept to the board's own width, a phone showed one letter of a name, or none. */
+   short ("Castling…"), the clock whole (Nov 14). The tag may be wider than its board, up to just short of the next one's (their
+   middles are a third of the square apart: Recluse2.tsx). Dec 30: kept to the board's own width, a phone showed one letter of a name, or none. */
 .rc-mini .rc-tag {
   top: auto;
   bottom: calc(100% + 3px);
@@ -25216,10 +25379,11 @@ button.sq-tiny {
   translate: -50% 0;
   display: flex;
   gap: 0.35em;
-  box-sizing: border-box;
-  max-width: 200%;
-  padding: 0 4px;
+  max-width: calc(var(--rc-third) - 2px);
+  padding: 0 2px;
   font-size: 10px;
+  line-height: 1.3;
+  white-space: nowrap;
 }
 .rc-mini .rc-tag-name {
   min-width: 0;
@@ -25229,12 +25393,9 @@ button.sq-tiny {
 .rc-mini .rc-tag-clock {
   flex: none;
 }
-/* (A computer's small boards are bigger than a phone's: their tags a little bigger too, in the tag row's height, 3.5% of the
-   square: about a tenth of the board's own width.) */
+/* (A computer's have more room: bigger letters, 11 px at least before a name is cut, Recluse2.tsx SmallTag.) */
 .rc-desk .rc-mini .rc-tag {
-  max-width: 155%;
-  font-size: min(13px, 10.5cqw);
-  line-height: 1.3;
+  font-size: 13px;
 }
 /* A decided board: its result across its middle. */
 .rc-result {
@@ -25271,7 +25432,7 @@ button.sq-tiny {
 .rc-mini {
   position: relative;
   padding: 0;
-  border: 2px solid transparent;
+  border: 0;
   border-radius: 4px;
   background: none;
   cursor: pointer;
@@ -25430,7 +25591,7 @@ button.sq-tiny {
   pointer-events: none;
 }
 .rc-mini.you {
-  border-color: #ffd451;
+  outline: 2px solid #ffd451;
 }
 .rc-back {
   padding: 0;
@@ -26406,47 +26567,62 @@ button.sq-tiny {
   /* (Right under the pawns; what's left goes under the board, above the row. Its padding keeps a clear buffer over the row: with the
      foot's 10px gap, about 36px on a small phone and 40px from 750px tall up.) */
   justify-content: flex-start;
-  gap: 6px;
   padding-bottom: clamp(14px, var(--app-h) * 0.04, 30px);
 }
-/* (Eric, Dec 17: "those puzzles are way too big": at most 76% of the width, the room's height, and 440px. The room's height less the
-   head's 38px over the board and Retry's 30px under it.) */
-.dv-pz-board,
-.dv-pz-foot {
+/* (Eric, Dec 17: "those puzzles are way too big": at most about 76% of the width, the room's height, and 440px. The room's height less the
+   head over the board and Retry under it, 28px each. In steps the board draws in
+   whole squares, so both lines end at its edges; 1/64px more, so it never snaps a step under.) */
+.dv-pz > * {
+  --pz: calc(round(down, min(77cqw, 100cqh - 56px, 440px), 8px) + 1px / 64);
   flex: none;
-  width: min(76cqw, 100cqh - 68px, 440px);
+  width: var(--pz);
 }
-/* (Its line as wide as the board, and never too narrow for the stars and "Hide puzzles": wider than a really small phone's board.) */
-.dv-pz-head {
-  flex: none;
-  width: min(100cqw, max(min(76cqw, 100cqh - 68px, 440px), 270px));
-}
+/* (`--edge` over the board; its letters get smaller on a small board, to 11px, the stars first, so the line is never wider.) */
 .dv-pz-head {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 8px;
-  height: 32px;
+  height: 28px;
+  padding-bottom: calc(var(--edge) - 1px);
+  font-size: clamp(11px, var(--pz) * 0.049, 13px);
+  line-height: 1;
 }
 .dv-pz-level .fit {
   vertical-align: baseline;
 }
 .dv-pz-level {
-  font-size: 13px;
   font-weight: 700;
   color: var(--fd-sub);
   white-space: nowrap;
 }
-/* Filled stars solid gold; hollow ones the same star, its outline only. */
+/* Filled stars solid gold; hollow ones the same star, its outline only. (Drawn, so they are one size and one height in every font.) */
 .dv-pz-stars {
-  margin-left: 4px;
-  font-size: 17px;
-  letter-spacing: 2px;
-  color: var(--fd-gold-text);
+  margin-left: 0.1em;
+  font-size: clamp(11px, var(--pz) * 0.1 - 9px, 17px);
+  line-height: 0;
 }
-.dv-pz-hollow {
-  color: transparent;
-  -webkit-text-stroke: 1.3px var(--fd-gold-text);
+.dv-pz-stars svg {
+  width: 0.92em;
+  height: 0.86em;
+  margin-right: 0.05em;
+  vertical-align: -0.09em;
+  fill: var(--fd-gold-text);
+  stroke: var(--fd-gold-text);
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+}
+.dv-pz-stars .dv-pz-hollow {
+  fill: none;
+}
+/* (Over a board under 200 px wide, a 320 px phone's, the word gives way to the stars, all in 10 px letters: 256 px is that board, the head and Retry.) */
+@container (max-height: 255.9px) {
+  .dv-pz-head,
+  .dv-pz-stars {
+    font-size: 10px;
+  }
+  .dv-pz-level > .fit {
+    display: none;
+  }
 }
 .dv-pz-retry:disabled {
   cursor: default;
@@ -26456,15 +26632,13 @@ button.sq-tiny {
 .dv-pz-hide {
   position: relative;
   display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 32px;
+  align-items: baseline;
+  gap: 0.35em;
   padding: 0;
   border: 0;
   background: none;
   color: var(--fd-sub);
   font: inherit;
-  font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
@@ -26472,11 +26646,14 @@ button.sq-tiny {
 .dv-pz-hide::before {
   content: "";
   position: absolute;
-  inset: -12px 0 0 0;
+  inset: auto 0 0 0;
+  height: 44px;
 }
 .dv-pz-box {
-  width: 14px;
-  height: 14px;
+  box-sizing: border-box;
+  translate: 0 0.15em;
+  width: 1.1em;
+  height: 1.1em;
   border: 1.5px solid var(--fd-sub);
   border-radius: 3px;
   display: grid;
@@ -26492,11 +26669,13 @@ button.sq-tiny {
   transform: rotate(45deg);
 }
 /* Retry: under the board, its words' right edge on the board's (Eric, Dec 21: "just the text retry with the little icon … at the bottom
-   right of the board flush with the edge"). Its tap area: 44px tall from the board's bottom edge down, never over a square. */
+   right of the board flush with the edge"), its letters `--edge` under it. Its tap area: 44px tall from the board's bottom edge down, never over a
+   square. */
 .dv-pz-foot {
   display: flex;
   justify-content: flex-end;
-  height: 24px;
+  height: 28px;
+  padding-top: 0.5px;
 }
 .dv-pz-retry {
   position: relative;
@@ -26509,6 +26688,7 @@ button.sq-tiny {
   background: none;
   color: var(--fd-text);
   font: inherit;
+  line-height: 1;
   /* (The room its words have in every language: free under the board.) */
   min-width: 9em;
   justify-content: flex-end;
@@ -26519,11 +26699,14 @@ button.sq-tiny {
 .dv-pz-retry::before {
   content: "";
   position: absolute;
-  inset: -6px -8px -14px -12px;
+  inset: 0 -8px -20px -12px;
 }
-.dv-pz-retry [aria-hidden] {
-  font-size: 16px;
-  line-height: 1;
+.dv-pz-retry svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
 }
 .dv-pz-retry:disabled {
   opacity: 0.4;
@@ -26583,6 +26766,8 @@ button.sq-tiny {
 }
 .dv-pz-board {
   position: relative;
+  /* (A bought board's frame, drawn behind the board, stays over the page's own background, which hid it.) */
+  isolation: isolate;
 }
 /* "Nice solve!" in the board's middle, over the pieces (it moves nothing; the board can't be played while it shows). */
 .dv-pz-solved {
@@ -29723,6 +29908,21 @@ p.dv-status > .dv-back::before {
 .ac-dock .ac-card-head {
   font-size: 15px;
 }
+/* (Its English words, unseen under its own, give the room: `CardWords`.) */
+.ac-card [data-en] {
+  display: grid;
+}
+.ac-card [data-en]::before {
+  content: attr(data-en);
+  visibility: hidden;
+}
+.ac-card [data-en]::before,
+.ac-card [data-en] > p {
+  grid-area: 1 / 1;
+}
+.ac-card [data-rows] {
+  margin: 0;
+}
 .ac-root button:active {
   transform: translateY(1px);
 }
@@ -29740,13 +29940,17 @@ p.dv-status > .dv-back::before {
    D, yours under E to H, a few px from the border; the players kitty-corner: the opponent over E to H, you under A to D. A computer
    only sets its frame and a few sizes (below). ---- */
 .ac-root {
-  --rgap: 4px;
-  --lab: 14px;
+  /* (Each row `--edge` from the frame's black line, which is 1 px outside its box, and the captured pieces' line between your row and the action box: Dec 30.) */
+  --rgap: calc(var(--edge) + 1px);
+  --lab: 13px;
+  --pl-h: calc(var(--hop) + var(--pawn) + var(--rgap));
+  --ac-cap: var(--cap-line);
+  --dock-gap: 6px;
   --free: 12px;
   /* Everything top to bottom but the board, the two rows and the cards (the frame's and the box's borders at their widest, 6 px). */
   --k0: calc(2 * 3px + 2 * var(--box-p) + var(--btnw) + 4 * var(--cgap));
   --k: calc(2 * var(--bd) + 2 * var(--box-p) + var(--btnw) + 4 * var(--cgap));
-  --acc: calc(env(safe-area-inset-top) + env(safe-area-inset-bottom) + var(--pad-t) + var(--head-h) + var(--dock-gap) + 2 * 6px + var(--band-h) + 1px + 2 * var(--box-p) + var(--free) + var(--lock-h, 0px) + 16px - var(--k0) / 4);
+  --acc: calc(env(safe-area-inset-top) + env(safe-area-inset-bottom) + var(--pad-t) + var(--head-h) + var(--ac-cap) + var(--dock-gap) + 2 * 6px + var(--band-h) + 1px + 2 * var(--box-p) + var(--free) + var(--lock-h, 0px) + 16px - var(--k0) / 4);
   /* The board: as wide as the column less its frame, or what the height leaves (the frame is the board + 8, a card a quarter of the
      frame less k, each row a tile, its gap and its label, or the player's block when that is taller), snapped to 8 px (it draws in
      whole multiples of 8 device pixels); the frame's gold border takes up to 3 px more a side, so the frame is 8 px from each edge
@@ -29758,7 +29962,7 @@ p.dv-status > .dv-back::before {
   --acrow: max(calc(var(--acs) + var(--rgap) + var(--lab)), var(--pl-h));
   /* The players' pawns a little bigger (Eric, Nov 9: "I just wanted it a little bit bigger"): as tall as their row leaves (a tile, its
      gap and label, less the hop), 44 to 60 px; the rows and the board keep their sizes (--pl-h still counts a 44 px pawn). */
-  --pawn-c: clamp(44px, calc(var(--acs) + var(--rgap) + var(--lab) - var(--hop) - 6px), 60px);
+  --pawn-c: clamp(44px, calc(var(--acs) + var(--rgap) + var(--lab) - var(--hop) - 9px), 60px);
 }
 .ac-side .ac-stage .ac-pawn {
   width: calc(var(--pawn-c) * 1.107);
@@ -29768,13 +29972,18 @@ p.dv-status > .dv-back::before {
   /* (Up to 24 px each side of the board, so the players and the gear stay by it on a wide screen.) */
   width: min(var(--colw), calc(var(--fw) + 48px));
   grid-template-columns: minmax(0, 1fr) calc(var(--fw) / 2) calc(var(--fw) / 2) minmax(0, 1fr);
-  grid-template-rows: var(--head-h) var(--acrow) var(--fw) var(--acrow) auto;
+  grid-template-rows: var(--head-h) var(--acrow) var(--fw) var(--acrow) var(--ac-cap) auto;
   grid-template-areas:
     "head head head head"
     ". bt opp opp"
     ". board board ."
     "me me by ."
+    ". took took ."
     ". dock dock .";
+}
+.ac-took.cap-line {
+  --cap-line: var(--ac-cap);
+  grid-area: took;
 }
 .ac-frame,
 .ac-dock {
@@ -29815,6 +30024,14 @@ p.dv-status > .dv-back::before {
   line-height: 11.5px;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+/* (Yours hangs from the board, theirs stands on it: their nearest letters and bars, `--edge` from it.) */
+.ac-me .ac-info {
+  align-self: flex-start;
+  margin-top: -2.5px;
+}
+.ac-opp .ac-info {
+  margin-bottom: -1.5px;
 }
 .ac-me .ac-info:has(> .fit-two) {
   margin-bottom: -8px;
@@ -29932,6 +30149,27 @@ p.dv-status > .dv-back::before {
     font-size: 14px;
   }
 }
+/* (A short phone, 360 x 640: the fight's and the result's words a size smaller, so the box holds them with the captured pieces over it.) */
+@media (max-width: 599px) and (max-height: 699px) {
+  .ac-dock .ac-card {
+    padding: 4px 6px;
+  }
+  .ac-dock .ac-card-body {
+    gap: 2px;
+  }
+  .ac-dock .ac-card-text,
+  .ac-dock .ac-card-gold {
+    font-size: 10.5px;
+    line-height: 1.25;
+  }
+}
+@media (max-width: 359px) {
+  .ac-dock .ac-card-text,
+  .ac-dock .ac-card-gold {
+    font-size: 9.5px;
+    line-height: 1.2;
+  }
+}
 /* ---- A computer (the front door's frame, 1024 px and wider): the same screen (v5) in the center column, with a computer's sizes ---- */
 @media (min-width: 1024px) {
   .fd-root.framed.fd-on-autochess .fd-center {
@@ -29953,6 +30191,10 @@ p.dv-status > .dv-back::before {
   }
   .ac-head {
     padding: 0;
+  }
+  /* (From the top of a row 4 px shorter than a phone's: 5 px clear of the opponent's block.) */
+  .ac-head > .mm {
+    margin-top: 0;
   }
   .ac-income {
     font-size: 13px;
@@ -33108,7 +33350,7 @@ body.mo-on .mm-scrim {
     font-size: 11px;
   }
   .sq-game.sq-relay .board-area .board-wrap {
-    width: min(100%, calc(var(--app-h) - 338px));
+    width: min(100%, calc(var(--app-h) - 341px));
     min-width: 200px;
   }
 }

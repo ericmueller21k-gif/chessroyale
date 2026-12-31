@@ -26,6 +26,12 @@ function partyRowFor(party: boolean, space: number, rows: number): number {
   return row >= PARTY_MIN ? row : 0;
 }
 
+/** A row's height where the box is short of three (a small phone's, Dec 31): the three share it, so none is cut at its foot. */
+function rowFor(space: number): number {
+  const row = Math.floor((space - HEAD) / 3);
+  return row >= PARTY_MIN && row < ROW ? row : ROW;
+}
+
 /** The scoreboard's last room under the board (MiniTower): a new one starts from it. */
 let lastSpace = 0;
 
@@ -34,11 +40,11 @@ const picks = new WeakMap<object, TeamPick>();
 const PICK_LABEL: Record<TeamPick, Key> = { b: "match.black", w: "match.white", all: "match.all" };
 
 /** Height the tower takes for a set of rows (rows, "⋯" gaps and the cut line), matching RaceTower's layout. */
-function towerHeight(keep: Set<number>, cutoff: number, n: number): number {
+function towerHeight(keep: Set<number>, cutoff: number, n: number, row = ROW): number {
   const idx = [...keep].sort((a, b) => a - b);
-  let h = HEAD + idx.length * ROW;
+  let h = HEAD + idx.length * row;
   idx.forEach((i, k) => {
-    if (k > 0 && i - idx[k - 1]! > 1) h += ROW * 0.6;
+    if (k > 0 && i - idx[k - 1]! > 1) h += row * 0.6;
     if (cutoff < n && i === cutoff) h += 10;
   });
   return h;
@@ -114,7 +120,8 @@ export function MiniTower({
   // (The Hidden Boss's room: its four share the box's height, no places, as in TowerFit.)
   const party = !!match.hiddenRoom;
   const partyRow = partyRowFor(party, space, standings.length);
-  const keep = partyRow ? undefined : pickRows(alive.length, rank, cutoff, (k) => towerHeight(k, cutoff, alive.length) <= Math.max(space, HEAD + ROW * 3));
+  const row = partyRow || rowFor(space);
+  const keep = partyRow ? undefined : pickRows(alive.length, rank, cutoff, (k) => towerHeight(k, cutoff, alive.length, row) <= Math.max(space, HEAD + row * 3));
 
   const toggle = (e: Event) => {
     e.stopPropagation();
@@ -161,7 +168,7 @@ export function MiniTower({
       </div>
       {open && (
         <div class="mini-tower-body" ref={body} onClick={() => setSheet(true)}>
-          <RaceTower standings={standings} cutoff={cutoff} mini keep={keep} row={partyRow || undefined} room={party} done={roundLive(match) ? match.done : undefined} cutLabel={cutLabel(match)} floats={floats} dp={scoreDp(match.settings)} teams={view.teams} />
+          <RaceTower standings={standings} cutoff={cutoff} mini keep={keep} row={row} room={party} done={roundLive(match) ? match.done : undefined} cutLabel={cutLabel(match)} floats={floats} dp={scoreDp(match.settings)} teams={view.teams} />
         </div>
       )}
       {sheet && <LeaderboardSheet match={match} pick={teamed ? pick : undefined} onClose={() => setSheet(false)} />}

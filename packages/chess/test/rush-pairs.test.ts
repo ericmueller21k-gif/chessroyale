@@ -99,7 +99,8 @@ describe("every two champions together", () => {
         s.champs.cards = [...four[side]];
       }
       for (const c of b.champs) (c.hp = c.maxHp), (c.ult += 5);
-      for (const u of b.units) u.hp = u.maxHp;
+      // (Wound up again and again: a stopped one stays, and would keep the next from coming in.)
+      for (const u of b.units) (u.hp = u.maxHp), (u.wind = u.maxWind);
       const cmds = ([0, 1] as const).flatMap((side) => [{ side, do: "send" as const, piece: PIECES[n % PIECES.length]! }, { side, do: "champ" as const, slot: n % 2, champ: four[side][n % 2]! }]);
       const now = performance.now();
       step(b, cmds);

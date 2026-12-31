@@ -1,10 +1,9 @@
 import { type Battle, type CardDef, type PieceId, type UnitKind } from "@chessroyale/chess/rush";
-import type { Winder } from "./controls.ts";
-import { mayWind, unitDef } from "./rules.ts";
+import { unitDef } from "./rules.ts";
 
 /**
  * How Rush feels under a hand and on the board, as numbers and small pure functions: each piece's own gait, the squash of a blow, the leap
- * out of the hand, the first touch of two pieces, and the squares a card reaches. draw.ts draws with it and Battle.tsx sounds it.
+ * out of the strip, the first touch of two pieces, and the squares a card reaches. draw.ts draws with it and Battle.tsx sounds it.
  */
 
 /** Pieces of a line stand this far to its left and right by turns, in squares, or the tall ones hide each other. */
@@ -12,13 +11,12 @@ export const STAGGER = 0.15;
 /** A piece is drawn this much of its size on the board, so one right behind another still shows. */
 export const PIECE_SIZE = 0.92;
 
-/** A piece let go leaps from its arrow onto the board in this long, and a hand that was let go is believed for this long before the rules answer. */
+/** A piece leaps from its arrow onto the board in this long. */
 export const LEAP_MS = 170;
-const ANSWER_MS = 120;
 /** A piece is drawn this far behind the rules, ms, so a change of speed or a nudge apart is a glide. */
 export const EASE_MS = 32;
-/** Wind this low (steps) and it's tired: it sags and its step gets small. */
-export const TIRED_STEPS = 30;
+/** Wind this low (steps) and it's tired: there's still time to send a hand. */
+export const TIRED_STEPS = 50;
 
 export interface Gait {
   /** Squares it covers in one round of its walk (two steps). */
@@ -47,14 +45,13 @@ export const GAITS: Record<PieceId | "tiny", Gait> = {
 
 /** How a piece stands at this point of its way: up and to a side in squares, and how tall (1: as it's drawn). */
 export interface Stance { up: number; side: number; tall: number }
-/** `went`: squares walked so far. `tired`: 0 (wound) to 1 (about to stop). */
-export function stanceOf(kind: PieceId | "tiny", went: number, tired: number): Stance {
+/** `went`: squares walked so far. */
+export function stanceOf(kind: PieceId | "tiny", went: number): Stance {
   const g = GAITS[kind];
   const p = (went / g.stride) * 2;
   const f = p - Math.floor(p);
   const air = 4 * f * (1 - f);
-  const life = 1 - 0.75 * tired;
-  return { up: g.bob * air * life, side: g.rock * Math.sin(p * Math.PI) * life, tall: 1 + g.give * life * (0.4 * air - (1 - air) ** 3) - 0.1 * tired };
+  return { up: g.bob * air, side: g.rock * Math.sin(p * Math.PI), tall: 1 + g.give * (0.4 * air - (1 - air) ** 3) };
 }
 
 /** Struck `ms` ago by a blow of 0 to 1: how tall it is, squashed at once and springing back. */
@@ -86,22 +83,6 @@ export class Meetings {
     if (this.last.size > 80) for (const id of this.last.keys()) if (!b.units.some((u) => u.id === id)) this.last.delete(id);
     return met;
   }
-}
-
-/** The piece in your hand and its notches, as you see it: from the frame you press till the rules send it, whatever they've heard yet. */
-export interface InHand { piece: PieceId; notches: number; /** ms since it was let go. */ gone?: number }
-export function inHand(b: Battle, winder: Winder, now: number): InHand | null {
-  const had = b.sides[0].winding;
-  const w = had && had.waits === undefined ? had : null;
-  const p = winder.press;
-  if (p) {
-    if (!p.winding) return null;
-    if (w?.piece === p.piece) return { piece: p.piece, notches: w.notches };
-    return mayWind(b, p.piece) ? { piece: p.piece, notches: 1 } : null;
-  }
-  const s = winder.sent;
-  if (!s || now - s.at > ANSWER_MS || had?.waits !== undefined) return null;
-  return { piece: s.piece, notches: w?.piece === s.piece ? w.notches : 1, gone: now - s.at };
 }
 
 /** The files a card reaches from an arrow's file (null: nothing on the board), what it puts there, and the rank its wall stands on. */
@@ -151,3 +132,6 @@ export class Sharpness {
     return true;
   }
 }
+
+/** How far a point is outside a box, px (0 inside). */
+export const outside = (r: { left: number; right: number; top: number; bottom: number }, x: number, y: number): number => Math.max(0, r.left - x, x - r.right, r.top - y, y - r.bottom);

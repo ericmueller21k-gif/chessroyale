@@ -25,7 +25,7 @@ export const countUnits = (b: Battle, side: Side): number => b.units.reduce((n, 
 /** Puts a piece on the board, with all its wind. */
 export function spawn(b: Battle, ev: RushEvent[], side: Side, kind: UnitKind, x: number, y: number): Unit {
   const def = unitDef(b, side, kind);
-  const u: Unit = { id: b.nextId++, side, kind, x, y, dir: forward(side), dx: 0, hp: def.hp, maxHp: def.hp, wind: def.wind, maxWind: def.wind, idle: 0, on: [] };
+  const u: Unit = { id: b.nextId++, side, kind, x, y, dir: forward(side), dx: 0, hp: def.hp, maxHp: def.hp, wind: def.wind, maxWind: def.wind, on: [] };
   if (def.walk === "diagonal") u.dx = x < WIDTH / 2 ? 1 : -1;
   if (kind === "knight") u.hops = RUSH.knight.hops;
   if (kind === "passer") u.next = between(b, RUSH.passer.every);
@@ -108,10 +108,7 @@ export function strike(ev: RushEvent[], u: Unit, full: number): void {
 export function rewind(ev: RushEvent[], u: Unit, percent: number, by = 0): void {
   const before = u.wind;
   u.wind = Math.max(0, Math.min(u.maxWind, u.wind + Math.round((u.maxWind * percent) / 100)));
-  if (u.wind > before) {
-    u.idle = 0;
-    ev.push({ e: "wound", unit: u.id, by });
-  }
+  if (u.wind > before) ev.push({ e: "wound", unit: u.id, by });
 }
 
 /** One of each at most: the longer one stays. */

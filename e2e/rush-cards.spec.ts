@@ -4,7 +4,7 @@ import { CARDS } from "../packages/chess/src/rush/index.ts";
 import { test } from "./helpers.ts";
 
 /**
- * Rush's cards (docs/areas/rush.md): every one of them whole on the packs page, as My deck's big card and as it's read in a battle, at every real size: its words
+ * Rush's cards (docs/areas/rush.md): every one of them whole on the packs page and as My deck's big card, at every real size: its words
  * inside its edge, clear of its picture, and big enough to read (as drawn: a tablet across shows a computer's page smaller). The ten best hold
  * only a pack's last cards, rare ones and up, so only those are looked at there.
  */
@@ -75,26 +75,4 @@ for (const size of KEY)
     await context.close();
     expect([...wrong], size.name).toEqual([]);
     expect([seen.packs.size, seen.best.size, seen.deck.size], "how many cards each place showed").toEqual([87, 35, 87]);
-  });
-
-for (const size of KEY)
-  test(`every card is whole and readable as it's read in a battle: ${size.name}`, async ({ browser }, info) => {
-    test.skip((info.project.name === "phone") !== size.mobile, "the other project's size");
-    const context = await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile, reducedMotion: "reduce" });
-    const page = await context.newPage();
-    await page.goto("/?scene=rush-battle&nolanding");
-    await expect(page.locator(".rb-hand .rc")).toHaveCount(3, { timeout: 60_000 });
-    const wrong = new Set<string>();
-    // (Each is put in the hand under the mouse: over the board on a screen that stands up, in the side box on a wide one.)
-    for (const id of CARDS.map((c) => c.id)) {
-      await page.evaluate((id) => ((window as unknown as { __rush: { run: { battle: { sides: { hand: string[] }[] } } } }).__rush.run.battle.sides[0]!.hand = [id]), id);
-      await page.locator(`.rb-hand .rc[data-card="${id}"]`).hover({ force: true });
-      const read = page.locator(`:is(.rb-read, .rb-about) .rc[data-card="${id}"]:visible`);
-      await expect(read).toHaveCount(1);
-      const now = await look(page, `:is(.rb-read, .rb-about) .rc`, LEAST(size.name));
-      for (const w of now.wrong) wrong.add(w);
-      await page.mouse.move(1, 1);
-    }
-    await context.close();
-    expect([...wrong], size.name).toEqual([]);
   });

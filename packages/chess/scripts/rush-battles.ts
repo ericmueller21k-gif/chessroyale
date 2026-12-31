@@ -17,12 +17,12 @@ const computer = (skill: BotSkill, seed: number): Player => {
   const m = newBotMemory(seed);
   return (b, side) => botCommands(b, side, skill, m);
 };
-interface Tally { sent: number; out: number; home: number; faded: number; points: number }
+interface Tally { sent: number; out: number; home: number; points: number }
 const played = { cards: 0, level3: 0, heroes: 0, big: 0 };
 const tally: Record<string, Tally> = {};
 function battle(seed: number, up: Player, down: Player, count = false, cards: boolean | [string[], string[]] = true): Battle {
   const b = newBattle(seed, Array.isArray(cards) ? cards : cards ? [deckFor(seed), deckFor(seed + 500)] : [[], []]);
-  const of = (k: string): Tally => (tally[k] ??= { sent: 0, out: 0, home: 0, faded: 0, points: 0 });
+  const of = (k: string): Tally => (tally[k] ??= { sent: 0, out: 0, home: 0, points: 0 });
   while (!b.over && b.tick < 9000) {
     const sides = new Map(b.units.map((u) => [u.id, u.side]));
     for (const e of step(b, [...up(b, 0), ...down(b, 1)]))
@@ -37,7 +37,6 @@ function battle(seed: number, up: Player, down: Player, count = false, cards: bo
         if (e.e === "sent") of(e.kind).sent++;
         if (e.e === "crossed") sides.get(e.unit) === e.side ? of(e.kind).out++ : of(e.kind).home++;
         if (e.e === "crossed") of(e.kind).points += e.points;
-        if (e.e === "gone" && e.why === "faded") of(e.kind).faded++;
       }
   }
   return b;
@@ -64,6 +63,6 @@ const full = (id: string): string => {
 };
 console.log("a deck of only:", ["carrot", "frost", "firework", "lasso", "funhouse", "seeds", "lightning", "shell"].map(full).join("  "));
 console.log("\nnormal v normal: a piece's part");
-for (const [k, t] of Object.entries(tally).sort(([, p], [, q]) => q.points - p.points)) console.log(k.padEnd(8), `sent ${String(t.sent).padStart(4)}  across ${Math.round((100 * t.out) / t.sent)}%  went home ${Math.round((100 * t.home) / t.sent)}%  faded ${Math.round((100 * t.faded) / t.sent)}%  points a battle ${(t.points / N).toFixed(1)}`);
+for (const [k, t] of Object.entries(tally).sort(([, p], [, q]) => q.points - p.points)) console.log(k.padEnd(8), `sent ${String(t.sent).padStart(4)}  across ${Math.round((100 * t.out) / t.sent)}%  went home ${Math.round((100 * t.home) / t.sent)}%  points a battle ${(t.points / N).toFixed(1)}`);
 console.log("");
 for (const p of PIECES) set(`only ${p}`, () => spammer(p), (s) => computer("normal", s), false, false);

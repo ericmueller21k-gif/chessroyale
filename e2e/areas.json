@@ -261,7 +261,7 @@
       "specs": ["e2e/account-delete.spec.ts", "e2e/dungeon-tokens.spec.ts", "e2e/dungeon-save.spec.ts"]
     },
     "The board's edges (Dec 30): what's above and below a board, 7 px from it and flush with it, and the pieces taken, in every mode": {
-      "paths": ["packages/app/src/captures.ts", "packages/app/src/components/Captured.tsx", "packages/app/src/components/captured.css", "packages/app/src/scenes.ts", "packages/app/src/scene-views.tsx", "e2e/board-ink.ts", "e2e/board-edges.spec.ts"],
+      "paths": ["packages/app/src/captures.ts", "packages/app/src/components/Captured.tsx", "packages/app/src/components/captured.css", "packages/app/src/scenes.ts", "packages/app/src/scene-views.tsx", "packages/app/src/screens/SquadsMatch.tsx", "packages/app/src/screens/TwoBoards.tsx", "packages/app/src/screens/two-boards.css", "packages/app/src/characters/two-boards-size.ts", "packages/app/src/screens/Recluse2.tsx", "e2e/board-ink.ts", "e2e/board-edges.spec.ts"],
       "specs": ["e2e/board-edges.spec.ts", "e2e/focus-mode.spec.ts"]
     },
     "Languages (Dec 18): the strings (en.json and each language's file), t() and the picker in Settings, the Fit label; Eric's rule that a translation may run longer but never grows a box": {
@@ -1004,7 +1004,7 @@
       "specs": ["e2e/colosseum.spec.ts"]
     },
     "Rush, a prototype for admins (/rush)": {
-      "paths": ["packages/app/src/rush/**", "packages/chess/src/rush/**", "docs/areas/rush.md", "scripts/bake-rush.ts"],
+      "paths": ["packages/app/src/rush/**", "packages/chess/src/rush/**", "docs/areas/rush.md", "scripts/bake-rush.ts", "scripts/rush-sounds.ts"],
       "specs": ["e2e/front-door.spec.ts", "e2e/rush.spec.ts", "e2e/rush-hands.spec.ts", "e2e/rush-cards.spec.ts"]
     },
     "Auto chess, the demo": {

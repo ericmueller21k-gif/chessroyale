@@ -10003,9 +10003,7 @@ export const RUSH = {
     /** More of it for each of a side's pieces past the middle and still facing the other side, in percent, for at most `forwardMost` of them (heroes don't count). */
     forward: 0, forwardMost: 5 },
   /** Pieces of a side that can wait for room at once: sent, paid for, and standing in the strip until their home square is clear. */
-  waits: 3,
-  /** A stopped piece goes after this many steps. */
-  fadeSteps: 120,
+  waits: 5,
   /** Pieces a side can have on the board. */
   maxUnits: 30,
   /** Where a piece comes in, from its own edge. */
@@ -10055,7 +10053,7 @@ export const RUSH = {
   /** A fork zaps every `every` steps: what it touches and every piece of the same kind and side within `link` of one already zapped. */
   fork: { every: 10, damage: 36, link: 1250 },
   /** A hand gives each friend it touches this share of a full wind, in percent, once. */
-  hand: { winds: 50 },
+  hand: { winds: 100 },
   /** A broker leaves a tiny pawn every `every` steps. */
   broker: { every: 50 },
   /**
@@ -10070,8 +10068,8 @@ export const RUSH = {
   champs: {
     bar: { start: 1000, max: 8000, perStep: 9, byLevel: [100, 130, 170] },
     deck: 10, shown: 5, out: 2,
-    /** What each crossing scores on top of the piece's own points, at each level, in a battle with champions: they hold pieces up, and with one more at level 3 few battles last until the whistle. */
-    extraPoints: [0, 0, 1],
+    /** What each crossing scores on top of the piece's own points, at each level, in a battle with champions: they hold pieces up, and with one more at level 2 and two at level 3 few battles last until the whistle. */
+    extraPoints: [0, 1, 2],
     /** His life, by his cost (1 to 8). */
     hp: [55, 72, 88, 104, 118, 132, 148, 165],
     /** What he does to each piece that presses on him, a step, by his cost: attacking him costs pieces. */
@@ -10097,7 +10095,7 @@ export const RUSH = {
    * `champs`: how often (percent) it goes for its champion when it decides, and `hunts`: the steps between two pieces it sends at a cost 1 champion of the other side's (fewer at a bigger one).
    */
   bot: {
-    easy: { think: 50, sees: 46, aim: 6, wrong: 40, keep: 2000, cards: 15, rest: 480, restIdle: 3000, quiet: 125, saves: 15, care: 110, champs: 25, hunts: 300 },
+    easy: { think: 60, sees: 46, aim: 6, wrong: 40, keep: 2000, cards: 15, rest: 480, restIdle: 3000, quiet: 125, saves: 15, care: 110, champs: 25, hunts: 300 },
     normal: { think: 28, sees: 28, aim: 4, wrong: 40, keep: 3500, cards: 10, rest: 1000, restIdle: 1200, quiet: 110, saves: 20, care: 150, champs: 75, hunts: 120 },
     hard: { think: 18, sees: 22, aim: 2, wrong: 6, keep: 3000, cards: 60, rest: 180, restIdle: 180, quiet: 95, saves: 50, care: 160, champs: 100, hunts: 80 },
   },

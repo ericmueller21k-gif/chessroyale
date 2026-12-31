@@ -89,15 +89,15 @@ function shape(rs: readonly Result[]): string {
 }
 
 function parts(rs: readonly Result[], sides: readonly (0 | 1)[]): void {
-  const all: Record<string, { sent: number; across: number; home: number; faded: number; beaten: number; bar: number; for: number; against: number }> = {};
+  const all: Record<string, { sent: number; across: number; home: number; beaten: number; bar: number; for: number; against: number }> = {};
   for (const r of rs) for (const s of sides) for (const [k, p] of Object.entries(r.parts[s])) {
-    const t = (all[k.startsWith("hero:") ? "heroes" : k] ??= { sent: 0, across: 0, home: 0, faded: 0, beaten: 0, bar: 0, for: 0, against: 0 });
+    const t = (all[k.startsWith("hero:") ? "heroes" : k] ??= { sent: 0, across: 0, home: 0, beaten: 0, bar: 0, for: 0, against: 0 });
     for (const f of Object.keys(t) as (keyof typeof t)[]) t[f] += p[f];
   }
   const n = rs.length * sides.length;
-  console.log("piece     sent a battle  across  home  beaten  faded  points for:against a battle  net points for 10 of the bar");
+  console.log("piece     sent a battle  across  home  beaten  points for:against a battle  net points for 10 of the bar");
   for (const [k, p] of Object.entries(all).sort(([, x], [, y]) => y.sent - x.sent))
-    console.log(k.padEnd(9), (p.sent / n).toFixed(1).padStart(9), pct(p.across, p.sent).padStart(11), pct(p.home, p.sent).padStart(5), pct(p.beaten, p.sent).padStart(7), pct(p.faded, p.sent).padStart(6),
+    console.log(k.padEnd(9), (p.sent / n).toFixed(1).padStart(9), pct(p.across, p.sent).padStart(11), pct(p.home, p.sent).padStart(5), pct(p.beaten, p.sent).padStart(7),
       `${(p.for / n).toFixed(1)}:${(p.against / n).toFixed(1)}`.padStart(16), (p.bar ? ((p.for - p.against) * 10000) / p.bar : NaN).toFixed(1).padStart(20));
 }
 
@@ -168,14 +168,14 @@ async function main(): Promise<void> {
       // Why each piece wins or loses as a side's main one: what becomes of it, and what the good player does with the bar meanwhile.
       const ps = ALL_PIECES.filter((p) => !of || of.includes(p));
       const out = await run(ps.map((p): Job => ({ a: likes(p), c: good, seeds: [1, 1 + n] })));
-      console.log("mostly it  wins  points      minutes  whistle  sent  bar each  across  home  beaten  faded  net for 10 of the bar  bar full: its, the other's");
+      console.log("mostly it  wins  points      minutes  whistle  sent  bar each  across  home  beaten  net for 10 of the bar  bar full: its, the other's");
       ps.forEach((p, i) => {
         const rs = out[i]!;
         const t = rs.map((r) => r.parts[0][p]).filter((x) => x !== undefined);
         const sum = (f: keyof (typeof t)[number]): number => t.reduce((k, x) => k + x[f], 0);
         const sent = sum("sent");
         console.log(p.padEnd(9), pct(wins(rs), rs.length).padStart(5), `${mean(rs.map((r) => r.points[0])).toFixed(1)}:${mean(rs.map((r) => r.points[1])).toFixed(1)}`.padStart(11), at(rs.map((r) => r.minutes), 0.5).toFixed(1).padStart(8), pct(rs.filter((r) => r.why === "time").length, rs.length).padStart(8),
-          (sent / rs.length).toFixed(1).padStart(5), (sum("bar") / Math.max(1, sent)).toFixed(0).padStart(9), pct(sum("across"), sent).padStart(7), pct(sum("home"), sent).padStart(5), pct(sum("beaten"), sent).padStart(7), pct(sum("faded"), sent).padStart(6),
+          (sent / rs.length).toFixed(1).padStart(5), (sum("bar") / Math.max(1, sent)).toFixed(0).padStart(9), pct(sum("across"), sent).padStart(7), pct(sum("home"), sent).padStart(5), pct(sum("beaten"), sent).padStart(7),
           (((sum("for") - sum("against")) * 10000) / Math.max(1, sum("bar"))).toFixed(1).padStart(23), ...([0, 1] as const).map((k) => pct(mean(rs.map((r) => r.full[k] / (r.minutes * 1200))), 1).padStart(10)));
       });
       return;
