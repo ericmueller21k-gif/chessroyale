@@ -63,5 +63,8 @@ export const STAY_RULES: Record<string, StayRule> = {
   "each 1.5, 60 moves, 5 games": sure(1.5, 60, 5, true),
   "each 2, 60 moves, 5 games": sure(2, 60, 5, true),
   "each 2, 60 moves, 8 games": sure(2, 60, 8, true),
+  "each 2, 60 moves, 10 games": sure(2, 60, 10, true),
+  "each 2, 60 moves, 15 games": sure(2, 60, 15, true),
   "each 3, 60 moves, 8 games": sure(3, 60, 8, true),
+  "each 3, 60 moves, 10 games": sure(3, 60, 10, true),
 };

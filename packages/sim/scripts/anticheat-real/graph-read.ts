@@ -1,0 +1,77 @@
+/**
+ * Games until the check's watch and review, by rating band, for the tutorial's graph: real players' own games, and the same games with an
+ * engine's moves planted, a career of 30 drawn again from each player's own. The live rules, on the devices' numbers (no deep check), and
+ * one prototype read at the bar `GRAPH_BAR` (adding-read.ts's tables print it). Prints rates only.
+ *
+ *   ANTICHEAT_MONTH=2026-07 GRAPH_SLOT=<i>/<n> npx tsx packages/sim/scripts/anticheat-real/graph-read.ts        (one part, to the cache)
+ *   ANTICHEAT_MONTH=2026-07 npx tsx packages/sim/scripts/anticheat-real/graph-read.ts tables <n>
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+import { mulberry32 } from "@chessroyale/core";
+import { CACHE, fnv1a } from "./common.ts";
+import { gameInput, replay } from "./analyze.ts";
+import { load } from "./choice-read.ts";
+import { addedEvidence, gameSum } from "./choice-model.ts";
+import { counted, own, plant, READS, valued } from "./adding-read.ts";
+
+const GAMES = 30;
+const BANDS: [string, number, number][] = [["800", 600, 1000], ["1500", 1350, 1650], ["2000", 1850, 2150], ["2500", 2400, 2600]];
+const KINDS = [
+  { name: "every move", on: () => true },
+  { name: "40% of moves", on: (_n: number, _m: unknown, r: number) => r < 0.4 },
+  { name: "critical moments", on: (_n: number, m: { human?: readonly number[] | null }) => 1 - m.human![0]! - m.human![1]! >= 0.5 },
+  { name: "2nd or 3rd choice, 4 moves in 5", on: (_n: number, _m: unknown, r: number) => r < 0.8, pick: (r: number) => 1 + Math.floor(r * 2) },
+] as Parameters<typeof plant>[1][];
+
+interface Line {
+  band: string;
+  kind: string;
+  watch: number | null;
+  review: number | null;
+  best: number[];
+}
+function part(i: number, n: number): void {
+  const read = READS[process.env.GRAPH_READ ?? Object.keys(READS).at(-1)!]!;
+  const out: Line[] = [];
+  for (const p of load().filter((x) => x.group === "clean" && x.set === "R" && x.games.length >= 10 && (fnv1a(x.key + "#graph") >>> 16) % n === i)) {
+    const band = BANDS.find(([, a, b]) => p.rating >= a && p.rating < b)?.[0];
+    if (!band) continue;
+    [null, ...KINDS].forEach((k, j) => {
+      const seed = (fnv1a(p.key) % 1e6) + 104729 * j;
+      const moves = k ? plant(p, k, seed) : own(p);
+      const each = p.games.map((g, x) => ({ input: gameInput(g.side, moves[x]!), sum: gameSum(counted(moves[x]!).map((m) => valued(m, g.side.level)), read) }));
+      const rnd = mulberry32(seed);
+      const at = each[0]!.input.at;
+      // (Their own games in order first, then drawn again, so the honest line isn't one lucky game many times over.)
+      const career = Array.from({ length: GAMES }, (_, t) => {
+        const g = each[t] ?? each[Math.floor(rnd() * each.length)]!;
+        return { ...g, input: { ...g.input, at: at + t * 3_600_000, id: String(t) } };
+      });
+      const r = replay(career.map((g) => g.input));
+      out.push({ band, kind: k?.name ?? "honest", watch: r.watch, review: r.review, best: addedEvidence(career.map((g) => g.sum), read) });
+    });
+  }
+  writeFileSync(CACHE + `graph-${i}of${n}.json`, JSON.stringify(out));
+  console.log(`part ${i}: ${out.length} lines`);
+}
+function tables(n: number): void {
+  const rows = Array.from({ length: n }, (_, i) => JSON.parse(readFileSync(CACHE + `graph-${i}of${n}.json`, "utf8")) as Line[]).flat();
+  const bar = Number(process.env.GRAPH_BAR ?? Infinity);
+  console.log("| band | who | players | watch by 10 / 30, median | review by 10 / 30, median | prototype by 10 / 30, median |\n|---|---|---|---|---|---|");
+  for (const [band] of BANDS)
+    for (const kind of ["honest", ...KINDS.map((k) => k.name)]) {
+      const ls = rows.filter((r) => r.band === band && r.kind === kind);
+      if (!ls.length) continue;
+      const cell = (f: (l: Line) => number | null) => {
+        const s = ls.map((l) => f(l) ?? Infinity).map((x) => x + 1).sort((a, b) => a - b);
+        const by = (k: number) => `${Math.round((100 * s.filter((x) => x <= k).length) / s.length)}%`;
+        const mid = s[Math.floor(s.length / 2)]!;
+        return `${by(10)} / ${by(30)}, ${mid === Infinity ? "–" : mid}`;
+      };
+      console.log(`| ${band} | ${kind} | ${ls.length} | ${cell((l) => l.watch)} | ${cell((l) => l.review)} | ${cell((l) => { const i = l.best.findIndex((e) => e >= bar); return i < 0 ? null : i; })} |`);
+    }
+}
+if (process.argv[1]?.endsWith("graph-read.ts")) {
+  if (process.argv[2] === "tables") tables(Number(process.argv[3] ?? 4));
+  else part(...((process.env.GRAPH_SLOT ?? "0/1").split("/").map(Number) as [number, number]));
+}

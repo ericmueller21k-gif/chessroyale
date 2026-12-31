@@ -15,7 +15,7 @@ import { load, type Person } from "./choice-read.ts";
 import { addedEvidence, gameSum, type Adding, type Valued } from "./choice-model.ts";
 
 const D = FAIRPLAY.duel;
-const READS: Record<string, Adding> = {
+export const READS: Record<string, Adding> = {
   "one number": { sigma: 0, other: false, some: false, prepared: false },
   "+ 2nd/3rd": { sigma: 0, other: true, some: false, prepared: false },
   "+ some games": { sigma: 0, other: true, some: true, prepared: false },
