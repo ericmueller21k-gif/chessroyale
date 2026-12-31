@@ -41,7 +41,7 @@ const ANSWERS: Readonly<Record<PieceId | "tiny", readonly PieceId[]>> = {
   knight: ["king", "jester", "clock"],
   bishop: ["jester", "fork", "clock", "rook"],
   rook: ["pawn", "clock", "rook"],
-  queen: ["jester", "rook", "clock"],
+  queen: ["rook", "clock", "jester"],
   king: ["rook", "clock", "bishop"],
   jester: ["fork", "rook"],
   clock: ["rook", "pawn"],

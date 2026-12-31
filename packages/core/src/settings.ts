@@ -10036,6 +10036,8 @@ export const RUSH = {
   knight: { hops: 2, speed: 170 },
   /** A rook uses this many steps of wind for each step it shoves one of the other side's pieces. */
   rook: { shoveWind: 2 },
+  /** A queen that's turned comes back to face the other side by herself after `back` steps, and nothing turns her a second time. */
+  queen: { back: 40 },
   /** A bishop pressed against a piece slides off it at this percent of its sideways speed. */
   bishop: { pressed: 33 },
   /** A passed pawn moves over one file every `every` steps (from, to), sideways at `speed`. */

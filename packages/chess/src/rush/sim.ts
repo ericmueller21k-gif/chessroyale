@@ -549,6 +549,8 @@ function wearOff(ev: RushEvent[], u: Unit, going: boolean): void {
   const burning = statusOf(u, "burning");
   if (burning) u.hp -= burning.power ?? 1;
   if (going) u.wind = Math.max(0, u.wind - (u.kind === "rook" && u.against !== undefined ? RUSH.rook.shoveWind : 1));
+  // (A queen comes back by herself. At 0 she has been turned once, and never is again.)
+  if (going && u.kind === "queen" && u.next && --u.next === 0) turnBack(ev, u);
   if (going && u.wind === 0) ev.push({ e: "stopped", unit: u.id });
   if (!going && u.wind === 0 && !has(u, "frozen")) u.idle++;
   if (u.on.length) {

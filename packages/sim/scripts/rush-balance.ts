@@ -1,6 +1,6 @@
 /**
  * Rush's balance: the small players against each other and against the computer, on every core at once. Writes tables to the screen.
- *   npx tsx packages/sim/scripts/rush-balance.ts <ways|pieces|spam|levels|decks|effects|reader|stops|line|attack|field|parts|search> [battles a pair, 60] [bar.perStep=20 pieces.rook.hp=250 ... to try numbers]
+ *   npx tsx packages/sim/scripts/rush-balance.ts <ways|pieces|mains|gg|spam|levels|decks|effects|reader|stops|line|attack|field|parts|search> [battles a pair, 60] [bar.perStep=20 pieces.rook.hp=250 ... to try numbers]
  */
 import { fork } from "node:child_process";
 import { availableParallelism } from "node:os";
@@ -142,6 +142,28 @@ async function main(): Promise<void> {
       const out = await run(jobs);
       console.log("piece     mostly it: wins   never it: wins  (against a good player; 50% is even)");
       ps.forEach((p, i) => console.log(p.padEnd(9), pct(wins(out[2 * i]!), n).padStart(14), pct(wins(out[2 * i + 1]!), n).padStart(16)));
+      return;
+    }
+    case "gg": {
+      // Two good players, twice as many battles.
+      const [rs] = await run([{ a: good, c: good, seeds: [1, 1 + 2 * n] }]);
+      console.log("good v good: " + shape(rs!));
+      return;
+    }
+    case "mains": {
+      // Why each piece wins or loses as a side's main one: what becomes of it, and what the good player does with the bar meanwhile.
+      const ps = ALL_PIECES.filter((p) => !of || of.includes(p));
+      const out = await run(ps.map((p): Job => ({ a: likes(p), c: good, seeds: [1, 1 + n] })));
+      console.log("mostly it  wins  points      minutes  whistle  sent  bar each  across  home  beaten  faded  net for 10 of the bar  bar full: its, the other's");
+      ps.forEach((p, i) => {
+        const rs = out[i]!;
+        const t = rs.map((r) => r.parts[0][p]).filter((x) => x !== undefined);
+        const sum = (f: keyof (typeof t)[number]): number => t.reduce((k, x) => k + x[f], 0);
+        const sent = sum("sent");
+        console.log(p.padEnd(9), pct(wins(rs), rs.length).padStart(5), `${mean(rs.map((r) => r.points[0])).toFixed(1)}:${mean(rs.map((r) => r.points[1])).toFixed(1)}`.padStart(11), at(rs.map((r) => r.minutes), 0.5).toFixed(1).padStart(8), pct(rs.filter((r) => r.why === "time").length, rs.length).padStart(8),
+          (sent / rs.length).toFixed(1).padStart(5), (sum("bar") / Math.max(1, sent)).toFixed(0).padStart(9), pct(sum("across"), sent).padStart(7), pct(sum("home"), sent).padStart(5), pct(sum("beaten"), sent).padStart(7), pct(sum("faded"), sent).padStart(6),
+          (((sum("for") - sum("against")) * 10000) / Math.max(1, sum("bar"))).toFixed(1).padStart(23), ...([0, 1] as const).map((k) => pct(mean(rs.map((r) => r.full[k] / (r.minutes * 1200))), 1).padStart(10)));
+      });
       return;
     }
     case "spam": {
