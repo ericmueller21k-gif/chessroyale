@@ -4,7 +4,6 @@ import { ChatText, sayLabel } from "../chat-emoji.tsx";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import {
   CHAT_PACKS,
-  QUICK_CHAT,
   canSayToAll,
   chatPickCap,
   chatPicks,
@@ -74,7 +73,6 @@ export function QuickChatPicks({ onShop, focus }: { onShop?: () => void; focus?:
   const toggle = (kind: ChatPickKind, id: string) => {
     const r = toggleChatPick(picks, id, packs);
     if (!r.ok) {
-      const cap = chatPickCap(kind);
       setNote({ kind, text: r.reason === "full" ? t("profile.chatFull") : t("profile.chatLocked") });
       return;
     }

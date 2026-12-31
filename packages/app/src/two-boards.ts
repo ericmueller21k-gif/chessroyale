@@ -584,6 +584,3 @@ export function soloBoard(m: SoloMatch): BoardGame {
 export function pairPhase(r: TwoBoardResult): Results {
   return { kind: "results", placement: 1, winner: "", youWon: r.won, bossResult: r.won ? "crowd" : r.end === "draw" ? "draw" : "boss", ...(r.end === "left" ? { left: { how: "resigned" } } : {}), ...(r.end === "time" ? { timeout: true } : {}) } as Results;
 }
-
-/** Whether a match is a two-board match (App.tsx tells them apart without loading this module's users). */
-export const isTwoBoards = (m: unknown): m is TwoBoardMatch => !!(m as { twoBoards?: boolean } | null)?.twoBoards;

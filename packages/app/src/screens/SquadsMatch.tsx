@@ -31,7 +31,6 @@ import type { SquadsClient } from "../squads.ts";
 import {
   CHEAT_BRUSHES,
   formatName,
-  JUMP_NEXT_INFO,
   JUMP_NEXT_LABEL,
   roundName,
   bankText,

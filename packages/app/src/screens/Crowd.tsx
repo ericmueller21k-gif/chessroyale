@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ItemBoard, PowerBoard, battleDecor, crowdView } from "../components/BossPowers.tsx";
 import { partsOf } from "../boss-side.ts";
-import { applyMove, inCheck, pieceAt, sideToMove } from "@chessroyale/chess";
+import { applyMove, pieceAt, sideToMove } from "@chessroyale/chess";
 import { seenFen, seenSan } from "../camo.ts";
 import { championWho } from "../champion-on.ts";
 import { noteMove } from "../champion-reacts.ts";
@@ -26,7 +26,7 @@ import { KING_COMMAND, KING_SUMMON, LAST_STAND, lastStandMs } from "@chessroyale
 import { BossDock, Dots } from "../components/BossDock.tsx";
 import { Extra, Long, Short, marked } from "../components/DockWords.tsx";
 import { SideFigures } from "./TowerBar.tsx";
-import { allowanceNote, allowanceShort, bossAlone, bossFramed, missLine, elimination, reconnecting, sidesLeft, finalKind, isCrowdFifty, myTeam, oneEach, oneVOneBegins, scoreDp, stagesAhead, stagesLine, type BoardView, type GameView, type GroupReveal, type Standing } from "../game.ts";
+import { allowanceNote, allowanceShort, bossAlone, bossFramed, missLine, elimination, reconnecting, sidesLeft, finalKind, isCrowdFifty, myTeam, oneVOneBegins, scoreDp, stagesAhead, stagesLine, type BoardView, type GameView, type GroupReveal, type Standing } from "../game.ts";
 import { StreakFire } from "../components/StreakFire.tsx";
 import { GavelPiece } from "../components/Gavel.tsx";
 import { FightBanner } from "../components/FightBanner.tsx";

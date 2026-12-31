@@ -11,7 +11,6 @@ import { forgetHiddenFight } from "./town/hidden-fight.ts";
 import { BOSS_BRAIN, BOSS_POWERS, CRYSTAL_BALL, DEFAULT_SETTINGS, LEAVING, SERVER_LINES, WAKE, stackEndMs, stackSliding, stackTapMs, heldVotes, isMidgameVote, mulberry32, type MatchmakingType, botChoose, botLeanFor, botThinkMs as thinkMs, castPregameVote, type Augment, type ItemLook, type SantaHats, type Settings, type SlamPiece } from "@chessroyale/core";
 import {
   legalMoves,
-  toSan,
   type BoardScore,
   type ClientMessage,
   type LobbyPlayer,
@@ -906,7 +905,6 @@ export class NetMatch implements GameView {
           this.prefetch([m.board.fen]);
           this.currentBoard = m.board;
           const startsAt = this.local(m.startsAt ?? m.now);
-          this.playStartedAt = startsAt;
           const deadline = this.local(m.deadline);
           // (A reconnect mid Dash's stall skit: its beat, and the clock's pauses for it left out of the move's own time.)
           const stall = m.stall ? { ...m.stall, at: this.local(m.stall.at), until: this.local(m.stall.until) } : undefined;
@@ -1190,7 +1188,6 @@ export class NetMatch implements GameView {
     }
   }
 
-  private playStartedAt = 0;
 
   private showResults(m: Extract<ServerMessage, { t: "results" }>) {
     const placement = (this.myId && m.placements[this.myId]) || this.placement || this.totalPlayers;

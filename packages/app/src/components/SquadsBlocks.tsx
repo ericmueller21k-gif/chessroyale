@@ -40,7 +40,6 @@ function TokenIcon() {
 
 /** How long one soft redraw of a block's arrow takes, and its first (normal) draw (ms). Kept in step with styles.css. */
 export const BLOCK_DRAW_MS = 450;
-export const BLOCK_LOOP_MS = 2600;
 
 /**
  * Every blocked move on a board, as everyone sees it from the moment it's placed until the other squad has moved:

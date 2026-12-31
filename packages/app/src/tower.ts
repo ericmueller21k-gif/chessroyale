@@ -186,16 +186,6 @@ export function lostWords(lost: readonly number[]): string {
   return floors.length ? t("tower.lostFloors", { n: floors.length, floors: listed(floors) }) : "";
 }
 
-/** A floor not won, in words: "You lost floor 8." (`who`: "Your party lost floor 8."), "Floor 8 was a draw.", "You left floor 8.". */
-export const notWon = (outcome: FloorOutcome | "left", floor: number, who = "You"): string =>
-  outcome === "drawn" ? `Floor ${floor} was a draw.` : outcome === "left" ? `You left floor ${floor}.` : `${who} lost floor ${floor}.`;
-
-/**
- * The result line after a floor not won that the climb goes on from (Eric, Nov 20: "it just takes you on to the next match, and it just
- * counts"): "You lost floor 8. It still counts: 1 life left." (notWon's words first).
- */
-export const spentLine = (outcome: FloorOutcome | "left", floor: number, lives: number, who = "You"): string => `${notWon(outcome, floor, who)} It still counts: ${livesLeftWords(lives)}.`;
-
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**

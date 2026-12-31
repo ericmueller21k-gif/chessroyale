@@ -1,10 +1,8 @@
 import { pageLocation } from "./fit/page.ts";
 import { sayWords } from "./say-words.ts";
 import { controlLabel, BOSS_BRAIN, BOT_STAND_IN, DUEL_LINK, ENGINE_MAX_ELO, ENGINE_MIN_ELO, QUICK_CHAT, RANKED_1V1, RESIDENTS, TEST_LADDER, WATCH_REFUSED, botLook, chatCheck, chatPicks, chatSay, chatSays, chatSent, cleanCountry, noChatSent, ownedChatPacks, rankView, votedControl, type ChatSay, type ChatSent, type DuelControl, type DuelZone, type ChampionWorn, type InviteEnd, type ItemLook, type RankView, type WornEtching } from "@chessroyale/core";
-import { applyMove, legalMoves, toSan, type ClientMessage, type HumanUciEngine } from "@chessroyale/chess";
+import { applyMove, legalMoves, type ClientMessage, type HumanUciEngine } from "@chessroyale/chess";
 import {
-  DUEL_PING,
-  DUEL_PONG,
   DUEL_PROTOCOL,
   botStandIn,
   botTakesDraw,

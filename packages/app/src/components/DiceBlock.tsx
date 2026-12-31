@@ -39,7 +39,6 @@ import "./dice.css";
 const B = DICE_BEATS;
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const COLOR = { w: "white", b: "black" } as const;
-type Orientation = "white" | "black";
 
 /** What the ribbon says as a face lands. */
 const FACE: Record<DiceFace, Key> = { pawn: "boss.facePawn", knight: "boss.faceKnight", bishop: "boss.faceBishop", rook: "boss.faceRook", queen: "boss.faceQueen", boss: "boss.faceBoss" };

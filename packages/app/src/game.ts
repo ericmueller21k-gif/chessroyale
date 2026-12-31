@@ -80,8 +80,6 @@ export function yourMoveLine(moves: readonly Pick<MoveRecord, "missNo">[], allow
 }
 
 /** What the screens say while the match's connection is being made again (GameView.reconnecting). */
-export const RECONNECTING = "Reconnecting…";
-/** The same in the language shown, for the match's screens. */
 export const reconnecting = () => t("match.reconnecting");
 
 /**

@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { artOf, bossKit, liveKit, placeFacing } from "../characters/kits.ts";
 import { SIDE_FEEL } from "../characters/side-size.ts";
-import { media } from "../media";
 import type { Stage } from "../characters/boss-beats.ts";
 import { SpriteAnim, frameImage } from "../components/BossEffect.tsx";
 import type { Character } from "../characters/sprite.ts";

@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { SQUADS, SQUADS_LOBBY } from "@chessroyale/core";
-import { squadsVotes, type NetSquadsLobby, type SquadsPlacement } from "@chessroyale/chess/squads";
+import { squadsVotes, type SquadsPlacement } from "@chessroyale/chess/squads";
 import { BackButton, DressedPawn } from "../components/FrontDoor.tsx";
 import { MuteButton } from "../components/MuteButton.tsx";
 import { Bracket, Member, SquadTag, StandingsPanel, StandingsStrip, useNow } from "../components/SquadsParts.tsx";

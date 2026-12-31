@@ -1,5 +1,5 @@
 import { deviceNow } from "./device-time.ts";
-import { LEAVING, MATCH_LINK, SQUADS, type BossDifficultyId, type ItemLook, type MercItem } from "@chessroyale/core";
+import { LEAVING, MATCH_LINK, SQUADS, type ItemLook, type MercItem } from "@chessroyale/core";
 import { toSan, type MoveScore } from "@chessroyale/chess";
 import {
   SQUADS_PROTOCOL,
@@ -34,7 +34,7 @@ import { showBanNotice } from "./components/FairPlay.tsx";
 import { play } from "./sound.ts";
 import { partyFill, queuePool } from "./test-switches.ts";
 import { byOfHalf } from "./move-replay.ts";
-import { LOW_BANK_MS, blockName, coinText, dutyOf, itemText, liveBank, movesOfHalf, sideIn, squadName, squadOf, tickSecond, type LocalBoard, type LocalMatch } from "./squads-view.ts";
+import { LOW_BANK_MS, blockName, coinText, dutyOf, liveBank, movesOfHalf, sideIn, squadName, squadOf, tickSecond, type LocalBoard, type LocalMatch } from "./squads-view.ts";
 
 /**
  * Squads on this device (docs/areas/squads.md, "The screens"): the lobby's socket and everything the screens draw from
@@ -1065,11 +1065,6 @@ export class SquadsClient {
       if (this.work.length && !this.closed) void this.runWork();
     }
   }
-
-  /** Your side in a match (null: watching). */
-  sideIn(m: LocalMatch) {
-    return sideIn(m, this.myId);
-  }
 }
 
 
@@ -1379,18 +1374,12 @@ export class PartyClient {
     this.send({ t: "cancel" });
   }
 
-  /** A Boss Battle party: READY (on or off), and the leader's choices, Kick, Promote, START; admins' bot members. */
+  /** A Battle Tower party: READY (on or off), and the leader's Kick and START; admins' bot members. */
   ready(on: boolean) {
     this.send({ t: "ready", on });
   }
-  choose(boss: string, difficulty: BossDifficultyId) {
-    this.send({ t: "choose", boss, difficulty });
-  }
   kick(id: string) {
     this.send({ t: "kick", id });
-  }
-  promote(id: string) {
-    this.send({ t: "promote", id });
   }
   start(confirm = false) {
     this.send({ t: "start", ...(confirm ? { confirm: true } : {}) });
@@ -1455,5 +1444,3 @@ function sanBefore(m: LocalMatch, board: number, move: string): string {
     return move;
   }
 }
-
-export { itemText };
