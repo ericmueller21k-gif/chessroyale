@@ -509,6 +509,29 @@ test("cut from a bots' 50 v 50, \"Why was I cut?\" closed, then Skip to your res
   await expect(page.locator(".results .left-line")).toHaveCount(0);
 });
 
+test("\"Turn on chat?\" opened in a match stays open as the match moves on, until you answer it (Dec 31)", async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  test.skip(test.info().project.name !== "desktop", "a computer's column shows the chat's field");
+  await page.goto("/?debug&pace=quick&mode=crowd&format=team&rounds=1&clock=6&augments=0");
+  await createLobbyFromHome(page);
+  await page.getByRole("button", { name: /Start with 1 player/ }).click();
+  const phase = () => page.evaluate(() => String((window as any).match?.phase.kind));
+  await expect.poll(phase, { timeout: 90_000 }).toBe("play");
+  await page.locator(".qtype-lock:visible").first().click();
+  const ask = page.getByRole("dialog", { name: "Turn on chat?" });
+  await expect(ask).toBeVisible();
+  // (Each phase's screen has a chat of its own, and the window went with the one it was opened from.)
+  const seen = [await phase()];
+  while (seen.length < 6) {
+    await expect.poll(phase, { timeout: 30_000, intervals: [100] }).not.toBe(seen.at(-1));
+    seen.push(await phase());
+    await expect(ask, seen.join(" → ")).toBeVisible();
+  }
+  await ask.getByRole("button", { name: "Not now" }).click();
+  await expect(ask).toBeHidden();
+  await expect(page.locator(".qtype-lock:visible").first()).toBeVisible();
+});
+
 test("a miss's words on a computer: whole on one line, above the chat (Dec 24)", async ({ page }) => {
   test.skip(test.info().project.name !== "desktop", "a computer's column");
   await page.goto("/?debug&pace=quick&mode=crowd&clock=6&augments=0");
