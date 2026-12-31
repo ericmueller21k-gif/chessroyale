@@ -191,7 +191,7 @@ const GAMES_HELPED = [0.15, 0.35, 0.65, 1];
 const PREPARED = [0, 4, 8];
 
 /** A person's chance of the outcome at `delta` points over the level: odds moved as the shipped chances move with strength. */
-function atStrength(v: Valued, delta: number): number {
+export function atStrength(v: Valued, delta: number): number {
   const t = (0.33 * delta) / 400;
   const w = [v.person[0] * Math.exp(t), v.person[1], v.person[2] * Math.exp(-t)];
   return w[v.outcome]! / (w[0]! + w[1]! + w[2]!);
