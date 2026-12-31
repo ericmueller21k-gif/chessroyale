@@ -17,6 +17,11 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Dec 31 21:55Z. #1986 and #1987 MERGED** (main 9fda43398). Clean-up total: about 18,000 lines out. Eric asked for (1) an anti-cheat group ("make it even stronger … never before done methods", deeper checks on players reported above some rating)
+  and (2) a short picture in the tutorial on how moves are checked. Briefs `anticheat-stronger.md`, `tutorial-anticheat-picture.md`. Helpers: 1 v 1 session_01JuCWRroZbnvRLFgebHi6PR, crowd session_01JuCWRsxLEWTcmfGWm5e5nJ,
+  ideas session_01JuCWRsQqeitAY9iJ8E9GAB, speed/cost/reports session_01JuCWRuLityjszPahDDxDSW, judges session_01JuCWRtWVkafY8ikhuYHd1q (builds the silent judge's memory), picture session_01JuCWRveaya9wLp24SSSPGs.
+- Silent engine fix: 94a54f57d on claude/sweep-boss, goes to claude/silent-engine; review brief `silent-engine-review.md`; then its own PR.
+- Asked Eric: a party member who doesn't pick makes everyone wait out the clock and lose the floor; proposal 60 s after everyone else has picked, then the turn plays without them.
 - **Dec 31 21:08Z. #1985 (50 v 50 speed-up) MERGED c83921dbb, live, looked at** (home, legal, a guest's boss battle at 390 and 1366, no errors). Its run: 2,574 passed, no retry. Main's run going.
 - 1 v 1 sweep, first report: claude/sweep-duel a69de05d1. Fixed: the Colosseum's floor stood still for good with a dead engine; end-page and called-off buttons landing under your finger (0.6 s hold); "Reconnecting…" shown too soon.
   The bot game's dead engine = in the Boss helper's restart. Left on purpose: a hung end-page file after a Focus mode reload; "That game has ended." without how after 10 minutes.
