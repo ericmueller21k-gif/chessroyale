@@ -1,9 +1,12 @@
 import { RUSH } from "@chessroyale/core";
-import { between, countUnits, fileOf, fileX, friendAt, homeY, LENGTH, putStatus, rewind, roll, spawn, strike, turnBack, turnHome, WIDTH, zap } from "./acts.ts";
+import { between, countUnits, fileOf, fileX, friendAt, homeY, lands, LENGTH, putStatus, rewind, roll, spawn, strike, turnBack, turnHome, WIDTH, zap } from "./acts.ts";
 import { runEffects } from "./effects.ts";
+import { champions, champsGone, hopOver, hurtChamp, press, stopAt, wayAcross } from "./champions/body.ts";
+import { fillChampions, newHand, playChampion } from "./champions/hand.ts";
+import type { Champ, ChampionId } from "./champions/types.ts";
 import { heroOf } from "./heroes.ts";
 import { cardDef } from "./registry.ts";
-import { FILES, type Battle, type CardId, type Command, type Level, type RushEvent, type Side, type SideState, type Unit, type UnitDef } from "./types.ts";
+import { FILES, type Battle, type CardId, type Command, type Level, type PieceId, type RushEvent, type Side, type SideState, type Unit, type UnitDef } from "./types.ts";
 import { baseDef, forward, has, isHero, isTurned, statusOf, unitDef, untouchable } from "./units.ts";
 
 /** The battle itself: one `step` is 50 ms. Pure: the same seed and the same commands always give the same battle. */
@@ -16,19 +19,24 @@ const TOUCH = 30;
 /** Overlapping pieces are moved apart by at most this much a step. */
 const APART = 90;
 
-export function newBattle(seed: number, decks: [CardId[], CardId[]]): Battle {
+export function newBattle(seed: number, decks: [CardId[], CardId[]], champions: [ChampionId[], ChampionId[]] = [[], []]): Battle {
   const side = (deck: CardId[]): SideState => ({
-    aim: 3, bar: RUSH.bar.start, winding: null, points: 0, hand: [], deck: [...deck], discard: [], passives: [], drawIn: RUSH.cards.drawSteps,
+    aim: 3, bar: RUSH.bar.start, waiting: [], points: 0, hand: [], deck: [...deck], discard: [], passives: [], drawIn: RUSH.cards.drawSteps, champs: newHand(),
   });
-  const b: Battle = { tick: 0, seed, rng: seed >>> 0, level: 1, sides: [side(decks[0]), side(decks[1])], units: [], walls: [], nextId: 1, pull: 0, over: null };
+  const b: Battle = { tick: 0, seed, rng: seed >>> 0, level: 1, sides: [side(decks[0]), side(decks[1])], units: [], walls: [], champs: [], shots: [], fields: [], nextId: 1, pull: 0, over: null };
   for (const s of b.sides) {
     shuffle(b, s.deck);
     for (let i = 0; i < RUSH.cards.hand; i++) draw(b, s);
   }
+  for (const side of [0, 1] as const) {
+    const deck = [...champions[side]];
+    shuffle(b, deck);
+    b.sides[side].champs = newHand(deck);
+  }
   return b;
 }
 
-function shuffle(b: Battle, cards: CardId[]): void {
+function shuffle(b: Battle, cards: string[]): void {
   for (let i = cards.length - 1; i > 0; i--) {
     const j = roll(b, i + 1);
     [cards[i], cards[j]] = [cards[j]!, cards[i]!];
@@ -69,7 +77,7 @@ export function step(b: Battle, commands: readonly Command[]): RushEvent[] {
   for (const side of [0, 1] as const) refill(b, ev, side);
   for (const side of [0, 1] as const) letOut(b, ev, side);
   for (const c of commands) obey(b, ev, c);
-  for (const side of [0, 1] as const) pour(b, side);
+  champions(b, ev);
   moveAll(b, ev);
   cross(b, ev);
   bury(b, ev);
@@ -91,6 +99,7 @@ function fills(b: Battle, side: Side): number {
 function refill(b: Battle, ev: RushEvent[], side: Side): void {
   const s = b.sides[side];
   s.bar = Math.min(RUSH.bar.max, s.bar + fills(b, side));
+  fillChampions(s);
   if (s.drawIn > 0) s.drawIn--;
   if (s.drawIn === 0) {
     const card = draw(b, s);
@@ -101,36 +110,25 @@ function refill(b: Battle, ev: RushEvent[], side: Side): void {
   }
 }
 
-function drop(b: Battle, side: Side): void {
-  const s = b.sides[side];
-  if (!s.winding) return;
-  s.bar = Math.min(RUSH.bar.max, s.bar + s.winding.notches * unitDef(b, side, s.winding.piece).notchCost);
-  s.winding = null;
-}
-
 function obey(b: Battle, ev: RushEvent[], c: Command): void {
   const s = b.sides[c.side];
   switch (c.do) {
     case "aim":
       s.aim = Math.max(0, Math.min(FILES - 1, Math.trunc(c.file)));
       return;
-    case "wind": {
-      drop(b, c.side);
-      const cost = unitDef(b, c.side, c.piece).notchCost;
-      if (countUnits(b, c.side) >= RUSH.maxUnits) return void ev.push({ e: "refused", side: c.side, why: "full" });
+    case "send": {
+      const cost = unitDef(b, c.side, c.piece).cost;
       if (s.bar < cost) return void ev.push({ e: "refused", side: c.side, why: "bar" });
+      if (countUnits(b, c.side) + s.waiting.length >= RUSH.maxUnits) return void ev.push({ e: "refused", side: c.side, why: "full" });
+      if (!setOff(b, ev, c.side, c.piece, s.aim)) {
+        if (s.waiting.length >= RUSH.waits) return void ev.push({ e: "refused", side: c.side, why: "full" });
+        s.waiting.push({ piece: c.piece, file: s.aim });
+      }
       s.bar -= cost;
-      s.winding = { piece: c.piece, notches: 1, since: b.tick };
       return;
     }
-    case "send":
-      if (!s.winding || s.winding.waits !== undefined) return;
-      s.winding = { ...s.winding, waits: s.aim, since: b.tick };
-      letOut(b, ev, c.side);
-      return;
-    case "drop":
-      drop(b, c.side);
-      return;
+    case "champ":
+      return playChampion(b, ev, c.side, c.slot, c.champ);
     case "card": {
       const at = s.hand.indexOf(c.card);
       const card = cardDef(c.card);
@@ -148,24 +146,17 @@ function obey(b: Battle, ev: RushEvent[], c: Command): void {
   }
 }
 
-/** A piece that has been let go sets off once its home square is clear of friends and the side has fewer than its most pieces. */
-function letOut(b: Battle, ev: RushEvent[], side: Side): void {
-  const s = b.sides[side];
-  const w = s.winding;
-  if (w?.waits === undefined || countUnits(b, side) >= RUSH.maxUnits || friendAt(b, side, w.piece, fileX(w.waits), homeY(side))) return;
-  spawn(b, ev, side, w.piece, fileX(w.waits), homeY(side), w.notches);
-  s.winding = null;
+/** Puts a piece on its home square, if that's clear of friends and the side has fewer than its most pieces. */
+function setOff(b: Battle, ev: RushEvent[], side: Side, piece: PieceId, file: number): boolean {
+  if (countUnits(b, side) >= RUSH.maxUnits || friendAt(b, side, piece, fileX(file), homeY(side))) return false;
+  spawn(b, ev, side, piece, fileX(file), homeY(side));
+  return true;
 }
 
-/** The piece being wound takes its next notch when it's time and the bar has it. */
-function pour(b: Battle, side: Side): void {
+/** The pieces that wait set off by themselves, the first sent first. */
+function letOut(b: Battle, ev: RushEvent[], side: Side): void {
   const s = b.sides[side];
-  const w = s.winding;
-  if (!w || w.waits !== undefined || b.tick === w.since || (b.tick - w.since) % RUSH.notchSteps !== 0) return;
-  const def = unitDef(b, side, w.piece);
-  if (w.notches >= def.notches || s.bar < def.notchCost) return;
-  s.bar -= def.notchCost;
-  w.notches++;
+  if (s.waiting.length) s.waiting = s.waiting.filter((w) => !setOff(b, ev, side, w.piece, w.file));
 }
 
 /** One piece's part in this step. `vy` is what it's really doing once the pushing is settled. */
@@ -187,7 +178,7 @@ const scaled = (n: number, percent: number): number => Math.round((n * percent) 
 
 function mover(b: Battle, u: Unit): Mover {
   const def = unitDef(b, u.side, u.kind);
-  const still = has(u, "frozen");
+  const still = has(u, "frozen") || has(u, "lifted");
   const going = u.wind > 0 && !still;
   let speed = def.speed;
   let push = def.push;
@@ -256,7 +247,7 @@ function tricks(b: Battle, ev: RushEvent[]): void {
     } else if (u.kind === "broker") {
       u.next = RUSH.broker.every;
       const y = u.y + u.dir * (unitDef(b, u.side, u.kind).radius + RUSH.pieces.tiny.radius);
-      if (countUnits(b, u.side) < RUSH.maxUnits && y > 0 && y < LENGTH) spawn(b, ev, u.side, "tiny", u.x, y, RUSH.broker.notches);
+      if (countUnits(b, u.side) < RUSH.maxUnits && y > 0 && y < LENGTH) spawn(b, ev, u.side, "tiny", u.x, y);
     } else {
       const hero = heroOf(u.kind);
       u.next = hero.every;
@@ -274,7 +265,8 @@ function stomp(b: Battle, ev: RushEvent[], king: Unit): void {
   for (const u of b.units) if (u.side !== king.side && u.kind !== "queen" && u.kind !== "bishop" && near(king, u, RUSH.king.reach)) turnHome(ev, u);
 }
 
-const near = (a: Unit, b: Unit, reach: number): boolean => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= reach * reach;
+type Spot = { x: number; y: number };
+const near = (a: Spot, b: Spot, reach: number): boolean => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= reach * reach;
 /** How far apart two pieces' middles must be sideways to pass each other. */
 const lane = (a: Mover, b: Mover): number => scaled(a.def.radius + b.def.radius, RUSH.lane);
 /** A hand walks through its friends, winding them as it goes. */
@@ -293,13 +285,23 @@ function moveAll(b: Battle, ev: RushEvent[]): void {
     }
     return;
   }
-  sideways(ev, ms);
+  sideways(b, ev, ms);
   straighten(ms);
   const pressed = pushing(ms);
-  for (const m of ms) advance(b, m);
+  const against: [Mover, Champ][] = [];
+  for (const m of ms) {
+    const from = m.u.y;
+    advance(b, m);
+    const champ = m.ghost || has(m.u, "shoved") ? null : stopAt(b, m.u, m.def.radius, from);
+    if (champ) against.push([m, champ]);
+  }
   separate(ms);
-  walls(b);
+  walls(b, ev);
   for (const m of ms) delete m.u.against;
+  for (const [m, champ] of against) {
+    m.u.against = champ.id;
+    if (m.going && !hopOver(ev, m.u, m.def.radius, champ)) press(b, ev, m.u, m.hit, champ);
+  }
   const hurt = new Map<Unit, number>();
   for (const [low, high] of pressed) meet(b, ev, low, high, hurt);
   // Wear is told once every half second, in one sum, so the screen isn't told 20 times a second.
@@ -307,7 +309,7 @@ function moveAll(b: Battle, ev: RushEvent[]): void {
     u.hp -= amount;
     if (b.tick % 10 === 0) ev.push({ e: "hurt", unit: u.id, amount: amount * 10 });
   }
-  for (const m of ms) if (m.u.kind === "hand" && m.going) windFriends(b, ev, m, ms);
+  for (const m of ms) if (m.u.kind === "hand" && m.going) windFriends(ev, m, ms);
   for (const { u, going } of ms) wearOff(ev, u, going);
 }
 
@@ -320,7 +322,7 @@ function straighten(ms: readonly Mover[]): void {
 }
 
 /** The sideways walkers. One that runs into another's side bounces off it. */
-function sideways(ev: RushEvent[], ms: readonly Mover[]): void {
+function sideways(b: Battle, ev: RushEvent[], ms: readonly Mover[]): void {
   for (const m of ms) {
     if (!m.vx) continue;
     const { u, def } = m;
@@ -329,6 +331,9 @@ function sideways(ev: RushEvent[], ms: readonly Mover[]): void {
     if (x < def.radius || x > WIDTH - def.radius) {
       x = Math.max(def.radius, Math.min(WIDTH - def.radius, x));
       u.dx = -u.dx as -1 | 1;
+    } else if (!m.ghost && !wayAcross(b, u, def.radius, x)) {
+      u.dx = -u.dx as -1 | 1;
+      x = u.x;
     } else if (!m.ghost) {
       const hit = ms.find((o) => o !== m && !through(m, o) && Math.abs(o.u.y - u.y) < scaled(def.radius + o.def.radius, 70)
         && Math.abs(o.u.x - x) < lane(m, o) && Math.abs(o.u.x - u.x) >= lane(m, o));
@@ -423,18 +428,21 @@ function advance(b: Battle, m: Mover): void {
   // A wall stops the other side's pieces, and what presses on it wears it down.
   if (m.ghost || !b.walls.length) return;
   for (const w of b.walls) {
-    if (w.side === u.side) continue;
+    if (w.side === u.side || (w.from !== undefined && (u.x < w.from * 1000 || u.x >= (w.to! + 1) * 1000)) || (w.by && isTurned(u))) continue;
     const front = u.dir * m.def.radius;
     if ((from + front - w.y) * u.dir <= TOUCH && (u.y + front - w.y) * u.dir > 0) {
       u.y = w.y - front;
-      if (m.going) w.hp -= m.hit;
+      if (m.going && !w.solid) w.hp -= m.hit;
     }
   }
 }
 
-function walls(b: Battle): void {
+function walls(b: Battle, ev: RushEvent[]): void {
   if (!b.walls.length) return;
-  for (const w of b.walls) w.left--;
+  for (const w of b.walls) {
+    w.left--;
+    if (w.by && (w.left <= 0 || w.hp <= 0)) ev.push({ e: "wallGone", id: w.id, side: w.side, by: w.by, look: w.look!, y: w.y, why: w.hp <= 0 ? "broken" : "time" });
+  }
   b.walls = b.walls.filter((w) => w.left > 0 && w.hp > 0);
 }
 
@@ -485,7 +493,7 @@ function fight(b: Battle, ev: RushEvent[], low: Mover, high: Mover, hurt: Map<Un
   // Two walking the same way (one of them turned) don't fight.
   if (low.u.dir !== high.u.dir || !low.going || !high.going) {
     for (const [from, to] of [[low, high], [high, low]] as const)
-      if (from.going && !has(to.u, "shielded")) hurt.set(to.u, (hurt.get(to.u) ?? 0) + from.hit);
+      if (from.going && !has(to.u, "shielded")) hurt.set(to.u, (hurt.get(to.u) ?? 0) + lands(to.u, from.hit));
   }
   touch(ev, b.units, low, high);
   touch(ev, b.units, high, low);
@@ -534,7 +542,7 @@ function touch(ev: RushEvent[], all: readonly (Unit | Mover)[], m: Mover, other:
   }
 }
 
-function windFriends(b: Battle, ev: RushEvent[], hand: Mover, ms: readonly Mover[]): void {
+function windFriends(ev: RushEvent[], hand: Mover, ms: readonly Mover[]): void {
   for (const o of ms) {
     const { u } = o;
     if (u.side !== hand.u.side || u.kind === "hand" || o.ghost || hand.u.wound!.includes(u.id)) continue;
@@ -542,14 +550,14 @@ function windFriends(b: Battle, ev: RushEvent[], hand: Mover, ms: readonly Mover
     if (Math.abs(u.x - hand.u.x) >= lane(hand, o) || Math.abs(u.y - hand.u.y) >= reach) continue;
     hand.u.wound!.push(u.id);
     turnBack(ev, u);
-    rewind(b, ev, u, RUSH.hand.notches, hand.u.id);
+    rewind(ev, u, RUSH.hand.winds, hand.u.id);
   }
 }
 
 /** The step's end for one piece: its wind, its statuses and its rest. */
 function wearOff(ev: RushEvent[], u: Unit, going: boolean): void {
   const burning = statusOf(u, "burning");
-  if (burning) u.hp -= burning.power ?? 1;
+  if (burning) u.hp -= lands(u, burning.power ?? 1);
   if (going) u.wind = Math.max(0, u.wind - 1);
   // (A queen comes back by herself. At 0 she has been turned once, and never is again.)
   if (going && u.kind === "queen" && u.next && --u.next === 0) turnBack(ev, u);
@@ -592,8 +600,10 @@ function bury(b: Battle, ev: RushEvent[]): void {
       again = true;
       ev.push({ e: "burst", unit: u.id, x: u.x, y: u.y });
       for (const o of b.units) if (o.side !== u.side && !untouchable(o) && near(u, o, RUSH.clock.reach)) strike(ev, o, RUSH.clock.damage);
+      for (const c of b.champs) if (c.side !== u.side && !untouchable(c) && near(u, c, RUSH.clock.reach)) hurtChamp(ev, c, RUSH.clock.damage);
     }
   }
+  champsGone(b, ev);
 }
 
 function finish(b: Battle, ev: RushEvent[]): void {

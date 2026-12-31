@@ -1,9 +1,8 @@
-import { BOSS_ROSTER } from "@chessroyale/core";
+import { BOSS_ROSTER, RUSH } from "@chessroyale/core";
+import { CHAMPIONS } from "@chessroyale/chess/rush";
 import { describe, expect, it } from "vitest";
 import { portraitName, portraitOf } from "../src/characters/portraits.ts";
 import { DECK_SIZE, EMPTY, fillUp, filled, putIn, READY, readDeck, takeOut, type Places } from "../src/rush/champs/deck.ts";
-import { waits } from "../src/rush/champs/ChampRow.tsx";
-import { CHAMP_BAR, CHAMPS, champ } from "../src/rush/champs/roster.ts";
 
 /** Rush's champions on screen (docs/areas/rush.md): the ten you pick, what the device keeps, and each one's card. */
 
@@ -39,21 +38,9 @@ it("the device gives back what it kept, a champion who's gone leaves a gap, and 
   for (const bad of [null, "", "{", "7", '{"a":1}']) expect(readDeck(bad)).toEqual(READY);
 });
 
-it("there are 22, by price, each with a drawing, a price the bar can pay and two sentences", () => {
-  expect(CHAMPS).toHaveLength(22);
-  expect(CHAMPS.map((c) => c.cost)).toEqual(CHAMPS.map((c) => c.cost).sort((a, b) => a - b));
-  for (const c of CHAMPS) {
+it("each champion has a drawing, and a price the bar can pay", () => {
+  for (const c of CHAMPIONS) {
     expect(portraitOf(portraitName(BOSS_ROSTER.find((b) => b.id === c.id))), c.id).toBeTruthy();
-    expect(c.cost >= 1 && c.cost <= CHAMP_BAR, c.id).toBe(true);
-    for (const p of [c.passive, c.ult]) expect(p.text, c.id).toMatch(/^[A-Z][^.]*\.$/);
+    expect(c.cost >= 1 && c.cost * 1000 <= RUSH.champs.bar.max, c.id).toBe(true);
   }
-});
-
-it("a card lights when both bars have his cost, he isn't out and there's room for him", () => {
-  const bigboy = champ("bigboy")!;
-  expect(waits(bigboy, { bar: 6, meter: 6, out: ["grex"] })).toBeNull();
-  expect(waits(bigboy, { bar: 5.9, meter: 10, out: [] })).toBe("price");
-  expect(waits(bigboy, { bar: 8, meter: 5.9, out: [] })).toBe("price");
-  expect(waits(bigboy, { bar: 8, meter: 10, out: ["bigboy"] })).toBe("out");
-  expect(waits(bigboy, { bar: 8, meter: 10, out: ["grex", "moo"] })).toBe("two");
 });

@@ -9980,13 +9980,12 @@ export interface RushPieceSettings {
   readonly hp: number;
   readonly hit: number;
   readonly radius: number;
-  readonly windPerNotch: number;
-  readonly notches: number;
-  readonly notchCost: number;
+  readonly wind: number;
+  readonly cost: number;
 }
 
 /**
- * Rush (a working name; Eric, Dec 30-31): wound-up chess pieces sent across one board in real time, first to `target` points. Steps are
+ * Rush (a working name; Eric, Dec 30-31): wind-up chess pieces sent across one board in real time, first to `target` points. Steps are
  * 50 ms (20 a second), distances thousandths of a square, the bar thousandths of a point. How the pieces beat each other is tested in
  * packages/chess/test/rush.test.ts: change a number here and run it.
  */
@@ -9996,15 +9995,15 @@ export const RUSH = {
   endStep: 6000,
   /** The steps levels 2 and 3 start at (0:45 and 1:45). */
   levelSteps: [900, 2100],
-  bar: { start: 4000, max: 10000, perStep: 18, crossBack: 300,
+  bar: { start: 4000, max: 10000, perStep: 20, crossBack: 300,
     /** How fast it fills at each level, in percent of `perStep`. */
-    byLevel: [100, 100, 300],
+    byLevel: [100, 100, 200],
     /** More of it for the side that's behind, in percent for each point. */
     behind: 3,
     /** More of it for each of a side's pieces past the middle and still facing the other side, in percent, for at most `forwardMost` of them (heroes don't count). */
     forward: 0, forwardMost: 5 },
-  /** Holding a piece pours a notch in this often. The first goes in at the touch. */
-  notchSteps: 4,
+  /** Pieces of a side that can wait for room at once: sent, paid for, and standing in the strip until their home square is clear. */
+  waits: 3,
   /** A stopped piece goes after this many steps. */
   fadeSteps: 120,
   /** Pieces a side can have on the board. */
@@ -10018,21 +10017,25 @@ export const RUSH = {
   pushers: 2,
   /** What a stopped or frozen piece weighs against a push, in percent of its own push. */
   deadWeight: 50,
+  /**
+   * `wind`: the steps a piece walks before it stops, always enough to cross an empty file with about a fifth to spare for what it meets.
+   * `cost`: what sending it takes from the bar.
+   */
   pieces: {
-    pawn: { points: 1, walk: "straight", speed: 58, push: 28, hp: 75, hit: 1, radius: 380, windPerNotch: 29, notches: 7, notchCost: 160 },
-    passer: { points: 1, walk: "straight", speed: 95, push: 6, hp: 16, hit: 1, radius: 380, windPerNotch: 20, notches: 6, notchCost: 290 },
-    knight: { points: 3, walk: "hop", speed: 62, push: 10, hp: 30, hit: 1, radius: 400, windPerNotch: 29, notches: 7, notchCost: 820 },
-    bishop: { points: 3, walk: "diagonal", speed: 52, push: 14, hp: 70, hit: 2, radius: 390, windPerNotch: 31, notches: 7, notchCost: 565 },
-    rook: { points: 5, walk: "straight", speed: 30, push: 60, hp: 410, hit: 3, radius: 460, windPerNotch: 32, notches: 7, notchCost: 595 },
-    queen: { points: 9, walk: "straight", speed: 30, push: 40, hp: 300, hit: 8, radius: 450, windPerNotch: 44, notches: 7, notchCost: 1400 },
-    king: { points: 4, walk: "straight", speed: 50, push: 30, hp: 160, hit: 2, radius: 430, windPerNotch: 36, notches: 7, notchCost: 560 },
-    jester: { points: 2, walk: "wander", speed: 37, push: 10, hp: 34, hit: 1, radius: 390, windPerNotch: 43, notches: 7, notchCost: 530 },
-    clock: { points: 2, walk: "straight", speed: 40, push: 16, hp: 50, hit: 1, radius: 390, windPerNotch: 28, notches: 8, notchCost: 225 },
-    hand: { points: 1, walk: "straight", speed: 62, push: 8, hp: 34, hit: 1, radius: 380, windPerNotch: 30, notches: 6, notchCost: 195 },
-    fork: { points: 2, walk: "straight", speed: 50, push: 14, hp: 101, hit: 1, radius: 380, windPerNotch: 32, notches: 7, notchCost: 380 },
-    broker: { points: 3, walk: "straight", speed: 24, push: 22, hp: 121, hit: 3, radius: 400, windPerNotch: 60, notches: 7, notchCost: 390 },
-    /** The tiny pawn a broker leaves; it comes with `broker.notches` of its own wind. */
-    tiny: { points: 1, walk: "straight", speed: 56, push: 9, hp: 31, hit: 1, radius: 290, windPerNotch: 28, notches: 5, notchCost: 0 },
+    pawn: { points: 1, walk: "straight", speed: 54, push: 28, hp: 75, hit: 1, radius: 380, wind: 175, cost: 1000 },
+    passer: { points: 1, walk: "straight", speed: 95, push: 6, hp: 16, hit: 1, radius: 380, wind: 100, cost: 1500 },
+    knight: { points: 3, walk: "hop", speed: 62, push: 10, hp: 30, hit: 1, radius: 400, wind: 155, cost: 3000 },
+    bishop: { points: 3, walk: "diagonal", speed: 52, push: 14, hp: 70, hit: 2, radius: 390, wind: 185, cost: 2500 },
+    rook: { points: 5, walk: "straight", speed: 30, push: 50, hp: 300, hit: 3, radius: 460, wind: 305, cost: 7000 },
+    queen: { points: 9, walk: "straight", speed: 30, push: 40, hp: 300, hit: 8, radius: 450, wind: 295, cost: 9500 },
+    king: { points: 4, walk: "straight", speed: 50, push: 30, hp: 160, hit: 2, radius: 430, wind: 310, cost: 6500 },
+    jester: { points: 2, walk: "wander", speed: 37, push: 10, hp: 34, hit: 1, radius: 390, wind: 255, cost: 2000 },
+    clock: { points: 1, walk: "straight", speed: 40, push: 16, hp: 50, hit: 1, radius: 390, wind: 230, cost: 2000 },
+    hand: { points: 1, walk: "straight", speed: 62, push: 8, hp: 34, hit: 1, radius: 380, wind: 155, cost: 1000 },
+    fork: { points: 2, walk: "straight", speed: 50, push: 14, hp: 95, hit: 1, radius: 380, wind: 190, cost: 2500 },
+    broker: { points: 3, walk: "straight", speed: 24, push: 22, hp: 90, hit: 3, radius: 400, wind: 400, cost: 3000 },
+    /** The tiny pawn a broker leaves. */
+    tiny: { points: 1, walk: "straight", speed: 56, push: 9, hp: 31, hit: 1, radius: 290, wind: 140, cost: 0 },
   } satisfies Record<string, RushPieceSettings>,
   /** A knight goes over the first `hops` pieces in its way at `speed`, coming down right behind each. */
   knight: { hops: 2, speed: 170 },
@@ -10050,26 +10053,45 @@ export const RUSH = {
   clock: { reach: 1600, damage: 100 },
   /** A fork zaps every `every` steps: what it touches and every piece of the same kind and side within `link` of one already zapped. */
   fork: { every: 10, damage: 30, link: 1250 },
-  /** A hand gives each friend it touches this many notches, once. */
-  hand: { notches: 3 },
-  /** A broker leaves a tiny pawn with `notches` of wind every `every` steps. */
-  broker: { every: 40, notches: 5 },
+  /** A hand gives each friend it touches this share of a full wind, in percent, once. */
+  hand: { winds: 50 },
+  /** A broker leaves a tiny pawn every `every` steps. */
+  broker: { every: 50 },
   /**
-   * A hero a card drops: a notch takes it `perNotch` thousandths of a square, and every `every` steps it strikes the other side's pieces on
+   * A hero a card drops: its wind takes it `goes` thousandths of a square, and every `every` steps it strikes the other side's pieces on
    * its file for `damage`. `plain`: one with no build of its own (packages/chess/src/rush/heroes.ts).
    */
-  hero: { radius: 500, perNotch: 700, every: 80, damage: 20, plain: { points: 5, speed: 26, push: 50, hp: 300, hit: 3 } },
+  hero: { radius: 500, goes: 5200, every: 80, damage: 20, plain: { points: 5, speed: 26, push: 50, hp: 300, hit: 3 } },
+  /**
+   * The champions (packages/chess/src/rush/champions/): what they all share. Each one's own numbers are in his own file.
+   * `bar`: the champion bar, in thousandths, as the pieces' bar is. `deck` cards are picked, `shown` of them seen, and `out` of a side's can be out at once.
+   */
+  champs: {
+    bar: { start: 1000, max: 8000, perStep: 8 },
+    deck: 10, shown: 5, out: 2,
+    /** His life, by his cost (1 to 8). */
+    hp: [90, 130, 170, 210, 250, 290, 330, 380],
+    radius: 500, speed: 32,
+    /** Steps he takes to drop in, out of everyone's reach. */
+    drop: 12,
+    /** He walks out this far from his edge, then wanders between these two, this far to each side of where he came in. He stands around for `pause` steps (from, to). */
+    walksTo: 2400, wander: { from: 600, to: 2500, side: 1500 }, pause: [10, 50],
+    /** The ult's bar when he comes in, in percent, and the steps between his starting it and its first part. */
+    ultStart: 75, windup: 10,
+    /** How long a freeze, a slow or a hold lasts on him, in percent. */
+    holds: 50,
+  },
   /**
    * The computer. `think`: steps between two decisions. `sees`: steps before it notices a piece you sent. `aim`: steps its arrow takes to
    * the next file. `wrong`: how often (percent) it answers with the wrong piece or a file off. `keep`: the bar it saves for an answer before
    * it attacks. `cards`: how often (percent) it looks at its cards when it decides. `rest`: steps between two attacks of its own, so a first
    * try has time to learn, and `restIdle` while the other side has nothing on the board. `saves`: how often (percent) it saves up for a card of 5 or more once it holds one, attacking with nothing else.
-   * `quiet`: steps without a piece or a card before it sends a light one, so the board is never still for long, and `short`: how often (percent) that one is wound too little to get across.
+   * `quiet`: steps without a piece or a card before it sends a light one, so the board is never still for long.
    * `care`: what a card must be worth right then to be played, in percent of its cost.
    */
   bot: {
-    easy: { think: 39, sees: 40, aim: 6, wrong: 42, keep: 1000, cards: 15, rest: 480, restIdle: 850, quiet: 85, short: 75, saves: 15, care: 110 },
-    normal: { think: 25, sees: 28, aim: 4, wrong: 14, keep: 2500, cards: 10, rest: 450, restIdle: 620, quiet: 85, short: 90, saves: 20, care: 150 },
-    hard: { think: 8, sees: 10, aim: 2, wrong: 8, keep: 3000, cards: 60, rest: 60, restIdle: 60, quiet: 90, short: 0, saves: 50, care: 160 },
+    easy: { think: 50, sees: 60, aim: 6, wrong: 40, keep: 2000, cards: 15, rest: 480, restIdle: 3000, quiet: 125, saves: 15, care: 110 },
+    normal: { think: 28, sees: 28, aim: 4, wrong: 20, keep: 3500, cards: 10, rest: 450, restIdle: 1200, quiet: 110, saves: 20, care: 150 },
+    hard: { think: 8, sees: 10, aim: 2, wrong: 6, keep: 3000, cards: 60, rest: 60, restIdle: 60, quiet: 95, saves: 50, care: 160 },
   },
 } as const;

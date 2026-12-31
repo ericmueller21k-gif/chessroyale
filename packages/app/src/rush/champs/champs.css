@@ -79,6 +79,21 @@
   height: 24px;
   font-size: 15px;
 }
+/* (A phone's: a smaller face leaves the words their room.) */
+@media (max-width: 480px) {
+  .cf-whole .cf-pic {
+    width: 58px;
+    height: 58px;
+  }
+  .cf-whole .cf-in {
+    gap: 8px;
+    padding-right: 8px;
+  }
+}
+/* (Over the board while a finger holds a card.) */
+.rb-read:has(.cf) {
+  height: 142px;
+}
 .cf-words {
   flex: 1;
   min-width: 0;
@@ -186,6 +201,10 @@
     height: calc(var(--board) - 24px);
     grid-template: repeat(5, minmax(0, 1fr)) / minmax(0, 1fr);
   }
+  /* (One height for a piece's words and a champion's, so the box never changes.) */
+  .rb-page.champs .rb-about {
+    height: 332px;
+  }
   .rb-about:has(.cf) {
     padding: 0;
     align-content: stretch;
@@ -274,7 +293,7 @@
   grid-template: repeat(2, clamp(50px, 8.2vh, 84px)) / repeat(5, minmax(0, 1fr));
 }
 .ck-look {
-  height: 112px;
+  height: 124px;
 }
 .ck-all {
   flex: 1 1 0 !important;

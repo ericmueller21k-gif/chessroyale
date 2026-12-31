@@ -1,10 +1,10 @@
 import { useState } from "preact/hooks";
+import { CHAMPIONS, championDef, type ChampionId } from "@chessroyale/chess/rush";
 import { useInnerStep } from "../../back-steps.ts";
 import { BackButton } from "../../components/FrontDoor.tsx";
 import { playOnTap } from "../../sound.ts";
 import { ChampFace, champSaid } from "./ChampFace.tsx";
 import { DECK_SIZE, EMPTY, fillUp, filled, inDeck, putIn, takeOut, type Places } from "./deck.ts";
-import { CHAMPS, champ } from "./roster.ts";
 import "../cards.css";
 import "./champs.css";
 
@@ -14,14 +14,14 @@ import "./champs.css";
  */
 export function ChampDeck({ deck, onDeck, onBack }: { deck: Places; onDeck: (deck: Places) => void; onBack: () => void }) {
   useInnerStep(onBack);
-  const [seen, setSeen] = useState<string>(deck.find((id) => id !== null) ?? CHAMPS[0]!.id);
+  const [seen, setSeen] = useState<ChampionId>(deck.find((id) => id !== null) ?? CHAMPIONS[0]!.id);
   const n = filled(deck);
   const change = (to: Places) => {
     if (to === deck) return;
     playOnTap("select");
     onDeck(to);
   };
-  const look = (id: string) => (e: PointerEvent) => void (e.pointerType === "mouse" && setSeen(id));
+  const look = (id: ChampionId) => (e: PointerEvent) => void (e.pointerType === "mouse" && setSeen(id));
   return (
     <div class="fd-page rk-page ck">
       <header class="fd-page-head">
@@ -33,7 +33,7 @@ export function ChampDeck({ deck, onDeck, onBack }: { deck: Places; onDeck: (dec
       </header>
       <div class="ck-places" role="group" aria-label="Your ten champions. Tap one to take him out.">
         {deck.map((id, i) => {
-          const c = id === null ? undefined : champ(id);
+          const c = id === null ? null : championDef(id);
           return c ? (
             <button type="button" key={i} class="rk-tile" aria-label={`Take out ${champSaid(c)}`} onClick={() => (setSeen(c.id), change(takeOut(deck, i)))} onPointerEnter={look(c.id)}>
               <ChampFace champ={c} shape="tile" />
@@ -44,10 +44,10 @@ export function ChampDeck({ deck, onDeck, onBack }: { deck: Places; onDeck: (dec
         })}
       </div>
       <div class="ck-look">
-        <ChampFace champ={champ(seen)!} shape="whole" />
+        <ChampFace champ={championDef(seen)} shape="whole" />
       </div>
       <div class="ck-all" role="group" aria-label="All the champions. Tap one to put him in.">
-        {CHAMPS.map((c) => {
+        {CHAMPIONS.map((c) => {
           const has = inDeck(deck, c.id);
           return (
             <button type="button" key={c.id} class="rk-tile" aria-disabled={n >= DECK_SIZE} aria-label={`Put in ${champSaid(c)} ${has} in your deck.`} onClick={() => (setSeen(c.id), change(putIn(deck, c.id)))} onPointerEnter={look(c.id)}>

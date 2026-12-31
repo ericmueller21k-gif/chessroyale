@@ -1,0 +1,21 @@
+import { s } from "../seconds.ts";
+import type { ChampionDef } from "../types.ts";
+
+/** Birdie. The numbers are a first try. */
+export const BIRDIE: ChampionDef = {
+  id: "birdie",
+  name: "Birdie",
+  cost: 6,
+  passive: {
+    name: "Peck", text: "She pecks one piece of theirs back a square.", every: s(3),
+    parts: [
+      { do: "touch", look: "peck", pick: { who: "theirs", ranks: 5 }, each: [{ do: "shove", squares: 1 }, { do: "damage", amount: 8 }] },
+    ],
+  },
+  ult: {
+    name: "The Train", text: "A train runs up the busiest file and smashes the pieces of theirs on it.", fills: s(17),
+    parts: [
+      { do: "shot", look: "train", count: 1, speed: 260, burst: 0, through: true, each: [{ do: "damage", amount: 220 }] },
+    ],
+  },
+};

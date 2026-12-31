@@ -1,6 +1,6 @@
 # Rush (a prototype)
 
-Two sides send wound-up chess pieces across one board in real time, and the first to 21 points wins. Cards made from the bosses' powers are
+Two sides send wind-up chess pieces across one board in real time, and the first to 21 points wins. Cards made from the bosses' powers are
 a layer on top. "Rush" is a working name. Only admins see it (and where the test switches are on). It's played against the computer, keeps
 nothing but on the device, and isn't translated.
 
@@ -26,9 +26,11 @@ nothing but on the device, and isn't translated.
   blows only every few steps), the piece on the arrow from the press on, and the squares a card reaches. `draw.ts` and `Battle.tsx` only read it.
   Frames that stay slow (over 20 ms) have the battle drawn at 2x, then 1.5x, for as long as the page is open (`Sharpness`).
 - **A card** is played by dragging it over the board, where it lights the squares it reaches. Dropped back on the hand, it's kept.
-- **A piece with no room waits** (`letOut` in `sim.ts`): let go while a friend stands on its home square, or while its side has its most pieces, it stands in
-  the hand under its own file and sets off by itself once there's room (`winding.waits`). Winding another piece gives its bar back. A hand never waits, as it
-  walks through its friends. A card's or a hero's pieces never wait: they land in front of the friends standing there (`landing` in `acts.ts`).
+- **A tap sends a piece** (`do: "send"`, `sim.ts`): it goes out on the arrow's file at once with all its `wind`, and its `cost` leaves the bar. With too
+  little in the bar nothing happens and nothing is taken. Every piece's wind takes it across an empty file with some to spare.
+- **A piece with no room waits** (`letOut` in `sim.ts`): sent while a friend stands on its home square, it's paid for, stands in the strip under its file
+  (`waiting`, at most `RUSH.waits`) and sets off by itself once there's room. One more is refused and costs nothing. A hand never waits, as it walks through
+  its friends. A card's or a hero's pieces never wait: they land in front of the friends standing there (`landing` in `acts.ts`).
 
 ## Cards on screen
 
@@ -49,7 +51,7 @@ nothing but on the device, and isn't translated.
 The cards themselves, their prices, the packs' mix and the deck built for you are in `packages/chess/src/rush/cards/`.
 
 **Heroes** (`packages/chess/src/rush/heroes.ts`): each has a build, and every 4 seconds does his own trick on the file he's on (the Ninja every 2, Chandy
-every second, Puddles every 7). The God King strikes his file for `RUSH.hero.damage`. A trick is made of the cards' own parts and is worth about what that
+every second, Puddles every 9 and Santa every 8). The God King strikes his file for `RUSH.hero.damage`. A trick is made of the cards' own parts and is worth about what that
 strike is. The rules tell the screen with `acted` (`types.ts`): the hero, his file, his trick and the pieces it reached. A real piece sent up behind a hero
 is worth far more than it looks, because it pushes him across.
 
@@ -61,14 +63,36 @@ The computer's opening is `OPENS` in `bot.ts`, and `quiet` in `RUSH.bot` is how 
 computer, run `npx tsx packages/sim/scripts/rush-balance.ts levels`, `mains`, `decks` and `field` (about a minute each) and compare with
 `reports/rush-balance.md`. The players it uses are in `packages/sim/src/rush/`.
 
+## Champions
+
+They take the place of the cards, upgrades, packs and heroes (Eric, Dec 31). The rules are in `packages/chess/src/rush/champions/`, what they share
+is `RUSH.champs` (settings.ts), and each champion is one file of data, `champions/data/<id>.ts`, that nothing else repeats.
+
+- **Playing:** `newBattle(seed, [[], []], [deck, deck])` with 10 ids a side (`championDeck(seed)` is a ready-made one). A side's `champs` holds the
+  champion bar (`bar`), the 5 cards you see (`cards`; null is an empty place) and the rest (`deck`). A tap is `{ side, do: "champ", slot, champ }`.
+  It takes the cost from both bars, and the next card comes into the same slot. `whyNot` (`hand.ts`) says why a card can't be played now.
+- **On the board:** `b.champs`. He drops in on the arrow's file, walks out and wanders. Pieces of the other side stop at him and wear him down.
+  `ult` out of his ult's `fills` is the bar over his head, `doing` is what's still to come of an ult he has started, and `on` is as a piece's.
+- **What they do** is made of five parts (`Part` in `champions/types.ts`): `touch` (something happens to pieces he picks), `shot` (flies up a file),
+  `field` (lies on the ground, or roams), `wall` and `send`, with `oneOf` for luck. What happens to a piece is an `Effect`: a status, damage, wind
+  given or taken, a turn, a shove, a lift, a repaint. A pick only ever takes pieces it would do something to. The one order of things for clashes is
+  written at the top of `parts.ts`.
+- **For the screen:** events in `ChampionEvent`; what lies or flies is `b.fields`, `b.shots` and `b.walls`, each with `by` (whose) and `look` (what to
+  draw), and a status on a piece has `by` too. `side` gives the color.
+
+**To write or change a champion:** edit only `data/<id>.ts` (all 22 are there, with first numbers), draw his `look`s, and put his own test in
+`packages/chess/test/rush-champion-<id>.test.ts` with the helpers in `rush-champs.ts`. `rush-champions.test.ts` already checks that his passive and his
+ult do something for either side. Each text is one plain sentence that's true to the numbers. If he needs something no part does, ask the champion
+engine's helper for it: no champion has code of his own in the rules.
+
 ## Champions on screen (`packages/app/src/rush/champs/`; being built, not in the battle yet)
 
-`roster.ts` is a stand-in for the rules' table of 22. `ChampFace.tsx` is a card, `ChampRow.tsx` the numbered bar and the five cards (`waits` says why one is
-gray), `over-head.ts` a champion's two bars, `UltBanner.tsx` an ult's names on their arrow's strip. `.rb-page.champs` (`champs.css`) puts each bar over what it
+Names, prices and texts come from the rules' `CHAMPIONS`. `ChampFace.tsx` is a card, `ChampRow.tsx` the numbered bar and the five cards (gray by the rules'
+`whyNot`), `over-head.ts` a champion's two bars, `UltBanner.tsx` an ult's names on their arrow's strip. `.rb-page.champs` (`champs.css`) puts each bar over what it
 pays for. `ChampDeck.tsx` is the page for your ten, kept in `hunchess.rush.champs` (`deck.ts`): a gap stays where it is, and Fill the rest uses the ready-made deck.
 
 ## Tests
 
-`packages/app/test/rush-champs.test.ts` (your ten, and when a card lights), `rush-cards.test.ts`, `rush-hold.test.ts` (holding a piece), `rush-feel.test.ts` (first touches, gaits, the piece in the hand, the sharpness), `rush-ready.test.ts` (the pictures made ahead), `rush-tricks.test.ts` (every hero's trick is seen); `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards); `e2e/rush.spec.ts` (the battle: the hold, a
+`packages/app/test/rush-champs.test.ts` (your ten), `rush-cards.test.ts`, `rush-hold.test.ts` (holding a piece), `rush-feel.test.ts` (first touches, gaits, the piece in the hand, the sharpness), `rush-ready.test.ts` (the pictures made ahead), `rush-tricks.test.ts` (every hero's trick is seen); `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards), `rush-champions.test.ts` (the champions); `e2e/rush.spec.ts` (the battle: the hold, a
 card, the end, the pause, every drawing whole), `e2e/rush-cards.spec.ts` (every card whole and readable at the 8 sizes, in the packs, in My deck and as it's read in a battle), `e2e/rush-hands.spec.ts` (a finger, a mouse, a card aimed and taken back, all twelve pieces on a phone, a resize and a hidden page). Scenes: `rush-start`, `rush-packs` (`&shut`, `&best`, `&all=0` to 8: every card in turn), `rush-deck` (`&all`), `rush-champs` (picking your ten), `rush-live` (to play), `rush-battle` (30 pieces,
 standing still), `rush-end`.

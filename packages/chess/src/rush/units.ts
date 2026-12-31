@@ -41,9 +41,9 @@ export function unitDef(b: Battle, side: Side, kind: UnitKind): UnitDef {
     push: by(base.push, more.push),
     speed: by(base.speed, more.speed),
     hit: by(base.hit, more.hit),
-    windPerNotch: by(base.windPerNotch, more.wind),
+    wind: by(base.wind, more.wind),
     points: by(base.points, more.points),
-    notchCost: by(base.notchCost, more.cost),
+    cost: by(base.cost, more.cost),
   };
   kept.defs.set(kind, def);
   return def;
@@ -53,7 +53,7 @@ export function unitDef(b: Battle, side: Side, kind: UnitKind): UnitDef {
 export const forward = (side: Side): 1 | -1 => (side === 0 ? 1 : -1);
 export const isTurned = (u: Unit): boolean => u.dir !== forward(u.side);
 export const isHero = (kind: UnitKind): boolean => kind.startsWith("hero:");
-export const has = (u: Unit, effect: StatusId): boolean => u.on.some((s) => s.effect === effect);
-export const statusOf = (u: Unit, effect: StatusId) => u.on.find((s) => s.effect === effect);
+export const has = (u: Pick<Unit, "on">, effect: StatusId): boolean => u.on.some((s) => s.effect === effect);
+export const statusOf = (u: Pick<Unit, "on">, effect: StatusId) => u.on.find((s) => s.effect === effect);
 /** In the air: nothing touches it and it touches nothing. */
-export const untouchable = (u: Unit): boolean => has(u, "hopping");
+export const untouchable = (u: Pick<Unit, "on">): boolean => u.on.some((s) => s.effect === "hopping" || s.effect === "lifted");

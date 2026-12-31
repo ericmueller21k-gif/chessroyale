@@ -1,9 +1,10 @@
 /**
- * Rush (a working name; Eric, Dec 30-31, 2026): two sides send wound-up chess pieces across one board in real time, and the first to 21
+ * Rush (a working name; Eric, Dec 30-31, 2026): two sides send wind-up chess pieces across one board in real time, and the first to 21
  * points wins. The whole game's shapes, shared by the rules (this folder), the cards (cards/) and the screen (packages/app/src/rush/).
  * The rules are pure: no clock, no randomness but the battle's own seed, no drawing. One `step` is `TICK_MS`, so the same seed and the same
  * commands always play out the same battle (a server can run it later). The design: notes/rush/design.md on claude/director-notes.
  */
+import type { Champ, ChampionEvent, ChampionHand, ChampionId, Field, Shot } from "./champions/types.ts";
 
 /** A step of the rules. The screen draws in between, from the step before to this one. */
 export const TICK_MS = 50;
@@ -39,10 +40,9 @@ export interface UnitDef {
   hit: number;
   /** Half the room it takes along its file, in thousandths of a square: two touching pieces stand both their radiuses apart. */
   radius: number;
-  /** Steps it walks on one notch of wind, how many notches it holds, and what one notch takes from the bar. */
-  windPerNotch: number;
-  notches: number;
-  notchCost: number;
+  /** The steps it walks before its wind is out, and what sending it takes from the bar. */
+  wind: number;
+  cost: number;
 }
 
 export interface Unit {
@@ -62,8 +62,8 @@ export interface Unit {
   wind: number;
   maxWind: number;
   idle: number;
-  /** What's on it now, each with the steps left. */
-  on: { effect: StatusId; left: number; power?: number }[];
+  /** What's on it now, each with the steps left. `by`: the champion it's from, for its look. */
+  on: { effect: StatusId; left: number; power?: number; by?: ChampionId }[];
   /** A piece's own memory: steps to a king's next stomp, a broker's next pawn, a fork's next zap, a wanderer's next change of way, a queen's coming back once she's turned (0: she has been, and can't be again). */
   next?: number;
   /** A knight's hops left. While it's in the air it has the status "hopping" and nothing touches it. */
@@ -79,9 +79,9 @@ export interface Unit {
 /**
  * frozen: can't walk, push or hit, and its wind waits. stuck: can't walk, but still pushes and hits. hidden: the other side can't see it (the
  * computer may not use it either). strong: `power` percent more push and hit. slowed, hasted: `power` percent. burning: `power` damage a step.
- * shielded: takes no damage and can't be turned. hopping and shoved are the rules' own (a knight in the air; a piece being knocked back).
+ * shielded: takes no damage and can't be turned. marked: every damage counts double. lifted: in the air, out of everyone's reach. hopping and shoved are the rules' own (a knight in the air; a piece being knocked back).
  */
-export type StatusId = "frozen" | "slowed" | "hasted" | "shielded" | "stuck" | "hidden" | "strong" | "burning" | "hopping" | "shoved";
+export type StatusId = "frozen" | "slowed" | "hasted" | "shielded" | "stuck" | "hidden" | "strong" | "burning" | "marked" | "lifted" | "hopping" | "shoved";
 
 export type CardId = string;
 export type Rarity = "common" | "uncommon" | "rare" | "legendary";
@@ -117,27 +117,24 @@ export type CardEffect =
   | { do: "turn"; who: "theirs" | "all"; where: "file" | "wide" | "board"; /** Only so many, nearest your edge first. */ count?: number }
   | { do: "shove"; who: "theirs" | "all"; where: "file" | "wide" | "board"; squares: number }
   | { do: "pull"; steps: number }
-  | { do: "wind"; who: "yours"; where: "file" | "wide" | "board"; notches: number }
-  | { do: "unwind"; who: "theirs"; where: "file" | "wide" | "board"; notches: number }
-  | { do: "send"; kind: UnitKind; count: number; where: "file" | "wide" | "spread"; notches: number }
+  | { do: "wind"; who: "yours"; where: "file" | "wide" | "board"; /** Of a full wind. */ percent: number }
+  | { do: "unwind"; who: "theirs"; where: "file" | "wide" | "board"; percent: number }
+  | { do: "send"; kind: UnitKind; count: number; where: "file" | "wide" | "spread" }
   | { do: "swap"; who: "theirs"; where: "file" | "wide" | "board"; count: number; /** The ones worth the most instead of the nearest your edge. Never a hero, either way. */ best?: true }
   | { do: "wall"; ranks: 1 | 2; steps: number; hp: number }
   | { do: "zapSame"; where: "file" | "board"; amount: number }
   | { do: "bar"; amount: number }
   | { do: "draw"; count: number }
   | { do: "upgrade"; kinds: readonly PieceId[] | "all"; stat: "hp" | "push" | "speed" | "hit" | "wind" | "points" | "cost"; percent: number }
-  | { do: "hero"; hero: string; notches: number };
+  | { do: "hero"; hero: string };
 
 export interface SideState {
   /** The file its arrow is on, 0 to 7. */
   aim: number;
   /** The bar, in thousandths. */
   bar: number;
-  /**
-   * The piece it's winding and the notches in it so far (none: null). `waits`: it has been let go, and stands in the hand until there's room on
-   * that file (0 to 7) and on the board; winding another piece takes it back, its bar and all. `since`: the step it began to wind, or to wait.
-   */
-  winding: { piece: PieceId; notches: number; since: number; waits?: number } | null;
+  /** Pieces sent and paid for that stand in the strip until their home square on that file (0 to 7) is clear, the first sent first (at most `RUSH.waits`). */
+  waiting: { piece: PieceId; file: number }[];
   points: number;
   hand: CardId[];
   deck: CardId[];
@@ -146,9 +143,12 @@ export interface SideState {
   passives: CardId[];
   /** Steps until the next card is drawn. */
   drawIn: number;
+  /** Its champion bar and cards. */
+  champs: ChampionHand;
 }
 
-export interface Wall { id: number; side: Side; y: number; left: number; hp: number }
+/** Over the whole board, or from one file to another (0 to 7, both counted). `solid`: it can't be broken. `by` and `look`: a champion's. */
+export interface Wall { id: number; side: Side; y: number; left: number; hp: number; from?: number; to?: number; solid?: true; by?: ChampionId; look?: string }
 
 export interface Battle {
   tick: number;
@@ -159,6 +159,9 @@ export interface Battle {
   sides: [SideState, SideState];
   units: Unit[];
   walls: Wall[];
+  champs: Champ[];
+  shots: Shot[];
+  fields: Field[];
   nextId: number;
   /** Steps left of everything being drawn to the middle (the "pull" part), 0 when nothing is. */
   pull: number;
@@ -167,16 +170,15 @@ export interface Battle {
 
 export type Command =
   | { side: Side; do: "aim"; file: number }
-  /** Finger down on a piece: it starts to wind. */
-  | { side: Side; do: "wind"; piece: PieceId }
-  /** Finger up: it goes out on the arrow's file, with at least one notch. */
-  | { side: Side; do: "send" }
-  /** Finger slid off: nothing goes, and the bar gets its notches back. */
-  | { side: Side; do: "drop" }
-  | { side: Side; do: "card"; card: CardId };
+  /** A tap on a piece: it goes out on the arrow's file at once and its cost leaves the bar. With too little in the bar nothing happens and nothing is taken. */
+  | { side: Side; do: "send"; piece: PieceId }
+  | { side: Side; do: "card"; card: CardId }
+  /** A tap on a champion's card. `champ` is who the player saw there, so a second tap never plays the card that took its place. */
+  | { side: Side; do: "champ"; slot: number; champ: ChampionId };
 
 /** What happened in a step, for the screen and the sounds. The rules never read them. */
 export type RushEvent =
+  | ChampionEvent
   | { e: "sent"; unit: number; side: Side; kind: UnitKind }
   | { e: "crossed"; unit: number; side: Side; kind: UnitKind; points: number; x: number }
   | { e: "bumped"; a: number; b: number; x: number; y: number }
@@ -201,12 +203,13 @@ export type RushEvent =
   | { e: "card"; side: Side; card: CardId; file: number }
   | { e: "drew"; side: Side; card: CardId }
   | { e: "level"; level: Level }
+  /** Nothing was sent or played, and nothing taken. full: no room on the board, or too many waiting already. */
   | { e: "refused"; side: Side; why: "bar" | "level" | "full" }
   | { e: "over"; winner: Side | null };
 
 /**
  * The rules' front door (index.ts):
- *   newBattle(seed, decks: [CardId[], CardId[]]): Battle
+ *   newBattle(seed, decks: [CardId[], CardId[]], champions?: [ChampionId[], ChampionId[]]): Battle
  *   step(b: Battle, commands: readonly Command[]): RushEvent[]      changes `b` in place
  *   botCommands(b: Battle, side: Side, skill: "easy" | "normal" | "hard", memory: BotMemory): Command[]
  *   unitDef(b: Battle, side: Side, kind: UnitKind): UnitDef          with the side's passive cards counted in
