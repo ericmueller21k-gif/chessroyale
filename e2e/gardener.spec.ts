@@ -5,7 +5,7 @@ import { rollSeed } from "@chessroyale/chess";
 import { GARDENER_LINES } from "../packages/app/src/characters/gardener-lines.ts";
 import { frontMs } from "../packages/app/src/garden-sweep.ts";
 import { test, bossAloneFromHome, createLobbyFromHome, submitMove, expectSameBoxes, matchScreens } from "./helpers.ts";
-import { phase, quiet, yourMove } from "./boss-battle.ts";
+import { phase, quiet, yourMove, state } from "./boss-battle.ts";
 
 /**
  * Puddles, the hippo gardener (id gardener; live since Oct 23: docs/decisions/2026-10-21-gardener-rules.md and 2026-10-23-gardener-wired.md),
@@ -26,11 +26,6 @@ import { phase, quiet, yourMove } from "./boss-battle.ts";
  */
 const desktop = () => test.info().project.name === "desktop";
 const sideways = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-const state = (p: Page) =>
-  p.evaluate(() => {
-    const m = (window as any).match;
-    return { fen: m.phase.board?.fen as string, history: (m.phase.board?.history ?? []) as string[], boss: m.boss, allowed: (m.boss?.powers?.allowed ?? null) as string[] | null };
-  });
 
 
 

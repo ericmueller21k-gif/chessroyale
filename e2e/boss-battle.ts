@@ -252,3 +252,34 @@ export async function recorded<T>(page: Page, key: string): Promise<T[]> {
   mine.set(key, all);
   return all;
 }
+
+/**
+ * Folio, the paper crane, played alone (and online for a reload), the state read from the game and what the screens draw read from
+ * the page every frame (docs/decisions/2026-10-27-folio-rules.md, 2026-10-27-folio-wired.md). Its marks' markers: `.fo-marks`
+ * (what the view holds and which of its sprites are drawn on which squares, under the pieces and over them).
+ * - Draft (`&power=draft`: from turn 2, again every turn once a mark is gone): the ink mark under the piece and the attack's dotted
+ *   line, its count of your moves left (2, then 1), the banner DRAFT and its line; left standing for your two moves, the piece is
+ *   folded (the paper drawn over it, banner FOLDED and its line); its moves are refused, and the dock says why.
+ * - Crease (`&power=crease`): the pencil line with the warning ("Watch the fold." once), then the crease drawn for four turns,
+ *   none of your moves crossing it, refused with why, another move working; then it unfolds (the dock says so).
+ * - Revision (`&power=revision`): after your fifth move the board holds the position after it, the strokes cross out both moves,
+ *   the pieces go back, its new move plays; the move list strikes both moves through.
+ * - Online: a reload mid-crease draws the crease as it stands, without its moment again.
+ */
+export const state = (p: Page) =>
+  p.evaluate(() => {
+    const m = (window as any).match;
+    return { fen: m.phase.board?.fen as string, history: (m.phase.board?.history ?? []) as string[], boss: m.boss, allowed: (m.boss?.powers?.allowed ?? null) as string[] | null };
+  });
+
+/** How opaque a canvas over the board is at a square's middle. */
+export const covered = (page: Page, square: string, canvas: string) =>
+  squareAt(page, square).then((q) =>
+    page
+      .locator(canvas)
+      .first()
+      .evaluate((c: HTMLCanvasElement, [x, y]) => {
+        const r = c.getBoundingClientRect();
+        return c.getContext("2d")!.getImageData(Math.floor(((x! - r.left) / r.width) * c.width), Math.floor(((y! - r.top) / r.height) * c.height), 1, 1).data[3];
+      }, [q.x, q.y]),
+  );

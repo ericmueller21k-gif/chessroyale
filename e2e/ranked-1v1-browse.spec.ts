@@ -1,6 +1,6 @@
-import { expect, type Browser, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { RANKED_1V1 } from "@chessroyale/core";
-import { named, test, watchSpans } from "./helpers.ts";
+import { test, watchSpans, playerPage as player } from "./helpers.ts";
 
 /**
  * Browsing while queued for 1 v 1 (docs/areas/ranked.md, "Browsing while queued"; Eric, Oct 16; home's rows since Nov 10,
@@ -13,14 +13,6 @@ import { named, test, watchSpans } from "./helpers.ts";
 
 const isComputer = () => test.info().project.name === "desktop";
 const poolName = () => `b${test.info().project.name.slice(0, 1)}${Math.random().toString(36).slice(2, 9)}`;
-
-async function player(browser: Browser, name: string): Promise<Page> {
-  const page = await (await browser.newContext({ ...test.info().project.use })).newPage();
-  await named(page, name);
-  await page.goto("/?nolanding");
-  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
-  return page;
-}
 
 /** The queue's asks this page has made so far (POST /api/1v1/play), and its cancels. */
 function asks(page: Page) {

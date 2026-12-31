@@ -1,5 +1,5 @@
-import { expect, type Browser, type Page } from "@playwright/test";
-import { createLobbyFromHome, joinFromInvite, localSql, named, settled, switchesOff, test, expectSameBoxes } from "./helpers.ts";
+import { expect, type Page } from "@playwright/test";
+import { createLobbyFromHome, joinFromInvite, localSql, named, settled, switchesOff, test, expectSameBoxes, player } from "./helpers.ts";
 import { DEMO_ID, MOCKUP_LOOK, demoProfile, routeProfile, skyIcon } from "./public-profile-data.ts";
 import { rankView } from "@chessroyale/core";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
@@ -51,15 +51,6 @@ const layout = (page: Page) =>
       ...Object.fromEntries([".pp-name", ".pp-seen"].map((s) => [s, at(s, false)])),
     } as Record<string, number[]>;
   });
-
-async function player(browser: Browser, name: string): Promise<{ page: Page; id: string }> {
-  const page = await (await browser.newContext({ ...test.info().project.use })).newPage();
-  await named(page, name);
-  await page.goto("/?nolanding");
-  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
-  const id = await page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.user.id as string));
-  return { page, id };
-}
 
 test("every card's content, as in the mockup: the header, Ranked Standing, Recent Matches, Equipped Cosmetics", async ({ page }) => {
   await openDemo(page);

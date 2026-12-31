@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { expect, type Browser, type Page } from "@playwright/test";
 import { BANNED_LINE, GLOBAL_CHAT, pausedLine } from "@chessroyale/core";
-import { test, named, pickMove, submitMove, tapInTown, localSql, asServerAdmin } from "./helpers.ts";
+import { test, named, pickMove, submitMove, tapInTown, localSql, asServerAdmin, befriend } from "./helpers.ts";
 import { partyPawnsClear } from "./party-pawns.ts";
 import { SILLY, sillyFits } from "./silly-fit.ts";
 import { planWaiting, planWords } from "../packages/app/src/tower-plan.ts";
@@ -42,14 +42,6 @@ async function player(browser: Browser, name: string): Promise<{ page: Page; id:
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
   const id = await page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.user.id as string));
   return { page, id };
-}
-
-/** Two players made friends through the API (a request and its answer). */
-async function befriend(a: { page: Page; id: string }, b: { page: Page; id: string }) {
-  const post = (p: Page, action: string, body: object) =>
-    p.evaluate(([action, body]) => fetch(`/api/friends/${action}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.status), [action, body] as const);
-  expect(await post(a.page, "request", { id: b.id })).toBe(200);
-  expect(await post(b.page, "answer", { id: a.id, accept: true })).toBe(200);
 }
 
 /** Into the tower's lobby from the street (its card's Go in). */

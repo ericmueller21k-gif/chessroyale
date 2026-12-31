@@ -1,7 +1,7 @@
-import { expect, type Browser, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { ITEM_DEFS, TRADES, TRADE_LINES, itemName, pausedLine, tradeable } from "@chessroyale/core";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
-import { asServerAdmin, asSignedIn, expectSameBoxes, giveItems, localSql, named, test } from "./helpers.ts";
+import { asServerAdmin, asSignedIn, expectSameBoxes, giveItems, localSql, test, player } from "./helpers.ts";
 
 /**
  * Friend trades (Dec 16; docs/decisions/2026-12-16-friend-trades.md) through the real server, before their screens (Eric picks them
@@ -9,15 +9,6 @@ import { asServerAdmin, asSignedIn, expectSameBoxes, giveItems, localSql, named,
  * window will. Ann offers her hat for Bo's cane, both press Ready, both confirm the final list, and each copy is in the other's locker.
  * A friend who isn't an admin is refused: trading isn't open while the switch is off, and admins trade only with admins once it's on.
  */
-
-async function player(browser: Browser, name: string): Promise<{ page: Page; id: string }> {
-  const page = await (await browser.newContext({ ...test.info().project.use })).newPage();
-  await named(page, name);
-  await page.goto("/?nolanding");
-  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
-  const id = await page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.user.id as string));
-  return { page, id };
-}
 
 /** An account and a device old enough to trade (TRADES.newAccountDays, sessionHours): made and signed in more than a week before. */
 const settled = (page: Page, id: string) => {

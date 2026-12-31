@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { test, bossAloneFromHome, pickMove, submitMove, watchFrames } from "./helpers.ts";
 import { SMUDGY_BEATS } from "../packages/chess/src/bosses/smudgy.ts";
-import { phase, play, tap, yourMove, type YourMoveOptions } from "./boss-battle.ts";
+import { phase, play, tap, yourMove, type YourMoveOptions, state } from "./boss-battle.ts";
 import { REFUSED } from "../packages/app/src/refused.ts";
 
 /**
@@ -23,11 +23,6 @@ import { REFUSED } from "../packages/app/src/refused.ts";
  * his Camouflage in boss-speech.spec.ts, the rest of his kit in boss-smoke.spec.ts.
  */
 const desktop = () => test.info().project.name === "desktop";
-const state = (p: Page) =>
-  p.evaluate(() => {
-    const m = (window as any).match;
-    return { fen: m.phase.board?.fen as string, history: (m.phase.board?.history ?? []) as string[], boss: m.boss, allowed: (m.boss?.powers?.allowed ?? null) as string[] | null };
-  });
 const heard = (p: Page) => p.evaluate(() => ((window as any).__soundLog as string[]).map((n) => n.split(":")[0]!));
 const sideways = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 

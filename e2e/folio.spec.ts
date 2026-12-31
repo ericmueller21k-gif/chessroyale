@@ -3,31 +3,12 @@ import { Chess, type Move, type Square } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { creaseMarks, marksStop } from "@chessroyale/chess";
 import { test, bossAloneFromHome, createLobbyFromHome, submitMove, matchScreens } from "./helpers.ts";
-import { chooseMove, engineMove, goesOn, phase, quiet, submit, tap, yourMove } from "./boss-battle.ts";
+import { chooseMove, engineMove, goesOn, phase, quiet, submit, tap, yourMove, state } from "./boss-battle.ts";
 import { REFUSED } from "../packages/app/src/refused.ts";
 import { FOLIO_LINES } from "../packages/app/src/characters/folio-lines.ts";
 
 /** The board layer stops `move` (`fen`: before it) under the crease on `line` (creaseMarks). */
 const creaseStops = (move: string, line: string, fen: string): boolean => !!marksStop({ edges: creaseMarks(line) }, fen, move);
-
-/**
- * Folio, the paper crane, played alone (and online for a reload), the state read from the game and what the screens draw read from
- * the page every frame (docs/decisions/2026-10-27-folio-rules.md, 2026-10-27-folio-wired.md). Its marks' markers: `.fo-marks`
- * (what the view holds and which of its sprites are drawn on which squares, under the pieces and over them).
- * - Draft (`&power=draft`: from turn 2, again every turn once a mark is gone): the ink mark under the piece and the attack's dotted
- *   line, its count of your moves left (2, then 1), the banner DRAFT and its line; left standing for your two moves, the piece is
- *   folded (the paper drawn over it, banner FOLDED and its line); its moves are refused, and the dock says why.
- * - Crease (`&power=crease`): the pencil line with the warning ("Watch the fold." once), then the crease drawn for four turns,
- *   none of your moves crossing it, refused with why, another move working; then it unfolds (the dock says so).
- * - Revision (`&power=revision`): after your fifth move the board holds the position after it, the strokes cross out both moves,
- *   the pieces go back, its new move plays; the move list strikes both moves through.
- * - Online: a reload mid-crease draws the crease as it stands, without its moment again.
- */
-const state = (p: Page) =>
-  p.evaluate(() => {
-    const m = (window as any).match;
-    return { fen: m.phase.board?.fen as string, history: (m.phase.board?.history ?? []) as string[], boss: m.boss, allowed: (m.boss?.powers?.allowed ?? null) as string[] | null };
-  });
 
 /**
  * Your quiet move allowed now (no capture, no promotion, no check; `keep`'s first; chooseMove: a knight's first, never one that lets him

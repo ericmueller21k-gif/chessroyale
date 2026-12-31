@@ -1,6 +1,6 @@
-import { expect, type Browser, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { ACTIVITY_LINES, FRIEND_BOTS, type Activity } from "@chessroyale/core";
-import { asSignedIn, matchScreens, named, pagesSeen, pickMode, test, expectSameBoxes } from "./helpers.ts";
+import { asSignedIn, matchScreens, named, pagesSeen, pickMode, test, expectSameBoxes, player, befriend } from "./helpers.ts";
 import { plainTag } from "./plain-tag.ts";
 
 /**
@@ -15,15 +15,6 @@ import { plainTag } from "./plain-tag.ts";
 const isComputer = () => test.info().project.name === "desktop";
 /** New things for you reach the app with the live line (every 5 s on a front-door page) and a presence batch (5 s). */
 const NEWS = { timeout: 25_000 };
-
-async function player(browser: Browser, name: string): Promise<{ page: Page; id: string }> {
-  const page = await (await browser.newContext({ ...test.info().project.use })).newPage();
-  await named(page, name);
-  await page.goto("/?nolanding");
-  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
-  const id = await page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.user.id as string));
-  return { page, id };
-}
 
 /** The friends page (Eric, Nov 11): home's Friends in a phone's top bar; the right column's FRIENDS › on a computer. */
 async function openFriends(page: Page) {
@@ -332,14 +323,6 @@ test("the friends page never stays on \"Loading…\" (Dec 21): one dropped reque
   await expect(page.locator("#fp-offline")).toHaveText("OFFLINE · 0");
   await expect(trouble).toHaveCount(0);
 });
-
-/** Two players made friends through the API (a request and its answer), each on their own page. */
-async function befriend(a: { page: Page; id: string }, b: { page: Page; id: string }) {
-  const post = (p: Page, action: string, body: object) =>
-    p.evaluate(([action, body]) => fetch(`/api/friends/${action}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.status), [action, body] as const);
-  expect(await post(a.page, "request", { id: b.id })).toBe(200);
-  expect(await post(b.page, "answer", { id: a.id, accept: true })).toBe(200);
-}
 
 test("a friend's profile on a phone (Dec 22): the friend button's words stay on one line, from Cancel Request to Tap again to remove, and in every language at 360 px they're inside it and still read", { tag: "@phone-only" }, async ({ browser }) => {
   const ann = await player(browser, "Ann Words");

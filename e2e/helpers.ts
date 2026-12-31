@@ -1692,3 +1692,48 @@ export async function backStays(page: Page) {
     await expect(page.getByRole("button", { name: "Match options" }).filter({ visible: true }).first()).toBeVisible();
   }
 }
+
+/** A tap on a square of the big board (its squares' own box, either way up). */
+export async function tapSquare(page: Page, sq: string) {
+  const box = (await page.locator(`.board-area ${BOARD_SEL.squares}`).boundingBox())!;
+  const black = await page.locator(`.board-area ${BOARD_SEL.wrap}`).evaluate((el) => el.classList.contains("orientation-black"));
+  const f = sq.charCodeAt(0) - 97;
+  const r = Number(sq[1]) - 1;
+  const x = black ? 7 - f : f;
+  const y = black ? r : 7 - r;
+  await page.mouse.click(box.x + (x + 0.5) * (box.width / 8), box.y + (y + 0.5) * (box.height / 8));
+}
+
+/** A signed-in player in a context of their own (as e2e/friends.spec.ts): their page and id. */
+export async function player(browser: Browser, name: string): Promise<{ page: Page; id: string }> {
+  const page = await (await browser.newContext({ ...test.info().project.use })).newPage();
+  await named(page, name);
+  await page.goto("/?nolanding");
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  const id = await page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.user.id as string));
+  return { page, id };
+}
+
+/** A player in a context of their own, on home. */
+export async function playerPage(browser: Browser, name: string): Promise<Page> {
+  const page = await (await browser.newContext({ ...test.info().project.use })).newPage();
+  await named(page, name);
+  await page.goto("/?nolanding");
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  return page;
+}
+
+/** Two players made friends through the API (a request and its answer), each on their own page. */
+export async function befriend(a: { page: Page; id: string }, b: { page: Page; id: string }) {
+  const post = (p: Page, action: string, body: object) =>
+    p.evaluate(([action, body]) => fetch(`/api/friends/${action}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.status), [action, body] as const);
+  expect(await post(a.page, "request", { id: b.id })).toBe(200);
+  expect(await post(b.page, "answer", { id: a.id, accept: true })).toBe(200);
+}
+
+/** Your account's XP, once it's loaded and the ?xp= switch has set it. */
+export async function xpIs(page: Page, xp: number) {
+  // (The page's own account first: a request before its session cookie would make a second guest. helpers.ts, pageAccountId.)
+  await expect.poll(async () => (await page.context().cookies()).some((c) => c.name === "hc_session"), { timeout: 20_000 }).toBe(true);
+  await expect.poll(async () => ((await (await page.request.get("/api/me")).json()) as { xp?: number }).xp, { timeout: 20_000 }).toBe(xp);
+}

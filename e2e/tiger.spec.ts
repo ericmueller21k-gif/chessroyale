@@ -5,7 +5,7 @@ import { TIGER_ANIM, hoopStops, hoopsValid } from "@chessroyale/chess";
 import { PUMP_OVER, PUMP_OVER_MAX } from "../packages/app/src/characters/side-size.ts";
 import { FLY_MS, LAND_MS, POP_MS, landBeats, popReactAt } from "../packages/app/src/tiger-show.ts";
 import { test, bossAloneFromHome, createLobbyFromHome, submitMove, expectSameBoxes, matchScreens, watchFrames } from "./helpers.ts";
-import { phase, quiet, yourMove } from "./boss-battle.ts";
+import { phase, quiet, yourMove, state } from "./boss-battle.ts";
 
 /**
  * Babur, the circus tiger (id tiger; docs/decisions/2026-10-23-tiger-rules.md and 2026-10-24-tiger-wired.md), played alone, the state
@@ -22,11 +22,6 @@ import { phase, quiet, yourMove } from "./boss-battle.ts";
  *   1280 × 800, 1440 × 900, 1920 × 1080 and 1024 × 768.
  */
 const desktop = () => test.info().project.name === "desktop";
-const state = (p: Page) =>
-  p.evaluate(() => {
-    const m = (window as any).match;
-    return { fen: m.phase.board?.fen as string, history: (m.phase.board?.history ?? []) as string[], boss: m.boss, allowed: (m.boss?.powers?.allowed ?? null) as string[] | null };
-  });
 
 
 

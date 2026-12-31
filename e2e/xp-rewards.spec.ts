@@ -1,6 +1,6 @@
 import { keyPrice } from "@chessroyale/core";
 import { expect, type Page } from "@playwright/test";
-import { asServerAdmin, bossAloneFromHome, giveCrates, hadDailyBefore, localSql, oneXpDay, submitMove, test } from "./helpers.ts";
+import { asServerAdmin, bossAloneFromHome, giveCrates, hadDailyBefore, localSql, oneXpDay, submitMove, test, xpIs } from "./helpers.ts";
 
 // ("Show unowned" ticked (Dec 2): these tests check the Crates tab's unowned rows (the Beta Crate's padlock, the boss crate choice with
 // none to choose), which show only with the box ticked.)
@@ -18,12 +18,6 @@ test.beforeEach(async ({ page }) => {
  * choice, the Crates tab with keys and a locked crate).
  */
 const SHOTS = process.env.REWARD_SHOTS;
-
-/** Your account's XP, once it's loaded and the ?xp= switch has set it. */
-async function xpIs(page: Page, xp: number) {
-  await expect.poll(async () => (await page.context().cookies()).some((c) => c.name === "hc_session"), { timeout: 20_000 }).toBe(true);
-  await expect.poll(async () => ((await (await page.request.get("/api/me")).json()) as { xp?: number }).xp, { timeout: 20_000 }).toBe(xp);
-}
 
 /** A won Boss alone game counted as 12 minutes, from `xp` XP; `moves`: the moves the device says it played (null: as it played). */
 async function wonGame(page: Page, xp: number, moves: number | null = null) {

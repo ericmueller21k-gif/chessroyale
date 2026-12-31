@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
-import { expect, type Browser, type Page } from "@playwright/test";
-import { asSignedIn, named, tapInTown, test } from "./helpers.ts";
+import { expect, type Page } from "@playwright/test";
+import { asSignedIn, tapInTown, test, player } from "./helpers.ts";
 
 /**
  * "Leave Chess Town?" (Eric: "a little pop-up that just says you are about to leave Chess Town, click yes and no … you should always
@@ -214,16 +214,6 @@ test("a computer's side menu inside a room asks too; Leave goes to the front doo
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
   await expect(room(page)).toHaveCount(0);
 });
-
-/** A signed-in player in a context of their own (as e2e/friends.spec.ts): their page and id. */
-async function player(browser: Browser, name: string): Promise<{ page: Page; id: string }> {
-  const page = await (await browser.newContext({ ...test.info().project.use })).newPage();
-  await named(page, name);
-  await page.goto("/?nolanding");
-  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
-  const id = await page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.user.id as string));
-  return { page, id };
-}
 
 test("inside a room, an invite's Join asks first (Eric, Nov 13): Stay keeps you in the room and the invite; Leave joins their game", async ({ browser }) => {
   onlyComputer();
