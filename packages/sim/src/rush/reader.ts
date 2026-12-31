@@ -1,4 +1,3 @@
-import { RUSH } from "@chessroyale/core";
 import { FILES, step, unitDef, type Battle, type Command, type PieceId, type Side, type SideState, type Unit } from "@chessroyale/chess/rush";
 import { dice, type Player } from "./players.ts";
 import { ALL_PIECES } from "./ways.ts";
@@ -10,7 +9,7 @@ import { ALL_PIECES } from "./ways.ts";
 const AHEAD = 170;
 const TRIES = 13;
 
-const copySide = (s: SideState): SideState => ({ ...s, winding: s.winding && { ...s.winding }, hand: [], deck: [], discard: [] });
+const copySide = (s: SideState): SideState => ({ ...s, waiting: s.waiting.map((w) => ({ ...w })), hand: [], deck: [], discard: [] });
 const copy = (b: Battle): Battle => ({
   ...b, sides: [copySide(b.sides[0]), copySide(b.sides[1])], walls: b.walls.map((w) => ({ ...w })), over: null,
   units: b.units.map((u) => ({ ...u, on: u.on.map((s) => ({ ...s })), ...(u.wound ? { wound: [...u.wound] } : {}) })),
@@ -29,7 +28,7 @@ function promise(b: Battle, u: Unit): number {
 export function reader(seed: number, never?: PieceId): Player {
   const roll = dice(seed);
   let think = 5 + roll(10);
-  let next: { piece: PieceId; file: number; notches: number } | null = null;
+  let next: { piece: PieceId; file: number } | null = null;
   let ready = 0;
 
   const value = (b: Battle, side: Side): number => {
@@ -37,31 +36,24 @@ export function reader(seed: number, never?: PieceId): Player {
     for (const u of b.units) v += promise(b, u) * (u.side === side ? 1 : -1);
     return v;
   };
-  const cross = (p: PieceId): number => {
-    const d = RUSH.pieces[p];
-    const pace = p === "king" ? (d.speed * RUSH.king.walk) / (RUSH.king.walk + RUSH.king.rest) : d.speed;
-    return Math.min(d.notches, Math.ceil(7700 / (pace * d.windPerNotch)));
-  };
 
   return (b, side) => {
     const s = b.sides[side];
-    if (s.winding) {
-      if (next && s.winding.notches < next.notches && s.bar >= unitDef(b, side, s.winding.piece).notchCost) return [];
+    if (next) {
+      if (b.tick < ready) return [];
+      const { piece, file } = next;
       next = null;
-      return [{ side, do: "send" }];
+      return [{ side, do: "aim", file }, { side, do: "send", piece }];
     }
-    if (next) return b.tick < ready ? [] : [{ side, do: "aim", file: next.file }, { side, do: "wind", piece: next.piece }];
     if (b.tick < think || s.bar < 700) return [];
     think = b.tick + 14 + roll(8);
     // The files with something on them come up more often than the empty ones.
     const busy = b.units.filter((u) => u.side !== side).map((u) => Math.max(0, Math.min(FILES - 1, Math.floor(u.x / 1000))));
-    const moves: { piece: PieceId; file: number; notches: number }[] = [];
+    const moves: { piece: PieceId; file: number }[] = [];
     for (let i = 0; i < TRIES * 3 && moves.length < TRIES; i++) {
       const piece = ALL_PIECES[roll(ALL_PIECES.length)]!;
-      const full = cross(piece);
-      const notches = roll(3) ? full : Math.max(1, full - 1 - roll(3));
-      if (piece === never || notches * RUSH.pieces[piece].notchCost > s.bar + notches * RUSH.notchSteps * RUSH.bar.perStep) continue;
-      moves.push({ piece, notches, file: busy.length && roll(10) < 6 ? busy[roll(busy.length)]! : roll(FILES) });
+      if (piece === never || unitDef(b, side, piece).cost > s.bar) continue;
+      moves.push({ piece, file: busy.length && roll(10) < 6 ? busy[roll(busy.length)]! : roll(FILES) });
     }
     let best: { move: (typeof moves)[number] | null; v: number } = { move: null, v: play(copy(b), side, null) + 0.15 };
     for (const move of moves) {
@@ -73,15 +65,9 @@ export function reader(seed: number, never?: PieceId): Player {
     return [];
   };
 
-  function play(b: Battle, side: Side, move: { piece: PieceId; file: number; notches: number } | null): number {
-    const at = move ? 3 + move.notches * RUSH.notchSteps : -1;
-    if (move) b.sides[side].bar -= move.notches * RUSH.pieces[move.piece].notchCost;
+  function play(b: Battle, side: Side, move: { piece: PieceId; file: number } | null): number {
     for (let t = 0; t < AHEAD; t++) {
-      const out: Command[] = [];
-      if (t === at) {
-        b.sides[side].winding = { piece: move!.piece, notches: move!.notches, since: b.tick };
-        out.push({ side, do: "aim", file: move!.file }, { side, do: "send" });
-      }
+      const out: Command[] = move && t === 3 ? [{ side, do: "aim", file: move.file }, { side, do: "send", piece: move.piece }] : [];
       step(b, out);
       b.over = null;
     }

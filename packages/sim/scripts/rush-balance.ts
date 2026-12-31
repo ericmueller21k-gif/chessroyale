@@ -1,6 +1,6 @@
 /**
  * Rush's balance: the small players against each other and against the computer, on every core at once. Writes tables to the screen.
- *   npx tsx packages/sim/scripts/rush-balance.ts <ways|pieces|spam|levels|decks|effects|reader|stops|line|attack|field|parts|search> [battles a pair, 60] [bar.perStep=20 pieces.rook.hp=250 ... to try numbers]
+ *   npx tsx packages/sim/scripts/rush-balance.ts <ways|pieces|mains|gg|spam|levels|decks|effects|reader|stops|line|attack|field|parts|search> [battles a pair, 60] [bar.perStep=20 pieces.rook.hp=250 ... to try numbers]
  */
 import { fork } from "node:child_process";
 import { availableParallelism } from "node:os";
@@ -13,9 +13,9 @@ export interface Job { a: Who; c: Who; seeds: [number, number] }
 /** Tries numbers: "pieces.rook.hp=250". Before the rules load, since the cards' prices are worked out from them as they do. */
 function tryNumbers(args: readonly string[]): void {
   for (const [path, value] of args.map((a) => a.split("=") as [string, string])) {
-    // "costs=0.7": every piece's notch at so much of its price.
+    // "costs=0.7": every piece at so much of its price.
     if (path === "costs") {
-      for (const p of Object.values(RUSH.pieces) as { notchCost: number }[]) p.notchCost = Math.round(p.notchCost * Number(value));
+      for (const p of Object.values(RUSH.pieces) as { cost: number }[]) p.cost = Math.round(p.cost * Number(value));
       continue;
     }
     const keys = path.split(".");
@@ -89,15 +89,15 @@ function shape(rs: readonly Result[]): string {
 }
 
 function parts(rs: readonly Result[], sides: readonly (0 | 1)[]): void {
-  const all: Record<string, { sent: number; across: number; home: number; faded: number; beaten: number; bar: number; for: number; against: number }> = {};
+  const all: Record<string, { sent: number; across: number; home: number; beaten: number; bar: number; for: number; against: number }> = {};
   for (const r of rs) for (const s of sides) for (const [k, p] of Object.entries(r.parts[s])) {
-    const t = (all[k.startsWith("hero:") ? "heroes" : k] ??= { sent: 0, across: 0, home: 0, faded: 0, beaten: 0, bar: 0, for: 0, against: 0 });
+    const t = (all[k.startsWith("hero:") ? "heroes" : k] ??= { sent: 0, across: 0, home: 0, beaten: 0, bar: 0, for: 0, against: 0 });
     for (const f of Object.keys(t) as (keyof typeof t)[]) t[f] += p[f];
   }
   const n = rs.length * sides.length;
-  console.log("piece     sent a battle  across  home  beaten  faded  points for:against a battle  net points for 10 of the bar");
+  console.log("piece     sent a battle  across  home  beaten  points for:against a battle  net points for 10 of the bar");
   for (const [k, p] of Object.entries(all).sort(([, x], [, y]) => y.sent - x.sent))
-    console.log(k.padEnd(9), (p.sent / n).toFixed(1).padStart(9), pct(p.across, p.sent).padStart(11), pct(p.home, p.sent).padStart(5), pct(p.beaten, p.sent).padStart(7), pct(p.faded, p.sent).padStart(6),
+    console.log(k.padEnd(9), (p.sent / n).toFixed(1).padStart(9), pct(p.across, p.sent).padStart(11), pct(p.home, p.sent).padStart(5), pct(p.beaten, p.sent).padStart(7),
       `${(p.for / n).toFixed(1)}:${(p.against / n).toFixed(1)}`.padStart(16), (p.bar ? ((p.for - p.against) * 10000) / p.bar : NaN).toFixed(1).padStart(20));
 }
 
@@ -144,15 +144,52 @@ async function main(): Promise<void> {
       ps.forEach((p, i) => console.log(p.padEnd(9), pct(wins(out[2 * i]!), n).padStart(14), pct(wins(out[2 * i + 1]!), n).padStart(16)));
       return;
     }
+    case "gg": {
+      // Two good players, twice as many battles.
+      const [rs] = await run([{ a: good, c: good, seeds: [1, 1 + 2 * n] }]);
+      console.log("good v good: " + shape(rs!));
+      return;
+    }
+    case "heroes": {
+      const h = WAYS.find((w) => w.name === "heroes")!;
+      const rest = WAYS.filter((w) => ["good", "one, answers", "spread, ans.", "defends", "many cards"].includes(w.name));
+      const out = await run([...rest.map((c): Job => ({ a: h, c, seeds: [1, 1 + n] })), { a: { ...good, deck: "heroes" }, c: good, seeds: [1, 1 + 2 * n] }]);
+      console.log("saves for heroes, v " + rest.map((c, i) => `${c.name} ${pct(wins(out[i]!), n)}`).join(", ") + `; good with a deck of them v good ${pct(wins(out.at(-1)!), 2 * n)}`);
+      return;
+    }
+    case "one": {
+      const one = WAYS.find((w) => w.name === "one, answers")!;
+      const rest = WAYS.filter((w) => ["good", "spread, ans.", "defends", "many cards"].includes(w.name));
+      const out = await run(rest.map((c): Job => ({ a: one, c, seeds: [1, 1 + n] })));
+      console.log("one file, and it answers, v " + rest.map((c, i) => `${c.name} ${pct(wins(out[i]!), n)}`).join(", "));
+      return;
+    }
+    case "mains": {
+      // Why each piece wins or loses as a side's main one: what becomes of it, and what the good player does with the bar meanwhile.
+      const ps = ALL_PIECES.filter((p) => !of || of.includes(p));
+      const out = await run(ps.map((p): Job => ({ a: likes(p), c: good, seeds: [1, 1 + n] })));
+      console.log("mostly it  wins  points      minutes  whistle  sent  bar each  across  home  beaten  net for 10 of the bar  bar full: its, the other's");
+      ps.forEach((p, i) => {
+        const rs = out[i]!;
+        const t = rs.map((r) => r.parts[0][p]).filter((x) => x !== undefined);
+        const sum = (f: keyof (typeof t)[number]): number => t.reduce((k, x) => k + x[f], 0);
+        const sent = sum("sent");
+        console.log(p.padEnd(9), pct(wins(rs), rs.length).padStart(5), `${mean(rs.map((r) => r.points[0])).toFixed(1)}:${mean(rs.map((r) => r.points[1])).toFixed(1)}`.padStart(11), at(rs.map((r) => r.minutes), 0.5).toFixed(1).padStart(8), pct(rs.filter((r) => r.why === "time").length, rs.length).padStart(8),
+          (sent / rs.length).toFixed(1).padStart(5), (sum("bar") / Math.max(1, sent)).toFixed(0).padStart(9), pct(sum("across"), sent).padStart(7), pct(sum("home"), sent).padStart(5), pct(sum("beaten"), sent).padStart(7),
+          (((sum("for") - sum("against")) * 10000) / Math.max(1, sum("bar"))).toFixed(1).padStart(23), ...([0, 1] as const).map((k) => pct(mean(rs.map((r) => r.full[k] / (r.minutes * 1200))), 1).padStart(10)));
+      });
+      return;
+    }
     case "spam": {
+      const ps = ALL_PIECES.filter((p) => !of || of.includes(p));
       const same = await run([{ a: "normal", c: "normal", seeds: [2001, 2001 + n * 3] }]);
       console.log("computer normal v itself: " + shape(same[0]!));
       parts(same[0]!, [0, 1]);
       const against: Who[] = [good, "normal", "easy"];
-      const jobs = ALL_PIECES.flatMap((p): Job[] => against.map((c) => ({ a: only(p), c, seeds: [1, 1 + n] })));
+      const jobs = ps.flatMap((p): Job[] => against.map((c) => ({ a: only(p), c, seeds: [1, 1 + n] })));
       const out = await run(jobs);
       console.log("only one piece, wins against: good, computer normal, computer easy");
-      ALL_PIECES.forEach((p, i) => console.log(p.padEnd(9), ...against.map((_, k) => pct(wins(out[3 * i + k]!), n).padStart(8))));
+      ps.forEach((p, i) => console.log(p.padEnd(9), ...against.map((_, k) => pct(wins(out[3 * i + k]!), n).padStart(8))));
       return;
     }
     case "levels": {
@@ -176,14 +213,12 @@ async function main(): Promise<void> {
     }
     case "stops": {
       const { stops } = await import("../src/rush/stops.ts");
-      for (const spare of [0, 1, 3]) {
-      const [soon, late] = [stops(12, spare), stops(60, spare)];
-      console.log(`\nsent with ${spare} notches to spare\npiece          price   least that stops it: answered 0.6 s after      3 s after`);
+      const [soon, late] = [stops(12), stops(60)];
+      console.log(`piece          price   least that stops it: answered 0.6 s after      3 s after`);
       soon.forEach((a, i) => {
         const cell = (x: typeof a): string => (x.answer ? `${x.answer} ${x.cost} (${Math.round((100 * x.cost) / x.price)}%)` : "nothing alone").padStart(24);
         console.log(a.piece.padEnd(9), String(a.price).padStart(14), " ".repeat(12), cell(a), cell(late[i]!));
       });
-      }
       return;
     }
     case "line": {
@@ -211,7 +246,7 @@ async function main(): Promise<void> {
       const gg = out.at(-1)!;
       const worst = (c: Who): string => spams.map((x, i) => ({ ...x, w: wins(out[jobs.length + i]!) / Math.ceil(n / 2) })).filter((x) => x.c === c).sort((p, q) => q.w - p.w).slice(0, 3).map((x) => `${x.p} ${pct(x.w, 1)}`).join(", ");
       console.log(rushes.map((a, i) => `${a.name} ${pct(wins(out[2 * i]!), n)} v defends, ${pct(wins(out[2 * i + 1]!), n)} v good`).join(" | ")
-        + ` | a stop costs ${pct(mean(stops(12, 1, 3).map((x) => Math.min(1, x.cost / x.price))), 1)} | good v good ${at(gg.map((r) => r.minutes), 0.5).toFixed(1)} min, whistle ${pct(gg.filter((r) => r.why === "time").length, n)}, points ${mean(gg.map((r) => r.points[0] + r.points[1])).toFixed(0)}\n   best with one piece alone: v good ${worst(good)}; v normal ${worst("normal")}`);
+        + ` | a stop costs ${pct(mean(stops(12, 3).map((x) => Math.min(1, x.cost / x.price))), 1)} | good v good ${at(gg.map((r) => r.minutes), 0.5).toFixed(1)} min, whistle ${pct(gg.filter((r) => r.why === "time").length, n)}, points ${mean(gg.map((r) => r.points[0] + r.points[1])).toFixed(0)}\n   best with one piece alone: v good ${worst(good)}; v normal ${worst("normal")}`);
       return;
     }
     case "field": {

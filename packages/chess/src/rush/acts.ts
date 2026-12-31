@@ -22,11 +22,10 @@ export const between = (b: Battle, [from, to]: readonly [number, number]): numbe
 
 export const countUnits = (b: Battle, side: Side): number => b.units.reduce((n, u) => n + (u.side === side ? 1 : 0), 0);
 
-/** Puts a wound piece on the board. */
-export function spawn(b: Battle, ev: RushEvent[], side: Side, kind: UnitKind, x: number, y: number, notches: number): Unit {
+/** Puts a piece on the board, with all its wind. */
+export function spawn(b: Battle, ev: RushEvent[], side: Side, kind: UnitKind, x: number, y: number): Unit {
   const def = unitDef(b, side, kind);
-  const wind = def.windPerNotch * Math.max(1, Math.min(def.notches, notches));
-  const u: Unit = { id: b.nextId++, side, kind, x, y, dir: forward(side), dx: 0, hp: def.hp, maxHp: def.hp, wind, maxWind: def.windPerNotch * def.notches, idle: 0, on: [] };
+  const u: Unit = { id: b.nextId++, side, kind, x, y, dir: forward(side), dx: 0, hp: def.hp, maxHp: def.hp, wind: def.wind, maxWind: def.wind, on: [] };
   if (def.walk === "diagonal") u.dx = x < WIDTH / 2 ? 1 : -1;
   if (kind === "knight") u.hops = RUSH.knight.hops;
   if (kind === "passer") u.next = between(b, RUSH.passer.every);
@@ -60,9 +59,18 @@ export function landing(b: Battle, side: Side, kind: UnitKind, x: number, y: num
 
 export const homeY = (side: Side): number => (side === 0 ? RUSH.startY : LENGTH - RUSH.startY);
 
-/** Turns a piece around to walk home. A rook, a fork, a hero and a shielded piece can't be turned, and one already going home stays that way. */
+/** Turns a piece around to walk home. A rook, a fork, a hero and a shielded piece can't be turned, a queen only once, and one already going home stays that way. A clock goes off instead, where it stands. */
 export function turnHome(ev: RushEvent[], u: Unit): boolean {
   if (isTurned(u) || u.kind === "rook" || u.kind === "fork" || isHero(u.kind) || has(u, "shielded")) return false;
+  if (u.kind === "queen") {
+    if (u.next !== undefined) return false;
+    u.next = RUSH.queen.back;
+  }
+  // (Out of wind, it bursts at the step's end.)
+  if (u.kind === "clock") {
+    u.wind = 0;
+    return true;
+  }
   u.dir = -u.dir as 1 | -1;
   ev.push({ e: "turned", unit: u.id });
   return true;
@@ -82,14 +90,11 @@ export function strike(ev: RushEvent[], u: Unit, amount: number): void {
   ev.push({ e: "hurt", unit: u.id, amount });
 }
 
-/** `by`: the hand that wound it; 0 for a card. */
-export function rewind(b: Battle, ev: RushEvent[], u: Unit, notches: number, by = 0): void {
+/** Adds a share of a full wind, in percent (below zero, takes it). `by`: the hand that wound it; 0 for a card. */
+export function rewind(ev: RushEvent[], u: Unit, percent: number, by = 0): void {
   const before = u.wind;
-  u.wind = Math.max(0, Math.min(u.maxWind, u.wind + notches * unitDef(b, u.side, u.kind).windPerNotch));
-  if (u.wind > before) {
-    u.idle = 0;
-    ev.push({ e: "wound", unit: u.id, by });
-  }
+  u.wind = Math.max(0, Math.min(u.maxWind, u.wind + Math.round((u.maxWind * percent) / 100)));
+  if (u.wind > before) ev.push({ e: "wound", unit: u.id, by });
 }
 
 export function putStatus(u: Unit, effect: StatusId, left: number, power?: number): void {

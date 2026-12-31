@@ -46,9 +46,9 @@ function run(b: Battle, ev: RushEvent[], side: Side, file: number, e: CardEffect
       b.pull = Math.max(b.pull, e.steps);
       return [];
     case "wind":
-      return each(e.who, e.where, (u) => rewind(b, ev, u, e.notches));
+      return each(e.who, e.where, (u) => rewind(ev, u, e.percent));
     case "unwind":
-      return each(e.who, e.where, (u) => rewind(b, ev, u, -e.notches));
+      return each(e.who, e.where, (u) => rewind(ev, u, -e.percent));
     case "send": {
       const sent: Unit[] = [];
       for (let i = 0; i < e.count && countUnits(b, side) < RUSH.maxUnits; i++) {
@@ -57,7 +57,7 @@ function run(b: Battle, ev: RushEvent[], side: Side, file: number, e: CardEffect
         const at = e.where === "file" ? file : e.where === "wide" ? file + [0, -1, 1][i % 3]! : Math.floor(((i + 0.5) * FILES) / e.count) % FILES;
         const row = e.where === "file" ? i : e.where === "wide" ? Math.floor(i / 3) : 0;
         const x = fileX(Math.max(0, Math.min(FILES - 1, at)));
-        sent.push(spawn(b, ev, side, e.kind, x, landing(b, side, e.kind, x, homeY(side) + forward(side) * row * gap), e.notches));
+        sent.push(spawn(b, ev, side, e.kind, x, landing(b, side, e.kind, x, homeY(side) + forward(side) * row * gap)));
       }
       return sent;
     }
@@ -102,6 +102,6 @@ function run(b: Battle, ev: RushEvent[], side: Side, file: number, e: CardEffect
     case "upgrade":
       return [];
     case "hero":
-      return countUnits(b, side) < RUSH.maxUnits ? [spawn(b, ev, side, `hero:${e.hero}`, fileX(file), landing(b, side, `hero:${e.hero}`, fileX(file), homeY(side)), e.notches)] : [];
+      return countUnits(b, side) < RUSH.maxUnits ? [spawn(b, ev, side, `hero:${e.hero}`, fileX(file), landing(b, side, `hero:${e.hero}`, fileX(file), homeY(side)))] : [];
   }
 }

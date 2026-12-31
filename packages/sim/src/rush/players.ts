@@ -15,7 +15,7 @@ export function dice(seed: number): Dice {
   };
 }
 
-type Act = { piece: PieceId; file: number; notches: number } | { card: CardDef; file: number };
+type Act = { piece: PieceId; file: number } | { card: CardDef; file: number };
 export type Player = (b: Battle, side: Side) => Command[];
 
 const LENGTH = 8000;
@@ -27,9 +27,9 @@ const pace = (d: UnitDef): number => (d.kind === "king" ? (d.speed * RUSH.king.w
 
 /** What a good player has learned answers each piece, best first. */
 const ANSWERS: Readonly<Record<string, readonly PieceId[]>> = {
-  pawn: ["fork", "king", "pawn"], passer: ["pawn", "hand"], knight: ["king", "jester", "pawn"], bishop: ["jester", "fork", "clock"], rook: ["clock", "pawn"],
-  queen: ["jester", "clock", "rook"], king: ["rook", "clock", "bishop"], jester: ["fork", "rook"], clock: ["rook", "pawn"], hand: ["pawn", "fork"],
-  fork: ["rook", "clock"], broker: ["fork", "pawn"], tiny: ["pawn", "fork"], hero: ["rook", "clock", "pawn"],
+  pawn: ["fork", "king", "pawn"], passer: ["hand", "pawn"], knight: ["king", "pawn"], bishop: ["fork", "jester", "clock"], rook: ["clock", "pawn"],
+  queen: ["rook", "clock", "jester"], king: ["rook", "bishop"], jester: ["fork", "rook"], clock: ["pawn"], hand: ["pawn", "fork"],
+  fork: ["rook", "clock"], broker: ["fork", "king"], tiny: ["pawn", "fork"], hero: ["rook", "clock", "pawn"],
 };
 
 export function deckOf(way: Way, seed: number, ready: (seed: number) => string[]): string[] {
@@ -70,24 +70,12 @@ export function player(way: Way, seed: number): Player {
     const them = (1 - side) as Side;
     const def = (u: Unit): UnitDef => unitDef(b, u.side, u.kind);
     const mine = (p: PieceId): UnitDef => unitDef(b, side, p);
-    const notchesTo = (p: PieceId, squares: number): number => {
-      const d = mine(p);
-      return Math.max(1, Math.min(d.notches, Math.ceil((squares * 1000) / (pace(d) * d.windPerNotch))));
-    };
     for (const u of b.units) if (!seen.has(u.id)) seen.set(u.id, b.tick);
     const visible = b.units.filter((u) => u.side === side || (b.tick - seen.get(u.id)! >= hands.react && !has(u, "hidden")));
     const theirs = visible.filter((u) => u.side === them);
     const ours = visible.filter((u) => u.side === side);
     const inLane = (us: readonly Unit[], file: number, wide = 600): Unit[] => us.filter((u) => Math.abs(u.x - file * 1000 - 500) < wide);
 
-    // The finger is down: it lets go when the notches are in, or the bar has run dry.
-    if (s.winding) {
-      const act = queue[0] as Extract<Act, { piece: PieceId }> | undefined;
-      if (act && s.winding.notches < act.notches && s.bar >= mine(act.piece).notchCost) return [];
-      queue.shift();
-      ready = b.tick + 2;
-      return [{ side, do: "send" }];
-    }
     if (queue.length) return act(queue[0]!);
     if (b.tick < think) return [];
     think = b.tick + hands.think + roll(hands.think);
@@ -102,7 +90,6 @@ export function player(way: Way, seed: number): Player {
     if (queue.length) {
       const first = queue[0]!;
       if (chance(hands.fileOff)) first.file = Math.max(0, Math.min(FILES - 1, first.file + (roll(2) ? 1 : -1)));
-      for (const a of queue) if ("piece" in a && hands.windOff) a.notches = Math.max(1, Math.min(mine(a.piece).notches, a.notches + roll(2 * hands.windOff + 1) - hands.windOff));
       ready = b.tick + (first.file === s.aim ? 1 : hands.aim[0] + hands.aim[1] * Math.abs(first.file - s.aim));
     }
     return [];
@@ -113,12 +100,14 @@ export function player(way: Way, seed: number): Player {
         queue.shift();
         return [{ side, do: "aim", file: a.file }, { side, do: "card", card: a.card.id }];
       }
-      if (s.bar < mine(a.piece).notchCost * Math.min(2, a.notches) || ours.length >= RUSH.maxUnits) {
+      if (s.bar < mine(a.piece).cost || ours.length + s.waiting.length >= RUSH.maxUnits) {
         // An answer that can't be paid for is let go; a pair waits for its second piece.
         if (b.tick > ready + 60) queue.shift();
         return [];
       }
-      return [{ side, do: "aim", file: a.file }, { side, do: "wind", piece: a.piece }];
+      queue.shift();
+      ready = b.tick + 4;
+      return [{ side, do: "aim", file: a.file }, { side, do: "send", piece: a.piece }];
     }
 
     /** The piece most worth answering, and its answer. */
@@ -145,15 +134,13 @@ export function player(way: Way, seed: number): Player {
       const known = ANSWERS[u.kind.startsWith("hero:") ? "hero" : u.kind]!.filter((p) => p !== way.never);
       const alike = theirs.filter((o) => o.kind === u.kind && Math.abs(o.x - u.x) < 1300 && Math.abs(o.y - u.y) < 1500).length;
       const wise = u.kind === "pawn" && alike < 2 ? (["pawn", "king", "fork"] as const).filter((p) => p !== way.never) : known;
-      const able = wise.filter((p) => s.bar >= mine(p).notchCost * 2);
+      const able = wise.filter((p) => s.bar >= mine(p).cost);
       if (!able.length) return null;
       const piece = chance(hands.wrong) ? ALL_PIECES[roll(ALL_PIECES.length)]! : able[chance(75) ? 0 : roll(able.length)]!;
       const d = def(u);
       const meetIn = far(u, side) / (pace(d) + pace(mine(piece)));
       const x = u.kind === "bishop" ? bounce(u.x + u.dx * d.speed * Math.min(steps, meetIn)) : u.x;
-      const meet = (pace(mine(piece)) * meetIn) / 1000;
-      const squares = piece === "clock" ? meet : piece === "pawn" || piece === "rook" ? meet + 3 : 7.8;
-      return { piece, file: fileOf(x), notches: notchesTo(piece, Math.min(7.8, squares)) };
+      return { piece, file: fileOf(x) };
     }
 
     function attack(): Act[] {
@@ -161,25 +148,24 @@ export function player(way: Way, seed: number): Player {
       // (Not one with a hand on its way already, nor one that has had its hands and is still held.)
       const lost = ours.find((u) => def(u).points >= 3 && u.kind !== "bishop" && (u.wind < 20 || u.dir !== forward(side)) && far(u, side) > 2000 && (helped.get(u.id) ?? 0) < 2
         && !inLane(ours, fileOf(u.x)).some((o) => o.kind === "hand" && o.wind > 0 && far(o, side) < far(u, side)));
-      if (lost && way.never !== "hand" && way.answer > 0 && chance(60) && s.bar >= 1300) {
+      if (lost && way.never !== "hand" && way.answer > 0 && chance(60) && s.bar >= mine("hand").cost) {
         helped.set(lost.id, (helped.get(lost.id) ?? 0) + 1);
-        return [{ piece: "hand", file: fileOf(lost.x), notches: notchesTo("hand", Math.min(7.8, far(lost, side) / 1000 + 1.5)) }];
+        return [{ piece: "hand", file: fileOf(lost.x) }];
       }
       const piece = (next ??= some());
-      const notches = notchesTo(piece, 7.8);
-      const cost = notches * mine(piece).notchCost;
+      const { cost } = mine(piece);
       if (s.bar < Math.min(RUSH.bar.max - 100, cost + saving())) return [];
       next = null;
       const block = (f: number): number => inLane(theirs, f, 700).filter((u) => u.dir === forward(them) || u.wind === 0).length * (piece === "knight" ? 1 : 3) + inLane(ours, f, 700).filter((u) => u.wind === 0).length * 2;
       const files = [...Array(FILES).keys()];
       const open = (): number => files.map((f) => ({ f, n: block(f) + roll(3) })).sort((p, q) => p.n - q.n)[0]!.f;
       const file = way.where === "one" ? mainFile : way.where === "spread" ? (turn = (turn + 3) % FILES) : way.where === "any" ? roll(FILES) : open();
-      const first: Act = { piece, file, notches };
-      const hand: Act = { piece: "hand", file, notches: notchesTo("hand", 7.8) };
+      const first: Act = { piece, file };
+      const hand: Act = { piece: "hand", file };
       if (piece === "rook" && way.combos > 0 && way.never !== "hand") return [first, hand];
       if (!chance(way.combos)) return [first];
-      if (piece === "pawn") return [first, { ...first }, roll(2) && way.never !== "clock" ? { piece: "clock", file, notches: mine("clock").notches } : { ...first }];
-      if ((piece === "king" || piece === "broker") && way.never !== "pawn") return [first, { piece: "pawn", file, notches: notchesTo("pawn", 7.8) }];
+      if (piece === "pawn") return [first, { ...first }, roll(2) && way.never !== "clock" ? { piece: "clock", file } : { ...first }];
+      if ((piece === "king" || piece === "broker") && way.never !== "pawn") return [first, { piece: "pawn", file }];
       return [first];
     }
 
@@ -219,7 +205,7 @@ export function player(way: Way, seed: number): Player {
         else if (e.do === "damage" || e.do === "zapSame") worth += sum(on(theirs, e.do === "zapSame" ? "file" : e.where), (u) => danger(u) * Math.min(1, e.amount / Math.max(1, u.hp)));
         else if (e.do === "swap") worth += 1.7 * sum(on(theirs, e.where).sort((p, q) => far(p, side) - far(q, side)).slice(0, e.count), danger);
         else if (e.do === "shove") worth += 0.22 * e.squares * sum(on(theirs, e.where), danger);
-        else if (e.do === "unwind") worth += 0.2 * e.notches * sum(on(theirs, e.where), danger);
+        else if (e.do === "unwind") worth += 0.014 * e.percent * sum(on(theirs, e.where), danger);
         else if (e.do === "wind") worth += sum(on(ours, e.where).filter((u) => u.wind < u.maxWind / 3), hope);
         else if (e.do === "wall") worth += e.ranks * 0.5 * sum(theirs.filter((u) => far(u, side) < 5500 && far(u, side) > 2000), danger);
         else if (e.do === "pull") worth += 0.6 * (sum(theirs.filter((u) => far(u, side) < 3500), danger) - sum(ours.filter((u) => far(u, side) > 4500), hope));

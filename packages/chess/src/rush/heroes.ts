@@ -30,9 +30,9 @@ const does = (...trick: CardEffect[]): Partial<Hero> => ({ trick });
 export const HEROES: Readonly<Record<string, Partial<Hero>>> = {
   // The champions.
   ninja: { ...QUICK, every: s(2), ...does({ do: "damage", who: "theirs", where: "file", amount: 10 }) },
-  reina: { ...FIERCE, ...does({ do: "wind", who: "yours", where: "file", notches: 1 }) },
+  reina: { ...FIERCE, ...does({ do: "wind", who: "yours", where: "file", percent: 15 }) },
   goose: { ...QUICK, ...does({ do: "turn", who: "theirs", where: "file", count: 1 }) },
-  bunny: { ...QUICK, ...does({ do: "send", kind: "passer", count: 1, where: "file", notches: 4 }) },
+  bunny: { ...QUICK, ...does({ do: "send", kind: "passer", count: 1, where: "file" }) },
   baboon: does({ do: "status", who: "theirs", where: "file", status: "stuck", steps: s(2) }),
   turtle: { ...HEAVY, ...does({ do: "status", who: "yours", where: "file", status: "shielded", steps: s(2) }) },
   sumo: { ...HEAVY, ...does({ do: "shove", who: "theirs", where: "file", squares: 2 }) },
@@ -45,26 +45,26 @@ export const HEROES: Readonly<Record<string, Partial<Hero>>> = {
   gingerbread: does({ do: "status", who: "theirs", where: "file", status: "frozen", steps: s(2) }),
   grex: { ...FIERCE, ...does({ do: "status", who: "theirs", where: "file", status: "burning", steps: s(4) }) },
   bigboy: { ...HEAVY, ...does({ do: "wall", ranks: 1, steps: s(3), hp: 40 }) },
-  sawyer: { ...FIERCE, ...does({ do: "send", kind: "tiny", count: 1, where: "file", notches: 4 }) },
-  timber: does({ do: "unwind", who: "theirs", where: "file", notches: 2 }),
+  sawyer: { ...FIERCE, ...does({ do: "send", kind: "tiny", count: 1, where: "file" }) },
+  timber: does({ do: "unwind", who: "theirs", where: "file", percent: 30 }),
   dash: { ...QUICK, ...does({ do: "status", who: "yours", where: "file", status: "hasted", steps: s(2), power: 40 }) },
   clown: does({ do: "status", who: "theirs", where: "wide", status: "stuck", steps: s(1) }),
-  hollow: does({ do: "unwind", who: "theirs", where: "wide", notches: 1 }),
+  hollow: does({ do: "unwind", who: "theirs", where: "wide", percent: 15 }),
   pig: does({ do: "shove", who: "theirs", where: "wide", squares: 1 }),
   alfil: does({ do: "status", who: "theirs", where: "board", status: "slowed", steps: s(1), power: 50 }),
-  hopper: { ...QUICK, ...does({ do: "wind", who: "yours", where: "wide", notches: 1 }) },
+  hopper: { ...QUICK, ...does({ do: "wind", who: "yours", where: "wide", percent: 15 }) },
   smudgy: does({ do: "status", who: "yours", where: "file", status: "hidden", steps: s(3) }),
   moo: { ...HEAVY, ...does({ do: "status", who: "yours", where: "board", status: "strong", steps: s(2), power: 40 }) },
   // (Slower than the rest: a real piece behind a hero pushes him across.)
-  gardener: { every: s(7), ...does({ do: "send", kind: "pawn", count: 1, where: "file", notches: 3 }) },
-  tiger: { ...FIERCE, ...does({ do: "unwind", who: "theirs", where: "file", notches: 1 }, { do: "damage", who: "theirs", where: "file", amount: 10 }) },
+  gardener: { every: s(9), ...does({ do: "send", kind: "pawn", count: 1, where: "file" }) },
+  tiger: { ...FIERCE, ...does({ do: "unwind", who: "theirs", where: "file", percent: 15 }, { do: "damage", who: "theirs", where: "file", amount: 10 }) },
   folio: does({ do: "draw", count: 1 }),
   zebra: { ...QUICK, ...does({ do: "status", who: "yours", where: "wide", status: "shielded", steps: s(2) }) },
   chandy: { every: s(1), ...does({ do: "damage", who: "theirs", where: "file", amount: 5 }) },
   birdie: { ...QUICK, ...does({ do: "shove", who: "theirs", where: "file", squares: 2 }, { do: "damage", who: "theirs", where: "file", amount: 20 }) },
   bramble: { ...FIERCE, ...does({ do: "status", who: "theirs", where: "wide", status: "slowed", steps: s(2), power: 60 }) },
   stranger: does({ do: "damage", who: "theirs", where: "board", amount: 5 }),
-  santa: { ...HEAVY, ...does({ do: "send", kind: "tiny", count: 3, where: "wide", notches: 2 }) },
+  santa: { ...HEAVY, every: s(8), ...does({ do: "send", kind: "tiny", count: 3, where: "wide" }) },
   // The God King strikes.
   "god-king": { ...HEAVY, hit: 5 },
 };
@@ -80,8 +80,8 @@ export function heroOf(kind: UnitKind): Hero {
   return hero;
 }
 
-/** Whatever its speed, a hero's eight notches take it about three quarters of the way: it needs a hand or a push to finish. */
+/** Whatever its speed, a hero's wind takes it about two thirds of the way: it needs a hand or a push to finish. */
 export function heroDef(kind: UnitKind): UnitDef {
   const { points, speed, push, hp, hit } = heroOf(kind);
-  return { kind, points, walk: "straight", speed, push, hp, hit, radius: RUSH.hero.radius, windPerNotch: Math.ceil(RUSH.hero.perNotch / speed), notches: 9, notchCost: 0 };
+  return { kind, points, walk: "straight", speed, push, hp, hit, radius: RUSH.hero.radius, wind: Math.ceil(RUSH.hero.goes / speed), cost: 0 };
 }

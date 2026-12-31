@@ -8,8 +8,8 @@ import type { Way } from "./ways.ts";
 export type Who = Way | BotSkill;
 export const nameOf = (w: Who): string => (typeof w === "string" ? `computer ${w}` : w.name);
 
-/** What a side did with one kind of piece: sent, across, home over its own edge, faded, beaten; the bar it took; points for and against. */
-export interface Part { sent: number; across: number; home: number; faded: number; beaten: number; bar: number; for: number; against: number }
+/** What a side did with one kind of piece: sent, across, home over its own edge, beaten; the bar it took; points for and against. */
+export interface Part { sent: number; across: number; home: number; beaten: number; bar: number; for: number; against: number }
 
 export interface Result {
   winner: 0 | 1 | null;
@@ -27,7 +27,7 @@ export interface Result {
   parts: [Record<string, Part>, Record<string, Part>];
 }
 
-const none = (): Part => ({ sent: 0, across: 0, home: 0, faded: 0, beaten: 0, bar: 0, for: 0, against: 0 });
+const none = (): Part => ({ sent: 0, across: 0, home: 0, beaten: 0, bar: 0, for: 0, against: 0 });
 
 export function battle(a: Who, c: Who, seed: number, limit = 12000): Result {
   const deck = (w: Who, s: number): CardId[] => (typeof w === "string" ? deckFor(s) : w.cards === "none" ? [] : deckOf(w, s, deckFor));
@@ -46,21 +46,20 @@ export function battle(a: Who, c: Who, seed: number, limit = 12000): Result {
   while (!b.over && b.tick < limit) {
     for (const u of b.units) own.set(u.id, u.side);
     const bars = [b.sides[0].bar, b.sides[1].bar];
-    const winding = b.sides.map((s) => s.winding && { ...s.winding });
     const cmds = [...up(b, 0), ...down(b, 1)];
-    for (const e of step(b, cmds)) {
+    const events = step(b, cmds);
+    // (What was tapped is paid for at the tap, whether it goes at once or waits for room.)
+    for (const c of cmds) if (c.do === "send" && !events.some((e) => e.e === "refused" && e.side === c.side)) part(c.side, c.piece).bar += unitDef(b, c.side, c.piece).cost;
+    for (const e of events) {
       if (e.e === "sent") {
         own.set(e.unit, e.side);
-        const p = part(e.side, e.kind);
-        p.sent++;
-        const w = winding[e.side];
-        if (w && w.piece === e.kind) p.bar += w.notches * unitDef(b, e.side, w.piece).notchCost;
+        part(e.side, e.kind).sent++;
       } else if (e.e === "crossed") {
         const mine = own.get(e.unit)!;
         const p = part(mine, e.kind);
         if (mine === e.side) (p.across++, (p.for += e.points));
         else (p.home++, (p.against += e.points));
-      } else if (e.e === "gone") part(e.side, e.kind)[e.why === "faded" ? "faded" : "beaten"]++;
+      } else if (e.e === "gone") part(e.side, e.kind).beaten++;
       else if (e.e === "card") r.cards[e.side].push(e.card);
     }
     for (const side of [0, 1] as const) {

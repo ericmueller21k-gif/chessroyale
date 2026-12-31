@@ -72,23 +72,6 @@ test("the board is never blank as its box changes size", async ({ page }) => {
   expect(blank).toBe(0);
 });
 
-test("a card under the mouse is read whole beside the board, and goes once it's played", async ({ page }, info) => {
-  test.skip(info.project.name === "phone", "a mouse's");
-  // (A key size: this project's own window has the upright layout, where a card is read over the board.)
-  await page.setViewportSize({ width: 1366, height: 768 });
-  await open(page);
-  await isOn(page);
-  await page.evaluate(() => ((window as any).__rush.run.battle.sides[0].bar = 10_000));
-  await page.locator(".rb-slot.full").first().hover();
-  const card = page.locator(".rb-about .rc");
-  await expect(card).toBeVisible();
-  const [box, face] = [(await page.locator(".rb-about").boundingBox())!, (await card.boundingBox())!];
-  expect(face.height).toBeGreaterThan(box.height - 4);
-  const read = await card.getAttribute("data-card");
-  await page.keyboard.press("1");
-  await expect(page.locator(`.rb-about .rc[data-card="${read}"]`)).toHaveCount(0);
-});
-
 test("time up: a tie says what decides it on one line, clear of their arrow; a decided battle doesn't", async ({ page }, info) => {
   await open(page);
   await isOn(page);
@@ -119,4 +102,99 @@ test("time up: a tie says what decides it on one line, clear of their arrow; a d
   await end([4, 9]);
   await expect(page.locator('.rb[data-phase="end"]')).toBeVisible();
   await expect(text).toHaveText(/^Level \d$/);
+});
+
+test("a tap shows in the next frame: the piece, the meter and what it took; tapped fast, five are five", async ({ page }) => {
+  await page.setViewportSize(test.info().project.name === "phone" ? { width: 390, height: 844 } : { width: 1366, height: 768 });
+  await open(page);
+  await isOn(page);
+  // (Tapped from inside the page, between two frames, and what the frame after each shows.)
+  const seen = await page.evaluate(async () => {
+    const { run } = (window as any).__rush;
+    const you = run.battle.sides[0];
+    [you.bar, run.barWas[0]] = [10_000, 10_000];
+    const frame = () => new Promise<void>((ok) => requestAnimationFrame(() => setTimeout(ok)));
+    const tile = document.querySelector('[data-piece="pawn"]')!;
+    const width = () => new DOMMatrix(getComputedStyle(document.querySelector(".rb-bar-fill")!).transform).a * 10_000;
+    const sent = () => run.tapped.length + you.waiting.length + run.battle.units.filter((u: { side: number }) => u.side === 0).length;
+    await frame();
+    const out: { sent: number; took: boolean; gone: string }[] = [];
+    // (A second finger lands before the first is up.)
+    for (let i = 0; i < 5; i++) {
+      const was = width();
+      tile.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 7 + i, pointerType: "touch", button: 0 }));
+      await frame();
+      out.push({ sent: sent(), took: was - width() > 700, gone: document.querySelector(".rb-bar-went")!.textContent! });
+      for (let n = 0; n < 11; n++) await frame();
+    }
+    return out;
+  });
+  expect(seen).toEqual([1, 2, 3, 4, 5].map((sent) => ({ sent, took: true, gone: "−1" })));
+});
+
+test("a piece you can't pay for is gray and fills up with the bar, and tapped early the bar shows what's missing", async ({ page }) => {
+  await open(page);
+  await isOn(page);
+  await page.evaluate(() => ((window as any).__rush.run.battle.sides[0].bar = 2_000));
+  const queen = page.locator('[data-piece="queen"]');
+  await expect(queen).toHaveClass(/dimmed/);
+  const fill = () => queen.locator(".rb-fills").evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).d);
+  await expect.poll(fill).toBeGreaterThan(0.15);
+  const short = page.locator(".rb-bar-short");
+  const tap = await queen.evaluate((el) => {
+    el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 7, pointerType: "touch", button: 0 }));
+    const [red, all] = [document.querySelector(".rb-bar-short")!, document.querySelector(".rb-bar")!].map((e) => e.getBoundingClientRect());
+    return { seen: getComputedStyle(document.querySelector(".rb-bar-short")!).opacity, to: ((red!.right - all!.left) / all!.width) * 10_000, cost: Number(el.querySelector(".rb-cost")!.textContent) * 1000 };
+  });
+  expect(tap.seen).toBe("1");
+  expect(Math.abs(tap.to - tap.cost)).toBeLessThan(150);
+  await expect(short).toHaveCSS("opacity", "0");
+  await page.evaluate(() => ((window as any).__rush.run.battle.sides[0].bar = 10_000));
+  await expect(queen).not.toHaveClass(/dimmed/);
+});
+
+test("the first piece you send is told with what it's worth across, and the hint goes by itself", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("hunchess.rush.hints", "tap aim"));
+  await open(page);
+  await isOn(page);
+  await page.locator('[data-piece="pawn"]').dispatchEvent("pointerdown", { pointerId: 7, pointerType: "touch", button: 0 });
+  const hint = page.locator(".rb-hint.cross");
+  await expect(hint).toHaveText("A Pawn that gets across scores 1 point. The first side to 21 wins.");
+  await expect(hint).toHaveCount(0, { timeout: 15_000 });
+});
+
+test("a hand's hint comes once a piece of yours has stopped, and goes when you send a hand", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("hunchess.rush.hints", "tap cross aim"));
+  await open(page);
+  await isOn(page);
+  const hint = page.locator(".rb-hint.hand");
+  await page.evaluate(() => {
+    const { run } = (window as any).__rush;
+    run.battle.sides[0].bar = 10_000;
+    run.say({ side: 0, do: "send", piece: "rook" });
+  });
+  await expect.poll(() => page.evaluate(() => (window as any).__rush.run.battle.units.some((u: any) => u.side === 0 && u.kind === "rook"))).toBe(true);
+  await expect(hint).toHaveCount(0);
+  await page.evaluate(() => ((window as any).__rush.run.battle.units.find((u: any) => u.kind === "rook").wind = 1));
+  await expect(hint).toBeVisible();
+  const box = (await hint.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  await page.locator('[data-piece="hand"]').dispatchEvent("pointerdown", { pointerId: 7, pointerType: "touch", button: 0 });
+  await expect(hint).toHaveCount(0);
+});
+
+test("a phone shows all twelve pieces at once, each big enough for a thumb", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "a phone's");
+  for (const [width, height] of [[360, 640], [390, 844], [430, 932]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/?scene=rush-battle");
+    await expect(page.locator(".rb-piece")).toHaveCount(12, { timeout: 60_000 });
+    const off = await page.locator(".rb-piece").evaluateAll((els) =>
+      els.flatMap((el) => {
+        const r = el.getBoundingClientRect();
+        return r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || r.width < 44 || r.height < 44 ? [`${(el as HTMLElement).dataset.piece} ${Math.round(r.width)}x${Math.round(r.height)}`] : [];
+      }),
+    );
+    expect(off, `${width} x ${height}`).toEqual([]);
+  }
 });
