@@ -4,9 +4,10 @@
  * Play move brings one cloud down on the piece; the strike brings three, from the left, from the right, then the biggest from straight above.
  * The clouds are in his own drawing's pixels (storm-wizard.ts paints them); the rest is a few plain lines, so a slow phone keeps up.
  */
+import { hash } from "./champion-frames.ts";
 import type { ChampionFx, FxAt, Xy } from "./champion-fx.tsx";
 import { GOD_KING_BOX } from "./god-king.ts";
-import { cloud, hash } from "./storm-wizard.ts";
+import { cloud } from "./storm-wizard.ts";
 
 type Pt = readonly [number, number];
 type Colors = FxAt["colors"];

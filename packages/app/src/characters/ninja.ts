@@ -11,7 +11,7 @@ import { canvas, ellipse, shade, toGrid } from "./paint.ts";
 import { lazyAnim, lieDown, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
 import { chromaLooks } from "./champion-chromas.ts";
-import { likeKing } from "./champion-frames.ts";
+import { hash, likeKing } from "./champion-frames.ts";
 
 const NINJA_PALETTE = {
   k: "#0a0a10", // outline
@@ -381,12 +381,6 @@ function figure(p: Pose): { layers: Layer[]; specks: Speck[] } {
 
 // ---- What flies off him, as specks.
 
-/** Deterministic noise (no trig, so every browser draws the same pixels). */
-function hash(a: number, b: number): number {
-  let h = Math.imul(a + 7, 374761393) ^ Math.imul(b + 13, 668265263);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
 const speck = (x: number, y: number, k: string): Speck => [OX + rounded(x), OY + rounded(y), k];
 /** The free stick's blur: arcs behind it over the way it just came, thinning out. */
 function blur(p: Pose): Speck[] {

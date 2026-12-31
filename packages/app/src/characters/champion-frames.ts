@@ -5,6 +5,13 @@
 import { GOD_KING, kingBeat, type GodKingAnim, type KingBeat } from "./god-king.ts";
 import type { Anim, Frame } from "./sprite.ts";
 
+/** Deterministic noise (no trig, so every browser draws the same pixels). */
+export function hash(a: number, b: number): number {
+  let h = Math.imul(a + 7, 374761393) ^ Math.imul(b + 13, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
 /**
  * One of the King's animations, its frames drawn by `draw` (from the King's pose there and the frame's number), made as first read.
  * `split`: how many pictures the champion shows in the King's frame `i` (1 unless given), for a quicker move inside the same time:

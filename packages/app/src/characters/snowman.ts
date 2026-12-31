@@ -14,7 +14,7 @@ import { canvas, inEllipse, poly, shade, toGrid, type Canvas } from "./paint.ts"
 import { lazyAnim, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 import { ABOMINABLE_SNOWMAN_PALETTE, DARK, draw as drawHim, type SnowmanPose } from "../dungeon/holiday/abominable-snowman.ts";
 import { chromaLooks } from "./champion-chromas.ts";
-import { likeKing } from "./champion-frames.ts";
+import { hash, likeKing } from "./champion-frames.ts";
 import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
 
 const SNOWMAN_PALETTE = {
@@ -37,12 +37,6 @@ const SNOWMAN_BLACK = { W: "#8493b3", w: "#5f6d8c", s: "#434f6b", S: "#2d364d" }
 type Pt = readonly [number, number];
 const { x: OX, y: OY, size: SIZE } = GOD_KING_BOX;
 const round = (n: number) => Math.round(n);
-/** Deterministic noise (no trig, so every browser draws the same pixels). */
-function hash(a: number, b: number): number {
-  let h = Math.imul(a + 7, 374761393) ^ Math.imul(b + 13, 668265263);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
 
 // ---- Parts. Everything is placed in his square's pixels: (0, 0) its top left corner, the ground at 59.
 

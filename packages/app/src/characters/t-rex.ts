@@ -13,7 +13,7 @@
 import { canvas, toGrid, type Canvas } from "./paint.ts";
 import { chromaLooks, oklab, type Ramp } from "./champion-chromas.ts";
 import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
-import { likeKing } from "./champion-frames.ts";
+import { hash, likeKing } from "./champion-frames.ts";
 import { lazyAnim, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 
 const T_REX_PALETTE = {
@@ -147,12 +147,6 @@ const HIDE = "111aaa22222233344";
 const FAR = "2222333333444";
 const STRIPE = "5555566666777";
 const BELLY = "ppppppqqqqqrrR";
-/** Deterministic noise (no trig, so every browser draws the same pixels). */
-function hash(a: number, b: number): number {
-  let h = Math.imul(a + 7, 374761393) ^ Math.imul(b + 13, 668265263);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
 /** His hide at a light, with a scale's edge here and there: `n` tells one part's scales from another's. */
 function hide(light: number, x: number, y: number, n: number, ramp = HIDE): string {
   const [cx, cy] = [Math.floor((x + (Math.floor(y / 3) % 2) * 2) / 5), Math.floor(y / 3)];

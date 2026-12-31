@@ -12,7 +12,7 @@ import { canvas, toGrid } from "./paint.ts";
 import { lazyAnim, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
 import { chromaLooks } from "./champion-chromas.ts";
-import { likeKing } from "./champion-frames.ts";
+import { hash, likeKing } from "./champion-frames.ts";
 
 const GOOSE_PALETTE = {
   k: "#15121a", // outline
@@ -64,12 +64,6 @@ const rounded = (n: number) => Math.round(n);
 const half = (n: number) => Math.round(n * 2) / 2;
 /** A direction from an angle in degrees: 0 up, 90 to the right, -90 to the left, 180 down. */
 const way = (deg: number): Pt => [Math.sin((deg * Math.PI) / 180), -Math.cos((deg * Math.PI) / 180)];
-/** Deterministic noise (no trig, so every browser draws the same pixels). */
-function hash(a: number, b: number): number {
-  let h = Math.imul(a + 7, 374761393) ^ Math.imul(b + 13, 668265263);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
 
 const PARTS: Record<string, Part> = {};
 const made = new Map<string, Pt>();
