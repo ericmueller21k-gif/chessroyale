@@ -1,0 +1,82 @@
+import { RUSH } from "@chessroyale/core";
+import { heroOf } from "./heroes.ts";
+import { FILES, RANKS, SQUARE, type Battle, type RushEvent, type Side, type StatusId, type Unit, type UnitKind } from "./types.ts";
+import { forward, has, isHero, isTurned, unitDef } from "./units.ts";
+
+/** What pieces and cards do to each other: the few verbs everything is made of. */
+
+export const WIDTH = FILES * SQUARE;
+export const LENGTH = RANKS * SQUARE;
+export const fileX = (file: number): number => file * SQUARE + SQUARE / 2;
+export const fileOf = (x: number): number => Math.max(0, Math.min(FILES - 1, Math.floor(x / SQUARE)));
+
+/** The battle's own dice: a whole number from 0 to n - 1. */
+export function roll(b: Battle, n: number): number {
+  b.rng = (b.rng + 0x6d2b79f5) >>> 0;
+  let t = b.rng;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) % n;
+}
+export const between = (b: Battle, [from, to]: readonly [number, number]): number => from + roll(b, to - from + 1);
+
+export const countUnits = (b: Battle, side: Side): number => b.units.reduce((n, u) => n + (u.side === side ? 1 : 0), 0);
+
+/** Puts a wound piece on the board. */
+export function spawn(b: Battle, ev: RushEvent[], side: Side, kind: UnitKind, x: number, y: number, notches: number): Unit {
+  const def = unitDef(b, side, kind);
+  const wind = def.windPerNotch * Math.max(1, Math.min(def.notches, notches));
+  const u: Unit = { id: b.nextId++, side, kind, x, y, dir: forward(side), dx: 0, hp: def.hp, maxHp: def.hp, wind, maxWind: def.windPerNotch * def.notches, idle: 0, on: [] };
+  if (def.walk === "diagonal") u.dx = x < WIDTH / 2 ? 1 : -1;
+  if (kind === "knight") u.hops = RUSH.knight.hops;
+  if (kind === "passer") u.next = between(b, RUSH.passer.every);
+  if (kind === "jester") u.next = between(b, RUSH.jester.every);
+  if (kind === "king") u.next = RUSH.king.walk;
+  if (kind === "broker") u.next = RUSH.broker.every;
+  if (kind === "hand") u.wound = [];
+  if (isHero(kind)) u.next = heroOf(kind).every;
+  b.units.push(u);
+  ev.push({ e: "sent", unit: u.id, side, kind });
+  return u;
+}
+
+export const homeY = (side: Side): number => (side === 0 ? RUSH.startY : LENGTH - RUSH.startY);
+
+/** Turns a piece around to walk home. A rook, a hero and a shielded piece can't be turned, and one already going home stays that way. */
+export function turnHome(ev: RushEvent[], u: Unit): boolean {
+  if (isTurned(u) || u.kind === "rook" || isHero(u.kind) || has(u, "shielded")) return false;
+  u.dir = -u.dir as 1 | -1;
+  ev.push({ e: "turned", unit: u.id });
+  return true;
+}
+
+/** Turns a piece of yours that was turned back to face the other side. */
+export function turnBack(ev: RushEvent[], u: Unit): void {
+  if (!isTurned(u)) return;
+  u.dir = forward(u.side);
+  ev.push({ e: "turned", unit: u.id });
+}
+
+/** A single blow (a burst, a zap, a card). Wear from standing pressed together is the step's own. */
+export function strike(ev: RushEvent[], u: Unit, amount: number): void {
+  if (amount <= 0 || has(u, "shielded")) return;
+  u.hp -= amount;
+  ev.push({ e: "hurt", unit: u.id, amount });
+}
+
+export function rewind(b: Battle, ev: RushEvent[], u: Unit, notches: number): void {
+  const before = u.wind;
+  u.wind = Math.max(0, Math.min(u.maxWind, u.wind + notches * unitDef(b, u.side, u.kind).windPerNotch));
+  if (u.wind > before) {
+    u.idle = 0;
+    ev.push({ e: "wound", unit: u.id, by: u.wind - before });
+  }
+}
+
+export function putStatus(u: Unit, effect: StatusId, left: number, power?: number): void {
+  const old = u.on.find((s) => s.effect === effect);
+  if (old) {
+    old.left = Math.max(old.left, left);
+    if (power !== undefined) old.power = Math.max(old.power ?? 0, power);
+  } else u.on.push(power === undefined ? { effect, left } : { effect, left, power });
+}
