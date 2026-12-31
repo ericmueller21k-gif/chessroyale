@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
-import sharp from "sharp";
 import { expect, type Browser, type Page } from "@playwright/test";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
+import { inkGaps } from "./board-ink.ts";
 import { BOARD_SEL, chatTyper, expectSameBoxes, historyGo, named, test, watchFor } from "./helpers.ts";
 
 /**
@@ -461,35 +461,8 @@ test("Focus mode's screen: nothing moves from the start to a move, a capture, a 
   await expect(a.getByTestId("es-title")).toHaveText("Defeat", { timeout: 20_000 });
 });
 
-/** How far the pawn, name, medal, pieces and clock of each strip are drawn from the board, in the page's px: the nearest row with any ink in it. */
-async function inkGaps(page: Page): Promise<{ what: string; px: number }[]> {
-  const at = await page.evaluate(() => {
-    const box = (e: Element) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; };
-    const parts = { pawn: ".dv-strip-pawn", name: ".dv-name", medal: ".dv-strip-emblem", pieces: ".cap", clock: ".dv-clock" };
-    return {
-      wide: innerWidth,
-      board: box(document.querySelector(".board-area .hb-container")!),
-      strips: [...document.querySelectorAll(".dv-strip")].map((s) => ({ below: s.classList.contains("dv-you"), parts: Object.entries(parts).flatMap(([what, q]) => { const e = s.querySelector(q); return e ? [{ what, ...box(e) }] : []; }) })),
-    };
-  });
-  const { data, info } = await sharp(await page.screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-  const k = info.width / at.wide;
-  const px = (x: number, y: number) => [0, 1, 2].map((c) => data[(y * info.width + x) * 3 + c]!);
-  const paper = px(Math.floor(((at.board.l + at.board.r) / 2) * k), Math.floor((at.board.t - 3) * k));
-  const ink = (x0: number, x1: number, y: number) => {
-    for (let x = Math.floor(x0 * k); x < Math.ceil(x1 * k); x++) if (px(x, y).reduce((sum, v, c) => sum + Math.abs(v - paper[c]!), 0) > 150) return true;
-    return false;
-  };
-  return at.strips.flatMap(({ below, parts }) =>
-    parts.map(({ what, l, r }) => {
-      // (From the board's edge outward, a pixel off it.)
-      const edge = below ? Math.ceil(at.board.b * k) + 1 : Math.floor(at.board.t * k) - 2;
-      let n = 0;
-      while (n < 30 * k && !ink(l, r, below ? edge + n : edge - n)) n++;
-      return { what: `${what} ${below ? "below" : "above"}`, px: below ? (edge + n) / k - at.board.b : at.board.t - (edge - n + 1) / k };
-    }),
-  );
-}
+/** What each strip shows, each part measured from the board (board-ink.ts). */
+const STRIP_PARTS = Object.entries({ pawn: ".dv-strip-pawn", name: ".dv-name", medal: ".dv-strip-emblem", pieces: ".cap", clock: ".dv-clock" }).map(([what, at]) => ({ what, at: `.dv-strip ${at}` }));
 
 /** Eric, Dec 30: "make sure on all the different screen sizes that it's not going to fuck with anything." The most there can be, everywhere. */
 test("the pieces taken at every key size, all 15 on both sides beside the longest names and rank: clear of the name and the clock, the board and the clocks where they were with none; and the names, medals, pieces and clocks all 7 px from the board as drawn, above and below", { tag: "@phone-only" }, async ({ browser }) => {
@@ -500,7 +473,7 @@ test("the pieces taken at every key size, all 15 on both sides beside the longes
       // One distance around the board (Eric: "It's not random distances from it"), read off the drawn pixels. `parts`: of both strips
       // (Focus mode has no pawns, a watched game no pieces taken).
       const even = async (at: string, parts: number) => {
-        const gaps = await inkGaps(page);
+        const gaps = await inkGaps(page, STRIP_PARTS);
         expect(gaps.length, `${at}: each part of both strips`).toBe(parts);
         for (const g of gaps) {
           expect(g.px, `${at}: ${g.what}'s distance from the board`).toBeGreaterThanOrEqual(5.25);

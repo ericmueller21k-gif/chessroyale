@@ -12,6 +12,8 @@ import { seenFen, seenSan } from "../camo.ts";
 import { championWho } from "../champion-on.ts";
 import { COUNT_FROM_SECONDS, CenterCount, TimerBar, useTicks } from "../components/Countdown.tsx";
 import { BoardClock } from "../components/BoardClock.tsx";
+import { TakenLine } from "../components/Captured.tsx";
+import { takenAt } from "../captures.ts";
 import { EvalBar, knownEval } from "../components/EvalBar.tsx";
 import { useChampionReacts } from "../champion-reacts.ts";
 import { kingTurn, turnCues } from "../godKing.ts";
@@ -189,6 +191,8 @@ export function PlayScreen({
   const crowd = match.settings.mode === "crowd" && alive.length > 1;
   const alone = !!match.boss && alive.length === 1;
   const moved = waiting && picked && !crowd ? { fen: applyMove(board.fen, picked), lastMove: picked } : null;
+  // (The pieces taken in the position shown: looking back, that move's; your move as it stands on the board.)
+  const taken = takenAt(match, board, history.ply, history.browsing ? null : moved?.lastMove);
   const doneCount = alive.filter((s) => match.done.has(s.id)).length;
   // (A phone's line over a 50 v 50's board: words too long for it in another language get smaller, so the board stays where it is.)
   const nameLine = useRef<HTMLDivElement>(null);
@@ -389,6 +393,7 @@ export function PlayScreen({
             {godKing && <KingSummon {...godKing} />}
             {command && <KingCommand {...command} />}
             {crowd && waiting && !history.browsing && <LiveGhosts match={match} fen={board.fen} orientation={orientation} />}
+            {fifty && <TakenLine taken={taken} you={side} />}
             <OneVOneBanner match={match} />
           </Board>
         </div>
@@ -403,6 +408,7 @@ export function PlayScreen({
           away={striking && onBoardKing}
           command={command ? { mode: "strike", startAt: command.startAt } : undefined}
           nav={{ view: history, total: board.history.length }}
+          taken={taken}
           panel={layout.strip ? <BossPanel match={match} /> : undefined}
           canCall={!waiting && !intro && !shown.replaying && !striking && !stallHolding(stall, now) && !note?.forced && !note?.blackout}
           strike={strike}

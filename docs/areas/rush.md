@@ -53,8 +53,12 @@ every second, Puddles every 7). The God King strikes his file for `RUSH.hero.dam
 strike is. The rules tell the screen with `acted` (`types.ts`): the hero, his file, his trick and the pieces it reached. A real piece sent up behind a hero
 is worth far more than it looks, because it pushes him across.
 
+**Pieces turned around:** a queen comes back after `RUSH.queen.back` steps and is never turned twice (`next` counts it, 0 once it's done), and a clock goes off
+instead (`turnHome` in `acts.ts`). In a line only the strongest `RUSH.pushers` push. What each piece is worth and what answers it is in the report.
+The computer's opening is `OPENS` in `bot.ts`, and `quiet` in `RUSH.bot` is how long it waits before a light piece (`light`).
+
 **The numbers** are `RUSH` in `packages/core/src/settings.ts`, and the cards' prices `cards/price.ts`. After a change to either, or to the battle or the
-computer, run `npx tsx packages/sim/scripts/rush-balance.ts levels`, `decks` and `field` (about a minute each) and compare with
+computer, run `npx tsx packages/sim/scripts/rush-balance.ts levels`, `mains`, `decks` and `field` (about a minute each) and compare with
 `reports/rush-balance.md`. The players it uses are in `packages/sim/src/rush/`.
 
 ## Tests

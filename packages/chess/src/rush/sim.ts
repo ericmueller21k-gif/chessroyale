@@ -389,21 +389,23 @@ function pushing(ms: readonly Mover[]): [Mover, Mover][] {
 }
 
 function settle(line: readonly Mover[]): void {
-  let up = 0;
-  let down = 0;
+  const ups: number[] = [];
+  const downs: number[] = [];
   let dead = 0;
   let upSpeed = Infinity;
   let downSpeed = Infinity;
   for (const { u, def, going, push } of line) {
     if (!going) dead += push;
-    else if (u.dir === 1) up += push;
-    else down += push;
+    else (u.dir === 1 ? ups : downs).push(push);
     if (going) {
       const speed = u.resting || has(u, "stuck") ? 0 : def.speed;
       if (u.dir === 1) upSpeed = Math.min(upSpeed, speed);
       else downSpeed = Math.min(downSpeed, speed);
     }
   }
+  // (Only the strongest few of a line push.)
+  const most = (pushes: number[]): number => pushes.sort((p, q) => q - p).slice(0, RUSH.pushers).reduce((n, p) => n + p, 0);
+  const [up, down] = [most(ups), most(downs)];
   const net = up - down;
   const v = net === 0 ? 0 : Math.trunc(((net > 0 ? upSpeed : downSpeed) * net) / (up + down + dead));
   for (const m of line) m.vy = v;
@@ -548,7 +550,9 @@ function windFriends(b: Battle, ev: RushEvent[], hand: Mover, ms: readonly Mover
 function wearOff(ev: RushEvent[], u: Unit, going: boolean): void {
   const burning = statusOf(u, "burning");
   if (burning) u.hp -= burning.power ?? 1;
-  if (going) u.wind = Math.max(0, u.wind - (u.kind === "rook" && u.against !== undefined ? RUSH.rook.shoveWind : 1));
+  if (going) u.wind = Math.max(0, u.wind - 1);
+  // (A queen comes back by herself. At 0 she has been turned once, and never is again.)
+  if (going && u.kind === "queen" && u.next && --u.next === 0) turnBack(ev, u);
   if (going && u.wind === 0) ev.push({ e: "stopped", unit: u.id });
   if (!going && u.wind === 0 && !has(u, "frozen")) u.idle++;
   if (u.on.length) {
@@ -566,7 +570,8 @@ function cross(b: Battle, ev: RushEvent[]): void {
     const points = side === u.side ? unitDef(b, side, u.kind).points : baseDef(u.kind).points;
     const s = b.sides[side];
     s.points += points;
-    if (side === u.side) s.bar = Math.min(RUSH.bar.max, s.bar + RUSH.bar.crossBack);
+    // (A broker's tiny pawns give no bar back, or a row of brokers would pay for itself.)
+    if (side === u.side && u.kind !== "tiny") s.bar = Math.min(RUSH.bar.max, s.bar + RUSH.bar.crossBack);
     ev.push({ e: "crossed", unit: u.id, side, kind: u.kind, points, x: u.x });
     return false;
   });

@@ -876,13 +876,13 @@ test("your two pages (Eric, Dec 30): View private profile and View public profil
   }
   // Someone else's: no tab, ••• as it was, every part in the same place.
   await page.setViewportSize(sizes()[0]!);
-  const mine = (await layout(page)) as Record<string, number[]>;
+  const mine = (await settled(page, () => layout(page))) as Record<string, number[]>;
   await routeProfile(page, demoProfile());
   await page.goto(`/profile/${DEMO_ID}?nolanding&lang=en`);
   await loaded(page);
   await expect(page.locator(".pp-yours")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "More options" })).toBeEnabled();
-  const theirs = await layout(page);
+  const theirs = await settled(page, () => layout(page));
   for (const k of [".pp-head", ".pp-avatar", ".pp-actions", ".pp-ranked", ".pp-name"]) expectSameBoxes({ [k]: theirs[k]! }, { [k]: mine[k]! });
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });

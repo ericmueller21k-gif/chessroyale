@@ -5,6 +5,9 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
 
 ## How it works today
 
+- **What stands around a board** (Dec 30; [2026-12-30-board-edges.md](../decisions/2026-12-30-board-edges.md)): the nearest ink above and below is 7 px from it (`--edge` in styles.css, `.edge-over`, `.edge-under`; the clock
+  bars, `--timer-bar-h`, lie inside), and the rows are as wide as the board as drawn (`--board-px`, `--board-x`, `--board-slack` on the screen: `useBoardEdges`, or a boss fight's `lineUpWithBoard`, written as the board sizes itself: `BOARD_SIZED`). The pieces taken: `captures.ts` `takenAt`, `TakenLine` under a
+  board, `TakenSide` in the boss dock. The 50 v 50, its vote and boss fights so far, and the 1 v 1. Another screen: a line in `SCREENS`, `e2e/board-edges.spec.ts` (every key size; `board-ink.ts` reads the pixels).
 - **Our own board** (Oct 12, 2026), on every screen that draws one: Crowd, raids, Boss alone, Squads, replays, votes,
   the finals, the God King's moments, Classic, the mini boards and the live window (the tiny boards are an SVG of their
   own). It replaced chessground, which is GPL-3 and doesn't fit a game whose source stays closed: Eric played both side
@@ -73,7 +76,7 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
   `account.ts accountBoards`; its `[data-board-colors="<id>"]` rules made from core's `boardVars`). A board with its own frame (Santa's Board,
   and the keeper's three winter boards since Dec 19: core `WINTER_BOARDS`, Peppermint, Snow and Cranberry, unlocked by beating Santa: shop.md)
   draws that picture (`--sq-edge`, cut `--sq-edge-slice` from each side and its sides repeated `--sq-edge-repeat: round`: the lights), and it may
-  be wider at its sides on a small board (`--sq-edge-scale`, 1.4 for the lights so they read on a phone; never past 10 px; its top and bottom
+  be wider at its sides on a small board (`--sq-edge-scale`, 1.4 for the lights so they read on a phone; never past 10 px; 4.5 px over and under, 6.3 at the sides at most, in a 1 v 1, the 50 v 50 and boss fights, inside their 7 px; its top and bottom
   keep the usual room, since a line of text sits just above the board: e2e `board-colors.spec.ts` checks the frame stays below it). The
   lights' twinkle lies over their frame in `.hb-container::after` and `.hb::after` (`--sq-twinkle`, `--sq-twinkle-a`, `-b`; none on
   every other board; shop.md). The edge widths (`--edge-w`, `--edge-side`) are set on `.hb` so the frame and the twinkle share them. Every board sets all its frame's variables, so
