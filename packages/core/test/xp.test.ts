@@ -89,7 +89,7 @@ describe("XP and levels (Eric, Nov 9)", () => {
     expect(XP_NONE_LINES).toEqual({
       short: "No XP: the game ended before move 10.",
       resigned: "No XP: you resigned before move 10.",
-      left: "No XP: you left the match.",
+      left: "No XP: you were removed from the match.",
       guest: "Sign in to earn XP.",
       test: "No XP: test game.",
       banned: "No XP: this account is banned.",

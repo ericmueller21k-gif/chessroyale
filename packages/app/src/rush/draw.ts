@@ -1,9 +1,9 @@
-import { FILES, RANKS, SQUARE, TICK_MS, type CardDef, type PieceId, type RushEvent, type Side, type Unit, type UnitKind } from "@chessroyale/chess/rush";
+import { FILES, RANKS, SQUARE, type CardDef, type PieceId, type RushEvent, type Side, type Unit, type UnitKind } from "@chessroyale/chess/rush";
 import { ACT_MS, BOLT_MS, CRY_MS, EFFECTS, GOING_MS, HERO_DROP_MS, HERO_GOING_MS, HERO_LANDS, POINTS_MS, WALK_MS, WOKEN_MS, crankAt, drawBolt, drawEffect, drawFigure, drawHero, drawPoints, drawWall, heroIn, isDrawn, type EffectId, type FigureLook, type FigureState } from "./figures/index.ts";
 import { Stage, type View } from "./champ-fx/stage.ts";
 import { EASE_MS, GAITS, LEAP_MS, coilOf, PIECE_SIZE, STAGGER, Sharpness, TIRED_STEPS, reachesOf, recoil, squash, stanceOf, type Met } from "./feel.ts";
 import { heroReady } from "./ready.ts";
-import { unitDef, upgradesOf } from "./rules.ts";
+import { STEP_MS, unitDef, upgradesOf } from "./rules.ts";
 import { trickShows } from "./tricks.ts";
 import type { Runner } from "./runner.ts";
 
@@ -181,7 +181,7 @@ export class Painter {
         const l = this.look(e.unit, now);
         l.hop = l.act = now;
         const u = of(e.unit);
-        l.hopMs = (u?.on.find((o) => o.effect === "hopping")?.left ?? 7) * TICK_MS;
+        l.hopMs = (u?.on.find((o) => o.effect === "hopping")?.left ?? 7) * STEP_MS;
         if (u) effect("dust", u.x, u.y);
       } else if (e.e === "turned") {
         this.look(e.unit, now).turn = now;
@@ -480,7 +480,7 @@ export class Painter {
       const at = crankAt({ x, y }, { kind: friend.kind, x: this.px(f.x) + f.aside * sq, y: this.py(f.y) + sq * FEET, up: friend.dir === 1, px: sq * PIECE_SIZE * (isDrawn(friend.kind) ? 1 : 1.6) }, t);
       ({ x, y } = at);
     }
-    this.figure(u.kind, u.side, drop ? "drop" : state, t, x, y, up, u.dx, u.wind * TICK_MS, grow, alpha, look, tall);
+    this.figure(u.kind, u.side, drop ? "drop" : state, t, x, y, up, u.dx, u.wind * STEP_MS, grow, alpha, look, tall);
 
     const size = sq * big;
     // Turned back: an arrow says it's walking home, and swings around as the piece is about to.

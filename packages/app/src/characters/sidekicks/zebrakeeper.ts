@@ -1,6 +1,6 @@
 /**
  * Rolling Dough's Shopkeeper (Nov 11): the counter zebra in a baker's paper cap and a white apron, the crew's rig
- * (town/shops/zebra-rig.ts, the art branch's crew-zebra at Nov 10). His look and his idle are the art's stand-in, word for word
+ * (characters/zebra-rig.ts, the art branch's crew-zebra at Nov 10). His look and his idle are the art's stand-in, word for word
  * (claude/boss-art scripts/boss-art/bakery-view.ts `KEEPER`, in Eric's approved stills of Nov 11: "Looks great"); Eric took the
  * default (the director's note, Nov 11: "the counter zebra in a baker's cap is the shopkeeper"). The sheet's other rows (walk, sit,
  * wave) are the rig's plain moves: the bake needs them (scripts/bake-sidekicks.ts), the shop shows only his idle. He keeps the shop
@@ -12,7 +12,7 @@
  */
 import type { Anim, Character } from "../sprite.ts";
 import { lazyAnim } from "../sprite.ts";
-import { ARMS, FOOT, frame, H, PARTS, W, ZEBRA_PALETTE, type Look, type Pose } from "../../town/shops/zebra-rig.ts";
+import { ARMS, FOOT, frame, H, PARTS, W, ZEBRA_PALETTE, type Look, type Pose } from "../zebra-rig.ts";
 
 const KEEPER: Look = { id: "zck", hat: "paper", top: "apron", seed: 7 };
 const FOLD: Pose = { armF: ARMS.fold, armN: ARMS.foldN, mouth: "smile" };

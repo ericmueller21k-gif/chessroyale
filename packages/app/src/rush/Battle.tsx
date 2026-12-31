@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "preact/hooks";
-import { FILES, TICK_MS, type CardId, type ChampionDef, type ChampionId, type PieceId, type RushEvent, type Side, type Unit } from "@chessroyale/chess/rush";
+import { FILES, type CardId, type ChampionDef, type ChampionId, type PieceId, type RushEvent, type Side, type Unit } from "@chessroyale/chess/rush";
 import { haptic } from "../haptics.ts";
 import { unlockAudio } from "../sound.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
 import { Painter } from "./draw.ts";
 import { outside, type Met } from "./feel.ts";
 import { Fig } from "./Fig.tsx";
-import { extraPoints, BAR_MAX, CARDS, CHAMP_BAR, HAND, TIME_STEPS, TO_WIN, ONE_NUMBER, TRAY, cardDef, championDef, heroesIn, unitDef, units, whyNot } from "./rules.ts";
+import { STEP_MS, extraPoints, BAR_MAX, CARDS, CHAMP_BAR, HAND, TIME_STEPS, TO_WIN, ONE_NUMBER, TRAY, cardDef, championDef, heroesIn, unitDef, units, whyNot } from "./rules.ts";
 import { champion, clockwork, coiled, heard, heroCries, rushSong, tapped } from "./hear.ts";
 import { championSoundSteps, playRush } from "./sounds.ts";
 import { CardFace, cardSaid } from "./CardFace.tsx";
@@ -50,8 +50,8 @@ const KEY_NAMES = "1234567890-=";
 /** A card held this long is being read, so letting go doesn't play it. */
 const READ_MS = 350;
 /** The clock is red for the last 30 seconds, and ticks for the last 10. */
-const LATE_STEPS = 30_000 / TICK_MS;
-const LAST_STEPS = 10_000 / TICK_MS;
+const LATE_STEPS = 30_000 / STEP_MS;
+const LAST_STEPS = 10_000 / STEP_MS;
 
 const seenHints = (): string => {
   try {
@@ -77,7 +77,7 @@ const MOVES: Record<"no" | "hit" | "lit", [Keyframe[], number]> = {
 const nudge = (el: Element | null | undefined, move: keyof typeof MOVES): void => void el?.animate(...MOVES[move]);
 
 const clockText = (steps: number): string => {
-  const s = Math.max(0, Math.ceil((steps * TICK_MS) / 1000));
+  const s = Math.max(0, Math.ceil((steps * STEP_MS) / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
@@ -317,10 +317,10 @@ function OneBattle({ decks, champs, skill, onBack, onEnd, still, again }: RushBa
         wasShort[i] = isShort;
         return `${c}${no}`;
       }).join();
-      const secs = Math.ceil((TIME_STEPS - b.tick) / (1000 / TICK_MS));
+      const secs = Math.ceil((TIME_STEPS - b.tick) / (1000 / STEP_MS));
       if (on && secs !== second && secs > 0 && TIME_STEPS - b.tick <= LAST_STEPS) playRush("wind", { notch: secs > 3 ? 0 : 5, level: 0.7 });
       second = secs;
-      const key = `${s.points} ${b.sides[1].points} ${b.level} ${Math.ceil(((TIME_STEPS - b.tick) * TICK_MS) / 1000)} ${can} ${cards} ${champCards}`;
+      const key = `${s.points} ${b.sides[1].points} ${b.level} ${Math.ceil(((TIME_STEPS - b.tick) * STEP_MS) / 1000)} ${can} ${cards} ${champCards}`;
       if (key !== shown) ((shown = key), redraw(0));
     };
     // The bar and both arrows as they start, from the first frame: nothing moves when it's loaded.

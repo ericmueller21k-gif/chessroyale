@@ -959,6 +959,8 @@ export type ServerMessage = { now: number } & (
        * doesn't send it.
        */
       ranked?: true;
+      /** To someone (re)connecting: what this match's votes have changed so far, which a page learns only from each vote's own result. */
+      voted?: Partial<Settings>;
     }
   /**
    * Can't join (or play on). `ended`: the match is over (or long gone), so the app goes home with a note. `banned`:
@@ -1365,6 +1367,8 @@ export type ServerMessage = { now: number } & (
        * `standings` then has `outAtMove` and `perMove`. Missing: not the rework, or an older server.
        */
       podium?: { winner?: string; best: string | null };
+      /** With `podium`: the board as the game ended. */
+      slots?: BoardSlot[];
       /** Boss battle: who won it. */
       bossResult?: "crowd" | "boss" | "draw";
       /** Boss battle: the boss won on time (the Hidden Boss's bullet clock ran out). Missing: not on time, or an older server. */

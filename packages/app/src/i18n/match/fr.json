@@ -1,7 +1,6 @@
 {
   "match.you": "Vous",
   "match.leaveMatch": "Quitter la partie",
-  "match.bankTitle": "Votre temps total restant (réserve) : +5 s par coup, 30 s max par coup",
   "match.showLeaderboard": "Afficher le classement",
   "match.statMove": "Coup",
   "match.statFinal": "Finale",

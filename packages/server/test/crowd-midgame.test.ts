@@ -78,6 +78,41 @@ function setup(settings: Partial<Settings>, seed = 7) {
 }
 
 describe("the 50 v 50's votes during the game online (CROWD_MIDGAME)", () => {
+  it("someone back in the match is told what its votes changed, once with the lobby; a match with no vote says nothing", () => {
+    const L = setup({ ...modeSettings("crowd", { augments: true }), ...WEAK_BOTS, stageRounds: [], firstStageRounds: 1, roundsPerStage: 1, crowdMoveLimit: 30 });
+    L.core.connect(undefined, "Ann", "computer");
+    const token = L.last("p1", "welcome")!.token;
+    L.core.connect(undefined, "Bo", "phone");
+    L.core.message("p1", { t: "start" });
+    L.core.resendTo("p1");
+    expect(L.last("p1", "lobby")!.voted).toBeUndefined();
+    L.playUntil(() => L.core.record.phase === "play");
+    const pregame = L.core.record.voted!;
+    expect(Object.keys(pregame)).toEqual(expect.arrayContaining(["crowdPick", "timeBankSeconds"]));
+    L.core.disconnect("p1");
+    L.core.connect(token, "Ann", "computer");
+    L.core.resendTo("p1");
+    expect(L.last("p1", "lobby")!.voted).toEqual(pregame);
+    // (And the vote during the game: a restart's cut countdown starts from its own move.)
+    L.playUntil(() => L.core.record.phase === "vote");
+    L.core.message("p1", { t: "vote", key: L.last("p1", "midVote")!.vote.key, option: 2 });
+    L.advance(CROWD_MIDGAME.voteSeconds * 1000);
+    L.core.resendTo("p2");
+    expect(L.last("p2", "lobby")!.voted).toEqual({ ...pregame, ...L.last("p1", "midVote")!.vote.patch });
+    expect(L.last("p2", "lobby")!.voted!.crowdStageFrom).toBeDefined();
+  });
+
+  it("the results carry the board as the game ended, for a page that comes back at the end", () => {
+    const L = setup({ ...modeSettings("crowd", { augments: false }), ...WEAK_BOTS, stageRounds: [], firstStageRounds: 1, roundsPerStage: 1, crowdMoveLimit: 8, crowdMidgame: undefined });
+    L.core.connect(undefined, "Ann", "computer");
+    L.core.connect(undefined, "Bo", "phone");
+    L.core.message("p1", { t: "start" });
+    L.playUntil(() => L.core.record.phase === "results");
+    const end = L.last("p1", "results")!;
+    expect(end.podium).toBeDefined();
+    expect(end.slots?.map((x) => x.fen)).toEqual([L.runner().boards.get(L.runner().state.boards[0]!)!.fen]);
+  });
+
   it("after the first cut and the cut to 4 a side: the people still in vote (bots don't), the winner's change on the board, in the overrides and in the message", () => {
     // (A cut every ply: ?rounds=1. People rank first, so both people are still in at the 6th cut.)
     const L = setup({ ...modeSettings("crowd", { augments: true }), ...WEAK_BOTS, stageRounds: [], firstStageRounds: 1, roundsPerStage: 1, crowdMoveLimit: 30 });

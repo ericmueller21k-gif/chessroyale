@@ -1,6 +1,6 @@
 import { RushBattle } from "./Battle.tsx";
 import { championDeck } from "@chessroyale/chess/rush";
-import { CARDS, PIECES, deckFor } from "./rules.ts";
+import { CARDS, PIECES, TO_WIN, deckFor } from "./rules.ts";
 import type { Runner } from "./runner.ts";
 
 /** Rush's scenes (scenes.ts): a battle to play, one mid-fight with 30 pieces that stands still, and the end. */
@@ -52,7 +52,7 @@ export function BattleScene({ is, champs = false }: { is: "live" | "battle" | "e
           : (run) => {
               crowd(run);
               if (champs) champions(run);
-              if (is === "end") ((run.battle.sides[0].points = 21), (run.battle.over = { winner: 0, why: "points" }));
+              if (is === "end") ((run.battle.sides[0].points = TO_WIN), (run.battle.over = { winner: 0, why: "points" }));
             }
       }
     />

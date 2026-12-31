@@ -9990,16 +9990,22 @@ export interface RushPieceSettings {
  * packages/chess/test/rush.test.ts: change a number here and run it.
  */
 export const RUSH = {
-  target: 21,
-  /** The whistle, in steps (5 minutes): the higher score wins; if tied, the next to cross. */
-  endStep: 6000,
-  /** The steps levels 2 and 3 start at (0:45 and 1:45). */
+  /** Eric, Dec 31, after his first battles: "the games too fast should be like first to 100". It was 21. */
+  target: 100,
+  /**
+   * How fast a battle plays on the screen, in percent of 20 steps a second (Eric, Dec 31: "slow down all the movement of the units a hair like 20%
+   * slower without breaking anything"). Everything slows alike, so no piece gets stronger or weaker. The seconds in the rules' files are at 100.
+   */
+  pace: 80,
+  /** The whistle, in steps (10 minutes at this pace: Eric, Dec 31; it was 5): the higher score wins; if tied, the next to cross. */
+  endStep: 9600,
+  /** The steps levels 2 and 3 start at (0:56 and 2:11 on the clock). */
   levelSteps: [900, 2100],
   bar: { start: 4000, max: 10000, perStep: 25, crossBack: 300,
-    /** How fast it fills at each level, in percent of `perStep`. */
-    byLevel: [100, 100, 150],
-    /** More of it for the side that's behind, in percent for each point. */
-    behind: 3,
+    /** How fast it fills at each level, in percent of `perStep` (Eric, Dec 31: "the bar fills too fast"; it was 100, 100 and 150). */
+    byLevel: [85, 85, 130],
+    /** More of it for the side that's behind, in percent for each point (3 when 21 won). */
+    behind: 1,
     /** More of it for each of a side's pieces past the middle and still facing the other side, in percent, for at most `forwardMost` of them (heroes don't count). */
     forward: 0, forwardMost: 5 },
   /** Pieces of a side that can wait for room at once: sent, paid for, and standing in the strip until their home square is clear. */
@@ -10066,8 +10072,8 @@ export const RUSH = {
    * `bar`: the champion bar, in thousandths, as the pieces' bar is (`byLevel`: how fast it fills at each level, in percent). `deck` cards are picked, `shown` of them seen, and `out` of a side's can be out at once.
    */
   champs: {
-    /** Whether champions are in the battles, and the page for your ten on the start page. Off, a battle is pieces alone. */
-    on: false,
+    /** Whether champions are in the battles, and the page for your ten on the start page (on since Dec 31: Eric, "Where are the champion cards?"). Off, a battle is pieces alone. */
+    on: true,
     bar: { start: 1000, max: 8000, perStep: 9, byLevel: [100, 130, 170] },
     deck: 10, shown: 5, out: 2,
     /** What each crossing scores on top of the piece's own points, at each level, in a battle with champions: they hold pieces up, and with one more at level 2 and two at level 3 few battles last until the whistle. */

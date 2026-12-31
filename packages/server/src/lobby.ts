@@ -487,6 +487,8 @@ export interface LobbyRecord {
   placements: Record<string, number>;
   mismatches: number;
   counter: number;
+  /** What this match's votes have changed (each winner's patch, in the overrides too), for anyone who comes back: resendTo. */
+  voted?: Partial<Settings>;
   /** Per-lobby settings: the mode and its options, opening length, plus playtest overrides (rounds, clock, pace, draw rule). */
   overrides?: Partial<Settings> & {
     drawRuleByStage?: DrawRule[];
@@ -1798,7 +1800,7 @@ export class LobbyCore {
     const h = this.human(playerId);
     if (!h) return;
     this.io.send(playerId, { t: "welcome", playerId, token: h.token, code: this.r.code });
-    this.io.send(playerId, this.lobbyMessage("all"));
+    this.io.send(playerId, { ...this.lobbyMessage("all"), ...(this.r.voted ? { voted: this.r.voted } : {}) } as Outgoing);
     this.sendMoves(playerId);
     this.resendPhase(playerId);
     this.resendExtraTime(playerId);
@@ -2826,6 +2828,7 @@ export class LobbyCore {
     // Kept in the overrides, so the settings survive the Durable Object sleeping.
     this.r.overrides = { ...(this.r.overrides ?? {}), ...patch } as LobbyRecord["overrides"];
     this.settings = { ...this.settings, ...patch };
+    this.r.voted = { ...this.r.voted, ...patch };
     this.runner!.patchSettings(patch);
     v.nextAt = this.io.now() + voteResultMs(this.settings);
     this.broadcast(this.voteMessage());
@@ -2848,6 +2851,7 @@ export class LobbyCore {
     const patch = runner.applyMidgame(v.mid!, def.options[result]!.id);
     this.r.overrides = { ...(this.r.overrides ?? {}), ...patch } as LobbyRecord["overrides"];
     this.settings = { ...this.settings, ...patch };
+    this.r.voted = { ...this.r.voted, ...patch };
     v.patch = patch;
     v.nextAt = now + voteResultMs(this.settings);
     this.broadcast(this.voteMessage());
@@ -6650,7 +6654,8 @@ export class LobbyCore {
       winner: winner ? this.nameOf(winner.id) : "",
       lossesByStage: Object.fromEntries(this.r.humans.map((h) => [h.id, runner.player(h.id).lossesByStage])),
       standings: rework ? st.map((row) => ({ ...row, ...(rework.players[row.id] ?? {}) })) : st,
-      ...(rework ? { podium: rework.podium } : {}),
+      // (With the last position: the headline's "by checkmate" and move number, for a page that comes back at the end.)
+      ...(rework ? { podium: rework.podium, slots: this.slots() } : {}),
       ...(this.settings.mode === "crowd" ? { gameWinner: runner.gameWinner() } : {}),
       ...(runner.boss?.result ? { bossResult: runner.boss.result } : {}),
       // (The Hidden Boss's bullet clock ran out: he won on time. Read in the same event as the battle ended.)

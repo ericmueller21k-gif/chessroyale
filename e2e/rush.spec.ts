@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { RUSH } from "@chessroyale/core";
 import { asAdmin, test } from "./helpers.ts";
 
 /**
@@ -68,11 +69,11 @@ test("a battle from Rush's page: tap a piece to send it, aim, win, play again, a
   expect((await mine(page)).map((u) => u.kind)).not.toContain("queen");
   expect(await battle(page, (b) => b.sides[0]!.bar)).toBeGreaterThanOrEqual(500);
 
-  // The 21st point ends it, and says so.
-  await page.evaluate(() => {
+  // The last point ends it, and says so.
+  await page.evaluate((points) => {
     const you = (window as Rush).__rush!.run.battle.sides[0]!;
-    [you.points, you.bar] = [20, 5_000];
-  });
+    [you.points, you.bar] = [points, 5_000];
+  }, RUSH.target - 1);
   await h.down(pawn.x, pawn.y);
   await h.up();
   await page.waitForFunction(() => {
@@ -82,7 +83,7 @@ test("a battle from Rush's page: tap a piece to send it, aim, win, play again, a
     return !!b.over;
   });
   await expect(phase(page)).toHaveAttribute("data-phase", "end");
-  await expect(page.getByRole("heading", { name: /^You win 2\d to \d+$/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: new RegExp(`^You win ${String(RUSH.target).slice(0, -1)}\\d to \\d+$`) })).toBeVisible();
 
   await page.getByRole("button", { name: "Play again" }).click();
   await inBattle(page);

@@ -719,6 +719,8 @@ export function stagesAhead(s: CutSettings, stage: number, fromMove: number): { 
   const out: { size: number; from: number; to: number }[] = [];
   let from = fromMove;
   for (let i = stage; i <= cuts.length; i++) {
+    // (A new game during the match, "Play on or start over?": its stage counts from that game's own first move.)
+    if (s.crowdStageFrom?.stage === i) from = s.crowdStageFrom.move + 1;
     const size = i === 0 ? CROWD_SIDE : cuts[i - 1]!.keep;
     const moves = Math.max(1, Math.ceil(roundsInStage(s, i) / 2));
     const to = i < cuts.length ? from + moves - 1 : (s.crowdMoveLimit ?? from + moves - 1);

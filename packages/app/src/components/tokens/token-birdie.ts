@@ -1,9 +1,8 @@
 // Copied as drawn from the art branch `claude/boss-art` (scripts/boss-art/out/token-birdie/token-birdie.ts at 0746234e, approved Nov 23):
-// only the import line changed.
+// only the import line changed, and what every token's coin shares is coin.ts's.
 import type { Character, Frame, Part, Speck } from "../../characters/sprite.ts";
+import { C, rad, W } from "./coin.ts";
 
-const C = 20; // the coin's middle (pixel corner)
-const rad = (x: number, y: number) => Math.hypot(x + 0.5 - C, y + 0.5 - C);
 const inside = (x: number, y: number) => rad(x, y) < 14.2;
 
 /** A part painted pixel by pixel in frame coordinates. */
@@ -148,7 +147,6 @@ const tie = paint(17, 28, 6, 3, (x, y) => {
   return k === "." || !inside(x, y) ? null : k;
 });
 
-const W = (part: string, at: readonly [number, number]) => ({ part, x: at[0], y: at[1] });
 const layersOpen = [W("disc", disc.at), W("body", body.at), W("head", head.at), W("tie", tie.at), W("eyes", eyes.at), W("cap", cap.at), W("badge", badge.at)];
 const layersShut = layersOpen.map((l) => (l.part === "eyes" ? { ...l, part: "shut" } : l));
 

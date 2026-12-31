@@ -1,3 +1,4 @@
+import { RUSH } from "@chessroyale/core";
 import { expect, type Page } from "@playwright/test";
 import { asAdmin, test } from "./helpers.ts";
 
@@ -77,12 +78,12 @@ test("time up: a tie says what decides it on one line, clear of their arrow; a d
   await isOn(page);
   const text = page.locator(".rb-clock span");
   const end = (points: [number, number]) =>
-    page.evaluate((points) => {
+    page.evaluate(([points, whistle]) => {
       const b = (window as any).__rush.run.battle;
-      b.tick = 5_999;
+      b.tick = whistle - 1;
       b.units = [];
       b.sides.forEach((s: { points: number }, i: number) => (s.points = points[i]!));
-    }, points);
+    }, [points, RUSH.endStep] as const);
   await end([4, 4]);
   await expect(text).toHaveText("Next to cross wins");
   for (const width of info.project.name === "phone" ? [360, 390, 768] : [1366]) {
@@ -159,7 +160,7 @@ test("the first piece you send is told with what it's worth across, and the hint
   await isOn(page);
   await page.locator('[data-piece="pawn"]').dispatchEvent("pointerdown", { pointerId: 7, pointerType: "touch", button: 0 });
   const hint = page.locator(".rb-hint.cross");
-  await expect(hint).toHaveText("A Pawn that gets across scores 1 point. The first side to 21 wins.");
+  await expect(hint).toHaveText("A Pawn that gets across scores 1 point. The first side to 100 wins.");
   await expect(hint).toHaveCount(0, { timeout: 15_000 });
 });
 
@@ -226,7 +227,9 @@ test("a champion's card: gray till both bars can pay, one tap plays it, and noth
   const now = await row();
   expect(now.filter((_, i) => i !== 2)).toEqual(was.filter((_, i) => i !== 2));
   expect(now[2]).not.toBe(was[2]);
-  expect(await places()).toEqual(before);
+  expect((await places()).filter((_, i) => i !== 2)).toEqual(before.filter((_, i) => i !== 2));
+  // (The one tapped is a little smaller under the finger, `.rb-slot.full:active`: it comes back as it lets go.)
+  await expect.poll(places).toEqual(before);
 });
 
 test("two quick taps on a champion's card play one champion, and the row answers after them", async ({ page }, info) => {
