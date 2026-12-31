@@ -91,6 +91,11 @@
   gap: 10px;
   align-content: start;
 }
+.rk-turning {
+  grid-column: 1 / -1;
+  margin: 0;
+  line-height: 1.35;
+}
 .rk-piece {
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr);

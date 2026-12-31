@@ -66,7 +66,9 @@ PLAYABLE.forEach((def) => {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(`${BASE}&boss=${def.id}&barslot=1`);
     await bossAloneFromHome(page);
-    await expect(page.locator(".boss-bar")).toBeVisible({ timeout: 60_000 });
+    // (His battle under way: his entrance is a screen of its own (.boss-screen) with its own bar, and a bar measured as the one gives way to the
+    // other is no longer on the page. A slow machine was still at his entrance at the third size.)
+    await expect(page.locator(".screen.game:not(.boss-screen) .boss-bar")).toBeVisible({ timeout: 60_000 });
     await expect(page.locator(".boss-name strong")).toHaveText(def.name);
     for (const [w, h] of SIZES()) {
       await page.setViewportSize({ width: w, height: h });

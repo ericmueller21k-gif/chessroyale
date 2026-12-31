@@ -1,4 +1,4 @@
-import { type Battle, type CardDef, type PieceId, type UnitKind } from "@chessroyale/chess/rush";
+import { isTurned, type Battle, type CardDef, type PieceId, type Unit, type UnitKind } from "@chessroyale/chess/rush";
 import { unitDef } from "./rules.ts";
 
 /**
@@ -58,6 +58,18 @@ export function stanceOf(kind: PieceId | "tiny", went: number): Stance {
 export const squash = (ms: number, blow: number): number => (ms < 0 || ms > 320 ? 1 : 1 - 0.3 * blow * Math.exp(-ms / 85) * Math.cos(ms / 42));
 /** And how far it's knocked back, in squares. */
 export const recoil = (ms: number, blow: number): number => (ms < 0 || ms > 240 ? 0 : 0.17 * blow * Math.sin((ms / 240) ** 0.5 * Math.PI));
+
+/** A turned piece turns forward again by itself, and winds itself up for it over the last this many steps (a second). */
+export const COIL_STEPS = 20;
+/** The steps until a turned piece turns forward by itself: 0 if it isn't about to, or has no wind to. (`back` is every piece's in the rules' next round; a queen keeps hers in `next` until then.) */
+const backIn = (u: Unit): number => (!isTurned(u) || u.wind <= 0 ? 0 : ((u as Unit & { back?: number }).back ?? (u.kind === "queen" ? u.next : 0) ?? 0));
+/** How far it is wound up for its turn, 0 to 1 (`part`: how far into the next step). */
+export const coilOf = (u: Unit, part = 0): number => {
+  const left = backIn(u);
+  return left && left <= COIL_STEPS ? Math.min(1, (COIL_STEPS - left + part) / COIL_STEPS) : 0;
+};
+/** It starts at the next step. */
+export const coilsNext = (u: Unit): boolean => backIn(u) === COIL_STEPS + 1;
 
 /** Two pieces of the two sides that have just come together, and with how much weight (0 to 1). */
 export interface Met { a: number; b: number; x: number; y: number; weight: number }

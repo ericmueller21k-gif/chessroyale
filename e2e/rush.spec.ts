@@ -112,6 +112,33 @@ test("a battle stands still while its tab is hidden, and goes on from there", as
   await expect.poll(() => battle(page, (b) => b.tick)).toBeGreaterThan(at);
 });
 
+test("a phone turned sideways, with the page covered, pauses the battle; a tablet's own sideways layout doesn't", async ({ page }, info) => {
+  const phone = info.project.name === "phone";
+  const [w, h] = !phone ? [1024, 768] : [390, 844];
+  await page.setViewportSize({ width: w, height: h });
+  await page.goto("/?scene=rush-live");
+  await inBattle(page);
+  const cover = page.getByRole("dialog", { name: "Turn your phone upright" });
+  // (A tablet's size and a computer's: no cover, and the battle goes on.)
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await expect(cover).toBeHidden();
+  const from = await battle(page, (b) => b.tick);
+  await expect.poll(() => battle(page, (b) => b.tick)).toBeGreaterThan(from + 5);
+  await expect(phase(page)).toHaveAttribute("data-phase", "on");
+  if (!phone) return;
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(cover).toBeVisible();
+  await expect(phase(page)).toHaveAttribute("data-phase", "paused");
+  const at = await battle(page, (b) => b.tick);
+  await page.setViewportSize({ width: w, height: h });
+  await expect(cover).toBeHidden();
+  await page.waitForTimeout(600);
+  expect(await battle(page, (b) => b.tick), "the battle went on under the cover").toBe(at);
+  await page.getByRole("button", { name: "Resume" }).click();
+  await inBattle(page);
+  await expect.poll(() => battle(page, (b) => b.tick)).toBeGreaterThan(at);
+});
+
 /** Where a tile isn't whole: its drawing's own pixels touching its canvas's edge, or its words past its box or over each other. */
 const cut = (page: Page) =>
   page.evaluate(() => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Battle, PieceId, RushEvent, Unit } from "@chessroyale/chess/rush";
 import { RUSH } from "@chessroyale/core";
-import { GAITS, Meetings, Sharpness, reachesOf, recoil, squash, stanceOf } from "../src/rush/feel.ts";
+import { COIL_STEPS, GAITS, Meetings, coilOf, Sharpness, reachesOf, recoil, squash, stanceOf } from "../src/rush/feel.ts";
 import { PIECES, TRAY, cardDef, newBattle, step, units } from "../src/rush/rules.ts";
 import { Runner } from "../src/rush/runner.ts";
 
@@ -12,6 +12,22 @@ const put = (b: Battle, side: 0 | 1, kind: PieceId, y: number): Unit => {
   b.units.push(u);
   return u;
 };
+
+describe("a turned piece", () => {
+  it("winds itself up over the last second before it turns forward: seen more and more, and heard once", () => {
+    const heard: number[] = [];
+    const run = new Runner(1, [[], []], "easy", (_e, _met, coils) => heard.push(...coils.map((u) => u.id)));
+    const q = Object.assign(put(run.battle, 0, "queen", 4000), { dir: -1, next: RUSH.queen.back });
+    const seen: number[] = [];
+    while (q.dir === -1 && seen.length < 200) (run.stepOnce(), seen.push(coilOf(q)));
+    expect(q.dir).toBe(1);
+    expect(seen.filter((c) => c > 0)).toHaveLength(COIL_STEPS - 1);
+    expect(seen.slice(0, -1)).toEqual([...seen.slice(0, -1)].sort((a, b) => a - b));
+    expect(Math.max(...seen)).toBeGreaterThan(0.9);
+    expect(coilOf(q)).toBe(0);
+    expect(heard).toEqual([q.id]);
+  });
+});
 
 describe("a tap on a piece", () => {
   const start = (bar: number) => {
@@ -53,6 +69,18 @@ describe("a tap on a piece", () => {
     expect([tap("knight"), tap("pawn"), tap("pawn")]).toEqual([null, null, "bar"]);
     run.stepOnce();
     expect(run.battle.units.length + run.battle.sides[0].waiting.length).toBe(2);
+  });
+  it("after the last point, it's refused and takes nothing", () => {
+    const { run, heard, tap } = start(5000);
+    run.battle.sides[0].points = RUSH.target - 1;
+    Object.assign(put(run.battle, 0, "pawn", 7_990), { wind: 400 });
+    for (let n = 0; n < 40 && !run.battle.over; n++) run.stepOnce();
+    expect(run.battle.over?.winner).toBe(0);
+    run.advance(200);
+    const bar = run.bar;
+    expect(tap("pawn")).toBe("over");
+    run.advance(200);
+    expect([run.tapped, run.bar, heard.some((e) => e.e === "sent" && e.side === 0)]).toEqual([[], bar, false]);
   });
   it("too early, it's refused at once and takes nothing", () => {
     const { run, heard, tap } = start(2000);

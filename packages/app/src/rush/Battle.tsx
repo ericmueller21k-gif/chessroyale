@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "preact/hooks";
-import { FILES, TICK_MS, type CardId, type PieceId, type RushEvent } from "@chessroyale/chess/rush";
+import { FILES, TICK_MS, type CardId, type PieceId, type RushEvent, type Unit } from "@chessroyale/chess/rush";
 import { haptic } from "../haptics.ts";
 import { unlockAudio } from "../sound.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
@@ -7,7 +7,7 @@ import { Painter } from "./draw.ts";
 import { outside, type Met } from "./feel.ts";
 import { BAR_MAX, CARDS, HAND, TIME_STEPS, TO_WIN, ONE_NUMBER, TRAY, cardDef, heroesIn, unitDef, units } from "./rules.ts";
 import { Fig } from "./Fig.tsx";
-import { clockwork, heard, heroCries, rushSong, tapped } from "./hear.ts";
+import { clockwork, coiled, heard, heroCries, rushSong, tapped } from "./hear.ts";
 import { playRush } from "./sounds.ts";
 import { CardFace, cardSaid } from "./CardFace.tsx";
 import type { Skill } from "./kept.ts";
@@ -97,6 +97,12 @@ export function RushBattle(props: RushBattleProps) {
   return <OneBattle key={game} {...props} again={() => setGame(game + 1)} />;
 }
 
+/** Nobody can see the battle: its page is hidden, or a phone held sideways has index.html's "Turn your phone upright" over it (its own style says when). */
+const unseen = (): boolean => {
+  const cover = document.getElementById("rotate-lock");
+  return document.hidden || (!!cover && getComputedStyle(cover).display !== "none");
+};
+
 function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProps & { again: () => void }) {
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const [phase, setPhase] = useState<Phase>("loading");
@@ -129,9 +135,9 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
   const slots = useRef<(CardId | null)[]>(Array(HAND).fill(null));
 
   const live = useMemo(() => {
-    const told: { on: (e: RushEvent[], met: Met[]) => void } = { on: () => {} };
+    const told: { on: (e: RushEvent[], met: Met[], coils: Unit[]) => void } = { on: () => {} };
     const seed = Math.floor(Math.random() * 2 ** 31);
-    const run = new Runner(seed, decks(), skill, (e, met) => told.on(e, met));
+    const run = new Runner(seed, decks(), skill, (e, met, coils) => told.on(e, met, coils));
     return { run, told, aim: run.battle.sides[0].aim, painter: null as Painter | null };
   }, []);
   const { run } = live;
@@ -155,6 +161,7 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
   const pay = (c: Parameters<Runner["ask"]>[0], cost: number, box: Element | null | undefined): boolean => {
     const had = run.bar;
     const no = run.ask(c, performance.now());
+    if (no === "over") return false;
     if (no) {
       nudge(box, "no");
       playRush("refused");
@@ -218,10 +225,11 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
     let whole = -1;
     let n = 0;
     live.painter = painter;
-    live.told.on = (events, met) => {
+    live.told.on = (events, met, coils) => {
       painter.hear(events, run, performance.now(), met);
       // (Yours were heard as you tapped them.)
       heard(events, met, run.battle, true);
+      coiled(coils);
       for (const e of events) {
         if (e.e === "card") setNote({ text: cardDef(e.card).name, side: e.side, right: e.file < FILES / 2, n: ++n });
         else if (e.e === "drew" || e.e === "sent") (e.e === "drew" || e.kind.startsWith("hero:")) && nextHeroes();
@@ -329,12 +337,13 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
         return;
       }
       clearInterval(t);
-      if (!document.hidden) {
+      const waits = unseen();
+      if (!waits) {
         setRisen(WORDS.go);
         playRush("send");
       }
-      // (Hidden as it ends, it waits for you: the page comes back to a pause, never to a battle under way.)
-      setPhase(document.hidden ? "paused" : "on");
+      // (Out of sight as it ends, it waits for you: the page comes back to a pause, never to a battle under way.)
+      setPhase(waits ? "paused" : "on");
     }, COUNT_MS);
     return () => clearInterval(t);
   }, [phase]);
@@ -368,7 +377,7 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
 
   // The keys, heard by the window. (Named by their places: 1 to = send a piece, Q to T play a card.)
   useLayoutEffect(() => {
-    const away = () => now.current.phase === "on" && document.hidden && setPhase("paused");
+    const away = () => now.current.phase === "on" && unseen() && setPhase("paused");
     const down = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || (e.target as Element | null)?.closest?.("input, textarea, [contenteditable]")) return;
       if (now.current.phase !== "on") return;
@@ -386,9 +395,11 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
       e.stopPropagation();
     };
     document.addEventListener("visibilitychange", away);
+    addEventListener("resize", away);
     addEventListener("keydown", down, true);
     return () => {
       document.removeEventListener("visibilitychange", away);
+      removeEventListener("resize", away);
       removeEventListener("keydown", down, true);
     };
   }, []);
