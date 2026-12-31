@@ -13,7 +13,8 @@ nothing but on the device, and isn't translated.
   address is home's. Its code loads only then (`App.tsx`, `RushScreen`).
 - **The start page** (`Start.tsx`): PLAY, the computer's level, Open packs and My deck. My deck is greyed until packs are opened. Packs, the
   deck and the battle are inner steps (`useInnerStep`), so Back closes them to the start page.
-- **PLAY** plays your deck, filled from your own cards if it's short of 20. With no packs opened it plays a ready-made one.
+- **PLAY** plays your deck, filled from your own cards if it's short of 20 (`cards.ts`, `fillDeck`). With no packs opened it plays a
+  ready-made one. The computer gets a new ready-made deck each battle.
 - **The battle** is `RushBattle` in `Battle.tsx` (props: `decks`, asked for again at each new battle, `skill`, `onBack`), opened by
   `battle-place.tsx`. `runner.ts` steps the rules and gives what's between two steps, `draw.ts` draws the board on one canvas, `controls.ts`
   is the hold that winds a piece, and `rules.ts` is its door to the rules.
@@ -25,8 +26,11 @@ nothing but on the device, and isn't translated.
 - **My deck** (`Deck.tsx`): 20 places (a tap takes a card out), your cards (a tap adds one), and the card you last touched, whole. At most 3
   of a card and 1 of a legendary.
 - **A card's face** (`CardFace.tsx`): `tall`, `row` and `mini`, sized from the box it's in, its edge its rarity in the crates' colors.
-- **Where the cards come from:** `cards-source.ts` only. **Its cards are made up** until the real ones land in `packages/chess/src/rush/cards/`.
+- **Its picture** (`CardPicture.tsx`): a boss's face for his power and all of him for his hero card, a champion whole (his file loads the first
+  time a card shows him), and an upgrade's piece in steel or gold.
 - **Kept** (`kept.ts`): `hunchess.rush` in this device's storage. A card that's gone since is dropped as it's read.
+
+The cards themselves, their prices, the packs' mix and the deck built for you are in `packages/chess/src/rush/cards/`.
 
 ## Tests
 

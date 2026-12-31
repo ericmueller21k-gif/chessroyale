@@ -35,7 +35,8 @@ export function CardFace({ card, shape }: { card: CardDef; shape: CardShape }) {
             <>
               <span class="rc-text">{card.text}</span>
               <span class="rc-kind">
-                {tierInfo(card.rarity).name} · {KIND[card.type]} · Level {card.tier}
+                {tierInfo(card.rarity).name} · {KIND[card.type]}
+                {shape === "row" && ` · Level ${card.tier}`}
               </span>
             </>
           )}
