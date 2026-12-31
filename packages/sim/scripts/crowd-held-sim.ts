@@ -260,6 +260,7 @@ export function todayOf(fair: readonly FairMove[][], pos: readonly Held[][], rat
   const deep = (m: number) => fair[m]!.map((f, i) => (skipReason(f) === null ? deepOf(f, pos[m]![i]!) : f));
   const ref = (i: number) => referenceStrength(sums.slice(Math.max(0, i - 10), i).map((s) => s.perf), rating(i));
   let [best, review, pool] = [0, 0, 0];
+  const levels: number[] = [];
   const all: (FairSummary & { at: number; deepDone: boolean })[] = [];
   fair.forEach((f, m) => {
     const at = (m + 1) * 43_200_000;
@@ -273,11 +274,12 @@ export function todayOf(fair: readonly FairMove[][], pos: readonly Held[][], rat
       lv = rank[playerLevel([...sums, s], at + 1).level];
     }
     sums.push(s);
+    levels.push(lv);
     best = Math.max(best, lv);
     if (lv >= 2 && !review) review = m + 1;
     if (lv === 3 && !pool) pool = m + 1;
   });
-  return { review, pool, s: sums.map((s) => Math.round(s.score * 100) / 100), out: fair.length >= FAIRPLAY.release.lookAt ? looksHuman(all.slice(0, FAIRPLAY.release.lookAt), 1) : null };
+  return { review, pool, lv: levels, s: sums.map((s) => Math.round(s.score * 100) / 100), out: fair.length >= FAIRPLAY.release.lookAt ? looksHuman(all.slice(0, FAIRPLAY.release.lookAt), 1) : null };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -315,6 +317,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
             xs.push(pos);
             if (skipReason(f) === null) ps.push(roomPick(pos, room, move));
           }
+          // (ENDBY: the later picks counted from the match's nth counted one instead of from ply 28.)
+          if (process.env.ENDBY) ps.forEach((x, i) => (x.end = i >= Number(process.env.ENDBY)));
           picks.push(ps);
           fair.push(fs);
           at.push(xs);
@@ -356,13 +360,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     };
     const FIRST = [[7.5, 10, 5.5], [3, 4, 3], [5, 4, 7, 2.2, 3]] as const;
     const AGAIN = [[5, 7, 4.5], [2, 3, 2], [4, 3, 6, 1.7, 2.5]] as const;
-    /** A stay's way out by the record: ahead by `by` nats with `least` counted moves. */
-    const out = (b: By, by: number, least: number) => b.n!.findIndex((n, m) => n >= least && Math.min(b.clear![m]!, b.late![m]!, b.tail![m]!) <= -by) + 1;
-    const LADDERS: Record<string, { stays: readonly (readonly [number, number])[]; again: typeof FIRST | typeof AGAIN }> = {
+    /** A stay's way out by the record: ahead by `by` nats with `least` counted moves; by the later picks alone (somebody prepared) with `late` and `most`. */
+    const out = (b: By, by: number, least: number, late = by, most = least) =>
+      b.n!.findIndex((n, m) => (n >= least && b.clear![m]! <= -by) || (n >= most && Math.min(b.late![m]!, b.tail![m]!) <= -late)) + 1;
+    const LADDERS: Record<string, { stays: readonly (readonly number[])[]; again: typeof FIRST | typeof AGAIN }> = {
       "a look a match": { stays: Array.from({ length: 9 }, () => [2.5, 40] as const), again: FIRST },
-      ladder: { stays: [[1.5, 25], [3.5, 60]], again: FIRST },
-      "ladder, back sooner": { stays: [[1.5, 25], [3.5, 60]], again: AGAIN },
-      "ladder, quicker": { stays: [[1, 20], [3, 60]], again: AGAIN },
+      ladder: { stays: [[1.5, 25], [3.5, 60]], again: AGAIN },
+      "ladder, later picks strict": { stays: [[1.5, 25, 3.5, 60], [3.5, 60, 99]], again: AGAIN },
+      "quicker, later picks strict": { stays: [[1, 20, 3, 60], [3.5, 60, 99]], again: AGAIN },
     };
     for (const w of [...HONEST, ...APART, ...USERS].filter((x) => only.test(x.name)))
       for (const stops of w.honest ? [false] : [false, true])
@@ -380,7 +385,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
               let n = 0;
               if (lad) {
                 const rule = lad.stays[stays - 1];
-                if (rule) n = out(readings(stay.map((x) => x.ps), []).by, rule[0], rule[1]);
+                if (rule) n = out(readings(stay.map((x) => x.ps), []).by, rule[0]!, rule[1]!, rule[2], rule[3]);
               } else if (stays === 1) {
                 const at = FAIRPLAY.release.lookAt;
                 const deep = stay.slice(0, at).map((x, k) => ({ ...matchSignals(x.fs.map((f, j) => (skipReason(f) === null ? deepOf(f, x.xs[j]!) : f)), referenceStrength([], w.rating(k))), at: (k + 1) * 43_200_000, deepDone: true }));
