@@ -116,3 +116,57 @@ job and an answer, simple and fun, and a queen should feel like a queen: rare, e
 - Yours: `RUSH` in settings.ts, `units.ts`, `sim.ts`, `bot.ts`. Not yours: anything in packages/app (another helper works on how it feels). If a
   piece's rule changes, tell the director what the screen should show.
 Deliver: the sha, the table of pieces before and after, each rule in one sentence, the report updated, the app, server, core and Rush suites once.
+
+
+## Eric's rules of Dec 31, 06:33 to 06:45Z (they replace anything older in design.md or above)
+
+1. **Tap to send.** Tap a piece in the tray: it goes out at once in your arrow's file and the meter drops by its fixed cost. No holding, no notches.
+2. **Every piece can cross alone** if nothing touches it, with little to spare. Being blocked, shoved or turned uses its wind up, so it usually
+   stops before the far side.
+3. **The Hand is a key piece.** It walks up and winds every friend it touches full again, walking or stopped.
+4. **A stopped piece never disappears by itself.** It stands there, in the way, until something kills it (a zap, a burst, a card…), a hand winds
+   it, or it's pushed off an edge: off the far side it counts as across, off its own side it gives the other side its points, as before.
+5. **Sounds:** mechanical, clockwork, action. "more like cranking style sound … mechanical, like clock turning sound, like when pieces are moving.
+   They should each kind of have their own little like battle cry … not like these like high pitched like dings".
+
+## Part 10: The sounds (fresh helper, branch `claude/rush-sounds`, from `claude/rush-feel`)
+
+You own `packages/app/src/rush/sounds.ts`, its test, and any new sound file beside it (e.g. `cries.ts`, `clockwork.ts`). `Battle.tsx` belongs to
+the screen's helper (session_01JuCWRrr8tSnTUbUmU8WfLD): say in a message which call goes where, and it puts them in. Do nothing to the rules.
+
+Eric's words are rule 5 above. Today's sounds are bells and marimba notes (`tune`, `note` at 784 to 3951 Hz) and he doesn't like them. What he wants
+to hear is a box of wind-up war toys: springs, ratchets, gears, wood and iron, weight.
+- **The clockwork.** While pieces walk you hear them: a low, gritty tick and whirr. One shared bed whose thickness and speed follow how many are
+  walking (never one loop a piece: 60 pieces on a phone), with a slower, heavier tread for the rook, queen, king and heroes. It slows as pieces run
+  down, and a piece stopping has its last few clacks. It must not tire the ear over 5 minutes: keep it under everything else, vary it, and let it go
+  silent when nothing walks.
+- **Sending** a piece: a short, chunky crank (two or three ratchet teeth, a spring let go), heavier for heavier pieces.
+- **The Hand** winding a friend: the crank everyone remembers. A clear rising ratchet, about half a second.
+- **A battle cry for each of the 12 pieces** as it goes out: 0.2 to 0.5 s, its own voice, funny and tough, made of its own stuff (a rook's stone
+  growl, a knight's metal neigh, the queen's war horn, a pawn's little "hup", the clock's rattle, the jester's cackle…). Two or three takes of each
+  so it isn't the same twice running; sending five pawns fast doesn't stack five cries. Heroes use the cry they already have as bosses and
+  champions where one exists (their sound packs are in `characters/`).
+- **Fighting:** shoves are wood and iron with weight, deaths break (springs, a cog rolling away), zaps crackle low, a crossing is a slam and a short
+  brass or drum hit instead of two bells, points a heavy counter wheel clacking over, a card a stamp, level up an engine shifting up.
+- **No dings.** Nothing with a clear ringing note over about 1.2 kHz, no sine bells, no rising three-note tunes. You can't hear, so measure and
+  write it down for each sound: where its energy sits (most of it between 80 Hz and 1.5 kHz, clicks and noise may go higher), its peak, how long, and
+  a picture of its spectrum next to today's. A phone's speaker plays little under about 200 Hz, so each low sound needs some body at 250 to 800 Hz.
+- Made in code as today (characters/synth.ts; no files, nobody else's recordings), quiet enough under a piece's move, at most a few at once, muted
+  and paused as today. Leave a place for a battle song that Eric may bring (one named track, off until there's a file): the clockwork must sit
+  under it.
+- **Deliver:** `stills/rush-sounds` with (a) one WAV or MP3 with every sound in turn, a moment between them, and a text list with the times, (b) a
+  30 s phone clip of a busy battle with the sounds; the tests; then sha and a short report. Push a first full set early: Eric listens and says what to change.
+
+## Part 11: Running down, waiting, wound again (fresh helper, branch `claude/rush-poses`, from `claude/rush-feel`)
+
+You own `packages/app/src/rush/figures/**` and `rush-figures.test.ts`. `draw.ts` and `Battle.tsx` belong to the screen's helper: agree the calls by message.
+Since a stopped piece now stays for good (rule 4), the board fills with them, so at a glance, at 360 x 640, you must tell apart: walking with plenty of
+wind / nearly out / stopped / being wound by a hand. For the 12 pieces (heroes: the simplest thing that works):
+- **Nearly out:** the key turns slowly, steps get short and jerky, the body sags.
+- **Stopped:** slumped, key still, feet flat, still solid and still clearly yours or theirs (the half-color gray that's there now is right). Alive enough
+  to look worth waking: no fade, no ghost.
+- **Being wound:** the Hand reaches down, grips the key and cranks; the piece shudders upright and is off. About half a second, readable when tiny.
+- **Going out:** a small war pose at the moment of its cry (chest out, rears up, raises the scepter…), about a third of a second, while it already moves.
+- No shadows, no fading, figures' sizes unchanged. Frame cost no higher than today (45 pieces).
+- **Deliver:** `stills/rush-poses`: one sheet with the 12 pieces in the four states, both colors, at the size a 360-wide phone shows, and a slow GIF of
+  the hand waking a queen; tests; sha. Push early.

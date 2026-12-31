@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 06:50Z. Rush: stopped pieces never disappear; mechanical sounds (Eric).** All his rules of tonight stand in notes/rush/briefs.md, "Eric's rules of Dec 31". New helpers: Rush 10 sounds (claude/rush-sounds), Rush 11 poses (claude/rush-poses). He may bring a battle song himself.
+
 - **Dec 31, 06:40Z. Rush: the hand is a key piece (Eric).** "you have to add this piece. If you don't, it runs out, and it rewinds up things that stop, like before they cross." So: tap to send, fixed cost and wind. **Every piece, the queen and rook too, can cross if nothing touches it** (Eric: "usually things are getting in their way a little bit, and so they typically die out before"); contact uses the wind up, and a hand that touches a piece, walking or stopped, winds it full again. Both Rush helpers have it.
 
 - **Dec 31, 06:35Z. Rush: tap to send (Eric, 06:3xZ).** #1966 (first version, hold to wind) merged as 5ff64f4fd so Eric can look at the idea; admins only, hunchess.com/rush. He asked "what do you mean hold a piece to wind it up?": he wants a tap in the tray to send the piece at once and the meter to drop by its cost. Rules, computer and balance: session_01JuCWRubRBunu5WGhdy3a5Z on claude/rush-pieces (base 978d94bc2). Screen: session_01JuCWRrr8tSnTUbUmU8WfLD on claude/rush-feel (base ddeee4833), its own PR (body notes/pr-body-rush-feel.md). Then the bug hunter, my look, live, tell Eric.
