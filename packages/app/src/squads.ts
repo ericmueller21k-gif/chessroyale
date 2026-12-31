@@ -1,6 +1,6 @@
 import { deviceNow } from "./device-time.ts";
 import { LEAVING, MATCH_LINK, SQUADS, type BossDifficultyId, type ItemLook, type MercItem } from "@chessroyale/core";
-import { toSan, type MoveScore } from "@chessroyale/chess";
+import { toSan, type MoveScore, type UciEngine } from "@chessroyale/chess";
 import {
   SQUADS_PROTOCOL,
   type Colour,
@@ -1034,7 +1034,8 @@ export class SquadsClient {
   // ---------------- Bot work on this device ----------------
 
   private work: { id: string; fen: string; n: number; nodes: number }[] = [];
-  private working = false;
+  /** The engines searching now. One that has gone silent never leaves; the others work on (Dec 31: it stopped them all). */
+  private readonly busy = new Set<object>();
   /** Bot-work jobs this device has answered (tests read it). */
   botAnswers = 0;
 
@@ -1050,27 +1051,22 @@ export class SquadsClient {
 
   /** The lobby's bot work: each job's top moves at its depth (the same on every device), on every engine at once. */
   private async runWork() {
-    if (this.working) return;
-    this.working = true;
-    try {
-      const engines = await enginePool();
-      await Promise.all(
-        engines.map(async (engine) => {
-          for (let job = this.work.shift(); job; job = this.work.shift()) {
-            if (this.closed) return;
-            const top: MoveScore[] | null = await engine.topMovesAt(job.fen, job.n, job.nodes).catch(() => null);
-            // (No answer: another device's stands, or the lobby's quick look.)
-            if (top?.length) this.botAnswers++;
-            if (top?.length) this.send({ t: "botTop", id: job.id, top: top.map((x) => ({ move: x.move, expected: x.expected, ...(x.mate !== undefined ? { mate: x.mate } : {}), ...(x.reply ? { reply: x.reply } : {}) })) });
-          }
-        }),
-      );
-    } catch {
-      // No engine: the work goes elsewhere.
-    } finally {
-      this.working = false;
-      if (this.work.length && !this.closed) void this.runWork();
+    // (No engine: the work goes elsewhere.)
+    const engines = await enginePool().catch(() => []);
+    for (const engine of engines) if (!this.busy.has(engine)) void this.workOn(engine);
+  }
+
+  /** One engine's share: the next job as long as there is one. */
+  private async workOn(engine: UciEngine) {
+    this.busy.add(engine);
+    for (let job = this.work.shift(); job && !this.closed; job = this.work.shift()) {
+      const top: MoveScore[] | null = await engine.topMovesAt(job.fen, job.n, job.nodes).catch(() => null);
+      // (No answer: another device's stands, or the lobby's quick look.)
+      if (!top?.length) continue;
+      this.botAnswers++;
+      this.send({ t: "botTop", id: job.id, top: top.map((x) => ({ move: x.move, expected: x.expected, ...(x.mate !== undefined ? { mate: x.mate } : {}), ...(x.reply ? { reply: x.reply } : {}) })) });
     }
+    this.busy.delete(engine);
   }
 
   /** Your side in a match (null: watching). */
