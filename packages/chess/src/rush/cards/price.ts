@@ -6,7 +6,7 @@
  *   - An effect on both sides costs under half of one on theirs alone.
  *   - Pieces a card sends cost a little less than winding them would (they come where the card says, not where you'd choose).
  *   - A stronger card of a family always costs at least 1 more than the one below it, and a legendary at least 6.
- *   - A hero is 7.4, and what he does as he lands is half its own.
+ *   - A hero is 7.9, and what he does as he lands is half its own.
  * The numbers are set by whole decks of each kind against each other: `rush-balance.ts decks` and `effects` (reports/rush-balance.md).
  */
 import { RUSH } from "@chessroyale/core";
@@ -19,7 +19,7 @@ const PAWN_HP = RUSH.pieces.pawn.hp;
 
 const REACH = { file: 1, wide: 2, board: 3.2 } as const;
 /** A second of each, on one file. The ones with a `power` are priced at 50% and scale with it. */
-const STATUS: Partial<Record<StatusId, number>> = { frozen: 0.42, stuck: 0.45, slowed: 0.28, hasted: 0.28, shielded: 0.17, hidden: 0.1, strong: 0.2, burning: 0.5 };
+const STATUS: Partial<Record<StatusId, number>> = { frozen: 0.3, stuck: 0.45, slowed: 0.28, hasted: 0.28, shielded: 0.17, hidden: 0.1, strong: 0.2, burning: 0.5 };
 
 /** What 1% of each upgrade is worth beside 1% more life. */
 const UPGRADE = { hp: 1, push: 1, speed: 1, hit: 0.7, wind: 3.5, points: 0.6, cost: 1.4 } as const;
@@ -31,7 +31,7 @@ export function worthOf(e: CardEffect): number {
   switch (e.do) {
     case "status": return (STATUS[e.status] ?? 0.5) * (e.steps / 20) * ((e.power ?? 50) / 50) * REACH[e.where] * who(e);
     case "damage": return 1.7 * Math.sqrt(e.amount / PAWN_HP) * REACH[e.where] * who(e);
-    case "turn": return 3.6 * REACH[e.where] * who(e);
+    case "turn": return 4 * REACH[e.where] * who(e);
     case "shove": return 0.75 * e.squares * REACH[e.where] * who(e);
     case "pull": return 1.5 + e.steps / 20;
     case "wind": case "unwind": return 0.9 + 0.4 * e.notches * REACH[e.where];
@@ -42,7 +42,7 @@ export function worthOf(e: CardEffect): number {
     case "bar": return (0.4 * e.amount) / UNIT;
     case "draw": return 0.6 * e.count;
     case "upgrade": return 0.8 + (Math.abs(e.percent) / 100) * 1.6 * UPGRADE[e.stat] * (e.kinds === "all" ? 2.6 : 0.7 + 0.3 * e.kinds.length);
-    case "hero": return 7.4;
+    case "hero": return 7.9;
   }
 }
 

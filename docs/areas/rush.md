@@ -40,6 +40,10 @@ every second, Puddles every 7). The God King strikes his file for `RUSH.hero.dam
 strike is. The rules tell the screen with `acted` (`types.ts`): the hero, his file, his trick and the pieces it reached. A real piece sent up behind a hero
 is worth far more than it looks, because it pushes him across.
 
+**The numbers** are `RUSH` in `packages/core/src/settings.ts`, and the cards' prices `cards/price.ts`. After a change to either, or to the battle or the
+computer, run `npx tsx packages/sim/scripts/rush-balance.ts levels`, `decks` and `field` (about a minute each) and compare with
+`reports/rush-balance.md`. The players it uses are in `packages/sim/src/rush/`.
+
 ## Tests
 
 `packages/app/test/rush-cards.test.ts`, `rush-hold.test.ts` (holding a piece); `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards); `e2e/rush.spec.ts` (the battle: the hold, a
