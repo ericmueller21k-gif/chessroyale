@@ -5,8 +5,8 @@
  *    holds while he speaks (`idle`), cracks with gold light (`crack`) and falls away (`crumble`), leaving his table.
  *    Same foot as the table.
  * 2. INTRO_ALFIL_TABLE: the town's chess table (park.ts PARK_TABLE), same geometry, in his colors: a sandstone column
- *    with a gold band, two sandstone drums with a red and a blue band. INTRO_ALFIL_TABLE_PALETTE drives the slab the
- *    renderer draws; INTRO_ALFIL_TABLE_INK the board.
+ *    with a gold band, two sandstone drums with a red and a blue band. INTRO_ALFIL_TABLE_PALETTE drives the slab and
+ *    the board the renderer draws.
  * 3. INTRO_ALFIL_STORM (128 x 128, tiles both ways) and INTRO_ALFIL_FRONT (48 x 128, tiles top to bottom): the sandstorm
  *    transition, as two small looping pictures code slides and tiles.
  *
@@ -14,9 +14,8 @@
  * review sheet (HOUSE_INTRO_ALFIL) left there. Played by shops/intro.ts (docs/areas/town-square.md, "Challenging a boss").
  * Colors from Alfil (characters/alfil.ts), his pyramid (town/houses/alfil.ts) and his shop (house-shop-alfil).
  */
-import type { Anim, Character, Frame, Layer, Part, Speck } from "../../characters/sprite.ts";
+import type { Character, Frame, Layer, Part, Speck } from "../../characters/sprite.ts";
 import { grain, groundShadow, paint } from "../houses/kit.ts";
-import { TABLE_PIECES } from "../houses/park.ts";
 import { TOWN_FEEL } from "../feel.ts";
 
 type Pt = readonly [number, number];
@@ -60,7 +59,7 @@ const PALETTE: Record<string, string> = {
   "3": "#c49a5e",
   "4": "#a87e48",
   "5": "#7d5c33",
-  // The board (INTRO_ALFIL_TABLE_INK): light square, its shade, its line; dark square, its shade, its line.
+  // The board: light square, its shade, its line; dark square, its shade, its line.
   "6": "#ecc98c",
   "7": "#d9b170",
   "8": "#b8904f",
@@ -171,72 +170,8 @@ export const INTRO_ALFIL_TABLE_PALETTE: Record<string, string> = {
   P: "#fbfbf6",
   Q: "#262321",
 };
-/** The board in his colors: pale sand and his blue (a mid blue, so the charcoal pieces still show on it). */
-export const INTRO_ALFIL_TABLE_INK = {
-  light: PALETTE["6"]!,
-  lightShade: PALETTE["7"]!,
-  lightLine: PALETTE["8"]!,
-  dark: PALETTE["9"]!,
-  darkShade: PALETTE["0"]!,
-  darkLine: PALETTE["="]!,
-} as const;
 
 // ---- For the review: a mock slab on the table, and an 8 x 8 board with the town's pieces on it.
-
-const SLAB_HALF = 16;
-const mockSlab = paint(TCX - SLAB_HALF, TOP_Y - 9, 2 * SLAB_HALF + 1, 13, (x, y) => {
-  const i = x - (TCX - SLAB_HALF);
-  const j = y - (TOP_Y - 9);
-  if (j >= 10) return j === 10 ? "3" : "4"; // the front face
-  if (j === 0 || i === 0) return "1"; // the gold edge
-  if (i === 2 * SLAB_HALF || j === 9) return "3";
-  // the board set in its top
-  if (i >= 4 && i <= 2 * SLAB_HALF - 4 && j >= 2 && j <= 8) return (Math.floor((i - 4) / 3.2) + Math.floor((j - 2) / 1)) % 2 ? "9" : "6";
-  return "2";
-});
-
-const SQ = 12;
-const BOARD_N = 8;
-const BOARD_PX = SQ * BOARD_N + 4;
-const boardBit = paint(0, 0, BOARD_PX, BOARD_PX, (x, y) => {
-  if (x < 2 || y < 2 || x >= BOARD_PX - 2 || y >= BOARD_PX - 2) return x < 2 || y < 2 ? "1" : "4"; // a sandstone frame, gold edge
-  const c = Math.floor((x - 2) / SQ);
-  const r = Math.floor((y - 2) / SQ);
-  const dark = (c + r) % 2 === 1;
-  const i = (x - 2) % SQ;
-  const j = (y - 2) % SQ;
-  if (j === SQ - 1 || i === SQ - 1) return dark ? "0" : "7"; // each square's shaded edge
-  return dark ? "9" : "6";
-});
-/** The town's pieces on the board: [file, rank (0 at top), piece, white?]. */
-const BOARD_SET: [number, number, string, boolean][] = [
-  [0, 0, "R", false], [1, 0, "N", false], [2, 0, "B", false], [3, 0, "Q", false], [4, 0, "K", false], [5, 0, "B", false], [7, 0, "R", false],
-  [0, 1, "P", false], [1, 1, "P", false], [2, 1, "P", false], [5, 1, "P", false], [6, 1, "P", false], [7, 1, "P", false],
-  [3, 2, "P", false], [5, 2, "N", false], [4, 3, "P", false], [3, 3, "P", true], [4, 4, "P", true], [2, 4, "B", true],
-  [5, 5, "N", true], [0, 6, "P", true], [1, 6, "P", true], [2, 6, "P", true], [5, 6, "P", true], [6, 6, "P", true], [7, 6, "P", true],
-  [0, 7, "R", true], [1, 7, "N", true], [2, 7, "B", true], [3, 7, "Q", true], [4, 7, "K", true], [7, 7, "R", true],
-];
-const piecesBit = (() => {
-  const W = BOARD_PX;
-  const fill: Key[][] = Array.from({ length: W }, () => Array<Key>(W).fill(null));
-  const lineOf: Key[][] = Array.from({ length: W }, () => Array<Key>(W).fill(null));
-  for (const [f, r, p, white] of BOARD_SET) {
-    const g = TABLE_PIECES[p]!;
-    const x0 = 2 + f * SQ + 2;
-    const y0 = 2 + r * SQ + SQ - 2 - g.length;
-    g.forEach((row, j) =>
-      [...row].forEach((ch, i) => {
-        const X = x0 + i;
-        const Y = y0 + j;
-        if (Y < 0) return;
-        if (ch === "#") fill[Y]![X] = white ? (i >= 5 ? "w" : "W") : i >= 5 ? "X" : i <= 1 && j > 0 ? "x" : "X";
-        else if (ch === "x") fill[Y]![X] = white ? "Z" : "z";
-        if (ch !== ".") for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) lineOf[Y + dy]![X + dx] ??= white ? "Z" : "z";
-      }),
-    );
-  }
-  return paint(0, 0, W, W, (x, y) => fill[y]![x] ?? lineOf[y]![x] ?? null, false);
-})();
 
 // ================================================================================================================
 // 1. The pyramid: a smooth sand pyramid on the table's square. Same foot as the table: 111 wide, foot at [55, 106].

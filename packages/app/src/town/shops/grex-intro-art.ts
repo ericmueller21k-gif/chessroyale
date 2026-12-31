@@ -19,7 +19,7 @@
 import type { Anim, Character, Frame, Layer, Part, Speck } from "../../characters/sprite.ts";
 import { groundShadow } from "../houses/kit.ts";
 import { crateStack, SHOP_GREX_PALETTE, SHOP_GREX_PLATE, SHOP_GREX_TABLE_TOP } from "./grex-art.ts";
-import { cropBit, cv, hash, put, type Bit, type Cv, type Key, type Pt } from "./warehouse-kit.ts";
+import { cropBit, cv, hash, put, type Bit, type Key, type Pt } from "./warehouse-kit.ts";
 
 const PALETTE: Record<string, string> = {
   ...SHOP_GREX_PALETTE,
@@ -104,15 +104,6 @@ export const INTRO_GREX_TABLE_PALETTE: Record<string, string> = {
   P: "#fbfbf6",
   Q: "#262321",
 };
-/** The board's squares: cream and firework orange (light enough that the charcoal pieces show on it). */
-export const INTRO_GREX_TABLE_INK = {
-  light: "#f4e4b8",
-  lightShade: "#dcc590",
-  lightLine: "#b39060",
-  dark: "#cc5a2c",
-  darkShade: "#a84522",
-  darkLine: "#702c14",
-} as const;
 
 // ================================================================================================================
 // 2. Your lift: the plate (the room's mark at SHOP_GREX_MARKS.you) on a chrome piston, rising out of the floor.

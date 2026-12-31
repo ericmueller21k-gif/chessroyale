@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { CHEST_SLOTS, CHROMAS, TUTORIAL, chestChampions, itemDef } from "@chessroyale/core";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
-import { asServerAdmin, giveItems, localSql, test } from "./helpers.ts";
+import { asServerAdmin, giveItems, localSql, routeFirst, test } from "./helpers.ts";
 
 /**
  * The Welcome Chest and its way to your locker (docs/areas/shop.md): opened with `?chest=earned`, the test servers' word that every tutorial
@@ -230,13 +230,13 @@ test("a chest earned by the five finished parts waits in the Crates tab until it
   // (The server opens it and the answer is lost; then the page is loaded again.)
   const lost: unknown[] = [];
   let champion: unknown;
-  await page.route("**/api/locker/open", async (route) => {
+  await routeFirst(page, "**/api/locker/open", 1, async (route) => {
     const got = (await (await route.fetch()).json()) as { items: unknown[]; champion?: unknown };
     lost.push(...got.items);
     champion = got.champion;
     expect(champion).toMatchObject({ noTrade: true });
     await route.abort();
-  }, { times: 1 });
+  });
   await open();
   await expect(page.locator(".cox-status.error")).toBeVisible();
   // (The tutorials' list says the same as the Crates tab.)
@@ -257,11 +257,11 @@ test("a chest earned by the five finished parts waits in the Crates tab until it
   await crates();
   await expect(row).toBeVisible();
   // (An item newer than the open page, an update while it's open: it says to reload, and the chest still waits.)
-  await page.route("**/api/locker/open", async (route) => {
+  await routeFirst(page, "**/api/locker/open", 1, async (route) => {
     const response = await route.fetch();
     const body = (await response.json()) as { items: object[] };
     await route.fulfill({ response, json: { ...body, items: body.items.map((i, n) => (n === 1 ? { ...i, def: "newer-than-this-page" } : i)) } });
-  }, { times: 1 });
+  });
   await open();
   await expect(page.locator(".cox-status.error")).toHaveText("Reload to see your new item.");
   // (Reload, where OK would be: the page loads again and the cards show by themselves.)
@@ -276,10 +276,10 @@ test("a chest earned by the five finished parts waits in the Crates tab until it
   // (Its page left open with nothing more to show says it's opened, never to finish the five.)
   await mark();
   await crates();
-  await page.route("**/api/locker/open", async (route) => {
+  await routeFirst(page, "**/api/locker/open", 1, async (route) => {
     const res = await route.fetch();
     await route.fulfill({ response: res, json: { ...(await res.json()), items: [] } });
-  }, { times: 1 });
+  });
   await open();
   await expect(page.locator(".crate-open-btn")).toHaveText(/You've opened it\.$/);
   await expect(page.locator(".crate-open-btn")).toBeDisabled();

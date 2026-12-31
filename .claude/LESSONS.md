@@ -443,6 +443,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     (the inventory's, the results') unless the route was on before the worker took the page (Dec 11, shop.spec's inventory tap). A test that
     routes either blocks the worker or adds its route before the page loads and keeps it. Since Dec 11 every test blocks it
     (`playwright.config.ts`); a test of the worker itself opts in with `test.use({ serviceWorkers: "allow" })` and routes the first way.
+  - Never `page.route(…, { times: n })`: as the last one is answered it turns the page's interception off, and a file asked for just then
+    sometimes never comes (Dec 31: Chess Town left blank). Use `routeFirst` (`e2e/helpers.ts`).
   - A pop-up with a step in the history (`BackStep`) closes on the player's tap, never on a server's answer: its `history.back()` cancels
     a reload or a link under way at that moment (Dec 30: `page.reload: net::ERR_ABORTED`, the old page still up).
     One that has to wait for the answer (Edit name's Save, to show a refusal): a test waits for the window to close before it reloads or goes
