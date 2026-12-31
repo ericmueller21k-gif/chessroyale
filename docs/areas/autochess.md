@@ -113,7 +113,7 @@ opened it since Oct 24 (the row in Settings → TESTING went on Dec 30). Why it 
   pay ("+ 1 from cash-ins" in the result's gold line). The engine knows every one of these rules inside its search (the counters are part
   of its position, and it judges a stall as the fight does) but the early end, which only stops a fight it is winning anyway; the fight
   plays by the engine's own rules code, so the two never disagree. Stockfish isn't loaded on this screen.
-  If the engine doesn't answer within 4 s a stand-in move is played (a capture if there is one); after three misses in a row the rest of
+  If the engine doesn't answer within 4 s a stand-in move is played (a capture if there is one) and a new worker takes over; after three misses in a row the rest of
   the visit plays stand-ins, so a fight always ends. **Result:** the loser loses
   the round's number plus 1 for every 3 of their pieces left (not the king), rounded down (v7.1: round 1 costs 1 to 3, round 5 costs 5 to 7; a draw costs nothing); 24 HP each, so a game lasts about 8 rounds
   (`damagePerRound`, `piecesPerDamage`, `hp`; the Monte Carlo behind it is a unit test). **Nothing carries over but gold, HP, the win streak, the bench and each side's level and XP:**
