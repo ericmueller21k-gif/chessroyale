@@ -326,7 +326,6 @@ const bandDistance = (g: number, band: readonly [number, number], target: number
 /** A balloon's roll: its kind (balloonOdds' keys) from the battle's seed and which balloon it is. */
 type BalloonKind = keyof BossPowerSettings["balloonOdds"];
 const SHAPE_OF: Record<BalloonKind, BalloonShape> = { pawn: "p", knight: "n", bishop: "b", rook: "r", fakeQueen: "q", queen: "q" };
-const KINDS: readonly BalloonKind[] = ["pawn", "knight", "bishop", "rook", "fakeQueen", "queen"];
 const FORCED: Record<NonNullable<Settings["bossBalloonTest"]>, BalloonKind> = { pawn: "pawn", knight: "knight", bishop: "bishop", rook: "rook", queen: "queen", fakequeen: "fakeQueen" };
 
 /**

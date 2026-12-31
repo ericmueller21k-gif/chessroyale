@@ -41,7 +41,7 @@ import { stockfishRefuses } from "./uci.ts";
 import { editedFen } from "./bosses/alfil.ts";
 import { PIECE_VALUE, gridAttackers, gridHanging, gridOf, type Grid } from "./bosses/grid.ts";
 import { other, pickOf, powerRoll, type Battle, type BossStep, type Side, type StepPick } from "./bosses/base.ts";
-import type { BoardLayer, LayerMarks, PieceMark, SquareMark } from "./board-layer.ts";
+import type { LayerMarks, PieceMark, SquareMark } from "./board-layer.ts";
 import { ITEM_BEATS, NO_MARKS, itemScores, marksKey, marksOf, offLimits, pickItem, type ItemEnv, type ItemMarks } from "./tower-items.ts";
 import type { EngineLike } from "./runner.ts";
 
@@ -449,9 +449,6 @@ export function diceHeldSquares(
   }
   return out;
 }
-
-/** `layer` with the holds' marks (diceMarks) added: the runner's rules for both sides' moves. */
-export const withDiceMarks = (layer: BoardLayer, marks: LayerMarks | null): BoardLayer => (marks ? { ...layer, pieces: [...layer.pieces, ...(marks.pieces ?? [])] } : layer);
 
 /**
  * A roll touches this turn of yours (fair play's power turn: `powerTurn`, as every boss's power does): the turn it was rolled on, and

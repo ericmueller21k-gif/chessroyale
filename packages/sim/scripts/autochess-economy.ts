@@ -16,7 +16,6 @@ import {
   beginRound,
   botPlan,
   carryBench,
-  emptyArmy,
   fightStart,
   kingSquares,
   matchWinner,

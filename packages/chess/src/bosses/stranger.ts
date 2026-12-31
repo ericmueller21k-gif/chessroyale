@@ -1970,6 +1970,3 @@ export const strangerBattle = {
     b.state = { ...b.state, boss: { ...boss, powers: { ...p, stranger: { ...st, scorch: { at: boss.crowdMoves, burnt: out.burnt } }, events: [...p.events, event] } } };
   },
 };
-
-/** His events for a turn (the sims and tests read them). */
-export const strangerEvents = (events: readonly PowerEvent[]) => events.filter((e) => ["frostfire", "frostfireBurn", "finisher", "storm", "stormIce", "stormFire", "stormBurn", "gravity", "soulblade", "cyclone", "cyclonePoof", "cycloneGone"].includes(e.kind));

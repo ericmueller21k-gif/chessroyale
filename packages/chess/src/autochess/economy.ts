@@ -1,6 +1,6 @@
 import { AUTOCHESS, type AutoChessSettings } from "@chessroyale/core";
 import { addXp } from "./level.ts";
-import type { Army, Color, Held, Kind } from "./types.ts";
+import type { Color, Held, Kind } from "./types.ts";
 
 /**
  * Gold, streaks and hit points between rounds. Nothing carries over between rounds but gold, HP, the win streak and the bench
@@ -156,6 +156,3 @@ export function matchWinner(match: MatchState): "you" | "bot" | null {
   if (match.bot.hp <= 0) return "you";
   return null;
 }
-
-/** An army's pieces on the board, as kinds (for settling). */
-export const armyKinds = (army: Army): Kind[] => Object.values(army.board);

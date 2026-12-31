@@ -175,9 +175,6 @@ export function gnawPick(fen: string, seed: number, gnaw: number): { square: str
 /** His workshop's state (null before his battle has set it up). */
 export const workshopOf = (p: Pick<BossPowerState, "workshop"> | null | undefined): WorkshopState | null => p?.workshop ?? null;
 
-/** His reaction to a drop: a big cheer for a queen, a nod for any other. */
-export const buildReaction = (piece: WorkshopPiece): "bigCheer" | "cheer" => (piece === "q" ? "bigCheer" : "cheer");
-
 // ---------------- His rules ----------------
 
 /**

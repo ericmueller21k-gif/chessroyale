@@ -22,7 +22,6 @@ import {
  */
 
 export type RankMode = keyof typeof MODE_RANKS;
-export const RANK_MODES = Object.keys(MODE_RANKS) as RankMode[];
 export type ModeRankRules = (typeof MODE_RANKS)[RankMode];
 type SquadRankRules = typeof MODE_RANKS.squads;
 type RankSettings = typeof RANKED_1V1;

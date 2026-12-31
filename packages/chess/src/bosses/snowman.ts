@@ -115,6 +115,3 @@ export const SNOWMAN: BossRules = {
       .sort();
   },
 };
-
-/** His events for a turn (the sims and tests read them). */
-export const snowmanEvents = (events: readonly PowerEvent[]) => events.filter((e) => e.kind === "snowball" || e.kind === "avalanche");

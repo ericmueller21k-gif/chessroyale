@@ -12,7 +12,7 @@ import { DEFAULT_SETTINGS, botChoose, botLeanFor, mulberry32, type CrowdBotSprea
 import { applyMove, legalMoves, sideToMove } from "./rules.ts";
 import type { MoveScore } from "./uci.ts";
 import { applyRecheck, recheckAnchor, recheckTargets, repliesFrom, type EngineLike, type RecheckSettings } from "./runner.ts";
-import { allowedSearch, combRanked, combSafeMoves, fireEscapes, fireRanked, jobAllows, judgeCandidates, judgeTop, racePulls, raceRanked, swapIn, swapScores, trainEscapes, trainRanked, type CarrotRace } from "./boss-powers.ts";
+import { allowedSearch, combRanked, combSafeMoves, fireEscapes, fireRanked, jobAllows, judgeCandidates, racePulls, raceRanked, swapIn, swapScores, trainEscapes, trainRanked, type CarrotRace } from "./boss-powers.ts";
 
 /** The lobby's rules for the bots' picks (so every judge picks for them exactly as the lobby would). */
 export interface JudgeRules {

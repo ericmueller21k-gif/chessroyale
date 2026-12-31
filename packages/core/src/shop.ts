@@ -10,7 +10,7 @@
 import { BOARD_SKINS, boardItemId, boardPrice, type BoardPicks } from "./boards.ts";
 import { CHAT_PACKS, chatPackItem, type ChatPicks } from "./chat.ts";
 import { adminFirst } from "./boss.ts";
-import { BOSS_CRATES, CRATES, MYTHIC_CRATE, bossCrateDef, crateDef, itemChance, liveStrip, presentChance, type BossCrateDef, type CrateDef } from "./crates.ts";
+import { BOSS_CRATES, CRATES, MYTHIC_CRATE, bossCrateDef, crateDef, itemChance, presentChance, type BossCrateDef, type CrateDef } from "./crates.ts";
 import { championPrice, type ChampionsState } from "./champions.ts";
 import type { Rng } from "./rng.ts";
 import { PAYMENTS, QUICK_CHAT, SHOP, TRACKERS } from "./settings.ts";

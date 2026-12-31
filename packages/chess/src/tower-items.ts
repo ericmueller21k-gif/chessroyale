@@ -51,7 +51,6 @@ export const ITEM_BEATS = { dropAt: 1300, fallMs: 450, total: 2300 } as const;
 export const ITEM_FX = { item: ITEM_BEATS.total } as const;
 
 const FILES = "abcdefgh";
-const rankOf = (sq: string) => Number(sq[1]);
 
 /** A FEN letter for `side`'s piece of `type`. */
 const letter = (side: Side, type: string) => (side === "w" ? type.toUpperCase() : type);

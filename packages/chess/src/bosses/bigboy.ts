@@ -70,9 +70,6 @@ export const TOPPLE = { tipAt: 450, flyAt: 750, every: 70, flight: 420, ms: 2200
 /** How long each of his moments holds the screen (ms; POWER_FX in boss-timing.ts). */
 export const BIGBOY_FX = { block: 2300, stack: STACK.ms, topple: TOPPLE.ms, bounce: BOUNCE.total } as const;
 
-/** Big Boy opens with his snack: the battle starts from the starting position less one of the crowd's center pawns. */
-export const startsWithSnack = (def: { powers: { passive: string } | null } | null | undefined): boolean => def?.powers?.passive === "blocks";
-
 /** The crowd's pawn Big Boy eats before move 1: its d- or e-pawn (from the seed), on its starting square. */
 export function snackSquare(seed: number, crowd: Side): string {
   return `${powerRoll(seed, "snack") < 0.5 ? "d" : "e"}${crowd === "w" ? 2 : 7}`;
@@ -103,9 +100,6 @@ export function chooseBlock(fen: string, crowd: Side, seed: number, turn: number
   const options = [...new Set(legal.map(to))].filter((sq) => half.has(sq) && !pieceAt(fen, sq)).sort();
   return options.length ? options[Math.floor(powerRoll(seed, "block", turn) * options.length)]! : null;
 }
-
-/** His tower on the board now, if any. */
-export const towerOf = (boss: Pick<BossState, "powers"> | null | undefined) => boss?.powers?.tower ?? null;
 
 /** The squares his toy blocks stand on now: the tower's, or its scattered blocks' (never both at once). */
 export function toyBlockSquares(p: Pick<BossPowerState, "tower" | "scatter"> | null | undefined): string[] {

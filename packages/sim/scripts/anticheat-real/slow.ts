@@ -30,7 +30,7 @@ import { duelAnchor, duelGameAnchored, duelLevel, duelMixture, duelRatios, duelR
 import { HumanUciEngine, type UciEngine } from "@chessroyale/chess";
 import { createNodeEngine } from "@chessroyale/chess/node";
 import { maiaProcess } from "../../src/maia-process.ts";
-import { CACHE, MONTH, ROOT, fnv1a, groupOf, sampled, speedOf, type GameRec, type Group, type Speed } from "./common.ts";
+import { CACHE, MONTH, ROOT, fnv1a, groupOf, speedOf, type GameRec, type Group, type Speed } from "./common.ts";
 import { judgeSide, toUci, type Judged, type Side } from "./judge.ts";
 import type { Label } from "./labels.ts";
 import { CHUNK, chunkGames, fileSize } from "./scan.ts";

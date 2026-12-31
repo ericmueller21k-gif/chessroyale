@@ -292,6 +292,3 @@ export const mooBattle = {
     setPowers(b, (q) => ({ ...q, moo: { moves, stun, full, ...(dazed !== undefined ? { dazed } : {}) } }));
   },
 };
-
-/** His events for a turn (the sims and tests read them). */
-export const mooEvents = (events: readonly PowerEvent[]) => events.filter((e) => e.kind === "moonbeam" || e.kind === "flurry" || e.kind === "fullMoon" || e.kind === "dazed");

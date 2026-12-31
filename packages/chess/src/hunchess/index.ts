@@ -7,7 +7,7 @@
  */
 
 import { BLACK, CHESS_RULES, moveUci, Position, WHITE, type HunResult, type HunRules } from "./board.ts";
-import { DEFAULT_EVAL, evaluate, type EvalOptions } from "./eval.ts";
+import { DEFAULT_EVAL, type EvalOptions } from "./eval.ts";
 import { RULE_WIN, Searcher, WIN } from "./search.ts";
 
 export * from "./board.ts";
@@ -160,10 +160,6 @@ export class HunchessEngine {
     return { move: r.move ? moveUci(r.move) : null, score: r.score, expected: expectedScore(r.score), depth: r.depth, nodes: r.nodes, pv: r.pv.map(moveUci) };
   }
 
-  /** The static evaluation of a game's position (centipawns, side to move). */
-  static(game: HunGame): number {
-    return evaluate(replay(game), this.searcher.evalOpts);
-  }
 }
 
 export { CHESS_RULES };

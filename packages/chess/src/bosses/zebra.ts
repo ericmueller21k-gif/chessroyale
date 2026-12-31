@@ -186,9 +186,6 @@ export function riseCheck(fen: string, piece: DoughPiece, square: string, his: S
   }
 }
 
-/** The squares of the dough on the board. */
-export const doughSquares = (p: Pick<BossPowerState, "zebra"> | null | undefined): string[] => (p?.zebra?.lumps ?? []).map((l) => l.square);
-
 /** His dough on `squares`, on the board layer: his pieces never land on it (the crowd's squash it). */
 export const doughMarks = (squares: readonly string[]): SquareMark[] => squares.map((square) => ({ square, kind: "dough", noLand: true, binds: "bosses", by: "zebra" }));
 

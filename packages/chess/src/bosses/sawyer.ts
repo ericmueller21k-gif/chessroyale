@@ -17,7 +17,7 @@
  * for the turn). Numbers: BOSS_POWERS.saw*, boardSaw*. His art and moments are the app's (characters/sawyer.ts,
  * components/Sawyer.tsx, the cuts in characters/effects/sawyer.ts).
  */
-import { BOSS_POWERS, type BossPowerSettings, type BossPowerState, type BossState, type SawCut, type SplitPawn } from "@chessroyale/core";
+import { BOSS_POWERS, type BossPowerSettings, type BossPowerState, type SplitPawn } from "@chessroyale/core";
 import { BOSS_OPENING, boardEnd, newBoard } from "../boards.ts";
 import { marksStop, moveEdges, type EdgeMark } from "../board-layer.ts";
 import { applyMove, inCheck, kingAttacked, legalMoves, pieceAt, sideToMove, withPiece } from "../rules.ts";
@@ -192,9 +192,6 @@ export function trackHalves(halves: SplitPawn["halves"], move: string, fen: stri
   });
 }
 
-/** The split's two halves now (their squares and sides), if any. */
-export const halfPawns = (boss: Pick<BossState, "powers"> | null | undefined): SplitPawn["halves"] => boss?.powers?.split?.halves ?? [];
-
 // ---------------- The cuts ----------------
 
 // (The edges' geometry, edgeOf and moveEdges, lives in the board layer: board-layer.ts.)
@@ -232,13 +229,7 @@ export function chooseCut(fen: string, crowd: Side, seed: number, turn: number):
   return { a, b };
 }
 
-/** The saw cut on the board now, if any. */
-export const sawCut = (boss: Pick<BossState, "powers"> | null | undefined): SawCut | null => boss?.powers?.cut ?? null;
-
 // ---------------- The board saw ----------------
-
-/** The board is sawn in two now (no move may cross between the d and e files). */
-export const boardSawn = (boss: Pick<BossState, "powers"> | null | undefined): boolean => !!boss?.powers?.boardSaw;
 
 /**
  * The half of the board (files a-d, or e-h) that favors Sawyer on material (his pieces there worth more than the

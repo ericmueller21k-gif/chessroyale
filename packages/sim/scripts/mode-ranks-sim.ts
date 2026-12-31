@@ -19,7 +19,7 @@
  */
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { BOT_LOBBY, CROWD_CUTS, CROWD_REWORK, MODE_RANKS, botRatingForSkill, expectedScore, ladderRating, mulberry32, placeLadder, rankView, type HiddenRating, type PerMoveWindow } from "@chessroyale/core";
+import { BOT_LOBBY, CROWD_CUTS, CROWD_REWORK, MODE_RANKS, botRatingForSkill, expectedScore, ladderRating, mulberry32, placeLadder, rankView, type PerMoveWindow } from "@chessroyale/core";
 import { drawBracket, placements, reportWinner } from "@chessroyale/chess/squads";
 import {
   crowdRankOf,

@@ -98,7 +98,6 @@ export const CHRISTMAS_PALETTES = {
   snow: { light: "#f7f2e6", dark: "#6f9478", last: "rgba(206, 48, 48, 0.4)", ink: "26, 58, 36", band: "#7d1820" },
   cranberry: { light: "#c3d1b0", dark: "#9b2a40", last: "rgba(255, 214, 70, 0.55)", ink: "52, 12, 24", band: "#2a0a12" },
 } as const satisfies Record<string, { light: string; dark: string; last: string; ink: string; band: string }>;
-export type ChristmasPalette = keyof typeof CHRISTMAS_PALETTES;
 
 /** The lights' frame and its twinkle as SVG pictures, cut into corners and sides (`band` of each side of `size`). */
 const LIGHTS = { band: 20, perSide: 15 } as const;
@@ -210,7 +209,6 @@ export const BOARD_SKINS: readonly BoardSkin[] = [...PLAIN_BOARDS, ...WINTER_BOA
 export const boardItemId = (id: string): string => `board-${id}`;
 /** The board a shop item id is ("board-walnut" → Walnut), or undefined. */
 export const boardOfItem = (itemId: string): BoardSkin | undefined => (itemId.startsWith("board-") ? BOARD_SKINS.find((b) => boardItemId(b.id) === itemId) : undefined);
-export const boardSkin = (id: string): BoardSkin | undefined => BOARD_SKINS.find((b) => b.id === id);
 
 /** A board's price in coins (`SHOP.boards`; `SHOP_FREE` never makes it free). */
 export const boardPrice = (b: BoardSkin): number => (b.rank ? SHOP.boards.rank : SHOP.boards.basic);

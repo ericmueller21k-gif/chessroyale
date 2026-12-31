@@ -96,15 +96,6 @@ export const BIRDIE_BEATS = {
 /** How long each of his moments holds the screen (ms; POWER_FX in boss-timing.ts). */
 export const BIRDIE_FX = { trainSignal: BIRDIE_BEATS.signal.total, trainSmash: BIRDIE_BEATS.ride.total, trainWin: BIRDIE_BEATS.ride.total, birdieFall: BIRDIE_BEATS.fall.total } as const;
 
-/**
- * Where the train's nose is along its line `ms` into the ride (from `rideAt`), in squares from the line's first square's near edge
- * (negative: still off the board; past 8: leaving it): its run-in and its own length before the board, so it enters whole.
- */
-export function trainNose(ms: number, b: typeof BIRDIE_BEATS.ride = BIRDIE_BEATS.ride): number {
-  const p = Math.max(0, Math.min(1, ms / Math.max(1, b.rideMs)));
-  return -1 + p * b.trackSquares;
-}
-
 /** When the train's nose reaches square `i` of its line (0: its first square's middle), ms into the ride. */
 export const trainReaches = (i: number, b: typeof BIRDIE_BEATS.ride = BIRDIE_BEATS.ride): number => Math.round(((i + 0.5 + 1) / b.trackSquares) * b.rideMs);
 
@@ -549,6 +540,3 @@ export const birdieBattle = {
     b.state = { ...b.state, boss: { ...boss, powers: { ...base, birdie: { ...bd, warn: null, ride, ...(streak || bd.danger !== undefined ? { danger: streak } : {}), ...(falls ? { fell: { at: boss.crowdMoves } } : {}) }, events: [...p.events, ...events] } } };
   },
 };
-
-/** His events for a turn (the sims and tests read them). */
-export const birdieEvents = (events: readonly PowerEvent[]) => events.filter((e) => e.kind === "trainSignal" || e.kind === "trainSmash" || e.kind === "trainWin" || e.kind === "birdieFall");

@@ -57,18 +57,6 @@ export function botMove(rng: Rng, s: PositionSample, skill: number, pool: Pool, 
   return { move, loss: s.candidates.find((c) => c.move === move)!.loss };
 }
 
-/** Duel stand-in: each finalist plays `moves` sampled positions; lower average loss wins (as for a drawn duel). */
-export function duelWinner(rng: Rng, a: Bot, b: Bot, pool: Pool, settings: Settings, moves = 40): Bot {
-  let la = 0;
-  let lb = 0;
-  for (let i = 0; i < moves; i++) {
-    const s = pool.samples[Math.floor(rng() * pool.samples.length)]!;
-    la += botMove(rng, s, a.skill, pool, settings).loss;
-    lb += botMove(rng, s, b.skill, pool, settings).loss;
-  }
-  return la < lb || (la === lb && rng() < 0.5) ? a : b;
-}
-
 export interface MatchOutcome {
   /** Final placement by bot id (1 = winner). */
   placement: Record<string, number>;

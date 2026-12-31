@@ -621,6 +621,3 @@ export const folioBattle = {
     setFolio(b, () => ({ folio: { ...f, revision: r, last, mark, folded, next } }));
   },
 };
-
-/** Its events for a turn (the sims and tests read them). */
-export const folioEvents = (events: readonly { kind: string }[]) => events.filter((e) => ["draft", "fold", "creaseWarn", "crease", "creaseEnd", "revision"].includes(e.kind));

@@ -155,9 +155,6 @@ export const marksStanding = <M extends SplatMark>(marks: readonly M[], fen: str
 /** The pied squares now (none: an empty list). */
 export const piedSquares = (boss: Pick<BossState, "powers"> | null | undefined): string[] => (boss?.powers?.pies ?? []).map((p) => p.square);
 
-/** The splat marks now (none: an empty list). */
-export const splatMarks = (boss: Pick<BossState, "powers"> | null | undefined): SplatMark[] => boss?.powers?.splats ?? [];
-
 /** The splat marks follow a move just played on the battle's board (the crowd's or his). */
 function trackSplats(b: Battle, move: string | null): void {
   const boss = b.state.boss;

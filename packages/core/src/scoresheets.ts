@@ -1,5 +1,5 @@
 import { isAdminCopy } from "./admin-copies.ts";
-import { CRATE_RIDES, MYTHIC_CRATE, isHunchess, isPrize, itemDef, rollBlemish, rollItemColor, type CrateRoll, type ItemSlot, type WornSlot } from "./crates.ts";
+import { CRATE_RIDES, MYTHIC_CRATE, isHunchess, isPrize, itemDef, rollBlemish, rollItemColor, type CrateRoll, type WornSlot } from "./crates.ts";
 import type { Rng } from "./rng.ts";
 import { FORGE_CRATE_ID, TRACKERS, WEEKLY_CUP } from "./settings.ts";
 import { WELCOME_CHEST_ID, WELCOME_CRATE_ID, isTutorialCopyCrate } from "./welcome.ts";

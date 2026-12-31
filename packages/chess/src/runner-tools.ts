@@ -1,4 +1,4 @@
-import { BOSS_BRAIN, BOSS_CHECK, BOSS_POWERS, BOSS_STAND_IN, cpFromExpected, lossForRating, openingPlies, type BossBrain, type BossPowerSettings, type MaiaDraw, type Rng, type SantaHats } from "@chessroyale/core";
+import { BOSS_BRAIN, BOSS_CHECK, BOSS_POWERS, BOSS_STAND_IN, cpFromExpected, lossForRating, type BossBrain, type BossPowerSettings, type MaiaDraw, type Rng, type SantaHats } from "@chessroyale/core";
 import type { BoardSlot, NetBoard } from "./protocol.ts";
 import { recentMoves, type BoardState } from "./boards.ts";
 import { takenSquare } from "./board-layer.ts";

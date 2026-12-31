@@ -1,6 +1,6 @@
 import { TOWER_SHOP, BATTLE_TOWER, BOSS_POWERS } from "./settings.ts";
 import { stackRun } from "./stack.ts";
-import { mulberry32, shuffle } from "./rng.ts";
+import { mulberry32 } from "./rng.ts";
 
 /**
  * The Battle Tower's Tickets and the seal's shop (Eric, Dec 5; v2, Dec 7: docs/ideas/tower-shop-v2.md): the rules, pure, so the server's

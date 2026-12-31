@@ -10,7 +10,6 @@ export const FILES = "abcdefgh";
 const rankOf = (sq: string) => Number(sq[1]);
 const fileOf = (sq: string) => sq.charCodeAt(0) - 97;
 export const squareOf = (file: number, rank: number) => `${FILES[file]}${rank}`;
-export const onBoard = (file: number, rank: number) => file >= 0 && file < 8 && rank >= 1 && rank <= 8;
 
 /** A side's half: White's is ranks 1 to 4, Black's 5 to 8. */
 export const inHalf = (sq: string, color: Color) => (color === "w" ? rankOf(sq) <= 4 : rankOf(sq) >= 5);

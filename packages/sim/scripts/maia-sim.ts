@@ -15,7 +15,7 @@ import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { BOSS_BRAIN, BOSS_ROSTER, DEFAULT_SETTINGS, bossBrainFor, bossStrength, bossStumbleChance, botPick, mulberry32, shuffle, type BossBrain } from "@chessroyale/core";
-import { applyMove, bossGuardFrom, bossMoveFrom, brainLine, fenAfter, gameEnd, HumanUciEngine, legalMoves, START_FEN, type BrainNote, type Opening, type UciTransport } from "@chessroyale/chess";
+import { applyMove, bossGuardFrom, bossMoveFrom, brainLine, fenAfter, gameEnd, HumanUciEngine, legalMoves, type BrainNote, type Opening, type UciTransport } from "@chessroyale/chess";
 import { createNodeEngine } from "@chessroyale/chess/node";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));

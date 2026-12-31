@@ -1,7 +1,7 @@
 import { Chess } from "chess.js";
-import { SQUADS, type Rng, type SquadsSettings } from "@chessroyale/core";
+import { SQUADS, type SquadsSettings } from "@chessroyale/core";
 import { applyMove960, isChess960Fen } from "../chess960.ts";
-import { internals, movesOf, plainFen, uciOf, type GameEnd } from "../rules.ts";
+import { internals, movesOf, plainFen, type GameEnd } from "../rules.ts";
 
 /**
  * A Squads board: a game from its start (the starting position or an opening's last position), its moves in this
@@ -47,7 +47,6 @@ export interface SquadsBoard {
 }
 
 export const otherSide = (s: Side): Side => (s === 0 ? 1 : 0);
-export const otherColour = (c: Colour): Colour => (c === "w" ? "b" : "w");
 
 /** The position's identity for repetition: placement, side to move, castling rights, en passant (as chess.js counts it). */
 export function positionKey(fen: string): string {
@@ -140,15 +139,6 @@ export function boardPoints(board: SquadsBoard, side: Side, s: SquadsSettings = 
   if (!board.result) return null;
   if (board.result.winner === null) return s.drawPoints;
   return sideOf(board, board.result.winner) === side ? s.winPoints : 0;
-}
-
-/** A random legal move, never one of `exclude` unless nothing else is legal. (Missed moves use the match's own, which leaves a blocked move out.) */
-export function randomLegalMove(fen: string, rng: Rng, exclude: readonly string[] = []): string {
-  const legal = squadsLegalMoves(fen);
-  if (!legal.length) throw new Error(`No legal moves in ${fen}`);
-  const open = legal.filter((m) => !exclude.includes(m));
-  const from = open.length ? open : legal;
-  return from[Math.floor(rng() * from.length)]!;
 }
 
 /**

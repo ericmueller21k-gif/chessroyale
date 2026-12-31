@@ -19,8 +19,6 @@ const BISHOP = 3;
 const ROOK = 4;
 const QUEEN = 5;
 const KING = 6;
-const colorOf = (p: number) => p >> 3;
-const typeOf = (p: number) => p & 7;
 const pieceOf = (color: number, type: number) => (color << 3) | type;
 
 /** What the evaluation can be told (the engine's settings). */

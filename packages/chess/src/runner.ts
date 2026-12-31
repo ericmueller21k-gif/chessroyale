@@ -85,15 +85,15 @@ import {
   lastStandDue,
   moveClockAt,
 } from "@chessroyale/core";
-import type { BoardSlot, NetBoard, NetBoss, NetFinal, NetStanding } from "./protocol.ts";
-import { BOSS_OPENING, FREESTYLE_OPENING, boardEnd, boardStatus, freestyleBoard, newBoard, playOnBoard, recentMoves, type BoardState } from "./boards.ts";
+import type { NetBoss, NetFinal, NetStanding } from "./protocol.ts";
+import { BOSS_OPENING, FREESTYLE_OPENING, boardEnd, boardStatus, freestyleBoard, newBoard, playOnBoard, type BoardState } from "./boards.ts";
 import { freestyleStart } from "./chess960.ts";
 import { pickOpenings, startsInCheck, type Opening } from "./openings.ts";
 import { START_FEN, applyMove, baseAt, fenAtPly, gameEnd, legalMoves, materialSlips, moveNumber, sideToMove, toSan, type GameEnd } from "./rules.ts";
 import { timeoutChoices, timeoutMove, type ScoredMove } from "./timeout-move.ts";
 import type { MoveScore } from "./uci.ts";
 import { BATTLE_TOWER, BOSS_BRAIN, BOSS_LEVEL, BOSS_STAND_IN, ENGINE_MAX_ELO, RECLUSE_CHILD, TOWER_SHOP, bossBrainFor, bossLevelBase, bossLevelNow, bossRatingShown, childRating, childStep, difficultyDraw, floorDraw, floorStrength, levelForMaia, sideRefusal, type BossBrain, type BossBrainPlan, type BossForm, type FloorStrength, type MaiaDraw } from "@chessroyale/core";
-import { humanBrainMove, within, type BrainNote, type HumanEngineLike } from "./boss-brain.ts";
+import { type BrainNote, type HumanEngineLike } from "./boss-brain.ts";
 import {
   allowedSearch,
   boardAltered,
@@ -101,7 +101,6 @@ import {
   keptPieces,
   heldPawns,
   bossStopped,
-  boardFlipped,
   crowdAllowed,
   icedSquares,
   initPowers,
@@ -137,10 +136,6 @@ import {
   type BrainNow,
   fireShadows,
   fireStage,
-  judgeEvaluation,
-  judgeMustScore,
-  judgeOffers,
-  judgeRanked,
   triggerUltimate,
   type LightsTally,
   darkSquares,
@@ -159,7 +154,6 @@ import {
   combNow,
   trainWon,
   type DarkTryResult,
-  moveLoss,
   pigBattle,
   pigTurn,
   bulletClock,
@@ -176,7 +170,6 @@ import {
   carrotBattle,
   smudgyBattle,
   mooBattle,
-  type WaterAsk,
   tigerBattle,
   hoopsAnswer,
   folioBattle,
@@ -188,13 +181,8 @@ import {
   beamLines,
   bossRace,
   crowdRace,
-  pullsOf,
-  raceAfter,
-  raceAdjust,
-  raceWorth,
   landsAfterHisMove,
   slamAhead,
-  topEach,
   type Battle,
   type BossAsks,
   type BossLastMove,
@@ -205,7 +193,6 @@ import {
   type DueStep,
   type StepAnswer,
   type StepDone,
-  type StepPick,
   type StepWhen,
   stepIs,
   sideQuiet,
@@ -219,7 +206,7 @@ import { bestMoveFound } from "./tower-best.ts";
 import { layerStop, mergeLayers, type BoardLayer } from "./board-layer.ts";
 import type { BossPowerSettings, BossPowerState, SantaHats } from "@chessroyale/core";
 import { quietOf, ragePoints, ultCapped, turnOf as crowdTurnOf, type BossRules } from "./bosses/base.ts";
-import { ITEM_TEST_MOVES, MATE_TEST_MOVES, TopMovesCache, WIN_TEST_MOVES, bossGuardFrom, bossMoveFrom, netBoard, raceGuard, botsUnderBest, recheckCloseCalls, repliesFrom, type BossAhead, type BossMoveKind, type BossRace, type EngineLike, type LandingCheck, type RaceCheck } from "./runner-tools.ts";
+import { ITEM_TEST_MOVES, MATE_TEST_MOVES, TopMovesCache, WIN_TEST_MOVES, bossGuardFrom, bossMoveFrom, netBoard, botsUnderBest, recheckCloseCalls, repliesFrom, type BossAhead, type BossMoveKind, type BossRace, type EngineLike, type LandingCheck, type RaceCheck } from "./runner-tools.ts";
 // (The judge's re-check, the boss's guards and move, the boards' wire form: their own file, runner-tools.ts, so a page that
 // needs only those, home, doesn't load the runner. Nov 10, phone load.)
 export * from "./runner-tools.ts";
@@ -1866,11 +1853,6 @@ export class MatchRunner {
     // (With Bramble's piece still sealed, from the turn it was caught.)
     const squares = [...new Set([...kept, ...this.sideBosses().flatMap(brambleBattle.sealedNow)])];
     this.state = { ...this.state, boss: landed && squares.length ? { ...b, heldSafe: { at: b.crowdMoves, squares } } : b };
-  }
-
-  /** Records a bot's thinking time (when bot picks come from outside, e.g. the lobby host). */
-  setBotThink(id: string, ms: number) {
-    this.botThink.set(id, ms);
   }
 
   /** Records that a bot used a power-up this round (when bot picks come from outside). */

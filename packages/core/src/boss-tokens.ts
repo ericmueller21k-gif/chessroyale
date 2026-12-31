@@ -1,6 +1,6 @@
 import { BOSS_ROSTER, adminFirstBosses, bossDef, isPlayable, type BossDef } from "./boss.ts";
 import { BOSS_TOKENS, CLAW } from "./settings.ts";
-import { BOSS_CRATES, bossCrateOf, type BossCrateDef } from "./crates.ts";
+import { BOSS_CRATES, type BossCrateDef } from "./crates.ts";
 
 /**
  * Boss tokens' rules (Eric, Nov 2; BOSS_TOKENS in settings.ts; docs/decisions/2026-11-02-boss-tokens.md). Pure: the server decides

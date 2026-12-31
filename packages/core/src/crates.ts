@@ -178,7 +178,6 @@ export const SMILEY_EXPRESSIONS = [
   { id: "surprised", name: "Surprised" },
   { id: "laughing", name: "Laughing" },
 ] as const;
-export type SmileyExpression = (typeof SMILEY_EXPRESSIONS)[number]["id"];
 /** A Smiley Face's expression, from its seed (its own stream, apart from the blotches' and the tube's); none for other items. */
 export function smileyExpression(it: { def: string; seed: number }): (typeof SMILEY_EXPRESSIONS)[number] | undefined {
   if (it.def !== "smiley-face") return undefined;

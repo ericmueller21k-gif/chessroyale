@@ -44,8 +44,6 @@ export const fileOf = (s: number) => s & 7;
 export const rankOf = (s: number) => s >> 4;
 export const squareName = (s: number) => String.fromCharCode(97 + fileOf(s)) + String(rankOf(s) + 1);
 export const parseSquare = (name: string) => sq(name.charCodeAt(0) - 97, name.charCodeAt(1) - 49);
-/** 0x88 to 0..63 (a1 = 0, h8 = 63), for tables. */
-export const sq64 = (s: number) => (s >> 4) * 8 + (s & 7);
 
 const KNIGHT_STEPS = [33, 31, 18, 14, -14, -18, -31, -33];
 const KING_STEPS = [1, -1, 16, -16, 17, 15, -15, -17];
@@ -221,10 +219,6 @@ export class Position {
     this.setFen(fen);
   }
 
-  get stackDepth() {
-    return this.sp;
-  }
-
   setFen(fen: string): void {
     const parts = fen.trim().split(/\s+/);
     this.board.fill(0);
@@ -318,20 +312,6 @@ export class Position {
     this.mg += PST_MG[p * 128 + s]!;
     this.eg += PST_EG[p * 128 + s]!;
     this.phase += PHASE_INC[t]!;
-  }
-
-  /** Recomputes the piece-square sums (after eval.ts fills its tables). */
-  refreshScores(): void {
-    this.mg = 0;
-    this.eg = 0;
-    for (let s = 0; s < 128; s++) {
-      if (s & 0x88) continue;
-      const p = this.board[s]!;
-      if (p) {
-        this.mg += PST_MG[p * 128 + s]!;
-        this.eg += PST_EG[p * 128 + s]!;
-      }
-    }
   }
 
   private computeKey() {
@@ -916,12 +896,6 @@ export class Position {
       return light === 0 || light === bishops;
     }
     return false;
-  }
-
-  /** Whether a side has only its king and pawns left (no knight, bishop, rook or queen). */
-  kingAndPawns(side: number): boolean {
-    const c = this.counts;
-    return !(c[pieceOf(side, KNIGHT)]! + c[pieceOf(side, BISHOP)]! + c[pieceOf(side, ROOK)]! + c[pieceOf(side, QUEEN)]!);
   }
 
   /** All legal moves of the side to move. */

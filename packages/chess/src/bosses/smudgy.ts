@@ -44,7 +44,7 @@
  * (`outside`); no pair at all after the crowd's move (or no engine answer), at the start of his next turn, the warning
  * kept, until one exists (Eric, Nov 7; docs/decisions/2026-11-08-smudgy-ult-fires.md).
  */
-import { BOSS_POWERS, type BossPowerSettings, type BossPowerState, type BossState, type Camouflage, type PowerEvent, type RepaintResult } from "@chessroyale/core";
+import { BOSS_POWERS, type BossPowerSettings, type BossPowerState, type BossState, type Camouflage, type RepaintResult } from "@chessroyale/core";
 import { BOSS_OPENING, newBoard } from "../boards.ts";
 import { applyMove, legalMoves, mateInOne, pieceAt, sideToMove, toSan, withPiece } from "../rules.ts";
 import type { EngineLike } from "../runner.ts";
@@ -825,6 +825,3 @@ export const smudgyBattle = {
     return result;
   },
 };
-
-/** His events for a turn, by kind (the sims and tests read them). */
-export const smudgyEvents = (events: readonly PowerEvent[]) => events.filter((e) => e.kind === "camouflage" || e.kind === "unmask" || e.kind === "rookTaken" || e.kind === "repaint");

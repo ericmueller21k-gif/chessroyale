@@ -46,7 +46,7 @@
  *   the answer (waterCheck: what was rolled, where the rules allow it, a regrowth only of the kind it named) and plays
  *   it. Anything else waits a turn.
  */
-import { BOSS_POWERS, type BossPowerSettings, type BossPowerState, type GardenPlant, type GardenState, type PowerEvent, type WaterGrowth, type WaterKind, type WaterResult } from "@chessroyale/core";
+import { BOSS_POWERS, type BossPowerSettings, type BossPowerState, type GardenPlant, type GardenState, type WaterGrowth, type WaterKind, type WaterResult } from "@chessroyale/core";
 import { exchangeNet, kingAttacked, legalMoves, mateInOne, pieceAt, sideToMove, withPiece, withoutPiece } from "../rules.ts";
 import type { EngineLike } from "../runner.ts";
 import { stockfishRefuses } from "../uci.ts";
@@ -787,6 +787,3 @@ export const gardenerBattle = {
     return result;
   },
 };
-
-/** His events for a turn (the sims and tests read them). */
-export const gardenerEvents = (events: readonly PowerEvent[]) => events.filter((e) => e.kind === "plantMany" || e.kind === "plant" || e.kind === "water" || e.kind === "cheer" || e.kind === "bigCheer" || e.kind === "shrug");

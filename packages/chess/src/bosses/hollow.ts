@@ -34,9 +34,6 @@ export const HOLLOW_FX_EXTRA = { dark: (e: { first?: boolean }) => (e.first ? DA
 /** Hollow claiming the dark side in the intro (when the crowd would have been Black): his `claimDark` and his line. */
 export const CLAIM_MS = 2400;
 
-/** Hollow, the dark boss: always Black, from the starting position (his passive is the dark). */
-export const startsDark = (def: { powers: { passive: string } | null } | null | undefined) => def?.powers?.passive === "dark";
-
 /** His moves made as a crowd turn begins: the crowd (White, from the starting position) moves first. */
 const hisMoves = (turn: number) => Math.max(0, turn - 1);
 

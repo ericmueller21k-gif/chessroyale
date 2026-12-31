@@ -26,10 +26,8 @@ import {
   runJudgeJob,
   verdictBoard,
   verdictMoves,
-  UciEngine,
   type JudgeJob,
   type Opening,
-  type UciTransport,
 } from "@chessroyale/chess";
 import { STOCKFISH_BUILD, STOCKFISH_FULL_BUILD, createNodeEngine } from "@chessroyale/chess/node";
 import { browserEngine } from "../src/browser-engine.ts";

@@ -11,7 +11,7 @@
  *   npx tsx packages/sim/scripts/judge-audits.ts [seeds]
  */
 import { DEFAULT_SETTINGS, JUDGES, modeSettings, mulberry32 } from "@chessroyale/core";
-import { legalMoves, runJudgeJob, sanLineToUci, type EngineLike, type JudgeJob, type MoveScore, type Opening, type ServerMessage } from "@chessroyale/chess";
+import { legalMoves, runJudgeJob, sanLineToUci, type EngineLike, type JudgeJob, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, type ServerScoreRequest } from "../../server/src/lobby.ts";
 // (The engine server as every judges test meets it: the container's 8-move rule behind lobby-do.ts serve's split.)
 import { serveAll } from "../../server/test/engine-fake.ts";

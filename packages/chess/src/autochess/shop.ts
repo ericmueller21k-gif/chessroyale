@@ -1,6 +1,6 @@
 import { AUTOCHESS, mulberry32, weightedIndex, type AutoChessSettings, type Rng, type ShopOdds } from "@chessroyale/core";
 import { buyBlock, buyOffer, halfSquares, holdBlock, holdOffer, kindBlock, priceOf, starUp, starUpTarget, starrablePieces, usableSquares, type BuyBlock, type HoldBlock, type StarTarget } from "./army.ts";
-import { KINDS, type Army, type Kind, type Offer } from "./types.ts";
+import { KINDS, type Army, type Offer } from "./types.ts";
 
 /**
  * The shop (v6): a few offers (four since v7), each a piece (rolled by the odds of the shop owner's level, `AUTOCHESS.shop.oddsByLevel`)

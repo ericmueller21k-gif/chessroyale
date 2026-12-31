@@ -361,12 +361,6 @@ export function bossAllowed(boss: BossState | null | undefined, fen: string): st
 /** A power stops the boss's `move` now (`fen`: him to move): played anyway, it went through (his only move, the limit lifted). */
 export const bossStopped = (boss: BossState | null | undefined, fen: string, move: string): boolean => !!bossLimit(boss, fen)?.(move);
 
-/** A crowd move is allowed this turn. */
-export const crowdMayPlay = (boss: BossState | null | undefined, fen: string, move: string): boolean => {
-  const allowed = crowdAllowed(boss, fen);
-  return allowed ? allowed.includes(move) : legalMoves(fen).includes(move);
-};
-
 /**
  * Which power stops `move` now, either side (Sawyer's saw, a pie, a toy block: BossRules.stopReason), for the screens'
  * words, or null. The match's state and the screens' view alike (the fields it reads are the same in both).
