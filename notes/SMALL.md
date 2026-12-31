@@ -35,3 +35,6 @@
 - (Dec 31, clean-up helper 10) `npm run preview:cutscene` is broken; bake-grex-crew.ts and boss-art/smudgy-stills.ts import `png` from bake-sidekicks.ts, which no longer exports it.
 
 - (Dec 31, clean-up) `scripts/reel/landing-slides.ts:485-493` waits for `.lp-icon-sheet`, which nothing writes since Dec 3. Auto chess's `.ac-card*`/`.ac-float.on-bench` read `--shop-h`, `--gold-h`, `--tw`, which nothing sets. Unused: `.spin-tile.rider.open` (5 rules), `.crowd-tag.not-chosen`, keyframes `pulse` and the first `pop`, `--lp-green`, `--lp-ink`, `--tws-sub`.
+
+- **Home's first load on a poor line (Dec 31, helper A, 6x slower phone, 400 kbit/s):** content at 9.4 s, home at about 23 s: it waits for the main script, 791 KB compressed. Styles 154 KB, four fonts 104 KB. After home, the circus chunk (193 KB) and ChandyDodge (159 KB) are fetched ahead for everyone. A job for later: what in the main script could load after home, and whether those two need fetching ahead.
+- **50 v 50 frames (Dec 31, measured, no change needed):** votes smooth on a normal phone, 20-37% dropped on one 4x slower, no single cause; reveal, capture, chat and end page smooth.
