@@ -79,7 +79,7 @@ first-minute knockout; every card worth its price at its level; heroes exciting 
 side. Numbers live in `RUSH` (core's settings) and belong to rules: send the director a short table (now → proposed, and what it fixes), and
 rules puts them in. Say what the small players can't tell you, since a real person's hands decide in the end.
 
-**8. Feel** (`claude/rush-feel`, from `claude/rush-next`)
+**8. Feel** (`claude/rush-feel`, from `claude/rush-screen`)
 Eric, Dec 31: "Keep testing and balancing … no rush tho, wanna have it done well and feel good, not clunky." He plays it only once this is done.
 Play it as a person would, by touch at 390x844 and with a mouse at 1366x768, and film it frame by frame (60 a second, the CPU at full speed and at a
 quarter). Look for everything that feels late, stiff, sudden, unclear or cheap, then fix it, worst first. The list to go through, each measured
