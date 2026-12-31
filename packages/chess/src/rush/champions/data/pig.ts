@@ -5,7 +5,7 @@ import type { ChampionDef } from "../types.ts";
 export const PIG: ChampionDef = {
   id: "pig",
   name: "Wrangler",
-  cost: 4, wide: 700,
+  cost: 4, drawn: 1800, wide: 700,
   passive: {
     name: "Lasso", text: "His lasso drags one piece of theirs back 2 squares.", every: s(6),
     parts: [

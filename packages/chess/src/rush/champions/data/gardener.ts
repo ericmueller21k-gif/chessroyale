@@ -5,7 +5,7 @@ import type { ChampionDef } from "../types.ts";
 export const GARDENER: ChampionDef = {
   id: "gardener",
   name: "Puddles",
-  cost: 3, wide: 650,
+  cost: 3, drawn: 1450, wide: 650,
   passive: {
     name: "Seed", text: "He plants a seed that grabs the first piece of theirs to step on it.", every: s(8),
     parts: [

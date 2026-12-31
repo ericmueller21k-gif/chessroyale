@@ -5,7 +5,7 @@ import type { ChampionDef } from "../types.ts";
 export const TIGER: ChampionDef = {
   id: "tiger",
   name: "Babur",
-  cost: 5,
+  cost: 5, drawn: 1200,
   passive: {
     name: "Balloon", text: "He sends up a balloon that either pops or lands as a pawn or a knight of yours.", every: s(10),
     parts: [

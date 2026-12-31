@@ -5,7 +5,7 @@ import type { ChampionDef } from "../types.ts";
 export const BRAMBLE: ChampionDef = {
   id: "bramble",
   name: "Bramble",
-  cost: 4,
+  cost: 4, drawn: 900,
   passive: {
     name: "Bubble", text: "He blows a bubble that carries one piece of theirs 2 squares back.", every: s(5),
     parts: [

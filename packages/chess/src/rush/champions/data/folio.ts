@@ -5,7 +5,7 @@ import type { ChampionDef } from "../types.ts";
 export const FOLIO: ChampionDef = {
   id: "folio",
   name: "Folio",
-  cost: 5,
+  cost: 5, drawn: 1450,
   passive: {
     name: "Ink Mark", text: "He marks one piece of theirs with ink, and it takes double damage for 5 seconds.", every: s(3),
     parts: [
@@ -13,7 +13,7 @@ export const FOLIO: ChampionDef = {
     ],
   },
   ult: {
-    name: "Crease", text: "A fold across the board stops every piece of theirs for 4 seconds.", fills: s(9),
+    name: "Crease", text: "For 4 seconds, a fold across the middle stops every piece of theirs that hasn't passed it yet.", fills: s(9),
     parts: [
       { do: "wall", look: "crease", place: { at: "rank", rank: 4, files: 8 }, steps: s(4) },
     ],

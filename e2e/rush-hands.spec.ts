@@ -228,3 +228,63 @@ test("a champion's card: gray till both bars can pay, one tap plays it, and noth
   expect(now[2]).not.toBe(was[2]);
   expect(await places()).toEqual(before);
 });
+
+test("two quick taps on a champion's card play one champion, and the row answers after them", async ({ page }, info) => {
+  const touch = info.project.name === "phone";
+  await page.goto("/?scene=rush-champs-live&nolanding");
+  await isOn(page);
+  const mine = () => page.evaluate(() => (window as any).__rush.run.battle.champs.filter((c: any) => c.side === 0).length as number);
+  /** Nobody out, both bars full, and five different champions in the row. */
+  const fresh = async () => {
+    await page.evaluate(() => {
+      const b = (window as any).__rush.run.battle;
+      b.champs = [];
+      Object.assign(b.sides[0].champs, { cards: ["dash", "grex", "timber", "moo", "clown"], deck: ["pig", "folio", "santa", "tiger", "alfil"], bar: 8_000 });
+      b.sides[0].bar = 8_000;
+    });
+    for (const id of ["dash", "timber"]) await expect(page.locator(`.rb-hand > .rb-slot [data-champ="${id}"]`)).toBeVisible();
+  };
+  const place = async (i: number) => (await page.locator(".rb-hand > .rb-slot").nth(i).boundingBox())!;
+  const cdp = await page.context().newCDPSession(page);
+  const finger = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+  const tap = async (x: number, y: number) => {
+    if (!touch) return page.mouse.click(x, y);
+    await finger("touchStart", x, y);
+    await finger("touchEnd");
+  };
+
+  // The played card goes from under a finger (or a mouse) that's still down.
+  await fresh();
+  const third = await place(2);
+  const [x, y] = [third.x + third.width / 2, third.y + third.height / 2];
+  if (touch) {
+    // (Both within one step, however slow the test's own fingers are: the battle waits for them.)
+    await page.evaluate(() => void ((window as any).__rush.run.advance = () => {}));
+    await tap(x, y);
+    await finger("touchStart", x, y);
+    await page.evaluate(() => void delete (window as any).__rush.run.advance);
+    await expect.poll(mine).toBe(1);
+    await finger("touchMove", x, y - 200);
+    await finger("touchEnd");
+  } else {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.keyboard.press("KeyE");
+    await expect.poll(mine).toBe(1);
+    await page.mouse.up();
+  }
+  await page.waitForTimeout(200);
+  expect(await mine()).toBe(1);
+
+  // The row still answers, and a double tap is one card.
+  await page.waitForTimeout(600);
+  await fresh();
+  const first = await place(0);
+  const at = [first.x + first.width / 2, first.y + first.height / 2] as const;
+  await tap(...at);
+  await expect.poll(mine).toBe(1);
+  await page.waitForTimeout(100);
+  await tap(...at);
+  await page.waitForTimeout(200);
+  expect(await mine()).toBe(1);
+});

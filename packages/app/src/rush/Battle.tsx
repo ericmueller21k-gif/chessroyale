@@ -164,6 +164,7 @@ function OneBattle({ decks, champs, skill, onBack, onEnd, still, again }: RushBa
   const pay = (c: Parameters<Runner["ask"]>[0], cost: number, box: Element | null | undefined): boolean => {
     const had = run.bar;
     const no = run.ask(c, performance.now());
+    if (no === "new") return false;
     if (no) {
       nudge(box, "no");
       playRush("refused");
@@ -623,7 +624,7 @@ function OneBattle({ decks, champs, skill, onBack, onEnd, still, again }: RushBa
         <b class="rb-bar-went" ref={went} aria-hidden="true" />
       </div>
 
-      {run.champs && <ChampRow battle={b} keys={mouse ? "QWERT" : undefined} hand={hand} fill={champFill} onPlay={playChamp} onRead={setChampRead} />}
+      {run.champs && <ChampRow battle={b} dealt={run.dealt} keys={mouse ? "QWERT" : undefined} hand={hand} fill={champFill} onPlay={playChamp} onRead={setChampRead} />}
       {CARDS && !run.champs && <div class="rb-hand" ref={hand} aria-label={WORDS.hand}>
         {slots.current.map((id, i) => {
           if (!id) return <div key={i} class="rb-slot" />;

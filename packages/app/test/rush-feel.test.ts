@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { Battle, PieceId, RushEvent, Unit } from "@chessroyale/chess/rush";
+import { TICK_MS, type Battle, type PieceId, type RushEvent, type Unit } from "@chessroyale/chess/rush";
 import { RUSH } from "@chessroyale/core";
 import { GAITS, Meetings, Sharpness, reachesOf, recoil, squash, stanceOf } from "../src/rush/feel.ts";
 import { PIECES, TRAY, cardDef, newBattle, step, units } from "../src/rush/rules.ts";
-import { Runner } from "../src/rush/runner.ts";
+import { ARRIVES, Runner } from "../src/rush/runner.ts";
 
 /** How Rush feels (rush/feel.ts): a tap is answered at once, two pieces meet when they touch, and a card shows where it lands. */
 
@@ -53,6 +53,29 @@ describe("a tap on a piece", () => {
     expect([tap("knight"), tap("pawn"), tap("pawn")]).toEqual([null, null, "bar"]);
     run.stepOnce();
     expect(run.battle.units.length + run.battle.sides[0].waiting.length).toBe(2);
+  });
+  it("two on a champion's card play one: the card that comes into its place can't be played for 0.6 seconds, by a tap or by its key", () => {
+    const run = new Runner(1, [[], []], "easy", () => {}, false, [["dash"], []]);
+    const me = run.battle.sides[0];
+    Object.assign(me.champs, { cards: ["dash", "hopper", "dash", "hopper", "dash"], deck: ["bramble"] });
+    const full = () => ((me.bar = RUSH.bar.max), (me.champs.bar = RUSH.champs.bar.max));
+    const tap = (slot: number) => run.ask({ side: 0, do: "champ", slot, champ: me.champs.cards[slot]! });
+    full();
+    expect([tap(2), tap(2)]).toEqual([null, "new"]);
+    run.stepOnce();
+    expect(me.champs.cards[2]).toBe("bramble");
+    expect(ARRIVES * TICK_MS).toBe(600);
+    for (let i = 0; i < ARRIVES; i++) {
+      full();
+      expect(tap(2), `${i * TICK_MS} ms`).toBe("new");
+      // (Its neighbors answer as ever.)
+      expect(tap(0)).toBe("same");
+      run.stepOnce();
+    }
+    full();
+    expect(tap(2)).toBeNull();
+    run.stepOnce();
+    expect(run.battle.champs.filter((c) => c.side === 0).map((c) => c.champ)).toEqual(["dash", "bramble"]);
   });
   it("too early, it's refused at once and takes nothing", () => {
     const { run, heard, tap } = start(2000);

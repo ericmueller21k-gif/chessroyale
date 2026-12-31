@@ -5,7 +5,7 @@ import type { ChampionDef } from "../types.ts";
 export const MOO: ChampionDef = {
   id: "moo",
   name: "Moo & Moon",
-  cost: 4,
+  cost: 4, drawn: 1000,
   passive: {
     name: "Moonbeam", text: "A moonbeam stuns one piece of theirs for a second.", every: s(5),
     parts: [

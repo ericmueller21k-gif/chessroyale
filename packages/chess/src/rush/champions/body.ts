@@ -12,6 +12,8 @@ const HOW = RUSH.champs;
 /** As between two pieces: this close is touching, and this far apart sideways is past each other. */
 const TOUCH = 30;
 export const wideOf = (c: Champ): number => championDef(c.champ).wide ?? HOW.wide;
+/** The nearest place to this one where all of him is on the board. */
+export const whole = (def: { drawn: number }, x: number): number => Math.max(def.drawn, Math.min(WIDTH - def.drawn, x));
 const lane = (radius: number, c: Champ): number => Math.round(((radius + wideOf(c)) * RUSH.lane) / 100);
 
 /**
@@ -58,20 +60,21 @@ const timed = (p: TimedPart): Champ["doing"] => Array.from({ length: p.times ?? 
 
 /** He walks out, then around near where he came in, and steps in the way of a piece that comes close. He stands while he's pressed or at his ult, never walks into their pieces, and keeps clear of his friend (`apart`). */
 function walk(b: Battle, c: Champ): void {
+  const def = championDef(c.champ);
   const pressed = c.pressed;
   delete c.pressed;
   if (pressed || c.doing.length || untouchable(c) || has(c, "frozen") || has(c, "stuck")) return;
-  const comer = b.units.filter((u) => u.side !== c.side && u.wind > 0 && !isTurned(u) && !untouchable(u) && Math.abs(u.x - c.homeX) <= HOW.wander.side
+  const comer = b.units.filter((u) => u.side !== c.side && u.wind > 0 && !isTurned(u) && !untouchable(u) && Math.abs(u.x - c.homeX) <= HOW.wander.side && Math.abs(u.x - whole(def, u.x)) < lane(400, c)
     && (u.y - c.y) * u.dir < 0 && Math.abs(u.y - c.y) < HOW.meets).sort((p, q) => Math.abs(p.y - c.y) - Math.abs(q.y - c.y) || p.id - q.id)[0];
   if (comer) {
     c.pause = 0;
-    c.toX = Math.max(wideOf(c), Math.min(WIDTH - wideOf(c), comer.x));
+    c.toX = whole(def, comer.x);
     c.toY = c.y;
   }
   const friends = b.champs.filter((o) => o !== c && o.side === c.side);
   const near = (o: Champ, x: number): boolean => Math.abs(o.x - x) < HOW.apart.walks;
   // (A fight has brought them closer than they walk: he turns away now, not when his rest is over. At the board's side he's as far as he gets.)
-  if (!comer && friends.some((o) => near(o, c.x) && near(o, c.toX) && c.toX !== (o.x > c.x ? wideOf(c) : WIDTH - wideOf(c)))) {
+  if (!comer && friends.some((o) => near(o, c.x) && near(o, c.toX) && c.toX !== whole(def, o.x > c.x ? 0 : WIDTH))) {
     wander(b, c, friends);
     c.pause = 0;
   }
@@ -94,7 +97,8 @@ function walk(b: Battle, c: Champ): void {
 /** Where he walks next: somewhere around where he came in, on his own side of his friend and clear of him. */
 function wander(b: Battle, c: Champ, friends: readonly Champ[]): void {
   const { from, to, side } = HOW.wander;
-  const [least, most] = [wideOf(c), WIDTH - wideOf(c)];
+  const { drawn: least } = championDef(c.champ);
+  const most = WIDTH - least;
   let [lo, hi] = [Math.max(least, c.homeX - side), Math.min(most, c.homeX + side)];
   for (const o of friends)
     if (o.x > c.x) (hi = Math.max(least, Math.min(hi, o.x - HOW.apart.walks))), (lo = Math.min(lo, hi));

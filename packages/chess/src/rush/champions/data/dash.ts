@@ -5,7 +5,7 @@ import type { ChampionDef } from "../types.ts";
 export const DASH: ChampionDef = {
   id: "dash",
   name: "Dash",
-  cost: 1,
+  cost: 1, drawn: 900,
   passive: {
     name: "Clock Slap", text: "He slaps a little wind out of the nearest piece of theirs.", every: s(4),
     parts: [

@@ -253,14 +253,18 @@
   font-weight: 700;
   color: #b9aee0;
 }
-/* (The next card slides up into the place of the one played, and nothing else moves.) */
+/* (The next card slides up into the place of the one played, and nothing else moves. It comes to its full color as it can be played: `ARRIVES`, runner.ts.) */
 .rb-page.champs .rb-slot > .cf {
-  animation: cf-in 0.2s ease-out;
+  animation: cf-in 0.6s ease-out;
 }
 @keyframes cf-in {
   from {
     transform: translateY(60%);
     opacity: 0;
+  }
+  35% {
+    transform: none;
+    opacity: 0.6;
   }
 }
 @media (prefers-reduced-motion: reduce) {

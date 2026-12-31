@@ -5,7 +5,7 @@ import type { ChampionDef } from "../types.ts";
 export const GREX: ChampionDef = {
   id: "grex",
   name: "Grex",
-  cost: 3,
+  cost: 3, drawn: 1300,
   passive: {
     name: "Sparkler", text: "A sparkler burns one piece of theirs a little.", every: s(5),
     parts: [

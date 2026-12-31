@@ -5,7 +5,7 @@ import type { ChampionDef } from "../types.ts";
 export const SMUDGY: ChampionDef = {
   id: "smudgy",
   name: "Smudgy",
-  cost: 2,
+  cost: 2, drawn: 1500,
   passive: {
     name: "Splat", text: "A splat of paint slows one piece of theirs.", every: s(5),
     parts: [

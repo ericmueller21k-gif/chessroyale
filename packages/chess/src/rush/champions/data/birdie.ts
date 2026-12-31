@@ -5,7 +5,7 @@ import type { ChampionDef } from "../types.ts";
 export const BIRDIE: ChampionDef = {
   id: "birdie",
   name: "Birdie",
-  cost: 6,
+  cost: 6, drawn: 1400,
   wide: 800,
   passive: {
     name: "Toot", text: "He toots his train's horn and shoves a piece of theirs back a square.", every: s(7),
@@ -16,7 +16,7 @@ export const BIRDIE: ChampionDef = {
   ult: {
     name: "The Train", text: "His train runs up the file with the most of their pieces and smashes all of them on it.", fills: s(24),
     parts: [
-      { do: "shot", look: "train", count: 1, speed: 260, burst: 0, through: true, each: [{ do: "damage", amount: 320 }] },
+      { do: "shot", look: "train", count: 1, speed: 260, burst: 0, through: true, each: [{ do: "damage", amount: 360 }] },
     ],
   },
 };

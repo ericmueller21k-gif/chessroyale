@@ -86,6 +86,8 @@ export interface ChampionDef {
   hp?: number;
   /** Half the room he takes across the files, for one who's drawn broad. Left out: `RUSH.champs.wide`. */
   wide?: number;
+  /** How far to a side of his feet he's ever drawn, in thousandths of a square: he stands at least this far in from the board's side, so nothing of him is cut off. Measured: packages/app/test/rush-champ-reach.test.ts. */
+  drawn: number;
   /** Goes off by itself every `every` steps. Each part that has something to do is done. */
   passive: { name: string; text: string; every: number; parts: readonly Part[] };
   /** `fills`: the steps a whole bar takes. It goes off once it's full and has something to do. */

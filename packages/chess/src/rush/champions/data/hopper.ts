@@ -5,7 +5,7 @@ import type { ChampionDef } from "../types.ts";
 export const HOPPER: ChampionDef = {
   id: "hopper",
   name: "Chub & Chirp",
-  cost: 1, wide: 650,
+  cost: 1, drawn: 1200, wide: 650,
   passive: {
     name: "Leapfrog", text: "They hop onto the nearest piece of theirs and knock it back a square.", every: s(5),
     parts: [

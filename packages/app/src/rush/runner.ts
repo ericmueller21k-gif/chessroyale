@@ -5,6 +5,8 @@ import { botCommands, cardDef, championDef, newBattle, newBotMemory, step, unitD
 
 /** After a long frame the battle catches up at most this many steps, then lets the rest go: a hitch never turns into a jump. */
 const MOST_STEPS = 5;
+/** A champion who has just come into a place of the row can't be played this long (steps), so a double tap plays one card and never two. The card slides in as long (champs.css, `cf-in`). */
+export const ARRIVES = 600 / TICK_MS;
 
 /** A piece you've tapped, from the tap to the rules' next step (at most TICK_MS): it stands on its file's arrow. `at`: when, ms. */
 export interface Tapped { piece: PieceId; file: number; at: number }
@@ -28,6 +30,8 @@ export class Runner {
   private meetings = new Meetings();
   private queue: Command[] = [];
   tapped: Tapped[] = [];
+  /** The step each place of your champions' row got its card in. */
+  readonly dealt = new Map<number, number>();
   /** What your taps and cards have taken from the bar since the last step. */
   owed = 0;
   private champOwed = 0;
@@ -47,11 +51,11 @@ export class Runner {
 
   /**
    * A piece, a card or a champion of yours, played at the next step, if the rules will have it: they're asked at once, on a copy of the battle, so the screen
-   * can answer in the next frame. Else why not, and nothing is played.
+   * can answer in the next frame. Else why not, and nothing is played. ("new": the second tap of two on a champion's card, which goes unanswered.)
    */
-  ask(c: Extract<Command, { do: "send" | "card" | "champ" }>, at = 0): Refused["why"] | null {
-    // (A second tap on a champion's card before the first is played: his card is taken already.)
-    if (c.do === "champ" && this.queue.some((q) => q.do === "champ" && q.side === 0 && q.slot === c.slot)) return "same";
+  ask(c: Extract<Command, { do: "send" | "card" | "champ" }>, at = 0): Refused["why"] | "new" | null {
+    // (His card is taken already, or the next one has only just come into its place.)
+    if (c.do === "champ" && (this.battle.tick - (this.dealt.get(c.slot) ?? -ARRIVES) < ARRIVES || this.queue.some((q) => q.do === "champ" && q.side === 0 && q.slot === c.slot))) return "new";
     const copy = structuredClone(this.battle);
     const no = step(copy, [...this.queue, c]).find((e): e is Refused => (e.e === "refused" || e.e === "champRefused") && e.side === 0);
     if (no) return no.why;
@@ -98,7 +102,9 @@ export class Runner {
     this.queue = [];
     for (const bot of this.bots) said.push(...botCommands(b, bot.side, bot.skill, bot.memory));
     const events = step(b, said);
-    for (const e of events) if (e.e === "gone" || e.e === "crossed") this.was.delete(e.unit);
+    for (const e of events)
+      if (e.e === "gone" || e.e === "crossed") this.was.delete(e.unit);
+      else if (e.e === "champCard" && e.side === 0) this.dealt.set(e.slot, b.tick);
     const met = this.meetings.after(b);
     if (events.length || met.length) this.onEvents(events, met);
   }

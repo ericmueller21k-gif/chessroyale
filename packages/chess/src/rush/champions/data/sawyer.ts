@@ -5,7 +5,7 @@ import type { ChampionDef } from "../types.ts";
 export const SAWYER: ChampionDef = {
   id: "sawyer",
   name: "Sawyer",
-  cost: 4,
+  cost: 4, drawn: 1400,
   passive: {
     name: "Saw", text: "He cuts a piece of theirs that comes close to him.", every: s(2),
     parts: [

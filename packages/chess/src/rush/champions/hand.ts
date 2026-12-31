@@ -1,8 +1,9 @@
 import { RUSH } from "@chessroyale/core";
 import { fileX, LENGTH, WIDTH } from "../acts.ts";
 import type { Battle, RushEvent, Side, SideState } from "../types.ts";
+import { whole } from "./body.ts";
 import { championDef } from "./index.ts";
-import type { ChampionHand, ChampionId } from "./types.ts";
+import type { ChampionDef, ChampionHand, ChampionId } from "./types.ts";
 
 /** The champion bar, the five cards you see and playing one. */
 
@@ -28,12 +29,13 @@ export function whyNot(b: Battle, side: Side, champ: ChampionId): "bar" | "champ
   return s.bar < cost ? "bar" : null;
 }
 
-/** Where he comes down: on the arrow's file, or if his friend is too near it, on the nearest place that's clear of him (of two as near, the one nearer the middle). */
-function landsAt(b: Battle, side: Side, x: number, wide: number): number {
+/** Where he comes down: on the arrow's file (an outer one: as near it as he's whole on the board), or if his friend is too near it, on the nearest place that's clear of him (of two as near, the one nearer the middle). */
+function landsAt(b: Battle, side: Side, def: ChampionDef): number {
+  const x = whole(def, fileX(b.sides[side].aim));
   const apart = RUSH.champs.apart.walks;
   const friends = b.champs.filter((c) => c.side === side);
   const far = (at: number): number => Math.abs(at - x) * WIDTH + Math.abs(at - WIDTH / 2);
-  const clear = [x, ...friends.flatMap((c) => [c.x - apart, c.x + apart])].filter((at) => at >= wide && at <= WIDTH - wide && friends.every((c) => Math.abs(c.x - at) >= apart));
+  const clear = [x, ...friends.flatMap((c) => [c.x - apart, c.x + apart])].filter((at) => at === whole(def, at) && friends.every((c) => Math.abs(c.x - at) >= apart));
   return clear.sort((p, q) => far(p) - far(q))[0] ?? x;
 }
 
@@ -47,9 +49,7 @@ export function playChampion(b: Battle, ev: RushEvent[], side: Side, slot: numbe
   s.bar -= def.cost * 1000;
   hand.bar -= def.cost * 1000;
   hand.cards[slot] = hand.deck.shift() ?? null;
-  // (A broad one on the outer file stands a little further in, so he's whole on the board.)
-  const wide = def.wide ?? RUSH.champs.wide;
-  const x = landsAt(b, side, Math.max(wide, Math.min(WIDTH - wide, fileX(s.aim))), wide);
+  const x = landsAt(b, side, def);
   const hp = def.hp ?? RUSH.champs.hp[def.cost - 1]!;
   const up = (y: number): number => (side === 0 ? y : LENGTH - y);
   const id = b.nextId++;

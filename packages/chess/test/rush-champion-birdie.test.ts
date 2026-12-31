@@ -1,6 +1,6 @@
 import { RUSH } from "@chessroyale/core";
 import { describe, expect, it } from "vitest";
-import { championDef } from "../src/rush/index.ts";
+import { championDef, PIECES, step } from "../src/rush/index.ts";
 import { later, LENGTH, put, ready, standing } from "./rush-champs.ts";
 
 /** Birdie's toot and his train. The numbers come from his data. */
@@ -33,5 +33,16 @@ describe.each([0, 1] as const)("Birdie on side %i", (side) => {
     expect(hit.sort()).toEqual(on.map((u) => u.id).sort());
     expect(beside.hp).toBe(9999);
     expect(b.shots).toEqual([]);
+  });
+  it("smashes every kind of piece his train hits, a rook at full life too", () => {
+    for (const piece of PIECES) {
+      const b = ready([]);
+      const c = standing(b, side, "birdie", 0);
+      const u = put(b, them, piece, 5, 3000);
+      c.ult = ult.fills;
+      for (let i = 0; i < RUSH.champs.windup + 45 && !b.shots.some((s) => s.met.includes(u.id)); i++) (step(b, []), (u.wind = u.maxWind));
+      later(b, 1);
+      expect(b.units, piece).not.toContain(u);
+    }
   });
 });

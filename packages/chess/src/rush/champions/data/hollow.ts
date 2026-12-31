@@ -5,7 +5,7 @@ import type { ChampionDef } from "../types.ts";
 export const HOLLOW: ChampionDef = {
   id: "hollow",
   name: "Hollow",
-  cost: 5,
+  cost: 5, drawn: 1350,
   passive: {
     name: "Drain", text: "He drains some wind from one piece of theirs.", every: s(4),
     parts: [

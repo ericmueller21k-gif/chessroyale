@@ -126,7 +126,7 @@ describe("a champion on the board", () => {
     }
   });
   it("lands on the arrow's file when his friend is far enough from it, and on the nearest clear place when not", () => {
-    for (const [friend, file, x] of [[1, 5, 5500], [1, 3, 3500], [3, 3, 5500], [4, 4, 2500], [2, 3, 4500], [6, 7, 4500], [7, 7, 5500]] as const) {
+    for (const [friend, file, x] of [[1, 5, 5500], [1, 3, 3500], [3, 3, 5500], [4, 4, 2500], [2, 3, 4500], [6, 7, 4500], [7, 7, 5100]] as const) {
       const b = ready([]);
       standing(b, 0, "dash", friend);
       expect(standing(b, 0, "grex", file).x, `${friend}, ${file}`).toBe(x);
@@ -225,12 +225,25 @@ describe("a champion on the board", () => {
     step(b, []);
     expect(him.on).toEqual([{ effect: "frozen", left: 20, by: "grex" }]);
   });
-  it("is as big as he's drawn: a broad one keeps his whole room on the board, and what fights him stands clear of it", () => {
-    for (const { id, wide = HOW.wide } of CHAMPIONS) {
+  it("lands and walks where all of his drawing is on the board, at both sides of it, and what fights him stands clear of him", () => {
+    for (const { id, drawn } of CHAMPIONS) {
+      for (const file of [0, 7]) {
+        const b = ready([id]);
+        play(b, 0, file);
+        const c = b.champs[0]!;
+        const [near, far] = [drawn, LENGTH - drawn];
+        expect(c.x, id).toBe(file ? Math.min(7500, far) : Math.max(500, near));
+        for (let i = 0; i < 900; i++) {
+          // (A piece on the outer file every so often, for him to go after.)
+          if (i % 150 === 60) put(Object.assign(b, { over: null, units: [] }), 1, "pawn", file, 4500);
+          step(b, []);
+          c.hp = c.maxHp;
+          expect(c.x >= near && c.x <= far, `${id} at ${c.x}`).toBe(true);
+        }
+      }
       const b = ready([]);
       const c = standing(b, 0, id, 0);
-      expect(c.x, id).toBeGreaterThanOrEqual(wide);
-      const pawn = put(b, 1, "pawn", 0, 4200);
+      const pawn = put(b, 1, "pawn", Math.floor(c.x / 1000), 4200);
       later(b, 40);
       expect(pawn.y - c.y, id).toBe(HOW.deep + RUSH.pieces.pawn.radius);
     }
