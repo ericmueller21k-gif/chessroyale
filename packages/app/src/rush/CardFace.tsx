@@ -26,7 +26,7 @@ export function CardFace({ card, shape }: { card: CardDef; shape: CardShape }) {
     </span>
   );
   return (
-    <span class={`rc rc-${shape}`} data-card={card.id} data-rarity={card.rarity} style={{ "--rar": tierInfo(card.rarity).color }} role="img" aria-label={cardSaid(card)}>
+    <span class={`rc rc-${shape}`} data-card={card.id} data-rarity={card.rarity} style={{ "--rar": tierInfo(card.rarity).color, "--long": Math.max(6, ...card.name.split(" ").map((w) => w.length)) }} role="img" aria-label={cardSaid(card)}>
       <span class="rc-in" aria-hidden="true">
         <span class="rc-pic">{boss ? <BossPortrait boss={boss} label="" /> : <RushMark size={48} />}</span>
         <span class="rc-cost">{costShown(card)}</span>

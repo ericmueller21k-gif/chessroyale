@@ -371,7 +371,7 @@ function DuelSearchScene({ step }: { step: "start" | "mid" | "solved" | "hidden"
 }
 
 /** Rush's pages, in the front door's frame as /rush draws them, on the same ten packs each time; nothing is kept. */
-function RushScene({ view }: { view: RushView }) {
+function RushPages({ view }: { view: RushView }) {
   const computer = useMedia("(min-width: 1024px)");
   const q = new URLSearchParams(location.search);
   const cards = openPacks(7, PACKS).flat();
@@ -818,9 +818,9 @@ export const VIEWS: Record<string, () => VNode> = {
   duelSearchSolved: () => <DuelSearchScene step="solved" />,
   duelSearchHidden: () => <DuelSearchScene step="hidden" />,
   duelSearchOffer: () => <DuelSearchScene step="offer" />,
-  rushStart: () => <RushScene view="start" />,
-  rushPacks: () => <RushScene view="packs" />,
-  rushDeck: () => <RushScene view="deck" />,
+  rushStart: () => <RushPages view="start" />,
+  rushPacks: () => <RushPages view="packs" />,
+  rushDeck: () => <RushPages view="deck" />,
   autochessStart: () => <AutoChessStartScene step={{ kind: "choose" }} />,
   autochessSearch: () => <AutoChessStartScene step={{ kind: "searching", waitedMs: 65_000 }} />,
   autochessSearchOffer: () => <AutoChessStartScene step={{ kind: "searching", waitedMs: 5_000 }} offer />,

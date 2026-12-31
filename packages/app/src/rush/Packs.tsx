@@ -8,8 +8,8 @@ import { playOnTap } from "../sound.ts";
 import { CardFace } from "./CardFace.tsx";
 import { cardDef, openPacks, PACK_SIZE, PACKS } from "./cards-source.ts";
 
-/** Wide enough for five tall cards side by side; under it they're five rows. */
-const TALL = "(min-width: 760px)";
+/** Five tall cards side by side fit from the width the front door's frame comes at; under it they're five rows. */
+const TALL = "(min-width: 1024px)";
 
 /**
  * Ten packs: a tap turns a pack's five cards over, the next tap brings the next pack's. "Open all" goes straight to the end, where the ten
