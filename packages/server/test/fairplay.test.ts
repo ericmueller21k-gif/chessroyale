@@ -194,28 +194,36 @@ describe("fair-play records", () => {
     expect(await run("pool")).toMatchObject({ acted: "pool", status: "pool", banned: false, last: expect.stringMatching(/^level ban: strength: /) });
   });
 
-  it("a report after a match keeps that match's evidence the full 30 days; old evidence goes", async () => {
+  it("a report after a match keeps that match's evidence the full 30 days; old evidence goes unless the case is open", async () => {
     const { sql } = memoryDb();
     await ensureSchema(sql);
     const a = await player(sql, "Ann");
     const b = await player(sql, "Bo");
     const c = await player(sql, "Cy");
+    const d = await player(sql, "Di");
     const t = 50 * DAY;
     await recordFairPlay(sql, b.id, { lobby: "AAAAA", mode: "crowd", moves: picks(12, false) }, t);
+    await recordFairPlay(sql, d.id, { lobby: "AAAAA", mode: "crowd", moves: picks(12, false) }, t);
     await recordFairPlay(sql, c.id, { lobby: "AAAAA", mode: "crowd", moves: picks(12, false) }, t);
     // Ann reports Bo the next day: Bo's match is kept 30 days from now.
     await reportPlayer(sql, a, b.id, "Cheating", "AAAAA", t + DAY);
     const keep = async (id: string) => (await sql.first<{ keep_until: number | null; moves: string | null }>("SELECT keep_until, moves FROM fairplay_matches WHERE user_id = ?", id))!;
     expect((await keep(b.id)).keep_until).toBe(t + DAY + FAIRPLAY.evidenceDays * DAY);
+    await reportPlayer(sql, a, d.id, "Something else", "AAAAA", t + DAY);
+    await sql.run("UPDATE fairplay_matches SET keep_until = ? WHERE user_id = ?", t + 3 * DAY, d.id);
     // Four days on: Cy's (unflagged) evidence is gone, the summary stays; Bo's is kept, with no case open.
     await purgeEvidence(sql, t + 4 * DAY, true);
     expect(await keep(c.id)).toEqual({ keep_until: null, moves: null });
     expect((await keep(b.id)).moves).not.toBeNull();
-    expect((await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM fairplay_matches"))!.n).toBe(2);
+    // (Di's was reported for something else: his case is open, so his stays whatever its date.)
+    expect((await keep(d.id)).moves).not.toBeNull();
+    expect((await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM fairplay_matches"))!.n).toBe(3);
     expect(await caseOf(sql, b.id)).toBeNull();
-    // Thirty days after the report it goes too.
+    // Thirty days after the report it goes too. Di's watch has seen nothing new for 30 days: it closes, and then his evidence goes.
     await purgeEvidence(sql, t + DAY + (FAIRPLAY.evidenceDays + 1) * DAY, true);
     expect((await keep(b.id)).moves).toBeNull();
+    expect((await caseOf(sql, d.id))?.status).toBe("closed");
+    expect((await keep(d.id)).moves).toBeNull();
   });
 
   it("a case in review keeps its evidence past 30 days; after a clearing, older matches don't count again", async () => {

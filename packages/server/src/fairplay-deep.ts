@@ -114,6 +114,8 @@ interface QueueRow {
   user_id: string;
   played_at: number;
   moves: string;
+  /** When their case was last decided (0: never): no match from before it counts toward a level. */
+  decided: number;
 }
 
 /** SQL: whether the match `m` is among the first `release.lookAt` since its player's pooling (`p`, their pool row): at most that many index rows. */
@@ -160,8 +162,8 @@ async function lookKept(sql: Sql, now: number): Promise<number> {
  * One scheduled run: matches waiting for the deep re-check (queueDeep: every match still kept of a player with a
  * flagged match or an open case), cases in review, players on the closer watch after a Release (fairplay.ts RELEASE_WATCH) and accounts
  * linked to a pooled one (LINKED_SQL), and any match at `deep.fullScore`, first and at any hour, the rest only off-peak (`all` ignores the hours: an admin asking): next the
- * matches a pooled player's one look reads (LOOK_JOIN), the oldest first whoever's, then the rest of watch's, the pool's and those a cheating report
- * asked for (fairplay.ts askDeep), the newest first. While
+ * matches a pooled player's one look reads (LOOK_JOIN), the oldest first whoever's, then the rest of watch's and the pool's, then those a cheating
+ * report asked for (fairplay.ts askDeep), the newest first. While
  * a look waits, its share of the day is kept for it (lookKept), and off-peak its matches go before all others until that's spent, so it
  * never waits for good. When a search gets no answer, KNOWN is asked, then the position again: KNOWN silent too, the server is down, so the
  * run ends and nothing is counted; the position alone silent, its match has had a try and is passed over for the run (at most `failTries`
@@ -186,8 +188,8 @@ export async function deepCheckRun(db: Sql, search: DeepSearch, now: number, opt
      OR (m.score >= ${dp.fullScore} AND m.played_at > COALESCE(c.decided_at, 0) AND COALESCE(c.status, 'none') NOT IN ('pool', 'banned')))`;
   let kept = await lookKept(sql, now);
   const rows = await sql.all<QueueRow & { status: string | null; watched: number; look: number; stuck: number }>(
-    `SELECT m.id, m.user_id, m.played_at, m.moves, ${FAILED_SQL("m")} AS stuck, c.status, ${watched} AS watched, look.user_id IS NOT NULL AS look ${QUEUE_SQL} ${opts.userId ? "AND m.user_id = ?2" : ""}
-     ORDER BY stuck, CASE WHEN ${FAILED_SQL("m")} THEN random() END, ${quiet && kept ? "look.user_id IS NULL, " : ""}CASE WHEN c.status = 'review' OR watched THEN 0 WHEN look.user_id IS NOT NULL THEN 1 WHEN c.status IN ('watch', 'pool') OR ${PLACED("m.user_id", now)} THEN 2 ELSE 3 END,
+    `SELECT m.id, m.user_id, m.played_at, m.moves, ${FAILED_SQL("m")} AS stuck, c.status, COALESCE(c.decided_at, 0) AS decided, ${watched} AS watched, look.user_id IS NOT NULL AS look ${QUEUE_SQL} ${opts.userId ? "AND m.user_id = ?2" : ""}
+     ORDER BY stuck, CASE WHEN ${FAILED_SQL("m")} THEN random() END, ${quiet && kept ? "look.user_id IS NULL, " : ""}CASE WHEN c.status = 'review' OR watched THEN 0 WHEN look.user_id IS NOT NULL THEN 1 WHEN c.status IN ('watch', 'pool') THEN 2 WHEN ${PLACED("m.user_id", now)} THEN 3 ELSE 4 END,
        CASE WHEN look.user_id IS NOT NULL THEN m.played_at END, m.played_at DESC LIMIT 50`,
     now - FAIRPLAY.release.watchDays * 86_400_000,
     ...(opts.userId ? [opts.userId] : []),
@@ -278,7 +280,7 @@ export async function deepCheckRun(db: Sql, search: DeepSearch, now: number, opt
           checked++;
         }
       }
-      if (changed || complete) await saveDeep(sql, row, moves, complete ? (capped ? "capped" : "done") : "waiting");
+      if (changed || complete) await saveDeep(sql, row, moves, complete ? (capped ? "capped" : "done") : "waiting", now);
       if (changed) touched.add(row.user_id);
     } catch (e) {
       broke = e;
@@ -322,18 +324,20 @@ async function summaryOf(sql: Sql, row: Pick<QueueRow, "user_id" | "played_at">,
 
 /**
  * Stores a match's moves with their deep results, and its summary and score worked out again: "done" (every counted move), "capped"
- * (out of the queue, not done: a review queues it again) or "waiting" (still queued).
+ * (out of the queue, not done: a review queues it again; still queued when what was read put it at `deep.fullScore`, as such a match is read
+ * in full) or "waiting" (still queued). `deepAt`: when it was last read (fairplay.ts CLEAN).
  */
-async function saveDeep(sql: Sql, row: QueueRow, moves: FairMove[], state: "done" | "capped" | "waiting"): Promise<void> {
+async function saveDeep(sql: Sql, row: QueueRow, moves: FairMove[], state: "done" | "capped" | "waiting", now: number): Promise<void> {
   const summary = await summaryOf(sql, row, moves);
+  const more = state === "capped" && summary.score >= FAIRPLAY.deep.fullScore && row.played_at > row.decided;
   await sql.run(
     "UPDATE fairplay_matches SET moves = ?, summary = ?, score = ?, perf = ?, deep_done = ?, deep_queued = ?, deep_fails = 0 WHERE id = ?",
     JSON.stringify(moves),
-    JSON.stringify(summary),
+    JSON.stringify({ ...summary, deepAt: now }),
     summary.score,
     summary.perf,
     state === "done" ? 1 : 0,
-    state === "waiting" ? 1 : 0,
+    state === "waiting" || more ? 1 : 0,
     row.id,
   );
 }

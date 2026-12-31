@@ -366,6 +366,29 @@ describe("the review page and the reviewer's API", () => {
     return { sql, env, eric, other, cheat, ericCookie: await cookieOf(eric), otherCookie: await cookieOf(other), call };
   }
 
+  it("the reported tab: players reported for cheating with no case open, the newest report first; one with a case is on its list", async () => {
+    const w = await world();
+    const [ann, bo] = [await player(w.sql, "Ann"), await player(w.sql, "Bo")];
+    const now = Date.now();
+    await reportPlayer(w.sql, w.other, ann.id, "Cheating", null, now - 3000);
+    await reportPlayer(w.sql, bo, ann.id, "Cheating", null, now - 2000);
+    await reportPlayer(w.sql, ann, bo.id, "Cheating", null, now - 1000);
+    await reportPlayer(w.sql, ann, w.other.id, "Something else", null, now);
+    await reportPlayer(w.sql, ann, w.cheat.id, "Cheating", null, now);
+    await setCase(w.sql, w.cheat.id, "review", "admin:e", "a closer look", now);
+    const tab = async () => (await (await w.call("/admin/fairplay?status=reported", { cookie: w.ericCookie }))!.text()).split("<h2>Recent decisions")[0]!;
+    const html = await tab();
+    expect(html).toContain("Reported for cheating (2)");
+    expect(html.indexOf(`/case/${bo.id}`)).toBeLessThan(html.indexOf(`/case/${ann.id}`));
+    expect(html).toContain("<td>1 player</td>");
+    expect(html).toContain("<td>2 players</td>");
+    for (const id of [w.other.id, w.cheat.id]) expect(html).not.toContain(`/case/${id}`);
+    // (A closed or cleared case isn't open: they're listed again.)
+    await setCase(w.sql, w.cheat.id, "cleared", "admin:e", "a strong honest player", now + 1);
+    expect(await tab()).toContain(`/case/${w.cheat.id}`);
+    expect((await w.call("/admin/fairplay?status=reported"))!.status).toBe(404);
+  });
+
   it("admins only: the page is 'Not found' for anyone else; the API takes the reviewer's token or an admin", async () => {
     const w = await world();
     expect(isAdmin(w.env, w.eric)).toBe(true);

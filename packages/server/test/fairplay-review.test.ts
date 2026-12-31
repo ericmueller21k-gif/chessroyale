@@ -59,6 +59,25 @@ describe("the crowd's review: the average of the newest matches, on stored match
     expect((await level([[needed / 2, LV.reviewCounted], [needed / 2, LV.reviewCounted - 1]]))[0]).toBe("watch");
   });
 
+  it("one match never opens a review by itself, however high it scores: alone, beside quiet matches, or on an account linked to a pooled one", async () => {
+    const most = LV.reviewAverage * LV.reviewOver + 5;
+    expect((await level([[most]]))[0]).toBe("watch");
+    expect((await level([[most], ...same(3, LV.watch - 0.01)]))[0]).toBe("watch");
+    expect((await level([[most], [LV.watch]]))[0]).toBe("review");
+    // The real score: a rated player whose earlier matches were quiet, then an engine's match far above them.
+    const { sql, target, ann } = await world();
+    await setCase(sql, ann.id, "pool", "detection", "level ban: one match", T - 3 * DAY, null, "crowd");
+    for (const linked of [false, true]) {
+      const p = linked ? target : await player(sql, "Rated");
+      await sql.run("UPDATE users SET rating = 1500 WHERE id = ?", p.id);
+      if (linked) await raiseCase(sql, p.id, "watch", "evasion", `linked to pooled account ${ann.id}: plays from its device`, T - 1000);
+      await recordFairPlay(sql, p.id, { lobby: "QUIET", mode: "crowd", moves: picks(20, false) }, T);
+      const r = await recordFairPlay(sql, p.id, { lobby: "ENGIN", mode: "crowd", moves: picks(20, true) }, T + 1);
+      expect(r.summary.score).toBeGreaterThanOrEqual(LV.reviewAverage * LV.reviewOver);
+      expect([r.verdict.level, (await caseOf(sql, p.id))?.status], String(linked)).toEqual(["watch", "watch"]);
+    }
+  });
+
   it("every mode's matches count together", async () => {
     expect((await level([[4, 20, "crowd"], [4, 20, "raid"], [4, 20, "squads"], [4, 20, "crowd"], [4, 20, "raid"]]))[0]).toBe("review");
   });
@@ -76,6 +95,22 @@ describe("a match at deep.fullScore is read as a review's are (Dec 31)", () => {
     expect((await sql.all<{ user_id: string }>("SELECT user_id FROM fairplay_matches WHERE deep_done = 1")).map((r) => r.user_id)).toEqual([target.id]);
     expect(await deepCheckRun(sql, search, T, { perRun: 100, all: true })).toEqual({ searches: LV.banMatchChecked * SEARCHES, matches: 1 });
   });
+
+  it("a match that reaches it while it's read waits for the rest, and is read in full; one a decision has weighed leaves the queue at the cap", async () => {
+    for (const decided of [false, true]) {
+      const { sql, target } = await world();
+      await recordFairPlay(sql, target.id, { lobby: "STRNG", mode: "crowd", moves: picks(14, true) }, T - 1000);
+      // (Its score before the reads, from the devices' numbers, was under it.)
+      await sql.run("UPDATE fairplay_matches SET score = ?", FAIRPLAY.deep.fullScore - 1);
+      if (decided) await sql.run("UPDATE fairplay_cases SET decided_at = ?, decided_by = 'admin:e'", T);
+      const row = () => sql.first<{ score: number; q: number; done: number }>("SELECT score, deep_queued AS q, deep_done AS done FROM fairplay_matches");
+      expect((await deepCheckRun(sql, search, T, { perRun: 100, all: true })).searches).toBe(LV.banMatchChecked * SEARCHES);
+      expect((await row())!.score).toBeGreaterThanOrEqual(FAIRPLAY.deep.fullScore);
+      expect(await row()).toMatchObject({ q: decided ? 0 : 1, done: 0 });
+      expect((await deepCheckRun(sql, search, T + 1, { perRun: 100, all: true })).searches).toBe(decided ? 0 : (14 - LV.banMatchChecked) * SEARCHES);
+      expect(await row()).toMatchObject({ q: 0, done: decided ? 0 : 1 });
+    }
+  });
 });
 
 describe("cases open from before Dec 31 that rest only on the rules that ended (letGoOld)", () => {
@@ -91,7 +126,10 @@ describe("cases open from before Dec 31 that rest only on the rules that ended (
     await raiseCase(sql, ann.id, "watch", "reports", OLD.report, T - 2 * DAY);
     await raiseCase(sql, ann.id, "review", "reports", OLD.many, T - DAY);
     await raiseCase(sql, bo.id, "watch", "reports", OLD.report, T - DAY);
+    // (By the schedule only: a match's end never spends its database calls on them.)
     await purgeEvidence(sql, T, true);
+    expect(await status(sql, target.id)).toBe("review");
+    await letGoOld(sql, T);
     expect(await Promise.all([target, ann, bo].map((p) => status(sql, p.id)))).toEqual(["watch", "closed", "closed"]);
     expect(await sql.first("SELECT held FROM results WHERE user_id = ?", target.id)).toEqual({ held: 0 });
     // (No decision: what they played before still counts.)
@@ -117,6 +155,35 @@ describe("cases open from before Dec 31 that rest only on the rules that ended (
     await letGoOld(sql, T + 1);
     expect(await status(sql, target.id)).toBe("review");
     expect(await sql.all("SELECT action, by, reason FROM fairplay_log WHERE at >= ?", T)).toEqual([{ action: "note", by: "detection", reason: "5 matches averaged 9" }]);
+  });
+
+  it("two runs at once write one line, and a person's decision between its read and its write wins, let go or not", async () => {
+    for (const again of [false, true]) {
+      const { sql, target } = await world();
+      if (again) for (let i = 0; i < LV.reviewOver; i++) await scored(sql, target.id, T - DAY - i, 9);
+      await raiseCase(sql, target.id, "review", "detection", OLD.one, T - DAY);
+      await Promise.all([letGoOld(sql, T), letGoOld(sql, T)]);
+      expect(await sql.all("SELECT id FROM fairplay_log WHERE user_id = ? AND at >= ?", target.id, T), String(again)).toHaveLength(1);
+      const other = await player(sql, "Other");
+      if (again) for (let i = 0; i < LV.reviewOver; i++) await scored(sql, other.id, T - DAY - i, 9);
+      await raiseCase(sql, other.id, "review", "detection", OLD.one, T - DAY);
+      let cleared = false;
+      const between: Sql = {
+        ...sql,
+        all: async (q: string, ...p: unknown[]) => {
+          const rows = await sql.all(q, ...p);
+          if (!cleared && q.includes("INDEXED BY fairplay_cases_status")) {
+            cleared = true;
+            await decide(sql, other.id, "clear", "admin:e", "a strong honest player", T + 1);
+          }
+          return rows as never;
+        },
+      };
+      await letGoOld(between, T + 2);
+      expect(cleared).toBe(true);
+      expect(await caseOf(sql, other.id), String(again)).toMatchObject({ status: "cleared", decided_by: "admin:e" });
+      expect(await sql.all("SELECT id FROM fairplay_log WHERE user_id = ? AND at >= ?", other.id, T + 2)).toEqual([]);
+    }
   });
 
   it("what a person, evasion or 1 v 1's own review opened, decided or added to stays", async () => {

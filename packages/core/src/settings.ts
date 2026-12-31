@@ -7978,12 +7978,13 @@ export const FAIRPLAY = {
      * matches and as many 1 v 1 games still kept, the one reported, and those they play in the next `placeNextDays`. (1 v 1: games read past
      * Maia's range, as inside it the first check has already priced every move.) One place a player in `placeDays`, however many report
      * them. Only a signed-in reporter who shared a match with them buys one, at most `placesPerReporter` in `placeDays`, and none while
-     * their places of the last `cleanDays` came back clean for `cleanReports` different players (deep-checked, nothing found) and led to
-     * no review.
+     * their places of the last `cleanDays` came back clean for `cleanReports` different players (a game deep-checked since the report,
+     * nothing found) and led to no review. A report made during the match waits up to `placeWaitHours` for the match's results.
      */
     placeDays: 7,
     placeNextDays: 2,
     placeGames: 5,
+    placeWaitHours: 3,
     placesPerReporter: 5,
     cleanReports: 3,
     cleanDays: 30,
@@ -8140,12 +8141,14 @@ export const FAIRPLAY = {
     watch: 3,
     /**
      * Review: the average score of the newest `windowMatches` matches with `reviewCounted` counted moves or more each (one left at once says
-     * nothing), counted over `reviewOver` matches at least, at `reviewAverage` or more (Dec 31; anticheat reviewAverage;
+     * nothing), counted over `reviewOver` matches at least, at `reviewAverage` or more, and `reviewMatches` of them or more at the
+     * watch bar: one match never opens a review by itself, beside quiet ones or not (Dec 31; anticheat reviewAverage, atReview;
      * docs/decisions/2026-12-31-fair-reviews.md).
      */
     reviewAverage: 3.5,
     reviewOver: 5,
     reviewCounted: 4,
+    reviewMatches: 2,
     /**
      * Auto-ban: only overwhelming evidence, and only from matches the deep re-check has gone through (`banMatchChecked`
      * moves or more each). Either at least `banMatches` such matches in the window whose evidence adds up to `banEvidence`, with `banDeepChecked` moves

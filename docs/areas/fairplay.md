@@ -288,18 +288,18 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   still leave out.
 - **The crowd's review** (Dec 31, [2026-12-31-fair-reviews.md](../decisions/2026-12-31-fair-reviews.md)): the scores of the newest
   `levels.windowMatches` (10) matches with `reviewCounted` (4) counted moves or more, whatever the mode, averaged over `reviewOver` (5)
-  matches at least, at `reviewAverage` (3.5) or more (`reviewAverage`). One match at `levels.watch` opens a watch.
+  matches at least, at `reviewAverage` (3.5) or more, `reviewMatches` (2) of them at `levels.watch` or more (`reviewAverage`, `atReview`). One match at `levels.watch` opens a watch.
 - **Reports** never ban anyone, and a cheating report opens no case (Dec 31, the same decision): it gives the player a place in the deep
   check's queue (`askDeep`: a `note` line in `fairplay_log` by `reports`), and only their games decide. The place takes in their newest `reports.placeGames` matches
   and 1 v 1 games (1 v 1: those read past Maia's range), the one reported, and what they play in the next `placeNextDays`; one a player in
   `placeDays`. The reporter must be signed in, have shared a match with them (`SHARED_MATCH`) and be no test account; `placesPerReporter`
-  and `cleanReports` limit each. Other reasons open a watch, for a person to read. A report of a line in
+  and `cleanReports` limit each. A report made during the match gets its place from the 15-minute schedule once both results are in (`placeWaiting`). The review page's `reported` tab lists the players reported for cheating with no case open. Other reasons open a watch, for a person to read. A report of a line in
   the town square's chat ("Offensive chat", Oct 28: [chat.md](chat.md)) carries the line's text and time, read from the
   server's room, and the case page shows it under Reports. So does the profile sheet's chat report ("Something they typed in
   chat", Dec 3): the player's recent typed lines the server held (`reports.lines`), with Remove on the player's own global chat
   line (logged in `chat_mod_log`, which answers the report); counted apart from the other reasons, and a quiet Discord line says how
   many chat reports from the last `CHAT_MOD.keepDecisionsDays` wait. Both keep their words `CHAT_MOD.keepDecisionsDays` after the report. The automated reviewer's API gets
-  either without the words and refuses to let it clear such a case: a moderator reads the lines first. `purgeEvidence` lets go of cases open from
+  either without the words and refuses to let it clear such a case: a moderator reads the lines first. The schedule lets go of cases open from
   before Dec 31 that rest only on the rules that ended then (`letGoOld`); one a person opened, decided or added to stays.
 - **Residents** (Nov 25; [accounts.md](accounts.md)): their matches are recorded as anyone's, with what detection would have done in
   `fairplay_matches.would`. Detection, reports and evasion never open or move their case (`setCase`, `raiseCase`; a person still can); their
@@ -327,7 +327,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   instance, `fairplay-1`, its own daily budget, from the Worker's schedule: cases in review at once, the rest
   off-peak), over every legal move in groups of at most 8 (`moveGroups`), never the judges' list, which a device
   sent (Nov 10); every match of a pooled player is queued, whatever it scored; a position's whole budget taken before its first search, and outside a review, a ban or the pool a match only as far as
-  `levels.banMatchChecked` (8) moves (a review queues the rest: `setCase`), but for one scoring `deep.fullScore` (8), read as a review's are. The judges' quick numbers can open a review, never a ban. **Detection never bans since Nov 10**
+  `levels.banMatchChecked` (8) moves (a review queues the rest: `setCase`), but for one scoring `deep.fullScore` (8), before its reads or after, read as a review's are. A report's places wait behind watch's and the pool's matches. The judges' quick numbers can open a review, never a ban. **Detection never bans since Nov 10**
   (the outside review's finding 3): at the ban bar it pools (`FAIRPLAY.enforcement: "pool"`); bans are a person's. A move in a position Stockfish refuses is
   passed over (the engine server never gets one: [engine.md](engine.md)), so it can't stop the queue.
   When a search gets no answer, the run asks a known position (two kings, `KNOWN`), then the first one again. The known one silent too: the

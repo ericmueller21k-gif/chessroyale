@@ -3,7 +3,7 @@ import { FAIRPLAY } from "@chessroyale/core";
 import type { FairMove } from "@chessroyale/anticheat";
 import { createGuest, ensureSchema, recordResult, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { deleteAccount } from "../src/account-data.ts";
-import { caseOf, eligibleForRanked, PLACE, recordFairPlay, reportPlayer, setCase } from "../src/fairplay.ts";
+import { caseOf, eligibleForRanked, PLACE, placeWaiting, recordFairPlay, reportPlayer, setCase } from "../src/fairplay.ts";
 import { deepCheckRun, type DeepSearch } from "../src/fairplay-deep.ts";
 import { memoryDb, sharedGame } from "./memory-db.ts";
 
@@ -125,6 +125,61 @@ describe("a cheating report asks for a deeper look; only the games decide (Dec 3
     }
   });
 
+  it("a report made during the match: its place comes once both results are in (the schedule's placeWaiting), its match read; once, and not after placeWaitHours", async () => {
+    for (const late of [false, true]) {
+      const { sql, ann } = await world();
+      const p = await player(sql, "Pat");
+      expect(await reportPlayer(sql, ann, p.id, "Cheating", "QWERT", T)).toEqual({ ok: true });
+      const end = late ? T + R.placeWaitHours * 3_600_000 : T + 20 * 60_000;
+      await quietMatch(sql, p.id, "QWERT", end);
+      const result = (u: User) => recordResult(sql, u.id, { mode: "crowd", online: true, placement: 3, players: 100, lobby: "QWERT", ranked: true }, end);
+      await result(p);
+      await placeWaiting(sql, end + 1);
+      expect(await places(sql, p.id)).toBe(0);
+      await result(ann);
+      await Promise.all([placeWaiting(sql, end + 2), placeWaiting(sql, end + 2)]);
+      await placeWaiting(sql, end + 3);
+      expect(await places(sql, p.id)).toBe(late ? 0 : 1);
+      expect(await queued(sql, p.id)).toEqual([late ? 0 : 1]);
+      expect(await caseOf(sql, p.id)).toBeNull();
+    }
+  });
+
+  it("the places wait behind watch's matches, however new", async () => {
+    const { sql, target, ann, bo } = await world();
+    await quietMatch(sql, bo.id, "WATCH", T - 5000);
+    await setCase(sql, bo.id, "watch", "admin:e", "a closer look", T - 4000);
+    await quietMatch(sql, target.id, "PLACE", T - 1000);
+    await reportPlayer(sql, ann, target.id, "Cheating", "PLACE", T);
+    const done = async () => (await sql.all<{ lobby: string }>("SELECT lobby FROM fairplay_matches WHERE json_extract(summary, '$.deepChecked') > 0 ORDER BY lobby")).map((r) => r.lobby);
+    await deepCheckRun(sql, search, T + 1, { perRun: FAIRPLAY.levels.banMatchChecked * SEARCHES, all: true });
+    expect(await done()).toEqual(["WATCH"]);
+    await deepCheckRun(sql, search, T + 2, { perRun: 1000, all: true });
+    expect(await done()).toEqual(["PLACE", "WATCH"]);
+  });
+
+  it("the queries a report, a match's end and the schedule make each use an index", async () => {
+    const { sql, target, ann } = await world();
+    const asked: { q: string; p: readonly unknown[] }[] = [];
+    const spy: Sql = {
+      ...sql,
+      run: (q: string, ...p: unknown[]) => (asked.push({ q, p }), sql.run(q, ...p)),
+      first: (q: string, ...p: unknown[]) => (asked.push({ q, p }), sql.first(q, ...p)) as never,
+      all: (q: string, ...p: unknown[]) => (asked.push({ q, p }), sql.all(q, ...p)) as never,
+      batch: (st) => (asked.push(...st.map((s) => ({ q: s.sql, p: s.params }))), sql.batch(st)),
+    };
+    await reportPlayer(spy, ann, target.id, "Cheating", "QUIET", T);
+    await quietMatch(spy, target.id, "QUIET", T + 1);
+    await placeWaiting(spy, T + 2);
+    const ours = asked.filter((a) => a.q.includes(PLACE) || a.q.includes("SET deep_queued = 1 WHERE") || a.q.includes("'a cheating report asked for it'"));
+    // (The place's line; the matches it queues, then and at a match's end; the two 1 v 1 sides; the account's read; the waiting reports.)
+    expect(ours.length).toBeGreaterThanOrEqual(7);
+    for (const { q, p } of ours) {
+      const plan = (await sql.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${q}`, ...p)).map((r) => r.detail);
+      expect(plan.filter((d) => /^SCAN (?!CONSTANT)/.test(d)), q.slice(0, 200)).toEqual([]);
+    }
+  });
+
   it("a reporter gets placesPerReporter places in placeDays", async () => {
     const { sql, ann } = await world();
     const about: User[] = [];
@@ -155,6 +210,38 @@ describe("a cheating report asks for a deeper look; only the games decide (Dec 3
       expect(await places(sql, (await about("Five", at + 2)).id)).toBe(found ? 1 : 0);
       expect(await places(sql, (await about("Six", at + 3 + R.cleanDays * DAY)).id)).toBe(1);
     }
+  });
+
+  it("only a game read since the report counts as clean: not one read before it, nor a match read a few moves in", async () => {
+    const { sql, ann } = await world();
+    const about: User[] = [];
+    for (let i = 0; i < R.cleanReports; i++) {
+      const p = await player(sql, `P${i}`);
+      about.push(p);
+      await sharedGame(sql, ann.id, p.id);
+      await quietMatch(sql, p.id, "OLDER", T - 5 * DAY);
+      await sql.run("UPDATE fairplay_matches SET deep_queued = 1 WHERE user_id = ?", p.id);
+    }
+    while ((await deepCheckRun(sql, search, T - 4 * DAY, { perRun: 1000, all: true })).matches);
+    const next = async (name: string, at: number) => {
+      const p = await player(sql, name);
+      await sharedGame(sql, ann.id, p.id);
+      await reportPlayer(sql, ann, p.id, "Cheating", null, at);
+      return places(sql, p.id);
+    };
+    for (const [i, p] of about.entries()) {
+      await quietMatch(sql, p.id, "NEWER", T - 1000);
+      await reportPlayer(sql, ann, p.id, "Cheating", "NEWER", T + i);
+      expect(await places(sql, p.id)).toBe(1);
+    }
+    expect(await next("Four", T + 100)).toBe(1);
+    // One position of each read, then all of them.
+    for (const p of about) await deepCheckRun(sql, search, T + 200, { perRun: SEARCHES, all: true, userId: p.id });
+    expect(await sql.all("SELECT id FROM fairplay_matches WHERE lobby = 'NEWER' AND json_extract(summary, '$.deepChecked') = 1")).toHaveLength(about.length);
+    expect(await next("Five", T + 300)).toBe(1);
+    while ((await deepCheckRun(sql, search, T + 400, { perRun: 1000, all: true })).matches);
+    // (Past placeDays, so the places a reporter gets in them aren't what refuses it.)
+    expect(await next("Six", T + R.placeDays * DAY + 500)).toBe(0);
   });
 
   it("a reporter who deletes their account: the place stands, and the report is off the list as any of theirs", async () => {
