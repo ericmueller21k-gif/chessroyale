@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "preact/hooks";
-import { FILES, TICK_MS, type CardId, type ChampionDef, type ChampionId, type PieceId, type RushEvent, type Side } from "@chessroyale/chess/rush";
+import { FILES, TICK_MS, type CardId, type ChampionDef, type ChampionId, type PieceId, type RushEvent, type Side, type Unit } from "@chessroyale/chess/rush";
 import { haptic } from "../haptics.ts";
 import { unlockAudio } from "../sound.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
@@ -7,7 +7,7 @@ import { Painter } from "./draw.ts";
 import { outside, type Met } from "./feel.ts";
 import { Fig } from "./Fig.tsx";
 import { extraPoints, BAR_MAX, CARDS, CHAMP_BAR, HAND, TIME_STEPS, TO_WIN, ONE_NUMBER, TRAY, cardDef, championDef, heroesIn, unitDef, units, whyNot } from "./rules.ts";
-import { champion, clockwork, heard, heroCries, rushSong, tapped } from "./hear.ts";
+import { champion, clockwork, coiled, heard, heroCries, rushSong, tapped } from "./hear.ts";
 import { championSoundSteps, playRush } from "./sounds.ts";
 import { CardFace, cardSaid } from "./CardFace.tsx";
 import { ChampFace } from "./champs/ChampFace.tsx";
@@ -144,9 +144,9 @@ function OneBattle({ decks, champs, skill, onBack, onEnd, still, again }: RushBa
   const slots = useRef<(CardId | null)[]>(Array(HAND).fill(null));
 
   const live = useMemo(() => {
-    const told: { on: (e: RushEvent[], met: Met[]) => void } = { on: () => {} };
+    const told: { on: (e: RushEvent[], met: Met[], coils: Unit[]) => void } = { on: () => {} };
     const seed = Math.floor(Math.random() * 2 ** 31);
-    const run = new Runner(seed, decks(), skill, (e, met) => told.on(e, met), false, champs?.());
+    const run = new Runner(seed, decks(), skill, (e, met, coils) => told.on(e, met, coils), false, champs?.());
     return { run, told, aim: run.battle.sides[0].aim, painter: null as Painter | null };
   }, []);
   const { run } = live;
@@ -245,10 +245,11 @@ function OneBattle({ decks, champs, skill, onBack, onEnd, still, again }: RushBa
     const wasShort: (string | null)[] = [];
     let n = 0;
     live.painter = painter;
-    live.told.on = (events, met) => {
+    live.told.on = (events, met, coils) => {
       painter.hear(events, run, performance.now(), met);
       // (Yours were heard as you tapped them.)
       heard(events, met, run.battle, true);
+      coiled(coils);
       for (const e of events) {
         if (e.e === "card") setNote({ text: cardDef(e.card).name, side: e.side, right: e.file < FILES / 2, n: ++n });
         else if (e.e === "drew" || e.e === "sent") (e.e === "drew" || e.kind.startsWith("hero:")) && nextHeroes();

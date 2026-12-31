@@ -9,6 +9,8 @@ export const TO_WIN = RUSH.target;
 export const TIME_STEPS = RUSH.endStep;
 export const DRAW_STEPS = RUSH.cards.drawSteps;
 export const HAND = RUSH.cards.max;
+/** How long a turned piece walks back before it turns forward by itself, steps: 0 while only a queen does (the rules' next round has it). */
+export const TURNED_FOR = (RUSH as { turnedFor?: number }).turnedFor ?? 0;
 /** Cards in the battle, and packs and a deck on the start page. Off: pieces only (Eric, Dec 31), till champions take their place. */
 export const CARDS = (RUSH.cards as { on?: boolean }).on === true;
 /** Champions in the battle, and the page for your ten on the start page. Off till the pieces have been played alone (Eric, Dec 31); the scenes have them anyway. */

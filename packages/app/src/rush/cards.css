@@ -96,6 +96,11 @@
   margin: 0;
   font-size: 14px;
 }
+.rk-turning {
+  grid-column: 1 / -1;
+  margin: 0;
+  line-height: 1.35;
+}
 .rk-piece {
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr);
