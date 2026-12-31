@@ -555,7 +555,7 @@ export function opStatements(a: LedgerAccount, op: Op, nonce: string): Stmt[] {
 }
 
 /**
- * A wallet's count taken to 0 in one op (Dec 8: a Battle Tower climb's end takes its tickets; tower.ts endTickets), for a caller's own
+ * A wallet's count taken to 0 in one op (Dec 8: a Battle Tower climb's end takes its tickets; tower.ts endHoldings), for a caller's own
  * batch, as opStatements. Its one leg is minus the count as it stands when the leg goes in, read in that same statement, and the wallet
  * moves by the leg as stored, so a buy, sale or pay just before it can't leave the count short or below 0, and one just after finds 0.
  * Nothing is written when the count is 0 already or `when` doesn't hold. Once by `op.id`. Never coins: a coin spend goes through spendLegs.

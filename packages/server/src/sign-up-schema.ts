@@ -19,7 +19,7 @@ export const PASSWORDS_SCHEMA = [
     key_id TEXT NOT NULL,
     set_at INTEGER NOT NULL
   )`,
-  // (Wrong passwords this hour. `who` is a keyed hash, so a name someone typed is never kept: tryKey below.)
+  // (Wrong passwords this hour. `who` is a keyed hash, so a name someone typed is never kept: passwords.ts tryKeys.)
   `CREATE TABLE IF NOT EXISTS password_tries (
     who TEXT PRIMARY KEY,
     n INTEGER NOT NULL,

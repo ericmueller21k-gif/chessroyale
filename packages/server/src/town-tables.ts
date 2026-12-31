@@ -56,11 +56,6 @@ export class TownTables {
     return this.claims.size;
   }
 
-  /** Every match held now (the hub's storage keeps the same). */
-  all(): TableClaim[] {
-    return [...this.claims.values()];
-  }
-
   /** A match kept in storage, back after a restart (one past its time is let go at the next sweep). */
   restore(c: TableClaim): void {
     if (c && typeof c.code === "string" && Array.isArray(c.seats) && c.seats.length === 2) this.claims.set(c.code, c);

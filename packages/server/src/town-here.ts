@@ -89,10 +89,6 @@ const HOLD_MAX = 5000;
 export class TownHere {
   private here = new Map<string, Entry>();
 
-  get size(): number {
-    return this.here.size;
-  }
-
   /**
    * A device's beat: where its player is now. Whether their pawn has just come into `room` (it wasn't there: new, past its limit, or
    * in another room), for the town chat's "Ann has entered the town." (town-chat.ts `arrive`, which skips a quick reconnect). A pawn

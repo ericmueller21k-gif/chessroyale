@@ -481,7 +481,7 @@ export interface LobbyRecord {
   timer: null | { at: number; kind: Timer };
   /** Last phase message per human, re-sent on reconnect. */
   last: Record<string, Outgoing>;
-  /** The round's jobs to score. `serverRecheck`: the host was told the engine server re-checks its close calls (hostScoreRequest). */
+  /** The round's jobs to score. `serverRecheck`: the host was told the engine server re-checks its close calls (serverRechecks). */
   scoreRequest: null | { key: string; jobs: ScoreJob[]; serverRecheck?: true };
   placements: Record<string, number>;
   mismatches: number;
@@ -1961,7 +1961,7 @@ export class LobbyCore {
       ranked: this.rankedFor(h),
       evalBar: h.evalBar ?? null,
       ...feats,
-      // (A Boss Battle party plays at its own difficulty: never an online tier win; partyFeats.)
+      // (A Boss Battle party plays at its own difficulty: never an online tier win.)
       ...(this.r.party ? { bossElo: null } : {}),
       // (In a boss battle they didn't see it through.)
       ...(feats.strikes !== null ? { survived: false } : {}),
@@ -1974,13 +1974,13 @@ export class LobbyCore {
   }
 
   /**
-   * Someone leaves the match for good: they resigned, or (`away`) they've been gone longer than LEAVING.awayMs. Before
+   * Someone leaves the match for good: they resigned. (Gone longer than LEAVING.awayMs: leaveMatch, "away".) Before
    * move 1 it's just Leave (nothing recorded); mid-match it's a loss, out in the last place still open; already out,
    * they go with their result as it stands (recorded with everyone's at the end). A bot takes the seat (botTakes), or
    * it goes out (before move 1: it's gone). They're told how ("resigned") and let go; the match goes on without them,
    * and wraps up at once if nobody is left.
    */
-  resign(playerId: string, why: "resigned" | "away" = "resigned") {
+  resign(playerId: string) {
     const h = this.human(playerId);
     if (!h) return;
     if (!this.inMatch()) {
@@ -1991,7 +1991,7 @@ export class LobbyCore {
       this.io.close?.(playerId);
       return;
     }
-    this.leaveMatch(h, why);
+    this.leaveMatch(h, "resigned");
     if (this.wrapUpIfEmpty()) return;
     this.nobodyToWaitFor();
   }

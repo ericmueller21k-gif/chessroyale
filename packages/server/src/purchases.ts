@@ -203,7 +203,7 @@ export const PURCHASES_COLUMNS: { table: string; column: string; type: string }[
   { table: "payment_counts", column: "debt_id", type: "TEXT" },
 ];
 
-/** Why this account can't buy coins, as a guest: "Sign in to buy coins." (the rest of the rule: core's buyAnswer, from buyFacts). */
+/** Why this account can't buy coins, as a guest: "Sign in to buy coins." (the rest of the rule: core's buyAnswer, from factsOf). */
 function buyRefusal(user: WaysIn): string | null {
   return isSignedIn(user) ? null : BUY_LINES.guest;
 }
@@ -1718,7 +1718,7 @@ export async function returnItem(sql: Sql, userId: string, itemId: unknown, now:
       ),
       legs: [leg.shopItemOut(userId, item), leg.coins(userId, price, item), ...back.map((d) => leg.purchase(userId, d.ref, d.take, item))],
       also: (ours) => [
-        // (A board in Black's place: set free, its row kept, as a traded one's is: ledger.ts moveItems.)
+        // (A board in Black's place: set free, its row kept, as a traded one's is: ledger.ts moveCopiesStatements.)
         stmt(`UPDATE equipped SET item_id = '${NO_BOARD}' WHERE user_id = ? AND slot = '${BOARD_SLOT.b}' AND item_id = ? AND ${ours.sql}`, userId, item, ...ours.params),
         stmt(`DELETE FROM equipped WHERE user_id = ? AND item_id = ? AND ${ours.sql}`, userId, item, ...ours.params),
       ],

@@ -26,7 +26,7 @@ import { ACCOUNT_SIGNED_IN } from "./signed-in.ts";
 /**
  * The Battle Tower's Tickets and the seal's shop (Eric, Dec 5; docs/decisions/2026-12-05-tower-tickets.md; the rules: core tower-shop.ts).
  *
- *   - **Tickets** are the wallet's `tickets` (an account's, for one climb: a climb's end takes them, Dec 8: tower.ts endTickets), moved
+ *   - **Tickets** are the wallet's `tickets` (an account's, for one climb: a climb's end takes them, Dec 8: tower.ts endHoldings), moved
  *     only through the ledger (asset kind `tickets`), as coins and boss tokens are: deleting closes them (eraseMoves), the daily check
  *     reconciles them. A floor WON pays floorTickets(floor) once (ticketsOp: op `tower-tickets:<floor's fight id>:<ledger id>`),
  *     however often its result is sent or written: the solo finish pays in its result's own batch, so a result taken is a floor paid

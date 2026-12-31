@@ -278,7 +278,7 @@ export async function weighBosses(
 
 /**
  * The schedule's check (every 15 minutes, index.ts scheduled()): players with battles it hasn't read yet (at most FAIRPLAY.bosses.perRun,
- * those waiting longest first: whose oldest unread battle is oldest, among the oldest `waitingRows`), their strength filled in on those
+ * those waiting longest first: whose oldest unread battle is oldest, among the oldest `WAITING_ROWS`), their strength filled in on those
  * rows, then their verdict. Flagged: a new flag (or one cleared before is raised again by battles since
  * the clearing), or a flag's numbers brought up to date. Never unflags: a person clears. Residents are read and never flagged (fair play's
  * rule for them). Then, whatever happened before it, battles past FAIRPLAY.bosses.keepDays go, a flagged player's kept (the privacy
