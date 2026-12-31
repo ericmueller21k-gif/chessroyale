@@ -155,7 +155,9 @@ describe("the pricing loop's pass (scripts/residents/human.ts, humanPass)", () =
   it("D1: an engine that won't start posts nothing (the loop idles); no side is charged for it", async () => {
     for (const [human, deep] of [[[side], []], [[], [deepSide]]] as const) {
       const { api, calls } = server([...human], [...deep]);
-      await expect(humanPass(api, world, work(false, true), new Map())).rejects.toThrow("Maia didn't load");
+      const tried = new Map<string, number>();
+      await expect(humanPass(api, world, work(false, true), tried)).rejects.toThrow("Maia didn't load");
+      expect([...tried.keys()]).toEqual([]);
       expect(calls.filter((c) => c.method === "POST")).toEqual([]);
     }
   });
@@ -206,6 +208,34 @@ describe("the pricing loop's pass (scripts/residents/human.ts, humanPass)", () =
       expect(posts(b.calls)).toEqual([["deep", false]]);
     });
 
+    it("an engine that won't start is tried once a read, closes no other engine, and leaves its side free to be asked again", async () => {
+      const a = arriving();
+      const w = work(false);
+      const starts: string[] = [];
+      const resets: string[] = [];
+      const tried = new Map<string, number>();
+      const start = async (kind: string) => void (starts.push(kind), kind === "price" ? await Promise.reject(new EngineStart("the judge")) : null);
+      await humanPass(a.api, world, reading({ ...w, start: start as typeof w.start, reset: ((what: string) => void resets.push(what)) as typeof w.reset, }, async () => { vi.setSystemTime(Date.now() + every); return undefined as never; }), tried);
+      expect(starts).toEqual(["deep", "price"]);
+      expect(resets).toEqual([]);
+      expect([...tried.keys()].filter((k) => k.includes(":h:"))).toEqual([]);
+    });
+
+    it("a read longer than the wait before a side is asked for again keeps its own place in that wait", async () => {
+      const a = arriving();
+      const tried = new Map<string, number>();
+      let held = false;
+      const w = { ...work(false), deep: async (_: unknown, between: () => Promise<void>) => {
+        vi.setSystemTime(Date.now() + 11 * 60_000);
+        await between();
+        held = [...tried.keys()].some((k) => k.includes(":d:"));
+        return { scores: {}, prices: {} };
+      } };
+      await humanPass(a.api, world, w, tried);
+      expect(posts(a.calls)).toEqual([["human", false], ["deep", false]]);
+      expect(held).toBe(true);
+    });
+
     it("a read that fails after a pricing keeps the prices; one whose engine won't start again is charged to nobody", async () => {
       const a = arriving();
       await humanPass(a.api, world, reading(work(false), async () => { throw new Error("the full network didn't answer"); }), new Map());
@@ -221,7 +251,7 @@ describe("the pricing loop's pass (scripts/residents/human.ts, humanPass)", () =
 
 describe("the loop's real engines (humanWork)", () => {
   const moves = "e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f8e7 f1e1 b7b5 a4b3 d7d6 c2c3 e8g8 h2h3 c6a5 b3c2 c7c5 d2d4 d8c7 b1d2 c5d4 c3d4 a5c6 d2b3 a6a5 c1e3 a5a4 b3d2 c8d7".split(" ");
-  /** The engine's process dies, and nothing tells the engine. */
+  /** The engine's process dies, whatever it was doing. */
   const kill = (e: unknown) => (e as { transport: { close(): void } }).transport.close();
 
   it("a deep read is the same to the last digit with pricing between its positions, and when the pricing's engines die there", async () => {
@@ -239,14 +269,18 @@ describe("the loop's real engines (humanWork)", () => {
         prices = await work.price(price);
       });
       expect(beside).toEqual(alone);
-      // (Maia and the judge die after the pricing: the read goes on with a fresh Maia, and so does the next pricing.)
+      // (Every engine dies between two positions: the read goes on with fresh ones, and so does the next pricing.)
       const after = await work.deep(ask, async () => {
         kill(eng.maia);
         kill(eng.judge);
+        kill(eng.deep);
       });
       expect(after).toEqual(alone);
-      await expect(work.price(price)).rejects.toThrow("the judge didn't answer");
-      work.reset("maia");
+      expect(await work.price(price)).toEqual(prices);
+      // (Dead while the loop was idle, which starts them again on the next side: priced as ever, charged to nobody.)
+      kill(eng.maia);
+      kill(eng.judge);
+      await new Promise((r) => setTimeout(r, 300));
       await work.start("price");
       expect(await work.price(price)).toEqual(prices);
     } finally {

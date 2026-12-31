@@ -31,13 +31,16 @@ import type { JudgeWorld } from "./judge.ts";
 const ASK = 3;
 const IDLE_MS = 30_000;
 const RETRY_MS = 10 * 60_000;
-/** An engine that hasn't answered one position in this long is gone (a crash, no memory left): it's closed and a fresh one started (ms). */
+/**
+ * An engine that hasn't answered one search in this long is stuck: it's closed and a fresh one started (ms). One whose process ended
+ * says so at once (UciTransport.onEnd).
+ */
 const ANSWER_MS = 120_000;
 
 /** An engine that won't start: ours to fix, so the side it was for is never charged with it. */
 export class EngineStart extends Error {}
 
-/** `p`, or an error if it isn't done within `ms`: a process that died never answers. */
+/** `p`, or an error if it isn't done within `ms`: a stuck process never answers. */
 export async function answered<T>(p: Promise<T>, what: string, ms = ANSWER_MS): Promise<T> {
   let t: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -75,6 +78,8 @@ export interface HumanWork {
  * anything. Throws when an engine won't start (the loop idles).
  */
 export async function humanPass(api: Pick<Api, "request">, world: JudgeWorld, work: HumanWork, tried: Map<string, number>, slot = 0, slots = 1): Promise<boolean> {
+  // (Here alone, never while a deep read runs: its own entry holds until it ends.)
+  for (const [id, at] of tried) if (Date.now() - at > RETRY_MS) tried.delete(id);
   const priced = await pricePass(api, world, work, tried, slot, slots);
   let worked = priced;
   // (Nothing priced: one side of the deep check, the full network over each ply's group of moves.)
@@ -86,20 +91,22 @@ export async function humanPass(api: Pick<Api, "request">, world: JudgeWorld, wo
       const key = `${ask.game}:${ask.side}:d:${ask.level}`;
       if (tried.has(key)) continue;
       tried.set(key, Date.now());
-      await work.start("deep");
+      await started(work, "deep", tried, key);
       const t = Date.now();
       let asked = t;
       let pricing = 0;
-      // (Whatever goes wrong in the pricing stays there: the deep read's work so far is kept, and it goes on.)
+      let noPricing = false;
+      // (Whatever goes wrong in the pricing stays there: the deep read's work so far is kept, and it goes on. An engine that won't start
+      // isn't tried again before the next pass.)
       const between = async (): Promise<void> => {
         const from = Date.now();
-        if (world.stopping() || from - asked < FAIRPLAY.duel.deep.priceEvery * 1000) return;
+        if (noPricing || world.stopping() || from - asked < FAIRPLAY.duel.deep.priceEvery * 1000) return;
         try {
           await pricePass(api, world, work, tried, slot, slots);
         } catch (e) {
           world.error("human");
           world.log(`human: ${String(e)}`);
-          work.reset("maia");
+          noPricing = e instanceof EngineStart;
         }
         asked = Date.now();
         pricing += asked - from;
@@ -135,6 +142,16 @@ export async function humanPass(api: Pick<Api, "request">, world: JudgeWorld, wo
   return worked;
 }
 
+/** `work.start`; if it fails, the side it was for is free to be asked for again at once (`tried`). */
+async function started(work: HumanWork, kind: "price" | "deep", tried: Map<string, number>, key: string): Promise<void> {
+  try {
+    await work.start(kind);
+  } catch (e) {
+    tried.delete(key);
+    throw e;
+  }
+}
+
 /** The sides waiting to be priced, a few of them (`ASK`), each posted as soon as it's done. Whether it priced any. */
 async function pricePass(api: Pick<Api, "request">, world: JudgeWorld, work: HumanWork, tried: Map<string, number>, slot: number, slots: number): Promise<boolean> {
   let priced = false;
@@ -142,14 +159,13 @@ async function pricePass(api: Pick<Api, "request">, world: JudgeWorld, work: Hum
   const sides = r.status === 200 ? ((r.body as { sides?: HumanAsk[] } | null)?.sides ?? []) : [];
   if (r.status !== 200) world.error(`human-list-${r.status}`);
   const now = Date.now();
-  for (const [id, at] of tried) if (now - at > RETRY_MS) tried.delete(id);
   for (const ask of sides) {
     if (world.stopping()) break;
     const key = `${ask.game}:${ask.side}:h:${ask.level}`;
     // (Priced already and still listed: the server refused part of it. Not again before RETRY_MS.)
     if (tried.has(key)) continue;
     tried.set(key, now);
-    await work.start("price");
+    await started(work, "price", tried, key);
     const t = Date.now();
     let prices: Record<string, [number, number, number]>;
     try {
@@ -204,37 +220,45 @@ export function humanWork(answerMs = ANSWER_MS, deepNodes: number = FAIRPLAY.dee
     }
     return eng.maia!;
   };
+  // (The judge's own build and budget, for the moves Maia would play that the judge didn't score: Fable's point 7.)
+  const judgeReady = async (): Promise<UciEngine> => (eng.judge ??= await stockfish({ nodes: DEFAULT_SETTINGS.engineNodes, hashMb: DEFAULT_SETTINGS.engineHashMb }, STOCKFISH_BUILD, "the judge"));
+  const deepReady = async (): Promise<UciEngine> => (eng.deep ??= await stockfish({ nodes: deepNodes, hashMb: 128 }, STOCKFISH_FULL_BUILD, "the full network"));
   /**
-   * Maia for one position, as each kind of work asks her. In a deep read a Maia that died (the pricing between its positions uses her too)
-   * is started again and asked once more, so the positions read so far are kept.
+   * One question to one of the engines, asked once more of a fresh one if it fails: an engine that died is ours, so a side is charged only
+   * when the fresh one fails on the same position too, and the positions read so far are kept. `ready` starts it if it isn't running (its
+   * own time, never the question's); `ok`: whether an answer is one.
    */
-  const maia = (again: boolean): Pick<HumanUciEngine, "candidates"> => ({
-    async candidates(...q) {
-      for (let last = !again; ; last = true) {
-        try {
-          const a = await answered((await maiaReady()).candidates(...q), "Maia", answerMs);
-          if (a?.moves.length || last) return a;
-        } catch (e) {
-          if (last || e instanceof EngineStart) throw e;
-        }
-        eng.maia?.close();
-        eng.maia = null;
+  const ask = async <E, T>(which: "maia" | "judge" | "deep", what: string, ready: () => Promise<E>, question: (e: E) => Promise<T>, ok: (a: T) => boolean, ms: number): Promise<T> => {
+    for (let last = false; ; last = true) {
+      try {
+        const a = await answered(question(await ready()), what, ms);
+        if (last || ok(a)) return a;
+      } catch (e) {
+        if (last || e instanceof EngineStart) throw e;
       }
+      eng[which]?.close();
+      eng[which] = null;
+    }
+  };
+  const maia: Pick<HumanUciEngine, "candidates"> = {
+    async candidates(...q) {
+      return ask("maia", "Maia", maiaReady, (m) => m.candidates(...q), (a) => !!a?.moves.length, answerMs);
     },
+  };
+  // (A search over the moves, then one more, far quicker, for each it left out: time for them all.)
+  const scorer = (which: "judge" | "deep", what: string, ready: () => Promise<UciEngine>) => ({
+    scoreMoves: (fen: string, moves: readonly string[]) => ask(which, what, ready, (e) => e.scoreMoves(fen, moves), () => true, answerMs * (1 + moves.length / 4)),
   });
-  const scorer = (e: UciEngine, what: string) => ({ scoreMoves: (fen: string, moves: readonly string[]) => answered(e.scoreMoves(fen, moves), what, answerMs) });
   const work: HumanWork = {
     async start(kind) {
       await maiaReady();
-      // (The judge's own build and budget, for the moves Maia would play that the judge didn't score: Fable's point 7.)
-      if (kind === "price") eng.judge ??= await stockfish({ nodes: DEFAULT_SETTINGS.engineNodes, hashMb: DEFAULT_SETTINGS.engineHashMb }, STOCKFISH_BUILD, "the judge");
-      else eng.deep ??= await stockfish({ nodes: deepNodes, hashMb: 128 }, STOCKFISH_FULL_BUILD, "the full network");
+      await (kind === "price" ? judgeReady() : deepReady());
     },
-    async price(ask) {
-      return priceSide(maia(false), ask, eng.judge && scorer(eng.judge, "the judge"));
+    async price(side) {
+      return priceSide(maia, side, scorer("judge", "the judge", judgeReady));
     },
-    async deep(ask, between) {
-      return deepSide(maia(true), scorer(eng.deep!, "the full network"), ask, between);
+    async deep(side, between) {
+      return deepSide(maia, scorer("deep", "the full network", deepReady), side, between);
     },
     reset(what) {
       if (what !== "deep") {

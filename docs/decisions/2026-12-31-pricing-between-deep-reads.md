@@ -5,6 +5,7 @@ asks for games to price between two of the read's positions, 10 seconds after it
 
 - The read's numbers are the same to the last digit: one search runs at a time, each engine is its own process, and Stockfish's hash is
   cleared before every search. `residents-human.test.ts` proves it on the real engines.
-- An engine that doesn't answer a position within two minutes counts as gone and is started again; before, the loop waited for good. A
-  read whose Maia died goes on with a fresh one, and an engine that won't start is charged to no side.
+- An engine whose process ends says so at once (`UciTransport.onEnd`); one that is stuck counts as gone after two minutes a search. Either
+  way a fresh one is asked the same position once more, and the side is charged only if that one fails too. An engine that won't start is
+  charged to no side.
 - `duel.settleMinutes`, how long the devices are waited for, stays 30 until real players show how many answer later.
