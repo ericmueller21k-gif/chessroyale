@@ -14,7 +14,7 @@ import { RushScene } from "./rush/scenes.tsx";
 import { AutoChessStart, type AcStartStep } from "./screens/AutoChessStart.tsx";
 import { RushScreen, type RushView } from "./rush/Start.tsx";
 import { PacksView } from "./rush/Packs.tsx";
-import { buildDeck, openPacks, PACKS } from "./rush/cards-source.ts";
+import { buildDeck, openPacks, PACK } from "@chessroyale/chess/rush";
 import { autoMove, puzzleStars, startPuzzle, tryMove, type Puzzle } from "./search-puzzles.ts";
 import PUZZLE_LIST from "./search-puzzles.json" with { type: "json" };
 const PUZZLES: readonly Puzzle[] = PUZZLE_LIST;
@@ -375,13 +375,13 @@ function DuelSearchScene({ step }: { step: "start" | "mid" | "solved" | "hidden"
 function RushPages({ view }: { view: RushView }) {
   const computer = useMedia("(min-width: 1024px)");
   const q = new URLSearchParams(location.search);
-  const cards = openPacks(7, PACKS).flat();
+  const cards = openPacks(7).flat();
   return (
     <FrontFrame nav={computer ? NO_NAV : undefined}>
       {view === "packs" ? (
-        <PacksView seed={7} at={q.has("shut") ? 0 : q.has("best") ? PACKS + 1 : 1} onBack={noop} onOpened={noop} onDeck={noop} />
+        <PacksView seed={7} at={q.has("shut") ? 0 : q.has("best") ? PACK.count + 1 : 1} onBack={noop} onOpened={noop} onDeck={noop} />
       ) : (
-        <RushScreen view={view} kept={{ cards, deck: buildDeck(cards, 7).slice(0, view === "deck" ? 18 : 20), skill: "normal" }} onBack={noop} />
+        <RushScreen view={view} kept={{ cards, deck: buildDeck(7, cards).slice(0, view === "deck" ? 18 : 20), skill: "normal" }} onBack={noop} />
       )}
     </FrontFrame>
   );

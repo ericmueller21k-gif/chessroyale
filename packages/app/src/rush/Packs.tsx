@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { CardId } from "@chessroyale/chess/rush";
+import { openPacks, PACK, type CardId } from "@chessroyale/chess/rush";
 import { tierInfo } from "@chessroyale/core";
 import { useInnerStep } from "../back-steps.ts";
 import { BackButton } from "../components/FrontDoor.tsx";
 import { useMedia } from "../hooks.ts";
 import { playOnTap } from "../sound.ts";
 import { CardFace } from "./CardFace.tsx";
-import { cardDef, openPacks, PACK_SIZE, PACKS } from "./cards-source.ts";
+import { seedNow } from "./battle-place.tsx";
+import { cardOf } from "./cards.ts";
+
+const PACKS = PACK.count;
+const PACK_SIZE = PACK.common + PACK.uncommon + PACK.rare;
 
 /** Five tall cards side by side fit from the width the front door's frame comes at; under it they're five rows. */
 const TALL = "(min-width: 1024px)";
@@ -17,7 +21,7 @@ const TALL = "(min-width: 1024px)";
  */
 export function PacksView({ onBack, onOpened, onDeck, seed, at = 0 }: { onBack: () => void; onOpened: (cards: CardId[]) => void; onDeck: () => void; seed?: number; at?: number }) {
   useInnerStep(onBack);
-  const [packs] = useState(() => openPacks(seed ?? Math.floor(Math.random() * 2 ** 31), PACKS));
+  const [packs] = useState(() => openPacks(seed ?? seedNow()));
   /** How many packs are open: the last of them is on the table (0: the first, still face down). Past the last, the best ten. */
   const [opened, setOpened] = useState(at);
   const told = useRef(at > 0);
@@ -36,34 +40,34 @@ export function PacksView({ onBack, onOpened, onDeck, seed, at = 0 }: { onBack: 
   const shown = packs[Math.max(opened, 1) - 1];
   const turn = () => (done ? onDeck() : go(opened + 1));
   return (
-    <div class="fd-page rush-page rush-packs">
+    <div class="fd-page rk-page rk-packs">
       <header class="fd-page-head">
         <BackButton onClick={onBack} />
         <h1>{done ? "Your 10 best cards" : `Pack ${Math.max(opened, 1)} of ${PACKS}`}</h1>
         <span class="fd-head-spacer" />
       </header>
-      <ol class="rush-pips" aria-hidden="true">
+      <ol class="rk-pips" aria-hidden="true">
         {best.map((id, i) => (
-          <li key={i} class={i < opened ? "on" : ""} style={{ "--rar": tierInfo(cardDef(id)!.rarity).color }} />
+          <li key={i} class={i < opened ? "on" : ""} style={{ "--rar": tierInfo(cardOf(id)!.rarity).color }} />
         ))}
       </ol>
       {done ? (
-        <div class="rush-table rush-best">
+        <div class="rk-table rk-best">
           {best.map((id, i) => (
-            <CardFace key={i} card={cardDef(id)!} shape="mini" />
+            <CardFace key={i} card={cardOf(id)!} shape="mini" />
           ))}
         </div>
       ) : (
         // (The whole table is the tap, for a mouse or a thumb; the button under it says the same.)
-        <div class={`rush-table ${tall ? "rush-five" : "rush-rows"}`} onClick={turn}>
+        <div class={`rk-table ${tall ? "rk-five" : "rk-rows"}`} onClick={turn}>
           {Array.from({ length: PACK_SIZE }, (_, i) => (
-            <span key={`${opened}-${i}`} class={`rush-flip${opened ? " turned" : ""}`} style={{ "--i": i }}>
-              {opened ? <CardFace card={cardDef(shown![i]!)!} shape={tall ? "tall" : "row"} /> : <span class="rc rc-back" />}
+            <span key={`${opened}-${i}`} class={`rk-flip${opened ? " turned" : ""}`} style={{ "--i": i }}>
+              {opened ? <CardFace card={cardOf(shown![i]!)!} shape={tall ? "tall" : "row"} /> : <span class="rc rc-back" />}
             </span>
           ))}
         </div>
       )}
-      <div class="rush-two rush-foot">
+      <div class="rk-two rk-foot">
         <button type="button" class="btn btn-secondary" disabled={done} onClick={() => go(PACKS + 1)}>
           Open all
         </button>

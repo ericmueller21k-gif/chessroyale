@@ -1,7 +1,6 @@
-import type { CardDef, CardType } from "@chessroyale/chess/rush";
-import { BOSS_ROSTER, tierInfo } from "@chessroyale/core";
-import { BossPortrait } from "../components/BossPortrait.tsx";
-import { RushMark } from "./HomeCard.tsx";
+import { UNIT, type CardDef, type CardType } from "@chessroyale/chess/rush";
+import { tierInfo } from "@chessroyale/core";
+import { CardPicture } from "./CardPicture.tsx";
 import "./cards.css";
 
 /**
@@ -11,13 +10,12 @@ import "./cards.css";
  */
 export type CardShape = "tall" | "row" | "mini";
 export const KIND: Record<CardType, string> = { action: "Action", passive: "Upgrade", hero: "Hero" };
-/** What a card takes from the bar, as the bar counts it. */
-export const costShown = (c: CardDef): string => String(Math.round(c.cost / 100) / 10);
+/** What a card takes from the bar, 1 to 9 of its 10. */
+export const costShown = (c: CardDef): number => Math.round(c.cost / UNIT);
 /** A card in words, for a screen reader. */
 export const cardSaid = (c: CardDef): string => `${c.name}. ${tierInfo(c.rarity).name} ${KIND[c.type].toLowerCase()}, costs ${costShown(c)}, level ${c.tier}. ${c.text}`;
 
 export function CardFace({ card, shape }: { card: CardDef; shape: CardShape }) {
-  const boss = BOSS_ROSTER.find((b) => b.id === card.from);
   const level = (
     <span class="rc-level" aria-hidden="true">
       {[1, 2, 3].map((n) => (
@@ -28,7 +26,7 @@ export function CardFace({ card, shape }: { card: CardDef; shape: CardShape }) {
   return (
     <span class={`rc rc-${shape}`} data-card={card.id} data-rarity={card.rarity} style={{ "--rar": tierInfo(card.rarity).color, "--long": Math.max(6, ...card.name.split(" ").map((w) => w.length)) }} role="img" aria-label={cardSaid(card)}>
       <span class="rc-in" aria-hidden="true">
-        <span class="rc-pic">{boss ? <BossPortrait boss={boss} label="" /> : <RushMark size={48} />}</span>
+        <span class="rc-pic"><CardPicture key={card.id} card={card} /></span>
         <span class="rc-cost">{costShown(card)}</span>
         {shape !== "row" && level}
         <span class="rc-words">

@@ -1,8 +1,8 @@
 import { useState } from "preact/hooks";
-import type { CardId } from "@chessroyale/chess/rush";
+import { buildDeck, DECK, deckFor } from "@chessroyale/chess/rush";
 import { BackButton } from "../components/FrontDoor.tsx";
-import { BattlePlace, warmBattle } from "./battle-place.tsx";
-import { buildDeck, deckFor, DECK_SIZE } from "./cards-source.ts";
+import { BattlePlace, seedNow, warmBattle } from "./battle-place.tsx";
+import { fillDeck } from "./cards.ts";
 import { DeckView } from "./Deck.tsx";
 import { RushMark } from "./HomeCard.tsx";
 import { keep, loadKept, SKILLS, type Kept } from "./kept.ts";
@@ -14,12 +14,10 @@ import "./cards.css";
  * screen back. A prototype, in English only, for admins and the test switches (App.tsx).
  */
 export type RushView = "start" | "packs" | "deck" | "battle";
-const seedNow = () => Math.floor(Math.random() * 2 ** 31);
 
 export function RushScreen({ onBack, view: first = "start", kept: given }: { onBack: () => void; /** The scenes': the view and the cards to show, with nothing kept. */ view?: RushView; kept?: Kept }) {
   const [view, setView] = useState<RushView>(first);
   const [kept, setKept] = useState<Kept>(() => given ?? loadKept());
-  const [deck, setDeck] = useState<CardId[]>([]);
   const change = (k: Partial<Kept>) => {
     const next = { ...kept, ...k };
     setKept(next);
@@ -27,22 +25,19 @@ export function RushScreen({ onBack, view: first = "start", kept: given }: { onB
   };
   const start = () => setView("start");
   // (A deck with gaps is filled from your own cards; with no packs opened, it's a ready-made one.)
-  const play = () => {
-    setDeck(kept.cards.length ? buildDeck(kept.cards, seedNow(), kept.deck) : deckFor(seedNow()));
-    setView("battle");
-  };
+  const deck = () => (kept.cards.length ? fillDeck(seedNow(), kept.cards, kept.deck) : deckFor(seedNow()));
   if (view === "battle") return <BattlePlace deck={deck} skill={kept.skill} onExit={start} />;
-  if (view === "packs") return <PacksView onBack={start} onOpened={(cards) => change({ cards, deck: buildDeck(cards, seedNow()) })} onDeck={() => setView("deck")} />;
+  if (view === "packs") return <PacksView onBack={start} onOpened={(cards) => change({ cards, deck: buildDeck(seedNow(), cards) })} onDeck={() => setView("deck")} />;
   if (view === "deck") return <DeckView kept={kept} onDeck={(d) => change({ deck: d })} onBack={start} />;
   const none = !kept.cards.length;
   return (
-    <div class="fd-page rush-page rush-start">
+    <div class="fd-page rk-page rk-start">
       <header class="fd-page-head">
         <BackButton onClick={onBack} />
         <h1>Rush</h1>
         <span class="fd-head-spacer" />
       </header>
-      <div class="rush-hero">
+      <div class="rk-hero">
         <RushMark size={120} />
         <p>Wind up your pieces and send them across the board. The first side to 21 points wins.</p>
       </div>
@@ -53,17 +48,17 @@ export function RushScreen({ onBack, view: first = "start", kept: given }: { onB
           </button>
         ))}
       </div>
-      <button type="button" class="fd-play" onPointerEnter={warmBattle} onClick={play}>
+      <button type="button" class="fd-play" onPointerEnter={warmBattle} onClick={() => setView("battle")}>
         PLAY
       </button>
-      <div class="rush-two">
-        <button type="button" class="rush-way" onClick={() => setView("packs")}>
+      <div class="rk-two">
+        <button type="button" class="rk-way" onClick={() => setView("packs")}>
           <strong>Open packs</strong>
           <span>10 packs of 5 cards</span>
         </button>
-        <button type="button" class="rush-way" disabled={none} onClick={() => setView("deck")}>
+        <button type="button" class="rk-way" disabled={none} onClick={() => setView("deck")}>
           <strong>My deck</strong>
-          <span>{none ? "Open packs first" : `${kept.deck.length} of ${DECK_SIZE} cards`}</span>
+          <span>{none ? "Open packs first" : `${kept.deck.length} of ${DECK.size} cards`}</span>
         </button>
       </div>
     </div>

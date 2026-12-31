@@ -1,41 +1,20 @@
-import type { ComponentType } from "preact";
-import type { CardId } from "@chessroyale/chess/rush";
-import { lazyGroup } from "../lazy.tsx";
+import { deckFor, type CardId } from "@chessroyale/chess/rush";
 import { useInnerStep } from "../back-steps.ts";
+import { lazyGroup } from "../lazy.tsx";
 import type { Skill } from "./kept.ts";
 
-export interface BattleProps {
-  deck: CardId[];
-  skill: Skill;
-  onExit: () => void;
-}
-
-/**
- * The battle (Battle.tsx, the screen's), loaded as PLAY is near. Until that file is in the tree this stand-in shows in its place: the glob
- * finds it by itself once it is, with no line to change here.
- */
-const file = import.meta.glob<{ Battle: ComponentType<BattleProps> }>("./Battle.tsx")["./Battle.tsx"];
-const group = lazyGroup<{ Battle: ComponentType<BattleProps> }>(file ?? (async () => ({ Battle: NoBattle })));
-const Battle = group.screen("Battle");
+const group = lazyGroup(() => import("./Battle.tsx"));
+const RushBattle = group.screen("RushBattle");
+/** PLAY is near: the battle's code comes. */
 export const warmBattle = (): void => void group.preload();
+export const seedNow = (): number => Math.floor(Math.random() * 2 ** 31);
 
-/** The battle in its box: the frame's middle on a computer, the whole window on a phone. Back leaves it. */
-export function BattlePlace(props: BattleProps) {
-  useInnerStep(props.onExit);
+/** The battle in its box (the frame's middle on a computer, the whole window on a phone), against a new deck each time. Back leaves it. */
+export function BattlePlace({ deck, skill, onExit }: { deck: () => CardId[]; skill: Skill; onExit: () => void }) {
+  useInnerStep(onExit);
   return (
-    <div class="rush-battle-box">
-      <Battle {...props} />
-    </div>
-  );
-}
-
-function NoBattle({ deck, skill, onExit }: BattleProps) {
-  return (
-    <div class="rush-no-battle">
-      <p>The battle isn't built yet. It would start here with {deck.length} cards against the {skill} computer.</p>
-      <button type="button" class="btn btn-secondary" onClick={onExit}>
-        Back
-      </button>
+    <div class="rk-battle-box">
+      <RushBattle decks={() => [deck(), deckFor(seedNow())]} skill={skill} onBack={onExit} />
     </div>
   );
 }
