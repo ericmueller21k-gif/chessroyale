@@ -9,7 +9,7 @@ import { drawOverHead } from "../champs/over-head.ts";
 import { drawEffect, EFFECTS, type EffectId } from "../figures/index.ts";
 import { Body, DOWN_MS, drawChampion, LANDS_MS } from "./figure.ts";
 import { hasLook, lookOf, wornOf } from "./index.ts";
-import { clamp } from "./stamp.ts";
+import { clamp } from "./ease.ts";
 import { FEET, type At, type Fx } from "./types.ts";
 
 const WINDUP_MS = RUSH.champs.windup * TICK_MS;

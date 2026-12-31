@@ -1,5 +1,5 @@
 /** The looks of the champions in a battle: a champion's file comes only when he's in one of its two decks (docs/areas/rush.md, "Champions"). */
-import { chance, dropPictures } from "./stamp.ts";
+import { chance, dropPictures } from "./ease.ts";
 import { STAND_IN } from "./stand-in.ts";
 import type { Fx, Look } from "./types.ts";
 

@@ -5,7 +5,7 @@
 import type { ChampionId, Side } from "@chessroyale/chess/rush";
 import { copy } from "../figures/figure.ts";
 import { heroMs, heroPic, type HeroAnim, type HeroLook } from "../figures/index.ts";
-import { EDGE, along, easeIn, easeOut, mix, spring } from "./stamp.ts";
+import { EDGE, along, easeIn, easeOut, mix, spring } from "./ease.ts";
 import { FEET } from "./types.ts";
 
 /** How he gets about: `stride` squares a step, `high` how far he comes off the ground, `tilt` radians to each side. `floats`: he never touches it. */
