@@ -418,7 +418,7 @@
 }
 .screen.game.tb-screen.tb-over > .boss-dock.dk-pawn:not(.dk-party) > .gk-unit > .gk-bubble {
   right: 0;
-  bottom: calc(62px * var(--king-k, 1) + 14px);
+  bottom: calc(62px * var(--king-k, 1) + 11px);
 }
 .screen.game.tb-screen.tb-over > .boss-dock.dk-pawn:not(.dk-party) > .gk-unit > .gk-bubble::after {
   top: auto;
