@@ -149,13 +149,13 @@
   touch-action: none;
   cursor: crosshair;
 }
-/* (12 px under your strip: draw.ts FOOT.) */
+/* (12 px under your strip and 51 over theirs, to the top of the page: draw.ts FOOT and HEAD.) */
 .rb-canvas {
   position: absolute;
-  top: 0;
+  top: -51px;
   left: calc(-1 * var(--gap));
   width: calc(100% + 2 * var(--gap));
-  height: calc(100% + 12px);
+  height: calc(100% + 63px);
   z-index: 1;
   pointer-events: none;
 }
@@ -197,9 +197,22 @@
   text-align: center;
   pointer-events: none;
 }
+/* (On the board's other half from the file it was played on: never over a hero coming down.) */
 .rb-note {
-  top: calc(var(--strip) + var(--rq) * 1.2);
-  animation: rb-in 0.18s ease-out;
+  top: calc(var(--strip) + 6px);
+  left: 6px;
+  transform: none;
+  max-width: calc(50% - 12px);
+  animation: rb-show 0.18s ease-out;
+}
+.rb-note.right {
+  left: auto;
+  right: 6px;
+}
+@keyframes rb-show {
+  from {
+    opacity: 0;
+  }
 }
 .rb-note.you {
   color: #ffc83d;
