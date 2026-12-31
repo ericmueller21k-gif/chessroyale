@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 10:45Z.** Pieces' round ff4cb9117 (claude/rush-pieces, green, main merged) played by the director and NOT accepted: counters for horses work, but life had been tuned upside down (passed pawn 186, queen 146, king 54; rooks never cross) because of my "cost = points" rule. Taken back. New round ordered (~3 h): life in a natural order first (queen >= 3x pawn, rook >= 2.5x, king >= 1.5x), dash and wandering back, cost and points may differ, looser win goals 35-62%, hard 45-60% against a good player, at most ~4 stopped pieces on the board. Live version stays until then.
+
 - **Dec 31, 10:40Z.** #1974 (Ginger's feet) merged as 6ea6d158. Main 74d380df clean (2,555/0/0). #1975 (Rush: sideways phone pauses, late tap refused; claude/rush-feel 5aa6affcc) in its run.
   Clip with champions and sound SENT to Eric (rush-champions-with-sound.mp4). Champions: claude/rush-champs-stage 515931160 (main merged in, switch off), all checks passed; own champion never blocks his side (measured). Bug hunter (Rush 6) is on it now, list to come. Pieces' round goes on; its branch has 2 conflicts with main (told).
 
