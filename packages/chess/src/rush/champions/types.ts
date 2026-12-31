@@ -158,7 +158,8 @@ export type ChampionEvent =
   | { e: "champIn"; id: number; side: Side; champ: ChampionId; slot: number }
   /** The next card came into a slot. */
   | { e: "champCard"; side: Side; slot: number; champ: ChampionId | null }
-  | { e: "champHurt"; id: number; amount: number }
+  /** `from`: the piece that hurt him; left out for a shot or a field, whose own event says it. */
+  | { e: "champHurt"; id: number; amount: number; from?: number }
   | { e: "champGone"; id: number; side: Side; champ: ChampionId; x: number; y: number }
   /** His passive goes off, or his ult starts (its parts follow after `RUSH.champs.windup`). */
   | { e: "passive"; id: number; side: Side; champ: ChampionId }

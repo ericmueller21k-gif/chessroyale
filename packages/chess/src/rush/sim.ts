@@ -600,7 +600,7 @@ function bury(b: Battle, ev: RushEvent[]): void {
       again = true;
       ev.push({ e: "burst", unit: u.id, x: u.x, y: u.y });
       for (const o of b.units) if (o.side !== u.side && !untouchable(o) && near(u, o, RUSH.clock.reach)) strike(ev, o, RUSH.clock.damage);
-      for (const c of b.champs) if (c.side !== u.side && !untouchable(c) && near(u, c, RUSH.clock.reach)) hurtChamp(ev, c, RUSH.clock.damage);
+      for (const c of b.champs) if (c.side !== u.side && !untouchable(c) && near(u, c, RUSH.clock.reach)) hurtChamp(ev, c, RUSH.clock.damage, u.id);
     }
   }
   champsGone(b, ev);

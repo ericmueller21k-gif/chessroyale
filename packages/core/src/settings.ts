@@ -10073,7 +10073,7 @@ export const RUSH = {
     /** His life, by his cost (1 to 8). */
     hp: [60, 85, 110, 140, 170, 200, 235, 275],
     /** Half the room he takes, across the files and along them: about his drawing, so whoever fights him stands clear of it. A broad one has his own `wide`. */
-    wide: 600, deep: 950, speed: 32,
+    wide: 500, deep: 1000, speed: 32,
     /** Steps he takes to drop in, out of everyone's reach. */
     drop: 12,
     /** He walks out this far from his edge, then wanders between these two, this far to each side of where he came in. He stands around for `pause` steps (from, to). */

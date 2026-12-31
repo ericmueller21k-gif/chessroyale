@@ -111,11 +111,11 @@ export function press(b: Battle, ev: RushEvent[], u: Unit, hit: number, c: Champ
   c.pressed = (c.pressed ?? 0) + 1;
   const worn = lands(c, hit);
   c.hp -= worn;
-  if (b.tick % 10 === 0 && worn) ev.push({ e: "champHurt", id: c.id, amount: worn * 10 });
+  if (b.tick % 10 === 0 && worn) ev.push({ e: "champHurt", id: c.id, amount: worn * 10, from: u.id });
   if (u.kind !== "fork" || u.next) return;
   u.next = RUSH.fork.every;
   ev.push({ e: "zapped", side: u.side, by: u.id, units: [{ id: c.id, x: c.x, y: c.y, from: null }] });
-  hurtChamp(ev, c, RUSH.fork.damage);
+  hurtChamp(ev, c, RUSH.fork.damage, u.id);
 }
 
 /** A knight goes over him, as it does over a piece. */
@@ -128,11 +128,11 @@ export function hopOver(ev: RushEvent[], u: Unit, radius: number, c: Champ): boo
 }
 
 /** A single blow. */
-export function hurtChamp(ev: RushEvent[], c: Champ, full: number): void {
+export function hurtChamp(ev: RushEvent[], c: Champ, full: number, from?: number): void {
   const amount = lands(c, full);
   if (amount <= 0) return;
   c.hp -= amount;
-  ev.push({ e: "champHurt", id: c.id, amount });
+  ev.push({ e: "champHurt", id: c.id, amount, ...(from !== undefined && { from }) });
 }
 
 /** A beaten champion goes, and what was still to come of his ult with him. What he has set down stays. */
