@@ -10025,7 +10025,7 @@ export const RUSH = {
     knight: { points: 3, walk: "hop", speed: 60, push: 10, hp: 92, hit: 1, radius: 400, wind: 145, cost: 4000 },
     bishop: { points: 3, walk: "diagonal", speed: 59, push: 18, hp: 95, hit: 2, radius: 390, wind: 164, cost: 1500 },
     rook: { points: 5, walk: "straight", speed: 30, push: 72, hp: 240, hit: 3, radius: 460, wind: 305, cost: 7500 },
-    queen: { points: 9, walk: "straight", speed: 30, push: 78, hp: 265, hit: 7, radius: 450, wind: 305, cost: 9500 },
+    queen: { points: 9, walk: "straight", speed: 30, push: 78, hp: 265, hit: 7, radius: 450, wind: 305, cost: 10000 },
     king: { points: 4, walk: "straight", speed: 50, push: 30, hp: 136, hit: 2, radius: 430, wind: 310, cost: 6000 },
     jester: { points: 2, walk: "wander", speed: 37, push: 10, hp: 92, hit: 1, radius: 390, wind: 255, cost: 2000 },
     clock: { points: 1, walk: "straight", speed: 40, push: 16, hp: 98, hit: 1, radius: 390, wind: 230, cost: 1500 },

@@ -5,16 +5,16 @@ import type { PieceId } from "@chessroyale/chess/rush";
  * packages/sim/scripts/rush-matchups.ts, which writes this file: run it again when a piece's numbers change.
  */
 export const MATCHUPS: Record<PieceId, { good: PieceId[]; stops: [PieceId, number][] }> = {
-  pawn: { good: ["clock", "passer", "hand"], stops: [["pawn", 1]] },
-  passer: { good: ["hand"], stops: [["pawn", 1], ["passer", 1], ["hand", 1]] },
-  knight: { good: [], stops: [["jester", 1], ["king", 1]] },
-  bishop: { good: [], stops: [["king", 1], ["jester", 2]] },
-  rook: { good: ["king", "jester", "clock", "pawn"], stops: [["pawn", 2], ["clock", 1], ["fork", 1], ["broker", 1]] },
-  queen: { good: ["rook", "king", "fork", "broker"], stops: [["pawn", 2], ["jester", 1], ["clock", 2], ["broker", 2]] },
-  king: { good: ["knight", "bishop", "jester", "clock"], stops: [["jester", 1], ["clock", 1], ["pawn", 3], ["fork", 1]] },
-  jester: { good: ["queen", "king", "knight", "clock"], stops: [["pawn", 2], ["clock", 1], ["fork", 1], ["broker", 1]] },
-  clock: { good: ["rook", "king", "fork", "jester"], stops: [["pawn", 1], ["hand", 1], ["passer", 2], ["jester", 1]] },
-  hand: { good: ["clock", "passer"], stops: [["pawn", 1], ["passer", 1], ["hand", 1]] },
-  fork: { good: ["rook", "king", "broker", "jester"], stops: [["clock", 1], ["fork", 1]] },
-  broker: { good: ["rook", "jester", "clock", "pawn"], stops: [["fork", 1], ["clock", 2]] },
+  pawn: { good: ["clock", "hand"], stops: [["pawn", 1]] },
+  passer: { good: ["hand"], stops: [["passer", 1]] },
+  knight: { good: [], stops: [["jester", 1], ["passer", 3]] },
+  bishop: { good: [], stops: [["jester", 1]] },
+  rook: { good: ["king", "fork", "broker", "clock"], stops: [["pawn", 3], ["clock", 3], ["fork", 2], ["broker", 2]] },
+  queen: { good: ["rook", "king", "fork", "broker"], stops: [["clock", 3], ["queen", 1], ["broker", 3]] },
+  king: { good: ["clock", "pawn", "hand"], stops: [["pawn", 2], ["clock", 2], ["fork", 1], ["broker", 1]] },
+  jester: { good: ["knight", "bishop", "hand"], stops: [["king", 1]] },
+  clock: { good: ["hand"], stops: [["pawn", 1], ["hand", 1], ["clock", 1], ["passer", 2]] },
+  hand: { good: ["clock"], stops: [["pawn", 1], ["passer", 1], ["hand", 1], ["clock", 1]] },
+  fork: { good: ["king", "broker", "clock", "pawn"], stops: [["clock", 2], ["fork", 1]] },
+  broker: { good: ["king", "clock", "pawn", "hand"], stops: [["clock", 2], ["fork", 1]] },
 };

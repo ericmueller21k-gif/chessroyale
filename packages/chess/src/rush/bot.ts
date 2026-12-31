@@ -180,7 +180,7 @@ function defend(b: Battle, side: Side, sees: number, memory: BotMemory, pick: Pi
     if (pick(2)) file = Math.max(0, Math.min(FILES - 1, file + (pick(2) ? 1 : -1)));
     else piece = ATTACKS[pick(ATTACKS.length)]![0];
   }
-  return { piece, file };
+  return jammed(b, side, file) ? null : { piece, file };
 }
 
 /** A stopped or turned piece of ours worth 3 or more is worth a hand. */
@@ -194,9 +194,16 @@ function rescue(b: Battle, side: Side, pick: Pick): Send[] {
 function thin(b: Battle, side: Side, pick: Pick): Send[] {
   const crowd = crowdOf(b, side);
   if (!crowd) return [];
+  // (With that file jammed, the one beside it.)
+  const file = [crowd.file, crowd.file ? crowd.file - 1 : 1].find((f) => !jammed(b, side, f));
+  if (file === undefined) return [];
   const answers = (CROWDS[crowd.kind] ?? ANSWERS[crowd.kind].slice(0, 2)).filter((p) => b.sides[side].bar >= unitDef(b, side, p).cost);
-  return answers.length ? [{ piece: answers[pick(answers.length)]!, file: crowd.file }] : [];
+  return answers.length ? [{ piece: answers[pick(answers.length)]!, file }] : [];
 }
+
+/** Two of its own waiting for room on a file, or more than two standing still on it: it sends to another. */
+const jammed = (b: Battle, side: Side, file: number): boolean =>
+  b.sides[side].waiting.filter((w) => w.file === file).length > 1 || b.units.filter((u) => u.side === side && u.wind === 0 && fileOf(u.x) === file).length > 2;
 
 /** Something of its own, once the bar holds enough to answer back as well. */
 function attack(b: Battle, side: Side, keep: number, memory: BotMemory, pick: Pick): Send[] {
@@ -209,7 +216,7 @@ function attack(b: Battle, side: Side, keep: number, memory: BotMemory, pick: Pi
   // The file with the fewest of theirs in the way; a knight goes over two.
   const inTheWay = (file: number): number =>
     b.units.filter((u) => u.side !== side && Math.abs(u.x - fileX(file)) < 700).length * (piece === "knight" ? 0 : 3)
-    + b.units.filter((u) => u.side === side && u.wind === 0 && Math.abs(u.x - fileX(file)) < 700).length + Math.abs(file - s.aim) / 8;
+    + b.units.filter((u) => u.side === side && u.wind === 0 && Math.abs(u.x - fileX(file)) < 700).length + Math.abs(file - s.aim) / 8 + (jammed(b, side, file) ? 99 : 0);
   const files = Array.from({ length: FILES }, (_, f) => ({ f, n: inTheWay(f) + pick(3) })).sort((p, q) => p.n - q.n);
   const file = files[0]!.f;
   const first: Send = { piece, file };
@@ -225,8 +232,10 @@ function light(b: Battle, side: Side, wrong: number, pick: Pick): Send[] {
   if (s.bar < unitDef(b, side, piece).cost) return [];
   const theirs = (file: number): number => b.units.filter((u) => u.side !== side && Math.abs(u.x - fileX(file)) < 700).length;
   const files = [-2, -1, 0, 1, 2].map((d) => s.aim + d).filter((f) => f >= 0 && f < FILES).map((f) => ({ f, n: theirs(f) * 3 + pick(3) }));
-  const any = files[pick(files.length)]!;
-  return [{ piece, file: (pick(100) < wrong ? any : files.sort((p, q) => p.n - q.n)[0]!).f }];
+  const open = files.filter(({ f }) => !jammed(b, side, f));
+  if (!open.length) return [];
+  const any = open[pick(open.length)]!;
+  return [{ piece, file: (pick(100) < wrong ? any : open.sort((p, q) => p.n - q.n)[0]!).f }];
 }
 
 /** The kind the other side has a crowd of (four, or two worth 2 points or more), and the file they're thickest on. */
