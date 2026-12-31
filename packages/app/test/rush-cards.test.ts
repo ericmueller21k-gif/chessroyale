@@ -1,40 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { buildDeck, cardDef, CARDS, DECK_SIZE, deckFor, mostOf, openPacks, PACKS } from "../src/rush/cards-source.ts";
-import { copiesOf, mayAdd, readKept } from "../src/rush/kept.ts";
+import { buildDeck, CARDS, DECK, deckProblem, openPacks } from "@chessroyale/chess/rush";
+import { BOSS_ROSTER } from "@chessroyale/core";
+import { CHAMPION_VOICES } from "../src/characters/champion-voices.ts";
+import { portraitName, portraitOf } from "../src/characters/portraits.ts";
+import { fillDeck, mayAdd } from "../src/rush/cards.ts";
+import { readKept } from "../src/rush/kept.ts";
 
-/** Rush's packs, deck and what the device keeps (docs/areas/rush.md). */
-
-const legal = (deck: readonly string[]) => deck.every((id) => copiesOf(deck, id) <= mostOf(cardDef(id)!));
-
-describe("the packs", () => {
-  it("are 3 commons, an uncommon and a rare or a legendary, the best last, the same for the same seed", () => {
-    const packs = openPacks(3, 200);
-    for (const p of packs) {
-      expect(p.slice(0, 4).map((id) => cardDef(id)!.rarity)).toEqual(["common", "common", "common", "uncommon"]);
-      expect(["rare", "legendary"]).toContain(cardDef(p[4]!)!.rarity);
-    }
-    expect(new Set(packs.map((p) => cardDef(p[4]!)!.rarity)).size).toBe(2);
-    expect(openPacks(3, 200)).toEqual(packs);
-  });
-});
+/** Rush's deck, what the device keeps and the cards' pictures (docs/areas/rush.md). The packs and decks themselves: packages/chess/test/rush-cards.test.ts. */
 
 describe("the deck", () => {
-  it("built from ten packs holds only cards you have, never too many of one, and keeps the ones you chose", () => {
+  it("left short, it's filled from your own cards to a good deck of 20, the ones you chose kept", () => {
     for (let seed = 0; seed < 50; seed++) {
-      const cards = openPacks(seed, PACKS).flat();
-      const chosen = [cards[4]!, cards[0]!];
-      const deck = buildDeck(cards, seed, chosen);
-      expect(deck.length, `seed ${seed}`).toBe(DECK_SIZE);
-      expect(legal(deck)).toBe(true);
-      for (const id of deck) expect(copiesOf(deck, id)).toBeLessThanOrEqual(copiesOf(cards, id));
-      expect(deck.slice(0, 2)).toEqual(chosen);
+      const cards = openPacks(seed).flat();
+      const chosen = buildDeck(seed, cards).slice(0, seed % 20);
+      const deck = fillDeck(seed + 1, cards, chosen);
+      expect(deckProblem(deck, cards), `seed ${seed}`).toBeNull();
+      expect(deck.slice(0, chosen.length)).toEqual(chosen);
     }
-  });
-  it("ready made is whole and has cards for level 1", () => {
-    const deck = deckFor(1);
-    expect(deck.length).toBe(DECK_SIZE);
-    expect(legal(deck)).toBe(true);
-    expect(deck.filter((id) => cardDef(id)!.tier === 1).length).toBeGreaterThanOrEqual(8);
   });
   it("takes a card while there's room, another copy and fewer than its most", () => {
     const common = CARDS.find((c) => c.rarity === "common")!.id;
@@ -44,17 +26,26 @@ describe("the deck", () => {
     expect(mayAdd(cards, [common, common, common], common)).toBe(false);
     expect(mayAdd(cards, [legendary], legendary)).toBe(false);
     expect(mayAdd([], [], common)).toBe(false);
-    expect(mayAdd(cards, Array(DECK_SIZE).fill("x"), common)).toBe(false);
+    expect(mayAdd(cards, Array(DECK.size).fill("x"), common)).toBe(false);
   });
 });
 
 describe("what the device keeps", () => {
   it("comes back as it was; a card that's gone, one you don't have and anything unreadable are dropped", () => {
-    const cards = openPacks(5, PACKS).flat();
-    const kept = { cards, deck: buildDeck(cards, 5), skill: "hard" as const };
+    const cards = openPacks(5).flat();
+    const kept = { cards, deck: buildDeck(5, cards), skill: "hard" as const };
     expect(readKept(JSON.stringify(kept))).toEqual(kept);
     const id = CARDS[0]!.id;
     expect(readKept(JSON.stringify({ cards: [id, "gone"], deck: [id, id, "gone"], skill: "?" }))).toEqual({ cards: [id], deck: [id], skill: "normal" });
     for (const bad of [null, "", "{", "7", '{"cards":3}']) expect(readKept(bad)).toEqual({ cards: [], deck: [], skill: "normal" });
   });
+});
+
+it("every card has a picture: a boss with a portrait, a champion, or an upgrade's piece", () => {
+  for (const c of CARDS) {
+    const boss = BOSS_ROSTER.find((b) => b.id === c.from);
+    if (boss) expect(portraitOf(portraitName(boss)), c.id).toBeTruthy();
+    else if (c.from) expect(Object.keys(CHAMPION_VOICES), c.id).toContain(c.from);
+    else expect(c.effects.some((e) => e.do === "upgrade"), c.id).toBe(true);
+  }
 });

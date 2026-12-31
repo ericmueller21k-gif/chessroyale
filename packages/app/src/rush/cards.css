@@ -1,26 +1,26 @@
 /* Rush's start page, packs, deck and the cards' faces (docs/areas/rush.md). The battle's own styles are rush.css. */
 
 /* One still page: as tall as the window, nothing on it scrolls but the cards you have, in their own box. */
-.fd-root .rush-page {
+.fd-root .rk-page {
   height: var(--app-h);
   min-height: 0;
   gap: 12px;
   padding-top: calc(env(safe-area-inset-top) + 12px);
   padding-bottom: calc(env(safe-area-inset-bottom) + 14px);
 }
-.rush-page > * {
+.rk-page > * {
   flex: none;
 }
-.rush-two {
+.rk-two {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
-.rush-battle-box {
+.rk-battle-box {
   position: relative;
   height: var(--app-h);
 }
-.rush-no-battle {
+.rk-no-battle {
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -32,7 +32,7 @@
 }
 
 /* ---- The start page ---- */
-.rush-hero {
+.rk-hero {
   flex: 1 1 0 !important;
   min-height: 0;
   display: flex;
@@ -42,17 +42,17 @@
   gap: 18px;
   text-align: center;
 }
-.rush-hero p {
+.rk-hero p {
   margin: 0;
   max-width: 34ch;
   font-size: 16px;
   line-height: 1.4;
   color: var(--fd-sub);
 }
-.rush-start .fd-modes button {
+.rk-start .fd-modes button {
   font-weight: 700;
 }
-.rush-way {
+.rk-way {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -66,15 +66,15 @@
   color: var(--fd-text);
   cursor: pointer;
 }
-.rush-way strong {
+.rk-way strong {
   font-size: 17px;
   font-weight: 800;
 }
-.rush-way span {
+.rk-way span {
   font-size: 13px;
   color: var(--fd-sub);
 }
-.rush-way:disabled {
+.rk-way:disabled {
   opacity: 0.45;
   cursor: default;
 }
@@ -251,10 +251,13 @@
   width: 100%;
 }
 .rc-mini .rc-name {
-  overflow: hidden;
-  font-size: clamp(9px, 14cqw, 13px);
+  display: grid;
+  place-items: center;
+  height: 2.1em;
+  /* (Two lines at the most, its longest word whole: `--long`, that word's letters.) */
+  font-size: min(13px, 17cqw, calc(150cqw / var(--long)));
+  line-height: 1.05;
   text-align: center;
-  white-space: nowrap;
 }
 
 /* A card's back: our gold board, face down. */
@@ -266,7 +269,7 @@
 }
 
 /* ---- The packs ---- */
-.rush-pips {
+.rk-pips {
   display: grid;
   grid-template-columns: repeat(10, 1fr);
   gap: 5px;
@@ -274,98 +277,98 @@
   padding: 0;
   list-style: none;
 }
-.rush-pips li {
+.rk-pips li {
   height: 8px;
   border-radius: 4px;
   background: var(--fd-panel-2);
 }
-.rush-pips li.on {
+.rk-pips li.on {
   background: var(--rar);
 }
-.rush-table {
+.rk-table {
   flex: 1 1 0 !important;
   min-height: 0;
   display: grid;
   gap: 8px;
 }
-.rush-rows,
-.rush-five {
+.rk-rows,
+.rk-five {
   cursor: pointer;
 }
-.rush-rows {
+.rk-rows {
   grid-template-rows: repeat(5, minmax(0, 112px));
   align-content: center;
 }
-.rush-five {
+.rk-five {
   grid-template-columns: repeat(5, minmax(0, 1fr));
   align-content: center;
   gap: 12px;
 }
-.rush-five > * {
+.rk-five > * {
   aspect-ratio: 5 / 7.6;
 }
-.rush-best {
+.rk-best {
   grid-template-columns: repeat(5, minmax(0, 132px));
   grid-auto-rows: minmax(0, 150px);
   align-content: center;
   justify-content: center;
 }
-.rush-flip {
+.rk-flip {
   display: block;
   min-height: 0;
 }
 /* A pack's five turn over one after another, the best last. */
-.rush-flip.turned {
-  animation: rush-turn 260ms calc(var(--i) * 70ms) ease-out both;
+.rk-flip.turned {
+  animation: rk-turn 260ms calc(var(--i) * 70ms) ease-out both;
 }
-.rush-five .rush-flip.turned {
-  animation-name: rush-turn-tall;
+.rk-five .rk-flip.turned {
+  animation-name: rk-turn-tall;
 }
-@keyframes rush-turn {
+@keyframes rk-turn {
   from {
     transform: perspective(700px) rotateX(-90deg);
   }
 }
-@keyframes rush-turn-tall {
+@keyframes rk-turn-tall {
   from {
     transform: perspective(700px) rotateY(-90deg);
   }
 }
 /* A legendary keeps a soft light round it. */
-.rush-flip:has([data-rarity="legendary"]) {
+.rk-flip:has([data-rarity="legendary"]) {
   border-radius: 10px;
   box-shadow: 0 0 16px rgba(251, 191, 36, 0.65);
 }
 @media (prefers-reduced-motion: reduce) {
-  .rush-flip.turned {
+  .rk-flip.turned {
     animation: none;
   }
 }
 
 /* ---- My deck ---- */
-.rush-count {
+.rk-count {
   width: 60px;
   font-size: 15px;
   font-weight: 800;
   text-align: right;
   color: var(--fd-gold-text);
 }
-.rush-deck .fd-page-head h1 {
+.rk-deck .fd-page-head h1 {
   margin-left: 16px;
 }
-.rush-slots,
-.rush-have {
+.rk-slots,
+.rk-have {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
 }
-.rush-slots {
+.rk-slots {
   grid-auto-rows: clamp(48px, 7.2vh, 72px);
 }
-.rush-look {
+.rk-look {
   height: 88px;
 }
-.rush-have {
+.rk-have {
   flex: 1 1 0 !important;
   min-height: 0;
   grid-auto-rows: 72px;
@@ -373,7 +376,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.rush-tile {
+.rk-tile {
   position: relative;
   display: block;
   min-width: 0;
@@ -383,17 +386,17 @@
   background: none;
   cursor: pointer;
 }
-.rush-tile.off .rc {
+.rk-tile.off .rc {
   opacity: 0.4;
 }
-.rush-empty {
+.rk-empty {
   border: 2px dashed var(--fd-line);
   cursor: default;
 }
-.rush-copies {
+.rk-copies {
   position: absolute;
   right: 3px;
-  bottom: 17px;
+  top: 15px;
   padding: 1px 4px;
   border-radius: 5px;
   background: rgba(0, 0, 0, 0.7);
@@ -401,20 +404,21 @@
   font-size: 10px;
   font-weight: 700;
 }
-@media (min-width: 760px) {
-  .rush-slots,
-  .rush-have {
+/* (From the width the front door's frame comes at: under it a page is a phone's column, whatever the window.) */
+@media (min-width: 1024px) {
+  .rk-slots,
+  .rk-have {
     grid-template-columns: repeat(10, minmax(0, 1fr));
   }
-  .rush-slots {
+  .rk-slots {
     grid-auto-rows: 84px;
   }
-  .rush-have {
+  .rk-have {
     grid-auto-rows: 84px;
   }
 }
 /* On a computer the start page's column is as wide as the front door's others. */
-.fd-root.framed .rush-start {
+.fd-root.framed .rk-start {
   max-width: 560px;
   margin-inline: auto;
 }
