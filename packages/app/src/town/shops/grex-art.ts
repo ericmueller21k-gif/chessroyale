@@ -28,20 +28,11 @@
 import type { Character, Frame, Part } from "../../characters/sprite.ts";
 import { groundShadow, type LightPool, type LightSpot } from "../houses/kit.ts";
 import { bits, burst, crate, cropBit, cv, DESIGNS, get, hash, load, openBox, put, rect, shopSign, textC, WAREHOUSE_PALETTE, whole, type Bit, type Cv, type Key, type Pt } from "./warehouse-kit.ts";
+import type { Piece, ShopPlace } from "./room.ts";
 
 const PALETTE: Record<string, string> = { ...WAREHOUSE_PALETTE };
 
 const T = 37;
-interface Piece {
-  name: string;
-  /** Its footprint in squares (wide, deep) and its picture's size and foot in pixels. */
-  sq: readonly [number, number];
-  w: number;
-  h: number;
-  foot: Pt;
-  frames: Bit[][];
-  ms: number;
-}
 const PIECES: Record<string, Piece> = {};
 
 function toChar(p: Piece): Character {
@@ -596,21 +587,6 @@ export const SHOP_GREX_POOLS: readonly (LightPool & { piece: string })[] = [
 
 // ==== The layout.
 
-export interface ShopPlace {
-  name: string;
-  col: number;
-  row: number;
-  solid: boolean;
-  /** Quarter turns clockwise (floor tiles only), and mirrored left to right. */
-  rot?: 0 | 1 | 2 | 3;
-  flip?: boolean;
-  /** Squares wide, for the wide pieces, from `col` east. */
-  w?: number;
-  /** Squares deep, for the deep pieces, from `row` north: it stands on `row`, and covers the rows north of it too. */
-  d?: number;
-  /** The way out (the entrance): walking into it leaves the shop. */
-  exit?: boolean;
-}
 const LAYOUT: ShopPlace[] = [];
 const at = (name: string, col: number, row: number, solid: boolean, more: Partial<ShopPlace> = {}) => {
   const p = PIECES[name];

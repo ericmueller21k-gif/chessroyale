@@ -4,7 +4,9 @@
  * the camera looks north. Its pieces come from the art's layout (shops/babur-art.ts, shops/puddles-art.ts: `ShopPlace`s).
  * No DOM; tested in packages/app/test/shop-room.test.ts.
  */
+import type { Part } from "../../characters/sprite.ts";
 import { SHOP_FEEL } from "../feel.ts";
+import type { Pt } from "../houses/kit.ts";
 import { isUp, linksOf, type Levels } from "./levels.ts";
 
 export interface Sq {
@@ -35,6 +37,18 @@ export interface ShopPlace {
   door?: RoomPart;
   /** How far into its loop it stands (ms): Smudgy's painters, the same frames each starting at its own time. */
   t0?: number;
+}
+
+/** A picture a room's art file draws, before it's placed. */
+export interface Piece {
+  name: string;
+  /** Its footprint in squares (wide, deep) and its picture's size and foot in pixels. */
+  sq: readonly [number, number];
+  w: number;
+  h: number;
+  foot: Pt;
+  frames: { part: Part; at: Pt }[][];
+  ms: number;
 }
 
 /**

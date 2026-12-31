@@ -10,6 +10,7 @@
  */
 import type { Character, Frame, Part } from "../../characters/sprite.ts";
 import { crate, grain, groundShadow, paint, signBoard, TORCH, type LightPool, type LightSpot, type Pt } from "../houses/kit.ts";
+import type { Piece } from "./room.ts";
 
 const PALETTE: Record<string, string> = {
   k: "#1f1210", // outline (the tiger's)
@@ -83,16 +84,6 @@ const PALETTE: Record<string, string> = {
 const T = 37;
 type Key = string | null;
 type Bit = { part: Part; at: Pt };
-interface Piece {
-  name: string;
-  /** Its footprint in squares (wide, deep) and its picture's size and foot in pixels. */
-  sq: readonly [number, number];
-  w: number;
-  h: number;
-  foot: Pt;
-  frames: Bit[][];
-  ms: number;
-}
 const PIECES: Record<string, Piece> = {};
 
 function toChar(p: Piece): Character {

@@ -13,6 +13,7 @@
 import type { Character, Frame, Part } from "../../characters/sprite.ts";
 import { crate, grain, groundShadow, paint, signBoard, type Pt } from "../houses/kit.ts";
 import { BUCKET_PALETTE, standingBucket } from "./hunchess-bucket.ts";
+import type { Piece, ShopPlace } from "./room.ts";
 
 const PALETTE: Record<string, string> = {
   k: "#1d1019", // outline (Puddles')
@@ -87,16 +88,6 @@ const PALETTE: Record<string, string> = {
 const T = 37;
 type Key = string | null;
 type Bit = { part: Part; at: Pt };
-interface Piece {
-  name: string;
-  /** Its footprint in squares (wide, deep) and its picture's size and foot in pixels. */
-  sq: readonly [number, number];
-  w: number;
-  h: number;
-  foot: Pt;
-  frames: Bit[][];
-  ms: number;
-}
 const PIECES: Record<string, Piece> = {};
 
 function toChar(p: Piece): Character {
@@ -1500,21 +1491,6 @@ export const SHOP_PUDDLES_BUCKET_STACK = def("bucket-stack", [2, 1], 2 * T, 52, 
 
 // ==== The layout.
 
-export interface ShopPlace {
-  name: string;
-  col: number;
-  row: number;
-  solid: boolean;
-  /** Quarter turns clockwise (floor tiles only), and mirrored left to right (the east wall). */
-  rot?: 0 | 1 | 2 | 3;
-  flip?: boolean;
-  /** Squares wide, for the wide pieces, from `col` east. */
-  w?: number;
-  /** Squares deep, for the deep pieces (the pond garden: 8), from `row` north: it stands on `row`, and covers the rows north of it too. */
-  d?: number;
-  /** The way out (the entrance): walking into it leaves the greenhouse. */
-  exit?: boolean;
-}
 const LAYOUT: ShopPlace[] = [];
 const at = (name: string, col: number, row: number, solid: boolean, more: Partial<ShopPlace> = {}) => {
   const p = PIECES[name];

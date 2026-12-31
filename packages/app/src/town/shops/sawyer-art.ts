@@ -8,7 +8,8 @@
  */
 import type { Character, Part } from "../../characters/sprite.ts";
 import { groundShadow, paint } from "../houses/kit.ts";
-import { SHOP_TIMBER_CRATE_AT, SHOP_TIMBER_LAYOUT, SHOP_TIMBER_LIGHTS, SHOP_TIMBER_MARKS, SHOP_TIMBER_PIECES, SHOP_TIMBER_POOLS, type ShopPlace } from "./timber-art.ts";
+import { SHOP_TIMBER_CRATE_AT, SHOP_TIMBER_LAYOUT, SHOP_TIMBER_LIGHTS, SHOP_TIMBER_MARKS, SHOP_TIMBER_PIECES, SHOP_TIMBER_POOLS } from "./timber-art.ts";
+import type { ShopPlace } from "./room.ts";
 
 const T = 37;
 /** Timber's colors as the shed's: weathered boards and logs, a dusty floor, his saw's red, his hard hat's yellow. */

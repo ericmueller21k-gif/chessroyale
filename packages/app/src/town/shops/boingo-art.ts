@@ -16,22 +16,13 @@ import type { Character, Frame, Part } from "../../characters/sprite.ts";
 import { FUN_PALETTE } from "./boingo-palette.ts";
 import type { LightPool, LightSpot } from "../houses/kit.ts";
 import { crop, cv, ellipse, hash, line, put, rect, type Cv, type Pt } from "./paper-kit.ts";
-import type { ShopPlace } from "./room.ts";
+import type { Piece, ShopPlace } from "./room.ts";
 
 const T = 37;
 /** The room's size in squares. */
 export const SHOP_BOINGO_N = 24;
 
 type Bit = { part: Part; at: Pt };
-interface Piece {
-  name: string;
-  sq: readonly [number, number];
-  w: number;
-  h: number;
-  foot: Pt;
-  frames: Bit[][];
-  ms: number;
-}
 const PIECES: Record<string, Piece> = {};
 function toChar(p: Piece): Character {
   const parts: Record<string, Part> = {};

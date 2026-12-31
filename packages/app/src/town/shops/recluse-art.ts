@@ -18,7 +18,7 @@
 import type { Character, Frame, Part } from "../../characters/sprite.ts";
 import type { LightPool, LightSpot } from "../houses/kit.ts";
 import { cv, ellipse, face, hash, line, put, rect, shadow, stamp, type Cv, type Pt } from "./paper-kit.ts";
-import type { ShopPlace } from "./room.ts";
+import type { Piece, ShopPlace } from "./room.ts";
 import type { RoomLight } from "../sky.ts";
 
 const T = 37;
@@ -171,15 +171,6 @@ const LIGHT_PALETTE: Readonly<Record<RoomLight, Readonly<Record<string, string>>
 };
 
 type Bit = { part: Part; at: Pt };
-interface Piece {
-  name: string;
-  sq: readonly [number, number];
-  w: number;
-  h: number;
-  foot: Pt;
-  frames: Bit[][];
-  ms: number;
-}
 const PIECES: Record<string, Piece> = {};
 function toChar(p: Piece, palette: Record<string, string> = PALETTE): Character {
   const parts: Record<string, Part> = {};

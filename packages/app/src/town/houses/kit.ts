@@ -76,6 +76,24 @@ export function signBoard(x0: number, y0: number, w: number, h: number, wood = "
   });
 }
 
+/** A canvas of palette keys (".": empty) cropped to what's drawn on it, as a part (outlined by default); null if it's empty. */
+export const cropBit = (c: string[][], outline = true): { part: Part; at: Pt } | null => {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -1;
+  let y1 = -1;
+  c.forEach((row, y) =>
+    row.forEach((k, x) => {
+      if (k === ".") return;
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+    }),
+  );
+  if (x1 < 0) return null;
+  return { part: { grid: c.slice(y0, y1 + 1).map((r) => r.slice(x0, x1 + 1).join("")), outline }, at: [x0, y0] };
+};
 /**
  * A light at dusk and night (Oct 27): where a picture glows from inside, as data beside its art (render.ts lights it after
  * the world's tint: its pixels warm and bright, a soft glow spilling a little round them). A box in the picture's pixels;

@@ -43,20 +43,11 @@ import {
   type Cv,
   type Pt,
 } from "./paper-kit.ts";
+import type { Piece, ShopPlace } from "./room.ts";
 
 const T = 37;
 type Key = string | null;
 type Bit = { part: Part; at: Pt };
-interface Piece {
-  name: string;
-  /** Its footprint in squares (wide, deep) and its picture's size and foot in pixels. */
-  sq: readonly [number, number];
-  w: number;
-  h: number;
-  foot: Pt;
-  frames: Bit[][];
-  ms: number;
-}
 const PIECES: Record<string, Piece> = {};
 
 function toChar(p: Piece): Character {
@@ -1049,21 +1040,6 @@ export const SHOP_FOLIO_POOLS: readonly (LightPool & { piece: string; drift?: Po
 
 // ==== The layout.
 
-export interface ShopPlace {
-  name: string;
-  col: number;
-  row: number;
-  solid: boolean;
-  /** Quarter turns clockwise (floor tiles only), and mirrored left to right. */
-  rot?: 0 | 1 | 2 | 3;
-  flip?: boolean;
-  /** Squares wide, for the wide pieces, from `col` east. */
-  w?: number;
-  /** Squares deep, for the deep pieces, from `row` north. */
-  d?: number;
-  /** The way out (the entrance): walking into it leaves the shop. */
-  exit?: boolean;
-}
 const LAYOUT: ShopPlace[] = [];
 const at = (name: string, col: number, row: number, solid: boolean, more: Partial<ShopPlace> = {}) => {
   const p = PIECES[name];

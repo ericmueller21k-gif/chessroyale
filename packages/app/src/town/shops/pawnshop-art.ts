@@ -14,9 +14,9 @@
  */
 import { BOARD_SKINS } from "@chessroyale/core";
 import { renderFrame, type Character, type Frame, type Part } from "../../characters/sprite.ts";
-import type { ShopPlace } from "./room.ts";
+import type { Piece, ShopPlace } from "./room.ts";
 import { noteArtIn } from "./load-slice.ts";
-import { grain, groundShadow, signBoard, signFace, type LightPool, type LightSpot, type Pt } from "../houses/kit.ts";
+import { cropBit, grain, groundShadow, signBoard, signFace, type LightPool, type LightSpot, type Pt } from "../houses/kit.ts";
 
 const T = 37;
 /** The room's size in squares, each way. */
@@ -132,34 +132,7 @@ const fill = (c: Cv, fn: (x: number, y: number) => string | null) => c.forEach((
 const hash = (x: number, y: number, seed = 1) => grain(x, y, seed);
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 const whole = (c: Cv, outline = false): Bit => ({ part: { grid: c.map((r) => r.join("")), outline }, at: [0, 0] });
-/** A canvas cropped to what's drawn on it, as a Bit (outlined by default); null if empty. */
-const cropBit = (c: Cv, outline = true): Bit | null => {
-  let x0 = Infinity;
-  let y0 = Infinity;
-  let x1 = -1;
-  let y1 = -1;
-  c.forEach((row, y) =>
-    row.forEach((k, x) => {
-      if (k === ".") return;
-      x0 = Math.min(x0, x);
-      x1 = Math.max(x1, x);
-      y0 = Math.min(y0, y);
-      y1 = Math.max(y1, y);
-    }),
-  );
-  if (x1 < 0) return null;
-  return { part: { grid: c.slice(y0, y1 + 1).map((r) => r.slice(x0, x1 + 1).join("")), outline }, at: [x0, y0] };
-};
 
-interface Piece {
-  name: string;
-  sq: readonly [number, number];
-  w: number;
-  h: number;
-  foot: Pt;
-  frames: Bit[][];
-  ms: number;
-}
 const PIECES: Record<string, Piece> = {};
 function toChar(p: Piece): Character {
   const parts: Record<string, Part> = {};
