@@ -30,7 +30,7 @@ export interface MapFace {
 }
 
 /** Whether the map shows now, redrawing when it's turned. */
-function useMapOn(): boolean {
+export function useMapOn(): boolean {
   const [v, set] = useState(mapOn);
   useEffect(() => {
     set(mapOn());

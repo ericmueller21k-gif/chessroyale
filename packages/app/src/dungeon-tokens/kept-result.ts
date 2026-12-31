@@ -15,7 +15,7 @@ import type { FightResult } from "./DungeonTokens.tsx";
 const KEY = "hunchess.tokenMaze.result.v1";
 
 /** What's kept: the result, and how the fight was fought (the host's `santaFought`, for the end card's line when it was the boss). */
-interface KeptResult {
+export interface KeptResult {
   result: FightResult;
   fought: SantaFought;
 }

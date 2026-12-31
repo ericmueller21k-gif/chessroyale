@@ -25,12 +25,12 @@ export type Kind = "p" | "n" | "b" | "r" | "q" | "k";
 
 export type Mat = "body" | "gold" | "groove" | "eye";
 export type Side = "w" | "b";
-const TONES: Record<Side, Record<Mat, string[]>> = {
+export const TONES: Record<Side, Record<Mat, string[]>> = {
   // highlight, light, mid, shade
   w: { body: ["W", "w", "c", "C"], gold: ["Y", "G", "G", "g"], groove: ["C", "C", "k", "k"], eye: ["k", "k", "k", "k"] },
   b: { body: ["B", "b", "d", "d"], gold: ["Y", "G", "G", "g"], groove: ["d", "K", "K", "K"], eye: ["Y", "Y", "G", "G"] },
 };
-const OUTLINE: Record<Side, string> = { w: "k", b: "K" };
+export const OUTLINE: Record<Side, string> = { w: "k", b: "K" };
 const GOLD = new Set(["T", "U", "V", "R", "S", "Q", "M", "N"]);
 
 /** A row of the sprite (frame row f) as a turned ring: its radius (the inside, outline left off) and material. */
@@ -151,7 +151,7 @@ function bishopModel(): Model {
   };
 }
 
-interface Shot { w: number; h: number; ax: number; ay: number; keys: (string | null)[][] }
+export interface Shot { w: number; h: number; ax: number; ay: number; keys: (string | null)[][] }
 
 /** Draws a model from the stands: one ray a pixel, flat tones, then the outline. `ax, ay`: the foot's pixel. */
 export function drawModel(m: Model, side: Side, pitch: number): Shot {

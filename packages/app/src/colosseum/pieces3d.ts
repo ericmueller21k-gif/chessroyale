@@ -48,7 +48,7 @@ export interface P {
   m?: number;
 }
 
-class Builder {
+export class Builder {
   readonly v: number[] = [];
   readonly i: number[] = [];
   get n(): number {
@@ -168,7 +168,7 @@ class Builder {
 }
 
 /** Points on a circle round (cx, cy) in the profile (r = cx + R cos a, y = cy + R sin a), from angle a0 to a1. */
-function arc(cx: number, cy: number, R: number, a0: number, a1: number, n: number, m?: number): P[] {
+export function arc(cx: number, cy: number, R: number, a0: number, a1: number, n: number, m?: number): P[] {
   const out: P[] = [];
   for (let k = 0; k < n; k++) {
     const a = a0 + ((a1 - a0) * k) / (n - 1);
@@ -402,7 +402,7 @@ function knight(): PieceMesh {
  * A flat outline `P` (x, y; counter-clockwise) given depth: `T` each side of z = 0, its edge bevelled `bev`, turned `turn`
  * (radians) round the upright axis (the knight's head).
  */
-function extrude(b: Builder, P: readonly (readonly [number, number])[], T: number, bev: number, turn: number, m: number): void {
+export function extrude(b: Builder, P: readonly (readonly [number, number])[], T: number, bev: number, turn: number, m: number): void {
   const N = P.length;
   // Each edge's outward normal (counter-clockwise: the right of its direction), and each corner's: smooth where it bends gently.
   const en = P.map((p, i) => {

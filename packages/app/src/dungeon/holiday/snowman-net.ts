@@ -64,7 +64,7 @@ export const wallCan = (q: SnowmanQuest | null): boolean => !!q && q.signedIn &&
  * What the golden present's card says (it sits behind him): where its boss crates are for the account. "open": not won yet, or won only
  * on the device (a fight our server didn't referee wins nothing). Null quest: what's inside alone.
  */
-const PRESENT_LINES = {
+export const PRESENT_LINES = {
   granted: "dungeon.goldenGranted",
   held: "dungeon.goldenHeld",
   open: "dungeon.goldenOpen",
@@ -106,7 +106,7 @@ export async function breakWallNow(): Promise<{ taken: string[] } | string> {
 }
 
 /** A seat in his refereed match: a one-seat lobby only this account can sit in, as Santa's. */
-interface SnowmanSeat {
+export interface SnowmanSeat {
   lobby: string;
   pass: string;
   seat: number;

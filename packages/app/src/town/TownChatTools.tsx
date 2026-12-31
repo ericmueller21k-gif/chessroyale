@@ -32,7 +32,7 @@ export function useChatMode(): ChatMode {
 }
 
 /** The names setting now, redrawing when it changes (the settings sheet reads it here; the town's drawing reads `namesMode()` as it draws). */
-function useNamesMode(): NamesMode {
+export function useNamesMode(): NamesMode {
   const [m, set] = useState(namesMode);
   useEffect(() => {
     set(namesMode());

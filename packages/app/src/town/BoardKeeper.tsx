@@ -29,7 +29,7 @@ import "./board-keeper.css";
 const reach = (b: BoardSkin) => (b.unlock === "santa" ? t("town.unlockDungeon") : t("town.reachRank", { rank: b.rank! }));
 
 /** What a board's row says and offers now. */
-interface BoardRow {
+export interface BoardRow {
   board: BoardSkin;
   item: string;
   price: number;
@@ -59,7 +59,7 @@ export function boardRows(a: { coins: number; owned: readonly string[]; worn: st
 }
 
 /** A board's colors: four by four of its squares, in its frame (core boardFrame, as on the board). */
-function Swatch({ board }: { board: BoardSkin }) {
+export function Swatch({ board }: { board: BoardSkin }) {
   return <span class="bk-swatch" aria-hidden="true" style={{ "--l": board.light, "--d": board.dark, "--e": boardFrame(board) }} />;
 }
 

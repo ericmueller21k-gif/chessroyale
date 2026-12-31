@@ -99,7 +99,7 @@ const pixelCanvas = (w: number, h: number) => {
 const PAWN_FOOT = 40.25 / 45;
 
 /** A drawing's frame (an animation's `i`th, or a still's) as a canvas at 1:1. */
-function frameCanvas(ch: Character, anim = "idle", i = 0): HTMLCanvasElement {
+export function frameCanvas(ch: Character, anim = "idle", i = 0): HTMLCanvasElement {
   const { w, h, data } = renderFrame(ch, ch.anims[anim]!.frames[i]!);
   const { c, g } = pixelCanvas(w, h);
   g.putImageData(new ImageData(new Uint8ClampedArray(data), w, h), 0, 0);
@@ -126,9 +126,9 @@ function laid(g: CanvasRenderingContext2D, src: CanvasImageSource, sx: number, s
 }
 
 /** The scene's canvas size and its regions. */
-const SCENE_PX = 1024;
+export const SCENE_PX = 1024;
 /** The floor's flags: one 32 px tile a meter (a board square), 20 m of it across the floor's disc. */
-const FLOOR_PX = 32;
+export const FLOOR_PX = 32;
 const FLOOR_AT = [32, 352] as const;
 /** Where each drawing lies in the scene's canvas (pixels): x, y, w, h. */
 const AT = {
@@ -187,7 +187,7 @@ export function sceneArt(): HTMLCanvasElement {
 
 // ---- Props: the big pieces.
 
-const PROP_PX = 1024;
+export const PROP_PX = 1024;
 /** Each piece's cell (256 px, "wp" … "bk"); `pieceFoot`: where its foot is, down the cell (0 to 1). */
 export const PROPS = {
   piece: Object.fromEntries(Object.keys(PIECE_URL).map((k, i) => [k, rect((i % 4) * 256, Math.floor(i / 4) * 256, 256, 256, PROP_PX)])) as Record<string, Rect>,
@@ -247,8 +247,8 @@ export interface CrowdCell {
   /** A boss's, or a sidekick's boss's, home. */
   home?: HomeId;
 }
-type CrowdKind = "pawn" | "sidekick" | "boss";
-const CROWD_PX = 2048;
+export type CrowdKind = "pawn" | "sidekick" | "boss";
+export const CROWD_PX = 2048;
 const CELL = 128;
 const PER_ROW = CROWD_PX / CELL;
 /** How tall each kind stands, meters from its head to its feet (a pawn's base a step's width). */

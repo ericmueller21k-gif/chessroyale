@@ -17,7 +17,7 @@ import { t } from "../i18n/index.ts";
 import "../tower.css";
 
 /** What the tutorial's desk shows in place of the server's answers (TowerDesk `standIn`). */
-interface DeskStandIn {
+export interface DeskStandIn {
   state: TowerState;
   parties: readonly OpenParty[];
 }

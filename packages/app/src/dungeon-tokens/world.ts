@@ -33,7 +33,7 @@ export const OY = 10;
  * (town/sidekick-sheets.ts); a minion's own is baked from its sprite (scripts/bake-dungeon-minions.ts, the Abominable Snowman's
  * layout). The picture is loaded once as the maze opens; a frame only picks a column and a row of it.
  */
-interface MinionSheet {
+export interface MinionSheet {
   url: string;
   w: number;
   h: number;
@@ -70,7 +70,7 @@ interface Baked {
 }
 const sum = (ms: readonly number[]) => ms.reduce((a, b) => a + b, 0);
 /** A baked minion's sheet (rows idle, walk, spot), its picture at `url`. */
-const bakedSheet = (b: Baked, url: string, right: boolean): MinionSheet => ({
+export const bakedSheet = (b: Baked, url: string, right: boolean): MinionSheet => ({
   url,
   w: b.w,
   h: b.h,
@@ -348,7 +348,7 @@ const SPLIT: ReadonlySet<Sprite["pic"]> = new Set([...TALL, ART.spruceMid, ART.s
  * `solid` (no alpha test: the GPU skips their hidden pixels), every piece on the tree's foot where it was in the whole picture, so the
  * tree looks the same. The rest as they are.
  */
-function drawnOf(world: WorldData, page: HTMLCanvasElement): WorldData {
+export function drawnOf(world: WorldData, page: HTMLCanvasElement): WorldData {
   const cache = new Map<Sprite["pic"], Piece[]>();
   const sprites: Sprite[] = [];
   for (const s of world.sprites) {
@@ -433,10 +433,10 @@ const PICK_TURN_MS = 2400;
  * A glowing tile (`draw`): its half size (tiles), its face's gold and how opaque it is (plus a slow pulse), and its edge (its width, a
  * share of the half size), color and opacity.
  */
-const GLOW = { half: 0.46, fill: 0xffb81c, fillA: 0.5, pulseA: 0.12, edgeW: 0.16, edge: 0xfff3b0, edgeA: 0.95 } as const;
+export const GLOW = { half: 0.46, fill: 0xffb81c, fillA: 0.5, pulseA: 0.12, edgeW: 0.16, edge: 0xfff3b0, edgeA: 0.95 } as const;
 
 /** Trees more than this many tiles behind the camera's focus are left out (`draw`): the two rows beside you stay. */
-const CUT_BACK = 2.4;
+export const CUT_BACK = 2.4;
 
 /**
  * The camera for a W × H box (Eric, Dec 19: "you're always like centered ... even when you move one tile, the screen moves one tile"):
