@@ -24,15 +24,13 @@ const JUMP_ROWS = 4;
 /**
  * The live leaderboard, styled like a racing timing tower. Rows slide to their
  * new places after every round; a red line marks the knockout cut, and the
- * players either side of it (the bubble) pulse. `compact` shows the top 5,
- * the bubble, you, and the bottom 5. A row that moves more than JUMP_ROWS places
+ * players either side of it (the bubble) pulse. A row that moves more than JUMP_ROWS places
  * fades in at its new place instead of sliding through the rows in between (a
  * reveal can reorder fifty at once).
  */
 export function RaceTower({
   standings,
   cutoff,
-  compact = false,
   mini = false,
   keep: keepOnly,
   done,
@@ -49,7 +47,6 @@ export function RaceTower({
 }: {
   standings: readonly Standing[];
   cutoff: number;
-  compact?: boolean;
   /** Small rows with just position, name and points (the phone's scoreboard under the board). */
   mini?: boolean;
   /** Show only these players (positions among those still in, 0-based), with "⋯" between gaps. */
@@ -105,15 +102,6 @@ export function RaceTower({
   let rows: (Standing & { rank: number })[] = standings.map((s, i) => ({ ...s, rank: i + 1 }));
   if (keepOnly) {
     rows = rows.filter((r) => !r.out && keepOnly.has(r.rank - 1));
-  } else if (compact) {
-    const keep = new Set<number>();
-    const n = alive.length;
-    for (let i = 0; i < Math.min(5, n); i++) keep.add(i);
-    for (let i = Math.max(0, n - 5); i < n; i++) keep.add(i);
-    for (let i = cutoff - 2; i <= cutoff + 1; i++) if (i >= 0 && i < n) keep.add(i);
-    const me = alive.findIndex((s) => s.isYou);
-    if (me >= 0) keep.add(me);
-    rows = rows.filter((r) => !r.out && keep.has(r.rank - 1));
   }
   // Positions, leaving room for the knockout line and for "…" between skipped rows.
   const ys = new Map<string, number>();
@@ -134,7 +122,7 @@ export function RaceTower({
     ys.set(r.id, y);
     y += ROW;
   });
-  if (knockouts && line === null && rows.length && !compact && !keepOnly) line = y;
+  if (knockouts && line === null && rows.length && !keepOnly) line = y;
   // Rows that moved far since the last draw: drawn anew (a new key) where they land, fading in.
   const last = useRef(new Map<string, { y: number; n: number }>());
   const keys = new Map<string, string>();
@@ -204,7 +192,7 @@ export function RaceTower({
   return (
     <div
       data-tut={mini ? "scoreboard" : "scoreboard full-list"}
-      class={`tower${compact ? " tower-compact" : ""}${mini ? " tower-mini" : ""}${bank ? "" : " tower-nobank"}${avg ? "" : " tower-noavg"}${pin ? " tower-pinned" : ""}${room ? " tower-room" : ""}`}
+      class={`tower${mini ? " tower-mini" : ""}${bank ? "" : " tower-nobank"}${avg ? "" : " tower-noavg"}${pin ? " tower-pinned" : ""}${room ? " tower-room" : ""}`}
       style={{ "--row": `${ROW}px` }}
     >
       <div class="tower-head" ref={head}>

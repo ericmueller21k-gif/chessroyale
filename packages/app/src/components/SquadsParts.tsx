@@ -18,7 +18,6 @@ import {
   roundName,
   bankText,
   myBoards,
-  placementText,
   points,
   shownMatches,
   squadClocks,
@@ -58,11 +57,11 @@ export function useNow(ms = 100, active = true): number {
 }
 
 /** A squad's name with its color. */
-export function SquadTag({ id, you, short }: { id: number | null; you?: boolean; short?: boolean }) {
+export function SquadTag({ id, you }: { id: number | null; you?: boolean }) {
   return (
     <span class={`sq-tag${you ? " you" : ""}`} style={{ "--sq": squadColour(id) }}>
       <i aria-hidden="true" />
-      {short ? squadName(id).slice(0, 3) : <FitWords words={squadName(id)} en={asEnglish(() => squadName(id))} hold="least" />}
+      <FitWords words={squadName(id)} en={asEnglish(() => squadName(id))} hold="least" />
     </span>
   );
 }
@@ -449,8 +448,8 @@ const bracketTitle = (round: number) => `${roundName(round)} · ${bracketFormat(
  * The bracket: round 1's four matches, round 2's two, the final; each with its squads, score and state. `follow` (a phone's panel): your
  * squad's newest box is brought into sight once each time this or that box changes, so it never fights a player who scrolls.
  */
-export function Bracket({ lobby, mine, now, follow }: { lobby: NetSquadsLobby; mine: number | null; now?: number; follow?: string }) {
-  const at = now ?? Date.now();
+export function Bracket({ lobby, mine, follow }: { lobby: NetSquadsLobby; mine: number | null; follow?: string }) {
+  const at = Date.now();
   const ref = useRef<HTMLDivElement>(null);
   const newest = lobby.bracket.filter((b) => b.squads.includes(mine as number)).sort((a, b) => a.round - b.round).pop()?.key;
   useLayoutEffect(() => {
@@ -498,9 +497,6 @@ function BracketCard({ b, mine, now }: { b: NetBracketMatch; mine: number | null
     </div>
   );
 }
-
-/** "1st", "5th–8th": a placement in words. */
-export const placementWords = placementText;
 
 /** Mercenary: a squad's coins in the standings. */
 function SquadCoins({ wallets, id }: { wallets: readonly NetWallet[]; id: number }) {

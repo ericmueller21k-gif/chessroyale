@@ -24,8 +24,6 @@ const DRAWN: Record<"bolt" | "fire" | "dice", () => JSX.Element> = {
 
 export type GlyphId = GlyphArtId | keyof typeof CHAT | keyof typeof DRAWN;
 
-export const GLYPH_IDS: readonly GlyphId[] = [...(Object.keys(GLYPH_ART) as GlyphArtId[]), ...(Object.keys(CHAT) as (keyof typeof CHAT)[]), ...(Object.keys(DRAWN) as (keyof typeof DRAWN)[])];
-
 /** A pixel drawing: its rows, crisp. */
 function Pixels({ id, rows }: { id: string; rows: readonly string[] }) {
   return (
@@ -43,13 +41,12 @@ function art(id: GlyphId): JSX.Element {
   return <Pixels id={id} rows={GLYPH_ART[id as GlyphArtId]} />;
 }
 
-export function Glyph({ id, label, title, class: cls = "" }: { id: GlyphId; label?: string; title?: string; class?: string }) {
+export function Glyph({ id, label, class: cls = "" }: { id: GlyphId; label?: string; class?: string }) {
   return (
     <span
       class={`glyph glyph-${id}${cls ? ` ${cls}` : ""}`}
       data-glyph={id}
       {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": "true" })}
-      title={title}
     >
       {art(id)}
     </span>

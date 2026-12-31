@@ -8,12 +8,10 @@ import { useEffect, useRef, useState } from "preact/hooks";
 export function LiveNumber({
   value,
   format,
-  class: cls = "",
   goodWhenDown = false,
 }: {
   value: number;
   format: (x: number) => string;
-  class?: string;
   goodWhenDown?: boolean;
 }) {
   const [shown, setShown] = useState(value);
@@ -44,7 +42,7 @@ export function LiveNumber({
     };
   }, [value]);
   return (
-    <span key={flash?.n ?? 0} class={`live-num${flash ? ` flash-${flash.dir}` : ""}${cls ? ` ${cls}` : ""}`}>
+    <span key={flash?.n ?? 0} class={`live-num${flash ? ` flash-${flash.dir}` : ""}`}>
       {format(shown)}
     </span>
   );

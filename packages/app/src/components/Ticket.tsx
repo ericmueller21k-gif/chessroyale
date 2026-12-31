@@ -10,9 +10,9 @@ import "../tickets.css";
  * The Battle Tower's ticket (Eric, Dec 5: "we can draw our own tickets"): a small arcade ticket drawn in code, an orange strip with a
  * notch cut from each end, a perforated stub and a star. `w`: its width in CSS pixels (its height is 5/8 of it).
  */
-export function TicketIcon({ w = 22, class: cls }: { w?: number; class?: string }) {
+export function TicketIcon({ w = 22 }: { w?: number }) {
   return (
-    <svg class={cls ? `tk-icon ${cls}` : "tk-icon"} width={w} height={(w * 5) / 8} viewBox="0 0 32 20" aria-hidden="true">
+    <svg class="tk-icon" width={w} height={(w * 5) / 8} viewBox="0 0 32 20" aria-hidden="true">
       {/* (The body: a rounded strip, a half-circle notch cut from the middle of each end.) */}
       <path class="tk-body" d="M3 1h26a2 2 0 0 1 2 2v4a3 3 0 0 0 0 6v4a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-4a3 3 0 0 0 0-6V3a2 2 0 0 1 2-2z" />
       <path class="tk-perf" d="M9 3.5v13" />
