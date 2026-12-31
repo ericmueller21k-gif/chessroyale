@@ -1,6 +1,6 @@
 import { RUSH } from "@chessroyale/core";
 import { describe, expect, it } from "vitest";
-import { CHAMPIONS, championDeck, championDef, newBattle, step, type Battle, type RushEvent, type Side } from "../src/rush/index.ts";
+import { CHAMPIONS, championDeck, championDef, newBattle, PIECES, step, type Battle, type RushEvent, type Side } from "../src/rush/index.ts";
 import { crowd, HOW, later, LENGTH, play, put, ready, shape, standing, up } from "./rush-champs.ts";
 
 /** Rush's champions: their cards and bar, how one is in the way, and what each does. The numbers are read from the data, so tuning them breaks nothing here. */
@@ -147,6 +147,25 @@ describe("a champion on the board", () => {
     later(b, 10);
     expect(rook.wind).toBe(wind - 10);
     expect(c.hp).toBe(hp - 10 * RUSH.pieces.rook.hit);
+  });
+  it("never holds up his own side: each of the twelve walks past him just as it does with nobody there", () => {
+    for (const side of [0, 1] as const)
+      for (const piece of PIECES) {
+        const walk = (him: boolean): string[] => {
+          const b = ready([]);
+          if (him) standing(b, side, "birdie");
+          else step(b, []);
+          b.rng = 7;
+          const u = put(b, side, piece, 3, 400);
+          return Array.from({ length: 600 }, () => {
+            // (He'd throw the battle's dice as he walks, and a jester turns by them.)
+            for (const c of b.champs) c.pause = 9999;
+            step(b, []);
+            return `${u.x} ${u.y} ${u.wind} ${u.hp} ${b.sides[side].points}`;
+          });
+        };
+        expect(walk(true), `${piece}, side ${side}`).toEqual(walk(false));
+      }
   });
   it("steps in the way of a piece that comes close, as far as he wanders", () => {
     for (const [file, meets] of [[4, true], [2, true], [6, false]] as const) {
