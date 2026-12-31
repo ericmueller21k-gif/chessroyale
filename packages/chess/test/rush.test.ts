@@ -180,6 +180,26 @@ describe("the cards' parts", () => {
     const un = with_([{ do: "unwind", who: "theirs", where: "board", notches: 9 }]);
     expect(theirs(un)!.wind).toBe(0);
   });
+  it("takes over the nearest or the best of theirs, never a hero, and turns only as many as it says", () => {
+    registerCards([
+      card("h1", [{ do: "hero", hero: "sumo", notches: 6 }]),
+      card("near", [{ do: "swap", who: "theirs", where: "board", count: 1 }]),
+      card("best", [{ do: "swap", who: "theirs", where: "board", count: 1, best: true }]),
+      card("one", [{ do: "turn", who: "theirs", where: "board", count: 1 }]),
+    ]);
+    const after = (id: string): Battle => {
+      const { b } = play([], [{ piece: "pawn", file: 1 }, { piece: "queen", file: 6, at: 20 }], { steps: 40 });
+      b.sides[1].hand = ["h1"];
+      b.sides[0].hand = [id];
+      step(b, [{ side: 1, do: "card", card: "h1" }]);
+      step(b, [{ side: 0, do: "card", card: id }]);
+      return b;
+    };
+    const mine = (b: Battle) => b.units.filter((u) => u.side === 0).map((u) => u.kind);
+    expect(mine(after("near"))).toEqual(["pawn"]);
+    expect(mine(after("best"))).toEqual(["queen"]);
+    expect(after("one").units.filter((u) => u.dir === 1).map((u) => u.kind)).toEqual(["pawn"]);
+  });
   it("stops the other side at a wall until it's worn down", () => {
     const b = with_([{ do: "wall", ranks: 1, steps: 400, hp: 30 }]);
     later(b, 85);

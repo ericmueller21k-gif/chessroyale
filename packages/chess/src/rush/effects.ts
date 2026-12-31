@@ -2,7 +2,7 @@ import { RUSH } from "@chessroyale/core";
 import { countUnits, fileX, homeY, LENGTH, putStatus, rewind, spawn, strike, turnHome, zap } from "./acts.ts";
 import { draw } from "./sim.ts";
 import { FILES, SQUARE, type Battle, type CardEffect, type RushEvent, type Side, type Unit } from "./types.ts";
-import { forward, unitDef, untouchable } from "./units.ts";
+import { baseDef, forward, isHero, unitDef, untouchable } from "./units.ts";
 
 /** What each part of a card does (`CardEffect`). A hero's trick is made of the same parts. */
 
@@ -14,6 +14,8 @@ function reached(b: Battle, side: Side, file: number, who: Who, where: Where): U
   const half = where === "board" ? Infinity : where === "wide" ? 1.5 * SQUARE : 0.5 * SQUARE;
   return b.units.filter((u) => (who === "all" || (who === "yours") === (u.side === side)) && Math.abs(u.x - fileX(file)) <= half && !untouchable(u));
 }
+
+const nearest = (us: Unit[], side: Side): Unit[] => us.sort((p, q) => (p.y - q.y) * forward(side) || p.id - q.id);
 
 export function runEffects(b: Battle, ev: RushEvent[], side: Side, file: number, effects: readonly CardEffect[]): void {
   for (const e of effects) run(b, ev, side, file, e);
@@ -27,9 +29,12 @@ function run(b: Battle, ev: RushEvent[], side: Side, file: number, e: CardEffect
     case "damage":
       for (const u of reached(b, side, file, e.who, e.where)) strike(ev, u, e.amount);
       return;
-    case "turn":
-      for (const u of reached(b, side, file, e.who, e.where)) turnHome(ev, u);
+    // With a count, the nearest your edge that can be turned.
+    case "turn": {
+      let left = e.count ?? Infinity;
+      for (const u of nearest(reached(b, side, file, e.who, e.where), side)) if (left > 0 && turnHome(ev, u)) left--;
       return;
+    }
     // Back toward its own edge at two squares a second's pace, and never over it.
     case "shove":
       for (const u of reached(b, side, file, e.who, e.where)) putStatus(u, "shoved", e.squares * 10);
@@ -52,9 +57,10 @@ function run(b: Battle, ev: RushEvent[], side: Side, file: number, e: CardEffect
         spawn(b, ev, side, e.kind, fileX(Math.max(0, Math.min(FILES - 1, at))), homeY(side) + forward(side) * row * gap, e.notches);
       }
       return;
-    // Their pieces nearest your edge change sides and walk your way.
+    // Their pieces nearest your edge, or worth the most, change sides and walk your way. A hero never does.
     case "swap": {
-      const near = reached(b, side, file, e.who, e.where).sort((p, q) => (p.y - q.y) * forward(side) || p.id - q.id);
+      const near = nearest(reached(b, side, file, e.who, e.where).filter((u) => !isHero(u.kind)), side);
+      if (e.best) near.sort((p, q) => baseDef(q.kind).points - baseDef(p.kind).points);
       for (const u of near.slice(0, e.count)) {
         if (countUnits(b, side) >= RUSH.maxUnits) return;
         u.side = side;

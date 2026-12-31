@@ -10,7 +10,11 @@ import { useEffect, useState } from "preact/hooks";
 import { useMedia } from "./components/QuickChat.tsx";
 import { t } from "./i18n/index.ts";
 import { SearchPuzzle, type Puzzles } from "./components/SearchPuzzle.tsx";
+import { BattleScene } from "./rush/scenes.tsx";
 import { AutoChessStart, type AcStartStep } from "./screens/AutoChessStart.tsx";
+import { RushScreen, type RushView } from "./rush/Start.tsx";
+import { PacksView } from "./rush/Packs.tsx";
+import { buildDeck, openPacks, PACK } from "@chessroyale/chess/rush";
 import { autoMove, puzzleStars, startPuzzle, tryMove, type Puzzle } from "./search-puzzles.ts";
 import PUZZLE_LIST from "./search-puzzles.json" with { type: "json" };
 const PUZZLES: readonly Puzzle[] = PUZZLE_LIST;
@@ -363,6 +367,22 @@ function DuelSearchScene({ step }: { step: "start" | "mid" | "solved" | "hidden"
       <div class="fd-home queueing">
         <div class="fd-home-main">{stage}</div>
       </div>
+    </FrontFrame>
+  );
+}
+
+/** Rush's pages, in the front door's frame as /rush draws them, on the same ten packs each time; nothing is kept. */
+function RushPages({ view }: { view: RushView }) {
+  const computer = useMedia("(min-width: 1024px)");
+  const q = new URLSearchParams(location.search);
+  const cards = openPacks(7).flat();
+  return (
+    <FrontFrame nav={computer ? NO_NAV : undefined}>
+      {view === "packs" ? (
+        <PacksView seed={7} at={q.has("shut") ? 0 : q.has("best") ? PACK.count + 1 : 1} onBack={noop} onOpened={noop} onDeck={noop} />
+      ) : (
+        <RushScreen view={view} kept={{ cards, deck: buildDeck(7, cards).slice(0, view === "deck" ? 18 : 20), skill: "normal" }} onBack={noop} />
+      )}
     </FrontFrame>
   );
 }
@@ -788,8 +808,14 @@ function SquadsScene({ out = false }: { out?: boolean }) {
   );
 }
 
+/** Rush, in the front door's frame as /rush draws it. */
+const RushFrame = ({ children }: { children: ComponentChildren }) => <FrontFrame nav={useMedia("(min-width: 1024px)") ? NO_NAV : undefined}>{children}</FrontFrame>;
+
 /** Each `view` of scenes.ts, by name. */
 export const VIEWS: Record<string, () => VNode> = {
+  rushLive: () => <RushFrame><BattleScene is="live" /></RushFrame>,
+  rushBattle: () => <RushFrame><BattleScene is="battle" /></RushFrame>,
+  rushEnd: () => <RushFrame><BattleScene is="end" /></RushFrame>,
   duelVersus: () => <DuelScene step="versus" />,
   duelVoting: () => <DuelScene step="voting" />,
   duelPlay: () => <DuelScene step="play" />,
@@ -799,6 +825,9 @@ export const VIEWS: Record<string, () => VNode> = {
   duelSearchSolved: () => <DuelSearchScene step="solved" />,
   duelSearchHidden: () => <DuelSearchScene step="hidden" />,
   duelSearchOffer: () => <DuelSearchScene step="offer" />,
+  rushStart: () => <RushPages view="start" />,
+  rushPacks: () => <RushPages view="packs" />,
+  rushDeck: () => <RushPages view="deck" />,
   autochessStart: () => <AutoChessStartScene step={{ kind: "choose" }} />,
   autochessSearch: () => <AutoChessStartScene step={{ kind: "searching", waitedMs: 65_000 }} />,
   autochessSearchOffer: () => <AutoChessStartScene step={{ kind: "searching", waitedMs: 5_000 }} offer />,

@@ -9996,7 +9996,11 @@ export const RUSH = {
   endStep: 6000,
   /** The steps levels 2 and 3 start at (0:45 and 1:45). */
   levelSteps: [900, 2100],
-  bar: { start: 4000, max: 10000, perStep: 20, crossBack: 300 },
+  bar: { start: 4000, max: 10000, perStep: 20, crossBack: 300,
+    /** How fast it fills at each level, in percent of `perStep`. */
+    byLevel: [100, 100, 100],
+    /** More of it for the side that's behind, in percent for each point. */
+    behind: 0 },
   /** Holding a piece pours a notch in this often. The first goes in at the touch. */
   notchSteps: 4,
   /** A stopped piece goes after this many steps. */

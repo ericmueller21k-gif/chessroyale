@@ -999,6 +999,10 @@
       "paths": ["packages/app/src/colosseum/**"],
       "specs": ["e2e/colosseum.spec.ts"]
     },
+    "Rush, a prototype for admins (/rush)": {
+      "paths": ["packages/app/src/rush/**", "packages/chess/src/rush/**", "docs/areas/rush.md"],
+      "specs": ["e2e/front-door.spec.ts"]
+    },
     "Auto chess, the demo": {
       "paths": [
         "packages/app/src/autochess/**",
