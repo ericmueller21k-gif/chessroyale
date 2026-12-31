@@ -6,7 +6,7 @@ import { testSwitchesAllowed } from "../test-switches.ts";
 import { Winder, outside } from "./controls.ts";
 import { Painter } from "./draw.ts";
 import { ART, HERO_LANDS, drawFigure, effectSteps, figureSteps, heroSteps, loadHeroes } from "./figures/index.ts";
-import { BAR_MAX, HAND, PIECES, TIME_STEPS, TO_WIN, cardDef, freezes, heroesIn, unitDef } from "./rules.ts";
+import { BAR_MAX, HAND, PIECES, TIME_STEPS, TO_WIN, cardDef, freezes, heroesIn, mayWind, unitDef } from "./rules.ts";
 import { playRush, rushSoundSteps } from "./sounds.ts";
 import { CardFace, cardSaid } from "./CardFace.tsx";
 import type { Skill } from "./kept.ts";
@@ -230,7 +230,8 @@ function OneBattle({ decks, skill, onBack, still, again }: RushBattleProps & { a
       last = at;
       const on = now.current.phase === "on";
       if (on) {
-        winder.frame(performance.now());
+        const p = winder.press;
+        winder.frame(performance.now(), !!p && !run.said && mayWind(run.battle, p.piece));
         run.advance(ms);
       }
       const s = run.battle.sides[0];
