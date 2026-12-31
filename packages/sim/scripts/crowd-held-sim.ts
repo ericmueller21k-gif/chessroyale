@@ -240,7 +240,7 @@ export function readings(ms: readonly Pick[][], at: readonly number[]): { run: R
       for (const k of Object.keys(top)) {
         top[k] = Math.max(top[k]!, now[k]!);
         if (at.includes(m + 1)) (run[`${read}.${k}`] ??= []).push(r2(top[k]!));
-        if (read !== "judge") (by[`${read}.${k}`] ??= []).push(r2(now[k]!));
+        (by[`${read}.${k}`] ??= []).push(r2(now[k]!));
         if (m + 1 === 20) end[`${read}.${k}`] = r2(now[k]!);
       }
       if (read === "either") {
@@ -281,6 +281,15 @@ export function todayOf(fair: readonly FairMove[][], pos: readonly Held[][], rat
   });
   return { review, pool, lv: levels, s: sums.map((s) => Math.round(s.score * 100) / 100), out: fair.length >= FAIRPLAY.release.lookAt ? looksHuman(all.slice(0, FAIRPLAY.release.lookAt), 1) : null };
 }
+
+export type By = Record<string, number[]>;
+/** The record's bars after match `m`: the whole record, and what its picks from ply 28 on say by themselves; lower ones in the first five matches. */
+export const over = (b: By, m: number, [B, Q, D]: readonly [readonly number[], readonly number[], readonly number[]]) => {
+  const v = (k: string) => b[k]![m]!;
+  return (v("either.b") >= B[0]! && v("either.q") >= Q[0]!) || (v("either.t") >= B[1]! && v("either.qt") >= Q[1]!) || (v("deep.b") >= B[2]! && v("deep.q") >= Q[2]!) ||
+    (m < 5 && ((v("either.b") >= D[0]! && v("deep.b") >= D[1]! && v("either.q") >= D[3]!) || (v("either.t") >= D[2]! && v("either.qt") >= D[4]!)));
+};
+export const FIRST = [[7.5, 10, 5.5], [3, 4, 3], [5, 4, 7, 2.2, 3]] as const;
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [mode, file] = [process.argv[2], process.argv[3]!];
@@ -352,13 +361,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       }
       return out;
     };
-    type By = Record<string, number[]>;
-    const over = (b: By, m: number, [B, Q, D]: readonly [readonly number[], readonly number[], readonly number[]]) => {
-      const v = (k: string) => b[k]![m]!;
-      return (v("either.b") >= B[0]! && v("either.q") >= Q[0]!) || (v("either.t") >= B[1]! && v("either.qt") >= Q[1]!) || (v("deep.b") >= B[2]! && v("deep.q") >= Q[2]!) ||
-        (m < 5 && ((v("either.b") >= D[0]! && v("deep.b") >= D[1]! && v("either.q") >= D[3]!) || (v("either.t") >= D[2]! && v("either.qt") >= D[4]!)));
-    };
-    const FIRST = [[7.5, 10, 5.5], [3, 4, 3], [5, 4, 7, 2.2, 3]] as const;
     const AGAIN = [[5, 7, 4.5], [2, 3, 2], [4, 3, 6, 1.7, 2.5]] as const;
     /** A stay's way out by the record: ahead by `by` nats with `least` counted moves; by the later picks alone (somebody prepared) with `late` and `most`. */
     const out = (b: By, by: number, least: number, late = by, most = least) =>
@@ -506,9 +508,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
           at.push(xs);
         }
         // (30 matches drawn from these games over and over: a person's own style kept, and the luck of these games with it, so it reads high.)
-        const boot = process.env.BOOT ? Array.from({ length: Number(process.env.BOOT) }, () => readings(Array.from({ length: MATCHES }, () => picks[Math.floor(rng() * picks.length)]!), [MATCHES]).run) : [];
+        const boot = Array.from({ length: env("BOOT", 0) }, () => {
+          const { by } = readings(Array.from({ length: MATCHES }, () => picks[Math.floor(rng() * picks.length)]!), [MATCHES]);
+          const seen = (f: (m: number) => boolean) => by.n!.findIndex((_n, m) => f(m)) + 1;
+          return { watch: seen((m) => by["either.bg"]![m]! >= 4 || by["either.tg"]![m]! >= 6 || by["deep.bg"]![m]! >= 4), pool: seen((m) => over(by, m, FIRST)) };
+        });
         const all = readings(picks, [gs.length]);
-        return { boot: boot.map((b) => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, v[0]!]))), ...all.run, by: all.by, n: picks.reduce((t, x) => t + x.length, 0), c: [0, 1, 2, 3].map((c) => picks.flat().filter((x) => x.c.deep === c).length), today: todayOf(fair, at, () => gs[0]![0]!.real!.elo) };
+        return { boot, ...all.run, by: all.by, n: picks.reduce((t, x) => t + x.length, 0), c: [0, 1, 2, 3].map((c) => picks.flat().filter((x) => x.c.deep === c).length), today: todayOf(fair, at, () => gs[0]![0]!.real!.elo) };
       };
       const real = one((q) => q.real!.move, false);
       const same = Array.from({ length: 8 }, () => one((q) => person(q, q.real!.elo), false));
