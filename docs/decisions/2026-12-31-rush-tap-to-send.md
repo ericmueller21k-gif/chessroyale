@@ -6,7 +6,7 @@ The rules and the numbers. The screen: `2026-12-31-rush-tap.md`.
   crosses an empty file with some to spare. A piece the meter can't pay for isn't sent.
 - **Up to five pieces can wait for room** (it was one), so quick taps on a pawn send a line of them. A sixth is
   refused and costs nothing.
-- **A stopped piece never goes by itself** (Eric). The limit of 30 a side isn't reached: 17 was the most in 1,008 battles.
+- **A stopped piece never goes by itself** (Eric). The limit of 30 a side isn't reached: 19 was the most in 912 battles.
 - **Wind on cards and heroes is a share of a full wind.** The Hand gives a whole one (Eric).
 - **A hero's pawns have a full wind,** so Puddles sends one every 9 seconds (was 7) and Santa three every 8 (was 4).
 - **A knight with a hop left goes over a jester** before it can be turned.
