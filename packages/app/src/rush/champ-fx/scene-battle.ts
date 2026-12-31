@@ -48,14 +48,13 @@ export function live(b: Battle, who: string, side: Side): RushEvent[] {
   if (b.tick === 6) return drop(b, side, who, 3);
   if (b.tick === 110) for (const [file, piece] of [[2, "pawn"], [3, "king"], [4, "pawn"]] as const) put(b, them, piece, file, 5000);
   const c = b.champs[0];
-  if (c && b.tick > 190) c.hp = Math.min(c.hp, c.maxHp * 0.3);
-  if (c && b.tick > 290) c.hp = 1;
+  if (c && b.tick > 110) c.hp = b.tick < 215 ? Math.max(c.hp, Math.round(c.maxHp * 0.25)) : 1;
   if (c) (c.next = Math.max(c.next, 20)), (c.ult = Math.min(c.ult, 100));
   return step(b, []);
 }
 /** How long it's shown before it starts again, in steps. */
 export function lasts(who: string, power: Power): number {
-  if (power === "life") return 340;
+  if (power === "life") return 260;
   const { passive, ult } = championDef(who);
   const parts: readonly TimedPart[] = power === "ult" ? ult.parts : passive.parts;
   const long = Math.max(...parts.flatMap((p) => (p.do === "oneOf" ? [0] : [("steps" in p ? p.steps : 0) + ("times" in p ? (p.times ?? 1) * (p.again ?? 0) : 0)])));

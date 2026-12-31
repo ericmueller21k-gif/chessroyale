@@ -136,6 +136,7 @@ export class Stage {
     this.stand(v);
     for (const f of v.b.fields) if (lookOf(f.by, f.look, "field").under) this.field(v, f);
     this.wears(v, true);
+    this.onGround(v);
   }
 
   /** Whoever and whatever stands at `y` or farther up the board. Called with each piece's own `y`, the far ones first, and last with -1. */
@@ -171,6 +172,7 @@ export class Stage {
       if (ms >= m.ms) continue;
       this.moments[kept++] = m;
       if (ms < 0) continue;
+      if (m.kind === "effect" && EFFECTS[m.id].under) continue;
       const px = (o: Spot): At => ({ x: v.x(o.x), y: v.y(o.y) });
       if (m.kind === "blow") drawBlow(v.g, ms, v.sq * m.big, v.x(m.spot.x), v.y(m.spot.y), m.seed);
       else if (m.kind === "effect") drawEffect(v.g, { id: m.id, t: ms, px: v.sq, side: m.side, big: m.big, x: v.x(m.spot.x), y: v.y(m.spot.y) + v.sq * FEET });
@@ -248,6 +250,12 @@ export class Stage {
 
   private field(v: View, f: Field): void {
     lookOf(f.by, f.look, "field").draw(this.fx(v, f, this.tracks.get(f.id)!.since, f.id), this.at(v, f), { w: (f.w / SQUARE) * v.sq, h: (f.h / SQUARE) * v.sq }, clamp((f.left - v.part) / f.steps));
+  }
+
+  /** The rings and dust on the ground. */
+  private onGround(v: View): void {
+    for (const m of this.moments)
+      if (m.kind === "effect" && EFFECTS[m.id].under && v.now >= m.at) drawEffect(v.g, { id: m.id, t: v.now - m.at, px: v.sq, side: m.side, big: m.big, x: v.x(m.spot.x), y: v.y(m.spot.y) + v.sq * FEET });
   }
 
   /** What the champions' own drawings put on a piece. */
