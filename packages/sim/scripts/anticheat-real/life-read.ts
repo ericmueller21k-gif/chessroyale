@@ -66,9 +66,16 @@ class Stay {
     return new Watched(this.gs, duelLockSettings(times, D)).by(this.gs.length);
   }
   /** The first pool game, from the `games`th on, after which the stay stands `bar` toward an engine on nearly every move. */
-  nearlyAt(bar: number, games: number): number {
+  nearlyAt(bar: number, games: number, after: 0 | 4 | 8 = 0, laterBar = bar): number {
     let sum = 0;
-    for (let k = 1; k <= this.gs.length; k++) if (((sum += this.gs[k - 1]!.toward.nearly), sum >= bar && k >= games)) return k;
+    let later = 0;
+    for (let k = 1; k <= this.gs.length; k++) {
+      const g = this.gs[k - 1]!;
+      sum += g.toward.nearly;
+      // (The moves after a game's first ones have to say so on their own, so a prepared opening can't.)
+      later += (after ? g.after[after] : g).toward.nearly;
+      if (sum >= bar && later >= laterBar && k >= games) return k;
+    }
     return Infinity;
   }
 }
@@ -89,6 +96,7 @@ const GRID: [string, Out][] = [3, 4, 6, 8].flatMap((g) => [20, 30, 40, 60].flatM
 const LOCKS: [string, (s: Stay) => number][] = [
   ...[2, 1.5, 1.25, 1].map((t): [string, (s: Stay) => number] => [`the shipped lock at ${t} times`, (s) => s.lockAt(t)]),
   ...[3, 4].flatMap((g) => [8, 12, 16, 20].map((b): [string, (s: Stay) => number] => [`nearly every move, ${b}, ${g}+ games`, (s) => s.nearlyAt(b, g)])),
+  ...([[4, 4], [4, 8], [8, 2], [8, 4], [8, 8]] as [4 | 8, number][]).map(([a, l]): [string, (s: Stay) => number] => [`nearly every move, 12, 3+ games, ${l} of it after the first ${a}`, (s) => s.nearlyAt(12, 3, a, l)]),
 ];
 
 interface Row {
@@ -179,16 +187,18 @@ function rowOf(p: Person, name: string, honest: boolean, mine: Drawn[], pool: Dr
   };
 }
 
-function part(i: number, n: number): void {
+async function part(i: number, n: number): Promise<void> {
+  // (LIFE_EXTRA: a local module's own kinds, `KINDS`.)
+  const extra = process.env.LIFE_EXTRA ? ((await import(process.env.LIFE_EXTRA)) as { KINDS: { name: string; moves: (p: Person, seed: number) => ReturnType<typeof own> }[] }).KINDS : [];
   const all = load().filter((p) => p.group === "clean" && p.rating < 2380 && p.games.length >= 10 && (HALF === "all" || p.split === Number(HALF)));
   const people = all.filter((p) => p.set === "R" || p.set === "U").slice(0, PEOPLE);
   const rows: Row[] = [];
   for (const p of people.filter((x) => (fnv1a(x.key + "#life") >>> 16) % n === i)) {
     const seed = fnv1a(p.key) % 1e6;
-    const drawn = (moves: ReturnType<typeof own>, base: ReturnType<typeof own>): Drawn[] =>
-      p.games.map((g, x) => ({ game: stayGame(gameInput(g.side, moves[x]!)), helped: moves[x]!.some((m, y) => m.rank !== base[x]![y]!.rank || m.loss !== base[x]![y]!.loss) }));
+    const drawn = (moves: ReturnType<typeof own>, base: ReturnType<typeof own>, honest: boolean): Drawn[] =>
+      p.games.map((g, x) => ({ game: stayGame(gameInput(g.side, moves[x]!)), helped: !honest && moves[x]!.some((m, y) => m.rank !== base[x]![y]!.rank || m.loss !== base[x]![y]!.loss) }));
     const base = own(p);
-    const mine = drawn(base, base);
+    const mine = drawn(base, base, true);
     if (p.set === "U") {
       rows.push(rowOf(p, "honest, rated 200 under their strength", true, mine, mine, seed));
       continue;
@@ -199,10 +209,14 @@ function part(i: number, n: number): void {
     const h = rowOf(p, "honest at random", true, mine, mine, seed);
     rows.push(h, { ...h, kind: `near ${near.toFixed(4)}` });
     [...PREPS, ...PLANTS].forEach((k, j) => {
-      const with_ = drawn(plant(p, k, seed + 7919 * j), base);
+      const with_ = drawn(plant(p, k, seed + 7919 * j), base, PREPS.includes(k));
       rows.push(rowOf(p, k.name, PREPS.includes(k), with_, with_, seed + j));
       if (k.name === "every move" || k.name === "30% of moves") rows.push(rowOf(p, `${k.name}, off while pooled`, false, with_, mine, seed + j));
     });
+    for (const [j, k] of extra.entries()) {
+      const with_ = drawn(k.moves(p, seed + 6007 * (j + 1)), base, false);
+      rows.push(rowOf(p, k.name, false, with_, with_, seed + 50 + j), rowOf(p, `${k.name}, off while pooled`, false, with_, mine, seed + 50 + j));
+    }
   }
   writeFileSync(CACHE + `life-${HALF}-${i}of${n}.json`, JSON.stringify(rows));
   console.log(`part ${i}: ${rows.length} rows`);
@@ -221,7 +235,7 @@ function tables(n: number): void {
     console.log(`\n${title}\n| rule | ${kinds.map((k) => `${k} (${of(k).length})`).join(" | ")} |\n|---|${kinds.map(() => "---|").join("")}`);
     for (const x of names) console.log(`| ${x} | ${kinds.map((k) => cell(of(k), x)).join(" | ")} |`);
   };
-  table("(1) Out of one stay by 4 / 6 / 10 / 40 games, %", Object.keys(rows[0]!.out), (rs, x) => [4, 6, 10, 40].map((k) => pct(rs.map((r) => r.out[x]!), k)).join("/"));
+  table("(1) Out of one stay by 4 / 6 / 10 / 40 games, %", Object.keys(rows[0]!.out).filter((x) => new RegExp(process.env.LIFE_GRID ?? ".").test(x)), (rs, x) => [4, 6, 10, 40].map((k) => pct(rs.map((r) => r.out[x]!), k)).join("/"));
   table("(3) 100 games from the first pooling: helped games outside the pool, games inside, % to a person", Object.keys(LADDERS), (rs, x) => {
     const l = rs.map((r) => r.life[x]!);
     return `${mean(l.map((y) => y.helpedOut))} / ${mean(l.map((y) => y.inside))} / ${pct(l.map((y) => y.person), LIFE)}%`;
@@ -234,5 +248,5 @@ function tables(n: number): void {
 }
 if (process.argv[1]?.endsWith("life-read.ts")) {
   if (process.argv[2] === "tables") tables(Number(process.argv[3] ?? 4));
-  else part(...((process.env.LIFE_SLOT ?? "0/1").split("/").map(Number) as [number, number]));
+  else await part(...((process.env.LIFE_SLOT ?? "0/1").split("/").map(Number) as [number, number]));
 }
