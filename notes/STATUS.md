@@ -17,6 +17,10 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Dec 31 20:50Z. Eric asked for a sweep of every chess mode** ("Is it possible these engine and frame changes also exist in other game modes like squad? … look for similar on every chess mode"). Brief `modes-sweep.md`; five helpers:
+  Squads (claude/sweep-squads), 1 v 1 (claude/sweep-duel), Boss Battle and the shared engine code (claude/sweep-boss), Battle Tower and two boards (claude/sweep-tower), Auto chess, Snowman match, puzzles, tutorials (claude/sweep-others).
+- #1986 = clean-up part 3 (07ec5da31), whole suite running. Main 72972a749's run: 2,574 passed, no retry. Helper B's round two = claude/crowd-oddities c71547cc2 (body `pr-body-crowd-oddities-2.md`), needs a review + PR.
+- Mine: a silent engine server costs two long waits a solo game, not one every close call; "Counting the votes…" once all have picked (docs/decisions/2026-12-31-silent-engine-server.md).
 - **Dec 31 20:25Z. Main 4297dd024 LIVE, looked at, Eric told (Rush's retune, clean-up part 2).** 50 v 50 speed without the early searches = claude/crowd-speed b0e4c7e50 → PR now, whole suite.
   Early searches: NOT to be built (helper A's own advice: 0.55 s at most, only solo or a lone device). If anyone looks again: measure the engine server's re-check on the live site first. "16 redraws instead of 100" was never measured: 992 → 260 two minutes into an online game.
 - Champions' balance pass: session_01JuCWRuUnLbP6JwvxSyqcLn, claude/rush-champ-balance.
