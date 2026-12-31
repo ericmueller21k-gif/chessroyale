@@ -1388,7 +1388,8 @@ export class Engine {
       const gl = this.renderer.getContext();
       const most = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
       const deep = gl.getParameter((gl as WebGL2RenderingContext).MAX_ARRAY_TEXTURE_LAYERS) as number;
-      if (A.W > most || A.H > most || A.layers > deep) {
+      // (A lost context tells nothing of the GPU.)
+      if (!this.lost && (A.W > most || A.H > most || A.layers > deep)) {
         this.renderer.dispose();
         throw new Error(`atlas ${A.W} x ${A.H} x ${A.layers} past the GPU's ${most} x ${most} x ${deep}`);
       }
@@ -1463,7 +1464,8 @@ export class Engine {
    * The static world built, as the world loads (under its loading card), a step at a time with `pause` between (Dec 8, neon's second
    * audit, #5: all of it in one task froze the card for about 1.4 s on a slowed phone): the atlas's pages on the GPU (`pages`, the
    * decoded pages, one a step), which sprites have see-through pixels (read from them before they're let go), the meshes, the lights'
-   * pools, and their GPU things. Nothing of the static world is drawn before it's done.
+   * pools, and their GPU things. Nothing of the static world is drawn before it's done. The context lost meanwhile: all of it but the
+   * pages, which `refill` puts on the GPU once it's back.
    */
   async load(pages: readonly Page[], pause: () => Promise<void> = async () => {}, step: EngineStep = () => {}): Promise<void> {
     const world = this.world;
@@ -1474,10 +1476,10 @@ export class Engine {
     // (The atlas's pages on the GPU, one a step: a big page's upload is a task of its own.)
     step("upload", 0);
     await pause();
-    this.renderer.initTexture(this.map);
+    if (!this.lost) this.renderer.initTexture(this.map);
     for (let i = 0; i < pages.length; i++) {
-      if (this.disposed || this.lost) return;
-      this.fillPage(pages[i]!, i);
+      if (this.disposed) return;
+      if (!this.lost) this.fillPage(pages[i]!, i);
       step("upload", (i + 1) / pages.length);
       await pause();
     }
@@ -1587,10 +1589,13 @@ export class Engine {
   meter: { start(gl: WebGL2RenderingContext): void; end(gl: WebGL2RenderingContext): void } | null = null;
   /** The WebGL context is lost: nothing can be drawn until it's back. */
   lost = false;
+  /** How many times it's been lost. */
+  losses = 0;
   /** Let go (`dispose`): it draws nothing and takes nothing on the GPU from then on. */
   disposed = false;
   private readonly onContextLost = () => {
     this.lost = true;
+    this.losses++;
     this.onLost?.(true);
   };
   private readonly onContextBack = () => {

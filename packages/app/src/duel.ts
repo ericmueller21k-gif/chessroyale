@@ -290,6 +290,8 @@ export class NetDuel implements DuelSession {
       // (Shown again: the game asked for afresh. What was heard meanwhile may have waited out a phone's sleep, and says the time wrongly.)
       if (document.visibilityState === "visible" && this.view && !this.view.end) this.send({ t: "sync" });
     },
+    // (Asked for just above: this only holds "Reconnecting…" back a moment as the page is shown, as in a 50 v 50 (`downShown`).)
+    woke: () => false,
     quickTries: DUEL_LINK.quickTries,
   });
   private readonly clock = new ServerClock();
@@ -615,7 +617,7 @@ export class NetDuel implements DuelSession {
       gone: typeof this.gone === "function" ? this.gone() : this.gone,
       ...(p ? { pending: { move: p.uci, at: p.at } } : {}),
       // (Only once the game is on screen: before the first welcome the stage shows, waiting.)
-      ...(v && this.link.down ? { reconnecting: true } : {}),
+      ...(v && this.link.downShown ? { reconnecting: true } : {}),
       ...(!v && this.back ? { back: true } : {}),
     };
   }

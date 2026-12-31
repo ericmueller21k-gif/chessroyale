@@ -5,7 +5,7 @@ import type { ChampionDef } from "../types.ts";
 export const SANTA: ChampionDef = {
   id: "santa",
   name: "Santa",
-  cost: 7, drawn: 1350,
+  cost: 7, drawn: 1350, hp: 125,
   passive: {
     name: "Present", text: "He gives one of your pieces a present with wind, a shield or speed in it.", every: s(8),
     parts: [

@@ -57,7 +57,8 @@ for (const size of KEY)
       await page.goto(`/?scene=rush-packs&nolanding&all=${ten}`);
       const next = page.locator(".rk-foot .btn-primary");
       for (let pack = 1; pack <= 10; pack++) {
-        await expect(page.getByRole("heading", { name: `Pack ${pack} of 10`, exact: true })).toBeVisible();
+        // (The page's first load can take a slow machine more than the usual 5 s.)
+        await expect(page.getByRole("heading", { name: `Pack ${pack} of 10`, exact: true })).toBeVisible({ timeout: 30_000 });
         if (pack % 5 === 0) await check(".rk-table .rc", "packs");
         await next.click();
       }

@@ -18,7 +18,8 @@ report, and the load and the bake. Moved from [town-square.md](town-square.md) o
   second reload (`Town.tsx fail`, gl-fail.ts), reported as "no-context" or "not-back", then "retry".
   (Dec 7 to 8 a failing start loaded the old town once instead.) A context lost and back: the loading card comes up, the town's pages are
   fetched again and put on the GPU (`Town3D.refill`, `Town.tsx restoreTown3D`), then it draws again; nothing is drawn meanwhile
-  (`dark()`). Guards (unchanged, now on the engine): `e2e/town-street-render.spec.ts` "the street town's WebGL context lost: …",
+  (`dark()`). Lost while the town loads (`loadTown`), the same under the load's own card: the engine builds all but the pictures, and they go
+  on the GPU once the context is back (since Dec 31; until then the town came up without its buildings, or stayed blank). Guards (unchanged, now on the engine): `e2e/town-street-render.spec.ts` "the street town's WebGL context lost: …",
   `e2e/problems.spec.ts` "the town on a device without WebGL 2 …"; the failing start: `e2e/town-street-render.spec.ts` "the world engine
   can't start: …".
 - **The engine** (`packages/app/src/world/`) knows nothing about the town. `types.ts`: a world as data (ground, blocks, sprites, light).

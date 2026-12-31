@@ -17,7 +17,7 @@ import { guestTap } from "../signup-prompt.ts";
 import { sayWhy } from "../said.ts";
 import { AccountTrouble } from "../components/AccountTrouble.tsx";
 import { chatOn as chatOnNow, onChatOn, setChatOn as setTypedOn } from "../chat-on.ts";
-import { useTurnChatOn } from "../components/ChatOptIn.tsx";
+import { turnChatOn } from "../components/ChatOptIn.tsx";
 import { championChroma, championColors, championPicked, setChampion, setChampionChroma, setChampionColors } from "../champion-on.ts";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION, type ChampionId } from "../characters/champion-voices.ts";
 import { boardMarksOn, chatOff, crowdAnimations, crowdTrail, onPrefsChange, practiceOn, premovesOn, setBoardMarksOn, setChatOff, setCrowdAnimations, setCrowdTrail, setPracticeOn, setPremovesOn, setSquadsJumpNext, setVibrationOn, squadsJumpNext, vibrationOn } from "../prefs.ts";
@@ -497,7 +497,6 @@ function SettingsPage({ onBack, onHandbook, onSoundtrack }: { onBack: () => void
   // Chat's opt-in (chat-on.ts): the account's, read again when it changes.
   const [typedOn, setTyped] = useState(chatOnNow);
   useLayoutEffect(() => onChatOn(() => setTyped(chatOnNow())), []);
-  const turnOn = useTurnChatOn();
   // (Squads: Quick board jump, read afresh as prefs change.)
   const jumpNext = squadsJumpNext();
   const [busy, setBusy] = useState(false);
@@ -633,10 +632,9 @@ function SettingsPage({ onBack, onHandbook, onSoundtrack }: { onBack: () => void
 
       <section class="fd-section">
         <h2 class="fd-label">{t("settings.chat")}</h2>
-        <Toggle title={t("settings.chatTitle")} checked={!!typedOn} disabled={typedOn === null} onChange={(on) => (on ? turnOn.ask() : void setTypedOn(false))}>
+        <Toggle title={t("settings.chatTitle")} checked={!!typedOn} disabled={typedOn === null} onChange={(on) => (on ? turnChatOn() : void setTypedOn(false))}>
           {t("settings.chatInfo")}
         </Toggle>
-        {turnOn.notice}
         <Toggle
           title={t("settings.quickChatTitle")}
           checked={chatOn}
