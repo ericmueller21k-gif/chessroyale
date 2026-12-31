@@ -313,20 +313,27 @@ const RESULT_WORD = (b: SimulBoardView) => {
 };
 
 /**
- * A board's tag: who plays it and their clock. The small boards: just above each, off their pieces (Eric, Oct 15), the name cut
- * short to fit (Nov 14: with the clock alone a player couldn't tell whose board was whose). The big board: none on yours (your clock
+ * A board's tag: who plays it and their clock. The small boards: just above each, off their pieces (Eric, Oct 15), the name in
+ * smaller letters, then cut short, to fit (Nov 14: with the clock alone a player couldn't tell whose board was whose). The big board: none on yours (your clock
  * is the dock's), the player's name on one you're watching.
  */
 function Tag({ b, v, now, big }: { b: SimulBoardView; v: SimulView; now: number; big?: boolean }) {
   if (big) return b.you ? null : <Watched name={b.name} />;
+  return <SmallTag b={b} v={v} now={now} />;
+}
+
+function SmallTag({ b, v, now }: { b: SimulBoardView; v: SimulView; now: number }) {
   // (Paused online (his move late): where it stood as the pause began.)
   const paused = v.paused ?? null;
   const left = bankLeft(b, paused ?? now);
   const running = v.playing && b.toMove === "crowd" && paused === null;
   const low = running && left < 15_000;
+  const at = useRef<HTMLSpanElement>(null);
+  // (By its clock's length too: "10:00" leaves the name less room than "9:59".)
+  useFitLines(at, `${b.name} ${clockShown(left).length}`, 11);
   return (
-    <span class={`rc-tag${b.you ? " you" : ""}${running ? " running" : ""}${low ? " low" : ""}`}>
-      <span class="rc-tag-name">{b.name}</span>{" "}
+    <span ref={at} class={`rc-tag${b.you ? " you" : ""}${running ? " running" : ""}${low ? " low" : ""}`}>
+      <span class="rc-tag-name" data-fit="">{b.name}</span>{" "}
       <span class="rc-tag-clock">{clockShown(left)}</span>
     </span>
   );
@@ -436,6 +443,7 @@ export function SimulScreen({ match }: { match: GameView }) {
   const run: DockClockRun | null | undefined =
     mine.result || !v.playing || !mine.you || v.noResult ? null : yourTurn && mine.turnAt !== null ? { startsAt: mine.turnAt, deadline: mine.turnAt + mine.bankMs } : undefined;
   // (How many are won: the boss bar's right side.)
+  const decided = !v.noResult && !v.decided && mine.result ? RESULT_WORD(mine).replace(/^./, (c) => c.toLowerCase()) : "";
   const status = v.noResult
     ? dockTold(NO_RESULT_LINE)
     : v.decided
@@ -443,7 +451,7 @@ export function SimulScreen({ match }: { match: GameView }) {
       ? say("boss.allFourWon")
       : say("boss.bossWins")
     : mine.result
-      ? say("boss.yourBoard", { result: RESULT_WORD(mine).toLowerCase() })
+      ? say("boss.yourBoard", { result: decided })
       : !v.playing
         ? // (Before the clocks run: the clock you'll have, as "PHASE 2" said it.)
           say("boss.onYourClock", { time: clockShown(RECLUSE_PHASE2.bankSeconds * 1000) })
@@ -478,6 +486,7 @@ export function SimulScreen({ match }: { match: GameView }) {
         still={still}
         secs={run ? Math.ceil(clockLeft(run, now) / 1000) : null}
         status={status}
+        decided={decided}
         line={big.id !== mine.id ? "back" : !v.playing && !v.decided ? "ready" : ""}
         onBack={back}
         runFrom={run ? run.startsAt : null}
@@ -491,6 +500,19 @@ export function SimulScreen({ match }: { match: GameView }) {
   );
 }
 
+/** "Your board: lost on time. The others play on.": the result alone where the rest doesn't fit (it's written over your board too). */
+function Decided({ result }: { result: string }) {
+  const [lead, rest] = say("boss.yourBoard", { result: "\0" }).split("\0");
+  return (
+    <>
+      <Extra>{lead}</Extra>
+      {result}
+      {rest![0]}
+      <Long>{rest!.slice(1)}</Long>
+    </>
+  );
+}
+
 /**
  * Phase 2's dock, drawn when what it shows changes rather than every frame of the screen: its words, your clock's run,
  * the whole seconds your clock shows at the screen's frame (`secs`, worked out from the same time as the boards' clocks,
@@ -500,6 +522,7 @@ export function SimulScreen({ match }: { match: GameView }) {
 const SimulDock = memo(function SimulDock({
   match,
   status,
+  decided,
   line,
   onBack,
   runFrom,
@@ -512,6 +535,8 @@ const SimulDock = memo(function SimulDock({
   still: string;
   secs: number | null;
   status: string;
+  /** Your board's result while the others play on (`status` says it whole), or "". */
+  decided: string;
   line: "back" | "ready" | "";
   onBack: () => void;
   runFrom: number | null;
@@ -535,7 +560,7 @@ const SimulDock = memo(function SimulDock({
         <>
           {/* (A row too short for both, a small window's: the way back stays.) */}
           <span class={`dock-line${line === "back" ? " dk-extra" : ""}`}>
-            <strong>{line === "ready" ? <>{status.split(" ")[0]}<Extra> {status.split(" ").slice(1).join(" ")}</Extra></> : <Say>{status}</Say>}</strong>
+            <strong>{line === "ready" ? status.split(/(\S*\d\S*)/).map((w, i) => (i === 1 ? w : <Extra>{w}</Extra>)) : decided ? <Decided result={decided} /> : <Say>{status}</Say>}</strong>
             {/* (Freestyle: FIDE's name for the Chess960 boards, the variant the players see; the line above the board said it.) */}
             <Long><span class="muted"> · {say("boss.freestyle")}</span></Long>
           </span>

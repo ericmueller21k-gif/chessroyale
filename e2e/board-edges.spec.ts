@@ -15,8 +15,8 @@ interface Screen {
   scene: string;
   /** What stands next to the board, measured from it: `inkGaps`. Every one must be there; `on`: in that layout alone (a computer's from the tablet across; the small window has neither). */
   next: readonly (EdgePart & { on?: "phone" | "computer" })[];
-  /** What runs from the board's left edge to its right. */
-  flush: readonly { at: string; on?: "phone" | "computer" }[];
+  /** What runs from the board's left edge to its right. `beside`: where the pieces taken stand beside the arrows (not a phone or the small window). */
+  flush: readonly { at: string; on?: "phone" | "computer" | "beside" }[];
   /** No captured pieces: a vote. */
   bare?: true;
 }
@@ -51,8 +51,8 @@ const SCREENS: readonly Screen[] = [
     next: [{ what: "the boss's bar", at: '[data-board="0"] .boss-bar', box: true, on: "computer" }, { what: "the pieces taken", at: '[data-board="0"] .cap' }],
     flush: [{ at: '[data-board="0"] .cap-line' }, { at: '[data-board="0"] .boss-bar', on: "computer" }, { at: '[data-board="0"] .boss-dock-main', on: "computer" }],
   },
-  // (The dock's row is as wide as his square of four.)
-  { scene: "hidden-four", next: [{ what: "the small boards", at: ".rc-mini .hb-container", box: true }, TAKEN], flush: [] },
+  // (Where the pieces have a line of their own, the dock's row under them is as wide as his square of four.)
+  { scene: "hidden-four", next: [{ what: "the small boards", at: ".rc-mini .hb-container", box: true }, TAKEN], flush: [{ at: ".boss-dock-main", on: "beside" }] },
 ];
 
 for (const { scene, next, flush, bare } of SCREENS)
@@ -67,7 +67,7 @@ for (const { scene, next, flush, bare } of SCREENS)
           await page.goto(`/?scene=${scene}${pieces}`);
           await expect(page.locator(`.board-area ${BOARD_SEL.container}${bare ? "" : " piece"}`).first()).toBeVisible({ timeout: 60_000 });
           const at = `${scene}${pieces}, ${size.name}`;
-          const here = <T extends { on?: "phone" | "computer" }>(list: readonly T[]) => list.filter((p) => !p.on || (p.on === "phone" ? size.width < 900 : size.width >= 1024));
+          const here = <T extends { on?: "phone" | "computer" | "beside" }>(list: readonly T[]) => list.filter((p) => !p.on || (p.on === "phone" ? size.width < 900 : p.on === "computer" ? size.width >= 1024 : size.width > 590 && size.width !== 900));
           const parts = here(next);
           for (const p of parts) if (pieces !== "&none" || p.what !== TAKEN.what) await expect(page.locator(p.at).first(), `${at}: ${p.what}`).toBeVisible();
           await page.evaluate(() => document.fonts.ready);
@@ -115,7 +115,7 @@ for (const { scene, next, flush, bare } of SCREENS)
     await Promise.all([run(), run(), run()]);
   });
 
-test("hidden-four: the name of a teammate's board you watch, 16 letters long: whole at 11 px or more, between the small boards, clear of every board, heart, tag and clock, and a tap beside it still works, at every key size", { tag: "@phone-only" }, async ({ browser }) => {
+test("hidden-four: the name of a teammate's board you watch, 16 letters long: whole at 11 px or more, between the small boards, clear of every board, heart, tag and clock, the small boards' names whole past 360 px, and a tap beside it still works, at every key size", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   const sizes = [...KEY_SIZES];
   const run = async () => {
@@ -139,12 +139,18 @@ test("hidden-four: the name of a teammate's board you watch, 16 letters long: wh
             big: box(document.querySelector(".rc-big .hb-container")!),
             // (Each small board's tag centered on it, inside the screen.)
             off: Math.max(...[...document.querySelectorAll(".rc-mini")].map((m) => { const [t, b] = [m.querySelector(".rc-tag")!, m.querySelector(".hb-container")!].map(box); return Math.max(Math.abs(t!.l + t!.r - b!.l - b!.r) / 2, -t!.l, t!.r - innerWidth); })),
+            // (The small boards' names: their letters, and any cut short.)
+            small: Math.min(...[...document.querySelectorAll(".rc-mini .rc-tag-name")].map((n) => parseFloat(getComputedStyle(n).fontSize))),
+            cut: [...document.querySelectorAll<HTMLElement>(".rc-mini .rc-tag-name")].filter((n) => n.scrollWidth > n.clientWidth).map((n) => n.textContent),
             others: [...document.querySelectorAll(".rc-mini .hb-container, .rc-mini .rc-hearts, .rc-mini .rc-tag, .boss-bar")].map(box),
           };
         });
         const where = `${size.name}, ${name}: ${JSON.stringify(at.tag)}`;
         expect(at.px, `${where}: its letters`).toBeGreaterThanOrEqual(11);
         expect(at.off, `${where}: the small boards' tags centered on them`).toBeLessThanOrEqual(1);
+        expect(at.small, `${where}: the small boards' names`).toBeGreaterThanOrEqual(size.width < 900 ? 10 : 11);
+        // (Three of 16 letters don't fit side by side at 360 px.)
+        if (size.width > 360) expect(at.cut, `${where}: the small boards' names whole`).toEqual([]);
         for (const k of ["l", "t"] as const) expect(at.words[k], `${where}: whole`).toBeGreaterThanOrEqual(at.tag[k] - 1);
         for (const k of ["r", "b"] as const) expect(at.words[k], `${where}: whole`).toBeLessThanOrEqual(at.tag[k] + 1);
         expect(at.tag.b, `${where}: over the big board`).toBeLessThanOrEqual(at.big.t);

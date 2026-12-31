@@ -25079,6 +25079,33 @@ button.sq-tiny {
     right: var(--rc-r);
   }
 }
+/* Beside the arrows (captured.css): the row under the big board, from edge to edge. */
+@media (min-width: 591px) and (max-width: 899px) and (min-height: 600px), (min-width: 1100px) and (min-height: 600px) {
+  .screen.game.rc-simul > .boss-dock > .boss-dock-main {
+    width: calc(var(--dk-w, 100%) - var(--rc-l) - var(--rc-r));
+    margin-left: calc(var(--dk-left, 0px) + var(--rc-l));
+  }
+}
+/* (An upright tablet's strip starts its column at the square's edge.) */
+@media (min-width: 591px) and (max-width: 899px) and (min-height: 600px) {
+  .screen.game.rc-simul > .boss-dock.dk-strip > .boss-dock-main {
+    margin-left: var(--rc-l);
+  }
+}
+/* ("Your board:" left out, its result starts the line.) */
+.rc-simul .dk-text.fit-tight > .dock-line::first-letter {
+  text-transform: uppercase;
+}
+/* (A laptop's board is small for the arrows, the pieces and the words: closer together, so his longest line is whole.) */
+@media (min-width: 1100px) and (max-width: 1599px) and (min-height: 600px) {
+  .screen.game.rc-simul > .boss-dock > .boss-dock-main {
+    gap: 5px;
+  }
+  .rc-simul .boss-dock-status {
+    column-gap: 4px;
+    padding: 0 6px;
+  }
+}
 /* The crack lines: Sawyer's board-saw gap down the middle, and the same turned across. */
 .rc-crack {
   position: absolute;
@@ -25244,8 +25271,8 @@ button.sq-tiny {
   translate: -50% 0;
   display: flex;
   gap: 0.35em;
-  max-width: calc(var(--rc-third) - 4px);
-  padding: 0 4px;
+  max-width: calc(var(--rc-third) - 2px);
+  padding: 0 2px;
   font-size: 10px;
   line-height: 1.3;
   white-space: nowrap;
@@ -25258,9 +25285,9 @@ button.sq-tiny {
 .rc-mini .rc-tag-clock {
   flex: none;
 }
-/* (A computer's small boards are bigger than a phone's: their tags a little bigger too, in the tag row's height.) */
+/* (A computer's have more room: bigger letters, 11 px at least before a name is cut, Recluse2.tsx SmallTag.) */
 .rc-desk .rc-mini .rc-tag {
-  font-size: min(13px, 10.5cqw);
+  font-size: 13px;
 }
 /* A decided board: its result across its middle. */
 .rc-result {

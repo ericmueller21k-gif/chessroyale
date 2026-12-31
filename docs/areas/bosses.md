@@ -685,7 +685,7 @@ below):
   `Recluse2.tsx`), on a phone and (Eric, Nov 16) a computer alike, the other three small in a row at its top, each one's name and clock just above it, off its pieces, and yours big 7 px under them
   (Dec 30) at the square's foot (a phone's 80%, centered with its hearts; a computer's 75.5%, centered; the small ones take the rest of the
   height), with no tag when it's yours (the player's name on one you watch, between the first two small ones: `Watched`; tap a small one to
-  watch it big). The slots are the drawn boards' own px; the phase change ends them there. The scoreboard has no Bank column from
+  watch it big; the small ones' names shrink, to 11 px on a computer, before they are cut). Where the pieces taken stand beside the arrows, the dock's row is as wide as the big board. The slots are the drawn boards' own px; the phase change ends them there. The scoreboard has no Bank column from
   the phase change on (`RaceTower`'s `bank`): each clock is its board's. A board ends by mate, a draw, time
   (`phase2Flags`) or resigning (`phase2Resign`); the others play on;
   the battle ends when every board is decided, won only with all four won (`phase2Outcome`). Then his reaction

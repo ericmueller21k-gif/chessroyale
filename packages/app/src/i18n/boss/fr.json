@@ -580,7 +580,7 @@
   "boss.getReadyShort": "Prêt ?",
   "boss.backToBoard": "Retour à votre plateau",
   "boss.watchBoard": "Regarder le plateau de {name}",
-  "boss.allFourWon": "Les quatre plateaux sont gagnés !",
+  "boss.allFourWon": "Les quatre sont gagnés !",
   "boss.bossWins": "Le boss gagne.",
   "boss.yourBoard": "Votre plateau : {result}. Les autres jouent encore.",
   "boss.yourMove": "À vous",
