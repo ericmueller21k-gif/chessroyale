@@ -10,7 +10,7 @@ function shown(e: CardEffect): number[] {
     case "status": return [...files, secs(e.steps), ...(e.power ? [e.power] : [])];
     case "damage": return [...files, e.amount];
     case "zapSame": return [e.amount];
-    case "turn": return files;
+    case "turn": return [...files, ...(e.count ? [e.count] : [])];
     case "shove": return [...files, e.squares];
     case "pull": return [secs(e.steps)];
     case "wind": case "unwind": return [...files, e.notches];
