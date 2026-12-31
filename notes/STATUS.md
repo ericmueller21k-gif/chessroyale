@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 01:16Z:** Rush: cards f91b8180 (rules 2d4f3cb4 in, prices retuned; list to 200 in docs/ideas/rush-cards-to-200.md) = the set for Eric's first version; figures 660988c0 + eight fixes with the screen's helper. Balance f695dbc1: strong players
+  lock up (75% to the whistle; blocking costs 5-50% of attacking) and the computers are too hard for a beginner (35-46% on easy). Helper 7 now owns RUSH's numbers and the computers' skill numbers; rules keeps the code. My limits: bar start >= 18 a step.
+
 - **Dec 31, 01:05Z:** Rush: rules 2d4f3cb4 (real computer opponent; median 3.6 min normal; Rook + Hand ~40% of points, to be judged by helper 7), screen ad4aeff2 (heroes, effects, sounds in). Open with rules: levels 0:45/1:45, spacing 0.75-0.8,
   "zapped" event (the Fork's lightning never showed). Open with screen: card pictures cropped, tray feet, clock line, e2e spec, PR body (comes as a message).
 
