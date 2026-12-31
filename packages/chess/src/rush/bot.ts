@@ -16,12 +16,14 @@ export interface BotMemory {
   move: number;
   /** What it's about to send, in order. */
   plan: Send[];
+  /** What it's saving the bar for. */
+  want: PieceId | null;
   /** The step it first saw each of the other side's pieces, and the ones it has answered (until when it leaves them be). */
   seen: Record<number, number>;
   answered: Record<number, number>;
 }
 
-export const newBotMemory = (seed: number): BotMemory => ({ rng: seed >>> 0, think: 20, move: 0, plan: [], seen: {}, answered: {} });
+export const newBotMemory = (seed: number): BotMemory => ({ rng: seed >>> 0, think: 20, move: 0, plan: [], want: null, seen: {}, answered: {} });
 
 /** What answers each piece, best first. */
 const ANSWERS: Readonly<Record<PieceId | "tiny", readonly PieceId[]>> = {
@@ -29,7 +31,7 @@ const ANSWERS: Readonly<Record<PieceId | "tiny", readonly PieceId[]>> = {
   passer: ["pawn", "hand", "fork"],
   knight: ["king", "jester", "clock"],
   bishop: ["pawn", "clock", "fork", "rook"],
-  rook: ["knight", "pawn", "bishop"],
+  rook: ["pawn", "clock", "rook"],
   queen: ["jester", "rook", "clock"],
   king: ["rook", "clock", "bishop"],
   jester: ["fork", "rook"],
@@ -61,7 +63,7 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
         const card = playCard(b, side, pick);
         if (card) return card;
       }
-      if (!memory.plan.length) memory.plan = attack(b, side, how.keep, pick);
+      if (!memory.plan.length) memory.plan = attack(b, side, how.keep, memory, pick);
     }
     const next = memory.plan[0];
     if (!next) return [];
@@ -114,7 +116,8 @@ function defend(b: Battle, side: Side, sees: number, memory: BotMemory, pick: Pi
     const far = farFrom(u, side);
     const steps = far / def.speed;
     // It won't get here on the wind it has: left alone until it's close.
-    if (steps > u.wind * 1.15 && far > 1500) continue;
+    // (A rook never does, but a hand is often on its way to it.)
+    if (steps > u.wind * 1.15 && far > (u.kind === "rook" ? 4500 : 1500)) continue;
     const met = b.units.some((o) => o.side === side && o.dir === forward(side) && o.wind > 0 && Math.abs(o.x - u.x) < 600 && farFrom(o, side) < far + 200);
     if (met && (u.kind !== "queen" || far > 4000)) continue;
     const weight = (def.points * 1000) / (steps + 40);
@@ -141,16 +144,17 @@ function defend(b: Battle, side: Side, sees: number, memory: BotMemory, pick: Pi
 }
 
 /** Something of its own, once the bar holds enough to answer back as well. */
-function attack(b: Battle, side: Side, keep: number, pick: Pick): Send[] {
+function attack(b: Battle, side: Side, keep: number, memory: BotMemory, pick: Pick): Send[] {
   const s = b.sides[side];
   // A stopped or turned piece of ours worth saving is worth a hand.
   const lost = b.units.find((u) => u.side === side && unitDef(b, side, u.kind).points >= 3 && (u.wind < 25 || u.dir !== forward(side)) && farFrom(u, side) > 1500);
   if (lost && pick(3) > 0 && s.bar >= 1500) return [{ piece: "hand", file: fileOf(lost.x), notches: notchesTo(b, side, "hand", farFrom(lost, side) / SQUARE + 1) }];
   let at = pick(ATTACKS.reduce((n, [, w]) => n + w, 0));
-  const piece = ATTACKS.find(([, w]) => (at -= w) < 0)![0];
+  const piece = (memory.want ??= ATTACKS.find(([, w]) => (at -= w) < 0)![0]);
   const notches = notchesTo(b, side, piece, 8);
   const cost = unitDef(b, side, piece).notchCost * notches;
   if (s.bar < Math.min(RUSH.bar.max - 200, cost + keep)) return [];
+  memory.want = null;
   // The file with the fewest of theirs in the way; a knight goes over two.
   const inTheWay = (file: number): number =>
     b.units.filter((u) => u.side !== side && Math.abs(u.x - fileX(file)) < 700).length * (piece === "knight" ? 0 : 3)

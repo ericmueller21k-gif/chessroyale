@@ -445,7 +445,8 @@ function hop(ev: RushEvent[], m: Mover, over: Mover, way: 1 | -1): void {
 /** What a piece does to one of the other side it touches, besides pushing. */
 function touch(ev: RushEvent[], all: readonly (Unit | Mover)[], m: Mover, other: Mover): void {
   if (!m.going || other.ghost) return;
-  if (m.u.kind === "jester") turnHome(ev, other.u);
+  // (Every turn takes some of a jester's own wind.)
+  if (m.u.kind === "jester" && turnHome(ev, other.u)) m.u.wind = Math.max(1, m.u.wind - RUSH.jester.turnWind);
   if (m.u.kind === "fork" && !m.u.next) {
     m.u.next = RUSH.fork.every;
     zap(ev, all.map((a) => ("u" in a ? a.u : a)), other.u);
@@ -477,7 +478,8 @@ function windFriends(b: Battle, ev: RushEvent[], hand: Mover, ms: readonly Mover
 function wearOff(ev: RushEvent[], u: Unit, going: boolean): void {
   const burning = statusOf(u, "burning");
   if (burning) u.hp -= burning.power ?? 1;
-  if (going && --u.wind === 0) ev.push({ e: "stopped", unit: u.id });
+  if (going) u.wind = Math.max(0, u.wind - (u.kind === "rook" && u.against !== undefined ? RUSH.rook.shoveWind : 1));
+  if (going && u.wind === 0) ev.push({ e: "stopped", unit: u.id });
   if (!going && u.wind === 0 && !has(u, "frozen")) u.idle++;
   if (u.on.length) {
     for (const s of u.on) s.left--;
