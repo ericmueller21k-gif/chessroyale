@@ -20,6 +20,11 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 09:15Z.** #1971 (canceled search) merged as 456f3bf0, live. Main 48879d79: 2,554 passed, 1 retry (shop.spec:2666 desktop): cause read, the test's own (the answer to wearing an item dropped its faked etching) → #1972. So main isn't red for an unknown cause.
+  Rush tap version: claude/rush-feel 0753d29a3 (no fading, Hand 100, 5 waiting, easy think 60); Rush 8's final sha and body awaited. Pieces helper: next round on claude/rush-pieces (fair answers to knights, bishops, jesters; walls; one number per piece). First look: king's stomp of 2 squares stops 3 knights.
+  Champions: rush-champs 86a8f46a2 = balance accepted (crossings +1 at level 2, +2 at level 3); Rush 17 merges it, keeps heads on the board, fixes words, new clip with sound for Eric. rush-champs-a 30a3721d8 lighter blizzard, fine.
+  Told Eric: Jester/Fork do NOT stop a bunch of horses today; fair answers come in the next version.
+
 - **Dec 31, 08:22Z.** #1968 merged (48879d797, LIVE; 2,555 passed, 0 failed, 0 flaky): board edges done in every mode; not looked at
   signed in. #1971 (claude/autochess-pair-retry 59ed7fb08, full run): a search's first ask is answered at once, so a Cancel in the first
   2.5 s is heard (1 v 1 and Auto chess; it explained main's autochess-online:168 retry). Main d78459ec: 2,545 passed, 1 failed (languages
