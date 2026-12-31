@@ -1135,7 +1135,7 @@ function NinjaMask({ p }: { p: Paint }) {
 
 /** Nunchucks (Beta, ninja): two sticks in its color joined by a short steel chain, hanging at the pawn's side. */
 function Nunchucks({ p }: { p: Paint }) {
-  const stick = (x: number, y: number, r: number) => `M${x - 2.6} ${y} H${x + 2.6} V${y + 24} Q${x + 2.6} ${y + 26} ${x} ${y + 26} Q${x - 2.6} ${y + 26} ${x - 2.6} ${y + 24} Z`;
+  const stick = (x: number, y: number) => `M${x - 2.6} ${y} H${x + 2.6} V${y + 24} Q${x + 2.6} ${y + 26} ${x} ${y + 26} Q${x - 2.6} ${y + 26} ${x - 2.6} ${y + 24} Z`;
   const links = [
     [72.6, 47.4],
     [74.8, 44.6],
@@ -1156,10 +1156,10 @@ function Nunchucks({ p }: { p: Paint }) {
         ))}
       </g>
       <g transform="rotate(14 71 50)">
-        <Region p={p} name="left" d={[stick(71, 49, 0)]} over={<path d="M68 66 h6 M68 69 h6 M68 72 h6" stroke="#000" opacity="0.3" {...lw(0.8)} />} line={1.8} />
+        <Region p={p} name="left" d={[stick(71, 49)]} over={<path d="M68 66 h6 M68 69 h6 M68 72 h6" stroke="#000" opacity="0.3" {...lw(0.8)} />} line={1.8} />
       </g>
       <g transform="rotate(-24 85 50)">
-        <Region p={p} name="right" d={[stick(85, 49, 0)]} over={<path d="M82 66 h6 M82 69 h6 M82 72 h6" stroke="#000" opacity="0.3" {...lw(0.8)} />} line={1.8} />
+        <Region p={p} name="right" d={[stick(85, 49)]} over={<path d="M82 66 h6 M82 69 h6 M82 72 h6" stroke="#000" opacity="0.3" {...lw(0.8)} />} line={1.8} />
       </g>
     </g>
   );
@@ -2041,20 +2041,13 @@ export function ItemLayer({ def, finish: asked, side = "w", skin }: { def: strin
 export function ItemArt({
   def,
   finish,
-  side = "w",
-  class: cls,
   live = false,
   kept = false,
   later = false,
-  bare = false,
 }: {
   def: string;
   finish: Finish;
-  side?: "w" | "b";
-  class?: string;
   live?: boolean;
-  /** A ride on its own, no pawn on it (Dec 5 mockup: a boss crate's rider tile). */
-  bare?: boolean;
   /** Its drawing kept for the session (item-art-cache.ts): set from the kept markup when there is one, kept once drawn otherwise. */
   kept?: boolean;
   /** Drawn before the first paint only if it's in view then, otherwise a slice a frame after it, in order (the locker's cells). Its box is there from the start. */
@@ -2073,22 +2066,20 @@ export function ItemArt({
     if (r.top < innerHeight && r.bottom > 0) setReady(true);
     else return drawLater(() => setReady(true));
   }, []);
-  const key = kept && (ride || ITEM_ART[def]) ? artKey(def, finish, side) : "";
+  const key = kept && (ride || ITEM_ART[def]) ? artKey(def, finish, "w") : "";
   const markup = useMemo(() => (key && ready ? keptArt(key) : undefined), [key, ready]);
   const svg = useRef<SVGSVGElement>(null);
   // (Kept once drawn: a ride once its drawing has loaded, not while it's the pawn alone.)
   useLayoutEffect(() => {
     if (key && ready && !markup && (!ride || d) && svg.current && !artKept(key)) keepArt(key, svg.current.innerHTML);
   });
-  // (A bare ride, Dec 5: framed on its side view's box as measured ahead (ride-cells.ts: the ride round every frame, no pawn), so its
-  // shape fills the tile; nothing measured in the page.)
-  const [x, y, w, h] = FRAMES[def] ?? (bare && ride ? ride.side.cell : ride?.frame) ?? [0, 0, 100, 100];
-  const s = Math.max(w, h) * (bare && ride ? 1.08 : 1.12);
+  const [x, y, w, h] = FRAMES[def] ?? ride?.frame ?? [0, 0, 100, 100];
+  const s = Math.max(w, h) * 1.12;
   const vb = `${x + w / 2 - s / 2} ${y + h / 2 - s / 2} ${s} ${s}`;
   return (
     <span
       ref={box}
-      class={`item-art${isShiny(finish.blemish) && showsPurity(def) ? " shiny" : ""}${live ? " ia-live" : ""}${cls ? ` ${cls}` : ""}`}
+      class={`item-art${isShiny(finish.blemish) && showsPurity(def) ? " shiny" : ""}${live ? " ia-live" : ""}`}
       style={{ "--sw": String(Math.max(0.4, s / 100)) }}
       data-drawn={ride ? String(+(!!markup || (!!d && ready))) : undefined}
     >
@@ -2096,7 +2087,7 @@ export function ItemArt({
         <svg key="kept" viewBox={vb} aria-hidden="true" dangerouslySetInnerHTML={{ __html: markup }} />
       ) : (
         <svg key="drawn" ref={svg} viewBox={vb} aria-hidden="true">
-          {ready && <ArtInside def={def} finish={finish} side={side} d={d} bare={bare} />}
+          {ready && <ArtInside def={def} finish={finish} d={d} />}
         </svg>
       )}
     </span>
@@ -2104,14 +2095,14 @@ export function ItemArt({
 }
 
 /** What's inside an item's framed svg: a ride with a pawn on it (its drawing `d` once loaded), or the item. */
-function ArtInside({ def, finish, side, d, bare = false }: { def: string; finish: Finish; side: "w" | "b"; d: RiderDraft | undefined; bare?: boolean }) {
+function ArtInside({ def, finish, d }: { def: string; finish: Finish; d: RiderDraft | undefined }) {
   const ride = rideCells(def);
   return ride ? (
-    <RideLayers id={def} c={ride} d={d} finish={{ ...finish, def }} side={side} anim="idle" f={0}>
-      {!bare && <PawnShape side={side} />}
+    <RideLayers id={def} c={ride} d={d} finish={{ ...finish, def }} side="w" anim="idle" f={0}>
+      <PawnShape side="w" />
     </RideLayers>
   ) : (
-    <ItemLayer def={def} finish={finish} side={side} />
+    <ItemLayer def={def} finish={finish} side="w" />
   );
 }
 
@@ -2137,7 +2128,7 @@ export function warmItemArt(items: readonly (Finish & { def: string })[], go: ()
       return todo.length > 0;
     }
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    render(<ArtInside def={it.def} finish={it} side="w" d={d} />, svg);
+    render(<ArtInside def={it.def} finish={it} d={d} />, svg);
     keepArt(key, svg.innerHTML);
     return todo.length > 0;
   }, go);

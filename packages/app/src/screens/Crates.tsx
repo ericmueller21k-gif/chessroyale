@@ -1353,9 +1353,9 @@ export type Tile =
   | { kind: "item"; def: string; finish: { color: string; color2?: string; blemish: number; seed: number } }
   | { kind: "present"; tier: PresentTier }
   | { kind: "fischer" }
-  // (A boss crate's rider tile, Dec 5: a crate rider's shape in shadow; `pawn`, with a pawn on it (the mockup's row B, which the game
-  // draws since the review, Dec 5; without it the ride alone, row A); its real colors under the shadow, shown if the strip lands on it.)
-  | { kind: "rider"; def: string; pawn: boolean; finish: { color: string; color2?: string; blemish: number; seed: number } };
+  // (A boss crate's rider tile, Dec 5: a crate rider's shape in shadow, with a pawn on it; its real colors under the shadow, shown if the
+  // strip lands on it.)
+  | { kind: "rider"; def: string; finish: { color: string; color2?: string; blemish: number; seed: number } };
 
 function pickWeighted<T extends { weight: number }>(list: readonly T[]): T {
   let r = Math.random() * list.reduce((s, x) => s + x.weight, 0);
@@ -1375,7 +1375,7 @@ function stripTiles(pick: () => Tile, landTile: Tile, length: number, land: numb
  * A boss crate's rider tile (Dec 5): one of its riders in shadow, with the pawn on it (the mockup's row B; the review, Dec 5: alone, the
  * flat three read as bars), its finish a decoy's unless it's the winner.
  */
-const riderTile = (def: string, finish: Extract<Tile, { kind: "rider" }>["finish"] = decoyFinish()): Tile => ({ kind: "rider", def, pawn: true, finish });
+const riderTile = (def: string, finish: Extract<Tile, { kind: "rider" }>["finish"] = decoyFinish()): Tile => ({ kind: "rider", def, finish });
 
 /** The crate's strip: presents by the odds, Fischer Random and the rider tile a little more often than they land (to tease). */
 const presentTile = (crate: CrateDef) => (): Tile => {
@@ -1413,10 +1413,10 @@ function TileDrawing({ tile, look }: { tile: Tile; look: CrateLook }) {
         <span class="rider-dark" />
         <span class="rider-art">
           <span class="rider-fill">
-            <ItemArt def={tile.def} finish={tile.finish} bare={!tile.pawn} />
+            <ItemArt def={tile.def} finish={tile.finish} />
           </span>
           <span class="rider-shade">
-            <ItemArt def={tile.def} finish={tile.finish} bare={!tile.pawn} />
+            <ItemArt def={tile.def} finish={tile.finish} />
           </span>
           <span class="rider-flash" />
         </span>
