@@ -17,6 +17,9 @@ const TINT = [{ P: "#1b46a8", R: "#3f86f5", K: "#bcdcff", r: "#ffffff", b: "#ffd
 const pal = (side: 0 | 1) => TINT[side];
 const cover = [art(PAINT_SPLASH, "landA", { pal }), art(PAINT_SPLASH, "holdA", { pal })] as const;
 const off = art(PAINT_DRIP, "drip", { pal });
+/** (The drawing's last pictures are yellow whatever he painted with, so it stops before them and thins away.) */
+const RUN = 340;
+const THIN = 100;
 /** A splash spreading over a piece at `t`. */
 const spread = (fx: Fx, at: At, [land, hold]: readonly [Clip, Clip], t: number, size: number) => stamp(fx, t < SPREAD ? land : hold, at, { t, size });
 /** A puddle of his yellow under a slowed piece's feet. */
@@ -56,17 +59,17 @@ export const LOOKS: Record<string, Look> = {
       },
     },
   },
-  "on:slowed": { worn: { under: true, draw: (fx, at) => stamp(fx, puddle, { x: at.x, y: at.y + 0.36 * fx.sq }) } },
+  "on:slowed": { worn: { under: true, draw: (fx, at) => void (fx.ms >= THROW && stamp(fx, puddle, { x: at.x, y: at.y + 0.36 * fx.sq })) } },
   // It's covered in one go, and comes out from under the paint as his.
   repaint: {
     touch: {
-      ms: COVERED + 60 + off.ms,
+      ms: COVERED + 60 + RUN + THIN,
       draw(fx, _, to) {
         for (const at of to) {
           const t = fx.ms - COVERED - 60;
           if (fx.ms > 60 && fx.ms < 60 + drops.ms) stamp(fx, drops, at, { t: fx.ms - 60 });
           if (t < 0) spread(fx, at, cover, fx.ms, 1.35);
-          else stamp(fx, off, at, { t, size: 1.35 });
+          else stamp(fx, off, at, { t: Math.min(t, RUN - 1), size: 1.35, alpha: Math.min(1, 1 - (t - RUN) / THIN) });
         }
       },
     },

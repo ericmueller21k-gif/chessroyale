@@ -52,8 +52,8 @@ function beam(fx: Fx, at: At): void {
 
 export const LOOKS: Record<string, Look> = {
   moonbeam: { touch: { ms: MS, draw: (fx, _, to) => to.forEach((at) => beam(fx, at)) } },
-  // Stunned: a crescent rocking over its head.
-  "on:frozen": { worn: { draw: (fx, at, left) => stamp(fx, crescent, { x: at.x + Math.sin(fx.ms / 160) * 0.08 * fx.sq, y: Math.max(fx.board.y + 0.3 * fx.sq, at.y - 0.84 * fx.sq) }, { alpha: left * 8 }) } },
+  // Stunned: a crescent rocking over its head, once the beam is down.
+  "on:frozen": { worn: { draw: (fx, at, left) => void (fx.ms >= fall.ms && stamp(fx, crescent, { x: at.x + Math.sin(fx.ms / 160) * 0.08 * fx.sq, y: Math.max(fx.board.y + 0.3 * fx.sq, at.y - 0.84 * fx.sq) }, { alpha: left * 8 })) } },
   fullmoon: {
     touch: {
       ms: MS,

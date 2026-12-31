@@ -97,6 +97,7 @@ export const LOOKS: Record<string, Look> = {
       },
     },
   },
-  "on:frozen": { worn: { draw: (fx, at) => stamp(fx, ice, { x: at.x, y: at.y - 0.05 * fx.sq }, { size: 1.05 }) } },
+  // (Nothing until the ball is there. In the blizzard the front hides that.)
+  "on:frozen": { worn: { draw: (fx, at) => void (fx.ms >= THROW && stamp(fx, ice, { x: at.x, y: at.y - 0.05 * fx.sq }, { size: 1.05 })) } },
 };
 export const STEPS = [ball, burst, ice, front, drift].flatMap((c) => c.steps);
