@@ -3,7 +3,7 @@ import { chance, dropPictures } from "./stamp.ts";
 import { STAND_IN } from "./stand-in.ts";
 import type { Fx, Look } from "./types.ts";
 
-const FILES = import.meta.glob<{ LOOKS: Record<string, Look> }>(["./*.ts", "!./index.ts", "!./types.ts", "!./stamp.ts", "!./stand-in.ts", "!./stage.ts", "!./figure.ts"]);
+const FILES = import.meta.glob<{ LOOKS: Record<string, Look> }>(["./*.ts", "!./index.ts", "!./types.ts", "!./stamp.ts", "!./stand-in.ts", "!./stage.ts", "!./figure.ts", "!./scene-battle.ts"]);
 const looks = new Map<string, Record<string, Look>>();
 
 /** Brings these champions' looks in. One whose file isn't there, or won't come, is drawn with the stand-ins. */
@@ -23,9 +23,11 @@ export function dropLooks(but: readonly string[]): void {
   dropPictures(but);
 }
 /** How one of his looks draws a kind of thing: his own, or a stand-in in his side's color while he has none. */
-export function lookOf<K extends keyof Look>(by: string, name: string | null | undefined, kind: K): NonNullable<Look[K]> {
+export function lookOf<K extends keyof typeof STAND_IN>(by: string, name: string | null | undefined, kind: K): NonNullable<Look[K]> {
   return (looks.get(by)?.[name ?? ""]?.[kind] ?? STAND_IN[kind]) as NonNullable<Look[K]>;
 }
+/** What a status of his looks like on a piece, if he has drawn that. */
+export const wornOf = (by: string, status: string): Look["worn"] => looks.get(by)?.[status]?.worn;
 export const hasLook = (by: string, name: string | null | undefined, kind: keyof Look): boolean => !!looks.get(by)?.[name ?? ""]?.[kind];
 
 /** Draws every loaded look through once, for both sides, on a canvas nobody sees, a look a step: that paints its pictures ahead. */
@@ -44,11 +46,12 @@ export function lookSteps(ids: readonly string[], sq: number): (() => void)[] {
   const to = [{ x: 32, y: 32 - sq * 3 }, { x: 32 + sq, y: 32 - sq * 2 }];
   return ids.flatMap((id) =>
     Object.values(looks.get(id) ?? {}).map((look) => () => {
-      const { touch, shot, field, wall, end } = look;
+      const { touch, shot, field, wall, worn, end } = look;
       if (touch) through(touch.ms, (fx) => touch.draw(fx, at, to));
       if (shot) through(1200, (fx) => shot.call(look, fx, at));
       if (field) through(2400, (fx, t) => field.draw(fx, at, { w: sq * 0.9, h: sq * 0.9 }, 1 - t));
       if (wall) through(1200, (fx, t) => wall.call(look, fx, { x: 0, y: 32 }, sq * 8, 1 - t));
+      if (worn) through(1200, (fx, t) => worn.draw(fx, at, 24 * (1 - t)));
       if (end) for (const why of ["hit", "used", "time", "broken"] as const) through(end.ms, (fx) => end.draw(fx, at, why));
     }),
   );

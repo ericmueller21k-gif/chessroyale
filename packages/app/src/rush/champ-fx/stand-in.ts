@@ -2,7 +2,7 @@
 import { EDGE, along, easeOut, mix } from "./stamp.ts";
 import { BODY, CHEST, type Look } from "./types.ts";
 
-export const STAND_IN: Required<Look> = {
+export const STAND_IN: Required<Omit<Look, "worn">> = {
   touch: {
     ms: 500,
     draw({ ctx, sq, ms, side }, from, to) {

@@ -30,7 +30,10 @@ export interface Fx {
 }
 
 export interface Look {
-  /** A touch, or a passive's or an ult's one moment: from the champion to the pieces it reached (none: it missed). */
+  /**
+   * A touch, or a passive's or an ult's one moment: from the champion to the pieces it reached (none: it missed). A shot, a field or a wall
+   * with a `touch` too has it played as it's sent off, `to` where it comes to lie. Pieces he sends (`do: "send"`) are LOOKS.send.touch.
+   */
   touch?: { ms: number; draw(fx: Fx, from: At, to: readonly At[]): void };
   /** Something flying, drawn where it is now. */
   shot?(fx: Fx, at: At): void;
@@ -38,6 +41,11 @@ export interface Look {
   field?: { under?: boolean; draw(fx: Fx, at: At, half: { w: number; h: number }, left: number): void };
   /** Across files, from its left end, `at` on the line it stops them at; `life` 1 to 0 as it's broken. */
   wall?(fx: Fx, at: At, width: number, life: number): void;
-  /** A shot's burst, a field's or a wall's end. (A wall's `at` is its middle.) */
+  /**
+   * On a piece for as long as something of his is on it: LOOKS.frozen.worn is his ice, LOOKS.marked.worn his mark (a status's own name,
+   * `StatusId`). `left`: steps still to go. Left out: the piece is drawn as for anyone's freeze, fire or shield.
+   */
+  worn?: { under?: boolean; draw(fx: Fx, at: At, left: number): void };
+  /** A shot's burst, a field's or a wall's end, and a field doing its thing to a piece ("hit", at the piece). A wall's `at` is its middle. */
   end?: { ms: number; draw(fx: Fx, at: At, why: "hit" | "used" | "time" | "broken"): void };
 }

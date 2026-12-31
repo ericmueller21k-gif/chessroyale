@@ -82,6 +82,11 @@ is `RUSH.champs` (settings.ts), and each champion is one file of data, `champion
 - **For the screen:** events in `ChampionEvent`; what lies or flies is `b.fields`, `b.shots` and `b.walls`, each with `by` (whose) and `look` (what to
   draw), and a status on a piece has `by` too. `side` gives the color.
 
+- **Drawing** is in `packages/app/src/rush/champ-fx/`. A champion's looks are one file, `<id>.ts` (`export const LOOKS`, by the `look` names of his
+  data; the interface is `types.ts`), loaded only when he's in one of the two decks (`index.ts`). `stamp.ts` paints a picture once and stamps it, with each
+  side's edge color. `stage.ts` hears the events and draws everything where and when it is, `figure.ts` moves the champion himself, and what has
+  no look yet gets a stand-in. See them at `?scene=rush-champ` (`&who=`, `&power=passive|ult|life`, `&side=`, `&square=40`, `&speed=`, `&at=ms`; `ChampScene.tsx`).
+
 **To write or change a champion:** edit only `data/<id>.ts` (all 22 are there, with first numbers), draw his `look`s, and put his own test in
 `packages/chess/test/rush-champion-<id>.test.ts` with the helpers in `rush-champs.ts`. `rush-champions.test.ts` already checks that his passive and his
 ult do something for either side. Each text is one plain sentence that's true to the numbers. If he needs something no part does, ask the champion
