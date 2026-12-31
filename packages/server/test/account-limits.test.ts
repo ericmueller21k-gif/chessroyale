@@ -4,7 +4,7 @@ import { SQUADS_PROTOCOL } from "@chessroyale/chess/squads";
 import { countRefused, limitedAmong, limitsOf, tradesSincePool } from "../src/account-limits.ts";
 import { createGuest, createSession, ensureSchema, publicProfile, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { handleAdmin } from "../src/admin.ts";
-import { checkIn, ensureEvents, entriesOf, eventsList, register } from "../src/events.ts";
+import { advancePayouts, checkIn, cupRecord, ensureEvents, entriesOf, eventsList, pastEvents, register } from "../src/events.ts";
 import { decide, setCase } from "../src/fairplay.ts";
 import { lockPool } from "../src/fairplay-pool.ts";
 import { LIMITED } from "../src/fairplay-schema.ts";
@@ -287,7 +287,7 @@ describe("the Weekly Cup", () => {
 });
 
 describe("every board (nobody else's has a pooled or limited account in it)", () => {
-  it("the three ladders' rows and counts, the places on them and the top tiers', and the share of players in Top N%", async () => {
+  it("the three ladders' rows and counts, the places on them and the top tiers', the share of players in Top N%, and the Weekly Cup's past winners", async () => {
     const { sql } = await db();
     const users: User[] = [];
     for (let i = 0; i < 12; i++) users.push(await player(sql, `P${i}`));
@@ -308,6 +308,16 @@ describe("every board (nobody else's has a pooled or limited account in it)", ()
       };
     };
     const third = users[2]!;
+    // (A cup that ended before the lock, its prizes not signed off yet.)
+    const cup = cupId(startOnOrAfter(NOW - 14 * DAY));
+    await sql.run("INSERT INTO events (id, kind, starts_at, status, rounds, round, ended_at, updated_at) VALUES (?, 'weekly', ?, 'checking', 3, 3, ?, ?)", cup, NOW - DAY, NOW - DAY / 2, NOW);
+    for (const [i, u] of users.slice(0, 3).entries()) {
+      await sql.run("INSERT INTO event_entries (event_id, user_id, name, seed, registered_at, checked_in_at, place) VALUES (?, ?, ?, 1500, ?, ?, ?)", cup, u.id, u.name, NOW, NOW, i + 1);
+      await sql.run("INSERT INTO event_payouts (event_id, user_id, place, coins, status) VALUES (?, ?, ?, 100, 'checked')", cup, u.id, i + 1);
+    }
+    const winners = async () => (await pastEvents(sql, NOW)).find((e) => e.id === cup)!.top.map((p) => p.name);
+    expect(await winners()).toEqual(["P0", "P1", "P2"]);
+    expect(await cupRecord(sql, users[0]!.id)).toEqual({ wins: 1, best: 1 });
     expect(await look(third)).toMatchObject({ totals: [12, 12, 12], places: [3, 3, 3] });
     // (First and second: one limited, one pooled.)
     await limit(sql, users[0]!.id);
@@ -318,6 +328,9 @@ describe("every board (nobody else's has a pooled or limited account in it)", ()
     expect(after).toMatchObject({ totals: [10, 10, 10], places: [1, 1, 1] });
     // (Top 1 of 10, where it was 3 of 12.)
     expect(after.share).toBe(10);
+    await advancePayouts(sql, NOW, async () => "waiting");
+    expect(await winners()).not.toContain("P0");
+    expect(await cupRecord(sql, users[0]!.id)).toEqual({ wins: 0, best: null });
   });
 });
 

@@ -48,7 +48,7 @@
   "server.noLobby": "Lobby konnte nicht erstellt werden. Versuch es nochmal.",
   "server.noParty": "Party konnte nicht erstellt werden. Versuch es nochmal.",
   "server.noPartyNow": "Party erstellen geht gerade nicht.",
-  "server.noJoinNow": "Party beitreten geht gerade nicht.",
+  "server.noJoinNow": "Party-Beitritt gerade unmöglich.",
   "server.noLobbyNow": "Lobby erstellen geht gerade nicht.",
   "server.noJoinLobbyNow": "Lobby-Beitritt gerade nicht möglich.",
   "server.findLobby": "Wir konnten diese Lobby nicht finden.",

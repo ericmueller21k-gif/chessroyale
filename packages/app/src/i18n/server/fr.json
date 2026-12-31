@@ -48,7 +48,7 @@
   "server.noLobby": "Impossible de créer un salon. Réessayez.",
   "server.noParty": "Impossible de créer un groupe. Réessayez.",
   "server.noPartyNow": "Groupe impossible pour l'instant.",
-  "server.noJoinNow": "Groupe inaccessible pour l'instant.",
+  "server.noJoinNow": "Groupe inaccessible en ce moment.",
   "server.noLobbyNow": "Salon impossible pour l'instant.",
   "server.noJoinLobbyNow": "Salon inaccessible pour l'instant.",
   "server.findLobby": "Nous n'avons pas trouvé ce salon.",

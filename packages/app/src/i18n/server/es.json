@@ -48,7 +48,7 @@
   "server.noLobby": "No se pudo crear la sala. Vuelve a intentarlo.",
   "server.noParty": "No se pudo crear el grupo. Vuelve a intentarlo.",
   "server.noPartyNow": "Ahora no puedes crear un grupo.",
-  "server.noJoinNow": "Ahora no puedes unirte a un grupo.",
+  "server.noJoinNow": "Ahora no puedes entrar al grupo.",
   "server.noLobbyNow": "Ahora no puedes crear una sala.",
   "server.noJoinLobbyNow": "Ahora no puedes entrar en esta sala.",
   "server.findLobby": "No encontramos esa sala.",
