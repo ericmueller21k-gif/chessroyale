@@ -64,11 +64,24 @@ export interface Unit {
   idle: number;
   /** What's on it now, each with the steps left. */
   on: { effect: StatusId; left: number; power?: number }[];
-  /** A piece's own memory (a king's next stomp, a broker's next pawn). */
+  /** A piece's own memory: steps to a king's next stomp, a broker's next pawn, a fork's next zap, a wanderer's next change of way. */
   next?: number;
+  /** A knight's hops left. While it's in the air it has the status "hopping" and nothing touches it. */
+  hops?: number;
+  /** The friends a hand has wound already. */
+  wound?: number[];
+  /** The piece of the other side it's pressed against now, if any (the screen can show it pushing). */
+  against?: number;
+  /** A king standing still between two walks. */
+  resting?: true;
 }
 
-export type StatusId = "frozen" | "slowed" | "hasted" | "shielded" | "stuck" | "hidden" | "strong" | "burning";
+/**
+ * frozen: can't walk, push or hit, and its wind waits. stuck: can't walk, but still pushes and hits. hidden: the other side can't see it (the
+ * computer may not use it either). strong: `power` percent more push and hit. slowed, hasted: `power` percent. burning: `power` damage a step.
+ * shielded: takes no damage and can't be turned. hopping and shoved are the rules' own (a knight in the air; a piece being knocked back).
+ */
+export type StatusId = "frozen" | "slowed" | "hasted" | "shielded" | "stuck" | "hidden" | "strong" | "burning" | "hopping" | "shoved";
 
 export type CardId = string;
 export type Rarity = "common" | "uncommon" | "rare" | "legendary";
@@ -107,7 +120,7 @@ export type CardEffect =
   | { do: "wind"; who: "yours"; where: "file" | "wide" | "board"; notches: number }
   | { do: "unwind"; who: "theirs"; where: "file" | "wide" | "board"; notches: number }
   | { do: "send"; kind: UnitKind; count: number; where: "file" | "wide" | "spread"; notches: number }
-  | { do: "swap"; who: "theirs" | "all" }
+  | { do: "swap"; who: "theirs"; where: "file" | "wide" | "board"; count: number }
   | { do: "wall"; ranks: 1 | 2; steps: number; hp: number }
   | { do: "zapSame"; where: "file" | "board"; amount: number }
   | { do: "bar"; amount: number }
@@ -144,6 +157,8 @@ export interface Battle {
   units: Unit[];
   walls: Wall[];
   nextId: number;
+  /** Steps left of everything being drawn to the middle (the "pull" part), 0 when nothing is. */
+  pull: number;
   over: { winner: Side | null; why: "points" | "time" } | null;
 }
 
