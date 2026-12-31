@@ -32,7 +32,7 @@ export const socketRefusal = (a: ChatSocket | null | undefined): string | null =
 export const socketChatNo = (say: unknown, message: string, now: number) => ({ t: "chatNo" as const, say: String(say ?? "").slice(0, 40), reason: "typed" as const, retryAt: now, message, now });
 export const TYPED_OFF = "Turn on chat to type.";
 export const typedTooLong = (max: number) => `Messages are at most ${max} characters.`;
-export const typedWait = (gapMs: number) => `One message every ${Math.round(gapMs / 1000)} s.`;
+const typedWait = (gapMs: number) => `One message every ${Math.round(gapMs / 1000)} s.`;
 /**
  * To one who typed, in a 1 v 1, when the other player won't see it: their chat is off ("off"), or typed lines are off there (a device
  * with chat's opt-in off: "typed"). Never for a mute.

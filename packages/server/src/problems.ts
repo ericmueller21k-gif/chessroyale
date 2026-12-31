@@ -37,13 +37,13 @@ export interface Where {
   code: string | null;
 }
 /** What every request says about the device: the app's build, the device, and the account if signed in. */
-export interface Diag {
+interface Diag {
   version: string;
   device: { ua: string; viewport: string; memory: number | null };
   account: string | null;
 }
 /** One error from a device, with where the app was and its breadcrumbs then. */
-export interface DeviceError {
+interface DeviceError {
   kind: string;
   message: string;
   stack: string;
@@ -62,7 +62,7 @@ export interface Report {
   trail: string[];
   recent: { kind: string; message: string }[];
 }
-export type Problem = { kind: "errors"; diag: Diag; errors: DeviceError[] } | Report;
+type Problem = { kind: "errors"; diag: Diag; errors: DeviceError[] } | Report;
 
 // ---------------- Reading a request ----------------
 
@@ -115,7 +115,7 @@ function cleanDiag(b: Record<string, unknown>): Diag {
 }
 
 /** What a request's body says it is (read before anything else in it, for the rate limits); null if nothing we take. */
-export function problemKind(body: unknown): "errors" | ReportKind | null {
+function problemKind(body: unknown): "errors" | ReportKind | null {
   const k = obj(body).kind;
   return k === "errors" ? k : (REPORT_KINDS.find((r) => r === k) ?? null);
 }
@@ -331,7 +331,7 @@ async function readVersion(env: ProblemsEnv): Promise<string> {
 }
 let versionRead: Promise<string> | null = null;
 /** This deploy's version (the app build's version.json, through the assets binding), read once per instance. */
-export function serverVersion(env: ProblemsEnv): Promise<string> {
+function serverVersion(env: ProblemsEnv): Promise<string> {
   versionRead ??= readVersion(env).then((v) => {
     // (Not found: asked again next time.)
     if (v === "unknown") versionRead = null;
@@ -350,7 +350,7 @@ export const trimStack = (stack: string) =>
     .slice(0, 1000);
 
 /** Where a server error happened: what (fetch, cron, or a Durable Object's Class.method), its route and lobby code. */
-export interface ServerWhere {
+interface ServerWhere {
   kind: string;
   route: string;
   code?: string | null;

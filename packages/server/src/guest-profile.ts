@@ -6,7 +6,7 @@ import { profile, type Profile, type Sql, type User } from "./accounts.ts";
  * users row, no session and no database read. It's the profile every new account starts with, made by the same code (`profile`) over a
  * store that holds nothing and keeps nothing (NO_STORE), so its shape always matches what the app reads.
  */
-export const GUEST_ID = "guest";
+const GUEST_ID = "guest";
 
 /** A store with nothing in it that keeps nothing: every read is empty, every write goes nowhere. */
 const NO_STORE: Sql = {

@@ -145,8 +145,8 @@ export const TOWER_COLUMNS: { table: string; column: string; type: string; then?
   { table: "tower_shop", column: "shelf", type: "TEXT" },
 ];
 
-export type TowerKind = "solo" | "party";
-export type RunStatus = "open" | "top" | "out" | "abandoned";
+type TowerKind = "solo" | "party";
+type RunStatus = "open" | "top" | "out" | "abandoned";
 
 /** A tower_runs row as stored. */
 interface RunRow {
@@ -210,7 +210,7 @@ export interface Fight {
  * first floor alone begins, when the copy is still on its party floor), so the party climbs on from there. A copy from before has
  * neither: its floor stands for both (no party copies existed before this PR).
  */
-export interface PartyMembers {
+interface PartyMembers {
   run: string;
   uids: string[];
   alone?: true;
@@ -326,7 +326,7 @@ export interface TowerState {
 }
 
 /** An answer: its HTTP status and body. */
-export interface TowerAnswer {
+interface TowerAnswer {
   status: number;
   body: Record<string, unknown>;
 }
@@ -649,7 +649,7 @@ export async function towerState(sql: Sql, userId: string, pool: readonly string
 }
 
 /** POST /api/tower/notice: the squad heads-up's "Don't show this again", ticked (Dec 4): never shown to this account again. */
-export async function towerNoticeOff(sql: Sql, userId: string): Promise<void> {
+async function towerNoticeOff(sql: Sql, userId: string): Promise<void> {
   await sql.run("UPDATE users SET tower_notice_off = 1 WHERE id = ?", userId);
 }
 
@@ -1170,7 +1170,7 @@ export async function setTowerFloor(sql: Sql, userId: string, now: number, body:
 const SOLO_RESTING: TowerAnswer = { status: 503, body: { message: pausedLine("solo"), paused: "solo" } };
 
 /** What the routes need from the Worker: the kill switches, and whether test switches are on here. */
-export interface TowerEnv {
+interface TowerEnv {
   /** The bosses resting (kill switches): never dealt. */
   off: readonly string[];
   /** Solo resting (PAUSE_SOLO): no new run or floor; a floor under way still answers, finishes and stops (a match running finishes). */
@@ -1368,7 +1368,7 @@ export const towerDeletes = (userId: string): Stmt[] => [
  * What a party's START does, from its people's copies now: their run on together from the party's floor (`back`: each copy above it,
  * played on alone, and its floor now: it goes back), or a new one (`ends`: the open copies it replaces).
  */
-export type PartyPlan =
+type PartyPlan =
   | { kind: "continue"; run: string; floor: number; back: { uid: string; floor: number }[] }
   | { kind: "new"; ends: { uid: string; floor: number }[] }
   | { kind: "host"; uid: string; floor: number; turns: boolean };

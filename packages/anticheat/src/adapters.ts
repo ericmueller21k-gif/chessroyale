@@ -26,7 +26,7 @@ export interface CrowdBoard {
 }
 
 /** What the lobby knows of one person's pick this round (round.picks): think time, page switches, a premove the server held ahead. */
-export interface CrowdPickFacts {
+interface CrowdPickFacts {
   thinkMs?: number;
   away?: number;
   premove?: boolean;
@@ -118,7 +118,7 @@ export interface SquadsPickBoard {
 }
 
 /** One person's Squads pick: think time, a Stockfish token's lines on their screen, a teammate's same pick made first. */
-export interface SquadsPickFacts {
+interface SquadsPickFacts {
   move: string;
   thinkMs: number;
   engineToken?: true;

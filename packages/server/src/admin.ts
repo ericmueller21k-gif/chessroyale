@@ -112,7 +112,7 @@ function tokenOk(env: AdminEnv, request: Request): boolean {
 
 // ---------------- The evidence ----------------
 
-export interface CaseRow {
+interface CaseRow {
   userId: string;
   name: string;
   status: Case["status"];
@@ -155,7 +155,7 @@ const LONG_POOLED = (c: string, cutoff: number) =>
 const longCutoff = (now: number) => now - FAIRPLAY.anticheat.personAfterDays * DAY;
 
 /** One of longPooled's players. */
-export interface LongPooled {
+interface LongPooled {
   userId: string;
   name: string;
   reason: string | null;
@@ -494,7 +494,7 @@ export async function fairPlayDigest(sql: Sql, now: number): Promise<string> {
 }
 
 /** Every pooled player's id, in id order: how many there are, and where each download file starts. */
-export async function poolIds(sql: Sql): Promise<string[]> {
+async function poolIds(sql: Sql): Promise<string[]> {
   return (await sql.all<{ user_id: string }>("SELECT user_id FROM fairplay_cases WHERE status = 'pool' ORDER BY user_id")).map((r) => r.user_id);
 }
 
@@ -539,7 +539,7 @@ export async function poolExport(sql: Sql, now: number, after = ""): Promise<{ e
 }
 
 /** One judged pick as evidence: moves in SAN, whether it counted (and why not), the crowd, time and look-aways. */
-export interface EvidenceMove {
+interface EvidenceMove {
   ply: number;
   /** Move number and side, as players read it ("23. Nf3", "23... Nf6"). */
   moveNo: string;
@@ -604,7 +604,7 @@ function evidenceMove(m: FairMove): EvidenceMove {
   };
 }
 
-export interface CaseDetail {
+interface CaseDetail {
   /** (joinedAt null: the account was deleted and its fair-play file kept.) */
   player: { id: string; name: string; joinedAt: number | null; signedIn: boolean; email: string | null; onlineMatches: number };
   case: Case | null;
@@ -886,7 +886,7 @@ export async function handleAdmin(
 }
 
 /** Any email address in a text, hidden ("[email]"): what the automated reviewer reads carries none. */
-export const noEmails = <T extends string | null>(s: T): T => (s === null ? s : (s.replace(/[^\s@<>"'(),;:]+@[^\s@<>"'(),;:]+\.[^\s@<>"'(),;:]+/g, "[email]") as T));
+const noEmails = <T extends string | null>(s: T): T => (s === null ? s : (s.replace(/[^\s@<>"'(),;:]+@[^\s@<>"'(),;:]+\.[^\s@<>"'(),;:]+/g, "[email]") as T));
 /** Who decided, as the reviewer reads it: an admin is "admin", never their email. */
 const byForReviewer = <T extends string | null>(by: T): T => (by !== null && by.startsWith("admin:") ? ("admin" as T) : noEmails(by));
 
@@ -895,7 +895,7 @@ const byForReviewer = <T extends string | null>(by: T): T => (by !== null && by.
  * log and decisions included ("admin"), nor any typed in a reason, an appeal or a reply. (caseDetail already leaves out the player's
  * email and the reported chat lines for it.)
  */
-export function forReviewer(d: CaseDetail): CaseDetail {
+function forReviewer(d: CaseDetail): CaseDetail {
   return {
     ...d,
     player: { ...d.player, email: null },
@@ -969,7 +969,7 @@ export const adminCsp = (nonce: string) =>
  * the latest `rows` of all `ids`, and the download a file per FAIRPLAY.pool.exportPage players.
  */
 /** The pool list's (and the digest's) words for a player's way out (PoolRow.release). */
-export const RELEASE_LINES = {
+const RELEASE_LINES = {
   suggest: `Looks human now: Release?`,
   twice: "Pooled twice: a person decides from the whole history.",
 } as const;

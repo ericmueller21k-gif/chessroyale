@@ -123,7 +123,7 @@ const listOf = (v: unknown, max: number, ok: (s: string) => boolean): string[] |
  * A dungeon's id, or null: only a maze whose runs are kept (core's `DUNGEON_TOKENS.saved`), so an account can't fill the table with rows
  * under ids of its own making.
  */
-export const dungeonIdOf = (v: unknown, kept: readonly string[] = DUNGEON_TOKENS.saved): string | null => (typeof v === "string" && SLUG.test(v) && kept.includes(v) ? v : null);
+const dungeonIdOf = (v: unknown, kept: readonly string[] = DUNGEON_TOKENS.saved): string | null => (typeof v === "string" && SLUG.test(v) && kept.includes(v) ? v : null);
 
 /** The run checked and rebuilt from the fields it should have (any other field dropped, `fight` null), or null when anything is off. */
 export function dungeonRunOf(v: unknown): DungeonRun | null {

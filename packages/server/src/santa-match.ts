@@ -50,7 +50,7 @@ export interface ClausHold {
 }
 
 /** The fair-play case log's `by` for a hold (an automatic source: fairplay.ts AUTOMATIC). */
-export const SANTA_SOURCE = "santa";
+const SANTA_SOURCE = "santa";
 
 /** Every prize hold's source (Santa's, the Abominable Snowman's): a watch only these opened says nothing against a later clean win. */
 export const PRIZE_SOURCES: readonly string[] = [SANTA_SOURCE, "snowman"];
@@ -109,7 +109,7 @@ export const TOO_FEW_JUDGED = "too few judged moves to clear";
 export const TOO_MANY_UNCOUNTED = "too many turns uncounted to clear";
 
 /** Why a clean win waits (Santa's: settleWin's `noRun`). */
-export const NO_RUN = "no saved run through the maze got to him yet";
+const NO_RUN = "no saved run through the maze got to him yet";
 
 /** The account's hold of a prize, or null. */
 export async function holdOf(k: PrizeKind, sql: Sql, userId: string): Promise<ClausHold | null> {
@@ -308,7 +308,7 @@ export const santaPrize = (sql: Sql, userId: string): Promise<SantaPrize> => pri
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
 export const SIGN_IN_FOR_SANTA = "Sign in to face Santa.";
-export const SANTA_NOT_STARTED = "Santa's match couldn't start. Try again.";
+const SANTA_NOT_STARTED = "Santa's match couldn't start. Try again.";
 
 /** What makes a lobby under a code (the Worker's: the lobby object's create), answering false when the code is taken. */
 export type SantaLobbyMaker = (code: string, overrides: NonNullable<LobbyRecord["overrides"]>, party: PartyLobby) => Promise<boolean>;

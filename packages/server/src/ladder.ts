@@ -36,7 +36,7 @@ export const LADDER_ROWS_SQL = `SELECT r.user_id, r.ladder, r.games, r.wins, r.l
  * (mode-ranks-schema.ts), so `ladder IS NOT NULL` (ranked_modes_board's own WHERE) is the whole test. 1st places as its wins; no losses,
  * draws or streak are kept.
  */
-export const modeLadderRowsSql = (mode: RankMode) => `SELECT r.user_id, r.ladder, r.games, r.wins, 0 AS losses, 0 AS draws, 0 AS streak, u.name, u.email
+const modeLadderRowsSql = (mode: RankMode) => `SELECT r.user_id, r.ladder, r.games, r.wins, 0 AS losses, 0 AS draws, 0 AS streak, u.name, u.email
   FROM ranked_modes r JOIN users u ON u.id = r.user_id
   WHERE r.mode = '${mode}' AND r.ladder IS NOT NULL AND r.user_id NOT IN ${LEFT_OUT} ORDER BY r.ladder DESC, r.user_id DESC LIMIT ?`;
 

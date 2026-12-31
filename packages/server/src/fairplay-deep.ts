@@ -45,23 +45,23 @@ export async function takeBudget(sql: Sql, now: number, n = 1, key = "", cap: nu
 }
 
 /** Gives `n` searches back to today's budget (searches taken and never sent). */
-export async function giveBudget(sql: Sql, now: number, n: number, key = ""): Promise<void> {
+async function giveBudget(sql: Sql, now: number, n: number, key = ""): Promise<void> {
   if (n > 0) await sql.run("UPDATE fairplay_budget SET searches = MAX(0, searches - ?) WHERE day = ?", n, new Date(now).toISOString().slice(0, 10) + key);
 }
 
 /** Where a search's budget comes from: the day's (the default), or a share of it (1 v 1's: fairplay-duel.ts). */
-export interface Budget {
+interface Budget {
   take(n: number): Promise<boolean>;
   give(n: number): Promise<void>;
 }
-export const dayBudget = (sql: Sql, now: number): Budget => ({ take: (n) => takeBudget(sql, now, n), give: (n) => giveBudget(sql, now, n) });
+const dayBudget = (sql: Sql, now: number): Budget => ({ take: (n) => takeBudget(sql, now, n), give: (n) => giveBudget(sql, now, n) });
 
 /**
  * Every legal move of a position scored, one search a group (moveGroups), the whole position's budget taken before the first search:
  * a day's budget never runs out halfway through a position, its searches thrown away (the review of #610, m4). `scores` null when the
  * budget is short or the server doesn't answer (the searches it never made go back to the budget); `made`: the searches sent.
  */
-export async function searchPosition(
+async function searchPosition(
   sql: Sql,
   search: DeepSearch,
   fen: string,

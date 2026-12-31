@@ -133,7 +133,7 @@ export function rideHeard(a: RefRide, candidates: readonly string[], id: string,
 }
 
 /** What a refereed ride's search came to: the step's answer (a candidate's position, or RIDE_STAY: nobody rides), the gain it found, and which look the pick is from. */
-export interface RefRidePick {
+interface RefRidePick {
   answer: string;
   gain: number | null;
   from: "look" | "glance" | "none";

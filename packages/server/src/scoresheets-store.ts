@@ -236,7 +236,7 @@ export function countStatements(userId: string, game: string, at: number, counts
 }
 
 /** What one game added to an etching (`plus`), and what's been added since (`later`: a game that ended after it), so its total then is known. */
-export interface EtchAdded {
+interface EtchAdded {
   plus: EtchCounts;
   later: EtchCounts;
 }

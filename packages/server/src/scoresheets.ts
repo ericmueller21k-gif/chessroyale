@@ -47,7 +47,7 @@ async function holdsForgeable(sql: Sql, userId: string, resident: boolean): Prom
 }
 
 /** A buy's answer: the forge it gave (as stored), your unused forges and your coins. */
-export type ForgeBuy = { ok: true; forge: ForgeView; forges: ForgeView[]; coins: number } | { ok: false; status: number; message: string; short?: true; price?: number };
+type ForgeBuy = { ok: true; forge: ForgeView; forges: ForgeView[]; coins: number } | { ok: false; status: number; message: string; short?: true; price?: number };
 
 /** The forge a buy (op `op`) gave, as stored. */
 async function boughtForge(sql: Sql, op: string): Promise<ForgeView | null> {
@@ -99,7 +99,7 @@ export async function buyForge(
 }
 
 /** A use's answer: the etching it made, the copy's etchings now, and your unused forges. */
-export type ForgeUse = { ok: true; etching: EtchingView; item: string; etchings: EtchingView[]; forges: ForgeView[] } | { ok: false; status: number; message: string };
+type ForgeUse = { ok: true; etching: EtchingView; item: string; etchings: EtchingView[]; forges: ForgeView[] } | { ok: false; status: number; message: string };
 
 /** The etching a forge made (from its row, as stored), the copy's etchings now and your forges: every attempt at a use answers this. */
 async function usedForge(sql: Sql, userId: string, forgeId: string): Promise<ForgeUse | null> {

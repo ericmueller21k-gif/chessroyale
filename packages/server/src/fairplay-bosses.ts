@@ -162,7 +162,7 @@ export async function recordBossBattle(sql: Sql, userId: string, r: BossRecord, 
 }
 
 /** A player's strengths as recorded with a battle and weighed by the guard. */
-export interface OnlineStrength {
+interface OnlineStrength {
   /** Fair play's reference strength (their judged matches, else their rating). */
   strength: number | null;
   /** Whether it rests on FAIRPLAY.bosses.solidMatches judged matches or more (else it's thin: core guardStrength). */
@@ -172,7 +172,7 @@ export interface OnlineStrength {
 }
 
 /** A player's online strength now: fair play's reference strength (their judged matches, else their rating), and their 1 v 1 rating. */
-export async function onlineStrength(sql: Sql, userId: string): Promise<OnlineStrength> {
+async function onlineStrength(sql: Sql, userId: string): Promise<OnlineStrength> {
   const row = await sql.first<{ rating: number | null; duel: number | null; perfs: string | null }>(
     `SELECT u.rating AS rating,
        (SELECT r.rating FROM ranked_1v1 r WHERE r.user_id = ?1 AND r.games >= ?2) AS duel,
@@ -198,7 +198,7 @@ export async function onlineStrength(sql: Sql, userId: string): Promise<OnlineSt
 }
 
 /** The strengths a player's battles and their strength now say, as the guard weighs them (core guardStrength: the most generous). */
-export function knownStrengths(now: OnlineStrength, battles: readonly Pick<BossBattleRow, "strength" | "solid" | "duel">[]): KnownStrength[] {
+function knownStrengths(now: OnlineStrength, battles: readonly Pick<BossBattleRow, "strength" | "solid" | "duel">[]): KnownStrength[] {
   const known: KnownStrength[] = [];
   for (const k of [now, ...battles.map((b) => ({ strength: b.strength, solid: b.solid === 1, duel: b.duel }))]) {
     if (typeof k.strength === "number") known.push({ strength: k.strength, solid: k.solid });

@@ -1347,7 +1347,7 @@ export async function writeRewardQueue(
 }
 
 /** Whether Squads' rank is recorded now (mode-ranks.ts modeRanksOn) and ranked's leave rules apply (not PAUSE_LEAVE_PENALTIES). */
-export interface SquadsRanks {
+interface SquadsRanks {
   on: boolean;
   penalties: boolean;
 }
@@ -1356,7 +1356,7 @@ export interface SquadsRanks {
  * What a reward's Squads rank needs (mode-ranks.ts recordModeRank): the lobby's squads, how they left, and whether its place can be
  * compared with every other squad's yet (`settled`: squadsSettled).
  */
-export interface SquadsRankWork {
+interface SquadsRankWork {
   entrants: SquadEntrant[];
   leave: boolean;
   penalties: boolean;
@@ -1504,7 +1504,7 @@ export async function writeRank(sql: Sql, code: string, created: number, r: Squa
  * Squads' daily cap (SQUADS_LOBBY.rewardsPerDay): fewer than that many Squads placement rewards (crates) in the account's ledger
  * since the UTC day began, checked in the same statement as this one goes in (two lobbies ending at once can't both pass it).
  */
-export const squadsDailyCap =
+const squadsDailyCap =
   (now: number) =>
   (account: string): Cond =>
     cond(

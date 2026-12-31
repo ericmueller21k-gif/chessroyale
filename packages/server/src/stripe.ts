@@ -14,12 +14,12 @@ import type { OursAtStripe, PaidSession, SendRefund } from "./purchases.ts";
  */
 
 /** Stripe's API, and the version every call asks for (the shapes read here: a Checkout Session, a Refund, a Charge, a Dispute). */
-export const STRIPE_API = "https://api.stripe.com";
+const STRIPE_API = "https://api.stripe.com";
 export const STRIPE_VERSION = "2024-06-20";
 /** A call gives up after this long (Stripe answers in well under a second; a Worker request has its own limits). */
 const CALL_MS = 10_000;
 /** The webhook's signature is good for this long after Stripe signed it (Stripe's own default tolerance). */
-export const SIGNATURE_TOLERANCE_S = 300;
+const SIGNATURE_TOLERANCE_S = 300;
 
 /** The Worker's Stripe settings: the secret key (sk_test_… or sk_live_…) and the webhook endpoint's signing secret (whsec_…). */
 export interface StripeEnv {
@@ -130,7 +130,7 @@ const TAX_MS = 10 * 60_000;
  * Whether checkouts add Stripe's automatic tax: only while the account has Stripe Tax on (the brief: "only if the account has it on";
  * turned on with automatic tax and no tax settings, Stripe refuses every session). Unknown (the read failed): the last answer, else off.
  */
-export async function taxOn(stripe: Stripe, now: number): Promise<boolean> {
+async function taxOn(stripe: Stripe, now: number): Promise<boolean> {
   if (taxCache && taxCache.test === stripe.test && now - taxCache.at < TAX_MS) return taxCache.on;
   try {
     const s = await stripe.call<{ status?: string }>("GET", "/v1/tax/settings");
@@ -236,7 +236,7 @@ export function paidSession(s: CheckoutSession): PaidSession {
 // ---------------- Refunds ----------------
 
 /** A Refund as Stripe answers it (only what we read). */
-export interface StripeRefund {
+interface StripeRefund {
   id: string;
   amount: number;
   status: string | null;

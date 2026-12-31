@@ -12,9 +12,9 @@ import { SQUADS_PROTOCOL, type NetParty, type NetTowerFloorAt, type NetTowerPlan
  * (squads-do.ts) runs this and asks the matchmaker.
  */
 
-export type PartyOutgoing = PartyServerMessage extends infer M ? (M extends { now: number } ? Omit<M, "now"> : never) : never;
+type PartyOutgoing = PartyServerMessage extends infer M ? (M extends { now: number } ? Omit<M, "now"> : never) : never;
 
-export interface PartyIO {
+interface PartyIO {
   now(): number;
   send(memberId: string, msg: PartyOutgoing): void;
   /** Closes a member's sockets (someone kicked). */
@@ -23,7 +23,7 @@ export interface PartyIO {
   random?(): string;
 }
 
-export interface PartyMember {
+interface PartyMember {
   id: string;
   name: string;
   token: string;
@@ -205,7 +205,7 @@ const PARTY_ASK_MS = 15_000;
 const hex = (n: number) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => b.toString(16).padStart(2, "0")).join("");
 
 /** What the matchmaker answers a party (as for PLAY): a lobby, or "busy, you're in line" with the ticket to ask again with. */
-export type PartyQueueAnswer =
+type PartyQueueAnswer =
   | { code: string; ticket?: string }
   | { busy: true; ticket: string; position: number; waitSeconds: number; retryMs: number; message: string };
 

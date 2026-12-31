@@ -639,7 +639,7 @@ async function settlesWithin(run: Promise<void>, ms: number): Promise<boolean> {
  * the fallbacks would only add work to a database already refusing it (staging, Dec 17: reports/load/), and a ledger trigger
  * passed over would never be made again (review of #1505).
  */
-export const refusedStatement = (e: unknown): boolean => /SQLITE_/.test(String(e));
+const refusedStatement = (e: unknown): boolean => /SQLITE_/.test(String(e));
 
 /** D1 itself failed (overloaded, reset, its connection lost), whatever the statement: no fault of the row being worked on. */
 export const databaseDown = (e: unknown): boolean => /D1_ERROR|D1 DB|Network connection lost/.test(String(e)) && !refusedStatement(e);
@@ -739,7 +739,7 @@ export const ICONS = ["♟", "♞", "♝", "♜", "♛", "♚", "🦁", "🦊", 
  * A player's drawn icon: a 48 × 48 PNG as a data URL, at most 16 KB. The PNG's
  * signature and its header's size are checked, so nothing else gets stored.
  */
-export const PIXEL_ICON_SIZE = 48;
+const PIXEL_ICON_SIZE = 48;
 const MAX_ICON_CHARS = 16_000;
 export function isPixelIcon(icon: unknown): icon is string {
   const prefix = "data:image/png;base64,";
@@ -892,7 +892,7 @@ export const getUser = (sql: Sql, id: string) =>
 /** An account's columns as a session's read brings them (`users` as `u`): userFromToken's read, and the ban gate's (ban-gate.ts). */
 export const SESSION_ACCOUNT = "u.id, u.name, u.icon, u.email, u.google_sub, u.pass_at, u.created_at, u.pawn_color, u.resident, u.name_held, u.pick_name, u.name_changed_at";
 /** A live or expired session's open account and when the session ends; null: no such session, or a closed account's. */
-export type SessionAccount = (User & { expires_at: number }) | null;
+type SessionAccount = (User & { expires_at: number }) | null;
 /**
  * What the ban gate read at the start of a request, for that request alone (Dec 22; docs/decisions/2026-12-22-session-read-once.md): kept
  * by the Request itself, never by its token, so no other request can meet it. Handed on once, and never after a session ended here: whoever
@@ -934,7 +934,7 @@ export async function userFromToken(sql: Sql, token: string | null | undefined, 
 }
 
 /** Marks an account as seen now (what "online" counts). Written at most every 15 s per account. */
-export async function touchUser(sql: Sql, userId: string, now: number): Promise<void> {
+async function touchUser(sql: Sql, userId: string, now: number): Promise<void> {
   await sql.run("UPDATE users SET last_seen = ? WHERE id = ? AND last_seen < ?", now, userId, now - 15_000);
 }
 
@@ -1194,7 +1194,7 @@ async function adoptGoogleEmail(sql: Sql, userId: string, { email, link }: SignI
 const HOUR = 3_600_000;
 const CODE_DAY = 86_400_000;
 
-export type CodeStart =
+type CodeStart =
   /** Emailed: a new code, or (`again`) the live one sent again. `long`: a long code (past the address's wrong codes for the day). */
   | { ok: true; code: string; again: boolean; long: boolean }
   /** Not emailed (the hour's sends are used), but the newest code emailed to the address still works: the app asks for it. */
@@ -1413,7 +1413,7 @@ export interface MatchResult {
 const count = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? Math.max(0, Math.min(500, Math.round(n))) : null);
 const flag = (b: unknown) => (b === true ? 1 : b === false ? 0 : null);
 /** A move in SAN (e.g. Nxe5, O-O-O, e8=Q+), or null. */
-export const cleanSan = (m: unknown) => (typeof m === "string" && /^(?:[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?|O-O(?:-O)?)[+#]?$/.test(m) ? m : null);
+const cleanSan = (m: unknown) => (typeof m === "string" && /^(?:[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?|O-O(?:-O)?)[+#]?$/.test(m) ? m : null);
 /** The largest average move score a result keeps (either sign): far past any real one, so only a made-up value is held to it. */
 const AVG_SCORE_MAX = 1_000_000;
 
@@ -1759,7 +1759,7 @@ export async function profile(
 // ---------------- Public profiles ----------------
 
 /** Crowd stats on a profile. A stat is null when none of the results it counts has it recorded. */
-export interface CrowdStats {
+interface CrowdStats {
   games: number;
   wins: number;
   avgPlace: number | null;
@@ -1769,7 +1769,7 @@ export interface CrowdStats {
   brilliant: number | null;
 }
 
-export interface RaidStats {
+interface RaidStats {
   raids: number;
   /** Different bosses (tiers) beaten online (a solo win is the browser's word). */
   bossesBeaten: number;
@@ -1893,7 +1893,7 @@ const sumOf = (rows: ResultRow[], pick: (r: ResultRow) => number | null) => {
 };
 const pct = (part: number | null, whole: number | null) => (part === null || !whole ? null : Math.round((100 * part) / whole));
 
-export function crowdStats(rows: ResultRow[]): CrowdStats {
+function crowdStats(rows: ResultRow[]): CrowdStats {
   const cuts = sumOf(rows, (r) => r.cuts);
   return {
     games: rows.length,
@@ -1905,7 +1905,7 @@ export function crowdStats(rows: ResultRow[]): CrowdStats {
   };
 }
 
-export function raidStats(rows: ResultRow[]): RaidStats {
+function raidStats(rows: ResultRow[]): RaidStats {
   const standing = rows.filter((r) => r.survived !== null);
   return {
     raids: rows.length,
@@ -2134,7 +2134,7 @@ export type BuyRefused = { ok: false; short?: true; price?: number; message: str
 export const otherPrice = (shown: unknown, price: number): BuyRefused | null =>
   shown === undefined || shown === price || price === 0 ? null : { ok: false, price, message: shown === NO_PRICE ? PAGE_TOO_OLD : priceMoved(price) };
 /** What a coin buy's route passes on as `shown`: the price its request says, or NO_PRICE when it says none. */
-export const NO_PRICE = Symbol("no price");
+const NO_PRICE = Symbol("no price");
 export const shownPrice = (body: { price?: unknown } | null | undefined): unknown => (body?.price === undefined ? NO_PRICE : body.price);
 
 /**
@@ -2143,7 +2143,7 @@ export const shownPrice = (body: { price?: unknown } | null | undefined): unknow
  * page showed (otherPrice).
  */
 /** A retired chat pack's refusal (core/chat.ts `retired`). */
-export const RETIRED_PACK_OFF_SALE = SERVER_LINES.packOffSale;
+const RETIRED_PACK_OFF_SALE = SERVER_LINES.packOffSale;
 
 export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: number, admin = false, shown?: unknown): Promise<{ ok: true; shop: ShopState } | BuyRefused> {
   const item = typeof itemId === "string" ? shopItem(itemId) : undefined;
@@ -2303,7 +2303,7 @@ export async function buyShopCrates(
 }
 
 /** Which place a board goes in: White's, Black's, or both (what an app from before Dec 30 means). */
-export type BoardPlace = BoardSide | "both";
+type BoardPlace = BoardSide | "both";
 const isPlace = (v: unknown): v is BoardPlace => v === "w" || v === "b" || v === "both";
 
 /**

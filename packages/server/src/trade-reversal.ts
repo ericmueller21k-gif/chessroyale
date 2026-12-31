@@ -61,7 +61,7 @@ export const REVERSAL_LINES = {
 const copies = (n: number) => (n === 1 ? "1 copy" : `${n} copies`);
 
 /** What Reverse does with a copy: `back` to its giver; the rest stay where they are (with its giver already, deleted, moved on, no giver). */
-export type CopyFate = "back" | "home" | "gone" | "moved" | "noGiver";
+type CopyFate = "back" | "home" | "gone" | "moved" | "noGiver";
 
 export interface ReversalCopy {
   item: string;
@@ -92,7 +92,7 @@ export interface ReversalSide {
   banned: boolean;
 }
 
-export interface ReversalPlan {
+interface ReversalPlan {
   trade: { id: string; status: string; version: number; createdAt: number; endedAt: number | null };
   a: ReversalSide;
   b: ReversalSide;
@@ -104,7 +104,7 @@ export interface ReversalPlan {
 }
 
 /** One side's count in a reversal: of the copies it gave, how many go back to it now, how many it has already, and how many can't come back now. */
-export interface SideTally {
+interface SideTally {
   side: ReversalSide;
   gave: number;
   back: number;

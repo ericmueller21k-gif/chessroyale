@@ -25,7 +25,7 @@ export interface Ticket {
 }
 
 /** A group of tickets to seat together, in lobbies of their own (`key`: the group's lobby line, e.g. a skill band). */
-export interface TicketGroup {
+interface TicketGroup {
   key: string;
   tickets: Ticket[];
 }
@@ -189,9 +189,9 @@ const SEATING_KEEP_MS = 60_000;
 export const PLAYING_KEEP_MS = 3 * 3_600_000;
 
 /** Ranked 1 v 1: a search whose ticket left the line without a Cancel goes on with its wait if it asks again within this long. */
-export const WAITED_KEEP_MS = 60_000;
+const WAITED_KEEP_MS = 60_000;
 
-export const queueConfig = (): QueueConfig => ({ ...CAPACITY.queue, maxPlayers: CAPACITY.overload.maxPlayers });
+const queueConfig = (): QueueConfig => ({ ...CAPACITY.queue, maxPlayers: CAPACITY.overload.maxPlayers });
 
 /**
  * One search of an app (`info.search`; the app's duel.ts): `tab` is random for each time the app opens, `n` counts its searches. A search

@@ -38,7 +38,7 @@ export function duelLockSettings(times: number = FAIRPLAY.anticheat.lockTimes, d
 }
 
 /** A pooled player's place in the pool. */
-export interface PoolState {
+interface PoolState {
   /** Pooled within `againDays` of a release: a person decides, never an automatic release. */
   again: boolean;
   /** Locked: pooled until a person removes them; their own moves are no longer scored. */
@@ -48,7 +48,7 @@ export interface PoolState {
 }
 
 /** What a pooled player's pool games say: the lock, a release, or nothing yet; with the reads behind it (the case page shows them). */
-export interface PoolRead {
+interface PoolRead {
   action: "none" | "lock" | "release";
   why: string;
   /** The lock's read: their pool games at `lockTimes` times the review bars. */

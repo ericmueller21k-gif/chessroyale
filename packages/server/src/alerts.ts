@@ -46,7 +46,7 @@ export interface DiscordPost {
   content: string;
   allowed_mentions: { parse: ("everyone" | "users")[]; users?: string[] };
 }
-export type Post = (body: DiscordPost) => Promise<void>;
+type Post = (body: DiscordPost) => Promise<void>;
 
 export const SIGNALS = {
   play: "errors on the match, lobby and queue routes",
@@ -67,7 +67,7 @@ interface SignalState {
   last: number[];
 }
 
-export interface AlertState {
+interface AlertState {
   signals: Record<Signal, SignalState>;
   /** The Central day of the last digest ("2026-11-10"). */
   digestDay: string | null;
@@ -202,14 +202,14 @@ let d1PagedAt = 0;
 /** Forgets it (tests). */
 export const forgetAlerts = () => void (d1PagedAt = 0);
 
-export interface CheckOptions {
+interface CheckOptions {
   /** Instead of the webhook (tests). */
   post?: Post;
   /** Instead of waiting ALERTS.d1RetryMs (tests). */
   sleep?: (ms: number) => Promise<void>;
 }
 
-export type AlertEnvFull = AlertEnv & Parameters<typeof health>[0];
+type AlertEnvFull = AlertEnv & Parameters<typeof health>[0];
 
 /**
  * One check (the 15-minute cron). Returns what it posted, by kind ("page:play", "still:durable", "recovered:d1", "digest"),
@@ -417,7 +417,7 @@ const replayStall = (q: { waiting: number; oldestMs: number | null }) =>
 export const replaysLine = (q: { waiting: number; oldestMs: number | null } | null, dropped: number) =>
   `**Judges' replays:** ${q ? `${q.waiting} waiting${q.oldestMs !== null ? `, the oldest ${hours(q.oldestMs)}` : ""}` : "the queue didn't read"}, ${dropped} dropped unreplayed in 24 h.`;
 
-export const chatReportsLine = (n: number) => `**${n} chat report${n === 1 ? "" : "s"} waiting** for a moderator.`;
+const chatReportsLine = (n: number) => `**${n} chat report${n === 1 ? "" : "s"} waiting** for a moderator.`;
 
 // ---------------- The digest ----------------
 

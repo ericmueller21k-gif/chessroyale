@@ -44,7 +44,7 @@ export async function queueReplay(sql: Sql, r: JudgeReplay, now: number): Promis
 }
 
 /** One search the host runs: the engine container's request (engine/server.mjs POST /score). */
-export interface ReplaySearch {
+interface ReplaySearch {
   moves: string[];
   nodes: number;
 }
@@ -57,7 +57,7 @@ export interface ReplayAsk {
 }
 
 /** A request's searches: its moves in the container's groups (at most ENGINE_SERVER.movesMax each, the anchor in every one), each at its share of the nodes. */
-export function replaySearches(moves: readonly string[], nodes: number): ReplaySearch[] {
+function replaySearches(moves: readonly string[], nodes: number): ReplaySearch[] {
   const groups = judgeGroups(moves);
   const each = groupNodes(nodes, groups.length);
   return groups.map((g) => ({ moves: g, nodes: each }));
@@ -86,7 +86,7 @@ const isScores = (v: unknown, asked: ReadonlySet<string>): v is MoveScore[] =>
   v.length <= asked.size &&
   v.every((m) => !!m && typeof m === "object" && asked.has((m as MoveScore).move) && typeof (m as MoveScore).expected === "number" && (m as MoveScore).expected >= 0 && (m as MoveScore).expected <= 1);
 
-export type ReplayOutcome =
+type ReplayOutcome =
   | { ok: true; off: number | null; struck: number }
   | { ok: false; status: number; message: string };
 

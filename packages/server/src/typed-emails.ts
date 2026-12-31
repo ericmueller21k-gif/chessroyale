@@ -21,7 +21,7 @@ const LIVE = SIGN_IN.claimMinutes * 60_000;
 const CAN = `${passwordOnlySql("u.")} AND u.closed_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = u.id AND c.status = 'banned')`;
 
-export interface EmailClaim {
+interface EmailClaim {
   token_hash: string;
   email: string;
   /** The Google account that proved it, or null: an emailed code did. */

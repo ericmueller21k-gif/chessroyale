@@ -457,7 +457,7 @@ export function newAccountPool(
   return hits >= pool.newHits ? `new account: ${hits} of its first ${Math.min(first.length, pool.newGames)} matches at the one-match ban bar` : null;
 }
 
-export type FairRelease = { [K in keyof typeof FAIRPLAY.release]: (typeof FAIRPLAY.release)[K] extends number ? number : { [J in keyof (typeof FAIRPLAY.release)[K]]: number } };
+type FairRelease = { [K in keyof typeof FAIRPLAY.release]: (typeof FAIRPLAY.release)[K] extends number ? number : { [J in keyof (typeof FAIRPLAY.release)[K]]: number } };
 
 /** A pooled match as "Release?" reads it: its summary's numbers, the deep re-check's very best and top 3 picks, and whether it's done. */
 export type ReleaseInput = LevelInput & Partial<Pick<FairSummary, "deepExact" | "deepTop3">> & { deepDone?: boolean };

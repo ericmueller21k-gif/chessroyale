@@ -41,7 +41,7 @@ const DELETED_ID = "deleted";
 const HOUR = 3_600_000;
 
 /** A mode with rank points, as rank_protection stores it (the same names as ranked_modes and ranked_conduct). */
-export type PointsMode = "1v1" | "crowd" | "squads";
+type PointsMode = "1v1" | "crowd" | "squads";
 
 /**
  * SQL: the 1 v 1 opponent `opp` was in the silent pool when the game ending at `at` was played, with their record already saved (after

@@ -104,7 +104,7 @@ export function coinsFor(p: CoinPlan, day: CoinDay, timeXp: number, winPaid: boo
 const both = (a: Cond, b: Cond | null): Cond => (b ? cond(`${a.sql} AND ${b.sql}`, ...a.params, ...b.params) : a);
 
 /** How a game's coin ops are tried: which (both by default), with what win, and whether this is the last, loose try. */
-export interface CoinTry {
+interface CoinTry {
   /** The win the coins were worked out with (coinsFor's `winPaid`): the bonus op then needs XP's win op there (the review's n6). */
   won: boolean;
   play?: boolean;

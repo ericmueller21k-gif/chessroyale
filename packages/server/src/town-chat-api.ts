@@ -115,14 +115,14 @@ async function townSnapshot(hub: Pick<TownHub, "townRead">, now: number, waitUnt
 }
 
 /** A Battle Tower party as the clerk's list of open parties shows it (squads-party.ts `towerListing`), with its code. */
-export interface OpenTowerParty {
+interface OpenTowerParty {
   code: string;
   leader: string;
   members: number;
   max: number;
 }
 /** A party asked how it shows on the list (its Durable Object's `towerListing`): null when it can't take someone new. */
-export type TowerListing = (code: string) => Promise<{ leader: string; members: number; max: number } | null>;
+type TowerListing = (code: string) => Promise<{ leader: string; members: number; max: number } | null>;
 
 /** The Battle Tower parties whose open line stands in a copy of the room: their codes, newest first, each once. */
 export const partyCodesOf = (snap: Pick<TownSnapshot, "lines">): string[] => [...new Set(snap.lines.flatMap((l) => (l.sys === "party" && l.party ? [l.party] : [])).reverse())];
@@ -155,7 +155,7 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers } });
 
 /** Who's asking, as the routes need it: the account, and the switch. */
-export interface TownAsker {
+interface TownAsker {
   user: User;
   paused: boolean;
   /** The test switches are on here (TEST_SWITCHES): a body's `townroom` picks the test's own room. */

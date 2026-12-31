@@ -99,7 +99,7 @@ export interface CrowdRankWork {
 }
 
 /** What `recordModeResult` needs for one person's rank in any mode: their change from their own row read fresh, and how they left. */
-export interface ModeRankWork {
+interface ModeRankWork {
   /** Their change from `fresh`, their own row as read at write time (core crowdRankOf / squadsRankOf; null: nobody to compare with). */
   rankOf: (fresh: ModeRecord) => ModeDone | null;
   /** Left mid-match: LEAVES.leaveRp more and a mark (unless `penalties` is off: PAUSE_LEAVE_PENALTIES). */

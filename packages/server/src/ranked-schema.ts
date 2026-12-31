@@ -220,7 +220,7 @@ export async function peakTier(sql: Sql, userId: string): Promise<string | null>
 }
 
 /** How many recent games a profile shows (RankedSummary.recent). */
-export const RECENT_GAMES = 5;
+const RECENT_GAMES = 5;
 
 /**
  * What a profile shows of a player's 1 v 1 (core's RankedSummary): the rank, the record, the peak (its place among the

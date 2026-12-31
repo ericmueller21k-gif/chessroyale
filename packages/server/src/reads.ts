@@ -110,7 +110,7 @@ export function readTogether(sql: Sql): Sql {
 }
 
 /** An account's one-row tables, read together: `users`' settings, the wallet, the chat picks and the ranked 1 v 1 record (each null without a row), and whether it's a beta tester's (testers.ts isTester). */
-export interface AccountRow {
+interface AccountRow {
   signed_in: number | null;
   chat_on: number | null;
   email_updates: number | null;

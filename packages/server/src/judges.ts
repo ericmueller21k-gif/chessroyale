@@ -225,7 +225,7 @@ export interface JudgeCandidate {
 const ownerOf = (d: JudgeCandidate) => d.owner ?? d.id;
 
 /** What `drawJudges` reads: the weight, and (each optional, none: no limit) the caps and the class threshold. */
-export type DrawConfig = Pick<JudgeConfig, "speedWeight"> & Partial<Pick<JudgeConfig, "maxNps" | "medianCap" | "pairClassMin" | "pairClassShare">>;
+type DrawConfig = Pick<JudgeConfig, "speedWeight"> & Partial<Pick<JudgeConfig, "maxNps" | "medianCap" | "pairClassMin" | "pairClassShare">>;
 
 const median = (xs: number[]) => {
   const s = [...xs].sort((a, b) => a - b);

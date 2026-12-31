@@ -204,7 +204,7 @@ export const PURCHASES_COLUMNS: { table: string; column: string; type: string }[
 ];
 
 /** Why this account can't buy coins, as a guest: "Sign in to buy coins." (the rest of the rule: core's buyAnswer, from buyFacts). */
-export function buyRefusal(user: WaysIn): string | null {
+function buyRefusal(user: WaysIn): string | null {
   return isSignedIn(user) ? null : BUY_LINES.guest;
 }
 
@@ -830,7 +830,7 @@ export async function applySpend(sql: Sql, me: LedgerAccount, price: number, bui
 }
 
 /** A purchase that can be refunded now (PR 9's Purchases page lists them): its coins still unspent, and what it cost. */
-export interface RefundablePurchase {
+interface RefundablePurchase {
   session: string;
   pack: string;
   coins: number;
@@ -983,7 +983,7 @@ export function cleanOrder(typed: string): string | null {
 }
 
 /** A paid purchase as support finds it by its order number (findOrder): no `ref`, which support never needs to see. */
-export interface OrderFound {
+interface OrderFound {
   sessionId: string;
   userId: string;
   pack: string;
@@ -1029,7 +1029,7 @@ export interface PurchaseLine {
 }
 
 /** The Purchases page's read (GET /api/buy/purchases). */
-export interface PurchasesAnswer {
+interface PurchasesAnswer {
   coins: number;
   refundable: number;
   purchases: PurchaseLine[];
@@ -1132,7 +1132,7 @@ export async function stalePending(sql: Sql, now: number, graceMs: number, limit
  * in Stripe's Dashboard for this refund (made at or after `since`, held by none of `known`) is its answer too, so a retry never sends
  * money support sent already (PR 8's review, S1). A pending refund is voided when its purchase is disputed (chargeback).
  */
-export interface RefundMoney {
+interface RefundMoney {
   session: string;
   paymentIntent: string | null;
   cents: number;
@@ -1197,8 +1197,8 @@ const factsOfOwn = (p: Own & { hold_until?: number | null }) => ({ status: p.sta
  * A refund's op: one per purchase and kind, by its ledger reference (never a Stripe id): `refund:<ref>`, `chargeback:<ref>`. A purchase the
  * bank takes back again after its chargeback was undone (`undone`: how many were) has one more: `chargeback:<ref>:2`.
  */
-export const refundOpId = (ref: string) => `refund:${ref}`;
-export const chargebackOpId = (ref: string, undone = 0) => `chargeback:${ref}${undone ? `:${undone + 1}` : ""}`;
+const refundOpId = (ref: string) => `refund:${ref}`;
+const chargebackOpId = (ref: string, undone = 0) => `chargeback:${ref}${undone ? `:${undone + 1}` : ""}`;
 
 /**
  * The money of a refund row just written, sent (`send`); or of a pending one, retried (`retried`: when it was pressed, so a refund support
@@ -1305,7 +1305,7 @@ export async function refundUnclaimed(sql: Sql, sessionId: string, now: number, 
  * What a refund made in Stripe's Dashboard did: recorded now (coins taken back); one of our own refunds' money sent by hand (`settled`:
  * that refund's kind, and `money` what it was to send, tax included); recorded before; or no purchase of ours.
  */
-export type DashboardRefund =
+type DashboardRefund =
   | { ok: true; coins: number; cents: number }
   | { ok: true; settled: string }
   | { ok: true; before: true }
@@ -1631,7 +1631,7 @@ export async function refundComment(sql: Sql, userId: string, order: unknown, te
  * can be bought again (its first buy's op is spent). Its return's op: `return:<buy op>` (once per buy).
  */
 export const shopOpId = (account: string, item: string, returned: number) => `shop:${account}:${item}${returned ? `:r${returned}` : ""}`;
-export const returnOpId = (buyOp: string) => `return:${buyOp}`;
+const returnOpId = (buyOp: string) => `return:${buyOp}`;
 /** How often this account has returned this item (each return's first leg is the item's, reason `return`). */
 export async function itemReturned(sql: Sql, account: string, item: string): Promise<number> {
   return (await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM ledger WHERE account = ? AND reason = 'return' AND leg = 0 AND asset_kind = 'shop' AND asset_id = ?", account, item))?.n ?? 0;
@@ -1640,7 +1640,7 @@ export async function itemReturned(sql: Sql, account: string, item: string): Pro
 const RETURNS_USED = "(SELECT COUNT(*) FROM ledger WHERE account = ? AND reason = 'return' AND leg = 0)";
 
 /** An item the account bought with coins and still has: it can be returned for `coins` while returns are left. */
-export interface ReturnableItem {
+interface ReturnableItem {
   item: string;
   coins: number;
   boughtAt: number;
@@ -1743,7 +1743,7 @@ const disputed = (session: string, guard: Cond): Stmt => statusTo(session, "disp
 const NEVER_CREDITED = "SELECT 1 AS ok FROM refunds WHERE session_id = ? AND kind = 'unclaimed'";
 
 /** What a chargeback did: the coins taken back now (`taken`), closing the account if it was its PAYMENTS…2nd; before; or nothing found. */
-export type Chargeback = { ok: true; taken: number; closed: boolean } | { ok: true; before: true } | { ok: false; why: "unknown" | "retry" };
+type Chargeback = { ok: true; taken: number; closed: boolean } | { ok: true; before: true } | { ok: false; why: "unknown" | "retry" };
 
 /**
  * A chargeback (the design's section 4; Eric, Nov 18: "don't fight chargebacks"; the webhook calls it once a dispute is real, never on a
@@ -2019,7 +2019,7 @@ export async function undoPlan(sql: Sql, sessionId: string, now: number): Promis
 }
 
 /** The undo's ledger op, once per chargeback. */
-export const undoOpId = (chargebackOp: string) => `undo:${chargebackOp}`;
+const undoOpId = (chargebackOp: string) => `undo:${chargebackOp}`;
 
 /**
  * Undo a purchase's chargeback (Dec 25, docs/decisions/2026-12-25-dispute-won.md; the Payments tab's button, which first asks Stripe whether
@@ -2117,7 +2117,7 @@ export async function closedSignIn(sql: Sql, kind: "google" | "email" | "id", va
 }
 
 /** A support refund's op (the email path): `claim:<ref>`, once per purchase. */
-export const claimOpId = (ref: string) => `claim:${ref}`;
+const claimOpId = (ref: string) => `claim:${ref}`;
 
 /**
  * The email path (Eric, Dec 2: "email support@hunchess.com with the order number ... a refund requested that way can be processed
@@ -2148,7 +2148,7 @@ export type Claim = { ok: true; coins: number; cents: number; sent: boolean } | 
  * Rows that go in a support claim's own batch, before its money is sent (so a request cut off in its money step has them): written only
  * if the claim applies (`ours`, this attempt's), with what it takes back (`coins`) and its money before tax (`cents`).
  */
-export type ClaimAlso = (ours: Cond, c: { coins: number; cents: number }) => Stmt[];
+type ClaimAlso = (ours: Cond, c: { coins: number; cents: number }) => Stmt[];
 
 /**
  * One purchase refunded in full by support (claimRefund's, and each of Refund everything's), by its checkout session: as claimRefund
@@ -2239,7 +2239,7 @@ export async function claimable(sql: Sql, userId: string): Promise<{ session_id:
  * account was deleted before its first refund's batch (or just after), so its log row is the deleted account's and nothing counts;
  * `logId`: its log row's op_id (written in its first refund's batch), or null when it refunded nothing or the account is gone.
  */
-export interface ClaimAll {
+interface ClaimAll {
   purchases: number;
   coins: number;
   cents: number;
@@ -2251,7 +2251,7 @@ export interface ClaimAll {
 }
 
 /** Refund everything's count key (the design's call 4): `claimall:<ref>`, the ref of the newest purchase a press read to refund. */
-export const claimAllKey = (ref: string) => `claimall:${ref}`;
+const claimAllKey = (ref: string) => `claimall:${ref}`;
 
 /**
  * Refund everything (the design's section 3, "parent or unauthorized claims", and call 4; the admins' Payments tab, PR 10): every

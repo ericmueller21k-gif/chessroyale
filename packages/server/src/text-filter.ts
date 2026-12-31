@@ -458,7 +458,7 @@ const HIDDEN = /[\u202A-\u202E\u2066-\u2069\u115F\u1160\u3164\uFFA0\u2800\u034F\
  * format or control character but a joiner inside an emoji sequence (a woman and a laptop as one), a joiner or non-joiner between letters
  * (Persian, Sinhala and Indic scripts write with them: Sinhala's "Sri") and the tags of a flag (🏴 England).
  */
-export function hiddenCharacters(text: string): boolean {
+function hiddenCharacters(text: string): boolean {
   if (HIDDEN.test(text)) return true;
   const rest = text
     .replace(/(?<=\p{Extended_Pictographic}[\p{M}\p{Emoji_Modifier}]*)\u200D(?=\p{Extended_Pictographic})/gu, "")

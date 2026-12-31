@@ -54,7 +54,7 @@ export type GlobalPost =
 /** What the sender hears when the server-wide line is longer than GLOBAL_CHAT.queueMs. */
 export const CHAT_BUSY = "Chat is busy, try again.";
 export { TYPED_EMPTY, typedTooLong };
-export const globalWait = (gapMs: number) => `One message every ${Math.round(gapMs / 1000)} s.`;
+const globalWait = (gapMs: number) => `One message every ${Math.round(gapMs / 1000)} s.`;
 
 export interface GlobalChatSnapshot {
   /** The newest line's number (0 for none yet). */

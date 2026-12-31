@@ -81,7 +81,7 @@ const randomHex = (bytes: number) => [...crypto.getRandomValues(new Uint8Array(b
 export const serverRandom = () => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32;
 
 /** What a drop needs to know besides the account and the time. */
-export interface DropOptions {
+interface DropOptions {
   /** The battle: an online match's lobby code, or a solo battle's id (the result screen finds its battle's drop by it). */
   battle: string;
   /** Bosses resting (kill switches): no tokens of theirs. */
@@ -158,7 +158,7 @@ export async function startSoloBattle(sql: Sql, userId: string, now: number, sig
 }
 
 /** A solo battle's end, as its result screen hears it. */
-export interface SoloFinish {
+interface SoloFinish {
   /** It counted: BOSS_TOKENS.minutes or more between its start and now, by the server's clock. */
   counted: boolean;
   /** The boss whose token it dropped, or null. */
@@ -217,7 +217,7 @@ export async function tokenHoldings(sql: Sql, userId: string): Promise<{ tokens:
 /** A boss crate's two prices: all tokens, or a token and a crate key. */
 export type CrateWay = "tokens" | "key";
 /** What a way costs. */
-export const wayCost = (way: CrateWay) => (way === "tokens" ? { tokens: BOSS_CRATE_PRICE.tokens, keys: 0 } : BOSS_CRATE_PRICE.withKey);
+const wayCost = (way: CrateWay) => (way === "tokens" ? { tokens: BOSS_CRATE_PRICE.tokens, keys: 0 } : BOSS_CRATE_PRICE.withKey);
 
 /** Why a buy couldn't be paid: "You need 3 Babur tokens." / "You need 1 Babur token and 1 crate key." */
 export function notEnough(boss: string, way: CrateWay): string {

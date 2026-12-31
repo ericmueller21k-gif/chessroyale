@@ -149,7 +149,7 @@ export async function markSoloGame(sql: Sql, userId: string, game: unknown, real
  * then, SOLO_ABANDON.staleHours ago; `except`: never this one, a finished game whose result the device still has to send: the
  * device's word, as a game's mark is).
  */
-export interface AbandonWhich {
+interface AbandonWhich {
   game?: string;
   staleBefore?: number;
   except?: string;
@@ -267,7 +267,7 @@ export async function endSoloGame(sql: Sql, userId: string, game: unknown, now: 
 }
 
 /** How the win bonus is capped for this game. */
-export type WinCap =
+type WinCap =
   /** None: a matchmade game (strangers). */
   | null
   /**

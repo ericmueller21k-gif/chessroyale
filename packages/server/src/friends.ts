@@ -221,7 +221,7 @@ export async function removeFriend(sql: Sql, meId: string, otherId: string, now 
  * and the app hides their chat lines.
  */
 /** Invites into a 50 v 50 party that went (`to`, the party's code): its seat for them may be a "+" again (friends-api.ts). */
-export type CrowdInvitesGone = { crowd?: { to: string; code: string }[] };
+type CrowdInvitesGone = { crowd?: { to: string; code: string }[] };
 
 export async function block(sql: Sql, meId: string, otherId: string, now: number): Promise<Done & CrowdInvitesGone> {
   if (otherId === meId) return fail(FRIEND_TEXT.self);
@@ -444,7 +444,7 @@ export const searchSql = (needSignIn: boolean) =>
 export const searchParams = (prefix: string, meId: string) => [prefix, `${prefix}\u{10FFFF}`, meId, FRIENDS.searchMax] as const;
 
 /** The longest search the server reads (a name is shorter: anything past this can't match more closely). */
-export const SEARCH_MAX_CHARS = 32;
+const SEARCH_MAX_CHARS = 32;
 
 /**
  * Players whose name starts with `q`, any case (the friends page's search, Eric, Nov 11): at most FRIENDS.searchMax, by name.

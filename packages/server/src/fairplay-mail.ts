@@ -7,7 +7,7 @@ import { BANNED_LINE, SUPPORT_EMAIL } from "@chessroyale/core";
 import type { User } from "./accounts.ts";
 import type { CaseMailer } from "./fairplay.ts";
 
-export interface MailEnv {
+interface MailEnv {
   RESEND_API_KEY?: string;
   /** The sign-in emails' sender, e.g. "HunChess <login@hunchess.com>": fair play writes from fairplay@ the same domain. */
   EMAIL_FROM?: string;

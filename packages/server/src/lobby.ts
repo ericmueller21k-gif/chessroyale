@@ -313,7 +313,7 @@ export const residentsOnly = (r: Pick<LobbyRecord, "humans">): boolean => r.huma
  * no result (the Hidden Boss's phase 2: his move never came from the engine server): only its fair play (from before phase 2) is
  * written, nothing else (lobby-do.ts writeResult).
  */
-export type HumanResult = {
+type HumanResult = {
   playerId: string;
   noResult?: true;
   placement: number;
@@ -359,7 +359,7 @@ export type XpSpan = { moves: number; ms: number } & Pick<XpFacts, "cutTurns" | 
  * Someone who left the match (LEAVING in settings.ts): resigned, gone longer than LEAVING.awayMs, left before move 1
  * or after they were out. Their seat is a bot's now, or out (or, before move 1, gone).
  */
-export interface LeftHuman {
+interface LeftHuman {
   id: string;
   name: string;
   /** Their seat's token: coming back with it, they're told they left (and how). */
@@ -1097,7 +1097,7 @@ export function newLobbyRecord(code: string, now: number, overrides?: LobbyRecor
 const SCORE_TIMEOUT_MS = 15_000;
 /** Why a match is unvouched (LobbyRecord.unvouched) or a device unaudited when no device scored a round or a job (every pick the same). */
 export const NOBODY_ROUND = "nobody scored a round: every pick scored the same";
-export const NOBODY_JOB = "nobody could score a job: every pick scored the same";
+const NOBODY_JOB = "nobody could score a job: every pick scored the same";
 /** In the final, how long each move is shown before the next turn (longer when players go out). */
 const FINAL_SHOW_MS = 3200;
 const FINAL_CUT_MS = 1800;

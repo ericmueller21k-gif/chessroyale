@@ -26,7 +26,7 @@ import { FRIEND_BOT_PREFIX, botPresence } from "./friend-bot-schedule.ts";
 import { TEST_DOMAIN } from "./test-accounts.ts";
 import { claimIfFree } from "./names.ts";
 
-export type FriendBotsEnv = AdminEnv & E2eSqlEnv;
+type FriendBotsEnv = AdminEnv & E2eSqlEnv;
 
 /** Players' names, as people pick them (each admin's bots are FRIEND_BOTS.count of these, in an order from the admin's key). */
 export const BOT_NAMES = [
@@ -83,7 +83,7 @@ export async function friendBots(sql: Sql, adminId: string, now: number) {
  * Adds the admin's missing bots (FRIEND_BOTS.count in all) and makes each one their friend, both ways, as an accepted request does. A
  * bot joined weeks ago and has been a friend for days (so its profile and the list read as a real friend's). Answers how many it made.
  */
-export async function addFriendBots(sql: Sql, adminId: string, now: number): Promise<number> {
+async function addFriendBots(sql: Sql, adminId: string, now: number): Promise<number> {
   const key = await keyOf(adminId);
   const names = botNames(key);
   let made = 0;
@@ -115,7 +115,7 @@ export async function addFriendBots(sql: Sql, adminId: string, now: number): Pro
 }
 
 /** Deletes the admin's bots as any account is deleted (their friendships go with them). Answers how many. */
-export async function removeFriendBots(sql: Sql, adminId: string, now: number): Promise<number> {
+async function removeFriendBots(sql: Sql, adminId: string, now: number): Promise<number> {
   const bots = await botsOf(sql, adminId);
   for (const b of bots) {
     const user = await getUser(sql, b.id);

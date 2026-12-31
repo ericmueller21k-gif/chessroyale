@@ -70,7 +70,7 @@ export const LEDGER_TRIGGERS = [
   `CREATE TRIGGER IF NOT EXISTS ledger_no_delete BEFORE DELETE ON ledger BEGIN SELECT RAISE(ABORT, 'the ledger is append-only'); END`,
 ];
 
-export type AssetKind =
+type AssetKind =
   | "coins"
   | "crates"
   | "keys"
@@ -218,7 +218,7 @@ function walletLeg(kind: keyof typeof WALLET_COLUMN, user: string, delta: number
 }
 
 /** A new item's row (an `items` row: its roll, the crate it came from). */
-export type NewItem = Pick<CrateRoll, "def" | "color" | "color2" | "blemish" | "seed" | "fischer"> & {
+type NewItem = Pick<CrateRoll, "def" | "color" | "color2" | "blemish" | "seed" | "fischer"> & {
   id: string;
   /** Never tradeable (items.no_trade, Dec 17: the Forge Crate's copy; core trades.ts copyTradeableAt). */
   noTrade?: boolean;
@@ -899,7 +899,7 @@ export async function backfillLedger(sql: Sql, now: number): Promise<number> {
 }
 
 /** A day's coins, from the ledger (coinsDay): coins made, and coins taken away, by reason, and their totals. */
-export interface CoinsDay {
+interface CoinsDay {
   /** The XP day (core's xpDayStart) it covers, as its UTC date ("2026-12-02"), from its start to the next day's. */
   day: string;
   minted: Record<string, number>;

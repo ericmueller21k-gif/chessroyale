@@ -148,7 +148,7 @@ import { seatIsFor, type SeatAccounts } from "./party-seats.ts";
  * match's first half (the wait that's there anyway), and what it bought comes into that match as its kit.
  */
 
-export type SquadsOutgoing = SquadsServerMessage extends infer M ? (M extends { now: number } ? Omit<M, "now"> : never) : never;
+type SquadsOutgoing = SquadsServerMessage extends infer M ? (M extends { now: number } ? Omit<M, "now"> : never) : never;
 
 /** A deep search the lobby asks of the engine server: two devices disagreed about a bot's top moves. */
 export interface SquadsServerRequest {
@@ -168,7 +168,7 @@ export interface SquadsIO {
   close?(playerId: string): void;
 }
 
-export interface SquadsHuman {
+interface SquadsHuman {
   id: string;
   name: string;
   token: string;
@@ -199,7 +199,7 @@ export interface SquadsHuman {
 export type SeatGroup = { size: number; pass: string; accounts?: SeatAccounts };
 
 /** A party's seats here: its pass (from the party's own object), how many seats it holds, who has taken them. */
-export interface SquadsPartySeats {
+interface SquadsPartySeats {
   pass: string;
   size: number;
   /** Whose the seats are (party-seats.ts seatIsFor; none: a party that asked before Dec 30's deploy). */
@@ -207,7 +207,7 @@ export interface SquadsPartySeats {
   members: string[];
 }
 
-export interface SquadsVoteRecord {
+interface SquadsVoteRecord {
   index: number;
   key: string;
   startsAt: number;
@@ -219,7 +219,7 @@ export interface SquadsVoteRecord {
 }
 
 /** One bot-work job: a board's position, the devices asked and their answers, and the top moves once settled. */
-export interface WorkJob {
+interface WorkJob {
   id: string;
   fen: string;
   devices: string[];
@@ -286,7 +286,7 @@ export interface JudgeJob extends WorkJob {
 }
 
 /** The half being played in a match. */
-export interface HalfRecord {
+interface HalfRecord {
   seq: number;
   startedAt: number;
   inputs: HalfInputs;
@@ -342,7 +342,7 @@ export interface LiveMatch {
 
 /** A reward to write: a results row (when `recorded`) and coins and crates, for one person. */
 /** How someone left a Squads lobby (protocol: "left"), and the loss recorded for them, if any. */
-export interface SquadsLeft {
+interface SquadsLeft {
   how: "early" | "resigned" | "out";
   result: { placement: SquadsPlacement; players: number } | null;
 }
@@ -385,7 +385,7 @@ export interface SquadsReward {
   rankOnly?: true;
 }
 
-export type SquadsTimer = "fill" | "begin" | "voteEnd" | "voteNext" | "bracket";
+type SquadsTimer = "fill" | "begin" | "voteEnd" | "voteNext" | "bracket";
 
 export interface SquadsRecord {
   v: 1;
@@ -728,11 +728,11 @@ const graceUntil = (job: WorkJob) => job.firstAt! + Math.max(SQUADS_LOBBY.botWor
 
 const mineIn = (m: SquadsMatch, id: string) => m.sides.some((x) => x.seats.includes(id));
 
-export const SQUADS_FULL = SERVER_LINES.lobbyFull;
+const SQUADS_FULL = SERVER_LINES.lobbyFull;
 export const SQUADS_STARTED = SERVER_LINES.matchStarted;
-export const SQUADS_ENDED = SERVER_LINES.matchEnded;
+const SQUADS_ENDED = SERVER_LINES.matchEnded;
 export const SQUADS_OTHER_ACCOUNT = "That seat belongs to another account.";
-export const SQUADS_UPDATE = SERVER_LINES.updateSquads;
+const SQUADS_UPDATE = SERVER_LINES.updateSquads;
 
 const showMs = (lm: LiveMatch, s: SquadsSettings) =>
   1000 * (lm.m.format === "relay" ? s.moveShowSeconds : lm.m.format === "pairs" ? s.pairRevealSeconds : s.finalRevealSeconds);

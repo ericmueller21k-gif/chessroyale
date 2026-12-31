@@ -135,7 +135,7 @@ export const checksErase = (u: { id: string; email: string | null }): Stmt[] => 
 ];
 
 /** An account on the Payments tab's list, with its checks' trades (newest first). */
-export interface CheckedRow {
+interface CheckedRow {
   user_id: string;
   name: string | null;
   checks: number;

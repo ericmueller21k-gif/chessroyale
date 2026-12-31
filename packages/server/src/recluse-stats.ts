@@ -22,7 +22,7 @@ export interface Stmt {
   params: unknown[];
 }
 /** The SQL this file uses: accounts.ts Sql's reads and batch, structurally. */
-export interface FightSql {
+interface FightSql {
   first<T>(sql: string, ...params: unknown[]): Promise<T | null>;
   all<T>(sql: string, ...params: unknown[]): Promise<T[]>;
   batch(statements: readonly Stmt[]): Promise<void>;
@@ -69,7 +69,7 @@ export const RECLUSE_STATS_SCHEMA = [
  */
 export type FightKind = "room" | "tower" | "party" | "raid" | "final";
 /** How it ended for the team: they beat him ("won"), he won ("lost"), a draw, or no result (his move never came: recluse1/2's none). */
-export type FightOutcome = "won" | "lost" | "draw" | "none";
+type FightOutcome = "won" | "lost" | "draw" | "none";
 /**
  * How it ended: on the four boards ("boards"); else his form's end: a mate (either way; an admin's 🏆 too, a test fight), the bullet
  * clock ("time"), a draw by the rules ("draw"), the moves run out ("moves": bossMaxMoves, the engine's verdict
@@ -78,7 +78,7 @@ export type FightOutcome = "won" | "lost" | "draw" | "none";
 export type FightEnd = "boards" | "mate" | "time" | "draw" | "moves" | "left" | "none";
 
 /** His strength settings in force for a fight: the row's `strength` (JSON), and its table on the admins' page. */
-export interface FightStrength {
+interface FightStrength {
   /** The child's Maia ramp (RECLUSE_CHILD: from `start`, `step` more every `everyPlies` moves on the board, up to `top`); null: no child form. */
   child: { start: number; step: number; everyPlies: number; top: number } | null;
   /** His adult form: Maia raw at `maia`, his moves asked at level `elo`; the bullet clock's bank and its increment (s). */
@@ -98,7 +98,7 @@ export function fightStrength(elo: number, child: boolean): FightStrength {
 }
 
 /** A person in the fight at its start: their player id in the lobby, their account (null: none) and their stored rating (null: none yet). */
-export interface FightPerson {
+interface FightPerson {
   player: string;
   account: string | null;
   rating: number | null;
@@ -125,7 +125,7 @@ export interface FightStart {
 }
 
 /** A phase 2 board as the fight ended: who played it (a person's player id, or a bot's), its result, the hearts left and its moves. */
-export interface FightBoardIn {
+interface FightBoardIn {
   player: string;
   result: { winner: "crowd" | "boss" | "draw"; how: string } | null;
   hearts: number;
@@ -160,7 +160,7 @@ export interface FightEndIn {
  * A phase 2 board in the row's detail: the seat of the person who played it (null: a bot's; a person who left keeps their seat, a bot
  * playing their board on), its result for the team, how, hearts left, moves.
  */
-export interface FightBoard {
+interface FightBoard {
   seat: number | null;
   result: "won" | "lost" | "draw" | null;
   how: string | null;
@@ -259,7 +259,7 @@ export function fightRow(f: FightEndIn): FightRow {
  * The statements that write a fight (one batch: all or none). Keyed: the fight by its id, each person by the fight and their seat, so
  * a write tried again adds nothing. A person whose account is gone (deleted mid-fight) gets no row, as recordResult skips them.
  */
-export function fightStatements(row: FightRow): Stmt[] {
+function fightStatements(row: FightRow): Stmt[] {
   return [
     {
       sql: `INSERT OR IGNORE INTO recluse_fights (id, at, ended_at, kind, test, people, bots, rated, avg_rating, strength, child_beaten, man_beaten, boards_won, hearts_lost, outcome, how, detail)
@@ -279,7 +279,7 @@ export function fightStatements(row: FightRow): Stmt[] {
 export const writeFight = (sql: FightSql, row: FightRow): Promise<void> => sql.batch(fightStatements(row));
 
 /** One group's sums from SQL: a strength setting's fights in one rating band (`band`: an index into the bands, -1 no rating). */
-export interface FightSums {
+interface FightSums {
   strength: string;
   band: number;
   fights: number;
@@ -364,7 +364,7 @@ export interface BandLine {
 }
 
 /** One strength setting's table: its settings, a line a band with fights (rising), then "All". */
-export interface StrengthTable {
+interface StrengthTable {
   strength: FightStrength | null;
   /** The setting as stored (unreadable JSON: shown as is). */
   raw: string;

@@ -35,7 +35,7 @@ import { voidEtchings } from "./scoresheets-store.ts";
 import { isSignedIn, type WaysIn } from "./signed-in.ts";
 
 /** A case's status; "closed": a watch with nothing new for FAIRPLAY.evidenceDays (not a decision on the merits). */
-export type CaseStatus = "watch" | "review" | "pool" | "banned" | "cleared" | "closed";
+type CaseStatus = "watch" | "review" | "pool" | "banned" | "cleared" | "closed";
 /** Open cases: their evidence is never deleted. */
 const OPEN: readonly CaseStatus[] = ["watch", "review", "pool"];
 export const REPORT_THANKS = "Thanks, we'll look into it.";
@@ -309,7 +309,7 @@ const identityWord = (kind: string) => (kind === "email" ? "email address" : "Go
  * signInBan's answer: refuse now (`banned`: the account signing in, banned, or banned by evasion just now), or `evades`: an identity new
  * to us that's a banned account's, whose own account evasionAccount makes, banned, once the sign-in can finish (the age question).
  */
-export type SignInBan = { banned: string } | { evades: string; reason: string };
+type SignInBan = { banned: string } | { evades: string; reason: string };
 
 /**
  * Whether an account someone is signing in to is banned, or is one a banned account's owner made (one of its identities, or of those the
@@ -508,7 +508,7 @@ export const OLDER_REVIEW = (c: string) =>
 export const LINKED_SQL = (c: string, now: number) => `(${c}.status = 'watch' AND ${LINK_LIVE(c, now)})`;
 
 /** The pooled account this account is linked to now (LINKED_SQL), its newest live link's, or null. */
-export async function linkedTo(sql: Sql, userId: string, now: number): Promise<string | null> {
+async function linkedTo(sql: Sql, userId: string, now: number): Promise<string | null> {
   const r = await sql.first<{ target: string }>(
     `SELECT lc.user_id AS target FROM fairplay_cases c JOIN ${LINK_JOIN}
      WHERE c.user_id = ? AND c.status = 'watch' AND ${LIVE_LINE("c", now)} AND ${UNDECIDED("c")} ORDER BY ll.at DESC LIMIT 1`,
@@ -759,10 +759,10 @@ export async function recordJudgeStrikes(sql: Sql, userId: string, match: string
   await raiseCase(sql, userId, "watch", "judges", reason, now);
 }
 
-export type ReportOutcome = { ok: true; already?: boolean } | { ok: false; message: string };
+type ReportOutcome = { ok: true; already?: boolean } | { ok: false; message: string };
 
 /** A line of the town square's chat a report carries: what was said and when, as the server's room held it. */
-export interface ReportedLine {
+interface ReportedLine {
   text: string;
   at: number;
 }

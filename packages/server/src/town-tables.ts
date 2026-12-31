@@ -42,7 +42,7 @@ export interface TableClaim extends TableMatch {
 }
 
 /** Where a player sits in the town now (null: not in it, or not sitting at a table). */
-export type SeatOf = (uid: string) => (HereSeat & { room: string }) | null;
+type SeatOf = (uid: string) => (HereSeat & { room: string }) | null;
 
 export class TownTables {
   private claims = new Map<string, TableClaim>();

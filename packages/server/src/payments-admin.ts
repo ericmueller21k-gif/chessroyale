@@ -236,7 +236,7 @@ export async function takeCoins(sql: Sql, by: string, userId: string, form: { re
 }
 
 /** Why a closed account can't be reopened now (not closed; or closed its days ago: closings.ts), or null: it can. */
-export function reopenRefusal(closedAt: number | null, reason: string | null, now: number): string | null {
+function reopenRefusal(closedAt: number | null, reason: string | null, now: number): string | null {
   if (closedAt === null) return PAY_LINES.notClosed;
   return now >= closedAt + keptDays(reason) * DAY ? PAY_LINES.pastKeep(closedAt, keptDays(reason)) : null;
 }
@@ -294,7 +294,7 @@ async function dataState(sql: Sql, userId: string): Promise<DataState> {
 }
 
 /** Why Download and Erase don't apply (shown greyed with it), or null: a closed or banned account. */
-export function dataRefusal(s: Pick<DataState, "user" | "closedAt" | "banned">): string | null {
+function dataRefusal(s: Pick<DataState, "user" | "closedAt" | "banned">): string | null {
   if (!s.user) return PAY_LINES.dataGone;
   return s.closedAt === null && !s.banned ? PAY_LINES.dataOpen : null;
 }
@@ -304,7 +304,7 @@ export function dataRefusal(s: Pick<DataState, "user" | "closedAt" | "banned">):
  * part, its global chat lines), for support to email to the account's verified owner. Logged with the admin (it changes nothing, but it
  * hands out everything kept about a person), so the owner's next download shows it too. Answers the file, or why not.
  */
-export async function adminDownload(
+async function adminDownload(
   sql: Sql,
   by: string,
   userId: string,

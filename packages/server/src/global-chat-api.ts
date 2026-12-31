@@ -61,7 +61,7 @@ export async function chatIconResponse(hub: ChatHub, key: string): Promise<Respo
 }
 
 /** Who's posting, as the route needs it: the account, and the test switches. */
-export interface ChatAsker {
+interface ChatAsker {
   user: User;
   testSwitches?: boolean;
 }

@@ -52,7 +52,7 @@ export interface ClawPlay {
   locker: LockerState;
 }
 
-export interface ClawOptions {
+interface ClawOptions {
   /** The roll (0 to 1). The server's own randomness unless a test gives one (unit tests; `seed` below for the e2e). */
   rng?: () => number;
   /**

@@ -17,7 +17,7 @@ const HOUR = 3_600_000;
 
 // ---- The key.
 
-export interface PasswordKeys {
+interface PasswordKeys {
   /** Seals every password set from now on. */
   now: string;
   /** The one before it (PASSWORD_KEY_OLD), while accounts sealed with it move over: each does at its next sign-in with its password. */

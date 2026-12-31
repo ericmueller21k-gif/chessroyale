@@ -27,7 +27,7 @@ import { caseOf } from "./fairplay.ts";
 import { e2eSqlAllowed, type E2eSqlEnv } from "./e2e-sql.ts";
 import { claimIfFree } from "./names.ts";
 
-export type TestAccountsEnv = AdminEnv &
+type TestAccountsEnv = AdminEnv &
   AccessEnv &
   E2eSqlEnv & {
     /**
@@ -77,7 +77,7 @@ async function caller(request: Request, env: TestAccountsEnv, sql: Sql, now: num
 }
 
 /** Makes the named test account, or finds it. Refused (null) for a name with no usable address, or an address a real account has. */
-export async function testAccount(sql: Sql, name: unknown, now: number): Promise<{ user: User; created: boolean } | { error: string; status: number }> {
+async function testAccount(sql: Sql, name: unknown, now: number): Promise<{ user: User; created: boolean } | { error: string; status: number }> {
   const clean = cleanName(name);
   const email = clean ? testEmail(clean) : null;
   if (!clean || !email) return { error: "a name is required (letters or digits, at most 16 characters)", status: 400 };
@@ -94,7 +94,7 @@ export async function testAccount(sql: Sql, name: unknown, now: number): Promise
 }
 
 /** Every test account, with its fair-play case, the case's log and each match's numbers (oldest first). */
-export async function testAccountsReport(sql: Sql) {
+async function testAccountsReport(sql: Sql) {
   const users = await sql.all<{ id: string; name: string; email: string; created_at: number }>("SELECT id, name, email, created_at FROM users WHERE test = 1 ORDER BY created_at, id");
   const out = [];
   for (const u of users) {
@@ -147,7 +147,7 @@ export async function testAccountsReport(sql: Sql) {
  * Deletes every test account as any account is deleted (account-data.ts: results re-keyed to the deleted id, ledger rows kept), fair
  * play's file included (a test account's case is never evidence).
  */
-export async function deleteTestAccounts(sql: Sql, now: number): Promise<number> {
+async function deleteTestAccounts(sql: Sql, now: number): Promise<number> {
   const ids = await sql.all<{ id: string }>("SELECT id FROM users WHERE test = 1");
   for (const { id } of ids) {
     const user = await getUser(sql, id);

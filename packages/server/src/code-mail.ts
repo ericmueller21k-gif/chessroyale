@@ -11,7 +11,7 @@ import type { AccountEnv } from "./api.ts";
 export const codeKey = (env: AccountEnv): string | null => env.SIGNIN_KEY || env.RESEND_API_KEY || null;
 
 /** A code as its email shows it, whether it's a long one, and the sentence that says why it is ("" for a 6-digit one). */
-export interface CodeWords {
+interface CodeWords {
   shown: string;
   long: boolean;
   why: string;

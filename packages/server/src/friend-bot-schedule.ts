@@ -13,7 +13,7 @@ import { FRIEND_BOTS, type Activity } from "@chessroyale/core";
 export const FRIEND_BOT_PREFIX = "fbot-";
 export const isFriendBot = (id: string) => id.startsWith(FRIEND_BOT_PREFIX);
 
-export interface BotPresence {
+interface BotPresence {
   online: boolean;
   /** In a match (the dot a real friend in a match shows). */
   busy: boolean;

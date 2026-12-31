@@ -50,7 +50,7 @@ export interface TownLine {
 }
 
 /** The server's own kinds of line. */
-export type TownSys = "challenge" | "enter" | "party";
+type TownSys = "challenge" | "enter" | "party";
 
 /**
  * A Battle Tower party's open line (Eric, Nov 20: "it maybe sends a message in the town that just says like player is ... looking for
@@ -97,7 +97,7 @@ export interface TownSlice {
   reset?: true;
 }
 
-export type TownChatOptions = { [K in keyof typeof TOWN_CHAT]: number };
+type TownChatOptions = { [K in keyof typeof TOWN_CHAT]: number };
 
 export const TOWN_TOO_LONG = `Messages are at most ${TOWN_CHAT.maxChars} characters.`;
 export const TOWN_EMPTY = "Type a message first.";
@@ -128,7 +128,7 @@ export function tidyMessage(text: unknown): string | null {
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 /** A character made of more code points than this counts as its code points (a long joined chain, a pile of skin tones). */
-export const CHAR_MAX_PARTS = 8;
+const CHAR_MAX_PARTS = 8;
 /** At most this many code points in all (3 × maxChars), so 80 medium characters can't carry hundreds of emoji. */
 export const TOWN_MAX_PARTS = 3 * TOWN_CHAT.maxChars;
 /**
@@ -149,7 +149,7 @@ export function charCount(text: string): number {
  * The same message, whatever its case, spacing, accents or punctuation ("gg!!" is "GG"), as a hash (53 bits): what the
  * room keeps to spot a repeat, never the words.
  */
-export function sameKey(text: string): number {
+function sameKey(text: string): number {
   const key = text.normalize("NFKD").replace(/[\p{M}\p{Cf}]/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "") || text;
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;
@@ -167,9 +167,9 @@ export function sameKey(text: string): number {
  * A town challenge's battle ended: you won, the boss won, a draw, or you surrendered (resigned: a line only after
  * TOWN_CHAT.challengeSurrenderMoves of your moves; before, and a leave, is a quit: no line at all).
  */
-export type ChallengeOutcome = "won" | "lost" | "drew" | "surrendered";
+type ChallengeOutcome = "won" | "lost" | "drew" | "surrendered";
 /** How it ended, for a line: its outcome, your moves (null: not known) and the boss token it dropped (its boss's name; null: none). */
-export interface ChallengeEnd {
+interface ChallengeEnd {
   outcome: ChallengeOutcome;
   moves: number | null;
   token: string | null;

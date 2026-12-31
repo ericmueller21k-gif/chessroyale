@@ -312,7 +312,7 @@ async function view(sql: Sql, t: TradeRow, me: string, now: number): Promise<Tra
  * Your copies that can't be traded now, each with when it can (null: never) and why: the window greys them with their day, and a tap says
  * why. An admin's locker also shows admin copies (never stored, never tradeable: the review's L4), each null here.
  */
-export async function tradeHolds(sql: Sql, userId: string, now: number, admin = false): Promise<{ holds: TradeHolds; whys: TradeWhys }> {
+async function tradeHolds(sql: Sql, userId: string, now: number, admin = false): Promise<{ holds: TradeHolds; whys: TradeWhys }> {
   const [mine, times] = await Promise.all([lockerOf(sql, userId), ownerTimes(sql, userId)]);
   const holds: TradeHolds = {};
   const whys: TradeWhys = {};

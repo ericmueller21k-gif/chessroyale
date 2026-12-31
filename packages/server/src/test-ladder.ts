@@ -69,7 +69,7 @@ export async function setTestLadder(sql: Sql, userId: string, on: boolean): Prom
 }
 
 /** Its 1 v 1 rank back to the start (only while the switch is on): no rank row (the placements again), no leave marks, none of its test games kept. */
-export async function resetTestLadder(sql: Sql, userId: string): Promise<void> {
+async function resetTestLadder(sql: Sql, userId: string): Promise<void> {
   await sql.batch(resetStatements(userId));
 }
 
@@ -97,12 +97,12 @@ export function botChance(id: string, what: string): number {
 export const between = ([lo, hi]: readonly [number, number], x: number) => Math.round(lo + (hi - lo) * x);
 
 /** The bot's hidden rating for one game: the tester's own as it stands now (`rating`), give or take TEST_LADDER.ratingSpread. */
-export function testBotRating(rating: number, x: number): number {
+function testBotRating(rating: number, x: number): number {
   return Math.round(rating + (x * 2 - 1) * TEST_LADDER.ratingSpread);
 }
 
 /** The bot as an opponent in the rank math: a settled, established player at `rating`, on the ladder where that rating places. */
-export function testBotRecord(rating: number, now: number): RankedRecord {
+function testBotRecord(rating: number, now: number): RankedRecord {
   const half = Math.floor(TEST_LADDER.botGames / 2);
   return { rating, rd: TEST_LADDER.botRd, games: TEST_LADDER.botGames, wins: half, losses: half, draws: 0, ladder: placeLadder(rating), lastAt: now };
 }

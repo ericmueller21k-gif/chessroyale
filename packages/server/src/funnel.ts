@@ -10,8 +10,8 @@
  */
 import { stmt, type Sql, type Stmt } from "./accounts.ts";
 
-export const FUNNEL_KINDS = ["guest", "signup", "signupAfterGuest"] as const;
-export type FunnelKind = (typeof FUNNEL_KINDS)[number];
+const FUNNEL_KINDS = ["guest", "signup", "signupAfterGuest"] as const;
+type FunnelKind = (typeof FUNNEL_KINDS)[number];
 
 const DAY = 86_400_000;
 /** The UTC day of `now`, as the keys name it. */
@@ -31,7 +31,7 @@ export async function countFunnel(sql: Sql, kind: FunnelKind, now: number): Prom
   await sql.run(s.sql, ...s.params).catch((e: unknown) => console.log(`funnel ${kind}: ${String(e)}`));
 }
 
-export type FunnelCounts = Record<FunnelKind, number>;
+type FunnelCounts = Record<FunnelKind, number>;
 
 /** Today's counts and the last `days` days' (today among them), for the ops page. */
 export async function funnelCounts(sql: Sql, now: number, days = 7): Promise<{ today: FunnelCounts; week: FunnelCounts }> {

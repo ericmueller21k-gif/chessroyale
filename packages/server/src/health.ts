@@ -17,7 +17,7 @@ import type { ProblemsEnv } from "./problems.ts";
 const HOUR = 3_600_000;
 const hourOf = (t: number) => Math.floor(t / HOUR) * HOUR;
 
-export interface HealthError {
+interface HealthError {
   fingerprint: string;
   source: string;
   kind: string;

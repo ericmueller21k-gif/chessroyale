@@ -60,7 +60,7 @@ import { type WaysIn } from "./signed-in.ts";
 const MIN = 60_000;
 
 /** The env the checkout reads: Stripe's keys and the test switches (admin.ts AdminEnv has them all). */
-export type CheckoutEnv = StripeEnv & { SALES_TEST?: string; TEST_SWITCHES?: string };
+type CheckoutEnv = StripeEnv & { SALES_TEST?: string; TEST_SWITCHES?: string };
 
 /**
  * Coin packs on sale to this account here (Dec 13, Eric: "he wants to do test payments with Stripe";
@@ -123,7 +123,7 @@ async function paidWord(sql: Sql, stripe: Stripe, userId: string, id: unknown, n
  * What the checkout answers: Stripe's page, or what our window opens Stripe's form with (`secret`), and its session; or why not (its HTTP status; `reload`: the price shown is no longer the price;
  * `ended`: this Buy is over, as when an earlier checkout was paid, so the next press is a new one).
  */
-export type CheckoutStart = { ok: true; url: string; session: string } | { ok: true; secret: string; session: string } | { ok: false; status: number; message: string; reload?: true; ended?: true };
+type CheckoutStart = { ok: true; url: string; session: string } | { ok: true; secret: string; session: string } | { ok: false; status: number; message: string; reload?: true; ended?: true };
 
 /**
  * A Buy (POST /api/buy/checkout {pack, cents, request}): Stripe's page for the pack, for this account. In order:
@@ -228,7 +228,7 @@ async function knowPayment(sql: Sql, stripe: Stripe, pi: string, now: number): P
 }
 
 /** What the webhook's handler needs besides the request: the database, Stripe's calls, the live hub's forget and ops' alert. */
-export interface WebhookDeps {
+interface WebhookDeps {
   sql: Sql | null;
   fetcher?: typeof fetch;
   /** A closed account forgotten by the live hub (its chat lines and presence), as Delete account's route does. */

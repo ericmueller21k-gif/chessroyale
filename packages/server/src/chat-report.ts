@@ -33,10 +33,10 @@ export interface HeldReport {
 }
 
 /** A typed line as a match room hands it over. */
-export type RoomLine = { at: number; text: string };
+type RoomLine = { at: number; text: string };
 
 /** The live hub's side of it (live-hub.ts reportLines). */
-export interface ReportHub {
+interface ReportHub {
   reportLines(target: string, since: number, rooms?: { global?: string | null; town?: string | null }): Promise<{ global: { n: number; at: number; text: string }[]; town: RoomLine[] }>;
 }
 
@@ -66,7 +66,7 @@ export const matchLinesFrom =
     return lines;
   };
 
-export interface ReportSources {
+interface ReportSources {
   hub?: ReportHub | null;
   /** The test switches' rooms (an e2e's own global chat and town room), else the real ones. */
   rooms?: { global?: string | null; town?: string | null };

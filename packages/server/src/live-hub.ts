@@ -17,7 +17,7 @@ import { isPaused } from "./kill-switches.ts";
 import type { Env } from "./index.ts";
 
 /** The one live hub (its name). */
-export const LIVE_HUB = "global";
+const LIVE_HUB = "global";
 export const liveHub = (env: Pick<Env, "LIVE">) => env.LIVE!.get(env.LIVE!.idFromName(LIVE_HUB));
 
 /**

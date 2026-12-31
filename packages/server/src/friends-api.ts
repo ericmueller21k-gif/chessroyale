@@ -30,7 +30,7 @@ import type { Lobby } from "./lobby-do.ts";
 import type { SquadsParty } from "./squads-do.ts";
 
 /** What the friends API needs: accounts, the live hub, and the lobbies and parties an invite may point at. */
-export interface FriendsEnv extends AccountEnv {
+interface FriendsEnv extends AccountEnv {
   LOBBIES?: DurableObjectNamespace<Lobby>;
   PARTIES?: DurableObjectNamespace<SquadsParty>;
   /** Friends' kill switch: "1" (or true, yes, on) switches friends and invites off for everyone. */
@@ -43,7 +43,7 @@ export function friendsOn(env: object): boolean {
 }
 
 /** The kill switch's line, as every part's (pauses.ts). */
-export const FRIENDS_OFF = pausedLine("friends");
+const FRIENDS_OFF = pausedLine("friends");
 export const SIGN_IN_FOR_FRIENDS = "Sign in to add friends and send invites.";
 const GAME_GONE = SERVER_LINES.inviteGone;
 

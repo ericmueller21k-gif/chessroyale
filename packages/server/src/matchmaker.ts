@@ -30,14 +30,14 @@ export type PlayAnswer =
 export type DuelPlayAnswer = PlayAnswer | { searching: true; ticket: string; waitedMs: number; delayMs?: number } | { expired: true } | { playing: string } | { ended: InviteEnd };
 
 /** Ranked's leave rules read again as a ticket asks (L1; queue.ts restrict): the asking account, a lockout, the delayed queue's time. */
-export type DuelRecheck = { uid: string; drop: boolean; notBefore: number | null; pool?: boolean };
+type DuelRecheck = { uid: string; drop: boolean; notBefore: number | null; pool?: boolean };
 
 export const busyMessage = (seconds: number) => `Servers are busy, you're in line: about ${seconds} s`;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** How a queue's lobbies start (the same for every press to one queue), and a switcher's wait so far. */
-export interface PlayOptions {
+interface PlayOptions {
   /** Bots off: people only (a raid may begin after the fill time with enough people; a 50 v 50 waits until full). */
   botsOff?: boolean;
   crowdWaitsForFull?: boolean;

@@ -30,7 +30,7 @@ export async function chatBlock(sql: Sql, userId: string, now: number): Promise<
   return row ? { until: row.until } : null;
 }
 
-export type ChatDecision = "warn" | "ban" | "lift" | "reset" | "release";
+type ChatDecision = "warn" | "ban" | "lift" | "reset" | "release";
 const DECISIONS: readonly ChatDecision[] = ["warn", "ban", "lift", "reset", "release"];
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max) : "");
 

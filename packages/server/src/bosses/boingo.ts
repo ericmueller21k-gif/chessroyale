@@ -12,7 +12,7 @@ import type { NetStack } from "@chessroyale/chess";
 import type { BossLobby } from "./base.ts";
 
 /** How far a run may claim to have run past the server's own clock (the device's start is the server's, read through its clock offset). */
-export const STACK_GRACE_MS = 1500;
+const STACK_GRACE_MS = 1500;
 
 /** What everyone gets of the tower on: its key, its start and, once judged, when its verdict came (server time). */
 const net = (lobby: BossLobby): NetStack => {

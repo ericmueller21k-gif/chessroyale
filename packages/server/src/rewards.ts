@@ -37,12 +37,12 @@ import { applyOp, cond, foldBonus, keyFor, leg, ledgerAccount, opKeys, opStateme
 const newId = (bytes = 9) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
 /** The daily reward's op key: one a day per account. */
-export const dailyOpId = (day: number, account: string) => `daily:${day}:${account}`;
+const dailyOpId = (day: number, account: string) => `daily:${day}:${account}`;
 /**
  * A level's reward op key: one per level per account. `lvl:` since levels became 500 XP (Nov 20): the ledger's `level:<n>` ops are
  * levels of 1,000 XP (OLD_LEVELS), a different numbering, read by paidLevels.
  */
-export const levelOpId = (level: number, account: string) => `lvl:${level}:${account}`;
+const levelOpId = (level: number, account: string) => `lvl:${level}:${account}`;
 
 /**
  * The numbering of the `level:<n>` ops (Nov 9 to Nov 20): 1,000 XP a level, each level from 2 a crate (two until Nov 18) and a key,
@@ -69,16 +69,16 @@ export function dailyOp(me: LedgerAccount, day: number, game: string, now: numbe
 }
 
 /** The day streak prize's op key: one a day per account. */
-export const streakOpId = (day: number, account: string) => `streak:${day}:${account}`;
+const streakOpId = (day: number, account: string) => `streak:${day}:${account}`;
 
 /** The XP days (their start) this account's daily reward was paid on, from its daily ops' keys (`daily:<day>:<ledger id>`). One read. */
-export async function dailyDays(sql: Sql, account: string): Promise<number[]> {
+async function dailyDays(sql: Sql, account: string): Promise<number[]> {
   const rows = await sql.all<{ op_id: string }>("SELECT op_id FROM ledger WHERE account = ? AND reason = 'daily' AND leg = 0", account);
   return rows.map((r) => Number(r.op_id.split(":")[1])).filter((d) => Number.isInteger(d) && d > 0);
 }
 
 /** Home's streak at `now` from the days the daily reward was paid on: today's and the longest. */
-export function streakView(days: readonly number[], now: number): StreakView {
+function streakView(days: readonly number[], now: number): StreakView {
   const s = dayStreak(days, now);
   return { ...s, best: Math.max(s.days, bestStreak(days, now)) };
 }
@@ -101,13 +101,13 @@ function prizeLegs(me: LedgerAccount, p: { keys: number; bossPicks: number }, ga
  * Which day of the streak the XP day `at` (its start) is when it pays the daily reward, from the XP days that paid it (with `at` or
  * without: only those before it count). A set of day starts, built once, for many days.
  */
-export function streakDayAt(days: readonly number[] | ReadonlySet<number>, at: number): number {
+function streakDayAt(days: readonly number[] | ReadonlySet<number>, at: number): number {
   const s = dayStreak(days, at);
   return s.today ? s.days : s.days + 1;
 }
 
 /** A streak prize owed: the XP day (its start) that earned it, its day of the streak, and what it pays. */
-export interface StreakOwed {
+interface StreakOwed {
   at: number;
   day: number;
   keys: number;
@@ -215,7 +215,7 @@ export async function streakWaiting(sql: Sql, me: LedgerAccount, game: string): 
 }
 
 /** The first daily reward's keys' op key (Dec 3): once per account, ever. */
-export const firstDailyKeyOpId = (account: string) => `dailykey:${account}`;
+const firstDailyKeyOpId = (account: string) => `dailykey:${account}`;
 
 /**
  * A new account's first daily reward's crate keys (Dec 3, the economy review: "The first reward should open"; XP.firstDailyKeys), as an
@@ -241,7 +241,7 @@ export function firstDailyKeyOp(me: LedgerAccount, game: string, now: number): O
  * One level's reward op (its legs' source: the game paying it): what it owes (`r`: levelOwed's; the settings' whole reward by
  * default). Null: nothing to give at that level.
  */
-export function levelOp(me: LedgerAccount, level: number, game: string, now: number, r: { crates: number; keys: number; bossPicks: number } = levelReward(level)): Op | null {
+function levelOp(me: LedgerAccount, level: number, game: string, now: number, r: { crates: number; keys: number; bossPicks: number } = levelReward(level)): Op | null {
   const legs = [
     ...(r.crates ? [leg.seriesCrates(me.user, XP.rewardCrate, r.crates, game)] : []),
     ...(r.keys ? [leg.keys(me.user, r.keys, game)] : []),
@@ -264,7 +264,7 @@ const PAID_LEVELS = `SELECT op_id, MAX(asset_kind = 'boss_pick') AS pick ${PAID_
 const PAID_LEVELS_BY = `SELECT op_id, MAX(asset_kind = 'boss_pick') AS pick, MAX(source_id = ?2) AS mine ${PAID_LEVELS_FROM}`;
 
 /** What's paid of today's levels: `done`, levels whose op is in (all of it paid); `rewards`, `picks`: their crates and key, their pick. */
-export interface PaidLevels {
+interface PaidLevels {
   done: Set<number>;
   rewards: Set<number>;
   picks: Set<number>;
@@ -300,7 +300,7 @@ export function levelOwed(level: number, paid: PaidLevels): { crates: number; ke
 }
 
 /** A level owed, with what it owes. */
-export interface LevelOwed {
+interface LevelOwed {
   level: number;
   crates: number;
   keys: number;
@@ -311,7 +311,7 @@ export interface LevelOwed {
  * The levels owed, from what's paid (paidLevels): every level from above `from` to `to` that pays something not paid yet, with what it
  * owes, lowest first, at most `limit`.
  */
-export function owedOf(paid: PaidLevels, to: number, limit = Infinity, from = 1): LevelOwed[] {
+function owedOf(paid: PaidLevels, to: number, limit = Infinity, from = 1): LevelOwed[] {
   const owed: LevelOwed[] = [];
   for (let l = Math.max(2, from + 1); l <= to && owed.length < limit; l++) {
     const o = levelOwed(l, paid);
@@ -342,14 +342,14 @@ export async function waitingLevels(sql: Sql, me: LedgerAccount, from: number, t
 }
 
 /** The Crate Bonus's op for a level (Nov 26): one a level per account. */
-export const levelBonusOpId = (level: number, account: string) => `lvlbonus:${level}:${account}`;
+const levelBonusOpId = (level: number, account: string) => `lvlbonus:${level}:${account}`;
 
 /**
  * The Crate Bonus on a paying level (Nov 26; LEVEL_CRATE_BONUS; coin-boost.ts): its crates again (`crates`, the level's own; keys stay
  * as they are) and one of the bonus's level-ups off. Its guard: a level-up left, and the level's own op there (it goes in the same batch,
  * just before). Its legs name the game, so its result answers it ("+2 Winter Crates (Crate bonus)").
  */
-export function levelBonusOp(me: LedgerAccount, level: number, crates: number, game: string, now: number): Op {
+function levelBonusOp(me: LedgerAccount, level: number, crates: number, game: string, now: number): Op {
   return {
     id: levelBonusOpId(level, me.account),
     reason: "crate-bonus",

@@ -16,7 +16,7 @@ export interface KillSwitchEnv {
   [key: `PAUSE_${string}`]: string | undefined;
 }
 
-export interface SwitchStatus {
+interface SwitchStatus {
   /** The parts resting now (pauses.ts: "squads", "boss:pig", …). */
   paused: Pausable[];
   /** The maintenance banner's message, or null. */

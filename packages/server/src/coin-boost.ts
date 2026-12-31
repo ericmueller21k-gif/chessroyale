@@ -42,7 +42,7 @@ export function questDropLegs(user: string, opId: string, source: string): Leg[]
 }
 
 /** What a game's boost depends on: the game's key (its coin ops' own), the time, its counted minutes (XP's; solo, the minutes XP paid). */
-export interface BoostPlan {
+interface BoostPlan {
   key: string;
   now: number;
   minutes: number;

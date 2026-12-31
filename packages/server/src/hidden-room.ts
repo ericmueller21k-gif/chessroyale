@@ -63,14 +63,14 @@ export const ROOM_LIMITS: RoomLimits = { capMs: HIDDEN_ROOM.capSec * 1000, silen
 /** Said to a 5th at the door of a full room (never of one with a place free). It was "The door is locked." until Dec 4. */
 export const ROOM_TAKEN = HIDDEN_ROOM_LINES.full;
 /** Said at the door to someone put out for standing by a request, until `until`: why, and the whole minutes left. */
-export const putOutLine = (until: number, now: number): string => HIDDEN_ROOM_LINES.putOut(Math.max(1, Math.ceil((until - now) / 60_000)));
+const putOutLine = (until: number, now: number): string => HIDDEN_ROOM_LINES.putOut(Math.max(1, Math.ceil((until - now) / 60_000)));
 /** The 5-minute cap (Eric, Nov 12: "a small pop-up 'Sorry, not enough players.' with OK"). */
 export const NOT_ENOUGH = "Sorry, not enough players.";
 /** The fight couldn't be made (the lobby's Durable Object refused five codes). */
 export const NO_FIGHT = "Couldn't start the fight. Try again.";
 /** "Fill with 3 bots" for anyone but an admin. */
 export const ADMINS_ONLY = "Admins only.";
-export const ROOM_FULL = "The room is full.";
+const ROOM_FULL = "The room is full.";
 
 /** Someone in the room, as everyone else there sees them. */
 export interface RoomPerson {

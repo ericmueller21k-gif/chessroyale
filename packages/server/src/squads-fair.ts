@@ -13,7 +13,7 @@ import { applyMove, gameEnd, type MoveScore } from "@chessroyale/chess";
 import { halfDuties, movesAllowed, placedAssists, squadsLegalMoves, type HalfInputs, type Side, type SquadsMatch } from "@chessroyale/chess/squads";
 
 /** One person's pick to record, with what fair play needs from the half. */
-export interface FairPick {
+interface FairPick {
   player: string;
   move: string;
   /** Thinking time: from the half's start to their last choice (ms). */

@@ -37,7 +37,7 @@ const other = (c: Color): Color => (c === "w" ? "b" : "w");
 const DAY = 86_400_000;
 
 /** One checked move as the case page shows it. */
-export interface DuelCheckedMove {
+interface DuelCheckedMove {
   ply: number;
   move: string;
   best: string;
@@ -57,7 +57,7 @@ export interface DuelCheckedMove {
  * A side's plies: agreed by both devices on one build, scored by our residents' program (`ours`), and scored by nobody (`missing`: our
  * program's wait ran out); `builds`: plies the two devices scored on different builds (left to our program).
  */
-export interface DuelCounts {
+interface DuelCounts {
   agreed: number;
   ours: number;
   missing: number;
@@ -125,7 +125,7 @@ interface Prices {
 type Checks = Partial<Record<Color, Stored>>;
 
 /** A game's check for one side, read: its moves in full, and the deep check's when it read them. */
-export interface DuelCheck {
+interface DuelCheck {
   src: DuelSource;
   moves: DuelMove[];
   done: boolean;
@@ -725,7 +725,7 @@ const SERVER_WAIT_SQL = `CASE WHEN json_extract(checked, '$.w.want') IS NULL AND
  * A resident's side isn't checked. Then each person's level again, and whether the deep check is wanted for their side, at which tier.
  * False if it had settled.
  */
-export async function settleGame(sql: Sql, id: string, now: number): Promise<boolean> {
+async function settleGame(sql: Sql, id: string, now: number): Promise<boolean> {
   const row = await sql.first<GameRow & { fair_at: number | null; judged: string | null }>(`SELECT ${GAME_COLS}, fair_at, judged FROM ranked_1v1_games WHERE id = ?`, id);
   if (!row || row.fair_at !== null) return false;
   const moves = splitMoves(row);

@@ -143,7 +143,7 @@ export interface AccountEnv {
 export type WaitUntil = (p: Promise<unknown>) => void;
 
 /** How a request marks its account as seen: the live hub's batches where there is one, else D1 (userFromToken's default). */
-export const presenceTouch = (env: AccountEnv, waitUntil?: WaitUntil) =>
+const presenceTouch = (env: AccountEnv, waitUntil?: WaitUntil) =>
   env.LIVE && waitUntil ? (userId: string) => markSeen(env as Required<Pick<AccountEnv, "LIVE">>, userId, Date.now(), waitUntil) : undefined;
 
 /**
@@ -209,7 +209,7 @@ const NEXT_COOKIE = "hc_next";
  */
 export const GUEST_COOKIE = "hc_guest";
 /** Whether the guest mark may be set or read for this request: only where Cloudflare places it in a known country outside GUEST.markNotIn. */
-export const guestMarkHere = (request: Request): boolean => {
+const guestMarkHere = (request: Request): boolean => {
   const c = countryOf(request);
   return c !== null && !GUEST.markNotIn.includes(c);
 };
@@ -257,7 +257,7 @@ const SUPPORT_COOKIE = "hc_support";
 const supportCookie = (code: string) => `${SUPPORT_COOKIE}=${code}; Path=/; Secure; SameSite=Lax; Max-Age=${code ? PASSWORD.supportCode.showMinutes * 60 : 0}`;
 
 /** Turnstile's site key where the check is on (both of its keys set), else null. */
-export const turnstileSiteKey = (env: AccountEnv): string | null => (env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY ? env.TURNSTILE_SITE_KEY : null);
+const turnstileSiteKey = (env: AccountEnv): string | null => (env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY ? env.TURNSTILE_SITE_KEY : null);
 export const TURNSTILE_LINE = SERVER_LINES.finishCheck;
 /**
  * Whether Turnstile's token for this request passes (Cloudflare's siteverify; a token works once, for 5 minutes), and was solved on this
@@ -274,7 +274,7 @@ async function turnstilePassed(env: AccountEnv, token: unknown, fetcher: typeof 
   return body?.success === true && body.hostname === host;
 }
 /** The email an account's owner gets when its password is set or changed. */
-export const PASSWORD_SET = {
+const PASSWORD_SET = {
   subject: "Your HunChess password was set",
   text: `The password of your HunChess account was just set or changed, and every other device was signed out. If you did this, there's nothing to do. If you didn't, sign in with a code by email, set a new password in Settings, and email ${SUPPORT_EMAIL}.`,
 } as const;

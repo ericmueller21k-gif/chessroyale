@@ -181,7 +181,7 @@ export function newDuelRecord(
  * rating change of a short D1 outage).
  */
 export const RECORD_RETRY_MS = 15_000;
-export const RECORD_TRIES = 4;
+const RECORD_TRIES = 4;
 
 export class DuelCore {
   constructor(

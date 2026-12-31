@@ -4,7 +4,7 @@
  * bans or lifts it: a ban made on this instance counts here at once, one made on another within FAIRPLAY.banCheckMs.
  */
 
-export interface BanCheck {
+interface BanCheck {
   /** The account the answer is about (null: a session that's unknown or ended). */
   userId: string | null;
   banned: boolean;

@@ -39,7 +39,7 @@ export function errorText(e: unknown): string {
   return one(e).replace(/\s+/g, " ").trim();
 }
 
-export interface UciHost {
+interface UciHost {
   send(line: string): void;
   /** Loads the model (once: the engine keeps the promise). */
   load(): Promise<Predictor>;

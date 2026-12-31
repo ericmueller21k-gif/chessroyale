@@ -22,7 +22,7 @@ import { duelCounts } from "./scoresheets-count.ts";
 export const duelGameKey = (id: string) => `1v1:${id}`;
 import type { TestLadderMark } from "./test-ladder.ts";
 
-export interface RankedRow {
+interface RankedRow {
   rating: number;
   rd: number;
   games: number;
@@ -563,7 +563,7 @@ const CLEARED = `moves = '', times = '', away = NULL, checked = NULL, judged = N
   pre = ${withoutDeleted("pre")}`;
 
 /** A player's kept games, newest first (fair play's case page, the download). */
-export interface DuelGameRow {
+interface DuelGameRow {
   id: string;
   white_id: string;
   black_id: string;

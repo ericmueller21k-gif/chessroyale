@@ -132,7 +132,7 @@ export interface DuelGameInput {
 }
 
 /** Some moves' weights in the evidence (DuelRatio's `ratio`), largest first: the quiet moves', then the critical moments'. */
-export type DuelKeptMoves = [quiet: number[], crit: number[]];
+type DuelKeptMoves = [quiet: number[], crit: number[]];
 
 /**
  * What is kept of a game once its moves are cleared, for `slow.days`: only what the slow total adds up. `a`: its counted, priced moves
@@ -152,7 +152,7 @@ function readFrom(g: Pick<DuelGameInput, "rating" | "rd" | "record">): { r: numb
 export type DuelSettings = typeof FAIRPLAY.duel;
 
 /** A 1 v 1 move as the crowd's signals read it (no crowd). */
-export function asFairMove(m: DuelMove): FairMove {
+function asFairMove(m: DuelMove): FairMove {
   return { ply: m.ply, fen: "", move: m.move, best: m.best, loss: m.loss, bestExp: m.bestExp, near: m.near, gap: m.gap, crowd: 0, crowdFound: 0, thinkMs: m.thinkMs, away: m.away ?? 0, legal: m.legal, ...(m.recapture ? { recapture: true } : {}) };
 }
 
@@ -179,7 +179,7 @@ export function duelScoredClasses(scores: readonly { move: string; expected: num
 }
 
 /** A hard position: the best move's nearest rival loses `hardGap` points or more (an only move, `signals.onlyGap`, isn't counted at all). */
-export const duelHard = (m: Pick<DuelMove, "gap">, d: DuelSettings = FAIRPLAY.duel): boolean => m.gap !== null && m.gap >= d.hardGap;
+const duelHard = (m: Pick<DuelMove, "gap">, d: DuelSettings = FAIRPLAY.duel): boolean => m.gap !== null && m.gap >= d.hardGap;
 
 const sigmoid = (x: number) => 1 / (1 + Math.exp(-x));
 const clampP = (p: number) => Math.min(0.98, Math.max(0.02, p));
@@ -221,7 +221,7 @@ export function duelMoveEvidence(m: DuelMove, strength: number, d: DuelSettings 
 }
 
 /** The game strength an honest player shows at a 1 v 1 hidden rating (FAIRPLAY.duel.expect). */
-export const duelExpected = (rating: number, d: DuelSettings = FAIRPLAY.duel): number => d.expect.at1500 + (d.expect.per100 * (rating - 1500)) / 100;
+const duelExpected = (rating: number, d: DuelSettings = FAIRPLAY.duel): number => d.expect.at1500 + (d.expect.per100 * (rating - 1500)) / 100;
 
 // ---------------- The human-move check (v2) ----------------
 
@@ -424,7 +424,7 @@ export function mixtureFit(ratios: readonly number[]): { evidence: number; p: nu
 }
 
 /** The mixture over some moves: critical moments and the rest each with their own engine share (selective use is modeled, not diluted). */
-export interface DuelMixture {
+interface DuelMixture {
   evidence: number;
   /** The engine share over every move (one p), and at the critical moments alone. */
   p: number;
@@ -447,7 +447,7 @@ export function duelMixture(rs: readonly MixedMove[]): DuelMixture {
 }
 
 /** What reading a game's moves needs: its moves, level, rating, whether it's past the range, and whether these are the deep check's. */
-export type DuelGameRead = Pick<DuelGameInput, "moves" | "level" | "rating" | "rd" | "above" | "top" | "topAbove" | "record"> & { deepRead?: boolean };
+type DuelGameRead = Pick<DuelGameInput, "moves" | "level" | "rating" | "rd" | "above" | "top" | "topAbove" | "record"> & { deepRead?: boolean };
 
 /** A game's counted moves (duelSkip). */
 const countedMoves = (g: Pick<DuelGameInput, "moves">): DuelMove[] => g.moves.filter((m) => duelSkip(m) === null);
@@ -487,7 +487,7 @@ export function duelMistakes(rs: readonly DuelRatio[]): { made: number; expected
 }
 
 /** One player's side of one game, summed up. */
-export interface DuelGameSignals {
+interface DuelGameSignals {
   /** Moves checked, and those that count (duelSkip). */
   moves: number;
   counted: number;
@@ -565,7 +565,7 @@ export function duelStrengths(games: readonly Pick<DuelGameInput, "moves" | "rat
 }
 
 /** The fast path's read of one game. */
-export interface DuelFastGame {
+interface DuelFastGame {
   /**
    * Evidence and priced counted moves toward a review (none when the game is read past Maia's range; an anchored game's at the top of
    * their rating, duelReviewRatios: none when that's past the range or not priced yet).
@@ -611,7 +611,7 @@ export function duelAboveDrift(g: Pick<DuelGameInput, "rating" | "rd" | "record"
 // ---------------- Timing: time against quality, each player their own control (Dec 2, real games) ----------------
 
 /** A clock's speed, by Lichess's names (estimated duration: base + 40 × increment; under 3 minutes bullet, under 8 blitz, else rapid). */
-export type DuelSpeed = "bullet" | "blitz" | "rapid";
+type DuelSpeed = "bullet" | "blitz" | "rapid";
 
 /** A clock's speed from its numbers (Lichess's estimated duration: base + 40 × increment, in seconds). */
 export const duelSpeedOf = (baseSeconds: number, incrementSeconds: number): DuelSpeed => {

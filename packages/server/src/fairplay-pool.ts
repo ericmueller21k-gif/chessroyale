@@ -20,7 +20,7 @@ import { stmt, type Sql, type Stmt } from "./accounts.ts";
 export const RELEASED = "released from the engine pool";
 
 /** A ranked 1 v 1 record as it stood when they were pooled. */
-export interface PoolSnap {
+interface PoolSnap {
   rating: number;
   rd: number;
   ladder: number | null;

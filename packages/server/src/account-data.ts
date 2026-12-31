@@ -53,7 +53,7 @@ import { counted } from "./query-count.ts";
 import { signedInSql } from "./signed-in.ts";
 
 /** What a store's erase needs to know, worked out before the batch. */
-export interface EraseContext {
+interface EraseContext {
   now: number;
   /** The account is banned, in review or in the engine pool: fair play's file on it stays (with these hashed identities). */
   keepFairPlay: boolean;
@@ -67,7 +67,7 @@ export interface EraseContext {
 }
 
 /** One store's part of an account: its share of the download, and what deleting the account does to it. */
-export interface AccountStore {
+interface AccountStore {
   /** Its key in the download. */
   name: string;
   /** The tables it covers (the test checks every table is someone's, or in NO_ACCOUNT_DATA). */
@@ -581,7 +581,7 @@ const readable = (v: unknown): unknown => {
   );
 };
 
-export const DOWNLOAD_ABOUT =
+const DOWNLOAD_ABOUT =
   "Everything HunChess keeps about your account, as of exportedAt. Times are UTC. Fair play's detection records (judged moves, match scores, case notes, reports about you, device markers), chat moderators' reasons and names, and our team's own notes on testing the game aren't included: email support@hunchess.com for them, and a person will answer.";
 
 /** "Download my data": everything kept about the account, readable. `extra`: what Durable Objects hold (the live hub's). */

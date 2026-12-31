@@ -5,7 +5,7 @@
  * never in production, where each isolate would only see its own share anyway).
  */
 
-export interface OpsCounters {
+interface OpsCounters {
   since: number;
   d1: Record<string, number>;
   d1Reads: number;

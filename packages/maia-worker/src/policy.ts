@@ -2,7 +2,7 @@
 // engine's way of choosing one (maia3/uci.py sample_from_logits: temperature, then nucleus "top-p").
 import { moveIndex } from "./encode.ts";
 
-export interface MoveProb {
+interface MoveProb {
   move: string;
   /** Maia's probability for it among the moves considered (they sum to 1). */
   p: number;

@@ -106,10 +106,10 @@ export interface ResidentAnswer {
 }
 
 /** POST /api/admin/residents/beat: the program's heartbeat, any JSON object of its own numbers (at most BEAT_MAX_BYTES). */
-export type ResidentBeat = Record<string, unknown>;
+type ResidentBeat = Record<string, unknown>;
 
 /** The answer to POST /api/admin/residents/beat. */
-export interface ResidentBeatAnswer {
+interface ResidentBeatAnswer {
   ok: true;
   at: number;
   /** Residents play (RESIDENTS_PLAY): a program that only checks starts over once they do. */
@@ -120,7 +120,7 @@ export interface ResidentBeatAnswer {
 export type WouldHave = "watch" | "review" | "pool" | "ban";
 
 /** One resident in GET /api/admin/residents. */
-export interface ResidentRow {
+interface ResidentRow {
   id: string;
   name: string;
   createdAt: number;
@@ -164,13 +164,13 @@ export interface ResidentsReport {
 /** The heartbeat's largest body: the program's counts, errors by kind and judge times fit in a few kilobytes. */
 export const BEAT_MAX_BYTES = 16_384;
 /** Where the latest heartbeat is kept (D1 `meta`). */
-export const BEAT_KEY = "residents:beat";
+const BEAT_KEY = "residents:beat";
 /** The residents' email domain: not a real one, so nothing is ever sent and no code sign-in can reach them. */
-export const RESIDENT_DOMAIN = "resident.hunchess";
+const RESIDENT_DOMAIN = "resident.hunchess";
 /** How many common locker items a new resident is given, at most (0 to this many, evenly). */
 export const SEED_MAX = 3;
 
-export type ResidentsEnv = AdminEnv &
+type ResidentsEnv = AdminEnv &
   AccessEnv &
   E2eSqlEnv & {
     /**
@@ -204,7 +204,7 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers } });
 const notFound = () => json({ message: "Not found" }, 404);
 /** The refusal while PAUSE_RESIDENTS is on: 503, as a resting part's (kill-switches.ts pausedResponse), naming "residents". */
-export const residentsPausedResponse = () => json({ message: RESIDENTS_PAUSED, paused: "residents" }, 503);
+const residentsPausedResponse = () => json({ message: RESIDENTS_PAUSED, paused: "residents" }, 503);
 
 /**
  * Who's asking, if they may: "access:residents" (through Access with the service token `RESIDENTS_CLIENT_ID` names: the host),
@@ -240,7 +240,7 @@ const SEED_CRATES: readonly CrateDef[] = CRATES.filter((c) => tierItems(c, "comm
  * usual odds, its purity on the usual curve): one ledger op, `resident-seed:<ledger id>`, so it applies once however often it's tried.
  * The items' defs (none: []).
  */
-export async function seedLocker(sql: Sql, userId: string, now: number, rng: Rng = openingRng()): Promise<string[]> {
+async function seedLocker(sql: Sql, userId: string, now: number, rng: Rng = openingRng()): Promise<string[]> {
   const n = Math.min(SEED_MAX, Math.floor(rng() * (SEED_MAX + 1)));
   if (!n || !SEED_CRATES.length) return [];
   const me = await ledgerAccount(sql, userId);
@@ -295,7 +295,7 @@ export async function seedChampion(sql: Sql, userId: string, now: number, rng: R
  * Makes the named resident, or finds it. Refused for a name with no usable address, one the name filter refuses, or an address a
  * non-resident account has. A new one gets `look` (its pawn color and icon, as PATCH /api/me checks them) and its seeded items.
  */
-export async function residentAccount(
+async function residentAccount(
   sql: Sql,
   name: unknown,
   look: unknown,
@@ -330,8 +330,8 @@ export interface RosterEntry {
 }
 
 /** Where the roster is kept (D1 `meta`), and the most it holds. */
-export const ROSTER_KEY = "residents:roster";
-export const ROSTER_MAX = 1000;
+const ROSTER_KEY = "residents:roster";
+const ROSTER_MAX = 1000;
 const ROSTER_NUMBER = RESIDENT_SETTINGS.roster;
 
 /** The names a roster is made from first, when the database has any (D1 `meta`: a JSON array). The list is never in an answer or a log. */

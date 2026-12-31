@@ -25,7 +25,7 @@ import { prizeOf, settleWin, startRefereedMatch, type PrizeKind, type RefereedMa
  */
 
 /** The fair-play case log's `by` for a golden present held (an automatic source: fairplay.ts AUTOMATIC; santa-match.ts PRIZE_SOURCES). */
-export const SNOWMAN_SOURCE = "snowman";
+const SNOWMAN_SOURCE = "snowman";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
@@ -195,7 +195,7 @@ export async function giveSnowmanTest(sql: Sql, userId: string, now: number, ran
 }
 
 /** Whether the account has won its golden present (the op is in), opened since or not. */
-export async function goldenPresentWon(sql: Sql, userId: string): Promise<boolean> {
+async function goldenPresentWon(sql: Sql, userId: string): Promise<boolean> {
   const prefix = keyFor(opKeys.goldenPresent, { user: userId, account: "" });
   return !!(await sql.first("SELECT 1 AS n FROM ledger_accounts a JOIN ledger l ON l.op_id = ? || a.account AND l.leg = 0 WHERE a.user_id = ?", prefix, userId));
 }
@@ -208,7 +208,7 @@ export const settleSnowmanWin = (sql: Sql, w: { userId: string; matchId: string;
 
 // ---------------- His refereed match ----------------
 
-export const SIGN_IN_FOR_SNOWMAN = "Sign in to face the Abominable Snowman.";
+const SIGN_IN_FOR_SNOWMAN = "Sign in to face the Abominable Snowman.";
 export const SNOWMAN_WALL_FIRST = "Break the wall of ice before you face the Abominable Snowman.";
 
 /** His match at its POST (santa-match.ts RefereedMatch): his settings, his limits' table and the POST's answers. */

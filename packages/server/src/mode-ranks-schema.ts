@@ -70,9 +70,9 @@ export const modeRecordFromRow = (r: ModeRow): ModeRecord => ({ rating: r.rating
  * SQL: how many shown ladders of mode ?1 are higher than ?2 (one count on ranked_modes_board, less the few left out: LEFT_OUT, as the
  * 1 v 1 ladder's), and how many there are in all. As ranked-schema.ts's SHOWN_ABOVE_SQL and SHOWN_ALL_SQL.
  */
-export const MODE_SHOWN_ABOVE_SQL = `SELECT (SELECT COUNT(*) FROM ranked_modes WHERE mode = ?1 AND ladder > ?2)
+const MODE_SHOWN_ABOVE_SQL = `SELECT (SELECT COUNT(*) FROM ranked_modes WHERE mode = ?1 AND ladder > ?2)
   - (SELECT COUNT(*) FROM ranked_modes WHERE mode = ?1 AND ladder > ?2 AND user_id IN ${LEFT_OUT}) AS n`;
-export const MODE_SHOWN_ALL_SQL = `SELECT (SELECT COUNT(*) FROM ranked_modes WHERE mode = ?1 AND ladder IS NOT NULL)
+const MODE_SHOWN_ALL_SQL = `SELECT (SELECT COUNT(*) FROM ranked_modes WHERE mode = ?1 AND ladder IS NOT NULL)
   - (SELECT COUNT(*) FROM ranked_modes WHERE mode = ?1 AND ladder IS NOT NULL AND user_id IN ${LEFT_OUT}) AS n`;
 
 /** How many shown ladders of a mode are higher than `ladder` (null: all of them, the ladder's count). */
@@ -92,7 +92,7 @@ const topPlaces = new Map<string, { place: number; at: number }>();
  * Where a ladder stands among its mode's top ladders (the top tiers: top 500 / top 100 of that mode, from RANKED_1V1.topFloor), counted
  * only at the floor or above and kept a minute (as ranked-schema.ts topPlace, per mode).
  */
-export async function modeTopPlace(sql: Sql, mode: RankMode, ladder: number | null | undefined, now = Date.now()): Promise<number | null> {
+async function modeTopPlace(sql: Sql, mode: RankMode, ladder: number | null | undefined, now = Date.now()): Promise<number | null> {
   if (!mayBeTop(ladder, modeRankSettings(mode))) return null;
   const key = `${mode}:${ladder}`;
   const kept = topPlaces.get(key);
@@ -113,7 +113,7 @@ export async function modeRankOf(sql: Sql, mode: RankMode, row: { games: number;
 }
 
 /** What a mode's summary and its leave rules read of a person's row (one read for both on /api/me: the review of #1258, N2). */
-export interface ModeRowRead {
+interface ModeRowRead {
   games: number;
   wins: number;
   ladder: number | null;

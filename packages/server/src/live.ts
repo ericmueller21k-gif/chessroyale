@@ -52,7 +52,7 @@ export const LIVE_SCHEMA = [
  * limit and the health view, never on the home page's public line (matches, queue, playing now, the live window).
  */
 export type LiveMode = "crowd" | "boss" | "classic" | "squads";
-export const LIVE_MODES: readonly LiveMode[] = ["crowd", "boss", "classic", "squads"];
+const LIVE_MODES: readonly LiveMode[] = ["crowd", "boss", "classic", "squads"];
 
 
 /** What a lobby says about itself. `over` (results) and a private lobby still waiting are taken off the list. */

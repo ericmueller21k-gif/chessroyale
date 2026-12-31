@@ -134,7 +134,7 @@ export async function ensureEvents(sql: Sql, now: number): Promise<void> {
 export const eventRow = (sql: Sql, id: string) => sql.first<EventRow>("SELECT * FROM events WHERE id = ?", id);
 
 /** The prize table for an event: an admin's for it, else the settings'. */
-export function prizeTable(ev: Pick<EventRow, "prizes">): number[] {
+function prizeTable(ev: Pick<EventRow, "prizes">): number[] {
   try {
     const t = ev.prizes ? (JSON.parse(ev.prizes) as unknown) : null;
     if (Array.isArray(t) && t.length && t.every((x) => Number.isInteger(x) && x > 0)) return t as number[];
@@ -241,7 +241,7 @@ export async function refusalFor(sql: Sql, user: User | null, ev: EventRow, coun
   return null;
 }
 
-export type EntryAnswer = { ok: true } | { ok: false; message: string };
+type EntryAnswer = { ok: true } | { ok: false; message: string };
 
 /**
  * A registered player who missed check-in, joining while the event runs: checked in now, as a late joiner (their missed rounds count 0),
@@ -358,7 +358,7 @@ export const gamesOf = (sql: Sql, id: string) => sql.all<GameRow>("SELECT * FROM
 const BYE_BOARD = 10_000;
 
 /** The games as standings read them (a bye is a row with no Black; a game still being played isn't one yet). */
-export function swissGamesOf(games: readonly GameRow[]): SwissGame[] {
+function swissGamesOf(games: readonly GameRow[]): SwissGame[] {
   return games
     .filter((g) => g.black_id !== null && g.result !== null)
     .map((g) => ({ round: g.round, white: g.white_id, black: g.black_id!, result: g.result as SwissGame["result"], ...(g.forfeit ? { forfeit: true } : {}) }));
@@ -488,7 +488,7 @@ export const openGames = (games: readonly GameRow[], round: number) => games.fil
 // ---------------- The end ----------------
 
 /** The standings now (struck players left out): core's swissStandings over the event's games. */
-export function standingsOf(ev: Pick<EventRow, "round">, entries: readonly EntryRow[], games: readonly GameRow[]): Standing[] {
+function standingsOf(ev: Pick<EventRow, "round">, entries: readonly EntryRow[], games: readonly GameRow[]): Standing[] {
   const played = new Set(games.flatMap((g) => [g.white_id, g.black_id ?? g.white_id]));
   const people = entries.filter((e) => played.has(e.user_id) || e.struck);
   const struck = new Set(entries.filter((e) => e.struck).map((e) => e.user_id));
@@ -567,7 +567,7 @@ export async function finishEvent(sql: Sql, ev: EventRow, now: number): Promise<
  * What fair play's check says of a winner's event games (fairplay-duel.ts eventDeepCheck): still being read, read, or read but for some
  * games the deep check gave up on (`unread`: how many; the sign-off page says so).
  */
-export type DeepState = "waiting" | "read" | { unread: number };
+type DeepState = "waiting" | "read" | { unread: number };
 export type DeepCheck = (sql: Sql, gameIds: readonly string[], userId: string, asked: boolean) => Promise<DeepState>;
 
 /** A winner's played games in an event (their rows in ranked_1v1_games). */
@@ -991,7 +991,7 @@ export async function removePlayer(sql: Sql, eventId: string, userId: string, by
 }
 
 /** What the person signing an event off sees (/admin/events): the field, the games, and each prize's player. */
-export interface SignOffFacts {
+interface SignOffFacts {
   /** Registered (not withdrawn before the start), checked in, played at least one game over the board, withdrew while it ran, struck. */
   field: { registered: number; checkedIn: number; played: number; withdrew: number; struck: number; paid: number };
   /** Boards, played over the board, forfeits (both missing among them), lost by both with no answer from the game, set by a person, byes; played games' lengths in plies. */
@@ -1121,7 +1121,7 @@ export async function logEvent(sql: Sql, eventId: string, by: string, action: st
 
 const randomHex = (bytes: number) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
-export const NO_CHEST = SERVER_LINES.noChest;
+const NO_CHEST = SERVER_LINES.noChest;
 
 /**
  * Opens your chest (once): one ride you don't own yet (core's rollCupChest; any ride if you own them all), in its usual colors, never

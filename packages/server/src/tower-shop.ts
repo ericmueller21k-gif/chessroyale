@@ -204,7 +204,7 @@ export interface TicketsPaid {
 export const ticketsOf = async (sql: Sql, userId: string): Promise<number> => (await sql.first<{ tickets: number | null }>("SELECT tickets FROM wallets WHERE user_id = ?", userId))?.tickets ?? 0;
 
 /** A floor's tickets to pay one account: its ledger account and the op (ticketsOp). */
-export interface TicketsPay {
+interface TicketsPay {
   a: LedgerAccount;
   op: Op;
 }
@@ -558,7 +558,7 @@ async function readCard(sql: Sql, userId: string, best: number, items: (id: Towe
 }
 
 /** An answer: its HTTP status and body. */
-export interface ShopAnswer {
+interface ShopAnswer {
   status: number;
   body: Record<string, unknown>;
 }

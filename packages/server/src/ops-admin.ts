@@ -89,7 +89,7 @@ export async function handleOpsAdmin(request: Request, env: OpsEnv): Promise<Res
 }
 
 /** Alerts to Discord (alerts.ts): on or off and why, and what's paging now. */
-export interface AlertsView {
+interface AlertsView {
   on: boolean;
   why: string;
   paging: Signal[];
