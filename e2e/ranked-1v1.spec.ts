@@ -472,8 +472,8 @@ test("resigning, then a flag: Play again queues both again; each game counts", {
   await expect.poll(() => white.evaluate(() => document.documentElement.scrollHeight - innerHeight), { message: "tablet: no scroll" }).toBeLessThanOrEqual(0);
   const t = await white.evaluate(() => {
     const r = (q: string) => document.querySelector(q)!.getBoundingClientRect();
-    const [board, taken, chat] = [r(".dv-end .results-review .bm-board-wrap"), r(".dv-end .results-review .cap-line"), r(".dv-end .dv-chat")];
-    return { board: board.width, line: taken.top - board.bottom, band: chat.top - taken.bottom, under: innerHeight - chat.bottom };
+    const [board, drawn, taken, chat] = [r(".dv-end .results-review .bm-board-wrap"), r(".dv-end .results-review .hb-container"), r(".dv-end .results-review .cap-line"), r(".dv-end .dv-chat")];
+    return { board: board.width, line: taken.top - drawn.bottom, band: chat.top - taken.bottom, under: innerHeight - chat.bottom };
   });
   // (Dec 31: the pieces taken stand between them, their room there with none taken yet.)
   expect(Math.abs(t.line - 7), `tablet: the captured pieces' line 7 px under the board (${t.line.toFixed(1)})`).toBeLessThanOrEqual(1);
