@@ -1799,6 +1799,31 @@ describe("a judging device that lets a whole window pass (docs/decisions/2026-12
     }
   });
 
+  it("planned as the round began, its window over before the picks lock: another device has its place", async () => {
+    // (Rarely: beside one that answers fast, an unmeasured device is drawn about 1 time in 10.)
+    let found = 0;
+    for (let seed = 1; seed <= 200 && !found; seed++) {
+      const L = ringMatch({ k: 3, timed: true, judgeSeed: seed });
+      const [job] = await L.judgeNext(["p3"]);
+      if (!job!.judges.includes("p3")) continue;
+      const sentAt = L.now;
+      const key = L.core.record.round!.key;
+      // (The engine server takes 5 s over the lone check, so the next round is under way as the window ends.)
+      L.advance(5_000);
+      for (let i = 0; i < 100 && !(L.core.record.phase === "play" && L.core.record.round!.key !== key); i++) {
+        L.advance(100);
+        L.serve();
+      }
+      const planned = Object.values(L.core.record.judges!.plan!.byBoard)[0]!;
+      if (!planned.includes("p3") || L.now - sentAt >= 15_000) continue;
+      found++;
+      L.advance(15_000 - (L.now - sentAt));
+      expect(L.core.record.phase).toBe("play");
+      expect((await L.judgeNext(["p3"]))[0]!.judges.sort()).toEqual(["p1", "p2"]);
+    }
+    expect(found).toBe(1);
+  });
+
   it("marked unaudited for a job nobody could check, it stays so once it's no longer drawn", async () => {
     const L = ringMatch({ k: 3, timed: true });
     let job: { id: string; judges: string[] } | undefined;

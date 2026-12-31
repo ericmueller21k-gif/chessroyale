@@ -182,6 +182,20 @@ describe("close calls the engine server can't re-check go to players' devices", 
     }
   });
 
+  it("a device that let a whole window pass is never asked: with too few others, the quick numbers stand at once", async () => {
+    for (const marked of [false, true]) {
+      const L = match({ k: 3 });
+      const [job] = await L.judgeNext();
+      const [stays, leaves] = job!.judges as [string, string];
+      const third = L.ids.find((id) => !job!.judges.includes(id))!;
+      if (marked) L.core.record.judges!.devices[third]!.quiet = true;
+      L.core.disconnect(leaves);
+      L.serve("refused");
+      expect(L.rechecks.map((a) => a.id).sort()).toEqual(marked ? [] : [stays, third].sort());
+      expect(phase(L)).toBe(marked ? "reveal" : "scoring");
+    }
+  });
+
   it("a device that lies about a re-check: two answers that differ end it, so a friend can't be called in to win it; the quick numbers stand and nobody is struck", async () => {
     for (const liar of [0, 1]) {
       const L = match();
