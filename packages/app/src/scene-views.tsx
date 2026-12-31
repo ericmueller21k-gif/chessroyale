@@ -11,10 +11,11 @@ import { useMedia } from "./components/QuickChat.tsx";
 import { t } from "./i18n/index.ts";
 import { SearchPuzzle, type Puzzles } from "./components/SearchPuzzle.tsx";
 import { BattleScene } from "./rush/scenes.tsx";
+import { ChampScene as RushChampScene } from "./rush/champ-fx/ChampScene.tsx";
 import { AutoChessStart, type AcStartStep } from "./screens/AutoChessStart.tsx";
 import { RushScreen, type RushView } from "./rush/Start.tsx";
 import { PacksView } from "./rush/Packs.tsx";
-import { buildDeck, openPacks, PACK } from "@chessroyale/chess/rush";
+import { buildDeck, CARDS, openPacks, PACK } from "@chessroyale/chess/rush";
 import { autoMove, puzzleStars, startPuzzle, tryMove, type Puzzle } from "./search-puzzles.ts";
 import PUZZLE_LIST from "./search-puzzles.json" with { type: "json" };
 const PUZZLES: readonly Puzzle[] = PUZZLE_LIST;
@@ -42,11 +43,15 @@ import {
 import { MatchRunner, applyMove, legalMoves, sanLineToUci, toSan, type Opening } from "@chessroyale/chess";
 import type { DuelSession, DuelSide, DuelSnapshot, DuelTalk } from "./duel.ts";
 import { MatchChat } from "./chat.ts";
-import type { GameView, MoveRecord, Standing } from "./game.ts";
+import { aloneFrame, type BoardView, type GameView, type MoveRecord, type Standing } from "./game.ts";
+import { SideTower } from "./App.tsx";
+import { BoardFoot } from "./board-foot.ts";
 import { FocusSwitch } from "./components/FocusSwitch.tsx";
 import { DuelFocus } from "./screens/DuelFocus.tsx";
 import { DuelFront, DuelWatch, searchStage } from "./screens/Duel.tsx";
-import { CrowdCut } from "./screens/Crowd.tsx";
+import { CrowdCut, WatchScreen } from "./screens/Crowd.tsx";
+import { BossScreen } from "./screens/Boss.tsx";
+import { PlayScreen } from "./screens/Play.tsx";
 import { ResultsScreen } from "./screens/Results.tsx";
 import { SquadsScreen } from "./screens/Squads.tsx";
 import { QueueScreen, type QueueView } from "./screens/Queue.tsx";
@@ -375,11 +380,14 @@ function DuelSearchScene({ step }: { step: "start" | "mid" | "solved" | "hidden"
 function RushPages({ view }: { view: RushView }) {
   const computer = useMedia("(min-width: 1024px)");
   const q = new URLSearchParams(location.search);
-  const cards = openPacks(7).flat();
+  const all = q.get("all");
+  const cards = all === null ? openPacks(7).flat() : CARDS.map((c) => c.id);
+  // (`&all=0` to 8, every card in turn: ten packs, each ending one card further on, so the ten best are ten of them too.)
+  const packs = all === null ? openPacks(7) : Array.from({ length: PACK.count }, (_, p) => Array.from({ length: 5 }, (_, i) => cards[(Number(all) * PACK.count + p + i + cards.length - 4) % cards.length]!));
   return (
     <FrontFrame nav={computer ? NO_NAV : undefined}>
       {view === "packs" ? (
-        <PacksView seed={7} at={q.has("shut") ? 0 : q.has("best") ? PACK.count + 1 : 1} onBack={noop} onOpened={noop} onDeck={noop} />
+        <PacksView packs={packs} at={q.has("shut") ? 0 : q.has("best") ? PACK.count + 1 : 1} onBack={noop} onOpened={noop} onDeck={noop} />
       ) : (
         <RushScreen view={view} kept={{ cards, deck: buildDeck(7, cards).slice(0, view === "deck" ? 18 : 20), skill: "normal" }} onBack={noop} />
       )}
@@ -751,6 +759,77 @@ function CrowdVoteScene() {
   return <VoteScreen match={match} vote={vote} frame={match} chime={false} firstHint={false} />;
 }
 
+// ---------------- A game under way: 50 v 50 and boss fights ----------------
+
+/** A match's screen as the app frames it: a computer's side menu, the scoreboard's column (Boss alone's empty one), the screen. */
+const InMatch = ({ match, children }: { match: GameView; children: ComponentChildren }) => (
+  <GameFrame nav={NO_NAV}>
+    <div class="arena">
+      {match.boss && aloneFrame(match) ? (
+        <div class="tower-space" aria-hidden="true" />
+      ) : (
+        <aside class="tower-side">
+          <SideTower match={match} />
+        </aside>
+      )}
+      {children}
+      <BoardFoot />
+    </div>
+  </GameFrame>
+);
+
+/** The game's moves so far, White to move: 13 each, every piece taken (`&all`), or none yet (`&none`). */
+const midMoves = (): string[] => {
+  const q = new URLSearchParams(location.search);
+  return q.has("all") ? [...ALL_UCI, "e8d7"] : q.has("none") ? MID_UCI.slice(0, 4) : [...MID_UCI];
+};
+const midBoard = (history: string[]): BoardView => ({ id: 0, fen: fenAfter(history), lastMove: history.at(-1) ?? null, openingName: "Ruy Lopez", generation: 0, ply: history.length, recent: [], recentFrom: fenAfter(history), history });
+
+/** (The board has been seen: its moves aren't replayed.) */
+const midSeen = (): Partial<GameView> => ({ seen: new Map([["0:0", 999]]) });
+
+/** A 50 v 50 on White's move: yours (`&team=b`: Black's, so theirs and you watch), 26 moves in, with its clocks and chat. */
+function CrowdPlayScene() {
+  const [{ match, board, startsAt }] = useState(() => {
+    const yours = new URLSearchParams(location.search).get("team") === "b" ? "b" : "w";
+    const standings = Array.from({ length: 100 }, (_, i) =>
+      standing({ id: i ? `p${i}` : "you", name: i ? `${CROWD_NAMES[i % CROWD_NAMES.length]}${i}` : youName(), placement: i + 1, points: -i / 10, bankMs: 548_000, isYou: i === 0, isBot: i > 60, powerUps: 2, team: i % 2 === (yours === "w" ? 0 : 1) ? "w" : "b" }),
+    );
+    const board = midBoard(midMoves());
+    const phase = { kind: yours === "w" ? "play" : "watching", board, startsAt: 0, deadline: 0 } as unknown as GameView["phase"];
+    return { match: sceneMatch({ settings: { ...DEFAULT_SETTINGS, ...CROWD_SETTINGS } as Settings, totalPlayers: 100, serverPaced: true, chat: sceneChat(), phase, ...midSeen() }, standings), board, startsAt: Date.now() };
+  });
+  const clock = { startsAt, deadline: startsAt + 90_000 };
+  return <InMatch match={match}>{match.phase.kind === "play" ? <PlayScreen match={match} board={board} {...clock} allowedMs={90_000} extras={2} coach={false} /> : <WatchScreen match={match} board={board} {...clock} />}</InMatch>;
+}
+
+/** A boss fight on your move, alone, in a raid of 20 or on a Battle Tower floor with three friends (`&boss=`: whose; `&his`: his turn, thinking). */
+function BossPlayScene({ kind }: { kind: "alone" | "raid" | "four" }) {
+  const [{ match, his }] = useState(() => {
+    const ids = bossesAsked(["gingerbread"]);
+    const players = { alone: 1, raid: 20, four: 4 }[kind];
+    const settings = bossSettings(ids[0]!, { ...(ids.length > 1 ? { bossIds: ids } : {}), ...(kind === "four" ? { towerFloor: 4 } : {}), lobbySize: players, bossHidden: true });
+    const names = ["Hedgehog Hope", "Little Lance", "Captain Capablanca"];
+    const standings = Array.from({ length: players }, (_, i) =>
+      standing({ id: i ? `p${i}` : "you", name: i ? (kind === "four" ? names[i - 1]! : CROWD_NAMES[i % CROWD_NAMES.length]!) : youName(), placement: i + 1, points: [38.91, 24.5, 12.08, 3.4][i] ?? 3 - i / 5, rating: 1720 - i * 30, isYou: i === 0, isBot: i > 0 && kind !== "four", look: i ? FRIEND_LOOKS[i % 4] : (youLook() ?? undefined) }),
+    );
+    const seen = bossAtEnd(settings, players);
+    const boss = { ...seen, raid: kind !== "alone", crowdSide: "w" as const, board: midBoard(midMoves()) };
+    const four = kind === "four" ? { towerParty: { floor: 4, bosses: ids, beaten: [["gingerbread"]], lives: 2, mine: "party" as const }, party: { seats: Object.fromEntries(standings.map((s, i) => [s.id, i])), leader: "you" }, myId: "you", chat: sceneChat(), serverPaced: true } : {};
+    const his = new URLSearchParams(location.search).has("his");
+    const phase = (his ? { kind: "boss", boss } : { kind: "play", board: boss.board, startsAt: 0, deadline: 0 }) as unknown as GameView["phase"];
+    return { match: sceneMatch({ settings, totalPlayers: players, boss, phase, ...four, ...midSeen() }, standings), his };
+  });
+  // (Its clock stands at 0:42.)
+  const at = Date.now();
+  return (
+    <InMatch match={match}>
+      {his ? <BossScreen match={match} boss={match.boss!} until={at + DAY_MS} thinking /> : <PlayScreen match={match} board={match.boss!.board} deadline={at + DAY_MS + 42_000} allowedMs={60_000} still={{ at, until: at + DAY_MS }} />}
+    </InMatch>
+  );
+}
+const DAY_MS = 86_400_000;
+
 /** Four friends' looks: a tall hat, a wide weapon, an outfit and a ride. */
 const FRIEND_LOOKS: ItemLook[] = [["head:rabbit-top-hat", "weapon:gift-tube"], ["head:antlers", "weapon:tommy-gun"], ["outfit:banana-suit", "weapon:carrot-sword"], ["head:wizard-hat", "ride:rocket"]].map(
   (worn) => Object.fromEntries(worn.map((w) => w.split(":")).map(([slot, def]) => [slot, { def, color: "red", blemish: 0, seed: 1 }])) as ItemLook,
@@ -815,6 +894,7 @@ const RushFrame = ({ children }: { children: ComponentChildren }) => <FrontFrame
 export const VIEWS: Record<string, () => VNode> = {
   rushLive: () => <RushFrame><BattleScene is="live" /></RushFrame>,
   rushBattle: () => <RushFrame><BattleScene is="battle" /></RushFrame>,
+  rushChamp: () => <RushChampScene />,
   rushEnd: () => <RushFrame><BattleScene is="end" /></RushFrame>,
   duelVersus: () => <DuelScene step="versus" />,
   duelVoting: () => <DuelScene step="voting" />,
@@ -964,6 +1044,10 @@ export const VIEWS: Record<string, () => VNode> = {
     </QueueFrame>
   ),
   crowdVote: () => <CrowdVoteScene />,
+  crowdPlay: () => <CrowdPlayScene />,
+  bossPlay: () => <BossPlayScene kind="alone" />,
+  raidPlay: () => <BossPlayScene kind="raid" />,
+  towerFour: () => <BossPlayScene kind="four" />,
   claw: () => <ClawMachine onClose={noop} />,
   // (A guest's trial over, Dec 14: the whole screen, its buttons doing nothing here.)
   trialEnded: () => <TrialEnded onSignUp={() => undefined} onSignIn={() => undefined} />,

@@ -32,6 +32,7 @@ import { SideFigures } from "./TowerBar.tsx";
 import { usePane } from "../pane.ts";
 import { moverOf, onSide, partOf, partsOf, sideOf } from "../boss-side.ts";
 import { BossDock, Dots, matchClockRun } from "../components/BossDock.tsx";
+import { takenAt } from "../captures.ts";
 import { Extra, Long, Say, Short, struckWords } from "../components/DockWords.tsx";
 import { SnowmanTimeUp, timeUpFen } from "../dungeon/holiday/SnowmanTimeUp.tsx";
 import { santaIntroDecor } from "../dungeon/holiday/SantaHats.tsx";
@@ -546,10 +547,13 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   // (Lights out, before its first round, as the night falls: the dock as on every other screen, your clock held, what
   // it means for you; its rounds take the whole box, with the crowd's meter: LightsDock.)
   const lightsStart = !!lights && lightsStatus(lights, match.settings.lateGraceMs, now).key === "start";
+  // (The pieces taken in the position shown: the entrance's replay as far as it is, his newest move once it's on the board.)
+  const taken = takenAt(match, boss.board, intro ? plies : history.length - ((funMove?.move && !funPlayed) || hush ? 1 : 0));
   const dock = useMemo(
     () => (
       <BossDock
         match={match}
+        taken={taken}
         side={boss.crowdSide}
         cues={kingCues}
         wide={!!lights && !lightsStart}
@@ -663,7 +667,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
         }
       />
     ),
-    [match, still, kingCues, lights, lights ? now : 0, rushLines?.line, rushLines?.sub, !!stack, snacking, funPlayed, momentLine, diceLine, burnLine, left, noMove, hush, layout.strip, gagAt],
+    [match, still, kingCues, lights, lights ? now : 0, rushLines?.line, rushLines?.sub, !!stack, snacking, funPlayed, momentLine, diceLine, burnLine, left, noMove, hush, layout.strip, gagAt, taken],
   );
   return (
     <div class={`screen ${pane ? "tb-one" : "game"} boss-screen${!pane && bossFramed(match) ? " bf-frame" : ""}${victim ? " striking" : ""}`}>

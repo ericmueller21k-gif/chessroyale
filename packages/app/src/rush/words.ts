@@ -19,15 +19,15 @@ export const PIECE_NAME: Record<PieceId, string> = {
 export const PIECE_TILE: Partial<Record<PieceId, string>> = { passer: "Passer", broker: "Broker" };
 /** What a piece does, in one sentence (the computer's left column). */
 export const PIECE_DOES: Record<PieceId, string> = {
-  pawn: "Walks straight ahead, and pushes well in a line of pawns.",
+  pawn: "Walks straight ahead, and pushes harder with another pawn behind it.",
   passer: "Runs very fast, but anything it touches beats it.",
   knight: "Hops over up to two pieces in its way.",
   bishop: "Walks diagonally and bounces off the sides.",
   rook: "Shoves everything back and can't be turned around. It needs a Hand to get across.",
-  queen: "Walks slowly and breaks what she touches.",
-  king: "Stops to stomp, which turns the other side's pieces near him around.",
+  queen: "Walks slowly and breaks what she touches. If she's turned around, she soon turns back.",
+  king: "Stops to stomp, which turns most of the other side's pieces near him around.",
   jester: "Wanders about and turns what it touches around, which costs it wind.",
-  clock: "Bursts when its wind runs out and hurts the other side's pieces near it.",
+  clock: "Bursts when it runs out of wind or is turned around, and hurts the other side's pieces near it.",
   hand: "Winds up every friend it touches, and turns a turned one forward again.",
   fork: "Zaps what it touches and the same kind beside it. It can't be turned around.",
   broker: "Walks slowly and leaves small pawns in front of it.",

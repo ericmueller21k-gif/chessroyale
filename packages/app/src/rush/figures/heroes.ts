@@ -1,111 +1,122 @@
 /**
- * Bosses and champions on Rush's board: their own drawings, whole, at board size, with a rim in their side's color. `loadHeroes` brings their
- * files in (and `heroSteps` makes their pictures) behind the loading screen; `drawHero` draws one that's in, and nothing for one that isn't.
+ * Bosses and champions on Rush's board: their own drawings, whole, at board size, with a rim in their side's color. Their pictures come
+ * painted, a small file each (heroes/<id>.txt, from hero-art.ts): `loadHeroes` fetches them, `heroSteps` colors them ahead, and `drawHero`
+ * draws one that's in, and nothing for one that isn't.
  */
 import type { Side } from "../../../../chess/src/rush/types.ts";
-import { isChampion, type ChampionId } from "../../characters/champion-voices.ts";
-import { animLength, renderFrame, type Anim, type Character } from "../../characters/sprite.ts";
-import { bodyOf } from "../../characters/stand.ts";
-import { copy, keep } from "./figure.ts";
+import { copy, forget, keep, lookOf, WOKEN_MS, type Cell } from "./figure.ts";
 import { TINTS } from "./palette.ts";
+import { inkKey, readShapes, RIM_KEY, type Shape } from "./shape-art.ts";
 
-/** Frozen, he's ice and stands still; struck, he's white for a moment. (Upgrades are for pieces.) */
+/** Frozen, he's ice and stands still; struck, he's white for a moment; out of wind, he's gray. (Upgrades are for pieces.) */
 export type HeroLook = keyof typeof TINTS;
-export type HeroState = "drop" | "walk" | "push" | "hurt" | "stopped" | "going" | "act";
+export type HeroState = "drop" | "walk" | "push" | "hurt" | "stopped" | "going" | "act" | "tired" | "woken" | "cry" | "rest" | "crank";
 /** From the sky to the ground: he lands at `HERO_LANDS`, for the stomp ring and the shake. */
 export const HERO_LANDS = 380;
 export const HERO_DROP_MS = 620;
 export const HERO_GOING_MS = 900;
 /** How tall he stands, in squares. */
 const TALL = 1.75;
-const RIM: readonly [string, string] = ["#7db4ff", "#ff5a5a"];
-/** A long animation is drawn at this many of its frames at most. */
-const MOST = 10;
+const RIM: readonly [string, string] = ["7db4ffff", "ff5a5aff"];
 
-const heroes = new Map<string, readonly [Character, Character]>();
-const CHAMPIONS: Record<Exclude<ChampionId, "god-king">, () => Promise<unknown>> = {
-  "storm-wizard": () => import("../../characters/champion-storm-wizard.ts"),
-  ninja: () => import("../../characters/champion-ninja.ts"),
-  reina: () => import("../../characters/champion-reina.ts"),
-  "god-queen": () => import("../../characters/champion-god-queen.ts"),
-  goose: () => import("../../characters/champion-goose.ts"),
-  bunny: () => import("../../characters/champion-bunny.ts"),
-  baboon: () => import("../../characters/champion-baboon.ts"),
-  turtle: () => import("../../characters/champion-turtle.ts"),
-  sumo: () => import("../../characters/champion-sumo.ts"),
-  "t-rex": () => import("../../characters/champion-t-rex.ts"),
-  octopus: () => import("../../characters/champion-octopus.ts"),
-  stargazer: () => import("../../characters/champion-stargazer.ts"),
-  "abominable-snowman": () => import("../../characters/champion-abominable-snowman.ts"),
-};
+export type HeroAnim = "stopped" | "walk" | "hurt" | "act" | "going";
+/** The first line of a hero's file. */
+export interface HeroFile {
+  /** Head to feet, in his drawing's pixels. */
+  tall: number;
+  /** rrggbbaa, each one's key in his pictures by its place (`inkKey`). */
+  colors: readonly string[];
+  /** Each frame's time and its picture's number. */
+  anims: Record<HeroAnim, { ms: readonly number[]; pics: readonly number[] }>;
+}
+interface Hero extends HeroFile {
+  pics: Shape[];
+  inks: Map<string, Uint32Array>;
+}
+const heroes = new Map<string, Hero>();
+const FILES = import.meta.glob<string>("./heroes/*.txt", { query: "?url", import: "default", eager: true });
 
-/** The drawing of a hero: a champion's id, or a boss's (his drawing's id, "gingerbread", or his name, "Ginger"). */
-async function drawingOf(id: string): Promise<Character | null> {
-  if (isChampion(id)) {
-    if (id !== "god-king") await CHAMPIONS[id]();
-    return (await import("../../characters/champions.ts")).championHere(id)?.ch ?? null;
-  }
-  const { BOSS_KITS, artOf } = await import("../../characters/kits.ts");
-  const kit = BOSS_KITS[id] ?? Object.values(BOSS_KITS).find((k) => artOf(k).id === id);
-  return kit ? artOf(kit) : null;
+export function readHero(text: string): Hero {
+  const line = text.indexOf("\n");
+  return { ...(JSON.parse(text.slice(0, line)) as HeroFile), pics: [...readShapes(text.slice(line + 1)).values()].map((pic) => pic()), inks: new Map() };
 }
 
 /** Brings these heroes in. One whose file won't come is left out: the screen draws its stand-in for him. */
 export async function loadHeroes(ids: readonly string[]): Promise<void> {
   await Promise.all(
     ids.map(async (id) => {
-      if (heroes.has(id)) return;
-      const ch = await drawingOf(id).catch(() => null);
-      if (ch) heroes.set(id, [{ ...ch, halo: RIM[0] }, { ...ch, halo: RIM[1] }]);
+      const file = FILES[`./heroes/${id}.txt`];
+      if (heroes.has(id) || !file) return;
+      const text = await fetch(file).then((r) => (r.ok ? r.text() : null)).catch(() => null);
+      if (text) heroes.set(id, readHero(text));
     }),
   );
 }
+/** Lets go of every hero but these, pictures and all: a battle's are 3 to 9 MB. */
+export function dropHeroes(but: readonly string[]): void {
+  for (const id of heroes.keys()) if (!but.includes(id)) (heroes.delete(id), forget(`hero|${id}|`));
+}
 export const heroIn = (id: string): boolean => heroes.has(id);
 
-const ANIM: Record<HeroState, readonly string[]> = { drop: ["idle"], walk: ["walk", "idle"], push: ["walk", "idle"], hurt: ["hurt", "idle"], stopped: ["idle"], going: ["defeat", "idle"], act: ["capture", "point", "power", "idle"] };
-const animOf = (ch: Character, s: HeroState): string => ANIM[s].find((a) => ch.anims[a]) ?? "idle";
-/** The frame at `t`, rounded to one of the few that are drawn. */
-function frameOf(a: Anim, t: number, loop: boolean): number {
-  const long = animLength(a);
+const ANIM: Record<HeroState, HeroAnim> = { drop: "stopped", walk: "walk", push: "walk", hurt: "hurt", stopped: "stopped", going: "going", act: "act", tired: "walk", woken: "stopped", cry: "act", rest: "stopped", crank: "act" };
+/** The picture at `t`. */
+function picAt({ ms, pics }: HeroFile["anims"][HeroAnim], t: number, loop: boolean): number {
+  const long = ms.reduce((s, m) => s + m, 0);
   let left = loop ? t % long : Math.min(t, long - 1);
   let i = 0;
-  while (i < a.frames.length - 1 && left >= a.frames[i]!.ms) left -= a.frames[i++]!.ms;
-  const step = Math.ceil(a.frames.length / MOST);
-  return Math.floor(i / step) * step;
+  while (i < ms.length - 1 && left >= ms[i]!) left -= ms[i++]!;
+  return pics[i]!;
 }
-const cell = (id: string, side: Side, anim: string, i: number, look?: HeroLook) => {
-  const ch = heroes.get(id)![side];
-  const b = bodyOf(ch, ch.anims.idle!.frames[0]!);
-  return keep(`hero|${id}|${side}|${anim}|${i}|${look ?? ""}`, [Math.round(b.mid), b.sole + 1], () => {
-    const pic = renderFrame(ch, ch.anims[anim]!.frames[i]!);
-    if (!look) return pic;
-    const [to, by] = TINTS[look];
-    return { w: pic.w, h: pic.h, data: pic.data.map((v, n) => (n % 4 === 3 ? v : v + (to[n % 4]! - v) * by)) };
-  });
+function inkOf(hero: Hero, side: Side, look?: HeroLook): Uint32Array {
+  const id = `${side}|${look ?? ""}`;
+  let ink = hero.inks.get(id);
+  if (!ink) {
+    hero.inks.set(id, (ink = new Uint32Array(512)));
+    const bytes = new Uint8ClampedArray(ink.buffer);
+    const [to, far] = look ? TINTS[look] : [[0, 0, 0], 0];
+    const put = (key: string, color: string, by: number) => {
+      const at = key.charCodeAt(0) * 4;
+      for (let c = 0; c < 4; c++) {
+        const v = parseInt(color.slice(c * 2, c * 2 + 2), 16);
+        bytes[at + c] = c < 3 ? v + (to[c]! - v) * by : v;
+      }
+    };
+    // (Out of wind his rim keeps its color: it says whose he is.)
+    put(RIM_KEY, RIM[side], look === "spent" ? 0 : far);
+    hero.colors.forEach((color, n) => put(inkKey(n), color, far));
+  }
+  return ink;
+}
+const cell = (id: string, side: Side, pic: number, look?: HeroLook): Cell => {
+  const hero = heroes.get(id)!;
+  return keep(`hero|${id}|${pic}|${side}|${look ?? ""}`, hero.pics[pic]!, () => inkOf(hero, side, look));
 };
-/** A look is one picture: its own animation's first frame, whatever he was doing. */
-const inLook = (id: string, side: Side, look: HeroLook) => cell(id, side, animOf(heroes.get(id)![side], look === "frozen" ? "stopped" : "hurt"), 0, look);
+/** A look is one picture, whatever he was doing. */
+const lookPic = (hero: Hero, look: HeroLook): number => hero.anims[look === "flash" ? "hurt" : "stopped"].pics[0]!;
 
-export function drawHero(g: CanvasRenderingContext2D, h: { id: string; side: Side; state: HeroState; t: number; px: number; x: number; y: number; alpha?: number; look?: HeroLook }): boolean {
-  const ch = heroes.get(h.id)?.[h.side];
-  if (!ch) return false;
-  const anim = animOf(ch, h.state);
-  const a = ch.anims[anim]!;
+export function drawHero(g: CanvasRenderingContext2D, h: { id: string; side: Side; state: HeroState; t: number; px: number; x: number; y: number; alpha?: number; look?: HeroLook; tall?: number }): boolean {
+  const hero = heroes.get(h.id);
+  if (!hero) return false;
   const still = h.state === "stopped" || h.state === "drop";
-  const b = bodyOf(ch, ch.anims.idle!.frames[0]!);
-  const s = (TALL * h.px) / (b.sole + 1 - b.top);
-  const c = h.look ? inLook(h.id, h.side, h.look) : cell(h.id, h.side, anim, still ? 0 : frameOf(a, h.t, h.state === "walk" || h.state === "push"));
+  const s = (TALL * h.px) / hero.tall;
+  const look = lookOf(h.state, h.t, h.look);
+  const c = cell(h.id, h.side, look ? lookPic(hero, look) : picAt(hero.anims[ANIM[h.state]], still ? 0 : h.t, h.state === "walk" || h.state === "push" || h.state === "tired"), look);
   // He hops along on the spot his piece is at: up and down, a quarter of a second a hop.
-  const hop = h.state === "walk" && h.look !== "frozen" ? Math.abs(Math.sin((h.t / 260) * Math.PI)) * 0.13 * h.px : 0;
+  // (Nearly out of wind, the hops are low and slow.)
+  const [high, long] = h.state === "walk" ? [0.13, 260] : h.state === "tired" ? [0.05, 420] : [0, 1];
+  const hop = h.look !== "frozen" ? Math.abs(Math.sin((h.t / long) * Math.PI)) * high * h.px : 0;
   const fall = h.state === "drop" ? Math.max(0, 1 - h.t / HERO_LANDS) ** 1 : 0;
   const land = h.state === "drop" && h.t >= HERO_LANDS ? Math.sin(Math.min(1, (h.t - HERO_LANDS) / (HERO_DROP_MS - HERO_LANDS)) * Math.PI) * 0.14 : 0;
-  const shake = h.state === "hurt" ? (Math.floor(h.t / 50) % 2 ? 1 : -1) * 0.04 * h.px : 0;
+  // Out of wind he sinks; a hand's winding shudders him up again.
+  const sunk = h.state === "stopped" ? 0.1 : h.state === "tired" ? 0.06 : h.state === "woken" ? 0.1 - 0.16 * Math.min(1, h.t / WOKEN_MS) : 0;
+  const shake = h.state === "hurt" || h.state === "woken" ? (Math.floor(h.t / 50) % 2 ? 1 : -1) * 0.04 * h.px : 0;
   const [was, smooth] = [g.globalAlpha, g.imageSmoothingEnabled];
   g.globalAlpha = was * (h.alpha ?? 1) * (h.state === "going" ? Math.max(0, Math.min(1, (HERO_GOING_MS - h.t) / 350)) : 1);
   g.imageSmoothingEnabled = false;
   g.save();
   g.translate(Math.round(h.x + shake), Math.round(h.y - hop - (1 - (1 - fall) ** 2) * 5 * h.px));
-  if (land) g.scale(1 + land, 1 - land);
+  const give = land + sunk + 1 - (h.tall ?? 1);
+  if (give) g.scale(1 + give, 1 - give);
   copy(g, c, 0, 0, s);
   g.restore();
   g.globalAlpha = was;
@@ -113,16 +124,20 @@ export function drawHero(g: CanvasRenderingContext2D, h: { id: string; side: Sid
   return true;
 }
 
-/** Makes a loaded hero's pictures ahead for a side, one a step. */
+/** Colors a loaded hero's pictures ahead for a side or both, one a step. */
 export function heroSteps(id: string, sides: readonly Side[] = [0, 1]): (() => void)[] {
-  const pair = heroes.get(id);
-  if (!pair) return [];
+  const hero = heroes.get(id);
+  if (!hero) return [];
   return sides.flatMap((side) => [
-    ...(Object.keys(TINTS) as HeroLook[]).map((look) => () => void inLook(id, side, look)),
-    ...[...new Set((Object.keys(ANIM) as HeroState[]).map((s) => animOf(pair[side], s)))].flatMap((anim) => {
-      const n = pair[side].anims[anim]!.frames.length;
-      const step = Math.ceil(n / MOST);
-      return Array.from({ length: Math.ceil(n / step) }, (_, i) => () => void cell(id, side, anim, i * step));
-    }),
+    ...hero.pics.map((_, pic) => () => void cell(id, side, pic)),
+    ...(Object.keys(TINTS) as HeroLook[]).map((look) => () => void cell(id, side, lookPic(hero, look), look)),
   ]);
 }
+
+/** One of a loaded hero's pictures, `t` ms into an animation, for a stage that moves him itself (champ-fx/figure.ts): `scale` is how many squares one of its pixels is. */
+export function heroPic(id: string, side: Side, anim: HeroAnim, t: number, loop: boolean, look?: HeroLook): { cell: Cell; scale: number } | null {
+  const hero = heroes.get(id);
+  return hero ? { cell: cell(id, side, look ? lookPic(hero, look) : picAt(hero.anims[anim], t, loop), look), scale: TALL / hero.tall } : null;
+}
+/** How long one of a loaded hero's animations is, ms. */
+export const heroMs = (id: string, anim: HeroAnim): number => heroes.get(id)?.anims[anim].ms.reduce((s, m) => s + m, 0) ?? 0;

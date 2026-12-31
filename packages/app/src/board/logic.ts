@@ -88,6 +88,8 @@ export function squareCentre(square: string, box: Box, orientation: Orientation,
   return { x: box.left + ((col + 0.5) * box.width) / 8, y: box.top + ((row + 0.5) * box.height) / 8 };
 }
 
+/** What a board's wrap hears each time the board has sized itself, its new size written (Captured.tsx useBoardEdges, BossDock.tsx lineUpWithBoard). */
+export const BOARD_SIZED = "boardsized";
 /**
  * The board's drawn size for a box `width` px wide on a screen of `dpr` device pixels a CSS pixel: a whole multiple of
  * 8 device pixels (every square a whole number of them, so square edges are crisp), up to 8 device pixels smaller than

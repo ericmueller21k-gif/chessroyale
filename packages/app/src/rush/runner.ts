@@ -1,4 +1,5 @@
 import { TICK_MS, type Battle, type CardId, type Command, type RushEvent, type Side } from "@chessroyale/chess/rush";
+import { Meetings, type Met } from "./feel.ts";
 import type { Skill } from "./kept.ts";
 import { botCommands, newBattle, newBotMemory, step, type BotMemory } from "./rules.ts";
 
@@ -17,10 +18,11 @@ export class Runner {
   /** How far into the next step, 0 to 1. */
   part = 0;
   private left = 0;
+  private meetings = new Meetings();
   private queue: Command[] = [];
   private bots: { side: Side; skill: Skill; memory: BotMemory }[];
 
-  constructor(seed: number, readonly decks: [CardId[], CardId[]], skill: Skill, private onEvents: (events: RushEvent[]) => void, both = false) {
+  constructor(seed: number, readonly decks: [CardId[], CardId[]], skill: Skill, private onEvents: (events: RushEvent[], met: Met[]) => void, both = false) {
     this.battle = newBattle(seed, decks);
     this.barWas = [this.battle.sides[0].bar, this.battle.sides[1].bar];
     this.bots = (both ? [0, 1] : [1]).map((side) => ({ side: side as Side, skill, memory: newBotMemory(seed + side) }));
@@ -59,6 +61,7 @@ export class Runner {
     for (const bot of this.bots) said.push(...botCommands(b, bot.side, bot.skill, bot.memory));
     const events = step(b, said);
     for (const e of events) if (e.e === "gone" || e.e === "crossed") this.was.delete(e.unit);
-    if (events.length) this.onEvents(events);
+    const met = this.meetings.after(b);
+    if (events.length || met.length) this.onEvents(events, met);
   }
 }

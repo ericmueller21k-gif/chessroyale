@@ -120,3 +120,87 @@ test("time up: a tie says what decides it on one line, clear of their arrow; a d
   await expect(page.locator('.rb[data-phase="end"]')).toBeVisible();
   await expect(text).toHaveText(/^Level \d$/);
 });
+
+test("a press puts the piece on your arrow in the next frame, and let go it's never out of sight", async ({ page }) => {
+  await page.setViewportSize(test.info().project.name === "phone" ? { width: 390, height: 844 } : { width: 1366, height: 768 });
+  await open(page);
+  await isOn(page);
+  // (Pressed and let go from inside the page, between two frames, and what the frames after it drew.)
+  const seen = await page.evaluate(async () => {
+    const { run, painter } = (window as any).__rush;
+    const frame = () => new Promise<void>((ok) => requestAnimationFrame(() => setTimeout(ok)));
+    const tile = document.querySelector('[data-piece="pawn"]')!;
+    const box = tile.getBoundingClientRect();
+    const say = (type: string) => tile.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: "touch", button: 0, clientX: box.x + 20, clientY: box.y + 20 }));
+    const mine = () => run.battle.units.some((u: { side: number }) => u.side === 0);
+    await frame();
+    say("pointerdown");
+    await frame();
+    const pressed = painter.hand?.notches ?? 0;
+    for (let i = 0; i < 20; i++) await frame();
+    say("pointerup");
+    let gone = 0;
+    for (let i = 0; i < 12; i++) {
+      await frame();
+      if (!painter.hand && !mine()) gone++;
+    }
+    return { pressed, gone, sent: mine() };
+  });
+  expect(seen).toEqual({ pressed: 1, gone: 0, sent: true });
+});
+
+test("a card taken over the board is aimed there and played where it's let go; taken back to your hand, it stays", async ({ page }) => {
+  await open(page);
+  await isOn(page);
+  await page.evaluate(() => {
+    const you = (window as any).__rush.run.battle.sides[0];
+    [you.bar, you.hand] = [10_000, ["funhouse", "toy-wall"]];
+  });
+  const card = page.locator('.rb-hand .rb-slot:has([data-card="funhouse"])');
+  await expect(card).toBeVisible();
+  const [from, board] = [(await card.boundingBox())!, (await page.locator(".rb-board").boundingBox())!];
+  const home = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+  const there = { x: board.x + board.width * (6.5 / 8), y: board.y + board.height * 0.6 };
+  const hand = () => page.evaluate(() => (window as any).__rush.run.battle.sides[0].hand as string[]);
+  const lit = () => page.evaluate(() => (window as any).__rush.painter.card?.def.id ?? null);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = test.info().project.use.hasTouch;
+  const at = (type: "touchStart" | "touchMove" | "touchEnd", p?: { x: number; y: number }) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: p ? [p] : [] }).then(() => undefined);
+  const down = async (p: { x: number; y: number }) => (touch ? at("touchStart", p) : (await page.mouse.move(p.x, p.y), page.mouse.down()));
+  const move = (p: { x: number; y: number }) => (touch ? at("touchMove", p) : page.mouse.move(p.x, p.y));
+  const up = () => (touch ? at("touchEnd") : page.mouse.up());
+
+  await down(home);
+  await move(there);
+  await expect.poll(() => aim(page)).toBe(6);
+  expect(await lit()).toBe("funhouse");
+  await move(home);
+  await expect.poll(lit).toBeNull();
+  await up();
+  const tick = () => page.evaluate(() => (window as any).__rush.run.battle.tick as number);
+  const was = await tick();
+  await expect.poll(tick).toBeGreaterThan(was + 2);
+  expect(await hand(), "taken back, it was played").toContain("funhouse");
+
+  await down(home);
+  await move(there);
+  await up();
+  await expect.poll(hand).not.toContain("funhouse");
+  expect(await lit()).toBeNull();
+});
+
+test("a phone shows all twelve pieces at once, each big enough for a thumb", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "a phone's");
+  for (const [width, height] of [[360, 640], [390, 844], [430, 932]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/?scene=rush-battle");
+    await expect(page.locator(".rb-piece")).toHaveCount(12, { timeout: 60_000 });
+    const off = await page.locator(".rb-piece").evaluateAll((els) =>
+      els.flatMap((el) => {
+        const r = el.getBoundingClientRect();
+        return r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || r.width < 44 || r.height < 44 ? [`${(el as HTMLElement).dataset.piece} ${Math.round(r.width)}x${Math.round(r.height)}`] : [];
+      }),
+    );
+    expect(off, `${width} x ${height}`).toEqual([]);
+  }
+});

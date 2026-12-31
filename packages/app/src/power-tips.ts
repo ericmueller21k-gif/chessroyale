@@ -77,7 +77,7 @@ export const TIPS: readonly PowerTip[] = [
     boss: "clown",
     power: "pie",
     trigger: { kind: "pie" },
-    lines: [boss("Pie in your face!"), king("Nobody can step on the splattered squares for a while. And two splats on the same piece freeze it!")],
+    lines: [boss("Pie in your face!"), king("Nobody can step on splattered squares for a while. Two splats on one piece freeze it!")],
   },
 ];
 

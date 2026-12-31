@@ -703,7 +703,7 @@
   "boss.dock.strikeNeeds": "{n}/{of} voix.[ Choisissez votre coup.]",
   "boss.dock.takeDuel": "[Acceptez un de ses {count} duels.|Acceptez un duel.]",
   "boss.dock.pickIn": "Votre choix est fait.",
-  "boss.dock.lastBulb": "Votre dernière ampoule s'éteint.",
+  "boss.dock.lastBulb": "Dernière ampoule éteinte.",
   "boss.dock.darkMoves": "L'obscurité joue pour vous.",
   "boss.dock.bulbOut": "Ampoule éteinte · reste {n}",
   "boss.dock.darkCost": "−{cost} · reste {n} {n|essai|essais}",

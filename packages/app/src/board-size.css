@@ -206,13 +206,18 @@
     --bd-h: max(336px, calc(var(--app-h) - var(--bd-room) - var(--bd-under)));
     grid-template-rows: auto auto auto auto minmax(0, 1fr);
   }
+  /* (A raid's God King, his sword clear of the board's frame: 11 px further out than elsewhere. Alone, your pawn has no room to: side-size.ts.) */
+  .screen.game:has(> .boss-dock):not(:has(.you-pawn), :has(.board-row > .eval-bar)) {
+    --gk-off: 13px;
+  }
   .screen.game:has(> .boss-dock):has(> .under-board) > .under-board {
     --bd-in: calc((var(--gk-column) - var(--board-px, 456px)) / 2);
     grid-column: 1 / -1;
     grid-row: 5;
     align-self: stretch;
     max-height: 328px;
-    margin: 12px calc(15px + var(--bd-in)) 0 var(--bd-in);
+    /* (Close under the dock's row: the captured pieces' line over it takes its room from here, so Babur's taller bar leaves the rows theirs.) */
+    margin: 4px calc(15px + var(--bd-in)) 0 var(--bd-in);
     gap: 13px;
   }
   /* (`contain: size`: the row is the window's, never its content's; folded, just the headers.) */
@@ -221,6 +226,11 @@
   }
   .screen.game:has(> .boss-dock):has(> .under-board) > .under-board > .mini-tower:not(.closed) {
     align-self: stretch;
+  }
+  /* (A tower's floor, its bar the tallest: right of the board and its row, the chat reaches up beside the captured pieces' line, as tall as
+     without it.) */
+  .screen.game:has(> .boss-dock.dk-party):has(> .under-board) > .under-board:not(.closed) > .qchat {
+    margin-top: calc(-1 * var(--cap-room, 0px));
   }
   .screen.game:has(> .boss-dock):has(> .under-board) > .under-board > .mini-tower:not(:only-child) {
     flex: 0 0 var(--board-px, 456px);
@@ -243,7 +253,8 @@
     grid-row: 5;
     align-self: stretch;
     max-height: 328px;
-    margin: 12px calc(15px + var(--bd-in)) 0 var(--bd-in);
+    /* (Close under the dock's row: the captured pieces' line over it takes its room from here, so Babur's taller bar leaves the rows theirs.) */
+    margin: 4px calc(15px + var(--bd-in)) 0 var(--bd-in);
     width: var(--board-px, 456px);
   }
   .screen.game:has(> .boss-dock):has(> .mini-tower) > .mini-tower:not(.closed) {
@@ -336,7 +347,7 @@
  * beside it (300 px where there's room, down to its 280 least first, FrontMenu.tsx useMenuLabels), one gap between them (`--cf-gap`, the
  * screen's column gap), the three centered as one block in the window.
  * - The top row is the status line, labeled (MOVE · PICKED · NEXT CUT · YOUR PLACE · YOUR POINTS · CUT LINE: Hud.tsx), right on the board,
- *   centered on it and clear of the board's own clock pill at its top right (which stays where it always was). No line over the board.
+ *   centered on it and clear of the board's own clock at its top right (which stays where it always was). No line over the board.
  * - The column: the power-ups row (the history arrows and the power-ups) on the board's top line with the gear beside it, then the vote
  *   box (its standing skeleton), the status box (always there: "Waiting…" on your own pick), then the chat to the board's foot.
  * - The board: the window's height less 92 px (the 44 px row over it, its clock's bar under it and the room the mock keeps), as wide as
@@ -390,8 +401,8 @@
     display: none;
   }
 
-  /* The top row: each number under a small gray label, bottom-aligned 9 px over the board's top (its clock's bar under them), centered on
-     the board. The board's clock pill keeps the row's right end (`--cf-pill`): the row starts that much in from the left too, so it stays
+  /* The top row: each number under a small gray label, `--edge` over the board's top (its clock's bar between them), centered on
+     the board. The board's clock keeps the row's right end (`--cf-pill`): the row starts that much in from the left too, so it stays
      centered. Each number has its widest one's room, always ("T34/50", "+112.5", "1 v 1 at move 43"), so none moves another. The type goes
      by the board's width, 11 px at the least; where that's still too wide the room on the left goes first, then words (`.cf-long`: "Place",
      "in 11"; a board under 496 px), and over the narrowest boards (under 400 px) the row reaches left over the empty strip above the scoreboard, never under the clock (its widest, 102 px, has the Extra time dots). Dec 24. */
@@ -413,7 +424,7 @@
     min-height: 0;
     height: 40px;
     margin: 0 var(--cf-pill) 0 0;
-    padding: 0 0 9px;
+    padding: 0 0 var(--edge);
     border: 0;
     border-radius: 0;
     background: none;
@@ -460,7 +471,9 @@
       min-width: 5.6em;
     }
   }
+  /* (Each line has a few px under its letters: they're lowered to stand `--edge` over the board, their boxes where they were.) */
   .cf-stat > i {
+    translate: 0 2px;
     font: 700 9px/1 Archivo, system-ui, sans-serif;
     font-style: normal;
     letter-spacing: 0.06em;
@@ -469,6 +482,7 @@
     white-space: nowrap;
   }
   .cf-val {
+    translate: 0 2px;
     display: inline-flex;
     align-items: baseline;
     line-height: 1;
@@ -479,7 +493,8 @@
     line-height: calc(1em / 1.15);
   }
   .cf-val.hud-cut {
-    padding: 0 0.3em;
+    padding: 0;
+    background: none;
     font-size: 1em;
   }
   /* The gear: the column's first line, at its right end, beside the power-ups row (as tall as the row, 32 px). */
@@ -622,7 +637,8 @@
     align-content: end;
     justify-items: center;
     gap: 3px;
-    padding: 0 0 9px;
+    /* (2 px more: the tails of its letters, "picked", clear of a board's frame.) */
+    padding: 0 0 calc(var(--edge) + 2px - 0.166 * 20px);
     border: 0;
     background: none;
     text-align: center;
