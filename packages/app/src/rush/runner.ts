@@ -1,21 +1,21 @@
-import { TICK_MS, isTurned, type Battle, type CardId, type ChampionId, type Command, type PieceId, type RushEvent, type Side, type Unit } from "@chessroyale/chess/rush";
+import { isTurned, type Battle, type CardId, type ChampionId, type Command, type PieceId, type RushEvent, type Side, type Unit } from "@chessroyale/chess/rush";
 import { Meetings, coilsNext, type Met } from "./feel.ts";
 import type { Skill } from "./kept.ts";
-import { botCommands, cardDef, championDef, newBattle, newBotMemory, step, unitDef, type BotMemory } from "./rules.ts";
+import { STEP_MS, botCommands, cardDef, championDef, newBattle, newBotMemory, step, unitDef, type BotMemory } from "./rules.ts";
 
 /** After a long frame the battle catches up at most this many steps, then lets the rest go: a hitch never turns into a jump. */
 const MOST_STEPS = 5;
 /** A champion who has just come into a place of the row can't be played this long (steps), so a double tap plays one card and never two. The card slides in as long (champs.css, `cf-in`). */
-export const ARRIVES = 600 / TICK_MS;
+export const ARRIVES = 600 / STEP_MS;
 
-/** A piece you've tapped, from the tap to the rules' next step (at most TICK_MS): it stands on its file's arrow. `at`: when, ms. */
+/** A piece you've tapped, from the tap to the rules' next step (at most STEP_MS): it stands on its file's arrow. `at`: when, ms. */
 export interface Tapped { piece: PieceId; file: number; at: number }
 type Refused = Extract<RushEvent, { e: "refused" | "champRefused" }>;
 /** Each side's ten champions, yours first. */
 export type Champions = [ChampionId[], ChampionId[]];
 
 /**
- * Rush's battle as it runs on the screen: the rules a step every TICK_MS, with where everything was the step before, so the screen can draw
+ * Rush's battle as it runs on the screen: the rules a step every STEP_MS, with where everything was the step before, so the screen can draw
  * between the two at its own rate. No drawing and no clock of its own (`advance` is told how long a frame was).
  */
 export class Runner {
@@ -80,12 +80,12 @@ export class Runner {
   }
 
   advance(ms: number): void {
-    this.left = Math.min(this.left + ms, TICK_MS * MOST_STEPS);
-    while (this.left >= TICK_MS && !this.battle.over) {
-      this.left -= TICK_MS;
+    this.left = Math.min(this.left + ms, STEP_MS * MOST_STEPS);
+    while (this.left >= STEP_MS && !this.battle.over) {
+      this.left -= STEP_MS;
       this.stepOnce();
     }
-    this.part = this.battle.over ? 1 : this.left / TICK_MS;
+    this.part = this.battle.over ? 1 : this.left / STEP_MS;
   }
 
   stepOnce(): void {

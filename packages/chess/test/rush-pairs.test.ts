@@ -48,7 +48,7 @@ function wrong(b: Battle): string | null {
 function battle(up: readonly [string, string], down: readonly [string, string], seed: number, each?: (b: Battle, ev: RushEvent[]) => void): Battle {
   const b = newBattle(seed, [[], []], [deckOf(up), deckOf(down)]);
   const minds = [newBotMemory(seed), newBotMemory(seed + 500)] as const;
-  while (!b.over && b.tick < 9000) {
+  while (!b.over && b.tick < 2 * RUSH.endStep) {
     for (const s of b.sides) {
       s.champs.bar = Math.min(RUSH.champs.bar.max, s.champs.bar + 3 * RUSH.champs.bar.perStep);
       s.bar = Math.min(RUSH.bar.max, s.bar + RUSH.bar.perStep);

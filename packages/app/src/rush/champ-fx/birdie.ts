@@ -1,9 +1,9 @@
 /** Birdie's looks in Rush: his toy train running up a file, and a toot of its horn. */
 import { BIRDIE_SMASH, BIRDIE_TRAIN } from "../../characters/effects/birdie.ts";
 import { canvas, toGrid } from "../../characters/paint.ts";
-import { TICK_MS } from "@chessroyale/chess/rush";
 import { dice, easeOut, frameCell, part, put, rowsCell, SIDE } from "./stamps.ts";
 import type { At, Fx, Look } from "./types.ts";
+import { STEP_MS } from "../rules.ts";
 
 /** His own drawing is 32 pixels a square, its nose to our right. */
 const OWN = 32;
@@ -54,7 +54,7 @@ function toot(fx: Fx, from: At, to: readonly At[]): void {
 function train(fx: Fx, at: At): void {
   const { sq, ms, up, side } = fx;
   // (He comes on at his edge: no track from before that.)
-  const come = (ms / TICK_MS) * 0.26 * sq;
+  const come = (ms / STEP_MS) * 0.26 * sq;
   for (let i = 0; i < 14; i++) {
     const back = 0.12 + i * 0.25;
     if (back * sq < come) put(fx, track(), at.x, at.y + back * sq * up, { alpha: Math.min(1, (14 - i) / 6) });
