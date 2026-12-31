@@ -29,6 +29,10 @@
   gap: var(--es-gap-in, 6px);
   text-align: center;
 }
+/* (As wide as the page, not as its words: a longer title, or its translation, never grows it.) */
+.results-top > .es-head {
+  align-self: stretch;
+}
 .results .es-title,
 .es-title {
   font-family: "Press Start 2P", ui-monospace, monospace;
@@ -1070,6 +1074,9 @@
 /* (A boss battle's ResultDuo as the rewards' middle: nothing under your pawn now, so he stands on its base line.) Nov 25 (Eric: "the
    character models are small here ... they can be bigger or just moved up"): the boss at 2.25 (was 2; his attack at the same scale,
    `--rd-k`) and your pawn at 1.8 (was 1.6); the room over him for his words 76 px (was 100), the row's gap wider for the 16 px between them. */
+.es-screen .rd-boss {
+  margin-bottom: 12px;
+}
 /* (`--rd-k` on the row, so the room under it below can use it too.) Nov 25, round 2d: his frame keeps rows under his feet (his shadow,
    a jump's landing: `--rd-below`, ResultDuo, 4 to 8 of them), which hang under his box, and the rewards' gap under the row (12 px) was
    less than that for most bosses at 2.25 (Big Boy's 6 rows, 13.5 px, crossed the XP bar's top). The row keeps the rest under it. */

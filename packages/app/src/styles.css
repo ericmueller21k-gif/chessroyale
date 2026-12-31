@@ -2248,6 +2248,9 @@ p {
   height: 12.5%;
   background-size: cover;
   opacity: 0.55;
+  transition:
+    left 0.9s cubic-bezier(0.2, 0.8, 0.2, 1),
+    top 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
   filter: drop-shadow(0 0 6px rgba(244, 183, 64, 0.8));
 }
 .shade-layer piece.shade-you {
@@ -2805,6 +2808,7 @@ p {
 
 .history-nav {
   display: grid;
+  grid-template-columns: 44px 1fr 44px;
   align-items: center;
   gap: 6px;
   width: 100%;
@@ -14216,6 +14220,14 @@ button.fd-logo {
   .fd-root .fd-play-col .rd-card-text > span {
     font-size: 12px;
   }
+  .fd-root .rd-pair .rd-card.rd-half .rd-face {
+    width: 28px;
+    height: 28px;
+  }
+  .fd-root .rd-pair .rd-card.rd-half .rd-face svg {
+    width: 22px;
+    height: 22px;
+  }
   .fd-root .rd-pair .rd-card.rd-half .rd-card-text strong,
   .fd-root .rd-pair .rd-card.rd-half .rd-card-text > span {
     font-size: 11px;
@@ -22491,6 +22503,9 @@ button.sq-tiny {
   .sq-clockline .sq-res {
     gap: 4px;
   }
+  .mc-chip-btn {
+    padding: 3px;
+  }
   .mc-chip-btn-text {
     display: none;
   }
@@ -27188,8 +27203,47 @@ p.dv-status > .dv-back::before {
   gap: 3px;
   margin-top: 4px;
 }
+.ac-bar {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+  line-height: 1;
+}
 .ac-bar small {
+  font-size: 9px;
+  font-weight: 800;
   letter-spacing: 0.03em;
+  color: var(--fd-muted);
+}
+.ac-bar i {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--fd-panel-2);
+  box-shadow: inset 0 0 0 1px var(--fd-line);
+  overflow: hidden;
+}
+.ac-bar i::after {
+  content: "";
+  display: block;
+  height: 100%;
+  width: calc(var(--f, 1) * 100%);
+  border-radius: 3px;
+  background: var(--fill);
+}
+.ac-bar.hp {
+  --fill: hsl(calc(var(--f) * 135) 70% calc(42% - var(--f) * 6%));
+}
+.ac-bar.xp {
+  --fill: var(--ac-xp);
+}
+.ac-bar b {
+  min-width: 22px;
+  font-size: 10.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 /* Yours are held down on, tapped to place and dragged to sell; theirs are only tapped. A tile you can't use now is dim; one in a drag is faint. */
@@ -27208,6 +27262,7 @@ p.dv-status > .dv-back::before {
   cursor: pointer;
 }
 .ac-slot.tapped {
+  box-shadow: 0 0 0 2.5px #dc2626;
   z-index: 1;
 }
 .ac-red {
@@ -27227,7 +27282,25 @@ p.dv-status > .dv-back::before {
   box-shadow: inset 0 0 0 1.5px rgba(154, 106, 6, 0.55);
 }
 
+/* A piece's picture: the board's own art in a box that sizes it. */
+.ac-pc {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.ac-pc piece {
+  position: static;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 .ac-coin {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--fd-gold);
   box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.18);
 }
 
@@ -27846,6 +27919,7 @@ p.dv-status > .dv-back::before {
   transition: transform 120ms cubic-bezier(0.3, 1.5, 0.5, 1), box-shadow 120ms ease-out, filter 120ms ease-out;
 }
 .ac-root button:active {
+  transform: translateY(2px) scale(0.965);
   filter: brightness(0.93);
   transition-duration: 40ms;
 }
@@ -28048,15 +28122,27 @@ p.dv-status > .dv-back::before {
   --pawn: 44px;
   --pad-t: 6px;
   --head-h: 44px;
+  --pl-h: calc(var(--hop) + var(--pawn) + 4px);
   --above: 5px;
-  /* A slot (a 44 px target). */
+  /* A bench: its column, the gap to the board, a slot (a 44 px target) and the piece in it. */
+  --bw: 28px;
+  --bgap: 3px;
   --tile: 44px;
+  --sgap: 2px;
+  --bp: 24px;
   /* The action box: its gap under the board, the band's height, the shop row's padding, the buttons' column and the gaps. */
+  --dock-gap: 10px;
   --band-h: 40px;
   --box-p: 5px;
   --btnw: 58px;
   --cgap: 4px;
+  --free: 12px;
   --colw: min(calc(100vw - 16px), 560px);
+  /* The room left for the board and the action box, top to bottom; the cards' row is (fw - k) / 4 tall (square cards). */
+  --k: calc(2 * 3px + 2 * var(--box-p) + var(--btnw) + 4 * var(--cgap));
+  --a: calc(var(--app-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--pad-t) - var(--head-h) - var(--pl-h) - var(--above) - var(--dock-gap) - 2 * 3px - var(--band-h) - 1px - 2 * var(--box-p) - var(--free) - var(--lock-h, 0px));
+  /* (Snapped to 8 px inside its 4 px border and edge: the board draws in whole multiples of 8 device pixels, so no strip shows at its edge.) */
+  --fw: calc(round(down, min(calc(var(--colw) - 2 * (var(--bw) + var(--bgap))), calc((var(--a) + var(--k) / 4) * 0.8), calc(var(--a) - 44px)) - 8px, 8px) + 8px);
   /* A card's width and height (the same ratio at every size: square, but never under 44 px tall). */
   --cw: calc((var(--fw) - var(--k)) / 4);
   --ch: max(44px, var(--cw));
@@ -28075,8 +28161,17 @@ p.dv-status > .dv-back::before {
 }
 .ac-col {
   position: relative;
+  width: var(--colw);
   display: grid;
+  /* (A bench's track holds the bench and its gap to the board.) */
+  grid-template-columns: minmax(0, 1fr) calc(var(--bw) + var(--bgap)) var(--fw) calc(var(--bw) + var(--bgap)) minmax(0, 1fr);
+  grid-template-rows: var(--head-h) var(--pl-h) var(--fw) auto;
   column-gap: 0;
+  grid-template-areas:
+    "head head head head head"
+    "pl pl pl pl pl"
+    ". by board bt ."
+    ". . dock . .";
 }
 .ac-head {
   grid-area: head;
@@ -28125,6 +28220,7 @@ p.dv-status > .dv-back::before {
   grid-area: pl;
   align-self: end;
   margin-bottom: var(--above);
+  display: flex;
   justify-content: center;
   gap: 14px;
   min-width: 0;
@@ -28269,12 +28365,30 @@ p.dv-status > .dv-back::before {
 .ac-bench {
   position: relative;
   display: flex;
+  flex-direction: column;
+  gap: var(--sgap);
+  width: var(--bw);
+}
+.ac-bench.you {
+  grid-area: by;
+  align-self: end;
+  justify-self: start;
+  flex-direction: column-reverse;
+}
+.ac-bench.them {
+  grid-area: bt;
+  align-self: start;
+  justify-self: end;
 }
 .ac-slot {
   position: relative;
   flex: none;
+  width: 100%;
+  height: var(--tile);
   padding: 0;
   border: 0;
+  border-radius: 6px;
+  background: transparent;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -28284,10 +28398,27 @@ p.dv-status > .dv-back::before {
   font-family: inherit;
   touch-action: none;
 }
+.ac-slot .ac-pc {
+  width: var(--bp);
+}
 .ac-slot em {
   font: 700 9px/1 Archivo, sans-serif;
   font-style: normal;
   color: var(--fd-gold-text);
+}
+.ac-slot.empty::before {
+  content: "";
+  width: calc(var(--bp) * 0.62);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1.5px dashed color-mix(in srgb, var(--fd-gold-text) 45%, transparent);
+}
+.ac-bench.you .ac-float.on-bench {
+  left: 0;
+  top: auto;
+  width: 100%;
+  height: var(--tile);
+  bottom: calc((var(--tile) + var(--sgap)) * var(--slot, 0));
 }
 /* A piece's picture: the board's own art in a box that sizes it. */
 .ac-pc {
@@ -28493,6 +28624,7 @@ p.dv-status > .dv-back::before {
 /* The Income breakdown: over the board's foot, from the box's left edge. */
 .ac-income-box {
   position: absolute;
+  left: 0;
   bottom: calc(100% + 8px);
   z-index: 20;
   width: min(250px, 100%);
@@ -28911,6 +29043,9 @@ p.dv-status > .dv-back::before {
 .ac-bench.them .ac-slot em {
   bottom: calc(100% + 2px);
 }
+.ac-slot.empty::before {
+  content: none;
+}
 .ac-slot.tapped {
   box-shadow: inset 0 0 0 3px #dc2626;
 }
@@ -28952,6 +29087,11 @@ p.dv-status > .dv-back::before {
   }
   .ac-dock .ac-card-fight {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .ac-dock .ac-card-text,
+  .ac-dock .ac-card-gold {
+    font-size: 10.5px;
+    line-height: 1.25;
   }
   .ac-dock .ac-card-head {
     font-size: 14px;
@@ -32546,6 +32686,9 @@ body.mo-on .mm-scrim {
   .results-duo {
     gap: 20px;
     padding-left: 12px;
+  }
+  .rd-you {
+    width: 160px;
   }
 }
 /* (He stands on your pawn's base line, not on the bottom of your XP under it: his attack aims at your pawn and never crosses your

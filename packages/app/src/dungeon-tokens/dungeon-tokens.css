@@ -352,6 +352,10 @@
     gap: 4px;
     padding: 5px;
   }
+  .dt-life {
+    width: 28px;
+    height: 44px;
+  }
 }
 /* The on-screen arrows (town/WalkPad.tsx) in the bottom right corner, Chess Town's sizes: a finger's 44 px, a mouse's 27 px. */
 .dt-keys {
