@@ -1,0 +1,32 @@
+# Rush (a prototype)
+
+Two sides send wound-up chess pieces across one board in real time, and the first to 21 points wins. Cards made from the bosses' powers are
+a layer on top. "Rush" is a working name. Only admins see it (and where the test switches are on). It's played against the computer, keeps
+nothing but on the device, and isn't translated.
+
+## The way in
+
+- **Home:** for an admin, Rush's card is in Auto chess's place (`rush/HomeCard.tsx`, `rushOnHome`); `/autochess` still opens Auto chess.
+  Everyone else's home is as it was, and so is an admin's who sees the game as a player. `brc.rush` = "0" in a device's storage brings
+  Auto chess's card back (the tests that open it from home as an admin).
+- **`/rush`** is a front-door page (`front-steps.ts`), so a reload stays on it and Back is one screen back. For anyone it isn't for, the
+  address is home's. Its code loads only then (`App.tsx`, `RushScreen`).
+- **The start page** (`Start.tsx`): PLAY, the computer's level, Open packs and My deck. My deck is greyed until packs are opened. Packs, the
+  deck and the battle are inner steps (`useInnerStep`), so Back closes them to the start page.
+- **PLAY** plays your deck, filled from your own cards if it's short of 20. With no packs opened it plays a ready-made one.
+- **The battle** is `Battle.tsx` (props: `deck`, `skill`, `onExit`). `battle-place.tsx` finds it by itself once it's in the tree, and until
+  then shows a stand-in.
+
+## Cards on screen
+
+- **Packs** (`Packs.tsx`): ten packs of five. A tap turns a pack's five cards, the next tap the next pack's, and Open all goes to the ten
+  best. The cards are kept with the first tap. New packs take the place of the old cards, and a deck is built from them at once.
+- **My deck** (`Deck.tsx`): 20 places (a tap takes a card out), your cards (a tap adds one), and the card you last touched, whole. At most 3
+  of a card and 1 of a legendary.
+- **A card's face** (`CardFace.tsx`): `tall`, `row` and `mini`, sized from the box it's in, its edge its rarity in the crates' colors.
+- **Where the cards come from:** `cards-source.ts` only. **Its cards are made up** until the real ones land in `packages/chess/src/rush/cards/`.
+- **Kept** (`kept.ts`): `hunchess.rush` in this device's storage. A card that's gone since is dropped as it's read.
+
+## Tests
+
+`packages/app/test/rush-cards.test.ts`. Scenes: `rush-start`, `rush-packs` (`&shut`, `&best`), `rush-deck`.

@@ -12,6 +12,9 @@ import { t } from "./i18n/index.ts";
 import { SearchPuzzle, type Puzzles } from "./components/SearchPuzzle.tsx";
 import { RushScene } from "./rush/scenes.tsx";
 import { AutoChessStart, type AcStartStep } from "./screens/AutoChessStart.tsx";
+import { RushScreen, type RushView } from "./rush/Start.tsx";
+import { PacksView } from "./rush/Packs.tsx";
+import { buildDeck, openPacks, PACKS } from "./rush/cards-source.ts";
 import { autoMove, puzzleStars, startPuzzle, tryMove, type Puzzle } from "./search-puzzles.ts";
 import PUZZLE_LIST from "./search-puzzles.json" with { type: "json" };
 const PUZZLES: readonly Puzzle[] = PUZZLE_LIST;
@@ -364,6 +367,22 @@ function DuelSearchScene({ step }: { step: "start" | "mid" | "solved" | "hidden"
       <div class="fd-home queueing">
         <div class="fd-home-main">{stage}</div>
       </div>
+    </FrontFrame>
+  );
+}
+
+/** Rush's pages, in the front door's frame as /rush draws them, on the same ten packs each time; nothing is kept. */
+function RushScene({ view }: { view: RushView }) {
+  const computer = useMedia("(min-width: 1024px)");
+  const q = new URLSearchParams(location.search);
+  const cards = openPacks(7, PACKS).flat();
+  return (
+    <FrontFrame nav={computer ? NO_NAV : undefined}>
+      {view === "packs" ? (
+        <PacksView seed={7} at={q.has("shut") ? 0 : q.has("best") ? PACKS + 1 : 1} onBack={noop} onOpened={noop} onDeck={noop} />
+      ) : (
+        <RushScreen view={view} kept={{ cards, deck: buildDeck(cards, 7).slice(0, view === "deck" ? 18 : 20), skill: "normal" }} onBack={noop} />
+      )}
     </FrontFrame>
   );
 }
@@ -806,6 +825,9 @@ export const VIEWS: Record<string, () => VNode> = {
   duelSearchSolved: () => <DuelSearchScene step="solved" />,
   duelSearchHidden: () => <DuelSearchScene step="hidden" />,
   duelSearchOffer: () => <DuelSearchScene step="offer" />,
+  rushStart: () => <RushScene view="start" />,
+  rushPacks: () => <RushScene view="packs" />,
+  rushDeck: () => <RushScene view="deck" />,
   autochessStart: () => <AutoChessStartScene step={{ kind: "choose" }} />,
   autochessSearch: () => <AutoChessStartScene step={{ kind: "searching", waitedMs: 65_000 }} />,
   autochessSearchOffer: () => <AutoChessStartScene step={{ kind: "searching", waitedMs: 5_000 }} offer />,

@@ -22,6 +22,7 @@ export type FrontView =
   | { page: "friends" }
   | { page: "ladder" }
   | { page: "soundtrack" }
+  | { page: "rush" }
   | { page: "events"; event: { id: string | null } | { past: true } }
   | { page: "handbook"; from: "home" | "settings" | "link"; section?: string }
   | { page: "profile"; target: ProfileTarget };
@@ -107,6 +108,7 @@ export function viewOfAddress(path: string): FrontView {
   if (path === "/friends") return { page: "friends" };
   if (path === "/ladder") return { page: "ladder" };
   if (path === "/soundtrack") return { page: "soundtrack" };
+  if (path === "/rush") return { page: "rush" };
   if (path === "/boss") return { page: "boss", full: new URLSearchParams(location.search).get("mode") === "raid" || undefined };
   const ev = path.match(/^\/events(?:\/(past|wc-\d{4}-\d{2}-\d{2}))?\/?$/);
   if (ev) return { page: "events", event: ev[1] === "past" ? { past: true } : { id: ev[1] ?? null } };
