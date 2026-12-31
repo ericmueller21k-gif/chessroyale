@@ -628,11 +628,13 @@ export function runSeason(lib: SeasonLib): void {
           me.pre.push({ r: was.rating, rd: was.rd });
           me.r = glickoUpdate(me.r, opp, s);
           me.n++;
+          if (lib.trace) sides.push({ id: me.id, rating: was.rating, rd: was.rd, after: { ...me.r }, games: me.n - 1 + (me.kind.rated ? 100 : 0), level: rec.input.level!, moves: rec.input.moves });
+          // (A game with no move past the book is no game to the server's window either: fairplay-duel.ts levelInput. The parity run's find.)
+          if (!rec.input.moves.some((m) => m.ply >= S.bookPlies && m.legal > 1)) continue;
           const into = pooled ? me.poolGames : me.window;
           into.push(rec);
           if (into.length > (pooled ? FAIRPLAY.anticheat.release.read : Math.max(D.windowGames, D.slow.games))) into.shift();
           touched.push([me, rec, opp.rating]);
-          if (lib.trace) sides.push({ id: me.id, rating: was.rating, rd: was.rd, after: { ...me.r }, games: me.n - 1 + (me.kind.rated ? 100 : 0), level: rec.input.level!, moves: rec.input.moves });
         }
         lib.trace?.({ t: "duel", at, game, w: sides[0]!, b: sides[1] ?? null, score });
       }
