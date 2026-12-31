@@ -20,6 +20,14 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 07:58Z.** #1968 (board edges part 3) in its full run at 7f80f8e11. Main 5ff64f4f clean (2,535 passed, 0 failed, 0 flaky).
+  Main d78459ec: one failure, the languages guard's Weekly Cup page (known, fixed by claude/test-retries-guards, waits for Eric's OK,
+  question 7, asked again tonight), and one new retry, autochess-online:168 (Bob paired, Ann never told): helper on it, brief
+  `notes/briefs/autochess-pair-retry.md`. Rush: 16 of 22 champions' clips looked at and approved (a: all seven 4b88cbeb4; b: all seven
+  54c61d934; c: Chandy, Boingo); claude/rush-champs 0cfcb204c has a and b merged and waits for c and the pieces' sha for the balance.
+  Champions hit back, step in the way, and each crossing at level 3 is worth 1 more in battles with champions. Tap clip sent to Eric;
+  claude/rush-feel 9e29e836a has the Pieces page.
+
 - **Dec 31, 07:28Z.** #1970 merged (d78459ec), live. Main's run for it is waiting behind 5ff64f4f's; a21665c2's was replaced. **Rush, tap version:** claude/rush-feel 647444a43 plays taps, pieces only, poses and sounds in; waits for the pieces' numbers (session_01JuCWRubRBunu5WGhdy3a5Z), the 8 sizes, the clip and the PR body, then PR. **Champions:** Big Boy, Birdie (b, bd7f34fc), Grex, Stranger (a, efa3eb9de), Chandy, Boingo (c, caf944945) done and approved; the 10-card page and the battle row on claude/rush-champ-cards 1dc703184 (page approved at 8 sizes), being wired behind a switch that stays off until I say. Asked: room around a champion so an attacker isn't hidden behind him (Rush 12 + 17). Eric gets one clip with all 22 when done.
 
 - **Dec 31, 07:15Z.** Rush: the champion engine's first version is in (claude/rush-champs 6cb67359f, all 22 as data). Started: Rush 14 session_01JuCWRskyrPWWM5LE1uKes1 (claude/rush-champs-a), Rush 15 session_01JuCWRsBD7UEeZT4NhuoZp7 (-b), Rush 16 session_01JuCWRregZMMpjaEkXyEKKD (-c), Rush 17 session_01JuCWRw1HfB7R8nzy1r2FVg (claude/rush-champs-stage). Champions' sounds sent to Eric (claude/rush-sounds f5f4d4115).
