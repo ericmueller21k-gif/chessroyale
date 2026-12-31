@@ -414,8 +414,8 @@ function separate(ms: readonly Mover[]): void {
 /** Two pieces pressed together, front to back. */
 function meet(b: Battle, ev: RushEvent[], low: Mover, high: Mover, hurt: Map<Unit, number>): void {
   if (low.u.side !== high.u.side) fight(b, ev, low, high, hurt);
-  hop(ev, low, high, 1);
-  hop(ev, high, low, -1);
+  hop(b, ev, low, high, 1);
+  hop(b, ev, high, low, -1);
 }
 
 function fight(b: Battle, ev: RushEvent[], low: Mover, high: Mover, hurt: Map<Unit, number>): void {
@@ -431,13 +431,33 @@ function fight(b: Battle, ev: RushEvent[], low: Mover, high: Mover, hurt: Map<Un
   touch(ev, b.units, high, low);
 }
 
-/** Over the piece in front: long enough in the air to come down right behind it, wherever it has walked to by then. */
-function hop(ev: RushEvent[], m: Mover, over: Mover, way: 1 | -1): void {
+/**
+ * Over the piece in front and whatever stands packed behind it, down right behind the last. A line longer than the hops it has left leaves
+ * it nowhere to land, so it stays and fights: three pawns stop a knight.
+ */
+function hop(b: Battle, ev: RushEvent[], m: Mover, over: Mover, way: 1 | -1): void {
   const { u } = m;
   if (!u.hops || !m.going || u.dir !== way || has(u, "stuck")) return;
-  u.hops--;
-  const far = Math.abs(over.u.y - u.y) + m.def.radius + over.def.radius;
-  const meeting = over.going && over.u.dir !== u.dir ? over.def.speed : 0;
+  const wide = 2 * m.def.radius;
+  let last = over.u;
+  let count = 1;
+  for (let more = true; more; ) {
+    more = false;
+    for (const o of b.units) {
+      if (o === u || o === last || untouchable(o) || (o.y - last.y) * way <= 0) continue;
+      const [r, s] = [unitDef(b, o.side, o.kind).radius, unitDef(b, last.side, last.kind).radius];
+      if (Math.abs(o.x - u.x) >= scaled(r + m.def.radius, 80) || (o.y - last.y) * way - r - s >= wide) continue;
+      last = o;
+      count++;
+      more = true;
+      break;
+    }
+  }
+  if (count > u.hops) return;
+  u.hops -= count;
+  const def = unitDef(b, last.side, last.kind);
+  const far = Math.abs(last.y - u.y) + m.def.radius + def.radius;
+  const meeting = last.wind > 0 && last.dir !== u.dir && !has(last, "frozen") ? def.speed : 0;
   putStatus(u, "hopping", 1 + Math.ceil(far / (RUSH.knight.speed + meeting)));
   ev.push({ e: "hopped", unit: u.id });
 }
@@ -445,7 +465,8 @@ function hop(ev: RushEvent[], m: Mover, over: Mover, way: 1 | -1): void {
 /** What a piece does to one of the other side it touches, besides pushing. */
 function touch(ev: RushEvent[], all: readonly (Unit | Mover)[], m: Mover, other: Mover): void {
   if (!m.going || other.ghost) return;
-  if (m.u.kind === "jester") turnHome(ev, other.u);
+  // (Every turn takes some of a jester's own wind.)
+  if (m.u.kind === "jester" && turnHome(ev, other.u)) m.u.wind = Math.max(1, m.u.wind - RUSH.jester.turnWind);
   if (m.u.kind === "fork" && !m.u.next) {
     m.u.next = RUSH.fork.every;
     zap(ev, all.map((a) => ("u" in a ? a.u : a)), other.u);
@@ -477,7 +498,8 @@ function windFriends(b: Battle, ev: RushEvent[], hand: Mover, ms: readonly Mover
 function wearOff(ev: RushEvent[], u: Unit, going: boolean): void {
   const burning = statusOf(u, "burning");
   if (burning) u.hp -= burning.power ?? 1;
-  if (going && --u.wind === 0) ev.push({ e: "stopped", unit: u.id });
+  if (going) u.wind = Math.max(0, u.wind - (u.kind === "rook" && u.against !== undefined ? RUSH.rook.shoveWind : 1));
+  if (going && u.wind === 0) ev.push({ e: "stopped", unit: u.id });
   if (!going && u.wind === 0 && !has(u, "frozen")) u.idle++;
   if (u.on.length) {
     for (const s of u.on) s.left--;

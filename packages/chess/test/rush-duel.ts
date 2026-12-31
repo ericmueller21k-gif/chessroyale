@@ -11,24 +11,23 @@ export const priceOf = (piece: PieceId): number => (notchesFor(piece) - 1) * bas
 export interface Sent { piece: PieceId; file?: number; at?: number; notches?: number }
 export interface Outcome { points: [number, number]; crossed: [string[], string[]]; b: Battle; events: RushEvent[] }
 
-/** A battle with nothing on the board but what's listed, each piece going out at its step with its wind already in. */
+/** A battle with nothing on the board but what's listed, each piece going out at its step with its wind already in (one a side a step). */
 export function play(up: readonly Sent[], down: readonly Sent[], opts: { seed?: number; steps?: number } = {}): Outcome {
   const b = newBattle(opts.seed ?? 1, [[], []]);
   const events: RushEvent[] = [];
   const crossed: [string[], string[]] = [[], []];
   const steps = opts.steps ?? 500;
+  for (const list of [up, down]) if (new Set(list.map((s) => s.at ?? 1)).size < list.length) throw new Error("two pieces of one side at the same step");
   for (let t = 1; t <= steps && !b.over; t++) {
-    for (const side of [0, 1] as const) {
-      b.sides[side].bar = 10000;
+    const out: Command[] = [];
+    for (const side of [0, 1] as const)
       for (const s of side ? down : up)
         if ((s.at ?? 1) === t) {
-          const cs: Command[] = [{ side, do: "aim", file: s.file ?? 3 }, { side, do: "wind", piece: s.piece }];
-          step(b, cs);
-          b.sides[side].winding!.notches = s.notches ?? notchesFor(s.piece);
-          events.push(...step(b, [{ side, do: "send" }]));
+          b.sides[side].aim = s.file ?? 3;
+          b.sides[side].winding = { piece: s.piece, notches: s.notches ?? notchesFor(s.piece), since: b.tick };
+          out.push({ side, do: "send" });
         }
-    }
-    for (const e of step(b, [])) {
+    for (const e of step(b, out)) {
       events.push(e);
       if (e.e === "crossed") crossed[e.side].push(e.kind);
     }
