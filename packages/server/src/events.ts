@@ -571,7 +571,7 @@ export async function finishEvent(sql: Sql, ev: EventRow, now: number): Promise<
  */
 export type DeepState = "waiting" | "read" | { unread: number };
 const unreadNote = (state: Exclude<DeepState, "waiting">): string | null => (state !== "read" && state.unread > 0 ? `The deep check couldn't read ${state.unread} of their games.` : null);
-export type DeepCheck = (sql: Sql, gameIds: readonly string[], userId: string, asked: boolean) => Promise<DeepState>;
+export type DeepCheck = (sql: Sql, gameIds: readonly string[], userId: string) => Promise<DeepState>;
 
 /** A winner's played games in an event (their rows in ranked_1v1_games). */
 export async function gameIdsOf(sql: Sql, eventId: string, userId: string): Promise<string[]> {
@@ -602,7 +602,7 @@ export async function advancePayouts(sql: Sql, now: number, deep: DeepCheck): Pr
       const asked = p.asked_at ?? now;
       try {
         if (!p.asked_at) await sql.run("UPDATE event_payouts SET asked_at = COALESCE(asked_at, ?) WHERE event_id = ? AND user_id = ?", now, ev.id, p.user_id);
-        const state = await deep(sql, await gameIdsOf(sql, ev.id, p.user_id), p.user_id, !!p.asked_at);
+        const state = await deep(sql, await gameIdsOf(sql, ev.id, p.user_id), p.user_id);
         if (state === "waiting" && now < asked + hold) continue;
         note = state === "waiting" ? `The checks didn't finish in ${WEEKLY_CUP.holdHours} hours.` : unreadNote(state);
       } catch (e) {
@@ -617,7 +617,7 @@ export async function advancePayouts(sql: Sql, now: number, deep: DeepCheck): Pr
     // (Checked with games unread: read since, the prize no longer waits. A check that throws leaves it as it was, for the next run.)
     for (const p of await sql.all<PayoutRow>("SELECT * FROM event_payouts WHERE event_id = ? AND status = 'checked' AND unread = 1", ev.id)) {
       const state = await gameIdsOf(sql, ev.id, p.user_id)
-        .then((games) => deep(sql, games, p.user_id, true))
+        .then((games) => deep(sql, games, p.user_id))
         .catch(() => "waiting" as const);
       if (state === "waiting") continue;
       const note = unreadNote(state);
@@ -632,7 +632,7 @@ export async function advancePayouts(sql: Sql, now: number, deep: DeepCheck): Pr
     );
     for (const b of buffer)
       await gameIdsOf(sql, ev.id, b.user_id)
-        .then((games) => deep(sql, games, b.user_id, false))
+        .then((games) => deep(sql, games, b.user_id))
         .catch(() => "waiting");
   }
   return out;

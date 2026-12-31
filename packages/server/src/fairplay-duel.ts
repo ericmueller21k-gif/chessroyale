@@ -114,6 +114,8 @@ interface Stored {
   dat?: number;
   f?: number;
   fl?: number;
+  /** 1: the Weekly Cup asked the deep check for this side (eventDeepCheck): its request gone with no read then means nothing to read. */
+  cup?: 1;
   /** Before Dec 1, simplified: the plies one device sent alone (no longer read: left out). */
   u?: number[];
 }
@@ -1497,14 +1499,18 @@ export async function duelEvidence(sql: Sql, userId: string, now: number): Promi
 /**
  * A prize winner's event games, for the payout (events.ts advancePayouts): each of their sides asked of the deep check at tier 0 once
  * it has settled ("a Weekly Cup prize"), and read once the deep check has read it, or dropped it with nothing to read (a short game: its
- * request gone after `asked`). "waiting" while any side isn't settled or read yet; `unread` (how many) when the deep check gave up on some
+ * request gone after it was asked for this, `cup`, so a game that settled after an earlier run is still asked for). "waiting" while any side isn't settled or read yet; `unread` (how many) when the deep check gave up on some
  * (`deep.failTries`): read so far as it could, and the prize goes to a person.
  */
-export async function eventDeepCheck(sql: Sql, gameIds: readonly string[], userId: string, asked: boolean): Promise<"waiting" | "read" | { unread: number }> {
+export async function eventDeepCheck(sql: Sql, gameIds: readonly string[], userId: string): Promise<"waiting" | "read" | { unread: number }> {
   if (!gameIds.length) return "read";
   const rows = await sql.all<GameRow & { fair_at: number | null }>(`SELECT ${GAME_COLS}, fair_at FROM ranked_1v1_games WHERE id IN (SELECT value FROM json_each(?))`, JSON.stringify(gameIds));
   let waiting = 0;
   let unread = 0;
+  const ask = async (id: string, c: Color) => {
+    await want(sql, id, c, "a Weekly Cup prize", 0);
+    await sql.run(`UPDATE ranked_1v1_games SET checked = json_set(checked, '$.${c}.cup', 1) WHERE id = ?`, id);
+  };
   for (const row of rows) {
     const c: Color = row.white_id === userId ? "w" : "b";
     if (row.white_id !== userId && row.black_id !== userId) continue;
@@ -1520,13 +1526,13 @@ export async function eventDeepCheck(sql: Sql, gameIds: readonly string[], userI
       continue;
     }
     if (s.want) {
-      if ((s.t ?? Infinity) > 0) await want(sql, row.id, c, "a Weekly Cup prize", 0);
+      if ((s.t ?? Infinity) > 0) await ask(row.id, c);
       waiting++;
       continue;
     }
     // (Asked before and its request gone with no read: nothing there to read.)
-    if (asked) continue;
-    await want(sql, row.id, c, "a Weekly Cup prize", 0);
+    if (s.cup) continue;
+    await ask(row.id, c);
     waiting++;
   }
   return waiting ? "waiting" : unread ? { unread } : "read";

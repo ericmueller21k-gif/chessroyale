@@ -919,7 +919,30 @@ describe("the deep check on our residents' host (Dec 1, simplified; the #1126 re
     await checkDuelGames(s.sql, s.ann.id);
     const level = (await side(s.sql, id, "w")).L;
     for (let k = 1; k <= FAIRPLAY.duel.deep.failTries; k++) await residentDeep(s.sql, { game: id, side: "w", level, failed: true }, T0 + k * MIN);
-    expect(await eventDeepCheck(s.sql, [id], s.ann.id, true)).toEqual({ unread: 1 });
+    expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toEqual({ unread: 1 });
+  });
+
+  it("the Weekly Cup's prize hold: a game that settles after the first look is still asked for, and never counts as read before it is", async () => {
+    const s = await setup();
+    // (An established player's ordinary game: the deep check never reads it by itself.)
+    await s.sql.run("UPDATE ranked_1v1 SET games = 200, rd = 50");
+    await s.sql.run("INSERT OR IGNORE INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder) VALUES (?, 1500, 50, 200, 0, 0, 0, 500), (?, 1500, 50, 200, 0, 0, 0, 500)", s.ann.id, s.bob.id);
+    const moves = line(122);
+    const id = await s.play(moves, T0);
+    expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toBe("waiting");
+    const r = reports(moves, { w: human, b: human });
+    await post(s.sql, s.ann, id, r, T0 + MIN);
+    await post(s.sql, s.bob, id, r, T0 + MIN);
+    expect(await side(s.sql, id, "w")).toMatchObject({ done: true });
+    expect((await side(s.sql, id, "w")).want ?? null).toBeNull();
+    expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toBe("waiting");
+    expect(await side(s.sql, id, "w")).toMatchObject({ want: "a Weekly Cup prize", t: 0 });
+    await deep(s.sql, () => engine, PLAIN, T0 + 5 * MIN, "w");
+    expect((await side(s.sql, id, "w")).dm).toBeDefined();
+    expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toBe("read");
+    // (A request that ended with nothing to read: read, never asked for again.)
+    await s.sql.run("UPDATE ranked_1v1_games SET checked = json_remove(checked, '$.w.dm') WHERE id = ?", id);
+    expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toBe("read");
   });
 
   it("a winner's Cup games read alone, for the sign-off card: engine play over the bar, an honest player unmarked, a game not read yet said so", async () => {
