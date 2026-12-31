@@ -26,8 +26,10 @@ const MATCHES = env("MATCHES", 30);
 const WINDOW = 30;
 const ROOMS = 4;
 /** Past the opening: from this ply a pick is `late` (what a prepared player no longer has). */
-const LATE = 20;
-type Pick = RoomPick & { late: boolean };
+const LATE = env("LATE", 20);
+/** The whole reading counts up to this many times what the picks from `LATE` on say by themselves. */
+const BACK = env("BACK", 2);
+type Pick = RoomPick & { late: boolean; end: boolean };
 export interface Held extends Pos {
   real?: { p: number; band: string; g: number; elo: number; move: string; theory: boolean };
   others: string[];
@@ -77,6 +79,8 @@ export const engine = (p: Pos): string => {
 
 // ---------------- Rooms ----------------
 
+/** Rooms with another number of people than PEOPLE (the pool's: one number a run). */
+const poolRooms: typeof rooms = new Map();
 interface RoomRead {
   h: Record<Read, Float32Array>;
   n: number;
@@ -89,8 +93,9 @@ const REAL_SLOPE = (process.env.REAL_SLOPE ?? "0.11,0.11,0.17").split(",").map(N
 for (const read of READS) model[read] = { ...model[read], slope: model[read].slope.map((b, k) => b + REAL_SLOPE[k]!) };
 const rooms = new Map<Pos, RoomRead[]>();
 export function roomFor(pos: Held, others = PEOPLE): RoomRead {
-  let all = rooms.get(pos);
-  if (!all) rooms.set(pos, (all = []));
+  const kept = others === PEOPLE ? rooms : poolRooms;
+  let all = kept.get(pos);
+  if (!all) kept.set(pos, (all = []));
   const i = Math.floor(rng() * ROOMS);
   if (all[i]) return all[i]!;
   const rs: number[] = [];
@@ -151,10 +156,21 @@ export const APART: Who[] = [
   ...[1600, 2000, 2400, 2600].map((e) => flat(e, { name: `Always the likeliest move, maia ${e}`, likeliest: true })),
 ];
 const user = (name: string, elo: number, play: NonNullable<Who["play"]>): Who => ({ name, honest: false, elo: () => elo, rating: () => elo, play });
+/** A run of `len` picks in a row from an engine, somewhere in the match; the rest their own. */
+const spike = (len: number, elo: number) => {
+  let [from, last] = [0, 0];
+  return user(`A run of ${len} engine moves a match, ${elo}`, elo, (p, own, n) => {
+    if (p.ply < last || !last) from = Math.floor(rng() * Math.max(1, 9 - len));
+    last = p.ply;
+    return n >= from && n < from + len ? engine(p) : own;
+  });
+};
 const some = (q: number, elo: number) => user(`Engine on ${q * 100}% of moves, ${elo}`, elo, (p, own) => (rng() < q ? engine(p) : own));
 export const USERS: Who[] = [
   user("Every move", 1500, (p) => engine(p)),
   some(0.2, 1500), some(0.3, 1500), some(0.4, 1500), some(0.5, 1500), some(0.3, 2000), some(0.5, 2000),
+  ...[3, 4, 6].map((n) => spike(n, 1500)),
+  ...[4, 6].map((n) => spike(n, 2000)),
   user("Hard positions only", 1500, (p, own) => (p.diff >= 0.6 ? engine(p) : own)),
   user("When its own move is a mistake", 1500, (p, own) => (loss(p, own) >= 5 ? engine(p) : own)),
   user("A person choosing among its lines", 1500, (p) => among(p, 1500)),
@@ -172,7 +188,7 @@ export function fairMove(pos: Held, room: RoomRead, move: string): FairMove {
 export function roomPick(pos: Held, room: RoomRead, move: string): Pick {
   const h = {} as RoomPick["h"];
   for (const read of READS) h[read] = { room: room.h[read], shape: room.h[read], maia: room.h[read] };
-  return { c: perRead((read) => classOf(pos, read, move)), h, late: pos.ply >= LATE };
+  return { c: perRead((read) => classOf(pos, read, move)), h, late: pos.ply >= LATE, end: pos.ply >= 28 };
 }
 const deepOf = (m: FairMove, pos: Held): FairMove => {
   const order = [...new Set([...pos.cheat, ...pos.top])];
@@ -196,6 +212,9 @@ export function readings(ms: readonly Pick[][], at: readonly number[]): { run: R
     let [sum, late]: (Float64Array | null)[] = [null, null];
     const top: Record<string, number> = { b: 0, t: 0, bg: 0, tg: 0 };
     const kept: [Float64Array, Float64Array][] = [];
+    // (What the picks from ply 28 on say by themselves: `q` best move only, `qt` also 2nd and 3rd.)
+    let tail: Float64Array | null = null;
+    const tails: Float64Array[] = [];
     ms.forEach((x, m) => {
       const l = matchTable(x.filter((p) => p.late), read, "room");
       const tb = matchTable(x.filter((p) => !p.late), read, "room");
@@ -207,8 +226,17 @@ export function readings(ms: readonly Pick[][], at: readonly number[]): { run: R
         sum[i]! += tb[i]! + l[i]! - (old ? old[0][i]! + old[1][i]! : 0);
         late[i]! += l[i]! - (old ? old[1][i]! : 0);
       }
-      const [r, q] = [recordOf(sum), recordOf(late)];
-      const now: Record<string, number> = { b: r.best, t: r.both, bg: Math.min(r.best, 2 * q.best), tg: Math.min(r.both, 2 * q.both) };
+      const e = matchTable(x.filter((p) => p.end), read, "room");
+      tail ??= new Float64Array(e.length);
+      tails.push(e);
+      const gone = tails.length > WINDOW ? tails.shift()! : null;
+      for (let i = 0; i < e.length; i++) tail[i]! += e[i]! - (gone ? gone[i]! : 0);
+      const [r, q, z] = [recordOf(sum), recordOf(late), recordOf(tail)];
+      if (read !== "judge") {
+        (by[`${read}.q`] ??= []).push(r2(z.best));
+        (by[`${read}.qt`] ??= []).push(r2(z.both));
+      }
+      const now: Record<string, number> = { b: r.best, t: r.both, bg: Math.min(r.best, BACK * q.best), tg: Math.min(r.both, BACK * q.both) };
       for (const k of Object.keys(top)) {
         top[k] = Math.max(top[k]!, now[k]!);
         if (at.includes(m + 1)) (run[`${read}.${k}`] ??= []).push(r2(top[k]!));
@@ -218,6 +246,7 @@ export function readings(ms: readonly Pick[][], at: readonly number[]): { run: R
       if (read === "either") {
         (by.clear ??= []).push(r2(clearOf(sum)));
         (by.late ??= []).push(r2(clearOf(late)));
+        (by.tail ??= []).push(r2(clearOf(tail)));
       }
     });
   }
@@ -295,6 +324,87 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         console.log(JSON.stringify({ k: w.name, h: w.honest, apart, run: r.run, end: r.end, by: r.by, n: picks.reduce((t, x) => t + x.length, 0), ...(withToday ? { today: todayOf(fair, at, w.rating) } : {}) }));
       }
   }
+  if (mode === "life") {
+    // Sixty matches from the first pooling, whoever they are: how many an engine user plays with its help against honest rooms, how many an honest
+    // player spends in the pool. `life <file> <honest a kind> <users a kind> <seed>`; env KINDS, POOLED (people in the pool's rooms who pick as people do, 10).
+    const [nh, nu, seed, L, POOLED] = [Number(process.argv[4]), Number(process.argv[5]), Number(process.argv[6] ?? 1), 60, env("POOLED", 10)];
+    reseed(5000 + seed);
+    const only = new RegExp(process.env.KINDS ?? ".");
+    type Match = { ps: Pick[]; fs: FairMove[]; xs: Held[] };
+    const play = (w: Who, off: number, m: number, others: number, own1: boolean): Match => {
+      const g = sides[Math.floor(rng() * sides.length)]!;
+      const form = off + 100 * gauss();
+      const out: Match = { ps: [], fs: [], xs: [] };
+      const most = 6 + Math.floor(9 * rng());
+      for (const pos of g) {
+        if (out.ps.length >= most) break;
+        const own = person(pos, w.elo(Math.min(m, MATCHES), pos) + form, w.likeliest);
+        const move = own1 ? own : (w.play?.(pos, own, out.ps.length) ?? own);
+        const room = roomFor(pos, others);
+        const f = fairMove(pos, room, move);
+        out.fs.push(f);
+        out.xs.push(pos);
+        if (skipReason(f) === null) out.ps.push(roomPick(pos, room, move));
+      }
+      return out;
+    };
+    type By = Record<string, number[]>;
+    const over = (b: By, m: number, [B, Q, D]: readonly [readonly number[], readonly number[], readonly number[]]) => {
+      const v = (k: string) => b[k]![m]!;
+      return (v("either.b") >= B[0]! && v("either.q") >= Q[0]!) || (v("either.t") >= B[1]! && v("either.qt") >= Q[1]!) || (v("deep.b") >= B[2]! && v("deep.q") >= Q[2]!) ||
+        (m < 5 && ((v("either.b") >= D[0]! && v("deep.b") >= D[1]! && v("either.q") >= D[3]!) || (v("either.t") >= D[2]! && v("either.qt") >= D[4]!)));
+    };
+    const FIRST = [[7.5, 10, 5.5], [3, 4, 3], [5, 4, 7, 2.2, 3]] as const;
+    const AGAIN = [[5, 7, 4.5], [2, 3, 2], [4, 3, 6, 1.7, 2.5]] as const;
+    /** A stay's way out by the record: ahead by `by` nats with `least` counted moves. */
+    const out = (b: By, by: number, least: number) => b.n!.findIndex((n, m) => n >= least && Math.min(b.clear![m]!, b.late![m]!, b.tail![m]!) <= -by) + 1;
+    const LADDERS: Record<string, { stays: readonly (readonly [number, number])[]; again: typeof FIRST | typeof AGAIN }> = {
+      "a look a match": { stays: Array.from({ length: 9 }, () => [2.5, 40] as const), again: FIRST },
+      ladder: { stays: [[1.5, 25], [3.5, 60]], again: FIRST },
+      "ladder, back sooner": { stays: [[1.5, 25], [3.5, 60]], again: AGAIN },
+      "ladder, quicker": { stays: [[1, 20], [3, 60]], again: AGAIN },
+    };
+    for (const w of [...HONEST, ...APART, ...USERS].filter((x) => only.test(x.name)))
+      for (const stops of w.honest ? [false] : [false, true])
+        for (let i = 0; i < (w.honest ? nh : nu); i++) {
+          const off = 60 * gauss();
+          const line: Record<string, unknown> = {};
+          const first = Array.from({ length: L }, (_x, m) => play(w, off, m, POOLED, stops));
+          for (const name of ["today", ...Object.keys(LADDERS)]) {
+            const lad = LADDERS[name];
+            let [m, pooled, stays, person] = [0, 0, 0, false];
+            const ins: number[] = [];
+            while (m < L) {
+              stays++;
+              const stay = stays === 1 ? first : Array.from({ length: L - m }, (_x, k) => play(w, off, m + k, POOLED, stops));
+              let n = 0;
+              if (lad) {
+                const rule = lad.stays[stays - 1];
+                if (rule) n = out(readings(stay.map((x) => x.ps), []).by, rule[0], rule[1]);
+              } else if (stays === 1) {
+                const at = FAIRPLAY.release.lookAt;
+                const deep = stay.slice(0, at).map((x, k) => ({ ...matchSignals(x.fs.map((f, j) => (skipReason(f) === null ? deepOf(f, x.xs[j]!) : f)), referenceStrength([], w.rating(k))), at: (k + 1) * 43_200_000, deepDone: true }));
+                n = looksHuman(deep, 1) ? at : 0;
+              }
+              person = !n && (lad ? stays > lad.stays.length : true);
+              const spent = n ? Math.min(n, L - m) : L - m;
+              pooled += spent;
+              ins.push(spent);
+              m += spent;
+              if (m >= L) break;
+              const open = Array.from({ length: L - m }, (_x, k) => play(w, off, m + k, PEOPLE, stops));
+              let back = 0;
+              if (lad) {
+                const b = readings(open.map((x) => x.ps), []).by;
+                back = open.findIndex((_x, k) => over(b, k, lad.again)) + 1;
+              } else back = todayOf(open.map((x) => x.fs), open.map((x) => x.xs), w.rating).pool;
+              m += back || L - m;
+            }
+            line[name] = { pooled, open: L - pooled, stays, person, ins };
+          }
+          console.log(JSON.stringify({ k: w.name, h: w.honest, apart: APART.includes(w), stops, life: line }));
+        }
+  }
   if (mode === "town") {
     const [n, share, seed, out] = [Number(process.argv[4]), Number(process.argv[5]), Number(process.argv[6] ?? 1), env("OUT", 99)];
     const read: Read = "either";
@@ -335,7 +445,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
             const a = mod.prior.map((w, k) => roomDifficulty(shapeMean(w, pos), mod.sd[k]!, mod.slope[k]!, r2, c2.map((c) => (c <= k ? 1 : 0)), -1));
             const h = table((d) => roomChances(a, d, mod));
             const one = { room: h, shape: h, maia: h };
-            got[i]!.push({ c: perRead(() => cs[i]!), h: perRead(() => one), late: pos.ply >= LATE });
+            got[i]!.push({ c: perRead(() => cs[i]!), h: perRead(() => one), late: pos.ply >= LATE, end: pos.ply >= 28 });
           });
         }
         team.forEach((f, i) => {
