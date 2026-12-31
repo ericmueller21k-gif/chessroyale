@@ -18,6 +18,17 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+### Dec 31 23:26Z
+- **One page for the whole anti-cheat (Eric's ask): `notes/anticheat/README.md`**, each lane keeps its own page beside it; numbers and weak spots may stand there, the exam's kept-back kinds, names, keys and open-hole how-tos never. All lanes told.
+- Three more lanes (brief `anticheat-three-more.md`): A not engines session_01JuCWRs42FjvAVhBM1dZM31, B a whole season session_01JuCWRsFwNFMciyJD3tqYvu, C other modes session_01JuCWRvVwKi8PHCK3Q5ZajN.
+- Eric on the pool: out in 3 or 4 games is better than 9; who stops cheating and gets out is fine; who goes on is locked or comes back. Being measured over a player's whole life (1 v 1 and crowd helpers), with a stricter second stay. Two or three engine moves a game: low priority; SPIKES in game after game: top priority (own row and pass mark in the exam, own story in A, half of B's engine users).
+- PRs: **#1995** review found 1 must, 3 should; author fixing, its runs canceled. **#1996** open. **#1997** = the silent engine, claude/sweep-boss 411b1292c, reviewer says SHIP; merge when green, then tell session_01JuCWRw4sDP5AffUKfTMS5u.
+- fair-reviews 500e16f13: reviewer session_01JuCWRuFWNtWLM5edQDjmAB found a must fix (a D1 LIKE pattern over 50 bytes; memoryDb to refuse it too); more to come; no PR yet.
+- after-caught: private lobbies and the Hidden Boss's room included; the cup's button greyed with its reason; rank points and rating held in review = decide by itself later.
+- People: part 1, then learn and choose, then the exams; 8 runners, 16 from 02:00Z when the game's runs aren't waiting.
+- Contact form + "Needs you" pictures (stills/contact-form 220aabc63) sent to Eric: waits for his yes.
+- Eric's promise still open: tell him when the anti-cheat clip is live, with hunchess.com/?tutorial=duel.
+
 **23:09Z Dec 31.** Eric (message 253) simplified the lock: they earn as anyone; no trading, gifts or parties from the lock on, off everyone else's boards, gray area untouched; nothing held or paid back. after-caught re-briefed.
 Both case-reader designs approved (A: stories and odds, 1 v 1 first; B: a small model that learns); learned numbers will live in one private D1 row, put there by the director. GitHub machines for the anti-cheat group: 8, maybe 16 overnight.
 
