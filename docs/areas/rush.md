@@ -18,7 +18,9 @@ nothing but on the device, and isn't translated.
 - **The battle** is `RushBattle` in `Battle.tsx` (props: `decks`, asked for again at each new battle, `skill`, `onBack`), opened by
   `battle-place.tsx`. `runner.ts` steps the rules and gives what's between two steps, `draw.ts` draws the board on one canvas, `controls.ts`
   is the hold that winds a piece, and `rules.ts` is its door to the rules. `ready.ts` makes the pictures and sounds ahead, from
-  the start page on (`readyNext` picks the next battle's decks for their heroes), so PLAY waits only for what's left.
+  the start page on (`readyNext` picks the next battle's decks for their heroes). The countdown waits only for the pieces, the effects and the
+  sounds. The heroes are made after them, through the countdown and the battle: those on the board, then in a hand, then in a deck. One
+  played before he's made stands still until he is.
 
 ## Cards on screen
 
@@ -35,6 +37,6 @@ The cards themselves, their prices, the packs' mix and the deck built for you ar
 
 ## Tests
 
-`packages/app/test/rush-cards.test.ts`; `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards); `e2e/rush.spec.ts` (the battle: the hold, a
+`packages/app/test/rush-cards.test.ts`; `packages/app/test/rush-ready.test.ts` (the pictures made ahead); `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards); `e2e/rush.spec.ts` (the battle: the hold, a
 card, the end, the pause, every drawing whole). Scenes: `rush-start`, `rush-packs` (`&shut`, `&best`), `rush-deck`, `rush-live` (to play), `rush-battle` (30 pieces,
 standing still), `rush-end`.

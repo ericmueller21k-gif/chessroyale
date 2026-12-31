@@ -2,25 +2,30 @@ import { effectSteps, figureSteps, heroIn, heroSteps, loadHeroes } from "./figur
 import { rushSoundSteps } from "./sounds.ts";
 
 /**
- * The battle's pictures and sounds, made ahead a few at a time. They start as Rush's start page opens, so PLAY waits only for what's left
- * (on a phone a quarter as fast as a laptop they take about 20 seconds in all).
+ * The battle's pictures and sounds, made ahead a few at a time. They start as Rush's start page opens. The countdown waits only for what
+ * every battle needs; the heroes are made after it, the likeliest to be played first, through the countdown and the battle.
  */
 
-/** How long each go works and rests, ms: on Rush's pages, behind "Loading…", and in a battle. */
-const PACE = { page: [6, 10], wait: [12, 0], play: [3, 14] } as const;
+/** How long each go works and rests, ms: on Rush's pages, behind "Loading…", in the countdown, and in the battle. */
+const PACE = { page: [6, 10], wait: [12, 0], count: [6, 10], play: [3, 14] } as const;
 type Pace = keyof typeof PACE;
 
 type Steps = (() => void)[];
-/** What every battle needs, then the heroes of the decks to come, then the struck and frozen looks (made as they're needed if they aren't here). */
+/** What every battle needs. */
 let first: Steps | null = null;
-const heroes: Steps = [];
+/** The struck and frozen looks, last (each is made as it's needed if it isn't here). */
 let looks: Steps = [];
-const asked = new Map<string, Promise<void>>();
+/** The heroes to make, in this order, and what's left of each one's pictures once his drawing is here. */
+let order: readonly string[] = [];
+const heroes = new Map<string, Steps>();
+const asked = new Set<string>();
 let pace: Pace | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let waiting: (() => void)[] = [];
 
-const next = (): (() => void) | undefined => first?.shift() ?? heroes.shift() ?? looks.shift();
+/** (After those in the order, any other begun: none is left half made.) */
+const nextHero = () => [...order, ...heroes.keys()].map((id) => heroes.get(id)).find((left) => left?.length)?.shift();
+const next = (): (() => void) | undefined => first?.shift() ?? nextHero() ?? looks.shift();
 
 function go(): void {
   timer = undefined;
@@ -29,11 +34,12 @@ function go(): void {
   const until = performance.now() + work;
   let step: (() => void) | undefined;
   while (performance.now() < until && (step = next())) step();
-  if (!first?.length && !heroes.length) {
+  if (!first?.length) {
     for (const done of waiting) done();
     waiting = [];
   }
-  if (first?.length || heroes.length || looks.length) timer = setTimeout(go, rest);
+  // (With nothing left it rests until a hero's drawing comes.)
+  if (first?.length || step || looks.length) timer = setTimeout(go, rest);
 }
 
 /** Works at a pace from now on; null rests. */
@@ -47,31 +53,32 @@ export function paced(to: Pace | null): void {
   timer = to ? setTimeout(go) : undefined;
 }
 
-/** Asks for these heroes, each once. */
-const ask = (ids: readonly string[]): Promise<unknown> =>
-  Promise.all(
-    ids.map((id) => {
-      let here = asked.get(id);
-      if (!here) asked.set(id, (here = loadHeroes([id]).then(() => {
-        heroes.push(...heroSteps(id));
-        // (Not here: it's asked for again next time.)
-        if (!heroIn(id)) asked.delete(id);
-      })));
-      return here;
-    }),
-  );
+/** The heroes to make, the likeliest to be played first. */
+export function heroesNext(ids: readonly string[]): void {
+  order = ids;
+  for (const id of ids) {
+    if (asked.has(id)) continue;
+    asked.add(id);
+    void loadHeroes([id]).then(() => {
+      // (It wouldn't come: it's asked for again next time.)
+      if (!heroIn(id)) return void asked.delete(id);
+      heroes.set(id, heroSteps(id));
+      if (pace && timer === undefined) timer = setTimeout(go);
+    });
+  }
+}
+/** All of a hero's pictures are made: until then he's drawn standing still, which takes one. */
+export const heroReady = (id: string): boolean => heroes.get(id)?.length === 0;
 
 /** Rush's pages: everything for a battle with these heroes, while the page is used. */
 export function warm(ids: readonly string[]): void {
+  heroesNext(ids);
   paced("page");
-  void ask(ids).then(() => pace && paced(pace));
 }
 
-/** All a battle with these heroes needs is here. */
-export async function ready(ids: readonly string[]): Promise<void> {
-  paced("wait");
-  await ask(ids);
-  await new Promise<void>((done) => {
+/** What every battle needs is here. */
+export function ready(): Promise<void> {
+  return new Promise((done) => {
     waiting.push(done);
     paced("wait");
   });

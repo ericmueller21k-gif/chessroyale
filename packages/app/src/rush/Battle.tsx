@@ -11,7 +11,7 @@ import { playRush } from "./sounds.ts";
 import { CardFace, cardSaid } from "./CardFace.tsx";
 import type { Skill } from "./kept.ts";
 import { Runner } from "./runner.ts";
-import { paced, ready } from "./ready.ts";
+import { heroesNext, paced, ready } from "./ready.ts";
 import { PIECE_DOES, PIECE_NAME, PIECE_TILE, WORDS } from "./words.ts";
 import "./rush.css";
 
@@ -224,6 +224,7 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
       sound(events);
       for (const e of events) {
         if (e.e === "card") setNote({ text: cardDef(e.card).name, side: e.side, right: e.file < FILES / 2, n: ++n });
+        else if (e.e === "drew" || e.e === "sent") (e.e === "drew" || e.kind.startsWith("hero:")) && nextHeroes();
         else if (e.e === "level") setRisen(e.level);
         else if (e.e === "refused" && e.side === 0) {
           const el = fill.current?.parentElement;
@@ -233,6 +234,10 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
         } else if (e.e === "over") setTimeout(() => !gone && setPhase("end"), 900);
       }
     };
+    // (The heroes on the board are made first, then those in either hand, then as the decks will deal them.)
+    const onBoard = () => run.battle.units.flatMap((u) => (u.kind.startsWith("hero:") ? [u.kind.slice("hero:".length)] : []));
+    const nextHeroes = () => heroesNext([...onBoard(), ...heroesIn(...run.battle.sides.map((s) => s.hand), ...run.battle.sides.map((s) => s.deck))]);
+    if (!still) nextHeroes();
     const frame = (at: number) => {
       raf = requestAnimationFrame(frame);
       const ms = last ? Math.min(250, at - last) : 16;
@@ -265,9 +270,9 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
     frame(performance.now());
     cancelAnimationFrame(raf);
     // (A scene stands still: it draws the few it shows.)
-    void Promise.all([still ? null : ready(heroesIn(...run.decks)), document.fonts?.ready]).then(() => {
+    void Promise.all([still ? null : ready(), document.fonts?.ready]).then(() => {
       if (gone) return;
-      if (!still) paced("play");
+      if (!still) paced("count");
       fit();
       sized.observe(field.current!);
       still?.(run);
@@ -286,6 +291,7 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
   }, []);
 
   useEffect(() => {
+    if (phase === "on" && !still) paced("play");
     if (phase === "end") onEnd?.();
   }, [phase]);
 

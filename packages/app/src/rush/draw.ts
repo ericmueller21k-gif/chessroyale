@@ -1,5 +1,6 @@
 import { FILES, RANKS, SQUARE, TICK_MS, type RushEvent, type Side, type Unit, type UnitKind } from "@chessroyale/chess/rush";
 import { ACT_MS, BOLT_MS, EFFECTS, GOING_MS, HERO_DROP_MS, HERO_GOING_MS, HERO_LANDS, POINTS_MS, drawBolt, drawEffect, drawFigure, drawHero, drawPoints, drawWall, heroIn, isDrawn, type EffectId, type FigureLook, type FigureState } from "./figures/index.ts";
+import { heroReady } from "./ready.ts";
 import { IDLE_STEPS, reachOf, unitDef, upgradesOf } from "./rules.ts";
 import type { Runner } from "./runner.ts";
 import type { Winder } from "./controls.ts";
@@ -360,7 +361,7 @@ export class Painter {
     const at = { side, t, x: x * this.dpr, y: y * this.dpr, alpha };
     const px = this.sq * this.dpr * scale;
     this.raw(() => {
-      if (!isDrawn(kind) && heroIn(heroId(kind))) drawHero(this.g, { ...at, id: heroId(kind), state, px, look: look === "frozen" || look === "flash" ? look : undefined });
+      if (!isDrawn(kind) && heroIn(heroId(kind))) drawHero(this.g, { ...at, id: heroId(kind), state: heroReady(heroId(kind)) || state === "drop" || state === "going" ? state : "stopped", px, look: look === "frozen" || look === "flash" ? look : undefined });
       else drawFigure(this.g, { ...at, kind: isDrawn(kind) ? kind : "king", state: state === "drop" ? "walk" : state, px: isDrawn(kind) ? px : px * 1.6, up, dx, wind, look });
     });
   }
