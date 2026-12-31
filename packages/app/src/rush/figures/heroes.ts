@@ -133,3 +133,11 @@ export function heroSteps(id: string, sides: readonly Side[] = [0, 1]): (() => v
     ...(Object.keys(TINTS) as HeroLook[]).map((look) => () => void cell(id, side, lookPic(hero, look), look)),
   ]);
 }
+
+/** One of a loaded hero's pictures, `t` ms into an animation, for a stage that moves him itself (champ-fx/figure.ts): `scale` is how many squares one of its pixels is. */
+export function heroPic(id: string, side: Side, anim: HeroAnim, t: number, loop: boolean, look?: HeroLook): { cell: Cell; scale: number } | null {
+  const hero = heroes.get(id);
+  return hero ? { cell: cell(id, side, look ? lookPic(hero, look) : picAt(hero.anims[anim], t, loop), look), scale: TALL / hero.tall } : null;
+}
+/** How long one of a loaded hero's animations is, ms. */
+export const heroMs = (id: string, anim: HeroAnim): number => heroes.get(id)?.anims[anim].ms.reduce((s, m) => s + m, 0) ?? 0;
