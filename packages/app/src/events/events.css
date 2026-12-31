@@ -9,6 +9,10 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
+/* (An admin's fourth card, Rush's, while it's a prototype.) */
+.fd-root .rd-pair.rd-trio.rush-fourth {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
 .fd-root .rd-pair.rd-trio .rd-card.rd-half {
   flex-direction: column;
   gap: 2px;

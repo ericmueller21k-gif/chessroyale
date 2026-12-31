@@ -14,6 +14,7 @@ import { powersLine } from "../power-words.ts";
 import { BossDifficulty } from "../components/BossDifficulty.tsx";
 import { maiaAllowed, maiaLikely, maiaEarly } from "../boss-brain.ts";
 import { adminTools } from "../admin-tools.ts";
+import { RushHomeCard } from "../rush/HomeCard.tsx";
 import { prefetchMaia } from "../maia.ts";
 import type { ComponentChildren } from "preact";
 import { StreakBadge, yourStreak } from "../components/StreakTrack.tsx";
@@ -634,6 +635,7 @@ export function HomeScreen({
   onRaid,
   onChessTown,
   onAutoChess,
+  onRush,
   onProfile,
   onInventory,
   onSettings,
@@ -699,6 +701,8 @@ export function HomeScreen({
   onChessTown: () => void;
   /** Auto chess's card beside Boss Battle's, under Other modes: the screen, as /autochess opens it. */
   onAutoChess: () => void;
+  /** Rush's card after Events, an admin's only (a prototype: rush/HomeCard.tsx). None: home as every player sees it. */
+  onRush?: () => void;
   onProfile: () => void;
   /** Your pawn on the card: your inventory (the shop's Locker tab). */
   onInventory: () => void;
@@ -1533,10 +1537,11 @@ export function HomeScreen({
           {panel}
           {go}
           {chessTownButton}
-          <div class={`rd-pair rd-trio${off}`} inert={searching}>
+          <div class={`rd-pair rd-trio${onRush ? " rush-fourth" : ""}${off}`} inert={searching}>
             {soloCard}
             {autoCard}
             {eventsCard}
+            {onRush && <RushHomeCard onClick={onRush} />}
           </div>
         </div>
       </div>
