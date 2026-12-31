@@ -2,7 +2,7 @@
  * Reads the judged games of choice.ts with the shipped 1 v 1 level and with the move-choice evidence (choice-model.ts), side by side:
  * fitted on the fit half's clean players, everything below on the held-out half. Prints rates and quantiles only, never a name.
  *
- *   ANTICHEAT_MONTH=2026-07 npx tsx packages/sim/scripts/anticheat-real/choice-read.ts [games=20]
+ *   ANTICHEAT_MONTH=2026-07 npx tsx packages/sim/scripts/anticheat-real/choice-read.ts
  */
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { mulberry32 } from "@chessroyale/core";
@@ -13,7 +13,7 @@ import { allMoves, duelMove, gameInput, replaced, replay } from "./analyze.ts";
 import type { Judged, Side } from "./judge.ts";
 import { DELTAS, SHARES, careerEvidence, deltaPrior, gameLikelihood, logSum, personChance, type Choice, type EngineFit, type Model, type Parts, type PersonFit } from "./choice-model.ts";
 
-const N = Number(process.argv[2] ?? 20);
+const N = Number(process.env.READ_GAMES ?? 20);
 /** READ_PARTS=classes,firstOnly,noStrength,results: what the move-choice read leaves out (or, results, adds). */
 const PARTS: Parts = Object.fromEntries((process.env.READ_PARTS ?? "").split(",").filter(Boolean).map((k) => [k, true]));
 const MIN = Number(process.env.READ_MIN ?? 5);

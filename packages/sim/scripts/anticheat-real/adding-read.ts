@@ -1,17 +1,20 @@
 /**
  * How a player's games add up: the shipped 1 v 1 level's own bars beside one number over every run of games (choice-model.ts, "How games
- * add up"), on the shipped move values, each part on its own. Every read's bar is set the same way: at the same share of honest players
- * (the fit half's), then counted on the held-out half. Prints rates only.
+ * add up"), on the shipped move values, each part on its own. Every read's bar, today's paths' too, is set the same way: at the same share of
+ * honest players (the fit half's), then counted on the held-out half. Prints rates only.
  *
- *   ANTICHEAT_MONTH=2026-07 npx tsx packages/sim/scripts/anticheat-real/adding-read.ts [games=20]
+ *   ANTICHEAT_MONTH=2026-07 npx tsx packages/sim/scripts/anticheat-real/adding-read.ts part <i> <n>     # each part its own process
+ *   ANTICHEAT_MONTH=2026-07 npx tsx packages/sim/scripts/anticheat-real/adding-read.ts tables <n>
  */
-import { mulberry32 } from "@chessroyale/core";
+import { readFileSync, writeFileSync } from "node:fs";
+import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
 import { duelCheat, duelHumanClasses, duelOutcome, duelSecondChances, duelSkip, type DuelMove } from "@chessroyale/anticheat";
-import { fnv1a } from "./common.ts";
+import { CACHE, fnv1a } from "./common.ts";
 import { allMoves, gameInput, ranked, replaced, replay } from "./analyze.ts";
 import { load, type Person } from "./choice-read.ts";
 import { addedEvidence, gameSum, type Adding, type Valued } from "./choice-model.ts";
 
+const D = FAIRPLAY.duel;
 const READS: Record<string, Adding> = {
   "one number": { sigma: 0, other: false, some: false, prepared: false },
   "+ 2nd/3rd": { sigma: 0, other: true, some: false, prepared: false },
@@ -73,65 +76,82 @@ function plant(p: Person, k: Plant, seed: number): Moves {
 }
 
 interface Out {
-  today: number | null;
+  /** The first game the shipped level reviews at its own bars (null: never). */
+  shipped: number | null;
+  /** After each game: the shipped level's evidence over its bars (the furthest of its paths; 1: at a bar), and each new number. */
   ev: Record<string, number[]>;
 }
+const TODAY = "today's paths, bars moved";
 function readAll(p: Person, moves: Moves): Out {
   const vs = p.games.map((g, i) => counted(moves[i]!).map((m) => valued(m, g.side.level)));
+  const r = replay(p.games.map((g, i) => gameInput(g.side, moves[i]!)));
   return {
-    today: replay(p.games.map((g, i) => gameInput(g.side, moves[i]!))).review,
-    ev: Object.fromEntries(Object.entries(READS).map(([name, a]) => [name, addedEvidence(vs.map((v) => gameSum(v, a)), a)])),
+    shipped: r.review,
+    ev: {
+      [TODAY]: r.steps.map((x) => Math.max(0, x.fast / D.fast.one, x.run / D.levels.review, x.above === null ? 0 : 1 + x.above / D.above.review.start)),
+      ...Object.fromEntries(Object.entries(READS).map(([name, a]) => [name, addedEvidence(vs.map((v) => gameSum(v, a)), a)])),
+    },
   };
 }
 
-/** The bar an honest share `rate` passes: an exponential tail past the 90th percentile of players' highest, as the real-games report fits. */
-export function barAt(highest: number[], rate: number): number {
+/** The bar an honest share `rate` passes: an exponential tail past the 90th percentile of players' highest (null: too few to say). */
+export function barAt(highest: number[], rate: number): number | null {
+  if (highest.length < 30) return null;
   const s = [...highest].sort((a, b) => a - b);
-  const q = s[Math.floor(0.9 * s.length)]!;
+  const q = s[Math.floor(0.9 * s.length) - 1]!;
   const over = s.filter((x) => x > q).map((x) => x - q);
-  const mean = over.reduce((a, b) => a + b, 0) / Math.max(1, over.length);
-  return q + mean * Math.log(over.length / s.length / rate);
+  return q + (over.reduce((a, b) => a + b, 0) / over.length) * Math.log(over.length / s.length / rate);
 }
 
-function main(): void {
-  const all = load().filter((p) => p.group === "clean" || p.group === "marked" || p.group === "gone");
-  const RATE = Number(process.env.READ_RATE ?? 0.002);
-  const random = all.filter((p) => p.group === "clean" && p.set === "R");
-  const seed = (p: Person, i: number) => (fnv1a(p.key) % 1e6) + 7919 * i;
-  for (const [range, inRange] of [["within Maia's range", true], ["past Maia's range", false]] as const) {
-    const at = (p: Person) => p.rating < 2380 === inRange;
-    const honest = random.filter(at);
-    if (honest.length < 10) continue;
-    const reads = honest.map((p) => ({ p, r: readAll(p, own(p)) }));
-    const names = Object.keys(READS);
-    // (The strong end is few: every clean player sets its bar there, so its numbers have no held-out half until there are 60 a half.)
-    const half = honest.filter((p) => p.split === 0).length >= 60;
-    const fit = reads.filter((x) => !half || x.p.split === 0);
-    const held = reads.filter((x) => !half || x.p.split === 1);
-    const bars = Object.fromEntries(names.map((n) => [n, barAt(fit.map((x) => Math.max(...x.r.ev[n]!)), RATE)]));
-    console.log(`\n${range}: ${fit.length} to set the bars, ${held.length} ${half ? "held out" : "(the same players)"}; bars at ${RATE * 1000} per 1,000: ${names.map((n) => `${n} ${bars[n]!.toFixed(1)}`).join(", ")}`);
-    console.log(`| who | players | today | ${names.join(" | ")} |\n|---|---|---|${names.map(() => "---|").join("")}`);
-    const first = (r: Out, n: string) => {
-      const i = r.ev[n]!.findIndex((x) => x >= bars[n]!);
-      return i < 0 ? null : i;
-    };
-    const row = (name: string, rs: Out[], count: boolean) => {
-      const cell = (f: (r: Out) => number | null) => {
-        const by = (k: number) => rs.filter((r) => { const i = f(r); return i !== null && i < k; }).length;
-        return count ? String(by(99)) : [3, 10, 20].map((k) => `${Math.round((100 * by(k)) / rs.length)}%`).join(" / ");
+type Row = { inRange: boolean; set: string; clean: boolean; split: 0 | 1; kinds: Record<string, Out> };
+
+/** `part <i> <n>`: every n-th player's reads, their own games and (the held-out half's at random) each planted kind. */
+function part(i: number, n: number): void {
+  const mine = load().filter((p) => (fnv1a(p.key + "#part") >>> 16) % n === i);
+  const rows = mine.map((p): Row => {
+    const clean = p.group === "clean";
+    const inRange = p.rating < 2380;
+    const kinds: Record<string, Out> = { own: readAll(p, own(p)) };
+    // (Past the range both halves, since they're few: their tables say so.)
+    if (clean && p.set === "R" && (p.split === 1 || !inRange)) [...PREPS, ...PLANTS].forEach((k, j) => (kinds[k.name] = readAll(p, plant(p, k, (fnv1a(p.key) % 1e6) + 7919 * j))));
+    return { inRange, set: p.set, clean, split: p.split, kinds };
+  });
+  writeFileSync(CACHE + `adding-${i}of${n}.json`, JSON.stringify(rows));
+  console.log(`part ${i}: ${rows.length} players`);
+}
+
+/** `tables <n>`: the parts' rows at READ_RATE honest players reviewed (default 0.6 per 1,000, the shipped bars' own rate at scale). */
+function tables(n: number): void {
+  const rows = Array.from({ length: n }, (_, i) => JSON.parse(readFileSync(CACHE + `adding-${i}of${n}.json`, "utf8")) as Row[]).flat();
+  const RATE = Number(process.env.READ_RATE ?? 0.0006);
+  const names = [TODAY, ...Object.keys(READS)];
+  for (const inRange of [true, false]) {
+    const here = rows.filter((r) => r.inRange === inRange);
+    const honest = here.filter((r) => r.clean && r.set === "R");
+    const half = honest.filter((r) => r.split === 0).length >= 60 && honest.filter((r) => r.split === 1).length >= 60;
+    const fit = honest.filter((r) => !half || r.split === 0);
+    const held = honest.filter((r) => !half || r.split === 1);
+    const bars = Object.fromEntries(names.map((x) => [x, barAt(fit.map((r) => Math.max(...r.kinds.own!.ev[x]!)), RATE)]));
+    console.log(`\n${inRange ? "Within" : "Past"} Maia's range: ${fit.length} set the bars, ${held.length} ${half ? "held out" : "(the same players: too few for halves)"}; bars at ${RATE * 1000} per 1,000: ${names.map((x) => `${x} ${bars[x]?.toFixed(2) ?? "too few"}`).join(", ")}`);
+    if (names.some((x) => bars[x] === null)) continue;
+    console.log(`| who | players | shipped bars | ${names.join(" | ")} |\n|---|---|---|${names.map(() => "---|").join("")}`);
+    const line = (name: string, outs: Out[], count: boolean) => {
+      if (!outs.length) return;
+      const cell = (f: (o: Out) => number | null) => {
+        const by = (k: number) => outs.filter((o) => { const i = f(o); return i !== null && i < k; }).length;
+        return count ? String(by(Infinity)) : [3, 10, 20].map((k) => `${Math.round((100 * by(k)) / outs.length)}%`).join(" / ");
       };
-      console.log(`| ${name} | ${rs.length} | ${cell((r) => r.today)} | ${names.map((n) => cell((r) => first(r, n))).join(" | ")} |`);
+      const first = (x: string) => (o: Out) => { const i = o.ev[x]!.findIndex((e) => e >= bars[x]!); return i < 0 ? null : i; };
+      console.log(`| ${name} | ${outs.length} | ${cell((o) => o.shipped)} | ${names.map((x) => cell(first(x))).join(" | ")} |`);
     };
-    row("honest, held out (count)", held.map((x) => x.r), true);
-    for (const [name, set] of [["improvers", "I"], ["new accounts", "N"], ["rated 200 under their strength", "U"]] as const) {
-      const ps = all.filter((p) => p.group === "clean" && p.set === set && at(p));
-      if (ps.length) row(`${name} (count)`, ps.map((p) => readAll(p, own(p))), true);
-    }
-    const ps = held.map((x) => x.p);
-    PREPS.forEach((k, i) => row(k.name, ps.map((p) => readAll(p, plant(p, k, seed(p, 50 + i)))), false));
-    PLANTS.forEach((k, i) => row(k.name, ps.map((p) => readAll(p, plant(p, k, seed(p, i)))), false));
-    const marked = all.filter((p) => p.group !== "clean" && at(p));
-    if (marked.length) row("marked by Lichess (count)", marked.map((p) => readAll(p, own(p))), true);
+    const owns = (rs: Row[]) => rs.map((r) => r.kinds.own!);
+    line("honest at random (count)", owns(held), true);
+    for (const [name, set] of [["improvers", "I"], ["new accounts", "N"], ["rated 200 under their strength", "U"]] as const) line(`${name} (count)`, owns(here.filter((r) => r.clean && r.set === set)), true);
+    for (const k of [...PREPS, ...PLANTS]) line(k.name, held.flatMap((r) => (r.kinds[k.name] ? [r.kinds[k.name]!] : [])), false);
+    line("marked by Lichess (count)", owns(here.filter((r) => !r.clean)), true);
   }
 }
-if (process.argv[1]?.endsWith("adding-read.ts")) main();
+if (process.argv[1]?.endsWith("adding-read.ts")) {
+  if (process.argv[2] === "part") part(Number(process.argv[3]), Number(process.argv[4]));
+  else tables(Number(process.argv[3] ?? 4));
+}
