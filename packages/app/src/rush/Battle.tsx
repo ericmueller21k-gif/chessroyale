@@ -5,13 +5,39 @@ import { unlockAudio } from "../sound.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
 import { Winder, outside } from "./controls.ts";
 import { Painter } from "./draw.ts";
-import { ART, drawFigure, figureSteps } from "./figures/index.ts";
-import { BAR_MAX, HAND, PIECES, TIME_STEPS, TO_WIN, cardDef, deckFor, unitDef } from "./rules.ts";
+import { ART, HERO_LANDS, drawFigure, effectSteps, figureSteps, heroSteps, loadHeroes } from "./figures/index.ts";
+import { BAR_MAX, HAND, PIECES, TIME_STEPS, TO_WIN, cardDef, deckFor, freezes, heroesIn, unitDef } from "./rules.ts";
+import { playRush, rushSoundSteps } from "./sounds.ts";
 import { CardFace, cardSaid } from "./CardFace.tsx";
 import type { BattleProps } from "./battle-place.tsx";
 import { Runner } from "./runner.ts";
 import { PIECE_DOES, PIECE_NAME, PIECE_TILE, WORDS } from "./words.ts";
 import "./rush.css";
+
+/** What's heard of a step: theirs quieter than yours. */
+function sound(events: readonly RushEvent[]): void {
+  for (const e of events) {
+    const level = "side" in e && e.side === 1 ? 0.45 : 1;
+    if (e.e === "sent") {
+      if (e.kind.startsWith("hero:")) setTimeout(() => playRush("hero", { level }), HERO_LANDS);
+      else playRush("send", { level });
+    } else if (e.e === "crossed") {
+      playRush(e.side === 0 ? "cross" : "lost");
+      if (e.side === 0) playRush("points");
+    } else if (e.e === "gone") playRush(e.why === "zapped" ? "zap" : "gone", { level: e.why === "faded" ? 0.4 : 0.8 });
+    else if (e.e === "bumped") playRush("shove", { level: 0.6 });
+    else if (e.e === "hopped") playRush("hop", { level: 0.7 });
+    else if (e.e === "turned") playRush("turn", { level: 0.8 });
+    else if (e.e === "stomped") playRush("stomp", { level: 0.8 });
+    else if (e.e === "burst") playRush("burst");
+    else if (e.e === "stopped") playRush("stopped", { level: 0.5 });
+    else if (e.e === "card") playRush(freezes(e.card) ? "frost" : "card", { level });
+    else if (e.e === "drew") e.side === 0 && playRush("draw");
+    else if (e.e === "level") playRush("level");
+    else if (e.e === "refused") e.side === 0 && playRush("refused");
+    else if (e.e === "over") playRush(e.winner === 0 ? "win" : "lose");
+  }
+}
 
 export interface RushBattleProps extends BattleProps {
   /** A scene's (scenes.ts): the battle made ready and stood still, with no countdown. */
@@ -144,6 +170,7 @@ function OneBattle({ deck, skill, onExit: onBack, still, again }: RushBattleProp
   };
   const lift = (by: number | string) => {
     if (!winder.up(by)) return;
+    unlockAudio();
     setPressed(null);
     haptic("move");
     if (now.current.hint === "wind") done("wind");
@@ -182,6 +209,7 @@ function OneBattle({ deck, skill, onExit: onBack, still, again }: RushBattleProp
     let n = 0;
     live.heard.on = (events) => {
       painter.hear(events, run, performance.now());
+      sound(events);
       for (const e of events) {
         if (e.e === "card") setNote({ text: cardDef(e.card).name, side: e.side, n: ++n });
         else if (e.e === "level") setRisen(e.level);
@@ -203,7 +231,10 @@ function OneBattle({ deck, skill, onExit: onBack, still, again }: RushBattleProp
         run.advance(ms);
       }
       const s = run.battle.sides[0];
-      if (s.winding && winder.press && s.winding.notches !== notches) haptic("select");
+      if (s.winding && winder.press && s.winding.notches !== notches) {
+        haptic("select");
+        playRush("wind", { notch: s.winding.notches });
+      }
       notches = s.winding?.notches ?? 0;
       const bar = (run.barWas[0] + (s.bar - run.barWas[0]) * run.part) / BAR_MAX;
       const held = s.winding ? (s.winding.notches * unitDef(run.battle, 0, s.winding.piece).notchCost) / BAR_MAX : 0;
@@ -221,7 +252,9 @@ function OneBattle({ deck, skill, onExit: onBack, still, again }: RushBattleProp
     // millisecond each, as they come.)
     const making = async () => {
       let at = performance.now();
-      for (const make of figureSteps()) {
+      const heroes = heroesIn(...run.decks);
+      await loadHeroes(heroes);
+      for (const make of [...figureSteps(), ...effectSteps(), ...heroes.flatMap((id) => heroSteps(id)), ...rushSoundSteps()]) {
         make();
         if (performance.now() - at < 12) continue;
         await new Promise((next) => setTimeout(next));

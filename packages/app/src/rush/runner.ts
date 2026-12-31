@@ -20,7 +20,7 @@ export class Runner {
   private queue: Command[] = [];
   private bots: { side: Side; skill: Skill; memory: BotMemory }[];
 
-  constructor(seed: number, decks: [CardId[], CardId[]], skill: Skill, private onEvents: (events: RushEvent[]) => void, both = false) {
+  constructor(seed: number, readonly decks: [CardId[], CardId[]], skill: Skill, private onEvents: (events: RushEvent[]) => void, both = false) {
     this.battle = newBattle(seed, decks);
     this.barWas = [this.battle.sides[0].bar, this.battle.sides[1].bar];
     this.bots = (both ? [0, 1] : [1]).map((side) => ({ side: side as Side, skill, memory: newBotMemory(seed + side) }));
