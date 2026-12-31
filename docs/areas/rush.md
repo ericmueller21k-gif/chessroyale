@@ -25,6 +25,9 @@ nothing but on the device, and isn't translated.
 - **The feel** is in `feel.ts`, with no drawing in it: each piece's gait, the squash and recoil of a blow, the first touch of two pieces (the rules send
   blows only every few steps), and the squares a card reaches. `draw.ts` and `Battle.tsx` only read it.
   Frames that stay slow (over 20 ms) have the battle drawn at 2x, then 1.5x, for as long as the page is open (`Sharpness`).
+- **A piece's states** (`figures/pose.ts`, `TIMES`): nearly out (`tired`) it sags, lurches in short steps and sweats, its key slow; `stopped` it's slumped, feet flat
+  and half gray in its side's colors; wound by a hand (`woken`, `WOKEN_MS`) it shudders upright while the hand (`crank`, drawn where `crankAt` says) turns its key; sent, it
+  strikes its own war pose (`cry`, `CRY_MS`). `rest` is the king's between two walks. Heroes sink, shudder or hop lower with the pictures they have.
 - **A card** is played by dragging it over the board, where it lights the squares it reaches. Dropped back on the hand, it's kept.
 - **A tap sends a piece** (`do: "send"`, `sim.ts`): it goes out on the arrow's file at once with all its `wind`, and its `cost` leaves the bar. With too
   little in the bar nothing happens and nothing is taken. The screen asks the rules on a copy of the battle as the finger lands (`Runner.ask`), so the
