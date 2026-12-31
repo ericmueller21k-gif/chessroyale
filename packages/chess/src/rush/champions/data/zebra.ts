@@ -5,9 +5,9 @@ import type { ChampionDef } from "../types.ts";
 export const ZEBRA: ChampionDef = {
   id: "zebra",
   name: "Don Dough",
-  cost: 5, drawn: 1250,
+  cost: 5, drawn: 1250, hp: 105,
   passive: {
-    name: "Dough", text: "He sets down a lump of dough, and it rises into a pawn of yours if nobody steps on it.", every: s(7),
+    name: "Dough", text: "He sets down a lump of dough, and it rises into a pawn of yours if nobody steps on it.", every: s(9),
     parts: [
       { do: "field", look: "dough", place: { at: "squares", ranks: [2, 4], near: 2 }, size: [450, 450], steps: s(3), who: "theirs", uses: 1, then: [{ do: "send", place: { at: "here" }, kinds: ["pawn"] }] },
     ],
