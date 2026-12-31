@@ -46,6 +46,7 @@ import { SoloKeep, clearKeptSolo, forfeitAsk, keptSoloFor, noteResuming, onKeptA
 import { duelExit, leavesNote, modeLeavesNote } from "./ranked.ts";
 import { maiaEarly } from "./boss-brain.ts";
 import { adminTools } from "./admin-tools.ts";
+import { rushOnHome } from "./rush/HomeCard.tsx";
 import { difficultyElo, difficultyMaia } from "./boss-difficulty.ts";
 import { setLiveBusy, setLiveDoing, startLive } from "./live.ts";
 import { DuelScreen } from "./components/DuelScreen.tsx";
@@ -183,6 +184,7 @@ const pageLoading = (
 );
 const HandbookScreen = lazyGroup(() => import("./screens/Handbook.tsx"), ["handbook"]).screen("HandbookScreen", pageLoading);
 const SoundtrackScreen = lazyGroup(() => import("./screens/Soundtrack.tsx"), ["soundtrack"]).screen("SoundtrackScreen", pageLoading);
+const RushScreen = lazyGroup(() => import("./rush/Start.tsx")).screen("RushScreen", pageLoading);
 const AutoChessScreen = lazyGroup(() => import("./screens/AutoChess.tsx"), ["autochess", "boss", "duel", "match"]).screen("AutoChessScreen", <GameWait code={autoChessCode()} else={pageLoading} />);
 /** How long the maze's wipe waits for Santa's refereed match to come up before it lifts anyway (ms). */
 const SANTA_JOIN_WAIT_MS = 12_000;
@@ -659,6 +661,8 @@ export function App() {
   const [showLadder, setShowLadder] = useState(() => location.pathname === "/ladder");
   /** The game's songs (/soundtrack: screens/Soundtrack.tsx; Eric, Dec 30). By its address, and Settings' row. */
   const [showSoundtrack, setShowSoundtrack] = useState(() => location.pathname === "/soundtrack");
+  /** Rush, a prototype for admins and the test switches (/rush: rush/Start.tsx; docs/areas/rush.md). For anyone else its address is home's. */
+  const [showRush, setShowRush] = useState(() => location.pathname === "/rush");
   /** The Weekly Cup's pages (docs/areas/events.md): an event's (/events/ID; /events opens the live or next one) or Past winners (/events/past). */
   const [eventView, setEventView] = useState<{ id: string | null } | { past: true } | null>(() => {
     const m = location.pathname.match(/^\/events(?:\/(past|wc-\d{4}-\d{2}-\d{2}))?\/?$/);
@@ -1498,6 +1502,8 @@ export function App() {
 
   // ---------------- The front door's pages in the history (Dec 3; front-steps.ts) ----------------
 
+  /** Whose device this is isn't known yet (Rush's address waits for it: an admin's page, or home). */
+  const whoUnknown = config === null || (!!config.accounts && !profile);
   /** The front-door page on screen now, as its step carries it (the order the pages draw in, below). */
   const frontView = (): FrontView =>
     handbook
@@ -1512,6 +1518,8 @@ export function App() {
       ? { page: "ladder" }
       : showSoundtrack
       ? { page: "soundtrack" }
+      : showRush && (whoUnknown || testSwitchesAllowed())
+      ? { page: "rush" }
       : showFriends
       ? { page: "friends" }
       : showShop
@@ -1548,6 +1556,7 @@ export function App() {
     setEventView(v.page === "events" ? v.event : null);
     setShowLadder(v.page === "ladder");
     setShowSoundtrack(v.page === "soundtrack");
+    setShowRush(v.page === "rush");
     setShowFriends(v.page === "friends");
     setShowShop(v.page === "shop" ? (v.tab ?? "shop") : false);
     setRaidOpen(v.page === "boss");
@@ -3144,6 +3153,7 @@ export function App() {
     setShowFriends(false);
     setShowLadder(false);
     setShowSoundtrack(false);
+    setShowRush(false);
     setEventView(null);
     // (Auto chess, the Colosseum and a game watched are left too: audit pass 3, item 31, a Weekly Cup game pulled you out of one, and
     // Back to the event or Home then landed back in it, a watched game's socket still open.)
@@ -4181,6 +4191,14 @@ export function App() {
       </div>
     );
   }
+  // Rush (once it's known who you are: `frontView` says home for anyone it isn't for).
+  if (!match && frontView().page === "rush") {
+    return (
+      <FrontFrame nav={nav}>
+        <RushScreen onBack={() => pageBack(() => setShowRush(false))} />
+      </FrontFrame>
+    );
+  }
   // Not signed in, where online play needs it: the landing page (an invite link shows it even to guests).
   if (!match && !noLanding && config?.onlineNeedsSignIn && profile && !profile.user.signedIn && (!guest || (inviteCode && !inviteSkipped))) {
     return (
@@ -4231,6 +4249,7 @@ export function App() {
         }}
         onRanked1v1={startRanked1v1}
         onAutoChess={() => openAutoChess()}
+        onRush={rushOnHome() ? () => setShowRush(true) : undefined}
         loading={loading}
         error={error}
         joinCode={mustSignInToPlayOnline() ? undefined : inviteCode}

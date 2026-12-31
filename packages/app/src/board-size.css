@@ -69,7 +69,7 @@
 
   /* Squads' match: the tiny boards over the board (relay's taller), its clocks' line under it. */
   .screen.game.sq-game {
-    --bd-room: 230px;
+    --bd-room: 246px;
   }
   .screen.game.sq-game.sq-relay {
     --bd-room: 250px;
@@ -732,14 +732,35 @@
   .screen.game.sq-game > .board-area {
     grid-column: 1;
     grid-row: 1 / 4;
-    row-gap: 8px;
   }
-  /* (The board line: the top row's 32 px, its words on its foot, 9 px over the board.) */
+  /* (The board line: the top row's 32 px and what its gap has over `--edge`, its words on its foot.) */
   .screen.game.sq-game > .board-area > .sq-status-row {
-    height: 32px;
-    align-items: flex-end;
-    padding-bottom: 1px;
-    box-sizing: border-box;
+    width: 100%;
+    height: calc(40px - var(--edge));
+    margin-left: 0;
+  }
+  /* The row under it, `--edge` from it: the arrows at its ends, each side's pieces taken beside them, the clocks between. */
+  .screen.game.sq-game > .board-area > .history-nav {
+    width: 100%;
+    margin: 0;
+    grid-template-columns: 40px auto minmax(0, 1fr) auto 40px;
+    gap: 10px;
+  }
+  .screen.game.sq-game > .board-area > .history-nav > .cap {
+    align-self: start;
+  }
+  /* (Mercenary on a laptop: the Time chip's button is its icon alone, as on a phone, or your clock reaches the pieces.) */
+  @media (max-width: 1599px) {
+    .sq-game .sq-clockline.merc {
+      --chip-w: 24px;
+      gap: 4px;
+    }
+    .sq-game .sq-clockline.merc .mc-chip-btn {
+      padding: 3px;
+    }
+    .sq-game .sq-clockline.merc .mc-chip-btn-text {
+      display: none;
+    }
   }
   .screen.game.sq-game > .hud-row {
     grid-column: 2;

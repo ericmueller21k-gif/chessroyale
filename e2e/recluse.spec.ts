@@ -1252,9 +1252,14 @@ test("phase 2 on a computer (Eric, Nov 16: \"replicate how it is on mobile\"): y
   const watched = (await simulNow(page)).boards[1].name as string;
   await page.getByRole("button", { name: `Watch ${watched}'s board` }).click();
   await expect(page.locator(".rc-big .rc-tag")).toHaveText(watched);
-  // (Its name in the gap over it, clear of the row above.)
-  const clear = await page.evaluate(() => document.querySelector(".rc-big .rc-tag")!.getBoundingClientRect().top - Math.max(...[...document.querySelectorAll(".rc-mini .hb-board")].map((m) => m.getBoundingClientRect().bottom)));
-  expect(clear, "the watched board's name under the small boards").toBeGreaterThanOrEqual(0);
+  // (Its name over it, between the small boards: clear of every one, its hearts, its tag and its clock. Every key size: board-edges.spec.ts.)
+  const name = await page.evaluate(() => {
+    const box = (e: Element) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; };
+    return { tag: box(document.querySelector(".rc-big .rc-tag")!), big: box(document.querySelector(".rc-big .hb-board")!), others: [...document.querySelectorAll(".rc-mini .hb-board, .rc-mini .rc-hearts, .rc-mini .rc-tag")].map(box) };
+  });
+  expect(name.tag.b, "the watched board's name over it").toBeLessThanOrEqual(name.big.t);
+  expect(name.others).toHaveLength(9);
+  for (const o of name.others) expect(name.tag.r <= o.l || name.tag.l >= o.r || name.tag.b <= o.t || name.tag.t >= o.b, `the watched board's name ${JSON.stringify(name.tag)} clear of ${JSON.stringify(o)}`).toBe(true);
   await expect(page.getByRole("button", { name: "Back to your board" })).toBeVisible();
   await page.getByRole("button", { name: "Back to my board" }).click();
   await expect(page.locator(".rc-big .rc-tag")).toHaveCount(0);
