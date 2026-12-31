@@ -13,19 +13,20 @@ import { fnv1a } from "./common.ts";
 import { gameInput } from "./analyze.ts";
 import { load, type Person } from "./choice-read.ts";
 import { own, plant, PLANTS, PREPS } from "./adding-read.ts";
-import { STAY_RULES, toward, type StayGame } from "./release-rule.ts";
+import { STAY_RULES, stayGame, type StayGame } from "./release-rule.ts";
 
 const STAY = Number(process.env.RELEASE_STAY ?? 40);
 function stay(p: Person, moves: ReturnType<typeof own>, seed: number): StayGame[] {
   const rnd = mulberry32(seed);
   const each = p.games.map((g, i) => {
-    const input = gameInput(g.side, moves[i]!);
-    return { input, toward: toward(input) };
+    return stayGame(gameInput(g.side, moves[i]!));
   });
   const at = each[0]!.input.at;
   return Array.from({ length: STAY }, (_, t) => {
     const g = each[Math.floor(rnd() * each.length)]!;
-    return { ...g, input: { ...g.input, at: at + t * 3_600_000, id: String(t) } };
+    const when = { at: at + t * 3_600_000, id: String(t) };
+    const moved = <T extends { input: StayGame["input"] }>(r: T): T => ({ ...r, input: { ...r.input, ...when } });
+    return { ...moved(g), after: { 4: moved(g.after[4]), 8: moved(g.after[8]) } };
   });
 }
 
@@ -38,7 +39,9 @@ function main(): void {
     ...[...PREPS, ...PLANTS].map((k): [string, Person[], (p: Person, s: number) => ReturnType<typeof own>] => [k.name, random, (p, s) => plant(p, k, s)]),
   ];
   console.log(`| who | players | ${Object.keys(STAY_RULES).join(" | ")} |\n|---|---|${Object.keys(STAY_RULES).map(() => "---|").join("")}`);
-  for (const [name, ps, moves] of kinds) {
+  // (RELEASE_SLOT=i/n: every n-th kind, so parts run side by side.)
+  const [slot, slots] = (process.env.RELEASE_SLOT ?? "0/1").split("/").map(Number) as [number, number];
+  for (const [name, ps, moves] of kinds.filter((_, i) => i % slots === slot)) {
     if (!ps.length) continue;
     const stays = ps.map((p, i) => stay(p, moves(p, fnv1a(p.key) % 1e6), i + 1));
     const cells = Object.values(STAY_RULES).map((rule) => {

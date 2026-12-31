@@ -33,7 +33,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { FAIRPLAY, RANKED_1V1, glickoUpdate } from "@chessroyale/core";
 import { duelAnchor, duelLevel, duelLockSettings, duelSkip, poolRead, type AntiCheatSettings, type DuelGameInput, type DuelMove, type DuelSettings } from "@chessroyale/anticheat";
-import { STAY_RULES, toward } from "./anticheat-real/release-rule.ts";
+import { STAY_RULES, stayGame } from "./anticheat-real/release-rule.ts";
 
 /** What the pool sim needs of a bank position (the 1 v 1 sim's `Pos`). */
 export interface PoolPos {
@@ -516,7 +516,7 @@ export function runPool(lib: PoolLib): void {
                 continue;
               }
               if (o.stay) {
-                const gs = [...games].sort((a, b) => b.at - a.at).map((input) => ({ input, toward: toward(input) }));
+                const gs = [...games].sort((a, b) => b.at - a.at).map(stayGame);
                 p.stayAt ??= {};
                 for (const [name, rule] of Object.entries(STAY_RULES)) if (!p.stayAt[name] && rule(gs, rating)) p.stayAt[name] = [p.poolPlayed, day - p.poolDays.at(-1)! + slot / SLOTS];
               } else if (read.action === "release") release(p, day);
