@@ -166,3 +166,21 @@ test("hidden-four: the name of a teammate's board you watch, 16 letters long: wh
   };
   await Promise.all([run(), run(), run()]);
 });
+
+test("crowd-play at 360 x 640: the scoreboard shows three rows or more, none cut at its foot, for Black, White and All", { tag: "@phone-only" }, async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" })).newPage();
+  await page.addInitScript(() => localStorage.setItem("hunchess.tutorial.dismissed", "1"));
+  await page.goto("/?scene=crowd-play");
+  for (const team of ["Black", "All", "White"]) {
+    await page.locator(".mini-picks").getByRole("button", { name: team, exact: true }).click({ timeout: 60_000 });
+    await expect(page.locator(".mini-pick.on")).toHaveText(team);
+    const rows = () =>
+      page.evaluate(() => {
+        const foot = document.querySelector(".mini-tower-body")!.getBoundingClientRect().bottom;
+        const feet = [...document.querySelectorAll(".mini-tower .tower-row")].map((r) => r.getBoundingClientRect().bottom);
+        return { whole: feet.filter((b) => b <= foot).length, cut: feet.filter((b) => b > foot).length };
+      });
+    await expect.poll(rows, `${team}: rows cut at the box's foot`).toMatchObject({ cut: 0 });
+    expect((await rows()).whole, `${team}: whole rows`).toBeGreaterThanOrEqual(3);
+  }
+});
