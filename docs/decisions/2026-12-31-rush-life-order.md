@@ -8,7 +8,7 @@
 - **A jester's turn costs him 60 wind,** up from 15. It helps keep defending under 60%.
 - **A jester turns a knight even with a hop left.** This replaces the line about it in `2026-12-31-rush-tap-to-send.md`.
 - **A stopped piece gives no resistance to a push.** It still never disappears by itself.
-- **The computer answers a crowd at once,** leaves a jammed file, and sends light pieces to a random file as often
+- **The computer answers a crowd at once,** leaves a jammed file (when hunting a champion too), and sends light pieces to a random file as often
   as it gets an answer wrong.
 - **Hard needs no faster meter.**
 

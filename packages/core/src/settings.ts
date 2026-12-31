@@ -10008,6 +10008,7 @@ export const RUSH = {
   maxUnits: 30,
   /** Where a piece comes in, from its own edge. */
   startY: 400,
+  /** The boss cards, upgrades and heroes, put away since the champions took their place (Eric, Dec 31): no side gets any while this is off. */
   cards: { on: false as boolean, hand: 3, max: 5, drawSteps: 240 },
   /** Two pieces pass each other when their middles are this far apart sideways, in percent of both radiuses (along the file they need all of it). */
   lane: 62,
@@ -10066,16 +10067,45 @@ export const RUSH = {
    */
   hero: { radius: 500, goes: 5200, every: 80, damage: 20, plain: { points: 5, speed: 26, push: 50, hp: 300, hit: 3 } },
   /**
+   * The champions (packages/chess/src/rush/champions/): what they all share. Each one's own numbers are in his own file.
+   * `bar`: the champion bar, in thousandths, as the pieces' bar is (`byLevel`: how fast it fills at each level, in percent). `deck` cards are picked, `shown` of them seen, and `out` of a side's can be out at once.
+   */
+  champs: {
+    /** Whether champions are in the battles, and the page for your ten on the start page. Off, a battle is pieces alone. */
+    on: false,
+    bar: { start: 1000, max: 8000, perStep: 9, byLevel: [100, 130, 170] },
+    deck: 10, shown: 5, out: 2,
+    /** What each crossing scores on top of the piece's own points, at each level, in a battle with champions: they hold pieces up, and with one more at level 2 and two at level 3 few battles last until the whistle. */
+    extraPoints: [0, 1, 2],
+    /** His life, by his cost (1 to 8). */
+    hp: [55, 72, 88, 104, 118, 132, 148, 165],
+    /** What he does to each piece that presses on him, a step, by his cost: attacking him costs pieces. */
+    hit: [1, 1, 2, 2, 3, 3, 4, 4],
+    /** Half the room he takes, across the files and along them: about his drawing, so whoever fights him stands clear of it. A broad one has his own `wide`. */
+    wide: 500, deep: 1000, speed: 32,
+    /** How far apart across the files two champions of a side keep, middle to middle, so each is seen whole: as they land and walk, and when one steps in a piece's way. */
+    apart: { walks: 2000, meets: 1500 },
+    /** Steps he takes to drop in, out of everyone's reach. */
+    drop: 12,
+    /** He lands at `from`, walks out to `walksTo`, then wanders between `from` and `to` (from his edge; nearer to it, his head and both bars would be off the board), this far to each side of where he came in. He stands around for `pause` steps (from, to). A piece this close to him along the files (`meets`) finds him in its way. */
+    walksTo: 2100, wander: { from: 1800, to: 2500, side: 1500 }, pause: [10, 50], meets: 3500,
+    /** The ult's bar when he comes in, in percent, and the steps between his starting it and its first part. */
+    ultStart: 75, windup: 10,
+    /** How long a freeze, a slow or a hold lasts on him, in percent. */
+    holds: 50,
+  },
+  /**
    * The computer. `think`: steps between two decisions. `sees`: steps before it notices a piece you sent. `aim`: steps its arrow takes to
    * the next file. `wrong`: how often (percent) it answers with the wrong piece or a file off. `keep`: the bar it saves for an answer before
    * it attacks. `cards`: how often (percent) it looks at its cards when it decides. `rest`: steps between two attacks of its own, so a first
    * try has time to learn, and `restIdle` while the other side has nothing on the board. `saves`: how often (percent) it saves up for a card of 5 or more once it holds one, attacking with nothing else.
    * `quiet`: steps without a piece or a card before it sends a light one, so the board is never still for long.
    * `care`: what a card must be worth right then to be played, in percent of its cost.
+   * `champs`: how often (percent) it goes for its champion when it decides, and `hunts`: the steps between two pieces it sends at a cost 1 champion of the other side's (fewer at a bigger one).
    */
   bot: {
-    easy: { think: 55, sees: 30, aim: 6, wrong: 27, keep: 2000, cards: 15, rest: 700, restIdle: 3000, quiet: 130, saves: 15, care: 110 },
-    normal: { think: 18, sees: 8, aim: 12, wrong: 50, keep: 5000, cards: 10, rest: 1600, restIdle: 1800, quiet: 118, saves: 20, care: 150 },
-    hard: { think: 26, sees: 20, aim: 1, wrong: 12, keep: 600, cards: 60, rest: 120, restIdle: 180, quiet: 95, saves: 50, care: 160 },
+    easy: { think: 55, sees: 30, aim: 6, wrong: 27, keep: 2000, cards: 15, rest: 700, restIdle: 3000, quiet: 130, saves: 15, care: 110, champs: 25, hunts: 300 },
+    normal: { think: 18, sees: 8, aim: 12, wrong: 50, keep: 5000, cards: 10, rest: 1600, restIdle: 1800, quiet: 118, saves: 20, care: 150, champs: 75, hunts: 120 },
+    hard: { think: 26, sees: 20, aim: 1, wrong: 12, keep: 600, cards: 60, rest: 120, restIdle: 180, quiet: 95, saves: 50, care: 160, champs: 100, hunts: 80 },
   },
 } as const;

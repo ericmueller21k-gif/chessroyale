@@ -7,6 +7,9 @@ import { duel, play, spammer, type Outcome, type Sent } from "./rush-duel.ts";
 
 /** Rush's rules: what each piece beats and loses to (the table in docs/areas/rush.md), scoring, cards' parts and the computer. */
 
+// (Put away in the game, still whole here.)
+(RUSH.cards as { on: boolean }).on = true;
+
 const card = (id: string, effects: CardEffect[], more: Partial<CardDef> = {}): CardDef =>
   ({ id, family: id, name: id, type: "action", rarity: "common", tier: 1, cost: 0, text: "", aim: "file", effects, ...more });
 const at = (o: Outcome, kind: string) => o.b.units.find((u) => u.kind === kind);

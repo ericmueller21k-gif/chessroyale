@@ -10,18 +10,21 @@ import { rushOpened } from "./HomeCard.tsx";
 import { keep, loadKept, SKILLS, type Kept } from "./kept.ts";
 import { PacksView } from "./Packs.tsx";
 import { PiecesView } from "./Pieces.tsx";
-import { CARDS } from "./rules.ts";
+import { CARDS, CHAMPS, TO_WIN } from "./rules.ts";
+import { ChampDeck } from "./champs/ChampDeck.tsx";
+import { DECK_SIZE, filled, keepDeck, loadDeck, type Places } from "./champs/deck.ts";
 import "./cards.css";
 
 /**
  * Rush's way in (/rush; docs/areas/rush.md): its start page, and the views it opens over itself, each a step of its own so Back is one
  * screen back. A prototype, in English only, for admins and the test switches (App.tsx).
  */
-export type RushView = "start" | "pieces" | "packs" | "deck" | "battle";
+export type RushView = "start" | "pieces" | "champs" | "packs" | "deck" | "battle";
 
 export function RushScreen({ onBack, view: first = "start", kept: given }: { onBack: () => void; /** The scenes': the view and the cards to show, with nothing kept. */ view?: RushView; kept?: Kept }) {
   const [view, setView] = useState<RushView>(first);
   const [kept, setKept] = useState<Kept>(() => given ?? loadKept());
+  const [ten, setTen] = useState<Places>(loadDeck);
   const change = (k: Partial<Kept>) => {
     const next = { ...kept, ...k };
     setKept(next);
@@ -41,6 +44,7 @@ export function RushScreen({ onBack, view: first = "start", kept: given }: { onB
   if (view === "pieces") return <PiecesView onBack={start} />;
   if (view === "packs") return <PacksView onBack={start} onOpened={(cards) => change({ cards, deck: buildDeck(seedNow(), cards) })} onDeck={() => setView("deck")} />;
   if (view === "deck") return <DeckView kept={kept} onDeck={(d) => change({ deck: d })} onBack={start} />;
+  if (view === "champs") return <ChampDeck deck={ten} onDeck={(d) => (setTen(d), keepDeck(d))} onBack={start} />;
   const none = !kept.cards.length;
   return (
     <div class="fd-page rk-page rk-start">
@@ -51,7 +55,7 @@ export function RushScreen({ onBack, view: first = "start", kept: given }: { onB
       </header>
       <div class="rk-hero">
         <Pic ch={RUSH_CARD} scale={4} />
-        <p>Tap your wind-up pieces to send them across the board. The first side to 21 points wins.</p>
+        <p>Tap your wind-up pieces to send them across the board. The first side to {TO_WIN} points wins.</p>
       </div>
       <div class="fd-modes" role="radiogroup" aria-label="The computer's level">
         {SKILLS.map((s) => (
@@ -67,6 +71,14 @@ export function RushScreen({ onBack, view: first = "start", kept: given }: { onB
         <strong>Pieces</strong>
         <span>What each one does, and what stops it</span>
       </button>
+      {CHAMPS && (
+        <button type="button" class="rk-way" onClick={() => setView("champs")}>
+          <strong>Your champions</strong>
+          <span>
+            {filled(ten)} of {DECK_SIZE} picked
+          </span>
+        </button>
+      )}
       {CARDS && <div class="rk-two">
         <button type="button" class="rk-way" onClick={() => setView("packs")}>
           <strong>Open packs</strong>

@@ -1,0 +1,424 @@
+/* Rush's champions (docs/areas/rush.md): their cards, the champion bar and the row in battle, the deck's page. The champion bar and a card's
+   cost are violet and the meter is gold, so what a card waits for reads by color. */
+.rb,
+.rk-page {
+  --champ: #a78bff;
+  --champ-deep: #6b4fd8;
+}
+
+/* -- A card -- */
+.cf {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #241f33;
+  box-shadow: inset 0 0 0 2px var(--champ);
+  color: #f4f0ff;
+  text-align: left;
+}
+.cf-in {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+.cf-pic {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.cf-pic > * {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.cf-cost {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--champ-deep);
+  box-shadow: 0 0 0 1.5px #17130e;
+  font: 900 12px/1 Archivo, sans-serif;
+  color: #fff;
+}
+.cf-tile .cf-in {
+  flex-direction: column;
+  padding: 3px 3px 4px;
+}
+.cf-name {
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  white-space: nowrap;
+}
+.cf-whole .cf-in {
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 8px 8px;
+}
+.cf-whole .cf-pic {
+  flex: none;
+  width: 74px;
+  height: 74px;
+}
+.cf-whole .cf-cost {
+  left: 6px;
+  top: 6px;
+  width: 24px;
+  height: 24px;
+  font-size: 15px;
+}
+/* (A phone's: a smaller face leaves the words their room.) */
+@media (max-width: 480px) {
+  .cf-whole .cf-pic {
+    width: 58px;
+    height: 58px;
+  }
+  .cf-whole .cf-in {
+    gap: 8px;
+    padding-right: 8px;
+  }
+}
+/* (Over the board while a finger holds a card.) */
+.rb-read:has(.cf) {
+  height: 142px;
+}
+.cf-words {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.22;
+  color: #dcd5ee;
+}
+.cf-words strong {
+  font-size: 15px;
+  color: #fff;
+}
+.cf-words b {
+  margin-right: 5px;
+  color: #ffc83d;
+}
+.cf-words .cf-ult b {
+  color: var(--champ);
+}
+.cf-tag {
+  position: absolute;
+  inset: auto 0 34%;
+  padding: 2px 0;
+  background: rgba(10, 8, 16, 0.82);
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+}
+
+/* -- The champion bar -- */
+.cb {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  height: 14px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #2b2540;
+}
+.cb-fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#b9a2ff, #7d5cf0);
+  transform-origin: 0 0;
+}
+.cb i {
+  position: relative;
+  display: grid;
+  place-items: center;
+  box-shadow: inset -1px 0 rgba(16, 11, 34, 0.55);
+  font: 800 11px/1 Archivo, sans-serif;
+  color: #fff;
+}
+.cb i:last-child {
+  box-shadow: none;
+}
+
+/* -- The battle's page with champions: each bar stands right over what it pays for, the champion bar over the cards and the meter over the tray -- */
+.rb-page.champs {
+  --cbar: 14px;
+}
+@container rush (max-aspect-ratio: 999 / 1000) {
+  .rb-page.champs {
+    --rest: calc(var(--top) + var(--strip) + 42px + var(--bar) + var(--cbar) + var(--hand) + var(--tray) + 7 * var(--gap));
+    grid-template: "top" var(--top) "field" calc(var(--strip) + var(--board) + var(--lane)) "cbar" var(--cbar) "hand" minmax(var(--hand), 1fr) "bar" var(--bar) "tray" calc(var(--tray) + min(24px, var(--over) * 0.3)) / minmax(0, 1fr);
+  }
+}
+.rb-page.champs .cb {
+  grid-area: cbar;
+  width: var(--board);
+  margin: 0 auto;
+}
+.rb-page.champs .rb-slot.dimmed .cf {
+  filter: grayscale(0.9) brightness(0.72);
+}
+@container rush (max-aspect-ratio: 999 / 1000) {
+  /* (The cards are right over the meter here, so what went rises inside it.) */
+  .rb-page.champs .rb-bar-went {
+    bottom: -9px;
+    font-size: 17px;
+  }
+}
+@container rush (max-aspect-ratio: 3 / 5) {
+  .rb-page.champs {
+    --gap: 6px;
+    --rest: calc(var(--top) + var(--strip) + 42px + var(--bar) + var(--cbar) + var(--hand) + 2 * var(--tray) + 6px + 6 * var(--gap));
+    grid-template: "top" var(--top) "field" calc(var(--strip) + var(--board) + var(--lane)) "cbar" var(--cbar) "hand" minmax(var(--hand), 1fr) "bar" var(--bar) "tray" calc(2 * var(--tray) + 6px + var(--over) * 0.07) / minmax(0, 1fr);
+  }
+}
+@container rush (min-aspect-ratio: 1 / 2) and (max-aspect-ratio: 3 / 5) {
+  .rb-page.champs {
+    --gap: 5px;
+    --bar: 20px;
+    --hand: 56px;
+    --rest: calc(var(--top) + var(--strip) + var(--lane) + var(--bar) + var(--cbar) + var(--hand) + 2 * var(--tray) + 6px + 6 * var(--gap));
+  }
+  /* (A queen's +10 beside her 9.5.) */
+  .rb-page.champs .rb-worth {
+    right: 3px;
+    font-size: 11px;
+    letter-spacing: -0.4px;
+  }
+}
+@container rush (min-aspect-ratio: 1 / 1) {
+  .rb-page.champs .cb {
+    grid-area: hand;
+    align-self: start;
+    width: 100%;
+    height: 18px;
+    margin-top: var(--strip);
+  }
+  .rb-page.champs .rb-hand {
+    /* (One column of five, from under the bar to the board's own bottom edge.) */
+    margin-top: calc(var(--strip) + 24px);
+    height: calc(var(--board) - 24px);
+    grid-template: repeat(5, minmax(0, 1fr)) / minmax(0, 1fr);
+  }
+  /* (One height for a piece's words and a champion's, so the box never changes.) */
+  .rb-page.champs .rb-about {
+    height: 332px;
+  }
+  .rb-about:has(.cf) {
+    padding: 0;
+    align-content: stretch;
+  }
+  .rb-about .cf-whole .cf-in {
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 10px 12px;
+    text-align: center;
+  }
+  .rb-about .cf-words b {
+    display: block;
+    margin: 0;
+    font-size: 13px;
+  }
+  .rb-about .cf-words {
+    align-content: start;
+    gap: 6px;
+  }
+  .rb-about .cf-words strong {
+    font-size: 17px;
+  }
+}
+
+/* (A card slides up inside its own place, so it never crosses the meter under it.) */
+.rb-page.champs .rb-slot {
+  overflow: hidden;
+}
+.rb-slot > .rb-key {
+  position: absolute;
+  top: 5px;
+  right: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #b9aee0;
+}
+/* (The next card slides up into the place of the one played, and nothing else moves. It comes to its full color as it can be played: `ARRIVES`, runner.ts.) */
+.rb-page.champs .rb-slot > .cf {
+  animation: cf-in 0.6s ease-out;
+}
+@keyframes cf-in {
+  from {
+    transform: translateY(60%);
+    opacity: 0;
+  }
+  35% {
+    transform: none;
+    opacity: 0.6;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rb-page.champs .rb-slot > .cf {
+    animation: none;
+  }
+}
+
+/* (Under "Level 3": what's new about it.) */
+.rb-count.level {
+  text-align: center;
+}
+.rb-more {
+  margin: 10px auto 0;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: #2b1a02;
+  font: 700 15px/1.25 Archivo, sans-serif;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  text-align: center;
+  width: fit-content;
+}
+
+/* -- An ult goes off: on their arrow's strip, clear of the board and of everything you tap -- */
+.ub {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 1px;
+  height: calc(var(--strip) - 3px);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 6px;
+  background: #ffc83d;
+  color: #2b1a02;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: ub-in 0.14s ease-out;
+}
+@keyframes ub-in {
+  from {
+    transform: scaleX(0.7);
+    opacity: 0;
+  }
+}
+.ub b {
+  font-weight: 900;
+}
+.ub.them {
+  background: #d8463b;
+  color: #fff;
+}
+
+/* -- The page where you pick your ten: the places, the one you look at, and all 22, with nothing that scrolls -- */
+.fd-root .rk-page.ck {
+  gap: 8px;
+}
+.ck-places,
+.ck-all {
+  display: grid;
+  gap: 5px;
+}
+.ck-places {
+  grid-template: repeat(2, clamp(50px, 8.2vh, 84px)) / repeat(5, minmax(0, 1fr));
+}
+.ck-how {
+  margin: 0;
+  font-size: 13px;
+  line-height: 16px;
+  text-align: center;
+  color: var(--fd-sub);
+}
+.ck-look {
+  height: 124px;
+}
+.ck-all {
+  flex: 1 1 0 !important;
+  min-height: 0;
+  max-height: 560px;
+  grid-template: repeat(5, minmax(0, 1fr)) / repeat(5, minmax(0, 1fr));
+}
+.ck-has {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  background: #ffc83d;
+  color: #2b1a02;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1;
+}
+/* (In your ten once: a dot, which hides less of his head than a number.) */
+.ck-has.one {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px #17130e;
+}
+/* (A small phone: the tiles are short, so what lies over a head is small and in its corner.) */
+@media (max-width: 819px) and (max-height: 700px) {
+  .ck .cf-tile .cf-cost {
+    left: 1px;
+    top: 1px;
+    width: 13px;
+    height: 13px;
+    font-size: 9px;
+  }
+  .ck-has {
+    right: 1px;
+    top: 1px;
+    padding: 1px 2px;
+    border-radius: 2px 9px 2px 5px;
+    font-size: 9px;
+  }
+  .ck-has.one {
+    right: 3px;
+    top: 3px;
+    width: 6px;
+    height: 6px;
+  }
+}
+@media (min-width: 820px) and (max-width: 1023px) {
+  .ck-all {
+    grid-template: repeat(3, minmax(0, 1fr)) / repeat(8, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .ck-places {
+    grid-template: 92px / repeat(10, minmax(0, 1fr));
+  }
+  .ck-all {
+    grid-template: repeat(2, minmax(0, 1fr)) / repeat(11, minmax(0, 1fr));
+    max-height: 280px;
+  }
+}
+/* (A big window: bigger cards, six a row, so they fill the page.) */
+@media (min-width: 1600px) and (min-height: 1000px) {
+  .ck-places {
+    grid-template-rows: 104px;
+  }
+  .ck-all {
+    grid-template: repeat(4, minmax(0, 1fr)) / repeat(6, minmax(0, 1fr));
+    max-height: none;
+  }
+  .ck .cf-tile .cf-name {
+    font-size: 14px;
+  }
+}
