@@ -32,7 +32,8 @@ export interface Way {
   /** How often (percent) an attack is a pair that belongs together (a hand behind a rook, three pawns, a clock behind a pawn). */
   combos: number;
   /** Its deck: a ready-made one, or 20 of the cards that fit. */
-  deck?: "heroes" | "actions" | "upgrades" | "stop" | "low";
+  /** `do:turn`, `do:frozen` and the like: action cards with that effect, or that state on theirs. */
+  deck?: "heroes" | "actions" | "upgrades" | "stop" | "low" | `do:${string}`;
   /** No habits at all: it plays every move ahead before it makes one (reader.ts). */
   reads?: true;
   /** A piece it never sends. */
@@ -78,5 +79,6 @@ export function fits(deck: NonNullable<Way["deck"]>, c: CardDef): boolean {
     // Holding, turning and shoving: nothing of theirs gets anywhere.
     case "stop": return c.type === "action" && c.effects.some((e) => e.do === "turn" || e.do === "shove" || e.do === "wall" || e.do === "swap" || (e.do === "status" && e.who === "theirs"));
     case "low": return c.tier === 1;
+    default: return c.type === "action" && c.effects.some((e) => e.do === deck.slice(3) || (e.do === "status" && e.who === "theirs" && e.status === deck.slice(3)));
   }
 }

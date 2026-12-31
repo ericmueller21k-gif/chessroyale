@@ -1,12 +1,12 @@
 /**
  * Rush's balance: the small players against each other and against the computer, on every core at once. Writes tables to the screen.
- *   npx tsx packages/sim/scripts/rush-balance.ts <ways|pieces|spam|levels|decks|reader|stops|line|attack|field|parts|search> [battles a pair, 60] [bar.perStep=20 pieces.rook.hp=250 ... to try numbers]
+ *   npx tsx packages/sim/scripts/rush-balance.ts <ways|pieces|spam|levels|decks|effects|reader|stops|line|attack|field|parts|search> [battles a pair, 60] [bar.perStep=20 pieces.rook.hp=250 ... to try numbers]
  */
 import { fork } from "node:child_process";
 import { availableParallelism } from "node:os";
 import { RUSH } from "@chessroyale/core";
 import type { Result, Who } from "../src/rush/battles.ts";
-import { ALL_PIECES, beginner, likes, only, reads, WAYS, without, type Way } from "../src/rush/ways.ts";
+import { ALL_PIECES, beginner, fits, likes, only, reads, WAYS, without, type Way } from "../src/rush/ways.ts";
 
 export interface Job { a: Who; c: Who; seeds: [number, number] }
 
@@ -256,6 +256,15 @@ async function main(): Promise<void> {
       console.log(`wins against ${field.map((f) => (typeof f === "string" ? f : f.name)).join(", ")}`);
       for (const { w, s } of await score(top.slice(0, 4).map((t) => t.w), 9001, n))
         console.log(s.map((x) => pct(x, 1).padStart(5)).join(""), `${w.where}, keep ${w.keep}, answer ${w.answer}% from ${w.answerFrom}, pairs ${w.combos}%, cards ${w.cards}: ${Object.entries(w.attack).filter(([, x]) => x).sort(([, x], [, y]) => y! - x!).map(([p, x]) => `${p} ${x}`).join(", ")}`);
+      return;
+    }
+    case "effects": {
+      const { CARDS } = await import("@chessroyale/chess/rush");
+      const all = ["turn", "shove", "pull", "wall", "swap", "frozen", "stuck", "slowed", "burning", "damage", "zapSame", "unwind", "wind", "send", "bar", "draw"];
+      const jobs = all.map((x): Job => ({ a: { ...good, name: x, deck: `do:${x}` }, c: good, seeds: [1, 1 + n] }));
+      const out = await run(jobs);
+      console.log("a deck of one effect's cards, wins against the ready-made decks");
+      jobs.forEach((_, i) => console.log(`${all[i]!.padEnd(9)} ${String(CARDS.filter((c) => fits(`do:${all[i]!}`, c)).length).padStart(3)} cards   ${pct(wins(out[i]!), out[i]!.length)}`));
       return;
     }
     case "decks": {

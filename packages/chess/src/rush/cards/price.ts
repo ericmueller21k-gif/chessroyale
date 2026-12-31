@@ -4,9 +4,10 @@
  * changes its price too.
  *   - Reach: 1 for your file, 2 for 3 files, 3.2 for the whole board (there's more to catch, and it's never all in one place).
  *   - An effect on both sides costs under half of one on theirs alone.
- *   - Pieces a card sends cost a tenth more than winding them would (they come at once).
+ *   - Pieces a card sends cost a little less than winding them would (they come where the card says, not where you'd choose).
  *   - A stronger card of a family always costs at least 1 more than the one below it, and a legendary at least 6.
- *   - A hero is 6, and what he does as he lands is half its own.
+ *   - A hero is 7.4, and what he does as he lands is half its own.
+ * The numbers are set by whole decks of each kind against each other: `rush-balance.ts decks` and `effects` (reports/rush-balance.md).
  */
 import { RUSH } from "@chessroyale/core";
 import type { CardDef, CardEffect, Level, StatusId } from "../types.ts";
@@ -18,7 +19,7 @@ const PAWN_HP = RUSH.pieces.pawn.hp;
 
 const REACH = { file: 1, wide: 2, board: 3.2 } as const;
 /** A second of each, on one file. The ones with a `power` are priced at 50% and scale with it. */
-const STATUS: Partial<Record<StatusId, number>> = { frozen: 0.23, stuck: 0.45, slowed: 0.28, hasted: 0.28, shielded: 0.17, hidden: 0.1, strong: 0.2, burning: 0.5 };
+const STATUS: Partial<Record<StatusId, number>> = { frozen: 0.3, stuck: 0.45, slowed: 0.28, hasted: 0.28, shielded: 0.17, hidden: 0.1, strong: 0.2, burning: 0.5 };
 
 /** What 1% of each upgrade is worth beside 1% more life. */
 const UPGRADE = { hp: 1, push: 1, speed: 1, hit: 0.7, wind: 3.5, points: 0.6, cost: 1.4 } as const;
@@ -30,18 +31,18 @@ export function worthOf(e: CardEffect): number {
   switch (e.do) {
     case "status": return (STATUS[e.status] ?? 0.5) * (e.steps / 20) * ((e.power ?? 50) / 50) * REACH[e.where] * who(e);
     case "damage": return 1.7 * Math.sqrt(e.amount / PAWN_HP) * REACH[e.where] * who(e);
-    case "turn": return 3.2 * REACH[e.where] * who(e);
+    case "turn": return 3.6 * REACH[e.where] * who(e);
     case "shove": return 0.75 * e.squares * REACH[e.where] * who(e);
     case "pull": return 1.5 + e.steps / 20;
     case "wind": case "unwind": return 0.9 + 0.4 * e.notches * REACH[e.where];
-    case "send": return (1.1 * e.count * Math.max(100, e.kind.startsWith("hero:") ? 700 : RUSH.pieces[e.kind as keyof typeof RUSH.pieces].notchCost) * e.notches) / UNIT;
+    case "send": return (0.85 * e.count * Math.max(100, e.kind.startsWith("hero:") ? 700 : RUSH.pieces[e.kind as keyof typeof RUSH.pieces].notchCost) * e.notches) / UNIT;
     case "swap": return 3.5 + 2 * e.count + { file: 0, wide: 1, board: 1.5 }[e.where];
     case "wall": return e.ranks * 0.6 + (e.steps / 20) * 0.1 + (e.hp * e.ranks) / 200;
-    case "zapSame": return 1.8 * Math.sqrt(e.amount / PAWN_HP) * (e.where === "file" ? 1 : 1.6);
+    case "zapSame": return 1.5 * Math.sqrt(e.amount / PAWN_HP) * (e.where === "file" ? 1 : 1.6);
     case "bar": return (0.4 * e.amount) / UNIT;
     case "draw": return 0.6 * e.count;
-    case "upgrade": return 0.8 + (Math.abs(e.percent) / 100) * 3 * UPGRADE[e.stat] * (e.kinds === "all" ? 2.6 : 0.7 + 0.3 * e.kinds.length);
-    case "hero": return 6;
+    case "upgrade": return 0.8 + (Math.abs(e.percent) / 100) * 1.6 * UPGRADE[e.stat] * (e.kinds === "all" ? 2.6 : 0.7 + 0.3 * e.kinds.length);
+    case "hero": return 7.4;
   }
 }
 
