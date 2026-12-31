@@ -6,7 +6,7 @@ import { WelcomeNotice } from "../components/WelcomeNotice.tsx";
 import { ItemForgerDone } from "../scoresheets/ItemForger.tsx";
 import { CutRewardCard } from "../components/RewardBox.tsx";
 import { useCutReward } from "../cut-reward.ts";
-import { CROWD_PARTY_MAX, BOSS_TIERS, type SoloBot, FRONT_DOOR, adminPlayable, bossDef, bossIdFromLink, bossThreat, canPick, dungeonOnly, menuBosses, unlockBosses, CROWD_SETTINGS, DEFAULT_SETTINGS as S, MATCHMAKING, MATCHMAKING_TYPES, PRIOR_RATING, RAID_SETTINGS, SQUADS, TUTORIAL, type BossDifficultyId, type MatchmakingType, type ModeChoiceId, type Pausable, type RankMode } from "@chessroyale/core";
+import { CROWD_PARTY_MAX, BOSS_TIERS, type SoloBot, FRONT_DOOR, adminPlayable, bossDef, bossIdFromLink, bossThreat, canPick, dungeonOnly, menuBosses, unlockBosses, CROWD_SETTINGS, DEFAULT_SETTINGS as S, MATCHMAKING, MATCHMAKING_TYPES, PRIOR_RATING, RAID_SETTINGS, SQUADS, TUTORIAL, type BossDifficultyId, type MatchmakingType, type ModeChoiceId, type Pausable, type RankMode, rankView } from "@chessroyale/core";
 import { useAccount } from "./Profile.tsx";
 import { ForgeCrateOpening, warmLocker } from "./Crates.tsx";
 import { bossAloneElo, chosenDifficulty, rememberDifficulty } from "../boss-difficulty.ts";
@@ -33,14 +33,14 @@ import { DEFAULT_ICON } from "../glyph-art.ts";
 import { Glyph, Skulls } from "../components/Glyph.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
 import { LiveWindow } from "../components/LiveWindow.tsx";
-import { Walkthrough, walkthroughDue } from "../components/Walkthrough.tsx";
+import { Walkthrough, saveSeen, walkthroughAsked, walkthroughDue } from "../components/Walkthrough.tsx";
 import { LIVE_WINDOW_MEDIA } from "../bot-replays.ts";
 import { friendsBadge, useFriends } from "../friends.ts";
 import { FriendsBadge } from "../components/Friends.tsx";
 import { noteLinkCopied } from "./Lobby.tsx";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
 import { tutorialsHeld, useTutorialOpen, useTutorialsHeld } from "../tutorial/open.ts";
-import { useHoldTutorials, useTakeIn } from "../tutorial/take-in.ts";
+import { useHoldTutorials, useHomeDark, useStraightIn, useTakeIn } from "../tutorial/take-in.ts";
 import { TutorialsLink } from "../tutorial/TutorialsLink.tsx";
 import { QuestsBarIcon, QuestsDot, QuestsOverlay } from "../components/QuestsOverlay.tsx";
 import { BotLevelBox } from "../components/BotLevelBox.tsx";
@@ -54,6 +54,7 @@ export const guestBossLocked = (id: string): boolean => !!id && limitedGuest() &
 import { isPaused, useServerStatus } from "../status.ts";
 import { ChatNotice, PointsBackNotice } from "../components/ChatNotice.tsx";
 import { ChargebackNotice } from "./Coins.tsx";
+import { RankTap } from "../components/DuelRankPill.tsx";
 import { homeModeRankLine, leavesLine, modeLeavesLine, ranked1v1Rank, rankedLockedUntil, yourLeaves, yourModeLeaves, yourModeRank, modeRankName } from "../ranked.ts";
 import { RankBarRow } from "../components/RankBar.tsx";
 import { SwordsIcon } from "../town/CardIcons.tsx";
@@ -956,8 +957,8 @@ export function HomeScreen({
     if (firstView.current) firstView.current = false;
     else scrollTo(0, 0);
   }, [view]);
-  // Your icon opens the icon picker (your profile's Edit sheet, straight to the icon). Your name and rank line open your
-  // public profile, the page others see (Eric, Nov 7). A guest with no profile loaded yet gets your own page instead.
+  // Your icon opens the icon picker (your profile's Edit sheet, straight to the icon). Your name opens your
+  // public profile, the page others see (Eric, Nov 7); your rank, the ranks (Dec 30). A guest with no profile loaded yet gets your own page instead.
   const onIcon = () => openProfile({ you: true, name, section: "icon" });
   const onName = () => (profile ? openProfile({ uid: profile.user.id, name, you: true, public: true }) : openProfile({ you: true, name }));
   // The daily quests (Nov 9, phase 3; quests.ts, the server's server/quests.ts): the Quests entry for everyone (greyed, "Sign in for
@@ -965,18 +966,21 @@ export function HomeScreen({
   const questsOn = questsForYou();
   // (Each mount of home is a visit: at most one pop-up opens by itself in it, first-games.ts.)
   useState(startHomeVisit);
-  // (The walkthrough is open: home's pop-ups that open by themselves wait until it closes (the Welcome Crate's notice, review of #1012,
-  // S4; Daily Quests and the Weekly Cup, Eric, Dec 8: "it just should take priority"). Known from the first draw, so none opens first.)
-  const [touring, setTourUp] = useState(walkthroughDue);
-  // (A new account goes on into its first tutorial as the walkthrough closes, and home's pop-ups wait for that too: docs/areas/tutorial.md. Not
-  // over something you've opened here, nor while you're busy elsewhere (tutorial/open.ts): it waits, and nothing here waits for it.)
-  const taking = useTakeIn(TUTORIAL.parts[0], !touring);
-  // (Nor under "Confirm your email" or the password's card, over home after a sign-up or a sign-in: one at a time, Dec 24.)
+  // (No tutorial or pop-up under "Confirm your email" or the password's card, over home after a sign-up or a sign-in: one at a time, Dec 24.)
   const { confirming, passwording } = useAccount();
   // (The Item Forger's crate, opened right here, Dec 30: the item first, then the blacksmith's window in the town shop.)
   const [forgeCrate, setForgeCrate] = useState(false);
   const carded = !!confirming || !!passwording || forgeCrate;
-  const tourUp = !!useTutorialOpen() || touring || taking || carded;
+  // (The walkthrough is open: home's pop-ups that open by themselves wait until it closes (the Welcome Crate's notice, review of #1012,
+  // S4; Daily Quests and the Weekly Cup, Eric, Dec 8: "it just should take priority"). Known from the first draw, so none opens first.)
+  // (A new account goes straight into its first tutorial, home dark and with no walkthrough (Dec 30, take-in.ts `useStraightIn`), or, with
+  // something in the way of that, as the walkthrough closes. Home's pop-ups wait for it too: docs/areas/tutorial.md. Not over something you've
+  // opened here, nor while you're busy elsewhere (tutorial/open.ts): it waits, and nothing here waits for it.)
+  const straight = useStraightIn(walkthroughAsked, carded);
+  const [touring, setTourUp] = useState(() => !straight.on && walkthroughDue());
+  const may = straight.may(touring);
+  const taking = useTakeIn(TUTORIAL.parts[0], straight.on ? straight.here : !touring && may) && may;
+  const tourUp = !!useTutorialOpen() || straight.on || touring || taking || carded;
   // (Never opening by itself over the queue or another notice: it waits for the next home visit. Review of #575, m3. Nor over the
   // walkthrough: it opens, if still due, once that closes.)
   const quests = useQuests(questsOn === true, queueing, false, tourUp);
@@ -1013,7 +1017,10 @@ export function HomeScreen({
     history.replaceState(history.state, "", location.pathname + rest + location.hash);
     return true;
   });
-  useHoldTutorials(carded || queueing || !!raid || friends || party || !!bossMenu || botBox || chatSheet || quests.open || eventsOpen || !!cut.reward);
+  const inTheWay = queueing || !!raid || friends || party || !!bossMenu || botBox || chatSheet || quests.open || eventsOpen || !!cut.reward;
+  useHoldTutorials(carded || inTheWay);
+  // (Straight into the first tutorial: dark over the whole page, the account's own cards alone above it.)
+  const dark = useHomeDark(straight, inTheWay, saveSeen, () => setTourUp(walkthroughDue()));
   // (Home's one pop-up a visit, after a first finished game: first-games.ts, Dec 3. A tap on the Events card always opens it.)
   const due = popDue(events);
   const finished = hasFinishedGame();
@@ -1039,16 +1046,19 @@ export function HomeScreen({
   const streak = yourStreak(profile?.streak);
   // (A long name in smaller text, never cut: on the small card beside the queue it was "Gwendolyn Moo…", Dec 24.)
   const heroCard = useRef<HTMLElement>(null);
+  // (The mode whose rank your card shows; null: 1 v 1's.)
+  const rankMode = (mode === "crowd" || mode === "squads") && yourModeRank(mode) ? mode : null;
+  const rankLine = homeModeRankLine(rankMode);
   useFitLines(heroCard, `${name} ${queueing} ${side}`);
   const hero = (
     <section class="fd-hero" ref={heroCard} aria-label={t("common.you")}>
       {/* (A phone sizes your pawn to the room the card has. Home shows your tag above the pawn's head, centered (styles.css, `order`); the
           pawn comes first here, as the queue's small card has it beside the pawn.) */}
       <div class="fd-hero-in">
-      {/* (Your pawn opens your inventory (Eric, Nov 6); your icon opens the icon picker and your name, rank and public profile: Eric, Nov 7.) */}
+      {/* (Your pawn opens your inventory (Eric, Nov 6); your icon opens the icon picker, your name your public profile (Nov 7) and your rank the ranks (Dec 30).) */}
       <DressedPawn look={look} size="hero" shadow ride own onTap={onInventory} tapLabel={t("home.openInventory")} />
       {/* (Your icon to the left of your name and rating, as beside your name in chat; its height is the two lines'.) Only the
-          icon and the name and rank line are taps; the rest of the card does nothing. */}
+          icon, the name, the rank and View profile are taps; the rest of the card does nothing. */}
       <div class="fd-hero-id">
         <span class="fd-hero-icon">
           <button type="button" class="fd-hero-iconbtn" aria-label={t("home.editIcon")} onClick={onIcon}>
@@ -1061,15 +1071,18 @@ export function HomeScreen({
         <div class="fd-hero-text">
           <button type="button" class="fd-hero-namebtn" aria-label={t("home.viewYourProfile")} onClick={onName}>
             <span class={name.length > 10 ? "fd-hero-name long" : "fd-hero-name"} data-fit={queueing || undefined}>{name}</span>
+          </button>
+          {/* (A tap opens the ranks, yours marked: Eric, Dec 30.) */}
+          <RankTap rank={rankLine && rankLine !== "unranked" ? rankLine : rankView(null)} mode={rankMode} shown={rankLine === "unranked" ? t("home.unranked") : undefined} class="fd-hero-rankbtn">
             <span class="fd-hero-sub">
               {/* (The picked mode's rank, R2, Dec 5: 50 v 50's or Squads' own with its name first; 1 v 1's otherwise, as ever.) */}
-              {(mode === "crowd" || mode === "squads") && yourModeRank(mode) && <span class="fd-rank-mode">
-                  {modeRankName(mode)}
+              {rankMode && <span class="fd-rank-mode">
+                  {modeRankName(rankMode)}
                   <span class="fd-rank-sep"> · </span>
                 </span>}
-              <RankLine line={homeModeRankLine(mode === "crowd" || mode === "squads" ? mode : null)} />
+              <RankLine line={rankLine} />
             </span>
-          </button>
+          </RankTap>
           {/* (Under your rank, lined up with it: Eric, Dec 24. A light sweep crosses its words.) */}
           <button type="button" class="fd-hero-profile" data-tour="profile" onClick={onProfile}>
             <span class="fd-hero-profile-text"><Fit k="home.viewProfile" /></span>
@@ -1447,7 +1460,8 @@ export function HomeScreen({
        * friends and Settings in its side menu, your pawn top right, and friends in its live panel.)
        */}
       {/* (Never over a pop-up already up, one you tapped open, nor over an invite: it shows once that closes.) */}
-      <Walkthrough onShop={onShop} onOpenChange={setTourUp} held={quests.open || eventsOpen || inHand} />
+      {dark && <div class="fd-dark" data-testid="home-dark" aria-hidden="true" />}
+      {!straight.on && <Walkthrough onShop={onShop} onOpenChange={setTourUp} held={quests.open || eventsOpen || inHand} />}
       <header class="fd-top">
         {/* (A phone's "Chess first ⓘ" under the wordmark, Eric, Dec 1: in the bar's left column, so the bar keeps its height. A computer's is
             under the side menu's logo.) */}

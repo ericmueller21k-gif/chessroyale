@@ -445,6 +445,10 @@ async function sleeper(page: Page, socket: RegExp) {
       await page.evaluate(() => (window as any).__show(false));
       await page.waitForTimeout(ms);
     },
+    /** Messages waiting for the sleeping phone. */
+    get waiting() {
+      return held.length;
+    },
     async wake() {
       s.asleep = false;
       const late = held.splice(0);
@@ -531,7 +535,9 @@ test("a phone asleep in Squads wakes: it asks for the match afresh, once, on the
   const { made, syncs } = phone;
   expect(made).toBeGreaterThan(0);
   await phone.sleep(7_000);
-  expect(await phone.wake(), "messages that waited for the phone").toBeGreaterThan(0);
+  // (A quiet match can go longer than that without a word: asleep till the server has said something.)
+  await expect.poll(() => phone.waiting, { message: "messages that waited for the phone", timeout: 45_000 }).toBeGreaterThan(0);
+  await phone.wake();
   await page.waitForTimeout(1_000);
   await expect.poll(() => apart(page, other, ends), { timeout: 60_000 }).not.toBeNull();
   expect(await apart(page, other, ends), "ms between the two clocks").toBeLessThanOrEqual(250);

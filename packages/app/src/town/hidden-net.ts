@@ -2,6 +2,7 @@ import { HIDDEN_ROOM, HIDDEN_ROOM_LINES } from "@chessroyale/core";
 import { t } from "../i18n/index.ts";
 import { fromServer } from "../i18n/server-line.ts";
 import { beforeSignOut } from "../account.ts";
+import { saying } from "../link.ts";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
 import { mayTownChat } from "./chat-net.ts";
 import { showBanNotice } from "../components/FairPlay.tsx";
@@ -201,7 +202,7 @@ export class HiddenRoomClient {
     this.stop();
     if (this.done) return;
     this.done = true;
-    if (!this.refused) void this.ask("leave", keepalive);
+    if (!this.refused) saying(this.ask("leave", keepalive));
     this.info = null;
     this.emit();
   }

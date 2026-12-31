@@ -82,7 +82,7 @@ describe("Bramble's bubble", () => {
 
 describe("Bramble's honey meter", () => {
   const MIN = 60_000;
-  it("fills over a minute, starts over as he blows, and stays full while the next one can't come yet", () => {
+  it("fills over a minute to his first bubble and 90 seconds to each after it, starts over as he blows, and stays full while the next one can't come yet", () => {
     // (Blown on a visible page: `look` leaves it due, his figure's part sets when it leaves the ring.)
     const b = boss({});
     noteBramble(b, T, 0);
@@ -92,13 +92,13 @@ describe("Bramble's honey meter", () => {
     expect(honeyFill(b, MIN + 500)).toBe(1);
     rec.bubble!.at = T + 4000;
     expect(honeyFill(b, MIN)).toBe(0);
-    expect(honeyFill(b, MIN * 1.5)).toBe(0.5);
+    expect(honeyFill(b, MIN * 1.75)).toBe(0.5);
     // A long think: the first bubble still beside him as the second is due.
-    expect(honeyFill(b, MIN * 2.4)).toBe(1);
+    expect(honeyFill(b, MIN * 2.6)).toBe(1);
     // It flies as your turn begins; the meter goes on from where it was, and never past full.
     const gone = boss({ sent: 1, last: { shape: "p", square: null, at: 0 }, events: [{ kind: "honeyPop", turn: 1, shape: "p" }] });
     noteBramble(gone, T + 100, MIN * 1.6);
-    expect(honeyFill(gone, MIN * 1.6)).toBeCloseTo(0.6);
+    expect(honeyFill(gone, MIN * 1.6)).toBeCloseTo(0.4);
     expect(honeyFill(gone, MIN * 9)).toBe(1);
   });
 });

@@ -87,6 +87,9 @@ export const END_MOVED: SheetMoved[] = [
   { it: MOON, on: MOON_ON, plus: { e4: { count: 3, moves: 0, checks: 0 }, e5: { count: 1, moves: 14, checks: 2 } } },
 ];
 
+/** The end page's line at its longest: a round number reached by the etching with the longest name. */
+export const END_ROUND: SheetMoved[] = [{ it: CROWN, on: [etch("e9", "knights-by-knight", "silver", 1, 1001)], plus: { e9: { count: 2, moves: 0, checks: 0 } } }];
+
 // ---------------- The Item Forger quest (part 4) ----------------
 
 /** A new account's quests: the Item Forger 3 of 5 first among the dailies, two dailies and the weekly (the approved mockup's). */

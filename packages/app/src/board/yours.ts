@@ -95,3 +95,21 @@ export function gameKey(game: object): string {
 
 /** A board's premove key in a game: the game, the board, and the side you move for there. */
 export const seatKey = (game: object, board: number | string, side: "w" | "b") => `${gameKey(game)}:${board}:${side}`;
+
+// ---------------- A card over the board ----------------
+
+const holding = new Set<() => void>();
+/** A board hears letGo. */
+export function onLetGo(fn: () => void): () => void {
+  holding.add(fn);
+  return () => holding.delete(fn);
+}
+/** The piece picked up on any board is let go (a card opens over it). Premoves stay. */
+export function letGo() {
+  for (const fn of [...holding]) fn();
+}
+
+let rest: { box: DOMRect; until: number } | null = null;
+/** A card over the board was tapped and closes: no board takes a press inside its box for `ms`. */
+export const restUnder = (box: DOMRect, ms: number) => void (rest = { box, until: performance.now() + ms });
+export const resting = (x: number, y: number): boolean => !!rest && performance.now() < rest.until && x >= rest.box.left && x <= rest.box.right && y >= rest.box.top && y <= rest.box.bottom;

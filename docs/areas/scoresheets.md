@@ -30,30 +30,32 @@ and the tables keep `scoresheets` and `forge` (a forge: an etching bought or won
     strike the reveal: the tier big, the etching's row and what it counts, the item, Wear it and Done. A just-bought one's tier isn't said
     before that, but on the replace step. Later, Escape or the back gesture before the hammering keeps it in his window; while an etch is
     under way nothing closes it or changes the item, and what shows and is worn is always the item the server answers (a lost answer's too). Back closes his window too, after the
-    flow over it (`OnTop`); the end page's window, the 1 v 1's card and the Forge Crate's opening have a `BackStep`.
+    flow over it (`OnTop`); the end page's window and the 1 v 1's card are `OnTop` of their game; the Forge Crate's opening has a `BackStep`.
   - **His sounds** (`characters/walrus-sounds.ts`): each quieter than a piece's move; at his forge his idle taps fade with your distance.
-  - **The item card's plate** (`scoresheets/etchings.tsx` `EtchPlate`: "ETCHINGS 3/3", the crate's one "In game"): the Inventory's preview,
+  - **The item card's plate** (`scoresheets/etchings.tsx` `EtchPlate`: "ETCHINGS 3/3"): the Inventory's preview,
     each worn row on a profile (`PublicProfile.etchings`, by slot), and Check your trade (`oneTrade`'s `etchings`). An etching's name is
-    whole (Dec 24): smaller down to 11 px, then on two rows (`useFitLines`), "In game" under it, the row 22 px. **Tiles:** the mark
-    (`SheetMark`) in the Inventory, at the picture's left so it covers no word or number (Dec 30), and in trades, top right; a copy with etchings never stacks in the Inventory.
-  - **The end page** (`scoresheets/EndScoresheets.tsx`): "Item etchings ›" at the quest box's foot when a worn copy counted this game; its
-    popup lists each with its +N. From `GET /api/scoresheets` once the XP has come, against the counts last read.
+    whole (Dec 24): smaller down to 11 px, then on two rows (`useFitLines`), the row 22 px. **Tiles:** the mark
+    (`SheetMark`) in the Inventory, at the picture's left so it covers no word or number (Dec 30), on a public profile's worn tiles (a tap there shows that item's etchings, Dec 30), and in trades, top right; a copy with etchings never stacks in the Inventory.
+  - **The end page** (`scoresheets/EndScoresheets.tsx`): one line at the quest box's foot, as wide as the box in every language, when a worn copy counted this game, always one row: its best count
+    (core `bestCount`: "Captures with a rook 1,235 +2 ›") or the round number it reached; its popup lists each with its +N. From `GET /api/scoresheets?game=CODE` once the XP has come (a game that gave none too): what the server recorded for that game (`etchingsAdded`), never a kept count.
   - **Crate openings:** the reveal card shows an opening's etching; the odds panels have an "Etchings" row (`crateEtchingOddsLine()`).
   - **The Handbook** has "Etchings" once the switch is on; the internal handbook has the whole catalogue.
 - **In a 1 v 1** (part 3, Dec 17; `scoresheets/DuelEtchings.tsx`): queue games and the Weekly Cup's only. Every other mode has no pop and
   no tap view (their counts still go up).
-  - **What's sent:** each player's `DuelPlayerView.etchings` (core `WornEtching`): the crate etching (slot 0) on each copy they wear, with
-    its counts as the game began. Ranked's `duelEntrant` takes them from the inventory's read where scoresheets are open to the player (an
+  - **What's sent:** each player's `DuelPlayerView.etchings` (core `WornEtching`): the crate etching (slot 0) on each copy they wear, and
+    `forged` (Dec 30): the forged ones, apart because an older app reads `etchings` as one an item. Counts as the game began. Under 3 KB
+    with every slot full, sent when the phase changes, never with a move. Ranked's `duelEntrant` takes them from the inventory's read where scoresheets are open to the player (an
     admin's while the switch is off); the Cup's pairing reads them with `wornEtchingsOf`, only once `TRACKERS.enabled` is on. The test
     ladder's game is seated without them (it never counts).
-  - **The pop:** each device reads the moves as they come (chess `etchMove`, core `etchPops`) and pops a crate etching a move adds to, in
-    that player's strip just before the clock (a computer: before the line before it), on both screens: its mark, name and count now
+  - **The pop:** each device reads the moves as they come (chess `etchMove`, core `etchPops`) and pops a worn etching, forged too,
+    the first time in the game a move adds to it (Eric, Dec 30: once a game; `popsPerGame`), and again, in gold, as its count passes a round
+    number (`roundPassed`: 100, 500, every 1,000), in that player's strip just before the clock (a computer: before the line before it), on both screens: its mark, name and count now
     ("PIECES TAKEN 42"). It fades in, holds and fades out in `TRACKERS.popMs` (3.2 s); pops that come together show one after another (at
-    most 3 waiting). Where the room is short it reaches over the rank pill (Eric's approved mockup), never over the name, the clock or the
-    board; narrower still, it shows only the mark and the count. Taps go through it, and nothing moves. A Transcendent pops for its piece's
+    most `popsWaiting`, a round number first; one left out isn't shown later). Your own play `etchPop`, a soft sound. It never covers a word, a clock or the
+    board: short of room it takes the rank's place, whose words, then emblem, fade out meanwhile (`data-pop`); shorter still it shows only the mark and the count; with no room even then it lies over the pieces taken, by the clock. Taps go through it, and nothing moves. A Transcendent pops for its piece's
     captures and checks, never a plain move. Moves already played when the screen opens (a reconnect) don't pop; a win counts at the end.
-  - **The tap view:** a player who wears a crate etching has their pawn as a button: a card with each such item, its etching and its count
-    now. A tap anywhere closes it and does nothing else.
+  - **The tap view:** a player who wears an etching has their pawn as a button: a card with each such item, all its etchings and their
+    counts now (smaller rows past 6, so every slot full fits a 360 x 640 phone unscrolled). As it opens the piece picked up is let go; any tap closes it and still counts where it lands (one on the card only closes it, and then the board takes no press where it was for `TRACKERS.cardRestMs`: a double tap never plays a move); so do a move by either side and your turn starting.
   - **Focus mode** ([ranked.md](ranked.md), "Focus mode"): its game has no pawns, so no pops and no tap view.
 - **Etchings** (core `scoresheets.ts`, `ETCHINGS`, 52): 18 singles (Silver 6, Gold 7, Platinum 5), 30 "X taken with Y" (Silver 13, Gold
   11, Platinum 6: a big piece taken by a small one is rarer), and 4 Transcendent (Queen's Guard, Rook's Rampart, Knight Errant, Bishop's
@@ -128,14 +130,15 @@ and the tables keep `scoresheets` and `forge` (a forge: an etching bought or won
 | The forge's ledger legs | `packages/server/src/ledger.ts` (`leg.forgeIn`, `leg.forgeOut`) |
 | The screens: his window and the flow, the sword's picture, the plate and rows, the end page's line, the scenes | `packages/app/src/scoresheets/` (`Forge.tsx`, `forge-swords.ts`, `etchings.tsx`, `EndScoresheets.tsx`, `scenes.tsx`, `forge.css`, `scoresheets.css`) |
 | The walrus and his forge | `packages/app/src/characters/walrus.ts`, `walrus-sounds.ts`; `town/shops/pawnshop-art.ts` (`forge`), `shops.ts` (`TOWN_SHOP.aside`) |
-| In a 1 v 1: the pop, the tap view, their scenes | `packages/app/src/scoresheets/DuelEtchings.tsx`; `screens/Duel.tsx` (`DuelStrip`'s `etch`); core `etchPops`, `etchingNow`, `WornEtching`; server `scoresheets-store.ts` (`wornCrateEtchings`, `wornEtchingsOf`), `ranked.ts` (`duelEntrant`), `event-do.ts`, `test-ladder.ts` |
+| In a 1 v 1: the pop, the tap view, their scenes | `packages/app/src/scoresheets/DuelEtchings.tsx`; `screens/Duel.tsx` (`DuelStrip`'s `etch`); core `etchPops`, `etchingNow`, `WornEtching`; server `scoresheets-store.ts` (`wornInGame`, `wornEtchingsOf`), `ranked.ts` (`duelEntrant`), `event-do.ts`, `test-ladder.ts` |
 | The screens' reads | server `locker.ts` (`scoresheets.blocks`), `accounts.ts` (`publicProfile` `etchings`), `trades.ts` (`oneTrade` `etchings`), `api.ts` (`GET /api/scoresheets`) |
 | The Item Forger quest (part 4) | settings `QUESTS.forger`; server `quests.ts` (`dealForger`, its completion legs); app `components/QuestsOverlay.tsx`, `scoresheets/ItemForger.tsx`, `scoresheets/sword-art.tsx`, `screens/Home.tsx` |
 | The Forge Crate (part 4) | core `scoresheets.ts` (`forgeCrateItems`, `rollForgeCrate`); server `scoresheets.ts` (`openForgeCrate`, `seenForgeCrate`), `scoresheets-store.ts` (`forge_crates`), `ledger.ts` (`leg.forgeCrateIn`, `forgeCrateOut`); app `screens/Crates.tsx` (`ForgeCrateRow`, `ForgeCrateOpening`), `components/Items.tsx` (`ForgeCrateArt`) |
 
 ## Settings
 
-`TRACKERS` in settings.ts: `enabled`, `forgePrice`, `tierOdds`, `crateChance`, `slots`, `forgedTradeDays`, `voidDays`, `popMs`. The
+`TRACKERS` in settings.ts: `enabled`, `forgePrice`, `tierOdds`, `crateChance`, `slots`, `forgedTradeDays`, `voidDays`, `popMs`, `popsWaiting`, `popsPerGame`,
+`roundCounts`, `roundEvery`. The
 Item Forger: `QUESTS.forger` (`target` 5, `xp` 250, `forges` 1, `forgeCrates` 1); the Forge Crate: `FORGE_CRATE_ID`, `FORGE_CRATE_NAME`.
 
 ## Stored
@@ -156,7 +159,7 @@ Crate": opened once, forgeable non-rider `no_trade` copy, the etching roll, refu
 `scoresheets.test.ts` (its pool and roll). E2E: `e2e/scoresheets.spec.ts` (the window greyed with why; one bought, kept, an answer
 lost, used, worn, a replace; the Inventory's mark and plate; the picker's 60 items scrolled, a slow etch, the back gesture; the first etching from the pop-up, its answers lost, and from his empty picker; the Item Forger's 5th
 game, the crate's reveal, a trade refusing its copy; a 1 v 1's
-capture popping for both players, Focus mode hiding it, a pawn's tap); `e2e/perf.spec.ts` "the blacksmith on a slow phone" and "the 1 v 1's
+capture popping for both players once, a round number, a game in Focus mode (none of it, and it still counts), a pawn's tap; the full tap card, the end page's line, a profile's tile); `e2e/perf.spec.ts` "the blacksmith on a slow phone" and "the 1 v 1's
 scoresheet pops on a slow phone" (@perf). Scenes: `forge-*`, `scoresheet-*`, `duel-etch-*`, `forger-quest`, `forger-done`,
-`forge-crate-reveal`. Unit (part 3): core's pops and `etchingNow`; the server's worn crate etchings (queue and Cup), the test ladder's
+`forge-crate-reveal`. Unit (part 3): core's pops, `roundPassed`, `bestCount` and `etchingNow`; the server's worn etchings (queue and Cup), the test ladder's
 seat without them.

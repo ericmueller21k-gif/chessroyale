@@ -79,6 +79,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   Settings' "Show the walkthrough again" brings it back). `?tour=1` reopens it. Its last slide's crates: "Level 5" and "25 games", a guest's both "Sign in". While it's open, the Welcome Crate's
   notice waits under it (`onOpenChange`, Nov 27). Decision: [2026-11-07-walkthrough-v2.md](../decisions/2026-11-07-walkthrough-v2.md).
   The light is measured in the walkthrough's own px (a tablet's page is moved or zoomed), and "Tap anywhere to continue" goes under the box when it's at the top ([2026-12-22-layout-windows.md](../decisions/2026-12-22-layout-windows.md)).
+  A new account that goes straight into its first tutorial never sees it (tutorial.md, "New accounts", Dec 30).
   **It comes first (Eric, Dec 8; [2026-12-09-walkthrough-first.md](../decisions/2026-12-09-walkthrough-first.md)):** home knows it's due from its first draw
   (`walkthroughDue`, so `tourUp` is never late), and every pop-up that opens by itself waits under it: Daily Quests decides only once it closes
   (`useQuests`'s `wait`) and then opens if still due, in the same visit; the Weekly Cup and the Welcome Crate's notice as before, and your account's one-time notices (chat moderation's, points back, a chargeback) aren't drawn while it's up. It never opens over a
@@ -119,7 +120,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     **Solo queue** (the public queue), **Party** (Nov 16, [decision](../decisions/2026-11-16-crowd-party.md): PLAY opens your party's queue screen, idle: your seat,
     up to 7 friends' (`CROWD_PARTY_MAX` = 8), "+" opens your friends sheet, "…" an invite out; the leader's Find match queues all
     into the public matchmaking on one team; members see "Waiting for <leader>" greyed; all seven friends in, the leader reads "Your party is full: tap Find match"; its connection down:
-    "Connecting…", Find match and Cancel greyed; Find match greyed from the tap to the party's answer, and a link lost between, or no answer in 10 s, says "Your search didn't start" (Dec 30); signing out leaves the party, and any online game this page is in, waits for or only remembers, first; back and Leave leave; the screen stays through the fill; a reload goes back to it and its lobby; a search stopped with everyone
+    "Connecting…", Find match and Cancel greyed; Find match greyed from the tap to the party's answer, and a link lost between, or no answer in 10 s, says "Your search didn't start" (Dec 30); signing out leaves the party, and any online game this page is in, waits for or only remembers, first, and the session ends only once those leaves are said (`partingsSaid`, 4 s at most); back and Leave leave; the screen stays through the fill; a reload goes back to it and its lobby; a search stopped with everyone
     away says so on top (`.fd-notice`, its X); `screens/CrowdParty.tsx`) and **Bots** (you and 99 bots in your
     browser: PLAY opens **the Bot level box**, [2026-11-09-home-modes-bot-level.md](../decisions/2026-11-09-home-modes-bot-level.md):
     My level, Very easy … Very hard, Random, each with its average; OK greyed until a pick, remembered on the device, `BOT_LEVELS`;
@@ -374,7 +375,9 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     one on the wide page, a dash for none or if banned or boss-flagged; on your own profile's card too); **Challenge** (today's invite) and **Add Friend** (today's request), and under them **Trade** (Dec 16, friend trades: only where trading
     is open to you, the switch or an admin while it's off; greyed until you're friends; its count of their trades waiting for you; it opens the
     trade page over the profile: [shop.md](shop.md), "Friend trades"), all greyed on your
-    own page, for a guest, while loading and for someone you blocked; then three cards: **Ranked Standing** (1v1 / 50 v 50 /
+    own page, for a guest, while loading and for someone you blocked. **Yours alone** (Dec 30, [your two pages](../decisions/2026-12-30-rank-tap-profile-tab.md)):
+    no •••; in its place a gold tab out of the top card (a phone's, off the screen's edge), "Viewing public profile", and under it **View private profile**,
+    your own page: one step back if you came from it, as View public profile there is (`turnProfile`, front-steps.ts). Then three cards: **Ranked Standing** (1v1 / 50 v 50 /
     Squads menu, "Season 1": the mode's emblem, tier and division, RP, peak rank, then 1 v 1's win rate, W / L and win streak, or 50 v 50's and
     Squads' matches, 1st places and "1st %" (their share, the ladder's word; R2, Dec 5: `crowdRank`, `squadsRank`, `modeStats`); "Placement 2/5", "Unranked", "Banned" and
     "Not ranked right now" (a mode's rank resting) in the same room), **Recent Matches** (the last five games in any mode, a ranked 1 v 1's,
@@ -391,7 +394,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     rating's number, no rank name) and "Top N%" (once `percentileMinPlayers` have ratings; up to `percentileKeepMs` old from `percentileKeepFrom` of them), your coins, Edit name & icon, inventory,
     Friends, the rating chart, stats (Crowd, Boss raid), "Boss tiers beaten" (online raids only: a solo win is the browser's word),
     recent matches, what you wear, a "1 V 1" section (your rank, tier, division and RP, or "Placement N/5", and your record), Quick
-    chat, Settings; **View public profile** at its top opens yours as others see it. A bot or someone with no account gets a card
+    chat, Settings; **View public profile** at its top opens yours as others see it. Your rank on both pages and on home's card opens the Ranks
+    pop-up (`RankTap`, [ranked.md](ranked.md)). A bot or someone with no account gets a card
     that says so.
 - **Ranked 1 v 1's way in** ([ranked.md](ranked.md)): `/1v1` queues in one tap; the home screen's button (not built
   yet) calls `startRanked1v1()` (`packages/app/src/duel.ts`) and shows `ranked1v1Label()` (`packages/app/src/ranked.ts`:

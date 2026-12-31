@@ -4,7 +4,7 @@ import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Fragment, createPortal, memo } from "preact/compat";
 import { BOSS_PARTY, BOSS_POWERS, championDown, isTowerItem, type ItemLook } from "@chessroyale/core";
-import { PARTY_COLORS } from "../board/logic.ts";
+import { BOARD_SIZED, PARTY_COLORS } from "../board/logic.ts";
 import { bossRules, hangOnClock, hangOnTimeline, stormOn } from "@chessroyale/chess";
 import { account } from "../account.ts";
 import { adminTools } from "../admin-tools.ts";
@@ -536,7 +536,12 @@ function lineUpWithBoard(dock: HTMLElement, onBeside?: (beside: boolean) => void
   const watch = new ResizeObserver(place);
   watch.observe(board);
   watch.observe(dock);
-  return () => watch.disconnect();
+  // (And as the board sizes itself, so a turned phone's first frame has the bar and the row at its new width.)
+  wrap.addEventListener(BOARD_SIZED, place);
+  return () => {
+    wrap.removeEventListener(BOARD_SIZED, place);
+    watch.disconnect();
+  };
 }
 
 /** Your move's clock (BossDock's `clock`): it runs from `startsAt` to `deadline`, standing still while `frozen`. */

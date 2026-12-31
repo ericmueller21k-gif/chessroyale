@@ -1,6 +1,7 @@
 import { TUTORIAL, itemDef, type LockerCopy, type TutorialPartId } from "@chessroyale/core";
 import { account } from "../account.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
+import { finishedTutorials } from "./progress.ts";
 
 /**
  * The free crate each finished part gives (Dec 27; server tutorial-crate.ts): which ones wait. The server says which have been opened. One
@@ -40,6 +41,9 @@ export const anyCrateWaits = (): boolean => TUTORIAL.parts.some(crateWaits);
 
 /** Whether this crate is the account's first one shown here, so the walk through the locker comes after it. */
 export const firstCrate = (part: TutorialPartId): boolean => !(opened() ?? []).some((c) => c.part !== part && !unseen().includes(c.part));
+
+/** Whether playing this part to its end still gives its free crate. */
+export const crateToEarn = (part: string): boolean => TUTORIAL.parts.some((p) => p === part) && !!opened() && !!account().profile?.locker && !finishedTutorials().some((p) => p === part);
 
 /** Whether a part finished here has its free crate on its way: the server hasn't got the finish yet (no connection, say). */
 export const crateComing = (part: TutorialPartId): boolean => !!opened() && !!account().profile?.locker && !account().profile?.tutorials?.includes(part);

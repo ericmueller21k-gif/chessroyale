@@ -582,8 +582,9 @@ inventory only while they're friends. Both sides' open trades count toward `open
   `Shop.tsx` into `.shop-head` when the Crates tab is open (Dec 6: the Crates tab and every crate page, both inside it, show it in the coins pill, at its right end past the "+"; the pill keeps one size on all three tabs and the ring takes no room of its own). A tap opens a short message box (the inventory's dialog look, `role="dialog"`): **"Crates are chance, like
   gambling. Only spend money you're okay losing."**, with a Close button (Escape and a tap outside close it too). Eric approved the
   wording; the ring and the box are the same in light and dark. Guard: `e2e/crate-banner.spec.ts`, "the gambling warning's red ring…".
-- **The inventory** keeps each item you own (its color, blemish and seed) and what's equipped in each slot; it can
-  delete items. God King effects from the shop are worn there too.
+- **The inventory** keeps each item you own (its color, blemish and seed) and what's equipped in each slot. God King effects from the shop are worn there too.
+  **Deleting is off** (Dec 30, [2026-12-30-inventory-filters.md](../decisions/2026-12-30-inventory-filters.md); `INVENTORY.deleting`): a hold or a right-click on an item does nothing; the dialog and `/api/locker/delete` stay.
+  Its second row (`.locker-trade`) is small buttons: All, Tradeable, Not tradeable and, where the server sends your scoresheets, Etched (the tiles with the paper's mark; an etched copy never stacks).
 - **A tap answers at once** (Nov 30; [2026-11-30-inventory-tap-instant.md](../decisions/2026-11-30-inventory-tap-instant.md); `equipLockerItem`
   in `account.ts`, `LOCKER_SAVE`): the pick shows the same frame (Worn, the preview), "Updating your look…" at the preview's bottom left
   (`.locker-saving`, its place always there) until saved; the saves go one at a time, so a second tap while one saves wins; a failed save puts
@@ -600,7 +601,7 @@ inventory only while they're friends. Both sides' open trades count toward `open
   ([2026-10-31-admin-owns-all.md](../decisions/2026-10-31-admin-owns-all.md)). Nov 7: the inventory's preview is one pawn in your default color (W/B picker, bottom right, `Crates.tsx` `LockerPanel`), and the God King tab is gone (its effects stay under All). Dec 2: the six slot tabs stay on one row at 360 px (4 px side padding; check in `e2e/shop.spec.ts`, [2026-12-02-layout-sweep.md](../decisions/2026-12-02-layout-sweep.md)).
 - **Rare frames and the item preview** (Nov 27; [2026-11-27-rare-frames-preview.md](../decisions/2026-11-27-rare-frames-preview.md)):
   Legendary tiles wear a gold frame, Mythic a diamond one (`ITEM_FRAMES`, `frameClass` in settings.ts), in the inventory and a crate's lists.
-  An inventory tile's magnifier (`.locker-peek`; the tile's tap still wears it) or a crate's item row opens `ItemPreview` (Crates.tsx): your
+  An inventory tile's magnifier (`.locker-peek`; the tile's tap still wears it), an etched tile's paper (`.locker-paper`, its tap area; Dec 30) or a crate's item row opens `ItemPreview` (Crates.tsx): your
   pawn wearing or riding just that item (`Avatar`), its name, tier and finish, Close or Escape. Guard: `e2e/shop.spec.ts`, "rare frames".
 - **The icon builder** (the profile): a 48 × 48 pixel drawing with a paint bucket and undo (`UNDO_STEPS`), saved as a
   small PNG data URL (at most 16 KB, checked by the server).

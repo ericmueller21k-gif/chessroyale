@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { FORGE_CRATE_ID, FORGE_LINES, TRACKERS, TRADE_LINES, WEEKLY_CUP, WELCOME_CRATE_ID, forgeCrateItems, forgeable, itemDef, shortOfCoins, tierEtchings, tradeDay } from "@chessroyale/core";
+import { FORGE_CRATE_ID, FORGE_LINES, ITEM_SLOTS, TRACKERS, TRADE_LINES, WEEKLY_CUP, WELCOME_CRATE_ID, forgeCrateItems, forgeable, itemDef, shortOfCoins, tierEtchings, tradeDay } from "@chessroyale/core";
 import { createGuest, ensureSchema, grantReward, publicProfile, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { applyOp, cond, deleteItems, ledgerAccount, ledgerMismatches, leg, newId } from "../src/ledger.ts";
 import { lockerState, openCrate } from "../src/locker.ts";
 import { NO_FORGE_CRATE, buyForge, openForgeCrate, seenForgeCrate, useForge } from "../src/scoresheets.ts";
-import { countStatements, etchingsOf, foldEtchings, forgesOf, voidEtchings, wornEtchingsOf } from "../src/scoresheets-store.ts";
-import { duelEntrant } from "../src/ranked.ts";
+import { countStatements, etchingsAdded, etchingsOf, foldEtchings, forgesOf, voidEtchings, wornEtchingsOf, wornInGame } from "../src/scoresheets-store.ts";
+import { duelEntrant, duelGameKey } from "../src/ranked.ts";
 import { confirmTrade, oneTrade, openTrade, setOffer, setReady, type TradeCtx } from "../src/trades.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -295,6 +295,19 @@ describe("counts by game: written once, a ban's take-back, the fold, a deleted c
     expect((await on(sql, ann, cane)).map((e) => [e.count, e.moves, e.checks])).toEqual([[2, 7, 1]]);
     expect(countStatements(ann, "duel:3", T0, {})).toEqual([]);
   });
+  it("the end page's \"+N\" (Dec 30): what one game added, by its code, never an earlier game's, another player's or an old one's", async () => {
+    const { sql, ann, bo, cane, kind } = await worn();
+    const game = (key: string, at: number, count: number) => sql.batch(countStatements(ann, key, at, { [kind]: { count, moves: 0, checks: 0 } }));
+    const { id } = (await on(sql, ann, cane))[0]!;
+    await game(duelGameKey("AAAAA-x1"), T0, 100);
+    await game("BBBBB:1", T0 + 1, 3);
+    await game("BBBBB:2", T0 + 2, 2);
+    await game("CCCCC:1", T0 - 5, 9);
+    const added = (user: string, code: string) => etchingsAdded(sql, user, code, T0 - 1);
+    expect(await added(ann, "AAAAA")).toEqual({ [id]: { plus: { count: 100, moves: 0, checks: 0 }, later: { count: 5, moves: 0, checks: 0 } } });
+    expect(await added(ann, "BBBBB"), "a code used again: its last game").toEqual({ [id]: { plus: { count: 2, moves: 0, checks: 0 }, later: { count: 0, moves: 0, checks: 0 } } });
+    for (const [user, code] of [[ann, "CCCCC"], [ann, "DDDDD"], [ann, "%"], [bo, "AAAAA"]] as const) expect(await added(user, code), code).toEqual({});
+  });
   it("a ban takes back what the banned player's games added, wherever the copy is now; the fold keeps the count shown", async () => {
     const { sql, ann, cane, kind } = await worn();
     await sql.batch(countStatements(ann, "old", T0 - (TRACKERS.voidDays + 1) * DAY, { [kind]: { count: 4, moves: 4, checks: 4 } }));
@@ -440,7 +453,7 @@ describe("the Forge Crate (the Item Forger quest's, part 4)", () => {
   });
 });
 
-describe("a 1 v 1's players carry their worn crate etchings (part 3, Dec 17: the pop and the tap view)", () => {
+describe("a 1 v 1's players carry their worn etchings (part 3, Dec 17: the pop and the tap view; the forged ones too, Dec 30)", () => {
   /** Ann wears a cane with its crate's Rooks taken (1,235 folded, +2 from a listed game) and a forged etching, and a hat with none. */
   async function dressed() {
     const { sql, ids } = await world();
@@ -454,18 +467,30 @@ describe("a 1 v 1's players carry their worn crate etchings (part 3, Dec 17: the
     return { sql, ann, bo, cane };
   }
   const ROOKS = [{ slot: "weapon", etching: "rooks", tier: "silver", count: 1237, moves: 0, checks: 0 }];
-  it("the queue's entrant: only the crate's own etching (never a forged one), with its counts now, where scoresheets are open to them", async () => {
+  /** The forged Gold one (the tier's first), in its own field: an app from before Dec 30 reads `etchings` as one an item. */
+  const FORGED = [{ slot: "weapon", etching: tierEtchings("gold")[0]!.id, tier: "gold", count: 0, moves: 0, checks: 0 }];
+  it("the queue's entrant: the crate's own etching and the forged ones apart, with their counts now, where scoresheets are open to them", async () => {
     const { sql, ann } = await dressed();
-    expect((await duelEntrant(sql, { id: ann, name: "Ann" }, T0, true)).player.etchings).toEqual(ROOKS);
+    const { etchings, forged } = (await duelEntrant(sql, { id: ann, name: "Ann" }, T0, true)).player;
+    expect({ etchings, forged }).toEqual({ etchings: ROOKS, forged: FORGED });
     // (TRACKERS.enabled is off: anyone but an admin has none sent.)
     expect(TRACKERS.enabled).toBe(false);
-    expect((await duelEntrant(sql, { id: ann, name: "Ann" }, T0, false)).player).not.toHaveProperty("etchings");
+    const player = (await duelEntrant(sql, { id: ann, name: "Ann" }, T0, false)).player;
+    expect(player).not.toHaveProperty("etchings");
+    expect(player).not.toHaveProperty("forged");
   });
   it("the Weekly Cup's read: several players at once, only those with any; a copy worn in a slot that isn't its own is left out", async () => {
     const { sql, ann, bo, cane } = await dressed();
-    expect(await wornEtchingsOf(sql, [ann, bo])).toEqual(new Map([[ann, ROOKS]]));
+    expect(await wornEtchingsOf(sql, [ann, bo])).toEqual(new Map([[ann, { etchings: ROOKS, forged: FORGED }]]));
     await sql.run("UPDATE equipped_items SET slot = 'ride' WHERE item_id = ?", cane);
     expect(await wornEtchingsOf(sql, [ann, bo])).toEqual(new Map());
     expect(await wornEtchingsOf(sql, [])).toEqual(new Map());
+  });
+  it("a player with every slot full of etchings adds under 3 KB to a game's message", () => {
+    const e = (id: string, slot: number, etching: string) => ({ id, etching, tier: "silver" as const, slot, count: 1_000_000, moves: 0, checks: 0, madeAt: T0 });
+    const on = Object.fromEntries(ITEM_SLOTS.map((s) => [s, [e("a", 0, "bishops-by-bishop"), e("b", 1, "knights-by-knight"), e("c", 2, "bishops-by-knight")]]));
+    const worn = wornInGame(Object.fromEntries(ITEM_SLOTS.map((s) => [s, s])), on);
+    expect([worn.etchings?.length, worn.forged?.length]).toEqual([ITEM_SLOTS.length, 2 * ITEM_SLOTS.length]);
+    expect(JSON.stringify(worn).length).toBeLessThan(3_000);
   });
 });

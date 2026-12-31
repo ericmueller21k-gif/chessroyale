@@ -354,21 +354,38 @@ const PUZZLES_HIDDEN_KEY = "brc.searchPuzzlesHidden";
 
 /**
  * "Hide puzzles" on the search screens (Eric, Dec 21; components/SearchPuzzle.tsx usePuzzles): the device's copy of the account's choice
- * (Dec 26, account.ts puzzlesHidden), for before the account has loaded and for one that never chose.
+ * (Dec 26, account.ts puzzlesHidden), for before the account has loaded and for one that never chose. Null: nothing chosen on this device.
  */
-export function searchPuzzlesHidden(): boolean {
+export function searchPuzzlesChoice(): boolean | null {
   try {
-    return localStorage.getItem(PUZZLES_HIDDEN_KEY) === "1";
+    const kept = localStorage.getItem(PUZZLES_HIDDEN_KEY);
+    return kept === null ? null : kept === "1";
   } catch {
-    return false;
+    return null;
   }
 }
+
+/** Never chosen is hidden (Eric, Dec 30: "We can just hide puzzles by default"). */
+export const searchPuzzlesHidden = (): boolean => searchPuzzlesChoice() ?? true;
 
 export function setSearchPuzzlesHidden(hidden: boolean) {
   try {
     localStorage.setItem(PUZZLES_HIDDEN_KEY, hidden ? "1" : "0");
   } catch {
     // Not important.
+  }
+}
+
+/** The search's "Want puzzles while you wait?" (SearchPuzzle.tsx ShowPuzzles), once per account on this device: true the first time it's asked for. */
+export function firstPuzzlesOffer(uid: string): boolean {
+  const key = `brc.puzzlesOffered.${uid}`;
+  try {
+    if (localStorage.getItem(key)) return false;
+    localStorage.setItem(key, "1");
+    return true;
+  } catch {
+    // (No storage: it couldn't be kept to once.)
+    return false;
   }
 }
 

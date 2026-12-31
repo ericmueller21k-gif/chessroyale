@@ -3,7 +3,7 @@ import { BackStep } from "../back-steps.ts";
 import { PASSWORD, passwordLengthProblem } from "@chessroyale/core";
 import { t, told } from "../i18n/index.ts";
 import { useKeyboardRoom } from "../keyboard-room.ts";
-import { askForPassword, savePassword, signOut } from "../account.ts";
+import { account, askForPassword, savePassword, signOut } from "../account.ts";
 import { useAccount } from "../screens/Profile.tsx";
 import { Fit } from "./Fit.tsx";
 
@@ -18,6 +18,8 @@ export function PasswordCard() {
 }
 
 function Card({ name, has, fresh }: { name: string; has: boolean; fresh: boolean }) {
+  /** The account it opened for, and saves to. */
+  const [user] = useState(() => account().profile?.user.id);
   const [old, setOld] = useState(has && !fresh);
   const [now, setNow] = useState("");
   const [next, setNext] = useState("");
@@ -35,9 +37,12 @@ function Card({ name, has, fresh }: { name: string; has: boolean; fresh: boolean
   }, []);
   const save = async () => {
     if (busy) return;
+    // (Open till it's signed out, its button greyed: Dec 30.)
     if (again) {
-      close();
-      return void signOut();
+      setBusy(true);
+      return signOut()
+        .then(close, (e: Error) => setBad(told("signin", e.message)))
+        .finally(() => setBusy(false));
     }
     const short = passwordLengthProblem(next);
     if (old && !now) return setBad(t("signin.up.noNow"));
@@ -45,7 +50,7 @@ function Card({ name, has, fresh }: { name: string; has: boolean; fresh: boolean
     setBusy(true);
     setBad(null);
     try {
-      await savePassword(next, old ? now : null);
+      await savePassword(user, next, old ? now : null);
       close();
     } catch (e) {
       // (The code's 15 minutes are over: the password it has is needed after all.)

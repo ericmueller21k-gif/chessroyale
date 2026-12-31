@@ -72,5 +72,6 @@
   "queue.stars": "Сложность: {n} из 5 звёзд",
   "queue.hidePuzzles": "Убрать задачи",
   "queue.showPuzzles": "Показать задачи",
+  "queue.offerPuzzles": "Задачи, пока ждёте? Нажмите здесь.",
   "queue.squads": "Отряды · 8 отрядов × 4"
 }

@@ -72,5 +72,6 @@
   "queue.stars": "Difficulté : {n} étoiles sur 5",
   "queue.hidePuzzles": "Masquer",
   "queue.showPuzzles": "Voir les puzzles",
+  "queue.offerPuzzles": "Des puzzles en attendant ? Touchez ici.",
   "queue.squads": "Escouades · 8 équipes de 4"
 }

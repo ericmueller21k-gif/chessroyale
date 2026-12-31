@@ -57,16 +57,18 @@ const BIRTH: readonly (readonly [shaped: number, wide: number, tall: number, lea
   [0, 0.1, -0.1, 0], [0, -0.12, 0.14, 1], [0, 0.12, -0.1, -1], [0.12, -0.1, 0.12, 1], [0.25, 0.1, -0.06, 2], [0.4, -0.04, 0.12, 1],
   [0.55, 0.08, -0.05, -1], [0.7, -0.08, 0.12, -1], [0.85, 0.1, -0.08, 0], [1, -0.08, 0.1, 1],
 ];
+/** The queen's crown is held in as she takes her last shape: any wider, it crosses the board's edge as she leaves his breath on a large computer window. */
+const heldIn = (l: HoneyLook): HoneyLook => (l.piece === "queen" && (l.shaped ?? 1) > 0.8 ? { ...l, wide: Math.min(l.wide ?? 0, -0.1), lean: 0 } : l);
 const born = (piece: HoneyPiece): Anim => ({
   loop: false,
   frames: [
     ...BIRTH.map(([shaped, wide, tall, lean], i): Frame => ({
       ms: 90,
-      layers: [honey(shaped ? { piece, shaped, wide, tall, lean, drips: shaped > 0.6 ? [[0, 2]] : [] } : { wide, tall, lean })],
+      layers: [honey(shaped ? heldIn({ piece, shaped, wide, tall, lean, drips: shaped > 0.6 ? [[0, 2]] : [] }) : { wide, tall, lean })],
       ...(i === 0 ? { cue: "born" } : {}),
     })),
     // (Then as it bobs.)
-    { ...fly(piece).frames[0]!, ms: 90 },
+    { ms: 90, layers: [honey(heldIn({ piece, wide: 0, tall: 0, lean: 0, drips: HANGS[0]! }))] },
   ],
 });
 

@@ -37,6 +37,7 @@ import { closeOnTop, OnTop, queueBack } from "./back-steps.ts";
 import { goToRoom } from "./town/spot.ts";
 import { closeSignUp, goSignUp, guestTap, openSignUp, setSignUpRoute } from "./signup-prompt.ts";
 import { useTrialOver } from "./trial.ts";
+import { turnProfile } from "./front-steps.ts";
 import { PickName } from "./screens/PickName.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { noteGameFinished } from "./first-games.ts";
@@ -51,6 +52,7 @@ import { DuelScreen } from "./components/DuelScreen.tsx";
 import { focusFor } from "./scoresheets/focus.ts";
 import { inviteToast, onFriendsChange, setInviteHost } from "./friends.ts";
 import { busyChanged, holdTutorials, setBusy } from "./tutorial/open.ts";
+import { noteTutorialsBusy } from "./tutorial/take-in.ts";
 import { FriendsScreen } from "./screens/Friends.tsx";
 import { SettingsScreen } from "./screens/Settings.tsx";
 import { COMPUTER as TOWN_FRAMED, TownPage, WorldFrame, type BotGameAsk, type Stand } from "./town/TownPage.tsx";
@@ -1851,7 +1853,7 @@ export function App() {
     if (gameOn) return keepingPage(gameOn);
   }, [gameOn, match?.phase.kind, squads?.lobby?.phase]);
   // (After the one above: a search it starts is known by then. The tower's party and an invite's toast change without the app being drawn.)
-  useEffect(busyChanged);
+  useEffect(() => (busyChanged(), noteTutorialsBusy()));
   useEffect(() => {
     const off = [onTowerParty(busyChanged), onFriendsChange(busyChanged)];
     return () => off.forEach((f) => f());
@@ -2267,13 +2269,12 @@ export function App() {
   useEffect(() => {
     if (bossPartyLinkCode) history.replaceState(null, "", `/boss${location.search}`);
   }, []);
-  // (A Boss Battle party this device still remembers from before Dec 17: its note once on the Boss Battle screen, then forgotten.)
+  // (A Boss Battle party this device still remembers from before Dec 17: forgotten without a word. Eric, Dec 30: "That party has closed."
+  // came up on Boss Battle, and he had been in no party.)
   useEffect(() => {
     const code = currentParty("boss");
-    if (!raidOpen || match || !code) return;
-    forgetParty(code, "boss");
-    setSquadsNote(t("notices.partyClosed"));
-  }, [raidOpen, !!match]);
+    if (code) forgetParty(code, "boss");
+  }, []);
   /** `typed`: a code from the join form, so with no such party it may be a slip: "There's no party with that code." (Dec 30). */
   const joinParty = async (code: string, typed = false) => {
     setPartyError(null);
@@ -3481,7 +3482,7 @@ export function App() {
   const started = !!(match || twoBoards || duel || duelQueue || squads || awayMatch || awaySquads || inLine || watching || showAutoChess || party || partyOpen || crowdParty || townLayer) || loading;
   setBusy(
     () =>
-      started || rejoining || (!!startAgain && !startedAgain.current) || invite === "checking" || !duelLinkUsed.current || !!towerParty() || !!inviteToast(),
+      started || rejoining || (!!startAgain && !startedAgain.current) || invite === "checking" || (!duelLinkUsed.current && (!!duelRejoin || !!duelLinkCode || duelQueueLink || !!savedDuelQueue())) || !!towerParty() || !!inviteToast(),
   );
   // What you're doing, for friends' lists (the friends page's "In Chess Town", Eric, Nov 11): a match's mode, a queue or lobby
   // waiting, the town, auto chess, else the front door's pages ("On the home screen").
@@ -3748,7 +3749,8 @@ export function App() {
   const townLayerNode = (l: NonNullable<typeof townLayer>) => {
     const label = t(({ friends: "home.playWithFriends", quests: "menu.quests", shop: "menu.shop", profile: "menu.profile", ladder: "menu.ladder" } as const)[l.page]);
     const page = profileOpen ? (
-      <PlayerProfileScreen target={profileOpen} onBack={profileBack} />
+      // (Your public page over your own, the layer's: "View private profile" is that one again.)
+      <PlayerProfileScreen target={profileOpen} onBack={profileBack} onTurn={(to) => (l.page === "profile" && !to.public ? profileBack() : openProfile(to))} />
     ) : l.page === "shop" ? (
       <ShopScreen initial={l.tab === "shop" ? undefined : l.tab} onTab={(tab) => setTownLayer((now) => (now?.page === "shop" ? { ...now, tab } : now))} onBack={closeTownLayer} onHandbook={townNav.handbook} />
     ) : l.page === "profile" ? (
@@ -4596,6 +4598,7 @@ function ProfilePage({
     <PlayerProfileScreen
       target={target}
       onBack={() => pageBack(profileBack)}
+      onTurn={turnProfile}
       onLocker={onLocker}
       onSettings={onSettings}
       onShop={onShop}

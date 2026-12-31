@@ -18,6 +18,7 @@ import {
   combSafeMoves,
   combStays,
   combSprung,
+  honeyDueAt,
   honeyLands,
   honeyShape,
   jobEscapes,
@@ -35,8 +36,8 @@ import type { Battle } from "../src/bosses/base.ts";
 import { KIT_OPENING, crowdPick, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
 
 /**
- * Bramble (bosses/bramble.ts; docs/decisions/2026-12-27-bramble-rules.md): his honey bubbles (one a minute of battle time, popping or
- * landing at the end of his turn, no message saying which) and his honeycomb (laid at the start of his turn, the first piece of the
+ * Bramble (bosses/bramble.ts; docs/decisions/2026-12-27-bramble-rules.md): his honey bubbles (by the battle's clock, popping or
+ * landing at the end of his turn, no message saying which; docs/decisions/2026-12-30-bramble-bubbles.md) and his honeycomb (laid at the start of his turn, the first piece of the
  * crowd's to move onto it sealed and eaten), and how the judge, the bots, the hints and the God King count it.
  */
 
@@ -90,12 +91,34 @@ describe("Bramble on the roster", () => {
 });
 
 describe("his honey bubbles", () => {
-  it("one a minute of battle time, asked for at his next turn, gone at its end; several waiting go one a turn", async () => {
+  /** A secret of his that does as asked. */
+  const secretFor = (want: (st: { secret: number; sent: number; landed: number; queens: true }) => boolean, sent = 0, landed = 0) =>
+    Array.from({ length: 500 }, (_, i) => i).find((secret) => want({ secret, sent, landed, queens: true }))!;
+  /** The shapes of a battle's first `n` bubbles, and the numbers (from 1) of those that landed; `room`: whether bubble `k` would find a square. */
+  const played = (secret: number, n: number, room: (k: number) => boolean = () => true) => {
+    const shapes: string[] = [];
+    const landed: number[] = [];
+    for (let sent = 0; sent < n; sent++) {
+      const st = { secret, sent, landed: landed.length, queens: true as const };
+      shapes.push(honeyShape(st));
+      if (honeyLands(st) && room(sent + 1)) landed.push(sent + 1);
+    }
+    return { shapes, landed };
+  };
+
+  it("the first after a minute of battle time, then one every 90 seconds, asked for at his next turn, gone at its end; several waiting go one a turn", async () => {
+    expect([0, 1, 2, 3].map((n) => honeyDueAt(5000, n) - 5000)).toEqual([60_000, 150_000, 240_000, 330_000]);
     const b = battle({ seed: 5 });
+    // (His first bubble is the one to land: a pawn. With no answer it pops.)
+    onPosition(b.r, fenOf(b.r), { secret: secretFor((st) => honeyLands(st)) });
     await crowd(b.r);
     expect(b.r.balloonAsk()).toBeNull();
     b.r.applyBossMove(anyMove(b.r));
-    b.tick(S.honeyEverySec * 1000 + 1);
+    b.tick(S.honeyFirstSec * 1000 - 1);
+    await crowd(b.r);
+    expect(b.r.balloonAsk()).toBeNull();
+    b.r.applyBossMove(anyMove(b.r));
+    b.tick(1);
     await crowd(b.r);
     const ask = b.r.balloonAsk();
     expect(ask).toMatchObject({ shape: "p", blocks: [] });
@@ -116,34 +139,95 @@ describe("his honey bubbles", () => {
     }
   });
 
-  it("lands about landPct of the time, at most landMax a battle; a pawn until one has landed, then by honeyOdds, never a queen", () => {
+  it("one pawn lands from his first four bubbles, each as likely, one more from the 11th to 13th, and never a third", () => {
+    const N = 12_000;
+    const [first, second]: Record<number, number>[] = [{}, {}];
+    for (let i = 0; i < N; i++) {
+      const { shapes, landed } = played(i * 7919, 40);
+      expect(landed).toHaveLength(2);
+      expect(landed.map((k) => shapes[k - 1])).toEqual(["p", "p"]);
+      first![landed[0]!] = (first![landed[0]!] ?? 0) + 1;
+      second![landed[1]!] = (second![landed[1]!] ?? 0) + 1;
+    }
+    expect(Object.keys(first!).map(Number)).toEqual([1, 2, 3, 4]);
+    expect(Object.keys(second!).map(Number)).toEqual([11, 12, 13]);
+    for (const n of Object.values(first!)) expect(Math.abs(n / N - 1 / 4)).toBeLessThan(0.02);
+    for (const n of Object.values(second!)) expect(Math.abs(n / N - 1 / 3)).toBeLessThan(0.02);
+  });
+
+  it("with no square for it, every second bubble is a pawn that tries again, rooks and queens between them, and one lands soon after a square opens", () => {
+    const between: Record<string, number> = {};
+    for (let i = 0; i < 600; i++) {
+      const secret = i * 7919;
+      const pick = played(secret, 4).landed[0]!;
+      const { shapes, landed } = played(secret, 40, () => false);
+      expect(landed).toEqual([]);
+      shapes.slice(pick - 1).forEach((k, n) => (n % 2 ? (between[k] = (between[k] ?? 0) + 1) : expect(k).toBe("p")));
+      // (Room from the 7th on: the 7th or 8th lands.)
+      const first = played(secret, 40, (k) => k >= 7);
+      expect([7, 8]).toContain(first.landed[0]);
+      expect(first.landed).toHaveLength(2);
+      // (From the 12th on: both, one after the other, and never a third.)
+      const late = played(secret, 40, (k) => k >= 12).landed;
+      expect(late).toHaveLength(2);
+      expect([12, 13]).toContain(late[0]);
+      expect(late[1]! - late[0]!).toBeLessThanOrEqual(2);
+    }
+    const all = Object.values(between).reduce((x, y) => x + y, 0);
+    for (const k of ["p", "n", "b", "r", "q"] as const) expect(Math.abs((100 * between[k]!) / all - S.honeyOdds[k]), k).toBeLessThan(2);
+  });
+
+  it("a bubble that pops is a pawn, knight, bishop, rook or queen by honeyOdds, from his secret alone; a queen or a rook always pops", () => {
     const N = 40_000;
-    const lands = Array.from({ length: N }, (_, i) => honeyLands({ secret: i * 7919, sent: i % 9, landed: 0 })).filter(Boolean).length;
-    expect((100 * lands) / N).toBeCloseTo(S.landPct, 0);
-    expect(Array.from({ length: 500 }, (_, i) => honeyLands({ secret: i * 7919, sent: 1, landed: S.landMax })).some(Boolean)).toBe(false);
     const count: Record<string, number> = {};
     for (let i = 0; i < N; i++) {
-      expect(honeyShape(i, { sent: i % 9, landed: 0 })).toBe("p");
-      const k = honeyShape(i * 104729, { sent: i % 9, landed: 1 });
+      const k = honeyShape({ secret: i * 104729, sent: 4 + (i % 6), landed: 1, queens: true });
       count[k] = (count[k] ?? 0) + 1;
     }
-    expect(Object.keys(count).sort()).toEqual(["b", "n", "p", "r"]);
-    for (const k of ["p", "n", "b", "r"] as const) expect(Math.abs((100 * count[k]!) / N - S.honeyOdds[k])).toBeLessThan(1);
+    expect(Object.keys(count).sort()).toEqual(["b", "n", "p", "q", "r"]);
+    for (const k of ["p", "n", "b", "r", "q"] as const) expect(Math.abs((100 * count[k]!) / N - S.honeyOdds[k])).toBeLessThan(1);
+    // (A battle begun before the queens were drawn: an app open since then would find no drawing of one.)
+    const queen = secretFor((st) => honeyShape(st) === "q");
+    expect(honeyShape({ secret: queen, sent: 0, landed: 0 })).toBe("r");
+  });
+
+  it("a queen's bubble asks the host for nothing and pops, whatever square is named", async () => {
+    const { r } = await due(secretFor((st) => honeyShape(st) === "q"));
+    expect(r.bossView()!.powers!.bramble!.shape).toBe("q");
+    expect(r.balloonAsk()).toBeNull();
+    r.applyBossMove("e7e6", undefined, { balloon: "a5" });
+    expect(kinds(r)).toEqual(["honeyPop"]);
+    expect(his(r)).toMatchObject({ sent: 1, landed: 0, last: { shape: "q", square: null } });
+  });
+
+  it("a battle begun under the rules before Dec 30 goes on: whatever it had counted, its next bubbles come and none lands past the second", async () => {
+    for (const [sent, landed] of [[6, 0], [6, 1], [9, 3]] as const) {
+      // (With none landed, a secret that makes this one a pawn.)
+      const { r } = await due(secretFor((st) => honeyShape(st) === "p", sent, landed));
+      const { queens: _new, ...old } = his(r);
+      const boss = r.state.boss!;
+      r.state = { ...r.state, boss: { ...boss, powers: { ...boss.powers!, bramble: { ...old, sent, landed, since: -1e9 } } } };
+      const ask = r.balloonAsk();
+      if (!landed) expect(ask).toMatchObject({ shape: "p" });
+      r.applyBossMove("e7e6", undefined, { balloon: "a5" });
+      expect(his(r)).toMatchObject({ sent: sent + 1, landed: landed + (landed ? 0 : 1) });
+      expect(his(r).last!.shape).not.toBe("q");
+    }
   });
 
   // (Black has lost a pawn and a knight; a7 to h7 and the empty squares behind them are his.)
   const ROOM = "r1bqkb1r/pp1ppppp/2n5/8/3P4/5N2/PPP2PPP/RNBQKB1R b KQkq - 0 6";
-  /** A secret whose first bubble lands (or pops). */
-  const secret = (land: boolean) => Array.from({ length: 200 }, (_, i) => i).find((i) => honeyLands({ secret: i, sent: 0, landed: 0 }) === land)!;
-  const due = async (land: boolean, fen = ROOM) => {
+  /** A secret whose first bubble is a pawn that lands (or one that pops). */
+  const secret = (land: boolean) => secretFor((st) => honeyShape(st) === "p" && honeyLands(st) === land);
+  const due = async (land: boolean | number, fen = ROOM) => {
     const b = battle({ seed: 5 });
     await crowd(b.r);
-    onPosition(b.r, fen, { secret: secret(land) });
-    b.tick(S.honeyEverySec * 1000 + 1);
+    onPosition(b.r, fen, { secret: typeof land === "number" ? land : secret(land) });
+    b.tick(S.honeyFirstSec * 1000 + 1);
     return b;
   };
 
-  it("the ask and the view are the same for one that lands and one that pops; it lands where the engines said, on a base", async () => {
+  it("the ask and the view are the same for a pawn that lands and one that pops; it lands where the engines said, on a base", async () => {
     const seen: string[] = [];
     for (const land of [true, false]) {
       const { r } = await due(land);

@@ -47,7 +47,11 @@ async function world(more: Record<string, unknown> = {}) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       return { status: res.status, body: (res.status === 302 ? null : await res.json().catch(() => null)) as any, location: res.headers.get("location") };
     };
-    const post = (path: string, body: unknown) => call(path, { method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify(body) });
+    /** (A request about the account says which account the page shows.) */
+    const post = async (path: string, body: object) => {
+      const shown = /^\/api\/me\/(email|password)$/.test(path) ? { user: (await call("/api/me")).body.user.id } : {};
+      return call(path, { method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify({ ...shown, ...body }) });
+    };
     return {
       jar,
       call,

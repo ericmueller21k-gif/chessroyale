@@ -54,8 +54,10 @@ const SMOKE_POWER: Partial<Record<string, PowerId>> = { smudgy: "repaint" };
  * Boingo's pie (Nov 12) needs one of your pieces with both squares diagonally behind it empty: 1.e4 leaves d3 and f3 open.
  * Chandy's lock-on starts with his first capture (Nov 16), and the knights' shuffle may give him nothing free to take before the
  * time runs out (main, Nov 16: "passive": false): 1.e4 and 2.Ba6 leave a bishop he takes at once (b7, the b8 knight or the c8 bishop).
+ * One first move of his keeps the bishop from a6, 1...b5 (Dec 30: again no lock-on seen): then 2.a4 leaves him a pawn. ("or": the first one
+ * the game takes.)
  */
-const SMOKE_FIRST: Partial<Record<string, string[]>> = { clown: ["e2e4"], chandy: ["e2e4", "f1a6"] };
+const SMOKE_FIRST: Partial<Record<string, string[]>> = { clown: ["e2e4"], chandy: ["e2e4", "f1a6 or a2a4"] };
 const desktop = () => test.info().project.name === "desktop";
 
 /** What the page's boss view has shown, watched every frame from the battle's start: event kinds, ultimates, phases. */
@@ -90,7 +92,8 @@ async function playOne(page: Page, done: Set<string>, first: string[] = []): Pro
   });
   if (!s || done.has(s.fen)) return null;
   // (His planned first moves while the game takes them, else a piece off Birdie's warned square, else a quiet one: chooseMove.)
-  const planned = first.length && takes(s.fen, s.allowed, first[0]!) ? first.shift() : undefined;
+  const planned = first[0]?.split(" or ").find((m) => takes(s.fen, s.allowed, m));
+  if (planned) first.shift();
   const warned = s.warned ? chooseMove(s.fen, { allowed: s.allowed, keep: (_, m) => m.from === s.warned, byName: true }) : null;
   await submitMove(page, planned ?? warned ?? chooseMove(s.fen, { allowed: s.allowed, byName: true }), s.fen);
   done.add(s.fen);

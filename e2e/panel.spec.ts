@@ -300,7 +300,7 @@ test("the chat tab's Team / All switch: both labels whole at 320, 360 and 390 px
   }
 });
 
-test("a phone's 50 v 50 box (Nov 1): at 390 × 750 the scoreboard starts under the reveal's one line, with four rows or more; Chat replaces it in the same box and Back returns to the same pick", async ({ browser }) => {
+test("a phone's 50 v 50 box (Nov 1): at 390 × 844 the scoreboard starts under the reveal's one line, with room for eight rows or more (two at 360 × 640); Chat replaces it in the same box and Back returns to the same pick", async ({ browser }) => {
   // (Eric, Nov 1, on his phone: the scoreboard right up against the vote results and filling the rest of the screen; the
   // chat a tab in the scoreboard's header, "‹ Back" to the scoreboard as it was picked.)
   test.setTimeout(6 * 60_000);
@@ -312,7 +312,7 @@ test("a phone's 50 v 50 box (Nov 1): at 390 × 750 the scoreboard starts under t
   await p.getByRole("button", { name: "PLAY", exact: true }).click();
   await expect.poll(() => p.evaluate(() => (window as any).match?.chat?.enabled ?? false), { timeout: 90_000 }).toBe(true);
   await expect.poll(() => phase(p), { timeout: 90_000 }).toMatch(/play|watching/);
-  await p.setViewportSize({ width: 390, height: 750 });
+  await p.setViewportSize({ width: 390, height: 844 });
   // Your team's move, then the reveal with your result line.
   const stopAt = Date.now() + 4 * 60_000;
   while (Date.now() < stopAt && !(await p.locator(".poll-result").isVisible().catch(() => false))) {
@@ -335,6 +335,11 @@ test("a phone's 50 v 50 box (Nov 1): at 390 × 750 the scoreboard starts under t
         result: box(".screen.game .poll-result"),
         under: box(".screen.game .under-board"),
         rows: [...document.querySelectorAll(".screen.game .mini-tower .tower-row")].filter((e) => (e as HTMLElement).offsetParent !== null).length,
+        // (The whole rows there's room for, from the first one's top to the box's foot.)
+        room: (() => {
+          const row = document.querySelector(".screen.game .under-board .tower-row")?.getBoundingClientRect();
+          return row ? Math.floor((document.querySelector(".screen.game .under-board")!.getBoundingClientRect().bottom - row.top) / row.height) : 0;
+        })(),
         pick: [...document.querySelectorAll(".screen.game .mini-tower .mini-pick.on")].map((e) => e.textContent)[0] ?? null,
         vh: innerHeight,
         under_mt: getComputedStyle(document.querySelector(".screen.game .under-board") ?? document.body).marginTop,
@@ -343,11 +348,13 @@ test("a phone's 50 v 50 box (Nov 1): at 390 × 750 the scoreboard starts under t
     });
   const reveal = await boxes();
   // The scoreboard's top is right under the result line (4 px at most), and fills the rest of the screen.
-  expect(reveal.vh, JSON.stringify(reveal)).toBe(750);
+  expect(reveal.vh, JSON.stringify(reveal)).toBe(844);
   expect(reveal.under!.t - reveal.result!.b, JSON.stringify(reveal)).toBeLessThanOrEqual(4);
   expect(reveal.under!.t - reveal.result!.b, JSON.stringify(reveal)).toBeGreaterThanOrEqual(0);
-  expect(Math.round(reveal.under!.b), JSON.stringify(reveal)).toBeGreaterThanOrEqual(750 - 12);
-  expect(reveal.rows, JSON.stringify(reveal)).toBeGreaterThanOrEqual(4);
+  expect(Math.round(reveal.under!.b), JSON.stringify(reveal)).toBeGreaterThanOrEqual(844 - 12);
+  // (Dec 30: at the key sizes; the pieces taken have a line under the board. Up to three "⋯" gaps and the cut line, by where you're placed, take two rows' room.)
+  expect(reveal.room, JSON.stringify(reveal)).toBeGreaterThanOrEqual(8);
+  expect(reveal.rows, JSON.stringify(reveal)).toBeGreaterThanOrEqual(6);
   // (Dec 18: a 40 px header took the fourth row. The header keeps its 28 px; each button's 40 px tap box reaches 12 px up.)
   const reach = (sel: string) =>
     p.evaluate((sel) => {
@@ -382,6 +389,11 @@ test("a phone's 50 v 50 box (Nov 1): at 390 × 750 the scoreboard starts under t
   const back = await boxes();
   expect(back.pick, JSON.stringify(back)).toBe("All");
   expectSameBoxes(back.under, before, JSON.stringify(back));
+  await p.setViewportSize({ width: 360, height: 640 });
+  await expect.poll(async () => (await boxes()).rows, "rows at 360 × 640").toBeGreaterThanOrEqual(2);
+  const small = await boxes();
+  expect(small.room, JSON.stringify(small)).toBeGreaterThanOrEqual(2);
+  expect(Math.round(small.under!.b), JSON.stringify(small)).toBeLessThanOrEqual(640);
 });
 
 /** The lowest contrast (WCAG's) of a name and its check in a list's rows, each row as it is before its player has picked and after, on its own tint. */

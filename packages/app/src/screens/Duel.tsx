@@ -27,7 +27,7 @@ import { DuelVote } from "../components/DuelVote.tsx";
 import { FocusSwitch } from "../components/FocusSwitch.tsx";
 import { DuelRankButton, DuelRankPill } from "../components/DuelRankPill.tsx";
 import { DuelStage, type StageSide } from "../components/DuelStage.tsx";
-import { SearchPuzzle, ShowPuzzles, usePuzzles } from "../components/SearchPuzzle.tsx";
+import { SearchPuzzle, ShowPuzzles, usePuzzles, type Puzzles } from "../components/SearchPuzzle.tsx";
 import { clockAt, controlShown, linkShown, type DuelQueue, type DuelSession, type DuelSide, type DuelSnapshot } from "../duel.ts";
 import { boardFree, useDuelChampions, useFinisher, useHold, type FinisherWho } from "../duel-finisher.ts";
 import { account, fetchProfile } from "../account.ts";
@@ -64,7 +64,7 @@ export interface SearchWait {
   onBoss: () => void;
   puzzle?: ComponentChildren;
   /** "Hide puzzles" and "Show puzzles" (SearchPuzzle.tsx usePuzzles). */
-  puzzles: ReturnType<typeof usePuzzles>;
+  puzzles: Puzzles;
 }
 
 /** The row of buttons under the puzzle (the versus moment: the same row, greyed, so nothing moves as the opponent arrives). */
@@ -118,7 +118,7 @@ export function searchStage(queue: Pick<DuelQueue, "state">, now: number, few: b
     >
       {wait ? (
         <>
-          {wait.puzzles.hidden ? <ShowPuzzles onShow={wait.puzzles.show} /> : (wait.puzzle ?? <SearchPuzzle onHide={wait.puzzles.hide} />)}
+          {wait.puzzles.hidden ? <ShowPuzzles onShow={wait.puzzles.show} offer={wait.puzzles.offer} /> : (wait.puzzle ?? <SearchPuzzle onHide={wait.puzzles.hide} />)}
           <WaitRow onBack={onAway ?? undefined} onLocker={wait.onLocker} onBoss={wait.onBoss} onCancel={onCancel} />
         </>
       ) : (
@@ -379,15 +379,17 @@ const startLine = (clockLine: string | null, secs: number | null) => {
 
 function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arrows, played }: { session: DuelSession; snap: DuelSnapshot; now: number; onHome: () => void; onAgain: () => void; home: string; over?: ComponentChildren; arrows?: Arrow[]; played: boolean }) {
   const { computer, wide, you, them, orientation, over, clockLine } = useDuelGame(snap, now);
-  // Scoresheets (part 3, Dec 17): each player's crate etchings pop by their clock as a move adds to them (both players see them; Focus mode
-  // turns them off), and a tap on a player's pawn shows them. Only where the server sent any: a 1 v 1 against a person that counts.
-  const etch = useDuelEtchings({ w: snap.players.w.etchings, b: snap.players.b.etchings }, snap.moves, snap.phase === "play" && !over);
+  // Etchings (Dec 17, Dec 30): each player's pop by their clock once a game, as a move first adds to them (both players see them; Focus mode's
+  // screen has none), and a tap on a player's pawn shows them all. Only where the server sent any: a 1 v 1 against a person that counts.
+  const etch = useDuelEtchings(snap.players, snap.moves, snap.phase === "play" && !over);
   const [tap, setTap] = useState<{ c: Color; from: DOMRect } | null>(null);
   const stripEtch = (c: Color): StripEtch => {
     const pop = etch.pop[c];
-    return { pop: pop && <EtchPopTag key={pop.key} pop={pop} onDone={() => etch.done(c, pop.key)} />, ...(etch.has(c) ? { onPawn: (from: DOMRect) => setTap({ c, from }) } : {}) };
+    return { pop: pop && <EtchPopTag key={pop.key} pop={pop} mine={c === you} onDone={() => etch.done(c, pop.key)} />, ...(etch.has(c) ? { onPawn: (from: DOMRect) => setTap((t) => (t?.c === c ? null : { c, from })) } : {}) };
   };
-  const card = tap && <EtchTapCard name={snap.players[tap.c].name} look={snap.players[tap.c].look} list={etch.now(tap.c)} from={tap.from} onClose={() => setTap(null)} />;
+  const card = tap && (
+    <EtchTapCard key={tap.c} name={snap.players[tap.c].name} look={snap.players[tap.c].look} list={etch.now(tap.c)} from={tap.from} at={`${snap.phase} ${snap.moves.length} ${over}`} onClose={() => setTap(null)} />
+  );
   const theirName = snap.players[them].name;
   const people: ChatPeople = {
     nameOf: (id) => (id === "w" || id === "b" ? snap.players[id].name : "?"),
@@ -495,6 +497,7 @@ function DuelEndPage({ finisher, session, snap, people, computer, wide, title, e
   const rewards = (
     <EndRewards
       xp={o ? (o.xp ?? null) : undefined}
+      game={snap.code}
       none={o?.unranked && !snap.event ? XP_NONE_LINES.test : undefined}
       rp={snap.event ? undefined : { change: change === undefined ? undefined : change && { ...change, before: yourRankShown(change.before), after: yourRankShown(change.after) }, now, unranked: o?.unranked ? unrankedWhy(o) : null }}
     />

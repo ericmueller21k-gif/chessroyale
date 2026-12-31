@@ -564,12 +564,12 @@ header; its tunables are `SECURITY_HEADERS` in settings.ts (HSTS's age, the sock
   the app's files, it goes through `appFile` too.
 - **Every response:** `Strict-Transport-Security: max-age=31536000; includeSubDomains` (no `preload`: Eric's to choose),
   `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy` turning off camera,
-  microphone, geolocation, payment (Stripe's Checkout is its own page), USB, serial, HID, MIDI and screen capture.
+  microphone, geolocation, payment (the app's page allows it for itself and Stripe's form: `appHeaders`), USB, serial, HID, MIDI and screen capture.
 - **The app's policy** (`appCsp`): scripts from the site, the page's inline scripts by their sha256 (hashed from the built pages, so a
   change to `index.html`'s scripts needs nothing here), `'wasm-unsafe-eval'` for Stockfish and Maia, never `'unsafe-eval'`; styles from
   the site and inline (the app adds style elements: prefs.ts's board colors, the flags font); images, fonts and media from the site,
   `data:` and `blob:`; connections to the site, with `wss://hunchess.com` and `wss://www.hunchess.com` named for Safari; Turnstile's
-  script, frame and connection (`https://challenges.cloudflare.com`); frames of the site itself (the admins' `/sizes`), and only the
+  script, frame and connection (`https://challenges.cloudflare.com`); Stripe's hosts for the checkout's form (`STRIPE`, Dec 30: its security guide's list); frames of the site itself (the admins' `/sizes`), and only the
   site frames the app (`frame-ancestors 'self'`, `X-Frame-Options: SAMEORIGIN`). The API's (`API_CSP`): `default-src 'none'`, never framed.
 - **A new source** (a script from another site, a socket to another host): add it to `appCsp`, with its reason, and its unit check.
 - **When the policy refuses something:** a player's device reports it as an error of kind `csp` (`packages/app/src/problems.ts`:

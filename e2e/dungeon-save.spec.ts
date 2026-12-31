@@ -136,11 +136,20 @@ test("a move before the server answers can't replace the account's run: the toke
       await route.continue().catch(() => undefined);
     },
   );
+  // (The wait is 4 s of real time, less than a slow machine may take between two looks from here: the page notes both itself, on the first
+  // frame the maze is ready.)
+  await page.addInitScript(() => {
+    const look = () => {
+      if (!document.querySelector('.dt-root[data-ready="1"]')) return void requestAnimationFrame(look);
+      const grey = (q: string) => document.querySelector<HTMLButtonElement>(q)?.disabled ?? null;
+      (window as any).__greyed = { pawn: grey('[data-piece="pawn"]'), over: grey(".dt-over") };
+    };
+    requestAnimationFrame(look);
+  });
   await page.reload();
   await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   const over = page.getByRole("button", { name: "Start over" });
-  await expect(page.locator('[data-piece="pawn"]')).toBeDisabled();
-  await expect(over).toBeDisabled();
+  await expect.poll(() => page.evaluate(() => (window as any).__greyed ?? null), { message: "greyed as the maze is ready" }).toEqual({ pawn: true, over: true });
   await expect(page.locator('[data-piece="pawn"]')).toBeEnabled({ timeout: 15_000 });
   await expect(over).toBeEnabled();
   await step(page);

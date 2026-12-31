@@ -47,3 +47,45 @@ export async function inkGaps(page: Page, parts: readonly EdgePart[], { board = 
     return { what: name, px: below ? (edge + n) / k - at.board.b : at.board.t - (edge - n + 1) / k };
   });
 }
+
+/**
+ * Puts the board `colors` on the page's board (`board`: its box) and says how far its frame reaches, how many pixels of anything else were
+ * drawn there before it was on (the clock bars and speech must be hidden first), and how much of its thinnest-drawn side shows (0 to 1).
+ */
+export async function inkUnderFrame(page: Page, colors: string, board = BOARD): Promise<{ top: number; side: number; ink: number; shown: number }> {
+  const bare = await page.screenshot({ animations: "disabled" });
+  const at = await page.evaluate(({ colors, board }) => {
+    const wrap = document.querySelector(board)!.closest(".board-wrap")!;
+    wrap.setAttribute("data-board-colors", colors);
+    const { left, top, right, bottom } = wrap.querySelector(".hb-container")!.getBoundingClientRect();
+    const [over, side] = getComputedStyle(wrap.querySelector(".hb-board")!, "::after").borderImageOutset.split(" ").map(parseFloat);
+    return { wide: innerWidth, l: left, t: top, r: right, b: bottom, top: over!, side: side ?? over! };
+  }, { colors, board });
+  const { data, info } = await sharp(bare).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const k = info.width / at.wide;
+  const px = (x: number, y: number) => [0, 1, 2].map((c) => data[(y * info.width + x) * 3 + c]!);
+  const paper = px(Math.floor(((at.l + at.r) / 2) * k), Math.floor((at.t - 3) * k));
+  let ink = 0;
+  for (let y = Math.ceil((at.t - at.top) * k); y < Math.floor((at.b + at.top) * k); y++)
+    for (let x = Math.ceil((at.l - at.side) * k); x < Math.floor((at.r + at.side) * k); x++) {
+      // (The squares, and the pixel at their edge.)
+      if (x > at.l * k - 2 && x < at.r * k + 1 && y > at.t * k - 2 && y < at.b * k + 1) continue;
+      if (px(x, y).reduce((sum, v, c) => sum + Math.abs(v - paper[c]!), 0) > 150) ink++;
+    }
+  // (Along the middle of each side's strip: how much of it changed as the frame came on.)
+  const on = (await sharp(await page.screenshot({ animations: "disabled" })).removeAlpha().raw().toBuffer());
+  const changed = (x: number, y: number) => { const i = (Math.floor(y * k) * info.width + Math.floor(x * k)) * 3; return [0, 1, 2].reduce((sum, c) => sum + Math.abs(on[i + c]! - data[i + c]!), 0) > 20; };
+  const along = (from: number, to: number, spot: (v: number) => [number, number]) => {
+    let n = 0;
+    let of = 0;
+    for (let v = from; v < to; v += 1 / k, of++) if (changed(...spot(v))) n++;
+    return n / of;
+  };
+  const shown = Math.min(
+    along(at.l, at.r, (x) => [x, at.t - at.top / 2]),
+    along(at.l, at.r, (x) => [x, at.b + at.top / 2]),
+    along(at.t, at.b, (y) => [at.l - at.side / 2, y]),
+    along(at.t, at.b, (y) => [at.r + at.side / 2, y]),
+  );
+  return { top: at.top, side: at.side, ink, shown };
+}

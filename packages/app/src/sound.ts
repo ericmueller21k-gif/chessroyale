@@ -957,6 +957,8 @@ export type SoundName =
   | "gavel"
   | "pop"
   | "popSoft"
+  // An etching of yours pops in a 1 v 1 (Dec 30, scoresheets/DuelEtchings.tsx): softer still, well under a move.
+  | "etchPop"
   // Auto chess (the demo), synthesized: see autochess/sounds.ts. A piece sold (a coin cascade), a reroll, a piece placed, one held
   // on the bench, XP bought, a level up, a lock in, one of their pieces revealed, a pawn cashing in during the fight, and a piece gaining
   // its second star (acStar2) or its third (acStar3).
@@ -1532,6 +1534,7 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
   // The queue: a pawn pops into its seat (a short soft "pop"), and a bot's, quieter.
   pop: (t) => bubblePop(t, 1),
   popSoft: (t) => bubblePop(t, 0.45),
+  etchPop: (t) => bubblePop(t, 0.3),
   // (Placeholders until Eric's pack: a small bell note per count, and the level-up's steel pan run and chord. QUEST_SOUND_FILES.)
   questTick: (t) => (QUEST_SOUND_FILES.tick ? fileSample(QUEST_SOUND_FILES.tick, t) : strike(t, 1568, [[1, 1, 0.09], [2, 0.3, 0.05]], 0.1)),
   // (The ping's pitch follows the XP counted so far (xpPing's `xp`; core's xpPingHz, END_SCREEN.ping): a smooth rise that holds at

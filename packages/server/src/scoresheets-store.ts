@@ -126,48 +126,44 @@ export async function etchingsOn(sql: Sql, itemIds: readonly string[]): Promise<
   );
 }
 
+/** What a 1 v 1 sends of a player's worn etchings (its DuelPlayerView's two optional fields): the crates' own, and the forged ones. */
+export type WornInGame = { etchings?: WornEtching[]; forged?: WornEtching[] };
+
 /**
- * The crate etching on each copy a player wears (part 3, Dec 17: a 1 v 1's pop and tap view), in the locker's slot order, from what the
- * locker read (`equipped`: slot → copy; `etchings`: by copy, only where scoresheets are open to the account). Only the crate's own (slot 0):
- * forged ones are never shown in a game.
+ * The etchings on the copies a player wears (part 3, Dec 17: a 1 v 1's pop and tap view; the forged ones since Dec 30), in the locker's slot
+ * order, from what the locker read (`equipped`: slot → copy; `etchings`: by copy, only where scoresheets are open to the account). A field
+ * with none is left out.
  */
-export function wornCrateEtchings(equipped: Partial<Record<ItemSlot, string>>, etchings: Record<string, readonly EtchingView[]> | undefined): WornEtching[] {
-  if (!etchings) return [];
-  const out: WornEtching[] = [];
-  for (const slot of ITEM_SLOTS) {
-    const id = equipped[slot];
-    const e = id ? etchings[id]?.find((x) => x.slot === CRATE_SLOT) : undefined;
-    if (e) out.push({ slot, etching: e.etching, tier: e.tier, count: e.count, moves: e.moves, checks: e.checks });
-  }
-  return out;
+export function wornInGame(equipped: Partial<Record<ItemSlot, string>>, etchings: Record<string, readonly EtchingView[]> | undefined): WornInGame {
+  const on = ITEM_SLOTS.flatMap((slot) => (etchings?.[equipped[slot] ?? ""] ?? []).map((e) => ({ own: e.slot === CRATE_SLOT, worn: { slot, etching: e.etching, tier: e.tier, count: e.count, moves: e.moves, checks: e.checks } })));
+  const of = (own: boolean): WornEtching[] => on.filter((e) => e.own === own).map((e) => e.worn);
+  const [crate, forged] = [of(true), of(false)];
+  return { ...(crate.length ? { etchings: crate } : {}), ...(forged.length ? { forged } : {}) };
 }
 
 /**
- * The worn crate etchings of several players at once (the Weekly Cup's pairing, part 3), by player: only players with any. One read. The
- * caller asks only where scoresheets are open (TRACKERS.enabled).
+ * The worn etchings of several players at once (the queue's and the Weekly Cup's pairing, part 3), by player: only players with any. One
+ * read. The caller asks only where scoresheets are open (TRACKERS.enabled).
  */
-export async function wornEtchingsOf(sql: Sql, userIds: readonly string[]): Promise<Map<string, WornEtching[]>> {
-  const out = new Map<string, WornEtching[]>();
+export async function wornEtchingsOf(sql: Sql, userIds: readonly string[]): Promise<Map<string, WornInGame>> {
+  const out = new Map<string, WornInGame>();
   if (!userIds.length) return out;
   const rows = await sql.all<EtchRow & { user_id: string; worn: string; def: string }>(
     `SELECT w.user_id, w.slot AS worn, i.def, e.id, e.item_id, e.etching, e.tier, e.slot, e.made_at, ${COUNTED}
-     FROM equipped_items w JOIN items i ON i.id = w.item_id AND i.user_id = w.user_id JOIN etchings e ON e.item_id = i.id AND e.slot = ${CRATE_SLOT}
+     FROM equipped_items w JOIN items i ON i.id = w.item_id AND i.user_id = w.user_id JOIN etchings e ON e.item_id = i.id
      WHERE w.user_id IN (SELECT value FROM json_each(?))`,
     JSON.stringify(userIds),
   );
-  const by = new Map<string, { equipped: Partial<Record<ItemSlot, string>>; etchings: Record<string, EtchingView[]> }>();
+  const by = new Map<string, { equipped: Partial<Record<ItemSlot, string>>; rows: EtchRow[] }>();
   for (const r of rows) {
     // (A copy worn in a slot that isn't its own is never shown worn: the locker's rule, looksOf.)
     if (itemDef(r.def)?.slot !== r.worn) continue;
-    const p = by.get(r.user_id) ?? { equipped: {}, etchings: {} };
+    const p = by.get(r.user_id) ?? { equipped: {}, rows: [] };
     p.equipped[r.worn as ItemSlot] = r.item_id;
-    (p.etchings[r.item_id] ??= []).push(view(r));
+    p.rows.push(r);
     by.set(r.user_id, p);
   }
-  for (const [uid, p] of by) {
-    const worn = wornCrateEtchings(p.equipped, p.etchings);
-    if (worn.length) out.set(uid, worn);
-  }
+  for (const [uid, p] of by) out.set(uid, wornInGame(p.equipped, byItem(p.rows)));
   return out;
 }
 
@@ -237,6 +233,37 @@ export function countStatements(userId: string, game: string, at: number, counts
       ...(guard?.params ?? []),
     ),
   ];
+}
+
+/** What one game added to an etching (`plus`), and what's been added since (`later`: a game that ended after it), so its total then is known. */
+export interface EtchAdded {
+  plus: EtchCounts;
+  later: EtchCounts;
+}
+/**
+ * What a player's online game (its code) added to each etching, by etching id (Dec 30, the end page): the last with that code since `since`,
+ * from the player's own listed rows (someone else's code answers nothing, as an unknown one). A lobby's key starts with its code, a 1 v 1's
+ * with "1v1:" and its code.
+ */
+export async function etchingsAdded(sql: Sql, userId: string, code: string, since: number): Promise<Record<string, EtchAdded>> {
+  if (!/^[A-Z2-9]{5}$/.test(code)) return {};
+  type R = { etching_id: string; game: string; later_count: number; later_moves: number; later_checks: number } & EtchCounts;
+  const rows = await sql.all<R>(
+    `SELECT g.etching_id, g.game, g.count, g.moves, g.checks,
+       COALESCE(SUM(l.count), 0) AS later_count, COALESCE(SUM(l.moves), 0) AS later_moves, COALESCE(SUM(l.checks), 0) AS later_checks
+     FROM etching_games g LEFT JOIN etching_games l ON l.etching_id = g.etching_id AND l.at > g.at
+     WHERE g.user_id = ? AND g.at > ? AND (substr(g.game, 1, 6) = ? OR substr(g.game, 1, 10) = ?)
+     GROUP BY g.etching_id, g.game ORDER BY g.at DESC`,
+    userId,
+    since,
+    `${code}:`,
+    `1v1:${code}-`,
+  );
+  return Object.fromEntries(
+    rows
+      .filter((r) => r.game === rows[0]!.game)
+      .map((r) => [r.etching_id, { plus: { count: r.count, moves: r.moves, checks: r.checks }, later: { count: r.later_count, moves: r.later_moves, checks: r.later_checks } }]),
+  );
 }
 
 /**

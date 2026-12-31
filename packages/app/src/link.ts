@@ -457,15 +457,69 @@ function putDown(ws: WebSocket) {
 
 /** Leaves still on their way (`partingWord`), by address: called, it's taken back, and answers how to say it again. */
 const partings = new Map<string, () => () => void>();
+/** Last words not said yet, each till it's said, taken back or given up. */
+const unsaid = new Set<Promise<unknown>>();
+
+/** Something said to a server as you leave, till it's answered: a sign-out waits for it (`partingsSaid`). */
+export function saying(word: Promise<unknown>): void {
+  const till: Promise<unknown> = word.catch(() => undefined).then(() => unsaid.delete(till));
+  unsaid.add(till);
+}
+
+/** Once `till` is done: true. At once when the page is hidden or closed, which may be the last thing it does: false. */
+export async function whileHere(till: Promise<unknown>): Promise<boolean> {
+  let gone!: () => void;
+  const left = new Promise<boolean>((done) => (gone = () => done(false)));
+  const hidden = () => globalThis.document?.visibilityState === "hidden" && gone();
+  hidden();
+  globalThis.addEventListener?.("visibilitychange", hidden);
+  globalThis.addEventListener?.("pagehide", gone);
+  try {
+    return await Promise.race([left, till.then(() => true)]);
+  } finally {
+    globalThis.removeEventListener?.("visibilitychange", hidden);
+    globalThis.removeEventListener?.("pagehide", gone);
+  }
+}
+
+/**
+ * Once every last word on its way has been said, or after LEAVING.confirmWaitMs (no way through). `waited`: the words this sign-out has
+ * waited for already, not waited for again. False: the page is hidden or closed (`whileHere`).
+ */
+export async function partingsSaid(waited = new Set<Promise<unknown>>()): Promise<boolean> {
+  const words = [...unsaid].filter((w) => !waited.has(w));
+  if (!words.length) return true;
+  for (const w of words) waited.add(w);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const enough = new Promise<void>((done) => (timer = setTimeout(done, LEAVING.confirmWaitMs)));
+  try {
+    return await whileHere(Promise.race([Promise.all(words), enough]));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The match, lobby or party at this socket's address has closed, by the server's word (its status: the same address without the "/ws"). */
+async function closedNow(url: string): Promise<boolean> {
+  try {
+    const res = await fetch(url.replace(/^ws/, "http").replace(/\/ws(\?.*)?$/, ""), { signal: AbortSignal.timeout(5000) });
+    return res.status === 404 && ((await res.json()) as { open?: boolean }).open === false;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Resign or Leave pressed with no connection, for a match or party the screen has left: said as soon as there's a way through (`hello`, as
- * the same seat, then `last`), so nobody waits for someone who has gone. After LEAVING.awayMs the server's away rule has done it.
+ * the same seat, then `last`), so nobody waits for someone who has gone. After LEAVING.awayMs the server's away rule has done it, and one that
+ * has closed has nobody to tell.
  * Back in the same match or party meanwhile (Cancel, then PLAY, can give the same seat again), a Leave is taken back: `MatchLink.connect`.
  * A Resign isn't: you said yes to what it costs, and PLAY goes back into a 1 v 1 still going.
  */
 export function partingWord(url: string, hello: object, last: { t: string }): void {
   partings.get(url)?.();
+  let settle = () => {};
+  saying(new Promise<void>((done) => (settle = done)));
   const link: MatchLink = new MatchLink({
     label: "parting",
     aside: true,
@@ -474,20 +528,28 @@ export function partingWord(url: string, hello: object, last: { t: string }): vo
     message: () => {
       if (link.closed) return;
       link.send(last);
+      settle();
       link.end();
       setTimeout(() => link.dispose(), 1000);
     },
-    refused: async () => false,
+    refused: async () => {
+      if (!(await closedNow(url)) || link.closed) return false;
+      settle();
+      link.dispose();
+      return true;
+    },
     changed: () => undefined,
   });
   link.connect();
   const takeBack = () => {
     partings.delete(url);
+    settle();
     link.dispose(true);
     return () => partingWord(url, hello, last);
   };
   if (last.t === "leave") partings.set(url, takeBack);
   setTimeout(() => {
+    settle();
     link.dispose();
     if (partings.get(url) === takeBack) partings.delete(url);
   }, LEAVING.awayMs);

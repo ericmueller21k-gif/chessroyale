@@ -1,9 +1,10 @@
 import { divisionShown, noRankShown, rankShown, rankTail, tierShown } from "../rank-words.ts";
 import { asEnglish, t } from "../i18n/index.ts";
 import { FitWords } from "./Fit.tsx";
-import { RANKED_1V1, rankSteps, type RankStep, type RankView } from "@chessroyale/core";
+import { RANKED_1V1, modeRankSettings, rankSteps, type RankMode, type RankStep, type RankView } from "@chessroyale/core";
 import type { ComponentChildren } from "preact";
-import { ranked1v1Rank } from "../ranked.ts";
+import { modeRankName, ranked1v1Rank } from "../ranked.ts";
+import { useHoldTutorials } from "../tutorial/take-in.ts";
 import { createPortal } from "preact/compat";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { RankEmblem } from "./RankEmblem.tsx";
@@ -43,19 +44,32 @@ export function DuelRankPill({ rank, class: cls = "" }: { rank: RankView; class?
  * that opens the Ranks pop-up with their rank marked. Ranked games only: a town or bot game keeps its pill alone (Duel.tsx DuelStrip).
  */
 export function DuelRankButton({ rank, who, tut }: { rank: RankView; who: string; /** Its `data-tut` name (the tutorial's light). */ tut?: string }) {
-  const [open, setOpen] = useState(false);
   // (At half size, so its drawing, not its box, is what sits by the board.)
   const [top, bottom] = emblemInk(rank.emblem);
   return (
+    <RankTap rank={rank} who={who} tut={tut} class="dv-rank-btn">
+      <span class="dv-strip-emblem" style={{ marginTop: `${-top / 2}px`, marginBottom: `${(bottom - 48) / 2}px` }}>
+        <RankEmblem rank={rank} />
+      </span>
+      <DuelRankPill rank={rank} />
+    </RankTap>
+  );
+}
+
+/**
+ * Any rank as a button that opens the Ranks pop-up with it marked: a 1 v 1 game's strip, and your own rank on home and on your two profile
+ * pages (Eric, Dec 30: "if you click on your actual rank, it pulls up the pop-up of the different ranks"). `mode`: 50 v 50's or Squads' rank.
+ */
+export function RankTap({ rank, who = t("common.you"), mode, shown = rankShown(rank), tut, class: cls, children }: { rank: RankView; who?: string; mode?: RankMode | null; /** The rank's words as they stand on screen ("Unranked"). */ shown?: string; tut?: string; class: string; children?: ComponentChildren }) {
+  const [open, setOpen] = useState(false);
+  useHoldTutorials(open);
+  return (
     <>
-      <button type="button" class="dv-rank-btn" data-tut={tut} aria-label={t("common.ranksAll", { who, rank: rankShown(rank) })} aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        <span class="dv-strip-emblem" style={{ marginTop: `${-top / 2}px`, marginBottom: `${(bottom - 48) / 2}px` }}>
-          <RankEmblem rank={rank} />
-        </span>
-        <DuelRankPill rank={rank} />
+      <button type="button" class={cls} data-tut={tut} aria-label={t("common.ranksAll", { who, rank: shown })} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        {children}
       </button>
       {/* (On the body: a strip's column may be contained, and a fixed sheet inside it would be cut to it.) */}
-      {open && createPortal(<RanksSheet rank={rank} who={who} onClose={() => setOpen(false)} />, document.body)}
+      {open && createPortal(<RanksSheet rank={rank} who={who} mode={mode} onClose={() => setOpen(false)} />, document.body)}
     </>
   );
 }
@@ -86,10 +100,13 @@ const elo = (from: number, to: number | null) => t("common.rankElo", { range: to
  * top two tiers (no divisions) are rows of their own; every other tier is one row with its emblem, name, rough Elo and the RP it starts at,
  * and a tap unfolds its divisions I to V (each as before), a tap again folds it, as the crates' odds do. The marked rank's tier, and your
  * own, start unfolded. The box keeps one height (styles.css `.rk-sheet`): only the list inside it scrolls.
+ *
+ * `mode`: 50 v 50's or Squads' ranks, the same ladder with that mode's own placements, its name in the title.
  */
-export function RanksSheet({ rank, who, onClose }: { rank: RankView; who: string; onClose: () => void }) {
+export function RanksSheet({ rank, who, mode, onClose }: { rank: RankView; who: string; mode?: RankMode | null; onClose: () => void }) {
   const list = useRef<HTMLOListElement>(null);
-  const mine = ranked1v1Rank();
+  const mine = mode ? null : ranked1v1Rank();
+  const placements = (mode ? modeRankSettings(mode) : RANKED_1V1).placements.games;
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set([rank.tier, mine?.tier ?? ""].filter(Boolean)));
   useLayoutEffect(() => {
     // (The list alone scrolls, the marked row to its middle: scrollIntoView would scroll the sheet too, its title and ✕ out of view.)
@@ -113,7 +130,7 @@ export function RanksSheet({ rank, who, onClose }: { rank: RankView; who: string
       return next;
     });
   return (
-    <Sheet id="rk-title" title={t("common.ranks")} onClose={onClose} class="rk-sheet">
+    <Sheet id="rk-title" title={mode ? `${t("common.ranks")} · ${modeRankName(mode)}` : t("common.ranks")} onClose={onClose} class="rk-sheet">
       <p class="rk-line">
         {t("common.ranksAbout", { n: RANKED_1V1.pointsPerDivision, a: wide!, b: narrow!, from: RANKED_1V1.topFloor })}
       </p>
@@ -159,7 +176,7 @@ export function RanksSheet({ rank, who, onClose }: { rank: RankView; who: string
             <span class="rk-name">{tierShown("Placement")}</span>
           </span>
           {tag(placing)}
-          <span class="rk-from">{t("common.rankFirstGames", { n: RANKED_1V1.placements.games })}</span>
+          <span class="rk-from">{t("common.rankFirstGames", { n: placements })}</span>
         </li>
       </ol>
     </Sheet>

@@ -6,6 +6,7 @@
   "server.accountsOff": "As contas ainda não estão disponíveis.",
   "server.noAccount": "Ainda não há conta neste aparelho.",
   "server.otherAccount": "Outra conta está conectada.",
+  "server.oldPage": "Esta página está desatualizada. Recarregue-a e tente de novo.",
   "server.emailOff": "Entrar por email ainda não está disponível.",
   "server.googleOff": "Entrar com o Google ainda não está disponível.",
   "server.notEmail": "Isso não parece um endereço de email.",

@@ -9,7 +9,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { useMedia } from "./components/QuickChat.tsx";
 import { t } from "./i18n/index.ts";
-import { SearchPuzzle } from "./components/SearchPuzzle.tsx";
+import { SearchPuzzle, type Puzzles } from "./components/SearchPuzzle.tsx";
 import { AutoChessStart, type AcStartStep } from "./screens/AutoChessStart.tsx";
 import { AutoChessGame } from "./screens/AutoChess.tsx";
 import { AcOnline, gameOf } from "./autochess/online.ts";
@@ -31,7 +31,9 @@ import {
   isXpNone,
   xpGrant,
   type ItemLook,
+  etchingDef,
   type WornEtching,
+  type WornSlot,
   type Settings,
   type XpGrant,
   isChroma,
@@ -66,7 +68,7 @@ import { BuyPop } from "./screens/Shop.tsx";
 import { ChestFrame, ChestOpening, ChestPage, type ChestGot } from "./welcome-chest/ChestPage.tsx";
 import { sampleItems } from "./welcome-chest/got.ts";
 import { AcceptedToast } from "./components/Friends.tsx";
-import { END_MOVED, ForgeCrateRevealScene, ForgeFlowScene, ForgeWindowScene, ForgerDoneScene, ForgerQuestScene, ItemCardScene, BonusOpeningScene, FreeCrateScene } from "./scoresheets/scenes.tsx";
+import { END_MOVED, END_ROUND, ForgeCrateRevealScene, ForgeFlowScene, ForgeWindowScene, ForgerDoneScene, ForgerQuestScene, ItemCardScene, BonusOpeningScene, FreeCrateScene } from "./scoresheets/scenes.tsx";
 import { ChampionOpenScene, OPEN_STILLS } from "./champion-open/scenes.tsx";
 import { setScoresheetsScene } from "./scoresheets/EndScoresheets.tsx";
 import { holdPops } from "./scoresheets/DuelEtchings.tsx";
@@ -164,19 +166,26 @@ function finisherAsked(step: "win" | "loss") {
   };
 }
 
-type DuelStep = "versus" | "voting" | "play" | "vote" | "countdown" | "win" | "loss" | "etch" | "etchLive" | "reconnect" | "mid";
+type DuelStep = "versus" | "voting" | "play" | "vote" | "countdown" | "win" | "loss" | "etch" | "etchFull" | "etchLive" | "reconnect" | "mid";
 
 /**
  * Scoresheets in a 1 v 1 (part 3): the game as the scene opens (3 plies), then 4 more a moment later: Black's pawn takes on d4 (their Moon
- * ride's Pawns taken, 2,086 → 2,087) and White's bishop takes the rook on a8 (your crown's Rooks taken, 1,235 → 1,236), so both strips pop.
+ * ride's Pawns taken, 1,999 → 2,000, a round number) and White's bishop takes the rook on a8 (your crown's Rooks taken, 1,235 → 1,236), so both
+ * strips pop. `etchFull`: Black wears an etched item in every slot, each as full as it can be (the tap view at its tallest).
  */
 const ETCH_GAME = ["d2d4", "e7e5", "g2g3", "e5d4", "f1g2", "b7b6", "g2a8"];
 const ETCH_SAN = ["d4", "e5", "g3", "exd4", "Bg2", "b6", "Bxa8"];
 const ETCH_LOOK: Record<"w" | "b", ItemLook> = { w: { head: { def: "fire-ice-crown", color: "pearl", blemish: 8, seed: 11 } }, b: { ride: { def: "moon-ride", color: "galaxy", blemish: 12, seed: 4 } } };
+/** The etched items worn in every slot (`etchFull`). */
+const ETCH_FULL_ITEMS: Partial<Record<WornSlot, string>> = { head: "fire-ice-crown", face: "smiley-face", skin: "suit-and-tie", weapon: "tommy-gun", ride: "moon-ride", outfit: "banana-suit" };
 const ETCHED: Record<"w" | "b", WornEtching[]> = {
   w: [{ slot: "head", etching: "rooks", tier: "silver", count: 1235, moves: 0, checks: 0 }],
-  b: [{ slot: "ride", etching: "pawns", tier: "silver", count: 2086, moves: 0, checks: 0 }],
+  b: [{ slot: "ride", etching: "pawns", tier: "silver", count: 1999, moves: 0, checks: 0 }],
 };
+const FULL_LOOK: ItemLook = Object.fromEntries((Object.entries(ETCH_FULL_ITEMS) as [WornSlot, string][]).map(([slot, def], i) => [slot, { def, color: "pearl", blemish: 8, seed: 11 + i }]));
+const worn = (slot: WornSlot, etching: string, count: number, moves = 0, checks = 0): WornEtching => ({ slot, etching, tier: etchingDef(etching)!.tier, count, moves, checks });
+const FULL_CRATE = (Object.keys(ETCH_FULL_ITEMS) as WornSlot[]).map((slot, i) => worn(slot, ["pawns", "bishops-by-knight", "rooks", "knights-by-bishop", "pieces", "by-rook"][i]!, 1235 * (i + 1)));
+const FULL_FORGED = (Object.keys(ETCH_FULL_ITEMS) as WornSlot[]).flatMap((slot, i) => (i % 3 === 2 ? [worn(slot, i === 2 ? "queens-guard" : "bishops-mitre", 10_318, 104_102, 10_655)] : [worn(slot, "knights-by-knight", 412), worn(slot, "bishops-by-bishop", 90_057)]));
 
 /** A game under way (`mid`): 13 moves each, pieces taken on both sides, and how long each move took. */
 const MID_SAN = "e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5 Nxb5 cxb5 Bxb5+ Nbd7 O-O-O Rd8 Rxd7 Rxd7".split(" ");
@@ -192,7 +201,8 @@ const MID_TIMES = ALL_UCI.map((_, i) => 1000 * (1 + ((i * 7) % 13)));
 function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
   const before = move ? rankView({ games: 40, ladder: move.from, place: move.fromPlace }) : goldRank();
   const after = move ? rankView({ games: 40, ladder: move.from + move.points, place: move.place }) : goldRank(step === "win" ? 18 : -16);
-  const etch = step === "etch" || step === "etchLive";
+  const full = step === "etchFull";
+  const etch = step === "etch" || step === "etchLive" || full;
   // (The moments Focus mode changes: both pawns dressed, so what it takes off shows.)
   const dressed = etch || step === "versus" || step === "voting" || step === "play" || step === "mid";
   const mid = step === "mid";
@@ -201,9 +211,11 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
   const q = new URLSearchParams(location.search);
   const ends = step === "win" || step === "loss";
   const long = (mid || etch || ends) && q.has("long");
+  // (`&all`: 2 rooks and 8 pawns taken in it, the last of each the 2,000th.)
+  const etched = q.has("all") ? { w: ETCHED.w.map((e) => ({ ...e, count: 1998 })), b: ETCHED.b.map((e) => ({ ...e, count: 1992 })) } : ETCHED;
   const midMoves = q.has("all") ? ALL_UCI : q.has("none") ? MID_UCI.slice(0, 4) : MID_UCI;
-  const you: DuelSide = { uid: account().profile?.user.id ?? null, name: long ? "Bartholomew Fox1" : youName(), ...(q.has("flag") ? { flag: "US" } : {}), look: dressed ? ETCH_LOOK.w : youLook(), rank: long ? rankView({ games: 40, ladder: 5000, place: 50 }) : before, ...(etch ? { etchings: ETCHED.w } : {}) };
-  const them: DuelSide = { uid: null, name: long ? "Maximilian Wolfe" : "Knightowl", ...(long ? { flag: "US" } : {}), look: dressed ? ETCH_LOOK.b : null, rank: long ? rankView({ games: 40, ladder: 5000, place: 50 }) : goldRank(31), ...(etch ? { etchings: ETCHED.b } : {}) };
+  const you: DuelSide = { uid: account().profile?.user.id ?? null, name: long ? "Bartholomew Fox1" : youName(), ...(q.has("flag") ? { flag: "US" } : {}), look: dressed ? ETCH_LOOK.w : youLook(), rank: long ? rankView({ games: 40, ladder: 5000, place: 50 }) : before, ...(etch ? { etchings: etched.w } : {}) };
+  const them: DuelSide = { uid: null, name: long ? "Maximilian Wolfe" : "Knightowl", ...(long ? { flag: "US" } : {}), look: full ? FULL_LOOK : dressed ? ETCH_LOOK.b : null, rank: long ? rankView({ games: 40, ladder: 5000, place: 50 }) : goldRank(31), ...(full ? { etchings: FULL_CRATE, forged: FULL_FORGED } : etch ? { etchings: etched.b } : {}) };
   const fin = ends && !move ? finisherAsked(step) : null;
   if (fin) (step === "win" ? you : them).champion = fin.champion;
   // (With the finisher: in play until his file is in, then a moment more, as a game ends.)
@@ -211,7 +223,7 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
   if (fin) void askDuelChampion(fin.champion.champion).then(() => setTimeout(() => ((ended = true), listeners.forEach((l) => l())), 900));
   const reconnect = step === "reconnect";
   // (The scoresheets' scene: 3 plies, then all 7 once its listeners hear, so both captures are new to the screen and pop.)
-  // (`&all`: a game with everything taken, from its last pawn on: their Pawns and your Rooks pop.)
+  // (`&all`: a game with everything taken, from its last pawn on: their Pawns and your Rooks pop, each passing a round number there.)
   const etchGame = q.has("all") ? ALL_UCI : ETCH_GAME;
   let played = q.has("all") ? ALL_UCI.length - 6 : 3;
   const listeners = new Set<() => void>();
@@ -290,7 +302,7 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
 
 function DuelScene({ step, move, tap }: { step: DuelStep; move?: RankMove; tap?: boolean }) {
   const [session] = useState(() => {
-    if (step === "etch") holdPops();
+    if (step === "etch" || step === "etchFull") holdPops();
     return sceneDuel(step, move);
   });
   // (Their pawn tapped, once the board is up: their scoresheet's card.)
@@ -328,16 +340,20 @@ function DuelScene({ step, move, tap }: { step: DuelStep; move?: RankMove; tap?:
   );
 }
 
+/** The search scenes' puzzles: shown, hidden, or hidden with the first search's bubble held up. */
+const heldPuzzles = (hidden: boolean, offer = false): Puzzles => ({ hidden, offer: offer && "still", hide: noop, show: noop });
+
 /**
  * The 1 v 1's search (Eric, Dec 17), as PLAY opens it: in the home screen's frame (the side menu and the chat panel on a computer, the whole
  * screen on a phone), your dressed pawn with its rank, the other platform waiting, the puzzle board, and the row of four buttons. Stills
  * (the clock and the puzzle don't run): `start`, at 0:05, a puzzle's first move played; `mid`, at 0:52 ("Expanding the search…"), a
- * puzzle one right move and its reply in; `solved`, its last move played and the solved word in the board's middle; `hidden`, "Hide
- * puzzles" checked (an empty, dimmed board).
+ * puzzle one right move and its reply in; `solved`, its last move played and the solved word in the board's middle; `hidden`, no
+ * puzzles; `offer`, the same at 0:05 with the first search's bubble over "Show puzzles".
  */
-function DuelSearchScene({ step }: { step: "start" | "mid" | "solved" | "hidden" }) {
+function DuelSearchScene({ step }: { step: "start" | "mid" | "solved" | "hidden" | "offer" }) {
   const computer = useMedia("(min-width: 1024px)");
-  const waited = step === "start" ? 5_000 : 52_000;
+  const early = step === "start" || step === "offer";
+  const waited = early ? 5_000 : 52_000;
   const [since] = useState(() => Date.now() - waited);
   const [puzzle] = useState(() => {
     // (A 2-star puzzle with two of your moves: the first, its reply, then the last.)
@@ -347,8 +363,8 @@ function DuelSearchScene({ step }: { step: "start" | "mid" | "solved" | "hidden"
     st = autoMove(tryMove(st, p.moves.split(" ")[1]!));
     return step === "mid" ? st : tryMove(st, p.moves.split(" ")[3]!);
   });
-  const wait = { onLocker: noop, onBoss: noop, puzzles: { hidden: step === "hidden", hide: noop, show: noop }, puzzle: <SearchPuzzle initial={puzzle} initialWord={step === "solved" ? "Nice solve!" : undefined} /> };
-  const stage = searchStage({ state: { kind: "searching", since } }, since + waited, step !== "start", noop, noop, noop, noop, wait, { name: youName(), look: ETCH_LOOK.w, rank: goldRank(34) }, <FocusSwitch />);
+  const wait = { onLocker: noop, onBoss: noop, puzzles: heldPuzzles(step === "hidden" || step === "offer", step === "offer"), puzzle: <SearchPuzzle initial={puzzle} initialWord={step === "solved" ? "Nice solve!" : undefined} /> };
+  const stage = searchStage({ state: { kind: "searching", since } }, since + waited, !early, noop, noop, noop, noop, wait, { name: youName(), look: ETCH_LOOK.w, rank: goldRank(34) }, <FocusSwitch />);
   return (
     <FrontFrame page="queue" nav={computer ? NO_NAV : undefined}>
       <div class="fd-home queueing">
@@ -359,12 +375,12 @@ function DuelSearchScene({ step }: { step: "start" | "mid" | "solved" | "hidden"
 }
 
 /** Auto chess's start (Dec 23), in the front door's frame as /autochess draws it: choosing, searching, found, and its longest line. */
-function AutoChessStartScene({ step }: { step: AcStartStep }) {
+function AutoChessStartScene({ step, offer = false }: { step: AcStartStep; offer?: boolean }) {
   const computer = useMedia("(min-width: 1024px)");
   const [puzzle] = useState(() => autoMove(startPuzzle(PUZZLES.find((x) => puzzleStars(x.rating) === 2)!)));
   return (
     <FrontFrame page="autochess" nav={computer ? NO_NAV : undefined}>
-      <AutoChessStart step={step} you={{ name: youName(), look: ETCH_LOOK.w, rank: null }} puzzle={<SearchPuzzle initial={puzzle} />} onBack={noop} onBot={noop} onFind={noop} onCancel={noop} onInvite={noop} />
+      <AutoChessStart step={step} you={{ name: youName(), look: ETCH_LOOK.w, rank: null }} puzzle={<SearchPuzzle initial={puzzle} />} held={heldPuzzles(offer, offer)} onBack={noop} onBot={noop} onFind={noop} onCancel={noop} onInvite={noop} />
     </FrontFrame>
   );
 }
@@ -810,7 +826,7 @@ function BossPlayScene({ kind }: { kind: "alone" | "raid" | "four" }) {
   const [{ match, his }] = useState(() => {
     const ids = bossesAsked(["gingerbread"]);
     const players = { alone: 1, raid: 20, four: 4 }[kind];
-    const settings = bossSettings(ids[0]!, { ...(ids.length > 1 ? { bossIds: ids } : {}), ...(kind === "four" ? { towerFloor: 4 } : {}), lobbySize: players });
+    const settings = bossSettings(ids[0]!, { ...(ids.length > 1 ? { bossIds: ids } : {}), ...(kind === "four" ? { towerFloor: 4 } : {}), lobbySize: players, bossHidden: true });
     const names = ["Hedgehog Hope", "Little Lance", "Captain Capablanca"];
     const standings = Array.from({ length: players }, (_, i) =>
       standing({ id: i ? `p${i}` : "you", name: i ? (kind === "four" ? names[i - 1]! : CROWD_NAMES[i % CROWD_NAMES.length]!) : youName(), placement: i + 1, points: [38.91, 24.5, 12.08, 3.4][i] ?? 3 - i / 5, rating: 1720 - i * 30, isYou: i === 0, isBot: i > 0 && kind !== "four", look: i ? FRIEND_LOOKS[i % 4] : (youLook() ?? undefined) }),
@@ -900,8 +916,10 @@ export const VIEWS: Record<string, () => VNode> = {
   duelSearchSolved: () => <DuelSearchScene step="solved" />,
   duelSearchHidden: () => <DuelSearchScene step="hidden" />,
   autochessPlay: () => <AutoChessPlayScene />,
+  duelSearchOffer: () => <DuelSearchScene step="offer" />,
   autochessStart: () => <AutoChessStartScene step={{ kind: "choose" }} />,
   autochessSearch: () => <AutoChessStartScene step={{ kind: "searching", waitedMs: 65_000 }} />,
+  autochessSearchOffer: () => <AutoChessStartScene step={{ kind: "searching", waitedMs: 5_000 }} offer />,
   autochessWaiting: () => <AutoChessStartScene step={{ kind: "searching", waitedMs: 65_000, with: { words: t("autochess.waitingFor"), name: "QueensideCastler" } }} />,
   autochessDeclined: () => <AutoChessStartScene step={{ kind: "choose", note: t("autochess.unanswered", { name: "QueensideCastler" }) }} />,
   autochessFound: () => <AutoChessStartScene step={{ kind: "found" }} />,
@@ -912,6 +930,7 @@ export const VIEWS: Record<string, () => VNode> = {
   // Scoresheets in a 1 v 1 (part 3): both strips' pops held, and their pawn's card.
   duelEtchPop: () => <DuelScene step="etch" />,
   duelEtchTap: () => <DuelScene step="etch" tap />,
+  duelEtchTapFull: () => <DuelScene step="etchFull" tap />,
   duelEtchPopLive: () => <DuelScene step="etchLive" />,
   duelWin: () => <DuelScene step="win" />,
   duelLoss: () => <DuelScene step="loss" />,
@@ -1087,6 +1106,7 @@ export const VIEWS: Record<string, () => VNode> = {
     </FrontFrame>
   ),
   scoresheetEnd: () => (setScoresheetsScene({ moved: END_MOVED, open: false }), <DuelScene step="win" />),
+  scoresheetEndRound: () => (setScoresheetsScene({ moved: END_ROUND, open: false }), <DuelScene step="win" />),
   scoresheetEndOpen: () => (setScoresheetsScene({ moved: END_MOVED, open: true }), <DuelScene step="win" />),
   // (The Item Forger quest, Dec 17, part 4: the quests card, its finish pop-up over home, the Forge Crate's reveal.)
   quests: () => (

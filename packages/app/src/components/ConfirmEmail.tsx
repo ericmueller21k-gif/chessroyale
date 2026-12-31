@@ -21,6 +21,8 @@ export function ConfirmEmail() {
 }
 
 function Card({ first, was, has }: { first: string; was: boolean; has: boolean }) {
+  /** The account it opened for, and adds the address to. */
+  const [user] = useState(() => account().profile?.user.id);
   // (Asked for the account's password, unless it was just made: `was`. The server says when that's too long ago.)
   const [ask, setAsk] = useState(has && !was);
   const [now, setNow] = useState("");
@@ -84,13 +86,17 @@ function Card({ first, was, has }: { first: string; was: boolean; has: boolean }
         onInput={() => msg && !msg.good && !again && setMsg(null)}
         onSubmit={(e) => {
           e.preventDefault();
+          if (busy) return;
+          // (Open till it's signed out, its button greyed: Dec 30.)
           if (again) {
-            close();
-            return void signOut();
+            setBusy(true);
+            return void signOut()
+              .then(close, (e: Error) => setMsg({ text: told("signin", e.message) }))
+              .finally(() => setBusy(false));
           }
-          if (!code.ready || busy) return;
+          if (!code.ready) return;
           if (ask && !now) return setMsg({ text: t("signin.up.noNow"), own: true });
-          void run(() => confirmEmail(address.trim(), code.value, ask ? now : null).then(close), true);
+          void run(() => confirmEmail(user, address.trim(), code.value, ask ? now : null).then(close), true);
         }}
       >
         <button type="button" class="fd-icon-btn su-close" aria-label={t("common.close")} onClick={close}>

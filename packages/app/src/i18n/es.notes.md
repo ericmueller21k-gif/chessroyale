@@ -161,3 +161,5 @@ they're in:
 
 Every other key is in `es.json` and is no longer than its English. `e2e/languages.spec.ts` (Settings and the Handbook, every key size)
 passes for Spanish.
+
+Dec 30, your own public profile: the tab "Viewing public profile" is "Viendo tu perfil público", the link "View private profile" is "Ver perfil privado".

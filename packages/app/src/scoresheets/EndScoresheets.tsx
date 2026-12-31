@@ -1,22 +1,22 @@
 /**
- * The end page's scoresheets (Dec 17; the forge mockup's `forge-end-*`; docs/areas/scoresheets.md): one small "Item scoresheets ›" line at
- * the foot of the quest box when a copy you wear counted this game, opening a popup of each worn item with its etchings, each count with
- * this game's +N.
+ * The end page's scoresheets (Dec 17; the forge mockup's `forge-end-*`; docs/areas/scoresheets.md): one small line at the
+ * foot of the quest box when a copy you wear counted this game: the game's best count, "Rook captures 1,235 +2 ›", or the round number it
+ * reached (core `bestCount`; Dec 30). It opens a popup of each worn item with its etchings, each count with this game's +N.
  *
- * What a game added: the etchings' counts now (GET /api/scoresheets, one read, asked once the game's XP has come, as the quests are: the
- * server counted both in the same batch) against the counts this page last read (your locker's as it loaded, then each end page's own), so
- * each game shows its own. Only asked when something you wear has an etching.
+ * What a game added is what the server recorded for it (GET /api/scoresheets?game=, by the game's code; asked once the game's XP has come, or that
+ * it gave none: the counts are written by then), so an earlier game's or another device's counts are never in it (Dec 30). Only asked
+ * for an online game (a solo game never counts), when something you wear has an etching.
  */
-import { t } from "../i18n/index.ts";
-import { Fit } from "../components/Fit.tsx";
+import { num, t } from "../i18n/index.ts";
+import { Fit, useFitLines } from "../components/Fit.tsx";
 import { createPortal } from "preact/compat";
-import { useEffect, useLayoutEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { OnTop } from "../back-steps.ts";
-import { itemDef, itemName, tierInfo, type EtchCounts, type ItemInstance } from "@chessroyale/core";
+import { bestCount, etchingDef, itemDef, itemName, tierInfo, type BestCount, type EtchCounts, type ItemInstance } from "@chessroyale/core";
 import { account, fetchEtchings, noteEtchings, type EtchingView } from "../account.ts";
 import { ItemArt } from "../components/Items.tsx";
 import { worded } from "../lazy.tsx";
-import { EtchRow, Slots } from "./etchings.tsx";
+import { EtchRow, Slots, etchingWord } from "./etchings.tsx";
 
 /** One worn copy this game counted on: the copy, its etchings now, and what the game added to each (by the etching's own id). */
 export interface SheetMoved {
@@ -25,14 +25,10 @@ export interface SheetMoved {
   plus: Record<string, EtchCounts>;
 }
 
-/** The counts this page last read, by etching id, per account. */
-let seen: { user: string; at: Record<string, EtchCounts> } | null = null;
-const countsOf = (all: Record<string, EtchingView[]>): Record<string, EtchCounts> =>
-  Object.fromEntries(Object.values(all).flatMap((list) => list.map((e) => [e.id, { count: e.count, moves: e.moves, checks: e.checks }])));
 /** The answer for each grant, asked once: a second end screen for the same game (Squads' card, then its results) shows the same. */
 const movedBy = new WeakMap<object, Promise<SheetMoved[]>>();
 
-/** The copies you wear now (your locker's), each with its etchings. */
+/** The copies you wear now (your inventory's), each with its etchings. */
 function wornEtched(): { it: ItemInstance; id: string }[] {
   const l = account().profile?.locker;
   const s = l?.scoresheets;
@@ -43,27 +39,24 @@ function wornEtched(): { it: ItemInstance; id: string }[] {
     .map((it) => ({ it, id: it.id }));
 }
 
-/** The worn copies a game's result (`grant`, its XP: the counts are written with it) counted on. */
-export function scoresheetsMovedBy(grant: object): Promise<SheetMoved[]> {
+/**
+ * The worn copies an online game (`game`: its code) counted on; `grant`: its XP, whose coming says the counts are written. An etching this app
+ * doesn't know (an older app) is left out.
+ */
+export function scoresheetsMovedBy(grant: object, game: string): Promise<SheetMoved[]> {
   let p = movedBy.get(grant);
   if (p) return p;
-  const user = account().profile?.user.id ?? "";
   const worn = wornEtched();
   if (!worn.length) return Promise.resolve([]);
-  const before = seen?.user === user ? seen.at : countsOf(account().profile?.locker?.scoresheets?.etchings ?? {});
-  p = fetchEtchings()
-    .then((now) => {
-      seen = { user, at: countsOf(now) };
+  p = fetchEtchings(game)
+    .then(({ etchings: now, added }) => {
       noteEtchings(now);
       return worn.flatMap(({ it }) => {
-        const on = now[it.id] ?? [];
-        const plus: Record<string, EtchCounts> = {};
-        for (const e of on) {
-          const b = before[e.id];
-          if (!b) continue;
-          const d = { count: e.count - b.count, moves: e.moves - b.moves, checks: e.checks - b.checks };
-          if (d.count > 0 || d.moves > 0 || d.checks > 0) plus[e.id] = d;
-        }
+        // (Each count as this game left it: what a later game added since is off, or it could say this one reached a round number.)
+        const on = (now[it.id] ?? [])
+          .filter((e) => etchingDef(e.etching))
+          .map((e) => ((l) => (l ? { ...e, count: e.count - l.count, moves: e.moves - l.moves, checks: e.checks - l.checks } : e))(added[e.id]?.later));
+        const plus = Object.fromEntries(on.flatMap((e) => (added[e.id] ? [[e.id, added[e.id]!.plus]] : [])));
         return Object.keys(plus).length ? [{ it, on, plus }] : [];
       });
     })
@@ -76,23 +69,23 @@ export function scoresheetsMovedBy(grant: object): Promise<SheetMoved[]> {
 let scene: { moved: SheetMoved[]; open: boolean } | null = null;
 export const setScoresheetsScene = (s: typeof scene) => (scene = s);
 
-/** The worn copies this game counted on, once its XP has come (`grant`; null: none, so none). Null until then. */
-export function useScoresheetsMoved(grant: object | null | undefined): SheetMoved[] | null {
+/** The worn copies this game (its code; none: a solo game) counted on, once its XP has come (`grant`; one that says it gave none, too). Null until then. */
+export function useScoresheetsMoved(grant: object | null | undefined, game: string | null | undefined): SheetMoved[] | null {
   const [moved, setMoved] = useState<SheetMoved[] | null>(scene?.moved ?? null);
   useEffect(() => {
-    if (!grant || scene) return;
+    if (!grant || !game || scene) return;
     let live = true;
-    void scoresheetsMovedBy(grant).then((m) => live && setMoved(m));
+    void scoresheetsMovedBy(grant, game).then((m) => live && setMoved(m));
     return () => {
       live = false;
     };
-  }, [grant]);
+  }, [grant, game]);
   return moved;
 }
 
 /** The popup: every worn item this game counted on, with its etchings, each count with this game's +N. */
 export function ScoresheetsPopup({ moved, onClose }: { moved: readonly SheetMoved[]; onClose: () => void }) {
-  // (A layout effect and its own Escape, heard first, as the Locker's dialogs'.)
+  // (A layout effect and its own Escape, heard first, as the Inventory's dialogs'.)
   useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopImmediatePropagation(), onClose());
     window.addEventListener("keydown", key, true);
@@ -130,15 +123,32 @@ export function ScoresheetsPopup({ moved, onClose }: { moved: readonly SheetMove
   );
 }
 
+/** The best count in words: "Rook captures 1,235" (a Transcendent's: "Queen's Guard 319 captures"), or the round number it reached. */
+function bestWords(b: BestCount<EtchingView>): string {
+  const etching = etchingWord(b.e.etching);
+  const n = b.round ?? b.total;
+  const shown = b.e.tier !== "transcendent" ? num(n) : t(b.of === "count" ? "scoresheets.captures" : b.of === "checks" ? "scoresheets.checks" : "scoresheets.moves", { n, shown: num(n) });
+  return b.round ? t("scoresheets.reached", { etching, round: shown }) : `${etching} ${shown}`;
+}
+
 /** The end page's one small line, at the foot of the quest box; it opens the popup. Only when a worn copy counted this game. */
 export const EndScoresheets = worded(Line, ["scoresheets"], null);
 function Line({ moved }: { moved: readonly SheetMoved[] | null }) {
   const [open, setOpen] = useState(!!scene?.open);
-  if (!moved?.length) return null;
+  const line = useRef<HTMLButtonElement>(null);
+  const best = moved && bestCount(moved.flatMap(({ on, plus }) => on.flatMap((e) => (plus[e.id] ? [{ e, plus: plus[e.id]! }] : []))));
+  const words = best ? bestWords(best) : "";
+  // (One line always, as wide as the quest box in every language: a long one gets smaller words.)
+  useFitLines(line, words, 11);
+  if (!moved || !best) return null;
   return (
     <>
-      <button type="button" class="ss-end-line" data-testid="scoresheets-line" onClick={() => setOpen(true)}>
-        <Fit k="results.scoresheets" /> <span aria-hidden="true">›</span>
+      <button ref={line} type="button" class="ss-end-line" data-testid="scoresheets-line" onClick={() => setOpen(true)}>
+        <span class="ss-end-words" data-fit>
+          {words}
+          {!best.round && <i class="ss-plus">+{num(best.plus)}</i>}
+          <span class="ss-end-go" aria-hidden="true">›</span>
+        </span>
       </button>
       {/* (On the body: the quest box is a layer of its own, and the page's board and gear drew over a window inside it. Dec 24.) */}
       {open && createPortal(<ScoresheetsPopup moved={moved} onClose={() => setOpen(false)} />, document.body)}

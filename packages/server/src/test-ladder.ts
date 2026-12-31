@@ -177,7 +177,7 @@ export async function seatTestLadder(
   const bot = await testBotView(sql, botRating);
   const tester: Color = firstGetsWhite(entrant.colors, [], () => rand() < 0.5) ? "w" : "b";
   // (Scoresheets, part 3: a test-ladder game never counts, so the tester's etchings aren't shown in it: no pops, no tap view.)
-  const { etchings: _uncounted, ...seat } = entrant.player;
+  const { etchings: _crate, forged: _forged, ...seat } = entrant.player;
   const players = tester === "w" ? { w: seat, b: bot } : { w: bot, b: seat };
   const code = await openLobbyCode((c) => create(c, players, { testLadder: { tester, botRating } }));
   if (!code) return null;

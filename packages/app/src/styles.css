@@ -707,10 +707,9 @@ p {
      frame and the twinkle's two layers over it share them.) */
   --edge-side: clamp(calc(3px * var(--sq-edge-scale)), calc(2cqw * var(--sq-edge-scale)), 10px);
 }
-/* (A 1 v 1's names and clocks are 7 px from the squares, Dec 30: the frame, the lights' too, fits in that room. So do a puzzle's and a review's lines.) */
-.duel-screen .hb,
-.dv-pz .hb,
-.breakdown .hb {
+/* (Where everything stands `--edge`, 7 px, from the squares, Dec 30: the frame, the lights' too, fits in that room. A 1 v 1, a 50 v 50 and its
+   vote, a boss fight on one board, a puzzle, a review.) */
+:is(.duel-screen, .dv-pz, .breakdown, .screen.game.crowd-50, .screen.game.cf-vote, .screen.game:has(> .boss-dock):not(.tb-screen)) .hb {
   --edge-w: clamp(3px, 2cqw, 4.5px);
   --edge-side: calc(var(--edge-w) * var(--sq-edge-scale));
 }
@@ -3781,6 +3780,15 @@ button.history-label {
   .screen.game.crowd-50 > .board-area {
     margin-bottom: calc(2 * var(--edge) + var(--cap-line) - 6px - var(--board-slack, 0px));
   }
+  /* (An upright tablet: they're beside the arrows, as in a boss fight there, so the scoreboard keeps all its rows. The arrows are 44 px.) */
+  @media (min-width: 600px) and (min-height: 600px) {
+    .screen.game.crowd-50 > .board-area {
+      margin-bottom: calc(var(--edge) - 6px - var(--board-slack, 0px));
+    }
+    .screen.game.crowd-50 .cap-line {
+      padding: 0 54px;
+    }
+  }
   @media (max-height: 699px) and (orientation: portrait) {
     .screen.game:is(.crowd-50, .cf-vote) > .board-area > .opening-name {
       margin-top: 1px;
@@ -3788,17 +3796,20 @@ button.history-label {
   }
   /* A boss fight: his bar over the drawn board, its width and `--edge` from it, the board where it was; the dock's row the same under it,
      past the captured pieces' line where that is a line of its own (`--cap-room`: captured.css). (BossDock's lineUpWithBoard writes
-     --board-x, --board-px and --board-slack. Two boards: their own, two-boards.css.) */
-  .screen.game:has(> .boss-dock):not(.tb-screen) > .boss-bar {
-    width: var(--board-px, 100%);
-    margin: calc(6px - var(--edge)) 0 calc(var(--edge) - 6px) var(--board-x, 0px);
+     --board-x, --board-px and --board-slack. Two boards: their own, two-boards.css.) His name, his words and a floor's folded parts need
+     360 px, or the column of a phone narrower than that: over a smaller board (360 x 640) the bar is that wide, centered on it. */
+  .screen.game:has(> .boss-dock):not(.tb-screen) {
+    --bar-w: min(100%, max(var(--board-px, 100%), 360px));
+    /* (Never out of the column: half a pixel there puts the figure nearest the edge, the Stranger, past the screen's.) */
+    --bar-x: clamp(0px, var(--board-x, 0px) + (var(--board-px, 100%) - var(--bar-w)) / 2, 100% - var(--bar-w));
   }
-  /* (Under 360 px, no real phone's size, the bar keeps the whole column, or the longest names don't fit.) */
-  @media (max-width: 359px) {
-    .screen.game:has(> .boss-dock):not(.tb-screen) > .boss-bar {
-      width: auto;
-      margin-left: 0;
-    }
+  .screen.game:has(> .boss-dock):not(.tb-screen) > .boss-bar {
+    width: var(--bar-w);
+    margin: calc(6px - var(--edge)) 0 calc(var(--edge) - 6px) var(--bar-x);
+  }
+  /* (The bar is a pixel higher for that; he stays where he was, or the tallest, Chandy, is cut by the screen's top.) */
+  .screen.game:has(> .boss-dock):not(.tb-screen) .boss-char.place-bar {
+    top: calc(var(--edge) - 6px);
   }
   .screen.game:has(> .boss-dock):not(.tb-screen) > .board-area {
     margin-bottom: calc(var(--edge) - 6px - var(--board-slack, 0px) + var(--cap-room, 0px));
@@ -11145,7 +11156,7 @@ body:has(.gk-command) > .dk-plus {
   font-size: 10px;
   font-weight: 800;
 }
-/* Holding an item opens its delete dialog: no text selection or the phone's own long-press menu. */
+/* Holding an item: no text selection or the phone's own long-press menu (and its delete dialog, with INVENTORY.deleting). */
 .locker-item {
   -webkit-touch-callout: none;
   user-select: none;
@@ -11177,10 +11188,32 @@ body:has(.gk-command) > .dk-plus {
     grid-template-columns: repeat(7, 1fr) 1.45fr 1fr;
   }
 }
-/* What you can trade and what you can't (Dec 23): one short row over the items, on every tab that lists items. */
+/* What you can trade, what you can't and what's etched (Dec 23, Dec 30): one row of small buttons over the items, each as wide as its words,
+   from the left as the tabs over it, with room for one more on a small phone. */
+.locker-trade {
+  gap: 4px;
+}
 .locker-trade button {
-  padding: 6px 4px;
+  position: relative;
+  z-index: 1;
+  flex: none;
+  min-width: 36px;
+  padding: 4px 6px;
+  border-width: 1.5px;
+  border-radius: 8px;
   font-size: 12px;
+  line-height: 16px;
+}
+/* (Wide enough for the longest of the languages' words, Russian's, at 11 px.) */
+.locker-trade button[data-filter="etched"] {
+  min-width: 72px;
+}
+/* (A finger's room, 40 px tall and wide or more: over the gaps around it, short of the tabs and the items. `z-index`: a tile's art has 16 px of
+   room for a pom-pom, which reaches over the gap.) */
+.locker-trade button::before {
+  content: "";
+  position: absolute;
+  inset: -9px -3.5px;
 }
 /* (On a phone the rows between your pawn and your items are as close as the tabs' own three, so the first items are whole on a 664 px tall screen.) */
 @media (max-width: 599px) {
@@ -11188,7 +11221,7 @@ body:has(.gk-command) > .dk-plus {
     margin-top: -6px;
   }
   .locker-trade {
-    margin: -6px 0;
+    margin: -3px 0;
   }
 }
 /* The locker's Boards tab (Dec 19, BoardsTab; Settings' board list before): its boards in rows of three on a phone, more where there's
@@ -11330,6 +11363,24 @@ body:has(.gk-command) > .dk-plus {
 }
 .locker-cell .locker-covered {
   right: 32px;
+}
+/* The paper's tap area (Dec 30), over the mark the tile draws (scoresheets.css `.ss-corner`): it opens the same preview as the magnifier.
+   32 px, against the tile's left edge, so the rest of the picture still wears the item. */
+.locker-paper {
+  position: absolute;
+  top: 43px;
+  left: 0;
+  width: 34px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.locker-item.covered ~ .locker-paper {
+  top: 18px;
 }
 .peek-icon {
   width: 16px;
@@ -12938,6 +12989,13 @@ button.fd-logo {
   padding: calc(env(safe-area-inset-top) + 20px) calc(18px + env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 22px)
     calc(18px + env(safe-area-inset-left));
 }
+/* (A new account on its way into its first tutorial: the tutorial's own dark, under the account's cards. Dec 30.) */
+.fd-dark {
+  position: fixed;
+  inset: 0;
+  z-index: 59;
+  background: #000;
+}
 .fd-top {
   display: flex;
   align-items: center;
@@ -13223,6 +13281,7 @@ button.fd-logo {
   transition: transform 120ms ease;
 }
 .fd-hero-iconbtn,
+.fd-hero-rankbtn,
 .fd-hero-namebtn {
   appearance: none;
   margin: 0;
@@ -13251,20 +13310,33 @@ button.fd-logo {
   padding: 0;
   border-radius: 6px;
 }
+/* (Your rank, Eric, Dec 30: a tap opens the ranks. Its box reaches a little into the name's line and half of the way to "View profile"'s
+   words; that one's starts there and reaches down. The lines themselves stay where they were.) */
+.fd-hero-rankbtn {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  margin: -7px 0 -3px;
+  padding: 7px 0 3px;
+  border-radius: 6px;
+}
 .fd-hero-iconbtn:active,
+.fd-hero-rankbtn:active,
 .fd-hero-namebtn:active,
 .fd-pawn.fd-tap:active {
   transform: scale(0.97);
 }
 .fd-hero-iconbtn:focus-visible,
+.fd-hero-rankbtn:focus-visible,
 .fd-hero-namebtn:focus-visible,
 .fd-pawn.fd-tap:focus-visible {
   outline: 2px solid var(--fd-gold, #f5c542);
   outline-offset: 2px;
 }
 /*
- * "View profile" (Eric, Dec 24): right under your rank and lined up with it. Its 44 px tap box reaches past its 22 px line on both
- * sides, so your tag grows by the line alone. Blue, a chevron, and a light sweep every 6 s (none under reduced motion).
+ * "View profile" (Eric, Dec 24): right under your rank and lined up with it. Its 44 px tap box starts where your rank's ends and reaches
+ * down past its 22 px line (Dec 30), so your tag grows by the line alone. Blue, a chevron, and a light sweep every 6 s (none under reduced motion).
  */
 .fd-hero-profile {
   position: relative;
@@ -13272,9 +13344,10 @@ button.fd-logo {
   display: flex;
   align-items: center;
   gap: 2px;
+  box-sizing: border-box;
   min-height: 44px;
-  margin: -9px 0 -13px -4px;
-  padding: 0 4px;
+  margin: 3px 0 -25px -4px;
+  padding: 0 4px 24px;
   border: 0;
   border-radius: 8px;
   background: none;
@@ -13843,7 +13916,8 @@ button.fd-logo {
     }
     .fd-hero-profile {
       font-size: 13px;
-      margin-block: -12px -16px;
+      margin-block: 3px -31px;
+      padding-bottom: 30px;
     }
   }
 }
@@ -16749,6 +16823,29 @@ a.fd-row-link {
   font-size: 14px;
 }
 /* Their 1 v 1 rank in the profile card's pills: the 1 v 1 pill's colors at the card's pill size. */
+/* (Your own rank on your profile: a tap opens the ranks, Dec 30. The pill as it was; its tap box reaches past it.) */
+.fp-rank-tap {
+  position: relative;
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.fp-rank-tap::after {
+  content: "";
+  position: absolute;
+  inset: -8px -4px;
+}
+.fp-rank-tap:focus-visible {
+  outline: 2px solid var(--fd-gold);
+  outline-offset: 2px;
+}
 .fd-pills .dv-rank.fd-card-rank {
   padding: 5px 12px;
   font-size: 14px;
@@ -19352,22 +19449,9 @@ img.qicon {
     /* (A figure that reaches past the usual name column moves it right: kits.ts barName, set on the bar as --bc-name.) */
     padding-left: var(--bc-name, 0px);
   }
-  /* (The smallest phone's bar, as wide as its board: beside a name still too long at 12 px the status takes two rows; Boss.tsx BarName.) */
-  .boss-bar.has-char:not(.tw-bcard) .boss-main.name-long {
-    grid-template-columns: minmax(0, max-content) 0 minmax(52px, 1fr);
-    column-gap: 2px;
-    padding-left: max(0px, var(--bc-name, 0px) - 6px);
-  }
-  .boss-bar.has-char:not(.tw-bcard) .name-long :is(.boss-name strong, .boss-next) {
-    letter-spacing: -0.4px;
-    text-wrap: balance;
-  }
-  .boss-bar.has-char:not(.tw-bcard) .name-long .boss-name strong {
-    white-space: nowrap;
-  }
   /* (The line over the bar of a boss who rises over it, Bramble: from his name's left edge, 89 px from the screen's, the line's own 16; Eric, Dec 28.) */
   .hud-past > .hud {
-    margin-left: calc(73px + var(--bc-name, 0px));
+    margin-left: calc(73px + var(--bar-x, 0px) + var(--bc-name, 0px));
   }
   .boss-bar.has-char .boss-name {
     justify-content: flex-start;
@@ -26481,6 +26565,7 @@ button.sq-tiny {
 /* Puzzles hidden (Eric, Dec 26): the stage is the plain one, its pawns as big as they'd be with no puzzles in the game, and "Show puzzles"
    sits over the row's right end, its tap area 44px tall upward. The versus moment has which side you play there, as tall. */
 .dv-pz-hidden {
+  position: relative;
   display: flex;
   justify-content: flex-end;
   width: min(100%, 640px);
@@ -26508,8 +26593,32 @@ button.sq-tiny {
   position: absolute;
   inset: -20px 0 0 -12px;
 }
+/* The first search's bubble over "Show puzzles" (Eric, Dec 30), its arrow on those words: in the free room the foot keeps, so it takes
+   none and covers nothing. One line, in the first vote's hint's look, but it takes a tap (that look lets taps through). */
+.first-vote-hint.dv-pz-offer {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  min-height: 40px;
+  border: 0;
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.dv-pz-offer::after {
+  content: "";
+  position: absolute;
+  right: 36px;
+  bottom: -6px;
+  border: 6px solid transparent;
+  border-bottom: none;
+  border-top-color: var(--accent);
+}
 .dv-pz-board {
   position: relative;
+  /* (A bought board's frame, drawn behind the board, stays over the page's own background, which hid it.) */
+  isolation: isolate;
 }
 /* "Nice solve!" in the board's middle, over the pieces (it moves nothing; the board can't be played while it shows). */
 .dv-pz-solved {
@@ -37516,6 +37625,45 @@ html:has(.coins-scrim) {
   font-size: 13px;
   text-align: center;
   color: var(--fd-sub);
+}
+/* Stripe's form in a window over the game (Eric, Dec 30; Coins.tsx StripeWindow): one size from its first frame, its head in our colors,
+   the form (white, as Stripe draws it) scrolling under it. On a phone nearly the whole screen. */
+.fd-sheet-scrim.refund-card-scrim:has(.stripe-window) {
+  padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
+}
+.fd-sheet.refund-card.stripe-window {
+  width: min(100%, 480px);
+  height: min(100%, 780px);
+  max-height: none;
+  overflow: hidden;
+  gap: 0;
+  padding: 0;
+  /* (The coin pop-up's own: on a phone it lies right over it.) */
+  border-radius: 14px;
+}
+.stripe-window-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px 8px 18px;
+}
+.stripe-window-form {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  background: #fff;
+}
+.stripe-window-form > p {
+  position: absolute;
+  inset: 40px 16px auto;
+  color: #555;
+}
+.stripe-window-form > div {
+  position: relative;
+  background: #fff;
 }
 .refund-comment {
   width: 100%;
