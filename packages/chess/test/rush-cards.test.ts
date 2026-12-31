@@ -1,0 +1,136 @@
+import { describe, expect, it } from "vitest";
+import { BOSS_ROSTER } from "@chessroyale/core";
+import { CARDS, DECK, PACK, PAWN_WORTH, buildDeck, cardDef, copiesAllowed, deckFor, deckProblem, openPacks, TICK_MS, type CardDef, type CardEffect } from "@chessroyale/chess/rush";
+
+/** The numbers a player reads for an effect. */
+function shown(e: CardEffect): number[] {
+  const secs = (steps: number) => (steps * TICK_MS) / 1000;
+  const files = "where" in e && e.where === "wide" ? [3] : [];
+  switch (e.do) {
+    case "status": return [...files, secs(e.steps), ...(e.power ? [e.power] : [])];
+    case "damage": return [...files, e.amount];
+    case "zapSame": return [e.amount];
+    case "turn": return files;
+    case "shove": return [...files, e.squares];
+    case "pull": return [secs(e.steps)];
+    case "wind": case "unwind": return [...files, e.notches];
+    case "send": return e.count > 1 ? [e.count] : [];
+    case "wall": return [secs(e.steps), ...(e.ranks > 1 ? [e.ranks] : [])];
+    case "bar": return [e.amount / 10];
+    case "draw": return [e.count];
+    case "upgrade": return [Math.abs(e.percent)];
+    case "swap": case "hero": return [];
+  }
+}
+const read = (text: string): number[] => [...text.matchAll(/\d+(\.\d+)?/g)].map((m) => Number(m[0]));
+const each = (f: (c: CardDef) => void) => { for (const c of CARDS) f(c); };
+
+describe("Rush's cards", () => {
+  it("each has its own id and name, and one plain sentence", () => {
+    expect(new Set(CARDS.map((c) => c.id)).size).toBe(CARDS.length);
+    expect(new Set(CARDS.map((c) => c.name)).size).toBe(CARDS.length);
+    each((c) => {
+      expect(c.text, c.id).toMatch(/^[A-Z][^.!?]*\.$/);
+      expect(c.text.length, c.id).toBeLessThanOrEqual(110);
+      expect(c.name.length, c.id).toBeLessThanOrEqual(20);
+    });
+  });
+
+  it("each sentence says its effects' numbers and no others", () => {
+    each((c) => {
+      const says = new Set(read(c.text));
+      const does = new Set(c.effects.flatMap(shown));
+      expect([...says].sort(), `${c.id}: ${c.text}`).toEqual([...does].sort());
+    });
+  });
+
+  it("each sentence and aim say where it lands", () => {
+    each((c) => {
+      const wheres = c.effects.flatMap((e) => ("where" in e ? [e.where] : e.do === "hero" ? ["file"] : []));
+      if (wheres.includes("file")) expect(c.text, c.id).toMatch(/your file/);
+      if (wheres.includes("board")) expect(c.text, c.id).toMatch(/every|all /);
+      if (wheres.includes("file") || wheres.includes("wide")) expect(c.aim, c.id).toBe("file");
+      if (c.aim === "file") expect(wheres.some((w) => w === "file" || w === "wide"), c.id).toBe(true);
+      if (c.effects.every((e) => e.do === "upgrade" || e.do === "bar" || e.do === "draw")) expect(c.aim, c.id).toBe("self");
+    });
+  });
+
+  it("a passive only upgrades, a hero card drops one hero, and only a legendary is gone once played", () => {
+    each((c) => {
+      expect(c.effects.length, c.id).toBeGreaterThan(0);
+      expect(c.effects.every((e) => e.do === "upgrade"), c.id).toBe(c.type === "passive");
+      expect(c.effects.filter((e) => e.do === "hero").length, c.id).toBe(c.type === "hero" ? 1 : 0);
+      expect(!!c.once, c.id).toBe(c.rarity === "legendary");
+    });
+  });
+
+  it("a stronger card of a family needs a higher level and costs more", () => {
+    each((c) => {
+      const next = CARDS.find((d) => d.family === c.family && d.tier === c.tier + 1);
+      if (next) expect(next.cost, `${c.id} ${c.cost} → ${next.id} ${next.cost}`).toBeGreaterThan(c.cost);
+    });
+  });
+
+  it("a price is fair to the bar: at least half a pawn, never more than a full bar", () => {
+    each((c) => {
+      expect(c.cost, c.id).toBeGreaterThanOrEqual(PAWN_WORTH / 2);
+      expect(c.cost, c.id).toBeLessThanOrEqual(PAWN_WORTH * 4.5);
+    });
+  });
+
+  it("nothing tells of the Hidden Boss or the Snowman, nor of what a locked boss does", () => {
+    each((c) => {
+      expect(["recluse", "abominable-snowman"], c.id).not.toContain(c.from);
+      expect(`${c.name} ${c.text}`, c.id).not.toMatch(/hidden boss|fischer|snowman|gravity|cyclone|frostfire|soul blade|sleigh|two worlds|naughty|tower/i);
+      const locked = BOSS_ROSTER.find((b) => b.id === c.from)?.unlock;
+      if (locked) expect(c.type, c.id).toBe("hero");
+    });
+  });
+});
+
+describe("Rush's packs and decks", () => {
+  const seeds = Array.from({ length: 200 }, (_, i) => i * 7919 + 1);
+
+  it("a pack is 3 commons, an uncommon and a rare that's sometimes a legendary", () => {
+    let legendary = 0;
+    for (const seed of seeds) {
+      const packs = openPacks(seed);
+      expect(packs).toHaveLength(PACK.count);
+      for (const pack of packs) {
+        const rarities = pack.map((id) => cardDef(id)!.rarity);
+        expect(rarities.slice(0, 4)).toEqual(["common", "common", "common", "uncommon"]);
+        expect(["rare", "legendary"]).toContain(rarities[4]);
+        expect(new Set(pack).size).toBe(5);
+        if (rarities[4] === "legendary") legendary++;
+      }
+    }
+    const share = legendary / (seeds.length * PACK.count);
+    expect(share).toBeGreaterThan(0.09);
+    expect(share).toBeLessThan(0.16);
+  });
+
+  it("the same seed opens the same packs and builds the same deck", () => {
+    expect(openPacks(5)).toEqual(openPacks(5));
+    expect(deckFor(5)).toEqual(deckFor(5));
+    expect(deckFor(5)).not.toEqual(deckFor(6));
+  });
+
+  it("ten packs always make a good deck, and so does a ready-made one", () => {
+    for (const seed of seeds) {
+      const owned = openPacks(seed).flat();
+      const deck = buildDeck(seed, owned);
+      expect(deckProblem(deck, owned)).toBeNull();
+      expect(deckProblem(deckFor(seed))).toBeNull();
+      for (const d of [deck, deckFor(seed)]) expect(d.filter((id) => cardDef(id)!.tier === 1).length).toBeGreaterThanOrEqual(8);
+    }
+  });
+
+  it("a deck's rules: 20 cards, 3 of one, 1 of a legendary, only cards you have", () => {
+    const deck = deckFor(1);
+    expect(deckProblem(deck.slice(1))).toBe("size");
+    expect(deckProblem([...deck.slice(1), "no-such-card"])).toBe("unknown");
+    expect(deckProblem(Array(DECK.size).fill("frost"))).toBe("copies");
+    expect(deckProblem(deck, deck.slice(1))).toBe("notOwned");
+    expect(copiesAllowed(cardDef("whirlpool")!)).toBe(1);
+  });
+});
