@@ -119,7 +119,7 @@ interface Row {
 const fin = (x: number) => (x === Infinity ? null : x);
 
 /** Whether the newest games' later moves say an engine by themselves (guard-read.ts's "after 8: 3"). */
-function agrees(w: readonly StayGame[]): boolean {
+export function agrees(w: readonly StayGame[]): boolean {
   const vs = w.slice(-D.windowGames).map((g) => counted([...g.after[8].input.moves]).map((m) => valued(m, g.input.level!)));
   return [(v: ReturnType<typeof valued>) => v.first / v.person[v.outcome], (v: ReturnType<typeof valued>) => v.other / v.person[v.outcome]].some((f) => {
     const rs = vs.map((g) => g.map(f));
