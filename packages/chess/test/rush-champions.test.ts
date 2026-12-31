@@ -1,0 +1,176 @@
+import { RUSH } from "@chessroyale/core";
+import { describe, expect, it } from "vitest";
+import { CHAMPIONS, championDeck, championDef, newBattle, step, type Battle, type RushEvent, type Side } from "../src/rush/index.ts";
+import { crowd, HOW, later, LENGTH, play, put, ready, shape, standing, up } from "./rush-champs.ts";
+
+/** Rush's champions: their cards and bar, how one is in the way, and what each does. The numbers are read from the data, so tuning them breaks nothing here. */
+
+describe("the cards and the bar", () => {
+  it("shows 5 of the 10, and the next one takes the place of the one that's played", () => {
+    const b = ready(championDeck(0));
+    const { cards, deck } = structuredClone(b.sides[0].champs);
+    expect(cards).toHaveLength(HOW.shown);
+    expect([...cards, ...deck].sort()).toEqual([...championDeck(0)].sort());
+    const cost = championDef(cards[2]!).cost * 1000;
+    const ev = play(b, 0, 3, 2);
+    expect(ev).toContainEqual(expect.objectContaining({ e: "champIn", side: 0, champ: cards[2], slot: 2 }));
+    expect(b.sides[0].champs.cards).toEqual([cards[0], cards[1], deck[0], cards[3], cards[4]]);
+    expect(b.sides[0].champs.deck).toEqual(deck.slice(1));
+    expect(b.sides[0].bar).toBe(RUSH.bar.max - cost);
+    expect(b.sides[0].champs.bar).toBe(HOW.bar.max - cost);
+  });
+  it("leaves an empty place once the deck has run out", () => {
+    const b = ready(["dash"]);
+    play(b, 0);
+    expect(b.sides[0].champs.cards).toEqual([null, null, null, null, null]);
+  });
+  it("refuses, for free, a card either bar can't pay, one who's out already and a third", () => {
+    const refused = (b: Battle, slot = 0): string | undefined => {
+      const was = [b.sides[0].bar, b.sides[0].champs.bar];
+      const no = play(b, 0, 3, slot).find((e) => e.e === "champRefused");
+      if (no) expect(b.sides[0].bar >= was[0]! && b.sides[0].champs.bar >= was[1]!).toBe(true);
+      return no?.e === "champRefused" ? no.why : undefined;
+    };
+    const b = ready(["grex", "grex", "grex", "grex", "grex"]);
+    b.sides[0].bar = 2000;
+    expect(refused(b)).toBe("bar");
+    b.sides[0].bar = RUSH.bar.max;
+    b.sides[0].champs.bar = 2000;
+    expect(refused(b)).toBe("champBar");
+    b.sides[0].champs.bar = HOW.bar.max;
+    expect(refused(b)).toBeUndefined();
+    expect(refused(b, 1)).toBe("same");
+    b.sides[0].champs.cards = ["dash", "hopper", null, null, null];
+    expect(refused(b, 0)).toBeUndefined();
+    expect(refused(b, 1)).toBe("out");
+  });
+  it("takes no notice of a tap on a card that has gone since", () => {
+    const b = ready(["dash", "dash", "dash", "dash", "dash", "grex"]);
+    step(b, [0, 1].map(() => ({ side: 0 as const, do: "champ" as const, slot: 0, champ: "dash" })));
+    expect(b.champs.map((c) => c.champ)).toEqual(["dash"]);
+  });
+  it("fills the bar by itself, up to its most", () => {
+    const b = newBattle(1, [[], []]);
+    later(b, 10);
+    expect(b.sides[0].champs.bar).toBe(HOW.bar.start + 10 * HOW.bar.perStep);
+    b.sides[0].champs.bar = HOW.bar.max;
+    later(b, 5);
+    expect(b.sides[0].champs.bar).toBe(HOW.bar.max);
+  });
+});
+
+describe("a champion on the board", () => {
+  it("walks out, then wanders in his own three ranks, never far from where he came in", () => {
+    for (const side of [0, 1] as const) {
+      const b = ready(["dash"], ["dash"]);
+      play(b, side, 6);
+      const c = b.champs[0]!;
+      const seen = new Set<number>();
+      for (let i = 0; i < 1500; i++) {
+        step(b, []);
+        expect(up(side, c.y)).toBeGreaterThanOrEqual(RUSH.startY);
+        expect(up(side, c.y)).toBeLessThanOrEqual(3000);
+        expect(Math.abs(c.x - 6500)).toBeLessThanOrEqual(HOW.wander.side);
+        expect(c.x).toBeLessThanOrEqual(LENGTH - HOW.radius);
+        seen.add(c.x);
+      }
+      expect(seen.size).toBeGreaterThan(50);
+    }
+  });
+  it("stops their pieces, who wear him down with their wind, and lets his own through", () => {
+    const b = ready([]);
+    const c = standing(b, 0, "bigboy");
+    const rook = put(b, 1, "rook", 3, 4000);
+    const pawn = put(b, 0, "pawn", 3, 400);
+    later(b, 45);
+    expect(pawn.y).toBeGreaterThan(c.y - 500);
+    b.units = [rook];
+    later(b, 40);
+    expect(rook.y - c.y).toBeGreaterThanOrEqual(HOW.radius + RUSH.pieces.rook.radius);
+    expect(rook.against).toBe(c.id);
+    const [wind, hp] = [rook.wind, c.hp];
+    later(b, 10);
+    expect(rook.wind).toBe(wind - 10);
+    expect(c.hp).toBe(hp - 10 * RUSH.pieces.rook.hit);
+  });
+  it("goes for good once he's beaten, with no points for it, and the piece walks on", () => {
+    const b = ready([]);
+    const c = standing(b, 0, "dash");
+    c.hp = 20;
+    const queen = put(b, 1, "queen", 3, 4500);
+    const ev = later(b, 60);
+    expect(ev.filter((e) => e.e === "champGone")).toEqual([expect.objectContaining({ id: c.id, champ: "dash", side: 0 })]);
+    expect(b.champs).toEqual([]);
+    expect(b.sides.map((s) => s.points)).toEqual([0, 0]);
+    expect(queen.y).toBeLessThan(c.y);
+  });
+  it("is hopped over by a knight, hurt by a clock's burst and zapped by a fork, and feels a hold half as long", () => {
+    const over = ready([]);
+    const c = standing(over, 0, "bigboy");
+    const knight = put(over, 1, "knight", 3, 4500);
+    later(over, 50);
+    expect(knight.y).toBeLessThan(c.y);
+    for (const [piece, least] of [["clock", RUSH.clock.damage], ["fork", RUSH.fork.damage]] as const) {
+      const b = ready([]);
+      const him = standing(b, 0, "bigboy");
+      const u = put(b, 1, piece, 3, 4500);
+      if (piece === "clock") u.wind = 30;
+      later(b, 40);
+      expect(him.hp, piece).toBeLessThanOrEqual(him.maxHp - least);
+    }
+    const b = ready([]);
+    const him = standing(b, 0, "bigboy");
+    b.shots.push({ id: 900, side: 1, by: "grex", look: "t", x: him.x, y: him.y + 100, speed: 100, burst: 0, met: [], each: [{ do: "status", status: "frozen", steps: 40 }] });
+    step(b, []);
+    expect(him.on).toEqual([{ effect: "frozen", left: 20, by: "grex" }]);
+  });
+  it("his ult starts at 75%, waits until it has something to do, and starts again from 0", () => {
+    const b = ready(["gingerbread"]);
+    play(b, 0);
+    const c = b.champs[0]!;
+    const { fills } = championDef("gingerbread").ult;
+    expect(c.ult).toBe(Math.round((fills * HOW.ultStart) / 100));
+    expect(later(b, fills).some((e) => e.e === "ult")).toBe(false);
+    expect(c.ult).toBe(fills);
+    put(b, 1, "rook", 0, 5000);
+    const ev = later(b, HOW.windup + 1);
+    expect(ev.filter((e) => e.e === "ult")).toHaveLength(1);
+    expect(b.units[0]!.on).toEqual([expect.objectContaining({ effect: "frozen", by: "gingerbread" })]);
+    expect(c.ult).toBeLessThan(5);
+  });
+});
+
+describe.each(CHAMPIONS.map((c) => [c.name, c] as const))("%s", (_, def) => {
+  it("costs 1 to 8, and says what he does in one sentence each", () => {
+    expect(def.cost).toBeGreaterThanOrEqual(1);
+    expect(def.cost).toBeLessThanOrEqual(8);
+    for (const { name, text } of [def.passive, def.ult]) {
+      expect(name.length).toBeGreaterThan(2);
+      expect(text).toMatch(/^[A-Z0-9][^.!?]+\.$/);
+    }
+  });
+  it.each([0, 1] as const)("does something with his passive and with his ult, for side %i", (side) => {
+    for (const what of ["passive", "ult"] as const) {
+      const b = ready([]);
+      const c = standing(b, side, def.id);
+      crowd(b, side);
+      // (One who bites needs something to bite.)
+      if (what === "passive") put(b, (1 - side) as Side, "pawn", 3, LENGTH - HOW.walksTo - 1000);
+      // (The queen would beat a cheap one before his ult's first part.)
+      c.hp = 9999;
+      Object.assign(c, what === "passive" ? { next: 1 } : { ult: def.ult.fills });
+      const twin = structuredClone(b);
+      Object.assign(twin.champs[0]!, { next: 99999, ult: -99999 });
+      const ev: RushEvent[] = [];
+      let changed = false;
+      for (let i = 0; i < 60; i++) {
+        ev.push(...step(b, []));
+        step(twin, []);
+        changed ||= shape(b) !== shape(twin) || b.units.some((u, n) => u.wind !== twin.units[n]?.wind);
+      }
+      expect(ev.some((e) => e.e === what && e.champ === def.id), what).toBe(true);
+      expect(ev.some((e) => e.e === "part" && e.by === def.id && e.side === side), what).toBe(true);
+      expect(changed, what).toBe(true);
+    }
+  });
+});

@@ -59,13 +59,14 @@ export function landing(b: Battle, side: Side, kind: UnitKind, x: number, y: num
 
 export const homeY = (side: Side): number => (side === 0 ? RUSH.startY : LENGTH - RUSH.startY);
 
-/** Turns a piece around to walk home. A rook, a fork, a hero and a shielded piece can't be turned, a queen only once, and one already going home stays that way. A clock goes off instead, where it stands. */
+/** A rook, a fork, a hero, a shielded and a frozen piece can't be turned, a queen only once, and one already going home stays that way. */
+export const canTurn = (u: Unit): boolean =>
+  !(isTurned(u) || u.kind === "rook" || u.kind === "fork" || isHero(u.kind) || has(u, "shielded") || has(u, "frozen") || (u.kind === "queen" && u.next !== undefined));
+
+/** Turns a piece around to walk home, if it can be. A clock goes off instead, where it stands. */
 export function turnHome(ev: RushEvent[], u: Unit): boolean {
-  if (isTurned(u) || u.kind === "rook" || u.kind === "fork" || isHero(u.kind) || has(u, "shielded")) return false;
-  if (u.kind === "queen") {
-    if (u.next !== undefined) return false;
-    u.next = RUSH.queen.back;
-  }
+  if (!canTurn(u)) return false;
+  if (u.kind === "queen") u.next = RUSH.queen.back;
   // (Out of wind, it bursts at the step's end.)
   if (u.kind === "clock") {
     u.wind = 0;
@@ -83,9 +84,22 @@ export function turnBack(ev: RushEvent[], u: Unit): void {
   ev.push({ e: "turned", unit: u.id });
 }
 
+/** It joins the other side and walks its way, rid of everything that was on it. */
+export function repaint(ev: RushEvent[], u: Unit, side: Side): void {
+  u.side = side;
+  u.dir = forward(side);
+  u.on = [];
+  if (u.wound) u.wound = [];
+  ev.push({ e: "turned", unit: u.id }, { e: "repainted", unit: u.id, side });
+}
+
+/** What's left of a damage once it lands: none on a shield, twice as much on a mark. */
+export const lands = (u: Pick<Unit, "on">, amount: number): number => (has(u, "shielded") ? 0 : has(u, "marked") ? 2 * amount : amount);
+
 /** A single blow (a burst, a zap, a card). Wear from standing pressed together is the step's own. */
-export function strike(ev: RushEvent[], u: Unit, amount: number): void {
-  if (amount <= 0 || has(u, "shielded")) return;
+export function strike(ev: RushEvent[], u: Unit, full: number): void {
+  const amount = lands(u, full);
+  if (amount <= 0) return;
   u.hp -= amount;
   ev.push({ e: "hurt", unit: u.id, amount });
 }
@@ -100,12 +114,13 @@ export function rewind(ev: RushEvent[], u: Unit, percent: number, by = 0): void 
   }
 }
 
-export function putStatus(u: Unit, effect: StatusId, left: number, power?: number): void {
-  const old = u.on.find((s) => s.effect === effect);
-  if (old) {
-    old.left = Math.max(old.left, left);
-    if (power !== undefined) old.power = Math.max(old.power ?? 0, power);
-  } else u.on.push(power === undefined ? { effect, left } : { effect, left, power });
+/** One of each at most: the longer one stays. */
+export function putStatus(u: Pick<Unit, "on">, effect: StatusId, left: number, power?: number, by?: string): void {
+  const old = u.on.findIndex((s) => s.effect === effect);
+  if (old >= 0 && u.on[old]!.left > left) return;
+  const status = { effect, left, ...(power !== undefined && { power }), ...(by !== undefined && { by }) };
+  if (old >= 0) u.on[old] = status;
+  else u.on.push(status);
 }
 
 /** One zap that jumps from piece to piece, always to the nearest left within `link` of one already zapped. Tells the whole chain at once. */

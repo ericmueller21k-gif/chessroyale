@@ -1,0 +1,142 @@
+import { RUSH } from "@chessroyale/core";
+import { between, lands, LENGTH, putStatus, WIDTH } from "../acts.ts";
+import type { Battle, RushEvent, Unit } from "../types.ts";
+import { has, isTurned, untouchable } from "../units.ts";
+import { championDef } from "./index.ts";
+import { can, fields, plan, shots, type Job } from "./parts.ts";
+import type { Champ, TimedPart } from "./types.ts";
+
+/** A champion on the board: how he walks, how he's in the way, and when he does what he does (parts.ts says how). */
+
+const HOW = RUSH.champs;
+/** As between two pieces: this close is touching, and this far apart sideways is past each other. */
+const TOUCH = 30;
+const lane = (radius: number): number => Math.round(((radius + HOW.radius) * RUSH.lane) / 100);
+
+/**
+ * Everything the champions do in a step, before the pieces move. All that's due is decided on the board as it is, then all of it happens
+ * (what helps a side before what harms the other), so it's the same whichever side's champion is asked first.
+ */
+export function champions(b: Battle, ev: RushEvent[]): void {
+  if (!b.champs.length && !b.fields.length && !b.shots.length) return;
+  const jobs: Job[] = [];
+  for (const c of b.champs) {
+    act(b, ev, c, jobs);
+    walk(b, c);
+    wearOff(c);
+  }
+  for (const first of [true, false]) for (const job of jobs) if (job.helps === first) job.run();
+  fields(b, ev);
+  shots(b, ev);
+}
+
+function act(b: Battle, ev: RushEvent[], c: Champ, jobs: Job[]): void {
+  // (Slowed, his clocks run at half their speed.)
+  if (untouchable(c) || has(c, "frozen") || (has(c, "slowed") && b.tick % 2)) return;
+  const { passive, ult } = championDef(c.champ);
+  const from = { side: c.side, by: c.champ, x: c.x, y: c.y };
+  if (c.doing.length) {
+    for (const d of c.doing) if (--d.in <= 0) jobs.push(...plan(b, ev, from, d.part));
+    c.doing = c.doing.filter((d) => d.in > 0);
+  } else if (c.ult < ult.fills) c.ult++;
+  else if (ult.parts.some((p) => can(b, from, p))) {
+    c.ult = 0;
+    c.doing = ult.parts.flatMap(timed);
+    ev.push({ e: "ult", id: c.id, side: c.side, champ: c.champ });
+  }
+  if (c.next > 0) c.next--;
+  if (c.next > 0 || c.doing.length) return;
+  const now = passive.parts.filter((p) => can(b, from, p));
+  if (!now.length) return;
+  c.next = passive.every;
+  ev.push({ e: "passive", id: c.id, side: c.side, champ: c.champ });
+  for (const p of now) jobs.push(...plan(b, ev, from, p));
+}
+
+const timed = (p: TimedPart): Champ["doing"] => Array.from({ length: p.times ?? 1 }, (_, i) => ({ in: HOW.windup + (p.at ?? 0) + i * (p.again ?? 0), part: p }));
+
+/** He walks out, then around near where he came in. He stands while he's pressed or at his ult, and never walks into their pieces or his friend. */
+function walk(b: Battle, c: Champ): void {
+  const pressed = c.pressed;
+  delete c.pressed;
+  if (pressed || c.doing.length || untouchable(c) || has(c, "frozen") || has(c, "stuck")) return;
+  if (c.pause > 0) return void c.pause--;
+  const speed = has(c, "slowed") ? HOW.speed >> 1 : HOW.speed;
+  const [dx, dy] = [c.toX - c.x, c.toY - c.y];
+  const far = Math.sqrt(dx * dx + dy * dy);
+  const part = far <= speed ? 1 : speed / far;
+  const [x, y] = [c.x + Math.round(dx * part), c.y + Math.round(dy * part)];
+  const nearer = (o: { x: number; y: number }): boolean => (o.x - x) ** 2 + (o.y - y) ** 2 < (o.x - c.x) ** 2 + (o.y - c.y) ** 2;
+  const blocked =
+    b.champs.some((o) => o !== c && o.side === c.side && nearer(o) && (o.x - x) ** 2 + (o.y - y) ** 2 < (2 * HOW.radius) ** 2)
+    || b.units.some((u) => u.side !== c.side && !untouchable(u) && nearer(u) && Math.abs(u.x - x) < lane(400) && Math.abs(u.y - y) < 400 + HOW.radius);
+  if (!blocked) [c.x, c.y] = [x, y];
+  if (!blocked && (c.x !== c.toX || c.y !== c.toY)) return;
+  const { from, to, side } = HOW.wander;
+  const y0 = between(b, [from, to]);
+  c.toX = between(b, [Math.max(HOW.radius, c.homeX - side), Math.min(WIDTH - HOW.radius, c.homeX + side)]);
+  c.toY = c.side === 0 ? y0 : LENGTH - y0;
+  c.pause = between(b, HOW.pause);
+}
+
+function wearOff(c: Champ): void {
+  const burning = c.on.find((s) => s.effect === "burning");
+  if (burning) c.hp -= lands(c, burning.power ?? 1);
+  if (!c.on.length) return;
+  for (const s of c.on) s.left--;
+  c.on = c.on.filter((s) => s.left > 0);
+}
+
+/** A piece of the other side walking at him stops there (one that has walked past him, or was turned, goes on). Returns who it touches. */
+export function stopAt(b: Battle, u: Unit, radius: number, from: number): Champ | null {
+  if (isTurned(u)) return null;
+  for (const c of b.champs) {
+    if (c.side === u.side || untouchable(c) || Math.abs(c.x - u.x) >= lane(radius) || (c.y - from) * u.dir <= 0) continue;
+    const at = c.y - u.dir * (radius + HOW.radius);
+    if ((at - u.y) * u.dir > TOUCH) continue;
+    // (One he came down on is eased out, never thrown.)
+    if ((u.y - at) * u.dir > 0) u.y = (from - at) * u.dir > 60 ? from - u.dir * 60 : at;
+    return c;
+  }
+  return null;
+}
+
+/** Whether a piece may go to this x beside him: one that would walk into his side can't. */
+export const wayAcross = (b: Battle, u: Unit, radius: number, x: number): boolean =>
+  !b.champs.some((c) => c.side !== u.side && !untouchable(c) && !isTurned(u) && Math.abs(c.y - u.y) < Math.round((radius + HOW.radius) * 0.7) && Math.abs(c.x - x) < lane(radius) && Math.abs(c.x - u.x) >= lane(radius));
+
+/** A piece that presses on him wears him down, and a fork zaps him. */
+export function press(b: Battle, ev: RushEvent[], u: Unit, hit: number, c: Champ): void {
+  c.pressed = (c.pressed ?? 0) + 1;
+  const worn = lands(c, hit);
+  c.hp -= worn;
+  if (b.tick % 10 === 0 && worn) ev.push({ e: "champHurt", id: c.id, amount: worn * 10 });
+  if (u.kind !== "fork" || u.next) return;
+  u.next = RUSH.fork.every;
+  ev.push({ e: "zapped", side: u.side, by: u.id, units: [{ id: c.id, x: c.x, y: c.y, from: null }] });
+  hurtChamp(ev, c, RUSH.fork.damage);
+}
+
+/** A knight goes over him, as it does over a piece. */
+export function hopOver(ev: RushEvent[], u: Unit, radius: number, c: Champ): boolean {
+  if (!u.hops || has(u, "stuck")) return false;
+  u.hops--;
+  putStatus(u, "hopping", 1 + Math.ceil((Math.abs(c.y - u.y) + radius + HOW.radius) / RUSH.knight.speed));
+  ev.push({ e: "hopped", unit: u.id });
+  return true;
+}
+
+/** A single blow. */
+export function hurtChamp(ev: RushEvent[], c: Champ, full: number): void {
+  const amount = lands(c, full);
+  if (amount <= 0) return;
+  c.hp -= amount;
+  ev.push({ e: "champHurt", id: c.id, amount });
+}
+
+/** A beaten champion goes, and what was still to come of his ult with him. What he has set down stays. */
+export function champsGone(b: Battle, ev: RushEvent[]): void {
+  if (!b.champs.some((c) => c.hp <= 0)) return;
+  for (const c of b.champs) if (c.hp <= 0) ev.push({ e: "champGone", id: c.id, side: c.side, champ: c.champ, x: c.x, y: c.y });
+  b.champs = b.champs.filter((c) => c.hp > 0);
+}

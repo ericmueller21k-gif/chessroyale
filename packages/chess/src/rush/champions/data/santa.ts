@@ -1,0 +1,21 @@
+import { s } from "../seconds.ts";
+import type { ChampionDef } from "../types.ts";
+
+/** Santa. The numbers are a first try. */
+export const SANTA: ChampionDef = {
+  id: "santa",
+  name: "Santa",
+  cost: 7,
+  passive: {
+    name: "Present", text: "He gives one of your pieces wind, a shield or speed.", every: s(4),
+    parts: [
+      { do: "oneOf", of: [[1, { do: "touch", look: "present", pick: { who: "yours", by: "worth" }, each: [{ do: "wind", percent: 40 }] }], [1, { do: "touch", look: "present", pick: { who: "yours", by: "worth" }, each: [{ do: "status", status: "shielded", steps: s(3) }] }], [1, { do: "touch", look: "present", pick: { who: "yours", by: "worth" }, each: [{ do: "status", status: "hasted", steps: s(3), power: 40 }] }]] },
+    ],
+  },
+  ult: {
+    name: "Sleigh Ride", text: "He sets down 3 pieces of yours in the middle of the board.", fills: s(18),
+    parts: [
+      { do: "send", place: { at: "squares", ranks: [4, 5] }, kinds: ["pawn", "knight", "fork"] },
+    ],
+  },
+};

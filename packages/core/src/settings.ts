@@ -10063,6 +10063,25 @@ export const RUSH = {
    */
   hero: { radius: 500, goes: 5200, every: 80, damage: 20, plain: { points: 5, speed: 26, push: 50, hp: 300, hit: 3 } },
   /**
+   * The champions (packages/chess/src/rush/champions/): what they all share. Each one's own numbers are in his own file.
+   * `bar`: the champion bar, in thousandths, as the pieces' bar is. `deck` cards are picked, `shown` of them seen, and `out` of a side's can be out at once.
+   */
+  champs: {
+    bar: { start: 1000, max: 8000, perStep: 8 },
+    deck: 10, shown: 5, out: 2,
+    /** His life, by his cost (1 to 8). */
+    hp: [90, 130, 170, 210, 250, 290, 330, 380],
+    radius: 500, speed: 32,
+    /** Steps he takes to drop in, out of everyone's reach. */
+    drop: 12,
+    /** He walks out this far from his edge, then wanders between these two, this far to each side of where he came in. He stands around for `pause` steps (from, to). */
+    walksTo: 2400, wander: { from: 600, to: 2500, side: 1500 }, pause: [10, 50],
+    /** The ult's bar when he comes in, in percent, and the steps between his starting it and its first part. */
+    ultStart: 75, windup: 10,
+    /** How long a freeze, a slow or a hold lasts on him, in percent. */
+    holds: 50,
+  },
+  /**
    * The computer. `think`: steps between two decisions. `sees`: steps before it notices a piece you sent. `aim`: steps its arrow takes to
    * the next file. `wrong`: how often (percent) it answers with the wrong piece or a file off. `keep`: the bar it saves for an answer before
    * it attacks. `cards`: how often (percent) it looks at its cards when it decides. `rest`: steps between two attacks of its own, so a first

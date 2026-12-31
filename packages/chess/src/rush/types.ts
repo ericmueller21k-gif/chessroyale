@@ -4,6 +4,7 @@
  * The rules are pure: no clock, no randomness but the battle's own seed, no drawing. One `step` is `TICK_MS`, so the same seed and the same
  * commands always play out the same battle (a server can run it later). The design: notes/rush/design.md on claude/director-notes.
  */
+import type { Champ, ChampionEvent, ChampionHand, ChampionId, Field, Shot } from "./champions/types.ts";
 
 /** A step of the rules. The screen draws in between, from the step before to this one. */
 export const TICK_MS = 50;
@@ -61,8 +62,8 @@ export interface Unit {
   wind: number;
   maxWind: number;
   idle: number;
-  /** What's on it now, each with the steps left. */
-  on: { effect: StatusId; left: number; power?: number }[];
+  /** What's on it now, each with the steps left. `by`: the champion it's from, for its look. */
+  on: { effect: StatusId; left: number; power?: number; by?: ChampionId }[];
   /** A piece's own memory: steps to a king's next stomp, a broker's next pawn, a fork's next zap, a wanderer's next change of way, a queen's coming back once she's turned (0: she has been, and can't be again). */
   next?: number;
   /** A knight's hops left. While it's in the air it has the status "hopping" and nothing touches it. */
@@ -78,9 +79,9 @@ export interface Unit {
 /**
  * frozen: can't walk, push or hit, and its wind waits. stuck: can't walk, but still pushes and hits. hidden: the other side can't see it (the
  * computer may not use it either). strong: `power` percent more push and hit. slowed, hasted: `power` percent. burning: `power` damage a step.
- * shielded: takes no damage and can't be turned. hopping and shoved are the rules' own (a knight in the air; a piece being knocked back).
+ * shielded: takes no damage and can't be turned. marked: every damage counts double. lifted: in the air, out of everyone's reach. hopping and shoved are the rules' own (a knight in the air; a piece being knocked back).
  */
-export type StatusId = "frozen" | "slowed" | "hasted" | "shielded" | "stuck" | "hidden" | "strong" | "burning" | "hopping" | "shoved";
+export type StatusId = "frozen" | "slowed" | "hasted" | "shielded" | "stuck" | "hidden" | "strong" | "burning" | "marked" | "lifted" | "hopping" | "shoved";
 
 export type CardId = string;
 export type Rarity = "common" | "uncommon" | "rare" | "legendary";
@@ -142,9 +143,12 @@ export interface SideState {
   passives: CardId[];
   /** Steps until the next card is drawn. */
   drawIn: number;
+  /** Its champion bar and cards. */
+  champs: ChampionHand;
 }
 
-export interface Wall { id: number; side: Side; y: number; left: number; hp: number }
+/** Over the whole board, or from one file to another (0 to 7, both counted). `solid`: it can't be broken. `by` and `look`: a champion's. */
+export interface Wall { id: number; side: Side; y: number; left: number; hp: number; from?: number; to?: number; solid?: true; by?: ChampionId; look?: string }
 
 export interface Battle {
   tick: number;
@@ -155,6 +159,9 @@ export interface Battle {
   sides: [SideState, SideState];
   units: Unit[];
   walls: Wall[];
+  champs: Champ[];
+  shots: Shot[];
+  fields: Field[];
   nextId: number;
   /** Steps left of everything being drawn to the middle (the "pull" part), 0 when nothing is. */
   pull: number;
@@ -165,10 +172,13 @@ export type Command =
   | { side: Side; do: "aim"; file: number }
   /** A tap on a piece: it goes out on the arrow's file at once and its cost leaves the bar. With too little in the bar nothing happens and nothing is taken. */
   | { side: Side; do: "send"; piece: PieceId }
-  | { side: Side; do: "card"; card: CardId };
+  | { side: Side; do: "card"; card: CardId }
+  /** A tap on a champion's card. `champ` is who the player saw there, so a second tap never plays the card that took its place. */
+  | { side: Side; do: "champ"; slot: number; champ: ChampionId };
 
 /** What happened in a step, for the screen and the sounds. The rules never read them. */
 export type RushEvent =
+  | ChampionEvent
   | { e: "sent"; unit: number; side: Side; kind: UnitKind }
   | { e: "crossed"; unit: number; side: Side; kind: UnitKind; points: number; x: number }
   | { e: "bumped"; a: number; b: number; x: number; y: number }
@@ -199,7 +209,7 @@ export type RushEvent =
 
 /**
  * The rules' front door (index.ts):
- *   newBattle(seed, decks: [CardId[], CardId[]]): Battle
+ *   newBattle(seed, decks: [CardId[], CardId[]], champions?: [ChampionId[], ChampionId[]]): Battle
  *   step(b: Battle, commands: readonly Command[]): RushEvent[]      changes `b` in place
  *   botCommands(b: Battle, side: Side, skill: "easy" | "normal" | "hard", memory: BotMemory): Command[]
  *   unitDef(b: Battle, side: Side, kind: UnitKind): UnitDef          with the side's passive cards counted in
