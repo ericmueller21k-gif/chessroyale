@@ -25,7 +25,7 @@ Fair play: a review rests on a player's games.
 
 New: `fairplay-review.test.ts`, `fairplay-reports.test.ts`. None of the changed checks guards a rule in `docs/rules/eric.md`.
 
-**Tests:** typecheck clean; typecheck clean; server and anticheat 4,268 passed, app and core 6,374 passed (4 skipped). The report, match-end, deep check and clean-up queries also ran on wrangler's local D1.
+**Tests:** typecheck clean; server and anticheat 4,268 passed, app and core 6,374 passed (4 skipped). The report, match-end, deep check and clean-up queries also ran on wrangler's local D1.
 
 **Lane:** full (`full-e2e`), an independent review follows. Docs: `docs/areas/fairplay.md`, the reviewer guide, the internal handbook, `docs/decisions/2026-12-31-fair-reviews.md`.
 
