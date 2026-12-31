@@ -146,6 +146,7 @@ interface Mover {
   /** Walking on its own wind this step. */
   going: boolean;
   push: number;
+  hit: number;
   vx: number;
   vy: number;
   /** Nothing touches it. */
@@ -161,13 +162,17 @@ function mover(b: Battle, ev: RushEvent[], u: Unit): Mover {
   const going = u.wind > 0 && !still;
   let speed = def.speed;
   let push = def.push;
+  let hit = def.hit;
   for (const s of u.on) {
     if (s.effect === "slowed") speed = scaled(speed, 100 - (s.power ?? 50));
     else if (s.effect === "hasted") speed = scaled(speed, 100 + (s.power ?? 50));
-    else if (s.effect === "strong") push = scaled(push, 100 + (s.power ?? 50));
+    else if (s.effect === "strong") {
+      push = scaled(push, 100 + (s.power ?? 50));
+      hit = scaled(hit, 100 + (s.power ?? 50));
+    }
     else if (s.effect === "stuck") speed = 0;
   }
-  if (!going) return { u, def, going, push: scaled(push, RUSH.deadWeight), vx: 0, vy: 0, ghost: untouchable(u), line: -1 };
+  if (!going) return { u, def, going, push: scaled(push, RUSH.deadWeight), hit: 0, vx: 0, vy: 0, ghost: untouchable(u), line: -1 };
   let vx = 0;
   let vy = speed * u.dir;
   if (has(u, "hopping")) vy = RUSH.knight.speed * u.dir;
@@ -222,12 +227,13 @@ function mover(b: Battle, ev: RushEvent[], u: Unit): Mover {
       runEffects(b, ev, u.side, Math.floor(u.x / 1000), hero.trick);
     }
   }
-  return { u, def, going, push, vx, vy, ghost: untouchable(u), line: -1 };
+  return { u, def, going, push, hit, vx, vy, ghost: untouchable(u), line: -1 };
 }
 
+/** Everyone near him turns around, one in the air too. A queen stands her ground, and a bishop comes in from the side, so it misses them. */
 function stomp(b: Battle, ev: RushEvent[], king: Unit): void {
   ev.push({ e: "stomped", unit: king.id, x: king.x, y: king.y });
-  for (const u of b.units) if (u.side !== king.side && !untouchable(u) && near(king, u, RUSH.king.reach)) turnHome(ev, u);
+  for (const u of b.units) if (u.side !== king.side && u.kind !== "queen" && u.kind !== "bishop" && near(king, u, RUSH.king.reach)) turnHome(ev, u);
 }
 
 const near = (a: Unit, b: Unit, reach: number): boolean => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= reach * reach;
@@ -370,7 +376,7 @@ function advance(b: Battle, m: Mover): void {
     const front = u.dir * m.def.radius;
     if ((from + front - w.y) * u.dir <= TOUCH && (u.y + front - w.y) * u.dir > 0) {
       u.y = w.y - front;
-      if (m.going) w.hp -= m.def.hit;
+      if (m.going) w.hp -= m.hit;
     }
   }
 }
@@ -407,26 +413,32 @@ function separate(ms: readonly Mover[]): void {
 
 /** Two pieces pressed together, front to back. */
 function meet(b: Battle, ev: RushEvent[], low: Mover, high: Mover, hurt: Map<Unit, number>): void {
+  if (low.u.side !== high.u.side) fight(b, ev, low, high, hurt);
   hop(ev, low, high, 1);
   hop(ev, high, low, -1);
-  if (low.u.side === high.u.side) return;
+}
+
+function fight(b: Battle, ev: RushEvent[], low: Mover, high: Mover, hurt: Map<Unit, number>): void {
   if (low.u.against === undefined && high.u.against === undefined && b.tick % 10 === 0) ev.push({ e: "bumped", a: low.u.id, b: high.u.id, x: (low.u.x + high.u.x) >> 1, y: (low.u.y + high.u.y) >> 1 });
   low.u.against = high.u.id;
   high.u.against = low.u.id;
   // Two walking the same way (one of them turned) don't fight.
   if (low.u.dir !== high.u.dir || !low.going || !high.going) {
     for (const [from, to] of [[low, high], [high, low]] as const)
-      if (from.going && !has(to.u, "shielded")) hurt.set(to.u, (hurt.get(to.u) ?? 0) + from.def.hit);
+      if (from.going && !has(to.u, "shielded")) hurt.set(to.u, (hurt.get(to.u) ?? 0) + from.hit);
   }
   touch(ev, b.units, low, high);
   touch(ev, b.units, high, low);
 }
 
+/** Over the piece in front: long enough in the air to come down right behind it, wherever it has walked to by then. */
 function hop(ev: RushEvent[], m: Mover, over: Mover, way: 1 | -1): void {
   const { u } = m;
-  if (!u.hops || !m.going || u.dir !== way || has(u, "hopping") || has(u, "stuck") || over.u.id === u.id) return;
+  if (!u.hops || !m.going || u.dir !== way || has(u, "stuck")) return;
   u.hops--;
-  putStatus(u, "hopping", RUSH.knight.steps);
+  const far = Math.abs(over.u.y - u.y) + m.def.radius + over.def.radius;
+  const meeting = over.going && over.u.dir !== u.dir ? over.def.speed : 0;
+  putStatus(u, "hopping", 1 + Math.ceil(far / (RUSH.knight.speed + meeting)));
   ev.push({ e: "hopped", unit: u.id });
 }
 
@@ -501,7 +513,7 @@ function bury(b: Battle, ev: RushEvent[]): void {
       if (!burst) continue;
       again = true;
       ev.push({ e: "burst", unit: u.id, x: u.x, y: u.y });
-      for (const o of b.units) if (!untouchable(o) && near(u, o, RUSH.clock.reach)) strike(ev, o, RUSH.clock.damage);
+      for (const o of b.units) if (o.side !== u.side && !untouchable(o) && near(u, o, RUSH.clock.reach)) strike(ev, o, RUSH.clock.damage);
     }
   }
 }

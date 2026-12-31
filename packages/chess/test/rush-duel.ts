@@ -1,0 +1,49 @@
+import { baseDef, newBattle, step, type Battle, type Command, type PieceId, type RushEvent, type Side } from "../src/rush/index.ts";
+
+/** Notches a piece needs to get across an empty file, and one more for whatever it meets. */
+export function notchesFor(piece: PieceId): number {
+  const d = baseDef(piece);
+  const speed = piece === "king" ? (d.speed * 20) / 28 : d.speed;
+  return Math.min(d.notches, Math.ceil(7600 / (speed * d.windPerNotch)) + 1);
+}
+export const priceOf = (piece: PieceId): number => (notchesFor(piece) - 1) * baseDef(piece).notchCost;
+
+export interface Sent { piece: PieceId; file?: number; at?: number; notches?: number }
+export interface Outcome { points: [number, number]; crossed: [string[], string[]]; b: Battle; events: RushEvent[] }
+
+/** A battle with nothing on the board but what's listed, each piece going out at its step with its wind already in. */
+export function play(up: readonly Sent[], down: readonly Sent[], opts: { seed?: number; steps?: number } = {}): Outcome {
+  const b = newBattle(opts.seed ?? 1, [[], []]);
+  const events: RushEvent[] = [];
+  const crossed: [string[], string[]] = [[], []];
+  const steps = opts.steps ?? 500;
+  for (let t = 1; t <= steps && !b.over; t++) {
+    for (const side of [0, 1] as const) {
+      b.sides[side].bar = 10000;
+      for (const s of side ? down : up)
+        if ((s.at ?? 1) === t) {
+          const cs: Command[] = [{ side, do: "aim", file: s.file ?? 3 }, { side, do: "wind", piece: s.piece }];
+          step(b, cs);
+          b.sides[side].winding!.notches = s.notches ?? notchesFor(s.piece);
+          events.push(...step(b, [{ side, do: "send" }]));
+        }
+    }
+    for (const e of step(b, [])) {
+      events.push(e);
+      if (e.e === "crossed") crossed[e.side].push(e.kind);
+    }
+  }
+  return { points: [b.sides[0].points, b.sides[1].points], crossed, b, events };
+}
+
+/** The same bar spent on both sides, on one file: the cheaper piece goes out as many times as it buys (up to 4), one after another. */
+export function duel(up: PieceId, down: PieceId, seed = 1, file = 3): [number, number] {
+  const most = Math.max(priceOf(up), priceOf(down));
+  const line = (piece: PieceId): Sent[] => {
+    const gap = Math.ceil((2 * baseDef(piece).radius) / baseDef(piece).speed) + 2;
+    return Array.from({ length: Math.max(1, Math.min(4, Math.round(most / priceOf(piece)))) }, (_, i) => ({ piece, file, at: 1 + i * gap }));
+  };
+  return play(line(up), line(down), { seed }).points;
+}
+
+export const other = (side: Side): Side => (side === 0 ? 1 : 0);

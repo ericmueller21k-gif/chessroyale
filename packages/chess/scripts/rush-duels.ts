@@ -1,24 +1,18 @@
-/** Rush: each tray piece sent alone against each other one, same file, enough wind for both. For tuning: npx tsx packages/chess/scripts/rush-duels.ts */
-import { newBattle, PIECES, step, unitDef, type Command } from "../src/rush/index.ts";
+/** Rush: each tray piece against each other one for the same bar, on one file. For tuning: npx tsx packages/chess/scripts/rush-duels.ts */
+import { PIECES } from "../src/rush/index.ts";
+import { duel, notchesFor, priceOf } from "../test/rush-duel.ts";
 
-const cell = (up: (typeof PIECES)[number], down: (typeof PIECES)[number]): string => {
-  let points = 0;
-  const seeds = 10;
-  for (let seed = 1; seed <= seeds; seed++) {
-    const b = newBattle(seed, [[], []]);
-    b.sides[0].bar = b.sides[1].bar = 99999;
-    const send = (tick: number): Command[] => {
-      const out: Command[] = [];
-      for (const [side, piece] of [[0, up], [1, down]] as const) {
-        if (tick === 1) out.push({ side, do: "aim", file: side === 0 ? 3 : 3 }, { side, do: "wind", piece });
-        if (tick === 1 + 4 * (unitDef(b, side, piece).notches - 1)) out.push({ side, do: "send" });
-      }
-      return out;
-    };
-    for (let t = 1; t < 700 && !b.over; t++) step(b, send(t));
-    points += b.sides[0].points - b.sides[1].points;
-  }
-  return (points / seeds).toFixed(1).padStart(8);
-};
-console.log("up\\down".padEnd(8) + PIECES.map((p) => p.padStart(8)).join(""));
-for (const up of PIECES) console.log(up.padEnd(8) + PIECES.map((down) => cell(up, down)).join(""));
+const SEEDS = 8;
+console.log("piece   notches price");
+for (const p of PIECES) console.log(p.padEnd(8), notchesFor(p), priceOf(p));
+console.log("\npoints up:down" + PIECES.map((p) => p.padStart(9)).join(""));
+for (const up of PIECES)
+  console.log(up.padEnd(14) + PIECES.map((down) => {
+    let [u, d] = [0, 0];
+    for (let s = 1; s <= SEEDS; s++) {
+      const [a, c] = duel(up, down, s);
+      u += a;
+      d += c;
+    }
+    return `${(u / SEEDS).toFixed(1)}:${(d / SEEDS).toFixed(1)}`.padStart(9);
+  }).join(""));
