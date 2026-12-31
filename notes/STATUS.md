@@ -18,6 +18,12 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+**23:02Z Dec 31.** Merged and live: #1989, #1990 (Chess Town), #1991 (1 v 1). Open: #1992 (Squads), #1993 (50 v 50 double tap), #1994 (town table test; mine).
+Eric (messages 249, 250): the reports fix stays public ("the risk we're taking"); about 12 cents a day per 1,000 players of extra server cost is fine; keep the anti-cheat group going a couple more hours, blatant
+users faster, part-time ones sooner; people flagged by mistake are watched until the number falls. New helpers: session_01JuCWRs95cnjMGpLHsu9cwE (what happens once it's sure, brief after-caught.md: design first),
+session_01JuCWRsY8TEHRznCmRthSDn (fair play that runs itself, brief fairplay-runs-itself.md: design only). Tutorial picture: yes, being wired in (session_01JuCWRveaya9wLp24SSSPGs); the Handbook line is dropped (it breaks
+his Dec 1 rule, handbook.test.ts). Next for it: a mockup of a small "how soon we detect" graph, real numbers only, from the 1 v 1 helper.
+
 - **22:27Z Dec 31.** Merged: #1988 (27f7c4e79, tests only). Open: #1989 Rush champions' balance (7d5dac21), #1990 the town and a boss's bubble (98bd20f9), #1991 1 v 1 sweep (933035b2).
   Main's run of 9fda43398 is red on ONE test, the languages guard's Weekly Cup page (shard 1, both tries): the known fault "measured before the account answers" ("Turn on chat" comes late). Its fix is ready in
   claude/test-retries-guards c69e1418 (guard file, so it needs Eric's yes: asked again 22:27Z with this reason). Merges go on meanwhile.
