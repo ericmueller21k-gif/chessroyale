@@ -51,7 +51,9 @@ export const LEVEL_PRICE: Record<Level, number> = { 1: 1, 2: 0.87, 3: 0.7 };
 /** A card's cost from the bar by what it does, in thousandths. */
 function costOf(card: Pick<CardDef, "type" | "effects" | "tier" | "rarity">): number {
   const pawns = card.effects.reduce((n, e) => n + worthOf(e) * (card.type === "hero" && e.do !== "hero" ? 0.5 : 1), 0);
-  return Math.min(9, Math.max(card.rarity === "legendary" ? 6 : 1, Math.round(pawns * LEVEL_PRICE[card.tier]))) * UNIT;
+  // (A level 1 hero gets level 2's price, so an early hero is a real choice beside a late one.)
+  const off = LEVEL_PRICE[card.type === "hero" && card.tier === 1 ? 2 : card.tier];
+  return Math.min(9, Math.max(card.rarity === "legendary" ? 6 : 1, Math.round(pawns * off))) * UNIT;
 }
 
 /** Every card with its cost: each strength of a family is at least 1 above the one before it. */
