@@ -20,9 +20,9 @@ Rush gets its 22 champions: boss characters you play from cards, who stand on th
 **New checks**
 - Rules: `rush-champions.test.ts`, one `rush-champion-<id>.test.ts` for each of the 22, and `rush-pairs.test.ts` (all 231 pairs, a whole battle each).
 - Drawing: `rush-champ-fx`, `rush-champ-stage`, `rush-champ-reach` (how far each is drawn, over all his moves), three checks in `rush-heroes`.
-- Screens: `rush-champs.test.ts`, a double tap in `rush-feel.test.ts`; in the browser two in `e2e/rush-hands.spec.ts` and one at each of the 8 sizes in `e2e/rush-cards.spec.ts` (all 22 champions' texts fit).
+- Screens: `rush-champs.test.ts`, a double tap in `rush-feel.test.ts`; in the browser two in `e2e/rush-hands.spec.ts` and one at each of the 8 sizes in `e2e/rush-cards.spec.ts` (all 22 champions' texts fit, and the cost and number hide under a quarter of each picture).
 
-**Run by the author:** typecheck; Rush rules and sim 283; app and core 6,420 (4 skipped); server 4,107; the three Rush browser specs on the built app, 49 passed.
+**Run by the author:** typecheck; Rush rules and sim 284; app and core 6,420 (4 skipped); server 4,107; the three Rush browser specs on the built app, 49 passed.
 
 **Not checked:** a real phone, and the frame rate since the last drawing changes. Balance waits for the pieces' next round (Sawyer 42%, Big Boy 56%); `reports/rush-champions.md` is from before the last rule changes.
 
