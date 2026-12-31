@@ -1,6 +1,6 @@
 import type { ComponentChildren, RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { END_SCREEN as FX, QUESTS, RANKED_1V1, XP, XP_NONE_LINES, rankView, xpShownParts, type RankChange, type RankView, type XpGrant } from "@chessroyale/core";
+import { END_SCREEN as FX, RANKED_1V1, XP, XP_NONE_LINES, rankView, xpShownParts, type RankChange, type RankView, type XpGrant } from "@chessroyale/core";
 import { account, playerName } from "../account.ts";
 import { t, told } from "../i18n/index.ts";
 import { Fit } from "./Fit.tsx";
@@ -11,7 +11,7 @@ import { soleRows } from "../characters/body.ts";
 import { drawnBox } from "../screens/TowerBar.tsx";
 import { pawnLook } from "../looks.ts";
 import { usePhoneRoom } from "./phone-room.ts";
-import { questRowsBy, questsForYou, questsMovedBy, type QuestMoved } from "../quests.ts";
+import { questsForYou, questsMovedBy, type QuestMoved } from "../quests.ts";
 import { markXpFilled, xpFilled } from "../xp.ts";
 import { SpriteAnim } from "./BossEffect.tsx";
 import { YourPawn } from "./BossDock.tsx";
@@ -336,11 +336,8 @@ function Track({ plan, refs, emblem }: { plan: TrackPlan; refs: TrackRefs; emble
  * many rows as it moved (at most END_SCREEN.questRows), no empty row kept (Eric, Nov 26: "if there's 3 quests that you checked off, then
  * there's 3 quests, and then it starts after that"; the buttons under them may move once as they come). Each row: its picture, name and
  * goal, a bar at the old count, the count, its reward. None moved (or still asking): one centered line.
- *
- * `day` (ranked 1 v 1's end page, Eric, Nov 25: never "No quests moved this game"): every quest you have, the dailies then the weekly
- * (a box of QUESTS.maxDailies + 1 rows, always), each at its count; the ones this game moved lit (`es-q-lit`) and sliding to theirs.
  */
-function QuestRows({ moves, box, line, day = false, foot }: { moves: readonly (QuestMoved & { moved?: boolean })[] | null; box: RefObject<HTMLDivElement>; line: string; day?: boolean; /** At the box's foot (Dec 17): the "Item scoresheets ›" line. */ foot?: ComponentChildren }) {
+function QuestRows({ moves, box, line, foot }: { moves: readonly QuestMoved[] | null; box: RefObject<HTMLDivElement>; line: string; /** At the box's foot (Dec 17): the "Item scoresheets ›" line. */ foot?: ComponentChildren }) {
   const one = !moves || moves.length === 0;
   return (
     <div class={`es-quests${one ? " es-quests-one" : ""}`} ref={box} data-testid="es-quests">
@@ -349,22 +346,18 @@ function QuestRows({ moves, box, line, day = false, foot }: { moves: readonly (Q
       {!moves || moves.length === 0 ? (
         <p class="es-quests-none">
           <strong class="es-quests-head">
-            <QuestsWord day={day} />
+            <QuestsWord />
           </strong>{" "}
           {line}
         </p>
       ) : (
         <span class="es-quests-head">
-          <QuestsWord day={day} />
+          <QuestsWord />
         </span>
       )}
       {!moves || moves.length === 0 ? null : (
-        moves.slice(0, day ? DAY_ROWS : FX.questRows).map((m) => {
-          // (A quest this game didn't move stands at its count; one already done shows done, still.)
-          const lit = m.moved !== false;
-          const done = !lit && m.quest.progress >= m.quest.target;
-          return (
-          <div class={`es-q${m.quest.target >= 10 ? " es-q-ten" : ""}${day && lit ? " es-q-lit" : ""}${done ? " es-q-done es-q-still" : ""}`} key={m.quest.id} data-from={m.from} data-to={m.quest.progress} data-target={m.quest.target} data-moved={lit ? "1" : "0"} data-testid="es-q">
+        moves.slice(0, FX.questRows).map((m) => (
+          <div class={`es-q${m.quest.target >= 10 ? " es-q-ten" : ""}`} key={m.quest.id} data-from={m.from} data-to={m.quest.progress} data-target={m.quest.target} data-testid="es-q">
             <span class="es-q-pic">
               <QuestPicture icon={m.quest.icon} />
             </span>
@@ -377,20 +370,15 @@ function QuestRows({ moves, box, line, day = false, foot }: { moves: readonly (Q
             </span>
             <span class="es-q-count">
               {m.from}/{m.quest.target}
-              {done ? " ✓" : ""}
             </span>
             <span class="es-q-reward">{t("quests.xpPlus", { n: fmt(m.quest.reward.xp) })}</span>
           </div>
-          );
-        })
+        ))
       )}
       {foot}
     </div>
   );
 }
-
-/** The day's quest box: up to QUESTS.maxDailies dailies and the weekly. */
-const DAY_ROWS = QUESTS.maxDailies + 1;
 
 // ---- The plans ----
 
@@ -674,7 +662,7 @@ function useEndSequence(o: { ready: boolean; already: boolean; steps: readonly S
       await questsIn();
       if (stopped) return;
       questsShown = true;
-      // (Only the rows this game moved: a day's box shows the others still.)
+      // (Only the rows this game moved.)
       const rows = [...(quests.current?.querySelectorAll<HTMLElement>(".es-q") ?? [])].filter((r) => Number(r.dataset.from) < Number(r.dataset.to));
       for (const row of rows) {
         const from = Number(row.dataset.from);
@@ -754,7 +742,7 @@ export interface EndRp {
  * coins, from the same grant), the quests. `xp`: the game's grant (undefined: still coming; null: none came,
  * for `none`'s reason). The toast for what the bars and rows don't show (crates, keys) once it has run.
  */
-export function EndRewards({ xp, game, none = t("results.noXp"), rp, middle, day = false, onDone, xpOver }: { xp: XpGrant | null | undefined; /** An online game's code: what it added to your etchings is asked by it. */ game?: string | null; none?: string; rp?: EndRp; middle?: (hopAt: number) => ComponentChildren; day?: boolean; /** The sequence has run (or was skipped): a Battle Tower floor's tickets come then (Dec 7). */ onDone?: () => void; /** Over the "XP EARNED" box (a won tower floor's tickets, Dec 10): EarnedSlot's `over`. */ xpOver?: ComponentChildren }) {
+export function EndRewards({ xp, game, none = t("results.noXp"), rp, middle, onDone, xpOver }: { xp: XpGrant | null | undefined; /** An online game's code: what it added to your etchings is asked by it. */ game?: string | null; none?: string; rp?: EndRp; middle?: (hopAt: number) => ComponentChildren; /** The sequence has run (or was skipped): a Battle Tower floor's tickets come then (Dec 7). */ onDone?: () => void; /** Over the "XP EARNED" box (a won tower floor's tickets, Dec 10): EarnedSlot's `over`. */ xpOver?: ComponentChildren }) {
   const root = useRef<HTMLDivElement>(null);
   const qBox = useRef<HTMLDivElement>(null);
   const xpSlot = useRef<HTMLSpanElement>(null);
@@ -783,7 +771,7 @@ export function EndRewards({ xp, game, none = t("results.noXp"), rp, middle, day
   // 10 moves, the day's limit) too, since its etchings may have counted: Dec 30.)
   const sheets = useScoresheetsMoved(xp, game);
   // The quests this game moved: asked once its XP has come (the server counted them in the same batch).
-  const [moves, setMoves] = useState<(QuestMoved & { moved?: boolean })[] | null>(null);
+  const [moves, setMoves] = useState<QuestMoved[] | null>(null);
   const yours = questsForYou();
   const drawn = useRef<{ p: Promise<void>; done: () => void } | null>(null);
   if (!drawn.current) {
@@ -792,14 +780,13 @@ export function EndRewards({ xp, game, none = t("results.noXp"), rp, middle, day
   }
   useEffect(() => {
     if (xp === undefined) return;
-    if (yours === false || (!counted && !day)) {
+    if (yours === false || !counted) {
       setMoves([]);
       return;
     }
     let live = true;
-    const give = (m: (QuestMoved & { moved?: boolean })[]) => live && setMoves((was) => was ?? m);
-    // (A day's box: every quest, a game with no XP too, none of them moved then.)
-    void (day ? questRowsBy(counted ? xp : null) : questsMovedBy(xp!)).then(give);
+    const give = (m: QuestMoved[]) => live && setMoves((was) => was ?? m);
+    void questsMovedBy(xp!).then(give);
     const giveUp = setTimeout(() => give([]), FX.questWaitMs);
     return () => {
       live = false;
@@ -856,7 +843,7 @@ export function EndRewards({ xp, game, none = t("results.noXp"), rp, middle, day
     const p = rpPlan(rp.change, rp.now, rp.unranked);
     return !p.still || !!p.note;
   });
-  const questLine = t(yours === false ? "results.questsSignIn" : xp === undefined || ((counted || day) && !moves) ? "results.questsChecking" : day ? "results.questsNone" : "results.questsNoneMoved");
+  const questLine = t(yours === false ? "results.questsSignIn" : xp === undefined || (counted && !moves) ? "results.questsChecking" : "results.questsNoneMoved");
   return (
     <div class="es-rewards" ref={root} data-es="wait" data-testid="es-rewards">
       {/* (One spot: RP's number, then XP's in its place, the two drawn in one cell so it keeps one size: the sequence sets which shows.) */}
@@ -872,7 +859,7 @@ export function EndRewards({ xp, game, none = t("results.noXp"), rp, middle, day
         <Track plan={xpP} refs={xpRefs} />
       </div>
       <CoinStrip xp={xp} none={none} api={coins} />
-      <QuestRows moves={moves} box={qBox} line={questLine} day={day} foot={<EndScoresheets moved={sheets} />} />
+      <QuestRows moves={moves} box={qBox} line={questLine} foot={<EndScoresheets moved={sheets} />} />
       {/* (What the bars and rows don't show, once the sequence has ended: a level's or the daily reward's crates and keys.) */}
       {ended && counted && xp!.rewards && <RewardBox xp={xp!} endScreen />}
       {up && <RankUp from={up.from} to={up.to} onClose={closeUp} />}
@@ -885,11 +872,10 @@ export function EndRewards({ xp, game, none = t("results.noXp"), rp, middle, day
  * itself, where it took the place of the tab's 14 px on that side: the word sat 2 px from its left edge and 15 px from its right (Eric,
  * Dec 11: "The quests here is not centered in that little box").
  */
-function QuestsWord({ day }: { day: boolean }) {
-  const k = day ? "results.yourQuests" : "results.quests";
+function QuestsWord() {
   return (
-    <span style={pixelCentered(t(k).toUpperCase())}>
-      <Fit k={k} />
+    <span style={pixelCentered(t("results.quests").toUpperCase())}>
+      <Fit k="results.quests" />
     </span>
   );
 }
