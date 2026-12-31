@@ -143,7 +143,7 @@ export const HONEST: Who[] = [
 ];
 /** Told apart from the rest: these can look like an engine for an honest reason. */
 export const APART: Who[] = [
-  flat(1700, { name: "Four prepared engine moves a match", play: (p, own, k) => (k < 4 ? p.cheat[0]! : own) }),
+  ...[2, 4, 6].map((n) => flat(1700, { name: `${n} prepared engine moves a match`, play: (p, own, k) => (k < n ? p.cheat[0]! : own) })),
   flat(1700, { name: "Prepared to move 10 (ply 20), 1700 after", play: (p, own) => (p.ply < 20 ? p.cheat[0]! : own) }),
   ...[1600, 2000, 2400, 2600].map((e) => flat(e, { name: `Always the likeliest move, maia ${e}`, likeliest: true })),
 ];
@@ -249,7 +249,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     // (By player, so no player's positions are in both halves; the bank's by side.)
     const use = sides.filter((s, i) => !half || ((s[0]!.real?.p ?? i >> 1) % 2 === 0) === (half === "a"));
     reseed(1000 + seed);
-    for (const w of [...HONEST, ...APART, ...USERS])
+    // (KINDS: only the kinds whose name matches.)
+    const only = new RegExp(process.env.KINDS ?? ".");
+    for (const w of [...HONEST, ...APART, ...USERS].filter((x) => only.test(x.name)))
       for (let i = 0; i < (w.honest ? nh : nu); i++) {
         const off = 60 * gauss();
         const [picks, fair, at] = [[] as Pick[][], [] as FairMove[][], [] as Held[][]];
@@ -288,10 +290,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const half = process.env.HALF;
     const use = sides.filter((s, i) => !half || ((s[0]!.real?.p ?? i >> 1) % 2 === 0) === (half === "a"));
     reseed(4000 + seed);
-    const honest = (): Who => (rng() < 0.75 ? flat(Math.max(1000, Math.min(2600, 1500 + 400 * gauss())), { name: "Honest, 1500 give or take 400" }) : HONEST[Math.floor(rng() * HONEST.length)]!);
+    // (TOWN=weak: nine in ten near 1100, the tenth 2200 to 2600: strong people whose rooms are all weaker than they are.)
+    const weak = process.env.TOWN === "weak";
+    const honest = (): Who => weak ? (rng() < 0.9 ? flat(Math.max(1000, 1100 + 100 * gauss()), { name: "Honest, about 1100" }) : ((e) => flat(e, { name: `Honest, ${e} in a weak room` }))(2200 + 200 * Math.floor(3 * rng()))) : (rng() < 0.75 ? flat(Math.max(1000, Math.min(2600, 1500 + 400 * gauss())), { name: "Honest, 1500 give or take 400" }) : HONEST[Math.floor(rng() * HONEST.length)]!);
     const folk = Array.from({ length: n }, (_, i) => {
       const w = i < n * share ? USERS[i % USERS.length]! : honest();
-      return { w, off: 60 * gauss(), sum: null as Float64Array | null, late: null as Float64Array | null, now: 0, top: 0, at: [] as number[] };
+      return { w, off: 60 * gauss(), sum: null as Float64Array | null, late: null as Float64Array | null, now: 0, top: 0, shut: 0, at: [] as number[] };
     });
     for (let m = 0; m < MATCHES; m++) {
       const order = folk.map((f, i) => [GROUP && i < n * share ? rng() * 0.3 : rng(), f] as const).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
@@ -333,12 +337,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
           }
           const [r, q] = [recordOf(f.sum), recordOf(f.late)];
           f.now = r.both;
+          if (f.now >= (out === 99 ? 1 : out)) f.shut++;
           if (m >= 2) f.top = Math.max(f.top, Math.min(r.both, 2 * q.both));
         });
       }
       if ([5, 10, 20, 30].includes(m + 1)) for (const f of folk) f.at.push(Math.round(f.top * 100) / 100);
     }
-    for (const f of folk) console.log(JSON.stringify({ k: f.w.name, h: f.w.honest, apart: false, run: { "either.tg": f.at } }));
+    for (const f of folk) console.log(JSON.stringify({ k: f.w.name, h: f.w.honest, apart: false, run: { "either.tg": f.at }, shut: f.shut, end: f.now }));
   }
   if (mode === "real") {
     const by = new Map<number, Held[][]>();
@@ -362,7 +367,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
           fair.push(fs);
           at.push(xs);
         }
-        return { ...readings(picks, [gs.length]).run, n: picks.reduce((t, x) => t + x.length, 0), c: [0, 1, 2, 3].map((c) => picks.flat().filter((x) => x.c.deep === c).length), today: todayOf(fair, at, () => gs[0]![0]!.real!.elo) };
+        // (30 matches drawn from these games over and over: a person's own style kept, and the luck of these games with it, so it reads high.)
+        const boot = process.env.BOOT ? Array.from({ length: Number(process.env.BOOT) }, () => readings(Array.from({ length: MATCHES }, () => picks[Math.floor(rng() * picks.length)]!), [MATCHES]).run) : [];
+        return { boot: boot.map((b) => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, v[0]!]))), ...readings(picks, [gs.length]).run, n: picks.reduce((t, x) => t + x.length, 0), c: [0, 1, 2, 3].map((c) => picks.flat().filter((x) => x.c.deep === c).length), today: todayOf(fair, at, () => gs[0]![0]!.real!.elo) };
       };
       const real = one((q) => q.real!.move, false);
       const same = Array.from({ length: 8 }, () => one((q) => person(q, q.real!.elo), false));

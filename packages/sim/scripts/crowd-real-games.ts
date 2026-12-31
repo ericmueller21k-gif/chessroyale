@@ -3,7 +3,7 @@
  * games (database.lichess.org, CC0), about ten games each, every other move of theirs through the whole game. Each position is scored as
  * the crowd's bank is (the judge's top 8 and the moves people play, the full network's top 3), priced by Maia at every other level (so a
  * room can answer it) and answered by three separately run engines. No name or game id is kept or printed, and what a runner uploads is
- * sealed (anticheat-real/seal.ts) under the public key in `ROOM_PUB`.
+ * sealed (anticheat-real/seal.ts) under the public key in `ROOM_PUB`. ROOM_OTHERS=0 leaves the other engines out.
  *
  *   npx tsx packages/sim/scripts/crowd-real-games.ts <month, e.g. 2014-06> <minutes>      # SHARD=i/N, OUT=folder (scripts/batch.sh)
  *   npx tsx packages/sim/scripts/crowd-real-games.ts keys <folder>                         # a key pair: prints the public key
@@ -41,7 +41,9 @@ export interface RealMove {
   others: string[];
   maia: Record<number, [string, number][]>;
 }
-export const LEVELS = Array.from({ length: 9 }, (_, i) => 1000 + 200 * i);
+/** Maia's levels: every `ROOM_STEP` from 1000 to 2600 (200, or 400 for a faster run). */
+const STEP = Number(process.env.ROOM_STEP ?? 200);
+export const LEVELS = Array.from({ length: 1600 / STEP + 1 }, (_, i) => 1000 + STEP * i);
 
 const GAMES = 10;
 const PER_GAME = 14;
@@ -201,7 +203,7 @@ async function judge(month: string, minutes: number): Promise<void> {
         const extra = rest.length ? Object.fromEntries((await judges.scoreMoves(fen, rest)).map((x) => [x.move, x.expected])) : {};
         const cheat = (await deep.topMoves(fen, 3)).map((x) => x.move);
         const more: string[] = [];
-        if (n % 4 === 0) for (const e of others) more.push((await e.topMoves(fen, 1))[0]!.move);
+        if (n % 4 === 0 && process.env.ROOM_OTHERS !== "0") for (const e of others) more.push((await e.topMoves(fen, 1))[0]!.move);
         const row: RealMove = { p, band: players[p]!.band, g, ply, fen, legal, last: last ? last.from + last.to : "", theory: isTheory(fen), elo: game.elo, move, top, extra, cheat, others: more, maia: prices };
         sealed.line(JSON.stringify(row));
         if (++n % 50 === 0) console.log(`${n} positions, ${Math.round((Date.now() - t0) / 1000)} s`);
