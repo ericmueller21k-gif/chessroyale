@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { CHAMPIONS, FILES, RANKS, SQUARE, step, TICK_MS, type Battle, type Side, type Unit } from "@chessroyale/chess/rush";
 import { drawEffect, drawFigure, effectSteps, figureSteps, heroSteps, isDrawn, loadHeroes } from "../figures/index.ts";
 import { loadLooks, lookSteps } from "./index.ts";
-import { crowd, lasts, live, setUp, type Power } from "./scene-battle.ts";
+import { crowd, crowded, lasts, live, setUp, type Power } from "./scene-battle.ts";
 import { Stage, type View } from "./stage.ts";
 import { FEET } from "./types.ts";
 
@@ -45,7 +45,7 @@ class Shown {
     while (this.done < Math.floor(steps)) {
       this.done++;
       for (const u of this.b.units) this.was.set(u.id, u.y);
-      const ev = this.power === "life" ? live(this.b, this.who, this.side) : step(this.b, []);
+      const ev = this.who.includes(",") ? crowded(this.b) : this.power === "life" ? live(this.b, this.who, this.side) : step(this.b, []);
       const t = performance.now();
       this.stage.hear(ev, this.b, this.began + this.done * TICK_MS);
       heard += performance.now() - t;

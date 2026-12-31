@@ -32,7 +32,7 @@ export function setUp(who: string, power: Power, side: Side, seed = 1): Battle {
   const them = (1 - side) as Side;
   if (power === "life") return b;
   // (What closes a rank off needs pieces still to come to it.)
-  const back = power === "ult" && championDef(who).ult.parts.some((p) => p.do === "wall") ? -1900 : 0;
+  const back = power === "ult" && championDef(who).ult.parts.some((p) => p.do === "wall") ? -2600 : 0;
   for (const [file, piece, y] of [[0, "pawn", 4600], [1, "king", 5200], [2, "pawn", 4300], [3, "queen", 5600], [4, "pawn", 3500], [5, "pawn", 5000], [6, "bishop", 4700], [7, "pawn", 5600]] as const) put(b, them, piece, file, y + back);
   for (const [file, piece] of [[1, "pawn"], [5, "rook"], [7, "knight"]] as const) put(b, side, piece, file, 1200);
   drop(b, side, who, 3);
@@ -59,6 +59,16 @@ export function crowd(whos: readonly string[], seed = 1): Battle {
   for (const s of b.sides) s.points = -9999;
   return b;
 }
+/** A step of the crowd: the four stay up, their ults come round every few seconds, and new pieces come for those that go. */
+export function crowded(b: Battle): RushEvent[] {
+  for (const c of b.champs) (c.hp = Math.max(c.hp, Math.round(c.maxHp * 0.3))), (c.ult += c.ult > 0 ? 4 : 0);
+  const sent = ([0, 1] as const).flatMap((side) => {
+    if (b.units.filter((u) => u.side === side).length >= 20) return [];
+    b.sides[side].bar = RUSH.bar.max;
+    return [{ side, do: "aim", file: (b.tick * 3 + side) % 8 }, { side, do: "send", piece: (["pawn", "king", "rook", "fork", "knight", "bishop"] as const)[b.tick % 6]! }] as const;
+  });
+  return step(b, sent);
+}
 /** What happens to him in `life`, by the step. */
 export function live(b: Battle, who: string, side: Side): RushEvent[] {
   const them = (1 - side) as Side;
@@ -66,7 +76,9 @@ export function live(b: Battle, who: string, side: Side): RushEvent[] {
   if (b.tick === 110) for (const [file, piece] of [[2, "pawn"], [3, "king"], [4, "pawn"]] as const) put(b, them, piece, file, 5000);
   const c = b.champs[0];
   if (c && b.tick > 110) c.hp = b.tick < 215 ? Math.max(c.hp, Math.round(c.maxHp * 0.25)) : 1;
+  // (He only takes it, and they fight on till he goes down.)
   if (c) (c.next = Math.max(c.next, 20)), (c.ult = Math.min(c.ult, 100));
+  if (c) for (const u of b.units) (u.hp = u.maxHp), (u.wind = u.maxWind);
   return step(b, []);
 }
 /** How long it's shown before it starts again, in steps. */
