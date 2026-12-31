@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "preact/hooks";
-import { FILES, TICK_MS, type CardId, type PieceId, type RushEvent } from "@chessroyale/chess/rush";
+import { FILES, TICK_MS, type CardId, type PieceId, type RushEvent, type Unit } from "@chessroyale/chess/rush";
 import { haptic } from "../haptics.ts";
 import { unlockAudio } from "../sound.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
@@ -7,7 +7,7 @@ import { Painter } from "./draw.ts";
 import { outside, type Met } from "./feel.ts";
 import { BAR_MAX, CARDS, HAND, TIME_STEPS, TO_WIN, ONE_NUMBER, TRAY, cardDef, heroesIn, unitDef, units } from "./rules.ts";
 import { Fig } from "./Fig.tsx";
-import { clockwork, heard, heroCries, rushSong, tapped } from "./hear.ts";
+import { clockwork, coiled, heard, heroCries, rushSong, tapped } from "./hear.ts";
 import { playRush } from "./sounds.ts";
 import { CardFace, cardSaid } from "./CardFace.tsx";
 import type { Skill } from "./kept.ts";
@@ -135,9 +135,9 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
   const slots = useRef<(CardId | null)[]>(Array(HAND).fill(null));
 
   const live = useMemo(() => {
-    const told: { on: (e: RushEvent[], met: Met[]) => void } = { on: () => {} };
+    const told: { on: (e: RushEvent[], met: Met[], coils: Unit[]) => void } = { on: () => {} };
     const seed = Math.floor(Math.random() * 2 ** 31);
-    const run = new Runner(seed, decks(), skill, (e, met) => told.on(e, met));
+    const run = new Runner(seed, decks(), skill, (e, met, coils) => told.on(e, met, coils));
     return { run, told, aim: run.battle.sides[0].aim, painter: null as Painter | null };
   }, []);
   const { run } = live;
@@ -225,10 +225,11 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
     let whole = -1;
     let n = 0;
     live.painter = painter;
-    live.told.on = (events, met) => {
+    live.told.on = (events, met, coils) => {
       painter.hear(events, run, performance.now(), met);
       // (Yours were heard as you tapped them.)
       heard(events, met, run.battle, true);
+      coiled(coils);
       for (const e of events) {
         if (e.e === "card") setNote({ text: cardDef(e.card).name, side: e.side, right: e.file < FILES / 2, n: ++n });
         else if (e.e === "drew" || e.e === "sent") (e.e === "drew" || e.kind.startsWith("hero:")) && nextHeroes();

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Battle, PieceId, RushEvent, Unit } from "@chessroyale/chess/rush";
 import { RUSH } from "@chessroyale/core";
-import { GAITS, Meetings, Sharpness, reachesOf, recoil, squash, stanceOf } from "../src/rush/feel.ts";
+import { COIL_STEPS, GAITS, Meetings, coilOf, Sharpness, reachesOf, recoil, squash, stanceOf } from "../src/rush/feel.ts";
 import { PIECES, TRAY, cardDef, newBattle, step, units } from "../src/rush/rules.ts";
 import { Runner } from "../src/rush/runner.ts";
 
@@ -12,6 +12,22 @@ const put = (b: Battle, side: 0 | 1, kind: PieceId, y: number): Unit => {
   b.units.push(u);
   return u;
 };
+
+describe("a turned piece", () => {
+  it("winds itself up over the last second before it turns forward: seen more and more, and heard once", () => {
+    const heard: number[] = [];
+    const run = new Runner(1, [[], []], "easy", (_e, _met, coils) => heard.push(...coils.map((u) => u.id)));
+    const q = Object.assign(put(run.battle, 0, "queen", 4000), { dir: -1, next: RUSH.queen.back });
+    const seen: number[] = [];
+    while (q.dir === -1 && seen.length < 200) (run.stepOnce(), seen.push(coilOf(q)));
+    expect(q.dir).toBe(1);
+    expect(seen.filter((c) => c > 0)).toHaveLength(COIL_STEPS - 1);
+    expect(seen.slice(0, -1)).toEqual([...seen.slice(0, -1)].sort((a, b) => a - b));
+    expect(Math.max(...seen)).toBeGreaterThan(0.9);
+    expect(coilOf(q)).toBe(0);
+    expect(heard).toEqual([q.id]);
+  });
+});
 
 describe("a tap on a piece", () => {
   const start = (bar: number) => {

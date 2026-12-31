@@ -38,6 +38,8 @@ nothing but on the device, and isn't translated.
   piece, the meter and a refusal show in the next frame. The tray (`TRAY` in `rules.ts`) goes from the least
   to the most a piece costs. Every piece's wind takes it across an empty file with some to spare.
   Out of wind it stands where it stopped until a hand winds it full, or it's beaten or pushed home; it never goes by itself.
+  Stopped pieces are drawn first, so those that walk are never hidden behind them. A turned piece about to turn forward by itself (a queen now)
+  winds up over its last second (`coilOf` in `feel.ts`): it crouches, trembles and is heard, and its arrow swings around.
 - **A piece with no room waits** (`letOut` in `sim.ts`): sent while a friend stands on its home square, it's paid for, stands in the strip under its file
   (`waiting`, at most `RUSH.waits`) and sets off by itself once there's room. One more is refused and costs nothing. A hand never waits, as it walks through
   its friends. A card's or a hero's pieces never wait: they land in front of the friends standing there (`landing` in `acts.ts`).
