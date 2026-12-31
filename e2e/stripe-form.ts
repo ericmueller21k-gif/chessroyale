@@ -18,6 +18,8 @@ export type Till = {
   hold?: Promise<void>;
   refuse?: string;
   offline?: boolean;
+  /** The server's word on this session is on its way until `until`. */
+  slow?: { session: string; until: Promise<void> };
   /** This page's account isn't the one that opened the checkout any more. */
   switched?: boolean;
 };
@@ -61,6 +63,7 @@ export async function till(ctx: BrowserContext, stripeKey: string | undefined = 
     const { session } = r.request().postDataJSON() as { session: string };
     at.asked.push(session);
     if (at.offline) return r.abort();
+    if (at.slow?.session === session) await at.slow.until;
     if (at.switched) return r.fulfill({ json: { status: "ended", message: BUY_LINES.paidUnknown } });
     // (As the server: a new checkout closes the one before it.)
     const closed = at.checkouts.length > Number(/\d+$/.exec(session)![0]);

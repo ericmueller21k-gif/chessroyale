@@ -377,8 +377,7 @@ type Moment =
   | { kind: "headsUp" }
   | { kind: "band"; pack: string }
   | { kind: "checkout"; pack: BuyPack }
-  | { kind: "first" }
-  | { kind: "reveal"; base: number; bonus: number; percent: number | null; img: HTMLImageElement | null; first: boolean }
+  | { kind: "reveal"; base: number; bonus: number; percent: number | null; img: HTMLImageElement | null }
   | null;
 
 /**
@@ -401,6 +400,10 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
   const [failed, setFailed] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [moment, setMoment] = useState<Moment>(null);
+  // The first purchase's pop-up is owed from the answer that says so until the player closes it (Dec 31): it shows whenever no moment is up
+  // and no coins are about to show (`coming`), so no other payment's answer or reveal can lose it.
+  const [firstOwed, setFirstOwed] = useState(false);
+  const [coming, setComing] = useState(false);
   const [purchases, setPurchases] = useState(false);
   // Asked once your account is in (Dec 4): the coin count tapped as a new device's shop opened asked before its guest account was made,
   // and the server's "No account on this device yet." stood in the line box for good, with no heads-up. "Loading…" shows until then.
@@ -431,34 +434,37 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
   // confirmed, it's asked again until it's settled (payments.ts watchPaid; closed meanwhile, the count still gets the coins). `left`: the
   // form was closed before Stripe said it's done, so only a payment that went through anyway is told.
   // (An earlier payment's answer that comes while Stripe's window is open for another waits, so a card half typed isn't lost: it's told once
-  // the window is closed. The other paid too: its own coins are told, the count has both, and the first purchase's pop-up comes after it.)
+  // the window is closed. The other paid too: its own coins are told, the count has both.)
   const formUp = useRef(false);
-  const held = useRef<{ tell: () => void; first: boolean } | null>(null);
-  const firstOwed = useRef(false);
+  const held = useRef<(() => void) | null>(null);
   const follow = (session: string, left = false) => {
     if (!left) setNote(t("coins.checking"));
-    const tell = (r: PaidAnswer): void => {
+    setComing(!left);
+    const tell = (r: PaidAnswer, late = false): void => {
       if (!live.current) return;
-      if (formUp.current) return void (held.current = { tell: () => tell(r), first: r.status === "paid" && r.first });
-      if (r.status !== "paid") return void (left || setNote(r.message));
+      if (r.status === "paid" && r.first) setFirstOwed(true);
+      // (Another payment is followed by now: only the first purchase's pop-up is still owed.)
+      if (late) return;
+      if (formUp.current) return void (held.current = () => tell(r));
+      if (r.status !== "paid") return void (left || (setComing(false), setNote(r.message)));
       setNote(t("coins.added", { n: num(r.coins) }));
-      const first = r.first || firstOwed.current;
-      firstOwed.current = false;
       // (The coin reveal, Dec 13: once a purchase (a reload of this address says the line alone), its piles split by the packs on
       // sale now, opened once the coin's image is in. The first purchase's pop-up comes after it.)
       const reveal = !revealShown(session);
+      setComing(reveal);
       if (!reveal) play("menuSelect");
       const packs = loadBuy().then(
         (s) => (live.current && setStatus(s), s.packs),
         () => PAYMENTS.packs,
       );
-      if (!reveal) return void (first && setMoment({ kind: "first" }));
+      if (!reveal) return;
       void Promise.all([packs, loadCoin()]).then(([sold, img]) => {
         const show = (): void => {
           if (!live.current) return;
-          if (formUp.current) return void (held.current = { tell: show, first });
+          if (formUp.current) return void (held.current = show);
           markRevealShown(session);
-          setMoment({ kind: "reveal", ...revealSplit(r.coins, sold), img, first });
+          setComing(false);
+          setMoment({ kind: "reveal", ...revealSplit(r.coins, sold), img });
         };
         show();
       });
@@ -592,8 +598,7 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
               follow(session, left);
               const late = held.current;
               held.current = null;
-              if (left) late?.tell();
-              else if (late?.first) firstOwed.current = true;
+              if (left) late?.();
             }}
             onReload={(line) => {
               // (The price changed: the card closes, the packs show their new prices, and the line box says why.)
@@ -610,7 +615,8 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
             onPaid={(r) => {
               play("menuSelect");
               setNote(t("coins.added", { n: num(r.coins) }));
-              setMoment(r.first ? { kind: "first" } : null);
+              setMoment(null);
+              if (r.first) setFirstOwed(true);
               // (The 16-17 band's money left changed: asked again.)
               void loadBuy().then((s) => setStatus(s), () => undefined);
             }}
@@ -622,14 +628,14 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
             bonus={moment.bonus}
             percent={moment.percent}
             img={moment.img}
-            onClose={() => (play("menuClose"), setMoment(moment.first ? { kind: "first" } : null))}
+            onClose={() => (play("menuClose"), setMoment(null))}
           />
         )}
-        {moment?.kind === "first" && (
-          <CoinDialog id="coin-first" label={t("coins.areIn")} onEscape={() => setMoment(null)}>
+        {!moment && firstOwed && !coming && (
+          <CoinDialog id="coin-first" label={t("coins.areIn")} onEscape={() => setFirstOwed(false)}>
             <p>{t("coins.firstPurchase")}</p>
             <div class="refund-card-actions">
-              <button type="button" class="fd-btn primary" autoFocus onClick={() => setMoment(null)}>
+              <button type="button" class="fd-btn primary" autoFocus onClick={() => setFirstOwed(false)}>
                 {t("common.ok")}
               </button>
             </div>

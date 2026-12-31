@@ -43,6 +43,29 @@ afterEach(() => {
 });
 
 describe("back from Stripe's page", () => {
+  it("another watch starting asks about the one before a last time: paid, that's still heard, as late; anything else isn't, and it's not asked again", async () => {
+    const { watchPaid } = await import("../src/payments.ts");
+    const heard: [string, PaidAnswer, boolean?][] = [];
+    const watch = (id: string) => watchPaid(id, (r, late) => heard.push([id, r, late]));
+    const paid = (first: boolean) => ({ status: "paid", coins: 200, first });
+    watch("cs_1");
+    await flush();
+    answers = [paid(true), paid(false)];
+    watch("cs_2");
+    await flush();
+    expect(heard.slice(1)).toEqual([["cs_1", paid(true), true], ["cs_2", paid(false), undefined]]);
+    // (Settled, so not asked about again; the next, replaced unpaid, says nothing more.)
+    watch("cs_3");
+    await flush();
+    watch("cs_4");
+    await flush();
+    expect(sent.map((s) => s.body.session)).toEqual(["cs_1", "cs_1", "cs_2", "cs_3", "cs_3", "cs_4"]);
+    expect(heard.slice(3).map(([id]) => id)).toEqual(["cs_3", "cs_4"]);
+    await vi.advanceTimersByTimeAsync(W.soonMs);
+    expect(sent.at(-1)!.body.session).toBe("cs_4");
+    expect(sent).toHaveLength(7);
+  });
+
   it("asks soon, then more slowly, then only when the page is looked at again; paid, it stops for good", async () => {
     const { watchPaid } = await import("../src/payments.ts");
     const heard: PaidAnswer[] = [];
