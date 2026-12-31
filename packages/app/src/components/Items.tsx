@@ -7,7 +7,6 @@ import { HIDE_ALL, type RiderDraft } from "./rides/kit.ts";
 import { loadRide, rideCells, rideDrawing, useRide } from "./rides/load.ts";
 import type { RideCells } from "../town/ride-cells.ts";
 import { rideScale, scaledAt, scaledSeat, seatAnchor } from "./rides/scale.ts";
-import { TokenArt } from "./TokenArt.tsx";
 import { artKept, artKey, drawLater, inIdle, keepArt, keptArt } from "./item-art-cache.ts";
 
 export { type Finish } from "./item-paint.tsx";
@@ -2776,10 +2775,9 @@ function QuestionSeal({ cy, r = 16, gold }: { cy: number; r?: number; gold: stri
 
 /**
  * The Boss Crate (Eric approved its mock, Nov 9: notes/briefs/assets/boss-crate-mock-approved.png): a crimson chest with gold
- * horns, iron bands and a BOSS plate. Its seal is a gold "?" (the shop's random boss crate) or, given `boss`, that boss's token
- * (a crate in your inventory), laid over the seal's disc.
+ * horns, iron bands and a BOSS plate. Its seal is a gold "?" (the shop's random boss crate).
  */
-export function BossCrateArt({ boss }: { boss?: string }) {
+export function BossCrateArt() {
   return (
     <span class="item-art crate-art boss-crate-art">
       <svg viewBox="0 0 100 100" aria-hidden="true">
@@ -2812,14 +2810,7 @@ export function BossCrateArt({ boss }: { boss?: string }) {
         <g fill="url(#bc-gold)" stroke="#1d1d1f" {...lw(1)}>
           {[24, 48, 80].flatMap((y) => [26.5, 73.5].map((x) => <circle key={`${x},${y}`} cx={x} cy={y} r="1.8" />))}
         </g>
-        {boss ? (
-          <>
-            <circle cx="50" cy="58" r="16" fill="url(#bc-gold)" stroke="#1d1d1f" {...lw(2.4)} />
-            <circle cx="50" cy="58" r="13.2" fill="#16213e" stroke="#1d1d1f" {...lw(1.2)} />
-          </>
-        ) : (
-          <QuestionSeal cy={58} gold="bc-gold" />
-        )}
+        <QuestionSeal cy={58} gold="bc-gold" />
         {/* (Its letters 8 px or more wherever the shop shows it, from 80 px up; a prize's tiny crate, in Daily Quests, leaves the plate out.) */}
         <g class="boss-crate-plate">
           <rect x="33" y="76" width="34" height="11.6" rx="2" fill="#1d1d1f" />
@@ -2828,11 +2819,6 @@ export function BossCrateArt({ boss }: { boss?: string }) {
           </text>
         </g>
       </svg>
-      {boss && (
-        <span class="boss-crate-seal">
-          <TokenArt boss={boss} />
-        </span>
-      )}
     </span>
   );
 }
