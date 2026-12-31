@@ -1,4 +1,4 @@
-import { Battle } from "./Battle.tsx";
+import { RushBattle } from "./Battle.tsx";
 import { PIECES, deckFor } from "./rules.ts";
 import type { Runner } from "./runner.ts";
 
@@ -26,10 +26,10 @@ function crowd(run: Runner): void {
 
 export function BattleScene({ is }: { is: "live" | "battle" | "end" }) {
   return (
-    <Battle
-      deck={deckFor(1)}
+    <RushBattle
+      decks={() => [deckFor(1), deckFor(2)]}
       skill="normal"
-      onExit={() => {}}
+      onBack={() => {}}
       still={
         is === "live"
           ? undefined

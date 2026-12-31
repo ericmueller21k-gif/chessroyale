@@ -6,10 +6,10 @@ import { testSwitchesAllowed } from "../test-switches.ts";
 import { Winder, outside } from "./controls.ts";
 import { Painter } from "./draw.ts";
 import { ART, HERO_LANDS, drawFigure, effectSteps, figureSteps, heroSteps, loadHeroes } from "./figures/index.ts";
-import { BAR_MAX, HAND, PIECES, TIME_STEPS, TO_WIN, cardDef, deckFor, freezes, heroesIn, unitDef } from "./rules.ts";
+import { BAR_MAX, HAND, PIECES, TIME_STEPS, TO_WIN, cardDef, freezes, heroesIn, unitDef } from "./rules.ts";
 import { playRush, rushSoundSteps } from "./sounds.ts";
 import { CardFace, cardSaid } from "./CardFace.tsx";
-import type { BattleProps } from "./battle-place.tsx";
+import type { Skill } from "./kept.ts";
 import { Runner } from "./runner.ts";
 import { PIECE_DOES, PIECE_NAME, PIECE_TILE, WORDS } from "./words.ts";
 import "./rush.css";
@@ -39,7 +39,11 @@ function sound(events: readonly RushEvent[]): void {
   }
 }
 
-export interface RushBattleProps extends BattleProps {
+export interface RushBattleProps {
+  /** Your deck and the computer's, asked for again at each new battle. */
+  decks: () => [CardId[], CardId[]];
+  skill: Skill;
+  onBack: () => void;
   /** A scene's (scenes.ts): the battle made ready and stood still, with no countdown. */
   still?: (run: Runner) => void;
 }
@@ -108,13 +112,13 @@ function placed(slots: (CardId | null)[], hand: readonly CardId[]): (CardId | nu
 }
 
 /** The battle, as /rush opens it (battle-place.tsx): your deck against the computer's own. */
-export function Battle(props: RushBattleProps) {
+export function RushBattle(props: RushBattleProps) {
   const [game, setGame] = useState(0);
   // (A new battle is a new screen: nothing of the last one is left.)
   return <OneBattle key={game} {...props} again={() => setGame(game + 1)} />;
 }
 
-function OneBattle({ deck, skill, onExit: onBack, still, again }: RushBattleProps & { again: () => void }) {
+function OneBattle({ decks, skill, onBack, still, again }: RushBattleProps & { again: () => void }) {
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const [phase, setPhase] = useState<Phase>("loading");
   const [count, setCount] = useState(3);
@@ -140,8 +144,7 @@ function OneBattle({ deck, skill, onExit: onBack, still, again }: RushBattleProp
   const live = useMemo(() => {
     const heard: { on: (e: RushEvent[]) => void } = { on: () => {} };
     const seed = Math.floor(Math.random() * 2 ** 31);
-    // (Until the packs hand out the real cards, a deck of theirs the rules don't know is a ready-made one.)
-    const run = new Runner(seed, [deck.every(cardDef) ? deck : deckFor(seed + 1), deckFor(seed)], skill, (e) => heard.on(e));
+    const run = new Runner(seed, decks(), skill, (e) => heard.on(e));
     const winder = new Winder((c) => run.say(c));
     return { run, winder, heard, aim: run.battle.sides[0].aim };
   }, []);
