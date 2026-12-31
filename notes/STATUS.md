@@ -20,6 +20,14 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 08:22Z.** #1968 merged (48879d797, LIVE; 2,555 passed, 0 failed, 0 flaky): board edges done in every mode; not looked at
+  signed in. #1971 (claude/autochess-pair-retry 59ed7fb08, full run): a search's first ask is answered at once, so a Cancel in the first
+  2.5 s is heard (1 v 1 and Auto chess; it explained main's autochess-online:168 retry). Main d78459ec: 2,545 passed, 1 failed (languages
+  guard's Weekly Cup, question 7's branch fixes it; re-run going), 1 flaky (explained). Rush: all 22 champions approved, one clip of all
+  sent to Eric; claude/rush-champs 1b309f2cd (all merged, balance running, Rush 12); the join on claude/rush-champs-stage (Rush 17:
+  rush-champ-cards 523deeb32, rush-poses a7fe9f9d2, rush-champs), switch RUSH.champs.on false; Rush 14 making the blizzard and the dark
+  lighter. Tap version waits for the pieces helper's sha (claude/rush-pieces), then claude/rush-feel's PR.
+
 - **Dec 31, 07:58Z.** #1968 (board edges part 3) in its full run at 7f80f8e11. Main 5ff64f4f clean (2,535 passed, 0 failed, 0 flaky).
   Main d78459ec: one failure, the languages guard's Weekly Cup page (known, fixed by claude/test-retries-guards, waits for Eric's OK,
   question 7, asked again tonight), and one new retry, autochess-online:168 (Bob paired, Ann never told): helper on it, brief
