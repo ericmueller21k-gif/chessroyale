@@ -23,14 +23,22 @@ paid back. Today only a person lifts a lock.
 
 **What a person sees:** the case page says since when, how many trades and parties were refused, and the trades made since the pooling.
 
-## What review still holds (the director decides; not in this PR)
-| What | While in review | If cleared |
-|---|---|---|
-| Rating from online matches, its chart, Top N% | held | counts again |
-| 50 v 50 and Squads rank points | not given | never come back |
-| 1 v 1 rank points | move as usual | nothing to give back |
+## What a review (the gray area) holds
+Eric, Dec 31: "if they're in the gray area, nothing happens with this stuff."
 
-The second row costs an honest player something for good. Fix: store the change that was held and give it on a clear, or stop holding it.
+| What | Held before | Held after this branch | Why |
+|---|---|---|---|
+| 50 v 50 and Squads rank points, and each mode's hidden rating | yes, for good | **no** | nothing gave them back when a review closed clean; 1 v 1's already moved |
+| Play coins and the coin boost | yes, for good | **no** | the same |
+| Online rating and its chart (and their own Top N%, worked out from it) | yes | yes | comes back whole on a clear; the director may drop it, open question |
+| A place on other people's ladders and the top tiers | left out | left out | they see their own place as ever; back the moment the case closes |
+| 1 v 1 rank points | no | no | since Dec 3 |
+| XP, levels, quests, crates from play, tokens, etchings | no | no | never held |
+| Trades, gifts, parties, private lobbies, joining the Weekly Cup | no | no | the limits begin at the lock |
+| A Weekly Cup prize | a person signs the event off | the same | the anticheat-modes lane holds a prize while its winner's case is open |
+| Santa's and the Snowman's prizes | wait for a person's look | the same | the director: they stay |
+
+A ban holds all of it, as before: rank points, rating, coins, and no sign-in.
 
 ## What's left
 - Trades between the pooling and the lock stand. A person sees them on the case page; taking anything back is their call.
