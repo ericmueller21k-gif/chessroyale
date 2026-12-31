@@ -64,15 +64,18 @@ function gild(fx: Fx, from: At, to: readonly At[]): void {
     if (i >= 0) put(fx, frameCell(GOLD_FX, "shine", 4 + i, null, [16, 29]), p.x, p.y + 0.38 * sq, { size: 1.45 }, OWN);
   }
 }
-/** The plate while it's on: a gold ring with rays at the piece's feet, and sparkles over it. */
+/** The plate while it's on: the near half of a gold ring round the piece's feet, edged in the side's color. */
 const plate = (side: 0 | 1) => rowsCell(`plate|${side}`, () => {
-  const cv = canvas(45, 25);
-  for (let y = 0; y < 25; y++) for (let x = 0; x < 45; x++) {
-    const d = Math.hypot((x - 22) / 1.8, y - 12);
-    if (d < 11.6) cv[y]![x] = d > 10.6 ? "G" : d > 9.6 ? "y" : d > 8.8 ? "D" : d > 7.6 ? "S" : x + y < 30 ? "g" : "G";
+  const cv = canvas(49, 15);
+  for (let y = 0; y < 15; y++) for (let x = 0; x < 49; x++) {
+    const d = Math.hypot((x - 24) / 1.75, y);
+    if (d < 13.8 && d > 7.6) cv[y]![x] = d > 12.8 ? "G" : d > 11.4 ? "g" : d > 10.4 ? "w" : d > 9.4 ? "g" : d > 8.6 ? "D" : "S";
   }
   return toGrid(cv) as string[];
-}, { ...GOLD, ...SIDE[side] }, [22, 12], true, RIM[side]);
+}, { ...GOLD, ...SIDE[side] }, [24, 2], true, RIM[side]);
+const glint = () => rowsCell("glint", () => [".....G.....", "....GyG....", "....GwG....", "...GywyG...", ".GGywwwyGG.", "GywwwwwwwyG", ".GGywwwyGG.", "...GywyG...", "....GwG....", "....GyG....", ".....G....."], GOLD, [5, 5], false);
+/** A round of its shine: a band of light runs up the piece, then two glints, one after the other. */
+const SHINE_MS = 1100;
 
 /** His own drawing's animations for each. */
 export const CAST = { passive: "drop", ult: "goldPlate" };
@@ -128,14 +131,20 @@ export const LOOKS: Record<string, Look> = {
   gold: { touch: { ms: 1100, draw: gild } },
   "on:shielded": {
     worn: {
-      under: true,
       look: "gold",
       draw(fx, p, left) {
         const { ms, sq } = fx;
-        put(fx, plate(fx.side), p.x, p.y + 0.3 * sq, { alpha: left < 0.1 ? left * 10 : 1, size: 0.6 + 0.4 * easeOut(part(ms, 0, 200)) });
-        for (let i = 0; i < 4; i++) {
-          const t = (ms / 900 + i / 4) % 1;
-          put(fx, coin(3), p.x + Math.cos(i * 1.7 + Math.floor(ms / 900 + i / 4) * 2.1) * 0.46 * sq, p.y + (0.3 - t * 0.9) * sq, { size: 1.6 * Math.sin(t * Math.PI) });
+        const alpha = left < 0.1 ? left * 10 : 1;
+        put(fx, plate(fx.side), p.x, p.y + 0.2 * sq, { alpha, size: 0.6 + 0.4 * easeOut(part(ms, 0, 200)) });
+        // (Its first round starts once the gold that brought it has gone by.)
+        const round = ms - 700;
+        if (round < 0) return;
+        const t = round % SHINE_MS;
+        const up = part(t, 0, 480);
+        if (up < 1) put(fx, hoop(), p.x, p.y + (0.2 - 0.8 * up) * sq, { size: 0.95 - up * 0.3, alpha: alpha * Math.min(1, 3 - 3 * up) });
+        for (const [x, y, from] of [[0.24, -0.5, 400], [-0.26, -0.12, 640]] as const) {
+          const g = part(t, from, from + 360);
+          if (g > 0 && g < 1) put(fx, glint(), p.x + x * sq, p.y + y * sq, { size: 2.2 * Math.sin(g * Math.PI), alpha });
         }
       },
     },
