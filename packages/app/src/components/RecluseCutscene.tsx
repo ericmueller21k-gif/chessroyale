@@ -20,7 +20,7 @@ import { RECLUSE_CUTSCENE as C } from "@chessroyale/core";
 import { RECLUSE } from "../characters/recluse.ts";
 import { CUTSCENE_SPOTS, RECLUSE_CUTSCENE } from "../characters/recluse-ages.ts";
 import { RECLUSE_CUTSCENE_LINES } from "../characters/recluse-lines.ts";
-import { boxAt, cutTyped, cutsceneTimeline, fitCutscene, sceneStandAt, type CutLine, type CutTimeline } from "../recluse-cutscene.ts";
+import { boxAt, cutTyped, cutsceneTimeline, fitCutscene, sceneStandAt, type CutTimeline } from "../recluse-cutscene.ts";
 import { bossVoice } from "../speech.tsx";
 import { kingVoice } from "../godKing.ts";
 import { SpeechBox } from "../speech.tsx";
@@ -31,12 +31,12 @@ const ch = RECLUSE_CUTSCENE;
 const animMs = (name: string) => ch.anims[name]!.frames.reduce((s, f) => s + f.ms, 0);
 
 const arrival = () => ({ poofMs: animMs("poof"), dropMs: animMs("drop"), landMs: animMs("land") });
-/** The scene's timeline for these lines (the arrival's lengths from the figures' frames). */
-export function recluseCutsceneTimeline(lines: readonly CutLine[] = RECLUSE_CUTSCENE_LINES): CutTimeline {
-  return cutsceneTimeline(lines, arrival());
+/** The scene's timeline (the arrival's lengths from the figures' frames). */
+export function recluseCutsceneTimeline(): CutTimeline {
+  return cutsceneTimeline(RECLUSE_CUTSCENE_LINES, arrival());
 }
 /** The scene fitted to its window (`fitCutscene`: itself at its full hold; sped up in a test's shorter one). */
-export const recluseCutsceneFit = (windowMs: number, lines: readonly CutLine[] = RECLUSE_CUTSCENE_LINES) => fitCutscene(lines, arrival(), windowMs);
+const recluseCutsceneFit = (windowMs: number) => fitCutscene(RECLUSE_CUTSCENE_LINES, arrival(), windowMs);
 /** When the scene's loop of the two began, ms from his phase change's start `at` (`sceneStandAt`: from its fitted timeline). */
 export const recluseSceneStand = (cut: { at: number; until: number } | null | undefined, at: number) => sceneStandAt(RECLUSE_CUTSCENE_LINES, arrival(), cut, at);
 
@@ -86,9 +86,9 @@ export function useRect(board: HTMLElement | null): DOMRect | null {
   return r;
 }
 
-export function RecluseCutscene({ at, until, board: given, lines = RECLUSE_CUTSCENE_LINES }: { at: number; until: number; board?: HTMLElement | null; lines?: readonly CutLine[] }) {
+export function RecluseCutscene({ at, until, board: given }: { at: number; until: number; board?: HTMLElement | null }) {
   const now = useFrameNow();
-  const { timeline: tl, c } = useMemo(() => recluseCutsceneFit(until - at, lines), [lines, until - at]);
+  const { timeline: tl, c } = useMemo(() => recluseCutsceneFit(until - at), [until - at]);
   const [found, setFound] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
     if (given === undefined) setFound(boardOnScreen());
@@ -137,7 +137,7 @@ export function RecluseCutscene({ at, until, board: given, lines = RECLUSE_CUTSC
   const px = (x: number) => (left + (x / ch.w) * w) * rect.width;
   const py = (y: number) => (top + (y / ch.h) * h) * rect.width;
   const up = t >= tl.standAt ? boxAt(tl, t) : null;
-  const line = up ? lines[up.i]! : null;
+  const line = up ? RECLUSE_CUTSCENE_LINES[up.i]! : null;
   return createPortal(
     <div class="cs-layer" aria-live="polite" data-cutscene={at}>
       <div class="cs-dim" style={{ opacity: String(dim), "--cs-x": `${cx}px`, "--cs-y": `${cy}px`, "--cs-r": `${rect.width * C.spot}px`, "--cs-in": `${C.spotInner * 100}%`, "--cs-a": String(C.dimAlpha) }} />

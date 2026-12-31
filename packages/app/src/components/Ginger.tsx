@@ -211,7 +211,7 @@ export function prewarmGinger(): void {
  * blast), then the ice block's (grow, hold, settle). Its first showing is then no stall on a phone (LESSONS: "A stall the first
  * time an effect shows").
  */
-export function prewarmSuperIce(): void {
+function prewarmSuperIce(): void {
   if (!drawAhead("superIce")) return;
   prewarmSprite(GINGER_BATTLE, GINGER_BATTLE.anims.superFreeze!.frames, undefined, () =>
     prewarm("superIce", Object.entries(EFFECTS.superIce.ch.anims).flatMap(([a, an]) => an.frames.map((_, i) => [a, i] as const))),

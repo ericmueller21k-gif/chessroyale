@@ -14,7 +14,7 @@
 import { canvas, ellipse, toGrid, type Canvas } from "./paint.ts";
 import { lazyAnim, lazyParts, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 
-export const SHOPKEEPER_PALETTE = {
+const SHOPKEEPER_PALETTE = {
   k: "#0e1014", // outline
   a: "#b4bac0", // dove-gray coat, lit to shade
   s: "#8d949c",

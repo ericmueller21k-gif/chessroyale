@@ -414,7 +414,7 @@ const SHOULDER_L: Pt = [23.5, 30];
 const SHOULDER_R: Pt = [44.5, 30];
 
 /** Where the lollipop arm (his right, on our left) holds it: its elbow and fist, and the candy's middle. */
-export type Lolly = "hold" | "toward" | "lick" | "lickUp" | "up" | "waveL" | "waveR" | "windup" | "swing" | "smash" | "shakeUp" | "shakeDown" | "splat" | "bonkHigh" | "bonkLow" | "back";
+type Lolly = "hold" | "toward" | "lick" | "lickUp" | "up" | "waveL" | "waveR" | "windup" | "swing" | "smash" | "shakeUp" | "shakeDown" | "splat" | "bonkHigh" | "bonkLow" | "back";
 const LOLLY: Record<Lolly, { elbow: Pt; fist: Pt; candy: Pt; behind?: boolean }> = {
   hold: { elbow: [17, 37], fist: [11.5, 34.5], candy: [10, 21] },
   toward: { elbow: [16, 39], fist: [15.5, 35], candy: [16.5, 22.5] },
@@ -461,7 +461,7 @@ const FREE: Record<Free, Pt[]> = {
   throw: [SHOULDER_R, [51.5, 31], [55.5, 33.5]],
 };
 /** What his free hand holds, drawn at it: the pawn (whole or bitten), or a toy block. */
-export type InHand = "pawn" | "pawn:bit" | "block";
+type InHand = "pawn" | "pawn:bit" | "block";
 
 export type Feet = "stand" | "rockL" | "rockR" | "liftL" | "liftR" | "wide" | "tuck" | "together";
 const FEET: Record<Feet, [Pt, Pt]> = {
@@ -484,7 +484,7 @@ const OX = 16;
 const OY = 20;
 const GROUND = 66;
 
-export interface BigBoyPose {
+interface BigBoyPose {
   /** Down at the knees, feet planted: head, body and arms down a pixel or two. */
   bob?: number;
   /** Head, body and arms sideways (a toddler's wobble); the feet stay put. */
@@ -504,7 +504,7 @@ export interface BigBoyPose {
   noShadow?: boolean;
 }
 
-export function bigBoyLayers(p: BigBoyPose): Layer[] {
+function bigBoyLayers(p: BigBoyPose): Layer[] {
   const bob = p.bob ?? 0;
   const sway = p.sway ?? 0;
   const at = (part: string, x: number, y: number): Layer => ({ part, x: OX + x, y: OY + y });

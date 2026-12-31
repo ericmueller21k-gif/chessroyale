@@ -50,7 +50,7 @@ import { DASH_HANG_ON } from "@chessroyale/core";
  */
 
 /** His moments' beats (ms into each moment's own clock). */
-export const DASH_BEATS = {
+const DASH_BEATS = {
   /**
    * The slap: his paw slams the clock at slamAt; your time flies from your clock across the board into his clock (Tick's) from then,
    * landing `flyMs` later and held there until the moment ends (its 1130 ms).
@@ -420,7 +420,7 @@ function TickStill({ mood }: { mood: string }) {
  * Tick and Dash's tally in the boss bar's prop slot (its size fixed): Tick asleep on the clock; at a slap he bobs awake, through a
  * scramble he rattles. Under him the time Dash has stolen ("−1:30", "0:00" greyed before any), or in a scramble its moves left.
  */
-export function TickTally({ boss, moments }: { boss: BossView; moments: () => Moment[] }) {
+function TickTally({ boss, moments }: { boss: BossView; moments: () => Moment[] }) {
   const d: DashView | null = boss.powers?.dash ?? null;
   if (!d) return null;
   const now = Date.now();

@@ -226,7 +226,7 @@ function paintLimb(pts: readonly Pt[], r: number, cuff: number, endR = r): Paint
 
 // ---- The candy cane: a striped stroke from its tip, through the grip, up to a hook.
 
-type CaneLook = { part: Part; glow: Part; at: Pt; tip: Pt; hookTop: Pt };
+type CaneLook = { part: Part; glow: Part; at: Pt; tip: Pt };
 
 /**
  * The cane held at `grip`: `dir` points from the grip toward the hook end, `up` pixels to where the hook starts,
@@ -289,7 +289,7 @@ function paintCane(grip: Pt, dir: Pt, up: number, down: number, curl: 1 | -1 = 1
       cv[y]![x] = red ? (lit ? "s" : "S") : lit ? "v" : "V";
     }
   const tipP: Pt = [grip[0] - ux * down, grip[1] - uy * down];
-  return { part: { grid: toGrid(cv) }, glow: { grid: toGrid(glow), outline: false }, at: [x0, y0], tip: tipP, hookTop: [centre[0] + ux * R, centre[1] + uy * R] };
+  return { part: { grid: toGrid(cv) }, glow: { grid: toGrid(glow), outline: false }, at: [x0, y0], tip: tipP };
 }
 
 // ---- Parts and poses.
@@ -339,7 +339,7 @@ interface CaneSpec {
 }
 
 /** Where he holds the cane, in his drawing space (50 x 58, the ground at y 58). */
-export type CanePose = "rest" | "lift" | "raise" | "overhead" | "aim" | "thrust" | "jabHigh" | "jabLow" | "cockHigh" | "cockLow";
+type CanePose = "rest" | "lift" | "raise" | "overhead" | "aim" | "thrust" | "jabHigh" | "jabLow" | "cockHigh" | "cockLow";
 const CANE: Record<CanePose, CaneSpec> = {
   rest: { grip: [11, 37], dir: [-0.12, -1], up: 30, down: 20 },
   lift: { grip: [11, 34], dir: [-0.12, -1], up: 30, down: 20 },
@@ -358,7 +358,7 @@ const SHOULDER_L: Pt = [21, 26];
 const SHOULDER_R: Pt = [37, 26];
 
 /** The free arm (his left, on our right). */
-export type FreePose = "hip" | "chin" | "up" | "out" | "point";
+type FreePose = "hip" | "chin" | "up" | "out" | "point";
 const FREE: Record<FreePose, { pts: Pt[]; front?: boolean }> = {
   hip: { pts: [SHOULDER_R, [45, 31], [42, 38]] },
   chin: { pts: [SHOULDER_R, [41, 33], [33, 25]], front: true },

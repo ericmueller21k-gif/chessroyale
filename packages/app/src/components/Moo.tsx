@@ -43,7 +43,7 @@ export const FADE_MS = () => Math.max(animLength(EFFECTS.moonbeam.ch.anims.fade!
 // ---------------- The beams on the board ----------------
 
 /** Where one beam is: not yet fallen, falling, hitting, holding as the stunned mark, or fading away. */
-export type BeamPhase = "wait" | "fall" | "hit" | "hold" | "fade";
+type BeamPhase = "wait" | "fall" | "hit" | "hold" | "fade";
 
 /** A beam that started falling at `fallAt` (ms, wall clock; 0: long ago), at `now`, fading from `fadeAt` (0: not yet). */
 export function beamPhase(now: number, fallAt: number, fadeAt = 0): BeamPhase {
@@ -274,7 +274,7 @@ function drip(ch: Character, frames: readonly Frame[], i = 0): void {
  * and fifty, most of them his powered-up twins) one every DRIP_MS, in the order they'll be needed, and what's not yet drawn when
  * it's wanted is drawn then.
  */
-export function prewarmMoo(name: string): void {
+function prewarmMoo(name: string): void {
   const kit = bossKit(name);
   if (!kit || !drawAhead("moo")) return;
   const frames = (anim: string) => kit.ch.anims[anim]?.frames ?? [];

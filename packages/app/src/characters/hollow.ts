@@ -449,7 +449,7 @@ const brokenRows = (b: number): string[] => {
   return [".WW.", ".ww.", `${S}.${S}${S}`, `.${S}..`];
 };
 
-export interface StrandSpec {
+interface StrandSpec {
   /** Where the hand holds its middle (drawing space). */
   hand: Pt;
   /** Where each half's end hangs, from the hand: the inner half (nearer him), then the outer. */
@@ -549,7 +549,7 @@ const SHOULDER_L: Pt = [20, 25];
 const SHOULDER_R: Pt = [44, 25];
 
 /** His free arm (his right, on our left). */
-export type FreeArm = "hang" | "chin" | "up" | "claw" | "wind" | "flick" | "fist" | "grab" | "out" | "hip";
+type FreeArm = "hang" | "chin" | "up" | "claw" | "wind" | "flick" | "fist" | "grab" | "out" | "hip";
 const FREE: Record<FreeArm, { pts: Pt[]; claws: "open" | "grip" | "point"; front?: boolean }> = {
   hang: { pts: [SHOULDER_L, [15, 36], [14, 47]], claws: "open" },
   chin: { pts: [SHOULDER_L, [16, 37], [26, 28]], claws: "grip", front: true },
@@ -565,7 +565,7 @@ const FREE: Record<FreeArm, { pts: Pt[]; claws: "open" | "grip" | "point"; front
 };
 
 /** The arm that holds the strand (his left, on our right). */
-export type StrandArm = "hold" | "high" | "swing" | "low" | "up" | "lash" | "lashLow" | "recoil" | "recoilLow";
+type StrandArm = "hold" | "high" | "swing" | "low" | "up" | "lash" | "lashLow" | "recoil" | "recoilLow";
 /** The lowest the strand's ends hang (drawing space): its last bulb just above the ground. */
 const STRAND_LOWEST = 62;
 /** Each arm pose, and where the strand's two halves hang from his hand (see StrandSpec). */
@@ -768,7 +768,7 @@ const dropShadow = (r: number): Speck[] => {
 const EYES_HOT = { e: "#fff1a8", E: "#ffffff" };
 const VOID_HOT = { u: "#7a4fd0", U: "#c4a2ff", V: "#432470" };
 /** The dark stance: no light but the void (his fur barely there), his eyes two dim violet slits. */
-export const DARK_PAL: Record<string, string> = { d: "#0b0a10", c: "#0f0d16", C: "#14111d", h: "#1b1727", n: "#08070b", e: "#7d5bc8", E: "#b89cff", y: "#3a3448", m: "#050407" };
+const DARK_PAL: Record<string, string> = { d: "#0b0a10", c: "#0f0d16", C: "#14111d", h: "#1b1727", n: "#08070b", e: "#7d5bc8", E: "#b89cff", y: "#3a3448", m: "#050407" };
 /** Halfway into (or out of) the dark. */
 const DUSK_PAL: Record<string, string> = { d: "#121118", c: "#1a1822", C: "#24212d", h: "#312d3c", n: "#0c0b10" };
 /** A hit: the fur flashes pale. */

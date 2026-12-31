@@ -154,7 +154,7 @@ const shard = (x: number, y: number, trail = 3): Speck[] => {
   return out;
 };
 /** Where the bolt's tip is in the cue frame, frame px: the game's bolt flies on from here. */
-export const SUPER_BLAST_FROM: [number, number] = lazyTable(() => [castTip[0] + 19, castTip[1] + 5]);
+const SUPER_BLAST_FROM: [number, number] = lazyTable(() => [castTip[0] + 19, castTip[1] + 5]);
 /** After the cue the game's bolt flies on: here only its wake, frost puffs along its path from the cane, fading. */
 const wake = (t: number): Speck[] =>
   [3, 7, 11, 15, 19].flatMap((s, i): Speck[] => {

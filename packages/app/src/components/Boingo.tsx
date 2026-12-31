@@ -259,7 +259,7 @@ const SLIDE_MS = () => animLength(EFFECTS.pieFreeze.ch.anims.slide!);
  * The freeze that wore off as this crowd turn began, sliding off its piece now: its square and when it began (this device
  * first saw the freeze gone, as Ginger's melts). Null once it's done, when there's none, or when its piece is gone (taken).
  */
-export function pieThaw(boss: Pick<BossView, "startMove" | "crowdSide">, p: Pick<NonNullable<BossView["powers"]>, "frozen" | "turn">, board: string, now: number): { square: string; at: number } | null {
+function pieThaw(boss: Pick<BossView, "startMove" | "crowdSide">, p: Pick<NonNullable<BossView["powers"]>, "frozen" | "turn">, board: string, now: number): { square: string; at: number } | null {
   const battle = `${boss.startMove}`;
   if (p.frozen) {
     lastFrozen.set(battle, { square: p.frozen.square, until: p.frozen.until });
@@ -274,7 +274,7 @@ export function pieThaw(boss: Pick<BossView, "startMove" | "crowdSide">, p: Pick
 }
 
 /** The cream's frames drawn ahead (its heap, the loop and the slide), a slice a frame, as his battle starts. */
-export function prewarmBoingo(): void {
+function prewarmBoingo(): void {
   if (!drawAhead("boingo")) return;
   prewarm("pieFreeze", Object.entries(EFFECTS.pieFreeze.ch.anims).flatMap(([a, an]) => an.frames.map((_, i) => [a, i] as const)));
 }

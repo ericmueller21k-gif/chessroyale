@@ -38,7 +38,7 @@ import { BoardEffects, SpriteAnim, onEachFrame, prewarmAnims, prewarmSprite, spr
 import { figurePoint } from "./BossCharacter.tsx";
 import type { MateStep } from "@chessroyale/chess";
 
-export type DodgePhase = "mate" | "scope" | "slide" | "volley" | "open" | "vote" | "locked" | "blast" | "result" | "kill" | "win";
+type DodgePhase = "mate" | "scope" | "slide" | "volley" | "open" | "vote" | "locked" | "blast" | "result" | "kill" | "win";
 /** A clone's line, on the screen: a rank's clone on its `left` or `right` edge square, a file's on the top edge (his side). */
 export type DodgeLine = { rank: number; side: "left" | "right"; since?: number } | { file: string; since?: number };
 export interface DodgeView {

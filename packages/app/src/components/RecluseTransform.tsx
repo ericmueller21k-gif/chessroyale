@@ -40,7 +40,7 @@ const STANDING = new Set(["revealed", "crouch"]);
 /** His words' box stands this far over the top of his frame (styles.css, `.rc-say-at > .rc-say`'s bottom). */
 const SAY_GAP = 12;
 /** His figure at `t` (ms into the phase change): which animation, since when (ms into it), where his feet are (shares of the board). */
-export function changeFigAt(t: number, computer: boolean): { anim: string; then?: string; since: number; feet: { x: number; y: number } } | null {
+function changeFigAt(t: number, computer: boolean): { anim: string; then?: string; since: number; feet: { x: number; y: number } } | null {
   const T = PHASE_CHANGE;
   const feet = SPOT;
   const openMs = (OPEN_MS ??= RECLUSE_CHANGE.anims.open!.frames.reduce((s, f) => s + f.ms, 0));

@@ -51,7 +51,7 @@ type Point = { x: number; y: number };
 const r4 = (v: number) => String(Math.round(v * 1e4) / 1e4);
 
 /** His words for you: the dock's through a moment without a banner of its own, whole in the dock at 320 px (it has 105: these take 88, and 101 for a knight). */
-export const BRAMBLE_WORDS = {
+const BRAMBLE_WORDS = {
   get stuck() {
     return dockSay("boss.stuckInHoney");
   },
@@ -499,7 +499,7 @@ const REJOIN_MS = 1500;
  * His moments while he thinks: his honeycomb, with his move known and about to show, or the catch as your move landed. Each from when this
  * device first saw it (his thinking holds for it: brambleTurnMs, bossMoveMoment); one met just as it rejoined isn't played.
  */
-export function brambleTurnMoments(boss: BossView, now = Date.now()): Moment[] {
+function brambleTurnMoments(boss: BossView, now = Date.now()): Moment[] {
   const p = boss.powers;
   if (boss.id !== "bramble" || !p) return [];
   const here = (kind: string) => p.events.find((e) => e.kind === kind && e.turn === p.turn);
@@ -521,7 +521,7 @@ export function brambleTurnMoments(boss: BossView, now = Date.now()): Moment[] {
 }
 
 /** The board while he hunts: the piece he'll eat on its square until his jaws take it, then gone at once. */
-export function brambleBoard({ boss, moments, now, fen }: Pick<ShownProps, "boss" | "moments" | "now" | "fen">) {
+function brambleBoard({ boss, moments, now, fen }: Pick<ShownProps, "boss" | "moments" | "now" | "fen">) {
   const eat = boss.id === "bramble" ? moments.find((m) => m.kind === "combEat") : undefined;
   if (!eat?.square || now >= eat.at + eat.ms) return null;
   if (now >= eat.at + PIECE_OFF_AT) return { fen, still: true };

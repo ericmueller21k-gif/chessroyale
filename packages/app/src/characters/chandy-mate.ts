@@ -28,11 +28,11 @@ import { ARMS, CHANDY, CHANDY_FOOT, CHANDY_PARTS, REST, STAGES, build, burst, ch
 const lazyAnim = lazyAnimsTogether();
 
 /** Room over his head for the jump (frame px): his frame is this much taller than CHANDY's, everything this much lower. */
-export const MATE_TOP = 18;
+const MATE_TOP = 18;
 /** And room under his feet (frame px): slumped, the butt of the rifle on his back sits a little lower than his feet. */
-export const MATE_BELOW = 6;
+const MATE_BELOW = 6;
 /** And room on our left (frame px): his rifle, dropped, lies on the ground behind him (at full upgrade it's longer than he is). */
-export const MATE_LEFT = 46;
+const MATE_LEFT = 46;
 /** The jump's frames (ms): the crouch where he stands, the spring and the tuck held in the air. The leap across the screen (the
  *  component's arc) runs from the spring to the landing: `JUMP_MS.spring + JUMP_MS.air` long, `JUMP_MS.crouch` in. */
 export const JUMP_MS = { crouch: 150, spring: 100, air: 330 } as const;
@@ -89,7 +89,7 @@ const LIMP: readonly [Pt, Pt] = [
   [3, 15],
 ];
 
-export const MATE_POSES = {
+const MATE_POSES = {
   /** The crouch before the spring: low, arms swung back, eyes on the board. */
   crouch: {
     ...REST,
@@ -468,7 +468,7 @@ const leftRoom = (a: Anim): Anim => ({
 /** The zap's charge (ms): when its bolt leaves his claws, the bolt across the board with it (ChandyDodge). */
 export const ZAP_FIRE_MS = 140 + 140 + 160;
 /** His reaching hand at `deg` (the bolt's start), in his checkmate frame's px, facing our right. */
-export function mateHand(deg: ReachDir): Pt {
+function mateHand(deg: ReachDir): Pt {
   const b = build(0, reachPose(deg, true));
   const [dx, dy] = along(deg, 5);
   return [b.hand[0] + dx + MATE_LEFT, b.hand[1] + dy + MATE_TOP];
@@ -481,7 +481,7 @@ export const MATE_PX = 384;
 export const MATE_NEAR = 1.5;
 export const MATE_NEAR_UP = 2.5;
 /** How far off the center he lands then, in squares, away from the king's side. */
-export const MATE_ASIDE = 2;
+const MATE_ASIDE = 2;
 const FILES = "abcdefgh";
 /** A square's middle on the screen, in board sizes from the board's center (x right, y down); the board flipped for the black crowd. */
 export function boardPoint(square: string, side: "white" | "black"): Pt {
@@ -490,7 +490,7 @@ export function boardPoint(square: string, side: "white" | "black"): Pt {
   const [c, row] = side === "white" ? [f, 7 - r] : [7 - f, r];
   return [(c + 0.5) / 8 - 0.5, (row + 0.5) / 8 - 0.5];
 }
-export interface MateAim {
+interface MateAim {
   /** Where his feet stand (board sizes from the center): the center, or MATE_ASIDE squares off it for a king near it. */
   feet: Pt;
   /** Facing our left (the king on his left): the sprite mirrored about his feet. */

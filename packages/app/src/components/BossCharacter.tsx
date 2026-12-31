@@ -643,10 +643,11 @@ export function quietMove(stage: Stage, boss: BossView): boolean {
   return stage === "bossMove" && (!!boss.powers?.events.length || mateAttack(boss));
 }
 
-export function BossTag({ boss, live = true }: { boss: Pick<BossView, "name" | "icon">; /** His face as he looks now (BossFace's `live`): a battle's lines, where it's used (Results' is a boss without a character). */ live?: boolean }) {
+/** A boss's face as he looks now (BossFace's `live`) and his name, in a battle's lines. */
+export function BossTag({ boss }: { boss: Pick<BossView, "name" | "icon"> }) {
   return (
     <span class="boss-tag">
-      <BossFace boss={boss} class="boss-tag-face" label="" live={live} />
+      <BossFace boss={boss} class="boss-tag-face" label="" live />
       {/* (In the dock, his name is left out first where the line doesn't fit, his face says who: DockWords.tsx.) */}
       <span class="dk-long">{boss.name.replace(/^The /, "")}</span>
     </span>

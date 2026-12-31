@@ -383,7 +383,7 @@ const MOMENTS: Record<"trainSignal" | "trainSmash" | "trainWin" | "birdieFall", 
 // ---------------- Drawn ahead ----------------
 
 /** His train, the crossing and the smash drawn ahead, and his fall's cutscene fetched and decoded, as his battle starts. */
-export function prewarmBirdie(): void {
+function prewarmBirdie(): void {
   if (!drawAhead("birdie")) return;
   prewarmSprite(BIRDIE_TRAIN, BIRDIE_TRAIN.anims.ride!.frames);
   for (const [name, ch] of [["birdieCrossing", BIRDIE_CROSSING], ["birdieSmash", BIRDIE_SMASH]] as const) prewarm(name, Object.entries(ch.anims).flatMap(([a, an]) => an.frames.map((_, i) => [a, i] as const)));

@@ -8,7 +8,7 @@
  * pose so keeps the same colors at its middle and its ends, whichever way it points (the two ends are alike, as nothing says which is which).
  * A wide part (a trunk, a robe) keeps its panes upright instead: which way it's longest changes as it breathes, and its panes would jump.
  */
-export const PANES = 5;
+const PANES = 5;
 export const LEAD = PANES;
 
 /** Where one ring of panes ends and the next starts, from the middle, in pixels. */

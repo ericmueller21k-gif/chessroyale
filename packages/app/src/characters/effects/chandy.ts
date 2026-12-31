@@ -11,7 +11,7 @@ import { lazyAnim, lazyParts } from "../sprite.ts";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { SQUARE, hitAnims } from "./common.ts";
 
-export const CHANDY_FX_PALETTE: Record<string, string> = {
+const CHANDY_FX_PALETTE: Record<string, string> = {
   k: "#06151c", // outline
   q: "#0a5470", // cyan energy: dark to white-hot
   F: "#129cc3",
@@ -547,7 +547,7 @@ const kingShards = (t: number): Speck[] => {
   return out;
 };
 /** The kill's steps (ms each): BOSS_POWERS.chandy.dodgeKillMs over them (an app test keeps the two the same). */
-export const KILL_STEP_MS = 125;
+const KILL_STEP_MS = 125;
 const KILL_STEPS = 40;
 const SHATTER_STEPS = [0.12, 0.25, 0.38, 0.5, 0.62, 0.74, 0.86, 1];
 /** The shatter's squares, their anims' names: `shatter` plus dx and dy + 1 (11: his own). */

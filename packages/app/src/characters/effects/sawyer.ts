@@ -210,7 +210,7 @@ export const SAW_CRACK: Character = {
 
 /** The gap's strip: GAP_W columns, the board's height (8 squares), centered on the line between the d and e files. */
 export const GAP_W = 14;
-export const GAP_STEPS = 16;
+const GAP_STEPS = 16;
 const BOARD_H = 8 * SQUARE;
 
 /**
@@ -249,7 +249,7 @@ const gapParts = (() => {
 })();
 
 /** How long each step of the run lasts (ms): the strip opens from the bottom to the top over BOARD_SAW.runMs. */
-export const gapRunStep = (runMs: number) => Math.round(runMs / (GAP_STEPS + 1));
+const gapRunStep = (runMs: number) => Math.round(runMs / (GAP_STEPS + 1));
 
 /**
  * The board saw's gap, a strip GAP_W wide and the board's height: `run` (a groove opening from the bottom to the top in

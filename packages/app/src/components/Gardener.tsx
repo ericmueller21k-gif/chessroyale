@@ -100,7 +100,7 @@ export function resetGarden(): void {
   resetTosses();
 }
 
-export type PlantState = "green" | "fall" | "drop";
+type PlantState = "green" | "fall" | "drop";
 /** A plain plant's state by the crowd turns it still blocks (the view's `left`): 3 (the turn it grew), 2, 1. */
 export const plantState = (left: number): PlantState => (left >= 3 ? "green" : left === 2 ? "fall" : "drop");
 
@@ -181,8 +181,8 @@ function Sweep({ m, now }: { m: Moment; now: number }) {
 /** Where the seeds leave his hand in his frame (px), at the `toss` cue: the middle of the seeds in the air in that frame (a test measures it). */
 export const HAND = { x: 23, y: 54.5 } as const;
 /** A seed's flight from his hand to its square (ms), and the gap between the five of the opening (ms). */
-export const SEED_FLY_MS = 620;
-export const SEED_GAP_MS = 80;
+const SEED_FLY_MS = 620;
+const SEED_GAP_MS = 80;
 const PLOP_MS = () => animLength(EFFECTS.seedPlop.ch.anims.plop!);
 
 /**
@@ -367,7 +367,7 @@ const SEED_COLORS: Record<string, string> = { k: "#3a2412", t: "#efc875", m: "#c
 /** His seed meter's words when his Watering grows no pieces this battle (a tower floor of several whose primary is another boss). */
 const seedsNoPieces = (): string => say("boss.seedsNone");
 
-export function SeedMeter({ boss }: { boss: BossView }) {
+function SeedMeter({ boss }: { boss: BossView }) {
   const g = boss.powers?.garden ?? null;
   const [, bump] = useState(0);
   const r = g && !boss.result ? seedReading(g, gardenNow()) : null;
@@ -442,7 +442,7 @@ const MOMENTS: Record<"plantMany" | "plant" | "water" | "cheer" | "bigCheer" | "
 export const waterLine = (boss: Pick<BossView, "name">): string => dockSay("boss.watered", { boss: boss.name });
 
 /** His tosses, watering and reactions drawn ahead as his battle starts, and the board's sprites. */
-export function prewarmGardener(name: string): void {
+function prewarmGardener(name: string): void {
   const kit = bossKit(name);
   if (!kit || !drawAhead("gardener")) return;
   const frames = (anim: string) => kit.ch.anims[anim]?.frames ?? [];

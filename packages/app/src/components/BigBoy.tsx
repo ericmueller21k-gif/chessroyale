@@ -186,7 +186,7 @@ export function bounceFen(b: BounceResult | null | undefined, m: Pick<Moment, "k
 }
 
 /** The board jolts as he lands (a bump) and at the crash (a jolt). */
-export function bounceJolt(m: Pick<Moment, "kind" | "at"> | null, now: number): "bump" | "crash" | null {
+function bounceJolt(m: Pick<Moment, "kind" | "at"> | null, now: number): "bump" | "crash" | null {
   if (!m || m.kind !== "bounce") return null;
   const t = now - m.at;
   if (t >= BOUNCE.crashAt && t < BOUNCE.crashAt + BOUNCE.jolt) return "crash";
@@ -199,7 +199,7 @@ const CRASH_MS = () => animLength(EFFECTS.bounceCrash.ch.anims.crash!);
 const PUFF_MS = () => animLength(EFFECTS.bouncePuff.ch.anims.puff!);
 
 /** The Big Bounce on the board (its moment's beats: BOUNCE in boss-timing.ts). */
-export function BigBounce({ boss, moment, now, orientation }: { boss: BossView; moment: Moment; now: number; orientation: Orientation }) {
+function BigBounce({ boss, moment, now, orientation }: { boss: BossView; moment: Moment; now: number; orientation: Orientation }) {
   const b = boss.powers?.bounce;
   const kit = bossKit(boss.name);
   if (!b || !kit) return null;
@@ -272,7 +272,7 @@ const SNACK_W = 36;
 const REACH: Pt = { x: 26, y: -19 };
 
 /** The snack's line (his kit's, the same for everyone). */
-export const snackLine = (boss: Pick<BossView, "name" | "id" | "startMove">): string => {
+const snackLine = (boss: Pick<BossView, "name" | "id" | "startMove">): string => {
   const kit = bossKit(boss.name);
   return (kit && pickLine(kit, "snack", `${boss.id}:snack:${boss.startMove}`)) ?? "Nom nom.";
 };
@@ -323,7 +323,7 @@ export function SnackTime({ boss, since, now, orientation }: { boss: BossView; s
  * (it plays a few seconds in), then the toss, the toy block and his tower, then the bounce and its crash, so none of them stalls
  * a slow phone the first time it shows (.claude/LESSONS.md: "A stall the first time an effect shows").
  */
-export function prewarmBigBoy(name: string, look?: string): void {
+function prewarmBigBoy(name: string, look?: string): void {
   const kit = bossKit(name);
   if (!kit || !drawAhead(`${name}:${look ?? ""}`)) return;
   const frames = (anim: string) => kit.ch.anims[anim]?.frames ?? [];
@@ -441,7 +441,7 @@ const toppleSeen = new Map<string, number>();
  * The topple your move just made (your piece onto his tower), as a moment of his thinking screen, from when this device first
  * saw it: the tower going over, its blocks flying out to their squares, his line. None when your move toppled nothing.
  */
-export function yourTopple(boss: BossView, now = Date.now()): Moment[] {
+function yourTopple(boss: BossView, now = Date.now()): Moment[] {
   const p = boss.powers;
   if (boss.id !== "bigboy" || !p?.scatter) return [];
   return p.events

@@ -273,7 +273,7 @@ export const onComputer = () => !!computer?.matches;
  * on mobile, and he can't go to the left because there's no room, then he should be standing to the right where there's room and
  * pointing ... redrawing him so he faces the left"). None given: the left, as ever.
  */
-export function casterSide(squares: readonly string[], orientation: "white" | "black"): "left" | "right" {
+function casterSide(squares: readonly string[], orientation: "white" | "black"): "left" | "right" {
   if (!squares.length) return "left";
   const x = squares.reduce((sum, sq) => sum + squareXY(sq, orientation).x, 0) / squares.length;
   return x < 400 ? "right" : "left";
@@ -340,7 +340,7 @@ export function casterNudge(boss: string, anims: readonly string[], left: number
  * (`mirror`) as `Cast` turns it: the corner keeps that drawing inside the board's left edge (styles.css `.pm-caster`). Once a figure.
  */
 const lefts = new Map<string, number>();
-export function castLeft(ch: Character, anims: readonly string[], mirror: boolean): number {
+function castLeft(ch: Character, anims: readonly string[], mirror: boolean): number {
   const key = `${ch.id}|${anims.join(",")}|${mirror ? 1 : 0}`;
   let at = lefts.get(key);
   if (at !== undefined) return at;

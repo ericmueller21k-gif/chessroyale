@@ -37,7 +37,7 @@ import type { Anim, Character, Frame, Layer, Part, Speck } from "../sprite.ts";
 import { SQUARE, hitAnims, sparkle } from "./common.ts";
 import { lazyParts, lazyAnim } from "../sprite.ts";
 
-export const MOON_PALETTE: Record<string, string> = {
+const MOON_PALETTE: Record<string, string> = {
   k: "#232d6b", // outline: a deep blue that reads on every square
   e: "#4a6ecf", // the beam's edge
   c: "#86b2f4", // its shaft, outer to inner
@@ -262,7 +262,7 @@ export const FLURRY_BEAMS = 5;
 
 // ---- The scorch: a crescent moon burned into the square, the stunned mark.
 
-export const SCORCH_PALETTE: Record<string, string> = {
+const SCORCH_PALETTE: Record<string, string> = {
   a: "#15100c", // char: soot black
   b: "#2b211a", // charcoal, where the char is thin
   c: "#5a4a3c", // ash at its edge

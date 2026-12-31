@@ -153,10 +153,7 @@ interface IX {
   specks?: Speck[];
   cue?: string;
   shake?: readonly [number, number];
-  /** (Review only: the standing log piece drawn behind him, as code will.) */
-  behind?: boolean;
 }
-const REVIEW = false;
 /** A paw at intro-frame pixel (xs, ys), for a pose (its lean, breath, crouch and shift taken off). */
 const pawAt = (p: Pose, xs: number, ys: number): Arm => ({
   h: [I_L + W - 1 - xs - (p.lean ?? 0) - (p.dx ?? 0), ys - OY - I_T + (p.breath ?? 0) - (p.sink ?? 0) + (p.air ?? 0)],
@@ -180,7 +177,6 @@ function intro(ms: number, p: Pose, x: IX = {}): Frame {
     const rot = l.rot ? (((4 - l.rot) % 4) as 0 | 1 | 2 | 3) : 0;
     return { part: l.part, x: I_L + W - (l.x + o[0]) - w, y: l.y + o[1] + I_T, ...(l.flipX ? {} : { flipX: true }), ...(rot ? { rot } : {}) };
   });
-  if (x.behind) layers.splice(1, 0, { part: "log:standing", x: LOG_STOOD[0] - LOG_FOOT[0], y: LOG_STOOD[1] - LOG_FOOT[1] });
   if (x.log) {
     const lg = x.log;
     const logL: Layer =
@@ -323,7 +319,6 @@ const gnawAnim: Anim = lazyAnim(() => ({
       shake: open ? undefined : [-1, 0],
       dspecks: open ? [] : puff(TEETH[0] - 2, TEETH[1], 0),
       specks: sp,
-      behind: REVIEW,
     });
   }),
 }));

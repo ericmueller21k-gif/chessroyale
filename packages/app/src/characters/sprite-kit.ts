@@ -26,7 +26,7 @@ export type Pt = readonly [x: number, y: number];
 
 /** The frame templates a sprite fills in: which of its animations plays each. `idle` is required. */
 export const TEMPLATES = ["idle", "walk", "talk", "attack", "hurt"] as const;
-export type Template = (typeof TEMPLATES)[number];
+type Template = (typeof TEMPLATES)[number];
 
 export const KIT = {
   /** The palette key of the 1-px ink outline every outlined part gets (sprite.ts). */

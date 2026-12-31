@@ -395,7 +395,7 @@ const OFF_ARM: Record<OffPose, { e: Pt; f: Pt }> = {
   brace: { e: [45, 30], f: [41, 34] },
 };
 
-export interface KingPose {
+interface KingPose {
   /** Upper body down by this much (a breath, a flinch). */
   bob?: number;
   /** Everything but the boots down (a crouch, a landing). */
@@ -867,7 +867,7 @@ export function kingFrameAt(anim: GodKingAnim | "cant", now: number, since = 0, 
 export const kingAnimMs = (anim: GodKingAnim) => animLength(GOD_KING.anims[anim]!);
 
 /** When his summoned moments land (ms after the summon starts): mirrors KingSummon's timeline. */
-export interface SummonTimes {
+interface SummonTimes {
   appearAt: number;
   raiseAt: number;
   /** His bolt to the piece he moves, or the strike's slashes. */
@@ -896,7 +896,7 @@ export function summonMoment(times: SummonTimes, t: number): { anim: GodKingAnim
 }
 
 /** When his commanded moments land (ms after he starts), acting from his spot by the board: see KING_COMMAND. */
-export interface CommandTimes {
+interface CommandTimes {
   raiseAt: number;
   /** His bolt to the piece he moves, or the strike's slashes. */
   boltAt?: number;

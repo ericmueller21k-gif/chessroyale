@@ -21,7 +21,7 @@ export const HONEY_KEYS = {
 export const HONEY_BOX = 32;
 const MID: Pt = [16, 16];
 /** The bubble's radius before it has a shape. */
-export const BUBBLE_R = 11;
+const BUBBLE_R = 11;
 
 const BASE = (): Pt[] => smooth([[8, 23.5], [16, 22.5], [24, 23.5], [25.5, 26.5], [16, 28], [6.5, 26.5]]);
 const COLLAR = (y: number, r: number): Pt[] => smooth([[16 - r, y], [16, y - 2], [16 + r, y], [16, y + 2.2]]);
@@ -114,7 +114,7 @@ export interface HoneyLook {
 }
 
 /** Honey `l` painted with its square's top left at (0, 0) of the painter's own coordinates, moved by (`dx`, `dy`). */
-export function paintHoney({ dot, stamp }: Painter, l: HoneyLook, dx = 0, dy = 0): void {
+function paintHoney({ dot, stamp }: Painter, l: HoneyLook, dx = 0, dy = 0): void {
   const { piece, shaped = piece ? 1 : 0, wide = 0, tall = 0, lean = 0, size = 1, drips = [], burst, melted } = l;
   const deep = piece && shaped > 0 ? DEEP[piece]() : null;
   // (It stretches about its foot as a piece, about its middle as a bubble.)

@@ -202,7 +202,7 @@ export function prewarmSprite(ch: Character, frames: readonly Frame[], look?: st
 /** Sounds already played (a frame shown twice, or a new screen, never plays one twice). */
 const played = new Set<string>();
 
-export interface SpriteAnimProps {
+interface SpriteAnimProps {
   ch: Character;
   anim: string;
   since: number;
@@ -367,7 +367,7 @@ function wholeStart(run: string, since: number, now: number, late: number): numb
 /** A board item's run (its square, effect, animation and start), for the frame it showed last. */
 type RunKey = string;
 /** A cue's sound due on the board. */
-export interface BoardCue {
+interface BoardCue {
   ch: Character;
   frame: Frame;
   sound: SoundName;

@@ -427,7 +427,7 @@ add("burst:1", () => flameTuft(46, 9, 5, 0, 8));
 export const CANDLE_LEN = 48;
 const CANDLE_W = 10;
 /** The tilts it's drawn at (one part each). */
-export const CANDLE_TILTS = [-26, -20, -13, -7, 0, 7, 13, 20, 26] as const;
+const CANDLE_TILTS = [-26, -20, -13, -7, 0, 7, 13, 20, 26] as const;
 /** A tilt's frame: its axes (along it, across it) and its part's box round the middle of its foot. */
 function tubeBox(deg: number) {
   const a = (deg * Math.PI) / 180;

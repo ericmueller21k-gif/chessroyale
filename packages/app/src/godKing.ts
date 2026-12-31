@@ -608,7 +608,7 @@ export function bossMoveCues(fen: string, move: { captured?: string | null; stag
 }
 
 /** The Last Stand's record, as far as the words need it. */
-export interface StandFacts {
+interface StandFacts {
   move: string;
   reply?: string;
   mateIn?: number;

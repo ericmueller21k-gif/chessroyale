@@ -538,10 +538,10 @@ const ELBOW_L: Pt = [20, 40.5];
 const FIST_R: Pt = [61, 46];
 const ELBOW_R: Pt = [57, 47];
 /** The loop at rest (spin 0): up to our left, its right end rising. */
-export const LOOP_REST: Loop = { c: [19, 12], rx: 15, ry: 6.6, tilt: -14 };
+const LOOP_REST: Loop = { c: [19, 12], rx: 15, ry: 6.6, tilt: -14 };
 
 /** The loop over his head at a point of its spin (eighths of a turn): it swings round, foreshortening as it goes. */
-export function spinLoop(spin: number, grow = 0): Loop {
+function spinLoop(spin: number, grow = 0): Loop {
   const t = (spin / 8) * 2 * Math.PI;
   return {
     c: [LOOP_REST.c[0] + 2.5 * Math.cos(t) + grow * 0.5, LOOP_REST.c[1] + 1 * Math.sin(t) + grow * 0.5],
@@ -552,7 +552,7 @@ export function spinLoop(spin: number, grow = 0): Loop {
 }
 
 /** The second loop, spinning over his other side (the big double lasso): the first one's mirror, half a turn on. */
-export function spinLoop2(spin: number, grow = 0): Loop {
+function spinLoop2(spin: number, grow = 0): Loop {
   const l = spinLoop(spin + 4, grow);
   return { c: [78 - l.c[0], l.c[1]], rx: l.rx, ry: l.ry, tilt: -l.tilt };
 }
@@ -833,7 +833,7 @@ const taunt: Anim = lazyAnim(() => (() => {
  * second loop (cue `windup`) and spins both over his head, faster and wider, then hurls both out to our right (cue
  * `throw`), they drop (cue `catch`) and he hauls both in with a mighty yank (cue `tug`); then gathers up and spins on.
  */
-export const CATCH2: Pt = [80, 66];
+const CATCH2: Pt = [80, 66];
 const windup: Anim = lazyAnim(() => (() => {
   const frames: Frame[] = [];
   let s = 0;

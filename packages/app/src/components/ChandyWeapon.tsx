@@ -25,7 +25,7 @@ import type { GameView } from "../game.ts";
 import { CHANDY_MOVE_NAMES, chandyOf } from "./Chandy.tsx";
 import { onComputer } from "./PowerParts.tsx";
 
-export interface WeaponView {
+interface WeaponView {
   /** The rifle's stage as drawn (its upgrades, 0 to 5). */
   stage: RifleStage;
   /** "Big scope 2/5". */

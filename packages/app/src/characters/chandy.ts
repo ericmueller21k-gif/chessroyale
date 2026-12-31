@@ -25,7 +25,7 @@ const lazyAnim = lazyAnimsTogether();
 export type Pt = readonly [number, number];
 type Cv = string[][];
 
-export const CHANDY_PALETTE: Record<string, string> = {
+const CHANDY_PALETTE: Record<string, string> = {
   k: "#0d130b", // outline
   a: "#1d2c16", // his green: deep shadow to highlight (an ordinary alligator green, olive leaning; Smudgy is lime)
   b: "#2c4320",
@@ -256,7 +256,7 @@ const R = (u0: number, u1: number, v0: number, v1: number, more: Omit<Extract<Sh
 });
 
 /** The rifle's shapes at a stage, back to front, and its length (butt to muzzle). */
-export function rifleShapes(stage: RifleStage): {
+function rifleShapes(stage: RifleStage): {
   shapes: Shape[];
   len: number;
 } {
@@ -426,9 +426,9 @@ export function rifleShapes(stage: RifleStage): {
  * The rifle's shapes are laid out in base units along its length; it's drawn this many times longer (Eric, round 2: "his full length":
  * 78 px at the base, 112 fully upgraded), its thickness unchanged.
  */
-export const RIFLE_LEN_K = 1.3;
+const RIFLE_LEN_K = 1.3;
 
-export function paintRifle(c: Cv, butt: Pt, deg: number, stage: RifleStage): Pt {
+function paintRifle(c: Cv, butt: Pt, deg: number, stage: RifleStage): Pt {
   const { shapes, len } = rifleShapes(stage);
   const rad = (deg * Math.PI) / 180;
   const ux = Math.cos(rad);
@@ -1372,7 +1372,7 @@ export const CHANDY: Character = {
  * degrees, at the board under the bar, his hands with it, and swung round low; so it runs under his name column's meters (kits.ts
  * barUnder), never through them, and his name sits where his rested figure puts it. Beside the board (a computer) he aims level.
  */
-export const BAR_TILT = 21;
+const BAR_TILT = 21;
 /** A point `[x, y]` from his near shoulder turned `deg` about the rifle's butt `at` (his hand on the rifle, turned with it). */
 const turned = ([x, y]: Pt, [ax, ay]: Pt, deg: number): Pt => {
   const r = (deg * Math.PI) / 180;
@@ -1385,7 +1385,7 @@ const tipped = (p: ChandyPose, deg: number): ChandyPose => {
   return { ...p, gun: { ...g, deg: g.deg + deg }, armN: [turned(elbow, g.at, deg / 2), turned(hand, g.at, deg)] };
 };
 // (The swing comes round low, its far arm down; the shot's kick stays at the aim's angle: so no frame rises into the meters.)
-export const BAR_FIRE_POSES: typeof FIRE_POSES = {
+const BAR_FIRE_POSES: typeof FIRE_POSES = {
   grab: FIRE_POSES.grab,
   swing: { ...tipped(FIRE_POSES.swing, 30 + BAR_TILT + 6), armF: ARMS.hang },
   aim: tipped(FIRE_POSES.aim, BAR_TILT),
@@ -1407,8 +1407,8 @@ export const CHANDY_BAR: Character = {
 };
 
 /** The rifle alone, level, at each stage (the upgrade window shows it): `stage0` to `stage5`, its butt at [6, 16]. */
-export const RIFLE_W = 132;
-export const RIFLE_H = 34;
+const RIFLE_W = 132;
+const RIFLE_H = 34;
 const rifleOnly = (stage: RifleStage): Frame => {
   const r = part(`solo-rifle:${stage}`, (c) => void paintRifle(c, [6, 16], 0, stage), true, RIFLE_W, RIFLE_H);
   return {
@@ -1432,7 +1432,7 @@ export const CHANDY_RIFLE: Character = {
 // or straight down (from a rank-8 square, down a file); a teleport's blink out, its appearing, and the afterimage it leaves, fading.
 
 /** The clones' poses for Dodge: aiming level (a rank's) and straight down (a file's: he stands on its top square). */
-export const CLONE_POSES: Record<"level" | "down", ChandyPose> = {
+const CLONE_POSES: Record<"level" | "down", ChandyPose> = {
   level: FIRE_POSES.aim,
   down: {
     ...FIRE_POSES.aim,

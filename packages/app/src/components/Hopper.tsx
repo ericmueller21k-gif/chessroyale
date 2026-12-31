@@ -63,7 +63,7 @@ export const castLine = (): string => dockSay("boss.hopperPlanted", { boss: HOPP
  * Where his casting figure stands (the board's top-left corner, in % of the board: CSS .pm-by-hopper) and where each
  * carrot leaves Chub's paw at its toss (frame pixels 15.6, 23.5 of his 84 x 84 frame, measured on the cast's toss frames).
  */
-export const HOPPER_CASTER = { left: -6, top: -17, width: 30 } as const;
+const HOPPER_CASTER = { left: -6, top: -17, width: 30 } as const;
 const PAW = { x: 15.6, y: 23.5 } as const;
 
 /** When each prize piece drops (ms after the spin's prizeAt, one after another) and how long it falls. */
@@ -179,7 +179,7 @@ export function carrotItems(boss: BossView, moments: readonly Moment[], now: num
 // ---------------- Turf ----------------
 
 /** His short name in the count ("Chub 26 · You 21 · Open 17"). */
-export const TURF_HIS = "Chub";
+const TURF_HIS = "Chub";
 /** The town ride's print color (riding-chirp.tsx's SOIL); the bar's cream for the count's marks (the bar is dark). */
 const SOIL = "#3b3a1a";
 const CREAM = "#f3ece0";
@@ -272,7 +272,7 @@ function TurfLayer({ boss, orientation, moments, now }: { boss: BossView; orient
 }
 
 /** A hold's words: its name, its short name on the pill, and what it does (its tap text). */
-export const TURF_HOLD_WORDS: Record<TurfHold, { name: Key; short: Key; does: Key }> = {
+const TURF_HOLD_WORDS: Record<TurfHold, { name: Key; short: Key; does: Key }> = {
   legs: { name: "boss.holdLegs", short: "boss.holdLegsShort", does: "boss.holdLegsDoes" },
   fuse: { name: "boss.holdFuse", short: "boss.holdFuseShort", does: "boss.holdFuseDoes" },
   double: { name: "boss.holdDouble", short: "boss.holdDoubleShort", does: "boss.holdDoubleDoes" },
@@ -298,7 +298,7 @@ const HOLD_ICON: Record<TurfHold, preact.JSX.Element> = {
 };
 
 /** His holds on for the turn under way (his turn after the crowd move they were set at, and your turn after it). */
-export const holdsNow = (boss: Pick<BossView, "crowdMoves" | "result"> & { powers?: { turf?: TurfView | null } | null }): number => {
+const holdsNow = (boss: Pick<BossView, "crowdMoves" | "result"> & { powers?: { turf?: TurfView | null } | null }): number => {
   const t = boss.powers?.turf;
   return t && !boss.result && t.holdsAt === boss.crowdMoves ? t.holds : 0;
 };
@@ -308,7 +308,7 @@ export const holdsNow = (boss: Pick<BossView, "crowdMoves" | "result"> & { power
  * greyed with their threshold until he holds them, lit while he does (nothing hidden). A tap on a pill (a hover on a computer: its
  * title) opens what it does under the bar, over the board, pushing nothing; another tap, or 6 s, closes it.
  */
-export function TurfBar({ boss }: { boss: BossView }) {
+function TurfBar({ boss }: { boss: BossView }) {
   const t = boss.powers?.turf;
   const [open, setOpen] = useState<TurfHold | null>(null);
   const tip = useRef<HTMLSpanElement>(null);
@@ -427,14 +427,14 @@ function bounceMoment(props: MomentProps) {
 /** Where Chirp starts and ends his hop-around: over the board's top-left square, just above the board (% of the board). */
 const TURF_CORNER: Pt = { x: 6.25, y: -5 };
 /** His figure on the board in the hop-around: its 84 x 84 frame's width (% of the board), his feet this far below a square's middle. */
-export const TURF_FIGURE = { width: 24, feet: 4, lift: 10 } as const;
+const TURF_FIGURE = { width: 24, feet: 4, lift: 10 } as const;
 
 /**
  * Where Chirp is `t` ms into his hop-around (% of the board, his feet) and which leg he's on: from the corner to each square of his he
  * hops on, to the square he claims, and back (TH: each leg on the ground until its `takeoffAt`, in the air until `landAt`, an arc
  * `lift` high, then on the next square). Null before he drops or with no hop-around.
  */
-export function turfHopAt(hop: { hops: readonly string[]; to: string } | null | undefined, t: number, orientation: Orientation): { at: Pt; leg: number; right: boolean; air: boolean } | null {
+function turfHopAt(hop: { hops: readonly string[]; to: string } | null | undefined, t: number, orientation: Orientation): { at: Pt; leg: number; right: boolean; air: boolean } | null {
   if (!hop || t < TH.dropAt) return null;
   const pts = [TURF_CORNER, ...[...hop.hops, hop.to].map((sq) => centreOf(sq, orientation)), TURF_CORNER];
   const legs = pts.length - 1;
@@ -481,7 +481,7 @@ const doubleMoment = ({ banner }: MomentProps) => <div class="power-moment pm-ex
 
 /** The pixel carrot (the dock's icon) as an image, made once. */
 let iconUrl: string | null = null;
-export function carrotIconUrl(): string {
+function carrotIconUrl(): string {
   if (iconUrl === null) {
     const ch = EFFECTS.carrotIcon.ch;
     const img = renderFrame(ch, ch.anims.icon!.frames[0]!);
@@ -707,7 +707,7 @@ const MOMENTS: Record<"hop" | "pawnBounce" | "turfHop" | "doubleHop" | "carrots"
 };
 
 /** Their hop, cast and race drawn ahead as the battle starts, and the carrots' frames. */
-export function prewarmHopper(name: string): void {
+function prewarmHopper(name: string): void {
   const kit = bossKit(name);
   if (!kit || !drawAhead("hopper")) return;
   const frames = (anim: string) => kit.ch.anims[anim]?.frames ?? [];

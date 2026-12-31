@@ -882,7 +882,7 @@ const H = OY + GROUND + 4;
 const SHOULDER_R: Pt = [35, 37];
 const SHOULDER_L: Pt = [57, 37];
 
-export type BookState = BookPart | `spin${45 | 90 | 135 | 180 | 225 | 270 | 315}`;
+type BookState = BookPart | `spin${45 | 90 | 135 | 180 | 225 | 270 | 315}`;
 /** Where his hands are and what the book is doing, in drawing space (before the breath, the drop and the shake). */
 export interface Hold {
   book: BookState;
@@ -906,7 +906,7 @@ export const REST: Hold = { book: "closed", at: [33, 50], clutched: true, elbowR
 /** The book held upright in front of him, its cover to us, a hand on each side (its middle at height `y`). */
 const upHold = (book: BookState, y: number): Partial<Hold> => ({ book, at: [46, y], clutched: false, loose: false, elbowR: [31, 56], wristR: [38, y + 3], elbowL: [61, 56], wristL: [54, y + 3] });
 /** Phase 2 at rest: the book held ready in front of him. */
-export const REST2: Hold = { ...REST, ...upHold("closed", 54) } as Hold;
+const REST2: Hold = { ...REST, ...upHold("closed", 54) } as Hold;
 
 export interface ReclusePose {
   /** Phase 2 (revived): deeper shadows on his face, a glint in his eyes, a wider stance, the book held ready. */
@@ -1136,7 +1136,7 @@ const LAUGH = (): Spec[] => [
 ];
 
 /** Raised to us like a spell book: in front of his chest, both hands on its lower corners. */
-export const SPELL_AT: Pt = [46, 45];
+const SPELL_AT: Pt = [46, 45];
 const spellHold = (book: BookState): Partial<Hold> => ({ book, at: SPELL_AT, clutched: false, elbowR: [31, 52], wristR: [34, 52], elbowL: [61, 52], wristL: [58, 52] });
 const FLUTTER: readonly BookState[] = ["flutter1", "flutter2", "flutter3", "open"];
 const wild = (mouth: Mouth): Partial<Face> => ({ eyes: "wild", brows: "wild", mouth });

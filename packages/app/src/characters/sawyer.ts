@@ -343,7 +343,7 @@ function sawPieces(stroke: number): Piece[] {
 const GRIP_FRONT: Pt = [-0.6, 3.6];
 const GRIP_REAR: Pt = [25.6, -2.8];
 
-export interface SawPose {
+interface SawPose {
   /** Where the front grip is, in drawing space. */
   at: Pt;
   /** Degrees, the blade's end up (positive) or down. At rest 14. */
@@ -453,9 +453,9 @@ const W = OX + 76;
 const H = OY + GROUND + 4;
 
 /** The saw at rest: held across him, the blade up to our left. */
-export const SAW_REST: SawPose = { at: [27.5, 37], tilt: 14, stroke: 0 };
+const SAW_REST: SawPose = { at: [27.5, 37], tilt: 14, stroke: 0 };
 
-export interface SawyerPose {
+interface SawyerPose {
   mood?: Mood;
   /** Down at the knees: head, body, arms and saw down a pixel or two (the feet stay put). */
   bob?: number;
@@ -484,7 +484,7 @@ const sawOf = (p: SawyerPose): SawPose => {
   return { ...SAW_REST, ...p.saw, at: [at[0] + (p.lean ?? 0), at[1] + (p.bob ?? 0)] };
 };
 
-export function sawyerLayers(p: SawyerPose): Layer[] {
+function sawyerLayers(p: SawyerPose): Layer[] {
   const bob = p.bob ?? 0;
   const lean = p.lean ?? 0;
   const at = (part: string, x: number, y: number): Layer => ({ part, x: OX + x, y: OY + y });

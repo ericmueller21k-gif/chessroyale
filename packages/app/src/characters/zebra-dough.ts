@@ -361,7 +361,7 @@ function lcd(mm: number, ss: number, flash = false): string {
 const timer: Record<string, Anim> = {};
 const nn = (n: number) => String(n).padStart(2, "0");
 /** The highest minute the timer has frames for (each made only when first drawn): above every doughTimers value. */
-export const TIMER_MAX = 30;
+const TIMER_MAX = 30;
 for (const k of KINDS) {
   // (Its body, painted the first time a frame needs it.)
   const body = () => timerBody(k);

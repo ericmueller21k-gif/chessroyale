@@ -35,7 +35,7 @@ import type { Anim, Character, Frame, Layer, Part, Speck } from "../sprite.ts";
 import { SQUARE, hitAnims } from "./common.ts";
 import { lazyAnim, lazyParts } from "../sprite.ts";
 
-export const GARDEN_PALETTE: Record<string, string> = {
+const GARDEN_PALETTE: Record<string, string> = {
   k: "#10261a", // outline: a near-black green (the plants' and the soil's)
   a: "#2e1b0e", // soil: dark to light (the lightest is also a seed's top)
   b: "#4f3219",
@@ -374,7 +374,7 @@ interface Trap {
 }
 
 /** The shut pod: a green egg with a seam down its middle, a zigzag of teeth along the seam, a red gap that widens as it opens. */
-function pod(cv: Canvas, cx: number, cy: number, rx: number, ry: number, gap: number, bite = false): void {
+function pod(cv: Canvas, cx: number, cy: number, rx: number, ry: number, gap: number): void {
   shape(cv, E(cx, cy, rx, ry), (x, y) => {
     const nx = (x + 0.5 - cx) / rx;
     const ny = (y + 0.5 - cy) / ry;
@@ -387,7 +387,6 @@ function pod(cv: Canvas, cx: number, cy: number, rx: number, ry: number, gap: nu
   });
   // A bright lip on the lit side, and veins.
   for (let i = 0; i < 3; i++) put(cv, cx - rx * 0.55 - i * 0.2, cy - ry * 0.35 + i * 2.6, "i");
-  if (bite) for (const [dx, dy] of [[-rx - 2, -2], [rx + 2, -3], [-rx - 1, 4], [rx + 1, 3]] as const) put(cv, cx + dx, cy + dy, "w");
 }
 
 /** A jaw (one lobe, hinged at (hx, hy), pointing `ang` degrees off straight up, `side` -1 or 1): red inside, a green rim, teeth along its free edge. */

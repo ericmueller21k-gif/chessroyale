@@ -243,7 +243,7 @@ const turnSeen = new Map<string, number>();
  * Its fold and Revision, the moments of its thinking screen (they come as your move lands, at the start of its turn, and its
  * move waits for them: folioTurnMs), from when this device first saw them, each with its banner's hold. None for another boss.
  */
-export function folioMoments(boss: BossView, now = Date.now()): Moment[] {
+function folioMoments(boss: BossView, now = Date.now()): Moment[] {
   const p = boss.powers;
   if (boss.id !== "folio" || !p) return [];
   let t = 0;
@@ -317,7 +317,7 @@ const MOMENTS: Record<"draft" | "fold" | "creaseWarn" | "crease" | "creaseEnd" |
 // ---------------- Drawn ahead ----------------
 
 /** Its marks' frames drawn ahead as its battle starts, a slice a frame (a first showing never stalls a slow phone). */
-export function prewarmFolio(): void {
+function prewarmFolio(): void {
   if (!drawAhead("folio")) return;
   for (const fx of ["inkMark", "inkLine", "foldPaper", "creaseEdge", "creasePencil", "inkStrike"] as const) prewarm(fx, Object.entries(EFFECTS[fx].ch.anims).flatMap(([a, an]) => an.frames.map((_, i) => [a, i] as const)));
 }

@@ -21,9 +21,9 @@
  */
 import { bandpass, lowpass, noise, osc, render, sine, soft, soundCache, type Voice } from "./synth.ts";
 
-export type BirdieChirp = "hello" | "tsip" | "teeoo" | "trill" | "cheer" | "ask" | "scold";
-export type BirdieRun = "trainMedium" | "trainLong" | "trainToot";
-export type BirdieWhistle = "whistleToot" | "whistleTootToot" | "whistleLong" | "whistleTootLong" | "whistlePeepPeep";
+type BirdieChirp = "hello" | "tsip" | "teeoo" | "trill" | "cheer" | "ask" | "scold";
+type BirdieRun = "trainMedium" | "trainLong" | "trainToot";
+type BirdieWhistle = "whistleToot" | "whistleTootToot" | "whistleLong" | "whistleTootLong" | "whistlePeepPeep";
 export type BirdieSound = BirdieChirp | BirdieRun | BirdieWhistle | "toot" | "whistle" | "bell" | "brake" | "hop" | "smash" | "whoosh" | "clank";
 
 const TAU = 2 * Math.PI;

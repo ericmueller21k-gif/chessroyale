@@ -299,7 +299,7 @@ add(
 
 // ---- The pose.
 
-export interface ArmorPose {
+interface ArmorPose {
   /** The upper body risen (a breath: 1). */
   breath?: number;
   /** The head moved from rest. */

@@ -8,7 +8,7 @@
 import { CLERK_LINES } from "./tower-banter.ts";
 
 /** How far the climb got, for his first line: the top, a new best, then by the floor reached. */
-export type ClimbTier = "top" | "best" | "low" | "mid" | "high" | "far";
+type ClimbTier = "top" | "best" | "low" | "mid" | "high" | "far";
 
 /** His first line, by how far you got. Every line names the floor but the top's. */
 export const CLERK_CLIMB_LINES: Record<ClimbTier, readonly string[]> = {
@@ -92,7 +92,7 @@ const pickNot = (pool: readonly string[], last: string | null, rand: () => numbe
 };
 
 /** His two lines, as written (`{floor}` not yet filled): what `last` remembers so the next pick isn't the same. */
-export interface ClerkPick {
+interface ClerkPick {
   first: string;
   second: string;
 }

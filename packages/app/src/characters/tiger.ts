@@ -36,7 +36,7 @@ import { BALLOON_COLORS, BALLOON_COLOR_NAMES, BALLOON_PIECES, BALLOON_SHAPES, ba
 // decides them: his animations are made all together, in this file's order (sprite.ts lazyAnimsTogether).
 const lazyAnim = lazyAnimsTogether();
 
-export const TIGER_PALETTE: Record<string, string> = {
+const TIGER_PALETTE: Record<string, string> = {
   k: "#1f1210", // outline
   a: "#6e2c0c", // his orange: deep shadow to highlight
   b: "#a24512",

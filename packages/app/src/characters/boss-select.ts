@@ -198,7 +198,7 @@ export function rowSizes(n: number, per: number): number[] {
  * Tuned by eye in the 4x sheet of every tile (docs/decisions/2026-10-23-boss-select-sf.md). A test checks that the figure
  * covers the whole tile and that its head is inside it.
  */
-export interface Framing {
+interface Framing {
   neck: readonly [x: number, y: number];
   span: number;
   at: number;

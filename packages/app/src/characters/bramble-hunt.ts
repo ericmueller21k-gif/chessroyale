@@ -22,7 +22,7 @@ export const THINGS_BACK_AT = HUNT.settle + 860;
 const GROW_MS = 120;
 
 type Point = { x: number; y: number };
-export interface HuntShow {
+interface HuntShow {
   /** His foot, page px, and whether he faces our left (as he's drawn) or our right. */
   x: number;
   y: number;

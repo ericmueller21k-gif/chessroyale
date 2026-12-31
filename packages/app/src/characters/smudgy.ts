@@ -628,7 +628,7 @@ const r2 = (v: number) => Math.round(v * 2) / 2;
 const key = (pts: readonly Pt[]) => pts.map((p) => `${r2(p[0])},${r2(p[1])}`).join(";");
 
 /** A pose: the numbers that move him (scene pixels). */
-export interface SmudgyPose {
+interface SmudgyPose {
   /** He sinks this many pixels (a crouch); his feet stay on the ground. */
   bob?: number;
   /** The whole of him moved sideways, and lifted off the ground (his shadow stays). */
@@ -715,7 +715,7 @@ export function holding(fist: Pt, tilt: number, grip = GRIP): Required<Pick<Smud
   return { fist, brushButt: [fist[0] - d[0] * grip, fist[1] - d[1] * grip], brushTip: [fist[0] + d[0] * (BRUSH_LEN - grip), fist[1] + d[1] * (BRUSH_LEN - grip)] };
 }
 /** The same, but given where the tip is. */
-export function holdingTip(tip: Pt, tilt: number, grip: number): Required<Pick<SmudgyPose, "fist" | "brushButt" | "brushTip">> {
+function holdingTip(tip: Pt, tilt: number, grip: number): Required<Pick<SmudgyPose, "fist" | "brushButt" | "brushTip">> {
   const a = (tilt * Math.PI) / 180;
   const d: Pt = [-Math.sin(a), -Math.cos(a)];
   const butt: Pt = [tip[0] - d[0] * BRUSH_LEN, tip[1] - d[1] * BRUSH_LEN];

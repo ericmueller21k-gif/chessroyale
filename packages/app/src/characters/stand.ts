@@ -91,7 +91,7 @@ export const FOOT_AT = 50;
  * head"), so the whole height is the room, less a sliver for the head's outline.
  */
 const STAGE_ROOM = (1 - 0.12) * ((100 * 96) / 124) - 1;
-export interface StagePlace {
+interface StagePlace {
   /** The canvas's left edge, width and bottom (its soles on the platform's line), in cqi of the spot's width. */
   left: number;
   width: number;

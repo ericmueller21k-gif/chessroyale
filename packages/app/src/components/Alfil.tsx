@@ -289,7 +289,7 @@ function slamShadows(boss: BossView, moments: readonly Moment[], now: number, ap
 }
 
 /** His cast, fusion and Slam drawn ahead as his battle starts (the Slam is big), and the shadows' frames. */
-export function prewarmAlfil(name: string): void {
+function prewarmAlfil(name: string): void {
   const kit = bossKit(name);
   if (!kit || !drawAhead("alfil")) return;
   const frames = (anim: string) => kit.ch.anims[anim]?.frames ?? [];

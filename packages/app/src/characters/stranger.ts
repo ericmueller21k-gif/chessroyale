@@ -29,7 +29,7 @@ const lazyAnim = lazyAnimsTogether();
 export type Pt = readonly [number, number];
 type Cv = string[][];
 
-export const STRANGER_PALETTE: Record<string, string> = {
+const STRANGER_PALETTE: Record<string, string> = {
   k: "#120e1a", // outline
   a: "#8f5b54", // skin: shade to light (pale)
   b: "#c48a7c",
@@ -95,8 +95,8 @@ export const STRANGER_PALETTE: Record<string, string> = {
   "?": "#8fe6ff80",
 };
 
-export const STRANGER_W = 128;
-export const STRANGER_H = 128;
+const STRANGER_W = 128;
+const STRANGER_H = 128;
 const GROUND = 122;
 const MID = 64;
 export const STRANGER_FOOT: Pt = [MID, GROUND];
@@ -198,7 +198,7 @@ function limb(c: Cv, pts: readonly Pt[], r0: number, r1: number, rampKeys: strin
 // ---- His pose.
 
 /** A sword: on his back (the X, its hilt over that shoulder), or held, its grip at `at`, its blade's angle `deg` (0 up, clockwise). */
-export type SwordHold = "back" | { at: Pt; deg: number };
+type SwordHold = "back" | { at: Pt; deg: number };
 
 export interface StrangerPose {
   /** The breath: his body 0 or 1 px down. */
@@ -675,7 +675,7 @@ function paintCrown(c: Cv, cx: number, top: number): void {
 
 // ---- The figure, from a pose.
 
-export const STRANGER_PARTS: Record<string, Part> = {};
+const STRANGER_PARTS: Record<string, Part> = {};
 const CACHE = new Map<string, { name: string; at: Pt } | null>();
 
 function crop(c: Cv, outline: boolean): { part: Part; at: Pt } | null {
@@ -809,7 +809,7 @@ function shadowPart(): { name: string; at: Pt } | null {
   );
 }
 
-export interface FrameOpts {
+interface FrameOpts {
   ms: number;
   cue?: string;
   shake?: readonly [number, number];
@@ -1364,7 +1364,7 @@ export type SoulSide = "L" | "R";
  * How high his piece stands beside him as he stabs it, by his first blade's angle (the fire blade's, the piece on our left; deg, 0 up):
  * down into it at his knee, low at his feet, or up at his head. (Never level: a blade held out flat reaches past his frame.)
  */
-export const SOUL_STABS = { down: -140, low: -160, up: -48 } as const;
+const SOUL_STABS = { down: -140, low: -160, up: -48 } as const;
 export type SoulStab = keyof typeof SOUL_STABS;
 /** His arm's reach from shoulder to hand and how far up his blade the piece sits (frame px, along the blade from the grip's middle). */
 const SOUL_REACH = 18;
@@ -1416,7 +1416,7 @@ export const SOUL_POSES = {
   leapAir: { ...REST, armF: [[42, 62], [36, 60]], swordF: held([36, 60], -145), armI: [[86, 62], [92, 60]], swordI: held([92, 60], 145), eyes: "narrow", mouth: "grit", kneel: 0.3, sway: 1 },
 } satisfies Record<string, StrangerPose>;
 /** A pose for the piece on `side` of him. */
-export const soulPose = (p: StrangerPose, side: SoulSide): StrangerPose => (side === "L" ? p : mirrorPose(p));
+const soulPose = (p: StrangerPose, side: SoulSide): StrangerPose => (side === "L" ? p : mirrorPose(p));
 /** A point of a pose for the piece on our left, for `side` (frame px). */
 export const soulPoint = (pt: Pt, side: SoulSide): Pt => (side === "L" ? pt : [STRANGER_W - pt[0], pt[1]]);
 /** Each sword's grip and angle in a pose (for the halves and the light along the blades). */
@@ -1556,7 +1556,7 @@ function soulAnimsLazy(): Record<string, Anim> {
   return Object.fromEntries(names.map((n) => [n, lazyAnim(() => (made ??= SOUL_ANIMS())[n]!)]));
 }
 
-export const STRANGER_ANIMS: Record<string, Anim> = {
+const STRANGER_ANIMS: Record<string, Anim> = {
   idle: lazyAnim(idle),
   // Thinking: his idle, his eyes narrowed.
   think: lazyAnim(() => ({ loop: true, frames: [0, 1, 2, 3].map((i) => F({ ...breathe(POSES.rest, i), eyes: "narrow" }, i, { ms: 360 })) })),
@@ -1631,7 +1631,7 @@ export const STRANGER_ANIMS: Record<string, Anim> = {
 };
 
 /** His locked look (the picker shows him before he's unlocked): all in shadow but his eyes, the jewel and the aura's rim. */
-export const STRANGER_LOCKED: Record<string, string> = Object.fromEntries(
+const STRANGER_LOCKED: Record<string, string> = Object.fromEntries(
   Object.keys(STRANGER_PALETTE)
     .filter((k) => !"rRiIXK6789zk".includes(k))
     .map((k) => [k, "#0b0912"]),

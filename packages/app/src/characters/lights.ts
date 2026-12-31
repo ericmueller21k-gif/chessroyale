@@ -27,7 +27,7 @@ import type { BossView } from "../game.ts";
 export const LIGHT_BULBS = 10;
 
 /** One color of his lights as drawn: its glass, the glass's shaded side, a glint on it, and the glow round it. */
-export interface BulbColour {
+interface BulbColour {
   glass: string;
   shade: string;
   glint: string;

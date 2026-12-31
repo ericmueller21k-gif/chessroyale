@@ -494,7 +494,7 @@ add("footF", () => ({ grid: FOOT_F }));
 
 // ---- The pose.
 
-export interface BirdiePose {
+interface BirdiePose {
   /** Sunk into the hatch (0 perched; about 19 only his head shows; negative: a little hop up). */
   dy?: number;
   /** Moved across (positive: to our right, toward the hatch's middle as he crouches). */
@@ -538,7 +538,7 @@ const MIRROR_A = 2 * HEAD[0] - 1;
 /** His middle, for tumbling (scene pixels). */
 const MIDDLE: Pt = [33, 34];
 
-export function birdieLayers(pose: BirdiePose = {}): Layer[] {
+function birdieLayers(pose: BirdiePose = {}): Layer[] {
   const dy = pose.dy ?? 0;
   const dx = pose.dx ?? 0;
   const br = pose.breath ?? 0;

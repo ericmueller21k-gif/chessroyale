@@ -17,7 +17,7 @@ import type { Anim, Character, Frame, Speck } from "../sprite.ts";
 import { lazyAnim, lazyParts } from "../sprite.ts";
 import { SQUARE, hitAnims } from "./common.ts";
 
-export const STRANGER_FX_PALETTE: Record<string, string> = {
+const STRANGER_FX_PALETTE: Record<string, string> = {
   k: "#0e1426", // outline
   p: "#5e1208", // fire: dark rim to white-hot
   P: "#bf3216",

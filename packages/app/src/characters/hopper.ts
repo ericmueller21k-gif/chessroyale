@@ -211,7 +211,7 @@ function strokePart(pts: readonly Pt[], r: readonly number[], key: (light: numbe
 // ---- The grasshopper. Drawing space: the ground at y 66; he faces our left.
 
 /** The grasshopper's big eye: open (the still), shut (a hit, a wince), or glinting with glee. */
-export type BugEye = "open" | "shut" | "joy";
+type BugEye = "open" | "shut" | "joy";
 
 /** His head: round, a big black eye at its front, his face sloping in to the mouth, two little palps under it. */
 function hopperHead(eye: BugEye = "open"): { part: Part; at: Pt } {
@@ -492,7 +492,7 @@ type Leg = readonly [hip: Pt, knee: Pt, ankle: Pt, toe: Pt];
  * A pose. The legs, antennae and the ring are in the grasshopper's drawing space and the ears, paws and scarf in the
  * rabbit's (each scaled into the scene: `BUG`, `RIDER`); `bob`, `air`, `dx`, `ride` and `sag` are scene pixels.
  */
-export interface HopperPose {
+interface HopperPose {
   /** The grasshopper crouched (his body this many pixels lower, the rabbit with him; negative: stretched up). */
   bob?: number;
   /** Off the ground (a hop): the whole of them this many pixels up; the shadow stays. */
@@ -575,7 +575,7 @@ const riderPt = (q: Pt): Pt => toScene(RIDER, q);
 /** His near shoulder (the rabbit's space). */
 const SHOULDER_N: Pt = [34, 21];
 
-export function hopperLayers(pose: HopperPose = {}): Layer[] {
+function hopperLayers(pose: HopperPose = {}): Layer[] {
   const p = { ...REST, ...pose };
   const b = p.bob;
   const rb = b + p.ride;

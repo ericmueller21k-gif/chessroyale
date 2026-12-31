@@ -469,7 +469,7 @@ export function squash(sil: readonly string[], dh: -1 | 1): string[] {
 }
 
 /** A shine for a drawn-on-the-fly silhouette (a swell, a squash): a streak of `len` down its upper left, inside the rim. */
-export function autoShine(sil: readonly string[], len: number): Mark[] {
+function autoShine(sil: readonly string[], len: number): Mark[] {
   const rows = sil.slice(0, -1);
   const top = rows.findIndex((r) => (r.match(/#/g) ?? []).length >= 4);
   const marks: Mark[] = [];
@@ -510,7 +510,7 @@ export function balloonDrawing(b: BalloonLook): { sil: string[]; marks: Mark[] }
   return { sil, marks: autoShine(sil, b.swell ? 2 + b.swell : 2) };
 }
 
-export const lookName = (b: BalloonLook): string => `balloon:${b.piece}:${b.stage}:${b.swell ?? 0}:${b.squash ?? 0}`;
+const lookName = (b: BalloonLook): string => `balloon:${b.piece}:${b.stage}:${b.swell ?? 0}:${b.squash ?? 0}`;
 
 // ---- The pump.
 

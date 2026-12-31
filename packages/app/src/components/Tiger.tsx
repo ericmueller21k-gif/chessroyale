@@ -78,7 +78,7 @@ const LIMP = (() => {
   return ch;
 })();
 /** Its toss from his paw to the nozzle (ms). */
-export const LIMP_FLY_MS = 380;
+const LIMP_FLY_MS = 380;
 /** Where the limp balloon is in his `place` (frame pixels, as it leaves his paw at `touch`). */
 const PAW_LIMP = { x: 13.5, y: 84 } as const;
 
@@ -89,7 +89,7 @@ const TOUCH_AT = TIGER_ANIM.placeTouchAt;
 /** His hop along the bar: the airborne frame (120 ms in the art) held for HOP_AIR_MS (characters/tiger-figure.ts). */
 export const HOP_TRIP_MS = TIGER_ANIM.hop - 120 + HOP_AIR_MS;
 /** How far from his feet (frame pixels, toward the way he faces) the nozzle is as he puts the balloon on. */
-export const NOZZLE_REACH = 23;
+const NOZZLE_REACH = 23;
 
 /**
  * His trip along the bar, `t` ms into it: across by `dx` px while airborne (a small arc), `place` beside the pump, and back. Facing the
@@ -328,7 +328,7 @@ export function useWake(times: readonly (number | null)[]): void {
  * The pump in the boss bar's free room, and what's new in his turn's events (each played once on this device): his trip or place, his
  * reactions. Drawn from the view's `balloon` on the battle's clock; redrawn only when something is due (a stage, the put, a release).
  */
-export function TigerPump({ boss, moments }: { boss: BossView; moments: () => Moment[] }) {
+function TigerPump({ boss, moments }: { boss: BossView; moments: () => Moment[] }) {
   const now = Date.now();
   const rec = noteTiger(boss, now, moments());
   const kit = bossKit(boss.name);
@@ -531,9 +531,9 @@ function TigerLayer({ boss, p, orientation, moments }: BoardLayerProps) {
 const nothing = () => null;
 
 /** Where he casts his hoops at the board's top-left corner on a phone (% of the board: CSS .pm-caster.pm-by-tiger). */
-export const TIGER_CASTER = { left: -5, top: -20, width: 28 } as const;
+const TIGER_CASTER = { left: -5, top: -20, width: 28 } as const;
 /** His throwing paw in his frame (px), at his `hoops` cast's `throw1` cue: where each hoop leaves. */
-export const HOOP_PAW = { x: 24, y: 70 } as const;
+const HOOP_PAW = { x: 24, y: 70 } as const;
 
 /**
  * The hoops: the HOOPS! banner (off the board before the first throw), his cast at the board's corner, and each hoop flying from his
@@ -583,7 +583,7 @@ const MOMENTS: Record<"place" | "balloonLand" | "pop" | "balloonCheer" | "balloo
 };
 
 /** His trip, place, reactions and hoops drawn ahead as his battle starts, and the rings' and hoops' sprites. */
-export function prewarmTiger(name: string): void {
+function prewarmTiger(name: string): void {
   const kit = bossKit(name);
   if (!kit || !drawAhead("tiger")) return;
   const frames = (anim: string) => kit.ch.anims[anim]?.frames ?? [];

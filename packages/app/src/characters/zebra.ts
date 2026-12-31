@@ -23,7 +23,7 @@ import { ARMS, build, crumbFall, doughLump, FOOT, frame, H, hahas, PARTS, puff, 
 // (His frames share the rig's parts, cached by a rounded pose: made together, in this file's order: sprite.ts.)
 const lazyAnim = lazyAnimsTogether();
 
-export const KINGPIN: Look = { id: "zk", hat: "fedora", top: "pin", boss: true, seed: 1 };
+const KINGPIN: Look = { id: "zk", hat: "fedora", top: "pin", boss: true, seed: 1 };
 const K = KINGPIN;
 
 /** His rest: hooves on the belly, the roll slung on his back. */
@@ -38,7 +38,7 @@ const HUG: Pose["gun"] = { deg: 28, at: [6, 8], both: true, far: 12 }; // lowere
 const STOW: Pose["gun"] = { deg: -100, at: [1, -7], grip: 10, back: true }; // going back over his shoulder
 
 /** Where each animation's puffs leave the roll (filled in as the frames are made). */
-export const BOSS_ZEBRA_MUZZLE: Record<string, (Pt | null)[]> = {};
+const BOSS_ZEBRA_MUZZLE: Record<string, (Pt | null)[]> = {};
 const MUZ: Record<string, (Pt | null)[]> = BOSS_ZEBRA_MUZZLE;
 
 type Extra = { specks?: (b: Built) => Speck[]; cue?: string; shake?: readonly [number, number]; pal?: Record<string, string> };

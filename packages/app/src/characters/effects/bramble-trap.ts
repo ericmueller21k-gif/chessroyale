@@ -119,7 +119,7 @@ const wipe = (corners: number): Anim => ({
     { ms: 40, layers: [] },
   ],
 });
-export type CombAnim = "spread" | "hold" | "dry" | "wipe";
+type CombAnim = "spread" | "hold" | "dry" | "wipe";
 /** A cell's animation with strands to these corners. */
 export const combAnim = (name: CombAnim, corners: number): string => `${name}${corners}`;
 
@@ -136,7 +136,7 @@ export const HONEY_COMB: Character = {
 
 // ---- The net. Squares are counted as the board is seen: column and row from its top left, 0 to 7; the comb lies on 1 to 6.
 
-export interface CombCell {
+interface CombCell {
   col: number;
   row: number;
   corners: number;

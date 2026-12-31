@@ -8,7 +8,7 @@ import { SIDE_FEEL, SIDE_TALLEST, SIDE_WIDEST, bigScale, stackScale } from "./si
  */
 
 /** The window: its width and height, and which of the three layouts it has. */
-export interface FightWindow {
+interface FightWindow {
   w: number;
   h: number;
   /** A computer or a tablet across (COMPUTER_LAYOUT): the figures beside the board. Else a phone or a tablet upright. */
@@ -34,7 +34,7 @@ const PAWN_AND_KING = 248;
  * The sizes a one-board fight has in this window: its minion's screen px a sprite px (`s`), your pawn's and the God King's (`k`). `labels`:
  * its side menu shows its labels.
  */
-export function oneBoardFigures(win: FightWindow): { s: number; k: number; labels: boolean } {
+function oneBoardFigures(win: FightWindow): { s: number; k: number; labels: boolean } {
   if (!win.computer) {
     const board = Math.min(win.w - 28, win.h - 330);
     const strip = win.h - STRIP_REST - board;
@@ -61,7 +61,7 @@ export function oneBoardFigures(win: FightWindow): { s: number; k: number; label
 }
 
 /** The room round the boards (px), matched by two-boards.css. */
-export const TWO_BOARDS_ROOM = {
+const TWO_BOARDS_ROOM = {
   /** The top line (your clock, the challenges, the gear) with the padding over it: a computer's, and a phone's, whose clock stands 7 px over the board. */
   top: 32,
   topPhone: 36,

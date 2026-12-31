@@ -460,7 +460,7 @@ const GROUND = 68;
 const W = OX + 78;
 const H = OY + GROUND + 8;
 
-export interface AlfilPose {
+interface AlfilPose {
   /** Down on his hind legs: everything above the feet a pixel or two lower (negative: rearing up, stretched). */
   bob?: number;
   /** Off the ground (a hop, the slam): the whole of him this many pixels up; his shadow stays and shrinks. */
@@ -526,7 +526,7 @@ function trunkPoints(shape: "hang" | "lift" | "up", [tx, ty]: Pt): Pt[] {
   return [[26.8, 17.5], [26, 26], [24.6, 34], [tx, ty], [tx - 0.6, ty + 2.6], [tx + 1.2, ty + 4.4], [tx + 3.2, ty + 3.4], [tx + 2.6, ty + 1.6]];
 }
 
-export function alfilLayers(pose: AlfilPose = {}): Layer[] {
+function alfilLayers(pose: AlfilPose = {}): Layer[] {
   const p = { ...REST, ...pose };
   const b = p.bob;
   const hb = b + p.nod;

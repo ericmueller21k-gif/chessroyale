@@ -220,7 +220,7 @@ const PIECE_COLOUR = { w: "white", b: "black" } as const;
  * scale and class, and (the morph's) `rim` and `shade`, 0 to 1: a light rim (so a black pawn reads over him) and its
  * shadow while it's up; both 0, drawn exactly as the board draws a pawn.
  */
-export type AirPawn = { id: string; sq: string; at: Pt; rot: number; sx: number; sy: number; opacity: number; cls: string; rim?: number; shade?: number };
+type AirPawn = { id: string; sq: string; at: Pt; rot: number; sx: number; sy: number; opacity: number; cls: string; rim?: number; shade?: number };
 
 /**
  * The morph's pawns at `u` ms after the crack: the pawn at `pawn` squashing, then two small whole pawns, one hopping
@@ -363,7 +363,7 @@ const cutGone = new Map<string, number>();
  * The saw cut on the board: its half on each of its two squares, sawn open as his saw comes down (its moment), the raw
  * groove its first turn, taped (two strips) its second, more tape and closing its third, healing away as it goes.
  */
-export function cutItems(boss: BossView, orientation: Orientation, now: number, appearAt: (square: string) => number): BoardItem[] {
+function cutItems(boss: BossView, orientation: Orientation, now: number, appearAt: (square: string) => number): BoardItem[] {
   const p = boss.powers;
   if (!p || p.passive !== "cuts") return [];
   const key = `${boss.id}:${boss.startMove}:${boss.board.generation}`;
@@ -416,7 +416,7 @@ const gapGone = new Map<string, number>();
 const CLOSE_MS = () => animLength(EFFECTS.boardGap.ch.anims.close!);
 
 /** The gap down the middle now: its animation and since when (sawn open in its moment; there; closing as it ends); null: none. */
-export function gapState(boss: BossView, moments: readonly Moment[], now: number): { anim: string; then?: string; since: number } | null {
+function gapState(boss: BossView, moments: readonly Moment[], now: number): { anim: string; then?: string; since: number } | null {
   const p = boss.powers;
   if (!p || p.ultimate !== "boardsaw") return null;
   const key = `${boss.id}:${boss.startMove}:${boss.board.generation}`;
@@ -445,7 +445,7 @@ export function gapState(boss: BossView, moments: readonly Moment[], now: number
 }
 
 /** The board jolts as it splits in two. */
-export function boardSawJolt(m: Pick<Moment, "kind" | "at"> | null, now: number): "crash" | null {
+function boardSawJolt(m: Pick<Moment, "kind" | "at"> | null, now: number): "crash" | null {
   if (!m || m.kind !== "boardsaw") return null;
   const t = now - m.at;
   return t >= BOARD_SAW.splitAt && t < BOARD_SAW.splitAt + BOARD_SAW.jolt ? "crash" : null;
@@ -492,7 +492,7 @@ onResetBeats(() => swapSeen.clear());
  * another boss, or once its turn has gone. First seen just as this device rejoined: skipped, the board simply swapped (Ginger's
  * Super Freeze's rule, MOO_CINEMATIC.rejoinMs: his move would cut it off).
  */
-export function sawyerMoments(boss: BossView, now = Date.now()): Moment[] {
+function sawyerMoments(boss: BossView, now = Date.now()): Moment[] {
   const p = boss.powers;
   if (boss.id !== "sawyer" || !p) return [];
   const e = p.events.find((x) => x.kind === "sawSwap" && x.turn === p.turn);
@@ -528,7 +528,7 @@ const withoutHalf = (fen: string, his: "w" | "b"): string => {
  * position without his half's pieces (the moment draws them on their blocks), and no last move (nothing new has moved: no knock).
  * From their landing: null, the board as it is. `evalFen`: the position before it until they land, for the eval bar.
  */
-export function sawSwapBoard(boss: BossView, moments: readonly Moment[], now: number): { fen: string; evalFen: string; lastMove: string | null } | null {
+function sawSwapBoard(boss: BossView, moments: readonly Moment[], now: number): { fen: string; evalFen: string; lastMove: string | null } | null {
   const m = moments.find((x) => x.kind === "sawSwap");
   if (!m || now >= m.at + SAW_SWAP.landAt) return null;
   const his = hisSide(boss);
@@ -538,7 +538,7 @@ export function sawSwapBoard(boss: BossView, moments: readonly Moment[], now: nu
 }
 
 /** The board doesn't animate its own changes while his half's blocks are off it (they leave it as they lift, and come back as they land). */
-export const swapStill = (moments: readonly Moment[], now: number): boolean => {
+const swapStill = (moments: readonly Moment[], now: number): boolean => {
   const m = moments.find((x) => x.kind === "sawSwap");
   return !!m && now >= m.at + SAW_SWAP.liftAt - 80 && now < m.at + SAW_SWAP.landAt + 300;
 };
@@ -547,7 +547,7 @@ export const swapStill = (moments: readonly Moment[], now: number): boolean => {
 type SwapBlock = { squares: string[]; col: number; row: number; king: boolean };
 
 /** His half's two blocks on screen (files a-d, then e-h), from the side the board is seen. */
-export function swapBlocks(boss: Pick<BossView, "crowdSide" | "powers">, o: Orientation): [SwapBlock, SwapBlock] {
+function swapBlocks(boss: Pick<BossView, "crowdSide" | "powers">, o: Orientation): [SwapBlock, SwapBlock] {
   const his = hisSide(boss);
   const [lo, hi] = hisRanks(his);
   const king = boss.powers?.sawSwap?.king[0] ?? null;
@@ -565,7 +565,7 @@ export function swapBlocks(boss: Pick<BossView, "crowdSide" | "powers">, o: Orie
  * down his half (its top half's run) from `downAt`; both part as the blocks come loose (a crack: the `split` cue), and close as the
  * board closes (the `rejoin` cue). Only the groove across the middle plays their sounds. Null: not (or no longer) on the board.
  */
-export function swapGrooves(t: number, at: number): { cross: { anim: string; then?: string; since: number } | null; down: { anim: string; then?: string; since: number } | null } {
+function swapGrooves(t: number, at: number): { cross: { anim: string; then?: string; since: number } | null; down: { anim: string; then?: string; since: number } | null } {
   const B = SAW_SWAP;
   const parted = (from: number, run: string) =>
     t < from ? null : t < B.liftAt ? { anim: run, since: at + from } : t < B.closeAt ? { anim: "part", then: "gap", since: at + B.liftAt } : t < B.closeAt + CLOSE_MS() ? { anim: "close", since: at + B.closeAt } : null;
@@ -640,7 +640,7 @@ const swapLine = (kit: ReturnType<typeof bossKit>, m: Pick<Moment, "key">): stri
  * saw for the split (after his first move), the cut's grooves and tape, then the board saw and its gap, so none of
  * them stalls a slow phone the first time it shows (.claude/LESSONS.md: "A stall the first time an effect shows").
  */
-export function prewarmSawyer(name: string): void {
+function prewarmSawyer(name: string): void {
   const kit = bossKit(name);
   if (!kit || !drawAhead(name)) return;
   const frames = (anim: string) => kit.ch.anims[anim]?.frames ?? [];

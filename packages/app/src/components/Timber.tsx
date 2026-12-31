@@ -36,7 +36,7 @@ type Orientation = "white" | "black";
 /** Every banner's window in its moment's beats (POWER_BANNERS: [0, 1500]): the Gnaw comes after it. */
 const BANNER = 1500;
 /** His moments' beats (ms into each moment's own clock). */
-export const TIMBER_BEATS = {
+const TIMBER_BEATS = {
   /** A drop: his `build`, the plank landing at its `drop` cue. */
   build: { dropAt: TIMBER_ANIM.buildDropAt, fallMs: 320 },
   /** The Gnaw: after its banner his chomps; his teeth cross the board until the last chomp, when the pawn is gone. */
@@ -58,7 +58,7 @@ const drawnAt = (sq: string, o: Orientation) => {
  * The position the board shows during his moments: a piece he dropped isn't on its square until his `build`'s `drop` cue, and a
  * pawn he gnaws is on its square until his last chomp. Null with neither among `moments` (the plain position: Boss.tsx).
  */
-export function timberFen(boss: Pick<BossView, "id" | "crowdSide" | "powers">, moments: readonly Moment[], now: number, fen: string): { fen: string } | null {
+function timberFen(boss: Pick<BossView, "id" | "crowdSide" | "powers">, moments: readonly Moment[], now: number, fen: string): { fen: string } | null {
   if (boss.id !== "timber") return null;
   let out = fen;
   const build = moments.find((m) => m.kind === "build");
@@ -119,7 +119,7 @@ const bumped = new Map<string, { counts: number[]; at: number[]; pecks: number }
  * The workshop's reading now: each piece's scraps (workshopAt on the battle's clock), and when the next scrap lands (null:
  * closed). `view`: the battle's.
  */
-export function workshopReading(view: WorkshopView, now: number): { prog: number[]; next: number | null; closed: boolean } {
+function workshopReading(view: WorkshopView, now: number): { prog: number[]; next: number | null; closed: boolean } {
   const r = workshopAt(view, now);
   return { prog: r.prog, next: r.next, closed: workshopClosed(view) };
 }
@@ -128,7 +128,7 @@ export function workshopReading(view: WorkshopView, now: number): { prog: number
  * The workshop strip: five slots and the foreman, in the boss bar's prop slot. Drawn again only when a scrap lands (a timer
  * set for the next one's time) or the battle's view changes; nothing per frame.
  */
-export function WorkshopStrip({ boss }: { boss: BossView }) {
+function WorkshopStrip({ boss }: { boss: BossView }) {
   const w = boss.powers?.workshop ?? null;
   const [, bump] = useState(0);
   const key = `${boss.id}:${boss.startMove}:${boss.board.generation}`;

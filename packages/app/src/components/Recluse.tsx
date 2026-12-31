@@ -116,7 +116,7 @@ export function mockKingHelp(boss: BossView): void {
  * bust's and the figure's phase 2 idle and ultimate; the figure's results, beaten or laughing); and its sounds, made ahead in the
  * sound worker. (Into BossEffect's frame cache, the one BossCharacter draws from too.)
  */
-export function prewarmRecluse(side: "w" | "b"): void {
+function prewarmRecluse(side: "w" | "b"): void {
   if (!drawAhead(`recluse:${side}`)) return;
   const frames = (ch: Character, names: readonly string[]) => names.flatMap((n) => ch.anims[n]?.frames ?? []);
   // (In his final form: each frame numbered within its own animation, as BossCharacter numbers it (it turns his helix).)

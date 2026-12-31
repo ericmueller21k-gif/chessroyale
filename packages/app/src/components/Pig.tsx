@@ -396,7 +396,7 @@ function Duels({ sd, orientation }: { sd: ShowdownResult; orientation: Orientati
  * lasso first (his long pull comes a move in), then the wind-up, the haul and the taunt, so none stalls a slow phone the
  * first time it shows (.claude/LESSONS.md: "A stall the first time an effect shows").
  */
-export function prewarmPig(name: string): void {
+function prewarmPig(name: string): void {
   const kit = bossKit(name);
   if (!kit || !drawAhead(name)) return;
   const frames = (anim: string) => kit.ch.anims[anim]?.frames ?? [];

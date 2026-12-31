@@ -235,8 +235,8 @@ const LIFE_PALETTE: Record<string, string> = {
     }),
   ),
 };
-export const LIFE_W = 95;
-export const LIFE_H = 15;
+const LIFE_W = 95;
+const LIFE_H = 15;
 /** The bulbs' x (their middle) along the strand. */
 const LIFE_X = Array.from({ length: 10 }, (_, i) => 7 + 9 * i);
 const lifeWireY = (x: number) => Math.round(2 + 2.2 * Math.sin((Math.PI * (x - 1)) / (LIFE_W - 3)) + 0.7 * Math.sin((Math.PI * 4 * (x - 1)) / (LIFE_W - 3)));

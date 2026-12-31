@@ -22,10 +22,10 @@ import { frameKeys, joinParts, lazyAnim, lazyParts, mapFrames, onUse, type Anim,
 
 type Pt = readonly [number, number];
 export type Age = "child" | "teen" | "young";
-export const AGES: readonly Age[] = ["child", "teen", "young"];
+const AGES: readonly Age[] = ["child", "teen", "young"];
 
 /** Today's palette, plus the younger ages' clothes. */
-export const AGES_PALETTE: Record<string, string> = {
+const AGES_PALETTE: Record<string, string> = {
   ...RECLUSE_PALETTE,
   // The child's striped tee: cream (light, shade), red (light, shade).
   I: "#efe7d6",
@@ -136,7 +136,7 @@ const CX = 12;
 
 // ---- The head, one per face (features stamped on a base painted from the measures).
 
-export interface KidFace {
+interface KidFace {
   eyes: Eyes;
   brows: Brows;
   mouth: "stern" | "tight" | "smile" | "open" | "o";
@@ -539,7 +539,7 @@ const W = 64;
 const H = OY + 128 + 4;
 const HEAD_X = 34;
 
-export interface AgePose {
+interface AgePose {
   face?: Partial<KidFace>;
   /** A breath in: everything above his belt up a pixel. */
   breath?: number;
@@ -563,7 +563,7 @@ export interface AgePose {
   crouch?: number;
 }
 
-export function ageLayers(age: Age, p: AgePose): Layer[] {
+function ageLayers(age: Age, p: AgePose): Layer[] {
   const b = BODY[age];
   const at = (part: string, x: number, y: number, flipX = false): Layer => ({ part, x: OX + Math.round(x), y: OY + Math.round(y), ...(flipX ? { flipX } : {}) });
   const rise = p.rise ?? 0;
@@ -1078,7 +1078,7 @@ export function playLayers(p: PlayPose): Layer[] {
 // Every part painted from the body's points (a hip, a knee, an ankle, a shoulder, the neck), so a lean is just new angles.
 
 /** How far he leans in, each level: his thighs tipped forward from his knees, his back from upright (degrees), his head bowed. */
-export const SIDE_LEANS: readonly { thigh: number; back: number; head: number }[] = [
+const SIDE_LEANS: readonly { thigh: number; back: number; head: number }[] = [
   { thigh: 0, back: 10, head: 14 },
   { thigh: -4, back: 28, head: 16 },
   { thigh: 2, back: 44, head: 20 },
@@ -1313,7 +1313,7 @@ const SIDE_FACES = [
   ["ahead", "smile"],
   ["down", "smile"],
 ] as const;
-export const SIDE_POSES: readonly SidePose[] = [
+const SIDE_POSES: readonly SidePose[] = [
   ...([-1, 0, 1, 2, 3] as const).map((step): SidePose => ({ stance: "stand", step, lean: 0, dip: 0, reach: false, eyes: "down", mouth: "stern" })),
   { stance: "crouch", step: -1, lean: 0, dip: 0, reach: false, eyes: "down", mouth: "stern" },
   ...SIDE_FACES.map(([eyes, mouth]): SidePose => ({ stance: "heels", step: -1, lean: 0, dip: 0, reach: false, eyes, mouth })),

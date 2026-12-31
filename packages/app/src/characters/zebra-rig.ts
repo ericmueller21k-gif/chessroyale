@@ -683,7 +683,7 @@ function tailPart(look: Look, p: Pose, dy: number): { name: string; at: Pt } | n
 
 /** Its length (px) for the crew; the kingpin's is longer. */
 export const ROLL_LEN = 32;
-export const BOSS_ROLL_LEN = 36;
+const BOSS_ROLL_LEN = 36;
 const ROLL_R = 2.8;
 /**
  * The roll from its back end `a` along `deg`, `len` px: a long fat capsule, tapered at both ends, the crust lit from the top

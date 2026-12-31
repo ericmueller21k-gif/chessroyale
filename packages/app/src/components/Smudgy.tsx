@@ -53,7 +53,7 @@ export const takenLine = (): string => dockSay("boss.rookTaken");
  * of paint leaves his brush at the `splash` cue (frame pixels 8, 20 of his 94 x 84 frame as drawn, measured on that frame's
  * specks; his board figure faces the board, mirrored from his art, so it's 8 px in from its right edge: sprite-kit.ts).
  */
-export const SMUDGY_CASTER = { left: -5, top: -14, width: 28 } as const;
+const SMUDGY_CASTER = { left: -5, top: -14, width: 28 } as const;
 const BRUSH: Pt = (() => {
   const ch = BOSS_KITS.Smudgy!.ch;
   return { x: SMUDGY_CASTER.left + (SMUDGY_CASTER.width * (ch.mirror ? ch.w - 8 : 8)) / ch.w, y: SMUDGY_CASTER.top + (SMUDGY_CASTER.width * 20) / ch.w };
@@ -282,7 +282,7 @@ const MOMENTS: Record<"camouflage" | "unmask" | "rookTaken" | "repaint", MomentU
 };
 
 /** His splash, reveal and Repaint drawn ahead as his battle starts, and the paint's frames. */
-export function prewarmSmudgy(name: string): void {
+function prewarmSmudgy(name: string): void {
   const kit = bossKit(name);
   if (!kit || !drawAhead("smudgy")) return;
   const frames = (anim: string) => kit.ch.anims[anim]?.frames ?? [];

@@ -171,7 +171,7 @@ export function finisherStand(square: string, o: Orientation, computer = false):
  * still sees him land before the move arrives (a unit test checks every finisher; review of #1002).
  */
 export const FINISHER_MARGIN_MS = 400;
-export interface FinishTimeline {
+interface FinishTimeline {
   kind: Finisher;
   landAt: number;
   finAt: number;
@@ -275,7 +275,7 @@ function finisherMoment({ boss, moment, now, t, orientation }: MomentProps) {
  * and a piece burning, so none of it stalls a slow phone the first time it shows (.claude/LESSONS.md: "A stall the first time an effect
  * shows"). His own figure's animations, the finishers' too, are drawn ahead with his kit's (BossCharacter).
  */
-export function prewarmStranger(): void {
+function prewarmStranger(): void {
   if (!drawAhead("stranger")) return;
   const fx = (n: keyof typeof EFFECTS) => Object.entries(EFFECTS[n].ch.anims).flatMap(([a, an]) => an.frames.map((_, i) => [a, i] as const));
   prewarm("strangerSquare", fx("strangerSquare"));
@@ -396,7 +396,7 @@ export const STORM_ART = { px: 250, cell: 170, frames: 36, cols: 6, fps: 12, mar
  * the opening's frames (`openA` from the fire sword's slam, `openB` from the ice sword's, at `openFps`), ending on stage 1. `see`: its
  * opacity on the board (the CSS's; Eric, Nov 27: "the crack is too distracting, so make it 50% opacity").
  */
-export const RIFT_ART = { px: 202, cols: 8, stages: 3, loop: 4, loopFps: 6, openA: 9, openB: 10, openFps: 12, see: 0.5 } as const;
+const RIFT_ART = { px: 202, cols: 8, stages: 3, loop: 4, loopFps: 6, openA: 9, openB: 10, openFps: 12, see: 0.5 } as const;
 
 /** A sheet, fetched and decoded ahead as his battle shows (prewarmStranger): `src` once it can be drawn; `dead` once released. */
 type Sheet = { src: CanvasImageSource | null; dead?: boolean };
@@ -430,7 +430,7 @@ function sheetOf(which: "storm" | "rift" | "well" | "ripple"): Sheet {
  * his figure with them, and letting go then dropped the ring and the rift for a frame at every turn of the storm and decoded both
  * sheets again (Nov 27). `keepStranger` (his figure drawn again) calls it off; `RELEASE_MS` with no figure of his, and they go.
  */
-export const RELEASE_MS = 3000;
+const RELEASE_MS = 3000;
 let letGo: ReturnType<typeof setTimeout> | undefined;
 export function keepStranger(): void {
   clearTimeout(letGo);
@@ -552,7 +552,7 @@ function ringMask(fire: number, ice: number): HTMLCanvasElement | null {
 }
 
 /** The ring's frame at `now` (the clock alone; twice as fast through the thick of the charge). */
-export const ringFrame = (now: number, chaos: number): number => Math.floor((now / 1000) * STORM_ART.fps * (chaos > 0.5 ? 2 : 1)) % STORM_ART.frames;
+const ringFrame = (now: number, chaos: number): number => Math.floor((now / 1000) * STORM_ART.fps * (chaos > 0.5 ? 2 : 1)) % STORM_ART.frames;
 
 /**
  * One frame of the ring: the frost, then each element's cell in its place, the turn's own element (`lead`) whole and doubled (a second
@@ -704,7 +704,7 @@ function StormRing({ scene, lead }: { scene: number | null; lead: "fire" | "ice"
  * slam, then the opening's frames (the lava fissure tearing out, held; from the ice sword's slam, the ice fissure), then stage 1's
  * loop on the scene's clock. Through the storm's turns: `stage`'s loop (0 whole, then closing each turn), by the clock.
  */
-export function riftFrame(scene: number | null, stage: number, now: number): number {
+function riftFrame(scene: number | null, stage: number, now: number): number {
   const R = RIFT_ART;
   const S = STORM_SCENE;
   if (scene !== null) {
@@ -1355,7 +1355,7 @@ function wellView({ boss, moment, t, now, orientation, banner }: MomentProps) {
  * above the board and his feet on it: down into it at his knee, up at his head (the board's top ranks), or low at his feet (its bottom
  * rank). His feet (% of the board) at his board size, so his blade's point is in the piece. Pure.
  */
-export function soulPlace(c: Pt, room: number): { side: SoulSide; stab: SoulStab; feet: Pt } {
+function soulPlace(c: Pt, room: number): { side: SoulSide; stab: SoulStab; feet: Pt } {
   const side: SoulSide = c.x < 50 ? "L" : "R";
   const at = (stab: SoulStab): Pt => {
     const pt = soulPoint(soulStabPoint(stab), side);
@@ -1369,7 +1369,7 @@ export function soulPlace(c: Pt, room: number): { side: SoulSide; stab: SoulStab
 }
 
 /** His animation at `t` ms into Soul Blade's scene (characters/stranger.ts, by SOUL_SCENE's beats), and when it began. */
-export function soulAnim(t: number, side: SoulSide, stab: SoulStab): { anim: string; since: number } {
+function soulAnim(t: number, side: SoulSide, stab: SoulStab): { anim: string; since: number } {
   const S = SOUL_SCENE;
   const combo = S.leapAt + S.leapMs + 110;
   if (t >= S.backAt) return { anim: "hop", since: S.backAt };
@@ -1395,7 +1395,7 @@ const onBoard = (feet: Stand, pt: FramePt): Pt => {
  * (the scene draws it on his blades from then); without your rook too from his landing beside it (the scene draws it under his combo); and
  * the board as it is from his heavy strike, both gone. Null: none playing.
  */
-export function soulBoard(blade: { before: string; minor: string; rook: string } | null | undefined, moments: readonly Pick<Moment, "kind" | "at">[], now: number): { fen: string; still: boolean; evalFen: string } | null {
+function soulBoard(blade: { before: string; minor: string; rook: string } | null | undefined, moments: readonly Pick<Moment, "kind" | "at">[], now: number): { fen: string; still: boolean; evalFen: string } | null {
   const m = moments.find((x) => x.kind === "soulblade");
   const S = SOUL_SCENE;
   if (!blade || !m || now >= m.at + S.heavyAt) return null;
@@ -1581,7 +1581,7 @@ function soulView({ boss, moment, t, now, orientation, banner }: MomentProps) {
  */
 const soulSaid = new Map<string, string>();
 const soulLast: Record<string, number> = {};
-export function soulLine(set: readonly string[], name: string, m: Pick<Moment, "pick" | "key">): string {
+function soulLine(set: readonly string[], name: string, m: Pick<Moment, "pick" | "key">): string {
   const key = `${name}:${m.key}`;
   const had = soulSaid.get(key);
   if (had) return had;

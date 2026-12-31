@@ -522,12 +522,12 @@ export function RageMeter({ boss, floor = false }: { boss: BossView; /** A Battl
 }
 
 /** As an ultimate comes, the meter stays where it was for `holdMs` from its first showing, then empties over `ms`. */
-export const RAGE_DRAIN = { holdMs: 400, ms: 900 } as const;
+const RAGE_DRAIN = { holdMs: 400, ms: 900 } as const;
 /** What each battle's meter last showed on this device, and its slide down while one runs (from `start`, page time). */
 const meterShown = new Map<string, { pct: number; drain: { from: number; start: number } | null }>();
 
 /** Several bosses' marks on the pieces at once (Boingo's splats, Grex's char): each one's class and drawing. */
-export function joinDecor(...all: (PieceDecor | undefined)[]): PieceDecor | undefined {
+function joinDecor(...all: (PieceDecor | undefined)[]): PieceDecor | undefined {
   const on = all.filter((d): d is PieceDecor => !!d);
   if (on.length < 2) return on[0];
   return {
@@ -580,7 +580,7 @@ export function battleDecor(
  * Grex's char marks as they stood after the crowd's last move, before its fire (the state's are after it): a mark the fire
  * added or added to is one less (gone at none), and a charred piece the fire burnt has its mark back.
  */
-export function backBeforeFire(b: BossView): BossView {
+function backBeforeFire(b: BossView): BossView {
   const p = b.powers;
   const fired = (p?.burnt ?? []).filter((e) => e.turn === b.crowdMoves && (e.charred || (e.piece && (e.hits ?? 0) > 1)));
   if (!p || !fired.length) return b;

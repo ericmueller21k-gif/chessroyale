@@ -185,7 +185,7 @@ export type SideRoom = {
 };
 
 /** The sizes, and the middles (page x) the boss's box and the first figure right of the board stand at (null: where they were). */
-export type SidePlace = { s: number; k: number; bossMid: number | null; firstMid: number | null };
+type SidePlace = { s: number; k: number; bossMid: number | null; firstMid: number | null };
 
 /** The widest and the tallest any boss's drawing reaches (SIDE_REACH): what the one size must fit (sprite px). */
 export const SIDE_WIDEST = Math.max(...Object.entries(SIDE_REACH).filter(([id]) => !SIDE_FEEL.overMenu.includes(id)).map(([, [l, , r]]) => l + r));
@@ -237,12 +237,12 @@ export function sideSizes(r: SideRoom, feel: typeof SIDE_FEEL = SIDE_FEEL, boss 
  * height (`room`, the panel's less the dock's row gap) for the two, one above the other, at most STACK_MAX (their old two columns'
  * width), and no bigger than the room right of the board lets his frame be (KING_FRAME_OUT). Below STACK_FROM (a strip too short for the two at today's size: a small phone) they stay side by side (0).
  */
-export const STACK_FROM = 1;
-export const STACK_MAX = 2;
+const STACK_FROM = 1;
+const STACK_MAX = 2;
 /** An upright tablet's board (px across) from which figures that aren't stacked are as big as the strip's height lets them be (Dec 22). */
-export const BIG_FROM = 600;
+const BIG_FROM = 600;
 /** How far the God King's frame (his canvas, wider than his drawing) reaches past his column's right edge, per unit of size (px). */
-export const KING_FRAME_OUT = 8;
+const KING_FRAME_OUT = 8;
 export function stackScale(room: number, right = Infinity): number {
   // (His frame stays inside the window, `right` px right of the board: a frame past its edge scrolls the page sideways.)
   const k = Math.min(STACK_MAX, right / KING_FRAME_OUT, Math.floor((room / 124) * 100) / 100);

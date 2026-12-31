@@ -142,7 +142,7 @@ export function tapTimeline(at: number, moved: number | undefined) {
 }
 
 /** His tap on this move as this screen saw it: when he lay down, the move it is, and when your move went in (he gets up). */
-export type TapSeen = { at: number; turn: number; moved?: number };
+type TapSeen = { at: number; turn: number; moved?: number };
 
 /**
  * His tap as this screen sees it now, from the one seen before (`prev`). Only a player still thinking sees it (review of #775): a

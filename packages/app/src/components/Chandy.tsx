@@ -279,7 +279,7 @@ const turnSeen = new Map<string, number>();
  * this turn's events, each from when this device first saw it and never before the one ahead of it ends; his move waits for them
  * (chandyTurnMs, and the server's hold of a taught capture).
  */
-export function chandyTurnMoments(boss: BossView, now = Date.now()): Moment[] {
+function chandyTurnMoments(boss: BossView, now = Date.now()): Moment[] {
   const p = boss.powers;
   if (boss.id !== "chandy" || !p) return [];
   const list = p.events.filter((e) => e.turn === p.turn && (e.kind === "queenShot" || (e.kind === "lockOn" && e.first)));

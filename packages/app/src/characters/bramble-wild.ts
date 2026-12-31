@@ -147,13 +147,13 @@ const mouthOf = (q: Required<WildPose>): Pt => {
 };
 
 /** How each drawing of him here is posed (for what he wears): `up`, on his hind legs, or his head and neck on all fours. */
-export type WildAt = { up: BearPose } | { head: Pt; tilt: number; pitch: number; neck: Pt; wild: boolean };
+type WildAt = { up: BearPose } | { head: Pt; tilt: number; pitch: number; neck: Pt; wild: boolean };
 const drawnAt = new WeakMap<readonly Layer[], WildAt>();
 export const wildAt = (layers: readonly Layer[]): WildAt | undefined => drawnAt.get(layers);
 const note = (layers: Layer[], at: WildAt): Layer[] => { drawnAt.set(layers, at); return layers; };
 
 /** The layers of him on all fours, back to front. */
-export function wildLayers(pose: WildPose = {}): Layer[] {
+function wildLayers(pose: WildPose = {}): Layer[] {
   const q = { ...REST, ...pose };
   const [pitch, up, arch, tilt, jaw] = [Math.round(q.pitch / 2) * 2, Math.round(q.up), Math.round(q.arch), Math.round(q.tilt / 3) * 3, Math.round(q.jaw / 4) * 4];
   const wild = Math.round(q.wild * 3) / 3;

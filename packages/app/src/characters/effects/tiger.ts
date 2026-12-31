@@ -19,7 +19,7 @@ import { lazyAnim, lazyParts, type Anim, type Character, type Frame, type Layer,
 import { BALLOON_COLORS, BALLOON_PIECES, balloonDrawing, balloonLooks, balloonPartOf, knotX, stringPart, type BalloonLook, type BalloonPiece } from "../tiger-bar.ts";
 import { SQUARE, hitAnims, sparkle } from "./common.ts";
 
-export const TIGER_FX_PALETTE: Record<string, string> = {
+const TIGER_FX_PALETTE: Record<string, string> = {
   k: "#1f1210", // outline (his)
   "1": BALLOON_COLORS.yellow[0], // the balloon (a look recolors it)
   "2": BALLOON_COLORS.yellow[1],
@@ -168,8 +168,8 @@ const HOOP_PAL: Record<string, string> = {
 };
 
 /** The ring's frame: the 2 x 2 block (`HOOP_BLOCK` = 64 frame pixels, two squares) with `HOOP_MARGIN` round it for the fire. */
-export const HOOP_MARGIN = 16;
-export const HOOP_SIZE = 2 * SQUARE + 2 * HOOP_MARGIN;
+const HOOP_MARGIN = 16;
+const HOOP_SIZE = 2 * SQUARE + 2 * HOOP_MARGIN;
 const HC = HOOP_SIZE / 2;
 /** The ring's size: a rounded square (a hoop seen from above, fitted to the block) just outside the block's edge. */
 const RING_IN = 32.4;

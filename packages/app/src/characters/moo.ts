@@ -706,7 +706,7 @@ function hashLayers(layers: readonly Layer[]): string {
 
 export type Stance = "hug" | "sit";
 
-export interface MooPose {
+interface MooPose {
   /** The whole of him moved sideways and up (negative: up; the sit's boat too, his shadow stays on the ground). */
   dx?: number;
   dy?: number;
@@ -790,7 +790,7 @@ const REST_SIT: Required<MooPose> = {
 };
 
 /** The numbers that power him up: with `pal: MOO_POWER_PALETTE`, the powered-up still. */
-export const POWERED: MooPose = { earN: -36, earF: -36, eyes: "glow", brows: "angry", patchF: true, crest: true, aura: 0, head: [0, 3], tail: 8 };
+const POWERED: MooPose = { earN: -36, earF: -36, eyes: "glow", brows: "angry", patchF: true, crest: true, aura: 0, head: [0, 3], tail: 8 };
 
 /**
  * A pose as layers, back to front: hugging the moon (standing on his hind legs) or sitting on it (it floats under him

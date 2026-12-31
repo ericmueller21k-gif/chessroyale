@@ -219,7 +219,7 @@ export function candleShotPath(i: number): { left: number; top: number; deg: num
  * (Oct 14: drawing them as it went up took about 650 ms of a phone's time slowed 4x; .claude/LESSONS.md, "A stall the
  * first time an effect shows").
  */
-export function prewarmGrex(name: string): void {
+function prewarmGrex(name: string): void {
   const kit = bossKit(name);
   if (!kit || !drawAhead("grex")) return;
   const all = (fx: EffectName) => Object.entries(EFFECTS[fx].ch.anims).flatMap(([a, an]) => an.frames.map((_, i) => [a, i] as const));

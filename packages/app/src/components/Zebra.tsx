@@ -251,7 +251,7 @@ const atMove = new Map<string, number>();
  * each timer shows a minute under what the view had as it went in, whether or not the view has counted it yet; then the view's own.
  * Only what's shown: a lump still rises when the rules say. Notes the view's minutes as the move goes in; called as the timers draw.
  */
-export function shownLeft(key: string, lumps: readonly DoughLump[], crowdMoved: boolean): (l: DoughLump) => number {
+function shownLeft(key: string, lumps: readonly DoughLump[], crowdMoved: boolean): (l: DoughLump) => number {
   if (!crowdMoved) {
     for (const l of lumps) atMove.delete(`${key}:${l.n}`);
     return (l) => l.left;

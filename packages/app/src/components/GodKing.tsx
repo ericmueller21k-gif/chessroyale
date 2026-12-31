@@ -19,7 +19,7 @@ import { equippedLook } from "@chessroyale/core";
 import { account } from "../account.ts";
 
 /** Your equipped God King effect (from the shop) as CSS colors for his bolts, beam and glow. */
-export function kingEffectStyle(): Record<string, string> {
+function kingEffectStyle(): Record<string, string> {
   const look = equippedLook(account().profile?.shop, "king");
   return { "--ks-bolt": look.bolt!, "--ks-glow": look.glow!, "--ks-beam": look.beam! };
 }
@@ -45,7 +45,7 @@ function frameImage(side: "w" | "b", frame: Frame, ch: Character = GOD_KING): Im
  * slow phone the first time it shows (the Hidden Boss's phase change drains him through his Last Stand's blows, a new
  * frame every few hundredths of a second). Returns a cancel.
  */
-export function prewarmKing(side: "w" | "b", frames: readonly Frame[], done?: () => void, ch?: Character): () => void {
+function prewarmKing(side: "w" | "b", frames: readonly Frame[], done?: () => void, ch?: Character): () => void {
   let i = 0;
   let raf = 0;
   const step = () => {

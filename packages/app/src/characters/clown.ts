@@ -266,7 +266,7 @@ const OX = 12;
 const OY = 30;
 const GROUND = 60;
 
-export interface ClownPose {
+interface ClownPose {
   /** Height of the pogo's tip off the ground. */
   air?: number;
   /** Spring squeezed (tip on the ground, everything above sinks). */
@@ -294,7 +294,7 @@ export interface ClownPose {
 
 const at = (part: keyof typeof PART_MAKERS, x: number, y: number, extra: Partial<Layer> = {}): Layer => ({ part, x: OX + x, y: OY + y, ...extra });
 
-export function clownLayers(p: ClownPose): Layer[] {
+function clownLayers(p: ClownPose): Layer[] {
   if (p.fallen) return fallenLayers(p);
   const air = p.air ?? 0;
   const sq = p.squeeze ?? 0;
