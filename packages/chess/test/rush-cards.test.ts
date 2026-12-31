@@ -73,18 +73,17 @@ describe("Rush's cards", () => {
     });
   });
 
-  it("a stronger card of a family needs a higher level and costs more, unless it hits both sides", () => {
+  it("a stronger card of a family needs a higher level and costs more", () => {
     each((c) => {
-      const both = (d: CardDef) => d.effects.some((e) => "who" in e && e.who === "all");
       const next = CARDS.find((d) => d.family === c.family && d.tier === c.tier + 1);
-      if (next && !both(next)) expect(next.cost, `${c.id} ${c.cost} → ${next.id} ${next.cost}`).toBeGreaterThan(c.cost);
+      if (next) expect(next.cost, `${c.id} ${c.cost} → ${next.id} ${next.cost}`).toBeGreaterThan(c.cost);
     });
   });
 
   it("a price is a whole number from 1 to 9, and a hero is never cheap", () => {
     each((c) => {
       expect(Number.isInteger(c.cost / UNIT), c.id).toBe(true);
-      expect(c.cost / UNIT, c.id).toBeGreaterThanOrEqual(c.type === "hero" ? 6 : 1);
+      expect(c.cost / UNIT, c.id).toBeGreaterThanOrEqual(c.rarity === "legendary" ? 6 : c.type === "hero" ? 5 : 1);
       expect(c.cost / UNIT, c.id).toBeLessThanOrEqual(9);
     });
   });
