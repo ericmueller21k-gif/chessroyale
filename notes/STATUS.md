@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 06:35Z. Rush: tap to send (Eric, 06:3xZ).** #1966 (first version, hold to wind) merged as 5ff64f4fd so Eric can look at the idea; admins only, hunchess.com/rush. He asked "what do you mean hold a piece to wind it up?": he wants a tap in the tray to send the piece at once and the meter to drop by its cost. Rules, computer and balance: session_01JuCWRubRBunu5WGhdy3a5Z on claude/rush-pieces (base 978d94bc2). Screen: session_01JuCWRrr8tSnTUbUmU8WfLD on claude/rush-feel (base ddeee4833), its own PR (body notes/pr-body-rush-feel.md). Then the bug hunter, my look, live, tell Eric.
+- **Dec 31, 06:35Z.** #1969 = board edges part 2 (7df5ef04a) in its run, goes first. #1968 = part 3: two real failures (ranked-1v1:1663 at 320, :478 check approved to change), author holds its push until #1969 is on main, then merges main (conflicts: board.md, board-edges.spec, scenes.ts, App.tsx, scene-views.tsx). First purchase's words: session_01JuCWRv5cqvgAk2wDjEZdGc fixing two older reveal faults too.
+
 - **Dec 31, 05:56Z**: main's full run on c7c95f275: 2,501 passed, 0 failed, **1 retried: stripe-window.spec:264 desktop, cause read, a real small fault**: the first purchase's words can be lost when an earlier payment's answer lands just as the next form closes (Coins.tsx `tell`: the second reveal replaces the first). Helper on claude/first-purchase-words. Cause known, so merging goes on.
 - Rush: feel 109fad26 (approved; two last things asked: tired pieces keep their side's color, draw at 2x/1.5x on a slow phone); pieces c8b02a6e inside every goal (43 to 53%), now the computer's first piece within 3 to 5 s. Then: join them, bug hunter plays it, my look, PR.
 
