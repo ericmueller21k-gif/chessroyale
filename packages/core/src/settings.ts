@@ -10070,8 +10070,12 @@ export const RUSH = {
   champs: {
     bar: { start: 1000, max: 8000, perStep: 9, byLevel: [100, 130, 170] },
     deck: 10, shown: 5, out: 2,
+    /** What each crossing scores on top of the piece's own points, at each level, in a battle with champions: they hold pieces up, and with one more at level 3 few battles last until the whistle. */
+    extraPoints: [0, 0, 1],
     /** His life, by his cost (1 to 8). */
-    hp: [50, 75, 105, 140, 180, 220, 265, 310],
+    hp: [35, 50, 70, 90, 110, 135, 160, 190],
+    /** What he does to each piece that presses on him, a step, by his cost: attacking him costs pieces. */
+    hit: [1, 1, 1, 2, 2, 2, 3, 3],
     /** Half the room he takes, across the files and along them: about his drawing, so whoever fights him stands clear of it. A broad one has his own `wide`. */
     wide: 500, deep: 1000, speed: 32,
     /** Steps he takes to drop in, out of everyone's reach. */

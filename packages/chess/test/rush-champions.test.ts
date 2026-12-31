@@ -60,6 +60,17 @@ describe("the cards and the bar", () => {
 });
 
 describe("a champion on the board", () => {
+  it("makes each crossing score one more at level 3, for either side, and only in a battle with champions", () => {
+    for (const side of [0, 1] as const)
+      for (const deck of [["dash"], []]) {
+        const b = newBattle(1, [[], []], [deck, []]);
+        step(b, [{ side, do: "send", piece: "pawn" }]);
+        b.tick = RUSH.levelSteps[1];
+        const points = RUSH.pieces.pawn.points + (deck.length ? HOW.extraPoints[2] : 0);
+        expect(later(b, 200).find((e) => e.e === "crossed")).toMatchObject({ side, points });
+        expect(b.sides[side].points).toBe(points);
+      }
+  });
   it("walks out, then wanders in his own three ranks, never far from where he came in", () => {
     for (const side of [0, 1] as const) {
       const b = ready(["dash"], ["dash"]);
@@ -104,6 +115,20 @@ describe("a champion on the board", () => {
         met ||= pawn.against === c.id;
       }
       expect(met, `file ${file}`).toBe(meets);
+    }
+  });
+  it("hits back at what presses on him, unless he's frozen or it's shielded", () => {
+    for (const how of ["", "frozen", "shielded"]) {
+      const b = ready([]);
+      const c = standing(b, 0, "stranger");
+      const rook = put(b, 1, "rook", 3, 4600);
+      later(b, 20);
+      expect(rook.against).toBe(c.id);
+      if (how === "frozen") c.on = [{ effect: "frozen", left: 99 }];
+      if (how === "shielded") rook.on = [{ effect: "shielded", left: 99 }];
+      const { hp } = rook;
+      later(b, 10);
+      expect(hp - rook.hp, how).toBe(how ? 0 : 10 * HOW.hit[7]);
     }
   });
   it("goes for good once he's beaten, with no points for it, and the piece walks on", () => {

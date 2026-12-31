@@ -159,6 +159,8 @@ export interface Battle {
   sides: [SideState, SideState];
   units: Unit[];
   walls: Wall[];
+  /** Someone brought champions. */
+  champions: boolean;
   champs: Champ[];
   shots: Shot[];
   fields: Field[];

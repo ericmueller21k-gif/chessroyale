@@ -7,7 +7,8 @@ What changed: the champions' rules, all 22 as data, the computer's play of them.
 
 Calls made:
 - A champion isn't a piece. He has his own list in the battle, so nothing can push, turn, wind or score with him.
-- He doesn't hurt what fights him. Only his passive and his ult do.
+- He hits back at what presses on him, so beating him costs pieces and not only time.
+- With champions each crossing scores one more point at level 3: battles ending on the clock went from 32% to 13%.
 - He steps in the way of a piece that comes close, within the area he wanders in. Before that, attackers sent up his file often walked past him, and he lived 54 s on average instead of 44 s.
 - Knights hop over him, a clock's burst and a fork hurt him, and a turned piece walks past him. That gives every player an answer.
 - A pick only takes pieces it would do something to, so no freeze is wasted on a stopped piece. That's also how an ult knows to wait.
