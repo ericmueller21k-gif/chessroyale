@@ -900,3 +900,13 @@ test("a party floor's end page: Back to the tower over the chat and inside a com
   await expect(feed.locator(".qline")).toHaveCount(8);
   await expect.poll(() => feed.evaluate((el) => el.lastElementChild!.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(1);
 });
+
+test("a party's floor you resigned: no place of anyone's, no Play again or Home (both went to the tower), one way back (Dec 31)", async ({ page }) => {
+  await page.goto("/?scene=tower-party&left");
+  await expect(page.locator(".results h1")).toHaveText("You resigned");
+  await expect(page.locator(".results")).toContainText("You left floor 2");
+  await expect(page.getByText(/\bof 3\b/)).toHaveCount(0);
+  await expect(page.getByText(/saved with the party's result/)).toHaveCount(0);
+  await expect(page.locator(".results .actions").getByRole("button")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Back to the Battle Tower" })).toBeEnabled();
+});
