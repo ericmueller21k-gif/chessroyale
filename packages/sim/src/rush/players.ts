@@ -1,5 +1,5 @@
 import { RUSH } from "@chessroyale/core";
-import { CARDS, cardDef, FILES, unitDef, type Battle, type CardDef, type Command, type PieceId, type Side, type Unit, type UnitDef } from "@chessroyale/chess/rush";
+import { CARDS, cardDef, championDef, FILES, unitDef, whyNot, type Battle, type CardDef, type ChampionId, type Command, type PieceId, type Side, type Unit, type UnitDef } from "@chessroyale/chess/rush";
 import { ALL_PIECES, fits, type Way } from "./ways.ts";
 
 /** One small player's body: eyes that see a little late, hands that take time, and a way of playing (ways.ts) that decides. */
@@ -15,7 +15,7 @@ export function dice(seed: number): Dice {
   };
 }
 
-type Act = { piece: PieceId; file: number } | { card: CardDef; file: number };
+type Act = { piece: PieceId; file: number } | { card: CardDef; file: number } | { champ: ChampionId; slot: number; file: number };
 export type Player = (b: Battle, side: Side) => Command[];
 
 const LENGTH = 8000;
@@ -56,6 +56,9 @@ export function player(way: Way, seed: number): Player {
   let ready = 0;
   let queue: Act[] = [];
   let next: PieceId | null = null;
+  /** The champion it means to play next, and the step it may go after one of theirs at next. */
+  let wants: ChampionId | null = null;
+  let hunts = 0;
   let turn = roll(FILES);
   const mainFile = 2 + roll(4);
   const weights = ALL_PIECES.map((p) => [p, way.attack[p] ?? 0] as const);
@@ -86,7 +89,7 @@ export function player(way: Way, seed: number): Player {
       const card = pickCard();
       if (card) queue = [card];
     }
-    if (!queue.length) queue = attack();
+    if (!queue.length) queue = champion() ?? hunt() ?? attack();
     if (queue.length) {
       const first = queue[0]!;
       if (chance(hands.fileOff)) first.file = Math.max(0, Math.min(FILES - 1, first.file + (roll(2) ? 1 : -1)));
@@ -100,6 +103,11 @@ export function player(way: Way, seed: number): Player {
         queue.shift();
         return [{ side, do: "aim", file: a.file }, { side, do: "card", card: a.card.id }];
       }
+      if ("champ" in a) {
+        queue.shift();
+        wants = null;
+        return [{ side, do: "aim", file: a.file }, { side, do: "champ", slot: a.slot, champ: a.champ }];
+      }
       if (s.bar < mine(a.piece).cost || ours.length + s.waiting.length >= RUSH.maxUnits) {
         // An answer that can't be paid for is let go; a pair waits for its second piece.
         if (b.tick > ready + 60) queue.shift();
@@ -108,6 +116,29 @@ export function player(way: Way, seed: number): Player {
       queue.shift();
       ready = b.tick + 4;
       return [{ side, do: "aim", file: a.file }, { side, do: "send", piece: a.piece }];
+    }
+
+    /** Its next champion, where the most is coming. [] while it saves the meter for one, null when there's nothing to do about it. */
+    function champion(): Act[] | null {
+      const { cards, bar } = s.champs;
+      const can = cards.flatMap((c) => (c && !["same", "out"].includes(whyNot(b, side, c) ?? "") ? [c] : []));
+      if (wants && !can.includes(wants)) wants = null;
+      wants ??= can.length ? can[roll(can.length)]! : null;
+      if (!wants || bar < championDef(wants).cost * 1000) return null;
+      if (whyNot(b, side, wants)) return [];
+      const friend = b.champs.find((c) => c.side === side);
+      const worth = (f: number): number => inLane(theirs, f, 1500).reduce((n, u) => n + (u.wind > 0 ? def(u).points : 0), 0) + (friend ? Math.min(4, Math.abs(fileOf(friend.x) - f)) * 2 : 0) + roll(3);
+      return [{ champ: wants, slot: cards.indexOf(wants), file: [...Array(FILES).keys()].sort((p, q) => worth(q) - worth(p))[0]! }];
+    }
+
+    /** A clock (its burst hurts him most for its cost) at one of their champions now and then, the nearest to being beaten first. */
+    function hunt(): Act[] | null {
+      const him = b.champs.filter((c) => c.side === them).sort((p, q) => p.hp - q.hp)[0];
+      if (!him || b.tick < hunts || way.answer === 0) return null;
+      const piece = (["clock", "pawn"] as const).filter((p) => p !== way.never && s.bar >= mine(p).cost)[0];
+      if (!piece) return null;
+      hunts = b.tick + 120;
+      return [{ piece, file: fileOf(him.x) }];
     }
 
     /** The piece most worth answering, and its answer. */
@@ -156,7 +187,7 @@ export function player(way: Way, seed: number): Player {
       const { cost } = mine(piece);
       if (s.bar < Math.min(RUSH.bar.max - 100, cost + saving())) return [];
       next = null;
-      const block = (f: number): number => inLane(theirs, f, 700).filter((u) => u.dir === forward(them) || u.wind === 0).length * (piece === "knight" ? 1 : 3) + inLane(ours, f, 700).filter((u) => u.wind === 0).length * 2;
+      const block = (f: number): number => inLane(theirs, f, 700).filter((u) => u.dir === forward(them) || u.wind === 0).length * (piece === "knight" ? 1 : 3) + inLane(ours, f, 700).filter((u) => u.wind === 0).length * 2 + b.champs.filter((c) => c.side === them && Math.abs(c.x - f * 1000 - 500) < 1100).length * 3;
       const files = [...Array(FILES).keys()];
       const open = (): number => files.map((f) => ({ f, n: block(f) + roll(3) })).sort((p, q) => p.n - q.n)[0]!.f;
       const file = way.where === "one" ? mainFile : way.where === "spread" ? (turn = (turn + 3) % FILES) : way.where === "any" ? roll(FILES) : open();

@@ -9990,16 +9990,17 @@ export interface RushPieceSettings {
  * packages/chess/test/rush.test.ts: change a number here and run it.
  */
 export const RUSH = {
-  target: 21,
+  target: 100,
+  pace: 80,
   /** The whistle, in steps (5 minutes): the higher score wins; if tied, the next to cross. */
-  endStep: 6000,
+  endStep: 9600,
   /** The steps levels 2 and 3 start at (0:45 and 1:45). */
-  levelSteps: [900, 2100],
+  levelSteps: [1440, 3360],
   bar: { start: 4000, max: 10000, perStep: 25, crossBack: 300,
     /** How fast it fills at each level, in percent of `perStep`. */
-    byLevel: [80, 80, 150],
+    byLevel: [85, 85, 130],
     /** More of it for the side that's behind, in percent for each point. (None: at 3, someone who only taps came back to win on hard.) */
-    behind: 0,
+    behind: 1,
     /** More of it for each of a side's pieces past the middle and still facing the other side, in percent, for at most `forwardMost` of them (heroes don't count). */
     forward: 0, forwardMost: 5 },
   /** Pieces of a side that can wait for room at once: sent, paid for, and standing in the strip until their home square is clear. */
@@ -10072,11 +10073,11 @@ export const RUSH = {
    */
   champs: {
     /** Whether champions are in the battles, and the page for your ten on the start page. Off, a battle is pieces alone. */
-    on: false,
+    on: true as boolean,
     bar: { start: 1000, max: 8000, perStep: 9, byLevel: [100, 130, 170] },
     deck: 10, shown: 5, out: 2,
     /** What each crossing scores on top of the piece's own points, at each level, in a battle with champions: they hold pieces up, and with one more at level 2 and two at level 3 few battles last until the whistle. */
-    extraPoints: [0, 1, 2],
+    extraPoints: [0, 2, 5],
     /** His life, by his cost (1 to 8). */
     hp: [55, 72, 88, 104, 118, 132, 148, 165],
     /** What he does to each piece that presses on him, a step, by his cost: attacking him costs pieces. */
@@ -10102,10 +10103,13 @@ export const RUSH = {
    * `quiet`: steps without a piece or a card before it sends a light one, so the board is never still for long.
    * `care`: what a card must be worth right then to be played, in percent of its cost.
    * `champs`: how often (percent) it goes for its champion when it decides, and `hunts`: the steps between two pieces it sends at a cost 1 champion of the other side's (fewer at a bigger one).
+   * `match`: it stops attacking once it has spent this percent of what the other side has lately (0: never).
    */
   bot: {
-    easy: { think: 36, sees: 30, aim: 6, wrong: 15, keep: 2000, cards: 15, rest: 700, restIdle: 3000, quiet: 130, saves: 15, care: 110, champs: 25, hunts: 300 },
-    normal: { think: 24, sees: 30, aim: 3, wrong: 12, keep: 2000, cards: 10, rest: 600, restIdle: 2000, quiet: 102, saves: 20, care: 150, champs: 75, hunts: 120 },
-    hard: { think: 8, sees: 20, aim: 1, wrong: 4, keep: 800, cards: 60, rest: 120, restIdle: 180, quiet: 95, saves: 50, care: 160, champs: 100, hunts: 80 },
+    /** See `match`: the steps it looks back over, and what it may spend in them whatever the other side does. */
+    eases: { lately: 640, free: 1000, power: 4 },
+    easy: { think: 36, sees: 30, aim: 6, wrong: 15, keep: 2000, cards: 15, rest: 700, restIdle: 3000, quiet: 130, saves: 15, care: 110, champs: 25, hunts: 300, match: 80 },
+    normal: { think: 24, sees: 30, aim: 3, wrong: 12, keep: 2000, cards: 10, rest: 600, restIdle: 2000, quiet: 102, saves: 20, care: 150, champs: 75, hunts: 120, match: 100 },
+    hard: { think: 8, sees: 20, aim: 1, wrong: 4, keep: 800, cards: 60, rest: 120, restIdle: 180, quiet: 95, saves: 50, care: 160, champs: 100, hunts: 80, match: 0 },
   },
 } as const;

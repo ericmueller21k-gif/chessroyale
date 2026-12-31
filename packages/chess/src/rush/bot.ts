@@ -2,6 +2,7 @@ import { RUSH } from "@chessroyale/core";
 import { fileOf, fileX, LENGTH, roll, WIDTH } from "./acts.ts";
 import { dropFile, guarded, hunt, huntEvery, savesFor, stillWants, wants, type Wanted } from "./champions/bot.ts";
 import { whyNot } from "./champions/hand.ts";
+import { championDef } from "./champions/index.ts";
 import { cardDef } from "./registry.ts";
 import { FILES, SQUARE, type Battle, type CardDef, type CardId, type Command, type PieceId, type Side, type Unit, type UnitKind } from "./types.ts";
 import { forward, has, isHero, unitDef } from "./units.ts";
@@ -41,12 +42,15 @@ export interface BotMemory {
   /** The step it first saw each of the other side's pieces, and the ones it has answered (until when it leaves them be). */
   seen: Record<number, number>;
   answered: Record<number, number>;
+  /** What each side has spent lately on pieces and champions, and when: its own first. */
+  spent: [Spent[], Spent[]];
 }
+interface Spent { at: number; cost: number }
 
 /** The step it opens at: its first piece goes 3 to 4 seconds in, whatever its level. */
 const OPENS = 62;
 
-export const newBotMemory = (seed: number): BotMemory => ({ rng: seed >>> 0, think: OPENS, move: 0, plan: [], playing: null, champ: null, saves: null, hunt: 0, dropping: null, want: null, saving: null, until: 0, passed: null, rest: 0, last: null, seen: {}, answered: {} });
+export const newBotMemory = (seed: number): BotMemory => ({ rng: seed >>> 0, think: OPENS, move: 0, plan: [], playing: null, champ: null, saves: null, hunt: 0, dropping: null, want: null, saving: null, until: 0, passed: null, rest: 0, last: null, seen: {}, answered: {}, spent: [[], []] });
 
 /** What answers each piece, best first. */
 const ANSWERS: Readonly<Record<PieceId | "tiny", readonly PieceId[]>> = {
@@ -90,12 +94,21 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
   const dice = { rng: memory.rng } as Battle;
   const pick = (n: number): number => roll(dice, n);
   try {
-    for (const u of b.units) if (u.side !== side && !has(u, "hidden")) memory.seen[u.id] ??= b.tick;
+    for (const u of b.units) if (u.side !== side && !has(u, "hidden")) {
+      if (memory.seen[u.id] === undefined) memory.spent[1].push({ at: b.tick, cost: unitDef(b, u.side, u.kind).cost });
+      memory.seen[u.id] ??= b.tick;
+    }
+    for (const c of b.champs) if (c.side !== side && memory.seen[c.id] === undefined) {
+      memory.seen[c.id] = b.tick;
+      memory.spent[1].push({ at: b.tick, cost: championDef(c.champ).cost * 1000 });
+    }
+    const eases = eased(b, memory, how.match);
     if (!memory.playing && b.tick >= memory.think) {
       memory.think = b.tick + how.think + pick(how.think);
       const answer = defend(b, side, how.sees, memory, pick, how.wrong);
       // An answer comes before an attack that hasn't started.
       if (answer) memory.plan = [answer];
+      else if (eases) memory.plan = [];
       else if (memory.last !== null && champion(b, side, how.champs, memory, pick)) memory.plan = [];
       else {
         const resting = b.tick < memory.rest;
@@ -124,7 +137,7 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
       }
     }
     // It opens with something light, and never leaves the board quiet for long.
-    if (!memory.playing && !memory.dropping && !memory.plan.length && b.tick >= (memory.last === null ? OPENS : memory.last + how.quiet * (memory.saves === null ? 1 : 2))) memory.plan = light(b, side, how.wrong, pick);
+    if (!eases && !memory.playing && !memory.dropping && !memory.plan.length && b.tick >= (memory.last === null ? OPENS : memory.last + how.quiet * (memory.saves === null ? 1 : 2))) memory.plan = light(b, side, how.wrong, pick);
     const walk = (file: number): Command[] => {
       if (b.tick < memory.move) return [];
       memory.move = b.tick + how.aim;
@@ -142,6 +155,7 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
       if (s.aim !== file) return walk(file);
       memory.champ = memory.dropping = null;
       memory.last = b.tick;
+      memory.spent[0].push({ at: b.tick, cost: championDef(champ).cost * 1000 });
       return [{ side, do: "champ", slot, champ }];
     }
     const next = memory.plan[0];
@@ -150,6 +164,7 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
     if (s.bar < unitDef(b, side, next.piece).cost) return [];
     memory.plan.shift();
     memory.last = b.tick;
+    memory.spent[0].push({ at: b.tick, cost: unitDef(b, side, next.piece).cost });
     return [{ side, do: "send", piece: next.piece }];
   } finally {
     memory.rng = dice.rng;
@@ -157,6 +172,17 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
 }
 
 type Pick = (n: number) => number;
+
+/** Someone still finding their way sends little: it holds back its own attacks once it has spent `match` percent of what they have lately, and a little more. It still answers what comes. */
+function eased(b: Battle, memory: BotMemory, match: number): boolean {
+  if (!match) return false;
+  const { lately, free } = RUSH.bot.eases;
+  const [mine, theirs] = memory.spent.map((all) => {
+    while (all[0] && all[0].at < b.tick - lately) all.shift();
+    return all.reduce((n, s) => n + s.cost, 0);
+  }) as [number, number];
+  return theirs < match && mine > theirs * (theirs / match) ** (RUSH.bot.eases as any).power + free;
+}
 
 /** Its champions: it sets its mind on a card, saves for it once its own bar has filled, and drops him. True while that keeps it from anything of its own. */
 function champion(b: Battle, side: Side, often: number, memory: BotMemory, pick: Pick): boolean {

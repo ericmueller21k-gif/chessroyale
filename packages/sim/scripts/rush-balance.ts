@@ -6,7 +6,7 @@ import { fork } from "node:child_process";
 import { availableParallelism } from "node:os";
 import { RUSH } from "@chessroyale/core";
 import type { Result, Who } from "../src/rush/battles.ts";
-import { ALL_PIECES, beginner, fits, likes, only, reads, TAPPERS, WAYS, without, type Way } from "../src/rush/ways.ts";
+import { ALL_PIECES, BEATS, beginner, fits, likes, only, reads, tappers, WAYS, without, type Way } from "../src/rush/ways.ts";
 
 export interface Job { a: Who; c: Who; seeds: [number, number] }
 
@@ -194,7 +194,7 @@ async function main(): Promise<void> {
     }
     case "levels": {
       const skills = ["easy", "normal", "hard"] as const;
-      const jobs: Job[] = [...[...TAPPERS, beginner, good].flatMap((a) => skills.map((c): Job => ({ a, c, seeds: [1, 1 + n] }))), ...([["normal", "easy"], ["hard", "normal"]] as const).map(([a, c]): Job => ({ a, c, seeds: [1, 1 + n] })), ...skills.map((k): Job => ({ a: k, c: k, seeds: [1, 1 + n] }))];
+      const jobs: Job[] = [...[...BEATS.flatMap((every) => [...tappers(every), beginner(every)]), good].flatMap((a) => skills.map((c): Job => ({ a, c, seeds: [1, 1 + n] }))), ...([["normal", "easy"], ["hard", "normal"]] as const).map(([a, c]): Job => ({ a, c, seeds: [1, 1 + n] })), ...skills.map((k): Job => ({ a: k, c: k, seeds: [1, 1 + n] }))];
       const out = await run(jobs);
       jobs.forEach((j, i) => {
         const rs = out[i]!;

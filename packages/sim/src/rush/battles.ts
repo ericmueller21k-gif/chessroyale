@@ -1,8 +1,8 @@
 import { RUSH } from "@chessroyale/core";
-import { botCommands, deckFor, newBattle, newBotMemory, step, unitDef, type BotSkill, type CardId, type Side } from "@chessroyale/chess/rush";
+import { botCommands, championDeck, deckFor, newBattle, newBotMemory, step, unitDef, type BotSkill, type CardId, type Side } from "@chessroyale/chess/rush";
 import { deckOf, player, type Player } from "./players.ts";
 import { reader } from "./reader.ts";
-import { tapper } from "./tapper.ts";
+import { STEPS, tapper } from "./tapper.ts";
 import type { Way } from "./ways.ts";
 
 /** One of Rush's battles between two small players (or the game's own computer), and what's worth knowing about it afterward. */
@@ -31,9 +31,10 @@ export interface Result {
 
 const none = (): Part => ({ sent: 0, across: 0, home: 0, beaten: 0, bar: 0, for: 0, against: 0 });
 
-export function battle(a: Who, c: Who, seed: number, limit = 12000): Result {
+export function battle(a: Who, c: Who, seed: number, limit = 15000): Result {
   const deck = (w: Who, s: number): CardId[] => (!RUSH.cards.on ? [] : typeof w === "string" ? deckFor(s) : w.cards === "none" ? [] : deckOf(w, s, deckFor));
-  const b = newBattle(seed, [deck(a, seed * 2 + 1), deck(c, seed * 2 + 2)]);
+  // (The ready-made champion decks aren't equally strong: 16 battles in a row go through every pair of the four.)
+  const b = newBattle(seed, [deck(a, seed * 2 + 1), deck(c, seed * 2 + 2)], RUSH.champs.on ? [championDeck(seed), championDeck(Math.floor(seed / 4))] : undefined);
   const make = (w: Who, s: number): Player => {
     if (typeof w !== "string") return w.taps ? tapper(w.taps, s) : w.reads ? reader(s, w.never) : player(w, s);
     const m = newBotMemory(s);
@@ -71,11 +72,11 @@ export function battle(a: Who, c: Who, seed: number, limit = 12000): Result {
     const now = Math.sign(b.sides[0].points - b.sides[1].points);
     if (now && ahead && now !== ahead) r.leads++;
     if (now) ahead = now;
-    if (b.tick === 1200) r.lead1 = b.sides[0].points - b.sides[1].points;
+    if (b.tick === 60 * STEPS) r.lead1 = b.sides[0].points - b.sides[1].points;
   }
   r.winner = b.over ? b.over.winner : null;
   r.why = b.over ? b.over.why : "none";
-  r.minutes = b.tick / 1200;
+  r.minutes = b.tick / (60 * STEPS);
   r.points = [b.sides[0].points, b.sides[1].points];
   return r;
 }
