@@ -1,3 +1,4 @@
+import { RUSH } from "@chessroyale/core";
 import { expect, type Page } from "@playwright/test";
 import { asAdmin, test } from "./helpers.ts";
 
@@ -77,12 +78,12 @@ test("time up: a tie says what decides it on one line, clear of their arrow; a d
   await isOn(page);
   const text = page.locator(".rb-clock span");
   const end = (points: [number, number]) =>
-    page.evaluate((points) => {
+    page.evaluate(([points, whistle]) => {
       const b = (window as any).__rush.run.battle;
-      b.tick = 5_999;
+      b.tick = whistle - 1;
       b.units = [];
       b.sides.forEach((s: { points: number }, i: number) => (s.points = points[i]!));
-    }, points);
+    }, [points, RUSH.endStep] as const);
   await end([4, 4]);
   await expect(text).toHaveText("Next to cross wins");
   for (const width of info.project.name === "phone" ? [360, 390, 768] : [1366]) {
