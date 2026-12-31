@@ -30,6 +30,11 @@ nothing but on the device, and isn't translated.
   the hand under its own file and sets off by itself once there's room (`winding.waits`). Winding another piece gives its bar back. A hand never waits, as it
   walks through its friends. A card's or a hero's pieces never wait: they land in front of the friends standing there (`landing` in `acts.ts`).
 
+- **The sounds** are a box of wind-up toys, made in code with nothing that rings (Eric, Dec 31). `hear.ts` says what a battle sounds like and lists the
+  calls the screen makes, `sounds.ts` makes, levels and plays, `parts.ts` is what they're built of, `cries.ts` each piece's battle cry, `clockwork.ts` the one
+  bed under everything that walks, and `champion-sounds.ts` each champion walking on and his ult, from his own pack as a boss. A battle song goes in
+  `SONG` (`hear.ts`), by its name in themes.json. To hear them all: `npx tsx scripts/rush-sounds.ts <dir>`.
+
 ## Cards on screen
 
 - **Packs** (`Packs.tsx`): ten packs of five. A tap turns a pack's five cards, the next tap the next pack's, and Open all goes to the ten
@@ -63,6 +68,6 @@ computer, run `npx tsx packages/sim/scripts/rush-balance.ts levels`, `mains`, `d
 
 ## Tests
 
-`packages/app/test/rush-cards.test.ts`, `rush-hold.test.ts` (holding a piece), `rush-feel.test.ts` (first touches, gaits, the piece in the hand, the sharpness), `rush-ready.test.ts` (the pictures made ahead), `rush-tricks.test.ts` (every hero's trick is seen); `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards); `e2e/rush.spec.ts` (the battle: the hold, a
+`packages/app/test/rush-cards.test.ts`, `rush-hold.test.ts` (holding a piece), `rush-feel.test.ts` (first touches, gaits, the piece in the hand, the sharpness), `rush-ready.test.ts` (the pictures made ahead), `rush-tricks.test.ts` (every hero's trick is seen), `rush-sounds.test.ts` (each sound measured: its level, no dings, the clockwork, one cry at a time); `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards); `e2e/rush.spec.ts` (the battle: the hold, a
 card, the end, the pause, every drawing whole), `e2e/rush-cards.spec.ts` (every card whole and readable at the 8 sizes, in the packs, in My deck and as it's read in a battle), `e2e/rush-hands.spec.ts` (a finger, a mouse, a card aimed and taken back, all twelve pieces on a phone, a resize and a hidden page). Scenes: `rush-start`, `rush-packs` (`&shut`, `&best`, `&all=0` to 8: every card in turn), `rush-deck` (`&all`), `rush-live` (to play), `rush-battle` (30 pieces,
 standing still), `rush-end`.
