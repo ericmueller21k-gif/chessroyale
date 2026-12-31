@@ -556,8 +556,8 @@ door's look; every class is `sq-`.
   PLAY for everyone. When the party is placed, everyone joins the lobby with its pass, the party's socket closes, and
   after the lobby "Back to your party" reconnects (the leader queues again; a reload in the lobby keeps it, `seatPartyKey`). A full party sends
   you back to the join form with why. The card of a party you're in shows from its first frame as
-  this device last knew it (`PartyClient.last`), PLAY greyed until the server answers, and is one size whoever leads and in line (Dec 24). A party found closed (Squads', Boss Battle's or
-  50 v 50's) is forgotten by this device at once (`forgetParty`, squads.ts), so "That party has closed." shows once, never on
+  this device last knew it (`PartyClient.last`), PLAY greyed until the server answers, and is one size whoever leads and in line (Dec 24). A party found closed (Squads' or 50 v 50's; an old Boss Battle one goes
+  without a word, Dec 30) is forgotten by this device at once (`forgetParty`, squads.ts), so "That party has closed." shows once, never on
   the next visit (Nov 18, `2026-11-18-closed-party-once.md`). Escape closes the sheet as ✕ does, from
   its first frame (leaving a party made while it was open; `2026-10-16-flaky-e2e-batch-4.md`).
 - **The waiting room** is the home screen's queue (as Crowd's), 32 seats: you, then your party (dashed), then people as they join (`waitingOrder`),

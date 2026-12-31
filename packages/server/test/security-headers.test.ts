@@ -36,6 +36,13 @@ const directive = (csp: string, name: string): string[] | null => {
   return d ? d.slice(1) : null;
 };
 
+/** What Stripe's own list asks for (docs.stripe.com/security/guide, read Dec 30), for its script, its form and its calls. */
+const STRIPE = {
+  script: ["https://js.stripe.com", "https://*.js.stripe.com", "https://checkout.stripe.com"],
+  connect: ["https://api.stripe.com", "https://checkout.stripe.com"],
+  frame: ["https://js.stripe.com", "https://*.js.stripe.com", "https://hooks.stripe.com", "https://checkout.stripe.com"],
+};
+
 /** The security headers (Dec 17, docs/decisions/2026-12-17-security-headers.md). */
 describe("the security headers", () => {
   it("HSTS for a year with subdomains and never preload; nosniff; the referrer's origin only across sites; unused powers off", () => {
@@ -56,7 +63,7 @@ describe("the security headers", () => {
     expect(script).toEqual(expect.arrayContaining(["'self'", "'wasm-unsafe-eval'", "'sha256-abc='", "'sha256-def='"]));
     expect(script).not.toContain("'unsafe-eval'");
     expect(script).not.toContain("'unsafe-inline'");
-    expect(script.filter((s) => !s.startsWith("'"))).toEqual(["https://challenges.cloudflare.com"]);
+    expect(script.filter((s) => !s.startsWith("'"))).toEqual(["https://challenges.cloudflare.com", ...STRIPE.script]);
     expect(csp).not.toContain("'unsafe-eval'");
     expect(directive(csp, "default-src")).toEqual(["'self'"]);
     expect(directive(csp, "object-src")).toEqual(["'none'"]);
@@ -64,14 +71,21 @@ describe("the security headers", () => {
     expect(directive(csp, "worker-src")).toEqual(["'self'"]);
   });
 
-  it("the app's sockets, frames and framing: its own (the production hosts named for Safari), Turnstile's, and only this site frames it", () => {
+  it("the app's sockets, frames and framing: its own (the production hosts named for Safari), Turnstile's, Stripe's, and only this site frames it", () => {
     const csp = appCsp([]);
-    expect(directive(csp, "connect-src")).toEqual(["'self'", ...SECURITY_HEADERS.socketHosts.map((h) => `wss://${h}`), "https://challenges.cloudflare.com"]);
+    expect(directive(csp, "connect-src")).toEqual(["'self'", ...SECURITY_HEADERS.socketHosts.map((h) => `wss://${h}`), "https://challenges.cloudflare.com", ...STRIPE.connect]);
     expect(SECURITY_HEADERS.socketHosts).toEqual(["hunchess.com", "www.hunchess.com"]);
-    expect(directive(csp, "frame-src")).toEqual(["'self'", "https://challenges.cloudflare.com"]);
+    expect(directive(csp, "frame-src")).toEqual(["'self'", "https://challenges.cloudflare.com", ...STRIPE.frame]);
+    expect(directive(csp, "img-src")).toEqual(["'self'", "data:", "blob:", "https://*.stripe.com"]);
     expect(directive(csp, "frame-ancestors")).toEqual(["'self'"]);
     // (No hash with nothing to hash: an empty list stays empty, never a stray quote.)
-    expect(directive(csp, "script-src")).toEqual(["'self'", "'wasm-unsafe-eval'", "https://challenges.cloudflare.com"]);
+    expect(directive(csp, "script-src")).toEqual(["'self'", "'wasm-unsafe-eval'", "https://challenges.cloudflare.com", ...STRIPE.script]);
+  });
+
+  it("paying (Apple Pay, Google Pay) is for the app's page and Stripe's frames in it alone; every other power stays off there too", () => {
+    const [base, app] = [BASE_HEADERS["permissions-policy"]!, appHeaders([])["permissions-policy"]!];
+    expect(app).toBe(base.replace("payment=()", 'payment=(self "https://js.stripe.com" "https://checkout.stripe.com")'));
+    expect(app).not.toBe(base);
   });
 
   it("the inline scripts of a page are found as the browser hashes them, and a script with a src isn't one", () => {

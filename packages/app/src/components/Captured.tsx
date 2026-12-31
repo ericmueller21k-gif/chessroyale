@@ -1,6 +1,7 @@
 import type { RefObject } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { ROOM, ROW, layTaken, type RowEnd, type Taken, type TakenKind } from "../captures.ts";
+import { BOARD_SIZED } from "../board/logic.ts";
 import { pieceWord } from "../boss-words.ts";
 import { t } from "../i18n/index.ts";
 import type { PieceType } from "../move-list.ts";
@@ -61,21 +62,20 @@ export function useBoardEdges(inside: RefObject<HTMLElement>) {
     const el = wrap?.querySelector<HTMLElement>(".hb-container");
     const screen = wrap?.closest<HTMLElement>(".screen");
     if (!wrap || !el || !screen) return;
-    let on = true;
     const write = () => {
-      if (!on) return;
       const x = el.getBoundingClientRect().left - screen.getBoundingClientRect().left - parseFloat(getComputedStyle(screen).paddingLeft);
       screen.style.setProperty("--board-px", `${el.offsetWidth}px`);
       screen.style.setProperty("--board-x", `${x}px`);
       screen.style.setProperty("--board-slack", `${Math.max(0, wrap.clientHeight - el.offsetWidth)}px`);
     };
-    // (Once the board has sized itself, before the first frame: nothing under it is ever another width.)
-    queueMicrotask(write);
+    // (Again as the board sizes itself, on its first layout and on every resize: nothing under it is ever drawn at another width.)
+    write();
     const watch = new ResizeObserver(write);
     watch.observe(el);
     watch.observe(screen);
+    wrap.addEventListener(BOARD_SIZED, write);
     return () => {
-      on = false;
+      wrap.removeEventListener(BOARD_SIZED, write);
       watch.disconnect();
     };
   }, []);

@@ -34,11 +34,14 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 - **The buttons at the top** (`TopButtons.tsx`): Save & exit, Skip tutorial, and the narrator's voice (his mumble alone). The place is kept on the device
   (`place.ts`). A return goes ahead in the dark, each step only leaving things as its end does (another piece's are passed over, `piece`): ask `ctx.ahead()`,
   never a timer. Finishing or skipping forgets the place.
+  While the part's free crate is still to be earned (`crateToEarn`), "Skip this tutorial?" says so, and the narrator does once near the start of the first part (the kit's `short` step).
 - **The music** under a tutorial plays at half its level (`TUTORIAL.musicDip`), so the narrator's hum is clearly heard over it. A part's battle has its
   boss's own (`demoMusic`), one song through the script's jumps.
 - **Never over a real match:** `openTutorial` does nothing while a match's connection is open (`realMatches`, `link.ts`), and the checklist says why.
-- **New accounts** (made since `TUTORIAL.newFrom`) are taken in once: into the first part on home as the walkthrough closes, with home's pop-ups
-  waiting, and into the tower's as they first walk in (`useTakeIn`, `take-in.ts`). The tower's opens for any other account that has never climbed too,
+- **New accounts** (made since `TUTORIAL.newFrom`) are taken in once: into the first part as they reach home, and into the tower's as they first walk in (`useTakeIn`, `take-in.ts`).
+  Home is dark (`fd-dark`) from its first drawing until the part's own black, and the walkthrough counts as seen on that device (`useStraightIn`, Dec 30;
+  [2026-12-30-tutorial-start.md](../decisions/2026-12-30-tutorial-start.md)). "Confirm your email" shows over the dark first. With anything else in the way on that page load (the next paragraph's list), or the part's code not
+  loading within `TUTORIAL.firstWaitMs` (a card's time aside), it's home as ever: the walkthrough, then the first part as that closes, with home's pop-ups waiting. The tower's opens for any other account that has never climbed too,
   once the tutorials are live: `tower/door.ts` asks the server each visit until it's settled (never once it was started on any device: `towerTutorialBegun`), and the rest here holds for it as well. A part started once, played or skipped, never opens by itself again.
   It waits while you're busy (`tutorialsHeld`, `open.ts`): a match, a search or lobby (stepped out of too), a party or its sheet, an invite, or
   joining one. App.tsx says so with `setBusy`. A pop-up or a card that one mustn't cover holds them with `useHoldTutorials` (home's own). A room's
@@ -49,8 +52,8 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 - **A part's own champion:** `lendChampion` (`champion-on.ts`) has one fight in a part whatever the player wears (Boss Battle's Turtle); the part gives him back as it closes.
 - **Your account's own boxes stay out of a part.** The real result screen leaves out a boss token's box while a tutorial is open (`Results.tsx`),
   and home's wait for it to close (the Welcome Crate's notice is home's alone). A new box that opens by itself on a screen a part shows does the same.
-- **The checklist** (`Checklist.tsx`) opens from home's card and the bottom of Settings. Guests have none. Its box "Don't show this on my home page"
-  takes the button off home, on that device (`hideHomeLink`, `open.ts`); Settings keeps it.
+- **The checklist** (`Checklist.tsx`) opens from home's card and the bottom of Settings. Guests have none. Home's button goes once all five are finished, whatever is still to open (Dec 30), or
+  with the list's box "Don't show this on my home page", on that device (`hideHomeLink`, `open.ts`). Settings keeps the list, and the Welcome Chest waits on the Crates tab too.
 - **Progress** is one row a part in the `tutorials` table (server `tutorial.ts`), by the server's clock, never finished sooner after its start than
   `minPlaySec`. A finish the server hasn't answered for stays on the device, under its account, and is sent again. A skipped part isn't ticked.
 - **All five finished** is one condition (`tutorialsDone`). The Welcome Chest opens on it, and the server says whether it waits or has been opened (`chestState`).

@@ -20,6 +20,8 @@ measureScreens([
   scene("duel-win", "1 v 1: a win's end page", counted(".es-head"), ["results", "duel"]),
   scene("duel-loss", "1 v 1: a loss's end page", counted(".es-head"), ["results", "duel"]),
   scene("duel-unranked", "1 v 1: an unranked game's end page", counted(".es-head"), ["results", "duel"]),
+  scene("duel-search-offer", "1 v 1: the first search, puzzles offered", ".dv-pz-offer", ["duel", "queue"]),
+  scene("autochess-search-offer", "Auto chess: the first search, puzzles offered", ".dv-pz-offer", ["autochess", "queue"]),
   scene("autochess-start", "Auto chess: a bot or a player", ".dv-wait-row", ["autochess"]),
   scene("autochess-waiting", "Auto chess: waiting for a friend", ".ac-start-with", ["autochess"]),
   scene("crowd-ranked", "50 v 50: a ranked end page", counted(".es-head"), ["results", "match"]),

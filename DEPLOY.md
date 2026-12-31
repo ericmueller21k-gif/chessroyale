@@ -157,6 +157,17 @@ either is deleted. Turnstile is free (up to 20 widgets on the Free plan); nothin
 the email key `RESEND_API_KEY`. Setting or changing it ends the live codes at that moment (whoever was about to type one asks for a new
 one); nothing else changes. Without it, changing `RESEND_API_KEY` ends them the same way, which is the reason to set it.)
 
+## Stripe's payment form over the game (Eric's to switch on; free)
+
+Without this, Pay goes to Stripe's own page, as it always did (`docs/areas/payments.md`).
+
+1. Stripe → **Developers → API keys** (https://dashboard.stripe.com/apikeys): copy the **Publishable key**. It must be of the same kind as the
+   secret key the site has: `pk_test_…` with `sk_test_…`, `pk_live_…` with `sk_live_…`. Change both together; a mixed pair counts as no key.
+2. Workers & Pages → **chessroyale** → **Settings** → **Variables and Secrets** → **Add**: name `STRIPE_PUBLISHABLE_KEY`, type **Text**. **Deploy**.
+3. For Apple Pay and Google Pay in the form: Stripe → **Settings → Payment method domains**
+   (https://dashboard.stripe.com/settings/payment_method_domains), in live mode → **Add a new domain** → `hunchess.com` → **Save and continue**;
+   again for `www.hunchess.com` if it shows the game. Stripe says a domain added in live mode is added to its sandboxes too.
+
 ## The admin pages behind Cloudflare Access after launch (Eric's; free)
 
 Today Cloudflare Access (Zero Trust) guards the whole site. At launch, when it comes off the rest of the site, keep it on the admin pages

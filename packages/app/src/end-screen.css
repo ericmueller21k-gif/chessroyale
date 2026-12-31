@@ -1545,6 +1545,8 @@
     --len-a: var(--es-u);
     --len-b: 1px;
     zoom: tan(atan2(var(--len-a), var(--len-b)));
+    /* (Never drawn under 11 px: a small window's column is at 0.79.) */
+    font-size: max(13px, 11px / tan(atan2(var(--len-a), var(--len-b))));
   }
   .dv-end-col .dv-end-links,
   .dv-end-col .dv-end-link {

@@ -42,3 +42,30 @@ export async function inkGaps(page: Page, parts: readonly EdgePart[]): Promise<{
     return { what: name, px: below ? (edge + n) / k - at.board.b : at.board.t - (edge - n + 1) / k };
   });
 }
+
+/**
+ * Puts the board `colors` on the page's board and says how far its frame reaches, and how many pixels of anything else were drawn there
+ * before it was on (the clock bars and speech must be hidden first).
+ */
+export async function inkUnderFrame(page: Page, colors: string): Promise<{ top: number; side: number; ink: number }> {
+  const bare = await page.screenshot({ animations: "disabled" });
+  const at = await page.evaluate((colors) => {
+    const wrap = document.querySelector(".board-area .board-wrap")!;
+    wrap.setAttribute("data-board-colors", colors);
+    const { left, top, right, bottom } = wrap.querySelector(".hb-container")!.getBoundingClientRect();
+    const [over, side] = getComputedStyle(wrap.querySelector(".hb-board")!, "::after").borderImageOutset.split(" ").map(parseFloat);
+    return { wide: innerWidth, l: left, t: top, r: right, b: bottom, top: over!, side: side ?? over! };
+  }, colors);
+  const { data, info } = await sharp(bare).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const k = info.width / at.wide;
+  const px = (x: number, y: number) => [0, 1, 2].map((c) => data[(y * info.width + x) * 3 + c]!);
+  const paper = px(Math.floor(((at.l + at.r) / 2) * k), Math.floor((at.t - 3) * k));
+  let ink = 0;
+  for (let y = Math.ceil((at.t - at.top) * k); y < Math.floor((at.b + at.top) * k); y++)
+    for (let x = Math.ceil((at.l - at.side) * k); x < Math.floor((at.r + at.side) * k); x++) {
+      // (The squares, and the pixel at their edge.)
+      if (x > at.l * k - 2 && x < at.r * k + 1 && y > at.t * k - 2 && y < at.b * k + 1) continue;
+      if (px(x, y).reduce((sum, v, c) => sum + Math.abs(v - paper[c]!), 0) > 150) ink++;
+    }
+  return { top: at.top, side: at.side, ink };
+}

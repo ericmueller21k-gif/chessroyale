@@ -102,6 +102,8 @@
   "profile.iconSaved": "Icon saved.",
   "profile.settings": "Settings",
   "profile.viewPublic": "View public profile",
+  "profile.viewingPublic": "Viewing public profile",
+  "profile.viewPrivate": "View private profile",
   "profile.bot": "Bot",
   "profile.guest": "Guest",
   "profile.botAbout": "Bots fill the empty seats in a match. They have no profile.",

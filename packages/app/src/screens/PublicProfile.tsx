@@ -1,18 +1,21 @@
 import { rich } from "../i18n/rich.ts";
-import { t } from "../i18n/index.ts";
+import { t, type Key } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BackStep } from "../back-steps.ts";
 import type { ComponentChildren } from "preact";
 import { pawnColorOf, rankView, sideOfPawn, type RankView } from "@chessroyale/core";
 import { BackButton, DressedPawn } from "../components/FrontDoor.tsx";
 import { BossArt } from "../components/BossPortrait.tsx";
+import { Fit } from "../components/Fit.tsx";
 import { FriendsBadge, InviteButton, useProfileActions } from "../components/Friends.tsx";
 import { lazyGroup } from "../lazy.tsx";
 import { onTradesChange, openTradeWith, tradesWaiting, tradingOn } from "../trades.ts";
 import { useRedrawOn } from "../hooks.ts";
 import { ItemArt } from "../components/Items.tsx";
+import { SheetMark } from "../scoresheets/etchings.tsx";
 import { Recent, RecluseForms, ReportSheet, TowerBests, WearingRows } from "../components/ProfileParts.tsx";
 import { RankEmblem } from "../components/RankEmblem.tsx";
+import { RankTap } from "../components/DuelRankPill.tsx";
 import { Sheet } from "../components/Sheet.tsx";
 import { SELECT_TINT } from "../characters/boss-select.ts";
 import { account, failureOf, fetchProfile, onAccountChange, type AccountFailure, type PublicProfile } from "../account.ts";
@@ -53,7 +56,7 @@ const TradeLayer = trades.screen("TradeLayer", "over");
 /**
  * The public profile (docs/decisions/2026-10-28-public-profile.md; Eric's mockup, Oct 28): the one page everyone has, the same
  * for every viewer. A tap on another player's name or face opens it; yours opens it from "View public profile" at the top of
- * your own profile, with Challenge, Add Friend and ••• greyed. Nothing private is ever on it: no email, sign-in method, age,
+ * your own profile, with Challenge and Add Friend greyed and, in •••'s place, a tab that says so and the way to your own page (Dec 30). Nothing private is ever on it: no email, sign-in method, age,
  * the hidden 1 v 1 rating or fair-play details. Classes start with `pp-`.
  *
  * Nothing hidden, nothing shifts (docs/rules/eric.md): the page takes the same room while it loads (the same markup, its
@@ -303,6 +306,8 @@ function RankedCard({ p, own, loading, wide }: { p: PublicProfile | null; own: b
       <div class="pp-body">
         <div class={`pp-layer pp-one${shown ? "" : " off"}`} data-mode={mode} aria-hidden={shown ? undefined : "true"}>
           <div class="pp-rk-main">
+            {/* (Your own rank opens the ranks: a clear button over the emblem and its words, so nothing about them changes.) */}
+            {own && shown && !loading && <RankTap rank={rank} mode={mode === "1v1" ? null : mode === "50v50" ? "crowd" : "squads"} shown={title} class="pp-rk-tap" />}
             {/* (The emblem's art in whole steps of its 48 px: 96 on a phone, 144 on a computer; the card's CSS shows it at the mockup's size.) */}
             <span class="pp-emblem">{loading ? null : state === "ranked" ? <RankEmblem rank={rank} scale={wide ? 3 : 2} /> : <PlainBadge text={state === "placement" ? `${rank.placement!.played}/${rank.placement!.of}` : "?"} />}</span>
             <div class="pp-rk-words">
@@ -463,7 +468,7 @@ function RecentCard({ rows, loading, onAll, none, own = false }: { rows: RecentR
 
 // ---------------- Equipped Cosmetics ----------------
 
-function CosmeticsCard({ p, loading, onAll }: { p: PublicProfile | null; loading: boolean; onAll: () => void }) {
+function CosmeticsCard({ p, loading, onAll, onItem }: { p: PublicProfile | null; loading: boolean; onAll: () => void; onItem: (slot: string) => void }) {
   const tiles = p ? wornTiles(p.look) : [];
   return (
     <section class="pp-panel pp-cosmetics" aria-labelledby="pp-cosmetics-title">
@@ -491,10 +496,15 @@ function CosmeticsCard({ p, loading, onAll }: { p: PublicProfile | null; loading
               </span>
             </div>
           ))}
-        {tiles.map((w) => (
-          <div key={w.slot} class="pp-tile" style={`--w:${tileWeight(w.line)}`}>
+        {tiles.map((w) => {
+          // (An item with etchings, Dec 30: the Inventory's mark on its picture, and a tap shows them. The same tile otherwise.)
+          const etched = !!p?.etchings?.[w.slot]?.length;
+          const Tile = etched ? "button" : "div";
+          return (
+          <Tile key={w.slot} class="pp-tile" style={`--w:${tileWeight(w.line)}`} {...(etched ? { type: "button" as const, "aria-label": `${w.name}, ${w.line}. ${t("scoresheets.has")}`, onClick: () => onItem(w.slot) } : {})}>
             <span class="pp-tile-art" aria-hidden="true">
               <ItemArt def={w.def} finish={w.finish} live />
+              {etched && <SheetMark />}
             </span>
             <span class="pp-tile-text">
               <strong>{w.name}</strong>
@@ -503,8 +513,9 @@ function CosmeticsCard({ p, loading, onAll }: { p: PublicProfile | null; loading
                 {w.tier.name}
               </span>
             </span>
-          </div>
-        ))}
+          </Tile>
+          );
+        })}
         {!loading && !tiles.length && <p class="pp-nothing">{t("profile.nothingEquipped")}</p>}
       </div>
     </section>
@@ -520,15 +531,17 @@ function CosmeticsCard({ p, loading, onAll }: { p: PublicProfile | null; loading
 /** The page is two columns from this wide (its own width, so it holds in the computer's frame and not in a narrower one). */
 const WIDE_FROM = 744;
 
-export function PublicProfileScreen({ target, onBack, match }: { target: ProfileTarget; onBack: () => void; /** Opened during an online match: its lobby's code (a report made here is about this match). */ match?: string }) {
+export function PublicProfileScreen({ target, onBack, onPrivate, match }: { target: ProfileTarget; onBack: () => void; /** Yours: to your own page. */ onPrivate: () => void; /** Opened during an online match: its lobby's code (a report made here is about this match). */ match?: string }) {
   useRedrawOn(onAccountChange);
   const { profile: me } = account();
   const uid = target.uid ?? (target.you ? me?.user.id : undefined);
   const own = !!me && uid === me.user.id;
+  // (Yours from the first draw, before your account has loaded.)
+  const yours = own || !!target.you;
   const [fetched, setFetched] = useState<PublicProfile | null>(null);
   const [error, setError] = useState<{ why: AccountFailure; none?: string } | null>(null);
   const [asks, setAsks] = useState(0);
-  const [sheet, setSheet] = useState<null | "report" | "matches" | "cosmetics">(null);
+  const [sheet, setSheet] = useState<null | "report" | "matches" | "cosmetics" | { item: string }>(null);
   // Yours reloads when your account changes (a new name or icon, something new to wear).
   const version = own ? `${me?.user.name}|${me?.user.icon}|${JSON.stringify(me?.locker?.look ?? {})}` : "";
   useEffect(() => {
@@ -591,14 +604,14 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
   // The buttons: greyed (never gone) on your own page, with a guest or a young device where friends are off, while loading, and for someone you blocked.
   const idle = loading || own;
   const friendOff = idle || !act.on || blocked;
-  const friend =
+  const friend: { k: Key; go: () => void } =
     act.rel === "friend"
-      ? { label: t(act.confirm === "remove" ? "profile.removeAgain" : "profile.removeFriend"), go: act.remove }
+      ? { k: act.confirm === "remove" ? "profile.removeAgain" : "profile.removeFriend", go: act.remove }
       : act.rel === "sent"
-        ? { label: t("profile.cancelRequest"), go: act.cancel }
+        ? { k: "profile.cancelRequest", go: act.cancel }
         : act.rel === "received"
-          ? { label: t("profile.acceptFriend"), go: act.accept }
-          : { label: t("profile.addFriend"), go: act.add };
+          ? { k: "profile.acceptFriend", go: act.accept }
+          : { k: "profile.addFriend", go: act.add };
   const sk = loading && !name ? " sk" : "";
   const note = loading ? error?.none : act.note;
 
@@ -607,7 +620,7 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
       <header class="fd-page-head pp-head">
         <BackButton onClick={onBack} />
         <h1 class="pp-title">{t("profile.title")}</h1>
-        <Menu label={t("profile.more")} triggerClass="fd-icon-btn pp-dots" trigger={<Dots />} align="right" disabled={idle}>
+        {yours ? <span class="fd-head-spacer" /> : <Menu label={t("profile.more")} triggerClass="fd-icon-btn pp-dots" trigger={<Dots />} align="right" disabled={idle}>
           {(close) => (
             <>
               <button
@@ -641,10 +654,20 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
               </button>
             </>
           )}
-        </Menu>
+        </Menu>}
       </header>
 
       <section class="pp-card" aria-label={t("common.player")}>
+        {/* (Yours alone, Eric, Dec 30: a folder's tab out of the card's top right corner, over the page's flow, so everything else is where
+            everyone sees it. A phone has no card there: the tab comes in from the screen's edge.) */}
+        {yours && (
+          <div class="pp-yours">
+            <span class="pp-yours-tab">{t("profile.viewingPublic")}</span>
+            <button type="button" class="pp-yours-link" onClick={onPrivate}>
+              <span>{t("profile.viewPrivate")}</span>
+            </button>
+          </div>
+        )}
         <Picture p={p} loading={loading} />
         <h2 class={`pp-name${sk}`}>{name || t("profile.loadingName")}</h2>
         <div class="pp-seen">
@@ -669,7 +692,7 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
           <InviteButton uid={uid ?? ""} onNote={act.setNote} label={t("profile.challenge")} small={false} primary greyed disabled={idle || blocked} icon={<Swords />} title={t("profile.inviteToPlay")} />
           <button type="button" class="fd-btn pp-friend" disabled={friendOff} onClick={friend.go}>
             {act.confirm === "remove" ? null : <PersonPlus />}
-            {friend.label}
+            <Fit k={friend.k} />
           </button>
           {/* (Friend trades, Dec 16: under Challenge and the friend button, the whole row; greyed until you're friends. Only where trading
               is open to you: TRADES.enabled, or an admin while it's off.) */}
@@ -686,7 +709,7 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
       <div class="pp-cols">
         <RankedCard p={p} own={own} loading={loading} wide={wide} />
         <RecentCard rows={rows} loading={loading} none={!rows.length} own={own} onAll={() => setSheet("matches")} />
-        <CosmeticsCard p={p} loading={loading} onAll={() => setSheet("cosmetics")} />
+        <CosmeticsCard p={p} loading={loading} onAll={() => setSheet("cosmetics")} onItem={(item) => setSheet({ item })} />
       </div>
 
       {/* (What just happened: "Request sent.", "Invited…", a refusal. A note over the bottom of the screen for a few seconds, never in the page's flow, so it moves nothing.) */}
@@ -710,9 +733,9 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
           <Recent p={p} bare />
         </Sheet>
       )}
-      {sheet === "cosmetics" && p && (
+      {(sheet === "cosmetics" || (sheet && typeof sheet === "object")) && p && (
         <Sheet id="pp-cosmetics-title" title={t("profile.cosmeticsSheet")} onClose={() => setSheet(null)}>
-          <WearingRows look={p.look} etchings={p.etchings} />
+          <WearingRows look={p.look} etchings={p.etchings} only={typeof sheet === "object" ? sheet.item : undefined} />
         </Sheet>
       )}
     </div>

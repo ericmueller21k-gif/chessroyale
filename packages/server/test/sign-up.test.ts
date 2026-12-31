@@ -59,7 +59,9 @@ function browser(w: World, ip?: string) {
     return { status: res.status, body, location: res.headers.get("location") };
   };
   const send = (method: string) => (path: string, body: unknown) => call(path, { method, headers: { origin, "content-type": "application/json" }, body: JSON.stringify(body) });
-  const post = send("POST");
+  /** (A request about the account says which account the page shows.) */
+  const post = async (path: string, body: object) =>
+    send("POST")(path, { ...(/^\/api\/me\/(email|password)$/.test(path) ? { user: (await call("/api/me")).body.user.id } : {}), ...body });
   return {
     jar,
     call,

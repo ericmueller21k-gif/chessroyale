@@ -65,8 +65,10 @@ export function closeTutorial(): void {
 let busyNow = () => false;
 let wasBusy = false;
 export const setBusy = (f: () => boolean): void => void (busyNow = f);
+/** The app's own word alone: a match, a search, a lobby, a party or an invite, whatever is open on the screen. */
+export const appBusy = (): boolean => matchOn() || busyNow();
 let holds = 0;
-export const tutorialsHeld = (): boolean => matchOn() || holds > 0 || busyNow();
+export const tutorialsHeld = (): boolean => holds > 0 || appBusy();
 /** Holds them until the answer is called: a join under way, a card or pop-up open (`useHoldTutorials`, take-in.ts). */
 export function holdTutorials(): () => void {
   let on = true;

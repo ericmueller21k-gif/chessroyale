@@ -745,14 +745,14 @@ test("the split bar as an accordion (Eric, Nov 21): the boss to move 75%, the ot
     // The floor's title on a computer (Eric, Nov 21: "put it to the right above the moves black container"; Dec 7: "Battle Tower" larger,
     // "Floor 13" under it, the two hearts under that, the gear still there): at the top of the column right of the board, level with the
     // bar's top, from the Moves box's left edge to the gear's, all of it over the Moves box; the current floor, no total; the hearts in it.
-    // Nothing between the bar and the board: only the 8 px gap every boss battle has.
+    // Nothing between the bar and the board: only the 7 px gap every boss battle has (Dec 30; was 8).
     const col = await page.evaluate(() => {
       const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
       const [t, bar, board, mv, gear] = [".tw-col-title", ".tw-bar", ".board-wrap", ".mv-side", ".gm-tools .mm-more"].map(r) as [DOMRect, DOMRect, DOMRect, DOMRect, DOMRect];
       const words = [".tw-col-name", ".tw-col-floor"].map((s) => document.querySelector(s)!.textContent);
       return { words, hearts: document.querySelectorAll(".tw-col-title .tw-match-lives").length, line: document.querySelectorAll(".tw-strip-line").length, right: t.left >= board.right, top: Math.round(t.top - bar.top), left: Math.round(t.left - mv.left), beforeGear: t.right <= gear.left, over: t.bottom <= mv.top, gap: Math.round(board.top - bar.bottom) };
     });
-    expect(col).toEqual({ words: ["Battle Tower", "Floor 4"], hearts: 1, line: 0, right: true, top: 0, left: 0, beforeGear: true, over: true, gap: 8 });
+    expect(col).toEqual({ words: ["Battle Tower", "Floor 4"], hearts: 1, line: 0, right: true, top: 0, left: 0, beforeGear: true, over: true, gap: 7 });
   }
   const board = await boardBox();
   // A turn change: the next boss to move opens, the last folds.

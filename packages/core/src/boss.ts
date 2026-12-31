@@ -1219,7 +1219,7 @@ export interface GardenState {
 /** How one of Bramble's bubbles ended, at the end of his turn after crowd move `at` (`square`, `gain`: where it landed, what it gained him; null: popped). */
 export interface HoneyEnd {
   at: number;
-  shape: "p" | "n" | "b" | "r";
+  shape: "p" | "n" | "b" | "r" | "q";
   square: string | null;
   gain: number | null;
 }
@@ -1238,10 +1238,14 @@ export interface HoneyComb {
 
 /** Bramble's powers in a battle (chess bosses/bramble.ts). */
 export interface BrambleState {
-  /** The battle's clock as it began (ms): a bubble is blown every `honeyEverySec` from here. */
+  /** The battle's clock as it began (ms): his bubbles are timed from here. */
   since: number;
-  /** What decides whether a bubble lands: drawn from the match's own random source, never in a view or an ask. */
+  /** What decides which bubbles land, and every bubble's shape: drawn from the match's own random source, never in a view or an ask. */
   secret: number;
+  /** His bubbles may be queens. Left out in a battle begun before Dec 30, 2026: an app open since then can't draw one, so it's a rook. */
+  queens?: true;
+  /** The test links' ?balloon=: every bubble this shape. */
+  test?: HoneyEnd["shape"];
   /** Bubbles that have gone over the board, and how many of them landed. */
   sent: number;
   landed: number;

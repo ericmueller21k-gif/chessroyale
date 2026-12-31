@@ -20,6 +20,8 @@ import {
   crateEtchingOddsLine,
   emptyStats,
   etchPops,
+  bestCount,
+  roundPassed,
   etchingNow,
   addMove,
   etchingChance,
@@ -294,18 +296,31 @@ describe("the Forge Crate (the Item Forger quest's, part 4)", () => {
   });
 });
 
-describe("a 1 v 1's pops (part 3): what a move adds to a worn crate etching, with its total now", () => {
+describe("a 1 v 1's pops (part 3): what a move adds to a worn etching, with its total now", () => {
   const worn = (etching: string, count = 0, moves = 0, checks = 0) => ({ slot: "head" as const, etching, tier: "silver" as const, count, moves, checks });
   const play = (list: Parameters<typeof addMove>[1][]) => list.reduce((s, m) => addMove(s, m), emptyStats());
   it("a capture pops each etching it adds to, in the order worn, with the count when the game began plus this game's", () => {
     const on = [worn("rooks", 1235), worn("pieces", 40), worn("knights", 7)];
     const first = { piece: "b" as const, captured: "r" as const };
     expect(etchPops(on, first, play([first]))).toEqual([
-      { slot: "head", etching: "rooks", tier: "silver", words: "ROOKS TAKEN", total: 1236 },
-      { slot: "head", etching: "pieces", tier: "silver", words: "PIECES TAKEN", total: 41 },
+      { slot: "head", etching: "rooks", tier: "silver", words: "ROOKS TAKEN", total: 1236, round: false },
+      { slot: "head", etching: "pieces", tier: "silver", words: "PIECES TAKEN", total: 41, round: false },
     ]);
-    const second = { piece: "q" as const, captured: "r" as const };
-    expect(etchPops(on, second, play([first, second])).map((p) => p.total)).toEqual([1237, 42]);
+  });
+  it("once a game (Dec 30): the next move that adds to it is quiet, and one that hadn't popped yet still does", () => {
+    const on = [worn("rooks", 1235), worn("pieces", 40), worn("knights", 7)];
+    const [first, second, third] = [{ piece: "b" as const, captured: "r" as const }, { piece: "q" as const, captured: "r" as const }, { piece: "q" as const, captured: "n" as const }];
+    expect(etchPops(on, second, play([first, second]))).toEqual([]);
+    expect(etchPops(on, third, play([first, second, third])).map((p) => [p.etching, p.total])).toEqual([["knights", 8]]);
+    const guard = [worn("queens-guard", 318, 4102, 655)];
+    const check = { piece: "q" as const, checkers: ["q"] as const };
+    expect(etchPops(guard, second, play([check, second]))).toEqual([]);
+  });
+  it("a round number always pops, marked and ahead of the others, whichever pop of the game it is", () => {
+    const take = { piece: "p" as const, captured: "p" as const };
+    expect(etchPops([worn("pieces", 40), worn("pawns", 499)], take, play([take])).map((p) => [p.etching, p.total, p.round])).toEqual([["pawns", 500, true], ["pieces", 41, false]]);
+    expect(etchPops([worn("pawns", 1997)], take, play([take, take, take])).map((p) => [p.total, p.round])).toEqual([[2000, true]]);
+    expect(etchPops([worn("pawns", 1998)], take, play([take, take, take]))).toEqual([]);
   });
   it("a plain move pops nothing; a win and a boss aren't moves", () => {
     expect(etchPops([worn("rooks", 5), worn("wins", 3), worn("bosses", 1)], { piece: "p" }, play([{ piece: "p" }]))).toEqual([]);
@@ -314,12 +329,38 @@ describe("a 1 v 1's pops (part 3): what a move adds to a worn crate etching, wit
     const guard = [worn("queens-guard", 318, 4102, 655)];
     expect(etchPops(guard, { piece: "q" }, play([{ piece: "q" }]))).toEqual([]);
     const check = { piece: "q" as const, checkers: ["q"] as const };
-    expect(etchPops(guard, check, play([check]))).toEqual([{ slot: "head", etching: "queens-guard", tier: "silver", words: "QUEEN'S GUARD CHECKS", total: 656 }]);
+    expect(etchPops(guard, check, play([check]))).toEqual([{ slot: "head", etching: "queens-guard", tier: "silver", words: "QUEEN'S GUARD CHECKS", total: 656, round: false }]);
     const both = { piece: "q" as const, captured: "n" as const, checkers: ["q"] as const };
-    expect(etchPops(guard, both, play([both]))).toEqual([{ slot: "head", etching: "queens-guard", tier: "silver", words: "QUEEN'S GUARD CAPTURES", total: 319 }]);
+    expect(etchPops(guard, both, play([both]))).toEqual([{ slot: "head", etching: "queens-guard", tier: "silver", words: "QUEEN'S GUARD CAPTURES", total: 319, round: false }]);
   });
   it("the tap view's counts: the game's start plus this game's moves (a Transcendent's three)", () => {
     expect(etchingNow(worn("queens-guard", 318, 4102, 655), play([{ piece: "q" }, { piece: "q", captured: "p", checkers: ["q"] }]))).toEqual({ count: 319, moves: 4104, checks: 656 });
     expect(etchingNow(worn("no-such-etching", 9), play([{ piece: "q", captured: "p" }]))).toEqual({ count: 9, moves: 0, checks: 0 });
+  });
+});
+
+describe("round numbers and the end page's best count (Dec 30)", () => {
+  it("100, 500, then every 1,000: the highest passed or reached; none between, none at 0", () => {
+    const passed = (from: number, to: number) => roundPassed(from, to);
+    expect([passed(0, 0), passed(0, 99), passed(99, 100), passed(100, 101), passed(498, 503), passed(999, 1000), passed(1000, 1999), passed(1999, 2001), passed(90, 1001)]).toEqual([null, null, 100, null, 500, 1000, null, 2000, 1000]);
+  });
+  const of = (tier: "silver" | "gold" | "platinum" | "transcendent", count: number, plus: number, more: { moves?: number; checks?: number } = {}) => ({
+    e: { tier, count, moves: 4000 + (more.moves ?? 0), checks: 600 + (more.checks ?? 0) },
+    plus: { count: plus, moves: more.moves ?? 0, checks: more.checks ?? 0 },
+  });
+  it("the one that grew most, then the rarer, then the bigger; a round number before all", () => {
+    const [pawns, rooks, queens, passed] = [of("silver", 2087, 3), of("gold", 1235, 2), of("platinum", 12, 2), of("silver", 100, 1)];
+    expect(bestCount([rooks, pawns, queens])).toEqual({ e: pawns.e, of: "count", total: 2087, plus: 3, round: null });
+    expect(bestCount([rooks, queens])!.e).toBe(queens.e);
+    expect(bestCount([pawns, passed])).toMatchObject({ e: passed.e, round: 100 });
+    expect(bestCount([])).toBeNull();
+  });
+  it("a Transcendent by its captures, else its checks; its moves only when nothing else grew", () => {
+    const rooks = of("gold", 1235, 1);
+    expect(bestCount([of("transcendent", 318, 2, { moves: 14, checks: 5 })])).toMatchObject({ of: "count", total: 318, plus: 2 });
+    expect(bestCount([of("transcendent", 318, 0, { moves: 14, checks: 2 })])).toMatchObject({ of: "checks", total: 602, plus: 2 });
+    const walked = of("transcendent", 318, 0, { moves: 14 });
+    expect(bestCount([walked, rooks])!.e).toBe(rooks.e);
+    expect(bestCount([walked])).toMatchObject({ of: "moves", total: 4014, plus: 14, round: null });
   });
 });

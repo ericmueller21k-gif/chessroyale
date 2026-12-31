@@ -55,12 +55,13 @@ it("signing out in his room leaves it, before the account goes; once out of the 
   vi.stubGlobal("document", { hidden: false });
   vi.stubGlobal("location", { search: "", hostname: "localhost" });
   vi.stubGlobal("fetch", async (url: string, init?: { body?: string }) => {
+    if (url.startsWith("/api/me")) return Response.json({ user: { id: "me", signedIn: true } });
     said.push(url === "/api/town/hidden" ? (JSON.parse(init!.body!) as { action: string }).action : url);
     return new Response(JSON.stringify({ in: false, people: 0, max: 4, count: 0, yours: false, names: [], others: [], bots: false, user: { id: "guest", signedIn: false } }), { status: 200, headers: { "content-type": "application/json" } });
   });
   try {
     for (const [out, want] of [[false, ["leave", "/api/auth/logout"]], [true, ["/api/auth/logout"]]] as const) {
-      state.profile = { user: { id: "me", signedIn: true } };
+      (account() as { profile: unknown }).profile = { user: { id: "me", signedIn: true } };
       const c = new HiddenRoomClient(() => null, () => undefined, () => undefined);
       c.start();
       if (out) c.leave();
@@ -68,6 +69,35 @@ it("signing out in his room leaves it, before the account goes; once out of the 
       await signOut();
       expect(said).toEqual(want);
     }
+  } finally {
+    state.profile = was;
+  }
+});
+
+it("the session ends only once his room has answered the leave (Dec 30)", async () => {
+  const { signOut } = await import("../src/account.ts");
+  const { HiddenRoomClient } = await import("../src/town/hidden-net.ts");
+  const state = account() as { profile: unknown };
+  const was = state.profile;
+  const said: string[] = [];
+  let answer!: () => void;
+  vi.stubGlobal("document", { hidden: false });
+  vi.stubGlobal("location", { search: "", hostname: "localhost" });
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (url.startsWith("/api/me")) return Response.json({ user: { id: "me", signedIn: true } });
+    said.push(url);
+    if (url === "/api/town/hidden") await new Promise<void>((done) => (answer = done));
+    return Response.json({ user: { id: "guest", signedIn: false } });
+  });
+  try {
+    state.profile = { user: { id: "me", signedIn: true } };
+    new HiddenRoomClient(() => null, () => undefined, () => undefined).start();
+    const out = signOut();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(said).toEqual(["/api/town/hidden"]);
+    answer();
+    await out;
+    expect(said).toEqual(["/api/town/hidden", "/api/auth/logout"]);
   } finally {
     state.profile = was;
   }

@@ -74,8 +74,9 @@ describe("Bramble's art", () => {
       });
   });
 
-  it("draws his honey as the four pieces that may land, each born, flying, popping and landing; a pop and a landing end on nothing", () => {
+  it("draws his honey as every piece but the king, each born, flying, popping and landing; a pop and a landing end on nothing", () => {
     for (const [ch, name] of [[HONEY_BORN, "born"], [HONEY_FLY, "fly"], [HONEY_POP, "pop"], [HONEY_LAND, "land"]] as const) {
+      expect(HONEY_PIECES).toEqual(["pawn", "knight", "bishop", "rook", "queen"]);
       expect(Object.keys(ch.anims)).toEqual(HONEY_PIECES.map((p) => name + p[0]!.toUpperCase() + p.slice(1)));
       for (const a of Object.values(ch.anims)) {
         expect(a.loop).toBe(name === "fly");

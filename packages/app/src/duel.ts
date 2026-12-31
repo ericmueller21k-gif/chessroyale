@@ -70,6 +70,8 @@ export interface DuelSide {
   flag?: string;
   /** Scoresheets (part 3): the crate etching on each copy they wear, as the game began (the server's; missing: none, or a game that doesn't count). */
   etchings?: WornEtching[];
+  /** The forged etchings on what they wear, the same way (Dec 30; missing: none, or an older server). */
+  forged?: WornEtching[];
   /** The champion they wear (Dec 28; the server's read as the game was made), for the final board if they win. Missing: the God King. */
   champion?: ChampionWorn;
 }

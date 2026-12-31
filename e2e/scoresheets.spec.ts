@@ -1,7 +1,8 @@
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { expect, type Browser, type Page } from "@playwright/test";
-import { FORGE_CRATE_ID, FORGE_LINES, QUESTS, TRACKERS, TRADE_LINES, etchingDef, slotsUsed, centsForCoins, priceMoved } from "@chessroyale/core";
+import { FORGE_CRATE_ID, FORGE_LINES, QUESTS, TRACKERS, TRADE_LINES, XP_NONE_LINES, etchingDef, slotsUsed, centsForCoins, priceMoved } from "@chessroyale/core";
 import { BOARD_SEL, asServerAdmin, bossAloneFromHome, giveItems, historyGo, localSql, named, oneXpDay, pageAccountId, setCoins, submitMove, tapInTown, test, watchFor } from "./helpers.ts";
+import { demoProfile, routeProfile } from "./public-profile-data.ts";
 
 /**
  * Etchings' screens (Dec 17, reworked Dec 30; docs/areas/scoresheets.md): the blacksmith walrus in the town shop, as an admin
@@ -410,7 +411,7 @@ async function tapMove(page: Page, uci: string) {
   for (const sq of [uci.slice(0, 2), uci.slice(2, 4)]) await page.mouse.click(at(sq).x, at(sq).y);
 }
 
-test("an etching's name is whole (Dec 24) in the end page's window and on an item's card: never under 11 px, in at most two rows, \"In game\" under it, and its row is as tall as before", async ({ page }) => {
+test("an etching's name is whole (Dec 24) in the end page's window and on an item's card: never under 11 px, in at most two rows, and its row is as tall as before; every etching shows in games since Dec 30, so none is marked \"In game\"", async ({ page }) => {
   const sizes = test.info().project.name === "desktop" ? [[900, 700], [1366, 768]] : [[320, 568], [360, 640], [390, 844]];
   for (const [width, height] of sizes as [number, number][])
     for (const scene of ["scoresheet-end-open", "scoresheet-card"]) {
@@ -422,34 +423,33 @@ test("an etching's name is whole (Dec 24) in the end page's window and on an ite
       const rows = await page.locator(".ss-row:not(.ss-row-grand)").evaluateAll((all) =>
         all.map((row) => {
           const name = row.querySelector<HTMLElement>(".ss-row-name")!;
-          // (Off beside a name on two rows, Dec 30.)
-          const own = row.querySelector(".ss-own")?.getBoundingClientRect();
           const words = document.createRange();
           words.selectNodeContents(name);
           const [w, box] = [words.getBoundingClientRect(), name.getBoundingClientRect()];
-          return { name: name.textContent, past: Math.max(w.right - box.right, w.bottom - box.bottom - 2), px: parseFloat(getComputedStyle(name).fontSize), under: own?.height ? own.top - box.bottom : 0, tall: (row as HTMLElement).offsetHeight };
+          return { name: name.textContent, past: Math.max(w.right - box.right, w.bottom - box.bottom - 2), px: parseFloat(getComputedStyle(name).fontSize), tall: (row as HTMLElement).offsetHeight };
         }),
       );
       expect(rows.length, at).toBeGreaterThan(2);
+      await expect(page.getByText("In game", { exact: true }), at).toHaveCount(0);
       for (const r of rows) {
         expect(r.past, `${at}: "${r.name}" whole`).toBeLessThanOrEqual(0.5);
         expect(r.px, `${at}: "${r.name}"`).toBeGreaterThanOrEqual(11);
-        expect(r.under, `${at}: "In game" under "${r.name}"`).toBeGreaterThanOrEqual(-0.5);
         expect(r.tall, `${at}: "${r.name}"'s row`).toBeLessThanOrEqual(22);
       }
     }
 });
 
-test("a 1 v 1 (part 3, Dec 17): a capture pops by the player's clock for both players; Focus mode hides the pops; a tap on their pawn shows the etching", { tag: "@phone-only" }, async ({ browser }) => {
+test("a 1 v 1 (part 3, Dec 17; Dec 30): each etching, forged too, pops once by its player's clock for both players, then only as it passes a round number; a tap on their pawn shows every etching, and a tap on the board or a move closes it", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
-  // Ann (an admin: scoresheets are off for others until launch) wears a crown with its crate's Pieces taken, 41 so far. Bo wears none.
+  // Ann (an admin: scoresheets are off for others until launch) wears a crown with its crate's Pieces taken, 98 so far, and a
+  // forged Pawns taken, 7. Bo wears none.
   const ann = await player(browser, "Ann Etch");
   const bo = await player(browser, "Bo Etch");
   await asServerAdmin(ann, "ops");
   const me = await pageAccountId(ann);
   const [crown] = await giveItems(ann, [{ def: "fire-ice-crown", color: "pearl" }]);
   await localSql(ann, `INSERT INTO equipped_items (user_id, slot, item_id) VALUES ('${me}', 'head', '${crown}')`);
-  await localSql(ann, `INSERT INTO etchings (id, item_id, etching, slot, tier, count, moves, checks, made_at) VALUES ('e2e-etch-${crown}', '${crown}', 'pieces', 0, 'gold', 41, 0, 0, ${Date.now()})`);
+  await localSql(ann, `INSERT INTO etchings (id, item_id, etching, slot, tier, count, moves, checks, made_at) VALUES ('e2e-etch-${crown}', '${crown}', 'pieces', 0, 'gold', 98, 0, 0, ${Date.now()}), ('e2e-forged-${crown}', '${crown}', 'pawns', 1, 'silver', 7, 0, 0, ${Date.now()})`);
 
   const pool = `ss${Math.random().toString(36).slice(2, 9)}`;
   await ann.goto(`/1v1?nolanding&debug&pool=${pool}`);
@@ -461,28 +461,33 @@ test("a 1 v 1 (part 3, Dec 17): a capture pops by the player's clock for both pl
   // (Ann's strip on each screen: her own at the foot, the top one on Bo's. A pop shows for TRACKERS.popMs: watched for from before the
   // move, so a slow runner never misses one by looking a beat late.)
   const annStrip = (p: Page) => p.locator(p === ann ? ".dv-strip.dv-you" : ".dv-strip.dv-them");
-  const popIn = (p: Page, whose: "ann" | "bo", total?: number) =>
-    `${(p === ann) === (whose === "ann") ? ".dv-strip.dv-you" : ".dv-strip.dv-them"} [data-testid="etch-pop"]${total ? `[aria-label="PIECES TAKEN ${total}"]` : ""}`;
+  const popIn = (p: Page, whose: "ann" | "bo", label?: string) =>
+    `${(p === ann) === (whose === "ann") ? ".dv-strip.dv-you" : ".dv-strip.dv-them"} [data-testid="etch-pop"]${label ? `[aria-label="${label}"]` : ""}`;
+  const sounds = (p: Page) => p.evaluate(() => (window as unknown as { __soundLog: string[] }).__soundLog.filter((x) => x.startsWith("etchPop:")).length);
   const play = async (p: Page, uci: string, n: number) => {
     await tapMove(p, uci);
     for (const q of [ann, bo]) await expect.poll(() => q.evaluate(() => (window as unknown as { duel?: { snapshot(): { moves: string[] } } }).duel?.snapshot().moves.length ?? 0)).toBe(n);
   };
   await play(white, "e2e4", 1);
   await play(black, "d7d5", 2);
-  // Ann's first capture: "PIECES TAKEN 42" in her strip, on both screens; nothing in Bo's.
-  const first = await Promise.all([ann, bo].map((p) => watchFor(p, { hers: { selector: popIn(p, "ann", 42) }, his: { selector: popIn(p, "bo") } })));
+  // Ann's first capture, a pawn: "PIECES TAKEN 99", then her forged "PAWNS TAKEN 8", in her strip, on both screens; nothing in Bo's. The soft
+  // sound is on her side only.
+  for (const p of [ann, bo]) await p.evaluate(() => ((window as unknown as { __soundLog: string[] }).__soundLog = []));
+  const first = await Promise.all([ann, bo].map((p) => watchFor(p, { hers: { selector: popIn(p, "ann", "PIECES TAKEN 99") }, forged: { selector: popIn(p, "ann", "PAWNS TAKEN 8") }, his: { selector: popIn(p, "bo") } })));
   if (annWhite) await play(ann, "e4d5", 3);
   else {
     await play(white, "a2a3", 3);
     await play(ann, "d5e4", 4);
   }
-  for (const w of first) await expect.poll(() => w.seen(), { message: "Ann's pop, in her strip only" }).toEqual({ hers: true, his: false });
+  for (const w of first) await expect.poll(() => w.seen(), { message: "Ann's pops, in her strip only", timeout: 10_000 }).toEqual({ hers: true, forged: true, his: false });
+  expect(await Promise.all([ann, bo].map(sounds)), "the pops' sound: Ann's two, none on Bo's side").toEqual([2, 0]);
 
-  // Bo turns Focus mode on (Settings → 1 V 1; stored on his device): Ann's next capture pops on her screen only.
+  // Ann's next capture takes her Pieces taken to 100, a round number, which pops (in gold) on both screens; her Pawns taken had its pop. Bo
+  // turning Focus mode on (stored on his device) changes nothing here: it's the next game's (the test after this one).
   await bo.evaluate(() => localStorage.setItem("brc.focusMode", "1"));
   // (The first pop gone from both screens first, then watched for again.)
   for (const p of [ann, bo]) await expect(p.getByTestId("etch-pop")).toHaveCount(0, { timeout: 10_000 });
-  const [onAnn, onBo] = await Promise.all([watchFor(ann, { pop: { selector: popIn(ann, "ann", 43) } }), watchFor(bo, { pop: { selector: '[data-testid="etch-pop"]' } })]);
+  const [onAnn, onBo] = await Promise.all([ann, bo].map((p) => watchFor(p, { pop: { selector: `${popIn(p, "ann", "PIECES TAKEN 100")}.ss-round` }, again: { selector: popIn(p, "ann", "PAWNS TAKEN 9") } })));
   if (annWhite) {
     await play(black, "d8d5", 4);
     await play(ann, "b1c3", 5);
@@ -492,61 +497,69 @@ test("a 1 v 1 (part 3, Dec 17): a capture pops by the player's clock for both pl
     await play(white, "d2d3", 5);
     await play(ann, "e4d3", 6);
   }
-  await expect.poll(() => onAnn.seen()).toEqual({ pop: true });
-  // (A beat for Bo's screen to have drawn the move: no pop came.)
-  await bo.waitForTimeout(500);
-  expect(await onBo.seen()).toEqual({ pop: false });
+  for (const w of [onAnn!, onBo!]) await expect.poll(async () => (await w.seen()).pop).toBe(true);
+  // (Its whole time, so one after it would show: none.)
+  for (const p of [ann, bo]) await expect(p.getByTestId("etch-pop")).toHaveCount(0, { timeout: 10_000 });
+  for (const w of [onAnn!, onBo!]) expect(await w.seen()).toEqual({ pop: true, again: false });
 
-  // Bo taps Ann's pawn: her crown and its etching with the count now; a tap anywhere closes it, and moves nothing.
+  // Bo taps Ann's pawn: her crown and both its etchings with their counts now (as Black she took a second pawn).
   await annStrip(bo).getByTestId("etch-pawn").click();
   const card = bo.getByTestId("etch-tap");
   await expect(card).toContainText("Fire & Ice Crown");
-  await expect(card.getByTestId("etch-row")).toContainText("Pieces taken");
-  await expect(card.getByTestId("etch-row")).toContainText("43");
-  const fen = await bo.evaluate(() => (window as unknown as { duel?: { snapshot(): { fen: string } } }).duel?.snapshot().fen);
-  const box = (await bo.locator(`.board-area ${BOARD_SEL.squares}`).boundingBox())!;
-  await bo.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(card.getByTestId("etch-row")).toHaveText([/Pieces taken\s*100$/, annWhite ? /Pawns taken\s*8$/ : /Pawns taken\s*9$/]);
+  // Any tap closes it, and the same tap still counts (Dec 30; it did nothing else before): Bo's move by two taps with the card open is played.
+  // Open again (its own pawn's tap opens and closes it), Ann's move closes it.
+  await play(bo, annWhite ? "a6a5" : "h2h3", annWhite ? 8 : 7);
   await expect(card).toHaveCount(0);
-  expect(await bo.evaluate(() => (window as unknown as { duel?: { snapshot(): { fen: string } } }).duel?.snapshot().fen)).toBe(fen);
+  const pawn = annStrip(bo).getByTestId("etch-pawn");
+  await pawn.click();
+  await expect(card).toBeVisible();
+  await pawn.click();
+  await expect(card).toHaveCount(0);
+  await pawn.click();
+  await expect(card).toBeVisible();
+  await play(ann, annWhite ? "h2h3" : "h7h6", annWhite ? 9 : 8);
+  await expect(card).toHaveCount(0);
   // Back closes it too, and the game stays (Dec 30).
-  await annStrip(bo).getByTestId("etch-pawn").click();
+  await pawn.click();
   await expect(card).toBeVisible();
   await historyGo(bo, -1);
   await expect(card).toHaveCount(0);
-  expect(await bo.evaluate(() => (window as unknown as { duel?: { snapshot(): { fen: string } } }).duel?.snapshot().fen)).toBe(fen);
+  await expect(bo.locator(`.board-area ${BOARD_SEL.squares}`)).toBeVisible();
+  // Her profile from her name, over the game, and her etchings on it: Back closes one at a time, and the game is there under them.
+  await annStrip(bo).locator(".dv-name").click();
+  const herHat = bo.locator(".pp-tile").filter({ has: bo.getByTestId("etch-mark") });
+  await herHat.click({ timeout: 20_000 });
+  const herEtchings = bo.getByRole("dialog", { name: "Equipped cosmetics" });
+  await expect(herEtchings.getByTestId("etch-row")).toHaveCount(2);
+  await historyGo(bo, -1);
+  await expect(herEtchings).toHaveCount(0);
+  await expect(herHat).toBeVisible();
+  await historyGo(bo, -1);
+  await expect(herHat).toHaveCount(0);
+  await expect(bo.locator(`.board-area ${BOARD_SEL.squares}`)).toBeVisible();
   // (Bo wears none: his pawn is a picture, as before.)
   await expect(bo.locator(".dv-strip.dv-you").getByTestId("etch-pawn")).toHaveCount(0);
 
-  // Ann's own end page: Back closes its "Item etchings" window, and the page stays (Dec 30). (Quiet pawn moves first: a game that ends before
-  // move XP.minMoves pays none, and has no etchings line.)
-  const [w, b] = annWhite
-    ? [["a2a3", "h2h3", "g2g3", "f2f3", "b2b3", "h3h4", "a3a4", "d2d3"], ["h7h6", "a6a5", "g7g6", "f7f6", "h6h5", "b7b6", "e7e6", "g6g5"]]
-    : [["h2h3", "g2g3", "f2f3", "b2b3", "h3h4", "a3a4", "c2c3", "g3g4"], ["h7h6", "g7g6", "f7f6", "e7e6", "b7b6", "a7a6", "c7c6", "h6h5"]];
-  let n = annWhite ? 7 : 6;
-  for (let i = 0; i < 8; i++)
-    for (const [p, uci] of annWhite ? ([[black, b[i]!], [white, w[i]!]] as const) : ([[white, w[i]!], [black, b[i]!]] as const)) await play(p, uci, ++n);
-  // (The counts it asks for come one higher: the profile read at a 1 v 1's end already has this game's, so the line wouldn't show.)
-  await ann.route("**/api/scoresheets", async (r) => {
-    const res = await r.fetch();
-    const all = (await res.json()) as { etchings: Record<string, { count: number }[]> };
-    for (const e of Object.values(all.etchings).flat()) e.count++;
-    await r.fulfill({ response: res, json: all });
-  });
-  await ann.getByRole("button", { name: "Match options" }).click();
-  await ann.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /Resign/ }).click();
-  await ann.getByRole("alertdialog").getByRole("button", { name: "Resign" }).click();
-  const etched = ann.getByTestId("scoresheets-line");
-  await etched.click({ timeout: 30_000 });
-  await expect(ann.getByTestId("scoresheets-popup")).toBeVisible();
+  // Bo resigns: Ann's win is too short for XP, and her etchings counted, so her end page still has their line.
+  await bo.getByRole("button", { name: "Match options" }).click();
+  await bo.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /Resign/ }).click();
+  await bo.getByRole("alertdialog").getByRole("button", { name: "Resign" }).click();
+  await expect(ann.getByTestId("scoresheets-line")).toHaveText(/^Pieces taken: you reached 100!/, { timeout: 30_000 });
+  await expect(ann.getByText(XP_NONE_LINES.short).first()).toBeVisible();
+  // Its window has each count with what the server recorded for this game; Back closes the window, and the page stays (Dec 30).
+  await ann.getByTestId("scoresheets-line").click();
+  await expect(ann.getByTestId("scoresheets-popup").getByTestId("etch-row")).toHaveText([/Pieces taken\s*100\s*\+2$/, annWhite ? /Pawns taken\s*8\s*\+1$/ : /Pawns taken\s*9\s*\+2$/]);
   await historyGo(ann, -1);
   await expect(ann.getByTestId("scoresheets-popup")).toHaveCount(0);
-  await expect(etched).toBeVisible();
+  await expect(ann.getByTestId("scoresheets-line")).toBeVisible();
 
-  // The end page's "Item etchings ›" (Dec 23): readable on the quest box's cream, in light and in dark (almost white on it before).
+  // The end page's line (Dec 23; since Dec 30 the game's best count): readable on the quest box's cream, in light and in dark (almost white on it before).
   for (const theme of ["light", "dark"]) {
     await bo.goto(`/?scene=scoresheet-end&theme=${theme}`);
     const line = bo.getByTestId("scoresheets-line");
     await expect(line).toBeVisible({ timeout: 20_000 });
+    await expect(line).toHaveText("Pawns taken 2,087+3›");
     const contrast = await line.evaluate((e) => {
       const lum = (c: string) => {
         const [r, g, b] = c.match(/[\d.]+/g)!.slice(0, 3).map((v) => (Number(v) / 255 <= 0.03928 ? Number(v) / 255 / 12.92 : ((Number(v) / 255 + 0.055) / 1.055) ** 2.4));
@@ -557,6 +570,56 @@ test("a 1 v 1 (part 3, Dec 17): a capture pops by the player's clock for both pl
     });
     expect(contrast, `its contrast in ${theme}`).toBeGreaterThan(4.5);
   }
+});
+
+test("a game in Focus mode (Dec 30): no pop, no sound of one and no card on its player's screen, while the other's shows them; its moves still count, and the end page says so; the card switched between two players closes with one Back", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const ann = await player(browser, "Ann Focus");
+  const bo = await player(browser, "Bo Normal");
+  for (const [p, admin, etching] of [[ann, "ops", "pieces"], [bo, "chat", "wins"]] as const) {
+    await asServerAdmin(p, admin);
+    const [crown] = await giveItems(p, [{ def: "fire-ice-crown", color: "pearl" }]);
+    await localSql(p, `INSERT INTO equipped_items (user_id, slot, item_id) VALUES ('${await pageAccountId(p)}', 'head', '${crown}')`);
+    await localSql(p, `INSERT INTO etchings (id, item_id, etching, slot, tier, count, moves, checks, made_at) VALUES ('e2e-focus-${crown}', '${crown}', '${etching}', 0, 'gold', 40, 0, 0, ${Date.now()})`);
+  }
+  await ann.evaluate(() => localStorage.setItem("brc.focusMode", "1"));
+  const pool = `sf${Math.random().toString(36).slice(2, 9)}`;
+  await ann.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  await expect(ann.locator(".dv-search")).toContainText("Finding opponent…");
+  await bo.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  for (const p of [ann, bo]) await expect(p.locator(".dv-status")).toContainText(/first move/, { timeout: 45_000 });
+  await ann.evaluate(() => ((window as unknown as { __soundLog: string[] }).__soundLog = []));
+  const onAnn = await watchFor(ann, { pop: { selector: ".ss-ping" }, pawn: { selector: ".dv-strip-pawn" }, card: { selector: ".ss-tap" } });
+  const onBo = await watchFor(bo, { pop: { selector: '.dv-strip.dv-them [data-testid="etch-pop"][aria-label="PIECES TAKEN 41"]' } });
+  const annWhite = (await ann.locator(".dv-strip.dv-you").getAttribute("data-side")) === "w";
+  const line: [Page, string][] = annWhite ? [[ann, "e2e4"], [bo, "d7d5"], [ann, "e4d5"]] : [[bo, "e2e4"], [ann, "d7d5"], [bo, "a2a3"], [ann, "d5e4"]];
+  for (const [i, [p, uci]] of line.entries()) {
+    await tapMove(p, uci);
+    for (const q of [ann, bo]) await expect.poll(() => q.evaluate(() => (window as unknown as { duel?: { snapshot(): { moves: string[] } } }).duel?.snapshot().moves.length ?? 0)).toBe(i + 1);
+  }
+  await expect.poll(async () => (await onBo.seen()).pop).toBe(true);
+  // (Where her pawn would be tapped: nothing there to open. Bo's screen opens her card.)
+  const strip = (await ann.locator(".dv-strip.dv-you").boundingBox())!;
+  await ann.mouse.click(strip.x + 14, strip.y + strip.height / 2);
+  await bo.locator(".dv-strip.dv-them").getByTestId("etch-pawn").click();
+  await expect(bo.getByTestId("etch-tap")).toContainText("Pieces taken");
+  // Switched to his own and back to hers, it has one back step: one Back closes it, and the game is on the step it opened from.
+  await bo.locator(".dv-strip.dv-you").getByTestId("etch-pawn").click();
+  await expect(bo.getByTestId("etch-tap")).toContainText("Wins");
+  await bo.locator(".dv-strip.dv-them").getByTestId("etch-pawn").click();
+  await expect(bo.getByTestId("etch-tap")).toContainText("Pieces taken");
+  await historyGo(bo, -1);
+  await expect(bo.getByTestId("etch-tap")).toHaveCount(0);
+  await expect(bo.locator(".dv-strip.dv-them").getByTestId("etch-pawn")).toBeVisible();
+  expect(await bo.evaluate(() => !!(history.state as { pageLayer?: boolean } | null)?.pageLayer), "a back step left behind").toBe(false);
+  await expect(bo.getByTestId("etch-pop")).toHaveCount(0, { timeout: 10_000 });
+  expect(await onAnn.seen()).toEqual({ pop: false, pawn: false, card: false });
+  expect(await ann.evaluate(() => (window as unknown as { __soundLog: string[] }).__soundLog.filter((x) => x.startsWith("etchPop")))).toEqual([]);
+
+  await bo.getByRole("button", { name: "Match options" }).click();
+  await bo.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /Resign/ }).click();
+  await bo.getByRole("alertdialog").getByRole("button", { name: "Resign" }).click();
+  await expect(ann.getByTestId("scoresheets-line")).toHaveText("Pieces taken 41+1›", { timeout: 30_000 });
 });
 
 /** The pieces taken have their room by the clock since Dec 30: the pop uses its empty part, and lies over pieces only with no other room. */
@@ -588,6 +651,8 @@ test("a pop never covers a name, its flag or the clock, at every key size: short
           expect(s.short, `over pieces only in its short form, ${at}`).toBe(true);
           expect(q, `over pieces only with all of them taken, ${at}`).toContain("&all");
         }
+        // (The rank too: with no other room it fades out for the pop.)
+        await expect.poll(() => wordsCovered(page), { message: `${size.name}${q}` }).toEqual([]);
       }
       await page.context().close();
     }),
@@ -617,4 +682,173 @@ test("the end page's Item etchings window is over everything on the page, on a p
     await pop.getByRole("button", { name: "Close" }).click();
     await expect(pop).toHaveCount(0);
   }
+});
+
+test("every slot full of etchings (Dec 30): the tapped pawn's card is whole on the smallest phone, nothing in it scrolls or is cut", { tag: "@phone-only" }, async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto("/?scene=duel-etch-tap-full");
+  const card = page.getByTestId("etch-tap");
+  await expect(card).toBeVisible({ timeout: 20_000 });
+  await expect(card.getByTestId("etch-row")).toHaveCount(16);
+  const m = await card.evaluate((c) => {
+    const r = c.getBoundingClientRect();
+    return { in: r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, scroll: c.scrollHeight - c.clientHeight, cut: [...c.querySelectorAll<HTMLElement>(".ss-row-name, .ss-grand-counts")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent), small: [...c.querySelectorAll(".ss-grand-counts *, .ss-row-name, .ss-row-count, strong")].filter((e) => parseFloat(getComputedStyle(e).fontSize) < 11).length };
+  });
+  expect(m).toEqual({ in: true, scroll: 0, cut: [], small: 0 });
+});
+
+test("the tapped pawn's card (Dec 30): switched between the players it's whole both ways; a double tap on it, or a tap beside it, never moves the piece picked up before it opened, and a premove waiting stays", { tag: "@phone-only" }, async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const card = page.getByTestId("etch-tap");
+  const pawn = (side: "you" | "them") => page.locator(`.dv-strip.dv-${side}`).getByTestId("etch-pawn");
+  // (Each scene opens with their card up: closed first.)
+  const scene = async (id: string) => {
+    await page.goto(`/?scene=${id}`);
+    await expect(card).toBeVisible({ timeout: 20_000 });
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
+  };
+  const open = async (side: "you" | "them") => {
+    await pawn(side).tap();
+    await expect(card).toHaveAttribute("aria-label", side === "them" ? /Knightowl/ : /^(?!.*Knightowl)/);
+    return card.evaluate((c) => ((r) => ({ top: r.top, whole: r.top >= 0 && r.bottom <= innerHeight }))(c.getBoundingClientRect()));
+  };
+  // Every slot of theirs full, your card open: theirs in its place would be cut off at the foot.
+  await scene("duel-etch-tap-full");
+  await open("you");
+  expect((await open("them")).whole).toBe(true);
+  // One item each: switched both ways, each card is by its own player's strip, where it opens by itself.
+  await scene("duel-etch-tap");
+  const theirs = await open("them");
+  const yours = await open("you");
+  expect(theirs.top).toBeLessThan(yours.top);
+  expect(await open("them")).toEqual(theirs);
+  expect(await open("you")).toEqual(yours);
+  // (Closed by a tap on the pawn, not on itself: the board takes the taps right after, below, where the card was too.)
+  // (Your own card is open: where it is over the board. It's their turn here, so a move made is a premove, and its squares show it.)
+  const over = (await card.boundingBox())!;
+  await pawn("you").tap();
+  await expect(card).toHaveCount(0);
+  const board = (await page.locator(BOARD_SEL.squares).boundingBox())!;
+  const middles = (sel: string) => page.locator(`${BOARD_SEL.square}${sel}`).evaluateAll((all) => all.map((e) => ((r) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 }))(e.getBoundingClientRect())));
+  const under = (at: { x: number; y: number }) => at.x > over.x && at.x < over.x + over.width && at.y > over.y && at.y < over.y + over.height;
+  /** One of your pieces picked up, and a square it can go to that the card will cover (or won't): found by picking up each in turn. */
+  const pickUp = async (covered: boolean) => {
+    for (let i = 0; i < 16; i++) {
+      await page.touchscreen.tap(board.x + ((i % 8) + 0.5) * (board.width / 8), board.y + (7.5 - Math.floor(i / 8)) * (board.height / 8));
+      const to = (await middles(".move-dest")).find((at) => under(at) === covered);
+      if (to) return to;
+    }
+    throw new Error("no such piece");
+  };
+  const picked = page.locator(`${BOARD_SEL.square}.selected`);
+  const premoved = page.locator(`${BOARD_SEL.square}.premove`);
+  const tap = (at: { x: number; y: number }) => page.touchscreen.tap(at.x, at.y);
+  for (const covered of [true, false]) {
+    const to = await pickUp(covered);
+    await expect(picked).toHaveCount(1);
+    await pawn("you").tap();
+    await expect(card).toBeVisible();
+    await expect(picked, "the piece is let go as the card opens").toHaveCount(0);
+    // (Both taps sent at once: the second comes as fast as a double tap.)
+    await Promise.all(covered ? [tap(to), tap(to)] : [tap(to)]);
+    await expect(card).toHaveCount(0);
+    await expect(premoved, covered ? "a double tap on the card" : "a tap beside it").toHaveCount(0);
+    // (After a tap on the card itself, the board's rest there; after one beside it, none.)
+    if (covered) await page.waitForTimeout(TRACKERS.cardRestMs + 50);
+  }
+  // A premove, made as ever with no card open, then a double tap on the card: it's still waiting.
+  await tap(await pickUp(true));
+  await expect(premoved).toHaveCount(2);
+  await pawn("you").tap();
+  await expect(card).toBeVisible();
+  // (The clock the board's rest reads held still between the two taps, so a slow machine's are as close together as a player's.)
+  await page.evaluate(() => ((at) => (performance.now = () => at))(performance.now()));
+  const mid = { x: over.x + over.width / 2, y: over.y + over.height / 2 };
+  await tap(mid);
+  await expect(card).toHaveCount(0);
+  await tap(mid);
+  await expect(premoved, "the second tap of a double tap on the card").toHaveCount(2);
+  await page.evaluate((ms) => ((at) => (performance.now = () => at))(performance.now() + ms), TRACKERS.cardRestMs);
+  await tap(mid);
+  await expect(premoved, "the rest over, a tap there cancels a phone's premove as ever").toHaveCount(0);
+});
+
+/** The words a pop is over in each strip (and the rank's emblem), by their own boxes, a faded one left out. Polled, until the fade is done. */
+const wordsCovered = (page: Page) =>
+  page.locator(".dv-strip").evaluateAll((strips) =>
+    strips.flatMap((s) => {
+      const at = s.querySelector(".ss-ping")!.getBoundingClientRect();
+      return [...s.querySelectorAll<HTMLElement>(".dv-name, .dv-rank, .dv-strip-emblem, .dv-mode, .dv-clock, .dv-status")]
+        .filter((e) => e.offsetWidth && getComputedStyle(e).opacity !== "0")
+        .filter((e) => ((r) => r.left < at.right && r.right > at.left)(e.getBoundingClientRect()))
+        .map((e) => `${e.className} ${e.textContent}`);
+    }),
+  );
+
+test("a pop never covers a word (Dec 30): too long for the strip's free room, it's the mark and the count, and the rank's words make way for it", async ({ page }) => {
+  for (const [width, height] of test.info().project.name === "desktop" ? [[900, 700], [1366, 768]] : [[360, 640], [390, 844]]) {
+    await page.setViewportSize({ width: width!, height: height! });
+    await page.goto("/?scene=duel-etch-pop");
+    await expect(page.getByTestId("etch-pop")).toHaveCount(2, { timeout: 20_000 });
+    for (const pop of await page.getByTestId("etch-pop").all()) await expect(pop).toBeVisible();
+    await expect.poll(() => wordsCovered(page), { message: `at ${width} × ${height}` }).toEqual([]);
+  }
+});
+
+test("a pop up before its Russian letters are in (Dec 30) is measured again as they land, wider, and still covers no word", { tag: "@phone-only" }, async ({ page }) => {
+  await page.setViewportSize({ width: 430, height: 932 });
+  await page.addInitScript(() => localStorage.setItem("brc.lang", "ru"));
+  let land = () => {};
+  const held = new Promise<void>((done) => (land = done));
+  await page.route("**/fonts/*cyrillic.woff2", async (r) => (await held, r.continue()));
+  // (The load event waits for the letters held back.)
+  await page.goto("/?scene=duel-etch-pop", { waitUntil: "commit" });
+  await expect(page.getByTestId("etch-pop")).toHaveCount(2, { timeout: 20_000 });
+  const yours = page.locator(".dv-strip.dv-you").getByTestId("etch-pop");
+  await expect(yours.locator(".ss-ping-words"), "its words fit in the device's letters").toBeVisible();
+  land();
+  await expect.poll(() => page.evaluate(() => document.fonts.check('8px "Press Start 2P"', "ЛАДЬИ"))).toBe(true);
+  await expect.poll(() => wordsCovered(page)).toEqual([]);
+});
+
+test("the end page names a round number reached, on one line of the same height, whole on the smallest phone (Dec 30)", { tag: "@phone-only" }, async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const at = async (scene: string) => {
+    await page.goto(`/?scene=${scene}`);
+    const line = page.getByTestId("scoresheets-line");
+    await expect(line).toBeVisible({ timeout: 20_000 });
+    const words = line.locator(".ss-end-words");
+    return { text: await words.innerText(), h: (await line.boundingBox())!.height, past: await words.evaluate((e) => Math.max(0, e.scrollWidth - e.clientWidth - 1)) };
+  };
+  const plain = await at("scoresheet-end");
+  expect(await at("scoresheet-end-round")).toEqual({ text: "Knights taken with a knight: you reached 1,000!›", h: plain.h, past: 0 });
+});
+
+test("a profile (Dec 30): a worn item with etchings has the Inventory's mark, and a tap shows that item's etchings; the others are as before", async ({ page }) => {
+  const etched = (id: string, etching: string, slot: number, count: number) => ({ id, etching, tier: "silver", slot, count, moves: 0, checks: 0, madeAt: 0 });
+  const profile = demoProfile({ etchings: { head: [etched("p1", "rooks", 0, 1235), etched("p2", "pawns-by-knight", 1, 412)] } });
+  await named(page, "Viewer");
+  await page.goto("/?nolanding");
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await routeProfile(page, profile);
+  await page.goto(`/profile/${profile.id}?nolanding`);
+  const tiles = page.locator(".pp-tile");
+  await expect(tiles).toHaveCount(3);
+  await expect(tiles.getByTestId("etch-mark")).toHaveCount(1);
+  // (In the picture's bottom left corner, off the words under it.)
+  const [mark, art] = await tiles.getByTestId("etch-mark").evaluate((m) => [m, m.closest(".pp-tile-art")!].map((e) => e.getBoundingClientRect()).map((r) => ({ left: Math.round(r.left), bottom: Math.round(r.bottom) })));
+  expect(mark).toEqual(art);
+  await tiles.filter({ has: page.getByTestId("etch-mark") }).click();
+  const sheet = page.getByRole("dialog", { name: "Equipped cosmetics" });
+  await expect(sheet.locator(".fd-item strong")).toHaveText(["Pirate Hat"]);
+  await expect(sheet.getByTestId("etch-row")).toHaveText([/Rooks taken\s*1,235$/, /Pawns taken with a knight\s*412$/]);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  // Back closes it too, and the profile stays.
+  await tiles.filter({ has: page.getByTestId("etch-mark") }).click();
+  await expect(sheet).toBeVisible();
+  await historyGo(page, -1);
+  await expect(sheet).toHaveCount(0);
+  await expect(tiles).toHaveCount(3);
 });

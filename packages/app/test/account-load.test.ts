@@ -68,6 +68,32 @@ describe("an account that didn't load comes back by itself (Dec 24)", () => {
   });
 });
 
+describe("the end page's etchings (Dec 30)", () => {
+  it("the line has what the server recorded for that game, whatever your profile had and whatever else was added; an etching this app doesn't know is left out", async () => {
+    vi.resetModules();
+    const a = await import("../src/account.ts");
+    const { scoresheetsMovedBy } = await import("../src/scoresheets/EndScoresheets.tsx");
+    let count = 90;
+    const etchings = () => ({ crown: [{ id: "e1", etching: "pieces", tier: "gold", slot: 0, count, moves: 0, checks: 0, madeAt: 0 }, { id: "e2", etching: "from-a-newer-app", tier: "gold", slot: 1, count, moves: 0, checks: 0, madeAt: 0 }] });
+    const plus = { count: 2, moves: 0, checks: 0 };
+    const later = { count: 9, moves: 0, checks: 0 };
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (path: string) => {
+      if (path.startsWith("/api/auth/config")) return Response.json(CONFIG);
+      if (path.startsWith("/api/scoresheets")) return asked.push(path), Response.json({ etchings: etchings(), ...(path.endsWith("?game=GAME2") ? { added: { e1: { plus, later }, e2: { plus, later } } } : {}) });
+      return Response.json({ ...PROFILE, locker: { items: [{ id: "crown", def: "fire-ice-crown", color: "pearl" }], equipped: { head: "crown" }, scoresheets: { etchings: etchings(), forges: [] } } });
+    });
+    await a.loadAccount();
+    // (An earlier game left before its end page, or another device: 100 more. Then this game's 2, a later game's 9, and the profile read
+    // again first.)
+    count = 201;
+    await a.refreshProfile();
+    expect((await scoresheetsMovedBy({}, "GAME2")).map((m) => [m.plus, m.on.map((e) => [e.id, e.count])])).toEqual([[{ e1: plus }, [["e1", 192]]]]);
+    expect(await scoresheetsMovedBy({}, "GAME3"), "a game that added nothing (or an older server): no line").toEqual([]);
+    expect(asked).toEqual(["/api/scoresheets?game=GAME2", "/api/scoresheets?game=GAME3"]);
+  });
+});
+
 describe("an account or its options answered without what they hold (Dec 24)", () => {
   afterEach(() => void vi.useRealTimers());
   it.each(["/api/me", "/api/auth/config"])("%s answering {}: it says why, and the account loads by itself once the answer is right", async (bad) => {
@@ -549,7 +575,7 @@ describe("the account's load and a solo game left (SOLO_ABANDON, Nov 22)", () =>
     for (const at of [undefined, 0]) {
       d = device(kept("u", at));
       await signOut();
-      expect(d.calls.map((c) => c.split(" ")[0])).toEqual(["/api/results", "/api/auth/logout"]);
+      expect(d.calls.map((c) => c.split(" ")[0])).toEqual(["/api/results", "/api/me", "/api/auth/logout"]);
       expect(d.kept()).toBe(false);
       d = device({});
       await loadAccount();
@@ -637,7 +663,7 @@ describe("Delete account", () => {
     vi.stubGlobal("localStorage", store);
     const replace = vi.fn();
     vi.stubGlobal("location", { replace });
-    vi.stubGlobal("fetch", async () => Response.json({ ok: true }));
+    vi.stubGlobal("fetch", async () => Response.json({ ok: true, user: account().profile?.user }));
     await deleteMyAccount();
     expect(Object.keys(store).sort()).toEqual(["other.site"]);
     expect(replace).toHaveBeenCalledWith("/");
@@ -705,7 +731,7 @@ describe("a change the server didn't save says so (Dec 24: Settings' switches an
     expect(account().profile?.chatOn).toBe(true);
   });
 
-  it("the hidden puzzles: two quick changes that both failed go back to before the first; a first choice that wasn't saved goes back to the device's", async () => {
+  it("the hidden puzzles: two quick changes that both failed go back to before the first; a first choice that wasn't saved goes back to hidden (Dec 30)", async () => {
     let profile: object = { ...PROFILE, puzzlesHidden: false };
     let up = true;
     vi.stubGlobal("fetch", async (path: string) => {
@@ -724,12 +750,12 @@ describe("a change the server didn't save says so (Dec 24: Settings' switches an
     up = false;
     await savePuzzlesHidden(false);
     expect(account().profile?.puzzlesHidden).toBe(true);
-    // (Never chosen: the device's own, shown.)
+    // (Never chosen, on the account or here: hidden.)
     profile = PROFILE;
     await loadAccount();
     expect(account().profile?.puzzlesHidden).toBeUndefined();
-    await savePuzzlesHidden(true);
-    expect(account().profile?.puzzlesHidden).toBe(false);
+    await savePuzzlesHidden(false);
+    expect(account().profile?.puzzlesHidden).toBe(true);
     clearSaid();
   });
 });
@@ -931,9 +957,10 @@ describe("the servers busy (Dec 21: 1,000 arriving at once overloaded the databa
   });
   it("another read is asked again a few times; an action never", async () => {
     const { a, s } = await busyServer();
+    // (Only its own two: another load's reads can still be on their way.)
     const calls: string[] = [];
     const real = globalThis.fetch;
-    vi.stubGlobal("fetch", (path: string, init?: RequestInit) => (calls.push(init?.method ?? "GET"), real(path, init)));
+    vi.stubGlobal("fetch", (path: string, init?: RequestInit) => (/quests|buy/.test(path) && calls.push(init?.method ?? "GET"), real(path, init)));
     const read = a.api("/api/quests").catch((e: Error) => e.message);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(await read).toBe(BUSY.message);

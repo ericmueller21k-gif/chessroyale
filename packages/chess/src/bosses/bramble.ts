@@ -2,11 +2,14 @@
  * Bramble, a honey bear with a jar and a bubble wand (BOSS_ROSTER "bramble"; Eric, Dec 27; docs/decisions/2026-12-27-bramble-rules.md).
  *
  * His passive, Honey bubbles:
- * - One is blown every `honeyEverySec` of battle time (ticksAt on Battle.now), for the whole battle, and holds nothing up. It bobs beside
- *   him until the end of his next turn, then goes over the board and pops or lands as his piece. One goes a turn; the rest wait.
- * - Its shape comes from the battle's seed (honeyOdds), a pawn until the first has landed. Whether it lands comes from the battle's own
- *   secret (landPct, at most landMax a battle), and the host is asked for a square either way, so nothing tells the two apart.
- * - It lands by Babur's guards (tiger.ts landCheck, landFrom). With a shape he can't have, or no square, it pops.
+ * - The first is blown after `honeyFirstSec` of battle time (Battle.now), then one every `honeyEverySec`, and holds nothing up. It bobs
+ *   beside him until the end of his next turn, then goes over the board and pops or lands. One goes a turn; the rest wait.
+ * - Only a pawn ever lands (Eric, Dec 30; docs/decisions/2026-12-30-bramble-bubbles.md): one of the first four bubbles, and one of the 11th
+ *   to 13th (`landIn`), or the next pawn after it that finds a square (every second bubble after it is one). The rest are for show: shapes by
+ *   honeyOdds, and all of them pop.
+ * - Which lands and every shape come from the battle's own secret, and the host is asked for a square for every pawn, so nothing tells one
+ *   that will land from one that will pop.
+ * - It lands by Babur's guards (tiger.ts landCheck, landFrom). With all his pawns, or no square, it pops.
  * - Through the quiet around an ultimate it keeps bobbing. On a tower floor where another boss adds the pieces (`noAdd`) he blows none.
  *
  * His ultimate, the Honeycomb:
@@ -27,18 +30,18 @@
  * The judge counts a caught piece as gone (combExpected), for the scores, the bots, the hints and the God King's move, and he never plays
  * a move onto the comb (kingAvoids). A turn with the comb down, a piece sealed or a bubble just landed doesn't count for fair play.
  */
-import { BOSS_POWERS, type BossPowerSettings, type BossPowerState, type BossState, type BrambleState, type HoneyComb, type PowerEvent } from "@chessroyale/core";
+import { BOSS_POWERS, type BossPowerSettings, type BossPowerState, type BossState, type BrambleState, type HoneyComb, type PowerEvent, type Settings } from "@chessroyale/core";
 import { BOSS_OPENING, boardEnd, newBoard } from "../boards.ts";
 import { layerMoves, type BoardLayer } from "../board-layer.ts";
 import type { EngineLike } from "../runner.ts";
 import { applyMove, exchangeAt, exchangeNet, keptEnPassant, kingAttacked, legalMoves, pieceAt, positionOver, sideToMove, withoutPiece } from "../rules.ts";
 import { stockfishRefuses, type MoveScore } from "../uci.ts";
-import { VALUE, calmNow, from, heldBy, logit, meterFull, other, powerRoll, testSwitch, ticksAt, to, unleashed, type Battle, type BossRules, type JudgedEvaluation, type Side } from "./base.ts";
-import { BALLOON_TEST_MOVES, bestOf, landCheck, landRefused, type BalloonAsk, type HoopsAsk } from "./tiger.ts";
+import { VALUE, calmNow, from, heldBy, logit, meterFull, other, powerRoll, testSwitch, to, unleashed, type Battle, type BossRules, type JudgedEvaluation, type Side } from "./base.ts";
+import { BALLOON_TEST_MOVES, bestOf, landCheck, type BalloonAsk, type HoopsAsk } from "./tiger.ts";
 
 export const BRAMBLE_ID = "bramble";
 type BrambleSettings = BossPowerSettings["bramble"];
-export type HoneyShape = "p" | "n" | "b" | "r";
+export type HoneyShape = "p" | "n" | "b" | "r" | "q";
 export type CombColor = "light" | "dark";
 
 /**
@@ -216,27 +219,43 @@ export async function combStays(engines: readonly EngineLike[], fen: string, cel
 
 // ---------------- His state ----------------
 
+/** The test links' ?balloon= as his bubbles' shape. */
+const TEST_SHAPE: Record<NonNullable<Settings["bossBalloonTest"]>, HoneyShape> = { pawn: "p", knight: "n", bishop: "b", rook: "r", queen: "q", fakequeen: "q" };
 const fresh = (since: number, secret: number): BrambleState => ({ since, secret, sent: 0, landed: 0, last: null, comb: null, sealed: null });
 export const brambleOf = (p: Pick<BossPowerState, "bramble"> | null | undefined): BrambleState => p?.bramble ?? fresh(0, 0);
 
-/** The shape of the bubble beside him, or the next one: a pawn until one has landed, then by honeyOdds from the battle's seed. */
-export function honeyShape(seed: number, st: Pick<BrambleState, "sent" | "landed">, s: Pick<BrambleSettings, "honeyOdds"> = BOSS_POWERS.bramble): HoneyShape {
-  if (!st.landed) return "p";
-  const r = powerRoll(seed, "honey", st.sent) * 100;
-  let edge = 0;
-  return (["p", "n", "b", "r"] as const).find((k) => r < (edge += s.honeyOdds[k])) ?? "p";
+type HoneyDraw = Pick<BrambleState, "sent" | "landed" | "secret" | "queens" | "test">;
+/** How many bubbles past the battle's next landing's own (landIn, picked from the secret) the next one to go is: 0, that one; below, not yet; null: no more land. */
+function pastPick(st: HoneyDraw, s: Pick<BrambleSettings, "landIn">): number | null {
+  const span = s.landIn[st.landed];
+  return span ? st.sent + 1 - span[0] - Math.floor(powerRoll(st.secret, "honey-land", st.landed) * (span[1] - span[0] + 1)) : null;
 }
 
-/** Whether bubble number `sent` lands, from the battle's secret. */
-export const honeyLands = (st: Pick<BrambleState, "sent" | "landed" | "secret">, s: Pick<BrambleSettings, "landPct" | "landMax"> = BOSS_POWERS.bramble): boolean =>
-  st.landed < s.landMax && powerRoll(st.secret, "honey-land", st.sent) * 100 < s.landPct;
+/**
+ * The shape of the bubble beside him, or the next one: a pawn for the one picked to land and every second one after it until one has (rooks
+ * and queens still show between them), else by honeyOdds. (From the secret, never the seed, which a screen could work it out from: a pawn
+ * that should have been a rook would be one that lands.)
+ */
+export function honeyShape(st: HoneyDraw, s: Pick<BrambleSettings, "honeyOdds" | "landIn"> = BOSS_POWERS.bramble): HoneyShape {
+  if (st.test) return st.test;
+  const past = pastPick(st, s);
+  if (past !== null && past >= 0 && past % 2 === 0) return "p";
+  const r = powerRoll(st.secret, "honey", st.sent) * 100;
+  let edge = 0;
+  const shape = (["p", "n", "b", "r", "q"] as const).find((k) => r < (edge += s.honeyOdds[k])) ?? "p";
+  return shape === "q" && !st.queens ? "r" : shape;
+}
 
-/** The test links' ?balloon= (its pawn lands every bubble that can, its fake queen pops them all), else the battle's secret. */
-const testLands = (b: Battle, st: BrambleState): boolean => (b.settings.bossBalloonTest ? b.settings.bossBalloonTest !== "fakequeen" : honeyLands(st));
+/** Whether the next bubble to go lands if it finds a square: any pawn from the one picked on. */
+export const honeyLands = (st: HoneyDraw, s: Pick<BrambleSettings, "honeyOdds" | "landIn"> = BOSS_POWERS.bramble): boolean =>
+  honeyShape(st, s) === "p" && (!!st.test || (pastPick(st, s) ?? -1) >= 0);
+
+type HoneyClock = Pick<BrambleSettings, "honeyFirstSec" | "honeyEverySec">;
+/** When he blows bubble `n` (0: the first), on the battle's clock. */
+export const honeyDueAt = (since: number, n: number, s: HoneyClock = BOSS_POWERS.bramble): number => since + 1000 * (s.honeyFirstSec + n * s.honeyEverySec);
 
 /** A bubble bobs beside him at clock time `now`: more were blown than have gone. */
-export const honeyBobs = (st: Pick<BrambleState, "since" | "sent">, now: number, s: Pick<BrambleSettings, "honeyEverySec"> = BOSS_POWERS.bramble): boolean =>
-  ticksAt(st.since, now, s.honeyEverySec * 1000).ticks > st.sent;
+export const honeyBobs = (st: Pick<BrambleState, "since" | "sent">, now: number, s: HoneyClock = BOSS_POWERS.bramble): boolean => now >= honeyDueAt(st.since, st.sent, s);
 
 /**
  * His fields for the screens (NetBossPowers.bramble): the bubbles (honeyBobs says whether one bobs now, never with `noAdd`; `shape`, that one's or the next's),
@@ -252,7 +271,7 @@ export interface BrambleView {
 }
 export function brambleView(p: BossPowerState): BrambleView {
   const st = brambleOf(p);
-  return { since: st.since, sent: st.sent, shape: honeyShape(p.seed, st), last: st.last ? { ...st.last } : null, comb: st.comb ? { cells: combCells(st.comb), left: st.comb.left } : null, sealed: st.sealed };
+  return { since: st.since, sent: st.sent, shape: honeyShape(st), last: st.last ? { ...st.last } : null, comb: st.comb ? { cells: combCells(st.comb), left: st.comb.left } : null, sealed: st.sealed };
 }
 
 export const BRAMBLE: BossRules = {
@@ -293,11 +312,13 @@ export const BRAMBLE: BossRules = {
   opening: {
     // (What a bubble does is a draw of its own from the match's random source, kept from every device.)
     // (The test switches ?stage= and ?power=honey: a bubble waiting at every turn, as Babur's balloons come ready. ?balloon=pawn: Babur's
-    // opening, a pawn gone from each side, and every bubble that can land does; ?balloon=fakequeen: the same, and every one pops.)
+    // opening, a pawn gone from each side, and every bubble that can land does; any other piece: the same, and every bubble is one and pops.)
     setUp(b, at) {
       const waiting = b.settings.bossStageTest || b.settings.bossPowerTest === "honey";
       if (b.settings.bossBalloonTest) b.boards.set(at.boardId, newBoard(at.boardId, { ...BOSS_OPENING, moves: [...BALLOON_TEST_MOVES] }, BALLOON_TEST_MOVES.length, at.generation));
-      return { bramble: fresh(b.now() - (waiting ? 1000 * BOSS_POWERS.bramble.honeyEverySec * 1000 : 0), Math.floor(b.random() * 2 ** 32)) };
+      const start = fresh(b.now() - (waiting ? 1000 * BOSS_POWERS.bramble.honeyEverySec * 1000 : 0), Math.floor(b.random() * 2 ** 32));
+      const test = b.settings.bossBalloonTest;
+      return { bramble: { ...start, queens: true, ...(test ? { test: TEST_SHAPE[test] } : {}) } };
     },
   },
   afterCrowdMove: (b, move) => brambleBattle.afterCrowdMove(b, move),
@@ -429,7 +450,7 @@ export const brambleBattle = {
     if (!sealed || !after) return setHim(b, { comb, sealed, waited: sealed ? waited : 0 }, events);
     const piece = pieceAt(fen, sealed)!.type;
     setFen(b, after);
-    setHim(b, { comb, sealed: null, waited: 0, eaten: { at: b.state.boss!.crowdMoves, square: sealed, piece } }, [...events, { kind: "combEat", turn, square: sealed, shape: piece as HoneyShape | "q" }]);
+    setHim(b, { comb, sealed: null, waited: 0, eaten: { at: b.state.boss!.crowdMoves, square: sealed, piece } }, [...events, { kind: "combEat", turn, square: sealed, shape: piece as HoneyShape }]);
   },
 
   /** The crowd's piece still sealed, for the held pieces' rule on his next move: from the very turn it was caught. */
@@ -446,7 +467,7 @@ export const brambleBattle = {
 
   /**
    * His turn's check of his bubbles, made once a turn as his move is asked for: whether one goes at the end of this turn. Then what the
-   * engines need to land it (the boss request's `balloon`), the same ask for one that will pop; null: none goes.
+   * engines need to land it (the boss request's `balloon`), the same ask for every pawn; null: none goes, or it's another piece, which pops.
    */
   honeyAsk(b: Battle): BalloonAsk | null {
     const p = live(b);
@@ -454,7 +475,7 @@ export const brambleBattle = {
     const at = b.state.boss!.crowdMoves;
     if (brambleOf(p).asked?.at !== at) setHim(b, { asked: { at, due: honeyBobs(brambleOf(p), b.now()) && !calmNow(b, true) } });
     const st = brambleOf(live(b));
-    return st.asked?.due ? { shape: honeyShape(p.seed, st), order: Math.floor(powerRoll(p.seed, "honey-order", st.sent) * 2 ** 32), blocks: [] } : null;
+    return st.asked?.due && honeyShape(st) === "p" ? { shape: "p", order: Math.floor(powerRoll(p.seed, "honey-order", st.sent) * 2 ** 32), blocks: [] } : null;
   },
 
   /** The end of his turn, his move played: a bubble due now lands on `square` (the engines' answer, checked: landCheck) or pops. */
@@ -467,8 +488,8 @@ export const brambleBattle = {
     const crowd: Side = b.state.boss!.crowdSide;
     // (The battle is over on the board: nothing more happens.)
     if (sideToMove(fen) !== crowd || boardEnd(boardOf(b)) !== null) return;
-    const shape = honeyShape(p.seed, st);
-    const after = square && testLands(b, st) && !landRefused(fen, shape, other(crowd)) ? landCheck(fen, shape, square, []) : null;
+    const shape = honeyShape(st);
+    const after = square && honeyLands(st) ? landCheck(fen, "p", square, []) : null;
     if (after) setFen(b, after);
     setHim(b, { sent: st.sent + 1, landed: st.landed + (after ? 1 : 0), asked: { at, due: false }, last: { at, shape, square: after ? square : null, gain: after ? gain : null } });
   },

@@ -24,12 +24,12 @@ import { BOARD } from "@chessroyale/core";
 import { haptic, hapticAtLift, hapticAtPress, type LiftTick } from "../haptics.ts";
 import { applyMove, isChess960Fen, pieceAt, sideToMove, touchesDark } from "@chessroyale/chess";
 import { BoardTurn, coordLabel, type QuarterTurn } from "../board-view.ts";
-import { BRUSHES, FILES, NO_MARKS, SLIDE_MS, arrowColor, boardInputs, boardSize, castleAim, cellOf, destsFor, drawArrows, follow, gestureMoves, highlightColor, inCheckDrawn, marksEmpty, pieceClass, pickedUp, pieceCloseTo, positionKey, premoveDests, premovePieces, premoveQueueTurn, promoAt, promoNow, promoPicks, premoveSquares, pressDown, promoPremoveAt, pressMove, pressUp, readPieces, refusedMove, slidePiece, squareAtPoint, stillRunning, toggleArrow, toggleSquare, userArrowShape, USER_ARROW, type BoardPiece, type Box, type PieceCode, type Premove, type Press, type PressBoard } from "./logic.ts";
+import { BOARD_SIZED, BRUSHES, FILES, NO_MARKS, SLIDE_MS, arrowColor, boardInputs, boardSize, castleAim, cellOf, destsFor, drawArrows, follow, gestureMoves, highlightColor, inCheckDrawn, marksEmpty, pieceClass, pickedUp, pieceCloseTo, positionKey, premoveDests, premovePieces, premoveQueueTurn, promoAt, promoNow, promoPicks, premoveSquares, pressDown, promoPremoveAt, pressMove, pressUp, readPieces, refusedMove, slidePiece, squareAtPoint, stillRunning, toggleArrow, toggleSquare, userArrowShape, USER_ARROW, type BoardPiece, type Box, type PieceCode, type Premove, type Press, type PressBoard } from "./logic.ts";
 import { boardRatio } from "../fit/page.ts";
 import type { BoardProps } from "./types.ts";
 import { boardMarksOn, premovesOn } from "../prefs.ts";
 import { t, type Key } from "../i18n/index.ts";
-import { addPremove, dropYours, onYours, setMarks, setQueue, yours } from "./yours.ts";
+import { addPremove, dropYours, onLetGo, onYours, resting, setMarks, setQueue, yours } from "./yours.ts";
 
 let nextPieceId = 1;
 let boards = 0;
@@ -303,6 +303,7 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
 
   // ---------------- Selecting and moving ----------------
   const selected = useRef<string | null>(null);
+  useLayoutEffect(() => onLetGo(() => ((selected.current = null), redraw())), []);
   const press = useRef<Press | null>(null);
   const pressBox = useRef<Box | null>(null);
   const pressPointer = useRef<number | null>(null);
@@ -501,7 +502,8 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
   };
 
   const pressedDown = (e: PointerEvent) => {
-    if (small) return;
+    // (Where a card over the board has just closed: yours.ts restUnder.)
+    if (small || resting(e.clientX, e.clientY)) return;
     // (A second finger: the drag in progress is let go.)
     if (press.current) {
       cancelPress();
@@ -677,15 +679,25 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
       box.style.height = `${height}px`;
       wrap.style.setProperty("--board-width", `${width}px`);
       wrap.style.setProperty("--board-height", `${height}px`);
+      // (What stands around the board takes its new width in the same frame: BOARD_SIZED.)
+      wrap.dispatchEvent(new Event(BOARD_SIZED));
     };
-    const cs = getComputedStyle(root);
-    size(parseFloat(cs.width), parseFloat(cs.height));
+    // (On the window's resize too: before anything of the new size is read or drawn. The observer runs last in that frame.)
+    const fit = () => {
+      const cs = getComputedStyle(root);
+      size(parseFloat(cs.width), parseFloat(cs.height));
+    };
+    fit();
+    addEventListener("resize", fit);
     const watch = new ResizeObserver((entries) => {
       const r = entries[entries.length - 1]!.contentRect;
       size(r.width, r.height);
     });
     watch.observe(root);
-    return () => watch.disconnect();
+    return () => {
+      removeEventListener("resize", fit);
+      watch.disconnect();
+    };
   }, []);
 
   // ---------------- Drawing ----------------

@@ -82,6 +82,8 @@ const badTower = TOWER_LINES.bad;
 const towerKind = field('"solo" or "party"', refused([null, true, 5, "", "both", [], {}], 400, badTower));
 const playerId = field("a player's id: 1 to 64 letters, digits, - or _", refused([...NOT_TEXT, "", LONG], 400, "Bad request"));
 const newPassword = field("a password long enough, not too long and not a common one", refused([...NOT_TEXT, "", "short", LONG, "password123"], 400, null));
+/** Whose session or account ends: the page's own. */
+const ownAccount = field("the account's own id", refused([...NOT_TEXT, "", "someone-else", LONG], 409, SERVER_LINES.otherAccount));
 const gone: Answer = [404, SERVER_LINES.partyClosed];
 const hidden: Answer = [404, "Not found"];
 
@@ -120,8 +122,8 @@ export const ROUTES: Row[] = [
   { method: "GET", path: "/api/auth/google/start", who: "anyone", ok: 503 },
   { method: "GET", path: "/api/auth/google/callback", who: "anyone", ok: 503 },
   { method: "POST", path: "/api/auth/guest-start", who: "anyone", body: {} },
-  { method: "POST", path: "/api/auth/logout", who: "player", body: {}, signedOut: [401, SERVER_LINES.noAccount] },
-  { method: "POST", path: "/api/auth/logout/everywhere", who: "player", body: {}, signedOut: [401, SERVER_LINES.noAccount] },
+  { method: "POST", path: "/api/auth/logout", who: "player", body: { user: "@me" }, signedOut: [401, SERVER_LINES.noAccount], fields: { user: ownAccount } },
+  { method: "POST", path: "/api/auth/logout/everywhere", who: "player", body: { user: "@me" }, signedOut: [401, SERVER_LINES.noAccount], fields: { user: ownAccount } },
   { method: "GET", path: "/api/me", who: "anyone" },
   { method: "POST", path: "/api/me", who: "anyone", body: {} },
   {
@@ -147,15 +149,16 @@ export const ROUTES: Row[] = [
   },
   {
     // (Asked by an account without an email; the code is wrong.)
-    method: "POST", path: "/api/me/email", who: "player", body: { email: "@email", code: "000000" }, ok: 400,
+    method: "POST", path: "/api/me/email", who: "player", body: { email: "@email", code: "000000", user: "@me" }, ok: 400,
     fields: {
       email: field("an email address", refused([...NOT_TEXT, "", "x", LONG], 400, SERVER_LINES.enterCode)),
       code: field("the code from the email", refused([...NOT_TEXT, "", "12345", LONG], 400, null)),
+      user: ownAccount,
     },
   },
   {
-    method: "POST", path: "/api/me/password", who: "player", body: { password: "a long password" }, first: [["POST", "/api/me/name", { name: "@name" }]],
-    fields: { password: newPassword },
+    method: "POST", path: "/api/me/password", who: "player", body: { password: "a long password", user: "@me" }, first: [["POST", "/api/me/name", { name: "@name" }]],
+    fields: { password: newPassword, user: ownAccount },
   },
   {
     method: "POST", path: "/api/me/flag", who: "player", body: { show: true, country: "US" },
@@ -169,8 +172,8 @@ export const ROUTES: Row[] = [
     method: "POST", path: "/api/me/points-back", who: "player", body: { upTo: 1 },
     fields: { upTo: field("the notice's number", refused(["x", {}, ["x"], TOO_BIG], 400, "Which notice?")) },
   },
-  { method: "GET", path: "/api/me/data", who: "player" },
-  { method: "POST", path: "/api/me/delete", who: "player", body: { confirm: "delete" }, fields: { confirm: field('"delete"', refused([...NOT_TEXT, "", "yes", LONG], 400, SERVER_LINES.confirmDelete)) } },
+  { method: "GET", path: "/api/me/data", who: "player", fields: { "?user": field("the account's own id, or none", refused(["", "someone-else", LONG], 409, SERVER_LINES.otherAccount)) } },
+  { method: "POST", path: "/api/me/delete", who: "player", body: { confirm: "delete", user: "@me" }, fields: { confirm: field('"delete"', refused([...NOT_TEXT, "", "yes", LONG], 400, SERVER_LINES.confirmDelete)), user: ownAccount } },
 
   // ---------------- The shop and the locker ----------------
   { method: "GET", path: "/api/shop", who: "player" },
@@ -201,7 +204,7 @@ export const ROUTES: Row[] = [
     fields: { lines: field("a list of quick lines you own", unread([null, true, 5, "x", {}, [null, 5, "x"]])), emoji: field("a list of emoji you own", unread([null, true, 5, "x", {}, [null, 5, "x"]])) },
   },
   { method: "GET", path: "/api/locker", who: "player" },
-  { method: "GET", path: "/api/scoresheets", who: "player" },
+  { method: "GET", path: "/api/scoresheets?game=ABCDE", who: "player", fields: { "?game": field("the code of a game of yours", unread(["", "x", LONG])) } },
   { method: "POST", path: "/api/locker/open", who: "player", body: { crate: "@crate", request: "request-open-1" }, first: [["POST", "/api/shop/key", { request: "request-key-2", price: "@keyPrice" }]], fields: { crate: field("a crate you have", none("No such crate.")) } },
   { method: "POST", path: "/api/locker/boost", who: "player", body: { request: "request-boost-1" }, ok: 400, fields: { request: field("8 to 64 letters, digits, - or _ (an older app sends none)", refused([...NOT_TEXT, "", LONG], 400, null)) } },
   { method: "POST", path: "/api/locker/pick", who: "player", body: { crate: "@bossCrate", request: "request-pick-1" }, ok: 400, fields: { crate: field("a boss's crate", none("No such crate.")) } },

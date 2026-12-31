@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
-import { inkGaps, type EdgePart } from "./board-ink.ts";
-import { BOARD_SEL, expectSameBoxes, test } from "./helpers.ts";
+import { inkGaps, inkUnderFrame, type EdgePart } from "./board-ink.ts";
+import { BOARD_SEL, expectSameBoxes, settled, test } from "./helpers.ts";
 
 /**
  * Everything around a board is one distance from it and flush with its edges, in every mode, at every key size (Eric, Dec 30: "be that same
@@ -15,8 +15,8 @@ interface Screen {
   scene: string;
   /** What stands next to the board, measured from it: `inkGaps`. Every one must be there; `on`: in that layout alone (a computer's from the tablet across; the small window has neither). */
   next: readonly (EdgePart & { on?: "phone" | "computer" })[];
-  /** What runs from the board's left edge to its right. `beside`: where the pieces taken stand beside the arrows (not a phone or the small window). */
-  flush: readonly { at: string; on?: "phone" | "computer" | "beside" }[];
+  /** What runs from the board's left edge to its right (`least`: no narrower than that, so centered on a smaller board). `beside`: where the pieces taken stand beside the arrows (not a phone or the small window). */
+  flush: readonly { at: string; on?: "phone" | "computer" | "beside"; least?: number }[];
   /** No captured pieces: a vote. */
   bare?: true;
 }
@@ -25,7 +25,8 @@ const CLOCKS = [{ what: "the clock", at: ".board-clock .bc-turn" }, { what: "the
 const TAKEN = { what: "the pieces taken", at: ".board-area .cap, .boss-dock-main > .cap" };
 const BOSS: Omit<Screen, "scene"> = {
   next: [{ what: "the boss's bar", at: ".boss-bar", box: true }, TAKEN],
-  flush: [{ at: ".boss-bar" }, { at: ".boss-dock-main" }],
+  // (His bar is never narrower than a phone's column, 360 px at most: over the smallest phone's board it's wider, centered.)
+  flush: [{ at: ".boss-bar", least: 360 }, { at: ".boss-dock-main" }],
 };
 /** Squads: what's said over the board, its letters' feet on the 7 px line (the tails of a "y" or a "p" reach 2.5 px under it: `look` draws them without); the pieces taken under it, or beside the arrows on a computer. */
 const SQUADS: Omit<Screen, "scene"> = {
@@ -42,6 +43,12 @@ const SCREENS: readonly Screen[] = [
   { scene: "boss-play", ...BOSS },
   { scene: "raid-play", ...BOSS },
   { scene: "tower-four", ...BOSS },
+  // (A floor of several bosses: the split bar's own edge, not its parts'.)
+  {
+    scene: "tower-four&boss=clown,moo,tiger",
+    next: [{ what: "the split bar", at: ".tw-bar", box: true }, TAKEN],
+    flush: [{ at: ".tw-bar", least: 360 }, { at: ".boss-dock-main" }],
+  },
   { scene: "squads-relay", next: SQUADS.next.filter((p) => p.at !== ".sq-board-no"), flush: SQUADS.flush },
   { scene: "squads-pairs", ...SQUADS },
   { scene: "squads-final", next: SQUADS.next.filter((p) => p.at !== ".sq-board-no"), flush: SQUADS.flush },
@@ -77,7 +84,7 @@ for (const { scene, next, flush, bare } of SCREENS)
             const board = box(document.querySelector(".board-area .hb-container")!);
             // (Two boards: the first one's.)
             const bars = [...document.querySelector(".board-area")!.querySelectorAll(".timer-bar")].map(box);
-            const rows = flush.map((q) => ({ q, ...box(document.querySelector(q)!) }));
+            const rows = flush.map(({ at: q, least = 0 }) => ({ q, spare: Math.max(0, (Math.min(least, innerWidth - 28) - (board.r - board.l)) / 2), ...box(document.querySelector(q)!) }));
             const boxes = [".board-area .hb-container", ".cap", ".boss-bar", ".boss-dock-main", ".boss-dock-status", ".dk-panel", ".gk-unit", ".you-pawn", ".play-footer", ".mini-tower"]
               .flatMap((q) => [...document.querySelectorAll(q)])
               .map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); });
@@ -87,13 +94,13 @@ for (const { scene, next, flush, bare } of SCREENS)
             }
             document.head.append(Object.assign(document.createElement("style"), { textContent: ".timer-bar, .gk-bubble, .bc-bubble, .you-pawn { visibility: hidden !important } .hb-container { outline: none !important; box-shadow: none !important }" }));
             return { board, bars, rows, boxes, scroll: document.scrollingElement!.scrollHeight - innerHeight };
-          }, here(flush).map((f) => f.at));
+          }, here(flush));
           const { board, bars, rows, boxes } = page0;
           expect(page0.scroll, `${at}: the page doesn't scroll`).toBeLessThanOrEqual(0);
           for (const b of bars) expect(Math.min(Math.abs(b.b - board.t), Math.abs(b.t - board.b)) + (b.b - b.t), `${at}: a clock bar on the board's edge, 4 px thick`).toBeLessThanOrEqual(4.6);
           for (const r of rows) {
-            expect(Math.abs(r.l - board.l), `${at}: ${r.q}'s left edge on the board's`).toBeLessThanOrEqual(1);
-            expect(Math.abs(r.r - board.r), `${at}: ${r.q}'s right edge on the board's`).toBeLessThanOrEqual(1);
+            expect(Math.abs(r.l + r.spare - board.l), `${at}: ${r.q}'s left edge on the board's`).toBeLessThanOrEqual(1);
+            expect(Math.abs(r.r - r.spare - board.r), `${at}: ${r.q}'s right edge on the board's`).toBeLessThanOrEqual(1);
           }
           for (const g of await inkGaps(page, pieces === "&none" ? parts.filter((p) => p.what !== TAKEN.what) : parts)) {
             expect(g.px, `${at}: ${g.what}, its distance from the board`).toBeGreaterThanOrEqual(EDGE - 1);
@@ -183,4 +190,83 @@ test("crowd-play at 360 x 640: the scoreboard shows three rows or more, none cut
     await expect.poll(rows, `${team}: rows cut at the box's foot`).toMatchObject({ cut: 0 });
     expect((await rows()).whole, `${team}: whole rows`).toBeGreaterThanOrEqual(3);
   }
+});
+
+/** The widest frame there is, Santa's Board's lights (the rank boards' are as thick over and under the board, thinner at its sides). */
+test("a framed board: nothing around the board stands on its frame, and nothing moves as it's put on, on a phone and a computer", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  for (const size of KEY_SIZES.filter((s) => s.width === 390 || s.width === 1366))
+    for (const scene of ["crowd-play&all", "raid-play&all"]) {
+      const at = `${scene}, ${size.name}`;
+      const page = await (await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile, deviceScaleFactor: 2, colorScheme: "light", reducedMotion: "reduce" })).newPage();
+      await page.addInitScript(() => localStorage.setItem("hunchess.tutorial.dismissed", "1"));
+      await page.goto(`/?scene=${scene}`);
+      await expect(page.locator(`.board-area ${BOARD_SEL.container} piece`).first()).toBeVisible({ timeout: 60_000 });
+      await page.evaluate(() => document.fonts.ready);
+      await page.addStyleTag({ content: ".timer-bar, .gk-bubble, .bc-bubble { visibility: hidden !important }" });
+      const boxes = () =>
+        page.evaluate(() =>
+          [".board-area .hb-container", ".opening-name", ".cf-stat", ".board-clock", ".cap", ".boss-bar", ".boss-dock-main", ".gk-unit", ".play-footer", ".mini-tower"]
+            .flatMap((q) => [...document.querySelectorAll(q)])
+            .map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }),
+        );
+      const without = await boxes();
+      const frame = await inkUnderFrame(page, "christmas");
+      expect(frame.top, `${at}: it has a frame`).toBeGreaterThanOrEqual(3);
+      expect(Math.max(frame.top, frame.side), `${at}: narrower than the ${EDGE} px`).toBeLessThan(EDGE);
+      expect(frame.ink, `${at}: pixels of anything else on the frame`).toBe(0);
+      expectSameBoxes(await boxes(), without, `${at}: with the framed board on, where they were without`);
+      await page.context().close();
+    }
+});
+
+/** Turning a phone or resizing a window: the first frame of the new size has everything around the board at the board's new width (Dec 31). */
+test("a resize: the first frame drawn has the rows around the board where they stay", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const phones = KEY_SIZES.filter((s) => s.mobile && s.width < 900);
+  const computers = KEY_SIZES.filter((s) => !s.mobile);
+  for (const scene of ["crowd-play&all", "raid-play&all", "tower-four&boss=clown,moo,tiger"])
+    for (const sizes of [phones, computers]) {
+      const page = await (await browser.newContext({ viewport: { width: sizes[0]!.width, height: sizes[0]!.height }, isMobile: sizes[0]!.mobile, hasTouch: sizes[0]!.mobile, reducedMotion: "reduce" })).newPage();
+      await page.addInitScript(() => localStorage.setItem("hunchess.tutorial.dismissed", "1"));
+      await page.goto(`/?scene=${scene}`);
+      await expect(page.locator(`.board-area ${BOARD_SEL.container} piece`).first()).toBeVisible({ timeout: 60_000 });
+      await page.evaluate(() => {
+        const w = window as any;
+        w.__read = () =>
+          Object.fromEntries(
+            [".board-area .hb-container", ".boss-bar", ".boss-dock-main", ".cap-line", ".play-footer", ".under-board", ".dk-panel"].flatMap((q) => {
+              const e = document.querySelector(q);
+              const r = e?.getBoundingClientRect();
+              return r?.width ? [[q, [r.x, r.y, r.width, r.height].map(Math.round)]] : [];
+            }),
+          );
+        // (Before the frame is drawn, as its first callback sees it, and right after.)
+        addEventListener("resize", () => requestAnimationFrame(() => { w.__first = { at: innerWidth, before: w.__read() }; setTimeout(() => (w.__first.drawn = w.__read())); }));
+      });
+      // (Round twice: up to the widest and back down.)
+      for (const size of [...sizes.slice(1), ...[...sizes].reverse().slice(1), ...sizes.slice(1)]) {
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await expect.poll(() => page.evaluate(() => (window as any).__first?.drawn && (window as any).__first.at)).toBe(size.width);
+        const first = await page.evaluate(() => (window as any).__first);
+        const at = `${scene}, ${size.name}`;
+        const stays = await settled(page, () => page.evaluate(() => (window as any).__read()));
+        expectSameBoxes(first.drawn, stays, `${at}: the first frame drawn`);
+        // (The lists' heights are measured in that frame, and a computer's window changes its layout in it: both by its end.)
+        const rows = (r: Record<string, number[]>) => Object.fromEntries(Object.entries(r).filter(([q]) => q !== ".under-board" && q !== ".dk-panel"));
+        if (size.mobile) expectSameBoxes(rows(first.before), rows(stays), `${at}: as the frame begins`);
+      }
+      await page.context().close();
+    }
+});
+
+/** (board-layout.spec.ts holds this online too, with whichever boss its raid draws.) */
+test("a raid in a small window against Babur, whose bar is the tallest: the scoreboard under the board keeps its rows' room", { tag: "@phone-only" }, async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 900, height: 700 }, isMobile: false, hasTouch: false, reducedMotion: "reduce" })).newPage();
+  await page.goto("/?scene=raid-play&boss=tiger&all");
+  await expect(page.locator(".mini-tower .tower-row").first()).toBeVisible({ timeout: 60_000 });
+  const list = await settled(page, () => page.locator(".mini-tower").first().evaluate((e) => { const r = e.getBoundingClientRect(); return { h: r.height, foot: r.bottom }; }));
+  expect(list.h).toBeGreaterThanOrEqual(130);
+  expect(list.foot).toBeLessThanOrEqual(700);
+  await page.context().close();
 });

@@ -10,12 +10,11 @@
  * - **The comb** (`combShown`): its cells from the view, spreading in the sweep; wiped and dried cells play their end once.
  * - **The hunt**'s stretches (`HUNT`). Where the wild bear is in them is characters/bramble-hunt.ts: it reads his drawing, and every board imports this file.
  */
-import { BRAMBLE_BEATS, honeyBobs, withoutPiece, type BrambleView, type HoneyShape } from "@chessroyale/chess";
-import { BOSS_POWERS } from "@chessroyale/core";
+import { BRAMBLE_BEATS, honeyBobs, honeyDueAt, withoutPiece, type BrambleView, type HoneyShape } from "@chessroyale/chess";
 import type { HoneyPiece } from "./characters/bramble-honey.ts";
 
 const B = BRAMBLE_BEATS;
-export const HONEY_PIECE: Record<HoneyShape, HoneyPiece> = { p: "pawn", n: "knight", b: "bishop", r: "rook" };
+export const HONEY_PIECE: Record<HoneyShape, HoneyPiece> = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen" };
 
 // ---------------- The beats (ms) ----------------
 
@@ -84,7 +83,7 @@ export function onBrambleChange(fn: () => void): () => void {
   return () => listeners.delete(fn);
 }
 /**
- * How full his honey meter is (0 to 1) on the battle's clock: the way to his next bubble. It starts over as he dips to blow one, and stays
+ * How full his honey meter is (0 to 1) on the battle's clock: the way from his last bubble (or the start) to his next one. It starts over as he dips to blow one, and stays
  * full while one that's due can't come yet (honey on the board, or the last one still beside him).
  */
 export function honeyFill(boss: BossLike, clock: number): number {
@@ -92,7 +91,8 @@ export function honeyFill(boss: BossLike, clock: number): number {
   if (!v) return 0;
   const b = shows.get(battleKey(boss))?.bubble;
   const next = b?.n === v.sent && b.at !== null ? v.sent + 1 : v.sent;
-  return Math.max(0, Math.min(1, (clock - v.since) / (BOSS_POWERS.bramble.honeyEverySec * 1000) - next));
+  const from = next ? honeyDueAt(v.since, next - 1) : v.since;
+  return Math.max(0, Math.min(1, (clock - from) / (honeyDueAt(v.since, next) - from)));
 }
 /** A new battle (BossUi.reset): nothing seen yet. */
 export function resetBramble(): void {
