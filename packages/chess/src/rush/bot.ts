@@ -46,23 +46,25 @@ const ANSWERS: Readonly<Record<PieceId | "tiny", readonly PieceId[]>> = {
   knight: ["jester", "king"],
   bishop: ["jester", "fork"],
   rook: ["broker", "clock", "pawn"],
-  queen: ["rook", "clock"],
+  queen: ["clock", "broker"],
   king: ["fork", "broker"],
-  jester: ["fork", "king"],
+  jester: ["broker", "king"],
   clock: ["pawn"],
   hand: ["pawn", "fork"],
   fork: ["clock", "fork"],
-  broker: ["fork"],
-  tiny: ["fork", "king"],
+  broker: ["broker"],
+  tiny: ["clock"],
 };
 /** Many of one kind at once: what gets the most out of it. A knight goes over pawns, and a clock or a fork takes several with it. */
 const CROWDS: Readonly<Partial<Record<PieceId | "tiny", readonly PieceId[]>>> = {
-  pawn: ["knight", "fork", "knight", "clock"],
-  tiny: ["fork", "knight"],
+  pawn: ["fork", "pawn"],
+  tiny: ["clock"],
   rook: ["knight", "bishop"],
   fork: ["clock"],
-  broker: ["fork"],
+  broker: ["broker"],
   knight: ["king"],
+  queen: ["clock", "rook"],
+  jester: ["broker"],
 };
 /** What it keeps the battle going with when it has nothing better to do. */
 const LIGHT: readonly PieceId[] = ["pawn", "pawn", "pawn", "passer"];
@@ -97,6 +99,7 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
           }
         }
         if (!memory.playing && !memory.plan.length) memory.plan = rescue(b, side, pick);
+        if (!memory.playing && !memory.plan.length && !memory.saving) memory.plan = thin(b, side, pick);
         if (!memory.playing && !memory.plan.length && !memory.saving && !resting) {
           memory.plan = attack(b, side, how.keep, memory, pick);
           if (memory.plan.length) memory.rest = b.tick + (idle(b, side) ? how.restIdle : how.rest);
@@ -159,13 +162,14 @@ function defend(b: Battle, side: Side, sees: number, memory: BotMemory, pick: Pi
     // (A rook never does, but a hand is often on its way to it.)
     if (steps > u.wind * 1.15 && far > (u.kind === "rook" ? 4500 : 1500)) continue;
     const met = b.units.some((o) => o.side === side && o.dir === forward(side) && o.wind > 0 && Math.abs(o.x - u.x) < 600 && farFrom(o, side) < far + 200);
-    if (met && (u.kind !== "queen" || far > 4000)) continue;
+    if (met && u.kind !== "queen") continue;
     const weight = (def.points * 1000) / (steps + 40);
     if (!worst || weight > worst.weight) worst = { u, weight, steps };
   }
   if (!worst) return null;
   const { u, steps } = worst;
-  memory.answered[u.id] = b.tick + 70;
+  // A queen takes several pieces to stop, so it keeps sending them.
+  memory.answered[u.id] = b.tick + (u.kind === "queen" ? 35 : 70);
   const known: UnitKind = isHero(u.kind) ? "queen" : u.kind;
   const answers = ANSWERS[known as PieceId | "tiny"].filter((p) => s.bar >= unitDef(b, side, p).cost);
   if (!answers.length) return null;
@@ -186,20 +190,17 @@ function rescue(b: Battle, side: Side, pick: Pick): Send[] {
   return lost ? [{ piece: "hand", file: fileOf(lost.x) }] : [];
 }
 
+/** Many of one kind coming: what beats that kind, on the file with the most of them. It never rests from this, as it does between attacks. */
+function thin(b: Battle, side: Side, pick: Pick): Send[] {
+  const crowd = crowdOf(b, side);
+  if (!crowd) return [];
+  const answers = (CROWDS[crowd.kind] ?? ANSWERS[crowd.kind].slice(0, 2)).filter((p) => b.sides[side].bar >= unitDef(b, side, p).cost);
+  return answers.length ? [{ piece: answers[pick(answers.length)]!, file: crowd.file }] : [];
+}
+
 /** Something of its own, once the bar holds enough to answer back as well. */
 function attack(b: Battle, side: Side, keep: number, memory: BotMemory, pick: Pick): Send[] {
   const s = b.sides[side];
-  // Many of one kind coming: what beats that kind, on the file with the most of them.
-  const crowd = crowdOf(b, side);
-  if (crowd && !memory.want && pick(100) < 60) {
-    const answers = CROWDS[crowd.kind] ?? ANSWERS[crowd.kind].slice(0, 2);
-    const piece = (memory.want = answers[pick(answers.length)]!);
-    if (s.bar >= unitDef(b, side, piece).cost + keep / 2) {
-      memory.want = null;
-      return [{ piece, file: crowd.file }];
-    }
-    return [];
-  }
   let at = pick(ATTACKS.reduce((n, [, w]) => n + w, 0));
   const piece = (memory.want ??= ATTACKS.find(([, w]) => (at -= w) < 0)![0]);
   const { cost } = unitDef(b, side, piece);

@@ -530,7 +530,8 @@ function windFriends(ev: RushEvent[], hand: Mover, ms: readonly Mover[]): void {
 function wearOff(ev: RushEvent[], u: Unit, going: boolean): void {
   const burning = statusOf(u, "burning");
   if (burning) u.hp -= burning.power ?? 1;
-  if (going) u.wind = Math.max(0, u.wind - 1);
+  // (A queen walking back keeps her wind, so one jester is never enough to stop her.)
+  if (going && !(u.kind === "queen" && u.back)) u.wind = Math.max(0, u.wind - 1);
   // (A turned piece comes back by itself. At 0 it has been turned once, and never is again.)
   if (going && u.back && --u.back === 0) turnBack(ev, u);
   if (going && u.wind === 0) ev.push({ e: "stopped", unit: u.id });
