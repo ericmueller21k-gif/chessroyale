@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 18:02Z. #1983 (50 v 50 round one, claude/crowd-oddities 67fdfb196) opened, whole run; reviewer session_01JuCWRw73h8DzQQKTxAdxQC** (brief `briefs/crowd-oddities-review.md`). Merge only on both. claude/crowd-speed goes in after it (no conflict today). **ASKED ERIC, with the before/after picture (stills/crowd-razor-b 16): build the cut screen with big pawns on computers?** On his yes: helper B builds it from its scratch patch, with checks at every size; 768x1024 "out" keeps its layout with pawns a quarter bigger.
+
 - **Dec 31, 17:59Z. #1982 (clean-up part 1: sections 10, 4 and 3's two commits; 63e77f891; +117/-3,579 before its note) in its whole run.** Helper 4's review of section 3: nothing wrong. Merge on clean. Helpers 3, 4, 5, 6 finished; 10 waits only for section 9 to review.
 
 - **Dec 31, 17:49Z. The twice-weekly bloat sweep started:** session_01JuCWRv7smk5h9pvkD1aHnA, read-only, report → notes/pipeline-audit-2026-12-31.md. Told to leave dead code to the clean-up helpers. When it reports: quick wins myself, the rest queued, a short summary to Eric.
