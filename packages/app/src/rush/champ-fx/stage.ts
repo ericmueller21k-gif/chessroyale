@@ -26,6 +26,8 @@ export interface View {
   /** How far into the next step, 0 to 1. */
   part: number;
   now: number;
+  /** Where a piece is drawn, in the rules' own measure, if that isn't just where the rules have it. */
+  seen?(id: number): Spot | undefined;
 }
 
 /** Where something was a step ago and is now. */
@@ -245,6 +247,8 @@ export class Stage {
   }
   /** Where it is between two steps. */
   private place(v: View, id: number): Spot {
+    const seen = v.seen?.(id);
+    if (seen) return seen;
     const t = this.tracks.get(id)!;
     const k = t.tick === this.tick ? v.part : 1;
     return { x: t.x0 + (t.x1 - t.x0) * k, y: t.y0 + (t.y1 - t.y0) * k };
