@@ -11,7 +11,6 @@ import {
   blockPlayer,
   cancelFriendRequest,
   dismissInvite,
-  friendsBadge,
   hideToast,
   inviteMode,
   invitePlayer,
@@ -27,7 +26,6 @@ import {
   friendsLoading,
 } from "../friends.ts";
 import { FdButton } from "./FrontDoor.tsx";
-import { useMedia } from "./QuickChat.tsx";
 import { PlayerName } from "./PlayerName.tsx";
 import { ago } from "../public-profile.ts";
 import { rich } from "../i18n/rich.ts";
@@ -141,38 +139,6 @@ export function FriendsBadge({ n }: { n: number }) {
       {t("friends.new", { n })}
     </span>
   ) : null;
-}
-
-/** The computer's live panel: friends who are online (with Invite), above the players online. */
-export function FriendsPanel({ onOpen }: { onOpen: () => void }) {
-  // (The live panel is a computer's: a phone never draws or refreshes it.)
-  const computer = useMedia("(min-width: 1024px)");
-  const { state, status } = useFriends(computer);
-  const [note, setNote] = useState<string | null>(null);
-  if (!computer || status === "off" || status === "signIn") return null;
-  const online = state?.friends.filter((f) => f.online) ?? [];
-  return (
-    <section class="fd-section fr-panel" aria-labelledby="fr-panel-label">
-      <div class="fr-panel-head">
-        <h2 class="fd-label" id="fr-panel-label">
-          {t("friends.head")}
-        </h2>
-        <FriendsBadge n={friendsBadge()} />
-        <button type="button" class="fd-link fr-all" onClick={onOpen}>
-          {t("friends.all")}
-        </button>
-      </div>
-      {state && !state.friends.length && <p class="fd-note">{t("friends.tapToAdd")}</p>}
-      {state && !!state.friends.length && !online.length && <p class="fd-note">{t("friends.noneOnline")}</p>}
-      {online.slice(0, FRIENDS.panelMax).map((f) => (
-        <FriendRow key={f.id} f={f}>
-          <InviteButton uid={f.id} onNote={setNote} />
-        </FriendRow>
-      ))}
-      {online.length > FRIENDS.panelMax && <p class="fd-note">{t("friends.moreOnline", { n: online.length - FRIENDS.panelMax })}</p>}
-      {note && <p class="fd-note">{note}</p>}
-    </section>
-  );
 }
 
 /** "9 min left". */
