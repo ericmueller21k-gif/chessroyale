@@ -5,22 +5,29 @@
  *     (judge.ts's Side), the first GAMES of each. Improvers (a rise of 150 or more over their games read) are kept on purpose.
  *   - `run <slot> <slots>`: each side through the game's own judge and Maia's pricing (judge.ts judgeSide), and a second engine (the
  *     full network, OTHER_NODES) giving its three best moves in each judged position: what an engine other than the judge's would play.
+ *   - `keys`, `batch`, `open <dir>`: many more on GitHub's runners (batch.yml). Each shard reads its own stretch of the month, picks
+ *     players with GAMES games or more there (evenly over the rating bands and improvers, by a hash of the name), and judges whole
+ *     players until MINUTES are up. No list of games goes up with the job, and what comes back is sealed (seal.ts) under IDEAS_PUB,
+ *     whose private half stays in the cache; `open` adds an unzipped artifact's players to it.
  * The cache is never committed (packages/sim/data/anticheat-real/ is gitignored); nothing here prints a name.
  *
- *   ANTICHEAT_MONTH=2026-08 npx tsx packages/sim/scripts/anticheat-ideas/data.ts players | games | labels | run 0 4
+ *   ANTICHEAT_MONTH=2026-08 npx tsx packages/sim/scripts/anticheat-ideas/data.ts players | games | labels | run 0 4 | keys | batch | open <dir>
  */
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { zstdDecompressSync } from "node:zlib";
 import { DEFAULT_SETTINGS, RANKED_1V1 } from "@chessroyale/core";
 import { duelAnchor } from "@chessroyale/anticheat";
-import { HumanUciEngine } from "@chessroyale/chess";
+import { HumanUciEngine, type UciEngine } from "@chessroyale/chess";
 import { STOCKFISH_FULL_BUILD, createNodeEngine } from "@chessroyale/chess/node";
 import { duelPositions } from "@chessroyale/chess/duel";
 import { maiaProcess } from "../../src/maia-process.ts";
-import { CACHE, MONTH, fnv1a, speedOf, splitOf, type Speed } from "../anticheat-real/common.ts";
-import { judgeSide, toUci, type Side } from "../anticheat-real/judge.ts";
-import { download, fileSize } from "../anticheat-real/scan.ts";
+import { CACHE, MONTH, ROOT, fnv1a, speedOf, splitOf, type GameRec, type Speed } from "../anticheat-real/common.ts";
+import { judgeSide, toUci, type Judged, type Side } from "../anticheat-real/judge.ts";
+import { CHUNK, chunkGames, download, fileSize } from "../anticheat-real/scan.ts";
+
+import { Sealed, makeKeys, sealedFiles, unseal } from "../anticheat-real/seal.ts";
 
 const num = (k: string, d: number) => Number(process.env[k] ?? d);
 export const DIR = CACHE + "ideas/";
@@ -138,12 +145,7 @@ async function games(): Promise<void> {
     }
     if (sides.length < GAMES) continue;
     // An improver: some run of GAMES games ending 150 or more above where it began. Read there; anyone else from their first game.
-    let start = 0;
-    let rise = 0;
-    for (let i = 0; i + GAMES <= sides.length; i++) {
-      const up = sides[i + GAMES - 1]!.rating - sides[i]!.rating;
-      if (up > rise) (rise = up), (start = i);
-    }
+    const { start, rise } = steepest(sides.map((x) => x.rating));
     const set = count[band]! < PER_BAND ? "R" : rise >= 150 ? "I" : null;
     if (!set || (set === "I" && improvers >= IMPROVERS)) continue;
     set === "R" ? count[band]!++ : improvers++;
@@ -167,6 +169,23 @@ async function labels(): Promise<void> {
   console.log(`${keys.length} players: ${v.filter((x) => x?.tos).length} marked, ${v.filter((x) => x?.closed && !x.tos).length} closed, ${v.filter((x) => !x).length} missing`);
 }
 
+async function engines() {
+  const s = DEFAULT_SETTINGS;
+  const engine = await createNodeEngine({ nodes: s.engineNodes, hashMb: s.engineHashMb });
+  const other = await createNodeEngine({ nodes: OTHER_NODES, hashMb: 32 }, STOCKFISH_FULL_BUILD);
+  const maia = new HumanUciEngine(maiaProcess());
+  if (!(await maia.init(180_000))) throw new Error(`Maia didn't load: ${maia.error}`);
+  return { engine, other, maia };
+}
+
+/** judge.ts's judgeSide, and the second engine's three best moves in each judged position (`other`). */
+async function judgeWith(side: Side, engine: UciEngine, other: UciEngine, maia: HumanUciEngine): Promise<Judged[]> {
+  const out = await judgeSide(side, engine, async () => maia);
+  const fens = duelPositions(side.moves);
+  for (const j of out as (Judged & { other?: string[] })[]) if (j.m) j.other = (await other.topMovesAt(fens[j.ply]!, 3, OTHER_NODES)).map((x) => x.move);
+  return out;
+}
+
 async function run(slot: number, slots: number): Promise<void> {
   const done = new Set<string>();
   for (const f of readdirSync(DIR).filter((x) => /^judged-\d+\.jsonl$/.test(x)))
@@ -176,11 +195,7 @@ async function run(slot: number, slots: number): Promise<void> {
       } catch {
         // (A line cut off by a stop: judged again.)
       }
-  const s = DEFAULT_SETTINGS;
-  const engine = await createNodeEngine({ nodes: s.engineNodes, hashMb: s.engineHashMb });
-  const other = await createNodeEngine({ nodes: OTHER_NODES, hashMb: 32 }, STOCKFISH_FULL_BUILD);
-  const maia = new HumanUciEngine(maiaProcess());
-  if (!(await maia.init(180_000))) throw new Error(`Maia didn't load: ${maia.error}`);
+  const { engine, other, maia } = await engines();
   const t0 = Date.now();
   let sides = 0;
   // (Everybody's first games first, so a stop leaves every player read equally far. The list is read again as `games` adds to it.)
@@ -197,9 +212,7 @@ async function run(slot: number, slots: number): Promise<void> {
     idle = 0;
     for (const side of mine.slice(0, 6)) {
       done.add(side.key + ":" + side.g);
-      const out = await judgeSide(side, engine, async () => maia);
-      const fens = duelPositions(side.moves);
-      for (const j of out as (typeof out[number] & { other?: string[] })[]) if (j.m) j.other = (await other.topMovesAt(fens[j.ply]!, 3, OTHER_NODES)).map((x) => x.move);
+      const out = await judgeWith(side, engine, other, maia);
       appendFileSync(DIR + `judged-${slot}.jsonl`, JSON.stringify({ key: side.key, g: side.g, plies: out }) + "\n");
       if (++sides % 20 === 0) console.log(`slot ${slot}: ${sides} sides, ${((Date.now() - t0) / 1000 / sides).toFixed(1)} s a side`);
     }
@@ -208,11 +221,99 @@ async function run(slot: number, slots: number): Promise<void> {
   process.exit(0);
 }
 
+/** The run of GAMES games that rises most, and by how much. */
+function steepest(ratings: number[]): { start: number; rise: number } {
+  let best = { start: 0, rise: 0 };
+  for (let i = 0; i + GAMES <= ratings.length; i++) {
+    const rise = ratings[i + GAMES - 1]! - ratings[i]!;
+    if (rise > best.rise) best = { start: i, rise };
+  }
+  return best;
+}
+
+async function batch(): Promise<void> {
+  const [k, n] = (process.env.SHARD ?? "0/1").split("/").map(Number) as [number, number];
+  const size = fileSize();
+  const chunks = Math.floor(size / CHUNK);
+  const first = Math.floor(((k + 0.5) / n) * chunks);
+  const by = new Map<string, { rec: GameRec; side: "w" | "b" }[]>();
+  for (let c = first; c < Math.min(chunks, first + num("STRETCH", 3)); c++)
+    await chunkGames(c, size, tmpdir() + `/ideas-${k}.zst`, (rec) => {
+      for (const side of ["w", "b"] as const) {
+        const key = `${(side === "w" ? rec[3] : rec[4]).toLowerCase()}|${speedOf(rec[2])}`;
+        by.set(key, [...(by.get(key) ?? []), { rec, side }]);
+      }
+    });
+  const rated = (x: { rec: GameRec; side: "w" | "b" }) => (x.side === "w" ? x.rec[5] : x.rec[6]);
+  const groups: { key: string; set: "R" | "I"; band: number; start: number }[][] = [...BANDS, 0].map(() => []);
+  for (const [key, g] of by) {
+    if (g.length < GAMES) continue;
+    g.sort((x, y) => x.rec[1] - y.rec[1]);
+    const up = steepest(g.map(rated));
+    const band = BANDS.filter((x) => rated(g[0]!) >= x).length - 1;
+    if (band < 0) continue;
+    if (up.rise >= num("RISE", 100)) groups[BANDS.length]!.push({ key, set: "I", band, start: up.start });
+    else groups[band]!.push({ key, set: "R", band, start: 0 });
+  }
+  for (const g of groups) g.sort((x, y) => fnv1a(x.key + "#ideas") - fnv1a(y.key + "#ideas"));
+  console.log(`shard ${k}/${n}: players by band, then improvers: ${groups.map((g) => g.length).join("/")}`);
+  mkdirSync(ROOT + "reports/anticheat-ideas", { recursive: true });
+  const out = new Sealed(ROOT + `reports/anticheat-ideas/part-${k}.sealed`, process.env.IDEAS_PUB ?? "");
+  const { engine, other, maia } = await engines();
+  const rd = RANKED_1V1.rating.minRd;
+  const until = Date.now() + num("MINUTES", 70) * 60_000;
+  let done = 0;
+  for (let i = 0; Date.now() < until && groups.some((g) => i < g.length); i++)
+    for (const g of groups) {
+      const p = g[i];
+      if (!p || Date.now() >= until) continue;
+      const key = p.key.split("|")[0]!;
+      const sides: (Side & { set: string; band: number; plies: Judged[] })[] = [];
+      for (const [j, x] of by.get(p.key)!.slice(p.start, p.start + GAMES).entries()) {
+        const { rec, side } = x;
+        const moves = toUci(rec[11].split(" "));
+        const [base, inc] = rec[2].split("+").map(Number) as [number, number];
+        const lv = duelAnchor({ r: rated(x), rd }, null);
+        // (Past Maia's range the game reads its own bars, which these ideas don't change.)
+        if (!moves || lv.above) continue;
+        const clock = rec[12].map((_, t) => (t >= 2 ? rec[12][t - 2]! : base));
+        const think = rec[12].map((c, t) => Math.max(0, Math.round((clock[t]! - c + (t >= 2 ? inc : 0)) * 1000)));
+        const s: Side = { key, group: "clean", split: splitOf(key), title: "", g: rec[0], at: rec[1], tc: rec[2], side, n: j, rating: rated(x), opp: side === "w" ? rec[6] : rec[5], score: side === "w" ? rec[9] : 1 - rec[9], then: null, level: lv.level, above: false, rd, moves, think, clock, ev: null, term: rec[10] };
+        sides.push({ ...s, set: p.set, band: p.band, plies: await judgeWith(s, engine, other, maia) });
+      }
+      if (sides.length) out.line(JSON.stringify(sides));
+      if (++done % 5 === 0) console.log(`shard ${k}/${n}: ${done} players`);
+    }
+  console.log(`shard ${k}/${n} done: ${done} players`);
+  process.exit(0);
+}
+
+/** An unzipped artifact's players, into the cache as `games` and `run` leave theirs. */
+function open(dir: string): void {
+  const have = new Set(readFileSync(DIR + "sides.jsonl", "utf8").split("\n").filter(Boolean).map((l) => (JSON.parse(l) as Side).key));
+  let players = 0;
+  let sides = 0;
+  for (const f of sealedFiles(dir, "part-"))
+    for (const l of unseal(f, DIR + "key.pem")) {
+      const g = JSON.parse(l) as (Side & { plies: Judged[] })[];
+      if (have.has(g[0]!.key)) continue;
+      have.add(g[0]!.key);
+      players++;
+      sides += g.length;
+      appendFileSync(DIR + "sides.jsonl", g.map(({ plies: _p, ...x }) => JSON.stringify(x)).join("\n") + "\n");
+      appendFileSync(DIR + "judged-99.jsonl", g.map((x) => JSON.stringify({ key: x.key, g: x.g, plies: x.plies })).join("\n") + "\n");
+    }
+  console.log(`${players} players and ${sides} sides added`);
+}
+
 const [mode, a, b] = process.argv.slice(2);
 if (process.argv[1]?.endsWith("anticheat-ideas/data.ts")) {
   if (mode === "players") await players();
   else if (mode === "games") await games();
   else if (mode === "labels") await labels();
+  else if (mode === "keys") console.log(makeKeys(DIR));
+  else if (mode === "batch") await batch();
+  else if (mode === "open") open(a!);
   else if (mode === "run") await run(Number(a), Number(b));
   else throw new Error("players | games | run <slot> <slots>");
 }
