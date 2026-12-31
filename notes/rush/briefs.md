@@ -78,3 +78,25 @@ changing hands; a comeback from 8 behind possible about one time in five; a begi
 first-minute knockout; every card worth its price at its level; heroes exciting and answerable. Keep each run to a few minutes, run parts side by
 side. Numbers live in `RUSH` (core's settings) and belong to rules: send the director a short table (now → proposed, and what it fixes), and
 rules puts them in. Say what the small players can't tell you, since a real person's hands decide in the end.
+
+**8. Feel** (`claude/rush-feel`, from `claude/rush-next`)
+Eric, Dec 31: "Keep testing and balancing … no rush tho, wanna have it done well and feel good, not clunky." He plays it only once this is done.
+Play it as a person would, by touch at 390x844 and with a mouse at 1366x768, and film it frame by frame (60 a second, the CPU at full speed and at a
+quarter). Look for everything that feels late, stiff, sudden, unclear or cheap, then fix it, worst first. The list to go through, each measured
+before and after:
+- **The hand.** A press answers in the next frame (the piece sinks, the notch starts, a tick you can hear). A quick tap does something sensible.
+  Letting go sends at once. A thumb that slides a little doesn't cancel. The arrow goes where you point without lag and is always clear.
+- **Walking.** Smooth between the rules' 50 ms steps at any frame rate, no jitter when pieces push, no popping apart, each piece with a gait of
+  its own (a pawn trots, a rook grinds, a knight hops with weight in its landing). Winding down looks tired before it stops.
+- **Contact.** A shove, a stomp, a turn, a hit and a fall each read at a glance, with a small squash or shake and their own sound, never a flash
+  of the whole screen. The hits that matter feel bigger than the ones that don't.
+- **Points.** Crossing over is the best moment: a clear pop, the number, a sound that grows with the points. You always know who scored.
+- **Cards.** Picking, aiming and playing a card takes one motion, shows where it will land before you let go, and can be taken back. A card you
+  can't pay for says so by looks, not by silence. A hero's drop is an event (under 1.2 s, and the battle doesn't stop for it).
+- **Rhythm.** The first ten seconds have something to do; no stretch over about 5 s where a player only waits; the last 30 s feel tight.
+- **Clear.** With 40 pieces on the board you can still tell yours from theirs, and what a piece is, in half a second, on a phone.
+- **Between.** PLAY to playing, the end, Play again and Back: no flash, no jump, nothing that shifts.
+Rules: simple beats flashy (CLAUDE.md), nothing hidden and nothing shifts, no shadows, no new download over 100 KB, 60 frames a second at full
+speed. Changes to how pieces fight (RUSH's numbers, sim.ts) go to the director with the reason and a number; drawing, timing on screen, sounds
+and controls are yours. Tell the screen's helper nothing directly: through the director. Deliver: the sha, a table (what felt wrong, what you
+did, before → after), and two real-time clips of 30 s with sound (phone and computer, a person's play, not two computers) on `stills/rush-feel`.
