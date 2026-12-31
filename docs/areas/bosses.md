@@ -553,7 +553,7 @@ below):
   (phase 2 to follow) until the results, what the screens show (NetMatch and SoloMatch `standings()`, through `phase2Standings` in
   recluse-phase2.ts) has each board's player in, first, with phase 1's points, and once their board ends its result after the name
   (RaceTower's `t-board`: Won, Lost, Drawn; a phone panel's small rows ✓, ✕, ½); everyone else as they were, someone who left a
-  board out. A computer's table lists the four; a phone's Players tab too, its four rows sharing the box's height (their text 12 to 16 px), and the narrow column beside chat their names; no place numbers anywhere in his room (RaceTower `room`, MiniTower `partyRowFor`; Eric, Dec 6: [2026-12-07-hidden-boss-players-box.md](../decisions/2026-12-07-hidden-boss-players-box.md)). Tests: `chess/test/recluse-phase2.test.ts`, `server/test/recluse-online.test.ts`, `app/test/recluse-online.test.ts`,
+  board out. A computer's table lists the four; a phone's Players tab too, its four rows sharing the box's height (their text 12 to 16 px; a tower party's four too, 22 px at most: `partyRowFor`), and the narrow column beside chat their names; no place numbers anywhere in his room (RaceTower `room`, MiniTower `partyRowFor`; Eric, Dec 6: [2026-12-07-hidden-boss-players-box.md](../decisions/2026-12-07-hidden-boss-players-box.md)). Tests: `chess/test/recluse-phase2.test.ts`, `server/test/recluse-online.test.ts`, `app/test/recluse-online.test.ts`,
   `app/test/recluse-phase2.test.ts` ("the scoreboard"), `e2e/hidden-boss-room.spec.ts`.
 - **The result after phase 2** (Nov 14, visual check #12; [decision](../decisions/2026-11-14-recluse-phase2-result.md)): where everyone
   in the match played a board (his room's fight: `phase2Headline`, the match's players no more than the boards) the headline is the
@@ -993,7 +993,7 @@ below):
   paints all ten bulbs; the battle's poses show all ten lit).
 - **The dock under the board, every boss battle** (Eric, Oct 15; DECISIONS.md, "The boss dock after Eric's Hidden Boss
   playtest"): the row (« status ») exactly the board's width, under its left and right edges, on every screen (BossDock
-  measures the board as drawn, before the first paint and on every resize: `lineUpWithBoard`, `--dk-left`, `--dk-w`).
+  measures the board as drawn, before the first paint and on every resize: `lineUpWithBoard`, `--dk-left`, `--dk-w`). The pieces taken stand beside its arrows, or on their own line over it on a phone and at 900 px (`--cap-room`; [board.md](board.md)). His bar has 360 px, or the phone's column: at 360 × 640 it's wider than the board (`--bar-w`, Dec 30).
   **No line above the board** on a boss screen (Eric, Oct 24: "the BOSS BATTLE line has no purpose"; the board starts
   under the boss bar): what it said is in the dock's line, or gone, decided in `docs/decisions/2026-10-24-boss-screens.md`.
   In the box, the words centered and, at its right, **your clock** (`DockClock`): bold, m:ss rounded up as the big 3-2-1
