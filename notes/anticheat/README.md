@@ -56,14 +56,15 @@ True texts only: "Trading isn't available right now.", "You can't join a party r
 5. Somebody who stops in the pool gets out as fast as an honest player: accepted. In the 1 v 1 lane's first table a second free stay, stricter or not, is worse than sending a second pooling to a person, as today.
 6. Squads has no data of its own; the crowd rests mostly on simulated people.
 7. Two devices scoring a game could agree on a wrong number: our host will re-score a few random moves (planned).
-8. Things that aren't engines: win trading, second accounts, losing on purpose. A lane since tonight.
+8. Nobody has measured players back after a break, or one player at two speeds.
+9. Things that aren't engines: win trading, second accounts, losing on purpose. A lane since tonight.
 
 ## Tried and dead (don't redo without a new reason)
 - One threshold per match in the crowd, and a review by the best one or two matches: piles up honest strong players. Replaced by the average of the newest 10 (claude/fair-reviews).
 - Think time as evidence by itself (the December run on real games): separates too poorly.
-- Deep-checking only a side's heaviest moves: hardly better than the devices' numbers (90% against 88%; the full check 97%). A quarter of the nodes on every move looks as good at a quarter of the time: needs hundreds of honest sides.
+- Deep-checking only a side's heaviest moves: no better than the devices' numbers (48 games of one player each: 93% against 94%, the full check 94% too). A quarter of the nodes on every move looks as good at a quarter of the time: needs hundreds of honest sides.
 - Counting clean moves alone to leave the pool (every 30%-user got out at 80 moves). It has to be evidence toward a person.
-- From the ideas lane: a player's own earlier games as the baseline, easy moves as the baseline for hard ones, times that don't follow difficulty (details on its page).
+- First look only, the ideas lane's 600 players decide: a player's own earlier games as the baseline, easy moves as the baseline for hard ones, times that don't follow difficulty (details on its page).
 - Simulated honest players to measure the honest rate: too odd. Honest rates come from real people's games (Lichess open database, names dropped).
 
 ## Lessons for every lane
@@ -71,6 +72,7 @@ True texts only: "Trading isn't available right now.", "You can't join a party r
 - Simulated catch rates look much better than real ones. Always say which kind a number is, on how many players, and against which honest people.
 - What the exam can show: with both exams together and nobody flagged, at most 1.0 honest player per 1,000 over 30 games, 3.0 over 60, 6.0 over 90. A claim stands beside today's rules on the same people, never alone.
 - D1 refuses a LIKE pattern over 50 bytes; the unit tests' database doesn't yet (a review on Dec 31 caught it).
+- Compare every idea at an EQUAL HONEST RATE on people it never saw, never at today's bars: most first gains vanished that way.
 
 ## Who's on what
 | Lane, page | Branch | Session |
