@@ -126,13 +126,16 @@ test("Bots off: people only, it waits; one tap switches to Default, keeping your
   expect(await seats(page)).toBe(2);
   // Someone with Default meanwhile gets a lobby of their own (never this one).
   const def = await (await browser.newContext()).newPage();
+  const gone = new Promise<void>((done) => def.on("websocket", (ws) => ws.on("framesent", (f) => String(f.payload).includes('"t":"leave"') && ws.on("close", () => done()))));
   await def.goto(`/?debug&pool=${q}`);
   await pickMode(def);
   await def.getByRole("button", { name: "PLAY", exact: true }).click();
   await expect.poll(() => code(def)).toBeTruthy();
   expect(await code(def)).not.toBe(first);
   // (Out of the queue, its seat free again: a seat kept would be someone to compare ranks with, and the match would count.)
+  // (Its goodbye said before the page closes: closed right after the tap on a slow machine, the seat was kept. Main's run of Dec 31.)
   await leaveQueue(def);
+  await gone;
   await def.close();
 
   // One tap: Default, your place kept (you've waited more than a minute's worth here, so the bots come in moments).
