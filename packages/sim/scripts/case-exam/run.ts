@@ -8,9 +8,10 @@
  *   npx tsx packages/sim/scripts/case-exam/run.ts marks <out dir> <reader's 30,60,90 files> [--kept a,b]
  */
 import { appendFileSync, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { createGzip, gunzipSync } from "node:zlib";
 import { pathToFileURL } from "node:url";
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 import { finished } from "node:stream/promises";
 import { parseArgs } from "node:util";
 import { mulberry32 } from "@chessroyale/core";
@@ -30,6 +31,8 @@ export interface Person {
   tags: string[];
   extra?: string;
   weight: number;
+  /** In the third with the second engine's read, whose games engine users are planted in (more active players than the rest). */
+  alt?: boolean;
   mark?: string;
 }
 /** One line of the answers. */
@@ -45,6 +48,7 @@ export interface Answer {
   tags: string[];
   band: number | string;
   weight: number;
+  alt?: boolean;
 }
 
 const BUCKETS = 32;
@@ -55,7 +59,7 @@ const SPIKES = 2;
 export function* cast(people: Iterable<{ who: Person; lines: Line[] }>, bases: ReadonlyMap<number, readonly Kind[]>, number: (key: string) => number, seed: number): Generator<{ answer: Answer; lines: Line[] }> {
   for (const { who, lines } of people) {
     const own = [...lines].sort((a, b) => a.n - b.n);
-    const same = { set: who.set, base: number(`${who.p}`), tags: who.tags, band: who.band };
+    const same = { set: who.set, base: number(`${who.p}`), tags: who.tags, band: who.band, alt: !!who.alt };
     const shown = (ls: readonly Line[], p: number) => ls.map((l, n) => ready(l, p, n));
     yield { answer: { p: same.base, ...same, mark: who.mark ?? "clean", weight: who.extra ? 0 : who.weight }, lines: shown(own, same.base) };
     for (const kind of bases.get(who.p) ?? []) {
@@ -119,7 +123,9 @@ async function make(sealed: string, table: string, key: string, out: string, per
   const games = new Map<number, number>();
   const second = new Set<number>();
   let bad = 0;
-  for (const f of readdirSync(sealed, { recursive: true }).map(String).filter((x) => x.endsWith(".sealed")).sort())
+  // (By file name, whatever folders they came in: the same parts, table, kinds and seed give everybody the same files.)
+  const parts = readdirSync(sealed, { recursive: true }).map(String).filter((x) => x.endsWith(".sealed")).sort((x, y) => (basename(x) < basename(y) ? -1 : 1));
+  for (const f of parts)
     for (const text of unseal(`${sealed}/${f}`, key)) {
       const l = JSON.parse(text) as Line & { error?: string };
       if (l.error || !people.has(l.p)) {
@@ -156,10 +162,11 @@ async function make(sealed: string, table: string, key: string, out: string, per
   for (const lines of seated.all()) if (!gz.write(lines.map((l) => JSON.stringify(l) + "\n").join(""))) await new Promise((r) => gz.once("drain", r));
   gz.end();
   await finished(file);
-  writeFileSync(`${out}/answers.jsonl`, answers.sort((a, b) => a.p - b.p).map((a) => JSON.stringify(a) + "\n").join(""));
+  const text = answers.sort((a, b) => a.p - b.p).map((a) => JSON.stringify(a) + "\n").join("");
+  writeFileSync(`${out}/answers.jsonl`, text);
   raw.done();
   // (Seated stays: `today` reads it a part at a time.)
-  console.log(`${games.size} people (${second.size} with the second engine's read, ${full.length} with 30 games), ${answers.length - games.size} engine users, ${bad} lines left out`);
+  console.log(`${games.size} people (${second.size} with the second engine's read, ${full.length} with 30 games), ${answers.length - games.size} engine users, ${bad} lines left out; answers ${createHash("sha256").update(text).digest("hex").slice(0, 16)}`);
 }
 
 const read = (file: string) => new Map(rowsOf<{ p: number; flag: boolean; engine: number; enough: boolean }>(file).map((r) => [r.p, r]));
@@ -187,7 +194,8 @@ async function main(): Promise<void> {
   } else if (a[0] === "marks") {
     const now = new Map(rowsOf<{ p: number; at: Partial<Record<Upto, Reading>> }>(`${a[1]}/today.jsonl`).map((r) => [r.p, r.at]));
     const reader = a[2]!.split(",").map(read);
-    const sitters = rowsOf<Answer>(`${a[1]}/answers.jsonl`).map((x): Sitter => ({
+    const answers = rowsOf<Answer>(`${a[1]}/answers.jsonl`);
+    const sitters = answers.map((x): Sitter => ({
       p: x.p, base: x.base, kind: x.kind ?? null, rating: Number(x.band) || 0, speed: "", tags: x.tags, weight: x.weight,
       at: Object.fromEntries(GAMES.flatMap((g, i) => {
         const [t, r] = [now.get(x.p)?.[g], reader[i]?.get(x.p)];
@@ -197,6 +205,11 @@ async function main(): Promise<void> {
     const kept = (v.kept ?? "").split(",").filter(Boolean);
     const spikes = KINDS.filter((k) => k.story === "spikes").map((k) => k.name);
     for (const m of marks(sitters, { kept, spikes, light: ["10% of moves"], rows: ["new", "improver", "prepared", "strong"] })) console.log(`${m.met ? "met " : "MISS"}  ${m.mark}: ${m.seen}`);
+    const third = new Set(answers.filter((x) => x.alt).map((x) => x.p));
+    for (const g of GAMES) {
+      const [h, same] = [honest(sitters.filter((s) => s.weight > 0), g), honest(sitters.filter((s) => third.has(s.p)), g)];
+      console.log(`honest, ${g} games: per 1,000 of the month's players ${h.weighted.reader.toFixed(1)} (today's ${h.weighted.today.toFixed(1)}); in the third engine users come from ${same.reader} of ${same.n} (today's ${same.today})`);
+    }
     // (A player's band is its lowest rating: the table's own bands.)
     for (const [name, low, high] of [["under 1200", 0, 1200], ["1200 to 1800", 1200, 1800], ["1800 to 2400", 1800, 2400], ["2400 and over", 2400, 9999]] as const) {
       const band = sitters.filter((s) => s.rating >= low && s.rating < high);
