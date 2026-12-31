@@ -1,6 +1,6 @@
 /**
  * The kingpin's crew (Eric's design, Nov 10; drawn by hand on the weekly plan usage): five zebras who run "just a bakery".
- * All one zebra (zebra-rig.ts), each dressed his own way so he's known at a glance; the kingpin (boss-zebra) is the sixth.
+ * All one zebra (characters/zebra-rig.ts), each dressed his own way so he's known at a glance; the kingpin (boss-zebra) is the sixth.
  * Room scale, 1:1 (37 px a square). Facing our right; mirror any of them to face left. Frame 96 x 104, foot [36, 100].
  *
  * The front room's door guards (they stand, their bread rifles held across the chest):
@@ -27,7 +27,7 @@
  */
 import type { Anim, Character, Frame } from "../../characters/sprite.ts";
 import { lazyAnim } from "../../characters/sprite.ts";
-import { ARMS, breadstick, FOOT, frame, H, PARTS, steam, W, ZEBRA_PALETTE, type Look, type Pose, type Pt } from "./zebra-rig.ts";
+import { ARMS, breadstick, FOOT, frame, H, PARTS, steam, W, ZEBRA_PALETTE, type Look, type Pose, type Pt } from "../../characters/zebra-rig.ts";
 
 export const LOOKS = {
   guardA: { id: "zga", hat: "flat", top: "black", shades: true, toothpick: true, seed: 2 },
