@@ -36,7 +36,7 @@ export const own = (p: Person): Moves => p.games.map((g) => allMoves(g.side, g.j
 
 interface Plant {
   name: string;
-  /** Whether the engine is on for this game, and for the nth counted move of it. */
+  /** Whether the engine is on for this game, and for the nth counted move of it (counted moves throughout, unless the name says otherwise). */
   game?: number;
   on: (n: number, m: DuelMove, r: number) => boolean;
   pick?: (r: number) => number;
@@ -58,6 +58,8 @@ export const PLANTS: Plant[] = [
 ];
 export const PREPS: Plant[] = [
   ...[4, 8, 12].map((k) => ({ name: `honest, first ${k} moves prepared`, on: (n: number) => n < k })),
+  // (Their own moves past the book, counted or not: the cost helper's worst case.)
+  { name: "honest, first 12 own moves past the book prepared", on: (_n, m) => m.ply < FAIRPLAY.signals.bookPlies + 24 },
   // (Agreed with the cost helper: in preparation in 3 games of 10, 1 to 8 moves of it.)
   { name: "honest, prepared in 3 games of 10", game: 0.3, on: () => true, first: (r) => 1 + Math.floor(r * 8) },
 ];
