@@ -9,7 +9,7 @@ export const HOLLOW: ChampionDef = {
   passive: {
     name: "Drain", text: "He drains some wind from one piece of theirs.", every: s(4),
     parts: [
-      { do: "touch", look: "drain", pick: { who: "theirs", by: "him", reach: 4500 }, each: [{ do: "wind", percent: -16 }] },
+      { do: "touch", look: "drain", pick: { who: "theirs", by: "him", reach: 4500 }, each: [{ do: "wind", percent: -20 }] },
     ],
   },
   ult: {

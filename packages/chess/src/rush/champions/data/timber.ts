@@ -5,7 +5,7 @@ import type { ChampionDef } from "../types.ts";
 export const TIMBER: ChampionDef = {
   id: "timber",
   name: "Timber",
-  cost: 3, drawn: 1300,
+  cost: 3, drawn: 1300, hp: 80,
   passive: {
     name: "Bite", text: "He bites a piece of theirs that comes close to him.", every: s(2),
     parts: [
