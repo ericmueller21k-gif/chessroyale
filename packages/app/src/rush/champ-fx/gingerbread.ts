@@ -43,15 +43,17 @@ const front = painted("ginger-front", [56, 136], { n: 1, ms: BLOW }, (dot) => {
     }
   rows(dot, cv.map((r) => r.join("")), SNOW, -26, -64);
 });
-/** Snow driven on the wind in a white haze: four squares by four that go on into the next four. */
-const drift = painted("ginger-drift", [128, 128], { n: 1, ms: BLOW }, (dot) => {
-  for (let y = -64; y < 64; y++) for (let x = -64; x < 64; x++) dot(x + 0.5, y + 0.5, "#d6eeff70");
-  for (let n = 0; n < 110; n++) {
-    const [x, y, long] = [hash(n, 1) * 128, hash(n, 2) * 126, n % 3 ? 4 + hash(n, 3) * 7 : 2];
+/** The snow it drags along: one tile, four and a half squares by the four ranks, that rides behind the front and wears out toward its back. */
+const TAIL = 144;
+const drift = painted("ginger-drift", [TAIL, 128], { n: 1, ms: BLOW }, (dot) => {
+  const worn = (x: number, y: number): boolean => x < 52 && hash(x >> 1, y >> 1) > x / 52;
+  for (let y = 0; y < 128; y++) for (let x = 0; x < TAIL; x++) if (!worn(x, y)) dot(x - TAIL / 2 + 0.5, y - 63.5, "#d6eeff70");
+  for (let n = 0; n < 120; n++) {
+    const [x, y, long] = [hash(n, 1) * TAIL, hash(n, 2) * 126, n % 3 ? 4 + hash(n, 3) * 7 : 2];
+    if (hash(n, 4) > (x + 20) / 60) continue;
     for (let d = 0; d < long; d++) {
-      const X = ((x + d) % 128) - 63.5;
-      dot(X, y - 63.5 + d * 0.25, "#ffffff");
-      dot(X, y - 62.5 + d * 0.25, n % 3 ? "#8fc6ea" : "#ffffff");
+      dot(x + d - TAIL / 2, y - 63.5 + d * 0.25, "#ffffff");
+      dot(x + d - TAIL / 2, y - 62.5 + d * 0.25, n % 3 ? "#8fc6ea" : "#ffffff");
     }
   }
 }, true);
@@ -69,30 +71,21 @@ export const LOOKS: Record<string, Look> = {
       },
     },
   },
-  // The bank runs across his own four ranks with the snow behind it, thick and then thinning away.
+  // The bank runs across his own four ranks with its snow behind it, two pictures and no more.
   blizzard: {
     touch: {
       ms: BLOW,
       draw(fx) {
         const { ctx, sq, board } = fx;
         const top = board.y + (fx.up > 0 ? 4 * sq : 0);
-        const u = fx.ms / BLOW;
-        const at = board.x + (u * 1.7 - 0.1) * 8 * sq;
-        const thin = Math.min(1, (1 - u) * 2.5);
-        const back = { y: top + 2 * sq };
-        const slide = ((fx.ms / 260) % 1) * 4 * sq;
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(board.x, top, Math.min(8 * sq, at - board.x), 4 * sq);
-        ctx.clip();
-        for (let n = -1; n < 2; n++) if (slide + n * 4 * sq < at - board.x) stamp(fx, drift, { ...back, x: board.x + (2 + n * 4) * sq + slide }, { alpha: thin });
-        ctx.restore();
-        if (at - board.x > 9 * sq) return;
+        const x = board.x + ((fx.ms / BLOW) * 1.75 - 0.1) * 8 * sq;
+        const y = top + 2 * sq;
         ctx.save();
         ctx.beginPath();
         ctx.rect(board.x, top, 8 * sq, 4 * sq);
         ctx.clip();
-        stamp(fx, front, { ...back, x: at });
+        stamp(fx, drift, { x: x - (TAIL / 64) * sq, y });
+        if (x < board.x + 9 * sq) stamp(fx, front, { x, y });
         ctx.restore();
       },
     },
