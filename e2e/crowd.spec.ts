@@ -794,6 +794,62 @@ test("50 v 50's vote box is a standing skeleton (Eric, Nov 25): its cap's rows w
   expect(after.nav).not.toBe("");
 });
 
+test("a long move in the 50 v 50's votes (Dec 31: \"axb1=Q+\" ran up to its bar) is whole, 5 px clear of its bar and never under 11 px, at every key size; the others keep their size", async ({ page }) => {
+  test.setTimeout(2 * 60_000);
+  await page.goto("/?debug&mode=crowd&clock=20&augments=0");
+  await soloFromHome(page);
+  await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+  // A position with the longest moves in it (a capture that promotes with check, castling long with check, two knights to one square),
+  // put on the board as the other team's turn ends, and your teammates' picks spread over them.
+  const at = await page.evaluate(() => (window as any).match.phase.board.fen as string);
+  await submitMove(page, pickMove(at, { byName: true }), at);
+  const long = await page.waitForFunction(
+    (was) => {
+      const m = (window as any).match;
+      const board = [...m.runner.boards.values()][0] as any;
+      const [, side, , , , n] = board.fen.split(" ");
+      if (m.phase.kind !== "reveal" || side !== was.split(" ")[1]) return null;
+      board.fen = side === "w" ? `1n1k4/P5pp/2p5/4N3/1N6/8/5PPP/R3K3 w Q - 0 ${n}` : `r3k3/5ppp/8/1n6/4n3/2P5/p5PP/1N1K4 b q - 0 ${n}`;
+      board.bases = [{ ply: board.history.length, fen: board.fen }];
+      board.captures = [];
+      board.lastMove = null;
+      return { fen: board.fen as string, moves: side === "w" ? ["a7b8q", "e1c1", "b4c6", "a7a8q"] : ["a2b1q", "e8c8", "b5c3", "a2a1q"] };
+    },
+    at,
+    { timeout: 60_000, polling: 30 },
+  );
+  const { fen, moves } = (await long.jsonValue())!;
+  await expect.poll(() => phase(page), { timeout: 60_000, intervals: [30] }).toBe("play");
+  await page.evaluate((moves) => {
+    const planned = (window as any).match.runner.planned as Map<string, string>;
+    [...planned.keys()].forEach((id, i) => planned.set(id, moves[i % moves.length]!));
+  }, moves);
+  await submitMove(page, moves[0], fen);
+  await expect(page.locator(".poll-row.you")).toBeVisible({ timeout: 60_000 });
+  const phone = test.info().project.name === "phone";
+  for (const { width, height } of KEY_SIZES.filter((k) => k.mobile === phone)) {
+    await page.setViewportSize({ width, height });
+    // (Read once, a few frames after the resize: a retry would run past the reveal.)
+    const seen = await page.evaluate(async () => {
+      for (let i = 0; i < 4; i++) await new Promise((r) => requestAnimationFrame(r));
+      return [...document.querySelectorAll<HTMLElement>(".poll-row:not(.skel)")].map((row) => {
+        const move = row.querySelector<HTMLElement>(".poll-move")!;
+        const words = document.createRange();
+        words.selectNodeContents(move);
+        const clear = row.querySelector(".poll-bar")!.getBoundingClientRect().left - words.getBoundingClientRect().right;
+        return { move: move.textContent!, clear, lines: words.getClientRects().length, px: parseFloat(getComputedStyle(move).fontSize), full: parseFloat(getComputedStyle(row).fontSize) };
+      });
+    });
+    expect(seen.map((r) => r.move).join(" "), `${width}x${height}`).toMatch(/axb[18]=Q\+/);
+    for (const r of seen) expect(r.lines, `${width}x${height}: ${r.move} on one line`).toBe(1);
+    for (const r of seen) expect(r.clear, `${width}x${height}: ${r.move}, px clear of its bar`).toBeGreaterThanOrEqual(5);
+    for (const r of seen) expect(r.px, `${width}x${height}: ${r.move}`).toBeGreaterThanOrEqual(11);
+    // (Up to five letters always fit; "Nbxc3+" is a hair too wide for a computer's column.)
+    for (const r of seen.filter((r) => r.move.length < 6)) expect(r.px, `${width}x${height}: ${r.move} keeps its size`).toBe(r.full);
+    if (process.env.LONG_STILLS) await page.locator(".poll").screenshot({ path: `${process.env.LONG_STILLS}/${width}x${height}.png` });
+  }
+});
+
 test("the 50 v 50's ghosts (Dec 23): different moves to one square share one name and one +N, so no name or count lies on another, at every key size", async ({ page }) => {
   test.setTimeout(3 * 60_000);
   test.skip(test.info().project.name !== "phone", "one run is enough");
