@@ -10068,10 +10068,10 @@ export const RUSH = {
    * `bar`: the champion bar, in thousandths, as the pieces' bar is. `deck` cards are picked, `shown` of them seen, and `out` of a side's can be out at once.
    */
   champs: {
-    bar: { start: 1000, max: 8000, perStep: 8 },
+    bar: { start: 1000, max: 8000, perStep: 9 },
     deck: 10, shown: 5, out: 2,
     /** His life, by his cost (1 to 8). */
-    hp: [60, 85, 110, 140, 170, 200, 235, 275],
+    hp: [50, 70, 95, 125, 155, 190, 230, 280],
     /** Half the room he takes, across the files and along them: about his drawing, so whoever fights him stands clear of it. A broad one has his own `wide`. */
     wide: 500, deep: 1000, speed: 32,
     /** Steps he takes to drop in, out of everyone's reach. */
@@ -10094,7 +10094,7 @@ export const RUSH = {
    */
   bot: {
     easy: { think: 50, sees: 60, aim: 6, wrong: 40, keep: 2000, cards: 15, rest: 480, restIdle: 3000, quiet: 125, saves: 15, care: 110, champs: 25, hunts: 300 },
-    normal: { think: 28, sees: 28, aim: 4, wrong: 20, keep: 3500, cards: 10, rest: 450, restIdle: 1200, quiet: 110, saves: 20, care: 150, champs: 60, hunts: 160 },
-    hard: { think: 8, sees: 10, aim: 2, wrong: 6, keep: 3000, cards: 60, rest: 60, restIdle: 60, quiet: 95, saves: 50, care: 160, champs: 100, hunts: 100 },
+    normal: { think: 28, sees: 28, aim: 4, wrong: 20, keep: 3500, cards: 10, rest: 450, restIdle: 1200, quiet: 110, saves: 20, care: 150, champs: 75, hunts: 120 },
+    hard: { think: 8, sees: 10, aim: 2, wrong: 6, keep: 3000, cards: 60, rest: 60, restIdle: 60, quiet: 95, saves: 50, care: 160, champs: 100, hunts: 80 },
   },
 } as const;
