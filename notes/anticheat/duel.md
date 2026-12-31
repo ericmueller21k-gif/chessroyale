@@ -2,6 +2,13 @@
 
 Branch `claude/anticheat-duel` (2b0fc98d8), scripts in `packages/sim/scripts/anticheat-real/`. Newest first. No live rule is changed.
 
+## How moves are counted (every lane, please count alike)
+- **Judged move** (the code says "counted"): a player's move that the check scores. The book, known theory, forced and decided positions and the like are left out. A real 1 v 1 game has about 10 a side.
+- **Own move past the book:** every move the player makes after the book, judged or not. About 78% of the first 4 are judged, 67% of the next 4 and 49% after that (the cost helper's 30-game bank). So 12 own moves are about 8 judged ones, and 12 judged moves are about 20 own ones.
+- Say which one a number means. On this page a plain "move" is a judged move, in the prepared rows and in the cuts.
+- **The shared rule for prepared openings:** nobody goes up a step on a game's first moves alone; the later moves must also say so by themselves. 1 v 1 starts from a cut after 8 judged moves, still to be settled on real players. The crowd's cut is move 15 of the game.
+- **The worst case** every lane tests: 12 own moves past the book prepared in every game. 12 judged moves is a further, harsher row.
+
 **What it rests on.** Real players' games from Lichess (July 2026, names dropped), their own moves or an engine's planted in them, read with the devices' numbers and no deep check. A player's 20 or so games are drawn again to make longer stretches, and their rating stays fixed. Only 9 players at random are judged so far, so one player is 11%. The full batch comes about 00:15 UTC. Then each rule is picked on one half of the players and counted on the other.
 
 ## Dec 31
@@ -41,6 +48,9 @@ A, B and C also need the stay to be below watch, and the moves to point to a per
 So 3 to 4 games is enough for most every-move users, but only a lock that also needs the later moves spares prepared players.
 
 **Dead**
+- Counting an early spike when the player doesn't always play those moves there: real players almost never repeat a position past known theory (0.02 to 0.05 judged moves a game, 203 clean players' first 20 games), so an honest prepared player would look like a spike too.
+- Leaving out only the run of strong moves a game opens on, in place of its first 8: it caught fewer spikes (33% against 56% within 20 games, 9 players) and spared prepared players no better.
+- A second free stay in the pool: hardly quicker for honest players, and more helped games outside for those who switch off while pooled. The crowd helper found the same.
 - Counting clean moves alone as the way out: at 120 moves it frees more part-time users than today.
 - Setting a bar on fewer than 30 players: the numbers were nonsense, and the script now refuses.
 
