@@ -31,10 +31,13 @@ describe("a piece alone", () => {
       expect(play([{ piece, wind: Math.round(wind * 0.88) }], []).points[0], `${piece} with less`).toBeGreaterThanOrEqual(baseDef(piece).points);
     }
   });
-  it("stops when its wind is out, then goes; a hand winds it up again", () => {
+  it("stops when its wind is out and stays there, however long; a hand winds it up again", () => {
     const o = play([{ piece: "pawn", wind: 58 }], [], { steps: 100 });
     expect(at(o, "pawn")).toMatchObject({ wind: 0 });
-    expect(play([{ piece: "pawn", wind: 58 }], [], { steps: 300 }).b.units).toHaveLength(0);
+    // (Eric, Dec 31: a stopped piece never disappears by itself. A minute and a half on, it hasn't moved.)
+    expect(at(play([{ piece: "pawn", wind: 58 }], [], { steps: 1800 }), "pawn")).toMatchObject({ wind: 0, x: at(o, "pawn")!.x, y: at(o, "pawn")!.y });
+    // (Even then a hand gets it going.)
+    expect(play([{ piece: "pawn", wind: 58 }, { piece: "hand", at: 1300 }], [], { steps: 1800 }).crossed.join()).toContain("pawn");
     expect(play([{ piece: "pawn", wind: 87 }, { piece: "hand", at: 60 }], []).crossed[0]).toContain("pawn");
   });
 });
@@ -214,17 +217,18 @@ describe("the battle", () => {
     b.sides[0].bar = RUSH.bar.max;
     const taps = RUSH.waits + 2;
     const events = step(b, Array.from({ length: taps }, (_, i): Command => ({ side: 0, do: "send", piece: i === 1 ? "passer" : "pawn" })));
-    // One is out, three wait, and the last is refused with nothing taken for it.
+    // One is out, five wait, and the last is refused with nothing taken for it.
+    const queue = ["passer", ...Array<PieceId>(RUSH.waits - 1).fill("pawn")];
     expect(b.units).toHaveLength(1);
-    expect(b.sides[0].waiting).toEqual(["passer", "pawn", "pawn"].map((piece) => ({ piece, file: 3 })));
+    expect(b.sides[0].waiting).toEqual(queue.map((piece) => ({ piece, file: 3 })));
     expect(events.at(-1)).toEqual({ e: "refused", side: 0, why: "full" });
     expect(b.sides[0].bar).toBe(RUSH.bar.max - RUSH.waits * baseDef("pawn").cost - baseDef("passer").cost);
     // Another file is still free to go up at once, and a hand walks through its friends, so it never waits.
     step(b, [{ side: 0, do: "send", piece: "hand" }, { side: 0, do: "aim", file: 6 }, { side: 0, do: "send", piece: "pawn" }]);
     expect(b.units.map((u) => [u.kind, u.x])).toEqual([["pawn", 3500], ["hand", 3500], ["pawn", 6500]]);
-    for (let i = 0; i < 60; i++) step(b, []);
+    for (let i = 0; i < 100; i++) step(b, []);
     expect(b.sides[0].waiting).toEqual([]);
-    expect(b.units.filter((u) => u.id > 3).map((u) => u.kind)).toEqual(["passer", "pawn", "pawn"]);
+    expect(b.units.filter((u) => u.id > 3).map((u) => u.kind)).toEqual(queue);
     expect(b.units.at(-1)).toMatchObject({ maxWind: baseDef("pawn").wind });
   });
   it("never stands one friend on another's spot, however fast they're sent, by hand or by card", () => {
@@ -264,7 +268,7 @@ describe("the battle", () => {
       const b = newBattle(1, [[], []]);
       const way = side === 0 ? 1 : -1;
       for (let i = 0; i < own; i++)
-        b.units.push({ id: 100 + i, side, kind: more.kind ?? "pawn", x: 500 + 1000 * i, y: 4000 + (more.back ? -1500 : 1500) * way, dir: more.dir ?? (way as 1 | -1), dx: 0, hp: 60, maxHp: 60, wind: 99, maxWind: 99, idle: 0, on: [], next: 50 });
+        b.units.push({ id: 100 + i, side, kind: more.kind ?? "pawn", x: 500 + 1000 * i, y: 4000 + (more.back ? -1500 : 1500) * way, dir: more.dir ?? (way as 1 | -1), dx: 0, hp: 60, maxHp: 60, wind: 99, maxWind: 99, on: [], next: 50 });
       b.sides[side].bar = 0;
       step(b, []);
       return b.sides[side].bar;

@@ -12,8 +12,9 @@ export const HAND = RUSH.cards.max;
 /** Cards in the battle, and packs and a deck on the start page. Off: pieces only (Eric, Dec 31), till champions take their place. */
 export const CARDS = (RUSH.cards as { on?: boolean }).on === true;
 
-/** The tray, from the least a piece costs to the most, so it lights up in order as the bar fills. */
-export const TRAY: readonly PieceId[] = [...PIECES].sort((p, q) => RUSH.pieces[p].cost - RUSH.pieces[q].cost || PIECES.indexOf(p) - PIECES.indexOf(q));
+/** The tray, from the least a piece costs to the most, so it lights up in order as the bar fills. Of those that cost the same the pawn is first and the hand beside it. */
+const EASY_TO_FIND: readonly PieceId[] = ["pawn", "hand", ...PIECES.filter((p) => p !== "pawn" && p !== "hand")];
+export const TRAY: readonly PieceId[] = [...PIECES].sort((p, q) => RUSH.pieces[p].cost - RUSH.pieces[q].cost || EASY_TO_FIND.indexOf(p) - EASY_TO_FIND.indexOf(q));
 /** Every piece scores just what it costs: one number says both. */
 export const ONE_NUMBER = PIECES.every((p) => RUSH.pieces[p].cost === RUSH.pieces[p].points * 1000);
 /** What something costs, as it's shown: 1, 1.5, 2. */

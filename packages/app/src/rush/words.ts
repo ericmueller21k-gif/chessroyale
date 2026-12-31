@@ -26,7 +26,7 @@ export const PIECE_DOES: Record<PieceId, string> = {
   rook: "Shoves everything back and can't be turned around.",
   queen: "Walks slowly and breaks what she touches. If she's turned around, she soon turns back.",
   king: "Stops to stomp, which turns most of the other side's pieces near him around.",
-  jester: "Wanders about and turns what it touches around, which costs it wind.",
+  jester: "Wanders around and turns what it touches around, which costs it wind.",
   clock: "Bursts when it runs out of wind or is turned around, and hurts the other side's pieces near it.",
   hand: "Winds up every piece of yours it touches, even one that has stopped. It also turns a turned one forward again.",
   fork: "Zaps what it touches and the same kind beside it. It can't be turned around.",
@@ -62,6 +62,5 @@ export const WORDS = {
   aim: "Your arrow",
   goodAgainst: "Good against",
   stoppedBy: "Stopped by",
-  noneAlone: "Nothing by itself",
   needsLevel: (n: number) => `Level ${n}`,
 } as const;

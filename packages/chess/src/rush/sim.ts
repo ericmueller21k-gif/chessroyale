@@ -533,7 +533,6 @@ function wearOff(ev: RushEvent[], u: Unit, going: boolean): void {
   // (A queen comes back by herself. At 0 she has been turned once, and never is again.)
   if (going && u.kind === "queen" && u.next && --u.next === 0) turnBack(ev, u);
   if (going && u.wind === 0) ev.push({ e: "stopped", unit: u.id });
-  if (!going && u.wind === 0 && !has(u, "frozen")) u.idle++;
   if (u.on.length) {
     for (const s of u.on) s.left--;
     u.on = u.on.filter((s) => s.left > 0);
@@ -556,7 +555,7 @@ function cross(b: Battle, ev: RushEvent[]): void {
   });
 }
 
-/** Beaten and stopped pieces go; a clock that's beaten or run down bursts, and the burst can set off the next one. */
+/** Beaten pieces go, and a stopped one never does by itself; a clock that's beaten or run down bursts, and the burst can set off the next one. */
 function bury(b: Battle, ev: RushEvent[]): void {
   const zapped = new Set(ev.flatMap((e) => (e.e === "zapped" ? e.units.map((u) => u.id) : [])));
   for (let again = true; again; ) {
@@ -564,9 +563,9 @@ function bury(b: Battle, ev: RushEvent[]): void {
     for (const u of [...b.units]) {
       const beaten = u.hp <= 0;
       const burst = u.kind === "clock" && (beaten || u.wind === 0);
-      if (!beaten && !burst && u.idle < RUSH.fadeSteps) continue;
+      if (!beaten && !burst) continue;
       b.units.splice(b.units.indexOf(u), 1);
-      ev.push({ e: "gone", unit: u.id, kind: u.kind, side: u.side, x: u.x, y: u.y, why: burst ? "burst" : beaten ? (zapped.has(u.id) ? "zapped" : "beaten") : "faded" });
+      ev.push({ e: "gone", unit: u.id, kind: u.kind, side: u.side, x: u.x, y: u.y, why: burst ? "burst" : zapped.has(u.id) ? "zapped" : "beaten" });
       if (!burst) continue;
       again = true;
       ev.push({ e: "burst", unit: u.id, x: u.x, y: u.y });

@@ -155,11 +155,6 @@
   flex: none;
   width: 84px;
 }
-.rk-versus em {
-  font-style: normal;
-  font-weight: 500;
-  color: var(--fd-sub);
-}
 .rk-foe {
   flex: none;
   display: flex;
