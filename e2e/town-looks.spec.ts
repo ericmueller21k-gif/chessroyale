@@ -54,15 +54,6 @@ function watchErrors(page: Page) {
 const canvas = (p: Page) => p.locator("canvas.town-canvas");
 const you = async (p: Page) => (await canvas(p).getAttribute("data-you"))!.split(",").map(Number) as [number, number];
 
-/** How many distinct colors a sample of the canvas holds (a blank or one-color canvas has one or two). */
-const colors = (p: Page) =>
-  canvas(p).evaluate((cv: HTMLCanvasElement) => {
-    const d = cv.getContext("2d")!.getImageData(0, 0, cv.width, cv.height).data;
-    const seen = new Set<number>();
-    for (let i = 0; i < d.length; i += 4 * 97) seen.add((d[i]! << 16) | (d[i + 1]! << 8) | d[i + 2]!);
-    return seen.size;
-  });
-
 /** Where to tap Babur (or his circus; or another boss, `id`) now, in the page; null while he isn't drawn. */
 async function tapPoint(p: Page, kind: "boss" | "home", id = "tiger") {
   const xy = await p.evaluate(([k, i]) => (window as unknown as { __townAt?: (k: string, id: string) => { x: number; y: number } | null }).__townAt?.(k, i) ?? null, [kind, id] as const);
@@ -97,8 +88,6 @@ async function toBabur(p: Page, id = "tiger", home = "Babur's Circus") {
  */
 const openCard = (p: Page, kind: "boss" | "home", name: string, id = "tiger") => tapInTown(p, kind, id, p.getByRole("dialog", { name, exact: true }));
 
-/** Each table's state now (the test hook): "still", "waiting:<free stool>" or "playing". */
-const tables = (p: Page) => p.evaluate(() => (window as unknown as { __townTables: () => string[] }).__townTables());
 // ---------------- Playing a town bot (Oct 27, Eric; docs/areas/town-square.md, "Playing a bot") ----------------
 
 type BotRow = { name: string; at: string; table: number; moving: boolean; home: boolean; anim: "idle" | "walk" | "sit" | "wave" | null };

@@ -1,9 +1,8 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { test } from "./helpers.ts";
 import { WALK_TEST_MS, noteSteps, walkTutorial } from "./tutorial-walk.ts";
 
 /** The Squads tutorial (packages/app/src/tutorial/squads), played as a player does: the glow when there's one, else a tap anywhere. */
-const step = (page: Page) => page.locator(".tut-root[data-step]").getAttribute("data-step");
 
 test("the Squads tutorial plays from the beam to its end card by tapping only what glows", async ({ page }) => {
   test.setTimeout(WALK_TEST_MS);

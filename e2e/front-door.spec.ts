@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { backStays, historyGo, createLobbyFromHome, asAdmin, asSignedIn, bossAloneFromHome, giveItems, named, openBossRaid, switchesOff, test, openPlayWithFriends, pickMode, leaveQueue } from "./helpers.ts";
+import { backStays, historyGo, createLobbyFromHome, asAdmin, asSignedIn, bossAloneFromHome, giveItems, named, switchesOff, test, openPlayWithFriends, pickMode, leaveQueue } from "./helpers.ts";
 
 const live = (p: import("@playwright/test").Page) => p.evaluate(() => fetch("/api/live").then((r) => r.json()));
 

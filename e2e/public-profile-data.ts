@@ -50,7 +50,7 @@ const daysBack = (n: number) => {
  * Their times from when the test asks, not when the worker loaded this file: a shard runs a file minutes after loading it, and a
  * midnight in between made "Yesterday" two days back ("Nov 12"; main, Nov 13).
  */
-export const mockupRankedGames = () => [
+const mockupRankedGames = () => [
   { opponent: { id: "g43", name: "Guest 43", look: { head: { def: "wizard-hat", color: "red", blemish: 10, seed: 1 } } }, result: "win", points: 18, at: hoursAgo(2) },
   { opponent: { id: "woolly", name: "Woolly", look: { head: { def: "party-hat", color: "cobalt", blemish: 30, seed: 2 } } }, result: "loss", points: -14, at: yesterday(20) },
   { opponent: { id: "g21", name: "Guest 21", look: {} }, result: "win", points: 22, at: yesterday(10) },

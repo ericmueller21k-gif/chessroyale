@@ -1,6 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { createLobbyFromHome, joinFromInvite, localSql, named, settled, switchesOff, test, expectSameBoxes } from "./helpers.ts";
-import { DEMO_ID, MOCKUP_LOOK, demoProfile, rankAt, routeProfile, skyIcon } from "./public-profile-data.ts";
+import { DEMO_ID, MOCKUP_LOOK, demoProfile, routeProfile, skyIcon } from "./public-profile-data.ts";
 import { rankView } from "@chessroyale/core";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 

@@ -12,7 +12,7 @@ export interface TopEngine {
   topMovesAt?(fen: string, n: number, nodes: number): Promise<MoveScore[]>;
 }
 
-export interface ClientOptions {
+interface ClientOptions {
   base: string;
   name: string;
   /** Plays its own duties: after `thinkMs` (a range), the engine's best (or a random legal move without one). */

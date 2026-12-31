@@ -7,7 +7,6 @@ import { asAdmin, bossAloneFromHome, test } from "./helpers.ts";
  * of the portrait, in a bar of one fixed height that fits its three rows (styles.css --bar-h), so the board never jumps.
  * At 320 and 390 px on a phone; on a computer the bar isn't drawn, so its words aren't in it at all (1280 px).
  */
-const BOX = (r: { x: number; y: number; w: number; h: number }) => ({ l: r.x, t: r.y, r: r.x + r.w, b: r.y + r.h });
 
 test.describe.configure({ mode: "parallel" });
 

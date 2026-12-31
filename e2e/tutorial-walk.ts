@@ -11,7 +11,7 @@ export const WALK_MS = 270_000;
 export const WALK_TEST_MS = 300_000;
 
 /** What the tutorial shows between two taps: its step and state, his words, and whether his box is clear of the glow. */
-export interface TutorialLook {
+interface TutorialLook {
   step: string;
   state: string;
   words: string;

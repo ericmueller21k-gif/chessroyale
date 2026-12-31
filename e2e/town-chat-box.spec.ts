@@ -77,7 +77,6 @@ async function goMode(p: Page, mode: keyof typeof LABEL) {
 }
 /** The alpha of a computed color ("rgba(14, 18, 26, 0)" is 0; "rgb(...)" is 1). */
 const alphaOf = (css: string) => (css.startsWith("rgba") ? Number(css.slice(css.lastIndexOf(",") + 1, -1)) : css === "transparent" ? 0 : 1);
-const bg = (p: Page, sel: string) => p.locator(sel).first().evaluate((el) => getComputedStyle(el).backgroundColor);
 /** A palette color as the browser gives it: "#880b0b" is "rgb(136, 11, 11)". */
 const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
 /** The chat text's colors by the town's sky (town-chat.css): ink by day (and dawn and dusk), white by night. */
@@ -170,13 +169,6 @@ async function openTyping(p: Page) {
   const at = empty(await rectOf(p, ".tc-log"));
   await tapAt(p, at.x, at.y);
   await expect(p.locator(".town-chat")).toHaveAttribute("data-typing", "1");
-}
-/** Types a message and sends it with the keyboard's own Send (Enter), after a tap on the box that opens typing. */
-async function send(page: Page, text: string) {
-  await openTyping(page);
-  const field = page.locator(".tc-form input");
-  await field.fill(text);
-  await field.press("Enter");
 }
 /** Every chip showing: its face's box, and what it points to. (Dec 6, round 3: drawn on the overlay's canvas; the town's hook.) */
 const chips = (p: Page) =>

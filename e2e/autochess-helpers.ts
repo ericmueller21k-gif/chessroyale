@@ -76,7 +76,7 @@ export const clockOf = (p: Page) => p.locator(".ac-clock b");
 export const stepLabel = (p: Page) => p.locator(".ac-clock .ac-step");
 export const say = (p: Page) => p.locator(".ac-frame > .ac-msg");
 /** Your level (the badge on your pawn) and the XP toward the next (its bar), and theirs. */
-export const youBadge = (p: Page) => p.locator(".ac-badge");
+const youBadge = (p: Page) => p.locator(".ac-badge");
 export const botLevel = (p: Page) => p.locator(".ac-who .ac-lv");
 export async function expectLevel(p: Page, level: number | string, xp: string) {
   await expect(youBadge(p)).toHaveText(String(level));

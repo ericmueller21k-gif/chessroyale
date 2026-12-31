@@ -2,13 +2,9 @@
 // - A test of what comes after a battle (the result screen, XP, rewards, quests, what's kept) ends it with `endBattle`; only a test of
 //   playing a battle plays it to its end. Playing real moves to reach the end assumes how long the battle lasts.
 // - A move a spec just needs comes from `pickMove` (never a mate let in), played with `submitMove`.
-import { resolve } from "node:path";
 import { test as base, devices, expect, type Browser, type Locator, type Page } from "@playwright/test";
 import { Chess, type Move } from "chess.js";
 import { xpDayStart } from "@chessroyale/core";
-
-/** The local server's state folder (playwright.config.ts: a fresh temp folder each run, unless E2E_KEEP_STATE=1). */
-export const E2E_STATE = resolve(process.env.E2E_STATE_DIR || ".wrangler/state");
 
 /**
  * Playwright's `test`, plus: every browser context a test opens itself (`browser.newContext()`, e.g. a second
@@ -405,7 +401,7 @@ export function expectSameBoxes<T>(actual: T, expected: T, message?: string) {
  * the e2e specs copied the lines word for word). `lineAlt` is the escaped alternation; `anyOf` matches the whole text to one of the
  * lines; `inText` finds one of them inside the text (a "contains" check, as before).
  */
-export const lineAlt = (lines: readonly string[]) => lines.map((l) => l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+const lineAlt = (lines: readonly string[]) => lines.map((l) => l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
 export const anyOf = (lines: readonly string[]) => new RegExp(`^(${lineAlt(lines)})$`);
 export const inText = (lines: readonly string[]) => new RegExp(lineAlt(lines));
 
@@ -824,7 +820,7 @@ export async function watchFor(page: Page, what: Record<string, { selector: stri
  * along the real files. Says which way up the board is, its turn, and which labels are out of place (none: an empty
  * list). Poll it until the board you mean is on screen.
  */
-export async function boardCoords(page: Page): Promise<{ orientation: "white" | "black" | null; turn: number; off: string[] }> {
+async function boardCoords(page: Page): Promise<{ orientation: "white" | "black" | null; turn: number; off: string[] }> {
   return page.evaluate((sel) => {
     const wrap = document.querySelector(`.board-area ${sel.wrap}`);
     const board = wrap?.querySelector(sel.squares);
@@ -1209,25 +1205,12 @@ export async function lookDrag(page: Page, box: { x: number; y: number; width: n
 }
 
 /**
- * A quick tap by the mouse's left button at (x, y) in the street town: the press and the release go to the browser together, so no frame
- * comes between them (on a slow software-WebGL runner one frame can outlast the hold time, `streetHoldMs`, and the press would be a run).
- */
-export async function quickTap(page: Page, x: number, y: number) {
-  const cdp = await page.context().newCDPSession(page);
-  const ev = (type: "mousePressed" | "mouseMoved" | "mouseReleased", buttons: number) =>
-    cdp.send("Input.dispatchMouseEvent", { type, x: Math.round(x), y: Math.round(y), button: type === "mouseMoved" ? "none" : "left", buttons, clickCount: type === "mouseMoved" ? 0 : 1, pointerType: "mouse" });
-  await ev("mouseMoved", 0);
-  await Promise.all([ev("mousePressed", 1), ev("mouseReleased", 0)]);
-  await cdp.detach();
-}
-
-/**
  * What `__townAt` finds in the street town: a boss or a home (by its id), the Colosseum, a statue, a table, a bot (by its index), a player,
  * or a square (`[c, r]`: "tap-square", the point of it a tap reaches; "square", its middle).
  */
 export type TownThing = "boss" | "home" | "coliseum" | "statue" | "table" | "bot" | "player" | "tap-square" | "square" | "shop";
 /** A thing's id for `__townAt`: a home's or a boss's id, an index, a player's uid or a square. */
-export type TownId = string | number | readonly [number, number];
+type TownId = string | number | readonly [number, number];
 
 /**
  * Where to tap a figure or a place in the street town once the view holds still (on the page): its tap point (`__townAt`, clear of
@@ -1439,7 +1422,7 @@ export const REAL_SCREENS = [
 export type RealScreen = (typeof REAL_SCREENS)[number];
 
 /** A chess.com-style name bar's height (the 1 v 1's strip over and under the board): the board-size target counts two of them. */
-export const NAME_BAR_PX = 34;
+const NAME_BAR_PX = 34;
 /** The board's target on a real screen (Nov 25 brief): the window's height less two name bars and 40 px. */
 export const boardTarget = (s: RealScreen) => s.height - 2 * NAME_BAR_PX - 40;
 
@@ -1516,7 +1499,7 @@ export async function endGaps(page: Page, root: string) {
  * the box, the item's middle and the box's top and bottom (client px), and on the first of them `start`, the item's middle at its rise's
  * first moment (Dec 5: read from its animation, not this frame's place, which a late frame on a busy machine caught already 124 px up).
  */
-export type OpeningFrame = {
+type OpeningFrame = {
   t: number;
   x: number | null;
   opening: boolean;

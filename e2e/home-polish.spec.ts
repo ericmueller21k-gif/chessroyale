@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { named, pickMode, test, expectSameBoxes } from "./helpers.ts";
 
 /**

@@ -75,8 +75,6 @@ async function settle(p: Page) {
     await p.waitForTimeout(800);
   }
 }
-/** The same box, within a pixel (a place is remembered to whole pixels). */
-const near = (a: Box, b: Box) => expect([a.x, a.y, a.w, a.h].map((v, i) => Math.abs(v - [b.x, b.y, b.w, b.h][i]!) <= 1)).toEqual([true, true, true, true]);
 const say = (p: Page, name: string, text: string, kind = "boss", agoMs = 0) => p.evaluate(([n, t, k, a]) => (window as any).__townSay(n, t, k, a), [name, text, kind, agoMs] as const);
 /** The header's chat icon (a tap goes to the next mode) and what it says now. */
 const icon = (p: Page) => p.locator("button.tc-mode");
@@ -88,7 +86,6 @@ async function goMode(p: Page, mode: keyof typeof LABEL) {
 }
 /** The alpha of a computed color ("rgba(14, 18, 26, 0)" is 0; "rgb(...)" is 1). */
 const alphaOf = (css: string) => (css.startsWith("rgba") ? Number(css.slice(css.lastIndexOf(",") + 1, -1)) : css === "transparent" ? 0 : 1);
-const bg = (p: Page, sel: string) => p.locator(sel).first().evaluate((el) => getComputedStyle(el).backgroundColor);
 /** A palette color as the browser gives it: "#880b0b" is "rgb(136, 11, 11)". */
 const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
 const GRAY = { day: rgb("#4f5561"), night: rgb("#c8ccd2") } as const;
@@ -173,20 +170,6 @@ async function send(page: Page, text: string) {
 /** The two chat bubbles' fills in the header's icon (top, bottom). */
 const bubbleFills = (p: Page) => p.locator("button.tc-mode .tc-bub").evaluateAll((els) => els.map((e) => getComputedStyle(e).fill));
 
-/** Every chip showing: its face's box, and what it points to. (Dec 6, round 3: drawn on the overlay's canvas; the town's hook.) */
-const chips = (p: Page) =>
-  p.evaluate(() =>
-    (window as unknown as { __townChips: () => { shown: { x: number; y: number; w: number; h: number; name: string }[] } })
-      .__townChips()
-      .shown.map(({ x, y, w, h, name }) => ({ x, y, w, h, name })),
-  );
-
-/** The stream's box and whether a line lies wholly inside it, as `inBox(line)`. */
-const logBox = (p: Page) => rectOf(p, ".tc-log");
-const inBox = async (p: Page, el: ReturnType<Page["locator"]>) => {
-  const [b, r] = [await logBox(p), await el.evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })];
-  return r.y >= b.y - 1 && r.y + r.h <= b.y + b.h + 1;
-};
 test("a tap on the box anywhere but a player's name opens typing: the blur behind the box and the typing line at its foot, nothing moves, the box doesn't change; Escape and a press on the map close it; a tap on a name opens its menu instead (on its text, typing); the map under the box gets no touch", async ({ page }) => {
   // (A guest: no players' lines come in to count and to shift the box's lines under the test; its typing line is greyed, which opens just the same.)
   await open(page);
