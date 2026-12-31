@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { h, render } from "preact";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { START_FEN, applyMove, type NetBoard } from "@chessroyale/chess";
+import { modeSettings } from "@chessroyale/core";
+import type { GameView } from "../src/game.ts";
+import { useReplay } from "../src/hooks.ts";
 import { NetMatch } from "../src/net.ts";
+import { El, stubPage } from "./fake-page.ts";
 
 // Back in a running 50 v 50 after a reload (Dec 31): the page knows what the votes changed, a reveal under way shows, and your clock isn't
 // spent watching the whole game again.
@@ -47,5 +52,46 @@ describe("a page back in a 50 v 50, by its messages", () => {
     tell({ t: "round", key: "k", stage: 0, round: 3, startsAt: now, deadline: now + 9000, board: boardAt(3), standings: [standing("me", "w")], cutoff: 1, alive: true, botsDoneIn: {}, slots: [], watching: true, moveClock: 15, increment: 0 });
     tell(reveal(9));
     expect(m.phase.kind === "reveal" && m.phase.board.fen).toBe(boardAt(8).fen);
+  });
+});
+
+describe("the replay as a 50 v 50's board comes up", () => {
+  let steps: number[];
+  beforeEach(() => {
+    vi.useFakeTimers();
+    stubPage();
+    steps = [];
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  /** The plies shown, one by one, as `board` comes up on a page that has never seen it. */
+  async function shown(board: NetBoard, settings: object) {
+    const match = { seen: new Map(), settings: { ...modeSettings("crowd"), ...settings }, boss: null } as unknown as GameView;
+    const Shows = () => {
+      const { fen } = useReplay(match, board, 0);
+      const ply = [...Array(board.ply + 1).keys()].find((n) => boardAt(n).fen === fen)!;
+      if (steps.at(-1) !== ply) steps.push(ply);
+      return null;
+    };
+    render(h(Shows, {}), new El("div") as never);
+    await vi.advanceTimersByTimeAsync(20_000);
+    return steps;
+  }
+
+  it("a new game's opening plays out from its start", async () => {
+    expect(await shown(boardAt(8), { openingMoves: 4 })).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+  it("a running game shows its last move alone", async () => {
+    expect(await shown(boardAt(12), { openingMoves: 4 })).toEqual([11, 12]);
+  });
+  it("with no opening, from its first move on", async () => {
+    expect(await shown(boardAt(1), { openingMoves: 0 })).toEqual([0, 1]);
+    steps = [];
+    expect(await shown(boardAt(3), { openingMoves: 0 })).toEqual([2, 3]);
+  });
+  it("a new game during the match (Play on or start over?) plays its opening out too", async () => {
+    expect(await shown(boardAt(8, 1), { openingMoves: 0, crowdStageFrom: { stage: 1, move: 4 } })).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
   });
 });
