@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Dec 31, 18:38Z. ASKED ERIC, with picture 18 (stills/crowd-razor-b): put in the reason beside a score below zero, and the guest's first-game tips?** On a phone the reason takes the place of "you b5 · best d5". On his yes helper B builds both (six languages). Round two's small points are done locally; it waits for #1983's merge.
+
 - **Dec 31, 18:33Z. Clean-up section 2 (the old town renderer) reported in full:** claude/lean-2-street 751426d6654, +700/-13,473; body `pr-body-lean-2-street.md` (its "removed: the bubble made ahead, the pixel ratio" lines change when helper 2 adds those two tests on the engine). Helper 1 reviewing. **BUG on main too, next job for helper 2 after the merge: the graphics context lost while the town LOADS opens a town with no buildings or stays blank a minute.** Queued: the town's far.* pictures (1.1 MB) nothing fetches.
 
 - **Dec 31, 18:30Z. 50 v 50 round two (helper B):** the "Turn on chat?" window is one for the whole app now (352d9e7f8, local until #1983 merges). Words drafted: a reason beside a score below zero ("You gave up 3 pawns' worth. Full penalty." / "… 2 … Small penalty." / "The average pick was better."), and three first-game lines for guests; picture 18 coming on stills/crowd-razor-b, then ONE question to Eric. Leaving after the cut: XP, coins and rank come when the whole match ends; nothing is lost by leaving. "Play again" there = leave + the end page's own Play again + the reward note as a short list; in a party it stays "Leave the match".
