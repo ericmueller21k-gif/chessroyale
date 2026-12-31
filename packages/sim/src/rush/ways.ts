@@ -51,7 +51,9 @@ const good: Way = { name: "good", hands: GOOD, attack: MIX, where: "open", keep:
 export const WAYS: readonly Way[] = [
   good,
   { ...good, name: "one file", where: "one", attack: { rook: 8, clock: 5, pawn: 3, bishop: 1, jester: 1, hand: 1 }, answer: 30, answerFrom: 3, keep: 0, combos: 20 },
-  { ...good, name: "spreads out", where: "spread", attack: { pawn: 5, passer: 5, hand: 1, knight: 2 }, keep: 0, answer: 35, answerFrom: 3, combos: 0 },
+  { ...good, name: "spreads out", where: "spread", attack: { passer: 6, knight: 4, bishop: 3, pawn: 3 }, keep: 0, answer: 35, answerFrom: 3, combos: 0 },
+  { ...good, name: "one, answers", where: "one", attack: { rook: 8, clock: 4, pawn: 3, knight: 2, king: 2 }, answer: 80, answerFrom: 1, keep: 1000, combos: 40 },
+  { ...good, name: "spread, ans.", where: "spread", attack: { passer: 6, knight: 4, bishop: 3, pawn: 3 }, answer: 80, answerFrom: 1, keep: 1000, combos: 0 },
   { ...good, name: "defends", keep: 7500, answer: 100, attack: { rook: 3, pawn: 3, queen: 2, king: 2 } },
   { ...good, name: "attacks", keep: 0, answer: 20, answerFrom: 4 },
   { ...good, name: "heroes", cards: "heroes", deck: "heroes", keep: 1500 },

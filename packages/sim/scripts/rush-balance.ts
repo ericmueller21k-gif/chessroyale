@@ -1,6 +1,6 @@
 /**
  * Rush's balance: the small players against each other and against the computer, on every core at once. Writes tables to the screen.
- *   npx tsx packages/sim/scripts/rush-balance.ts <ways|pieces|spam|levels|decks|reader|stops|line|attack|parts|search> [battles a pair, 60] [bar.perStep=20 pieces.rook.hp=250 ... to try numbers]
+ *   npx tsx packages/sim/scripts/rush-balance.ts <ways|pieces|spam|levels|decks|reader|stops|line|attack|field|parts|search> [battles a pair, 60] [bar.perStep=20 pieces.rook.hp=250 ... to try numbers]
  */
 import { fork } from "node:child_process";
 import { availableParallelism } from "node:os";
@@ -164,7 +164,7 @@ async function main(): Promise<void> {
       return;
     }
     case "reader": {
-      const jobs: Job[] = [reads, { ...good, name: "no cards", cards: "none" as const }, WAYS[3]!].map((c) => ({ a: reads, c, seeds: [1, 1 + n] }));
+      const jobs: Job[] = [reads, { ...good, name: "no cards", cards: "none" as const }, WAYS.find((w) => w.name === "defends")!].map((c) => ({ a: reads, c, seeds: [1, 1 + n] }));
       const out = await run(jobs);
       jobs.forEach((j, i) => console.log(`reader v ${(j.c as Way).name.padEnd(9)} wins ${pct(wins(out[i]!), n).padStart(4)}   ${shape(out[i]!)}`));
       console.log("reader v reader:");
@@ -200,18 +200,26 @@ async function main(): Promise<void> {
     case "attack": {
       // Is attacking worth it: three ways that hardly answer against two that do, what a stop costs, and how long the good ones take.
       const { stops } = await import("../src/rush/stops.ts");
-      const [rushes, holds] = [[WAYS[1]!, WAYS[2]!, WAYS[4]!], [WAYS[3]!, good]];
+      const way = (name: string): Way => WAYS.find((w) => w.name === name)!;
+      const [rushes, holds] = [["one file", "spreads out", "one, answers", "spread, ans."].map(way), [way("defends"), good]];
       const jobs = rushes.flatMap((a) => holds.map((c): Job => ({ a, c, seeds: [1, 1 + n] })));
-      const out = await run([...jobs, { a: good, c: good, seeds: [1, 1 + n] }]);
+      const spams = (["pawn", "passer", "knight", "bishop", "king", "jester", "clock", "hand", "fork", "broker"] as const).flatMap((p) => ([good, "normal"] as const).map((c) => ({ p, c, seeds: [1, 1 + Math.ceil(n / 2)] as [number, number] })));
+      const out = await run([...jobs, ...spams.map((x): Job => ({ a: only(x.p), c: x.c, seeds: x.seeds })), { a: good, c: good, seeds: [1, 1 + n] }]);
       const gg = out.at(-1)!;
+      const worst = (c: Who): string => spams.map((x, i) => ({ ...x, w: wins(out[jobs.length + i]!) / Math.ceil(n / 2) })).filter((x) => x.c === c).sort((p, q) => q.w - p.w).slice(0, 3).map((x) => `${x.p} ${pct(x.w, 1)}`).join(", ");
       console.log(rushes.map((a, i) => `${a.name} ${pct(wins(out[2 * i]!), n)} v defends, ${pct(wins(out[2 * i + 1]!), n)} v good`).join(" | ")
-        + ` | a stop costs ${pct(mean(stops(12, 1, 3).map((x) => Math.min(1, x.cost / x.price))), 1)} | good v good ${at(gg.map((r) => r.minutes), 0.5).toFixed(1)} min, whistle ${pct(gg.filter((r) => r.why === "time").length, n)}, points ${mean(gg.map((r) => r.points[0] + r.points[1])).toFixed(0)}`);
+        + ` | a stop costs ${pct(mean(stops(12, 1, 3).map((x) => Math.min(1, x.cost / x.price))), 1)} | good v good ${at(gg.map((r) => r.minutes), 0.5).toFixed(1)} min, whistle ${pct(gg.filter((r) => r.why === "time").length, n)}, points ${mean(gg.map((r) => r.points[0] + r.points[1])).toFixed(0)}\n   best with one piece alone: v good ${worst(good)}; v normal ${worst("normal")}`);
+      return;
+    }
+    case "field": {
+      // The ways that make sense, each against the others: nobody should be above half against all of them.
+      await matrix(WAYS.filter((w) => !["one file", "spreads out", "attacks"].includes(w.name)), n);
       return;
     }
     case "parts": {
       // What each side of a rush does with its pieces.
       for (const a of [WAYS[1]!, WAYS[2]!]) {
-        const [rs] = await run([{ a, c: WAYS[3]!, seeds: [1, 1 + n] }]);
+        const [rs] = await run([{ a, c: WAYS.find((w) => w.name === "defends")!, seeds: [1, 1 + n] }]);
         console.log(`\n${a.name} v defends: ${mean(rs!.map((r) => r.points[0])).toFixed(0)} to ${mean(rs!.map((r) => r.points[1])).toFixed(0)}, half over by ${at(rs!.map((r) => r.minutes), 0.5).toFixed(1)}\n${a.name}:`);
         parts(rs!, [0]);
         console.log("defends:");
@@ -225,7 +233,8 @@ async function main(): Promise<void> {
       const roll = dice(Number(process.env.SEED ?? 1));
       // ROLE=one: only ways that send everything up one file and hardly answer, against the two that hold.
       const rusher = process.env.ROLE === "one";
-      const field: Who[] = rusher ? [good, WAYS[3]!] : [good, WAYS[3]!, WAYS[5]!, "hard"];
+      const [defends, heroes] = ["defends", "heroes"].map((name) => WAYS.find((w) => w.name === name)!) as [Way, Way];
+      const field: Who[] = rusher ? [good, defends] : [good, defends, heroes, "hard"];
       const role = (w: Way): Way => (rusher ? { ...w, where: "one", answer: Math.min(30, w.answer) } : w);
       const any = <T>(xs: readonly T[]): T => xs[roll(xs.length)]!;
       const random = (i: number): Way => ({ ...good, name: `r${i}`, where: any(["open", "open", "one", "spread", "any"] as const), keep: any([0, 1000, 2000, 4000, 7500]), answer: any([0, 30, 60, 95, 100]), answerFrom: any([1, 2, 3]), combos: any([0, 40, 80]), cards: any(["none", "sense", "all"] as const),
