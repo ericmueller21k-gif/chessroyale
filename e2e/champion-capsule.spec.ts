@@ -14,7 +14,8 @@ test.use({ actionTimeout: 15_000 });
 const toTab = async (page: Page, search = "") => {
   await page.goto(`/shop${search}`);
   await page.getByRole("tab", { name: "Champions", exact: true }).click();
-  await expect(page.locator(".ct-champion").first()).toBeVisible();
+  // (Their drawings took over 5 s on a cold GitHub machine.)
+  await expect(page.locator(".ct-champion").first()).toBeVisible({ timeout: 30_000 });
 };
 
 test("the Welcome Champion Capsule: locked with your level, then opened once to a champion never tradeable, kept until it's watched, then gone (Dec 21)", async ({ page }) => {

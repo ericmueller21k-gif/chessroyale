@@ -66,7 +66,7 @@ export function gameOf(v: AcView, at: number, frame: FilmFrame | null): Game {
       botFinal: v.fight ? army : null,
       gold: { you: v.you?.income ?? NO_GOLD, bot: NO_GOLD },
     },
-    fight: frame && { fen: frame.fen, last: frame.last, plies: frame.plies, stars: frame.stars },
+    fight: frame && { fen: frame.fen, last: frame.last, plies: frame.plies, stars: frame.stars, took: frame.took },
     outcome: o && { result: o.result, end: o.end, next: o.next, detail: { winner: o.winner, you: color, ...(o.gain !== undefined ? { gain: o.gain } : {}) } },
   };
 }
