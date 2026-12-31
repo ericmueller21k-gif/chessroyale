@@ -5,10 +5,12 @@
  * just searched something else), then checked as the lobby checks an agreed job (verdictMoves in the container's groups: judgeGroups,
  * groupNodes), and the quick look's moves the devices didn't list searched beside the board's best, in a search of their own.
  * An added move changes a check only when it scores above the devices' best (no other can raise the board's best, and none is on the
- * devices' boards to be compared), so the listed moves are searched only for those jobs. The checking engine here is the full-network Stockfish 19 WebAssembly build at the engine server's nodes
- * (reports/judge-replay-parity.md: as far from an honest device as the server's native 17.1).
+ * devices' boards to be compared), so `run` searches the listed moves only for those jobs; `distance` does it for every job (the same
+ * jobs, given the same seed), for how far honest devices are from a check. The checking engine here is the full-network Stockfish 19
+ * WebAssembly build at the engine server's nodes (reports/judge-replay-parity.md: as far from an honest device as the server's native 17.1).
  *
  *   npx tsx packages/sim/scripts/judge-extra-moves.ts run <jobs> <seed> <out.jsonl>
+ *   npx tsx packages/sim/scripts/judge-extra-moves.ts distance <jobs> <seed> <out.jsonl>    (about 10 s a job)
  *   npx tsx packages/sim/scripts/judge-extra-moves.ts summary <out.jsonl>...
  */
 import { DEFAULT_SETTINGS, JUDGES, mulberry32, shuffle } from "@chessroyale/core";
@@ -45,7 +47,14 @@ interface Row {
   ms: number;
 }
 
-async function run(count: number, seed: number, file: string) {
+/** `distance`'s row: how far the devices' board is from the check of its listed moves, the number blame reads. */
+interface Distance {
+  id: string;
+  distance: number;
+}
+
+/** `distances`: only each job's listed moves' distance (Distance). */
+async function run(count: number, seed: number, file: string, distances = false) {
   const rng = mulberry32(seed);
   const library = JSON.parse(readFileSync(root + "packages/chess/data/openings.json", "utf8")) as Opening[];
   const lite = { nodes: DEFAULT_SETTINGS.engineNodes, hashMb: DEFAULT_SETTINGS.engineHashMb };
@@ -85,13 +94,23 @@ async function run(count: number, seed: number, file: string) {
       ...(allowed ? { allowed } : {}),
     };
     const report = await runQuickJob(first, quickPart(job));
-    await second.topMoves(applyMove(fen, legal[0]!), 3).catch(() => []);
-    const again = await runQuickJob(second, quickPart(job));
+    if (!distances) await second.topMoves(applyMove(fen, legal[0]!), 3).catch(() => []);
+    const again = distances ? report : await runQuickJob(second, quickPart(job));
     const board = judgedBoard(quickPart(job), report);
     if (!board) throw new Error("an honest report didn't hold together");
     const listed = verdictMoves(job, [report, again], [board, board]);
     const moves = [board.bestMove, ...listed.filter((m) => m !== board.bestMove)];
     const groups = judgeGroups(moves);
+    const check = async () => {
+      const answers: MoveScore[][] = [];
+      for (const g of groups) answers.push(await server.scoreMovesAt(fen, g, groupNodes(serveNodes(1), groups.length)));
+      return mergeGroups(board.bestMove, answers)!;
+    };
+    if (distances) {
+      appendFileSync(file, JSON.stringify({ id: job.id, distance: distanceFrom(verdictBoard(job, await check(), board)!, board) } satisfies Distance) + "\n");
+      done++;
+      continue;
+    }
     const extra = fallbackTop(fen, legal.length).map((m) => m.move).filter((m) => may(m) && !moves.includes(m)).slice(0, EXTRA);
     const row: Row = { id: job.id, kind, same: JSON.stringify(report) === JSON.stringify(again), listed: moves.length, groups: groups.length, extras: extra.length, lead: 0, ms: 0 };
     if (extra.length) {
@@ -101,9 +120,7 @@ async function run(count: number, seed: number, file: string) {
       const anchor = got.find((m) => m.move === board.bestMove)!.expected;
       row.lead = Math.max(0, ...got.map((m) => (m.expected - anchor) * 100));
       if (row.lead > 0) {
-        const answers: MoveScore[][] = [];
-        for (const g of groups) answers.push(await server.scoreMovesAt(fen, g, groupNodes(serveNodes(1), groups.length)));
-        const plain = mergeGroups(board.bestMove, answers)!;
+        const plain = await check();
         const today = verdictBoard(job, plain, board)!;
         const verdict = verdictBoard(job, mergeGroups(board.bestMove, [plain, got])!, board)!;
         row.before = distanceFrom(today, board);
@@ -123,19 +140,24 @@ async function run(count: number, seed: number, file: string) {
 }
 
 function summary(files: string[]) {
-  const rows = files.flatMap((f) => readFileSync(f, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l) as Row));
+  const all = files.flatMap((f) => readFileSync(f, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l) as Row | Distance));
+  const rows = all.filter((r): r is Row => "kind" in r);
   const pct = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(p * xs.length))]!.toFixed(1);
   const line = (name: string, xs: number[]) => console.log(`${name}: median ${pct(xs, 0.5)}, 90th ${pct(xs, 0.9)}, 99th ${pct(xs, 0.99)}, max ${Math.max(...xs).toFixed(1)}, ${JUDGES.soloBlame} or more: ${xs.filter((x) => x >= JUDGES.soloBlame).length}`);
+  const far = all.filter((r): r is Distance => "distance" in r).map((r) => r.distance);
+  if (far.length) line(`${far.length} honest jobs' distance from the check of their listed moves`, far);
+  if (!rows.length) return;
   const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
   const count = (xs: number[], over: number) => xs.filter((x) => x > over).length;
   console.log(`${rows.length} jobs (${["plain", "barred", "allowed"].map((k) => `${rows.filter((r) => r.kind === k).length} ${k}`).join(", ")}), both devices alike: ${rows.filter((r) => r.same).length}`);
   console.log(`listed moves ${mean(rows.map((r) => r.listed)).toFixed(1)}, in one search: ${rows.filter((r) => r.groups === 1).length}, added moves ${mean(rows.map((r) => r.extras)).toFixed(2)}, none to add: ${rows.filter((r) => !r.extras).length}, added search ${mean(rows.map((r) => r.ms)).toFixed(0)} ms`);
+  // (Those jobs alone: every job's distance is `distance`'s.)
   const led = rows.filter((r) => r.before !== undefined);
   const gains = led.map((r) => r.gain!);
   console.log(`an added move above the devices' best: ${led.length}; above every listed move: ${count(gains, 0)} (over 1 point ${count(gains, 1)}, over 5 ${count(gains, 5)}, over 10 ${count(gains, 10)}, most ${Math.max(0, ...gains).toFixed(1)})`);
   if (led.length) {
-    line("  their distance, listed moves", led.map((r) => r.before!));
-    line("  their distance, added moves counted", led.map((r) => r.after!));
+    line(`  those ${led.length} jobs' distance, listed moves`, led.map((r) => r.before!));
+    line(`  those ${led.length} jobs' distance, added moves counted`, led.map((r) => r.after!));
   }
   const d = rows.filter((r) => r.deep !== undefined);
   console.log(`added move best, searched deeper: ${d.length}, still ahead ${d.filter((r) => r.deep! > 0).length}, behind by over 5 points ${d.filter((r) => r.deep! < -5).length}`);
@@ -143,5 +165,6 @@ function summary(files: string[]) {
 
 const [cmd, ...args] = process.argv.slice(2);
 if (cmd === "run") await run(Number(args[0]), Number(args[1]), args[2]!);
+else if (cmd === "distance") await run(Number(args[0]), Number(args[1]), args[2]!, true);
 else if (cmd === "summary") summary(args);
-else console.log("run <jobs> <seed> <out.jsonl> | summary <out.jsonl>...");
+else console.log("run|distance <jobs> <seed> <out.jsonl> | summary <out.jsonl>...");
