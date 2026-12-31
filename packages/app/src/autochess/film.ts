@@ -1,4 +1,5 @@
 import type { AutoChessSettings } from "@chessroyale/core";
+import { tookAfter, type Took } from "../captures.ts";
 import { moveMs, moveStars, playFight, thinFight, withPiece, type StarCount } from "@chessroyale/chess/autochess";
 
 /** What the board shows from `at` ms into the fight, until the next frame. */
@@ -8,6 +9,8 @@ export interface FilmFrame {
   last: string | null;
   plies: number;
   stars: Record<string, StarCount>;
+  /** The pieces taken so far. */
+  took: Took;
   /** A pawn that cashes in with this frame's move: its square. */
   cashIn?: string;
 }
@@ -18,7 +21,7 @@ export interface FilmFrame {
  * The moves are played by the fight's own code (`playFight`), with the server's in place of the engine's.
  */
 export async function filmOf(fight: { fen: string; stars: Readonly<Record<string, StarCount>>; moves: readonly string[] }, cfg: AutoChessSettings): Promise<FilmFrame[]> {
-  const frames: FilmFrame[] = [{ at: 0, fen: fight.fen, last: null, plies: 0, stars: { ...fight.stars } }];
+  const frames: FilmFrame[] = [{ at: 0, fen: fight.fen, last: null, plies: 0, stars: { ...fight.stars }, took: [] }];
   let fen = fight.fen;
   let at = 0;
   let n = 0;
@@ -32,8 +35,9 @@ export async function filmOf(fight: { fen: string; stars: Readonly<Record<string
       at += moveMs(n, cfg, thinFight(fen, cfg));
       n++;
       const stars = moveStars(frames.at(-1)!.stars, s.move);
+      const took = tookAfter(frames.at(-1)!.took, fen, s.move);
       fen = s.fen;
-      const frame = { at, fen, last: s.move, plies: s.ply, stars };
+      const frame = { at, fen, last: s.move, plies: s.ply, stars, took };
       if (!s.cashIn) return void frames.push(frame);
       const square = s.move.slice(2, 4);
       // (It stands on the last rank for that long, then leaves the board; the next move waits for it, as in the bot game.)

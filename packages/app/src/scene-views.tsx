@@ -12,6 +12,9 @@ import { t } from "./i18n/index.ts";
 import { SearchPuzzle, type Puzzles } from "./components/SearchPuzzle.tsx";
 import { BattleScene } from "./rush/scenes.tsx";
 import { AutoChessStart, type AcStartStep } from "./screens/AutoChessStart.tsx";
+import { AutoChessGame } from "./screens/AutoChess.tsx";
+import { AcOnline, gameOf } from "./autochess/online.ts";
+import { tookAfter, type Took } from "./captures.ts";
 import { RushScreen, type RushView } from "./rush/Start.tsx";
 import { PacksView } from "./rush/Packs.tsx";
 import { buildDeck, CARDS, openPacks, PACK } from "@chessroyale/chess/rush";
@@ -240,7 +243,7 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
   const over = () => ends && ended;
   // (The end page's `&turns=28`: the knights out and back that many times before the mate, a game of 119 moves.)
   const turns = Array.from({ length: 4 * Number(q.get("turns") ?? 0) }, (_, i) => ["g1f3", "g8f6", "f3g1", "f6g8"][i % 4]!);
-  const moves = () => (mid ? midMoves : null) ?? finMoves() ?? etchMoves() ?? (ends ? [...turns, ...(step === "win" ? UCI : UCI.slice(0, 6))] : reconnect || step === "play" ? UCI.slice(0, 4) : []);
+  const moves = () => (mid ? midMoves : null) ?? finMoves() ?? etchMoves() ?? (ends ? (q.has("all") ? ALL_UCI : q.has("mid") ? MID_UCI : [...turns, ...(step === "win" ? UCI : UCI.slice(0, 6))]) : reconnect || step === "play" ? UCI.slice(0, 4) : []);
   const sans = () => (mid ? MID_SAN : etch ? ETCH_SAN.slice(0, played) : ends ? (step === "win" ? SAN : SAN.slice(0, 6)) : reconnect || step === "play" ? SAN.slice(0, 4) : []);
   const xp = sampleXp(step === "win");
   const talk: DuelTalk = {
@@ -410,6 +413,42 @@ function AutoChessStartScene({ step, offer = false }: { step: AcStartStep; offer
   );
 }
 
+/** A round's fight under way against a person: 13 moves each, every piece taken (`&all`), or none yet (`&none`). */
+function AutoChessPlayScene() {
+  const [game] = useState(() => {
+    const moves = midMoves();
+    const army = (color: "w" | "b") => ({ color, king: color === "w" ? "e1" : "e8", board: {}, bench: [{ kind: "n" as const, square: color === "w" ? "b1" : "b8" }] });
+    const side = { hp: 24, level: 6, xp: 2 };
+    const you = { uid: "you", name: youName(), look: ETCH_LOOK.w };
+    const g = new AcOnline("SCENE");
+    g.view = {
+      code: "SCENE",
+      phase: "fight",
+      phaseAt: Date.now(),
+      endsAt: null,
+      round: 5,
+      color: "w",
+      players: { you, them: { uid: "them", name: "Knightowl", look: ETCH_LOOK.b } },
+      you: { ...side, gold: 12, wins: 1, losses: 0, army: army("w"), shop: { slots: [], rerolls: 0 }, income: { saved: 0, survivors: 0, cashIns: 0, income: 12, interest: 0, streak: 0, total: 12 } },
+      them: { ...side, king: "e8", bench: army("b").bench, army: army("b") },
+      fight: { fen: fenAfter([]), stars: {}, moves, done: true },
+      outcome: null,
+      ready: { you: false, them: false },
+      themGoneUntil: null,
+      end: null,
+    };
+    const took = moves.reduce<Took>((had, m, i) => tookAfter(had, fenAfter(moves.slice(0, i)), m), []);
+    const drawn = gameOf(g.view, performance.now() - 60_000, { at: 0, fen: fenAfter(moves), last: moves.at(-1)!, plies: moves.length, stars: {}, took });
+    return Object.assign(g, { game: () => drawn });
+  });
+  const computer = useMedia("(min-width: 1024px)");
+  return (
+    <FrontFrame page="autochess" nav={computer ? NO_NAV : undefined}>
+      <AutoChessGame onBack={noop} exit={{ current: null }} online={game} />
+    </FrontFrame>
+  );
+}
+
 // ---------------- A match's end (boss battles, the Battle Tower, the 50 v 50) ----------------
 
 /** The game so far for the scenes' boss battles (the boss kit's usual start). */
@@ -431,10 +470,10 @@ const sceneEngine = {
 const bossSettings = (boss: string, patch: Partial<Settings> = {}): Settings => ({ ...DEFAULT_SETTINGS, ...RAID_SETTINGS, bossId: boss, bossFixedElo: 1600, ...patch }) as Settings;
 
 /** Your moves in the game, judged (the review beside a boss battle's result, the 50 v 50's best and worst). */
-function sampleMoves(): MoveRecord[] {
-  const fens = OPENING.moves.map((_, i) => fenAfter(OPENING.moves.slice(0, i)));
+function sampleMoves(game: readonly string[] = OPENING.moves): MoveRecord[] {
+  const fens = game.map((_, i) => fenAfter(game.slice(0, i)));
   return fens
-    .map((fen, i) => ({ fen, move: OPENING.moves[i]! }))
+    .map((fen, i) => ({ fen, move: game[i]! }))
     .filter((_, i) => i % 2 === 0)
     .map(({ fen, move }, i): MoveRecord => {
       const loss = [0, 0.4, 2.1, 0, 5.6][i % 5]!;
@@ -549,7 +588,10 @@ function BossEndScene({ end, stand, dungeon, finisher }: { end: BossEnd; stand?:
     // (A Last Stand's card, for the sheet (Dec 13): the start position, his blunder f2f3, the best move e2e4 (the card's own
     // words and chances; the same shape the match sets, match.ts lastStand).)
     const lastStand = stand ? { atMove: 1, move: "f2f3", loss: 2, bar: 1, charges: 0, fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", bestMove: "e2e4", before: 0.62, after: 0.2, reply: "e7e5" } : undefined;
-    const boss = { ...bossAtEnd(settings, players), raid, ...(lastStand ? { lastStand } : {}) };
+    // (`&all`, `&mid`: a game with every piece taken, or a few, for the review's captured pieces.)
+    const q = new URLSearchParams(location.search);
+    const game = q.has("all") || q.has("mid") ? midMoves() : OPENING.moves;
+    const boss = { ...bossAtEnd(settings, players), raid, board: midBoard([...game]), ...(lastStand ? { lastStand } : {}) };
     const won = end !== "loss";
     // (`&draw` in the address: his page after a draw.)
     const draw = new URLSearchParams(location.search).has("draw");
@@ -562,7 +604,7 @@ function BossEndScene({ end, stand, dungeon, finisher }: { end: BossEnd; stand?:
         settings,
         totalPlayers: players,
         placement,
-        moves: sampleMoves(),
+        moves: sampleMoves(game),
         boss,
         // (`&chat` in the address: an online raid's, whose page has the chat too, Dec 22, and why it didn't count, Dec 24.)
         ...(raid && new URLSearchParams(location.search).has("chat") ? { chat: sceneChat(), serverPaced: true, ranked: false } : {}),
@@ -995,6 +1037,7 @@ export const VIEWS: Record<string, () => VNode> = {
   duelSearchPuzzle: () => <DuelSearchScene step="mid" />,
   duelSearchSolved: () => <DuelSearchScene step="solved" />,
   duelSearchHidden: () => <DuelSearchScene step="hidden" />,
+  autochessPlay: () => <AutoChessPlayScene />,
   duelSearchOffer: () => <DuelSearchScene step="offer" />,
   rushStart: () => <RushPages view="start" />,
   rushPieces: () => <RushPages view="pieces" />,

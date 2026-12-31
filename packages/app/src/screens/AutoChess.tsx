@@ -15,13 +15,15 @@ import { useBoardAnimations } from "../hooks.ts";
 import { useTurnChatOn } from "../components/ChatOptIn.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
 import { AcOnline } from "../autochess/online.ts";
+import { takenIn, tookAfter, type Took } from "../captures.ts";
+import { TakenSide } from "../components/Captured.tsx";
 import { InviteSheet } from "../components/Friends.tsx";
 import { useFriends } from "../friends.ts";
 import { watchLive } from "../live.ts";
 import { DuelQueue } from "../duel.ts";
 import { searchFoundAlert } from "../search.ts";
 import { AutoChessStart, type AcStartStep } from "./AutoChessStart.tsx";
-import { Fit, useFitLines } from "../components/Fit.tsx";
+import { Fit, useFitLines, useFitRows } from "../components/Fit.tsx";
 import { Avatar } from "../components/Items.tsx";
 import { StarArt } from "../components/AcStarArt.tsx";
 import { cellOf, dragStarted, squareAtPoint } from "../board/logic.ts";
@@ -140,7 +142,7 @@ import {
 } from "@chessroyale/chess/autochess";
 import { botEvaluator, enginePick, newFight, stallEngine, warmEngine } from "../autochess/engine.ts";
 import { firstHopMs, hopWaitMs } from "../autochess/hop.ts";
-import { t, told, type Key } from "../i18n/index.ts";
+import { asEnglish, lang, t, told, type Key } from "../i18n/index.ts";
 import { autoChessCode, GameWait, keepingPage } from "../match-wait.tsx";
 import { rich } from "../i18n/rich.ts";
 import { clockWords, damageWords, endedWords, endWords, fightRulesWords, goldWords, headline, incomeLines, matchWords, moveCount, moveWords, type EndDetail, type EndKind } from "../autochess/words.ts";
@@ -233,8 +235,8 @@ export interface Game {
   phaseStart: number;
   wallStart: number;
   round: RoundState;
-  /** The fight: the position, the last move, the plies so far and the stars on the board by square (they move with their pieces; a star changes nothing in the fight). */
-  fight: { fen: string; last: string | null; plies: number; stars: Record<string, StarCount> } | null;
+  /** The fight: the position, the last move, the plies so far, the stars on the board by square (they move with their pieces; a star changes nothing in the fight) and the pieces taken. */
+  fight: { fen: string; last: string | null; plies: number; stars: Record<string, StarCount>; took: Took } | null;
   outcome: Outcome | null;
 }
 
@@ -698,6 +700,20 @@ function AutoChessPeople({ code, accept, onBack, exit, leavingSearch }: { code: 
 /** Leaving a game against a person, before it's over: it loses at once. */
 const leaveOnline = () => ({ kind: "leave", note: t("autochess.leaveOnline"), joinNote: t("autochess.leaveOnlineJoin"), row: t("autochess.leave"), ask: t("autochess.leaveAsk") }) as const;
 
+/** The action box's words in the fight and the result: as tall as the English in every language, longer ones a smaller size, so the box and the board never move. */
+function CardWords({ say, gold }: { say: () => string; gold?: boolean }) {
+  const root = useRef<HTMLDivElement>(null);
+  const words = say();
+  useFitRows(root, words);
+  return (
+    <div ref={root}>
+      <div class={gold ? "ac-card-gold" : "ac-card-text"} data-en={lang() === "en" ? undefined : asEnglish(say)}>
+        <p data-rows>{words}</p>
+      </div>
+    </div>
+  );
+}
+
 /**
  * The game itself. `online`: a game against a person (autochess/online.ts): the state comes from the server, which decides everything;
  * a tap is checked here only to say why it can't go, then sent, and what it did shows with the server's answer. `onAgain`: another search.
@@ -995,19 +1011,22 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
     const color = youColor(at.match.round);
     const start = fightFen ? { fen: fightFen, mover: "w" as Color, draw: false } : color === "w" ? fightStart(you, botFinal) : fightStart(botFinal, you);
     // (The stars on the board, both sides' on their squares, go with their pieces through the fight: drawn on them, and counted in the survivors' refund.)
-    commit({ ...at, round: { ...at.round, botFinal }, fight: { fen: start.fen, last: null, plies: 0, stars: fightFen ? {} : { ...you.stars, ...botFinal.stars } } });
+    commit({ ...at, round: { ...at.round, botFinal }, fight: { fen: start.fen, last: null, plies: 0, stars: fightFen ? {} : { ...you.stars, ...botFinal.stars }, took: [] } });
     if (start.draw) return finish(null, "both_checked", start.fen);
     newFight();
+    let fen = start.fen;
     const res = await playFight(start.fen, {
       pick: (game, allowed) => enginePick(game, allowed, cfg),
       rng: mulberry32(roundSeed(at.match) ^ 0x2545f491),
       cancelled: () => cancelled.current,
       onStep: (s) => {
         const stars = moveStars(gref.current.fight?.stars ?? {}, s.move);
-        if (!s.cashIn) return commit({ ...gref.current, fight: { fen: s.fen, last: s.move, plies: s.ply, stars } });
+        const took = tookAfter(gref.current.fight?.took ?? [], fen, s.move);
+        fen = s.fen;
+        if (!s.cashIn) return commit({ ...gref.current, fight: { fen: s.fen, last: s.move, plies: s.ply, stars, took } });
         // A cash-in: the pawn lands on the last rank, a coin sounds and "+5" floats up from the square; then it leaves the board.
         const square = s.move.slice(2, 4);
-        commit({ ...gref.current, fight: { fen: withPiece(s.fen, square, s.cashIn === "w" ? "P" : "p"), last: s.move, plies: s.ply, stars } });
+        commit({ ...gref.current, fight: { fen: withPiece(s.fen, square, s.cashIn === "w" ? "P" : "p"), last: s.move, plies: s.ply, stars, took } });
         play("acCash");
         // (From the round's own colors: this runs from the timer made on the first render, whose `orientation` is round 1's.)
         addFloat(cfg.cashInGold, cellOf(square, color === "w" ? "white" : "black"));
@@ -1505,6 +1524,9 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
   } else if (g.phase === "buy" || g.phase === "meet") fen = fenFrom([...armyPieces(you), { square: botKing, color: theirs, kind: "k" }, ...(seen?.revealed ?? []).map((r) => ({ square: r.square, color: theirs, kind: r.kind }))]);
   else fen = mine === "w" ? armiesFen(you, botArmy) : armiesFen(botArmy, you);
 
+  const took = g.fight?.took;
+  const taken = useMemo(() => takenIn(took ?? []), [took]);
+
   const sq = (square: string) => {
     const { col, row } = cellOf(square, orientation);
     return { "--sq-x": col, "--sq-y": row } as Record<string, number>;
@@ -1582,7 +1604,8 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
 
   const outcome = g.outcome;
   const ended = view?.end && view.end.why !== "hp" ? endedWords(view.end, theirName) : null;
-  const matchEnd = ended ?? (g.phase === "over" && outcome ? matchWords(outcome.result.outcome === "you") : null);
+  const endOf = () => (ended ? endedWords(view!.end!, theirName) : g.phase === "over" && outcome ? matchWords(outcome.result.outcome === "you") : null);
+  const matchEnd = endOf();
   // (Against a person: a dropped connection, or that you'll count as gone, in the message's place while it lasts.)
   const linkLine = online?.notice(theirName) ?? "";
   const waiting = !!view?.ready.you && g.phase === "result";
@@ -1919,6 +1942,12 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
             ))}
           </div>
 
+        {/* (The pieces taken in the fight, Dec 30: yours from the left, theirs from the right. Its room is there in every step.) */}
+        <div class="cap-line ac-took">
+          <TakenSide taken={taken} by={mine} end="left" />
+          <TakenSide taken={taken} by={theirs} end="right" />
+        </div>
+
         <section class="ac-dock" aria-label={t("autochess.shop")}>
           {/* (The result's box takes the gold row's room too: its line says the next round's gold.) */}
           {g.phase !== "result" && g.phase !== "over" && (
@@ -2044,7 +2073,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
             </div>
           ) : (
             <div class={`ac-card ac-card-${g.phase}`}>
-              {g.phase === "fight" && <p class="ac-card-text">{fightRulesWords(cfg)}</p>}
+              {g.phase === "fight" && <CardWords say={() => fightRulesWords(cfg)} />}
               {(g.phase === "result" || g.phase === "over") && (outcome || ended) && (
                 <>
                   <div class="ac-card-buttons">
@@ -2065,11 +2094,17 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
                   </div>
                   <div class="ac-card-body">
                     <p class="ac-card-head">{matchEnd ? matchEnd.head : headline(outcome!.result)}</p>
-                    <p class="ac-card-text">
-                      {outcome && `${endWords(outcome.end, outcome.result.outcome === "draw", cfg, outcome.detail)} ${damageWords(outcome.result)}`}
-                      {matchEnd ? ` ${matchEnd.sub}` : ""}
-                    </p>
-                    {outcome?.next && <p class="ac-card-gold">{goldWords(outcome.next)}</p>}
+                    <CardWords
+                      say={() =>
+                        [
+                          outcome && `${endWords(outcome.end, outcome.result.outcome === "draw", cfg, outcome.detail)} ${damageWords(outcome.result)}`,
+                          endOf()?.sub,
+                        ]
+                          .filter(Boolean)
+                          .join(" ")
+                      }
+                    />
+                    {outcome?.next && <CardWords gold say={() => goldWords(outcome.next!)} />}
                   </div>
                 </>
               )}

@@ -294,7 +294,10 @@ export class Matchmaker extends DurableObject<Env> {
     let waiter: (code: string) => void = () => {};
     const seated = new Promise<string>((resolve) => this.waiters.set(t.id, (waiter = resolve)));
     this.kick();
-    const code = await Promise.race([seated, sleep(this.holdMs).then(() => null)]);
+    // (A search's first ask isn't held for an opponent, only for the pairing it began: until its app knows the ticket a Cancel can't be told,
+    // and a canceled search still in line was paired with someone, whose game then ended at once.)
+    const tried = !ticketId && (opts.duel || opts.autochess) && this.forming;
+    const code = await Promise.race([seated, sleep(this.holdMs).then(() => null), ...(tried ? [tried.then(() => null)] : [])]);
     // (Its own only: another ask with this ticket, a second device's, may be waiting since.)
     if (this.waiters.get(t.id) === waiter) this.waiters.delete(t.id);
     if (code) return { code: await this.told(t.id, code, opts), ticket: t.id };

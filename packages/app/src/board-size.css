@@ -92,6 +92,10 @@
     --bd-room: 170px;
     --dv-w: min(100%, var(--bd-h));
   }
+  /* (A watched one: its title line, the two 34 px strips with their 8 px gaps, and the screen's padding.) */
+  .screen.game.duel-screen.dv-watch {
+    --bd-room: 150px;
+  }
   /* (Its computer frame, in play and on the end page (Duel.tsx DuelWide, Nov 25: no title line): the two 34 px strips, their 8 px gaps
      and the screen's 10 and 14 px padding: 108.) */
   .screen.game.duel-screen.dv-frame {

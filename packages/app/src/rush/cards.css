@@ -117,7 +117,8 @@
   font-size: 16px;
   font-weight: 800;
 }
-.rk-says h2 b {
+.rk-says h2 b,
+.rk-foe .rb-cost {
   padding: 1px 7px;
   border-radius: 9px;
   background: #f2c14e;
@@ -161,6 +162,10 @@
   align-items: center;
   height: 32px;
   color: #f6ead2;
+}
+.rk-foe .rb-cost {
+  margin-right: 6px;
+  font-style: normal;
 }
 .rk-foe b {
   padding-left: 5px;

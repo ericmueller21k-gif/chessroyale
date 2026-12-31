@@ -569,7 +569,8 @@ describe("a search canceled and begun again at once (Dec 23): the late cancel is
     const mm = matchmaker(D.ns);
     mm.hold(400);
     const first = mm.duelNext(null, nth("ann", 1));
-    const second = mm.duelNext(null, nth("ann", 2));
+    // (Held once its app asks again with its ticket: a first ask isn't.)
+    const second = mm.duelNext(null, nth("ann", 2)).then((a) => mm.duelNext(ticketOf(a)));
     await started();
     const bob = await mm.duelNext(null, nth("bob", 1, "tab-two"));
     const late = await first;
@@ -582,12 +583,32 @@ describe("a search canceled and begun again at once (Dec 23): the late cancel is
 });
 
 describe("the Matchmaker's 1 v 1 queue", () => {
+  it("a search's first ask is answered with its ticket at once, so a Cancel reaches it: nobody is paired with a search already canceled", async () => {
+    const D = duels();
+    const mm = matchmaker(D.ns);
+    mm.hold(3000);
+    const at = Date.now();
+    const ann = await mm.duelNext(null, nth("ann", 1));
+    expect(ann).toMatchObject({ searching: true, ticket: expect.any(String) });
+    expect(Date.now() - at).toBeLessThan(1000);
+    await mm.cancel(ticketOf(ann), { tab: "tab-one", n: 1 });
+    const bob = await mm.duelNext(null, nth("bob", 1, "tab-two"));
+    expect(bob).toMatchObject({ searching: true });
+    expect(D.made.size).toBe(0);
+    // Her next search meets him: her first ask already has the game, and his held ask hears of it.
+    const held = mm.duelNext(ticketOf(bob));
+    const again = await mm.duelNext(null, nth("ann", 2));
+    expect(again).toHaveProperty("code");
+    expect(await held).toMatchObject({ code: (again as { code: string }).code });
+  });
+
   it("two devices' asks held on one ticket: the later one hears of its game at once, though the earlier one's hold ran out meanwhile", async () => {
     const mm = matchmaker(duels().ns);
-    const first = mm.duelNext(null, info("ann", 1500));
+    const ticket = ticketOf(await mm.duelNext(null, info("ann", 1500)));
+    const first = mm.duelNext(ticket);
     await started();
     mm.hold(5000);
-    const second = mm.duelNext(null, info("ann", 1500));
+    const second = mm.duelNext(ticket);
     expect(await first).toMatchObject({ searching: true });
     const at = Date.now();
     await mm.duelNext(null, info("bob", 1500));
@@ -982,6 +1003,8 @@ describe("the Matchmaker's 1 v 1 queue", () => {
     const mm = matchmaker(D.ns, q);
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const ann = await mm.duelNext(null, info("ann", 1500));
+    // (Not in the same millisecond, where neither queued first.)
+    await new Promise((r) => setTimeout(r, 5));
     const [annAgain, bob] = await Promise.all([mm.duelNext(ticketOf(ann)), mm.duelNext(null, info("bob", 1500))]);
     logged.mockRestore();
     expect(D.calls).toBe(1);

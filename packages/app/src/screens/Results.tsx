@@ -443,7 +443,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
       {/* A boss battle's review: every move, on the page (the first costly move's board open), no tap needed (Eric's brief). */}
       {hasReview && (
         <div class="results-review">
-          {simulBoard ? <BoardReview board={simulBoard} /> : <Breakdown inline moves={match.moves} dp={scoreDp(match.settings)} solo={!match.serverPaced} estRating={openRating(match.moves, me?.rating ?? null)} />}
+          {simulBoard ? <BoardReview board={simulBoard} /> : <Breakdown inline moves={match.moves} dp={scoreDp(match.settings)} solo={!match.serverPaced} estRating={openRating(match.moves, me?.rating ?? null)} board={match.boss?.board} />}
         </div>
       )}
       {/* A boss battle that dropped you a token: its box, over the screen (Eric, Nov 2). */}

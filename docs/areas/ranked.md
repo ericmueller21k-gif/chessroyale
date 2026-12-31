@@ -87,7 +87,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   account's name through the name filter, the inventory's look, the rank, the hidden rating) and makes a ticket; one ticket
   per account (a second tab or device is the same ticket, also while it's being seated, and an account never meets
   itself; Dec 3: while the account's last game is still open, a first ask is never put in line: since Dec 24 it's answered with that game,
-  so PLAY on any device goes back into it, [matchmaking.md](matchmaking.md)). The app asks again at once with its ticket (each ask waits up to `CAPACITY.queue.holdMs`): `{ searching }`
+  so PLAY on any device goes back into it, [matchmaking.md](matchmaking.md)). The first ask is answered with its
+  ticket at once (paired if someone is there), so a Cancel always has a ticket to name (Dec 31, [decision](../decisions/2026-12-31-first-ask-at-once.md)). The app asks again at once with it (each of these waits up to `CAPACITY.queue.holdMs`): `{ searching }`
   until paired, then `{ code }`. Pairs: the longest wait first, with the closest hidden rating within
   `startRange + perSecond × seconds waited` (the longer wait's) `+ perRd ×` the larger of the two deviations (as they
   stand that day), at most `maxRange` (`RANKED_1V1.match`: 100, +10 a second, +1 × deviation, 1000; so two players in
@@ -126,7 +127,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     an empty platform, a faint pawn's outline breathing and rings rising off it, "Finding opponent…" and the time waited under it
     ("Expanding the search…" after `fewPlayersSeconds`: the search widens by itself, no Keep waiting). Under them, once you've asked for it, a puzzle board
     (`components/SearchPuzzle.tsx`, `search-puzzles.ts`, `SEARCH_PUZZLES`): 100 Lichess puzzles (CC0, `search-puzzles.json`), their
-    difficulty in 1 to 5 filled and hollow stars and "Hide puzzles" over the board, Retry (text and ↻) under it flush right; the other side's
+    difficulty in 1 to 5 filled and hollow stars and "Hide puzzles" over the board, Retry (text and ↻) under it flush right, each 7 px from it (Dec 30, `--pz`); the other side's
     moves play themselves, a wrong move shows red and is taken back, no skip; solved, a word in the board's middle, then the next (at
     random, unsolved on this device first). "Hide puzzles" (Dec 26, [2026-12-26-hide-puzzles-whole.md](../decisions/2026-12-26-hide-puzzles-whole.md)):
     the whole of it goes, the pawns as big as with no puzzles in the game, a small "Show puzzles" over the row's right end; saved to the

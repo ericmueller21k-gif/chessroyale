@@ -2,7 +2,7 @@ import { EndHeadline, EndRewards } from "../components/EndScreen.tsx";
 import { GameSteps, StepNav, useSteps } from "../components/Breakdown.tsx";
 import { XP_NONE_LINES } from "@chessroyale/core";
 import type { ComponentChildren, Ref, VNode } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { OnTop, useQueueBack } from "../back-steps.ts";
 import { EtchPopTag, EtchTapCard, useDuelEtchings } from "../scoresheets/DuelEtchings.tsx";
 import { createPortal } from "preact/compat";
@@ -747,6 +747,8 @@ export function DuelWatch({ session, onBack }: { session: DuelSession; onBack: (
   const control = snap.control ? duelControl(snap.control) : null;
   const clockLine = control && snap.clock ? controlShown({ ...control, ...snap.clock }) : null;
   const set = snap.clock !== null;
+  const rows = useMoveRows(snap.moves);
+  const taken = useMemo(() => takenIn(rows), [rows]);
   const end = snap.end ? watchedEnd(snap.end, snap.players) : null;
   const line = snap.gone
     ? snap.gone
@@ -759,7 +761,7 @@ export function DuelWatch({ session, onBack }: { session: DuelSession; onBack: (
           : snap.phase === "overlay"
             ? startLine(clockLine, snap.startsAt === null ? null : Math.ceil((snap.startsAt - now) / 1000))
             : t("duel.toMove", { name: snap.players[toMove].name });
-  const strip = (c: Color) => <DuelStrip ranked p={snap.players[c]} c={c} you={false} below={c === "w"} ms={clockAt(snap, c, now)} running={snap.running && toMove === c && !over} clockShownNow={set} away={!over && snap.phase !== "waiting" && !snap.connected[c]} />;
+  const strip = (c: Color) => <DuelStrip ranked p={snap.players[c]} c={c} you={false} below={c === "w"} taken={taken[c]} ms={clockAt(snap, c, now)} running={snap.running && toMove === c && !over} clockShownNow={set} away={!over && snap.phase !== "waiting" && !snap.connected[c]} />;
   return (
     <div class="screen game duel-screen dv-watch">
       <div class="hud-row">

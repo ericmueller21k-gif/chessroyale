@@ -472,10 +472,12 @@ test("resigning, then a flag: Play again queues both again; each game counts", {
   await expect.poll(() => white.evaluate(() => document.documentElement.scrollHeight - innerHeight), { message: "tablet: no scroll" }).toBeLessThanOrEqual(0);
   const t = await white.evaluate(() => {
     const r = (q: string) => document.querySelector(q)!.getBoundingClientRect();
-    const [board, chat] = [r(".dv-end .results-review .bm-board-wrap"), r(".dv-end .dv-chat")];
-    return { board: board.width, band: chat.top - board.bottom, under: innerHeight - chat.bottom };
+    const [board, drawn, taken, chat] = [r(".dv-end .results-review .bm-board-wrap"), r(".dv-end .results-review .hb-container"), r(".dv-end .results-review .cap-line"), r(".dv-end .dv-chat")];
+    return { board: board.width, line: taken.top - drawn.bottom, band: chat.top - taken.bottom, under: innerHeight - chat.bottom };
   });
-  expect(t.band, `tablet: the board reaches the chat (${t.band.toFixed(0)} px between)`).toBeLessThanOrEqual(24);
+  // (Dec 31: the pieces taken stand between them, their room there with none taken yet.)
+  expect(Math.abs(t.line - 7), `tablet: the captured pieces' line 7 px under the board (${t.line.toFixed(1)})`).toBeLessThanOrEqual(1);
+  expect(t.band, `tablet: the board and its captured pieces reach the chat (${t.band.toFixed(0)} px between)`).toBeLessThanOrEqual(24);
   expect(t.board, "tablet: the board bigger than the phone column's").toBeGreaterThan(400);
   expect(t.under, "tablet: the chat in the window").toBeGreaterThanOrEqual(0);
   await white.setViewportSize(phoneSize);
