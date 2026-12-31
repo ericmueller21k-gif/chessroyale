@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { ENGINE_SERVER, FRONT_DOOR, JUDGES, LOBBY_LIFE, SQUADS, SQUADS_LOBBY, voteResultMs } from "@chessroyale/core";
 import type { MoveScore } from "@chessroyale/chess";
 import { SQUADS_PROTOCOL, blackDraws, dutyOf, halfDuties, squadsLegalMoves, squadsVotes, type NetSquadsMatch } from "@chessroyale/chess/squads";

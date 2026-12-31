@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Chess } from "chess.js";
 import { BOSS_CHECK, BOSS_POWERS, DEFAULT_SETTINGS, JUDGES, RAID_SETTINGS, mulberry32, type JudgeConfig, type Settings } from "@chessroyale/core";
-import { applyMove, legalMoves, lineups, type BoardScore, type MoveScore, type ServerMessage } from "@chessroyale/chess";
+import { applyMove, legalMoves, lineups, type BoardScore, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, type ServerScoreRequest } from "../src/lobby.ts";
 import { library } from "./lobby-fixture.ts";
 import { serveAll } from "./engine-fake.ts";
@@ -51,8 +51,6 @@ const worth = (fen: string, m: string) => {
 };
 /** The honest boss move here (what every honest device with the seed plays, in this test): the one leaving the crowd least. */
 const honestMove = (fen: string, allowed: readonly string[]) => [...allowed].sort((a, b) => worth(fen, b) - worth(fen, a) || (a < b ? -1 : 1))[0]!;
-/** The thrower's: the one leaving the crowd most. */
-const worstMove = (fen: string, allowed: readonly string[]) => [...allowed].sort((a, b) => worth(fen, a) - worth(fen, b) || (a < b ? -1 : 1))[0]!;
 /** The crowd's greedy pick: the biggest capture, a mate first. */
 const greedy = (fen: string, allowed: readonly string[]) => {
   let best = { m: allowed[0]!, v: -1 };

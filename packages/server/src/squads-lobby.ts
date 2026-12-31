@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, FRONT_DOOR, JUDGES, LEAVING, LOBBY_LIFE, PARTY_LEAD, SQUADS, SQUADS_LOBBY, botVotes, castPregameVote, cleanLook, closePregameVote, leaverBotSkill, shuffle, squadFillBotSkill, squadsCounts, voteResultMs, type GameStats, type ItemLook, type MercItem, type ModeRecord, type SquadEntrant, type SquadsClock, type SquadsSettings, SERVER_LINES } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, FRONT_DOOR, JUDGES, LEAVING, LOBBY_LIFE, PARTY_LEAD, SQUADS, SQUADS_LOBBY, botVotes, castPregameVote, cleanLook, closePregameVote, leaverBotSkill, shuffle, squadFillBotSkill, squadsCounts, voteResultMs, type GameStats, type ItemLook, type ModeRecord, type SquadEntrant, type SquadsClock, type SquadsSettings, SERVER_LINES } from "@chessroyale/core";
 import { botRoster, type LobbyCloseReason, type MoveScore, type Opening } from "@chessroyale/chess";
 import type { FairMove } from "@chessroyale/anticheat";
 import { expectedFromAfter, fairBoards, fairMoveOf, positionAfter, type FairBoard } from "./squads-fair.ts";

@@ -6,7 +6,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Chess } from "chess.js";
 import { BOSS_CHECK, BOSS_POWERS, CROWD_KNOCKOUTS, DEFAULT_SETTINGS, HIDDEN_ROOM, JUDGES, RAID_SETTINGS, modeSettings, mulberry32, type JudgeConfig, type Settings } from "@chessroyale/core";
-import { legalMoves, runJudgeJob, type BoardScore, type EngineLike, type MatchRunner, type MoveScore, type ServerMessage } from "@chessroyale/chess";
+import { legalMoves, type BoardScore, type MatchRunner, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, type ServerScoreRequest } from "../src/lobby.ts";
 import { library } from "./lobby-fixture.ts";
 import { serveAll } from "./engine-fake.ts";
@@ -64,12 +64,6 @@ const greedy = (fen: string, allowed: readonly string[]) => {
     if (v > best.v) best = { m, v };
   }
   return best.m;
-};
-/** A judge's engine for the vouched case: any fixed numbers do (both judges give the same). */
-const fixed: EngineLike = {
-  topMoves: async (fen, n) => legalMoves(fen).map((move) => ({ move, expected: worth(fen, move) })).sort((a, b) => b.expected - a.expected || (a.move < b.move ? -1 : 1)).slice(0, n),
-  scoreMoves: async (fen, moves) => [...new Set(moves)].sort().map((move) => ({ move, expected: worth(fen, move) })),
-  scoreMovesAt: async (fen, moves) => [...new Set(moves)].sort().map((move) => ({ move, expected: worth(fen, move) })),
 };
 
 function raid(opts: { server?: boolean; judges?: Partial<JudgeConfig>; settings?: Partial<Settings>; judgeSeed?: number; base?: Partial<Settings> } = {}) {

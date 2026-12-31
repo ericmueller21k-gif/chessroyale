@@ -2,7 +2,7 @@
  * A device's word counts only when it's checked (docs/decisions/2026-11-10-device-trust.md). The outside review's two
  * proofs (many seats on one account; a host whose scores leave its own pick out) turned around, plus one check per fix.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS, FRONT_DOOR, JUDGES, RAID_SETTINGS, SQUADS, SQUADS_LOBBY, modeSettings, mulberry32, voteResultMs, type Settings } from "@chessroyale/core";
 import { legalMoves, type BoardScore, type ScoreJob, type ServerMessage } from "@chessroyale/chess";
 import { SQUADS_PROTOCOL, squadsLegalMoves, squadsVotes } from "@chessroyale/chess/squads";

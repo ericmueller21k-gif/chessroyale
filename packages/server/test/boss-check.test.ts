@@ -6,7 +6,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Chess } from "chess.js";
 import { BOSS_CHECK, BOSS_POWERS, BOSS_STAND_IN, DEFAULT_SETTINGS, JUDGES, RAID_SETTINGS, floorDraw, floorSettings, mulberry32, newRun, towerPartySettings, towerPool, type JudgeConfig, type Settings } from "@chessroyale/core";
-import { bossGuardFrom, bossMoveFrom, bossMoveFromScores, easyDraw, legalMoves, pieceAt, runJudgeJob, type BoardScore, type EngineLike, type HumanEngineLike, type MatchRunner, type MoveScore, type ServerMessage } from "@chessroyale/chess";
+import { bossGuardFrom, bossMoveFrom, bossMoveFromScores, easyDraw, legalMoves, pieceAt, runJudgeJob, type BoardScore, type EngineLike, type HumanEngineLike, type MatchRunner, type ServerMessage } from "@chessroyale/chess";
 import type { Phase2SearchRequest } from "../src/bosses/recluse.ts";
 import { LobbyCore, newLobbyRecord, type ServerScoreRequest } from "../src/lobby.ts";
 import { library } from "./lobby-fixture.ts";

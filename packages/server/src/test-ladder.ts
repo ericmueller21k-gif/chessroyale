@@ -20,7 +20,7 @@
  */
 import { Chess } from "chess.js";
 import { LEAVES, RANKED_1V1, TEST_LADDER, firstGetsWhite, ladderAfterFee, placeLadder, rankedGame, type RankChange, type RankedRecord, type SeatColor } from "@chessroyale/core";
-import { other, type Color, type DuelOutcome, type DuelPlayerView, type DuelResult } from "@chessroyale/chess/duel";
+import { type Color, type DuelOutcome, type DuelPlayerView, type DuelResult } from "@chessroyale/chess/duel";
 import { d1Sql, ensureSchema, flagsOf, randomToken, stmt, userFromToken, type Sql, type User } from "./accounts.ts";
 import { openLobbyCode } from "./codes.ts";
 import { adminSession, isAdmin, staleAdmin, type AdminEnv } from "./admin.ts";

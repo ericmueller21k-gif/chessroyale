@@ -9,7 +9,7 @@ import { closedSignIn, orderNumber, refundCoins, retryRefunds, returnItem } from
 import { answerBand } from "./buying.ts";
 import { disputeAsker, forgetTax, refundSender, signPayload, stripeClient } from "../src/stripe.ts";
 import { memoryDb } from "./memory-db.ts";
-import { Fault, STORY_MS, seedCrypto, seeded, seeds, Turns, type Rng } from "./story.ts";
+import { STORY_MS, seedCrypto, seeded, seeds, Turns, type Rng } from "./story.ts";
 
 /**
  * Buying coins as random stories (Dec 24; docs/areas/payments.md): three people buy, spend, return, refund, dispute, delete their accounts and

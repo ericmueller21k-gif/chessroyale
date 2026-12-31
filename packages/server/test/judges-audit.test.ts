@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, ENGINE_SERVER, JUDGES, RANKING, modeSettings, mulberry32, type JudgeConfig } from "@chessroyale/core";
 import { legalMoves, runJudgeJob, sanLineToUci, verdictBots, verdictMoves, type EngineLike, type JudgeJob, type JudgeReport, type MoveScore, type Opening, type ServerMessage } from "@chessroyale/chess";
-import { LobbyCore, newLobbyRecord, unauditedFor, type ServerScoreRequest } from "../src/lobby.ts";
+import { LobbyCore, newLobbyRecord, unauditedFor } from "../src/lobby.ts";
 import { drawJudges, measuredNps, type JudgeCandidate } from "../src/judges.ts";
 import { ringMatch } from "./judges-ring.ts";
 import { clockedAsks, serveAll } from "./engine-fake.ts";

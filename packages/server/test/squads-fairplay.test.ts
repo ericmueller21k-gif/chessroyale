@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { FAIRPLAY, SQUADS, SQUADS_LOBBY } from "@chessroyale/core";
 import { foundBest, matchSignals, skipReason, type FairMove } from "@chessroyale/anticheat";
 import { applyMove, type MoveScore } from "@chessroyale/chess";

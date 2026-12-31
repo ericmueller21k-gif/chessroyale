@@ -24,7 +24,6 @@ const DAY = 86_400_000;
 const KEY = "sk_test_51FakeKeyForTests";
 const WHSEC = "whsec_testSigningSecret";
 const ORIGIN = "https://hunchess.com";
-const pack = (coins: number) => PAYMENTS.packs.find((p) => p.coins === coins)!;
 
 async function world() {
   const { sql, db, d1 } = memoryDb();

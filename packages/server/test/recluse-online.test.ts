@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, EXPECTED_DECIDED, HIDDEN_ROOM, LEAVING, RECLUSE_CHILD
 import { type FairMove } from "@chessroyale/anticheat";
 import { START_FEN, applyMove, bankLeft, legalMoves, phase2Standings, slowJudgeMs, type BoardScore, type MatchRunner, type MoveScore, type Phase2Board, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, type PartyLobby } from "../src/lobby.ts";
-import { SERVER_LOST_MS, hisChoices, hisStrength, hisTryOut, mateFirst, phase2NoResult, phase2NoResultFor, phase2Unvouched, pick, quickMove, withMates, type Phase2SearchRequest } from "../src/bosses/recluse.ts";
+import { SERVER_LOST_MS, hisChoices, hisStrength, hisTryOut, mateFirst, phase2NoResult, phase2Unvouched, pick, quickMove, withMates, type Phase2SearchRequest } from "../src/bosses/recluse.ts";
 import { lobbyOptions } from "../src/lobby-options.ts";
 import { library } from "./lobby-fixture.ts";
 import { ensureSchema } from "../src/accounts.ts";

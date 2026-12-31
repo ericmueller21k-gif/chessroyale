@@ -1,5 +1,5 @@
 import { stockfishRefuses } from "@chessroyale/chess";
-import { AUTOCHESS_PVP, GUEST_LINES, LEAVES, OPS, PAYMENTS, RAID_SETTINGS, RANKED_EMAIL_LINE, SANTA_MATCH, WATCH_GUEST, WATCH_REFUSED, WEEKLY_CUP_TEXT, bossDef, bossIdFromLink, isGameCode, modeSettings, pawnColorOf, SERVER_LINES } from "@chessroyale/core";
+import { AUTOCHESS_PVP, GUEST_LINES, OPS, PAYMENTS, RAID_SETTINGS, RANKED_EMAIL_LINE, SANTA_MATCH, WATCH_GUEST, WATCH_REFUSED, WEEKLY_CUP_TEXT, bossDef, bossIdFromLink, isGameCode, modeSettings, pawnColorOf, SERVER_LINES } from "@chessroyale/core";
 import { Lobby } from "./lobby-do.ts";
 import { SquadsLobby, SquadsParty } from "./squads-do.ts";
 import { squadsTestAllowed, testLobbyOptions } from "./squads-lobby.ts";
@@ -25,7 +25,7 @@ import { askedRun } from "./santa-run.ts";
 import { SNOWMAN, breakWallResponse, championShownResponse, snowmanQuestResponse, startSnowmanMatch } from "./snowman-quest.ts";
 import { MATCH_ENDED } from "./lobby.ts";
 import { towerUnlocks } from "./tower.ts";
-import { d1Sql, ensureSchema, lobbyResult, purgeEmailCodes, purgeSessions, sha256, type Sql, type User, flagsOf, getUser, userFromToken } from "./accounts.ts";
+import { d1Sql, ensureSchema, lobbyResult, purgeEmailCodes, purgeSessions, sha256, type Sql, type User, flagsOf, getUser } from "./accounts.ts";
 import { guestGate } from "./guest-gate.ts";
 import { purgeTokenDrops } from "./boss-tokens.ts";
 import { eraseClosed, purgeIdleGuests } from "./account-data.ts";

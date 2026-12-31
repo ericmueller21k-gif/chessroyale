@@ -1,7 +1,7 @@
 import { FAIRPLAY, GUEST, PAYMENTS, RANKED_1V1, RANK_PROTECTION, WEEKLY_CUP } from "@chessroyale/core";
 import { matchSignals, type FairMove } from "@chessroyale/anticheat";
 import { START_FEN, applyMove, legalMoves } from "@chessroyale/chess";
-import { createGuest, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
+import { createGuest, ensureSchema, signInWithIdentity, type User } from "../src/accounts.ts";
 import { setCase } from "../src/fairplay.ts";
 import type { DeepSearch } from "../src/fairplay-deep.ts";
 import { memoryDb } from "./memory-db.ts";

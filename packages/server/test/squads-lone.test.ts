@@ -3,7 +3,7 @@
  * party's devices moved alone is noted, and its crates paid as any (Eric, Nov 10; its coins by the solo rule since Nov 25:
  * play-coins.test.ts, m2), and a placement's crates have a daily cap (SQUADS_LOBBY.rewardsPerDay), checked as the reward is written.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ENGINE_SERVER, FRONT_DOOR, JUDGES, SQUADS, SQUADS_LOBBY, XP, voteResultMs } from "@chessroyale/core";
 import type { MoveScore } from "@chessroyale/chess";
 import { squadsVotes } from "@chessroyale/chess/squads";

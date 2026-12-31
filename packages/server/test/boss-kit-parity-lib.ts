@@ -24,13 +24,11 @@ import {
   stormAnswer,
   applyMove,
   dodgeTimeline,
-  SAW_SWAP_TEST_CHECK,
-  pieceAt,
   type BoardScore,
   type EngineLike,
   type ServerMessage,
 } from "@chessroyale/chess";
-import { KIT_OPENING, crowdPick, fakeEngine, hash, kitBosses, quickSearches } from "../../chess/test/boss-kit-lib.ts";
+import { KIT_OPENING, crowdPick, fakeEngine, hash, kitBosses } from "../../chess/test/boss-kit-lib.ts";
 import { LobbyCore, newLobbyRecord } from "../src/lobby.ts";
 
 

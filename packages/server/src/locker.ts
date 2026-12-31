@@ -22,7 +22,6 @@ import {
   type ItemInstance,
   type ItemLook,
   type LockerCopy,
-  type ItemSlot,
   type WornSlot,
   type Rng,
   SERVER_LINES,

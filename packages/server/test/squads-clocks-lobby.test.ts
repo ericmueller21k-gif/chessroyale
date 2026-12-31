@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { FRONT_DOOR, SQUADS, SQUADS_LOBBY, voteResultMs } from "@chessroyale/core";
 import { halfDuties, squadsVotes, type SquadsMatch } from "@chessroyale/chess/squads";
 import { SquadsCore, parseTestClock, testLobbyOptions, type LiveMatch, type SquadsRecord } from "../src/squads-lobby.ts";

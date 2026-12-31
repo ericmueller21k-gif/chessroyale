@@ -3,7 +3,6 @@ import { GLOBAL_CHAT, LEAVES, QUICK_CHAT, RANKED_1V1, SERVER_LINES, TEST_LADDER,
 import { START_FEN, type ChatBlock, type ChatRefusal, type NetChatLine } from "@chessroyale/chess";
 import {
   DUEL_PROTOCOL,
-  callOff,
   canOfferDraw,
   clocksRun,
   conductOf,

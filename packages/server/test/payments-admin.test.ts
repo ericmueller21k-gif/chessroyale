@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BUY_LINES, PAYMENTS, REFUND_LINES, TRADES, shopItem } from "@chessroyale/core";
-import { buyItem, createGuest, createSession, ensureSchema, grantReward, shopState, signInWithIdentity, userFromToken, type Sql, type User } from "../src/accounts.ts";
+import { BUY_LINES, PAYMENTS, TRADES, shopItem } from "@chessroyale/core";
+import { buyItem, createGuest, createSession, ensureSchema, shopState, signInWithIdentity, userFromToken, type Sql, type User } from "../src/accounts.ts";
 import { deleteAccount, accountDownload } from "../src/account-data.ts";
 import { esc, handleAdmin, when } from "../src/admin.ts";
 import { applyOp, deleteItems, ledgerAccount, ledgerMismatches, leg, newId } from "../src/ledger.ts";

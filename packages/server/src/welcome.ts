@@ -1,4 +1,4 @@
-import { WELCOME_CRATE, WELCOME_CRATE_ID, WELCOME_GIFT, WELCOME_OPEN_XP, WELCOME_TEXT, XP, mulberry32, nextWelcomeMilestone, rollWelcome, welcomeGamesNeeded, type CapsuleState, type CrateRoll, type ItemInstance } from "@chessroyale/core";
+import { WELCOME_CRATE, WELCOME_CRATE_ID, WELCOME_GIFT, WELCOME_OPEN_XP, WELCOME_TEXT, mulberry32, nextWelcomeMilestone, rollWelcome, welcomeGamesNeeded, type CapsuleState, type CrateRoll, type ItemInstance } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
 import { capsuleState } from "./champion-capsule.ts";
 import { applyOp, cond, leg, ledgerAccount, type LedgerAccount } from "./ledger.ts";

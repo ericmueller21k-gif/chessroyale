@@ -85,7 +85,6 @@ import {
   applyRecheck,
   nextBeat,
   blameJudge,
-  deepTargets,
   quickPart,
   boardsAgree,
   sharedReplies,
@@ -5120,7 +5119,6 @@ export class LobbyCore {
 
   /** Picks are locked: every board's job to its judges. */
   private startJudging() {
-    const runner = this.runner!;
     const round = this.r.round!;
     const cfg = this.jcfg;
     const now = this.io.now();

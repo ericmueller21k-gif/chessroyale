@@ -1,4 +1,4 @@
-import { OPS, championAsset, crateDef, xpDayStart, type ChampionCopy, type CrateRoll, type SpendPlan, type TutorialPartId } from "@chessroyale/core";
+import { OPS, championAsset, xpDayStart, type ChampionCopy, type CrateRoll, type SpendPlan, type TutorialPartId } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 
 /** The shop's `equipped` slots for the board you play on as White and as Black (Dec 30; accounts.ts setBoard); White's was the one board's before. */
