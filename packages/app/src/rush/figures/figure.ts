@@ -136,15 +136,7 @@ export function drawFigure(g: CanvasRenderingContext2D, f: FigureDraw): void {
   const was = g.globalAlpha;
   const smooth = g.imageSmoothingEnabled;
   g.imageSmoothingEnabled = false;
-  // The ground under it.
-  if (f.state !== "going") {
-    const wide = WIDE[f.kind] * s;
-    g.globalAlpha = was * alpha * 0.28;
-    g.fillStyle = "#000";
-    g.beginPath();
-    g.ellipse(f.x, f.y, wide, wide * 0.5, 0, 0, Math.PI * 2);
-    g.fill();
-  }
+  // (No shadow under it: Eric has had them taken out from under every figure. Its outline lifts it off the squares.)
   g.globalAlpha = was * alpha;
   const at = shapeOf(f.kind, f.state, i, view).key;
   const key = at && f.state !== "going" ? keyCell(f.kind === "tiny", f.side, keyAt(f.wind ?? 0), view, f.look) : null;
@@ -155,9 +147,6 @@ export function drawFigure(g: CanvasRenderingContext2D, f: FigureDraw): void {
   g.globalAlpha = was;
   g.imageSmoothingEnabled = smooth;
 }
-/** Half of each one's shadow, in the drawing's pixels. */
-const WIDE: Record<Drawn, number> = { pawn: 11, tiny: 7, passer: 9, knight: 12, bishop: 12, rook: 17, queen: 14, king: 15, jester: 11, clock: 18, hand: 10, fork: 10, broker: 13 };
-
 /** Makes the pictures of these pieces ahead, one a step: run them behind the loading screen, a few at a time. */
 export function figureSteps(kinds: readonly Drawn[] = DRAWN, looks: readonly (FigureLook | undefined)[] = [undefined]): (() => void)[] {
   const steps: (() => void)[] = [];
