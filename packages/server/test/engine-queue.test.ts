@@ -36,9 +36,9 @@ const env = { ENGINE: {} as never };
 /** 20 moves: the anchor and 19 others, 3 groups. */
 const all = legalMoves(START_FEN);
 /** A request sent now; its answer (or null) and when it came, from `t0`. */
-function ask(moves: readonly string[], t0: number) {
+function ask(moves: readonly string[], t0: number, extra: readonly string[] = []) {
   const out = { moves: undefined as unknown, at: 0 };
-  void serverJudgeAt(env, START_FEN, moves, 2_000_000, "audit").then((x) => {
+  void serverJudgeAt(env, START_FEN, moves, 2_000_000, "audit", undefined, undefined, extra).then((x) => {
     out.moves = x;
     out.at = Date.now() - t0;
   });
@@ -89,6 +89,23 @@ describe("the delta review 4 of #1194: the judges' split requests on the contain
     const three = [ask(all, Date.now()), ask(all, Date.now()), ask(all, Date.now())];
     await vi.advanceTimersByTimeAsync(30_000);
     expect(three.map((x) => x.moves === null)).toEqual([false, false, true]);
+  });
+
+  it("the server's added moves (JUDGES.checkExtra) go last, at ENGINE_SERVER.extraSearch: two such requests at once are both answered in time; out of time alone, the listed moves' answer stands", async () => {
+    const listed = all.slice(0, 15);
+    const extra = all.slice(15, 18);
+    const t0 = Date.now();
+    const two = [ask(listed, t0, extra), ask(listed, t0, extra)];
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(box.log.map((s) => s.nodes)).toEqual([1_500_000, 1_500_000, 500_000, 1_500_000, 1_500_000, 500_000]);
+    expect(two.map((x) => (x.moves as unknown[]).length)).toEqual([18, 18]);
+    expect(Math.max(...two.map((x) => x.at))).toBeLessThanOrEqual(ENGINE_SERVER.requestMs);
+    // (The queue busy so long that only the listed moves are in time.)
+    box.queue = new ContainerQueue();
+    box.queue.search(Date.now(), 6_000_000);
+    const late = ask(listed, Date.now(), extra);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect((late.moves as unknown[]).length).toBe(15);
   });
 
   it("the review of #1246, E1: a request whose turn comes after its 12 s takes none of the queue, so the one behind it is answered as if it weren't there", async () => {

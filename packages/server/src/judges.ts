@@ -2,7 +2,8 @@
  * Many judges, the lobby's side (pure helpers; the flow is in lobby.ts). See DECISIONS.md, "Many judges".
  */
 import { ENGINE_SERVER, type JudgeConfig } from "@chessroyale/core";
-import type { JudgedBoard, JudgeJob, JudgeReport, MoveScore } from "@chessroyale/chess";
+import { jobAllows, legalMoves, type JudgedBoard, type JudgeJob, type JudgeReport, type MoveScore } from "@chessroyale/chess";
+import { fallbackTop } from "./squads-bots.ts";
 
 /** The most moves the engine server searches at once (its 400 past it): ENGINE_SERVER.movesMax. */
 export const ENGINE_MOVES_MAX = ENGINE_SERVER.movesMax;
@@ -94,7 +95,7 @@ export interface JudgeTask {
    * answer alone), or with no server, on a third device's second opinion (two of three decide); since when. While it checks one judge's
    * answer alone ("lone"), the other judge's answer can still settle the job first.
    */
-  server?: { kind: ServerKind; id: string; at: number };
+  server?: { kind: ServerKind; id: string; at: number; /** Moves asked that no device listed (extraMoves): they score, and never blame. */ extra?: string[] };
   done?: { board: JudgedBoard; how: JudgeHow };
   /** A dispute that went to a third device too (its second opinion decides the blame, not distance from the verdict). */
   refereed?: boolean;
@@ -404,6 +405,38 @@ export function mergeGroups(anchor: string | undefined, answers: readonly (reado
  */
 export function groupNodes(nodes: number, groups: number): number {
   return groups <= 1 ? nodes : Math.round((nodes * ENGINE_SERVER.splitSearches) / groups);
+}
+
+/**
+ * The moves a check asks the engine server besides the `listed` ones (JUDGES.checkExtra): the first `n` of the server's own quick look (no
+ * engine: squads-bots.ts fallbackTop) that no device listed and the job allows. Never a move that sets off Sawyer's Saw Swap (`job.swap`):
+ * the server scores it as plain chess has it, which could make it the best wrongly.
+ */
+export function extraMoves(job: JudgeJob, listed: readonly string[], n: number): string[] {
+  const max = Math.min(n, ENGINE_MOVES_MAX - 1);
+  if (max <= 0) return [];
+  const legal = new Set(legalMoves(job.fen));
+  const out: string[] = [];
+  try {
+    for (const { move } of fallbackTop(job.fen, legal.size)) {
+      if (out.length >= max) break;
+      if (legal.has(move) && !listed.includes(move) && !out.includes(move) && jobAllows(job, move) && !job.swap?.[move]) out.push(move);
+    }
+  } catch {
+    // (A position the quick look can't read, a Chess960 one say: the check goes with the listed moves alone.)
+  }
+  return out;
+}
+
+/** The added moves' search: beside the anchor, at ENGINE_SERVER.extraSearch of the request's nodes; null with none to add. */
+export function extraSearch(anchor: string | undefined, extra: readonly string[], nodes: number): { moves: string[]; nodes: number } | null {
+  if (anchor === undefined || !extra.length) return null;
+  return { moves: [anchor, ...extra], nodes: Math.round(nodes * ENGINE_SERVER.extraSearch) };
+}
+
+/** The listed moves' answer with the added search's on its scale (mergeGroups); as it is when that search went unanswered. */
+export function withExtra(anchor: string | undefined, listed: MoveScore[] | null, extra: readonly MoveScore[] | null): MoveScore[] | null {
+  return listed && extra ? mergeGroups(anchor, [listed, extra]) : listed;
 }
 
 /** The engine server's search for the judges and the re-checks: 2M nodes (engine.ts SERVER_RECHECK_NODES). */

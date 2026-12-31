@@ -4799,6 +4799,7 @@ export interface JudgeConfig {
   hostAsks: number;
   quietTryRounds: number;
   quietMisses: number;
+  checkExtra: number;
   owedTries: number;
   serverRestMs: number;
   graceMs: number;
@@ -4918,6 +4919,13 @@ export const JUDGES: JudgeConfig = {
   quietTryRounds: 5,
   /** After this many windows missed in a match, a device is drawn only when fewer than two others can judge, for the rest of the match. */
   quietMisses: 3,
+  /**
+   * A check that scores its job (an audit, one judge's answer alone, a dispute's verdict) also has the engine server look at this many
+   * moves the devices didn't list, the first of the server's own quick look (server judges.ts extraMoves), so a better one counts as the
+   * board's best. Blame never reads them: it compares the listed moves alone, as before, since an honest device can leave a good move out
+   * (packages/sim/scripts/judge-extra-moves.ts; docs/decisions/2026-12-31-judge-checks.md). At most ENGINE_SERVER.movesMax - 1; 0: off.
+   */
+  checkExtra: 3,
   /**
    * An owed audit (JudgesRecord.owed) is asked at most this many times with no answer; then it fails closed for its pair at once, so one
    * the server never answers can't hold up the owed audits behind it (the delta review 3 of #1194, M1: one refused every time was asked
@@ -6748,6 +6756,12 @@ export const ENGINE_SERVER = {
    * numbers: packages/sim/scripts/group-nodes.ts (docs/decisions/2026-12-03-judges-delta4-fixes.md).
    */
   splitSearches: 1.5,
+  /**
+   * The judges' added moves (JUDGES.checkExtra) go in a search of their own beside the board's best, at this share of the request's nodes
+   * (500k at the full 2M: twice what a device gives its whole list), sent last. The listed moves' searches are as they were, so their
+   * numbers are too. Unanswered, the check goes on without them.
+   */
+  extraSearch: 0.25,
   /** How long one request to the engine container may take, its wait in the container's queue included (engine.ts containerScore). */
   requestMs: 12_000,
 } as const;

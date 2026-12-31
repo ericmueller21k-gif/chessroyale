@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, ENGINE_SERVER, JUDGES, RANKING, modeSettings, mulberry32, type JudgeConfig } from "@chessroyale/core";
 import { legalMoves, runJudgeJob, sanLineToUci, verdictBots, verdictMoves, type EngineLike, type JudgeJob, type JudgeReport, type MoveScore, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, unauditedFor, type ServerScoreRequest } from "../src/lobby.ts";
-import { drawJudges, measuredNps, type JudgeCandidate } from "../src/judges.ts";
+import { drawJudges, extraMoves, measuredNps, type JudgeCandidate, type JudgeTask } from "../src/judges.ts";
 import { ringMatch } from "./judges-ring.ts";
 import { clockedAsks, serveAll } from "./engine-fake.ts";
 
@@ -1305,6 +1305,11 @@ describe("the delta review 4 of #1194: one list of a job's moves, the container'
     got.move ??= phantomOf(t.job.fen, r, t.job.picks);
     return { ...r, extra: [...r.extra, { move: got.move, expected: at }] };
   };
+  /** The scored board's number for the padded move is never the devices': none, or the engine server's own when it added the move itself (JUDGES.checkExtra). */
+  const serversOwn = (t: JudgeTask, move: string) => {
+    const e = t.done!.board.expectedAfter[move];
+    if (e !== undefined) expect(e).toBeCloseTo(truth(t.job.fen, move), 9);
+  };
   /** Every move a job's boards carry is in the request (verdictBoard takes no other number from a judge). */
   const carried = (boards: readonly ({ expectedAfter: Record<string, number> } | null | undefined)[]) => [...new Set(boards.flatMap((b) => Object.keys(b?.expectedAfter ?? {})))];
 
@@ -1340,7 +1345,7 @@ describe("the delta review 4 of #1194: one list of a job's moves, the container'
       console.log(`P1${lies ? " (with a real lie)" : ""}: phantom ${got.move}; strikes liar ${d[liar!]!.strikes}, honest partner ${d[partner]!.strikes}; done ${t.done?.how}`);
       expect(d[partner]!.strikes).toBe(0);
       expect(d[liar!]!.strikes).toBe(lies ? 1 : 0);
-      expect(t.done!.board.expectedAfter[got.move!]).toBeUndefined();
+      serversOwn(t, got.move!);
     }
   });
 
@@ -1367,7 +1372,7 @@ describe("the delta review 4 of #1194: one list of a job's moves, the container'
       expect(L.serverAsks[0]?.id).toMatch(/^lone:/);
       L.serve();
       expect(t.done?.how).toBe("verdict");
-      expect(t.done!.board.expectedAfter[got.move!]).toBeUndefined();
+      serversOwn(t, got.move!);
       await L.answerLate(partner!);
       const spot = L.serverAsks.find((q) => q.id.startsWith("late:"));
       if (lies) {
@@ -1403,7 +1408,7 @@ describe("the delta review 4 of #1194: one list of a job's moves, the container'
     for (const m of carried(boards)) expect(asked.moves).toContain(m);
     L.serve();
     expect(t.done!.how).toBe("audit");
-    expect(t.done!.board.expectedAfter[got.move!]).toBeUndefined();
+    serversOwn(t, got.move!);
     for (const [m, e] of Object.entries(t.done!.board.expectedAfter)) expect(e).toBeCloseTo(truth(t.job.fen, m), 9);
     expect(L.core.record.judges!.stats.auditFailed).toBe(0);
   });
@@ -1423,7 +1428,7 @@ describe("the delta review 4 of #1194: one list of a job's moves, the container'
     expect(paddedMove).toEqual(honestMove);
   });
 
-  it("P6 (m1): honest numbers on a different top 8 start a verdict that strikes nobody: its bots pick from the verdict's own numbers, never the liar's list, and its groups share 1.5 searches' nodes", async () => {
+  it("P6 (m1): honest numbers on a different top 8 start a verdict that strikes nobody: its bots pick from the verdict's own numbers, never the liar's list, and its groups share 1.5 searches' nodes, the server's added moves 0.25 more", async () => {
     const L = ringMatch({ k: 2, bystanders: 1, judges: { auditShare: 0 } });
     let liar: string | undefined;
     const [job] = await L.judgeNext(
@@ -1454,7 +1459,8 @@ describe("the delta review 4 of #1194: one list of a job's moves, the container'
     expect(board.botPicks).toEqual(verdictBots(t.job, board).botPicks);
     expect(board.botPicks).not.toEqual(liarBots);
     for (const m of board.botPicks) expect(board.expectedAfter[m]).toBeDefined();
-    expect(sent.nodes!.reduce((a, n) => a + n, 0)).toBeLessThanOrEqual(2_000_000 * ENGINE_SERVER.splitSearches + 1);
+    expect(sent.nodes!.slice(0, sent.groups.length).reduce((a, n) => a + n, 0)).toBeLessThanOrEqual(2_000_000 * ENGINE_SERVER.splitSearches + 1);
+    expect(sent.nodes!.slice(sent.groups.length)).toEqual([2_000_000 * ENGINE_SERVER.extraSearch]);
     expect(sent.ms!).toBeLessThan(ENGINE_SERVER.requestMs / 2);
   });
 
@@ -1845,5 +1851,85 @@ describe("a judging device that lets a whole window pass (docs/decisions/2026-12
       expect(drawJudges(mulberry32(s), [dev("a"), dev("q", true), dev("r", true)], 2, JUDGES)[0]).toBe("a");
       expect(drawJudges(mulberry32(s), [dev("a"), dev("q", true)], 1, JUDGES, new Map(), new Set(["a"]))).toEqual(["q"]);
     }
+  });
+});
+
+describe("the engine server's own look beside the listed moves (JUDGES.checkExtra, docs/decisions/2026-12-31-judge-checks.md)", () => {
+  /** A device's report from an engine that never lists `out`: the next best moves instead, every other move scored as it is. */
+  const without = (fen: string, out: string): JudgeReport => {
+    const all = legalMoves(fen).filter((m) => m !== out).map((move) => ({ move, expected: truth(fen, move) })).sort((a, b) => b.expected - a.expected);
+    return { top: all.slice(0, 8), extra: all.slice(8) };
+  };
+
+  it("extraMoves: the first of the quick look no device listed, only moves the job allows, never one of the Saw Swap's; none for a position it can't read", () => {
+    const fen = "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 2 3";
+    const job = { id: "j", fen, picks: [], bots: [], seed: 1, rules: { botCandidateMoves: 8, botRandomMoveChance: 0, botPowerUpLoss: 5 } } as unknown as JudgeJob;
+    // (Mate in one, first of the look.)
+    const all = extraMoves(job, [], 3);
+    expect(all[0]).toBe("f3f7");
+    expect(all).toHaveLength(3);
+    expect(extraMoves(job, ["f3f7"], 3)).not.toContain("f3f7");
+    expect(extraMoves({ ...job, barred: "f3f7" }, [], 3)).not.toContain("f3f7");
+    expect(extraMoves({ ...job, allowed: ["a2a3", "h2h3"] }, ["a2a3"], 3)).toEqual(["h2h3"]);
+    expect(extraMoves({ ...job, swap: { f3f7: fen } }, [], 3)).not.toContain("f3f7");
+    expect(extraMoves(job, [], 0)).toEqual([]);
+    expect(extraMoves(job, [], 50)).toHaveLength(ENGINE_SERVER.movesMax - 1);
+    expect(extraMoves(job, legalMoves(fen), 3)).toEqual([]);
+  });
+
+  it("an audit and an answer checked alone: a better move no device listed becomes the board's best and blames nobody; with the look off, the listed best stands", async () => {
+    for (const kind of ["audit", "lone"] as const) {
+      for (const checkExtra of [7, 0]) {
+        let found = 0;
+        for (let seed = 1; seed <= 12 && !found; seed++) {
+          const L = ringMatch({ k: 2, timed: true, judgeSeed: seed, judges: { auditShare: 1, checkExtra } });
+          for (let i = 0; i < 6 && !found; i++) {
+            let best = "";
+            const [job] = await L.judgeNext(kind === "lone" ? ["p2"] : [], (r) => {
+              const fen = Object.values(L.core.record.judges!.tasks!)[0]!.job.fen;
+              best = [...legalMoves(fen)].sort((a, b) => truth(fen, b) - truth(fen, a))[0]!;
+              return without(fen, best);
+            });
+            const t = L.core.record.judges!.tasks![job!.id]!;
+            if (t.job.picks.includes(best)) break;
+            for (let n = 0; n < 20 && !L.serverAsks.length; n++) L.advance(500);
+            const asked = L.serverAsks[0]!;
+            expect(asked.id).toBe(`${kind}:${job!.id}`);
+            expect(asked.moves).not.toContain(best);
+            const named = (asked.extra ?? []).includes(best);
+            if (checkExtra === 0) expect(asked.extra).toBeUndefined();
+            L.serve();
+            if (checkExtra && !named) continue;
+            found++;
+            const listed = [...asked.moves].sort((a, b) => truth(t.job.fen, b) - truth(t.job.fen, a))[0];
+            expect(t.done!.how).toBe(kind === "audit" ? "audit" : "verdict");
+            expect(t.done!.board.bestMove).toBe(checkExtra ? best : listed);
+            expect(Object.values(L.core.record.judges!.devices).map((d) => d.strikes)).toEqual([0, 0]);
+          }
+        }
+        expect(found).toBe(1);
+      }
+    }
+  });
+
+  it("who is struck, benched or marked never changes with it: the same matches with and without, honest and not", async () => {
+    let struck = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const ends = [];
+      for (const checkExtra of [7, 0]) {
+        const L = ringMatch({ k: 2, timed: true, judgeSeed: seed, judges: { checkExtra } });
+        // (p2 once: every listed move scored the same; and once late, so its partner's answer is checked alone.)
+        for (let i = 0; i < 10; i++) {
+          await L.judgeNext(i === 6 ? ["p2"] : [], (r, judge) => (judge === "p2" && i === seed % 5 ? flat(r) : r));
+          for (let n = 0; n < 4 && i === 6; n++) L.advance(500);
+          L.serve();
+        }
+        const rec = L.core.record;
+        ends.push({ strikes: Object.fromEntries(Object.entries(rec.judges!.devices).map(([id, d]) => [id, [d.strikes, d.why ?? []]])), unaudited: rec.unaudited ?? {}, unvouched: rec.unvouched ?? null });
+        struck += rec.judges!.stats.strikes;
+      }
+      expect(ends[0]).toEqual(ends[1]);
+    }
+    expect(struck).toBeGreaterThan(0);
   });
 });

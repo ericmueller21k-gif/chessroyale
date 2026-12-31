@@ -1,7 +1,7 @@
 import { Container, getContainer } from "@cloudflare/containers";
 import { ENGINE_SERVER } from "@chessroyale/core";
 import { legalMoves, recheckCloseCalls, stockfishRefuses, type EngineLike, type MoveScore, type RecheckSettings } from "@chessroyale/chess";
-import { SERVER_NODES, groupNodes, judgeGroups, mergeGroups, moveGroups } from "./judges.ts";
+import { SERVER_NODES, extraSearch, groupNodes, judgeGroups, mergeGroups, moveGroups, withExtra } from "./judges.ts";
 
 /**
  * The engine server: native Stockfish 17.1 (the full network) in a Cloudflare Container (engine/Dockerfile).
@@ -252,7 +252,8 @@ export async function serverScoreAt(
  * each with TIMEOUT_MS from now: the container searches one at a time for every lobby, so another request's searches never queue between a
  * request's groups, and two split requests at once both fit (the delta review 4 of #1194, M1). The answers put on the first group's scale
  * through the anchor (mergeGroups). Null when serverScoreAt's would be, or any group goes unanswered; `refused` and `rejected` as
- * serverScoreAt's.
+ * serverScoreAt's. `extra`: moves no device listed (judges.ts extraMoves), in a last search of their own (extraSearch), part of the same
+ * request on the budget; unanswered, the answer is the listed moves' alone.
  */
 export async function serverJudgeAt(
   env: EngineEnv,
@@ -262,16 +263,21 @@ export async function serverJudgeAt(
   pool: EnginePool,
   refused?: () => void,
   rejected?: () => void,
+  extra: readonly string[] = [],
 ): Promise<MoveScore[] | null> {
   const groups = judgeGroups(moves);
-  if (groups.length <= 1) return serverScoreAt(env, fen, groups[0] ?? [], nodes, pool, refused, rejected);
-  if (!engineOn(env)) return null;
+  if (!engineOn(env) || !groups.length) return null;
   const budget = await takeBudget(env, pool);
   if (budget === false) refused?.();
   if (!budget) return null;
   const each = groupNodes(nodes, groups.length);
-  const answers = await Promise.all(groups.map((group) => containerScore(env, "engine-1", fen, group, each, TIMEOUT_MS, rejected)));
-  return mergeGroups(groups[0]![0], answers);
+  const anchor = groups[0]![0];
+  const added = extraSearch(anchor, extra, nodes);
+  const [answers, more] = await Promise.all([
+    Promise.all(groups.map((group) => containerScore(env, "engine-1", fen, group, each, TIMEOUT_MS, rejected))),
+    added ? containerScore(env, "engine-1", fen, added.moves, added.nodes, TIMEOUT_MS) : null,
+  ]);
+  return withExtra(anchor, mergeGroups(anchor, answers), more);
 }
 
 /**
