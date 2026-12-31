@@ -1,3 +1,4 @@
+import { RUSH } from "@chessroyale/core";
 import { botCommands, deckFor, newBattle, newBotMemory, step, unitDef, type BotSkill, type CardId, type Side } from "@chessroyale/chess/rush";
 import { deckOf, player, type Player } from "./players.ts";
 import { reader } from "./reader.ts";
@@ -30,7 +31,7 @@ export interface Result {
 const none = (): Part => ({ sent: 0, across: 0, home: 0, beaten: 0, bar: 0, for: 0, against: 0 });
 
 export function battle(a: Who, c: Who, seed: number, limit = 12000): Result {
-  const deck = (w: Who, s: number): CardId[] => (typeof w === "string" ? deckFor(s) : w.cards === "none" ? [] : deckOf(w, s, deckFor));
+  const deck = (w: Who, s: number): CardId[] => (!RUSH.cards.on ? [] : typeof w === "string" ? deckFor(s) : w.cards === "none" ? [] : deckOf(w, s, deckFor));
   const b = newBattle(seed, [deck(a, seed * 2 + 1), deck(c, seed * 2 + 2)]);
   const make = (w: Who, s: number): Player => {
     if (typeof w !== "string") return w.reads ? reader(s, w.never) : player(w, s);

@@ -10008,7 +10008,7 @@ export const RUSH = {
   maxUnits: 30,
   /** Where a piece comes in, from its own edge. */
   startY: 400,
-  cards: { hand: 3, max: 5, drawSteps: 240 },
+  cards: { on: false as boolean, hand: 3, max: 5, drawSteps: 240 },
   /** Two pieces pass each other when their middles are this far apart sideways, in percent of both radiuses (along the file they need all of it). */
   lane: 62,
   /** How many pieces of a line push at once, the strongest first. */
@@ -10020,17 +10020,17 @@ export const RUSH = {
    * `cost`: what sending it takes from the bar.
    */
   pieces: {
-    pawn: { points: 1, walk: "straight", speed: 54, push: 28, hp: 85, hit: 1, radius: 380, wind: 185, cost: 1000 },
-    passer: { points: 1, walk: "straight", speed: 100, push: 8, hp: 38, hit: 1, radius: 380, wind: 95, cost: 1000 },
-    knight: { points: 3, walk: "hop", speed: 62, push: 10, hp: 100, hit: 1, radius: 400, wind: 155, cost: 3500 },
-    bishop: { points: 3, walk: "diagonal", speed: 57, push: 14, hp: 125, hit: 2, radius: 390, wind: 170, cost: 2500 },
-    rook: { points: 5, walk: "straight", speed: 30, push: 50, hp: 345, hit: 3, radius: 460, wind: 305, cost: 8000 },
-    queen: { points: 9, walk: "straight", speed: 30, push: 40, hp: 240, hit: 8, radius: 450, wind: 295, cost: 9000 },
-    king: { points: 4, walk: "straight", speed: 50, push: 30, hp: 88, hit: 2, radius: 430, wind: 310, cost: 7000 },
-    jester: { points: 2, walk: "wander", speed: 37, push: 10, hp: 88, hit: 1, radius: 390, wind: 255, cost: 2000 },
-    clock: { points: 1, walk: "straight", speed: 40, push: 16, hp: 100, hit: 1, radius: 390, wind: 230, cost: 2000 },
-    hand: { points: 1, walk: "straight", speed: 62, push: 8, hp: 80, hit: 1, radius: 380, wind: 155, cost: 1000 },
-    fork: { points: 2, walk: "straight", speed: 50, push: 16, hp: 125, hit: 1, radius: 380, wind: 215, cost: 2500 },
+    pawn: { points: 1, walk: "straight", speed: 54, push: 28, hp: 130, hit: 1, radius: 380, wind: 185, cost: 1000 },
+    passer: { points: 1, walk: "straight", speed: 85, push: 8, hp: 60, hit: 1, radius: 380, wind: 112, cost: 1000 },
+    knight: { points: 3, walk: "hop", speed: 62, push: 10, hp: 100, hit: 1, radius: 400, wind: 155, cost: 3000 },
+    bishop: { points: 3, walk: "diagonal", speed: 57, push: 14, hp: 104, hit: 2, radius: 390, wind: 170, cost: 3000 },
+    rook: { points: 5, walk: "straight", speed: 30, push: 44, hp: 160, hit: 3, radius: 460, wind: 305, cost: 5000 },
+    queen: { points: 9, walk: "straight", speed: 30, push: 40, hp: 205, hit: 8, radius: 450, wind: 295, cost: 9000 },
+    king: { points: 4, walk: "straight", speed: 50, push: 30, hp: 60, hit: 2, radius: 430, wind: 310, cost: 4000 },
+    jester: { points: 2, walk: "wander", speed: 37, push: 10, hp: 66, hit: 1, radius: 390, wind: 255, cost: 2000 },
+    clock: { points: 2, walk: "straight", speed: 40, push: 16, hp: 130, hit: 1, radius: 390, wind: 230, cost: 2000 },
+    hand: { points: 1, walk: "straight", speed: 62, push: 8, hp: 88, hit: 1, radius: 380, wind: 155, cost: 1000 },
+    fork: { points: 3, walk: "straight", speed: 50, push: 16, hp: 150, hit: 1, radius: 380, wind: 215, cost: 3000 },
     broker: { points: 3, walk: "straight", speed: 24, push: 22, hp: 180, hit: 3, radius: 400, wind: 400, cost: 3000 },
     /** The tiny pawn a broker leaves. */
     tiny: { points: 1, walk: "straight", speed: 56, push: 9, hp: 31, hit: 1, radius: 290, wind: 140, cost: 0 },
@@ -10038,15 +10038,16 @@ export const RUSH = {
   /** A knight goes over the first `hops` pieces in its way at `speed`, coming down right behind each. */
   knight: { hops: 2, speed: 170 },
   /** A queen that's turned comes back to face the other side by herself after `back` steps, and nothing turns her a second time. */
-  queen: { back: 40 },
+  /** How many steps a turned piece walks back before it comes on again by itself. No piece is turned twice. */
+  turnedFor: 85,
   /** A bishop pressed against a piece slides off it at this percent of its sideways speed. */
-  bishop: { pressed: 33 },
+  bishop: { pressed: 0 },
   /** A passed pawn moves over one file every `every` steps (from, to), sideways at `speed`. */
-  passer: { every: [35, 80], speed: 60 },
+  passer: { every: [35, 80], speed: 20 },
   /** A jester picks a new way every so many steps (from, to), sideways at this percent of its speed. Each piece it turns takes `turnWind` steps of its own wind. */
-  jester: { every: [15, 45], sideways: 70, turnWind: 15 },
+  jester: { every: [15, 45], sideways: 20, turnWind: 15 },
   /** A king walks for `walk` steps, stomps, and rests for `rest`. The stomp turns the other side's pieces within `reach`. */
-  king: { walk: 20, rest: 14, reach: 1450 },
+  king: { walk: 20, rest: 14, reach: 1700 },
   /** A clock's burst: the other side's pieces within `reach` lose `damage`. */
   clock: { reach: 1600, damage: 150 },
   /** A fork zaps every `every` steps: what it touches and every piece of the same kind and side within `link` of one already zapped. */

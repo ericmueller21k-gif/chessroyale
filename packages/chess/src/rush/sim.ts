@@ -504,8 +504,8 @@ function hop(b: Battle, ev: RushEvent[], m: Mover, over: Mover, way: 1 | -1): vo
 /** What a piece does to one of the other side it touches, besides pushing. */
 function touch(ev: RushEvent[], all: readonly (Unit | Mover)[], m: Mover, other: Mover): void {
   if (!m.going || other.ghost) return;
-  // (Every turn takes some of a jester's own wind. A knight with a hop left is over it before it can be turned.)
-  if (m.u.kind === "jester" && !other.u.hops && turnHome(ev, other.u)) m.u.wind = Math.max(1, m.u.wind - RUSH.jester.turnWind);
+  // (Every turn takes some of a jester's own wind.)
+  if (m.u.kind === "jester" && turnHome(ev, other.u)) m.u.wind = Math.max(1, m.u.wind - RUSH.jester.turnWind);
   if (m.u.kind === "fork" && !m.u.next) {
     m.u.next = RUSH.fork.every;
     const kin = all.map((a) => ("u" in a ? a.u : a)).filter((u) => u.kind === other.u.kind && u.side === other.u.side && !untouchable(u));
@@ -530,8 +530,8 @@ function wearOff(ev: RushEvent[], u: Unit, going: boolean): void {
   const burning = statusOf(u, "burning");
   if (burning) u.hp -= burning.power ?? 1;
   if (going) u.wind = Math.max(0, u.wind - 1);
-  // (A queen comes back by herself. At 0 she has been turned once, and never is again.)
-  if (going && u.kind === "queen" && u.next && --u.next === 0) turnBack(ev, u);
+  // (A turned piece comes back by itself. At 0 it has been turned once, and never is again.)
+  if (going && u.back && --u.back === 0) turnBack(ev, u);
   if (going && u.wind === 0) ev.push({ e: "stopped", unit: u.id });
   if (u.on.length) {
     for (const s of u.on) s.left--;
