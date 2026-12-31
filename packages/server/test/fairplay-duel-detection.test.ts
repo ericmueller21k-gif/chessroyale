@@ -795,7 +795,8 @@ describe("the slow total (Fable's 1.1, Dec 2): the level reads on past the newes
       const checks = JSON.parse(whole!.checked!);
       expect(checks.w.t).toBe(2);
       checks.w.t = 1;
-      expect(await row(s.sql, id)).toEqual({ ...whole, checked: JSON.stringify(checks), server_wait: 2 });
+      const now = await row(s.sql, id);
+      expect({ ...now, checked: JSON.parse(now!.checked!) }).toEqual({ ...whole, checked: checks, server_wait: 2 });
       expect(await kept(s.sql, id)).toBeNull();
       // (With no case it's cleared, its summary kept.)
       await s.sql.run("DELETE FROM fairplay_cases");
