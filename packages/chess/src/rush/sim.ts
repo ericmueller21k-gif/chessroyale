@@ -20,8 +20,8 @@ const TOUCH = 30;
 const APART = 90;
 
 export function newBattle(seed: number, decks: [CardId[], CardId[]], champions: [ChampionId[], ChampionId[]] = [[], []]): Battle {
-  const side = (deck: CardId[]): SideState => ({
-    aim: 3, bar: RUSH.bar.start, waiting: [], points: 0, hand: [], deck: [...deck], discard: [], passives: [], drawIn: RUSH.cards.drawSteps, champs: newHand(),
+  const side = (cards: CardId[]): SideState => ({
+    aim: 3, bar: RUSH.bar.start, waiting: [], points: 0, hand: [], deck: RUSH.cards.on ? [...cards] : [], discard: [], passives: [], drawIn: RUSH.cards.drawSteps, champs: newHand(),
   });
   const b: Battle = { tick: 0, seed, rng: seed >>> 0, level: 1, sides: [side(decks[0]), side(decks[1])], units: [], walls: [], champs: [], shots: [], fields: [], nextId: 1, pull: 0, over: null };
   for (const s of b.sides) {
@@ -99,7 +99,7 @@ function fills(b: Battle, side: Side): number {
 function refill(b: Battle, ev: RushEvent[], side: Side): void {
   const s = b.sides[side];
   s.bar = Math.min(RUSH.bar.max, s.bar + fills(b, side));
-  fillChampions(s);
+  fillChampions(b, s);
   if (s.drawIn > 0) s.drawIn--;
   if (s.drawIn === 0) {
     const card = draw(b, s);
@@ -600,7 +600,7 @@ function bury(b: Battle, ev: RushEvent[]): void {
       again = true;
       ev.push({ e: "burst", unit: u.id, x: u.x, y: u.y });
       for (const o of b.units) if (o.side !== u.side && !untouchable(o) && near(u, o, RUSH.clock.reach)) strike(ev, o, RUSH.clock.damage);
-      for (const c of b.champs) if (c.side !== u.side && !untouchable(c) && near(u, c, RUSH.clock.reach)) hurtChamp(ev, c, RUSH.clock.damage);
+      for (const c of b.champs) if (c.side !== u.side && !untouchable(c) && near(u, c, RUSH.clock.reach)) hurtChamp(ev, c, RUSH.clock.damage, u.id);
     }
   }
   champsGone(b, ev);
