@@ -328,16 +328,14 @@ const ROOM = "room";
 const DAY_MS = 86_400_000;
 
 /**
- * Who this is, for the rules: a guest (no sign-in identity), banned, held by fair play (in review or banned: no coins; since Dec 3 a
- * player in review is rated like anyone, so this is the only thing review still holds back), their XP now, their ledger id (null: none yet), for the daily caps, the time XP already paid this XP
+ * Who this is, for the rules: a guest (no sign-in identity), banned (a player in review earns as anyone since Dec 31), their XP now, their ledger id (null: none yet), for the daily caps, the time XP already paid this XP
  * day from `source` (SOLO or ROOM), this game's own time XP if it's in already (null: not yet), and (Nov 26) the coin boost's minutes left and whether this game's boost op is in already (`game`: its key): one read. Null: no
  * such account (deleted).
  */
 async function standing(sql: Sql, userId: string, day: number, game: string, source: string) {
-  return sql.first<{ signed: number; banned: number; held: number; xp: number; account: string | null; timed: number; paid: number | null; boost: number; boosted: number }>(
+  return sql.first<{ signed: number; banned: number; xp: number; account: string | null; timed: number; paid: number | null; boost: number; boosted: number }>(
     `SELECT ${signedInSql("u.")} AS signed,
        EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = u.id AND c.status = 'banned') AS banned,
-       EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = u.id AND c.status IN ('review', 'banned')) AS held,
        COALESCE((SELECT w.xp FROM wallets w WHERE w.user_id = u.id), 0) AS xp,
        a.account AS account,
        COALESCE((SELECT SUM(l.delta) FROM ledger l WHERE l.account = a.account AND l.asset_kind = 'xp' AND l.reason = 'xp' AND l.source_id = ? AND l.created_at >= ? AND l.created_at < ?), 0) AS timed,
@@ -465,7 +463,6 @@ export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<X
     day,
     xp: g,
     solo: solo || !!game.soloCoins,
-    held: !!who.held,
     result: game.coin ?? {},
     timeOp: time.id,
     winOp: win.id,

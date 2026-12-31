@@ -18,7 +18,7 @@ import { boostTimes, type BoostPaid } from "./coin-boost.ts";
 export type SoloPay = "device" | "party" | "alone" | "room" | "tower";
 export const isSoloPay = (x: unknown): x is SoloPay => x === "device" || x === "party" || x === "alone" || x === "room" || x === "tower";
 
-/** Why a game paid no coins: XP's reasons for no XP minutes, SOLO_PAY's kinds, or fair play holding the player (in review or banned). */
+/** Why a game paid no coins: XP's reasons for no XP minutes, SOLO_PAY's kinds, or ("held") a game from before Dec 31 of a player in review. */
 export type CoinNone = XpNone | SoloPay | "held";
 
 /** The result facts the server already has, for the bonus (each the server's own: the match room's, the duel's, the bracket's). */
@@ -46,8 +46,6 @@ export interface CoinGame {
    * paid, with no minimum of 1, and no bonus.
    */
   solo?: boolean;
-  /** Fair play is holding the player (in review, or banned): no coins (XP still decides its own). */
-  held?: boolean;
   result?: CoinResult;
   /**
    * Its pay rests on one device's word (SOLO_PAY): its play coins come from the day's SOLO_PAY.coinsPerDay (the solo rule, no bonus);
@@ -176,15 +174,14 @@ export function coinParts(r: CoinResult | undefined, solo = false, s = PLAY_COIN
 }
 
 /**
- * One game's coins (PLAY_COINS): none for a game XP gives no minutes (its reasons) or a player fair play holds; else its play
+ * One game's coins (PLAY_COINS): none for a game XP gives no minutes (its reasons); else its play
  * coins under the day's `perDay` and its bonus by the day's steps. `day`: the XP day's totals before this game.
  */
 export function gameCoins(g: CoinGame, day: CoinDay, s = PLAY_COINS, sp: { coinsPerDay: number } = SOLO_PAY): PlayCoins {
   const today: CoinDay = { play: Math.max(0, day.play), bonus: Math.max(0, day.bonus), ...(g.soloPay ? { solo: Math.max(0, day.solo ?? 0) } : {}) };
-  // (XP's reason first, else SOLO_PAY's kind while its allowance is off, else fair play's hold: one check, which also tells the type the
-  // game has minutes past it.)
+  // (XP's reason first, else SOLO_PAY's kind while its allowance is off: one check, which also tells the type the game has minutes past it.)
   const off = g.soloPay && sp.coinsPerDay <= 0 ? g.soloPay : undefined;
-  if (g.xp.none !== undefined || off || g.held) return { play: 0, bonus: 0, parts: [], step: null, today, none: g.xp.none ?? off ?? "held" };
+  if (g.xp.none !== undefined || off) return { play: 0, bonus: 0, parts: [], step: null, today, none: g.xp.none ?? off! };
   const minutes = Math.max(0, Math.min(g.xp.minutes, g.paidMinutes ?? g.xp.minutes));
   // (A game on one device's word, Dec 5: play coins by the solo rule from the day's small allowance, apart from the day's perDay; no bonus.)
   if (g.soloPay) {

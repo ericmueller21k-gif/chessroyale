@@ -84,7 +84,7 @@ export function heldWhy(id: string, holds: TradeHolds, whys: TradeWhys = {}): st
 
 /** Your own hold's line (core's holdLine), its day in UTC as the server's refusals say it. */
 export function holdWords(h: TraderHold): string {
-  if (h.kind === "account") return t("trades.holdAccount");
+  if (h.kind === "account") return t(h.now ? "trades.holdNow" : "trades.holdAccount");
   if (h.kind === "email") return t("trades.holdEmail");
   const day = new Date(h.until ?? 0).toLocaleDateString(locale(), { month: "short", day: "numeric", timeZone: "UTC" });
   if (h.kind === "newAccount") return t("trades.holdNewAccount", { day });

@@ -500,6 +500,9 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   // (Dec 7, tower shop v2 phase C: fairplay-bosses.ts). NULL: none, or a row from before.
   { table: "fairplay_bosses", column: "items", type: "TEXT" },
   { table: "fairplay_bosses", column: "helps", type: "INTEGER" },
+  // How often a trade, and a party or a private lobby, was refused while limited (Dec 31: account-limits.ts). NULL: never.
+  { table: "anticheat_pool", column: "no_trade", type: "INTEGER" },
+  { table: "anticheat_pool", column: "no_party", type: "INTEGER" },
   // Friend trades' (trades.ts, Dec 16): when a trade brought a copy (items.got_at), when a way in was last added (users.way_in_at).
   ...TRADES_COLUMNS,
   // Scoresheets' (Dec 17): a copy never tradeable (items.no_trade) and when a forge was last used on it (items.forged_at).

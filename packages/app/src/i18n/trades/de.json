@@ -21,6 +21,7 @@
   "trades.withSheet": ", mit Gravur",
   "trades.inTrade": ". Im Tausch.",
   "trades.holdAccount": "Auf diesem Konto ist Tauschen nicht verfügbar.",
+  "trades.holdNow": "Tauschen ist gerade nicht möglich.",
   "trades.holdEmail": "Zum Tauschen braucht dein Konto eine bestätigte E-Mail. Du kannst sie in den Optionen einrichten.",
   "trades.holdSignIn": "Du hast dich auf diesem Gerät in den letzten {n} {n|Tag|Tagen} angemeldet, daher kannst du hier erst ab {day} tauschen.",
   "trades.holdWayIn": "Deinem Konto wurde eine neue Anmeldemethode hinzugefügt, daher ist das Tauschen bis {day} pausiert.",

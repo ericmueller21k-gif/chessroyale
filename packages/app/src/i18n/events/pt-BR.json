@@ -107,6 +107,7 @@
   "events.why.young": "Sua conta pode participar quando tiver {n} dias.",
   "events.why.games": "Jogue {need} ranqueadas de 1 v 1 para entrar ({have} de {need}).",
   "events.why.device": "Outra conta neste aparelho já está nesta copa.",
+  "events.why.limited": "Copa Semanal: não dá para entrar agora.",
   "events.why.full": "Esta copa está cheia.",
   "events.why.closed": "As inscrições desta copa já fecharam.",
   "events.why.notOpen": "As inscrições abrem quando a copa anterior acabar.",

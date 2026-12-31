@@ -107,6 +107,7 @@
   "events.why.young": "Votre compte pourra participer quand il aura {n} jours.",
   "events.why.games": "Jouez {need} parties 1 v 1 classées pour participer ({have} sur {need}).",
   "events.why.device": "Un autre compte sur cet appareil participe déjà à cette Coupe.",
+  "events.why.limited": "Coupe hebdo inaccessible pour l'instant.",
   "events.why.full": "Cette Coupe est complète.",
   "events.why.closed": "Les inscriptions à cette Coupe sont closes.",
   "events.why.notOpen": "Les inscriptions ouvrent quand la Coupe de la semaine dernière se termine.",

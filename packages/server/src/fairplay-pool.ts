@@ -15,6 +15,7 @@
  * game's opponent there is never paid: the release gave the points back). Nothing here pays anyone.
  */
 import { stmt, type Sql, type Stmt } from "./accounts.ts";
+import { limitsBegin } from "./account-limits.ts";
 
 /** How a person's (or the automatic) decision that takes a case out of the engine pool starts its log line (fairplay.ts RELEASE_WATCH reads it). */
 export const RELEASED = "released from the engine pool";
@@ -109,9 +110,15 @@ export async function setPoolLevel(sql: Sql, userId: string, level: number, abov
   await sql.run("UPDATE anticheat_pool SET level = ?, above = ? WHERE user_id = ? AND level IS NULL", level, above ? 1 : 0, userId);
 }
 
-/** Locks a pooled player: pooled until a person removes them, their own moves no longer scored. Whether it locked them now. */
+/**
+ * Locks a pooled player: pooled until a person removes them, their own moves no longer scored, and the account limited (account-limits.ts).
+ * Whether it locked them now.
+ */
 export async function lockPool(sql: Sql, userId: string, now: number): Promise<boolean> {
-  return !!(await sql.first("UPDATE anticheat_pool SET locked_at = ? WHERE user_id = ? AND locked_at IS NULL RETURNING user_id", now, userId));
+  if (!(await sql.first("UPDATE anticheat_pool SET locked_at = ? WHERE user_id = ? AND locked_at IS NULL RETURNING user_id", now, userId))) return false;
+  // (Should this fail, every step of a trade and the cup's check-in refuse a limited account all the same.)
+  await sql.batch(limitsBegin(userId, now)).catch((e: unknown) => console.error(`limits: open trades and sign-ups not ended: ${String(e)}`));
+  return true;
 }
 
 /**

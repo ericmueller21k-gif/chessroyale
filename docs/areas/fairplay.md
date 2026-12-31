@@ -30,6 +30,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     before their first ranked 1 v 1 game, the settled record whose top is the pool's level stands in: the delta review's S1). Against the live
     rating every pool game after a win there read as anchored, so the lock rested on the second pricing alone: with no prices at the
     top, a pooled climber on the engine every move was never locked in 30 pool games.
+  - **The limits** (Eric, Dec 31; [2026-12-31-account-limits.md](../decisions/2026-12-31-account-limits.md); `account-limits.ts`): from the lock
+    (`FAIRPLAY.anticheat.limitsFrom`) no trades or gifts, parties, private lobbies, Hidden Boss's fight or Weekly Cup sign-up; it plays and
+    earns as anyone. Each is read as it's asked (`LIMITED`), so leaving the pool ends them. At the lock open trades and unstarted cup entries end;
+    a party lets it go once its game is over. The case page counts the refusals and lists the trades since the pooling.
   - **The lock** (any mode's pooling): their 1 v 1 pool games past `lockTimes` (2) times 1 v 1's review bars over the newest ten
     (the slow total pools, it doesn't lock: `duelLockSettings` leaves it out, Dec 3), the 2nd/3rd check's too (the
     #1155 review's M1; core `duelLockSettings`,

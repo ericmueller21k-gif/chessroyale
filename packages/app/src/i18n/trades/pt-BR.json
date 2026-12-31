@@ -21,6 +21,7 @@
   "trades.withSheet": ", com gravura",
   "trades.inTrade": ". Na troca.",
   "trades.holdAccount": "Esta conta não pode fazer trocas.",
+  "trades.holdNow": "Não dá para fazer trocas agora.",
   "trades.holdEmail": "Para trocar, sua conta precisa de um email confirmado. Você pode configurar um nos Ajustes.",
   "trades.holdSignIn": "Você entrou neste aparelho há menos de {n} {n|dia|dias}, então só pode fazer trocas nele a partir de {day}.",
   "trades.holdWayIn": "Uma nova forma de entrar foi adicionada à sua conta, então as trocas ficam pausadas até {day}.",

@@ -39,7 +39,9 @@ import { rankedRecordOf } from "./ranked.ts";
 import { rankOf } from "./ranked-schema.ts";
 import { looksOf } from "./locker.ts";
 import { seatName } from "./text-filter.ts";
+import { limitedAmong } from "./account-limits.ts";
 import { LINKED_SQL } from "./fairplay.ts";
+import { LIMITED } from "./fairplay-schema.ts";
 import { applyOp, cond, leg, ledgerAccount } from "./ledger.ts";
 import { isSignedIn } from "./signed-in.ts";
 
@@ -236,6 +238,7 @@ export async function refusalFor(sql: Sql, user: User | null, ev: EventRow, coun
   const rated = (await sql.first<{ games: number }>("SELECT games FROM ranked_1v1 WHERE user_id = ?", user.id).catch(() => null))?.games ?? 0;
   const line = entryRefusal({ signedIn: isSignedIn(user), country, createdAt: user.created_at, ratedGames: rated, now });
   if (line) return line;
+  if ((await limitedAmong(sql, [user.id])).length) return WEEKLY_CUP_TEXT.limited;
   if (await deviceClash(sql, ev.id, user.id, now)) return WEEKLY_CUP_TEXT.device;
   if ((entrants ?? (await entrantsOf(sql, ev.id))) >= WEEKLY_CUP.maxEntrants) return WEEKLY_CUP_TEXT.full;
   return null;
@@ -249,7 +252,7 @@ export type EntryAnswer = { ok: true } | { ok: false; message: string };
  */
 async function lateCheckIn(sql: Sql, userId: string, id: string, now: number): Promise<EntryAnswer> {
   await sql.run(
-    `UPDATE event_entries SET checked_in_at = ?1 WHERE event_id = ?2 AND user_id = ?3 AND checked_in_at IS NULL AND withdrawn_at IS NULL
+    `UPDATE event_entries SET checked_in_at = ?1 WHERE event_id = ?2 AND user_id = ?3 AND checked_in_at IS NULL AND withdrawn_at IS NULL AND NOT ${LIMITED("?3")}
        AND EXISTS (SELECT 1 FROM events WHERE id = ?2 AND status = 'running' AND round < ?4)`,
     now,
     id,
@@ -257,7 +260,7 @@ async function lateCheckIn(sql: Sql, userId: string, id: string, now: number): P
     WEEKLY_CUP.lateJoinThrough,
   );
   const ok = await sql.first("SELECT 1 FROM event_entries WHERE event_id = ? AND user_id = ? AND checked_in_at IS NOT NULL AND withdrawn_at IS NULL", id, userId);
-  return ok ? { ok: true } : { ok: false, message: WEEKLY_CUP_TEXT.closed };
+  return ok ? { ok: true } : { ok: false, message: (await limitedAmong(sql, [userId])).length ? WEEKLY_CUP_TEXT.limited : WEEKLY_CUP_TEXT.closed };
 }
 
 /**
@@ -310,6 +313,7 @@ export async function checkIn(sql: Sql, userId: string, id: string, now: number)
   const ev = await eventRow(sql, id);
   if (ev?.status === "running") return lateCheckIn(sql, userId, id, now);
   if (!ev || ev.status !== "scheduled" || now < checkInOpensAt(ev.starts_at) || now >= ev.starts_at) return { ok: false, message: SERVER_LINES.checkInClosed };
+  if ((await limitedAmong(sql, [userId])).length) return { ok: false, message: WEEKLY_CUP_TEXT.limited };
   await sql.run("UPDATE event_entries SET checked_in_at = ? WHERE event_id = ? AND user_id = ? AND checked_in_at IS NULL AND withdrawn_at IS NULL", now, id, userId);
   return { ok: true };
 }
@@ -558,7 +562,23 @@ export async function finishEvent(sql: Sql, ev: EventRow, now: number): Promise<
       ),
     ),
   ]);
-  return (await eventRow(sql, ev.id))?.status !== "running";
+  if ((await eventRow(sql, ev.id))?.status === "running") return false;
+  // (Tried again with the prizes' checks, advancePayouts.)
+  await strikeLimited(sql, ev.id, now).catch((e: unknown) => console.error(`weekly cup: ${ev.id} strikes failed: ${String(e)}`));
+  return true;
+}
+
+/**
+ * Players limited since they began (account-limits.ts) are disqualified as the event ends, so no place or prize is theirs and the others
+ * move up, before a person signs it off. A person's Undo stands: it's never struck again here.
+ */
+async function strikeLimited(sql: Sql, eventId: string, now: number): Promise<void> {
+  const rows = await sql.all<{ user_id: string }>(
+    `SELECT user_id FROM event_entries WHERE event_id = ?1 AND struck = 0 AND checked_in_at IS NOT NULL AND ${LIMITED("event_entries.user_id")}
+     AND NOT EXISTS (SELECT 1 FROM event_log l WHERE l.event_id = ?1 AND l.action = 'undo disqualify' AND l.detail = event_entries.user_id)`,
+    eventId,
+  );
+  for (const r of rows) await disqualify(sql, eventId, r.user_id, "fairplay:limits", now, "account limited");
 }
 
 // ---------------- Payouts: fair play's checks, then a person signs off ----------------
@@ -591,6 +611,7 @@ export async function advancePayouts(sql: Sql, now: number, deep: DeepCheck): Pr
   const events = await sql.all<EventRow>("SELECT * FROM events WHERE status = 'checking'");
   for (const ev of events) {
     const hold = WEEKLY_CUP.holdHours * H;
+    await strikeLimited(sql, ev.id, now);
     const rows = await sql.all<PayoutRow>("SELECT * FROM event_payouts WHERE event_id = ? AND status = 'held' ORDER BY place", ev.id);
     for (const p of rows) {
       let note: string | null;

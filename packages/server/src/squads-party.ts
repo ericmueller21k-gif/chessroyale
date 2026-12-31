@@ -657,6 +657,22 @@ export class PartyCore {
     if (m) this.remove(m, true, false);
   }
 
+  /**
+   * These accounts out of the party, as if each had left, unless its game is on (they stay until it's over). The others see them gone; their
+   * own app reads `message` and forgets the party. Whether anyone went.
+   */
+  takeOut(uids: string[], message: string): boolean {
+    if (this.gameOn) return false;
+    const out = this.r.members.filter((m) => m.userId && uids.includes(m.userId));
+    for (const m of out) {
+      this.io.send(m.id, { t: "error", message, ended: true });
+      this.io.close?.(m.id);
+      this.remove(m, false);
+    }
+    if (out.length && this.stopIfDeserted()) this.broadcast();
+    return out.length > 0;
+  }
+
   /** The battle from START `id` is over: its passes go (a later kick has nothing to revoke there). */
   battleOver(id: number) {
     if (this.r.placedStart !== id) return;

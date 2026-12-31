@@ -18,9 +18,9 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   with 10 rated 1 v 1 games, in the US or Canada (Cloudflare's country; elsewhere the page and standings show and Register is greyed
   with the line), and not sharing a device (fair play's devices, 30 days) with another entrant. At most 512 entrants. The cap and the
   device rule are inside the sign-up's INSERT, so two sign-ups at once can't both pass. Each refusal is a line from `WEEKLY_CUP_TEXT`,
-  shown under the greyed button. **Fair play never refuses an entry** (the review's M5): a line only held accounts got would tell them
-  they're held, so watch, review, pool and linked accounts play like anyone, and the person signing the event off sees their case; a
-  banned account can't sign in.
+  shown under the greyed button. Watch, review, pool and linked accounts enter and play like anyone (the review's M5), and the person signing
+  the event off sees their case. A limited account can't join (Dec 31: [fairplay.md](fairplay.md), "The limits"; `WEEKLY_CUP_TEXT.limited`); limited
+  while its cup runs, it plays on and is struck at the finish (`strikeLimited`; a person's Undo stands). A banned account can't sign in.
 - **The start.** The event's clock is a Durable Object, `EventRoom` (`event-do.ts`, binding `EVENTS`), woken by the cron in the last 30
   minutes and by itself after that. D1 is the truth and the clock only acts on it: every step reads the rows and writes with guards, so
   a restart or a second wake changes nothing (a wake that comes mid-step brings another step at once). At the start, fewer than 8

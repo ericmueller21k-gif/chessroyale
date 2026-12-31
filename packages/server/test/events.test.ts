@@ -41,6 +41,7 @@ import {
   type DeepCheck,
 } from "../src/events.ts";
 import { setCase } from "../src/fairplay.ts";
+import { lockPool } from "../src/fairplay-pool.ts";
 import { ledgerMismatches } from "../src/ledger.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -244,6 +245,35 @@ describe("a small Weekly Cup played through", () => {
     await finishEvent(sql, (await eventRow(sql, ID))!, START + 3_600_000);
     return { sql, ps };
   }
+
+  it("a limited account plays the cup it was in and is struck as it ends: the places move up; a person's undo stands", async () => {
+    const { sql } = await setup();
+    const ps = await field(sql, 8);
+    for (const p of [ps[0]!, ps[3]!]) await setCase(sql, p.id, "pool", "detection", "test", BEFORE);
+    await startEvent(sql, 3);
+    await lockPool(sql, ps[0]!.id, START + 1000);
+    for (let r = 0; r < 3; r++) await playRound(sql, START + r * 600_000, higherSeedWins(ps));
+    expect((await entriesOf(sql, ID)).filter((e) => e.struck)).toEqual([]);
+    await finishEvent(sql, (await eventRow(sql, ID))!, START + 3_600_000);
+    // (Only the locked one: a pooled player is as anyone.)
+    expect((await entriesOf(sql, ID)).filter((e) => e.struck).map((e) => [e.user_id, e.place])).toEqual([[ps[0]!.id, null]]);
+    const paid = async () => (await sql.all<{ user_id: string }>("SELECT user_id FROM event_payouts WHERE event_id = ? AND status <> 'void' ORDER BY place", ID)).map((p) => p.user_id);
+    // (Everyone they played has a win for it, as for any strike, so the next place is worked out again: two are still paid.)
+    expect(await paid()).toHaveLength(2);
+    expect(await paid()).not.toContain(ps[0]!.id);
+    await undoDisqualify(sql, ID, ps[0]!.id, "admin:someone@example.com", START + 3_700_000);
+    await advancePayouts(sql, START + 3_800_000, async () => "waiting");
+    expect((await entriesOf(sql, ID)).filter((e) => e.struck)).toEqual([]);
+    expect((await paid())[0]).toBe(ps[0]!.id);
+  });
+
+  it("locked after the end, before the sign-off: struck by the prizes' checks", async () => {
+    const { sql, ps } = await played(8, 3);
+    await setCase(sql, ps[0]!.id, "pool", "detection", "test", START + 3_600_000);
+    await lockPool(sql, ps[0]!.id, START + 3_600_000);
+    await advancePayouts(sql, START + 3_700_000, async () => "waiting");
+    expect((await entriesOf(sql, ID)).filter((e) => e.struck).map((e) => e.user_id)).toEqual([ps[0]!.id]);
+  });
 
   it("look, then pay: the checks pay nothing; a person's sign-off pays every place at once, once; the chest once per account (the audit's first change)", async () => {
     const { sql, ps } = await played(8, 3);

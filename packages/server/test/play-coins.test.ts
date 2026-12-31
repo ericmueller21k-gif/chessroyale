@@ -145,7 +145,7 @@ describe("play coins, paid with a game's XP", () => {
     expect(await coinDayOf(sql, (await ledgerAccount(sql, ann.id))!.account, start + 86_400_000)).toEqual({ play: 54, bonus: 0, solo: 0 });
   });
 
-  it("nothing for a guest, a test game, a leaver or under 10 moves (XP's reasons), nor a player fair play holds (in review or banned); XP still decides its own", async () => {
+  it("nothing for a guest, a test game, a leaver or under 10 moves (XP's reasons), nor a banned account; a player in review earns as anyone (Dec 31)", async () => {
     const { sql } = await world();
     const guest = (await createGuest(sql, T0, "Guest")).user;
     expect((await grantXp(sql, guest.id, game("a", 15)))!.coins).toMatchObject({ play: 0, bonus: 0, none: "guest" });
@@ -154,15 +154,16 @@ describe("play coins, paid with a game's XP", () => {
     expect((await grantXp(sql, ann.id, game("c", 15, {}, { abandoned: true, won: true })))!.coins).toMatchObject({ play: 0, bonus: 0, none: "left" });
     expect((await grantXp(sql, ann.id, game("d", 15, {}, { moves: 9 })))!.coins).toMatchObject({ play: 0, none: "short" });
     await setCase(sql, ann.id, "review", "reports", "test", T0);
-    const held = await grantXp(sql, ann.id, game("e", 15, {}, { won: true }));
-    expect(held!.coins).toMatchObject({ play: 0, bonus: 0, none: "held" });
-    expect(held!.parts).toEqual([
+    const reviewed = await grantXp(sql, ann.id, game("e", 15, {}, { won: true }));
+    expect(reviewed!.coins).toMatchObject({ play: 27, bonus: 15 });
+    expect(reviewed!.coins!.none).toBeUndefined();
+    expect(reviewed!.parts).toEqual([
       { label: "15 min", xp: 150 },
       { label: "Win", xp: XP.win },
     ]);
     await setCase(sql, ann.id, "banned", "admin:x", "test", T0);
     expect((await grantXp(sql, ann.id, game("f", 15)))!.coins).toMatchObject({ none: "banned" });
-    expect(await coinsOf(sql, ann.id)).toBe(0);
+    expect(await coinsOf(sql, ann.id)).toBe(42);
     // (Rewards paused: no coins at all, as no XP.)
     const bo = await signedIn(sql, "bo@example.com");
     expect((await grantXp(sql, bo.id, game("g", 15, { paused: true })))!.coins).toBeUndefined();

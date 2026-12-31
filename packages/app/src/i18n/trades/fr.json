@@ -21,6 +21,7 @@
   "trades.withSheet": ", avec une gravure",
   "trades.inTrade": ". Dans l'échange.",
   "trades.holdAccount": "Les échanges ne sont pas disponibles sur ce compte.",
+  "trades.holdNow": "Échange impossible pour l'instant.",
   "trades.holdEmail": "Pour échanger, votre compte a besoin d'un e-mail confirmé. Vous pouvez en ajouter un dans les Options.",
   "trades.holdSignIn": "Vous vous êtes connecté sur cet appareil il y a moins de {n} {n|jour|jours} : vous pourrez échanger avec le {day}.",
   "trades.holdWayIn": "Un nouveau moyen de connexion a été ajouté à votre compte : les échanges sont en pause jusqu'au {day}.",

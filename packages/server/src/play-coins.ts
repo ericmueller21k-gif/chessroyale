@@ -80,7 +80,6 @@ export interface CoinPlan {
   xp: GameXp;
   /** The device's word stood (XP's "solo" cap): only the minutes XP paid, no bonus. */
   solo: boolean;
-  held: boolean;
   /** The bonus's facts the server has (a win comes from XP: `winPaid`). */
   result: Omit<CoinResult, "won">;
   /** The XP ops: the time op (a solo game's coins count its minutes) and the win op (the bonus's win). */
@@ -95,7 +94,7 @@ export interface CoinPlan {
 
 /** The game's coins against `day`, with XP's time (`timeXp`, what its time op pays) and its win (`winPaid`) as given. */
 export function coinsFor(p: CoinPlan, day: CoinDay, timeXp: number, winPaid: boolean): PlayCoins {
-  const g: CoinGame = { xp: p.xp, solo: p.solo, held: p.held, result: { ...p.result, won: winPaid }, ...(p.soloPay ? { soloPay: p.soloPay } : {}) };
+  const g: CoinGame = { xp: p.xp, solo: p.solo, result: { ...p.result, won: winPaid }, ...(p.soloPay ? { soloPay: p.soloPay } : {}) };
   if (p.solo) g.paidMinutes = Math.floor(Math.max(0, timeXp) / XP.perMinute);
   return gameCoins(g, day);
 }

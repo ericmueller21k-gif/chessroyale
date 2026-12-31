@@ -188,7 +188,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   payment_counts: "kind hash refund_count chargebacks hold_until at debt debt_id",
   anticheat_events: "id at kind user_id game opp points detail",
   rank_protection: "user_id mode match cheater points listed_at paid_at nonce seen_at",
-  anticheat_pool: "user_id since again locked_at mode snap snap_at level above",
+  anticheat_pool: "user_id since again locked_at mode snap snap_at level above no_trade no_party",
   claw_plays: "id user_id request boss won crate at",
   email_codes: "email code_hash expires_at attempts sent_at hour_start sends_this_hour code_seed wrong_at wrong_n code_long",
   engine_calls: "user_id day n",

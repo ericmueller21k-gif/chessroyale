@@ -7868,6 +7868,11 @@ export const FAIRPLAY = {
     /** A pooling within this many days of a release (anyone's) goes to a person instead of releasing automatically. */
     againDays: 90,
     /**
+     * From which stage an account's trades, gifts, parties and Weekly Cup sign-ups are off (Eric, Dec 31; server account-limits.ts): "lock",
+     * or "pool" for the whole pool. Its games earn as anyone's, and a lift turns everything back on.
+     */
+    limitsFrom: "lock" as "lock" | "pool",
+    /**
      * Nobody sits pooled forever (Fable 2, Dec 2): a pooled player with no lock after this many days goes to the top of the review page's
      * open list ("pooled N days, no lock") and the morning digest counts them, for a person to decide. Never an automatic release. 14: about
      * twice the median honest release (30 pool games, 6 days: reports/anticheat-pool.md), so a person sees the ones the releases missed
@@ -9750,6 +9755,7 @@ export const WEEKLY_CUP_TEXT = {
   young: (days: number) => `Your account can enter once it's ${days} days old.`,
   games: (have: number, need: number) => `Play ${need} ranked 1 v 1 games to enter (${have} of ${need}).`,
   device: "Another account on this device is already in this event.",
+  limited: "You can't join the Weekly Cup right now.",
   full: "This event is full.",
   closed: "Sign-up for this event has closed.",
   notOpen: "Sign-up opens when last week's event ends.",

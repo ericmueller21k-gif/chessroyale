@@ -20,6 +20,8 @@ import {
   type TraderHold,
 } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
+import { countRefused } from "./account-limits.ts";
+import { LIMITED } from "./fairplay-schema.ts";
 import { ledgerAccount, moveCopiesStatements, newId, opOutcome, type LedgerAccount } from "./ledger.ts";
 import { etchingsOn, trackersOpen, type EtchingView } from "./scoresheets-store.ts";
 import { coinsGivenAt } from "./testers.ts";
@@ -128,6 +130,8 @@ interface Party {
   hold_until: number | null;
   resident: number | null;
   banned: number;
+  /** Trades with nobody for now (account-limits.ts). */
+  limited: number;
 }
 interface TradeRow {
   id: string;
@@ -173,7 +177,7 @@ interface CopyRow {
 const party = (sql: Sql, id: string) =>
   sql.first<Party>(
     `SELECT u.id, u.name, u.icon, u.email, u.created_at, COALESCE((SELECT coins FROM wallets WHERE user_id = u.id), 0) AS coins, u.way_in_at, u.closed_at, u.hold_until, u.resident,
-       EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = u.id AND c.status = 'banned') AS banned
+       EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = u.id AND c.status = 'banned') AS banned, ${LIMITED("u.id")} AS limited
      FROM users u WHERE u.id = ?`,
     id,
   );
@@ -238,12 +242,16 @@ const needsEmail = (t: TradeRow, x: "a" | "b", open: boolean) => (open && t[`${x
 async function refusal(sql: Sql, me: Party | null, them: Party | null, ctx: TradeCtx): Promise<{ message: string; status: number } | null> {
   if (!me) return { message: TRADE_LINES.signIn, status: 401 };
   // (A closed or banned account can't sign in at all: its own requests stop at the gates. Here too, so a trade never runs for one: the
-  // review's N4. An account in fair play's review or silent pool trades as anyone does until a ban: the pool is quiet, so nothing here
-  // may differ for it (the delta review of #1438 reverted a gate only pooled accounts met).)
+  // review's N4. A limited account trades with nobody (Eric, Dec 31: account-limits.ts); before that stage, one in fair play's review or
+  // pool trades as anyone does (the delta review of #1438).)
   if (me.closed_at !== null || me.banned) return { message: TRADE_LINES.accountCant, status: 403 };
   if (!them || them.closed_at !== null || them.banned) return { message: TRADE_LINES.cantTrade(them?.name ?? "That player"), status: 403 };
   // (Theirs, a hold: the same line, which never says why.)
   if (heldAt(them.hold_until, ctx.now)) return { message: TRADE_LINES.cantTrade(them.name), status: 403 };
+  if (me.limited || them.limited) {
+    await countRefused(sql, me.limited ? me.id : them.id, "trade");
+    return { message: me.limited ? TRADE_LINES.notNow : TRADE_LINES.cantTrade(them.name), status: 403 };
+  }
   // (Coins below zero aren't said of the other person: they're only never Ready, isReady.)
   if (them.id === me.id) return { message: TRADE_LINES.self, status: 400 };
   if (!TRADES.enabled && (ctx.asPlayer || !(ctx.isAdmin(me) && ctx.isAdmin(them)))) return { message: TRADE_LINES.off, status: 403 };
@@ -262,7 +270,8 @@ async function refusal(sql: Sql, me: Party | null, them: Party | null, ctx: Trad
  * new account's (the email, an account's hold and coins below zero still count), so Eric can try trades on the live site with a second admin account signed in today. Once it's on,
  * admins wait as anyone.
  */
-const holdOf = (me: Pick<Party, "email" | "created_at" | "coins" | "way_in_at" | "hold_until">, ctx: TradeCtx): TraderHold | null => {
+const holdOf = (me: Pick<Party, "email" | "created_at" | "coins" | "way_in_at" | "hold_until" | "limited">, ctx: TradeCtx): TraderHold | null => {
+  if (me.limited) return { kind: "account", until: null, now: true };
   const h = traderHold({ email: me.email, createdAt: me.created_at, coins: me.coins, sessionAt: ctx.sessionAt, wayInAt: me.way_in_at, holdUntil: me.hold_until }, ctx.now);
   return h && h.kind !== "email" && h.kind !== "account" && !TRADES.enabled && !ctx.asPlayer && ctx.isAdmin(me) ? null : h;
 };
@@ -411,7 +420,7 @@ export async function openTrade(sql: Sql, userId: string, friendId: string, ctx:
      WHERE NOT EXISTS (SELECT 1 FROM trades WHERE ${between})
        AND (SELECT COUNT(*) FROM trades WHERE (a = ?1 OR b = ?1) AND status = 'open' AND updated_at > ?3) < ?7
        AND (SELECT COUNT(*) FROM trades WHERE (a = ?2 OR b = ?2) AND status = 'open' AND updated_at > ?3) < ?7
-       AND (SELECT COUNT(*) FROM users WHERE id IN (?1, ?2) AND closed_at IS NULL AND (hold_until IS NULL OR hold_until <= ?6)) = 2
+       AND (SELECT COUNT(*) FROM users WHERE id IN (?1, ?2) AND closed_at IS NULL AND (hold_until IS NULL OR hold_until <= ?6) AND NOT ${LIMITED("users.id")}) = 2
        AND EXISTS (SELECT 1 FROM friends WHERE user_id = ?1 AND friend_id = ?2)`,
     userId,
     friendId,
@@ -582,7 +591,7 @@ export function moveStatements(
   const when = {
     sql: `EXISTS (SELECT 1 FROM trades WHERE id = ? AND status = 'open' AND updated_at > ? AND version = ? AND a_ready = ? AND b_ready = ? AND ${o}_ok = ?)
       AND EXISTS (SELECT 1 FROM friends WHERE user_id = ? AND friend_id = ?)
-      AND (SELECT COUNT(*) FROM users WHERE id IN (?, ?) AND closed_at IS NULL AND (hold_until IS NULL OR hold_until <= ?)) = 2
+      AND (SELECT COUNT(*) FROM users WHERE id IN (?, ?) AND closed_at IS NULL AND (hold_until IS NULL OR hold_until <= ?) AND NOT ${LIMITED("users.id")}) = 2
       AND NOT EXISTS (SELECT 1 FROM fairplay_cases WHERE user_id IN (?, ?) AND status = 'banned')
       AND NOT EXISTS (SELECT 1 FROM wallets WHERE user_id IN (?, ?) AND coins < 0)
       AND NOT EXISTS (SELECT 1 FROM items WHERE id IN (SELECT value FROM json_each(?)) AND (no_trade = 1 OR forged_at > ?))
@@ -784,13 +793,13 @@ export const cancelPairStatement = (meId: string, otherId: string, now: number):
 
 /**
  * An account on hold (Dec 23; purchases.ts: a refund's or chargeback's count, or a sign-in that brings a hold back): its open trades end, for
- * the batch the hold is written in, after it. Nothing while it isn't held. `ended_by` stays NULL, so nobody is named; both people read that
+ * the batch the hold is written in, after it; a limited account's too (Dec 31: account-limits.ts). Nothing while it's neither. `ended_by` stays NULL, so nobody is named; both people read that
  * the trade has ended (TRADE_LINES.gone), never why.
  */
 export const heldTradesOff = (userId: string, now: number): Stmt =>
   stmt(
     `UPDATE trades SET status = 'canceled', ended_at = ?1, updated_at = ?1 WHERE status = 'open' AND updated_at > ?3 AND (a = ?2 OR b = ?2)
-     AND EXISTS (SELECT 1 FROM users WHERE id = ?2 AND hold_until > ?1)`,
+     AND EXISTS (SELECT 1 FROM users WHERE id = ?2 AND (hold_until > ?1 OR ${LIMITED("users.id")}))`,
     now,
     userId,
     now - TRADES.openHours * HOUR,

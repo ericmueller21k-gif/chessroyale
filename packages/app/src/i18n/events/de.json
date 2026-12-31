@@ -107,6 +107,7 @@
   "events.why.young": "Dein Konto kann teilnehmen, sobald es {n} Tage alt ist.",
   "events.why.games": "Spiel {need} gewertete Partien 1 v 1, um teilzunehmen ({have} von {need}).",
   "events.why.device": "Ein anderes Konto auf diesem Gerät ist schon in diesem Event.",
+  "events.why.limited": "Wochencup-Beitritt gerade nicht möglich.",
   "events.why.full": "Dieses Event ist voll.",
   "events.why.closed": "Die Anmeldung für dieses Event ist geschlossen.",
   "events.why.notOpen": "Die Anmeldung öffnet, wenn das Event der letzten Woche endet.",

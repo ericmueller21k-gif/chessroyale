@@ -6,6 +6,7 @@ import { squadsTestAllowed, testLobbyOptions } from "./squads-lobby.ts";
 import { Matchmaker, type DuelPlayAnswer } from "./matchmaker.ts";
 import type { AcPlayer } from "@chessroyale/chess/autochess";
 import { AutoChessGame } from "./autochess-do.ts";
+import { partyLimited } from "./account-limits.ts";
 import { acInviteBetween, acInviteFrom, areFriends, blocksOf, endAcInvite, mayInvite, sendInvite } from "./friends.ts";
 import { wornLook } from "./locker.ts";
 import { seatName } from "./text-filter.ts";
@@ -611,7 +612,7 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
       const picked = bossIdFromLink(url.searchParams.get("boss"));
       if (isPaused(rawEnv, part)) return pausedResponse(part);
       if (picked && isPaused(rawEnv, `boss:${picked}`)) return pausedResponse(`boss:${picked}`);
-      const refused = await mayPlay(request, env, waitUntil);
+      const refused = await mayParty(request, env, waitUntil, SERVER_LINES.noLobbyNow);
       if (refused instanceof Response) return refused;
       const test = asksTestSwitches(url.searchParams) && (await testSwitches(request, env, waitUntil));
       // (A boss unlocked by a win, the Stranger: the creator's unlocks, read from the server's tower best, never the device's word.)
@@ -625,7 +626,7 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
     // One Durable Object per party, Squads' (PARTIES, SquadsParty) with kind "boss". Online: a raid's kill switch rests it.
     if (url.pathname === "/api/boss/party" && request.method === "POST") {
       if (isPaused(rawEnv, "raid")) return pausedResponse("raid");
-      const refused = await mayPlay(request, env, waitUntil);
+      const refused = await mayParty(request, env, waitUntil);
       if (refused instanceof Response) return refused;
       const code = await openLobbyCode(async (c) => env.PARTIES.get(env.PARTIES.idFromName(c)).create(c, "", 0, "boss"));
       return code ? json({ code }) : json({ message: SERVER_LINES.noParty }, 500);
@@ -637,7 +638,7 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
     if (url.pathname === "/api/crowd/party" && request.method === "POST") {
       if (isPaused(rawEnv, "crowd")) return pausedResponse("crowd");
       if (isPaused(rawEnv, "friends")) return pausedResponse("friends");
-      const may = await mayPlay(request, env, waitUntil);
+      const may = await mayParty(request, env, waitUntil);
       if (may instanceof Response) return may;
       // (`?fill=SECONDS`, a test switch: this party's lobbies fill that long after they open, so a test can reload inside one.)
       const asked = Number(url.searchParams.get("fill"));
@@ -656,7 +657,7 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
     // tower's solo floors.
     if (url.pathname === "/api/tower/party" && request.method === "POST") {
       if (isPaused(rawEnv, "solo")) return pausedResponse("solo");
-      const may = await mayPlay(request, env, waitUntil);
+      const may = await mayParty(request, env, waitUntil);
       if (may instanceof Response) return may;
       // (`?win=1`, a test switch: its floors open where Qxf7 mates the boss, as a solo floor's ?win=1; e2e/tower-party.spec.ts. Only where
       // TEST_SWITCHES is on, never an admin's on the live site: a party floor pays everyone in it (the review of #835, finding 9).)
@@ -765,7 +766,7 @@ async function squadsRoute(request: Request, env: Env, url: URL, waitUntil: Wait
     }
   }
   if (url.pathname === "/api/squads/party" && request.method === "POST") {
-    const refused = await mayPlay(request, env, waitUntil);
+    const refused = await mayParty(request, env, waitUntil);
     if (refused instanceof Response) return refused;
     // (The party queues in the engine pool's own queue when any member is pooled, read from their accounts as it queues: squads-do.ts.)
     const [name, pooled] = [await queue(), await queue(true)];
@@ -1131,4 +1132,11 @@ async function mayPlay(request: Request, env: Env, waitUntil: WaitUntil): Promis
   const ban: { banned: boolean; pooled?: boolean } = await orElse(banCheck(d1Sql(env.DB), me, readCookie(request, DEVICE_COOKIE), Date.now()), { banned: false });
   if (ban.banned && me) return banAnswer(d1Sql(env.DB), readCookie(request, SESSION_COOKIE), me.id);
   return { pooled: !!ban.pooled, ...(me ? { uid: me.id } : {}), me };
+}
+
+/** mayPlay, for making a party or a private lobby: a limited account may not (account-limits.ts). A failed read lets it through; its hello is asked again. */
+async function mayParty(request: Request, env: Env, waitUntil: WaitUntil, line: string = SERVER_LINES.noPartyNow): ReturnType<typeof mayPlay> {
+  const may = await mayPlay(request, env, waitUntil);
+  if (may instanceof Response || !may.uid || !env.DB) return may;
+  return (await partyLimited(d1Sql(env.DB), may.uid).catch(() => false)) ? json({ message: line }, 403) : may;
 }

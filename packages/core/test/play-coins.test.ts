@@ -33,7 +33,7 @@ describe("play coins (PLAY_COINS, Nov 25; the payments design's section 6)", () 
     expect(playCoinsFor(7)).toBe(13);
   });
 
-  it("the same eligibility as XP's minutes: under 10 moves, a leaver, a test game, a guest or a banned account pay nothing; nor a player fair play holds", () => {
+  it("the same eligibility as XP's minutes: under 10 moves, a leaver, a test game, a guest or a banned account pay nothing", () => {
     expect(gameCoins({ xp: xp(15, { moves: XP.minMoves - 1 }) }, fresh)).toMatchObject({ play: 0, bonus: 0, none: "short" });
     expect(gameCoins({ xp: xp(15, { moves: 3, resigned: true }) }, fresh).none).toBe("resigned");
     expect(gameCoins({ xp: xp(15, { abandoned: true, won: true }), result: { won: true } }, fresh)).toMatchObject({ play: 0, bonus: 0, none: "left" });
@@ -44,11 +44,11 @@ describe("play coins (PLAY_COINS, Nov 25; the payments design's section 6)", () 
     expect(gameCoins({ xp: xp(8, { moves: 6, cutTurns: 6 }) }, fresh).play).toBeGreaterThan(0);
     expect(gameCoins({ xp: xp(8, { moves: 2, cutTurns: 5 }) }, fresh).none).toBe("few");
     expect(COIN_NONE_LINES.few).toBe("No coins: under 10 moves.");
-    const held = gameCoins({ xp: xp(15, { won: true }), held: true, result: { won: true } }, { play: 40, bonus: 20 });
-    expect(held).toEqual({ play: 0, bonus: 0, parts: [], step: null, today: { play: 40, bonus: 20 }, none: "held" });
+    // (A game from before Dec 31 of a player in review reads as it was.)
+    expect(readPlayCoins(JSON.stringify({ play: 0, bonus: 0, parts: [], step: null, today: { play: 40, bonus: 20 }, none: "held" }))?.none).toBe("held");
   });
 
-  it("a game whose pay rests on one device's word (SOLO_PAY, Dec 5: up to 30 coins a day): every kind the same, by the solo rule (no bonus, no minimum of 1), from one allowance apart from the day's 300; XP's reason and fair play's hold first; kept as stored", () => {
+  it("a game whose pay rests on one device's word (SOLO_PAY, Dec 5: up to 30 coins a day): every kind the same, by the solo rule (no bonus, no minimum of 1), from one allowance apart from the day's 300; XP's reason first; kept as stored", () => {
     expect(SOLO_PAY.coinsPerDay).toBe(30);
     for (const kind of ["device", "party", "alone", "room", "tower"] as const) {
       // (30 minutes and a win: 54 by the minutes, held to the day's 30; no win bonus; the day's play and bonus untouched.)
@@ -72,7 +72,6 @@ describe("play coins (PLAY_COINS, Nov 25; the payments design's section 6)", () 
     expect(gameCoins({ xp: xp(20), solo: true, paidMinutes: 4, soloPay: "device" }, fresh).play).toBe(7);
     expect(gameCoins({ xp: xp(0.5), soloPay: "party" }, fresh).play).toBe(0);
     expect(gameCoins({ xp: xp(15, { moves: 3 }), soloPay: "device" }, fresh).none).toBe("short");
-    expect(gameCoins({ xp: xp(15), soloPay: "device", held: true }, fresh).none).toBe("held");
     // (A row from Dec 3 to 5 reads as it was.)
     expect(readPlayCoins(JSON.stringify({ play: 0, bonus: 0, parts: [], step: null, today: { play: 0, bonus: 0 }, none: "device" }))?.none).toBe("device");
     expect([COIN_NONE_LINES.device, COIN_NONE_LINES.party, COIN_NONE_LINES.alone, COIN_NONE_LINES.room, COIN_NONE_LINES.tower]).toEqual(["Games on your device don't earn coins.", "Boss battles with friends don't earn coins.", "Boss raids on your own don't earn coins.", "This boss fight doesn't earn coins.", "Battle Tower floors don't earn coins."]);
@@ -188,7 +187,7 @@ describe("play coins (PLAY_COINS, Nov 25; the payments design's section 6)", () 
   it("stored and read back (the result row's JSON); anything unreadable reads as none", () => {
     const c = gameCoins({ xp: xp(15, { won: true }), result: { won: true, crowdTop: true } }, { play: 290, bonus: 150 });
     expect(readPlayCoins(JSON.stringify(c))).toEqual(c);
-    const none = gameCoins({ xp: xp(15), held: true }, fresh);
+    const none = gameCoins({ xp: xp(15, { banned: true }) }, fresh);
     expect(readPlayCoins(JSON.stringify(none))).toEqual(none);
     expect(readPlayCoins("{bad")).toBeUndefined();
     expect(readPlayCoins(null)).toBeUndefined();

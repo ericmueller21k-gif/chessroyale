@@ -173,7 +173,7 @@ describe("a boosted game", () => {
     expect(await ledgerMismatches(sql, a.id)).toEqual([]);
   });
 
-  it("counts down only in counted games' minutes: a short game, a held player and a game with no XP use none; a solo game the minutes XP paid", async () => {
+  it("counts down only in counted games' minutes: a short game and a game with no XP use none, a player in review's as anyone's (Dec 31); a solo game the minutes XP paid", async () => {
     const { sql } = await world();
     const a = await boosted(sql, "ann@example.com");
     expect((await grantXp(sql, a.id, game("lobby:SHORT:1", 20, {}, { moves: 4 })))!.coins).toMatchObject({ play: 0, none: "short" });
@@ -181,10 +181,10 @@ describe("a boosted game", () => {
     expect((await wallet(sql, a.id))!.boost_minutes).toBe(120);
     // (A solo game of 20 minutes, under the solo cap: its 20 minutes.)
     expect((await grantXp(sql, a.id, game("solo:abc", 20, { cap: "solo" })))!.coins).toMatchObject({ play: 36, boost: { coins: 54, minutes: 20, left: 100 } });
-    const held = await boosted(sql, "held@example.com");
-    await setCase(sql, held.id, "review", "admin", "test", T0);
-    expect((await grantXp(sql, held.id, game("lobby:HELD1:1", 20)))!.coins).toMatchObject({ play: 0, none: "held" });
-    expect((await wallet(sql, held.id))!.boost_minutes).toBe(120);
+    const reviewed = await boosted(sql, "reviewed@example.com");
+    await setCase(sql, reviewed.id, "review", "admin", "test", T0);
+    expect((await grantXp(sql, reviewed.id, game("lobby:HELD1:1", 20)))!.coins).toMatchObject({ play: 36, boost: { coins: 54, minutes: 20, left: 100 } });
+    expect((await wallet(sql, reviewed.id))!.boost_minutes).toBe(100);
   });
 
   it("the day's 300 counts base coins: four boosted 30-minute games leave the day at 216, two more reach 300", async () => {

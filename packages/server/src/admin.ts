@@ -25,6 +25,7 @@ import { parseHeld, type HeldLine, type Where } from "./chat-report.ts";
 import { liveHub } from "./live-hub.ts";
 import { dataActions } from "./payments-admin.ts";
 import { payPointsBackNow, pointsBackOf } from "./rank-protection.ts";
+import { limitsOf, tradesSincePool } from "./account-limits.ts";
 import { isSignedIn } from "./signed-in.ts";
 
 export interface AdminEnv extends AccountEnv {
@@ -634,6 +635,10 @@ export interface CaseDetail {
   duel: DuelVerdict | null;
   /** Rank Protection's points back from their ban (rank-protection.ts): given back so far, to how many players in how many matches, and what waits. */
   pointsBack: { points: number; players: number; matches: number; waiting: number };
+  /** Limited now (account-limits.ts): since when, and how often a trade, and a party or a private lobby, was refused. Null: it isn't. */
+  limits: Awaited<ReturnType<typeof limitsOf>>;
+  /** A pooled player's trades and gifts since the pooling. */
+  poolTrades: Awaited<ReturnType<typeof tradesSincePool>>;
 }
 
 /** Everything about one case: the player, reports, each match's signals and judged picks, the log and appeals. */
@@ -681,6 +686,7 @@ export async function caseDetail(sql: Sql, userId: string, opts: { email: boolea
   // (Their 1 v 1 games, and their level from the same rows: since the case's last decision; none for a resident or a deleted account.)
   const duel = await duelEvidence(sql, userId, opts.now ?? Date.now());
   const pointsBack = await pointsBackOf(sql, userId);
+  const [limits, poolTrades] = await Promise.all([limitsOf(sql, userId), tradesSincePool(sql, userId)]);
   const since = theCase?.decided_at ?? 0;
   return {
     player: { id: u.id, name: u.name, joinedAt: u.created_at, signedIn: isSignedIn(u), email: opts.email ? u.email : null, onlineMatches: online },
@@ -711,6 +717,8 @@ export async function caseDetail(sql: Sql, userId: string, opts: { email: boolea
     duels: duel.games,
     duel: found && found.resident !== 1 ? duelLevel(duel.inputs.filter((g) => g.at > since), found.duel_rating, opts.now ?? Date.now(), FAIRPLAY.duel) : null,
     pointsBack,
+    limits,
+    poolTrades,
   };
 }
 
@@ -1270,6 +1278,17 @@ function pointsBackCard(p: CaseDetail["pointsBack"]): string {
   return `<div class="card" data-points-back="${p.points}">Rank Protection: <b>${p.points} rank points</b> given back to ${p.players} ${p.players === 1 ? "player" : "players"} over ${p.matches} ${p.matches === 1 ? "match" : "matches"}${waiting}</div>`;
 }
 
+/** A limited player's line (since when, what was refused), and a pooled player's trades since the pooling. */
+function limitsCard(d: Pick<CaseDetail, "limits" | "poolTrades">): string {
+  const l = d.limits;
+  const off = l
+    ? `<div class="card" data-limits>Trades, gifts, parties, private lobbies and the Weekly Cup are off since ${when(l.since)}. Refused so far: <b>${l.trades}</b> ${l.trades === 1 ? "trade" : "trades"}, <b>${l.parties}</b> ${l.parties === 1 ? "party or private lobby" : "parties or private lobbies"}. A lift turns them back on.</div>`
+    : "";
+  if (!d.poolTrades.length) return off;
+  const rows = d.poolTrades.map((t) => `<tr><td>${when(t.at)}</td><td>${t.name === null ? "Deleted account" : `<a href="/admin/fairplay/case/${esc(t.id)}">${esc(t.name)}</a>`}</td><td>${t.gave}</td><td>${t.got}</td></tr>`).join("");
+  return `${off}<h2>Trades since the pooling (${d.poolTrades.length})</h2><div class="card scroll" data-pool-trades><table><tr><th>When</th><th>With</th><th>Items given</th><th>Items received</th></tr>${rows}</table></div>`;
+}
+
 /** A case's reason longer than this folds away under its status: the line above it says the same in plain words, and the log has it. */
 const LONG_REASON = 160;
 /** What each 1 v 1 check saw, in a person's words (caseLine), and the games it read. */
@@ -1377,6 +1396,7 @@ ${note ? `<div class="card">${esc(note)}</div>` : ""}
 <div class="card sum">${esc(caseLine(d, bosses.flag, [claus, present].some((h) => h?.status === "held"), now))} <a href="#decide">Decide</a></div>
 <div class="card">Status: <b class="${esc(c?.status ?? "")}">${esc(c?.status ?? "no case")}</b> ${c ? `· updated ${when(c.updated_at)}${c.decided_by ? ` · last decided by ${esc(c.decided_by)}` : ""}${(c.reason ?? "").length > LONG_REASON ? `<details><summary>The full reason</summary>${esc(c.reason)}</details>` : `<br>${esc(c.reason)}`}` : ""}</div>
 ${pointsBackCard(d.pointsBack)}
+${limitsCard(d)}
 ${d.matches.length ? matches + duels : duels + matches}
 ${bossCard(d.player.id, name, bosses)}
 <h2>Reports (${d.reports.length})</h2>${d.reports.length ? `<div class="card scroll"><table><tr><th>When</th><th>Reason</th><th>Match</th><th>By</th></tr>${d.reports

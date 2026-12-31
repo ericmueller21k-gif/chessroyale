@@ -5,6 +5,7 @@ import openings from "@chessroyale/chess/data/openings.json";
 import { LobbyCore, MATCH_STARTED, atTheDoor, crowdEntrantsOf, crowdPartyFor, crowdRankedLobby, etchLobby, hostBoardOk, lobbyClosing, messageTexts, newLobbyRecord, outOfMatchSince, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest, type XpSpan } from "./lobby.ts";
 import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOr503, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
 import { ICONS, d1Sql, ensureSchema, grantReward, isPixelIcon, ownedItems, recordResult, type ResultEtch } from "./accounts.ts";
+import { partyLimited } from "./account-limits.ts";
 import { partyFloorWrite, towerCrateKey } from "./tower.ts";
 import { payTickets, useTowerItem } from "./tower-shop.ts";
 import { bossBattleStmt, outcomeOf, type BossRecord } from "./fairplay-bosses.ts";
@@ -16,7 +17,7 @@ import { liveHub } from "./live-hub.ts";
 import { countRecluseNoResult, serverAllMovesAt, serverJudgeAt, serverRecheck, warmEngine } from "./engine.ts";
 import { serveNodes } from "./judges.ts";
 import { queueReplay, type JudgeReplay } from "./judge-replays.ts";
-import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, JUDGES, MATCH_SAVE, RECLUSE_ONLINE, SANTA_MATCH, SNOWMAN_MATCH, XP, battleCounts, emptyStats, gameEtchings, isTowerItem, towerPool, withResult, type ItemLook } from "@chessroyale/core";
+import { CAPACITY, SERVER_LINES, CHAT_MOD, DEFAULT_SETTINGS, JUDGES, MATCH_SAVE, RECLUSE_ONLINE, SANTA_MATCH, SNOWMAN_MATCH, XP, battleCounts, emptyStats, gameEtchings, isTowerItem, towerPool, withResult, type ItemLook } from "@chessroyale/core";
 import type { ChatBlock } from "@chessroyale/chess";
 import { chatBlock } from "./chat-mod.ts";
 import { BANNED_MESSAGE, banCheck, eligibleForRanked, recordFairPlay, recordJudgeStrikes } from "./fairplay.ts";
@@ -939,9 +940,12 @@ export class Lobby extends DurableObject<Env> {
     const rec = this.record;
     const newcomer = msg.t === "hello" && attached?.userId && !attached.guest && !attached.banned && !Object.values(rec?.accounts ?? {}).includes(attached.userId) ? attached.userId : null;
     const alone = newcomer && msg.t === "hello" && rec?.phase === "lobby" && !rec.auto?.filledAt && crowdRankedLobby(rec) && !crowdPartyFor(rec, msg.party, newcomer);
-    const [modeSeat, locked] = await Promise.all([
+    // (A private lobby, account-limits.ts: a seat of someone's own there is playing with chosen people. A party's battle asked as it started.)
+    const chosen = newcomer && msg.t === "hello" && !rec?.auto && !rec?.party && this.env.DB;
+    const [modeSeat, locked, limited] = await Promise.all([
       joining && attached?.userId ? this.readModeSeat(attached.userId) : null,
       alone ? modeRefusal(this.env, newcomer, "crowd") : null,
+      chosen ? partyLimited(d1Sql(this.env.DB!), newcomer).catch(() => false) : false,
     ]);
     // Chat moderation: a chatting player's chat ban, read again at most every CHAT_MOD.recheckMs, as above.
     const uid = attached?.userId;
@@ -974,7 +978,7 @@ export class Lobby extends DurableObject<Env> {
       // (The other side of the engine pool: told what anyone is told once a match has begun. Not a 50 v 50 party's member with
       // its pass, which is for its members' accounts: one pooled member takes the whole party to the pool's queue, so the server sent them
       // here. The fix round of #747, H1. Then a lock: `locked`, read above.)
-      const no = attached?.apart && !core.crowdPassOpen(msg.party, attached.userId) ? MATCH_STARTED : locked?.message;
+      const no = attached?.apart && !core.crowdPassOpen(msg.party, attached.userId) ? MATCH_STARTED : limited ? SERVER_LINES.noJoinLobbyNow : locked?.message;
       if (no) {
         ws.send(JSON.stringify({ t: "error", message: no, now: Date.now() }));
         ws.close(1008, no.slice(0, 100));

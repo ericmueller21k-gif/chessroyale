@@ -143,6 +143,8 @@ export interface TraderFacts {
 export interface TraderHold {
   kind: "account" | "email" | "newSignIn" | "wayIn" | "newAccount";
   until: number | null;
+  /** With "account": the line says "right now" (an app from before says it isn't available on this account). */
+  now?: true;
 }
 
 /**
@@ -180,6 +182,8 @@ export const TRADE_LINES = {
   accountCant: "This account can't trade.",
   /** The account's hold (PAYMENTS.hold, Dec 23): no reason and no date, as buying's (BUY_LINES.held). */
   accountHeld: "Trading isn't available on this account.",
+  /** Dec 31: a limited account's own line. */
+  notNow: "Trading isn't available right now.",
   adminsOnly: "Admin accounts trade only with other admin accounts.",
   self: "That's you.",
   held: (day: string) => `Tradeable ${day}`,
@@ -233,7 +237,7 @@ export const checkLine = (c: TradeCheck): string => (c.full ? TRADE_LINES.check(
 
 /** A hold's line, its day in UTC (the server's refusals). */
 export function holdLine(h: TraderHold): string {
-  if (h.kind === "account") return TRADE_LINES.accountHeld;
+  if (h.kind === "account") return h.now ? TRADE_LINES.notNow : TRADE_LINES.accountHeld;
   if (h.kind === "email") return TRADE_LINES.email;
   const day = tradeDay(h.until ?? 0);
   return TRADE_LINES[h.kind](day);

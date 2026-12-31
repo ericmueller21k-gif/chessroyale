@@ -2,6 +2,7 @@
  * Fair play's tables in D1 (made with the rest of the schema in accounts.ts; see fairplay.ts for what they hold). Nothing from the
  * server's own files at run time, so accounts.ts can include it without a cycle.
  */
+import { FAIRPLAY } from "@chessroyale/core";
 import type { Stmt } from "./accounts.ts";
 
 // A banned (or deleted in review) account's sign-in identities (hashed: a normalized email, a Google id), so a new
@@ -125,7 +126,9 @@ export const FAIRPLAY_SCHEMA = [
     snap TEXT,
     snap_at INTEGER,
     level REAL,
-    above INTEGER
+    above INTEGER,
+    no_trade INTEGER,
+    no_party INTEGER
   )`,
   `CREATE TABLE IF NOT EXISTS anticheat_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -162,6 +165,12 @@ export const FAIRPLAY_SCHEMA = [
   `CREATE INDEX IF NOT EXISTS rank_protection_cheater ON rank_protection (cheater)`,
   `CREATE INDEX IF NOT EXISTS rank_protection_due ON rank_protection (listed_at) WHERE paid_at IS NULL`,
 ];
+
+/** SQL: the account in `column` can't trade, party or join a Weekly Cup now (FAIRPLAY.anticheat.limitsFrom; account-limits.ts). */
+export const LIMITED = (column: string, from: "lock" | "pool" = FAIRPLAY.anticheat.limitsFrom) =>
+  from === "pool"
+    ? `EXISTS (SELECT 1 FROM fairplay_cases lm WHERE lm.user_id = ${column} AND lm.status = 'pool')`
+    : `EXISTS (SELECT 1 FROM anticheat_pool lm WHERE lm.user_id = ${column} AND lm.locked_at IS NOT NULL)`;
 
 /** SQL: the account in `column` isn't in the engine pool (public leaderboards and percentiles leave pooled accounts out). */
 export const NOT_POOLED = (column: string) => `${column} NOT IN (SELECT user_id FROM fairplay_cases WHERE status = 'pool')`;

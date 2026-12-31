@@ -21,6 +21,7 @@
   "trades.withSheet": ", with an etching",
   "trades.inTrade": ". In the trade.",
   "trades.holdAccount": "Trading isn't available on this account.",
+  "trades.holdNow": "Trading isn't available right now.",
   "trades.holdEmail": "To trade, your account needs a confirmed email. You can set one up in Settings.",
   "trades.holdSignIn": "You signed in on this device in the last {n} {n|days|days}, so you can trade from it on {day}.",
   "trades.holdWayIn": "A new way to sign in was added to your account, so trading is paused until {day}.",

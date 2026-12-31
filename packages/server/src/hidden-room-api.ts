@@ -1,5 +1,6 @@
-import { pausedLine, type Pausable } from "@chessroyale/core";
+import { SERVER_LINES, pausedLine, type Pausable } from "@chessroyale/core";
 import { getUser, type Sql } from "./accounts.ts";
+import { partyLimited } from "./account-limits.ts";
 import { BANNED_MESSAGE, banCheck } from "./fairplay.ts";
 import { BAN_HEADER } from "./ban-gate.ts";
 import { readJson } from "./body.ts";
@@ -110,6 +111,8 @@ export async function hiddenRoomResponse(
   // (Banned: the ban header too, so the app drops to its ban screen at once; the Worker's gate ends the session and marks the browser on
   // its next request: ban-gate.ts.)
   if ((action === "enter" || action === "challenge") && (await bannedNow(sql, id, a.device, now))) return json({ message: BANNED_MESSAGE, banned: true }, 403, { [BAN_HEADER]: "1" });
+  // (Its fight is with whoever is in the room: account-limits.ts.)
+  if (action === "challenge" && (await partyLimited(sql, id).catch(() => false))) return json({ message: SERVER_LINES.noJoinNow }, 409);
   const room = !a.testSwitches ? "town" : typeof body.room === "string" && /^[\w-]{1,40}$/.test(body.room) ? `test:${body.room}` : `alone:${id}`;
   const me = await whoIs(sql, id, now, a.admin);
   // (The test bots are an admin's, from a device with its tools on: admin.ts playsAsAdmin.)

@@ -107,6 +107,7 @@
   "events.why.young": "Your account can enter once it's {n} days old.",
   "events.why.games": "Play {need} ranked 1 v 1 games to enter ({have} of {need}).",
   "events.why.device": "Another account on this device is already in this event.",
+  "events.why.limited": "You can't join the Weekly Cup right now.",
   "events.why.full": "This event is full.",
   "events.why.closed": "Sign-up for this event has closed.",
   "events.why.notOpen": "Sign-up opens when last week's event ends.",

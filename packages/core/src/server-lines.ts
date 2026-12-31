@@ -54,6 +54,11 @@ export const SERVER_LINES = {
   noMatch: "Couldn't find a match. Try again.",
   noLobby: "Couldn't create a lobby. Try again.",
   noParty: "Couldn't make a party. Try again.",
+  /** An account that can't be in a party or a private lobby for now (Dec 31): making one, and joining one. */
+  noPartyNow: "You can't start a party right now.",
+  noJoinNow: "You can't join a party right now.",
+  noLobbyNow: "You can't start a lobby right now.",
+  noJoinLobbyNow: "You can't join this lobby right now.",
   findLobby: "We couldn't find that lobby.",
   findParty: "We couldn't find that party.",
   partyClosed: "That party has closed.",

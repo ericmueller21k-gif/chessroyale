@@ -14,7 +14,7 @@ import { countryNames, exceptRegions } from "../handbook/content.ts";
 /** The contact address (core's SUPPORT_EMAIL, the ban screen's too). */
 export const CONTACT = SUPPORT_EMAIL;
 /** (The day TUTORIAL.live turns on, this becomes that day's date: the tutorials' sentence, below, shows from then. Until then only admins have their rows.) */
-export const UPDATED = "December 30, 2026";
+export const UPDATED = "December 31, 2026";
 
 /** How long a sale's record is kept after its account is deleted, in years from the sale (tax records; PAYMENTS.salesKeepYears, erased by the server since Dec 3). */
 export const SALES_KEEP_YEARS = PAYMENTS.salesKeepYears;
@@ -496,8 +496,9 @@ export function Terms() {
         <li>Don't exploit bugs. Report them.</li>
         <li>
           We check online moves for engine help, and an account under review is held off the rankings. While we look into an account,
-          matchmaking may pair it with other players we suspect of cheating. A banned account can't sign in or play at all. Borderline
-          cases go to a person, and you can appeal a ban at <Mail />.
+          matchmaking may pair it with other players we suspect of cheating. If we suspect or find cheating, we can limit an account's
+          matchmaking, rankings, parties and trades without telling its owner first. A banned account can't sign in or play at all.
+          Borderline cases go to a person, and you can appeal a ban at <Mail />.
         </li>
       </ul>
 

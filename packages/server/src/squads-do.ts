@@ -7,6 +7,7 @@ import type { PartyClientMessage, PlayerBadge, SquadsClientMessage } from "@ches
 import openings from "@chessroyale/chess/data/openings.json";
 import { SQUADS_STARTED, SquadsCore, newSquadsRecord, squadsEntrantsOf, squadsRankedLobby, squadsClosing, squadsLiveKey, squadsLiveSummary, type LiveMatch, type SeatGroup, type SquadsRecord, type SquadsReward, type SquadsServerRequest } from "./squads-lobby.ts";
 import { CROWD_PARTY_LINES, KICKED, PartyCore, TOWER_PARTY_LINES, needsCrowdInvite, newPartyRecord, partyClosing, towerPlanKey, type BossStart, type PartyRecord, type TowerPartyPlan } from "./squads-party.ts";
+import { countRefused, limitedAmong } from "./account-limits.ts";
 import { crowdInviteOpen, dropPartyInvites } from "./friends.ts";
 import { bossPartyOverrides, partyLobby } from "./boss-party.ts";
 import { openLobbyCode } from "./codes.ts";
@@ -814,6 +815,9 @@ export class SquadsParty extends DurableObject<Env> {
       };
       if (attached.guest) return refuse(SIGN_IN_TO_PLAY);
       if (attached.banned) return refuse(BANNED_MESSAGE, { banned: true });
+      const limited = await this.limitedLeave(attached.userId);
+      if (!this.record) return;
+      if (limited) return refuse(SERVER_LINES.noJoinNow, { ended: true });
       const crowd = this.record.kind === "crowd";
       // A 50 v 50 party's newcomer: the invite that lets them in must still stand in the database (a block, the invite declined
       // with no other left, or their Do Not Disturb takes it back: the fix round of #747, L2). A failed read: the party's own list.
@@ -847,6 +851,8 @@ export class SquadsParty extends DurableObject<Env> {
     // A "look" message is dropped: what you wear is read from your locker at each hello, never taken from the app (audit job D's
     // review, m2; the app sends none). A change of clothes shows at the next hello, as in lobbies.
     if (msg.t === "look") return;
+    if (msg.t === "queue" || msg.t === "start" || (msg.t === "ready" && msg.on)) await this.limitedLeave();
+    if (!this.record) return;
     const was = this.record.state;
     const core = this.core();
     if ((msg.t === "ready" && msg.on) || msg.t === "start") ws.serializeAttachment({ ...attached, pressedAt: Date.now() });
@@ -922,7 +928,26 @@ export class SquadsParty extends DurableObject<Env> {
     const core = this.core();
     core.battleOver(id);
     await this.persist(core);
+    await this.limitedLeave();
     await this.towerUpkeep();
+  }
+
+  /**
+   * Members limited since they joined (account-limits.ts) leave, once the party's game is over: asked as someone comes in, before a search or
+   * a start, and as a battle ends. `asking`: whoever is coming in: true when they may not (counted for their case page); a member
+   * coming back to a game that's on may. A failed read changes nothing.
+   */
+  private async limitedLeave(asking?: string): Promise<boolean> {
+    if (!this.env.DB || !this.record) return false;
+    const sql = d1Sql(this.env.DB);
+    const uids = this.record.members.flatMap((m) => (m.userId && !m.bot ? [m.userId] : []));
+    const limited: string[] = await limitedAmong(sql, [...new Set([...uids, ...(asking ? [asking] : [])])]).catch(() => []);
+    if (!limited.length || !this.record) return false;
+    const core = this.core();
+    if (core.takeOut(limited, SERVER_LINES.noJoinNow)) await this.persist(core);
+    if (!asking || !limited.includes(asking) || !this.record || this.record.members.some((m) => m.userId === asking)) return false;
+    await countRefused(sql, asking, "party").catch(() => undefined);
+    return true;
   }
 
   /** A Battle Tower party as the clerk's list of open parties shows it, or null: it isn't open to newcomers (PartyCore.towerListing). */
