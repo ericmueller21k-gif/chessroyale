@@ -98,12 +98,10 @@ interface MaiaDownload {
    * saved already); "failed": the worker fetches what it needs itself.
    */
   state: "idle" | "checking" | "fetching" | "done" | "failed";
-  /** Every file was saved on this device already: nothing came down. */
-  saved: boolean;
   files: FileProgress[];
 }
 
-let download: MaiaDownload = { state: "idle", saved: false, files: [] };
+let download: MaiaDownload = { state: "idle", files: [] };
 
 /** Where Maia's download is (read as the loading step draws: its screen redraws every frame). */
 export function maiaDownload(): MaiaDownload {
@@ -151,13 +149,13 @@ async function readCounting(url: string, slot: FileProgress): Promise<void> {
 export function prefetchMaia() {
   if (prefetching || typeof fetch === "undefined") return;
   const files: FileProgress[] = [];
-  download = { state: "checking", saved: false, files };
+  download = { state: "checking", files };
   const done: Promise<void> = (async () => {
     if (await allSaved()) {
-      download = { state: "done", saved: true, files };
+      download = { state: "done", files };
       return;
     }
-    download = { state: "fetching", saved: false, files };
+    download = { state: "fetching", files };
     await Promise.all(
       FILES.map((f) => {
         const slot: FileProgress = { loaded: 0, total: null };
@@ -165,10 +163,10 @@ export function prefetchMaia() {
         return readCounting(f, slot);
       }),
     );
-    download = { state: "done", saved: false, files };
+    download = { state: "done", files };
   })().catch(() => {
     // (Offline, or a file missing: tried again next time; the worker fetches what it needs itself meanwhile.)
-    download = { state: "failed", saved: false, files };
+    download = { state: "failed", files };
     if (prefetching === done) prefetching = null;
   });
   prefetching = done;

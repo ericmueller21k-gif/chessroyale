@@ -19,7 +19,7 @@ class FakeWorker {
     asked.push(req);
     if (req.type === "new" || !answering) return;
     const r = this.engine.best({ startFen: req.startFen, moves: req.moves, rules: req.rules }, req.nodes);
-    setTimeout(() => this.onmessage?.({ data: { id: req.id, move: r.move, score: r.score, expected: r.expected, depth: r.depth, nodes: r.nodes, ms: 0 } } as MessageEvent<HunReply>), 1);
+    setTimeout(() => this.onmessage?.({ data: { id: req.id, move: r.move, score: r.score, expected: r.expected } } as MessageEvent<HunReply>), 1);
   }
 }
 const g = globalThis as unknown as { Worker?: unknown };

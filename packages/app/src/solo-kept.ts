@@ -215,9 +215,6 @@ export class SoloKeep {
     this.over = true;
     if (this.ids && heldHere(loadKeptSolo(), this.ids.game)) clearKeptSolo(this.ids.game);
   }
-  get ended(): boolean {
-    return this.over;
-  }
   private write() {
     const ids = this.ids;
     const game = this.last;

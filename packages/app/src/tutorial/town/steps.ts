@@ -24,8 +24,7 @@ export interface TownDemo {
   phase: TownPhase;
   bubble: TownBubble | null;
   room: HollowRoom | null;
-  /** The room is up (its first frames drawn), and his challenge has played to its end. */
-  onRoom: () => void;
+  /** His challenge has played to its end. */
   onRoomDone: () => void;
 }
 interface HollowRoom {
@@ -84,7 +83,7 @@ export async function loadTown(): Promise<void> {
 export function openTown(ctx: TutorialContext): TownDemo {
   const scene = ready;
   ready = null;
-  const d: TownDemo = { ctx, scene, phase: scene ? "street" : "black", bubble: null, room: null, onRoom: () => {}, onRoomDone: () => {} };
+  const d: TownDemo = { ctx, scene, phase: scene ? "street" : "black", bubble: null, room: null, onRoomDone: () => {} };
   if (scene) {
     warmSounds(["hollowWhisper"]);
     void loadHollow();

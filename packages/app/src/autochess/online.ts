@@ -52,7 +52,6 @@ export function gameOf(v: AcView, at: number, frame: FilmFrame | null): Game {
     },
     phase: PHASE[v.phase],
     phaseStart: at,
-    wallStart: Date.now() - (performance.now() - at),
     round: {
       you: mine,
       shop: { slots: [], rerolls: 0, ...v.you?.shop, refills: 0 },

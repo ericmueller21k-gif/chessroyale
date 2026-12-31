@@ -552,7 +552,6 @@ const duelQueueLink = /^\/1v1\/?$/.test(location.pathname);
 
 /** A lobby that has closed (a stale tab, an old link, or the match on screen): the note on the home screen. */
 interface EndedNote {
-  code: string;
   why: LobbyGone;
   /** Your result in it, if you played it (the server keeps it on your profile). */
   result: LobbyResult | null;
@@ -884,7 +883,7 @@ export function App() {
     if (location.pathname !== "/") history.replaceState(null, "", "/");
     // (Home itself, where the note is: not the Boss raid screen a ?mode=raid link opened.)
     setRaidOpen(false);
-    setEnded({ code, why, result, how });
+    setEnded({ why, result, how });
   };
   // (Every way in's Sign in opens the landing's box at Sign in, Dec 24; anything else at Create your account.)
   const [landingIn, setLandingIn] = useState(false);

@@ -14,9 +14,6 @@ export interface HunReply {
   move: string | null;
   score: number;
   expected: number;
-  depth: number;
-  nodes: number;
-  ms: number;
 }
 
 let engine: HunchessEngine | null = null;
@@ -32,13 +29,12 @@ self.onmessage = (e: MessageEvent<HunRequest>) => {
     engine = new HunchessEngine({ nodes: req.nodes, cashInValue: req.cashInValue });
     cashInValue = req.cashInValue;
   }
-  const t0 = performance.now();
   let reply: HunReply;
   try {
     const r = engine.best({ startFen: req.startFen, moves: req.moves, rules: req.rules }, req.nodes);
-    reply = { id: req.id, move: r.move, score: r.score, expected: r.expected, depth: r.depth, nodes: r.nodes, ms: performance.now() - t0 };
+    reply = { id: req.id, move: r.move, score: r.score, expected: r.expected };
   } catch {
-    reply = { id: req.id, move: null, score: 0, expected: 0.5, depth: 0, nodes: 0, ms: performance.now() - t0 };
+    reply = { id: req.id, move: null, score: 0, expected: 0.5 };
   }
   (self as unknown as { postMessage: (r: HunReply) => void }).postMessage(reply);
 };

@@ -1,5 +1,5 @@
-import { mountOf, shownLook, sideOfPawn, type ItemLook } from "@chessroyale/core";
-import { account, myPawnColor } from "../account.ts";
+import { mountOf, shownLook, type ItemLook } from "@chessroyale/core";
+import { account } from "../account.ts";
 import { Avatar, hatAtCap } from "../components/Items.tsx";
 import { loadRide } from "../components/rides/load.ts";
 
@@ -12,17 +12,16 @@ import { loadRide } from "../components/rides/load.ts";
  */
 export type OpeningLook = "dark" | "beam" | "up" | "gone";
 
-/** Your pawn in the opening: what you wear, and its color. `asInTown`: types.ts. */
+/** Your pawn in the opening: what you wear. `asInTown`: types.ts. */
 export interface OpeningPawn {
   look: ItemLook | undefined;
-  side: "w" | "b";
   ride: boolean;
 }
 /** Your pawn as the part's first screen draws it, once the drawing of what it's on or in has loaded. */
 export async function openingPawn(asInTown = false): Promise<OpeningPawn> {
   const look = shownLook(account().profile?.locker?.look);
   if (look?.outfit || asInTown) await loadRide(mountOf(look)?.def);
-  return { look, side: asInTown ? sideOfPawn(myPawnColor()) : "w", ride: asInTown };
+  return { look, ride: asInTown };
 }
 
 /** Where a pawn drawn in `el` is on the screen: its own square, whatever it wears or rides (a ride's picture holds more than the pawn). */

@@ -229,9 +229,8 @@ interface Outcome {
 export interface Game {
   match: MatchState;
   phase: Phase;
-  /** When this step began (performance.now), and the same moment on the wall clock (the move clock's bars read it). */
+  /** When this step began (performance.now). */
   phaseStart: number;
-  wallStart: number;
   round: RoundState;
   /** The fight: the position, the last move, the plies so far, the stars on the board by square (they move with their pieces; a star changes nothing in the fight) and the pieces taken. */
   fight: { fen: string; last: string | null; plies: number; stars: Record<string, StarCount>; took: Took } | null;
@@ -264,9 +263,6 @@ const sameHold = (a: Hold | null, b: Hold | null) => !!a && !!b && JSON.stringif
 const isSquare = (h: Hold): h is Hold & { at: { square: string } } => "square" in h.at;
 const isOffer = (h: Hold): h is Hold & { at: { offer: number } } => "offer" in h.at;
 const isHeld = (h: Hold): h is Hold & { at: { held: number } } => "held" in h.at;
-
-/** The two moments a step began: on the clock the screen reads (`performance.now`) and on the wall clock. */
-const stamp = () => ({ phaseStart: performance.now(), wallStart: Date.now() });
 
 function startRound(prev: MatchState, cfg: AutoChessSettings): { match: MatchState; round: RoundState } {
   const { match, gold } = beginRound(prev, cfg);
@@ -319,9 +315,9 @@ function newGame(seed: number, cfg: AutoChessSettings, presets?: Presets): Game 
     const bench: Held[] = presets.bench.filter((p) => inHalf(p.square, you.color)).slice(0, cfg.benchSlots).map((p) => ({ kind: p.kind, square: p.square, ...(p.stars > 1 ? { stars: p.stars as StarCount } : {}) }));
     you = { ...you, bench };
     // (The shop rolls again for the army it has now, so a test can find the seed that shows a star-up. The pieces were put down as the step began.)
-    return { match, phase: first, ...stamp(), round: { ...round, you, log: boardChanges("you", {}, you.board, 0), shop: newShop(shopSeed(roundSeed(match)), you, cfg, match.you.level) }, fight: null, outcome: null };
+    return { match, phase: first, phaseStart: performance.now(), round: { ...round, you, log: boardChanges("you", {}, you.board, 0), shop: newShop(shopSeed(roundSeed(match)), you, cfg, match.you.level) }, fight: null, outcome: null };
   }
-  return { match, phase: first, ...stamp(), round, fight: null, outcome: null };
+  return { match, phase: first, phaseStart: performance.now(), round, fight: null, outcome: null };
 }
 
 /**
@@ -880,7 +876,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
           bot.said = true;
           sayOver("them", bot.replyAt !== null ? chatLine(Math.random) : BOT_OPENER);
         }
-        if (at >= cfg.introSeconds * 1000) commit({ ...cur, phase: "buy", ...stamp() });
+        if (at >= cfg.introSeconds * 1000) commit({ ...cur, phase: "buy", phaseStart: performance.now() });
       } else if (cur.phase === "buy") {
         // With lock-in on, the bot locks in when its time comes (the first to lock gets the bonus), and both locked ends the step; the time up always does.
         const at = t - cur.phaseStart;
@@ -967,7 +963,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
     // sight of the other (none that can move, no move for that side).
     const adj = starMode ? startStars(you, botStart) : legal ? startMove(you, botStart, youMoveSeed(seed), cfg) : startAdjust(you);
     const botCanMove = !legal || !!startMove(botStart, you, botMoveSeed(seed), cfg).pick;
-    commit({ ...cur, match, phase: "adjust", ...stamp(), round: { ...cur.round, locks, adj, botStart, adjustMs: adjustSecondsFor(you, botStart, cfg) * 1000 } });
+    commit({ ...cur, match, phase: "adjust", phaseStart: performance.now(), round: { ...cur.round, locks, adj, botStart, adjustMs: adjustSecondsFor(you, botStart, cfg) * 1000 } });
     // The bot moves out of sight, from your army as it stood when it locked, and its move shows at the fight.
     const run: BotRun = { stop: false, done: null, latest: botStart };
     botRun.current = run;
@@ -998,7 +994,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
     cancelGesture();
     const run = botRun.current;
     run.stop = true;
-    commit({ ...cur, phase: "fight", ...stamp() });
+    commit({ ...cur, phase: "fight", phaseStart: performance.now() });
     // (It stops at its next look; a slow engine gets a moment, then the bot keeps what it had.)
     await Promise.race([run.done, new Promise((r) => setTimeout(r, BOT_WAIT_MS))]);
     if (cancelled.current) return;
@@ -1062,7 +1058,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
     const won = matchWinner(match);
     const next = won ? null : goldBreakdown(match.round + 1, match.you, cfg);
     setTheirTap(null);
-    commit({ ...cur, match, phase: won ? "over" : "result", ...stamp(), outcome: { result, end, next, detail: { winner, you: color, ...(gain !== undefined ? { gain } : {}) } } });
+    commit({ ...cur, match, phase: won ? "over" : "result", phaseStart: performance.now(), outcome: { result, end, next, detail: { winner, you: color, ...(gain !== undefined ? { gain } : {}) } } });
   }
 
   function nextRound() {
@@ -1073,7 +1069,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
     cancelGesture();
     setMsg("");
     setTheirTap(null);
-    commit({ match, phase: "buy", ...stamp(), round, fight: null, outcome: null });
+    commit({ match, phase: "buy", phaseStart: performance.now(), round, fight: null, outcome: null });
   }
 
   function playAgain() {
