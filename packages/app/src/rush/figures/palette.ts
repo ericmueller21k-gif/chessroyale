@@ -23,13 +23,15 @@ export const PALETTES: readonly [Record<string, string>, Record<string, string>]
 export const paletteOf = (side: Side) => PALETTES[side];
 
 const swap = (from: string, to: string) => Object.fromEntries([...from].map((k, i) => [k, SHARED[to[i]!]!]));
+/** What a frozen or a struck figure turns toward, and how far. */
+export const TINTS: Record<"frozen" | "flash", readonly [readonly number[], number]> = { frozen: [[150, 215, 255], 0.62], flash: [[255, 255, 255], 0.75] };
 /** A look any piece can wear over its own colors: its metal made steel or gold (an upgrade), all of it frozen, burning or flashing white. */
 export const LOOKS: Record<"steel" | "gold" | "frozen" | "burning" | "flash", (side: Side) => Record<string, string>> = {
   steel: () => swap("fghi", "2345"),
   gold: () => ({ ...swap("fghi", "7890") }),
-  frozen: (side) => iced(PALETTES[side], [150, 215, 255], 0.62),
+  frozen: (side) => iced(PALETTES[side], ...TINTS.frozen),
   burning: (side) => iced(PALETTES[side], [255, 110, 30], 0.4),
-  flash: (side) => iced(PALETTES[side], [255, 255, 255], 0.75),
+  flash: (side) => iced(PALETTES[side], ...TINTS.flash),
 };
 function iced(pal: Record<string, string>, to: readonly number[], by: number): Record<string, string> {
   return Object.fromEntries(
