@@ -223,7 +223,7 @@ async function main(): Promise<void> {
     }
     case "line": {
       // A few numbers for one set of settings, to try many sets.
-      const jobs: Job[] = [{ a: good, c: good, seeds: [1, 1 + 2 * n] }, { a: good, c: "hard", seeds: [1, 1 + n] }, { a: beginner, c: beginner, seeds: [1, 1 + n] }, { a: beginner, c: "easy", seeds: [1, 1 + n] }, { a: beginner, c: "normal", seeds: [1, 1 + n] }];
+      const jobs: Job[] = [{ a: good, c: good, seeds: [1, 1 + 2 * n] }, { a: good, c: "hard", seeds: [1, 1 + n] }, { a: beginner(3), c: beginner(3), seeds: [1, 1 + n] }, { a: beginner(3), c: "easy", seeds: [1, 1 + n] }, { a: beginner(3), c: "normal", seeds: [1, 1 + n] }];
       const out = await run(jobs);
       console.log("                    wins  minutes (a tenth, half, nine tenths)  whistle  3-4 min  leads change  won from 8 behind  8 ahead at 1:00");
       jobs.forEach((j, i) => {

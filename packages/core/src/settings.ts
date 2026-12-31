@@ -9990,17 +9990,22 @@ export interface RushPieceSettings {
  * packages/chess/test/rush.test.ts: change a number here and run it.
  */
 export const RUSH = {
+  /** Eric, Dec 31, after his first battles: "the games too fast should be like first to 100". It was 21. */
   target: 100,
+  /**
+   * How fast a battle plays on the screen, in percent of 20 steps a second (Eric, Dec 31: "slow down all the movement of the units a hair like 20%
+   * slower without breaking anything"). Everything slows alike, so no piece gets stronger or weaker. The seconds in the rules' files are at 100.
+   */
   pace: 80,
-  /** The whistle, in steps (5 minutes): the higher score wins; if tied, the next to cross. */
+  /** The whistle, in steps (10 minutes at this pace: Eric, Dec 31; it was 5): the higher score wins; if tied, the next to cross. */
   endStep: 9600,
-  /** The steps levels 2 and 3 start at (0:45 and 1:45). */
+  /** The steps levels 2 and 3 start at (1:30 and 3:30 on the clock). */
   levelSteps: [1440, 3360],
   bar: { start: 4000, max: 10000, perStep: 25, crossBack: 300,
-    /** How fast it fills at each level, in percent of `perStep`. */
+    /** How fast it fills at each level, in percent of `perStep` (Eric, Dec 31: "the bar fills too fast"; it was 100, 100 and 150). */
     byLevel: [85, 85, 130],
-    /** More of it for the side that's behind, in percent for each point. (None: at 3, someone who only taps came back to win on hard.) */
-    behind: 1,
+    /** More of it for the side that's behind, in percent for each point (3 when 21 won; at 1, someone who only taps fast won a third of the time on hard). */
+    behind: 0.5,
     /** More of it for each of a side's pieces past the middle and still facing the other side, in percent, for at most `forwardMost` of them (heroes don't count). */
     forward: 0, forwardMost: 5 },
   /** Pieces of a side that can wait for room at once: sent, paid for, and standing in the strip until their home square is clear. */
@@ -10072,8 +10077,8 @@ export const RUSH = {
    * `bar`: the champion bar, in thousandths, as the pieces' bar is (`byLevel`: how fast it fills at each level, in percent). `deck` cards are picked, `shown` of them seen, and `out` of a side's can be out at once.
    */
   champs: {
-    /** Whether champions are in the battles, and the page for your ten on the start page. Off, a battle is pieces alone. */
-    on: true as boolean,
+    /** Whether champions are in the battles, and the page for your ten on the start page (on since Dec 31: Eric, "Where are the champion cards?"). Off, a battle is pieces alone. */
+    on: true,
     bar: { start: 1000, max: 8000, perStep: 9, byLevel: [100, 130, 170] },
     deck: 10, shown: 5, out: 2,
     /** What each crossing scores on top of the piece's own points, at each level, in a battle with champions: they hold pieces up, and with one more at level 2 and two at level 3 few battles last until the whistle. */
@@ -10103,13 +10108,13 @@ export const RUSH = {
    * `quiet`: steps without a piece or a card before it sends a light one, so the board is never still for long.
    * `care`: what a card must be worth right then to be played, in percent of its cost.
    * `champs`: how often (percent) it goes for its champion when it decides, and `hunts`: the steps between two pieces it sends at a cost 1 champion of the other side's (fewer at a bigger one).
-   * `match`: it stops attacking once it has spent this percent of what the other side has lately (0: never).
+   * `match`: against someone who sends few pieces, it stops attacking once it has spent this percent of what they have lately (0: it never eases off).
    */
   bot: {
-    /** See `match`: the steps it looks back over, and what it may spend in them whatever the other side does. */
-    eases: { lately: 640, free: 1000, power: 4 },
-    easy: { think: 36, sees: 30, aim: 6, wrong: 15, keep: 2000, cards: 15, rest: 700, restIdle: 3000, quiet: 130, saves: 15, care: 110, champs: 25, hunts: 300, match: 80 },
-    normal: { think: 24, sees: 30, aim: 3, wrong: 12, keep: 2000, cards: 10, rest: 600, restIdle: 2000, quiet: 102, saves: 20, care: 150, champs: 75, hunts: 120, match: 100 },
-    hard: { think: 8, sees: 20, aim: 1, wrong: 4, keep: 800, cards: 60, rest: 120, restIdle: 180, quiet: 95, saves: 50, care: 160, champs: 100, hunts: 80, match: 0 },
+    /** See `match`: the steps it looks back over, how many pieces and champions in them are few (16 a minute), and how much less than its share it spends. */
+    eases: { lately: 960, few: 16, holds: 1500 },
+    easy: { think: 32, sees: 30, aim: 6, wrong: 26, keep: 2000, cards: 15, rest: 700, restIdle: 3000, quiet: 100, saves: 15, care: 110, champs: 25, hunts: 300, match: 80 },
+    normal: { think: 18, sees: 20, aim: 3, wrong: 15, keep: 2000, cards: 10, rest: 600, restIdle: 2000, quiet: 102, saves: 20, care: 150, champs: 75, hunts: 120, match: 80 },
+    hard: { think: 6, sees: 14, aim: 1, wrong: 2, keep: 1500, cards: 60, rest: 300, restIdle: 180, quiet: 95, saves: 50, care: 160, champs: 100, hunts: 120, match: 0 },
   },
 } as const;

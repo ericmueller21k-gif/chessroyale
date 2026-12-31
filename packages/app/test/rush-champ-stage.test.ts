@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { CHAMPIONS, step, TICK_MS, type RushEvent } from "@chessroyale/chess/rush";
+import { CHAMPIONS, step, type RushEvent } from "@chessroyale/chess/rush";
 import { dropLooks, loadLooks } from "../src/rush/champ-fx/index.ts";
 import { lasts, live, setUp, type Power } from "../src/rush/champ-fx/scene-battle.ts";
 import { Stage, type View } from "../src/rush/champ-fx/stage.ts";
+import { STEP_MS } from "../src/rush/rules.ts";
 
 /** The champions' stage (Rush): a real battle of each one, drawn from start to end at two frames a step. */
 
@@ -33,9 +34,9 @@ function play(who: string, power: Power, side: 0 | 1, each: (ev: readonly RushEv
   const [b, stage] = [setUp(who, power, side), new Stage()];
   for (let n = 1; n <= lasts(who, power); n++) {
     const ev = power === "life" ? live(b, who, side) : step(b, []);
-    stage.hear(ev, b, n * TICK_MS);
+    stage.hear(ev, b, n * STEP_MS);
     for (const part of [0, 0.5]) {
-      const v: View = { g: ctx, sq: 40, x: (x) => x / 25, y: (y) => 320 - y / 25, b, part, now: (n + part) * TICK_MS };
+      const v: View = { g: ctx, sq: 40, x: (x) => x / 25, y: (y) => 320 - y / 25, b, part, now: (n + part) * STEP_MS };
       drawn = 0;
       stage.ground(v);
       for (const u of [...b.units].sort((p, q) => stage.depth(q, b) - stage.depth(p, b))) stage.standing(stage.depth(u, b));

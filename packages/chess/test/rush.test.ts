@@ -242,10 +242,10 @@ describe("the battle", () => {
   });
   it("sends a piece at a tap for its cost, on the arrow's file and with all its wind, and takes nothing for one the bar can't pay", () => {
     const b = newBattle(1, [[], []]);
-    const gain = (RUSH.bar.perStep * RUSH.bar.byLevel[0]) / 100;
-    b.sides[0].bar = baseDef("queen").cost - 2 * gain;
+    const fills = Math.round((RUSH.bar.perStep * RUSH.bar.byLevel[0]) / 100);
+    b.sides[0].bar = baseDef("queen").cost - 2 * fills;
     expect(step(b, [{ side: 0, do: "send", piece: "queen" }])).toEqual([{ e: "refused", side: 0, why: "bar" }]);
-    expect(b.sides[0].bar).toBe(baseDef("queen").cost - gain);
+    expect(b.sides[0].bar).toBe(baseDef("queen").cost - fills);
     step(b, [{ side: 0, do: "aim", file: 5 }, { side: 0, do: "send", piece: "queen" }]);
     expect(b.sides[0].bar).toBe(0);
     const { wind } = baseDef("queen");
@@ -565,16 +565,19 @@ describe("the cards' parts", () => {
 function fight(seed: number, up: BotSkill, down: BotSkill): Battle {
   const b = newBattle(seed, [[], []]);
   const [m, n] = [newBotMemory(seed), newBotMemory(seed + 500)];
-  while (!b.over && b.tick < 9000) step(b, [...botCommands(b, 0, up, m), ...botCommands(b, 1, down, n)]);
+  while (!b.over && b.tick < 2 * RUSH.endStep) step(b, [...botCommands(b, 0, up, m), ...botCommands(b, 1, down, n)]);
   return b;
 }
 
+/** Steps in a minute on the clock. */
+const A_MINUTE = 12 * RUSH.pace;
+
 describe("the computer", () => {
   // (Hard, against a good player, is in packages/sim/test/rush.test.ts.)
-  it.each(["easy", "normal"] as const)("%s against itself takes 2.5 to 4.5 minutes, in the middle", (skill) => {
-    const minutes = Array.from({ length: 40 }, (_, i) => fight(i + 1, skill, skill).tick / 1200).sort((a, c) => a - c);
-    expect(minutes[20]).toBeGreaterThan(2.3);
-    expect(minutes[20]).toBeLessThan(4.5);
+  it.each(["easy", "normal"] as const)("%s against itself takes 5 to 10 minutes, in the middle", (skill) => {
+    const minutes = Array.from({ length: 40 }, (_, i) => fight(i + 1, skill, skill).tick / A_MINUTE).sort((a, c) => a - c);
+    expect(minutes[20]).toBeGreaterThan(5);
+    expect(minutes[20]).toBeLessThanOrEqual(10.1);
   });
   it("takes its time with someone who does nothing: longest on easy", () => {
     const alone = (skill: BotSkill): number => {
@@ -582,7 +585,7 @@ describe("the computer", () => {
         const b = newBattle(i + 1, [[], []]);
         const m = newBotMemory(i + 501);
         while (!b.over) step(b, botCommands(b, 1, skill, m));
-        return b.tick / 1200;
+        return b.tick / A_MINUTE;
       }).sort((a, c) => a - c);
       return minutes[10]!;
     };
@@ -600,7 +603,7 @@ describe("the computer", () => {
         const acted = ev.some((e) => (e.e === "sent" && e.kind !== "tiny") || e.e === "card");
         if (acted && !first) first = b.tick;
         quiet = acted ? 0 : b.sides[1].bar >= baseDef("pawn").cost ? quiet + 1 : quiet;
-        if (first) expect(quiet, `seed ${seed}, step ${b.tick}`).toBeLessThan(140);
+        if (first) expect(quiet, `seed ${seed}, step ${b.tick}`).toBeLessThan(160);
       }
       expect(first, `seed ${seed}`).toBeGreaterThanOrEqual(60);
       expect(first, `seed ${seed}`).toBeLessThanOrEqual(100);
@@ -617,7 +620,7 @@ describe("the computer", () => {
     for (let seed = 1; seed <= 48; seed++) {
       const b = newBattle(seed, [[], []]);
       const m = newBotMemory(seed + 500);
-      while (!b.over && b.tick < 9000) step(b, [...spam(b, 0), ...botCommands(b, 1, "normal", m)]);
+      while (!b.over && b.tick < 2 * RUSH.endStep) step(b, [...spam(b, 0), ...botCommands(b, 1, "normal", m)]);
       if (b.over?.winner === 0) lost++;
     }
     expect(lost).toBeLessThan(20);

@@ -95,7 +95,7 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
   const pick = (n: number): number => roll(dice, n);
   try {
     for (const u of b.units) if (u.side !== side && !has(u, "hidden")) {
-      if (memory.seen[u.id] === undefined) memory.spent[1].push({ at: b.tick, cost: unitDef(b, u.side, u.kind).cost });
+      if (memory.seen[u.id] === undefined && u.kind !== "tiny") memory.spent[1].push({ at: b.tick, cost: unitDef(b, u.side, u.kind).cost });
       memory.seen[u.id] ??= b.tick;
     }
     for (const c of b.champs) if (c.side !== side && memory.seen[c.id] === undefined) {
@@ -107,7 +107,10 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
       memory.think = b.tick + how.think + pick(how.think);
       const answer = defend(b, side, how.sees, memory, pick, how.wrong);
       // An answer comes before an attack that hasn't started.
+      const crowd = answer ? [] : thin(b, side, pick);
       if (answer) memory.plan = [answer];
+      // (Before it saves for a champion: saving for one, it let pawn after pawn past.)
+      else if (crowd.length) memory.plan = crowd;
       else if (eases) memory.plan = [];
       else if (memory.last !== null && champion(b, side, how.champs, memory, pick)) memory.plan = [];
       else {
@@ -129,7 +132,6 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
           // (Not onto a jammed file of its own: five waiting there would keep everything else from being sent.)
           memory.plan = hunt(b, side, pick).filter((p) => !jammed(b, side, p.file));
         }
-        if (!memory.playing && !memory.plan.length && !memory.saving) memory.plan = thin(b, side, pick);
         if (!memory.playing && !memory.plan.length && !memory.saving && !resting) {
           memory.plan = attack(b, side, how.keep, memory, pick);
           if (memory.plan.length) memory.rest = b.tick + (idle(b, side) ? how.restIdle : how.rest);
@@ -137,7 +139,7 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
       }
     }
     // It opens with something light, and never leaves the board quiet for long.
-    if (!eases && !memory.playing && !memory.dropping && !memory.plan.length && b.tick >= (memory.last === null ? OPENS : memory.last + how.quiet * (memory.saves === null ? 1 : 2))) memory.plan = light(b, side, how.wrong, pick);
+    if (!memory.playing && !memory.dropping && !memory.plan.length && b.tick >= (memory.last === null ? OPENS : memory.last + how.quiet * (eases ? 3 : memory.saves === null ? 1 : 2))) memory.plan = light(b, side, how.wrong, pick);
     const walk = (file: number): Command[] => {
       if (b.tick < memory.move) return [];
       memory.move = b.tick + how.aim;
@@ -173,15 +175,15 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
 
 type Pick = (n: number) => number;
 
-/** Someone still finding their way sends little: it holds back its own attacks once it has spent `match` percent of what they have lately, and a little more. It still answers what comes. */
+/** Someone still finding their way sends few pieces: it stops attacking once it has spent `match` percent of what they have lately, less `holds`. It still answers what comes, and sends something light now and then. */
 function eased(b: Battle, memory: BotMemory, match: number): boolean {
-  if (!match) return false;
-  const { lately, free } = RUSH.bot.eases;
-  const [mine, theirs] = memory.spent.map((all) => {
-    while (all[0] && all[0].at < b.tick - lately) all.shift();
-    return all.reduce((n, s) => n + s.cost, 0);
-  }) as [number, number];
-  return theirs < match && mine > theirs * (theirs / match) ** (RUSH.bot.eases as any).power + free;
+  const { lately, few, holds } = RUSH.bot.eases;
+  for (const all of memory.spent) while (all[0] && all[0].at < b.tick - lately) all.shift();
+  const [mine, theirs] = memory.spent;
+  // (Early on, as many as they'd have sent by now at that rate.)
+  if (!match || !theirs.length || theirs.length >= few * Math.min(1, b.tick / lately)) return false;
+  const sum = (all: readonly Spent[]): number => all.reduce((n, s) => n + s.cost, 0);
+  return sum(mine) > (sum(theirs) * match) / 100 - holds;
 }
 
 /** Its champions: it sets its mind on a card, saves for it once its own bar has filled, and drops him. True while that keeps it from anything of its own. */
