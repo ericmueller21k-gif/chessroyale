@@ -186,7 +186,10 @@ export function drawFigure(g: CanvasRenderingContext2D, f: FigureDraw): void {
   const key = at && f.state !== "going" ? cellOf(keyId(f.kind === "tiny", f.state === "woken" ? crankKey(f.t) : f.state === "stopped" ? 0 : keyAt(f.wind ?? 0), view), f.side, look) : null;
   const drawKey = () => key && copy(g, key, Math.round(f.x + at![0] * s), Math.round(f.y + at![1] * up), s, up);
   if (!f.up) drawKey();
-  copy(g, cellOf(body, f.side, look), f.x, f.y, s, up);
+  const pic = cellOf(body, f.side, look);
+  // (A cranking hand leans out to a side: on the board's outer files it's held inside the canvas.)
+  const x = f.state === "crank" ? Math.max(-pic.left * s, Math.min(g.canvas.width - (pic.left + pic.w) * s, f.x)) : f.x;
+  copy(g, pic, x, f.y, s, up);
   if (f.up) drawKey();
   g.globalAlpha = was;
   g.imageSmoothingEnabled = smooth;
