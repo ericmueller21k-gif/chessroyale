@@ -57,12 +57,12 @@ import {
 import "./events.css";
 
 /** A clock for a screen: the server's time, every second while it's shown. */
-function useNow(everyMs = 1000): number {
+function useNow(): number {
   const [now, setNow] = useState(serverNow);
   useEffect(() => {
-    const t = setInterval(() => setNow(serverNow()), everyMs);
+    const t = setInterval(() => setNow(serverNow()), 1000);
     return () => clearInterval(t);
-  }, [everyMs]);
+  }, []);
   return now;
 }
 
@@ -633,18 +633,15 @@ function PlayerRow({
   place,
   you,
   right,
-  onOpen,
 }: {
   p: CupPlayer;
   place?: number;
   you?: boolean;
   right?: ComponentChildren;
-  onOpen?: () => void;
 }) {
   return (
     <div
       class={`ld-row ev-row${place && place <= 3 ? ` top t${place}` : ""}${you ? " you" : ""}`}
-      onClick={onOpen}
     >
       {place !== undefined &&
         (place <= 3 ? (
@@ -833,14 +830,12 @@ export function EventPage({
   onBack,
   onPlay,
   onWatch,
-  onProfile,
   onRules,
 }: {
   id: string;
   onBack: () => void;
   onPlay: (code: string) => void;
   onWatch: (code: string) => void;
-  onProfile?: (uid: string) => void;
   /** The Handbook's Weekly Cup rules. */
   onRules?: () => void;
 }) {
@@ -913,7 +908,7 @@ export function EventPage({
   const you = page.you;
   const ended = ev.status === "checking" || ev.status === "done";
   const calledOff = ev.status === "cancelled" || ev.status === "called_off";
-  const myRow = page.standings?.find((s) => s.uid === account_uid(page));
+  const myRow = page.standings?.find((s) => s.uid === account_uid());
   const mine = you?.game;
   const opponentName = mine?.opponent.name;
   // (While it runs: why Join now is greyed, or null. A registered player who missed check-in joins with it while late join is open.)
@@ -1134,14 +1129,13 @@ export function EventPage({
           <StandingRow
             key={s.uid}
             s={s}
-            you={s.uid === account_uid(page)}
-            onProfile={onProfile}
+            you={s.uid === account_uid()}
           />
         ))}
       </div>
       {myRow && myRow.place > 8 && (
         <div class="ev-pin">
-          <StandingRow s={myRow} you onProfile={onProfile} />
+          <StandingRow s={myRow} you />
         </div>
       )}
     </>
@@ -1150,8 +1144,8 @@ export function EventPage({
     <div class="ev-list ev-games">
       {page.games.map((g) => {
         const mineG =
-          g.white.uid === account_uid(page) ||
-          g.black?.uid === account_uid(page);
+          g.white.uid === account_uid() ||
+          g.black?.uid === account_uid();
         return (
           <div key={g.board} class={`ev-game${mineG ? " you" : ""}`}>
             <span class="ev-board">{g.board || "–"}</span>
@@ -1211,8 +1205,7 @@ export function EventPage({
         <PlayerRow
           key={p.uid}
           p={p}
-          you={p.uid === account_uid(page)}
-          onOpen={onProfile ? () => onProfile(p.uid) : undefined}
+          you={p.uid === account_uid()}
         />
       ))}
     </div>
@@ -1291,24 +1284,21 @@ export function EventPage({
 }
 
 /** Your account's id (your rows marked You). */
-const account_uid = (_page: CupPage): string | null =>
+const account_uid = (): string | null =>
   account().profile?.user.id ?? null;
 
 function StandingRow({
   s,
   you,
-  onProfile,
 }: {
   s: CupStandingRow;
   you: boolean;
-  onProfile?: (uid: string) => void;
 }) {
   return (
     <PlayerRow
       p={s}
       place={s.place}
       you={you}
-      onOpen={onProfile ? () => onProfile(s.uid) : undefined}
       right={
         <span class="ev-score">
           <strong>{scoreText(s.points)}</strong>
@@ -1382,6 +1372,3 @@ export function PastPage({
     </div>
   );
 }
-
-/** Asks the list again (after an action elsewhere). */
-export const eventsChanged = () => void refreshEvents();

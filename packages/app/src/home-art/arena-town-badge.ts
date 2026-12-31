@@ -120,7 +120,7 @@ const layers = [W("disc", disc.at), W("tower", tower.at), W("houseR", houseR.at)
 function glint(i: number): Speck[] {
   const a = (-135 + i * 90) * (Math.PI / 180);
   const r = 16.7;
-  const at = (da: number, rr = r): [number, number] => [Math.floor(C + rr * Math.cos(a + da) - 0.5 + 0.5), Math.floor(C + rr * Math.sin(a + da) - 0.5 + 0.5)];
+  const at = (da: number): [number, number] => [Math.floor(C + r * Math.cos(a + da) - 0.5 + 0.5), Math.floor(C + r * Math.sin(a + da) - 0.5 + 0.5)];
   const [x, y] = at(0);
   const [x1, y1] = at(0.09);
   const [x2, y2] = at(-0.09);
@@ -131,7 +131,7 @@ const LIT = "#ffd36a";
 const frame = (i: number): Frame => ({
   layers,
   ms: 300,
-  specks: [...glint(i), [9, 4, "y"]].filter((s) => s[0] !== 9) as Speck[],
+  specks: glint(i).filter((s) => s[0] !== 9),
   pal: i >= 2 ? { v: LIT } : undefined,
 });
 

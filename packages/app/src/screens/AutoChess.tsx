@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { PageLoading } from "../components/PageLoading.tsx";
-import type { ComponentChildren } from "preact";
 import { AUTOCHESS, AUTOCHESS_PVP, AUTOCHESS_QUICK, FRIENDS, bannerPlusMs, botLook, mulberry32, type AutoChessSettings } from "@chessroyale/core";
 import { account } from "../account.ts";
 import { useAccount } from "./Profile.tsx";
@@ -72,7 +71,6 @@ import {
   heldWords,
   holdBlock,
   holdFromSlot,
-  incomeFor,
   inHalf,
   KIND_NAME,
   KINDS,
@@ -378,11 +376,11 @@ function PieceIcon({ color, kind, n = 1, ring = false, shift = false }: { color:
  * shadow shrinking and fading as it rises (CSS animations of transforms and opacity on two boxes, run once each time the `hopping` class is
  * put on; none under reduced motion). v7.1 (Eric Oct 22: "The bouncing is too much, should be randomly once every 7-10 seconds"): one hop,
  * then a random wait (`AUTOCHESS.hopEvery`, hop.ts) from its start to the next one's, each pawn on its own draws so the two never fall into
- * step. The dressed pawn's own ground shadow (a skin's art draws one) is hidden here: `.ac-shadow` is the one shadow. `badge`: the level, on yours.
+ * step. The dressed pawn's own ground shadow (a skin's art draws one) is hidden here: `.ac-shadow` is the one shadow.
  * `kick`: the screen's handle for a hop now (Dec 5: the round's damage landing on it, `AcHits`), the same hop in `seconds`; a pawn already
  * in the air finishes its hop instead (a hop never restarts mid-air).
  */
-function HopPawn({ look, side, cfg, badge, live, kick }: { look?: Parameters<typeof Avatar>[0]["look"]; side: Color; cfg: AutoChessSettings; badge?: ComponentChildren; live?: boolean; kick?: { current: ((seconds: number) => void) | null } }) {
+function HopPawn({ look, side, cfg, live, kick }: { look?: Parameters<typeof Avatar>[0]["look"]; side: Color; cfg: AutoChessSettings; live?: boolean; kick?: { current: ((seconds: number) => void) | null } }) {
   const pawn = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     // (Reduced motion: the pawn stays still.)
@@ -421,7 +419,6 @@ function HopPawn({ look, side, cfg, badge, live, kick }: { look?: Parameters<typ
           <Avatar look={look} side={side} live={live} outlined="dark" />
         </span>
       </span>
-      {badge}
     </span>
   );
 }
