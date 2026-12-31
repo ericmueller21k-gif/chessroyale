@@ -304,7 +304,7 @@ function ClockLine({ client, m, board }: { client: SquadsClient; m: LocalMatch; 
                 )}
               </span>
               {side === mine && canChip && (
-                <button type="button" class="mc-chip-btn" onClick={() => client.tapChip(m.key)} aria-label={t("squads.tapChip", { n: SQUADS.mercenary.chipSeconds, left: chipsLeft(m, side) })}>
+                <button type="button" class="mc-chip-btn" onClick={() => client.tapChip(m.key)} aria-label={t("squads.tapChip", { n: SQUADS.mercenary.chipSeconds, left: chipsLeft(m, side) })} title={t("squads.tapChip", { n: SQUADS.mercenary.chipSeconds, left: chipsLeft(m, side) })}>
                   <ChipIcon size={14} />
                   <span class="mc-chip-btn-text">{t("squads.plusShort", { n: SQUADS.mercenary.chipSeconds })}</span>
                 </button>
