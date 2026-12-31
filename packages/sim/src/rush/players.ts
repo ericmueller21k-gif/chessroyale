@@ -135,10 +135,21 @@ export function player(way: Way, seed: number): Player {
     function hunt(): Act[] | null {
       const him = b.champs.filter((c) => c.side === them).sort((p, q) => p.hp - q.hp)[0];
       if (!him || b.tick < hunts || way.answer === 0) return null;
+      if (way.hunts) return goFor(him.x);
       const piece = (["clock", "pawn"] as const).filter((p) => p !== way.never && s.bar >= mine(p).cost)[0];
       if (!piece) return null;
       hunts = b.tick + 120;
       return [{ piece, file: fileOf(him.x) }];
+    }
+
+    /** One who means to beat him sends clocks and pawns up his file, and a hand first to wind up what has stopped there. */
+    function goFor(x: number): Act[] | null {
+      const file = fileOf(x);
+      const still = inLane(ours, file).some((u) => u.wind === 0) || s.waiting.some((w) => w.file === file);
+      const piece = (still ? (["hand"] as const) : (["clock", "pawn"] as const)).filter((p) => s.bar >= mine(p).cost)[0];
+      if (!piece) return null;
+      hunts = b.tick + way.hunts!;
+      return [{ piece, file }];
     }
 
     /** The piece most worth answering, and its answer. */

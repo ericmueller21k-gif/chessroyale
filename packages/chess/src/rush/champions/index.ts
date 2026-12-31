@@ -38,8 +38,8 @@ export function championDef(id: ChampionId): ChampionDef {
 /** Ready-made decks of 10, for the computer and for a player who hasn't picked. */
 const DECKS: readonly (readonly ChampionId[])[] = [
   ["dash", "hopper", "gingerbread", "smudgy", "grex", "timber", "moo", "folio", "bigboy", "stranger"],
-  ["dash", "dash", "gingerbread", "clown", "gardener", "bramble", "sawyer", "hollow", "chandy", "alfil"],
-  ["hopper", "hopper", "smudgy", "gardener", "pig", "moo", "tiger", "zebra", "birdie", "santa"],
-  ["dash", "gingerbread", "gingerbread", "grex", "grex", "bramble", "pig", "folio", "bigboy", "chandy"],
+  ["dash", "gingerbread", "timber", "grex", "gardener", "sawyer", "moo", "hollow", "tiger", "alfil"],
+  ["hopper", "hopper", "smudgy", "clown", "pig", "moo", "tiger", "zebra", "birdie", "santa"],
+  ["dash", "gingerbread", "gingerbread", "grex", "grex", "bramble", "pig", "hollow", "bigboy", "chandy"],
 ];
 export const championDeck = (seed: number): ChampionId[] => [...DECKS[(seed >>> 0) % DECKS.length]!];
