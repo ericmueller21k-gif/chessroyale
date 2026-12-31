@@ -184,8 +184,9 @@ test("looking back in a 50 v 50 (Dec 31): « moves nothing at any key size in an
       await expect(back).toBeVisible();
       expect(await back.evaluate((b) => b.scrollWidth <= b.clientWidth && b.scrollHeight <= b.clientHeight), `${w} × ${h}, ${lang}: its words whole`).toBe(true);
       expect(await back.evaluate((b) => b.getAnimations().length)).toBe(0);
-      await page.locator(".screen.game .board-wrap").first().dispatchEvent("pointerdown");
-      expect(await back.evaluate((b) => b.getAnimations().length), "a tap on the old position lights it up").toBe(1);
+      // (The tap and the count in one go: the light lasts 700 ms.)
+      const lit = await back.evaluate((b) => (document.querySelector(".screen.game .board-wrap")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })), b.getAnimations().length));
+      expect(lit, "a tap on the old position lights it up").toBe(1);
       await back.click();
       await expect(back).toHaveCount(0);
     }
@@ -507,6 +508,18 @@ test("cut from a bots' 50 v 50, \"Why was I cut?\" closed, then Skip to your res
   await expect(page.getByTestId("es-line")).toHaveText(place);
   // (Those two say it all: no line under them.)
   await expect(page.locator(".results .left-line")).toHaveCount(0);
+});
+
+test("\"Why was I cut?\" still open as the match ends goes, so the results aren't under it (Dec 31)", async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  test.skip(test.info().project.name !== "phone", "one run is enough");
+  await page.goto("/?debug&pace=quick&mode=crowd&rounds=1&clock=3&afk=0&augments=0");
+  await soloFromHome(page);
+  await page.getByRole("button", { name: /Why was I cut\?/ }).click({ timeout: 2 * 60_000 });
+  await expect(page.locator(".breakdown h2")).toHaveText("Why you went out");
+  await page.evaluate(() => (window as any).match.resign());
+  await expect(page.getByTestId("es-title")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".breakdown h2")).toHaveCount(0);
 });
 
 test("\"Turn on chat?\" opened in a match stays open as the match moves on, until you answer it (Dec 31)", async ({ page }) => {
