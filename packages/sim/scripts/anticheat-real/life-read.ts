@@ -30,6 +30,10 @@ interface Out {
   bar: number;
   /** The bar on the games without their first 4 counted moves (left out: the same; Infinity: never let out on them). */
   later?: number;
+  /** Still in the pool after so many games of this stay: a person looks (left out: never). */
+  cap?: number;
+  /** The second or third choice story's own bar (left out: the same). */
+  other?: number;
 }
 const TODAY: Out = { games: 0, moves: 0, bar: 0 };
 /** A game drawn: as played, and whether the engine helped in it. */
@@ -60,7 +64,8 @@ class Stay {
     if (k < o.games) return false;
     return this.views(k).some(([name, r]) => {
       const sum = (f: (t: Read["toward"]) => number) => r.reduce((t, g) => t + f(g.toward), 0);
-      return sum((t) => t.counted) >= o.moves && Math.min(sum((t) => t.share), sum((t) => t.some), sum((t) => t.other)) >= (name === "whole" ? o.bar : (o.later ?? o.bar)) && this.isClean(`${name} ${k}`, r);
+      const bar = name === "whole" ? o.bar : (o.later ?? o.bar);
+      return sum((t) => t.counted) >= o.moves && Math.min(sum((t) => t.share), sum((t) => t.some)) >= bar && sum((t) => t.other) >= Math.min(bar, o.other ?? bar) && this.isClean(`${name} ${k}`, r);
     });
   }
   /** The pool game the shipped lock would close on, at `times` the review bars (Infinity: none in this stay). */
@@ -99,6 +104,9 @@ const LADDERS: Record<string, Out[]> = {
 /** These run once more with the other two changes too: the lock on nearly every move, and the way back in only when the later moves agree. */
 const TOGETHER = "together: ";
 for (const x of ["4 games 30 moves, then a person", "4 games 30 moves, 3.5 on later moves, then a person", "4 games 30 moves, never on later moves, then a person"]) LADDERS[TOGETHER + x] = LADDERS[x]!;
+for (const [x, later] of [["3.5", 3.5], ["never", Infinity]] as [string, number][])
+  for (const cap of [20, 30]) LADDERS[`${TOGETHER}${x} on later moves, a person after ${cap} games`] = [{ ...e(4, 30), later, cap }];
+LADDERS[`${TOGETHER}3.5 on later moves, 2nd and 3rd choice at 1, then a person`] = [{ ...e(4, 30), later: 3.5, other: 1 }];
 /** What a game's moves after its first 8 counted ones must say by themselves, over the newest games, for a review to stand. */
 const AGREE = 3;
 const GRID: [string, Out][] = [3, 4, 6, 8].flatMap((g) => [20, 30, 40, 60].flatMap((m) => [1, 2].map((b): [string, Out] => [`${g} games, ${m} moves, ${b} toward a person`, e(g, m, b)])));
@@ -171,6 +179,7 @@ class Life {
       for (; k <= LIFE - t; k++) {
         if ((together ? nearly : lock.by(k)) === k) return { ...r, inside: r.inside + k, person: t + k };
         if (s.released(rule, k)) break;
+        if (k === rule.cap) return { ...r, inside: r.inside + k, person: t + k };
       }
       k = Math.min(k, LIFE - t);
       r.inside += k;
