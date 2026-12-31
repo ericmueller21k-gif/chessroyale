@@ -52,7 +52,10 @@ export function poseOf(name: PoseName, i: number): Pose {
       return { ...REST, name, at, left: [0.5, 0], right: [0.5, 0], handL: [2, -2], handR: [2, -2], up: -1 - 0.5 * i, nod: 7, roll: 9, tall: 0.93 - 0.015 * i, eyes: "shut" };
     case "going":
       return { ...REST, name, at, left: [0, i], right: [0, i * 0.5], handL: [0, 2], handR: [0, 4], up: [2, 1.5, 0, 0][i]!, nod: -4, roll: [18, 46, 76, 84][i]!, eyes: "shut", sway: 1 };
-    case "act":
-      return { ...REST, name, at, sway: s };
+    case "act": {
+      // A little jump and a jab forward; the knight, the king, the queen and the jester add their own (pieces.ts).
+      const j = Math.sin(at * Math.PI);
+      return { ...REST, name, at, left: [0, j * 3], right: [0, j * 3], handL: [j * 4, j * 5], handR: [j * 4, j * 5], up: j * 3, nod: j * 12, tall: 1 + 0.06 * j, sway: s };
+    }
   }
 }

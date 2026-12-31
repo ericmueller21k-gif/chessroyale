@@ -25,6 +25,7 @@ interface Drawing {
   paint: (dot: Dot, u: number, i: number) => void;
 }
 
+const UNDER: ReadonlySet<string> = new Set<EffectId>(["stomp", "goo", "dust"]);
 const hash = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 const disc = (dot: Dot, cx: number, cy: number, r: number, key: (d: number, x: number, y: number) => string | null, flat = 1) => {
   for (let y = Math.floor(cy - r * flat); y <= cy + r * flat; y++)
@@ -171,8 +172,8 @@ const DRAWINGS: Record<EffectId, Drawing> = {
   },
 };
 
-/** How long each lasts, ms; the ones that loop go on. */
-export const EFFECTS = Object.fromEntries(Object.entries(DRAWINGS).map(([id, d]) => [id, { ms: d.frames * d.each, loop: !!d.loop }])) as Record<EffectId, { ms: number; loop: boolean }>;
+/** How long each lasts, ms (the ones that loop go on), and whether it lies on the ground: drawn before the pieces, under their feet. */
+export const EFFECTS = Object.fromEntries(Object.entries(DRAWINGS).map(([id, d]) => [id, { ms: d.frames * d.each, loop: !!d.loop, under: UNDER.has(id) }])) as Record<EffectId, { ms: number; loop: boolean; under: boolean }>;
 
 const cell = (id: EffectId, i: number, side: Side) => {
   const d = DRAWINGS[id];

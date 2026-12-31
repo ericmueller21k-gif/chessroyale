@@ -38,8 +38,8 @@ export interface FigureDraw {
 
 /** A picture's frame, in the drawing's pixels, and where the feet are in it: room for the king falling over (test/rush-figures.test.ts). */
 export const W = 86;
-export const H = 80;
-export const FOOT = [43, 57] as const;
+export const H = 84;
+export const FOOT = [43, 61] as const;
 /** The picture for a sideways step is turned this far from straight. */
 const ASIDE = 32;
 const ASIDES: ReadonlySet<PoseName> = new Set<PoseName>(["walk", "act"]);
