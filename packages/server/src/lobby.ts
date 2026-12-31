@@ -127,7 +127,7 @@ import { fightRow, fightStrength, type FightKind, type FightRow, type FightStart
  * `stack`: Boingo's towers on it, each one's height as the room's runner counted it (Dec 14: tickets on any end but a leave).
  */
 export type PartyFloorEnd = { uid: string; outcome: "won" | "lost" | "drawn"; best?: number; stack?: number[] } | { uid: string; outcome: "left"; moves: number };
-import { CHECK_ID, assignJudges, cutBubble, drawJudges, emptyStats, measuredNps, seedFor, serveNodes, utcDay, type DeviceCheck, type JudgeCandidate, type JudgeDevice, type JudgeHow, type JudgeReplay, type JudgeStats, type JudgeTask, type ServerKind } from "./judges.ts";
+import { CHECK_ID, assignJudges, cutBubble, drawJudges, emptyStats, measuredNps, quietDevice, seedFor, serveNodes, utcDay, type DeviceCheck, type JudgeCandidate, type JudgeDevice, type JudgeHow, type JudgeReplay, type JudgeStats, type JudgeTask, type ServerKind } from "./judges.ts";
 
 /**
  * One lobby's logic, independent of Cloudflare: players and tokens, the round
@@ -808,6 +808,8 @@ export interface JudgesRecord {
   devices: Record<string, JudgeDevice>;
   /** Who judges each board this round (drawn as the round starts, so they can search while players think). */
   plan?: { key: string; byBoard: Record<string, string[]> };
+  /** Rounds judged so far this match (JUDGES.quietTryRounds). */
+  rounds?: number;
   /** This round's scoring jobs (by job id) while they're being judged. */
   tasks?: Record<string, JudgeTask>;
   /** Second opinions after a disagreement (a third device; blame only, nothing waits for them), by job id. */
@@ -4983,7 +4985,61 @@ export class LobbyCore {
     // (`owner`: the account, so no two judges of a job are one person's; one seat per account makes it so already.)
     return this.r.humans
       .filter((h) => h.connected && devices[h.id] && this.mayJudge(h.id))
-      .map((h) => ({ id: h.id, nps: measuredNps(devices[h.id], this.jcfg), owner: this.r.accounts?.[h.id] ?? h.id, kind: h.device }));
+      .map((h) => ({ id: h.id, nps: measuredNps(devices[h.id], this.jcfg), owner: this.r.accounts?.[h.id] ?? h.id, kind: h.device, ...(this.quiet(h.id) ? { quiet: true as const } : {}) }));
+  }
+
+  /**
+   * A device that let a job's whole window pass, until it answers one in time: it judges only when fewer than two others can (drawJudges),
+   * and while the engine server can check its partner's answer, nobody waits a grace for it (settleTask). Never a strike or a fair-play
+   * note: an honest phone can be asleep or without an engine. docs/decisions/2026-12-31-quiet-judges.md.
+   */
+  private quiet(id: string): boolean {
+    return quietDevice(this.r.judges?.devices[id], this.io.now(), SCORE_TIMEOUT_MS);
+  }
+
+  /** A device was sent a job (`at`: when its window began). Of those already past their window one is enough to keep it marked. */
+  private owes(id: string, job: string, at = this.io.now()) {
+    const d = this.r.judges?.devices[id];
+    if (!d) return;
+    const past = Object.entries(d.open ?? {}).filter(([, t]) => this.io.now() - t >= SCORE_TIMEOUT_MS);
+    for (const [old] of past.slice(1)) delete d.open![old];
+    (d.open ??= {})[job] = at;
+    d.round = this.r.judges!.rounds ?? 0;
+  }
+
+  /** Its connection closed or began again: jobs still in their window went with it, so they don't mark it. One already past still does. */
+  private forgetOpen(id: string) {
+    const open = this.r.judges?.devices[id]?.open ?? {};
+    for (const [job, at] of Object.entries(open)) if (this.io.now() - at < SCORE_TIMEOUT_MS) delete open[job];
+  }
+
+  /**
+   * A device answered a job, whether or not the job still needs it: in its window, it's quiet no more. (A copy it was sent to try it,
+   * tryQuiet, scores nothing, so an answer to one that doesn't hold together counts as none.)
+   */
+  private heard(playerId: string, id: string, report: JudgeReport) {
+    const open = this.r.judges?.devices[playerId]?.open;
+    const at = open && Object.hasOwn(open, id) ? open[id] : undefined;
+    const now = this.io.now();
+    if (at === undefined || now - at >= SCORE_TIMEOUT_MS) return;
+    const t = this.r.judges?.tasks?.[id];
+    if (t && !t.tried.includes(playerId) && !judgedBoard(quickPart(t.job), report ?? ({} as JudgeReport))) return;
+    for (const [job, sent] of Object.entries(open!)) if (job === id || now - sent >= SCORE_TIMEOUT_MS) delete open![job];
+  }
+
+  /**
+   * Each quiet device that has gone JUDGES.quietTryRounds rounds without a job gets a copy of one of this round's, on top of its judges.
+   * Nobody waits for the answer and it scores nothing. (Never a judge's place: with the engine server unable to check, a silent one there
+   * leaves its honest partner's answer standing alone, which costs the partner its pay: useAlone.)
+   */
+  private tryQuiet() {
+    const jobs = Object.values(this.r.judges?.tasks ?? {});
+    for (const { id, quiet } of this.judgeDevices()) {
+      const job = jobs.find((t) => !t.tried.includes(id))?.job;
+      if (!quiet || !job || jobs.some((t) => t.judges.includes(id)) || (this.jr.rounds ?? 0) - (this.jr.devices[id]!.round ?? 0) <= this.jcfg.quietTryRounds) continue;
+      this.owes(id, job.id);
+      this.io.send(id, { t: "judge", key: this.r.round?.key ?? "", jobs: [quickPart(job)] });
+    }
   }
 
   /** A device's partners on its jobs last round (kept apart from it while others can judge). */
@@ -5159,7 +5215,8 @@ export class LobbyCore {
         ...(sj.comb ? { comb: sj.comb } : {}),
         ...(sj.priority ? { priority: sj.priority } : {}),
       };
-      const judges = (planned[String(sj.boardId)] ?? []).filter((id) => devices.some((d) => d.id === id)).slice(0, perJob);
+      // (Not one gone quiet since the round began: drawn again below only if no other can judge.)
+      const judges = (planned[String(sj.boardId)] ?? []).filter((id) => devices.some((d) => d.id === id && !d.quiet)).slice(0, perJob);
       // (A refill beside a remaining judge comes from its class, as a planned pair does.)
       if (judges.length < perJob) judges.push(...drawJudges(() => this.jrng(), devices, perJob - judges.length, cfg, load, new Set(judges), this.kindOf(judges[0]), this.apart));
       for (const j of judges) load.set(j, (load.get(j) ?? 0) + 1);
@@ -5184,7 +5241,9 @@ export class LobbyCore {
     this.jr.partners = partners;
     const byJudge = new Map<string, JudgeJob[]>();
     for (const t of Object.values(tasks)) for (const j of t.judges) byJudge.set(j, [...(byJudge.get(j) ?? []), t.job]);
+    this.jr.rounds = (this.jr.rounds ?? 0) + 1;
     for (const [id, jobs] of byJudge) this.sendJobs(id, jobs);
+    this.tryQuiet();
     this.armJudgeTimer();
   }
 
@@ -5195,12 +5254,14 @@ export class LobbyCore {
       const t = tasks[job.id];
       if (t) t.sent[id] = this.io.now();
       if (d) d.jobs++;
+      this.owes(id, job.id);
     }
     this.io.send(id, { t: "judge", key: this.r.round?.key ?? "", jobs });
   }
 
   /** A judge reconnected while it owed answers: send its jobs again. */
   private resendJudgeWork(playerId: string) {
+    this.forgetOpen(playerId);
     if (this.r.phase !== "scoring") return;
     const tasks = Object.values(this.r.judges?.tasks ?? {});
     // (A job it dropped by disconnecting waited for it (mayReturn): it's on it again, with what's left of its window, while the job is short
@@ -5208,6 +5269,7 @@ export class LobbyCore {
     // until its partner was drawn beside it, and in a mass close every device back recomputed the job. The review of #1508, 1; round 2, S1.)
     for (const t of tasks) if (!t.done && (!t.server || t.server.kind === "lone") && t.judges.length < t.want && this.mayReturn(t).includes(playerId)) t.judges.push(playerId);
     const jobs = tasks.filter((t) => !t.done && t.judges.includes(playerId) && !t.reports[playerId]).map((t) => t.job);
+    for (const job of jobs) this.owes(playerId, job.id, this.r.judges!.tasks![job.id]!.sent[playerId]);
     if (jobs.length) this.io.send(playerId, { t: "judge", key: this.r.round?.key ?? "", jobs });
   }
 
@@ -5216,6 +5278,7 @@ export class LobbyCore {
    * waits out its window for it to come back (mayReturn), never settled as nobody could here.
    */
   private judgeGone(playerId: string) {
+    this.forgetOpen(playerId);
     for (const [id, l] of Object.entries(this.r.judges?.late ?? {})) if (l.pending.includes(playerId)) this.lateGone(id, playerId);
     const tasks = this.r.judges?.tasks;
     if (this.r.phase !== "scoring" || !tasks) return;
@@ -5276,6 +5339,7 @@ export class LobbyCore {
     back.sort((x, y) => (t.sent[y] ?? t.sentAt) - (t.sent[x] ?? t.sentAt));
     for (const j of back.slice(0, Math.max(0, t.want - t.judges.length))) {
       t.judges.push(j);
+      this.owes(j, t.job.id, t.sent[j]);
       this.io.send(j, { t: "judge", key: this.r.round?.key ?? "", jobs: [t.job] });
     }
   }
@@ -5297,6 +5361,7 @@ export class LobbyCore {
   /** A device's answer to a job. */
   private judged(playerId: string, key: string, id: string, report: JudgeReport) {
     if (typeof id !== "string") return;
+    this.heard(playerId, id, report);
     const ref = this.r.judges?.referees?.[id];
     if (ref) return this.refereeAnswer(playerId, id, report);
     const late = this.r.judges?.late?.[id];
@@ -5364,7 +5429,9 @@ export class LobbyCore {
     // (Can the engine server check one answer alone now? Not with none, nor once it couldn't for this job (noLone): the partner then keeps
     // its whole window, SCORE_TIMEOUT_MS, as a struck judge's does, and an honest answer a second late still settles the job by matching.)
     const lone = t.want >= 2 && this.checksOn && !t.noLone;
-    if (valid.length === 1 && (!pending.length || (lone && trusted && t.waitUntil !== undefined && now >= t.waitUntil))) {
+    // (Every partner still out let a whole window pass before (quiet): no grace for it. Its answer can still settle the job by matching.)
+    const waited = (t.waitUntil !== undefined && now >= t.waitUntil) || pending.every((j) => this.quiet(j));
+    if (valid.length === 1 && (!pending.length || (lone && trusted && waited))) {
       const [a] = valid as [string];
       // One judge's answer, its partner late or gone, never stands on its own (the outside review of Dec 3, issue 3: a modified app
       // answering at once, unsearched, had its numbers used every time its partner took longer than the grace): the engine server scores
@@ -5709,13 +5776,13 @@ export class LobbyCore {
    * The two devices for a re-check of these moves (fewer: too few can), drawn as judges are (drawJudges: never two of one account, not this round's pair while others can), but no
    * speed counts over the median's and no class goes first: a claimed one, or answers that come at once, buys no better chance of being
    * drawn (the second review of #1612). Never one whose own pick is re-checked, one with no account to strike, or
-   * one that had the job and hasn't answered it (it would hold this up too).
+   * one that had the job and hasn't answered it, or let a whole window pass before (`quiet`): it would hold this up too.
    */
   private drawCheckers(t: JudgeTask, moves: readonly string[]): string[] {
     const load = new Map<string, number>();
     for (const x of Object.values(this.r.judges?.tasks ?? {})) for (const j of x.check?.waiting ?? []) load.set(j, (load.get(j) ?? 0) + 1);
     const picks = this.r.scoreRequest?.jobs.find((j) => j.boardId === t.boardId)?.humanPicks ?? {};
-    const free = (id: string) => !!this.r.accounts?.[id] && !moves.includes(picks[id] ?? "") && (!t.tried.includes(id) || id in t.reports);
+    const free = (id: string) => !!this.r.accounts?.[id] && !this.quiet(id) && !moves.includes(picks[id] ?? "") && (!t.tried.includes(id) || id in t.reports);
     return drawJudges(() => this.jrng(), this.judgeDevices().filter((d) => free(d.id)), 2, { ...this.jcfg, medianCap: 1 }, load, new Set(), undefined, this.apart);
   }
 
@@ -5847,6 +5914,7 @@ export class LobbyCore {
       t.tried.push(ref);
       const id = `${t.job.id}~ref`;
       (this.jr.referees ??= {})[id] = { job: { ...t.job, id }, by: ref, boards: { [a]: t.boards[a]!, [b]: t.boards[b]! }, at: this.io.now() };
+      this.owes(ref, id);
       this.io.send(ref, { t: "judge", key: this.r.round?.key ?? "", jobs: [{ ...t.job, id }] });
     }
     // (Resting after a failure, the engine server is still asked when there's no third device: else an honest disagreement unvouches the
@@ -6115,6 +6183,7 @@ export class LobbyCore {
     if (ref) {
       const rid = `${id}~ref`;
       (this.jr.referees ??= {})[rid] = { job: { ...late.job, id: rid }, by: ref, boards: { [late.judge]: late.board, [playerId]: mine }, at: this.io.now() };
+      this.owes(ref, rid);
       this.io.send(ref, { t: "judge", key: this.r.round?.key ?? "", jobs: [{ ...late.job, id: rid }] });
     }
     // (A third device's exact second opinion settles the blame; the engine server only when there's none.)

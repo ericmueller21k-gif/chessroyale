@@ -4797,6 +4797,7 @@ export interface JudgeConfig {
   uncheckedJobs: number;
   hostFaultRounds: number;
   hostAsks: number;
+  quietTryRounds: number;
   owedTries: number;
   serverRestMs: number;
   graceMs: number;
@@ -4908,6 +4909,12 @@ export const JUDGES: JudgeConfig = {
    * "Neon round 1".
    */
   hostAsks: 3,
+  /**
+   * A device that let a judging job's whole window pass (lobby.ts `quiet`, 15 s) judges only when fewer than two others can, until it
+   * answers a job in time. Each time it has gone this many judged rounds without a job, it's sent a copy of one that nobody waits for,
+   * so a device that's back is found. docs/decisions/2026-12-31-quiet-judges.md.
+   */
+  quietTryRounds: 5,
   /**
    * An owed audit (JudgesRecord.owed) is asked at most this many times with no answer; then it fails closed for its pair at once, so one
    * the server never answers can't hold up the owed audits behind it (the delta review 3 of #1194, M1: one refused every time was asked

@@ -1623,3 +1623,159 @@ describe("the judging timer (Dec 18, docs/decisions/2026-12-18-judge-timer-spin.
     expect(found).toBe(1);
   });
 });
+
+describe("a judging device that lets a whole window pass (docs/decisions/2026-12-31-quiet-judges.md)", () => {
+  type Ring = ReturnType<typeof ringMatch>;
+  const quiet = (L: Ring, id: string) => Object.values(L.core.record.judges!.devices[id]!.open ?? {}).some((at) => L.now - at >= 15_000);
+  /** `rounds` more judged rounds, `silent` never answering, the engine server answering all it's asked: each round's judges. */
+  const play = async (L: Ring, silent: string[], rounds: number) => {
+    const judged: string[][] = [];
+    for (let i = 0; i < rounds; i++) {
+      const [job] = await L.judgeNext(silent);
+      judged.push([...job!.judges].sort());
+      for (let n = 0; n < 40 && L.core.record.phase === "scoring"; n++) {
+        L.advance(500);
+        L.serve();
+      }
+      expect(L.core.record.phase).not.toBe("scoring");
+    }
+    return judged;
+  };
+  /** Rounds go by until `id` has missed a window. */
+  const untilQuiet = async (L: Ring, silent: string[], id = silent[0]!) => {
+    for (let i = 0; i < 20 && !quiet(L, id); i++) {
+      await play(L, silent, 1);
+      if (Object.keys(L.core.record.judges!.devices[id]!.open ?? {}).length) L.advance(15_000);
+    }
+    expect(quiet(L, id)).toBe(true);
+  };
+  const copies = (L: Ring, id: string) => L.core.record.judges!.devices[id]!.round;
+
+  it("isn't drawn again while two others can judge; every 6th round it's sent a copy of a job that nobody waits for; no strike, no note, nobody unaudited", async () => {
+    const L = ringMatch({ k: 3, timed: true });
+    await untilQuiet(L, ["p3"]);
+    const from = L.core.record.judges!.rounds!;
+    const sent: number[] = [];
+    for (let i = 0; i < 13; i++) {
+      expect(await play(L, ["p3"], 1)).toEqual([["p1", "p2"]]);
+      if (copies(L, "p3") === L.core.record.judges!.rounds) sent.push(L.core.record.judges!.rounds!);
+    }
+    expect(sent.length).toBeGreaterThanOrEqual(2);
+    expect(sent[1]! - sent[0]!).toBe(JUDGES.quietTryRounds + 1);
+    expect(sent[0]! - from).toBeLessThanOrEqual(JUDGES.quietTryRounds + 1);
+    expect(L.core.record.judges!.devices.p3).toMatchObject({ strikes: 0 });
+    expect(L.core.record.judges!.devices.p3!.why).toBeUndefined();
+    expect(L.core.record.unaudited).toBeUndefined();
+    expect(L.core.record.unvouched).toBeUndefined();
+  });
+
+  it("who is audited doesn't change: with it left out, the pair left is audited every time after its first job", async () => {
+    const L = ringMatch({ k: 3, timed: true, judges: { auditShare: 0 } });
+    await untilQuiet(L, ["p3"]);
+    await play(L, ["p3"], 1);
+    const before = L.core.record.judges!.stats.serverAudit;
+    await play(L, ["p3"], 8);
+    expect(L.core.record.judges!.stats.serverAudit - before).toBe(8);
+    expect(L.core.record.judges!.stats.auditMissed).toBe(0);
+  });
+
+  it("a copy answered in time makes it a judge again; one that doesn't hold together, or an answer after its window, doesn't", async () => {
+    const L = ringMatch({ k: 3, timed: true });
+    await untilQuiet(L, ["p3"]);
+    // (Its answer to the job it missed, past the window: still quiet.)
+    await L.answerLate("p3");
+    expect(quiet(L, "p3")).toBe(true);
+    const copy = async () => {
+      for (let i = 0; i < 8; i++) {
+        const [job] = await L.judgeNext(["p3"]);
+        expect(job!.judges).not.toContain("p3");
+        if (copies(L, "p3") === L.core.record.judges!.rounds) return L.last("p3", "judge")!;
+        L.advance(1_000);
+        L.serve();
+      }
+      throw new Error("no copy");
+    };
+    const m = await copy();
+    const job = (m.jobs as JudgeJob[])[0]!;
+    L.core.message("p3", { t: "judged", key: m.key, id: job.id, report: { ...(await runJudgeJob(honest, job)), top: [] } });
+    expect(quiet(L, "p3")).toBe(true);
+    const task = L.core.record.judges!.tasks?.[job.id];
+    await L.answerLate("p3");
+    expect(quiet(L, "p3")).toBe(false);
+    // (It scored nothing and struck nobody.)
+    if (task) expect(task.reports.p3).toBeUndefined();
+    expect(L.core.record.judges!.devices.p3!.strikes).toBe(0);
+    L.advance(1_000);
+    L.serve();
+    expect((await play(L, [], 4)).some((j) => j.includes("p3"))).toBe(true);
+  });
+
+  it("a party of two: once marked, its partner's answer goes to the engine server at once, with no grace; its own answer can still settle the job, and the grace is back", async () => {
+    const L = ringMatch({ k: 2, timed: true });
+    await L.judgeNext(["p2"]);
+    expect(L.serverAsks).toEqual([]);
+    L.advance(JUDGES.graceMs + 50);
+    expect(L.serverAsks.map((q) => q.id.split(":")[0])).toEqual(["lone"]);
+    L.serve();
+    await untilQuiet(L, ["p2"]);
+    const [job] = await L.judgeNext(["p2"]);
+    const t = L.core.record.judges!.tasks![job!.id]!;
+    expect(L.serverAsks.map((q) => q.id)).toEqual([`lone:${job!.id}`]);
+    const agreed = L.core.record.judges!.stats.agreed;
+    await L.answerLate("p2");
+    expect(L.core.record.judges!.stats.agreed).toBe(agreed + 1);
+    expect(quiet(L, "p2")).toBe(false);
+    L.serve();
+    expect(t.done).toBeDefined();
+    await L.judgeNext(["p2"]);
+    expect(L.serverAsks.filter((q) => q.id.startsWith("lone:"))).toEqual([]);
+  });
+
+  it("with no engine server to check its partner, the job keeps its whole window", async () => {
+    const L = ringMatch({ k: 2, timed: true, server: false });
+    for (let i = 0; i < 2; i++) {
+      const [job] = await L.judgeNext(["p2"]);
+      const t = L.core.record.judges!.tasks![job!.id]!;
+      L.advance(14_900);
+      expect(t.done).toBeUndefined();
+      L.advance(200);
+      expect(t.done?.how).toBe("single");
+    }
+  });
+
+  it("two of three marked: the one that answers is on every job, never the two marked together", async () => {
+    const L = ringMatch({ k: 3, timed: true });
+    await untilQuiet(L, ["p2", "p3"], "p2");
+    await untilQuiet(L, ["p2", "p3"], "p3");
+    const judged = await play(L, ["p2", "p3"], 6);
+    expect(judged.every((j) => j.length === 2 && j.includes("p1"))).toBe(true);
+    expect(new Set(judged.map((j) => j.join())).size).toBe(2);
+    expect(L.core.record.judges!.stats.fallback).toBe(0);
+  });
+
+  it("a job lost with its connection doesn't mark a device; a mark isn't lost by coming back", async () => {
+    const L = ringMatch({ k: 2, timed: true });
+    const back = (id: string) => L.core.connect(L.core.save().humans.find((h) => h.id === id)!.token, undefined, "phone");
+    await L.judgeNext(["p2"]);
+    L.advance(JUDGES.graceMs + 50);
+    L.serve();
+    L.core.disconnect("p2");
+    back("p2");
+    L.advance(15_000);
+    expect(quiet(L, "p2")).toBe(false);
+    await untilQuiet(L, ["p2"]);
+    L.core.disconnect("p2");
+    back("p2");
+    expect(quiet(L, "p2")).toBe(true);
+  });
+
+  it("drawn only when no other is left, before last round's partner is kept apart; with none marked the draw is as it was", () => {
+    const dev = (id: string, quiet?: true): JudgeCandidate => ({ id, nps: 250_000, ...(quiet ? { quiet } : {}) });
+    const apart = (id: string) => (id === "a" ? ["b"] : id === "b" ? ["a"] : []);
+    for (let s = 0; s < 200; s++) {
+      expect(drawJudges(mulberry32(s), [dev("a"), dev("b"), dev("q", true)], 2, JUDGES, new Map(), new Set(), undefined, apart).sort()).toEqual(["a", "b"]);
+      expect(drawJudges(mulberry32(s), [dev("a"), dev("q", true), dev("r", true)], 2, JUDGES)[0]).toBe("a");
+      expect(drawJudges(mulberry32(s), [dev("a"), dev("q", true)], 1, JUDGES, new Map(), new Set(["a"]))).toEqual(["q"]);
+    }
+  });
+});

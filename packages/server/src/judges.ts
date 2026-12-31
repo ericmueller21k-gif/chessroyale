@@ -38,8 +38,20 @@ export interface JudgeDevice {
   answered: number;
   /** Its last answer times (ms, a job sent to its answer that held together), at most JUDGES.speedSamples: its measured speed. */
   ms?: number[];
+  /**
+   * Jobs sent to it that it hasn't answered, by job id, each with when it was sent. One past the judging window marks it quiet
+   * (quietDevice). A job lost with its connection isn't kept.
+   */
+  open?: Record<string, number>;
+  /** The judged round it was last sent a job in (JudgesRecord.rounds). */
+  round?: number;
   /** Why it was struck, for its account's fair-play record (written with the match's results; at most a few). */
   why?: string[];
+}
+
+/** A device that let a job's whole window (`windowMs`) pass unanswered, and has answered none in time since (JudgeDevice.open). */
+export function quietDevice(d: Pick<JudgeDevice, "open"> | undefined, now: number, windowMs: number): boolean {
+  return Object.values(d?.open ?? {}).some((at) => now - at >= windowMs);
 }
 
 /** How a board's scores were settled. */
@@ -220,6 +232,8 @@ export interface JudgeCandidate {
   nps: number;
   owner?: string;
   kind?: "computer" | "phone";
+  /** It let a whole window pass (quietDevice): drawn only when no other device is left. */
+  quiet?: true;
 }
 
 const ownerOf = (d: JudgeCandidate) => d.owner ?? d.id;
@@ -238,6 +252,7 @@ const median = (xs: number[]) => {
  * is excluded: two judges that agree are accepted unchecked, so they must be two people (2026-11-10-device-trust.md).
  * Never beside a device it judged with last round (`apart`: each device's partners then) while anyone else can judge, so two
  * accounts are never the same pair job after job (the outside review of Dec 3, issue 2); the excluded devices count as beside it.
+ * A quiet device (JudgeCandidate.quiet) is drawn only once no other is left, last round's partner included.
  * A speed counts at most `maxNps` and `medianCap` times the median of `devices` (a claimed speed buys little in a
  * lobby of phones). Each judge after the first, and the first when `kind` is given (a refill beside a remaining judge),
  * comes from that class (computer with computer) only while the class has `pairClassMin` other owners left, and at least
@@ -263,8 +278,10 @@ export function drawJudges(
   const minOwners = Math.max(cfg.pairClassMin ?? 1, Math.ceil((cfg.pairClassShare ?? 0) * new Set(devices.map(ownerOf)).size));
   let paired = kind !== undefined;
   while (out.length < count && pool.length) {
-    const fresh = pool.filter((d) => !away.has(d.id));
-    const open = fresh.length ? fresh : pool;
+    const answering = pool.filter((d) => !d.quiet);
+    const able = answering.length ? answering : pool;
+    const fresh = able.filter((d) => !away.has(d.id));
+    const open = fresh.length ? fresh : able;
     const same = paired ? open.filter((d) => d.kind === kind) : open;
     const from = same.length && new Set(same.map(ownerOf)).size >= minOwners ? same : open;
     const weights = from.map((d) => judgeWeight(Math.min(d.nps, cap), load.get(d.id) ?? 0, cfg));
