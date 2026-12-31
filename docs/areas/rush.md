@@ -39,7 +39,7 @@ nothing but on the device, and isn't translated.
   piece, the meter and a refusal show in the next frame. The tray (`TRAY` in `rules.ts`) goes from the least
   to the most a piece costs. Every piece's wind takes it across an empty file with some to spare.
   Out of wind it stands where it stopped until a hand winds it full, or it's beaten or pushed home; it never goes by itself.
-  Stopped pieces are drawn first, so those that walk are never hidden behind them. A turned piece about to turn forward by itself (a queen now)
+  Stopped pieces are drawn first, so those that walk are never hidden behind them. A turned piece about to turn forward by itself
   winds up over its last second (`coilOf` in `feel.ts`): it crouches, trembles and is heard, and its arrow swings around.
 - **A piece with no room waits** (`letOut` in `sim.ts`): sent while a friend stands on its home square, it's paid for, stands in the strip under its file
   (`waiting`, at most `RUSH.waits`) and sets off by itself once there's room. One more is refused and costs nothing. A hand never waits, as it walks through
@@ -75,13 +75,17 @@ every second, Puddles every 9 and Santa every 8). The God King strikes his file 
 strike is. The rules tell the screen with `acted` (`types.ts`): the hero, his file, his trick and the pieces it reached. A real piece sent up behind a hero
 is worth far more than it looks, because it pushes him across.
 
-**Pieces turned around:** a queen comes back after `RUSH.queen.back` steps and is never turned twice (`next` counts it, 0 once it's done), and a clock goes off
+**Pieces turned around:** every piece comes back after `RUSH.turnedFor` steps (a queen after `RUSH.queen.back`, 2 seconds) and is never turned twice (`back` counts it, 0 once it's done). A queen loses no wind meanwhile. It walks back at `RUSH.turnedSpeed` percent of its speed, and a clock goes off
 instead (`turnHome` in `acts.ts`). In a line only the strongest `RUSH.pushers` push. What each piece is worth and what answers it is in the report.
+Life follows an order a test holds (passed pawn least, queen most). The computer answers a crowd at once (`thin`) and leaves a file two of its own wait on (`jammed`), also when it goes after a champion. It sends
+at most three to a crowd's file, or two computers can go on forever. It answers a crowd before it saves for a champion. On easy and normal it eases off
+against someone who sends few pieces (`eased`, `match`): without that a slow beginner hardly ever wins.
 The computer's opening is `OPENS` in `bot.ts`, and `quiet` in `RUSH.bot` is how long it waits before a light piece (`light`).
 
 **The numbers** are `RUSH` in `packages/core/src/settings.ts`, and the cards' prices `cards/price.ts`. After a change to either, or to the battle or the
 computer, run `npx tsx packages/sim/scripts/rush-balance.ts levels`, `mains`, `decks` and `field` (about a minute each) and compare with
-`reports/rush-balance.md`. The players it uses are in `packages/sim/src/rush/`.
+`reports/rush-balance.md`. The players it uses are in `packages/sim/src/rush/`. `tappers` only tap and never look, at five speeds, and `beginner` aims half the time: a test holds how
+often they win, so run `levels` after any change to the computer. The meter's speed is by level (`bar.byLevel`).
 
 ## Champions
 
@@ -91,7 +95,7 @@ is `RUSH.champs` (settings.ts), and each champion is one file of data, `champion
 - **Playing:** `newBattle(seed, [[], []], [deck, deck])` with 10 ids a side (`championDeck(seed)` is a ready-made one). A side's `champs` holds the
   champion bar (`bar`), the 5 cards you see (`cards`; null is an empty place) and the rest (`deck`). A tap is `{ side, do: "champ", slot, champ }`.
   It takes the cost from both bars, and the next card comes into the same slot. `whyNot` (`hand.ts`) says why a card can't be played now.
-- **Points:** in a battle with champions each crossing scores one more at level 2 and two more at level 3 (`RUSH.champs.extraPoints`; the `crossed` event's `points` has it in).
+- **Points:** in a battle with champions each crossing scores 3 more at level 2 and 6 more at level 3 (`RUSH.champs.extraPoints`; the `crossed` event's `points` has it in).
 - **His room:** half his width is `RUSH.champs.wide` (or his own `wide`) and half his depth `deep`, both ways from `x` and `y`. Pieces that fight him
   stand at its edge. `reach` in a pick is measured from that edge. `drawn` is how far to a side his drawing ever goes, whatever he does
   (`rush-champ-reach.test.ts` draws every frame of all 22 and says the number to write): he lands and walks at least that far in from the board's sides.
@@ -132,6 +136,6 @@ piece is), Q to T are the five on a computer, and a card that both bars have jus
 
 ## Tests
 
-`packages/app/test/rush-champs.test.ts` (your ten), `rush-cards.test.ts`, `rush-feel.test.ts` (first touches, gaits, a tap, the sharpness), `rush-ready.test.ts` (the pictures made ahead), `rush-tricks.test.ts` (every hero's trick is seen), `rush-sounds.test.ts` (each sound measured: its level, no dings, the clockwork, one cry at a time), `rush-champ-fx.test.ts` (every look of every champion), `rush-champ-stage.test.ts` (each one drawn through a real battle, for both sides), `rush-champ-reach.test.ts` (how far each one is drawn to a side); `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards), `rush-champions.test.ts` (the champions), `rush-pairs.test.ts` (all 231 pairs, a whole battle each); `packages/sim/test/rush.test.ts` (how long a good player's battle with hard is); `e2e/rush.spec.ts` (the battle: a tap, the keys, a
+`packages/app/test/rush-champs.test.ts` (your ten), `rush-cards.test.ts`, `rush-feel.test.ts` (first touches, gaits, a tap, the sharpness), `rush-ready.test.ts` (the pictures made ahead), `rush-tricks.test.ts` (every hero's trick is seen), `rush-sounds.test.ts` (each sound measured: its level, no dings, the clockwork, one cry at a time), `rush-champ-fx.test.ts` (every look of every champion), `rush-champ-stage.test.ts` (each one drawn through a real battle, for both sides), `rush-champ-reach.test.ts` (how far each one is drawn to a side); `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards), `rush-champions.test.ts` (the champions), `rush-pairs.test.ts` (all 231 pairs, a whole battle each); `packages/sim/test/rush.test.ts` (how long a good player's battle with hard is, what tappers win, and a beginner's first minute); `e2e/rush.spec.ts` (the battle: a tap, the keys, a
 win, the pause, also under the "turn upright" cover, every tile whole), `e2e/rush-cards.spec.ts` (every card whole and readable at the 8 sizes, in the packs and in My deck, and all 22 champions' texts), `e2e/rush-hands.spec.ts` (a tap shown in the next frame, a tap too early, the hand's hint, all twelve pieces on a phone, a champion's card, a resize and a hidden page). Scenes: `rush-start`, `rush-pieces`, `rush-packs` (`&shut`, `&best`, `&all=0` to 8: every card in turn), `rush-deck` (`&all`), `rush-champs` (picking your ten), `rush-champs-live` and `rush-champs-battle` (a battle with champions, to play and standing still), `rush-live` (to play), `rush-battle` (30 pieces,
 standing still), `rush-end`.

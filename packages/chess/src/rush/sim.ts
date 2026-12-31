@@ -193,6 +193,7 @@ function mover(b: Battle, u: Unit): Mover {
     else if (s.effect === "stuck") speed = 0;
   }
   if (!going) return { u, def, going, push: scaled(push, RUSH.deadWeight), hit: 0, vx: 0, vy: 0, ghost: untouchable(u), line: -1 };
+  if (isTurned(u)) speed = scaled(speed, RUSH.turnedSpeed);
   let vx = 0;
   let vy = speed * u.dir;
   if (has(u, "hopping")) vy = RUSH.knight.speed * u.dir;
@@ -533,8 +534,8 @@ function hop(b: Battle, ev: RushEvent[], m: Mover, over: Mover, way: 1 | -1): vo
 /** What a piece does to one of the other side it touches, besides pushing. */
 function touch(ev: RushEvent[], all: readonly (Unit | Mover)[], m: Mover, other: Mover): void {
   if (!m.going || other.ghost) return;
-  // (Every turn takes some of a jester's own wind. A knight with a hop left is over it before it can be turned.)
-  if (m.u.kind === "jester" && !other.u.hops && turnHome(ev, other.u)) m.u.wind = Math.max(1, m.u.wind - RUSH.jester.turnWind);
+  // (Every turn takes some of a jester's own wind.)
+  if (m.u.kind === "jester" && turnHome(ev, other.u)) m.u.wind = Math.max(1, m.u.wind - RUSH.jester.turnWind);
   if (m.u.kind === "fork" && !m.u.next) {
     m.u.next = RUSH.fork.every;
     const kin = all.map((a) => ("u" in a ? a.u : a)).filter((u) => u.kind === other.u.kind && u.side === other.u.side && !untouchable(u));
@@ -558,9 +559,10 @@ function windFriends(ev: RushEvent[], hand: Mover, ms: readonly Mover[]): void {
 function wearOff(ev: RushEvent[], u: Unit, going: boolean): void {
   const burning = statusOf(u, "burning");
   if (burning) u.hp -= lands(u, burning.power ?? 1);
-  if (going) u.wind = Math.max(0, u.wind - 1);
-  // (A queen comes back by herself. At 0 she has been turned once, and never is again.)
-  if (going && u.kind === "queen" && u.next && --u.next === 0) turnBack(ev, u);
+  // (A queen walking back keeps her wind, so one jester is never enough to stop her.)
+  if (going && !(u.kind === "queen" && u.back)) u.wind = Math.max(0, u.wind - 1);
+  // (A turned piece comes back by itself. At 0 it has been turned once, and never is again.)
+  if (going && u.back && --u.back === 0) turnBack(ev, u);
   if (going && u.wind === 0) ev.push({ e: "stopped", unit: u.id });
   if (u.on.length) {
     for (const s of u.on) s.left--;
