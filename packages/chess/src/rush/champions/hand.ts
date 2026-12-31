@@ -13,8 +13,8 @@ export const newHand = (deck: readonly ChampionId[] = []): ChampionHand => ({
   deck: deck.slice(RUSH.champs.shown),
 });
 
-export function fillChampions(s: SideState): void {
-  s.champs.bar = Math.min(RUSH.champs.bar.max, s.champs.bar + RUSH.champs.bar.perStep);
+export function fillChampions(b: Battle, s: SideState): void {
+  s.champs.bar = Math.min(RUSH.champs.bar.max, s.champs.bar + Math.round((RUSH.champs.bar.perStep * RUSH.champs.bar.byLevel[b.level - 1]!) / 100));
 }
 
 /** What keeps a card from being played now, or null. */

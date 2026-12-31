@@ -56,11 +56,18 @@ function act(b: Battle, ev: RushEvent[], c: Champ, jobs: Job[]): void {
 
 const timed = (p: TimedPart): Champ["doing"] => Array.from({ length: p.times ?? 1 }, (_, i) => ({ in: HOW.windup + (p.at ?? 0) + i * (p.again ?? 0), part: p }));
 
-/** He walks out, then around near where he came in. He stands while he's pressed or at his ult, and never walks into their pieces or his friend. */
+/** He walks out, then around near where he came in, and steps in the way of a piece that comes close. He stands while he's pressed or at his ult, and never walks into their pieces or his friend. */
 function walk(b: Battle, c: Champ): void {
   const pressed = c.pressed;
   delete c.pressed;
   if (pressed || c.doing.length || untouchable(c) || has(c, "frozen") || has(c, "stuck")) return;
+  const comer = b.units.filter((u) => u.side !== c.side && u.wind > 0 && !isTurned(u) && !untouchable(u) && Math.abs(u.x - c.homeX) <= HOW.wander.side
+    && (u.y - c.y) * u.dir < 0 && Math.abs(u.y - c.y) < HOW.meets).sort((p, q) => Math.abs(p.y - c.y) - Math.abs(q.y - c.y) || p.id - q.id)[0];
+  if (comer) {
+    c.pause = 0;
+    c.toX = Math.max(wideOf(c), Math.min(WIDTH - wideOf(c), comer.x));
+    c.toY = c.y;
+  }
   if (c.pause > 0) return void c.pause--;
   const speed = has(c, "slowed") ? HOW.speed >> 1 : HOW.speed;
   const [dx, dy] = [c.toX - c.x, c.toY - c.y];
@@ -72,7 +79,7 @@ function walk(b: Battle, c: Champ): void {
     b.champs.some((o) => o !== c && o.side === c.side && nearer(o) && Math.abs(o.x - x) < wideOf(o) + wideOf(c) && Math.abs(o.y - y) < HOW.deep)
     || b.units.some((u) => u.side !== c.side && !untouchable(u) && nearer(u) && Math.abs(u.x - x) < lane(400, c) && Math.abs(u.y - y) < 400 + HOW.deep);
   if (!blocked) [c.x, c.y] = [x, y];
-  if (!blocked && (c.x !== c.toX || c.y !== c.toY)) return;
+  if (comer || (!blocked && (c.x !== c.toX || c.y !== c.toY))) return;
   const { from, to, side } = HOW.wander;
   const y0 = between(b, [from, to]);
   c.toX = between(b, [Math.max(wideOf(c), c.homeX - side), Math.min(WIDTH - wideOf(c), c.homeX + side)]);

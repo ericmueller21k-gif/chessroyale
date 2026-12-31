@@ -1,6 +1,6 @@
 import { RUSH } from "@chessroyale/core";
 import { fileOf, fileX, LENGTH, roll, WIDTH } from "./acts.ts";
-import { dropFile, guarded, hunt, savesFor, stillWants, wants, type Wanted } from "./champions/bot.ts";
+import { dropFile, guarded, hunt, huntEvery, savesFor, stillWants, wants, type Wanted } from "./champions/bot.ts";
 import { whyNot } from "./champions/hand.ts";
 import { cardDef } from "./registry.ts";
 import { FILES, SQUARE, type Battle, type CardDef, type CardId, type Command, type PieceId, type Side, type Unit, type UnitKind } from "./types.ts";
@@ -106,7 +106,7 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
         if (!memory.playing && !memory.plan.length) memory.plan = rescue(b, side, pick);
         // One of their champions is out: it goes after him, whether or not it's resting between its attacks.
         if (!memory.playing && !memory.plan.length && b.tick >= memory.hunt && b.champs.some((c) => c.side !== side)) {
-          memory.hunt = b.tick + how.hunts;
+          memory.hunt = b.tick + huntEvery(b, side, how.hunts);
           memory.plan = hunt(b, side, pick);
         }
         if (!memory.playing && !memory.plan.length && !memory.saving && !resting) {

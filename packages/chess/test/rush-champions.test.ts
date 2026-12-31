@@ -93,6 +93,19 @@ describe("a champion on the board", () => {
     expect(rook.wind).toBe(wind - 10);
     expect(c.hp).toBe(hp - 10 * RUSH.pieces.rook.hit);
   });
+  it("steps in the way of a piece that comes close, as far as he wanders", () => {
+    for (const [file, meets] of [[4, true], [2, true], [6, false]] as const) {
+      const b = ready([]);
+      const c = standing(b, 0, "timber", 3);
+      const pawn = put(b, 1, "pawn", file, 2500);
+      let met = false;
+      for (let i = 0; i < 80; i++) {
+        step(b, []);
+        met ||= pawn.against === c.id;
+      }
+      expect(met, `file ${file}`).toBe(meets);
+    }
+  });
   it("goes for good once he's beaten, with no points for it, and the piece walks on", () => {
     const b = ready([]);
     const c = standing(b, 0, "dash");
