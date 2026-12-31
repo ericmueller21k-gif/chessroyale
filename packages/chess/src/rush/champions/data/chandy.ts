@@ -7,16 +7,16 @@ export const CHANDY: ChampionDef = {
   name: "Chandy",
   cost: 6,
   passive: {
-    name: "Pot Shots", text: "He shoots a piece of theirs softly every second, and puts a shield in front of one that is about to cross.", every: s(1),
+    name: "Pot Shots", text: "Every second he shoots the nearest piece of theirs, and he shields your edge from one that is about to cross.", every: s(1),
     parts: [
       { do: "touch", look: "shot", pick: { who: "theirs", by: "him", reach: 5000 }, each: [{ do: "damage", amount: 6 }] },
       { do: "wall", look: "shield", place: { at: "piece", pick: { who: "theirs", ranks: 1.8 }, ahead: 550 }, steps: s(1), hp: 20 },
     ],
   },
   ult: {
-    name: "Rapid Fire", text: "He fires a dozen shots at whatever piece of theirs is nearest your edge.", fills: s(16),
+    name: "Rapid Fire", text: "He fires 12 hard shots, each at the piece of theirs nearest your edge.", fills: s(16),
     parts: [
-      { do: "touch", look: "shot", pick: { who: "theirs" }, times: 12, again: 3, each: [{ do: "damage", amount: 25 }] },
+      { do: "touch", look: "rapid", pick: { who: "theirs" }, times: 12, again: 3, each: [{ do: "damage", amount: 25 }] },
     ],
   },
 };
