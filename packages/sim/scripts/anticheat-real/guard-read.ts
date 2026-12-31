@@ -17,21 +17,8 @@ import { counted, own, plant, PLANTS, PREPS, valued } from "./adding-read.ts";
 import { without } from "./release-rule.ts";
 
 const D = FAIRPLAY.duel;
-/**
- * A game's moves without the run it opens on, up to `most` counted moves: preparation starts with the first move past theory, so a run of
- * strong moves that starts after moves of the player's own stays. The run ends where its evidence is highest.
- */
-const pastRun = (most: number) => (ms: DuelMove[], level: number): DuelMove[] => {
-  let [sum, top, end] = [0, 0, 0];
-  counted(ms).slice(0, most).forEach((m, i) => {
-    const v = valued(m, level);
-    if ((sum += Math.log(v.first / v.person[v.outcome])) > top) [top, end] = [sum, i + 1];
-  });
-  return without(ms, end);
-};
-const LATER: Record<string, (ms: DuelMove[], level: number) => DuelMove[]> = {
-  "past an opening run of 8": pastRun(8),
-  "past an opening run of 12": pastRun(12),
+const LATER: Record<string, (ms: DuelMove[]) => DuelMove[]> = {
+  "after 4": (ms) => without(ms, 4),
   "after 8": (ms) => without(ms, 8),
   "after 12": (ms) => without(ms, 12),
   "past move 14": (ms) => ms.filter((m) => m.ply >= 28),
@@ -51,7 +38,7 @@ function readAll(p: Person, moves: DuelMove[][]): Out {
   };
   const out: Out["first"] = { "live rules": first((k) => live[k]!) };
   for (const [name, later] of Object.entries(LATER)) {
-    const cut = moves.map((ms, i) => later(ms, p.games[i]!.side.level));
+    const cut = moves.map(later);
     const ratios = cut.map((ms, i) => counted(ms).map((m) => valued(m, p.games[i]!.side.level)).map((v) => v.first / v.person[v.outcome]));
     const seconds = cut.map((ms, i) => counted(ms).map((m) => valued(m, p.games[i]!.side.level)).map((v) => v.other / v.person[v.outcome]));
     const says = inputs.map((_, k) => {
