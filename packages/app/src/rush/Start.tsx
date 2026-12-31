@@ -9,6 +9,7 @@ import { RUSH_CARD } from "./figures/home-card.ts";
 import { rushOpened } from "./HomeCard.tsx";
 import { keep, loadKept, SKILLS, type Kept } from "./kept.ts";
 import { PacksView } from "./Packs.tsx";
+import { CARDS } from "./rules.ts";
 import "./cards.css";
 
 /**
@@ -48,7 +49,7 @@ export function RushScreen({ onBack, view: first = "start", kept: given }: { onB
       </header>
       <div class="rk-hero">
         <Pic ch={RUSH_CARD} scale={4} />
-        <p>Wind up your pieces and send them across the board. The first side to 21 points wins.</p>
+        <p>Tap your wind-up pieces to send them across the board. The first side to 21 points wins.</p>
       </div>
       <div class="fd-modes" role="radiogroup" aria-label="The computer's level">
         {SKILLS.map((s) => (
@@ -60,7 +61,7 @@ export function RushScreen({ onBack, view: first = "start", kept: given }: { onB
       <button type="button" class="fd-play" onClick={() => setView("battle")}>
         PLAY
       </button>
-      <div class="rk-two">
+      {CARDS && <div class="rk-two">
         <button type="button" class="rk-way" onClick={() => setView("packs")}>
           <strong>Open packs</strong>
           <span>10 packs of 5 cards</span>
@@ -69,7 +70,7 @@ export function RushScreen({ onBack, view: first = "start", kept: given }: { onB
           <strong>My deck</strong>
           <span>{none ? "Open packs first" : `${kept.deck.length} of ${DECK.size} cards`}</span>
         </button>
-      </div>
+      </div>}
     </div>
   );
 }

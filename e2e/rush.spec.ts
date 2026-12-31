@@ -2,15 +2,14 @@ import { expect, type Page } from "@playwright/test";
 import { asAdmin, test } from "./helpers.ts";
 
 /**
- * Rush (docs/areas/rush.md), the battle: the way in from /rush, the hold that winds a piece and the letting go that sends it, a card, the
+ * Rush (docs/areas/rush.md), the battle: the way in from /rush, the tap that sends a piece, the
  * end, Play again and Back; the pause when the tab is hidden; and every drawing whole in its box, in all the real sizes' shapes.
  */
 
 type Battle = {
   tick: number;
   over: unknown;
-  sides: { aim: number; bar: number; points: number; hand: string[]; winding: { piece: string; notches: number } | null }[];
-  walls: { side: number }[];
+  sides: { aim: number; bar: number; points: number; hand: string[]; waiting: { piece: string; file: number }[] }[];
   units: { id: number; kind: string; side: number; x: number; y: number }[];
 };
 type Rush = { __rush?: { run: { battle: Battle } } };
@@ -32,20 +31,24 @@ const middle = async (page: Page, selector: string) => {
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 };
 
-test("a battle from Rush's page: hold a piece to wind it, let go to send it, play a card, win, play again, and Back", async ({ page }) => {
+test("a battle from Rush's page: tap a piece to send it, aim, win, play again, and Back", async ({ page }) => {
   await page.goto("/rush?debug");
   const start = page.locator(".rk-start");
   await start.getByRole("button", { name: "PLAY", exact: true }).click();
   await inBattle(page);
   const h = await hand(page);
 
-  // Held, the pawn takes notch after notch, and let go it's on the board, on the arrow's file.
+  // Pressed, not yet let go, the pawn is on its way, on the arrow's file, and the bar has paid for it.
   const pawn = await middle(page, '[data-piece="pawn"]');
+  await page.evaluate(() => ((window as Rush).__rush!.run.battle.sides[0]!.bar = 6_000));
   await h.down(pawn.x, pawn.y);
-  await expect.poll(() => battle(page, (b) => b.sides[0]!.winding?.notches ?? 0)).toBeGreaterThanOrEqual(3);
-  expect(await mine(page), "nothing is sent while it's held").toEqual([]);
-  await h.up();
   await expect.poll(() => mine(page)).toEqual([{ kind: "pawn", x: (await battle(page, (b) => b.sides[0]!.aim)) * 1000 + 500 }]);
+  expect(await battle(page, (b) => b.sides[0]!.bar)).toBeLessThan(6_000);
+  await h.up();
+  // (Letting go sends nothing more.)
+  const at = await battle(page, (b) => b.tick);
+  await expect.poll(() => battle(page, (b) => b.tick)).toBeGreaterThan(at + 3);
+  expect(await battle(page, (b) => b.units.filter((u) => u.side === 0).length + b.sides[0]!.waiting.length)).toBe(1);
 
   // The arrow goes where a thumb drags it in its strip, or where the mouse is.
   const lane = (await page.locator(".rb-lane").boundingBox())!;
@@ -55,37 +58,22 @@ test("a battle from Rush's page: hold a piece to wind it, let go to send it, pla
   await expect.poll(() => battle(page, (b) => b.sides[0]!.aim)).toBe(6);
   if (!mouse) await h.up();
 
-  // Slid well off before it's let go, a piece isn't sent.
-  const passer = await middle(page, '[data-piece="passer"]');
-  await h.down(passer.x, passer.y);
-  await expect.poll(() => battle(page, (b) => b.sides[0]!.winding?.notches ?? 0)).toBeGreaterThanOrEqual(1);
-  await h.move(passer.x, passer.y - 120);
-  await expect.poll(() => battle(page, (b) => b.sides[0]!.winding)).toBeNull();
+  // Tapped too early, a piece isn't sent and nothing is taken.
+  await page.evaluate(() => ((window as Rush).__rush!.run.battle.sides[0]!.bar = 500));
+  const queen = await middle(page, '[data-piece="queen"]');
+  await h.down(queen.x, queen.y);
   await h.up();
-  const at = await battle(page, (b) => b.tick);
-  await expect.poll(() => battle(page, (b) => b.tick)).toBeGreaterThan(at + 4);
-  expect((await mine(page)).map((u) => u.kind), "a piece slid off its place is sent").not.toContain("passer");
-
-  // A card tapped is played, and the others keep their places. (These two, as a random hand may hold one that draws into the empty place.)
-  await page.evaluate(() => {
-    const you = (window as Rush).__rush!.run.battle.sides[0]!;
-    [you.bar, you.hand] = [10_000, ["toy-wall", "funhouse"]];
-  });
-  const slots = page.locator(".rb-hand > .rb-slot");
-  await expect(slots).toHaveCount(5);
-  await expect(page.locator('.rb-hand [data-card="toy-wall"]')).toBeVisible();
-  const kept = (await page.locator('.rb-hand [data-card="funhouse"]').boundingBox())!;
-  const card = await middle(page, '.rb-hand [data-card="toy-wall"]');
-  await h.down(card.x, card.y);
-  await h.up();
-  await expect.poll(() => battle(page, (b) => b.walls.filter((w) => w.side === 0).length)).toBe(1);
-  await expect(page.locator('.rb-hand [data-card="toy-wall"]')).toHaveCount(0);
-  expect(await page.locator('.rb-hand [data-card="funhouse"]').boundingBox(), "the other card moved").toEqual(kept);
+  const early = await battle(page, (b) => b.tick);
+  await expect.poll(() => battle(page, (b) => b.tick)).toBeGreaterThan(early + 3);
+  expect((await mine(page)).map((u) => u.kind)).not.toContain("queen");
+  expect(await battle(page, (b) => b.sides[0]!.bar)).toBeGreaterThanOrEqual(500);
 
   // The 21st point ends it, and says so.
-  await page.evaluate(() => ((window as Rush).__rush!.run.battle.sides[0]!.points = 20));
+  await page.evaluate(() => {
+    const you = (window as Rush).__rush!.run.battle.sides[0]!;
+    [you.points, you.bar] = [20, 5_000];
+  });
   await h.down(pawn.x, pawn.y);
-  await expect.poll(() => battle(page, (b) => b.sides[0]!.winding?.notches ?? 0)).toBeGreaterThanOrEqual(2);
   await h.up();
   await page.waitForFunction(() => {
     const b = (window as Rush).__rush!.run.battle;
@@ -124,7 +112,7 @@ test("a battle stands still while its tab is hidden, and goes on from there", as
   await expect.poll(() => battle(page, (b) => b.tick)).toBeGreaterThan(at);
 });
 
-/** Where a drawing isn't whole: its own pixels touching its canvas's edge, or its canvas past its box. */
+/** Where a tile isn't whole: its drawing's own pixels touching its canvas's edge, or its words past its box or over each other. */
 const cut = (page: Page) =>
   page.evaluate(() => {
     const out: string[] = [];
@@ -141,38 +129,40 @@ const cut = (page: Page) =>
           }
       if (!drawn || edge) out.push(`${c.parentElement!.dataset.piece}: ${drawn} drawn, ${edge} on the edge`);
     }
-    for (const c of document.querySelectorAll<HTMLElement>(".rb-hand .rc-pic > *")) {
-      const [a, b] = [c.getBoundingClientRect(), c.parentElement!.getBoundingClientRect()];
-      if (a.width < 8 || a.left < b.left - 1 || a.top < b.top - 1 || a.right > b.right + 1 || a.bottom > b.bottom + 1 || getComputedStyle(c).objectFit !== "contain") out.push(`a card's picture: ${Math.round(a.width)}x${Math.round(a.height)} in ${Math.round(b.width)}x${Math.round(b.height)}`);
+    for (const t of document.querySelectorAll<HTMLElement>(".rb-piece")) {
+      const box = t.getBoundingClientRect();
+      const [cost, worth, name] = [".rb-cost", ".rb-worth", ".rb-name"].map((q) => t.querySelector(q)!.getBoundingClientRect());
+      for (const r of [cost!, worth!, name!]) if (r.width < 4 || r.left < box.left - 1 || r.right > box.right + 1 || r.bottom > box.bottom + 1) out.push(`${t.dataset.piece}: its words are cut`);
+      if (cost!.right > worth!.left && cost!.bottom > worth!.top && cost!.top < worth!.bottom) out.push(`${t.dataset.piece}: its cost is over its points`);
     }
     return out;
   });
 
-test("every piece in the tray and every card's picture is drawn whole", async ({ page }) => {
+test("every piece in the tray is drawn whole, with its cost and its name", async ({ page }) => {
   const phone = test.info().project.name === "phone";
   for (const [width, height] of phone ? ([[360, 640], [390, 844], [430, 932], [768, 1024]] as const) : ([[900, 700], [1366, 768], [1920, 1080]] as const)) {
     await page.setViewportSize({ width, height });
     await page.goto("/?scene=rush-battle");
-    await expect(page.locator(".rb-hand .rc-pic > *")).toHaveCount(3, { timeout: 60_000 });
+    await expect(page.locator(".rb-piece .rb-cost")).toHaveCount(12, { timeout: 60_000 });
     await expect.poll(() => cut(page), `${width} x ${height}`).toEqual([]);
   }
 });
 
-test("only the key that holds a piece lets it go", async ({ page }) => {
+test("the keys: a number sends its piece, Space the lit one, and held down each sends once", async ({ page }) => {
   test.skip(test.info().project.name === "phone", "a keyboard's");
-  await page.addInitScript(() => localStorage.setItem("hunchess.rush.hints", "wind aim card"));
   await page.goto("/?scene=rush-live");
   await inBattle(page);
-  const winding = () => battle(page, (b) => b.sides[0]!.winding?.piece ?? null);
-  await page.keyboard.down("Space");
-  await expect.poll(winding).toBe("pawn");
-  await page.keyboard.press("w");
-  // (Two steps on: anything it said has been heard.)
-  const from = await battle(page, (b) => b.tick);
-  await expect.poll(() => battle(page, (b) => b.tick)).toBeGreaterThan(from + 2);
-  expect(await winding()).toBe("pawn");
-  await page.keyboard.up("Space");
-  await expect.poll(() => mine(page)).toHaveLength(1);
+  await page.evaluate(() => ((window as Rush).__rush!.run.battle.sides[0]!.bar = 10_000));
+  const second = await page.locator(".rb-piece").nth(1).getAttribute("data-piece");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.down("2");
+  await page.keyboard.down("2");
+  await page.keyboard.up("2");
+  await expect.poll(() => mine(page)).toEqual([{ kind: second, x: 4500 }]);
+  // (The one just sent is the lit one.)
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Space");
+  await expect.poll(() => mine(page)).toEqual([{ kind: second, x: 4500 }, { kind: second, x: 5500 }]);
 });
 
 test("an admin's home keeps Auto chess's card until Rush has been opened on the device", async ({ page }) => {

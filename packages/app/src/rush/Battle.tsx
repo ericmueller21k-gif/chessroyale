@@ -1,62 +1,20 @@
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "preact/hooks";
-import { FILES, TICK_MS, type CardId, type PieceId, type RushEvent, type UnitKind } from "@chessroyale/chess/rush";
+import { FILES, TICK_MS, type CardId, type PieceId, type RushEvent } from "@chessroyale/chess/rush";
 import { haptic } from "../haptics.ts";
 import { unlockAudio } from "../sound.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
-import { Winder, outside } from "./controls.ts";
 import { Painter } from "./draw.ts";
-import { inHand, type Met } from "./feel.ts";
-import { ART, HERO_LANDS, drawFigure } from "./figures/index.ts";
-import { BAR_MAX, HAND, PIECES, TIME_STEPS, TO_WIN, cardDef, freezes, heroesIn, mayWind, unitDef } from "./rules.ts";
+import { outside, type Met } from "./feel.ts";
+import { ART, drawFigure } from "./figures/index.ts";
+import { BAR_MAX, CARDS, HAND, TIME_STEPS, TO_WIN, TRAY, cardDef, heroesIn, unitDef, units } from "./rules.ts";
+import { clockwork, heard, heroCries, rushSong, tapped } from "./hear.ts";
 import { playRush } from "./sounds.ts";
 import { CardFace, cardSaid } from "./CardFace.tsx";
 import type { Skill } from "./kept.ts";
 import { Runner } from "./runner.ts";
 import { heroesNext, paced, ready } from "./ready.ts";
-import { trickSounds } from "./tricks.ts";
 import { PIECE_DOES, PIECE_NAME, PIECE_TILE, WORDS } from "./words.ts";
 import "./rush.css";
-
-/** Half steps lower for the big ones as they fall. */
-const DEEP: Partial<Record<UnitKind, number>> = { rook: -7, queen: -5, king: -4, broker: -2, passer: 3, tiny: 5 };
-/** A piece's points ring this many times, each higher than the last. */
-const rings = (points: number): number => (points >= 9 ? 4 : points >= 5 ? 3 : points >= 3 ? 2 : 1);
-
-/** What's heard of a step: theirs quieter than yours. `sentAlready`: yours was heard as you let it go. */
-function sound(events: readonly RushEvent[], met: readonly Met[], battle: Runner["battle"], sentAlready: boolean): void {
-  // (Two pieces meet: the heavier, the louder and the lower.)
-  for (const m of met) playRush("shove", { level: 0.3 + 0.6 * m.weight, notch: 4 - 10 * m.weight });
-  for (const e of events) {
-    const level = "side" in e && e.side === 1 ? 0.45 : 1;
-    if (e.e === "sent") {
-      if (e.kind.startsWith("hero:")) setTimeout(() => playRush("hero", { level }), HERO_LANDS);
-      else if (e.side === 1 || !sentAlready) playRush("send", { level });
-    } else if (e.e === "crossed") {
-      if (e.side === 1) playRush("lost", { notch: -Math.min(6, e.points - 1) });
-      else {
-        playRush("cross");
-        for (let i = 0; i < rings(e.points); i++) setTimeout(() => playRush("points", { notch: i * 3 }), 60 + i * 85);
-      }
-    } else if (e.e === "gone") playRush("gone", { level: e.why === "faded" ? 0.35 : 0.85, notch: DEEP[e.kind] ?? (e.kind.startsWith("hero:") ? -9 : 0) });
-    else if (e.e === "zapped") playRush("zap");
-    else if (e.e === "acted") for (const s of trickSounds(e)) playRush(s, { level: 0.5 * level });
-    else if (e.e === "bumped") met.length || playRush("shove", { level: battle.tick % 10 ? 0.5 : 0.2, notch: -3 });
-    else if (e.e === "hopped") {
-      playRush("hop", { level: 0.7 });
-      // (And its weight as it comes down.)
-      const air = battle.units.find((u) => u.id === e.unit)?.on.find((o) => o.effect === "hopping")?.left;
-      if (air) setTimeout(() => playRush("shove", { level: 0.4, notch: -5 }), air * TICK_MS);
-    } else if (e.e === "turned") playRush("turn", { level: 0.8 });
-    else if (e.e === "stomped") playRush("stomp", { level: 0.8 });
-    else if (e.e === "burst") playRush("burst");
-    else if (e.e === "stopped") playRush("stopped", { level: 0.5 });
-    else if (e.e === "card") playRush(freezes(e.card) ? "frost" : "card", { level });
-    else if (e.e === "drew") e.side === 0 && playRush("draw");
-    else if (e.e === "level") playRush("level");
-    else if (e.e === "refused") e.side === 0 && playRush("refused");
-    else if (e.e === "over") playRush(e.winner === 0 ? "win" : "lose");
-  }
-}
 
 /** For the page before it (battle-place.tsx), with this code. */
 export { heroesIn };
@@ -74,10 +32,16 @@ export interface RushBattleProps {
 }
 
 type Phase = "loading" | "count" | "on" | "paused" | "end";
-/** The hints a first battle gives, each once, in this order; which were seen is kept on the device. */
-type Hint = "wind" | "aim" | "card";
+/** The hints a first battle gives, each once, in this order (the hand's once a piece of yours has stopped); which were seen is kept on the device. */
+type Hint = "tap" | "aim" | "hand" | "card";
 const HINTS_KEY = "hunchess.rush.hints";
 const COUNT_MS = 650;
+/** The hand's hint goes by itself after this long. */
+const HAND_HINT_MS = 9000;
+/** The keys, by where they are on the keyboard: a piece each, as the tray has them, and a card each. */
+const PIECE_KEYS = ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9", "Digit0", "Minus", "Equal"];
+const CARD_KEYS = ["KeyQ", "KeyW", "KeyE", "KeyR", "KeyT"];
+const KEY_NAMES = "1234567890-=";
 /** A card held this long is being read, so letting go doesn't play it. */
 const READ_MS = 350;
 /** The clock is red for the last 30 seconds, and ticks for the last 10. */
@@ -88,7 +52,7 @@ const seenHints = (): string => {
   try {
     return localStorage.getItem(HINTS_KEY) ?? "";
   } catch {
-    return "wind aim card";
+    return "tap aim hand card";
   }
 };
 const sawHint = (h: Hint): void => {
@@ -99,12 +63,13 @@ const sawHint = (h: Hint): void => {
   }
 };
 
-/** Shakes a box to say no, again each time. */
-function shake(el: Element | null | undefined): void {
-  el?.classList.remove("no");
-  void (el as HTMLElement | null | undefined)?.offsetWidth;
-  el?.classList.add("no");
-}
+/** A box's own short move: "no" shakes it, "hit" is a tap taken, "lit" says it can be paid for now. (Not by a class, which the page writes over as the box changes.) */
+const MOVES: Record<"no" | "hit" | "lit", [Keyframe[], number]> = {
+  no: [[{ transform: "none" }, { transform: "translateX(-5px)" }, { transform: "none" }, { transform: "translateX(5px)" }, { transform: "none" }], 260],
+  hit: [[{ transform: "scale(0.9)", filter: "brightness(1.5)" }, { transform: "scale(1.03)", filter: "none", offset: 0.6 }, { transform: "none" }], 160],
+  lit: [[{ filter: "brightness(1.9)" }, { filter: "none" }], 260],
+};
+const nudge = (el: Element | null | undefined, move: keyof typeof MOVES): void => void el?.animate(...MOVES[move]);
 
 /** A piece's figure, as big as its box. */
 function Fig({ piece, ready }: { piece: PieceId; ready: boolean }) {
@@ -159,6 +124,8 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
   const [phase, setPhase] = useState<Phase>("loading");
   const [count, setCount] = useState(3);
   const [picked, setPicked] = useState<PieceId>("pawn");
+  /** A piece of yours has stopped, in this battle. */
+  const [stopped, setStopped] = useState(false);
   const [note, setNote] = useState<{ text: string; side?: 0 | 1; right?: boolean; n: number } | null>(null);
   const [hint, setHint] = useState<Hint | null>(null);
   /** "Go!" or the level just reached, shown large over the board for a moment. */
@@ -166,7 +133,6 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
   /** The place of the card you hold: over the board it's aimed, and played where you let go. */
   const [lifted, setLifted] = useState<number | null>(null);
   const [read, setRead] = useState<CardId | null>(null);
-  const [pressed, setPressed] = useState<PieceId | null>(null);
   const mouse = useMemo(() => matchMedia("(hover: hover) and (pointer: fine)").matches, []);
 
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -174,20 +140,23 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
   const field = useRef<HTMLDivElement>(null);
   const tray = useRef<HTMLDivElement>(null);
   const fill = useRef<HTMLDivElement>(null);
+  /** Behind the bar: what just went, and what a tap too early was short of. */
   const spent = useRef<HTMLDivElement>(null);
+  const short = useRef<HTMLDivElement>(null);
+  const went = useRef<HTMLElement>(null);
+  const amount = useRef<HTMLElement>(null);
   const hand = useRef<HTMLDivElement>(null);
   const now = useRef({ phase, picked, hint });
   now.current = { phase, picked, hint };
   const slots = useRef<(CardId | null)[]>(Array(HAND).fill(null));
 
   const live = useMemo(() => {
-    const heard: { on: (e: RushEvent[], met: Met[]) => void } = { on: () => {} };
+    const told: { on: (e: RushEvent[], met: Met[]) => void } = { on: () => {} };
     const seed = Math.floor(Math.random() * 2 ** 31);
-    const run = new Runner(seed, decks(), skill, (e, met) => heard.on(e, met));
-    const winder = new Winder((c) => run.say(c));
-    return { run, winder, heard, aim: run.battle.sides[0].aim, painter: null as Painter | null };
+    const run = new Runner(seed, decks(), skill, (e, met) => told.on(e, met));
+    return { run, told, aim: run.battle.sides[0].aim, painter: null as Painter | null };
   }, []);
-  const { run, winder } = live;
+  const { run } = live;
   const you = run.battle.sides[0];
   const them = run.battle.sides[1];
   slots.current = placed(slots.current, you.hand);
@@ -203,116 +172,131 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
     sawHint(h);
     setHint(null);
   };
-  const press = (piece: PieceId, by: number | string, x: number, y: number, atOnce: boolean) => {
+  const moves = (el: HTMLElement | null, frames: Keyframe[], duration: number) => el?.animate(frames, { duration, easing: "ease-out" });
+  /** Asks the rules for a piece or a card of yours, and shows on the bar what it took, or what it's short of. */
+  const pay = (c: Parameters<Runner["ask"]>[0], cost: number, box: Element | null | undefined): boolean => {
+    const had = run.bar;
+    const no = run.ask(c, performance.now());
+    if (no) {
+      nudge(box, "no");
+      playRush("refused");
+      if (no === "full") live.painter?.refuse(performance.now());
+      const need = short.current;
+      if (no === "bar" && need) {
+        need.style.left = `${(had / BAR_MAX) * 100}%`;
+        need.style.width = `${(Math.max(0, cost - had) / BAR_MAX) * 100}%`;
+        moves(need, [{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], 700);
+      }
+      return false;
+    }
+    const left = Math.max(0, had - cost) / BAR_MAX;
+    // (What went stays a moment behind the bar, then runs down to it, and its amount rises over it.)
+    moves(spent.current, [{ transform: `scaleX(${had / BAR_MAX})` }, { transform: `scaleX(${had / BAR_MAX})`, offset: 0.3 }, { transform: `scaleX(${left})` }], 420);
+    if (went.current) {
+      went.current.textContent = `−${units(cost)}`;
+      went.current.style.left = `${Math.max(6, Math.min(94, (left + cost / BAR_MAX / 2) * 100))}%`;
+      moves(went.current, [{ opacity: 1, transform: "translate(-50%, 0)" }, { opacity: 1, transform: "translate(-50%, -80%)", offset: 0.6 }, { opacity: 0, transform: "translate(-50%, -100%)" }], 650);
+    }
+    return true;
+  };
+  const tile = (piece: PieceId) => tray.current?.querySelector(`[data-piece="${piece}"]`);
+  /** A tap sends a piece, on your arrow's file. */
+  const send = (piece: PieceId) => {
     if (now.current.phase !== "on") return;
     unlockAudio();
-    if (!winder.down(piece, by, performance.now(), x, y, atOnce)) return;
     setPicked(piece);
-    setPressed(piece);
-  };
-  const lift = (by: number | string) => {
-    const held = inHand(run.battle, winder, performance.now());
-    if (!winder.up(by, performance.now())) return;
-    unlockAudio();
-    if (held) playRush("send");
-    setPressed(null);
+    if (!pay({ side: 0, do: "send", piece }, unitDef(run.battle, 0, piece).cost, tile(piece))) return;
+    nudge(tile(piece), "hit");
+    tapped(piece);
     haptic("move");
-    if (now.current.hint === "wind") done("wind");
-  };
-  const letGo = (by?: number | string) => {
-    winder.drop(by);
-    if (!winder.press) setPressed(null);
+    const h = now.current.hint;
+    if (h === "tap" || (h === "hand" && piece === "hand")) done(h);
   };
   const play = (i: number) => {
     const c = slots.current[i];
     if (!c || now.current.phase !== "on") return;
-    run.say({ side: 0, do: "card", card: c });
-    // (It can't be paid for yet, or not at this level: the card itself says so, with the bar.)
-    if (you.bar < cardDef(c).cost || cardDef(c).tier > run.battle.level) shake(hand.current?.children[i]);
-    if (now.current.hint === "card") done("card");
+    unlockAudio();
+    if (pay({ side: 0, do: "card", card: c }, cardDef(c).cost, hand.current?.children[i]) && now.current.hint === "card") done("card");
   };
-  const pick = (by: number) => {
-    if (winder.press) return;
-    const next = PIECES[(PIECES.indexOf(now.current.picked) + by + PIECES.length) % PIECES.length]!;
-    setPicked(next);
-    // (Kept in sight in the tray, near its middle.)
-    const t = tray.current;
-    const el = t?.querySelector<HTMLElement>(`[data-piece="${next}"]`);
-    if (t && el) t.scrollTo({ left: el.offsetLeft - (t.clientWidth - el.offsetWidth) / 2, behavior: "smooth" });
-  };
+  const pick = (by: number) => setPicked(TRAY[(TRAY.indexOf(now.current.picked) + by + TRAY.length) % TRAY.length]!);
 
   // The battle's own loop, from the figures being here until the screen goes.
   useLayoutEffect(() => {
     let raf = 0;
     let gone = false;
     const painter = new Painter(canvas.current!);
-    painter.use(run, winder);
+    painter.use(run);
     const fit = () => board.current && painter.fit(board.current.getBoundingClientRect());
     // (A canvas given a new size is empty, and this comes after the frame's drawing: it's drawn again at once, or a resize blinks.)
     const sized = new ResizeObserver(() => {
       fit();
-      painter.draw(run, winder, live.aim, performance.now(), 0);
+      painter.draw(run, live.aim, performance.now(), 0);
     });
     let last = 0;
     let shown = "";
-    let notches = 0;
     let second = 0;
     const paid: number[] = [];
+    const has: number[] = [];
+    let whole = -1;
     let n = 0;
     live.painter = painter;
-    live.heard.on = (events, met) => {
-      const mine = events.some((e) => e.e === "sent" && e.side === 0 && e.kind === winder.sent?.piece);
+    live.told.on = (events, met) => {
       painter.hear(events, run, performance.now(), met);
-      sound(events, met, run.battle, mine);
+      // (Yours were heard as you tapped them.)
+      heard(events, met, run.battle, true);
       for (const e of events) {
         if (e.e === "card") setNote({ text: cardDef(e.card).name, side: e.side, right: e.file < FILES / 2, n: ++n });
         else if (e.e === "drew" || e.e === "sent") (e.e === "drew" || e.kind.startsWith("hero:")) && nextHeroes();
         else if (e.e === "level") setRisen(WORDS.level(e.level));
-        else if (e.e === "refused" && e.side === 0) shake(fill.current?.parentElement);
+        else if (e.e === "stopped") run.battle.units.some((u) => u.id === e.unit && u.side === 0) && setStopped(true);
         else if (e.e === "crossed" && e.side === 0) haptic("move");
         else if (e.e === "over") setTimeout(() => !gone && setPhase("end"), 900);
       }
     };
     // (The heroes on the board are made first, then those in either hand, then as the decks will deal them.)
     const onBoard = () => run.battle.units.flatMap((u) => (u.kind.startsWith("hero:") ? [u.kind.slice("hero:".length)] : []));
-    const nextHeroes = () => heroesNext([...onBoard(), ...heroesIn(...run.battle.sides.map((s) => s.hand), ...run.battle.sides.map((s) => s.deck))]);
+    const nextHeroes = () => {
+      const ids = [...onBoard(), ...heroesIn(...run.battle.sides.map((s) => s.hand), ...run.battle.sides.map((s) => s.deck))];
+      heroesNext(ids);
+      heroCries(ids);
+    };
     if (!still) nextHeroes();
     const frame = (at: number) => {
       raf = requestAnimationFrame(frame);
       const ms = last ? Math.min(250, at - last) : 16;
       last = at;
       const on = now.current.phase === "on";
-      if (on) {
-        const p = winder.press;
-        winder.frame(performance.now(), !!p && !run.said && mayWind(run.battle, p.piece));
-        run.advance(ms);
-      }
+      if (on) run.advance(ms);
+      clockwork(on && !run.battle.over ? run.battle : null);
       const s = run.battle.sides[0];
-      // (The first notch clicks as you press, before the rules have heard of it.)
-      const held0 = winder.press ? (inHand(run.battle, winder, performance.now())?.notches ?? 0) : 0;
-      if (held0 && held0 !== notches) {
-        haptic("select");
-        playRush("wind", { notch: held0 });
-      }
-      notches = held0;
-      const bar = (run.barWas[0] + (s.bar - run.barWas[0]) * run.part) / BAR_MAX;
-      const held = s.winding ? (s.winding.notches * unitDef(run.battle, 0, s.winding.piece).notchCost) / BAR_MAX : 0;
-      if (fill.current) fill.current.style.transform = `scaleX(${bar})`;
-      if (spent.current) spent.current.style.transform = `scaleX(${Math.min(1, bar + held)})`;
+      const bar = run.bar;
+      if (fill.current) fill.current.style.transform = `scaleX(${bar / BAR_MAX})`;
+      // (Its whole units, as a number.)
+      if (amount.current && whole !== Math.floor(bar / 1000)) amount.current.textContent = String((whole = Math.floor(bar / 1000)));
       // (A canvas given a new size is empty: it's drawn in this same frame.)
       if (on && painter.slowed(ms)) fit();
-      painter.draw(run, winder, live.aim, performance.now(), ms);
+      painter.draw(run, live.aim, performance.now(), ms);
       // What the page itself shows is drawn again only when it changed.
       const b = run.battle;
-      const can = PIECES.map((p) => (s.bar >= unitDef(b, 0, p).notchCost ? 1 : 0)).join("");
-      const cards = s.hand.map((c) => `${c}${s.bar >= cardDef(c).cost ? 1 : 0}`).join();
+      // (A piece that can't be paid for yet fills up with the bar, and says so when it can.)
+      const can = TRAY.map((p, i) => {
+        const share = Math.min(1, Math.floor((bar * 48) / unitDef(b, 0, p).cost) / 48);
+        if (share !== has[i]) {
+          const el = tray.current?.children[i];
+          el?.querySelector<HTMLElement>(".rb-fills")?.style.setProperty("transform", `scaleY(${share})`);
+          if (share === 1 && has[i]! < 1 && on) nudge(el, "lit");
+          has[i] = share;
+        }
+        return share === 1 ? 1 : 0;
+      }).join("");
+      const cards = s.hand.map((c) => `${c}${bar >= cardDef(c).cost ? 1 : 0}`).join();
       // (How much of its price each card has: the line along its foot.)
       slots.current.forEach((c, i) => {
-        const has = c && s.bar < cardDef(c).cost ? Math.floor((s.bar * 60) / cardDef(c).cost) / 60 : 1;
-        if (has === paid[i]) return;
-        paid[i] = has;
+        const share = c && bar < cardDef(c).cost ? Math.floor((bar * 60) / cardDef(c).cost) / 60 : 1;
+        if (share === paid[i]) return;
+        paid[i] = share;
         const line = hand.current?.children[i]?.querySelector<HTMLElement>(".rb-paid");
-        if (line) line.style.transform = `scaleX(${has})`;
+        if (line) line.style.transform = `scaleX(${share})`;
         else delete paid[i];
       });
       const secs = Math.ceil((TIME_STEPS - b.tick) / (1000 / TICK_MS));
@@ -341,14 +325,16 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
     return () => {
       gone = true;
       cancelAnimationFrame(raf);
+      clockwork(null);
+      rushSong(false);
       sized.disconnect();
       delete (window as { __rush?: unknown }).__rush;
     };
   }, []);
 
   useEffect(() => {
-    if (phase === "on" && !still) paced("play");
-    if (phase === "end") onEnd?.();
+    if (phase === "on" && !still) (paced("play"), rushSong(true));
+    if (phase === "end") (rushSong(false), onEnd?.());
   }, [phase]);
 
   // 3, 2, 1, then it's on (at the start and after a pause).
@@ -378,11 +364,16 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
   // The next hint not seen yet, once the battle is on and the last one was followed.
   useEffect(() => {
     if (phase !== "on" || hint || still) return;
-    const next = (["wind", "aim", "card"] as const).find((h) => !seenHints().includes(h));
+    const next = (["tap", "aim", "hand", "card"] as const).find((h) => !seenHints().includes(h) && (h !== "hand" || stopped) && (h !== "card" || CARDS));
     if (!next) return;
-    const t = setTimeout(() => setHint(next), next === "wind" ? 300 : 2500);
+    const t = setTimeout(() => setHint(next), next === "tap" ? 300 : next === "hand" ? 600 : 2500);
     return () => clearTimeout(t);
-  }, [phase, hint]);
+  }, [phase, hint, stopped]);
+  useEffect(() => {
+    if (hint !== "hand") return;
+    const t = setTimeout(() => done("hand"), HAND_HINT_MS);
+    return () => clearTimeout(t);
+  }, [hint]);
 
   useEffect(() => {
     if (!note) return;
@@ -396,63 +387,30 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
     return () => clearTimeout(t);
   }, [risen]);
 
-  // Pointers and keys, heard by the window: a finger or a mouse that leaves the piece is still followed.
+  // The keys, heard by the window. (Named by their places: 1 to = send a piece, Q to T play a card.)
   useLayoutEffect(() => {
-    const boxOf = (piece: PieceId) => tray.current?.querySelector(`[data-piece="${piece}"]`)?.getBoundingClientRect();
-    const move = (e: PointerEvent) => {
-      const p = winder.press;
-      if (!p || p.by !== e.pointerId) return;
-      // (A mouse winding on the board may go anywhere on the field; a finger or a mouse on a piece stays by it.)
-      const box = onField.current ? field.current?.getBoundingClientRect() : boxOf(p.piece);
-      winder.move(e.pointerId, e.clientX, e.clientY, box ? outside(box, e.clientX, e.clientY) : 0);
-      if (!winder.press) setPressed(null);
-    };
-    const up = (e: PointerEvent) => lift(e.pointerId);
-    const cancel = (e: PointerEvent) => letGo(e.pointerId);
-    const away = () => {
-      letGo();
-      if (now.current.phase === "on" && document.hidden) setPhase("paused");
-    };
+    const away = () => now.current.phase === "on" && document.hidden && setPhase("paused");
     const down = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || (e.target as Element | null)?.closest?.("input, textarea, [contenteditable]")) return;
       if (now.current.phase !== "on") return;
-      const k = e.key.toLowerCase();
-      if (k === "arrowleft") aimAt(live.aim - 1);
-      else if (k === "arrowright") aimAt(live.aim + 1);
-      else if (k === "a") pick(-1);
-      else if (k === "d") pick(1);
-      else if (k === " " || k === "w" || k === "arrowup") !e.repeat && press(now.current.picked, k, 0, 0, true);
-      else if (k === "s" || k === "arrowdown") typeof winder.press?.by === "string" && letGo();
-      else if (k === "escape" && winder.press) letGo();
-      else if (/^[1-5]$/.test(k)) !e.repeat && play(Number(k) - 1);
+      const k = e.code;
+      const [piece, card] = [PIECE_KEYS.indexOf(k), CARD_KEYS.indexOf(k)];
+      if (k === "ArrowLeft") aimAt(live.aim - 1);
+      else if (k === "ArrowRight") aimAt(live.aim + 1);
+      else if (k === "KeyA") pick(-1);
+      else if (k === "KeyD") pick(1);
+      else if (k === "Space" || k === "ArrowUp") !e.repeat && send(now.current.picked);
+      else if (piece >= 0) !e.repeat && send(TRAY[piece]!);
+      else if (CARDS && card >= 0) !e.repeat && play(card);
       else return;
       e.preventDefault();
       e.stopPropagation();
     };
-    const keyUp = (e: KeyboardEvent) => {
-      // (Only the key that holds the piece lets it go.)
-      lift(e.key.toLowerCase());
-    };
-    // (Once it's winding, the browser may not take the finger for a swipe of the tray.)
-    const hold = (e: TouchEvent) => winder.press?.winding && e.cancelable && e.preventDefault();
-    const t = tray.current!;
-    addEventListener("pointermove", move);
-    addEventListener("pointerup", up);
-    addEventListener("pointercancel", cancel);
-    addEventListener("blur", away);
     document.addEventListener("visibilitychange", away);
     addEventListener("keydown", down, true);
-    addEventListener("keyup", keyUp, true);
-    t.addEventListener("touchmove", hold, { passive: false });
     return () => {
-      removeEventListener("pointermove", move);
-      removeEventListener("pointerup", up);
-      removeEventListener("pointercancel", cancel);
-      removeEventListener("blur", away);
       document.removeEventListener("visibilitychange", away);
       removeEventListener("keydown", down, true);
-      removeEventListener("keyup", keyUp, true);
-      t.removeEventListener("touchmove", hold);
     };
   }, []);
 
@@ -461,7 +419,6 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
     const r = board.current!.getBoundingClientRect();
     return Math.floor(((x - r.left) / r.width) * FILES);
   };
-  const onField = useRef(false);
   const aiming = useRef<number | null>(null);
   const wheel = useRef({ sum: 0, at: 0 });
   const scroll = (e: WheelEvent) => {
@@ -507,7 +464,7 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
   /** The squares a card in your hand would reach. */
   const lightCard = (i: number | null) => {
     const id = i === null ? null : slots.current[i];
-    if (live.painter) live.painter.card = id ? { def: cardDef(id), ok: you.bar >= cardDef(id).cost && cardDef(id).tier <= run.battle.level } : null;
+    if (live.painter) live.painter.card = id ? { def: cardDef(id), ok: run.bar >= cardDef(id).cost && cardDef(id).tier <= run.battle.level } : null;
   };
 
   const b = run.battle;
@@ -515,7 +472,7 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
   // (A card played by its number leaves from under the mouse, which never says it left.)
   const shown = read && you.hand.includes(read) ? cardDef(read) : null;
   return (
-    <div class="rb" data-phase={phase} onContextMenu={(e) => e.preventDefault()}>
+    <div class={`rb${CARDS ? "" : " plain"}`} data-phase={phase} onContextMenu={(e) => e.preventDefault()}>
       <div class="rb-page">
       <header class="rb-top">
         <button type="button" class="rb-back" onClick={onBack} aria-label={WORDS.back}>
@@ -552,16 +509,15 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
         onPointerDown={(e) => {
           if (e.pointerType === "mouse") {
             if (e.button !== 0) return;
-            onField.current = true;
             aimAt(fileAt(e.clientX));
-            press(picked, e.pointerId, e.clientX, e.clientY, true);
+            send(now.current.picked);
           } else {
             aiming.current = e.pointerId;
             aimAt(fileAt(e.clientX));
           }
         }}
         onPointerMove={(e) => {
-          if (e.pointerType === "mouse" ? !winder.press || onField.current : aiming.current === e.pointerId) aimAt(fileAt(e.clientX));
+          if (e.pointerType === "mouse" || aiming.current === e.pointerId) aimAt(fileAt(e.clientX));
         }}
       >
         <div class="rb-strip" />
@@ -578,7 +534,7 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
             {note.text}
           </div>
         )}
-        {hint && phase === "on" && !pressed && <div class={`rb-hint ${hint}`}>{hint === "wind" ? WORDS.hintWind : hint === "aim" ? (mouse ? WORDS.hintAimMouse : WORDS.hintAim) : WORDS.hintCard}</div>}
+        {hint && phase === "on" && <div class={`rb-hint ${hint}`}>{hint === "tap" ? (mouse ? WORDS.hintTapMouse : WORDS.hintTap) : hint === "aim" ? (mouse ? WORDS.hintAimMouse : WORDS.hintAim) : hint === "hand" ? WORDS.hintHand : WORDS.hintCard}</div>}
         {risen && phase === "on" && (
           <div class="rb-over level">
             <div key={risen} class={`rb-count ${risen === WORDS.go ? "go" : "level"}`}>{risen}</div>
@@ -625,12 +581,18 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
       </div>
 
       <div class="rb-bar" aria-label={WORDS.bar}>
-        <div class="rb-bar-spent" ref={spent} />
-        <div class="rb-bar-fill" ref={fill} />
-        <div class="rb-bar-marks" />
+        <div class="rb-bar-in">
+          <div class="rb-bar-spent" ref={spent} />
+          <div class="rb-bar-fill" ref={fill} />
+          <div class="rb-bar-short" ref={short} />
+          <div class="rb-bar-marks" />
+        </div>
+        <b class="rb-bar-has" ref={amount} />
+        <b class="rb-bar-went" ref={went} aria-hidden="true" />
       </div>
 
-      <div class="rb-hand" ref={hand} aria-label={WORDS.hand}>
+      {/* (Five champion cards and a second bar take this row, between the bar and the tray, and on a wide screen the board's right side.) */}
+      {CARDS && <div class="rb-hand" ref={hand} aria-label={WORDS.hand}>
         {slots.current.map((id, i) => {
           if (!id) return <div key={i} class="rb-slot" />;
           const c = cardDef(id);
@@ -640,7 +602,7 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
               key={i}
               type="button"
               aria-label={cardSaid(c)}
-              class={`rb-slot full${shut || you.bar < c.cost ? " dimmed" : ""}${lifted === i ? " lifted" : ""}`}
+              class={`rb-slot full${shut || run.bar < c.cost ? " dimmed" : ""}${lifted === i ? " lifted" : ""}`}
               onPointerDown={(e) => {
                 if (e.button !== 0 || reading.current) return;
                 const r = { by: e.pointerId, i, long: false, aiming: false, timer: setTimeout(() => ((r.long = true), setRead(id), lightCard(null)), READ_MS) };
@@ -666,29 +628,32 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
             </button>
           );
         })}
-      </div>
+      </div>}
 
       <div class="rb-tray" ref={tray} aria-label={WORDS.tray}>
-        {PIECES.map((p) => {
+        {TRAY.map((p, i) => {
           const d = unitDef(b, 0, p);
+          const name = PIECE_TILE[p] ?? PIECE_NAME[p];
           return (
             <div
               key={p}
               role="button"
+              aria-label={WORDS.tile(PIECE_NAME[p], units(d.cost), d.points)}
               data-piece={p}
-              class={`rb-piece${pressed === p ? " down" : ""}${mouse && picked === p ? " picked" : ""}${you.bar < d.notchCost && pressed !== p ? " dimmed" : ""}`}
+              class={`rb-piece${mouse && picked === p ? " picked" : ""}${run.bar < d.cost ? " dimmed" : ""}${hint === "hand" && p === "hand" ? " shown" : ""}`}
               onPointerDown={(e) => {
                 if (e.button !== 0) return;
-                onField.current = false;
-                // (A tray that shows all twelve has no swipe to wait for.)
-                const t = tray.current!;
-                press(p, e.pointerId, e.clientX, e.clientY, e.pointerType === "mouse" || t.scrollWidth <= t.clientWidth + 1);
+                e.preventDefault();
+                send(p);
               }}
             >
+              <i class="rb-fills" />
               <Fig piece={p} ready={phase !== "loading"} />
+              <b class="rb-cost">{units(d.cost)}</b>
+              {mouse && <span class="rb-key">{KEY_NAMES[i]}</span>}
               <span class="rb-name">
-                {PIECE_TILE[p] ?? PIECE_NAME[p]}
-                <b class="rb-worth">{d.points}</b>
+                {name}
+                <b class="rb-worth">+{d.points}</b>
               </span>
             </div>
           );
