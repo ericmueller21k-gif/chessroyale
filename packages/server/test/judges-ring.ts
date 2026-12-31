@@ -205,5 +205,5 @@ export function ringMatch(o: {
   };
   /** Ends the match now (its results to everyone): the private finishMatch, as other tests reach it. */
   const finish = () => (core as unknown as { finishMatch(): void }).finishMatch();
-  return { get core() { return core; }, get now() { return now; }, ids, bys, last, advance, alarms, judgeNext, playOn, answerLate, serve, finish, serverAsks, rechecks: rechecks.asks, flush, sent, clock: server.clock, askedScoring, replays };
+  return { get core() { return core; }, get now() { return now; }, ids, bys, inbox, last, advance, alarms, judgeNext, playOn, answerLate, serve, finish, serverAsks, rechecks: rechecks.asks, flush, sent, clock: server.clock, askedScoring, replays };
 }

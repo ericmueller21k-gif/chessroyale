@@ -95,7 +95,15 @@ export interface JudgeTask {
    * answer alone), or with no server, on a third device's second opinion (two of three decide); since when. While it checks one judge's
    * answer alone ("lone"), the other judge's answer can still settle the job first.
    */
-  server?: { kind: ServerKind; id: string; at: number; /** Moves asked that no device listed (extraMoves): they score, and never blame. */ extra?: string[] };
+  server?: {
+    kind: ServerKind;
+    id: string;
+    at: number;
+    /** Moves asked that no device listed (extraMoves): they score, and never blame. */
+    extra?: string[];
+    /** One judge's answer sent at once, as this pair's agreed job is always audited: the listed moves asked. The partner agreeing, it's their audit. */
+    early?: string[];
+  };
   done?: { board: JudgedBoard; how: JudgeHow };
   /** A dispute that went to a third device too (its second opinion decides the blame, not distance from the verdict). */
   refereed?: boolean;
