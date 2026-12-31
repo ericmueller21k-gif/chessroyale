@@ -17,6 +17,9 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Dec 31 19:35Z. #1983 (50 v 50 round one) MERGED 72972a749** (2,573 passed after shard 7's re-run; its one retry known). Helper B told to restart its branch and push round two.
+  Main c78a10e07's whole run: 2,570 passed, 0 failed, 1 retry (town-chat-box:804, fixed in #1984).
+- **Section 2's review (helper 1): game code right; one test to add** (decoded pages let go; the branch halves them, 191 → 96 MB). Helper 2 is adding it; PR after #1984.
 - **Dec 31 19:40Z. #1984 is now d762c8d23** (one more test fix: town-chat-box:804 read the Shopkeeper's place before his first frame; main c78a10e07's only retry so far). Earlier run canceled.
 - **50 v 50 speed (claude/crowd-speed 5457dfed7):** finished; body `notes/pr-body-crowd-speed.md`; independent review = session_01JuCWRrrbfTtQpw4EWWppAK (brief `crowd-speed-review.md`).
   Helper A goes on with the votes' frames on claude/crowd-speed-2. The reveal's 4.0 s for Eric: with the picks already seen, 2.85 s of it is rest at the end.
