@@ -1,6 +1,6 @@
 import { FILES, RANKS, SQUARE, TICK_MS, type CardDef, type PieceId, type RushEvent, type Side, type Unit, type UnitKind } from "@chessroyale/chess/rush";
 import { ACT_MS, BOLT_MS, CRY_MS, EFFECTS, GOING_MS, HERO_DROP_MS, HERO_GOING_MS, HERO_LANDS, POINTS_MS, WALK_MS, WOKEN_MS, crankAt, drawBolt, drawEffect, drawFigure, drawHero, drawPoints, drawWall, heroIn, isDrawn, type EffectId, type FigureLook, type FigureState } from "./figures/index.ts";
-import { EASE_MS, GAITS, LEAP_MS, PIECE_SIZE, STAGGER, Sharpness, TIRED_STEPS, reachesOf, recoil, squash, stanceOf, type Met } from "./feel.ts";
+import { EASE_MS, GAITS, LEAP_MS, coilOf, PIECE_SIZE, STAGGER, Sharpness, TIRED_STEPS, reachesOf, recoil, squash, stanceOf, type Met } from "./feel.ts";
 import { heroReady } from "./ready.ts";
 import { unitDef, upgradesOf } from "./rules.ts";
 import { trickShows } from "./tricks.ts";
@@ -291,7 +291,11 @@ export class Painter {
     // (Who stands behind whom changes only as the rules step.)
     if (this.steppedAt !== run.battle.tick) this.stagger(now);
     this.steppedAt = run.battle.tick;
+    // (Those that have stopped lie under those that walk, or a pile of them hides who's coming. Between walls each is in its own place.)
+    const flat = !walls.length;
+    if (flat) for (const u of this.order) if (u.wind <= 0) this.unit(run, u, now);
     for (const u of this.order) {
+      if (flat && u.wind <= 0) continue;
       before(u.y);
       this.unit(run, u, now);
     }
@@ -400,6 +404,12 @@ export class Painter {
         this.add({ kind: "effect", id: "dust", x: ux, y: uy, side: u.side, at: now });
       }
     }
+    // About to turn forward by itself, it crouches and trembles, more and more.
+    const coil = frozen ? 0 : coilOf(u, k);
+    if (coil) {
+      tall *= 1 - 0.2 * easeOut(coil);
+      side += Math.sin(now / 13) * 0.05 * coil;
+    }
     // Turned, it spins with a hop.
     const spin = Math.min(1, (now - l.turn) / 300);
     if (spin < 1) over += Math.sin(spin * Math.PI) * 0.24;
@@ -445,10 +455,10 @@ export class Painter {
     this.figure(u.kind, u.side, drop ? "drop" : state, t, x, y, up, u.dx, u.wind * TICK_MS, grow, alpha, look, tall);
 
     const size = sq * big;
-    // Turned back: an arrow says it's walking home.
+    // Turned back: an arrow says it's walking home, and swings around as the piece is about to.
     if ((u.side === 0) === u.dir < 0 && u.wind > 0) {
-      const [cy, d] = [this.py(uy) - u.dir * size * 0.58, u.dir * sq * 0.09];
-      for (const [color, wide] of [["#000", 5], [u.side ? GOLD : "#ff8d80", 2.5]] as const) {
+      const [cy, d] = [this.py(uy) - u.dir * size * (0.58 + 0.1 * coil), u.dir * sq * 0.09 * Math.cos(coil * Math.PI) * (1 + 0.5 * coil)];
+      for (const [color, wide] of [["#000", 5], [(u.side === 1) === coil < 0.5 ? GOLD : "#ff8d80", 2.5]] as const) {
         g.strokeStyle = color;
         g.lineWidth = wide;
         g.beginPath();

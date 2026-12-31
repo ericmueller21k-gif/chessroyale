@@ -8,7 +8,7 @@
  * - `champion(id, "enter" | "ult", side)` as he walks on and as his ult goes off; `championSoundSteps(ids)` (sounds.ts) makes a deck's ahead;
  * - `rushSong(live)` as a battle starts and ends.
  */
-import { TICK_MS, type Battle, type PieceId, type RushEvent, type Side, type UnitKind } from "@chessroyale/chess/rush";
+import { TICK_MS, type Battle, type PieceId, type RushEvent, type Side, type Unit, type UnitKind } from "@chessroyale/chess/rush";
 import { SELECT_SOUND } from "../characters/boss-select.ts";
 import { championSound, isChampion } from "../characters/champion-voices.ts";
 import { demoMusic } from "../music.ts";
@@ -85,6 +85,9 @@ function count(points: number): void {
   for (let i = 1; i < n; i++) playRush("points", { after: 130 + i * 75, level: 0.8 });
   playRush("counted", { after: 130 + n * 75 });
 }
+
+/** Turned pieces that wind themselves up to turn forward again: the hand's own winding, a little higher. */
+export const coiled = (units: readonly Unit[]): void => units.forEach((u) => playRush("crank", { level: u.side === 1 ? THEIRS : 0.9, notch: isBig(u.kind) ? 0 : 3 }));
 
 /** A step's events, heard. */
 export function heard(events: readonly RushEvent[], met: readonly Met[], battle: Battle, already = false): void {
