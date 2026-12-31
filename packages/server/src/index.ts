@@ -39,6 +39,7 @@ import { handleTestLadder, seatTestLadder, testLadderCode, testLadderOn, testLad
 import { handleSantaUnlock } from "./santa-unlock.ts";
 import { lockRefusal, modeRefusal, type ModeRefusal } from "./mode-ranks.ts";
 import { payPointsBackNow } from "./rank-protection.ts";
+import { payHeldGames } from "./held-pay.ts";
 import { orElse, overloadAnswer, overloaded, readTogether } from "./reads.ts";
 import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, accountOr503, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
 import { banCheck } from "./fairplay.ts";
@@ -273,6 +274,13 @@ export default {
       // Rank Protection's points back (rank-protection.ts): what the last day's bans owe, listed again (a game or result written after
       // the ban), then what isn't paid yet (its own try failed, or PAUSE_POINTS_BACK held it).
       await step("points-back", (sql) => payPointsBackNow(sql, rawEnv, Date.now(), { relist: true }));
+
+      // Held games paid back once their account's case is decided (held-pay.ts), up to half of what's left; not while rewards are paused.
+      if (!isPaused(rawEnv, "rewards"))
+        await step("held-games", async (sql) => {
+          const r = await payHeldGames(sql, Date.now(), share(2), failed("held-games"));
+          if (r.rows) console.log(`held games: ${r.rows} paid back, ${r.accounts} accounts done`);
+        });
 
       // ---- The jobs that share what's left, each going on at the next run ----
       // Guests unused for GUEST.idleDays erased as Delete account erases them (Dec 3, the accounts audit's issue 4: account-data.ts

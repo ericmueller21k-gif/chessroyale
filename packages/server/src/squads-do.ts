@@ -12,7 +12,9 @@ import { bossPartyOverrides, partyLobby } from "./boss-party.ts";
 import { openLobbyCode } from "./codes.ts";
 import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOr503, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
 import { d1Sql, ensureSchema, grantReward, recordResult, type ResultEtch, type Sql } from "./accounts.ts";
-import { cond, opKeys, type Cond, type Outcome } from "./ledger.ts";
+import { opKeys, type Outcome } from "./ledger.ts";
+import { onHold } from "./held-games.ts";
+import { squadsDailyCap } from "./squads-cap.ts";
 import { grantXp } from "./xp.ts";
 import { rankOf } from "./ranked-schema.ts";
 import { LOBBY_CODE, endRankWait, modeRanksOn, modeRecordOf, modeRefusal, modeSeatOf, recordModeRank, squadsSettled, type ModeSeat } from "./mode-ranks.ts";
@@ -335,6 +337,8 @@ export class SquadsLobby extends DurableObject<Env> {
       (rec.capped ??= {})[id] = true;
       if (this.record === rec) this.core().rewardCapped(id);
     }
+    // (Their crates are on hold (held-games.ts): the placement says none, as a seat that came with that does from the start.)
+    for (const id of done.held ?? []) if (this.record === rec) this.core().rewardHeld(id);
     if (done.failure) console.log(`squads ${rec.code}: ${rec.rewardQueue.length} rewards not written yet, kept to try again (${String(done.failure)})`);
     // (Not once the lobby has closed, or a new one has its code. A store that fails: written again next time, paying nothing more. A
     // failure is stored too: the reward that failed keeps when it first did, its `failedAt`.)
@@ -566,7 +570,7 @@ export class SquadsLobby extends DurableObject<Env> {
       // Someone taking a seat of their own: PLAY's own lock check (modeRefusal). A party's member had it as their party asked.
       const alone = !known && !member && rec.phase === "waiting" && squadsRankedLobby(rec) && !Object.values(rec.accounts).includes(attached.userId ?? "");
       const readAs = this.playsAs(attached);
-      const [locked, modeSeat, read] = await Promise.all([alone ? modeRefusal(this.env, attached.userId, "squads") : null, !known && attached.userId ? this.readModeSeat(attached.userId) : null, wornLook(this.env.DB ? d1Sql(this.env.DB) : null, attached.userId, readAs.admin)]);
+      const [locked, modeSeat, read, held] = await Promise.all([alone ? modeRefusal(this.env, attached.userId, "squads") : null, !known && attached.userId ? this.readModeSeat(attached.userId) : null, wornLook(this.env.DB ? d1Sql(this.env.DB) : null, attached.userId, readAs.admin), !known && attached.userId && this.env.DB ? onHold(d1Sql(this.env.DB), attached.userId).catch(() => false) : false]);
       // (Closed, or another lobby under this code, while that was being read.)
       if (this.record !== rec) return;
       if (locked) return refuse(locked.message);
@@ -586,6 +590,7 @@ export class SquadsLobby extends DurableObject<Env> {
         v: msg.v,
         ...(attached.badge ? { badge: attached.badge } : {}),
         modeSeat,
+        held,
       });
       if (!result.ok) {
         // (Not that seat's socket: closing this one mustn't mark its player gone.)
@@ -1276,7 +1281,7 @@ export function heldUntil(rec: Pick<SquadsRecord, "rewardQueue">, now: number): 
 /**
  * The lobby's rewards waiting (`rewardQueue`), written in order, each taken out once written. At the first that fails, it and those
  * after it wait for the next try, each marked (its `failedAt`, the first time: one window for the queue), but those waiting anyway (the
- * review of #1116, N3). Answers how many went, the players the daily cap refused, and the failure (null: none failed; some may still
+ * review of #1116, N3). Answers how many went, the players the daily cap refused, those whose crates are on hold, and the failure (null: none failed; some may still
  * wait). Each goes with its person's fair play (the record's `fair`, as recorded by then; `mail`: fair play's emails), taken out of the
  * record once written (the review's m5). One whose person still has picks with the judge (`open`) waits for them, up to
  * SQUADS_LOBBY.fairHoldMs after it was queued (the known gap).
@@ -1294,9 +1299,10 @@ export async function writeRewardQueue(
   mail?: CaseMailer,
   open?: (playerId: string) => boolean,
   ranks: SquadsRanks = { on: false, penalties: true },
-): Promise<{ written: number; refused: string[]; failure: unknown }> {
+): Promise<{ written: number; refused: string[]; held?: string[]; failure: unknown }> {
   let written = 0;
   const refused: string[] = [];
+  const held: string[] = [];
   // (Waiting this pass: a rank whose place can't be compared yet, or a reward held a moment for fair play's picks.)
   // (Or, the same moment at most, while the engine server checks a lone party's answer its squad rested on: its crates ride on it.)
   const sampled = (r: SquadsReward) => Object.values(rec.loneChecks ?? {}).some((c) => c.squads.includes(r.squadId));
@@ -1322,6 +1328,7 @@ export async function writeRewardQueue(
         }
         written++;
         if (out === "refused") refused.push(r.playerId);
+        if (out === "held") held.push(r.playerId);
         if (!rank) {
           done(r);
           continue;
@@ -1340,10 +1347,10 @@ export async function writeRewardQueue(
       // MATCH_SAVE.strictMinutes, not one after another; the delta review's N2. But not one waiting anyway: its window starts when it
       // first fails itself, the review of #1116's N3.)
       for (const w of rec.rewardQueue) if (w === r || !waits(w, squadsRankOf(rec, w, ranks), now)) w.failedAt ??= now;
-      return { written, refused, failure: e };
+      return { written, refused, ...(held.length ? { held } : {}), failure: e };
     }
   }
-  return { written, refused, failure: null };
+  return { written, refused, ...(held.length ? { held } : {}), failure: null };
 }
 
 /** Whether Squads' rank is recorded now (mode-ranks.ts modeRanksOn) and ranked's leave rules apply (not PAUSE_LEAVE_PENALTIES). */
@@ -1421,7 +1428,7 @@ export async function writeReward(
   fair: { moves: readonly FairMove[]; mail?: CaseMailer } = { moves: [] },
   rank: SquadsRankWork | null = null,
   etch?: ResultEtch,
-): Promise<Outcome | null> {
+): Promise<Outcome | "held" | null> {
   if (!r.userId) return null;
   const at = r.queuedAt ?? now;
   if (r.recorded) {
@@ -1499,17 +1506,3 @@ export async function writeRank(sql: Sql, code: string, created: number, r: Squa
     await endRankWait(sql, userId, code, created);
   }
 }
-
-/**
- * Squads' daily cap (SQUADS_LOBBY.rewardsPerDay): fewer than that many Squads placement rewards (crates) in the account's ledger
- * since the UTC day began, checked in the same statement as this one goes in (two lobbies ending at once can't both pass it).
- */
-export const squadsDailyCap =
-  (now: number) =>
-  (account: string): Cond =>
-    cond(
-      "(SELECT COUNT(*) FROM ledger WHERE account = ? AND reason = 'reward' AND leg = 0 AND op_id LIKE 'squads:%' AND created_at >= ?) < ?",
-      account,
-      Math.floor(now / 86_400_000) * 86_400_000,
-      SQUADS_LOBBY.rewardsPerDay,
-    );

@@ -173,12 +173,13 @@ const ownDay = (daily: ReadonlyMap<number, string>, game: string) => [...daily].
  * first, less those this game paid already. Each is its day's op (`streak:<XP day>:<ledger id>`, guarded on that day's daily reward), so
  * a replay, a second game, two rooms at once or a retry on another day pay it once, and its legs name the game paying it, so that game's
  * result answers it. One read, and a batch only when one is owed. A failure leaves them owed: the next game that earns coins pays them.
+ * A held game paid back (`back`; held-pay.ts) pays its own day's alone, though a later day may have been played already.
  */
-export async function payStreak(sql: Sql, me: LedgerAccount, game: string, now: number): Promise<void> {
+export async function payStreak(sql: Sql, me: LedgerAccount, game: string, now: number, back = false): Promise<void> {
   const { daily, prizes, late } = await streakLedger(sql, me.account);
   const own = ownDay(daily, game);
   const days = [...daily.keys()];
-  const none = new Set([...prizes.keys(), ...late]);
+  const none = new Set([...prizes.keys(), ...(back ? [] : late)]);
   const pay: StreakOwed[] = [];
   // (Its own day's: today's, or a day since the prizes began for a game granted again later; never a day written late.)
   if (own !== undefined && !none.has(own) && (own === xpDayStart(now) || own >= STREAK.prizesFrom)) {
@@ -186,7 +187,7 @@ export async function payStreak(sql: Sql, me: LedgerAccount, game: string, now: 
     const p = streakPrize(day);
     if (p.keys || p.bossPicks) pay.push({ at: own, day, ...p });
   }
-  const limit = SOLO_PAY.waitingPerGame - [...prizes].filter(([at, source]) => source === game && at !== own).length;
+  const limit = back ? 0 : SOLO_PAY.waitingPerGame - [...prizes].filter(([at, source]) => source === game && at !== own).length;
   if (limit > 0) pay.push(...streakOwed(days, none).filter((o) => o.at !== own).slice(0, limit));
   const ops: Op[] = pay.map((o) => ({
     id: streakOpId(o.at, me.account),

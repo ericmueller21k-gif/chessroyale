@@ -2,6 +2,7 @@
  * Fair play's tables in D1 (made with the rest of the schema in accounts.ts; see fairplay.ts for what they hold). Nothing from the
  * server's own files at run time, so accounts.ts can include it without a cycle.
  */
+import { FAIRPLAY } from "@chessroyale/core";
 import type { Stmt } from "./accounts.ts";
 
 // A banned (or deleted in review) account's sign-in identities (hashed: a normalized email, a Google id), so a new
@@ -161,7 +162,25 @@ export const FAIRPLAY_SCHEMA = [
   `CREATE UNIQUE INDEX IF NOT EXISTS rank_protection_key ON rank_protection (user_id, mode, match, cheater)`,
   `CREATE INDEX IF NOT EXISTS rank_protection_cheater ON rank_protection (cheater)`,
   `CREATE INDEX IF NOT EXISTS rank_protection_due ON rank_protection (listed_at) WHERE paid_at IS NULL`,
+  // Games whose pay is held (Dec 31; held-games.ts, FAIRPLAY.anticheat.holdFrom): one row per account, kind and game, with the facts it
+  // would have been paid from. `paid_at`: paid back already; all of an account's rows go once every one is (held-pay.ts).
+  `CREATE TABLE IF NOT EXISTS held_games (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    key TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    facts TEXT NOT NULL,
+    paid_at INTEGER
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS held_games_key ON held_games (user_id, kind, key)`,
 ];
+
+/** SQL: what the account in `column` earns from play is held now (FAIRPLAY.anticheat.holdFrom; held-games.ts). */
+export const ON_HOLD = (column: string, from: "lock" | "pool" = FAIRPLAY.anticheat.holdFrom) =>
+  from === "pool"
+    ? `EXISTS (SELECT 1 FROM fairplay_cases hc WHERE hc.user_id = ${column} AND hc.status = 'pool')`
+    : `EXISTS (SELECT 1 FROM anticheat_pool hp WHERE hp.user_id = ${column} AND hp.locked_at IS NOT NULL)`;
 
 /** SQL: the account in `column` isn't in the engine pool (public leaderboards and percentiles leave pooled accounts out). */
 export const NOT_POOLED = (column: string) => `${column} NOT IN (SELECT user_id FROM fairplay_cases WHERE status = 'pool')`;

@@ -5,6 +5,8 @@ import type { BoardRound } from "@chessroyale/chess";
 import type { SquadsEvent } from "@chessroyale/chess/squads";
 import { createGuest, ensureSchema, recordResult, type Sql } from "../src/accounts.ts";
 import { applyOp, ledgerAccount, leg, newId } from "../src/ledger.ts";
+import { payHeldGames } from "../src/held-pay.ts";
+import { lockPool } from "../src/fairplay-pool.ts";
 import { setCase } from "../src/fairplay.ts";
 import type { LobbyRecord } from "../src/lobby.ts";
 import { recordDuel, recordEventGame, type FinishedDuel } from "../src/ranked.ts";
@@ -22,7 +24,7 @@ vi.mock("../src/engine.ts", () => ({ SERVER_RECHECK_NODES: 2_000_000, serverRech
 /**
  * Scoresheets' counting at a match's end (Dec 17; docs/areas/scoresheets.md): a 1 v 1's sides from the game's own moves in the game's
  * own write, once; a crowd's picks the crowd played and a Squads player's own moves, kept as they're played and counted with the
- * result; which games count; the lock counting as anyone's (no tell); a person's ban taking them back.
+ * result; which games count; the pool counting as anyone's, the lock's counts held (Dec 31); a person's ban taking them back.
  */
 const T0 = 1_800_000_000_000;
 const MIN = 60_000;
@@ -88,11 +90,26 @@ describe("a 1 v 1 (ranked, and the Weekly Cup)", () => {
     await recordEventGame(sql, g);
     expect(await counts(sql, a, ann)).toEqual({ mates: [1, 0, 0] });
   });
-  it("a player in fair play's lock counts as anyone (no tell); a person's ban takes back what their games added, wherever the copy is; nothing after it", async () => {
+  it("a locked player's counts are held for the etchings worn then, and added once the case is decided; their opponent's count as ever", async () => {
     const { sql, a, b } = await setup();
     const ann = await wearing(sql, a, ["mates"]);
     const bob = await wearing(sql, b, ["queens-by-rook"]);
-    await sql.run("INSERT INTO anticheat_pool (user_id, since, again, locked_at) VALUES (?, ?, 0, ?)", a, T0 - MIN, T0 - MIN);
+    await setCase(sql, a, "pool", "detection", "test", T0 - MIN);
+    await lockPool(sql, a, T0 - MIN);
+    await recordDuel(sql, duel(a, b));
+    expect(await counts(sql, a, ann)).toEqual({ mates: [0, 0, 0] });
+    expect(await counts(sql, b, bob)).toEqual({ "queens-by-rook": [1, 0, 0] });
+    await setCase(sql, a, "watch", "admin:someone@example.com", "a person looked", T0 + 10 * MIN);
+    // (Taken off since: the count was for what they wore then.)
+    await sql.run("DELETE FROM equipped_items WHERE user_id = ?", a);
+    for (const k of [11, 12]) await payHeldGames(sql, T0 + k * MIN, 100_000);
+    expect(await counts(sql, a, ann)).toEqual({ mates: [1, 0, 0] });
+  });
+  it("a pooled player counts as anyone; a person's ban takes back what their games added, wherever the copy is; nothing after it", async () => {
+    const { sql, a, b } = await setup();
+    const ann = await wearing(sql, a, ["mates"]);
+    const bob = await wearing(sql, b, ["queens-by-rook"]);
+    await setCase(sql, a, "pool", "detection", "test", T0 - MIN);
     await recordDuel(sql, duel(a, b));
     expect(await counts(sql, a, ann)).toEqual({ mates: [1, 0, 0] });
     expect(await counts(sql, b, bob)).toEqual({ "queens-by-rook": [1, 0, 0] });

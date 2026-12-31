@@ -40,6 +40,7 @@ import { rankOf } from "./ranked-schema.ts";
 import { looksOf } from "./locker.ts";
 import { seatName } from "./text-filter.ts";
 import { LINKED_SQL } from "./fairplay.ts";
+import { ON_HOLD } from "./fairplay-schema.ts";
 import { applyOp, cond, leg, ledgerAccount } from "./ledger.ts";
 import { isSignedIn } from "./signed-in.ts";
 
@@ -558,7 +559,23 @@ export async function finishEvent(sql: Sql, ev: EventRow, now: number): Promise<
       ),
     ),
   ]);
-  return (await eventRow(sql, ev.id))?.status !== "running";
+  if ((await eventRow(sql, ev.id))?.status === "running") return false;
+  // (Tried again with the prizes' checks, advancePayouts.)
+  await strikeHeld(sql, ev.id, now).catch((e: unknown) => console.error(`weekly cup: ${ev.id} strikes failed: ${String(e)}`));
+  return true;
+}
+
+/**
+ * Players whose earnings are on hold (held-games.ts) are disqualified as the event ends, so no place or prize is theirs and the others
+ * move up, before a person signs it off. Fair play never refuses their entry. A person's Undo stands: it's never struck again here.
+ */
+async function strikeHeld(sql: Sql, eventId: string, now: number): Promise<void> {
+  const held = await sql.all<{ user_id: string }>(
+    `SELECT user_id FROM event_entries WHERE event_id = ?1 AND struck = 0 AND checked_in_at IS NOT NULL AND ${ON_HOLD("event_entries.user_id")}
+     AND NOT EXISTS (SELECT 1 FROM event_log l WHERE l.event_id = ?1 AND l.action = 'undo disqualify' AND l.detail = event_entries.user_id)`,
+    eventId,
+  );
+  for (const h of held) await disqualify(sql, eventId, h.user_id, "fairplay:hold", now, "earnings on hold");
 }
 
 // ---------------- Payouts: fair play's checks, then a person signs off ----------------
@@ -591,6 +608,7 @@ export async function advancePayouts(sql: Sql, now: number, deep: DeepCheck): Pr
   const events = await sql.all<EventRow>("SELECT * FROM events WHERE status = 'checking'");
   for (const ev of events) {
     const hold = WEEKLY_CUP.holdHours * H;
+    await strikeHeld(sql, ev.id, now);
     const rows = await sql.all<PayoutRow>("SELECT * FROM event_payouts WHERE event_id = ? AND status = 'held' ORDER BY place", ev.id);
     for (const p of rows) {
       let note: string | null;

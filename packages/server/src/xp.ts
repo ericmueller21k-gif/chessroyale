@@ -1,13 +1,15 @@
-import { BOSS_TIERS, CUT_REWARD, SOLO_ABANDON, SOLO_PAY, XP, XP_DAILY, XP_ROOM_LIMIT, XP_SOLO_LIMIT, bossDef, gameCoins, gameXp, isXpNone, levelOf, questPartLabel, readPlayCoins, readRewards, xpDayStart, xpGrant, xpParts, type CoinResult, type PlayCoins, type QuestGame, type SoloPay, type XpFacts, type XpGrant, type XpNone, type XpPart } from "@chessroyale/core";
+import { BOSS_TIERS, CUT_REWARD, SOLO_ABANDON, SOLO_PAY, XP, XP_DAILY, XP_ROOM_LIMIT, XP_SOLO_LIMIT, bossDef, gameCoins, gameXp, isXpNone, levelOf, questPartLabel, readPlayCoins, readRewards, xpDayStart, xpGrant, xpParts, type CoinResult, type GameXp, type PlayCoins, type QuestGame, type SoloPay, type XpFacts, type XpGrant, type XpNone, type XpPart } from "@chessroyale/core";
 import type { SoloMode } from "@chessroyale/chess";
 import type { Sql, Stmt } from "./accounts.ts";
 import { ABANDONED_BOSS_BATTLE, bossLevelOf } from "./fairplay-bosses.ts";
-import { cond, ledgerAccount, leg, opStatements, type Cond, type Op } from "./ledger.ts";
+import { cond, ledgerAccount, leg, opStatements, type Cond, type LedgerAccount, type Op } from "./ledger.ts";
 import { coinDayOf, coinOps, coinsFor, settleCoins, type CoinPlan } from "./play-coins.ts";
 import { settleBoost } from "./coin-boost.ts";
 import { questStatements, questsPaidBy } from "./quests.ts";
-import { dailyOp, firstDailyKeyOp, gameRewards, payLevels, payStreak, streakWaiting, waitingLevels } from "./rewards.ts";
+import { dailyOp, firstDailyKeyOp, gameRewards, owedLevels, payLevels, payStreak, streakWaiting, waitingLevels } from "./rewards.ts";
 import { signedInSql } from "./signed-in.ts";
+import { ON_HOLD } from "./fairplay-schema.ts";
+import { StillHeld, holdStatement } from "./held-games.ts";
 
 /**
  * XP (Eric, Nov 9; core's xp.ts has the rules, XP in settings.ts; docs/decisions/2026-11-09-xp-*.md): the one place that decides a
@@ -274,7 +276,7 @@ export type WinCap =
    * A private room (a friends' lobby): once an XP day per opponent (their account ids): no win today against any of them yet; and
    * XP.roomMinutesPerDay minutes an XP day (Dec 23).
    */
-  | { vs: readonly string[] }
+  | { vs: readonly string[]; /** Their ledger ids, when they're known already (a held game's: `vs` is then empty). */ ledger?: readonly string[] }
   /** A solo game (its result is the device's word): XP.soloWinsPerDay wins and XP.soloMinutesPerDay minutes an XP day. */
   | "solo";
 
@@ -311,6 +313,18 @@ export interface XpGame {
   soloPay?: SoloPay;
   /** With `soloPay`: our server played its boss (a refereed match), so its coins say so (PlayCoins.refereed: no (i)). */
   refereed?: boolean;
+  /** A held game paid now (held-pay.ts), at its own time (`now`). `boost`: a coin boost was running as it was played. */
+  back?: { boost: boolean };
+}
+
+/** What a held game's row keeps (held-games.ts): what grantXp needs to pay it later. `why`: its account's hold, or a review (its coins only). */
+export type HeldGame = Omit<XpGame, "key" | "now" | "paused" | "back"> & { why: "hold" | "review"; boost: boolean };
+
+/** A game's held row. Its opponents by their ledger ids, as the ledger names them: a deleted account's then names nobody. */
+async function heldRow(sql: Sql, userId: string, game: XpGame, why: HeldGame["why"], boost: boolean): Promise<Stmt> {
+  const { key, now, paused: _paused, back: _back, ...rest } = game;
+  const cap = game.cap && game.cap !== "solo" ? { vs: [], ledger: game.cap.ledger ?? (await ledgerIds(sql, game.cap.vs)) } : game.cap;
+  return holdStatement(userId, "game", key, now, { ...rest, ...(cap === undefined ? {} : { cap }), why, boost } satisfies HeldGame);
 }
 
 const newId = (bytes = 9) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -334,10 +348,11 @@ const DAY_MS = 86_400_000;
  * such account (deleted).
  */
 async function standing(sql: Sql, userId: string, day: number, game: string, source: string) {
-  return sql.first<{ signed: number; banned: number; held: number; xp: number; account: string | null; timed: number; paid: number | null; boost: number; boosted: number }>(
+  return sql.first<{ signed: number; banned: number; held: number; hold: number; xp: number; account: string | null; timed: number; paid: number | null; boost: number; boosted: number }>(
     `SELECT ${signedInSql("u.")} AS signed,
        EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = u.id AND c.status = 'banned') AS banned,
        EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = u.id AND c.status IN ('review', 'banned')) AS held,
+       ${ON_HOLD("u.id")} AS hold,
        COALESCE((SELECT w.xp FROM wallets w WHERE w.user_id = u.id), 0) AS xp,
        a.account AS account,
        COALESCE((SELECT SUM(l.delta) FROM ledger l WHERE l.account = a.account AND l.asset_kind = 'xp' AND l.reason = 'xp' AND l.source_id = ? AND l.created_at >= ? AND l.created_at < ?), 0) AS timed,
@@ -389,11 +404,11 @@ async function winCap(sql: Sql, account: string, game: XpGame, day: number): Pro
       ),
     };
   }
-  if (game.cap && game.cap.vs.length) {
+  if (game.cap && (game.cap.ledger ?? game.cap.vs).length) {
     // (Named by their ledger ids, never their account ids: a deleted account's then names nobody.) Once an XP day per opponent: any win today against a set that
     // shares one of them blocks this one (review m4, Nov 9: per set, n alts gave 2^n − 1 wins). The source lists the set
     // ("vs:<id>,<id>"); the guard looks for each id in it, between commas (ledger ids are hex: no LIKE wildcards).
-    const ids = await ledgerIds(sql, game.cap.vs);
+    const ids = game.cap.ledger ?? (await ledgerIds(sql, game.cap.vs));
     if (ids.length) {
       return {
         source: `vs:${ids.join(",")}`,
@@ -434,6 +449,10 @@ export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<X
   if (g.none) return { ...xpGrant(who.xp, [], g.none), coins: gameCoins({ xp: g }, who.account ? await coinDayOf(sql, who.account, day) : { play: 0, bonus: 0 }) };
   const me = who.account ? { user: userId, account: who.account } : await ledgerAccount(sql, userId);
   if (!me) return null;
+  // (Held (held-games.ts): nothing is granted now. One being paid back whose account is held again waits, unpaid.)
+  if (game.back && (who.hold || who.held)) throw new StillHeld();
+  // (A game paid before the hold, written again, answers what it was paid, below: its own ops are in, and nothing else is moved or paid.)
+  if (who.hold && who.paid === null) return holdGame(sql, me, who, game, g, day);
   // (The daily reward: a game of XP.dailyMinMoves of your own moves; solo, also XP.dailySoloMinMinutes of the server's own time.)
   const daily = game.facts.moves >= XP.dailyMinMoves && (!solo || game.facts.ms >= XP.dailySoloMinMinutes * 60_000) ? dailyOp(me, day, game.key, game.now) : null;
   // (A new account's first daily reward has its key too, Dec 3: right after the daily op in the batch, guarded on it going in.)
@@ -478,15 +497,17 @@ export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<X
   for (const op of [time, win, ...(daily ? [daily] : []), ...(firstKey ? [firstKey] : []), ...coinsTried]) if (op.legs.length) nonces.set(op, newId());
   // (Quests, phase 3: this game's progress and any quest it completes, in the same batch, after the win op: a win quest moves only if
   // the win's XP went in. A failure to read them costs the quests, never the game's XP.)
-  const quests = game.quest
-    ? await questStatements(sql, me, { key: game.key, now: game.now, quest: { mode: game.quest, won: game.facts.won, ms: game.facts.ms }, winOp: win.id, ...(solo ? { timeOp: time.id } : {}) }, (op) =>
+  const quests = game.quest && !who.hold
+    ? await questStatements(sql, me, { key: game.key, now: game.now, quest: { mode: game.quest, won: game.facts.won, ms: game.facts.ms }, winOp: win.id, ...(solo ? { timeOp: time.id } : {}), ...(game.back ? { back: true } : {}) }, (op) =>
         opStatements(me, op, newId()),
       ).catch((e: unknown) => {
         console.error("quests", e);
         return [];
       })
     : [];
-  if (nonces.size || quests.length) await sql.batch([...[...nonces].flatMap(([op, nonce]) => opStatements(me, op, nonce)), ...quests]);
+  // (In review: its coins are kept for later, paid if the review is cleared; the rest of the game is paid now.)
+  const held = coins0.none === "held" ? [await heldRow(sql, userId, game, "review", who.boost > 0)] : [];
+  if (nonces.size || quests.length || held.length) await sql.batch([...[...nonces].flatMap(([op, nonce]) => opStatements(me, op, nonce)), ...quests, ...held]);
   // (What went in, and the wallet after, in one read. A replay: its first attempt's leg, so the same parts. The daily reward is this
   // game's if its XP leg names this game: another game today paid it otherwise. Read by the game, not today's op: a replay on the
   // next XP day answers the one the game paid (its op's guard: one a game; the delta review's N1).)
@@ -521,7 +542,7 @@ export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<X
   // running or this game's boost is in already (a replay: it answers it), both from the first read: no read for an unboosted game.)
   // (A game on one device's word (SOLO_PAY, Dec 5) is never boosted: its small allowance is all it pays, and it spends no boost minutes.)
   const coins: PlayCoins =
-    settled.none || settled.soloPay || !(who.boost > 0 || who.boosted) ? settled : await settleBoost(sql, me, { key: game.key, now: game.now, minutes: solo ? Math.floor(timePaid / XP.perMinute) : g.minutes }, settled);
+    settled.none || settled.soloPay || !((who.boost > 0 && (game.back?.boost ?? true)) || who.boosted) ? settled : await settleBoost(sql, me, { key: game.key, now: game.now, minutes: solo ? Math.floor(timePaid / XP.perMinute) : g.minutes }, settled);
   // (The cap took all of it: say so as the reason, not a box of +0s; its coins too, unless they paid or have a reason already (SOLO_PAY's
   // kind while its allowance is off).)
   if (solo && g.time && !gained) return { ...xpGrant(after?.xp ?? who.xp, [], "limit"), coins: coins.play || coins.bonus || coins.none ? coins : { ...coins, none: "limit" as const } };
@@ -537,7 +558,7 @@ export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<X
   let wait: Awaited<ReturnType<typeof waitingLevels>>;
   try {
     if (levelsWait) wait = await waitingLevels(sql, me, levelOf(xpBefore), levelOf(after?.xp ?? 0));
-    else await payLevels(sql, me, xpBefore, after?.xp ?? 0, game.key, game.now);
+    else if (!who.hold) await payLevels(sql, me, xpBefore, after?.xp ?? 0, game.key, game.now);
   } catch (e) {
     console.error(levelsWait ? "waitingLevels" : "payLevels", e);
   }
@@ -546,7 +567,7 @@ export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<X
   let streakWait: Awaited<ReturnType<typeof streakWaiting>>;
   try {
     if (levelsWait) streakWait = await streakWaiting(sql, me, game.key);
-    else await payStreak(sql, me, game.key, game.now);
+    else if (!who.hold) await payStreak(sql, me, game.key, game.now, !!game.back);
   } catch (e) {
     console.error(levelsWait ? "streakWaiting" : "payStreak", e);
   }
@@ -560,6 +581,25 @@ export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<X
   if (wait) rewards = { ...(rewards ?? { crate: XP.rewardCrate, daily: 0, crates: 0, keys: 0, bossPicks: 0, levels: [] }), wait };
   if (streakWait) rewards = { ...(rewards ?? { crate: XP.rewardCrate, daily: 0, crates: 0, keys: 0, bossPicks: 0, levels: [] }), streak: streakWait };
   return { ...xpGrant(Math.max(0, (after?.xp ?? 0) - gained), parts, undefined, rewards), coins };
+}
+
+/**
+ * A game of an account whose earnings are on hold: its facts kept (held-games.ts), nothing granted, and the answer says so in its numbers:
+ * no XP, no coins, and the day's quests, levels and streak read as after any game.
+ */
+async function holdGame(sql: Sql, me: LedgerAccount, who: { boost: number }, game: XpGame, xp: GameXp, day: number): Promise<XpGrant> {
+  const timeOp = `xp:${game.key}:${me.account}`;
+  const winOp = `xpwin:${game.key}:${me.account}`;
+  await coinDayOf(sql, me.account, day);
+  if (game.quest) await questStatements(sql, me, { key: game.key, now: game.now, quest: { mode: game.quest, won: game.facts.won, ms: game.facts.ms }, winOp }, () => []).catch(() => []);
+  await sql.batch([await heldRow(sql, me.user, game, "hold", who.boost > 0)]);
+  const now = await xpOf(sql, me.user);
+  if (game.quest) await questsPaidBy(sql, me, game.key).catch(() => []);
+  const coins = await settleCoins(sql, me, { key: game.key, now: game.now, day, xp, solo: false, held: false, result: {}, timeOp, winOp }, []);
+  await owedLevels(sql, me, levelOf(now)).catch(() => []);
+  await streakWaiting(sql, me, game.key).catch(() => undefined);
+  await gameRewards(sql, me, game.key).catch(() => undefined);
+  return { ...xpGrant(now, []), coins };
 }
 
 /** A grant as the result row keeps it (results: xp_before, xp_parts, xp_none, xp_rewards, coins). */
