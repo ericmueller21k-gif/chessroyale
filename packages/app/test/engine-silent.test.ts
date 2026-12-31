@@ -431,30 +431,54 @@ describe("an engine silent once started afresh too", () => {
     expect(await ownOne()).not.toBe(mine);
   });
 
-  it("Squads' bot work: the engines still here do the rest, and the device takes more work after", async () => {
+  /** A Squads page's bot work: jobs given, the ids answered. */
+  function squads() {
     const c = new (SquadsClient as unknown as new (...args: unknown[]) => Record<string, unknown>)("TEST", "Ann");
-    const sent: { t: string; id?: string }[] = [];
-    c.send = (msg: { t: string }) => void sent.push(msg);
-    const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-    const jobs = (from: number, n: number) => Array.from({ length: n }, (_, i) => ({ id: `j${from + i}`, fen: START, n: 3, nodes: 100_000 }));
-    const work = c.work as unknown[];
-    const run = () => void (c.runWork as () => Promise<void>)();
-    const [one] = await engines(3);
-    // (The first engine's searches never come back, afresh or not.)
-    vi.spyOn(one!, "topMovesAt").mockImplementation(async () => {
-      await new Promise((r) => setTimeout(r, GONE));
-      giveUp(one!);
-      throw new Error("gone");
+    const sent: string[] = [];
+    c.send = (msg: { t: string; id: string }) => void (msg.t === "botTop" && sent.push(msg.id));
+    let n = 0;
+    const give = (jobs: number) => {
+      for (let i = 0; i < jobs; i++) (c.work as unknown[]).push({ id: `j${n++}`, fen: START, n: 3, nodes: 100_000 });
+      void (c.runWork as () => Promise<void>)();
+    };
+    return { sent, give, busy: c.busy as Set<object>, waiting: c.work as unknown[] };
+  }
+  /** Its searches from now: refused after `ms`, given up (uci.ts). */
+  const dying = (e: UciEngine, ms: number) =>
+    vi.spyOn(e, "topMovesAt").mockImplementation(async () => {
+      if (!e.gone) await new Promise((r) => setTimeout(r, ms));
+      giveUp(e);
+      throw new EngineGone();
     });
-    work.push(...jobs(0, 6));
-    run();
-    await step(1000);
-    expect(sent.filter((x) => x.t === "botTop")).toHaveLength(5);
-    await step(GONE);
-    expect(c.working).toBe(false);
-    work.push(...jobs(6, 4));
-    run();
-    await step(1000);
-    expect(sent.filter((x) => x.t === "botTop")).toHaveLength(9);
+
+  it("Squads' bot work: one of two engines dies in the middle of the queue: only its own job is lost, and later work still runs", async () => {
+    const { sent, give, busy, waiting } = squads();
+    const [one, two] = await engines(3);
+    const asked = dying(one!, 250);
+    // (100 ms a search: seven of the nine jobs still wait as the first engine is given up.)
+    FakeWorker.nps = 1_000_000;
+    give(9);
+    await step(300);
+    expect(sent.length).toBeLessThan(4);
+    expect([...busy], "the dead one isn't kept").toEqual([two]);
+    await step(2000);
+    expect(sent).toEqual(["j1", "j2", "j3", "j4", "j5", "j6", "j7", "j8"]);
+    expect(busy.size).toBe(0);
+    give(4);
+    await step(2000);
+    expect(sent.slice(8)).toEqual(["j9", "j10", "j11", "j12"]);
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(waiting).toEqual([]);
+  });
+
+  it("Squads' bot work: the only engine dies in the middle of the queue: a fresh one does the rest", async () => {
+    const { sent, give, busy } = squads();
+    const [one] = await engines(2);
+    dying(one!, 250);
+    give(4);
+    await step(3000);
+    for (const e of await enginePool()) left.add(e);
+    expect(sent).toEqual(["j1", "j2", "j3"]);
+    expect(busy.size).toBe(0);
   });
 });
