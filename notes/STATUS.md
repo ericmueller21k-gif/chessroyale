@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 09:40Z.** Rush tap version = **#1973** (claude/rush-feel 0753d29a3, targeted run going, watcher bwcdmuvlj); I played it at 390x844 and 1366x768: works. Main 456f3bf0: languages guard's Weekly Cup page failed twice (the chat's "Turn on chat" measured before it came): the known fault that question 7's branch fixes; re-run once when the run ends. #1972 (etched tile test) waits for `check`.
+  Pieces' next round dd7f20613 is WIP (red tests): don't build from it. Accepted: a turned piece comes back by itself after about 4 s, never turned twice (queen 2 s); one number per piece (cost = points).
+
 - **Dec 31, 09:15Z.** #1971 (canceled search) merged as 456f3bf0, live. Main 48879d79: 2,554 passed, 1 retry (shop.spec:2666 desktop): cause read, the test's own (the answer to wearing an item dropped its faked etching) → #1972. So main isn't red for an unknown cause.
   Rush tap version: claude/rush-feel 0753d29a3 (no fading, Hand 100, 5 waiting, easy think 60); Rush 8's final sha and body awaited. Pieces helper: next round on claude/rush-pieces (fair answers to knights, bishops, jesters; walls; one number per piece). First look: king's stomp of 2 squares stops 3 knights.
   Champions: rush-champs 86a8f46a2 = balance accepted (crossings +1 at level 2, +2 at level 3); Rush 17 merges it, keeps heads on the board, fixes words, new clip with sound for Eric. rush-champs-a 30a3721d8 lighter blizzard, fine.
