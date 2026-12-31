@@ -451,8 +451,8 @@ shades it by its light. Test: `town-kit.test.ts` ("one roof painting a buildingâ
 `districts` names 12 pieces of the plan (every square in exactly one). The bake files a picture under the one district that draws it
 (`pictures.ts` `Want.at`), or under `common` when several do, as for the sidekicks (a page each). A district's pictures are one full page
 (`full.<district>`; what only a player's or an admin's town draws there, a page of its own), so adding a building usually changes its
-district's file and no other. Each comes again at half size on the district's far copies (`far.<district>`): no town loads those since the old
-renderer went (it loaded by district; the engine loads the whole town once). Manifest: `manifest.ts`. Tests: `town-bake.test.ts`.
+district's file and no other. The engine loads the whole town once. (Until Dec 31 the bake also
+made each district's pictures at half size, `far.<district>`, for the old renderer.) Manifest: `manifest.ts`. Tests: `town-bake.test.ts`.
 
 ## Tests
 
