@@ -225,6 +225,7 @@
   "results.xpShort": "Без XP: игра закончилась до хода {n}.",
   "results.xpResigned": "Без XP: сдача до хода {n}.",
   "results.xpLeft": "Без XP: тебя убрали из матча.",
+  "results.xpBotSeat": "Без XP: твоё место занял бот.",
   "results.xpGuest": "Войди, чтобы получать XP.",
   "results.xpTest": "Без XP: тестовая игра.",
   "results.xpBanned": "Без XP: аккаунт забанен.",

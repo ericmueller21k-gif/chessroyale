@@ -754,7 +754,7 @@ export interface EndRp {
  * coins, from the same grant), the quests. `xp`: the game's grant (undefined: still coming; null: none came,
  * for `none`'s reason). The toast for what the bars and rows don't show (crates, keys) once it has run.
  */
-export function EndRewards({ xp, game, none = t("results.noXp"), rp, middle, day = false, onDone, xpOver }: { xp: XpGrant | null | undefined; /** An online game's code: what it added to your etchings is asked by it. */ game?: string | null; none?: string; rp?: EndRp; middle?: (hopAt: number) => ComponentChildren; day?: boolean; /** The sequence has run (or was skipped): a Battle Tower floor's tickets come then (Dec 7). */ onDone?: () => void; /** Over the "XP EARNED" box (a won tower floor's tickets, Dec 10): EarnedSlot's `over`. */ xpOver?: ComponentChildren }) {
+export function EndRewards({ xp, game, none = t("results.noXp"), left, rp, middle, day = false, onDone, xpOver }: { xp: XpGrant | null | undefined; /** An online game's code: what it added to your etchings is asked by it. */ game?: string | null; none?: string; /** Said in place of "you were removed from the match". */ left?: string; rp?: EndRp; middle?: (hopAt: number) => ComponentChildren; day?: boolean; /** The sequence has run (or was skipped): a Battle Tower floor's tickets come then (Dec 7). */ onDone?: () => void; /** Over the "XP EARNED" box (a won tower floor's tickets, Dec 10): EarnedSlot's `over`. */ xpOver?: ComponentChildren }) {
   const root = useRef<HTMLDivElement>(null);
   const qBox = useRef<HTMLDivElement>(null);
   const xpSlot = useRef<HTMLSpanElement>(null);
@@ -844,7 +844,7 @@ export function EndRewards({ xp, game, none = t("results.noXp"), rp, middle, day
       onDone?.();
     },
   });
-  const why = xp === undefined ? null : xp === null ? told("results", none) : xp.none ? told("results", XP_NONE_LINES[xp.none]) : null;
+  const why = xp === undefined ? null : xp === null ? told("results", none) : xp.none === "left" && left ? left : xp.none ? told("results", XP_NONE_LINES[xp.none]) : null;
   const parts = xp === undefined ? t("results.countingXp") : counted ? xpShownParts(xp.parts).map((p) => (p.xp === null ? told("results", p.label) : `${told("results", p.label)} +${fmt(p.xp)}`)).join(" · ") : "";
   const rpWhy = rp && rp.change === undefined ? null : rpP?.still ? (rpP.note ? t("results.notRanked") : rp!.change?.placed ? t("results.placed") : (rpP.title ?? null)) : null;
   // (The RP slot only for a rank that counts RP (a top tier's too, since Dec 17) or an unranked game's line: decided as the screen first
