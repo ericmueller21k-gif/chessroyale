@@ -560,11 +560,14 @@ test("/town (Dec 7: the world engine, everyone's): the engine draws on the town'
   // bots sat down at a table, its game plays and its board is written.
   const writes = async () => (await stats())!.tableWrites;
   const tables = () => page.evaluate(() => (window as unknown as E).__townTables());
-  if (!(await tables()).includes("playing")) {
+  // (Two bots just up from a table: its clock is cleared once, up to a frame and SEATS_MS later: 5 writes, Dec 31. So a quiet stretch is
+  // waited for; a board written frame after frame never has one.)
+  await expect(async () => {
+    if ((await tables()).includes("playing")) return;
     const w0 = await writes();
     await page.waitForTimeout(600);
     if (!(await tables()).includes("playing")) expect(await writes()).toBe(w0);
-  }
+  }).toPass({ timeout: 10_000 });
   const before = await writes();
   await page.evaluate(() => (window as unknown as E).__townSeat(0, 2));
   await expect.poll(async () => (await tables())[0], { timeout: 40_000 }).toBe("playing");
