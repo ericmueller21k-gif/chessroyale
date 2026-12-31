@@ -1,7 +1,6 @@
 import type { Character, Frame, Speck, Part } from "../../characters/sprite.ts";
+import { C, type Fn, inside, W } from "./coin.ts";
 
-const C = 20;
-type Fn = (x: number, y: number) => string | null;
 function paint(x0: number, y0: number, w: number, h: number, f: Fn, outline = true): { part: Part; at: [number, number] } {
   const rows: string[] = [];
   for (let y = y0; y < y0 + h; y++) {
@@ -11,8 +10,6 @@ function paint(x0: number, y0: number, w: number, h: number, f: Fn, outline = tr
   }
   return { part: { grid: rows, outline }, at: [x0, y0] };
 }
-const rad = (x: number, y: number) => Math.hypot(x + 0.5 - C, y + 0.5 - C);
-const inside = (x: number, y: number) => rad(x, y) < 13.6;
 
 // The coin: the crest's gold rim with rivets, its dark ring, a navy middle.
 const disc = paint(0, 0, 40, 40, (x, y) => {
@@ -93,7 +90,6 @@ const head = paint(9, 8, 22, 22, (x, y) => {
   return cookie(x, y, HX, HY, HR);
 });
 
-const W = (part: string, at: readonly [number, number]) => ({ part, x: at[0], y: at[1] });
 const layers = [W("disc", disc.at), W("body", body.at), W("head", head.at), W("bow", bow.at)];
 
 // A glint riding round the rim.
