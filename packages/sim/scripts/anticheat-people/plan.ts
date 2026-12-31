@@ -7,7 +7,7 @@
  *     honest sets. A marked one is kept as a player of its own set, "marked", in learn and choose alone.
  *   - `cut <name> <sets> <from> <to> <shards>` (exam1, exam2: its two parts): games `from` to `to` of those sets' players as a plan (score.ts reads it): places in the
  *     public file and random numbers, never a name, a mark or a set.
- *   - `table <sets>`: those sets' player table (random number, set, band, clock, rows, mark, weight), for whoever may read them.
+ *   - `table <sets>`: those sets' player table (random number, set, band, clock, rows, mark, weight), sealed to each key in PEOPLE_PUB.
  */
 import { spawnSync } from "node:child_process";
 import { randomInt } from "node:crypto";
@@ -17,6 +17,7 @@ import { FAIRPLAY, RANKED_1V1, glickoUpdate } from "@chessroyale/core";
 import { duelAnchor, duelGameAnchored } from "@chessroyale/anticheat";
 import { MONTH, ROOT, fnv1a, speedOf } from "../anticheat-real/common.ts";
 import { BULLET_11 } from "../anticheat-real/scan.ts";
+import { Sealed } from "../anticheat-real/seal.ts";
 import { DIR, usedTag, type Row } from "./find.ts";
 import type { Planned, PlanRow } from "./score.ts";
 
@@ -266,7 +267,11 @@ function cut(name: string, sets: string[], from: number, to: number, shards: num
 }
 
 function table(sets: string[]): void {
-  writeFileSync(DIR + `table-${sets.join("-")}.json`, JSON.stringify(chosen(sets).map((x) => ({ p: x.p, set: x.set, ...(x.set === "exam" ? { part: x.part } : {}), band: BANDS[x.band], clock: x.clock, tags: x.tags, ...(x.extra ? { extra: x.extra } : {}), weight: Math.round(x.weight * 10) / 10, repeats: Math.round(x.repeats * 100) / 100, games: Math.min(90, x.rows.length - x.from), alt: x.alt, mark: x.mark.mark, asked: x.mark.asked }))));
+  const rows = chosen(sets).map((x) => ({ p: x.p, set: x.set, ...(x.set === "exam" ? { part: x.part } : {}), band: BANDS[x.band], clock: x.clock, tags: x.tags, ...(x.extra ? { extra: x.extra } : {}), weight: Math.round(x.weight * 10) / 10, repeats: Math.round(x.repeats * 100) / 100, games: Math.min(90, x.rows.length - x.from), alt: x.alt, mark: x.mark.mark, asked: x.mark.asked }));
+  const pubs = (process.env.PEOPLE_PUB ?? "").split(",").filter(Boolean);
+  if (!pubs.length) throw new Error("PEOPLE_PUB is not set: a table is only ever written sealed");
+  pubs.forEach((pub, i) => new Sealed(DIR + `people-table-${sets.join("-")}-to${i}.sealed`, pub).line(JSON.stringify(rows)));
+  console.log(`${sets.join(", ")}: ${rows.length} players, for ${pubs.length} readers`);
 }
 
 if (process.argv[1]?.endsWith("anticheat-people/plan.ts")) {
