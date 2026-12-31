@@ -59,15 +59,15 @@ export function drawBolt(g: CanvasRenderingContext2D, b: { x0: number; y0: numbe
 }
 
 export const POINTS_MS = 900;
-/** "+3" popping at the edge a piece crossed, in its side's metal: (x, y) is where it starts, and `down` sends it down the screen. */
-export function drawPoints(g: CanvasRenderingContext2D, p: { points: number; side: Side; t: number; px: number; x: number; y: number; down?: boolean }): boolean {
+/** "+3" popping at the edge a piece crossed, in its side's metal: (x, y) is where it starts, and `down` sends it down the screen. `big`: a queen's nine is larger than a pawn's one. */
+export function drawPoints(g: CanvasRenderingContext2D, p: { points: number; side: Side; t: number; px: number; x: number; y: number; down?: boolean; big?: number }): boolean {
   if (p.t < 0 || p.t >= POINTS_MS) return p.t < 0;
   const text = `${p.points < 0 ? "-" : "+"}${Math.abs(p.points)}`;
   const c = cellOf(`points|${text}`, p.side);
   const u = p.t / POINTS_MS;
   const pop = u < 0.12 ? 0.6 + (u / 0.12) * 0.9 : u < 0.22 ? 1.5 - ((u - 0.12) / 0.1) * 0.5 : 1;
   const rise = (1 - (1 - u) ** 3) * 0.7 * p.px * (p.down ? 1 : -1);
-  crisp(g, () => copy(g, c, p.x, p.y + rise, (p.px / ART) * 2 * pop), Math.min(1, (1 - u) * 3));
+  crisp(g, () => copy(g, c, p.x, p.y + rise, (p.px / ART) * 2 * pop * (p.big ?? 1)), Math.min(1, (1 - u) * 3));
   return true;
 }
 

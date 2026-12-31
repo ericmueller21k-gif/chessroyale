@@ -93,7 +93,7 @@ const cell = (id: string, side: Side, pic: number, look?: HeroLook): Cell => {
 /** A look is one picture, whatever he was doing. */
 const lookPic = (hero: Hero, look: HeroLook): number => hero.anims[look === "frozen" ? "stopped" : "hurt"].pics[0]!;
 
-export function drawHero(g: CanvasRenderingContext2D, h: { id: string; side: Side; state: HeroState; t: number; px: number; x: number; y: number; alpha?: number; look?: HeroLook }): boolean {
+export function drawHero(g: CanvasRenderingContext2D, h: { id: string; side: Side; state: HeroState; t: number; px: number; x: number; y: number; alpha?: number; look?: HeroLook; tall?: number }): boolean {
   const hero = heroes.get(h.id);
   if (!hero) return false;
   const still = h.state === "stopped" || h.state === "drop";
@@ -109,7 +109,8 @@ export function drawHero(g: CanvasRenderingContext2D, h: { id: string; side: Sid
   g.imageSmoothingEnabled = false;
   g.save();
   g.translate(Math.round(h.x + shake), Math.round(h.y - hop - (1 - (1 - fall) ** 2) * 5 * h.px));
-  if (land) g.scale(1 + land, 1 - land);
+  const give = land + 1 - (h.tall ?? 1);
+  if (give) g.scale(1 + give, 1 - give);
   copy(g, c, 0, 0, s);
   g.restore();
   g.globalAlpha = was;

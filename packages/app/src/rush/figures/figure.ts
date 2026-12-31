@@ -36,11 +36,15 @@ export interface FigureDraw {
   look?: FigureLook;
   /** 0 to 1. */
   alpha?: number;
+  /** Squashed (under 1) or stretched, as wide as that makes it; its feet stay. */
+  tall?: number;
 }
 
 /** How long going takes: it falls, lies and fades. */
 export const GOING_MS = 700;
 export const ACT_MS = TIMES.act.frames * TIMES.act.ms;
+/** One round of a walk's frames. */
+export const WALK_MS = TIMES.walk.frames * TIMES.walk.ms;
 
 export interface Cell { page: HTMLCanvasElement; x: number; y: number; w: number; h: number; /** Its top left from the feet. */ left: number; top: number }
 
@@ -106,10 +110,10 @@ export function keep(id: string, { w, h, left, top, rows }: Shape, ink: () => Ui
 export function forget(start: string): void {
   for (const id of cells.keys()) if (id.startsWith(start)) cells.delete(id);
 }
-/** Copies a picture with its feet at (x, y), each of its pixels `s` of the canvas's, its edges on whole ones. */
-export function copy(g: CanvasRenderingContext2D, c: Cell, x: number, y: number, s: number): void {
-  const [l, t] = [Math.round(x + c.left * s), Math.round(y + c.top * s)];
-  g.drawImage(c.page, c.x, c.y, c.w, c.h, l, t, Math.round(c.w * s), Math.round(c.h * s));
+/** Copies a picture with its feet at (x, y), each of its pixels `s` of the canvas's (`up`: that much upward), its edges on whole ones. */
+export function copy(g: CanvasRenderingContext2D, c: Cell, x: number, y: number, s: number, up = s): void {
+  const [l, t] = [Math.round(x + c.left * s), Math.round(y + c.top * up)];
+  g.drawImage(c.page, c.x, c.y, c.w, c.h, l, t, Math.round(c.w * s), Math.round(c.h * up));
 }
 
 /** One pixel of the board's own color round every piece, so the one in front stands clear of the one behind it. */
@@ -132,7 +136,8 @@ export function keyAt(wind: number): number {
 export const isDrawn = (kind: UnitKind): kind is Drawn => (DRAWN as string[]).includes(kind);
 
 export function drawFigure(g: CanvasRenderingContext2D, f: FigureDraw): void {
-  const s = f.px / ART;
+  const tall = f.tall ?? 1;
+  const [s, up] = [(f.px / ART) * (1 + (1 - tall) * 0.6), (f.px / ART) * tall];
   const i = frameAt(f.state, f.t);
   const view = viewOf(f.up, ASIDES.has(f.state) ? (f.dx ?? 0) : 0);
   const gone = f.state === "going" ? Math.max(0, Math.min(1, (GOING_MS - f.t) / 350)) : 1;
@@ -146,9 +151,9 @@ export function drawFigure(g: CanvasRenderingContext2D, f: FigureDraw): void {
   const body = bodyId(f.kind, f.state, i, view);
   const at = shapeOf(body).key;
   const key = at && f.state !== "going" ? cellOf(keyId(f.kind === "tiny", keyAt(f.wind ?? 0), view), f.side, f.look) : null;
-  const drawKey = () => key && copy(g, key, Math.round(f.x + at![0] * s), Math.round(f.y + at![1] * s), s);
+  const drawKey = () => key && copy(g, key, Math.round(f.x + at![0] * s), Math.round(f.y + at![1] * up), s, up);
   if (!f.up) drawKey();
-  copy(g, cellOf(body, f.side, f.look), f.x, f.y, s);
+  copy(g, cellOf(body, f.side, f.look), f.x, f.y, s, up);
   if (f.up) drawKey();
   g.globalAlpha = was;
   g.imageSmoothingEnabled = smooth;

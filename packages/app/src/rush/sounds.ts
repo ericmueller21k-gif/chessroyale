@@ -103,7 +103,7 @@ function bufferOf(ctx: AudioContext, name: RushSound): AudioBuffer {
   return b;
 }
 
-/** Plays a sound now. `notch`: how many are in, so winding climbs. `level`: quieter for theirs (0 to 1). */
+/** Plays a sound now. `notch`: half steps higher (how many are in, so winding climbs) or lower (a rook's blow). `level`: quieter for theirs (0 to 1). */
 export function playRush(name: RushSound, { notch = 0, level = 1 }: { notch?: number; level?: number } = {}): void {
   // Tests read this log (window.__soundLog = []), as sound.ts's play.
   (globalThis as { __soundLog?: string[] }).__soundLog?.push(`rush:${name}`);

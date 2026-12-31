@@ -1,0 +1,116 @@
+import { type Battle, type CardDef, type PieceId, type UnitKind } from "@chessroyale/chess/rush";
+import type { Winder } from "./controls.ts";
+import { mayWind, unitDef } from "./rules.ts";
+
+/**
+ * How Rush feels under a hand and on the board, as numbers and small pure functions: each piece's own gait, the squash of a blow, the leap
+ * out of the hand, the first touch of two pieces, and the squares a card reaches. draw.ts draws with it and Battle.tsx sounds it.
+ */
+
+/** A piece let go leaps from its arrow onto the board in this long, and a hand that was let go is believed for this long before the rules answer. */
+export const LEAP_MS = 170;
+const ANSWER_MS = 120;
+/** A piece is drawn this far behind the rules, ms, so a change of speed or a nudge apart is a glide. */
+export const EASE_MS = 32;
+/** Wind this low (steps) and it's tired: it sags and its step gets small. */
+export const TIRED_STEPS = 30;
+
+export interface Gait {
+  /** Squares it covers in one round of its walk (two steps). */
+  stride: number;
+  /** How high it bounces at each step, how much it gives as it lands, and how far it rocks to a side, in squares. */
+  bob: number;
+  give: number;
+  rock: number;
+}
+/** The pawn trots, the rook grinds, the knight canters and lands with its weight, the jester skips, the clock tips from side to side. */
+export const GAITS: Record<PieceId | "tiny", Gait> = {
+  pawn: { stride: 0.46, bob: 0.06, give: 0.07, rock: 0 },
+  passer: { stride: 0.8, bob: 0.08, give: 0.05, rock: 0 },
+  knight: { stride: 0.9, bob: 0.17, give: 0.15, rock: 0 },
+  bishop: { stride: 0.6, bob: 0.02, give: 0.02, rock: 0.05 },
+  rook: { stride: 0.34, bob: 0.012, give: 0.05, rock: 0.025 },
+  queen: { stride: 0.42, bob: 0.015, give: 0.025, rock: 0.02 },
+  king: { stride: 0.5, bob: 0.05, give: 0.09, rock: 0 },
+  jester: { stride: 0.56, bob: 0.14, give: 0.1, rock: 0.04 },
+  clock: { stride: 0.44, bob: 0.02, give: 0.03, rock: 0.055 },
+  hand: { stride: 0.42, bob: 0.04, give: 0.03, rock: 0.02 },
+  fork: { stride: 0.5, bob: 0.11, give: 0.1, rock: 0 },
+  broker: { stride: 0.36, bob: 0.02, give: 0.04, rock: 0.03 },
+  tiny: { stride: 0.34, bob: 0.07, give: 0.06, rock: 0 },
+};
+
+/** How a piece stands at this point of its way: up and to a side in squares, and how tall (1: as it's drawn). */
+export interface Stance { up: number; side: number; tall: number }
+/** `went`: squares walked so far. `tired`: 0 (wound) to 1 (about to stop). */
+export function stanceOf(kind: PieceId | "tiny", went: number, tired: number): Stance {
+  const g = GAITS[kind];
+  const p = (went / g.stride) * 2;
+  const f = p - Math.floor(p);
+  const air = 4 * f * (1 - f);
+  const life = 1 - 0.75 * tired;
+  return { up: g.bob * air * life, side: g.rock * Math.sin(p * Math.PI) * life, tall: 1 + g.give * life * (0.4 * air - (1 - air) ** 3) - 0.1 * tired };
+}
+
+/** Struck `ms` ago by a blow of 0 to 1: how tall it is, squashed at once and springing back. */
+export const squash = (ms: number, blow: number): number => (ms < 0 || ms > 320 ? 1 : 1 - 0.3 * blow * Math.exp(-ms / 85) * Math.cos(ms / 42));
+/** And how far it's knocked back, in squares. */
+export const recoil = (ms: number, blow: number): number => (ms < 0 || ms > 240 ? 0 : 0.17 * blow * Math.sin((ms / 240) ** 0.5 * Math.PI));
+
+/** Two pieces of the two sides that have just come together, and with how much weight (0 to 1). */
+export interface Met { a: number; b: number; x: number; y: number; weight: number }
+/** Pieces that part for a moment while they push are still at it: only after this many steps apart is it a new meeting. */
+const APART_STEPS = 10;
+const HEAVY = 80;
+
+/** Finds the first touches after each step. (The rules tell of a push every half second, so a meeting would be heard up to that late.) */
+export class Meetings {
+  private last = new Map<number, number>();
+  after(b: Battle): Met[] {
+    const met: Met[] = [];
+    for (const u of b.units) {
+      if (u.against === undefined) continue;
+      const o = b.units.find((v) => v.id === u.against);
+      const fresh = (id: number) => b.tick - (this.last.get(id) ?? -99) > APART_STEPS;
+      if (o && u.side === 0 && (fresh(u.id) || fresh(o.id))) {
+        const push = unitDef(b, u.side, u.kind).push + unitDef(b, o.side, o.kind).push;
+        met.push({ a: u.id, b: o.id, x: (u.x + o.x) >> 1, y: (u.y + o.y) >> 1, weight: Math.min(1, push / HEAVY) });
+      }
+    }
+    for (const u of b.units) if (u.against !== undefined) this.last.set(u.id, b.tick);
+    if (this.last.size > 80) for (const id of this.last.keys()) if (!b.units.some((u) => u.id === id)) this.last.delete(id);
+    return met;
+  }
+}
+
+/** The piece in your hand and its notches, as you see it: from the frame you press till the rules send it, whatever they've heard yet. */
+export interface InHand { piece: PieceId; notches: number; /** ms since it was let go. */ gone?: number }
+export function inHand(b: Battle, winder: Winder, now: number): InHand | null {
+  const had = b.sides[0].winding;
+  const w = had && had.waits === undefined ? had : null;
+  const p = winder.press;
+  if (p) {
+    if (!p.winding) return null;
+    if (w?.piece === p.piece) return { piece: p.piece, notches: w.notches };
+    return mayWind(b, p.piece) ? { piece: p.piece, notches: 1 } : null;
+  }
+  const s = winder.sent;
+  if (!s || now - s.at > ANSWER_MS || had?.waits !== undefined) return null;
+  return { piece: s.piece, notches: w?.piece === s.piece ? w.notches : 1, gone: now - s.at };
+}
+
+/** The files a card reaches from an arrow's file (null: nothing on the board), and what it puts there. */
+export function reachesOf(card: CardDef, aim: number): { from: number; to: number; drops?: UnitKind } | null {
+  let from = 8;
+  let to = -1;
+  let drops: UnitKind | undefined;
+  for (const e of card.effects) {
+    if (e.do === "hero") drops = `hero:${e.hero}`;
+    else if (e.do === "send") drops ??= e.kind;
+    const where = e.do === "hero" ? "file" : e.do === "wall" || e.do === "pull" ? "board" : "where" in e ? e.where : null;
+    if (!where) continue;
+    const [f, t] = where === "file" ? [aim, aim] : where === "wide" ? [Math.max(0, aim - 1), Math.min(7, aim + 1)] : [0, 7];
+    [from, to] = [Math.min(from, f), Math.max(to, t)];
+  }
+  return to < 0 ? null : { from, to, drops };
+}
