@@ -56,7 +56,7 @@ export interface Scene {
   tried?: boolean;
   /** Then your move, and his first Lights Out about to begin. */
   held?: boolean;
-  /** Then your move, and his first Lights Out with nobody answering it. */
+  /** Then your move, his first Lights Out with nobody answering it, and his two moves. */
   missed?: boolean;
 }
 
@@ -171,8 +171,8 @@ export class HollowFight {
     await this.ctx.wait(1600);
   }
 
-  /** Straight to your turn `ply` half moves in, back or ahead: the same battle from its start, played there unseen. */
-  async jump(ply: number, saved = false): Promise<void> {
+  /** Straight to your turn `ply` half moves in, back or ahead: the same battle from its start, played there unseen. `missed`: his pieces not found in Lights Out. */
+  async jump(ply: number, saved = false, missed = 0): Promise<void> {
     await this.loaded();
     if (this.left) return;
     this.match.dispose();
@@ -182,7 +182,7 @@ export class HollowFight {
     this.match = m;
     this.black = false;
     // (Your clock reads what it did in a straight walk: it stood still on every move but the ones skipped past.)
-    await m.skipTo(ply, { still: (at) => at < 6 || at === PLY.queen || at === PLY.lights || at >= PLY.late, saved });
+    await m.skipTo(ply, { still: (at) => at < 6 || at === PLY.queen || at === PLY.lights || at >= PLY.late, saved, missed });
     // (Left meanwhile: it never starts.)
     if (this.left) return;
     // (The board opens as it stands, with no replay of the moves you didn't see.)
@@ -204,6 +204,8 @@ export class HollowFight {
       const p = this.match.phase;
       if (p.kind !== "boss" || !p.lights) return false;
       const b = lightsBeat(p.lights, this.match.settings.lateGraceMs, this.ctx.clock.now());
+      const comes = b.tl.rounds[round]!.at - b.t;
+      if (this.unseen && comes > 0) this.ctx.clock.skip(comes);
       return b.round === round && b.open;
     });
   }
@@ -277,15 +279,18 @@ export class HollowFight {
     }
     this.crew = s.crew ?? null;
     this.landed = s.crew === "down";
+    if (s.missed) return this.jump(PLY.lights + 3, false, FIND.flat().length);
     await this.jump(s.ply, s.saved);
     if (s.light) this.lightsOn();
     if (s.menu) this.openMenu();
     if (s.tried) await this.tryDark();
-    if (s.held || s.missed) await this.holdLights();
-    if (s.missed) await this.playLights();
+    if (s.held) await this.holdLights();
     if (s.found === undefined) return;
+    // (Nobody sees his rounds come here, so none is waited for: it was 7 to 10 s of dark on a return, Dec 31.)
+    this.unseen = true;
     await this.slowLights();
     for (const sq of FIND.flat().slice(0, s.found)) await this.find(sq);
+    this.unseen = false;
   }
 }
 

@@ -33,7 +33,7 @@ function open(busy = false) {
   const ctx = {
     you: { name: "Ann" },
     reduced: false,
-    clock: new TutorialClock(),
+    clock: Object.assign(new TutorialClock(), { skip: (ms: number) => void vi.setSystemTime(Date.now() + ms) }),
     pawn: { flyTo: async () => undefined, off: () => undefined },
     redraw: () => undefined,
     wait: (ms: number) => {
@@ -105,6 +105,17 @@ describe("the Boss Battle tutorial", () => {
     await vi.advanceTimersByTimeAsync(5000);
     expect([run.step!.id, run.state.kind, stands().history]).toEqual(["late", "line", PLY.late]);
     leave();
+  });
+
+  it("coming back to a step in or after Lights Out, his rounds aren't played out in the dark (Dec 31: up to 30 s of it)", async () => {
+    for (const id of ["fast", "king", "two-2", "three-3"]) {
+      const { run, leave } = open();
+      void run.start(id);
+      let ms = 0;
+      for (; run.state.kind !== "line" && ms < 60_000; ms += 50) await vi.advanceTimersByTimeAsync(50);
+      expect(ms, id).toBeLessThan(3500);
+      leave();
+    }
   });
 
   it("left in the middle of a skip or of his move, nothing of the battle goes on", async () => {
