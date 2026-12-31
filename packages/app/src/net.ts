@@ -1204,6 +1204,8 @@ export class NetMatch implements GameView {
         this.unscored = !!m.unscored;
         this.unaudited = !!m.unaudited;
         this.partied = !!m.partied;
+        // (A page loaded after the end: nothing else tells it who the boss was, so it couldn't say who won, or how. Dec 31.)
+        if (m.boss && !this.boss) this.setBoss(m.boss);
         return this.showResults(m);
     }
   }
