@@ -1,5 +1,5 @@
 /** What a champion's part looks like while he has no drawing for it: plain shapes in his side's color, so what happens can still be seen. */
-import { EDGE, along, easeOut, mix } from "./stamp.ts";
+import { EDGE, along, easeOut, mix } from "./ease.ts";
 import { BODY, CHEST, type Look } from "./types.ts";
 
 export const STAND_IN: Required<Omit<Look, "worn">> = {

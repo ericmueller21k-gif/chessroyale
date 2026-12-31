@@ -1,7 +1,7 @@
 /** Chandy's looks: his rifle's cyan rounds, the lock-on brackets of his Rapid Fire, and his bubble shield as a wall. */
 import { SCATTER_BURST, SHIELD } from "../../characters/effects/chandy.ts";
-import { between, drawn, film, off, type Dot } from "./kit/film.ts";
-import { chance } from "./stamp.ts";
+import { between, drawn, film, off, type Dot } from "./film.ts";
+import { chance } from "./ease.ts";
 import { BODY, CHEST, type At, type Fx, type Look } from "./types.ts";
 
 const CYAN = { q: "#0a5470", F: "#129cc3", O: "#58e6ff", Q: "#e4ffff", w: "#ffffff" };
@@ -63,3 +63,5 @@ export const LOOKS: Record<string, Look> = {
     end: { ms: POP.ms, draw: (fx, at) => POP.play(fx, at, fx.ms, 1.05) },
   },
 };
+/** His own moves for them. */
+export const CAST = { passive: "fire", ult: "fire" };

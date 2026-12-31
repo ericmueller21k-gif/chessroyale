@@ -27,6 +27,8 @@ export interface Fx {
   seed: number;
   /** The way its side walks on screen: 1 up. */
   up: 1 | -1;
+  /** The board's top left corner: for what covers a part of the board (it's 8 squares each way). */
+  board: At;
 }
 
 export interface Look {
@@ -44,10 +46,20 @@ export interface Look {
   /** Across files, from its left end, `at` on the line it stops them at; `life` 1 to 0 as it's broken. */
   wall?(fx: Fx, at: At, width: number, life: number): void;
   /**
-   * On a piece for as long as something of his is on it: LOOKS.frozen.worn is his ice, LOOKS.marked.worn his mark (a status's own name,
-   * `StatusId`). `left`: steps still to go. Left out: the piece is drawn as for anyone's freeze, fire or shield.
+   * On a piece for as long as something of his is on it, under the status's own name (`StatusId`): LOOKS["on:frozen"].worn is his ice,
+   * LOOKS["on:marked"].worn his mark. `left`: 1 to 0. It takes the place of what anyone's freeze, fire or shield looks like. `look`: how the
+   * piece itself is colored meanwhile. `lift`: how many squares off the ground it is (`at` stays on the ground).
    */
-  worn?: { under?: boolean; draw(fx: Fx, at: At, left: number): void };
-  /** A shot's burst, a field's or a wall's end, and a field doing its thing to a piece ("hit", at the piece). A wall's `at` is its middle. */
+  worn?: { under?: boolean; look?: "frozen" | "gold" | "steel" | "burning"; lift?: number; draw(fx: Fx, at: At, left: number): void };
+  /** A shot's burst, a field's or a wall's end, and a field doing its thing to a piece ("hit", at the piece). A wall has one on each file it covers. */
   end?: { ms: number; draw(fx: Fx, at: At, why: "hit" | "used" | "time" | "broken"): void };
+}
+
+/** A champion's file. */
+export interface LooksFile {
+  LOOKS: Readonly<Record<string, Look>>;
+  /** Pictures to make ahead, one a step, that drawing every look through once (index.ts `lookSteps`) would miss. */
+  STEPS?: readonly (() => void)[];
+  /** His own drawing's animations for each, by their names in characters/<id>.ts: what figures/hero-art.ts puts in his file as "cast" and "ult". */
+  CAST?: { passive?: string; ult?: string };
 }

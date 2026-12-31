@@ -1,7 +1,7 @@
 /** Puddles' looks: the sprout that waits, the snapping plant that holds whoever steps on it, and his can that makes them bloom. */
 import { GARDEN_PLANT } from "../../characters/effects/gardener.ts";
-import { between, disc, drawn, film, off } from "./kit/film.ts";
-import { along, chance, easeOut } from "./stamp.ts";
+import { between, disc, drawn, film, off } from "./film.ts";
+import { along, chance, easeOut } from "./ease.ts";
 import { CHEST, type At, type Fx, type Look } from "./types.ts";
 
 const GREEN = { e: "#000000", g: "#2f8a3b", G: "#1c5a2a", l: "#7ddc6a", t: "#fff6da", r: "#e2566a", p: "#ff9ec4", P: "#e2628f", y: "#ffd451", b: "#4fb8ff", B: "#1f78c8", w: "#ffffff" };
@@ -52,13 +52,13 @@ export const LOOKS: Record<string, Look> = {
       },
     },
   },
-  stuck: {
+  "on:stuck": {
     worn: {
       draw(fx, at, left) {
         // It rises and snaps shut, then holds on by the feet, and sinks as it lets go.
         const shut = 330;
         if (fx.ms < shut) SNAP.play(fx, off(fx, at, 0, 0.12), fx.ms, 1.25);
-        else JAWS.play(fx, off(fx, at, Math.sin(fx.ms / 60) * 0.02, 0.24 + 0.25 * along(8 - left, 0, 8)), fx.ms, 1, { loop: true, tall: 1 - 0.8 * along(8 - left, 0, 8) });
+        else JAWS.play(fx, off(fx, at, Math.sin(fx.ms / 60) * 0.02, 0.24 + 0.25 * along(1 - left, 0.8, 1)), fx.ms, 1, { loop: true, tall: 1 - 0.8 * along(1 - left, 0.8, 1) });
       },
     },
   },

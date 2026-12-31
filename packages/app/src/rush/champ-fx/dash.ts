@@ -1,7 +1,7 @@
 /** Dash's looks: the slap that knocks time out of a piece, and the clocks that race over his friends' heads. */
 import { CLAW_HIT } from "../../characters/effects/dash.ts";
-import { between, disc, drawn, film, off } from "./kit/film.ts";
-import { along, chance, easeIn, easeOut, spring } from "./stamp.ts";
+import { between, disc, drawn, film, off } from "./film.ts";
+import { along, chance, easeIn, easeOut, spring } from "./ease.ts";
 import { BODY, CHEST, HEAD, type Look } from "./types.ts";
 
 const CLOCK = { g: "#efb02e", G: "#9a5f10", y: "#ffdf73", w: "#fffdf2", W: "#e6dcc4", n: "#2b2438", r: "#dd4038", D: "#6fd8c8", C: "#22a8a0" };
@@ -42,12 +42,12 @@ export const LOOKS: Record<string, Look> = {
       },
     },
   },
-  hasted: {
+  "on:hasted": {
     worn: {
       under: true,
       draw(fx, at, left) {
         // Streaks behind it as it runs.
-        const thin = Math.min(1, left / 8);
+        const thin = Math.min(1, left / 0.1);
         for (let i = 0; i < 3; i++) {
           const t = (fx.ms / 260 + chance(fx.seed, i)) % 1;
           STREAK.play(fx, off(fx, at, (i - 1) * 0.24, fx.up * (0.25 + 0.55 * t)), 0, 1.1, { loop: true, alpha: (1 - t) * thin, tall: 0.6 + 0.6 * t });

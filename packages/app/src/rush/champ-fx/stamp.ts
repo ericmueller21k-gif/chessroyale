@@ -1,111 +1,119 @@
 /**
- * Pictures for the champions' looks: painted once to a small canvas of their own, then only stamped. Ask for one inside `draw` by its name,
- * and it's painted the first time (behind the loading screen: stage.ts `lookSteps` draws every look through once there).
+ * How the champions' drawings are put on the board: a boss's own effect art (characters/effects/), or a picture painted here, made once a
+ * frame and side onto the pieces' sheets (figures/figure.ts), then copied. Solid things get a rim in their side's color.
  */
-import { renderFrame, type Character } from "../../characters/sprite.ts";
+import type { Side } from "../../../../chess/src/rush/types.ts";
+import { SQUARE } from "../../characters/effects/common.ts";
+import { animLength, renderFrame, type Character } from "../../characters/sprite.ts";
+import { copy, keep, type Cell } from "./sheet.ts";
+import type { At, Fx } from "./types.ts";
 
-export interface Picture { c: HTMLCanvasElement; w: number; h: number }
+/** Yours blue, theirs red. */
+export const RIM: readonly [string, string] = ["#2f7dff", "#ff3b3b"];
 
-/** The one color that says whose something is: yours, theirs. A light and a dark of it for a ramp. */
-export const EDGE = ["#7db4ff", "#ff5a5a"] as const;
-export const EDGE_LIGHT = ["#c9e0ff", "#ffc2b8"] as const;
-export const EDGE_DARK = ["#1f4fa8", "#9c1f2c"] as const;
+type Rgba = readonly [number, number, number, number];
+const rgba = (c: string): Rgba => {
+  const n = parseInt(c.slice(1, 7), 16);
+  return [n >> 16, (n >> 8) & 255, n & 255, c.length > 7 ? parseInt(c.slice(7), 16) : 255];
+};
+interface Picture { w: number; h: number; data: Uint8ClampedArray }
 
-const made = new Map<string, Picture>();
-/** A picture w by h pixels, painted once. Start `id` with the champion's ("grex|rocket"), so his are let go with him (`dropPictures`). */
-export function picture(id: string, w: number, h: number, paint: (g: CanvasRenderingContext2D) => void): Picture {
-  let p = made.get(id);
-  if (!p) {
-    const c = document.createElement("canvas");
-    [c.width, c.height] = [w, h];
-    paint(c.getContext("2d")!);
-    made.set(id, (p = { c, w, h }));
-  }
-  return p;
-}
-export function dropPictures(but: readonly string[]): void {
-  for (const id of made.keys()) if (!but.includes(id.slice(0, id.indexOf("|")))) made.delete(id);
-}
-/** From rows of keys, as the bosses' parts are written ("." and a space are empty). */
-export const pixels = (id: string, rows: readonly string[], palette: Readonly<Record<string, string>>): Picture =>
-  picture(id, Math.max(...rows.map((r) => r.length)), rows.length, (g) =>
-    rows.forEach((r, y) => [...r].forEach((k, x) => {
-      if (k === "." || k === " ") return;
-      g.fillStyle = palette[k]!;
-      g.fillRect(x, y, 1, 1);
-    })));
-/** One frame of a boss's own drawing (characters/<id>.ts, or his effects/<id>.ts), whole: its frame's size, so every frame lines up. */
-export const frame = (id: string, ch: Character, anim: string, i: number): Picture =>
-  picture(`${id}|${anim}|${i}`, ch.w, ch.h, (g) => {
-    const { w, h, data } = renderFrame(ch, ch.anims[anim]!.frames[i]!);
-    const pic = new ImageData(w, h);
-    pic.data.set(data);
-    g.putImageData(pic, 0, 0);
-  });
-/** The frame an animation of his is at. */
-export function frameAt(id: string, ch: Character, anim: string, ms: number, loop = ch.anims[anim]!.loop): Picture {
-  const { frames } = ch.anims[anim]!;
-  let left = loop ? ms % frames.reduce((n, f) => n + f.ms, 0) : ms;
-  let i = 0;
-  while (i < frames.length - 1 && left >= frames[i]!.ms) left -= frames[i++]!.ms;
-  return frame(id, ch, anim, i);
-}
-/** The same picture with one pixel of its side's color all round it (2 wider and taller). */
-export function edged(id: string, p: Picture, side: 0 | 1, color: string = EDGE[side]): Picture {
-  return picture(`${id}|edge${color}`, p.w + 2, p.h + 2, (g) => {
-    for (const [x, y] of [[0, 1], [2, 1], [1, 0], [1, 2]] as const) g.drawImage(p.c, x, y);
-    g.globalCompositeOperation = "source-in";
-    g.fillStyle = color;
-    g.fillRect(0, 0, p.w + 2, p.h + 2);
-    g.globalCompositeOperation = "source-over";
-    g.drawImage(p.c, 1, 1);
-  });
+/** The picture with two pixels of room all round, and a rim on what's solid in it. */
+function rimmed({ w, h, data }: Picture, color: string | null): Picture {
+  const [W, H] = [w + 4, h + 4];
+  const out = new Uint8ClampedArray(W * H * 4);
+  for (let y = 0; y < h; y++) out.set(data.subarray(y * w * 4, (y + 1) * w * 4), ((y + 2) * W + 2) * 4);
+  if (!color) return { w: W, h: H, data: out };
+  const c = rgba(color);
+  const solid = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && data[(y * w + x) * 4 + 3]! > 190;
+  for (let y = -1; y <= h; y++)
+    for (let x = -1; x <= w; x++)
+      if (!solid(x, y) && (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1))) out.set(c, ((y + 2) * W + x + 2) * 4);
+  return { w: W, h: H, data: out };
 }
 
-export interface Stamp {
-  /** Its width on the canvas, in the canvas's pixels (its height follows). */
-  w: number;
-  /** The point of the picture that's put at (x, y), 0 to 1 from its top left. Left out: its middle. */
-  ax?: number;
-  ay?: number;
-  alpha?: number;
-  /** Mirrored. */
-  flip?: boolean;
-  /** Radians, about that point. */
-  turn?: number;
-  /** Taller or flatter than it is wide: 1 is as painted. */
-  tall?: number;
+/** A drawing with its frames: `ms` of one run through it. */
+export interface Clip {
+  ms: number;
+  /** Its picture at a time (it loops, or holds its last). */
+  at(t: number, side: Side): Cell;
+  /** Makes its pictures ahead, one a step. */
+  steps: (() => void)[];
 }
-/** Puts a picture on the canvas, its pixels square and sharp. */
-export function stamp(g: CanvasRenderingContext2D, p: Picture, x: number, y: number, { w, ax = 0.5, ay = 0.5, alpha = 1, flip, turn, tall = 1 }: Stamp): void {
-  if (alpha <= 0 || w <= 0) return;
-  const h = ((w * p.h) / p.w) * tall;
-  const [was, smooth] = [g.globalAlpha, g.imageSmoothingEnabled];
-  g.globalAlpha = was * Math.min(1, alpha);
-  g.imageSmoothingEnabled = false;
-  if (!flip && !turn) g.drawImage(p.c, Math.round(x - w * ax), Math.round(y - h * ay), Math.round(w), Math.round(h));
-  else {
-    g.save();
-    g.translate(Math.round(x), Math.round(y));
-    if (turn) g.rotate(turn);
-    if (flip) g.scale(-1, 1);
-    g.drawImage(p.c, Math.round(-w * ax), Math.round(-h * ay), Math.round(w), Math.round(h));
-    g.restore();
-  }
-  g.globalAlpha = was;
-  g.imageSmoothingEnabled = smooth;
+function clip(times: readonly number[], loop: boolean, cell: (i: number, side: Side) => Cell): Clip {
+  const ms = times.reduce((a, b) => a + b, 0);
+  return {
+    ms,
+    at(t, side) {
+      let left = loop ? ((t % ms) + ms) % ms : Math.min(Math.max(0, t), ms - 1);
+      let i = 0;
+      while (left >= times[i]!) left -= times[i++]!;
+      return cell(i, side);
+    },
+    steps: ([0, 1] as const).flatMap((side) => times.map((_, i) => () => void cell(i, side))),
+  };
 }
 
-/** 0 to 1, always the same for the same two numbers: for what should look random and still be the same next frame. */
-export const chance = (seed: number, n: number): number => {
-  const s = Math.sin(seed * 127.1 + n * 311.7) * 43758.5453;
+interface How {
+  /** Without a rim: haze, glows, sparks. */
+  bare?: boolean;
+  look?: string;
+  /** Where it's put, in the drawing's pixels. Left out: its middle. */
+  foot?: readonly [number, number];
+}
+/** One of a boss's own animations. */
+export function art(ch: Character, name: string, how: How = {}): Clip {
+  const a = ch.anims[name]!;
+  const [fx, fy] = how.foot ?? [ch.w / 2, ch.h / 2];
+  const c = clip(a.frames.map((f) => f.ms), a.loop, (i, side) =>
+    keep(`fx|${ch.id}|${name}|${how.look ?? ""}|${i}|${how.bare ? "" : side}`, [fx + 2, fy + 2], () => rimmed(renderFrame(ch, a.frames[i]!, { look: how.look }), how.bare ? null : RIM[side])));
+  return { ...c, ms: animLength(a) };
+}
+
+/** Sets a pixel of a picture painted here, from its middle. */
+export type Dot = (x: number, y: number, color: string) => void;
+/** A picture painted here, `w` by `h` of the drawings' pixels (32 a square), about its middle: `paint` draws frame `i`, `u` 0 to 1 through it. */
+export function painted(id: string, size: readonly [number, number], frames: { n: number; ms: number; loop?: true }, paint: (dot: Dot, u: number, i: number, side: Side) => void, bare = false): Clip {
+  const [w, h] = size;
+  return clip(Array<number>(frames.n).fill(frames.ms), !!frames.loop, (i, side) =>
+    keep(`fx|${id}|${i}|${side}`, [w / 2 + 2, h / 2 + 2], () => {
+      const data = new Uint8ClampedArray(w * h * 4);
+      paint((x, y, color) => {
+        const [X, Y] = [Math.round(x + w / 2 - 0.5), Math.round(y + h / 2 - 0.5)];
+        if (X >= 0 && Y >= 0 && X < w && Y < h) data.set(rgba(color), (Y * w + X) * 4);
+      }, i / frames.n, i, side);
+      return rimmed({ w, h, data }, bare ? null : RIM[side]);
+    }));
+}
+
+/** Puts a clip down with its middle at `at`. `size`: this many times its own. `flip`: upside down (a rocket going down the screen). */
+export function stamp(fx: Fx, c: Clip, at: At, o: { t?: number; size?: number; flip?: boolean; alpha?: number } = {}): void {
+  const { ctx } = fx;
+  const [was, smooth] = [ctx.globalAlpha, ctx.imageSmoothingEnabled];
+  ctx.imageSmoothingEnabled = false;
+  if (o.alpha !== undefined) ctx.globalAlpha = was * Math.max(0, Math.min(1, o.alpha));
+  const s = (fx.sq / SQUARE) * (o.size ?? 1);
+  const cell = c.at(o.t ?? fx.ms, fx.side);
+  if (o.flip) {
+    ctx.save();
+    ctx.translate(Math.round(at.x), Math.round(at.y));
+    ctx.scale(1, -1);
+    copy(ctx, cell, 0, 0, s);
+    ctx.restore();
+  } else copy(ctx, cell, at.x, at.y, s);
+  ctx.globalAlpha = was;
+  ctx.imageSmoothingEnabled = smooth;
+}
+
+/** Something thrown from the champion's hands to a piece, over `ms`, in an arc this many squares high: where it is now, or null once it's there. */
+export function thrown(fx: Fx, from: At, to: At, ms: number, arc = 0.6): At | null {
+  const u = fx.ms / ms;
+  if (u >= 1) return null;
+  return { x: from.x + (to.x - from.x) * u, y: from.y - 0.5 * fx.sq + (to.y - from.y + 0.5 * fx.sq) * u - Math.sin(u * Math.PI) * arc * fx.sq };
+}
+
+/** The same number for the same two, 0 to 1. */
+export const hash = (a: number, b: number): number => {
+  const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
   return s - Math.floor(s);
 };
-export const clamp = (v: number): number => Math.max(0, Math.min(1, v));
-/** How far along from `a` to `b` ms, 0 to 1. */
-export const along = (ms: number, a: number, b: number): number => clamp((ms - a) / (b - a));
-export const easeOut = (t: number): number => 1 - (1 - t) ** 3;
-export const easeIn = (t: number): number => t * t * t;
-/** Fast past its end and back to it. */
-export const spring = (t: number): number => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
-export const mix = (a: number, b: number, t: number): number => a + (b - a) * t;

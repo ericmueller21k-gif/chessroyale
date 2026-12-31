@@ -1,7 +1,7 @@
 /** Boingo's looks: his cream pie, the cream a pied piece is stuck in, and the Funhouse's crooked mirrors. */
 import { PIE_FACE, PIE_FLY, PIE_FREEZE } from "../../characters/effects/boingo.ts";
-import { between, drawn, film, off } from "./kit/film.ts";
-import { chance, spring } from "./stamp.ts";
+import { between, drawn, film, off } from "./film.ts";
+import { chance, spring } from "./ease.ts";
 import type { At, Fx, Look } from "./types.ts";
 
 const FLY = film("clown", PIE_FLY, "fly");
@@ -75,17 +75,19 @@ export const LOOKS: Record<string, Look> = {
       },
     },
   },
-  stuck: {
+  "on:stuck": {
     worn: {
       draw(fx, at, left) {
         const t = fx.ms - PIE_MS;
         if (t < 0) return;
         const here = off(fx, at, 0, -0.1);
         if (t < HEAP.ms) HEAP.play(fx, here, t);
-        else if (left < 7) SLIDE.play(fx, here, (1 - left / 7) * SLIDE.ms);
+        else if (left < 0.35) SLIDE.play(fx, here, (1 - left / 0.35) * SLIDE.ms);
         else STUCK.play(fx, here, t, 1, { loop: true });
       },
     },
   },
   funhouse: { touch: { ms: MIRROR_MS + 220, still: true, draw: (fx, _, to) => to.forEach((p, i) => mirror(fx, p, i)) } },
 };
+/** His own moves for them. */
+export const CAST = { passive: "pieThrow", ult: "funhouse" };

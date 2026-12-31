@@ -1,10 +1,11 @@
 /**
- * Little animations for the champions' looks, over stamp.ts: a boss's own effect (characters/effects/), or a few pictures painted by code,
- * each frame edged in its side's color once and then only stamped.
+ * Little animations for the champions' looks, on the shared sheets (sheet.ts): a boss's own effect (characters/effects/), or a few pictures painted by code,
+ * each frame edged in its side's color once and then only copied.
  */
-import { animLength, lazyParts, type Character, type Frame } from "../../../characters/sprite.ts";
-import { edged, EDGE, frameAt, mix, stamp } from "../stamp.ts";
-import type { At, Fx } from "../types.ts";
+import { animLength, lazyParts, renderFrame, type Character, type Frame } from "../../characters/sprite.ts";
+import { EDGE, mix } from "./ease.ts";
+import { copy, keep } from "./sheet.ts";
+import type { At, Fx } from "./types.ts";
 
 export interface Show { loop?: true; tall?: number; alpha?: number; flip?: boolean; turn?: number }
 export interface Film {
@@ -27,25 +28,33 @@ interface How {
 /** `who`: the champion's id, so his pictures go with him. */
 export function film(who: string, ch: Character, anim: string, how: How = {}): Film {
   const { per = 32, foot = [ch.w / 2, ch.h / 2], edge, plain } = how;
-  const inSide = ([0, 1] as const).map((side) => (edge ? { ...ch, halo: undefined, palette: { ...ch.palette, [edge]: EDGE[side] } } : { ...ch, halo: undefined }));
+  const inSide = ([0, 1] as const).map((side) => ({ ...ch, halo: edge || plain ? undefined : EDGE[side], palette: edge ? { ...ch.palette, [edge]: EDGE[side] } : ch.palette }));
   return {
     get ms() { return animLength(ch.anims[anim]!); },
-    play(fx, at, ms, big = 1, { loop, ...show } = {}) {
-      if (ms < 0 || (ms >= this.ms && !loop)) return;
-      const id = `${who}|${ch.id}${edge ? fx.side : ""}`;
-      const a = ch.anims[anim]!;
-      const p = frameAt(id, inSide[fx.side]!, anim, ms, loop ?? false);
-      const rim = edge || plain ? 0 : 1;
-      const pic = rim ? edged(`${id}|${anim}|${frameNo(a.frames, ms, !!loop)}`, p, fx.side) : p;
-      stamp(fx.ctx, pic, at.x, at.y, { w: (pic.w / per) * fx.sq * big, ax: (foot[0] + rim) / pic.w, ay: (foot[1] + rim) / pic.h, ...show });
+    play({ ctx: g, sq, side }, at, ms, big = 1, { loop, tall = 1, alpha = 1, flip, turn = 0 } = {}) {
+      const { frames } = ch.anims[anim]!;
+      const long = this.ms;
+      if (ms < 0 || (ms >= long && !loop) || alpha <= 0 || big <= 0) return;
+      let left = ms % long;
+      let i = 0;
+      while (i < frames.length - 1 && left >= frames[i]!.ms) left -= frames[i++]!.ms;
+      const cell = keep(`${who}|${ch.id}|${anim}|${i}|${plain ? "" : side}`, foot, () => renderFrame(inSide[side]!, frames[i]!));
+      const [was, smooth, s] = [g.globalAlpha, g.imageSmoothingEnabled, (sq / per) * big];
+      g.imageSmoothingEnabled = false;
+      g.globalAlpha = was * Math.min(1, alpha);
+      if (tall === 1 && !flip && !turn) copy(g, cell, at.x, at.y, s);
+      else {
+        g.save();
+        g.translate(Math.round(at.x), Math.round(at.y));
+        if (turn) g.rotate(turn);
+        g.scale(flip ? -1 : 1, tall);
+        copy(g, cell, 0, 0, s);
+        g.restore();
+      }
+      g.globalAlpha = was;
+      g.imageSmoothingEnabled = smooth;
     },
   };
-}
-function frameNo(frames: readonly Frame[], ms: number, loop: boolean): number {
-  let left = loop ? ms % frames.reduce((n, f) => n + f.ms, 0) : ms;
-  let i = 0;
-  while (i < frames.length - 1 && left >= frames[i]!.ms) left -= frames[i++]!.ms;
-  return i;
 }
 
 export type Dot = (x: number, y: number, key: string) => void;

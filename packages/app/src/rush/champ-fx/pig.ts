@@ -1,7 +1,7 @@
 /** Wrangler's looks: his rope, its loop, and the crack at the end of it. */
 import { LASSO_HIT } from "../../characters/effects/pig.ts";
-import { between, disc, drawn, film, off, type Film } from "./kit/film.ts";
-import { along, chance, easeOut, mix } from "./stamp.ts";
+import { between, disc, drawn, film, off, type Film } from "./film.ts";
+import { along, chance, easeOut, mix } from "./ease.ts";
 import { BODY, CHEST, type At, type Fx, type Look } from "./types.ts";
 
 const ROPE = { a: "#ecc47c", b: "#c58f4b", c: "#7a4f22", w: "#fffbe8", y: "#ffd451", d: "#d9c3a0", D: "#b0926a" };

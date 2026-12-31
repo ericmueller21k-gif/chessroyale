@@ -1,7 +1,7 @@
 /** Chub & Chirp's looks: the bounce of their leapfrog, and the carrots they plant. */
 import { CARROT_FLY, CARROT_PATCH } from "../../characters/effects/hopper.ts";
-import { between, disc, drawn, film, off } from "./kit/film.ts";
-import { along, chance, easeOut } from "./stamp.ts";
+import { between, disc, drawn, film, off } from "./film.ts";
+import { along, chance, easeOut } from "./ease.ts";
 import { BODY, CHEST, type Look } from "./types.ts";
 
 const BONK = { w: "#ffffff", y: "#ffd451", Y: "#e09a1c", d: "#d9c3a0", D: "#b0926a" };

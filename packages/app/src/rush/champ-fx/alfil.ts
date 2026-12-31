@@ -1,7 +1,7 @@
 /** Alfil's looks: his gold-ringed tusks, the ground jumping under his stomp, and the stars a thrown piece sees. */
 import { DIZZY } from "../../characters/effects/chandy.ts";
-import { between, disc, drawn, film, off } from "./kit/film.ts";
-import { along, chance, easeOut } from "./stamp.ts";
+import { between, disc, drawn, film, off } from "./film.ts";
+import { along, chance, easeOut } from "./ease.ts";
 import { BODY, CHEST, FEET, type Look } from "./types.ts";
 
 const IVORY = { a: "#fff8e4", b: "#e6d3a8", c: "#b7976a", g: "#f2c14e", G: "#a86a12", w: "#ffffff", y: "#ffd451", d: "#cdb18a", D: "#8f7350", e: "#000000" };
@@ -81,5 +81,5 @@ export const LOOKS: Record<string, Look> = {
       },
     },
   },
-  frozen: { worn: { draw: (fx, at, left) => STARS.play(fx, off(fx, at, 0, -0.42), fx.ms, 1.1, { loop: true, alpha: Math.min(1, left / 5) }) } },
+  "on:frozen": { worn: { draw: (fx, at, left) => STARS.play(fx, off(fx, at, 0, -0.42), fx.ms, 1.1, { loop: true, alpha: Math.min(1, left / 0.12) }) } },
 };

@@ -1,7 +1,7 @@
 /** Bramble's looks: the honey bubble he blows round a piece, the comb he lays, and the honey that holds whoever steps in it. */
 import { HONEY_COMB, HONEY_LUMP, combAnim } from "../../characters/effects/bramble-trap.ts";
-import { between, disc, drawn, film, off } from "./kit/film.ts";
-import { chance, clamp, easeOut } from "./stamp.ts";
+import { between, disc, drawn, film, off } from "./film.ts";
+import { chance, clamp, easeOut } from "./ease.ts";
 import { BODY, CHEST, type At, type Fx, type Look } from "./types.ts";
 
 const HONEY = { e: "#000000", a: "#ffc24a70", b: "#ffd97a90", c: "#fff2bc", w: "#ffffff", g: "#f2a51c", G: "#b8690c" };
@@ -38,22 +38,25 @@ function splash(fx: Fx, at: At, t: number, n = 9): void {
 }
 
 const BLOWN = 240;
-/** Steps before he sets it down that the bubble bursts. */
-const POPS = 3;
+/** The last part of the way, when the bubble bursts. */
+const POPS = 0.15;
+/** Squares off the ground. */
+const UP = 0.5;
 export const LOOKS: Record<string, Look> = {
   bubble: {
     touch: {
       ms: BLOWN,
       draw(fx, from, to) {
         const t = fx.ms / BLOWN;
-        for (const p of to) BUBBLE.play(fx, between(off(fx, from, 0, CHEST), off(fx, p, 0, BODY), easeOut(t)), fx.ms, 0.3 + 0.75 * t, { loop: true });
+        for (const p of to) BUBBLE.play(fx, between(off(fx, from, 0, CHEST), off(fx, p, 0, BODY - UP * t), easeOut(t)), fx.ms, 0.3 + 0.75 * t, { loop: true });
       },
     },
   },
-  lifted: {
+  "on:lifted": {
     worn: {
+      lift: UP,
       draw(fx, at, left) {
-        const mid = off(fx, at, 0, BODY);
+        const mid = off(fx, at, 0, BODY - UP);
         if (left > POPS) return fx.ms < BLOWN ? undefined : BUBBLE.play(fx, mid, fx.ms, 1.05, { loop: true });
         splash(fx, mid, clamp(1 - left / POPS) * 0.7 + 0.1);
       },
@@ -63,11 +66,11 @@ export const LOOKS: Record<string, Look> = {
     field: { under: true, draw: (fx, at) => (fx.ms < SPREAD.ms ? SPREAD.play(fx, at, fx.ms, 1.12) : COMB.play(fx, at, fx.ms, 1.12, { loop: true })) },
     end: { ms: DRY.ms, draw: (fx, at, why) => (why === "time" ? DRY.play(fx, at, fx.ms, 1.12) : splash(fx, at, fx.ms / 420, 7)) },
   },
-  stuck: {
+  "on:stuck": {
     worn: {
       draw(fx, at, left) {
         if (fx.ms < SEAL.ms) SEAL.play(fx, at, fx.ms);
-        else if (left < 8) TORN.play(fx, at, (1 - left / 8) * TORN.ms);
+        else if (left < 0.1) TORN.play(fx, at, (1 - left / 0.1) * TORN.ms);
         else HELD.play(fx, at, fx.ms, 1, { loop: true });
       },
     },

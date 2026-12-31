@@ -16,7 +16,7 @@ const ctx = new Proxy({ globalAlpha: 1, imageSmoothingEnabled: false, canvas: {}
 }) as unknown as CanvasRenderingContext2D;
 beforeAll(() => {
   vi.stubGlobal("document", { createElement: canvas });
-  vi.stubGlobal("ImageData", class { constructor(readonly data: Uint8ClampedArray, readonly width: number, readonly height: number) {} });
+  vi.stubGlobal("ImageData", class {});
 });
 afterAll(() => vi.unstubAllGlobals());
 
@@ -34,13 +34,13 @@ describe.each(WHO)("%s", (id) => {
       for (const side of [0, 1] as const) {
         copies = 0;
         for (let ms = 0; ms < 2000; ms += 45) {
-          const fx: Fx = { ctx, sq: 40, ms, side, seed: 7, up: side ? -1 : 1 };
+          const fx: Fx = { ctx, sq: 40, ms, side, seed: 7, up: side ? -1 : 1, board: { x: 0, y: 0 } };
           const left = 1 - ms / 2000;
           if (look.touch && ms < look.touch.ms) look.touch.draw(fx, { x: 60, y: 260 }, [at, { x: 20, y: 60 }]);
           look.shot?.(fx, at);
           look.field?.draw(fx, at, { w: 18, h: 18 }, left);
           look.wall?.(fx, at, 40, left);
-          look.worn?.draw(fx, at, left * 40);
+          look.worn?.draw(fx, at, left);
           for (const why of ["hit", "used", "time", "broken"] as const) if (look.end && ms < look.end.ms) look.end.draw(fx, at, why);
         }
         expect(copies, `${name} draws`).toBeGreaterThan(5);
