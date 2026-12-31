@@ -24,6 +24,8 @@ export interface Look {
   field?: { under?: boolean; draw(fx: Fx, at: At, half: { w: number; h: number }, left: number): void };
   /** Across files, from its left end; `life` 1 to 0 as it's broken. */
   wall?(fx: Fx, at: At, width: number, life: number): void;
-  /** A shot's burst, a field's or a wall's end. */
+  /** What a piece wears while a status of his is on it, for a look named "on:<status>". `left`: 1 to 0. */
+  worn?: { under?: boolean; draw(fx: Fx, at: At, left: number): void };
+  /** A shot's burst, a field's or a wall's end, and a field doing its thing to a piece ("hit", at the piece). */
   end?: { ms: number; draw(fx: Fx, at: At, why: "hit" | "used" | "time" | "broken"): void };
 }

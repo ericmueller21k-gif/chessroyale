@@ -19,6 +19,15 @@ const cover = [art(PAINT_SPLASH, "landA", { pal }), art(PAINT_SPLASH, "holdA", {
 const off = art(PAINT_DRIP, "drip", { pal });
 /** A splash spreading over a piece at `t`. */
 const spread = (fx: Fx, at: At, [land, hold]: readonly [Clip, Clip], t: number, size: number) => stamp(fx, t < SPREAD ? land : hold, at, { t, size });
+/** A puddle of his yellow under a slowed piece's feet. */
+const puddle = painted("smudgy-puddle", [40, 22], { n: 2, ms: 400, loop: true }, (dot, _, i) => {
+  for (let y = -9; y <= 9; y++)
+    for (let x = -18; x <= 18; x++) {
+      const a = Math.atan2(y * 2, x);
+      const d = Math.hypot(x, y * 2) / (14.5 + Math.sin(a * 5 + i * 0.5) * 2.2);
+      if (d <= 1) dot(x, y, d > 0.9 ? "#2a1c06" : y > 4 ? "#b97c06" : x + y * 2 < -9 && d > 0.6 ? "#fff48c" : "#f7c60f");
+    }
+});
 /** Drops of it thrown out all round. */
 const drops = painted("smudgy-drops", [72, 72], { n: 7, ms: 60 }, (dot, u, i, side) => {
   const { P, R, K } = TINT[side];
@@ -47,6 +56,7 @@ export const LOOKS: Record<string, Look> = {
       },
     },
   },
+  "on:slowed": { worn: { under: true, draw: (fx, at) => stamp(fx, puddle, { x: at.x, y: at.y + 0.36 * fx.sq }) } },
   // It's covered in one go, and comes out from under the paint as his.
   repaint: {
     touch: {
@@ -62,4 +72,4 @@ export const LOOKS: Record<string, Look> = {
     },
   },
 };
-export const STEPS = [blob, drip, ...splashes.flat(), ...cover, off, drops].flatMap((c) => c.steps);
+export const STEPS = [blob, drip, ...splashes.flat(), ...cover, off, drops, puddle].flatMap((c) => c.steps);

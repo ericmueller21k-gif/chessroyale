@@ -8,7 +8,7 @@ const foot = [16, MOONBEAM.h - 16] as const;
 const fall = art(MOONBEAM, "fall", { bare: true, foot });
 const hit = art(MOONBEAM, "hit", { bare: true, foot });
 const FADE = 160;
-const MS = fall.ms + hit.ms + 420;
+const MS = fall.ms + hit.ms + FADE + 60;
 
 const PALE = ["#fffdf0", "#fff0a8", "#e3c66a", "#a88a3c"];
 /** A crescent over the stunned piece, in his side's rim. */
@@ -48,17 +48,18 @@ function beam(fx: Fx, at: At): void {
   else if (t < hit.ms + FADE) stamp(fx, hit, at, { t, alpha: 1 - (t - hit.ms) / FADE });
   if (t >= 0 && t < ring.ms) stamp(fx, ring, at, { t });
   ctx.restore();
-  if (t > 80) stamp(fx, crescent, { x: at.x, y: Math.max(board.y + 0.3 * sq, at.y - (0.72 + Math.min(1, (t - 80) / 120) * 0.12) * sq) }, { alpha: (MS - fx.ms) / 120 });
 }
 
 export const LOOKS: Record<string, Look> = {
   moonbeam: { touch: { ms: MS, draw: (fx, _, to) => to.forEach((at) => beam(fx, at)) } },
+  // Stunned: a crescent rocking over its head.
+  "on:frozen": { worn: { draw: (fx, at, left) => stamp(fx, crescent, { x: at.x + Math.sin(fx.ms / 160) * 0.08 * fx.sq, y: Math.max(fx.board.y + 0.3 * fx.sq, at.y - 0.84 * fx.sq) }, { alpha: left * 8 }) } },
   fullmoon: {
     touch: {
       ms: MS,
       draw(fx, from, to) {
         // (Each beam's moon is where the last one's was, so it hangs there from the first to the end of the last.)
-        stamp(fx, moon, { x: from.x, y: Math.max(fx.board.y + 0.6 * fx.sq, from.y - 1.9 * fx.sq) });
+        stamp(fx, moon, { x: from.x, y: Math.max(fx.board.y + 0.6 * fx.sq, from.y - 1.75 * fx.sq) }, { size: 0.75 });
         for (const at of to) beam(fx, at);
       },
     },

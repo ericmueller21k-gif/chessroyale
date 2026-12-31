@@ -54,7 +54,9 @@ export const LOOKS: Record<string, Look> = {
         else stamp(fx, left < 0.25 ? dying : burn, at, { t: fx.ms - land.ms, size });
       },
     },
-    end: { ms: out.ms, draw: (fx, at) => stamp(fx, out, at, { size: 0.9 }) },
+    end: { ms: out.ms, draw: (fx, at, why) => void (why !== "hit" && stamp(fx, out, at, { size: 0.9 })) },
   },
+  // (Held by the hoop round it: nothing more on the piece.)
+  "on:stuck": { worn: { draw() {} } },
 };
 export const STEPS = [balloon, pop, land, burn, dying, out].flatMap((c) => c.steps);

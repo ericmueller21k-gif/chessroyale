@@ -1,6 +1,7 @@
 /** Ginger's: his snowball, and the blizzard that blows across his half of the board. */
+import { ICE_OVERLAY } from "../../characters/effects/ginger.ts";
 import { canvas, inEllipse, roundLight, shade } from "../../characters/paint.ts";
-import { hash, painted, rows, stamp, thrown } from "./stamp.ts";
+import { art, hash, painted, rows, stamp, thrown } from "./stamp.ts";
 import type { Look } from "./types.ts";
 
 const SNOW: Record<string, string> = { D: "#9db3c8", C: "#d3e1ee", c: "#f4f8fc", w: "#ffffff" };
@@ -29,6 +30,7 @@ const burst = painted("ginger-burst", [46, 46], { n: 6, ms: 50 }, (dot, u, i) =>
   }
 });
 
+const ice = art(ICE_OVERLAY, "frozen");
 const BLOW = 950;
 /** The front: a ragged bank of cloud, four squares deep and a square and a half wide. */
 const front = painted("ginger-front", [56, 136], { n: 1, ms: BLOW }, (dot) => {
@@ -97,5 +99,6 @@ export const LOOKS: Record<string, Look> = {
       },
     },
   },
+  "on:frozen": { worn: { draw: (fx, at) => stamp(fx, ice, { x: at.x, y: at.y - 0.05 * fx.sq }, { size: 1.05 }) } },
 };
-export const STEPS = [ball, burst, front, drift].flatMap((c) => c.steps);
+export const STEPS = [ball, burst, ice, front, drift].flatMap((c) => c.steps);
