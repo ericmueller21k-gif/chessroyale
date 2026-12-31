@@ -26475,6 +26475,16 @@ button.sq-tiny {
 .dv-pz-stars .dv-pz-hollow {
   fill: none;
 }
+/* (Over a board under 200 px wide, a 320 px phone's, the word gives way to the stars, all in 10 px letters: 256 px is that board, the head and Retry.) */
+@container (max-height: 255.9px) {
+  .dv-pz-head,
+  .dv-pz-stars {
+    font-size: 10px;
+  }
+  .dv-pz-level > .fit {
+    display: none;
+  }
+}
 .dv-pz-retry:disabled {
   cursor: default;
 }
