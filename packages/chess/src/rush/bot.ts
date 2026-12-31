@@ -16,6 +16,8 @@ export interface BotMemory {
   move: number;
   /** What it's about to send, in order. */
   plan: Send[];
+  /** The card it's about to play, once its arrow is on the file. */
+  playing: { card: CardId; file: number } | null;
   /** What it's saving the bar for: a piece, or a big card. */
   want: PieceId | null;
   saving: CardId | null;
@@ -30,7 +32,7 @@ export interface BotMemory {
   answered: Record<number, number>;
 }
 
-export const newBotMemory = (seed: number): BotMemory => ({ rng: seed >>> 0, think: 20, move: 0, plan: [], want: null, saving: null, until: 0, passed: null, rest: 0, seen: {}, answered: {} });
+export const newBotMemory = (seed: number): BotMemory => ({ rng: seed >>> 0, think: 20, move: 0, plan: [], playing: null, want: null, saving: null, until: 0, passed: null, rest: 0, seen: {}, answered: {} });
 
 /** What answers each piece, best first. */
 const ANSWERS: Readonly<Record<PieceId | "tiny", readonly PieceId[]>> = {
@@ -67,7 +69,9 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
   const pick = (n: number): number => roll(dice, n);
   try {
     for (const u of b.units) if (u.side !== side && !has(u, "hidden")) memory.seen[u.id] ??= b.tick;
-    if (!s.winding && b.tick >= memory.think) {
+    // One it has let go waits for room: for two seconds, and then it thinks again.
+    if (s.winding?.waits !== undefined) return b.tick - s.winding.since > 40 ? [{ side, do: "drop" }] : [];
+    if (!s.winding && !memory.playing && b.tick >= memory.think) {
       memory.think = b.tick + how.think + pick(how.think);
       const answer = defend(b, side, how.sees, memory, pick, how.wrong);
       // An answer comes before an attack that hasn't started.
@@ -78,19 +82,29 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
         if (resting && idle(b, side)) {
           // It goes easy on someone who isn't answering yet, cards and all.
         } else if (memory.saving || pick(100) < how.cards) {
-          const card = playCard(b, side, memory, how.care, pick);
-          if (card) {
+          memory.playing = playCard(b, side, memory, how.care, pick);
+          if (memory.playing) {
             if (idle(b, side)) memory.rest = b.tick + how.restIdle;
             memory.saving = null;
-            return card;
           }
         }
-        if (!memory.plan.length) memory.plan = rescue(b, side, pick);
-        if (!memory.plan.length && !memory.saving && !resting) {
+        if (!memory.playing && !memory.plan.length) memory.plan = rescue(b, side, pick);
+        if (!memory.playing && !memory.plan.length && !memory.saving && !resting) {
           memory.plan = attack(b, side, how.keep, memory, pick);
           if (memory.plan.length) memory.rest = b.tick + (idle(b, side) ? how.restIdle : how.rest);
         }
       }
+    }
+    const walk = (file: number): Command[] => {
+      if (b.tick < memory.move) return [];
+      memory.move = b.tick + how.aim;
+      return [{ side, do: "aim", file: s.aim + Math.sign(file - s.aim) }];
+    };
+    if (memory.playing && !s.winding) {
+      const { card, file } = memory.playing;
+      if (s.aim !== file) return walk(file);
+      memory.playing = null;
+      return [{ side, do: "card", card }];
     }
     const next = memory.plan[0];
     if (!next) return [];
@@ -101,11 +115,7 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
       memory.plan.shift();
       return [{ side, do: "send" }];
     }
-    if (s.aim !== next.file) {
-      if (b.tick < memory.move) return [];
-      memory.move = b.tick + how.aim;
-      return [{ side, do: "aim", file: s.aim + Math.sign(next.file - s.aim) }];
-    }
+    if (s.aim !== next.file) return walk(next.file);
     return s.bar >= cost * Math.max(1, next.notches - 1) ? [{ side, do: "wind", piece: next.piece }] : [];
   } finally {
     memory.rng = dice.rng;
@@ -250,7 +260,7 @@ function saveUp(b: Battle, side: Side, saves: number, memory: BotMemory, pick: P
 }
 
 /** The card that would do the most right now, on the file where it does it, if that's `care` percent of its cost. With one it has saved for, only that one. */
-function playCard(b: Battle, side: Side, memory: BotMemory, care: number, pick: Pick): Command[] | null {
+function playCard(b: Battle, side: Side, memory: BotMemory, care: number, pick: Pick): BotMemory["playing"] {
   const only = memory.saving;
   const s = b.sides[side];
   let best: { card: CardDef; file: number; worth: number } | null = null;
@@ -266,8 +276,7 @@ function playCard(b: Battle, side: Side, memory: BotMemory, care: number, pick: 
     }
   }
   if (!best) return null;
-  const file = best.card.aim === "file" ? best.file : s.aim;
-  return [{ side, do: "aim", file }, { side, do: "card", card: best.card.id }];
+  return { card: best.card.id, file: best.card.aim === "file" ? best.file : s.aim };
 }
 
 /** What a piece is worth to its side now: more the nearer it is to crossing, little once it has stopped or turned. */

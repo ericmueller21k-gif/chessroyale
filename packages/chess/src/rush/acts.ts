@@ -1,7 +1,7 @@
 import { RUSH } from "@chessroyale/core";
 import { heroOf } from "./heroes.ts";
 import { FILES, RANKS, SQUARE, type Battle, type RushEvent, type Side, type StatusId, type Unit, type UnitKind } from "./types.ts";
-import { forward, has, isHero, isTurned, unitDef } from "./units.ts";
+import { forward, has, isHero, isTurned, unitDef, untouchable } from "./units.ts";
 
 /** What pieces and cards do to each other: the few verbs everything is made of. */
 
@@ -40,6 +40,24 @@ export function spawn(b: Battle, ev: RushEvent[], side: Side, kind: UnitKind, x:
   return u;
 }
 
+/** The friend a piece standing here would be on top of, if any. A hand and its friends walk through each other. */
+export function friendAt(b: Battle, side: Side, kind: UnitKind, x: number, y: number): Unit | undefined {
+  const { radius } = unitDef(b, side, kind);
+  return b.units.find((u) => {
+    const both = radius + unitDef(b, side, u.kind).radius;
+    return u.side === side && !untouchable(u) && kind !== "hand" && u.kind !== "hand" && Math.abs(u.y - y) < both && Math.abs(u.x - x) < Math.round((both * RUSH.lane) / 100);
+  });
+}
+
+/** Where a piece a card or a hero sends lands: `y`, or in front of the friends standing there. With one of theirs in the way, or no room short of the last 2 ranks, it's `y` all the same, and they're eased apart. */
+export function landing(b: Battle, side: Side, kind: UnitKind, x: number, y: number): number {
+  const way = forward(side);
+  let at = y;
+  for (let u = friendAt(b, side, kind, x, at); u; u = friendAt(b, side, kind, x, at)) at = u.y + way * (unitDef(b, side, kind).radius + unitDef(b, side, u.kind).radius);
+  const past = (at - homeY(1 - side as Side)) * way > -2 * SQUARE || (at !== y && b.units.some((u) => u.side !== side && Math.abs(u.x - x) < SQUARE / 2 && (u.y - y) * way > 0 && (at - u.y) * way > -SQUARE));
+  return past ? y : at;
+}
+
 export const homeY = (side: Side): number => (side === 0 ? RUSH.startY : LENGTH - RUSH.startY);
 
 /** Turns a piece around to walk home. A rook, a fork, a hero and a shielded piece can't be turned, and one already going home stays that way. */
@@ -64,12 +82,13 @@ export function strike(ev: RushEvent[], u: Unit, amount: number): void {
   ev.push({ e: "hurt", unit: u.id, amount });
 }
 
-export function rewind(b: Battle, ev: RushEvent[], u: Unit, notches: number): void {
+/** `by`: the hand that wound it; 0 for a card. */
+export function rewind(b: Battle, ev: RushEvent[], u: Unit, notches: number, by = 0): void {
   const before = u.wind;
   u.wind = Math.max(0, Math.min(u.maxWind, u.wind + notches * unitDef(b, u.side, u.kind).windPerNotch));
   if (u.wind > before) {
     u.idle = 0;
-    ev.push({ e: "wound", unit: u.id, by: u.wind - before });
+    ev.push({ e: "wound", unit: u.id, by });
   }
 }
 
