@@ -76,12 +76,14 @@ is worth far more than it looks, because it pushes him across.
 
 **Pieces turned around:** every piece comes back after `RUSH.turnedFor` steps (a queen after `RUSH.queen.back`, 2 seconds) and is never turned twice (`back` counts it, 0 once it's done). A queen loses no wind meanwhile. It walks back at `RUSH.turnedSpeed` percent of its speed, and a clock goes off
 instead (`turnHome` in `acts.ts`). In a line only the strongest `RUSH.pushers` push. What each piece is worth and what answers it is in the report.
-Life follows an order a test holds (passed pawn least, queen most). The computer answers a crowd at once (`thin`) and leaves a file two of its own wait on (`jammed`), also when it goes after a champion.
+Life follows an order a test holds (passed pawn least, queen most). The computer answers a crowd at once (`thin`) and leaves a file two of its own wait on (`jammed`), also when it goes after a champion. It sends
+at most three to a crowd's file, or two computers can go on forever.
 The computer's opening is `OPENS` in `bot.ts`, and `quiet` in `RUSH.bot` is how long it waits before a light piece (`light`).
 
 **The numbers** are `RUSH` in `packages/core/src/settings.ts`, and the cards' prices `cards/price.ts`. After a change to either, or to the battle or the
 computer, run `npx tsx packages/sim/scripts/rush-balance.ts levels`, `mains`, `decks` and `field` (about a minute each) and compare with
-`reports/rush-balance.md`. The players it uses are in `packages/sim/src/rush/`.
+`reports/rush-balance.md`. The players it uses are in `packages/sim/src/rush/`. Six of them only tap and never look (`TAPPERS`): a test holds how
+often they may win, so run `levels` after any change to the computer. The meter's speed is by level (`bar.byLevel`).
 
 ## Champions
 
