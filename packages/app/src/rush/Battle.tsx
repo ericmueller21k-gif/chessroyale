@@ -81,8 +81,9 @@ function Fig({ piece, ready }: { piece: PieceId; ready: boolean }) {
       const px = Math.round(Math.min(c.offsetWidth, c.offsetHeight) * Math.min(3, devicePixelRatio || 1));
       if (!px) return;
       c.width = c.height = px;
-      // (Its face to us. The tallest, the queen, is 44 of the drawing's pixels.)
-      drawFigure(c.getContext("2d")!, { kind: piece, side: 0, state: "walk", t: 0, px: ART * Math.max(1, px / 46), x: px / 2, y: px * 0.94, up: false, wind: 0 });
+      // (Its face to us. No piece reaches more than 48 of the drawing's pixels over its feet or 8 under them, so 60 hold any of them whole with a little room.)
+      const scale = px / 60;
+      drawFigure(c.getContext("2d")!, { kind: piece, side: 0, state: "walk", t: 0, px: ART * scale, x: px / 2, y: 50 * scale, up: false, wind: 0 });
     };
     draw();
     const sized = new ResizeObserver(draw);
@@ -123,7 +124,7 @@ function OneBattle({ decks, skill, onBack, still, again }: RushBattleProps & { a
   const [phase, setPhase] = useState<Phase>("loading");
   const [count, setCount] = useState(3);
   const [picked, setPicked] = useState<PieceId>("pawn");
-  const [note, setNote] = useState<{ text: string; side?: 0 | 1; n: number } | null>(null);
+  const [note, setNote] = useState<{ text: string; side?: 0 | 1; right?: boolean; n: number } | null>(null);
   const [hint, setHint] = useState<Hint | null>(null);
   /** The level just reached, shown large over the board for a moment. */
   const [risen, setRisen] = useState<number | null>(null);
@@ -218,7 +219,7 @@ function OneBattle({ decks, skill, onBack, still, again }: RushBattleProps & { a
       painter.hear(events, run, performance.now());
       sound(events);
       for (const e of events) {
-        if (e.e === "card") setNote({ text: cardDef(e.card).name, side: e.side, n: ++n });
+        if (e.e === "card") setNote({ text: cardDef(e.card).name, side: e.side, right: e.file < FILES / 2, n: ++n });
         else if (e.e === "level") setRisen(e.level);
         else if (e.e === "refused" && e.side === 0) {
           const el = fill.current?.parentElement;
@@ -328,7 +329,7 @@ function OneBattle({ decks, skill, onBack, still, again }: RushBattleProps & { a
   }, [risen]);
 
   // Pointers and keys, heard by the window: a finger or a mouse that leaves the piece is still followed.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const boxOf = (piece: PieceId) => tray.current?.querySelector(`[data-piece="${piece}"]`)?.getBoundingClientRect();
     const move = (e: PointerEvent) => {
       const p = winder.press;
@@ -477,7 +478,7 @@ function OneBattle({ decks, skill, onBack, still, again }: RushBattleProps & { a
         {phase === "loading" && <div class="rb-over rb-wait">{WORDS.loading}</div>}
         <canvas class="rb-canvas" ref={canvas} aria-hidden="true" />
         {note && phase === "on" && (
-          <div key={note.n} class={`rb-note${note.side === 0 ? " you" : note.side === 1 ? " them" : ""}`}>
+          <div key={note.n} class={`rb-note${note.side === 0 ? " you" : note.side === 1 ? " them" : ""}${note.right ? " right" : ""}`}>
             {note.text}
           </div>
         )}

@@ -38,5 +38,5 @@ export function heroOf(kind: UnitKind): Hero {
 /** Whatever its speed, a hero's eight notches take it about three quarters of the way: it needs a hand or a push to finish. */
 export function heroDef(kind: UnitKind): UnitDef {
   const { points, speed, push, hp, hit } = heroOf(kind);
-  return { kind, points, walk: "straight", speed, push, hp, hit, radius: 440, windPerNotch: Math.ceil(RUSH.hero.perNotch / speed), notches: 9, notchCost: 0 };
+  return { kind, points, walk: "straight", speed, push, hp, hit, radius: RUSH.hero.radius, windPerNotch: Math.ceil(RUSH.hero.perNotch / speed), notches: 9, notchCost: 0 };
 }

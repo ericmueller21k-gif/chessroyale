@@ -1,7 +1,7 @@
 import { RUSH } from "@chessroyale/core";
 import { fileOf, fileX, LENGTH, roll, WIDTH } from "./acts.ts";
 import { cardDef } from "./registry.ts";
-import { FILES, SQUARE, type Battle, type CardDef, type Command, type PieceId, type Side, type Unit, type UnitKind } from "./types.ts";
+import { FILES, SQUARE, type Battle, type CardDef, type CardId, type Command, type PieceId, type Side, type Unit, type UnitKind } from "./types.ts";
 import { forward, has, isHero, unitDef } from "./units.ts";
 
 export type BotSkill = "easy" | "normal" | "hard";
@@ -16,14 +16,21 @@ export interface BotMemory {
   move: number;
   /** What it's about to send, in order. */
   plan: Send[];
-  /** What it's saving the bar for. */
+  /** What it's saving the bar for: a piece, or a big card. */
   want: PieceId | null;
+  saving: CardId | null;
+  /** The step it stops waiting for the right moment for that card at. */
+  until: number;
+  /** The last big card it decided not to save for. */
+  passed: CardId | null;
+  /** The step it may attack at next. */
+  rest: number;
   /** The step it first saw each of the other side's pieces, and the ones it has answered (until when it leaves them be). */
   seen: Record<number, number>;
   answered: Record<number, number>;
 }
 
-export const newBotMemory = (seed: number): BotMemory => ({ rng: seed >>> 0, think: 20, move: 0, plan: [], want: null, seen: {}, answered: {} });
+export const newBotMemory = (seed: number): BotMemory => ({ rng: seed >>> 0, think: 20, move: 0, plan: [], want: null, saving: null, until: 0, passed: null, rest: 0, seen: {}, answered: {} });
 
 /** What answers each piece, best first. */
 const ANSWERS: Readonly<Record<PieceId | "tiny", readonly PieceId[]>> = {
@@ -65,11 +72,25 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
       const answer = defend(b, side, how.sees, memory, pick, how.wrong);
       // An answer comes before an attack that hasn't started.
       if (answer) memory.plan = [answer];
-      else if (pick(100) < how.cards) {
-        const card = playCard(b, side, pick);
-        if (card) return card;
+      else {
+        const resting = b.tick < memory.rest;
+        saveUp(b, side, how.saves, memory, pick);
+        if (resting && idle(b, side)) {
+          // It goes easy on someone who isn't answering yet, cards and all.
+        } else if (memory.saving || pick(100) < how.cards) {
+          const card = playCard(b, side, memory.saving, how.care, pick);
+          if (card) {
+            if (idle(b, side)) memory.rest = b.tick + how.restIdle;
+            memory.saving = null;
+            return card;
+          }
+        }
+        if (!memory.plan.length) memory.plan = rescue(b, side, pick);
+        if (!memory.plan.length && !memory.saving && !resting) {
+          memory.plan = attack(b, side, how.keep, memory, pick);
+          if (memory.plan.length) memory.rest = b.tick + (idle(b, side) ? how.restIdle : how.rest);
+        }
       }
-      if (!memory.plan.length) memory.plan = attack(b, side, how.keep, memory, pick);
     }
     const next = memory.plan[0];
     if (!next) return [];
@@ -92,6 +113,9 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
 }
 
 type Pick = (n: number) => number;
+
+/** The other side has nothing on the board and isn't ahead: someone still finding their way. */
+const idle = (b: Battle, side: Side): boolean => b.sides[side].points >= b.sides[1 - side]!.points && !b.units.some((u) => u.side !== side);
 
 /** Notches for so many squares, and one to spare. */
 function notchesTo(b: Battle, side: Side, piece: PieceId, squares: number): number {
@@ -149,13 +173,16 @@ function defend(b: Battle, side: Side, sees: number, memory: BotMemory, pick: Pi
   return { piece, file, notches };
 }
 
+/** A stopped or turned piece of ours worth 3 or more is worth a hand. */
+function rescue(b: Battle, side: Side, pick: Pick): Send[] {
+  if (b.sides[side].bar < 1500 || pick(3) === 0) return [];
+  const lost = b.units.find((u) => u.side === side && unitDef(b, side, u.kind).points >= 3 && (u.wind < 25 || u.dir !== forward(side)) && farFrom(u, side) > 1500);
+  return lost ? [{ piece: "hand", file: fileOf(lost.x), notches: notchesTo(b, side, "hand", farFrom(lost, side) / SQUARE + 1) }] : [];
+}
+
 /** Something of its own, once the bar holds enough to answer back as well. */
 function attack(b: Battle, side: Side, keep: number, memory: BotMemory, pick: Pick): Send[] {
   const s = b.sides[side];
-  // A stopped or turned piece of ours worth saving is worth a hand.
-  const lost = b.units.find((u) => u.side === side && unitDef(b, side, u.kind).points >= 3 && (u.wind < 25 || u.dir !== forward(side)) && farFrom(u, side) > 1500);
-  if (lost && pick(3) > 0 && s.bar >= 1500) return [{ piece: "hand", file: fileOf(lost.x), notches: notchesTo(b, side, "hand", farFrom(lost, side) / SQUARE + 1) }];
-  let at = pick(ATTACKS.reduce((n, [, w]) => n + w, 0));
   // Many of one kind coming: what beats that kind, on the file with the most of them.
   const crowd = crowdOf(b, side);
   if (crowd && !memory.want && pick(100) < 60) {
@@ -168,6 +195,7 @@ function attack(b: Battle, side: Side, keep: number, memory: BotMemory, pick: Pi
     }
     return [];
   }
+  let at = pick(ATTACKS.reduce((n, [, w]) => n + w, 0));
   const piece = (memory.want ??= ATTACKS.find(([, w]) => (at -= w) < 0)![0]);
   const notches = notchesTo(b, side, piece, 8);
   const cost = unitDef(b, side, piece).notchCost * notches;
@@ -196,15 +224,37 @@ function crowdOf(b: Battle, side: Side): { kind: PieceId | "tiny"; file: number 
   return { kind: most[0]!.kind as PieceId | "tiny", file: files.indexOf(Math.max(...files)) };
 }
 
-/** The card that would do the most right now, on the file where it does it, if any is worth its cost. */
-function playCard(b: Battle, side: Side, pick: Pick): Command[] | null {
+/** Now and then it sets its mind on a big card it holds, and lets the bar fill for it. It gives up on one it can't play any more. */
+function saveUp(b: Battle, side: Side, saves: number, memory: BotMemory, pick: Pick): void {
+  const { hand } = b.sides[side];
+  if (memory.saving && (!hand.includes(memory.saving) || b.tick >= memory.until)) {
+    memory.passed = memory.saving;
+    memory.saving = null;
+  }
+  if (memory.saving) return;
+  const big = hand.filter((id) => {
+    const card = cardDef(id);
+    return card && card.tier <= b.level && card.cost >= 5000 && card.cost <= RUSH.bar.max - 500 && memory.passed !== id;
+  });
+  const card = big[pick(Math.max(1, big.length))];
+  if (!card) return;
+  if (pick(100) < saves) {
+    memory.saving = card;
+    memory.until = b.tick + 400;
+  }
+  // Decided against it: it doesn't ask itself again at every step.
+  else memory.passed = card;
+}
+
+/** The card that would do the most right now, on the file where it does it, if that's `care` percent of its cost. `only`: the one it has saved for. */
+function playCard(b: Battle, side: Side, only: CardId | null, care: number, pick: Pick): Command[] | null {
   const s = b.sides[side];
   let best: { card: CardDef; file: number; worth: number } | null = null;
-  for (const id of s.hand) {
+  for (const id of only ? [only] : s.hand) {
     const card = cardDef(id);
     if (!card || card.tier > b.level || card.cost > s.bar) continue;
     for (let file = 0; file < FILES; file++) {
-      const worth = worthOf(b, side, card, file) - card.cost + pick(400);
+      const worth = worthOf(b, side, card, file) - (card.cost * care) / 100 + pick(400);
       if (worth > 0 && (!best || worth > best.worth)) best = { card, file, worth };
       if (card.aim !== "file") break;
     }
@@ -214,37 +264,48 @@ function playCard(b: Battle, side: Side, pick: Pick): Command[] | null {
   return [{ side, do: "aim", file }, { side, do: "card", card: best.card.id }];
 }
 
+/** What a piece is worth to its side now: more the nearer it is to crossing, little once it has stopped or turned. */
+function valueOf(b: Battle, u: Unit): number {
+  const gone = farFrom(u, u.side) / LENGTH;
+  const walking = u.dir === forward(u.side) && u.wind > 15;
+  return unitDef(b, u.side, u.kind).points * (walking ? 350 + 750 * gone : 150);
+}
+
 /** What a card would do on a file now, in the bar's own thousandths: a guess, as a person's is. */
 function worthOf(b: Battle, side: Side, card: CardDef, file: number): number {
-  const on = (who: "theirs" | "yours" | "all", where: "file" | "wide" | "board"): Unit[] => {
+  const on = (who: "theirs" | "yours", where: "file" | "wide" | "board"): Unit[] => {
     const half = where === "board" ? Infinity : where === "wide" ? 1500 : 500;
-    const mine = who === "yours";
-    return b.units.filter((u) => (u.side === side) === mine && Math.abs(u.x - fileX(file)) <= half && !(u.side !== side && has(u, "hidden")));
+    return b.units.filter((u) => (u.side === side) === (who === "yours") && Math.abs(u.x - fileX(file)) <= half && !(u.side !== side && has(u, "hidden")));
   };
-  const value = (us: readonly Unit[]): number => us.reduce((n, u) => n + unitDef(b, u.side, u.kind).points * 700, 0);
+  const value = (us: readonly Unit[]): number => us.reduce((n, u) => n + valueOf(b, u), 0);
+  const early = b.tick < RUSH.endStep / 3;
   let worth = 0;
   for (const e of card.effects) {
     switch (e.do) {
       case "status": {
         const good = e.status === "hasted" || e.status === "shielded" || e.status === "strong" || e.status === "hidden";
-        worth += value(on(good ? "yours" : "theirs", e.where)) * 0.7;
+        worth += value(on(good ? "yours" : "theirs", e.where)) * (e.status === "hidden" ? 0.3 : 0.6);
         break;
       }
       case "damage": case "zapSame":
-        worth += on("theirs", e.where).reduce((n, u) => n + unitDef(b, u.side, u.kind).points * 800 * Math.min(1, e.amount / Math.max(1, u.hp)), 0);
+        worth += on("theirs", e.where).reduce((n, u) => n + valueOf(b, u) * (e.amount >= u.hp ? 1.2 : (0.5 * e.amount) / u.hp), 0);
         break;
-      case "turn": case "swap": worth += value(on("theirs", e.where)) * 1.6; break;
+      case "turn": worth += value(on("theirs", e.where).filter((u) => u.kind !== "rook" && u.kind !== "fork" && !isHero(u.kind) && u.dir !== forward(side))) * 1.6; break;
+      case "swap": worth += on("theirs", e.where).map((u) => valueOf(b, u) * 1.5).sort((p, q) => q - p).slice(0, e.count).reduce((n, v) => n + v, 0); break;
       case "shove": worth += value(on("theirs", e.where)) * 0.2 * e.squares; break;
       case "pull": worth += value(on("theirs", "board")) * 0.6 - value(on("yours", "board")) * 0.6; break;
-      case "wind": worth += value(on("yours", e.where).filter((u) => u.wind < u.maxWind / 3)); break;
-      case "unwind": worth += value(on("theirs", e.where)) * 0.25 * e.notches; break;
-      case "wall": worth += on("theirs", "board").filter((u) => farFrom(u, side) < 5000).length * 900 * e.ranks; break;
-      case "send": case "hero": worth += card.cost * 1.1; break;
-      case "bar": worth += b.sides[side].bar + e.amount < RUSH.bar.max ? e.amount : 0; break;
+      // Wind is worth it for a big piece that's running down.
+      case "wind": worth += on("yours", e.where).reduce((n, u) => n + (u.wind < u.maxWind / 3 ? unitDef(b, side, u.kind).points * 700 : 0), 0); break;
+      case "unwind": worth += value(on("theirs", e.where)) * Math.min(1, 0.25 * e.notches); break;
+      case "wall": worth += value(on("theirs", "board").filter((u) => farFrom(u, side) > 2500)) * 0.5; break;
+      // A hero wants its file open.
+      case "hero": worth += card.cost * (1.9 - 0.5 * on("theirs", "file").length); break;
+      case "send": worth += card.cost * (1.7 - 0.12 * on("theirs", e.where === "spread" ? "board" : e.where).length); break;
+      case "bar": worth += b.sides[side].bar + e.amount < RUSH.bar.max ? e.amount * 1.5 : 0; break;
       case "draw": worth += b.sides[side].hand.length < 3 ? e.count * 900 : 0; break;
-      case "upgrade": worth += card.cost * (b.tick < RUSH.endStep / 2 ? 1.15 : 0.6); break;
+      // An upgrade pays back over the battle, and only for pieces that go out often.
+      case "upgrade": worth += card.cost * (!early ? 0.6 : e.kinds === "all" || e.kinds.some((k) => k === "pawn" || k === "rook" || k === "hand" || k === "fork") ? 1.7 : 1.2); break;
     }
   }
   return worth;
 }
-

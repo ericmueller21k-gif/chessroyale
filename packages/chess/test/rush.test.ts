@@ -97,6 +97,12 @@ describe("what beats what", () => {
 });
 
 describe("the battle", () => {
+  it("stands touching pieces of a side about three quarters of a square apart", () => {
+    const o = play([{ piece: "pawn", at: 1 }, { piece: "pawn", at: 20 }], [{ piece: "pawn" }], { steps: 110 });
+    const [front, behind] = o.b.units.filter((u) => u.side === 0).sort((p, q) => q.y - p.y);
+    expect(front!.y - behind!.y).toBeGreaterThanOrEqual(750);
+    expect(front!.y - behind!.y).toBeLessThanOrEqual(800);
+  });
   it("gives the points of a piece pushed or turned home to the other side", () => {
     registerCards([card("t-turn", [{ do: "turn", who: "theirs", where: "board" }])]);
     const b = newBattle(1, [["t-turn"], []]);
@@ -220,6 +226,25 @@ describe("the cards' parts", () => {
     later(b, 60);
     expect(b.walls).toHaveLength(0);
   });
+  it("tells a zap's whole chain in the order it jumps, and who it finished", () => {
+    const o = play([{ piece: "fork" }], line("pawn", 3), { steps: 140 });
+    const zaps = o.events.flatMap((e) => (e.e === "zapped" ? [e] : []));
+    expect(zaps[0]).toMatchObject({ side: 0, by: 1 });
+    const first = zaps[0]!.units;
+    expect(first.length).toBeGreaterThanOrEqual(2);
+    expect(first[0]!.from).toBeNull();
+    first.slice(1).forEach((u, i) => expect(first.slice(0, i + 1).map((v) => v.id)).toContain(u.from));
+    expect(o.events.some((e) => e.e === "gone" && e.why === "zapped" && e.kind === "pawn")).toBe(true);
+    registerCards([card("z", [{ do: "zapSame", where: "file", amount: 99 }])]);
+    const { b } = play([], line("pawn", 2), { steps: 60 });
+    b.sides[0].hand = ["z"];
+    b.sides[0].aim = 3;
+    const ev = step(b, [{ side: 0, do: "card", card: "z" }]);
+    const zap = ev.find((e) => e.e === "zapped");
+    expect(zap).toMatchObject({ side: 0, by: null });
+    expect(zap?.e === "zapped" && zap.units.length).toBe(2);
+    expect(ev.filter((e) => e.e === "gone").map((e) => e.e === "gone" && e.why)).toEqual(["zapped", "zapped"]);
+  });
   it("adds upgrades up for its own side alone", () => {
     const b = with_([{ do: "upgrade", kinds: ["pawn"], stat: "hp", percent: 50 }], { type: "passive" });
     expect(unitDef(b, 0, "pawn").hp).toBe(90);
@@ -238,6 +263,14 @@ describe("the cards' parts", () => {
     b.sides[0].drawIn = 1;
     step(b, []);
     expect(b.sides[0].hand).toEqual(["three", "one"]);
+  });
+  it("says when a hero does his trick", () => {
+    registerCards([card("h", [{ do: "hero", hero: "sumo", notches: 6 }])]);
+    const b = newBattle(1, [["h"], []]);
+    step(b, [{ side: 0, do: "card", card: "h" }]);
+    const acted: number[] = [];
+    for (let i = 0; i < 2 * RUSH.hero.every; i++) for (const e of step(b, [])) if (e.e === "acted") acted.push(e.unit);
+    expect(acted).toEqual([1, 1]);
   });
   it("takes a hero about three quarters of the way, and across with a hand behind it", () => {
     for (const hero of ["sumo", "dash", "nobody"]) {
@@ -272,6 +305,19 @@ describe("the computer", () => {
     const minutes = Array.from({ length: 40 }, (_, i) => fight(i + 1, skill, skill).tick / 1200).sort((a, c) => a - c);
     expect(minutes[20]).toBeGreaterThan(2.3);
     expect(minutes[20]).toBeLessThan(4.5);
+  });
+  it("takes its time with someone who does nothing: longest on easy", () => {
+    const alone = (skill: BotSkill): number => {
+      const minutes = Array.from({ length: 20 }, (_, i) => {
+        const b = newBattle(i + 1, [[], []]);
+        const m = newBotMemory(i + 501);
+        while (!b.over) step(b, botCommands(b, 1, skill, m));
+        return b.tick / 1200;
+      }).sort((a, c) => a - c);
+      return minutes[10]!;
+    };
+    expect(alone("normal")).toBeGreaterThan(1.7);
+    expect(alone("easy")).toBeGreaterThan(alone("normal"));
   });
   it("gets better with its level", () => {
     const wins = (a: BotSkill, c: BotSkill): number => Array.from({ length: 30 }, (_, i) => fight(i + 1, a, c)).filter((b) => b.over?.winner === 0).length;
