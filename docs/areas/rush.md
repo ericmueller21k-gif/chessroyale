@@ -26,6 +26,8 @@ nothing but on the device, and isn't translated.
 - **My deck** (`Deck.tsx`): 20 places (a tap takes a card out), your cards (a tap adds one), and the card you last touched, whole. At most 3
   of a card and 1 of a legendary.
 - **A card's face** (`CardFace.tsx`): `tall`, `row` and `mini`, sized from the box it's in, its edge its rarity in the crates' colors.
+  Its words take the room they need and its picture the rest. They're at least 11 px as drawn, and 9 on a tablet across, which shows a
+  computer's page smaller.
 - **Its picture** (`CardPicture.tsx`): a boss's face for his power and all of him for his hero card, a champion whole (his file loads the first
   time a card shows him), and an upgrade's piece in steel or gold.
 - **Kept** (`kept.ts`): `hunchess.rush` in this device's storage. A card that's gone since is dropped as it's read.
@@ -40,5 +42,6 @@ is worth far more than it looks, because it pushes him across.
 ## Tests
 
 `packages/app/test/rush-cards.test.ts`; `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards); `e2e/rush.spec.ts` (the battle: the hold, a
-card, the end, the pause, every drawing whole). Scenes: `rush-start`, `rush-packs` (`&shut`, `&best`), `rush-deck`, `rush-live` (to play), `rush-battle` (30 pieces,
+card, the end, the pause, every drawing whole); `e2e/rush-cards.spec.ts` (all 87 cards measured on the packs page and as My deck's big card, at
+the 8 real sizes). Scenes: `rush-start`, `rush-packs` (`&shut`, `&best`, `&all=0` to 8: every card in turn), `rush-deck` (`&all`), `rush-live` (to play), `rush-battle` (30 pieces,
 standing still), `rush-end`.

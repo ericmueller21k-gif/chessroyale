@@ -149,6 +149,7 @@
 .rc-text {
   color: #d7dbe3;
   line-height: 1.25;
+  text-wrap: pretty;
 }
 .rc-kind {
   color: var(--rar);
@@ -158,8 +159,9 @@
 .rc-tall .rc-in {
   flex-direction: column;
 }
+/* (The words take the room they need and the picture the rest, so no sentence runs past the edge: hero cards have two.) */
 .rc-tall .rc-pic {
-  height: 44cqh;
+  flex: 1 1 0;
   padding: 5cqh 8cqw 1cqh;
 }
 .rc-tall .rc-cost {
@@ -178,7 +180,9 @@
   height: 5cqw;
 }
 .rc-tall .rc-words {
-  flex: 1;
+  flex: none;
+  min-height: 56cqh;
+  box-sizing: border-box;
   gap: 2.5cqh;
   padding: 1cqh 7cqw 5cqh;
   text-align: center;
@@ -187,11 +191,11 @@
   font-size: 11cqw;
 }
 .rc-tall .rc-text {
-  font-size: 8.4cqw;
+  font-size: max(12px, 8.4cqw);
 }
 .rc-tall .rc-kind {
   margin-top: auto;
-  font-size: 7.4cqw;
+  font-size: max(12px, 7.4cqw);
 }
 
 .rc-row .rc-in {
@@ -221,7 +225,24 @@
   font-size: 13px;
 }
 .rc-row .rc-kind {
-  font-size: 11px;
+  font-size: 12px;
+}
+/* (A small phone's: a smaller picture leaves its sentences a line less.) */
+@container (max-width: 340px) {
+  .rc-row .rc-pic {
+    width: 58px;
+    height: auto;
+  }
+  .rc-row .rc-in {
+    gap: 9px;
+    padding-right: 8px;
+  }
+  .rc-row .rc-words {
+    gap: 1px;
+  }
+  .rc-row .rc-text {
+    line-height: 1.2;
+  }
 }
 
 .rc-mini .rc-in {
@@ -328,13 +349,27 @@
   gap: 12px;
 }
 .rk-five > * {
-  aspect-ratio: 5 / 7.6;
+  aspect-ratio: 5 / 9;
 }
 .rk-best {
   grid-template-columns: repeat(5, minmax(0, 132px));
   grid-auto-rows: minmax(0, 150px);
   align-content: center;
   justify-content: center;
+}
+.rk-best .rc-name {
+  height: auto;
+  min-height: 2.1em;
+  font-size: max(11px, min(13px, 17cqw, calc(150cqw / var(--long))));
+}
+/* (Five across a phone: their names stay big enough to read.) */
+@media (max-width: 420px) {
+  .rk-best {
+    gap: 5px;
+  }
+  .rk-best .rc-name {
+    letter-spacing: -0.03em;
+  }
 }
 .rk-flip {
   display: block;
@@ -390,6 +425,11 @@
 }
 .rk-look {
   height: 88px;
+}
+@media (min-height: 760px) {
+  .rk-look {
+    height: 96px;
+  }
 }
 .rk-have {
   flex: 1 1 0 !important;
