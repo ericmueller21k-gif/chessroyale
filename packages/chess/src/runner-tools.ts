@@ -220,39 +220,6 @@ export class TopMovesCache {
 
 
 /**
- * Searches over chosen moves (scoreMoves, the re-check's scoreMovesAt) run ahead of time, while players still think: the bots' picks are
- * known seconds before the last person's, and the same search is asked for once everyone has picked (Dec 31: that search began only then,
- * and a 50 v 50's move waited 1 to 3 s for it). Only the very same search is reused (position, moves and nodes: such a search always gives
- * the same numbers, reports/judge-determinism.md), so no score ever depends on it.
- */
-export class ScoreCache {
-  private searches = new Map<string, Promise<MoveScore[]>>();
-
-  /** `engine`, its searches over chosen moves kept until `clear` and shared by every engine this is over. One that fails (its engine gone)
-   * is made again by whoever asked for it, on their own engine. */
-  over(engine: EngineLike): EngineLike {
-    const once = (key: string, run: () => Promise<MoveScore[]>): Promise<MoveScore[]> => {
-      const started = this.searches.get(key);
-      if (started) return started.catch(run);
-      const search = run();
-      this.searches.set(key, search);
-      search.catch(() => this.searches.get(key) === search && this.searches.delete(key));
-      return search;
-    };
-    const name = (fen: string, moves: readonly string[], nodes?: number) => [fen, nodes ?? "", ...[...new Set(moves)].sort()].join("|");
-    return {
-      topMoves: (fen, n) => engine.topMoves(fen, n),
-      scoreMoves: (fen, moves) => once(name(fen, moves), () => engine.scoreMoves(fen, moves)),
-      ...(engine.scoreMovesAt ? { scoreMovesAt: (fen, moves, nodes) => once(name(fen, moves, nodes), () => engine.scoreMovesAt!(fen, moves, nodes)) } : {}),
-    };
-  }
-
-  clear() {
-    this.searches.clear();
-  }
-}
-
-/**
  * How the boss plays a move (bossMoveFrom): at its strength ("elo"), a slip ("stumble"), the King's strike ("stagger"),
  * or the engine's best at full strength ("best": a power's follow-up its search scored, BossRules.bestReply).
  */
