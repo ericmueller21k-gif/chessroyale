@@ -42,8 +42,8 @@ export const newBotMemory = (seed: number): BotMemory => ({ rng: seed >>> 0, thi
 /** What answers each piece, best first. */
 const ANSWERS: Readonly<Record<PieceId | "tiny", readonly PieceId[]>> = {
   pawn: ["jester", "fork"],
-  passer: ["hand", "pawn", "fork"],
-  knight: ["king", "jester", "clock"],
+  passer: ["pawn", "hand"],
+  knight: ["king", "bishop"],
   bishop: ["fork", "jester", "clock", "rook"],
   rook: ["pawn", "clock", "rook"],
   queen: ["rook", "clock", "jester"],
