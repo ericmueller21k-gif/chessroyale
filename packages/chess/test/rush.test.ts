@@ -1,7 +1,7 @@
 import { RUSH } from "@chessroyale/core";
 import { describe, expect, it } from "vitest";
 import { baseDef, botCommands, newBattle, newBotMemory, PIECES, registerCards, step, unitDef, type Battle, type BotSkill, type CardDef, type CardEffect, type PieceId, type RushEvent } from "../src/rush/index.ts";
-import { duel, play, type Outcome, type Sent } from "./rush-duel.ts";
+import { duel, play, spammer, type Outcome, type Sent } from "./rush-duel.ts";
 
 /** Rush's rules: what each piece beats and loses to (the table in docs/areas/rush.md), scoring, cards' parts and the computer. */
 
@@ -238,5 +238,23 @@ describe("the computer", () => {
     const wins = (a: BotSkill, c: BotSkill): number => Array.from({ length: 30 }, (_, i) => fight(i + 1, a, c)).filter((b) => b.over?.winner === 0).length;
     expect(wins("normal", "easy")).toBeGreaterThan(18);
     expect(wins("hard", "normal")).toBeGreaterThan(18);
+  });
+  it.each(PIECES)("isn't beaten by nothing but the %s, over and over", (piece) => {
+    const spam = spammer(piece);
+    let lost = 0;
+    for (let seed = 1; seed <= 24; seed++) {
+      const b = newBattle(seed, [[], []]);
+      const m = newBotMemory(seed + 500);
+      while (!b.over && b.tick < 9000) step(b, [...spam(b, 0), ...botCommands(b, 1, "normal", m)]);
+      if (b.over?.winner === 0) lost++;
+    }
+    expect(lost).toBeLessThan(10);
+  });
+  it("never looks for a hidden piece", () => {
+    const b = play([], [{ piece: "queen" }], { steps: 60 }).b;
+    b.units[0]!.on.push({ effect: "hidden", left: 999 });
+    const m = newBotMemory(1);
+    for (let i = 0; i < 100; i++) step(b, botCommands(b, 0, "hard", m));
+    expect(m.seen).toEqual({});
   });
 });
