@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS, RECLUSE_ONLINE, RECLUSE_PHASE2, RECLUSE_TALK } from "@chessroyale/core";
-import { asAdmin, inText, test, watchFor, watchSpans, bossAloneFromHome } from "./helpers.ts";
+import { inText, test, watchFor, watchSpans, bossAloneFromHome, readsProfile } from "./helpers.ts";
 import { phase, play, quietMove, yourMove, type YourMoveOptions } from "./boss-battle.ts";
 import { KING_VS_RECLUSE, RECLUSE_CHILD_LINES, RECLUSE_LINES } from "../packages/app/src/characters/recluse-lines.ts";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
@@ -33,6 +33,21 @@ const ADDED_MS = RECLUSE_ONLINE.changeMs - 15_000 + P.countdownSeconds * 1000;
 const bossNow = (p: Page) => p.evaluate(() => (window as any).match?.boss ?? null);
 /** His figure on this screen: the bust in a phone's boss bar, the whole figure by the board on a computer. */
 const figure = () => (test.info().project.name === "phone" ? ".boss-char.place-bar" : ".boss-char.place-side");
+
+/** Your profile says you're an admin (as /api/me does for an email in ADMIN_EMAILS). */
+async function asAdmin(page: Page) {
+  await page.route("**/api/me*", async (route) => {
+    if (!readsProfile(route.request())) return route.continue();
+    // (A battle's result refetches your profile as it ends: the test may close the page while that's in flight.)
+    try {
+      const res = await route.fetch();
+      const body = await res.json().catch(() => null);
+      await route.fulfill({ response: res, json: body ? { ...body, admin: true } : body });
+    } catch {
+      // The page is gone: nothing to answer.
+    }
+  });
+}
 
 /** His battles' waits: two minutes for your move (his first think is long), 15 s to settle into it. */
 const WAIT: YourMoveOptions = { timeout: 120_000, settleTimeout: 15_000 };

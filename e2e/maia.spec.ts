@@ -2,7 +2,7 @@ import { devices, expect, type Page } from "@playwright/test";
 import { gunzipSync } from "node:zlib";
 import { type Move } from "chess.js";
 import { BOSS_ROSTER, isPlayable } from "@chessroyale/core";
-import { asAdmin, createLobbyFromHome, joinFromInvite, named, test, watchFor, bossAloneFromHome } from "./helpers.ts";
+import { createLobbyFromHome, joinFromInvite, named, test, watchFor, bossAloneFromHome , readsProfile } from "./helpers.ts";
 import { phase, playQuiet } from "./boss-battle.ts";
 
 /**
@@ -13,6 +13,21 @@ import { phase, playQuiet } from "./boss-battle.ts";
  * Maia's moves come through the Maia box's worker, spoken to in text. Online, a second device plays each boss move too, with the
  * same seed (BOSS_CHECK), so it loads Maia as the host does.
  */
+
+/** Your profile says you're an admin (as /api/me does for an email in ADMIN_EMAILS). */
+async function asAdmin(page: Page) {
+  await page.route("**/api/me*", async (route) => {
+    if (!readsProfile(route.request())) return route.continue();
+    // (A battle's result refetches your profile as it ends: the test may close the page while that's in flight.)
+    try {
+      const res = await route.fetch();
+      const body = await res.json().catch(() => null);
+      await route.fulfill({ response: res, json: body ? { ...body, admin: true } : body });
+    } catch {
+      // The page is gone: nothing to answer.
+    }
+  });
+}
 
 /** playQuiet's options here: a quiet, safe-ish move, a pawn's step off its second rank first (the God King's Last Stand isn't what's tested). */
 const SAFE = (timeout = 60_000) => ({ wait: { timeout, settle: false as const }, prefer: (m: Move) => /^[a-h]2[a-h][34]$/.test(m.lan), timeout: 20_000 });
