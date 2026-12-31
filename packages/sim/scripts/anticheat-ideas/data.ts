@@ -14,7 +14,7 @@
  *   ANTICHEAT_MONTH=2026-08 npx tsx packages/sim/scripts/anticheat-ideas/data.ts players | games | labels | run 0 4 | keys | batch | open <dir>
  */
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { zstdDecompressSync } from "node:zlib";
 import { DEFAULT_SETTINGS, RANKED_1V1 } from "@chessroyale/core";
@@ -236,19 +236,41 @@ async function batch(): Promise<void> {
   const size = fileSize();
   const chunks = Math.floor(size / CHUNK);
   const first = Math.floor(((k + 0.5) / n) * chunks);
-  const by = new Map<string, { rec: GameRec; side: "w" | "b" }[]>();
+  // (The games wait on disk: three stretches of a month in memory were more than a runner's process may hold.)
+  const by = new Map<string, { at: number; rating: number; side: "w" | "b"; pos: number; len: number }[]>();
+  const file = tmpdir() + `/ideas-${k}.jsonl`;
+  const fd = openSync(file, "w+");
+  let pos = 0;
+  let wait: Buffer[] = [];
+  const put = () => {
+    if (wait.length) appendFileSync(fd, Buffer.concat(wait));
+    wait = [];
+  };
   for (let c = first; c < Math.min(chunks, first + num("STRETCH", 3)); c++)
     await chunkGames(c, size, tmpdir() + `/ideas-${k}.zst`, (rec) => {
+      const b = Buffer.from(JSON.stringify(rec));
+      wait.push(b);
+      if (wait.length >= 2000) put();
       for (const side of ["w", "b"] as const) {
         const key = `${(side === "w" ? rec[3] : rec[4]).toLowerCase()}|${speedOf(rec[2])}`;
-        by.set(key, [...(by.get(key) ?? []), { rec, side }]);
+        const x = { at: rec[1], rating: side === "w" ? rec[5] : rec[6], side, pos, len: b.length };
+        const g = by.get(key);
+        if (g) g.push(x);
+        else by.set(key, [x]);
       }
+      pos += b.length;
     });
-  const rated = (x: { rec: GameRec; side: "w" | "b" }) => (x.side === "w" ? x.rec[5] : x.rec[6]);
+  put();
+  const load = (x: { pos: number; len: number }): GameRec => {
+    const b = Buffer.alloc(x.len);
+    readSync(fd, b, 0, x.len, x.pos);
+    return JSON.parse(b.toString("utf8")) as GameRec;
+  };
+  const rated = (x: { rating: number }) => x.rating;
   const groups: { key: string; set: "R" | "I"; band: number; start: number }[][] = [...BANDS, 0].map(() => []);
   for (const [key, g] of by) {
     if (g.length < GAMES) continue;
-    g.sort((x, y) => x.rec[1] - y.rec[1]);
+    g.sort((x, y) => x.at - y.at);
     const up = steepest(g.map(rated));
     const band = BANDS.filter((x) => rated(g[0]!) >= x).length - 1;
     if (band < 0) continue;
@@ -256,7 +278,7 @@ async function batch(): Promise<void> {
     else groups[band]!.push({ key, set: "R", band, start: 0 });
   }
   for (const g of groups) g.sort((x, y) => fnv1a(x.key + "#ideas") - fnv1a(y.key + "#ideas"));
-  console.log(`shard ${k}/${n}: players by band, then improvers: ${groups.map((g) => g.length).join("/")}`);
+  console.log(`shard ${k}/${n}: players by band, then improvers: ${groups.map((g) => g.length).join("/")}; ${(process.resourceUsage().maxRSS / 1e6).toFixed(1)} GB at most`);
   mkdirSync(ROOT + "reports/anticheat-ideas", { recursive: true });
   const out = new Sealed(ROOT + `reports/anticheat-ideas/part-${k}.sealed`, process.env.IDEAS_PUB ?? "");
   const { engine, other, maia } = await engines();
@@ -270,7 +292,8 @@ async function batch(): Promise<void> {
       const key = p.key.split("|")[0]!;
       const sides: (Side & { set: string; band: number; plies: Judged[] })[] = [];
       for (const [j, x] of by.get(p.key)!.slice(p.start, p.start + GAMES).entries()) {
-        const { rec, side } = x;
+        const { side } = x;
+        const rec = load(x);
         const moves = toUci(rec[11].split(" "));
         const [base, inc] = rec[2].split("+").map(Number) as [number, number];
         const lv = duelAnchor({ r: rated(x), rd }, null);
