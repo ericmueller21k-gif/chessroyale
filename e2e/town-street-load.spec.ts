@@ -45,6 +45,33 @@ function watchErrors(page: Page) {
 const canvas = (p: Page) => p.locator("canvas.town-canvas");
 const you = async (p: Page) => (await canvas(p).getAttribute("data-you"))!.split(",").map(Number) as [number, number];
 
+test("the town's decoded pages are let go once they're on the GPU: none of the big pictures decoded for its load is still open as it shows", async ({ page }) => {
+  // Every picture decoded with a side of 256 px or more, counted as it's made and as it's first closed.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __pages: { made: number; open: number } };
+    w.__pages = { made: 0, open: 0 };
+    const own = window.createImageBitmap;
+    window.createImageBitmap = async function (this: unknown, ...a: unknown[]) {
+      const b = (await (own as unknown as (...a: unknown[]) => Promise<ImageBitmap>).apply(window, a)) as ImageBitmap;
+      if (Math.max(b.width, b.height) < 256) return b;
+      w.__pages.made++;
+      w.__pages.open++;
+      const close = b.close;
+      let gone = false;
+      b.close = () => {
+        if (!gone) ((gone = true), w.__pages.open--);
+        close.call(b);
+      };
+      return b;
+    } as typeof window.createImageBitmap;
+  });
+  await page.goto("/town?sky=day");
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  const pages = await page.evaluate(() => (window as unknown as { __pages: { made: number; open: number } }).__pages);
+  expect(pages.made, "the town's pages decoded").toBeGreaterThan(0);
+  expect(pages.open, `still open, of ${pages.made}`).toBe(0);
+});
+
 test("the town's loading screen (Eric, Nov 11: \"loads it all in at once and then it stays there\"): the town's box resized under it draws nothing and breaks nothing, the town shows, and a turn all round draws each chip's face once", async ({ page }) => {
   type R = { __townHeading: (d: number | null) => void; __townChips: () => { faces: number } };
   const errors = watchErrors(page);
