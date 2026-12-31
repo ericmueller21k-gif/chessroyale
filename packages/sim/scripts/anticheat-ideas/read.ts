@@ -229,12 +229,13 @@ function second(games: DuelMove[][], level: (g: number) => number): number[] {
     return games.slice(from, k + 1).filter((x) => x.length >= D.minCounted).length >= D.minGames ? mixtureFit(rs.slice(from, k + 1).flat()).evidence : 0;
   });
 }
-/** The share of clean careers fitted over a bar: an exponential past the 80th percentile of the careers' highest. */
+/** The share of clean careers fitted over a bar: an exponential past the careers' `from` quantile. */
 const tail = (x: number[]) => {
-  const u = quantile(x, 0.8);
+  const from = x.length >= 200 ? 0.9 : 0.8;
+  const u = quantile(x, from);
   const over = x.filter((v) => v > u).map((v) => v - u);
   const mean = over.reduce((a, b) => a + b, 0) / Math.max(1, over.length);
-  return { share: (bar: number) => 0.2 * Math.exp(-(bar - u) / mean), bar: (share: number) => u + mean * Math.log(0.2 / share) };
+  return { share: (bar: number) => (1 - from) * Math.exp(-(bar - u) / mean), bar: (share: number) => u + mean * Math.log((1 - from) / share) };
 };
 
 // ---------------- Engine users planted on these positions, with another engine's own moves ----------------
@@ -331,44 +332,64 @@ for (const name of MODELS)
     const top = (k: keyof Peak) => clean.map((c) => Math.max(0, ...c[k]));
     results.push({ name, add, one: top("one"), run: top("run"), clean });
   }
-// (The bars: today's own, and for an idea the ones the same fit leaves the same share of clean careers over.)
 const base = results.find((r) => r.name === "today" && r.add === "run")!;
-const shareOne = tail(base.one).share(D.fast.one);
-const shareRun = tail(base.run).share(D.levels.review);
-console.log(`today's bars leave a fitted ${(1000 * shareOne).toFixed(2)} (one game) and ${(1000 * shareRun).toFixed(2)} (the run) clean careers per 1,000 over them`);
-for (const r of results) for (const same of r === base ? [true] : [false, true]) {
-  const isBase = same;
-  const bar = { one: isBase ? D.fast.one : tail(r.one).bar(shareOne), run: isBase ? D.levels.review : tail(r.run).bar(shareRun) };
-  const caughtAt = (pl: Player, games: DuelMove[][]): number => {
-    const pk = peaks(games.map((g, gi) => g.map((m, i) => ratioOf(r.name, M[pl.half], pl.games[gi]![i]!, m))), r.add);
-    const s2 = second(games, (g) => pl.games[g]![0]?.s.level ?? D.human.levelMin);
-    return pk.one.findIndex((v, i) => v >= bar.one || pk.run[i]! >= bar.run || s2[i]! >= D.second.review);
-  };
-  const over = (set: "R" | "I") => {
-    const v = people.filter((p) => p.set === set).map((pl) => caughtAt(pl, pl.games.map((g) => g.map((p) => p.real))));
-    return `${v.filter((x) => x >= 0).length} of ${v.length}`;
-  };
-  const per1000 = (v: number[]) => Math.round((1000 * v.filter((x) => x >= 0).length) / v.length);
-  const prepared = PREPARED.map((n) => per1000(people.map((pl) => caughtAt(pl, pl.games.map((g) => g.map((p, i) => (i < n ? (replaced(p.s, p.j, p.order[0]!.move) ?? p.real) : p.real)))))));
-  const cells = KINDS.map((k) => {
-    const v: number[] = [];
-    for (const pl of people) for (let draw = 0; draw < 2; draw++) {
-      const rnd = mulberry32(fnv1a(`${pl.key}|${k.name}|${draw}`));
-      const games = pl.games.map((g, gi) => g.map((p) => (k.when(p, gi, rnd) ? (replaced(p.s, p.j, k.pick(p, rnd)) ?? p.real) : p.real)));
-      const at = caughtAt(pl, games);
-      v.push(at);
-      // (Today's row against the game's own code: does duelLevel say review at some game exactly when this reading does?)
-      if (r === base && draw === 0 && same) {
-        const inputs = pl.games.map((g, gi) => (g[0] ? gameInput(g[0].s, games[gi]!) : null)).filter((x) => x !== null);
-        const real = inputs.some((x, i) => duelLevel(inputs.slice(0, i + 1), x.rating ?? null, x.at + 1000).level === "review");
-        parity[real === at >= 0 ? 0 : real ? 1 : 2]!++;
-      }
-    }
-    return String(per1000(v));
+/**
+ * Three ways to set a row's bars, each for one half of the players from the OTHER half's clean careers only:
+ *   - `today's bars`: 8 and 14 as they are;
+ *   - `equal tail`: where the tail fit leaves as many clean careers over as it leaves over today's bars on today's reading;
+ *   - `equal 1%`: the 99.5th percentile of each of the two (about 1 clean career in 100 over either), today's row too: nothing fitted.
+ */
+const HOW = ["today's bars", "equal tail", "equal 1%"] as const;
+const pickHalf = (v: number[], half: 0 | 1) => v.filter((_, i) => people[i]!.half === half);
+function barsFor(r: Res, how: (typeof HOW)[number], from: 0 | 1): { one: number; run: number } {
+  if (how === "today's bars" || (how === "equal tail" && r === base)) return { one: D.fast.one, run: D.levels.review };
+  if (how === "equal 1%") return { one: quantile(pickHalf(r.one, from), 0.995), run: quantile(pickHalf(r.run, from), 0.995) };
+  const t = (k: "one" | "run", bar: number) => tail(pickHalf(r[k], from)).bar(tail(pickHalf(base[k], from)).share(bar));
+  return { one: t("one", D.fast.one), run: t("run", D.levels.review) };
+}
+const shares = ([0, 1] as const).map((h) => 1000 * (tail(pickHalf(base.one, h)).share(D.fast.one) + tail(pickHalf(base.run, h)).share(D.levels.review)));
+console.log(`today's bars leave a fitted ${shares.map((x) => x.toFixed(2)).join(" and ")} clean careers per 1,000 over them (each half's)`);
+const KEEP = new Set((process.env.ROWS ?? "").split(",").filter(Boolean));
+const planted = KINDS.map((k) => people.flatMap((pl) => [0, 1].map((draw) => {
+  const rnd = mulberry32(fnv1a(`${pl.key}|${k.name}|${draw}`));
+  return { pl, draw, games: pl.games.map((g, gi) => g.map((p) => (k.when(p, gi, rnd) ? (replaced(p.s, p.j, k.pick(p, rnd)) ?? p.real) : p.real))) };
+})));
+const honest = [
+  { name: "clean", games: people.map((pl) => pl.games.map((g) => g.map((p) => p.real))) },
+  ...PREPARED.map((n) => ({ name: `prepared ${n}`, games: people.map((pl) => pl.games.map((g) => g.map((p, i) => (i < n ? (replaced(p.s, p.j, p.order[0]!.move) ?? p.real) : p.real)))) })),
+];
+interface Read { pk: Peak; s2: number[] }
+for (const r of results) {
+  if (KEEP.size && !KEEP.has(r.name)) continue;
+  // (Each career's evidence once; the bars are then laid over it.)
+  const read = (pl: Player, games: DuelMove[][]): Read => ({
+    pk: peaks(games.map((g, gi) => g.map((m, i) => ratioOf(r.name, M[pl.half], pl.games[gi]![i]!, m))), r.add),
+    s2: second(games, (g) => pl.games[g]![0]?.s.level ?? D.human.levelMin),
   });
-  rowsOut.push(`| ${r.name}, ${r.add}${same && r !== base ? " (today's bars)" : ""} | ${bar.one.toFixed(1)} / ${bar.run.toFixed(1)} | ${quantile(r.one, 0.99).toFixed(1)} / ${quantile(r.run, 0.99).toFixed(1)} | ${Math.max(...r.one).toFixed(1)} / ${Math.max(...r.run).toFixed(1)} | ${over("R")} | ${over("I")} | ${prepared.join(" / ")} | ${cells.join(" | ")} |`);
+  const own = honest.map((h) => people.map((pl, i) => read(pl, h.games[i]!)));
+  const users = planted.map((v) => v.map((x) => ({ ...x, read: read(x.pl, x.games) })));
+  for (const how of HOW) {
+    const bars = ([0, 1] as const).map((h) => barsFor(r, how, (1 - h) as 0 | 1));
+    const at = (pl: Player, x: Read) => x.pk.one.findIndex((v, i) => v >= bars[pl.half]!.one || x.pk.run[i]! >= bars[pl.half]!.run || x.s2[i]! >= D.second.review);
+    const over = (f: (p: Player) => boolean) => {
+      const v = people.map((pl, i) => ({ pl, hit: at(pl, own[0]![i]!) >= 0 })).filter((x) => f(x.pl));
+      return `${v.filter((x) => x.hit).length} of ${v.length}`;
+    };
+    const per1000 = (v: number[]) => Math.round((1000 * v.filter((x) => x >= 0).length) / v.length);
+    const prepared = own.slice(1).map((v) => per1000(v.map((x, i) => at(people[i]!, x))));
+    const cells = users.map((v) => per1000(v.map((x) => at(x.pl, x.read))));
+    // (Today's row against the game's own code: does duelLevel say review at some game exactly when this reading does?)
+    if (r === base && how === "today's bars")
+      for (const x of users.flat().filter((y) => y.draw === 0 && fnv1a(y.pl.key) % Math.ceil(people.length / 60) === 0)) {
+        const inputs = x.pl.games.map((g, gi) => (g[0] ? gameInput(g[0].s, x.games[gi]!) : null)).filter((y) => y !== null);
+        const real = inputs.some((y, i) => duelLevel(inputs.slice(0, i + 1), y.rating ?? null, y.at + 1000).level === "review");
+        parity[real === at(x.pl, x.read) >= 0 ? 0 : real ? 1 : 2]!++;
+      }
+    const bar = `${bars.map((x) => x.one.toFixed(1)).join(", ")} / ${bars.map((x) => x.run.toFixed(1)).join(", ")}`;
+    rowsOut.push(`| ${r.name}, ${r.add}: ${how} | ${bar} | ${Math.max(...r.one).toFixed(1)} / ${Math.max(...r.run).toFixed(1)} | ${over((p) => p.set === "R")} | ${over((p) => p.set === "I")} | ${over((p) => p.games.flat()[0]!.s.level >= 2100)} | ${prepared.join(" / ")} | ${cells.join(" | ")} |`);
+  }
 }
 console.log(`today's row against the game's own duelLevel over the planted careers: the same ${parity[0]}, only the game reviews ${parity[1]}, only this reading ${parity[2]}`);
-console.log(`| Read | Bars: one game / run | Clean 99th: one / run | Clean highest | At random over | Improvers over | Prepared ${PREPARED.join(" / ")} a game | ${KINDS.map((k) => k.name).join(" | ")} |`);
+console.log(`| Read | Bars: one game / run | Clean highest | At random over | Improvers over | Read at 2100+ over | Prepared ${PREPARED.join(" / ")} a game | ${KINDS.map((k) => k.name).join(" | ")} |`);
 console.log(`|${" --- |".repeat(7 + KINDS.length)}`);
 console.log(rowsOut.join("\n"));
