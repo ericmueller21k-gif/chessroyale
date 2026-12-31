@@ -15,7 +15,7 @@ export type XpNone = "short" | "resigned" | "left" | "guest" | "test" | "banned"
 export const XP_NONE_LINES: Readonly<Record<XpNone, string>> = {
   short: `No XP: the game ended before move ${XP.minMoves}.`,
   resigned: `No XP: you resigned before move ${XP.minMoves}.`,
-  left: "No XP: you left the match.",
+  left: "No XP: you were removed from the match.",
   guest: "Sign in to earn XP.",
   test: "No XP: test game.",
   banned: "No XP: this account is banned.",

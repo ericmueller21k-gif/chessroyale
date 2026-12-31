@@ -249,7 +249,7 @@ function soloResult(solo: SoloMatch, phase: Results) {
     moves: ownMoves(solo.moves),
     won: !resigned && (mode === "classic" ? placement === 1 : teamWon === true),
     resigned: how === "resigned",
-    // (Removed for idling: "No XP: you left the match.", as online. Review m6.)
+    // (Removed for idling: "No XP: you were removed from the match.", as online. Review m6.)
     left: how === "afk",
     test: soloTestGame(practiceOn()),
     ...(solo.tower ? { tower: true } : {}),
