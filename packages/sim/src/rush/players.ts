@@ -137,7 +137,7 @@ export function player(way: Way, seed: number): Player {
       if (!him || b.tick < hunts || way.answer === 0) return null;
       const piece = (["clock", "pawn"] as const).filter((p) => p !== way.never && s.bar >= mine(p).cost)[0];
       if (!piece) return null;
-      hunts = b.tick + 120;
+      hunts = b.tick + (way.hunts ?? 120);
       return [{ piece, file: fileOf(him.x) }];
     }
 

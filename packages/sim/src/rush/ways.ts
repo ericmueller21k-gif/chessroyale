@@ -37,6 +37,8 @@ export interface Way {
   reads?: true;
   /** No looking at the board: it taps the pieces of a list in turn, on a beat (tapper.ts). */
   taps?: Taps;
+  /** Steps between two pieces it sends at a champion of the other side's. Left out: 120. */
+  hunts?: number;
   /** A piece it never sends. */
   never?: PieceId;
 }
