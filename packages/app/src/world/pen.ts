@@ -6,8 +6,8 @@
  * 2D frame cost Eric's iPhone 20 ms outside our code, docs/decisions/2026-12-09-rooms-on-engine.md).
  *
  * It takes the calls a 2D canvas takes (`Pen`: the part of `CanvasRenderingContext2D` a room's frame uses), so every room, scene and
- * intro draws through it as it drew on the 2D canvas, in the same order, with the same numbers; `?engine=old` hands the same code a 2D
- * canvas. Beyond those calls: `tri` (a picture's triangle onto a screen triangle: the floor), `touch` (a canvas drawn on again after
+ * intro draws through it as it drew on the 2D canvas, in the same order, with the same numbers; a room opened with no engine (the
+ * Battle Tower tutorial's lobby, the hidden-room preview) hands the same code a 2D canvas. Beyond those calls: `tri` (a picture's triangle onto a screen triangle: the floor), `touch` (a canvas drawn on again after
  * it was first shown), `begin` / `end` (a frame) and `pixels` (tests).
  *
  * What it draws: pictures (nearest or smooth, each kept inside its own source rectangle), flat fills, paths (filled: any simple
@@ -24,7 +24,7 @@
 
 import { AVERAGED } from "./averaged.ts";
 
-/** The calls a room's frame makes: the same on a 2D canvas (`?engine=old`) and on the pen. */
+/** The calls a room's frame makes: the same on a 2D canvas (a room with no engine) and on the pen. */
 export type Pen = Pick<
   CanvasRenderingContext2D,
   | "drawImage"

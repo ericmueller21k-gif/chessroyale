@@ -11,7 +11,7 @@
  * 3. INTRO_GINGER_CRACK (flat, laid on the floor at the table's spot) and INTRO_GINGER_PUFF (a puff of snow round its foot): the
  *    icy ground cracking where it lands.
  * 4. INTRO_GINGER_TABLE: the icicle stabbed into the cracked ice, its round flat top INTRO_GINGER_TABLE_TOP (27 px, the park
- *    table's) over the floor; frost glints run over it (`idle`). The renderer draws the board on it (INTRO_GINGER_TABLE_INK).
+ *    table's) over the floor; frost glints run over it (`idle`). The renderer draws the board on it.
  * 5. INTRO_GINGER_BOARD: the board the two elves carry out of the stockroom and toss up onto the table (a flat board, its squares
  *    ice-blue and white, `carry` and `spin`).
  * 6. INTRO_GINGER_LIGHT: the small white magic light his cast makes on the board, out of which the pieces appear (`appear`,
@@ -20,7 +20,7 @@
  *    candy canes of every color tumbling in it, played as Alfil's sandstorm and Grex's fireworks are.
  * 8. Where things go (squares, and px over the floor): INTRO_GINGER_BLAST_TO, INTRO_GINGER_BOARD_ROUTE, INTRO_GINGER_ELF_SPOTS.
  */
-import type { Anim, Character, Frame, Layer, Part, Speck } from "../../characters/sprite.ts";
+import type { Character, Frame, Layer, Part, Speck } from "../../characters/sprite.ts";
 import { CANDY_PALETTE, caneOn, cv, hash, put, type Bit, type Cv, type Key, type Pt } from "./candy-kit.ts";
 
 const PALETTE: Record<string, string> = {
@@ -134,7 +134,6 @@ const BODY = { r: 20, len: 84 } as const; // the icicle under it: 40 px across a
 /** Its round top's height over the floor once it has stabbed in: the park table's (27), so no step is needed for you. */
 export const INTRO_GINGER_TABLE_TOP = 27;
 const FALL_TOP = BODY.len + DISC.rim; // its top's height over its point as it falls: 89
-const SUNK = FALL_TOP - INTRO_GINGER_TABLE_TOP; // how far it stabs into the floor: 62 px
 /** The icicle's half-width `t` of the way down its body (0 under the top, 1 its point): a long concave point. */
 const bodyR = (t: number) => BODY.r * Math.pow(Math.max(0, 1 - t), 1.35);
 /** The icicle with its top's front edge `top` px over the foot; `cut`: nothing under the floor's line (stabbed in). */
@@ -212,8 +211,6 @@ export const INTRO_GINGER_SHARD: Character = {
     land: { loop: false, frames: framesOf("s-land-", shardParts, LAND_TOP.map((top, i) => ({ bits: [cropped(shardPic(top, { cut: true }))], ms: [60, 70, 80, 90, 120][i]!, specks: chips(i), ...(i === 0 ? { cue: "crunch" } : {}) }))) },
   },
 };
-/** How far its point stabs into the floor as it lands (px), and its top's height over the floor through `land`, per frame. */
-export const INTRO_GINGER_SHARD_SINK = { sunk: SUNK, landTop: LAND_TOP } as const;
 
 // ================================================================================================================
 // 3. The crack in the ice (flat: lay it on the floor centred on the table's spot, 3 squares by 2) and the puff of snow (upright).
@@ -339,15 +336,6 @@ export const INTRO_GINGER_TABLE_PALETTE: Record<string, string> = {
   P: "#fbfbf6",
   Q: "#262321",
 };
-/** The board's squares: ice-white and a mid ice-blue (the town's charcoal and cream pieces read on both). */
-export const INTRO_GINGER_TABLE_INK = {
-  light: "#eaf6ff",
-  lightShade: "#cfe6f6",
-  lightLine: "#9cc4e2",
-  dark: "#7fb2dc",
-  darkShade: "#679ccb",
-  darkLine: "#3f75a8",
-} as const;
 
 // ================================================================================================================
 // 5. The board the elves carry: a flat wooden board, its squares ice-blue and white, seen from a little above. 40 x 14, its foot
