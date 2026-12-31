@@ -30,6 +30,7 @@ measureScreens([
   scene("squads", "Squads: the end page", counted(".es-head"), ["results", "squads"]),
   scene("squads-out", "Squads: knocked out", counted(".sq-out"), ["squads"]),
   { ...scene("crowd-vote", "50 v 50: the opening vote", ".vote-screen", ["vote", "crowd"]), open: heldTimer },
+  scene("crowd-limited", "50 v 50: the end page, the small matches' daily limit reached", counted(".es-earned-rp .es-parts"), ["results", "match"]),
   scene("crowd-unscored", "50 v 50: the end page, some moves not checked", counted(".es-head"), ["results", "match"]),
   scene("crowd-cut-left", "50 v 50: the end page after a cut", counted(".es-head"), ["results", "match"]),
   scene("autochess-refused", "Auto chess: people resting", ".dv-wait-row", ["autochess"]),
