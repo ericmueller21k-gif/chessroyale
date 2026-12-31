@@ -128,6 +128,11 @@
   font-variant-numeric: tabular-nums;
 }
 .rb-clock span {
+  /* (On one line, past the clock's own width, under the scores' bars: on two it ran into their arrow.) */
+  display: flex;
+  justify-content: center;
+  white-space: nowrap;
+  padding-top: 6px;
   font-size: 12px;
   font-weight: 700;
   color: #c9b99c;
@@ -519,8 +524,10 @@
     gap: 4px;
     text-align: center;
   }
+  /* (The card fills the box: in a row of its own height it would have none.) */
   .rb-about:has(.rc) {
     padding: 0;
+    align-content: stretch;
   }
   /* (A card being read is in the side box there.) */
   .rb-read {

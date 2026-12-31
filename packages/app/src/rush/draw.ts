@@ -146,7 +146,7 @@ export class Painter {
         this.add({ kind: "cross", x: e.x, y, side: e.side, at });
         this.add({ kind: "points", points: e.points, x: Math.max(700, Math.min(FILES * SQUARE - 700, e.x)), y: e.side === 0 ? y - 500 : 500, side: e.side, at });
       } else if (e.e === "wound") {
-        this.look(e.by, now).act = now;
+        if (e.by) this.look(e.by, now).act = now;
         const u = of(e.unit);
         if (u) effect("wound", u.x, u.y);
       } else if (e.e === "refused" && e.side === 0) this.refusedAt = now;

@@ -39,6 +39,6 @@ is worth far more than it looks, because it pushes him across.
 
 ## Tests
 
-`packages/app/test/rush-cards.test.ts`; `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards); `e2e/rush.spec.ts` (the battle: the hold, a
-card, the end, the pause, every drawing whole). Scenes: `rush-start`, `rush-packs` (`&shut`, `&best`), `rush-deck`, `rush-live` (to play), `rush-battle` (30 pieces,
+`packages/app/test/rush-cards.test.ts`, `rush-hold.test.ts` (holding a piece); `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards); `e2e/rush.spec.ts` (the battle: the hold, a
+card, the end, the pause, every drawing whole), `e2e/rush-hands.spec.ts` (a finger, a mouse, a resize and a hidden page). Scenes: `rush-start`, `rush-packs` (`&shut`, `&best`), `rush-deck`, `rush-live` (to play), `rush-battle` (30 pieces,
 standing still), `rush-end`.

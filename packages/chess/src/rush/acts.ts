@@ -64,12 +64,13 @@ export function strike(ev: RushEvent[], u: Unit, amount: number): void {
   ev.push({ e: "hurt", unit: u.id, amount });
 }
 
-export function rewind(b: Battle, ev: RushEvent[], u: Unit, notches: number): void {
+/** `by`: the hand that wound it; 0 for a card. */
+export function rewind(b: Battle, ev: RushEvent[], u: Unit, notches: number, by = 0): void {
   const before = u.wind;
   u.wind = Math.max(0, Math.min(u.maxWind, u.wind + notches * unitDef(b, u.side, u.kind).windPerNotch));
   if (u.wind > before) {
     u.idle = 0;
-    ev.push({ e: "wound", unit: u.id, by: u.wind - before });
+    ev.push({ e: "wound", unit: u.id, by });
   }
 }
 

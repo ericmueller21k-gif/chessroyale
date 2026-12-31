@@ -121,6 +121,28 @@ describe("the battle", () => {
       expect(duel(a, c), `${a} ${c}`).toEqual([...duel(c, a)].reverse());
     }
   });
+  it("is the same for both sides at every step, whichever side's piece is asked first", () => {
+    const sent = (a: PieceId, c: PieceId): Battle => {
+      const b = newBattle(1, [[], []]);
+      for (const side of [0, 1] as const) b.sides[side].bar = RUSH.bar.max;
+      step(b, [{ side: 0, do: "wind", piece: a }, { side: 1, do: "wind", piece: c }]);
+      for (let i = 0; i < 30; i++) step(b, []);
+      step(b, [{ side: 0, do: "send" }, { side: 1, do: "send" }]);
+      return b;
+    };
+    const seen = (b: Battle, over: boolean): string[] =>
+      b.units.map((u) => `${over ? 1 - u.side : u.side} ${u.kind} at ${over ? 8000 - u.y : u.y}, wind ${u.wind}, strength ${u.hp}`).sort();
+    // (These three choose their way by chance.)
+    const sure = PIECES.filter((p) => !["passer", "jester", "bishop"].includes(p));
+    for (const a of sure) for (const c of sure) {
+      const [one, two] = [sent(a, c), sent(c, a)];
+      for (let t = 0; t < 400; t++) {
+        step(one, []);
+        step(two, []);
+        expect(seen(two, true), `${a} against ${c}, step ${t}`).toEqual(seen(one, false));
+      }
+    }
+  });
   it("winds a notch at the touch and one every so often, and gives them back when it's dropped", () => {
     const b = newBattle(1, [[], []]);
     b.sides[0].bar = 5000;
@@ -173,6 +195,35 @@ describe("the battle", () => {
   it("plays the same battle from the same seed", () => {
     const run = (): Battle => fight(7, "normal", "hard");
     expect(run()).toEqual(run());
+  });
+});
+
+describe("a hand and the friend it walks through", () => {
+  it("press the same piece together, never by turns", () => {
+    for (const [friend, foe] of [["pawn", "pawn"], ["rook", "rook"], ["queen", "rook"]] as const) {
+      const { b } = play([{ piece: friend, file: 3, notches: 9 }, { piece: "hand", file: 3, at: 14, notches: 6 }], [{ piece: foe, file: 3, at: 2, notches: 9 }], { steps: 14 });
+      // (The hand comes up as they meet, however slow its friend is.)
+      const [first, their] = [b.units.find((u) => u.id === 1)!, b.units.find((u) => u.kind === foe && u.side === 1)!];
+      [first.y, their.y] = [2600, 4600];
+      b.units.find((u) => u.kind === "hand")!.y = 1800;
+      // Letting go and pressing again a step later, over and over, is taking turns.
+      let turns = 0;
+      const pressed = new Map<number, number>();
+      for (let i = 0; i < 160; i++) {
+        step(b, []);
+        for (const u of b.units) {
+          if (u.against === undefined) continue;
+          if (b.tick - (pressed.get(u.id) ?? b.tick) === 2) turns++;
+          pressed.set(u.id, b.tick);
+        }
+      }
+      expect(turns, `${friend} and a hand against a ${foe}`).toBeLessThan(3);
+    }
+  });
+  it("the screen is told which hand wound it", () => {
+    const o = play([{ piece: "pawn", file: 3, notches: 1 }, { piece: "hand", file: 3, at: 10 }], [], { steps: 80 });
+    const hand = o.events.find((e) => e.e === "sent" && e.kind === "hand") as Extract<RushEvent, { e: "sent" }>;
+    expect(o.events.filter((e) => e.e === "wound")).toEqual([{ e: "wound", unit: 1, by: hand.unit }]);
   });
 });
 
@@ -229,6 +280,16 @@ describe("the cards' parts", () => {
     expect(mine(after("near"))).toEqual(["pawn"]);
     expect(mine(after("best"))).toEqual(["queen"]);
     expect(after("one").units.filter((u) => u.dir === 1).map((u) => u.kind)).toEqual(["pawn"]);
+  });
+  it("spreads pieces out as a pull ends, none of them leaping", () => {
+    const { b } = play(line("pawn", 5), line("king", 5), { steps: 90 });
+    b.pull = 80;
+    later(b, 80);
+    for (let i = 0; i < 40; i++) {
+      const was = new Map(b.units.map((u) => [u.id, u.y]));
+      step(b, []);
+      for (const u of b.units) expect(Math.abs(u.y - (was.get(u.id) ?? u.y)), `${u.kind} at step ${i}`).toBeLessThan(200);
+    }
   });
   it("stops the other side at a wall until it's worn down", () => {
     const b = with_([{ do: "wall", ranks: 1, steps: 400, hp: 30 }]);

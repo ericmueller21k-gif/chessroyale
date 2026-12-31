@@ -26,6 +26,11 @@ export class Runner {
     this.bots = (both ? [0, 1] : [1]).map((side) => ({ side: side as Side, skill, memory: newBotMemory(seed + side) }));
   }
 
+  /** Something of yours waits for the next step. */
+  get said(): boolean {
+    return this.queue.length > 0;
+  }
+
   /** Yours, played at the next step. */
   say(c: Command): void {
     this.queue.push(c);

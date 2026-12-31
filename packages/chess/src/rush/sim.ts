@@ -8,8 +8,11 @@ import { baseDef, forward, has, isHero, isTurned, statusOf, unitDef, untouchable
 
 /** The battle itself: one `step` is 50 ms. Pure: the same seed and the same commands always give the same battle. */
 
-/** Pieces whose sides are this close (thousandths of a square) are touching. */
-const TOUCH = 4;
+/**
+ * Pieces whose sides are this close (thousandths of a square) are touching. Wide enough that easing a piece off one of the two it stands
+ * against (a hand and the friend it walks through) leaves it touching the other, or they'd push by turns.
+ */
+const TOUCH = 30;
 /** Overlapping pieces are moved apart by at most this much a step. */
 const APART = 90;
 
@@ -172,7 +175,7 @@ interface Mover {
 
 const scaled = (n: number, percent: number): number => Math.round((n * percent) / 100);
 
-function mover(b: Battle, ev: RushEvent[], u: Unit): Mover {
+function mover(b: Battle, u: Unit): Mover {
   const def = unitDef(b, u.side, u.kind);
   const still = has(u, "frozen");
   const going = u.wind > 0 && !still;
@@ -211,34 +214,35 @@ function mover(b: Battle, ev: RushEvent[], u: Unit): Mover {
       vx = scaled(speed, RUSH.jester.sideways) * u.dx;
       break;
     case "king":
-      if (--u.next! <= 0) {
-        if (u.resting) {
-          delete u.resting;
-          u.next = RUSH.king.walk;
-        } else {
-          u.resting = true;
-          u.next = RUSH.king.rest;
-          stomp(b, ev, u);
-        }
-      }
       if (u.resting) vy = 0;
-      break;
-    case "broker":
-      if (!isTurned(u) && --u.next! <= 0) {
-        u.next = RUSH.broker.every;
-        if (countUnits(b, u.side) < RUSH.maxUnits) {
-          const y = u.y + u.dir * (def.radius + RUSH.pieces.tiny.radius);
-          if (y > 0 && y < LENGTH) spawn(b, ev, u.side, "tiny", u.x, y, RUSH.broker.notches);
-        }
-      }
       break;
     case "fork":
       if (u.next! > 0) u.next!--;
       break;
   }
-  if (isHero(u.kind)) {
-    const hero = heroOf(u.kind);
-    if (--u.next! <= 0) {
+  return { u, def, going, push, hit, vx, vy, ghost: untouchable(u), line: -1 };
+}
+
+/** What a walking king, broker or hero does by the clock. Everyone's clock is read first, then all of it happens, then all move: it's the same whichever side's piece is asked first. */
+function tricks(b: Battle, ev: RushEvent[]): void {
+  const due = b.units.filter((u) => {
+    if (u.wind <= 0 || has(u, "frozen") || !(u.kind === "king" || isHero(u.kind) || (u.kind === "broker" && !isTurned(u)))) return false;
+    return --u.next! <= 0;
+  });
+  for (const u of due) {
+    if (u.kind === "king") {
+      u.next = u.resting ? RUSH.king.walk : RUSH.king.rest;
+      if (u.resting) delete u.resting;
+      else {
+        u.resting = true;
+        stomp(b, ev, u);
+      }
+    } else if (u.kind === "broker") {
+      u.next = RUSH.broker.every;
+      const y = u.y + u.dir * (unitDef(b, u.side, u.kind).radius + RUSH.pieces.tiny.radius);
+      if (countUnits(b, u.side) < RUSH.maxUnits && y > 0 && y < LENGTH) spawn(b, ev, u.side, "tiny", u.x, y, RUSH.broker.notches);
+    } else {
+      const hero = heroOf(u.kind);
       u.next = hero.every;
       const file = fileOf(u.x);
       const acted: RushEvent & { e: "acted" } = { e: "acted", unit: u.id, side: u.side, hero: u.kind.slice("hero:".length), file, trick: hero.trick, units: [] };
@@ -246,7 +250,6 @@ function mover(b: Battle, ev: RushEvent[], u: Unit): Mover {
       acted.units = [...new Set(runEffects(b, ev, u.side, file, hero.trick).map((v) => v.id))];
     }
   }
-  return { u, def, going, push, hit, vx, vy, ghost: untouchable(u), line: -1 };
 }
 
 /** Everyone near him turns around, one in the air too. A queen stands her ground, and a bishop comes in from the side, so it misses them. */
@@ -263,7 +266,9 @@ const through = (a: Mover, b: Mover): boolean => a.ghost || b.ghost || (a.u.side
 
 function moveAll(b: Battle, ev: RushEvent[]): void {
   // (A list of its own: a broker's new pawn starts to walk on the next step.)
-  const ms = [...b.units].map((u) => mover(b, ev, u));
+  const here = [...b.units];
+  tricks(b, ev);
+  const ms = here.map((u) => mover(b, u));
   if (b.pull > 0) {
     b.pull--;
     for (const { u } of ms) {
@@ -337,7 +342,7 @@ function pushing(ms: readonly Mover[]): [Mover, Mover][] {
       const c = ms[j]!;
       const gap = Math.abs(a.u.y - c.u.y) - a.def.radius - c.def.radius;
       if (gap > TOUCH || Math.abs(a.u.x - c.u.x) >= lane(a, c) || through(a, c)) continue;
-      near.push(a.u.y < c.u.y || (a.u.y === c.u.y && a.u.side < c.u.side) ? [a, c] : [c, a]);
+      near.push(ordered(a, c));
     }
   const pairs: [Mover, Mover][] = [];
   const lines: Mover[][] = [];
@@ -406,28 +411,37 @@ function walls(b: Battle): void {
   b.walls = b.walls.filter((w) => w.left > 0 && w.hp > 0);
 }
 
-/** Pieces that overlap are eased apart: of two friends the one behind steps back, of two enemies both do. Nobody is moved off the board by it. */
+/** Two pieces, the lower one first. Side by side, white is lower, and of two friends the one sent later is behind. */
+function ordered(a: Mover, c: Mover): [Mover, Mover] {
+  const up = a.u.y - c.u.y || a.u.side - c.u.side || (a.u.id - c.u.id) * -forward(a.u.side);
+  return up < 0 ? [a, c] : [c, a];
+}
+
+/**
+ * Pieces that overlap are eased apart: of two friends the one behind steps back, of two enemies both do. Nobody is moved off the board by it.
+ * Each pair is measured where the pieces stood, and a piece moves once, by at most APART: among many at once (a pull ending) none leaps, and
+ * the order they're asked in changes nothing.
+ */
 function separate(ms: readonly Mover[]): void {
-  const back = (m: Mover, by: number, way: 1 | -1): void => {
-    const y = m.u.y + by * way;
-    m.u.y = way === 1 ? Math.max(m.u.y, Math.min(LENGTH - RUSH.startY, y)) : Math.min(m.u.y, Math.max(RUSH.startY, y));
-  };
+  const by = new Map<Mover, number>();
+  const ease = (m: Mover, n: number): void => void by.set(m, (by.get(m) ?? 0) + n);
   for (let i = 0; i < ms.length; i++)
     for (let j = i + 1; j < ms.length; j++) {
       const a = ms[i]!;
       const c = ms[j]!;
       const over = a.def.radius + c.def.radius - Math.abs(a.u.y - c.u.y);
       if (over <= 0 || Math.abs(a.u.x - c.u.x) >= lane(a, c) || through(a, c)) continue;
-      const [low, high] = a.u.y < c.u.y || (a.u.y === c.u.y && a.u.side < c.u.side) ? [a, c] : [c, a];
-      const by = Math.min(APART, over);
-      if (low.u.side === high.u.side) {
-        if (forward(low.u.side) === 1) back(low, by, -1);
-        else back(high, by, 1);
-      } else {
-        back(low, Math.ceil(by / 2), -1);
-        back(high, Math.ceil(by / 2), 1);
-      }
+      const [low, high] = ordered(a, c);
+      if (low.u.side !== high.u.side) {
+        ease(low, -Math.ceil(over / 2));
+        ease(high, Math.ceil(over / 2));
+      } else if (forward(low.u.side) === 1) ease(low, -over);
+      else ease(high, over);
     }
+  for (const [m, n] of by) {
+    const y = m.u.y + Math.max(-APART, Math.min(APART, n));
+    m.u.y = n > 0 ? Math.max(m.u.y, Math.min(LENGTH - RUSH.startY, y)) : Math.min(m.u.y, Math.max(RUSH.startY, y));
+  }
 }
 
 /** Two pieces pressed together, front to back. */
@@ -501,7 +515,7 @@ function windFriends(b: Battle, ev: RushEvent[], hand: Mover, ms: readonly Mover
     if (Math.abs(u.x - hand.u.x) >= lane(hand, o) || Math.abs(u.y - hand.u.y) >= reach) continue;
     hand.u.wound!.push(u.id);
     turnBack(ev, u);
-    rewind(b, ev, u, RUSH.hand.notches);
+    rewind(b, ev, u, RUSH.hand.notches, hand.u.id);
   }
 }
 

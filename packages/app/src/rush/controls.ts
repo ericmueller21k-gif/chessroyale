@@ -39,10 +39,11 @@ export class Winder {
     this.say({ side: 0, do: "wind", piece: this.press!.piece });
   }
 
-  /** Every frame: a press held long enough starts to wind. */
-  frame(at: number): void {
+  /** Every frame: a press held long enough starts to wind. `ready`: nothing is winding and the bar has the piece's first notch, so one held
+   *  since before the bar had it starts now. */
+  frame(at: number, ready = false): void {
     const p = this.press;
-    if (p && !p.winding && at - p.at >= HOLD_MS) this.start();
+    if (p && (p.winding ? ready : at - p.at >= HOLD_MS)) this.start();
   }
 
   /** `off`: how far outside the piece's box the pointer is (0 inside). */
