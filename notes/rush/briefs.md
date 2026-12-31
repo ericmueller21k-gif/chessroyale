@@ -104,7 +104,7 @@ did, before → after), and two real-time clips of 30 s with sound (phone and co
 **9. The pieces' worth** (`claude/rush-pieces`, from `claude/rush-balance` 9511fd7eb)
 Read `reports/rush-balance.md`, `docs/decisions/2026-12-31-rush-balance.md` and `docs/areas/rush.md` first. The whole is in good shape; the pieces
 aren't equal yet. As a side's main piece the queen, rook and broker win only 33 to 39%, and the jester 65%. Eric wants a game where each piece has a
-job and an answer, simple and fun, and a queen should feel like a queen: rare, dear in wind, and scary when she comes.
+job and an answer, simple and fun, and a queen should feel like a queen: rare, expensive to wind, and scary when she comes.
 - Find out why each of the four wins or loses (watch battles, not only totals), then change what the piece does or its numbers, the simplest change
   that works. Price alone didn't help the queen or the broker. A new small rule for a piece is fine if one plain sentence says it.
 - Goal: every one of the 12 pieces as a main piece between 42 and 58%, no single piece spammed over 40% against normal, and every piece answered by at
