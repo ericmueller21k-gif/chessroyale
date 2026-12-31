@@ -218,7 +218,11 @@ export class Painter {
     const frozen = u.on.some((o) => o.effect === "frozen");
     const x = this.px(ux);
     const hop = (now - l.hop) / HOP_MS;
-    const y = this.py(uy) + sq * FEET - (hop < 1 ? Math.sin(hop * Math.PI) * sq * 0.65 : 0);
+    const born = Math.min(1, (now - l.born) / 190);
+    // (One just sent leaps off its arrow's strip onto the board.)
+    const home = u.side === 0 ? uy : RANKS * SQUARE - uy;
+    const leap = born < 1 && home < SQUARE ? (1 - easeOut(born)) * sq * 0.75 * (u.side === 0 ? 1 : -1) : 0;
+    const y = this.py(uy) + sq * FEET + leap - (hop < 1 ? Math.sin(hop * Math.PI) * sq * 0.65 : 0);
 
     const state: FigureState =
       now - l.act < ACT_MS ? "act" : u.wind <= 0 ? "stopped" : now - l.hurt < 180 ? "hurt" : u.against !== undefined || u.on.some((o) => o.effect === "shoved") ? "push" : u.resting ? "stopped" : "walk";
@@ -233,7 +237,6 @@ export class Painter {
     }
     const big = bigness(u.kind);
     // It lands on the board with a bounce, and spins as it's turned.
-    const born = Math.min(1, (now - l.born) / 190);
     const spin = Math.min(1, (now - l.turn) / 300);
     const grow = born < 1 ? 0.72 + 0.28 * easeOut(born) + Math.sin(born * Math.PI) * 0.16 : 1;
     const up = (u.dir === 1) !== (spin < 1 && Math.cos(spin * Math.PI * 3) < 0);
@@ -344,6 +347,13 @@ export class Painter {
   private effects(now: number): void {
     const { g, sq } = this;
     let kept = 0;
+    // (Rings and dust end at the board's own edge; the points may rise past it.)
+    const onBoard = () => {
+      g.save();
+      g.beginPath();
+      g.rect(this.bx, this.by, sq * FILES, sq * RANKS);
+      g.clip();
+    };
     for (const f of this.fx) {
       const t = (now - f.at) / f.ms;
       if (t >= 1) continue;
@@ -371,6 +381,7 @@ export class Painter {
         const half = sq * (0.5 + out * 1.6);
         g.fillRect(Math.max(this.bx, x - half), y - 3, Math.min(this.bx + FILES * sq, x + half) - Math.max(this.bx, x - half), 6);
       } else if (f.kind === "puff") {
+        onBoard();
         g.fillStyle = "#fff6e0";
         for (let i = 0; i < 5; i++) {
           const a = i * 1.257 + f.at;
@@ -378,7 +389,9 @@ export class Painter {
           g.arc(x + Math.cos(a) * out * sq * 0.42, y + Math.sin(a) * out * sq * 0.34, sq * 0.09 * (1 - t) + 1, 0, 7);
           g.fill();
         }
+        g.restore();
       } else {
+        onBoard();
         const big = f.kind === "burst" ? 1.5 : 0.8;
         g.lineWidth = Math.max(2, sq * 0.16 * (1 - t));
         g.strokeStyle = f.kind === "burst" ? "#ff9a3a" : f.kind === "zap" ? "#7fe3ff" : f.color!;
@@ -391,6 +404,7 @@ export class Painter {
           g.arc(x, y, sq * 0.9 * (1 - t), 0, 7);
           g.fill();
         }
+        g.restore();
       }
     }
     this.fx.length = kept;

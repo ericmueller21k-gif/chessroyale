@@ -15,6 +15,8 @@ export const PIECE_NAME: Record<PieceId, string> = {
   fork: "Fork",
   broker: "Pawnbroker",
 };
+/** The tray's shorter word for it, where its name is too long for a tile. */
+export const PIECE_TILE: Partial<Record<PieceId, string>> = { passer: "Passer", broker: "Broker" };
 /** What a piece does, in one sentence (the computer's left column). */
 export const PIECE_DOES: Record<PieceId, string> = {
   pawn: "Walks straight ahead, and pushes well in a line of pawns.",
@@ -37,7 +39,6 @@ export const WORDS = {
   you: "You",
   them: "Computer",
   level: (n: number) => `Level ${n}`,
-  levelUp: (n: number) => `Level ${n}: stronger cards are open`,
   timeUp: "Next to cross wins",
   go: "Go!",
   paused: "Paused",

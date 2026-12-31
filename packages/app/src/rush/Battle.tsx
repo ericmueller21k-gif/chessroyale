@@ -10,7 +10,7 @@ import { BAR_MAX, HAND, PIECES, TIME_STEPS, TO_WIN, cardDef, deckFor, unitDef } 
 import { CardFace, cardSaid } from "./CardFace.tsx";
 import type { BattleProps } from "./battle-place.tsx";
 import { Runner } from "./runner.ts";
-import { PIECE_DOES, PIECE_NAME, WORDS } from "./words.ts";
+import { PIECE_DOES, PIECE_NAME, PIECE_TILE, WORDS } from "./words.ts";
 import "./rush.css";
 
 export interface RushBattleProps extends BattleProps {
@@ -48,12 +48,11 @@ function Fig({ piece, ready }: { piece: PieceId; ready: boolean }) {
     const c = ref.current;
     if (!c || !ready) return;
     const draw = () => {
-      const px = Math.round(c.offsetWidth * Math.min(3, devicePixelRatio || 1));
+      const px = Math.round(Math.min(c.offsetWidth, c.offsetHeight) * Math.min(3, devicePixelRatio || 1));
       if (!px) return;
       c.width = c.height = px;
-      // (Its face to us, its drawing's own pixels each a whole number of the screen's where there's room.)
-      const s = Math.max(1, Math.floor((px / 46) * 2) / 2);
-      drawFigure(c.getContext("2d")!, { kind: piece, side: 0, state: "walk", t: 0, px: ART * s, x: px / 2, y: px * 0.9, up: false, wind: 0 });
+      // (Its face to us. The tallest, the queen, is 44 of the drawing's pixels.)
+      drawFigure(c.getContext("2d")!, { kind: piece, side: 0, state: "walk", t: 0, px: ART * Math.max(1, px / 46), x: px / 2, y: px * 0.94, up: false, wind: 0 });
     };
     draw();
     const sized = new ResizeObserver(draw);
@@ -96,6 +95,8 @@ function OneBattle({ deck, skill, onExit: onBack, still, again }: RushBattleProp
   const [picked, setPicked] = useState<PieceId>("pawn");
   const [note, setNote] = useState<{ text: string; side?: 0 | 1; n: number } | null>(null);
   const [hint, setHint] = useState<Hint | null>(null);
+  /** The level just reached, shown large over the board for a moment. */
+  const [risen, setRisen] = useState<number | null>(null);
   const [read, setRead] = useState<CardId | null>(null);
   const [pressed, setPressed] = useState<PieceId | null>(null);
   const mouse = useMemo(() => matchMedia("(hover: hover) and (pointer: fine)").matches, []);
@@ -113,7 +114,8 @@ function OneBattle({ deck, skill, onExit: onBack, still, again }: RushBattleProp
   const live = useMemo(() => {
     const heard: { on: (e: RushEvent[]) => void } = { on: () => {} };
     const seed = Math.floor(Math.random() * 2 ** 31);
-    const run = new Runner(seed, [deck, deckFor(seed)], skill, (e) => heard.on(e));
+    // (Until the packs hand out the real cards, a deck of theirs the rules don't know is a ready-made one.)
+    const run = new Runner(seed, [deck.every(cardDef) ? deck : deckFor(seed + 1), deckFor(seed)], skill, (e) => heard.on(e));
     const winder = new Winder((c) => run.say(c));
     return { run, winder, heard, aim: run.battle.sides[0].aim };
   }, []);
@@ -182,7 +184,7 @@ function OneBattle({ deck, skill, onExit: onBack, still, again }: RushBattleProp
       painter.hear(events, run, performance.now());
       for (const e of events) {
         if (e.e === "card") setNote({ text: cardDef(e.card).name, side: e.side, n: ++n });
-        else if (e.e === "level") setNote({ text: WORDS.levelUp(e.level), n: ++n });
+        else if (e.e === "level") setRisen(e.level);
         else if (e.e === "refused" && e.side === 0) {
           const el = fill.current?.parentElement;
           el?.classList.remove("no");
@@ -227,7 +229,8 @@ function OneBattle({ deck, skill, onExit: onBack, still, again }: RushBattleProp
         if (gone) return;
       }
     };
-    void Promise.all([making(), document.fonts?.ready]).then(() => {
+    // (A scene stands still: it draws the few it shows.)
+    void Promise.all([still ? null : making(), document.fonts?.ready]).then(() => {
       if (gone) return;
       fit();
       sized.observe(field.current!);
@@ -275,6 +278,12 @@ function OneBattle({ deck, skill, onExit: onBack, still, again }: RushBattleProp
     const t = setTimeout(() => setNote(null), 1500);
     return () => clearTimeout(t);
   }, [note]);
+
+  useEffect(() => {
+    if (!risen) return;
+    const t = setTimeout(() => setRisen(null), 1300);
+    return () => clearTimeout(t);
+  }, [risen]);
 
   // Pointers and keys, heard by the window: a finger or a mouse that leaves the piece is still followed.
   useEffect(() => {
@@ -430,6 +439,11 @@ function OneBattle({ deck, skill, onExit: onBack, still, again }: RushBattleProp
           </div>
         )}
         {hint && phase === "on" && !pressed && <div class={`rb-hint ${hint}`}>{hint === "wind" ? WORDS.hintWind : hint === "aim" ? (mouse ? WORDS.hintAimMouse : WORDS.hintAim) : WORDS.hintCard}</div>}
+        {risen && phase === "on" && (
+          <div class="rb-over level">
+            <div class="rb-count level">{WORDS.level(risen)}</div>
+          </div>
+        )}
         {phase === "count" && (
           <div class="rb-over">
             <div key={count} class="rb-count">
@@ -526,8 +540,10 @@ function OneBattle({ deck, skill, onExit: onBack, still, again }: RushBattleProp
               }}
             >
               <Fig piece={p} ready={phase !== "loading"} />
-              <span class="rb-name">{PIECE_NAME[p]}</span>
-              <span class="rb-worth">{d.points}</span>
+              <span class="rb-name">
+                {PIECE_TILE[p] ?? PIECE_NAME[p]}
+                <b class="rb-worth">{d.points}</b>
+              </span>
             </div>
           );
         })}

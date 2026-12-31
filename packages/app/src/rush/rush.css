@@ -23,21 +23,22 @@
 .rb-page {
   --gap: 7px;
   --strip: 26px;
-  --lane: 48px;
   --bar: 16px;
   --top: 44px;
   --hand: 58px;
   --tray: 74px;
-  --rest: calc(var(--top) + var(--strip) + var(--lane) + var(--bar) + var(--hand) + var(--tray) + 5 * var(--gap));
+  --rest: calc(var(--top) + var(--strip) + 48px + var(--bar) + var(--hand) + var(--tray) + 6 * var(--gap));
   --rq: min(calc((100cqw - 2 * var(--gap)) / 8), calc((100cqh - var(--rest)) / 8));
   --board: calc(8 * var(--rq));
+  /* What a taller phone has over goes to the thumbs: your arrow's strip, the cards and bigger pieces in the tray. */
+  --over: max(0px, calc(100cqh - var(--rest) - var(--board)));
+  --lane: calc(48px + min(20px, var(--over) * 0.12));
   box-sizing: border-box;
   height: 100%;
   padding: 0 var(--gap) var(--gap);
   display: grid;
   gap: var(--gap);
-  /* (What a taller phone has over goes to the cards first, then to the tray.) */
-  grid-template: "top" var(--top) "field" calc(var(--strip) + var(--board) + var(--lane)) "bar" var(--bar) "hand" minmax(var(--hand), 1fr) "tray" minmax(var(--tray), 0.6fr) / minmax(0, 1fr);
+  grid-template: "top" var(--top) "field" calc(var(--strip) + var(--board) + var(--lane)) "bar" var(--bar) "hand" minmax(var(--hand), 1fr) "tray" calc(var(--tray) + min(24px, var(--over) * 0.3)) / minmax(0, 1fr);
   align-content: space-between;
 }
 .rb-page > * {
@@ -256,6 +257,13 @@
     transform: scale(1);
   }
 }
+.rb-count.level {
+  font-size: calc(var(--rq) * 1.35);
+  white-space: nowrap;
+}
+.rb-over.level {
+  pointer-events: none;
+}
 .rb-card {
   width: min(270px, 84%);
   box-sizing: border-box;
@@ -386,7 +394,7 @@
 .rb-piece {
   position: relative;
   box-sizing: border-box;
-  flex: 1 0 64px;
+  flex: 1 0 62px;
   min-width: 0;
   max-width: 104px;
   border-radius: 11px;
@@ -400,9 +408,11 @@
   transition: transform 0.08s;
 }
 .rb-fig {
+  width: 100%;
   height: 100%;
-  aspect-ratio: 1;
-  max-width: 100%;
+  min-height: 0;
+  /* (Drawn in a square, and shown whole in whatever room there is: never stretched.) */
+  object-fit: contain;
   pointer-events: none;
 }
 .rb-name {
@@ -413,11 +423,9 @@
   letter-spacing: -0.01em;
 }
 .rb-worth {
-  position: absolute;
-  top: 5px;
-  right: 6px;
+  margin-left: 3px;
   color: #ffc83d;
-  font: 900 13px/1 Archivo, sans-serif;
+  font-weight: 900;
 }
 .rb-piece.picked {
   box-shadow: inset 0 0 0 2px #ffc83d;
@@ -437,6 +445,19 @@
   }
 }
 
+/* A tall phone shows all twelve at once, six and six. */
+@container rush (max-aspect-ratio: 1 / 2) {
+  .rb-page {
+    grid-template-rows: var(--top) calc(var(--strip) + var(--board) + var(--lane)) var(--bar) minmax(var(--hand), 1fr) calc(2 * var(--tray) + 6px + var(--over) * 0.07);
+  }
+  .rb-tray {
+    display: grid;
+    grid-template: repeat(2, minmax(0, 1fr)) / repeat(6, minmax(0, 1fr));
+    overflow: hidden;
+    touch-action: none;
+  }
+}
+
 /* -- The picked piece's words: a wide screen's left side only -- */
 .rb-about {
   display: none;
@@ -448,7 +469,8 @@
     --tray: 86px;
     --hand: 0px;
     --side: clamp(140px, calc((100cqw - var(--board) - 4 * var(--gap)) / 2), 190px);
-    --rest: calc(var(--top) + var(--strip) + var(--lane) + var(--bar) + var(--tray) + 5 * var(--gap));
+    --over: 0px;
+    --rest: calc(var(--top) + var(--strip) + var(--lane) + var(--bar) + var(--tray) + 4 * var(--gap));
     --rq: min(calc((100cqw - 4 * var(--gap) - 280px) / 8), calc((100cqh - var(--rest)) / 8));
     grid-template: "top top top" var(--top) "about field hand" calc(var(--strip) + var(--board) + var(--lane)) ". bar ." var(--bar) "tray tray tray" var(--tray) / var(--side) var(--board) var(--side);
     justify-content: center;
