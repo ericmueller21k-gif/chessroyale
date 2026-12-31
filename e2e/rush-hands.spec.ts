@@ -188,3 +188,33 @@ test("a phone shows all twelve pieces at once, each big enough for a thumb", asy
     expect(off, `${width} x ${height}`).toEqual([]);
   }
 });
+
+test("a champion's card: gray till both bars can pay, one tap plays it, and nothing else in the row moves", async ({ page }, info) => {
+  await page.goto("/?scene=rush-champs-live&nolanding");
+  await isOn(page);
+  const cards = page.locator(".rb-hand > .rb-slot");
+  const places = () => cards.evaluateAll((all) => all.map((e) => ["left", "top", "width", "height"].map((k) => Math.round((e.getBoundingClientRect() as any)[k])).join()));
+  const mine = () => page.evaluate(() => (window as any).__rush.run.battle.champs.filter((c: any) => c.side === 0).map((c: any) => c.champ as string));
+  const bars = (meter: number, champ: number) =>
+    page.evaluate(([meter, champ]) => {
+      const me = (window as any).__rush.run.battle.sides[0];
+      me.bar = meter;
+      me.champs.bar = champ;
+    }, [meter, champ] as const);
+  const row = () => page.evaluate(() => (window as any).__rush.run.battle.sides[0].champs.cards as string[]);
+  await expect(cards).toHaveCount(5);
+  await bars(8_000, 0);
+  await expect(cards.nth(2)).toHaveClass(/dimmed/);
+  await bars(0, 8_000);
+  await expect(cards.nth(2)).toHaveClass(/dimmed/);
+  await bars(8_000, 8_000);
+  await expect(cards.nth(2)).not.toHaveClass(/dimmed/);
+  const [before, was] = [await places(), await row()];
+  if (info.project.name === "phone") await cards.nth(2).tap();
+  else await cards.nth(2).click();
+  await expect.poll(mine).toEqual([was[2]]);
+  const now = await row();
+  expect(now.filter((_, i) => i !== 2)).toEqual(was.filter((_, i) => i !== 2));
+  expect(now[2]).not.toBe(was[2]);
+  expect(await places()).toEqual(before);
+});

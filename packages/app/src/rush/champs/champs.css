@@ -159,7 +159,7 @@
 }
 @container rush (max-aspect-ratio: 999 / 1000) {
   .rb-page.champs {
-    --rest: calc(var(--top) + var(--strip) + 48px + var(--bar) + var(--cbar) + var(--hand) + var(--tray) + 7 * var(--gap));
+    --rest: calc(var(--top) + var(--strip) + 42px + var(--bar) + var(--cbar) + var(--hand) + var(--tray) + 7 * var(--gap));
     grid-template: "top" var(--top) "field" calc(var(--strip) + var(--board) + var(--lane)) "cbar" var(--cbar) "hand" minmax(var(--hand), 1fr) "bar" var(--bar) "tray" calc(var(--tray) + min(24px, var(--over) * 0.3)) / minmax(0, 1fr);
   }
 }
@@ -171,19 +171,25 @@
 .rb-page.champs .rb-slot.dimmed .cf {
   filter: grayscale(0.9) brightness(0.72);
 }
+@container rush (max-aspect-ratio: 999 / 1000) {
+  /* (The cards are right over the meter here, so what went rises inside it.) */
+  .rb-page.champs .rb-bar-went {
+    bottom: -9px;
+    font-size: 17px;
+  }
+}
 @container rush (max-aspect-ratio: 3 / 5) {
   .rb-page.champs {
     --gap: 6px;
-    --rest: calc(var(--top) + var(--strip) + 48px + var(--bar) + var(--cbar) + var(--hand) + 2 * var(--tray) + 6px + 6 * var(--gap));
+    --rest: calc(var(--top) + var(--strip) + 42px + var(--bar) + var(--cbar) + var(--hand) + 2 * var(--tray) + 6px + 6 * var(--gap));
     grid-template: "top" var(--top) "field" calc(var(--strip) + var(--board) + var(--lane)) "cbar" var(--cbar) "hand" minmax(var(--hand), 1fr) "bar" var(--bar) "tray" calc(2 * var(--tray) + 6px + var(--over) * 0.07) / minmax(0, 1fr);
   }
 }
 @container rush (min-aspect-ratio: 1 / 2) and (max-aspect-ratio: 3 / 5) {
   .rb-page.champs {
     --gap: 5px;
-    --bar: 14px;
+    --bar: 20px;
     --hand: 56px;
-    --tray: 47px;
     --rest: calc(var(--top) + var(--strip) + var(--lane) + var(--bar) + var(--cbar) + var(--hand) + 2 * var(--tray) + 6px + 6 * var(--gap));
   }
 }
@@ -229,6 +235,18 @@
   }
 }
 
+/* (A card slides up inside its own place, so it never crosses the meter under it.) */
+.rb-page.champs .rb-slot {
+  overflow: hidden;
+}
+.rb-slot > .rb-key {
+  position: absolute;
+  top: 5px;
+  right: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #b9aee0;
+}
 /* (The next card slides up into the place of the one played, and nothing else moves.) */
 .rb-page.champs .rb-slot > .cf {
   animation: cf-in 0.2s ease-out;
@@ -292,6 +310,13 @@
 .ck-places {
   grid-template: repeat(2, clamp(50px, 8.2vh, 84px)) / repeat(5, minmax(0, 1fr));
 }
+.ck-how {
+  margin: 0;
+  font-size: 13px;
+  line-height: 16px;
+  text-align: center;
+  color: var(--fd-sub);
+}
 .ck-look {
   height: 124px;
 }
@@ -313,6 +338,11 @@
   font-weight: 900;
   line-height: 1;
 }
+@media (min-width: 820px) and (max-width: 1023px) {
+  .ck-all {
+    grid-template: repeat(3, minmax(0, 1fr)) / repeat(8, minmax(0, 1fr));
+  }
+}
 @media (min-width: 1024px) {
   .ck-places {
     grid-template: 92px / repeat(10, minmax(0, 1fr));
@@ -320,5 +350,18 @@
   .ck-all {
     grid-template: repeat(2, minmax(0, 1fr)) / repeat(11, minmax(0, 1fr));
     max-height: 280px;
+  }
+}
+/* (A big window: bigger cards, six a row, so they fill the page.) */
+@media (min-width: 1600px) and (min-height: 1000px) {
+  .ck-places {
+    grid-template-rows: 104px;
+  }
+  .ck-all {
+    grid-template: repeat(4, minmax(0, 1fr)) / repeat(6, minmax(0, 1fr));
+    max-height: none;
+  }
+  .ck .cf-tile .cf-name {
+    font-size: 14px;
   }
 }

@@ -52,6 +52,8 @@ export const SCENES: readonly Scene[] = [
   { id: "rush-champs", name: "Rush: picking your ten champions, 8 of 10", view: "rushChamps" },
   { id: "rush-live", name: "Rush: a battle, to play", view: "rushLive" },
   { id: "rush-battle", name: "Rush: mid-battle, 30 pieces on the board", view: "rushBattle" },
+  { id: "rush-champs-live", name: "Rush: a battle with champions, to play", view: "rushChampsLive" },
+  { id: "rush-champs-battle", name: "Rush: mid-battle with champions, Big Boy out and three cards lit", view: "rushChampsBattle" },
   { id: "rush-end", name: "Rush: the end, a win", view: "rushEnd" },
   { id: "duel-versus", name: "1 v 1: the versus moment (&focus: in Focus mode)", view: "duelVersus" },
   { id: "duel-voting", name: "1 v 1: the vote open, both picks in (&focus: in Focus mode)", view: "duelVoting" },

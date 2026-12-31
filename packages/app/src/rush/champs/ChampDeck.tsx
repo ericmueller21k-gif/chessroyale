@@ -43,6 +43,7 @@ export function ChampDeck({ deck, onDeck, onBack }: { deck: Places; onDeck: (dec
           );
         })}
       </div>
+      <p class="ck-how">Tap one of these ten to take it out.</p>
       <div class="ck-look">
         <ChampFace champ={championDef(seen)} shape="whole" />
       </div>

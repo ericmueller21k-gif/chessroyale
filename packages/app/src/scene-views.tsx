@@ -894,6 +894,8 @@ const RushFrame = ({ children }: { children: ComponentChildren }) => <FrontFrame
 export const VIEWS: Record<string, () => VNode> = {
   rushLive: () => <RushFrame><BattleScene is="live" /></RushFrame>,
   rushBattle: () => <RushFrame><BattleScene is="battle" /></RushFrame>,
+  rushChampsLive: () => <RushFrame><BattleScene is="live" champs /></RushFrame>,
+  rushChampsBattle: () => <RushFrame><BattleScene is="battle" champs /></RushFrame>,
   rushEnd: () => <RushFrame><BattleScene is="end" /></RushFrame>,
   duelVersus: () => <DuelScene step="versus" />,
   duelVoting: () => <DuelScene step="voting" />,

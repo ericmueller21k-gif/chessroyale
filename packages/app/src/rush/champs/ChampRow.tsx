@@ -27,7 +27,7 @@ export function ChampBar({ fill }: { fill: Ref<HTMLDivElement> }) {
  * The champion bar and your five cards, each in its own place: the next card slides into the place of the one played, and an empty place stays.
  * A tap plays a card (`onPlay`, for a gray one too: the battle says no). Held, or under a mouse, it's read (`onRead`).
  */
-export function ChampRow({ battle, hand, fill, onPlay, onRead }: { battle: Battle; hand: Ref<HTMLDivElement>; fill: Ref<HTMLDivElement>; onPlay: (slot: number) => void; onRead: (c: ChampionDef | null) => void }) {
+export function ChampRow({ battle, keys, hand, fill, onPlay, onRead }: { battle: Battle; /** Each card's key, on a computer. */ keys?: string; hand: Ref<HTMLDivElement>; fill: Ref<HTMLDivElement>; onPlay: (slot: number) => void; onRead: (c: ChampionDef | null) => void }) {
   const held = useRef<{ by: number; timer: ReturnType<typeof setTimeout>; long: boolean } | null>(null);
   const end = () => {
     if (held.current) clearTimeout(held.current.timer);
@@ -67,6 +67,7 @@ export function ChampRow({ battle, hand, fill, onPlay, onRead }: { battle: Battl
             >
               <ChampFace champ={c} shape="tile" />
               {(why === "same" || why === "out") && <span class="cf-tag">{TAG[why]}</span>}
+              {keys && <span class="rb-key">{keys[i]}</span>}
             </button>
           );
         })}

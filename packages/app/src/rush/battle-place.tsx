@@ -1,8 +1,10 @@
-import { deckFor, type CardId } from "@chessroyale/chess/rush";
+import { championDeck, deckFor, type CardId } from "@chessroyale/chess/rush";
 import { useInnerStep } from "../back-steps.ts";
 import { lazyGroup } from "../lazy.tsx";
 import type { Skill } from "./kept.ts";
-import { CARDS } from "./rules.ts";
+import { CARDS, CHAMPS } from "./rules.ts";
+import { fillUp, loadDeck } from "./champs/deck.ts";
+import type { Champions } from "./runner.ts";
 
 const group = lazyGroup(() => import("./Battle.tsx"));
 const RushBattle = group.screen("RushBattle");
@@ -28,12 +30,15 @@ function takeDecks(deck: () => CardId[]): Decks {
   return decks;
 }
 
+/** Your ten as the device keeps them, any gap filled, and a ready-made deck for the computer. */
+const bothTens = (): Champions => [fillUp(loadDeck()), championDeck(seedNow())];
+
 /** The battle in its box (the frame's middle on a computer, the whole window on a phone), against a new deck each time. Back leaves it. */
 export function BattlePlace({ deck, skill, onExit }: { deck: () => CardId[]; skill: Skill; onExit: () => void }) {
   useInnerStep(onExit);
   return (
     <div class="rk-battle-box">
-      <RushBattle decks={() => takeDecks(deck)} skill={skill} onEnd={() => readyNext(deck)} onBack={onExit} />
+      <RushBattle decks={() => takeDecks(deck)} champs={CHAMPS ? bothTens : undefined} skill={skill} onEnd={() => readyNext(deck)} onBack={onExit} />
     </div>
   );
 }
