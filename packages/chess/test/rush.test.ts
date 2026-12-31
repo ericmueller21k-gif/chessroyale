@@ -75,21 +75,22 @@ describe("what beats what", () => {
   });
   it("a queen a jester turns comes back by herself, and nothing turns her a second time", () => {
     for (const side of [0, 1] as const) {
-      const sent: [Sent[], Sent[]] = side ? [line("jester", 2), [{ piece: "queen" }]] : [[{ piece: "queen" }], line("jester", 2)];
-      const b = play(...sent, { steps: 1 }).b;
-      const queen = b.units.find((u) => u.kind === "queen")!;
-      const ways: number[] = [];
-      // The two jesters stand right in front of her.
-      const { b: near } = play(...sent, { steps: 20 });
-      const her = near.units.find((u) => u.kind === "queen")!;
-      near.units.filter((u) => u.kind === "jester").forEach((u, i) => Object.assign(u, { x: her.x, y: her.y + her.dir * (900 + i * 800), dx: 0, next: 999 }));
-      for (let i = 0; i < 160; i++) {
-        step(near, []);
-        ways.push(her.dir * queen.dir);
+      const [queen, jesters]: [Sent[], Sent[]] = [[{ piece: "queen" }], line("jester", 2)];
+      const { b } = side ? play(jesters, queen, { steps: 20 }) : play(queen, jesters, { steps: 20 });
+      const her = b.units.find((u) => u.kind === "queen")!;
+      const on = her.dir;
+      her.y = 4000;
+      // Two jesters right in front of her, and one of them is always touching her.
+      b.units.filter((u) => u.kind === "jester").forEach((u, i) => Object.assign(u, { x: her.x, y: her.y + on * (900 + i * 800), dx: 0, next: 999 }));
+      const back: boolean[] = [];
+      for (let i = 0; i < 120; i++) {
+        step(b, []);
+        back.push(her.dir !== on);
       }
-      expect(ways.filter((w, i) => i > 0 && w !== ways[i - 1]).length + (ways[0] === -1 ? 1 : 0), `side ${side}`).toBe(2);
-      expect(ways.filter((w) => w === -1).length, `side ${side}`).toBe(RUSH.queen.back);
-      expect(ways.at(-1)).toBe(1);
+      // (The step she was turned in counts as the first.)
+      expect(back.filter(Boolean).length, `side ${side}`).toBe(RUSH.queen.back - 1);
+      expect(back.lastIndexOf(true) - back.indexOf(true), `side ${side}`).toBe(RUSH.queen.back - 2);
+      expect(b.units.some((u) => u.kind === "jester"), `side ${side}`).toBe(false);
     }
   });
   it("a clock that's stomped or touched by a jester goes off where it stands", () => {
