@@ -219,7 +219,7 @@ import { bestMoveFound } from "./tower-best.ts";
 import { layerStop, mergeLayers, type BoardLayer } from "./board-layer.ts";
 import type { BossPowerSettings, BossPowerState, SantaHats } from "@chessroyale/core";
 import { quietOf, ragePoints, ultCapped, turnOf as crowdTurnOf, type BossRules } from "./bosses/base.ts";
-import { ITEM_TEST_MOVES, MATE_TEST_MOVES, ScoreCache, TopMovesCache, WIN_TEST_MOVES, bossGuardFrom, bossMoveFrom, netBoard, raceGuard, botsUnderBest, recheckCloseCalls, repliesFrom, type BossAhead, type BossMoveKind, type BossRace, type EngineLike, type LandingCheck, type RaceCheck } from "./runner-tools.ts";
+import { ITEM_TEST_MOVES, MATE_TEST_MOVES, TopMovesCache, WIN_TEST_MOVES, bossGuardFrom, bossMoveFrom, netBoard, raceGuard, botsUnderBest, recheckCloseCalls, repliesFrom, type BossAhead, type BossMoveKind, type BossRace, type EngineLike, type LandingCheck, type RaceCheck } from "./runner-tools.ts";
 // (The judge's re-check, the boss's guards and move, the boards' wire form: their own file, runner-tools.ts, so a page that
 // needs only those, home, doesn't load the runner. Nov 10, phone load.)
 export * from "./runner-tools.ts";
@@ -383,8 +383,6 @@ export class MatchRunner {
   private retiredThisRound: { boardId: number; reason: RetireReason }[] = [];
   private usedFamilies = new Set<string>();
   private top: TopMovesCache;
-  /** This round's searches over chosen moves (`ahead`). */
-  private scored = new ScoreCache();
 
   constructor(
     private readonly opts: {
@@ -1081,7 +1079,6 @@ export class MatchRunner {
     this.strikeBots = null;
     this.planned = new Map();
     this.planning = null;
-    this.scored.clear();
     // (The 50 v 50 rework plays one game to its end: a game over ends the match, endGameIfOver, before anything is dealt.)
     const over = this.reworked ? [] : this.state.boards.filter((id) => boardStatus(this.boards.get(id)!).gameOver);
     if (over.length) {
@@ -1214,7 +1211,7 @@ export class MatchRunner {
         while (next < entries.length) {
           const i = next++;
           const [boardId, playerIds] = entries[i]!;
-          results[i] = await this.scoreBoard(this.scoresAhead ? this.scored.over(engine) : engine, boardId, playerIds, humanPicks, rng);
+          results[i] = await this.scoreBoard(engine, boardId, playerIds, humanPicks, rng);
         }
       }),
     );
@@ -1251,27 +1248,11 @@ export class MatchRunner {
         const top = judgeCandidates({ allowed }, all, open ?? []);
         if (this.groups.get(boardId) !== ids) return this.planned; // a new round has been dealt meanwhile
         for (const [id, move] of Object.entries(this.botPicksFor(boardId, ids, top))) this.planned.set(id, move);
-        this.ahead(boardId, ids);
       }
       return this.planned;
     })();
     this.planning = run;
     return run;
-  }
-
-  /** Whether this match's searches over chosen moves are made ahead and kept (a 50 v 50; every other match scores as it always did). */
-  private get scoresAhead() {
-    return !this.state.boss && isTeamMatch(this.settings);
-  }
-
-  /**
-   * A 50 v 50's bots have picked: the searches the turn's score takes, made now with their picks alone, so they're done by the time you
-   * pick (online: NetMatch.ahead). On the device's second engine, so a pick that needs another search never waits for these.
-   */
-  private ahead(boardId: number, ids: string[]) {
-    const engine = this.opts.engines[1];
-    if (!engine || !this.scoresAhead) return;
-    void this.searchBoard(this.scored.over(engine), boardId, ids, new Map(), ids.some((id) => !this.player(id).isBot)).catch(() => undefined);
   }
 
   /**
@@ -1333,20 +1314,6 @@ export class MatchRunner {
     rng: Rng,
   ): Promise<BoardRound> {
     void rng;
-    // Close calls are re-checked where a person is playing (a group of bots affects nobody real).
-    const people = playerIds.some((id) => !this.player(id).isBot && humanPicks.get(id)?.move);
-    const { picks, evaluation } = await this.searchBoard(engine, boardId, playerIds, humanPicks, people);
-    return this.resolveBoard(boardId, playerIds, picks, evaluation);
-  }
-
-  /** The searches one board's score takes, and what they say: nothing is drawn or changed. `recheck`: its close calls searched again. */
-  private async searchBoard(
-    engine: EngineLike,
-    boardId: number,
-    playerIds: readonly string[],
-    humanPicks: ReadonlyMap<string, HumanPick>,
-    recheck: boolean,
-  ): Promise<{ picks: Record<string, string | null>; evaluation: BoardEvaluation }> {
     const board = this.boards.get(boardId)!;
     // Boss battle: the judge plays by the crowd's rules. Only the moves allowed this turn count (a power's limits; the
     // move the God King took back), so the best is the best of those; with none of them among the top moves, one
@@ -1372,6 +1339,8 @@ export class MatchRunner {
     const missing = [...new Set([...Object.values(picks), ...escapes].flatMap((m) => (m && !known.has(m) ? [m] : [])))];
     const extra = [...(open ?? []), ...offered, ...(missing.length ? await engine.scoreMoves(board.fen, missing) : [])];
     for (const m of extra) known.set(m.move, m.expected);
+    // Close calls are re-checked where a person is playing (a group of bots affects nobody real).
+    const people = playerIds.some((id) => !this.player(id).isBot && humanPicks.get(id)?.move);
     const evaluation = { bestMove: top[0]!.move, bestExpected: top[0]!.expected, expectedAfter: Object.fromEntries(known) };
     // (Solo's party, its bots on this device (SOLO_PARTY): only the person's picks are re-checked, so a bot's close call never reaches
     // the engine server (Eric's computing priorities, Oct 8), and a move only a bot picked never scores above the best (botsUnderBest).
@@ -1379,19 +1348,16 @@ export class MatchRunner {
     const party = this.settings.soloParty ? playerIds.filter((id) => !this.player(id).isBot).map((id) => picks[id] ?? null) : null;
     const botOnly = party ? playerIds.flatMap((id) => (this.player(id).isBot && picks[id] && !party.includes(picks[id]) ? [picks[id]!] : [])) : [];
     // (Sawyer's Saw Swap: on the final numbers, the moves that set it off never searched again: recheckView.)
-    const rechecked = recheck ? await recheckCloseCalls(engine, board.fen, evaluation, party ?? Object.values(picks), this.settings, [], swapMap(swap)) : evaluation;
+    const rechecked = people ? await recheckCloseCalls(engine, board.fen, evaluation, party ?? Object.values(picks), this.settings, [], swapMap(swap)) : evaluation;
     const checked = botsUnderBest(rechecked, botOnly);
-    return {
-      picks,
-      evaluation: {
-        bestMove: checked.bestMove,
-        bestExpected: checked.bestExpected,
-        expectedAfter: checked.expectedAfter,
-        // (Kept from the same searches, for the God King's Last Stand: what a blunder loses. No extra engine time.)
-        ...repliesFrom([top, extra]),
-        ...(swap.length ? { swapped: swapMap(swap) } : {}),
-      },
-    };
+    return this.resolveBoard(boardId, playerIds, picks, {
+      bestMove: checked.bestMove,
+      bestExpected: checked.bestExpected,
+      expectedAfter: checked.expectedAfter,
+      // (Kept from the same searches, for the God King's Last Stand: what a blunder loses. No extra engine time.)
+      ...repliesFrom([top, extra]),
+      ...(swap.length ? { swapped: swapMap(swap) } : {}),
+    });
   }
 
   /**
