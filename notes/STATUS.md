@@ -18,6 +18,10 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Dec 31, 23:41Z** Merged #1992 (Squads' last move) and #1994 (town test); main 7c90a04da, live and looked at as a guest (home, legal pages, into a boss battle at 390 and 1366: no errors). **#1998** = the 1 v 1 tutorial's anti-cheat clip (9ca7fa168), open, watched; WHEN LIVE tell Eric with hunchess.com/?tutorial=duel. #1993, #1996 waiting on runners. #1997 conflicts in squads.ts, its author is merging main. #1995 with its author (review fixes).
+  Asked Eric (two yes/no): 1. cap a day's rank points from 50 v 50s with fewer than 10 real opponents at 40? 2. build the contact form and "Needs you" list as in the pictures? Nothing is built on either until he answers.
+  Anti-cheat: crowd.md and ideas.md placed, README numbers corrected. "Not engines" (session_01JuCWRs42FjvAVhBM1dZM31): builds signal 1, logged only; the 50 v 50 signal 2 waits for real results after the opening. 1 v 1: new lock early numbers good (2 of 20 runs), one honest prepared player still locked; deep numbers on real players' games wanted before it goes live. People: Lichess marks never in a commit, by message only; the modes helper gets learn/choose without the marked players. Graph mockup started with blanks; needs the 1 v 1 helper's median games to detection and how many players.
+
 ### Dec 31 23:26Z
 - **One page for the whole anti-cheat (Eric's ask): `notes/anticheat/README.md`**, each lane keeps its own page beside it; numbers and weak spots may stand there, the exam's kept-back kinds, names, keys and open-hole how-tos never. All lanes told.
 - Three more lanes (brief `anticheat-three-more.md`): A not engines session_01JuCWRs42FjvAVhBM1dZM31, B a whole season session_01JuCWRsFwNFMciyJD3tqYvu, C other modes session_01JuCWRvVwKi8PHCK3Q5ZajN.
