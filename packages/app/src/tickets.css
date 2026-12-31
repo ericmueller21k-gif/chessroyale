@@ -212,7 +212,7 @@
   .tk-label,
   .tk-have,
   .tk-note,
-  .es-earned:has(> .tk-over) > * {
+  .es-earned:has(> .tk-over) > :is(.es-earned-label, .es-earned-num, .es-earned-why, .es-parts, .tk-over) {
     animation: none;
   }
   .es-earned:has(> .tk-over) > :is(.es-earned-num, .es-earned-why, .es-parts),

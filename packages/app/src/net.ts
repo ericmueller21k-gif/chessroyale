@@ -1260,6 +1260,7 @@ export class NetMatch implements GameView {
       this.emit();
       return void this.crossCheck(m);
     }
+    this.progress.rest();
     this.setPhase({ kind: "reveal", until: this.local(m.until), board: this.toView(this.currentBoard), mine });
     void this.crossCheck(m);
   }
