@@ -19,7 +19,7 @@ Part 3 of the board's edges: Auto Chess, puzzles, replays and watched games now 
 - `board-edges.spec.ts`, `board-ink.ts`: can also measure these screens. Same limits.
 - New: four `board-edges` screens, a framed-board test for puzzles and replays (Santa's Board and a rank board, whole on all four sides, every key size), the fight's words in six languages at every key size, unit tests for captured pieces.
 
-**Ran on e477444c4, all passing:** typecheck; `packages/app` 5,560 (4 skipped, none by this branch), `packages/server` 4,105, `packages/core` 730; `board-edges`, `autochess-board` and `champion-capsule` whole. `resign` and `boss-review` whole ran on the same app code just before the commit. The language entries, the 1 v 1 puzzle tests and `focus-mode`'s captured pieces ran before main was merged in.
+**Ran on e477444c4, all passing:** typecheck; `packages/app` 5,560 (4 skipped, none by this branch), `packages/server` 4,105, `packages/core` 730; `board-edges`, `autochess-board` and `champion-capsule` whole. `resign` and `boss-review` whole ran on the same app code just before the commit. On this commit too: the language entries (GitHub's letters), the 1 v 1 puzzle tests and `focus-mode`'s captured pieces.
 
 **Left out**
 - The 50 v 50's review list shows no captured pieces.
