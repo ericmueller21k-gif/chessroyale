@@ -84,8 +84,8 @@ export class Stage {
         const body = this.bodies.get(e.id);
         const c = b.champs.find((o) => o.id === e.id);
         if (body) ((body.hurt = now), (body.blow = clamp(e.amount / 40)));
-        // (Stars fly where the nearest of them is hitting him.)
-        const by = c && nearest(b, c);
+        // (Stars fly where a piece is hitting him.)
+        const by = e.from === undefined ? undefined : this.last(e.from)[0];
         if (c && by) this.add({ kind: "blow", at: now, ms: BLOW_MS, side: c.side, by: "", look: "", seed: b.tick, big: 0.8 + clamp(e.amount / 60) * 0.7, spot: { x: (c.x + by.x) / 2, y: (c.y + by.y) / 2 + 250 } });
       } else if (e.e === "ult") {
         const body = this.bodies.get(e.id);
@@ -330,12 +330,4 @@ export class Stage {
   }
 }
 
-const nearest = (b: Battle, c: Champ): Unit | null => {
-  let best: { u: Unit; d: number } | null = null;
-  for (const u of b.units) {
-    const d = u.side === c.side ? Infinity : Math.hypot(u.x - c.x, u.y - c.y);
-    if (d < 1800 && (!best || d < best.d)) best = { u, d };
-  }
-  return best && best.u;
-};
 const middle = (w: { from?: number; to?: number }): number => (((w.from ?? 0) + (w.to ?? 7) + 1) / 2) * SQUARE;
