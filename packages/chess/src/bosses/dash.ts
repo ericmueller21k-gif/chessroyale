@@ -288,24 +288,13 @@ type PopOffBoss = { id?: string; crowdMoves?: number; powers?: { turn?: number; 
 /**
  * His pop-off (or his "Hang on") is playing as his thinking screen's beats, for the move he's about to play after yours: the turn it
  * came on is his turn to think (powers.turn), your move of that turn played (crowdMoves; never his extra move after a failed Scramble
- * Rush, which comes before your move: Nov 26). Until his move lands, the move list keeps his move out (MovePanel's shownRows).
+ * Rush, which comes before your move: Nov 26). Until his move lands, the screens keep his move out of sight (game.ts bossOnScreen).
  */
 export const popOffPending = (boss: PopOffBoss): boolean =>
   boss?.id === "dash" && !!boss.powers?.dash?.popOff && boss.powers.dash.popOff.at === boss.powers.turn && boss.crowdMoves === boss.powers.turn;
 
 /** His "Hang on" is playing as his thinking screen's beats (the second pop-off's place since Nov 26; popOffPending). */
 export const hangOnPending = (boss: PopOffBoss): boolean => popOffPending(boss) && !!boss!.powers!.dash!.popOff!.hangOn;
-
-/**
- * His move's row stays out of the move list while his pop-off's beats play: the pop-off came on this turn, your move of it counted
- * (as popOffPending: never his extra move's thinking after a failed Scramble Rush, which comes before your move and would hide his
- * last move instead, Nov 27), or on the one before (the runner's turn moves on as his move is played, before its beats end).
- */
-export const popOffHolding = (boss: PopOffBoss): boolean => {
-  const at = boss?.id === "dash" ? boss.powers?.dash?.popOff?.at : undefined;
-  const turn = boss?.powers?.turn ?? 0;
-  return at !== undefined && (at === turn ? boss!.crowdMoves === turn : at === turn - 1);
-};
 
 /**
  * His two pop-off turns: two of his turns from dashPopOff.from to dashPopOff.to, at least dashPopOff.gap apart, from the battle's
