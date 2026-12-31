@@ -54,5 +54,5 @@ export const isTurned = (u: Unit): boolean => u.dir !== forward(u.side);
 export const isHero = (kind: UnitKind): boolean => kind.startsWith("hero:");
 export const has = (u: Unit, effect: StatusId): boolean => u.on.some((s) => s.effect === effect);
 export const statusOf = (u: Unit, effect: StatusId) => u.on.find((s) => s.effect === effect);
-/** In the air or hidden: nothing touches it and it touches nothing. */
-export const untouchable = (u: Unit): boolean => u.on.some((s) => s.effect === "hopping" || s.effect === "hidden");
+/** In the air: nothing touches it and it touches nothing. */
+export const untouchable = (u: Unit): boolean => has(u, "hopping");

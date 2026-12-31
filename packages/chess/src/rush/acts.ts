@@ -42,9 +42,9 @@ export function spawn(b: Battle, ev: RushEvent[], side: Side, kind: UnitKind, x:
 
 export const homeY = (side: Side): number => (side === 0 ? RUSH.startY : LENGTH - RUSH.startY);
 
-/** Turns a piece around to walk home. A rook, a hero and a shielded piece can't be turned, and one already going home stays that way. */
+/** Turns a piece around to walk home. A rook, a fork, a hero and a shielded piece can't be turned, and one already going home stays that way. */
 export function turnHome(ev: RushEvent[], u: Unit): boolean {
-  if (isTurned(u) || u.kind === "rook" || isHero(u.kind) || has(u, "shielded")) return false;
+  if (isTurned(u) || u.kind === "rook" || u.kind === "fork" || isHero(u.kind) || has(u, "shielded")) return false;
   u.dir = -u.dir as 1 | -1;
   ev.push({ e: "turned", unit: u.id });
   return true;

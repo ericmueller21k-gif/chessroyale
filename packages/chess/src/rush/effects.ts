@@ -1,5 +1,5 @@
 import { RUSH } from "@chessroyale/core";
-import { countUnits, fileX, homeY, LENGTH, putStatus, rewind, roll, spawn, strike, turnHome } from "./acts.ts";
+import { countUnits, fileX, homeY, LENGTH, putStatus, rewind, spawn, strike, turnHome } from "./acts.ts";
 import { draw } from "./sim.ts";
 import { FILES, SQUARE, type Battle, type CardEffect, type RushEvent, type Side, type Unit } from "./types.ts";
 import { forward, unitDef, untouchable } from "./units.ts";
@@ -52,15 +52,15 @@ function run(b: Battle, ev: RushEvent[], side: Side, file: number, e: CardEffect
         spawn(b, ev, side, e.kind, fileX(Math.max(0, Math.min(FILES - 1, at))), homeY(side) + forward(side) * row * gap, e.notches);
       }
       return;
-    // Everyone reached trades places with someone else at random.
+    // Their pieces nearest your edge change sides and walk your way.
     case "swap": {
-      const us = reached(b, side, file, e.who, "board");
-      const places = us.map((u) => ({ x: u.x, y: u.y }));
-      for (let i = places.length - 1; i > 0; i--) {
-        const j = roll(b, i);
-        [places[i], places[j]] = [places[j]!, places[i]!];
+      const near = reached(b, side, file, e.who, e.where).sort((p, q) => (p.y - q.y) * forward(side) || p.id - q.id);
+      for (const u of near.slice(0, e.count)) {
+        if (countUnits(b, side) >= RUSH.maxUnits) return;
+        u.side = side;
+        u.dir = forward(side);
+        ev.push({ e: "turned", unit: u.id });
       }
-      us.forEach((u, i) => Object.assign(u, places[i]));
       return;
     }
     case "wall":
