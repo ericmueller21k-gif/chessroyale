@@ -4,7 +4,7 @@
  * month's public file, the player by a random number, and nothing else about them (plan.ts). What comes out is one line a side (Line),
  * sealed (seal.ts) under each public key in PEOPLE_PUB (comma-separated): only whoever holds a private half reads it.
  *
- *   npx tsx packages/sim/scripts/anticheat-people/judge.ts <plan>      # SHARD=i/N PEOPLE_PUB=…
+ *   npx tsx packages/sim/scripts/anticheat-people/score.ts <plan>      # SHARD=i/N PEOPLE_PUB=…
  */
 import { mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -121,4 +121,4 @@ async function main(name: string): Promise<void> {
   console.log(`shard ${k}/${n} done: ${done} of ${mine.length} sides, ${((Date.now() - t0) / 1000 / Math.max(1, done)).toFixed(1)} s a side`);
   process.exit(0);
 }
-if (process.argv[1]?.endsWith("anticheat-people/judge.ts")) await main(process.argv[2]!);
+if (process.argv[1]?.endsWith("anticheat-people/score.ts")) await main(process.argv[2]!);

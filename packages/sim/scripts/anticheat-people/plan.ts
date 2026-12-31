@@ -5,7 +5,7 @@
  *     openings, 2400 and over) topped up with extra players, marked as extras. Each is in one set only: learn, choose or exam.
  *   - `labels`: Lichess's public marks for them (labels.ts's way: 300 a request, 45 s apart): marked, closed or missing accounts leave the
  *     honest sets. A marked one is kept as a player of its own set, "marked", in learn and choose alone.
- *   - `cut <name> <sets> <from> <to> <shards>` (exam1, exam2: its two parts): games `from` to `to` of those sets' players as a plan (judge.ts reads it): places in the
+ *   - `cut <name> <sets> <from> <to> <shards>` (exam1, exam2: its two parts): games `from` to `to` of those sets' players as a plan (score.ts reads it): places in the
  *     public file and random numbers, never a name, a mark or a set.
  *   - `table <sets>`: those sets' player table (random number, set, band, clock, rows, mark, weight), for whoever may read them.
  */
@@ -18,7 +18,7 @@ import { duelAnchor, duelGameAnchored } from "@chessroyale/anticheat";
 import { MONTH, ROOT, fnv1a, speedOf } from "../anticheat-real/common.ts";
 import { BULLET_11 } from "../anticheat-real/scan.ts";
 import { DIR, usedTag, type Row } from "./find.ts";
-import type { Planned, PlanRow } from "./judge.ts";
+import type { Planned, PlanRow } from "./score.ts";
 
 const A = FAIRPLAY.duel.human.anchor;
 const R = RANKED_1V1.rating;
@@ -42,6 +42,8 @@ interface Person {
   tags: Tag[];
   /** Taken for its row, past the random draw (it counts for that row alone). */
   extra?: Tag;
+  /** Read by the second engine too, so an engine user can be planted on them; the ones read on past GAMES games. */
+  alt: boolean;
   /** How many of the month's players one player of this band and clock stands for (the random draw). */
   weight: number;
   rows: Row[];
@@ -57,7 +59,7 @@ const SIZES: Record<Set_, number> = { learn: num("LEARN", 800), choose: num("CHO
 /** Each honest row's fewest players in the exam, and in learn and choose together. */
 const ROW_EXAM = num("ROW_EXAM", 200);
 const ROW_LEARN = num("ROW_LEARN", 100);
-/** The second engine's read (a third of a side's cost) is taken for one player in so many: those engine users can be planted on. */
+/** The second engine's read (a third of a side's cost) is taken for one player in so many: those are the players engine users can be planted on. */
 const ALT_OF = num("ALT_OF", 3);
 /** More than needed, for the marked and closed accounts that leave. */
 const SPARE = 1.12;
@@ -133,7 +135,7 @@ function people(): void {
     const like = `${set}|${extra ?? `${x.band}|${x.clock}`}`;
     const nth = (nths.get(like) ?? 0) + 1;
     nths.set(like, nth);
-    out.push({ p, key: x.key, set, part: nth % 3 === 1 ? 1 : 2, band: x.band, clock: x.clock, tags: tagsOf(x), ...(extra ? { extra } : {}), weight, rows: x.rows, from: extra === "improver" ? x.at : 0, repeats: x.repeats });
+    out.push({ p, key: x.key, set, part: nth % 3 === 1 ? 1 : 2, alt: false, band: x.band, clock: x.clock, tags: tagsOf(x), ...(extra ? { extra } : {}), weight, rows: x.rows, from: extra === "improver" ? x.at : 0, repeats: x.repeats });
   };
   // The random draw: the same number from every band and clock (or all there are), the sets drawn one after the other from the one order.
   const cells = BANDS.slice(0, -1).flatMap((_, b) => CLOCKS.map((c) => all.filter((x) => x.band === b && x.clock === c)));
@@ -160,6 +162,14 @@ function people(): void {
         have++;
       }
     }
+  // (One in ALT_OF of each part's band and clock, or of its extra row: those with the most of 60 and 90 games first, else as drawn.)
+  const groups = new Map<string, Person[]>();
+  for (const x of out) {
+    const k = `${x.set}${x.part}|${x.extra ?? `${x.band}|${x.clock}`}`;
+    groups.set(k, [...(groups.get(k) ?? []), x]);
+  }
+  const depth = (x: Person) => [60, 90].filter((n) => x.rows.length - x.from >= n).length;
+  for (const g of groups.values()) for (const x of [...g].sort((a, b) => depth(b) - depth(a)).slice(0, Math.ceil(g.length / ALT_OF))) x.alt = true;
   writeFileSync(DIR + "people.json", JSON.stringify(out));
   for (const set of ["learn", "choose", "exam"] as const) {
     const s = out.filter((x) => x.set === set);
@@ -237,16 +247,17 @@ export function sides(x: Pick<Person, "p" | "rows" | "from"> & { isNew: boolean 
 }
 
 function cut(name: string, sets: string[], from: number, to: number, shards: number): void {
-  // (PLAYERS, SKIP: a part of them, in the order of their random numbers, so it's as mixed as the whole.)
-  const who = chosen(sets).filter((x) => x.rows.length - x.from >= to).sort((x, y) => x.p - y.p).slice(num("SKIP", 0), num("SKIP", 0) + num("PLAYERS", 1e9));
+  // (ALT_ONLY: those with the second engine's read, who go on past the first games. PLAYERS, SKIP: a part of them, in the order of their random numbers, so it's as mixed as the whole.)
+  const who = chosen(sets).filter((x) => x.rows.length - x.from >= to).filter((x) => !process.env.ALT_ONLY || x.alt).sort((x, y) => x.p - y.p).slice(num("SKIP", 0), num("SKIP", 0) + num("PLAYERS", 1e9));
   const list = who.flatMap((x) => sides(x, from, to)).sort((a, b) => a.r[6] - b.r[6] || a.r[7] - b.r[7]);
   const cost = (x: { r: Row }) => 10 + Math.min(80, x.r[9]);
   const total = list.reduce((t, x) => t + cost(x), 0);
+  const alt = new Set(who.filter((x) => x.alt).map((x) => x.p));
   let at = 0;
   const rows: PlanRow[] = list.map((x) => {
     const shard = Math.min(shards - 1, Math.floor((at / total) * shards));
     at += cost(x);
-    return [shard, x.r[6], x.r[7], x.r[8], x.s, x.s.p % ALT_OF === 0 ? 1 : 0];
+    return [shard, x.r[6], x.r[7], x.r[8], x.s, alt.has(x.s.p) ? 1 : 0];
   });
   const dir = ROOT + "packages/sim/data/anticheat-real-batch/";
   mkdirSync(dir, { recursive: true });
@@ -255,7 +266,7 @@ function cut(name: string, sets: string[], from: number, to: number, shards: num
 }
 
 function table(sets: string[]): void {
-  writeFileSync(DIR + `table-${sets.join("-")}.json`, JSON.stringify(chosen(sets).map((x) => ({ p: x.p, set: x.set, ...(x.set === "exam" ? { part: x.part } : {}), band: BANDS[x.band], clock: x.clock, tags: x.tags, ...(x.extra ? { extra: x.extra } : {}), weight: Math.round(x.weight * 10) / 10, repeats: Math.round(x.repeats * 100) / 100, games: Math.min(90, x.rows.length - x.from), mark: x.mark.mark, asked: x.mark.asked }))));
+  writeFileSync(DIR + `table-${sets.join("-")}.json`, JSON.stringify(chosen(sets).map((x) => ({ p: x.p, set: x.set, ...(x.set === "exam" ? { part: x.part } : {}), band: BANDS[x.band], clock: x.clock, tags: x.tags, ...(x.extra ? { extra: x.extra } : {}), weight: Math.round(x.weight * 10) / 10, repeats: Math.round(x.repeats * 100) / 100, games: Math.min(90, x.rows.length - x.from), alt: x.alt, mark: x.mark.mark, asked: x.mark.asked }))));
 }
 
 if (process.argv[1]?.endsWith("anticheat-people/plan.ts")) {
