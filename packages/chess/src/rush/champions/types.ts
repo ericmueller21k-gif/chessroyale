@@ -34,7 +34,7 @@ export interface Pick {
   ranks?: number;
   /** Only the 3 files with the most of them. */
   files?: 3;
-  /** Only so far from him, in thousandths of a square. */
+  /** Only so far from the edge of the room he takes, in thousandths of a square: one that touches him is about 400 away. */
   reach?: number;
 }
 
@@ -67,10 +67,10 @@ export type Part =
     do: "field"; look: string; place: Place; count?: number; /** Half its width and half its depth, in thousandths of a square. */ size: readonly [number, number]; steps: number;
     who?: "theirs" | "yours"; each?: readonly Effect[]; every?: number; uses?: number; then?: readonly Part[]; roams?: number;
   }
-  /** Stops their pieces until it's broken or its time is up. Left without `hp` it can't be broken. */
+  /** Stops their pieces until it's broken or its time is up. One in front of a piece only goes where it's whole on the board, and never where one of his side's stands already. Left without `hp` it can't be broken. */
   | { do: "wall"; look: string; place: Extract<Place, { at: "rank" | "piece" }>; steps: number; hp?: number }
   /** Pieces of yours, one for each of `kinds`. */
-  | { do: "send"; place: Place; kinds: readonly (PieceId | "tiny")[] }
+  | { do: "send"; look?: string; place: Place; kinds: readonly (PieceId | "tiny")[] }
   /** One of these, by weight. null: nothing comes of it (a balloon that pops). */
   | { do: "oneOf"; of: readonly (readonly [weight: number, part: Part | null])[] };
 
@@ -84,6 +84,8 @@ export interface ChampionDef {
   cost: number;
   /** Left out: by his cost (`RUSH.champs.hp`). */
   hp?: number;
+  /** Half the room he takes across the files, for one who's drawn broad. Left out: `RUSH.champs.wide`. */
+  wide?: number;
   /** Goes off by itself every `every` steps. Each part that has something to do is done. */
   passive: { name: string; text: string; every: number; parts: readonly Part[] };
   /** `fills`: the steps a whole bar takes. It goes off once it's full and has something to do. */

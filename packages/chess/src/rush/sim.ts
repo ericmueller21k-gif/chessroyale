@@ -20,8 +20,8 @@ const TOUCH = 30;
 const APART = 90;
 
 export function newBattle(seed: number, decks: [CardId[], CardId[]], champions: [ChampionId[], ChampionId[]] = [[], []]): Battle {
-  const side = (deck: CardId[]): SideState => ({
-    aim: 3, bar: RUSH.bar.start, waiting: [], points: 0, hand: [], deck: [...deck], discard: [], passives: [], drawIn: RUSH.cards.drawSteps, champs: newHand(),
+  const side = (cards: CardId[]): SideState => ({
+    aim: 3, bar: RUSH.bar.start, waiting: [], points: 0, hand: [], deck: RUSH.cards.on ? [...cards] : [], discard: [], passives: [], drawIn: RUSH.cards.drawSteps, champs: newHand(),
   });
   const b: Battle = { tick: 0, seed, rng: seed >>> 0, level: 1, sides: [side(decks[0]), side(decks[1])], units: [], walls: [], champs: [], shots: [], fields: [], nextId: 1, pull: 0, over: null };
   for (const s of b.sides) {
