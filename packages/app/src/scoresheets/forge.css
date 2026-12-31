@@ -181,9 +181,6 @@
   padding: 16px 14px calc(16px + env(safe-area-inset-bottom));
   color: #fff;
 }
-.fg-title {
-  margin: 0;
-}
 .fg-say {
   display: grid;
   gap: 3px;
