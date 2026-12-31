@@ -9,7 +9,7 @@ export const DASH: ChampionDef = {
   passive: {
     name: "Clock Slap", text: "He slaps a little wind out of the nearest piece of theirs.", every: s(4),
     parts: [
-      { do: "touch", look: "slap", pick: { who: "theirs", by: "him", reach: 4000 }, each: [{ do: "wind", percent: -8 }] },
+      { do: "touch", look: "slap", pick: { who: "theirs", by: "him", reach: 4000 }, each: [{ do: "wind", percent: -12 }] },
     ],
   },
   ult: {

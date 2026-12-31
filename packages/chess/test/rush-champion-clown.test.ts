@@ -23,7 +23,7 @@ it.each(sides)("a pie sticks the piece nearest your edge where it is, then it wa
   expect(up(side, near.y)).toBeLessThan(up(side, at));
 });
 
-it.each(sides)("the Funhouse turns every piece on the 3 busiest files of your half and no other, for side %i", (side) => {
+it.each(sides)("the Funhouse turns every piece on the 3 busiest files, past the middle too, and no other, for side %i", (side) => {
   const b = ready([]);
   const c = standing(b, side, "clown", 7);
   const them = (1 - side) as Side;
@@ -36,6 +36,6 @@ it.each(sides)("the Funhouse turns every piece on the 3 busiest files of your ha
   later(b, HOW.windup + 2);
   expect(turned.map((u) => u.dir)).toEqual([-way, -way, -way]);
   expect(left.dir).toBe(way);
-  expect(past.dir).toBe(way);
+  expect(past.dir).toBe(-way);
   expect(own.dir).toBe(-way);
 });
