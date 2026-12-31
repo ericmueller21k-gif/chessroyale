@@ -229,6 +229,7 @@ function mover(b: Battle, ev: RushEvent[], u: Unit): Mover {
     const hero = heroOf(u.kind);
     if (--u.next! <= 0) {
       u.next = hero.every;
+      ev.push({ e: "acted", unit: u.id });
       runEffects(b, ev, u.side, Math.floor(u.x / 1000), hero.trick);
     }
   }

@@ -188,6 +188,8 @@ export type RushEvent =
    * from. Each also gives its "hurt", and one it kills "gone" with why "zapped".
    */
   | { e: "zapped"; side: Side; by: number | null; units: { id: number; x: number; y: number; from: number | null }[] }
+  /** A hero does the thing it does every few seconds. */
+  | { e: "acted"; unit: number }
   | { e: "wound"; unit: number; by: number }
   | { e: "stopped"; unit: number }
   | { e: "card"; side: Side; card: CardId; file: number }

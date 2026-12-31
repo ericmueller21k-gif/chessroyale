@@ -225,6 +225,14 @@ describe("the cards' parts", () => {
     step(b, []);
     expect(b.sides[0].hand).toEqual(["three", "one"]);
   });
+  it("says when a hero does his trick", () => {
+    registerCards([card("h", [{ do: "hero", hero: "sumo", notches: 6 }])]);
+    const b = newBattle(1, [["h"], []]);
+    step(b, [{ side: 0, do: "card", card: "h" }]);
+    const acted: number[] = [];
+    for (let i = 0; i < 2 * RUSH.hero.every; i++) for (const e of step(b, [])) if (e.e === "acted") acted.push(e.unit);
+    expect(acted).toEqual([1, 1]);
+  });
   it("takes a hero about three quarters of the way, and across with a hand behind it", () => {
     for (const hero of ["sumo", "dash", "nobody"]) {
       registerCards([card("h", [{ do: "hero", hero, notches: 8 }])]);

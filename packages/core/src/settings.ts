@@ -10041,7 +10041,7 @@ export const RUSH = {
   /** A clock's burst: the other side's pieces within `reach` lose `damage`. */
   clock: { reach: 1600, damage: 90 },
   /** A fork zaps every `every` steps: what it touches and every piece of the same kind and side within `link` of one already zapped. */
-  fork: { every: 12, damage: 30, link: 1250 },
+  fork: { every: 10, damage: 30, link: 1250 },
   /** A hand gives each friend it touches this many notches, once. */
   hand: { notches: 3 },
   /** A broker leaves a tiny pawn with `notches` of wind every `every` steps. */
