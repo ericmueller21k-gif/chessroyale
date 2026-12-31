@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
 import { applyMove, baseAt } from "@chessroyale/chess";
-import type { BoardView, GameView } from "./game.ts";
+import { isCrowdFifty, type BoardView, type GameView } from "./game.ts";
+import { openingPlies } from "@chessroyale/core";
 import { media } from "./media.ts";
 import { crowdAnimations, crowdTrail, onPrefsChange } from "./prefs.ts";
 
@@ -49,6 +50,9 @@ export function useEscape(onClose: () => void, on = true): void {
 
 export const seenKey = (b: Pick<BoardView, "id" | "generation">) => `${b.id}:${b.generation}`;
 
+/** The moves a 50 v 50's board began with: its opening's, or a new game's after "Play on or start over?" (crowdStageFrom). */
+const startPlies = (s: GameView["settings"], b: BoardView) => (b.generation && s.crowdStageFrom ? 2 * s.crowdStageFrom.move : openingPlies(s));
+
 /** How often a screen that draws every frame draws its still parts (ms): as often as your move's screen draws (Play). */
 export const STILL_MS = 200;
 
@@ -74,6 +78,9 @@ export function useStillKey(match: GameView, now: number): string {
  * settles on the current position. The steps are paced to fill `withinMs`
  * (the new board's settling-in time). Returns the position to show and
  * whether it's replaying.
+ *
+ * A 50 v 50 has one board all game, so only its opening is new to you: a page back in a running game (reloaded, or opened on another
+ * device) shows the last move alone. Your clock is running and no move can be made while it replays.
  */
 export function useReplay(
   match: GameView,
@@ -82,7 +89,7 @@ export function useReplay(
 ): { fen: string; lastMove: string | null; replaying: boolean; fromStart: boolean } {
   const [frames] = useState(() => {
     const key = seenKey(board);
-    const last = match.seen.get(key);
+    const last = match.seen.get(key) ?? (isCrowdFifty(match) && board.ply > startPlies(match.settings, board) ? board.ply - 1 : undefined);
     match.seen.set(key, board.ply);
     if (last === undefined && board.history.length) {
       // First time on this board: the whole game from its start (the starting position, or Freestyle's in a base at ply 0).

@@ -138,6 +138,59 @@ test("narrow phones: the top bar's numbers stay clear of the options button, and
   }
 });
 
+test("the cut at 360 px (Dec 31): its headline on one line in every language, and a long name in the pile gets smaller letters before it's cut", { tag: "@phone-only" }, async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  let line = 0;
+  for (const lang of ["en", "ru", "fr", "de", "es", "pt-BR"]) {
+    await page.goto(`/?scene=crowd-cut&lang=${lang}`);
+    await expect(page.locator(".cut-tile.whole").first()).toBeAttached({ timeout: 20_000 });
+    const at = await page.evaluate(() => {
+      const names = [...document.querySelectorAll<HTMLElement>(".cut-tile.whole span")];
+      return {
+        head: document.querySelector(".cut-head")!.getBoundingClientRect().height,
+        names: names.length,
+        cut: names.filter((n) => n.scrollWidth > n.clientWidth).map((n) => n.textContent),
+        px: Math.min(...names.map((n) => parseFloat(getComputedStyle(n).fontSize))),
+      };
+    });
+    line ||= at.head;
+    expect(at.head, `${lang}: the headline's height, as English's`).toBeCloseTo(line, 0);
+    expect(at.names, "names in the pile").toBeGreaterThan(20);
+    expect(at.cut, `${lang}: names cut with dots`).toEqual([]);
+    expect(at.px, "the smallest letters").toBeGreaterThanOrEqual(7);
+  }
+});
+
+test("looking back in a 50 v 50 (Dec 31): « moves nothing at any key size in any language, the status box is the way back to live, and a tap on the old position lights it up", async ({ page }) => {
+  test.setTimeout(4 * 60_000);
+  const phone = test.info().project.name === "phone";
+  const boxes = () =>
+    page.evaluate(() =>
+      [".history-nav", ".history-nav .nav-btn", ".pu-row", ".play-slot", ".board-wrap"].map((s) => {
+        const r = document.querySelector(`.screen.game ${s}`)?.getBoundingClientRect();
+        return r ? `${s} ${[r.left, r.top, r.width, r.height].map(Math.round).join()}` : s;
+      }),
+    );
+  for (const { width: w, height: h } of KEY_SIZES.filter((k) => k.mobile === phone))
+    for (const lang of ["en", "ru", "fr", "de", "es", "pt-BR"]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.goto(`/?scene=crowd-play&lang=${lang}`);
+      const slot = page.locator(".screen.game .play-slot > .waiting-banner");
+      await expect(slot).toBeVisible({ timeout: 20_000 });
+      const live = await boxes();
+      await page.locator(".screen.game .history-nav .nav-btn").first().click();
+      const back = page.locator(".screen.game .play-slot > button.slot-back");
+      expect(await boxes(), `${w} × ${h}, ${lang}: nothing moved`).toEqual(live);
+      await expect(back).toBeVisible();
+      expect(await back.evaluate((b) => b.scrollWidth <= b.clientWidth && b.scrollHeight <= b.clientHeight), `${w} × ${h}, ${lang}: its words whole`).toBe(true);
+      expect(await back.evaluate((b) => b.getAnimations().length)).toBe(0);
+      await page.locator(".screen.game .board-wrap").first().dispatchEvent("pointerdown");
+      expect(await back.evaluate((b) => b.getAnimations().length), "a tap on the old position lights it up").toBe(1);
+      await back.click();
+      await expect(back).toHaveCount(0);
+    }
+});
+
 test("a small computer window (900 × 700, Dec 17): no side menu, as home; beside the board the vote box's skeleton, then one box (the scoreboard or chat) the column's width, its names whole", async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   test.skip(test.info().project.name !== "phone", "one run is enough");
@@ -409,9 +462,14 @@ test("online, once you're out, a later cut says so (not \"You're through\") and 
   expectSameBoxes(first.spectate.y, first.leave.y);
   expect(first.spectate.x + first.spectate.w).toBeLessThanOrEqual(first.leave.x);
   expect(first.leave.x + first.leave.w).toBeLessThanOrEqual(page.viewportSize()!.width);
+  // "Why was I cut?" stays open until you close it, though the break ends meanwhile (Dec 31: it went with the cut's screen, mid-read).
+  await page.getByRole("button", { name: /Why was I cut\?/ }).click();
   // Not tapping either is spectating: once the break ends, the live board as the team not picking sees it (the server's watching
   // rounds go to those cut too).
   await expect.poll(() => phase(page), { timeout: 60_000, intervals: [200] }).toMatch(/^(watching|scoring|reveal)$/);
+  await expect(page.locator(".breakdown h2")).toHaveText("Why you went out");
+  await page.locator(".breakdown").getByRole("button", { name: "Close" }).click();
+  await expect(page.locator(".breakdown")).toHaveCount(0);
   await expect(page.locator(".opening-name")).toContainText("You're watching", { timeout: 30_000 });
   // A later cut that puts players out, watched from the sidelines: a new judgment (the doomed pawns glow before the
   // gavel lands). (Ties at the line go through, so a cut early on, when the opening allowance leaves many level, may put
