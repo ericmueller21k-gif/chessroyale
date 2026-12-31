@@ -6,7 +6,7 @@
  * The games' numbers are the devices' (the pool reads the deep check's), so the rules are compared with each other here; the pool sim has
  * the live rule's own rates.
  *
- *   ANTICHEAT_MONTH=2026-07 npx tsx packages/sim/scripts/anticheat-real/release-read.ts
+ *   ANTICHEAT_MONTH=2026-07 RELEASE_HALF=<0|1> npx tsx packages/sim/scripts/anticheat-real/release-read.ts   (a rule picked on 0, counted on 1)
  */
 import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
 import { duelLevel, type DuelGameInput, type DuelSettings } from "@chessroyale/anticheat";
@@ -60,7 +60,7 @@ function stay(p: Person, moves: ReturnType<typeof own>, seed: number): PoolGame[
 }
 
 function main(): void {
-  const people = load().filter((p) => p.group === "clean" && p.rating < 2380 && p.games.length >= 10).slice(0, Number(process.env.RELEASE_PEOPLE ?? 120));
+  const people = load().filter((p) => p.group === "clean" && p.rating < 2380 && p.games.length >= 10 && (process.env.RELEASE_HALF === undefined || p.split === Number(process.env.RELEASE_HALF))).slice(0, Number(process.env.RELEASE_PEOPLE ?? 120));
   const random = people.filter((p) => p.set === "R");
   const kinds: [string, Person[], ((p: Person, s: number) => ReturnType<typeof own>)][] = [
     ["honest at random", random, own],
