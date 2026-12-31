@@ -1,5 +1,5 @@
 /**
- * The circus tiger's board art for his balloons (not wired in yet: drafts for Eric, Oct 23; docs/decisions/2026-10-23-tiger-animations.md).
+ * The circus tiger's board art for his balloons (Oct 23; docs/decisions/2026-10-23-tiger-animations.md).
  * A finished balloon leaves the pump in the boss bar (tiger-bar.ts `release<Piece>`), floats to its square on its string and lands
  * there as one of his pieces. Each sprite is a `Character` as the other bosses' board art: one 32-px frame (`SQUARE`), and the balloon
  * is the bar's own stage-4 drawing at one frame pixel each (20 art px tall, its string trailing under it), so the balloon that leaves

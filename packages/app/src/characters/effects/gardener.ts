@@ -1,5 +1,5 @@
 /**
- * The hippo gardener's board art (not wired in yet: drafts for Eric, Oct 21): seeds that arc in and sink, the watering's sweep of
+ * The hippo gardener's board art (Oct 21): seeds that arc in and sink, the watering's sweep of
  * spray and its wet sheen, the sprout that comes up on a square and each thing it turns into (a plain plant that goes green, then
  * fall colors, then drops its leaves and is gone; a snapping plant that eats the piece on its square; a bud that opens on one of his
  * pieces, a pawn or a grander queen; nothing, a sprout that wilts), and the splash of his jet on a king. Every sprite is a

@@ -1,5 +1,5 @@
 /**
- * Chub & Chirp's board art (not wired in yet: drafts for Eric, Oct 18): the carrots of his Carrot Patch (planted on a
+ * Chub & Chirp's board art (Oct 18): the carrots of his Carrot Patch (planted on a
  * square, flying to it, pulled out of it, and the square's mark once claimed), the dock's carrot icon for the race's
  * count, and the bonk of a carrot on a king (his attack on a king). Drawn in his sprite's style: the same orange
  * carrot, the grasshopper's greens for its leaves, dark outlines, light from the top left.

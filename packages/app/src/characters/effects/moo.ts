@@ -1,5 +1,5 @@
 /**
- * Moo & Moon's board art (not wired in yet: drafts for Eric, Oct 20): the moonbeam that falls from the sky onto one of
+ * Moo & Moon's board art (Oct 20): the moonbeam that falls from the sky onto one of
  * your pieces (his passive, and five of them at once in the Full Moon's flurry), the glow and the little crescent that
  * mark a stunned piece's square, and the small beam the moon shines at a king in his attack. Drawn in the moon's colors: a
  * white core, a pale silver-blue shaft with a deeper blue edge and a dark blue outline (so it reads on the light squares

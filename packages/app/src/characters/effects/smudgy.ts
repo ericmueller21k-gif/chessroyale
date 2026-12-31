@@ -1,5 +1,5 @@
 /**
- * Smudgy's board art (not wired in yet: drafts for Eric, Oct 19): the splash of paint that covers his pawns (Camouflage),
+ * Smudgy's board art (Oct 19): the splash of paint that covers his pawns (Camouflage),
  * the paint dripping off the disguised piece as it's revealed, the brush stroke of Repaint in either tint, the blob of
  * paint that flies from his brush to the board, and the splat of a blob on a king (his attack on a king). Drawn in his
  * sprite's style: the same yellow paint, dark outlines, light from the top left, so it reads on the light and the dark
