@@ -43,6 +43,9 @@ if __name__ == "__main__":
     print(f"{o.see}: {sum(p.numel() for p in net.parameters())} numbers, {len(learn.rows)} learning cases", flush=True)
     opt = torch.optim.AdamW(net.parameters(), lr=o.lr, weight_decay=0.01)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, o.lr, total_steps=o.steps, pct_start=0.1)
+    # Honest people who look like engine users count most: a mistake on them is the one that matters.
+    care = {"prepared": 4, "stronger": 2, "a good stretch": 3, "a tactic followed": 2, "a forced line": 2, "real": 3, "spikes": 1.5}
+    weight = torch.tensor([float(care.get(r["kind"], 1)) for r in learn.rows])
     t0 = time.time(); run = 0
     for step in range(o.steps):
         picks = []
@@ -52,7 +55,8 @@ if __name__ == "__main__":
         b, y, eng = learn.batch(picks)
         if rng.random() < 0.3: b["x"][..., TIMING] = 0
         total, q, _ = net(b)
-        loss = torch.nn.functional.cross_entropy(total, y) + torch.nn.functional.binary_cross_entropy_with_logits(odds(total), torch.isin(y, torch.tensor(ENGINE)).float())
+        w = weight[[i for i, _, _ in picks]]; w = w / w.sum(); f = torch.nn.functional
+        loss = (w * f.cross_entropy(total, y, reduction="none")).sum() + 2 * (w * f.binary_cross_entropy_with_logits(odds(total), torch.isin(y, torch.tensor(ENGINE)).float(), reduction="none")).sum()
         per = torch.nn.functional.binary_cross_entropy_with_logits(q, eng, reduction="none")
         loss = loss + 2 * (per * b["counted"]).sum() / b["counted"].sum()
         opt.zero_grad(); loss.backward()

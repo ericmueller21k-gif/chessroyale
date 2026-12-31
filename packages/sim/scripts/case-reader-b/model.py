@@ -9,10 +9,10 @@ import numpy as np
 import torch
 from torch import nn
 
-F, G = 47, 17
-STORIES = ["honest", "improver", "prepared", "every", "some", "hard", "hidden"]
-ENGINE = [3, 4, 5, 6]
-TIMING = [2, 32, 33, 34, 35, 36, 37, 46]
+F, G = 42, 17
+STORIES = ["honest", "improver", "prepared", "every", "some", "hard", "hidden", "spikes"]
+ENGINE = [3, 4, 5, 6, 7]
+TIMING = [2, 32, 33, 34, 35, 36, 37, 41]
 
 
 class Reader(nn.Module):
@@ -27,8 +27,10 @@ class Reader(nn.Module):
             self.game_mix = nn.Linear(2 * d + G, d)
             extra += 2 * d
         if see == "player":
+            # (The player's plain averages: what the ordinary trees read, so the network starts from no less.)
+            self.usual = nn.Linear(2 * F, d)
             self.player_gru = nn.GRU(d, d // 2, batch_first=True, bidirectional=True)
-            extra += 2 * d
+            extra += 3 * d
         self.head1 = nn.Linear(d + extra, d)
         self.head2 = nn.Linear(d, len(STORIES) + 1)
         self.start = nn.Parameter(torch.zeros(len(STORIES)))
@@ -58,7 +60,12 @@ class Reader(nn.Module):
                 c, _ = nn.utils.rnn.pad_packed_sequence(self.player_gru(packed)[0], batch_first=True, total_length=b["longest"])
                 inside = (torch.arange(b["longest"])[None] < counts[:, None])[..., None]
                 whole = (c * inside).sum(1) / counts[:, None]
-                parts += [c[b["owner"], b["place"]][:, None].expand(-1, h.shape[1], -1), whole[b["owner"]][:, None].expand(-1, h.shape[1], -1)]
+                w = b["counted"][..., None]
+                many = torch.zeros(b["n"], 1).index_add(0, b["owner"], w.sum(1)).clamp(min=1)
+                mean = torch.zeros(b["n"], F).index_add(0, b["owner"], (x * w).sum(1)) / many
+                spread = (torch.zeros(b["n"], F).index_add(0, b["owner"], (x * x * w).sum(1)) / many - mean * mean).clamp(min=0)
+                u = torch.nn.functional.gelu(self.usual(torch.cat([mean, spread], 1)), approximate="tanh")
+                parts += [u[b["owner"]][:, None].expand(-1, h.shape[1], -1), c[b["owner"], b["place"]][:, None].expand(-1, h.shape[1], -1), whole[b["owner"]][:, None].expand(-1, h.shape[1], -1)]
         out = self.head2(self.drop(torch.nn.functional.gelu(self.head1(torch.cat(parts, -1)), approximate="tanh")))
         e = out[..., : len(STORIES)] * b["counted"][..., None]
         total = self.start[None] + torch.zeros(b["n"], len(STORIES)).index_add(0, b["owner"], e.sum(1))
@@ -77,7 +84,7 @@ class Cases:
                      s=np.fromfile(d + "/start.i32", np.int32), c=np.fromfile(d + "/counted.u8", np.uint8), e=np.fromfile(d + "/engine.u8", np.uint8))
             mo = ga = 0
             for c in cs:
-                self.rows.append(dict(part=len(self.parts), move=mo, game=ga, start=ga + c["i"] if "i" in c else None, **c))
+                self.rows.append(dict(c, part=len(self.parts), move=mo, game=ga))
                 mo += c["moves"]
                 ga += c["games"]
             # (Each case's `start` holds games + 1 numbers.)

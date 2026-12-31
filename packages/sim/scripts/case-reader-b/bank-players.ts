@@ -6,8 +6,8 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { FAIRPLAY } from "@chessroyale/core";
-import type { CaseGame, CasePlayer } from "../../../anticheat/src/case-reader/format.ts";
-import type { CaseMove } from "../../../anticheat/src/case-reader-b/encode.ts";
+import type { CaseGame, CaseMove, CasePlayer } from "../../../anticheat/src/case-reader/format.ts";
+
 import type { BankGame, BankPosition } from "../fairplay-bank.ts";
 import { loadDuelMaia, type DuelMaiaEntry } from "../fairplay-duel-maia.ts";
 
@@ -57,7 +57,8 @@ const pickFrom = (row: readonly number[], temp: number, r: Rng): number => {
 
 export function bankPlayer(spots: Spot[][], id: string, games: number, r: Rng): CasePlayer {
   const strength = 1000 + 1600 * r();
-  const rating = strength + 60 * gauss(r);
+  // (Whole hundreds: the bank has Maia only there, and a level below rating + 120 would read as an anchored game.)
+  const rating = clampLevel(strength + 60 * gauss(r) + 120) - 120;
   const temp = Math.exp(0.15 * gauss(r));
   const pace = Math.exp(0.4 * gauss(r));
   let day = 0;
@@ -79,7 +80,6 @@ export function bankPlayer(spots: Spot[][], id: string, games: number, r: Rng): 
         ply: s.ply, loss: s.loss, at, exp: s.exp, legal: s.legal,
         ...(skip ? {} : { maia: levels.map((l) => s.rows[l]!) }),
         think: Math.round(think), clock: Math.round(clock),
-        alt: [...s.loss.keys()].sort((a, b) => s.loss[a]! + 1.5 * r() - s.loss[b]! - 1.5 * r()).slice(0, 3),
       };
     });
     out.push({ mode: "1v1", speed: "blitz", day: Math.round(day * 100) / 100, before: 100 + k, rating: Math.round(rating), rd: 60, opp: Math.round(rating + 60 * gauss(r)), score: r() < 0.5 ? 1 : 0, levels, own: levels.indexOf(level), moves });

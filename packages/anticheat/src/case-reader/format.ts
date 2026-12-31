@@ -3,11 +3,8 @@
  * judged games, any mode. One JSON line a player (CasePlayer) in the learning files, the same object in the service.
  *
  * It never holds a name, an account id, a game id, a date, a position or a move: only what the judge and Maia say about each move, so a
- * file can't be led back to a person or a public game. `caseDuelGame` turns a 1 v 1 game back into what today's rules read, so both read
- * the same data.
+ * file can't be led back to a person or a public game. Today's rules are run on the shared lines themselves (sim case-reader/lines.ts).
  */
-import type { DuelGameInput, DuelMove } from "../duel-fairplay.ts";
-import { FAIRPLAY } from "@chessroyale/core";
 
 export const CASE_FORMAT = 1;
 
@@ -92,69 +89,8 @@ export type CaseStory =
   | "every" // an engine on nearly every move
   | "some" // an engine now and then
   | "hard" // an engine at hard moments only
-  | "hidden"; // the engine's 2nd or 3rd choices
+  | "hidden" // the engine's 2nd or 3rd choices
+  | "spikes"; // an engine for one stretch of a game (2 to 8 moves in a row), in game after game
 
-export const CASE_STORIES: readonly CaseStory[] = ["honest", "improver", "prepared", "every", "some", "hard", "hidden"];
-export const CASE_ENGINE_STORIES: readonly CaseStory[] = ["every", "some", "hard", "hidden"];
-
-/** The answers, in a file of their own (`labels-*.jsonl`), one line a player. The exam's stay with the helper who runs it. */
-export interface CaseLabel {
-  id: string;
-  set: "learn" | "choose" | "exam";
-  from: "real" | "sim";
-  /** A real player: the site's own mark (none, marked, marked and gone). A clean one can still have cheated. */
-  mark?: "clean" | "marked" | "gone";
-  /** A simulated player's story, the kind within it, and the honest player whose games it was made from. */
-  story?: CaseStory;
-  kind?: string;
-  base?: string;
-  /** For each game, the plies an engine chose (simulated players). */
-  engine?: number[][];
-  /** The honest rows asked for: a new account, an improver, one past Maia's range. */
-  tags?: string[];
-}
-
-const share = (m: CaseMove, row: number, keep: (loss: number) => boolean): number =>
-  m.maia![row]!.reduce((t, p, i) => (keep(m.loss[i]!) ? t + p : t), 0) / 10_000;
-
-/** A 1 v 1 game as today's rules read it (`end`: when it ended, ms). The moves' names are gone, and nothing in duelLevel reads them. */
-export function caseDuelGame(g: CaseGame, end: number): DuelGameInput {
-  const nearLoss = FAIRPLAY.deep.nearBestLoss;
-  const goodLoss = FAIRPLAY.duel.goodLoss;
-  const classes = (m: CaseMove, row: number): readonly [number, number] => [share(m, row, (l) => l <= nearLoss), share(m, row, (l) => l > nearLoss && l <= goodLoss)];
-  const moves = g.moves
-    .filter((m) => !m.book)
-    .map((m): DuelMove => {
-      const sorted = [...m.loss].sort((a, b) => a - b);
-      return {
-        ply: m.ply,
-        move: "",
-        best: "",
-        loss: m.loss[m.at]!,
-        rank: sorted.indexOf(m.loss[m.at]!) + 1,
-        bestExp: m.exp,
-        gap: sorted.length > 1 ? sorted[1]! : null,
-        near: m.loss.filter((l) => l <= nearLoss).length,
-        sound: m.loss.filter((l) => l <= goodLoss).length,
-        legal: m.legal,
-        thinkMs: m.think ?? 0,
-        ...(m.clock !== undefined ? { clockMs: m.clock } : {}),
-        ...(m.recapture ? { recapture: true } : {}),
-        ...(m.away ? { away: m.away } : {}),
-        ...(m.maia ? { human: classes(m, g.own), ...(g.top !== undefined ? { humanTop: classes(m, g.top) } : {}) } : {}),
-      };
-    });
-  return {
-    at: end,
-    moves,
-    source: "devices",
-    score: g.score,
-    rating: g.rating,
-    rd: g.rd,
-    opp: g.opp,
-    level: g.levels[g.own]!,
-    above: !!g.above,
-    speed: g.speed,
-    ...(g.top !== undefined ? { top: g.levels[g.top]!, topAbove: !!g.topAbove } : {}),
-  };
-}
+export const CASE_STORIES: readonly CaseStory[] = ["honest", "improver", "prepared", "every", "some", "hard", "hidden", "spikes"];
+export const CASE_ENGINE_STORIES: readonly CaseStory[] = ["every", "some", "hard", "hidden", "spikes"];

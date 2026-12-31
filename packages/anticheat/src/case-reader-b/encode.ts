@@ -1,17 +1,15 @@
 /**
  * The learned case reader's input: one CasePlayer as numbers, the same code for learning and for reading a player. Each judged move past
- * the book is a row of MOVE_FEATURES numbers, each game a row of GAME_FEATURES. Results are left out: they are never evidence here.
+ * the book is a row of MOVE_FEATURES numbers, each game a row of GAME_FEATURES. Results are left out: they are never
+ * evidence here. So is `alt`: a real engine user's engine isn't known, and matching the one the learning players were made with would only look good.
  */
 import { FAIRPLAY } from "@chessroyale/core";
-import type { CaseGame, CaseMode, CaseMove as FormatMove, CasePlayer, CaseSpeed } from "../case-reader/format.ts";
+import type { CaseGame, CaseMode, CaseMove, CasePlayer, CaseSpeed } from "../case-reader/format.ts";
 
-/** (`alt`: the second engine's top 3 as places in `loss`, best first; joining the format with the lead's next version.) */
-export type CaseMove = FormatMove & { alt?: number[] };
-
-export const MOVE_FEATURES = 47;
+export const MOVE_FEATURES = 42;
 export const GAME_FEATURES = 17;
 /** The move features that come from the clock: hidden together when timing is left out. */
-export const TIMING_FEATURES: readonly number[] = [2, 32, 33, 34, 35, 36, 37, 46];
+export const TIMING_FEATURES: readonly number[] = [2, 32, 33, 34, 35, 36, 37, 41];
 
 const MODES: readonly CaseMode[] = ["1v1", "crowd", "raid", "squads"];
 const SPEEDS: readonly CaseSpeed[] = ["bullet", "blitz", "rapid"];
@@ -111,13 +109,6 @@ function moveRow(m: CaseMove, g: CaseGame, i: number, usual: number, out: Float3
     f(29, high.mistake);
     f(30, Math.tanh((own.mean - mine) / 10));
     f(31, own.entropy / 2);
-    if (m.alt?.length) {
-      f(38, 1);
-      f(39, m.alt[0] === m.at ? 1 : 0);
-      f(40, m.alt.indexOf(m.at) > 0 ? 1 : 0);
-      f(41, m.alt[0] === 0 ? 1 : 0);
-      f(42, logP((rows[g.own]![m.alt[0]!] ?? 0) / 10_000));
-    }
   }
   // Whole seconds, as the learning games' clocks are.
   if (m.think !== undefined && !m.premove) {
@@ -132,11 +123,11 @@ function moveRow(m: CaseMove, g: CaseGame, i: number, usual: number, out: Float3
     f(37, 1);
   }
   if (m.crowd && m.crowd[0] > 0) {
-    f(43, 1);
-    f(44, m.crowd[1] / m.crowd[0]);
-    f(45, m.crowd[2] / m.crowd[0]);
+    f(38, 1);
+    f(39, m.crowd[1] / m.crowd[0]);
+    f(40, m.crowd[2] / m.crowd[0]);
   }
-  f(46, Math.min(1, (m.away ?? 0) / 3));
+  f(41, Math.min(1, (m.away ?? 0) / 3));
 }
 
 function gameRow(g: CaseGame, prev: CaseGame | null, n: number, counted: number, out: Float32Array, o: number): void {

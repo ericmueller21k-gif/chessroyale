@@ -125,7 +125,26 @@ export function run(e: EncodedPlayer, w: Weights): RawRead {
       linear(t["game_mix.weight"]!, t["game_mix.bias"]!, q, 0, v, g * d);
       act(v, g * d, d);
     }
+  const usual = new Float32Array(byPlayer ? d : 0);
   if (byPlayer) {
+    // The player's averages over the counted moves, and their spread.
+    const q = new Float32Array(2 * MOVE_FEATURES);
+    let many = 0;
+    for (let r = 0; r < n; r++) {
+      if (!e.counted[r]) continue;
+      many++;
+      for (let i = 0; i < MOVE_FEATURES; i++) {
+        const y = !w.timing && TIMING_FEATURES.includes(i) ? 0 : e.moves[r * MOVE_FEATURES + i]!;
+        q[i]! += y;
+        q[MOVE_FEATURES + i]! += y * y;
+      }
+    }
+    for (let i = 0; i < MOVE_FEATURES; i++) {
+      q[i]! /= Math.max(1, many);
+      q[MOVE_FEATURES + i] = Math.max(0, q[MOVE_FEATURES + i]! / Math.max(1, many) - q[i]! * q[i]!);
+    }
+    linear(t["usual.weight"]!, t["usual.bias"]!, q, 0, usual, 0);
+    act(usual, 0, d);
     gru(t, "player_gru", false, v, N, d, c, d, 0);
     gru(t, "player_gru", true, v, N, d, c, d, d / 2);
     for (let g = 0; g < N; g++) for (let i = 0; i < d; i++) whole[i]! += c[g * d + i]! / N;
@@ -141,8 +160,9 @@ export function run(e: EncodedPlayer, w: Weights): RawRead {
         row.set(v.subarray(g * d, (g + 1) * d), 2 * d);
       }
       if (byPlayer) {
-        row.set(c.subarray(g * d, (g + 1) * d), 3 * d);
-        row.set(whole, 4 * d);
+        row.set(usual, 3 * d);
+        row.set(c.subarray(g * d, (g + 1) * d), 4 * d);
+        row.set(whole, 5 * d);
       }
       linear(t["head1.weight"]!, t["head1.bias"]!, row, 0, mid, 0);
       act(mid, 0, d);
