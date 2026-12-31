@@ -65,6 +65,12 @@ export class RoundProgress {
     return new Promise((resolve) => setTimeout(resolve, ms + 60));
   }
 
+  /** The reveal is on: no screen shows the marks any more, so those still to come are made without a redraw (Dec 31). */
+  rest() {
+    clearTimeout(this.timer);
+    for (const id of this.due.keys()) this.done.add(id);
+  }
+
   reset() {
     clearTimeout(this.timer);
     this.due = new Map();
