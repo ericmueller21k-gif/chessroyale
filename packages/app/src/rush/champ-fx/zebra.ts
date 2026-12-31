@@ -74,12 +74,24 @@ const plate = (side: 0 | 1) => rowsCell(`plate|${side}`, () => {
   return toGrid(cv) as string[];
 }, { ...GOLD, ...SIDE[side] }, [22, 12], true, RIM[side]);
 
+/** His own drawing's animations for each. */
+export const CAST = { passive: "drop", ult: "goldPlate" };
+/** The lump flies this long before it lands. */
+const LOB = 220;
 export const LOOKS: Record<string, Look> = {
   dough: {
+    touch: {
+      ms: LOB,
+      draw(fx, from, to) {
+        const t = fx.ms / LOB;
+        for (const p of to) dough(fx, { x: from.x + (p.x - from.x) * t, y: from.y + (p.y - from.y) * t - (0.4 * (1 - t) + Math.sin(t * Math.PI) * 1.1) * fx.sq }, "p", 0, 0.8);
+      },
+    },
     field: {
       under: true,
       draw(fx, p, _, left) {
-        const { ms } = fx;
+        const ms = fx.ms - LOB;
+        if (ms < 0) return;
         put(fx, spot(fx.side, Math.round((1 - left) * 12)), p.x, p.y + 0.28 * fx.sq);
         const land = at(ZEBRA_DOUGH.anims.land!, ms);
         if (land >= 0) return dough(fx, p, "land", land);
@@ -100,10 +112,24 @@ export const LOOKS: Record<string, Look> = {
       },
     },
   },
+  // The pawn it rose into, in a dusting of flour.
+  send: {
+    touch: {
+      ms: 420,
+      draw(fx, _, to) {
+        const t = fx.ms / 420;
+        for (const p of to) for (let i = 0; i < 9; i++) {
+          const a = (i / 9) * Math.PI * 2 + dice(i, fx.seed);
+          put(fx, coin(2), p.x + Math.cos(a) * 0.55 * easeOut(t) * fx.sq, p.y + (0.1 + Math.sin(a) * 0.35 * easeOut(t) + t * t * 0.2) * fx.sq, { size: 2 + (i % 3), alpha: 2 - 2 * t });
+        }
+      },
+    },
+  },
   gold: { touch: { ms: 1100, draw: gild } },
   "on:shielded": {
     worn: {
       under: true,
+      look: "gold",
       draw(fx, p, left) {
         const { ms, sq } = fx;
         put(fx, plate(fx.side), p.x, p.y + 0.3 * sq, { alpha: left < 0.1 ? left * 10 : 1, size: 0.6 + 0.4 * easeOut(part(ms, 0, 200)) });

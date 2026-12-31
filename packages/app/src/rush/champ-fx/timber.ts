@@ -77,4 +77,6 @@ function bite(fx: Fx, _: At, to: readonly At[]): void {
   }
 }
 
+/** His own drawing's animations for each. */
+export const CAST = { passive: "gnaw", ult: "build" };
 export const LOOKS: Record<string, Look> = { logs: dam, bite: { touch: { ms: 420, draw: bite } } };

@@ -84,6 +84,8 @@ function ink(fx: Fx, from: At, to: readonly At[]): void {
   }
 }
 
+/** His own drawing's animations for each. */
+export const CAST = { passive: "move", ult: "capture" };
 export const LOOKS: Record<string, Look> = {
   crease: { wall: screen, end: { ms: 220, draw: shut } },
   ink: { touch: { ms: 480, draw: ink } },

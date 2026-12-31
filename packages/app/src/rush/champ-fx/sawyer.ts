@@ -97,4 +97,6 @@ const saw: Look = {
   end: { ms: 300, draw: (fx, at, why) => why === "hit" && burst(fx, at, fx.ms / 300, 9) },
 };
 
+/** His own drawing's animations for each. */
+export const CAST = { passive: "sawDown", ult: "boardSaw" };
 export const LOOKS: Record<string, Look> = { saw };

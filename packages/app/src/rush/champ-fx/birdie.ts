@@ -64,6 +64,8 @@ function train(fx: Fx, at: At): void {
 }
 
 const HIT = [60, 80, 90, 100, 90];
+/** His own drawing's animations for each. */
+export const CAST = { passive: "check", ult: "signal" };
 export const LOOKS: Record<string, Look> = {
   toot: { touch: { ms: 560, draw: toot } },
   train: {
