@@ -2025,19 +2025,18 @@ function startTown(
   /** The context that draws the town is lost. */
   const glLost = () => !!eng?.lost;
   const loss = lossWatch(glLost, () => document.hidden, LOST_WAIT_MS, () => alive && fail("not-back"));
-  /** (`onLost`) How many times the context has been lost; what waits for it to come back, and the pictures on their way back to the GPU (`restoreTown3D`). */
-  let losses = 0;
+  /** (`onLost`) What waits for the context to come back, and the pictures on their way back to the GPU (`restoreTown3D`). */
   let contextBack: (() => void) | null = null;
   let refilling = false;
   /** Nothing can be drawn now: the context is lost, or back with the town's pictures not on it again yet. */
   const dark = () => glLost() || refilling;
   const onLost = (lost: boolean) => {
     loss.changed();
-    if (lost) return void losses++;
+    if (lost) return;
     contextBack?.();
     contextBack = null;
     if (!alive || failed || loading || refilling) return;
-    // (The town showing: its pictures go back on the GPU first, under the loading card. Still asleep or loading: its load puts them there.)
+    // (The town showing: its pictures go back on the GPU first, under the loading card. Still asleep or loading: its load puts them there, `loadTown`.)
     void restoreTown3D();
   };
   /**
@@ -3947,9 +3946,19 @@ function startTown(
         // (Snow, Nov 30, snow.ts: settings.ts SNOW's dates in Central time, or `?snow=1|0`; no snowfall with reduced motion.)
         eng.setSnow(snowOn(TOWN_ASKED.snow, new Date()), !stillNow());
         cv.dataset.engine = "3d";
-        // (Its shaders compiled and used once, its sky's pictures on their page, still under the card: the first frame shown costs a frame.)
-        await e3.warmUp(() => draw(performance.now()), (piece, within, line) => alive && bar.part(piece, within, line));
-        if (!alive) return;
+        // (Its context lost as it started, before `onLost` was set: its wait begins now.)
+        loss.changed();
+        // (Its shaders compiled and used once, its sky's pictures on their page, still under the card: the first frame shown costs a frame.
+        // The context lost since the engine was made, the town's pictures went with it: put back once it's back, as with the town showing,
+        // still under this card, and readied again.)
+        let seen = 0;
+        do {
+          if (e3.losses !== seen) await restoreTown3D();
+          if (!alive || failed) return;
+          seen = e3.losses;
+          await e3.warmUp(() => draw(performance.now()), (piece, within, line) => alive && bar.part(piece, within, line));
+          if (!alive) return;
+        } while (e3.losses !== seen);
       }
     } catch (e) {
       // (A job that failed, a picture short: never a half town.)
@@ -4003,12 +4012,13 @@ function startTown(
   /**
    * The world engine's context back after a loss, the town showing (`onLost`): the loading card comes back up (no frames
    * meanwhile: nothing of the town is on the GPU), the town's pages are fetched again and put on the GPU (`Town3D.refill`), then the town draws again. Lost again meanwhile:
-   * it waits for that one to come back and goes again.
+   * it waits for that one to come back and goes again. Lost while the town loads (`loadTown`), the load's own card and bar stay as they are.
    */
   const restoreTown3D = async () => {
+    const showing = !loading;
     refilling = true;
     halt();
-    onLoading(0, t(AGAIN_LINE), true);
+    if (showing) onLoading(0, t(AGAIN_LINE), true);
     let ok = true;
     try {
       for (;;) {
@@ -4017,20 +4027,20 @@ function startTown(
           await new Promise<void>((go) => (contextBack = go));
           continue;
         }
-        const l0 = losses;
-        await eng.refill((share) => alive && onLoading(share, null, true));
+        const l0 = eng.losses;
+        await eng.refill((share) => alive && showing && onLoading(share, null, true));
         if (!alive || !eng) return;
-        if (!eng.lost && losses === l0) break;
+        if (!eng.lost && eng.losses === l0) break;
       }
     } catch (e) {
       console.warn("town load:", e);
       ok = false;
     } finally {
       refilling = false;
-      onLoading(null, undefined, true);
+      if (showing) onLoading(null, undefined, true);
     }
     if (!ok) return unloaded("gpu");
-    if (!alive || failed) return;
+    if (!alive || failed || !showing) return;
     run();
     draw(performance.now());
   };
