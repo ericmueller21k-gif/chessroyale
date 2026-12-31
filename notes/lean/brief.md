@@ -10,6 +10,9 @@ Also read `notes/briefs/rules-common.md` (this branch), CLAUDE.md, `docs/rules/e
 Less code that does nothing, and **a game that plays, looks and sounds exactly the same**. A line that might have a purpose stays. A smaller clean-up
 that is certain beats a bigger one that's likely. Ten thousand useless lines left in cost nothing tonight; one useful line taken out costs Eric a bug.
 
+**The bar since 16:25Z (Eric: "this might be more risk than reward"): only chunks that are big AND proven dead by running the game get merged.** No small edits for
+their own sake. Big removals in commits of their own. When no big chunk is left, stop and report.
+
 ## What to take out
 1. Files, functions, components, types, settings, words, styles and assets **nothing reaches any more**.
 2. **Whole chunks an overhaul left behind** (the big wins, look for these first): the old way of doing something still there beside the new one. The
