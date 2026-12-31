@@ -5,7 +5,7 @@
  * them (t-rex.ts).
  */
 import { hash } from "./champion-frames.ts";
-import { art, type Art, fade, picture } from "./champion-fx-art.tsx";
+import { art, type Art, fade, picture } from "./champion-art-fx.tsx";
 import type { ChampionFx, FxAt } from "./champion-fx.tsx";
 
 /** His airplane from above, its nose up; the propeller is drawn over the first row. */

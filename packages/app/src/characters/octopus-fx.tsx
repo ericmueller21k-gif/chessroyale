@@ -5,7 +5,7 @@
  * skin's and his drill's colors as he wears them (octopus.ts). Only the drill shakes, and not with reduced motion.
  */
 import { hash } from "./champion-frames.ts";
-import { art, type Art, fade, picture } from "./champion-fx-art.tsx";
+import { art, type Art, fade, picture } from "./champion-art-fx.tsx";
 import type { ChampionFx, FxAt } from "./champion-fx.tsx";
 import { DRILL } from "./octopus.ts";
 

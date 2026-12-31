@@ -4,7 +4,7 @@
  * top of it. Pixel art like the rest of him, in his castle's and his flag's colors as he wears them (turtle.ts).
  */
 import { hash } from "./champion-frames.ts";
-import { art, fade, picture } from "./champion-fx-art.tsx";
+import { art, fade, picture } from "./champion-art-fx.tsx";
 import type { ChampionFx, FxAt } from "./champion-fx.tsx";
 
 const STONE = art([
