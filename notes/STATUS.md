@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Dec 31, 18:12Z. Main 43a7a0382's whole run: 2,571 passed, 0 failed, 0 retried.** Clean-up section 1 (rooms) reported: claude/lean-1-rooms 5fc17d74e, +44/-498, four proven chunks: goes in after helper 2's review. Helper 1 now reviews section 2 (c252f9ccb). Asked helper 7 (styles, -1,343) for its proof, then helper 8 reviews; asked helper 9 (rules, -444 over 66 small edits) for any single dead piece of 80+ lines, else its section is dropped.
+
 - **Dec 31, 18:04Z. The bloat sweep reported** (pipeline-audit-2026-12-31.md, 87d54b36). Main finding: the languages guard went from 1% to 14% of the suite's
   time and is behind 9 of main's 24 red runs since Dec 28; both failures still open on main are the ones question 7's branch fixes. Done now: this file trimmed.
   QUEUED: 24 shards once helpers are back to two (after Jan 1, 02:05Z; ~5 min a run); the `full-e2e` label goes on only after the review, not at opening
