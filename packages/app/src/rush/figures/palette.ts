@@ -15,10 +15,10 @@ const SHARED: Record<string, string> = {
   s: "#c98a63", t: "#eab88c", u: "#ffd9b3", // skin
 };
 
-/** `a`-`e` its body, `f`-`i` its metal, `l`-`o` its cloth, `P` its eyes, `E` the light in them. */
+/** `a`-`e` its body, `f`-`i` its metal, `l`-`o` its cloth, `v`-`z` its steel, `P` its eyes, `E` the light in them. */
 export const PALETTES: readonly [Record<string, string>, Record<string, string>] = [
-  { ...SHARED, a: "#8a6a4e", b: "#c3a37c", c: "#e8d4ae", d: "#faf0d6", e: "#ffffff", f: "#7a470e", g: "#c98718", h: "#f5c23c", i: "#fff0a6", l: "#14295e", m: "#2450a8", n: "#4b86e8", o: "#a4ccff", P: "#24150f", E: "#ffffff" },
-  { ...SHARED, a: "#17131f", b: "#2b2638", c: "#443d56", d: "#6a6180", e: "#a79dbd", f: "#4f1d12", g: "#97401f", h: "#db7440", i: "#ffc194", l: "#480a1c", m: "#8c152c", n: "#d2303c", o: "#ff8a78", P: "#ffc83d", E: "#fff7c4" },
+  { ...SHARED, a: "#8a6a4e", b: "#c3a37c", c: "#e8d4ae", d: "#faf0d6", e: "#ffffff", f: "#7a470e", g: "#c98718", h: "#f5c23c", i: "#fff0a6", l: "#14295e", m: "#2450a8", n: "#4b86e8", o: "#a4ccff", P: "#24150f", E: "#ffffff", v: "#3d4a61", w: "#71819c", x: "#a9b7cb", y: "#dde6f0", z: "#ffffff" },
+  { ...SHARED, a: "#17131f", b: "#2b2638", c: "#443d56", d: "#6a6180", e: "#a79dbd", f: "#4f1d12", g: "#97401f", h: "#db7440", i: "#ffc194", l: "#480a1c", m: "#8c152c", n: "#d2303c", o: "#ff8a78", P: "#ffc83d", E: "#fff7c4", v: "#15141d", w: "#2d2f3d", x: "#4a4e61", y: "#747a92", z: "#b7bfd2" },
 ];
 export const paletteOf = (side: Side) => PALETTES[side];
 
