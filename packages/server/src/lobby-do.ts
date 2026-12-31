@@ -17,7 +17,7 @@ import { liveHub } from "./live-hub.ts";
 import { countRecluseNoResult, serverAllMovesAt, serverJudgeAt, serverRecheck, warmEngine } from "./engine.ts";
 import { serveNodes } from "./judges.ts";
 import { queueReplay, type JudgeReplay } from "./judge-replays.ts";
-import { CAPACITY, SERVER_LINES, CHAT_MOD, DEFAULT_SETTINGS, JUDGES, MATCH_SAVE, RECLUSE_ONLINE, SANTA_MATCH, SNOWMAN_MATCH, XP, battleCounts, emptyStats, gameEtchings, isTowerItem, towerPool, withResult, type ItemLook } from "@chessroyale/core";
+import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, JUDGES, MATCH_SAVE, RECLUSE_ONLINE, SANTA_MATCH, SERVER_LINES, SNOWMAN_MATCH, XP, battleCounts, emptyStats, gameEtchings, isTowerItem, towerPool, withResult, type ItemLook } from "@chessroyale/core";
 import type { ChatBlock } from "@chessroyale/chess";
 import { chatBlock } from "./chat-mod.ts";
 import { BANNED_MESSAGE, banCheck, eligibleForRanked, recordFairPlay, recordJudgeStrikes } from "./fairplay.ts";
@@ -891,7 +891,7 @@ export class Lobby extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server);
-    this.attach(server, { userId: account?.id, guest, banned, ...(apart ? { apart } : {}), ...(admin ? { admin } : {}), ...(staff ? { staff } : {}), ...(typer ? { typer } : {}), ...(resident ? { resident } : {}) });
+    this.attach(server, { userId: account?.id, guest, banned, ...(apart ? { apart } : {}), ...(pooled ? { pooled } : {}), ...(admin ? { admin } : {}), ...(staff ? { staff } : {}), ...(typer ? { typer } : {}), ...(resident ? { resident } : {}) });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -906,7 +906,7 @@ export class Lobby extends DurableObject<Env> {
       return;
     }
     if (!atTheDoor(msg)) return;
-    const attached = ws.deserializeAttachment() as { playerId?: string; userId?: string; guest?: boolean; banned?: boolean; apart?: boolean; admin?: boolean; staff?: boolean; typer?: boolean; resident?: boolean } | null;
+    const attached = ws.deserializeAttachment() as { playerId?: string; userId?: string; guest?: boolean; banned?: boolean; apart?: boolean; pooled?: boolean; admin?: boolean; staff?: boolean; typer?: boolean; resident?: boolean } | null;
     // The residents' switches (PAUSE_RESIDENTS, or RESIDENTS_PLAY "0"; residents.ts): a resident's hello is refused, and any other message of theirs
     // closes their socket (their seat goes to a bot by LEAVING.awayMs, as anyone's who leaves).
     if (attached?.resident && residentsRefused(this.env)) return this.refuseResident(ws, attached.playerId);
@@ -932,7 +932,14 @@ export class Lobby extends DurableObject<Env> {
     }
     // Who's joining (their name, icon, chat packs, stored rating, any chat ban and what they wear), read before the lobby is touched, as above.
     const readAs = this.playsAs(attached);
-    const joining = msg.t === "hello" && this.env.DB && attached?.userId && !attached.guest ? await this.joiningProfileOf(attached.userId, readAs) : null;
+    // (A seat of someone's own in a private lobby is playing with chosen people: a pooled account's limits, account-limits.ts, read beside
+    // it. A party's battle asked as it started.)
+    const door = this.record;
+    const chosen = msg.t === "hello" && attached?.pooled && attached.userId && !attached.banned && !door.auto && !door.party && !Object.values(door.accounts ?? {}).includes(attached.userId);
+    const [joining, limited] = await Promise.all([
+      msg.t === "hello" && this.env.DB && attached?.userId && !attached.guest ? this.joiningProfileOf(attached.userId, readAs) : null,
+      chosen && this.env.DB ? partyLimited(d1Sql(this.env.DB), attached.userId!).catch(() => false) : false,
+    ]);
     // The mode ranks (PR 3): their 50 v 50 record, read as they take a seat in a public 50 v 50 while the ranks are recorded (once: not
     // again when they come back to it). A read that fails leaves them out of everyone's rank in this match, theirs too (logged).
     // Someone taking a seat of their own there gets PLAY's own lock check too. A party's member had it as their party asked, so they're
@@ -940,12 +947,9 @@ export class Lobby extends DurableObject<Env> {
     const rec = this.record;
     const newcomer = msg.t === "hello" && attached?.userId && !attached.guest && !attached.banned && !Object.values(rec?.accounts ?? {}).includes(attached.userId) ? attached.userId : null;
     const alone = newcomer && msg.t === "hello" && rec?.phase === "lobby" && !rec.auto?.filledAt && crowdRankedLobby(rec) && !crowdPartyFor(rec, msg.party, newcomer);
-    // (A private lobby, account-limits.ts: a seat of someone's own there is playing with chosen people. A party's battle asked as it started.)
-    const chosen = newcomer && msg.t === "hello" && !rec?.auto && !rec?.party && this.env.DB;
-    const [modeSeat, locked, limited] = await Promise.all([
+    const [modeSeat, locked] = await Promise.all([
       joining && attached?.userId ? this.readModeSeat(attached.userId) : null,
       alone ? modeRefusal(this.env, newcomer, "crowd") : null,
-      chosen ? partyLimited(d1Sql(this.env.DB!), newcomer).catch(() => false) : false,
     ]);
     // Chat moderation: a chatting player's chat ban, read again at most every CHAT_MOD.recheckMs, as above.
     const uid = attached?.userId;

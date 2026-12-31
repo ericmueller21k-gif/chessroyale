@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FAIRPLAY, RANKED_1V1, SERVER_LINES, TRADE_LINES, WEEKLY_CUP_TEXT, cupId, holdLine, startOnOrAfter } from "@chessroyale/core";
 import { SQUADS_PROTOCOL } from "@chessroyale/chess/squads";
-import { countRefused, limitedAmong, limitsOf } from "../src/account-limits.ts";
+import { countRefused, limitedAmong, limitsOf, tradesSincePool } from "../src/account-limits.ts";
 import { createGuest, createSession, ensureSchema, publicProfile, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
-import { caseDetail, handleAdmin } from "../src/admin.ts";
+import { handleAdmin } from "../src/admin.ts";
 import { checkIn, ensureEvents, entriesOf, eventsList, register } from "../src/events.ts";
 import { decide, setCase } from "../src/fairplay.ts";
 import { lockPool } from "../src/fairplay-pool.ts";
@@ -242,7 +242,8 @@ describe("parties and private lobbies", () => {
       await lobby.create("LOBBY", { mode: "crowd" } as LobbyRecord["overrides"], kind === "queue" ? { fillAt: Date.now() + 600_000 } : undefined);
       const hello = async (token?: string) => {
         const ws = new FakeSocket();
-        ws.serializeAttachment({ userId: ann.id, guest: false, banned: false });
+        // (`pooled`: the socket's own mark, from the ban check as it opened.)
+        ws.serializeAttachment({ userId: ann.id, guest: false, banned: false, pooled: true });
         f.sockets.push(ws);
         await lobby.webSocketMessage(ws as unknown as WebSocket, JSON.stringify({ t: "hello", name: "Ann", device: "phone", ...(token ? { token } : {}) }));
         return ws;
@@ -325,7 +326,9 @@ describe("the case page", () => {
     const { sql, d1 } = await db();
     const [mod, ann, bo] = [await player(sql, "Mod"), await player(sql, "Ann"), await player(sql, "Bo")];
     await pool(sql, ann.id);
-    expect(await caseDetail(sql, ann.id)).toMatchObject({ limits: null, poolTrades: [] });
+    const cookie = `hc_session=${await createSession(sql, mod.id, Date.now())}`;
+    const page = async () => (await handleAdmin(new Request(`https://x/admin/fairplay/case/${ann.id}`, { headers: { cookie } }), { ADMIN_EMAILS: "mod@example.com", DB: d1 } as never))!.text();
+    expect(await page()).not.toMatch(/data-limits|data-pool-trades/);
     const trade = (id: string, at: number) => sql.run("INSERT INTO trades (id, a, b, status, version, nonce, created_at, updated_at, ended_at) VALUES (?, ?, ?, 'done', 1, 'n', ?, ?, ?)", id, bo.id, ann.id, at, at, at);
     await trade("before", NOW - DAY);
     await trade("since", NOW + 1);
@@ -334,10 +337,10 @@ describe("the case page", () => {
     await countRefused(sql, ann.id, "trade");
     await countRefused(sql, ann.id, "party");
     await countRefused(sql, ann.id, "party");
-    expect(await caseDetail(sql, ann.id)).toMatchObject({ limits: { since: NOW + 2, trades: 1, parties: 2 }, poolTrades: [{ at: NOW + 1, id: bo.id, name: "Bo", gave: 2, got: 1 }] });
-    const cookie = `hc_session=${await createSession(sql, mod.id, Date.now())}`;
-    const page = await (await handleAdmin(new Request(`https://x/admin/fairplay/case/${ann.id}`, { headers: { cookie } }), { ADMIN_EMAILS: "mod@example.com", DB: d1 } as never))!.text();
-    expect(page).toContain("Refused so far: <b>1</b> trade, <b>2</b> parties or private lobbies.");
-    expect(page).toContain("Trades since the pooling (1)");
+    expect(await limitsOf(sql, ann.id)).toEqual({ since: NOW + 2, trades: 1, parties: 2 });
+    expect(await tradesSincePool(sql, ann.id)).toEqual([{ at: NOW + 1, id: bo.id, name: "Bo", gave: 2, got: 1 }]);
+    const html = await page();
+    expect(html).toContain("Refused so far: <b>1</b> trade, <b>2</b> parties or private lobbies.");
+    expect(html).toContain("Trades since the pooling (1)");
   });
 });
