@@ -6,7 +6,12 @@ Read `rules-common.md` (this branch), CLAUDE.md, `docs/areas/ops.md` ("The admin
 
 He isn't a programmer. Plain words, big buttons, works on his iPhone and his computer, nothing hidden (docs/rules/eric.md). One home page with a few big tiles, not a wall of tables.
 
+**And a minute later:** "on this page … should also be where I pull up those needs you things … one central URL location where I can do all of these things, but also that you have visibility to and control over as well. So I can have you do things on my behalf. And I think a lot of these parts are already built, but … bring them all a bit closer together or make sure they have paths to be able to connect to each other."
+
+So: ONE address for everything, and reuse before building. What exists (fair play, payments, events, testers, ops, `/sizes`, `/scene`s, the ledger) is joined up, not rebuilt: a name on any page opens that player's page, and a player's page links to their case, their payments, their trades and their requests.
+
 ## What it is
+0. **Needs you** comes first on the home page: what waits for him, oldest due first (messages from the contact form, cases for a person, requests with a question, gifts Claude prepared). Built by session_01JuCWRsY8TEHRznCmRthSDn on its own branch, from the pictures on `stills/contact-form`; part 1 gives it its place here.
 1. **Home.** Search box for a player or an item; tiles: Players, Give items, Fair play (banned, watched, pooled: today's `/admin/fairplay`, linked, with counts), Payments, Change a page, My requests, Site (live or paused, errors, players on now). Today's tabs (Fair play, Payments, Events, Testers, Ops) stay as they are and are reached from here.
 2. **A player's page.** Find by name, email or friend code. What they own, coins, ranks, recent matches, purchases, what changed on the account and when in plain sentences from the ledger ("Dec 30: sold a Santa hat, +40 coins"), so "my item disappeared" is answered by looking.
 3. **Give or take.** Items (search by name, kind, color, rarity, crate, boss, with keywords; the real picture; color and special variants), coins, crates, champions, boards. Pick, see exactly what will happen, one line for why, confirm. "Put back what they lost" from a ledger row. Undo on every gift.
@@ -21,6 +26,13 @@ He isn't a programmer. Plain words, big buttons, works on his iPhone and his com
 
 ## How a request reaches a helper
 Saved privately on our server (D1; pictures as compressed JPEG or WebP, capped), never in the public repo: a picture may show players' names. Then our server starts a Claude Code scheduled task by its own address (https://code.claude.com/docs/en/routines: POST …/fire with that task's bearer token; runs on Eric's plan, not API credits; the beta header may change). **Only the request's number goes with it.** The helper reads the request from a private address with its own key, makes the change on a `claude/` branch, opens the PR, and reports back to My requests. When the start fails, the request waits and an hourly run picks it up. Nothing merges by itself: tests green AND his "Put it live". Requests on money, sign-in, fair play or odds always go to the director instead.
+
+## Claude's own way in (the director, on Eric's behalf)
+The same actions through the same functions, with a key of its own (never a person's sign-in), so "give Dana her hat back" can be done by asking.
+- It may look at everything the pages show except emails and payment details.
+- It may do by itself what can be undone and is small: give or put back items and coins inside a daily limit, answer a request, note a case.
+- It may only PREPARE the rest, which then waits under "Needs you" for his tap: bans and lifting them, refunds, big gifts, taking things away, anything about sign-in.
+- Every line in the log says who: "You" or "Claude, for you".
 
 ## Protection (part 4 of the work, binds everyone)
 - Three locks: Cloudflare Access in front; the Worker checks Access's own signed token for a PERSON (today's `access.ts` reads only service tokens) and that the email is an admin's; the HunChess admin session of the last 12 hours. Then a passkey (Face ID, Windows Hello) before anything that changes an account. If any is missing, it's shut: never open because a setting is empty.
