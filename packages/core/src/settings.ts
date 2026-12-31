@@ -10020,12 +10020,12 @@ export const RUSH = {
    * `cost`: what sending it takes from the bar.
    */
   pieces: {
-    pawn: { points: 1, walk: "straight", speed: 54, push: 34, hp: 86, hit: 1, radius: 380, wind: 185, cost: 1000 },
+    pawn: { points: 1, walk: "straight", speed: 54, push: 38, hp: 86, hit: 1, radius: 380, wind: 185, cost: 1000 },
     passer: { points: 1, walk: "straight", speed: 100, push: 10, hp: 48, hit: 1, radius: 380, wind: 95, cost: 1000 },
     knight: { points: 3, walk: "hop", speed: 60, push: 10, hp: 92, hit: 1, radius: 400, wind: 145, cost: 4000 },
-    bishop: { points: 3, walk: "diagonal", speed: 59, push: 18, hp: 95, hit: 2, radius: 390, wind: 164, cost: 2000 },
-    rook: { points: 5, walk: "straight", speed: 30, push: 66, hp: 240, hit: 3, radius: 460, wind: 305, cost: 7500 },
-    queen: { points: 9, walk: "straight", speed: 30, push: 70, hp: 265, hit: 7, radius: 450, wind: 305, cost: 9500 },
+    bishop: { points: 3, walk: "diagonal", speed: 59, push: 18, hp: 95, hit: 2, radius: 390, wind: 164, cost: 1500 },
+    rook: { points: 5, walk: "straight", speed: 30, push: 72, hp: 240, hit: 3, radius: 460, wind: 305, cost: 7500 },
+    queen: { points: 9, walk: "straight", speed: 30, push: 78, hp: 265, hit: 7, radius: 450, wind: 305, cost: 9500 },
     king: { points: 4, walk: "straight", speed: 50, push: 30, hp: 136, hit: 2, radius: 430, wind: 310, cost: 6000 },
     jester: { points: 2, walk: "wander", speed: 37, push: 10, hp: 92, hit: 1, radius: 390, wind: 255, cost: 2000 },
     clock: { points: 1, walk: "straight", speed: 40, push: 16, hp: 98, hit: 1, radius: 390, wind: 230, cost: 1500 },
@@ -10049,7 +10049,7 @@ export const RUSH = {
   /** A passed pawn moves over one file every `every` steps (from, to), sideways at `speed`. */
   passer: { every: [35, 80], speed: 60 },
   /** A jester picks a new way every so many steps (from, to), sideways at this percent of its speed. Each piece it turns takes `turnWind` steps of its own wind. */
-  jester: { every: [15, 45], sideways: 70, turnWind: 50 },
+  jester: { every: [15, 45], sideways: 70, turnWind: 60 },
   /** A king walks for `walk` steps, stomps, and rests for `rest`. The stomp turns the other side's pieces within `reach`. */
   king: { walk: 20, rest: 14, reach: 1450 },
   /** A clock's burst: the other side's pieces within `reach` lose `damage`. */
@@ -10075,7 +10075,7 @@ export const RUSH = {
    */
   bot: {
     easy: { think: 55, sees: 30, aim: 6, wrong: 27, keep: 2000, cards: 15, rest: 700, restIdle: 3000, quiet: 130, saves: 15, care: 110 },
-    normal: { think: 24, sees: 10, aim: 10, wrong: 50, keep: 5000, cards: 10, rest: 1600, restIdle: 1800, quiet: 122, saves: 20, care: 150 },
+    normal: { think: 18, sees: 8, aim: 12, wrong: 50, keep: 5000, cards: 10, rest: 1600, restIdle: 1800, quiet: 118, saves: 20, care: 150 },
     hard: { think: 26, sees: 20, aim: 1, wrong: 12, keep: 600, cards: 60, rest: 120, restIdle: 180, quiet: 95, saves: 50, care: 160 },
   },
 } as const;

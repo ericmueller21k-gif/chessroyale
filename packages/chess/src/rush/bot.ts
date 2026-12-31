@@ -44,7 +44,7 @@ const ANSWERS: Readonly<Record<PieceId | "tiny", readonly PieceId[]>> = {
   pawn: ["fork"],
   passer: ["pawn", "hand"],
   knight: ["jester", "king"],
-  bishop: ["jester", "fork"],
+  bishop: ["jester"],
   rook: ["broker", "clock", "pawn"],
   queen: ["clock", "broker"],
   king: ["fork", "broker"],
@@ -107,7 +107,7 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
       }
     }
     // It opens with something light, and never leaves the board quiet for long.
-    if (!memory.playing && !memory.plan.length && b.tick >= (memory.last === null ? OPENS : memory.last + how.quiet)) memory.plan = light(b, side, pick);
+    if (!memory.playing && !memory.plan.length && b.tick >= (memory.last === null ? OPENS : memory.last + how.quiet)) memory.plan = light(b, side, how.wrong, pick);
     const walk = (file: number): Command[] => {
       if (b.tick < memory.move) return [];
       memory.move = b.tick + how.aim;
@@ -218,14 +218,15 @@ function attack(b: Battle, side: Side, keep: number, memory: BotMemory, pick: Pi
   return [first];
 }
 
-/** A light piece near its arrow, if the bar has it. */
-function light(b: Battle, side: Side, pick: Pick): Send[] {
+/** A light piece near its arrow, if the bar has it: on the emptiest file, or on any of them as often as it gets an answer wrong. */
+function light(b: Battle, side: Side, wrong: number, pick: Pick): Send[] {
   const s = b.sides[side];
   const piece = LIGHT[pick(LIGHT.length)]!;
   if (s.bar < unitDef(b, side, piece).cost) return [];
   const theirs = (file: number): number => b.units.filter((u) => u.side !== side && Math.abs(u.x - fileX(file)) < 700).length;
   const files = [-2, -1, 0, 1, 2].map((d) => s.aim + d).filter((f) => f >= 0 && f < FILES).map((f) => ({ f, n: theirs(f) * 3 + pick(3) }));
-  return [{ piece, file: files.sort((p, q) => p.n - q.n)[0]!.f }];
+  const any = files[pick(files.length)]!;
+  return [{ piece, file: (pick(100) < wrong ? any : files.sort((p, q) => p.n - q.n)[0]!).f }];
 }
 
 /** The kind the other side has a crowd of (four, or two worth 2 points or more), and the file they're thickest on. */
