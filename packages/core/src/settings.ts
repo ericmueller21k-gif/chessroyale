@@ -9994,9 +9994,9 @@ export const RUSH = {
   target: 21,
   /** The whistle, in steps (5 minutes): the higher score wins; if tied, the next to cross. */
   endStep: 6000,
-  /** The steps levels 2 and 3 start at (1:00 and 2:15). */
-  levelSteps: [1200, 2700],
-  bar: { start: 4000, max: 10000, perStep: 21, crossBack: 300,
+  /** The steps levels 2 and 3 start at (0:45 and 1:45). */
+  levelSteps: [900, 2100],
+  bar: { start: 4000, max: 10000, perStep: 20, crossBack: 300,
     /** How fast it fills at each level, in percent of `perStep`. */
     byLevel: [100, 100, 100],
     /** More of it for the side that's behind, in percent for each point. */
@@ -10010,23 +10010,25 @@ export const RUSH = {
   /** Where a piece comes in, from its own edge. */
   startY: 400,
   cards: { hand: 3, max: 5, drawSteps: 240 },
+  /** Two pieces pass each other when their middles are this far apart sideways, in percent of both radiuses (along the file they need all of it). */
+  lane: 62,
   /** What a stopped or frozen piece weighs against a push, in percent of its own push. */
   deadWeight: 50,
   pieces: {
-    pawn: { points: 1, walk: "straight", speed: 46, push: 20, hp: 60, hit: 1, radius: 300, windPerNotch: 36, notches: 7, notchCost: 200 },
-    passer: { points: 1, walk: "straight", speed: 95, push: 6, hp: 16, hit: 1, radius: 280, windPerNotch: 20, notches: 6, notchCost: 280 },
-    knight: { points: 3, walk: "hop", speed: 74, push: 10, hp: 30, hit: 1, radius: 330, windPerNotch: 24, notches: 7, notchCost: 560 },
-    bishop: { points: 3, walk: "diagonal", speed: 48, push: 14, hp: 70, hit: 2, radius: 320, windPerNotch: 33, notches: 7, notchCost: 620 },
-    rook: { points: 5, walk: "straight", speed: 30, push: 60, hp: 300, hit: 3, radius: 400, windPerNotch: 32, notches: 7, notchCost: 520 },
-    queen: { points: 9, walk: "straight", speed: 27, push: 40, hp: 140, hit: 6, radius: 400, windPerNotch: 40, notches: 9, notchCost: 1000 },
-    king: { points: 4, walk: "straight", speed: 50, push: 30, hp: 110, hit: 2, radius: 380, windPerNotch: 36, notches: 7, notchCost: 650 },
-    jester: { points: 2, walk: "wander", speed: 42, push: 10, hp: 34, hit: 1, radius: 320, windPerNotch: 38, notches: 7, notchCost: 460 },
-    clock: { points: 2, walk: "straight", speed: 40, push: 16, hp: 50, hit: 1, radius: 320, windPerNotch: 28, notches: 8, notchCost: 300 },
-    hand: { points: 1, walk: "straight", speed: 62, push: 8, hp: 24, hit: 1, radius: 300, windPerNotch: 30, notches: 6, notchCost: 220 },
-    fork: { points: 2, walk: "straight", speed: 50, push: 14, hp: 50, hit: 1, radius: 300, windPerNotch: 32, notches: 7, notchCost: 420 },
-    broker: { points: 2, walk: "straight", speed: 24, push: 16, hp: 70, hit: 1, radius: 340, windPerNotch: 60, notches: 7, notchCost: 500 },
+    pawn: { points: 1, walk: "straight", speed: 46, push: 20, hp: 60, hit: 1, radius: 380, windPerNotch: 36, notches: 7, notchCost: 200 },
+    passer: { points: 1, walk: "straight", speed: 95, push: 6, hp: 16, hit: 1, radius: 380, windPerNotch: 20, notches: 6, notchCost: 280 },
+    knight: { points: 3, walk: "hop", speed: 74, push: 10, hp: 30, hit: 1, radius: 400, windPerNotch: 24, notches: 7, notchCost: 560 },
+    bishop: { points: 3, walk: "diagonal", speed: 48, push: 14, hp: 70, hit: 2, radius: 390, windPerNotch: 33, notches: 7, notchCost: 620 },
+    rook: { points: 5, walk: "straight", speed: 30, push: 60, hp: 300, hit: 3, radius: 460, windPerNotch: 32, notches: 7, notchCost: 520 },
+    queen: { points: 9, walk: "straight", speed: 27, push: 40, hp: 140, hit: 6, radius: 450, windPerNotch: 40, notches: 9, notchCost: 1000 },
+    king: { points: 4, walk: "straight", speed: 50, push: 30, hp: 110, hit: 2, radius: 430, windPerNotch: 36, notches: 7, notchCost: 650 },
+    jester: { points: 2, walk: "wander", speed: 42, push: 10, hp: 34, hit: 1, radius: 390, windPerNotch: 38, notches: 7, notchCost: 460 },
+    clock: { points: 2, walk: "straight", speed: 40, push: 16, hp: 50, hit: 1, radius: 390, windPerNotch: 28, notches: 8, notchCost: 300 },
+    hand: { points: 1, walk: "straight", speed: 62, push: 8, hp: 24, hit: 1, radius: 380, windPerNotch: 30, notches: 6, notchCost: 220 },
+    fork: { points: 2, walk: "straight", speed: 50, push: 14, hp: 50, hit: 1, radius: 380, windPerNotch: 32, notches: 7, notchCost: 420 },
+    broker: { points: 2, walk: "straight", speed: 24, push: 16, hp: 70, hit: 1, radius: 400, windPerNotch: 60, notches: 7, notchCost: 500 },
     /** The tiny pawn a broker leaves; it comes with `broker.notches` of its own wind. */
-    tiny: { points: 1, walk: "straight", speed: 56, push: 8, hp: 10, hit: 1, radius: 200, windPerNotch: 28, notches: 5, notchCost: 0 },
+    tiny: { points: 1, walk: "straight", speed: 56, push: 8, hp: 10, hit: 1, radius: 290, windPerNotch: 28, notches: 5, notchCost: 0 },
   } satisfies Record<string, RushPieceSettings>,
   /** A knight goes over the first `hops` pieces in its way at `speed`, coming down right behind each. */
   knight: { hops: 2, speed: 170 },
@@ -10039,11 +10041,11 @@ export const RUSH = {
   /** A jester picks a new way every so many steps (from, to), sideways at this percent of its speed. Each piece it turns takes `turnWind` steps of its own wind. */
   jester: { every: [15, 45], sideways: 70, turnWind: 40 },
   /** A king walks for `walk` steps, stomps, and rests for `rest`. The stomp turns the other side's pieces within `reach`. */
-  king: { walk: 20, rest: 8, reach: 1500 },
+  king: { walk: 20, rest: 8, reach: 1600 },
   /** A clock's burst: the other side's pieces within `reach` lose `damage`. */
-  clock: { reach: 1300, damage: 90 },
+  clock: { reach: 1600, damage: 90 },
   /** A fork zaps every `every` steps: what it touches and every piece of the same kind and side within `link` of one already zapped. */
-  fork: { every: 12, damage: 30, link: 1250 },
+  fork: { every: 10, damage: 30, link: 1250 },
   /** A hand gives each friend it touches this many notches, once. */
   hand: { notches: 3 },
   /** A broker leaves a tiny pawn with `notches` of wind every `every` steps. */
@@ -10052,15 +10054,17 @@ export const RUSH = {
    * A hero a card drops: a notch takes it `perNotch` thousandths of a square, and every `every` steps it strikes the other side's pieces on
    * its file for `damage`. `plain`: one with no build of its own (packages/chess/src/rush/heroes.ts).
    */
-  hero: { perNotch: 700, every: 80, damage: 20, plain: { points: 5, speed: 26, push: 50, hp: 300, hit: 3 } },
+  hero: { radius: 500, perNotch: 700, every: 80, damage: 20, plain: { points: 5, speed: 26, push: 50, hp: 300, hit: 3 } },
   /**
    * The computer. `think`: steps between two decisions. `sees`: steps before it notices a piece you sent. `aim`: steps its arrow takes to
    * the next file. `wrong`: how often (percent) it answers with the wrong piece or a file off. `keep`: the bar it saves for an answer before
-   * it attacks. `cards`: how often (percent) it looks at its cards when it decides.
+   * it attacks. `cards`: how often (percent) it looks at its cards when it decides. `rest`: steps between two attacks of its own, so a first
+   * try has time to learn, and `restIdle` while the other side has nothing on the board. `saves`: how often (percent) it saves up for a card of 5 or more once it holds one, attacking with nothing else.
+   * `care`: what a card must be worth right then to be played, in percent of its cost.
    */
   bot: {
-    easy: { think: 34, sees: 40, aim: 6, wrong: 40, keep: 1000, cards: 15 },
-    normal: { think: 18, sees: 22, aim: 4, wrong: 16, keep: 2500, cards: 35 },
-    hard: { think: 8, sees: 10, aim: 2, wrong: 4, keep: 3000, cards: 60 },
+    easy: { think: 34, sees: 40, aim: 6, wrong: 40, keep: 1000, cards: 15, rest: 100, restIdle: 560, saves: 15, care: 110 },
+    normal: { think: 18, sees: 22, aim: 4, wrong: 16, keep: 2500, cards: 35, rest: 40, restIdle: 360, saves: 60, care: 150 },
+    hard: { think: 8, sees: 10, aim: 2, wrong: 4, keep: 3000, cards: 60, rest: 10, restIdle: 60, saves: 50, care: 160 },
   },
 } as const;

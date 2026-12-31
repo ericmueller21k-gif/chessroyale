@@ -14,10 +14,6 @@ export type CardRow = Omit<CardDef, "cost">;
 const s = (seconds: number): number => (seconds * 1000) / TICK_MS;
 
 /** The bosses' powers (and two champions'), in three strengths each. */
-/** The bosses' powers (and two champions'), in three strengths each. */
-/** The bosses' powers (and two champions'), in three strengths each. */
-/** The bosses' powers (and two champions'), in three strengths each. */
-/** The bosses' powers (and two champions'), in three strengths each. */
 const POWERS: readonly CardRow[] = [
   // Ginger
   { id: "frost", family: "frost", name: "Frost", type: "action", rarity: "common", tier: 1, aim: "file", from: "gingerbread", text: "Freezes their pieces on your file for 5 seconds.", effects: [{ do: "status", who: "theirs", where: "file", status: "frozen", steps: s(5) }] },
@@ -36,9 +32,9 @@ const POWERS: readonly CardRow[] = [
   { id: "mega-funhouse", family: "funhouse", name: "Mega Funhouse", type: "action", rarity: "uncommon", tier: 2, aim: "file", from: "clown", text: "Turns their pieces on 3 files around, so they walk home.", effects: [{ do: "turn", who: "theirs", where: "wide" }] },
   { id: "omega-funhouse", family: "funhouse", name: "Omega Funhouse", type: "action", rarity: "rare", tier: 3, aim: "board", from: "clown", text: "Turns every piece on the board around, yours too.", effects: [{ do: "turn", who: "all", where: "board" }] },
   // Hollow
-  { id: "dark", family: "dark", name: "Dark", type: "action", rarity: "common", tier: 1, aim: "file", from: "hollow", text: "The other side can't see your pieces on your file for 8 seconds.", effects: [{ do: "status", who: "yours", where: "file", status: "hidden", steps: s(8) }] },
-  { id: "mega-dark", family: "dark", name: "Mega Dark", type: "action", rarity: "uncommon", tier: 2, aim: "file", from: "hollow", text: "The other side can't see your pieces on 3 files for 10 seconds.", effects: [{ do: "status", who: "yours", where: "wide", status: "hidden", steps: s(10) }] },
-  { id: "omega-dark", family: "dark", name: "Omega Dark", type: "action", rarity: "rare", tier: 3, aim: "board", from: "hollow", text: "The other side can't see any piece of yours for 12 seconds.", effects: [{ do: "status", who: "yours", where: "board", status: "hidden", steps: s(12) }] },
+  { id: "dark", family: "dark", name: "Dark", type: "action", rarity: "common", tier: 1, aim: "file", from: "hollow", text: "The other side can't see your pieces on your file for 8 seconds, and they walk 25% faster.", effects: [{ do: "status", who: "yours", where: "file", status: "hidden", steps: s(8) }, { do: "status", who: "yours", where: "file", status: "hasted", steps: s(8), power: 25 }] },
+  { id: "mega-dark", family: "dark", name: "Mega Dark", type: "action", rarity: "uncommon", tier: 2, aim: "file", from: "hollow", text: "The other side can't see your pieces on 3 files for 8 seconds, and they walk 25% faster.", effects: [{ do: "status", who: "yours", where: "wide", status: "hidden", steps: s(8) }, { do: "status", who: "yours", where: "wide", status: "hasted", steps: s(8), power: 25 }] },
+  { id: "omega-dark", family: "dark", name: "Omega Dark", type: "action", rarity: "rare", tier: 3, aim: "board", from: "hollow", text: "The other side can't see any piece of yours for 9 seconds, and they walk 25% faster.", effects: [{ do: "status", who: "yours", where: "board", status: "hidden", steps: s(9) }, { do: "status", who: "yours", where: "board", status: "hasted", steps: s(9), power: 25 }] },
   // Big Boy
   { id: "toy-wall", family: "toy-wall", name: "Toy Wall", type: "action", rarity: "common", tier: 1, aim: "board", from: "bigboy", text: "Builds a wall in front of your side for up to 8 seconds.", effects: [{ do: "wall", ranks: 1, steps: s(8), hp: 120 }] },
   { id: "mega-toy-wall", family: "toy-wall", name: "Mega Toy Wall", type: "action", rarity: "uncommon", tier: 2, aim: "board", from: "bigboy", text: "Builds a strong wall in front of your side for up to 12 seconds.", effects: [{ do: "wall", ranks: 1, steps: s(12), hp: 240 }] },
@@ -85,7 +81,7 @@ const UPGRADES: readonly CardRow[] = [
   { id: "sharp-queens", family: "sharp-queens", name: "Sharp Queens", type: "passive", rarity: "uncommon", tier: 2, aim: "self", text: "Your queens hit 50% harder.", effects: [{ do: "upgrade", kinds: ["queen"], stat: "hit", percent: 50 }] },
   { id: "long-springs", family: "long-springs", name: "Long Springs", type: "passive", rarity: "rare", tier: 2, aim: "self", text: "All your pieces walk 10% further on each notch.", effects: [{ do: "upgrade", kinds: "all", stat: "wind", percent: 10 }] },
   { id: "iron-army", family: "iron-army", name: "Iron Army", type: "passive", rarity: "rare", tier: 3, aim: "self", text: "All your pieces have 30% more life.", effects: [{ do: "upgrade", kinds: "all", stat: "hp", percent: 30 }] },
-  { id: "golden-passers", family: "golden-passers", name: "Golden Passed Pawns", type: "passive", rarity: "uncommon", tier: 2, aim: "self", text: "Your passed pawns score 100% more points.", effects: [{ do: "upgrade", kinds: ["passer"], stat: "points", percent: 100 }] },
+  { id: "golden-passers", family: "golden-passers", name: "Golden Passed Pawns", type: "passive", rarity: "uncommon", tier: 2, aim: "self", text: "Your passed pawns score twice their points.", effects: [{ do: "upgrade", kinds: ["passer"], stat: "points", percent: 100 }] },
   { id: "iron-kings", family: "iron-kings", name: "Iron Kings", type: "passive", rarity: "uncommon", tier: 2, aim: "self", text: "Your kings have 50% more life.", effects: [{ do: "upgrade", kinds: ["king"], stat: "hp", percent: 50 }] },
   { id: "jumpy-jesters", family: "jumpy-jesters", name: "Jumpy Jesters", type: "passive", rarity: "common", tier: 1, aim: "self", text: "Your jesters walk 35% faster.", effects: [{ do: "upgrade", kinds: ["jester"], stat: "speed", percent: 35 }] },
   { id: "steel-clocks", family: "steel-clocks", name: "Steel Clocks", type: "passive", rarity: "common", tier: 1, aim: "self", text: "Your clocks have 40% more life.", effects: [{ do: "upgrade", kinds: ["clock"], stat: "hp", percent: 40 }] },
