@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 02:20Z**: #1962 (board edges part 1) at 11ab929d9: all seven points fixed, stills approved, full run going. Part 2 at 75f8d54ff (approved; after part 1 is on main: merge main once, plus the 50 v 50's half-cut third row at 360x640). Part 3 a396219be waits for part 1. #1966 (Rush) at 0374857cb in its run, nothing failed so far; merges only when green AND Eric has said yes to the one setup line in e2e/home-layout.spec.ts (asked, no answer yet). Rush's next round: rules c8fdcfca (bar.forward, off) then 29b61302 + 18 hero tricks (list approved with changes, being built; 17 heroes left); cards 619b44f17 (done); packs ad690c9da (done); screen's local branch fb89f603 (countdown waits for the pieces only; not pushed until #1966 merges); figures: pieces' shapes made ahead (session_01JuCWRrtuq1BohXmbTN8TLD); balance merging rules + cards; bug hunter's list due.
+
 - **Dec 31, 01:54Z:** **Rush's first version = PR #1966** (claude/rush-screen 0374857cb: cards d5bdc38f, packs 3cdb1511d, figures 660988c0, balance 78bd5135; targeted lane; checked by eye at all 8 sizes on 43f15589). Merge waits for its green AND Eric's OK
   for one setup line in guard e2e/home-layout.spec.ts (no check changed). Next round, not in it: rules 80713bdb+ (pieces past the middle fill the bar), cards 74024ad8+ (cheaper cards, a deck wins 60%), balance (attacks worth it, hard 50-55%), bug hunt.
 - Board edges part 2 approved by eye (29d057bb) with two small fixes asked; waits for part 1 (#1962, author still testing its fix).
