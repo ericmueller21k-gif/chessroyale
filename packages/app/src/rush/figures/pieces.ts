@@ -365,9 +365,9 @@ const MAKE: Record<Drawn, (b: Build, p: Pose) => void> = {
 
 export const DRAWN = Object.keys(MAKE) as Drawn[];
 
-export function build(kind: Drawn, pose: Pose): Build {
+export function build(kind: Drawn, pose: Pose, scale = 1): Build {
   const b = new Build();
-  b.in(falling(pose), () => MAKE[kind](b, pose));
+  b.in(chain(size(scale), falling(pose)), () => MAKE[kind](b, pose));
   return b;
 }
 
