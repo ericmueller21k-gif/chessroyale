@@ -3,11 +3,11 @@ import { DEFAULT_SETTINGS, RAID_SETTINGS, type Settings } from "@chessroyale/cor
 import { UciEngine, legalMoves, type UciTransport } from "@chessroyale/chess";
 import { floorEngine } from "../src/colosseum/floor-engine.ts";
 import { FLOOR, FloorMatch } from "../src/colosseum/match.ts";
-import { enginePool, engineSpeed } from "../src/engine.ts";
+import { enginePool, engineSpeed, withSpares } from "../src/engine.ts";
 import { onCrash } from "../src/problems.ts";
 import { SoloMatch, loadOpenings } from "../src/solo.ts";
 
-/** The review's probes of 94a54f57d, findings 1 to 4: each fails there and passes once its finding is fixed. */
+/** The review's probes: findings 1 to 4 fail at 94a54f57d, 5 to 7 at 083ab2e1a; each passes once its finding is fixed. */
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
 /** Stockfish's worker, answering at once; `none`: every search ends its worker; `silent`: those workers' (by the order made) do. */
@@ -15,6 +15,11 @@ class FakeWorker {
   static made: FakeWorker[] = [];
   static none = false;
   static silent = new Set<number>();
+  /** The next search ends its worker, once. */
+  static once = false;
+  /** How long a worker takes to start (ms), and its speed (nodes a second; none: at once). */
+  static boot = 1;
+  static nps = Infinity;
   onmessage: ((e: { data: string }) => void) | null = null;
   onerror = null;
   dead = false;
@@ -25,20 +30,24 @@ class FakeWorker {
     if (!String(url).includes("stockfish")) this.dead = true;
     else this.n = FakeWorker.made.push(this) - 1;
   }
-  private say(line: string) {
-    setTimeout(() => this.onmessage?.({ data: line }), 1);
+  private say(line: string, ms = 1) {
+    setTimeout(() => !this.dead && this.onmessage?.({ data: line }), ms);
   }
   postMessage(c: string) {
     if (this.dead || typeof c !== "string") return;
-    if (c === "uci") this.say("uciok");
+    if (c === "uci") this.say("uciok", FakeWorker.boot);
     if (c === "isready") this.say("readyok");
     if (c.startsWith("position fen ")) this.fen = c.slice(13);
     if (c.startsWith("setoption name MultiPV")) this.lines = Number(c.split(" ").at(-1));
     if (!c.startsWith("go ")) return;
-    if (FakeWorker.none || FakeWorker.silent.has(this.n)) return void (this.dead = true);
+    if (FakeWorker.none || FakeWorker.once || FakeWorker.silent.has(this.n)) {
+      FakeWorker.once = false;
+      return void (this.dead = true);
+    }
+    const ms = 1 + (Number(/nodes (\d+)/.exec(c)![1]) / FakeWorker.nps) * 1000;
     const moves = (c.split("searchmoves ")[1]?.split(" ") ?? legalMoves(this.fen)).slice(0, this.lines);
-    moves.forEach((m, i) => this.say(`info depth 9 multipv ${i + 1} score cp 0 wdl ${500 - i} 0 ${500 + i} pv ${m}`));
-    this.say(`bestmove ${moves[0] ?? "(none)"}`);
+    moves.forEach((m, i) => this.say(`info depth 9 multipv ${i + 1} score cp 0 wdl ${500 - i} 0 ${500 + i} pv ${m}`, ms));
+    this.say(`bestmove ${moves[0] ?? "(none)"}`, ms);
   }
   terminate() {
     this.dead = true;
@@ -66,6 +75,9 @@ beforeEach(() => {
   FakeWorker.made = [];
   FakeWorker.none = false;
   FakeWorker.silent.clear();
+  FakeWorker.once = false;
+  FakeWorker.boot = 1;
+  FakeWorker.nps = Infinity;
   vi.stubGlobal("Worker", FakeWorker);
   vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
   vi.stubGlobal("location", { search: "", origin: "http://x", protocol: "http:", host: "x" });
@@ -159,4 +171,67 @@ it("4. a pause queued behind the search that gives the engine up starts no worke
   await step(120_000);
   expect(engine.gone).toBe(true);
   expect(up, "a worker nobody uses").toBe(false);
+});
+
+const board = (m: SoloMatch) => m.runner.boards.get(m.runner.state.boards[0]!)!;
+/** A battle on two engines, your turn come, its keeps and its kept game's end counted. */
+async function battle() {
+  const on = await engines(3);
+  const m = new SoloMatch(on, "Ann", ALONE, false, false);
+  const kept = { ended: 0 };
+  m.kept = { keep: () => undefined, end: () => void kept.ended++ } as unknown as SoloMatch["kept"];
+  m.start();
+  for (let i = 0; i < 900 && m.phase.kind !== "play"; i++) await step();
+  await step(8000);
+  const pick = () => m.submit(legalMoves(board(m).fen)[0]!);
+  const page = async () => {
+    for (let i = 0; i < 2000 && !crashes.length; i++) await step();
+    expect(crashes, "the page to reload").toHaveLength(1);
+  };
+  return { on, m, kept, pick, page };
+}
+/** Twelve minutes with the page to reload up: nothing of the battle goes on, and it's still kept. */
+async function nothingGoesOn(m: SoloMatch, kept: { ended: number }) {
+  const moves = board(m).history.length;
+  await step(12 * 60_000);
+  expect({ moves: board(m).history.length, result: m.runner.boss?.result ?? null, keptEnded: kept.ended }).toEqual({ moves, result: null, keptEnded: 0 });
+}
+
+it("5. the page to reload comes up on your turn: your clock doesn't run out behind it, and the battle stays kept", async () => {
+  const { m, kept, pick, page } = await battle();
+  pick();
+  for (let i = 0; i < 900 && !(m.phase.kind === "play" && board(m).history.length === 2); i++) {
+    // (Dead from his turn on: the searches for your next one are the first to find out.)
+    if (m.phase.kind === "boss") FakeWorker.none = true;
+    await step();
+  }
+  FakeWorker.none = true;
+  await page();
+  expect(m.phase.kind).toBe("play");
+  await nothingGoesOn(m, kept);
+  m.dispose();
+});
+
+it("6. an engine that answers after the page to reload is up: the battle doesn't go on behind it", async () => {
+  const { on, m, kept, pick, page } = await battle();
+  (on[0] as unknown as { gone: boolean }).gone = true;
+  FakeWorker.once = true;
+  FakeWorker.boot = 12_000;
+  pick();
+  await page();
+  await nothingGoesOn(m, kept);
+  m.dispose();
+});
+
+it("7. (small) a spare dead once in a handed 700k re-check starts afresh and answers, with no page to reload", async () => {
+  const on = await engines(3);
+  FakeWorker.nps = 90_000;
+  const none = vi.fn();
+  const [first] = withSpares(on, none);
+  (on[0] as unknown as { gone: boolean }).gone = true;
+  FakeWorker.once = true;
+  let answered = false;
+  void first!.scoreMovesAt(START, ["e2e4", "d2d4"], 700_000).then(() => (answered = true));
+  await step(60_000);
+  expect({ answered, pages: none.mock.calls.length }).toEqual({ answered: true, pages: 0 });
 });
