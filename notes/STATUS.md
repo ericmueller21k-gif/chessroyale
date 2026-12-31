@@ -17,6 +17,12 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Dec 31 19:20Z. #1982 (clean-up part 1) MERGED c78a10e07, live, home and a boss fight looked at.** Its one retry (scoresheets:331, blank Chess Town) = Playwright's
+  `times: n` turning interception off while files load; fixed for all 8 uses in #1984 with `routeFirst`. Main's run under way.
+- **#1983 (50 v 50 round one, 67fdfb196):** 2,572 passed, 1 failed (sizes:25: eight games in 26 s, limit 20), 1 retry (rush-hands:235): neither its own, both fixed in #1984;
+  shard 7 re-run once. Then merge; helper B restarts its branch and pushes round two (seven commits, incl. long moves in the vote list).
+- **#1984 = clean-up part 2** (rooms + styles, 9ae9d24b5, both reviewed MERGE; whole run, `full-e2e`). Unit tests of the app all pass.
+- **Section 2 (lean-2-street) d1adf62da:** +3 tests; helper 1 reviewing. Then helper 2: street bubble one frame late + context lost while loading, one PR, branch claude/town-context-bubble.
 
 - **Dec 31, 18:38Z. ASKED ERIC, with picture 18 (stills/crowd-razor-b): put in the reason beside a score below zero, and the guest's first-game tips?** On a phone the reason takes the place of "you b5 · best d5". On his yes helper B builds both (six languages). Round two's small points are done locally; it waits for #1983's merge.
 

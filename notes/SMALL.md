@@ -33,3 +33,5 @@
 - (Dec 31, clean-up helper 6) Weekly Cup: tapping a player's row opens nothing; it was built to open a profile and never connected.
 - (Dec 31, clean-up helper 3) e2e/zebra-home.spec.ts:112 fails at 1366x768 on main; it passes at its own window size.
 - (Dec 31, clean-up helper 10) `npm run preview:cutscene` is broken; bake-grex-crew.ts and boss-art/smudgy-stills.ts import `png` from bake-sidekicks.ts, which no longer exports it.
+
+- (Dec 31, clean-up) `scripts/reel/landing-slides.ts:485-493` waits for `.lp-icon-sheet`, which nothing writes since Dec 3. Auto chess's `.ac-card*`/`.ac-float.on-bench` read `--shop-h`, `--gold-h`, `--tw`, which nothing sets. Unused: `.spin-tile.rider.open` (5 rules), `.crowd-tag.not-chosen`, keyframes `pulse` and the first `pop`, `--lp-green`, `--lp-ink`, `--tws-sub`.
