@@ -18,7 +18,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { CROWD_KNOCKOUTS, CROWD_STAGE_ROUNDS, FAIRPLAY, mulberry32 } from "@chessroyale/core";
-import { matchSignals, playerLevel, referenceStrength, skipReason, type FairMove, type FairSummary } from "@chessroyale/anticheat";
+import { looksHuman, matchSignals, playerLevel, referenceStrength, skipReason, type FairMove, type FairSummary } from "@chessroyale/anticheat";
 import { pickDepth, randUint, skillPick } from "../src/skill.ts";
 import type { BankGame, BankPosition } from "./fairplay-bank.ts";
 import type { DuelMaiaEntry } from "./fairplay-duel-maia.ts";
@@ -262,7 +262,7 @@ export function recordOf(sum: Float64Array): { best: number; both: number } {
   }
   return { best: Math.max(0, h1 - h0), both: Math.max(0, h2 - h0) };
 }
-const table = (f: (d: number) => number[]) => {
+export const table = (f: (d: number) => number[]) => {
   const K = f(0).length;
   const t = new Float32Array(GRID.length * K);
   GRID.forEach((d, i) => t.set(f(d), i * K));
@@ -270,7 +270,7 @@ const table = (f: (d: number) => number[]) => {
 };
 
 export const shapeMean = (w: readonly number[], pos: Pos) => w.reduce((t, wi, j) => t + wi * pos.x[j]!, 0);
-function fixedPrices(pos: Pos, model: Models): NonNullable<Pos["fixed"]> {
+export function fixedPrices(pos: Pos, model: Models): NonNullable<Pos["fixed"]> {
   const of = (read: Read) => ({
     shape: table((d) => roomChances(model[read].prior.map((w, t) => [shapeMean(w, pos), model[read].sd[t]! ** 2] as const), d, model[read])),
     maia: table((d) => maiaChances(pos, read, d)),
@@ -405,9 +405,9 @@ export function playMatch(game: Pos[], players: readonly Player[], m: number, of
 
 // ---------------- The fit ----------------
 
-type Room = { x: number[]; rs: number[]; cs: number[] };
+export type Room = { x: number[]; rs: number[]; cs: number[] };
 /** The prior, its spread and the slope, by the rooms' own likelihood (each room's difficulty at its most likely value; a few rounds). */
-function fitModel(rooms: readonly Room[], thresholds: number): RoomModel {
+export function fitModel(rooms: readonly Room[], thresholds: number): RoomModel {
   const one = (k: number) => {
     let w = [0, 0, 0];
     let sd = 1;
@@ -469,17 +469,30 @@ if (isMain && process.argv[2] === "fit") {
 
 // ---------------- The run ----------------
 
+/** Every counted move of a match deep-checked, as fairplay-sim.ts emulates it. */
+function deepAll(ms: readonly FairMove[], byFen: Map<string, Pos>): FairMove[] {
+  return ms.map((m) => {
+    if (skipReason(m) !== null) return m;
+    const pos = byFen.get(m.fen)!;
+    const order = [...new Set([...pos.cheat, ...pos.top])];
+    const at = order.indexOf(m.move);
+    return { ...m, deep: { best: pos.cheat[0]!, rank: at >= 0 ? at + 1 : order.length + 1, loss: m.move === pos.cheat[0] ? 0 : Math.abs(m.loss - loss(pos, pos.cheat[0]!)), top: order.slice(0, 3) } };
+  });
+}
+
+/** Today's one look (`release.lookAt` pool matches, each deep-checked): "Looks human now". */
+function todaysLook(pl: Player, byFen: Map<string, Pos>): boolean {
+  const ms: (FairSummary & { at: number; deepDone: boolean })[] = [];
+  pl.matches.slice(0, FAIRPLAY.release.lookAt).forEach((x, m) => {
+    ms.push({ ...matchSignals(deepAll(x.fair, byFen), referenceStrength(ms.slice(-10).map((y) => y.perf), x.rating)), at: m + 1, deepDone: true });
+  });
+  return looksHuman(ms, 1);
+}
+
 /** Today's rule over a player's matches: the highest level after each match (fairplay-sim.ts `evaluate`: the deep re-check as the server queues it). */
 function today(pl: Player, byFen: Map<string, Pos>): number[] {
   const rank = { none: 0, watch: 1, review: 2, ban: 3 } as const;
-  const deep = (ms: FairMove[]) =>
-    ms.map((m) => {
-      if (skipReason(m) !== null) return m;
-      const pos = byFen.get(m.fen)!;
-      const order = [...new Set([...pos.cheat, ...pos.top])];
-      const at = order.indexOf(m.move);
-      return { ...m, deep: { best: pos.cheat[0]!, rank: at >= 0 ? at + 1 : order.length + 1, loss: m.move === pos.cheat[0] ? 0 : Math.abs(m.loss - loss(pos, pos.cheat[0]!)), top: order.slice(0, 3) } };
-    });
+  const deep = (ms: FairMove[]) => deepAll(ms, byFen);
   const sums: (FairSummary & { at: number })[] = [];
   const done: boolean[] = [];
   let best = 0;
@@ -547,6 +560,8 @@ if (isMain && process.argv[2] === "run") {
   for (const p of people) {
     const lv = today(p, byFen);
     const rec: Record<string, number[]> = {};
+    // (The one look: today's, and the record over the same matches.)
+    const look: Partial<Record<Read, number[]>> = {};
     for (const read of READS) for (const price of PRICES) {
       const tables = p.matches.map((x) => matchTable(x.room, read, price));
       // Read after every match, over the newest 10 and the newest 30: the highest so far.
@@ -564,10 +579,14 @@ if (isMain && process.argv[2] === "run") {
           run.b30 = Math.max(run.b30, r.best);
           run.t30 = Math.max(run.t30, r.both);
         }
+        if (m + 1 === FAIRPLAY.release.lookAt && price === "room") {
+          const r = recordOf(s30);
+          look[read] = [r.best, r.both].map((x) => Math.round(x * 100) / 100);
+        }
         if (HORIZONS.includes(m + 1)) for (const k of ["b10", "b30", "t30"] as const) (rec[`${read}.${price}.${k}`] ??= []).push(Math.round(run[k] * 100) / 100);
       });
     }
-    lines.push(JSON.stringify({ k: p.kind.name, h: p.kind.honest, lv: HORIZONS.map((k) => lv[k - 1]), rec, n: p.matches.reduce((t, x) => t + x.room.length, 0) }));
+    lines.push(JSON.stringify({ k: p.kind.name, h: p.kind.honest, lv: HORIZONS.map((k) => lv[k - 1]), rec, out: matches >= FAIRPLAY.release.lookAt ? todaysLook(p, byFen) : null, look, n: p.matches.reduce((t, x) => t + x.room.length, 0) }));
   }
   console.log(lines.join("\n"));
 }
