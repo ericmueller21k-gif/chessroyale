@@ -23,13 +23,10 @@ export const usedTag = (name: string): string => (fnv1a(name.toLowerCase() + "#u
 const used = (): Set<string> => new Set(existsSync(DIR + "used.txt") ? (readFileSync(DIR + "used.txt", "utf8").match(/[0-9a-f]{4}/g) ?? []) : []);
 /** Whose games this run keeps. */
 export function keeper(strong: ReadonlySet<string>): (name: string) => boolean {
-  const memo = new Map<string, boolean>();
-  return (name) => {
-    let k = memo.get(name);
-    if (k === undefined) memo.set(name, (k = !sampled(name) && (fnv1a(name.toLowerCase()) % 16 === 3 || strong.has(name.toLowerCase()))));
-    return k;
-  };
+  return (name) => !sampled(name) && (fnv1a(name.toLowerCase()) % 16 === 3 || strong.has(name.toLowerCase()));
 }
+/** A string's own copy: one cut from a frame's text keeps the whole 35 MB frame in memory for as long as it's held. */
+const own = (s: string): string => Buffer.from(s, "utf8").toString("utf8");
 
 /** time, clock, rating before, opponent's, score, side (0 White), range, place among the range's games, check of the moves, plies, tag of the first 16 plies */
 export type Row = [number, string, number, number, number, 0 | 1, number, number, number, number, number];
@@ -41,8 +38,8 @@ async function strong(k: number, of: number): Promise<void> {
   const names = new Set<string>();
   for (let i = k; i < STRONG_RANGES; i += of)
     await chunkGames(Math.floor(((i + 0.5) / STRONG_RANGES) * n), size, DIR + `raw-${process.pid}.zst`, (r) => {
-      if (r[5] >= STRONG && !sampled(r[3])) names.add(r[3].toLowerCase());
-      if (r[6] >= STRONG && !sampled(r[4])) names.add(r[4].toLowerCase());
+      if (r[5] >= STRONG && !sampled(r[3])) names.add(own(r[3].toLowerCase()));
+      if (r[6] >= STRONG && !sampled(r[4])) names.add(own(r[4].toLowerCase()));
     }, true, () => true);
   writeFileSync(DIR + `strong-${k}.json`, JSON.stringify([...names]));
 }
@@ -62,18 +59,21 @@ async function rows(k: number, of: number): Promise<void> {
     for (let attempt = 0; ; attempt++) {
       const by: Record<string, Row[]> = {};
       const titles: Record<string, string> = {};
+      const clocks = new Map<string, string>();
       let games = 0;
       try {
         await chunkGames(c, size, DIR + `raw-${process.pid}.zst`, (r: GameRec, _at, seen) => {
           games++;
           const plies = r[12].length;
+          let clock = clocks.get(r[2]);
+          if (clock === undefined) clocks.set((clock = own(r[2])), clock);
           const open = fnv1a(r[11].split(" ", 16).join(" "));
           for (const side of [0, 1] as const) {
             const name = r[side ? 4 : 3];
             if (!keep(name) || skip.has(usedTag(name))) continue;
-            const key = name.toLowerCase();
-            (by[key] ??= []).push([r[1], r[2], r[side ? 6 : 5], r[side ? 5 : 6], side ? 1 - r[9] : r[9], side, c, seen, checkOf(r[11]), plies, open]);
-            if (r[side ? 8 : 7]) titles[key] = r[side ? 8 : 7];
+            const key = own(name.toLowerCase());
+            (by[key] ??= []).push([r[1], clock, r[side ? 6 : 5], r[side ? 5 : 6], side ? 1 - r[9] : r[9], side, c, seen, checkOf(r[11]), plies, open]);
+            if (r[side ? 8 : 7]) titles[key] = own(r[side ? 8 : 7]);
           }
         }, true, keep);
         writeFileSync(file + `.${process.pid}`, gzipSync(JSON.stringify({ c, by, titles }), { level: 3 }));

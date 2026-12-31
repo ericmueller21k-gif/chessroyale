@@ -50,8 +50,8 @@ export interface Line extends Planned {
   clock: number[];
   plies: Ply[];
 }
-/** A plan's row: shard, range, place, check of the moves, then the side. */
-export type PlanRow = [shard: number, c: number, o: number, x: number, side: Planned];
+/** A plan's row: shard, range, place, check of the moves, the side, and whether the second engine reads it. */
+export type PlanRow = [shard: number, c: number, o: number, x: number, side: Planned, alt: 0 | 1];
 
 export const OTHER_NODES = 60_000;
 
@@ -72,14 +72,14 @@ export async function engines() {
   return { engine, other, maia };
 }
 
-export async function judgeLine(s: Planned, rec: GameRec, e: Awaited<ReturnType<typeof engines>>): Promise<Line | null> {
+export async function judgeLine(s: Planned, rec: GameRec, e: Awaited<ReturnType<typeof engines>>, alt = true): Promise<Line | null> {
   const moves = toUci(rec[11].split(" "));
   if (!moves) return null;
   const plies = await judgeSide({ side: s.side, level: s.level, moves }, e.engine, async () => e.maia, {
     ...(s.top !== undefined ? { top: s.top } : {}),
     keepMaia: false,
     levels: s.lv,
-    other: async (fen) => (await e.other.topMovesAt(fen, 3, OTHER_NODES)).map((x) => x.move),
+    ...(alt ? { other: async (fen: string) => (await e.other.topMovesAt(fen, 3, OTHER_NODES)).map((x) => x.move) } : {}),
   });
   return { ...s, term: rec[10], moves, ...times(rec), plies: plies.map(({ maiaLv, maia: _, ...j }) => ({ ...j, ...(maiaLv ? { maia: maiaLv } : {}) })) };
 }
@@ -114,7 +114,7 @@ async function main(name: string): Promise<void> {
   for (const r of mine.sort((a, b) => Math.floor(a[4].n / 10) - Math.floor(b[4].n / 10))) {
     const rec = recs.get(r);
     if (Date.now() > until) break;
-    const line = rec ? await judgeLine(r[4], rec, e) : null;
+    const line = rec ? await judgeLine(r[4], rec, e, r[5] === 1) : null;
     put(line ?? { p: r[4].p, n: r[4].n, error: rec ? "moves" : "missing" });
     if (++done % 25 === 0) console.log(`shard ${k}/${n}: ${done} of ${mine.length} sides, ${((Date.now() - t0) / 1000 / done).toFixed(1)} s a side`);
   }
