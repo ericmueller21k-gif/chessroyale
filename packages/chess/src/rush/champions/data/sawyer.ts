@@ -9,13 +9,13 @@ export const SAWYER: ChampionDef = {
   passive: {
     name: "Saw", text: "He cuts a piece of theirs that comes close to him.", every: s(2),
     parts: [
-      { do: "touch", look: "saw", pick: { who: "theirs", by: "him", reach: 1500 }, each: [{ do: "damage", amount: 30 }] },
+      { do: "touch", look: "saw", pick: { who: "theirs", by: "him", reach: 1500 }, each: [{ do: "damage", amount: 36 }] },
     ],
   },
   ult: {
-    name: "Board Saw", text: "A saw runs across the board for 4 seconds and hurts every piece of theirs that crosses it.", fills: s(14),
+    name: "Board Saw", text: "A saw runs across the board for 4 seconds and hurts every piece of theirs that crosses it.", fills: s(13),
     parts: [
-      { do: "field", look: "saw", place: { at: "rank", rank: 3, files: 8 }, size: [4000, 350], steps: s(4), who: "theirs", every: 5, each: [{ do: "damage", amount: 22 }] },
+      { do: "field", look: "saw", place: { at: "rank", rank: 3, files: 8 }, size: [4000, 350], steps: s(4), who: "theirs", every: 5, each: [{ do: "damage", amount: 28 }] },
     ],
   },
 };

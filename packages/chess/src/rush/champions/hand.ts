@@ -1,5 +1,5 @@
 import { RUSH } from "@chessroyale/core";
-import { fileX, homeY } from "../acts.ts";
+import { fileX, LENGTH } from "../acts.ts";
 import type { Battle, RushEvent, Side, SideState } from "../types.ts";
 import { championDef } from "./index.ts";
 import type { ChampionHand, ChampionId } from "./types.ts";
@@ -42,10 +42,10 @@ export function playChampion(b: Battle, ev: RushEvent[], side: Side, slot: numbe
   const wide = def.wide ?? RUSH.champs.wide;
   const x = Math.max(wide, Math.min(8000 - wide, fileX(s.aim)));
   const hp = def.hp ?? RUSH.champs.hp[def.cost - 1]!;
-  const y = homeY(side);
+  const up = (y: number): number => (side === 0 ? y : LENGTH - y);
   const id = b.nextId++;
   b.champs.push({
-    id, side, champ, x, y, homeX: x, toX: x, toY: side === 0 ? RUSH.champs.walksTo : 8000 - RUSH.champs.walksTo, pause: 0, hp, maxHp: hp, on: [{ effect: "hopping", left: RUSH.champs.drop }],
+    id, side, champ, x, y: up(RUSH.champs.wander.from), homeX: x, toX: x, toY: up(RUSH.champs.walksTo), pause: 0, hp, maxHp: hp, on: [{ effect: "hopping", left: RUSH.champs.drop }],
     next: def.passive.every, ult: Math.round((def.ult.fills * RUSH.champs.ultStart) / 100), doing: [],
   });
   ev.push({ e: "champIn", id, side, champ, slot }, { e: "champCard", side, slot, champ: hand.cards[slot]! });

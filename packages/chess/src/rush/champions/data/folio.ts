@@ -13,7 +13,7 @@ export const FOLIO: ChampionDef = {
     ],
   },
   ult: {
-    name: "Crease", text: "A fold across the board stops every piece of theirs for 4 seconds.", fills: s(13),
+    name: "Crease", text: "A fold across the board stops every piece of theirs for 4 seconds.", fills: s(9),
     parts: [
       { do: "wall", look: "crease", place: { at: "rank", rank: 4, files: 8 }, steps: s(4) },
     ],
