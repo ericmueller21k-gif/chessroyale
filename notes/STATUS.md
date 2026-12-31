@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 17:59Z. #1982 (clean-up part 1: sections 10, 4 and 3's two commits; 63e77f891; +117/-3,579 before its note) in its whole run.** Helper 4's review of section 3: nothing wrong. Merge on clean. Helpers 3, 4, 5, 6 finished; 10 waits only for section 9 to review.
+
 - **Dec 31, 17:49Z. The twice-weekly bloat sweep started:** session_01JuCWRv7smk5h9pvkD1aHnA, read-only, report → notes/pipeline-audit-2026-12-31.md. Told to leave dead code to the clean-up helpers. When it reports: quick wins myself, the rest queued, a short summary to Eric.
 
 - **Dec 31, 17:44Z. 50 v 50, helper B's round one is right (67fdfb19, its suites running; pictures 10 to 15 looked at).** Sent back: the cut screen's drawing (K) for one more pass, then ONE picture for Eric (1366x768, "out", now and after). Round two for B: the "Turn on chat?" window that closed itself; drafts of words for Eric (why a pick scored below zero; a guest's first game); the facts on leaving after the cut. Why two like mistakes cost -44.61 and -1.92: minus scores are squeezed to about 2 before the first cut, unless the pick gives up 3 pawns' worth or more; a bishop for a pawn is 2 and squeezed, a bishop for nothing is 3 and isn't. ASKED ERIC (17:40Z): "Leave the match" → "Play again" on the cut's screen? My advice to him: leave the scoring until real people play.
