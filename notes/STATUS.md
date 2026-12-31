@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 07:10Z.** #1969 (board edges part 2) merged as a21665c2 and live (2,510 passed, 0 flaky); main runs for 5ff64f4f and a21665c2 being read. Part 3 (#1968, session_01JuCWRtJGYbnh51WtvfvMRm) told to merge main and push once. #1970 in CI. Rush: Rush 12 session_01JuCWRvufpfyy3iBkKFXZi5 (claude/rush-champs), Rush 13 session_01JuCWRsA5thJHqEqeZ8BHfK (claude/rush-champ-cards; its drawing approved by me and sent to Eric: meter under the cards on phones, ult strip over their arrow). First set of sounds sent to Eric; champions' sounds list approved. Pieces helper also asked for: a counters table (one piece, and three of a kind; Eric's question about a bunch of knights) and trying one number per piece (cost = worth). Screen helper: a Pieces page (good against / stopped by).
+
 - **Dec 31, 07:00Z. Rush: champions in place of cards (Eric).** Design and who builds what: notes/rush/champions.md. First Eric gets the pieces-only tap version (Rush 8 + 9), then champions: Rush 12 engine, Rush 13 screens, Rush 14 to 16 the 22 kits once the engine's first sha is in. Cards, packs, passives, upgrades and old heroes are switched off, not deleted.
 
 - **Dec 31, 06:50Z. Rush: stopped pieces never disappear; mechanical sounds (Eric).** All his rules of tonight stand in notes/rush/briefs.md, "Eric's rules of Dec 31". New helpers: Rush 10 sounds session_01JuCWRsBmLte5Ls8kooqjqb (claude/rush-sounds), Rush 11 poses session_01JuCWRtL8QDRNRU4cPbL2oH (claude/rush-poses). He may bring a battle song himself.
