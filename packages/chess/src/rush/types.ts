@@ -37,7 +37,7 @@ export interface UnitDef {
   hp: number;
   /** Damage a step to what it's touching. */
   hit: number;
-  /** Half its width, in thousandths of a square. */
+  /** Half the room it takes along its file, in thousandths of a square: two touching pieces stand both their radiuses apart. */
   radius: number;
   /** Steps it walks on one notch of wind, how many notches it holds, and what one notch takes from the bar. */
   windPerNotch: number;
@@ -183,6 +183,11 @@ export type RushEvent =
   | { e: "hopped"; unit: number }
   | { e: "stomped"; unit: number; x: number; y: number }
   | { e: "burst"; unit: number; x: number; y: number }
+  /**
+   * A fork's zap (`by`) or a card's (`by` null), for the whole chain, in the order it jumps: each piece where it stands, and the one it jumped
+   * from. Each also gives its "hurt", and one it kills "gone" with why "zapped".
+   */
+  | { e: "zapped"; side: Side; by: number | null; units: { id: number; x: number; y: number; from: number | null }[] }
   | { e: "wound"; unit: number; by: number }
   | { e: "stopped"; unit: number }
   | { e: "card"; side: Side; card: CardId; file: number }
