@@ -80,6 +80,7 @@ const sampler = (async () => {
       await new Promise((r) => setTimeout(r, 25));
       continue;
     }
+    const t = Date.now();
     if (s.filled && !filled) {
       filled = true;
       note(`the bots fill in (${s.n} / 100)`);

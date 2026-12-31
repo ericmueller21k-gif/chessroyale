@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS, RECLUSE_ONLINE, RECLUSE_PHASE2, RECLUSE_TALK } from "@chessroyale/core";
 import { inText, test, watchFor, watchSpans, bossAloneFromHome, readsProfile } from "./helpers.ts";
-import { phase, play, quietMove, yourMove, type YourMoveOptions } from "./boss-battle.ts";
+import { phase, play, quietMove, tap, yourMove, type YourMoveOptions } from "./boss-battle.ts";
 import { KING_VS_RECLUSE, RECLUSE_CHILD_LINES, RECLUSE_LINES } from "../packages/app/src/characters/recluse-lines.ts";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { KING_LINES } from "../packages/app/src/godKing.ts";

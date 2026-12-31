@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { test } from "./helpers.ts";
 import { WALK_TEST_MS, noteSteps, walkTutorial } from "./tutorial-walk.ts";
 
@@ -6,6 +6,7 @@ import { WALK_TEST_MS, noteSteps, walkTutorial } from "./tutorial-walk.ts";
  * The 1 v 1 tutorial (docs/areas/ranked.md, "The tutorial's match"), played start to end by tapping only what glows, on a phone and a
  * computer. The kit's own taps, questions and keys are tutorial-kit.spec.ts's.
  */
+const root = (page: Page) => page.locator(".tut-root[data-step]");
 
 test("plays to its end by tapping only what glows: the match is a real one's screens, and nothing is sent or kept", async ({ page }) => {
   test.setTimeout(WALK_TEST_MS);

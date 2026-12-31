@@ -38,12 +38,12 @@ export function isWeekend(t: number, utcOffset: number): boolean {
 }
 
 /** How likely a resident is to be on at `t`: its local hour's weight, more at weekends. */
-function availability(p: Profile, t: number, s: ResidentSettings = RESIDENTS): number {
+export function availability(p: Profile, t: number, s: ResidentSettings = RESIDENTS): number {
   return s.hourWeights[localHour(t, p.utcOffset)]! * (isWeekend(t, p.utcOffset) ? s.weekend : 1);
 }
 
 /** Whether a resident plays on its local day `day`, and how many sessions (its keenness; seeded by resident and day). */
-function dayPlan(p: Profile, day: number, s: ResidentSettings = RESIDENTS): { plays: boolean; sessions: number } {
+export function dayPlan(p: Profile, day: number, s: ResidentSettings = RESIDENTS): { plays: boolean; sessions: number } {
   const rng = mulberry32(seedOf(p.seed, "day", day));
   const plays = rng() < p.keenness;
   const sessions = s.sessions.min + Math.floor(rng() * (s.sessions.max - s.sessions.min + 1));
@@ -69,7 +69,7 @@ export function targetAt(profiles: readonly Profile[], t: number, target: number
 }
 
 /** The residents' shape averaged over the UTC day `day` (at each half hour). */
-function meanShape(profiles: readonly Profile[], day: number, s: ResidentSettings = RESIDENTS): number {
+export function meanShape(profiles: readonly Profile[], day: number, s: ResidentSettings = RESIDENTS): number {
   let sum = 0;
   for (let i = 0; i < 48; i++) sum += shapeAt(profiles, day * DAY + i * 30 * MINUTE + 15 * MINUTE, s);
   return sum / 48;

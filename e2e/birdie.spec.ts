@@ -3,7 +3,7 @@ import { Chess } from "chess.js";
 import sharp from "sharp";
 import { BIRDIE_BEATS } from "@chessroyale/chess";
 import { BIRDIE_SIGN } from "@chessroyale/core";
-import { asAdmin, openBossRaid, submitMove, test } from "./helpers.ts";
+import { asAdmin, openBossRaid, pickMove, submitMove, test } from "./helpers.ts";
 import { TIPS } from "../packages/app/src/power-tips.ts";
 import { BIRDIE_CLEAR_LINES, birdieClearLine } from "../packages/app/src/characters/birdie-lines.ts";
 import { chooseMove, phase, quiet, recordFrames, recorded, yourMove } from "./boss-battle.ts";

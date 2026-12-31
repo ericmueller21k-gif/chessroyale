@@ -1,7 +1,7 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
-import { expectCoordsInSquares, named, pagesSeen, settled, soundOff, test, watchFor, tapSquare } from "./helpers.ts";
+import { BOARD_SEL, expectCoordsInSquares, named, pagesSeen, settled, soundOff, test, watchFor } from "./helpers.ts";
 
 /**
  * Squads played through its screens, on the real server (wrangler dev, SQUADS_TEST on) with its bots: test lobbies
@@ -44,6 +44,17 @@ const seen = (page: Page): Promise<Seen> =>
       locked: !!m?.locked.includes(s.myId),
     };
   });
+
+/** A tap on a square of the big board (its squares' own box, either way up). */
+async function tapSquare(page: Page, sq: string) {
+  const box = (await page.locator(`.board-area ${BOARD_SEL.squares}`).boundingBox())!;
+  const black = await page.locator(`.board-area ${BOARD_SEL.wrap}`).evaluate((el) => el.classList.contains("orientation-black"));
+  const f = sq.charCodeAt(0) - 97;
+  const r = Number(sq[1]) - 1;
+  const x = black ? 7 - f : f;
+  const y = black ? r : 7 - r;
+  await page.mouse.click(box.x + (x + 0.5) * (box.width / 8), box.y + (y + 0.5) * (box.height / 8));
+}
 
 /** A move made the way a player makes it: tap the piece, tap its square. */
 async function tapMove(page: Page, uci: string) {

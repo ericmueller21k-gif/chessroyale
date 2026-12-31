@@ -33,7 +33,7 @@ export function chooseZone(p: Profile, rng: Rng): DuelZone {
   return zones[Math.floor(rng() * zones.length)]!;
 }
 
-interface ThinkInput {
+export interface ThinkInput {
   /** The move's place in the game (0: White's first). */
   ply: number;
   /** This side's clock left now (ms), and the increment (ms). */
@@ -76,7 +76,7 @@ export function thinkMs(x: ThinkInput, rng: Rng, s: ResidentSettings = RESIDENTS
  * The quickest a move comes this time (ms): about the pace's `quickMs`, less as the clock runs low (a `pace.quickShare` of it), scattered,
  * never under `pace.floorMs`.
  */
-const quickestMs = (pace: Pace, clockMs: number, rng: Rng, s: ResidentSettings = RESIDENTS): number =>
+export const quickestMs = (pace: Pace, clockMs: number, rng: Rng, s: ResidentSettings = RESIDENTS): number =>
   Math.max(s.duel.pace.floorMs, Math.min(pace.quickMs, clockMs * s.duel.pace.quickShare)) * between(rng, 1, 1.5);
 
 /** Whether to resign now: well behind in material, well into the game, by the resident's rating (weaker ones play on longer; a rage-quitter: sooner). */

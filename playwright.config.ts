@@ -38,7 +38,7 @@ process.env.CLOUDFLARE_CF_FETCH_ENABLED = "false";
  * Where that server keeps its D1 and Durable Objects: a fresh temp folder each run (removed when it ends), as the schema is made at run time
  * and an old `.wrangler` keeps old rows and columns. E2E_KEEP_STATE=1 keeps `.wrangler/state` across runs instead; with
  * E2E_REUSE, set E2E_STATE_DIR to the reused server's folder for the specs that read D1. Set here once, in the main
- * process, so its workers (which load this file again) inherit the same folder.
+ * process, so its workers (which load this file again) inherit the same folder (e2e/helpers.ts, `E2E_STATE`).
  */
 if (!process.env.E2E_STATE_DIR && process.env.E2E_KEEP_STATE !== "1") {
   const dir = mkdtempSync(join(tmpdir(), "hunchess-e2e-"));

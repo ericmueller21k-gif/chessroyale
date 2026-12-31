@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess, type Move } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { asAdmin, openBossRaid, test } from "./helpers.ts";
-import { playQuiet, yourMove } from "./boss-battle.ts";
+import { phase, playQuiet, yourMove } from "./boss-battle.ts";
 
 /**
  * Don Dough, the zebra kingpin (docs/decisions/2026-11-11-don-dough.md), in the game for admins first (BOSS_ADMIN_FIRST): his tile

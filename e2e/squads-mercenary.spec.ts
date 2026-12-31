@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { SQUADS } from "@chessroyale/core";
 import { Chess } from "chess.js";
-import { BOARD_SEL, named, test, tapSquare } from "./helpers.ts";
+import { BOARD_SEL, named, test } from "./helpers.ts";
 
 /**
  * Squads' Mercenary mode (Eric, Oct 12) played through its screens on the real server (wrangler dev, SQUADS_TEST on):
@@ -48,6 +48,16 @@ async function nextDuty(page: Page, timeout = 120_000): Promise<Seen> {
 
 /** Your squad's wallet as the page has it. */
 const wallet = (page: Page) => page.evaluate(() => (window as any).squads.wallets.find((w: any) => w.squadId === (window as any).squads.mySquad?.id) ?? null);
+
+async function tapSquare(page: Page, sq: string) {
+  const box = (await page.locator(`.board-area ${BOARD_SEL.squares}`).boundingBox())!;
+  const black = await page.locator(`.board-area ${BOARD_SEL.wrap}`).evaluate((el) => el.classList.contains("orientation-black"));
+  const f = sq.charCodeAt(0) - 97;
+  const r = Number(sq[1]) - 1;
+  const x = black ? 7 - f : f;
+  const y = black ? r : 7 - r;
+  await page.mouse.click(box.x + (x + 0.5) * (box.width / 8), box.y + (y + 0.5) * (box.height / 8));
+}
 
 /** No sideways scroll on the page. */
 async function noSideScroll(page: Page) {

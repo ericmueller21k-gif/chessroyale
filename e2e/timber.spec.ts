@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { BOARD_SEL, asAdmin, bossAloneFromHome, openBossRaid, test } from "./helpers.ts";
-import { playQuiet, yourMove } from "./boss-battle.ts";
+import { phase, playQuiet, yourMove } from "./boss-battle.ts";
 import { SIDE_FEEL } from "../packages/app/src/characters/side-size.ts";
 
 /** A box on screen: left, top, right, bottom. */

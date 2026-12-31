@@ -218,6 +218,16 @@ function steps(r: number, shots: Buf[], lengthS: number): Buf {
 
 // ---- The rides.
 
+/** A loop ride's sound, or a `steps` ride's one-shots and how long each is. */
+export type RideSynth =
+  | { kind: "loop"; make: (rate: number) => Buf }
+  | {
+      kind: "steps";
+      lengthS: number;
+      count: number;
+      make: (rate: number) => Buf;
+    };
+
 /** Riding Chirp: a grasshopper; "goes one square per hop, and chirps about it the whole way". Each square a hop, every other one a chirp. */
 function chirpRide(r: number): Buf {
   const next = rng(11);
@@ -1103,7 +1113,7 @@ export const TAKE_B_RIDES = Object.keys(TAKES);
 // ---- Level.
 
 /** At or under the Dozer's: its RMS (dBFS) and its loudest 30 ms; peaks bent under `ceiling`. */
-const RIDE_LEVEL = {
+export const RIDE_LEVEL = {
   rmsDb: -21.5,
   loud30Db: -16,
   phoneDb: -24.5,

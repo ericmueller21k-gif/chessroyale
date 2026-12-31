@@ -1572,7 +1572,7 @@ noted wherever a slice changed one.
   ([2026-11-25-town-arrowstep-bots.md](../decisions/2026-11-25-town-arrowstep-bots.md)).
 - **Tapping in the street town from a spec (Nov 13):** `tapInTown(page, kind, id, card)` in `e2e/helpers.ts` opens a figure's or a
   place's card. It waits until the view holds still over 3 drawn frames (`townTapPoint`), glides there once if the target is off the screen
-  or covered, and taps with the press and release together (`townTap`). Read a point mid-glide, or a separate `page.mouse.click`, and
+  or covered, and taps with the press and release together (`quickTap`). Read a point mid-glide, or a separate `page.mouse.click`, and
   the tap fails on CI's software WebGL ([2026-11-13-street-town-taps-on-ci.md](../decisions/2026-11-13-street-town-taps-on-ci.md)).
   Since Nov 14 the tap lands on the frame its point was read from: `townTap` holds the town's frames (`__townHold`) in the frame
   `townTapPoint` reads the point, taps, and lets them go, so a figure walking about (Big Boy by his crib, a bot) can't move off it

@@ -1,7 +1,7 @@
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
-import { expect, type Page } from "@playwright/test";
+import { expect, type Browser, type Page } from "@playwright/test";
 import { FORGE_CRATE_ID, FORGE_LINES, QUESTS, TRACKERS, TRADE_LINES, XP_NONE_LINES, etchingDef, slotsUsed, centsForCoins, priceMoved } from "@chessroyale/core";
-import { BOARD_SEL, asServerAdmin, bossAloneFromHome, giveItems, historyGo, localSql, named, oneXpDay, pageAccountId, setCoins, submitMove, tapInTown, test, watchFor, playerPage as player } from "./helpers.ts";
+import { BOARD_SEL, asServerAdmin, bossAloneFromHome, giveItems, historyGo, localSql, named, oneXpDay, pageAccountId, setCoins, submitMove, tapInTown, test, watchFor } from "./helpers.ts";
 import { demoProfile, routeProfile } from "./public-profile-data.ts";
 
 /**
@@ -390,6 +390,15 @@ test("the first etching (Dec 30): \"Quest complete!\" opens the crate on home, i
   await expect.poll(() => localSql(bo, `SELECT seen_at IS NOT NULL AS seen FROM forge_crates WHERE user_id = '${boId}'`)).toEqual([{ seen: 1 }]);
   await bo.context().close();
 });
+
+/** A player in a context of their own, on home. */
+async function player(browser: Browser, name: string): Promise<Page> {
+  const page = await (await browser.newContext({ ...test.info().project.use })).newPage();
+  await named(page, name);
+  await page.goto("/?nolanding");
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  return page;
+}
 
 /** A move by two taps on the board, from this page's side. */
 async function tapMove(page: Page, uci: string) {

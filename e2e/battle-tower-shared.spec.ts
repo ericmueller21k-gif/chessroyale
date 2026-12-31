@@ -22,6 +22,7 @@ import { frameStats, instrument } from "./perf-probe.js";
  */
 
 const STILLS = process.env.STILLS;
+const fen = (page: Page) => page.evaluate(() => (window as any).match?.phase?.board?.fen ?? null);
 const moves = (page: Page) => page.evaluate(() => (window as any).match?.boss?.crowdMoves ?? null);
 type Floor = { floor: number; mode: string; bosses: string[]; t: number | null; go: number | null; arrow: { to: string; x: number; y: number; a: number } | null } | null;
 const floorNow = (page: Page): Promise<Floor> => page.evaluate(() => (window as any).__towerFloor?.() ?? null);

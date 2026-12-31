@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
-import { BOARD_SEL, named, test, tapSquare } from "./helpers.ts";
+import { BOARD_SEL, named, test } from "./helpers.ts";
 
 /**
  * Squads' test tools for Eric (docs/areas/squads.md, "Test controls"): the start link (/squads/test: seated at once with
@@ -24,6 +24,16 @@ async function nextDuty(page: Page, after: string | null) {
     return !!d && !d.moved && d.at !== after;
   }, { timeout: 90_000, intervals: [250] }).toBe(true);
   return (await duty(page))!;
+}
+
+async function tapSquare(page: Page, sq: string) {
+  const box = (await page.locator(`.board-area ${BOARD_SEL.squares}`).boundingBox())!;
+  const black = await page.locator(`.board-area ${BOARD_SEL.wrap}`).evaluate((el) => el.classList.contains("orientation-black"));
+  const f = sq.charCodeAt(0) - 97;
+  const r = Number(sq[1]) - 1;
+  const x = black ? 7 - f : f;
+  const y = black ? r : 7 - r;
+  await page.mouse.click(box.x + (x + 0.5) * (box.width / 8), box.y + (y + 0.5) * (box.height / 8));
 }
 
 const arrows = (page: Page) => page.locator(`.board-area ${BOARD_SEL.arrowLine}`);

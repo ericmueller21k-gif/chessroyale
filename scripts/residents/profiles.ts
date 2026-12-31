@@ -54,7 +54,7 @@ export function seedOf(...parts: (string | number)[]): number {
 }
 
 /** One key of `shares` (weights, any scale), drawn with `rng`. */
-function drawShare<K extends string>(rng: Rng, shares: Readonly<Record<K, number>>): K {
+export function drawShare<K extends string>(rng: Rng, shares: Readonly<Record<K, number>>): K {
   const keys = Object.keys(shares) as K[];
   const total = keys.reduce((a, k) => a + shares[k], 0);
   let x = rng() * total;
@@ -88,7 +88,7 @@ export function profileOf(who: RosterEntry, index: number, s: ResidentSettings =
  * an even spread over `top.min`-`top.max` (in `step`s) so pooled players far above the bell meet residents as fast as honest ones meet
  * anyone (docs/decisions/2026-12-02-residents-spread.md). Its own draw, apart from the rest of the profile.
  */
-function ratingOf(seed: string, s: ResidentSettings = RESIDENTS): number {
+export function ratingOf(seed: string, s: ResidentSettings = RESIDENTS): number {
   const { top, step } = s.ratings;
   const rng = mulberry32(hashString(`resident-top:${seed}`));
   if (rng() < top.share) return top.min + Math.floor(rng() * ((top.max - top.min) / step + 1)) * step;

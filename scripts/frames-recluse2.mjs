@@ -164,7 +164,7 @@ const simulPlay = async ({ p, st, log }, move) => {
 
 /** ?win=1: mate him in phase 1, then the phase change; then your Qxf7 wins your board, the bots win theirs. */
 const change = async (ctx) => {
-  const { p, waitUntil, play, mark, shot } = ctx;
+  const { p, waitUntil, play, log, mark, shot } = ctx;
   await waitUntil((s) => s.kind === "play", 60_000);
   await p.waitForTimeout(800);
   await play("h5f7");

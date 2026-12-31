@@ -252,10 +252,3 @@ export async function recorded<T>(page: Page, key: string): Promise<T[]> {
   mine.set(key, all);
   return all;
 }
-
-/** The match as the game holds it: the position, the moves so far, the boss and the moves its powers allow you. */
-export const state = (p: Page) =>
-  p.evaluate(() => {
-    const m = (window as any).match;
-    return { fen: m.phase.board?.fen as string, history: (m.phase.board?.history ?? []) as string[], boss: m.boss, allowed: (m.boss?.powers?.allowed ?? null) as string[] | null };
-  });

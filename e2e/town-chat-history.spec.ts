@@ -20,6 +20,7 @@ let room = "";
 test.beforeEach(() => {
   room = `hist${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 });
+const canvas = (p: Page) => p.locator("canvas.town-canvas");
 const lineOf = (p: Page, text: string) => p.locator(".tc-player").filter({ hasText: text });
 
 /** The town, open, signed in (as `asSignedIn` makes an account; a moderator's address with `admin`), with the bosses' chatter stopped. */

@@ -3,7 +3,7 @@ import { Chess, type Move, type Square } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { creaseMarks, marksStop } from "@chessroyale/chess";
 import { test, bossAloneFromHome, createLobbyFromHome, submitMove, matchScreens } from "./helpers.ts";
-import { chooseMove, engineMove, goesOn, phase, quiet, submit, tap, yourMove, state } from "./boss-battle.ts";
+import { chooseMove, engineMove, goesOn, phase, quiet, submit, tap, yourMove } from "./boss-battle.ts";
 import { REFUSED } from "../packages/app/src/refused.ts";
 import { FOLIO_LINES } from "../packages/app/src/characters/folio-lines.ts";
 
@@ -23,6 +23,11 @@ const creaseStops = (move: string, line: string, fen: string): boolean => !!mark
  *   the pieces go back, its new move plays; the move list strikes both moves through.
  * - Online: a reload mid-crease draws the crease as it stands, without its moment again.
  */
+const state = (p: Page) =>
+  p.evaluate(() => {
+    const m = (window as any).match;
+    return { fen: m.phase.board?.fen as string, history: (m.phase.board?.history ?? []) as string[], boss: m.boss, allowed: (m.boss?.powers?.allowed ?? null) as string[] | null };
+  });
 
 /**
  * Your quiet move allowed now (no capture, no promotion, no check; `keep`'s first; chooseMove: a knight's first, never one that lets him
