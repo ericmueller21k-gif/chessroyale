@@ -535,7 +535,7 @@ export function setTownChatLineTap(fn: (line: ChatLine, anchor: Rect) => void): 
   };
 }
 
-// ---- Where the box is: the map's pixels. The edge chips keep off it (render.ts), shown or not.
+// ---- Where the box is: the map's pixels. The edge chips keep off it (engine3d.ts), shown or not.
 
 export interface Rect {
   x: number;

@@ -4,7 +4,7 @@
  * background): it gets `waitMs` from when the page shows again to come back. One that doesn't, or WebGL failing as the town starts, reloads
  * the street town once; failing again soon after that reload, the town's box says so with a Reload button (Town.tsx).
  * Since Dec 7 the same rules hold for the world engine, which draws everyone's town (docs/decisions/2026-12-06-world-engine.md): it never
- * falls back to the old renderer either.
+ * falls back to another renderer either.
  */
 
 /** How long after the reload a second failure counts as failing again (the reload's load, then a context's wait, fit well within it). */

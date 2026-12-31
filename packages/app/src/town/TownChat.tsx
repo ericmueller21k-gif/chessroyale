@@ -248,7 +248,7 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
   };
 
   // Where the box is: the remembered place (else the corner, in CSS), kept inside the map and off the buttons; picked up by a
-  // press and hold and put down where you let go. `CHAT_BOX` tells the edge chips (render.ts) where it is, shown or not
+  // press and hold and put down where you let go. `CHAT_BOX` tells the edge chips (engine3d.ts) where it is, shown or not
   // (and nowhere while the chat is off). A wheel over the log scrolls it, never the map under it. A press on the box that lets go
   // before the hold with almost no movement is a tap (opens typing, or a player's name's menu); one that moves scrolls the stream.
   useLayoutEffect(() => {

@@ -488,7 +488,7 @@ describe("the GPU meter (Dec 6: is the GPU a limit on Eric's laptop on battery?)
     expect([g.timer, rec.run.gpu.timed, g.ms]).toEqual([true, 2, 5]);
   });
 
-  it("nothing counted before the run records, and nothing at all without `?report` (paint-gl.ts calls it only through REC)", () => {
+  it("nothing counted before the run records, and nothing at all without `?report` (the engine gets its meter only through REC)", () => {
     const rec = new FrameRec(() => 0);
     const f = fakeGl(true);
     for (let i = 0; i < 3; i++) {
@@ -499,13 +499,11 @@ describe("the GPU meter (Dec 6: is the GPU a limit on Eric's laptop on battery?)
     expect(rec.state).toBe("wait");
     expect([rec.run.gpu.checked, rec.run.gpu.busy, rec.run.gpu.timed]).toEqual([0, 0, 0]);
     expect(f.calls).not.toContain("begin");
-    // Without `?report` there's no recorder, and the painter's two calls are behind it.
+    // Without `?report` there's no recorder, and the engine is handed no meter (engine3d.ts).
     setRec(null);
     expect(REC).toBeNull();
-    const src = readFileSync(new URL("../src/town/paint-gl.ts", import.meta.url), "utf8");
-    const uses = src.split("\n").filter((l) => l.includes(".gpu."));
-    expect(uses).toHaveLength(2);
-    for (const l of uses) expect(l.trim()).toMatch(/^if \(REC\) REC\.gpu\.(start|end)\(/);
+    const src = readFileSync(new URL("../src/town/engine3d.ts", import.meta.url), "utf8");
+    expect(src.split("\n").filter((l) => l.includes("REC?.gpu")).map((l) => l.trim())).toEqual(["engine.meter = REC?.gpu ?? null;"]);
   });
 
   it("the panel's GPU line: the time where offered, else says so, the busy share either way", () => {

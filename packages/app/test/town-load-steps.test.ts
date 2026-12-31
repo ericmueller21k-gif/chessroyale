@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadWords, t } from "../src/i18n/index.ts";
-import { LOAD_3D, LOAD_LINES, LOAD_OLD, LoadBar, fileLine } from "../src/town/load-steps.ts";
+import { LOAD_3D, LOAD_LINES, LoadBar, fileLine } from "../src/town/load-steps.ts";
 import { TOWN_FEEL } from "../src/town/feel.ts";
 
 beforeAll(() => loadWords(["town"]));
@@ -8,7 +8,7 @@ beforeAll(() => loadWords(["town"]));
 describe("the town's loading card (Eric, Dec 8: \"make it a smoother load bar and add more lines of what's actually being loaded\")", () => {
   it("moves each piece through its weight, never back, full only when the town is drawn; each line said once", () => {
     const got: [number, string | null][] = [];
-    const bar = new LoadBar(["files", "place", "shaders"], (share, line) => got.push([share, line]), { ...TOWN_FEEL.loadWeights, files: 2, place: 1, shaders: 1 });
+    const bar = new LoadBar(["files", "upload", "shaders"], (share, line) => got.push([share, line]), { ...TOWN_FEEL.loadWeights, files: 2, upload: 1, shaders: 1 });
     bar.say("files");
     bar.part("files", 0.5, "Loading the Park…");
     bar.part("files", 1, "Loading the Park…");
@@ -29,16 +29,16 @@ describe("the town's loading card (Eric, Dec 8: \"make it a smoother load bar an
   });
   it("a piece not in the load is passed over; the bar is never full before `done`", () => {
     const got: number[] = [];
-    const bar = new LoadBar(LOAD_OLD, (share) => got.push(share));
-    bar.say("shaders");
-    bar.part("gpu", 1);
+    const bar = new LoadBar(LOAD_3D, (share) => got.push(share));
+    bar.say("room");
+    bar.part("frame", 1);
     expect(got).toEqual([0.995]);
   });
-  it("names a file by its district, and every piece of both loads has a weight and a line", () => {
+  it("names a file by its district, and every piece of the load has a weight and a line", () => {
     expect(fileLine({ group: "full", district: "meadow-w" })).toBe("Loading Meadow Street West…");
     expect(fileLine({ group: "full", district: "park-c" })).toBe("Loading the Park…");
     expect(fileLine({ group: "shared", district: "common" })).toBe("Loading the roofs and window lights…");
     expect(fileLine({ group: "sidekick:moo", district: "common" })).toBe("Loading the sidekicks…");
-    for (const p of [...LOAD_3D, ...LOAD_OLD]) expect([p, TOWN_FEEL.loadWeights[p] > 0, !!LOAD_LINES[p]]).toEqual([p, true, true]);
+    for (const p of LOAD_3D) expect([p, TOWN_FEEL.loadWeights[p] > 0, !!LOAD_LINES[p]]).toEqual([p, true, true]);
   });
 });

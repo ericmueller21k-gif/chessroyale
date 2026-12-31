@@ -3,7 +3,7 @@
  * the lots and their buildings, the back gardens, the plus-shaped park, the Colosseum in its grove), read from
  * `street-plan.json`: the art's `town-plan-nov5.json` (claude/boss-art 11a4d903; its doc is scripts/boss-art/out/town-plan-nov5.md
  * there) as round 4 reshaped it (scripts/street-plan-north.py: the Colosseum at the north edge, a closing row along the south edge).
- * Data only: world.ts builds the town's world from it (everyone's town since Nov 13), and render.ts draws it.
+ * Data only: world.ts builds the town's world from it (everyone's town since Nov 13), and world-town.ts hands it to the engine.
  *
  * Squares are (c, r): c west to east, r south to north, wrapping east-west only (round 4: the plan's `wrap`; camera.ts WRAP); a
  * position (x, y) is in squares, a square's middle at whole numbers.
@@ -23,7 +23,7 @@ import { CAVEA, PORTAL_DEPTH, RING } from "./houses/coliseum-shape.ts";
 /**
  * A square's ground in the plan: the streets (the board), paving (sidewalks, the park's walks, the plaza), the park's lawns, gardens (and
  * the meadow behind the back wall), a lot under a building, the Colosseum, and (the north edge round) a wall's or a plinth's square on the
- * plaza: paved, not walked on, and not in the way of a look (seen.ts stops at lots only).
+ * plaza: paved, not walked on, and not in the way of a look.
  */
 export const STREET_GROUND_KEY = { "#": 0, "=": 1, ",": 2, g: 3, L: 4, A: 5, W: 6 } as const;
 

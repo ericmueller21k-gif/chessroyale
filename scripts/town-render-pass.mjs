@@ -7,7 +7,7 @@
 //
 //   npm run build && npx wrangler dev --port 8790 --var TEST_SWITCHES:1 --var ENGINE_OFF:1 --enable-containers=false
 //   node scripts/town-render-pass.mjs [base=http://localhost:8790] [device=phone|computer] [sky=day|night] [runs=3] [trace=1]
-//     [traceSecs=15] [extra=&msaa=0] [out=file.json] [rate=N] [dpr=N] [load=1]
+//     [traceSecs=15] [extra=&dpr=1] [out=file.json] [rate=N] [dpr=N] [load=1]
 // `load=1` (Dec 8): the page slowed from its start, not only for the walk, and the longest tasks of the load (from the page opening to
 // the town's first frame) reported: the loading card's freeze.
 // Headless WebGL is software (SwiftShader): GPU-side costs show as the GPU process's time, not as a real GPU's.
@@ -87,13 +87,11 @@ async function run(browser) {
     await walk(page);
     await page.locator(".tfr-pill").getByRole("button", { name: "Done" }).click();
     const s = await page.evaluate(() => window.__townReport().summary);
-    const paint = await page.evaluate(() => window.__townPaint());
-    // (`extra=&engine=3d`, the world engine: its own draw calls and triangles; null with the old renderer.)
-    const three = await page.evaluate(() => window.__town3d?.() ?? null);
+    const three = await page.evaluate(() => window.__town3d());
     const avg = s.segs[0].avg;
     const parts = Object.fromEntries(NAMES.map((n, i) => [n, +avg[i].toFixed(3)]));
     const ours = avg.slice(0, P.outside).reduce((a, b) => a + b, 0);
-    return { frames: s.frames, secs: s.secs, meanFps: s.meanFps, p50: s.p50, p5: s.p5, p1: s.p1, over20: s.over20, over33: s.over33, mean: s.segs[0].mean, ours, parts, uploads: s.uploads, drawCalls: three ? three.calls : paint.drawCalls, triangles: three?.triangles, long: s.long, gpu: s.gpu, loadLong: open.loadLong, bootLong: open.bootLong };
+    return { frames: s.frames, secs: s.secs, meanFps: s.meanFps, p50: s.p50, p5: s.p5, p1: s.p1, over20: s.over20, over33: s.over33, mean: s.segs[0].mean, ours, parts, uploads: s.uploads, drawCalls: three.calls, triangles: three.triangles, long: s.long, gpu: s.gpu, loadLong: open.loadLong, bootLong: open.bootLong };
   } finally {
     await ctx.close();
   }
