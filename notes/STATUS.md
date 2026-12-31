@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 16:38Z. RUSH, Eric's first real words after playing it (~16:25Z to 16:31Z, with IMG_1227):** "Where are the champion cards? and also the games too fast should be like first to 100"; "Change clock to 10 min"; "I feel like the bar fills too fast and if possible can slow down all the movement of the units a hair like 20% slower without breaking anything". → #1981 (4d2382254, my branch): target 100, 10 minutes, `RUSH.pace` 80, bar 85/85/130, behind 1, `champs.on` true. Merge on green, then he reloads /rush. (The cut-off right side in his picture was his own cropping.)
+  Next: the pieces helper (session_01JuCWRubRBunu5WGhdy3a5Z; its last sha 4fa6cb5f3, #1979 stays a draft) merges that and retunes the computer WITH champions for tappers at 1.2 to 6 s: a new player isn't buried in the first minute (Eric was down 4 to 20 after a minute), slow beginner 50%+ on easy, 25%+ on normal, 4 to 7 minutes.
+
 - **Dec 31, 16:22Z. 50 v 50 razor sharp.** Eric (~16:21Z): "send 2 helpers now new ones to play 50v50 and go through it and look for oddities and slowness, things that break, needs to be razor sharp, this mode I think will be popular". Brief `notes/briefs/crowd-razor.md`. A, speed: claude/crowd-speed session_01JuCWRtkMCAPsiF2BwRqnWc; B, oddities: claude/crowd-oddities session_01JuCWRtyTV23F2UshRkrpF3. First lists due ~18:00Z. There was no @perf test of a 50 v 50: A writes one.
   Eric (~16:23Z): "one of these workers deliberately goes in blind, and does nothing other than report its findings to the agent that knows the current state" → a third, fresh session, the blind player: session_01JuCWRsGGi1VjSfybznBZGE (pictures only, on stills/crowd-blind). It reads no docs, notes or code and reports to B, who sorts its finds. Never tell it how the mode works.
 
