@@ -1,6 +1,6 @@
 /** The Stranger's: his Frostfire (ice first, then it burns), and the storm of fire and ice that goes round the board. */
 import { STRANGER_SQUARE } from "../../characters/effects/stranger.ts";
-import { art, hash, painted, stamp } from "./stamp.ts";
+import { art, hash, painted, RIM, stamp } from "./stamp.ts";
 import type { At, Fx, Look } from "./types.ts";
 
 const strike = art(STRANGER_SQUARE, "strike");
@@ -43,25 +43,33 @@ const swirl = (dot: (x: number, y: number, color: string) => void, turn: number,
     dot(Math.cos(a) * r, Math.sin(a) * r, (n % 2 ? ICE : FIRE)[n % 3]!);
   }
 };
-const storm = painted("stranger-storm", [90, 90], { n: FRAMES, ms: 55, loop: true }, (dot, u, i) => swirl(dot, u, 1, i));
+const storm = painted("stranger-storm", [96, 96], { n: FRAMES, ms: 55, loop: true }, (dot, u, i, side) => {
+  // A hoop of his side's color all round it, so two storms are told apart at a glance: broken into four, turning with the arms.
+  for (let n = 0; n < 480; n++) {
+    const a = (n / 480) * Math.PI * 2;
+    if ((((n / 480) * 4 - u * 2 + 4) % 1) > 0.72) continue;
+    for (const [r, c] of [[43.5, "#ffffff"], [44.5, RIM[side]], [45.5, RIM[side]], [46.5, RIM[side]]] as const) dot(Math.cos(a) * r, Math.sin(a) * r, c);
+  }
+  swirl(dot, u, 1, i);
+});
 const gone = painted("stranger-storm-end", [90, 90], { n: 6, ms: 60 }, (dot, u, i) => swirl(dot, u, 0.8 - u * 0.8, i));
 
 const IN = 260;
 const onPiece = (fx: Fx, at: At): At => ({ x: at.x, y: at.y - fx.sq * 0.08 });
 
 export const LOOKS: Record<string, Look> = {
-  // The ice on a piece, for as long as it's held; its end is the fire.
+  // Fire and ice strike the piece and the ice closes round it; as it breaks, the fire.
   frostfire: {
     field: {
+      // (Then the ice the piece wears.)
       draw(fx, at) {
-        const on = onPiece(fx, at);
-        if (fx.ms < strike.ms) stamp(fx, strike, on, { size: 1.15 });
-        else stamp(fx, frozen, on, { t: fx.ms - strike.ms, size: 1.15 });
+        if (fx.ms < strike.ms) stamp(fx, strike, onPiece(fx, at), { size: 1.15 });
       },
     },
     end: {
       ms: ignite.ms + burnOut.ms,
-      draw(fx, at) {
+      draw(fx, at, why) {
+        if (why === "hit") return;
         const on = onPiece(fx, at);
         if (fx.ms < ignite.ms) stamp(fx, ignite, on, { size: 1.15 });
         else stamp(fx, burnOut, on, { t: fx.ms - ignite.ms, size: 1.15 });
@@ -70,7 +78,9 @@ export const LOOKS: Record<string, Look> = {
   },
   storm: {
     field: { draw: (fx, at, half) => stamp(fx, storm, at, { size: ((half.w / fx.sq) * 32 * Math.min(1, 0.35 + fx.ms / IN)) / R }) },
-    end: { ms: gone.ms, draw: (fx, at) => stamp(fx, gone, at) },
+    end: { ms: gone.ms, draw: (fx, at, why) => void (why !== "hit" && stamp(fx, gone, at)) },
   },
+  // What the storm froze is in his ice too.
+  "on:frozen": { worn: { draw: (fx, at) => stamp(fx, frozen, onPiece(fx, at), { size: 1.15 }) } },
 };
 export const STEPS = [strike, frozen, ignite, burnOut, storm, gone].flatMap((c) => c.steps);

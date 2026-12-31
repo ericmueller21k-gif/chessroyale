@@ -5,7 +5,7 @@
 import { cellOf, copy, keep, type Cell } from "./sheet.ts";
 import { ART } from "../figures/pieces.ts";
 import { renderFrame, type Character } from "../../characters/sprite.ts";
-import type { Fx } from "./types.ts";
+import type { Fx, Look } from "./types.ts";
 
 export { ART };
 /** The rim round a thing, in its side's color, as on the champions themselves. */
@@ -50,3 +50,47 @@ export const part = (ms: number, from: number, to: number): number => Math.max(0
 export const easeOut = (t: number): number => 1 - (1 - t) ** 3;
 /** The same number for the same two, 0 to 1. */
 export const dice = (a: number, b: number): number => { const n = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return n - Math.floor(n); };
+
+/** A wall made of one picture a file: it drops in file by file, is worn in three steps, and breaks into bits or sinks away. */
+export interface Barrier {
+  /** The picture of a file, its foot at the middle of its bottom. `worn` 0 whole, 1 cracked, 2 broken into; `left`, `right`: the wall ends here. */
+  cell(side: 0 | 1, worn: number, left: boolean, right: boolean): Cell;
+  /** Drawn on each file, `mid` its middle: something that moves. */
+  over?(fx: Fx, x: number, mid: number, i: number, worn: number, squash: number): void;
+  /** Half its height, in squares. */
+  half: number;
+  /** What flies when it breaks. */
+  bits: readonly (() => Cell)[];
+}
+/** It stands on its owner's side of its line: its foot is this far under the line, for the side walking up the screen and the one walking down. */
+const FOOT_AT = { "1": 0.42, "-1": 0.06 } as const;
+export const barrier = (w: Barrier): Look => ({
+  wall(fx, at, width, life) {
+    const n = Math.max(1, Math.round(width / fx.sq));
+    const worn = life > 0.66 ? 0 : life > 0.33 ? 1 : 2;
+    for (let i = 0; i < n; i++) {
+      const ms = fx.ms - i * 45;
+      if (ms < 0) return;
+      const fall = part(ms, 0, 130);
+      const squash = Math.sin(part(ms, 130, 300) * Math.PI) * 0.16;
+      const [x, foot] = [at.x + (i + 0.5) * fx.sq, at.y + (FOOT_AT[fx.up] - (1 - fall * fall) * 1.6) * fx.sq];
+      put(fx, w.cell(fx.side, worn, i === 0, i === n - 1), x, foot, { sx: 1 + (n === 1 ? squash : 0), sy: 1 - squash });
+      w.over?.(fx, x, foot - w.half * fx.sq * (1 - squash), i, worn, squash);
+    }
+  },
+  end: {
+    ms: 480,
+    draw(fx, at, why) {
+      const { sq, ms } = fx;
+      const t = ms / 480;
+      if (why === "time") return ms < 260 ? put(fx, w.cell(fx.side, 0, true, true), at.x, at.y + FOOT_AT[fx.up] * sq, { sy: 1 - part(ms, 0, 260) }) : undefined;
+      const y0 = at.y + (FOOT_AT[fx.up] - w.half) * sq;
+      for (let i = 0; i < 16; i++) {
+        const [from, a, far] = [(i % 8) / 8 - 0.44, dice(fx.seed + i, 1) * Math.PI * 2, 0.25 + dice(i, fx.seed + 2) * 0.5];
+        const x = at.x + (from + Math.cos(a) * far * easeOut(t)) * sq;
+        const y = y0 + (Math.sin(a) * far * 0.5 * easeOut(t) - Math.sin(t * Math.PI) * 0.5 + t * t * 0.35) * sq;
+        put(fx, w.bits[i % w.bits.length]!(), x, y, { size: 2 - t * 0.6, turn: i % 3 ? 0 : t * 5, alpha: 2.6 - 2.6 * t });
+      }
+    },
+  },
+});
