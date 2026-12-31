@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 10:40Z.** #1974 (Ginger's feet) merged as 6ea6d158. Main 74d380df clean (2,555/0/0). #1975 (Rush: sideways phone pauses, late tap refused; claude/rush-feel 5aa6affcc) in its run.
+  Clip with champions and sound SENT to Eric (rush-champions-with-sound.mp4). Champions: claude/rush-champs-stage 515931160 (main merged in, switch off), all checks passed; own champion never blocks his side (measured). Bug hunter (Rush 6) is on it now, list to come. Pieces' round goes on; its branch has 2 conflicts with main (told).
+
 - **Dec 31, 09:52Z. RUSH'S TAP VERSION IS LIVE** (#1973 merged as a9dae6d0; 148 passed, 0 retries); Eric told, asked if the basic game is fun. #1972 merged.
   Main 456f3bf0 had two failures: the languages guard's Weekly Cup page (known; question 7's branch) and boss-bar-same:283 (Ginger's cane thump dropped her 0.8 px below her bar for 90 ms, ~2% of the time) → #1974.
   Champions: rush-champs-stage 2e022ca72 good, switch off; Rush 17 keeps two champions of a side apart (Grex dropped in on Timber), then records the clip with sound for Eric again. Then: bug hunt, 8 sizes, PR after Eric has played.
