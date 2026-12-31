@@ -6,7 +6,23 @@ Branch `claude/case-reader`. Code: `packages/anticheat/src/case-reader/` (the re
 **State, Dec 31:** built. NO REAL GAME READ YET. Every number below is from made-up positions and players that I generated myself, with starting values set by hand. They show whether an idea works at all, not how often it catches anyone. "Evidence" is log odds; higher means more like an engine user.
 
 ## Dec 31 (newest first)
-- **Prepared openings, story of its own: alive, with a gap.** 50 made-up honest players a row, 30 games each. Engine moves up to move 15, on 60% or 90% of them: all 50 read as prepared, highest evidence -13. Up to move 20 on 60%: median -3.7, highest 4.2, too high for an honest player. Up to move 20 on 90%: highest -1.7. The story stops at move 15 today; whether to stretch it waits for real prepared players. The other side of it: an engine used only in the opening reads as preparation.
+- **Prepared openings, the end unknown: alive.** 60 made-up players a row, 30 games to about move 32, starting values set by hand. Evidence before → after the change:
+
+| Player | Median | Highest (honest), lowest twentieth (engine) |
+|---|---|---|
+| Honest, prepared to move 20, 60% of moves | -3.0 → -12.8 | 6.9 → -3.5 |
+| Honest, prepared to move 20, 40% | -0.4 → -6.3 | 4.0 → 0.8 |
+| Honest, prepared to moves 10 to 23, varied, 60% | -5.4 → -14.2 | 1.8 → -6.5 |
+| Honest, prepared to move 20, 60%, games over by move 23 | 12.3 → 3.8 | 22.9 → 12.7 STILL TOO HIGH |
+| Honest, prepared to move 25, 60% | 24.4 → 6.0 | 44.7 → 21.7 STILL TOO HIGH |
+| Engine, 95% of moves | 197.8 → 127.9 | 183.4 → 118.6 |
+| Engine, 95%, games over by move 23 | 97.5 → 44.7 | 85.5 → 38.5 |
+| Engine, 35% | 25.9 → 21.1 | 17.7 → 13.7 |
+| Engine, 35%, games over by move 23 | 13.9 → 8.6 | 7.5 → 3.5 |
+| Spikes in 80% of games | 16.8 → 16.0 | 7.2 → 5.8 |
+
+  An engine on 95% of moves (100 players a row): after 3 games to move 32 the lowest was 8.6 and the highest honest player 0.4. In games over by move 23 the lowest was 1.9 after 3 games and 4.0 after 5, against 0.2 and 1.0 for honest players.
+  When a game ends about where the preparation does, its moves alone can't tell the two apart; only longer games can. Real prepared players decide whether the two rows still too high matter. An engine used only in the opening reads as preparation.
 - **Spikes, story of its own: alive.** One stretch of 2 to 8 moves in a row, place and length unknown, coming back in game after game. 50 players a row, 30 games: spikes in 80% of games, median 16 (4.6 without the story); honest, highest 0.9; honest with their own good runs in 40% of games, highest 0.8; one spike in about 30 games, highest 1.3. The cost: honest players' median rose from -1.2 to -0.8.
 - **A person's strength worked out from the moves, not the rating: alive.** 40 underrated by 400 points and 40 new accounts underrated by 600, 20 games each: all under evidence 2. Engine on 95% of moves, and 2nd or 3rd choices on 90%: every one of 40 above it.
 - **Engine on 35% of moves, 20 games: alive.** At least 34 of 40 above evidence 2. On 20% of moves (60 players): median 2.4, often taken for an improver or a prepared player.
