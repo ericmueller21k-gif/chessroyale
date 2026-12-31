@@ -62,19 +62,20 @@ describe("what beats what", () => {
     const o = play([{ piece: "bishop" }], [{ piece: "king" }]);
     expect(o.points[0]).toBe(3);
   });
-  it("a rook shoves a pawn back, holds a queen and can't be turned", () => {
+  it("a rook shoves a pawn back, falls to a queen and can't be turned", () => {
     expect(play([{ piece: "rook" }], [{ piece: "pawn" }]).points[1]).toBe(0);
-    expect(play([{ piece: "rook" }], [{ piece: "queen" }]).points[1]).toBe(0);
+    expect(play([{ piece: "rook" }], [{ piece: "queen" }]).points).toEqual([0, 9]);
     for (const piece of ["jester", "king"] as const) {
       const o = play([{ piece: "rook" }], [{ piece }], { steps: 160 });
       expect(o.events.some((e) => e.e === "turned" && e.unit === 1), piece).toBe(false);
     }
   });
-  it("a queen breaks whatever comes at her alone, but a rook holds her, and three clocks or five pawns stop her", () => {
+  it("a queen breaks whatever comes at her alone, a rook too, but a jester, three clocks or five pawns stop her", () => {
     for (const piece of ["pawn", "fork", "hand", "broker", "king", "passer"] as const) expect(play([{ piece: "queen" }], [{ piece }]).points, piece).toEqual([9, 0]);
     expect(play([{ piece: "queen" }], line("clock", 3)).points[0]).toBe(0);
     expect(play([{ piece: "queen" }], line("pawn", 5)).points[0]).toBe(0);
-    expect(play([{ piece: "queen" }], [{ piece: "rook" }]).points[0]).toBe(0);
+    expect(play([{ piece: "queen" }], [{ piece: "rook" }]).points).toEqual([9, 0]);
+    expect(play([{ piece: "queen" }], [{ piece: "jester" }]).points[0]).toBe(0);
   });
   it("a queen a jester turns comes back by herself, and nothing turns her a second time", () => {
     for (const side of [0, 1] as const) {
@@ -109,19 +110,22 @@ describe("what beats what", () => {
     expect(count(play([{ piece: "king" }], line("pawn", 3)), "turned")).toBeGreaterThan(0);
     better("king", "hand");
   });
-  it("a jester turns a knight and a line of pawns, and loses to a fork", () => {
+  it("a jester turns a knight, holds its price in pawns and loses to a fork", () => {
     better("jester", "knight");
-    better("jester", "pawn");
+    for (let seed = 1; seed <= 12; seed++) expect(duel("jester", "pawn", seed)[1], `seed ${seed}`).toBe(0);
     better("fork", "jester");
   });
-  it("a clock's burst clears a line of pawns and spares its own side", () => {
-    const o = play([{ piece: "clock" }, { piece: "pawn", file: 2, at: 2 }], line("pawn", 3), { steps: 200 });
-    expect(o.events.filter((e) => e.e === "gone" && e.kind === "pawn" && e.side === 1).length).toBeGreaterThanOrEqual(2);
-    expect(o.events.some((e) => e.e === "gone" && e.kind === "pawn" && e.side === 0)).toBe(false);
+  it("a clock's burst clears a line of jesters, leaves pawns standing and spares its own side", () => {
+    // (Straight up the file, so the burst has all of them in reach.)
+    const burst = (piece: PieceId): Outcome => play([{ piece: "clock" }, { piece, file: 2, at: 2 }], line(piece, 3), { steps: 200 });
+    const lost = (o: Outcome, kind: PieceId, side: 0 | 1): number => o.events.filter((e) => e.e === "gone" && e.kind === kind && e.side === side).length;
+    expect(lost(burst("jester"), "jester", 1)).toBeGreaterThanOrEqual(2);
+    expect(lost(burst("jester"), "jester", 0)).toBe(0);
+    expect(lost(burst("pawn"), "pawn", 1)).toBe(0);
   });
-  it("a fork beats a line of pawns, and a rook beats the fork", () => {
+  it("a fork beats a line of pawns, and a rook too", () => {
     better("fork", "pawn");
-    expect(play([{ piece: "rook" }], [{ piece: "fork" }]).points[1]).toBe(0);
+    expect(play([{ piece: "rook" }], [{ piece: "fork" }]).points).toEqual([0, 3]);
   });
   it("a broker leaves tiny pawns, and a fork clears them", () => {
     expect(play([{ piece: "broker" }], []).crossed[0]).toContain("tiny");
@@ -425,7 +429,7 @@ describe("the cards' parts", () => {
     expect(first[0]!.from).toBeNull();
     first.slice(1).forEach((u, i) => expect(first.slice(0, i + 1).map((v) => v.id)).toContain(u.from));
     expect(o.events.some((e) => e.e === "gone" && e.why === "zapped" && e.kind === "pawn")).toBe(true);
-    registerCards([card("z", [{ do: "zapSame", where: "file", amount: 99 }])]);
+    registerCards([card("z", [{ do: "zapSame", where: "file", amount: 999 }])]);
     const { b } = play([], line("pawn", 2), { steps: 60 });
     b.sides[0].hand = ["z"];
     b.sides[0].aim = 3;
