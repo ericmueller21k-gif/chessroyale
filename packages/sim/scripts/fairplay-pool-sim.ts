@@ -33,7 +33,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { FAIRPLAY, RANKED_1V1, glickoUpdate } from "@chessroyale/core";
 import { duelAnchor, duelLevel, duelLockSettings, duelSkip, poolRead, type AntiCheatSettings, type DuelGameInput, type DuelMove, type DuelSettings } from "@chessroyale/anticheat";
-import { STAY_RULES, stayGame } from "./anticheat-real/release-rule.ts";
+import { LOCK_RULES, STAY_RULES, stayGame } from "./anticheat-real/release-rule.ts";
 
 /** What the pool sim needs of a bank position (the 1 v 1 sim's `Pos`). */
 export interface PoolPos {
@@ -174,7 +174,7 @@ export interface RunOpts {
   /** The release's counted moves a solid game needs (FAIRPLAY.anticheat.release.minCounted when left out). */
   minCounted?: number;
   cheatShare: number;
-  /** Nobody is released: each of STAY_RULES (anticheat-real/release-rule.ts) is read after every pool game, and when it would have released them first is kept (a prototype's comparison). */
+  /** Nobody is released or locked: each of STAY_RULES and LOCK_RULES (anticheat-real/release-rule.ts) is read after every pool game, and when it would have released or locked them first is kept (a prototype's comparison). */
   stay?: boolean;
   /** Released by this one of STAY_RULES in place of the shipped release (a prototype's comparison). */
   stayRule?: string;
@@ -513,13 +513,16 @@ export function runPool(lib: PoolLib): void {
             if (o.release === "clean") {
               // The lock, then the release after the newest R pool games, each solid and clean together: the server's own rules.
               const read = poolRead(games, rating, now, { again: false, locked: false, mode: "1v1" }, 0, shipped, D);
-              if (read.action === "lock") {
+              if (read.action === "lock" && !o.stay) {
                 lock(p, day, "evidence");
                 continue;
               }
               if (o.stay) {
                 const gs = [...games].sort((a, b) => b.at - a.at).map(stayGame);
                 p.stayAt ??= {};
+                const here = (name: string, yes: boolean) => yes && (p.stayAt![name] ??= [p.poolPlayed, day - p.poolDays.at(-1)! + slot / SLOTS]);
+                here("lock: today", read.action === "lock");
+                for (const [name, rule] of Object.entries(LOCK_RULES)) here(`lock: ${name}`, rule(gs));
                 for (const [name, rule] of Object.entries(STAY_RULES)) if (!p.stayAt[name] && rule(gs, rating)) p.stayAt[name] = [p.poolPlayed, day - p.poolDays.at(-1)! + slot / SLOTS];
               } else if (o.stayRule ? STAY_RULES[o.stayRule]!([...games].sort((a, b) => b.at - a.at).map(stayGame), rating) : read.action === "release") release(p, day);
             } else {

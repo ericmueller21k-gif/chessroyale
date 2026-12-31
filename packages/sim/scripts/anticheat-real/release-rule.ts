@@ -86,6 +86,25 @@ export const STAY_RULES: Record<string, StayRule> = {
   "each 2, 60 moves, 8 games, or after 4": orAfter(sure(2, 60, 8, true), [4]),
   "each 2, 60 moves, 10 games, or after 4": orAfter(sure(2, 60, 10, true), [4]),
   "each 2, 60 moves, 10 games, or after 4 or 8": orAfter(sure(2, 60, 10, true), [4, 8]),
+  "each 2, 20 moves, 3 games, or after 4": orAfter(sure(2, 20, 3, true), [4]),
+  "each 2, 30 moves, 4 games, or after 4": orAfter(sure(2, 30, 4, true), [4]),
+  "each 2, 30 moves, 4 games, or after 4 or 8": orAfter(sure(2, 30, 4, true), [4, 8]),
   "each 3, 60 moves, 8 games": sure(3, 60, 8, true),
   "each 3, 60 moves, 10 games": sure(3, 60, 10, true),
+};
+
+/**
+ * Locks for somebody whose engine plays nearly every move of a stay (a prototype): `bar` over all their moves, `later` of it from the moves
+ * after each game's first `after`, over at least `games`. A prepared opening alone can't close it.
+ */
+export type LockRule = (games: readonly StayGame[]) => boolean;
+const nearly = (bar: number, games: number, after: 0 | 4 | 8, later: number): LockRule => (gs) =>
+  gs.length >= games && sum(gs, (t) => t.nearly) >= bar && (!after || sum(gs.map((g) => g.after[after]), (t) => t.nearly) >= later);
+export const LOCK_RULES: Record<string, LockRule> = {
+  "nearly 12, 3+ games": nearly(12, 3, 0, 0),
+  "nearly 12, 3+ games, 4 after 4": nearly(12, 3, 4, 4),
+  "nearly 12, 3+ games, 2 after 8": nearly(12, 3, 8, 2),
+  "nearly 12, 3+ games, 4 after 8": nearly(12, 3, 8, 4),
+  "nearly 12, 3+ games, 6 after 8": nearly(12, 3, 8, 6),
+  "nearly 16, 3+ games, 4 after 8": nearly(16, 3, 8, 4),
 };
