@@ -133,8 +133,11 @@ export interface SideState {
   aim: number;
   /** The bar, in thousandths. */
   bar: number;
-  /** The piece it's winding and the notches in it so far (none: null). */
-  winding: { piece: PieceId; notches: number; since: number } | null;
+  /**
+   * The piece it's winding and the notches in it so far (none: null). `waits`: it has been let go, and stands in the hand until there's room on
+   * that file (0 to 7) and on the board; winding another piece takes it back, its bar and all. `since`: the step it began to wind, or to wait.
+   */
+  winding: { piece: PieceId; notches: number; since: number; waits?: number } | null;
   points: number;
   hand: CardId[];
   deck: CardId[];

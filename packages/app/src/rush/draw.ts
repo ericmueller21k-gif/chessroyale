@@ -221,7 +221,7 @@ export class Painter {
     g.fillStyle = "rgba(255, 200, 61, 0.13)";
     g.fillRect(x, this.by, sq, RANKS * sq);
     const w = run.battle.sides[0].winding;
-    if (!w || !winder.press) {
+    if (!w || w.waits !== undefined || !winder.press) {
       this.wound = 0;
       this.notches = 0;
       return;
@@ -375,10 +375,16 @@ export class Painter {
     const room = mine ? this.strip : this.by - HEAD;
     const y = mine ? this.by + RANKS * sq + room / 2 : HEAD + room / 2;
     const w = s.winding;
-    const winding = !!w && (!mine || !!this.winder!.press);
+    const winding = !!w && w.waits === undefined && (!mine || !!this.winder!.press);
     const refused = mine && now - this.refusedAt < 260 ? Math.sin(now / 14) * 4 : 0;
     const r = Math.min(room * 0.42, sq * 0.42);
     const point = mine ? -1 : 1;
+    // One let go that waits for room stands under its own file, fully drawn, till it sets off.
+    if (w?.waits !== undefined) {
+      const size = Math.min(room * 0.92, sq);
+      this.figure(w.piece, side, "walk", 0, this.bx + (w.waits + 0.5) * sq, y + size * 0.36, mine, 0, w.notches * unitDef(run.battle, side, w.piece).windPerNotch * TICK_MS, size / sq, 1);
+      if (Math.abs(this.aim[side] - w.waits - 0.5) < 0.6) return;
+    }
     if (!winding) {
       g.fillStyle = refused ? THEIRS : mine ? GOLD : THEIRS;
       g.strokeStyle = "rgba(0,0,0,0.6)";

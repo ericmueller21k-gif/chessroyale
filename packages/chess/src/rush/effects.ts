@@ -1,5 +1,5 @@
 import { RUSH } from "@chessroyale/core";
-import { countUnits, fileX, homeY, LENGTH, putStatus, rewind, spawn, strike, turnHome, zap } from "./acts.ts";
+import { countUnits, fileX, homeY, landing, LENGTH, putStatus, rewind, spawn, strike, turnHome, zap } from "./acts.ts";
 import { draw } from "./sim.ts";
 import { FILES, SQUARE, type Battle, type CardEffect, type RushEvent, type Side, type Unit } from "./types.ts";
 import { baseDef, forward, isHero, unitDef, untouchable } from "./units.ts";
@@ -56,7 +56,8 @@ function run(b: Battle, ev: RushEvent[], side: Side, file: number, e: CardEffect
         // One file: one in front of the other. Wide: the arrow's file, then either side of it. Spread: every file once, from the left.
         const at = e.where === "file" ? file : e.where === "wide" ? file + [0, -1, 1][i % 3]! : Math.floor(((i + 0.5) * FILES) / e.count) % FILES;
         const row = e.where === "file" ? i : e.where === "wide" ? Math.floor(i / 3) : 0;
-        sent.push(spawn(b, ev, side, e.kind, fileX(Math.max(0, Math.min(FILES - 1, at))), homeY(side) + forward(side) * row * gap, e.notches));
+        const x = fileX(Math.max(0, Math.min(FILES - 1, at)));
+        sent.push(spawn(b, ev, side, e.kind, x, landing(b, side, e.kind, x, homeY(side) + forward(side) * row * gap), e.notches));
       }
       return sent;
     }
@@ -101,6 +102,6 @@ function run(b: Battle, ev: RushEvent[], side: Side, file: number, e: CardEffect
     case "upgrade":
       return [];
     case "hero":
-      return countUnits(b, side) < RUSH.maxUnits ? [spawn(b, ev, side, `hero:${e.hero}`, fileX(file), homeY(side), e.notches)] : [];
+      return countUnits(b, side) < RUSH.maxUnits ? [spawn(b, ev, side, `hero:${e.hero}`, fileX(file), landing(b, side, `hero:${e.hero}`, fileX(file), homeY(side)), e.notches)] : [];
   }
 }

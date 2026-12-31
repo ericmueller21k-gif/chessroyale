@@ -19,9 +19,9 @@ export const heroesIn = (...decks: readonly (readonly CardId[])[]): string[] => 
 /** Whether a card freezes, for its sound. */
 export const freezes = (id: CardId): boolean => cardDef(id).effects.some((e) => e.do === "status" && e.status === "frozen");
 
-/** Whether a piece of yours could start to wind now: nothing else is winding, the bar has its first notch and the board has room. */
+/** Whether a piece of yours could start to wind now: nothing else is winding (one let go that waits for room gives way to it), the bar has its first notch and the board has room. */
 export const mayWind = (b: Battle, piece: PieceId): boolean =>
-  !b.sides[0].winding && b.sides[0].bar >= unitDef(b, 0, piece).notchCost && b.units.reduce((n, u) => n + (u.side === 0 ? 1 : 0), 0) < RUSH.maxUnits;
+  (!b.sides[0].winding || b.sides[0].winding.waits !== undefined) && b.sides[0].bar >= unitDef(b, 0, piece).notchCost && b.units.reduce((n, u) => n + (u.side === 0 ? 1 : 0), 0) < RUSH.maxUnits;
 
 const counted = new WeakMap<object, { count: number; by: Map<UnitKind, number> }>();
 /** How many upgrades a side's pieces of a kind have: they wear steel for one, and gold for more. */

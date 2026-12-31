@@ -1,5 +1,5 @@
 import { RUSH } from "@chessroyale/core";
-import { between, countUnits, fileOf, fileX, homeY, LENGTH, putStatus, rewind, roll, spawn, strike, turnBack, turnHome, WIDTH, zap } from "./acts.ts";
+import { between, countUnits, fileOf, fileX, friendAt, homeY, LENGTH, putStatus, rewind, roll, spawn, strike, turnBack, turnHome, WIDTH, zap } from "./acts.ts";
 import { runEffects } from "./effects.ts";
 import { heroOf } from "./heroes.ts";
 import { cardDef } from "./registry.ts";
@@ -67,6 +67,7 @@ export function step(b: Battle, commands: readonly Command[]): RushEvent[] {
     }
   }
   for (const side of [0, 1] as const) refill(b, ev, side);
+  for (const side of [0, 1] as const) letOut(b, ev, side);
   for (const c of commands) obey(b, ev, c);
   for (const side of [0, 1] as const) pour(b, side);
   moveAll(b, ev);
@@ -123,9 +124,9 @@ function obey(b: Battle, ev: RushEvent[], c: Command): void {
       return;
     }
     case "send":
-      if (!s.winding) return;
-      spawn(b, ev, c.side, s.winding.piece, fileX(s.aim), homeY(c.side), s.winding.notches);
-      s.winding = null;
+      if (!s.winding || s.winding.waits !== undefined) return;
+      s.winding = { ...s.winding, waits: s.aim, since: b.tick };
+      letOut(b, ev, c.side);
       return;
     case "drop":
       drop(b, c.side);
@@ -147,11 +148,20 @@ function obey(b: Battle, ev: RushEvent[], c: Command): void {
   }
 }
 
+/** A piece that has been let go sets off once its home square is clear of friends and the side has fewer than its most pieces. */
+function letOut(b: Battle, ev: RushEvent[], side: Side): void {
+  const s = b.sides[side];
+  const w = s.winding;
+  if (w?.waits === undefined || countUnits(b, side) >= RUSH.maxUnits || friendAt(b, side, w.piece, fileX(w.waits), homeY(side))) return;
+  spawn(b, ev, side, w.piece, fileX(w.waits), homeY(side), w.notches);
+  s.winding = null;
+}
+
 /** The piece being wound takes its next notch when it's time and the bar has it. */
 function pour(b: Battle, side: Side): void {
   const s = b.sides[side];
   const w = s.winding;
-  if (!w || b.tick === w.since || (b.tick - w.since) % RUSH.notchSteps !== 0) return;
+  if (!w || w.waits !== undefined || b.tick === w.since || (b.tick - w.since) % RUSH.notchSteps !== 0) return;
   const def = unitDef(b, side, w.piece);
   if (w.notches >= def.notches || s.bar < def.notchCost) return;
   s.bar -= def.notchCost;
@@ -223,13 +233,19 @@ function mover(b: Battle, u: Unit): Mover {
   return { u, def, going, push, hit, vx, vy, ghost: untouchable(u), line: -1 };
 }
 
-/** What a walking king, broker or hero does by the clock. Everyone's clock is read first, then all of it happens, then all move: it's the same whichever side's piece is asked first. */
+/** What it does lands on the other side: a king's stomp, and most heroes' tricks. */
+const harms = (u: Unit): boolean => u.kind === "king" || (isHero(u.kind) && heroOf(u.kind).trick.some((e) => ("who" in e ? e.who !== "yours" : e.do === "zapSame" || e.do === "pull")));
+
+/**
+ * What a walking king, broker or hero does by the clock. Everyone's clock is read first, then all of it happens (what helps a side before what
+ * harms the other, so a shield is up in time for a blow of the same step), then all move: it's the same whichever side's piece is asked first.
+ */
 function tricks(b: Battle, ev: RushEvent[]): void {
   const due = b.units.filter((u) => {
     if (u.wind <= 0 || has(u, "frozen") || !(u.kind === "king" || isHero(u.kind) || (u.kind === "broker" && !isTurned(u)))) return false;
     return --u.next! <= 0;
   });
-  for (const u of due) {
+  for (const u of [...due.filter((u) => !harms(u)), ...due.filter(harms)]) {
     if (u.kind === "king") {
       u.next = u.resting ? RUSH.king.walk : RUSH.king.rest;
       if (u.resting) delete u.resting;
@@ -278,6 +294,7 @@ function moveAll(b: Battle, ev: RushEvent[]): void {
     return;
   }
   sideways(ev, ms);
+  straighten(ms);
   const pressed = pushing(ms);
   for (const m of ms) advance(b, m);
   separate(ms);
@@ -292,6 +309,14 @@ function moveAll(b: Battle, ev: RushEvent[]): void {
   }
   for (const m of ms) if (m.u.kind === "hand" && m.going) windFriends(b, ev, m, ms);
   for (const { u, going } of ms) wearOff(ev, u, going);
+}
+
+/** A pull can leave a straight walker between two files: it eases to the middle of the nearer one as it walks. */
+function straighten(ms: readonly Mover[]): void {
+  for (const { u, vx, vy } of ms) {
+    if (!vy || vx || u.kind === "bishop" || u.kind === "jester") continue;
+    u.x += Math.max(-60, Math.min(60, fileX(fileOf(u.x)) - u.x));
+  }
 }
 
 /** The sideways walkers. One that runs into another's side bounces off it. */

@@ -1,6 +1,6 @@
 import { RUSH } from "@chessroyale/core";
 import { describe, expect, it } from "vitest";
-import { baseDef, botCommands, newBattle, newBotMemory, PIECES, registerCards, step, unitDef, type Battle, type BotSkill, type CardDef, type CardEffect, type PieceId, type RushEvent } from "../src/rush/index.ts";
+import { baseDef, botCommands, deckFor, newBattle, newBotMemory, PIECES, registerCards, step, unitDef, type Battle, type BotSkill, type CardDef, type CardEffect, type Command, type PieceId, type RushEvent } from "../src/rush/index.ts";
 import { HEROES, heroOf } from "../src/rush/heroes.ts";
 import { duel, play, spammer, type Outcome, type Sent } from "./rush-duel.ts";
 
@@ -142,6 +142,105 @@ describe("the battle", () => {
         expect(seen(two, true), `${a} against ${c}, step ${t}`).toEqual(seen(one, false));
       }
     }
+  });
+  it("is the same for both sides with heroes and their tricks, whoever's comes first", () => {
+    const own = Object.keys(HEROES).filter((id) => HEROES[id]!.trick);
+    registerCards(own.map((id) => card(`m-${id}`, [{ do: "hero", hero: id, notches: 6 }])));
+    const start = (a: string, c: string): Battle => {
+      const b = newBattle(1, [[], []]);
+      for (const side of [0, 1] as const) Object.assign(b.sides[side], { bar: RUSH.bar.max, hand: [`m-${side ? c : a}`] });
+      step(b, [{ side: 0, do: "card", card: `m-${a}` }, { side: 1, do: "card", card: `m-${c}` }]);
+      // A line of pawns behind each, for the tricks to help and to harm.
+      for (let i = 0; i < 60; i++) {
+        const now: Command[] = [];
+        for (const side of [0, 1] as const) {
+          if (i % 30 === 0) now.push({ side, do: "wind", piece: "pawn" });
+          if (i % 30 === 20) now.push({ side, do: "send" });
+        }
+        step(b, now);
+      }
+      return b;
+    };
+    const seen = (b: Battle, over: boolean): string => {
+      const side = (s: 0 | 1): 0 | 1 => (over ? ((1 - s) as 0 | 1) : s);
+      return JSON.stringify([
+        b.units.map((u) => `${side(u.side)} ${u.kind} at ${over ? 8000 - u.y : u.y}, wind ${u.wind}, strength ${u.hp}, ${u.on.map((o) => `${o.effect} ${o.left}`).sort()}`).sort(),
+        [0, 1].map((s) => [b.sides[side(s as 0 | 1)].points, b.sides[side(s as 0 | 1)].bar]),
+        b.walls.map((w) => `${side(w.side)} ${over ? 8000 - w.y : w.y} ${w.left} ${w.hp}`).sort(),
+      ]);
+    };
+    // (The Bunny's passed pawns choose their way by chance.)
+    const sure = own.filter((id) => id !== "bunny");
+    for (const a of sure)
+      for (const c of new Set([a, "turtle", "ninja", "reina", "timber", "goose"])) {
+        const [one, two] = [start(a, c), start(c, a)];
+        for (let t = 0; t < 220; t++) {
+          step(one, []);
+          step(two, []);
+          if (seen(two, true) !== seen(one, false)) expect(seen(two, true), `${a} against ${c}, step ${t}`).toBe(seen(one, false));
+        }
+      }
+  });
+  it("keeps a piece in the hand until its home square is clear, and gives it back for another", () => {
+    const b = newBattle(1, [[], []]);
+    b.sides[0].aim = 3;
+    const tap = (piece: PieceId): void => {
+      step(b, [{ side: 0, do: "wind", piece }]);
+      b.sides[0].winding!.notches = 7;
+      step(b, [{ side: 0, do: "send" }]);
+    };
+    tap("pawn");
+    expect(b.units).toHaveLength(1);
+    tap("pawn");
+    expect(b.units).toHaveLength(1);
+    expect(b.sides[0].winding).toMatchObject({ piece: "pawn", notches: 7, waits: 3 });
+    // It goes by itself up the file it was let go on, wherever the arrow is by then, with no more wind than it had.
+    step(b, [{ side: 0, do: "aim", file: 6 }]);
+    for (let i = 0; i < 30 && b.units.length < 2; i++) step(b, []);
+    expect(b.units[1]).toMatchObject({ x: 3500, maxWind: 7 * baseDef("pawn").windPerNotch });
+    expect(Math.abs(b.units[0]!.y - b.units[1]!.y)).toBeGreaterThanOrEqual(2 * baseDef("pawn").radius - baseDef("pawn").speed);
+    expect(b.sides[0].winding).toBeNull();
+    // Another piece in its place gives its bar back, and a hand walks through its friends, so it never waits.
+    step(b, [{ side: 0, do: "aim", file: 3 }]);
+    b.sides[0].bar = 5000;
+    step(b, [{ side: 0, do: "wind", piece: "pawn" }]);
+    step(b, [{ side: 0, do: "send" }]);
+    expect(b.sides[0].winding?.waits).toBe(3);
+    step(b, [{ side: 0, do: "wind", piece: "hand" }]);
+    expect(b.sides[0].bar).toBe(5000 + 3 * RUSH.bar.perStep - baseDef("hand").notchCost);
+    step(b, [{ side: 0, do: "send" }]);
+    expect(b.units.at(-1)!.kind).toBe("hand");
+  });
+  it("never stands one friend on another's spot, however fast they're sent, by hand or by card", () => {
+    registerCards([card("three", [{ do: "send", kind: "tiny", count: 3, where: "file", notches: 4 }]), card("big", [{ do: "hero", hero: "sumo", notches: 6 }])]);
+    for (const side of [0, 1] as const) {
+      const b = newBattle(1, [[], []]);
+      for (let i = 0; i < 120; i++) {
+        b.sides[side].bar = RUSH.bar.max;
+        if (i === 50) b.sides[side].hand = ["three", "big"];
+        // A new pawn whenever the last has gone.
+        const go: Command[] = i === 51 ? [{ side, do: "card", card: "three" }] : i === 52 ? [{ side, do: "card", card: "big" }]
+          : !b.sides[side].winding ? [{ side, do: "wind", piece: "pawn" }] : b.sides[side].winding!.waits === undefined ? [{ side, do: "send" }] : [];
+        step(b, go);
+        for (const u of b.units) for (const o of b.units)
+          if (u.id < o.id) expect(Math.abs(u.y - o.y), `step ${i}: ${u.kind} and ${o.kind}`).toBeGreaterThan((unitDef(b, side, u.kind).radius + unitDef(b, side, o.kind).radius) * 0.6);
+      }
+      expect(b.units.length).toBeGreaterThan(5);
+    }
+  });
+  it("never has more than its most pieces, a wound one waiting for its turn", () => {
+    const b = newBattle(1, [[], []]);
+    b.sides[0].aim = 7;
+    step(b, [{ side: 0, do: "wind", piece: "pawn" }]);
+    const { units } = play([{ piece: "pawn", file: 0 }], [], { steps: 1 }).b;
+    b.units = Array.from({ length: RUSH.maxUnits }, (_, i) => ({ ...structuredClone(units[0]!), id: 100 + i, x: 500 + (i % 6) * 1000, y: 1000 + Math.floor(i / 6) * 800 }));
+    step(b, [{ side: 0, do: "send" }]);
+    expect(b.units).toHaveLength(RUSH.maxUnits);
+    expect(b.sides[0].winding?.waits).toBe(7);
+    b.units.pop();
+    step(b, []);
+    expect(b.units).toHaveLength(RUSH.maxUnits);
+    expect(b.sides[0].winding).toBeNull();
   });
   it("winds a notch at the touch and one every so often, and gives them back when it's dropped", () => {
     const b = newBattle(1, [[], []]);
@@ -290,6 +389,15 @@ describe("the cards' parts", () => {
       step(b, []);
       for (const u of b.units) expect(Math.abs(u.y - (was.get(u.id) ?? u.y)), `${u.kind} at step ${i}`).toBeLessThan(200);
     }
+  });
+  it("eases a straight walker to the middle of a file after a pull", () => {
+    const { b } = play([{ piece: "pawn", file: 1, notches: 7 }, { piece: "rook", file: 6, at: 3, notches: 7 }], [{ piece: "pawn", file: 5, notches: 7 }], { steps: 10 });
+    b.pull = 60;
+    later(b, 60);
+    expect(b.units.some((u) => u.x % 1000 !== 500)).toBe(true);
+    later(b, 12);
+    expect(b.units.length).toBeGreaterThan(1);
+    expect(b.units.map((u) => u.x % 1000)).toEqual(b.units.map(() => 500));
   });
   it("stops the other side at a wall until it's worn down", () => {
     const b = with_([{ do: "wall", ranks: 1, steps: 400, hp: 30 }]);
@@ -446,6 +554,29 @@ describe("the computer", () => {
       if (b.over?.winner === 0) lost++;
     }
     expect(lost).toBeLessThan(10);
+  });
+  it("moves its arrow one file at a time at its own speed, for a card as for a piece", () => {
+    for (const skill of ["easy", "normal", "hard"] as const) {
+      let cards = 0;
+      for (let seed = 1; seed <= 3; seed++) {
+        const b = newBattle(seed, [deckFor(seed), deckFor(seed + 9)]);
+        const minds = [newBotMemory(seed), newBotMemory(seed + 5)] as const;
+        const moved = [-99, -99];
+        while (!b.over && b.tick < 4000) {
+          const was = b.sides.map((s) => s.aim);
+          const now = ([0, 1] as const).flatMap((side) => botCommands(b, side, skill, minds[side]));
+          cards += now.filter((c) => c.do === "card").length;
+          step(b, now);
+          for (const side of [0, 1] as const) {
+            if (b.sides[side].aim === was[side]) continue;
+            expect(Math.abs(b.sides[side].aim - was[side]!), `${skill}, step ${b.tick}`).toBe(1);
+            expect(b.tick - moved[side]!, `${skill}, step ${b.tick}`).toBeGreaterThanOrEqual(RUSH.bot[skill].aim);
+            moved[side] = b.tick;
+          }
+        }
+      }
+      expect(cards, skill).toBeGreaterThan(5);
+    }
   });
   it("never looks for a hidden piece", () => {
     const b = play([], [{ piece: "queen" }], { steps: 60 }).b;
