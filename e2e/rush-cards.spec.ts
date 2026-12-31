@@ -103,6 +103,21 @@ for (const size of KEY)
       await page.locator(".ck-all .rk-tile").nth(i).evaluate((el: HTMLElement) => el.click());
       await check(".ck-look", id);
     }
+    // What lies over a head (his cost, and a dot for one in your ten or the number of more) hides less than a quarter of his picture, and its letters can be read.
+    const marks = await page.locator(".ck-all .rk-tile").evaluateAll((tiles) =>
+      tiles.map((tile) => {
+        const pic = tile.querySelector(".cf-pic")!.getBoundingClientRect();
+        const over = [...tile.querySelectorAll<HTMLElement>(".cf-cost, .ck-has")].map((mark) => {
+          const m = mark.getBoundingClientRect();
+          const letters = mark.textContent ? parseFloat(getComputedStyle(mark).fontSize) * window.visualViewport!.scale : 99;
+          return { area: Math.max(0, Math.min(m.right, pic.right) - Math.max(m.left, pic.left)) * Math.max(0, Math.min(m.bottom, pic.bottom) - Math.max(m.top, pic.top)), letters };
+        });
+        return { hidden: over.reduce((s, o) => s + o.area, 0) / (pic.width * pic.height), letters: Math.min(...over.map((o) => o.letters)), has: tile.querySelector(".ck-has")?.textContent };
+      }),
+    );
+    expect(Math.max(...marks.map((m) => m.hidden)), "the share of a picture that's covered").toBeLessThan(0.25);
+    expect(Math.min(...marks.map((m) => m.letters)), "as drawn").toBeGreaterThan(8.95);
+    expect(new Set(marks.map((m) => m.has))).toEqual(new Set(["", "×2", undefined]));
     await page.goto("/?scene=rush-champs-battle&nolanding");
     await expect(page.locator('.rb[data-phase="paused"]')).toBeVisible({ timeout: 60_000 });
     const first = page.locator(".rb-hand > .rb-slot").first();

@@ -54,8 +54,8 @@ export function ChampDeck({ deck, onDeck, onBack }: { deck: Places; onDeck: (dec
             <button type="button" key={c.id} class="rk-tile" aria-disabled={n >= DECK_SIZE} aria-label={`Put in ${champSaid(c)} ${has} in your deck.`} onClick={() => (setSeen(c.id), change(putIn(deck, c.id)))} onPointerEnter={look(c.id)}>
               <ChampFace champ={c} shape="tile" />
               {has > 0 && (
-                <span class="ck-has" aria-hidden="true">
-                  ×{has}
+                <span class={has > 1 ? "ck-has" : "ck-has one"} aria-hidden="true">
+                  {has > 1 && `×${has}`}
                 </span>
               )}
             </button>
