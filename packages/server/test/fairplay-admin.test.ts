@@ -123,7 +123,7 @@ describe("bans", () => {
     expect(await banCheck(sql, fifth, null, 7100)).toEqual({ banned: true });
   });
 
-  it("a cleared cousin stays cleared through a report and its watch closing; a later real ban of an alias catches it (docs/decisions/2026-10-16-integrity-followups.md)", async () => {
+  it("a cleared cousin stays cleared through reports and a watch closing; a later real ban of an alias catches it (docs/decisions/2026-10-16-integrity-followups.md)", async () => {
     const { sql } = memoryDb();
     await ensureSchema(sql);
     const cheat = await player(sql, "Cheat", "a.b@gmail.com");
@@ -131,9 +131,11 @@ describe("bans", () => {
     const cousin = await player(sql, "Cousin", "ab+2@gmail.com");
     expect(await banCheck(sql, cousin, null, 2000)).toEqual({ banned: true });
     await decide(sql, cousin.id, "clear", "admin:e", "appeal: a cousin's account", 3000);
-    // Anyone's report (a guest's too) opens a watch on it, never a ban.
+    // A cheating report changes nothing on it; another (a guest's too) opens a watch, never a ban.
     const { user: guest } = await createGuest(sql, 4000, "Guest");
-    expect(await reportPlayer(sql, guest, cousin.id, "Cheating", null, 4000)).toEqual({ ok: true });
+    expect(await reportPlayer(sql, guest, cousin.id, "Cheating", "ABCDE", 4000)).toEqual({ ok: true });
+    expect((await caseOf(sql, cousin.id))?.status).toBe("cleared");
+    expect(await reportPlayer(sql, guest, cousin.id, "Something else", null, 4000)).toEqual({ ok: true });
     expect((await caseOf(sql, cousin.id))?.status).toBe("watch");
     expect(await banCheck(sql, cousin, null, 4100)).toEqual({ banned: false });
     // The watch closes on its own (nothing new for evidenceDays): still no ban.
@@ -165,7 +167,7 @@ describe("bans", () => {
     const { sql } = memoryDb();
     await ensureSchema(sql);
     const [a, b, x] = [await player(sql, "A", "a@example.com"), await player(sql, "B", "b@example.com"), await player(sql, "X", "x@example.com")];
-    expect(await Promise.all([a, b].map((who) => reportPlayer(sql, who, x.id, "Cheating", null, 5000)))).toEqual([{ ok: true }, { ok: true }]);
+    expect(await Promise.all([a, b].map((who) => reportPlayer(sql, who, x.id, "Something else", null, 5000)))).toEqual([{ ok: true }, { ok: true }]);
     expect(await sql.all("SELECT reporter FROM reports WHERE target = ?", x.id)).toHaveLength(2);
     expect(await caseOf(sql, x.id)).toMatchObject({ status: "watch" });
     expect((await sql.all<{ action: string }>("SELECT action FROM fairplay_log WHERE user_id = ? ORDER BY id", x.id)).map((l) => l.action).sort()).toEqual(["note", "watch"]);

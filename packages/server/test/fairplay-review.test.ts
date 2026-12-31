@@ -78,19 +78,21 @@ describe("a match at deep.fullScore is read as a review's are (Dec 31)", () => {
   });
 });
 
-describe("reviews open from before Dec 31 that rest only on the rule that ended (letGoOld)", () => {
-  const OLD = { one: "a match scored 9.1", two: "two matches scored 13" };
+describe("cases open from before Dec 31 that rest only on the rules that ended (letGoOld)", () => {
+  const OLD = { one: "a match scored 9.1", two: "two matches scored 13", many: "3 players reported cheating within 7 days", report: "reported: Cheating" };
   const status = async (sql: Sql, id: string) => (await caseOf(sql, id))?.status;
 
-  it("one goes back to watch when a match of theirs is at watch, else closes; its held results count again; a second pass writes nothing", async () => {
-    const { sql, target, ann } = await world();
+  it("a review goes back to watch when a match of theirs is at watch, else closes; its held results count again; a report's watch closes; a second pass writes nothing", async () => {
+    const { sql, target, ann, bo } = await world();
     await scored(sql, target.id, T - DAY, 9.1);
     await recordResult(sql, target.id, { mode: "crowd", online: true, placement: 1, players: 100, rating: 2000, ranked: true }, T - DAY);
     await raiseCase(sql, target.id, "review", "detection", OLD.one, T - DAY);
     expect(await sql.first("SELECT held FROM results WHERE user_id = ?", target.id)).toEqual({ held: 1 });
-    await raiseCase(sql, ann.id, "review", "detection", OLD.two, T - DAY);
+    await raiseCase(sql, ann.id, "watch", "reports", OLD.report, T - 2 * DAY);
+    await raiseCase(sql, ann.id, "review", "reports", OLD.many, T - DAY);
+    await raiseCase(sql, bo.id, "watch", "reports", OLD.report, T - DAY);
     await purgeEvidence(sql, T, true);
-    expect(await Promise.all([target, ann].map((p) => status(sql, p.id)))).toEqual(["watch", "closed"]);
+    expect(await Promise.all([target, ann, bo].map((p) => status(sql, p.id)))).toEqual(["watch", "closed", "closed"]);
     expect(await sql.first("SELECT held FROM results WHERE user_id = ?", target.id)).toEqual({ held: 0 });
     // (No decision: what they played before still counts.)
     expect(await caseOf(sql, target.id)).toMatchObject({ decided_at: null, reason: LET_GO });
@@ -99,10 +101,10 @@ describe("reviews open from before Dec 31 that rest only on the rule that ended 
     expect((await sql.all("SELECT id FROM fairplay_log")).length).toBe(lines);
   });
 
-  it("a report of theirs keeps them at watch, for a person to read", async () => {
+  it("another report of theirs keeps them at watch, for a person to read", async () => {
     const { sql, target } = await world();
     await raiseCase(sql, target.id, "watch", "reports", "reported: Offensive name or icon", T - 2 * DAY);
-    await raiseCase(sql, target.id, "review", "detection", OLD.one, T - DAY);
+    await raiseCase(sql, target.id, "review", "reports", OLD.many, T - DAY);
     await letGoOld(sql, T);
     expect(await status(sql, target.id)).toBe("watch");
   });
@@ -117,20 +119,18 @@ describe("reviews open from before Dec 31 that rest only on the rule that ended 
     expect(await sql.all("SELECT action, by, reason FROM fairplay_log WHERE at >= ?", T)).toEqual([{ action: "note", by: "detection", reason: "5 matches averaged 9" }]);
   });
 
-  it("what a person, reports, evasion or 1 v 1's own review opened, decided or added to stays", async () => {
+  it("what a person, evasion or 1 v 1's own review opened, decided or added to stays", async () => {
     const { sql, target, ann, bo } = await world();
-    const [cy, di] = [await player(sql, "Cy"), await player(sql, "Di")];
-    // A person opened it in the same words; a person said Keep in review; evasion or reports added a line; 1 v 1 is at review.
+    const cy = await player(sql, "Cy");
+    // A person opened it in the same words; a person said Keep in review; evasion added its line; 1 v 1 is at review.
     await setCase(sql, target.id, "review", "admin:e", OLD.one, T - DAY);
     await raiseCase(sql, ann.id, "review", "detection", OLD.one, T - DAY);
     await decide(sql, ann.id, "review", "admin:e", "still looking", T - 1000);
     await raiseCase(sql, bo.id, "review", "detection", OLD.one, T - DAY);
     await raiseCase(sql, bo.id, "watch", "evasion", "shares a device", T - 1000);
-    await raiseCase(sql, cy.id, "review", "detection", OLD.one, T - DAY);
+    await raiseCase(sql, cy.id, "review", "reports", OLD.many, T - DAY);
     await sql.run("INSERT INTO fairplay_duel (user_id, at, level, score, verdict) VALUES (?, ?, 'review', 15, '{}')", cy.id, T - 1000);
-    await raiseCase(sql, di.id, "review", "detection", OLD.one, T - DAY);
-    await raiseCase(sql, di.id, "review", "reports", "3 players reported cheating within 7 days", T - 1000);
     await letGoOld(sql, T);
-    for (const p of [target, ann, bo, cy, di]) expect(await status(sql, p.id), p.name).toBe("review");
+    for (const p of [target, ann, bo, cy]) expect(await status(sql, p.id), p.name).toBe("review");
   });
 });
