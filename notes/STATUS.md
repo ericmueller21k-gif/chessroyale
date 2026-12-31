@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 01:05Z:** Rush: rules 2d4f3cb4 (real computer opponent; median 3.6 min normal; Rook + Hand ~40% of points, to be judged by helper 7), screen ad4aeff2 (heroes, effects, sounds in). Open with rules: levels 0:45/1:45, spacing 0.75-0.8,
+  "zapped" event (the Fork's lightning never showed). Open with screen: card pictures cropped, tray feet, clock line, e2e spec, PR body (comes as a message).
+
 - **Dec 31, 00:59Z:** Rush helper 6 (bugs) session_01JuCWRs5T5V3jN7x6RSaLcv, helper 7 (balance) session_01JuCWRrc43y9hxqKXkz7HHs. Looked at the screen 40a639c4f (360, 390, 1366): five fixes sent (card pictures cropped, hero drawings,
   feet cut in the tray, clock line, cards a0e76f9a). The screen's next sha + `notes/rush/pr-body.md` = the PR.
 
