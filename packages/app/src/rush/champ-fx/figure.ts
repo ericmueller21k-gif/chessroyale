@@ -10,8 +10,8 @@ import { FEET } from "./types.ts";
 
 /** How he gets about: `stride` squares a step, `high` how far he comes off the ground, `tilt` radians to each side. `floats`: he never touches it. */
 interface Gait { stride: number; high: number; tilt: number; floats?: true }
-const WADDLE: Gait = { stride: 0.3, high: 0.06, tilt: 0.07 };
-const HEAVY: Gait = { stride: 0.36, high: 0.035, tilt: 0.05 };
+const WADDLE: Gait = { stride: 0.32, high: 0.1, tilt: 0.09 };
+const HEAVY: Gait = { stride: 0.36, high: 0.06, tilt: 0.065 };
 const HOPS: Gait = { stride: 0.5, high: 0.22, tilt: 0.03 };
 const FLOATS: Gait = { stride: 0.9, high: 0.05, tilt: 0.03, floats: true };
 const GAITS: Partial<Record<ChampionId, Gait>> = { alfil: HEAVY, bigboy: HEAVY, zebra: HEAVY, santa: HEAVY, hopper: HOPS, stranger: FLOATS };
@@ -79,7 +79,7 @@ export function drawChampion(g: CanvasRenderingContext2D, body: Body, p: Pose): 
     // Beaten: a white blink where he stands, up off his feet, and over.
     const u = p.down / DOWN_MS;
     if (p.down < 70) look = "flash";
-    [anim, loop, at] = ["going", false, easeOut(along(u, 0.04, 0.8)) * heroMs(body.champ, "going") * 0.999];
+    [anim, loop, at] = ["going", false, along(u, 0.07, 0.72) * heroMs(body.champ, "going") * 0.999];
     const hop = along(u, 0.04, 0.4);
     dy = -Math.sin(hop * Math.PI) * 0.32 * sq;
     dx = -body.face * easeOut(hop) * 0.22 * sq;
@@ -105,7 +105,7 @@ export function drawChampion(g: CanvasRenderingContext2D, body: Body, p: Pose): 
     if (gait.floats) dy = -(0.07 + 0.05 * Math.sin(now / 380)) * sq;
     else dy = -air * gait.high * m * sq;
     tilt = (step < 1 ? 1 : -1) * (gait.floats ? 0.5 : air) * gait.tilt * m;
-    const give = gait.floats ? 0 : (1 - air) * 0.05 * m;
+    const give = gait.floats ? 0 : (1 - air) ** 2 * 0.09 * m;
     [wide, tall] = [1 + give, 1 - give];
     if (p.weak) (tall -= 0.05 + 0.02 * Math.sin(now / 140)), (wide += 0.03);
 

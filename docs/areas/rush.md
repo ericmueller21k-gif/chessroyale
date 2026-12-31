@@ -89,7 +89,6 @@ is `RUSH.champs` (settings.ts), and each champion is one file of data, `champion
   data; the interface is `types.ts`), loaded only when he's in one of the two decks (`index.ts`). `stamp.ts` paints a picture once and stamps it, with each
   side's edge color. `stage.ts` hears the events and draws everything where and when it is, `figure.ts` moves the champion himself, and what has
   no look yet gets a stand-in. See them at `?scene=rush-champ` (`&who=`, `&power=passive|ult|life`, `&side=`, `&square=40`, `&speed=`, `&at=ms`; `ChampScene.tsx`).
-
 - **The computer** (`champions/bot.ts`, `RUSH.bot`: `champs`, `hunts`) sets its mind on a card, saves for him, drops him where he's in the way of the
   most, and sends pieces at yours.
 
