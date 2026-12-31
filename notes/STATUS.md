@@ -20,6 +20,14 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 00:25Z:** **RUSH, a new mode (working name), Eric's ask (~00:20Z Dec 31):** real time, chess pieces wound up and sent across a board, first to 21, with boss-power cards on top; his second message: "build it closer to
+  how the original game was, since it was simple and fun", scroll through the pieces and send them; cards an extra layer. "10 Opus on it, or 5 probably is enough." Prototype against the computer, takes Auto chess's
+  button (admins only, my call: regular players' home stays). He'd like 200 cards in time. Design and briefs: `notes/rush/`. Shared types on `claude/gallant-hamilton-laoi45` c0b41c86b (**keep my branch for Rush until
+  its PR; small fixes go elsewhere**). Helpers (Opus, high): 1 rules session_01JuCWRuGbrbkdjtTDqkACDu `claude/rush-rules`; 2 screen session_01JuCWRrefL2rQgHPAY66n94 `claude/rush-screen` (**where it all meets, the PR's branch**);
+  3 figures session_01JuCWRrtuq1BohXmbTN8TLD `claude/rush-figures`; 4 cards session_01JuCWRtwKFFpxpg6qHkW4jF `claude/rush-cards`; 5 packs and the way in session_01JuCWRubaNYfKs7tPFFeJ8p `claude/rush-packs`.
+  Show Eric the figures' sheet as soon as it's there. Told him my picks: computer opponent, 10 packs, chess values as points, levels rise together, hold to wind drains the bar.
+- Main's run on c6985d7d6 finished: 2,492 passed, 0 failed, 1 retry (the known languages guard, question 7).
+
 - **Dec 31, 00:18Z:** Main's run on c6985d7d6: one retry so far, the languages guard's Weekly Cup on a phone (ru, 1366 x 768): measured before the global chat's button had arrived. Known, cause read; the fix is in
   `claude/test-retries-guards`, which waits for Eric's question 7 (it edits guard tests). Merging goes on.
 
