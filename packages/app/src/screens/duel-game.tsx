@@ -307,15 +307,21 @@ export interface BareMoves {
 }
 
 /**
- * Their draw offer: its words, Accept and Decline. The two come up where other buttons were (a phone's Next arrow, a computer's Resign),
- * so for a moment they take no tap: one already on its way would answer the offer (`drawAnswerWaitMs`, Dec 30).
+ * False for a moment after buttons come up where others were, or over the board: they take no tap till then, as one already on its way
+ * wasn't meant for them (`drawAnswerWaitMs`, Dec 30). Theirs: `aria-disabled={!ready}`, which looks no different.
  */
-function DrawOffer({ session, name }: { session: DuelSession; name: string }) {
+export function useTapReady(): boolean {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const id = setTimeout(() => setReady(true), RANKED_1V1.drawAnswerWaitMs);
     return () => clearTimeout(id);
   }, []);
+  return ready;
+}
+
+/** Their draw offer: its words, Accept and Decline. The two come up where a phone's Next arrow and a computer's Resign were. */
+function DrawOffer({ session, name }: { session: DuelSession; name: string }) {
+  const ready = useTapReady();
   return (
     <>
       <span class="dv-draw-words">{t("duel.offersDraw", { name })}</span>

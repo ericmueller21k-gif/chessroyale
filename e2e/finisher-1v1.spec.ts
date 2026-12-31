@@ -362,3 +362,49 @@ test("a stalemate: the last position and its reason held, then the end page; nev
   // A computer's end page: your own final time beside the steps, theirs in its place.
   if (!isPhone()) for (const s of [".dv-you", ".dv-them"]) await expect(white.locator(`.dv-ended ${s} .dv-clock`)).toHaveText(/^\d+:\d\d/);
 });
+
+test("a tap already on its way as the game ends never presses the result's buttons (Dec 31): a first move as the other player leaves, and Resign's question as they resign", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const ann = await player(browser, "Ann Tap", null);
+  const bo = await player(browser, "Bo Tap", null);
+  // (The key phone's height: there Play again comes up right where the question's buttons were.)
+  await ann.setViewportSize({ width: 390, height: 844 });
+  /** Taps this place the moment the result's buttons are on the page. */
+  const tapAsItEnds = (at: { x: number; y: number }) =>
+    ann.evaluate(({ x, y }) => {
+      const w = window as unknown as { __tapped: string | null };
+      w.__tapped = null;
+      const look = () => {
+        if (!document.querySelector(".dv-result-actions")) return void requestAnimationFrame(look);
+        const on = document.elementFromPoint(x, y)?.closest("button");
+        on?.click();
+        w.__tapped = on?.textContent ?? "";
+      };
+      look();
+    }, at);
+  const tapped = () => ann.evaluate(() => (window as unknown as { __tapped: string | null }).__tapped);
+  const middle = (b: { x: number; y: number; width: number; height: number }) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+
+  // Called off before the first moves: its card comes up over the middle of the board, a button over e4 (or d5), where a first move goes.
+  await meet(ann, bo);
+  const board = (await ann.locator(".board-area .hb-board").boundingBox())!;
+  await tapAsItEnds({ x: board.x + (4.5 / 8) * board.width, y: board.y + (4.5 / 8) * board.height });
+  await act(bo, null);
+  await expect.poll(tapped).toBe("Home");
+  await ann.waitForTimeout(300);
+  await expect(ann.locator(".dv-result-over")).toContainText("Bo Tap left before the first moves.");
+
+  // Resign's question open as they resign: it closes by itself, Play again where its buttons were.
+  const { white, black } = await meet(ann, bo);
+  await play(white, black, ["e2e4", "e7e5"], false);
+  await ann.getByRole("button", { name: "Match options" }).click();
+  await ann.locator(".mm-panel").getByRole("button", { name: "Resign" }).click();
+  await tapAsItEnds(middle((await ann.getByRole("alertdialog").getByRole("button", { name: "Resign", exact: true }).boundingBox())!));
+  await act(bo, null);
+  await expect.poll(tapped).toBe("Play again");
+  await ann.waitForTimeout(300);
+  await expect(title(ann)).toHaveText("Victory!");
+  // A moment later it's a button like any other.
+  await ann.getByRole("button", { name: "Play again", exact: true }).click();
+  await expect(ann.locator(".dv-search")).toContainText("Finding opponent…");
+});

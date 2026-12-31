@@ -76,7 +76,7 @@
   "match.leaderboard": "Classement",
   "match.previousMove": "Coup précédent",
   "match.backToLiveLabel": "Revenir à la position en cours",
-  "match.backToLive": "Coup {n} · {ply}/{total} · revenir au direct",
+  "match.backToLive": "Revenir au direct · coup {n}",
   "match.nextMove": "Coup suivant",
   "match.dontShowThese": "Ne plus les afficher",
   "match.stepOf": "{n} sur {of}",

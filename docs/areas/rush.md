@@ -117,14 +117,16 @@ is `RUSH.champs` (settings.ts), and each champion is one file of data, `champion
 - **The computer** (`champions/bot.ts`, `RUSH.bot`: `champs`, `hunts`) sets its mind on a card, saves for him, drops him where he's in the way of the
   most, and sends pieces at yours. It sets its mind on a big one much more often than on a small one.
 
-**To write or change a champion:** edit only `data/<id>.ts` (all 22 are there, balanced on Dec 31), draw his `look`s, and put his own test in
+**To write or change a champion:** edit only `data/<id>.ts` (all 22 are there), draw his `look`s, and put his own test in
 `packages/chess/test/rush-champion-<id>.test.ts` with the helpers in `rush-champs.ts`. `rush-champions.test.ts` already checks that his passive and his
 ult do something for either side. Each text is one plain sentence that's true to the numbers. If he needs something no part does, ask the champion
 engine's helper for it: no champion has code of his own in the rules.
 
-**Their worth:** `npx tsx packages/sim/scripts/rush-champions.ts lives` (how long each one lives) and `worth 60 normal 0/4` (to 3/4, side by side).
-Measured on Dec 31: `reports/rush-champions.md`. The champions' hold on the board is what makes battles long: more life or stronger walls send
-more of them to the whistle, and `extraPoints` brings that down again.
+**Their worth:** `npx tsx packages/sim/scripts/rush-champions.ts worth` plays two good players: a deck with two of him against the same deck without him, and he should win
+42 to 58%. `lives` is how long he stays out against someone who goes for him, `decks` the four ready-made decks (43 to 57% each), `quiet` the stretches without a point and `taps`
+someone who only taps. `sawyer.ult.fills=200` tries a number. 200 battles are good to about 7 points, 1,000 to about 3. Results: `reports/rush-champions.md`.
+Champions of about the same cost are measured against each other, so bring the strongest down before raising the weakest. `rush.test.ts` in the sim package holds what tappers and beginners win: run it after any change.
+A file with no room (a piece of yours stopped at your own edge, often shoved back there) fills its strip with five and refuses more, while the other files still work. A hand clears it.
 
 ## Champions on screen (`packages/app/src/rush/champs/`; on since Dec 31, `RUSH.champs.on`)
 
