@@ -1,5 +1,7 @@
 import { RUSH } from "@chessroyale/core";
 import { fileOf, fileX, LENGTH, roll, WIDTH } from "./acts.ts";
+import { dropFile, guarded, hunt, huntEvery, savesFor, stillWants, wants, type Wanted } from "./champions/bot.ts";
+import { whyNot } from "./champions/hand.ts";
 import { cardDef } from "./registry.ts";
 import { FILES, SQUARE, type Battle, type CardDef, type CardId, type Command, type PieceId, type Side, type Unit, type UnitKind } from "./types.ts";
 import { forward, has, isHero, unitDef } from "./units.ts";
@@ -18,6 +20,13 @@ export interface BotMemory {
   plan: Send[];
   /** The card it's about to play, once its arrow is on the file. */
   playing: { card: CardId; file: number } | null;
+  /** The champion it has set its mind on, and the one it's about to drop, once its arrow is on the file. */
+  champ: Wanted | null;
+  /** The step it began to save its meter for him at, null while it isn't saving. */
+  saves: number | null;
+  /** The step it may go after one of theirs at next. */
+  hunt: number;
+  dropping: (Wanted & { file: number }) | null;
   /** What it's saving the bar for: a piece, or a big card. */
   want: PieceId | null;
   saving: CardId | null;
@@ -37,7 +46,7 @@ export interface BotMemory {
 /** The step it opens at: its first piece goes 3 to 4 seconds in, whatever its level. */
 const OPENS = 62;
 
-export const newBotMemory = (seed: number): BotMemory => ({ rng: seed >>> 0, think: OPENS, move: 0, plan: [], playing: null, want: null, saving: null, until: 0, passed: null, rest: 0, last: null, seen: {}, answered: {} });
+export const newBotMemory = (seed: number): BotMemory => ({ rng: seed >>> 0, think: OPENS, move: 0, plan: [], playing: null, champ: null, saves: null, hunt: 0, dropping: null, want: null, saving: null, until: 0, passed: null, rest: 0, last: null, seen: {}, answered: {} });
 
 /** What answers each piece, best first. */
 const ANSWERS: Readonly<Record<PieceId | "tiny", readonly PieceId[]>> = {
@@ -81,6 +90,7 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
       const answer = defend(b, side, how.sees, memory, pick, how.wrong);
       // An answer comes before an attack that hasn't started.
       if (answer) memory.plan = [answer];
+      else if (memory.last !== null && champion(b, side, how.champs, memory, pick)) memory.plan = [];
       else {
         const resting = b.tick < memory.rest;
         saveUp(b, side, how.saves, memory, pick);
@@ -94,6 +104,11 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
           }
         }
         if (!memory.playing && !memory.plan.length) memory.plan = rescue(b, side, pick);
+        // One of their champions is out: it goes after him, whether or not it's resting between its attacks.
+        if (!memory.playing && !memory.plan.length && b.tick >= memory.hunt && b.champs.some((c) => c.side !== side)) {
+          memory.hunt = b.tick + huntEvery(b, side, how.hunts);
+          memory.plan = hunt(b, side, pick);
+        }
         if (!memory.playing && !memory.plan.length && !memory.saving && !resting) {
           memory.plan = attack(b, side, how.keep, memory, pick);
           if (memory.plan.length) memory.rest = b.tick + (idle(b, side) ? how.restIdle : how.rest);
@@ -101,7 +116,7 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
       }
     }
     // It opens with something light, and never leaves the board quiet for long.
-    if (!memory.playing && !memory.plan.length && b.tick >= (memory.last === null ? OPENS : memory.last + how.quiet)) memory.plan = light(b, side, pick);
+    if (!memory.playing && !memory.dropping && !memory.plan.length && b.tick >= (memory.last === null ? OPENS : memory.last + how.quiet * (memory.saves === null ? 1 : 2))) memory.plan = light(b, side, pick);
     const walk = (file: number): Command[] => {
       if (b.tick < memory.move) return [];
       memory.move = b.tick + how.aim;
@@ -113,6 +128,13 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
       memory.playing = null;
       memory.last = b.tick;
       return [{ side, do: "card", card }];
+    }
+    if (memory.dropping) {
+      const { slot, champ, file } = memory.dropping;
+      if (s.aim !== file) return walk(file);
+      memory.champ = memory.dropping = null;
+      memory.last = b.tick;
+      return [{ side, do: "champ", slot, champ }];
     }
     const next = memory.plan[0];
     if (!next) return [];
@@ -127,6 +149,26 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
 }
 
 type Pick = (n: number) => number;
+
+/** Its champions: it sets its mind on a card, saves for it once its own bar has filled, and drops him. True while that keeps it from anything of its own. */
+function champion(b: Battle, side: Side, often: number, memory: BotMemory, pick: Pick): boolean {
+  if (memory.dropping) return true;
+  if (memory.champ && !stillWants(b, side, memory.champ)) memory.champ = null;
+  if (!b.sides[side].champs.cards.some(Boolean)) return false;
+  memory.champ ??= wants(b, side, pick);
+  // It has saved long enough: the cheapest one it sees comes out instead.
+  if (memory.saves !== null && b.tick - memory.saves > 400) memory.champ = wants(b, side, () => 0);
+  // (Not every time it could: an easy one forgets its bar is full.)
+  if (!memory.champ || pick(100) >= often) return false;
+  if (whyNot(b, side, memory.champ.champ)) {
+    const saves = savesFor(b, side, memory.champ);
+    memory.saves = saves ? memory.saves ?? b.tick : null;
+    return saves;
+  }
+  memory.saves = null;
+  memory.dropping = { ...memory.champ, file: dropFile(b, side, pick) };
+  return true;
+}
 
 /** The other side has nothing on the board and isn't ahead: someone still finding their way. */
 const idle = (b: Battle, side: Side): boolean => b.sides[side].points >= b.sides[1 - side]!.points && !b.units.some((u) => u.side !== side);
@@ -205,6 +247,7 @@ function attack(b: Battle, side: Side, keep: number, memory: BotMemory, pick: Pi
   // The file with the fewest of theirs in the way; a knight goes over two.
   const inTheWay = (file: number): number =>
     b.units.filter((u) => u.side !== side && Math.abs(u.x - fileX(file)) < 700).length * (piece === "knight" ? 0 : 3)
+    + (guarded(b, side, file) ? 4 : 0)
     + b.units.filter((u) => u.side === side && u.wind === 0 && Math.abs(u.x - fileX(file)) < 700).length + Math.abs(file - s.aim) / 8;
   const files = Array.from({ length: FILES }, (_, f) => ({ f, n: inTheWay(f) + pick(3) })).sort((p, q) => p.n - q.n);
   const file = files[0]!.f;

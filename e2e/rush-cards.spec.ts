@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import KEY from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
-import { CARDS } from "../packages/chess/src/rush/index.ts";
+import { CARDS, CHAMPIONS } from "../packages/chess/src/rush/index.ts";
 import { test } from "./helpers.ts";
 
 /**
@@ -75,4 +75,62 @@ for (const size of KEY)
     await context.close();
     expect([...wrong], size.name).toEqual([]);
     expect([seen.packs.size, seen.best.size, seen.deck.size], "how many cards each place showed").toEqual([87, 35, 87]);
+  });
+
+for (const size of KEY)
+  test(`every champion's two texts are whole and readable, on the page for your ten and in the battle: ${size.name}`, async ({ browser }, info) => {
+    test.skip((info.project.name === "phone") !== size.mobile, "the other project's size");
+    test.setTimeout(120_000);
+    const context = await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile, reducedMotion: "reduce" });
+    const page = await context.newPage();
+    const wrong: string[] = [];
+    const check = async (where: string, id: string) => {
+      const card = page.locator(`${where} .cf-whole[data-champ="${id}"]`).locator("visible=true");
+      await expect(card).toBeVisible();
+      const off = await card.evaluate((el, least) => {
+        const [box, at] = [el.parentElement!.getBoundingClientRect(), document.createRange()];
+        at.selectNodeContents(el.querySelector(".cf-words")!);
+        const words = at.getBoundingClientRect();
+        const edge = el.getBoundingClientRect();
+        const over = Math.max(...[box, edge].flatMap((b) => [b.left - words.left, words.right - b.right, b.top - words.top, words.bottom - b.bottom])) + 2;
+        const small = parseFloat(getComputedStyle(el.querySelector(".cf-words")!).fontSize) * window.visualViewport!.scale;
+        return [...(over > 0.5 ? [`${over.toFixed(1)} px past its edge`] : []), ...(small < least - 0.05 ? [`${small.toFixed(1)} px tall`] : [])];
+      }, LEAST(size.name));
+      wrong.push(...off.map((o) => `${where} ${id}: ${o}`));
+    };
+    await page.goto("/?scene=rush-champs&nolanding");
+    for (const [i, { id }] of CHAMPIONS.entries()) {
+      await page.locator(".ck-all .rk-tile").nth(i).evaluate((el: HTMLElement) => el.click());
+      await check(".ck-look", id);
+    }
+    // What lies over a head (his cost, and a dot for one in your ten or the number of more) hides less than a quarter of his picture, and its letters can be read.
+    const marks = await page.locator(".ck-all .rk-tile").evaluateAll((tiles) =>
+      tiles.map((tile) => {
+        const pic = tile.querySelector(".cf-pic")!.getBoundingClientRect();
+        const over = [...tile.querySelectorAll<HTMLElement>(".cf-cost, .ck-has")].map((mark) => {
+          const m = mark.getBoundingClientRect();
+          const letters = mark.textContent ? parseFloat(getComputedStyle(mark).fontSize) * window.visualViewport!.scale : 99;
+          return { area: Math.max(0, Math.min(m.right, pic.right) - Math.max(m.left, pic.left)) * Math.max(0, Math.min(m.bottom, pic.bottom) - Math.max(m.top, pic.top)), letters };
+        });
+        return { hidden: over.reduce((s, o) => s + o.area, 0) / (pic.width * pic.height), letters: Math.min(...over.map((o) => o.letters)), has: tile.querySelector(".ck-has")?.textContent };
+      }),
+    );
+    expect(Math.max(...marks.map((m) => m.hidden)), "the share of a picture that's covered").toBeLessThan(0.25);
+    expect(Math.min(...marks.map((m) => m.letters)), "as drawn").toBeGreaterThan(8.95);
+    expect(new Set(marks.map((m) => m.has))).toEqual(new Set(["", "×2", undefined]));
+    await page.goto("/?scene=rush-champs-battle&nolanding");
+    await expect(page.locator('.rb[data-phase="paused"]')).toBeVisible({ timeout: 60_000 });
+    const first = page.locator(".rb-hand > .rb-slot").first();
+    const mouse = await page.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches);
+    for (const { id } of CHAMPIONS) {
+      await page.evaluate((id) => void ((window as any).__rush.run.battle.sides[0].champs.cards[0] = id), id);
+      await expect(first.locator(`[data-champ="${id}"]`)).toBeVisible();
+      // (Under a mouse, or held by a finger: the finger's lets go without playing it.)
+      const say = (type: string) => first.dispatchEvent(type, { pointerId: 1, pointerType: mouse ? "mouse" : "touch", button: 0, bubbles: true });
+      await say(mouse ? "pointerenter" : "pointerdown");
+      await check(":is(.rb-about, .rb-read)", id);
+      await say(mouse ? "pointerleave" : "pointercancel");
+    }
+    await context.close();
+    expect(wrong, size.name).toEqual([]);
   });

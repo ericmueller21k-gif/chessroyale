@@ -2,7 +2,7 @@ import { RUSH } from "@chessroyale/core";
 import { PIECES, cardDef as known, type Battle, type CardDef, type CardId, type PieceId, type Side, type UnitKind } from "@chessroyale/chess/rush";
 
 /** Rush: the screen's one door to the rules and the cards. */
-export { botCommands, newBattle, newBotMemory, deckFor, PIECES, step, unitDef, type BotMemory } from "@chessroyale/chess/rush";
+export { championDef, whyNot, botCommands, newBattle, newBotMemory, deckFor, PIECES, step, unitDef, type BotMemory } from "@chessroyale/chess/rush";
 
 export const BAR_MAX = RUSH.bar.max;
 export const TO_WIN = RUSH.target;
@@ -13,6 +13,11 @@ export const HAND = RUSH.cards.max;
 export const TURNED_FOR = (RUSH as { turnedFor?: number }).turnedFor ?? 0;
 /** Cards in the battle, and packs and a deck on the start page. Off: pieces only (Eric, Dec 31), till champions take their place. */
 export const CARDS = (RUSH.cards as { on?: boolean }).on === true;
+/** Champions in the battle, and the page for your ten on the start page. Off till the pieces have been played alone (Eric, Dec 31); the scenes have them anyway. */
+export const CHAMPS = (RUSH.champs as { on: boolean }).on;
+export const CHAMP_BAR = RUSH.champs.bar.max;
+/** What each crossing scores on top of its piece's points now: with champions, more in the later levels. */
+export const extraPoints = (b: Battle): number => (b.champions ? RUSH.champs.extraPoints[b.level - 1]! : 0);
 
 /** The tray, from the least a piece costs to the most, so it lights up in order as the bar fills. Of those that cost the same the pawn is first and the hand beside it. */
 const EASY_TO_FIND: readonly PieceId[] = ["pawn", "hand", ...PIECES.filter((p) => p !== "pawn" && p !== "hand")];

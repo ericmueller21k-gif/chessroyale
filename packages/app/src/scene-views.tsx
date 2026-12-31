@@ -11,6 +11,8 @@ import { useMedia } from "./components/QuickChat.tsx";
 import { t } from "./i18n/index.ts";
 import { SearchPuzzle, type Puzzles } from "./components/SearchPuzzle.tsx";
 import { BattleScene } from "./rush/scenes.tsx";
+import { ChampScene as RushChampScene } from "./rush/champ-fx/ChampScene.tsx";
+import { ChampsScene } from "./rush/champs/scene.tsx";
 import { AutoChessStart, type AcStartStep } from "./screens/AutoChessStart.tsx";
 import { AutoChessGame } from "./screens/AutoChess.tsx";
 import { AcOnline, gameOf } from "./autochess/online.ts";
@@ -1028,6 +1030,9 @@ const RushFrame = ({ children }: { children: ComponentChildren }) => <FrontFrame
 export const VIEWS: Record<string, () => VNode> = {
   rushLive: () => <RushFrame><BattleScene is="live" /></RushFrame>,
   rushBattle: () => <RushFrame><BattleScene is="battle" /></RushFrame>,
+  rushChamp: () => <RushChampScene />,
+  rushChampsLive: () => <RushFrame><BattleScene is="live" champs /></RushFrame>,
+  rushChampsBattle: () => <RushFrame><BattleScene is="battle" champs /></RushFrame>,
   rushEnd: () => <RushFrame><BattleScene is="end" /></RushFrame>,
   duelVersus: () => <DuelScene step="versus" />,
   duelVoting: () => <DuelScene step="voting" />,
@@ -1042,6 +1047,7 @@ export const VIEWS: Record<string, () => VNode> = {
   rushStart: () => <RushPages view="start" />,
   rushPieces: () => <RushPages view="pieces" />,
   rushPacks: () => <RushPages view="packs" />,
+  rushChamps: () => <RushFrame><ChampsScene /></RushFrame>,
   rushDeck: () => <RushPages view="deck" />,
   autochessStart: () => <AutoChessStartScene step={{ kind: "choose" }} />,
   autochessSearch: () => <AutoChessStartScene step={{ kind: "searching", waitedMs: 65_000 }} />,

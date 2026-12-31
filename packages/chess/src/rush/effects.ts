@@ -1,5 +1,5 @@
 import { RUSH } from "@chessroyale/core";
-import { countUnits, fileX, homeY, landing, LENGTH, putStatus, rewind, spawn, strike, turnHome, zap } from "./acts.ts";
+import { countUnits, fileX, homeY, landing, LENGTH, putStatus, repaint, rewind, spawn, strike, turnHome, zap } from "./acts.ts";
 import { draw } from "./sim.ts";
 import { FILES, SQUARE, type Battle, type CardEffect, type RushEvent, type Side, type Unit } from "./types.ts";
 import { baseDef, forward, isHero, unitDef, untouchable } from "./units.ts";
@@ -68,9 +68,7 @@ function run(b: Battle, ev: RushEvent[], side: Side, file: number, e: CardEffect
       const joined: Unit[] = [];
       for (const u of near.slice(0, e.count)) {
         if (countUnits(b, side) >= RUSH.maxUnits) break;
-        u.side = side;
-        u.dir = forward(side);
-        ev.push({ e: "turned", unit: u.id });
+        repaint(ev, u, side);
         joined.push(u);
       }
       return joined;

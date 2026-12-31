@@ -1,3 +1,4 @@
+import { dropLooks, loadLooks, lookSteps } from "./champ-fx/index.ts";
 import { dropHeroes, effectSteps, figureSteps, heroIn, heroSteps, loadHeroes } from "./figures/index.ts";
 import { rushSoundSteps } from "./sounds.ts";
 
@@ -53,16 +54,16 @@ export function paced(to: Pace | null): void {
   timer = to ? setTimeout(go) : undefined;
 }
 
-/** The heroes to make, the likeliest to be played first. */
+/** The heroes or champions to make, the likeliest to be played first, each with all he throws and lays down. */
 export function heroesNext(ids: readonly string[]): void {
   order = ids;
   for (const id of ids) {
     if (asked.has(id)) continue;
     asked.add(id);
-    void loadHeroes([id]).then(() => {
+    void Promise.all([loadHeroes([id]), loadLooks([id])]).then(() => {
       // (It wouldn't come: it's asked for again next time.)
       if (!heroIn(id)) return void asked.delete(id);
-      heroes.set(id, heroSteps(id));
+      heroes.set(id, [...heroSteps(id), ...lookSteps([id], 40)]);
       if (pace && timer === undefined) timer = setTimeout(go);
     });
   }
@@ -79,6 +80,7 @@ export function warm(ids: readonly string[]): void {
 /** Lets go of every hero but these. */
 function only(ids: readonly string[]): void {
   dropHeroes(ids);
+  dropLooks(ids);
   for (const id of asked) if (!ids.includes(id)) (asked.delete(id), heroes.delete(id));
 }
 /** Rush is left: nothing more is made, and its heroes go. */
@@ -87,11 +89,12 @@ export function rest(): void {
   only([]);
 }
 
-/** A battle with these heroes begins: any other hero is let go of. Settles once what every battle needs is here. */
-export function ready(ids: readonly string[]): Promise<void> {
+/** A battle with these heroes begins: any other hero is let go of. Settles once what every battle needs is here, and what this one needs too (`more`). */
+export function ready(ids: readonly string[], more: Steps = []): Promise<void> {
   only(ids);
   return new Promise((done) => {
     waiting.push(done);
     paced("wait");
+    first!.push(...more);
   });
 }

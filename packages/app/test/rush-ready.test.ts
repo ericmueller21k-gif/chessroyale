@@ -11,6 +11,7 @@ vi.mock("../src/rush/figures/index.ts", () => ({
   heroSteps: (id: string) => [1, 2].map((n) => () => made.push(`${id} ${n}`)),
   loadHeroes: async (ids: string[]) => ids.forEach((id) => id !== "missing" && here.add(id)),
 }));
+vi.mock("../src/rush/champ-fx/index.ts", () => ({ loadLooks: async () => {}, lookSteps: () => [], dropLooks: () => {} }));
 vi.mock("../src/rush/sounds.ts", () => ({ rushSoundSteps: () => [() => made.push("sound")] }));
 
 describe("Rush's pictures, made ahead", () => {

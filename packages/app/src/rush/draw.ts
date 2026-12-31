@@ -1,5 +1,6 @@
 import { FILES, RANKS, SQUARE, TICK_MS, type CardDef, type PieceId, type RushEvent, type Side, type Unit, type UnitKind } from "@chessroyale/chess/rush";
 import { ACT_MS, BOLT_MS, CRY_MS, EFFECTS, GOING_MS, HERO_DROP_MS, HERO_GOING_MS, HERO_LANDS, POINTS_MS, WALK_MS, WOKEN_MS, crankAt, drawBolt, drawEffect, drawFigure, drawHero, drawPoints, drawWall, heroIn, isDrawn, type EffectId, type FigureLook, type FigureState } from "./figures/index.ts";
+import { Stage, type View } from "./champ-fx/stage.ts";
 import { EASE_MS, GAITS, LEAP_MS, coilOf, PIECE_SIZE, STAGGER, Sharpness, TIRED_STEPS, reachesOf, recoil, squash, stanceOf, type Met } from "./feel.ts";
 import { heroReady } from "./ready.ts";
 import { unitDef, upgradesOf } from "./rules.ts";
@@ -118,6 +119,8 @@ export class Painter {
   private refusedAt = NEVER;
   private shakeAt = NEVER;
   private shake = 0;
+  /** The champions, and all they throw, lay down and build. */
+  private stage = new Stage();
 
   constructor(private canvas: HTMLCanvasElement) {
     this.g = canvas.getContext("2d")!;
@@ -147,6 +150,7 @@ export class Painter {
 
   hear(events: readonly RushEvent[], run: Runner, now: number, met: readonly Met[] = []): void {
     const at = now;
+    this.stage.hear(events, run.battle, now);
     // (A blow, or only the wear of pushing, which the rules sum up every half second?)
     const sudden = events.some((e) => e.e === "burst" || e.e === "zapped" || e.e === "acted" || e.e === "card");
     const effect = (id: EffectId, x: number, y: number, side: Side = 0, big?: number, wait = 0) => this.add({ kind: "effect", id, x, y, side, big, at: at + wait });
@@ -246,6 +250,15 @@ export class Painter {
     const { g } = this;
     const b = run.battle;
     this.ms = ms;
+    this.shakeAt = Math.max(this.shakeAt, this.stage.shook);
+    const { dpr } = this;
+    const view: View = {
+      g, sq: this.sq * dpr, x: (x) => this.px(x) * dpr, y: (y) => this.py(y) * dpr, b, part: run.part, now,
+      seen: (id) => {
+        const l = this.looks.get(id);
+        return l && l.x === l.x ? { x: l.x + l.aside * SQUARE, y: l.y } : undefined;
+      },
+    };
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     g.clearRect(0, 0, this.w, this.h);
     this.shake = now >= this.shakeAt && now - this.shakeAt < 180 ? Math.sin(now / 11) * 2.5 * (1 - (now - this.shakeAt) / 180) : 0;
@@ -268,6 +281,7 @@ export class Painter {
     this.arrow(1, now);
     this.arrow(0, now);
     this.effects(now, true);
+    this.raw(() => this.stage.ground(view));
     let falling = 0;
     for (const f of this.fallen) {
       if (now - f.at >= (isDrawn(f.kind) ? GOING_MS : HERO_GOING_MS)) continue;
@@ -276,7 +290,8 @@ export class Painter {
       this.figure(f.kind, f.side, "going", now - f.at, this.px(f.x), this.py(f.y) + this.sq * (FEET - away), f.up, 0, 0, 1, 1);
     }
     this.fallen.length = falling;
-    let walls = b.walls.length ? [...b.walls].sort((p, q) => q.y - p.y) : [];
+    // (A champion's own walls are the stage's.)
+    let walls = b.walls.length ? b.walls.filter((w) => !w.look).sort((p, q) => q.y - p.y) : [];
     const before = (y: number) => {
       while (walls.length && walls[0]!.y >= y) {
         const w = walls[0]!;
@@ -287,22 +302,27 @@ export class Painter {
           for (let f = 0; f < FILES; f++) drawWall(this.g, { side: w.side, px: this.sq * this.dpr, x: this.px(f * SQUARE + 500) * this.dpr, y: (this.py(w.y) + this.sq * 0.2) * this.dpr, worn: 1 - w.hp / whole });
         });
       }
+      this.raw(() => this.stage.standing(y));
     };
     // (Who stands behind whom changes only as the rules step.)
     if (this.steppedAt !== run.battle.tick) this.stagger(now);
     this.steppedAt = run.battle.tick;
-    // (Those that have stopped lie under those that walk, or a pile of them hides who's coming. Between walls each is in its own place.)
-    const flat = !walls.length;
-    if (flat) for (const u of this.order) if (u.wind <= 0) this.unit(run, u, now);
+    const deep = (u: Unit) => this.stage.depth(u, b);
+    if (b.champs.length || b.walls.length) this.order.sort((p, q) => deep(q) - deep(p) || p.id - q.id);
+    // (Those that have stopped lie under those that walk, or a pile of them hides who's coming. Between walls, and beside a champion, each is in its own place.)
+    const flat = !b.walls.length;
+    const lies = (u: Unit) => flat && u.wind <= 0 && !b.champs.some((c) => Math.abs(c.x - u.x) < 2 * SQUARE && Math.abs(c.y - u.y) < 2 * SQUARE);
+    for (const u of this.order) if (lies(u)) this.unit(run, u, now);
     for (const u of this.order) {
-      if (flat && u.wind <= 0) continue;
-      before(u.y);
+      if (lies(u)) continue;
+      before(deep(u));
       this.unit(run, u, now);
     }
     before(-SQUARE);
     this.leave(now);
 
     this.effects(now, false);
+    this.raw(() => this.stage.air(view));
   }
 
   private steppedAt = -1;
@@ -386,7 +406,15 @@ export class Painter {
       : u.against !== undefined || u.on.some((o) => o.effect === "shoved") ? "push" : u.resting ? "rest" : now - l.born < CRY_MS && l.leaps ? "cry" : low ? "tired" : "walk";
     if (state !== l.state) ((l.state = state), (l.since = now));
     const steel = upgradesOf(run.battle, u.side, u.kind);
-    const look: FigureLook | undefined = frozen ? "frozen" : now - l.hurt < 70 ? "flash" : steel > 1 ? "gold" : steel ? "steel" : undefined;
+    // (What a champion put on it may color it, lift it, and be drawn by his own hand.)
+    let [painted, lifted, iced]: [FigureLook | undefined, number, boolean] = [undefined, 0, false];
+    for (const o of u.on) {
+      const by = this.stage.dress(o);
+      if (o.effect === "frozen" && !by.own) iced = true;
+      painted ??= by.look;
+      lifted = Math.max(lifted, by.lift);
+    }
+    const look: FigureLook | undefined = painted ? painted : iced ? "frozen" : now - l.hurt < 70 ? "flash" : steel > 1 ? "gold" : steel ? "steel" : undefined;
 
     // How it stands: its own gait, squashed by a blow and knocked back a little.
     const gait = !hero && (state === "walk" || state === "cry") && !frozen ? stanceOf(u.kind as PieceId | "tiny", l.went) : { up: 0, side: 0, tall: 1 };
@@ -423,7 +451,7 @@ export class Painter {
       else tall *= squash(born - LEAP_MS, 0.55);
     } else if (!hero && born < 190) grow = 0.72 + 0.28 * easeOut(born / 190) + Math.sin((born / 190) * Math.PI) * 0.16;
     x += side * sq;
-    y -= over * sq;
+    y -= (over + lifted) * sq;
 
     const alpha = hidden ? 0.35 : 1;
     const big = hero ? 1.6 : 1;
@@ -438,7 +466,7 @@ export class Painter {
     // (Slowed, hasted or strong: a ring on the ground behind its feet.)
     for (const o of u.on) {
       const ring = RINGS[o.effect];
-      if (!ring) continue;
+      if (!ring || this.stage.dress(o).own) continue;
       g.strokeStyle = ring;
       g.lineWidth = 2;
       g.beginPath();
@@ -482,7 +510,7 @@ export class Painter {
   private wears(u: Unit, x: number, y: number, big: number, now: number, under: boolean): void {
     for (const o of u.on) {
       const id = WORN[o.effect];
-      if (id && EFFECTS[id].under === under) this.raw(() => drawEffect(this.g, { id, t: now, px: this.sq * this.dpr, x: x * this.dpr, y: y * this.dpr, side: u.side, big }));
+      if (id && EFFECTS[id].under === under && !this.stage.dress(o).own) this.raw(() => drawEffect(this.g, { id, t: now, px: this.sq * this.dpr, x: x * this.dpr, y: y * this.dpr, side: u.side, big }));
     }
   }
   /** Draws in the screen's own pixels: the figures copy their pictures to whole ones. */
@@ -600,5 +628,6 @@ export class Painter {
     this.fallen.length = 0;
     this.leaving.length = 0;
     this.wallHp.clear();
+    this.stage.clear();
   }
 }
