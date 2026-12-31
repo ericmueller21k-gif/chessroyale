@@ -59,7 +59,7 @@ type Slot = { x: number; y: number; s: number };
 type Rows = { tag: number; big: number; hearts: boolean };
 const PHONE: Rows = { tag: 16, big: 0.8, hearts: true };
 /** A computer's (Eric, Nov 16): its bottom edge and middle where phase 1's board's were (the dock under it). */
-const DESK: Rows = { tag: 20, big: 0.755, hearts: false };
+const DESK: Rows = { tag: 20, big: 0.758, hearts: false };
 /** `--edge` (styles.css), and a board's hearts with the gap before them, as a share of it (.rc-hearts). */
 const EDGE = 7;
 const HEARTS = 1 / 8 + 0.012;
