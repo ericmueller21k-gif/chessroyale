@@ -17,7 +17,7 @@ describe("a turned piece", () => {
   it("winds itself up over the last second before it turns forward: seen more and more, and heard once", () => {
     const heard: number[] = [];
     const run = new Runner(1, [[], []], "easy", (_e, _met, coils) => heard.push(...coils.map((u) => u.id)));
-    const q = Object.assign(put(run.battle, 0, "queen", 4000), { dir: -1, next: RUSH.queen.back });
+    const q = Object.assign(put(run.battle, 0, "queen", 4000), { dir: -1, back: RUSH.queen.back });
     const seen: number[] = [];
     while (q.dir === -1 && seen.length < 200) (run.stepOnce(), seen.push(coilOf(q)));
     expect(q.dir).toBe(1);
