@@ -5,121 +5,111 @@ which ways to play are too strong or too weak. They don't say what is fun.
 
 - **Run it:** `npx tsx packages/sim/scripts/rush-balance.ts <table> [battles a pair] [setting=value ...]`. The tables are named at the top of
   that file. `SHIFT=8000000` picks other battles than the ones the numbers were tuned on, and every table here is from that run.
-- **How sure:** a row against one opponent is good to about 5 points at 100 battles, 3.5 at 200, 2.5 at 400 and 2 at 800. A "mean" is good to
-  about 2.
-- **Built on** the rules on `claude/rush-pieces`. A change to the battle, the computer or the cards needs the tables run again.
+- **How sure:** a row against one opponent is good to about 5 points at 100 battles, 3.5 at 200 and 2.5 at 400. A "mean" is good to about 2.
+- **Built on** tap to send: a tap sends a piece for one fixed cost with one full wind. The tables from the holding game are in this file's
+  history. A change to the battle, the computer or the cards needs the tables run again.
 
 ## The goals
 
 | Goal | Now |
 |---|---|
-| Every piece as a side's main one, 42 to 58% | 43 to 53%, and 42 to 55% in a last run on the finished code (the queen was 25 to 39% and the broker 29 to 33%, the knight and the jester up to 65%) |
-| One piece over and over against normal, under 40% | The broker and the bishop are the most, at 24% (the broker had 20 to 30% in other runs) |
-| A beginner wins 65 to 75% on easy, 25 to 35% on normal | 72% and 32% |
-| A good player wins 45 to 55% on hard | 50% (49 to 51% in other runs) |
-| Two good players: 3 to 4.5 minutes, at most 25% to the whistle | Half are over by 4.0 minutes, 17% go to the whistle (4.1 and 21% in another run) |
-| No kind of deck over 60% | The most is upgrades at 58%. Holding and turning came down from 63 to 46% |
-| No way to play beats all the others | One file that answers is at 59% and beats none by a clear margin |
-| A comeback from 8 behind, 1 in 5 | 21% (16 to 20% in three other runs) |
+| Every piece as a side's main one, 42 to 58% | 42 to 52% for ten of the twelve. **The pawn and the bishop miss it, at 38%** |
+| One piece over and over against normal, under 40% | The fork is the most, at 36%, then the passed pawn at 31% |
+| A beginner wins 65 to 75% on easy, 25 to 35% on normal | 75% and 31% |
+| A good player wins about half on hard | 54% |
+| Two good players: 3 to 4.5 minutes, at most 25% to the whistle | Half are over by 3.2 minutes, 5% go to the whistle |
+| Any two the same: 3 minutes or more | Hard against itself 3.3 minutes. **Easy and normal against themselves miss it, at 2.2 and 2.4** |
+| A beginner's battles: 3 minutes or more | **Missed:** half are over by 1.7 to 1.8 minutes at every level |
+| No kind of deck over 60% | The most is upgrades at 56% |
+| No way to play beats all the others | **Missed, by a little:** defending wins 54% or more against each |
+| A comeback from 8 behind, 1 in 5 | 22% |
+
+**What would make a beginner's battles longer** (100 battles each): first to 31 instead of 21 makes them 2.4 to 2.6 minutes, but two good players
+then take 4.5 and a third of their battles go to the whistle. A meter that fills a fifth slower makes them 1.9 to 2.2, and the levels need tuning
+again. Neither is in: the score to win is the director's call.
 
 ## Pieces
 
-Wins against a good player by one who mostly sends that piece. Before: 200 battles on the numbers at 9511fd7eb. Now: 800 battles nothing was
-tuned on.
-
-| | before | now | | before | now |
+| | cost of 10 | main piece, wins | | cost of 10 | main piece, wins |
 |---|---|---|---|---|---|
-| Pawn | 36 | 44 | King | 56 | 46 |
-| Passed pawn | 47 | 49 | Jester | 57 | 45 |
-| Knight | 64 | 53 | Clock | 45 | 44 |
-| Bishop | 47 | 53 | Hand | 48 | 47 |
-| Rook | 47 | 43 | Fork | 44 | 43 |
-| Queen | 25 | 47 | Broker | 29 | 43 |
+| Pawn | 1 | 38 | King | 7 | 52 |
+| Passed pawn | 1 | 43 | Jester | 2 | 45 |
+| Knight | 3.5 | 44 | Clock | 2 | 43 |
+| Bishop | 2.5 | 38 | Hand | 1 | 43 |
+| Rook | 8 | 45 | Fork | 2.5 | 44 |
+| Queen | 9 | 49 | Broker | 3 | 42 |
 
-(The before report had the queen, the rook and the broker at 39, 39 and 33% and the jester at 65%, on other battles. Most are under 50 because a
-side that mostly sends one piece is easier to answer than one that sends a mix.)
+Wins against a good player by one who mostly sends that piece, 400 battles nothing was tuned on. They are nearly all under 50 because a side
+that leans on one piece loses to a side that mixes them. The pieces are within 14 points of each other.
 
-In that last run, 400 other battles each, the fork and the broker were lowest at 42% and the knight highest at 55%. Those two have the least room.
+**Is there always something worth tapping?** Yes. A good player's meter can pay for a piece 94% of the time, and for four or more kinds 75% of
+the time. When it can't, the longest wait for a pawn is 1.9 seconds. Good players tap about 20 times a minute and beginners about 16.
 
-**Why each one won or lost, and what changed**
+**Is saving for a queen a real choice?** Yes. She costs 9 of 10, which takes about 10 seconds to save from a starting meter of 4. A side that
+saves for her again and again wins 49%, more than any piece but the king. A good player who mixes sends one about every other battle.
 
-- **The queen** met a jester three times in five. It turned her, and she walked home for 9 points to the other side: a third of all queens ended
-  that way. Now a queen that's turned comes back by herself after 2 seconds, and nothing turns her twice. She has twice the life, hits harder and
-  takes most of a bar to send. One rook still holds her, and so does another queen. Three clocks or five pawns stop her too.
-- **The broker** met a fork three times in four and was zapped before its second pawn. It has more life, hits back, and makes a pawn every 2
-  seconds instead of 3, and a tiny pawn lives through one zap. A tiny pawn that crosses gives no bar back any more. With it, a row of cheap
-  brokers paid for itself and beat the normal computer 71 to 82% of the time.
-- **The rook** died to clocks half the time. It has more life, and it no longer uses twice the wind while it shoves.
-- **The jester** was the answer to a queen, a bishop and a clock at once. The queen's rule took one of those away. A turn takes less of its wind,
-  so it still beats a line of pawns.
-- **The knight** is slower and costs more. Price alone changed little: it was too fast to answer in time.
-- **The pawn** walks faster, pushes harder and costs less. The push is what helps a line of three: price alone moved it little.
-- **The clock** goes off where it stands when a stomp or a jester would have turned it. A king used to send it home for 2 points.
-- **The king, hand and fork** have more life and cost less. **The bishop** is a little faster and costs about the same.
-
-**What answers each piece** (the same bar spent on its file, or for a bishop on the file it will be on; at least 9 stops in 10)
+**What answers each piece** (sent about a second later on its file, or for a bishop on the file it will be on; it stops at least 8 in 10)
 
 | | stopped by |
 |---|---|
-| Pawn | a pawn, rook, queen, king, clock, fork, broker |
-| Passed pawn | two pawns, a passed pawn, hand, fork, rook, queen, king |
-| Knight | a king, four pawns, three clocks, two forks |
-| Bishop | a fork, jester, king, rook, two clocks |
-| Rook | nearly anything once its wind is out: it needs a hand |
-| Queen | a rook, a queen, three clocks |
-| King | a rook, queen, four pawns, two clocks |
-| Jester | a fork, rook or clock, about half the time each as it wanders. In real battles about 9 in 10 never cross |
-| Clock | a king, rook, two pawns, a fork |
-| Hand | a pawn, a fork, and most others |
-| Fork | a clock, rook, queen, king |
-| Broker | a fork, rook, king, queen |
+| Pawn | a pawn, clock, fork, broker, king, rook, queen |
+| Passed pawn | nearly any piece sent at once, and nothing alone sent 3 seconds late |
+| Knight | a king or three pawns |
+| Bishop | a pawn, jester, fork, broker or two hands, on the right file |
+| Rook | a broker, five pawns, three forks, four clocks |
+| Queen | a rook, five pawns, three forks or brokers, four clocks or jesters |
+| King | a clock, fork, broker, five pawns, three jesters |
+| Jester | a king (85%). A clock stops about half. In real battles three in four never cross |
+| Clock | a pawn, hand, fork |
+| Hand | a pawn, a hand, a passed pawn, a clock, a fork |
+| Fork | a clock, a rook, a queen |
+| Broker | a pawn, a fork, a rook |
 
-**One rule for lines:** only the two strongest pieces of a line push. Without it, the stronger rook and cheaper hand made one file win 74% on
-average.
+**The jester has only one clean answer,** short of the two every piece should have.
 
 ## The computer
 
-400 battles each: the row's wins.
+300 battles each: the row's wins.
 
 | | easy | normal | hard |
 |---|---|---|---|
-| A beginner | 72% | 32% | 2% |
-| A good player | 100% | 99% | 50% |
+| A beginner | 75% | 31% | 8% |
+| A good player | 99% | 94% | 54% |
 
-Normal beats easy 90% and hard beats normal 98%. Its answers were tried one by one against each piece sent over and over, and it now uses the
-ones that worked: a king for a pawn and a clock, a fork for a bishop and a broker, a hand for a passed pawn, a clock for a fork. It used to send
-a pawn at a broker, which never stops one. The good small player learned the same answers.
+Normal beats easy 85% and hard beats normal 93%.
 
-One piece over and over, 100 battles each:
+One piece over and over, 80 battles each:
 
 | | normal | easy | | normal | easy |
 |---|---|---|---|---|---|
-| Pawn | 15% | 90% | King | 10% | 76% |
-| Passed pawn | 0% | 26% | Jester | 2% | 13% |
-| Knight | 4% | 22% | Clock | 4% | 76% |
-| Bishop | 24% | 38% | Hand | 1% | 45% |
-| Rook | 0% | 0% | Fork | 4% | 80% |
-| Queen | 0% | 4% | Broker | 24% | 97% |
+| Pawn | 24% | 68% | King | 0% | 4% |
+| Passed pawn | 31% | 98% | Jester | 13% | 18% |
+| Knight | 11% | 43% | Clock | 0% | 35% |
+| Bishop | 21% | 56% | Hand | 0% | 78% |
+| Rook | 15% | 60% | Fork | 36% | 54% |
+| Queen | 6% | 24% | Broker | 15% | 38% |
 
-**It opens early and keeps going.** Its first piece leaves 3 to 4.5 seconds in at every level, and after that it sends a light piece when it has
-been quiet for about 4 seconds. Fewer than 1 in 100 quiet spells last over 6 seconds while its bar can pay, and the longest in 360 battles was
-9.3. Before, its first piece could take 23 seconds. Those light pieces used up the bar normal needs for its forks, and a row of brokers beat it
-about half the time. It now picks the wrong answer less often (14% instead of 22%), plays half as many cards, and winds most of its light pieces
-too little to cross, which keeps it as easy for a beginner as it was.
+**It opens early and keeps going.** Its first piece leaves about 3.3 seconds in at every level, 4.1 at the latest. On normal and hard about 1
+quiet spell in 100 lasts over 6 seconds while its meter can pay. On easy 3 in 10 do, nearly all of them 6.3 to 6.5 seconds. The longest in 360
+battles was 13.9. It can't tease with half-wound pieces any more, so what keeps normal beatable is that it picks the wrong answer more often
+(40% instead of 14%) and rests longer between attacks.
 
 ## Ways to play
 
-100 battles a pair, the row's wins.
+80 battles a pair, the row's wins.
 
 | | mean | worst |
 |---|---|---|
-| One file, and it answers | 59 | 50 |
-| Good (a bit of everything) | 55 | 43 |
-| Defends | 54 | 35 |
-| Many cards, played as soon as it can | 49 | 32 |
-| Heroes (a deck of them, and it saves up for them) | 48 | 35 |
-| Spreads out, and it answers | 46 | 36 |
-| No cards | 39 | 31 |
+| Defends | 66 | 54 |
+| Good (a bit of everything) | 58 | 41 |
+| No cards | 55 | 31 |
+| Heroes (a deck of them, and it saves up for them) | 54 | 38 |
+| One file, and it answers | 51 | 40 |
+| Spreads out, and it answers | 41 | 23 |
+| Many cards, played as soon as it can | 25 | 20 |
+
+**Two things to watch.** Defending wins against everyone, though only 59% against a good player. And playing every card the moment it can be paid
+for is now a losing habit, because a tap on a piece is always there for the same meter.
 
 ## Decks
 
@@ -127,31 +117,29 @@ The same good player with each, 100 battles a pair.
 
 | | mean | worst |
 |---|---|---|
-| Upgrades | 58 | 52 |
-| Actions | 57 | 44 |
-| Ready-made | 53 | 47 |
-| Low level only | 51 | 45 |
-| Holding and turning | 46 | 34 |
-| Heroes | 46 | 35 |
-| No cards | 39 | 27 |
+| Upgrades | 56 | 44 |
+| Holding and turning | 54 | 36 |
+| Ready-made | 53 | 48 |
+| Heroes | 51 | 38 |
+| Low level only | 49 | 37 |
+| Actions | 48 | 41 |
+| No cards | 39 | 29 |
 
-**Two card prices moved with the pieces.** Stronger pieces made saving up for a hero a losing plan (35%), so a hero costs mostly 6 instead of 8.
-Stronger pieces also made upgrades win 61%, so each costs a little more.
+**Card prices moved with the pieces.** A hero costs mostly 7, because at 6 a deck of them won 65%. An action costs about a third less than what it
+does is worth, because at full price a deck of them won 36%. A card that sends pieces costs about what the taps would.
 
 ## What was tried and dropped
 
-- **A clock as the good player's answer to a knight:** the knight won 84%.
-- **A stronger clock, or a cheaper one, against a king:** no help until a turned clock went off.
-- **A cheaper broker, or more life alone:** each made it no better as a main piece, or let a row of them beat normal.
-- **Pawns with more life than a clock's burst:** they won, and the clock lost its job.
-- **Three pushing in a line instead of two:** no different from all of them.
-- **A pawn, a king or a clock as the computer's answer to a tiny pawn:** brokers beat normal 57 to 77%. The fork stays.
-- **From the round before:** a bar that fills faster past the middle, pieces that push harder the farther they've come, winning a fight taking
-  wind, and half points for a piece that goes back home. None helped.
+- **A fork at 2 of 10:** it shut out pawns and brokers, and forks alone beat normal every time. At 2.5 it does neither.
+- **A clock at 1.5:** clocks alone beat normal about half the time.
+- **A knight at 4:** too pricey a piece to lean on (33 to 40%).
+- **Pawns with more life than a clock's burst takes:** the clock lost its job.
+- **A jester that turns knights in mid-hop:** knights fell to 21%. A knight with a hop left now goes over a jester, and one with none is turned.
+- **A tougher fork as the answer to everything:** every runner lost, down to 26%.
 
 ## What the small players can't tell you
 
-- **Hands.** They hold and let go exactly when they mean to. A person winds too long, misses the file and looks at the wrong side.
+- **Hands.** They tap exactly when they mean to. A person taps the wrong piece, misses the file and looks at the wrong side.
 - **What's noticed.** They see every piece after a set delay. A person misses one under a hero, or in a crowd.
 - **Learning.** They never adapt. A person who loses to the same thing three times finds the answer, or finds something none of these do.
 - **The cards.** They play a card by a rough worth. A clever pair of cards is beyond them, so a combo could be stronger than any table here

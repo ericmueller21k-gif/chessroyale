@@ -11,4 +11,4 @@ piece won or lost.
 - **The computer's answers** are the ones that won when each was tried against each piece.
 - **The computer opens 3 to 5 seconds in and sends a light piece when it has been quiet for about 4 seconds** (the director's call). It used to
   wait up to 23 seconds.
-- **Heroes cost mostly 6** (8 before) and upgrades a little more, to keep up with the pieces. These two prices are the cards' own.
+- **Heroes cost mostly 6** (8 before, and 7 since a tap sends a piece) and upgrades a little more, to keep up with the pieces. These two prices are the cards' own.
