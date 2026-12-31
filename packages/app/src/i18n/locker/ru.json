@@ -60,7 +60,6 @@
   "locker.noneTrade": "Ничего здесь нельзя обменять.",
   "locker.noneEtched": "Ни на чём здесь нет гравировки.",
   "locker.empty": "Предметов тут пока нет. Открой кейс!",
-  "locker.tile": "{item}, {finish}.",
   "locker.tileFinish": "{color}, чистота {purity}",
   "locker.tileHunchess": "Золото и чёрный HunChess, не для обмена",
   "locker.tileHidden": "{item}, скрыто костюмом",

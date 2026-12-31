@@ -31,7 +31,6 @@
   "champions.noReturns": "No se pueden devolver ni intercambiar.",
   "champions.noOpening": "Revisa tu conexión, recarga la página y vuelve a intentarlo. No se gastó ninguna moneda.",
   "champions.reload": "Recarga para ver tu nuevo campeón.",
-  "champions.noBuying": "En tu país no se pueden comprar campeones con monedas.",
   "champions.newOne": "Tu nuevo campeón",
   "champions.got": "Recibiste a {name}, color: {color}.",
   "champions.chance": "{chance} de probabilidad",

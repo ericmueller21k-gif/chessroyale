@@ -71,7 +71,6 @@
   "common.rankFirstGames": "Primeras {n} partidas",
   "common.newRank": "Nuevo rango: {rank}",
   "common.dontShowAgain": "No volver a mostrar",
-  "common.offline": "Sin conexión.",
   "common.partyFailed": "No se pudo crear el grupo.",
   "common.leftMatch": "Saliste de esa partida.",
   "common.promoteTo": "Coronar en",

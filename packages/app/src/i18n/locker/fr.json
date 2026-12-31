@@ -60,7 +60,6 @@
   "locker.noneTrade": "Rien ici ne peut être échangé.",
   "locker.noneEtched": "Rien ici n'a de gravure.",
   "locker.empty": "Pas encore d'objets ici. Ouvrez une caisse !",
-  "locker.tile": "{item}, {finish}.",
   "locker.tileFinish": "{color}, pureté {purity}",
   "locker.tileHunchess": "HunChess or et noir, lié à vous",
   "locker.tileHidden": "{item}, caché par votre tenue",

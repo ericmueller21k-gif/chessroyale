@@ -71,7 +71,6 @@
   "common.rankFirstGames": "Первые {n} партий",
   "common.newRank": "Новый ранг: {rank}",
   "common.dontShowAgain": "Больше не показывать",
-  "common.offline": "Нет соединения.",
   "common.partyFailed": "Не вышло создать пати.",
   "common.leftMatch": "Этот матч уже без тебя.",
   "common.promoteTo": "Превратить в",

@@ -60,7 +60,6 @@
   "locker.noneTrade": "Nichts hier ist tauschbar.",
   "locker.noneEtched": "Nichts hier hat eine Gravur.",
   "locker.empty": "Noch keine Items aus Kisten. Öffne eine!",
-  "locker.tile": "{item}, {finish}.",
   "locker.tileFinish": "{color}, Reinheit {purity}",
   "locker.tileHunchess": "HunChess Gold und Schwarz, nicht tauschbar",
   "locker.tileHidden": "{item}, von deinem Outfit verdeckt",

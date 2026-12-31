@@ -60,7 +60,6 @@
   "locker.noneTrade": "Nothing here can be traded.",
   "locker.noneEtched": "Nothing here has an etching.",
   "locker.empty": "No crate items here yet. Open a crate!",
-  "locker.tile": "{item}, {finish}.",
   "locker.tileFinish": "{color}, purity {purity}",
   "locker.tileHunchess": "HunChess gold and black, not tradeable",
   "locker.tileHidden": "{item}, hidden by your outfit",

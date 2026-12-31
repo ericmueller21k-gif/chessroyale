@@ -31,7 +31,6 @@
   "champions.noReturns": "Random champions can't be returned or traded.",
   "champions.noOpening": "Check your connection, reload the page and try again. No coins were spent.",
   "champions.reload": "Reload to see your new champion.",
-  "champions.noBuying": "Champions can't be bought with coins in your country.",
   "champions.newOne": "Your new champion",
   "champions.got": "You got {name} in {color}.",
   "champions.chance": "{chance} chance",

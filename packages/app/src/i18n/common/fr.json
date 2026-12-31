@@ -71,7 +71,6 @@
   "common.rankFirstGames": "{n} premières parties",
   "common.newRank": "Nouveau rang : {rank}",
   "common.dontShowAgain": "Ne plus afficher",
-  "common.offline": "Vous êtes hors ligne.",
   "common.partyFailed": "Impossible de créer un groupe.",
   "common.leftMatch": "Vous avez quitté cette partie.",
   "common.promoteTo": "Promouvoir en",

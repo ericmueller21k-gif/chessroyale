@@ -31,7 +31,6 @@
   "champions.noReturns": "Случайный чемпион: без возврата и обмена.",
   "champions.noOpening": "Проверь связь, обнови страницу и попробуй ещё раз. Монеты не потрачены.",
   "champions.reload": "Обнови страницу, чтобы увидеть нового чемпиона.",
-  "champions.noBuying": "В твоей стране чемпионов нельзя купить за монеты.",
   "champions.newOne": "Твой новый чемпион",
   "champions.got": "Твой чемпион: {name}, цвет: {color}.",
   "champions.chance": "шанс {chance}",

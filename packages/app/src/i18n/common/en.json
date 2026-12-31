@@ -71,7 +71,6 @@
   "common.rankFirstGames": "First {n} games",
   "common.newRank": "New rank: {rank}",
   "common.dontShowAgain": "Don't show this again",
-  "common.offline": "You're offline.",
   "common.partyFailed": "Couldn't make a party.",
   "common.leftMatch": "You left that match.",
   "common.promoteTo": "Promote to",
