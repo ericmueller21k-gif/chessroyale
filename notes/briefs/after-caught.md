@@ -1,5 +1,8 @@
 # Build: what happens once the anti-cheat is sure
 
+> **Changed by Eric, Dec 31 (~23:10Z), newest wins:** everything looks and pays the same for them; from the lock on the account can't trade, gift or be in a party with others, and stays off everyone else's boards. In the gray area
+> nothing happens. Nothing is held or paid back. The texts are plain and true ("Trading isn't available right now."). What's below about holding rewards is no longer built.
+
 Eric, Dec 31, in his words: "the moment they're going to be in this other cheater queue, they're just going to be even more cheating against each other"; "they're not going to get banned. They're going to think that
 they got away with it"; "We should put them into that cheater queue only for a certain amount of time before … it's clear as day they're cheating"; "shut off their ability to earn points … they don't progress towards
 anything"; "on their computer, they will see where they are in the global ranking, but the actual global ranking, which we hold …"; "it's not just, like, we don't just measure the number of games, but … their move
