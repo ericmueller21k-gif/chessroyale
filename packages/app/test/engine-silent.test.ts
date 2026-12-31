@@ -1,8 +1,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS, DEVICE_ENGINES, RAID_SETTINGS, RANKED_1V1, type Settings } from "@chessroyale/core";
-import { legalMoves, type UciEngine } from "@chessroyale/chess";
+import { EngineGone, legalMoves, type UciEngine } from "@chessroyale/chess";
 import { BotDuel } from "../src/duel.ts";
-import { enginePool, ownEngine } from "../src/engine.ts";
+import { enginePool, engineSpeed, ownEngine, withSpares } from "../src/engine.ts";
 import { onCrash } from "../src/problems.ts";
 import { SoloMatch, loadOpenings } from "../src/solo.ts";
 import { SquadsClient } from "../src/squads.ts";
@@ -14,7 +14,7 @@ import { TwoBoardMatch, soloBoard } from "../src/two-boards.ts";
  * battle, a tower floor and a two-board floor stood on "scoring" or "… is thinking…" for good. It's started afresh (chess uci.ts, `work`);
  * here, every mode that plays on this device's engines goes on.
  */
-const { silentMs, silentAgainMs } = DEVICE_ENGINES;
+const { silentMs, silentAgainMs, sparesMs } = DEVICE_ENGINES;
 
 /** Stockfish's worker: each search answers at once with the moves asked for, or the first legal ones, best first; a dead one says nothing. */
 class FakeWorker {
@@ -229,22 +229,76 @@ describe("an engine silent once started afresh too", () => {
     pick(m);
     await until(() => m.phase.kind === "play" && board(m).history.length === 2, "your next turn, on the second engine", 15_000);
     expect(crashes).toEqual([]);
-    // (None left: its search, then the fresh one's.)
+    // (None left: 20 s for the engines after the first.)
     FakeWorker.none = true;
     const mine = pick(m);
-    await step(GONE - 2000);
+    await step(sparesMs - 2000);
     expect(crashes).toEqual([]);
     await step(4000);
     expect(crashes).toHaveLength(1);
     expect(["scoring", "boss"]).toContain(m.phase.kind);
     m.dispose();
-    // The page loaded again: the battle goes on with your move, then his.
+    // The page loaded again, its engines fresh: the battle goes on with your move, then his.
     FakeWorker.none = false;
+    for (const e of on) giveUp(e);
     const again = new SoloMatch(await engines(3), "Ann", ALONE, false, false);
     void again.resume(kept!);
     await until(() => again.phase.kind === "play" && board(again).history.length === 4, "your turn after his reply");
     expect(board(again).history[2]).toBe(mine);
     again.dispose();
+  });
+
+  // (One engine: its own two waits. More: 20 s for the rest together, not two waits each: the review's findings, 80 s with two and 160 with four.)
+  for (const [n, most] of [[1, 42], [2, 62], [4, 62]] as const)
+    it(`solo, ${n === 1 ? "its one engine" : `all ${n} of its engines`} dead: the page to reload within ${most} s`, async () => {
+      const m = new SoloMatch(await engines(n + 1), "Ann", ALONE, false, false);
+      m.start();
+      await until(() => m.phase.kind === "play", "your turn");
+      await step(1500);
+      FakeWorker.none = true;
+      pick(m);
+      const took = await until(() => crashes.length > 0, "the page to reload");
+      m.dispose();
+      expect(took).toBeLessThanOrEqual(most * 1000);
+      await step(120_000);
+      expect(crashes, "shown once").toHaveLength(1);
+    });
+
+  it("solo: a spare on a very slow phone isn't given up: a search counts as life, and a long one has its own first wait", async () => {
+    const none = vi.fn();
+    const answer = (ms: number) => new Promise((ok) => setTimeout(() => ok([]), ms));
+    // (The spare does one search at a time, as an engine does.)
+    let last: Promise<unknown> = Promise.resolve();
+    const spare = { topMoves: () => (last = last.then(() => answer(15_000))), scoreMovesAt: () => (last = last.then(() => answer(27_000))) };
+    const refuse = () => Promise.reject(new EngineGone());
+    const [first] = withSpares([{ topMoves: refuse, scoreMovesAt: refuse } as unknown as typeof spare, spare], none);
+    const done: number[] = [];
+    for (let i = 0; i < 3; i++) void first!.topMoves().then(() => done.push(Date.now()));
+    await step(46_000);
+    expect(done).toHaveLength(3);
+    void (first!.scoreMovesAt as (...a: unknown[]) => Promise<unknown>)("", [], 700_000).then(() => done.push(Date.now()));
+    await step(28_000);
+    expect(done).toHaveLength(4);
+    await step(60_000);
+    expect(none).not.toHaveBeenCalled();
+  });
+
+  it("the speed check: asked of the next engine when one refuses it, and afresh after none could", async () => {
+    await engines(3);
+    FakeWorker.none = true;
+    const refused = engineSpeed().then(() => "answered", () => "refused");
+    await step(2 * GONE + 5000);
+    expect(await refused).toBe("refused");
+    FakeWorker.none = false;
+    const [one] = await engines(3);
+    giveUp(one!);
+    const again = engineSpeed().then(() => "answered", () => "refused");
+    await step(1000);
+    expect(await again).toBe("answered");
+    // (Kept from there on: one check a page.)
+    const searches = FakeWorker.made.map((w) => w.searches);
+    await engineSpeed();
+    expect(FakeWorker.made.map((w) => w.searches)).toEqual(searches);
   });
 
   it("the pool and the engine of its own leave it out: the engines still here, or fresh ones", async () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS } from "@chessroyale/core";
 import { EngineGone, judgedBoard, legalMoves, runJudgeJob, type BoardScore, type ClientMessage, type EngineLike, type JudgeJob, type ScoreJob, type UciEngine } from "@chessroyale/chess";
 import { NetMatch } from "../src/net.ts";
@@ -125,5 +125,32 @@ describe("an engine of this judge's gone silent for good (uci.ts `gone`)", () =>
     const { asked, answered } = await judged(2, 2);
     expect(asked).toEqual([1, 1]);
     expect(answered).toEqual([]);
+  });
+
+  it("the host scoring: the engine still here scores every board; with none, or refused in one, nothing is sent and nothing is thrown", async () => {
+    const jobs = [0, 1, 2].map((boardId) => ({ ...job, boardId }));
+    const thrown = vi.fn();
+    process.on("unhandledRejection", thrown);
+    /** The boards sent, two engines asked: `gone` before it starts, or `refuses` in its first search. */
+    const boards = async (...how: ("fine" | "gone" | "refuses")[]) => {
+      const on = how.map((h) => {
+        const e = engine() as EngineLike & { gone: boolean };
+        e.gone = h === "gone";
+        if (h !== "fine") e.topMoves = async () => ((e.gone = true), Promise.reject(new EngineGone()));
+        return e as unknown as UciEngine;
+      });
+      const m = new NetMatch("TEST", "Ann", async () => on);
+      const sent: ClientMessage[] = [];
+      const it = m as unknown as { send: (msg: ClientMessage) => void; onMessage: (msg: unknown) => void };
+      it.send = (msg) => sent.push(msg);
+      it.onMessage({ t: "scoreRequest", key: "k", jobs, now: 0 });
+      await new Promise((ok) => setTimeout(ok, 20));
+      return sent.flatMap((x) => (x.t === "scores" ? x.boards.map((b) => b.boardId) : []));
+    };
+    expect(await boards("gone", "fine")).toEqual([0, 1, 2]);
+    expect(await boards("gone", "gone")).toEqual([]);
+    expect(await boards("refuses", "refuses")).toEqual([]);
+    process.off("unhandledRejection", thrown);
+    expect(thrown).not.toHaveBeenCalled();
   });
 });

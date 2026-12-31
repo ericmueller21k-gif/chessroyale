@@ -1,4 +1,4 @@
-import { EngineGone, UciEngine, type EngineLike, type MoveScore, type UciTransport } from "@chessroyale/chess";
+import { EngineGone, UciEngine, silentMs, type EngineLike, type MoveScore, type UciTransport } from "@chessroyale/chess";
 import { DEFAULT_SETTINGS, DEVICE_ENGINES, JUDGES } from "@chessroyale/core";
 import { captureWorkerError } from "./problems.ts";
 import { limitedGuest } from "./account.ts";
@@ -150,11 +150,28 @@ export async function ownEngine(): Promise<UciEngine> {
 export const SEARCHES = new Set<PropertyKey>(["topMoves", "topMovesAt", "scoreMoves", "scoreMovesAt", "analyse", "playAtElo"]);
 
 /**
- * Solo's engines, each handing a search it refuses (it's gone, uci.ts) to the next one here. None left: `none` is told, once, and the
- * search waits forever, so whatever awaits it ends there.
+ * Solo's engines, each handing a search it refuses (it's gone, uci.ts) to the next one here. None left, or none of them finishing a
+ * search for DEVICE_ENGINES.sparesMs (or a handed search's own first wait, if longer: a slow phone's healthy engine): `none` is told,
+ * once, and the search waits forever, so whatever awaits it ends there.
  */
 export function withSpares<E extends object>(engines: readonly E[], none: (e: EngineGone) => void): E[] {
   let told = false;
+  /** Seconds this page was awake with a search handed on and none finished (as uci.ts counts), and how many are handed on. */
+  let quiet = 0;
+  let handed = 0;
+  let limit = 0;
+  let tick: ReturnType<typeof setInterval> | undefined;
+  const over = (e: EngineGone) => {
+    clearInterval(tick);
+    if (!told) none(e);
+    told = true;
+  };
+  const handOn = (e: EngineGone, waitMs: number) => {
+    limit = Math.max(handed++ ? limit : DEVICE_ENGINES.sparesMs, waitMs);
+    if (handed > 1 || told) return;
+    quiet = 0;
+    tick = setInterval(() => (quiet += 1000) >= limit && over(e), 1000);
+  };
   return engines.map(
     (engine, i) =>
       new Proxy(engine, {
@@ -163,15 +180,22 @@ export function withSpares<E extends object>(engines: readonly E[], none: (e: En
           if (typeof v !== "function" || !SEARCHES.has(k)) return v;
           return async (...a: unknown[]) => {
             let gone: EngineGone | null = null;
-            for (const e of [engine, ...engines.slice(i + 1), ...engines.slice(0, i)])
-              try {
-                return await (Reflect.get(e, k) as (...a: unknown[]) => unknown).apply(e, a);
-              } catch (err) {
-                if (!(err instanceof EngineGone)) throw err;
-                gone = err;
-              }
-            if (!told && gone) none(gone);
-            told = true;
+            try {
+              for (const e of [engine, ...engines.slice(i + 1), ...engines.slice(0, i)])
+                try {
+                  const answer = await (Reflect.get(e, k) as (...a: unknown[]) => unknown).apply(e, a);
+                  quiet = 0;
+                  return answer;
+                } catch (err) {
+                  if (!(err instanceof EngineGone)) throw err;
+                  // (The searches with a budget of their own have it third, and their longest time fourth.)
+                  if (!gone) handOn(err, silentMs(typeof a[2] === "number" ? a[2] : 0, typeof a[3] === "number" ? a[3] : undefined));
+                  gone = err;
+                }
+            } finally {
+              if (gone && !--handed) clearInterval(tick);
+            }
+            over(gone!);
             return new Promise(() => undefined);
           };
         },
@@ -204,8 +228,20 @@ let speedCheck: Promise<number> | null = null;
  * judges, Squads' bot work), so the lobby gives faster devices more of the work.
  */
 export function engineSpeed(): Promise<number> {
-  speedCheck ??= enginePool().then(([engine]) => engine!.speed(JUDGES.benchNodes));
-  return speedCheck;
+  if (speedCheck) return speedCheck;
+  const asked = (speedCheck = (async () => {
+    // (One given up, uci.ts `gone`: the next one's speed.)
+    for (const engine of await enginePool())
+      try {
+        return await engine.speed(JUDGES.benchNodes);
+      } catch (e) {
+        if (!(e instanceof EngineGone)) throw e;
+      }
+    throw new EngineGone("no engine left");
+  })());
+  // (Refused: the next lobby asks afresh.)
+  asked.catch(() => speedCheck === asked && (speedCheck = null));
+  return asked;
 }
 
 /**
