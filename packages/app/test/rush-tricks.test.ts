@@ -8,14 +8,14 @@ import { trickShows, trickSounds, type Acted } from "../src/rush/tricks.ts";
 
 /** A hero of `side` and a pawn of each side on his file, played until his first trick. */
 function trick(id: string, side: Side): { b: Battle; events: RushEvent[]; act: Acted } {
-  registerCards([{ id: "h", family: "h", name: "h", type: "hero", rarity: "common", tier: 1, cost: 0, text: "", aim: "file", effects: [{ do: "hero", hero: id, notches: 6 }] }]);
+  registerCards([{ id: "h", family: "h", name: "h", type: "hero", rarity: "common", tier: 1, cost: 0, text: "", aim: "file", effects: [{ do: "hero", hero: id }] }]);
   const b = newBattle(1, [[], []]);
   b.sides[side].hand = ["h"];
   b.sides[0].aim = b.sides[1].aim = 3;
   step(b, [{ side, do: "card", card: "h" }]);
   for (let i = 3; i < heroOf(`hero:${id}`).every; i++) step(b, []);
-  for (const s of [0, 1] as const) b.sides[s].winding = { piece: "pawn", notches: 4, since: b.tick };
-  step(b, [{ side: 0, do: "send" }, { side: 1, do: "send" }]);
+  for (const s of [0, 1] as const) b.sides[s].bar = 10_000;
+  step(b, [{ side: 0, do: "send", piece: "pawn" }, { side: 1, do: "send", piece: "pawn" }]);
   const events = step(b, []);
   return { b, events, act: events.find((e): e is Acted => e.e === "acted")! };
 }

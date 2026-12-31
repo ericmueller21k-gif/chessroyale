@@ -1,11 +1,10 @@
 import { FILES, RANKS, SQUARE, TICK_MS, type CardDef, type PieceId, type RushEvent, type Side, type Unit, type UnitKind } from "@chessroyale/chess/rush";
-import { ACT_MS, BOLT_MS, EFFECTS, GOING_MS, HERO_DROP_MS, HERO_GOING_MS, HERO_LANDS, POINTS_MS, WALK_MS, drawBolt, drawEffect, drawFigure, drawHero, drawPoints, drawWall, heroIn, isDrawn, type EffectId, type FigureLook, type FigureState } from "./figures/index.ts";
-import { EASE_MS, GAITS, LEAP_MS, PIECE_SIZE, STAGGER, Sharpness, TIRED_STEPS, inHand, reachesOf, recoil, squash, stanceOf, type InHand, type Met } from "./feel.ts";
+import { ACT_MS, BOLT_MS, CRY_MS, EFFECTS, GOING_MS, HERO_DROP_MS, HERO_GOING_MS, HERO_LANDS, POINTS_MS, WALK_MS, WOKEN_MS, crankAt, drawBolt, drawEffect, drawFigure, drawHero, drawPoints, drawWall, heroIn, isDrawn, type EffectId, type FigureLook, type FigureState } from "./figures/index.ts";
+import { EASE_MS, GAITS, LEAP_MS, PIECE_SIZE, STAGGER, Sharpness, TIRED_STEPS, reachesOf, recoil, squash, stanceOf, type Met } from "./feel.ts";
 import { heroReady } from "./ready.ts";
-import { IDLE_STEPS, reachOf, unitDef, upgradesOf } from "./rules.ts";
+import { unitDef, upgradesOf } from "./rules.ts";
 import { trickShows } from "./tricks.ts";
 import type { Runner } from "./runner.ts";
-import type { Winder } from "./controls.ts";
 
 /** What a piece did lately, for how it's drawn: when it came, was last hurt, did its own move and was turned, and the state it's in (ms). */
 interface Look {
@@ -30,6 +29,10 @@ interface Look {
   blow: number;
   back: number;
   act: number;
+  /** A hand has just wound it; or it's the hand, winding `friend`. */
+  woken: number;
+  cranks: number;
+  friend: number;
   hop: number;
   hopMs: number;
   turn: number;
@@ -46,7 +49,6 @@ interface Fallen {
   at: number;
   /** Knocked that way as it falls (1: up the board). */
   back: number;
-  look?: FigureLook;
 }
 /** A piece that's across, on its way out over the edge. */
 interface Leaving extends Fallen {
@@ -70,7 +72,7 @@ const GOLD = "#ffc83d";
 const THEIRS = "#e2574c";
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 const NEVER = -1e9;
-/** The canvas reaches this far under your strip, so the ring of notches is whole. */
+/** The canvas reaches this far under your strip, so what stands in it is whole. */
 export const FOOT = 12;
 /** Over their strip, up to the top of the screen: a hero coming down is whole (rush.css `.rb-canvas`). */
 const HEAD = 51;
@@ -106,18 +108,13 @@ export class Painter {
   private leaving: Leaving[] = [];
   /** The card you're aiming, shown on the squares it reaches. */
   card: { def: CardDef; ok: boolean } | null = null;
-  /** What's in your hand this frame, and how long the frame was. */
-  private hand: InHand | null = null;
+  /** How long this frame was. */
   private ms = 0;
-  /** Each arrow's size, eased: it grows back once the piece has left it. */
-  private tip: [number, number] = [1, 1];
+  /** How far to the side each piece that waits in a strip stands, eased: they step up as the first one goes. */
+  private stood = new WeakMap<object, number>();
   private wallHp = new Map<number, number>();
   private order: Unit[] = [];
   private aim: [number, number] = [3.5, 3.5];
-  /** Your wind as it's shown: the notches it has, eased, and when the last one came. */
-  private wound = 0;
-  private notchAt = NEVER;
-  private notches = 0;
   private refusedAt = NEVER;
   private shakeAt = NEVER;
   private shake = 0;
@@ -176,11 +173,6 @@ export class Painter {
         if (!u) continue;
         const l = this.look(e.unit, now);
         l.leaps = isDrawn(e.kind) && e.kind !== "tiny" && Math.abs(u.y - (u.side === 0 ? 0 : RANKS * SQUARE)) < SQUARE;
-        if (l.leaps && e.side === 0 && this.winder?.sent?.piece === e.kind) {
-          // (It left your hand the moment you let go.)
-          l.born = Math.max(this.winder.sent.at, now - LEAP_MS);
-          this.winder.sent = null;
-        }
       } else if (e.e === "hopped") {
         const l = this.look(e.unit, now);
         l.hop = l.act = now;
@@ -202,7 +194,7 @@ export class Painter {
         const l = this.looks.get(e.unit);
         this.looks.delete(e.unit);
         // (Beaten, it's knocked back the way it came.)
-        if (e.why !== "burst") this.fallen.push({ kind: e.kind, side: e.side, x: (l?.x ?? e.x) + (l?.aside ?? 0) * SQUARE, y: l?.y ?? e.y, up: e.side === 0, at: now, back: e.why === "faded" ? 0 : l?.back || (e.side === 0 ? -1 : 1), look: e.why === "faded" ? "spent" : undefined });
+        if (e.why !== "burst") this.fallen.push({ kind: e.kind, side: e.side, x: (l?.x ?? e.x) + (l?.aside ?? 0) * SQUARE, y: l?.y ?? e.y, up: e.side === 0, at: now, back: l?.back || (e.side === 0 ? -1 : 1) });
         if (e.why === "beaten") effect("puff", e.x, e.y);
       } else if (e.e === "acted") {
         this.look(e.unit, now).act = now;
@@ -228,14 +220,17 @@ export class Painter {
         this.add({ kind: "cross", x: e.x, y, side: e.side, at, big: 1 + 0.14 * Math.min(9, e.points) });
         this.add({ kind: "points", points: e.points, x: Math.max(700, Math.min(FILES * SQUARE - 700, e.x)), y: e.side === 0 ? y - 500 : 500, side: e.side, at });
       } else if (e.e === "wound") {
-        if (e.by) this.look(e.by, now).act = now;
+        // (By a hand: it grips the friend's key and cranks.)
+        if (e.by) Object.assign(this.look(e.by, now), { cranks: now, friend: e.unit });
+        if (e.by) this.look(e.unit, now).woken = now;
         const u = of(e.unit);
         if (u) effect("wound", u.x, u.y);
-      } else if (e.e === "refused" && e.side === 0) {
-        this.refusedAt = now;
-        if (this.winder) this.winder.sent = null;
       }
     }
+  }
+  /** No room for one more: your arrow shakes, red. */
+  refuse(now: number): void {
+    this.refusedAt = now;
   }
   private add(f: Fx): void {
     if (this.fx.length > 120) this.fx.shift();
@@ -243,15 +238,14 @@ export class Painter {
   }
   private look(id: number, now: number): Look {
     let l = this.looks.get(id);
-    if (!l) this.looks.set(id, (l = { born: now, x: NaN, y: NaN, went: (id % 7) / 7, side: 0, stands: 0, aside: 0, hurt: NEVER, worn: NEVER, struck: NEVER, blow: 0, back: 0, act: NEVER, hop: NEVER, hopMs: 0, turn: NEVER, state: "walk", since: now }));
+    if (!l) this.looks.set(id, (l = { born: now, x: NaN, y: NaN, went: (id % 7) / 7, side: 0, stands: 0, aside: 0, hurt: NEVER, worn: NEVER, struck: NEVER, blow: 0, back: 0, act: NEVER, woken: NEVER, cranks: NEVER, friend: 0, hop: NEVER, hopMs: 0, turn: NEVER, state: "walk", since: now }));
     return l;
   }
 
-  draw(run: Runner, winder: Winder, aim: number, now: number, ms: number): void {
+  draw(run: Runner, aim: number, now: number, ms: number): void {
     const { g } = this;
     const b = run.battle;
     this.ms = ms;
-    this.hand = inHand(b, winder, now);
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     g.clearRect(0, 0, this.w, this.h);
     this.shake = now >= this.shakeAt && now - this.shakeAt < 180 ? Math.sin(now / 11) * 2.5 * (1 - (now - this.shakeAt) / 180) : 0;
@@ -262,7 +256,8 @@ export class Painter {
     this.aim[0] += (aim + 0.5 - this.aim[0]) * glide;
     this.aim[1] += (b.sides[1].aim + 0.5 - this.aim[1]) * (1 - Math.exp(-ms / 60));
 
-    this.file(run, now, ms);
+    g.fillStyle = "rgba(255, 200, 61, 0.2)";
+    g.fillRect(this.bx + (this.aim[0] - 0.5) * this.sq, this.by, this.sq, RANKS * this.sq);
     this.lands(aim, now);
 
     // The pieces, the far ones first.
@@ -278,7 +273,7 @@ export class Painter {
       if (now - f.at >= (isDrawn(f.kind) ? GOING_MS : HERO_GOING_MS)) continue;
       this.fallen[falling++] = f;
       const away = easeOut(Math.min(1, (now - f.at) / 260)) * 0.28 * f.back;
-      this.figure(f.kind, f.side, "going", now - f.at, this.px(f.x), this.py(f.y) + this.sq * (FEET - away), f.up, 0, 0, 1, 1, f.look);
+      this.figure(f.kind, f.side, "going", now - f.at, this.px(f.x), this.py(f.y) + this.sq * (FEET - away), f.up, 0, 0, 1, 1);
     }
     this.fallen.length = falling;
     let walls = b.walls.length ? [...b.walls].sort((p, q) => q.y - p.y) : [];
@@ -351,55 +346,7 @@ export class Painter {
     g.strokeStyle = ok ? GOLD : THEIRS;
     g.lineWidth = 3;
     g.strokeRect(x + 1.5, top + 1.5, w - 3, h - 3);
-    if (to.drops) for (let f = to.from; f <= to.to; f++) this.figure(to.drops, 0, "stopped", 0, this.px(f * SQUARE + 500), this.py(400) + sq * FEET, true, 0, 0, 1, ok ? 0.6 : 0.35);
-  }
-
-  /** Your arrow's file, lit, with how far the wind in your hand would carry the piece. */
-  private file(run: Runner, now: number, ms: number): void {
-    const { g, sq } = this;
-    const x = this.bx + (this.aim[0] - 0.5) * sq;
-    const bottom = this.by + RANKS * sq;
-    g.fillStyle = "rgba(255, 200, 61, 0.13)";
-    g.fillRect(x, this.by, sq, RANKS * sq);
-    const w = this.hand;
-    if (!w || w.gone !== undefined) {
-      this.wound = 0;
-      this.notches = 0;
-      return;
-    }
-    if (w.notches !== this.notches) {
-      this.notches = w.notches;
-      this.notchAt = now;
-    }
-    this.wound += (w.notches - this.wound) * (1 - Math.exp(-ms / 45));
-    const [low, part] = [Math.floor(this.wound), this.wound % 1];
-    const from = low ? reachOf(run.battle, w.piece, low) : 0;
-    const reach = part > 0.01 ? from + (reachOf(run.battle, w.piece, low + 1) - from) * part : from;
-    const top = bottom - reach * sq;
-    const over = reach >= RANKS - 0.02;
-    g.fillStyle = over ? "rgba(255, 200, 61, 0.42)" : "rgba(255, 200, 61, 0.3)";
-    g.fillRect(x, top, sq, reach * sq);
-    // Chevrons running up it.
-    g.save();
-    g.beginPath();
-    g.rect(x, top, sq, reach * sq);
-    g.clip();
-    g.strokeStyle = "rgba(120, 66, 0, 0.45)";
-    g.lineWidth = Math.max(2, sq * 0.07);
-    g.lineJoin = "round";
-    g.beginPath();
-    const gap = sq * 0.5;
-    for (let y = bottom + gap - ((now / 6) % gap); y > top - gap; y -= gap) {
-      g.moveTo(x + sq * 0.28, y);
-      g.lineTo(x + sq * 0.5, y - sq * 0.2);
-      g.lineTo(x + sq * 0.72, y);
-    }
-    g.stroke();
-    g.restore();
-    // Where it would stop: a line that jumps with each notch.
-    const kick = Math.max(0, 1 - (now - this.notchAt) / 160);
-    g.fillStyle = over ? "#fff3c4" : GOLD;
-    g.fillRect(x - kick * 3, top - 2 - kick * 1.5, sq + kick * 6, 4 + kick * 3);
+    if (to.drops) for (let f = to.from; f <= to.to; f++) this.figure(to.drops, 0, "walk", 0, this.px(f * SQUARE + 500), this.py(400) + sq * FEET, true, 0, 0, 1, ok ? 0.6 : 0.35);
   }
 
   private unit(run: Runner, u: Unit, now: number): void {
@@ -427,16 +374,19 @@ export class Painter {
 
     // A king starts his stomp early, so he lands as the ground shakes.
     if (u.kind === "king" && !u.resting && u.wind > 0 && !frozen && u.next! <= STOMP_STEPS && now - l.act > 600) l.act = now;
+    const low = u.wind > 0 && u.wind < TIRED_STEPS;
+    const friend = u.kind === "hand" && now - l.cranks < WOKEN_MS ? run.battle.units.find((v) => v.id === l.friend) : undefined;
+    const cranks = friend ? now - l.cranks : NEVER * -1;
     const state: FigureState =
-      now - l.act < ACT_MS ? "act" : u.wind <= 0 ? "stopped" : now - l.hurt < 180 ? "hurt" : u.against !== undefined || u.on.some((o) => o.effect === "shoved") ? "push" : u.resting ? "stopped" : "walk";
+      cranks < WOKEN_MS ? "crank" : now - l.woken < WOKEN_MS ? "woken" : now - l.act < ACT_MS ? "act" : u.wind <= 0 ? "stopped" : now - l.hurt < 180 ? "hurt"
+      : u.against !== undefined || u.on.some((o) => o.effect === "shoved") ? "push" : u.resting ? "rest" : now - l.born < CRY_MS && l.leaps ? "cry" : low ? "tired" : "walk";
     if (state !== l.state) ((l.state = state), (l.since = now));
     const steel = upgradesOf(run.battle, u.side, u.kind);
-    const look: FigureLook | undefined = frozen ? "frozen" : u.wind <= 0 ? "spent" : now - l.hurt < 70 ? "flash" : steel > 1 ? "gold" : steel ? "steel" : undefined;
+    const look: FigureLook | undefined = frozen ? "frozen" : now - l.hurt < 70 ? "flash" : steel > 1 ? "gold" : steel ? "steel" : undefined;
 
-    // How it stands: its own gait, tired near the end of its wind, squashed by a blow and knocked back a little.
-    const tired = u.wind > 0 ? Math.max(0, 1 - u.wind / TIRED_STEPS) : 0;
-    const gait = !hero && state === "walk" && !frozen ? stanceOf(u.kind as PieceId | "tiny", l.went, tired) : { up: 0, side: 0, tall: 1 - 0.07 * tired };
-    let [side, over] = [l.aside + gait.side + (tired ? Math.sin(now / 24) * 0.014 * tired : 0), gait.up];
+    // How it stands: its own gait, squashed by a blow and knocked back a little.
+    const gait = !hero && (state === "walk" || state === "cry") && !frozen ? stanceOf(u.kind as PieceId | "tiny", l.went) : { up: 0, side: 0, tall: 1 };
+    let [side, over] = [l.aside + gait.side, gait.up];
     const shaken = Math.max(0, 1 - (now - l.hurt) / 200) * 0.07 || Math.max(0, 1 - (now - l.worn) / 140) * 0.03;
     if (shaken) side += Math.sin(now / 9) * shaken;
     over += recoil(now - l.struck, l.blow) * l.back;
@@ -465,9 +415,7 @@ export class Painter {
     x += side * sq;
     y -= over * sq;
 
-    // Out of wind it's gray, and trembles before it falls.
     const alpha = hidden ? 0.35 : 1;
-    if (u.wind <= 0 && u.idle > IDLE_STEPS - 24) x += Math.sin(now / 18) * 0.03 * sq;
     const big = hero ? 1.6 : 1;
     const drop = hero && born < HERO_DROP_MS;
     // A hero comes down from the sky: the ground shakes where he lands.
@@ -488,7 +436,12 @@ export class Painter {
       g.stroke();
     }
     // (Its feet go as far as it does: a walk's frames follow the way it has come.)
-    const t = frozen ? 0 : drop ? born : state === "walk" && !hero ? walkMs(u.kind as PieceId | "tiny", l.went) : now - l.since;
+    const t = frozen ? 0 : drop ? born : state === "walk" && !hero ? walkMs(u.kind as PieceId | "tiny", l.went) : state === "crank" ? cranks : now - l.since;
+    const f = friend && this.looks.get(friend.id);
+    if (f) {
+      const at = crankAt({ x, y }, { kind: friend.kind, x: this.px(f.x) + f.aside * sq, y: this.py(f.y) + sq * FEET, up: friend.dir === 1, px: sq * PIECE_SIZE * (isDrawn(friend.kind) ? 1 : 1.6) }, t);
+      ({ x, y } = at);
+    }
     this.figure(u.kind, u.side, drop ? "drop" : state, t, x, y, up, u.dx, u.wind * TICK_MS, grow, alpha, look, tall);
 
     const size = sq * big;
@@ -533,7 +486,9 @@ export class Painter {
     const at = { side, t, x: x * this.dpr, y: y * this.dpr, alpha, tall };
     const px = this.sq * this.dpr * scale * (isDrawn(kind) ? PIECE_SIZE : 1);
     this.raw(() => {
-      if (!isDrawn(kind) && heroIn(heroId(kind))) drawHero(this.g, { ...at, id: heroId(kind), state: heroReady(heroId(kind)) || state === "drop" || state === "going" ? state : "stopped", px, look: look === "steel" || look === "gold" || look === "burning" ? undefined : look });
+      // (One whose pictures aren't made yet stands still, which takes one.)
+      const made = heroReady(heroId(kind)) || state === "drop" || state === "going" || state === "stopped";
+      if (!isDrawn(kind) && heroIn(heroId(kind))) drawHero(this.g, { ...at, id: heroId(kind), state: made ? state : "walk", t: made ? t : 0, px, look: look === "steel" || look === "gold" || look === "burning" ? undefined : look });
       else drawFigure(this.g, { ...at, kind: isDrawn(kind) ? kind : "king", state: state === "drop" ? "walk" : state, px: isDrawn(kind) ? px : px * 1.6, up, dx, wind, look });
     });
   }
@@ -543,83 +498,51 @@ export class Painter {
     const room = side === 0 ? this.strip : this.by - HEAD;
     return { room, y: side === 0 ? this.by + RANKS * this.sq + room / 2 : HEAD + room / 2, size: Math.min(room * 0.92, this.sq) };
   }
-  /** A piece `t` of its way (0 to 1) from its side's arrow to where it stands on the board. */
+  /** A piece `t` of its way (0 to 1) from its side's strip to where it stands on the board. */
   private leap(side: Side, t: number, x: number, y: number): { x: number; y: number; scale: number } {
     const { sq } = this;
     const hand = this.strips(side);
-    const from = this.bx + this.aim[side] * sq;
     const e = easeOut(Math.min(1, t));
-    const [x0, y0] = [Math.abs(from - x) < sq ? from : x, hand.y + hand.size * 0.36];
-    return { x: x0 + (x - x0) * e, y: y0 + (y - y0) * e - Math.sin(Math.min(1, t) * Math.PI) * sq * 0.28, scale: hand.size / sq + (1 - hand.size / sq) * e };
+    const y0 = hand.y + hand.size * 0.36;
+    return { x, y: y0 + (y - y0) * e - Math.sin(Math.min(1, t) * Math.PI) * sq * 0.28, scale: hand.size / sq + (1 - hand.size / sq) * e };
   }
 
-  /** An arrow in its strip; while its side winds, the piece stands on it with its notches round it. */
+  /** An arrow in its strip, and the pieces that stand there: one just tapped, and those that wait for room, the first in the middle of its file. */
   private arrow(side: Side, now: number): void {
     const { g, sq } = this;
     const run = this.run!;
     const s = run.battle.sides[side];
     const mine = side === 0;
-    const x = this.bx + this.aim[side] * sq;
     const { room, y, size } = this.strips(side);
-    const w = s.winding;
-    const held = mine ? this.hand : w && w.waits === undefined ? w : null;
-    const gone = mine ? this.hand?.gone : undefined;
-    const winding = held && gone === undefined;
     const refused = mine && now - this.refusedAt < 260 ? Math.sin(now / 14) * 4 : 0;
-    this.tip[side] = winding ? 0 : 1 - (1 - this.tip[side]) * Math.exp(-this.ms / 45);
-    const r = Math.min(room * 0.42, sq * 0.42) * this.tip[side];
+    const x = this.bx + this.aim[side] * sq + refused;
+    const r = Math.min(room, sq) * 0.42;
     const point = mine ? -1 : 1;
-    // One let go that waits for room stands under its own file, fully drawn, till it sets off.
-    if (w?.waits !== undefined) {
-      this.figure(w.piece, side, "walk", 0, this.bx + (w.waits + 0.5) * sq, y + size * 0.36, mine, 0, w.notches * unitDef(run.battle, side, w.piece).windPerNotch * TICK_MS, size / sq, 1);
-      if (Math.abs(this.aim[side] - w.waits - 0.5) < 0.6) return;
-    }
-    if (!winding) {
-      g.fillStyle = refused ? THEIRS : mine ? GOLD : THEIRS;
-      g.strokeStyle = "rgba(0,0,0,0.6)";
-      g.lineWidth = 2;
-      g.lineJoin = "round";
-      const bob = mine ? Math.sin(now / 260) * 1.2 : 0;
-      g.beginPath();
-      g.moveTo(x + refused, y + point * (r + bob));
-      g.lineTo(x + refused + r * 1.15, y - point * r * 0.7 + point * bob);
-      g.lineTo(x + refused, y - point * r * 0.25 + point * bob);
-      g.lineTo(x + refused - r * 1.15, y - point * r * 0.7 + point * bob);
-      g.closePath();
-      g.stroke();
-      g.fill();
-      // (Let go: it's on its way, before the rules' next step has it on the board.)
-      if (held) {
-        const at = this.leap(side, gone! / LEAP_MS, this.bx + (Math.round(this.aim[side] - 0.5) + 0.5) * sq, this.py(400) + sq * FEET);
-        this.figure(held.piece, side, "walk", 0, at.x, at.y, mine, 0, 900, at.scale, 1);
-      }
-      return;
-    }
-    const d = unitDef(run.battle, side, held.piece);
-    // Tighter and tighter: it trembles more with each notch, and jumps as one clicks in.
-    const tight = held.notches / d.notches;
-    const kick = mine ? Math.max(0, 1 - (now - this.notchAt) / 150) : 0;
-    const shiver = mine ? Math.sin(now / 13) * tight * 1.6 : 0;
-    this.figure(held.piece, side, "walk", 0, x + shiver, y + size * 0.36, mine, 0, held.notches * d.windPerNotch * TICK_MS, (size / sq) * (1 + kick * 0.18), 1, undefined, 1 - 0.1 * tight);
-    if (!mine) return;
-    // Its notches, a ring of them.
-    const ring = room * 0.5 + 2;
-    g.lineWidth = Math.max(4, sq * 0.11);
-    g.lineCap = "butt";
-    const each = (Math.PI * 2) / d.notches;
-    for (let i = 0; i < d.notches; i++) {
-      const from = -Math.PI / 2 + i * each + 0.07;
-      const on = i < held.notches;
-      g.strokeStyle = "rgba(0,0,0,0.55)";
-      g.lineWidth += 2;
-      g.beginPath();
-      g.arc(x, y, ring, from - 0.02, from + each - 0.12);
-      g.stroke();
-      g.lineWidth -= 2;
-      g.strokeStyle = !on ? "rgba(255,255,255,0.22)" : i === held.notches - 1 && kick ? "#fff3c4" : held.notches === d.notches ? "#ffe08a" : GOLD;
-      g.beginPath();
-      g.arc(x, y, ring, from, from + each - 0.14);
-      g.stroke();
+    const bob = mine ? Math.sin(now / 260) * 1.2 : 0;
+    g.fillStyle = refused || !mine ? THEIRS : GOLD;
+    g.strokeStyle = "rgba(0,0,0,0.6)";
+    g.lineWidth = 2;
+    g.lineJoin = "round";
+    g.beginPath();
+    g.moveTo(x, y + point * (r + bob));
+    g.lineTo(x + r * 1.15, y - point * r * 0.7 + point * bob);
+    g.lineTo(x, y - point * r * 0.25 + point * bob);
+    g.lineTo(x - r * 1.15, y - point * r * 0.7 + point * bob);
+    g.closePath();
+    g.stroke();
+    g.fill();
+    const line = mine && run.tapped.length ? [...s.waiting, ...run.tapped] : s.waiting;
+    // (The last one behind, toward the board's middle.)
+    for (let i = line.length - 1; i >= 0; i--) {
+      const w = line[i]!;
+      let before = 0;
+      for (let j = 0; j < i; j++) if (line[j]!.file === w.file) before++;
+      const to = before * (w.file < FILES / 2 ? 0.34 : -0.34);
+      const at = this.stood.get(w) ?? to;
+      const aside = at + (to - at) * (1 - Math.exp(-this.ms / 50));
+      this.stood.set(w, aside);
+      const kick = i >= s.waiting.length ? 0.16 * Math.max(0, 1 - (now - run.tapped[i - s.waiting.length]!.at) / 110) : 0;
+      this.figure(w.piece, side, "walk", 0, this.bx + (w.file + 0.5 + aside) * sq, y + size * 0.36, mine, 0, 9000, (size / sq) * (1 + kick), 1);
     }
   }
 
@@ -660,10 +583,8 @@ export class Painter {
 
   /** The battle it draws (the arrows read it). */
   private run: Runner | null = null;
-  private winder: Winder | null = null;
-  use(run: Runner, winder: Winder): void {
+  use(run: Runner): void {
     this.run = run;
-    this.winder = winder;
     this.looks.clear();
     this.fx.length = 0;
     this.fallen.length = 0;

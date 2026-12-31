@@ -2,7 +2,7 @@ import type { Ref } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import { RUSH } from "@chessroyale/core";
 import { championDef, whyNot, type Battle, type ChampionDef } from "@chessroyale/chess/rush";
-import { outside } from "../controls.ts";
+import { outside } from "../feel.ts";
 import { ChampFace, champSaid } from "./ChampFace.tsx";
 
 /** What stands on a gray card when it isn't a bar that's short. */
