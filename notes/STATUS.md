@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Dec 31, 18:30Z. 50 v 50 round two (helper B):** the "Turn on chat?" window is one for the whole app now (352d9e7f8, local until #1983 merges). Words drafted: a reason beside a score below zero ("You gave up 3 pawns' worth. Full penalty." / "… 2 … Small penalty." / "The average pick was better."), and three first-game lines for guests; picture 18 coming on stills/crowd-razor-b, then ONE question to Eric. Leaving after the cut: XP, coins and rank come when the whole match ends; nothing is lost by leaving. "Play again" there = leave + the end page's own Play again + the reward note as a short list; in a party it stays "Leave the match".
+
 - **Dec 31, 18:30Z. #1983's independent review: MERGE, nothing must be fixed.** It goes in when its whole run is green. Five small points sent to helper B for round two (it mustn't push until I say #1983 is merged). Speed (claude/crowd-speed 8e3be04bb): tests running, PR body next; then its own review by someone who knows the judge.
 
 - **Dec 31, 18:16Z. Clean-up section 9 (rules, claude/lean-9-rules 51b70ee9b): DROPPED** (no dead piece of 80+ lines; its nearest is 109719b2, the XP bar's old math). **Section 7 (styles, claude/lean-7-styles 981b604e4, +2/-1,343: 118 classes no code writes; a recorder over 917 pages met none; 366 pages the same before and after):** helper 8 reviews. PLAN: part 2 = sections 1 + 7 on my branch once #1982 is merged; part 3 = section 2, its own PR.
