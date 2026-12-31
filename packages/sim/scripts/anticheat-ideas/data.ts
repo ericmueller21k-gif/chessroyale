@@ -1,0 +1,204 @@
+/**
+ * Fair play ideas (notes/briefs/anticheat-stronger.md): fresh public games to measure ideas on, from a month no earlier run read.
+ *   - `players`: names from a few slices of the month's open database (database.lichess.org, CC0), each with the clock it plays most.
+ *   - `games`: some of them, evenly over the rating bands, in a fixed random order: their month's rated games in that clock, as sides
+ *     (judge.ts's Side), the first GAMES of each. Improvers (a rise of 150 or more over their games read) are kept on purpose.
+ *   - `run <slot> <slots>`: each side through the game's own judge and Maia's pricing (judge.ts judgeSide), and a second engine (the
+ *     full network, OTHER_NODES) giving its three best moves in each judged position: what an engine other than the judge's would play.
+ * The cache is never committed (packages/sim/data/anticheat-real/ is gitignored); nothing here prints a name.
+ *
+ *   ANTICHEAT_MONTH=2026-08 npx tsx packages/sim/scripts/anticheat-ideas/data.ts players | games | run 0 4
+ */
+import { spawnSync } from "node:child_process";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { zstdDecompressSync } from "node:zlib";
+import { DEFAULT_SETTINGS, RANKED_1V1 } from "@chessroyale/core";
+import { duelAnchor } from "@chessroyale/anticheat";
+import { HumanUciEngine } from "@chessroyale/chess";
+import { STOCKFISH_FULL_BUILD, createNodeEngine } from "@chessroyale/chess/node";
+import { duelPositions } from "@chessroyale/chess/duel";
+import { maiaProcess } from "../../src/maia-process.ts";
+import { CACHE, MONTH, fnv1a, speedOf, splitOf, type Speed } from "../anticheat-real/common.ts";
+import { judgeSide, toUci, type Side } from "../anticheat-real/judge.ts";
+import { download, fileSize } from "../anticheat-real/scan.ts";
+
+const num = (k: string, d: number) => Number(process.env[k] ?? d);
+export const DIR = CACHE + "ideas/";
+const GAMES = num("GAMES", 24);
+const PER_BAND = num("PER_BAND", 30);
+const IMPROVERS = num("IMPROVERS", 40);
+const OTHER_NODES = num("OTHER_NODES", 60_000);
+const BANDS = [800, 1200, 1500, 1800, 2100, 2400];
+const sleep = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
+mkdirSync(DIR, { recursive: true });
+
+async function players(): Promise<void> {
+  const size = fileSize();
+  const found: Record<string, { r: number; tc: Record<string, number> }> = {};
+  for (let i = 0; i < 6; i++) {
+    const from = Math.floor((size * (i + 0.5)) / 6);
+    const file = DIR + "slice.zst";
+    await download(from, from + 14 * 1024 * 1024, file);
+    const buf = readFileSync(file);
+    const head = Buffer.from([0x50, 0x2a, 0x4d, 0x18, 4, 0, 0, 0]);
+    let at = buf.indexOf(head);
+    while (at >= 0 && at + 12 <= buf.length) {
+      const n = buf.readUInt32LE(at + 8);
+      if (at + 12 + n > buf.length) break;
+      const text = zstdDecompressSync(buf.subarray(at + 12, at + 12 + n)).toString("utf8");
+      for (const g of text.split("\n\n[Event ")) {
+        const h = (k: string) => new RegExp(`\\[${k} "([^"]*)"\\]`).exec(g)?.[1] ?? "";
+        const sp = speedOf(h("TimeControl"));
+        if (!sp || h("WhiteTitle") === "BOT" || h("BlackTitle") === "BOT") continue;
+        for (const s of ["White", "Black"]) {
+          const name = h(s).toLowerCase();
+          const p = (found[name] ??= { r: Number(h(s + "Elo")), tc: {} });
+          p.tc[sp] = (p.tc[sp] ?? 0) + 1;
+        }
+      }
+      at = buf.indexOf(head, at + 12 + n);
+    }
+    console.log(`slice ${i}: ${Object.keys(found).length} players`);
+  }
+  writeFileSync(DIR + "players.json", JSON.stringify(found));
+}
+
+interface ApiGame {
+  id: string;
+  createdAt: number;
+  status: string;
+  winner?: "white" | "black";
+  variant: string;
+  moves?: string;
+  clocks?: number[];
+  clock?: { initial: number; increment: number };
+  initialFen?: string;
+  players: Record<"white" | "black", { user?: { id: string; title?: string }; rating?: number; provisional?: boolean }>;
+}
+
+/** A player's rated games of the month in one clock family, oldest first. */
+function gamesOf(name: string, sp: Speed): ApiGame[] | null {
+  const from = Date.parse(`${MONTH}-01T00:00:00Z`);
+  const url = `https://lichess.org/api/games/user/${encodeURIComponent(name)}?rated=true&perfType=${sp}&since=${from}&until=${from + 31 * 86400_000}&clocks=true&sort=dateAsc&max=${num("MAX", 90)}`;
+  const r = spawnSync("curl", ["-sS", "-H", "Accept: application/x-ndjson", "-A", "research-script", "-w", "\n%{http_code}", url], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  const i = (r.stdout ?? "").lastIndexOf("\n");
+  if (Number(r.stdout.slice(i + 1)) !== 200) return null;
+  return r.stdout.slice(0, i).split("\n").filter(Boolean).map((l) => JSON.parse(l) as ApiGame);
+}
+
+async function games(): Promise<void> {
+  const all = JSON.parse(readFileSync(DIR + "players.json", "utf8")) as Record<string, { r: number; tc: Record<string, number> }>;
+  const order = Object.keys(all).sort((a, b) => fnv1a(a + "#ideas") - fnv1a(b + "#ideas"));
+  const count = BANDS.map(() => 0);
+  let improvers = 0;
+  let asked = 0;
+  const done = new Set<string>(existsSync(DIR + "asked.txt") ? readFileSync(DIR + "asked.txt", "utf8").split("\n") : []);
+  if (existsSync(DIR + "sides.jsonl"))
+    for (const l of readFileSync(DIR + "sides.jsonl", "utf8").split("\n")) {
+      if (!l) continue;
+      const s = JSON.parse(l) as Side & { set: string; band: number };
+      if (s.n === 0) s.set === "I" ? improvers++ : count[s.band]!++;
+    }
+  for (const name of order) {
+    if (count.every((c) => c >= PER_BAND) && improvers >= IMPROVERS) break;
+    if (done.has(name)) continue;
+    const p = all[name]!;
+    const band = BANDS.filter((b) => p.r >= b).length - 1;
+    if (band < 0 || p.r >= 2700) continue;
+    // (Once a band is full only improvers are looked for, among players well inside Maia's range.)
+    if (count[band]! >= PER_BAND && (improvers >= IMPROVERS || p.r > 2200)) continue;
+    const sp = (Object.entries(p.tc).sort((a, b) => b[1] - a[1])[0]![0] as Speed) ?? "blitz";
+    let gs = gamesOf(name, sp);
+    if (gs === null) {
+      console.log("refused: waiting a minute");
+      await sleep(60);
+      gs = gamesOf(name, sp) ?? [];
+    }
+    asked++;
+    appendFileSync(DIR + "asked.txt", name + "\n");
+    await sleep(0.5);
+    const sides: Side[] = [];
+    for (const g of gs) {
+      const side = g.players.white.user?.id === name ? "w" : "b";
+      const me = g.players[side === "w" ? "white" : "black"];
+      const op = g.players[side === "w" ? "black" : "white"];
+      if (g.variant !== "standard" || g.initialFen || !g.moves || !g.clocks || !g.clock || !me.rating || !op.rating || op.user?.title === "BOT") continue;
+      const tc = `${g.clock.initial}+${g.clock.increment}`;
+      if (speedOf(tc) !== sp) continue;
+      const moves = toUci(g.moves.split(" "));
+      if (!moves || moves.length < 24) continue;
+      const clk = g.clocks.map((c) => c / 100);
+      const think = clk.map((c, i) => Math.max(0, Math.round(((i >= 2 ? clk[i - 2]! : g.clock!.initial) - c + (i >= 2 ? g.clock!.increment : 0)) * 1000)));
+      const clock = clk.map((_, i) => (i >= 2 ? clk[i - 2]! : g.clock!.initial));
+      const n = sides.length;
+      const then = n >= 50 ? sides[n - 50]!.rating : null;
+      const rd = RANKED_1V1.rating.minRd;
+      const a = duelAnchor({ r: me.rating, rd }, then === null ? null : { r: then, rd });
+      sides.push({ key: name, group: "clean", split: splitOf(name), title: me.user?.title ?? "", g: g.id, at: g.createdAt / 1000, tc, side, n, rating: me.rating, opp: op.rating, score: !g.winner ? 0.5 : (g.winner === "white") === (side === "w") ? 1 : 0, then, level: a.level, above: a.above, rd, moves, think, clock, ev: null, term: g.status });
+    }
+    if (sides.length < GAMES) continue;
+    // An improver: some run of GAMES games ending 150 or more above where it began. Read there; anyone else from their first game.
+    let start = 0;
+    let rise = 0;
+    for (let i = 0; i + GAMES <= sides.length; i++) {
+      const up = sides[i + GAMES - 1]!.rating - sides[i]!.rating;
+      if (up > rise) (rise = up), (start = i);
+    }
+    const set = count[band]! < PER_BAND ? "R" : rise >= 150 ? "I" : null;
+    if (!set || (set === "I" && improvers >= IMPROVERS)) continue;
+    set === "R" ? count[band]!++ : improvers++;
+    const kept = sides.slice(set === "I" ? start : 0, (set === "I" ? start : 0) + GAMES);
+    appendFileSync(DIR + "sides.jsonl", kept.map((s, n) => JSON.stringify({ ...s, n, set, band })).join("\n") + "\n");
+    if (asked % 10 === 0) console.log(`asked ${asked}: ${count.join("/")} at random, ${improvers} improvers`);
+  }
+  console.log(`done, asked ${asked}: ${count.join("/")} at random, ${improvers} improvers`);
+}
+
+async function run(slot: number, slots: number): Promise<void> {
+  const done = new Set<string>();
+  for (const f of readdirSync(DIR).filter((x) => /^judged-\d+\.jsonl$/.test(x)))
+    for (const l of readFileSync(DIR + f, "utf8").split("\n"))
+      try {
+        if (l) (({ key, g }) => done.add(key + ":" + g))(JSON.parse(l) as { key: string; g: string });
+      } catch {
+        // (A line cut off by a stop: judged again.)
+      }
+  const s = DEFAULT_SETTINGS;
+  const engine = await createNodeEngine({ nodes: s.engineNodes, hashMb: s.engineHashMb });
+  const other = await createNodeEngine({ nodes: OTHER_NODES, hashMb: 32 }, STOCKFISH_FULL_BUILD);
+  const maia = new HumanUciEngine(maiaProcess());
+  if (!(await maia.init(180_000))) throw new Error(`Maia didn't load: ${maia.error}`);
+  const t0 = Date.now();
+  let sides = 0;
+  // (Everybody's first games first, so a stop leaves every player read equally far. The list is read again as `games` adds to it.)
+  const block = (x: Side) => Math.floor(x.n / 6);
+  for (let idle = 0; idle < 10; ) {
+    const lines = readFileSync(DIR + "sides.jsonl", "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as Side);
+    const mine = lines.filter((x) => (fnv1a(x.key + ":" + x.g) >>> 8) % slots === slot && !done.has(x.key + ":" + x.g) && !x.above);
+    mine.sort((x, y) => block(x) - block(y) || fnv1a(x.key) - fnv1a(y.key) || x.n - y.n);
+    if (!mine.length) {
+      idle++;
+      await sleep(30);
+      continue;
+    }
+    idle = 0;
+    for (const side of mine.slice(0, 6)) {
+      done.add(side.key + ":" + side.g);
+      const out = await judgeSide(side, engine, async () => maia);
+      const fens = duelPositions(side.moves);
+      for (const j of out as (typeof out[number] & { other?: string[] })[]) if (j.m) j.other = (await other.topMovesAt(fens[j.ply]!, 3, OTHER_NODES)).map((x) => x.move);
+      appendFileSync(DIR + `judged-${slot}.jsonl`, JSON.stringify({ key: side.key, g: side.g, plies: out }) + "\n");
+      if (++sides % 20 === 0) console.log(`slot ${slot}: ${sides} sides, ${((Date.now() - t0) / 1000 / sides).toFixed(1)} s a side`);
+    }
+  }
+  console.log(`slot ${slot} done`);
+  process.exit(0);
+}
+
+const [mode, a, b] = process.argv.slice(2);
+if (process.argv[1]?.endsWith("anticheat-ideas/data.ts")) {
+  if (mode === "players") await players();
+  else if (mode === "games") await games();
+  else if (mode === "run") await run(Number(a), Number(b));
+  else throw new Error("players | games | run <slot> <slots>");
+}
