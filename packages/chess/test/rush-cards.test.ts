@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BOSS_ROSTER } from "@chessroyale/core";
-import { CARDS, DECK, PACK, UNIT, buildDeck, cardDef, copiesAllowed, deckFor, deckProblem, openPacks, TICK_MS, type CardDef, type CardEffect } from "@chessroyale/chess/rush";
+import { CARDS, DECK, PACK, UNIT, buildDeck, cardDef, copiesAllowed, deckFor, deckProblem, newBattle, openPacks, PIECES, step, unitDef, TICK_MS, type CardDef, type CardEffect } from "@chessroyale/chess/rush";
 
 /** The numbers a player reads for an effect. */
 function shown(e: CardEffect): number[] {
@@ -19,7 +19,7 @@ function shown(e: CardEffect): number[] {
     case "bar": return [e.amount / UNIT];
     case "draw": return [e.count];
     case "upgrade": return [Math.abs(e.percent)];
-    case "swap": return [];
+    case "swap": return [...files, ...(e.count > 1 ? [e.count] : [])];
     case "hero": return [];
   }
 }
@@ -65,10 +65,11 @@ describe("Rush's cards", () => {
     });
   });
 
-  it("a stronger card of a family needs a higher level and costs more", () => {
+  it("a stronger card of a family needs a higher level and costs more, unless it hits both sides", () => {
     each((c) => {
+      const both = (d: CardDef) => d.effects.some((e) => "who" in e && e.who === "all");
       const next = CARDS.find((d) => d.family === c.family && d.tier === c.tier + 1);
-      if (next) expect(next.cost, `${c.id} ${c.cost} → ${next.id} ${next.cost}`).toBeGreaterThan(c.cost);
+      if (next && !both(next)) expect(next.cost, `${c.id} ${c.cost} → ${next.id} ${next.cost}`).toBeGreaterThan(c.cost);
     });
   });
 
@@ -80,6 +81,10 @@ describe("Rush's cards", () => {
     });
   });
 
+  it("every piece in the tray has an upgrade of its own", () => {
+    for (const kind of PIECES) expect(CARDS.some((c) => c.effects.some((e) => e.do === "upgrade" && e.kinds !== "all" && e.kinds.includes(kind))), kind).toBe(true);
+  });
+
   it("nothing tells of the Hidden Boss or the Snowman, nor of what a locked boss does", () => {
     each((c) => {
       expect(["recluse", "abominable-snowman"], c.id).not.toContain(c.from);
@@ -87,6 +92,41 @@ describe("Rush's cards", () => {
       const locked = BOSS_ROSTER.find((b) => b.id === c.from)?.unlock;
       // (Gravity Well is Eric's own ask; cards.ts marks it LOCKED.)
       if (locked) expect(c.type === "hero" || c.id === "gravity-well", c.id).toBe(true);
+    });
+  });
+});
+
+describe("Rush's cards in the battle", () => {
+  /** Level 3, a full bar, and walkers of both sides on every file. */
+  function midBattle(card: CardDef | null) {
+    const b = newBattle(7, [[], []]);
+    b.tick = 2800;
+    for (let file = 0; file < 8; file++)
+      for (const side of [0, 1] as const) {
+        b.sides[side].bar = 10 * UNIT;
+        step(b, [{ side, do: "aim", file }, { side, do: "wind", piece: file % 2 ? "bishop" : "pawn" }]);
+        step(b, [{ side, do: "send" }]);
+      }
+    for (let i = 0; i < 25; i++) step(b, []);
+    b.sides[0].bar = 10 * UNIT;
+    const events = card ? (b.sides[0].hand.push(card.id), step(b, [{ side: 0, do: "aim", file: 4 }, { side: 0, do: "card", card: card.id }])) : step(b, []);
+    return { b, events };
+  }
+  const plain = midBattle(null).b;
+
+  it("each can be played, takes its cost and does what it says", () => {
+    each((c) => {
+      const { b, events } = midBattle(c);
+      expect(events, c.id).toContainEqual({ e: "card", side: 0, card: c.id, file: 4 });
+      const gained = c.effects.reduce((n, e) => n + (e.do === "bar" ? e.amount : 0), 0);
+      expect(b.sides[0].bar, c.id).toBe(Math.min(10 * UNIT, 10 * UNIT - c.cost + gained));
+      for (const e of c.effects) {
+        if (e.do === "hero") expect(b.units.filter((u) => u.kind === `hero:${e.hero}` && u.side === 0), c.id).toHaveLength(1);
+        else if (e.do === "upgrade") for (const kind of e.kinds === "all" ? PIECES : e.kinds) expect(unitDef(b, 0, kind), `${c.id} ${kind}`).not.toEqual(unitDef(plain, 0, kind));
+        else if (e.do === "draw") expect(b.sides[0].drawIn, c.id).toBeGreaterThan(0);
+        else if (e.do === "wall") expect(b.walls, c.id).toHaveLength(e.ranks);
+        else if (e.do !== "bar") expect(JSON.stringify([b.units, b.pull]), c.id).not.toBe(JSON.stringify([plain.units, plain.pull]));
+      }
     });
   });
 });
@@ -132,7 +172,7 @@ describe("Rush's packs and decks", () => {
     const deck = deckFor(1);
     expect(deckProblem(deck.slice(1))).toBe("size");
     expect(deckProblem([...deck.slice(1), "no-such-card"])).toBe("unknown");
-    expect(deckProblem(Array(DECK.size).fill("frost"))).toBe("copies");
+    expect(deckProblem(Array(DECK.size).fill("fire"))).toBe("copies");
     expect(deckProblem(deck, deck.slice(1))).toBe("notOwned");
     expect(copiesAllowed(cardDef("gravity-well")!)).toBe(1);
   });
