@@ -10078,6 +10078,8 @@ export const RUSH = {
     hit: [1, 1, 2, 2, 3, 3, 4, 4],
     /** Half the room he takes, across the files and along them: about his drawing, so whoever fights him stands clear of it. A broad one has his own `wide`. */
     wide: 500, deep: 1000, speed: 32,
+    /** How far apart across the files two champions of a side keep, middle to middle, so each is seen whole: as they land and walk, and when one steps in a piece's way. */
+    apart: { walks: 2000, meets: 1500 },
     /** Steps he takes to drop in, out of everyone's reach. */
     drop: 12,
     /** He lands at `from`, walks out to `walksTo`, then wanders between `from` and `to` (from his edge; nearer to it, his head and both bars would be off the board), this far to each side of where he came in. He stands around for `pause` steps (from, to). A piece this close to him along the files (`meets`) finds him in its way. */

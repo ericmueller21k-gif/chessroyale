@@ -1,5 +1,5 @@
 import { RUSH } from "@chessroyale/core";
-import { fileX, LENGTH } from "../acts.ts";
+import { fileX, LENGTH, WIDTH } from "../acts.ts";
 import type { Battle, RushEvent, Side, SideState } from "../types.ts";
 import { championDef } from "./index.ts";
 import type { ChampionHand, ChampionId } from "./types.ts";
@@ -28,6 +28,15 @@ export function whyNot(b: Battle, side: Side, champ: ChampionId): "bar" | "champ
   return s.bar < cost ? "bar" : null;
 }
 
+/** Where he comes down: on the arrow's file, or if his friend is too near it, on the nearest place that's clear of him (of two as near, the one nearer the middle). */
+function landsAt(b: Battle, side: Side, x: number, wide: number): number {
+  const apart = RUSH.champs.apart.walks;
+  const friends = b.champs.filter((c) => c.side === side);
+  const far = (at: number): number => Math.abs(at - x) * WIDTH + Math.abs(at - WIDTH / 2);
+  const clear = [x, ...friends.flatMap((c) => [c.x - apart, c.x + apart])].filter((at) => at >= wide && at <= WIDTH - wide && friends.every((c) => Math.abs(c.x - at) >= apart));
+  return clear.sort((p, q) => far(p) - far(q))[0] ?? x;
+}
+
 export function playChampion(b: Battle, ev: RushEvent[], side: Side, slot: number, champ: ChampionId): void {
   const s = b.sides[side];
   const hand = s.champs;
@@ -40,7 +49,7 @@ export function playChampion(b: Battle, ev: RushEvent[], side: Side, slot: numbe
   hand.cards[slot] = hand.deck.shift() ?? null;
   // (A broad one on the outer file stands a little further in, so he's whole on the board.)
   const wide = def.wide ?? RUSH.champs.wide;
-  const x = Math.max(wide, Math.min(8000 - wide, fileX(s.aim)));
+  const x = landsAt(b, side, Math.max(wide, Math.min(WIDTH - wide, fileX(s.aim))), wide);
   const hp = def.hp ?? RUSH.champs.hp[def.cost - 1]!;
   const up = (y: number): number => (side === 0 ? y : LENGTH - y);
   const id = b.nextId++;

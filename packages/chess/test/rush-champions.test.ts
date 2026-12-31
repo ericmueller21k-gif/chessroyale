@@ -89,6 +89,49 @@ describe("a champion on the board", () => {
       expect(seen.size).toBeGreaterThan(50);
     }
   });
+  it("keeps two of a side apart: 2 squares as they land and walk, 1.5 in a fight, and they part again after it", () => {
+    const pairs = Array.from({ length: 88 }, (_, i) => [CHAMPIONS[i % 22]!.id, CHAMPIONS[(i * 5 + 1 + (i >> 1)) % 22]!.id] as const).filter(([p, q]) => p !== q);
+    for (const [seed, pair] of pairs.entries()) {
+      const side = (seed % 2) as Side;
+      const b = ready([], [], seed + 1);
+      const said = `${pair}, seed ${seed + 1}, step `;
+      const out = (): number => {
+        const [p, q] = b.champs.filter((c) => c.side === side);
+        for (const c of [p!, q!]) Object.assign(c, { hp: 9999, maxHp: 9999, on: c.on.filter((s) => s.effect === "hopping"), next: 9999, ult: -9999 });
+        expect(Math.min(p!.x, q!.x, 8000 - p!.x, 8000 - q!.x), said + b.tick).toBeGreaterThanOrEqual(HOW.wide);
+        return Math.abs(p!.x - q!.x);
+      };
+      const drop = (slot: number, file: number): void => {
+        b.sides[side].champs.cards[slot] = pair[slot]!;
+        for (const s of b.sides) (s.bar = RUSH.bar.max), (s.champs.bar = HOW.bar.max);
+        play(b, side, file, slot);
+      };
+      drop(0, seed % 8);
+      later(b, seed * 3);
+      // (On the very file he's in now, or the one beside it.)
+      drop(1, Math.min(7, Math.floor(b.champs[0]!.x / 1000) + (seed % 3 ? 0 : 1)));
+      expect(b.champs).toHaveLength(2);
+      for (let i = 0; i < 400; i++, step(b, [])) expect(out(), said + b.tick).toBeGreaterThanOrEqual(HOW.apart.walks);
+      let least = 9999;
+      for (let i = 0; i < 600; i++) {
+        Object.assign(b.sides[1 - side]!, { bar: RUSH.bar.max, points: 0, aim: (i * 7 + seed) % 8 });
+        b.over = null;
+        step(b, i % 12 ? [] : [{ side: (1 - side) as Side, do: "send", piece: (["pawn", "knight", "bishop", "rook"] as const)[(i / 12) % 4]! }]);
+        least = Math.min(least, out());
+      }
+      expect(least, said + b.tick).toBeGreaterThanOrEqual(HOW.apart.meets);
+      b.units = [];
+      later(b, 60);
+      expect(out(), said + b.tick).toBeGreaterThanOrEqual(HOW.apart.walks);
+    }
+  });
+  it("lands on the arrow's file when his friend is far enough from it, and on the nearest clear place when not", () => {
+    for (const [friend, file, x] of [[1, 5, 5500], [1, 3, 3500], [3, 3, 5500], [4, 4, 2500], [2, 3, 4500], [6, 7, 4500], [7, 7, 5500]] as const) {
+      const b = ready([]);
+      standing(b, 0, "dash", friend);
+      expect(standing(b, 0, "grex", file).x, `${friend}, ${file}`).toBe(x);
+    }
+  });
   it("stops their pieces, who wear him down with their wind, and lets his own through", () => {
     const b = ready([]);
     const c = standing(b, 0, "bigboy");

@@ -56,7 +56,7 @@ function act(b: Battle, ev: RushEvent[], c: Champ, jobs: Job[]): void {
 
 const timed = (p: TimedPart): Champ["doing"] => Array.from({ length: p.times ?? 1 }, (_, i) => ({ in: HOW.windup + (p.at ?? 0) + i * (p.again ?? 0), part: p }));
 
-/** He walks out, then around near where he came in, and steps in the way of a piece that comes close. He stands while he's pressed or at his ult, and never walks into their pieces or his friend. */
+/** He walks out, then around near where he came in, and steps in the way of a piece that comes close. He stands while he's pressed or at his ult, never walks into their pieces, and keeps clear of his friend (`apart`). */
 function walk(b: Battle, c: Champ): void {
   const pressed = c.pressed;
   delete c.pressed;
@@ -68,6 +68,13 @@ function walk(b: Battle, c: Champ): void {
     c.toX = Math.max(wideOf(c), Math.min(WIDTH - wideOf(c), comer.x));
     c.toY = c.y;
   }
+  const friends = b.champs.filter((o) => o !== c && o.side === c.side);
+  const near = (o: Champ, x: number): boolean => Math.abs(o.x - x) < HOW.apart.walks;
+  // (A fight has brought them closer than they walk: he turns away now, not when his rest is over. At the board's side he's as far as he gets.)
+  if (!comer && friends.some((o) => near(o, c.x) && near(o, c.toX) && c.toX !== (o.x > c.x ? wideOf(c) : WIDTH - wideOf(c)))) {
+    wander(b, c, friends);
+    c.pause = 0;
+  }
   if (c.pause > 0) return void c.pause--;
   const speed = has(c, "slowed") ? HOW.speed >> 1 : HOW.speed;
   const [dx, dy] = [c.toX - c.x, c.toY - c.y];
@@ -76,15 +83,25 @@ function walk(b: Battle, c: Champ): void {
   const [x, y] = [c.x + Math.round(dx * part), c.y + Math.round(dy * part)];
   const nearer = (o: { x: number; y: number }): boolean => (o.x - x) ** 2 + (o.y - y) ** 2 < (o.x - c.x) ** 2 + (o.y - c.y) ** 2;
   const blocked =
-    b.champs.some((o) => o !== c && o.side === c.side && nearer(o) && Math.abs(o.x - x) < wideOf(o) + wideOf(c) && Math.abs(o.y - y) < HOW.deep)
+    friends.some((o) => Math.abs(o.x - x) < Math.abs(o.x - c.x) && Math.abs(o.x - x) < (comer ? Math.max(HOW.apart.meets, wideOf(o) + wideOf(c)) : HOW.apart.walks))
     || b.units.some((u) => u.side !== c.side && !untouchable(u) && nearer(u) && Math.abs(u.x - x) < lane(400, c) && Math.abs(u.y - y) < 400 + HOW.deep);
   if (!blocked) [c.x, c.y] = [x, y];
   if (comer || (!blocked && (c.x !== c.toX || c.y !== c.toY))) return;
-  const { from, to, side } = HOW.wander;
-  const y0 = between(b, [from, to]);
-  c.toX = between(b, [Math.max(wideOf(c), c.homeX - side), Math.min(WIDTH - wideOf(c), c.homeX + side)]);
-  c.toY = c.side === 0 ? y0 : LENGTH - y0;
+  wander(b, c, friends);
   c.pause = between(b, HOW.pause);
+}
+
+/** Where he walks next: somewhere around where he came in, on his own side of his friend and clear of him. */
+function wander(b: Battle, c: Champ, friends: readonly Champ[]): void {
+  const { from, to, side } = HOW.wander;
+  const [least, most] = [wideOf(c), WIDTH - wideOf(c)];
+  let [lo, hi] = [Math.max(least, c.homeX - side), Math.min(most, c.homeX + side)];
+  for (const o of friends)
+    if (o.x > c.x) (hi = Math.max(least, Math.min(hi, o.x - HOW.apart.walks))), (lo = Math.min(lo, hi));
+    else (lo = Math.min(most, Math.max(lo, o.x + HOW.apart.walks))), (hi = Math.max(lo, hi));
+  const y0 = between(b, [from, to]);
+  c.toX = between(b, [lo, hi]);
+  c.toY = c.side === 0 ? y0 : LENGTH - y0;
 }
 
 function wearOff(c: Champ): void {
