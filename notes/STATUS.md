@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 00:43Z:** Rush: a battle plays start to end on claude/rush-screen 42372996 (looked at 360, 390, 1366; eight fixes sent). Packs/home 04bd0380 (three e2e setup lines, no check changed), figures a5fa96f7 (sheet sent to Eric),
+  rules a42ff231. Next: screen merges all, sends the sha with CardFace in the hand; then PR (targeted), live, tell Eric how to try it. Look script: `scratchpad/rushlook.cjs` with vite on 5290 in `scratchpad/rushwt`.
+
 - **Dec 31, 00:38Z:** Rush: rules fd0d1adc (runs, untuned), figures 7ee1d959, cards f704ecad (75 cards, read by me), packs 88da9782 (made-up cards still). Screen not pushed yet, asked. Calls: Fire not Firework; heroes reach two thirds
   alone; no shadows under pieces; `brc.rush`="0" shows Auto chess's button to an admin (for two tests' setup). Spare worktree `scratchpad/rushwt` runs a Rush branch.
 
