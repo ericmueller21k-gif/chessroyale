@@ -120,6 +120,28 @@ describe("the battle", () => {
       expect(duel(a, c), `${a} ${c}`).toEqual([...duel(c, a)].reverse());
     }
   });
+  it("is the same for both sides at every step, whichever side's piece is asked first", () => {
+    const sent = (a: PieceId, c: PieceId): Battle => {
+      const b = newBattle(1, [[], []]);
+      for (const side of [0, 1] as const) b.sides[side].bar = RUSH.bar.max;
+      step(b, [{ side: 0, do: "wind", piece: a }, { side: 1, do: "wind", piece: c }]);
+      for (let i = 0; i < 30; i++) step(b, []);
+      step(b, [{ side: 0, do: "send" }, { side: 1, do: "send" }]);
+      return b;
+    };
+    const seen = (b: Battle, over: boolean): string[] =>
+      b.units.map((u) => `${over ? 1 - u.side : u.side} ${u.kind} at ${over ? 8000 - u.y : u.y}, wind ${u.wind}, strength ${u.hp}`).sort();
+    // (These three choose their way by chance.)
+    const sure = PIECES.filter((p) => !["passer", "jester", "bishop"].includes(p));
+    for (const a of sure) for (const c of sure) {
+      const [one, two] = [sent(a, c), sent(c, a)];
+      for (let t = 0; t < 400; t++) {
+        step(one, []);
+        step(two, []);
+        expect(seen(two, true), `${a} against ${c}, step ${t}`).toEqual(seen(one, false));
+      }
+    }
+  });
   it("winds a notch at the touch and one every so often, and gives them back when it's dropped", () => {
     const b = newBattle(1, [[], []]);
     b.sides[0].bar = 5000;
