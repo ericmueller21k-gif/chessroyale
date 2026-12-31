@@ -2047,3 +2047,83 @@ describe("the audit asked at the first answer, for a pair whose agreed job is al
     expect(L.core.record.unaudited).toBeUndefined();
   });
 });
+
+describe("a dispute's third device that never answers (docs/decisions/2026-12-31-judge-checks.md)", () => {
+  type Ring = ReturnType<typeof ringMatch>;
+  /** Three devices, a dispute between two of them, `off` the one whose numbers are flat: the engine server's verdict in, the third still out. */
+  const disputed = async () => {
+    const L = ringMatch({ k: 3, timed: true, pick: (best) => best[0]!, judges: { auditShare: 0 } });
+    let off = "";
+    const lie = (r: JudgeReport, judge: string): JudgeReport => {
+      if (judge !== off) return r;
+      const best = r.top.reduce((a, b) => (b.expected > a.expected ? b : a)).move;
+      const fix = (l: MoveScore[]) => l.map((m) => ({ ...m, expected: m.move === best ? 1 : 0 }));
+      return { ...r, top: fix(r.top), extra: fix(r.extra) };
+    };
+    const [job] = await L.judgeNext((judges) => {
+      off = judges[0]!;
+      return [];
+    }, lie);
+    const t = L.core.record.judges!.tasks![job!.id]!;
+    const right = job!.judges.find((j) => j !== off)!;
+    return { L, job: job!, t, off, right, third: t.refereeBy! };
+  };
+  const strikes = (L: Ring) => Object.fromEntries(Object.entries(L.core.record.judges!.devices).map(([id, d]) => [id, d.strikes]));
+
+  it("silent for its minute: the one further from the verdict is struck then, as with no third device, never before and never the other", async () => {
+    const { L, t, off, right, third } = await disputed();
+    const from = L.now;
+    L.serve();
+    expect(t.done?.how).toBe("verdict");
+    expect(Object.values(strikes(L))).toEqual([0, 0, 0]);
+    while (L.now - from < 90_000 && !strikes(L)[off]) {
+      await L.judgeNext([third]);
+      for (let n = 0; n < 40 && L.core.record.phase === "scoring"; n++) {
+        L.advance(500);
+        L.serve();
+      }
+    }
+    expect(L.now - from).toBeGreaterThan(60_000);
+    expect(strikes(L)).toEqual({ [off]: 1, [right]: 0, [third]: 0 });
+    expect(L.core.record.judges!.devices[off]!.why![0]).toContain("never answered");
+    expect(L.core.record.judges!.referees).toEqual({});
+  });
+
+  it("answering within its minute: its answer alone decides, once", async () => {
+    const { L, off, right, third } = await disputed();
+    L.serve();
+    await L.answerLate(third);
+    expect(strikes(L)).toEqual({ [off]: 1, [right]: 0, [third]: 0 });
+    for (let i = 0; i < 4; i++) {
+      await L.judgeNext();
+      L.serve();
+      L.advance(16_000);
+    }
+    expect(strikes(L)).toEqual({ [off]: 1, [right]: 0, [third]: 0 });
+  });
+
+  it("an answer that doesn't hold together counts as none: struck itself, and the verdict's distance blames, whichever came first", async () => {
+    for (const verdictFirst of [true, false]) {
+      const { L, job, off, right, third } = await disputed();
+      const m = L.last(third, "judge")!;
+      const bad = () => L.core.message(third, { t: "judged", key: m.key, id: `${job.id}~ref`, report: { top: [], extra: [] } });
+      if (verdictFirst) L.serve();
+      bad();
+      if (!verdictFirst) L.serve();
+      expect(strikes(L)).toEqual({ [off]: 1, [right]: 0, [third]: 1 });
+    }
+  });
+
+  it("the match over: blamed if the third device's own window had passed, nobody if it still had time", async () => {
+    for (const wait of [16_000, 1_000]) {
+      const { L, off, right, third } = await disputed();
+      L.serve();
+      const n = L.core.record.judges!.referees!;
+      const at = Object.values(n)[0]!.at;
+      while (L.now - at < wait) L.advance(500);
+      expect(L.now - at).toBeLessThan(60_000);
+      (L.core as unknown as { finishMatch(): void }).finishMatch();
+      expect(strikes(L)).toEqual({ [off]: wait > 15_000 ? 1 : 0, [right]: 0, [third]: 0 });
+    }
+  });
+});

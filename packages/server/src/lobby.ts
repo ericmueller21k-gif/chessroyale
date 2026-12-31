@@ -215,6 +215,8 @@ export interface ServerScoreRequest {
 const SERVER_WAIT_MS = 14_000;
 /** With no engine server, how long a dispute waits for a third device's second opinion. */
 const REFEREE_WAIT_MS = 5_000;
+/** How long a third device's second opinion is still heard, for blame alone (nothing waits for it). */
+const REFEREE_KEPT_MS = 60_000;
 const waitFor = (kind: ServerKind, referee = REFEREE_WAIT_MS) => (kind === "referee" ? referee : SERVER_WAIT_MS);
 /**
  * A judges' request's moves with its anchor first (the board's best): over ENGINE_SERVER.movesMax moves, the request is searched in groups
@@ -815,7 +817,17 @@ export interface JudgesRecord {
   /** This round's scoring jobs (by job id) while they're being judged. */
   tasks?: Record<string, JudgeTask>;
   /** Second opinions after a disagreement (a third device; blame only, nothing waits for them), by job id. */
-  referees?: Record<string, { job: JudgeJob; by: string; boards: Record<string, JudgedBoard | null>; at: number }>;
+  referees?: Record<
+    string,
+    {
+      job: JudgeJob;
+      by: string;
+      boards: Record<string, JudgedBoard | null>;
+      at: number;
+      /** Who the engine server's verdict would blame by distance, and why: struck only if this device never says who was off (refereesOver). */
+      blame?: { id: string; why: string }[];
+    }
+  >;
   /** Checks on the engine server afterwards, by request id: a late second answer that disagreed with the one used (two boards). */
   spots?: Record<string, { job: JudgeJob; boards: Record<string, JudgedBoard>; refereed?: boolean }>;
   /** Each device's partners on its jobs last round: not drawn beside it again while others can judge (drawJudges' `apart`). */
@@ -4573,6 +4585,8 @@ export class LobbyCore {
     this.r.scoreRequest = { key: this.r.round.key, jobs };
     this.broadcast({ t: "locked", key: this.r.round.key }, false);
     // Many judges: two devices score each board, and the lobby compares their answers.
+    // (Old second opinions nobody gave, before the round's judges are drawn: a strike can bench one.)
+    this.refereesOver(REFEREE_KEPT_MS);
     if (this.judging()) return this.startJudging();
     // (A refereed match: the turn's scores are the engine server's, never a device's; refereeLock.)
     if (this.refereed() && this.refereeLock()) return;
@@ -5198,8 +5212,6 @@ export class LobbyCore {
     const planned = this.r.judges?.plan?.key === round.key ? this.r.judges.plan.byBoard : {};
     const load = new Map<string, number>();
     const tasks: Record<string, JudgeTask> = {};
-    // Old second opinions nobody answered.
-    for (const [id, ref] of Object.entries(this.jr.referees ?? {})) if (now - ref.at > 60_000) delete this.jr.referees![id];
     for (const [id, l] of Object.entries(this.jr.late ?? {})) if (now - l.at > 60_000) this.lateGone(id);
     for (const sj of this.r.scoreRequest!.jobs) {
       const job: JudgeJob = {
@@ -5691,10 +5703,11 @@ export class LobbyCore {
   }
 
   /**
-   * The match is over: an audit still owed fails closed for its pair; with the day's checks spent (one out when they ran out, then
+   * The match is over: the second opinions never given (refereesOver); an audit still owed fails closed for its pair; with the day's checks spent (one out when they ran out, then
    * unanswered: spend left it to its answer), it's replayed after the fact instead (verifyAfter).
    */
   private owedAtEnd() {
+    this.refereesOver(SCORE_TIMEOUT_MS);
     for (const o of Object.values(this.r.judges?.owed ?? {})) {
       if (this.r.judges?.checksSpent && this.verifyAfter("audit", o.job, o.pair, o.board, o.moves)) this.uncheck(o.pair, -1);
       else this.unaudit(o.pair, "the engine server couldn't audit their job before the match ended", true);
@@ -6128,7 +6141,11 @@ export class LobbyCore {
     const refereed = !!t.refereed;
     console.log(`judges: verdict for ${t.job.id} in ${this.r.code}: ${a} ${distances[0]!.toFixed(1)} and ${b} ${distances[1]!.toFixed(1)} points off${refereed ? " (a third device decides who's to blame)" : ""}`);
     // A third device will say exactly who was off; without one, blame goes by distance from the verdict.
-    if (!refereed) for (const i of blamed) this.strike(i === 0 ? a : b, `${distances[i]!.toFixed(1)} points off the engine server's verdict on ${t.job.id}`);
+    // (Kept meanwhile, in case the third device never answers: refereesOver.)
+    const blame = blamed.map((i) => ({ id: i === 0 ? a : b, why: `${distances[i]!.toFixed(1)} points off the engine server's verdict on ${t.job.id}` }));
+    const ref = refereed ? this.r.judges?.referees?.[`${t.job.id}~ref`] : undefined;
+    if (!refereed) for (const x of blame) this.strike(x.id, x.why);
+    else if (ref && blame.length) ref.blame = blame;
     this.afterJudging();
   }
 
@@ -6245,6 +6262,20 @@ export class LobbyCore {
     }
   }
 
+  /**
+   * Second opinions asked over `ms` ago and never given: no longer waited for, and the engine server's verdict on the dispute, if one came,
+   * blames by distance as it does when there's no third device (serverScored). Called as a round's scoring starts, a minute on (an answer is
+   * heard till then), and at the match's end for those past their window.
+   */
+  private refereesOver(ms: number) {
+    const now = this.io.now();
+    for (const [id, ref] of Object.entries(this.r.judges?.referees ?? {})) {
+      if (now - ref.at <= ms) continue;
+      delete this.jr.referees![id];
+      for (const x of ref.blame ?? []) this.strike(x.id, `${x.why} (the third device never answered)`);
+    }
+  }
+
   /** A third device's second opinion on a dispute: whichever judge it doesn't match exactly gets a strike. */
   private refereeAnswer(playerId: string, id: string, report: JudgeReport) {
     const ref = this.r.judges!.referees![id]!;
@@ -6253,7 +6284,12 @@ export class LobbyCore {
     const mine = judgedBoard(quickPart(ref.job), report);
     if (!mine) {
       this.jr.stats.invalid++;
-      return this.strike(playerId, `second opinion on ${id} doesn't hold together`);
+      this.strike(playerId, `second opinion on ${id} doesn't hold together`);
+      // (As if it never answered: the verdict's distance blames, now if it's in, else once it comes.)
+      for (const x of ref.blame ?? []) this.strike(x.id, x.why);
+      const open = Object.values(this.r.judges?.tasks ?? {}).find((x) => x.server?.kind === "verdict" && `${x.job.id}~ref` === id);
+      if (open) open.refereed = undefined;
+      return;
     }
     const matches = Object.entries(ref.boards).filter(([, b]) => b && boardsAgree(mine, b, this.jcfg.tolerance).agree).map(([j]) => j);
     this.jr.stats.refereed++;
