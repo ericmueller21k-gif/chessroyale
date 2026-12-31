@@ -62,6 +62,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   px, 5 from 700, else 4) keeps the scoreboard's three-row room, and `useBarSlots` reads it. The box shows as many of the most-voted
   moves as it has rows. The played move is the pick rule's (Strong by default: the judge's best of the top three), not always the most
   voted. Guard: `e2e/crowd.spec.ts`, "50 v 50's vote box is a standing skeleton" (phone and computer).
+  A move too long for its column ("axb1=Q+") gets smaller words, never under 11 px, on one line and at least 5 px clear of its bar (`useFitLines`, Dec 31).
 - **A mode is a preset over one engine.** `modeSettings()` and `CROWD_SETTINGS` / `RAID_SETTINGS` in settings.ts
   patch `DEFAULT_SETTINGS`. Two are played on these screens:
   - **Crowd 50 v 50** (the main mode): 100 players, one board, two teams of 50, each playing one side all game. Every
