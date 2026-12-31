@@ -287,11 +287,6 @@ p {
   gap: 10px;
 }
 
-.logo-crown {
-  font-size: 40px;
-  color: var(--accent);
-}
-
 .rules {
   margin: 0;
   padding-left: 20px;
@@ -326,10 +321,6 @@ p {
 .hud-stage {
   white-space: nowrap;
 }
-.hud-more {
-  margin-left: auto;
-  color: var(--muted);
-}
 
 .hud-rank {
   display: flex;
@@ -338,15 +329,6 @@ p {
 
 .hud-rank.danger {
   color: var(--danger);
-}
-
-.zone-badge {
-  font-size: 11px;
-  font-weight: 800;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--danger);
-  color: #fff;
 }
 
 .hud-score {
@@ -1046,11 +1028,6 @@ p {
   font-size: 15px;
 }
 
-
-
-
-
-
 @keyframes pulse {
   50% {
     transform: scale(1.15);
@@ -1284,64 +1261,6 @@ p {
   opacity: 1;
 }
 
-.standings .ko-line {
-  display: block;
-  background: none;
-  text-align: center;
-  font-size: 11px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  color: var(--danger);
-  border-top: 2px dashed var(--danger);
-  border-radius: 0;
-  padding: 4px 0 0;
-}
-
-.st-rank {
-  color: var(--muted);
-}
-
-/* ---- Duel ---- */
-
-.duel-player {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: var(--surface);
-  font-weight: 700;
-}
-
-.duel-player.active {
-  outline: 2px solid var(--accent);
-}
-
-.duel-clock {
-  font-size: 22px;
-  font-variant-numeric: tabular-nums;
-}
-
-.duel-clock.low {
-  color: var(--danger);
-}
-
-.duel-result {
-  flex-basis: 100%;
-  text-align: center;
-  font-size: 22px;
-  font-weight: 900;
-}
-
-.duel-result.good {
-  color: var(--good);
-}
-
-.duel-result.bad {
-  color: var(--bad);
-}
-
 /* ---- Results ---- */
 
 .results {
@@ -1462,7 +1381,6 @@ p {
   }
 }
 
-
 /* Evaluation bar beside the main board. */
 .board-row {
   display: flex;
@@ -1532,33 +1450,6 @@ p {
   .screen.lobby {
     width: min(var(--col), 640px);
   }
-}
-
-.lobby-actions {
-  display: grid;
-  gap: 10px;
-}
-
-.join-row {
-  display: flex;
-  gap: 8px;
-}
-
-.code-input {
-  width: 120px;
-  font: inherit;
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: 3px;
-  text-align: center;
-  text-transform: uppercase;
-  min-height: 50px;
-  border-radius: 12px;
-  border: 2px solid var(--line);
-  background: var(--surface);
-  color: var(--text);
-  -webkit-user-select: text;
-  user-select: text;
 }
 
 .invite {
@@ -1947,28 +1838,6 @@ p {
     animation: none;
   }
 }
-/* The reveal's streak note ("+0.50 streak bonus"): its own line under your score, like the allowance's. */
-.streak-note {
-  flex-basis: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  font-size: 13px;
-  line-height: 1.2;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.streak-note .streak-fire {
-  margin-left: 0;
-}
-/* (Light mode: the count a shade deeper on the light page. The tower stays dark in both.) */
-:root[data-theme="light"] .streak-note .streak-fire {
-  --sf-text: #c85a0c;
-}
-:root[data-theme="light"] .streak-note .streak-fire.t3 {
-  --sf-text: #2f6fb8;
-}
 .t-pts {
   text-align: right;
   font-weight: 800;
@@ -2181,39 +2050,6 @@ p {
 }
 
 /* ---- Play extras ---- */
-
-.play-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-}
-.bank {
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.bank.low {
-  color: var(--danger);
-}
-.btn-powerup {
-  justify-self: center;
-  height: 34px;
-  padding: 0 16px;
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--accent);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 800;
-  cursor: pointer;
-}
-.btn-powerup:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
 .hints {
   list-style: none;
   margin: 0;
@@ -2248,9 +2084,6 @@ p {
 .hints span {
   color: var(--muted);
 }
-.replay-tag {
-  color: var(--accent);
-}
 .check {
   display: flex;
   gap: 10px;
@@ -2271,29 +2104,6 @@ p {
 }
 
 /* ---- Results stats ---- */
-
-.stat-tiles {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-.stat-tile {
-  display: grid;
-  gap: 2px;
-  padding: 10px;
-  border-radius: 12px;
-  background: var(--surface);
-  text-align: center;
-}
-.stat-value {
-  font-size: 22px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-.stat-label {
-  font-size: 12px;
-  color: var(--muted);
-}
 .scariest ol {
   margin: 6px 0 0;
   padding: 0;
@@ -2541,29 +2351,6 @@ p {
 /* Animations off (Settings → Board): no see-through pieces, so the names carry the reel. */
 .reveal-tag.reel-on span {
   background: #1f9d5c;
-}
-.round-over {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 4;
-  display: grid;
-  gap: 2px;
-  text-align: center;
-  padding: 12px 22px;
-  border-radius: 14px;
-  background: rgba(16, 18, 22, 0.88);
-  color: #fff;
-  box-shadow: var(--shadow);
-  animation: pop 220ms ease-out;
-}
-.round-over strong {
-  font-size: 18px;
-}
-.round-over span {
-  font-size: 13px;
-  color: #c9d1dd;
 }
 @keyframes pop {
   from {
@@ -3040,8 +2827,6 @@ p {
   color: var(--danger);
 }
 
-
-
 /* ---- Step through a board's game ---- */
 
 .history-nav {
@@ -3070,13 +2855,6 @@ p {
 button.history-label {
   color: var(--accent);
   cursor: pointer;
-}
-.move-clock {
-  font-size: 12px;
-  letter-spacing: 0.04em;
-}
-.move-clock.low {
-  color: var(--danger);
 }
 .history-nav.browsing .history-label {
   color: var(--accent);
@@ -4174,10 +3952,6 @@ button.history-label {
   gap: 22px;
   min-width: 0;
 }
-.move-clock {
-  font-size: 15px;
-  font-weight: 800;
-}
 
 /* ---- Power-ups: a row of small round slots (lit = held, gray = missing or used) ---- */
 
@@ -4296,42 +4070,6 @@ button.history-label {
 .link-btn:disabled {
   opacity: 0.45;
   cursor: default;
-}
-/* ---- Mode picker (first screen) ---- */
-
-.mode-pick {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.mode-pick button {
-  display: grid;
-  gap: 2px;
-  padding: 10px 12px;
-  border: 2px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.mode-pick button strong {
-  font-size: 17px;
-}
-.mode-pick button span {
-  font-size: 13px;
-  color: var(--muted);
-}
-.mode-pick button.on {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
-}
-.small-pick button {
-  padding: 8px 10px;
-}
-.small-pick button strong {
-  font-size: 15px;
 }
 
 /* ---- Crowd: team chip, poll, cut ---- */
@@ -4457,31 +4195,6 @@ button.history-label {
   line-height: 1.2;
   color: var(--muted);
   white-space: nowrap;
-}
-/* The reveal's extras (the allowance and the streak, Crowd 50 v 50): one line together, cut with an ellipsis if they must. */
-.poll-extras {
-  grid-column: 1 / -1;
-  flex-basis: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: baseline;
-  gap: 4px;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  font-size: 13px;
-  line-height: 1.2;
-  color: var(--muted);
-}
-.poll-extras .allowance-line {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.poll-extras .streak-note,
-.poll-extras .extras-sep {
-  flex: none;
 }
 .crowd-cut {
   justify-content: center;
@@ -4792,50 +4505,6 @@ button.history-label {
 }
 
 /* ---- Account chip and profile ---- */
-
-.account-chip {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  grid-template-rows: auto auto;
-  column-gap: 10px;
-  align-items: center;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.account-icon {
-  grid-row: 1 / 3;
-  font-size: 28px;
-  display: grid;
-  place-items: center;
-}
-.account-icon .user-icon.pixel {
-  width: 36px;
-  height: 36px;
-  border-radius: 6px;
-}
-.account-name {
-  font-weight: 800;
-}
-.account-chip .muted {
-  grid-column: 2;
-}
-.account-cta {
-  grid-row: 1 / 3;
-  grid-column: 3;
-  font-weight: 800;
-  color: var(--accent);
-}
-.profile-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
 .profile-icon {
   position: relative;
   display: grid;
@@ -4853,85 +4522,6 @@ button.history-label {
 .profile-icon .user-icon.pixel {
   width: 56px;
   height: 56px;
-}
-.profile-icon-edit {
-  position: absolute;
-  bottom: -9px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: #d4a531;
-  color: #1a1406;
-  font-size: 10px;
-  font-weight: 800;
-}
-.profile-name {
-  display: grid;
-  gap: 2px;
-  flex: 1;
-  min-width: 0;
-}
-.profile-name input {
-  font: inherit;
-  font-size: 22px;
-  font-weight: 900;
-  border: none;
-  border-bottom: 2px solid var(--line);
-  background: transparent;
-  color: var(--text);
-  padding: 2px 0;
-}
-.profile-tabs {
-  grid-template-columns: repeat(4, 1fr);
-}
-.profile-stats {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 6px;
-}
-.profile-stat {
-  display: grid;
-  justify-items: center;
-  padding: 8px 2px;
-  border-radius: 12px;
-  background: var(--surface);
-}
-.profile-stat strong {
-  font-size: 20px;
-  font-variant-numeric: tabular-nums;
-}
-.profile-stat span {
-  font-size: 11px;
-  color: var(--muted);
-  text-align: center;
-}
-.recent {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 4px;
-}
-.recent li {
-  display: grid;
-  grid-template-columns: 44px 1fr auto;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 10px;
-  background: var(--surface);
-  font-size: 14px;
-}
-.recent-place {
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-}
-.recent-place.gold {
-  color: #d4a531;
-}
-.recent-place.final {
-  color: var(--accent);
 }
 .signin {
   display: grid;
@@ -5088,10 +4678,6 @@ button.history-label {
     margin-block: -6px 0;
   }
 }
-.profile-actions {
-  display: flex;
-  gap: 8px;
-}
 
 /* ---- Landing ---- */
 .landing {
@@ -5148,13 +4734,6 @@ button.history-label {
 .legal a {
   color: inherit;
 }
-.splash-logo {
-  justify-content: center;
-}
-.online-locked p {
-  margin: 0;
-  line-height: 1.45;
-}
 .legal {
   line-height: 1.5;
 }
@@ -5197,14 +4776,6 @@ button.history-label {
   display: flex;
   flex-direction: column;
   gap: 4px;
-}
-.legal-other {
-  margin-top: 6px;
-}
-.legal-other a + a::before {
-  content: " · ";
-  display: inline-block;
-  white-space: pre;
 }
 /* ---- Pre-game votes ----
    The same frame as the game's screens (top line, the line above the board, the board beside its eval bar), so the
@@ -5999,52 +5570,6 @@ button.history-label {
   align-items: center;
 }
 
-/* ---- Play now ---- */
-.play-now {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  min-height: 62px;
-}
-.play-now strong {
-  font-size: 19px;
-}
-.play-now span {
-  font-size: 13px;
-  font-weight: 600;
-  opacity: 0.85;
-}
-.finding h1 {
-  margin: 0;
-}
-.finding-count {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 6px;
-}
-.finding-count strong {
-  font-size: 64px;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
-.finding-count span {
-  font-size: 22px;
-  color: var(--muted);
-}
-.finding-bar {
-  height: 10px;
-  border-radius: 6px;
-  background: var(--surface-2);
-  overflow: hidden;
-}
-.finding-bar i {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-  transition: width 300ms;
-}
 .boss-intro {
   position: absolute;
   inset: 0;
@@ -6143,62 +5668,6 @@ button.history-label {
   font-size: 26px;
 }
 
-/* ---- The King ---- */
-.king-call {
-  display: grid;
-  justify-items: start;
-  gap: 0;
-  padding: 4px 10px;
-  border-radius: 10px;
-  border: 2px solid #d4a531;
-  background: color-mix(in srgb, #d4a531 14%, var(--surface));
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-  line-height: 1.2;
-}
-.king-call strong {
-  font-size: 13px;
-}
-.king-call:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-.king-call.on {
-  background: #d4a531;
-  color: #1a1406;
-  opacity: 1;
-}
-.king-charges {
-  font-size: 11px;
-}
-.king-charges i {
-  font-style: normal;
-}
-.king-row .poll-bar i {
-  background: #d4a531;
-}
-.king-calls {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.king-call.strike {
-  border-color: #c2410c;
-  background: color-mix(in srgb, #c2410c 12%, var(--surface));
-}
-.king-call.strike.on {
-  background: #c2410c;
-  color: #fff;
-}
-.king-call.yes {
-  background: #d4a531;
-  color: #1a1406;
-}
-.boss-staggered {
-  color: #fdba74;
-}
 .opening-roulette {
   font-size: 17px;
   font-weight: 800;
@@ -6213,18 +5682,6 @@ button.history-label {
   background: #d4a531;
   color: #1a1406;
   animation: zone-win 400ms ease-in-out 2;
-}
-.mode-pick.three {
-  grid-template-columns: repeat(3, 1fr);
-}
-.mode-pick.three button {
-  padding: 8px 8px;
-}
-.mode-pick.three button strong {
-  font-size: 15px;
-}
-.mode-pick.three button span {
-  font-size: 12px;
 }
 
 /* ---- The God King (GodKing.tsx; his pixel art in characters/god-king.ts) ---- */
@@ -7046,98 +6503,6 @@ body:has(.gk-command) > .dk-plus {
   }
 }
 
-/* Summoning him: a pause-menu window over the board, the screen dimmed behind. */
-.gk-menu-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  background: rgba(6, 4, 14, 0.58);
-  backdrop-filter: blur(1.5px);
-  animation: fade 140ms ease-out;
-}
-.gk-menu {
-  position: absolute;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: min(320px, calc(100vw - 32px));
-  display: grid;
-  gap: 8px;
-  padding: 16px 14px 14px;
-  font-family: "Press Start 2P", ui-monospace, monospace;
-  color: #fff;
-  background: linear-gradient(180deg, #1e1b4b, #0f0b2e);
-  border: 3px solid #fff;
-  border-radius: 6px;
-  box-shadow: 0 0 0 3px #1a1406, 0 14px 40px rgba(0, 0, 0, 0.6);
-  animation: gk-menu-in 180ms steps(4, end) both;
-}
-@keyframes gk-menu-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.9);
-  }
-}
-.gk-menu-title {
-  font-size: 12px;
-  line-height: 1.6;
-  color: #f2c14e;
-  text-align: center;
-}
-.gk-menu-note {
-  font-size: 9px;
-  text-align: center;
-  color: #c7c3f0;
-  margin-bottom: 4px;
-}
-.gk-menu-item {
-  display: grid;
-  gap: 6px;
-  justify-items: start;
-  padding: 10px 10px 10px 28px;
-  position: relative;
-  border: 2px solid transparent;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #fff;
-  font: inherit;
-  font-size: 11px;
-  text-align: left;
-  cursor: pointer;
-}
-.gk-menu-item small {
-  font-size: 8px;
-  line-height: 1.6;
-  color: #c7c3f0;
-}
-.gk-menu-item::before {
-  content: "▶";
-  position: absolute;
-  left: 9px;
-  top: 10px;
-  font-size: 10px;
-  color: #f2c14e;
-  opacity: 0;
-}
-.gk-menu-item:hover:not(:disabled)::before,
-.gk-menu-item:focus-visible::before,
-.gk-menu-item:active::before {
-  opacity: 1;
-}
-.gk-menu-item:hover:not(:disabled),
-.gk-menu-item:focus-visible {
-  border-color: #f2c14e;
-  outline: none;
-}
-.gk-menu-item:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.gk-menu-item.back {
-  font-size: 9px;
-  justify-self: center;
-  padding: 8px 12px 8px 26px;
-  background: none;
-}
 
 /* ---- Fighting-game banner over the board ("START!", the boss's "QUEEN DOWN!") ---- */
 .fight-banner {
@@ -8153,18 +7518,6 @@ body:has(.gk-command) > .dk-plus {
   border-radius: 50%;
   overflow: hidden;
 }
-.home-shop-btn {
-  margin-left: auto;
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 2px solid #d4a531;
-  background: color-mix(in srgb, #d4a531 14%, var(--surface));
-  color: var(--text);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 800;
-  cursor: pointer;
-}
 
 /* ---- Player icons and the icon builder ---- */
 .user-icon.pixel {
@@ -8357,17 +7710,6 @@ body:has(.gk-command) > .dk-plus {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.boss-row .br-tag {
-  margin-left: 6px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-text);
-  font-size: 10px;
-  font-style: normal;
-  font-weight: 700;
-  vertical-align: 2px;
-}
 .boss-row .br-sub {
   display: flex;
   align-items: center;
@@ -8384,32 +7726,6 @@ body:has(.gk-command) > .dk-plus {
   font-size: 10px;
   letter-spacing: -1px;
   white-space: nowrap;
-}
-/* Each boss's strength as a bar on one shared scale; the line marks your rating. */
-.boss-row .br-bar {
-  position: relative;
-  flex: 1 1 auto;
-  height: 6px;
-  border-radius: 3px;
-  background: linear-gradient(90deg, var(--good), var(--accent) 50%, var(--bad));
-}
-/* (The unfilled rest of the scale.) */
-.boss-row .br-bar i {
-  position: absolute;
-  inset: 0 0 0 auto;
-  border-radius: 0 3px 3px 0;
-  background: var(--surface-2);
-}
-.boss-row .br-bar::after {
-  content: "";
-  position: absolute;
-  left: var(--you);
-  top: -3px;
-  bottom: -3px;
-  width: 2px;
-  margin-left: -1px;
-  border-radius: 1px;
-  background: var(--text);
 }
 .boss-row .br-elo {
   display: grid;
@@ -8437,11 +7753,6 @@ body:has(.gk-command) > .dk-plus {
   }
   .boss-row .br-main strong {
     font-size: 14px;
-  }
-  .boss-row .br-tag {
-    margin-left: 4px;
-    padding: 1px 4px;
-    font-size: 9px;
   }
   .boss-row .br-skulls {
     width: 50px;
@@ -8593,24 +7904,6 @@ body:has(.gk-command) > .dk-plus {
   font-weight: 900;
   font-size: 17px;
   color: #0891b2;
-}
-/* The shoutout's text (Crowd 50 v 50): one line, its names the part that gives way (ellipsis). */
-.brilliant-text {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  align-items: baseline;
-  white-space: nowrap;
-}
-.brilliant-text > strong,
-.brilliant-text > span:not(.brilliant-names) {
-  flex: none;
-}
-.brilliant-names {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* ---- Elimination breakdown ---- */
@@ -9466,21 +8759,6 @@ body:has(.gk-command) > .dk-plus {
   margin: 4px 0 2px;
   font-size: 14px;
   line-height: 1.45;
-}
-.crate-stock {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.stock {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 800;
-}
-.stock-art {
-  width: 34px;
-  height: 34px;
 }
 /* A boss token (components/TokenArt.tsx; Nov 2): its 40 x 40 picture, crisp at its box's size; a boss with no picture yet, a plain
    gold coin with the boss's initial. */
@@ -10682,32 +9960,6 @@ body:has(.gk-command) > .dk-plus {
   border-radius: 10px;
 }
 /* The strip. */
-.spin {
-  position: relative;
-  overflow: hidden;
-  height: 132px;
-  border: 3px solid #f4f4f4;
-  border-radius: 8px;
-  background: #0a1150;
-  box-shadow: 0 0 0 2px #0b0b1a, inset 0 0 24px rgba(0, 0, 0, 0.6);
-}
-.spin-track {
-  display: flex;
-  gap: 6px;
-  padding: 10px 0;
-  will-change: transform;
-}
-.spin-marker {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  z-index: 2;
-  width: 3px;
-  margin-left: -1.5px;
-  background: #fde047;
-  box-shadow: 0 0 10px #fde047;
-}
 .spin-tile {
   flex: none;
   display: grid;
@@ -10733,63 +9985,6 @@ body:has(.gk-command) > .dk-plus {
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
-}
-/* A tier's present unwrapping between the two spins: a shake, then a burst. */
-.present-stage {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  padding: 16px 0 14px;
-  overflow: hidden;
-  border: 3px solid #f4f4f4;
-  border-radius: 8px;
-  background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--tier) 30%, #0a1150) 0%, #0a1150 62%);
-  box-shadow: 0 0 0 2px #0b0b1a, inset 0 0 24px rgba(0, 0, 0, 0.6);
-}
-.present-stage-art {
-  width: 150px;
-  height: 150px;
-  animation:
-    present-shake 0.75s ease-in-out,
-    present-burst 0.35s ease-in 0.75s forwards;
-}
-.present-stage strong {
-  font-family: "Press Start 2P", ui-monospace, monospace;
-  font-size: 13px;
-  color: var(--tier);
-  text-shadow: 0 2px 0 #000;
-}
-@keyframes present-shake {
-  0%,
-  100% {
-    transform: rotate(0);
-  }
-  15% {
-    transform: rotate(-8deg) scale(1.03);
-  }
-  30% {
-    transform: rotate(7deg);
-  }
-  45% {
-    transform: rotate(-6deg) scale(1.05);
-  }
-  60% {
-    transform: rotate(5deg);
-  }
-  80% {
-    transform: rotate(-3deg) scale(1.08);
-  }
-}
-@keyframes present-burst {
-  to {
-    transform: scale(1.45);
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .present-stage-art {
-    animation: none;
-  }
 }
 /*
  * A boss crate's rider tile (Dec 5): a crate rider's shape in shadow, on a dark tile with a faint violet rim so the shape reads
@@ -10836,9 +10031,6 @@ body:has(.gk-command) > .dk-plus {
 }
 .rider-shade .item-art svg {
   filter: grayscale(1) brightness(0.42) contrast(1.15) drop-shadow(0 0 1px rgba(214, 200, 255, 0.95)) drop-shadow(0 0 5px rgba(150, 110, 255, 0.6));
-}
-.spin-tile.rider.flat .rider-shade .item-art svg {
-  filter: brightness(0) drop-shadow(0 0 1px rgba(214, 200, 255, 0.95)) drop-shadow(0 0 5px rgba(150, 110, 255, 0.6));
 }
 .spin-tile.rider.open .rider-shade {
   opacity: 0;
@@ -12600,20 +11792,6 @@ button.fd-logo {
   align-items: flex-start;
   min-width: 0;
 }
-.fd-ring {
-  position: relative;
-  width: 44px;
-  height: 44px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--fd-panel-2);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid var(--fd-gold);
-  padding: 0;
-  cursor: pointer;
-}
 /* What's new for you with friends (a request, an invite): a count on Friends in a phone's top bar. */
 .fd-top-friends {
   position: relative;
@@ -13036,7 +12214,6 @@ button.fd-logo {
     background: var(--fd-bg);
   }
 }
-.fd-top-right,
 .fd-top-end {
   display: flex;
   align-items: center;
@@ -13050,8 +12227,7 @@ button.fd-logo {
  */
 @media (max-width: 429px) {
   .fd-top,
-  .fd-top .fd-top-end,
-  .fd-top .fd-top-right {
+  .fd-top .fd-top-end {
     gap: 6px;
   }
 }
@@ -13061,7 +12237,6 @@ button.fd-logo {
  * (the bar's 18 px margins and 6 px gaps; 10 px gaps from 430 px). Below 344 px the logo is the app's icon (below).
  */
 @media (max-width: 374px) {
-  .fd-top .fd-ring,
   .fd-top .fd-icon-btn {
     width: 40px;
     height: 40px;
@@ -13135,44 +12310,6 @@ button.fd-logo {
 .fd-top .fd-icon-btn svg {
   width: 29px;
   height: 29px;
-}
-/*
- * The profile square's face (Eric, Nov 9: "a zoom in of your guy's head, but there should still be padding around all the sides,
- * just like for the rest of the icons"): a window inset `--pad` from the square's edges, on the square's own gray (no layer of
- * its own), your pawn inside it at `--face` with its head in view. The window clips with `clip-path`, never `overflow: hidden`
- * (the Quests spec's "cut" guard).
- */
-.fd-top .fd-top-face {
-  --pad: 6px;
-  --face: 56px;
-  --face-y: 4px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--fd-panel-2);
-}
-.fd-top .fd-top-face .fd-pawn-ring {
-  position: absolute;
-  inset: var(--pad);
-  width: auto;
-  height: auto;
-  border-radius: 8px;
-  clip-path: inset(0 round 8px);
-}
-.fd-top .fd-top-face .fd-pawn-ring .fd-pawn-box {
-  inset: auto;
-  left: 50%;
-  top: var(--face-y);
-  width: var(--face);
-  height: var(--face);
-  transform: translateX(-50%);
-}
-/* Below 360 px the square is 40 px: the face scales with it. */
-@media (max-width: 359px) {
-  .fd-top .fd-top-face {
-    --pad: 5.5px;
-    --face: 51px;
-    --face-y: 3.5px;
-  }
 }
 .fd-home-main {
   flex: 1 1 auto;
@@ -14243,13 +13380,6 @@ button.fd-logo {
 .rd-card-text > span {
   font-size: 13px;
   color: var(--fd-sub);
-}
-.rd-card-go {
-  margin-left: auto;
-  flex: none;
-  font-size: 30px;
-  line-height: 1;
-  color: var(--fd-gold-text);
 }
 .rd-page {
   width: 100%;
@@ -15858,28 +14988,6 @@ a.fd-row-link {
 .ps-choice:active {
   filter: brightness(1.15);
 }
-.fd-rules {
-  background: var(--fd-panel);
-  border-radius: 14px;
-  padding: 12px 14px;
-}
-.fd-rules h3 {
-  font-size: 15px;
-  font-weight: 800;
-  margin: 4px 0 8px;
-}
-.fd-rules ol {
-  margin: 0 0 10px;
-  padding-left: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 14px;
-  color: var(--fd-sub);
-}
-.fd-rules strong {
-  color: var(--fd-text);
-}
 
 /* -- The soundtrack (screens/Soundtrack.tsx): the player, which stays in view, then a row a song -- */
 .st-player {
@@ -17285,11 +16393,6 @@ button.fd-seat {
     padding: 14px 10px 44px 12px;
     border-left: 1px solid var(--fd-line);
   }
-  /* Your coins and your pawn: the top right of the page (Eric's arrow), level with the side menu's logo. */
-  .fd-right > .fd-top-right {
-    justify-content: flex-end;
-    min-height: 44px;
-  }
   .fd-right .fd-live {
     background: var(--fd-panel);
     border-radius: 14px;
@@ -17306,24 +16409,6 @@ button.fd-seat {
   }
   .fd-live-lines strong {
     font-size: 16px;
-  }
-  .fd-playing {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    background: var(--fd-panel);
-    border-radius: 14px;
-    padding: 10px 12px;
-  }
-  .fd-playing-mode {
-    width: 36px;
-    height: 36px;
-    flex: none;
-    border-radius: 10px;
-    display: grid;
-    place-items: center;
-    background: var(--fd-panel-2);
-    font-size: 18px;
   }
   /* Pages (profile, settings) and the private lobby: a readable column in the center. */
   .fd-root.framed .fd-page {
@@ -17408,9 +16493,6 @@ button.fd-seat {
      the profile button is on other pages (that row keeps its height here, the button not shown: Profile is in the menu). */
   .fd-root.framed.fd-on-town .fd-center {
     max-width: none;
-  }
-  .fd-root.framed.fd-on-town .fd-right > .fd-top-right {
-    visibility: hidden;
   }
   .fd-root.framed .fd-home {
     padding: 24px 24px 28px;
@@ -23283,87 +22365,6 @@ button.sq-tiny {
     --sq-watch-h: 26px;
   }
 }
-/* "Jump to my next board" (Relay): a small switch, and its (i) opening a line of explanation under it. */
-.sq-jump {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 6px;
-  font-size: 13px;
-}
-.sq-jump-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  cursor: pointer;
-}
-.sq-jump-switch input[type="checkbox"] {
-  appearance: none;
-  -webkit-appearance: none;
-  flex: none;
-  position: relative;
-  width: 36px;
-  height: 21px;
-  margin: 0;
-  border-radius: 999px;
-  background: var(--fd-seat);
-  box-shadow: inset 0 0 0 1px var(--line);
-  cursor: pointer;
-  transition: background 150ms;
-}
-.sq-jump-switch input[type="checkbox"]::before {
-  content: "";
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  background: var(--fd-off);
-  transition: transform 150ms;
-}
-.sq-jump-switch input[type="checkbox"]:checked {
-  background: var(--fd-gold);
-  box-shadow: none;
-}
-.sq-jump-switch input[type="checkbox"]:checked::before {
-  transform: translateX(15px);
-  background: var(--fd-gold-ink);
-}
-/* (A 36 px target around a small round "i".) */
-.sq-info {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font: italic 700 12px Georgia, "Times New Roman", serif;
-  cursor: pointer;
-}
-.sq-info > span {
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1.5px currentColor;
-  line-height: 1;
-}
-.sq-info.on {
-  color: var(--accent);
-}
-.sq-jump-info {
-  flex: 1 0 100%;
-  margin: 0 0 2px;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.35;
-}
 .sq-game .board-area .board-wrap {
   width: min(100%, calc(var(--app-h) - 318px));
   min-width: 250px;
@@ -23918,9 +22919,6 @@ button.sq-tiny {
 .sq-token-list li.ours .sq-token-who {
   color: var(--accent);
 }
-.sq-back {
-  min-height: 44px;
-}
 /* An intro, Armageddon: a card in the middle of the board. */
 .sq-banner {
   position: absolute;
@@ -24207,24 +23205,6 @@ button.sq-tiny {
   width: var(--board-size, 100%);
   height: var(--board-size, 100%);
   z-index: 3;
-  pointer-events: none;
-}
-.sq-reveal-caption {
-  position: absolute;
-  left: 50%;
-  bottom: 8px;
-  z-index: 6;
-  max-width: 94%;
-  transform: translateX(-50%);
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: rgba(16, 18, 22, 0.8);
-  color: #eef0f4;
-  font-size: 13px;
-  font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   pointer-events: none;
 }
 /* Knocked out, through, spectating. */
@@ -24591,25 +23571,6 @@ button.sq-tiny {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-}
-/* Home: Squads' Party button, in the Matchmaking row's place. */
-.sq-party-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  min-height: 56px;
-  background: var(--fd-panel);
-  box-shadow: inset 0 0 0 2px var(--fd-gold);
-  color: var(--fd-gold-text);
-  font-size: 16px;
-  font-weight: 800;
-}
-.sq-party-btn span {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--fd-sub);
 }
 
 /* -- A computer: the strip and boards across the top, the board left, the panel right (as Crowd's) -- */
@@ -33607,7 +32568,6 @@ body.mo-on .mm-scrim {
   .wt-spot.wt-glide, .wt-hole.wt-glide, .wt-track, .wt-bar > span { transition: none; }
 }
 
-
 /* -- Typing in a match's or a lobby's chat (QuickChat.tsx TypeBar; Nov 7, CHAT_TYPED): in the quick lines' place, or in a phone tab's
    pop over the feed's foot. The field (no box), the emoji button and Send; our pixel emoji's picker above, in the flow (never clipped). -- */
 .qtype {
@@ -33757,8 +32717,7 @@ body.mo-on .mm-scrim {
     gap: 20px;
     padding-left: 12px;
   }
-  .rd-you,
-  .xp-box.xp-compact {
+  .rd-you {
     width: 160px;
   }
 }
@@ -33849,106 +32808,7 @@ body.mo-on .mm-scrim {
   margin-left: 0;
 }
 
-/*
- * The XP box on every result screen (Nov 9; components/XpResult.tsx). One fixed size whatever it shows (filling, done, waiting, "No
- * XP"), so nothing around it moves; it contains its own layout and paint, and the fill moves only by its transform. The bar's green
- * is home's level ring's.
- */
-.xp-box {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 420px;
-  height: 78px;
-  margin: 10px auto;
-  padding: 9px 12px 8px;
-  display: grid;
-  grid-template-rows: 20px 10px 18px;
-  row-gap: 6px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-  contain: strict;
-  text-align: left;
-  font-variant-numeric: tabular-nums;
-}
-/* The gain, your name, your level: the name centered between them (equal side tracks), the one that shrinks (ellipsized) first. */
-.xp-top {
-  display: grid;
-  grid-template-columns: 1fr minmax(0, max-content) 1fr;
-  align-items: baseline;
-  column-gap: 8px;
-  line-height: 20px;
-  white-space: nowrap;
-}
-.xp-gain {
-  justify-self: start;
-}
-.xp-level {
-  justify-self: end;
-}
-.xp-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-align: center;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
-}
-.xp-gain {
-  font-weight: 800;
-  font-size: 17px;
-  color: var(--good);
-}
-.xp-none .xp-gain,
-.xp-wait .xp-gain {
-  color: var(--muted);
-}
-.xp-level {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--muted);
-}
-.xp-bar {
-  position: relative;
-  height: 10px;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--muted) 22%, transparent);
-  overflow: visible;
-}
-.xp-fill {
-  position: absolute;
-  inset: 0;
-  border-radius: 5px;
-  background: var(--good);
-  transform-origin: left center;
-  will-change: transform;
-}
-.xp-none .xp-fill,
-.xp-wait .xp-fill {
-  background: color-mix(in srgb, var(--good) 55%, var(--muted));
-}
 /* "Level 8!" over the bar's end as a level is reached: an opacity and transform pop, no layout. */
-.xp-pop {
-  position: absolute;
-  right: 0;
-  bottom: 14px;
-  font-weight: 900;
-  font-size: 15px;
-  color: var(--accent);
-  opacity: 0;
-  pointer-events: none;
-  white-space: nowrap;
-}
-.xp-pop.on {
-  animation: xp-pop 900ms ease-out both;
-}
-.xp-level {
-  transition: opacity 120ms;
-}
-.xp-popping .xp-level {
-  opacity: 0;
-}
 @keyframes xp-pop {
   0% {
     opacity: 0;
@@ -33965,77 +32825,6 @@ body.mo-on .mm-scrim {
   100% {
     opacity: 0;
     transform: translateY(-6px) scale(1);
-  }
-}
-.xp-parts {
-  font-size: 13px;
-  line-height: 18px;
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.xp-parts b {
-  color: var(--text);
-}
-.xp-part {
-  visibility: hidden;
-}
-.xp-part.shown {
-  visibility: visible;
-}
-.xp-why {
-  color: var(--text);
-}
-.xp-wait .xp-why {
-  color: var(--muted);
-}
-/* Compact (a boss battle's result, under your pawn): no frame; your name on its own line, then the gain and the level over the bar. */
-.xp-box.xp-compact {
-  width: 176px;
-  height: 96px;
-  margin: 4px 0 0;
-  padding: 0;
-  grid-template-rows: 42px 10px 30px;
-  row-gap: 5px;
-  border: 0;
-  border-radius: 0;
-  background: none;
-}
-.xp-compact .xp-top {
-  grid-template-columns: auto auto;
-  grid-template-rows: 18px 20px;
-  grid-template-areas: "name name" "gain level";
-  justify-content: space-between;
-  row-gap: 4px;
-}
-.xp-compact .xp-name {
-  grid-area: name;
-  font-size: 15px;
-  font-weight: 800;
-  line-height: 18px;
-  color: var(--text);
-}
-.xp-compact .xp-gain {
-  grid-area: gain;
-}
-.xp-compact .xp-level {
-  grid-area: level;
-}
-/* (Two lines at most, in its fixed row: "No XP: the game ended before move 10." is wider than the column.) */
-.xp-compact .xp-parts {
-  font-size: 12px;
-  line-height: 15px;
-  text-align: center;
-  white-space: normal;
-  text-overflow: clip;
-}
-@media (prefers-reduced-motion: reduce) {
-  .xp-pop.on {
-    animation: none;
-  }
-  .xp-popping .xp-level {
-    opacity: 1;
   }
 }
 
@@ -37550,9 +36339,6 @@ html:has(.coins-scrim) {
     animation: none;
   }
 }
-.coin-dialog-back {
-  z-index: 70;
-}
 .coin-dialog p {
   line-height: 1.45;
 }
@@ -38105,53 +36891,6 @@ body:has(.lp) {
   border-radius: 10px;
   background: var(--lp-accent);
 }
-/* The mockup's icon options (?lpicons), bigger to judge. */
-.screen.landing.lp.lp-sheet {
-  display: block;
-  height: auto;
-  overflow: visible;
-}
-.lp-icon-sheet {
-  display: grid;
-  gap: 18px;
-  width: max-content;
-  padding: 24px;
-}
-.lp-icon-row {
-  display: flex;
-  align-items: center;
-  gap: 28px;
-}
-.lp-icon-row > strong {
-  width: 190px;
-  font-family: "Archivo Black", Archivo, sans-serif;
-  font-weight: 400;
-  font-size: 18px;
-}
-.lp-icon-opt {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  color: var(--fd-sub);
-}
-.lp-icon-sheet .lp-badge {
-  width: 64px;
-  height: 64px;
-  border-radius: 18px;
-}
-.lp-icon-sheet .lp-badge svg {
-  width: 42px;
-  height: 42px;
-}
-.lp-emblem {
-  flex: none;
-  margin: -8px -4px -8px -6px;
-}
-.lp-lead {
-  margin: 0 0 6px;
-  line-height: 1.45;
-  color: var(--fd-sub);
-}
 /* Read more: a link to the promise's place in the Handbook (a link, not an expander: nothing on the page grows). 44 px to tap, its
    negative margins giving back what its padding adds. */
 .lp-more {
@@ -38560,7 +37299,6 @@ body:has(.lp) {
 .jc.jc-hidden .jc-dots {
   visibility: visible;
 }
-
 
 /* A computer window from 900 to 1099 px, Boss alone and a tower floor (their boss column, `.tower-space`; Dec 8,
    docs/decisions/2026-12-08-tower-side-panel.md): the rules above from 1100 px, the same. A raid there keeps its 1x boss. */

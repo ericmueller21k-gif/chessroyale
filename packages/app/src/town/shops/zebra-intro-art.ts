@@ -1,20 +1,16 @@
 // Copied as drawn from `claude/boss-art` (scripts/boss-art/out/zebra-props/zebra-props.ts at 50dc823, Nov 11, 2026; Eric approved the art Nov 11:
 // "Art looks great"): only the import paths changed. Notes: scripts/boss-art/out/zebra-nov10.md on that branch. The intro uses the splash.
 /**
- * The zebra bakery's props (Eric's design, Nov 10; drawn by hand on the weekly plan usage).
+ * The zebra bakery's splash (Eric's design, Nov 10; drawn by hand on the weekly plan usage).
  *
- * 1. ZEBRA_ROLL (40 x 40, foot [20, 38]): the bread rifle on its own, the crew's 32 px French roll: `table` (lying on the back
- *    room's table, a little shadow under it) and `lean` (stood on end, leaning, for the guards' wall or a corner).
- * 2. INTRO_ZEBRA_PUFF (32 x 24, foot [3, 13]: the foot is the muzzle; put it on BOSS_ZEBRA_MUZZLE's point): the flour-and-
- *    crumb burst out of the roll's end, `puff` once, 6 x 70 ms (cue `pop` f0). Drawn facing right; mirror it with him.
- * 3. INTRO_ZEBRA_STORM (128 x 128, tiles both ways) and INTRO_ZEBRA_FRONT (48 x 128, tiles top to bottom): his battle splash,
- *    "loaves of bread as the splash screen", played as Alfil's sandstorm, Grex's fireworks and Ginger's blizzard are: the
- *    tile at 3x behind its front, sweeping in from the left. A warm flour-dusted haze in soft diagonal bands, French rolls,
- *    baguettes and round boules tumbling, flour drifting; its front a rolling wall of flour with crumbs flung ahead.
- *    6 x 70 ms, looping; cues `whoosh` f0 (the front), `tumble` f0 (the storm). No flashing: the haze never changes brightness.
+ * INTRO_ZEBRA_STORM (128 x 128, tiles both ways) and INTRO_ZEBRA_FRONT (48 x 128, tiles top to bottom): his battle splash,
+ * "loaves of bread as the splash screen", played as Alfil's sandstorm, Grex's fireworks and Ginger's blizzard are: the
+ * tile at 3x behind its front, sweeping in from the left. A warm flour-dusted haze in soft diagonal bands, French rolls,
+ * baguettes and round boules tumbling, flour drifting; its front a rolling wall of flour with crumbs flung ahead.
+ * 6 x 70 ms, looping; cues `whoosh` f0 (the front), `tumble` f0 (the storm). No flashing: the haze never changes brightness.
  */
 import type { Character, Frame, Part } from "../../characters/sprite.ts";
-import { hash, paintRoll, ROLL_LEN, ZEBRA_PALETTE, type Pt } from "../../characters/zebra-rig.ts";
+import { hash, ZEBRA_PALETTE } from "../../characters/zebra-rig.ts";
 
 type Key = string | null;
 const mod = (a: number, n: number) => ((a % n) + n) % n;
@@ -24,93 +20,11 @@ const PALETTE: Record<string, string> = {
   ")": "#ecdcb8",
   "[": "#e2cb9e",
 };
-const cv = (w: number, h: number) => Array.from({ length: h }, () => Array<string>(w).fill("."));
-const grid = (c: string[][]): Part => ({ grid: c.map((r) => r.join("")) });
 const full = (fn: (x: number, y: number) => Key, w: number, h: number): Part => ({ grid: Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => fn(x, y) ?? ".").join("")), outline: false });
 const one = (part: string, ms = 1000, cue?: string): Frame => ({ ms, layers: [{ part, x: 0, y: 0 }], ...(cue ? { cue } : {}) });
 
 // ================================================================================================================
-// 1. The roll on its own.
-
-const rollParts: Record<string, Part> = {};
-{
-  const c = cv(40, 40);
-  paintRoll(c, [4, 35], -3, ROLL_LEN);
-  rollParts.table = grid(c);
-  const sh = cv(40, 40);
-  for (let x = 6; x <= 34; x++) sh[38]![x] = x < 9 || x > 31 ? "+" : "-";
-  rollParts.tableShadow = { grid: sh.map((r) => r.join("")), outline: false };
-  const l = cv(40, 40);
-  paintRoll(l, [16, 37], -76, ROLL_LEN);
-  rollParts.lean = grid(l);
-}
-export const ZEBRA_ROLL: Character = {
-  id: "zebra-roll",
-  name: "The bread rifle",
-  w: 40,
-  h: 40,
-  foot: [20, 38],
-  palette: PALETTE,
-  parts: rollParts,
-  anims: {
-    table: { loop: true, frames: [{ ms: 1000, layers: [{ part: "tableShadow", x: 0, y: 0 }, { part: "table", x: 0, y: 0 }] }] },
-    lean: { loop: true, frames: [one("lean")] },
-  },
-};
-
-// ================================================================================================================
-// 2. The muzzle puff: a pop of flour, a cloud rolling on and thinning, crumbs flung ahead and falling.
-
-const PW = 32;
-const PH = 24;
-const PF: Pt = [3, 13];
-function puffKey(x: number, y: number, t: number): Key {
-  const dx = x + 0.5 - PF[0];
-  const dy = y + 0.5 - PF[1];
-  if (t === 0) {
-    // The pop: a white-hot four-point star with a flour ring.
-    const ax = Math.abs(dx - 3);
-    const ay = Math.abs(dy);
-    if (ax + ay < 2.2) return "*";
-    if ((ay < 0.7 && ax < 5) || (ax < 0.7 && ay < 4)) return "h";
-    if (Math.hypot(dx - 3, dy) < 4.2 && hash(x, y, 3) < 0.4) return "~";
-    return null;
-  }
-  // The cloud: three lumps rolling forward and up, growing, thinning from t 3.
-  const r = 2.4 + t * 1.3;
-  for (const [ox, oy, s] of [[3 + t * 2.6, -t * 0.4, 1], [1 + t * 2, 1.5 - t * 0.2, 0.75], [5 + t * 3, -1.5 - t * 0.6, 0.65]] as const) {
-    const d = Math.hypot(dx - ox, dy - oy);
-    if (d > r * s) continue;
-    if (t >= 3 && hash(x, y, t + 11) < (t - 2) * 0.22) return null;
-    const lit = -(dx - ox) * 0.4 - (dy - oy) * 0.8;
-    return lit > r * s * 0.35 ? "h" : lit > -r * s * 0.3 ? "~" : "^";
-  }
-  // Crumbs flung ahead, falling.
-  for (let n = 0; n < 5; n++) {
-    const cxp = PF[0] + 6 + t * (3 + n * 0.9) + n;
-    const cyp = PF[1] - 3 + n * 1.6 + t * t * 0.35;
-    if (Math.round(cxp) === x && Math.round(cyp) === y) return n % 2 ? "8" : "9";
-  }
-  return null;
-}
-const puffParts: Record<string, Part> = {};
-const puffFrames: Frame[] = Array.from({ length: 6 }, (_, t) => {
-  puffParts[`p${t}`] = full((x, y) => puffKey(x, y, t), PW, PH);
-  return one(`p${t}`, 70, t === 0 ? "pop" : undefined);
-});
-export const INTRO_ZEBRA_PUFF: Character = {
-  id: "intro-zebra-puff",
-  name: "The kingpin's muzzle puff",
-  w: PW,
-  h: PH,
-  foot: PF,
-  palette: PALETTE,
-  parts: puffParts,
-  anims: { puff: { loop: false, frames: puffFrames } },
-};
-
-// ================================================================================================================
-// 3. The splash: loaves of bread.
+// The splash: loaves of bread.
 
 const ST = 128;
 const FW = 48;

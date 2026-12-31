@@ -1,7 +1,7 @@
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { expect, type Browser, type Page } from "@playwright/test";
 import { FORGE_CRATE_ID, FORGE_LINES, QUESTS, TRACKERS, TRADE_LINES, XP_NONE_LINES, etchingDef, slotsUsed, centsForCoins, priceMoved } from "@chessroyale/core";
-import { BOARD_SEL, asServerAdmin, bossAloneFromHome, giveItems, historyGo, localSql, named, oneXpDay, pageAccountId, setCoins, submitMove, tapInTown, test, watchFor } from "./helpers.ts";
+import { BOARD_SEL, asServerAdmin, bossAloneFromHome, giveItems, historyGo, localSql, named, oneXpDay, pageAccountId, routeFirst, setCoins, submitMove, tapInTown, test, watchFor } from "./helpers.ts";
 import { demoProfile, routeProfile } from "./public-profile-data.ts";
 
 /**
@@ -87,7 +87,7 @@ test("the blacksmith (Dec 17, Dec 30): greyed with why when nothing can be etche
   expect(usd(now)).not.toBe(usd(TRACKERS.forgePrice));
   const dollars = card.locator(".bo-rows div", { hasText: "To buy these coins" }).locator("dd");
   await expect(dollars).toHaveText(usd(TRACKERS.forgePrice));
-  await page.route("**/api/shop/forge", (r) => r.fulfill({ status: 409, json: { message: priceMoved(now), price: now } }), { times: 1 });
+  await routeFirst(page, "**/api/shop/forge", 1, (r) => r.fulfill({ status: 409, json: { message: priceMoved(now), price: now } }));
   await buy.click();
   await expect(card.locator("#fg-buy-why")).toHaveText(priceMoved(now));
   await expect(buy).toContainText(String(now));
@@ -120,7 +120,7 @@ test("the blacksmith (Dec 17, Dec 30): greyed with why when nothing can be etche
   await expect(title).toHaveText(/^(Silver|Gold|Platinum|Transcendent) etching$/);
 
   // The answer lost on its way back, twice (the app's own second try too): it says so, and the next tap shows the one etching it made.
-  await page.route("**/api/locker/forge", async (r) => (await r.fetch(), await r.abort()), { times: 2 });
+  await routeFirst(page, "**/api/locker/forge", 2, async (r) => (await r.fetch(), await r.abort()));
   await layer.locator(`[data-item="${crown}"]`).click();
   await layer.getByTestId("forge-go").click();
   await expect(layer.locator(".fg-say > span")).not.toBeEmpty({ timeout: 15_000 });
@@ -158,7 +158,7 @@ test("the blacksmith (Dec 17, Dec 30): greyed with why when nothing can be etche
   // (A slow answer: nothing changes the item, goes back or closes meanwhile, and the reveal is of the item it etched.)
   let answer = () => {};
   const held = new Promise<void>((r) => (answer = r));
-  await page.route("**/api/locker/forge", async (r) => (await held, await r.continue()), { times: 1 });
+  await routeFirst(page, "**/api/locker/forge", 1, async (r) => (await held, await r.continue()));
   await layer.getByTestId("forge-replace-go").click();
   await expect(layer.getByRole("button", { name: "▶ Back" })).toBeDisabled();
   await page.keyboard.press("Escape");
@@ -216,12 +216,12 @@ test("the Item Forger (Dec 17, part 4): its 5th game pays it; home's \"Quest com
   await page.goto("/shop?nolanding");
   await page.getByRole("tab", { name: "Crates", exact: true }).click();
   // (An item newer than the open page first, an update while it's open: it says so, and Reload brings its card back by itself.)
-  await page.route("**/api/locker/open", async (route) => {
+  await routeFirst(page, "**/api/locker/open", 1, async (route) => {
     const response = await route.fetch();
     const body = await response.json();
     await page.evaluate((def) => sessionStorage.setItem("real", def), body.item.def as string);
     await route.fulfill({ response, json: { ...body, item: { ...body.item, def: "newer-than-this-page" } } });
-  }, { times: 1 });
+  });
   await page.locator(`.forge-crate-row[data-crate="${FORGE_CRATE_ID}"]`).click();
   const open = page.getByTestId("forge-crate-open");
   await expect(open.locator("xpath=..").locator(".cox-status.error")).toHaveText("Reload to see your new item.", { timeout: 15_000 });
@@ -303,7 +303,7 @@ test("the picker (Dec 30): an etch under way keeps its item and its reveal; many
   await layer.locator(`[data-item="${crown}"]`).click();
   let answer = () => {};
   const held = new Promise<void>((r) => (answer = r));
-  await page.route("**/api/locker/forge", async (r) => (await held, await r.continue()), { times: 1 });
+  await routeFirst(page, "**/api/locker/forge", 1, async (r) => (await held, await r.continue()));
   await layer.getByTestId("forge-go").click();
   const other = (await layer.locator(`[data-item="${ids[0]}"]`).boundingBox())!;
   await page.mouse.click(other.x + other.width / 2, other.y + other.height / 2);
@@ -342,7 +342,7 @@ test("the first etching (Dec 30): \"Quest complete!\" opens the crate on home, i
   let answer = () => {};
   const held = new Promise<void>((r) => (answer = r));
   let asked = 0;
-  await page.route("**/api/locker/open", async (r) => (await r.fetch(), ++asked === 2 && (await held), await r.abort()), { times: 3 });
+  await routeFirst(page, "**/api/locker/open", 3, async (r) => (await r.fetch(), ++asked === 2 && (await held), await r.abort()));
   const open = page.getByTestId("forge-crate-open");
   await done.getByRole("button", { name: "▶ Open the crate" }).click();
   await open.getByRole("button", { name: "▶ OK" }).click({ timeout: 20_000 });

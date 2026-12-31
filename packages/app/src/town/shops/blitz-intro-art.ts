@@ -6,7 +6,7 @@
  *
  * 1. INTRO_BLITZ_TABLE: PARK_TABLE's geometry, its leg a crooked stack of three shoe boxes from his shop, no stools.
  *    `land` (it drops in with a thud, a squash and puffs of dust) and `idle`. INTRO_BLITZ_TABLE_PALETTE (the slab is
- *    the board box's teal lid; the squares mint and orange) and INTRO_BLITZ_TABLE_INK.
+ *    the board box's teal lid; the squares mint and orange).
  * 2. INTRO_BLITZ_STOOL: a shoe box stood on its end as a seat (`land`, `idle`). INTRO_BLITZ_STOOL_SEAT_H.
  * 3. INTRO_BLITZ_DUST: the dust trail he leaves when he bolts (6 frames: it billows and fades).
  * 4. INTRO_BLITZ_POP: the sparkle burst over the board as the pieces appear (5 frames, cue `pop`).
@@ -18,7 +18,7 @@
  * shops/intro.ts (docs/areas/town-square.md, "Challenging a boss"), with his own moves (characters/dash-intro.ts, re-exported at the
  * end).
  */
-import type { Anim, Character, Frame, Layer, Part, Speck } from "../../characters/sprite.ts";
+import type { Character, Frame, Layer, Part, Speck } from "../../characters/sprite.ts";
 import { grain, groundShadow, paint } from "../houses/kit.ts";
 import { TABLE_DIGITS } from "../houses/park.ts";
 import { TOWN_FEEL } from "../feel.ts";
@@ -191,7 +191,6 @@ const TW = 3 * PX; // 111
 const TH = 50;
 const TFOOT = TH - 6; // 44
 const TCX = Math.floor(TW / 2); // 55
-const TOP_Y = TFOOT - 27; // 17
 const SEAT_H = Math.round(TOWN_FEEL.sitSeat * PX);
 
 /** The stack, bottom up: middle x, front width, front height, top band, style. Its fronts span y 21 to 43. */
@@ -255,15 +254,6 @@ export const INTRO_BLITZ_TABLE_PALETTE: Record<string, string> = {
   P: "#fbfbf6",
   Q: "#262321",
 };
-/** The board in his colors: mint and orange (a mid orange, so the charcoal pieces still show on it). */
-export const INTRO_BLITZ_TABLE_INK = {
-  light: PALETTE["6"]!,
-  lightShade: PALETTE["7"]!,
-  lightLine: PALETTE["8"]!,
-  dark: PALETTE["9"]!,
-  darkShade: PALETTE["0"]!,
-  darkLine: PALETTE["="]!,
-} as const;
 
 // ================================================================================================================
 // 2. The stool: 34 x 36, foot [17, 31]. A shoe box stood on its end: its lid down the right side (teal), a white label

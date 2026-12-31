@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { crateDef, itemDef, tutorialPool } from "@chessroyale/core";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
-import { asServerAdmin, localSql, test } from "./helpers.ts";
+import { asServerAdmin, localSql, routeFirst, test } from "./helpers.ts";
 
 /**
  * The free crate each finished part gives (docs/areas/tutorial.md): it opens by itself, the walk through the locker follows the first one, and
@@ -344,10 +344,10 @@ test("the free crate's card is whole and under its title on every key size @phon
 test("the crate's answer is lost: the card says where it waits, the part still ends, and the list opens it with the same item @phone-only", async ({ page }) => {
   await account(page);
   let lost: { item?: { id: string } } = {};
-  await page.route("**/api/locker/open", async (route) => {
+  await routeFirst(page, "**/api/locker/open", 1, async (route) => {
     lost = (await (await route.fetch()).json()) as typeof lost;
     await route.abort();
-  }, { times: 1 });
+  });
   await finishDuel(page);
   await expect(page.locator(".cox-status.error")).toHaveText("We couldn't open it, so it's waiting in your list of tutorials.");
   await layer(page).getByRole("button", { name: "OK" }).click();

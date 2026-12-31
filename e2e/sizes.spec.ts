@@ -37,8 +37,8 @@ test("an admin's /sizes: every key size, labeled; phones and tablets touch scree
     "desktop · 1920 × 1080",
   ]);
   const frame = (i: number) => page.frameLocator(".sz-cell iframe").nth(i);
-  // (Each frame's screen drawn: the countdown over the board.)
-  for (const i of [1, 4, 6]) await expect(frame(i).locator(".dv-sx-timer")).toBeVisible({ timeout: 20_000 });
+  // (Each frame's screen drawn: the countdown over the board. Eight games load at once: over 25 s on a slow machine, Dec 31.)
+  for (const i of [1, 4, 6]) await expect(frame(i).locator(".dv-sx-timer")).toBeVisible({ timeout: 90_000 });
   const html = (i: number) => frame(i).locator("html");
   await expect(html(1)).toHaveClass(/device-touch/);
   await expect(html(4)).toHaveClass(/tablet-across/);
