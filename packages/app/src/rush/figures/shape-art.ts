@@ -6,7 +6,7 @@
 import { frameKeys } from "../../characters/sprite.ts";
 import { DRAWINGS, pointsRows, wallRows, type EffectId } from "./effect-art.ts";
 import { build, buildKey, DRAWN, type Drawn } from "./pieces.ts";
-import { poseOf, TIMES, type PoseName } from "./pose.ts";
+import { poseOf, posesOf, TIMES, type PoseName } from "./pose.ts";
 
 /** A piece's frame, in the drawing's pixels, and where the feet are in it: room for the king falling over (test/rush-figures.test.ts). */
 export const W = 86;
@@ -40,7 +40,7 @@ export const asidesOf = (kind: Drawn, name: PoseName): readonly number[] => ((ki
 /** Every shape in the file. */
 export const SHAPE_IDS: readonly string[] = [
   ...DRAWN.flatMap((kind) =>
-    [true, false].flatMap((up) => (Object.keys(TIMES) as PoseName[]).flatMap((name) => asidesOf(kind, name).flatMap((dx) => Array.from({ length: TIMES[name].frames }, (_, i) => bodyId(kind, name, i, viewOf(up, dx)))))),
+    [true, false].flatMap((up) => posesOf(kind).flatMap((name) => asidesOf(kind, name).flatMap((dx) => Array.from({ length: TIMES[name].frames }, (_, i) => bodyId(kind, name, i, viewOf(up, dx)))))),
   ),
   ...[true, false].flatMap((small) => (small ? [0, 180] : VIEWS).flatMap((view) => Array.from({ length: KEY_FRAMES }, (_, i) => keyId(small, i, view)))),
   ...(Object.keys(DRAWINGS) as EffectId[]).flatMap((id) => Array.from({ length: DRAWINGS[id].frames }, (_, i) => `fx|${id}|${i}`)),

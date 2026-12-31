@@ -10,7 +10,7 @@ import { inkKey, readShapes, RIM_KEY, type Shape } from "./shape-art.ts";
 
 /** Frozen, he's ice and stands still; struck, he's white for a moment; out of wind, he's gray. (Upgrades are for pieces.) */
 export type HeroLook = keyof typeof TINTS;
-export type HeroState = "drop" | "walk" | "push" | "hurt" | "stopped" | "going" | "act";
+export type HeroState = "drop" | "walk" | "push" | "hurt" | "stopped" | "going" | "act" | "tired" | "woken" | "cry" | "rest" | "crank";
 /** From the sky to the ground: he lands at `HERO_LANDS`, for the stomp ring and the shake. */
 export const HERO_LANDS = 380;
 export const HERO_DROP_MS = 620;
@@ -58,7 +58,7 @@ export function dropHeroes(but: readonly string[]): void {
 }
 export const heroIn = (id: string): boolean => heroes.has(id);
 
-const ANIM: Record<HeroState, HeroAnim> = { drop: "stopped", walk: "walk", push: "walk", hurt: "hurt", stopped: "stopped", going: "going", act: "act" };
+const ANIM: Record<HeroState, HeroAnim> = { drop: "stopped", walk: "walk", push: "walk", hurt: "hurt", stopped: "stopped", going: "going", act: "act", tired: "walk", woken: "stopped", cry: "act", rest: "stopped", crank: "act" };
 /** The picture at `t`. */
 function picAt({ ms, pics }: HeroFile["anims"][HeroAnim], t: number, loop: boolean): number {
   const long = ms.reduce((s, m) => s + m, 0);
