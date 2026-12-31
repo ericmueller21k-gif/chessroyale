@@ -11,6 +11,7 @@
     "./duel": "./src/duel/index.ts",
     "./hunchess": "./src/hunchess/index.ts",
     "./autochess": "./src/autochess/index.ts",
+    "./rush": "./src/rush/index.ts",
     "./data/*": "./data/*"
   },
   "dependencies": {
