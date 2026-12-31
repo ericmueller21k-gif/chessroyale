@@ -570,7 +570,8 @@ function cross(b: Battle, ev: RushEvent[]): void {
     const points = side === u.side ? unitDef(b, side, u.kind).points : baseDef(u.kind).points;
     const s = b.sides[side];
     s.points += points;
-    if (side === u.side) s.bar = Math.min(RUSH.bar.max, s.bar + RUSH.bar.crossBack);
+    // (A broker's tiny pawns give no bar back, or a row of brokers would pay for itself.)
+    if (side === u.side && u.kind !== "tiny") s.bar = Math.min(RUSH.bar.max, s.bar + RUSH.bar.crossBack);
     ev.push({ e: "crossed", unit: u.id, side, kind: u.kind, points, x: u.x });
     return false;
   });

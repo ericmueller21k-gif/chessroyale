@@ -181,14 +181,15 @@ async function main(): Promise<void> {
       return;
     }
     case "spam": {
+      const ps = ALL_PIECES.filter((p) => !of || of.includes(p));
       const same = await run([{ a: "normal", c: "normal", seeds: [2001, 2001 + n * 3] }]);
       console.log("computer normal v itself: " + shape(same[0]!));
       parts(same[0]!, [0, 1]);
       const against: Who[] = [good, "normal", "easy"];
-      const jobs = ALL_PIECES.flatMap((p): Job[] => against.map((c) => ({ a: only(p), c, seeds: [1, 1 + n] })));
+      const jobs = ps.flatMap((p): Job[] => against.map((c) => ({ a: only(p), c, seeds: [1, 1 + n] })));
       const out = await run(jobs);
       console.log("only one piece, wins against: good, computer normal, computer easy");
-      ALL_PIECES.forEach((p, i) => console.log(p.padEnd(9), ...against.map((_, k) => pct(wins(out[3 * i + k]!), n).padStart(8))));
+      ps.forEach((p, i) => console.log(p.padEnd(9), ...against.map((_, k) => pct(wins(out[3 * i + k]!), n).padStart(8))));
       return;
     }
     case "levels": {

@@ -46,8 +46,8 @@ const ANSWERS: Readonly<Record<PieceId | "tiny", readonly PieceId[]>> = {
   jester: ["fork", "rook"],
   clock: ["king", "pawn"],
   hand: ["pawn", "fork"],
-  fork: ["rook", "clock"],
-  broker: ["fork", "king"],
+  fork: ["clock", "queen"],
+  broker: ["fork"],
   tiny: ["fork", "king"],
 };
 /** Many of one kind at once: what gets the most out of it. A knight goes over pawns, and a clock or a fork takes several with it. */
