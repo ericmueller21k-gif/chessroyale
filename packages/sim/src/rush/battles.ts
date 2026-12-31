@@ -46,15 +46,14 @@ export function battle(a: Who, c: Who, seed: number, limit = 12000): Result {
   while (!b.over && b.tick < limit) {
     for (const u of b.units) own.set(u.id, u.side);
     const bars = [b.sides[0].bar, b.sides[1].bar];
-    const winding = b.sides.map((s) => s.winding && { ...s.winding });
     const cmds = [...up(b, 0), ...down(b, 1)];
-    for (const e of step(b, cmds)) {
+    const events = step(b, cmds);
+    // (What was tapped is paid for at the tap, whether it goes at once or waits for room.)
+    for (const c of cmds) if (c.do === "send" && !events.some((e) => e.e === "refused" && e.side === c.side)) part(c.side, c.piece).bar += unitDef(b, c.side, c.piece).cost;
+    for (const e of events) {
       if (e.e === "sent") {
         own.set(e.unit, e.side);
-        const p = part(e.side, e.kind);
-        p.sent++;
-        const w = winding[e.side];
-        if (w && w.piece === e.kind) p.bar += w.notches * unitDef(b, e.side, w.piece).notchCost;
+        part(e.side, e.kind).sent++;
       } else if (e.e === "crossed") {
         const mine = own.get(e.unit)!;
         const p = part(mine, e.kind);

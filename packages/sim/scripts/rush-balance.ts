@@ -13,9 +13,9 @@ export interface Job { a: Who; c: Who; seeds: [number, number] }
 /** Tries numbers: "pieces.rook.hp=250". Before the rules load, since the cards' prices are worked out from them as they do. */
 function tryNumbers(args: readonly string[]): void {
   for (const [path, value] of args.map((a) => a.split("=") as [string, string])) {
-    // "costs=0.7": every piece's notch at so much of its price.
+    // "costs=0.7": every piece at so much of its price.
     if (path === "costs") {
-      for (const p of Object.values(RUSH.pieces) as { notchCost: number }[]) p.notchCost = Math.round(p.notchCost * Number(value));
+      for (const p of Object.values(RUSH.pieces) as { cost: number }[]) p.cost = Math.round(p.cost * Number(value));
       continue;
     }
     const keys = path.split(".");
@@ -213,14 +213,12 @@ async function main(): Promise<void> {
     }
     case "stops": {
       const { stops } = await import("../src/rush/stops.ts");
-      for (const spare of [0, 1, 3]) {
-      const [soon, late] = [stops(12, spare), stops(60, spare)];
-      console.log(`\nsent with ${spare} notches to spare\npiece          price   least that stops it: answered 0.6 s after      3 s after`);
+      const [soon, late] = [stops(12), stops(60)];
+      console.log(`piece          price   least that stops it: answered 0.6 s after      3 s after`);
       soon.forEach((a, i) => {
         const cell = (x: typeof a): string => (x.answer ? `${x.answer} ${x.cost} (${Math.round((100 * x.cost) / x.price)}%)` : "nothing alone").padStart(24);
         console.log(a.piece.padEnd(9), String(a.price).padStart(14), " ".repeat(12), cell(a), cell(late[i]!));
       });
-      }
       return;
     }
     case "line": {
@@ -248,7 +246,7 @@ async function main(): Promise<void> {
       const gg = out.at(-1)!;
       const worst = (c: Who): string => spams.map((x, i) => ({ ...x, w: wins(out[jobs.length + i]!) / Math.ceil(n / 2) })).filter((x) => x.c === c).sort((p, q) => q.w - p.w).slice(0, 3).map((x) => `${x.p} ${pct(x.w, 1)}`).join(", ");
       console.log(rushes.map((a, i) => `${a.name} ${pct(wins(out[2 * i]!), n)} v defends, ${pct(wins(out[2 * i + 1]!), n)} v good`).join(" | ")
-        + ` | a stop costs ${pct(mean(stops(12, 1, 3).map((x) => Math.min(1, x.cost / x.price))), 1)} | good v good ${at(gg.map((r) => r.minutes), 0.5).toFixed(1)} min, whistle ${pct(gg.filter((r) => r.why === "time").length, n)}, points ${mean(gg.map((r) => r.points[0] + r.points[1])).toFixed(0)}\n   best with one piece alone: v good ${worst(good)}; v normal ${worst("normal")}`);
+        + ` | a stop costs ${pct(mean(stops(12, 3).map((x) => Math.min(1, x.cost / x.price))), 1)} | good v good ${at(gg.map((r) => r.minutes), 0.5).toFixed(1)} min, whistle ${pct(gg.filter((r) => r.why === "time").length, n)}, points ${mean(gg.map((r) => r.points[0] + r.points[1])).toFixed(0)}\n   best with one piece alone: v good ${worst(good)}; v normal ${worst("normal")}`);
       return;
     }
     case "field": {

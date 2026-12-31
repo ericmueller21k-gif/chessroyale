@@ -1,6 +1,6 @@
 # Rush (a prototype)
 
-Two sides send wound-up chess pieces across one board in real time, and the first to 21 points wins. Cards made from the bosses' powers are
+Two sides send wind-up chess pieces across one board in real time, and the first to 21 points wins. Cards made from the bosses' powers are
 a layer on top. "Rush" is a working name. Only admins see it (and where the test switches are on). It's played against the computer, keeps
 nothing but on the device, and isn't translated.
 
@@ -18,9 +18,11 @@ nothing but on the device, and isn't translated.
 - **The battle** is `RushBattle` in `Battle.tsx` (props: `decks`, asked for again at each new battle, `skill`, `onBack`), opened by
   `battle-place.tsx`. `runner.ts` steps the rules and gives what's between two steps, `draw.ts` draws the board on one canvas, `controls.ts`
   is the hold that winds a piece, and `rules.ts` is its door to the rules.
-- **A piece with no room waits** (`letOut` in `sim.ts`): let go while a friend stands on its home square, or while its side has its most pieces, it stands in
-  the hand under its own file and sets off by itself once there's room (`winding.waits`). Winding another piece gives its bar back. A hand never waits, as it
-  walks through its friends. A card's or a hero's pieces never wait: they land in front of the friends standing there (`landing` in `acts.ts`).
+- **A tap sends a piece** (`do: "send"`, `sim.ts`): it goes out on the arrow's file at once with all its `wind`, and its `cost` leaves the bar. With too
+  little in the bar nothing happens and nothing is taken. Every piece's wind takes it across an empty file with some to spare.
+- **A piece with no room waits** (`letOut` in `sim.ts`): sent while a friend stands on its home square, it's paid for, stands in the strip under its file
+  (`waiting`, at most `RUSH.waits`) and sets off by itself once there's room. One more is refused and costs nothing. A hand never waits, as it walks through
+  its friends. A card's or a hero's pieces never wait: they land in front of the friends standing there (`landing` in `acts.ts`).
 
 ## Cards on screen
 
@@ -36,7 +38,7 @@ nothing but on the device, and isn't translated.
 The cards themselves, their prices, the packs' mix and the deck built for you are in `packages/chess/src/rush/cards/`.
 
 **Heroes** (`packages/chess/src/rush/heroes.ts`): each has a build, and every 4 seconds does his own trick on the file he's on (the Ninja every 2, Chandy
-every second, Puddles every 7). The God King strikes his file for `RUSH.hero.damage`. A trick is made of the cards' own parts and is worth about what that
+every second, Puddles every 9 and Santa every 8). The God King strikes his file for `RUSH.hero.damage`. A trick is made of the cards' own parts and is worth about what that
 strike is. The rules tell the screen with `acted` (`types.ts`): the hero, his file, his trick and the pieces it reached. A real piece sent up behind a hero
 is worth far more than it looks, because it pushes him across.
 

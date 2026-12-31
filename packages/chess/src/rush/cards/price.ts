@@ -4,7 +4,7 @@
  * changes its price too.
  *   - Reach: 1 for your file, 2 for 3 files, 3.2 for the whole board (there's more to catch, and it's never all in one place).
  *   - An effect on both sides costs under half of one on theirs alone.
- *   - Pieces a card sends cost a little less than winding them would (they come where the card says, not where you'd choose).
+ *   - Pieces a card sends cost a little less than sending them would (they come where the card says, not where you'd choose).
  *   - A stronger card of a family always costs at least 1 more than the one below it, and a legendary at least 6.
  *   - A hero is 6, and what he does as he lands is half its own.
  * The numbers are set by whole decks of each kind against each other: `rush-balance.ts decks` and `effects` (reports/rush-balance.md).
@@ -34,8 +34,8 @@ export function worthOf(e: CardEffect): number {
     case "turn": return 4 * REACH[e.where] * who(e);
     case "shove": return 0.75 * e.squares * REACH[e.where] * who(e);
     case "pull": return 1.5 + e.steps / 20;
-    case "wind": case "unwind": return 0.9 + 0.4 * e.notches * REACH[e.where];
-    case "send": return (0.85 * e.count * Math.max(100, e.kind.startsWith("hero:") ? 700 : RUSH.pieces[e.kind as keyof typeof RUSH.pieces].notchCost) * e.notches) / UNIT;
+    case "wind": case "unwind": return 0.9 + 0.032 * e.percent * REACH[e.where];
+    case "send": return (0.85 * e.count * Math.max(500, e.kind.startsWith("hero:") ? 6000 : RUSH.pieces[e.kind as keyof typeof RUSH.pieces].cost)) / UNIT;
     case "swap": return 3.5 + 2 * e.count + { file: 0, wide: 1, board: 1.5 }[e.where];
     case "wall": return e.ranks * 0.6 + (e.steps / 20) * 0.1 + (e.hp * e.ranks) / 200;
     case "zapSame": return 1.5 * Math.sqrt(e.amount / PAWN_HP) * (e.where === "file" ? 1 : 1.6);
