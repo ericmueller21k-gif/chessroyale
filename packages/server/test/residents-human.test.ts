@@ -1,9 +1,10 @@
 /// <reference path="../../../scripts/residents/ws.d.ts" />
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FAIRPLAY } from "@chessroyale/core";
 import { HumanUciEngine, START_FEN, applyMove, legalMoves } from "@chessroyale/chess";
 import { duelPositions } from "@chessroyale/chess/duel";
 import { priceSide, type HumanAsk } from "../../../scripts/residents/human-price.ts";
-import { humanPass } from "../../../scripts/residents/human.ts";
+import { EngineStart, humanPass, humanWork } from "../../../scripts/residents/human.ts";
 import { maiaProcess } from "../../sim/src/maia-process.ts";
 
 /**
@@ -158,4 +159,98 @@ describe("the pricing loop's pass (scripts/residents/human.ts, humanPass)", () =
       expect(calls.filter((c) => c.method === "POST")).toEqual([]);
     }
   });
+
+  describe("pricing between two positions of a deep read (Dec 31)", () => {
+    const every = FAIRPLAY.duel.deep.priceEvery * 1000;
+    /** The deep read as the real one goes: two positions, `between` at the end of the first, `every` ms after the last ask. */
+    const reading = (w: ReturnType<typeof work>, ends?: () => Promise<never>) => ({
+      ...w,
+      deep: async (_: unknown, between: () => Promise<void>) => {
+        vi.setSystemTime(Date.now() + every);
+        await between();
+        await between();
+        await ends?.();
+        return { scores: { "9": [["e7e5", 0.5]] as [string, number][] }, prices: {} };
+      },
+    });
+    const posts = (calls: { method: string; path: string; body?: unknown }[]) => calls.filter((c) => c.method === "POST").map((c) => [c.path.split("/").pop(), !!(c.body as { failed?: boolean }).failed]);
+    /** A side that comes in once the deep read has begun: none at the pass's start. */
+    const arriving = () => {
+      const human: object[] = [];
+      const s = server(human, [deepSide]);
+      const { request } = s.api;
+      s.api.request = (async (...a: Parameters<typeof request>) => {
+        const r = await request(...a);
+        if (a[1].startsWith("/api/admin/residents/deep?")) human.push(side);
+        return r;
+      }) as typeof request;
+      return s;
+    };
+    beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"] }));
+    afterEach(() => void vi.useRealTimers());
+
+    it("a side that comes in meanwhile is priced before the read ends, with one ask every priceEvery seconds", async () => {
+      const { api, calls } = arriving();
+      await humanPass(api, world, reading(work(false)), new Map());
+      expect(posts(calls)).toEqual([["human", false], ["deep", false]]);
+      expect(calls.filter((c) => c.path.startsWith("/api/admin/residents/human?"))).toHaveLength(2);
+    });
+
+    it("a pricing that fails, or whose engine won't start, leaves the read's work as it was", async () => {
+      const a = arriving();
+      await humanPass(a.api, world, reading(work(true)), new Map());
+      expect(posts(a.calls)).toEqual([["human", true], ["deep", false]]);
+      const b = arriving();
+      const w = work(false);
+      await humanPass(b.api, world, reading({ ...w, start: (async (kind: string) => { if (kind === "price") throw new EngineStart("the judge"); }) as typeof w.start }), new Map());
+      expect(posts(b.calls)).toEqual([["deep", false]]);
+    });
+
+    it("a read that fails after a pricing keeps the prices; one whose engine won't start again is charged to nobody", async () => {
+      const a = arriving();
+      await humanPass(a.api, world, reading(work(false), async () => { throw new Error("the full network didn't answer"); }), new Map());
+      expect(posts(a.calls)).toEqual([["human", false], ["deep", true]]);
+      const b = arriving();
+      const tried = new Map<string, number>();
+      await expect(humanPass(b.api, world, reading(work(false), async () => { throw new EngineStart("Maia didn't load"); }), tried)).rejects.toThrow("Maia didn't load");
+      expect(posts(b.calls)).toEqual([["human", false]]);
+      expect([...tried.keys()].some((k) => k.includes(":d:"))).toBe(false);
+    });
+  });
+});
+
+describe("the loop's real engines (humanWork)", () => {
+  const moves = "e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f8e7 f1e1 b7b5 a4b3 d7d6 c2c3 e8g8 h2h3 c6a5 b3c2 c7c5 d2d4 d8c7 b1d2 c5d4 c3d4 a5c6 d2b3 a6a5 c1e3 a5a4 b3d2 c8d7".split(" ");
+  /** The engine's process dies, and nothing tells the engine. */
+  const kill = (e: unknown) => (e as { transport: { close(): void } }).transport.close();
+
+  it("a deep read is the same to the last digit with pricing between its positions, and when the pricing's engines die there", async () => {
+    // (Enough for a position on a loaded test machine; a process that died costs one wait each time.)
+    const { work, eng } = humanWork(8_000, 100_000);
+    try {
+      const ask = { game: "G", side: "w" as const, moves, level: 1800, top: 1900, plies: [24, 28].map((ply) => ({ ply, best: null })) };
+      const price: HumanAsk = { game: "H", side: "b", moves, level: 1500, plies: [21, 23].map((ply) => ({ ply, near: [moves[ply]!], good: [], best: 0.5 })) };
+      await work.start("deep");
+      const alone = await work.deep(ask, async () => {});
+      expect(Object.keys(alone.scores)).toEqual(["24", "28"]);
+      let prices: unknown;
+      const beside = await work.deep(ask, async () => {
+        await work.start("price");
+        prices = await work.price(price);
+      });
+      expect(beside).toEqual(alone);
+      // (Maia and the judge die after the pricing: the read goes on with a fresh Maia, and so does the next pricing.)
+      const after = await work.deep(ask, async () => {
+        kill(eng.maia);
+        kill(eng.judge);
+      });
+      expect(after).toEqual(alone);
+      await expect(work.price(price)).rejects.toThrow("the judge didn't answer");
+      work.reset("maia");
+      await work.start("price");
+      expect(await work.price(price)).toEqual(prices);
+    } finally {
+      work.reset("all");
+    }
+  }, 120_000);
 });

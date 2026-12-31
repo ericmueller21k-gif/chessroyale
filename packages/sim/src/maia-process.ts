@@ -20,6 +20,9 @@ export function maiaProcess(): UciTransport {
   const child = spawn(process.execPath, ["--import", "tsx", root + "packages/maia-worker/src/cli.ts"], { stdio: ["pipe", "pipe", "inherit"], env: maiaEnv(process.env) });
   children.add(child);
   child.on("exit", () => children.delete(child));
+  // (A process that died: a write to it is dropped, never an error that ends this program. Whoever asked stops waiting on their own.)
+  child.on("error", () => undefined);
+  child.stdin.on("error", () => undefined);
   let buffer = "";
   const listeners: ((line: string) => void)[] = [];
   child.stdout.on("data", (chunk: Buffer) => {

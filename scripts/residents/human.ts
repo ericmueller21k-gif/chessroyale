@@ -13,11 +13,14 @@
  * 20: the rest are each under the 20th's chance), as the simulation reads them.
  *
  * With nothing to price, the same loop runs the deep check on one side (Dec 1, simplified: deep-check.ts; GET and POST
- * /api/admin/residents/deep): the full network on its own Stockfish process, about 7.6 s a position on one core, 2.5 minutes a side.
+ * /api/admin/residents/deep): the full network on its own Stockfish process, about 7.6 s a position on one core, 2.5 minutes a side. Between
+ * two of its positions it asks for sides to price again, `duel.deep.priceEvery` seconds after the last ask, so a game that just ended
+ * doesn't wait for the whole side (Dec 31). One search runs at a time, each engine in its own process, and Stockfish's hash is cleared
+ * before each search, so neither changes the other's numbers.
  */
 import { DEFAULT_SETTINGS, FAIRPLAY } from "@chessroyale/core";
-import { HumanUciEngine, type UciEngine } from "@chessroyale/chess";
-import { STOCKFISH_FULL_BUILD, createNodeEngine } from "@chessroyale/chess/node";
+import { HumanUciEngine, UciEngine, type EngineOptions } from "@chessroyale/chess";
+import { STOCKFISH_BUILD, STOCKFISH_FULL_BUILD, nodeTransport } from "@chessroyale/chess/node";
 import { maiaProcess } from "../../packages/sim/src/maia-process.ts";
 import { isPausedAnswer, type Api } from "./client.ts";
 import { deepSide, type DeepAsk } from "./deep-check.ts";
@@ -28,6 +31,21 @@ import type { JudgeWorld } from "./judge.ts";
 const ASK = 3;
 const IDLE_MS = 30_000;
 const RETRY_MS = 10 * 60_000;
+/** An engine that hasn't answered one position in this long is gone (a crash, no memory left): it's closed and a fresh one started (ms). */
+const ANSWER_MS = 120_000;
+
+/** An engine that won't start: ours to fix, so the side it was for is never charged with it. */
+export class EngineStart extends Error {}
+
+/** `p`, or an error if it isn't done within `ms`: a process that died never answers. */
+export async function answered<T>(p: Promise<T>, what: string, ms = ANSWER_MS): Promise<T> {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([p, new Promise<never>((_, no) => (t = setTimeout(() => no(new Error(`${what} didn't answer in ${ms / 1000} s`)), ms)))]);
+  } finally {
+    clearTimeout(t);
+  }
+}
 
 /** The pricing's counts for the heartbeat, and the deep check's. */
 export const humanStats = { sides: 0, plies: 0, ms: 0 };
@@ -42,8 +60,9 @@ export const deepStats = { sides: 0, plies: 0, ms: 0 };
 export interface HumanWork {
   start(kind: "price" | "deep"): Promise<void>;
   price(ask: HumanAsk): Promise<Record<string, [number, number, number]>>;
-  /** (`topPrices`: an anchored side's group priced at its review level too, posted with the rest: the server refuses the read without them.) */
-  deep(ask: DeepAsk): Promise<{ scores: Record<string, [string, number][]>; prices: Record<string, [number, number, number]>; topPrices?: Record<string, [number, number, number]> }>;
+  /** (`between`: the sides waiting priced between two of its positions. `topPrices`: an anchored side's group priced at its review level too, posted with the rest: the server refuses the read without them.) */
+  deep(ask: DeepAsk, between: () => Promise<void>): Promise<{ scores: Record<string, [string, number][]>; prices: Record<string, [number, number, number]>; topPrices?: Record<string, [number, number, number]> }>;
+  /** "maia": what the pricing uses (Maia and the judge); "deep": the full network. */
   reset(what: "maia" | "deep" | "all"): void;
 }
 
@@ -56,8 +75,69 @@ export interface HumanWork {
  * anything. Throws when an engine won't start (the loop idles).
  */
 export async function humanPass(api: Pick<Api, "request">, world: JudgeWorld, work: HumanWork, tried: Map<string, number>, slot = 0, slots = 1): Promise<boolean> {
+  const priced = await pricePass(api, world, work, tried, slot, slots);
+  let worked = priced;
+  // (Nothing priced: one side of the deep check, the full network over each ply's group of moves.)
+  if (!priced && !world.stopping()) {
+    const q = await api.request("GET", `/api/admin/residents/deep?limit=1&slot=${slot}&slots=${slots}`, { admin: true });
+    const asks = q.status === 200 ? ((q.body as { sides?: DeepAsk[] } | null)?.sides ?? []) : [];
+    if (q.status !== 200) world.error(`deep-list-${q.status}`);
+    for (const ask of asks) {
+      const key = `${ask.game}:${ask.side}:d:${ask.level}`;
+      if (tried.has(key)) continue;
+      tried.set(key, Date.now());
+      await work.start("deep");
+      const t = Date.now();
+      let asked = t;
+      let pricing = 0;
+      // (Whatever goes wrong in the pricing stays there: the deep read's work so far is kept, and it goes on.)
+      const between = async (): Promise<void> => {
+        const from = Date.now();
+        if (world.stopping() || from - asked < FAIRPLAY.duel.deep.priceEvery * 1000) return;
+        try {
+          await pricePass(api, world, work, tried, slot, slots);
+        } catch (e) {
+          world.error("human");
+          world.log(`human: ${String(e)}`);
+          work.reset("maia");
+        }
+        asked = Date.now();
+        pricing += asked - from;
+      };
+      const failed = { game: ask.game, side: ask.side, level: ask.level, failed: true };
+      let body: Record<string, unknown>;
+      try {
+        body = { game: ask.game, side: ask.side, level: ask.level, ...(await work.deep(ask, between)) };
+      } catch (e) {
+        // (An engine that won't start again: the loop idles, and the side isn't charged for it.)
+        if (e instanceof EngineStart) {
+          tried.delete(key);
+          throw e;
+        }
+        world.error("deep");
+        world.log(`deep: ${ask.game} ${ask.side}: ${String(e)}`);
+        body = failed;
+        work.reset("deep");
+      }
+      const p = await api.request("POST", "/api/admin/residents/deep", { admin: true, body });
+      if (isPausedAnswer(p)) world.paused("POST /api/admin/residents/deep");
+      if (p.status !== 200) {
+        world.error(`deep-${p.status}`);
+        // (Refused as malformed: counted as a failure, so it doesn't come back first on every pass.)
+        if (p.status === 400 && body !== failed) await api.request("POST", "/api/admin/residents/deep", { admin: true, body: failed });
+      }
+      deepStats.sides++;
+      deepStats.plies += ask.plies.length;
+      deepStats.ms += Date.now() - t - pricing;
+      worked = true;
+    }
+  }
+  return worked;
+}
+
+/** The sides waiting to be priced, a few of them (`ASK`), each posted as soon as it's done. Whether it priced any. */
+async function pricePass(api: Pick<Api, "request">, world: JudgeWorld, work: HumanWork, tried: Map<string, number>, slot: number, slots: number): Promise<boolean> {
   let priced = false;
-  let worked = false;
   const r = await api.request("GET", `/api/admin/residents/human?limit=${ASK}&slot=${slot}&slots=${slots}`, { admin: true });
   const sides = r.status === 200 ? ((r.body as { sides?: HumanAsk[] } | null)?.sides ?? []) : [];
   if (r.status !== 200) world.error(`human-list-${r.status}`);
@@ -75,6 +155,10 @@ export async function humanPass(api: Pick<Api, "request">, world: JudgeWorld, wo
     try {
       prices = await work.price(ask);
     } catch (e) {
+      if (e instanceof EngineStart) {
+        tried.delete(key);
+        throw e;
+      }
       // (Maia couldn't price it: the server marks the side and lists it after everything else, so it never holds up the rest. The
       // v2 review's S4. A fresh Maia process for the next one.)
       world.error("human-price");
@@ -89,87 +173,89 @@ export async function humanPass(api: Pick<Api, "request">, world: JudgeWorld, wo
     humanStats.sides++;
     humanStats.plies += Object.keys(prices).length;
     humanStats.ms += Date.now() - t;
-    priced = worked = true;
+    priced = true;
   }
-  // (Nothing priced: one side of the deep check, the full network over each ply's group of moves.)
-  if (!priced && !world.stopping()) {
-    const q = await api.request("GET", `/api/admin/residents/deep?limit=1&slot=${slot}&slots=${slots}`, { admin: true });
-    const asks = q.status === 200 ? ((q.body as { sides?: DeepAsk[] } | null)?.sides ?? []) : [];
-    if (q.status !== 200) world.error(`deep-list-${q.status}`);
-    for (const ask of asks) {
-      const key = `${ask.game}:${ask.side}:d:${ask.level}`;
-      if (tried.has(key)) continue;
-      tried.set(key, Date.now());
-      await work.start("deep");
-      const t = Date.now();
-      const failed = { game: ask.game, side: ask.side, level: ask.level, failed: true };
-      let body: Record<string, unknown>;
-      try {
-        body = { game: ask.game, side: ask.side, level: ask.level, ...(await work.deep(ask)) };
-      } catch (e) {
-        world.error("deep");
-        world.log(`deep: ${ask.game} ${ask.side}: ${String(e)}`);
-        body = failed;
-        work.reset("deep");
-      }
-      const p = await api.request("POST", "/api/admin/residents/deep", { admin: true, body });
-      if (isPausedAnswer(p)) world.paused("POST /api/admin/residents/deep");
-      if (p.status !== 200) {
-        world.error(`deep-${p.status}`);
-        // (Refused as malformed: counted as a failure, so it doesn't come back first on every pass.)
-        if (p.status === 400 && body !== failed) await api.request("POST", "/api/admin/residents/deep", { admin: true, body: failed });
-      }
-      deepStats.sides++;
-      deepStats.plies += ask.plies.length;
-      deepStats.ms += Date.now() - t;
-      worked = true;
-    }
-  }
-  return worked;
+  return priced;
 }
 
-/** The pricing loop (`slot` of `slots`), on its own Maia process: until the program stops. */
-export async function humanLoop(api: Api, world: JudgeWorld, slot = 0, slots = 1): Promise<void> {
+/**
+ * The loop's work on its real engines, each in its own process; `answerMs`: how long one position may take before its engine
+ * counts as gone; `deepNodes`: the full network's budget (a test reads with less).
+ */
+export function humanWork(answerMs = ANSWER_MS, deepNodes: number = FAIRPLAY.deep.nodes): { work: HumanWork; eng: { maia: HumanUciEngine | null; deep: UciEngine | null; judge: UciEngine | null } } {
   // (The engines kept on one object: the work's closures set them, and `reset` closes them.)
   const eng: { maia: HumanUciEngine | null; deep: UciEngine | null; judge: UciEngine | null } = { maia: null, deep: null, judge: null };
-  const tried = new Map<string, number>();
+  const stockfish = async (options: EngineOptions, build: string, what: string): Promise<UciEngine> => {
+    const e = new UciEngine(nodeTransport(build), options);
+    try {
+      await answered(e.init(), what);
+    } catch (err) {
+      e.close();
+      throw new EngineStart(String(err));
+    }
+    return e;
+  };
   const maiaReady = async (): Promise<HumanUciEngine> => {
     if (!eng.maia?.ready()) {
       eng.maia?.close();
       const m = new HumanUciEngine(maiaProcess());
       eng.maia = m;
-      if (!(await m.init(180_000))) throw new Error(`Maia didn't load: ${m.error ?? "no reason"}`);
+      if (!(await m.init(180_000))) throw new EngineStart(`Maia didn't load: ${m.error ?? "no reason"}`);
     }
     return eng.maia!;
   };
+  /**
+   * Maia for one position, as each kind of work asks her. In a deep read a Maia that died (the pricing between its positions uses her too)
+   * is started again and asked once more, so the positions read so far are kept.
+   */
+  const maia = (again: boolean): Pick<HumanUciEngine, "candidates"> => ({
+    async candidates(...q) {
+      for (let last = !again; ; last = true) {
+        try {
+          const a = await answered((await maiaReady()).candidates(...q), "Maia", answerMs);
+          if (a?.moves.length || last) return a;
+        } catch (e) {
+          if (last || e instanceof EngineStart) throw e;
+        }
+        eng.maia?.close();
+        eng.maia = null;
+      }
+    },
+  });
+  const scorer = (e: UciEngine, what: string) => ({ scoreMoves: (fen: string, moves: readonly string[]) => answered(e.scoreMoves(fen, moves), what, answerMs) });
   const work: HumanWork = {
     async start(kind) {
       await maiaReady();
       // (The judge's own build and budget, for the moves Maia would play that the judge didn't score: Fable's point 7.)
-      if (kind === "price") eng.judge ??= await createNodeEngine({ nodes: DEFAULT_SETTINGS.engineNodes, hashMb: DEFAULT_SETTINGS.engineHashMb });
-      else eng.deep ??= await createNodeEngine({ nodes: FAIRPLAY.deep.nodes, hashMb: 128 }, STOCKFISH_FULL_BUILD);
+      if (kind === "price") eng.judge ??= await stockfish({ nodes: DEFAULT_SETTINGS.engineNodes, hashMb: DEFAULT_SETTINGS.engineHashMb }, STOCKFISH_BUILD, "the judge");
+      else eng.deep ??= await stockfish({ nodes: deepNodes, hashMb: 128 }, STOCKFISH_FULL_BUILD, "the full network");
     },
     async price(ask) {
-      return priceSide(eng.maia!, ask, eng.judge);
+      return priceSide(maia(false), ask, eng.judge && scorer(eng.judge, "the judge"));
     },
-    async deep(ask) {
-      return deepSide(eng.maia!, eng.deep!, ask);
+    async deep(ask, between) {
+      return deepSide(maia(true), scorer(eng.deep!, "the full network"), ask, between);
     },
     reset(what) {
       if (what !== "deep") {
         eng.maia?.close();
         eng.maia = null;
+        eng.judge?.close();
+        eng.judge = null;
       }
       if (what !== "maia") {
         eng.deep?.close();
         eng.deep = null;
       }
-      if (what === "all") {
-        eng.judge?.close();
-        eng.judge = null;
-      }
     },
   };
+  return { work, eng };
+}
+
+/** The pricing loop (`slot` of `slots`), on its own Maia process: until the program stops. */
+export async function humanLoop(api: Api, world: JudgeWorld, slot = 0, slots = 1): Promise<void> {
+  const { work } = humanWork();
+  const tried = new Map<string, number>();
   while (!world.stopping()) {
     let worked = false;
     try {

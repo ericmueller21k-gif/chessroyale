@@ -24,6 +24,9 @@ export function nodeTransport(build = STOCKFISH_BUILD, clock?: number): UciTrans
   const args = clock === undefined ? [build] : ["--require", PIN_CLOCK, build];
   const env = clock === undefined ? process.env : { ...process.env, STOCKFISH_CLOCK: String(Math.max(1, Math.floor(clock))) };
   const child = spawn(process.execPath, args, { stdio: ["pipe", "pipe", "inherit"], env });
+  // (A process that died: a write to it is dropped, never an error that ends this program. Whoever asked stops waiting on their own.)
+  child.on("error", () => undefined);
+  child.stdin.on("error", () => undefined);
   let buffer = "";
   const listeners: ((line: string) => void)[] = [];
   child.stdout.on("data", (chunk: Buffer) => {
