@@ -1,0 +1,80 @@
+import { botCommands, deckFor, newBattle, newBotMemory, step, unitDef, type BotSkill, type CardId, type Side } from "@chessroyale/chess/rush";
+import { deckOf, player, type Player } from "./players.ts";
+import { reader } from "./reader.ts";
+import type { Way } from "./ways.ts";
+
+/** One of Rush's battles between two small players (or the game's own computer), and what's worth knowing about it afterward. */
+
+export type Who = Way | BotSkill;
+export const nameOf = (w: Who): string => (typeof w === "string" ? `computer ${w}` : w.name);
+
+/** What a side did with one kind of piece: sent, across, home over its own edge, faded, beaten; the bar it took; points for and against. */
+export interface Part { sent: number; across: number; home: number; faded: number; beaten: number; bar: number; for: number; against: number }
+
+export interface Result {
+  winner: 0 | 1 | null;
+  why: "points" | "time" | "none";
+  minutes: number;
+  points: [number, number];
+  /** Times the lead went from one side to the other, the most each side was behind at any moment, and the lead at 1:00. */
+  leads: number;
+  behind: [number, number];
+  lead1: number;
+  /** Steps with a full bar, and the bar spent on cards. */
+  full: [number, number];
+  cardBar: [number, number];
+  cards: [CardId[], CardId[]];
+  parts: [Record<string, Part>, Record<string, Part>];
+}
+
+const none = (): Part => ({ sent: 0, across: 0, home: 0, faded: 0, beaten: 0, bar: 0, for: 0, against: 0 });
+
+export function battle(a: Who, c: Who, seed: number, limit = 12000): Result {
+  const deck = (w: Who, s: number): CardId[] => (typeof w === "string" ? deckFor(s) : w.cards === "none" ? [] : deckOf(w, s, deckFor));
+  const b = newBattle(seed, [deck(a, seed * 2 + 1), deck(c, seed * 2 + 2)]);
+  const make = (w: Who, s: number): Player => {
+    if (typeof w !== "string") return w.reads ? reader(s, w.never) : player(w, s);
+    const m = newBotMemory(s);
+    return (bb, side) => botCommands(bb, side, w, m);
+  };
+  const [up, down] = [make(a, seed * 2 + 1), make(c, seed * 2 + 2)];
+  const r: Result = { winner: null, why: "none", minutes: 0, points: [0, 0], leads: 0, behind: [0, 0], lead1: 0, full: [0, 0], cardBar: [0, 0], cards: [[], []], parts: [{}, {}] };
+  // (Whose it was when it was sent: a painted piece counts for whoever has it as it crosses.)
+  const own = new Map<number, Side>();
+  const part = (side: Side, kind: string): Part => (r.parts[side][kind] ??= none());
+  let ahead = 0;
+  while (!b.over && b.tick < limit) {
+    for (const u of b.units) own.set(u.id, u.side);
+    const bars = [b.sides[0].bar, b.sides[1].bar];
+    const winding = b.sides.map((s) => s.winding && { ...s.winding });
+    const cmds = [...up(b, 0), ...down(b, 1)];
+    for (const e of step(b, cmds)) {
+      if (e.e === "sent") {
+        own.set(e.unit, e.side);
+        const p = part(e.side, e.kind);
+        p.sent++;
+        const w = winding[e.side];
+        if (w && w.piece === e.kind) p.bar += w.notches * unitDef(b, e.side, w.piece).notchCost;
+      } else if (e.e === "crossed") {
+        const mine = own.get(e.unit)!;
+        const p = part(mine, e.kind);
+        if (mine === e.side) (p.across++, (p.for += e.points));
+        else (p.home++, (p.against += e.points));
+      } else if (e.e === "gone") part(e.side, e.kind)[e.why === "faded" ? "faded" : "beaten"]++;
+      else if (e.e === "card") r.cards[e.side].push(e.card);
+    }
+    for (const side of [0, 1] as const) {
+      if (bars[side]! >= 9900) r.full[side]++;
+      r.behind[side] = Math.max(r.behind[side], b.sides[1 - side]!.points - b.sides[side].points);
+    }
+    const now = Math.sign(b.sides[0].points - b.sides[1].points);
+    if (now && ahead && now !== ahead) r.leads++;
+    if (now) ahead = now;
+    if (b.tick === 1200) r.lead1 = b.sides[0].points - b.sides[1].points;
+  }
+  r.winner = b.over ? b.over.winner : null;
+  r.why = b.over ? b.over.why : "none";
+  r.minutes = b.tick / 1200;
+  r.points = [b.sides[0].points, b.sides[1].points];
+  return r;
+}
