@@ -1580,7 +1580,8 @@ describe("the judging timer (Dec 18, docs/decisions/2026-12-18-judge-timer-spin.
   it("a lone answer's judge struck during its grace (an invalid late answer to another job): the job waits for its partner's window, the lobby's timer never fires again and again at one instant, and the job and round settle", async () => {
     let found = 0;
     for (let seed = 1; seed <= 20 && !found; seed++) {
-      const L = ringMatch({ k: 3, judgeSeed: seed, judges: { auditShare: 0 } });
+      // (Two devices: with a third, the one that sat out isn't drawn in round 2, as it let its window pass.)
+      const L = ringMatch({ k: 2, judgeSeed: seed, judges: { auditShare: 0 } });
       // Round 1: one judge sits out. Its partner's answer goes to the engine server alone, and the one that sat out owes a late answer.
       let owes: string | undefined;
       const [first] = await L.judgeNext((judges) => [(owes = judges[1]!)]);
