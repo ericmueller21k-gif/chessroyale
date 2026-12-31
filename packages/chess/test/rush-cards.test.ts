@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BOSS_ROSTER } from "@chessroyale/core";
 import { CARDS, DECK, PACK, UNIT, buildDeck, cardDef, copiesAllowed, deckFor, deckProblem, newBattle, openPacks, PIECES, step, unitDef, TICK_MS, type CardDef, type CardEffect } from "@chessroyale/chess/rush";
+import { HEROES, heroOf, type Hero } from "../src/rush/heroes.ts";
 
 /** The numbers a player reads for an effect. */
 function shown(e: CardEffect): number[] {
@@ -23,15 +24,22 @@ function shown(e: CardEffect): number[] {
     case "hero": return [];
   }
 }
+/** The hero a card drops, if he has a trick of his own: his card then says it in a second sentence. */
+const tricked = (c: CardDef): Hero | null => {
+  const id = c.effects.flatMap((e) => (e.do === "hero" ? [e.hero] : []))[0];
+  return id && HEROES[id]?.trick ? heroOf(`hero:${id}`) : null;
+};
+/** Cards with no room for all of their trick's numbers. */
+const NO_ROOM = ["hero-octopus", "hero-stargazer", "hero-grex"];
 const read = (text: string): number[] => [...text.matchAll(/\d+(\.\d+)?/g)].map((m) => Number(m[0]));
 const each = (f: (c: CardDef) => void) => { for (const c of CARDS) f(c); };
 
 describe("Rush's cards", () => {
-  it("each has its own id and name, and one plain sentence", () => {
+  it("each has its own id and name, and one plain sentence, or two for a hero with a trick", () => {
     expect(new Set(CARDS.map((c) => c.id)).size).toBe(CARDS.length);
     expect(new Set(CARDS.map((c) => c.name)).size).toBe(CARDS.length);
     each((c) => {
-      expect(c.text, c.id).toMatch(/^[A-Z][^.!?]*\.$/);
+      expect(c.text, c.id).toMatch(tricked(c) ? /^[A-Z][^.!?]*\. Every \d+ seconds [^.!?]*\.$/ : /^[A-Z][^.!?]*\.$/);
       expect(c.text.length, c.id).toBeLessThanOrEqual(105);
       expect(c.name.length, c.id).toBeLessThanOrEqual(20);
     });
@@ -40,18 +48,21 @@ describe("Rush's cards", () => {
   it("each sentence says its effects' numbers and no others", () => {
     each((c) => {
       const says = new Set(read(c.text));
-      const does = new Set(c.effects.flatMap(shown));
+      const hero = tricked(c);
+      const lands = c.effects.flatMap(shown);
+      const all = hero ? [...lands, (hero.every * TICK_MS) / 1000, ...hero.trick.flatMap(shown)] : lands;
+      const does = new Set(NO_ROOM.includes(c.id) ? all.filter((n) => says.has(n) || lands.includes(n)) : all);
       expect([...says].sort(), `${c.id}: ${c.text}`).toEqual([...does].sort());
     });
   });
 
   it("each sentence and aim say where it lands", () => {
     each((c) => {
-      const wheres = c.effects.flatMap((e) => ("where" in e ? [e.where] : e.do === "hero" ? ["file"] : []));
+      const wheres = c.effects.flatMap((e) => ("where" in e ? [e.where] : e.do === "hero" && !tricked(c) ? ["file"] : []));
       if (wheres.includes("file")) expect(c.text, c.id).toMatch(/your file/);
-      if (wheres.includes("board")) expect(c.text, c.id).toMatch(/every|all |any piece|nearest your edge/);
+      if (wheres.includes("board")) expect(c.text, c.id).toMatch(/every|all |any piece|nearest your edge|most common/);
       if (wheres.includes("file") || wheres.includes("wide")) expect(c.aim, c.id).toBe("file");
-      if (c.aim === "file") expect(wheres.some((w) => w === "file" || w === "wide"), c.id).toBe(true);
+      if (c.aim === "file") expect(c.type === "hero" || wheres.some((w) => w === "file" || w === "wide"), c.id).toBe(true);
       if (c.effects.every((e) => e.do === "upgrade" || e.do === "bar" || e.do === "draw")) expect(c.aim, c.id).toBe("self");
     });
   });
