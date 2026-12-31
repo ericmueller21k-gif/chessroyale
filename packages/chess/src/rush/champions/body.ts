@@ -113,9 +113,12 @@ export function stopAt(b: Battle, u: Unit, radius: number, from: number): Champ 
 export const wayAcross = (b: Battle, u: Unit, radius: number, x: number): boolean =>
   !b.champs.some((c) => c.side !== u.side && !untouchable(c) && !isTurned(u) && Math.abs(c.y - u.y) < Math.round((radius + HOW.deep) * 0.8) && Math.abs(c.x - x) < lane(radius, c) && Math.abs(c.x - u.x) >= lane(radius, c));
 
-/** A piece that presses on him wears him down, and a fork zaps him. */
+/** A piece that presses on him wears him down, and a fork zaps him. He hits back, unless he's frozen. */
 export function press(b: Battle, ev: RushEvent[], u: Unit, hit: number, c: Champ): void {
   c.pressed = (c.pressed ?? 0) + 1;
+  const back = has(c, "frozen") ? 0 : lands(u, HOW.hit[championDef(c.champ).cost - 1]!);
+  u.hp -= back;
+  if (b.tick % 10 === 0 && back) ev.push({ e: "hurt", unit: u.id, amount: back * 10 });
   const worn = lands(c, hit);
   c.hp -= worn;
   if (b.tick % 10 === 0 && worn) ev.push({ e: "champHurt", id: c.id, amount: worn * 10, from: u.id });
