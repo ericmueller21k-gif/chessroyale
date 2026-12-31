@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 00:38Z:** Rush: rules fd0d1adc (runs, untuned), figures 7ee1d959, cards f704ecad (75 cards, read by me), packs 88da9782 (made-up cards still). Screen not pushed yet, asked. Calls: Fire not Firework; heroes reach two thirds
+  alone; no shadows under pieces; `brc.rush`="0" shows Auto chess's button to an admin (for two tests' setup). Spare worktree `scratchpad/rushwt` runs a Rush branch.
+
 - **Dec 31, 00:25Z:** **RUSH, a new mode (working name), Eric's ask (~00:20Z Dec 31):** real time, chess pieces wound up and sent across a board, first to 21, with boss-power cards on top; his second message: "build it closer to
   how the original game was, since it was simple and fun", scroll through the pieces and send them; cards an extra layer. "10 Opus on it, or 5 probably is enough." Prototype against the computer, takes Auto chess's
   button (admins only, my call: regular players' home stays). He'd like 200 cards in time. Design and briefs: `notes/rush/`. Shared types on `claude/gallant-hamilton-laoi45` c0b41c86b (**keep my branch for Rush until
