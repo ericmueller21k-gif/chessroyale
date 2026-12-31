@@ -2,7 +2,7 @@
  * Small pictures for the champions' looks: painted once at 40 pixels a square onto the figures' shared sheets (figures/figure.ts), then
  * copied. `side` 0 is yours (blue), 1 theirs (red).
  */
-import { cellOf, copy, keep, type Cell } from "../figures/figure.ts";
+import { cellOf, copy, keep, type Cell } from "./sheet.ts";
 import { ART } from "../figures/pieces.ts";
 import { renderFrame, type Character } from "../../characters/sprite.ts";
 import type { Fx } from "./types.ts";

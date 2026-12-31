@@ -92,4 +92,4 @@ export const LOOKS: Record<string, Look> = {
 };
 /** His own moves for them. */
 export const CAST = { passive: "pieThrow", ult: "funhouse" };
-export const WARM = [FLY, ...FACE, HEAP, STUCK, SLIDE, MIRROR, ...BITS].flatMap((f) => f.steps);
+export const STEPS = [FLY, ...FACE, HEAP, STUCK, SLIDE, MIRROR, ...BITS].flatMap((f) => f.steps);

@@ -6,7 +6,7 @@ import type { Fx, Look } from "../src/rush/champ-fx/types.ts";
 /** The champions who throw, trap and trick (Rush): every look their data names is drawn, at every moment, for either side. */
 
 const WHO = ["clown", "chandy"];
-interface File { LOOKS: Record<string, Look>; CAST: { passive?: string; ult?: string }; WARM: readonly (() => void)[] }
+interface File { LOOKS: Record<string, Look>; CAST: { passive?: string; ult?: string }; STEPS: readonly (() => void)[] }
 
 let copies = 0;
 const canvas = () => ({ getContext: () => ctx });
@@ -26,8 +26,8 @@ const named = (p: Part): [string, "touch" | "field" | "wall" | "shot"][] =>
 
 describe.each(WHO)("%s", (id) => {
   it("has every look his data names, each drawn from its first moment to its last", async () => {
-    const { LOOKS, WARM } = (await import(`../src/rush/champ-fx/${id}.ts`)) as File;
-    for (const paint of WARM) paint();
+    const { LOOKS, STEPS } = (await import(`../src/rush/champ-fx/${id}.ts`)) as File;
+    for (const paint of STEPS) paint();
     const def = championDef(id);
     for (const [look, as] of [...def.passive.parts, ...def.ult.parts].flatMap(named)) expect(LOOKS[look]?.[as], `${look} as a ${as}`).toBeDefined();
     const at = { x: 140, y: 140 };
@@ -35,7 +35,7 @@ describe.each(WHO)("%s", (id) => {
       for (const side of [0, 1] as const) {
         copies = 0;
         for (let ms = 0; ms < 2000; ms += 45) {
-          const fx: Fx = { ctx, sq: 40, ms, side, seed: 7, up: side ? -1 : 1 };
+          const fx: Fx = { ctx, sq: 40, ms, side, seed: 7, up: side ? -1 : 1, board: { x: 0, y: 0 } };
           const left = 1 - ms / 2000;
           if (look.touch && ms < look.touch.ms) look.touch.draw(fx, { x: 60, y: 260 }, [at, { x: 20, y: 60 }]);
           look.shot?.(fx, at);

@@ -3,7 +3,7 @@
  * once to the pieces' sheets with a rim in its side's color, then only copied.
  */
 import { animLength, lazyParts, renderFrame, type Character, type Frame } from "../../characters/sprite.ts";
-import { copy, keep, type Cell } from "../figures/figure.ts";
+import { copy, keep, type Cell } from "./sheet.ts";
 import type { At, Fx } from "./types.ts";
 
 /** The rim that says whose it is: yours blue, theirs red. */

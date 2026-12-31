@@ -1,6 +1,6 @@
 /**
  * Where the champions' looks keep their pictures: each painted once onto a shared sheet, then only copied (`copy`). Every helper that stamps
- * (stamp.ts, stamps.ts, film.ts) is on this. A picture's `id` holds who asked for it, so a champion's go when he does (`dropCells`).
+ * (stamp.ts, stamps.ts, film.ts) is on this. A champion's pictures go when he does (`dropCells`).
  */
 import { renderFrame } from "../../characters/sprite.ts";
 import { copy, type Cell } from "../figures/figure.ts";
@@ -8,20 +8,24 @@ import { copy, type Cell } from "../figures/figure.ts";
 export { copy, type Cell };
 
 const PAGE = 512;
-let page: { g: CanvasRenderingContext2D; x: number; y: number; row: number } | null = null;
-const cells = new Map<string, Cell>();
+interface Page { g: CanvasRenderingContext2D; x: number; y: number; row: number }
+/** Each champion has sheets of his own. */
+const pages = new Map<string, Page>();
+const cells = new Map<string, Cell & { of: string }>();
+let of = "";
+/** Whose pictures are being asked for from here on ("": everyone's, never let go of). */
+export const drawsFor = (champ: string): void => void (of = champ);
 
 const sheet = (w: number, h: number): CanvasRenderingContext2D => {
   const c = document.createElement("canvas");
   [c.width, c.height] = [w, h];
   return c.getContext("2d")!;
 };
-/** Lets go of every picture. */
-export function dropCells(): void {
-  cells.clear();
-  page = null;
+/** Lets go of every champion's pictures but these ones'. */
+export function dropCells(but: readonly string[]): void {
+  for (const id of pages.keys()) if (id && !but.includes(id)) pages.delete(id);
+  for (const [id, c] of cells) if (c.of && !but.includes(c.of)) cells.delete(id);
 }
-export const cellCount = (): number => cells.size;
 
 interface Pixels { w: number; h: number; data: Uint8ClampedArray; foot?: readonly [number, number] }
 /** Puts a picture on a sheet, only the part of it that's drawn, once per `id`. `foot`: the pixel of it that `copy` puts at (x, y). */
@@ -39,16 +43,18 @@ export function keep(id: string, foot: readonly [number, number], make: () => Pi
   let at: { g: CanvasRenderingContext2D; x: number; y: number };
   if (w > PAGE / 2 || h > PAGE / 2) at = { g: sheet(w, h), x: 0, y: 0 };
   else {
+    let page = pages.get(of);
     if (page && page.x + w > PAGE) page = { ...page, x: 0, y: page.y + page.row + 1, row: 0 };
     if (!page || page.y + h > PAGE) page = { g: sheet(PAGE, PAGE), x: 0, y: 0, row: 0 };
     at = { ...page };
     page.x += w + 1;
     page.row = Math.max(page.row, h);
+    pages.set(of, page);
   }
-  const cut = new ImageData(w, h);
-  for (let y = 0; y < h; y++) cut.data.set(pic.data.subarray(((y + y0) * pic.w + x0) * 4, ((y + y0) * pic.w + x1) * 4), y * w * 4);
-  at.g.putImageData(cut, at.x, at.y);
-  const cell: Cell = { page: at.g.canvas, x: at.x, y: at.y, w, h, left: x0 - fx, top: y0 - fy };
+  const cut = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) cut.set(pic.data.subarray(((y + y0) * pic.w + x0) * 4, ((y + y0) * pic.w + x1) * 4), y * w * 4);
+  at.g.putImageData(new ImageData(cut, w, h), at.x, at.y);
+  const cell = { of, page: at.g.canvas, x: at.x, y: at.y, w, h, left: x0 - fx, top: y0 - fy };
   cells.set(id, cell);
   return cell;
 }

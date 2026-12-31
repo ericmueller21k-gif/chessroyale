@@ -5,7 +5,7 @@
 import type { Side } from "../../../../chess/src/rush/types.ts";
 import { SQUARE } from "../../characters/effects/common.ts";
 import { animLength, renderFrame, type Character } from "../../characters/sprite.ts";
-import { copy, keep, type Cell } from "../figures/figure.ts";
+import { copy, keep, type Cell } from "./sheet.ts";
 import type { At, Fx } from "./types.ts";
 
 /** Yours blue, theirs red. */

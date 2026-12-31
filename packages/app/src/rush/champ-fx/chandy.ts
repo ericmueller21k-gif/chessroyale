@@ -64,4 +64,4 @@ export const LOOKS: Record<string, Look> = {
 };
 /** His own moves for them. */
 export const CAST = { passive: "fire", ult: "fire" };
-export const WARM = [HEAD, BIG, ...STREAK, SPLASH, LOCK, BUBBLE, POP, UP].flatMap((f) => f.steps);
+export const STEPS = [HEAD, BIG, ...STREAK, SPLASH, LOCK, BUBBLE, POP, UP].flatMap((f) => f.steps);

@@ -16,12 +16,14 @@ const HOPS: Gait = { stride: 0.5, high: 0.22, tilt: 0.03 };
 const FLOATS: Gait = { stride: 0.9, high: 0.05, tilt: 0.03, floats: true };
 const GAITS: Partial<Record<ChampionId, Gait>> = { alfil: HEAVY, bigboy: HEAVY, zebra: HEAVY, santa: HEAVY, hopper: HOPS, stranger: FLOATS };
 /** The ones drawn looking left. */
-const LEFT: ReadonlySet<ChampionId> = new Set();
+const LEFT: ReadonlySet<ChampionId> = new Set(["alfil", "birdie", "bramble", "dash", "folio", "gardener", "hopper", "moo", "sawyer", "smudgy", "tiger", "timber"]);
+/** The ones who look straight at us with writing on them: turning, they only swing round. */
+const FRONT: ReadonlySet<ChampionId> = new Set(["bigboy"]);
 
 export const DROP_MS = 600;
 const LANDS = 360;
 export const DOWN_MS = 1100;
-const TURN_MS = 200;
+const TURN_MS = 170;
 const HURT_MS = 320;
 /** His strike comes this far into his striking animation. */
 const STRIKES = 0.45;
@@ -49,11 +51,12 @@ export class Body {
   constructor(readonly id: number, readonly champ: ChampionId, readonly side: Side, readonly born: number) {
     this.face = 1;
   }
-  look(way: number, now: number): void {
+  /** Turns round to this side. `now` left out: he's there at once (he's about to strike). */
+  look(way: number, now?: number): void {
     const to = way > 0 ? 1 : -1;
-    if (!way || to === this.face || now - this.turned < TURN_MS) return;
+    if (!way || to === this.face || (now !== undefined && now - this.turned < TURN_MS)) return;
     this.face = to;
-    this.turned = now;
+    this.turned = now ?? NEVER;
   }
 }
 
@@ -147,8 +150,9 @@ export function drawChampion(g: CanvasRenderingContext2D, body: Body, p: Pose): 
     return feet - sq * 1.75;
   }
   const spun = Math.min(1, (now - body.turned) / TURN_MS);
-  const face = body.face * (LEFT.has(body.champ) ? -1 : 1);
-  const sx = spun < 1 ? face * Math.max(0.12, Math.abs(Math.cos(spun * Math.PI))) * (spun < 0.5 ? -1 : 1) : face;
+  const front = FRONT.has(body.champ);
+  const face = front ? 1 : body.face * (LEFT.has(body.champ) ? -1 : 1);
+  const sx = spun < 1 ? face * Math.max(front ? 0.7 : 0.12, Math.abs(Math.cos(spun * Math.PI))) * (spun < 0.5 && !front ? -1 : 1) : face;
   const smooth = g.imageSmoothingEnabled;
   g.save();
   g.imageSmoothingEnabled = false;
