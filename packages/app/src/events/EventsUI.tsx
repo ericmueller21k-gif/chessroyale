@@ -718,7 +718,8 @@ function Prizes({ page }: { page: CupPage }) {
                 <SecretChest size={24} />
               </span>
             )}
-            <span class={`ev-paid ${p.status}`}>
+            {/* (No word while some payouts are paid and some aren't: the space stays.) */}
+            <span class={`ev-paid ${p.status ?? "checking"}`} style={p.status ? undefined : { visibility: "hidden" }}>
               <Fit k={p.status === "paid" ? "events.paid" : p.status === "void" ? "events.void" : "events.checking"} />
             </span>
           </li>

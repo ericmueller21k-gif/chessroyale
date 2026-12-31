@@ -127,4 +127,12 @@ export const EVENT_COLUMNS: { table: string; column: string; type: string; then?
   // A token every write the places and prizes are worked out from replaces (events.ts rework, payPrize, signOff, undoDisqualify): rework
   // writes only while it's the one it read, so two disqualifications at once never write over each other (the review's M1).
   { table: "events", column: "version", type: "TEXT" },
+  // 1: the deep check hasn't read every one of the winner's event games, so the prize waits at the sign-off (events.ts WAITS_SQL) until it
+  // has or a person pays it anyway. With it, once: the prizes checked before this whose note says so.
+  {
+    table: "event_payouts",
+    column: "unread",
+    type: "INTEGER NOT NULL DEFAULT 0",
+    then: ["UPDATE event_payouts SET unread = 1 WHERE status = 'checked' AND why IS NOT NULL AND why NOT LIKE 'The payout failed%'"],
+  },
 ];

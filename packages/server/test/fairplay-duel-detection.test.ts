@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { FAIRPLAY, RANKED_1V1 } from "@chessroyale/core";
+import { FAIRPLAY, RANKED_1V1, WEEKLY_CUP } from "@chessroyale/core";
 import { duelAnchorLevel, duelClocks } from "@chessroyale/anticheat";
 import { START_FEN, applyMove, legalMoves, type JudgeReport } from "@chessroyale/chess";
 import { duelJudgePlies, duelJudgeVersion, duelPositions } from "@chessroyale/chess/duel";
 import { createGuest, createSession, ensureSchema } from "../src/accounts.ts";
 import { caseDetail, caseLine, casePage, fairPlayDigest, handleAdmin, poolPlayers } from "../src/admin.ts";
 import { LINKED, RELEASE_WATCH, caseOf, decide, eligibleForRanked, reportPlayer, setCase } from "../src/fairplay.ts";
-import { acceptJudging, checkDuelGames, duelDigestLine, duelEvidence, eventDeepCheck, duelFlagList, duelRelevel, duelRun, duelVerdict, judgeAsks, judgeRequest, residentDeep, residentHuman, residentJudging, residentsDeepList, residentsHumanList, residentsJudgeList } from "../src/fairplay-duel.ts";
+import { acceptJudging, checkDuelGames, cupReading, duelDigestLine, duelEvidence, eventDeepCheck, duelFlagList, duelRelevel, duelRun, duelVerdict, judgeAsks, judgeRequest, residentDeep, residentHuman, residentJudging, residentsDeepList, residentsHumanList, residentsJudgeList } from "../src/fairplay-duel.ts";
 import { retireResidents } from "../src/residents.ts";
 import { lockPool } from "../src/fairplay-pool.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
@@ -920,6 +920,27 @@ describe("the deep check on our residents' host (Dec 1, simplified; the #1126 re
     const level = (await side(s.sql, id, "w")).L;
     for (let k = 1; k <= FAIRPLAY.duel.deep.failTries; k++) await residentDeep(s.sql, { game: id, side: "w", level, failed: true }, T0 + k * MIN);
     expect(await eventDeepCheck(s.sql, [id], s.ann.id, true)).toEqual({ unread: 1 });
+  });
+
+  it("a winner's Cup games read alone, for the sign-off card: engine play over the bar, an honest player unmarked, a game not read yet said so", async () => {
+    const s = await setup();
+    const ids: string[] = [];
+    for (let k = 0; k < 4; k++) ids.push(await agreed(s, line(125 + k), T0 + k * 10 * MIN));
+    // (Before the moves are priced nothing is weighed, and the card says so rather than showing zeros.)
+    expect(await cupReading(s.sql, ids, s.ann.id)).toMatchObject({ read: 4, moves: 0, mark: null });
+    await price(s.sql, { w: RARE, b: PLAIN }, T0 + 45 * MIN);
+    const before = await s.sql.all("SELECT * FROM fairplay_cases");
+    const ann = await cupReading(s.sql, [...ids, "gone"], s.ann.id);
+    expect(ann).toMatchObject({ read: 4, played: 5, mark: "over" });
+    const all = ann.reads.find((r) => r.what === "all their games")!;
+    expect(all).toMatchObject({ bar: FAIRPLAY.duel.levels.review, honest: WEEKLY_CUP.honest.run });
+    expect(all.evidence).toBeGreaterThan(all.bar);
+    const bob = await cupReading(s.sql, ids, s.bob.id);
+    expect(bob.moves).toBeGreaterThan(0);
+    expect(bob).toMatchObject({ read: 4, played: 4, mark: null });
+    for (const r of bob.reads) expect(r.evidence).toBeLessThanOrEqual(r.honest);
+    expect(await cupReading(s.sql, ["gone"], s.ann.id)).toMatchObject({ read: 0, played: 1, mark: null });
+    expect(await s.sql.all("SELECT * FROM fairplay_cases")).toEqual(before);
   });
 
   it("the case page's press sends the player's games at tier 0, reported first in the list", async () => {

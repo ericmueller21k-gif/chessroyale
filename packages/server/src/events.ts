@@ -115,6 +115,8 @@ export interface PayoutRow {
   /** held: fair play's checks running; checked: waiting for a person's sign-off of the whole event; paid; void (struck, or no longer won). */
   status: "held" | "checked" | "paid" | "void";
   why: string | null;
+  /** 1: the deep check hasn't read every one of their event games (`why` says which way), so the prize waits (WAITS_SQL). */
+  unread: number;
   asked_at: number | null;
   decided_by: string | null;
   decided_at: number | null;
@@ -568,10 +570,11 @@ export async function finishEvent(sql: Sql, ev: EventRow, now: number): Promise<
  * games the deep check gave up on (`unread`: how many; the sign-off page says so).
  */
 export type DeepState = "waiting" | "read" | { unread: number };
+const unreadNote = (state: Exclude<DeepState, "waiting">): string | null => (state !== "read" && state.unread > 0 ? `The deep check couldn't read ${state.unread} of their games.` : null);
 export type DeepCheck = (sql: Sql, gameIds: readonly string[], userId: string, asked: boolean) => Promise<DeepState>;
 
 /** A winner's played games in an event (their rows in ranked_1v1_games). */
-async function gameIdsOf(sql: Sql, eventId: string, userId: string): Promise<string[]> {
+export async function gameIdsOf(sql: Sql, eventId: string, userId: string): Promise<string[]> {
   return (
     await sql.all<{ game_id: string }>("SELECT game_id FROM event_games WHERE event_id = ?1 AND (white_id = ?2 OR black_id = ?2) AND game_id IS NOT NULL", eventId, userId)
   ).map((r) => r.game_id);
@@ -580,8 +583,9 @@ async function gameIdsOf(sql: Sql, eventId: string, userId: string): Promise<str
 /**
  * Moves every held prize's checks on (the cron, every 15 minutes), and pays nothing (the Weekly Cup audit's first change: look, then pay).
  * Each prize's winner's event games go to the deep check (tier 0); once it has read them, or WEEKLY_CUP.holdHours after the prize was first
- * asked for (a player cleared or moved up late gets the whole hold: the review's N2), the prize is `checked`, with a note when the deep
- * check couldn't read some games or didn't finish. The players just below the paid places (to
+ * asked for (a player cleared or moved up late gets the whole hold: the review's N2), the prize is `checked`. When the deep check couldn't
+ * read some games or didn't finish, it's `unread` with a note: that prize waits at the sign-off (WAITS_SQL), and is asked about again at
+ * each run until the games are read. The players just below the paid places (to
  * WEEKLY_CUP.checkTop) are asked too, so a disqualification that moves them up finds them read. A prize whose check fails stays held and is
  * tried again; past the hold time from its first try it's checked with the error as its note. Nothing is paid until a person signs the
  * whole event off.
@@ -600,20 +604,24 @@ export async function advancePayouts(sql: Sql, now: number, deep: DeepCheck): Pr
         if (!p.asked_at) await sql.run("UPDATE event_payouts SET asked_at = COALESCE(asked_at, ?) WHERE event_id = ? AND user_id = ?", now, ev.id, p.user_id);
         const state = await deep(sql, await gameIdsOf(sql, ev.id, p.user_id), p.user_id, !!p.asked_at);
         if (state === "waiting" && now < asked + hold) continue;
-        note =
-          state === "waiting"
-            ? `The checks didn't finish in ${WEEKLY_CUP.holdHours} hours.`
-            : typeof state === "object" && state.unread > 0
-              ? `The deep check couldn't read ${state.unread} of their games.`
-              : null;
+        note = state === "waiting" ? `The checks didn't finish in ${WEEKLY_CUP.holdHours} hours.` : unreadNote(state);
       } catch (e) {
         console.error(`weekly cup: ${ev.id} checks for ${p.user_id} failed: ${String(e)}`);
         // (A check that only fails is checked with its error once the hold from its first try is over: it can't hold the event forever.)
         if (now < asked + hold) continue;
         note = `The checks failed: ${String(e).slice(0, 200)}`;
       }
-      await sql.run("UPDATE event_payouts SET status = 'checked', why = ? WHERE event_id = ? AND user_id = ? AND status = 'held'", note, ev.id, p.user_id).catch(() => undefined);
+      await sql.run("UPDATE event_payouts SET status = 'checked', why = ?, unread = ? WHERE event_id = ? AND user_id = ? AND status = 'held'", note, note === null ? 0 : 1, ev.id, p.user_id).catch(() => undefined);
       out.checked++;
+    }
+    // (Checked with games unread: read since, the prize no longer waits. A check that throws leaves it as it was, for the next run.)
+    for (const p of await sql.all<PayoutRow>("SELECT * FROM event_payouts WHERE event_id = ? AND status = 'checked' AND unread = 1", ev.id)) {
+      const state = await gameIdsOf(sql, ev.id, p.user_id)
+        .then((games) => deep(sql, games, p.user_id, true))
+        .catch(() => "waiting" as const);
+      if (state === "waiting") continue;
+      const note = unreadNote(state);
+      await sql.run("UPDATE event_payouts SET why = ?, unread = ? WHERE event_id = ? AND user_id = ? AND status = 'checked' AND unread = 1", note, note === null ? 0 : 1, ev.id, p.user_id).catch(() => undefined);
     }
     // (The buffer below the paid places: asked once, never waited for.)
     const buffer = await sql.all<{ user_id: string }>(
@@ -630,25 +638,54 @@ export async function advancePayouts(sql: Sql, now: number, deep: DeepCheck): Pr
   return out;
 }
 
-/** Events waiting for a person's sign-off: over, every prize checked (an event with no prizes too), not signed off yet. */
-export async function awaitingSignOff(sql: Sql): Promise<EventRow[]> {
-  return sql.all<EventRow>("SELECT * FROM events WHERE status = 'checking' AND NOT EXISTS (SELECT 1 FROM event_payouts p WHERE p.event_id = events.id AND p.status = 'held') ORDER BY starts_at");
+/**
+ * Why a checked prize waits at the sign-off, read as SQL on its row `p`, so the card and the payment's own statement read the same thing
+ * (null: nothing holds it). `review`, `pool`, `locked` or `banned`: its winner's fair play case is open; `unread`: the deep check hasn't
+ * read all their event games. A case that closes frees the prize with no write here.
+ */
+const WAITS_SQL = `COALESCE(
+  (SELECT CASE WHEN c.status = 'pool' AND EXISTS (SELECT 1 FROM anticheat_pool a WHERE a.user_id = c.user_id AND a.locked_at IS NOT NULL) THEN 'locked' ELSE c.status END
+   FROM fairplay_cases c WHERE c.user_id = p.user_id AND c.status IN ('review', 'pool', 'banned')),
+  CASE WHEN p.unread = 1 THEN 'unread' END)`;
+export type PrizeWait = "review" | "pool" | "locked" | "banned" | "unread";
+/** A prize with why it waits (null: ready to sign off). Read only by the admin's pages: no player is told. */
+export type WaitingRow = PayoutRow & { waits: PrizeWait | null };
+
+/** The reason on the card, for a person signing off. */
+export function waitText(p: Pick<WaitingRow, "waits" | "why" | "unread">): string {
+  const unread = p.unread ? (p.why ?? "The deep check hasn't read all of their games.") : "";
+  if (p.waits === null || p.waits === "unread") return p.waits ? unread : "";
+  const open = { review: "Their fair play case is in review.", pool: "They're in fair play's pool.", locked: "They're locked in fair play's pool.", banned: "They're banned." }[p.waits];
+  return unread ? `${open} ${unread}` : open;
+}
+
+/** Events waiting for a person's sign-off: over, every prize checked (an event with no prizes too), not signed off yet; with the prizes left to pay, their coins, and how many of them wait for fair play. */
+export async function awaitingSignOff(sql: Sql): Promise<(EventRow & { left: number; coins: number; waiting: number })[]> {
+  const of = (what: string) => `(SELECT ${what} FROM event_payouts p WHERE p.event_id = events.id AND p.status = 'checked')`;
+  return sql.all(
+    `SELECT events.*, ${of("COUNT(*)")} AS left, ${of("COALESCE(SUM(p.coins), 0)")} AS coins, ${of(`COUNT(${WAITS_SQL})`)} AS waiting
+     FROM events WHERE status = 'checking' AND NOT EXISTS (SELECT 1 FROM event_payouts p WHERE p.event_id = events.id AND p.status = 'held') ORDER BY starts_at`,
+  );
 }
 
 /** The line a sign-off answers when the prizes waiting differ from the card the person signed off (the review's S1). */
 export const PRIZES_CHANGED = "The prizes changed since you opened the page. Look again.";
 
 /**
- * The prizes a sign-off pays, as one line: each checked prize's player, coins and chest. The card on /admin/events carries the line of the
- * prizes it shows in a hidden field, and signOff pays only if the prizes waiting still make the same line (look, then pay: the review's S1).
+ * The prizes a sign-off pays, as one line: each checked prize's player, coins and chest, without those that wait for fair play. The card on
+ * /admin/events carries the line of the prizes it shows in a hidden field, and signOff pays only if the prizes ready still make the same
+ * line (look, then pay: the review's S1).
  */
-export function cardOf(rows: readonly Pick<PayoutRow, "user_id" | "coins" | "chest" | "status">[]): string {
+export function cardOf(rows: readonly (Pick<PayoutRow, "user_id" | "coins" | "chest" | "status"> & { waits?: PrizeWait | null })[]): string {
   return rows
-    .filter((r) => r.status === "checked")
+    .filter((r) => r.status === "checked" && !r.waits)
     .map((r) => `${r.user_id}:${r.coins}:${r.chest}`)
     .sort()
     .join(",");
 }
+
+/** A waiting prize as the card shows it, for "Pay this prize anyway" (payWaiting): its player, coins, chest and why it waits. */
+export const waitingCardOf = (r: Pick<WaitingRow, "user_id" | "coins" | "chest" | "waits" | "unread">): string => `${r.user_id}:${r.coins}:${r.chest}:${r.waits}:${r.unread}`;
 
 /** Whether the event has been signed off: from then on its prizes are final (an event done before signed_off_at was kept counts too). */
 const signedOff = (ev: Pick<EventRow, "status" | "signed_off_at">) => ev.status === "done" || ev.signed_off_at !== null;
@@ -656,46 +693,24 @@ const signedOff = (ev: Pick<EventRow, "status" | "signed_off_at">) => ev.status 
 /** The player isn't disqualified: part of every statement that pays or gives a prize, so a strike landing at any moment wins (the review's M1). */
 const NOT_STRUCK = "NOT EXISTS (SELECT 1 FROM event_entries WHERE event_id = ? AND user_id = ? AND struck = 1)";
 
+const prizesLeft = (sql: Sql, eventId: string) =>
+  sql.all<WaitingRow>(`SELECT p.*, ${WAITS_SQL} AS waits FROM event_payouts p WHERE p.event_id = ? AND p.status IN ('held', 'checked') ORDER BY p.place`, eventId);
+
 /**
- * A person signs the whole event off (/admin/events): every checked prize paid at once, then the event is done. Refused while any prize's
- * checks are still running, while a disqualified player still has a prize that isn't void (its places are worked out again here, and the
- * person looks again), and when the prizes waiting aren't the ones on the card the person signed off (`seen`, cardOf: the route always
- * sends it). Each payment is its own guarded ledger op, so a sign-off sent twice, or one that met a disqualification halfway, pays each
- * prize once, never to a disqualified player: a prize a disqualification changed meanwhile isn't paid, and the event waits for another
- * sign-off. A prize whose payment throws keeps its error as its note, and the others are still paid.
+ * A struck player with a prize that isn't void, or with a place: the places weren't worked out again after the strike. They are here, and
+ * the person looks again. (A backstop: the strike bumps the version every write of them is guarded on, the delta review's F1.)
  */
-export async function signOff(sql: Sql, eventId: string, by: string, now: number, seen?: string): Promise<{ ok: boolean; message?: string; paid: number }> {
-  const ev = await eventRow(sql, eventId);
-  if (!ev || ev.status !== "checking") return { ok: false, message: "That event isn't waiting for sign-off.", paid: 0 };
-  const rows = await sql.all<PayoutRow>("SELECT * FROM event_payouts WHERE event_id = ? AND status IN ('held', 'checked') ORDER BY place", eventId);
-  if (rows.some((r) => r.status === "held")) return { ok: false, message: "Fair play's checks are still running.", paid: 0 };
-  // (A struck player with a prize that isn't void, or with a place: the places weren't worked out again after the strike. A backstop: the
-  // strike bumps the version every write of them is guarded on, the delta review's F1.)
-  if (
-    await sql.first(
-      "SELECT 1 AS x FROM event_entries e WHERE e.event_id = ? AND e.struck = 1 AND (e.place IS NOT NULL OR EXISTS (SELECT 1 FROM event_payouts p WHERE p.event_id = e.event_id AND p.user_id = e.user_id AND p.status != 'void'))",
-      eventId,
-    )
-  ) {
-    await rework(sql, eventId, by, now);
-    return { ok: false, message: PRIZES_CHANGED, paid: 0 };
-  }
-  if (seen !== undefined && seen !== cardOf(rows)) return { ok: false, message: PRIZES_CHANGED, paid: 0 };
-  await logEvent(sql, eventId, by, "sign off", `${rows.length} prizes, ${rows.reduce((a, r) => a + r.coins, 0)} coins`, now);
-  let paid = 0;
-  for (const p of rows) {
-    try {
-      if (await payPrize(sql, eventId, p, now, by)) paid++;
-    } catch (e) {
-      console.error(`weekly cup: ${eventId} prize for ${p.user_id} failed: ${String(e)}`);
-      await sql
-        .run("UPDATE event_payouts SET why = ? WHERE event_id = ? AND user_id = ? AND status = 'checked'", `The payout failed: ${String(e).slice(0, 200)}`, eventId, p.user_id)
-        .catch(() => undefined);
-    }
-  }
-  const left = (await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM event_payouts WHERE event_id = ? AND status IN ('held', 'checked')", eventId))?.n ?? 0;
-  if (left) return { ok: false, message: `${left} of the prizes weren't paid. Look at their notes and sign off again.`, paid };
-  // (Done only with nothing left to pay: a disqualification that gave someone a new prize meanwhile keeps the event waiting.)
+async function struckHolds(sql: Sql, eventId: string, by: string, now: number): Promise<boolean> {
+  const found = await sql.first(
+    "SELECT 1 AS x FROM event_entries e WHERE e.event_id = ? AND e.struck = 1 AND (e.place IS NOT NULL OR EXISTS (SELECT 1 FROM event_payouts p WHERE p.event_id = e.event_id AND p.user_id = e.user_id AND p.status != 'void'))",
+    eventId,
+  );
+  if (found) await rework(sql, eventId, by, now);
+  return !!found;
+}
+
+/** The event is done once no prize is left to pay (a disqualification that gave someone a new prize meanwhile keeps it waiting). */
+async function finishPaid(sql: Sql, eventId: string, now: number): Promise<boolean> {
   const done = await sql.first(
     "UPDATE events SET status = 'done', signed_off_at = COALESCE(signed_off_at, ?), version = ?, updated_at = ? WHERE id = ? AND status = 'checking' AND NOT EXISTS (SELECT 1 FROM event_payouts WHERE event_id = ? AND status IN ('held', 'checked')) RETURNING id",
     now,
@@ -704,19 +719,86 @@ export async function signOff(sql: Sql, eventId: string, by: string, now: number
     eventId,
     eventId,
   );
-  if (!done && (await eventRow(sql, eventId))?.status !== "done") return { ok: false, message: PRIZES_CHANGED, paid };
+  return !!done || (await eventRow(sql, eventId))?.status === "done";
+}
+
+/**
+ * A person signs the event off (/admin/events): every checked prize that nothing holds is paid at once, and once no prize is left the event
+ * is done. A prize waits while its winner's fair play case is in review, pooled or locked, or while the deep check hasn't read all their
+ * event games (WAITS_SQL): the others are paid without it, the event stays `checking`, and the prize is ready for another sign-off when the
+ * case closes, or paid by payWaiting. Refused while any prize's checks are still running, while a disqualified player still has a prize that
+ * isn't void (its places are worked out again here, and the person looks again), and when the prizes ready aren't the ones on the card the
+ * person signed off (`seen`, cardOf: the route always sends it). Each payment is its own guarded ledger op, so a sign-off sent twice, or one
+ * that met a disqualification or a new case halfway, pays each prize once, never to a disqualified player and never one that waits by then.
+ * A prize whose payment throws keeps its error as its note, and the others are still paid.
+ */
+export async function signOff(sql: Sql, eventId: string, by: string, now: number, seen?: string): Promise<{ ok: boolean; message?: string; paid: number }> {
+  const ev = await eventRow(sql, eventId);
+  if (!ev || ev.status !== "checking") return { ok: false, message: "That event isn't waiting for sign-off.", paid: 0 };
+  const all = await prizesLeft(sql, eventId);
+  if (all.some((r) => r.status === "held")) return { ok: false, message: "Fair play's checks are still running.", paid: 0 };
+  if (await struckHolds(sql, eventId, by, now)) return { ok: false, message: PRIZES_CHANGED, paid: 0 };
+  if (seen !== undefined && seen !== cardOf(all)) return { ok: false, message: PRIZES_CHANGED, paid: 0 };
+  const rows = all.filter((r) => !r.waits);
+  if (all.length && !rows.length) return { ok: false, message: "Every prize left waits for fair play.", paid: 0 };
+  await logEvent(sql, eventId, by, "sign off", `${rows.length} prizes, ${rows.reduce((a, r) => a + r.coins, 0)} coins${rows.length < all.length ? `; ${all.length - rows.length} waiting for fair play` : ""}`, now);
+  let paid = 0;
+  for (const p of rows) {
+    try {
+      if (await payPrize(sql, eventId, p, now, by)) paid++;
+    } catch (e) {
+      await payFailed(sql, eventId, p.user_id, e);
+    }
+  }
+  const left = await prizesLeft(sql, eventId);
+  const unpaid = left.filter((r) => !r.waits).length;
+  if (unpaid) return { ok: false, message: `${unpaid} of the prizes weren't paid. Look at their notes and sign off again.`, paid };
+  if (left.length) return { ok: true, message: `Paid ${paid} prizes. ${left.length} still wait${left.length === 1 ? "s" : ""} for fair play, so the event stays here.`, paid };
+  if (!(await finishPaid(sql, eventId, now))) return { ok: false, message: PRIZES_CHANGED, paid };
   return { ok: true, paid };
+}
+
+async function payFailed(sql: Sql, eventId: string, userId: string, e: unknown): Promise<void> {
+  console.error(`weekly cup: ${eventId} prize for ${userId} failed: ${String(e)}`);
+  await sql
+    .run("UPDATE event_payouts SET why = ? WHERE event_id = ? AND user_id = ? AND status = 'checked'", `The payout failed: ${String(e).slice(0, 200)}`, eventId, userId)
+    .catch(() => undefined);
+}
+
+/**
+ * A person pays one prize that waits for fair play, without waiting (/admin/events, "Pay this prize anyway"): only the prize and the reason
+ * the card showed (`seen`, waitingCardOf), so a case that moved on since the page was read is looked at again. The log line (who, whose
+ * prize, why it waited, their note) is written with the payment. The last prize left ends the event as the sign-off does.
+ */
+export async function payWaiting(sql: Sql, eventId: string, userId: string, by: string, now: number, seen: string, note = ""): Promise<{ ok: boolean; message?: string }> {
+  const ev = await eventRow(sql, eventId);
+  if (!ev || ev.status !== "checking") return { ok: false, message: "That event isn't waiting for sign-off." };
+  const all = await prizesLeft(sql, eventId);
+  if (all.some((r) => r.status === "held")) return { ok: false, message: "Fair play's checks are still running." };
+  if (await struckHolds(sql, eventId, by, now)) return { ok: false, message: PRIZES_CHANGED };
+  const p = all.find((r) => r.user_id === userId);
+  if (!p || seen !== waitingCardOf(p)) return { ok: false, message: PRIZES_CHANGED };
+  if (!p.waits) return { ok: false, message: "That prize no longer waits. Sign off pays it." };
+  try {
+    if (!(await payPrize(sql, eventId, p, now, by, `${userId}: ${waitText(p)}${note ? ` Note: ${note}` : ""}`))) return { ok: false, message: PRIZES_CHANGED };
+  } catch (e) {
+    await payFailed(sql, eventId, userId, e);
+    return { ok: false, message: "The prize wasn't paid. Look at its note." };
+  }
+  await finishPaid(sql, eventId, now);
+  return { ok: true };
 }
 
 /**
  * Pays one checked prize, once, as its event is signed off: its coins (earned coins, never refundable) and, for 1st, the secret chest unless
  * the account has had one (one per account, ever: a second win gets the coins). One ledger op (`event:<event>:<ledger id>`), applied only
- * while the prize is checked with the coins and chest the person signed off (`p`, as signOff read it), its event not yet done, and its
- * player not disqualified; the prize marked paid with it. Answers whether this call paid it. An account that's gone: the prize goes void.
+ * while the prize is checked with the coins and chest the person signed off (`p`, as signOff read it), waiting for nothing or for the same
+ * reason they saw (payWaiting, whose `log` line is written with it), its event not yet done, and its player not disqualified; the prize
+ * marked paid with it. Answers whether this call paid it. An account that's gone: the prize goes void.
  * (It leaves the event's version alone: a payment that lands while rework works the places out changes nothing rework decides. Rework
  * changes an unpaid prize only while it's held or checked and unpaid, and reads the paid ones in its own statements. The delta review's F3.)
  */
-async function payPrize(sql: Sql, eventId: string, p: PayoutRow, now: number, by: string): Promise<boolean> {
+async function payPrize(sql: Sql, eventId: string, p: WaitingRow, now: number, by: string, log?: string): Promise<boolean> {
   const me = await ledgerAccount(sql, p.user_id);
   if (!me) {
     await sql.run("UPDATE event_payouts SET status = 'void', why = 'The account is gone.', decided_at = ? WHERE event_id = ? AND user_id = ? AND status = 'checked'", now, eventId, p.user_id);
@@ -724,11 +806,13 @@ async function payPrize(sql: Sql, eventId: string, p: PayoutRow, now: number, by
   }
   const chest = p.chest === 1 && !(await sql.first("SELECT 1 FROM event_chests WHERE user_id = ?", p.user_id));
   const still = cond(
-    `EXISTS (SELECT 1 FROM event_payouts WHERE event_id = ? AND user_id = ? AND status = 'checked' AND coins = ? AND chest = ?) AND EXISTS (SELECT 1 FROM events WHERE id = ? AND status = 'checking') AND ${NOT_STRUCK}`,
+    `EXISTS (SELECT 1 FROM event_payouts p WHERE p.event_id = ? AND p.user_id = ? AND p.status = 'checked' AND p.coins = ? AND p.chest = ? AND p.unread = ? AND ${WAITS_SQL} IS ?) AND EXISTS (SELECT 1 FROM events WHERE id = ? AND status = 'checking') AND ${NOT_STRUCK}`,
     eventId,
     p.user_id,
     p.coins,
     p.chest,
+    p.unread,
+    p.waits,
     eventId,
     eventId,
     p.user_id,
@@ -749,6 +833,7 @@ async function payPrize(sql: Sql, eventId: string, p: PayoutRow, now: number, by
         p.user_id,
         ...ours.params,
       ),
+      ...(log ? [stmt(`INSERT INTO event_log (at, event_id, by, action, detail) SELECT ?, ?, ?, 'paid while waiting', ? WHERE ${ours.sql}`, now, eventId, by, log, ...ours.params)] : []),
     ],
   });
   return done === "applied";
@@ -997,7 +1082,7 @@ export interface SignOffFacts {
   /** Boards, played over the board, forfeits (both missing among them), lost by both with no answer from the game, set by a person, byes; played games' lengths in plies. */
   games: { boards: number; played: number; forfeits: number; doubleForfeits: number; noAnswer: number; admin: number; byes: number; plies: { shortest: number; median: number; under20: number } | null };
   prizes: {
-    p: PayoutRow;
+    p: WaitingRow;
     name: string;
     /** The account's age (days), rated 1 v 1 games, fair play's case (null: none) and a live link to a pooled account. */
     ageDays: number | null;
@@ -1013,7 +1098,7 @@ export interface SignOffFacts {
     sharedField: number;
   }[];
   struck: { userId: string; name: string }[];
-  /** Every prize's checks are done: the sign-off may go ahead. */
+  /** Every prize's checks are done: the sign-off may go ahead (for the prizes nothing holds: each `p.waits`). */
   ready: boolean;
 }
 
@@ -1026,7 +1111,7 @@ export async function signOffFacts(sql: Sql, ev: EventRow, now: number): Promise
   const [entries, games, payouts] = await Promise.all([
     entriesOf(sql, ev.id),
     gamesOf(sql, ev.id),
-    sql.all<PayoutRow>("SELECT * FROM event_payouts WHERE event_id = ? AND status != 'void' ORDER BY place, user_id", ev.id),
+    sql.all<WaitingRow>(`SELECT p.*, CASE WHEN p.status = 'checked' THEN ${WAITS_SQL} END AS waits FROM event_payouts p WHERE p.event_id = ? AND p.status != 'void' ORDER BY p.place, p.user_id`, ev.id),
   ]);
   const ids = JSON.stringify(payouts.map((p) => p.user_id));
   const safe = <T>(p: Promise<T>, none: T) => p.catch(() => none);
@@ -1208,6 +1293,15 @@ export function youIn(ev: EventRow, entries: readonly EntryRow[], games: readonl
   };
 }
 
+/**
+ * Where an event's payouts are, as every player reads it: one word for all of them, Checking until the first is paid and Paid once the last
+ * is. In between it says nothing: which prize still waits would tell everyone whose fair play case is open.
+ */
+export function payoutShown(rows: readonly Pick<PayoutRow, "status">[]): Pick<CupPayout, "status"> {
+  const paid = rows.filter((r) => r.status === "paid").length;
+  return paid === 0 ? { status: "checking" } : paid === rows.length ? { status: "paid" } : {};
+}
+
 /** The page's public part (everything but you): who's in or the standings, the round's games, the prizes. */
 export async function pagePublic(sql: Sql, ev: EventRow, now: number): Promise<Omit<CupPage, "you" | "refusal" | "now"> & { entries: EntryRow[]; rawGames: GameRow[] }> {
   const [entries, games] = await Promise.all([entriesOf(sql, ev.id), gamesOf(sql, ev.id)]);
@@ -1229,9 +1323,8 @@ export async function pagePublic(sql: Sql, ev: EventRow, now: number): Promise<O
     .sort((a, b) => (a.board || BYE_BOARD) - (b.board || BYE_BOARD));
   // (A void prize, a disqualified player's or a place no longer paid, isn't shown: a struck player is never listed as a winner or Paid.)
   const payoutRows = ev.status === "checking" || ev.status === "done" ? await sql.all<PayoutRow>("SELECT * FROM event_payouts WHERE event_id = ? AND status != 'void' ORDER BY place, user_id", ev.id) : [];
-  const payouts: CupPayout[] | null = payoutRows.length
-    ? payoutRows.map((p) => ({ ...player(p.user_id), place: p.place, coins: p.coins, chest: !!p.chest, status: p.status === "paid" ? "paid" : "checking" }))
-    : null;
+  const shownAs = payoutShown(payoutRows);
+  const payouts: CupPayout[] | null = payoutRows.length ? payoutRows.map((p) => ({ ...player(p.user_id), place: p.place, coins: p.coins, chest: !!p.chest, ...shownAs })) : null;
   return {
     event: summaryOf(ev, entries.filter((e) => e.withdrawn_at === null).length),
     players: shown.map((e) => ({ ...player(e.user_id), checkedIn: e.checked_in_at !== null })),
@@ -1298,15 +1391,17 @@ export async function pastEvents(sql: Sql, now: number): Promise<CupPast[]> {
   const out: CupPast[] = [];
   for (const ev of rows) {
     const pays = await sql.all<PayoutRow & { name: string }>(
-      "SELECT p.*, COALESCE(e.name, 'Player') AS name FROM event_payouts p LEFT JOIN event_entries e ON e.event_id = p.event_id AND e.user_id = p.user_id WHERE p.event_id = ? AND p.status != 'void' AND COALESCE(e.struck, 0) = 0 ORDER BY p.place LIMIT 3",
+      "SELECT p.*, COALESCE(e.name, 'Player') AS name FROM event_payouts p LEFT JOIN event_entries e ON e.event_id = p.event_id AND e.user_id = p.user_id WHERE p.event_id = ? AND p.status != 'void' AND COALESCE(e.struck, 0) = 0 ORDER BY p.place",
       ev.id,
     );
-    const people = await playersOf(sql, pays.map((p) => ({ user_id: p.user_id, name: p.name })), now);
+    const shownAs = payoutShown(pays);
+    const top = pays.slice(0, 3);
+    const people = await playersOf(sql, top.map((p) => ({ user_id: p.user_id, name: p.name })), now);
     out.push({
       id: ev.id,
       startsAt: ev.starts_at,
       status: ev.status,
-      top: pays.map((p) => ({ ...people.get(p.user_id)!, place: p.place, coins: p.coins, chest: !!p.chest, status: p.status === "paid" ? "paid" : "checking" })),
+      top: top.map((p) => ({ ...people.get(p.user_id)!, place: p.place, coins: p.coins, chest: !!p.chest, ...shownAs })),
     });
   }
   return out;

@@ -20,7 +20,7 @@
  * (core duelLevel) is worked out again after each check, kept for the review page (`fairplay_duel`), and acted on as far as
  * FAIRPLAY.enforcement lets detection: a watch, or a review.
  */
-import { FAIRPLAY, RANKED_1V1, duelControl, ratingForLoss } from "@chessroyale/core";
+import { FAIRPLAY, RANKED_1V1, WEEKLY_CUP, duelControl, ratingForLoss } from "@chessroyale/core";
 import { duelAnchor, duelClocks, duelDeepOrder, duelDeepTier, duelFullTop, duelGameLevel, duelGameSignals, duelKeep, duelLevel, duelMixture, duelMoveRatio, duelReviewRatios, duelReviewTop, duelSkip, duelSpeedOf, poolRead, type DuelGameInput, type DuelKept, type DuelLevel, type DuelMove, type DuelSource, type DuelVerdict } from "@chessroyale/anticheat";
 import { legalMoves } from "@chessroyale/chess";
 import { duelCountFrom, duelJudgePlies, duelMoveFromReport, duelMoveFromScores, duelPositions, packDuelMove, packedClasses, unpackDuelMove, type DuelPacked } from "@chessroyale/chess/duel";
@@ -1530,4 +1530,48 @@ export async function eventDeepCheck(sql: Sql, gameIds: readonly string[], userI
     waiting++;
   }
   return waiting ? "waiting" : unread ? { unread } : "read";
+}
+
+/** One of the 1 v 1 check's reads of a winner's Cup games: its evidence, the bar a review starts at, and what honest players stay under. */
+export interface CupRead {
+  what: "one game" | "two games in a row" | "all their games" | "2nd and 3rd choices" | "above the range";
+  evidence: number;
+  bar: number;
+  honest: number;
+}
+/** A winner's Cup games read on their own: how many of those they played are read, the moves weighed (0: none priced yet), each read, and how near a bar they are. */
+export interface CupReading {
+  read: number;
+  played: number;
+  moves: number;
+  reads: CupRead[];
+  mark: "over" | "near" | null;
+}
+
+/**
+ * A prize winner's Cup games alone, read as the 1 v 1 check reads any games (duelLevel), for the person signing the event off. The check
+ * itself weighs all their games together, and a few engine games can hide among many honest ones. `over`: these games alone reach a review.
+ * `near`: they reach a watch, or read past what 999 in 1,000 honest players do (WEEKLY_CUP.honest). It changes nothing: no case, no hold.
+ */
+export async function cupReading(sql: Sql, gameIds: readonly string[], userId: string): Promise<CupReading> {
+  const rows = await sql.all<GameRow & { kept: string | null }>(`SELECT ${GAME_COLS}, kept FROM ranked_1v1_games WHERE id IN (SELECT value FROM json_each(?1)) AND (white_id = ?2 OR black_id = ?2)`, JSON.stringify(gameIds), userId);
+  const inputs = rows
+    .map((row) => {
+      const c: Color = row.white_id === userId ? "w" : "b";
+      return row.checked === null ? keptInput(row, c) : levelInput(row, c, parseJson<Checks>(row.checked) ?? {});
+    })
+    .filter((g): g is DuelGameInput => g !== null);
+  const D = FAIRPLAY.duel;
+  const honest = WEEKLY_CUP.honest;
+  // (Read as of the last game, so a card opened weeks later reads the same.)
+  const v = duelLevel(inputs, null, Math.max(0, ...inputs.map((g) => g.at)), D);
+  const s = v.signals;
+  const reads: CupRead[] = [
+    ...(s.fast ? [{ what: s.fast.games === 1 ? ("one game" as const) : ("two games in a row" as const), evidence: s.fast.evidence, bar: s.fast.bar, honest: s.fast.games === 1 ? honest.one : honest.two }] : []),
+    { what: "all their games", evidence: Math.max(s.evidence, s.reviewEvidence), bar: D.levels.review, honest: honest.run },
+    { what: "2nd and 3rd choices", evidence: Math.max(s.second.evidence, s.second.reviewEvidence), bar: D.second.review, honest: honest.second },
+    ...(s.aboveRun ? [{ what: "above the range" as const, evidence: s.aboveRun.evidence, bar: s.aboveRun.bar, honest: Math.round(10 * (s.aboveRun.bar - honest.aboveUnder)) / 10 }] : []),
+  ];
+  const mark = v.level === "review" ? "over" : v.level === "watch" || reads.some((r) => r.evidence > r.honest) ? "near" : null;
+  return { read: inputs.length, played: gameIds.length, moves: s.priced, reads, mark };
 }

@@ -9733,6 +9733,14 @@ export const WEEKLY_CUP = {
    *  goes to a person; 1st always goes to a person. */
   checkTop: 12,
   holdHours: 72,
+  /**
+   * What 999 in 1,000 clean players of real games stay under, for each read of a winner's Cup games on the sign-off card (fairplay-duel.ts
+   * cupReading; reports/anticheat-real.md, "Random clean players' highest"): their strongest game and strongest run in 30 games, a pair of
+   * games in a row, the 2nd and 3rd choices, and how far under its bar the read above Maia's range stays. A Cup is 7 games, so honest
+   * winners stay lower still. A reading past one is marked "just under the bar" for the person signing off; it holds nothing. Measure them
+   * again when the 1 v 1 check's evidence changes.
+   */
+  honest: { one: 6.9, two: 5.3, run: 10.7, second: 5.8, aboveUnder: 5.4 },
   /** The secret chest (Eric, Dec 3: one random ride; the director: one the winner doesn't own yet, if any; normal colors; never
    *  tradeable; one per account ever). Its crate id on the ride's `items` row. */
   chestCrate: "weekly-chest",
