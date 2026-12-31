@@ -89,6 +89,7 @@ export const STAY_RULES: Record<string, StayRule> = {
   "each 2, 20 moves, 3 games, or after 4": orAfter(sure(2, 20, 3, true), [4]),
   "each 2, 30 moves, 4 games, or after 4": orAfter(sure(2, 30, 4, true), [4]),
   "each 2, 30 moves, 4 games, or after 4 or 8": orAfter(sure(2, 30, 4, true), [4, 8]),
+  "each 2, 40 moves, 6 games, or after 4": orAfter(sure(2, 40, 6, true), [4]),
   "each 3, 60 moves, 8 games": sure(3, 60, 8, true),
   "each 3, 60 moves, 10 games": sure(3, 60, 10, true),
 };
