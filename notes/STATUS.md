@@ -17,6 +17,9 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Dec 31 21:08Z. #1985 (50 v 50 speed-up) MERGED c83921dbb, live, looked at** (home, legal, a guest's boss battle at 390 and 1366, no errors). Its run: 2,574 passed, no retry. Main's run going.
+- 1 v 1 sweep, first report: claude/sweep-duel a69de05d1. Fixed: the Colosseum's floor stood still for good with a dead engine; end-page and called-off buttons landing under your finger (0.6 s hold); "Reconnecting…" shown too soon.
+  The bot game's dead engine = in the Boss helper's restart. Left on purpose: a hung end-page file after a Focus mode reload; "That game has ended." without how after 10 minutes.
 - **Dec 31 21:00Z.** Main 4297dd024's whole run: 2,573 passed, 0 failed, one retry: `match-menu.spec.ts:103` (phone), the first scene's page drawn just after the 5 s limit (its picture shows it whole). Known fault now;
   the fix (that first `toBeVisible` gets 30 s) goes with my next change after #1987.
 - **Dec 31 20:57Z. #1987 open** (b442b1a44, my branch: round two + the silent engine server), whole suite. Sweep helpers: Squads session_01JuCWRsyvEbR5pVupifbvWt, 1 v 1 session_01JuCWRtkwfBto41QYM97TY4,
