@@ -12,7 +12,7 @@ Common at level 1, uncommon at level 2, rare at level 3.
 |---|---|---|
 | Boingo | Cream Pie | Holds their pieces on your file in place for 4 seconds. |
 |  | Mega Cream Pie | Holds their pieces on 3 files in place for 5 seconds. |
-|  | Omega Cream Pie | Holds every piece of theirs in place for 5 seconds. |
+|  | Omega Cream Pie | Holds every piece of theirs in place for 4 seconds. |
 | Bramble | Honey | Slows their pieces on your file by 60% for 6 seconds. |
 |  | Mega Honey | Slows their pieces on 3 files by 60% for 7 seconds. |
 |  | Omega Honey | Slows every piece of theirs by 60% for 8 seconds. |
@@ -26,23 +26,23 @@ Common at level 1, uncommon at level 2, rare at level 3.
 |  | Balloon Rook | Sends a balloon rook up your file. |
 |  | Balloon Queen | Sends a balloon queen up your file. |
 | Sawyer | Split Pawn | Sends 3 tiny pawns up your file. |
-|  | Mega Split Pawn | Sends 6 tiny pawns up 3 files. |
-|  | Omega Split Pawn | Sends 8 tiny pawns up different files. |
+|  | Mega Split Pawn | Sends 4 tiny pawns up different files. |
+|  | Omega Split Pawn | Sends 6 tiny pawns up different files. |
 | Timber | Gnaw | Takes 3 notches of wind off their pieces on your file. |
 |  | Mega Gnaw | Takes 3 notches of wind off their pieces on 3 files. |
-|  | Omega Gnaw | Takes 3 notches of wind off every piece of theirs. |
+|  | Omega Gnaw | Takes 2 notches of wind off every piece of theirs. |
 | Dash | Scramble | Your pieces on your file walk 60% faster for 5 seconds. |
 |  | Mega Scramble | Your pieces on 3 files walk 60% faster for 6 seconds. |
 |  | Omega Scramble | Every piece of yours walks 60% faster for 6 seconds. |
 | Chandy | Lock-on | Hits their pieces on your file for 100 damage. |
 |  | Mega Lock-on | Hits their pieces on your file for 180 damage. |
-|  | Omega Lock-on | Hits their pieces on your file for 300 damage. |
+|  | Omega Lock-on | Hits their pieces on your file for 220 damage. |
 | Birdie | Train | Knocks their pieces on your file back 3 squares for 30 damage. |
 |  | Mega Train | Knocks their pieces on your file back 5 squares for 60 damage. |
 |  | Omega Train | Knocks their pieces on 3 files back 5 squares for 60 damage. |
-| Grex | Sparkler | Sets their pieces on your file on fire for 4 seconds. |
-|  | Mega Sparkler | Sets their pieces on 3 files on fire for 4 seconds. |
-|  | Omega Sparkler | Sets every piece of theirs on fire for 4 seconds. |
+| Grex | Sparkler | Sets their pieces on your file on fire for 3 seconds. |
+|  | Mega Sparkler | Sets their pieces on 3 files on fire for 3 seconds. |
+|  | Omega Sparkler | Sets every piece of theirs on fire for 3 seconds. |
 | Folio | Crease | Shoves their pieces on your file back 1 square and builds a wall in front of your side for up to 4 seconds. |
 |  | Mega Crease | Shoves their pieces on 3 files back 1 square and builds a wall in front of your side for up to 6 seconds. |
 |  | Omega Crease | Shoves every piece of theirs back 1 square and builds a wall in front of your side for up to 8 seconds. |
@@ -54,7 +54,7 @@ Common at level 1, uncommon at level 2, rare at level 3.
 |  | Omega Ink | Slows every piece of theirs by 40% for 6 seconds, and they can't see any of yours. |
 | The Baboon | Banana | Turns their pieces on your file around for 20 damage. |
 |  | Mega Banana | Turns their pieces on 3 files around for 20 damage. |
-|  | Omega Banana | Turns their pieces on 3 files around for 50 damage. |
+|  | Omega Banana | Turns their pieces on 3 files around for 30 damage. |
 | The Goose | Honk | Scares their pieces on your file back 1 square and slows them by 50% for 4 seconds. |
 |  | Mega Honk | Scares their pieces on 3 files back 1 square and slows them by 50% for 5 seconds. |
 |  | Omega Honk | Scares every piece of theirs back 1 square and slows them by 50% for 5 seconds. |
@@ -71,14 +71,14 @@ Common at level 1, uncommon at level 2, rare at level 3.
 |  | Mega Stomp | Hits every piece on 3 files for 80 damage, yours too. |
 |  | Omega Stomp | Hits every piece on the board for 80 damage, yours too. |
 | The God King | Royal Guard | Sends 1 knight up your file, and nothing can hurt your pieces there for 3 seconds. |
-|  | Mega Royal Guard | Sends 2 knights up different files, and nothing can hurt your pieces on 3 files for 3 seconds. |
-|  | Omega Royal Guard | Sends 3 knights up different files, and nothing can hurt any piece of yours for 3 seconds. |
+|  | Mega Royal Guard | Sends 1 knight up your file, and nothing can hurt your pieces on 3 files for 4 seconds. |
+|  | Omega Royal Guard | Sends 2 knights up different files, and nothing can hurt any piece of yours for 3 seconds. |
 | The God Queen | Decree **\*** | Winds up your pieces on your file by 2 notches, and nothing can turn them for 4 seconds. |
 |  | Mega Decree **\*** | Winds up your pieces on 3 files by 2 notches, and nothing can turn them for 5 seconds. |
 |  | Omega Decree **\*** | Winds up every piece of yours by 2 notches, and nothing can turn them for 5 seconds. |
 | Reina | Promotion | Sends 2 passed pawns up different files. |
 |  | Mega Promotion | Sends 4 passed pawns up different files. |
-|  | Omega Promotion | Sends a queen up your file and 2 pawns up different files. |
+|  | Omega Promotion | Sends a rook up your file and 2 pawns up different files. |
 | The Bunny | Burrow | Sends a hand up your file and winds up your pieces there by 2 notches. |
 |  | Mega Burrow | Sends 3 hands up 3 files and winds up your pieces there by 2 notches. |
 |  | Omega Burrow | Sends 4 hands up different files and winds up every piece of yours by 2 notches. |
@@ -95,7 +95,7 @@ Decree needs a status that stops turning only (today's shield also stops damage)
 | Jester's Parade | uncommon | Sends 3 jesters up different files. |
 | Open File | common | Shoves their pieces on your file back 1 square and sends a passed pawn up it. |
 | Bishop Pair | uncommon | Sends 2 bishops up different files. |
-| Battery | rare | Sends 2 rooks up your file, one behind the other. |
+| Battery | rare | Sends a rook up your file with a hand behind it. |
 | Pawn Storm | rare | Sends 6 pawns up 3 files. |
 | Discovered Attack | uncommon | Moves your pieces on your file 50% faster for 4 seconds and hits theirs there for 30 damage. |
 | Zugzwang | rare | Freezes every piece on the board for 4 seconds, yours too. |
@@ -130,16 +130,18 @@ A second one for each piece, and three for groups.
 
 ## Legendary actions (6)
 
-Gone for the battle once played.
+Gone for the battle once played. Each should swing a battle, and none should decide one by itself.
+
+Checkmate needs a `count` on `turn`. Coup needs the side swap to take the piece worth the most points, and never a hero.
 
 | Card | What it does |
 |---|---|
-| Checkmate | Turns every piece of theirs around. |
-| Eternal Winter | Freezes every piece of theirs for 12 seconds. |
-| Grand Parade | Sends 1 pawn up every file, and nothing can hurt any piece of yours for 6 seconds. |
-| Queen's Court | Sends 2 queens up different files. |
-| Coup | The 5 pieces of theirs nearest your edge join your side. |
-| Bottomless Bar | Adds 10 to your bar. |
+| Checkmate **\*** | Turns the 3 pieces of theirs nearest your edge around. |
+| Eternal Winter | Freezes every piece of theirs for 4 seconds, and slows them by 30% for 10 seconds. |
+| Grand Parade | Sends 5 pawns up different files, and nothing can hurt any piece of yours for 3 seconds. |
+| Queen's Court | Sends a queen up your file, and nothing can hurt your pieces there for 4 seconds. |
+| Coup **\*** | The strongest piece of theirs on the board joins your side. |
+| Deep Pockets | Adds 5 to your bar. |
 
 ## Stronger heroes (6, rare, level 3)
 
@@ -148,6 +150,6 @@ Gone for the battle once played.
 | Mega Ginger | Ginger lands on your file and freezes every piece of theirs for 4 seconds. |
 | Mega Boingo | Boingo lands on your file and turns their pieces on 3 files around. |
 | Mega Grex | Grex lands on your file and burns every piece of theirs for 60 damage. |
-| Mega Puddles | Puddles lands on your file and grows 5 pawns for you on different files. |
+| Mega Puddles | Puddles lands on your file and grows 3 pawns for you on different files. |
 | Mega Ninja | The Ninja lands on your file, and his stars hit their pieces on 3 files for 80 damage. |
 | Mega Sumo | The Sumo Wrestler lands on your file and shoves their pieces on 3 files back 4 squares. |
