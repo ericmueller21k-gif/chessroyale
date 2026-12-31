@@ -54,6 +54,18 @@ describe("a tap on a piece", () => {
     run.stepOnce();
     expect(run.battle.units.length + run.battle.sides[0].waiting.length).toBe(2);
   });
+  it("after the last point, it's refused and takes nothing", () => {
+    const { run, heard, tap } = start(5000);
+    run.battle.sides[0].points = RUSH.target - 1;
+    Object.assign(put(run.battle, 0, "pawn", 7_990), { wind: 400 });
+    for (let n = 0; n < 40 && !run.battle.over; n++) run.stepOnce();
+    expect(run.battle.over?.winner).toBe(0);
+    run.advance(200);
+    const bar = run.bar;
+    expect(tap("pawn")).toBe("over");
+    run.advance(200);
+    expect([run.tapped, run.bar, heard.some((e) => e.e === "sent" && e.side === 0)]).toEqual([[], bar, false]);
+  });
   it("too early, it's refused at once and takes nothing", () => {
     const { run, heard, tap } = start(2000);
     expect(tap("queen")).toBe("bar");
