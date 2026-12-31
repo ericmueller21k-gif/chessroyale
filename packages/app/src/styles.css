@@ -1028,6 +1028,12 @@ p {
   font-size: 15px;
 }
 
+@keyframes pulse {
+  50% {
+    transform: scale(1.15);
+  }
+}
+
 /* ---- Promotion picker ---- */
 
 /* (The board's squares exactly, which stop a hair short of the wrap: --board-size.) */
@@ -1126,6 +1132,13 @@ p {
   font-size: 14px;
   font-weight: 600;
   color: var(--muted);
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.8);
+    opacity: 0;
+  }
 }
 
 .picks {
@@ -36672,6 +36685,8 @@ html:has(.coins-scrim) {
   --lp-gold: var(--fd-gold-text);
   --lp-blue: #60a5fa;
   --lp-violet: #b197fc;
+  --lp-green: var(--fd-green);
+  --lp-ink: var(--fd-bg);
   gap: 14px;
   background: var(--fd-bg);
   color: var(--fd-text);
@@ -36680,6 +36695,7 @@ html:has(.coins-scrim) {
 :root[data-theme="light"] .lp {
   --lp-blue: #2563eb;
   --lp-violet: #7c3aed;
+  --lp-ink: #ffffff;
   /* (On the tan ground, the review of #1225, S8: Chess first's Read more 5.0:1 (the badge keeps its gold), the credit 6.0:1, an idle
      dot 3.3:1.) */
   --lp-gold-link: #8a5f05;
