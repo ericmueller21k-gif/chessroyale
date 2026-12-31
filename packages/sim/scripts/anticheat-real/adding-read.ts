@@ -23,8 +23,8 @@ const READS: Record<string, Adding> = {
   "+ prepared": { sigma: 200, other: true, some: true, prepared: true },
 };
 type Moves = DuelMove[][];
-const counted = (ms: DuelMove[]) => ms.filter((m) => m.human && duelSkip(m) === null);
-function valued(m: DuelMove, level: number): Valued {
+export const counted = (ms: DuelMove[]) => ms.filter((m) => m.human && duelSkip(m) === null);
+export function valued(m: DuelMove, level: number): Valued {
   const person = duelHumanClasses(m, level);
   const outcome = duelOutcome(m);
   const c = duelCheat(m);
@@ -32,7 +32,7 @@ function valued(m: DuelMove, level: number): Valued {
   const e = [q0, (c[1] * (1 - q0)) / (c[1] + c[2]), (c[2] * (1 - q0)) / (c[1] + c[2])];
   return { person, outcome, first: e[outcome]!, other: (duelSecondChances(m, person) ?? e)[outcome]! };
 }
-const own = (p: Person): Moves => p.games.map((g) => allMoves(g.side, g.judged));
+export const own = (p: Person): Moves => p.games.map((g) => allMoves(g.side, g.judged));
 
 interface Plant {
   name: string;
@@ -54,10 +54,10 @@ export const PLANTS: Plant[] = [
   { name: "top 3 at random", on: () => true, pick: (r) => Math.floor(r * 3) },
   { name: "top 3, half the moves", on: (_n, _m, r) => r < 0.5, pick: (r) => Math.floor(r * 3) },
 ];
-const PREPS: Plant[] = [4, 8].map((k) => ({ name: `honest, first ${k} moves prepared`, on: (n: number) => n < k }));
+export const PREPS: Plant[] = [4, 8].map((k) => ({ name: `honest, first ${k} moves prepared`, on: (n: number) => n < k }));
 
 /** The engine's moves in place of a player's own: the other engine's where it read the position, else the judge's own top moves. */
-function plant(p: Person, k: Plant, seed: number): Moves {
+export function plant(p: Person, k: Plant, seed: number): Moves {
   const rnd = mulberry32(seed);
   return p.games.map((g) => {
     const on = rnd() < (k.game ?? 1);
