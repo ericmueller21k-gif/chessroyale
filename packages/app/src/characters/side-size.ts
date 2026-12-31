@@ -68,7 +68,7 @@ export const PUMP_OVER_MAX = 0.4;
  */
 export const SIDE_REACH: Readonly<Record<string, readonly [left: number, up: number, right: number, down: number]>> = {
   clown: [33, 89, 34, 2],
-  gingerbread: [36, 86, 28, 4],
+  gingerbread: [36, 86, 28, 3],
   grex: [42, 100, 42, 1],
   hollow: [38, 82, 39, 4],
   bigboy: [30, 71, 29, 2],
