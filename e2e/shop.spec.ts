@@ -2682,6 +2682,11 @@ test("locker: a copy that never trades says Not tradeable, stacks apart, and its
     if (!body) return route.fulfill({ response: res });
     await route.fulfill({ response: res, json: "items" in body ? withEtching(body) : { ...body, locker: withEtching(body.locker) } });
   });
+  // Wearing it answers with the whole locker too: the same etching goes in, or the tile loses it as soon as the answer comes.
+  await page.route("**/api/locker/equip", async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: withEtching(await res.json()) });
+  });
   await page.reload();
   await page.getByRole("tab", { name: "Inventory", exact: true }).click();
   const tiles = page.locator(".locker-item");
@@ -2726,7 +2731,9 @@ test("locker: a copy that never trades says Not tradeable, stacks apart, and its
   expect(peek.x - 5 - (area.x + area.width), "px between the paper's tap area and the magnifier's").toBeGreaterThan(8);
   const art = (await cell.locator(".locker-art").boundingBox())!;
   expect(area.x + area.width).toBeLessThan(art.x + art.width / 2);
+  const wore = page.waitForResponse((r) => r.url().endsWith("/api/locker/equip"));
   await cell.locator(".locker-item").click();
+  expect((await wore).status()).toBe(200);
   await expect(cell.locator(".locker-worn")).toHaveText("Worn");
 });
 

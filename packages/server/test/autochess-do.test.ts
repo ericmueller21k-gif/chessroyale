@@ -240,6 +240,9 @@ describe("the queue", () => {
 
   class Queue extends Matchmaker {
     protected override holdMs = 60;
+    hold(ms: number) {
+      this.holdMs = ms;
+    }
   }
   it("two searches make one game with both in it; a second search while it's open answers that game", async () => {
     const made = new Map<string, { a: AcPlayer; b: AcPlayer }>();
@@ -292,6 +295,20 @@ describe("the queue", () => {
     return { sql, mm, made, search, invite, accept, open };
   }
   const asks = (w: Awaited<ReturnType<typeof invites>>, t: string) => w.mm.autochessNext(t);
+
+  it("a search's first ask is answered with its ticket at once, so a Cancel reaches it: nobody is paired with a search already canceled", async () => {
+    const w = await invites();
+    w.mm.hold(3000);
+    const at = Date.now();
+    const ann = (await w.search("ann", 1)) as { ticket: string };
+    expect(ann).toMatchObject({ searching: true, ticket: expect.any(String) });
+    expect(Date.now() - at).toBeLessThan(1000);
+    await w.mm.cancel(ann.ticket, { tab: "ann", n: 1 });
+    expect(await w.search("bob", 1)).toMatchObject({ searching: true });
+    expect(w.made).toHaveLength(0);
+    expect(await w.search("ann", 2)).toHaveProperty("code");
+    expect(w.made).toHaveLength(1);
+  });
 
   it("a friend's invite is for those two alone: strangers pair with each other, and the one who accepts gets the one who asked", async () => {
     const w = await invites();
