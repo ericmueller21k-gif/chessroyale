@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 17:25Z. #1981 MERGED (Rush to 100, 10 minutes, slower, champions on): main 43a7a0382**, its PR run 115/0/0. The pieces helper merges it into claude/rush-pieces and retunes. My branch now holds the clean-up's first batch (sections 10 and 4 merged in; section 3's two commits 5b3cd396 + 3193618b go in when helper 4's review is back), then one PR with `full-e2e`.
+
 - **Dec 31, 17:22Z. Clean-up, sections 5 (the match) and 6 (the front door): DROPPED, too small** (about -70 and -142 lines; my promise to Eric: only big chunks). Branches stay as a record: claude/lean-5-match b10dc975d, claude/lean-6-front 6f20c7329 (its four proven commits: 407db9a5f, 99bcf4fab, 58a517cb9, 1004330bf). Both helpers finished, no pair review. Its finds on main are in SMALL.md. Still to report: 1, 7, 9, and 2's full report; 8 is out.
 
 - **Dec 31, 17:21Z. Clean-up, section 2 (the street): the old town renderer is out** on claude/lean-2-street c252f9ccb: +698/-13,473 over 70 files, that chunk only. By its word so far: typecheck, 10,467 unit tests, the town at 8 sizes day and night and a 42-screen tour the same as main's; its browser tests were still running. Its OWN PR (one revert brings it back), an independent review and the whole suite. Full report by 19:00Z with the five points I asked for (tests, guards, no WebGL 2, baked pictures, frame times).
