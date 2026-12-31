@@ -132,7 +132,7 @@ test("a tap shows in the next frame: the piece, the meter and what it took; tapp
   expect(seen).toEqual([1, 2, 3, 4, 5].map((sent) => ({ sent, took: true, gone: "−1" })));
 });
 
-test("a piece you can't pay for is grey and fills up with the bar, and tapped early the bar shows what's missing", async ({ page }) => {
+test("a piece you can't pay for is gray and fills up with the bar, and tapped early the bar shows what's missing", async ({ page }) => {
   await open(page);
   await isOn(page);
   await page.evaluate(() => ((window as any).__rush.run.battle.sides[0].bar = 2_000));
