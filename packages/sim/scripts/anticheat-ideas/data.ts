@@ -7,7 +7,7 @@
  *     full network, OTHER_NODES) giving its three best moves in each judged position: what an engine other than the judge's would play.
  * The cache is never committed (packages/sim/data/anticheat-real/ is gitignored); nothing here prints a name.
  *
- *   ANTICHEAT_MONTH=2026-08 npx tsx packages/sim/scripts/anticheat-ideas/data.ts players | games | run 0 4
+ *   ANTICHEAT_MONTH=2026-08 npx tsx packages/sim/scripts/anticheat-ideas/data.ts players | games | labels | run 0 4
  */
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -154,6 +154,19 @@ async function games(): Promise<void> {
   console.log(`done, asked ${asked}: ${count.join("/")} at random, ${improvers} improvers`);
 }
 
+/** Lichess's public marks for the kept players: a marked, closed or missing account is left out of the clean ones when they're read. */
+async function labels(): Promise<void> {
+  const keys = [...new Set(readFileSync(DIR + "sides.jsonl", "utf8").split("\n").filter(Boolean).map((l) => (JSON.parse(l) as Side).key))];
+  const out: Record<string, { tos: boolean; closed: boolean }> = {};
+  for (let i = 0; i < keys.length; i += 300) {
+    const r = spawnSync("curl", ["-sS", "-X", "POST", "-H", "Content-Type: text/plain", "-A", "research-script", "--data-binary", "@-", "https://lichess.org/api/users?profile=false"], { input: keys.slice(i, i + 300).join(","), encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    for (const u of JSON.parse(r.stdout) as { id: string; tosViolation?: boolean; disabled?: boolean }[]) out[u.id] = { tos: !!u.tosViolation, closed: !!u.disabled };
+  }
+  writeFileSync(DIR + "labels.json", JSON.stringify(out));
+  const v = keys.map((k) => out[k]);
+  console.log(`${keys.length} players: ${v.filter((x) => x?.tos).length} marked, ${v.filter((x) => x?.closed && !x.tos).length} closed, ${v.filter((x) => !x).length} missing`);
+}
+
 async function run(slot: number, slots: number): Promise<void> {
   const done = new Set<string>();
   for (const f of readdirSync(DIR).filter((x) => /^judged-\d+\.jsonl$/.test(x)))
@@ -199,6 +212,7 @@ const [mode, a, b] = process.argv.slice(2);
 if (process.argv[1]?.endsWith("anticheat-ideas/data.ts")) {
   if (mode === "players") await players();
   else if (mode === "games") await games();
+  else if (mode === "labels") await labels();
   else if (mode === "run") await run(Number(a), Number(b));
   else throw new Error("players | games | run <slot> <slots>");
 }

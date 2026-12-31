@@ -9,13 +9,17 @@
  * Everything fitted is fitted on one half of the players and read on the other, both ways round. Bars: today's bars leave some fitted
  * share of clean players over them; each idea's bar is put where the same tail fit leaves the same share.
  *
- *   ANTICHEAT_MONTH=2026-08 npx tsx packages/sim/scripts/anticheat-ideas/read.ts [maxGames=24]
+ * Chosen before the final reading (Dec 31, after a look at 38 players over 6 games): the candidate is `refit+move late` with today's bars
+ * unchanged. The final reading is on the players not in that look (FRESH=1; the look's players: seen.json), clean by Lichess's marks. The
+ * candidate passes if it flags no more clean, improving or prepared players than today, and catches more of the part-time kinds.
+ *
+ *   ANTICHEAT_MONTH=2026-08 [FRESH=1] [CHECKS=1] npx tsx packages/sim/scripts/anticheat-ideas/read.ts [maxGames=24]
  */
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
-import { duelMoveRatio, duelOutcome, duelSkip, mixtureFit, type DuelMove } from "@chessroyale/anticheat";
+import { duelHumanClasses, duelLevel, duelMoveRatio, duelOutcome, duelSecondRatio, duelSkip, mixtureFit, type DuelMove } from "@chessroyale/anticheat";
 import { fnv1a } from "../anticheat-real/common.ts";
-import { duelMove, ranked, replaced } from "../anticheat-real/analyze.ts";
+import { duelMove, gameInput, ranked, replaced } from "../anticheat-real/analyze.ts";
 import { maiaChance, type Judged, type Side } from "../anticheat-real/judge.ts";
 import { logisticFit, median, quantile } from "../anticheat-real/stats.ts";
 import { DIR } from "./data.ts";
@@ -24,6 +28,8 @@ type J = Judged & { other?: string[] };
 type S = Side & { set: "R" | "I"; band: number };
 const D = FAIRPLAY.duel;
 const MAX = Number(process.argv[2] ?? 24);
+const LATE = Number(process.env.LATE ?? 24);
+const RIDGE = Number(process.env.RIDGE ?? 1e-3);
 
 /** One counted move of a position: what each idea reads. */
 interface Pos {
@@ -57,8 +63,10 @@ for (const l of readFileSync(DIR + "sides.jsonl", "utf8").split("\n"))
     const s = JSON.parse(l) as S;
     bySide.set(s.key, [...(bySide.get(s.key) ?? []), s]);
   }
+const labels = JSON.parse(readFileSync(DIR + "labels.json", "utf8")) as Record<string, { tos: boolean; closed: boolean }>;
 const players: Player[] = [];
 for (const [key, sides] of bySide) {
+  if (!labels[key] || labels[key]!.tos || labels[key]!.closed) continue;
   const games: Pos[][] = [];
   for (const s of sides.sort((a, b) => a.n - b.n)) {
     const js = judged.get(key + ":" + s.g);
@@ -97,7 +105,7 @@ const fitModel = (from: Player[]): Model => {
   const of = (time: boolean) => {
     const X = all.map((p) => features(p, p.real, time));
     const o = all.map((p) => duelOutcome(p.real));
-    return { near: logisticFit(X, o.map((v) => v === 0), 1), ok: logisticFit(X, o.map((v) => v <= 1), 1) };
+    return { near: logisticFit(X, o.map((v) => v === 0), RIDGE), ok: logisticFit(X, o.map((v) => v <= 1), RIDGE) };
   };
   const plain = of(false);
   const timed = of(true);
@@ -144,20 +152,24 @@ function classOf(p: Pos, move: string): 0 | 1 | 2 {
   return duelOutcome({ rank: x.rank, loss: Math.max(0, (p.order[0]!.exp - x.exp) * 100) });
 }
 
-const MODELS = ["today", "refit", "clock", "today+move", "clock+move"] as const;
+const MODELS = ["today", "refit", "clock", "today+move", "refit+move", "refit+move late", "refit+move capped"] as const;
 type ModelName = (typeof MODELS)[number];
 const today = (p: Pos, m: DuelMove) => duelMoveRatio(m, p.s.level);
 /** A move's ratio under a model, and whether it's a critical moment (today's reading for every model, so only the ratio changes). */
 function ratioOf(name: ModelName, M: Model, p: Pos, m: DuelMove): { r: number; crit: boolean } {
   const t = today(p, m);
   let r = t.ratio;
-  if (name === "refit" || name.startsWith("clock")) {
-    const h = M.classes(p, m, name !== "refit");
+  // (`late`: before this ply, where people play what they prepared, today's reading stands.)
+  if (name.endsWith("late") && m.ply < LATE) return { r, crit: t.crit };
+  if (name.startsWith("refit") || name === "clock") {
+    const h = M.classes(p, m, name === "clock");
     // The engine user's chances: today's, but never less often near the best than this person.
     const e = engineChances(m, h[0]);
     r = e[t.outcome]! / h[t.outcome]!;
   }
-  if (name.endsWith("+move")) r *= M.within(p, m);
+  if (name.includes("+move")) r *= M.within(p, m);
+  // (`capped`: before it, never more evidence than today's reading gives.)
+  if (name.endsWith("capped") && m.ply < LATE) r = Math.min(r, t.ratio);
   return { r, crit: t.crit };
 }
 const sigm = (x: number) => 1 / (1 + Math.exp(-x));
@@ -209,6 +221,14 @@ function peaks(games: R[][], add: "run" | "games"): Peak {
   }
   return { one, run };
 }
+/** The game's own check for an engine's 2nd or 3rd choice, over the newest ten games: every row has it, as the game does. */
+function second(games: DuelMove[][], level: (g: number) => number): number[] {
+  const rs = games.map((g, i) => g.map((m) => duelSecondRatio(m, level(i))).filter((x): x is number => x !== null));
+  return games.map((_, k) => {
+    const from = Math.max(0, k - D.windowGames + 1);
+    return games.slice(from, k + 1).filter((x) => x.length >= D.minCounted).length >= D.minGames ? mixtureFit(rs.slice(from, k + 1).flat()).evidence : 0;
+  });
+}
 /** The share of clean careers fitted over a bar: an exponential past the 80th percentile of the careers' highest. */
 const tail = (x: number[]) => {
   const u = quantile(x, 0.8);
@@ -231,8 +251,18 @@ const KINDS: { name: string; when: (p: Pos, game: number, rnd: () => number) => 
   { name: "its top 3 at random", when: () => true, pick: (p, r) => p.j.other![Math.floor(r() * p.j.other!.length)]! },
 ];
 
-const people = players.filter((p) => p.games.flat().length >= 30);
-const M = [fitModel(people.filter((p) => p.half === 1)), fitModel(people.filter((p) => p.half === 0))] as const;
+/** Honest people whose first counted moves past theory were prepared with an engine: the judge's best there (as earlier reports planted it). */
+const PREPARED = [2, 4];
+
+const readable = players.filter((p) => p.games.flat().length >= 30);
+if (!existsSync(DIR + "seen.json")) writeFileSync(DIR + "seen.json", JSON.stringify(readable.map((p) => p.key)));
+const seen = new Set(JSON.parse(readFileSync(DIR + "seen.json", "utf8")) as string[]);
+const people = process.env.FRESH ? readable.filter((p) => !seen.has(p.key)) : readable;
+{
+  const plies = people.flatMap((p) => p.games.flatMap((g) => g.slice(0, 4).map((x) => x.real.ply)));
+  console.log(`a game's first four counted moves: ply ${quantile(plies, 0.1)} to ${quantile(plies, 0.9)}, median ${median(plies)}`);
+}
+const M = [fitModel(readable.filter((p) => p.half === 1)), fitModel(readable.filter((p) => p.half === 0))] as const;
 console.log(`${people.length} clean players (${people.filter((p) => p.set === "I").length} improvers), ${people.reduce((t, p) => t + p.games.length, 0)} games, median ${median(people.map((p) => p.games.length))} a player; ${people.reduce((t, p) => t + p.games.flat().length, 0)} counted moves`);
 
 // How well each person model explains real people's moves it wasn't fitted on (mean log chance of the outcome; higher is better).
@@ -244,10 +274,59 @@ console.log(`${people.length} clean players (${people.filter((p) => p.set === "I
 
 type Res = { name: ModelName; add: "run" | "games"; one: number[]; run: number[]; clean: Peak[] };
 const results: Res[] = [];
+if (process.env.CHECKS) {
+  // Where today's person differs from real ones: the share near the best and of mistakes, expected and seen.
+  const all = people.flatMap((p) => p.games.flat().map((x) => ({ x, half: p.half })));
+  const base = (p: Pos) => Number(p.s.tc.split("+")[0]) * 1000;
+  const cuts: [string, (p: Pos) => boolean][] = [
+    ["all", () => true],
+    ["level under 1500", (p) => p.s.level < 1500],
+    ["1500 to 1900", (p) => p.s.level >= 1500 && p.s.level < 1900],
+    ["1900 and over", (p) => p.s.level >= 1900],
+    ["played within 1.5 s", (p) => p.real.thinkMs < 1500],
+    ["1.5 to 8 s", (p) => p.real.thinkMs >= 1500 && p.real.thinkMs < 8000],
+    ["8 s or more", (p) => p.real.thinkMs >= 8000],
+    ["under a tenth of the clock left", (p) => (p.real.clockMs ?? 1e9) < 0.1 * base(p)],
+    ["over half the clock left", (p) => (p.real.clockMs ?? 0) > 0.5 * base(p)],
+    ["a mistake likelier than not", (p) => today(p, p.real).crit],
+  ];
+  console.log("| Real people's moves | Moves | Near the best: expected today / seen | Mistakes: expected today / seen | Expected by `clock`: near / mistakes |\n| --- | --- | --- | --- | --- |");
+  for (const [name, f] of cuts) {
+    const w = all.filter(({ x }) => f(x));
+    const avg = (g: (v: (typeof w)[number]) => number) => ((100 * w.reduce((t, v) => t + g(v), 0)) / Math.max(1, w.length)).toFixed(1);
+    console.log(`| ${name} | ${w.length} | ${avg(({ x }) => duelHumanClasses(x.real, x.s.level)[0])} / ${avg(({ x }) => (duelOutcome(x.real) === 0 ? 1 : 0))} | ${avg(({ x }) => duelHumanClasses(x.real, x.s.level)[2])} / ${avg(({ x }) => (duelOutcome(x.real) === 2 ? 1 : 0))} | ${avg(({ x, half }) => M[half].classes(x, x.real, true)[0])} / ${avg(({ x, half }) => M[half].classes(x, x.real, true)[2])} |`);
+  }
+  // How few moves carry a game's evidence: the share of all |log ratio| in each game's strongest 3, 5 and 8 moves (an engine user's game).
+  const share = (n: number) => {
+    let top = 0;
+    let sum = 0;
+    for (const p of people) for (const g of p.games) {
+      const l = g.map((x) => Math.abs(Math.log(today(x, replaced(x.s, x.j, x.j.other![0]!) ?? x.real).ratio))).sort((a, b) => b - a);
+      top += l.slice(0, n).reduce((a, b) => a + b, 0);
+      sum += l.reduce((a, b) => a + b, 0);
+    }
+    return Math.round((100 * top) / sum);
+  };
+  console.log(`a game's strongest 3 / 5 / 8 moves hold ${share(3)}% / ${share(5)}% / ${share(8)}% of its evidence (${(all.length / people.reduce((t, p) => t + p.games.length, 0)).toFixed(1)} counted moves a game)`);
+}
 const rowsOut: string[] = [];
+const parity = [0, 0, 0];
+// A person's moves should make an engine user no likelier on average: the mean ratio over real people's moves is 1 when the person is
+// read right, and over 1 when they're read as more engine-like than they are.
+for (const name of MODELS) {
+  const mean = (f: (p: Pos) => boolean) => {
+    const v = people.flatMap((pl) => pl.games.flat().filter(f).map((p) => ratioOf(name, M[pl.half], p, p.real).r));
+    return (v.reduce((a, b) => a + b, 0) / Math.max(1, v.length)).toFixed(3);
+  };
+  const per = (pick: (p: Pos) => DuelMove) => {
+    const v = people.flatMap((pl) => pl.games.flat().map((p) => Math.log(ratioOf(name, M[pl.half], p, pick(p)).r)));
+    return (v.reduce((a, b) => a + b, 0) / v.length).toFixed(3);
+  };
+  console.log(`${name}: mean ratio on people ${mean(() => true)} (level under 1500 ${mean((p) => p.s.level < 1500)}, 1900 and over ${mean((p) => p.s.level >= 1900)}, hard moments ${mean((p) => today(p, p.real).crit)}); evidence a move, people ${per((p) => p.real)}, another engine's best ${per((p) => replaced(p.s, p.j, p.j.other![0]!) ?? p.real)}`);
+}
 for (const name of MODELS)
   for (const add of ["run", "games"] as const) {
-    if (add === "games" && name !== "today" && name !== "clock+move") continue;
+    if (add === "games" && name !== "today" && name !== "refit+move capped") continue;
     const clean = people.map((pl) => peaks(pl.games.map((g) => g.map((p) => ratioOf(name, M[pl.half], p, p.real))), add));
     const top = (k: keyof Peak) => clean.map((c) => Math.max(0, ...c[k]));
     results.push({ name, add, one: top("one"), run: top("run"), clean });
@@ -257,30 +336,39 @@ const base = results.find((r) => r.name === "today" && r.add === "run")!;
 const shareOne = tail(base.one).share(D.fast.one);
 const shareRun = tail(base.run).share(D.levels.review);
 console.log(`today's bars leave a fitted ${(1000 * shareOne).toFixed(2)} (one game) and ${(1000 * shareRun).toFixed(2)} (the run) clean careers per 1,000 over them`);
-for (const r of results) {
-  const isBase = r === base;
+for (const r of results) for (const same of r === base ? [true] : [false, true]) {
+  const isBase = same;
   const bar = { one: isBase ? D.fast.one : tail(r.one).bar(shareOne), run: isBase ? D.levels.review : tail(r.run).bar(shareRun) };
-  const cleanOver = r.one.filter((v, i) => v >= bar.one || r.run[i]! >= bar.run).length;
+  const caughtAt = (pl: Player, games: DuelMove[][]): number => {
+    const pk = peaks(games.map((g, gi) => g.map((m, i) => ratioOf(r.name, M[pl.half], pl.games[gi]![i]!, m))), r.add);
+    const s2 = second(games, (g) => pl.games[g]![0]?.s.level ?? D.human.levelMin);
+    return pk.one.findIndex((v, i) => v >= bar.one || pk.run[i]! >= bar.run || s2[i]! >= D.second.review);
+  };
+  const over = (set: "R" | "I") => {
+    const v = people.filter((p) => p.set === set).map((pl) => caughtAt(pl, pl.games.map((g) => g.map((p) => p.real))));
+    return `${v.filter((x) => x >= 0).length} of ${v.length}`;
+  };
+  const per1000 = (v: number[]) => Math.round((1000 * v.filter((x) => x >= 0).length) / v.length);
+  const prepared = PREPARED.map((n) => per1000(people.map((pl) => caughtAt(pl, pl.games.map((g) => g.map((p, i) => (i < n ? (replaced(p.s, p.j, p.order[0]!.move) ?? p.real) : p.real)))))));
   const cells = KINDS.map((k) => {
-    let by10 = 0;
-    let all = 0;
-    let n = 0;
+    const v: number[] = [];
     for (const pl of people) for (let draw = 0; draw < 2; draw++) {
       const rnd = mulberry32(fnv1a(`${pl.key}|${k.name}|${draw}`));
-      const games = pl.games.map((g, gi) => g.map((p) => {
-        const m = k.when(p, gi, rnd) ? (replaced(p.s, p.j, k.pick(p, rnd)) ?? p.real) : p.real;
-        return ratioOf(r.name, M[pl.half], p, m);
-      }));
-      const pk = peaks(games, r.add);
-      const at = pk.one.findIndex((v, i) => v >= bar.one || pk.run[i]! >= bar.run);
-      n++;
-      if (at >= 0) all++;
-      if (at >= 0 && at < 10) by10++;
+      const games = pl.games.map((g, gi) => g.map((p) => (k.when(p, gi, rnd) ? (replaced(p.s, p.j, k.pick(p, rnd)) ?? p.real) : p.real)));
+      const at = caughtAt(pl, games);
+      v.push(at);
+      // (Today's row against the game's own code: does duelLevel say review at some game exactly when this reading does?)
+      if (r === base && draw === 0 && same) {
+        const inputs = pl.games.map((g, gi) => (g[0] ? gameInput(g[0].s, games[gi]!) : null)).filter((x) => x !== null);
+        const real = inputs.some((x, i) => duelLevel(inputs.slice(0, i + 1), x.rating ?? null, x.at + 1000).level === "review");
+        parity[real === at >= 0 ? 0 : real ? 1 : 2]!++;
+      }
     }
-    return `${Math.round((1000 * by10) / n)}/${Math.round((1000 * all) / n)}`;
+    return String(per1000(v));
   });
-  rowsOut.push(`| ${r.name}, ${r.add} | ${bar.one.toFixed(1)} / ${bar.run.toFixed(1)} | ${quantile(r.one, 0.99).toFixed(1)} / ${quantile(r.run, 0.99).toFixed(1)} | ${cleanOver} of ${people.length} | ${cells.join(" | ")} |`);
+  rowsOut.push(`| ${r.name}, ${r.add}${same && r !== base ? " (today's bars)" : ""} | ${bar.one.toFixed(1)} / ${bar.run.toFixed(1)} | ${quantile(r.one, 0.99).toFixed(1)} / ${quantile(r.run, 0.99).toFixed(1)} | ${Math.max(...r.one).toFixed(1)} / ${Math.max(...r.run).toFixed(1)} | ${over("R")} | ${over("I")} | ${prepared.join(" / ")} | ${cells.join(" | ")} |`);
 }
-console.log(`| Read | Bars: one game / run | Clean 99th: one / run | Clean over | ${KINDS.map((k) => k.name).join(" | ")} |`);
-console.log(`|${" --- |".repeat(4 + KINDS.length)}`);
+console.log(`today's row against the game's own duelLevel over the planted careers: the same ${parity[0]}, only the game reviews ${parity[1]}, only this reading ${parity[2]}`);
+console.log(`| Read | Bars: one game / run | Clean 99th: one / run | Clean highest | At random over | Improvers over | Prepared ${PREPARED.join(" / ")} a game | ${KINDS.map((k) => k.name).join(" | ")} |`);
+console.log(`|${" --- |".repeat(7 + KINDS.length)}`);
 console.log(rowsOut.join("\n"));
