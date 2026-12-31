@@ -140,6 +140,35 @@ describe("the battle", () => {
   });
 });
 
+describe("a hand and the friend it walks through", () => {
+  it("press the same piece together, never by turns", () => {
+    for (const [friend, foe] of [["pawn", "pawn"], ["rook", "rook"], ["queen", "rook"]] as const) {
+      const { b } = play([{ piece: friend, file: 3, notches: 9 }, { piece: "hand", file: 3, at: 14, notches: 6 }], [{ piece: foe, file: 3, at: 2, notches: 9 }], { steps: 14 });
+      // (The hand comes up as they meet, however slow its friend is.)
+      const [first, their] = [b.units.find((u) => u.id === 1)!, b.units.find((u) => u.kind === foe && u.side === 1)!];
+      [first.y, their.y] = [2600, 4600];
+      b.units.find((u) => u.kind === "hand")!.y = 1800;
+      // Letting go and pressing again a step later, over and over, is taking turns.
+      let turns = 0;
+      const pressed = new Map<number, number>();
+      for (let i = 0; i < 160; i++) {
+        step(b, []);
+        for (const u of b.units) {
+          if (u.against === undefined) continue;
+          if (b.tick - (pressed.get(u.id) ?? b.tick) === 2) turns++;
+          pressed.set(u.id, b.tick);
+        }
+      }
+      expect(turns, `${friend} and a hand against a ${foe}`).toBeLessThan(3);
+    }
+  });
+  it("the screen is told which hand wound it", () => {
+    const o = play([{ piece: "pawn", file: 3, notches: 1 }, { piece: "hand", file: 3, at: 10 }], [], { steps: 80 });
+    const hand = o.events.find((e) => e.e === "sent" && e.kind === "hand") as Extract<RushEvent, { e: "sent" }>;
+    expect(o.events.filter((e) => e.e === "wound")).toEqual([{ e: "wound", unit: 1, by: hand.unit }]);
+  });
+});
+
 describe("the cards' parts", () => {
   /** A pawn of each side on file 3, 40 steps along, then the card. */
   const with_ = (effects: CardEffect[], more?: Partial<CardDef>): Battle => {

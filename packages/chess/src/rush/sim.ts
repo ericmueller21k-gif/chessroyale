@@ -8,8 +8,11 @@ import { baseDef, forward, has, isHero, isTurned, statusOf, unitDef, untouchable
 
 /** The battle itself: one `step` is 50 ms. Pure: the same seed and the same commands always give the same battle. */
 
-/** Pieces whose sides are this close (thousandths of a square) are touching. */
-const TOUCH = 4;
+/**
+ * Pieces whose sides are this close (thousandths of a square) are touching. Wide enough that easing a piece off one of the two it stands
+ * against (a hand and the friend it walks through) leaves it touching the other, or they'd push by turns.
+ */
+const TOUCH = 30;
 /** Overlapping pieces are moved apart by at most this much a step. */
 const APART = 90;
 
@@ -490,7 +493,7 @@ function windFriends(b: Battle, ev: RushEvent[], hand: Mover, ms: readonly Mover
     if (Math.abs(u.x - hand.u.x) >= lane(hand, o) || Math.abs(u.y - hand.u.y) >= reach) continue;
     hand.u.wound!.push(u.id);
     turnBack(ev, u);
-    rewind(b, ev, u, RUSH.hand.notches);
+    rewind(b, ev, u, RUSH.hand.notches, hand.u.id);
   }
 }
 
