@@ -227,7 +227,9 @@ test("a champion's card: gray till both bars can pay, one tap plays it, and noth
   const now = await row();
   expect(now.filter((_, i) => i !== 2)).toEqual(was.filter((_, i) => i !== 2));
   expect(now[2]).not.toBe(was[2]);
-  expect(await places()).toEqual(before);
+  expect((await places()).filter((_, i) => i !== 2)).toEqual(before.filter((_, i) => i !== 2));
+  // (The one tapped is a little smaller under the finger, `.rb-slot.full:active`: it comes back as it lets go.)
+  await expect.poll(places).toEqual(before);
 });
 
 test("two quick taps on a champion's card play one champion, and the row answers after them", async ({ page }, info) => {
