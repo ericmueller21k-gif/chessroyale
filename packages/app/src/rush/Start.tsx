@@ -6,6 +6,7 @@ import { fillDeck } from "./cards.ts";
 import { DeckView } from "./Deck.tsx";
 import { Pic } from "../home-art/Pic.tsx";
 import { RUSH_CARD } from "./figures/home-card.ts";
+import { rushOpened } from "./HomeCard.tsx";
 import { keep, loadKept, SKILLS, type Kept } from "./kept.ts";
 import { PacksView } from "./Packs.tsx";
 import "./cards.css";
@@ -30,7 +31,10 @@ export function RushScreen({ onBack, view: first = "start", kept: given }: { onB
   useEffect(() => {
     if (!given && view !== "battle") readyNext(deck);
   }, [view, kept]);
-  useEffect(() => restNext, []);
+  useEffect(() => {
+    if (!given) rushOpened();
+    return restNext;
+  }, []);
   if (view === "battle") return <BattlePlace deck={deck} skill={kept.skill} onExit={start} />;
   if (view === "packs") return <PacksView onBack={start} onOpened={(cards) => change({ cards, deck: buildDeck(seedNow(), cards) })} onDeck={() => setView("deck")} />;
   if (view === "deck") return <DeckView kept={kept} onDeck={(d) => change({ deck: d })} onBack={start} />;
