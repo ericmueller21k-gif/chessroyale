@@ -40,7 +40,7 @@ export interface Pick {
 
 /** Where a field, a wall or a piece goes. Ranks are counted from your edge, 1 to 8. */
 export type Place =
-  /** Squares nothing of his lies on yet, any of these ranks, at most `near` files from him (left out: any file). */
+  /** Squares nothing of his lies on yet and he doesn't stand on himself, any of these ranks, at most `near` files from him (left out: any file). */
   | { at: "squares"; ranks: readonly [number, number]; near?: number }
   /** The line at the far edge of a rank, over the whole board or the 3 files (or the one) with the most of theirs. */
   | { at: "rank"; rank: number; files: 1 | 3 | 8 }

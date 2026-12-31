@@ -83,10 +83,17 @@ export const barrier = (w: Barrier): Look => ({
     draw(fx, at, why) {
       const { sq, ms } = fx;
       const t = ms / 480;
-      if (why === "time") return ms < 260 ? put(fx, w.cell(fx.side, 0, true, true), at.x, at.y + FOOT_AT[fx.up] * sq, { sy: 1 - part(ms, 0, 260) }) : undefined;
+      if (why === "time") {
+        // (It sinks as one: a file doesn't know where the wall ends.)
+        const down = part(ms, 0, 260);
+        if (down === 1) return;
+        const foot = at.y + FOOT_AT[fx.up] * sq;
+        put(fx, w.cell(fx.side, 0, false, false), at.x, foot, { sy: 1 - down });
+        return w.over?.(fx, at.x, foot - w.half * sq * (1 - down), 0, 0, down);
+      }
       const y0 = at.y + (FOOT_AT[fx.up] - w.half) * sq;
-      for (let i = 0; i < 16; i++) {
-        const [from, a, far] = [(i % 8) / 8 - 0.44, dice(fx.seed + i, 1) * Math.PI * 2, 0.25 + dice(i, fx.seed + 2) * 0.5];
+      for (let i = 0; i < 10; i++) {
+        const [from, a, far] = [(i % 5) / 5 - 0.4, dice(fx.seed + i, 1) * Math.PI * 2, 0.25 + dice(i, fx.seed + 2) * 0.5];
         const x = at.x + (from + Math.cos(a) * far * easeOut(t)) * sq;
         const y = y0 + (Math.sin(a) * far * 0.5 * easeOut(t) - Math.sin(t * Math.PI) * 0.5 + t * t * 0.35) * sq;
         put(fx, w.bits[i % w.bits.length]!(), x, y, { size: 2 - t * 0.6, turn: i % 3 ? 0 : t * 5, alpha: 2.6 - 2.6 * t });

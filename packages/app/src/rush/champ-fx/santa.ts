@@ -1,7 +1,6 @@
-/** Santa's looks in Rush: a present for one of his pieces, and his sleigh flying over with three more. */
+/** Santa's looks in Rush: a present for one of his pieces, and his sleigh flying over with three more, each in a present. */
 import { canvas, ellipse, line, poly, toGrid } from "../../characters/paint.ts";
-import { SANTA } from "../../characters/santa.ts";
-import { dice, easeOut, frameCell, part, put, RIM, rowsCell, SIDE } from "./stamps.ts";
+import { dice, easeOut, part, put, RIM, rowsCell, SIDE } from "./stamps.ts";
 import type { At, Fx, Look } from "./types.ts";
 
 /** His own colors (characters/santa.ts): red cloth, gold, green paper, snow; and the deer's coat. */
@@ -11,7 +10,7 @@ const PALETTE = {
   a: "#6b4224", b: "#93613a", c: "#bd8a5a", e: "#ecd6b4", n: "#ff3b2f",
 };
 const colors = (side: 0 | 1) => ({ ...PALETTE, ...SIDE[side] });
-/** The sleigh and its deer are drawn at this many pixels a square, as he is in it. */
+/** The sleigh and its deer are drawn at this many pixels a square. */
 const FINE = 58;
 
 const gift = (side: 0 | 1, open: boolean) => rowsCell(`gift|${side}|${open}`, () => {
@@ -103,19 +102,19 @@ const deer = (side: 0 | 1, stretched: boolean, first: boolean) => rowsCell(`deer
   return toGrid(cv) as string[];
 }, colors(side), [26, 25], true, RIM[side]);
 
-/** The sleigh flies across; each of the three comes down in a present that bursts open round it. */
+/** Each of the three stands in a big present that opens round it, as the sleigh flies over. (He stays where he stands: there's one of him.) */
 function sleigh(fx: Fx, _: At, to: readonly At[]): void {
   const { ctx: g, sq, ms, side, up } = fx;
   if (!to.length) return;
   for (const [i, p] of to.entries()) {
-    const start = i * 70;
-    const fall = part(ms, start, start + 150);
-    const foot = p.y + 0.34 * sq;
-    if (ms >= start && fall < 1) put(fx, gift(side, false), p.x, foot - (1 - fall * fall) * 1.8 * sq, { size: 1.9 });
-    const open = part(ms, start + 150, start + 480);
-    if (fall === 1 && open < 1) {
-      put(fx, lid(), p.x + open * 0.7 * sq * (i % 2 ? 1 : -1), foot - (0.6 + Math.sin(open * Math.PI * 0.8) * 0.8) * sq, { size: 1.9, turn: open * 4, alpha: 2 - 2 * open });
-      put(fx, gift(side, true), p.x, foot, { size: 1.9, sy: 1 - open * 0.5, alpha: 1.8 - 2.6 * open });
+    const start = 220 + i * 110;
+    const foot = p.y + 0.4 * sq;
+    const lands = Math.sin(part(ms, 0, 160) * Math.PI) * 0.16;
+    const open = part(ms, start, start + 330);
+    if (!open) put(fx, gift(side, false), p.x, foot, { size: 2.6, sx: 1 + lands, sy: 1 - lands + 0.08 * Math.sin(part(ms, start - 90, start) * Math.PI) });
+    else if (open < 1) {
+      put(fx, lid(), p.x + open * 0.7 * sq * (i % 2 ? 1 : -1), foot - (0.9 + Math.sin(open * Math.PI * 0.8) * 0.8) * sq, { size: 2.6, turn: open * 4, alpha: 2 - 2 * open });
+      put(fx, gift(side, true), p.x, foot, { size: 2.6, sy: 1 - open * 0.7, alpha: 1.8 - 2.6 * open });
     }
     pop(fx, p, open, 16);
   }
@@ -129,20 +128,23 @@ function sleigh(fx: Fx, _: At, to: readonly At[]): void {
   const step = Math.floor(ms / 110) % 2 === 0;
   // Snow off the runner.
   for (let i = 0; i < 10; i++) put(fx, flake(i % 3), x - way * (60 + i * 13) * s, y + (24 + 10 * Math.sin(i * 2 + ms / 90)) * s, { size: 1.5, alpha: 1 - i / 10 });
-  // The reins, from his mittens to the first deer.
+  // The reins, from its rail to the first deer.
   g.strokeStyle = PALETTE.a;
   g.lineWidth = Math.max(1, 1.5 * s);
   g.beginPath();
-  g.moveTo(x + way * 36 * s, y - 18 * s);
+  g.moveTo(x + way * 34 * s, y - 6 * s);
   g.lineTo(x + way * 74 * s, y - 2 * s);
   g.lineTo(x + way * 126 * s, y - 6 * s);
   g.stroke();
   put(fx, deer(side, !step, true), x + way * 126 * s, y - 2 * s + (step ? 2 : 0) * s, { sx: way }, FINE);
   put(fx, deer(side, step, false), x + way * 74 * s, y + (step ? 0 : 2) * s, { sx: way }, FINE);
-  put(fx, frameCell(SANTA, "drive", step ? 0 : 1, side, [48, 80], /shadow/), x - way * 4 * s, y + 8 * s, { sx: way }, FINE);
+  // What's left of the load.
+  for (const [dx, dy, size] of [[-12, -2, 1.3], [16, -1, 1.2], [3, -13, 1.2], [-20, 6, 1.1], [4, 5, 1.5], [22, 7, 1.1]] as const) put(fx, gift(side, false), x + way * dx * s, y + (dy + (step ? 1 : 0)) * s, { size }, FINE);
   put(fx, hull(side), x, y + 32 * s, { sx: way }, FINE);
 }
 
+/** His own drawing's animations for each. */
+export const CAST = { passive: "capture", ult: "victory" };
 export const LOOKS: Record<string, Look> = {
   "present-wind": present("wind"),
   "present-shield": present("shield"),

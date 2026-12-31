@@ -186,6 +186,18 @@ describe("a champion on the board", () => {
     expect(b.walls).toHaveLength(1);
     expect(b.walls[0]!.y).toBeGreaterThanOrEqual(700);
   });
+  it("sets nothing down under his own feet", () => {
+    for (let seed = 1; seed <= 40; seed++)
+      for (const side of [0, 1] as const) {
+        const b = ready([], [], seed);
+        const c = standing(b, side, "zebra");
+        put(b, (1 - side) as Side, "rook", 0, 800);
+        c.next = 1;
+        later(b, 3);
+        expect(b.fields).toHaveLength(1);
+        for (const f of b.fields) expect(Math.abs(f.x - c.x) >= HOW.wide || Math.abs(f.y - c.y) >= HOW.deep, `seed ${seed}`).toBe(true);
+      }
+  });
   it("his ult starts at 75%, waits until it has something to do, and starts again from 0", () => {
     const b = ready(["gingerbread"]);
     play(b, 0);

@@ -61,4 +61,6 @@ const candy = barrier({
   bits: [...["1", "3", "5", "c"].map((c) => () => crumb(c)), () => swirlCell(0, true), ...["W", "4", "2"].map((c) => () => crumb(c))],
 });
 
+/** His own drawing's animations for each. */
+export const CAST = { passive: "toss", ult: "swing" };
 export const LOOKS: Record<string, Look> = { candy };

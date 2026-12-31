@@ -17,7 +17,7 @@ export const SANTA: ChampionDef = {
     ],
   },
   ult: {
-    name: "Sleigh Ride", text: "He flies over in his sleigh and sets down 3 pieces of yours in the middle of the board.", fills: s(18),
+    name: "Sleigh Ride", text: "His sleigh flies over and sets down 3 pieces of yours in the middle of the board.", fills: s(18),
     parts: [
       { do: "send", place: { at: "squares", ranks: [4, 5] }, kinds: ["pawn", "knight", "fork"] },
     ],

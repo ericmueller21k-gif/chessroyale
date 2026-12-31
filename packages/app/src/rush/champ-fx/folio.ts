@@ -46,7 +46,7 @@ function screen(fx: Fx, at: At, width: number): void {
 /** It folds flat again. */
 function shut(fx: Fx, at: At): void {
   const t = part(fx.ms, 0, 220);
-  if (t < 1) put(fx, panel(fx.side, true, true, false), at.x, at.y + FOOT[fx.up] * fx.sq, { sy: 1 - t, sx: 1 - t * 0.4 });
+  if (t < 1) put(fx, panel(fx.side, false, false, false), at.x, at.y + FOOT[fx.up] * fx.sq, { sy: 1 - t });
 }
 
 const drop = (r: number) => rowsCell(`inkdrop|${r}`, () => {
@@ -84,6 +84,8 @@ function ink(fx: Fx, from: At, to: readonly At[]): void {
   }
 }
 
+/** His own drawing's animations for each. */
+export const CAST = { passive: "move", ult: "capture" };
 export const LOOKS: Record<string, Look> = {
   crease: { wall: screen, end: { ms: 220, draw: shut } },
   ink: { touch: { ms: 480, draw: ink } },
