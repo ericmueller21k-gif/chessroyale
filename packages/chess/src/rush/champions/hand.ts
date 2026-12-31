@@ -13,8 +13,8 @@ export const newHand = (deck: readonly ChampionId[] = []): ChampionHand => ({
   deck: deck.slice(RUSH.champs.shown),
 });
 
-export function fillChampions(s: SideState): void {
-  s.champs.bar = Math.min(RUSH.champs.bar.max, s.champs.bar + RUSH.champs.bar.perStep);
+export function fillChampions(b: Battle, s: SideState): void {
+  s.champs.bar = Math.min(RUSH.champs.bar.max, s.champs.bar + Math.round((RUSH.champs.bar.perStep * RUSH.champs.bar.byLevel[b.level - 1]!) / 100));
 }
 
 /** What keeps a card from being played now, or null. */
@@ -38,7 +38,9 @@ export function playChampion(b: Battle, ev: RushEvent[], side: Side, slot: numbe
   s.bar -= def.cost * 1000;
   hand.bar -= def.cost * 1000;
   hand.cards[slot] = hand.deck.shift() ?? null;
-  const x = fileX(s.aim);
+  // (A broad one on the outer file stands a little further in, so he's whole on the board.)
+  const wide = def.wide ?? RUSH.champs.wide;
+  const x = Math.max(wide, Math.min(8000 - wide, fileX(s.aim)));
   const hp = def.hp ?? RUSH.champs.hp[def.cost - 1]!;
   const y = homeY(side);
   const id = b.nextId++;

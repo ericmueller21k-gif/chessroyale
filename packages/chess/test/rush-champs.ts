@@ -35,7 +35,8 @@ export const standing = (b: Battle, side: Side, champ: string, file = 3): Champ 
   b.sides[side].champs.bar = HOW.bar.max;
   play(b, side, file);
   const c = b.champs.at(-1)!;
-  Object.assign(c, { on: [], y: up(side, HOW.walksTo), pause: 9999, next: 99999, ult: -99999 });
+  // (Hard to beat, or a cheap one falls before the test is through with him.)
+  Object.assign(c, { hp: 9999, maxHp: 9999, on: [], y: up(side, HOW.walksTo), pause: 9999, next: 99999, ult: -99999 });
   return c;
 };
 

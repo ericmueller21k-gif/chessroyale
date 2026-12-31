@@ -60,6 +60,17 @@ describe("the cards and the bar", () => {
 });
 
 describe("a champion on the board", () => {
+  it("makes each crossing score one more at level 3, for either side, and only in a battle with champions", () => {
+    for (const side of [0, 1] as const)
+      for (const deck of [["dash"], []]) {
+        const b = newBattle(1, [[], []], [deck, []]);
+        step(b, [{ side, do: "send", piece: "pawn" }]);
+        b.tick = RUSH.levelSteps[1];
+        const points = RUSH.pieces.pawn.points + (deck.length ? HOW.extraPoints[2] : 0);
+        expect(later(b, 200).find((e) => e.e === "crossed")).toMatchObject({ side, points });
+        expect(b.sides[side].points).toBe(points);
+      }
+  });
   it("walks out, then wanders in his own three ranks, never far from where he came in", () => {
     for (const side of [0, 1] as const) {
       const b = ready(["dash"], ["dash"]);
@@ -71,7 +82,7 @@ describe("a champion on the board", () => {
         expect(up(side, c.y)).toBeGreaterThanOrEqual(RUSH.startY);
         expect(up(side, c.y)).toBeLessThanOrEqual(3000);
         expect(Math.abs(c.x - 6500)).toBeLessThanOrEqual(HOW.wander.side);
-        expect(c.x).toBeLessThanOrEqual(LENGTH - HOW.radius);
+        expect(c.x).toBeLessThanOrEqual(LENGTH - HOW.wide);
         seen.add(c.x);
       }
       expect(seen.size).toBeGreaterThan(50);
@@ -80,18 +91,45 @@ describe("a champion on the board", () => {
   it("stops their pieces, who wear him down with their wind, and lets his own through", () => {
     const b = ready([]);
     const c = standing(b, 0, "bigboy");
-    const rook = put(b, 1, "rook", 3, 4000);
+    const rook = put(b, 1, "rook", 3, 3800);
     const pawn = put(b, 0, "pawn", 3, 400);
     later(b, 45);
     expect(pawn.y).toBeGreaterThan(c.y - 500);
     b.units = [rook];
     later(b, 40);
-    expect(rook.y - c.y).toBeGreaterThanOrEqual(HOW.radius + RUSH.pieces.rook.radius);
+    expect(rook.y - c.y).toBeGreaterThanOrEqual(HOW.deep + RUSH.pieces.rook.radius);
     expect(rook.against).toBe(c.id);
     const [wind, hp] = [rook.wind, c.hp];
     later(b, 10);
     expect(rook.wind).toBe(wind - 10);
     expect(c.hp).toBe(hp - 10 * RUSH.pieces.rook.hit);
+  });
+  it("steps in the way of a piece that comes close, as far as he wanders", () => {
+    for (const [file, meets] of [[4, true], [2, true], [6, false]] as const) {
+      const b = ready([]);
+      const c = standing(b, 0, "timber", 3);
+      const pawn = put(b, 1, "pawn", file, 2500);
+      let met = false;
+      for (let i = 0; i < 80; i++) {
+        step(b, []);
+        met ||= pawn.against === c.id;
+      }
+      expect(met, `file ${file}`).toBe(meets);
+    }
+  });
+  it("hits back at what presses on him, unless he's frozen or it's shielded", () => {
+    for (const how of ["", "frozen", "shielded"]) {
+      const b = ready([]);
+      const c = standing(b, 0, "stranger");
+      const rook = put(b, 1, "rook", 3, 4600);
+      later(b, 20);
+      expect(rook.against).toBe(c.id);
+      if (how === "frozen") c.on = [{ effect: "frozen", left: 99 }];
+      if (how === "shielded") rook.on = [{ effect: "shielded", left: 99 }];
+      const { hp } = rook;
+      later(b, 10);
+      expect(hp - rook.hp, how).toBe(how ? 0 : 10 * HOW.hit[7]);
+    }
   });
   it("goes for good once he's beaten, with no points for it, and the piece walks on", () => {
     const b = ready([]);
@@ -124,6 +162,30 @@ describe("a champion on the board", () => {
     step(b, []);
     expect(him.on).toEqual([{ effect: "frozen", left: 20, by: "grex" }]);
   });
+  it("is as big as he's drawn: a broad one keeps his whole room on the board, and what fights him stands clear of it", () => {
+    for (const { id, wide = HOW.wide } of CHAMPIONS) {
+      const b = ready([]);
+      const c = standing(b, 0, id, 0);
+      expect(c.x, id).toBeGreaterThanOrEqual(wide);
+      const pawn = put(b, 1, "pawn", 0, 4200);
+      later(b, 40);
+      expect(pawn.y - c.y, id).toBe(HOW.deep + RUSH.pieces.pawn.radius);
+    }
+  });
+  it("a block in front of a piece is always whole on the board, and never a second one", () => {
+    const b = ready([]);
+    const c = standing(b, 0, "bigboy", 6);
+    const pawn = put(b, 1, "pawn", 1, 6900);
+    c.next = 1;
+    expect(later(b, 10).some((e) => e.e === "passive")).toBe(false);
+    pawn.y = 4000;
+    later(b, 2);
+    expect(b.walls).toHaveLength(1);
+    c.next = 1;
+    later(b, 30);
+    expect(b.walls).toHaveLength(1);
+    expect(b.walls[0]!.y).toBeGreaterThanOrEqual(700);
+  });
   it("his ult starts at 75%, waits until it has something to do, and starts again from 0", () => {
     const b = ready(["gingerbread"]);
     play(b, 0);
@@ -155,9 +217,7 @@ describe.each(CHAMPIONS.map((c) => [c.name, c] as const))("%s", (_, def) => {
       const c = standing(b, side, def.id);
       crowd(b, side);
       // (One who bites needs something to bite.)
-      if (what === "passive") put(b, (1 - side) as Side, "pawn", 3, LENGTH - HOW.walksTo - 1000);
-      // (The queen would beat a cheap one before his ult's first part.)
-      c.hp = 9999;
+      if (what === "passive") put(b, (1 - side) as Side, "pawn", 3, LENGTH - HOW.walksTo - 1400);
       Object.assign(c, what === "passive" ? { next: 1 } : { ult: def.ult.fills });
       const twin = structuredClone(b);
       Object.assign(twin.champs[0]!, { next: 99999, ult: -99999 });

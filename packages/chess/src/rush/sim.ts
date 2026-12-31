@@ -20,10 +20,10 @@ const TOUCH = 30;
 const APART = 90;
 
 export function newBattle(seed: number, decks: [CardId[], CardId[]], champions: [ChampionId[], ChampionId[]] = [[], []]): Battle {
-  const side = (deck: CardId[]): SideState => ({
-    aim: 3, bar: RUSH.bar.start, waiting: [], points: 0, hand: [], deck: [...deck], discard: [], passives: [], drawIn: RUSH.cards.drawSteps, champs: newHand(),
+  const side = (cards: CardId[]): SideState => ({
+    aim: 3, bar: RUSH.bar.start, waiting: [], points: 0, hand: [], deck: RUSH.cards.on ? [...cards] : [], discard: [], passives: [], drawIn: RUSH.cards.drawSteps, champs: newHand(),
   });
-  const b: Battle = { tick: 0, seed, rng: seed >>> 0, level: 1, sides: [side(decks[0]), side(decks[1])], units: [], walls: [], champs: [], shots: [], fields: [], nextId: 1, pull: 0, over: null };
+  const b: Battle = { tick: 0, seed, rng: seed >>> 0, level: 1, sides: [side(decks[0]), side(decks[1])], units: [], walls: [], champions: champions.some((deck) => deck.length > 0), champs: [], shots: [], fields: [], nextId: 1, pull: 0, over: null };
   for (const s of b.sides) {
     shuffle(b, s.deck);
     for (let i = 0; i < RUSH.cards.hand; i++) draw(b, s);
@@ -99,7 +99,7 @@ function fills(b: Battle, side: Side): number {
 function refill(b: Battle, ev: RushEvent[], side: Side): void {
   const s = b.sides[side];
   s.bar = Math.min(RUSH.bar.max, s.bar + fills(b, side));
-  fillChampions(s);
+  fillChampions(b, s);
   if (s.drawIn > 0) s.drawIn--;
   if (s.drawIn === 0) {
     const card = draw(b, s);
@@ -575,7 +575,7 @@ function cross(b: Battle, ev: RushEvent[]): void {
     if (u.y > 0 && u.y < LENGTH) return true;
     const side: Side = u.y >= LENGTH ? 0 : 1;
     // A side's own upgrades never add to what the other side gets.
-    const points = side === u.side ? unitDef(b, side, u.kind).points : baseDef(u.kind).points;
+    const points = (side === u.side ? unitDef(b, side, u.kind).points : baseDef(u.kind).points) + (b.champions ? RUSH.champs.extraPoints[b.level - 1]! : 0);
     const s = b.sides[side];
     s.points += points;
     // (A broker's tiny pawns give no bar back, or a row of brokers would pay for itself.)
@@ -600,7 +600,7 @@ function bury(b: Battle, ev: RushEvent[]): void {
       again = true;
       ev.push({ e: "burst", unit: u.id, x: u.x, y: u.y });
       for (const o of b.units) if (o.side !== u.side && !untouchable(o) && near(u, o, RUSH.clock.reach)) strike(ev, o, RUSH.clock.damage);
-      for (const c of b.champs) if (c.side !== u.side && !untouchable(c) && near(u, c, RUSH.clock.reach)) hurtChamp(ev, c, RUSH.clock.damage);
+      for (const c of b.champs) if (c.side !== u.side && !untouchable(c) && near(u, c, RUSH.clock.reach)) hurtChamp(ev, c, RUSH.clock.damage, u.id);
     }
   }
   champsGone(b, ev);

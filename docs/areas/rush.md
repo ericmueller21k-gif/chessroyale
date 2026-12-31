@@ -67,13 +67,16 @@ computer, run `npx tsx packages/sim/scripts/rush-balance.ts levels`, `mains`, `d
 
 ## Champions
 
-They take the place of the cards, upgrades, packs and heroes (Eric, Dec 31). The rules are in `packages/chess/src/rush/champions/`, what they share
+They take the place of the cards, upgrades, packs and heroes (Eric, Dec 31), which are put away: with `RUSH.cards.on` false no side gets any. The rules are in `packages/chess/src/rush/champions/`, what they share
 is `RUSH.champs` (settings.ts), and each champion is one file of data, `champions/data/<id>.ts`, that nothing else repeats.
 
 - **Playing:** `newBattle(seed, [[], []], [deck, deck])` with 10 ids a side (`championDeck(seed)` is a ready-made one). A side's `champs` holds the
   champion bar (`bar`), the 5 cards you see (`cards`; null is an empty place) and the rest (`deck`). A tap is `{ side, do: "champ", slot, champ }`.
   It takes the cost from both bars, and the next card comes into the same slot. `whyNot` (`hand.ts`) says why a card can't be played now.
-- **On the board:** `b.champs`. He drops in on the arrow's file, walks out and wanders. Pieces of the other side stop at him and wear him down.
+- **Points:** in a battle with champions each crossing at level 3 scores one more (`RUSH.champs.extraPoints`; the `crossed` event's `points` has it in).
+- **His room:** half his width is `RUSH.champs.wide` (or his own `wide`) and half his depth `deep`, both ways from `x` and `y`. Pieces that fight him
+  stand at its edge, so his drawing fits inside it and hides none of them. `reach` in a pick is measured from that edge.
+- **On the board:** `b.champs`. He drops in on the arrow's file, walks out and wanders, and steps in the way of a piece that comes close. He hits back at what presses on him (`RUSH.champs.hit`). Pieces of the other side stop at him and wear him down.
   `ult` out of his ult's `fills` is the bar over his head, `doing` is what's still to come of an ult he has started, and `on` is as a piece's.
 - **What they do** is made of five parts (`Part` in `champions/types.ts`): `touch` (something happens to pieces he picks), `shot` (flies up a file),
   `field` (lies on the ground, or roams), `wall` and `send`, with `oneOf` for luck. What happens to a piece is an `Effect`: a status, damage, wind
@@ -86,14 +89,18 @@ is `RUSH.champs` (settings.ts), and each champion is one file of data, `champion
   data; the interface is `types.ts`), loaded only when he's in one of the two decks (`index.ts`). `stamp.ts` paints a picture once and stamps it, with each
   side's edge color. `stage.ts` hears the events and draws everything where and when it is, `figure.ts` moves the champion himself, and what has
   no look yet gets a stand-in. See them at `?scene=rush-champ` (`&who=`, `&power=passive|ult|life`, `&side=`, `&square=40`, `&speed=`, `&at=ms`; `ChampScene.tsx`).
+- **The computer** (`champions/bot.ts`, `RUSH.bot`: `champs`, `hunts`) sets its mind on a card, saves for him, drops him where he's in the way of the
+  most, and sends pieces at yours.
 
 **To write or change a champion:** edit only `data/<id>.ts` (all 22 are there, with first numbers), draw his `look`s, and put his own test in
 `packages/chess/test/rush-champion-<id>.test.ts` with the helpers in `rush-champs.ts`. `rush-champions.test.ts` already checks that his passive and his
 ult do something for either side. Each text is one plain sentence that's true to the numbers. If he needs something no part does, ask the champion
 engine's helper for it: no champion has code of his own in the rules.
 
+**Their worth:** `npx tsx packages/sim/scripts/rush-champions.ts lives` (how long each one lives) and `worth 60 normal 0/4` (to 3/4, side by side).
+
 ## Tests
 
-`packages/app/test/rush-cards.test.ts`, `rush-hold.test.ts` (holding a piece), `rush-feel.test.ts` (first touches, gaits, the piece in the hand, the sharpness), `rush-ready.test.ts` (the pictures made ahead), `rush-tricks.test.ts` (every hero's trick is seen); `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards), `rush-champions.test.ts` (the champions); `e2e/rush.spec.ts` (the battle: the hold, a
+`packages/app/test/rush-cards.test.ts`, `rush-hold.test.ts` (holding a piece), `rush-feel.test.ts` (first touches, gaits, the piece in the hand, the sharpness), `rush-ready.test.ts` (the pictures made ahead), `rush-tricks.test.ts` (every hero's trick is seen); `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards), `rush-champions.test.ts` (the champions), `rush-pairs.test.ts` (all 231 pairs, a whole battle each); `e2e/rush.spec.ts` (the battle: the hold, a
 card, the end, the pause, every drawing whole), `e2e/rush-cards.spec.ts` (every card whole and readable at the 8 sizes, in the packs, in My deck and as it's read in a battle), `e2e/rush-hands.spec.ts` (a finger, a mouse, a card aimed and taken back, all twelve pieces on a phone, a resize and a hidden page). Scenes: `rush-start`, `rush-packs` (`&shut`, `&best`, `&all=0` to 8: every card in turn), `rush-deck` (`&all`), `rush-live` (to play), `rush-battle` (30 pieces,
 standing still), `rush-end`.
