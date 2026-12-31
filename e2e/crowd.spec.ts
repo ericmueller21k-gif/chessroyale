@@ -161,6 +161,36 @@ test("the cut at 360 px (Dec 31): its headline on one line in every language, an
   }
 });
 
+test("looking back in a 50 v 50 (Dec 31): « moves nothing at any key size in any language, the status box is the way back to live, and a tap on the old position lights it up", async ({ page }) => {
+  test.setTimeout(4 * 60_000);
+  const phone = test.info().project.name === "phone";
+  const boxes = () =>
+    page.evaluate(() =>
+      [".history-nav", ".history-nav .nav-btn", ".pu-row", ".play-slot", ".board-wrap"].map((s) => {
+        const r = document.querySelector(`.screen.game ${s}`)?.getBoundingClientRect();
+        return r ? `${s} ${[r.left, r.top, r.width, r.height].map(Math.round).join()}` : s;
+      }),
+    );
+  for (const { width: w, height: h } of KEY_SIZES.filter((k) => k.mobile === phone))
+    for (const lang of ["en", "ru", "fr", "de", "es", "pt-BR"]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.goto(`/?scene=crowd-play&lang=${lang}`);
+      const slot = page.locator(".screen.game .play-slot > .waiting-banner");
+      await expect(slot).toBeVisible({ timeout: 20_000 });
+      const live = await boxes();
+      await page.locator(".screen.game .history-nav .nav-btn").first().click();
+      const back = page.locator(".screen.game .play-slot > button.slot-back");
+      expect(await boxes(), `${w} × ${h}, ${lang}: nothing moved`).toEqual(live);
+      await expect(back).toBeVisible();
+      expect(await back.evaluate((b) => b.scrollWidth <= b.clientWidth && b.scrollHeight <= b.clientHeight), `${w} × ${h}, ${lang}: its words whole`).toBe(true);
+      expect(await back.evaluate((b) => b.getAnimations().length)).toBe(0);
+      await page.locator(".screen.game .board-wrap").first().dispatchEvent("pointerdown");
+      expect(await back.evaluate((b) => b.getAnimations().length), "a tap on the old position lights it up").toBe(1);
+      await back.click();
+      await expect(back).toHaveCount(0);
+    }
+});
+
 test("a small computer window (900 × 700, Dec 17): no side menu, as home; beside the board the vote box's skeleton, then one box (the scoreboard or chat) the column's width, its names whole", async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   test.skip(test.info().project.name !== "phone", "one run is enough");

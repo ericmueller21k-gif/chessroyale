@@ -2359,6 +2359,16 @@ p {
   font-size: 14px;
   line-height: 1.25;
 }
+/* (Looking back: the way back to live, a button in the box's place.) */
+.waiting-banner.slot-back {
+  width: 100%;
+  color: var(--accent);
+  font-family: inherit;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  animation: none;
+}
 /* (The 50 v 50's status box on your own pick, Nov 26: the waiting line's box, gray as the vote box's skeleton rows, a quiet "Waiting…".) */
 .waiting-banner.slot-idle {
   color: color-mix(in srgb, var(--muted) 70%, transparent);
