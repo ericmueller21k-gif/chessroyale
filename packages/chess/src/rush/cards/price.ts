@@ -4,9 +4,10 @@
  * changes its price too.
  *   - Reach: 1 for your file, 2 for 3 files, 3.2 for the whole board (there's more to catch, and it's never all in one place).
  *   - An effect on both sides costs under half of one on theirs alone.
- *   - Pieces a card sends cost a little less than sending them would (they come where the card says, not where you'd choose).
+ *   - Pieces a card sends cost about what sending them would.
+ *   - An action takes a third off: it has to beat a tap on a piece, which is always there.
  *   - A stronger card of a family always costs at least 1 more than the one below it, and a legendary at least 6.
- *   - A hero is 6, and what he does as he lands is half its own.
+ *   - A hero is 7, and what he does as he lands is half its own.
  * The numbers are set by whole decks of each kind against each other: `rush-balance.ts decks` and `effects` (reports/rush-balance.md).
  */
 import { RUSH } from "@chessroyale/core";
@@ -32,28 +33,31 @@ export function worthOf(e: CardEffect): number {
     case "status": return (STATUS[e.status] ?? 0.5) * (e.steps / 20) * ((e.power ?? 50) / 50) * REACH[e.where] * who(e);
     case "damage": return 1.7 * Math.sqrt(e.amount / PAWN_HP) * REACH[e.where] * who(e);
     case "turn": return 4 * REACH[e.where] * who(e);
-    case "shove": return 0.75 * e.squares * REACH[e.where] * who(e);
+    case "shove": return 0.55 * e.squares * REACH[e.where] * who(e);
     case "pull": return 1.5 + e.steps / 20;
     case "wind": case "unwind": return 0.9 + 0.032 * e.percent * REACH[e.where];
-    case "send": return (0.85 * e.count * Math.max(500, e.kind.startsWith("hero:") ? 6000 : RUSH.pieces[e.kind as keyof typeof RUSH.pieces].cost)) / UNIT;
+    case "send": return (1.1 * e.count * Math.max(500, e.kind.startsWith("hero:") ? 6000 : RUSH.pieces[e.kind as keyof typeof RUSH.pieces].cost)) / UNIT;
     case "swap": return 3.5 + 2 * e.count + { file: 0, wide: 1, board: 1.5 }[e.where];
     case "wall": return e.ranks * 0.6 + (e.steps / 20) * 0.1 + (e.hp * e.ranks) / 200;
     case "zapSame": return 1.5 * Math.sqrt(e.amount / PAWN_HP) * (e.where === "file" ? 1 : 1.6);
     case "bar": return (0.4 * e.amount) / UNIT;
     case "draw": return 0.6 * e.count;
     case "upgrade": return 1 + (Math.abs(e.percent) / 100) * 1.6 * UPGRADE[e.stat] * (e.kinds === "all" ? 2.6 : 0.7 + 0.3 * e.kinds.length);
-    case "hero": return 6;
+    case "hero": return 7;
   }
 }
 
 /** What's taken off at each level: a card has to beat simply sending pieces, and the higher levels come late, when few turns are left. */
 export const LEVEL_PRICE: Record<Level, number> = { 1: 1, 2: 0.87, 3: 0.7 };
 
+/** What's left of an action's price: it has to beat a tap on a piece, which is always there. */
+const ACTION_PRICE = 0.7;
+
 /** A card's cost from the bar by what it does, in thousandths. */
 function costOf(card: Pick<CardDef, "type" | "effects" | "tier" | "rarity">): number {
   const pawns = card.effects.reduce((n, e) => n + worthOf(e) * (card.type === "hero" && e.do !== "hero" ? 0.5 : 1), 0);
   // (A level 1 hero gets level 2's price, so an early hero is a real choice beside a late one.)
-  const off = LEVEL_PRICE[card.type === "hero" && card.tier === 1 ? 2 : card.tier];
+  const off = (card.type === "action" ? ACTION_PRICE : 1) * LEVEL_PRICE[card.type === "hero" && card.tier === 1 ? 2 : card.tier];
   return Math.min(9, Math.max(card.rarity === "legendary" ? 6 : 1, Math.round(pawns * off))) * UNIT;
 }
 
