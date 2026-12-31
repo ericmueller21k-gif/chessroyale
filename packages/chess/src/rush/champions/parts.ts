@@ -18,7 +18,7 @@ import type { Champ, Effect, Field, Part, Pick, Place } from "./types.ts";
  */
 
 /** Whose part it is, and where he stands (or the field it comes from lies). */
-export interface From { side: Side; by: string; x: number; y: number }
+export interface From { side: Side; by: string; x: number; y: number; /** Half the room a champion takes. */ wide?: number; deep?: number }
 /** Something decided on, still to happen. */
 export interface Job { helps: boolean; run: () => void }
 interface Spot { x: number; y: number }
@@ -68,7 +68,7 @@ function choices(b: Battle, from: From, p: Pick, each: readonly Effect[] | null)
   const { side } = from;
   const all = b.units.filter((u) =>
     (p.who === "yours") === (u.side === side) && !untouchable(u) && (p.ranks === undefined || far(side, u.y) < p.ranks * SQUARE)
-    && (p.reach === undefined || (u.x - from.x) ** 2 + (u.y - from.y) ** 2 <= p.reach ** 2)
+    && (p.reach === undefined || Math.max(0, Math.abs(u.x - from.x) - (from.wide ?? 0)) ** 2 + Math.max(0, Math.abs(u.y - from.y) - (from.deep ?? 0)) ** 2 <= p.reach ** 2)
     && (each ? each.some((e) => useful(b, side, e, u)) : u.wind > 0));
   if (p.files !== 3 || !all.length) return all;
   const middle = busiest3(all);
@@ -85,8 +85,9 @@ function busiest3(us: readonly Unit[]): number {
   return best.file;
 }
 
-function pick(b: Battle, from: From, p: Pick, each: readonly Effect[] | null): Unit[] {
-  const all = choices(b, from, p, each);
+const pick = (b: Battle, from: From, p: Pick, each: readonly Effect[] | null): Unit[] => first(b, from, p, choices(b, from, p, each));
+/** As many of these as the pick takes, in its order. */
+function first(b: Battle, from: From, p: Pick, all: Unit[]): Unit[] {
   if (p.count === "all") return all;
   const edge = (u: Unit): number => far(from.side, u.y);
   const order: Record<NonNullable<Pick["by"]>, (u: Unit) => number> = {
@@ -99,6 +100,18 @@ function pick(b: Battle, from: From, p: Pick, each: readonly Effect[] | null): U
   return all.map((u) => ({ u, n: of(u) })).sort((a, c) => a.n - c.n || a.u.id - c.u.id).slice(0, p.count ?? 1).map(({ u }) => u);
 }
 
+/** The pieces a wall could go in front of: it'd be whole on the board, and none of his side's walls is there already. */
+function blockable(b: Battle, from: From, place: Extract<Place, { at: "piece" }>): Unit[] {
+  const ahead = place.ahead ?? 0;
+  return choices(b, from, place.pick, null).filter((u) => {
+    const y = u.y + u.dir * ahead;
+    return far(from.side, y) >= WHOLE && far(from.side, y) <= LENGTH - WHOLE
+      && !b.walls.some((w) => w.side === from.side && (w.y - u.y) * u.dir > 0 && (w.y - y) * u.dir <= 300 && (w.from === undefined || (w.from <= fileOf(u.x) && fileOf(u.x) <= w.to!)));
+  });
+}
+/** How far from an edge a wall's line must be for its block to be whole on the board. */
+const WHOLE = 700;
+
 const walking = (b: Battle, side: Side): Unit[] => b.units.filter((u) => u.side !== side && u.wind > 0);
 
 /** Whether a part has anything to do now. It rolls nothing, so a champion can ask at every step. */
@@ -110,7 +123,7 @@ export function can(b: Battle, from: From, p: Part): boolean {
       if (p.place.at === "piece") return choices(b, from, p.place.pick, null).length > 0;
       return p.who === undefined || b.units.some((u) => (u.side === from.side) === (p.who === "yours") && u.wind > 0);
     case "wall": {
-      if (p.place.at === "piece") return choices(b, from, p.place.pick, null).length > 0;
+      if (p.place.at === "piece") return blockable(b, from, p.place).length > 0;
       const { rank } = p.place;
       return walking(b, from.side).some((u) => far(from.side, u.y) > rank * SQUARE);
     }
@@ -160,9 +173,10 @@ function run(b: Battle, ev: RushEvent[], from: From, p: Exclude<Part, { do: "one
     case "wall": {
       ev.push(told(from, p, p.look, []));
       const wide = p.place.at === "rank" ? p.place.files : 1;
-      for (const { x, y } of spots(b, ev, from, p.place, 1)) {
-        const first = wide === 8 ? 0 : fileOf(x) - (wide >> 1);
-        b.walls.push({ id: b.nextId++, side, y, left: p.steps, hp: p.hp ?? 1, from: first, to: first + wide - 1, by, look: p.look, ...(p.hp === undefined && { solid: true }) });
+      const at: Spot[] = p.place.at === "rank" ? spots(b, ev, from, p.place, 1) : ahead(first(b, from, p.place.pick, blockable(b, from, p.place)), p.place.ahead);
+      for (const { x, y } of at) {
+        const from = wide === 8 ? 0 : fileOf(x) - (wide >> 1);
+        b.walls.push({ id: b.nextId++, side, y, left: p.steps, hp: p.hp ?? 1, from, to: from + wide - 1, by, look: p.look, ...(p.hp === undefined && { solid: true }) });
       }
       return;
     }
@@ -173,7 +187,7 @@ function run(b: Battle, ev: RushEvent[], from: From, p: Exclude<Part, { do: "one
         if (!spot || countUnits(b, side) >= RUSH.maxUnits) return [];
         return [spawn(b, ev, side, kind, spot.x, landing(b, side, kind, spot.x, spot.y)).id];
       });
-      ev.push(told(from, p, null, sent));
+      ev.push(told(from, p, p.look ?? null, sent));
     }
   }
 }
@@ -185,11 +199,13 @@ function busiestFiles(b: Battle, side: Side): number[] {
   return n.map((v, file) => ({ v, file })).sort((p, q) => q.v - p.v).map(({ file }) => file);
 }
 
+const ahead = (us: readonly Unit[], by = 0): Spot[] => us.map((u) => ({ x: u.x, y: Math.max(100, Math.min(LENGTH - 100, u.y + u.dir * by)) }));
+
 function spots(b: Battle, ev: RushEvent[], from: From, place: Place, count: number): Spot[] {
   const { side } = from;
   switch (place.at) {
     case "here": return [{ x: from.x, y: from.y }];
-    case "piece": return pick(b, from, { ...place.pick, count: place.pick.count ?? count }, null).map((u) => ({ x: u.x, y: Math.max(100, Math.min(LENGTH - 100, u.y + u.dir * (place.ahead ?? 0))) }));
+    case "piece": return ahead(pick(b, from, { ...place.pick, count: place.pick.count ?? count }, null), place.ahead);
     case "rank": {
       const y = side === 0 ? place.rank * SQUARE : LENGTH - place.rank * SQUARE;
       if (place.files === 8) return [{ x: WIDTH / 2, y }];
