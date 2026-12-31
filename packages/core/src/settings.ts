@@ -4798,6 +4798,7 @@ export interface JudgeConfig {
   hostFaultRounds: number;
   hostAsks: number;
   quietTryRounds: number;
+  quietMisses: number;
   owedTries: number;
   serverRestMs: number;
   graceMs: number;
@@ -4915,6 +4916,8 @@ export const JUDGES: JudgeConfig = {
    * so a device that's back is found. docs/decisions/2026-12-31-quiet-judges.md.
    */
   quietTryRounds: 5,
+  /** After this many windows missed in a match, a device is drawn only when fewer than two others can judge, for the rest of the match. */
+  quietMisses: 3,
   /**
    * An owed audit (JudgesRecord.owed) is asked at most this many times with no answer; then it fails closed for its pair at once, so one
    * the server never answers can't hold up the owed audits behind it (the delta review 3 of #1194, M1: one refused every time was asked

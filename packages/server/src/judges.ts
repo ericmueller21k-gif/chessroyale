@@ -39,19 +39,27 @@ export interface JudgeDevice {
   /** Its last answer times (ms, a job sent to its answer that held together), at most JUDGES.speedSamples: its measured speed. */
   ms?: number[];
   /**
-   * Jobs sent to it that it hasn't answered, by job id, each with when it was sent. One past the judging window marks it quiet
-   * (quietDevice). A job lost with its connection isn't kept.
+   * Jobs sent to it, still in their window and unanswered, by job id, each with when it was sent (missedWindows takes out the others). A
+   * job lost with its connection isn't kept.
    */
   open?: Record<string, number>;
+  /** It let a job's whole window pass, and has answered none in time since. */
+  quiet?: true;
+  /** Windows it let pass this match (jobs sent together are one). */
+  misses?: number;
   /** The judged round it was last sent a job in (JudgesRecord.rounds). */
   round?: number;
   /** Why it was struck, for its account's fair-play record (written with the match's results; at most a few). */
   why?: string[];
 }
 
-/** A device that let a job's whole window (`windowMs`) pass unanswered, and has answered none in time since (JudgeDevice.open). */
-export function quietDevice(d: Pick<JudgeDevice, "open"> | undefined, now: number, windowMs: number): boolean {
-  return Object.values(d?.open ?? {}).some((at) => now - at >= windowMs);
+/** Takes out a device's open jobs whose window (`windowMs`) is over: it's quiet, each window counted once. */
+export function missedWindows(d: JudgeDevice, now: number, windowMs: number): void {
+  const over = Object.entries(d.open ?? {}).filter(([, at]) => now - at >= windowMs);
+  if (!over.length) return;
+  for (const [job] of over) delete d.open![job];
+  d.quiet = true;
+  d.misses = (d.misses ?? 0) + new Set(over.map(([, at]) => at)).size;
 }
 
 /** How a board's scores were settled. */
@@ -232,7 +240,7 @@ export interface JudgeCandidate {
   nps: number;
   owner?: string;
   kind?: "computer" | "phone";
-  /** It let a whole window pass (quietDevice): drawn only when no other device is left. */
+  /** It let a whole window pass (JudgeDevice.quiet, or JUDGES.quietMisses of them): drawn only when no other device is left. */
   quiet?: true;
 }
 

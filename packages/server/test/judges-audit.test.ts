@@ -1626,7 +1626,10 @@ describe("the judging timer (Dec 18, docs/decisions/2026-12-18-judge-timer-spin.
 
 describe("a judging device that lets a whole window pass (docs/decisions/2026-12-31-quiet-judges.md)", () => {
   type Ring = ReturnType<typeof ringMatch>;
-  const quiet = (L: Ring, id: string) => Object.values(L.core.record.judges!.devices[id]!.open ?? {}).some((at) => L.now - at >= 15_000);
+  const quiet = (L: Ring, id: string) => {
+    const d = L.core.record.judges!.devices[id]!;
+    return !!d.quiet || Object.values(d.open ?? {}).some((at) => L.now - at >= 15_000);
+  };
   /** `rounds` more judged rounds, `silent` never answering, the engine server answering all it's asked: each round's judges. */
   const play = async (L: Ring, silent: string[], rounds: number) => {
     const judged: string[][] = [];
@@ -1767,6 +1770,45 @@ describe("a judging device that lets a whole window pass (docs/decisions/2026-12
     L.core.disconnect("p2");
     back("p2");
     expect(quiet(L, "p2")).toBe(true);
+  });
+
+  it("after JUDGES.quietMisses windows missed, answering in time no longer puts it back in the draw while two others can judge; with one other, it judges, its grace back", async () => {
+    for (const k of [3, 2]) {
+      const L = ringMatch({ k, timed: true });
+      const id = `p${k}`;
+      const d = () => L.core.record.judges!.devices[id]!;
+      // (It misses a window, answers the next job it's sent in time, and again, then answers in time for good.)
+      for (let i = 0; i < 80 && ((d().misses ?? 0) < JUDGES.quietMisses || d().quiet); i++) {
+        await L.judgeNext([id]);
+        if (d().quiet) await L.answerLate(id);
+        else if (Object.keys(d().open ?? {}).length) L.advance(15_000);
+        for (let n = 0; n < 40 && L.core.record.phase === "scoring"; n++) {
+          L.serve();
+          L.advance(500);
+        }
+      }
+      expect(d().misses).toBe(JUDGES.quietMisses);
+      expect(d().quiet).toBeUndefined();
+      expect((await play(L, [], 8)).every((j) => j.includes(id) === (k === 2))).toBe(true);
+      if (k === 3) continue;
+      const before = L.core.record.judges!.stats.serverLone;
+      await L.judgeNext([id]);
+      expect(L.core.record.judges!.stats.serverLone).toBe(before);
+      expect(d().strikes).toBe(0);
+    }
+  });
+
+  it("marked unaudited for a job nobody could check, it stays so once it's no longer drawn", async () => {
+    const L = ringMatch({ k: 3, timed: true });
+    let job: { id: string; judges: string[] } | undefined;
+    for (let i = 0; i < 20 && !job?.judges.includes("p3"); i++) [job] = await L.judgeNext(["p3"]);
+    L.advance(JUDGES.graceMs + 50);
+    L.serve("none");
+    L.advance(30_000);
+    expect(Object.keys(L.core.record.unaudited ?? {})).toContain("p3");
+    expect(quiet(L, "p3")).toBe(true);
+    L.finish();
+    expect(unauditedFor(L.core.record, "p3")).toBeDefined();
   });
 
   it("drawn only when no other is left, before last round's partner is kept apart; with none marked the draw is as it was", () => {

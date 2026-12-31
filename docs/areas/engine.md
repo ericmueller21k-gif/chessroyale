@@ -80,7 +80,11 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   can't check it. When the engine server can't check it (none, `ENGINE_OFF`, the day's checks spent, failing, or resting), there's
   no grace: the partner keeps its whole window (`SCORE_TIMEOUT_MS` 15 s) to answer and match, and only an answer never matched is used
   alone, that board's round building no fair-play case; the match stays vouched (the review of #1194, M1). A partner past its window
-  that's still there is compared when its answer comes, for blame (`late`; its delta review, N3). A judge that disconnects drops its jobs
+  that's still there is compared when its answer comes, for blame (`late`; its delta review, N3). **A device that lets a whole window
+  pass** (Dec 31, `JudgeDevice.quiet`; [decision](../decisions/2026-12-31-quiet-judges.md)) is drawn only when fewer than two others can judge,
+  until it answers a job in time (after `quietMisses` 3 windows, for the match); while the engine server can check, its partner's answer goes
+  there with no grace. Each time it has gone `quietTryRounds` 5 judged rounds without a job it's sent a copy of one, which nobody waits for and
+  which scores nothing. No strike, no note; who is audited is as before. A judge that disconnects drops its jobs
   (`judgeGone`: another device is drawn while one is left). With nobody left to ask, a job waits out the windows of the devices that
   dropped it (`mayReturn`), and a judge past its window is still heard while the job is open, so a blip never settles a job as nobody
   could (Dec 18, the review of #1508). Either is back on the job only while it's short of judges: as it comes back or answers

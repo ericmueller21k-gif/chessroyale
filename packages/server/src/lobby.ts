@@ -127,7 +127,7 @@ import { fightRow, fightStrength, type FightKind, type FightRow, type FightStart
  * `stack`: Boingo's towers on it, each one's height as the room's runner counted it (Dec 14: tickets on any end but a leave).
  */
 export type PartyFloorEnd = { uid: string; outcome: "won" | "lost" | "drawn"; best?: number; stack?: number[] } | { uid: string; outcome: "left"; moves: number };
-import { CHECK_ID, assignJudges, cutBubble, drawJudges, emptyStats, measuredNps, quietDevice, seedFor, serveNodes, utcDay, type DeviceCheck, type JudgeCandidate, type JudgeDevice, type JudgeHow, type JudgeReplay, type JudgeStats, type JudgeTask, type ServerKind } from "./judges.ts";
+import { CHECK_ID, assignJudges, cutBubble, drawJudges, emptyStats, measuredNps, missedWindows, seedFor, serveNodes, utcDay, type DeviceCheck, type JudgeCandidate, type JudgeDevice, type JudgeHow, type JudgeReplay, type JudgeStats, type JudgeTask, type ServerKind } from "./judges.ts";
 
 /**
  * One lobby's logic, independent of Cloudflare: players and tokens, the round
@@ -4985,32 +4985,33 @@ export class LobbyCore {
     // (`owner`: the account, so no two judges of a job are one person's; one seat per account makes it so already.)
     return this.r.humans
       .filter((h) => h.connected && devices[h.id] && this.mayJudge(h.id))
-      .map((h) => ({ id: h.id, nps: measuredNps(devices[h.id], this.jcfg), owner: this.r.accounts?.[h.id] ?? h.id, kind: h.device, ...(this.quiet(h.id) ? { quiet: true as const } : {}) }));
+      .map((h) => ({ id: h.id, nps: measuredNps(devices[h.id], this.jcfg), owner: this.r.accounts?.[h.id] ?? h.id, kind: h.device, ...(this.quiet(h.id) || (devices[h.id]!.misses ?? 0) >= this.jcfg.quietMisses ? { quiet: true as const } : {}) }));
   }
 
   /**
-   * A device that let a job's whole window pass, until it answers one in time: it judges only when fewer than two others can (drawJudges),
-   * and while the engine server can check its partner's answer, nobody waits a grace for it (settleTask). Never a strike or a fair-play
-   * note: an honest phone can be asleep or without an engine. docs/decisions/2026-12-31-quiet-judges.md.
+   * A device that let a job's whole window pass, until it answers one in time: it judges only when fewer than two others can (drawJudges;
+   * after JUDGES.quietMisses windows, for the rest of the match), and while the engine server can check its partner's answer, nobody
+   * waits a grace for it (settleTask). Never a strike or a fair-play note: an honest phone can be asleep or without an engine.
+   * docs/decisions/2026-12-31-quiet-judges.md.
    */
   private quiet(id: string): boolean {
-    return quietDevice(this.r.judges?.devices[id], this.io.now(), SCORE_TIMEOUT_MS);
+    const d = this.r.judges?.devices[id];
+    if (d) missedWindows(d, this.io.now(), SCORE_TIMEOUT_MS);
+    return !!d?.quiet;
   }
 
-  /** A device was sent a job (`at`: when its window began). Of those already past their window one is enough to keep it marked. */
+  /** A device was sent a job (`at`: when its window began). */
   private owes(id: string, job: string, at = this.io.now()) {
     const d = this.r.judges?.devices[id];
     if (!d) return;
-    const past = Object.entries(d.open ?? {}).filter(([, t]) => this.io.now() - t >= SCORE_TIMEOUT_MS);
-    for (const [old] of past.slice(1)) delete d.open![old];
     (d.open ??= {})[job] = at;
     d.round = this.r.judges!.rounds ?? 0;
   }
 
-  /** Its connection closed or began again: jobs still in their window went with it, so they don't mark it. One already past still does. */
+  /** Its connection closed or began again: jobs still in their window went with it, so they don't mark it. A window already over does. */
   private forgetOpen(id: string) {
-    const open = this.r.judges?.devices[id]?.open ?? {};
-    for (const [job, at] of Object.entries(open)) if (this.io.now() - at < SCORE_TIMEOUT_MS) delete open[job];
+    this.quiet(id);
+    delete this.r.judges?.devices[id]?.open;
   }
 
   /**
@@ -5018,13 +5019,13 @@ export class LobbyCore {
    * tryQuiet, scores nothing, so an answer to one that doesn't hold together counts as none.)
    */
   private heard(playerId: string, id: string, report: JudgeReport) {
-    const open = this.r.judges?.devices[playerId]?.open;
-    const at = open && Object.hasOwn(open, id) ? open[id] : undefined;
-    const now = this.io.now();
-    if (at === undefined || now - at >= SCORE_TIMEOUT_MS) return;
+    this.quiet(playerId);
+    const d = this.r.judges?.devices[playerId];
+    if (!d?.open || !Object.hasOwn(d.open, id)) return;
     const t = this.r.judges?.tasks?.[id];
     if (t && !t.tried.includes(playerId) && !judgedBoard(quickPart(t.job), report ?? ({} as JudgeReport))) return;
-    for (const [job, sent] of Object.entries(open!)) if (job === id || now - sent >= SCORE_TIMEOUT_MS) delete open![job];
+    delete d.open[id];
+    delete d.quiet;
   }
 
   /**
@@ -5034,9 +5035,9 @@ export class LobbyCore {
    */
   private tryQuiet() {
     const jobs = Object.values(this.r.judges?.tasks ?? {});
-    for (const { id, quiet } of this.judgeDevices()) {
+    for (const { id } of this.judgeDevices()) {
       const job = jobs.find((t) => !t.tried.includes(id))?.job;
-      if (!quiet || !job || jobs.some((t) => t.judges.includes(id)) || (this.jr.rounds ?? 0) - (this.jr.devices[id]!.round ?? 0) <= this.jcfg.quietTryRounds) continue;
+      if (!this.quiet(id) || !job || jobs.some((t) => t.judges.includes(id)) || (this.jr.rounds ?? 0) - (this.jr.devices[id]!.round ?? 0) <= this.jcfg.quietTryRounds) continue;
       this.owes(id, job.id);
       this.io.send(id, { t: "judge", key: this.r.round?.key ?? "", jobs: [quickPart(job)] });
     }
