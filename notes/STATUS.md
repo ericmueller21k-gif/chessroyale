@@ -20,6 +20,10 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 09:52Z. RUSH'S TAP VERSION IS LIVE** (#1973 merged as a9dae6d0; 148 passed, 0 retries); Eric told, asked if the basic game is fun. #1972 merged.
+  Main 456f3bf0 had two failures: the languages guard's Weekly Cup page (known; question 7's branch) and boss-bar-same:283 (Ginger's cane thump dropped her 0.8 px below her bar for 90 ms, ~2% of the time) → #1974.
+  Champions: rush-champs-stage 2e022ca72 good, switch off; Rush 17 keeps two champions of a side apart (Grex dropped in on Timber), then records the clip with sound for Eric again. Then: bug hunt, 8 sizes, PR after Eric has played.
+
 - **Dec 31, 09:40Z.** Rush tap version = **#1973** (claude/rush-feel 0753d29a3, targeted run going, watcher bwcdmuvlj); I played it at 390x844 and 1366x768: works. Main 456f3bf0: languages guard's Weekly Cup page failed twice (the chat's "Turn on chat" measured before it came): the known fault that question 7's branch fixes; re-run once when the run ends. #1972 (etched tile test) waits for `check`.
   Pieces' next round dd7f20613 is WIP (red tests): don't build from it. Accepted: a turned piece comes back by itself after about 4 s, never turned twice (queen 2 s); one number per piece (cost = points).
 
