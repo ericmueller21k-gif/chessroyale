@@ -368,6 +368,13 @@ export class SquadsClient {
   nameOf(id: string): string {
     return this.lobby?.players.find((p) => p.id === id)?.name ?? "?";
   }
+  /**
+   * A match is decided and its last move is still being shown (the server closes the match as that half is played, its placements with it): the
+   * final's, before the results; your squad's, before the knocked-out card. Both came over the move itself until Dec 31.
+   */
+  landing(of: (m: LocalMatch) => boolean): boolean {
+    return [...this.matches.values()].some((m) => m.state === "show" && !!m.result && m.result.winner !== null && of(m));
+  }
   /** A bot is playing this seat now: a bot's own, or a person's it took over (until they're back). */
   botPlays(id: string): boolean {
     const p = this.lobby?.players.find((x) => x.id === id);

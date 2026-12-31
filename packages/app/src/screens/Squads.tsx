@@ -389,7 +389,8 @@ function SquadsBracketPhase({ client, actions }: { client: SquadsClient; actions
   const computer = useMedia(COMPUTER_LAYOUT);
   const lobby = client.lobby!;
   const mine = client.mySquad;
-  const placed = client.placed && client.placed.placement !== 1 ? client.placed : null;
+  // (Once your last match's last move has been shown.)
+  const placed = client.placed && client.placed.placement !== 1 && !client.landing((m) => client.sideIn(m) !== null) ? client.placed : null;
   const current = mine ? [...client.matches.values()].find((m) => m.state !== "over" && m.sides.some((s) => s.squadId === mine.id)) : undefined;
   const live = !!current;
   // Between matches (none on, or the next one's intro): the last match's token breakdown.
@@ -534,9 +535,9 @@ export function SquadsScreen({ client, actions }: { client: SquadsClient; action
   const body =
     lobby.phase === "vote" && client.vote ? (
       <SquadsVote client={client} vote={client.vote} onLeave={actions.onHome} exit={exit} />
-    ) : lobby.phase === "results" ? (
+    ) : lobby.phase === "results" && !client.landing((m) => m.round === 2) ? (
       <SquadsResults client={client} actions={actions} />
-    ) : lobby.phase === "bracket" ? (
+    ) : lobby.phase === "bracket" || lobby.phase === "results" ? (
       <SquadsBracketPhase client={client} actions={actions} />
     ) : (
       <div class="screen center">

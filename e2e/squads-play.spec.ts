@@ -198,6 +198,39 @@ test("Pairs (a test lobby): your partner's pick shows live, both squads' tokens 
   expect(once).toEqual({ remade: true, same: true });
 });
 
+/** The move that decides your match is seen before the card or the results come over it (Dec 31: the final's last vote was up for 37 ms). */
+for (const [start, fen, card, ms] of [
+  // (White mates at once.)
+  ["final", "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1", ".sq-results", 4000],
+  // (Out: put so here if your squad went through.)
+  ["relay", "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1", ".sq-out", 800],
+] as const)
+  test(`the last move of your ${start === "final" ? "final is shown before the results" : "last match is shown before the knocked-out card"}`, { tag: "@phone-only" }, async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.addInitScript((card) => {
+      const at: { decided?: number; card?: number } = ((window as any).__last = {});
+      const look = () => {
+        const s = (window as any).squads;
+        if (s && [...s.matches.values()].some((m: any) => s.sideIn(m) !== null && m.result && m.result.winner !== null) && !at.decided) {
+          at.decided = performance.now();
+          if (card === ".sq-out") s.placed ??= { squadId: s.mySquad.id, placement: 5, coins: 0, crates: 0, recorded: false };
+          s.emit();
+        }
+        if (document.querySelector(card)) at.card ??= performance.now();
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    }, card);
+    await named(page, "Tess");
+    await page.goto(`/squads/test/${start}?nolanding&debug&seat=white&mode=classic&clock=blitz&bots=strong&fen=${encodeURIComponent(fen)}`);
+    await page.getByRole("button", { name: "Skip votes" }).click({ timeout: 40_000 });
+    await nextDuty(page, null, 60_000);
+    await tapMove(page, "a1a8");
+    await expect(page.locator(card)).toBeVisible({ timeout: 60_000 });
+    const last = await page.evaluate(() => (window as any).__last as { decided: number; card: number });
+    expect(last.card - last.decided).toBeGreaterThan(ms);
+  });
+
 for (const mode of ["classic", "mercenary"] as const)
 test(`the final (a test lobby${mode === "mercenary" ? ", Mercenary" : ""}): the whole squad votes, teammates' picks named on the board, Lock in and every Copy whole on a small phone and in a computer's panel, copy one, lock in, the most picked plays`, { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(300_000);

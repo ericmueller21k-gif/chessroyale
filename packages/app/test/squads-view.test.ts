@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { loadAllWords } from "../src/i18n/index.ts";
 import type { NetDuty, NetSquadsLobby, NetSquadsHalf, NetTeamClock, SquadsBlock, TokenUse } from "@chessroyale/chess/squads";
 import { START_FEN, applyMove, inCheck } from "@chessroyale/chess";
@@ -251,6 +251,22 @@ describe("Squads screens: jump to my next board, and who's watching (Oct 14)", (
     msg(welcome);
     msg(state({ a0: "e2e4" }, ["a0"]));
     expect(mine()).toEqual([]);
+  });
+
+  it("a decided match is landing while its last move is shown, and no more once that's done; one that goes on never is (Dec 31)", () => {
+    vi.useFakeTimers();
+    const c = new SquadsClient("ABCDE");
+    const msg = (m: object) => (c as any).onMessage({ now: Date.now(), ...m });
+    const any = () => c.landing(() => true);
+    // (The final, a half played: it goes on, or a side has won.)
+    const played = (seq: number, winner: 0 | null) => msg({ t: "half", key: "r0m0", seq, events: [], match: { ...match(), round: 2, state: "show", startsAt: Date.now() + 4500, result: winner === null ? null : { winner, points: [1, 0], reason: "points" } } });
+    played(0, null);
+    expect(any()).toBe(false);
+    played(1, 0);
+    expect([any(), c.landing((m) => m.round === 2), c.landing((m) => m.round === 0)]).toEqual([true, true, false]);
+    vi.advanceTimersByTime(4600);
+    expect(any()).toBe(false);
+    vi.useRealTimers();
   });
 
   it("the client keeps each board's viewers as the server says (a change, nobody, a full picture), and says what it shows only when that changes", () => {
