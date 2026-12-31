@@ -17,7 +17,8 @@ Eric, after his first battles of Rush (admins only): "Where are the champion car
 **Changed checks (old → new)**
 - `rush.test.ts`: the computer against itself takes 2.3 to 4.5 minutes → 5 to 10.1; quiet for under 140 steps → 160 (one battle reaches exactly 140 in its longer second half); the battles' limit 9,000 steps → twice the clock; two bar checks take level 1's fill rate.
 - `packages/sim/test/rush.test.ts`: a good player against hard 2.5 to 4.5 minutes → 5 to 10.1.
-- `rush-pairs.test.ts`: the limit, the same way. `rush-hands.spec.ts`: "The first side to 21 wins." → "to 100"; the time-up test goes to the last step before the whistle by `RUSH.endStep`, not a fixed 5,999.
+- `rush-pairs.test.ts`: the limit, the same way. `rush-hands.spec.ts`: "The first side to 21 wins." → "to 100"; the time-up test goes to the last step before the whistle by `RUSH.endStep`, not a fixed 5,999. The champion card test still checks the four other cards at once; the tapped card gets time to come back from its press (it's 6% smaller under the finger).
+- `rush.spec.ts`: the last point is set from `RUSH.target` (20 → 99 points before it), and the end says "You win 2x" → "10x".
 - `rush-feel.test.ts`, `rush-champ-stage.test.ts`: the screen's step (`STEP_MS`) in place of the rules'.
 
 Lane: targeted. Decision: `docs/decisions/2026-12-31-rush-to-100.md`.
