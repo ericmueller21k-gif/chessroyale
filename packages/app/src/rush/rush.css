@@ -543,8 +543,8 @@
   }
 }
 
-/* A tall phone shows all twelve at once, six and six. */
-@container rush (max-aspect-ratio: 1 / 2) {
+/* A phone shows all twelve at once, six and six. */
+@container rush (max-aspect-ratio: 3 / 5) {
   .rb-page {
     grid-template-rows: var(--top) calc(var(--strip) + var(--board) + var(--lane)) var(--bar) minmax(var(--hand), 1fr) calc(2 * var(--tray) + 6px + var(--over) * 0.07);
   }
@@ -553,6 +553,26 @@
     grid-template: repeat(2, minmax(0, 1fr)) / repeat(6, minmax(0, 1fr));
     overflow: hidden;
     touch-action: none;
+  }
+}
+
+/* (A short phone makes room for both rows: lower tiles, a slimmer arrow's strip. The board keeps nearly all its size.) */
+@container rush (min-aspect-ratio: 1 / 2) and (max-aspect-ratio: 3 / 5) {
+  .rb-page {
+    --strip: 22px;
+    --lane: 40px;
+    --tray: 48px;
+    --rest: calc(var(--top) + var(--strip) + var(--lane) + var(--bar) + var(--hand) + 2 * var(--tray) + 6px + 6 * var(--gap));
+  }
+  .rb-piece {
+    padding: 1px 2px 3px;
+  }
+  /* (A name on one line takes one, and its picture has the rest, clear of it.) */
+  .rb-slot .rc-mini .rc-name {
+    height: auto;
+  }
+  .rb-slot .rc-mini .rc-in {
+    gap: 3px;
   }
 }
 

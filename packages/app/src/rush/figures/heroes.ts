@@ -8,7 +8,7 @@ import { copy, forget, keep, type Cell } from "./figure.ts";
 import { TINTS } from "./palette.ts";
 import { inkKey, readShapes, RIM_KEY, type Shape } from "./shape-art.ts";
 
-/** Frozen, he's ice and stands still; struck, he's white for a moment. (Upgrades are for pieces.) */
+/** Frozen, he's ice and stands still; struck, he's white for a moment; out of wind, he's gray. (Upgrades are for pieces.) */
 export type HeroLook = keyof typeof TINTS;
 export type HeroState = "drop" | "walk" | "push" | "hurt" | "stopped" | "going" | "act";
 /** From the sky to the ground: he lands at `HERO_LANDS`, for the stomp ring and the shake. */
@@ -91,7 +91,7 @@ const cell = (id: string, side: Side, pic: number, look?: HeroLook): Cell => {
   return keep(`hero|${id}|${pic}|${side}|${look ?? ""}`, hero.pics[pic]!, () => inkOf(hero, side, look));
 };
 /** A look is one picture, whatever he was doing. */
-const lookPic = (hero: Hero, look: HeroLook): number => hero.anims[look === "frozen" ? "stopped" : "hurt"].pics[0]!;
+const lookPic = (hero: Hero, look: HeroLook): number => hero.anims[look === "flash" ? "hurt" : "stopped"].pics[0]!;
 
 export function drawHero(g: CanvasRenderingContext2D, h: { id: string; side: Side; state: HeroState; t: number; px: number; x: number; y: number; alpha?: number; look?: HeroLook; tall?: number }): boolean {
   const hero = heroes.get(h.id);

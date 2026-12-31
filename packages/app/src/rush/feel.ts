@@ -7,6 +7,11 @@ import { mayWind, unitDef } from "./rules.ts";
  * out of the hand, the first touch of two pieces, and the squares a card reaches. draw.ts draws with it and Battle.tsx sounds it.
  */
 
+/** Pieces of a line stand this far to its left and right by turns, in squares, or the tall ones hide each other. */
+export const STAGGER = 0.15;
+/** A piece is drawn this much of its size on the board, so one right behind another still shows. */
+export const PIECE_SIZE = 0.92;
+
 /** A piece let go leaps from its arrow onto the board in this long, and a hand that was let go is believed for this long before the rules answer. */
 export const LEAP_MS = 170;
 const ANSWER_MS = 120;
@@ -99,12 +104,14 @@ export function inHand(b: Battle, winder: Winder, now: number): InHand | null {
   return { piece: s.piece, notches: w?.piece === s.piece ? w.notches : 1, gone: now - s.at };
 }
 
-/** The files a card reaches from an arrow's file (null: nothing on the board), and what it puts there. */
-export function reachesOf(card: CardDef, aim: number): { from: number; to: number; drops?: UnitKind } | null {
+/** The files a card reaches from an arrow's file (null: nothing on the board), what it puts there, and the rank its wall stands on. */
+export function reachesOf(card: CardDef, aim: number): { from: number; to: number; drops?: UnitKind; wall?: number } | null {
   let from = 8;
+  let wall: number | undefined;
   let to = -1;
   let drops: UnitKind | undefined;
   for (const e of card.effects) {
+    if (e.do === "wall") wall = 1 + e.ranks;
     if (e.do === "hero") drops = `hero:${e.hero}`;
     else if (e.do === "send") drops ??= e.kind;
     const where = e.do === "hero" ? "file" : e.do === "wall" || e.do === "pull" ? "board" : "where" in e ? e.where : null;
@@ -112,5 +119,5 @@ export function reachesOf(card: CardDef, aim: number): { from: number; to: numbe
     const [f, t] = where === "file" ? [aim, aim] : where === "wide" ? [Math.max(0, aim - 1), Math.min(7, aim + 1)] : [0, 7];
     [from, to] = [Math.min(from, f), Math.max(to, t)];
   }
-  return to < 0 ? null : { from, to, drops };
+  return to < 0 ? null : { from, to, drops, wall };
 }

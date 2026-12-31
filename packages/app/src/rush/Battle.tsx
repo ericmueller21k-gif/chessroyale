@@ -257,6 +257,7 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
     let shown = "";
     let notches = 0;
     let second = 0;
+    const paid: number[] = [];
     let n = 0;
     live.painter = painter;
     live.heard.on = (events, met) => {
@@ -304,10 +305,13 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
       const can = PIECES.map((p) => (s.bar >= unitDef(b, 0, p).notchCost ? 1 : 0)).join("");
       const cards = s.hand.map((c) => `${c}${s.bar >= cardDef(c).cost ? 1 : 0}`).join();
       // (How much of its price each card has: the line along its foot.)
-      s.hand.forEach((c) => {
-        const at = slots.current.indexOf(c);
-        const line = at < 0 ? null : hand.current?.children[at]?.querySelector<HTMLElement>(".rb-paid");
-        if (line) line.style.transform = `scaleX(${Math.min(1, s.bar / cardDef(c).cost)})`;
+      slots.current.forEach((c, i) => {
+        const has = c && s.bar < cardDef(c).cost ? Math.floor((s.bar * 60) / cardDef(c).cost) / 60 : 1;
+        if (has === paid[i]) return;
+        paid[i] = has;
+        const line = hand.current?.children[i]?.querySelector<HTMLElement>(".rb-paid");
+        if (line) line.style.transform = `scaleX(${has})`;
+        else delete paid[i];
       });
       const secs = Math.ceil((TIME_STEPS - b.tick) / (1000 / TICK_MS));
       if (on && secs !== second && secs > 0 && TIME_STEPS - b.tick <= LAST_STEPS) playRush("wind", { notch: secs > 3 ? 0 : 5, level: 0.7 });

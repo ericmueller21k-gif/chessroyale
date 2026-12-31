@@ -1,6 +1,6 @@
 import { FILES, RANKS, SQUARE, TICK_MS, type CardDef, type PieceId, type RushEvent, type Side, type Unit, type UnitKind } from "@chessroyale/chess/rush";
 import { ACT_MS, BOLT_MS, EFFECTS, GOING_MS, HERO_DROP_MS, HERO_GOING_MS, HERO_LANDS, POINTS_MS, WALK_MS, drawBolt, drawEffect, drawFigure, drawHero, drawPoints, drawWall, heroIn, isDrawn, type EffectId, type FigureLook, type FigureState } from "./figures/index.ts";
-import { EASE_MS, GAITS, LEAP_MS, TIRED_STEPS, inHand, reachesOf, recoil, squash, stanceOf, type InHand, type Met } from "./feel.ts";
+import { EASE_MS, GAITS, LEAP_MS, PIECE_SIZE, STAGGER, TIRED_STEPS, inHand, reachesOf, recoil, squash, stanceOf, type InHand, type Met } from "./feel.ts";
 import { heroReady } from "./ready.ts";
 import { IDLE_STEPS, reachOf, unitDef, upgradesOf } from "./rules.ts";
 import { trickShows } from "./tricks.ts";
@@ -19,6 +19,9 @@ interface Look {
   y: number;
   went: number;
   side: Side;
+  /** In a line, which side of its file it stands on (-1, 0, 1), and how far it is over there now. */
+  stands: number;
+  aside: number;
   hurt: number;
   /** Worn down a little by what it pushes against. */
   worn: number;
@@ -43,6 +46,7 @@ interface Fallen {
   at: number;
   /** Knocked that way as it falls (1: up the board). */
   back: number;
+  look?: FigureLook;
 }
 /** A piece that's across, on its way out over the edge. */
 interface Leaving extends Fallen {
@@ -193,7 +197,7 @@ export class Painter {
         const l = this.looks.get(e.unit);
         this.looks.delete(e.unit);
         // (Beaten, it's knocked back the way it came.)
-        if (e.why !== "burst") this.fallen.push({ kind: e.kind, side: e.side, x: l?.x ?? e.x, y: l?.y ?? e.y, up: e.side === 0, at: now, back: e.why === "faded" ? 0 : l?.back || (e.side === 0 ? -1 : 1) });
+        if (e.why !== "burst") this.fallen.push({ kind: e.kind, side: e.side, x: (l?.x ?? e.x) + (l?.aside ?? 0) * SQUARE, y: l?.y ?? e.y, up: e.side === 0, at: now, back: e.why === "faded" ? 0 : l?.back || (e.side === 0 ? -1 : 1), look: e.why === "faded" ? "spent" : undefined });
         if (e.why === "beaten") effect("puff", e.x, e.y);
       } else if (e.e === "acted") {
         this.look(e.unit, now).act = now;
@@ -234,7 +238,7 @@ export class Painter {
   }
   private look(id: number, now: number): Look {
     let l = this.looks.get(id);
-    if (!l) this.looks.set(id, (l = { born: now, x: NaN, y: NaN, went: (id % 7) / 7, side: 0, hurt: NEVER, worn: NEVER, struck: NEVER, blow: 0, back: 0, act: NEVER, hop: NEVER, hopMs: 0, turn: NEVER, state: "walk", since: now }));
+    if (!l) this.looks.set(id, (l = { born: now, x: NaN, y: NaN, went: (id % 7) / 7, side: 0, stands: 0, aside: 0, hurt: NEVER, worn: NEVER, struck: NEVER, blow: 0, back: 0, act: NEVER, hop: NEVER, hopMs: 0, turn: NEVER, state: "walk", since: now }));
     return l;
   }
 
@@ -269,7 +273,7 @@ export class Painter {
       if (now - f.at >= (isDrawn(f.kind) ? GOING_MS : HERO_GOING_MS)) continue;
       this.fallen[falling++] = f;
       const away = easeOut(Math.min(1, (now - f.at) / 260)) * 0.28 * f.back;
-      this.figure(f.kind, f.side, "going", now - f.at, this.px(f.x), this.py(f.y) + this.sq * (FEET - away), f.up, 0, 0, 1, 1);
+      this.figure(f.kind, f.side, "going", now - f.at, this.px(f.x), this.py(f.y) + this.sq * (FEET - away), f.up, 0, 0, 1, 1, f.look);
     }
     this.fallen.length = falling;
     let walls = b.walls.length ? [...b.walls].sort((p, q) => q.y - p.y) : [];
@@ -284,6 +288,7 @@ export class Painter {
         });
       }
     };
+    this.stagger(now);
     for (const u of this.order) {
       before(u.y);
       this.unit(run, u, now);
@@ -292,6 +297,23 @@ export class Painter {
     this.leave(now);
 
     this.effects(now, false);
+  }
+
+  /** Pieces close behind each other on a file step to its two sides by turns. A piece keeps its side while it can, so none swaps back and forth. */
+  private stagger(now: number): void {
+    const close = (p: Unit, q: Unit) => Math.abs(p.y - q.y) < 1000 && Math.abs(p.x - q.x) < 350;
+    this.order.forEach((u, i) => {
+      const l = this.look(u.id, now);
+      let before: Unit | undefined;
+      for (let j = i - 1; j >= 0 && this.order[j]!.y - u.y < 1000 && !before; j--) if (close(this.order[j]!, u)) before = this.order[j];
+      let after = false;
+      for (let j = i + 1; j < this.order.length && u.y - this.order[j]!.y < 1000 && !after; j++) after = close(this.order[j]!, u);
+      const other = before ? this.look(before.id, now).stands : 0;
+      l.stands = !isDrawn(u.kind) || (!before && !after) ? 0 : other ? -other : l.stands || (u.id % 2 ? 1 : -1);
+      // (On the board's outer files the line stands a little further in, or a rook's arm is off a phone's screen.)
+      const inward = u.x < SQUARE ? 0.09 : u.x > (FILES - 1) * SQUARE ? -0.09 : 0;
+      l.aside += ((l.stands && l.stands * STAGGER + inward) - l.aside) * (1 - Math.exp(-this.ms / 90));
+    });
   }
 
   /** What's across hops off over the edge (one turned around is thrown off its own). */
@@ -315,12 +337,15 @@ export class Painter {
     const to = this.card && reachesOf(this.card.def, aim);
     if (!to) return;
     const ok = this.card!.ok;
-    const [x, w, h] = [this.bx + to.from * sq, (to.to - to.from + 1) * sq, RANKS * sq];
-    g.fillStyle = ok ? `rgba(255, 200, 61, ${0.24 + 0.07 * Math.sin(now / 130)})` : "rgba(226, 87, 76, 0.22)";
-    g.fillRect(x, this.by, w, h);
+    const [x, w] = [this.bx + to.from * sq, (to.to - to.from + 1) * sq];
+    // (A wall lights only where it will stand. All of the board is lit fainter: it's a lot of light.)
+    const [top, h] = to.wall ? [this.py(to.wall * SQUARE) - sq * 0.3, sq * (to.wall - 1.4)] : [this.by, RANKS * sq];
+    const light = to.wall || w < RANKS * sq ? 0.24 : 0.12;
+    g.fillStyle = ok ? `rgba(255, 200, 61, ${light + 0.3 * light * Math.sin(now / 130)})` : `rgba(226, 87, 76, ${light})`;
+    g.fillRect(x, top, w, h);
     g.strokeStyle = ok ? GOLD : THEIRS;
     g.lineWidth = 3;
-    g.strokeRect(x + 1.5, this.by + 1.5, w - 3, h - 3);
+    g.strokeRect(x + 1.5, top + 1.5, w - 3, h - 3);
     if (to.drops) for (let f = to.from; f <= to.to; f++) this.figure(to.drops, 0, "stopped", 0, this.px(f * SQUARE + 500), this.py(400) + sq * FEET, true, 0, 0, 1, ok ? 0.6 : 0.35);
   }
 
@@ -398,12 +423,12 @@ export class Painter {
       now - l.act < ACT_MS ? "act" : u.wind <= 0 ? "stopped" : now - l.hurt < 180 ? "hurt" : u.against !== undefined || u.on.some((o) => o.effect === "shoved") ? "push" : u.resting ? "stopped" : "walk";
     if (state !== l.state) ((l.state = state), (l.since = now));
     const steel = upgradesOf(run.battle, u.side, u.kind);
-    const look: FigureLook | undefined = frozen ? "frozen" : now - l.hurt < 70 ? "flash" : steel > 1 ? "gold" : steel ? "steel" : undefined;
+    const look: FigureLook | undefined = frozen ? "frozen" : u.wind <= 0 ? "spent" : now - l.hurt < 70 ? "flash" : steel > 1 ? "gold" : steel ? "steel" : undefined;
 
     // How it stands: its own gait, tired near the end of its wind, squashed by a blow and knocked back a little.
     const tired = u.wind > 0 ? Math.max(0, 1 - u.wind / TIRED_STEPS) : 0;
     const gait = !hero && state === "walk" && !frozen ? stanceOf(u.kind as PieceId | "tiny", l.went, tired) : { up: 0, side: 0, tall: 1 - 0.07 * tired };
-    let [side, over] = [gait.side + (tired ? Math.sin(now / 24) * 0.014 * tired : 0), gait.up];
+    let [side, over] = [l.aside + gait.side + (tired ? Math.sin(now / 24) * 0.014 * tired : 0), gait.up];
     const shaken = Math.max(0, 1 - (now - l.hurt) / 200) * 0.07 || Math.max(0, 1 - (now - l.worn) / 140) * 0.03;
     if (shaken) side += Math.sin(now / 9) * shaken;
     over += recoil(now - l.struck, l.blow) * l.back;
@@ -432,12 +457,9 @@ export class Painter {
     x += side * sq;
     y -= over * sq;
 
-    // Out of wind it's paler, and blinks before it goes.
-    let alpha = hidden ? 0.35 : 1;
-    if (u.wind <= 0) {
-      const left = 1 - u.idle / IDLE_STEPS;
-      alpha *= left < 0.35 ? 0.3 + 0.5 * Math.abs(Math.sin(now / 110)) : 0.8;
-    }
+    // Out of wind it's gray, and trembles before it falls.
+    const alpha = hidden ? 0.35 : 1;
+    if (u.wind <= 0 && u.idle > IDLE_STEPS - 24) x += Math.sin(now / 18) * 0.03 * sq;
     const big = hero ? 1.6 : 1;
     const drop = hero && born < HERO_DROP_MS;
     // A hero comes down from the sky: the ground shakes where he lands.
@@ -501,9 +523,9 @@ export class Painter {
   /** One figure, its feet at (x, y) of the page's px. A hero whose own drawing isn't here is a big king. */
   private figure(kind: UnitKind, side: Side, state: FigureState | "drop", t: number, x: number, y: number, up: boolean, dx: -1 | 0 | 1, wind: number, scale: number, alpha: number, look?: FigureLook, tall = 1): void {
     const at = { side, t, x: x * this.dpr, y: y * this.dpr, alpha, tall };
-    const px = this.sq * this.dpr * scale;
+    const px = this.sq * this.dpr * scale * (isDrawn(kind) ? PIECE_SIZE : 1);
     this.raw(() => {
-      if (!isDrawn(kind) && heroIn(heroId(kind))) drawHero(this.g, { ...at, id: heroId(kind), state: heroReady(heroId(kind)) || state === "drop" || state === "going" ? state : "stopped", px, look: look === "frozen" || look === "flash" ? look : undefined });
+      if (!isDrawn(kind) && heroIn(heroId(kind))) drawHero(this.g, { ...at, id: heroId(kind), state: heroReady(heroId(kind)) || state === "drop" || state === "going" ? state : "stopped", px, look: look === "steel" || look === "gold" || look === "burning" ? undefined : look });
       else drawFigure(this.g, { ...at, kind: isDrawn(kind) ? kind : "king", state: state === "drop" ? "walk" : state, px: isDrawn(kind) ? px : px * 1.6, up, dx, wind, look });
     });
   }
