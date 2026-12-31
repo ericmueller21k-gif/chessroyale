@@ -10,6 +10,7 @@ import { useEffect, useState } from "preact/hooks";
 import { useMedia } from "./components/QuickChat.tsx";
 import { t } from "./i18n/index.ts";
 import { SearchPuzzle, type Puzzles } from "./components/SearchPuzzle.tsx";
+import { RushScene } from "./rush/scenes.tsx";
 import { AutoChessStart, type AcStartStep } from "./screens/AutoChessStart.tsx";
 import { autoMove, puzzleStars, startPuzzle, tryMove, type Puzzle } from "./search-puzzles.ts";
 import PUZZLE_LIST from "./search-puzzles.json" with { type: "json" };
@@ -788,8 +789,14 @@ function SquadsScene({ out = false }: { out?: boolean }) {
   );
 }
 
+/** Rush, in the front door's frame as /rush draws it. */
+const RushFrame = ({ children }: { children: ComponentChildren }) => <FrontFrame nav={useMedia("(min-width: 1024px)") ? NO_NAV : undefined}>{children}</FrontFrame>;
+
 /** Each `view` of scenes.ts, by name. */
 export const VIEWS: Record<string, () => VNode> = {
+  rushLive: () => <RushFrame><RushScene is="live" /></RushFrame>,
+  rushBattle: () => <RushFrame><RushScene is="battle" /></RushFrame>,
+  rushEnd: () => <RushFrame><RushScene is="end" /></RushFrame>,
   duelVersus: () => <DuelScene step="versus" />,
   duelVoting: () => <DuelScene step="voting" />,
   duelPlay: () => <DuelScene step="play" />,

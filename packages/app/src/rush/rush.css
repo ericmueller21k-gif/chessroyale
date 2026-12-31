@@ -1,0 +1,489 @@
+/* Rush, the battle (docs/areas/rush.md). One still page: the top line, the field (their arrow's strip, the board, yours), the bar, the cards
+   and the tray. Upright, they're one under the other with the thumbs' parts lowest; on a wide screen the cards stand beside the board and
+   the picked piece's words on its other side. Every size comes from one length, --rq, a square of the board: the largest that fits both ways. */
+.fd-center:has(> .rush) {
+  width: 100%;
+  max-width: none;
+  zoom: 1;
+}
+.rush {
+  height: calc(100dvh - var(--banner-h, 0px));
+  container: rush / size;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #17130e;
+  color: #f4ead8;
+  font-family: Archivo, system-ui, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.rush-page {
+  --gap: 7px;
+  --strip: 26px;
+  --lane: 48px;
+  --bar: 16px;
+  --top: 44px;
+  --hand: 58px;
+  --tray: 74px;
+  --rest: calc(var(--top) + var(--strip) + var(--lane) + var(--bar) + var(--hand) + var(--tray) + 5 * var(--gap));
+  --rq: min(calc((100cqw - 2 * var(--gap)) / 8), calc((100cqh - var(--rest)) / 8));
+  --board: calc(8 * var(--rq));
+  box-sizing: border-box;
+  height: 100%;
+  padding: 0 var(--gap) var(--gap);
+  display: grid;
+  gap: var(--gap);
+  /* (What a taller phone has over goes to the cards first, then to the tray.) */
+  grid-template: "top" var(--top) "field" calc(var(--strip) + var(--board) + var(--lane)) "bar" var(--bar) "hand" minmax(var(--hand), 1fr) "tray" minmax(var(--tray), 0.55fr) / minmax(0, 1fr);
+  align-content: space-between;
+}
+.rush-page > * {
+  min-width: 0;
+}
+
+/* -- The top line -- */
+.rush-top {
+  grid-area: top;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 76px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+.rush-back {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.rush-score {
+  display: grid;
+  grid-template: "name points" auto "line line" 5px / 1fr auto;
+  align-items: baseline;
+  row-gap: 1px;
+}
+.rush-score.them {
+  grid-template: "points name" auto "line line" 5px / auto 1fr;
+}
+.rush-score span {
+  grid-area: name;
+  font-size: 13px;
+  font-weight: 700;
+  color: #c9b99c;
+}
+.rush-score.them span {
+  text-align: right;
+}
+.rush-score b {
+  grid-area: points;
+  font: 900 24px/1.05 "Archivo Black", Archivo, sans-serif;
+  color: #ffc83d;
+  animation: rush-pop 0.35s ease-out;
+}
+.rush-score.them b {
+  color: #ff8d80;
+}
+.rush-score i {
+  grid-area: line;
+  height: 5px;
+  border-radius: 3px;
+  background: #3a3026;
+  overflow: hidden;
+}
+.rush-score u {
+  display: block;
+  height: 100%;
+  background: #ffc83d;
+  transform-origin: 0 0;
+  transition: transform 0.35s;
+}
+.rush-score.them u {
+  background: #e2574c;
+  transform-origin: 100% 0;
+}
+.rush-clock {
+  text-align: center;
+  line-height: 1.1;
+}
+.rush-clock b {
+  display: block;
+  font: 900 18px/1.1 "Archivo Black", Archivo, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.rush-clock span {
+  font-size: 12px;
+  font-weight: 700;
+  color: #c9b99c;
+}
+@keyframes rush-pop {
+  40% {
+    transform: scale(1.4);
+  }
+}
+
+/* -- The field: their strip, the board, yours. The canvas covers all three and the page's margin beside them. -- */
+.rush-field {
+  grid-area: field;
+  position: relative;
+  width: var(--board);
+  margin: 0 auto;
+  display: grid;
+  grid-template-rows: var(--strip) var(--board) var(--lane);
+  touch-action: none;
+  cursor: crosshair;
+}
+.rush-canvas {
+  position: absolute;
+  top: 0;
+  left: calc(-1 * var(--gap));
+  width: calc(100% + 2 * var(--gap));
+  height: 100%;
+  pointer-events: none;
+}
+.rush-board {
+  position: relative;
+  background-color: var(--sq-dark);
+  box-shadow: 0 0 0 2px #5a3c1c;
+}
+.rush-board::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: var(--sq-light);
+  -webkit-mask: var(--sq-light-mask) 0 0 / 100% 100% no-repeat;
+  mask: var(--sq-light-mask) 0 0 / 100% 100% no-repeat;
+}
+.rush-lane {
+  margin-top: 2px;
+  border-radius: 0 0 10px 10px;
+  background: repeating-linear-gradient(90deg, #2c231a 0 calc(12.5% - 1px), #3b2f22 calc(12.5% - 1px) 12.5%);
+}
+
+/* -- Over the board: what happened, a hint, the countdown, the end -- */
+.rush-note,
+.rush-hint,
+.rush-read {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  max-width: calc(100% - 24px);
+  width: max-content;
+  padding: 7px 14px;
+  border-radius: 10px;
+  background: rgba(23, 19, 14, 0.9);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  pointer-events: none;
+}
+.rush-note {
+  top: calc(var(--strip) + var(--rq) * 1.2);
+  animation: rush-in 0.18s ease-out;
+}
+.rush-note.you {
+  color: #ffc83d;
+}
+.rush-note.them {
+  color: #ff8d80;
+}
+.rush-hint {
+  bottom: calc(var(--lane) + var(--rq) * 0.35);
+  background: #ffc83d;
+  color: #2b1a02;
+  animation: rush-in 0.25s ease-out;
+}
+.rush-read {
+  top: calc(var(--strip) + var(--rq) * 2);
+  padding: 12px 16px;
+}
+.rush-read b {
+  color: #ffc83d;
+}
+.rush-read p {
+  margin: 4px 0 0;
+  max-width: 260px;
+}
+@keyframes rush-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.85);
+  }
+}
+.rush-over {
+  position: absolute;
+  inset: var(--strip) 0 var(--lane);
+  display: grid;
+  place-items: center;
+}
+.rush-over.dim {
+  background: rgba(10, 8, 5, 0.6);
+  cursor: default;
+}
+.rush-count {
+  font: 900 calc(var(--rq) * 2.4) / 1 "Archivo Black", Archivo, sans-serif;
+  color: #ffc83d;
+  -webkit-text-stroke: 2px #2b1a02;
+  text-shadow: 0 4px 0 #2b1a02;
+  animation: rush-count 0.6s ease-out both;
+}
+@keyframes rush-count {
+  from {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.rush-card {
+  width: min(270px, 84%);
+  box-sizing: border-box;
+  padding: 20px;
+  border-radius: 14px;
+  background: #241c13;
+  box-shadow: 0 0 0 2px #5a4020, 0 14px 40px rgba(0, 0, 0, 0.5);
+  display: grid;
+  gap: 10px;
+  text-align: center;
+}
+.rush-card h2 {
+  margin: 0 0 6px;
+  font: 900 23px/1.15 "Archivo Black", Archivo, sans-serif;
+}
+.rush-card.won h2 {
+  color: #ffc83d;
+}
+.rush-btn {
+  height: 48px;
+  border: 0;
+  border-radius: 10px;
+  background: #3b2f22;
+  color: inherit;
+  font: 800 16px Archivo, sans-serif;
+  cursor: pointer;
+}
+.rush-btn.gold {
+  background: #ffc83d;
+  color: #2b1a02;
+}
+
+/* -- The bar -- */
+.rush-bar {
+  grid-area: bar;
+  position: relative;
+  width: var(--board);
+  margin: 0 auto;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #33291e;
+}
+.rush-bar > div {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+}
+.rush-bar-fill {
+  background: linear-gradient(#ffdf7e, #f2a91b);
+}
+.rush-bar-spent {
+  background: #8a5a12;
+}
+.rush-bar-marks {
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(43, 26, 2, 0.45) calc(10% - 1px) 10%);
+}
+.rush-bar.no {
+  animation: rush-no 0.26s;
+}
+@keyframes rush-no {
+  25% {
+    transform: translateX(-5px);
+    box-shadow: 0 0 0 2px #e2574c;
+  }
+  75% {
+    transform: translateX(5px);
+    box-shadow: 0 0 0 2px #e2574c;
+  }
+}
+
+/* -- The cards: five places that stay where they are -- */
+.rush-hand {
+  grid-area: hand;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 104px;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+}
+.rush-slot {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 5px 3px;
+  border: 2px solid #33291e;
+  border-radius: 9px;
+  background: none;
+  color: inherit;
+  font: 700 12px/1.15 Archivo, sans-serif;
+  touch-action: none;
+}
+.rush-slot.full {
+  border-color: #7d6135;
+  background: #2e2419;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+}
+.rush-slot.full:active {
+  transform: scale(0.95);
+}
+.rush-slot span {
+  color: #ffc83d;
+  font-weight: 900;
+}
+.rush-slot.dimmed > * {
+  opacity: 0.45;
+}
+
+/* -- The tray -- */
+.rush-tray {
+  grid-area: tray;
+  max-height: 96px;
+  display: flex;
+  gap: 6px;
+  margin: 0 calc(-1 * var(--gap));
+  padding: 0 var(--gap);
+  overflow: auto hidden;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  overscroll-behavior: contain;
+}
+.rush-tray::-webkit-scrollbar {
+  display: none;
+}
+.rush-piece {
+  position: relative;
+  box-sizing: border-box;
+  flex: 1 0 64px;
+  max-width: 104px;
+  border-radius: 11px;
+  background: #2e2419;
+  box-shadow: inset 0 0 0 2px #453623;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  padding: 3px 2px 5px;
+  cursor: pointer;
+  transition: transform 0.08s;
+}
+.rush-fig {
+  height: 100%;
+  aspect-ratio: 1;
+  max-width: 100%;
+  pointer-events: none;
+}
+.rush-name {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+  letter-spacing: -0.01em;
+}
+.rush-worth {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  color: #ffc83d;
+  font: 900 13px/1 Archivo, sans-serif;
+}
+.rush-piece.picked {
+  box-shadow: inset 0 0 0 2px #ffc83d;
+}
+.rush-piece.down {
+  background: #5a4115;
+  box-shadow: inset 0 0 0 3px #ffc83d;
+  transform: scale(0.93);
+}
+.rush-piece.dimmed .rush-fig {
+  opacity: 0.4;
+}
+
+/* -- The picked piece's words: a wide screen's left side only -- */
+.rush-about {
+  display: none;
+}
+@container rush (min-aspect-ratio: 1 / 1) {
+  .rush-page {
+    --strip: 32px;
+    --lane: 54px;
+    --tray: 86px;
+    --hand: 0px;
+    --side: clamp(140px, calc((100cqw - var(--board) - 4 * var(--gap)) / 2), 190px);
+    --rest: calc(var(--top) + var(--strip) + var(--lane) + var(--bar) + var(--tray) + 5 * var(--gap));
+    --rq: min(calc((100cqw - 4 * var(--gap) - 280px) / 8), calc((100cqh - var(--rest)) / 8));
+    grid-template: "top top top" var(--top) "about field hand" calc(var(--strip) + var(--board) + var(--lane)) ". bar ." var(--bar) "tray tray tray" var(--tray) / var(--side) var(--board) var(--side);
+    justify-content: center;
+  }
+  .rush-about {
+    grid-area: about;
+    align-self: start;
+    margin-top: var(--strip);
+    box-sizing: border-box;
+    padding: 14px;
+    border-radius: 12px;
+    background: #241c13;
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    text-align: center;
+  }
+  .rush-about .rush-fig {
+    width: 84px;
+    height: 84px;
+  }
+  .rush-about b {
+    font-size: 17px;
+  }
+  .rush-about i {
+    font-style: normal;
+    font-size: 14px;
+    font-weight: 700;
+    color: #ffc83d;
+  }
+  .rush-about p {
+    margin: 4px 0 0;
+    min-height: 5em;
+    font-size: 14px;
+    line-height: 1.3;
+  }
+  .rush-hand {
+    align-self: start;
+    margin: var(--strip) 0 0;
+    height: var(--board);
+    max-height: none;
+    grid-template: repeat(5, minmax(0, 1fr)) / minmax(0, 1fr);
+  }
+  .rush-slot {
+    font-size: 15px;
+    padding: 10px 6px;
+  }
+  .rush-tray {
+    max-height: none;
+    justify-content: safe center;
+  }
+}
