@@ -17,6 +17,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Dec 31 22:15Z. Open:** #1988 slow browser checks; #1989 Rush champions even (7d5dac212; played, fine); the town's graphics drop and bubble (claude/lean-2-street 98bd20f9e, read by me). Silent engine: reviewer's seven points with the author, then claude/silent-engine → its reviewer session_01JuCWRrZ9vnbfLEJbFitJGz reads the difference → PR.
+- **Anti-cheat, first messages in** (numbers by message only): the crowd's room record far ahead; for 1 v 1 the ideas helper owns "what one move is worth", the 1 v 1 helper "how games add up"; the cost helper BUILDS claude/reports-buy-checks (a report asks for a deeper look; only the games decide). Eric told the results so far.
 - **Dec 31 21:55Z. #1986 and #1987 MERGED** (main 9fda43398). Clean-up total: about 18,000 lines out. Eric asked for (1) an anti-cheat group ("make it even stronger … never before done methods", deeper checks on players reported above some rating)
   and (2) a short picture in the tutorial on how moves are checked. Briefs `anticheat-stronger.md`, `tutorial-anticheat-picture.md`. Helpers: 1 v 1 session_01JuCWRroZbnvRLFgebHi6PR, crowd session_01JuCWRsxLEWTcmfGWm5e5nJ,
   ideas session_01JuCWRsQqeitAY9iJ8E9GAB, speed/cost/reports session_01JuCWRuLityjszPahDDxDSW, judges session_01JuCWRtWVkafY8ikhuYHd1q (builds the silent judge's memory), picture session_01JuCWRveaya9wLp24SSSPGs.
