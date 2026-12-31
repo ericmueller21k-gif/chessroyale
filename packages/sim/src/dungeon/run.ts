@@ -248,7 +248,7 @@ export function playRun(p: Place, moves: Moves, pockets: Int16Array, o: RunOpts)
         opts.push({ piece, to, at: s.at, minion: s.minion, walk: s.walk });
       }
     }
-    if (!opts.length) return finish(st, run, p, pockets, "wander");
+    if (!opts.length) return finish(st, run, pockets, "wander");
     if (outOfTokens(run.tokens)) st.brokeMoves++;
     const avoidSide = !wantsGolden;
     const blocked = new Set<number>([...(avoidSide ? sideIdx : []), ...wallIdx]);
@@ -310,7 +310,7 @@ export function playRun(p: Place, moves: Moves, pockets: Int16Array, o: RunOpts)
     }
     // The move, through the game's own steps.
     const m = startMove(run, p, pick.piece, pick.to);
-    if (!m) return finish(st, run, p, pockets, "wander");
+    if (!m) return finish(st, run, pockets, "wander");
     st.moves++;
     st.spent[pick.piece]++;
     const e = endWalk(m.run, p, m.walk);
@@ -338,9 +338,9 @@ export function playRun(p: Place, moves: Moves, pockets: Int16Array, o: RunOpts)
         if (st.spentToLast < 0 && p.maze.last && s.run.beaten.includes(p.maze.last.after)) st.spentToLast = TOKENS.reduce((a, t) => a + st.spent[t], 0);
         const l = land(s.run, p, from, rng);
         note(st, l);
-        if (l.broke) return finish(st, run, p, pockets, "tokens");
+        if (l.broke) return finish(st, run, pockets, "tokens");
         run = l.run;
-        if (l.done) return finish(st, run, p, pockets, "goal");
+        if (l.done) return finish(st, run, pockets, "goal");
       } else {
         st.lost++;
         const who = groupOf(p, mn)[0]!.id;
@@ -349,18 +349,18 @@ export function playRun(p: Place, moves: Moves, pockets: Int16Array, o: RunOpts)
         const s = settle(run, p, false);
         // (The token comes back: it wasn't spent.)
         st.spent[pick.piece]--;
-        if (s.over) return finish(st, run, p, pockets, "fights");
+        if (s.over) return finish(st, run, pockets, "fights");
         run = s.run;
       }
       continue;
     }
     const l = land(run, p, e.back!, rng);
     note(st, l);
-    if (l.broke) return finish(st, run, p, pockets, "tokens");
+    if (l.broke) return finish(st, run, pockets, "tokens");
     run = l.run;
-    if (l.done) return finish(st, run, p, pockets, "goal");
+    if (l.done) return finish(st, run, pockets, "goal");
   }
-  return finish(st, run, p, pockets, "wander");
+  return finish(st, run, pockets, "wander");
 }
 
 function note(st: RunStats, l: ReturnType<typeof land>): void {
@@ -373,7 +373,7 @@ function note(st: RunStats, l: ReturnType<typeof land>): void {
   else if (z.kind === "golden") st.golden = true;
 }
 
-function finish(st: RunStats, run: Run, p: Place, pockets: Int16Array, end: RunStats["end"]): RunStats {
+function finish(st: RunStats, run: Run, pockets: Int16Array, end: RunStats["end"]): RunStats {
   st.end = end;
   if (!st.reached) st.movesToSanta = st.moves;
   if (st.spentToLast < 0) st.spentToLast = TOKENS.reduce((a, t) => a + st.spent[t], 0);

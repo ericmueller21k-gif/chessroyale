@@ -322,10 +322,6 @@ export function replay(inputs: DuelGameInput[]): Replay {
   };
 }
 
-/** The outcome of a scored move by the judge's numbers (0 near the best, 1 good, 2 a mistake). */
-const outcomeOf = (best: number, exp: number, rank: number): 0 | 1 | 2 =>
-  duelOutcome({ rank, loss: Math.max(0, (best - exp) * 100) });
-
 /** The judge's scored moves, best first, with their ranks as the check counts them. */
 export function ranked(j: Judged): { move: string; exp: number; rank: number }[] {
   const s = [...(j.scores ?? [])].sort((a, b) => b[1] - a[1]);

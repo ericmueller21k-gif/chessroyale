@@ -36,7 +36,6 @@ const DAYS = 30;
 const gauss = () => Math.sqrt(-2 * Math.log(Math.max(1e-12, rng()))) * Math.cos(2 * Math.PI * rng());
 const elo = (a: number, b: number) => 1 / (1 + 10 ** ((b - a) / 400));
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
-const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rng() * xs.length)]!;
 
 interface Player {
   /** The chance this player wins against a boss at `level`. */

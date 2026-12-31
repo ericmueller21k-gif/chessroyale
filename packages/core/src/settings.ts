@@ -8578,10 +8578,6 @@ export interface SquadsSettings {
     /** Mercy (the brief's "a piece that can answer the check can't be blocked"): in check, every move answers it: lifted. */
     liftInCheck: boolean;
   };
-  /** The final: everyone picks, the most picked move plays; a tie for the most, a seeded coin between the tied moves. */
-  final: {
-    tie: "coin";
-  };
   /**
    * A drawn final goes to one Armageddon board in the final's format, on its own fixed clocks (a bank for each side,
    * team-clock rules, the lobby's free seconds): Black has draw odds, White more time. The squad with more team bank
@@ -8706,7 +8702,6 @@ export const SQUADS: SquadsSettings = {
     liftBeforeMate: true,
     liftInCheck: true,
   },
-  final: { tie: "coin" },
   armageddon: { whiteSeconds: 90, blackSeconds: 60, incrementSeconds: 1 },
   noShowsBeforeBot: 3,
   replacementBotSkill: 4,

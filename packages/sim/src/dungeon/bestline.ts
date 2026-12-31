@@ -80,7 +80,6 @@ export function solve(p: Place, moves: Moves, target?: Target): BestLine {
   const edges: (Edge[] | null)[][] = [];
   const rollP: Float64Array[] = [];
   const valid = new Uint8Array(nState);
-  const tIdx = target ? target.tile.r * p.w + target.tile.c : -1;
   for (let k = 0; k < layers; k++)
     for (let s = 0; s < S; s++)
       for (let l = 0; l < LASTS.length; l++)

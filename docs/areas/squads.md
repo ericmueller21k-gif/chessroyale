@@ -265,7 +265,7 @@ move.
 top-up, free seconds, increment and cap on a move; `clockDefault`; vote timing), `legacyCapSeconds` (a clock stored
 before the time controls), `incrementOnMiss`,
 `safetyCap`, `material`, `materialLead`, points, openings, `tokens` (per match, `refundGap`, `pawnWorth`), `blocks`
-(`bankPerMatch`, `cost`, `castlingCost`, `maxPerTurn`, `liftBeforeMate`, `liftInCheck`), `final` (`tie`),
+(`bankPerMatch`, `cost`, `castlingCost`, `maxPerTurn`, `liftBeforeMate`, `liftInCheck`),
 `armageddon` (the drawn final's fixed clocks), `noShowsBeforeBot`, `replacementBotSkill`, `bots` (choosing, same
 moves, blocks, copying in the final, winning with purpose, pacing), `modeVote` (the bots' lean), `mercenary` (earnings, catch-up, the price step, each item's price and cap, what
 each item gives, the token's search, the test wallet, the bots' shopping and token use), and the show times. A mode

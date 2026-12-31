@@ -1211,7 +1211,7 @@ function pairMove(c: Ctx, d: Duty) {
 
 /**
  * The final's move, a majority vote: every pick made in time counts once; the most picked move plays; a tie for the
- * most, a seeded coin between the tied moves (`final.tie`); nobody picked, the timeout move. Copying a teammate is the
+ * most, a seeded coin between the tied moves; nobody picked, the timeout move. Copying a teammate is the
  * point: no tokens here.
  */
 function voteMove(c: Ctx, d: Duty) {

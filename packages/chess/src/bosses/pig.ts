@@ -518,7 +518,7 @@ const DIRS: Record<string, readonly (readonly [number, number])[]> = {
  * One seeded try at a line-up of `n` pairs, a pair at a time: the crowd's piece of the kind to an empty square anywhere
  * on ranks 2-7 (Eric, Oct 13: anywhere on the board), his facing it.
  */
-function lineupTry(fen: string, g0: Grid, crowd: Side, n: number, rnd: () => number): { pairs: ShowdownPair[]; ganged: number } | null {
+function lineupTry(g0: Grid, crowd: Side, n: number, rnd: () => number): { pairs: ShowdownPair[]; ganged: number } | null {
   const boss = other(crowd);
   const kinds = pairKinds(g0, crowd, n, rnd() < 0.5 ? "b" : "n");
   if (!kinds) return null;
@@ -586,7 +586,7 @@ export function* lineups(fen: string, seed: number, n: number, tries = 3000): Ge
   let picky = true;
   let since = 0;
   for (let a = 0; a < tries; a++) {
-    const t = lineupTry(fen, g0, crowd, n, rnd);
+    const t = lineupTry(g0, crowd, n, rnd);
     const key = t ? [...t.pairs.map((p) => `${p.crowdFrom}${p.crowd}${p.bossFrom}${p.boss}`)].sort().join(" ") : "";
     const fits = !!t && !seen.has(key) && (!picky || t.ganged <= 1);
     const lineup = fits ? checkLineup(fen, lineupSpec(t!.pairs), [n]) : null;

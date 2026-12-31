@@ -486,7 +486,6 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 /** The time between two games: an hour, or DUEL_EVERY days. */
 const STEP = process.env.DUEL_EVERY ? Number(process.env.DUEL_EVERY) * DAY : HOUR;
-const KEEP_PLAYED = !!process.env.DUEL_COMPOSITE;
 const eloP = (a: number, b: number) => 1 / (1 + 10 ** ((b - a) / 400));
 
 /**
