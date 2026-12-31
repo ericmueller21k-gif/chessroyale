@@ -106,7 +106,8 @@ test("an end page's options (Dec 22): nothing of the page is drawn over the open
   for (const id of ["crowd-ranked", "boss-win", "duel-win", "squads"]) {
     await page.goto(`/?scene=${id}`);
     const title = page.locator(".es-title").locator("visible=true").first();
-    await expect(title).toBeVisible();
+    // (A page's first load: a slow machine drew it just after the usual 5 s, main's run of Dec 31.)
+    await expect(title).toBeVisible({ timeout: 30_000 });
     const gear = page.getByRole("button", { name: "Match options" }).locator("visible=true");
     await expect(gear, `${id}: one gear`).toHaveCount(1);
     const [g, t] = [(await gear.boundingBox())!, (await title.boundingBox())!];
