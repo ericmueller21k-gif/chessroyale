@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 17:33Z. #1981 is LIVE; Eric told to reload /rush.** 50 v 50: the blind player finished (session_01JuCWRsGGi1VjSfybznBZGE; five games: 96th, 22nd, 100th, 90th, 99th; pictures stills/crowd-blind). Would play again after one of five: the one where it took the tutorial first and got past the first cut. Bugs: the "why" card (fixed by B), << on a computer breaks its row (sent to B). FOR ERIC, design: one slip in round 1 drops you to about 45th and best moves don't bring you back (nearly all are tied); 11 to 15 minutes with nothing to do after going out; you get a number, never the reason; a guest is never told he's scored on his own pick; the pre-game votes feel staged (bots all vote alike); "to 15 v 15" while 26 stay. Asked B why two like mistakes cost -44.61 and -1.92.
+
 - **Dec 31, 17:25Z. #1981 MERGED (Rush to 100, 10 minutes, slower, champions on): main 43a7a0382**, its PR run 115/0/0. The pieces helper merges it into claude/rush-pieces and retunes. My branch now holds the clean-up's first batch (sections 10 and 4 merged in; section 3's two commits 5b3cd396 + 3193618b go in when helper 4's review is back), then one PR with `full-e2e`.
 
 - **Dec 31, 17:22Z. Clean-up, sections 5 (the match) and 6 (the front door): DROPPED, too small** (about -70 and -142 lines; my promise to Eric: only big chunks). Branches stay as a record: claude/lean-5-match b10dc975d, claude/lean-6-front 6f20c7329 (its four proven commits: 407db9a5f, 99bcf4fab, 58a517cb9, 1004330bf). Both helpers finished, no pair review. Its finds on main are in SMALL.md. Still to report: 1, 7, 9, and 2's full report; 8 is out.
