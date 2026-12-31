@@ -54,3 +54,27 @@ back. Opening ten packs is quick and feels good (a tap turns five cards; skip op
 me". The card's face for every size: name, cost, kind, level, picture (the boss's own drawing), one sentence, rarity by the crates' colors. Kept
 on the device. The page for `docs/areas/rush.md`, the note in `docs/decisions/` (under 250 words), `areas.json`, scenes `rush-start`, `rush-packs`,
 `rush-deck`.
+
+# Quality (Eric, Dec 31, ~00:55Z: "make it high quality, keep testing for bugs and balance etc")
+
+Both start from `claude/rush-screen` (where all parts meet) and merge its tip again now and then. Neither rewrites another helper's part: small,
+clear fixes go on your own branch, each its own commit with a test that failed before; anything bigger goes to the director with the steps to see it.
+
+**6. Bugs, by playing it** (`claude/rush-hunt`)
+Play the whole thing as a player would, by real touch and mouse, in Chromium at 360 x 640, 390 x 844, 768 x 1024 and 1366 x 768 (light and dark): home's button,
+the packs, the deck, whole battles on each level, the end, Play again, Back at every point, a reload at every point, the tab hidden and shown,
+the phone's back gesture, two fingers at once, a finger that leaves the board, a card played while winding, keys held down, the window resized,
+a slow phone (CPU slowed 4 to 6 times), 40 pieces at once, five battles in a row (memory, frame rate, sounds piling up), storage full or
+broken. Watch it frame by frame where pieces meet, turn, hop, burst and drop in. Also a fuzz of the rules: a few hundred thousand random
+commands with random decks, checking that nothing ever leaves the board, no piece is stuck for good, the bar and the points stay in range, the
+same seed gives the same battle, and every battle ends. A ranked list: what breaks the game first, looks second.
+
+**7. Balance and fun** (`claude/rush-balance`; harness in `packages/sim/src/rush/`, report `reports/rush-balance.md`)
+Measure what makes it fun, then propose numbers. Several ways to play, written as small players: one that only spams each piece, one that rushes one
+file, one that spreads out, one that defends, one that saves for heroes, one that plays many cards, one that plays none, a beginner (slow,
+0.8 s to react, winds too little or too much) and a good player. Each against each, both sides, many seeds. Want: no way to play that beats all others;
+every piece worth sending somewhere (used and winning between 40 and 60% where it's meant to); battles of 3 to 4 minutes with the lead
+changing hands; a comeback from 8 behind possible about one time in five; a beginner beats easy about 70%, normal about 30%, hard rarely; no
+first-minute knockout; every card worth its price at its level; heroes exciting and answerable. Keep each run to a few minutes, run parts side by
+side. Numbers live in `RUSH` (core's settings) and belong to rules: send the director a short table (now → proposed, and what it fixes), and
+rules puts them in. Say what the small players can't tell you, since a real person's hands decide in the end.

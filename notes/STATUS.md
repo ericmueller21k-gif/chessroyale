@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 00:57Z:** Eric (~00:55Z): "Keep going sounds good make it high quality, keep testing for bugs and balance etc". Added helpers 6 (bugs, `claude/rush-hunt`) and 7 (balance, `claude/rush-balance`); ids below in the next entry.
+  Screen's branch 40a639c4f has rules eabfbb4c, figures d8aee197, packs 4a13944f in; cards a0e76f9a one commit ahead.
+
 - **Dec 31, 00:43Z:** Rush: a battle plays start to end on claude/rush-screen 42372996 (looked at 360, 390, 1366; eight fixes sent). Packs/home 04bd0380 (three e2e setup lines, no check changed), figures a5fa96f7 (sheet sent to Eric),
   rules a42ff231. Next: screen merges all, sends the sha with CardFace in the hand; then PR (targeted), live, tell Eric how to try it. Look script: `scratchpad/rushlook.cjs` with vite on 5290 in `scratchpad/rushwt`.
 
