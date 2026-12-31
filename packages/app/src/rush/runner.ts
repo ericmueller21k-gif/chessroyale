@@ -42,9 +42,10 @@ export class Runner {
 
   /**
    * A piece or a card of yours, played at the next step, if the rules will have it: they're asked at once, on a copy of the battle, so the screen
-   * can answer in the next frame. Else why not, and nothing is played.
+   * can answer in the next frame. Else why not, and nothing is played ("over": the last point is scored, and the end is about to be shown).
    */
-  ask(c: Extract<Command, { do: "send" | "card" }>, at = 0): Refused["why"] | null {
+  ask(c: Extract<Command, { do: "send" | "card" }>, at = 0): Refused["why"] | "over" | null {
+    if (this.battle.over) return "over";
     const copy = structuredClone(this.battle);
     const no = step(copy, [...this.queue, c]).find((e): e is Refused => e.e === "refused" && e.side === 0);
     if (no) return no.why;
