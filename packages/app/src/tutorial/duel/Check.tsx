@@ -43,7 +43,7 @@ export function CheckPage({ scene }: { scene: CheckScene }) {
       {/* (A new scene is a new picture, so its own motion plays from its start, once.) */}
       <div key={scene} class={`tck ${scene}`} data-tut="check" aria-hidden="true">
         <Ways class="tall" d="M50 37L22 46M50 37L78 46M22 68V80M78 68V80" />
-        <Ways class="wide" d="M31 50L46 24M31 50L43 78M59 24L75 40M63 78L75 60" />
+        <Ways class="wide" d="M31 50L46 24M31 50L43 78M59 24L73.5 40M63 78L73.5 60" />
         <div class="tck-board">
           <Board fen={CHECK_MOVE.fen} orientation="white" lastMove={CHECK_MOVE.move} interactive={false} animate={false} small />
         </div>
@@ -63,7 +63,9 @@ export function CheckPage({ scene }: { scene: CheckScene }) {
             <i />
             <i />
           </span>
-          <span class="tck-sign">{scene === "agree" ? "=" : "≠"}</span>
+          <svg class="tck-sign" viewBox="0 0 24 24">
+            <path d={scene === "agree" ? "M4 8.5H20M4 15.5H20" : "M4 8.5H20M4 15.5H20M16 3L8 21"} />
+          </svg>
           <span class="tck-own">
             <Dots />
             <b>

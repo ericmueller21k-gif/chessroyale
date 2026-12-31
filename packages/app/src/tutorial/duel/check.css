@@ -28,7 +28,8 @@
   container-type: size;
   width: var(--w);
   aspect-ratio: 0.84;
-  margin-top: 10px;
+  /* (In the middle of the room over the narrator's box.) */
+  margin-top: max(10px, (100dvh - 180px - var(--w) / 0.84) / 2);
   font-family: Archivo, sans-serif;
 }
 .tck > * {
@@ -166,7 +167,11 @@
   left: 50%;
   top: 33.3%;
   translate: -50% -50%;
-  font: 400 calc(var(--unit) * 7) / 1 "Archivo Black", Archivo, sans-serif;
+  width: calc(var(--unit) * 7);
+  height: calc(var(--unit) * 7);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.6;
 }
 .tck-own {
   position: absolute;
@@ -375,8 +380,8 @@
     --bx: 53;
     --ay: 24;
     --by: 78;
-    --sax: 81.6;
-    --sbx: 94.4;
+    --sax: 80.2;
+    --sbx: 93.8;
     --say: 41;
     --sby: 41;
     --mx: 20.6;
@@ -384,7 +389,7 @@
     --ox: 0;
     --oy: 48;
     aspect-ratio: 2;
-    margin-top: 24px;
+    margin-top: clamp(16px, 6dvh, 60px);
   }
   .tck-board {
     left: 0;
@@ -398,17 +403,25 @@
     display: none;
   }
   .tck-server {
-    left: 75cqw;
+    left: 74cqw;
     top: 26cqh;
     width: 26cqw;
     height: 50cqh;
   }
   .tck-name.s {
-    --dx: 88;
+    --dx: 87;
     top: 26cqh;
+  }
+  .tck-well {
+    width: calc(var(--unit) * 11.4);
+  }
+  .tck-answer {
+    min-width: calc(var(--unit) * 9.8);
   }
   .tck-sign {
     top: 30%;
+    width: calc(var(--unit) * 5);
+    height: calc(var(--unit) * 5);
   }
   .tck-own {
     top: 64%;
