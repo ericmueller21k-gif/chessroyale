@@ -1,10 +1,10 @@
 /**
  * The close-up on a statue in the world engine (Dec 7; Eric, on the 3D preview: "walking up to the statue no longer zooms in on it
- * like it should"). The old renderer's (render.ts `lens`, `drawStatueAt`, `drawQuote`), on the engine's lens: the same trigger and
- * timing (Town.tsx `stepClose` sets `close`, shared with the old renderer), the same framing (the statue and its pedestal magnified to
+ * like it should"). The old renderer's (gone since Dec 31), on the engine's lens: the same trigger and
+ * timing (Town.tsx `stepClose` sets `close`, kept in `TownLooks`), the same framing (the statue and its pedestal magnified to
  * fill the box from `closeTop` to `closeBottom`, round the buttons), the figures nearer than the statue faded, and its quote written on
  * the pedestal's panel once the camera has arrived, line by line. The finer close-up drawing
- * crossfades in over the world's statue as the old one's did (`fine`; made on the loading screen by the old renderer's picture service).
+ * crossfades in over the world's statue as the old one's did (`fine`; made on the loading screen).
  */
 import { CAP, LEADING, lineWidth } from "./sign-font.ts";
 import { setView, type View } from "./camera.ts";
@@ -43,7 +43,7 @@ interface QuoteLay {
 const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
 
 export class Close3D {
-  /** Shared with the old renderer (Town.tsx sets them to `r.close` and `r.keepClear`): what `stepClose` says, and the buttons' box. */
+  /** Shared with the town screen (Town.tsx sets them to `r.close` and `r.keepClear`): what `stepClose` says, and the buttons' box. */
   close: CloseState = { i: -1, e: 0, quoteMs: -1, quoteLeft: 1 };
   keepClear = { x: 0, y: 0, w: 0, h: 0 };
   /** (Tests, `__townCam`) The lens's magnification this frame (1: none), and the quote's capital letters' height (CSS px; 0: none). */
@@ -85,7 +85,7 @@ export class Close3D {
   }
 
   /**
-   * The lens for the close-up (render.ts `lens`), set on the engine after the plain camera: the statue's box as the plain camera shows
+   * The lens for the close-up, set on the engine after the plain camera: the statue's box as the plain camera shows
    * it, magnified to fill the box from `closeTop` to `closeBottom` in its middle (or above or beside the buttons, whichever lets it be
    * bigger), M to the power e so the zoom's pace is even, its middle gliding to its place. `apply` sets the engine's lens from the view.
    */
@@ -127,7 +127,7 @@ export class Close3D {
     const cE = c1 + ((T + B) / 2 - c1) * c.e;
     const x1 = x0 + w / 2;
     const xE = x1 + (X - x1) * c.e;
-    // (The plain view's center, before the close-up's: the offsets are measured from it, as render.ts's.)
+    // (The plain view's center, before the close-up's: the offsets are measured from it.)
     const cy = v.cy + v.oy;
     setView(v, W, H, 0, mag, cE - cy - mag * (c1 - cy), xE - W / 2 - mag * (x1 - W / 2), sets, setsKey);
     apply();
@@ -136,7 +136,7 @@ export class Close3D {
     for (let i = 0; i < STATUES.length; i++) this.boxOf(i, this.statueBox[i]!);
   }
 
-  /** How much of a figure standing at (x, y) shows up close (render.ts: `closeNearFade`): one nearer than the statue fades out. */
+  /** How much of a figure standing at (x, y) shows up close (`closeNearFade`): one nearer than the statue fades out. */
   nearFade(x: number, y: number): number {
     if (this.statueDepth === Infinity || !this.engine.project(x, y, 0, this.pt)) return 1;
     return this.pt.depth < this.statueDepth ? 1 - TOWN_FEEL.closeNearFade * this.close.e : 1;
@@ -156,7 +156,7 @@ export class Close3D {
   /** When statue i's finer drawing was first there to show (NaN: not yet): it fades in from then (`closeReadyFadeMs`). */
   private readonly readyAt: number[] = STATUES.map(() => NaN);
   /**
-   * The finer close-up drawing over the statue as the camera comes in (render.ts `drawStatueAt`): crossfading in over `closeSwap` of the
+   * The finer close-up drawing over the statue as the camera comes in: crossfading in over `closeSwap` of the
    * glide, and from when it's first there over `closeReadyFadeMs`, at the statue's box. It covers the world's own statue, which stays
    * under it. Drawn over the world, as the labels are (the figures nearer than the statue have faded).
    */
@@ -196,7 +196,7 @@ export class Close3D {
   }
 
   /**
-   * The quote on the pedestal's panel (render.ts `drawQuote`), once the camera has arrived: the panel's field, then the lettering as
+   * The quote on the pedestal's panel, once the camera has arrived: the panel's field, then the lettering as
    * big as fits in whole device pixels, each line fading in after the one before; all fading as you leave. Drawn over the world, as the
    * labels are. `DPR`: the canvas's device pixels a CSS pixel.
    */
@@ -283,7 +283,7 @@ export class Close3D {
   /** The last panel size asked and its answer (null too), so a size whose biggest pieces don't fit isn't wrapped again each frame. */
   private last: { i: number; fw: number; fh: number; lay: QuoteLay | null } | null = null;
 
-  /** The quote laid out for a panel fw x fh device pixels (render.ts `quoteFor`): the biggest whole size whose wrapped lines fit. */
+  /** The quote laid out for a panel fw x fh device pixels: the biggest whole size whose wrapped lines fit. */
   private layout(i: number, fw: number, fh: number): QuoteLay | null {
     const m = this.last;
     if (m && m.i === i && m.fw === fw && m.fh === fh) return m.lay;

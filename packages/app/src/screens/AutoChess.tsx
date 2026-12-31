@@ -12,7 +12,7 @@ import { COUNT_FROM_SECONDS } from "../components/Countdown.tsx";
 import { RIGHT_SLOT_TOOLS } from "../components/FrontMenu.tsx";
 import { ConfirmExit, MatchMenu, type MatchExit } from "../components/MatchMenu.tsx";
 import { useBoardAnimations } from "../hooks.ts";
-import { useTurnChatOn } from "../components/ChatOptIn.tsx";
+import { turnChatOn } from "../components/ChatOptIn.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
 import { AcOnline } from "../autochess/online.ts";
 import { takenIn, tookAfter, type Took } from "../captures.ts";
@@ -853,7 +853,6 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
   const theirName = them?.name ?? botName();
   const theirInfo = useRef<HTMLDivElement>(null);
   useFitLines(theirInfo, theirName);
-  const turnChatOn = useTurnChatOn();
   const chatLock = online?.chatLock ?? null;
   const mine = g.round.you.color;
   const theirs = other(mine);
@@ -1102,7 +1101,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
   /** A quick-chat line of yours in the meeting: its bubble over your pawn, and (your first line) the bot's answer on its way. */
   function quickChat(line: string) {
     if (gref.current.phase !== "meet") return;
-    if (chatLock === "off") return turnChatOn.ask();
+    if (chatLock === "off") return turnChatOn();
     if (online) return online.say(QUICK_CHAT.indexOf(line));
     sayOver("you", line);
     if (meetBot.current.replyAt === null) meetBot.current.replyAt = performance.now() + replyMs(Math.random, cfg.introReplyMs);
@@ -2157,7 +2156,6 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
           cfg={cfg}
         />
       )}
-      {turnChatOn.notice}
       {drag && (g.phase === "buy" || g.phase === "adjust") && (
         <div ref={ghostRef} class="hb-pieces ac-ghost" style={{ width: `${boxOf().width / 8}px`, height: `${boxOf().width / 8}px` }} aria-hidden="true">
           {/* (A starred piece carries its stars and, while outlines are on, its outline; the piece it left behind stays as it was, as a plain piece's does.) */}

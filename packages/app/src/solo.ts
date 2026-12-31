@@ -13,7 +13,7 @@ import { trackCamo } from "./camo.ts";
 import { hintsFrom, whiteExpected } from "./hints.ts";
 import { RoundProgress } from "./progress.ts";
 import { ownEngine, pauseEngines, warmEngineServer, withServerRecheck } from "./engine.ts";
-import { bossOnScreen, moveRecordFrom, type GroupReveal } from "./game.ts";
+import { bossOnScreen, isCrowdFifty, moveRecordFrom, type GroupReveal } from "./game.ts";
 import { kingSay, resetKingSpeech } from "./godKing.ts";
 import { sayMove } from "./champion-reacts.ts";
 import { CRITICAL, LOW, NORMAL, bossVoice } from "./speech.tsx";
@@ -2589,13 +2589,13 @@ export class SoloMatch implements GameView {
     this.set({ kind: "scoring", board, move, movedAt: now });
     const t = performance.now();
     // Score while the bots still thinking finish (they light up the leaderboard), then reveal.
-    // Scores and the leaderboard only change once everyone has finished.
+    // Scores and the leaderboard only change once everyone has finished. (A 50 v 50 reveals as soon as the move is scored, as online.)
     const [scored] = await Promise.all([
       this.runner.evaluate(new Map([[HUMAN, { move, thinkMs, usedPowerUp }]])).then((r) => {
         this.scoringMs.push(performance.now() - t);
         return r;
       }),
-      inFinal ? Promise.resolve() : this.progress.finishAll(this.runner.alive().map((p) => p.id)),
+      inFinal ? Promise.resolve() : this.lightUp(),
     ]);
     if (this.stopped) return;
     this.scored = null;
@@ -2629,8 +2629,16 @@ export class SoloMatch implements GameView {
     // The God King's Last Stand plays out in the reveal; the next move's clock starts after it (nobody loses time).
     const revealMs = this.demo?.unseen?.() ? 0 : (this.settings.revealSeconds + this.settings.drawnMoveSeconds) * 1000 + (mine.king ? kingMoveMs(this.settings) : 0) + (mine.lastStand ? lastStandMs() : 0);
     this.moveChat(mine);
+    this.progress.rest();
     this.set({ kind: "reveal", mine, board, until: Date.now() + revealMs });
     this.timer = setTimeout(() => this.afterReveal(), revealMs);
+  }
+
+  /** The bots still thinking finish, their marks lighting up over `ms`. A 50 v 50 doesn't wait for them (Dec 31: it cost every turn 0.66 to
+   * 1.26 s, the move scored long before): the reveal takes the marks away and brings the picks not yet seen in one by one. */
+  private lightUp(ms?: number): Promise<void> {
+    const lit = this.progress.finishAll(this.runner.alive().map((p) => p.id), ms);
+    return isCrowdFifty(this) ? Promise.resolve() : lit;
   }
 
   /** Crowd 50 v 50: the other team's turn. You watch their vote come in, then see it. */
@@ -2651,11 +2659,12 @@ export class SoloMatch implements GameView {
     if (this.phase.kind !== "watching") return;
     const { board } = this.phase;
     this.set({ kind: "scoring", board, move: null, watched: true });
-    const [scored] = await Promise.all([this.runner.evaluate(new Map()), this.progress.finishAll(this.runner.alive().map((p) => p.id), 600)]);
+    const [scored] = await Promise.all([this.runner.evaluate(new Map()), this.lightUp(600)]);
     if (this.stopped) return;
     const report = this.runner.finishRound(scored.results, scored.thinkMs, scored.powerUps);
     const revealMs = (this.settings.revealSeconds + this.settings.drawnMoveSeconds) * 1000;
     this.moveChat(report.boards[0]!);
+    this.progress.rest();
     this.set({ kind: "reveal", mine: report.boards[0]!, board, until: Date.now() + revealMs });
     this.timer = setTimeout(() => this.afterReveal(), revealMs);
   }

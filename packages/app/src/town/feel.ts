@@ -155,23 +155,11 @@ export const TOWN_FEEL = {
   streetStartZoomedOut: false,
   /**
    * The street town's near side (Nov 5, the art's "nothing between the camera and you"): the buildings' fronts (and the sheds)
-   * standing more than this many squares nearer the camera than you aren't drawn, and the trees fade out over `streetTreeFade`
-   * squares nearer still. The low things there (hedges, beds, bushes) are drawn.
+   * standing more than this many squares nearer the camera than you aren't drawn. The low things there (hedges, beds, bushes) are.
    */
   streetNearCut: 0.9,
-  /**
-   * Draw only what the rows let you see (Nov 5, round 4; seen.ts): at the in and default zoom steps, the ground, the props and the
-   * buildings no straight line from your square (or the camera's) reaches past the lots are left out; the skyline's towers always show.
-   */
-  streetCull: true,
-  /**
-   * The grid's cell (squares a side; grid.ts, Nov 28, phase 4): what stands still is listed by the cell it's in, and a frame places,
-   * sorts and plans only the cells within reach of the camera.
-   */
+  /** Two of these (squares) are a side of the pieces the world engine draws the town's ground and buildings in (world-town.ts, `chunk`). */
   gridCell: 6,
-  /** A skyline tower no ray from you reaches still shows over the rows out to this far (squares); past it, it's in the haze. */
-  streetTowerReach: 8,
-  streetTreeFade: 1.5,
   /**
    * The street town's camera turn (Nov 5, round 5: the camera faces north, but for a boss home's strip, strips.ts): stepping onto or
    * off a strip eases a quarter turn over this many ms (the brief: "about 0.5 s"). (Round 4's chase camera turned at corners on it.)
@@ -250,38 +238,10 @@ export const TOWN_FEEL = {
   /** While it turns, the clouds slide this many box widths a quarter turn (the sun stays put). */
   streetTurnClouds: 1.3,
   /**
-   * The buildings' boxes (Nov 5, round 3; box-draw.ts): a roof face whose drawing would be under this many pixels across is left out
-   * (a water tank's legs from afar), and a face is drawn in one piece (not two triangles) when its last corner would land within this
-   * many pixels of where one piece puts it.
-   */
-  boxTinyPx: 3,
-  boxWholePxFine: 0.75,
-  /**
-   * A wall (a side, or a front seen at a slant) is drawn in upright strips, so its far end stands shorter than its near one: enough that
-   * its top steps at most this many pixels a strip, up to this many strips (fine: a strip costs WebGL a few vertices).
-   */
-  boxStripFine: 1.5,
-  boxStripsFine: 24,
-  /**
-   * The picture service (Nov 28, the town's structure, phase 2; picture-service.ts): what the device makes itself (a name tag, a
-   * bubble, an outfit, a ride's frames) is made and uploaded between frames, never in one.
-   * `picSliceMs`: the most one slice between two frames spends (ms). (Until then a frame spent up to `boxBakeMs`, 1.5, or 4 standing
-   * still, painting roofs ahead: every roof is the build's baked picture now.)
-   * `picRoom`: the room each group of pictures has on the GPU beyond what the loading screen puts there, in texels (a 2048 px atlas
-   * page is 4.2 million, 16 MB): the text's (55 players' tags and a few bubbles, with room to spare); the looks' (outfits, rides).
-   * When a group is full the picture least lately drawn makes room; no page is ever started again.
-   * `tagPicSizes`, `namePicSizes`: the font sizes a name tag's and a home's name's picture is made at, rising (a tag shows at 8 to 12
-   * px, a name at 12 to 20): one each, the biggest, scaled down by the GPU.
-   * `picOneSizeFrom`: the device pixel ratio from which that is so (a phone, a 2x laptop: it can't be told from a picture a size, for
-   * a seventh of the pixels). Under it (a 1x screen) a label keeps a picture for every size it shows at, as before: there small text
-   * scaled down goes dim (a tag's white on blue, 8 px: 3% of its pill's pixels fully white, 0.6% scaled), and its text is a quarter
-   * of a 2x screen's pixels anyway. docs/decisions/2026-11-28-town-picture-service.md.
+   * What the device makes itself (a name tag, a bubble, an outfit, a ride's frames) is made and uploaded between frames, never in one
+   * (engine3d.ts `between`): the most one slice between two frames spends (ms).
    */
   picSliceMs: 3,
-  picRoom: { text: 3_000_000, looks: 6_000_000 },
-  tagPicSizes: [12] as readonly number[],
-  namePicSizes: [20] as readonly number[],
-  picOneSizeFrom: 1.5,
   /**
    * The street town's loading screen (Nov 11, Eric: "loads it all in at once and then it stays there"; Town.tsx `loadTown`): the work done
    * between two of its frames (ms; the bar moves between them).
@@ -290,27 +250,24 @@ export const TOWN_FEEL = {
   /** (Dec 8) The lines of what's loading shown above the newest one, under the bar (load-steps.ts): faded, the oldest at the top. */
   loadLinesShown: 3,
   /**
-   * (Nov 28, Eric: "I don't want it to lag at all when the town loads"; "Load the town first so it doesn't lag") The warm-up: frames drawn
-   * under the loading card, each waited for on the GPU (`settle`), so the first use of the textures and shaders is paid there, until this
-   * many in a row are settled: under loadWarmSmoothMs, or at most loadWarmSettled times the quickest so far (a device slow at its steady
-   * speed). No time cap; loadWarmMaxFrames only stops a device whose frames never settle.
+   * A room's warm-up (ShopRoom.tsx; Nov 28, Eric: "I don't want it to lag at all when the town loads"): a frame drawn under the loading
+   * card is settled under loadWarmSmoothMs, or at most loadWarmSettled times the quickest so far (a device slow at its steady speed). No
+   * time cap; loadWarmMaxFrames only stops a device whose frames never settle.
    */
-  loadWarmFrames: 3,
   loadWarmSmoothMs: 20,
   loadWarmSettled: 1.3,
   loadWarmMaxFrames: 30,
   /**
-   * (Eric, Dec 8: "make it a smoother load bar") Each piece of the town's load (load-steps.ts `LOAD_3D`, `LOAD_OLD`): its weight on the
+   * (Eric, Dec 8: "make it a smoother load bar") Each piece of the town's load (load-steps.ts `LOAD_3D`): its weight on the
    * bar, its share of a load as measured, so the bar moves at about an even speed: tens of ms on an iPhone 13's screen slowed 4x
    * (Dec 8, `__townPaint().loadSteps`, a load at 4.3 to 4.5 s; the files over a local server, so on a phone's network they take longer
-   * and the bar moves by their bytes). `gpu`: the old renderer's (`?engine=old`). `result`, `room` and `roomFrame` (Dec 9): the card
+   * and the bar moves by their bytes). `result`, `room` and `roomFrame` (Dec 9): the card
    * over a building the town opens straight into (back from a tower floor, `LOAD_ROOM`): the floor's result sent, the room's code and
    * pictures, its first frames until they settle (about 0.1, 0.3 and 0.1 s headless).
    */
-  loadWeights: { files: 80, fonts: 1, place: 30, make: 45, items: 1, rides: 1, looks: 1, gpu: 100, engine: 2, pages: 38, world: 10, start: 6, upload: 69, soft: 2, meshes: 6, pools: 13, scene: 4, signs: 3, tables: 16, shaders: 95, frame: 45, result: 20, room: 60, roomFrame: 20 },
-  /** A home's floating name: how far over its roof it floats (px), and the step it drops by to keep off the buildings behind. */
+  loadWeights: { files: 80, fonts: 1, make: 45, items: 1, rides: 1, engine: 2, world: 10, start: 6, upload: 69, soft: 2, meshes: 6, pools: 13, scene: 4, signs: 3, tables: 16, shaders: 95, frame: 45, result: 20, room: 60, roomFrame: 20 },
+  /** A home's floating name: how far over its roof it floats (px). */
   nameOverRoof: 6,
-  nameDropStep: 3,
   /**
    * The "!" over the west gate while the Holiday Dungeon is open (gate-bang.ts; Eric, Dec 19): its height in squares at the gate (held
    * between `min` and `max` px, so it reads from across the plaza and never swamps the gate up close), how far over the gate's top its
@@ -343,18 +300,8 @@ export const TOWN_FEEL = {
   // ---- The far edge and the sky.
   /** From this fraction of the way to the rim, things dissolve into the sky. */
   bandStart: 0.7,
-  /** How close to the sky's color the ground gets at the rim (0 to 1). */
-  bandMix: 0.93,
-  /** How much sprites fade at the rim (0 to 1). */
-  bandFade: 0.7,
-  /** How much sprites blur in the far band (a shrink, then a stretch back). */
-  bandBlur: 2.6,
   /** A light haze with distance before the band (at the rim, before the band's own). */
   hazeNear: 0.3,
-  /** The haze strip under the horizon, as a fraction of the box's height. */
-  horizonHaze: 0.05,
-  /** Things fade in over this many squares as they come inside the rim. */
-  enterSquares: 0.5,
   /** The clouds drift this much as you walk sideways (a fraction of a square's width per square). */
   cloudParallax: 0.12,
   /** And this many pixels per square as you walk ahead. */
@@ -371,31 +318,14 @@ export const TOWN_FEEL = {
   chatNightAt: 0.5,
   /**
    * Snow (snow.ts; on by settings.ts `SNOW` or `?snow=1`). `ground`: how far each ground's colors go toward `groundColor` (the board's
-   * streets and the paving less, trodden; the grass and the gardens most). `cover`: how far a roof's texels and a hedge's top go toward
-   * `color` (the shader's `u_snow`; its darkest texels, the ink edge, kept), and `cap` the tops of things (a prop's texels
-   * with clear above them, `capTexels` deep). The look of the hour is the sky's tint over it all. The snowfall: one flake a `flakeArea`
-   * CSS pixels of the box, at most `flakesMax`; none with reduced motion. Each falls `fallMin` to `fallMax` px/s by its depth, sways
-   * `sway` px/s at `swayHz`, drifts `wind` px/s, `sizeMin` to `sizeMax` px, `alphaMin` to `alphaMax`; `turnSlide` as `streetTurnClouds`.
+   * streets and the paving less, trodden; the grass and the gardens most). `cover`: how far a roof and a hedge's top go toward `color`.
+   * The look of the hour is the sky's tint over it all.
    */
   snow: {
     ground: { board: 0.6, home: 0.7, paving: 0.55, grass: 0.95, garden: 0.95 },
     groundColor: [236, 242, 248],
     color: [244, 248, 252],
     cover: 0.86,
-    cap: 0.95,
-    capTexels: 4,
-    flakeArea: 2000,
-    flakesMax: 220,
-    fallMin: 16,
-    fallMax: 48,
-    sway: 12,
-    swayHz: 0.25,
-    wind: 5,
-    sizeMin: 1.4,
-    sizeMax: 3.4,
-    alphaMin: 0.5,
-    alphaMax: 0.95,
-    turnSlide: 0.5,
   },
   /** The sun or the moon (where it stands across the box is each look's `sunX`): its radius (a fraction of the box's smaller side)... */
   sunSize: 0.085,
@@ -544,10 +474,8 @@ export const TOWN_FEEL = {
   /** The flicker of the lights marked `flicker` (candles, lanterns, torches): how deep at most (0: none), and how slow (ms a sway). No blinking. */
   lightFlicker: 0.16,
   lightFlickerMs: 700,
-  /** The light layer is cleared and laid on the world in tiles this many CSS pixels square: only the tiles a light touches. */
-  lightTilePx: 64,
 
-  // ---- The world engine's look (`/town?engine=3d`; Dec 7, Eric: "if we're doing this on the new engine, you'd think we would actually
+  // ---- The world engine's look (Dec 7, Eric: "if we're doing this on the new engine, you'd think we would actually
   // be able to even improve on the look a little bit ... make it look a bit nicer and feel like the animation, the lighting ...
   // that's the point of designing your own engine, is that you can have total control"). Each a switch of its own: set one false and
   // the 3D town draws without it. `?look=` tries them on a page: `?look=none`, or the ones to keep on (`?look=pools+glow`).
@@ -587,13 +515,6 @@ export const TOWN_FEEL = {
     dusk: { lit: [1.16, 1.02, 0.84], shade: [0.82, 0.84, 1.0] },
     night: { lit: [1.0, 1.04, 1.14], shade: [0.84, 0.86, 0.96] },
   } as Record<"dawn" | "day" | "dusk" | "night", { lit: readonly [number, number, number]; shade: readonly [number, number, number] }>,
-
-  // ---- The world's edge.
-  /** A dark line along the world's rim instead of the haze alone (Eric was curious; off by default)... */
-  rimLine: false,
-  /** ...its color and width (CSS pixels). */
-  rimLineColor: "#1f2530",
-  rimLineWidth: 2,
 
   // ---- The bosses.
   /** A boss stands still this long between walks (a random time between the two). */
@@ -737,8 +658,6 @@ export const TOWN_FEEL = {
   farHaze: 0.7,
   /** A house's pixels per square (the tent, 144 pixels wide, is about 3.9 squares). */
   housePxPerSquare: 37,
-  /** A square drawn less than this many pixels tall (far off) gets no seam: it's barely visible there, and it halves the work. */
-  seamMinPx: 7,
   /** Name tags hide past this fraction of the way to the rim. */
   tagFar: 2 / 3,
   /**
@@ -781,13 +700,6 @@ export const TOWN_FEEL = {
   nameFullAt: 2,
   /** It rises this many pixels as it fades in. */
   nameRise: 6,
-  /** The game writes each home's name on its sign board, in its own small pixel capitals (sign-font.ts)... */
-  signNames: true,
-  /**
-   * ...when its letters would be at least this many CSS pixels tall (else the board stays blank). (Slice 1: 6, in the
-   * game's Press Start 2P, a font twice as wide: the meadow's sign stayed blank at the zoomed-out view.)
-   */
-  signMinCap: 4.5,
 
   // ---- The statues (Eric, Oct 26: "when you walk up to their statue it zooms in close and on the statue their quote
   // renders in on the structure supporting their statue").
@@ -850,13 +762,8 @@ export const TOWN_FEEL = {
   // dims evenly, one bold gold border lies exactly on the square's edge (over its seam), a soft glow outside it only.
   // (Slice 4 also sank the face 0.05 squares and shrank it 0.07, with its far wall in shadow and a fine darker inner
   // line on the border: gone.)
-  /** While the finger is down, the pressed square's face dims evenly by this much (0 to 1). (Slice 4: 0.16, and twice that in the hole.) */
-  pressDarken: 0.12,
-  /** Its border is this bold: this many squares wide (at least `pressBorderMinPx` pixels), centered on the edge... */
+  /** The pressed square's border is this bold: this many squares wide, centered on the edge. */
   pressBorder: 0.1,
-  pressBorderMinPx: 4,
-  /** ...glowing this many pixels round, outside the square only (a blur, drawn only while a square is pressed or pulsing). */
-  pressGlowPx: 14,
   /** The border's gold (the game's soft gold); and the ring's line and your destination's mark. */
   pressColor: "#ffd76a",
   pressEdge: "#c9962a",
@@ -864,8 +771,6 @@ export const TOWN_FEEL = {
   pulseColor: "#fff1b8",
   pulseWiden: 0.4,
   pulseMs: 300,
-  /** A home's card (slice 4) stands this many pixels over the building's top, above its floating name. */
-  cardOverName: 30,
   /** Your destination's mark (a small gold ring on its square, until you arrive): this share of a square across. */
   targetSize: 0.5,
 
@@ -882,10 +787,9 @@ export const TOWN_FEEL = {
 
   // ---- The chess tables' games (Oct 27; Eric: "random moves back and forth … pieces disappearing … every 7 or 8 moves, it
   // just resets the boards back"). Look only: no rules, white and black in turn, each piece a step or three forward.
-  /** A move every this many ms, sliding over this many ms (a small hop as it goes), a taken piece fading over this many. */
+  /** A move every this many ms, sliding over this many ms, a taken piece fading over this many. */
   tableMoveMs: 1100,
   tableSlideMs: 350,
-  tableHop: 0.05,
   tableTakeMs: 260,
   /** After this many moves the pieces go back to their start and, this many ms later, play again. */
   tableMoves: 8,
@@ -893,8 +797,6 @@ export const TOWN_FEEL = {
   /** A waiting table's ring under its free stool: this many squares across its radius, pulsing over this many ms. */
   tableRingR: 0.36,
   tableRingPulseMs: 420,
-  /** Its pieces and clock aren't drawn this far into the far band (0 to 1): there they'd be specks. */
-  tableFarCut: 0.5,
   /**
    * A table's board is lifted onto its picture in the camera's true perspective, which near the camera (low on the
    * screen) makes it grow without bound against the picture, a cut-out (Oct 28: Eric's warped boards). Where lifting

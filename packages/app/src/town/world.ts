@@ -688,7 +688,7 @@ export class Walker {
    * screen (away: its back), 2 down (toward you: its front). Standing, the one it last walked in. Up the screen is `rowsUp`'s way.
    */
   view: 0 | 1 | 2 = 0;
-  /** The way it last walked on the world's squares (east, north): the street town's chase camera turns it into a view (render.ts). */
+  /** The way it last walked on the world's squares (east, north): the street town's chase camera turns it into a view (engine3d.ts). */
   wdc = 0;
   wdr = 1;
   /**
@@ -926,7 +926,7 @@ export interface Person {
   rating?: number;
   /** A real player in the town, from the server's list (here-net.ts `applyHere`): `home` once they've left. */
   remote?: boolean;
-  /** Away (no input for TOWN_AFK.zzzAfterSec): a "zzz" floats over the pawn (render.ts). Yours too. */
+  /** Away (no input for TOWN_AFK.zzzAfterSec): a "zzz" floats over the pawn (engine3d.ts). Yours too. */
   zzz?: boolean;
   /**
    * Playing a ranked 1 v 1 at a park table (the server's: here-net.ts `applyTables`, Nov 27): its game's code. Seated on its stool for as
@@ -976,7 +976,7 @@ export interface Boss {
   walker: Walker;
   /** When it next walks (null: pick a pause). */
   nextAt: number | null;
-  /** Whether it was drawn on screen, near enough to talk, last frame (render.ts sets it). */
+  /** Whether it was drawn on screen, near enough to talk, last frame (engine3d.ts sets it). */
   onScreen: boolean;
   /** Held where it is (its card is open): it doesn't roam off. */
   held: boolean;
@@ -986,7 +986,7 @@ export interface Boss {
    * line starts); null: not picked yet.
    */
   nextLine: string | null;
-  /** Whether that line's bubble is made (false as the line is picked; render.ts sets it as it draws the boss on screen): it talks only then. */
+  /** Whether that line's bubble is made (false as the line is picked; engine3d.ts sets it as it draws the boss on screen): it talks only then. */
   lineReady: boolean;
 }
 
@@ -1704,7 +1704,7 @@ function updateSpeech(t: Town, now: number): void {
 /**
  * The line each boss on screen says next, as its bubble shows it, picked once its last is said (a stand-in has none: it talks only
  * when you Talk to him), never the one it said last. Known before it's said (Nov 28, the town's structure, phase 2), so the town
- * makes its bubble's picture ahead (render.ts, which says once it's made: `lineReady`) and the line starts with its bubble there.
+ * makes its bubble's picture ahead (engine3d.ts, which says once it's made: `lineBubble`) and the line starts with its bubble there.
  * Picked here, first thing in the tick, never in the draw (the review of phase 2: the draw took the town's random numbers, so a
  * warm-up frame more or less changed the bots' walks for a seed). With the bosses hushed (a test's switch) no line is coming: none.
  */
@@ -1726,14 +1726,14 @@ function pickLines(t: Town): void {
 
 /**
  * One of the server's (a real player, or a ranked game's player at a table: `remote`) who has left the town: `home` until the server
- * lists them again. The pictures made for them go with them (render.ts `forgetTags`, `forgetLook`). A bot at home is only taking
+ * lists them again. The pictures made for them go with them. A bot at home is only taking
  * its turn: it comes back out, and keeps its own.
  */
 export const hasLeft = (p: Pick<Person, "remote" | "home">): boolean => !!p.remote && p.home;
 
 /**
- * (render.ts, each frame it draws a boss on screen with a line coming) Whether that line's bubble is made (`ready`), or can't be for
- * now (`failed`: its picture's maker threw, picture-service.ts `failedNow`). A failed one's line is given up: the next tick picks
+ * (engine3d.ts, each frame it draws a boss on screen with a line coming) Whether that line's bubble is made (`ready`), or can't be for
+ * now (`failed`: its picture's maker threw). A failed one's line is given up: the next tick picks
  * the boss another, and it says that one once its bubble is made. Until Nov 28 a boss waited for a failed bubble for the rest of
  * the visit, saying nothing (the delta review of phase 2: a phone out of canvas memory for a moment).
  */

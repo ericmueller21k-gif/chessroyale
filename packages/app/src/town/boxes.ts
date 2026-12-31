@@ -4,15 +4,13 @@
  * (the 16 homes, the everyday ones on the rows and behind them, the gardens' sheds and hedges) is a box: its front, its two side
  * walls, a back wall on three homes, its roof faces.
  *
- * This file is the geometry and the frame's plan, no canvas: where each box stands (`STREET_BOXES`), which sides a neighbour at least
- * as tall covers (skipped), each roof face's points, normal and texture frame (`geomOf`), how a face and a wall are lit (the art's
- * formula), and each frame what of a box shows and how (`planBox`: the parts' depths for the drawing order, the faces turned away
- * and the tiny ones left out, far to near, each in one piece or two triangles, the walls' strips). box-draw.ts draws the plan.
+ * This file is the geometry, no canvas: where each box stands (`STREET_BOXES`), which sides a neighbour at least as tall covers
+ * (skipped), each roof face's points, normal and texture frame (`geomOf`), and how a face and a wall are lit (the art's formula).
  *
  * Squares (c, r) and positions (x, y) as world.ts: x east, y north, a square's middle at whole numbers. A box's own space (the art's):
  * `u` a column of its front picture (px), `t` 0 at the front line to 1 at the back, `h` px up; 37 px a square.
  */
-import { TOWN_W, newPt, proj, toCam, wrapF, wrapFX, wrapFY, type View } from "./camera.ts";
+import { TOWN_W, wrapF } from "./camera.ts";
 import { TOWN_FEEL } from "./feel.ts";
 import { building } from "./buildings.ts";
 import { HEDGE, hedgeFront, hedgeTop, shed } from "./dressing.ts";
@@ -23,14 +21,10 @@ import { wallArt } from "./wall.ts";
 import { DUNGEON_GATE, type GateDress } from "./dungeon-gate.ts";
 import { PORTAL_BOX, ringBox } from "./houses/coliseum-ring.ts";
 import { homePx, type Facing } from "./rows.ts";
-import { RING_PX, WALL_H } from "./houses/coliseum-shape.ts";
-import type { Face, RoofTex, SideArt, TownBox } from "./town-kit.ts";
+import type { SideArt, TownBox } from "./town-kit.ts";
 import { frameKeys, type Character } from "../characters/sprite.ts";
 import type { HomeId } from "./world.ts";
-import { affine, DARK_SIDE, lightStep, type Step } from "./kit/prims.ts";
-import { DARK_SHADE, faceLight, faceStep, geomOf, pxOf, SQ, wallShade, worldNormal, type BoxGeom, type FaceGeom } from "./box-geom.ts";
-
-export { affine };
+import { pxOf, SQ } from "./box-geom.ts";
 
 
 /** What a box is: a boss's home, an everyday building on a row, a bigger one behind the rows, a garden's shed or a square of hedge. */
@@ -67,82 +61,11 @@ export interface BoxInst {
   /** A run of hedge: every prop it stands for (the first, `prop`, draws it). */
   props: number[];
   /**
-   * (Nov 6) Drawn even where the rows hide it (render.ts's culling): a front of the row back to back behind a home with no side walls (a
+   * (Nov 6) Drawn even where the rows hide it: a front of the row back to back behind a home with no side walls (a
    * dome or a slope to the ground: Ginger's igloo, Hollow's peak). Seen past the home's curve from along its street, it fills what would
    * otherwise show sky.
    */
   open?: boolean;
-  /** (Dec 6, the render pass) What of its plan never changes, worked out the first time it's planned (`preOf`). */
-  pre?: BoxPre;
-}
-
-/**
- * (Dec 6, the render pass) A box's points and normals in the world, the same every frame: worked out once (they were worked out again
- * for every box planned, every frame the camera moved: `boxPoint` about 4,000 times a frame), the same numbers as before.
- */
-interface BoxPre {
-  box: TownBox;
-  g: BoxGeom;
-  /** Each roof face's corners (x, y, x, y…), its middle, and its normal (east, north). */
-  pts: Float64Array[];
-  mx: Float64Array;
-  my: Float64Array;
-  nx: Float64Array;
-  ny: Float64Array;
-  /** The walls (front, left, right, back), each's foot's two ends (x0, y0, x1, y1) and its normal (x, y), 6 numbers a wall; the roof's middle. */
-  walls: Float64Array;
-  roofX: number;
-  roofY: number;
-}
-/** The walls' feet in a box's own space (u0, t0, u1, t1) and their normals (own frame), as planBox plans them: front, left, right, back. */
-function wallFeet(B: TownBox): number[][] {
-  const x0 = B.body.x0;
-  const x1 = B.body.x1;
-  return [
-    [0, 0, B.front.w, 0, 0, -1],
-    [x0, 1, x0, 0, -1, 0],
-    [x1, 0, x1, 1, 1, 0],
-    B.back ? [x0, 1, x1, 1, 0, -1] : [x1, 1, x0, 1, 0, 1],
-  ];
-}
-function preOf(b: BoxInst, box: TownBox): BoxPre {
-  if (b.pre?.box === box) return b.pre;
-  const g = geomOf(box);
-  const p = { x: 0, y: 0 };
-  const n = { x: 0, y: 0 };
-  const F = g.faces.length;
-  const pre: BoxPre = { box, g, pts: [], mx: new Float64Array(F), my: new Float64Array(F), nx: new Float64Array(F), ny: new Float64Array(F), walls: new Float64Array(24), roofX: 0, roofY: 0 };
-  g.faces.forEach((fg, i) => {
-    const a = new Float64Array(fg.n * 2);
-    for (let k = 0; k < fg.n; k++) {
-      boxPoint(b, box, fg.u[k]!, fg.t[k]!, p);
-      a[2 * k] = p.x;
-      a[2 * k + 1] = p.y;
-    }
-    pre.pts.push(a);
-    boxPoint(b, box, fg.cu, fg.ct, p);
-    pre.mx[i] = p.x;
-    pre.my[i] = p.y;
-    worldNormal(b, fg.nx, fg.ny, n);
-    pre.nx[i] = n.x;
-    pre.ny[i] = n.y;
-  });
-  wallFeet(box).forEach(([u0, t0, u1, t1, nbx, nby], j) => {
-    const w = pre.walls;
-    boxPoint(b, box, u0!, t0!, p);
-    w[j * 6] = p.x;
-    w[j * 6 + 1] = p.y;
-    boxPoint(b, box, u1!, t1!, p);
-    w[j * 6 + 2] = p.x;
-    w[j * 6 + 3] = p.y;
-    worldNormal(b, nbx!, nby!, n);
-    w[j * 6 + 4] = n.x;
-    w[j * 6 + 5] = n.y;
-  });
-  boxPoint(b, box, (box.body.x0 + box.body.x1) / 2, 0.5, p);
-  pre.roofX = p.x;
-  pre.roofY = p.y;
-  return (b.pre = pre);
 }
 
 /**
@@ -406,280 +329,6 @@ export function coverSides(boxes: BoxInst[]): void {
 // ---- The roof faces' geometry and the light: box-geom.ts (Nov 23: on their own, so the paint workers load them without the town's art).
 export { DARK_SHADE, faceLight, faceStep, geomOf, wallShade, worldNormal, type BoxGeom, type FaceGeom } from "./box-geom.ts";
 
-// ---- The frame's plan.
-
-/** A wall this frame: its foot's two ends on screen (x, y, k at its picture's left and right edges), its depth, strips, shade. */
-export interface WallPlan {
-  on: boolean;
-  x0: number;
-  y0: number;
-  k0: number;
-  x1: number;
-  y1: number;
-  k1: number;
-  /** The camera-frame offset of its middle (across, ahead): its place in the drawing order, its fade. */
-  dx: number;
-  dz: number;
-  strips: number;
-  shade: number;
-  /** Its light: the base, or one ramp step darker (a side turned right, `DARK_SHADE`). */
-  step: Step;
-  /** The part of its picture drawn (0..1 along it): all of it, or (a wall running past the camera, the chase camera's rows) only what's in front of it. */
-  s0: number;
-  s1: number;
-}
-/** A roof face this frame: on screen (its corners' x, y), its depth, in one piece or in triangles. */
-export interface FacePlan {
-  on: boolean;
-  x: Float64Array;
-  y: Float64Array;
-  dz: number;
-  whole: boolean;
-}
-export interface BoxPlan {
-  /** Anything of it drawn this frame. */
-  on: boolean;
-  front: WallPlan;
-  left: WallPlan;
-  right: WallPlan;
-  back: WallPlan;
-  faces: FacePlan[];
-  /** The faces drawn, far to near (indices into faces), and how many. */
-  order: Int16Array;
-  nOrder: number;
-  /** The roof's place in the drawing order (its middle, a hair nearer than the sides so it's drawn over them), its middle's offset. */
-  roofDx: number;
-  roofDz: number;
-  /** How the roof's faces are lit (the camera's heading turns the light), and each wall's shade, this frame. */
-  light: Float64Array;
-  /** The box's highest point on screen (its roof's, or its front's top) and its eave's (where a home's name may drop to); its box. */
-  topY: number;
-  eaveY: number;
-  minX: number;
-  maxX: number;
-  minY: number;
-  maxY: number;
-}
-const newWall = (): WallPlan => ({ on: false, x0: 0, y0: 0, k0: 0, x1: 0, y1: 0, k1: 0, dx: 0, dz: 0, strips: 1, shade: 0, step: 0, s0: 0, s1: 1 });
-/** A wall is cut this far (squares) in front of the camera: what's nearer (or behind it) isn't drawn. */
-const NEAR = 0.6;
-export function newPlan(box: TownBox): BoxPlan {
-  const n = Math.max(geomOf(box).faces.length, 1);
-  return {
-    on: false, front: newWall(), left: newWall(), right: newWall(), back: newWall(),
-    faces: Array.from({ length: n }, () => ({ on: false, x: new Float64Array(4), y: new Float64Array(4), dz: 0, whole: false })),
-    order: new Int16Array(n), nOrder: 0, roofDx: 0, roofDz: 0, light: new Float64Array(n),
-    topY: 0, eaveY: 0, minX: 0, maxX: 0, minY: 0, maxY: 0,
-  };
-}
-
-// (Points made by `newPt`, not literals: camera.ts `Pt`, Dec 6.)
-const pa = newPt();
-const pb = newPt();
-const cq = { dx: 0, dz: 0 };
-const fdz = new Float64Array(64);
-// (The box being planned: module state, so planning a frame allocates nothing.)
-let P: BoxPlan;
-let BI: BoxInst;
-let BX: TownBox;
-let PRE: BoxPre;
-let V: View;
-// (The box being planned's offsets and near cut: 0, 1 and 2. In a typed array, not module `let`s, Nov 27: a module variable holding a
-// fraction is a new boxed number each time it's set, three a box a frame, a few hundred boxes: much of walking's garbage.)
-const OFF = new Float64Array(3);
-/** A world point of the box being planned into the camera's frame (`cq`). */
-const atCam = (x: number, y: number) => toCam(V, x + OFF[0]!, y + OFF[1]!, cq);
-function grow(x: number, y: number): void {
-  if (x < P.minX) P.minX = x;
-  if (x > P.maxX) P.maxX = x;
-  if (y < P.minY) P.minY = y;
-  if (y > P.maxY) P.maxY = y;
-}
-/** A wall of the box being planned: wall `j` of its `BoxPre` (its foot's ends in the world and its normal), its picture `ch`. */
-function planWall(w: WallPlan, ch: Character | null, j: number, extraShade: number): void {
-  w.on = false;
-  if (!ch) return;
-  const v = V;
-  const W = PRE.walls;
-  atCam(W[j * 6]!, W[j * 6 + 1]!);
-  const ax = cq.dx;
-  const az = cq.dz;
-  atCam(W[j * 6 + 2]!, W[j * 6 + 3]!);
-  w.dx = (ax + cq.dx) / 2;
-  w.dz = (az + cq.dz) / 2;
-  if (Math.max(az, cq.dz) < OFF[2]!) return;
-  // (A wall running past the camera, a row's beside you: only its part in front of the camera, cut where it passes the near plane.)
-  let bx = cq.dx;
-  let bz = cq.dz;
-  let ax2 = ax;
-  let az2 = az;
-  // (The Colosseum's ring and portal, the north edge round: cut nearer, as near as the projection holds (a hair over 0.5 deep at the
-  // ground), so a stretch you stand beside on the plaza, looking along it, runs on to the box's edge: no gap into the ring.)
-  const solid = BI.kind === "ring" || BI.kind === "portal";
-  const zn = (solid ? Math.max(0.05, (0.56 - v.h * v.sn) / v.cs) : NEAR) - v.back;
-  w.s0 = 0;
-  w.s1 = 1;
-  if (az2 < zn && bz < zn) return;
-  if (az2 < zn) {
-    const s = (zn - az) / (bz - az);
-    w.s0 = s;
-    ax2 = ax + (bx - ax) * s;
-    az2 = zn;
-  } else if (bz < zn) {
-    const s = (zn - az) / (bz - az);
-    w.s1 = s;
-    bx = ax + (bx - ax) * s;
-    bz = zn;
-  }
-  if (!proj(v, ax2, az2, 0, pa) || !proj(v, bx, bz, 0, pb)) return;
-  // Seen from the front only: its picture runs left to right on screen.
-  if (pb.x - pa.x < 0.5) return;
-  // (A bigger box's picture: its k scaled, so a picture pixel is k / 37 screen pixels wherever a wall is drawn.)
-  const kk = SQ / pxOf(BX);
-  pa.k *= kk;
-  pb.k *= kk;
-  const h0 = (ch.h * pa.k) / SQ;
-  const h1 = (ch.h * pb.k) / SQ;
-  if (pa.x > v.W + 2 || pb.x < -2 || Math.min(pa.y - h0, pb.y - h1) > v.H || Math.max(pa.y, pb.y) < 0) return;
-  w.x0 = pa.x;
-  w.y0 = pa.y;
-  w.k0 = pa.k;
-  w.x1 = pb.x;
-  w.y1 = pb.y;
-  w.k1 = pb.k;
-  // Strips: each a step in its top of about `boxStripFine` px at most, and at least 2 px wide.
-  const f = TOWN_FEEL;
-  const dh = Math.abs(h1 - h0);
-  w.strips = dh < 0.75 ? 1 : Math.max(1, Math.min(f.boxStripsFine, Math.ceil(dh / f.boxStripFine), Math.ceil((pb.x - pa.x) / 2)));
-  w.shade = Math.min(0.6, wallShade(W[j * 6 + 4]!, W[j * 6 + 5]!, v.hc, v.hs) + extraShade);
-  w.step = w.shade >= DARK_SHADE ? -1 : 0;
-  w.on = true;
-  P.on = true;
-  grow(pa.x, pa.y);
-  grow(pb.x, pb.y);
-  grow(pa.x, pa.y - h0);
-  grow(pb.x, pb.y - h1);
-}
-
-/**
- * What of box `b` (its art `box`) shows this frame from the camera `v` focused on (camX, camY), and how, into `p`: walls in fine strips
- * (WebGL, where a strip costs a few vertices). `cut`: nothing nearer than this (camera-frame squares ahead) is drawn (the near side:
- * nothing between the camera and you). Allocates nothing.
- */
-export function planBox(p: BoxPlan, b: BoxInst, box: TownBox, v: View, camX: number, camY: number, cut: number): void {
-  const pre = preOf(b, box);
-  const g = pre.g;
-  P = p;
-  BI = b;
-  BX = box;
-  PRE = pre;
-  V = v;
-  OFF[2] = cut;
-  // Every point from the camera, the nearest way round the wrap from the box's front line's middle.
-  OFF[0] = wrapFX(b.fx - camX) - b.fx;
-  OFF[1] = wrapFY(b.fy - camY) - b.fy;
-  p.on = false;
-  p.minX = p.minY = Infinity;
-  p.maxX = p.maxY = -Infinity;
-  p.topY = Infinity;
-  p.eaveY = Infinity;
-  const B = box;
-  // The front (its whole picture, fences and signs too), the sides from the body's edges, the back (`wallFeet`).
-  planWall(p.front, B.front, 0, 0);
-  planWall(p.left, b.hideL ? null : (B.left?.ch ?? null), 1, 0);
-  planWall(p.right, b.hideR ? null : (B.right?.ch ?? null), 2, 0);
-  if (B.back) planWall(p.back, B.back.ch, 3, 0.18);
-  else planWall(p.back, B.rear?.ch ?? null, 3, 0.1);
-  // The roof's place in the order: its middle, a hair nearer than the sides' (drawn over them).
-  atCam(pre.roofX, pre.roofY);
-  p.roofDx = cq.dx;
-  p.roofDz = cq.dz - 0.001;
-  let nOrd = 0;
-  const faces = g.faces;
-  const f = TOWN_FEEL;
-  // (A stretch of the Colosseum's ring with the camera lower than its rim: its rim, seats and podium are hidden behind its outer wall, so
-  // they're left out rather than drawn and covered.)
-  const bowl = BI.kind !== "ring" || v.h > WALL_H / RING_PX;
-  const bpx = pxOf(box);
-  for (let i = 0; i < faces.length; i++) {
-    const fg = faces[i]!;
-    const fp = p.faces[i]!;
-    fp.on = false;
-    if (!bowl) continue;
-    // Turned away from the camera (its outward normal; the camera stands `back` behind its focus, `h` up)?
-    const nwx = pre.nx[i]!;
-    const nwy = pre.ny[i]!;
-    const ncx = nwx * v.hc - nwy * v.hs;
-    const ncz = nwx * v.hs + nwy * v.hc;
-    const pts = pre.pts[i]!;
-    atCam(pts[0]!, pts[1]!);
-    if (-cq.dx * ncx + (-v.back - cq.dz) * ncz + (v.h - fg.h[0]! / bpx) * fg.nz <= 0) continue;
-    // Its corners on screen (a point h px up drawn h k / 37 over its foot), its nearest depth.
-    let ok = true;
-    let x0s = Infinity;
-    let x1s = -Infinity;
-    let y0s = Infinity;
-    let y1s = -Infinity;
-    let dzMin = Infinity;
-    for (let k = 0; k < fg.n; k++) {
-      atCam(pts[2 * k]!, pts[2 * k + 1]!);
-      if (!proj(v, cq.dx, cq.dz, 0, pa)) {
-        ok = false;
-        break;
-      }
-      if (cq.dz < dzMin) dzMin = cq.dz;
-      const x = pa.x;
-      const y = pa.y - (fg.h[k]! * pa.k) / bpx;
-      fp.x[k] = x;
-      fp.y[k] = y;
-      if (x < x0s) x0s = x;
-      if (x > x1s) x1s = x;
-      if (y < y0s) y0s = y;
-      if (y > y1s) y1s = y;
-    }
-    if (!ok || dzMin < cut) continue;
-    if (x1s < 0 || x0s > v.W || y1s < 0 || y0s > v.H) continue;
-    // Tiny on screen (a tank's leg from afar): left out.
-    if (Math.min(x1s - x0s, y1s - y0s) < f.boxTinyPx && Math.max(x1s - x0s, y1s - y0s) < 4 * f.boxTinyPx) continue;
-    atCam(pre.mx[i]!, pre.my[i]!);
-    fp.dz = cq.dz;
-    // In one piece when the affine through its first, second and last corners puts a quad's third within a pixel of where it is.
-    // (A hedge's top is thin: always one piece. So is any face that isn't four-cornered: the two halves, box-draw.ts `halves`, are a
-    // quad's, and a fifth corner's part would be drawn through the wrong half's affine.)
-    fp.whole = fg.n !== 4 || b.kind === "hedge" || wholeFits(fg, fp) < f.boxWholePxFine;
-    fp.on = true;
-    p.light[i] = faceLight(nwx, nwy, fg.nz, v.hc, v.hs);
-    fdz[nOrd] = fp.dz;
-    p.order[nOrd++] = i;
-    grow(x0s, y0s);
-    grow(x1s, y1s);
-    if (y0s < p.topY) p.topY = y0s;
-  }
-  // Far to near (a few faces: insertion).
-  for (let a = 1; a < nOrd; a++) {
-    const o = p.order[a]!;
-    const d = fdz[a]!;
-    let j = a - 1;
-    while (j >= 0 && fdz[j]! < d) {
-      p.order[j + 1] = p.order[j]!;
-      fdz[j + 1] = fdz[j]!;
-      j--;
-    }
-    p.order[j + 1] = o;
-    fdz[j + 1] = d;
-  }
-  p.nOrder = nOrd;
-  if (nOrd) p.on = true;
-  // Its top and its eave on screen, over its front line's middle: the front's solid top (or the roof's, higher), its eave.
-  if (p.front.on) {
-    const k = (p.front.k0 + p.front.k1) / 2 / SQ;
-    const fy = (p.front.y0 + p.front.y1) / 2;
-    p.topY = Math.min(p.topY, fy - solidTop(B) * k);
-    const eave = Math.max(eaveOf(B.left), eaveOf(B.right)) || minFrontRoof(g);
-    p.eaveY = fy - Math.min(eave, solidTop(B)) * k;
-  }
-}
-
 /**
  * How tall a box's front stands (px over its foot), not counting thin things over it (a chimney's smoke, a flag): its first row from the
  * top whose drawn pixels span a fifth of its body (first frame). Worked out once a picture.
@@ -687,10 +336,6 @@ export function planBox(p: BoxPlan, b: BoxInst, box: TownBox, v: View, camX: num
 const solidTops = new WeakMap<TownBox, number>();
 /** (Nov 27) Each front's first frame's drawn pixels (1 a pixel, row by row), shared by every box with that front. */
 const frontPixels = new WeakMap<object, Uint8Array>();
-/** (Nov 28) A box's solid top as a visit on this build and layout worked it out (Town.tsx keeps them for the next visit). */
-export function setSolidTop(box: TownBox, t: number): void {
-  solidTops.set(box, t);
-}
 export function solidTop(box: TownBox): number {
   let t = solidTops.get(box);
   if (t === undefined) {
@@ -716,24 +361,6 @@ export function solidTop(box: TownBox): number {
   }
   return t;
 }
-
-/** The lowest height (px) a roof face reaches on the front line (the eave of a box with no side walls). */
-function minFrontRoof(g: BoxGeom): number {
-  let m = Infinity;
-  for (const fg of g.faces) for (let k = 0; k < fg.n; k++) if (fg.t[k]! < 0.05) m = Math.min(m, fg.h[k]!);
-  return m === Infinity ? 0 : m;
-}
-
-/** How far (px) a quad's third corner lands from where the affine through its other three puts it. */
-export function wholeFits(fg: FaceGeom, fp: FacePlan): number {
-  if (fg.n !== 4) return 0;
-  const m = affine(fg.tx[0]!, fg.ty[0]!, fp.x[0]!, fp.y[0]!, fg.tx[1]!, fg.ty[1]!, fp.x[1]!, fp.y[1]!, fg.tx[3]!, fg.ty[3]!, fp.x[3]!, fp.y[3]!, AF);
-  if (!m) return Infinity;
-  const X = AF[0]! * fg.tx[2]! + AF[2]! * fg.ty[2]! + AF[4]!;
-  const Y = AF[1]! * fg.tx[2]! + AF[3]! * fg.ty[2]! + AF[5]!;
-  return Math.sqrt((X - fp.x[2]!) ** 2 + (Y - fp.y[2]!) ** 2);
-}
-const AF = new Float64Array(6);
 
 /** (Tests) Squares in the world: N. */
 export const WORLD = TOWN_W;

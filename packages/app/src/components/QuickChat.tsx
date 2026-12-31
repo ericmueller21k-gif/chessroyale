@@ -13,7 +13,7 @@ import { openProfile } from "../profile-nav.ts";
 import { MiniTower } from "./MiniTower.tsx";
 import { ChatText, EmojiPicker, sayLabel } from "../chat-emoji.tsx";
 import { TYPE_LOCK_TEXT, chatOn, setChatOn } from "../chat-on.ts";
-import { useTurnChatOn } from "./ChatOptIn.tsx";
+import { turnChatOn } from "./ChatOptIn.tsx";
 import { UserIcon } from "./PixelIcon.tsx";
 import { useMedia, useRedrawOn } from "../hooks.ts";
 import { DEFAULT_ICON } from "../glyph-art.ts";
@@ -164,7 +164,6 @@ function ChatFeed({ people, chat, scroll, teams, onName, hint, empty }: { people
  * off, sees the same field greyed with why (`lock`); with the opt-in off a tap on it turns chat on (the notice first, once).
  */
 function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { chat: MatchChat; focus?: boolean; onSent?: () => void; lock?: "wait" | "off" | "guest" | null; post?: boolean }) {
-  const turnOn = useTurnChatOn();
   // (What's open and typed is the chat's, not this bar's: each phase's screen draws a bar of its own, Dec 19. `MatchChat.typeBar`.)
   const [, redraw] = useState(0);
   const kept = chat.typeBar;
@@ -245,7 +244,7 @@ function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { c
         {lock === "off" ? (
           // (Chat's opt-in off: the field's place is a tap that turns it on, the notice first once.)
           // (Its short words fit the narrowest column, a tablet across's; a screen reader hears the whole line.)
-          <button type="button" class="qtype-field qtype-lock" aria-label={why ?? undefined} onClick={turnOn.ask}>
+          <button type="button" class="qtype-field qtype-lock" aria-label={why ?? undefined} onClick={turnChatOn}>
             <Fit k="chat.turnOn" />
           </button>
         ) : (
@@ -300,7 +299,6 @@ function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { c
           </svg>
         </button>
       </form>
-      {turnOn.notice}
     </div>
   );
 }
@@ -728,7 +726,6 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
 function ChatOptions({ people, chat, onDone }: { people: ChatPeople; chat: MatchChat; onDone: () => void }) {
   useRedrawOn(onPrefsChange);
   const muted = chat.mutedIds();
-  const turnOn = useTurnChatOn();
   return (
     <>
       <label class="qopt">
@@ -738,11 +735,10 @@ function ChatOptions({ people, chat, onDone }: { people: ChatPeople; chat: Match
       {/* Typed chat's opt-in (Nov 7): players' typed messages here too; the notice once, as in the global chat and Settings. */}
       {CHAT_TYPED && (
         <label class="qopt">
-          <input type="checkbox" checked={!!chatOn()} disabled={chatOn() === null} onChange={(e) => ((e.target as HTMLInputElement).checked ? turnOn.ask() : void setChatOn(false))} />
+          <input type="checkbox" checked={!!chatOn()} disabled={chatOn() === null} onChange={(e) => ((e.target as HTMLInputElement).checked ? turnChatOn() : void setChatOn(false))} />
           <span>{t("chat.typed")}</span>
         </label>
       )}
-      {turnOn.notice}
       <div class="qopt-muted">
         <span class="muted small">{t(muted.length ? "chat.muted" : "chat.muteAbout")}</span>
         {muted.map((id) => (

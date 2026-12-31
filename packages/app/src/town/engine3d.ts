@@ -1,17 +1,17 @@
 /**
- * The town screen's side of the world engine (Dec 6, docs/decisions/2026-12-06-world-engine.md): `/town?engine=3d`.
+ * The town screen's side of the world engine (Dec 6, docs/decisions/2026-12-06-world-engine.md).
  *
  * The town's logic stays as it is (world.ts: who walks where; turn.ts, zoom-steps.ts, feel.ts: the chase camera's numbers; taps and
  * keys in Town.tsx). Each frame this hands the engine the camera and where every figure stands, and it answers taps from the
- * engine's projection. The engine draws on a canvas of its own under the town's; the old renderer draws nothing meanwhile.
+ * engine's projection.
  *
- * Three.js comes in with `world/engine.ts`, by a dynamic `import()` here: only a town opened with the switch loads it.
+ * Three.js comes in with `world/engine.ts`, by a dynamic `import()` here: only the town loads it.
  */
 import { artFacing } from "../characters/sprites.ts";
 import { TOWN_ASKED } from "../test-switches.ts";
-import { TEST_MANIFEST, TOWN_DOUBLED } from "./test-plan.ts";
 import { mirrorFor } from "../characters/sprite-kit.ts";
-import { bakedFile, bakedManifest } from "./baked-files.ts";
+import { bakedFile } from "./baked-files.ts";
+import { letGo, type Baked } from "./baked.ts";
 import { boxPoint, pxOf, type BoxInst } from "./boxes.ts";
 import { yourPx } from "./you-figure.ts";
 import { artOf } from "./houses/index.ts";
@@ -25,8 +25,7 @@ import { TOWN_FEEL } from "./feel.ts";
 import { P, REC } from "./frame-report.ts";
 import { MAP_BOX } from "./minimap.ts";
 import { BOSS_BODY, covered, seeStep, type BossOnScreen } from "./boss-body.ts";
-import { figureArt, makeTownArt, sheetName, sidekickFrame } from "./pictures.ts";
-import type { GateDress } from "./dungeon-gate.ts";
+import { figureArt, sheetName, sidekickFrame, type TownArt } from "./pictures.ts";
 import { PAWN_FOOT, PAWN_HEAD, TAP_ROOM_PX, loopAt, pawnImage, type Chip, type Hit, type ItemLoop, type YouArt } from "./render.ts";
 import { ZZZ_ZS, zAt, zzzGlyph, type ZAt } from "./zzz.ts";
 import { BANG_COLS, BANG_ROWS, bangGlyph, bangLift } from "./gate-bang.ts";
@@ -35,7 +34,7 @@ import { CHAT_BOX } from "./chat.ts";
 import { ShopPenguin, newPenguinPose, PENGUIN_BODY_PX } from "./shop-penguin.ts";
 import { SIDEKICK_SHEETS, type SidekickSheet } from "./sidekick-sheets.ts";
 import { LOOKS, SKY_STOPS, mixLights, mixMist, mixRGB, mixTint, type Look as Look4, type SkyWeights } from "./sky.ts";
-import { beyondColor, glowTones, groundColors, loadPages, pictureTones, townPics, townWorld, type TownPics, type TownWorld } from "./world-town.ts";
+import { beyondColor, glowTones, groundColors, loadPages, pictureTones, townWorld, type TownPics, type TownWorld } from "./world-town.ts";
 import { DUNGEON_PLACE, HOMES, LAMPS, PROPS, SHOP_PLACE, STATUES, TABLES, figureName, isSprite, lineBubble, seated, spriteAnim, type Person, type Pose, type SpriteAnim, type Town, type Walker } from "./world.ts";
 import { TAG_STYLE, coverTags, easeTag, namesMode, tagAlpha, type TagBox, type TagKind } from "./tags.ts";
 import type { Engine, FigureDraw, LabelDraw } from "../world/engine.ts";
@@ -45,8 +44,7 @@ import { WorldIndex, blockTop, type Near } from "../world/index.ts";
 import { setLens, type LensSet } from "../world/lens.ts";
 import { Close3D } from "./close3d.ts";
 import type { Rider, RiderTrail } from "./rides.ts";
-import type { Block, Look, Pic } from "../world/types.ts";
-import type { TownKind } from "./manifest.ts";
+import type { Look, Pic } from "../world/types.ts";
 import type { LoadPiece } from "./load-steps.ts";
 import { placeName } from "./place-name.ts";
 
@@ -61,14 +59,8 @@ const NEAR_WAY = 0.4;
 const SEE_REACH = 10;
 /** How far past the world's end a block melts into the sky (squares): the engine's `PAST`. */
 const BLOCK_PAST = 4;
-/** (Tests, `tapPoint`) A tap point and its four neighbors, in TAP_ROOM_PX: each must land on the thing (render.ts `clearAt`). */
+/** (Tests, `tapPoint`) A tap point and its four neighbors, in TAP_ROOM_PX: each must land on the thing. */
 const ROOM: readonly (readonly [number, number])[] = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]];
-
-/**
- * Whether this page asked for the 3D engine (`?engine=3d`): read once as the page opens (test-switches.ts `TOWN_ASKED`), so
- * the town opened from home's button, its address `/town` by then, still has it.
- */
-export const ENGINE_3D: boolean = TOWN_ASKED.engine3d;
 
 /** The look pass's switches (feel.ts `look3d`; Dec 7), or the ones `?look=` asks for on this page: `none`, or the names to keep on. */
 export type LookName = keyof typeof TOWN_FEEL.look3d;
@@ -104,11 +96,11 @@ const mix3 = (w: SkyWeights, pick: (l: Look4) => readonly [number, number, numbe
 /** A "#rrggbb" color as a number (anything else: the press's gold). */
 const cssHex = (c: string): number => (/^#[0-9a-f]{6}$/i.test(c) ? parseInt(c.slice(1), 16) : 0xffd76a);
 
-/** The signs' lettering's ink (render.ts `SIGN_INK`). */
+/** The signs' lettering's ink. */
 const SIGN_INK = "#2a2118";
 
 /**
- * The homes' signs' lettering (render.ts `writeSign`): each place's name in the sign font, laid out for its sign's face (sign-font.ts)
+ * The homes' signs' lettering: each place's name in the sign font, laid out for its sign's face (sign-font.ts)
  * and set on its front as a decal, a whole number of the art's pixels a font pixel where it fits so it reads as part of the art. All
  * the signs are on one picture: one texture, one draw.
  */
@@ -330,8 +322,7 @@ function frameAt(f: Frames, t: number, hold = false): Pic | null {
 const SPRITE_ANIMS: readonly SpriteAnim[] = ["idle", "walk", "sit", "wave"];
 
 /**
- * What the town screen shares with the old renderer that the engine reads or fills: your dressed pawn and the bots' (made by its
- * picture service), the edge chips (Town.tsx places them in the page from this list) and the buttons' box the chips keep off.
+ * What the town screen keeps that the engine reads or fills (render.ts `TownLooks`): your dressed pawn and the bots', the edge chips (Town.tsx places them in the page from this list) and the buttons' box the chips keep off.
  */
 export interface Looks {
   youArt: YouArt | null;
@@ -344,7 +335,7 @@ export interface Looks {
   youSoon: Rider | null;
   readonly ridersSoon: ReadonlyMap<string, Rider>;
   readonly keepClear: { x: number; y: number; w: number; h: number };
-  /** Statue `i`'s finer close-up drawing, once made (on the loading screen: render.ts `askAhead`), or null. */
+  /** Statue `i`'s finer close-up drawing, once made (on the loading screen: render.ts `makeClose`), or null. */
   closeDrawing(i: number): HTMLCanvasElement | null;
 }
 
@@ -382,7 +373,7 @@ export class Town3D {
   private readonly boxBounds: (readonly number[])[];
   /** The near side as the engine leaves it out: a block left out isn't tapped, and hides no label. */
   private readonly nearCut: Near = { cut: TOWN_FEEL.streetNearCut, way: NEAR_WAY };
-  /** The close-up on a statue (close3d.ts; Town.tsx shares its state with the old renderer's). */
+  /** The close-up on a statue (close3d.ts; Town.tsx sets its state). */
   readonly closeUp: Close3D;
   private readonly footBounds: (readonly number[])[] = [];
   private DPR = 1;
@@ -410,12 +401,12 @@ export class Town3D {
   private bubbleKey = "";
   private camX = 0;
   private camY = 0;
-  /** The pressed square (render.ts `pressSquare`): lit while the finger is down, one pulse of its border as it lifts. */
+  /** The pressed square: lit while the finger is down, one pulse of its border as it lifts. */
   private readonly press = { on: false, c: 0, r: 0, upAt: -1, pulse: false };
   /** (`draw`) This frame's looks, and statue `i`'s finer close-up drawing from them (made once: close3d.ts `fine`). */
   private looksNow: Looks | null = null;
   private readonly closeDrawing = (i: number): HTMLCanvasElement | null => this.looksNow?.closeDrawing(i) ?? null;
-  /** (Tests, `__townRide`) Your ride as the last frame drew it (render.ts `youRide`): "idle" or "move" ("" on foot), its frame, facing, view. */
+  /** (Tests, `__townRide`) Your ride as the last frame drew it: "idle" or "move" ("" on foot), its frame, facing, view. */
   readonly youRide = { anim: "" as "" | "idle" | "move", frame: -1, facing: 1, view: 0 };
   /** (Tests, `__townYou`) Your item's loop frame the last frame drew over your pawn, or null: its still alone. */
   youDrawn: HTMLCanvasElement | null = null;
@@ -425,7 +416,7 @@ export class Town3D {
   /** Your destination's ring was drawn in the last frame (the test hook's `ring`). */
   ringShown = false;
   /**
-   * The sky's sun or moon, clouds and stars (sky-draw.ts, the old renderer's own: the same pictures, places and drift), handed to the
+   * The sky's sun or moon, clouds and stars (sky-draw.ts: the pictures, places and drift), handed to the
    * engine: the pictures made once (each look's, as the town loads) and kept by their key; the stars made once a box size.
    */
   private readonly skyArt = new SkyPainter();
@@ -436,7 +427,7 @@ export class Town3D {
   private nZzz = 0;
   private readonly zq: ZAt = { x: 0, y: 0, size: 0, a: 0 };
   /**
-   * Your trail (render.ts `drawMarks`): the droplets you leave running (their squares, when each fell; t0 -1e9: none), and on a ride
+   * Your trail: the droplets you leave running (their squares, when each fell; t0 -1e9: none), and on a ride
    * with a trail its marks instead (each one's square, when it landed, the way you went: `view` 0 side, 1 back, 2 front, `flip` -1
    * going left; which mark of the run, `n`; whose trail).
    */
@@ -456,7 +447,7 @@ export class Town3D {
     private readonly town: Town,
     private readonly tables: Tables,
     /**
-     * The camera's numbers, the town screen's own (the old renderer's `view`): set here each frame, read there for whatever the
+     * The camera's numbers, the town screen's own (`TownLooks.view`): set here each frame, read there for whatever the
      * screen works out from the camera itself (a finger's run steering by where your pawn is on the screen).
      */
     private readonly view: View,
@@ -567,7 +558,7 @@ export class Town3D {
     this.engine.setGround(groundColors(on), beyondColor(on));
     this.engine.setSnow(on && fall ? 900 : 0, hex(s.color), on ? s.cover : 0);
   }
-  /** (Tests, `__townPaint().snow`) As render.ts `snowState`: whether the snow is on, the ground's and the roofs' snow color, the flakes falling. */
+  /** (Tests, `__townPaint().snow`) Whether the snow is on, the ground's and the roofs' snow color, the flakes falling. */
   snowState(): { on: boolean; color: readonly number[] | null; flakes: number } {
     return { on: this.snowOn, color: this.snowOn ? TOWN_FEEL.snow.color : null, flakes: this.engine.flakes };
   }
@@ -585,7 +576,7 @@ export class Town3D {
     if (!pulse) ps.on = false;
   }
   /**
-   * The marks on the ground (render.ts `drawMarks`): your trail (a droplet on each square you leave as you run, one at most every
+   * The marks on the ground: your trail (a droplet on each square you leave as you run, one at most every
    * `trailEveryMs`; on a ride with a trail, its mark instead, every `every` squares, pointing the way you went), where you're headed
    * on foot (a small gold ring; never on a ride or while its frames are on their way: Eric, Nov 27, "only when we're not on
    * anything"), and the pressed square. `rd`: your ride as drawn (null on foot), `soon`: one on its way.
@@ -675,7 +666,7 @@ export class Town3D {
     if (!c) this.pawns.set(k, (c = pawnImage(side, tint, px)));
     return c;
   }
-  /** The way a walker last went, as the camera sees it (render.ts `viewOf`): 0 across (its side), 1 away (its back), 2 toward (its front). */
+  /** The way a walker last went, as the camera sees it: 0 across (its side), 1 away (its back), 2 toward (its front). */
   private viewOf(w: Walker): 0 | 1 | 2 {
     const v = this.view;
     const across = w.wdc * v.hc - w.wdr * v.hs;
@@ -768,7 +759,7 @@ export class Town3D {
     return this.engine.held();
   }
 
-  /** Which way a walker faces on the screen: 1 right, -1 left (render.ts `faceOf`). */
+  /** Which way a walker faces on the screen: 1 right, -1 left. */
   private faceOf(w: Walker): 1 | -1 {
     const v = this.view;
     const across = w.wdc * v.hc - w.wdr * v.hs;
@@ -776,7 +767,7 @@ export class Town3D {
   }
 
   /**
-   * Every figure whole on screen, never cut off by the page's edge (Eric, Nov 4; render.ts `edgeFade`): how much of a figure standing
+   * Every figure whole on screen, never cut off by the page's edge (Eric, Nov 4): how much of a figure standing
    * at (x, y) shows, fading out over the last half square before its drawing would reach the box's foot or either side (1: all).
    * `halfW`: half its drawing's width, in squares.
    */
@@ -857,7 +848,7 @@ export class Town3D {
     // behind your pawn, and show their fill on the cut; a tree there is left out.
     e.cut = e.cutSprites = f.streetNearCut;
     e.way = NEAR_WAY;
-    // (`?report`: the frame's parts, as the old renderer names them. The engine's own draw is "Submit".)
+    // (`?report`: the frame's parts (frame-report.ts). The engine's own draw is "Submit".)
     REC?.mark(P.camera);
 
     e.begin();
@@ -983,7 +974,7 @@ export class Town3D {
           this.shade(rd.shadow, rd.shadow, fig.z);
           this.putFig(d, rv.top);
           if (p.you && d.on) this.youPic = { img, ...this.shownAt(fig.h * d.k, img.height, d) };
-          // (Taps: only the pawn's own box across (its picture's, as on foot), not the ride's reach: render.ts `drawRider`.)
+          // (Taps: only the pawn's own box across (its picture's, as on foot), not the ride's reach.)
           if (d.on) {
             const half = (sq * (1 + 2 * rd.pawn.pad) * d.k) / 2;
             d.x0 = d.fx - half;
@@ -992,7 +983,7 @@ export class Town3D {
           continue;
         }
       }
-      // A pawn: dressed (its crate items, made once by the old renderer's picture service) or plain.
+      // A pawn: dressed (its crate items, each made once) or plain.
       const dressed = p.you ? looks.youArt : (looks.botArt.get(p.id) ?? null);
       // (Dressed once its picture is on the GPU; plain until then, a frame or two.)
       const art = dressed && this.ready(dressed.img) ? dressed : null;
@@ -1013,7 +1004,7 @@ export class Town3D {
       this.shade(table ? 0 : 1, sq, fig.z, true);
       this.putFig(d, Math.min(art?.top ?? 1, (pad + PAWN_HEAD) / k));
       if (p.you && d.on) this.youPic = { img, ...this.shownAt(fig.h * d.k, img.height, d) };
-      // An item that plays in the town (Nov 27): its loop's frame, a patch over the still in the same place (render.ts `drawSprite`).
+      // An item that plays in the town (Nov 27): its loop's frame, a patch over the still in the same place.
       if (art?.loop) this.warmLoop(art.loop);
       const loop = art ? loopAt(art.loop, now) : null;
       const patch = loop && this.ready(loop) ? loop : null;
@@ -1032,7 +1023,7 @@ export class Town3D {
         e.figure(fig);
         fig.over = 0;
       }
-      // (A ride on its way: your pawn on foot stands in its box and under its tag, so nothing moves as it comes: render.ts `soonBox`.)
+      // (A ride on its way: your pawn on foot stands in its box and under its tag, so nothing moves as it comes.)
       const soon = table ? null : p.you ? looks.youSoon : (looks.ridersSoon.get(p.id) ?? null);
       if (soon?.coming && !rd?.ready && d.on) {
         const sv = soon.views[this.viewOf(w)];
@@ -1128,7 +1119,7 @@ export class Town3D {
     fig.u1 = fig.v1 = 1;
   }
   /**
-   * The figure's shadows under its foot (render.ts `drawSprite`'s two): a soft one, `soft` its size (0: none) and no wider than
+   * The figure's shadows under its foot: a soft one, `soft` its size (0: none) and no wider than
    * the figure's base (`base` squares), and a darker contact shadow right under the base (`pawn`: a share of its base across).
    * Both smaller and lighter the higher the figure is off the ground (`lift`).
    */
@@ -1175,7 +1166,7 @@ export class Town3D {
 
   /**
    * A label's picture by its key, or null: not made yet. A frame never makes one (Dec 8): it's asked for, made and put on the GPU
-   * between frames (`between`), and drawn from the next frame on, as the old renderer's picture service did. Under the loading card
+   * between frames (`between`), and drawn from the next frame on. Under the loading card
    * (`warmUp`'s frame) it's made at once.
    */
   private art(key: string, paint: (dpr: number) => LabelArt, had: LabelArt | null = null): LabelArt | null {
@@ -1486,7 +1477,7 @@ export class Town3D {
     for (let k = 0; k < ZZZ_ZS; k++) {
       const z = zAt(k, now, s, this.zq);
       l.w = l.h = Math.round(z.size);
-      // (Beside the head, to its right, so it's this pawn's and no neighbor's: render.ts `zzz`.)
+      // (Beside the head, to its right, so it's this pawn's and no neighbor's.)
       l.dx = 9 * s + z.x;
       l.dy = 10 * s + z.y;
       l.alpha = d.alpha * z.a;
@@ -1495,7 +1486,7 @@ export class Town3D {
     l.depth = 0;
     l.crisp = false;
   }
-  /** (Tests, `__townRide`) Your trail now (render.ts `marksShown`): the ride's marks showing (by view: side, back, front) and the droplets showing. */
+  /** (Tests, `__townRide`) Your trail now: the ride's marks showing (by view: side, back, front) and the droplets showing. */
   marksShown(): { side: number; back: number; front: number; drops: number } {
     const now = performance.now();
     const out = { side: 0, back: 0, front: 0, drops: 0 };
@@ -1509,7 +1500,7 @@ export class Town3D {
   }
 
   /**
-   * The edge chips (render.ts `placeChips`): for the nearest few places that aren't on screen, a chip on the box's edge the way to it.
+   * The edge chips: for the nearest few places that aren't on screen, a chip on the box's edge the way to it.
    * A home is left out while its front or its boss is on screen; a chip never lies over the buttons, the chat's box, the minimap, a
    * label or a nearer place's chip: it slides along its edge to the nearest clear spot, or is left out.
    */
@@ -1611,7 +1602,7 @@ export class Town3D {
     const f = TOWN_FEEL;
     const r = f.chipClear;
     if (within(looks.keepClear, x, y, r) || within(CHAT_BOX, x, y, r) || within(MAP_BOX, x, y, r)) return true;
-    // (No chip over the statue up close, render.ts `keepFree`.)
+    // (No chip over the statue up close.)
     if (sb && x + r > sb.x0 && x - r < sb.x1 && y + r > sb.y0 && y - r < sb.y1) return true;
     for (let j = 0; j < this.nLabels; j++) {
       const l = this.labelsDrawn[j]!;
@@ -1645,7 +1636,7 @@ export class Town3D {
   }
 
   /**
-   * (Tests, `__townAt`) A point a tap on this thing lands on, as render.ts `tapPoint` gives the old renderer's: tried at a few places on
+   * (Tests, `__townAt`) A point a tap on this thing lands on: tried at a few places on
    * it, the middle first, each one this frame's `pick` confirms (nothing nearer in front). `i`: a boss's or a person's index, a table's,
    * a home's in HOMES (HOMES.length: the Colosseum), a statue's in STATUES. False: not drawn, or covered everywhere tried.
    */
@@ -1661,7 +1652,7 @@ export class Town3D {
       if (kind === "statue") return h.kind === "statue" && h.statue === STATUES[i];
       return false;
     };
-    // (With room round it, as the old renderer's `clearAt`: the point and the points TAP_ROOM_PX across and along from it, all on it. Dec 8,
+    // (With room round it: the point and the points TAP_ROOM_PX across and along from it, all on it. Dec 8,
     // #1333's full run: Hollow Peak's point lay 0.3 px right of Hollow's box, and the tap's whole pixel (CDP rounds) opened his card.)
     const tryAt = (x: number, y: number) => {
       for (const [u, v] of ROOM) {
@@ -1731,7 +1722,7 @@ export class Town3D {
   }
 
   /**
-   * (Tests, `__townAt("lamp", i)`; render.ts `lampAt`) A point on park lamp `i`'s glass (LAMPS) where it shows now: on the screen, in
+   * (Tests, `__townAt("lamp", i)`) A point on park lamp `i`'s glass (LAMPS) where it shows now: on the screen, in
    * the clear band, with no figure, building or label in front of it. False: none.
    */
   lampAt(i: number, out: { x: number; y: number }): boolean {
@@ -1752,7 +1743,7 @@ export class Town3D {
     return this.clearAt(out.x, out.y, depth);
   }
   /**
-   * (Tests, `__townAt("light", id)`; render.ts `lightAt`) A point on a place's first light (`i`: its index, the homes then the Colosseum)
+   * (Tests, `__townAt("light", id)`) A point on a place's first light (`i`: its index, the homes then the Colosseum)
    * where it shows now: a lit pixel of its art amid lit ones, of the light's body (its most common lit color: not a highlight on it, as
    * Folio's glint is, white-hot at night), on its front as the engine stands it, where this frame's `pick` finds the
    * place (nothing in front) and no label lies over it; the nearest such to the light's middle. False: none.
@@ -1828,7 +1819,7 @@ export class Town3D {
   }
 
   /**
-   * (Tests, `__townCam().boxes`) The buildings the last frame drew, as render.ts `boxDraws` gives the old renderer's: each one's art, which
+   * (Tests, `__townCam().boxes`) The buildings the last frame drew: each one's art, which
    * way it faces, whether its front was drawn (turned to the camera) and faced you square on, how many of its sides were turned to the
    * camera, where its front line's middle stands, and its front's foot on screen. Drawn: not left out on the near side (`nearSide`),
    * some corner short of the world's end (the shader's fog, `BLOCK_PAST` squares past it) and its screen box on the screen.
@@ -1871,7 +1862,7 @@ export class Town3D {
       const turned = ax * b.bx + ay * b.by;
       const front = b.kind !== "hedge" && turned > 0.05;
       const side = Math.abs(ax * b.ux + ay * b.uy) > 0.05 ? 1 : 0;
-      // (Its front's foot as render.ts `footOf` gives it: its ends on screen, the share of it drawn (all of it: the engine never cuts a
+      // (Its front's foot: its ends on screen, the share of it drawn (all of it: the engine never cuts a
       // front), and its ends in the world.)
       let foot: number[] | null = null;
       if (front) {
@@ -1890,7 +1881,7 @@ export class Town3D {
   }
 
   /**
-   * (Tests, `__townTags()`) The name tags the last frame drew, as render.ts `tagList`: each one's text, kind, alpha, colors, box (its top
+   * (Tests, `__townTags()`) The name tags the last frame drew: each one's text, kind, alpha, colors, box (its top
    * left and size, CSS px) and its size (px; `made`: the size its picture was made at, the label's own).
    */
   tagList(): { text: string; kind: TagKind; alpha: number; pill: string; ink: string; x: number; y: number; w: number; h: number; who: number; size: number; made: number }[] {
@@ -1904,7 +1895,7 @@ export class Town3D {
         return { text: l.text, kind, alpha: l.alpha, ...TAG_STYLE[kind], x: l.x - l.w / 2, y: l.y - l.h, w: l.w, h: l.h, who: l.who, size, made: TAG_PX };
       });
   }
-  /** (Tests, `__townNames()`) The homes' names the last frame drew, as render.ts `namesList`. */
+  /** (Tests, `__townNames()`) The homes' names the last frame drew. */
   namesList(): { text: string; size: number; alpha: number; x: number; y: number; w: number; h: number; drawn: boolean; made: number }[] {
     return this.labelsDrawn
       .slice(0, this.nLabels)
@@ -1913,7 +1904,7 @@ export class Town3D {
   }
 
   /**
-   * (`__townCall`) Whether a figure walking to square (c, r) would be seen whole there, on its own, as render.ts `figureSeenAt` asks:
+   * (`__townCall`) Whether a figure walking to square (c, r) would be seen whole there, on its own:
    * drawn whole inside the box (no edge fade), and its box clear of everyone else's where they're headed.
    */
   figureSeenAt(c: number, r: number, coming: Person): boolean {
@@ -1942,7 +1933,7 @@ export class Town3D {
     return true;
   }
 
-  /** (Tests, `__townCam().figures`) Every figure the last frame drew, as render.ts `figureBoxes`: its name, its box and how strongly it showed;
+  /** (Tests, `__townCam().figures`) Every figure the last frame drew: its name, its box and how strongly it showed;
    * `see`: how opaque a boss is drawn for standing over you (1: whole); `fx`: its foot; `flip`: mirrored. */
   figureBoxes(): { name: string; x0: number; y0: number; x1: number; y1: number; fy: number; alpha: number; see: number; fx: number; flip: boolean }[] {
     const out: { name: string; x0: number; y0: number; x1: number; y1: number; fy: number; alpha: number; see: number; fx: number; flip: boolean }[] = [];
@@ -1992,7 +1983,7 @@ export class Town3D {
     return this.index.hides(d.wx, d.wy, this.pt.y, this.pt.depth, this.engine.lens, this.nearCut);
   }
 
-  /** What a tap at (x, y) landed on (render.ts `pick`'s answers): a figure, a table, a home, the Colosseum, the shop, or the square under it. */
+  /** What a tap at (x, y) landed on: a figure, a table, a home, the Colosseum, the shop, or the square under it. */
   pick(x: number, y: number, skipYou = false): Hit | null {
     const mb = MAP_BOX;
     if (mb.w > 0 && x >= mb.x && x <= mb.x + mb.w && y >= mb.y && y <= mb.y + mb.h) return null;
@@ -2037,7 +2028,7 @@ export class Town3D {
     return c < 0 || r < 0 ? null : { kind: "square", c: ((c % TOWN_W) + TOWN_W) % TOWN_W, r };
   }
 
-  /** Where a card's tail points (render.ts `anchor`): over a boss's head, a home's roof, a table, someone's head, the shop. */
+  /** Where a card's tail points: over a boss's head, a home's roof, a table, someone's head, the shop. */
   anchor(kind: "boss" | "home" | "table" | "person" | "shop" | "dungeon", i: number, out: { x: number; y: number }): boolean {
     const inside = () => out.y > 0 && out.y < this.H && out.x > 0 && out.x < this.W;
     if (kind === "person" || kind === "boss") {
@@ -2185,9 +2176,6 @@ export async function startBare3D(cv: HTMLCanvasElement): Promise<Engine> {
   return new mod.Engine(cv, null, [], townLook());
 }
 
-/** The decoded pages let go once they're on the GPU. */
-const letGo = (ps: readonly { img: unknown }[]) => ps.forEach((p) => (p.img as ImageBitmap).close?.());
-
 /** The engine couldn't start on the canvas: no WebGL 2 context to be had (Town.tsx: the town's WebGL failing, gl-fail.ts). */
 export class NoContext extends Error {}
 
@@ -2213,31 +2201,23 @@ export const engineModule = (): Promise<typeof import("../world/engine.ts")> =>
 
 /**
  * Starts the 3D town on the town's own canvas `cv` (Dec 7: the town screen's canvas, so its taps, its door zooms and its WebGL rules
- * are the engine's): the baked manifest and this town's pages fetched (the service worker keeps them), the town made a world, the engine
- * loaded (Three.js with it) and its geometry built. `onShare`: 0 to 1 as the pages land. No WebGL 2 context: `NoContext`.
+ * are the engine's), from its baked pages (`got`, baked.ts) and its art: the town made a world, the engine loaded (Three.js with it)
+ * and its geometry built. No WebGL 2 context: `NoContext`. The pages are let go, whatever comes of it.
  * The build is a step at a time, `pause` between (Dec 8, neon's second audit, #5: one task of about 1.4 s on a slowed phone froze the
- * loading card): the town's art, its world, the engine and its pages on the GPU, its static world (`Engine.load`, a step at a time too),
- * the signs, the tables.
+ * loading card): its world, the engine and its pages on the GPU, its static world (`Engine.load`, a step at a time too), the signs, the
+ * tables.
  */
-export async function startTown3D(cv: HTMLCanvasElement, town: Town, kind: TownKind, view: View, step: LoadStep = () => {}, pause: () => Promise<void> = aFrame, bare: Engine | null = null, dress: GateDress = null): Promise<Town3D> {
+export async function startTown3D(cv: HTMLCanvasElement, town: Town, { pics, pages }: Baked, art: TownArt, view: View, step: LoadStep = () => {}, pause: () => Promise<void> = aFrame, bare: Engine | null = null): Promise<Town3D> {
   step("engine", 0);
-  // (`?towndouble`, a test switch: the test plan's town, from its own bake, as the old renderer loads it: test-plan.ts.)
-  const [manifest, mod] = await Promise.all([TOWN_DOUBLED ? bakedManifest({}, TEST_MANIFEST) : bakedManifest(), engineModule()]);
-  if (!manifest) throw new Error("town 3d: no manifest");
-  const pics = townPics(manifest, kind);
-  step("pages", 0);
-  const pages = await loadPages(pics, (name) => bakedFile(name), (share) => step("pages", share));
-  // (From here to the engine made, anything that throws lets the decoded pages go first: a failing start leaks none, the audit's #4.)
   let tw: TownWorld;
+  let mod: Awaited<ReturnType<typeof engineModule>>;
   // (`bare`: the engine a room started with no world, the town opened straight into a building: the street's world goes into it.)
   let engine: Engine | null = bare;
   const look = townLook();
   try {
+    mod = await engineModule();
     step("world", 0);
-    // (Dec 18: the west gate's dress, the holidays' while the Holiday Dungeon is open, decided once as the town page starts: dungeon-gate.ts.)
-    const art = makeTownArt(undefined, undefined, dress);
     await pause();
-    step("world", 0.5);
     tw = townWorld(pics, art, pictureTones(pics, pages, art));
     if (tw.gaps.pictures.length || tw.gaps.roofs.length) console.warn("town 3d: not in the bake:", tw.gaps);
     // (Each light's own color, for its pool on the ground and its soft glow: read from the pages while they're here.)
@@ -2249,13 +2229,13 @@ export async function startTown3D(cv: HTMLCanvasElement, town: Town, kind: TownK
     await engine.load(pages, pause, step);
   } catch (e) {
     engine?.dispose();
-    letGo(pages);
     throw new NoContext(String(e));
+  } finally {
+    letGo(pages);
   }
-  // (On the GPU: the decoded pages are let go. After a lost context they're fetched again, the service worker's copies, and put back:
+  // (On the GPU, the decoded pages are let go. After a lost context they're fetched again, the service worker's copies, and put back:
   // `Town3D.refill`, under the loading card.)
-  letGo(pages);
-  // (`?report`: the GPU meter round the engine's frame, as round the old renderer's, paint-gl.ts.)
+  // (`?report`: the GPU meter round the engine's frame.)
   engine.meter = REC?.gpu ?? null;
   step("signs", 0);
   await pause();

@@ -47,7 +47,7 @@ import {
 import { MatchRunner, applyMove, legalMoves, sanLineToUci, toSan, type Opening } from "@chessroyale/chess";
 import type { DuelSession, DuelSide, DuelSnapshot, DuelTalk } from "./duel.ts";
 import { MatchChat } from "./chat.ts";
-import { aloneFrame, type BoardView, type GameView, type MoveRecord, type Standing } from "./game.ts";
+import { aloneFrame, isCrowdFifty, type BoardView, type GameView, type MoveRecord, type Standing } from "./game.ts";
 import { SideTower } from "./App.tsx";
 import { BoardFoot } from "./board-foot.ts";
 import { FocusSwitch } from "./components/FocusSwitch.tsx";
@@ -816,7 +816,7 @@ const InMatch = ({ match, children }: { match: GameView; children: ComponentChil
       {match.boss && aloneFrame(match) ? (
         <div class="tower-space" aria-hidden="true" />
       ) : (
-        <aside class="tower-side">
+        <aside class={`tower-side${isCrowdFifty(match) ? " of-fifty" : ""}`}>
           <SideTower match={match} />
         </aside>
       )}

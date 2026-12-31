@@ -156,26 +156,21 @@ const TIMING_ASKED = (() => {
 })();
 /**
  * `?crowd=N`, `?fps`, `?snow=1|0` (Nov 30, town/snow.ts: snow forced on or off) and `?report` (`?report=S`: its run S seconds long, Nov 26: frame-report.ts reportMs) as the page opened (the town reads them once, so a later replaceState that drops the query can't lose them). Each counts where the test switches do, `?crowd` and `?fps` anywhere (drawing-switches.ts).
- * (`?street=off`, the old town after the street town's WebGL failed, is gone since Nov 13: gl-fail.ts.) `?back=2d` (Nov 11): rooms draw their back the 2D way, as before
- * shops/back-gl.ts, so a phone's `?report` can compare the two. (`?paintall`, `?paintworkers` and `?paintslow`, the town painting its
+ * (`?street=off`, the old town after the street town's WebGL failed, is gone since Nov 13: gl-fail.ts.) (`?paintall`, `?paintworkers` and `?paintslow`, the town painting its
  * pictures on the device, are gone since Nov 28: the build bakes them, town/baked.ts.)
  */
 export const TOWN_ASKED = (() => {
   try {
     const q = new URLSearchParams(drawingSearch());
-    // (`engine3d`, Dec 6: the town drawn by the world engine, town/engine3d.ts. Everyone's since Dec 7; `?engine=old` draws the
-    // old town: our own switch, kept until Eric has played the 3D town for about two weeks after it goes live, then its code goes
-    // (docs/decisions/2026-12-08-world-engine-lights.md). Never a fallback: an engine that can't start reloads once, then says so. `?engine=3d`
-    // still asks for the default.)
-    // (`look`, Dec 7: `?look=`, with the world engine: which of its look pass's switches are on, in place of the
+    // (`look`, Dec 7: `?look=`: which of its look pass's switches are on, in place of the
     // settings' own (feel.ts `look3d`): `?look=none`, or the names to keep on, `?look=pools+glow`. Null: the settings'.)
     // (`dungeon`, Dec 18: `?dungeon=1|0`, a test switch read through `dungeonAsked` below: the west gate's holiday dress and card on or
     // off, whatever the date: town/dungeon-gate.ts.)
     // (`crowdRides`, Dec 9: the crowd's first N on random rides, as the preview's (its PREVIEW_TOWN.riders): a test's busy town.)
     const preview = previewHost(globalThis.location?.hostname ?? "");
-    return { crowd: q.has("crowd") ? Number(q.get("crowd")) : preview ? PREVIEW_TOWN.crowd : 0, crowdRides: q.has("crowdRides") ? Number(q.get("crowdRides")) : preview ? PREVIEW_TOWN.riders : 0, fps: q.has("fps"), report: q.has("report"), reportS: q.get("report"), back2d: q.get("back") === "2d", snow: q.get("snow"), dungeon: new URLSearchParams(globalThis.location?.search ?? "").get("dungeon"), draw: drawAsked(q), engine3d: q.get("engine") !== "old", look: q.get("look") };
+    return { crowd: q.has("crowd") ? Number(q.get("crowd")) : preview ? PREVIEW_TOWN.crowd : 0, crowdRides: q.has("crowdRides") ? Number(q.get("crowdRides")) : preview ? PREVIEW_TOWN.riders : 0, fps: q.has("fps"), report: q.has("report"), reportS: q.get("report"), snow: q.get("snow"), dungeon: new URLSearchParams(globalThis.location?.search ?? "").get("dungeon"), draw: drawAsked(q), look: q.get("look") };
   } catch {
-    return { crowd: 0, crowdRides: 0, fps: false, report: false, reportS: null as string | null, back2d: false, snow: null as string | null, dungeon: null as string | null, draw: drawAsked(new URLSearchParams()), engine3d: true, look: null as string | null };
+    return { crowd: 0, crowdRides: 0, fps: false, report: false, reportS: null as string | null, snow: null as string | null, dungeon: null as string | null, draw: drawAsked(new URLSearchParams()), look: null as string | null };
   }
 })();
 /** This page is the preview's: its town's defaults (`PREVIEW_TOWN`) are on. Read once, as the page opens. */
@@ -188,22 +183,12 @@ export const PREVIEW = (() => {
 })();
 
 /**
- * (Dec 6, the town's render pass: docs/decisions/2026-12-06-town-render-pass.md) Ways of drawing the town that change its pixels, each
- * only with its switch, for Eric to try on his own phone and laptop; none of them without it:
- * `?opaque` (the canvas without alpha: an opaque layer the page needn't blend), `?msaa=0` (no 4x multisampling), `?dpr=1.5` (the
- * canvas's device pixels a CSS pixel capped there, 1 to 2, instead of 2), `?lighthalf` (the night's light layer at half the
- * canvas's resolution) and `?snowcap=N` (a snow cap looks N texels up, 1 to 4, instead of 4).
+ * (Dec 6, the town's render pass: docs/decisions/2026-12-06-town-render-pass.md) `?dpr=1.5`: the town's canvas's device pixels a CSS
+ * pixel capped there, 1 to 2, instead of 2, for Eric to try on his own phone and laptop.
  */
 export function drawAsked(q: URLSearchParams) {
   const dpr = Number(q.get("dpr"));
-  const cap = Number(q.get("snowcap"));
-  return {
-    opaque: q.has("opaque"),
-    msaa: q.get("msaa") !== "0",
-    dpr: q.has("dpr") && dpr >= 1 && dpr <= 2 ? dpr : 2,
-    lightHalf: q.has("lighthalf"),
-    snowCap: q.has("snowcap") && Number.isInteger(cap) && cap >= 1 && cap <= 4 ? cap : null,
-  };
+  return { dpr: q.has("dpr") && dpr >= 1 && dpr <= 2 ? dpr : 2 };
 }
 let gameOnDevice = true;
 /** The game now is played on this device (a solo game), or online (false: the server's times, the default extra). */
@@ -273,7 +258,7 @@ const TOWN_RIDE_ASKED = (() => {
 })();
 /**
  * `?ride=<ride id>` (a test switch, Dec 7: a ride checked in the town's old renderer and in the world engine,
- * `/town?ride=riding-chirp` and `/town?engine=3d&ride=riding-chirp`): your own pawn rides it in the town, in the first item color,
+ * `/town?ride=riding-chirp`): your own pawn rides it in the town, in the first item color,
  * whatever your locker wears. Null: no switch, or not allowed. (The town checks that it names a ride.)
  */
 export const townRideAsked = (): string | null => (TOWN_RIDE_ASKED && testSwitchesAllowed() ? TOWN_RIDE_ASKED : null);

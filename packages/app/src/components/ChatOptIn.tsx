@@ -1,7 +1,6 @@
 import { t } from "../i18n/index.ts";
 import { useLayoutEffect, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
-import type { ComponentChildren } from "preact";
 import { BackStep } from "../back-steps.ts";
 import { chatNoticeDue, setChatOn } from "../chat-on.ts";
 import { FdButton } from "./FrontDoor.tsx";
@@ -10,7 +9,7 @@ import { FdButton } from "./FrontDoor.tsx";
  * "Turn on chat?" (Eric, Nov 7, the words his too): the one-time notice before chat first turns on (the global chat's gear, its "Turn on chat", or
  * Settings). [Not now] closes it; [Turn on chat] turns chat on for the account (chat-on.ts). Escape or a tap outside is Not now.
  */
-export function ChatOptIn({ onClose }: { onClose: () => void }) {
+function ChatOptIn({ onClose }: { onClose: () => void }) {
   useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     addEventListener("keydown", key);
@@ -42,15 +41,22 @@ export function ChatOptIn({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** Opens the notice (ChatNotice's, while the app is on the page). */
+let open: (() => void) | null = null;
+
+/** Turns chat on from anywhere: the notice first if it's due (once), else at once. */
+export const turnChatOn = () => (open && chatNoticeDue() ? open() : void setChatOn(true));
+
 /**
- * Turning chat on from anywhere: the notice first if it's due (once), else at once. Returns the notice to draw (or null) and the
- * function that turns chat on.
+ * The notice's one place, beside the app (main.tsx). (Dec 31: each chat drew its own, and in a match every phase's screen has a chat of its
+ * own, so the next phase took the window away while you read it.)
  */
-export function useTurnChatOn(): { ask: () => void; notice: ComponentChildren } {
-  const [open, setOpen] = useState(false);
-  return {
-    ask: () => (chatNoticeDue() ? setOpen(true) : void setChatOn(true)),
-    // (On the page's top, over everything: the right column is its own layer.)
-    notice: open ? createPortal(<ChatOptIn onClose={() => setOpen(false)} />, document.body) : null,
-  };
+export function ChatNotice() {
+  const [on, setOn] = useState(false);
+  useLayoutEffect(() => {
+    open = () => setOn(true);
+    return () => void (open = null);
+  }, []);
+  // (On the page's top, over everything: the right column is its own layer.)
+  return on ? createPortal(<ChatOptIn onClose={() => setOn(false)} />, document.body) : null;
 }
