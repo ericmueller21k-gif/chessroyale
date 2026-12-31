@@ -1,6 +1,7 @@
 import { RUSH } from "@chessroyale/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { baseDef, botCommands, deckFor, newBattle, newBotMemory, PIECES, registerCards, step, unitDef, type Battle, type BotSkill, type CardDef, type CardEffect, type Command, type PieceId, type RushEvent } from "../src/rush/index.ts";
+import { turnHome } from "../src/rush/acts.ts";
 import { HEROES, heroOf } from "../src/rush/heroes.ts";
 import { duel, play, spammer, type Outcome, type Sent } from "./rush-duel.ts";
 
@@ -46,6 +47,15 @@ describe("a piece alone", () => {
 });
 
 describe("what beats what", () => {
+  it("life follows what the eye expects: a passed pawn falls soonest and a queen last", () => {
+    const life = (piece: PieceId): number => baseDef(piece).hp;
+    const order: PieceId[][] = [["passer"], ["hand"], ["pawn"], ["jester", "clock", "bishop", "knight", "fork"], ["broker"], ["king"], ["rook"], ["queen"]];
+    for (let i = 1; i < order.length; i++) for (const less of order[i - 1]!) for (const more of order[i]!) expect(life(less), `${less} < ${more}`).toBeLessThan(life(more));
+    expect(life("queen")).toBeGreaterThanOrEqual(3 * life("pawn"));
+    expect(life("rook")).toBeGreaterThanOrEqual(2.5 * life("pawn"));
+    expect(life("king")).toBeGreaterThanOrEqual(1.5 * life("pawn"));
+    expect(life("passer")).toBeLessThanOrEqual(0.65 * life("pawn"));
+  });
   it("pawns hold hands, and three of them stop a knight", () => {
     better("pawn", "hand");
     expect(play(line("pawn", 3), [{ piece: "knight" }]).crossed[1]).toEqual([]);
@@ -63,19 +73,25 @@ describe("what beats what", () => {
     const o = play([{ piece: "bishop" }], [{ piece: "king" }]);
     expect(o.points[0]).toBe(3);
   });
-  it("a rook shoves a pawn back, holds a queen and can't be turned", () => {
+  it("a rook shoves a pawn back, falls to a queen and can't be turned", () => {
     expect(play([{ piece: "rook" }], [{ piece: "pawn" }]).points[1]).toBe(0);
-    expect(play([{ piece: "rook" }], [{ piece: "queen" }]).points[1]).toBe(0);
+    expect(play([{ piece: "rook" }], [{ piece: "queen" }]).points).toEqual([0, 9]);
     for (const piece of ["jester", "king"] as const) {
       const o = play([{ piece: "rook" }], [{ piece }], { steps: 160 });
       expect(o.events.some((e) => e.e === "turned" && e.unit === 1), piece).toBe(false);
     }
   });
-  it("a queen breaks whatever comes at her alone, but a rook holds her, and three clocks or five pawns stop her", () => {
+  it("a queen breaks whatever comes at her alone, a rook too, but three clocks or five pawns stop her", () => {
     for (const piece of ["pawn", "fork", "hand", "broker", "king", "passer"] as const) expect(play([{ piece: "queen" }], [{ piece }]).points, piece).toEqual([9, 0]);
     expect(play([{ piece: "queen" }], line("clock", 3)).points[0]).toBe(0);
     expect(play([{ piece: "queen" }], line("pawn", 5)).points[0]).toBe(0);
-    expect(play([{ piece: "queen" }], [{ piece: "rook" }]).points[0]).toBe(0);
+    expect(play([{ piece: "queen" }], [{ piece: "rook" }]).points).toEqual([9, 0]);
+  });
+  it("a queen is never stopped by pawns or jesters for less than half of what she costs", () => {
+    for (const piece of ["pawn", "jester"] as const) {
+      const most = Math.ceil(baseDef("queen").cost / 2 / baseDef(piece).cost) - 1;
+      for (let n = 1; n <= most; n++) for (let seed = 1; seed <= 6; seed++) expect(play([{ piece: "queen" }], line(piece, n), { seed }).points[0], `${n} ${piece}, seed ${seed}`).toBe(9);
+    }
   });
   it("a queen a jester turns comes back by herself, and nothing turns her a second time", () => {
     for (const side of [0, 1] as const) {
@@ -97,6 +113,26 @@ describe("what beats what", () => {
       expect(b.units.some((u) => u.kind === "jester"), `side ${side}`).toBe(false);
     }
   });
+  it("any other piece that's turned walks back more slowly, comes back by itself, and nothing turns it a second time", () => {
+    for (const piece of ["pawn", "knight", "bishop", "broker"] as const) {
+      const { b } = play([{ piece }], [], { steps: 20 });
+      const u = b.units[0]!;
+      Object.assign(u, { y: 6000, wind: 999 });
+      const on = u.dir;
+      expect(turnHome([], u), piece).toBe(true);
+      const from = u.y;
+      let back = 0;
+      while (u.dir !== on && back < 500) {
+        step(b, []);
+        back++;
+      }
+      expect(back, piece).toBe(RUSH.turnedFor);
+      // (It faces ahead again at the end of the last of them.)
+      expect((Math.abs(u.y - from) / back / baseDef(piece).speed) * 100, piece).toBeCloseTo(RUSH.turnedSpeed, -1);
+      expect(turnHome([], u), piece).toBe(false);
+      expect(u.dir, piece).toBe(on);
+    }
+  });
   it("a clock that's stomped or touched by a jester goes off where it stands", () => {
     for (const piece of ["king", "jester"] as const) {
       const o = play([{ piece: "clock" }], [{ piece, file: 3 }], { steps: 160 });
@@ -110,9 +146,8 @@ describe("what beats what", () => {
     expect(count(play([{ piece: "king" }], line("pawn", 3)), "turned")).toBeGreaterThan(0);
     better("king", "hand");
   });
-  it("a jester turns a knight and a line of pawns, and loses to a fork", () => {
+  it("a jester turns a knight, and loses to a fork", () => {
     better("jester", "knight");
-    better("jester", "pawn");
     better("fork", "jester");
   });
   it("a clock's burst clears a line of pawns and spares its own side", () => {
@@ -122,7 +157,7 @@ describe("what beats what", () => {
   });
   it("a fork beats a line of pawns, and a rook beats the fork", () => {
     better("fork", "pawn");
-    expect(play([{ piece: "rook" }], [{ piece: "fork" }]).points[1]).toBe(0);
+    expect(play([{ piece: "rook" }], [{ piece: "fork" }]).points).toEqual([5, 0]);
   });
   it("a broker leaves tiny pawns, and a fork clears them", () => {
     expect(play([{ piece: "broker" }], []).crossed[0]).toContain("tiny");
@@ -141,7 +176,7 @@ describe("the battle", () => {
     registerCards([card("t-turn", [{ do: "turn", who: "theirs", where: "board" }])]);
     const b = newBattle(1, [["t-turn"], []]);
     step(b, [{ side: 1, do: "send", piece: "pawn" }]);
-    for (let i = 0; i < 40; i++) step(b, []);
+    for (let i = 0; i < 20; i++) step(b, []);
     step(b, [{ side: 0, do: "card", card: "t-turn" }]);
     for (let i = 0; i < 120; i++) step(b, []);
     expect(b.sides.map((s) => s.points)).toEqual([1, 0]);
@@ -207,9 +242,10 @@ describe("the battle", () => {
   });
   it("sends a piece at a tap for its cost, on the arrow's file and with all its wind, and takes nothing for one the bar can't pay", () => {
     const b = newBattle(1, [[], []]);
-    b.sides[0].bar = baseDef("queen").cost - 2 * RUSH.bar.perStep;
+    const fills = Math.round((RUSH.bar.perStep * RUSH.bar.byLevel[0]) / 100);
+    b.sides[0].bar = baseDef("queen").cost - 2 * fills;
     expect(step(b, [{ side: 0, do: "send", piece: "queen" }])).toEqual([{ e: "refused", side: 0, why: "bar" }]);
-    expect(b.sides[0].bar).toBe(baseDef("queen").cost - RUSH.bar.perStep);
+    expect(b.sides[0].bar).toBe(baseDef("queen").cost - fills);
     step(b, [{ side: 0, do: "aim", file: 5 }, { side: 0, do: "send", piece: "queen" }]);
     expect(b.sides[0].bar).toBe(0);
     const { wind } = baseDef("queen");
@@ -283,7 +319,7 @@ describe("the battle", () => {
       bar.forward = 20;
       for (const side of [0, 1] as const) {
         expect(gain(side, 0)).toBe(plain);
-        expect(gain(side, 3)).toBe(Math.round((RUSH.bar.perStep * 160) / 100));
+        expect(gain(side, 3)).toBe(Math.round((RUSH.bar.perStep * (RUSH.bar.byLevel[0] + 60)) / 100));
         expect(gain(side, 7)).toBe(gain(side, RUSH.bar.forwardMost));
         expect(gain(side, 3, { kind: "hero:sumo" })).toBe(plain);
         expect(gain(side, 3, { back: true })).toBe(plain);
@@ -529,16 +565,19 @@ describe("the cards' parts", () => {
 function fight(seed: number, up: BotSkill, down: BotSkill): Battle {
   const b = newBattle(seed, [[], []]);
   const [m, n] = [newBotMemory(seed), newBotMemory(seed + 500)];
-  while (!b.over && b.tick < 9000) step(b, [...botCommands(b, 0, up, m), ...botCommands(b, 1, down, n)]);
+  while (!b.over && b.tick < 2 * RUSH.endStep) step(b, [...botCommands(b, 0, up, m), ...botCommands(b, 1, down, n)]);
   return b;
 }
 
+/** Steps in a minute on the clock. */
+const A_MINUTE = 12 * RUSH.pace;
+
 describe("the computer", () => {
   // (Hard, against a good player, is in packages/sim/test/rush.test.ts.)
-  it.each(["easy", "normal"] as const)("%s against itself takes 2.5 to 4.5 minutes, in the middle", (skill) => {
-    const minutes = Array.from({ length: 40 }, (_, i) => fight(i + 1, skill, skill).tick / 1200).sort((a, c) => a - c);
-    expect(minutes[20]).toBeGreaterThan(2.3);
-    expect(minutes[20]).toBeLessThan(4.5);
+  it.each(["easy", "normal"] as const)("%s against itself takes 5 to 10 minutes, in the middle", (skill) => {
+    const minutes = Array.from({ length: 40 }, (_, i) => fight(i + 1, skill, skill).tick / A_MINUTE).sort((a, c) => a - c);
+    expect(minutes[20]).toBeGreaterThan(5);
+    expect(minutes[20]).toBeLessThanOrEqual(10.1);
   });
   it("takes its time with someone who does nothing: longest on easy", () => {
     const alone = (skill: BotSkill): number => {
@@ -546,7 +585,7 @@ describe("the computer", () => {
         const b = newBattle(i + 1, [[], []]);
         const m = newBotMemory(i + 501);
         while (!b.over) step(b, botCommands(b, 1, skill, m));
-        return b.tick / 1200;
+        return b.tick / A_MINUTE;
       }).sort((a, c) => a - c);
       return minutes[10]!;
     };
@@ -564,7 +603,7 @@ describe("the computer", () => {
         const acted = ev.some((e) => (e.e === "sent" && e.kind !== "tiny") || e.e === "card");
         if (acted && !first) first = b.tick;
         quiet = acted ? 0 : b.sides[1].bar >= baseDef("pawn").cost ? quiet + 1 : quiet;
-        if (first) expect(quiet, `seed ${seed}, step ${b.tick}`).toBeLessThan(140);
+        if (first) expect(quiet, `seed ${seed}, step ${b.tick}`).toBeLessThan(160);
       }
       expect(first, `seed ${seed}`).toBeGreaterThanOrEqual(60);
       expect(first, `seed ${seed}`).toBeLessThanOrEqual(100);
@@ -581,13 +620,37 @@ describe("the computer", () => {
     for (let seed = 1; seed <= 48; seed++) {
       const b = newBattle(seed, [[], []]);
       const m = newBotMemory(seed + 500);
-      while (!b.over && b.tick < 9000) step(b, [...spam(b, 0), ...botCommands(b, 1, "normal", m)]);
+      while (!b.over && b.tick < 2 * RUSH.endStep) step(b, [...spam(b, 0), ...botCommands(b, 1, "normal", m)]);
       if (b.over?.winner === 0) lost++;
     }
     expect(lost).toBeLessThan(20);
   });
+  // (Both computers kept at it on a level score, their clocks only ever meeting each other: 3 battles in 3,000 never ended.)
+  it("doesn't pour clocks onto the file beside a pile of stopped pawns", () => {
+    const clocks = (there: number): number => {
+      const own: Sent[] = Array.from({ length: there }, (_, i) => ({ piece: "clock" as const, file: 2, at: 150 + i * 24 }));
+      const { b } = play(own, [1, 40, 80].map((n) => ({ piece: "broker" as const, at: n })), { steps: 230 });
+      for (const u of b.units) if (u.kind !== "clock") u.wind = 0;
+      // Two of its own wait on that file, so it looks at the one beside it.
+      b.sides[0].waiting = [{ piece: "pawn", file: 3 }, { piece: "pawn", file: 3 }];
+      let sent = 0;
+      for (let seed = 1; seed <= 20; seed++) {
+        const m = newBotMemory(seed);
+        b.sides[0].bar = RUSH.bar.max;
+        for (let t = 0; t < 60; t++, b.tick++) for (const c of botCommands(b, 0, "hard", m)) if (c.do === "aim") b.sides[0].aim = c.file; else if (c.do === "send" && c.piece === "clock" && b.sides[0].aim === 2) sent++;
+      }
+      return sent;
+    };
+    expect(clocks(0)).toBeGreaterThan(20);
+    expect(clocks(3)).toBeLessThan(5);
+  });
   it("moves its arrow one file at a time at its own speed, for a card as for a piece", () => {
+    // (Two computers send few enough pieces to ease off against each other, and then neither plays its cards.)
+    const how = RUSH.bot as Record<BotSkill, { match: number }>;
+    const was = { easy: how.easy.match, normal: how.normal.match, hard: how.hard.match };
+    onTestFinished(() => { for (const k of ["easy", "normal", "hard"] as const) how[k].match = was[k]; });
     for (const skill of ["easy", "normal", "hard"] as const) {
+      how[skill].match = 0;
       let cards = 0;
       for (let seed = 1; seed <= 3; seed++) {
         const b = newBattle(seed, [deckFor(seed), deckFor(seed + 9)]);

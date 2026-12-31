@@ -895,10 +895,6 @@
   margin: 6px 0;
   text-align: center;
 }
-.tw-result-line {
-  font-weight: 800;
-  font-size: 16px;
-}
 .tw-result-sub {
   font-size: 14px;
   color: var(--muted, var(--fd-sub));

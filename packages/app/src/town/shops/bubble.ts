@@ -63,7 +63,7 @@ export function paintBubble(g: Pen, W: number, text: string, ax: number, ay: num
   const bx = Math.max(6, Math.min(W - b.w - 6, ax - b.w / 2));
   const by = Math.max(6, ay - z.gap - h - 7 * s);
   const tx = Math.max(bx + 14 * s, Math.min(bx + b.w - 14 * s, ax));
-  // (A 2D canvas, `?engine=old`: drawn straight on it, as ever.)
+  // (A 2D canvas, a room with no engine, such as the Battle Tower tutorial's lobby: drawn straight on it.)
   if ("shadowBlur" in g) return paint(g as CanvasRenderingContext2D, b, s, z.font, bx, by, tx);
   // (The engine's layer: the same drawing made once as a picture on the screen's own pixels, at its own place to an eighth of a pixel:
   // each line of its words then lands on the same pixels as a 2D canvas writes it there.)

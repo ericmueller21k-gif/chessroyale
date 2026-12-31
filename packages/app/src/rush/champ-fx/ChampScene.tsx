@@ -9,12 +9,13 @@
  *   at=<ms>              stands still that long after it began, for a picture. `window.__rushChamp(ms)` does the same, a frame at a time, and answers with what the champions cost, ms
  */
 import { useEffect, useRef, useState } from "preact/hooks";
-import { CHAMPIONS, FILES, RANKS, SQUARE, step, TICK_MS, type Battle, type Side, type Unit } from "@chessroyale/chess/rush";
+import { CHAMPIONS, FILES, RANKS, SQUARE, step, type Battle, type Side, type Unit } from "@chessroyale/chess/rush";
 import { drawEffect, drawFigure, effectSteps, figureSteps, heroSteps, isDrawn, loadHeroes } from "../figures/index.ts";
 import { loadLooks, lookSteps } from "./index.ts";
 import { crowd, crowded, lasts, live, setUp, type Power } from "./scene-battle.ts";
 import { Stage, type View } from "./stage.ts";
 import { FEET } from "./types.ts";
+import { STEP_MS } from "../rules.ts";
 
 /** Room over and under the board, in squares, so one at the edge is whole. */
 const ROOM = 1.2;
@@ -39,15 +40,15 @@ class Shown {
   }
   draw(now: number): void {
     if (now < this.began) this.again(0);
-    if ((now - this.began) / TICK_MS >= (this.who.includes(",") ? 160 : lasts(this.who, this.power))) this.again(now);
-    const steps = (now - this.began) / TICK_MS;
+    if ((now - this.began) / STEP_MS >= (this.who.includes(",") ? 160 : lasts(this.who, this.power))) this.again(now);
+    const steps = (now - this.began) / STEP_MS;
     let heard = 0;
     while (this.done < Math.floor(steps)) {
       this.done++;
       for (const u of this.b.units) this.was.set(u.id, u.y);
       const ev = this.who.includes(",") ? crowded(this.b) : this.power === "life" ? live(this.b, this.who, this.side) : step(this.b, []);
       const t = performance.now();
-      this.stage.hear(ev, this.b, this.began + this.done * TICK_MS);
+      this.stage.hear(ev, this.b, this.began + this.done * STEP_MS);
       heard += performance.now() - t;
     }
     const g = this.canvas.getContext("2d")!;
@@ -73,7 +74,7 @@ class Shown {
       const lift = Math.max(0, ...worn.map((s) => s.lift));
       const [x, y] = [v.x(u.x), v.y(was + (u.y - was) * part) + sq * (FEET - lift)];
       const look = worn.find((s) => s.look)?.look ?? (worn.some((s) => s.effect === "frozen" && !s.own) ? "frozen" : undefined);
-      drawFigure(g, { kind: isDrawn(u.kind) ? u.kind : "king", side: u.side, state: u.wind <= 0 ? "stopped" : has("stuck") || has("frozen") ? "stopped" : "walk", t: has("frozen") ? 0 : now, px: sq, x, y, up: u.dir === 1, wind: u.wind * TICK_MS, look });
+      drawFigure(g, { kind: isDrawn(u.kind) ? u.kind : "king", side: u.side, state: u.wind <= 0 ? "stopped" : has("stuck") || has("frozen") ? "stopped" : "walk", t: has("frozen") ? 0 : now, px: sq, x, y, up: u.dir === 1, wind: u.wind * STEP_MS, look });
       for (const [on, id] of [["shielded", "shield"], ["burning", "flame"]] as const) if (worn.some((s) => s.effect === on && !s.own)) drawEffect(g, { id, t: now, px: sq, x, y, side: u.side });
     }
     const t2 = performance.now();

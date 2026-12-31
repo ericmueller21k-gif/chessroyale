@@ -69,6 +69,8 @@ describe("the 50 v 50 rework's words", () => {
     expect(sidesLeft(left)).toBe("21 v 15");
     expect(stagesLine(stagesAhead(s, 7, 40), sidesLeft(left))).toBe("The 21 v 15 plays moves 40-42, then the 1 v 1 from move 43.");
     expect(stagesAhead(s, 1, 15)[0]).toEqual({ size: 34, from: 15, to: 18 });
+    // (Started over after the first cut: the 1 v 1 still begins at move 43 of the new game, as the end page says.)
+    for (const move of [0, 4]) expect(stagesAhead({ ...s, crowdStageFrom: { stage: 1, move } }, 0, 1).at(-1)).toEqual({ size: 1, from: 43, to: 60 });
   });
   it("ties show as ties while you play: equal points share the best place; the order, the cut line and the places of those out stay (Dec 23)", () => {
     // (Two sums of the same scores can differ in the last bits: still a tie.)

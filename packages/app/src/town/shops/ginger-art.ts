@@ -20,7 +20,7 @@
  * Footing: a piece's foot is the middle of its square (a wide piece's: the middle of its width, on the middle of its row).
  * Floor tiles are flat, top-down, 37 x 37, foot at their middle; the battle spot's tiles are each drawn where they lie.
  */
-import { frameKeys, type Anim, type Character, type Frame, type Layer, type Part } from "../../characters/sprite.ts";
+import type { Character, Frame, Part } from "../../characters/sprite.ts";
 import type { LightPool, LightSpot } from "../houses/kit.ts";
 import { barrel, bossCrate, bulbs, CANDY_PALETTE, candyAt, candyTube, caneOn, cv, gravityBin, hash, heap, iceBlock, icicles, MIXES, put, rect, sack, text, textWidth, whole, bit, type Bit, type Cv, type Key, type Mix, type Pt } from "./candy-kit.ts";
 
@@ -142,7 +142,6 @@ function flakeMark(dx: number, dy: number): Key {
   if (r > R) return null;
   if (r > R - 1.2) return "T";
   // Six arms (every 60 degrees), each with two little side twigs.
-  const a = Math.atan2(dy, dx);
   for (let i = 0; i < 6; i++) {
     const t = (i * Math.PI) / 3 + Math.PI / 6;
     const ax = Math.cos(t);
@@ -161,7 +160,6 @@ function flakeMark(dx: number, dy: number): Key {
       }
     }
   }
-  void a;
   if (r < 1.5) return "x";
   return dx + dy > 5 ? "T" : "t";
 }
@@ -439,24 +437,6 @@ function stepBlock(c: Cv, x0: number, x1: number, h: number, deep = 3) {
     }
   put(c, x0, yOf(h) - deep + 1, "~"); // frost on its front corner
 }
-/** Candy-cane banister: a post on each step's front (`[x, h]`: its foot on the tread), a rail 11 px over the treads from post to post. */
-function banister(c: Cv, posts: readonly [number, number][]) {
-  for (let i = 0; i < posts.length; i++) {
-    const [x, h] = posts[i]!;
-    for (let j = 1; j <= 11; j++) put(c, x, yOf(h + j), Math.floor((h + j) / 2) % 2 ? "r" : "x");
-    const nxt = posts[i + 1];
-    if (nxt) {
-      const [x2, h2] = nxt;
-      const n = Math.abs(x2 - x) || 1;
-      for (let st = 0; st <= n; st++) {
-        const xx = x + Math.sign(x2 - x) * st;
-        const hh = h + 11 + ((h2 - h) * st) / n;
-        put(c, xx, yOf(Math.round(hh)), Math.floor(st / 2) % 2 ? "r" : "x");
-        put(c, xx, yOf(Math.round(hh)) + 1, "R");
-      }
-    }
-  }
-}
 /** The stairs' step height (px), and each quarter of a stair card's lift (west to east, across its square's 37 px: x 4-12, 13-21, 22-30, 31-40). */
 export const SHOP_GINGER_STEP = 5;
 const QX = [[0, OV + 8], [OV + 9, OV + 17], [OV + 18, OV + 26], [OV + 27, CARD - 1]] as const;
@@ -579,7 +559,6 @@ const CW = 2 * T;
 const CH = 38;
 const C_TOP = 10; // its top's front edge, px over its foot (low: the gnome-ish shopkeeper's head and beard show over it)
 const CF = 28; // its foot row (its round front's foot: 4 px south of row 6's middle... drawn at the square's middle, see footOf)
-export const SHOP_GINGER_COUNTER_TOP = C_TOP;
 export const SHOP_GINGER_COUNTER = (() => {
   const c = cv(CW, CH);
   const cx = CW / 2;
@@ -615,8 +594,6 @@ export const SHOP_GINGER_COUNTER = (() => {
 })();
 /** Where the crate stands on the stand: its foot, in the stand's pixels (on its east end, a little back, clear of the shopkeeper). */
 export const SHOP_GINGER_CRATE_AT: Pt = [CW / 2 + 15, CF - C_TOP - 3];
-/** None needed: the CANDY sign is drawn on the back wall's middle cards. */
-export const SHOP_GINGER_COUNTER_SIGN = null;
 
 /** Ginger's Boss Crate: a present-like crate in candy stripes, a green ribbon and bow, a gold tag; idle, a frost glint along its lid. */
 const XW = 30;
@@ -852,16 +829,6 @@ export const SHOP_GINGER_STAIRS = {
     top: { c: 12, r: 5 },
   },
 } as const;
-/**
- * The dispensers: each bay's square and what it holds (two bins below, three tubes above); every chute's foot is
- * SHOP_GINGER_CHUTES (lower: 11 px over the floor at x 13 and 31 of its 45 px card; upper: 53 px over the floor at x 10, 22 and 34).
- */
-export const SHOP_GINGER_DISPENSERS = [
-  { piece: "bay-b", c: 7, r: 5, lower: 2, upper: 3 },
-  { piece: "bay-door", c: 8, r: 4, lower: 0, upper: 3 },
-  { piece: "bay-c", c: 11, r: 4, lower: 2, upper: 3 },
-  { piece: "bay-d", c: 12, r: 5, lower: 2, upper: 3 },
-] as const;
 
 // -- The dispensing pair's loop (elf A with the box, elf B with the notepad).
 
@@ -953,73 +920,9 @@ export const SHOP_GINGER_WALKERS = {
   ],
 } as const;
 
-// ==== The room still: the floor flat on its squares, each upright piece stood at its foot, north first.
-
-const TOP = 180; // room above row 0 for the back wall's pictures
-const RW = N * T;
-const RH = TOP + N * T + 4;
-const roomParts: Record<string, Part> = {};
-const partName = new Map<Part, string>();
-const nameOf = (p: Part) => {
-  let n = partName.get(p);
-  if (!n) {
-    n = `r${partName.size}`;
-    partName.set(p, n);
-    roomParts[n] = p;
-  }
-  return n;
-};
-function placed(p: Piece, f: number, fx: number, fy: number, flip = false): Layer[] {
-  const footX = flip ? p.w - 1 - p.foot[0] : p.foot[0];
-  return p.frames[f % p.frames.length]!.map((b) => {
-    const pw = Math.max(...b.part.grid.map((r) => r.length));
-    const x = flip ? p.w - b.at[0] - pw : b.at[0];
-    return { part: nameOf(b.part), x: fx - footX + x, y: fy - p.foot[1] + b.at[1], ...(flip ? { flipX: true } : {}) };
-  });
-}
-export const footOf = (pl: ShopPlace): Pt => {
-  const p = PIECES[pl.name]!;
-  if (pl.name === "crate") {
-    const cp = PIECES.counter!;
-    const [cx, cy] = [pl.col * T + T, TOP + pl.row * T + 18];
-    return [cx - cp.foot[0] + SHOP_GINGER_CRATE_AT[0], cy - cp.foot[1] + SHOP_GINGER_CRATE_AT[1]];
-  }
-  return [pl.col * T + Math.floor((p.sq[0] * T) / 2), TOP + pl.row * T + 18];
-};
-const roomFrame = (f: number): Frame => {
-  const layers: Layer[] = [];
-  for (const pl of SHOP_GINGER_LAYOUT) {
-    const p = PIECES[pl.name]!;
-    const [fx, fy] = footOf(pl);
-    layers.push(...placed(p, f, fx, fy, pl.flip));
-  }
-  return { ms: 160, layers };
-};
-const anims: Record<string, Anim> = { idle: { loop: true, frames: [roomFrame(0)] } };
-/** Each piece alone, for review, blown up (up to 4x). */
-for (const p of Object.values(PIECES)) {
-  if (/^(circle|floor)-/.test(p.name)) continue;
-  const ch = toChar(p);
-  const z = Math.max(1, Math.min(4, Math.floor((RW - 8) / p.w), Math.floor((RH - 8) / p.h)));
-  const frames = ch.anims.idle!.frames.map((fr, f) => {
-    const keys = frameKeys(ch, fr);
-    const grid = Array.from({ length: p.h * z }, (_, y) => Array.from({ length: p.w * z }, (_, x) => keys[Math.floor(y / z)]![Math.floor(x / z)] ?? ".").join(""));
-    const n = `zoom-${p.name}-${f}`;
-    roomParts[n] = { grid, outline: false };
-    return { ms: p.ms, layers: [{ part: n, x: 4, y: 4 }] };
-  });
-  anims[p.name] = { loop: true, frames };
-}
-
 /** Every piece by its name (as SHOP_GINGER_LAYOUT names them), each its own Character `shop-ginger-<name>`. */
 export const SHOP_GINGER_PIECES: Readonly<Record<string, Character>> = Object.fromEntries(Object.values(PIECES).map((p) => [p.name, toChar(p)]));
 
-export const HOUSE_SHOP_GINGER: Character = { id: "house-shop-ginger", name: "Ginger's igloo candy shop", w: RW, h: RH, foot: [RW / 2, RH - 4], palette: PALETTE, parts: roomParts, anims };
-
-/** The igloo's palette (the elves' props and the intro's props use the same colors). */
-export const SHOP_GINGER_PALETTE: Readonly<Record<string, string>> = PALETTE;
-/** The room still's top margin (px above row 0), for the review scripts. */
-export const SHOP_GINGER_TOP = TOP;
 /** A card's height (px) and where in it a given height over the floor is: for the mockups. */
 export const SHOP_GINGER_CARD = { w: CARD, h: H, foot: [22, F], over: OV } as const;
 export type { LightPool, LightSpot };

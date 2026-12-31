@@ -816,6 +816,8 @@ for (const homes of [["tiger", "gardener", "alfil"], ["bigboy", "hollow", "pig"]
         await p.setViewportSize({ width, height });
         await expect.poll(() => shop.evaluate((cv) => cv.getBoundingClientRect().width), { message: where }).toBeCloseTo(width, 0);
         await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        // (On a slow machine the room may not have drawn him yet: Dec 31.)
+        await expect.poll(() => p.evaluate(() => !!(window as any).__shopCam().keeper), { message: `the Shopkeeper is drawn (${where})` }).toBe(true);
         const at = await p.evaluate(() => {
           const w = window as any;
           const map = document.querySelector("canvas.town-shop-canvas")!.getBoundingClientRect();

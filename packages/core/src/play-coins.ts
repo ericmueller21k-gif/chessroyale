@@ -247,7 +247,7 @@ export function readPlayCoins(x: unknown): PlayCoins | undefined {
 export const COIN_NONE_LINES: Readonly<Record<CoinNone, string>> = {
   short: `No coins: under ${XP.minMoves} moves.`,
   resigned: `No coins: resigned before move ${XP.minMoves}.`,
-  left: "No coins: you left the match.",
+  left: "No coins: removed from the match.",
   guest: "Sign in to earn coins.",
   test: "No coins: test game.",
   banned: "No coins: this account is banned.",

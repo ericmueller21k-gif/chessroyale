@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { TICK_MS, type Battle, type PieceId, type RushEvent, type Unit } from "@chessroyale/chess/rush";
+import type { Battle, PieceId, RushEvent, Unit } from "@chessroyale/chess/rush";
 import { RUSH } from "@chessroyale/core";
 import { COIL_STEPS, GAITS, Meetings, coilOf, Sharpness, reachesOf, recoil, squash, stanceOf } from "../src/rush/feel.ts";
-import { PIECES, TRAY, cardDef, newBattle, step, units } from "../src/rush/rules.ts";
+import { PIECES, STEP_MS, TRAY, cardDef, newBattle, step, units } from "../src/rush/rules.ts";
 import { ARRIVES, Runner } from "../src/rush/runner.ts";
 
 /** How Rush feels (rush/feel.ts): a tap is answered at once, two pieces meet when they touch, and a card shows where it lands. */
@@ -17,7 +17,7 @@ describe("a turned piece", () => {
   it("winds itself up over the last second before it turns forward: seen more and more, and heard once", () => {
     const heard: number[] = [];
     const run = new Runner(1, [[], []], "easy", (_e, _met, coils) => heard.push(...coils.map((u) => u.id)));
-    const q = Object.assign(put(run.battle, 0, "queen", 4000), { dir: -1, next: RUSH.queen.back });
+    const q = Object.assign(put(run.battle, 0, "queen", 4000), { dir: -1, back: RUSH.queen.back });
     const seen: number[] = [];
     while (q.dir === -1 && seen.length < 200) (run.stepOnce(), seen.push(coilOf(q)));
     expect(q.dir).toBe(1);
@@ -80,10 +80,10 @@ describe("a tap on a piece", () => {
     expect([tap(2), tap(2)]).toEqual([null, "new"]);
     run.stepOnce();
     expect(me.champs.cards[2]).toBe("bramble");
-    expect(ARRIVES * TICK_MS).toBe(600);
+    expect(ARRIVES * STEP_MS).toBe(600);
     for (let i = 0; i < ARRIVES; i++) {
       full();
-      expect(tap(2), `${i * TICK_MS} ms`).toBe("new");
+      expect(tap(2), `${i * STEP_MS} ms`).toBe("new");
       // (Its neighbors answer as ever.)
       expect(tap(0)).toBe("same");
       run.stepOnce();

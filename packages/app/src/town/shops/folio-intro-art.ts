@@ -120,7 +120,6 @@ const TBH = 44;
 const TBF: Pt = [32, 39];
 /** The table top's height over the foot, and its half-width (px): where the board is laid. */
 export const INTRO_FOLIO_TABLE_TOP = 27;
-export const INTRO_FOLIO_TABLE_HALF = 26;
 function pedestal(c: Cv, y0: number, y1: number, half: number) {
   for (let y = y0; y <= y1; y++)
     for (let x = -half; x <= half; x++) {
@@ -315,8 +314,6 @@ export const INTRO_FOLIO_BOARD = character("folio-intro-board", "Folio's intro: 
   full: { loop: true, frames: [{ ms: 1000, cvs: [boardCv(6)], outline: [true] }] },
   idle: { loop: true, frames: [{ ms: 1000, cvs: [boardCv(6)], outline: [true] }] },
 });
-/** The packet's size on its own (its quarter of the board's top-view picture): the falling packet is the board's NW quarter. */
-export const INTRO_FOLIO_PACKET = { w: BD / 2, h: BD / 2 } as const;
 
 // ==== The positions (squares; lift in squares over the floor), as the mockup plays them (intro-folio-nov5.md).
 

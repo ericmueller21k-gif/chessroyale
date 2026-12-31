@@ -34,7 +34,7 @@ import { Avatar } from "../components/Items.tsx";
 import { Breakdown } from "../components/Breakdown.tsx";
 import { pawnLook } from "../looks.ts";
 import { Glyph } from "../components/Glyph.tsx";
-import { useFitLines } from "../components/Fit.tsx";
+import { nameEms, useFitLines } from "../components/Fit.tsx";
 // (The status box on your own pick: its own module since Nov 26, Squads' frame shows it too.)
 import { LinkDown } from "../components/SlotIdle.tsx";
 import { dec, lang, t as tx, type Key } from "../i18n/index.ts";
@@ -858,8 +858,10 @@ function CutPile({ names, tl, tied }: { names: Standing[]; tl: ReturnType<typeof
         names.map((k, i) => {
           const s = p.spots[i]!;
           const name = k.isYou ? tx("match.you") : k.name;
+          // (A long name's letters shrink to its slab, 7 px at the least, before it ends in dots. 23 px: the slab's sides, dot and gap.)
+          const fontSize = `${Math.max(7, Math.min(11, (p.tw - 23) / (1.03 * nameEms(name)))).toFixed(2)}px`;
           const face = (cls: string) => (
-            <span class={`cut-tile ${cls}`} aria-hidden={cls !== "whole"}>
+            <span class={`cut-tile ${cls}`} style={{ fontSize }} aria-hidden={cls !== "whole"}>
               <i class={`cut-dot ${k.team === "b" ? "b" : "w"}`} />
               <span>{name}</span>
             </span>
@@ -882,6 +884,12 @@ function CutPile({ names, tl, tied }: { names: Standing[]; tl: ReturnType<typeof
   );
 }
 
+/** "Why was I cut?": your own cut's card. The app draws it beside the match's screen (Dec 31: the cut's screen took it away with it, mid-read). */
+export function WhyCut({ match, onClose }: { match: GameView; onClose: () => void }) {
+  const e = elimination.current;
+  return e && <Breakdown moves={match.moves} you={e.you} line={e.line} placement={match.placement} lastCut={e.lastCut} onClose={onClose} dp={scoreDp(match.settings)} />;
+}
+
 /**
  * Crowd's cut, as a judgment: every player is a pawn in a grid (White's team on the left, Black's on the
  * right, everyone in a fixed seat; bots in random hats, you in yours), the judge, a gavel piece, swings down,
@@ -898,6 +906,7 @@ export function CrowdCut({
   moveClock,
   nextBoards,
   mates,
+  onWhy,
 }: {
   match: GameView;
   stage: number;
@@ -911,12 +920,14 @@ export function CrowdCut({
   nextBoards?: BoardView[];
   /** (Your party's friends, by account: the queue's dashed ring on their seats too, Dec 30.) */
   mates?: ReadonlySet<string>;
+  /** "Why was I cut?" tapped: the app opens the card (WhyCut) beside the match's screen, so it outlasts this one. */
+  onWhy?: () => void;
 }) {
   const now = useFrameNow();
-  const [why, setWhy] = useState(false);
   // The screen's clock is its CSS animations' (Dec 12: they start a frame or more after the first render): every animation made at
   // the first frame shares that start, and the gavel's taps, the drops, the slash and their sounds all count from it.
   const root = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLDivElement>(null);
   const [origin, setOrigin] = useState<number | null>(null);
   useLayoutEffect(() => {
     const first = root.current?.getAnimations?.({ subtree: true })[0];
@@ -998,19 +1009,23 @@ export function CrowdCut({
   const nextFen = nextBoards?.[0]?.fen.split(" ");
   const nextMove = Number(nextFen?.[5]) || null;
   const cutMove = nextMove ? (nextFen?.[1] === "b" ? nextMove : nextMove - 1) : null;
+  // (Real numbers: ties at the line go through, so a cut can take fewer than usual, or nobody.)
+  const after = next === "boss" ? "crowd.nextBoss" : next === "duel" ? "crowd.nextDuel" : "crowd.nextTeam";
+  const headline = `${knockedOut.length ? tx("crowd.outCount", { n: knockedOut.length }) : tx("crowd.nobodyOut")} · ${
+    keep !== null ? tx("crowd.sizeNext", { sides: final ? tx("match.oneVOne") : stillIn }) : `${tx("crowd.leftCount", { n: aliveAfter })}${final ? ` · ${tx(after)}` : ""}`
+  }`;
+  useFitLines(head, headline);
   return (
     <div
       ref={root}
       class={`screen crowd-cut judge${slammed ? " slammed" : ""}${retap ? " retap" : ""}${outView ? " out" : ""}`}
       style={`--slash:${tl.slash}ms`}
-      onClick={() => !match.serverPaced && !augments && !why && match.continueFromBreak()}
+      onClick={() => !match.serverPaced && !augments && match.continueFromBreak()}
     >
-      <div class="cut-head">
+      <div class="cut-head" ref={head}>
         <span class="cut-badge" data-tut="cut">{tx("crowd.cut")}</span>
-        <span data-tut="cut">
-          {/* (Real numbers: ties at the line go through, so a cut can take fewer than usual, or nobody.) */}
-          {knockedOut.length ? tx("crowd.outCount", { n: knockedOut.length }) : tx("crowd.nobodyOut")} ·{" "}
-          {keep !== null ? tx("crowd.sizeNext", { sides: final ? tx("match.oneVOne") : stillIn }) : `${tx("crowd.leftCount", { n: aliveAfter })}${final ? ` · ${tx(next === "boss" ? "crowd.nextBoss" : next === "duel" ? "crowd.nextDuel" : "crowd.nextTeam")}` : ""}`}
+        <span class="cut-words" data-tut="cut" data-fit>
+          {headline}
         </span>
       </div>
       <div class="judge-stage">
@@ -1030,7 +1045,7 @@ export function CrowdCut({
         })}
       </div>
       {outView ? (
-        <CutOut match={match} slammed={slammed} youOut={youOut} standings={standings} cutNow={cutNow} me={me} line={line} stage={stage} cutMove={cutMove} nextMove={nextMove} onWhy={() => setWhy(true)}>
+        <CutOut match={match} slammed={slammed} youOut={youOut} standings={standings} cutNow={cutNow} me={me} line={line} stage={stage} cutMove={cutMove} nextMove={nextMove} onWhy={() => onWhy?.()}>
           <CutPile names={pile} tl={tl} tied={slammed} />
         </CutOut>
       ) : (
@@ -1057,7 +1072,7 @@ export function CrowdCut({
               class="btn btn-primary why-btn"
               onClick={(e) => {
                 e.stopPropagation();
-                setWhy(true);
+                onWhy?.();
               }}
             >
               {tx("crowd.whyCut")}
@@ -1080,20 +1095,6 @@ export function CrowdCut({
             </button>
           )}
         </>
-      )}
-      {why && (
-        <div onClick={(e) => e.stopPropagation()}>
-          {/* (Out earlier: the breakdown of your own cut, as it was then.) */}
-          <Breakdown
-            moves={match.moves}
-            you={outBefore ? elimination.current?.you : me?.points}
-            line={outBefore ? elimination.current?.line : line}
-            placement={match.placement}
-            lastCut={outBefore ? elimination.current?.lastCut : final}
-            onClose={() => setWhy(false)}
-            dp={scoreDp(match.settings)}
-          />
-        </div>
       )}
       {augments && !youOut && !outBefore && (
         <>

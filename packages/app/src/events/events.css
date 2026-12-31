@@ -123,40 +123,10 @@
 .ev-crest {
   color: var(--fd-gold);
 }
-.ev-next {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border-radius: 16px;
-  background: var(--qo-row);
-  border: 2px solid color-mix(in srgb, var(--fd-gold) 45%, transparent);
-}
-.ev-next-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.ev-next-name {
-  font:
-    400 20px/1.1 "Archivo Black",
-    Archivo,
-    system-ui,
-    sans-serif;
-}
 .ev-next-when {
   font-size: 14px;
   font-weight: 700;
   color: var(--fd-sub);
-}
-.ev-you-in {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--fd-green);
 }
 .ev-count {
   display: flex;
@@ -185,19 +155,6 @@
 .ev-count.big strong {
   font-size: 38px;
 }
-.ev-facts {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.35;
-  color: var(--fd-sub);
-}
-.ev-top-prize {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 14px;
-  line-height: 1.3;
-}
 .ev-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -205,28 +162,6 @@
 }
 .ev-actions .fd-btn {
   min-height: 48px;
-}
-.ev-later {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 2px 8px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: var(--qo-row);
-  opacity: 0.6;
-}
-.ev-later-name {
-  font-weight: 800;
-}
-.ev-later-when {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--fd-sub);
-}
-.ev-later-line {
-  grid-column: 1 / -1;
-  font-size: 13px;
-  color: var(--fd-sub);
 }
 .ev-past {
   align-self: center;

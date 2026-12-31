@@ -4,7 +4,7 @@
  * to look at them (ChampScene.tsx). It keeps its own places from step to step, so whoever calls it owes it nothing but the view.
  */
 import { RUSH } from "@chessroyale/core";
-import { championDef, SQUARE, TICK_MS, type Battle, type Champ, type Field, type RushEvent, type Side, type StatusId, type Unit, type Wall } from "@chessroyale/chess/rush";
+import { championDef, SQUARE, type Battle, type Champ, type Field, type RushEvent, type Side, type StatusId, type Unit, type Wall } from "@chessroyale/chess/rush";
 import { drawOverHead } from "../champs/over-head.ts";
 import { drawEffect, EFFECTS, type EffectId, type FigureLook } from "../figures/index.ts";
 import { BLOW_MS, drawBlow } from "./blow.ts";
@@ -12,8 +12,9 @@ import { Body, DOWN_MS, drawChampion, JAB_AFTER, LANDS_MS } from "./figure.ts";
 import { hasLook, lookOf, wornOf } from "./index.ts";
 import { clamp } from "./ease.ts";
 import { FEET, type At, type Fx } from "./types.ts";
+import { STEP_MS } from "../rules.ts";
 
-const WINDUP_MS = RUSH.champs.windup * TICK_MS;
+const WINDUP_MS = RUSH.champs.windup * STEP_MS;
 
 export interface View {
   /** Untransformed: drawn in the canvas's own pixels. */

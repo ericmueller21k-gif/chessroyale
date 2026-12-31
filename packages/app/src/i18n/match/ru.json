@@ -1,7 +1,6 @@
 {
   "match.you": "Ты",
   "match.leaveMatch": "Выйти из матча",
-  "match.bankTitle": "Весь твой запас времени: +5 с за каждый ход, не больше 30 с на ход",
   "match.showLeaderboard": "Показать таблицу",
   "match.statMove": "Ход",
   "match.statFinal": "Финал",

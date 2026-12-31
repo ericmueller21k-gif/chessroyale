@@ -7,7 +7,7 @@
  *    right); `idle` is the finished table. PARK_TABLE's foot offset (6 px over the bottom), 8 px wider each side
  *    (127) for the stools' puffs, taller for the drop. INTRO_BIGBOY_STOOL_B / _W: each stool on its own (idle, drop).
  * 2. INTRO_BIGBOY_TABLE_PALETTE: the slab's keys "1"-"5" (a teal foam play mat, his shirt's teal) and the board's squares
- *    L / D (INTRO_BIGBOY_TABLE_INK has the same in TABLE_INK's shape).
+ *    L / D.
  * 3. INTRO_BIGBOY_SWIRL (128 x 128, tiles both ways) and INTRO_BIGBOY_SWIRL_FRONT (48 x 128, tiles top to bottom): the
  *    lollipop swirl transition, slid and tiled by code exactly as Alfil's sandstorm.
  *
@@ -16,7 +16,7 @@
  * (docs/areas/town-square.md, "Challenging a boss").
  * Colors are Big Boy's (characters/bigboy.ts and his shop, house-shop-bigboy).
  */
-import type { Anim, Character, Frame, Layer, Part, Speck } from "../../characters/sprite.ts";
+import type { Character, Frame, Layer, Part, Speck } from "../../characters/sprite.ts";
 import { toGrid, type Canvas } from "../../characters/paint.ts";
 
 type Pt = readonly [number, number];
@@ -69,7 +69,7 @@ const PALETTE: Record<string, string> = {
   c: "#23a8a8",
   d: "#178589",
   e: "#0f5c63",
-  // The board's squares (INTRO_BIGBOY_TABLE_INK): light, its shade; dark, its shade.
+  // The board's squares: light, its shade; dark, its shade.
   l: "#fff3c4",
   m: "#f0d98e",
   o: "#dc5f8e",
@@ -162,7 +162,6 @@ const TH = 100;
 const TFOOT = TH - 6; // 94
 const TCX = Math.floor(TW / 2); // 55
 const SLAB_TOP = 26; // TABLE_BOARD.top: the slab's top over the foot (park.ts: TFOOT - TOP_Y - 1)
-const SEAT_H = 10; // Math.round(TOWN_FEEL.sitSeat * 37): the park stools' seat height over the foot
 
 /** Letters and shapes on the blocks' faces, 5 x 5. */
 const GLYPHS: Record<string, readonly string[]> = {
@@ -303,7 +302,6 @@ export const INTRO_BIGBOY_STOOL_TOP_H = STOOL_TOP + STOOL_FRONT;
 export const INTRO_BIGBOY_STOOL_SEAT_H = STOOL_FRONT + STOOL_TOP / 2;
 const sb = (cx: number, lk: Look): Block => ({ cx, bottom: TFOOT - 1, lk, w: STOOL_W, top: STOOL_TOP, front: STOOL_FRONT });
 const STOOL_BLOCKS: Block[] = [sb(TCX - PX, LOOKS.black), sb(TCX + PX, LOOKS.white)];
-void SEAT_H;
 
 const blkParts: Record<string, Part> = {};
 /** A block drawn at rest, squashed (landing) or stretched (bouncing), `lift` pixels up. */
@@ -335,7 +333,6 @@ function dropped(b: Block, p: number, onGround: boolean): { layers: Layer[]; und
   const under: Layer[] = [];
   const specks: Speck[] = [];
   if (p < 0) return { layers, under, specks, landed: false };
-  const h = b.top + b.front;
   if (p < 3) {
     const lay = blockLayer(b, "rest", -FALL[p]!);
     layers.push(lay);
@@ -354,7 +351,6 @@ function dropped(b: Block, p: number, onGround: boolean): { layers: Layer[]; und
     for (const d of [-1, 1]) under.push(addBit(puff(b.cx + d * out, b.bottom - 1 - (p - 3), pr, p + d, p === 5)));
   }
   if (p === 3) specks.push([b.cx - Math.ceil(b.w / 2) - 3, b.bottom - 4, "g"], [b.cx + Math.ceil(b.w / 2) + 3, b.bottom - 5, "g"]);
-  void h;
   return { layers, under, specks, landed: true };
 }
 
@@ -498,15 +494,6 @@ export const INTRO_BIGBOY_TABLE_PALETTE: Record<string, string> = {
   P: "#fbfbf6",
   Q: "#262321",
 };
-/** The board's squares in TABLE_INK's shape (as Alfil's INTRO_ALFIL_TABLE_INK), in case code wants the shades too. */
-export const INTRO_BIGBOY_TABLE_INK = {
-  light: PALETTE.l!,
-  lightShade: PALETTE.m!,
-  lightLine: "#c9ad5c",
-  dark: PALETTE.o!,
-  darkShade: PALETTE.p!,
-  darkLine: "#8f3359",
-} as const;
 
 // ================================================================================================================
 // 3. The lollipop swirl: SWIRL (128 x 128, tiles both ways) and SWIRL_FRONT (48 x 128, tiles top to bottom), 6 frames.

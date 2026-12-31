@@ -17,7 +17,7 @@ import { takenAt } from "../captures.ts";
 import { EvalBar, knownEval } from "../components/EvalBar.tsx";
 import { useChampionReacts } from "../champion-reacts.ts";
 import { kingTurn, turnCues } from "../godKing.ts";
-import { HistoryNav, useHistoryView } from "../components/HistoryNav.tsx";
+import { BackToLive, HistoryNav, useHistoryView } from "../components/HistoryNav.tsx";
 import { bossFramed, isCrowdFifty, oneEach, yourMoveLine } from "../game.ts";
 import type { BoardView, GameView, StallState, StrikeState } from "../game.ts";
 import { LOCKED_PHONE, UnderBoard, useMedia } from "../components/QuickChat.tsx";
@@ -181,7 +181,7 @@ export function PlayScreen({
   // (The power-up row in the box beside or under the board: a phone's middle box, and a computer's column in the 50 v 50's frame, Nov 26.)
   const powerInBox = [useMedia(LOCKED_PHONE), useMedia(CROWD_FRAME)].some(Boolean) && fifty;
   const powerRow = match.boss ? null : (
-    <HistoryNav view={history} total={board.history.length} extra={<PowerUps count={powerUps} max={match.settings.powerUpsMax} used={hint !== null} disabled={waiting} onUse={() => match.usePowerUp()} />} />
+    <HistoryNav view={history} total={board.history.length} bare={fifty} extra={<PowerUps count={powerUps} max={match.settings.powerUpsMax} used={hint !== null} disabled={waiting} onUse={() => match.usePowerUp()} />} />
   );
   // Crowd 50 v 50: only your team is picking this turn.
   const alive = standings.filter((s) => !s.out && (s.team == null || s.team === side));
@@ -521,6 +521,8 @@ export function PlayScreen({
         {/* (The connection dropped: said in the status box, and your picked move stays on the board. Over a power-up's lines too: its moves are the arrows on the board.) */}
         {match.reconnecting && (waiting || fifty) ? (
           <LinkDown />
+        ) : fifty && history.browsing ? (
+          <BackToLive view={history} total={board.history.length} />
         ) : waiting ? (
           <div class="waiting-banner" role="status">
             <span class="waiting-dots" aria-hidden="true">
