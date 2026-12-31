@@ -5,6 +5,7 @@ import { KING_LINES, TEACHES, holdKing, kingBattle, kingFallen, kingVoice } from
 import { CRITICAL, bossVoice, holdMs, typeMs, type Voice } from "./speech.tsx";
 import { testParams, testSwitchesAllowed } from "./test-switches.ts";
 import { tutorialOpen } from "./tutorial/open.ts";
+import { askedAtOpen } from "./drawing-switches.ts";
 
 /**
  * Power tips (Eric, Nov 24; docs/decisions/2026-11-24-power-tips.md): the first time you see a boss's power, he says something to the
@@ -120,13 +121,7 @@ function countTip(t: PowerTip): number | null {
 }
 
 /** `?tip=all` (a test switch), as the page opened or now: every tip in every battle. */
-const ALL_ASKED = (() => {
-  try {
-    return new URLSearchParams(globalThis.location?.search ?? "").get("tip") === "all";
-  } catch {
-    return false;
-  }
-})();
+const ALL_ASKED = askedAtOpen("tip") === "all";
 const allTips = () => (ALL_ASKED && testSwitchesAllowed()) || testParams().get("tip") === "all";
 
 /** This battle's decisions (by tip): the moment that brought it, and whether it plays. */

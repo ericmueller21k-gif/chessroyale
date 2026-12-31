@@ -1,6 +1,6 @@
 import { HOLIDAY_DUNGEON, PREVIEW_TOWN, RIDES } from "@chessroyale/core";
 import { account, type AccountState } from "./account.ts";
-import { drawingSearch, previewHost } from "./drawing-switches.ts";
+import { askedAtOpen, drawingSearch, previewHost } from "./drawing-switches.ts";
 
 export { previewHost };
 
@@ -25,13 +25,7 @@ export function testParams(): URLSearchParams {
 }
 
 /** `?pool=` as the page opened (read once, as TOWN_ASKED below). */
-const POOL_ASKED = (() => {
-  try {
-    return new URLSearchParams(globalThis.location?.search ?? "").get("pool");
-  } catch {
-    return null;
-  }
-})();
+const POOL_ASKED = askedAtOpen("pool");
 
 /**
  * `?pool=NAME` (a queue of its own, a test switch): the address's now, else the one the page opened with. Leaving a queue
@@ -45,26 +39,14 @@ export function queuePool(): string | null {
 }
 
 /** `?towndouble` as the page opened, read as `pool` is: the town's code loads after the tap on Chess Town, the address "/town" by then. */
-const TOWN_DOUBLE_ASKED = (() => {
-  try {
-    return new URLSearchParams(globalThis.location?.search ?? "").has("towndouble");
-  } catch {
-    return false;
-  }
-})();
+const TOWN_DOUBLE_ASKED = askedAtOpen("towndouble") !== null;
 /** `?towndouble` (a test switch): the test plan's town, the town twice (town/test-plan.ts; docs/areas/town-square.md, "The town doubled"). */
 export function townDoubleSwitch(): boolean {
   return testSwitchesAllowed() && (testParams().has("towndouble") || TOWN_DOUBLE_ASKED);
 }
 
 /** `?debug` as the page opened, read as `pool` is: leaving a lobby puts the address back to "/", and the hooks still follow the next one. */
-const DEBUG_ASKED = (() => {
-  try {
-    return new URLSearchParams(globalThis.location?.search ?? "").has("debug");
-  } catch {
-    return false;
-  }
-})();
+const DEBUG_ASKED = askedAtOpen("debug") !== null;
 /** `?debug` (a test switch): the match and the clients on `window`, for tests and the console (App). */
 export function debugSwitch(): boolean {
   return testSwitchesAllowed() && (testParams().has("debug") || DEBUG_ASKED);
@@ -73,22 +55,16 @@ export function debugSwitch(): boolean {
 /** Where `?unlimited=1` was asked for: remembered on this device until `?unlimited=0`. */
 const UNLIMITED_TEST_KEY = "hunchess.test.unlimited";
 /**
+ * `?unlimited=` as the page opened, read as `pool` is (Eric, Dec 9: "the moment I hit to go to Chesstown, it changes the URL to /town. So it
+ * doesn't fucking work"): the switch is first asked for as a floor starts, long after the tap on Chess Town replaced the address.
+ */
+const UNLIMITED_ASKED = askedAtOpen("unlimited");
+/**
  * `?unlimited=1` (a test switch, Eric's preview, Dec 9: "give me infinite dice blocks in my inventory to test with"): a solo floor's Dice
  * Block refills (settings.towerUnlimitedTest). Only where the server has TEST_SWITCHES on, or the local dev server: never production, an
  * admin's account included (unlike the other switches). Remembered on the device, so a reload or a walk through the town keeps it;
  * `?unlimited=0` turns it off.
  */
-/**
- * `?unlimited=` as the page opened, read as `pool` is (Eric, Dec 9: "the moment I hit to go to Chesstown, it changes the URL to /town. So it
- * doesn't fucking work"): the switch is first asked for as a floor starts, long after the tap on Chess Town replaced the address.
- */
-const UNLIMITED_ASKED = (() => {
-  try {
-    return new URLSearchParams(globalThis.location?.search ?? "").get("unlimited");
-  } catch {
-    return null;
-  }
-})();
 export function unlimitedSwitch(): boolean {
   if (!(import.meta.env.DEV || !!account().config?.testSwitches) || typeof location === "undefined") return false;
   const v = new URLSearchParams(location.search).get("unlimited") ?? UNLIMITED_ASKED;
@@ -119,13 +95,7 @@ export function spareSwitch(): boolean {
 }
 
 /** `?partyfill=SECONDS` (a test switch, read as `pool` is): a new 50 v 50 party's lobbies fill that long after they open (e2e reloads). */
-const PARTY_FILL_ASKED = (() => {
-  try {
-    return new URLSearchParams(globalThis.location?.search ?? "").get("partyfill");
-  } catch {
-    return null;
-  }
-})();
+const PARTY_FILL_ASKED = askedAtOpen("partyfill");
 export function partyFill(): string | null {
   if (!testSwitchesAllowed()) return null;
   return testParams().get("partyfill") ?? PARTY_FILL_ASKED;
@@ -229,13 +199,7 @@ export function rideScaleValue(value: string | null): number | null {
   const [lo, hi] = RIDES.tryScale;
   return Number.isFinite(k) && k >= lo && k <= hi ? k : null;
 }
-const RIDE_SCALE_ASKED = (() => {
-  try {
-    return rideScaleValue(new URLSearchParams(globalThis.location?.search ?? "").get("rideScale"));
-  } catch {
-    return null;
-  }
-})();
+const RIDE_SCALE_ASKED = rideScaleValue(askedAtOpen("rideScale"));
 /** The ride size this page's `?rideScale=` asks for, if it counts now (allowed); else null: each ride's own. */
 export const rideScaleFor = (asked: number | null, allowed: () => boolean): number | null => (asked !== null && allowed() ? asked : null);
 export const rideScaleAsked = (): number | null => rideScaleFor(RIDE_SCALE_ASKED, testSwitchesAllowed);
@@ -264,13 +228,7 @@ export function dungeonWalk(): "run" | "tokens" {
 }
 
 /** `?ride=` as the page opened, read as `pool` is: the town's code loads after the tap on Chess Town, the address "/town" by then. */
-const TOWN_RIDE_ASKED = (() => {
-  try {
-    return new URLSearchParams(globalThis.location?.search ?? "").get("ride");
-  } catch {
-    return null;
-  }
-})();
+const TOWN_RIDE_ASKED = askedAtOpen("ride");
 /**
  * `?ride=<ride id>` (a test switch, Dec 7: a ride checked in the town's old renderer and in the world engine,
  * `/town?ride=riding-chirp` and `/town?engine=3d&ride=riding-chirp`): your own pawn rides it in the town, in the first item color,
@@ -279,30 +237,12 @@ const TOWN_RIDE_ASKED = (() => {
 export const townRideAsked = (): string | null => (TOWN_RIDE_ASKED && testSwitchesAllowed() ? TOWN_RIDE_ASKED : null);
 
 /** `?champion=<id>` (a test switch, Dec 21: champion-on.ts) as the page opened, read as `pool` is: the battle's code loads after the address changed. */
-export const CHAMPION_ASKED = (() => {
-  try {
-    return new URLSearchParams(globalThis.location?.search ?? "").get("champion");
-  } catch {
-    return null;
-  }
-})();
+export const CHAMPION_ASKED = askedAtOpen("champion");
 /** `?chroma=<id>` (a test switch, Dec 21: champion-on.ts), read as `champion` is. */
-export const CHROMA_ASKED = (() => {
-  try {
-    return new URLSearchParams(globalThis.location?.search ?? "").get("chroma");
-  } catch {
-    return null;
-  }
-})();
+export const CHROMA_ASKED = askedAtOpen("chroma");
 /** `?championRoll=ninja,storm-wizard` (a test switch, Dec 21): the champions the Shop rolls, where the server has TEST_SWITCHES on. Null: core's. */
 export const championRollAsked = (): string[] | null => (testSwitchesAllowed() && testParams().get("championRoll")?.split(",").filter(Boolean)) || null;
 /** `?coinsales` (a test switch, Dec 23): the buy pop-ups say what they cost in dollars, as they do once coins are sold (PAYMENTS.live). */
 export const coinSalesAsked = (): boolean => testSwitchesAllowed() && testParams().has("coinsales");
 /** `?colors=primary|secondary` (a test switch, Dec 21: champion-on.ts), read as `champion` is. */
-export const COLORS_ASKED = (() => {
-  try {
-    return new URLSearchParams(globalThis.location?.search ?? "").get("colors");
-  } catch {
-    return null;
-  }
-})();
+export const COLORS_ASKED = askedAtOpen("colors");

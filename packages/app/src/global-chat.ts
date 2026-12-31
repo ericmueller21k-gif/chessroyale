@@ -8,6 +8,7 @@ import { chatBlockText, mutes, setChatBlock } from "./chat-mod.ts";
 import { chatOnSaved } from "./chat-on.ts";
 import { rideLive } from "./live.ts";
 import { testSwitchesAllowed } from "./test-switches.ts";
+import { askedAtOpen } from "./drawing-switches.ts";
 
 /**
  * The global chat, the app's side (the panel is components/GlobalChat.tsx, in the computer's right column). New lines ride on the
@@ -46,13 +47,7 @@ export const lineText = (l: Pick<GlobalLine, "say" | "text">): string | null => 
  * `?chatroom=` as the page opened: a test's own global chat (the server keeps it apart only where its test switches are on; global-chat-api.ts
  * `globalRoomOf`), so an e2e can fill it without other tests' lines and bots.
  */
-const ROOM_ASKED = (() => {
-  try {
-    return new URLSearchParams(globalThis.location?.search ?? "").get("chatroom");
-  } catch {
-    return null;
-  }
-})();
+const ROOM_ASKED = askedAtOpen("chatroom");
 export const globalTestRoom = (): string | null => (ROOM_ASKED && testSwitchesAllowed() ? ROOM_ASKED : null);
 
 interface Slice {

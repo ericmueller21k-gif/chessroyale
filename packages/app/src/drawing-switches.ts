@@ -11,6 +11,15 @@ const KEY = "hunchess.test.drawing";
 /** Anyone's until the public opening (Eric, Oct 30: no admin needed, the site is behind Cloudflare Access): the frame-rate pill, and a busier square to measure it in. */
 const ANYONES = ["fps", "crowd"];
 
+/** A switch in the address as the page opened (null: none, or no address to read), for one still followed once the address has changed. */
+export function askedAtOpen(name: string): string | null {
+  try {
+    return new URLSearchParams(globalThis.location?.search ?? "").get(name);
+  } catch {
+    return null;
+  }
+}
+
 /** Whether this page is the preview (settings.ts `PREVIEW_TOWN`): its host starts with the preview's worker name and ends in workers.dev. */
 export function previewHost(host: string): boolean {
   return host.startsWith(PREVIEW_TOWN.host) && host.endsWith(PREVIEW_TOWN.suffix);

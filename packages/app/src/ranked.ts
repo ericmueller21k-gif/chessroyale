@@ -5,6 +5,7 @@ import { account } from "./account.ts";
 import type { MatchExit } from "./components/MatchMenu.tsx";
 import type { DuelSession } from "./duel.ts";
 import { testSwitchesAllowed } from "./test-switches.ts";
+import { askedAtOpen } from "./drawing-switches.ts";
 
 /**
  * Your ranked 1 v 1 rank, for any screen that shows it (the home screen's 1 v 1 button, the queue): from your profile
@@ -36,13 +37,7 @@ export function rankFromSwitch(value: string | null | undefined, R: typeof RANKE
   return rankView({ games: R.placements.games, ladder: R.topFloor + 120, place: top.top }, R);
 }
 
-const RANK_ASKED = (() => {
-  try {
-    return rankFromSwitch(new URLSearchParams(globalThis.location?.search ?? "").get("rank"));
-  } catch {
-    return null;
-  }
-})();
+const RANK_ASKED = rankFromSwitch(askedAtOpen("rank"));
 
 /** Your rank as your own screens show it: an admin's `?rank=` in its place where the test switches count, else your own. */
 export function yourRankShown(real: RankView): RankView;

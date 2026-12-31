@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { GUEST, trialLeft } from "@chessroyale/core";
 import { testSwitchesAllowed } from "./test-switches.ts";
+import { askedAtOpen } from "./drawing-switches.ts";
 
 /**
  * A guest's trial (Eric, Dec 14: "After 15 minutes, it kicks them out, and then they can obviously like reset their cookies to reset
@@ -11,13 +12,7 @@ import { testSwitchesAllowed } from "./test-switches.ts";
 const TRIAL_KEY = "brc.guestTrial";
 
 /** `?trial=SECONDS` as the page opened (a test switch: the e2e's short trial), read once as `pool` is (test-switches.ts). */
-const TRIAL_ASKED = (() => {
-  try {
-    return new URLSearchParams(globalThis.location?.search ?? "").get("trial");
-  } catch {
-    return null;
-  }
-})();
+const TRIAL_ASKED = askedAtOpen("trial");
 
 /** The trial's length in minutes: GUEST.trialMinutes, or `?trial=SECONDS` where the test switches count. */
 export function trialMinutes(): number {

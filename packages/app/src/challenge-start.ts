@@ -5,6 +5,7 @@
  */
 import { CHALLENGE_IDS, matchChallengeList, type ChallengeId, type MatchChallengesOption } from "@chessroyale/core";
 import { testParams, testSwitchesAllowed } from "./test-switches.ts";
+import { askedAtOpen } from "./drawing-switches.ts";
 
 /** The start's option made into this match's three ids (a seed's pick is fixed at the start, so a resumed battle keeps it). */
 export function challengeIds(opt: MatchChallengesOption): ChallengeId[] {
@@ -19,13 +20,7 @@ const anySeed = () => Math.floor(Math.random() * 2 ** 31);
  * word that isn't a challenge's id): three by a random seed; a number: three by that seed; ids by commas (the first mandatory): those.
  * Read as the page opened too, since leaving a match puts the address back to "/".
  */
-const ASKED = (() => {
-  try {
-    return new URLSearchParams(globalThis.location?.search ?? "").get("challenges");
-  } catch {
-    return null;
-  }
-})();
+const ASKED = askedAtOpen("challenges");
 export function challengesSwitch(): MatchChallengesOption | null {
   if (!testSwitchesAllowed()) return null;
   const v = testParams().get("challenges") ?? ASKED;
