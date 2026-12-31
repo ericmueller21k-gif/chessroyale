@@ -701,7 +701,7 @@ export function HomeScreen({
   onChessTown: () => void;
   /** Auto chess's card beside Boss Battle's, under Other modes: the screen, as /autochess opens it. */
   onAutoChess: () => void;
-  /** Rush's card after Events, an admin's only (a prototype: rush/HomeCard.tsx). None: home as every player sees it. */
+  /** Rush's card in Auto chess's place, an admin's only (a prototype: rush/HomeCard.tsx). None: home as every player sees it. */
   onRush?: () => void;
   onProfile: () => void;
   /** Your pawn on the card: your inventory (the shop's Locker tab). */
@@ -1537,11 +1537,10 @@ export function HomeScreen({
           {panel}
           {go}
           {chessTownButton}
-          <div class={`rd-pair rd-trio${onRush ? " rush-fourth" : ""}${off}`} inert={searching}>
+          <div class={`rd-pair rd-trio${off}`} inert={searching}>
             {soloCard}
-            {autoCard}
+            {onRush ? <RushHomeCard onClick={onRush} /> : autoCard}
             {eventsCard}
-            {onRush && <RushHomeCard onClick={onRush} />}
           </div>
         </div>
       </div>

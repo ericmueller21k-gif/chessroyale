@@ -3,8 +3,8 @@
 Eric asked for a new mode's prototype to play soon (pieces sent across a board in real time, with cards from the bosses' powers). This
 is its door and its cards' screens; [the page](../areas/rush.md) says how they work.
 
-- **Admins only.** Home's row gets a fourth card for an admin. Auto chess keeps its own, since two tests tap it as an admin, one of them for
-  Eric's "a window you closed stays closed" (Dec 30).
+- **Admins only, in Auto chess's place on home** (Eric: "we'll just shut off the auto chess button and just replace it with this button for
+  testing"). Tests that open Auto chess from home as an admin put its card back with a switch on the device, their checks unchanged.
 - **Ten taps, not fifty.** One tap turns a whole pack.
 - **New packs replace the old cards.** Added up, a few openings would own every card and the deck would stop being a choice.
 - **A deck is built for you as the packs open,** so PLAY always has one. A deck you leave short is filled from your own cards.

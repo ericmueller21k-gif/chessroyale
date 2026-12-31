@@ -6,8 +6,9 @@ nothing but on the device, and isn't translated.
 
 ## The way in
 
-- **Home:** an admin's row of cards has a fourth, Rush (`rush/HomeCard.tsx`, given `onRush` by `App.tsx` when `adminTools()`). Everyone
-  else's home is as it was. An admin seeing the game as a player has none.
+- **Home:** for an admin, Rush's card is in Auto chess's place (`rush/HomeCard.tsx`, `rushOnHome`); `/autochess` still opens Auto chess.
+  Everyone else's home is as it was, and so is an admin's who sees the game as a player. `brc.rush` = "0" in a device's storage brings
+  Auto chess's card back (the tests that open it from home as an admin).
 - **`/rush`** is a front-door page (`front-steps.ts`), so a reload stays on it and Back is one screen back. For anyone it isn't for, the
   address is home's. Its code loads only then (`App.tsx`, `RushScreen`).
 - **The start page** (`Start.tsx`): PLAY, the computer's level, Open packs and My deck. My deck is greyed until packs are opened. Packs, the

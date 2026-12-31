@@ -46,6 +46,7 @@ import { SoloKeep, clearKeptSolo, forfeitAsk, keptSoloFor, noteResuming, onKeptA
 import { duelExit, leavesNote, modeLeavesNote } from "./ranked.ts";
 import { maiaEarly } from "./boss-brain.ts";
 import { adminTools } from "./admin-tools.ts";
+import { rushOnHome } from "./rush/HomeCard.tsx";
 import { difficultyElo, difficultyMaia } from "./boss-difficulty.ts";
 import { setLiveBusy, setLiveDoing, startLive } from "./live.ts";
 import { DuelScreen } from "./components/DuelScreen.tsx";
@@ -4248,7 +4249,7 @@ export function App() {
         }}
         onRanked1v1={startRanked1v1}
         onAutoChess={() => openAutoChess()}
-        onRush={adminTools() ? () => setShowRush(true) : undefined}
+        onRush={rushOnHome() ? () => setShowRush(true) : undefined}
         loading={loading}
         error={error}
         joinCode={mustSignInToPlayOnline() ? undefined : inviteCode}

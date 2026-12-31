@@ -1037,6 +1037,7 @@ test("the /bosses picker closed the moment it appears stays closed: its X, a tap
  */
 for (const kind of ["friends", "quests", "boss"] as const)
   test(`a window you closed stays closed (Eric, Dec 30): ${{ friends: "Play with friends", quests: "Daily Quests", boss: "the /bosses picker" }[kind]}, closed by its X, a tap outside or Back; then Auto chess, the shop, the town or a battle and home again opens nothing`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("brc.rush", "0"));
     await asAdmin(page);
     await asSignedIn(page, `closed-${kind}`);
     await page.goto("/?nolanding&debug&noevents");
