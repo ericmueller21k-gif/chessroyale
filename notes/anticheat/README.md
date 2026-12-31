@@ -39,11 +39,12 @@ True texts only: "Trading isn't available right now.", "You can't join a party r
 | 1 v 1, runs of 4 to 8 engine moves in a game, 90 games | 0 to 3% | the case reader's own pass mark |
 | 1 v 1, only in hard moments, 30 games | 100% of 40 at 1500 and at 2100 (trial) | |
 | 1 v 1, 2400 and up, engine on 40% of moves or less | 0% | |
-| 1 v 1 honest, 30 games, real people | 3 of 5,125 reviewed | |
+| 1 v 1 honest, 30 games, REAL people (`reports/anticheat-real.md`) | 3 of 5,125 reviewed; improving players 6 of 1,100 | |
+| 1 v 1, REAL accounts Lichess marked and that were gone, within 10 games (same report; marks aren't only for engines) | 7% reviewed; 16% of those whose results stood out | |
 | Strong every-move users past Maia's range, 85 deep reads a day | 28% | 92% with their games read first; HELD: also flags prepared strong players |
 | Crowd, engine every move: median match pooled | 3 to 6 | 2 ("room record" with an early bar) |
 | Crowd, 30% / 20% of moves, pooled within 30 matches | 0 / 0 | 57 to 71% / 19 to 23% |
-| Crowd honest, sent to review within 30 matches | about 41 per 1,000 human-like, nearly all strong; 0 pooled | 0 of 100 real people pooled or watched by the record |
+| Crowd honest, sent to review within 30 matches | about 41 per 1,000 human-like (Maia at mixed strengths), nearly all strong; 0 pooled. A harsher mix with Stockfish-like and always-likeliest-move players gave 246: don't quote it as honest people | 0 of 100 real people pooled or watched by the record |
 | Way out, 1 v 1, honest | median about 30 games | 8 to 10 games on evidence (tiny sample) |
 | Way out, crowd, honest | 55% freed | 95%, middle 9 matches |
 
@@ -62,7 +63,14 @@ True texts only: "Trading isn't available right now.", "You can't join a party r
 - Think time as evidence by itself (the December run on real games): separates too poorly.
 - Deep-checking only a side's heaviest moves: hardly better than the devices' numbers (90% against 88%; the full check 97%). A quarter of the nodes on every move looks as good at a quarter of the time: needs hundreds of honest sides.
 - Counting clean moves alone to leave the pool (every 30%-user got out at 80 moves). It has to be evidence toward a person.
+- From the ideas lane: a player's own earlier games as the baseline, easy moves as the baseline for hard ones, times that don't follow difficulty (details on its page).
 - Simulated honest players to measure the honest rate: too odd. Honest rates come from real people's games (Lichess open database, names dropped).
+
+## Lessons for every lane
+- **Planted engine moves can give themselves away.** Leave out the planting engine's own top moves, put a planted move where an honest one would stand, and send honest and planted players through the same preparation (the exam lane found and closed two such leaks).
+- Simulated catch rates look much better than real ones. Always say which kind a number is, on how many players, and against which honest people.
+- What the exam can show: with both exams together and nobody flagged, at most 1.0 honest player per 1,000 over 30 games, 3.0 over 60, 6.0 over 90. A claim stands beside today's rules on the same people, never alone.
+- D1 refuses a LIKE pattern over 50 bytes; the unit tests' database doesn't yet (a review on Dec 31 caught it).
 
 ## Who's on what
 | Lane, page | Branch | Session |
@@ -79,9 +87,9 @@ True texts only: "Trading isn't available right now.", "You can't join a party r
 | Fairer reviews and reports, `reviews.md` | claude/fair-reviews | session_01JuCWRvsuuFqCZXYjFaLYq8 |
 | What the lock does, `lock.md` | claude/after-caught | session_01JuCWRs95cnjMGpLHsu9cwE |
 | Running by itself, support mail, `by-itself.md` | claude/fairplay-runs-itself | session_01JuCWRsY8TEHRznCmRthSDn |
-| Not engines: win trading and second accounts, `not-engines.md` | claude/anticheat-not-engines | see STATUS |
-| The whole thing at once, a season with cheaters in it, `season.md` | claude/anticheat-season | see STATUS |
-| The modes without a check of their own, `modes.md` | claude/anticheat-modes | see STATUS |
+| Not engines: win trading and second accounts, `not-engines.md` | claude/anticheat-not-engines | session_01JuCWRs42FjvAVhBM1dZM31 |
+| The whole thing at once, a season with cheaters in it, `season.md` | claude/anticheat-season | session_01JuCWRsFwNFMciyJD3tqYvu |
+| The modes without a check of their own, `modes.md` | claude/anticheat-modes | session_01JuCWRvVwKi8PHCK3Q5ZajN |
 
 The two case-reader builders don't read each other's page until both have had one run of the exam.
 
