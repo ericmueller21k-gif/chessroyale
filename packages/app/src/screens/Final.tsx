@@ -81,7 +81,7 @@ export function FinalScreen({ match, final }: { match: GameView; final: FinalVie
             lastMove={history.browsing ? history.lastMove : final.board.lastMove}
           />
         </div>
-        <HistoryNav view={history} total={final.board.history.length} />
+        <HistoryNav view={history} />
       </div>
       <div class="final-panel">
         {justOut.length > 0 && (

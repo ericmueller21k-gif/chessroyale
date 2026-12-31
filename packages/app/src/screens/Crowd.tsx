@@ -272,7 +272,7 @@ const COMPUTER_SLOT = CROWD_FRAME;
 export function LockedPowerRow({ match }: { match: GameView }) {
   const you = match.standings().find((s) => s.isYou);
   const noHistory = { ply: 0, browsing: false, go: () => {}, live: () => {} } as unknown as ReturnType<typeof useHistoryView>;
-  return <HistoryNav view={noHistory} total={0} extra={<PowerUps count={you?.out ? 0 : match.practice ? Infinity : (you?.powerUps ?? 0)} max={match.settings.powerUpsMax} used={false} disabled onUse={() => {}} />} />;
+  return <HistoryNav view={noHistory} extra={<PowerUps count={you?.out ? 0 : match.practice ? Infinity : (you?.powerUps ?? 0)} max={match.settings.powerUpsMax} used={false} disabled onUse={() => {}} />} />;
 }
 
 

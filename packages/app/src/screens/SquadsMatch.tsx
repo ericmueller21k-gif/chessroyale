@@ -816,7 +816,6 @@ function MatchView({
         </div>
         <HistoryNav
           view={history}
-          total={b.moves.length}
           clock={<ClockLine client={client} m={m} board={boardId} />}
           taken={framed ? [<TakenSide taken={taken} by={you} end="left" />, <TakenSide taken={taken} by={you === "w" ? "b" : "w"} end="right" />] : undefined}
         />

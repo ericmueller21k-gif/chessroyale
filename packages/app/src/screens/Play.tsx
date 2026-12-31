@@ -181,7 +181,7 @@ export function PlayScreen({
   // (The power-up row in the box beside or under the board: a phone's middle box, and a computer's column in the 50 v 50's frame, Nov 26.)
   const powerInBox = [useMedia(LOCKED_PHONE), useMedia(CROWD_FRAME)].some(Boolean) && fifty;
   const powerRow = match.boss ? null : (
-    <HistoryNav view={history} total={board.history.length} bare={fifty} extra={<PowerUps count={powerUps} max={match.settings.powerUpsMax} used={hint !== null} disabled={waiting} onUse={() => match.usePowerUp()} />} />
+    <HistoryNav view={history} bare={fifty} extra={<PowerUps count={powerUps} max={match.settings.powerUpsMax} used={hint !== null} disabled={waiting} onUse={() => match.usePowerUp()} />} />
   );
   // Crowd 50 v 50: only your team is picking this turn.
   const alive = standings.filter((s) => !s.out && (s.team == null || s.team === side));
@@ -522,7 +522,7 @@ export function PlayScreen({
         {match.reconnecting && (waiting || fifty) ? (
           <LinkDown />
         ) : fifty && history.browsing ? (
-          <BackToLive view={history} total={board.history.length} />
+          <BackToLive view={history} />
         ) : waiting ? (
           <div class="waiting-banner" role="status">
             <span class="waiting-dots" aria-hidden="true">
