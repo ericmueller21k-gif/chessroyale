@@ -61,7 +61,7 @@ const CROWDS: Readonly<Partial<Record<PieceId | "tiny", readonly PieceId[]>>> = 
   tiny: ["clock"],
   rook: ["knight", "bishop"],
   fork: ["clock"],
-  broker: ["broker"],
+  broker: ["broker", "rook"],
   knight: ["king"],
   queen: ["clock", "rook"],
   jester: ["broker"],

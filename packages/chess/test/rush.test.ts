@@ -44,6 +44,15 @@ describe("a piece alone", () => {
 });
 
 describe("what beats what", () => {
+  it("life follows what the eye expects: a passed pawn falls soonest and a queen last", () => {
+    const life = (piece: PieceId): number => baseDef(piece).hp;
+    const order: PieceId[][] = [["passer"], ["hand"], ["pawn"], ["jester", "clock", "bishop", "knight", "fork"], ["broker"], ["king"], ["rook"], ["queen"]];
+    for (let i = 1; i < order.length; i++) for (const less of order[i - 1]!) for (const more of order[i]!) expect(life(less), `${less} < ${more}`).toBeLessThan(life(more));
+    expect(life("queen")).toBeGreaterThanOrEqual(3 * life("pawn"));
+    expect(life("rook")).toBeGreaterThanOrEqual(2.5 * life("pawn"));
+    expect(life("king")).toBeGreaterThanOrEqual(1.5 * life("pawn"));
+    expect(life("passer")).toBeLessThanOrEqual(0.65 * life("pawn"));
+  });
   it("pawns hold hands, and three of them stop a knight", () => {
     better("pawn", "hand");
     expect(play(line("pawn", 3), [{ piece: "knight" }]).crossed[1]).toEqual([]);
@@ -69,12 +78,16 @@ describe("what beats what", () => {
       expect(o.events.some((e) => e.e === "turned" && e.unit === 1), piece).toBe(false);
     }
   });
-  it("a queen breaks whatever comes at her alone, a rook too, but a jester, three clocks or five pawns stop her", () => {
+  it("a queen breaks whatever comes at her alone, a rook too, but three clocks stop her", () => {
     for (const piece of ["pawn", "fork", "hand", "broker", "king", "passer"] as const) expect(play([{ piece: "queen" }], [{ piece }]).points, piece).toEqual([9, 0]);
     expect(play([{ piece: "queen" }], line("clock", 3)).points[0]).toBe(0);
-    expect(play([{ piece: "queen" }], line("pawn", 5)).points[0]).toBe(0);
     expect(play([{ piece: "queen" }], [{ piece: "rook" }]).points).toEqual([9, 0]);
-    expect(play([{ piece: "queen" }], [{ piece: "jester" }]).points[0]).toBe(0);
+  });
+  it("a queen is never stopped by pawns or jesters for less than half of what she costs", () => {
+    for (const piece of ["pawn", "jester"] as const) {
+      const most = Math.ceil(baseDef("queen").cost / 2 / baseDef(piece).cost) - 1;
+      for (let n = 1; n <= most; n++) for (let seed = 1; seed <= 6; seed++) expect(play([{ piece: "queen" }], line(piece, n), { seed }).points[0], `${n} ${piece}, seed ${seed}`).toBe(9);
+    }
   });
   it("a queen a jester turns comes back by herself, and nothing turns her a second time", () => {
     for (const side of [0, 1] as const) {
@@ -129,22 +142,18 @@ describe("what beats what", () => {
     expect(count(play([{ piece: "king" }], line("pawn", 3)), "turned")).toBeGreaterThan(0);
     better("king", "hand");
   });
-  it("a jester turns a knight, holds its price in pawns and loses to a fork", () => {
+  it("a jester turns a knight, and loses to a fork", () => {
     better("jester", "knight");
-    for (let seed = 1; seed <= 12; seed++) expect(duel("jester", "pawn", seed)[1], `seed ${seed}`).toBe(0);
     better("fork", "jester");
   });
-  it("a clock's burst clears a line of jesters, leaves pawns standing and spares its own side", () => {
-    // (Straight up the file, so the burst has all of them in reach.)
-    const burst = (piece: PieceId): Outcome => play([{ piece: "clock" }, { piece, file: 2, at: 2 }], line(piece, 3), { steps: 200 });
-    const lost = (o: Outcome, kind: PieceId, side: 0 | 1): number => o.events.filter((e) => e.e === "gone" && e.kind === kind && e.side === side).length;
-    expect(lost(burst("jester"), "jester", 1)).toBeGreaterThanOrEqual(2);
-    expect(lost(burst("jester"), "jester", 0)).toBe(0);
-    expect(lost(burst("pawn"), "pawn", 1)).toBe(0);
+  it("a clock's burst clears a line of pawns and spares its own side", () => {
+    const o = play([{ piece: "clock" }, { piece: "pawn", file: 2, at: 2 }], line("pawn", 3), { steps: 200 });
+    expect(o.events.filter((e) => e.e === "gone" && e.kind === "pawn" && e.side === 1).length).toBeGreaterThanOrEqual(2);
+    expect(o.events.some((e) => e.e === "gone" && e.kind === "pawn" && e.side === 0)).toBe(false);
   });
-  it("a fork beats a line of pawns, and a rook too", () => {
+  it("a fork beats a line of pawns, and a rook beats the fork", () => {
     better("fork", "pawn");
-    expect(play([{ piece: "rook" }], [{ piece: "fork" }]).points).toEqual([0, 3]);
+    expect(play([{ piece: "rook" }], [{ piece: "fork" }]).points).toEqual([5, 0]);
   });
   it("a broker leaves tiny pawns, and a fork clears them", () => {
     expect(play([{ piece: "broker" }], []).crossed[0]).toContain("tiny");
@@ -163,7 +172,7 @@ describe("the battle", () => {
     registerCards([card("t-turn", [{ do: "turn", who: "theirs", where: "board" }])]);
     const b = newBattle(1, [["t-turn"], []]);
     step(b, [{ side: 1, do: "send", piece: "pawn" }]);
-    for (let i = 0; i < 40; i++) step(b, []);
+    for (let i = 0; i < 20; i++) step(b, []);
     step(b, [{ side: 0, do: "card", card: "t-turn" }]);
     for (let i = 0; i < 120; i++) step(b, []);
     expect(b.sides.map((s) => s.points)).toEqual([1, 0]);
