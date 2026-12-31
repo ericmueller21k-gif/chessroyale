@@ -32,7 +32,8 @@ export interface Way {
   /** How often (percent) an attack is a pair that belongs together (a hand behind a rook, three pawns, a clock behind a pawn). */
   combos: number;
   /** Its deck: a ready-made one, or 20 of the cards that fit. */
-  deck?: "heroes" | "actions" | "upgrades" | "stop" | "low";
+  /** `do:turn`, `do:frozen` and the like: action cards with that effect, or that state on theirs. */
+  deck?: "heroes" | "actions" | "upgrades" | "stop" | "low" | `do:${string}`;
   /** No habits at all: it plays every move ahead before it makes one (reader.ts). */
   reads?: true;
   /** A piece it never sends. */
@@ -50,8 +51,10 @@ const good: Way = { name: "good", hands: GOOD, attack: MIX, where: "open", keep:
 /** The ways the brief names, each with a good player's hands but the beginner. */
 export const WAYS: readonly Way[] = [
   good,
-  { ...good, name: "one file", where: "one", answer: 25, answerFrom: 3, keep: 0, combos: 70 },
-  { ...good, name: "spreads out", where: "spread", attack: { pawn: 5, passer: 5, hand: 1, knight: 2 }, keep: 0, answer: 35, answerFrom: 3, combos: 0 },
+  { ...good, name: "one file", where: "one", attack: { rook: 8, clock: 5, pawn: 3, bishop: 1, jester: 1, hand: 1 }, answer: 30, answerFrom: 3, keep: 0, combos: 20 },
+  { ...good, name: "spreads out", where: "spread", attack: { passer: 6, knight: 4, bishop: 3, pawn: 3 }, keep: 0, answer: 35, answerFrom: 3, combos: 0 },
+  { ...good, name: "one, answers", where: "one", attack: { rook: 8, clock: 4, pawn: 3, knight: 2, king: 2 }, answer: 80, answerFrom: 1, keep: 1000, combos: 40 },
+  { ...good, name: "spread, ans.", where: "spread", attack: { passer: 6, knight: 4, bishop: 3, pawn: 3 }, answer: 80, answerFrom: 1, keep: 1000, combos: 0 },
   { ...good, name: "defends", keep: 7500, answer: 100, attack: { rook: 3, pawn: 3, queen: 2, king: 2 } },
   { ...good, name: "attacks", keep: 0, answer: 20, answerFrom: 4 },
   { ...good, name: "heroes", cards: "heroes", deck: "heroes", keep: 1500 },
@@ -76,5 +79,6 @@ export function fits(deck: NonNullable<Way["deck"]>, c: CardDef): boolean {
     // Holding, turning and shoving: nothing of theirs gets anywhere.
     case "stop": return c.type === "action" && c.effects.some((e) => e.do === "turn" || e.do === "shove" || e.do === "wall" || e.do === "swap" || (e.do === "status" && e.who === "theirs"));
     case "low": return c.tier === 1;
+    default: return c.type === "action" && c.effects.some((e) => e.do === deck.slice(3) || (e.do === "status" && e.who === "theirs" && e.status === deck.slice(3)));
   }
 }

@@ -1,12 +1,12 @@
 /**
  * Rush's balance: the small players against each other and against the computer, on every core at once. Writes tables to the screen.
- *   npx tsx packages/sim/scripts/rush-balance.ts <ways|pieces|spam|levels|decks|reader|stops|line|search> [battles a pair, 60] [bar.perStep=20 pieces.rook.hp=250 ... to try numbers]
+ *   npx tsx packages/sim/scripts/rush-balance.ts <ways|pieces|spam|levels|decks|effects|reader|stops|line|attack|field|parts|search> [battles a pair, 60] [bar.perStep=20 pieces.rook.hp=250 ... to try numbers]
  */
 import { fork } from "node:child_process";
 import { availableParallelism } from "node:os";
 import { RUSH } from "@chessroyale/core";
 import type { Result, Who } from "../src/rush/battles.ts";
-import { ALL_PIECES, beginner, likes, only, reads, WAYS, without, type Way } from "../src/rush/ways.ts";
+import { ALL_PIECES, beginner, fits, likes, only, reads, WAYS, without, type Way } from "../src/rush/ways.ts";
 
 export interface Job { a: Who; c: Who; seeds: [number, number] }
 
@@ -50,10 +50,13 @@ function flip(r: Result): Result {
   return { ...r, winner: r.winner === null ? null : r.winner === 0 ? 1 : 0, points: two(r.points), behind: two(r.behind), lead1: -r.lead1, full: two(r.full), cardBar: two(r.cardBar), cards: two(r.cards), parts: two(r.parts) };
 }
 
+/** SHIFT=100000: other battles than the ones the numbers were tuned on. */
+const SHIFT = Number(process.env.SHIFT ?? 0);
 /** Battles given to a core at once: few, since a reader's take seconds. */
 const PART = 4;
 
-async function run(jobs: readonly Job[]): Promise<Result[][]> {
+async function run(all: readonly Job[]): Promise<Result[][]> {
+  const jobs = all.map((j): Job => ({ ...j, seeds: [j.seeds[0] + SHIFT, j.seeds[1] + SHIFT] }));
   const cut = jobs.flatMap((j, at) => Array.from({ length: Math.ceil((j.seeds[1] - j.seeds[0]) / PART) }, (_, k) => ({ at, job: { ...j, seeds: [j.seeds[0] + k * PART, Math.min(j.seeds[1], j.seeds[0] + k * PART + PART)] as [number, number] } })));
   const out: Result[][] = jobs.map(() => []);
   let next = 0;
@@ -164,7 +167,7 @@ async function main(): Promise<void> {
       return;
     }
     case "reader": {
-      const jobs: Job[] = [reads, { ...good, name: "no cards", cards: "none" as const }, WAYS[3]!].map((c) => ({ a: reads, c, seeds: [1, 1 + n] }));
+      const jobs: Job[] = [reads, { ...good, name: "no cards", cards: "none" as const }, WAYS.find((w) => w.name === "defends")!].map((c) => ({ a: reads, c, seeds: [1, 1 + n] }));
       const out = await run(jobs);
       jobs.forEach((j, i) => console.log(`reader v ${(j.c as Way).name.padEnd(9)} wins ${pct(wins(out[i]!), n).padStart(4)}   ${shape(out[i]!)}`));
       console.log("reader v reader:");
@@ -197,11 +200,45 @@ async function main(): Promise<void> {
       });
       return;
     }
+    case "attack": {
+      // Is attacking worth it: three ways that hardly answer against two that do, what a stop costs, and how long the good ones take.
+      const { stops } = await import("../src/rush/stops.ts");
+      const way = (name: string): Way => WAYS.find((w) => w.name === name)!;
+      const [rushes, holds] = [["one file", "spreads out", "one, answers", "spread, ans."].map(way), [way("defends"), good]];
+      const jobs = rushes.flatMap((a) => holds.map((c): Job => ({ a, c, seeds: [1, 1 + n] })));
+      const spams = (["pawn", "passer", "knight", "bishop", "king", "jester", "clock", "hand", "fork", "broker"] as const).flatMap((p) => ([good, "normal"] as const).map((c) => ({ p, c, seeds: [1, 1 + Math.ceil(n / 2)] as [number, number] })));
+      const out = await run([...jobs, ...spams.map((x): Job => ({ a: only(x.p), c: x.c, seeds: x.seeds })), { a: good, c: good, seeds: [1, 1 + n] }]);
+      const gg = out.at(-1)!;
+      const worst = (c: Who): string => spams.map((x, i) => ({ ...x, w: wins(out[jobs.length + i]!) / Math.ceil(n / 2) })).filter((x) => x.c === c).sort((p, q) => q.w - p.w).slice(0, 3).map((x) => `${x.p} ${pct(x.w, 1)}`).join(", ");
+      console.log(rushes.map((a, i) => `${a.name} ${pct(wins(out[2 * i]!), n)} v defends, ${pct(wins(out[2 * i + 1]!), n)} v good`).join(" | ")
+        + ` | a stop costs ${pct(mean(stops(12, 1, 3).map((x) => Math.min(1, x.cost / x.price))), 1)} | good v good ${at(gg.map((r) => r.minutes), 0.5).toFixed(1)} min, whistle ${pct(gg.filter((r) => r.why === "time").length, n)}, points ${mean(gg.map((r) => r.points[0] + r.points[1])).toFixed(0)}\n   best with one piece alone: v good ${worst(good)}; v normal ${worst("normal")}`);
+      return;
+    }
+    case "field": {
+      // The ways that make sense, each against the others: nobody should be above half against all of them.
+      await matrix(WAYS.filter((w) => !["one file", "spreads out", "attacks"].includes(w.name)), n);
+      return;
+    }
+    case "parts": {
+      // What each side of a rush does with its pieces.
+      for (const a of [WAYS[1]!, WAYS[2]!]) {
+        const [rs] = await run([{ a, c: WAYS.find((w) => w.name === "defends")!, seeds: [1, 1 + n] }]);
+        console.log(`\n${a.name} v defends: ${mean(rs!.map((r) => r.points[0])).toFixed(0)} to ${mean(rs!.map((r) => r.points[1])).toFixed(0)}, half over by ${at(rs!.map((r) => r.minutes), 0.5).toFixed(1)}\n${a.name}:`);
+        parts(rs!, [0]);
+        console.log("defends:");
+        parts(rs!, [1]);
+      }
+      return;
+    }
     case "search": {
       // Looks for a way that beats the field: 40 at random, then the best few changed a little, three rounds. The last line is on fresh battles.
       const { dice } = await import("../src/rush/players.ts");
       const roll = dice(Number(process.env.SEED ?? 1));
-      const field: Who[] = [good, WAYS[3]!, WAYS[5]!, "hard"];
+      // ROLE=one: only ways that send everything up one file and hardly answer, against the two that hold.
+      const rusher = process.env.ROLE === "one";
+      const [defends, heroes] = ["defends", "heroes"].map((name) => WAYS.find((w) => w.name === name)!) as [Way, Way];
+      const field: Who[] = rusher ? [good, defends] : [good, defends, heroes, "hard"];
+      const role = (w: Way): Way => (rusher ? { ...w, where: "one", answer: Math.min(30, w.answer) } : w);
       const any = <T>(xs: readonly T[]): T => xs[roll(xs.length)]!;
       const random = (i: number): Way => ({ ...good, name: `r${i}`, where: any(["open", "open", "one", "spread", "any"] as const), keep: any([0, 1000, 2000, 4000, 7500]), answer: any([0, 30, 60, 95, 100]), answerFrom: any([1, 2, 3]), combos: any([0, 40, 80]), cards: any(["none", "sense", "all"] as const),
         attack: Object.fromEntries(ALL_PIECES.map((p) => [p, any([0, 0, 1, 3, 8])]).concat([[any(ALL_PIECES), 5]])) as Way["attack"] });
@@ -214,11 +251,20 @@ async function main(): Promise<void> {
         const out = await run(ways.flatMap((a) => field.map((c): Job => ({ a, c, seeds: [from, from + each] }))));
         return ways.map((w, i) => ({ w, s: field.map((_, k) => wins(out[i * field.length + k]!) / each) })).sort((p, q) => mean(q.s) - mean(p.s));
       };
-      let top = await score(Array.from({ length: 40 }, (_, i) => random(i)), 1, 16);
-      for (let round = 1; round <= 3; round++) top = await score([...top.slice(0, 6).map((t) => t.w), ...Array.from({ length: 24 }, (_, i) => change(top[i % 6]!.w, round * 100 + i))], 1 + round * 1000, 20);
+      let top = await score(Array.from({ length: 40 }, (_, i) => role(random(i))), 1, 12);
+      for (let round = 1; round <= 3; round++) top = await score([...top.slice(0, 6).map((t) => t.w), ...Array.from({ length: 24 }, (_, i) => role(change(top[i % 6]!.w, round * 100 + i)))], 1 + round * 1000, 16);
       console.log(`wins against ${field.map((f) => (typeof f === "string" ? f : f.name)).join(", ")}`);
       for (const { w, s } of await score(top.slice(0, 4).map((t) => t.w), 9001, n))
         console.log(s.map((x) => pct(x, 1).padStart(5)).join(""), `${w.where}, keep ${w.keep}, answer ${w.answer}% from ${w.answerFrom}, pairs ${w.combos}%, cards ${w.cards}: ${Object.entries(w.attack).filter(([, x]) => x).sort(([, x], [, y]) => y! - x!).map(([p, x]) => `${p} ${x}`).join(", ")}`);
+      return;
+    }
+    case "effects": {
+      const { CARDS } = await import("@chessroyale/chess/rush");
+      const all = ["turn", "shove", "pull", "wall", "swap", "frozen", "stuck", "slowed", "burning", "damage", "zapSame", "unwind", "wind", "send", "bar", "draw"];
+      const jobs = all.map((x): Job => ({ a: { ...good, name: x, deck: `do:${x}` }, c: good, seeds: [1, 1 + n] }));
+      const out = await run(jobs);
+      console.log("a deck of one effect's cards, wins against the ready-made decks");
+      jobs.forEach((_, i) => console.log(`${all[i]!.padEnd(9)} ${String(CARDS.filter((c) => fits(`do:${all[i]!}`, c)).length).padStart(3)} cards   ${pct(wins(out[i]!), out[i]!.length)}`));
       return;
     }
     case "decks": {

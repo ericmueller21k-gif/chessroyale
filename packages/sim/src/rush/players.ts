@@ -27,9 +27,9 @@ const pace = (d: UnitDef): number => (d.kind === "king" ? (d.speed * RUSH.king.w
 
 /** What a good player has learned answers each piece, best first. */
 const ANSWERS: Readonly<Record<string, readonly PieceId[]>> = {
-  pawn: ["fork", "king", "pawn"], passer: ["pawn", "hand"], knight: ["king", "jester", "pawn"], bishop: ["pawn", "fork", "clock"], rook: ["clock", "pawn"],
+  pawn: ["fork", "king", "pawn"], passer: ["pawn", "hand"], knight: ["king", "jester", "pawn"], bishop: ["jester", "fork", "clock"], rook: ["clock", "pawn"],
   queen: ["jester", "clock", "rook"], king: ["rook", "clock", "bishop"], jester: ["fork", "rook"], clock: ["rook", "pawn"], hand: ["pawn", "fork"],
-  fork: ["rook", "clock"], broker: ["fork", "pawn"], tiny: ["pawn", "fork"], hero: ["clock", "rook", "clock"],
+  fork: ["rook", "clock"], broker: ["fork", "pawn"], tiny: ["pawn", "fork"], hero: ["rook", "clock", "pawn"],
 };
 
 export function deckOf(way: Way, seed: number, ready: (seed: number) => string[]): string[] {
