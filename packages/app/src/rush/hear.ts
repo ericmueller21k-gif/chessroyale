@@ -8,7 +8,7 @@
  * - `champion(id, "enter" | "ult", side)` as he walks on and as his ult goes off; `championSoundSteps(ids)` (sounds.ts) makes a deck's ahead;
  * - `rushSong(live)` as a battle starts and ends.
  */
-import { TICK_MS, type Battle, type PieceId, type RushEvent, type Side, type Unit, type UnitKind } from "@chessroyale/chess/rush";
+import { type Battle, type PieceId, type RushEvent, type Side, type Unit, type UnitKind } from "@chessroyale/chess/rush";
 import { SELECT_SOUND } from "../characters/boss-select.ts";
 import { championSound, isChampion } from "../characters/champion-voices.ts";
 import { demoMusic } from "../music.ts";
@@ -17,7 +17,7 @@ import { CHAMPIONS_HEARD, type ChampionMoment, type Heard } from "./champion-sou
 import { clockwork as bed, isBig } from "./clockwork.ts";
 import type { Met } from "./feel.ts";
 import { HERO_LANDS } from "./figures/index.ts";
-import { freezes } from "./rules.ts";
+import { STEP_MS, freezes } from "./rules.ts";
 import { playRush, type Crier } from "./sounds.ts";
 import { trickSounds } from "./tricks.ts";
 
@@ -117,7 +117,7 @@ export function heard(events: readonly RushEvent[], met: readonly Met[], battle:
         playRush("hop", { level: 0.7 });
         // (And its weight as it comes down.)
         const air = battle.units.find((u) => u.id === e.unit)?.on.find((o) => o.effect === "hopping")?.left;
-        if (air) playRush("shove", { level: 0.45, notch: -4, after: air * TICK_MS });
+        if (air) playRush("shove", { level: 0.45, notch: -4, after: air * STEP_MS });
         break;
       }
       case "turned": playRush("turn", { level: 0.8 }); break;

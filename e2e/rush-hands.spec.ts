@@ -159,7 +159,7 @@ test("the first piece you send is told with what it's worth across, and the hint
   await isOn(page);
   await page.locator('[data-piece="pawn"]').dispatchEvent("pointerdown", { pointerId: 7, pointerType: "touch", button: 0 });
   const hint = page.locator(".rb-hint.cross");
-  await expect(hint).toHaveText("A Pawn that gets across scores 1 point. The first side to 21 wins.");
+  await expect(hint).toHaveText("A Pawn that gets across scores 1 point. The first side to 100 wins.");
   await expect(hint).toHaveCount(0, { timeout: 15_000 });
 });
 

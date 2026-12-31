@@ -1,6 +1,7 @@
 # Rush (a prototype)
 
-Two sides send wind-up chess pieces across one board in real time, and the first to 21 points wins. Cards made from the bosses' powers are
+Two sides send wind-up chess pieces across one board in real time, and the first to 100 points wins (or the one ahead after 10 minutes). The screen
+plays the rules at 80% speed (`RUSH.pace`): times in the rules' files are at 100. Champions are in every battle (`RUSH.champs.on`). Cards made from the bosses' powers are
 a layer on top. "Rush" is a working name. Only admins see it (and where the test switches are on). It's played against the computer, keeps
 nothing but on the device, and isn't translated.
 
@@ -121,7 +122,7 @@ engine's helper for it: no champion has code of his own in the rules.
 Measured on Dec 31: `reports/rush-champions.md`. The champions' hold on the board is what makes battles long: more life or stronger walls send
 more of them to the whistle, and `extraPoints` brings that down again.
 
-## Champions on screen (`packages/app/src/rush/champs/`; off until `RUSH.champs.on`)
+## Champions on screen (`packages/app/src/rush/champs/`; on since Dec 31, `RUSH.champs.on`)
 
 Names, prices and texts come from the rules' `CHAMPIONS`. `ChampFace.tsx` is a card, `ChampRow.tsx` the numbered bar and the five cards (gray by the rules'
 `whyNot`), `over-head.ts` a champion's two bars, `UltBanner.tsx` an ult's names on their arrow's strip. `.rb-page.champs` (`champs.css`) puts each bar over what it
