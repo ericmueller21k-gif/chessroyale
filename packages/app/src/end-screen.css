@@ -47,7 +47,7 @@
   text-shadow: 3px 3px 0 #a8741a;
 }
 .es-loss .es-title {
-  text-shadow: 3px 3px 0 #e06a6a;
+  text-shadow: 3px 3px 0 #f6c3c3;
 }
 :root:not([data-theme="light"]) .es-loss .es-title {
   color: #ffe1e1;
