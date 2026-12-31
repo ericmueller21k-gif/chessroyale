@@ -8,7 +8,7 @@ import { Runner } from "../src/rush/runner.ts";
 /** How Rush feels (rush/feel.ts): a tap is answered at once, two pieces meet when they touch, and a card shows where it lands. */
 
 const put = (b: Battle, side: 0 | 1, kind: PieceId, y: number): Unit => {
-  const u: Unit = { id: b.nextId++, side, kind, x: 3500, y, dir: side ? -1 : 1, dx: 0, hp: 200, maxHp: 200, wind: 400, maxWind: 400, idle: 0, on: [] };
+  const u: Unit = { id: b.nextId++, side, kind, x: 3500, y, dir: side ? -1 : 1, dx: 0, hp: 200, maxHp: 200, wind: 400, maxWind: 400, on: [] };
   b.units.push(u);
   return u;
 };

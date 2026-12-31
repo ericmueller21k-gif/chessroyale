@@ -19,7 +19,6 @@ function Row({ words, them }: { words: string; them: readonly (readonly [PieceId
             <Fig piece={p} />
           </span>
         ))}
-        {!them.length && <em>{WORDS.noneAlone}</em>}
       </div>
     </div>
   );
@@ -46,7 +45,7 @@ export function PiecesView({ onBack }: { onBack: () => void }) {
                 {PIECE_NAME[p]} <b class="rb-cost">{units(RUSH.pieces[p].cost)}</b> <i>{WORDS.points(RUSH.pieces[p].points)}</i>
               </h2>
               <p>{PIECE_DOES[p]}</p>
-              <Row words={WORDS.goodAgainst} them={MATCHUPS[p].good.map((q) => [q, 1] as const)} />
+              {MATCHUPS[p].good.length > 0 && <Row words={WORDS.goodAgainst} them={MATCHUPS[p].good.map((q) => [q, 1] as const)} />}
               <Row words={WORDS.stoppedBy} them={MATCHUPS[p].stops} />
             </div>
           </section>

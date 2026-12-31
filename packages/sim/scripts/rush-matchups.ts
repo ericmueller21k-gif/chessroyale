@@ -3,7 +3,8 @@
  *   npx tsx packages/sim/scripts/rush-matchups.ts
  * A piece walks up alone and is answered up to 3 s later with one, two or three of another. A bishop is answered on the best file for it, as a person does
  * who has seen where it will be. It counts as stopped when it's kept from crossing at least 5 times in 6. What stops it is shown for up to half as much
- * again as it cost, or else (marked "pricey" in what it prints) whatever comes nearest to stopping it.
+ * again as it cost, or else (marked "pricey" in what it prints) the two that come nearest, for no
+ * more than a full meter, and hold it at least half the time.
  */
 import { writeFileSync } from "node:fs";
 import { RUSH } from "@chessroyale/core";
@@ -41,21 +42,20 @@ function stopped(piece: PieceId, answer: PieceId, many: number): number {
 
 type Answer = [PieceId, number];
 const ENOUGH = 5 / 6;
+/** Less than this doesn't count as an answer at all. */
+const HALF = 1 / 2;
 const alone = Object.fromEntries(PIECES.map((p) => [p, Object.fromEntries(PIECES.map((q) => [q, stopped(p, q, 1)]))])) as Record<PieceId, Record<PieceId, number>>;
 const pricey = new Set<PieceId>();
 const by = Object.fromEntries(
   PIECES.map((piece) => {
-    const found: Answer[] = [];
-    for (const answer of PIECES)
-      for (const many of [1, 2, 3])
-        if (cost(answer) * many <= cost(piece) * 1.5 && (many === 1 ? alone[piece][answer] : stopped(piece, answer, many)) >= ENOUGH) {
-          found.push([answer, many]);
-          break;
-        }
+    const all = PIECES.flatMap((a) => [1, 2, 3].map((n) => ({ a, n, price: cost(a) * n, held: n === 1 ? alone[piece][a] : stopped(piece, a, n) })));
+    // (As few of each as do it.)
+    const least = (some: typeof all): Answer[] => some.filter((x) => !some.some((y) => y.a === x.a && y.n < x.n)).map((x) => [x.a, x.n]);
+    let found = least(all.filter((x) => x.held >= ENOUGH && x.price <= cost(piece) * 1.5));
     if (!found.length) {
       pricey.add(piece);
-      const near = [...PIECES].sort((a, b) => Math.min(ENOUGH, alone[piece][b]) - Math.min(ENOUGH, alone[piece][a]) || cost(a) - cost(b));
-      found.push(...near.slice(0, 2).map((a): Answer => [a, 1]));
+      const near = all.filter((x) => x.held >= HALF && x.price <= RUSH.bar.max).sort((x, y) => Math.min(ENOUGH, y.held) - Math.min(ENOUGH, x.held) || x.price - y.price);
+      found = near.filter((x) => near.find((y) => y.a === x.a) === x).slice(0, 2).map((x) => [x.a, x.n]);
     }
     return [piece, found.sort((a, b) => cost(a[0]) * a[1] - cost(b[0]) * b[1])];
   }),
@@ -78,4 +78,4 @@ ${PIECES.map(row).join("\n").replaceAll(",", ", ").replaceAll(",  ", ", ").repla
 `,
 );
 for (const p of PIECES)
-  console.log(p.padEnd(7), "good:", good(p).join(" ") || "-", "| stopped by:", by[p].map(([a, n]) => `${n > 1 ? `${n} ` : ""}${a}${pricey.has(p) ? ` (${Math.round(alone[p][a] * 100)}%)` : ""}`).join(", "), pricey.has(p) ? "PRICEY" : "");
+  console.log(p.padEnd(7), "good:", good(p).join(" ") || "-", "| stopped by:", by[p].map(([a, n]) => `${n > 1 ? `${n} ` : ""}${a}${pricey.has(p) ? ` (${Math.round((n === 1 ? alone[p][a] : stopped(p, a, n)) * 100)}%)` : ""}`).join(", "), pricey.has(p) ? "PRICEY" : "");

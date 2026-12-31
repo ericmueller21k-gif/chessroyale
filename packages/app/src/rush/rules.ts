@@ -17,8 +17,9 @@ export const CHAMP_BAR = RUSH.champs.bar.max;
 /** What each crossing scores on top of its piece's points now: with champions, one more at level 3. */
 export const extraPoints = (b: Battle): number => (b.champions ? RUSH.champs.extraPoints[b.level - 1]! : 0);
 
-/** The tray, from the least a piece costs to the most, so it lights up in order as the bar fills. */
-export const TRAY: readonly PieceId[] = [...PIECES].sort((p, q) => RUSH.pieces[p].cost - RUSH.pieces[q].cost || PIECES.indexOf(p) - PIECES.indexOf(q));
+/** The tray, from the least a piece costs to the most, so it lights up in order as the bar fills. Of those that cost the same the pawn is first and the hand beside it. */
+const EASY_TO_FIND: readonly PieceId[] = ["pawn", "hand", ...PIECES.filter((p) => p !== "pawn" && p !== "hand")];
+export const TRAY: readonly PieceId[] = [...PIECES].sort((p, q) => RUSH.pieces[p].cost - RUSH.pieces[q].cost || EASY_TO_FIND.indexOf(p) - EASY_TO_FIND.indexOf(q));
 /** Every piece scores just what it costs: one number says both. */
 export const ONE_NUMBER = PIECES.every((p) => RUSH.pieces[p].cost === RUSH.pieces[p].points * 1000);
 /** What something costs, as it's shown: 1, 1.5, 2. */

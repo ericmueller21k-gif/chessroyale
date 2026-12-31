@@ -10003,9 +10003,7 @@ export const RUSH = {
     /** More of it for each of a side's pieces past the middle and still facing the other side, in percent, for at most `forwardMost` of them (heroes don't count). */
     forward: 0, forwardMost: 5 },
   /** Pieces of a side that can wait for room at once: sent, paid for, and standing in the strip until their home square is clear. */
-  waits: 3,
-  /** A stopped piece goes after this many steps. */
-  fadeSteps: 120,
+  waits: 5,
   /** Pieces a side can have on the board. */
   maxUnits: 30,
   /** Where a piece comes in, from its own edge. */
@@ -10055,7 +10053,7 @@ export const RUSH = {
   /** A fork zaps every `every` steps: what it touches and every piece of the same kind and side within `link` of one already zapped. */
   fork: { every: 10, damage: 36, link: 1250 },
   /** A hand gives each friend it touches this share of a full wind, in percent, once. */
-  hand: { winds: 50 },
+  hand: { winds: 100 },
   /** A broker leaves a tiny pawn every `every` steps. */
   broker: { every: 50 },
   /**

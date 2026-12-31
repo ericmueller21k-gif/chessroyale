@@ -105,7 +105,7 @@ export function heard(events: readonly RushEvent[], met: readonly Met[], battle:
         playRush(e.side === 0 ? "cross" : "lost", { notch: -Math.min(5, (e.points - 1) / 2) });
         if (e.side === 0) count(e.points);
         break;
-      case "gone": playRush("gone", { level: e.why === "faded" ? 0.35 : e.kind === "tiny" ? 0.5 : 0.85, notch: DEEP[e.kind] ?? (heroId(e.kind) ? -7 : 0) }); break;
+      case "gone": playRush("gone", { level: e.kind === "tiny" ? 0.5 : 0.85, notch: DEEP[e.kind] ?? (heroId(e.kind) ? -7 : 0) }); break;
       case "wound": playRush("crank", { level: battle.units.find((u) => u.id === e.unit)?.side === 1 ? THEIRS : 0.9, notch: isBig(battle.units.find((u) => u.id === e.unit)?.kind ?? "") ? -3 : 0 }); break;
       case "zapped": playRush("zap", { level: 0.4 + 0.5 * level }); break;
       case "acted": for (const s of trickSounds(e)) playRush(s, { level: 0.5 * level }); break;
