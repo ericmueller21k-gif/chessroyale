@@ -1,17 +1,18 @@
 /**
  * The page to look at the champions (`?scene=rush-champ`; docs/areas/rush.md, "Champions"). In the address:
  *   who=<id>             one champion; left out: all 22, small
+ *   who=<id>,<id>,…      up to four on one board, the first two yours, in a crowd of 40 pieces
  *   power=passive|ult|life   what he's shown doing over and over (life: he comes in, walks, is hurt and is beaten)
  *   side=0|1             only yours, or only theirs; left out: both, side by side
  *   square=40            a square's size in the page's pixels (40 is a 360 wide phone's); left out: as big as fits
  *   speed=0.25           slower or faster
- *   at=<ms>              stands still that long after it began, for a picture. `window.__rushChamp(ms)` does the same, a frame at a time
+ *   at=<ms>              stands still that long after it began, for a picture. `window.__rushChamp(ms)` does the same, a frame at a time, and answers with what the champions cost, ms
  */
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CHAMPIONS, FILES, RANKS, SQUARE, step, TICK_MS, type Battle, type Side, type Unit } from "@chessroyale/chess/rush";
 import { drawEffect, drawFigure, effectSteps, figureSteps, heroSteps, isDrawn, loadHeroes } from "../figures/index.ts";
 import { loadLooks, lookSteps } from "./index.ts";
-import { lasts, live, setUp, type Power } from "./scene-battle.ts";
+import { crowd, lasts, live, setUp, type Power } from "./scene-battle.ts";
 import { Stage, type View } from "./stage.ts";
 import { FEET } from "./types.ts";
 
@@ -31,20 +32,23 @@ class Shown {
     this.again(0);
   }
   again(now: number): void {
-    this.b = setUp(this.who, this.power, this.side);
+    this.b = this.who.includes(",") ? crowd(this.who.split(",")) : setUp(this.who, this.power, this.side);
     this.stage.clear();
     this.began = now;
     this.done = 0;
   }
   draw(now: number): void {
     if (now < this.began) this.again(0);
-    if ((now - this.began) / TICK_MS >= lasts(this.who, this.power)) this.again(now);
+    if ((now - this.began) / TICK_MS >= (this.who.includes(",") ? 160 : lasts(this.who, this.power))) this.again(now);
     const steps = (now - this.began) / TICK_MS;
+    let heard = 0;
     while (this.done < Math.floor(steps)) {
       this.done++;
       for (const u of this.b.units) this.was.set(u.id, u.y);
       const ev = this.power === "life" ? live(this.b, this.who, this.side) : step(this.b, []);
+      const t = performance.now();
       this.stage.hear(ev, this.b, this.began + this.done * TICK_MS);
+      heard += performance.now() - t;
     }
     const g = this.canvas.getContext("2d")!;
     const sq = this.canvas.width / FILES;
@@ -57,7 +61,7 @@ class Shown {
     for (let y = 0; y < RANKS; y++) for (let x = 0; x < FILES; x++) (g.fillStyle = (x + y) % 2 ? "#a9835c" : "#dcc39a"), g.fillRect(Math.round(x * sq), Math.round(top + y * sq), Math.ceil(sq), Math.ceil(sq));
     const t0 = performance.now();
     this.stage.ground(v);
-    let spent = performance.now() - t0;
+    let spent = heard + performance.now() - t0;
     const depth = (u: Unit): number => this.stage.depth(u, this.b);
     for (const u of [...this.b.units].sort((p, q) => depth(q) - depth(p))) {
       const t1 = performance.now();
@@ -68,7 +72,7 @@ class Shown {
       const worn = u.on.map((s) => ({ effect: s.effect, ...this.stage.dress(s) }));
       const lift = Math.max(0, ...worn.map((s) => s.lift));
       const [x, y] = [v.x(u.x), v.y(was + (u.y - was) * part) + sq * (FEET - lift)];
-      const look = worn.find((s) => s.look)?.look ?? (has("frozen") ? "frozen" : undefined);
+      const look = worn.find((s) => s.look)?.look ?? (worn.some((s) => s.effect === "frozen" && !s.own) ? "frozen" : undefined);
       drawFigure(g, { kind: isDrawn(u.kind) ? u.kind : "king", side: u.side, state: u.wind <= 0 ? "stopped" : has("stuck") || has("frozen") ? "stopped" : "walk", t: has("frozen") ? 0 : now, px: sq, x, y, up: u.dir === 1, wind: u.wind * TICK_MS, look });
       for (const [on, id] of [["shielded", "shield"], ["burning", "flame"]] as const) if (worn.some((s) => s.effect === on && !s.own)) drawEffect(g, { id, t: now, px: sq, x, y, side: u.side });
     }
@@ -89,8 +93,8 @@ export function ChampScene() {
   const page = useRef<HTMLDivElement>(null);
   const costs = useRef<HTMLSpanElement>(null);
   const side = q.get("side");
-  const ids = who ? [who] : CHAMPIONS.map((c) => c.id);
-  const shows = ids.flatMap((id) => (side === null && who ? ([0, 1] as const) : [Number(side ?? 0) as Side]).map((s) => ({ id, side: s })));
+  const ids = who ? who.split(",") : CHAMPIONS.map((c) => c.id);
+  const shows = who.includes(",") ? [{ id: who, side: 0 as Side }] : ids.flatMap((id) => (side === null && who ? ([0, 1] as const) : [Number(side ?? 0) as Side]).map((s) => ({ id, side: s })));
   const def = CHAMPIONS.find((c) => c.id === who);
   const go = (to: { who?: string; power?: Power }): void => {
     const p = asked();
@@ -107,7 +111,7 @@ export function ChampScene() {
     const speed = Number(q.get("speed") ?? 1);
     void (async () => {
       await Promise.all([loadHeroes(ids), loadLooks(ids)]);
-      for (const make of [...figureSteps(["pawn", "king", "queen", "bishop", "rook", "knight", "fork"]), ...effectSteps(), ...(who ? heroSteps(who) : []), ...lookSteps(ids, 40)]) make();
+      for (const make of [...figureSteps(["pawn", "king", "queen", "bishop", "rook", "knight", "fork"]), ...effectSteps(), ...(who ? ids.flatMap((id) => heroSteps(id)) : []), ...lookSteps(ids, 40)]) make();
       if (gone) return;
       setReady(key);
       const drawn = [...page.current!.querySelectorAll("canvas")].map((c) => {
@@ -116,16 +120,15 @@ export function ChampScene() {
         c.height = Math.round((c.width / FILES) * (RANKS + ROOM * 2));
         return new Shown(c, c.dataset.who!, power, Number(c.dataset.side) as Side);
       });
-      const all = (ms: number): void => drawn.forEach((d) => d.draw(ms));
+      const all = (ms: number): number => (drawn.forEach((d) => d.draw(ms)), Math.max(...drawn.map((d) => d.cost)));
       (window as unknown as { __rushChamp: typeof all }).__rushChamp = (ms) => ((gone = true), all(ms));
-      if (at !== null) return all(Number(at));
+      if (at !== null) return void all(Number(at));
       const from = performance.now();
       let n = 0;
       let worst = 0;
       const frame = (): void => {
         if (gone) return;
-        all((performance.now() - from) * speed);
-        worst = Math.max(worst, ...drawn.map((d) => d.cost));
+        worst = Math.max(worst, all((performance.now() - from) * speed));
         if (++n % 60 === 0) {
           if (costs.current) costs.current.textContent = `${worst.toFixed(2)} ms`;
           worst = 0;
