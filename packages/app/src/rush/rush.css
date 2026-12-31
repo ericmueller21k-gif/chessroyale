@@ -82,6 +82,12 @@
   font-weight: 700;
   color: #c9b99c;
 }
+/* (A score past 99 and "Computer" side by side on the smallest phone.) */
+@media (max-width: 380px) {
+  .rb-score span {
+    font-size: 11px;
+  }
+}
 .rb-score.them span {
   text-align: right;
 }

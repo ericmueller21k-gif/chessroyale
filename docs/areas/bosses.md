@@ -243,7 +243,7 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   checker (drawn at random outside the host's account and party; for Maia's moves, one with Maia loaded, and Maia's only once the
   host's is loaded) with one seed, and played
   when they match, else as the engine server settles it (a host can't throw the battle); alone (a party's battle too), the host's
-  plays and the match pays as a solo game ("Only one device checked this match" on the results); a Boss Battle party, a Battle Tower party's
+  plays and the match pays as a solo game ("because only one player's device could check it" on the results); a Boss Battle party, a Battle Tower party's
   floor, the Hidden Boss's room and a raid of one person pay no tokens, coins only from the day's 30 shared with solo games (Dec 5), and their levels wait (`SOLO_PAY`, Dec 3; the tower and his
   room since Dec 4, until our server plays their bosses: [2026-12-04-audit-party-pay.md](../decisions/2026-12-04-audit-party-pay.md)). His powers' picks and extras
   are still the host's (for the move that plays, asked again if needed), checked by their rules. [engine.md](engine.md), "Two devices play each online boss move".

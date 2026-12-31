@@ -2051,7 +2051,7 @@ export async function recordSoloResult(r: {
   moves?: number;
   won?: boolean;
   resigned?: boolean;
-  /** Removed for idling (the server answers "No XP: you left the match."). */
+  /** Removed for idling (the server answers "No XP: you were removed from the match."). */
   left?: boolean;
   test?: boolean;
   /** A Battle Tower floor: XP and the profile as any boss battle, never the boss quests (Eric, Nov 20; core soloQuestMode). */

@@ -26,7 +26,7 @@
  * One requestAnimationFrame loop draws everything on one canvas (Canvas 2D); it stops when you go out or the tab is hidden. Every
  * frame of every piece is drawn into a canvas of its own as the room loads (behind the black fade), never in the loop.
  * Test hooks (test switches on): the canvas's `data-room` (its home), `data-you="c,r"`, `data-ready="1"`; `window.__shopAt("keeper"
- * | "door" | "square", [c, r]?)` where to tap; `__shopLook("door")` the view to the door; `__shopKeeperSay()` the crate-less Shopkeeper's line showing; `__shopKeeperTag()` whether his name tag is drawn; `__shopCam()` the camera (its zoom: 0 Close, 1 the town's; `frames`, how many it has drawn); `__shopBench(n)` ms a draw; `__shopStill()` the back kept while the view rests (frames drawn from it, copies made) and how it was drawn (WebGL, the 2D floor's triangles); `__shopBackDiff()` the back drawn both ways, compared.
+ * | "door" | "square", [c, r]?)` where to tap; `__shopLook("door")` the view to the door; `__shopKeeperSay()` the crate-less Shopkeeper's line showing; `__shopKeeperTag()` whether his name tag is drawn; `__shopCam()` the camera (its zoom: 0 Close, 1 the town's; `frames`, how many it has drawn); `__shopBench(n)` ms a draw; `__shopStill()` the back kept while the view rests (frames drawn from it, copies made) and how it was drawn (WebGL, the 2D floor's triangles).
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
@@ -35,7 +35,7 @@ import { useRedrawOn } from "../../hooks.ts";
 import { renderFrame, type Character } from "../../characters/sprite.ts";
 import { mirrorFor } from "../../characters/sprite-kit.ts";
 import { artFacing } from "../../characters/sprites.ts";
-import { TOWN_ASKED, testSwitchesAllowed } from "../../test-switches.ts";
+import { testSwitchesAllowed } from "../../test-switches.ts";
 import { setHooks } from "../../window-hooks.ts";
 import { keepSeen, newPt, newView, proj, setView, type CamPair } from "../camera.ts";
 import { CHAT, COMPUTER_CHAT_RIGHT, computerChatFoot, phoneChatFoot } from "../chat.ts";
@@ -953,7 +953,7 @@ function startRoom(
    * have settled (`settled`), not after `warmFrames` or `warmMaxMs`.
    */
   settleFirst = false,
-  /** The engine's ordered layer to draw with (the town's: world/pen.ts), or none: the room on its own 2D canvas (`?engine=old`). */
+  /** The engine's ordered layer to draw with (the town's: world/pen.ts), or none: the room on its own 2D canvas (the Battle Tower tutorial's lobby and the hidden-room preview). */
   roomPen: () => GlPen | null = () => null,
   /** The room is done with the engine's canvas. */
   onPenDone: () => void = () => {},
@@ -976,8 +976,8 @@ function startRoom(
   /**
    * The room is drawn by the world engine (Dec 9; Eric: "it's the same engine"): its ordered layer (world/pen.ts, `Engine.pen`), every
    * picture a textured rectangle on the GPU, far to near, on the town's own canvas and WebGL context (`pen.canvas`). The room's own
-   * canvas (`cv`) is never drawn on: it takes the taps and carries what tests read. `?engine=old` (the street's own switch) draws the
-   * room on that canvas with a 2D context as before; so does a device with no engine (the town itself doesn't open there).
+   * canvas (`cv`) is never drawn on: it takes the taps and carries what tests read. A room opened
+   * without the town's engine (the Battle Tower tutorial's lobby and the hidden-room preview) is drawn on that canvas with a 2D context.
    */
   const pen: GlPen | null = roomPen();
   /** The engine's canvas the room is drawn on (the town's), or null. */
@@ -2860,8 +2860,6 @@ function startRoom(
    */
   let gb: BackGl | null | undefined;
   const makeBackGl = (): BackGl | null => {
-    // (`?back=2d`, anyone's: the back the 2D way, as before, to compare on a phone with `?report`.)
-    if (TOWN_ASKED.back2d) return null;
     // (The floor's picture with the plans that lie flat on it and never change, as the 2D way lays them over it.)
     const pic = document.createElement("canvas");
     pic.width = pic.height = n * SQ;
@@ -2969,7 +2967,7 @@ function startRoom(
     rc?.mark(RP.sky);
     const t0 = triN;
     // (The engine's layer lays every square by itself, as the old room's WebGL back did (back-gl.ts): nothing of the floor shifts.
-    // The 2D canvas's own way, `?back=2d`, lays far squares `floorBlock` to a block.)
+    // The 2D canvas's own way, with no WebGL, lays far squares `floorBlock` to a block.)
     const B = pen ? 1 : S.floorBlock;
     flat(floor, 0, 0, 0, 0, n, n, B);
     for (let i = 0; i < backFlats; i++) drawFlat(flats[i]!, 0, B);
@@ -3862,38 +3860,14 @@ function startRoom(
   };
   /**
    * (Tests) The room's back. On the engine's layer (world/pen.ts) nothing is kept (`drawn` and `made` stay 0), the GPU draws it (`gl`)
-   * and its floor's triangles are `glTris`. On a 2D canvas (`?engine=old`): kept while the view rests: frames that drew it from the kept copy, and copies made; whether WebGL draws it
-   * (back-gl.ts), the floor's triangles the 2D canvas laid in the last back drawn (none with WebGL) and WebGL's; the upright pieces drawn
+   * and its floor's triangles are `glTris`. On a 2D canvas (no engine): kept while the view
+   * rests: frames that drew it from the kept copy, and copies made; whether WebGL draws it (back-gl.ts), the floor's triangles the 2D canvas laid in the last back drawn (none with WebGL) and WebGL's; the upright pieces drawn
    * in the last frame and those drawn see-through over you.
    */
   const hookStill = () => (testSwitchesAllowed() ? { drawn: stillDrawn, made: stillMade, gl: pen ? !pen.lost : !!gb && !gb.lost, backTris: pen ? 0 : backTris, glTris: pen ? backTris : (gb?.tris ?? 0), ups: upsN, upsSmooth, ghosts: ghosts.slice(0, ghostN) } : null);
   /**
-   * (Tests) The back drawn both ways at the view now, WebGL's and the 2D way's (Nov 11, "same pixels as now"): the share of the canvas's
-   * pixels that differ by more than 8 and more than 48 in a channel, and the mean difference. Null without WebGL. The next frame draws as
-   * usual.
-   */
-  const hookBackDiff = () => {
-    if (!testSwitchesAllowed() || pen || !gb || gb.lost) return null;
-    const g2 = g as CanvasRenderingContext2D;
-    drawBack2d(null);
-    const a = g2.getImageData(0, 0, cv.width, cv.height).data;
-    drawBackGl(gb, null);
-    const b = g2.getImageData(0, 0, cv.width, cv.height).data;
-    let over8 = 0;
-    let over48 = 0;
-    let sum = 0;
-    for (let i = 0; i < a.length; i += 4) {
-      const d = Math.max(Math.abs(a[i]! - b[i]!), Math.abs(a[i + 1]! - b[i + 1]!), Math.abs(a[i + 2]! - b[i + 2]!));
-      sum += d;
-      if (d > 8) over8++;
-      if (d > 48) over48++;
-    }
-    const px = a.length / 4;
-    return { px, over8: over8 / px, over48: over48 / px, mean: sum / px };
-  };
-  /**
    * (Tests) The engine's layer (world/pen.ts) in the last frame: rectangles and triangles drawn, draw calls, pictures sent to the GPU,
-   * the pages held, any call it couldn't draw (`missed`: none is the rule). Null: the room is on a 2D canvas (`?engine=old`).
+   * the pages held, any call it couldn't draw (`missed`: none is the rule). Null: the room is on a 2D canvas (no engine).
    */
   const hookPen = () => (testSwitchesAllowed() && pen ? { ...pen.stats, missed: [...pen.missed], lost: pen.lost } : null);
   /** (Tests) The room's pixels as drawn now in a box of its canvas (device pixels, rows from the top): a frame drawn for it, then read. */
@@ -3918,7 +3892,7 @@ function startRoom(
     camY = focus.y;
     return true;
   };
-  const offHooks = setHooks({ __shopLook: hookLook, __shopAt: hookAt, __shopIntro: hookIntro, __shopRide: hookRide, __shopYouPic: () => (testSwitchesAllowed() ? youPic : null), __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopPen: hookPen, __shopPixels: hookPixels, __shopAside: hookAside, __shopKeeperSay: () => (testSwitchesAllowed() ? (keeperSay?.text ?? null) : null), __shopKeeperTag: () => (testSwitchesAllowed() ? keeperTagOn : null), ...roomFx?.hooks });
+  const offHooks = setHooks({ __shopLook: hookLook, __shopAt: hookAt, __shopIntro: hookIntro, __shopRide: hookRide, __shopYouPic: () => (testSwitchesAllowed() ? youPic : null), __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopPen: hookPen, __shopPixels: hookPixels, __shopAside: hookAside, __shopKeeperSay: () => (testSwitchesAllowed() ? (keeperSay?.text ?? null) : null), __shopKeeperTag: () => (testSwitchesAllowed() ? keeperTagOn : null), ...roomFx?.hooks });
 
   run();
   draw(performance.now()); // the first frame, before the fade lifts

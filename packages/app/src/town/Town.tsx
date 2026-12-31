@@ -2399,7 +2399,7 @@ function startTown(
     rec.onDone = () => {
       recPill?.set("Report ready", false);
       setRec(null);
-      const dev: Device = { browser: browserOf(navigator.userAgent), ratio: window.devicePixelRatio || 1, drawn: r.DPR, w: cv.width, h: cv.height, backend: `WebGL · world engine${TOWN_ASKED.back2d ? " (rooms 2D)" : ""}`, timer };
+      const dev: Device = { browser: browserOf(navigator.userAgent), ratio: window.devicePixelRatio || 1, drawn: r.DPR, w: cv.width, h: cv.height, backend: "WebGL · world engine", timer };
       recPanel = reportPanel(
         host,
         summarize(rec.run),

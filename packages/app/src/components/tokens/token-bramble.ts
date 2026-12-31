@@ -6,8 +6,8 @@ import type { Character, Layer, Part } from "../../characters/sprite.ts";
 import { paint } from "../../town/houses/kit.ts";
 import { band, type Placed } from "../../town/houses/honey-kit.ts";
 import { TOKEN_BIRDIE } from "./token-birdie.ts";
+import { C } from "./coin.ts";
 
-const C = 20;
 const inside = (x: number, y: number) => Math.hypot(x + 0.5 - C, y + 0.5 - C) < 14.2;
 const TOKEN_PAL: Record<string, string> = {
   ...TOKEN_BIRDIE.palette, k: "#1a0f08",

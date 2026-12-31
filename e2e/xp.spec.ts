@@ -388,7 +388,7 @@ test("each other \"No XP\" line, in the same box and size (the server's answer f
   test.setTimeout(4 * 60_000);
   for (const [none, line] of [
     ["short", "No XP: the game ended before move 10."],
-    ["left", "No XP: you left the match."],
+    ["left", "No XP: you were removed from the match."],
     ["guest", "Sign in to earn XP."],
     ["banned", "No XP: this account is banned."],
     ["limit", "No XP: daily solo limit reached."],

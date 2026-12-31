@@ -1,6 +1,6 @@
 /**
  * Copied as drawn from the art branch `claude/boss-art` (scripts/boss-art/out/crew-zebra/zebra-rig.ts, Nov 10-11, 2026; Eric approved the art Nov 11:
- * "Art looks great"); only the import path changed. The rig Don Dough (characters/zebra.ts) is drawn with.
+ * "Art looks great"); only the import path changed. The rig Don Dough (characters/zebra.ts), his crew (town/shops/zebra-crew.ts) and his keeper (sidekicks/zebrakeeper.ts) are drawn with.
  *
  * The bakery's zebras (Eric's design, Nov 10; drawn by hand on the weekly plan usage): one zebra, dressed six ways (the
  * kingpin and his five crew). They stand as the giraffes do (the dealer, Grex's crew: out/npc-grex/giraffe-rig.ts):

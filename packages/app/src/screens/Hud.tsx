@@ -45,7 +45,7 @@ function BankTime({ match }: { match: GameView }) {
  */
 export function BankBox({ bank, out }: { bank: number; out: boolean }) {
   return (
-    <span class={`hud-bank${out ? " out" : bank < 60_000 ? " low" : ""}`} aria-hidden={out ? "true" : undefined} title={out ? undefined : t("match.bankTitle")}>
+    <span class={`hud-bank${out ? " out" : bank < 60_000 ? " low" : ""}`} aria-hidden={out ? "true" : undefined} title={out ? undefined : t("match.bankTitleShort")}>
       {clockShown(bank)}
     </span>
   );

@@ -3,7 +3,7 @@
 //   playing a battle plays it to its end. Playing real moves to reach the end assumes how long the battle lasts.
 // - A move a spec just needs comes from `pickMove` (never a mate let in), played with `submitMove`.
 import { resolve } from "node:path";
-import { test as base, devices, expect, type Browser, type Locator, type Page } from "@playwright/test";
+import { test as base, devices, expect, type Browser, type Locator, type Page, type Route } from "@playwright/test";
 import { Chess, type Move } from "chess.js";
 import { xpDayStart } from "@chessroyale/core";
 
@@ -1708,4 +1708,13 @@ export async function backStays(page: Page) {
     expect(await page.evaluate(() => location.pathname)).toBe(at);
     await expect(page.getByRole("button", { name: "Match options" }).filter({ visible: true }).first()).toBeVisible();
   }
+}
+
+/**
+ * `page.route` for a request's first `times` askings; after them it's let through. Use it, never Playwright's own `{ times }`: that turns the
+ * page's interception off as the last one is answered, and a file asked for just then sometimes never comes (a screen left blank, Dec 31).
+ */
+export async function routeFirst(page: Page, url: string, times: number, handler: (route: Route) => unknown): Promise<void> {
+  let left = times;
+  await page.route(url, async (route) => void (await (left-- > 0 ? handler(route) : route.fallback())));
 }

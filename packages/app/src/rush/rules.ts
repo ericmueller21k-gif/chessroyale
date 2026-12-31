@@ -1,9 +1,11 @@
 import { RUSH } from "@chessroyale/core";
-import { PIECES, cardDef as known, type Battle, type CardDef, type CardId, type PieceId, type Side, type UnitKind } from "@chessroyale/chess/rush";
+import { PIECES, TICK_MS, cardDef as known, type Battle, type CardDef, type CardId, type PieceId, type Side, type UnitKind } from "@chessroyale/chess/rush";
 
 /** Rush: the screen's one door to the rules and the cards. */
 export { championDef, whyNot, botCommands, newBattle, newBotMemory, deckFor, PIECES, step, unitDef, type BotMemory } from "@chessroyale/chess/rush";
 
+/** How long a step lasts on the screen, ms: the rules' own 50, at `RUSH.pace`. Everything the screen times by steps goes by this. */
+export const STEP_MS = (TICK_MS * 100) / RUSH.pace;
 export const BAR_MAX = RUSH.bar.max;
 export const TO_WIN = RUSH.target;
 export const TIME_STEPS = RUSH.endStep;
