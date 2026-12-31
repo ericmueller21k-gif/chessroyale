@@ -14,8 +14,9 @@ nothing but on the device, and isn't translated.
 - **The start page** (`Start.tsx`): PLAY, the computer's level, Open packs and My deck. My deck is greyed until packs are opened. Packs, the
   deck and the battle are inner steps (`useInnerStep`), so Back closes them to the start page.
 - **PLAY** plays your deck, filled from your own cards if it's short of 20. With no packs opened it plays a ready-made one.
-- **The battle** is `Battle.tsx` (props: `deck`, `skill`, `onExit`). `battle-place.tsx` finds it by itself once it's in the tree, and until
-  then shows a stand-in.
+- **The battle** is `RushBattle` in `Battle.tsx` (props: `decks`, asked for again at each new battle, `skill`, `onBack`), opened by
+  `battle-place.tsx`. `runner.ts` steps the rules and gives what's between two steps, `draw.ts` draws the board on one canvas, `controls.ts`
+  is the hold that winds a piece, and `rules.ts` is its door to the rules.
 
 ## Cards on screen
 
