@@ -377,11 +377,11 @@ export class Town3D {
   readonly closeUp: Close3D;
   private readonly footBounds: (readonly number[])[] = [];
   private DPR = 1;
-  /** The labels' pictures, by what they say (made again at a new pixel ratio); the bubbles, the latest few. */
+  /** The labels' pictures, by what they say (made again at a new pixel ratio); the bubbles' keys: the lines coming and the one being said. */
   private labelArt = new Map<string, LabelArt>();
   /** The labels' pictures at the last pixel ratio, each drawn until it's made at the new one (`between` lets it go then). */
   private stale = new Map<string, LabelArt>();
-  private readonly bubbles: string[] = [];
+  private bubbles: string[] = [];
   private readonly lab: LabelDraw;
   /** (Tests) The labels the last frame drew: each one's text and kind. */
   /** (`w`, `h`: its body's size on screen, CSS px; its body's bottom middle at x, y.) */
@@ -397,8 +397,6 @@ export class Town3D {
   private tagsAt = 0;
   private readonly nameKeys: string[] = [];
   private readonly placeNames: string[] = [];
-  private bubbleText = "";
-  private bubbleKey = "";
   private camX = 0;
   private camY = 0;
   /** The pressed square: lit while the finger is down, one pulse of its border as it lifts. */
@@ -510,6 +508,7 @@ export class Town3D {
       this.stale = this.labelArt;
       this.labelArt = new Map();
       this.bubbles.length = 0;
+      for (const b of this.town.bosses) b.lineReady = false;
       // (So are the statue's quote's lines: Dec 8, neon's second audit, #3.)
       this.closeUp.clear();
       this.DPR = DPR;
@@ -1185,6 +1184,22 @@ export class Town3D {
     const old = this.stale.get(key) ?? had;
     return old && this.engine.has(old.cv) ? old : null;
   }
+  /** A line's bubble (`art`), its picture kept until the line has been said: no line is said twice (world.ts `pickLines`). */
+  private bubble(text: string): LabelArt | null {
+    const key = `bubble|${text}`;
+    if (!this.bubbles.includes(key)) {
+      const { bosses, speech } = this.town;
+      this.bubbles = this.bubbles.filter((k) => {
+        if ((speech.boss && k === `bubble|${speech.line}`) || bosses.some((b) => k === `bubble|${b.nextLine}`)) return true;
+        const said = this.labelArt.get(k);
+        if (said) this.engine.forget(said.cv);
+        this.labelArt.delete(k);
+        return false;
+      });
+      this.bubbles.push(key);
+    }
+    return this.art(key, (dpr) => paintBubble(text, dpr));
+  }
   /** (`art`) The labels asked for, to make between frames; the frame's count of those it wanted and lacked. */
   private readonly toMake: { key: string; paint: (dpr: number) => LabelArt }[] = [];
   private readonly asked = new Set<string>();
@@ -1364,30 +1379,22 @@ export class Town3D {
       this.put(name, "name", art, b.fx, b.fy, top, size / NAME_PX, 0, -f.nameOverRoof + (1 - a) * f.nameRise, a);
     }
     this.gateBang(now);
-    // A boss's line, in a bubble over its head; and each boss on screen with a line coming is told its bubble is ready (world.ts).
+    // A boss's line, in a bubble over its head; and each boss on screen with a line coming has its bubble's picture made ahead, between
+    // frames, and says the line once it is (world.ts `pickLines`), so the bubble is there from the line's first frame.
     for (let i = 0; i < town.bosses.length; i++) {
       const b = town.bosses[i]!;
       const d = this.bossDrawn[i]!;
-      if (b.onScreen && b.nextLine !== null && town.speech.next < Infinity) lineBubble(b, true, false);
+      if (b.onScreen && b.nextLine !== null && !b.lineReady && town.speech.next < Infinity) {
+        const [bubble, tail] = [this.bubble(b.nextLine), this.art("tail", paintTail)];
+        lineBubble(b, !!bubble && !!tail, false);
+      }
       if (town.speech.boss !== b || !d.on || !town.speech.line) continue;
       const text = town.speech.line;
-      if (text !== this.bubbleText) ((this.bubbleText = text), (this.bubbleKey = `bubble|${text}`));
-      const key = this.bubbleKey;
-      if (!this.labelArt.has(key)) {
-        // (The latest few lines' bubbles are kept; an older one's picture is let go.)
-        this.bubbles.push(key);
-        if (this.bubbles.length > 6) {
-          const old = this.bubbles.shift()!;
-          const gone = this.labelArt.get(old);
-          if (gone) this.engine.forget(gone.cv);
-          this.labelArt.delete(old);
-        }
-      }
       // (Only over a speaker in the box: its head's own place on the screen, which isn't straight over its foot off the middle.)
       if (!this.engine.project(d.wx, d.wy, d.hz, this.pt)) continue;
       const hx = this.pt.x;
       if (hx < 0 || hx > this.W || this.pt.y < 0 || this.pt.y > this.H || this.hidden(d)) continue;
-      const art = this.art(key, (dpr) => paintBubble(text, dpr));
+      const art = this.bubble(text);
       const tail = this.art("tail", paintTail);
       if (!art || !tail) continue;
       // (Kept inside the box's sides; its tail stays over the speaker.)
@@ -2134,6 +2141,10 @@ export class Town3D {
   /** The WebGL context is lost: nothing can be drawn until it's back and `refill` has put the pictures on it again. */
   get lost(): boolean {
     return this.engine.lost;
+  }
+  /** How many times it's been lost since the engine was made, its start included. */
+  get losses(): number {
+    return this.engine.losses;
   }
   /** Called as the context is lost (true) and as it's back (false: then `refill`). */
   set onLost(f: ((lost: boolean) => void) | null) {

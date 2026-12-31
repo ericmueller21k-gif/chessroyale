@@ -202,8 +202,7 @@ test("the street town's WebGL context lost: nothing drawn until it's back, then 
   expect(await marked(), "still the same page").toBe(true);
 });
 
-// (The bubble comes a frame or two after its line starts: it's made between frames, once a frame has asked for it.)
-test("a boss's line on the street has its bubble whole: once it shows, every frame to the line's last draws it with that line's words and its tail, and none is left once the line is over", async ({ page }) => {
+test("a boss's line on the street has its bubble whole: from the line's first frame, its picture made ahead, every frame to its last draws it with that line's words and its tail, and none is left once the line is over", async ({ page }) => {
   type Frame = { line: string; bubble: string | null; tail: boolean };
   const errors = watchErrors(page);
   await enterTown(page, "/town?sky=day&snow=0");
@@ -228,11 +227,11 @@ test("a boss's line on the street has its bubble whole: once it shows, every fra
   const over = (all: Frame[]) => { const last = all.findLastIndex((f) => f.bubble !== null); return last >= 0 && all.slice(last).some((f) => f.line !== all[last]!.line); };
   await expect.poll(async () => over(await read()), { message: "a line said in a bubble, start to end", timeout: 60_000 }).toBe(true);
   const all = await read();
-  const first = all.findIndex((f) => f.bubble !== null);
-  const line = all[first]!.line;
+  const line = all.find((f) => f.bubble !== null)!.line;
+  const first = all.findIndex((f) => f.line === line);
   const frames = all.slice(first, all.findIndex((f, i) => i > first && f.line !== line));
   expect(frames.length).toBeGreaterThan(5);
-  expect(frames.filter((f) => f.bubble !== line || !f.tail), `frames of "${line}" without its whole bubble (of ${frames.length} since it showed)`).toEqual([]);
+  expect(frames.filter((f) => f.bubble !== line || !f.tail), `frames of "${line}" without its whole bubble (of ${frames.length})`).toEqual([]);
   expect(all.filter((f) => (f.bubble !== null) !== f.tail || (f.bubble !== null && f.bubble !== f.line)), "a bubble without its tail, or not its line's").toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -285,6 +284,62 @@ test("a line said in a room has its bubble whole from its first frame: the box a
   expect((first[1] - before[1]) / (later[1] - before[1]), "the white there in the line's first frame").toBeGreaterThan(0.9);
   expect((first[2] - before[2]) / (later[2] - before[2]), "the words there in it too").toBeGreaterThan(0.9);
   expect(errors).toEqual([]);
+});
+
+/** The town's WebGL context lost as its loading card says `line`; back `back` ms later (null: never). Once a page. */
+const loseAsItLoads = (p: Page, line: string, back: number | null) =>
+  p.addInitScript(([line, back]) => {
+    const w = window as unknown as { __lostAt?: string };
+    new MutationObserver(() => {
+      if (w.__lostAt || document.querySelector(".town-loading .boss-loading-note")?.textContent !== line) return;
+      const gl = document.querySelector<HTMLCanvasElement>("canvas.town-canvas")!.getContext("webgl2") as WebGL2RenderingContext;
+      const ext = gl.getExtension("WEBGL_lose_context")!;
+      w.__lostAt = line;
+      ext.loseContext();
+      if (back !== null) setTimeout(() => ext.restoreContext(), back);
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  }, [line, back] as const);
+const LOADING_3D = ["Sending the pictures to the graphics card…", "Building the houses…", "Compiling the shaders…"];
+test("the WebGL context lost while the town loads and back: the loading card stays up until the whole town is there, its houses and pictures all of it, as in a town that never lost it; no reload", async ({ page, context }) => {
+  test.setTimeout(4 * 60_000);
+  type T = { __town3d: () => { meshes: number; drawn: Record<string, number>; atlasLayers: number }; __townPictureSum: () => unknown; __townLoads: number; __lostAt?: string };
+  const open = async (p: Page) => {
+    await asAdmin(p);
+    await p.goto("/town?sky=day&snow=0");
+    await expect(canvas(p)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+    await expect(p.locator(".town-loading")).toHaveCount(0, { timeout: 60_000 });
+    return p.evaluate(() => {
+      const w = window as unknown as T;
+      const { meshes, drawn, atlasLayers } = w.__town3d();
+      return { lostAt: w.__lostAt, loads: w.__townLoads, town: { meshes, drawn, atlasLayers, pictures: w.__townPictureSum() } };
+    });
+  };
+  const whole = await open(page);
+  expect(whole.town.meshes).toBeGreaterThan(20);
+  await page.close();
+  for (const line of LOADING_3D) {
+    const p = await context.newPage();
+    const errors = watchErrors(p);
+    let loads = 0;
+    p.on("load", () => void loads++);
+    await loseAsItLoads(p, line, 1500);
+    expect(await open(p), `lost at "${line}"`).toEqual({ lostAt: line, loads: 1, town: whole.town });
+    expect(loads, "the same page").toBe(1);
+    expect(errors).toEqual([]);
+    await p.close();
+  }
+});
+
+test("the WebGL context lost while the town loads and not back: one reload, then \"The town didn't load. Please retry.\" with Retry", async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  await asAdmin(page);
+  await loseAsItLoads(page, LOADING_3D[0]!, null);
+  let loads = 0;
+  page.on("load", () => void loads++);
+  await page.goto("/town?sky=day&snow=0");
+  await expect(page.locator(".town-broken")).toBeVisible({ timeout: 90_000 });
+  await expect(page.locator(".town-broken")).toHaveText(/^The town didn't load\. Please retry\.\s*Retry$/);
+  expect(loads, "one reload, then the message").toBe(2);
 });
 
 /** Your name tag's pixels on the town's canvas, in a frame held still, and the canvas's pixels a CSS pixel. */
