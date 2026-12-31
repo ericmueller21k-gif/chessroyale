@@ -391,11 +391,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         }
         // (30 matches drawn from these games over and over: a person's own style kept, and the luck of these games with it, so it reads high.)
         const boot = process.env.BOOT ? Array.from({ length: Number(process.env.BOOT) }, () => readings(Array.from({ length: MATCHES }, () => picks[Math.floor(rng() * picks.length)]!), [MATCHES]).run) : [];
-        return { boot: boot.map((b) => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, v[0]!]))), ...readings(picks, [gs.length]).run, n: picks.reduce((t, x) => t + x.length, 0), c: [0, 1, 2, 3].map((c) => picks.flat().filter((x) => x.c.deep === c).length), today: todayOf(fair, at, () => gs[0]![0]!.real!.elo) };
+        const all = readings(picks, [gs.length]);
+        return { boot: boot.map((b) => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, v[0]!]))), ...all.run, by: all.by, n: picks.reduce((t, x) => t + x.length, 0), c: [0, 1, 2, 3].map((c) => picks.flat().filter((x) => x.c.deep === c).length), today: todayOf(fair, at, () => gs[0]![0]!.real!.elo) };
       };
       const real = one((q) => q.real!.move, false);
       const same = Array.from({ length: 8 }, () => one((q) => person(q, q.real!.elo), false));
-      console.log(JSON.stringify({ p, band: gs[0]![0]!.real!.band, elo: [gs[0]![0]!.real!.elo, gs.at(-1)![0]!.real!.elo], games: gs.length, real, noTheory: one((q) => q.real!.move, true), maia: same }));
+      console.log(JSON.stringify({ p, band: gs[0]![0]!.real!.band, elo: [gs[0]![0]!.real!.elo, gs.at(-1)![0]!.real!.elo], games: gs.length, real, noTheory: one((q) => q.real!.move, true), maia: same, mixed: Object.fromEntries([1, 0.5, 0.3, 0.2].map((share) => [share, one((q) => (rng() < share ? engine(q) : q.real!.move), false)])) }));
     }
   }
 }
