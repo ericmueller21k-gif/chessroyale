@@ -1,0 +1,407 @@
+Unused files (34)
+packages/app/src/characters/sidekicks/alfil.ts
+packages/app/src/characters/sidekicks/babur.ts
+packages/app/src/characters/sidekicks/bigboy.ts
+packages/app/src/characters/sidekicks/boingo.ts
+packages/app/src/characters/sidekicks/bramblebee.ts
+packages/app/src/characters/sidekicks/chubchirp.ts
+packages/app/src/characters/sidekicks/folio.ts
+packages/app/src/characters/sidekicks/folioturtle.ts
+packages/app/src/characters/sidekicks/funkeeper.ts
+packages/app/src/characters/sidekicks/ginger.ts
+packages/app/src/characters/sidekicks/hollow.ts
+packages/app/src/characters/sidekicks/hollowdog.ts
+packages/app/src/characters/sidekicks/jefferson.ts
+packages/app/src/characters/sidekicks/moo.ts
+packages/app/src/characters/sidekicks/pawnkeeper.ts
+packages/app/src/characters/sidekicks/puddles.ts
+packages/app/src/characters/sidekicks/rooster.ts
+packages/app/src/characters/sidekicks/sawyer.ts
+packages/app/src/characters/sidekicks/shoppenguinleft.ts
+packages/app/src/characters/sidekicks/swampkeeper.ts
+packages/app/src/characters/sidekicks/towerclerk.ts
+packages/app/src/characters/sidekicks/wrangler.ts
+packages/app/src/characters/sidekicks/zebrakeeper.ts
+packages/app/src/dev/banner-sheet.tsx
+packages/app/src/dev/crate-open-preview.tsx
+packages/app/src/dev/god-king-preview.tsx
+packages/app/src/dev/hidden-room-preview.tsx
+packages/app/src/dev/items-preview.tsx
+packages/app/src/dev/recluse-cutscene-lab.tsx
+packages/app/src/dev/rides-measure.tsx
+packages/app/src/dev/tower-shop-preview.tsx
+packages/app/src/tutorial/placeholder.tsx
+packages/maia-worker/src/cli.ts
+packages/maia-worker/src/worker.ts
+Unused devDependencies (2)
+package.json: wrangler
+packages/app/package.json: esbuild
+Unused exports (177)
+packages/app/src/autochess/hit.ts: lobPoints, LOB_STEPS
+packages/app/src/battle-banners.ts: queenBannerOf
+packages/app/src/board-foot.ts: measureBoardFoot
+packages/app/src/board/logic.ts: squareCentre
+packages/app/src/boss-brain.ts: pickedBrain
+packages/app/src/boss-difficulty.ts: difficultyLabel
+packages/app/src/boss-tokens.ts: battleOutcome
+packages/app/src/bot-replays.ts: REPLAYS_URL
+packages/app/src/bramble-show.ts: DIP_MS, battleKey
+packages/app/src/challenge-start.ts: anySeed
+packages/app/src/champion-on.ts: championText
+packages/app/src/champion-open/scenes.tsx: openAsked
+packages/app/src/champion-open/sounds.ts: PAWN_SOUNDS
+packages/app/src/champion-tab/effects.tsx: placed
+packages/app/src/characters/sidekicks/dealer.ts: DEALER_TALL
+packages/app/src/characters/sidekicks/elf.ts: KEEPER_TALL
+packages/app/src/characters/sidekicks/shoppenguin.ts: PENGUIN_PALETTE, facingLeft, sidekickShopPenguin, shopPenguinLeft
+packages/app/src/characters/sidekicks/smudgy.ts: holding
+packages/app/src/characters/stargazer-fx.tsx: SIGNS, signAt
+packages/app/src/chat-emoji.tsx: ChatEmoji
+packages/app/src/chat-mod.ts: Mutes
+packages/app/src/claw/index.ts: clawMachineOpen
+packages/app/src/claw/view.ts: roamZ
+packages/app/src/colosseum/arena-gl.ts: buildScene, buildFigures
+packages/app/src/colosseum/arena-pieces-gba.ts: W_FRAME, H_FRAME, WHITE_KEYS, BLACK_KEYS, shadeRow, base, ARENA_PIECES_GBA
+packages/app/src/colosseum/arena.ts: highView, FIRST_VIEWS
+packages/app/src/colosseum/art.ts: frameCanvas, SCENE_PX, FLOOR_PX, PROP_PX, CROWD_PX
+packages/app/src/colosseum/pieces-gba.ts: TONES, OUTLINE
+packages/app/src/colosseum/pieces3d.ts: Builder, arc, extrude
+packages/app/src/components/dice-lines.ts: REACTION_LINES
+packages/app/src/crowd-coach.ts: COACHED_KEY, coaching
+packages/app/src/cut-reward.ts: cutLeave, nextAskIn
+packages/app/src/dungeon-tokens/BigMap.tsx: drawBigMap
+packages/app/src/dungeon-tokens/art.ts: workshop
+packages/app/src/dungeon-tokens/rules.ts: PICKUP_LETTER, dirOf, walkUp
+packages/app/src/dungeon-tokens/solids.ts: WOODS_H
+packages/app/src/dungeon-tokens/state.ts: reveal, atGoal
+packages/app/src/dungeon-tokens/world.ts: bakedSheet, drawnOf, GLOW, CUT_BACK
+packages/app/src/dungeon/holiday/abominable-snowman-kit.ts: ABOMINABLE_SNOWMAN_KIT_NAME
+packages/app/src/dungeon/holiday/santa-reindeer.ts: FAR_DX, FAR_DY
+packages/app/src/dungeon/holiday/snowman-net.ts: PRESENT_LINES
+packages/app/src/end-bars.ts: stretchesOf, ladderView, rankFrame
+packages/app/src/events.ts: youNow
+packages/app/src/first-games.ts: GAMES_KEY, gamesFinished
+packages/app/src/game.ts: missesSoFar, RECONNECTING, versus
+packages/app/src/garden-clock.ts: gardenSpeed
+packages/app/src/garden-seeds.ts: TOSS_KEEP_MS
+packages/app/src/handbook/content.ts: num, LEGAL_SECTIONS
+packages/app/src/handbook/markdown.ts: emblemCaption, slug, inlines
+packages/app/src/hooks.ts: STILL_MS
+packages/app/src/link.ts: OFFSET_KEEP_MS
+packages/app/src/live.ts: LIVE_FEW_GAMES
+packages/app/src/loadbar.ts: BUSY_STEP
+packages/app/src/maia.ts: MAIA_FILE_COUNT
+packages/app/src/match-wait.tsx: WayOut
+packages/app/src/media.ts: COMPUTER_FROM, ACROSS_TOUCH
+packages/app/src/move-replay.ts: REPLAY_MODES, coachSeen
+packages/app/src/net.ts: seatKey
+packages/app/src/paced-line.ts: pacedSeries
+packages/app/src/payments.ts: confirmPaid
+packages/app/src/power-tips.ts: countTip
+packages/app/src/power-words.ts: STRANGER_ULT_WORDS
+packages/app/src/quests.ts: QUESTS_SEEN_KEY, questsDueToday, markQuestsSeen, QUESTS_SHOWN_KEY, questsMoved
+packages/app/src/ranked.ts: homeRankLine
+packages/app/src/ride-sound.ts: SYNTHS, rideSoundFile
+packages/app/src/rush/CardFace.tsx: KIND, costShown
+packages/app/src/rush/champ-fx/scene-battle.ts: drop, LEAD
+packages/app/src/rush/champs/ChampRow.tsx: ChampBar
+packages/app/src/rush/champs/deck.ts: CHAMPS_KEY
+packages/app/src/rush/draw.ts: FOOT
+packages/app/src/rush/figures/figure.ts: frameAt, keyAt
+packages/app/src/rush/figures/hero-art.ts: drawingOf
+packages/app/src/rush/figures/index.ts: CAST_LANDS, CAST_MS, HERO_HURT_MS, ULT_LANDS, ULT_MS, DRAWN
+packages/app/src/rush/figures/pose.ts: ONLY
+packages/app/src/rush/figures/solid.ts: HERE, spot, within
+packages/app/src/rush/kept.ts: RUSH_KEY
+packages/app/src/rush/rules.ts: DRAW_STEPS
+packages/app/src/scoresheets/EndScoresheets.tsx: ScoresheetsPopup
+packages/app/src/scoresheets/Forge.tsx: forgeCopies, LAST_STRIKE, FORGE_MS
+packages/app/src/scoresheets/forge-swords.ts: SWORD_COLORS, swordRows
+packages/app/src/search-puzzles.ts: solvedHere
+packages/app/src/sizes/SizesPage.tsx: frameUrl
+packages/app/src/sizes/device.ts: watchDeviceTouch
+packages/app/src/solo-demo.ts: demoKey
+packages/app/src/speech-place.ts: HEAD_SHARE, HARD_SEL, HARD_AWAY_SEL, FIGURE_SEL, CAP_SEL, SOFT_SEL, ABOVE_RISE, MATE_GAP, drawnHead, bubbleBounds, TAIL_REACH, CONTROL_SEL, BUBBLE_MIN_W
+packages/app/src/speech.tsx: useVoice, LineIcon
+packages/app/src/squads-view.ts: SQUAD_COLOURS, seatIn, chipsTapped, chipWindowsNow, squadMatch, matchFor, lobbyMode
+packages/app/src/squads.ts: blockKey, itemText
+packages/app/src/status.ts: serverStatus, refreshStatus
+packages/app/src/tablet-across.ts: acrossViewport, viewportNow, watchTabletAcross
+packages/app/src/test-switches.ts: UNLIMITED_TEST_KEY, SPARE_TEST_KEY
+packages/app/src/tiger-show.ts: PIECE_OF, RELEASE_LIFT_MS, GROW_MS, GROW_FRESH_MS, ringLandAt, battleKey, pumpStageAnim
+packages/app/src/tower.ts: notWon, deviceId, clearKept
+packages/app/src/town/BoardKeeper.tsx: Swatch
+packages/app/src/town/TownChatTools.tsx: useNamesMode
+packages/app/src/town/TownMap.tsx: useMapOn
+packages/app/src/trades.ts: loadTrades
+packages/app/src/tutorial/EndCard.tsx: nextPart
+packages/app/src/tutorial/boss/fight.ts: SCRIPT
+packages/app/src/tutorial/duel/demo.ts: YOUR_LINE, THEM_RANK
+packages/app/src/tutorial/duel/index.tsx: part
+packages/app/src/tutorial/light.ts: roomOf
+packages/app/src/tutorial/tower/facts.ts: BROUGHT, BOUGHT, SHELF, DEALT
+packages/app/src/tutorial/town/place.ts: W, D, STREET_ROW
+packages/app/src/tutorial/town/scene.ts: WALK
+packages/app/src/two-boards.ts: isTwoBoards
+packages/app/src/world/blocks.ts: wallOf, closed
+packages/app/src/world/engine.ts: newFigure, SPRITE_NEAR, softOf
+packages/app/src/world/lens.ts: dropAt
+packages/app/src/world/pen.ts: rgbaOf
+packages/app/src/xp.ts: soloModeOf
+packages/chess/src/hunchess/pst.ts: MAT_MG, MAT_EG (pst)
+packages/chess/src/rush/cards/price.ts: worthOf, LEVEL_PRICE
+packages/chess/src/rush/champions/body.ts: wideOf
+packages/server/src/account-data.ts: DOWNLOAD_ABOUT
+packages/server/src/accounts.ts: refusedStatement, PIXEL_ICON_SIZE, touchUser, cleanSan, crowdStats, raidStats, NO_PRICE, RETIRED_PACK_OFF_SALE (accounts)
+packages/server/src/admin.ts: poolIds, noEmails, forReviewer, policy, RELEASE_LINES
+packages/server/src/alerts.ts: plain, central, chatReportsLine, digest
+packages/server/src/api.ts: presenceTouch, GUEST_COOKIE, guestMarkHere, turnstileSiteKey, PASSWORD_SET, regionOf (api)
+packages/server/src/boss-tokens.ts: wayCost, DROPS_KEEP_DAYS (bossTokens)
+packages/server/src/bosses/boingo.ts: STACK_GRACE_MS
+packages/server/src/bosses/recluse.ts: upgrade, begin, view, step, resend, move, searched, answer, winForm, ult, handOver, onBoard
+packages/server/src/duel-room.ts: RECORD_TRIES
+packages/server/src/dungeon.ts: dungeonIdOf
+packages/server/src/engine-calls.ts: utcDay
+packages/server/src/engine.ts: serverEngine
+packages/server/src/events.ts: prizeTable, swissGamesOf, standingsOf, NO_CHEST, chestState
+packages/server/src/fairplay-bosses.ts: onlineStrength, knownStrengths
+packages/server/src/fairplay-deep.ts: takeBudget, giveBudget, dayBudget, searchPosition, KNOWN
+packages/server/src/fairplay-duel.ts: settleGame
+packages/server/src/fairplay.ts: NOT_POOLED, linkedTo, wouldHave
+packages/server/src/friend-bots.ts: BOT_NAMES, botNames, addFriendBots, removeFriendBots
+packages/server/src/friends-api.ts: FRIENDS_OFF
+packages/server/src/friends.ts: SEARCH_MAX_CHARS
+packages/server/src/funnel.ts: FUNNEL_KINDS
+packages/server/src/global-chat.ts: TYPED_EMPTY, globalWait
+packages/server/src/guest-profile.ts: GUEST_ID
+packages/server/src/hidden-room.ts: putOutLine, ROOM_FULL
+packages/server/src/judge-replays.ts: JUDGE_REPLAYS_SCHEMA, replaySearches
+packages/server/src/judges.ts: ENGINE_MOVES_MAX
+packages/server/src/ladder.ts: modeLadderRowsSql, CROWD_LADDER_ROWS_SQL, ladderFor
+packages/server/src/ledger.ts: BONUS_PREFIX
+packages/server/src/live-hub.ts: LIVE_HUB
+packages/server/src/live.ts: LIVE_MODES
+packages/server/src/lobby.ts: NOBODY_JOB
+packages/server/src/locker.ts: wearCopy
+packages/server/src/mode-ranks-schema.ts: MODE_SHOWN_ABOVE_SQL, MODE_SHOWN_ALL_SQL, modeTopPlace
+packages/server/src/payments-admin.ts: reopenRefusal, dataRefusal, adminDownload
+packages/server/src/problems.ts: problemKind, serverVersion, trimStack
+packages/server/src/purchases.ts: buyRefusal, refundOpId, chargebackOpId, returnOpId, undoOpId, claimOpId, claimAllKey (purchases)
+packages/server/src/queue.ts: poolMayMeet, residentMayJoin, residentTakes, WAITED_KEEP_MS, queueConfig
+packages/server/src/ranked-schema.ts: RECENT_GAMES
+packages/server/src/ranked.ts: pairToday, newToday
+packages/server/src/recluse-stats.ts: fightStatements
+packages/server/src/residents.ts: RESIDENTS_PAUSED, residentLabel, BEAT_KEY, RESIDENT_DOMAIN, residentsPausedResponse, seedLocker, residentAccount, ROSTER_KEY, ROSTER_MAX, NAMES_KEY
+packages/server/src/rewards.ts: dailyOpId, levelOpId, streakOpId, dailyDays, streakView, streakDayAt, firstDailyKeyOpId, levelOp, owedOf, owedLevels, levelBonusOpId, levelBonusOp
+packages/server/src/santa-match.ts: SANTA_SOURCE, PRIZE_SOURCES, CLAUS, NO_RUN, SANTA_NOT_STARTED
+packages/server/src/snowman-quest.ts: SNOWMAN_SOURCE, goldenPresentWon, SIGN_IN_FOR_SNOWMAN
+packages/server/src/squads-do.ts: squadsRankOf, squadsDailyCap
+packages/server/src/squads-lobby.ts: SQUADS_FULL, SQUADS_ENDED, SQUADS_UPDATE
+packages/server/src/stripe.ts: STRIPE_API, STRIPE_VERSION, SIGNATURE_TOLERANCE_S, taxOn
+packages/server/src/test-accounts.ts: testAccount, testAccountsReport, deleteTestAccounts
+packages/server/src/test-ladder.ts: resetTestLadder, testBotRating, testBotRecord
+packages/server/src/text-filter.ts: hiddenCharacters (names)
+packages/server/src/tower-shop.ts: ticketsOp
+packages/server/src/tower.ts: fightOf, towerNoticeOff
+packages/server/src/town-chat.ts: CHAR_MAX_PARTS, sameKey
+packages/server/src/trades.ts: myTradeHold, tradeHolds
+packages/server/src/typed-chat.ts: typedWait (typed)
+packages/server/src/welcome.ts: FINISHED_GAMES_SQL
+packages/sim/src/dungeon/model.ts: eloScore, DRAWS, CHALLENGE_ODDS
+packages/sim/src/dungeon/run.ts: openTile
+packages/sim/src/dungeon/sweep.ts: wilson, meanCi
+packages/sim/src/poolsim.ts: botMove, duelWinner
+packages/sim/src/rush/battles.ts: nameOf
+packages/sim/src/rush/ways.ts: GOOD, BEGINNER
+packages/sim/src/skill.ts: LOWEST_ELO, HIGHEST_ELO, skillLevel
+Unused exported types (185)
+packages/app/src/autochess/hit.ts: Win, Particle, HitGroup
+packages/app/src/autochess/online.ts: OnlineHeard
+packages/app/src/battle-banners.ts: QueenBannerKind, QueenBanner
+packages/app/src/board/dom.ts: PieceEl
+packages/app/src/board/logic.ts: Orientation, ArrowShape, DrawnArrow, Mods, UserArrowShape
+packages/app/src/board/played.ts: Played
+packages/app/src/board/yours.ts: Yours
+packages/app/src/boss-side.ts: Side
+packages/app/src/bot-replays.ts: ReplayMoment, ReplayView
+packages/app/src/bramble-show.ts: CellShow
+packages/app/src/captures.ts: LaidPiece, LaidKind
+packages/app/src/champion-reacts.ts: Plan
+packages/app/src/champion-tab/WelcomeCapsule.tsx: CapsuleGave
+packages/app/src/characters/sidekicks/birdiebartender.ts: Mood, Pose
+packages/app/src/characters/sidekicks/blitz.ts: Mood, Pose
+packages/app/src/characters/sidekicks/smudgy.ts: Mouth, Lid, Pose
+packages/app/src/characters/sidekicks/timber.ts: Mood, Pose
+packages/app/src/chat-emoji.tsx: ChatEmojiDef
+packages/app/src/chat.ts: ChatHost
+packages/app/src/colosseum/arena.ts: BossSeat
+packages/app/src/colosseum/art.ts: CrowdKind
+packages/app/src/colosseum/pieces-gba.ts: Shot
+packages/app/src/colosseum/pieces3d.ts: P
+packages/app/src/components/rides/scale.ts: Seat
+packages/app/src/crate-open/CrateOpenStage.tsx: Ending, At
+packages/app/src/crate-open/shockwave.tsx: Landing
+packages/app/src/cut-reward.ts: CutLeave
+packages/app/src/duel.ts: TownBotGame, DuelQueueState
+packages/app/src/dungeon-tokens/BigMap.tsx: Box
+packages/app/src/dungeon-tokens/kept-result.ts: KeptResult
+packages/app/src/dungeon-tokens/world.ts: MinionSheet
+packages/app/src/dungeon/holiday/minions/kit.ts: Kit
+packages/app/src/dungeon/holiday/santa-match-net.ts: SantaSeat, SantaRefusal, SantaMissed, SantaPrize
+packages/app/src/dungeon/holiday/snowman-net.ts: SnowmanSeat
+packages/app/src/emblems/rank-emblems.ts: EmblemCell
+packages/app/src/end-bars.ts: RowShown
+packages/app/src/events.ts: ChipState
+packages/app/src/finisher.ts: FinisherPlan
+packages/app/src/first-games.ts: HomePopup
+packages/app/src/fit/fit-size.ts: Size
+packages/app/src/friends.ts: FriendsStatus, FriendsLoad, Relation, FriendNotice, InviteTarget, InviteHost
+packages/app/src/garden-clock.ts: VisibleClock
+packages/app/src/garden-seeds.ts: SeedReading
+packages/app/src/glyph-art.ts: LegacyIconGlyph
+packages/app/src/godKing.ts: StandFacts
+packages/app/src/handbook/content.ts: HandbookSources, HandbookSection, HandbookPage
+packages/app/src/i18n/longer.ts: Longer
+packages/app/src/link.ts: LinkHost
+packages/app/src/live.ts: LiveRider
+packages/app/src/loadbar.ts: LoadStep
+packages/app/src/maia-gate.ts: MaiaGateDeps
+packages/app/src/maia.ts: FileProgress, MaiaDownload
+packages/app/src/match-wait.tsx: KeptPage
+packages/app/src/move-list.ts: TurnBook
+packages/app/src/move-replay.ts: CoachMark
+packages/app/src/net.ts: LobbyStatus
+packages/app/src/paced-line.ts: LinePace
+packages/app/src/payments.ts: PackTap, StripeStart
+packages/app/src/power-tips.ts: TipLine, PowerTip
+packages/app/src/problems.ts: Where
+packages/app/src/public-profile.ts: RankedState, WornTile
+packages/app/src/quests.ts: QuestRow
+packages/app/src/recluse-cutscene.ts: CutArrival
+packages/app/src/recluse-online.ts: OnlinePhase2Match
+packages/app/src/recluse-phase2.ts: BoardStep, Phase2BotEngine
+packages/app/src/recluse-talk.ts: TalkStage
+packages/app/src/rush/CardFace.tsx: CardShape
+packages/app/src/rush/champ-fx/stamps.ts: Barrier
+packages/app/src/rush/champs/over-head.ts: OverHead
+packages/app/src/rush/feel.ts: Gait, Stance
+packages/app/src/rush/figures/effect-art.ts: Drawing
+packages/app/src/rush/figures/figure.ts: FigureDraw
+packages/app/src/rush/figures/heroes.ts: HeroState
+packages/app/src/rush/figures/index.ts: FigureDraw, HeroState, Drawn
+packages/app/src/rush/parts.ts: Blow, Throat
+packages/app/src/rush/runner.ts: Tapped
+packages/app/src/rush/sounds.ts: Played
+packages/app/src/rush/tricks.ts: Shown
+packages/app/src/said.ts: Said
+packages/app/src/scoresheets/DuelEtchings.tsx: ShownPop, DuelEtchings
+packages/app/src/scoresheets/Forge.tsx: FlowStill
+packages/app/src/scoresheets/etchings.tsx: EtchPlus
+packages/app/src/scoresheets/forge-swords.ts: Run
+packages/app/src/search.ts: SearchAsk, AwayLobby
+packages/app/src/squads-view.ts: ShopRow
+packages/app/src/squads.ts: SquadsSeatAnswer, SquadsNote, SquadsBanner, PartyKind
+packages/app/src/status.ts: ServerStatus
+packages/app/src/tickets-sounds.ts: TicketSound
+packages/app/src/tiger-show.ts: PumpBalloon, PumpShow, RingState, RingShow
+packages/app/src/tower-banter.ts: Exchange, BanterMemory
+packages/app/src/tower-party.ts: PlanAsk, PartyMate
+packages/app/src/tower-plan.ts: PlanAsk
+packages/app/src/tower.ts: FloorAsk, KeptPartyFloor
+packages/app/src/town/BoardKeeper.tsx: BoardRow
+packages/app/src/town/TowerDesk.tsx: DeskStandIn
+packages/app/src/tutorial.ts: TutorialCrateBar
+packages/app/src/tutorial/ChestButton.tsx: ChestShown
+packages/app/src/tutorial/duel/case-games.ts: CaseGame
+packages/app/src/tutorial/light.ts: Thing
+packages/app/src/tutorial/mumble.ts: Mumbled
+packages/app/src/tutorial/runner.ts: RunnerState
+packages/app/src/tutorial/town/scene.ts: Box
+packages/app/src/two-boards-kept.ts: KeptPair
+packages/app/src/two-boards-xp.ts: PairApp
+packages/app/src/two-boards.ts: TwoBoardChallengeKit, KingPick
+packages/app/src/wake-lock.ts: WakeLock
+packages/app/src/welcome-rows.ts: WelcomeIn
+packages/app/src/world/blocks.ts: Rect
+packages/app/src/world/engine.ts: EngineStep
+packages/app/src/world/index.ts: IndexOpts
+packages/app/src/world/lightmap.ts: Lamp, PoolMap
+packages/chess/src/rush/cards/cards.ts: CardRow
+packages/chess/src/rush/champions/parts.ts: From
+packages/maia-worker/src/model.ts: Runtime
+packages/maia-worker/src/policy.ts: MoveProb
+packages/maia-worker/src/uci.ts: UciHost
+packages/server/src/account-data.ts: EraseContext, AccountStore
+packages/server/src/accounts.ts: SessionAccount, CodeStart, ResultRankPart, LobbyResult, CrowdStats, RaidStats, PublicProfile, CratesBought, BoardPlace (accounts)
+packages/server/src/admin.ts: CaseRow, LongPooled, PoolRow, EvidenceMove, CaseDetail
+packages/server/src/alerts.ts: Post, AlertState, CheckOptions, AlertEnvFull
+packages/server/src/ban-cache.ts: BanCheck
+packages/server/src/boss-marks.ts: BossMark
+packages/server/src/boss-tokens.ts: DropOptions, SoloFinish, CrateWay (bossTokens)
+packages/server/src/bosses/santa-ride.ts: RefRidePick
+packages/server/src/chat-mod.ts: ChatDecision
+packages/server/src/chat-report.ts: RoomLine, ReportHub, ReportSources
+packages/server/src/checkout.ts: CheckoutEnv, Settled, CheckoutStart, PaidAnswer, WebhookDeps
+packages/server/src/claw.ts: ClawPlay, ClawOptions
+packages/server/src/code-mail.ts: CodeWords
+packages/server/src/coin-boost.ts: BoostPlan
+packages/server/src/engine.ts: EnginePool
+packages/server/src/events.ts: GameRow, EntryAnswer, SignOffFacts
+packages/server/src/fairplay-bosses.ts: OnlineStrength
+packages/server/src/fairplay-deep.ts: Budget
+packages/server/src/fairplay-duel.ts: DuelCounts, HumanAsk, DeepAsk
+packages/server/src/fairplay-mail.ts: MailEnv
+packages/server/src/fairplay-pool.ts: PoolSnap, PoolRow
+packages/server/src/fairplay.ts: ReportReason, SignInBan, Decision, ReportOutcome, ReportedLine
+packages/server/src/friend-bot-schedule.ts: BotPresence
+packages/server/src/friend-bots.ts: FriendBotsEnv
+packages/server/src/friends-api.ts: FriendsEnv
+packages/server/src/friends.ts: CrowdInvitesGone
+packages/server/src/funnel.ts: FunnelKind, FunnelCounts
+packages/server/src/global-chat-api.ts: ChatAsker
+packages/server/src/judge-replays.ts: ReplaySearch, ReplayAsk, ReplayOutcome
+packages/server/src/judges.ts: DrawConfig
+packages/server/src/kill-switches.ts: SwitchStatus
+packages/server/src/ladder.ts: Standing
+packages/server/src/ledger.ts: NewItem, CoinsDay, Disagreement
+packages/server/src/locker.ts: Etched
+packages/server/src/matchmaker.ts: DuelRecheck, PlayOptions
+packages/server/src/mode-ranks-schema.ts: ModeRowRead
+packages/server/src/mode-ranks.ts: ModeRankWork
+packages/server/src/ops-admin.ts: AlertsView
+packages/server/src/ops.ts: OpsCounters
+packages/server/src/passwords.ts: PasswordKeys
+packages/server/src/play-coins.ts: CoinTry
+packages/server/src/problems.ts: Where, Diag, DeviceError, Report, Problem, ServerWhere
+packages/server/src/purchases.ts: Spend, RefundablePurchase, OrderFound, PurchaseLine, PurchasesAnswer, DashboardRefund, ReturnableItem, Chargeback, ClaimAlso, ClaimAll (purchases)
+packages/server/src/ranked.ts: RankedRow, DuelGameRow
+packages/server/src/reads.ts: AccountRow
+packages/server/src/recluse-stats.ts: Stmt, FightSql, FightBoard, FightSums
+packages/server/src/residents.ts: ResidentRequest, ResidentBeatAnswer, ResidentsEnv
+packages/server/src/rewards.ts: StreakOwed, PaidLevels, LevelOwed
+packages/server/src/santa-match.ts: SantaPrize
+packages/server/src/scoresheets-store.ts: EtchAdded
+packages/server/src/scoresheets.ts: ForgeBuy, ForgeUse
+packages/server/src/squads-do.ts: SquadsRanks, SquadsRankWork
+packages/server/src/squads-lobby.ts: SquadsLeft
+packages/server/src/squads-party.ts: PartyOutgoing, PartyIO, PartyQueueAnswer
+packages/server/src/stripe.ts: StripeRefund
+packages/server/src/test-accounts.ts: TestAccountsEnv
+packages/server/src/tower-shop.ts: TicketsPay, ShopAnswer
+packages/server/src/tower.ts: RunStatus, TowerState, TowerAnswer, FloorOutcome, TowerEnv, PartyFloorEnd
+packages/server/src/town-chat-api.ts: OpenTowerParty, TowerListing, TownAsker
+packages/server/src/town-chat.ts: TownChatOptions, ChallengeOutcome
+packages/server/src/town-tables.ts: SeatOf
+packages/server/src/trade-check.ts: CheckedRow
+packages/server/src/trade-reversal.ts: ReversalPlan, SideTally
+packages/server/src/typed-emails.ts: EmailClaim
+packages/server/src/xp.ts: SoloReal, AbandonWhich
+packages/sim/src/dungeon/run.ts: RunOpts
+packages/sim/src/poolsim.ts: MatchOutcome
+packages/sim/src/rush/stops.ts: Stop
+packages/sim/src/sf-player.ts: SfMove, SfPlayer
+Duplicate exports (4)
+e2e/autochess-helpers.ts: PLAIN, NEVER
+packages/app/test/bar-fit.ts: FEET_Y, MOMENT_UP
+packages/app/test/bar-fit.ts: FEET_X, MOMENT_LEFT
+packages/chess/src/bosses/pig.ts: PULL, DRAG
