@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MOVE_MEAN_DB, MOVE_PEAK, soundCache } from "../src/characters/synth.ts";
+import { CHAMPION_CUES } from "../src/rush/champion-sounds.ts";
 import { BED, Escapement, loadOf, whirrOf, type Beat, type Load } from "../src/rush/clockwork.ts";
 import { mayCry } from "../src/rush/hear.ts";
 import { makeSome, RATE, RUSH_SOUNDS, rushSound, takesOf } from "../src/rush/sounds.ts";
@@ -39,6 +40,22 @@ describe("Rush's sounds", () => {
       for (let i = 0; i < Math.min(a.length, b.length); i++) same += a[i]! * b[i]!;
       expect(Math.abs(same) / Math.sqrt(a.reduce((n, v) => n + v * v, 0) * b.reduce((n, v) => n + v * v, 0)), name).toBeLessThan(0.9);
     }
+  });
+
+  it("all 22 champions have two sounds of their own, short, soft on top and no louder than the rest", () => {
+    expect(CHAMPION_CUES).toHaveLength(44);
+    const heard = CHAMPION_CUES.map((cue) => ({ cue, s: rushSound(cue), m: measureSound(rushSound(cue), RATE) }));
+    for (const { cue, m } of heard) {
+      expect(m.seconds, cue).toBeGreaterThan(0.2);
+      expect(m.seconds, cue).toBeLessThan(1.1);
+      expect(m.peak, `${cue} peak`).toBeGreaterThan(0.06);
+      expect(m.peak, `${cue} peak`).toBeLessThan(MOVE_PEAK / 2);
+      expect(m.mean, `${cue} loudness`).toBeLessThan(MOVE_MEAN_DB);
+      expect(m.small, `${cue}, on a phone`).toBeGreaterThan(0.2);
+      expect(m.center, `${cue} center`).toBeLessThan(1600);
+      expect(m.rings, `${cue} rings`).toBeLessThan(0.3);
+    }
+    expect(new Set(heard.map(({ s }) => s.slice(500, 520).join())).size, "no two alike").toBe(44);
   });
 
   it("a sound made a piece at a time is whole, and kept", () => {

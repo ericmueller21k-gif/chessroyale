@@ -1,23 +1,40 @@
 /** What a sound measures, for Rush's sounds (rush-sounds.test.ts, scripts/rush-sounds.ts): nobody here can hear them. */
 
+/** (Worked out once: a sound takes hundreds of these.) */
+const turns = new Map<number, { cos: Float64Array; sin: Float64Array }>();
+function turnsOf(size: number) {
+  let t = turns.get(size);
+  if (!t) {
+    const of = (f: (a: number) => number) => Float64Array.from({ length: size }, (_, i) => f((2 * Math.PI * i) / size));
+    turns.set(size, (t = { cos: of(Math.cos), sin: of(Math.sin) }));
+  }
+  return t;
+}
 /** Power at each of `size / 2` frequencies (rate / size Hz apart), of `size` samples from `at`, through a Hann window. */
 export function power(s: Float32Array, at: number, size: number): Float64Array {
   const [re, im] = [new Float64Array(size), new Float64Array(size)];
-  for (let i = 0; i < size; i++) re[i] = (s[at + i] ?? 0) * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / size));
+  const { cos, sin } = turnsOf(size);
+  for (let i = 0; i < size; i++) re[i] = (s[at + i] ?? 0) * (0.5 - 0.5 * cos[i]!);
   for (let i = 1, j = 0; i < size; i++) {
     let bit = size >> 1;
     for (; j & bit; bit >>= 1) j ^= bit;
     j ^= bit;
-    if (i < j) [re[i], re[j]] = [re[j]!, re[i]!];
+    if (i < j) {
+      const v = re[i]!;
+      re[i] = re[j]!;
+      re[j] = v;
+    }
   }
   for (let len = 2; len <= size; len <<= 1)
     for (let i = 0; i < size; i += len)
       for (let k = 0; k < len / 2; k++) {
-        const a = (-2 * Math.PI * k) / len;
-        const [c, d, x, y] = [Math.cos(a), Math.sin(a), i + k, i + k + len / 2];
-        const [r, m] = [re[y]! * c - im[y]! * d, re[y]! * d + im[y]! * c];
-        [re[y], im[y]] = [re[x]! - r, im[x]! - m];
-        [re[x], im[x]] = [re[x]! + r, im[x]! + m];
+        const n = (k * size) / len;
+        const c = cos[n]!, d = -sin[n]!, x = i + k, y = x + len / 2;
+        const r = re[y]! * c - im[y]! * d, m = re[y]! * d + im[y]! * c;
+        re[y] = re[x]! - r;
+        im[y] = im[x]! - m;
+        re[x]! += r;
+        im[x]! += m;
       }
   return Float64Array.from({ length: size / 2 }, (_, i) => re[i]! ** 2 + im[i]! ** 2);
 }
@@ -29,6 +46,8 @@ export interface Measured {
   mean: number;
   middle: number;
   phone: number;
+  /** The share over 250 Hz: what a phone plays of any sound. */
+  small: number;
   /** The frequency half its energy is under, Hz. */
   center: number;
   /** The longest a clear note above 1.2 kHz lasts, s: a ding. */
@@ -63,5 +82,5 @@ export function measureSound(s: Float32Array, rate: number): Measured {
   let [half, center] = [0, 0];
   const total = all.reduce((n, v) => n + v, 0);
   while (half < total / 2) half += all[center++]!;
-  return { seconds: s.length / rate, peak, mean: 10 * Math.log10(sum / s.length), middle: share(80, 1500), phone: share(250, 800), center: center * hz, rings };
+  return { seconds: s.length / rate, peak, mean: 10 * Math.log10(sum / s.length), middle: share(80, 1500), phone: share(250, 800), small: share(250, 1e6), center: center * hz, rings };
 }
