@@ -106,9 +106,9 @@ test("a boss battle alone: one board stepped with ◀ ▶ (and ← →), startin
   await page.keyboard.press("ArrowLeft");
   await expect(step).toHaveText(new RegExp(`^Move ${total - 1} of ${total} · `));
   expect(await place(), "← keeps the board's place").toEqual(first);
-  // The review is on the page, centered, and the stepper is as wide as the board.
+  // The review is on the page, centered, and the stepper is as wide as the board as drawn.
   const [board, bar, text] = await Promise.all([
-    page.locator(".breakdown.inline .bm-board-wrap").boundingBox(),
+    page.locator(".breakdown.inline .hb-container").boundingBox(),
     page.locator(".breakdown.inline .bm-step").boundingBox(),
     page.locator(".breakdown.inline .bm-text").boundingBox(),
   ]);

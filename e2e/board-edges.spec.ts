@@ -1,6 +1,6 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
-import { inkGaps, inkUnderFrame, type EdgePart } from "./board-ink.ts";
+import { BOARD, inkGaps, inkUnderFrame, type EdgePart } from "./board-ink.ts";
 import { BOARD_SEL, expectSameBoxes, settled, test } from "./helpers.ts";
 
 /**
@@ -17,8 +17,15 @@ interface Screen {
   next: readonly (EdgePart & { on?: "phone" | "computer" })[];
   /** What runs from the board's left edge to its right (`least`: no narrower than that, so centered on a smaller board). `beside`: where the pieces taken stand beside the arrows (not a phone or the small window). */
   flush: readonly { at: string; on?: "phone" | "computer" | "beside"; least?: number }[];
-  /** No captured pieces: a vote. */
+  /** No captured pieces: a vote, a puzzle. */
   bare?: true;
+  /** Its board, where it isn't a game's (`BOARD`), and a line drawn round it (`inkGaps`). */
+  board?: string;
+  rim?: number;
+  /** A replay, on a page that scrolls: opened at its last move with these, in place of `&all`, `&none` and a few taken. */
+  replay?: readonly string[];
+  /** Only up to this window's width (a computer has none of it). */
+  upTo?: number;
 }
 
 const CLOCKS = [{ what: "the clock", at: ".board-clock .bc-turn" }, { what: "the bank", at: ".board-clock .bc-bank" }];
@@ -27,6 +34,15 @@ const BOSS: Omit<Screen, "scene"> = {
   next: [{ what: "the boss's bar", at: ".boss-bar", box: true }, TAKEN],
   // (His bar is never narrower than a phone's column, 360 px at most: over the smallest phone's board it's wider, centered.)
   flush: [{ at: ".boss-bar", least: 360 }, { at: ".boss-dock-main" }],
+};
+/** An end page's replay, the line above its board, and the pieces taken under it. */
+function replay(above: EdgePart): Omit<Screen, "scene"> {
+  return { board: ".breakdown.inline .hb-container", next: [above, { what: "the pieces taken", at: ".breakdown.inline .cap" }], flush: [{ at: ".breakdown.inline .bm-step" }, { at: ".breakdown.inline .cap-line" }] };
+}
+const toTheLastMove = async (page: Page) => {
+  const next = page.locator(".bm-step .nav-btn").last();
+  while (await next.isEnabled()) await next.click();
+  await page.locator(".breakdown.inline").evaluate((e) => e.scrollIntoView({ block: "end" }));
 };
 /** Squads: what's said over the board, its letters' feet on the 7 px line (the tails of a "y" or a "p" reach 2.5 px under it: `look` draws them without); the pieces taken under it, or beside the arrows on a computer. */
 const SQUADS: Omit<Screen, "scene"> = {
@@ -60,32 +76,49 @@ const SCREENS: readonly Screen[] = [
   },
   // (Where the pieces have a line of their own, the dock's row under them is as wide as his square of four.)
   { scene: "hidden-four", next: [{ what: "the small boards", at: ".rc-mini .hb-container", box: true }, TAKEN], flush: [{ at: ".boss-dock-main", on: "beside" }] },
+  {
+    scene: "autochess-play",
+    board: ".ac-frame",
+    rim: 1,
+    next: [{ what: "their bench", at: ".ac-bench.them", box: true }, { what: "your bench", at: ".ac-bench.you", box: true }, { what: "their name and bars", at: ".ac-opp .ac-info" }, { what: "your name and bars", at: ".ac-me .ac-info" }],
+    flush: [{ at: ".ac-took" }, { at: ".ac-dock" }],
+  },
+  {
+    scene: "duel-search-puzzle",
+    board: ".dv-pz-board .hb-container",
+    next: [{ what: "Difficulty", at: ".dv-pz-level > .fit" }, { what: "the stars", at: ".dv-pz-stars" }, { what: "the box", at: ".dv-pz-box" }, { what: "Hide puzzles", at: ".dv-pz-hide > .fit" }, { what: "Retry", at: ".dv-pz-retry" }],
+    flush: [{ at: ".dv-pz-head" }, { at: ".dv-pz-foot" }],
+    bare: true,
+  },
+  { scene: "boss-win", ...replay({ what: "the estimate", at: ".breakdown.inline .bm-est" }), replay: ["&mid", "&all"] },
+  { scene: "duel-win", ...replay({ what: "the move's row", at: ".breakdown.inline .bm-step", box: true }), replay: ["&mid", "&all"], upTo: 800 },
 ];
 
-for (const { scene, next, flush, bare } of SCREENS)
+for (const { scene, next, flush, bare, board = BOARD, rim = 0, replay, upTo = Infinity } of SCREENS)
   test(`${scene}: everything next to the board is 7 px from it and as wide as it, at every key size, and nothing moves as pieces are taken`, { tag: "@phone-only" }, async ({ browser }) => {
     test.setTimeout(3 * 60_000);
-    const sizes = [...KEY_SIZES];
+    const sizes = KEY_SIZES.filter((s) => s.width <= upTo);
     const run = async () => {
       for (let size; (size = sizes.shift()); ) {
         const page = await (await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile, deviceScaleFactor: 2, colorScheme: "light", reducedMotion: "reduce" })).newPage();
         await page.addInitScript(() => localStorage.setItem("hunchess.tutorial.dismissed", "1"));
         const look = async (pieces: string, most: number) => {
           await page.goto(`/?scene=${scene}${pieces}`);
-          await expect(page.locator(`.board-area ${BOARD_SEL.container}${bare ? "" : " piece"}`).first()).toBeVisible({ timeout: 60_000 });
+          await expect(page.locator(`${board}${bare ? "" : " piece"}`).first()).toBeVisible({ timeout: 60_000 });
+          if (replay) await toTheLastMove(page);
           const at = `${scene}${pieces}, ${size.name}`;
           const here = <T extends { on?: "phone" | "computer" | "beside" }>(list: readonly T[]) => list.filter((p) => !p.on || (p.on === "phone" ? size.width < 900 : p.on === "computer" ? size.width >= 1024 : size.width > 590 && size.width !== 900));
           const parts = here(next);
           for (const p of parts) if (pieces !== "&none" || p.what !== TAKEN.what) await expect(page.locator(p.at).first(), `${at}: ${p.what}`).toBeVisible();
           await page.evaluate(() => document.fonts.ready);
           // (The clock bars lie on the board's edges, inside the 7 px: measured, then hidden, or they'd be the nearest ink. A Squads board's ring with them. Speech too, which comes and goes, and your pawn, whose foot reaches a pixel under the board's corner.)
-          const page0 = await page.evaluate((flush) => {
+          const page0 = await page.evaluate(({ flush, at }) => {
             const box = (e: Element) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; };
-            const board = box(document.querySelector(".board-area .hb-container")!);
+            const board = box(document.querySelector(at)!);
             // (Two boards: the first one's.)
-            const bars = [...document.querySelector(".board-area")!.querySelectorAll(".timer-bar")].map(box);
+            const bars = [...(document.querySelector(".board-area")?.querySelectorAll(".timer-bar") ?? [])].map(box);
             const rows = flush.map(({ at: q, least = 0 }) => ({ q, spare: Math.max(0, (Math.min(least, innerWidth - 28) - (board.r - board.l)) / 2), ...box(document.querySelector(q)!) }));
-            const boxes = [".board-area .hb-container", ".cap", ".boss-bar", ".boss-dock-main", ".boss-dock-status", ".dk-panel", ".gk-unit", ".you-pawn", ".play-footer", ".mini-tower"]
+            const boxes = [at, ".cap", ".ac-side", ".ac-bench", ".ac-dock", ".boss-bar", ".boss-dock-main", ".boss-dock-status", ".dk-panel", ".gk-unit", ".you-pawn", ".play-footer", ".mini-tower"]
               .flatMap((q) => [...document.querySelectorAll(q)])
               .map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); });
             for (const e of document.querySelectorAll(".sq-status")) {
@@ -94,21 +127,22 @@ for (const { scene, next, flush, bare } of SCREENS)
             }
             document.head.append(Object.assign(document.createElement("style"), { textContent: ".timer-bar, .gk-bubble, .bc-bubble, .you-pawn { visibility: hidden !important } .hb-container { outline: none !important; box-shadow: none !important }" }));
             return { board, bars, rows, boxes, scroll: document.scrollingElement!.scrollHeight - innerHeight };
-          }, here(flush));
-          const { board, bars, rows, boxes } = page0;
-          expect(page0.scroll, `${at}: the page doesn't scroll`).toBeLessThanOrEqual(0);
-          for (const b of bars) expect(Math.min(Math.abs(b.b - board.t), Math.abs(b.t - board.b)) + (b.b - b.t), `${at}: a clock bar on the board's edge, 4 px thick`).toBeLessThanOrEqual(4.6);
+          }, { flush: here(flush), at: board });
+          const { board: on, bars, rows, boxes } = page0;
+          if (!replay) expect(page0.scroll, `${at}: the page doesn't scroll`).toBeLessThanOrEqual(0);
+          for (const b of bars) expect(Math.min(Math.abs(b.b - on.t), Math.abs(b.t - on.b)) + (b.b - b.t), `${at}: a clock bar on the board's edge, 4 px thick`).toBeLessThanOrEqual(4.6);
           for (const r of rows) {
-            expect(Math.abs(r.l + r.spare - board.l), `${at}: ${r.q}'s left edge on the board's`).toBeLessThanOrEqual(1);
-            expect(Math.abs(r.r - r.spare - board.r), `${at}: ${r.q}'s right edge on the board's`).toBeLessThanOrEqual(1);
+            expect(Math.abs(r.l + r.spare - on.l), `${at}: ${r.q}'s left edge on the board's`).toBeLessThanOrEqual(1);
+            expect(Math.abs(r.r - r.spare - on.r), `${at}: ${r.q}'s right edge on the board's`).toBeLessThanOrEqual(1);
           }
-          for (const g of await inkGaps(page, pieces === "&none" ? parts.filter((p) => p.what !== TAKEN.what) : parts)) {
+          for (const g of await inkGaps(page, pieces === "&none" ? parts.filter((p) => p.what !== TAKEN.what) : parts, { board, rim })) {
             expect(g.px, `${at}: ${g.what}, its distance from the board`).toBeGreaterThanOrEqual(EDGE - 1);
             expect(g.px, `${at}: ${g.what}, its distance from the board`).toBeLessThanOrEqual(most);
           }
           return boxes;
         };
         if (bare) await look("", EDGE + 1);
+        else if (replay) for (const taken of replay) await look(taken, EDGE + 2.25);
         else {
           const none = await look("&none", EDGE + 1);
           const all = await look("&all", EDGE + 1);
@@ -219,6 +253,44 @@ test("a framed board: nothing around the board stands on its frame, and nothing 
       await page.context().close();
     }
 });
+
+/** A puzzle's board and a replay's: Santa's Board, and a rank board (all their frames are one width), whole on all four sides. */
+for (const [scene, board, upTo] of [
+  ["duel-search-puzzle", ".dv-pz-board .hb-container", Infinity],
+  ["boss-win&all", ".breakdown.inline .hb-container", Infinity],
+  // (A computer's 1 v 1 has no replay of its own: it steps through the game on the game's board.)
+  ["duel-win&all", ".breakdown.inline .hb-container", 800],
+] as const)
+  test(`a framed board, ${scene}: its frame shows whole, on nothing, and nothing moves as it's put on, at every key size`, { tag: "@phone-only" }, async ({ browser }) => {
+    test.setTimeout(3 * 60_000);
+    const sizes = KEY_SIZES.filter((s) => s.width <= upTo);
+    const run = async () => {
+      for (let size; (size = sizes.shift()); ) {
+        const page = await (await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile, deviceScaleFactor: 2, colorScheme: "light", reducedMotion: "reduce" })).newPage();
+        await page.addInitScript(() => localStorage.setItem("hunchess.tutorial.dismissed", "1"));
+        await page.goto(`/?scene=${scene}`);
+        await expect(page.locator(`${board} piece`).first()).toBeVisible({ timeout: 60_000 });
+        if (board.startsWith(".breakdown")) await toTheLastMove(page);
+        await page.evaluate(() => document.fonts.ready);
+        const boxes = () =>
+          page.evaluate((board) => [board, ".dv-pz-head", ".dv-pz-foot", ".bm-step", ".bm-est", ".bm-text", ".cap", ".board-clock"].flatMap((q) => [...document.querySelectorAll(q)]).map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }), board);
+        const without = await boxes();
+        for (const colors of ["christmas", "paragon-board"]) {
+          const at = `${scene}, ${size.name}, ${colors}`;
+          // (Off again first: `inkUnderFrame` looks at the page before the frame is on.)
+          await page.evaluate((board) => document.querySelector(board)!.closest(".board-wrap")!.setAttribute("data-board-colors", "classic"), board);
+          const frame = await inkUnderFrame(page, colors, board);
+          expect(frame.top, `${at}: it has a frame`).toBeGreaterThanOrEqual(3);
+          expect(Math.max(frame.top, frame.side), `${at}: narrower than the ${EDGE} px`).toBeLessThan(EDGE);
+          expect(frame.ink, `${at}: pixels of anything else on the frame`).toBe(0);
+          expect(frame.shown, `${at}: how much of its least shown side is drawn`).toBeGreaterThan(0.9);
+          expectSameBoxes(await boxes(), without, `${at}: with the framed board on, where they were without`);
+        }
+        await page.context().close();
+      }
+    };
+    await Promise.all([run(), run(), run()]);
+  });
 
 /** Turning a phone or resizing a window: the first frame of the new size has everything around the board at the board's new width (Dec 31). */
 test("a resize: the first frame drawn has the rows around the board where they stay", { tag: "@phone-only" }, async ({ browser }) => {

@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { BOARD_SEL, named, test, expectSameBoxes } from "./helpers.ts";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { QUICK_CHAT } from "../packages/chess/src/autochess/chat.ts";
 import { sellValue } from "../packages/chess/src/autochess/army.ts";
 import type { Kind } from "../packages/chess/src/autochess/types.ts";
@@ -44,8 +45,8 @@ const measure = (p: Page) =>
       cards: all(".ac-buy").map((b) => ({ w: b.width, h: b.height })),
       buttons: all(".ac-btn").map((b) => ({ w: b.width, h: b.height })),
       tiles: all(".ac-slot").map((b) => ({ w: b.width, h: b.height })),
-      // (A phone's row under the board, v5: your block and your bench with its labels.)
-      rowB: Math.max(rect(".ac-me").bottom, ...all(".ac-bench.you .ac-slot em").map((r) => r.bottom), you.bottom),
+      // (A phone's row under the board, v5: your block and your bench with its labels, and the captured pieces' line under them, Dec 30.)
+      rowB: Math.max(rect(".ac-took").bottom, rect(".ac-me").bottom, ...all(".ac-bench.you .ac-slot em").map((r) => r.bottom), you.bottom),
       benchPieces: all(".ac-bench .ac-slot.has .ac-pc").map((b) => b.width),
       overflow: {
         names: [...document.querySelectorAll(".ac-nm")].map((e) => e.scrollWidth - e.clientWidth),
@@ -1351,4 +1352,35 @@ test("the board's squares part (Eric, Nov 10: \"the colors fuse\"): Classic's da
   expect(await page.locator(".ac-board .hb-board").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(179, 156, 124)");
   await page.goto("/");
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--sq-dark").trim())).toBe("#c0ad90");
+});
+
+test("the fight's words take the English words' room in every language, at every key size: a smaller size, so the action box never grows and nothing scrolls (Dec 30)", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const sizes = [...KEY_SIZES];
+  const run = async () => {
+    for (let size; (size = sizes.shift()); ) {
+      const page = await (await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile, reducedMotion: "reduce" })).newPage();
+      const look = async (lang: string) => {
+        await page.goto(`/?scene=autochess-play&lang=${lang}`);
+        await expect(page.locator(".ac-card-text")).toBeVisible({ timeout: 60_000 });
+        await page.evaluate(() => document.fonts.ready);
+        return page.evaluate(() => {
+          const r = document.querySelector(".ac-dock")!.getBoundingClientRect();
+          const p = document.querySelector<HTMLElement>(".ac-card-text p")!;
+          return { dock: [r.y, r.height].map(Math.round), scroll: document.scrollingElement!.scrollHeight - innerHeight, px: parseFloat(getComputedStyle(p).fontSize), words: p.textContent };
+        });
+      };
+      const en = await look("en");
+      expect(en.scroll, `${size.name}: nothing scrolls`).toBeLessThanOrEqual(0);
+      for (const lang of ["de", "es", "fr", "pt-BR", "ru"]) {
+        const its = await look(lang);
+        expect(its.words, `${size.name}, ${lang}: its own words`).not.toBe(en.words);
+        expect(its.dock, `${size.name}, ${lang}: the box where it is in English`).toEqual(en.dock);
+        expect(its.scroll, `${size.name}, ${lang}: nothing scrolls`).toBeLessThanOrEqual(0);
+        expect(its.px, `${size.name}, ${lang}: the words' size`).toBeGreaterThanOrEqual(8);
+      }
+      await page.context().close();
+    }
+  };
+  await Promise.all([run(), run()]);
 });

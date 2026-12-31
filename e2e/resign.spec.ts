@@ -98,17 +98,18 @@ test("Boss alone: Cancel keeps playing; Resign ends the game at once, a loss (\"
   await expect(page.locator(".results")).not.toContainText("It counts as a loss.");
   // The boss battle's result page (Nov 2): no stage table or best and worst boards, no "Your game, move by move" button; the
   // review is on the page, one board with its stepper (◀ ▶, round 2), and the stepper and board are the same width, centered
-  // (the top part's way).
+  // (the top part's way). (The board as drawn: in whole squares of the screen's own pixels, so up to 8 of them, 2.7 px here, under the review's width.)
   await expect(page.locator(".results")).not.toContainText("Lower is better");
   await expect(page.locator(".stage-table, .best-worst")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Your game, move by move" })).toHaveCount(0);
   const [review, board, bar] = await Promise.all([
     page.locator(".breakdown.inline").boundingBox(),
-    page.locator(".breakdown.inline .bm-board-wrap").boundingBox(),
+    page.locator(".breakdown.inline .hb-container").boundingBox(),
     page.locator(".breakdown.inline .bm-step").boundingBox(),
   ]);
   expect(board!.width).toBeCloseTo(bar!.width, 0);
-  expect(bar!.width).toBeCloseTo(review!.width, 0);
+  expect(bar!.width).toBeLessThanOrEqual(review!.width + 0.5);
+  expect(bar!.width).toBeGreaterThan(review!.width - 3);
   expect(bar!.x + bar!.width / 2).toBeCloseTo(board!.x + board!.width / 2, 0);
   const left = await page.evaluate(() => (window as any).match.phase);
   expect(left).toMatchObject({ kind: "results", left: { how: "resigned" }, bossResult: "boss", placement: 1 });
