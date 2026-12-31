@@ -325,9 +325,6 @@ export function openPresent(r: Run, p: Place, back: Tile, rng: () => number = Ma
   return { run: reveal({ ...run, at: { ...back } }, p, back), prize: { kind: "trap", to: back } };
 }
 
-/** You're on the goal. */
-export const atGoal = (r: Run, p: Place): boolean => isGoal(p, r.at);
-
 /** A move on its way: the piece, where it started, the tiles walked (`stopOf`'s walk) and the minion that stopped it. */
 export interface Walk {
   piece: Piece;

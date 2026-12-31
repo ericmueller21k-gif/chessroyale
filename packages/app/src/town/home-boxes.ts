@@ -269,4 +269,3 @@ export function homeBox(id: HomeId): TownBox {
   cache.set(id, b);
   return b;
 }
-export const HOME_DOOR_PX: Record<HomeId, number> = Object.fromEntries(Object.entries(HOME_SPECS).map(([k, v]) => [k, v.door])) as Record<HomeId, number>;

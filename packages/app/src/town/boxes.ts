@@ -12,7 +12,7 @@
  * Squares (c, r) and positions (x, y) as world.ts: x east, y north, a square's middle at whole numbers. A box's own space (the art's):
  * `u` a column of its front picture (px), `t` 0 at the front line to 1 at the back, `h` px up; 37 px a square.
  */
-import { TOWN_W, newPt, proj, toCam, wrapF, wrapFX, wrapFY, type View } from "./camera.ts";
+import { newPt, proj, toCam, wrapF, wrapFX, wrapFY, type View } from "./camera.ts";
 import { TOWN_FEEL } from "./feel.ts";
 import { building } from "./buildings.ts";
 import { HEDGE, hedgeFront, hedgeTop, shed } from "./dressing.ts";
@@ -24,11 +24,11 @@ import { DUNGEON_GATE, type GateDress } from "./dungeon-gate.ts";
 import { PORTAL_BOX, ringBox } from "./houses/coliseum-ring.ts";
 import { homePx, type Facing } from "./rows.ts";
 import { RING_PX, WALL_H } from "./houses/coliseum-shape.ts";
-import type { Face, RoofTex, SideArt, TownBox } from "./town-kit.ts";
+import type { SideArt, TownBox } from "./town-kit.ts";
 import { frameKeys, type Character } from "../characters/sprite.ts";
 import type { HomeId } from "./world.ts";
-import { affine, DARK_SIDE, lightStep, type Step } from "./kit/prims.ts";
-import { DARK_SHADE, faceLight, faceStep, geomOf, pxOf, SQ, wallShade, worldNormal, type BoxGeom, type FaceGeom } from "./box-geom.ts";
+import { affine, type Step } from "./kit/prims.ts";
+import { DARK_SHADE, faceLight, geomOf, pxOf, SQ, wallShade, worldNormal, type BoxGeom, type FaceGeom } from "./box-geom.ts";
 
 export { affine };
 
@@ -734,6 +734,3 @@ export function wholeFits(fg: FaceGeom, fp: FacePlan): number {
   return Math.sqrt((X - fp.x[2]!) ** 2 + (Y - fp.y[2]!) ** 2);
 }
 const AF = new Float64Array(6);
-
-/** (Tests) Squares in the world: N. */
-export const WORLD = TOWN_W;

@@ -24,7 +24,7 @@ import { Board } from "../components/Board.tsx";
 import { Avatar } from "../components/Items.tsx";
 import { CycleRow, MatchMenu } from "../components/MatchMenu.tsx";
 import { Fit } from "../components/Fit.tsx";
-import { num, t, type Key } from "../i18n/index.ts";
+import { num, t } from "../i18n/index.ts";
 import { play, type SoundName } from "../sound.ts";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
 import { isSprite } from "../town/world.ts";
@@ -32,7 +32,7 @@ import { BLACK_VIEW, BOARD, SEAT_VIEWS, project, squareXZ, VIEWS, otherSeat, rai
 import { ArenaGL, PIECE_STYLES, PIECE_STYLE_NAME, SLIDE_S, buildCrowd, pieceStyleOf, type FloorPiece, type PieceStyle } from "./arena-gl.ts";
 import { PIECE_URL, RAIL, crowdArt, propArt, railingArt, sceneArt } from "./art.ts";
 import { floorEngine, type FloorEngine } from "./floor-engine.ts";
-import { FLOOR, FloorMatch, clockText, evalText, resultText, thinkMs, viewersText, type FloorState } from "./match.ts";
+import { FLOOR, FloorMatch, clockText, evalText, resultText, thinkMs, viewersText } from "./match.ts";
 import still from "./still.jpg";
 import "./colosseum.css";
 import { chunk } from "../stale.ts";

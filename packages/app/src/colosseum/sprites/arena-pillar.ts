@@ -114,8 +114,6 @@ const frames: Frame[] = FLAMES.map((_, i) => ({
   specks: SPARKS[i],
 }));
 
-export const ARENA_PILLAR_FLAME: { x: number; y: number } = { x: 12, y: 12 };
-
 export const ARENA_PILLAR: Character = {
   id: "arena-pillar",
   name: "Arena pillar",

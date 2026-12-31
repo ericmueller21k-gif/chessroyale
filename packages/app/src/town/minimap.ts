@@ -206,10 +206,6 @@ export class MapDot {
     this.h = h;
     this.paint();
   }
-  /** Placed again on the next `place` (a new scale). */
-  forget(): void {
-    this.x = this.y = this.h = NaN;
-  }
   /** The picture (or nothing), and the dot where it was last placed (none before then). */
   private paint(): void {
     const g = this.cv.getContext("2d");
