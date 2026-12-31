@@ -11,7 +11,7 @@ import {
   EMBLEM_SIZE,
 } from "../../packages/app/src/emblems/rank-emblems.ts";
 
-export type ShuffleStep = {
+type ShuffleStep = {
   name: string;
   color: string;
   x: number;

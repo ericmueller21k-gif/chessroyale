@@ -22,7 +22,7 @@ const OUT = "packages/app/src/characters/birdie-cutscene-sheet.ts";
 const PNG = "packages/app/src/characters/birdie-cutscene.png";
 
 /** The sheet's animations in order: each from its drawing. */
-export const CUTSCENE_ANIMS = [
+const CUTSCENE_ANIMS = [
   [ARENA_BIRDIE_FALL, "fall"],
   [ARENA_BIRDIE_FALL, "approach"],
   [ARENA_BIRDIE_ARMORED, "reveal"],

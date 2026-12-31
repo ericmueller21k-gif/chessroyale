@@ -36,7 +36,7 @@ export function drainOver(since: number, now: number, anyBusy: boolean, drainMin
 }
 
 /** The last heartbeat as GET /api/admin/residents gives it (`beat`): when it came, who sent it, and what it said. */
-export interface LastBeat {
+interface LastBeat {
   at: number;
   by: string;
   beat: { instance?: unknown; stopped?: unknown } & Record<string, unknown>;

@@ -102,23 +102,6 @@ async function run(name, context) {
     const allowed = (s.boss?.powers?.allowed ?? new Chess(s.fen).moves({ verbose: true }).map((m) => m.from + m.to)).filter((m) => m.length === 4);
     return want.find((m) => allowed.includes(m)) ?? allowed.sort()[0];
   };
-  /** The boss's turn that brings `kind`'s moment: from his move landing until the crowd's turn, with stills through it. */
-  const moment = async (label, kind, stillsAt = []) => {
-    const s = await waitUntil((x) => x.kind === "boss" && !x.thinking && (x.boss?.powers?.events ?? []).some((e) => e.kind === kind));
-    log(`${label}: events ${s.boss.powers.events.map((e) => e.kind).join(", ")}; until +${s.until - t0}ms`);
-    for (const ms of stillsAt) stills.push({ label: `${label}-${String(ms).padStart(4, "0")}`, t: s.now + ms });
-    const end = await waitUntil((x) => x.kind === "play", 60_000);
-    mark(label, s.now - 300, end.now + 500);
-    return s;
-  };
-  /** The boss's reply as a turn begins (whatever comes): stills a beat after it lands and on the crowd's turn. */
-  const reply = async (label) => {
-    const s = await waitUntil((x) => x.kind === "boss" && !x.thinking && !x.intro, 150_000);
-    const end = await waitUntil((x) => x.kind === "play", 60_000);
-    mark(label, s.now - 300, end.now + 1500);
-    await p.waitForTimeout(1500);
-    return s;
-  };
 
   await waitUntil((s) => s.kind === "boss" && s.intro);
   await waitUntil((s) => s.kind === "play", 60_000);

@@ -28,7 +28,7 @@ import type { JudgeWorld } from "./judge.ts";
  * refused. The file inside the release's tar.
  */
 export const STOCKFISH_RELEASE = "https://github.com/official-stockfish/Stockfish/releases/download/sf_17.1/stockfish-ubuntu-x86-64-avx2.tar";
-export const STOCKFISH_SHA256 = "09e953222dbe80aaea5c33dab265413b295cb8376418445c877708c61e31987d";
+const STOCKFISH_SHA256 = "09e953222dbe80aaea5c33dab265413b295cb8376418445c877708c61e31987d";
 const MEMBER = "stockfish/stockfish-ubuntu-x86-64-avx2";
 
 /**

@@ -39,7 +39,7 @@ export const deepStats = { sides: 0, plies: 0, ms: 0 };
  * goes to the loop's catch, which idles and posts nothing (the #1127 delta review's D1: a side is never charged for our own engine). Each
  * work throws when it can't do that side, and `reset` drops the engines after a throw. The loop's are real; a test's stand in.
  */
-export interface HumanWork {
+interface HumanWork {
   start(kind: "price" | "deep"): Promise<void>;
   price(ask: HumanAsk): Promise<Record<string, [number, number, number]>>;
   /** (`topPrices`: an anchored side's group priced at its review level too, posted with the rest: the server refuses the read without them.) */

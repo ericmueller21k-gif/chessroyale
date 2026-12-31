@@ -19,7 +19,7 @@ export interface HumanAsk {
 }
 
 /** The judge's engine (the build the devices run, at the game's budget): it scores the moves Maia would play that the judge didn't. */
-export type JudgeScorer = { scoreMoves(fen: string, moves: readonly string[]): Promise<MoveScore[]> };
+type JudgeScorer = { scoreMoves(fen: string, moves: readonly string[]): Promise<MoveScore[]> };
 
 const r4 = (x: number) => Math.round(x * 10_000) / 10_000;
 

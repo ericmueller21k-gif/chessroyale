@@ -4,7 +4,7 @@ import { h, render } from "preact";
 import { BoardEffects, BossEffect, BossMoment, type BoardItem } from "../packages/app/src/components/BossEffect.tsx";
 import type { EffectName } from "../packages/app/src/characters/power-art.ts";
 
-export interface LabItem {
+interface LabItem {
   /** An effect sprite, a boss's moment, or many square effects on one canvas over the board (`squares`). */
   kind: "effect" | "moment" | "board";
   /** The effect's name, or the boss's name for a moment. */

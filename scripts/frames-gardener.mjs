@@ -176,7 +176,6 @@ async function run(stage) {
       clip("water", waterAt - 600, Math.max(waterEnd, waterAt + 3000) + 1600);
     } else if (waterAt) {
       // The plants through their turns: the crowd's turn after the watering (green), then the next (fall), the next (drop), then gone.
-      const turnFrom = Date.now();
       let n = 0;
       for (; n < 5; n++) {
         const s = await waitUntil((x) => x.kind === "play" || x.kind === "results", 60_000);

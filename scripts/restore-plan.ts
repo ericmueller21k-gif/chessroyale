@@ -4,10 +4,10 @@
  */
 import { PAUSABLE, pauseVariable } from "../packages/core/src/pauses.ts";
 
-export const PRODUCTION = "hunchess";
-export const STAGING = "hunchess-staging";
+const PRODUCTION = "hunchess";
+const STAGING = "hunchess-staging";
 /** How far back D1 Time Travel goes on Workers Paid (developers.cloudflare.com/d1/reference/time-travel). */
-export const KEEP_DAYS = 30;
+const KEEP_DAYS = 30;
 
 /** Switches that change a rule and stop nothing from being played or bought: a restore doesn't need them. */
 const RULES_ONLY: readonly string[] = ["leave-penalties", "mode-ranks", "points-back"];

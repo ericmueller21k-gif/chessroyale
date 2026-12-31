@@ -270,10 +270,6 @@ export class FakePlayer {
     this.timers.push(setTimeout(fn, Math.max(0, ms)));
   }
 
-  private serverNow() {
-    return Date.now() + this.offset;
-  }
-
   private onMessage(m: ServerMessage) {
     this.offset = m.now - Date.now();
     switch (m.t) {
