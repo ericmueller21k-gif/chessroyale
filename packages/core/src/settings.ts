@@ -9999,8 +9999,8 @@ export const RUSH = {
   pace: 80,
   /** The whistle, in steps (10 minutes at this pace: Eric, Dec 31; it was 5): the higher score wins; if tied, the next to cross. */
   endStep: 9600,
-  /** The steps levels 2 and 3 start at (1:30 and 3:30 on the clock). */
-  levelSteps: [1440, 3360],
+  /** The steps levels 2 and 3 start at (1:15 and 3:00 on the clock). */
+  levelSteps: [1200, 2880],
   bar: { start: 4000, max: 10000, perStep: 25, crossBack: 300,
     /** How fast it fills at each level, in percent of `perStep` (Eric, Dec 31: "the bar fills too fast"; it was 100, 100 and 150). */
     byLevel: [85, 85, 130],
@@ -10044,7 +10044,6 @@ export const RUSH = {
   } satisfies Record<string, RushPieceSettings>,
   /** A knight goes over the first `hops` pieces in its way at `speed`, coming down right behind each. */
   knight: { hops: 2, speed: 170 },
-  /** A queen that's turned comes back to face the other side by herself after `back` steps, and nothing turns her a second time. */
   /** How many steps a turned piece walks back before it comes on again by itself. No piece is turned twice. */
   turnedFor: 85,
   /** How fast a turned piece walks back, in percent of its speed. */
@@ -10081,8 +10080,8 @@ export const RUSH = {
     on: true,
     bar: { start: 1000, max: 8000, perStep: 9, byLevel: [100, 130, 170] },
     deck: 10, shown: 5, out: 2,
-    /** What each crossing scores on top of the piece's own points, at each level, in a battle with champions: they hold pieces up, and with one more at level 2 and two at level 3 few battles last until the whistle. */
-    extraPoints: [0, 2, 5],
+    /** What each crossing scores on top of the piece's own points, at each level, in a battle with champions: they hold pieces up, and with these few battles to 100 last until the whistle. */
+    extraPoints: [0, 3, 6],
     /** His life, by his cost (1 to 8). */
     hp: [55, 72, 88, 104, 118, 132, 148, 165],
     /** What he does to each piece that presses on him, a step, by his cost: attacking him costs pieces. */

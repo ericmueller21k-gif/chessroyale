@@ -12,5 +12,4 @@ The director won 21 to 4 in 31 seconds on normal, tapping without looking. No te
 - **The computer** has new speeds at each level, and answers a bishop with a clock.
 - **It stops pouring clocks onto one file.** That made 3 of 3,000 hard battles never end.
 
-Still short: the knight as a main piece (69%, the goal is 62), the pawn, passed pawn and hand (33 to 34%, the goal is 35), and computers' battles
-with over 45 seconds without a point (3 in 10, the goal is 1 in 7). [The report](../../reports/rush-balance.md) has the tables.
+These numbers were for 21 points. [The retune for 100](2026-12-31-rush-retuned-for-100.md) replaces the limits, the meter and the computer's speeds.

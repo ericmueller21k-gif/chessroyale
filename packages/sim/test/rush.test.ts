@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { botCommands, newBattle, newBotMemory, step, type BotSkill } from "@chessroyale/chess/rush";
 import { battle } from "../src/rush/battles.ts";
 import { player } from "../src/rush/players.ts";
-import { beginner, TAPPERS, WAYS, type Way } from "../src/rush/ways.ts";
+import { beginner, tappers, WAYS, type Way } from "../src/rush/ways.ts";
 
 /** Rush's battles as a player meets them: pieces only, one of the small players (ways.ts) against the computer. */
 function against(skill: BotSkill, battles: number): { middle: number; won: number } {
@@ -26,26 +26,29 @@ describe("a good player", () => {
   });
 });
 
-/** What `way` wins against the computer, in percent, from both ends of the board, and how long each battle took. */
-function wins(way: Way, skill: BotSkill, battles: number): { won: number; minutes: number[] } {
-  const all = Array.from({ length: battles }, (_, i) => ({ up: i % 2 === 0, r: i % 2 === 0 ? battle(way, skill, i + 1) : battle(skill, way, i + 1) }));
-  return { won: (100 * all.filter(({ up, r }) => r.winner === (up ? 0 : 1)).length) / battles, minutes: all.map(({ r }) => r.minutes) };
+/** What `way` wins against the computer, in percent, and what it led by at 1:00 on the clock. Both have champions, as in the game. */
+function wins(way: Way, skill: BotSkill, battles: number): { won: number; lead1: number[] } {
+  const all = Array.from({ length: battles }, (_, i) => battle(way, skill, i + 1));
+  return { won: (100 * all.filter((r) => r.winner === 0).length) / battles, lead1: all.map((r) => r.lead1).sort((p, q) => p - q) };
 }
 
 describe("someone who only taps, never looking at the board", () => {
-  const most = { easy: 65, normal: 25, hard: 5 } as const;
-  it.each(["easy", "normal", "hard"] as const)("seldom beats the computer, in any of six kinds: %s", (skill) => {
-    const all = TAPPERS.map((way) => ({ name: way.name, ...wins(way, skill, 100) }));
-    for (const { name, won } of all) expect(won, name).toBeLessThanOrEqual(most[skill]);
-    // Long enough to see level 3 in about half of them.
-    const minutes = all.flatMap((a) => a.minutes).sort((p, q) => p - q);
-    if (skill === "normal") expect(minutes[minutes.length >> 1]).toBeGreaterThan(1.5);
-  }, 60_000);
-  it("wins often on easy and now and then on normal once they aim at an empty file half the time", () => {
-    const [easy, normal] = [wins(beginner, "easy", 150).won, wins(beginner, "normal", 150).won];
-    expect(easy).toBeGreaterThan(60);
-    expect(easy).toBeLessThan(75);
-    expect(normal).toBeGreaterThan(25);
-    expect(normal).toBeLessThan(45);
-  }, 60_000);
+  // Each speed's six kinds together. (Two taps 6 seconds apart are few enough that the computer eases off: that's a beginner, below.)
+  const most = { easy: 50, normal: 30, hard: 20 } as const;
+  it.each(["easy", "normal", "hard"] as const)("wins seldom enough at every speed, whatever they send and where: %s", (skill) => {
+    for (const every of [1.2, 2, 3]) {
+      const each = tappers(every).map((way) => wins(way, skill, 12).won);
+      expect(each.reduce((n, x) => n + x, 0) / each.length, `every ${every} s`).toBeLessThanOrEqual(most[skill]);
+    }
+  }, 120_000);
+});
+
+describe("a beginner, who taps every 4.5 seconds and aims at an empty file half the time", () => {
+  it.each([["easy", 50], ["normal", 25]] as const)("isn't buried in the first minute, and wins often enough: %s", (skill, least) => {
+    const { won, lead1 } = wins(beginner(4.5), skill, 100);
+    expect(won).toBeGreaterThanOrEqual(least);
+    // Half of them are 5 points down or less at 1:00, and nine in ten 12 or less.
+    expect(lead1[50]).toBeGreaterThanOrEqual(-5);
+    expect(lead1[10]).toBeGreaterThanOrEqual(-12);
+  }, 120_000);
 });

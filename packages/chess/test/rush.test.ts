@@ -1,5 +1,5 @@
 import { RUSH } from "@chessroyale/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { baseDef, botCommands, deckFor, newBattle, newBotMemory, PIECES, registerCards, step, unitDef, type Battle, type BotSkill, type CardDef, type CardEffect, type Command, type PieceId, type RushEvent } from "../src/rush/index.ts";
 import { turnHome } from "../src/rush/acts.ts";
 import { HEROES, heroOf } from "../src/rush/heroes.ts";
@@ -645,7 +645,12 @@ describe("the computer", () => {
     expect(clocks(3)).toBeLessThan(5);
   });
   it("moves its arrow one file at a time at its own speed, for a card as for a piece", () => {
+    // (Two computers send few enough pieces to ease off against each other, and then neither plays its cards.)
+    const how = RUSH.bot as Record<BotSkill, { match: number }>;
+    const was = { easy: how.easy.match, normal: how.normal.match, hard: how.hard.match };
+    onTestFinished(() => { for (const k of ["easy", "normal", "hard"] as const) how[k].match = was[k]; });
     for (const skill of ["easy", "normal", "hard"] as const) {
+      how[skill].match = 0;
       let cards = 0;
       for (let seed = 1; seed <= 3; seed++) {
         const b = newBattle(seed, [deckFor(seed), deckFor(seed + 9)]);

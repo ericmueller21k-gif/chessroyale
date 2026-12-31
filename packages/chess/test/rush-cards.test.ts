@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_ROSTER } from "@chessroyale/core";
+import { BOSS_ROSTER, RUSH } from "@chessroyale/core";
 import { CARDS, DECK, PACK, UNIT, buildDeck, cardDef, copiesAllowed, deckFor, deckProblem, newBattle, openPacks, PIECES, step, unitDef, TICK_MS, type CardDef, type CardEffect } from "@chessroyale/chess/rush";
 import { HEROES, heroOf, type Hero } from "../src/rush/heroes.ts";
 
@@ -120,7 +120,7 @@ describe("Rush's cards in the battle", () => {
   /** Level 3, a full bar, and walkers of both sides on every file. */
   function midBattle(card: CardDef | null) {
     const b = newBattle(7, [[], []]);
-    b.tick = 2800;
+    b.tick = RUSH.levelSteps[1];
     for (let file = 0; file < 8; file++)
       for (const side of [0, 1] as const) {
         b.sides[side].bar = 10 * UNIT;
