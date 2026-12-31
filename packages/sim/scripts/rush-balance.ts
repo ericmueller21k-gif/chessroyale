@@ -13,11 +13,17 @@ export interface Job { a: Who; c: Who; seeds: [number, number] }
 /** Tries numbers: "pieces.rook.hp=250". Before the rules load, since the cards' prices are worked out from them as they do. */
 function tryNumbers(args: readonly string[]): void {
   for (const [path, value] of args.map((a) => a.split("=") as [string, string])) {
+    // "costs=0.7": every piece's notch at so much of its price.
+    if (path === "costs") {
+      for (const p of Object.values(RUSH.pieces) as { notchCost: number }[]) p.notchCost = Math.round(p.notchCost * Number(value));
+      continue;
+    }
     const keys = path.split(".");
     const last = keys.pop()!;
     const at = keys.reduce<unknown>((o, k) => (o as Record<string, unknown>)[k], RUSH) as Record<string, number>;
     if (!(last in at)) throw new Error(`no such setting: ${path}`);
-    at[last] = Number(value);
+    // (A list: "levelSteps=900,2100".)
+    (at as Record<string, unknown>)[last] = value.includes(",") ? value.split(",").map(Number) : Number(value);
   }
 }
 
@@ -133,6 +139,9 @@ async function main(): Promise<void> {
       return;
     }
     case "spam": {
+      const same = await run([{ a: "normal", c: "normal", seeds: [2001, 2001 + n * 3] }]);
+      console.log("computer normal v itself: " + shape(same[0]!));
+      parts(same[0]!, [0, 1]);
       const against: Who[] = [good, "normal", "easy"];
       const jobs = ALL_PIECES.flatMap((p): Job[] => against.map((c) => ({ a: only(p), c, seeds: [1, 1 + n] })));
       const out = await run(jobs);
@@ -167,13 +176,17 @@ async function main(): Promise<void> {
       return;
     }
     case "line": {
-      // One line for a set of numbers, to try many of them.
-      const { stops } = await import("../src/rush/stops.ts");
-      const plain: Way = { ...good, name: "plain", cards: "none" };
-      const [gg, ad, og, pp] = await run([
-        { a: good, c: good, seeds: [1, 1 + 2 * n] }, { a: WAYS[4]!, c: WAYS[3]!, seeds: [1, 1 + n] }, { a: WAYS[1]!, c: good, seeds: [1, 1 + n] }, { a: plain, c: plain, seeds: [1, 1 + n] }]);
-      const share = mean(stops(12, 1, 3).map((x) => Math.min(1, x.cost / x.price)));
-      console.log(`stop costs ${pct(share, 1)} | attacks v defends ${pct(wins(ad!), n)} | one file v good ${pct(wins(og!), n)} | points ${mean(gg!.map((r) => r.points[0] + r.points[1])).toFixed(0)} | good v good ${shape(gg!)}\n   no cards: ${shape(pp!)}`);
+      // A few numbers for one set of settings, to try many sets.
+      const jobs: Job[] = [{ a: good, c: good, seeds: [1, 1 + 2 * n] }, { a: good, c: "hard", seeds: [1, 1 + n] }, { a: beginner, c: beginner, seeds: [1, 1 + n] }, { a: beginner, c: "easy", seeds: [1, 1 + n] }, { a: beginner, c: "normal", seeds: [1, 1 + n] }];
+      const out = await run(jobs);
+      console.log("                    wins  minutes (a tenth, half, nine tenths)  whistle  3-4 min  leads change  won from 8 behind  8 ahead at 1:00");
+      jobs.forEach((j, i) => {
+        const rs = out[i]!;
+        const mins = rs.map((r) => r.minutes);
+        const down = rs.flatMap((r) => ([0, 1] as const).filter((s) => r.behind[s] >= 8).map((s) => r.winner === s));
+        console.log(`${(j.a as Way).name} v ${typeof j.c === "string" ? j.c : j.c.name}`.padEnd(19), pct(wins(rs), rs.length).padStart(4), `${at(mins, 0.1).toFixed(1)} / ${at(mins, 0.5).toFixed(1)} / ${at(mins, 0.9).toFixed(1)}`.padStart(18),
+          pct(rs.filter((r) => r.why === "time").length, rs.length).padStart(27), pct(mins.filter((m) => m >= 3 && m <= 4).length, rs.length).padStart(8), mean(rs.map((r) => r.leads)).toFixed(1).padStart(13), pct(down.filter(Boolean).length, down.length).padStart(18), pct(rs.filter((r) => Math.abs(r.lead1) >= 8).length, rs.length).padStart(16));
+      });
       return;
     }
     case "decks": {
