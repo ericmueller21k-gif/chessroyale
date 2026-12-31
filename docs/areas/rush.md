@@ -20,7 +20,8 @@ nothing but on the device, and isn't translated.
   is the hold that winds a piece, and `rules.ts` is its door to the rules. `ready.ts` makes the pictures and sounds ahead, from
   the start page on (`readyNext` picks the next battle's decks for their heroes). The countdown waits only for the pieces, the effects and the
   sounds. The heroes are made after them, through the countdown and the battle: those on the board, then in a hand, then in a deck. One
-  played before he's made stands still until he is.
+  played before he's made stands still until he is. `tricks.ts` says what a hero's trick shows and sounds like, by what each part of it does and never by
+  whose it is, so a new hero needs nothing here; what has an event of its own (turned, wound, sent, zapped) isn't drawn twice.
 
 ## Cards on screen
 
@@ -41,6 +42,6 @@ cards' own parts and is worth about what that strike is. The rules tell the scre
 
 ## Tests
 
-`packages/app/test/rush-cards.test.ts`; `packages/app/test/rush-ready.test.ts` (the pictures made ahead); `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards); `e2e/rush.spec.ts` (the battle: the hold, a
+`packages/app/test/rush-cards.test.ts`; `packages/app/test/rush-ready.test.ts` (the pictures made ahead); `packages/app/test/rush-tricks.test.ts` (every hero's trick is seen); `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards); `e2e/rush.spec.ts` (the battle: the hold, a
 card, the end, the pause, every drawing whole). Scenes: `rush-start`, `rush-packs` (`&shut`, `&best`), `rush-deck`, `rush-live` (to play), `rush-battle` (30 pieces,
 standing still), `rush-end`.

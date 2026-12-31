@@ -230,7 +230,7 @@
   top: calc(var(--strip) + var(--rq) * 1.5);
   width: min(340px, calc(100% - 12px));
   max-width: none;
-  height: 96px;
+  height: 124px;
   padding: 0;
   text-align: left;
 }
@@ -520,8 +520,19 @@
     gap: 4px;
     text-align: center;
   }
+  /* (A card fills the box: in a row as tall as what's in it, it would have no height at all.) */
   .rb-about:has(.rc) {
     padding: 0;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    align-content: stretch;
+    justify-items: stretch;
+  }
+  /* (A smaller picture and words, so the longest card's are whole.) */
+  .rb-about .rc-tall .rc-pic {
+    height: 38cqh;
+  }
+  .rb-about .rc-tall .rc-text {
+    font-size: min(8.4cqw, 13px);
   }
   /* (A card being read is in the side box there.) */
   .rb-read {

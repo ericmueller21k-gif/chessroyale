@@ -2,6 +2,7 @@ import { FILES, RANKS, SQUARE, TICK_MS, type RushEvent, type Side, type Unit, ty
 import { ACT_MS, BOLT_MS, EFFECTS, GOING_MS, HERO_DROP_MS, HERO_GOING_MS, HERO_LANDS, POINTS_MS, drawBolt, drawEffect, drawFigure, drawHero, drawPoints, drawWall, heroIn, isDrawn, type EffectId, type FigureLook, type FigureState } from "./figures/index.ts";
 import { heroReady } from "./ready.ts";
 import { IDLE_STEPS, reachOf, unitDef, upgradesOf } from "./rules.ts";
+import { trickShows } from "./tricks.ts";
 import type { Runner } from "./runner.ts";
 import type { Winder } from "./controls.ts";
 
@@ -131,8 +132,13 @@ export class Painter {
         this.looks.delete(e.unit);
         if (e.why !== "burst") this.fallen.push({ kind: e.kind, side: e.side, x: e.x, y: e.y, up: e.side === 0, at: now });
         if (e.why === "beaten") effect("puff", e.x, e.y);
-      } else if (e.e === "acted") this.look(e.unit, now).act = now;
-      else if (e.e === "zapped") {
+      } else if (e.e === "acted") {
+        this.look(e.unit, now).act = now;
+        for (const s of trickShows(e, events, run.battle)) effect(s.id, s.x, s.y, s.side, s.big);
+        // Lightning leaves him for the first piece it strikes.
+        const [him, zap] = [of(e.unit), e.trick.some((t) => t.do === "zapSame") && events.find((z) => z.e === "zapped" && z.by === null && z.side === e.side)];
+        if (him && zap && zap.e === "zapped") this.add({ kind: "bolt", x: him.x, y: him.y, x1: zap.units[0]!.x, y1: zap.units[0]!.y, side: e.side, at });
+      } else if (e.e === "zapped") {
         if (e.by !== null) this.look(e.by, now).act = now;
         // The lightning jumps from piece to piece, a beat for each jump.
         e.units.forEach((u, i) => {
@@ -147,8 +153,10 @@ export class Painter {
         this.add({ kind: "cross", x: e.x, y, side: e.side, at });
         this.add({ kind: "points", points: e.points, x: Math.max(700, Math.min(FILES * SQUARE - 700, e.x)), y: e.side === 0 ? y - 500 : 500, side: e.side, at });
       } else if (e.e === "wound") {
-        this.look(e.by, now).act = now;
         const u = of(e.unit);
+        // (A hand waves as it winds a friend, just beside it. The event's `by` is how much, not who.)
+        const hand = u && run.battle.units.find((h) => h.side === u.side && h.wound?.includes(u.id) && Math.hypot(h.x - u.x, h.y - u.y) < 1.5 * SQUARE);
+        if (hand) this.look(hand.id, now).act = now;
         if (u) effect("wound", u.x, u.y);
       } else if (e.e === "refused" && e.side === 0) this.refusedAt = now;
     }
