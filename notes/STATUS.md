@@ -17,6 +17,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Dec 31 20:05Z. #1979 (Rush retuned, claude/rush-pieces fd67c4fe1) is no longer held:** my blind tapper with champions wins 8 to 30% on normal (it won 21-4 before), 1:00 is close, played at 390 and 1366, body rewritten. Merge on its own green, then live, tell Eric, then Rush 17's champions pass (weak deck `championDeck(1)` 31%; a good player's 93 s without a point on normal).
+- Section 2 (old town drawing) ready at 895a7b7f6 (10,463 unit tests pass): PR after #1984 is in and main merged in. Its follow-up (bubble a frame late, context lost while loading) is built, local.
 - **Dec 31 19:55Z. Review of claude/crowd-speed (session_01JuCWRrrbfTtQpw4EWWppAK): the last commit (early score searches) is DROPPED**, the rest has no findings. Why: a second engine
   that goes silent would leave a turn unscored, and it changed when the lobby asks for its own check. Helper A reverts it, merges main, adds one guard, sends a sha → my PR (whole suite, label at once: reviewed).
   The early searches may come back as their own full-lane PR; plan first.
