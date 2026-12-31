@@ -1,7 +1,6 @@
 import { TICK_MS, type Battle, type CardId, type Command, type RushEvent, type Side } from "@chessroyale/chess/rush";
+import type { Skill } from "./kept.ts";
 import { botCommands, newBattle, newBotMemory, step, type BotMemory } from "./rules.ts";
-
-export type Skill = "easy" | "normal" | "hard";
 
 /** After a long frame the battle catches up at most this many steps, then lets the rest go: a hitch never turns into a jump. */
 const MOST_STEPS = 5;

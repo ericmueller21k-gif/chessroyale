@@ -6,16 +6,14 @@ import { testSwitchesAllowed } from "../test-switches.ts";
 import { Winder, outside } from "./controls.ts";
 import { Painter } from "./draw.ts";
 import { ART, drawFigure, figureSteps } from "./figures/index.ts";
-import { BAR_MAX, BAR_UNIT, HAND, PIECES, TIME_STEPS, TO_WIN, cardDef, unitDef } from "./rules.ts";
-import { Runner, type Skill } from "./runner.ts";
+import { BAR_MAX, HAND, PIECES, TIME_STEPS, TO_WIN, cardDef, deckFor, unitDef } from "./rules.ts";
+import { CardFace, cardSaid } from "./CardFace.tsx";
+import type { BattleProps } from "./battle-place.tsx";
+import { Runner } from "./runner.ts";
 import { PIECE_DOES, PIECE_NAME, WORDS } from "./words.ts";
 import "./rush.css";
 
-export interface RushBattleProps {
-  /** Your deck, and the computer's. */
-  decks: () => [CardId[], CardId[]];
-  skill: Skill;
-  onBack: () => void;
+export interface RushBattleProps extends BattleProps {
   /** A scene's (scenes.ts): the battle made ready and stood still, with no countdown. */
   still?: (run: Runner) => void;
 }
@@ -62,7 +60,7 @@ function Fig({ piece, ready }: { piece: PieceId; ready: boolean }) {
     sized.observe(c);
     return () => sized.disconnect();
   }, [piece, ready]);
-  return <canvas ref={ref} class="rush-fig" aria-hidden="true" />;
+  return <canvas ref={ref} class="rb-fig" aria-hidden="true" />;
 }
 
 const clockText = (steps: number): string => {
@@ -84,13 +82,14 @@ function placed(slots: (CardId | null)[], hand: readonly CardId[]): (CardId | nu
   return next;
 }
 
-export function RushBattle({ decks, skill, onBack, still }: RushBattleProps) {
+/** The battle, as /rush opens it (battle-place.tsx): your deck against the computer's own. */
+export function Battle(props: RushBattleProps) {
   const [game, setGame] = useState(0);
   // (A new battle is a new screen: nothing of the last one is left.)
-  return <Battle key={game} decks={decks} skill={skill} onBack={onBack} still={still} again={() => setGame(game + 1)} />;
+  return <OneBattle key={game} {...props} again={() => setGame(game + 1)} />;
 }
 
-function Battle({ decks, skill, onBack, still, again }: RushBattleProps & { again: () => void }) {
+function OneBattle({ deck, skill, onExit: onBack, still, again }: RushBattleProps & { again: () => void }) {
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const [phase, setPhase] = useState<Phase>("loading");
   const [count, setCount] = useState(3);
@@ -113,7 +112,8 @@ function Battle({ decks, skill, onBack, still, again }: RushBattleProps & { agai
 
   const live = useMemo(() => {
     const heard: { on: (e: RushEvent[]) => void } = { on: () => {} };
-    const run = new Runner((Math.random() * 2 ** 31) | 0, decks(), skill, (e) => heard.on(e));
+    const seed = Math.floor(Math.random() * 2 ** 31);
+    const run = new Runner(seed, [deck, deckFor(seed)], skill, (e) => heard.on(e));
     const winder = new Winder((c) => run.say(c));
     return { run, winder, heard, aim: run.battle.sides[0].aim };
   }, []);
@@ -370,31 +370,38 @@ function Battle({ decks, skill, onBack, still, again }: RushBattleProps & { agai
   const left = TIME_STEPS - b.tick;
   const shown = read ? cardDef(read) : null;
   return (
-    <div class="rush" data-phase={phase} onContextMenu={(e) => e.preventDefault()}>
-      <div class="rush-page">
-      <header class="rush-top">
-        <button type="button" class="rush-back" onClick={onBack} aria-label={WORDS.back}>
+    <div class="rb" data-phase={phase} onContextMenu={(e) => e.preventDefault()}>
+      <div class="rb-page">
+      <header class="rb-top">
+        <button type="button" class="rb-back" onClick={onBack} aria-label={WORDS.back}>
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M15 5l-7 7 7 7" />
           </svg>
         </button>
         <Score name={WORDS.you} points={you.points} side="you" />
-        <div class="rush-clock">
+        <div class="rb-clock">
           <b>{left > 0 ? clockText(left) : "0:00"}</b>
           <span>{left > 0 ? WORDS.level(b.level) : WORDS.timeUp}</span>
         </div>
         <Score name={WORDS.them} points={them.points} side="them" />
       </header>
 
-      <aside class="rush-about">
-        <Fig piece={picked} ready={phase !== "loading"} />
-        <b>{PIECE_NAME[picked]}</b>
-        <i>{WORDS.points(unitDef(b, 0, picked).points)}</i>
-        <p>{PIECE_DOES[picked]}</p>
+      <aside class="rb-about">
+        {/* (A card under the mouse shows here too, whole, in the same box.) */}
+        {shown ? (
+          <CardFace card={shown} shape="tall" />
+        ) : (
+          <>
+            <Fig piece={picked} ready={phase !== "loading"} />
+            <b>{PIECE_NAME[picked]}</b>
+            <i>{WORDS.points(unitDef(b, 0, picked).points)}</i>
+            <p>{PIECE_DOES[picked]}</p>
+          </>
+        )}
       </aside>
 
       <div
-        class="rush-field"
+        class="rb-field"
         ref={field}
         aria-label={WORDS.aim}
         onPointerDown={(e) => {
@@ -412,74 +419,74 @@ function Battle({ decks, skill, onBack, still, again }: RushBattleProps & { agai
           if (e.pointerType === "mouse" ? !winder.press || onField.current : aiming.current === e.pointerId) aimAt(fileAt(e.clientX));
         }}
       >
-        <div class="rush-strip" />
-        <div class="rush-board" ref={board} />
-        <div class="rush-lane" />
-        {phase === "loading" && <div class="rush-over rush-wait">{WORDS.loading}</div>}
-        <canvas class="rush-canvas" ref={canvas} aria-hidden="true" />
+        <div class="rb-strip" />
+        <div class="rb-board" ref={board} />
+        <div class="rb-lane" />
+        {phase === "loading" && <div class="rb-over rb-wait">{WORDS.loading}</div>}
+        <canvas class="rb-canvas" ref={canvas} aria-hidden="true" />
         {note && phase === "on" && (
-          <div key={note.n} class={`rush-note${note.side === 0 ? " you" : note.side === 1 ? " them" : ""}`}>
+          <div key={note.n} class={`rb-note${note.side === 0 ? " you" : note.side === 1 ? " them" : ""}`}>
             {note.text}
           </div>
         )}
-        {hint && phase === "on" && !pressed && <div class={`rush-hint ${hint}`}>{hint === "wind" ? WORDS.hintWind : hint === "aim" ? (mouse ? WORDS.hintAimMouse : WORDS.hintAim) : WORDS.hintCard}</div>}
+        {hint && phase === "on" && !pressed && <div class={`rb-hint ${hint}`}>{hint === "wind" ? WORDS.hintWind : hint === "aim" ? (mouse ? WORDS.hintAimMouse : WORDS.hintAim) : WORDS.hintCard}</div>}
         {phase === "count" && (
-          <div class="rush-over">
-            <div key={count} class="rush-count">
+          <div class="rb-over">
+            <div key={count} class="rb-count">
               {count > 0 ? count : WORDS.go}
             </div>
           </div>
         )}
         {phase === "paused" && !still && (
-          <div class="rush-over dim">
-            <div class="rush-card">
+          <div class="rb-over dim">
+            <div class="rb-card">
               <h2>{WORDS.paused}</h2>
-              <button type="button" class="rush-btn gold" onClick={() => setPhase("count")}>
+              <button type="button" class="rb-btn gold" onClick={() => setPhase("count")}>
                 {WORDS.resume}
               </button>
-              <button type="button" class="rush-btn" onClick={onBack}>
+              <button type="button" class="rb-btn" onClick={onBack}>
                 {WORDS.back}
               </button>
             </div>
           </div>
         )}
         {phase === "end" && b.over && (
-          <div class="rush-over dim">
-            <div class={`rush-card ${b.over.winner === 0 ? "won" : ""}`}>
+          <div class="rb-over dim">
+            <div class={`rb-card ${b.over.winner === 0 ? "won" : ""}`}>
               <h2>{(b.over.winner === 0 ? WORDS.win : b.over.winner === 1 ? WORDS.lose : WORDS.draw)(you.points, them.points)}</h2>
-              <button type="button" class="rush-btn gold" onClick={again}>
+              <button type="button" class="rb-btn gold" onClick={again}>
                 {WORDS.again}
               </button>
-              <button type="button" class="rush-btn" onClick={onBack}>
+              <button type="button" class="rb-btn" onClick={onBack}>
                 {WORDS.back}
               </button>
             </div>
           </div>
         )}
         {shown && (
-          <div class="rush-read">
-            <b>{shown.name}</b>
-            <p>{shown.text}</p>
+          <div class="rb-read">
+            <CardFace card={shown} shape="row" />
           </div>
         )}
       </div>
 
-      <div class="rush-bar" aria-label={WORDS.bar}>
-        <div class="rush-bar-spent" ref={spent} />
-        <div class="rush-bar-fill" ref={fill} />
-        <div class="rush-bar-marks" />
+      <div class="rb-bar" aria-label={WORDS.bar}>
+        <div class="rb-bar-spent" ref={spent} />
+        <div class="rb-bar-fill" ref={fill} />
+        <div class="rb-bar-marks" />
       </div>
 
-      <div class="rush-hand" aria-label={WORDS.hand}>
+      <div class="rb-hand" aria-label={WORDS.hand}>
         {slots.current.map((id, i) => {
-          if (!id) return <div key={i} class="rush-slot" />;
+          if (!id) return <div key={i} class="rb-slot" />;
           const c = cardDef(id);
           const shut = c.tier > b.level;
           return (
             <button
               key={i}
               type="button"
-              class={`rush-slot full ${c.type}${shut || you.bar < c.cost ? " dimmed" : ""}`}
+              aria-label={cardSaid(c)}
+              class={`rb-slot full${shut || you.bar < c.cost ? " dimmed" : ""}`}
               onPointerDown={(e) => {
                 if (e.button !== 0 || reading.current) return;
                 const r = { by: e.pointerId, i, long: false, timer: setTimeout(() => ((r.long = true), setRead(id)), READ_MS) };
@@ -496,14 +503,14 @@ function Battle({ decks, skill, onBack, still, again }: RushBattleProps & { agai
               onPointerEnter={(e) => e.pointerType === "mouse" && setRead(id)}
               onPointerLeave={(e) => e.pointerType === "mouse" && endRead()}
             >
-              <b>{c.name}</b>
-              <span>{shut ? WORDS.needsLevel(c.tier) : Math.round(c.cost / BAR_UNIT)}</span>
+              <CardFace card={c} shape="mini" />
+              {shut && <span class="rb-shut">{WORDS.needsLevel(c.tier)}</span>}
             </button>
           );
         })}
       </div>
 
-      <div class="rush-tray" ref={tray} aria-label={WORDS.tray}>
+      <div class="rb-tray" ref={tray} aria-label={WORDS.tray}>
         {PIECES.map((p) => {
           const d = unitDef(b, 0, p);
           return (
@@ -511,7 +518,7 @@ function Battle({ decks, skill, onBack, still, again }: RushBattleProps & { agai
               key={p}
               role="button"
               data-piece={p}
-              class={`rush-piece${pressed === p ? " down" : ""}${mouse && picked === p ? " picked" : ""}${you.bar < d.notchCost && pressed !== p ? " dimmed" : ""}`}
+              class={`rb-piece${pressed === p ? " down" : ""}${mouse && picked === p ? " picked" : ""}${you.bar < d.notchCost && pressed !== p ? " dimmed" : ""}`}
               onPointerDown={(e) => {
                 if (e.button !== 0) return;
                 onField.current = false;
@@ -519,8 +526,8 @@ function Battle({ decks, skill, onBack, still, again }: RushBattleProps & { agai
               }}
             >
               <Fig piece={p} ready={phase !== "loading"} />
-              <span class="rush-name">{PIECE_NAME[p]}</span>
-              <span class="rush-worth">{d.points}</span>
+              <span class="rb-name">{PIECE_NAME[p]}</span>
+              <span class="rb-worth">{d.points}</span>
             </div>
           );
         })}
@@ -532,7 +539,7 @@ function Battle({ decks, skill, onBack, still, again }: RushBattleProps & { agai
 
 function Score({ name, points, side }: { name: string; points: number; side: "you" | "them" }) {
   return (
-    <div class={`rush-score ${side}`}>
+    <div class={`rb-score ${side}`}>
       <span>{name}</span>
       <b key={points}>{points}</b>
       <i>

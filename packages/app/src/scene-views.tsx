@@ -10,7 +10,7 @@ import { useEffect, useState } from "preact/hooks";
 import { useMedia } from "./components/QuickChat.tsx";
 import { t } from "./i18n/index.ts";
 import { SearchPuzzle, type Puzzles } from "./components/SearchPuzzle.tsx";
-import { RushScene } from "./rush/scenes.tsx";
+import { BattleScene } from "./rush/scenes.tsx";
 import { AutoChessStart, type AcStartStep } from "./screens/AutoChessStart.tsx";
 import { RushScreen, type RushView } from "./rush/Start.tsx";
 import { PacksView } from "./rush/Packs.tsx";
@@ -813,9 +813,9 @@ const RushFrame = ({ children }: { children: ComponentChildren }) => <FrontFrame
 
 /** Each `view` of scenes.ts, by name. */
 export const VIEWS: Record<string, () => VNode> = {
-  rushLive: () => <RushFrame><RushScene is="live" /></RushFrame>,
-  rushBattle: () => <RushFrame><RushScene is="battle" /></RushFrame>,
-  rushEnd: () => <RushFrame><RushScene is="end" /></RushFrame>,
+  rushLive: () => <RushFrame><BattleScene is="live" /></RushFrame>,
+  rushBattle: () => <RushFrame><BattleScene is="battle" /></RushFrame>,
+  rushEnd: () => <RushFrame><BattleScene is="end" /></RushFrame>,
   duelVersus: () => <DuelScene step="versus" />,
   duelVoting: () => <DuelScene step="voting" />,
   duelPlay: () => <DuelScene step="play" />,
