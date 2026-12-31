@@ -27,28 +27,33 @@ export interface BotMemory {
   passed: CardId | null;
   /** The step it may attack at next. */
   rest: number;
+  /** The step it last sent a piece or played a card at (null: not yet). */
+  last: number | null;
   /** The step it first saw each of the other side's pieces, and the ones it has answered (until when it leaves them be). */
   seen: Record<number, number>;
   answered: Record<number, number>;
 }
 
-export const newBotMemory = (seed: number): BotMemory => ({ rng: seed >>> 0, think: 20, move: 0, plan: [], playing: null, want: null, saving: null, until: 0, passed: null, rest: 0, seen: {}, answered: {} });
+/** The step it opens at: its first piece is out about 4 seconds in, whatever its level. */
+const OPENS = 50;
+
+export const newBotMemory = (seed: number): BotMemory => ({ rng: seed >>> 0, think: OPENS, move: 0, plan: [], playing: null, want: null, saving: null, until: 0, passed: null, rest: 0, last: null, seen: {}, answered: {} });
 
 /** What answers each piece, best first. */
 const ANSWERS: Readonly<Record<PieceId | "tiny", readonly PieceId[]>> = {
-  pawn: ["fork", "pawn", "king", "rook"],
-  passer: ["pawn", "hand", "fork"],
+  pawn: ["king", "fork"],
+  passer: ["hand", "pawn", "fork"],
   knight: ["king", "jester", "clock"],
-  bishop: ["jester", "fork", "clock", "rook"],
+  bishop: ["fork", "jester", "clock", "rook"],
   rook: ["pawn", "clock", "rook"],
-  queen: ["jester", "rook", "clock"],
-  king: ["rook", "clock", "bishop"],
+  queen: ["rook", "clock", "jester"],
+  king: ["rook", "bishop", "clock"],
   jester: ["fork", "rook"],
-  clock: ["rook", "pawn"],
+  clock: ["king", "pawn"],
   hand: ["pawn", "fork"],
-  fork: ["rook", "king", "clock"],
-  broker: ["fork", "pawn", "queen"],
-  tiny: ["pawn", "fork"],
+  fork: ["clock", "queen"],
+  broker: ["fork"],
+  tiny: ["fork", "king"],
 };
 /** Many of one kind at once: what gets the most out of it. A knight goes over pawns, and a clock or a fork takes several with it. */
 const CROWDS: Readonly<Partial<Record<PieceId | "tiny", readonly PieceId[]>>> = {
@@ -56,6 +61,8 @@ const CROWDS: Readonly<Partial<Record<PieceId | "tiny", readonly PieceId[]>>> = 
   tiny: ["fork", "knight"],
   rook: ["knight", "bishop"],
 };
+/** What it keeps the battle going with when it has nothing better to do. */
+const LIGHT: readonly PieceId[] = ["pawn", "pawn", "pawn", "passer"];
 /** What it attacks with, and how often each comes up. A rook goes with a hand behind it, and pawns go in twos. */
 const ATTACKS: readonly (readonly [PieceId, number])[] = [
   ["pawn", 5], ["passer", 4], ["knight", 4], ["bishop", 4], ["rook", 3], ["queen", 2], ["king", 3], ["jester", 3], ["fork", 3], ["broker", 3], ["clock", 1],
@@ -80,8 +87,8 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
         const resting = b.tick < memory.rest;
         saveUp(b, side, how.saves, memory, pick);
         if (resting && idle(b, side)) {
-          // It goes easy on someone who isn't answering yet, cards and all.
-        } else if (memory.saving || pick(100) < how.cards) {
+          // It goes easy on someone who isn't answering yet, cards and all. Its first go is always a piece.
+        } else if (memory.last !== null && (memory.saving || pick(100) < how.cards)) {
           memory.playing = playCard(b, side, memory, how.care, pick);
           if (memory.playing) {
             if (idle(b, side)) memory.rest = b.tick + how.restIdle;
@@ -95,6 +102,8 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
         }
       }
     }
+    // It opens with something light, and never leaves the board quiet for long.
+    if (!s.winding && !memory.playing && !memory.plan.length && b.tick >= (memory.last === null ? OPENS : memory.last + how.quiet)) memory.plan = light(b, side, idle(b, side) ? 90 : how.short, pick);
     const walk = (file: number): Command[] => {
       if (b.tick < memory.move) return [];
       memory.move = b.tick + how.aim;
@@ -104,6 +113,7 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
       const { card, file } = memory.playing;
       if (s.aim !== file) return walk(file);
       memory.playing = null;
+      memory.last = b.tick;
       return [{ side, do: "card", card }];
     }
     const next = memory.plan[0];
@@ -113,6 +123,7 @@ export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotM
       // It lets go when the notches are in, or when the bar has run dry on the way.
       if (s.winding.notches < next.notches && s.bar >= cost) return [];
       memory.plan.shift();
+      memory.last = b.tick;
       return [{ side, do: "send" }];
     }
     if (s.aim !== next.file) return walk(next.file);
@@ -221,6 +232,18 @@ function attack(b: Battle, side: Side, keep: number, memory: BotMemory, pick: Pi
   if (piece === "rook") return [first, { piece: "hand", file, notches: notchesTo(b, side, "hand", 7) }];
   if (piece === "pawn" && pick(2)) return [first, first];
   return [first];
+}
+
+/** A light piece near its arrow, if the bar has it. `short`: how often (percent) it's wound too little to get across (nearly always against someone still finding their way). */
+function light(b: Battle, side: Side, short: number, pick: Pick): Send[] {
+  const s = b.sides[side];
+  const piece = LIGHT[pick(LIGHT.length)]!;
+  const full = notchesTo(b, side, piece, 8);
+  const notches = pick(100) < short ? Math.max(2, full - 1 - pick(3)) : full;
+  if (s.bar < unitDef(b, side, piece).notchCost * notches) return [];
+  const theirs = (file: number): number => b.units.filter((u) => u.side !== side && Math.abs(u.x - fileX(file)) < 700).length;
+  const files = [-2, -1, 0, 1, 2].map((d) => s.aim + d).filter((f) => f >= 0 && f < FILES).map((f) => ({ f, n: theirs(f) * 3 + pick(3) }));
+  return [{ piece, file: files.sort((p, q) => p.n - q.n)[0]!.f, notches }];
 }
 
 /** The kind the other side has at least four of on the board, and the file they're thickest on. */

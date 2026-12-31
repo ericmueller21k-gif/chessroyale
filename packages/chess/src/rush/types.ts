@@ -64,7 +64,7 @@ export interface Unit {
   idle: number;
   /** What's on it now, each with the steps left. */
   on: { effect: StatusId; left: number; power?: number }[];
-  /** A piece's own memory: steps to a king's next stomp, a broker's next pawn, a fork's next zap, a wanderer's next change of way. */
+  /** A piece's own memory: steps to a king's next stomp, a broker's next pawn, a fork's next zap, a wanderer's next change of way, a queen's coming back once she's turned (0: she has been, and can't be again). */
   next?: number;
   /** A knight's hops left. While it's in the air it has the status "hopping" and nothing touches it. */
   hops?: number;

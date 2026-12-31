@@ -67,10 +67,39 @@ describe("what beats what", () => {
       expect(o.events.some((e) => e.e === "turned" && e.unit === 1), piece).toBe(false);
     }
   });
-  it("a queen breaks whatever comes at her alone, but a jester turns her and two clocks finish her", () => {
+  it("a queen breaks whatever comes at her alone, but a rook holds her, and three clocks or five pawns stop her", () => {
     for (const piece of ["pawn", "fork", "hand", "broker", "king", "passer"] as const) expect(play([{ piece: "queen" }], [{ piece }]).points, piece).toEqual([9, 0]);
-    better("jester", "queen");
-    expect(play([{ piece: "queen" }], [{ piece: "clock" }, { piece: "clock", at: 30 }]).points[0]).toBe(0);
+    expect(play([{ piece: "queen" }], line("clock", 3)).points[0]).toBe(0);
+    expect(play([{ piece: "queen" }], line("pawn", 5)).points[0]).toBe(0);
+    expect(play([{ piece: "queen" }], [{ piece: "rook" }]).points[0]).toBe(0);
+  });
+  it("a queen a jester turns comes back by herself, and nothing turns her a second time", () => {
+    for (const side of [0, 1] as const) {
+      const [queen, jesters]: [Sent[], Sent[]] = [[{ piece: "queen" }], line("jester", 2)];
+      const { b } = side ? play(jesters, queen, { steps: 20 }) : play(queen, jesters, { steps: 20 });
+      const her = b.units.find((u) => u.kind === "queen")!;
+      const on = her.dir;
+      her.y = 4000;
+      // Two jesters right in front of her, and one of them is always touching her.
+      b.units.filter((u) => u.kind === "jester").forEach((u, i) => Object.assign(u, { x: her.x, y: her.y + on * (900 + i * 800), dx: 0, next: 999 }));
+      const back: boolean[] = [];
+      for (let i = 0; i < 120; i++) {
+        step(b, []);
+        back.push(her.dir !== on);
+      }
+      // (The step she was turned in counts as the first.)
+      expect(back.filter(Boolean).length, `side ${side}`).toBe(RUSH.queen.back - 1);
+      expect(back.lastIndexOf(true) - back.indexOf(true), `side ${side}`).toBe(RUSH.queen.back - 2);
+      expect(b.units.some((u) => u.kind === "jester"), `side ${side}`).toBe(false);
+    }
+  });
+  it("a clock that's stomped or touched by a jester goes off where it stands", () => {
+    for (const piece of ["king", "jester"] as const) {
+      const o = play([{ piece: "clock", notches: 8 }], [{ piece, file: 3 }], { steps: 160 });
+      expect(o.events.some((e) => e.e === "burst" && e.unit === 1), piece).toBe(true);
+      expect(o.events.some((e) => e.e === "turned" && e.unit === 1), piece).toBe(false);
+      expect(o.points, piece).toEqual([0, 0]);
+    }
   });
   it("a king turns knights and pawns", () => {
     better("king", "knight");
@@ -350,7 +379,7 @@ describe("the cards' parts", () => {
     const from = theirs(shoved)!.y;
     expect(theirs(later(shoved, 18))!.y).toBeGreaterThan(from);
     expect(theirs(later(shoved, 1))!.y).toBeLessThan(8000);
-    expect(theirs(with_([{ do: "damage", who: "theirs", where: "file", amount: 60 }]))).toBeUndefined();
+    expect(theirs(with_([{ do: "damage", who: "theirs", where: "file", amount: baseDef("pawn").hp }]))).toBeUndefined();
     expect(theirs(with_([{ do: "zapSame", where: "file", amount: 20 }]))!.hp).toBe(baseDef("pawn").hp - 20);
     expect(with_([{ do: "wall", ranks: 2, steps: 90, hp: 50 }]).walls).toHaveLength(2);
     expect(theirs(later(with_([{ do: "pull", steps: 60 }]), 50))).toMatchObject({ x: 4000 });
@@ -401,7 +430,7 @@ describe("the cards' parts", () => {
   });
   it("stops the other side at a wall until it's worn down", () => {
     const b = with_([{ do: "wall", ranks: 1, steps: 400, hp: 30 }]);
-    later(b, 85);
+    later(b, 60);
     expect(theirs(b)!.y).toBe(2000 + baseDef("pawn").radius);
     later(b, 60);
     expect(b.walls).toHaveLength(0);
@@ -427,9 +456,9 @@ describe("the cards' parts", () => {
   });
   it("adds upgrades up for its own side alone", () => {
     const b = with_([{ do: "upgrade", kinds: ["pawn"], stat: "hp", percent: 50 }], { type: "passive" });
-    expect(unitDef(b, 0, "pawn").hp).toBe(90);
+    expect(unitDef(b, 0, "pawn").hp).toBe(Math.round(baseDef("pawn").hp * 1.5));
     expect(unitDef(b, 0, "rook").hp).toBe(baseDef("rook").hp);
-    expect(unitDef(b, 1, "pawn").hp).toBe(60);
+    expect(unitDef(b, 1, "pawn").hp).toBe(baseDef("pawn").hp);
   });
   it("draws only what the level allows, and lower ones still at level 3", () => {
     registerCards([card("one", []), card("three", [], { tier: 3 })]);
@@ -539,6 +568,23 @@ describe("the computer", () => {
     expect(alone("normal")).toBeGreaterThan(1.7);
     expect(alone("easy")).toBeGreaterThan(alone("normal"));
   });
+  it.each(["easy", "normal", "hard"] as const)("%s sends its first piece 3 to 5 seconds in, and is never quiet for much over 6 while its bar can pay", (skill) => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const b = newBattle(seed, [[], deckFor(seed)]);
+      const m = newBotMemory(seed + 500);
+      let first = 0;
+      let quiet = 0;
+      while (!b.over) {
+        const ev = step(b, botCommands(b, 1, skill, m));
+        const acted = ev.some((e) => (e.e === "sent" && e.kind !== "tiny") || e.e === "card");
+        if (acted && !first) first = b.tick;
+        quiet = acted ? 0 : b.sides[1].winding || b.sides[1].bar >= 5 * baseDef("pawn").notchCost ? quiet + 1 : quiet;
+        if (first) expect(quiet, `seed ${seed}, step ${b.tick}`).toBeLessThan(140);
+      }
+      expect(first, `seed ${seed}`).toBeGreaterThanOrEqual(60);
+      expect(first, `seed ${seed}`).toBeLessThanOrEqual(100);
+    }
+  });
   it("gets better with its level", () => {
     const wins = (a: BotSkill, c: BotSkill): number => Array.from({ length: 30 }, (_, i) => fight(i + 1, a, c)).filter((b) => b.over?.winner === 0).length;
     expect(wins("normal", "easy")).toBeGreaterThan(18);
@@ -547,13 +593,13 @@ describe("the computer", () => {
   it.each(PIECES)("isn't beaten by nothing but the %s, over and over", (piece) => {
     const spam = spammer(piece);
     let lost = 0;
-    for (let seed = 1; seed <= 24; seed++) {
+    for (let seed = 1; seed <= 48; seed++) {
       const b = newBattle(seed, [[], []]);
       const m = newBotMemory(seed + 500);
       while (!b.over && b.tick < 9000) step(b, [...spam(b, 0), ...botCommands(b, 1, "normal", m)]);
       if (b.over?.winner === 0) lost++;
     }
-    expect(lost).toBeLessThan(10);
+    expect(lost).toBeLessThan(20);
   });
   it("moves its arrow one file at a time at its own speed, for a card as for a piece", () => {
     for (const skill of ["easy", "normal", "hard"] as const) {
