@@ -176,6 +176,8 @@ export interface RunOpts {
   cheatShare: number;
   /** Nobody is released: each of STAY_RULES (anticheat-real/release-rule.ts) is read after every pool game, and when it would have released them first is kept (a prototype's comparison). */
   stay?: boolean;
+  /** Released by this one of STAY_RULES in place of the shipped release (a prototype's comparison). */
+  stayRule?: string;
   /** No pool at all (a review changes nothing about who they play): the counterfactual for ratings. */
   noPool?: boolean;
 }
@@ -519,7 +521,7 @@ export function runPool(lib: PoolLib): void {
                 const gs = [...games].sort((a, b) => b.at - a.at).map(stayGame);
                 p.stayAt ??= {};
                 for (const [name, rule] of Object.entries(STAY_RULES)) if (!p.stayAt[name] && rule(gs, rating)) p.stayAt[name] = [p.poolPlayed, day - p.poolDays.at(-1)! + slot / SLOTS];
-              } else if (read.action === "release") release(p, day);
+              } else if (o.stayRule ? STAY_RULES[o.stayRule]!([...games].sort((a, b) => b.at - a.at).map(stayGame), rating) : read.action === "release") release(p, day);
             } else {
               if (duelLevel(games, rating, now, dLock).level === "review") {
                 lock(p, day, "evidence");
@@ -560,6 +562,8 @@ export function runPool(lib: PoolLib): void {
     { ...base, name: "heavy", cheatShare: 0.1 },
     { ...base, name: "nopool", noPool: true },
     ...(process.env.POOL_RUNS?.split(",").includes("stay") ? [{ ...base, name: "stay", stay: true, cheatShare: 0.3 }] : []),
+    // (POOL_RULES="<a rule's name>;…": a run each, beside "today", in the same population: engine users 3 in 10, so each kind has enough.)
+    ...(process.env.POOL_RULES ? [{ ...base, name: "today", cheatShare: 0.3 }, ...process.env.POOL_RULES.split(";").map((stayRule, i) => ({ ...base, name: `rule${i}`, stayRule, cheatShare: 0.3 }))] : []),
   ];
   const only = process.env.POOL_RUNS ? new Set(process.env.POOL_RUNS.split(",")) : null;
   const dir = process.env.POOL_DIR ?? `${lib.root}packages/sim/.pool-runs/`;
