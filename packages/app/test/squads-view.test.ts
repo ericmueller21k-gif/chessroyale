@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { loadAllWords } from "../src/i18n/index.ts";
 import type { NetDuty, NetSquadsLobby, NetSquadsHalf, NetTeamClock, SquadsBlock, TokenUse } from "@chessroyale/chess/squads";
 import { START_FEN, applyMove, inCheck } from "@chessroyale/chess";
@@ -50,6 +50,7 @@ import {
 import { placeNameTags, type NameTagBox } from "../src/components/NameTags.tsx";
 import { SQUADS } from "@chessroyale/core";
 import { SquadsClient } from "../src/squads.ts";
+import { squadsExit } from "../src/screens/squads-exit.ts";
 
 /** A match as the client keeps it: two squads of four, `boards` boards, a half begun at t=0. */
 function match(over: Partial<LocalMatch> = {}, boards = 4): LocalMatch {
@@ -251,6 +252,61 @@ describe("Squads screens: jump to my next board, and who's watching (Oct 14)", (
     msg(welcome);
     msg(state({ a0: "e2e4" }, ["a0"]));
     expect(mine()).toEqual([]);
+  });
+
+  it("a decided match is landing while its last move is shown, and no more once that's done; one that goes on never is (Dec 31)", () => {
+    vi.useFakeTimers();
+    const c = new SquadsClient("ABCDE");
+    const msg = (m: object) => (c as any).onMessage({ now: Date.now(), ...m });
+    const any = () => c.landing(() => true);
+    // (The final, a half played: it goes on, or a side has won.)
+    const played = (seq: number, winner: 0 | null) => msg({ t: "half", key: "r0m0", seq, events: [], match: { ...match(), round: 2, state: "show", startsAt: Date.now() + 4500, result: winner === null ? null : { winner, points: [1, 0], reason: "points" } } });
+    played(0, null);
+    expect(any()).toBe(false);
+    played(1, 0);
+    expect([any(), c.landing((m) => m.round === 2), c.landing((m) => m.round === 0)]).toEqual([true, true, false]);
+    // (The lobby is at its results by then: leaving still works while the move is shown, your result standing. The results page has its own Home.)
+    let home = 0;
+    c.lobby = { phase: "results", squads: [], players: [] } as any;
+    const exit = () => squadsExit(c, { onHome: () => home++, onResign: () => expect.unreachable(), onAgain: () => undefined, party: false });
+    expect(exit()!.kind).toBe("leave");
+    exit()!.go();
+    expect(home).toBe(1);
+    vi.advanceTimersByTime(4600);
+    expect([any(), exit()]).toEqual([false, null]);
+    vi.useRealTimers();
+  });
+
+  it("a drawn final's last move is shown until the 6 s to pick a color begin, back after a reload too; an older server's (6 s from the move) comes at once (Dec 31)", () => {
+    vi.useFakeTimers();
+    const seen = (c: SquadsClient) => c.matches.get("r0m0")!.state;
+    const drawn = (c: SquadsClient, ms: number) =>
+      (c as any).onMessage({ now: Date.now(), t: "match", match: { ...match(), round: 2, state: "armageddon", startsAt: null, result: { winner: null, points: [0.5, 0.5], reason: "points" }, armageddonChoice: { chooser: 0, until: Date.now() + ms, colour: null } }, visible: {}, locked: [] });
+    const c = new SquadsClient("ABCDE");
+    drawn(c, 10_500);
+    expect(seen(c)).toBe("show");
+    vi.advanceTimersByTime(2000);
+    // (Said again as the choice is, by an app from before this; and the page of someone back just now.)
+    const back = new SquadsClient("ABCDE");
+    drawn(c, 8500);
+    drawn(back, 8500);
+    vi.advanceTimersByTime(2400);
+    expect([seen(c), seen(back)]).toEqual(["show", "show"]);
+    vi.advanceTimersByTime(200);
+    expect([seen(c), seen(back)]).toEqual(["armageddon", "armageddon"]);
+    const old = new SquadsClient("ABCDE");
+    drawn(old, 6000);
+    expect(seen(old)).toBe("armageddon");
+    vi.useRealTimers();
+  });
+
+  it("a page opened on the results knows it (what you earned isn't counted up again); one that played there doesn't (Dec 31)", () => {
+    const told = (...phases: string[]) => {
+      const c = new SquadsClient("ABCDE");
+      for (const phase of phases) (c as any).onMessage({ now: Date.now(), t: "lobby", lobby: { code: "ABCDE", phase, players: [], seats: 32, fillAt: null, filledAt: null, squads: [], bracket: [], rules: null, clocks: [], wallets: [] } });
+      return c.backAtEnd;
+    };
+    expect([told("results"), told("bracket", "results"), told("bracket")]).toEqual([true, false, false]);
   });
 
   it("the client keeps each board's viewers as the server says (a change, nobody, a full picture), and says what it shows only when that changes", () => {
