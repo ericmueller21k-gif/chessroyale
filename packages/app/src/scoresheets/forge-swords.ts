@@ -30,8 +30,6 @@ const mid = (s: string) => {
   const l = (SWORD_W - s.length) >> 1;
   return ".".repeat(l) + s + ".".repeat(SWORD_W - l - s.length);
 };
-/** A row with `s` starting at column `x`. */
-const at = (x: number, s: string) => (".".repeat(x) + s).padEnd(SWORD_W, ".");
 /** A symmetric run: its left half, mirrored. */
 const sym = (half: string) => half + [...half].reverse().join("");
 

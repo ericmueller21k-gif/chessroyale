@@ -140,7 +140,7 @@ const views = (frame: [number, number, number, number], pose: RiderViewDraft["po
 
 /* ---- trail: a splash of honey, and a small bubble that pops ---- */
 
-function Splash({ p2: _p2, f, n }: TrailProps) {
+function Splash({ f, n }: TrailProps) {
   const a = [1, 0.8, 0.5, 0.2][f] ?? 0;
   const s = n % 2 ? 1 : -1;
   return (

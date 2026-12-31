@@ -12,7 +12,7 @@ export type ClawSound = "coin" | "whir" | "grab" | "thud";
 const env = (t: number, at: number, attack: number, decay: number) => (t < at ? 0 : Math.min(1, (t - at) / attack) * Math.exp(-(t - at) / decay));
 
 /** A struck bit of metal at `at`: a few inharmonic partials ringing down. Silent before it's struck. */
-function ping(rate: number, at: number, base: number, decay: number): Voice {
+function ping(at: number, base: number, decay: number): Voice {
   const partials = [1, 2.76, 5.4];
   return (t) => {
     const age = t - at;
@@ -26,8 +26,8 @@ function ping(rate: number, at: number, base: number, decay: number): Voice {
 const SOUNDS: Record<ClawSound, (rate: number) => Float32Array> = {
   coin: (rate) => {
     const rattle = bandpass(rate, () => 3200, 2, noise(611));
-    const a = ping(rate, 0, 2100, 0.09);
-    const b = ping(rate, 0.11, 2350, 0.06);
+    const a = ping(0, 2100, 0.09);
+    const b = ping(0.11, 2350, 0.06);
     return render(rate, 0.5, (t) => a(t) + 0.7 * b(t) + 0.5 * env(t, 0.18, 0.02, 0.09) * (0.5 + 0.5 * Math.sin(2 * Math.PI * 38 * t)) * rattle(t));
   },
   whir: (rate) => {
@@ -38,7 +38,7 @@ const SOUNDS: Record<ClawSound, (rate: number) => Float32Array> = {
   grab: (rate) => {
     const click = bandpass(rate, () => 2600, 3, noise(613));
     const clicks = osc(rate, () => 24, (p) => (1 - p) ** 6);
-    const clunk = ping(rate, 0.26, 180, 0.07);
+    const clunk = ping(0.26, 180, 0.07);
     return render(rate, 0.5, (t) => (t < 0.26 ? clicks(t) * click(t) * 1.4 : 0) + 1.1 * clunk(t));
   },
   thud: (rate) => {

@@ -267,12 +267,6 @@ const rollAt = (t: number) => 3 * Math.cos(TAU * t);
 const swayAt = (t: number) => 2 * Math.sin(TAU * t);
 const rollOf = (anim: "idle" | "move", f: number) => (anim === "idle" ? idleAng(f) * 0.8 : rollAt(f / N));
 const swayOf = (anim: "idle" | "move", f: number) => (anim === "idle" ? 0 : swayAt(f / N));
-function rotP(x: number, y: number, deg: number): P {
-  const r = (deg * Math.PI) / 180;
-  const dx = x - VX;
-  const dy = y - VY;
-  return [VX + dx * Math.cos(r) - dy * Math.sin(r), VY + dx * Math.sin(r) + dy * Math.cos(r)];
-}
 const rollT = (deg: number) => `rotate(${deg.toFixed(2)} ${VX} ${VY})`;
 function wavyDisk(cx: number, cy: number, r: number, amp: number, waves: number, phase = 0): string {
   let d = "";

@@ -50,7 +50,7 @@ function inTri(px: number, py: number, a: number[], b: number[], c: number[]) {
   return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
 }
 
-// Shoulders: pink chest in his open brown vest, a gold star on the vest, a rope coil on his shoulder.
+// Shoulders: pink chest in his open brown vest, a gold star on the vest.
 const bodyMask: Mask = (x, y) => y >= 28 && Math.abs(x + 0.5 - C) <= 6 + (y - 28) * 1.6;
 const body = shape(5, 27, 30, 8, bodyMask, (x, y) => {
   const d = x + 0.5 - C;
@@ -61,11 +61,6 @@ const body = shape(5, 27, 30, 8, bodyMask, (x, y) => {
   if (Math.abs(d) < chest + 1) return "k";
   return d < -6 ? "j" : d > 6 ? "H" : "h";
 });
-const coilMask: Mask = (x, y) => {
-  const e = Math.hypot((x + 0.5 - 11) / 3.2, (y + 0.5 - 30.5) / 2.6);
-  return e < 1.25 && e > 0.35;
-};
-const coil = shape(6, 26, 11, 8, coilMask, (x, y) => (y + 0.5 < 30.5 ? (x < 11 ? "t" : "R") : x < 11 ? "R" : "r"));
 
 // Pointy pink ears, out from under the brim.
 const earMask = (s: number): Mask => (x, y) => {

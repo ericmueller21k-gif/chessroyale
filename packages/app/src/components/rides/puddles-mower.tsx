@@ -94,44 +94,6 @@ function Exhaust({ anim, f }: { anim: "idle" | "move"; f: number }) {
   );
 }
 
-/** Grass clippings: sprayed from the deck chute, up and back, settling on the ground (world-fixed). */
-const SPRAY = [
-  { vx: -5, vy: -19, rot: 20 },
-  { vx: -8, vy: -16, rot: -35 },
-  { vx: -2.5, vy: -21, rot: 70 },
-  { vx: -10, vy: -13, rot: 120 },
-];
-function Clippings({ f }: { f: number }) {
-  const out: preact.JSX.Element[] = [];
-  for (let b = 0; b < MOVE_N; b++) {
-    let a = f - b;
-    if (a < 0) a += MOVE_N;
-    if (a > 6) continue;
-    const born = b > f ? b - MOVE_N : b;
-    SPRAY.forEach((s, i) => {
-      const k = (b * 3 + i) % 5;
-      const vx = s.vx - k * 0.8;
-      const vy = s.vy + k * 0.8;
-      const G = 4.4;
-      const GROUND = 97;
-      // when it lands (frames after birth), from 94 + vy a + G a^2 = GROUND
-      const aLand = (-vy + Math.sqrt(vy * vy + 4 * G * (GROUND - 94))) / (2 * G);
-      const ae = Math.min(a, aLand);
-      const landed = a >= aLand;
-      const y = landed ? GROUND : 94 + vy * ae + G * ae * ae;
-      const x = 17 + born * STEP + (vx + STEP) * ae - f * STEP;
-      const rot = s.rot + a * 55 * (i % 2 ? -1 : 1);
-      const o = landed && a >= 5 ? 0.6 : 1;
-      out.push(
-        <g key={`${b}-${i}`} transform={`translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${landed ? 0 : rot})`} opacity={o}>
-          <path d="M-4.8 0.8 Q0 -3 4.8 -0.8 Q0 2.6 -4.8 0.8 Z" fill={i % 2 ? "#62c040" : CLIP} stroke={INK} stroke-linejoin="round" {...lw(1.2)} />
-        </g>,
-      );
-    });
-  }
-  return <g>{out}</g>;
-}
-
 function Back({ anim, f }: RiderProps) {
   const nod = anim === "idle" ? Math.sin((f / IDLE_N) * Math.PI * 2) * 7 : [-10, -4, 4, 8, 2, -6, -12, -8][f % 8]!;
   return (

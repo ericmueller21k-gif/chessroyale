@@ -38,7 +38,7 @@ const SHOWN_MOVES: readonly MoveId[] = ["strike", "play"];
 /** How long the display stands still between two moves (ms), at least and at most. */
 const REST_MS = [2200, 4800] as const;
 /** The frame every champion is drawn on, and how far his widest move reaches from his feet to the left, in its pixels. */
-const { w: W, h: H, foot: FOOT } = GOD_KING;
+const { w: W, h: H } = GOD_KING;
 const REACH = 60;
 
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -49,7 +49,7 @@ const crispNear = (want: number) => (crisp(want) < want * 0.75 ? crisp(want + 1 
 
 export function ChampionsTab() {
   const pictures = useMemo(() => new Pictures(), []);
-  const { profile } = useAccount();
+  useAccount();
   const shown = onShow(championsOwned(), adminTools()).join();
   // (One whose drawing fails is left out of the display: a champion never breaks a page.)
   const ids = useMemo(

@@ -85,7 +85,6 @@ import {
   type CrateLook,
   type ItemInstance,
   type ItemLook,
-  type ItemSlot,
   type WornSlot,
   type ItemStack,
   type LockerCopy,

@@ -21,7 +21,7 @@
  * hidden, stops it the same way) and stops the loop. Each end takes `DECLICK_S`, no more: a bare cut mid-wave clicks (the dozer's
  * loop begins at -0.19, its samples step 0.005 apart).
  */
-import { RIDE_SOUND, hunchessBase, type RideLoopSound, type RideStepSound } from "@chessroyale/core";
+import { RIDE_SOUND, hunchessBase, type RideLoopSound } from "@chessroyale/core";
 import { gameBus, isMuted, isPageHidden, loadAudioFile, onAudioRebuilt, onMuteChange } from "./sound.ts";
 import { RIDE_CELLS } from "./town/ride-cells.ts";
 import { BIRDIE_RIDE_LOOP, birdieSound } from "./characters/birdie-sounds.ts";

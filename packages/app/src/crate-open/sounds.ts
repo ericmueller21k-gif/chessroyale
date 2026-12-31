@@ -395,7 +395,7 @@ function impact(rate: number): Float32Array {
 }
 
 /** The shake's knocks, from just after the landing to the burst. */
-function shake(rate: number, T: Timeline, tier: ItemTier): Float32Array {
+function shake(rate: number, T: Timeline): Float32Array {
   const from = T.landAt / 1000 + 0.06;
   const out = new Float32Array(Math.ceil(rate * (T.burstAt / 1000 - from + 0.1)));
   // (boxShake works in the whole sequence's seconds: a timeline shifted so the shake starts at 0 here.)
@@ -435,7 +435,7 @@ function make(name: string, rate: number): Float32Array {
     return reelClack(rate, tick[2] === "a" ? 100 : 101, 1 - fast).map((v) => v * loud);
   }
   const [kind, tier] = name.split("-") as [string, ItemTier];
-  if (kind === "shake") return shake(rate, T, tier);
+  if (kind === "shake") return shake(rate, T);
   if (kind === "sting") return stingAlone(rate, tier);
   throw new Error(`no crate sound ${name}`);
 }

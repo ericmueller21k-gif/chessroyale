@@ -216,27 +216,6 @@ function endFlake(anim: string, f: number, step: number) {
     : null;
 }
 
-// snow kicked out left and right from the runners while sliding; dir -1 drifts up (away), +1 down (toward us)
-function EndPuffs({ f, dir }: { f: number; dir: number }) {
-  const out = [];
-  for (let k = 1; k <= 8; k++) {
-    const age = f - k;
-    if (age < 0 || age > 2) continue;
-    for (const s of [-1, 1]) {
-      const x = 50 + s * (27 + age * 6.5);
-      const y = 91 + dir * age * 1.8;
-      const r = 2.6 + age * 1.7;
-      out.push(
-        <g key={`${k}${s}`} opacity={age === 2 ? 0.75 : 1}>
-          <circle cx={x} cy={y} r={r} fill="#fff" stroke={INK} {...lw(1.6)} />
-          <circle cx={x + s * r * 0.95} cy={y + 1.5} r={r * 0.62} fill="#fff" stroke={INK} {...lw(1.6)} />
-        </g>,
-      );
-    }
-  }
-  return <g>{out}</g>;
-}
-
 // at the stop, a little spray flies off the two hooks
 function CurlSpray({ f }: { f: number }) {
   if (f !== 9 && f !== 10) return null;
@@ -253,7 +232,7 @@ function CurlSpray({ f }: { f: number }) {
   );
 }
 
-function FrontViewBack({ p, anim, f }: RiderProps) {
+function FrontViewBack({ p }: RiderProps) {
   return (
     <g>
       <Region

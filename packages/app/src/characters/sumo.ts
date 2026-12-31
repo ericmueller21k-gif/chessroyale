@@ -593,7 +593,6 @@ function lastStandFrame(name: "lastStand" | "lastStandAttacked"): (b: KingBeat, 
       const far = Math.max(0, Math.min(1, (i - first - 10) / (last - first - 20)));
       const tired = b.flame === "dim";
       const p: Pose = { ...BRACED, y: 5 + (b.bob ?? 0), lean: b.hit ? -2 : -4, phase: i, worn: b.cracks, eyes: b.hit ? "hurt" : "set", hit: b.hit, swell: !b.hit && i % 12 > 6 ? 1 : 0, lift: b.hit ? 3 : 2 };
-      const skid = b.hit ? dust(0.55, i, 50, 1, 2).filter(([x]) => x < OX + 60) : [];
       // (On the a-file of a phone he's by the screen's edge: he starts no further left than this, so his palm isn't cut.)
       const pushed = slid(draw(p, [...(b.hit ? slap([-6, 34], 7, 3, 7, i * 20) : []), ...(tired && !b.hit ? sweat(28, 14, (i % 4) / 4) : [])]), -1 + 9 * far);
       return inRing({ ...pushed, specks: [...pushed.specks!, ...(b.hit ? dust(0.55, i, 50, 1, 2) : [])] });

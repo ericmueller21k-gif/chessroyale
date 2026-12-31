@@ -120,7 +120,6 @@ const WING = ["y...", "gy..", "gPy.", ".gPy", ".GPg", "..Gg"];
 
 /** Which way her hair, skirt and cape go: standing, thrown back as she lunges, streaming up as she drops, trailing down as she leaps. */
 type Flow = "rest" | "swept" | "up" | "trail";
-const FLOWS: readonly Flow[] = ["rest", "swept", "up", "trail"];
 /** Her hair behind her, the locks on her right (our left) lighter. */
 const HAIR: Record<Flow, readonly (readonly [pts: readonly Bend[], ramp: string])[]> = {
   rest: [

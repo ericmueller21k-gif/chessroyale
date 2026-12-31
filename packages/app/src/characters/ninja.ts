@@ -7,7 +7,7 @@
  * into his Last Stand, spins them as a shield against the blows, and kicks himself back up. A pose is a set of joints (`Pose`), so
  * his arms, legs and nunchucks go anywhere. The strike leaves the free stick's end. The `black` look, his own secondary colors, recolors his garb only.
  */
-import { canvas, ellipse, poly, shade, toGrid } from "./paint.ts";
+import { canvas, ellipse, shade, toGrid } from "./paint.ts";
 import { lazyAnim, lieDown, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
 import { chromaLooks } from "./champion-chromas.ts";

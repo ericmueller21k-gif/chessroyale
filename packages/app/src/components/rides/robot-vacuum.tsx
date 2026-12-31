@@ -6,7 +6,6 @@ import { Region, LINE, lw, darken, lighten } from "../item-paint.tsx";
 /* Robo Vac: a round robot vacuum, low and flat, its shell the item's color, the pawn riding on its lid. A light that blinks while
    it waits and stays on while it cleans; a side brush that spins. */
 
-const IDLE_N = 4;
 const MOVE_N = 8;
 const PAWN_Y = -13;
 const CUT = 88;

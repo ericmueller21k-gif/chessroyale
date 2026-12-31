@@ -5,9 +5,9 @@
  * Forge all draw these.
  */
 import { useRef } from "preact/hooks";
-import { CRATE_SLOT, TRACKERS, etchingDef, slotsUsed, type EtchCounts, type EtchStat, type EtchTier, type Mover, type Taken } from "@chessroyale/core";
+import { TRACKERS, etchingDef, slotsUsed, type EtchCounts, type EtchStat, type EtchTier, type Mover, type Taken } from "@chessroyale/core";
 import type { EtchingView } from "../account.ts";
-import { Fit, FitWords, useFitLines } from "../components/Fit.tsx";
+import { FitWords, useFitLines } from "../components/Fit.tsx";
 import { Glyph } from "../components/Glyph.tsx";
 import { inEnglish, num, t, type Key } from "../i18n/index.ts";
 import { rich } from "../i18n/rich.ts";
@@ -80,9 +80,6 @@ export function EtchMark({ stat }: { stat: EtchStat }) {
     </span>
   );
 }
-
-/** A copy's etchings with what a game added to each (the end page's +N), by the etching's own id. */
-export type EtchPlus = Readonly<Record<string, EtchCounts>>;
 
 /** One of a Transcendent's three counts, "4,102 moves". */
 const Count = ({ k, n }: { k: Key; n: number }) => <FitWords words={t(k, { n, shown: num(n) })} en={inEnglish(k, { n, shown: "\0" })} drawn={rich(k, { shown: <b>{num(n)}</b> }, { n })} />;

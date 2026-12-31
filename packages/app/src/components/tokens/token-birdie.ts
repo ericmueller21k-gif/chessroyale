@@ -119,7 +119,6 @@ const capTop = (x: number) => (x < 15 ? 11.2 - ((x - 12) * 2) / 3 : x < 25 ? 9.2
 const cap = paint(10, 6, 21, 12, (x, y) => {
   if (!inside(x, y)) return null;
   const xc = x + 0.5;
-  const yc = y + 0.5;
   if (xc < 11.5 || xc > 29) return null;
   const top = Math.round(capTop(xc));
   const bot = Math.round(capBottom(xc)); // first row of the visor
