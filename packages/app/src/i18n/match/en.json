@@ -1,7 +1,6 @@
 {
   "match.you": "You",
   "match.leaveMatch": "Leave the match",
-  "match.bankTitle": "Your total time left (bank): +5 s every move, at most 30 s per move",
   "match.showLeaderboard": "Show the leaderboard",
   "match.statMove": "Move",
   "match.statFinal": "Final",
