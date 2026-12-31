@@ -36,7 +36,7 @@ const LATER: Record<string, (ms: DuelMove[], level: number) => DuelMove[]> = {
   "after 12": (ms) => without(ms, 12),
   "past move 14": (ms) => ms.filter((m) => m.ply >= 28),
 };
-const BARS = [2, 3, 4, 6];
+const BARS = [2, 3, 4, 6, 7.2];
 interface Out {
   /** The first game the live rules review; at each guard, the first game they do and the later moves agree; on the later moves alone. */
   first: Record<string, number | null>;
