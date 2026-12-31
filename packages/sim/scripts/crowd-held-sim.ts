@@ -364,24 +364,25 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const out = (b: By, by: number, least: number, late = by, most = least) =>
       b.n!.findIndex((n, m) => (n >= least && b.clear![m]! <= -by) || (n >= most && Math.min(b.late![m]!, b.tail![m]!) <= -late)) + 1;
     const LADDERS: Record<string, { stays: readonly (readonly number[])[]; again: typeof FIRST | typeof AGAIN }> = {
-      "a look a match": { stays: Array.from({ length: 9 }, () => [2.5, 40] as const), again: FIRST },
-      ladder: { stays: [[1.5, 25], [3.5, 60]], again: AGAIN },
-      "ladder, later picks strict": { stays: [[1.5, 25, 3.5, 60], [3.5, 60, 99]], again: AGAIN },
-      "quicker, later picks strict": { stays: [[1, 20, 3, 60], [3.5, 60, 99]], again: AGAIN },
+      "two steps": { stays: [[1.5, 25, 3.5, 60], [3.5, 60, 99]], again: AGAIN },
+      "one step, then a person": { stays: [[1.5, 25, 3.5, 60]], again: AGAIN },
+      "7.4 to 1, then a person": { stays: [[2, 30, 3.5, 60]], again: AGAIN },
+      "12 to 1, then a person": { stays: [[2.5, 40, 3.5, 60]], again: AGAIN },
     };
     for (const w of [...HONEST, ...APART, ...USERS].filter((x) => only.test(x.name)))
-      for (const stops of w.honest ? [false] : [false, true])
+      // (Goes on, stops at the first pooling, or plays by themselves in the pool only.)
+      for (const how of w.honest ? ["on"] : ["on", "stops", "off in the pool"])
         for (let i = 0; i < (w.honest ? nh : nu); i++) {
           const off = 60 * gauss();
           const line: Record<string, unknown> = {};
-          const first = Array.from({ length: L }, (_x, m) => play(w, off, m, POOLED, stops));
+          const first = Array.from({ length: L }, (_x, m) => play(w, off, m, POOLED, how !== "on"));
           for (const name of ["today", ...Object.keys(LADDERS)]) {
             const lad = LADDERS[name];
             let [m, pooled, stays, person] = [0, 0, 0, false];
             const ins: number[] = [];
             while (m < L) {
               stays++;
-              const stay = stays === 1 ? first : Array.from({ length: L - m }, (_x, k) => play(w, off, m + k, POOLED, stops));
+              const stay = stays === 1 ? first : Array.from({ length: L - m }, (_x, k) => play(w, off, m + k, POOLED, how !== "on"));
               let n = 0;
               if (lad) {
                 const rule = lad.stays[stays - 1];
@@ -397,7 +398,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
               ins.push(spent);
               m += spent;
               if (m >= L) break;
-              const open = Array.from({ length: L - m }, (_x, k) => play(w, off, m + k, PEOPLE, stops));
+              const open = Array.from({ length: L - m }, (_x, k) => play(w, off, m + k, PEOPLE, how === "stops"));
               let back = 0;
               if (lad) {
                 const b = readings(open.map((x) => x.ps), []).by;
@@ -407,7 +408,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
             }
             line[name] = { pooled, open: L - pooled, stays, person, ins };
           }
-          console.log(JSON.stringify({ k: w.name, h: w.honest, apart: APART.includes(w), stops, life: line }));
+          console.log(JSON.stringify({ k: w.name, h: w.honest, apart: APART.includes(w), how, stops: how === "stops", life: line }));
         }
   }
   if (mode === "town") {
