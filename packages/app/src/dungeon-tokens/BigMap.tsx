@@ -21,7 +21,7 @@ const GOLDEN = "#ffd84a";
 const GOAL = "#f3d36b";
 
 /** The part of the maze the big map shows: the tiles seen and where you stand, with a tile of margin, kept inside the maze. */
-export interface Box {
+interface Box {
   c0: number;
   r0: number;
   c1: number;
@@ -45,7 +45,7 @@ export function seenBox(p: Place, seen: string, at: Tile): Box {
 }
 
 /** Draws the big map of `run` on `cv`, its seen part (`seenBox`) fitted to `boxW` by `boxH` CSS px at `dpr`. Returns the tile's size (CSS px). */
-export function drawBigMap(cv: HTMLCanvasElement, p: Place, run: Run, boxW: number, boxH: number, dpr: number): number {
+function drawBigMap(cv: HTMLCanvasElement, p: Place, run: Run, boxW: number, boxH: number, dpr: number): number {
   const at = run.fight?.at ?? run.at;
   const b = seenBox(p, run.seen, at);
   const cols = b.c1 - b.c0 + 1;

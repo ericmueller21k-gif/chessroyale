@@ -215,7 +215,7 @@ export function saveRun(p: Place, r: Run): void {
 }
 
 /** The run with every tile within `DUNGEON_TOKENS.reveal` of `t` seen. */
-export function reveal(r: Run, p: Place, t: Tile): Run {
+function reveal(r: Run, p: Place, t: Tile): Run {
   const k = DUNGEON_TOKENS.reveal;
   let seen: string[] | null = null;
   for (let y = Math.max(0, t.r - k); y <= Math.min(p.d - 1, t.r + k); y++)

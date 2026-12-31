@@ -345,7 +345,7 @@ export const SLIDE_S = 0.45;
 const NEVER = 1e9;
 
 /** The arena's mesh, built once: triangles of [x, y, z, u, v, r, g, b, a]. */
-export function buildScene(): Float32Array {
+function buildScene(): Float32Array {
   const out: number[] = [];
   const v = (x: number, y: number, z: number, u: number, w: number, c: readonly number[], k: number) => out.push(x, y, z, u, w, (c[0]! / 255) * k, (c[1]! / 255) * k, (c[2]! / 255) * k, 1);
   const W = SCENE.white;
@@ -531,7 +531,7 @@ const SINK_M = SEAT_SINK * 0.62;
  * the banners flat on the arena wall (between the pillars) and on the gallery wall, hung by their rods' tops, swaying each
  * on its own phase.
  */
-export function buildFigures(f: CrowdArt["figures"]): Float32Array {
+function buildFigures(f: CrowdArt["figures"]): Float32Array {
   const out = new Float32Array((PILLAR_ANGLES.length + STATUE.angles.length + BANNERS.wall + BANNERS.gallery) * SI);
   let n = 0;
   const put = (fig: Figure, a: number, r: number, y: number, h: number, phase: number, flat: boolean) => {

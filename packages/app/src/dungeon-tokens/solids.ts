@@ -13,7 +13,7 @@ const FRONT = 0.93;
 const SIDE = 0.78;
 const BACK = 0.7;
 /** How tall each stands (tiles): the woods' floor is low, so the path behind it shows; the rest are a wall to a pawn, who shows over them. */
-export const WOODS_H = 0.26;
+const WOODS_H = 0.26;
 const BANK_H = 0.52;
 const FENCE_H = 0.54;
 const ICE_H = 0.56;

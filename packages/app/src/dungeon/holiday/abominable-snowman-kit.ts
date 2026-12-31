@@ -14,7 +14,7 @@ import { ABOMINABLE_SNOWMAN_ATTACK, ABOMINABLE_SNOWMAN_ATTACK_PER_SQUARE, ABOMIN
 import { bigSnowItem } from "./effects.ts";
 
 /** The name his roster entry's `kit` gives (packages/core/src/boss.ts), and BOSS_KITS' key for him. */
-export const ABOMINABLE_SNOWMAN_KIT_NAME = "Abominable Snowman";
+const ABOMINABLE_SNOWMAN_KIT_NAME = "Abominable Snowman";
 
 export const ABOMINABLE_SNOWMAN_KIT: BossKit = {
   // (His size and place in a phone's bar, measured from his art: npx tsx scripts/bar-fit.ts.)

@@ -19,8 +19,8 @@ const NEAR_X = 30;
 const K = kit(W, H);
 export const TEAM_GROUND = GROUND;
 /** The far reindeer's place from the near one's. */
-export const FAR_DX = 14;
-export const FAR_DY = -6;
+const FAR_DX = 14;
+const FAR_DY = -6;
 
 const PALETTE: Record<string, string> = {
   k: "#3a2616",

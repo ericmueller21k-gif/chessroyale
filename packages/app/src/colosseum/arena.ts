@@ -130,7 +130,7 @@ const HIGH_D = { min: 12, max: 32 } as const;
  * `pitch` as far as makes the board and its border take `share` of the lens's height (and no more than `wide` of its
  * width), through the lens that screen gets (fovFor).
  */
-export function highView(k: number, aspect: number, computer: boolean): View {
+function highView(k: number, aspect: number, computer: boolean): View {
   const a = (k * Math.PI) / 2;
   const fit = computer ? HIGH.computer : HIGH.phone;
   // (Aimed `ahead` meters past the board's middle, so the board sits low in the frame and the far wall and the lower stands
@@ -202,7 +202,7 @@ export const BLACK_VIEW = 9;
 export const HIGH_VIEW = 10;
 export const HIGH_VIEWS = 4;
 /** The views before the high views: the ones the bosses' seats were chosen against (Oct 30), so the high views move none. */
-export const FIRST_VIEWS = 10;
+const FIRST_VIEWS = 10;
 /** Whether view `i` is one of the four high views. */
 export const isHigh = (i: number): boolean => i >= HIGH_VIEW && i < HIGH_VIEW + HIGH_VIEWS;
 
@@ -383,7 +383,7 @@ export function squareXZ(sq: string): [number, number] {
 }
 
 /** A boss's seat and its sidekick's beside it: where each stands, and the seats (indices into `seats()`) they take from the pawns. */
-export interface BossSeat {
+interface BossSeat {
   boss: Seat;
   kid: Seat;
   taken: readonly number[];

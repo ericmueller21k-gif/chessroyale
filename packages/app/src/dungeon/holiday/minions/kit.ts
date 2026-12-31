@@ -9,7 +9,7 @@ import { lazyAnim } from "../../../characters/sprite.ts";
 
 export type Cv = string[][];
 
-export interface Kit {
+interface Kit {
   cv: () => Cv;
   put: (c: Cv, x: number, y: number, k: string) => void;
   /** A round: each pixel's key from where it lies in it (u, v from -1 to 1); null leaves the pixel as it is. */

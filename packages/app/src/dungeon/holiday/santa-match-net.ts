@@ -10,14 +10,14 @@ import { t } from "../../i18n/index.ts";
  */
 
 /** A seat in his match: a one-seat lobby only this account can sit in, joined as a party battle with this pass. */
-export interface SantaSeat {
+interface SantaSeat {
   lobby: string;
   pass: string;
   seat: number;
 }
 
 /** Why the server won't start his match now: one of yours is still on ("on"), or the day's matches are used up ("day"). */
-export interface SantaRefusal {
+interface SantaRefusal {
   limit: "on" | "day";
 }
 
@@ -25,7 +25,7 @@ export interface SantaRefusal {
  * In place of a match: this run lost to him in a match the device never heard the end of (the app closed during it, or on its result), and
  * `left` is the extra lives the server counts left (-1: the run is over). The maze shows that loss (DungeonTokens.tsx).
  */
-export interface SantaMissed {
+interface SantaMissed {
   left: number;
 }
 
@@ -72,7 +72,7 @@ export async function askSantaMatch(run: { id: number; lives: number }): Promise
 }
 
 /** Where the account's Claus Crate is: given, held for a person to look at the win, waiting for the run that got to him to be saved, or not won yet. */
-export type SantaPrize = "granted" | "held" | "waiting" | "open";
+type SantaPrize = "granted" | "held" | "waiting" | "open";
 
 /** Where it is now (GET /api/dungeon/santa), or null when the server can't be asked. */
 export async function santaPrizeNow(): Promise<SantaPrize | null> {

@@ -11,8 +11,8 @@
  */
 import type { Anim, Character, Grid, Part } from "../characters/sprite.ts";
 
-export const W_FRAME = 26;
-export const H_FRAME = 34;
+const W_FRAME = 26;
+const H_FRAME = 34;
 export const FOOT_X = 13;
 export const FOOT_Y = 33;
 
@@ -37,14 +37,14 @@ export const PALETTE: Record<string, string> = {
 };
 
 /** Template key -> palette key, per side. */
-export const WHITE_KEYS: Record<string, string> = {
+const WHITE_KEYS: Record<string, string> = {
   O: "k", 1: "W", 2: "w", 3: "c", 4: "C",
   T: "Y", U: "G", V: "g",
   R: "Y", S: "G", Q: "g",
   M: "G", N: "g",
   E: "k",
 };
-export const BLACK_KEYS: Record<string, string> = {
+const BLACK_KEYS: Record<string, string> = {
   O: "K", 1: "B", 2: "b", 3: "d", 4: "d",
   T: "Y", U: "G", V: "g",
   R: "Y", S: "G", Q: "g",
@@ -53,7 +53,7 @@ export const BLACK_KEYS: Record<string, string> = {
 };
 
 /** A row of body tones for an interior `n` pixels wide, lit from the left: highlight, light, mid, shade bands. */
-export function shadeRow(n: number): string {
+function shadeRow(n: number): string {
   let s = "";
   for (let i = 0; i < n; i++) {
     if (i === 0 || (n >= 9 && i === 1)) s += "1";
@@ -69,7 +69,7 @@ export function shadeRow(n: number): string {
  * the body's neck (`neck` px of interior) meeting a collar ring, the upper step, the lower step's top lip and its gold
  * band. Stamp it with its left edge at FOOT_X - (w - 1) / 2.
  */
-export function base(w: number, neck: number): string[] {
+function base(w: number, neck: number): string[] {
   const c = (w - 1) / 2;
   const n0 = c - (neck - 1) / 2;
   const row0: string[] = Array.from({ length: w }, (_, x) => (x >= 1 && x <= w - 2 ? "O" : "."));

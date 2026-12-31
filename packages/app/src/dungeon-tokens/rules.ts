@@ -14,7 +14,7 @@ export const PIECES: readonly Piece[] = ["pawn", "knight", "bishop", "rook", "qu
 /** A piece that can stand on a tile to be picked up (Eric, Dec 19: "a little knight rotating on a square"). */
 export type PickupPiece = "knight" | "bishop" | "rook" | "queen";
 /** The maze's letter for each piece standing on a tile to pick up (`MazeData.rows`). */
-export const PICKUP_LETTER: Readonly<Record<string, PickupPiece>> = { n: "knight", x: "bishop", r: "rook", q: "queen" };
+const PICKUP_LETTER: Readonly<Record<string, PickupPiece>> = { n: "knight", x: "bishop", r: "rook", q: "queen" };
 
 export interface Tile {
   c: number;
@@ -24,7 +24,7 @@ export type Dir = "N" | "E" | "S" | "W";
 const STEP: Record<Dir, readonly [number, number]> = { N: [0, 1], E: [1, 0], S: [0, -1], W: [-1, 0] };
 export const DIRS: readonly Dir[] = ["N", "E", "S", "W"];
 /** The way one four-way step from `a` to `b` goes (null: no step, or not one of the four ways). */
-export function dirOf(a: Tile, b: Tile): Dir | null {
+function dirOf(a: Tile, b: Tile): Dir | null {
   return DIRS.find((d) => b.c - a.c === STEP[d][0] && b.r - a.r === STEP[d][1]) ?? null;
 }
 /**
@@ -435,7 +435,7 @@ export function stopOf(piece: Piece, from: Tile, to: Tile, p: Place, b: Board): 
  * first (so the camera, looking north, shows you side by side), one tile at a time, four ways, never through your tile. A minion already
  * next to you (one of the four ways) stays where it is. `avoid`: tiles taken (the other of a pair: `walkUps`).
  */
-export function walkUp(p: Place, m: Tile, at: Tile, avoid: readonly Tile[] = []): Tile[] {
+function walkUp(p: Place, m: Tile, at: Tile, avoid: readonly Tile[] = []): Tile[] {
   if (Math.abs(m.c - at.c) + Math.abs(m.r - at.r) === 1) return [];
   const near: Tile[] = [];
   for (let dr = -1; dr <= 1; dr++)

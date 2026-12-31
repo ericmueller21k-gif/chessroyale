@@ -144,7 +144,7 @@ function snowbank(g: G, x0: number, y0: number) {
  * Santa's little workshop, seen from the path (72 by 62): a log cabin under a snowed-in red roof, a brick chimney, a green door with a
  * wreath between two candy-cane posts, a lit window each side, a string of lights under the eave, and snow drifted against its foot.
  */
-export function workshop(g: G, x0: number, y0: number) {
+function workshop(g: G, x0: number, y0: number) {
   const LOG = "#7a5230";
   const SEAM = "#5e3d22";
   const SNOW = "#f4f8fc";
