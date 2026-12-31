@@ -517,6 +517,9 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     a shared device, a device that lied), whether it waits for the deep check and why, and two reads when the deep check read it (each
     with the human-move check's summary, mistakes against a person's, think time, page switches, and every move: Maia's chance a person
     plays it, "a person almost never finds it", critical moments). The reviewer's API has `duel` (and `policy.duel`).
+  - **One-sided pairs** (Dec 31; [decision](../decisions/2026-12-31-one-sided-pairs.md); numbers `reports/one-sided-pairs.md`): the review page's `pairs`
+    tab lists two accounts with `duel.pairs.minGames` (15) rated games against each other in 30 days, one winning `minShare` (70%) or more and
+    `bar` (3) standard deviations above what their ratings said (anticheat `pairs.ts`, server `fairplay-pairs.ts`). Worked out as the tab opens; it opens no case and moves no level.
   - **Settling and the digest:** the schedule (`duelRun`) settles games past `programWaitHours` with what came, the oldest first, until
     it has spent its share of the run's D1 queries (`OPS.schedule`, [ops.md](ops.md)); the daily digest's 1 v 1 line (`duelDigestLine`) gives the flags, the games
     waiting to settle, the deep check's queue by tier and the games waiting for prices, with "⚠️" first when the oldest waits

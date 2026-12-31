@@ -8464,6 +8464,14 @@ export const FAIRPLAY = {
         rapid: { mean: [0.147, 2.921, -0.086, 0.586, 0.112, 0.562, 1.193], sd: [0.136, 4.507, 0.163, 0.159, 0.096, 0.253, 0.305] },
       } as Record<"bullet" | "blitz" | "rapid", { mean: readonly number[]; sd: readonly number[] }>,
     },
+    /**
+     * One-sided pairs (Dec 31; anticheat pairs.ts; reports/one-sided-pairs.md): two accounts with `minGames` rated games against each other in
+     * the last `days`, one of them scoring `bar` standard deviations or more above what the two ratings said before each game, and
+     * `minShare` of the points or more (without it, a coach who lets a much weaker pupil win a game in ten was listed up to 97% of the
+     * time). Shown on the review page's pairs tab and nothing more: no case, no level. `shown`: the most pairs it lists; `read`: the
+     * most it weighs.
+     */
+    pairs: { days: 30, minGames: 15, bar: 3, minShare: 0.7, shown: 100, read: 1000 },
   },
 } as const;
 
