@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { SOLO_ABANDON } from "@chessroyale/core";
 import { MOVE_PEAK } from "../packages/app/src/characters/synth.ts";
-import { test, aDeployLanded, asAdmin, bossAloneFromHome, endBattle, endGaps, engineTop, openSoloBoss, pickMove, showSoloCoins, submitMove, expectSameBoxes, xpIs } from "./helpers.ts";
+import { test, aDeployLanded, asAdmin, bossAloneFromHome, endBattle, endGaps, engineTop, openSoloBoss, pickMove, showSoloCoins, submitMove, expectSameBoxes } from "./helpers.ts";
 
 /**
  * XP and levels on the end screen (Eric, Nov 9: "after a game, it shows your meter bar and then it shows it like moving. I don't want it
@@ -74,6 +74,13 @@ const shortPhone = (page: Page) => page.viewportSize()!.width < 900 && page.view
 const colZoom = (page: Page) => page.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".results-top") ?? document.body).zoom) || 1);
 /** The end screen's rewards (data-es: wait, run, done). */
 const rewards = (page: Page) => page.getByTestId("es-rewards");
+
+/** Your account's XP, once it's loaded and the ?xp= switch has set it. */
+async function xpIs(page: Page, xp: number) {
+  // (The page's own account first: a request before its session cookie would make a second guest. helpers.ts, pageAccountId.)
+  await expect.poll(async () => (await page.context().cookies()).some((c) => c.name === "hc_session"), { timeout: 20_000 }).toBe(true);
+  await expect.poll(async () => ((await (await page.request.get("/api/me")).json()) as { xp?: number }).xp, { timeout: 20_000 }).toBe(xp);
+}
 
 test("a counted game with a level-up: the bar fills from the old XP to the new, never a jump, to the end and on from empty; nothing moves; home's level", async ({ page }, testInfo) => {
   test.setTimeout(3 * 60_000);

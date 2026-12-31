@@ -3,7 +3,7 @@ import { Chess, type Move } from "chess.js";
 import { POWER_FX } from "@chessroyale/chess";
 import { BOARD_SEL, anyOf, inText, test, watchFor, watchFrames, watchSpans, bossAloneFromHome, readsProfile } from "./helpers.ts";
 import { BIGBOY_LINES } from "../packages/app/src/characters/bigboy.ts";
-import { phase, play, powers, quietMove, squareAt, tap, yourMove, covered } from "./boss-battle.ts";
+import { phase, play, powers, quietMove, squareAt, tap, yourMove } from "./boss-battle.ts";
 
 /**
  * Big Boy, the baby boss, played alone on a phone and a computer with real taps: his snack before move 1 (he waddles
@@ -17,6 +17,17 @@ const soundsHeard = (p: Page) => p.evaluate(() => ((window as any).__soundLog ??
 
 /** quietMove's options here: `want`'s first, never onto his tower (that knocks it over); a minute for your move. */
 const offTower = (want: string[] = []) => ({ wait: { timeout: 60_000 }, want, byName: true, keep: (_: string, m: Move, powers: any) => m.to !== (powers?.tower?.square ?? null) });
+/** How opaque a canvas over the board is at a square's middle. */
+const covered = (page: Page, square: string, canvas: string) =>
+  squareAt(page, square).then((q) =>
+    page
+      .locator(canvas)
+      .first()
+      .evaluate((c: HTMLCanvasElement, [x, y]) => {
+        const r = c.getBoundingClientRect();
+        return c.getContext("2d")!.getImageData(Math.floor(((x! - r.left) / r.width) * c.width), Math.floor(((y! - r.top) / r.height) * c.height), 1, 1).data[3];
+      }, [q.x, q.y]),
+  );
 
 test("Big Boy's snack before move 1, your move's knock, and his tower's first block (no dots onto it), one more each turn", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(6 * 60_000);

@@ -3,7 +3,7 @@ import { Chess } from "chess.js";
 import { BOARD_SEL, createLobbyFromHome, test, watchFor, bossAloneFromHome , readsProfile } from "./helpers.ts";
 import { HOLLOW_LINES } from "../packages/app/src/characters/hollow.ts";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
-import { phase, play, playQuiet, powers, tap, yourMove, covered } from "./boss-battle.ts";
+import { phase, play, playQuiet, powers, squareAt, tap, yourMove } from "./boss-battle.ts";
 
 /**
  * Hollow, the Darkness boss, played alone on a phone and a computer with real taps: his first cover of the dark (the
@@ -21,6 +21,18 @@ const myPoints = (p: Page) => p.evaluate(() => (window as any).match.standings()
 /** Your move's clock has started (the board takes taps). */
 
 /** Plays a move with two taps (again if the board wasn't taking moves yet). */
+
+/** How opaque a canvas over the board is at a square's middle (255: it hides what's under it). */
+const covered = (page: Page, square: string, canvas: string) =>
+  squareAt(page, square).then((q) =>
+    page
+      .locator(canvas)
+      .first()
+      .evaluate((c: HTMLCanvasElement, [x, y]) => {
+        const r = c.getBoundingClientRect();
+        return c.getContext("2d")!.getImageData(Math.floor(((x! - r.left) / r.width) * c.width), Math.floor(((y! - r.top) / r.height) * c.height), 1, 1).data[3];
+      }, [q.x, q.y]),
+  );
 
 const empties = (fen: string, squares: string[]) => squares.filter((s) => !new Chess(fen).get(s as never));
 

@@ -1,6 +1,7 @@
+import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { BATTLE_TOWER, TICKET_STACK, TIER_WORDS, TOWER_SHOP, floorBossCount, floorTickets, pausedLine } from "@chessroyale/core";
-import { backStays, test, asAdmin, asServerAdmin, asSignedIn, submitMove, localSql, expectSameBoxes, pageAccountId } from "./helpers.ts";
+import { backStays, test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes, pageAccountId, matchScreens } from "./helpers.ts";
 import { expectDrawn } from "./pawn-drawn.ts";
 import { SEAL_BUY, SEAL_BUY_ITEM, SEAL_CLOSED, SEAL_HINT, SEAL_SELL, SEAL_SELL_ITEM, sealStart } from "../packages/app/src/town/seal-lines.ts";
 import { freezeLine } from "../packages/app/src/components/dice-lines.ts";
@@ -8,7 +9,6 @@ import { CLERK_COME_AGAIN } from "../packages/app/src/characters/tower-clerk-cli
 import { phase, playQuiet } from "./boss-battle.ts";
 import { frameStats, instrument } from "./perf-probe.js";
 import { memProbe } from "./mem-probe.js";
-import { STILLS, moves, floorNow, room, still, A_MOVE, intoTower, tapRoom, floorThenMatch } from "./tower-kit.ts";
 
 /**
  * Shared floors (two or three bosses: the split bar, powers, ults and moments): battle-tower-shared.spec.ts (split Dec 14 so the
@@ -24,8 +24,40 @@ import { STILLS, moves, floorNow, room, still, A_MOVE, intoTower, tapRoom, floor
  * a free leave before your 2nd move, and Continue after a reload; the champion's Last Stand on a floor. `STILLS=<dir>` writes the stills.
  */
 
+const STILLS = process.env.STILLS;
 const fen = (page: Page) => page.evaluate(() => (window as any).match?.phase?.board?.fen ?? null);
+const moves = (page: Page) => page.evaluate(() => (window as any).match?.boss?.crowdMoves ?? null);
+type Floor = { floor: number; mode: string; bosses: string[]; t: number | null; go: number | null; arrow: { to: string; x: number; y: number; a: number } | null } | null;
+const floorNow = (page: Page): Promise<Floor> => page.evaluate(() => (window as any).__towerFloor?.() ?? null);
+const room = (page: Page) => page.locator("canvas.town-shop-canvas");
 
+async function still(page: Page, name: string) {
+  if (!STILLS) return;
+  mkdirSync(STILLS, { recursive: true });
+  await page.screenshot({ path: `${STILLS}/${name}-${test.info().project.name}.png` });
+}
+
+
+/** playQuiet's options for a move of yours here: the first of these quiet openers the bosses' powers allow (runner), else a quiet one. */
+const A_MOVE = { wait: { settle: false }, from: "runner", want: ["e2e4", "d2d4", "g1f3", "b1c3", "e2e3", "d2d3", "c2c3", "h2h3", "a2a3"], timeout: false } as const;
+/**
+ * Into the tower's lobby from the street (its card's Go in). `fromHome`: from home, as a player comes (Eric's phone, Dec 9): home loads
+ * the match's chunk a moment after it shows, so its stylesheets go in before the town's (the order the menu's icons broke in); then Chess
+ * Town. (Its code in, `<html data-match-chunk>`, its stylesheets with it: not a file's name, which the build picks. Dec 11: the same
+ * stylesheet's file was named after another module once the match's code came in pieces.)
+ */
+async function intoTower(page: Page, query = "", fromHome = false) {
+  if (fromHome) {
+    await page.goto(`/?debug&pace=quick&sky=day${query}`);
+    await matchScreens(page);
+    await page.getByRole("main").getByRole("button", { name: "Chess Town", exact: true }).click();
+  } else await page.goto(`/town?debug&pace=quick&sky=day${query}`);
+  await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  const card = await tapInTown(page, "home", "tower", page.getByRole("dialog", { name: "Battle Tower", exact: true }));
+  await card.getByRole("button", { name: "Go in" }).click();
+  await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+  await expect(room(page)).toHaveAttribute("data-room", "tower");
+}
 
 /**
  * (Dec 9) Installed before the app: every shader program linked (`__links`), and each time the town's loading card comes up or goes
@@ -52,6 +84,25 @@ function cardProbe() {
     const line = el?.querySelector(".boss-loading-note")?.textContent;
     if (line && c.lines.at(-1) !== line) c.lines.push(line);
   }).observe(document, { childList: true, subtree: true, characterData: true });
+}
+
+/** A thing in the room tapped (its point as drawn, `__shopAt`) until its card shows. */
+async function tapRoom(page: Page, kind: "keeper" | "aside" | "pass", name: string, part?: "top" | "front") {
+  const card = page.getByRole("dialog", { name, exact: true });
+  await expect(async () => {
+    if (await card.isVisible()) return;
+    // (A door below the room's fixed view (the way down, on a phone) brought into it, as a drag there would.)
+    if (kind === "pass" && !(await page.evaluate(([k, p]) => (window as any).__shopAt?.(k, p) ?? null, [kind, part] as const))) {
+      await page.evaluate((p) => (window as any).__shopLook?.("pass", p), part);
+      await page.waitForTimeout(300);
+    }
+    const xy = await page.evaluate(([k, p]) => (window as any).__shopAt?.(k, p) ?? null, [kind, part] as const);
+    const cv = xy && (await room(page).boundingBox());
+    expect(xy && cv, `${kind} on screen`).toBeTruthy();
+    await page.mouse.click(cv!.x + xy!.x, cv!.y + xy!.y);
+    await expect(card).toBeVisible({ timeout: 8000 });
+  }).toPass({ timeout: 40_000 });
+  return card;
 }
 
 /** You walked onto square (c, r) of the room by a tap on its floor (its point as drawn, `__shopAt("square")`). */
@@ -83,6 +134,34 @@ async function heartsAre(at: ReturnType<Page["locator"]>, left: number) {
   await expect(at).toHaveAttribute("data-lives", String(left), { timeout: 20_000 });
   await expect(at.locator(".tw-heart")).toHaveCount(2);
   await expect(at.locator(".tw-heart.spent")).toHaveCount(2 - left);
+}
+
+/** The floor room of floor `n`, its bosses out and walking in, then its match. */
+async function floorThenMatch(page: Page, n: number, bosses: number) {
+  await expect.poll(async () => (await floorNow(page))?.floor ?? null, { timeout: 30_000 }).toBe(n);
+  const f = (await floorNow(page))!;
+  expect(f.mode).toBe("fight");
+  expect(f.bosses).toHaveLength(bosses);
+  // (Its number on its walls; its bosses walking out of the elevator: a still mid-walk.)
+  await expect.poll(async () => (await floorNow(page))?.t ?? 0, { timeout: 10_000 }).toBeGreaterThan(1200);
+  await still(page, `floor-${n}-walk-in`);
+  // (This floor's match in play: its bosses the floor's. `window.match` keeps the last match after you leave one (App.tsx sets it,
+  // never clears it), so a floor left mid-play read "play" before the next floor's match was even made; main's run on Nov 26
+  // (227ad6a, desktop) then measured the board during the intro and caught it swapped for the play screen's, null.)
+  const ids = [...f.bosses].sort();
+  await expect
+    .poll(
+      () =>
+        page.evaluate((ids) => {
+          const m = (window as any).match;
+          const b = m?.boss;
+          const now: string[] = (b?.side ? b.side.bosses.map((x: { id?: string }) => x.id) : [b?.id]).slice().sort();
+          return m?.phase?.kind === "play" && JSON.stringify(now) === JSON.stringify(ids);
+        }, ids),
+      { timeout: 90_000, message: `floor ${n}'s match (${ids.join(", ")}) in play` },
+    )
+    .toBe(true);
+  await expect(page.locator(".tw-strip, .tw-col-title").first()).toContainText(`Floor ${n}`);
 }
 
 test("the back gesture over the clerk's \"Forfeit your game in progress?\" is its Cancel, and nothing under it asks (Dec 22)", { tag: "@phone-only" }, async ({ page }) => {

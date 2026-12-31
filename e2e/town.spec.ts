@@ -1,7 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { BOTS, STATUES, TABLES, TOWN_LINES } from "../packages/app/src/town/world.ts";
 import { BOARD_SEL, aDeployLanded, tapInTown, test, townTap, townTapPoint, watchFor } from "./helpers.ts";
-import { watchErrors, canvas, you, toBabur, openCard, type BotRow, bots, tapAt } from "./town-kit.ts";
 
 /**
  * The person cards' look, rides and an item that plays: town-looks.spec.ts (split Dec 14 so the two run side by side in CI).
@@ -35,6 +34,17 @@ test.beforeEach(async ({ page }) => {
     });
   });
 });
+
+/** Every page error and console error of a test: none may happen. */
+function watchErrors(page: Page) {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  return errors;
+}
+
+const canvas = (p: Page) => p.locator("canvas.town-canvas");
+const you = async (p: Page) => (await canvas(p).getAttribute("data-you"))!.split(",").map(Number) as [number, number];
 
 /** How many distinct colors a sample of the canvas holds (a blank or one-color canvas has one or two). */
 const colors = (p: Page) =>
@@ -315,6 +325,40 @@ test("/town?fps: anyone sees the frame-rate pill with a number (no admin needed,
   await expect(canvas(page)).toHaveAttribute("data-crowd", "50", { timeout: 10_000 });
   await expect(pill).toHaveText(/^\d+ fps · \d+\.\d ms$/, { timeout: 10_000 });
 });
+
+/** Where to tap Babur (or his circus; or another boss, `id`) now, in the page; null while he isn't drawn. */
+async function tapPoint(p: Page, kind: "boss" | "home", id = "tiger") {
+  const xy = await p.evaluate(([k, i]) => (window as unknown as { __townAt?: (k: string, id: string) => { x: number; y: number } | null }).__townAt?.(k, i) ?? null, [kind, id] as const);
+  if (!xy) return null;
+  const cv = (await canvas(p).boundingBox())!;
+  return { x: cv.x + xy.x, y: cv.y + xy.y };
+}
+/**
+ * Brings Babur's Circus into view: it's often there from the start; else its chip glides the camera to it. (The click goes to the
+ * chip itself, in the page: the chips slide along the edge while the camera follows your walk (after a tap on a table, say), so a
+ * click at where the chip was a moment before landed on the map, walked you there and called off the glide: the flaky "the circus
+ * comes into view: null", Nov 2.)
+ */
+async function toBabur(p: Page, id = "tiger", home = "Babur's Circus") {
+  if (await tapPoint(p, "home", id)) return;
+  // (A home without its chip on the edge just now, as Folio's on a phone: the camera glides there, as the chip would.)
+  // (Found and clicked in one step, Nov 23: counting the chip and then clicking it raced its slide off the edge as the camera moved,
+  // and the click waited 15 s for a chip that was gone: the flaky town.spec:1244 on a computer.)
+  await p.evaluate(
+    ([name, i]) => {
+      const chip = document.querySelector<HTMLElement>(`[aria-label="${name}"]`);
+      if (chip) chip.click();
+      else (window as unknown as { __townGlide?: (id: string) => void }).__townGlide?.(i);
+    },
+    [`Go to ${home}`, id] as const,
+  );
+  expect(await townTapPoint(p, "home", id, 20_000), `${home} comes into view (the glide landed)`).not.toBeNull();
+}
+/**
+ * Taps Babur or his circus until its card opens (helpers.ts tapInTown: the view held still; he may stroll a step between the look and the
+ * tap; a tap that met someone else first, Babur strolling in front of his home, opened their card: closed first).
+ */
+const openCard = (p: Page, kind: "boss" | "home", name: string, id = "tiger") => tapInTown(p, kind, id, p.getByRole("dialog", { name, exact: true }));
 
 /**
  * The average color of the canvas round a test hook's point (`__townAt(kind, id)`: a lamp's glass, a home's lit pixel),
@@ -691,6 +735,12 @@ test("the tables' boards (Eric, Oct 27): one bot sitting waits (a green ring und
 
 // ---------------- Playing a town bot (Oct 27, Eric; docs/areas/town-square.md, "Playing a bot") ----------------
 
+type BotRow = { name: string; at: string; table: number; moving: boolean; home: boolean; anim: "idle" | "walk" | "sit" | "wave" | null };
+const bots = (p: Page) => p.evaluate(() => (window as unknown as { __townBots: () => BotRow[] }).__townBots());
+/** A tap on a bot or a table, on the frame its point was read from (`townTap`: a bot strolling past moved off a point read a few frames before). */
+const tapAt = async (p: Page, kind: "bot" | "table", id: number) => {
+  expect(await townTap(p, kind, id, 5000), `${kind} ${id} is drawn`).toBe(true);
+};
 const sideOf = async (p: Page) => (await p.locator(".dv-strip.dv-you").getAttribute("data-side")) as "w" | "b";
 /** A move by two taps on the game's board. */
 async function tapMove(p: Page, uci: string) {
