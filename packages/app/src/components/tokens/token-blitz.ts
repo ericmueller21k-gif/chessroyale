@@ -1,41 +1,8 @@
 // Copied as drawn from the art branch `claude/boss-art` (scripts/boss-art/out/token-blitz/token-blitz.ts at af90ecb4, approved Nov 1):
-// the file and its export keep the art's name (TOKEN_BLITZ); only the import line and its name ("Dash token": Eric, Nov 3) changed.
+// the file and its export keep the art's name (TOKEN_BLITZ); only the import line and its name ("Dash token": Eric, Nov 3) changed, and what every token's
+// coin shares is coin.ts's.
 import type { Character, Frame, Speck } from "../../characters/sprite.ts";
-
-const C = 20; // the coin's middle (pixel corner)
-const rad = (x: number, y: number) => Math.hypot(x + 0.5 - C, y + 0.5 - C);
-const inside = (x: number, y: number) => rad(x, y) < 13.6;
-
-type Fn = (x: number, y: number) => string | null;
-function paint(x0: number, y0: number, w: number, h: number, fn: Fn) {
-  const grid: string[] = [];
-  for (let y = y0; y < y0 + h; y++) {
-    let row = "";
-    for (let x = x0; x < x0 + w; x++) row += fn(x, y) ?? ".";
-    grid.push(row);
-  }
-  return { part: { grid }, at: [x0, y0] as const };
-}
-
-// The coin: gold rim with rivets, a dark inner ring, the navy middle (the crest's own build).
-const disc = paint(0, 0, 40, 40, (x, y) => {
-  const dx = x + 0.5 - C;
-  const dy = y + 0.5 - C;
-  const r = Math.hypot(dx, dy);
-  if (r > 18.4) return null;
-  if (r > 15) {
-    const lit = (-dx - dy) / (r * Math.SQRT2);
-    const a = Math.atan2(dy, dx);
-    const step = Math.PI / 4;
-    const near = Math.abs(a / step - Math.round(a / step)) * step * r < 0.6;
-    if (near && r > 16.2 && r < 17.3) return "O";
-    if (r > 17.6) return lit < -0.4 ? "O" : "Y";
-    return lit > 0.35 ? "y" : lit < -0.45 ? "O" : "Y";
-  }
-  if (r > 14.2) return "k";
-  if (y >= 27) return "n";
-  return "N";
-});
+import { C, disc, glint, inside, paint, rad, W } from "./coin.ts";
 
 // Shoulders: the teal track jacket with its orange panels and collar.
 const body = paint(6, 27, 28, 8, (x, y) => {
@@ -128,7 +95,6 @@ const cap = paint(10, 7, 20, 10, (x, y) => {
   return lit > 0.85 ? "p" : lit < 0.15 ? "Q" : "c";
 });
 
-const W = (part: string, at: readonly [number, number]) => ({ part, x: at[0], y: at[1] });
 const layers = [
   W("disc", disc.at),
   W("body", body.at),
@@ -138,17 +104,6 @@ const layers = [
   W("head", head.at),
   W("cap", cap.at),
 ];
-
-// A glint riding round the rim: four steps from the top left, then rest.
-function glint(deg: number): Speck[] {
-  const a = deg * (Math.PI / 180);
-  const r = 16.7;
-  const at = (da: number): [number, number] => [Math.floor(C + r * Math.cos(a + da)), Math.floor(C + r * Math.sin(a + da))];
-  const [x, y] = at(0);
-  const [x1, y1] = at(0.09);
-  const [x2, y2] = at(-0.09);
-  return [[x1, y1, "y"], [x2, y2, "y"], [x, y - 2, "y"], [x, y + 2, "y"], [x - 2, y, "y"], [x + 2, y, "y"], [x, y - 1, "M"], [x, y + 1, "M"], [x - 1, y, "M"], [x + 1, y, "M"], [x, y, "M"]];
-}
 
 const BLINK: Speck[] = [14, 15, 16, 23, 24, 25].flatMap((x) => [[x, 19, "k"], [x, 20, "f"], [x, 18, "f"]] as Speck[]);
 const frame = (ms: number, specks: Speck[] = []): Frame => ({ layers, ms, specks });
