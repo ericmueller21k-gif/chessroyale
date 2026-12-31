@@ -17,6 +17,16 @@ const leaves = (page: Page) => {
   page.on("request", (r) => void (r.isNavigationRequest() && r.frame() === page.mainFrame() && went.push(r.url())));
   return went;
 };
+/** The page looked at again, and the paid answer it asks for heard by the page itself: the coin count it reads with it is on the screen. */
+const lookAndHear = async (page: Page, coins: number) => {
+  await page.route("**/api/me", async (r) => {
+    const res = await r.fetch();
+    const me = (await res.json()) as { shop: { coins: number } };
+    await r.fulfill({ response: res, json: { ...me, shop: { ...me.shop, coins } } });
+  });
+  await look(page);
+  await expect(page.locator(".coins-count")).toHaveText(String(coins));
+};
 
 test("Pay turns the card into a window with Stripe's form, its script asked for only then; paid, the window closes and the coins show in place, once; one Back after it leaves the pop-up", async ({ page }) => {
   const refused: string[] = [];
@@ -277,9 +287,7 @@ test("an earlier payment's late answer never takes the open form away: it's told
   await pay.click();
   await expect(form.locator("#pay")).toBeVisible();
   at.offline = false;
-  const heard = page.waitForResponse("**/api/buy/paid");
-  await look(page);
-  await (await heard).finished();
+  await lookAndHear(page, 201);
   await expect(lead).not.toHaveText("200 coins added.");
   await expect(form.locator("#pay")).toBeVisible();
   await expect(reveal).toHaveCount(0);
@@ -312,6 +320,137 @@ test("an earlier payment's late answer never takes the open form away: it's told
   await form.locator("#pay").click();
   await reveal.getByRole("button", { name: "OK" }).click();
   await expect(page.getByText("Your refundable balance is always in your profile.")).toBeVisible();
+});
+
+test("the first purchase's words are owed until they're read: its answer still on its way as the next payment's form closes, they come once, after the coins, whichever answer is first and whether or not the next is paid", async ({ page }) => {
+  const at = await till(page.context());
+  await named(page, "Pat");
+  const { pay, msg, form, x, box, lead, reveal } = await openCard(page);
+  const words = page.locator(".coin-first");
+  /** The first purchase paid as its form is closed, the next one's form open, and the first's answer asked for but held: sends it. */
+  const between = async () => {
+    await pay.click();
+    await expect(form.locator("#pay")).toBeVisible();
+    const one = `cs_test_window${at.checkouts.length}`;
+    at.first = one;
+    at.offline = true;
+    at.paid.add(one);
+    await x.click();
+    await openCard(page, true);
+    await pay.click();
+    await expect(msg).toHaveText(BUY_LINES.wentThrough);
+    await pay.click();
+    await expect(form.locator("#pay")).toBeVisible();
+    let send = () => {};
+    at.slow = { session: one, until: new Promise<void>((r) => (send = r)) };
+    at.offline = false;
+    const asked = page.waitForRequest("**/api/buy/paid");
+    await look(page);
+    expect((await asked).postDataJSON()).toEqual({ session: one });
+    return async () => {
+      // (Heard by the page: the count is read again before it's told.)
+      const read = page.waitForResponse("**/api/me");
+      send();
+      await (await read).finished();
+    };
+  };
+  const once = async () => {
+    await expect(words).toContainText("Your refundable balance is always in your profile.");
+    await words.getByRole("button", { name: "OK" }).click();
+    await expect(words).toHaveCount(0);
+    await look(page);
+    await expect(reveal).toHaveCount(0);
+    await expect(words).toHaveCount(0);
+  };
+
+  // The first's answer, then the next's: the next one's coins, then the words.
+  let send = await between();
+  const two = `cs_test_window${at.checkouts.length}`;
+  let next = () => {};
+  const held = new Promise<void>((r) => (next = r));
+  await page.route("**/api/buy/paid", async (r) => ((r.request().postDataJSON() as { session: string }).session === two && (await held), r.fallback()));
+  at.paid.add(two);
+  await form.locator("#pay").click();
+  await expect(box).toHaveCount(0);
+  await send();
+  await expect(words).toHaveCount(0);
+  next();
+  await expect(reveal).toHaveAttribute("data-total", "200");
+  await expect(words).toHaveCount(0);
+  await reveal.getByRole("button", { name: "OK" }).click();
+  await once();
+
+  // The next's first, its coins read already: the words come with the late answer.
+  await openCard(page, true);
+  send = await between();
+  at.paid.add(`cs_test_window${at.checkouts.length}`);
+  await form.locator("#pay").click();
+  await reveal.getByRole("button", { name: "OK" }).click();
+  await expect(words).toHaveCount(0);
+  await send();
+  await once();
+
+  // The next closed without paying: the words all the same, and never over its form.
+  await openCard(page, true);
+  send = await between();
+  await x.click();
+  await expect(box).toHaveCount(0);
+  await expect(lead).not.toHaveText(BUY_LINES.paidPending);
+  await send();
+  await once();
+});
+
+test("two payments' answers close together: a reveal that takes another's place counts its own coins; one replaced as it was asked about says its coins in the line box, with no reveal", async ({ page }) => {
+  const at = await till(page.context());
+  await named(page, "Pat");
+  const { pay, msg, form, x, box, lead, reveal } = await openCard(page);
+  const hold = (session: string) => {
+    let send = () => {};
+    at.slow = { session, until: new Promise<void>((r) => (send = r)) };
+    return () => send();
+  };
+  /** The next Buy after one that was paid: Pay says so, and the next press opens a form. */
+  const nextForm = async () => {
+    await openCard(page, true);
+    await pay.click();
+    await expect(msg).toHaveText(BUY_LINES.wentThrough);
+    await pay.click();
+    await expect(form.locator("#pay")).toBeVisible();
+  };
+  // Paid as Stripe says; its answer is still on its way as the next form is closed.
+  let send = hold("cs_test_window1");
+  await pay.click();
+  at.paid.add("cs_test_window1");
+  await form.locator("#pay").click();
+  await expect(lead).toHaveText("Checking your payment…");
+  await nextForm();
+  await x.click();
+  await expect(box).toHaveCount(0);
+  await expect(lead).toHaveText("");
+  send();
+  await expect(lead).toHaveText("200 coins added.");
+  await expect(reveal).toHaveCount(0);
+
+  // Both paid as their forms were closed, two packs: the first's reveal is open as the second's takes its place.
+  await openCard(page, true);
+  await pay.click();
+  await expect(form.locator("#pay")).toBeVisible();
+  const [one, two] = [at.checkouts.length, at.checkouts.length + 2].map((n) => `cs_test_window${n}`) as [string, string];
+  at.offline = true;
+  at.paid.add(one);
+  await x.click();
+  await nextForm();
+  at.offline = false;
+  await lookAndHear(page, 401);
+  at.coins = { [two]: 1100 };
+  at.paid.add(two);
+  send = hold(two);
+  await x.click();
+  await expect(reveal).toHaveAttribute("data-total", "200");
+  send();
+  await expect(reveal).toHaveAttribute("data-total", "1100");
+  await expect(reveal).toHaveAttribute("data-cr", "done");
+  await expect(page.getByTestId("coin-reveal-total")).toHaveText("1,100");
 });
 
 test("Chess Town never counts you away while Stripe's form is open over it, typing in it or in your bank's app; closed, the away clock starts again", async ({ page }) => {

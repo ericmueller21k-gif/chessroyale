@@ -58,18 +58,22 @@ export function HistoryNav({
   total,
   clock,
   extra,
+  taken,
 }: {
   view: ReturnType<typeof useHistoryView>;
   total: number;
   clock?: ComponentChildren;
   extra?: ComponentChildren;
+  /** The pieces each side has taken, beside the arrows (Captured.tsx TakenSide). */
+  taken?: readonly [left: ComponentChildren, right: ComponentChildren];
 }) {
   const moveNo = (p: number) => `${Math.ceil(p / 2)}${p % 2 === 1 ? "" : "…"}`;
   return (
-    <div class={`history-nav ${view.browsing ? "browsing" : ""}`}>
+    <div class={`history-nav ${view.browsing ? "browsing" : ""}${taken ? " with-taken" : ""}`}>
       <button type="button" class="nav-btn" aria-label={t("match.previousMove")} disabled={view.ply === 0} onClick={() => view.go(view.ply - 1)}>
         <Chevrons back />
       </button>
+      {taken?.[0]}
       <div class="nav-middle">
         {view.browsing ? (
           <button type="button" class="history-label" onClick={() => view.live()} aria-label={t("match.backToLiveLabel")}>
@@ -80,6 +84,7 @@ export function HistoryNav({
         )}
         {extra}
       </div>
+      {taken?.[1]}
       <button type="button" class="nav-btn" aria-label={t("match.nextMove")} disabled={!view.browsing} onClick={() => view.go(view.ply + 1)}>
         <Chevrons />
       </button>

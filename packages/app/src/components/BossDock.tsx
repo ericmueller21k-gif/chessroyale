@@ -37,6 +37,7 @@ import { TowerItemIcon } from "./TowerItemIcon.tsx";
 import { Glyph, type GlyphId } from "./Glyph.tsx";
 import { usePane } from "../pane.ts";
 import type { Taken } from "../captures.ts";
+import { ACROSS_CLASS } from "../tablet-across.ts";
 import { TakenSide } from "./Captured.tsx";
 import { useStartDelay } from "./Timed.tsx";
 
@@ -233,7 +234,7 @@ export function BossDock(props: BossDockProps) {
     warmSounds(["kingCant", "bannerStart", ...GOD_KING_MADE]);
     warmChampion();
   }, []);
-  // (Two boards' rows have none yet. In Hollow's Lights out the status takes the row: their line's room stays.)
+  // (Two boards have theirs on each board's edge: TakenLine. In Hollow's Lights out the status takes the row: their line's room stays.)
   const sides = taken && boss && !pane && !wide ? taken : null;
   const row = (
       <div class={`history-nav boss-dock-main${view?.browsing ? " browsing" : ""}${wide ? " wide" : ""}`}>
@@ -645,8 +646,11 @@ function ClockPlus({ inc, since, anchor }: { inc: number; since: number; anchor:
       const el = ref.current;
       const r = anchor.current?.getBoundingClientRect();
       if (!el || !r) return;
-      el.style.setProperty("--px", `${r.right}px`);
-      el.style.setProperty("--py", `${r.top}px`);
+      // (From the page's own corner: on a tablet on its side the page is moved down the window, this with it.)
+      const root = document.documentElement;
+      const page = root.classList.contains(ACROSS_CLASS) ? root.getBoundingClientRect() : { left: 0, top: 0 };
+      el.style.setProperty("--px", `${r.right - page.left}px`);
+      el.style.setProperty("--py", `${r.top - page.top}px`);
       // (At the clock's own digit size.)
       el.style.setProperty("--plus-size", getComputedStyle(anchor.current!).fontSize);
     };
