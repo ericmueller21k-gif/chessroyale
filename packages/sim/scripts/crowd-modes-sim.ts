@@ -27,8 +27,8 @@ function alone(game: Pos[], color: number, pl: Player, m: number, every: number)
       const own = pl.kind.person === "sf" ? sfPick(pos, elo) : maiaPick(pos, elo, pl.kind.person === "likeliest");
       const move = pl.kind.engine?.(pos, own, pl.rate, out.length) ?? own;
       pos.fixed ??= fixedPrices(pos, model);
-      const h = { judge: { ...pos.fixed.judge, room: pos.fixed.judge.shape }, deep: { ...pos.fixed.deep, room: pos.fixed.deep.shape } };
-      out.push({ c: { judge: classOf(pos, "judge", move), deep: classOf(pos, "deep", move) }, h });
+      const h = { judge: { ...pos.fixed.judge, room: pos.fixed.judge.shape }, deep: { ...pos.fixed.deep, room: pos.fixed.deep.shape }, either: { ...pos.fixed.either, room: pos.fixed.either.shape } };
+      out.push({ c: { judge: classOf(pos, "judge", move), deep: classOf(pos, "deep", move), either: classOf(pos, "either", move) }, h });
     });
   return out;
 }

@@ -7,7 +7,7 @@
  */
 import { readFileSync } from "node:fs";
 import { FAIRPLAY } from "@chessroyale/core";
-import { D, GRID, MODEL_FILE, PRICES, READS, classOf, fitModel, gauss, matchTable, recordOf, reseed, rng, roomChances, roomDifficulty, shapeMean, table, type Models, type Pos, type Read, type Room, type RoomPick } from "./crowd-room-sim.ts";
+import { D, GRID, MODEL_FILE, PRICES, READS, classOf, fitModel, gauss, matchTable, perRead, recordOf, reseed, rng, roomChances, roomDifficulty, shapeMean, table, type Models, type Pos, type Read, type Room, type RoomPick } from "./crowd-room-sim.ts";
 
 const files = process.argv[2]!.split(",");
 const n = Number(process.argv[3] ?? 200);
@@ -73,7 +73,7 @@ if (process.argv[5] === "real") {
   const fitOn = positions.filter((_, i) => i % 2 === 0);
   test = positions.filter((_, i) => i % 2 === 1);
   const roomsOf = (read: Read): Room[] => fitOn.flatMap((p) => [0, 1, 2].map(() => { const r = room(p); return { x: p.x, rs: r.rs, cs: r.ms.map((m) => classOf(p, read, m)) }; }));
-  model = { judge: fitModel(roomsOf("judge"), 3), deep: fitModel(roomsOf("deep"), 3) };
+  model = perRead((read) => fitModel(roomsOf(read), 3));
 }
 console.log(`${all.length} positions, ${all.reduce((t, p) => t + p.ans.length, 0)} real answers; ${test.length} read (${test.filter((p) => p.theory).length} known theory); the judge's best is the deep check's in ${Math.round((100 * test.filter((p) => p.cheat[0] === p.best).length) / test.length)}%`);
 console.log("model", JSON.stringify(model, (_k, v) => (typeof v === "number" ? Math.round(v * 100) / 100 : v)));
@@ -93,7 +93,8 @@ function pick(p: Real, r: ReturnType<typeof room>, move: string): RoomPick {
 }
 
 // How often real people of each strength play the read's best, against what the room says they would.
-console.log("\nreal people's chance of the deep check's best / its top 3 or near, by strength: actual (the room's; the shape's)");
+const SHOW = (process.env.SHOW ?? "either") as Read;
+console.log("\nreal people's chance of the read's best / its top 3 or near, by strength: actual (the room's; the shape's)");
 for (const elo of [1000, 1200, 1400, 1600, 1800, 2000, 2200]) {
   const t = [0, 0, 0, 0, 0, 0];
   let k = 0;
@@ -103,11 +104,11 @@ for (const elo of [1000, 1200, 1400, 1600, 1800, 2000, 2200]) {
     if (!m) continue;
     const x = pick(p, room(p), m);
     k++;
-    const [ro, sh] = [x.h.deep.room, x.h.deep.shape];
-    t[0]! += x.c.deep === 0 ? 1 : 0;
+    const [ro, sh] = [x.h[SHOW].room, x.h[SHOW].shape];
+    t[0]! += x.c[SHOW] === 0 ? 1 : 0;
     t[1]! += ro[g * 4]!;
     t[2]! += sh[g * 4]!;
-    t[3]! += x.c.deep <= 1 ? 1 : 0;
+    t[3]! += x.c[SHOW] <= 1 ? 1 : 0;
     t[4]! += ro[g * 4]! + ro[g * 4 + 1]!;
     t[5]! += sh[g * 4]! + sh[g * 4 + 1]!;
   }

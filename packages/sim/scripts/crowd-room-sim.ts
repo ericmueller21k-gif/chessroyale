@@ -95,6 +95,7 @@ export const loss = (pos: Pos, move: string) => Math.max(0, (pos.bestExp - (pos.
 /** A pick as a read has it: 0 its best move, 1 its next two or near the best, 2 good, 3 a mistake (the losses are the judge's). */
 export const classOf = (pos: Pos, read: Read, move: string): number => {
   const l = loss(pos, move);
+  if (read === "either" && move === pos.top[0]) return 0;
   const top = read === "judge" ? pos.top : pos.cheat;
   return move === top[0] ? 0 : top[1] === move || top[2] === move || l <= FAIRPLAY.signals.foundLoss ? 1 : l <= FAIRPLAY.duel.goodLoss ? 2 : 3;
 };
@@ -212,12 +213,13 @@ export function roomChances(a: readonly (readonly [number, number])[], d: number
 /** Who the honest chances come from: the room's answers, the position's shape alone (no room), or Maia's price at each strength. */
 export const PRICES = ["room", "shape", "maia"] as const;
 export type Price = (typeof PRICES)[number];
-/** Whose moves the picks are read against: the round's judge (its numbers are there already) or the deep re-check. */
-export const READS = ["judge", "deep"] as const;
+/** Whose moves the picks are read against: the round's judge (its numbers are there already), the deep re-check, or the best move of either (two engines a player's own may side with). */
+export const READS = ["judge", "deep", "either"] as const;
 export type Read = (typeof READS)[number];
+export const perRead = <T>(f: (read: Read) => T): Record<Read, T> => ({ judge: f("judge"), deep: f("deep"), either: f("either") });
 /** An engine user's chances of a read's classes (its best; its next two or near; good; a mistake), and of one on an engine's 2nd or 3rd. */
-const ENGINE: Record<Read, number[]> = { judge: [0.72, 0.25, 0.02, 0.01], deep: [0.76, 0.21, 0.02, 0.01] };
-const SECOND: Record<Read, number[]> = { judge: [0.11, 0.63, 0.1, 0.16], deep: [0.05, 0.8, 0.07, 0.08] };
+const ENGINE: Record<Read, number[]> = { judge: [0.72, 0.25, 0.02, 0.01], deep: [0.76, 0.21, 0.02, 0.01], either: [0.88, 0.1, 0.01, 0.01] };
+const SECOND: Record<Read, number[]> = { judge: [0.11, 0.63, 0.1, 0.16], deep: [0.05, 0.8, 0.07, 0.08], either: [0.16, 0.7, 0.07, 0.07] };
 /** One counted pick as the record reads it: its class, a person's chances at each strength by each price, an engine user's (best move; 2nd or 3rd). */
 export interface RoomPick {
   c: Record<Read, number>;
@@ -275,7 +277,7 @@ export function fixedPrices(pos: Pos, model: Models): NonNullable<Pos["fixed"]> 
     shape: table((d) => roomChances(model[read].prior.map((w, t) => [shapeMean(w, pos), model[read].sd[t]! ** 2] as const), d, model[read])),
     maia: table((d) => maiaChances(pos, read, d)),
   });
-  return { judge: of("judge"), deep: of("deep") };
+  return { judge: of("judge"), deep: of("deep"), either: of("either") };
 }
 /** Maia's chances of the classes at a strength (past its 2600: a little more each 100). */
 function maiaChances(pos: Pos, read: Read, d: number): number[] {
@@ -347,8 +349,8 @@ function playTeam(game: Pos[], color: 0 | 1, seats: Seat[], model: Models | null
     const tally = new Map<string, number>();
     for (const p of picks) tally.set(p.move, (tally.get(p.move) ?? 0) + 1);
     const rs = picks.map((p) => D(p.s.rating));
-    const cs = { judge: picks.map((p) => classOf(pos, "judge", p.move)), deep: picks.map((p) => classOf(pos, "deep", p.move)) };
-    const ys = { judge: [0, 1, 2].map((k) => cs.judge.map((c) => (c <= k ? 1 : 0))), deep: [0, 1, 2].map((k) => cs.deep.map((c) => (c <= k ? 1 : 0))) };
+    const cs = perRead((read) => picks.map((p) => classOf(pos, read, p.move)));
+    const ys = perRead((read) => [0, 1, 2].map((k) => cs[read].map((c) => (c <= k ? 1 : 0))));
     let noted = false;
     picks.forEach((p, i) => {
       p.s.score += avg - p.l;
@@ -377,7 +379,7 @@ function playTeam(game: Pos[], color: 0 | 1, seats: Seat[], model: Models | null
         const a = mod.prior.map((w, t) => roomDifficulty(shapeMean(w, pos), mod.sd[t]!, mod.slope[t]!, rs, ys[read][t]!, i));
         h[read] = { room: table((d) => roomChances(a, d, mod)), ...pos.fixed[read] };
       }
-      p.s.room.push({ c: { judge: cs.judge[i]!, deep: cs.deep[i]! }, h });
+      p.s.room.push({ c: perRead((read) => cs[read][i]!), h });
     });
     if (k + 1 === CUT_AFTER[cut]) {
       const order = alive.sort((a, b) => a.score - b.score || rng() - 0.5);
@@ -457,15 +459,13 @@ if (isMain && process.argv[2] === "fit") {
   const out: Record<string, Models> = {};
   for (const person of ["sf", "maia", "mixed"] as const) {
     reseed(11);
-    const rooms: Room[] = [];
-    const deeps: Room[] = [];
+    const rooms = perRead((): Room[] => []);
     // (Half the rooms weaker, half stronger, so the slope isn't one room strength's.)
     for (let i = 0; i < 240; i++) playMatch(games[i % games.length]!, [], 0, 1, { person, mean: i % 2 ? 1300 : 1800, sd: 350 }, null, (p, rs, cs) => {
-        rooms.push({ x: p.x, rs, cs: cs.judge });
-        deeps.push({ x: p.x, rs, cs: cs.deep });
+        for (const read of READS) rooms[read].push({ x: p.x, rs, cs: cs[read] });
       });
-    out[person] = { judge: fitModel(rooms, 3), deep: fitModel(deeps, 3) };
-    console.log(person, rooms.length, "rooms", JSON.stringify(out[person], (_k, v) => (typeof v === "number" ? Math.round(v * 1000) / 1000 : v)));
+    out[person] = perRead((read) => fitModel(rooms[read], 3));
+    console.log(person, rooms.deep.length, "rooms", JSON.stringify(out[person], (_k, v) => (typeof v === "number" ? Math.round(v * 1000) / 1000 : v)));
   }
   writeFileSync(MODEL_FILE, JSON.stringify(out));
 }
