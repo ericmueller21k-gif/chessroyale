@@ -41,6 +41,12 @@ const ANSWERS: Readonly<Record<PieceId | "tiny", readonly PieceId[]>> = {
   broker: ["fork", "pawn", "queen"],
   tiny: ["pawn", "fork"],
 };
+/** Many of one kind at once: what gets the most out of it. A knight goes over pawns, and a clock or a fork takes several with it. */
+const CROWDS: Readonly<Partial<Record<PieceId | "tiny", readonly PieceId[]>>> = {
+  pawn: ["knight", "fork", "knight", "clock"],
+  tiny: ["fork", "knight"],
+  rook: ["knight", "bishop"],
+};
 /** What it attacks with, and how often each comes up. A rook goes with a hand behind it, and pawns go in twos. */
 const ATTACKS: readonly (readonly [PieceId, number])[] = [
   ["pawn", 5], ["passer", 4], ["knight", 4], ["bishop", 4], ["rook", 3], ["queen", 2], ["king", 3], ["jester", 3], ["fork", 3], ["broker", 3], ["clock", 1],
@@ -150,6 +156,18 @@ function attack(b: Battle, side: Side, keep: number, memory: BotMemory, pick: Pi
   const lost = b.units.find((u) => u.side === side && unitDef(b, side, u.kind).points >= 3 && (u.wind < 25 || u.dir !== forward(side)) && farFrom(u, side) > 1500);
   if (lost && pick(3) > 0 && s.bar >= 1500) return [{ piece: "hand", file: fileOf(lost.x), notches: notchesTo(b, side, "hand", farFrom(lost, side) / SQUARE + 1) }];
   let at = pick(ATTACKS.reduce((n, [, w]) => n + w, 0));
+  // Many of one kind coming: what beats that kind, on the file with the most of them.
+  const crowd = crowdOf(b, side);
+  if (crowd && !memory.want && pick(100) < 60) {
+    const answers = CROWDS[crowd.kind] ?? ANSWERS[crowd.kind].slice(0, 2);
+    const piece = (memory.want = answers[pick(answers.length)]!);
+    const notches = notchesTo(b, side, piece, 8);
+    if (s.bar >= unitDef(b, side, piece).notchCost * notches + keep / 2) {
+      memory.want = null;
+      return [{ piece, file: crowd.file, notches }];
+    }
+    return [];
+  }
   const piece = (memory.want ??= ATTACKS.find(([, w]) => (at -= w) < 0)![0]);
   const notches = notchesTo(b, side, piece, 8);
   const cost = unitDef(b, side, piece).notchCost * notches;
@@ -165,6 +183,17 @@ function attack(b: Battle, side: Side, keep: number, memory: BotMemory, pick: Pi
   if (piece === "rook") return [first, { piece: "hand", file, notches: notchesTo(b, side, "hand", 7) }];
   if (piece === "pawn" && pick(2)) return [first, first];
   return [first];
+}
+
+/** The kind the other side has at least four of on the board, and the file they're thickest on. */
+function crowdOf(b: Battle, side: Side): { kind: PieceId | "tiny"; file: number } | null {
+  const kinds = new Map<UnitKind, Unit[]>();
+  for (const u of b.units) if (u.side !== side && !isHero(u.kind) && !has(u, "hidden")) kinds.set(u.kind, [...(kinds.get(u.kind) ?? []), u]);
+  let most: Unit[] = [];
+  for (const us of kinds.values()) if (us.length > most.length) most = us;
+  if (most.length < 4) return null;
+  const files = Array.from({ length: FILES }, (_, f) => most.filter((u) => fileOf(u.x) === f).length);
+  return { kind: most[0]!.kind as PieceId | "tiny", file: files.indexOf(Math.max(...files)) };
 }
 
 /** The card that would do the most right now, on the file where it does it, if any is worth its cost. */

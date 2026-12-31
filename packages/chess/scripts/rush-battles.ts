@@ -3,7 +3,7 @@
  * For tuning: npx tsx packages/chess/scripts/rush-battles.ts [battles, 40] [bar.perStep=20 pieces.rook.hp=250 ... to try numbers]
  */
 import { RUSH } from "@chessroyale/core";
-import { baseDef, botCommands, newBattle, newBotMemory, PIECES, step, type Battle, type BotSkill, type Command, type PieceId, type Side } from "../src/rush/index.ts";
+import { baseDef, botCommands, deckFor, newBattle, newBotMemory, PIECES, step, type Battle, type BotSkill, type Command, type PieceId, type Side } from "../src/rush/index.ts";
 import { notchesFor } from "../test/rush-duel.ts";
 
 const N = Number(process.argv[2] ?? 40);
@@ -29,8 +29,8 @@ export const spammer = (piece: PieceId): Player => (b, side) => {
 };
 interface Tally { sent: number; out: number; home: number; faded: number; points: number }
 const tally: Record<string, Tally> = {};
-function battle(seed: number, up: Player, down: Player, count = false): Battle {
-  const b = newBattle(seed, [[], []]);
+function battle(seed: number, up: Player, down: Player, count = false, cards = true): Battle {
+  const b = newBattle(seed, cards ? [deckFor(seed), deckFor(seed + 500)] : [[], []]);
   const of = (k: string): Tally => (tally[k] ??= { sent: 0, out: 0, home: 0, faded: 0, points: 0 });
   while (!b.over && b.tick < 9000) {
     const sides = new Map(b.units.map((u) => [u.id, u.side]));
@@ -44,17 +44,18 @@ function battle(seed: number, up: Player, down: Player, count = false): Battle {
   }
   return b;
 }
-function set(name: string, up: (seed: number) => Player, down: (seed: number) => Player, count = false): void {
-  const bs = Array.from({ length: N }, (_, i) => battle(i + 1, up(i + 1), down(i + 501), count));
+function set(name: string, up: (seed: number) => Player, down: (seed: number) => Player, count = false, cards = true): void {
+  const bs = Array.from({ length: N }, (_, i) => battle(i + 1, up(i + 1), down(i + 501), count, cards));
   const mins = bs.map((b) => b.tick / 1200).sort((p, q) => p - q);
   const wins = bs.filter((b) => b.over?.winner === 0).length;
   const avg = (side: Side): string => (bs.reduce((n, b) => n + b.sides[side].points, 0) / N).toFixed(1);
   console.log(name.padEnd(20), `first wins ${String(Math.round((100 * wins) / N)).padStart(3)}%`, `points ${avg(0)}:${avg(1)}`, `minutes ${mins[0]!.toFixed(1)} / ${mins[N >> 1]!.toFixed(1)} / ${mins[N - 1]!.toFixed(1)}`);
 }
 for (const k of ["easy", "normal", "hard"] as const) set(`${k} v ${k}`, (s) => computer(k, s), (s) => computer(k, s), k === "normal");
+set("without cards", (s) => computer("normal", s), (s) => computer("normal", s), false, false);
 set("normal v easy", (s) => computer("normal", s), (s) => computer("easy", s));
 set("hard v normal", (s) => computer("hard", s), (s) => computer("normal", s));
 console.log("\nnormal v normal: a piece's part");
 for (const [k, t] of Object.entries(tally).sort(([, p], [, q]) => q.points - p.points)) console.log(k.padEnd(8), `sent ${String(t.sent).padStart(4)}  across ${Math.round((100 * t.out) / t.sent)}%  went home ${Math.round((100 * t.home) / t.sent)}%  faded ${Math.round((100 * t.faded) / t.sent)}%  points a battle ${(t.points / N).toFixed(1)}`);
 console.log("");
-for (const p of PIECES) set(`only ${p}`, () => spammer(p), (s) => computer("normal", s));
+for (const p of PIECES) set(`only ${p}`, () => spammer(p), (s) => computer("normal", s), false, false);

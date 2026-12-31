@@ -10039,11 +10039,16 @@ export const RUSH = {
   /** A clock's burst: the other side's pieces within `reach` lose `damage`. */
   clock: { reach: 1300, damage: 90 },
   /** A fork zaps every `every` steps: what it touches and every piece of the same kind and side within `link` of one already zapped. */
-  fork: { every: 12, damage: 24, link: 1250 },
+  fork: { every: 12, damage: 30, link: 1250 },
   /** A hand gives each friend it touches this many notches, once. */
   hand: { notches: 3 },
   /** A broker leaves a tiny pawn with `notches` of wind every `every` steps. */
   broker: { every: 70, notches: 5 },
+  /**
+   * A hero a card drops: a notch takes it `perNotch` thousandths of a square, and every `every` steps it strikes the other side's pieces on
+   * its file for `damage`. `plain`: one with no build of its own (packages/chess/src/rush/heroes.ts).
+   */
+  hero: { perNotch: 700, every: 80, damage: 20, plain: { points: 5, speed: 26, push: 50, hp: 300, hit: 3 } },
   /**
    * The computer. `think`: steps between two decisions. `sees`: steps before it notices a piece you sent. `aim`: steps its arrow takes to
    * the next file. `wrong`: how often (percent) it answers with the wrong piece or a file off. `keep`: the bar it saves for an answer before
