@@ -77,7 +77,7 @@ export async function stockCrates(sql: Sql, userId: string, crate: string, n: nu
 let shared = 0;
 /**
  * A 1 v 1 game between two accounts, kept as a slim row (no moves): they shared a match, so a cheating report between them counts
- * (fairplay.ts SHARED_MATCH, Dec 3).
+ * (fairplay.ts reviewIfReported, Dec 3).
  */
 export async function sharedGame(sql: Sql, a: string, b: string, at = 1): Promise<void> {
   await sql.run(

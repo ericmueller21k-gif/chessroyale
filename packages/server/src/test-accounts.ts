@@ -14,7 +14,7 @@
  *
  * A test account: the email `<name>@test.hunchess` (no such domain: no mail, no sign-in by code) and `users.test` = 1. It plays as
  * anyone does, with normal play's rewards and nothing granted. Public rankings leave it out (`users.test`: the "Top N%" in
- * accounts.ts, 1 v 1's top places in ranked-schema.ts), and its reports never ask for the deep check (fairplay.ts, askDeep).
+ * accounts.ts, 1 v 1's top places in ranked-schema.ts), and its reports never put anyone in review (fairplay.ts, reviewIfReported).
  * Only a test account is ever signed in to here: an address on a real account is refused.
  */
 import { cleanName, createSession, d1Sql, ensureSchema, getUser, type Sql, type User } from "./accounts.ts";

@@ -1073,11 +1073,11 @@ describe("residents: fair play records them and never acts", () => {
     for (const email of ["a@example.com", "b@example.com", "c@example.com"]) expect((await reportPlayer(sql, (await signedIn(sql, email)).user, res.id, "Cheating", null, T0)).ok).toBe(true);
     expect(await sql.all("SELECT id FROM reports WHERE target = ?", res.id)).toHaveLength(3);
     expect(await caseOf(sql, res.id)).toBeNull();
-    // (Report rows from residents, however they came, count for nothing, and a cheating report opens no case.)
+    // (Report rows from residents, however they came, never count toward a review.)
     const others = await Promise.all(["Res Two", "Res Three"].map(async (n) => (await make(n)).body.id));
     for (const r of others) await sql.run("INSERT INTO reports (reporter, target, reason, at) VALUES (?, ?, 'Cheating', ?)", r, fresh.user.id, T0);
     await reportPlayer(sql, (await signedIn(sql, "d@example.com")).user, fresh.user.id, "Cheating", null, T0 + 1);
-    expect(await caseOf(sql, fresh.user.id)).toBeNull();
+    expect((await caseOf(sql, fresh.user.id))?.status).toBe("watch");
   });
 
   it("evasion never touches a resident (a banned account's device), and a resident is never pooled", async () => {

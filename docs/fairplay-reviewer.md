@@ -91,7 +91,7 @@ the same bar as automatic bans (`policy.levels`), from matches the deep re-check
   recaptures or obvious threats the crowd simply missed in a time scramble).
 - Supporting signs (never enough alone): think times that don't follow difficulty (`summary.timeCorr` near 0 or below,
   hard finds in under 5 s), look-aways on the moves that matched the engine, a strength far above the player's own
-  history (`summary.parts.jump`).
+  history (`summary.parts.jump`), several independent cheating reports.
 - Check the "hard" finds yourself: a forced reply, an only move or a recapture the judges' `gap` and `crowdFound` call hard may be
   obvious (those numbers come from players' devices).
 - Reason: the numbers, in one or two sentences, e.g. "2 deep-checked matches: evidence 11.4, 84% of 19 counted moves
@@ -142,8 +142,8 @@ moves near the engine's best in positions where a person at their level rarely f
 recaptures come quickly and some moves come at once, while a relay spends about the same time on everything). It never flags anyone:
 over ten games it told marked players from clean ones too weakly, so it's a fact for you, and a bad connection or a slow phone changes
 timing too, so weigh it last.
-**The deep check** (`duels[].deep`, `signals.deep`): the full network on our residents' host reads the new games of a
-player at watch or review, a player's games past Maia's range after a cheating report, and some others, over the move played, the judge's best and the moves Maia gives a person a real chance.
+**The deep check** (`duels[].deep`, `signals.deep`): the full network on our residents' host reads reported games, the new games of a
+player at watch or review, and some others, over the move played, the judge's best and the moves Maia gives a person a real chance.
 Within Maia's range its numbers replace the devices' for the games it read; past the range a game it read is read both ways and the
 higher level stands (`signals.read` says "deep" when its read made the level). A strong honest
 player's games read lower there than on the devices' numbers; an engine user's read higher. **Past Maia's range** (`signals.above`): a
@@ -153,8 +153,7 @@ games, and whether the deep check read every one, `deep`, which has lower bars; 
 player plays more like an engine). At watch there, the newest of those games goes to the deep check. Calibration stops at about 2900. Moves in
 known opening theory (masters' lines and named openings) are never scored. Past it, memorized preparation still reads as engine moves at
 any rating: a prepared player's evidence piles up in the first moves after the game leaves theory, while an engine user's runs through
-the whole game, so look at where in the game their best moves come. A cheating report opens nothing by itself:
-it asks for the deep check, and the games decide.
+the whole game, so look at where in the game their best moves come. A report still opens a review.
 Never clear one while its games wait for the deep check (`check.want`) and only the devices' read is there: keep it in review for a
 person. Clear when the deep-checked games read as a person's (misses outside the engine's top three, mistakes of 5+ points) or the
 evidence rests on a handful of games. While a game's moves wait to be priced, the level stays where it was. A note "1 v 1: their level

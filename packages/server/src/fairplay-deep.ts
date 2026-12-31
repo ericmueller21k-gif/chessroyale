@@ -16,7 +16,7 @@ import { legalMoves, stockfishRefuses } from "@chessroyale/chess";
 import { FAIRPLAY } from "@chessroyale/core";
 import { matchSignals, referenceStrength, skipReason, type FairMove, type FairSummary } from "@chessroyale/anticheat";
 import { databaseDown, type Sql } from "./accounts.ts";
-import { LINKED_SQL, PLACED, RELEASE_WATCH, relevel, type CaseMailer } from "./fairplay.ts";
+import { LINKED_SQL, RELEASE_WATCH, relevel, type CaseMailer } from "./fairplay.ts";
 import { moveGroups } from "./judges.ts";
 import { counted } from "./query-count.ts";
 
@@ -160,8 +160,7 @@ async function lookKept(sql: Sql, now: number): Promise<number> {
  * One scheduled run: matches waiting for the deep re-check (queueDeep: every match still kept of a player with a
  * flagged match or an open case), cases in review, players on the closer watch after a Release (fairplay.ts RELEASE_WATCH) and accounts
  * linked to a pooled one (LINKED_SQL), and any match at `deep.fullScore`, first and at any hour, the rest only off-peak (`all` ignores the hours: an admin asking): next the
- * matches a pooled player's one look reads (LOOK_JOIN), the oldest first whoever's, then the rest of watch's, the pool's and those a cheating report
- * asked for (fairplay.ts askDeep), the newest first. While
+ * matches a pooled player's one look reads (LOOK_JOIN), the oldest first whoever's, then the rest of watch's and the pool's, the newest first. While
  * a look waits, its share of the day is kept for it (lookKept), and off-peak its matches go before all others until that's spent, so it
  * never waits for good. When a search gets no answer, KNOWN is asked, then the position again: KNOWN silent too, the server is down, so the
  * run ends and nothing is counted; the position alone silent, its match has had a try and is passed over for the run (at most `failTries`
@@ -187,7 +186,7 @@ export async function deepCheckRun(db: Sql, search: DeepSearch, now: number, opt
   let kept = await lookKept(sql, now);
   const rows = await sql.all<QueueRow & { status: string | null; watched: number; look: number; stuck: number }>(
     `SELECT m.id, m.user_id, m.played_at, m.moves, ${FAILED_SQL("m")} AS stuck, c.status, ${watched} AS watched, look.user_id IS NOT NULL AS look ${QUEUE_SQL} ${opts.userId ? "AND m.user_id = ?2" : ""}
-     ORDER BY stuck, CASE WHEN ${FAILED_SQL("m")} THEN random() END, ${quiet && kept ? "look.user_id IS NULL, " : ""}CASE WHEN c.status = 'review' OR watched THEN 0 WHEN look.user_id IS NOT NULL THEN 1 WHEN c.status IN ('watch', 'pool') OR ${PLACED("m.user_id", now)} THEN 2 ELSE 3 END,
+     ORDER BY stuck, CASE WHEN ${FAILED_SQL("m")} THEN random() END, ${quiet && kept ? "look.user_id IS NULL, " : ""}CASE WHEN c.status = 'review' OR watched THEN 0 WHEN look.user_id IS NOT NULL THEN 1 WHEN c.status IN ('watch', 'pool') THEN 2 ELSE 3 END,
        CASE WHEN look.user_id IS NOT NULL THEN m.played_at END, m.played_at DESC LIMIT 50`,
     now - FAIRPLAY.release.watchDays * 86_400_000,
     ...(opts.userId ? [opts.userId] : []),
