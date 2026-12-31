@@ -183,6 +183,7 @@ function Running({ part, you, at, after, back }: { part: AnyPart; you: OpeningPa
       clock,
       wait,
       ahead: () => runner.fast,
+      unseen: () => setting.current,
       redraw: () => gone || redraw(),
       onLeave: (fn) => void (gone ? fn() : leaving.push(fn)),
       pawn: {

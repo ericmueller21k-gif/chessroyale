@@ -76,8 +76,6 @@ export class HollowFight {
   ahead: Scene | null = null;
   /** Lights Out waits for you: each round stays open until its pieces are found. */
   private slow = false;
-  /** The battle is being set up in the dark (`show`). */
-  private unseen = false;
   /** The next Lights Out is held just before it begins. */
   private holding = false;
   /** Your move is played, and Lights Out begins once this is called. */
@@ -105,7 +103,7 @@ export class HollowFight {
   }
 
   private fresh(): SoloMatch {
-    const m: SoloMatch = this.make({ ...SCRIPT, unseen: () => this.unseen, wait: (next) => this.gate(m, next) });
+    const m: SoloMatch = this.make({ ...SCRIPT, unseen: () => this.ctx.unseen(), wait: (next) => this.gate(m, next) });
     return m;
   }
 
@@ -137,6 +135,7 @@ export class HollowFight {
   async begin(): Promise<void> {
     await this.loaded();
     this.crew = "bare";
+    if (this.ctx.unseen()) return this.jump(PLY.start);
     this.match.start();
     this.black = false;
     this.ctx.redraw();
@@ -205,7 +204,8 @@ export class HollowFight {
       if (p.kind !== "boss" || !p.lights) return false;
       const b = lightsBeat(p.lights, this.match.settings.lateGraceMs, this.ctx.clock.now());
       const comes = b.tl.rounds[round]!.at - b.t;
-      if (this.unseen && comes > 0) this.ctx.clock.skip(comes);
+      // (Nobody sees his rounds come on a return, so none is waited for: it was 7 to 10 s of dark, Dec 31.)
+      if (this.ctx.unseen() && comes > 0) this.ctx.clock.skip(comes);
       return b.round === round && b.open;
     });
   }
@@ -286,11 +286,8 @@ export class HollowFight {
     if (s.tried) await this.tryDark();
     if (s.held) await this.holdLights();
     if (s.found === undefined) return;
-    // (Nobody sees his rounds come here, so none is waited for: it was 7 to 10 s of dark on a return, Dec 31.)
-    this.unseen = true;
     await this.slowLights();
     for (const sq of FIND.flat().slice(0, s.found)) await this.find(sq);
-    this.unseen = false;
   }
 }
 
