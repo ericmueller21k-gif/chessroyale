@@ -419,7 +419,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     `testSwitchesAllowed()`; read once as the page opens. A player's is ignored.
 - **Coins** (since Nov 25: [2026-11-25-play-coins.md](../decisions/2026-11-25-play-coins.md)): a ranked game pays play coins as
   every counted game does (`PLAY_COINS`, paid with its XP by `duel-do.ts withXp` → `server/xp.ts grantXp`; [shop.md](shop.md), "Play
-  coins"), plus the bonus's win (15) or ranked draw (5); none for an aborted or a bot game, nor for a player fair play holds. The
+  coins"), plus the bonus's win (15) or ranked draw (5); none for an aborted or a bot game, nor for a banned player. The
   outcome's `coins` is the grant's play coins and bonus; the end page shows them in the coin strip under the XP box (Nov 25). A grant D1 fails is tried again at once (3 tries); still
   failing, the recording's try fails after `recordDuel` and the room keeps its answer (`DuelRecord.ranks`): the next try (as below) goes
   on from it, never recording the game twice, and pays once (the grant is keyed by the game); the players hear their outcome once it's
@@ -520,7 +520,7 @@ placements "…goes on your record."). Squads: its own section below.
   decision note says why); none while the ranks or `PAUSE_LEAVE_PENALTIES` rest. Squads the same, from its own marks.
 - **A rank that can't be written:** once its result has been failing past `MATCH_SAVE.strictMinutes`, the result row goes in alone
   (`rp` null, the rank unmoved; counted as `lobby.modeRankFailed`), so a player never loses a result to the rank.
-- **Fair play's hold:** a held player's rank doesn't move; their result goes in with `rp` null; everyone else's counts.
+- **Fair play's hold:** a banned player's rank doesn't move (`caseHolds`); their result goes in with `rp` null; everyone else's counts. In review (Dec 31) it moves as anyone's.
 - **Shown (for PR 5):** `GET /api/ladder?mode=50v50` (the 1 v 1 ladder's page from `ranked_modes_board`; its top tiers per mode;
   404 while off), the public profile's `crowdRank` (rank, matches, 1st places, peak) and each recent row's `rp`, and
   `GET /api/xp?game=CODE`'s `rank` (core `ModeRankResult`: the rank now, whether this match counted, its `rp`), beside the XP the

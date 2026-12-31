@@ -4,8 +4,8 @@
  *
  * A case is one player's fair-play file. Its status:
  *   - watch: recorded only (their matches' evidence is kept, see FAIRPLAY.evidenceDays);
- *   - review: a person or the automated reviewer decides; meanwhile their online results are held off ranking
- *     (results.held: the rating, its chart, "Top N%", later leaderboards and ranked) and eligibleForRanked says no;
+ *   - review: a person or the automated reviewer decides; meanwhile their online results are held off the online
+ *     rating, its chart and "Top N%" (results.held) and the ladders leave them out; their rank points move as anyone's (caseHolds);
  *   - banned: no sign-in at all (Eric, Nov 13; docs/decisions/2026-11-13-ban-blocks-sign-in.md): every request with their session, or
  *     from a browser marked banned, gets the ban answer (ban-gate.ts), and signing in to them is refused (signInBan); appeals come by
  *     email and a person decides; their sign-in identities are kept (hashed) so a new account made with them is banned too, and a
@@ -68,13 +68,19 @@ export const caseOf = (sql: Sql, userId: string) =>
   sql.first<Case>("SELECT user_id, status, reason, opened_at, updated_at, decided_at, decided_by FROM fairplay_cases WHERE user_id = ?", userId);
 
 /**
- * Whether a player's results may count for ranked play and leaderboards: not while they're in review or banned.
- * The hook for the `ranked` delegate. (A pooled player's count, so their own profile looks as ever; public leaderboards leave the
- * pool out with NOT_POOLED.)
+ * Whether a player's results count for the online rating now: not while they're in review or banned (caseHolds, below). (A pooled player's
+ * count, so their own profile looks as ever; public leaderboards leave the pool out with NOT_POOLED.)
  */
-export async function eligibleForRanked(sql: Sql, userId: string): Promise<boolean> {
-  const c = await caseOf(sql, userId);
-  return !c || (c.status !== "review" && c.status !== "banned");
+export const eligibleForRanked = async (sql: Sql, userId: string): Promise<boolean> => !(await caseHolds(sql, userId)).results;
+
+/**
+ * What an account's case holds as a match of theirs is written: `results`, the online rating and its chart (in review or banned; counted
+ * again if they're cleared); `ranks`, their 50 v 50 and Squads rank and that mode's hidden rating (banned only: nothing gives a rank point
+ * back, so in review they move as anyone's, as 1 v 1's do. Eric, Dec 31: "if they're in the gray area, nothing happens with this stuff").
+ */
+export async function caseHolds(sql: Sql, userId: string): Promise<{ results: boolean; ranks: boolean }> {
+  const status = (await caseOf(sql, userId))?.status;
+  return { results: status === "review" || status === "banned", ranks: status === "banned" };
 }
 
 export { APPEAL_LIFTED, NOT_POOLED } from "./fairplay-schema.ts";

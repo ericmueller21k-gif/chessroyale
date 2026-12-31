@@ -20,7 +20,7 @@ import { queueReplay, type JudgeReplay } from "./judge-replays.ts";
 import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, JUDGES, MATCH_SAVE, RECLUSE_ONLINE, SANTA_MATCH, SERVER_LINES, SNOWMAN_MATCH, XP, battleCounts, emptyStats, gameEtchings, isTowerItem, towerPool, withResult, type ItemLook } from "@chessroyale/core";
 import type { ChatBlock } from "@chessroyale/chess";
 import { chatBlock } from "./chat-mod.ts";
-import { BANNED_MESSAGE, banCheck, eligibleForRanked, recordFairPlay, recordJudgeStrikes } from "./fairplay.ts";
+import { BANNED_MESSAGE, banCheck, caseHolds, recordFairPlay, recordJudgeStrikes } from "./fairplay.ts";
 import { santaMatchId, settleSantaWin, type SantaFair } from "./santa-match.ts";
 import { spendRun } from "./santa-run.ts";
 import { settleSnowmanWin } from "./snowman-quest.ts";
@@ -1334,8 +1334,8 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
   // (No result (the Hidden Boss's phase 2 couldn't go on: his move never came from the engine server): fair play from before it, and
   // nothing else: no XP, no result row (no win or loss, no rank), no Welcome Crate, no token. Eric, Nov 13: "nothing counts".)
   if (p.result.noResult) return;
-  // (A player in review, or banned, has their results held off ranking until they're cleared.)
-  const held = !(await eligibleForRanked(c.sql, p.userId));
+  // (A player in review, or banned, has their results held off the online rating until they're cleared; only a banned one's rank stays still.)
+  const holds = await caseHolds(c.sql, p.userId);
   // XP (Nov 9): decided from this room's own count and clock, granted once (keyed by this match), kept on the result row for the result
   // screen to ask for (server/xp.ts).
   // (Play coins (Nov 25) are paid with it, in the same batch: the 50 v 50 top places' bonus as the room saw it at the end.)
@@ -1344,7 +1344,7 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
     grantXp(c.sql, p.userId, { ...lobbyXpGame(rec, p.result, p.userId, p.span, c.mode, p.opponents, c.signedInOnly, p.at), paused: c.paused, ...(p.crowdTop ? { coin: { crowdTop: true } } : {}) }),
     null,
   );
-  const row = { ...p.result, mode: c.mode, online: true, lobby: rec.code, held, playMs: p.span.ms, moves: p.span.moves, xp };
+  const row = { ...p.result, mode: c.mode, online: true, lobby: rec.code, held: holds.results, playMs: p.span.ms, moves: p.span.moves, xp };
   // The 50 v 50 rank (PR 3; mode-ranks.ts): in a public 50 v 50 whose people's records were read as they took their seats, the rank
   // moves in the result row's own batch, from their own row read fresh; not for a match resting on one device's word (unvouched), nor
   // for a judge whose job went unchecked (unauditedFor).
@@ -1357,7 +1357,7 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
   const etch = lobbyEtch(rec, p);
   const ranked =
     entrants && me
-      ? await soft("modeRank", recordCrowdResult(c.sql, p.userId, row, p.at, since, { playerId: p.playerId, entrants, leave: me.left, penalties: c.penalties !== false, held, ...(etch ? { etch } : {}) }).then(() => true), false)
+      ? await soft("modeRank", recordCrowdResult(c.sql, p.userId, row, p.at, since, { playerId: p.playerId, entrants, leave: me.left, penalties: c.penalties !== false, held: holds.ranks, ...(etch ? { etch } : {}) }).then(() => true), false)
       : false;
   if (!ranked) await recordResult(c.sql, p.userId, row, p.at, { since }, undefined, etch);
   // Fair play's boss results guard (fairplay-bosses.ts): a boss battle's result, who hosted him and whether his moves were checked.

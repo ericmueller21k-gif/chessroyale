@@ -210,7 +210,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   they leave (`takeLeftResults`, queued by the Durable Object's `queueResults`, once per lobby: `since`), as everyone's are at the end.
 - **The suspicion score** turns a player's evidence into a level; every threshold is in `FAIRPLAY`.
 - **A case** is one player's file. Its status: **watch** (recorded only), **review** (a person or the automated
-  reviewer decides; meanwhile their online results are held off ranking and `eligibleForRanked` says no), **pool** (below), **banned**
+  reviewer decides; meanwhile their online rating is held (`caseHolds`) and the ladders leave them out; rank points, coins and the rest go on as anyone's, Dec 31), **pool** (below), **banned**
   (can't sign in at all: below; appeals by email to support@hunchess.com, a person decides; any lifting of a ban decides its open
   appeal with it, overturned, in one batch (`setCase`; its reply the person's note for the player, the appeal's reply or "A person lifted the ban on your account."; an old appeal a guest brought in, its ban lifted before, is overturned alone); their sign-in identities are kept
   hashed so a new account with them is banned too, and a device they played from puts new accounts in review), **cleared** (held

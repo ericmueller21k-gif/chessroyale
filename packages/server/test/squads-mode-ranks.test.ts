@@ -560,8 +560,8 @@ describe("the Squads write: the rank in the reward's own batch", () => {
     expect(rec.rewardQueue).toEqual([]);
     expect(await sql.all("SELECT rp, ranked, rank_wait FROM results WHERE user_id = ?", ann.user)).toEqual([{ rp: null, ranked: 0, rank_wait: null }]);
     expect(await row(sql, ann.user)).toEqual(before);
-    // Bo, held by fair play once his rank comes to be written: unmoved, and his row not "Ranked" (nothing moved).
-    await setCase(sql, bo.user, "review", "admin:test", "a test", T0);
+    // Bo, banned once his rank comes to be written: unmoved, and his row not "Ranked" (nothing moved).
+    await setCase(sql, bo.user, "banned", "admin:test", "a test", T0);
     const boBefore = await row(sql, bo.user);
     rec.bracket = bracketAfter([1, 3, null, null]);
     rec.placed = Object.fromEntries(placements(rec.bracket));
@@ -631,10 +631,16 @@ describe("the Squads write: the rank in the reward's own batch", () => {
     expect(await plain(lone, ON, bo)).toMatchObject({ row: boBefore, results: [{ rp: null }] });
     expect((await plain(lone)).results).toMatchObject([{ rp: null }]);
     expect(await row(sql, ann.user)).toEqual(before);
-    // Held by fair play: the result (held), the rank unmoved.
+    // In review (Dec 31): the rank moves as anyone's, the row "Ranked", its result held off the online rating.
     await setCase(sql, ann.user, "review", "admin:test", "a test", T0);
+    const reviewed = await plain(lobby(people, DONE, { phase: "results" }));
+    expect(reviewed.row!.games).toBe(before!.games + 1);
+    expect(reviewed.results).toMatchObject([{ rp: reviewed.row!.ladder! - before!.ladder!, held: 1 }]);
+    expect(reviewed.ranked).toEqual([{ ranked: 1 }]);
+    // Banned: the result (held), the rank unmoved.
+    await setCase(sql, ann.user, "banned", "admin:test", "a test", T0);
     const held = await plain(lobby(people, DONE, { phase: "results" }));
-    expect(held.row).toEqual(before);
+    expect(held.row).toEqual(reviewed.row);
     expect(held.results).toMatchObject([{ rp: null, held: 1 }]);
     // (And its row isn't "Ranked": nothing moved. #1116's N2.)
     expect(held.ranked).toEqual([{ ranked: 0 }]);

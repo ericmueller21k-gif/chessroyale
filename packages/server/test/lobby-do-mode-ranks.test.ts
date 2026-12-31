@@ -3,6 +3,7 @@ import { CROWD_CUTS, MATCH_SAVE, MODE_RANKS_LIVE, RANKED_1V1, newModeRecord } fr
 import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { newLobbyRecord, type LobbyRecord, type PendingResult } from "../src/lobby.ts";
 import { modeSeatOf } from "../src/mode-ranks.ts";
+import { setCase } from "../src/fairplay.ts";
 import { memoryDb } from "./memory-db.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: not here.)
@@ -168,6 +169,17 @@ describe("writing a result with its rank", () => {
     await writeResult(F.c, F.rec, F.pending("p1", F.ann, 1));
     expect(await rankRow(F.sql, F.ann)).toEqual({ games: 1, wins: 1 });
     expect(await F.sql.all("SELECT COUNT(*) AS n FROM results")).toEqual([{ n: 2 }]);
+  });
+
+  it("a player in review: the rank moves as anyone's, their result held off the online rating; a banned one's rank stays (Dec 31)", async () => {
+    const F = await finished();
+    await setCase(F.sql, F.ann, "review", "detection", "a test", 4_000);
+    await setCase(F.sql, F.bo, "banned", "admin:test", "a test", 4_000);
+    await writeResult(F.c, F.rec, F.pending("p1", F.ann, 1));
+    await writeResult(F.c, F.rec, F.pending("p2", F.bo, 2));
+    expect(await rankRow(F.sql, F.ann)).toEqual({ games: 1, wins: 1 });
+    expect(await rankRow(F.sql, F.bo)).toBeNull();
+    expect(await F.sql.all("SELECT user_id, held FROM results ORDER BY placement")).toEqual([{ user_id: F.ann, held: 1 }, { user_id: F.bo, held: 1 }]);
   });
 
   it("a rank that can't be written, once the result is lenient: the result goes in alone (rp null), the rank unmoved; strict, it waits (the review of #1111, S1)", async () => {

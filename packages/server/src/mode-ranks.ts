@@ -92,7 +92,7 @@ export interface CrowdRankWork {
   /** Left mid-match: LEAVES.leaveRp more and a mark (unless `penalties` is off: PAUSE_LEAVE_PENALTIES). */
   leave: boolean;
   penalties: boolean;
-  /** Fair play holds their results (in review or banned): their rank doesn't move (a leave is still marked, as 1 v 1's). */
+  /** Fair play holds their rank (banned: fairplay.ts caseHolds): it doesn't move (a leave is still marked, as 1 v 1's). */
   held: boolean;
   /** Scoresheets' counts (Dec 17), written with the result row. */
   etch?: ResultEtch;
@@ -105,7 +105,7 @@ export interface ModeRankWork {
   /** Left mid-match: LEAVES.leaveRp more and a mark (unless `penalties` is off: PAUSE_LEAVE_PENALTIES). */
   leave: boolean;
   penalties: boolean;
-  /** Fair play holds their results (in review or banned): their rank doesn't move (a leave is still marked, as 1 v 1's). */
+  /** Fair play holds their rank (banned: fairplay.ts caseHolds): it doesn't move (a leave is still marked, as 1 v 1's). */
   held: boolean;
   /** Their matchmade party in the lobby (a 50 v 50's, kept on the result for Rank Protection; null or left out: none). */
   party?: string | null;
