@@ -25,6 +25,9 @@ nothing but on the device, and isn't translated.
 - **The feel** is in `feel.ts`, with no drawing in it: each piece's gait, the squash and recoil of a blow, the first touch of two pieces (the rules send
   blows only every few steps), the piece on the arrow from the press on, and the squares a card reaches. `draw.ts` and `Battle.tsx` only read it.
   Frames that stay slow (over 20 ms) have the battle drawn at 2x, then 1.5x, for as long as the page is open (`Sharpness`).
+- **A piece's states** (`figures/pose.ts`, `TIMES`): nearly out (`tired`) it sags, lurches in short steps and sweats, its key slow; `stopped` it's slumped, feet flat
+  and half gray in its side's colors; wound by a hand (`woken`, `WOKEN_MS`) it shudders upright while the hand (`crank`, drawn where `crankAt` says) turns its key; sent, it
+  strikes its own war pose (`cry`, `CRY_MS`). `rest` is the king's between two walks. Heroes sink, shudder or hop lower with the pictures they have.
 - **A card** is played by dragging it over the board, where it lights the squares it reaches. Dropped back on the hand, it's kept.
 - **A piece with no room waits** (`letOut` in `sim.ts`): let go while a friend stands on its home square, or while its side has its most pieces, it stands in
   the hand under its own file and sets off by itself once there's room (`winding.waits`). Winding another piece gives its bar back. A hand never waits, as it

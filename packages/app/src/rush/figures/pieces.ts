@@ -411,6 +411,12 @@ export const DRAWN = Object.keys(MAKE) as Drawn[];
 export function build(kind: Drawn, pose: Pose, scale = 1): Build {
   const b = new Build();
   b.in(chain(size(scale), falling(pose)), () => MAKE[kind](b, pose));
+  // Nearly out of wind, it sweats: a drop flies off each side of its head by turns, which shows from behind and at any size.
+  if (pose.name === "tired") {
+    const top = b.top();
+    const [side, out] = [pose.sway, pose.up > 0 ? 1 : 0];
+    for (const [x, z] of [[10 + out * 4, 1 + out * 3], [14.5 + out * 4, -5 + out]] as const) b.ball(`drop${z}`, [side * x, 0, top + z], [2, 2, 2.6], { ramp: "qqr" });
+  }
   return b;
 }
 
