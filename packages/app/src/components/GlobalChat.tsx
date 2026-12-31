@@ -14,6 +14,7 @@ import { openProfile } from "../profile-nav.ts";
 import { cutTownText, withChatCode } from "../town/chat-net.ts";
 import { useTurnChatOn } from "./ChatOptIn.tsx";
 import { GearIcon } from "./MatchMenu.tsx";
+import { EmojiIcon, QuickIcon } from "./QuickChat.tsx";
 
 /**
  * The global chat, in the computer's right column on every front-door page (home, the queue, the town and its rooms, the pages):
@@ -91,22 +92,6 @@ function QuickChips({ busy, onSay }: { busy: boolean; onSay: (id: string) => voi
     </div>
   );
 }
-
-const QuickIcon = () => (
-  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M4 5.5h16v10H10l-4.5 3.5v-3.5H4z" />
-    <path d="M8 9.5h8M8 12.5h5" />
-  </svg>
-);
-
-const EmojiIcon = () => (
-  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-    <circle cx="12" cy="12" r="9" />
-    <path d="M8.2 14.2c1 1.4 2.3 2.1 3.8 2.1s2.8-.7 3.8-2.1" />
-    <circle cx="9" cy="9.8" r="0.7" fill="currentColor" />
-    <circle cx="15" cy="9.8" r="0.7" fill="currentColor" />
-  </svg>
-);
 
 export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
   const [, redraw] = useState(0);

@@ -6,15 +6,14 @@ import { DICE_BEATS, diceHeldSquares, inCheck, pieceAt, withoutPiece } from "@ch
 import { BOSS_ROSTER, DICE_FACES, DICE_ITEM, DICE_MOVES, DICE_PIECE, TOWER_SHOP, bossDef, diceFaceBoss, diceMove, isDiceFace, isDiceMove, type DiceFace, type DiceMoveId, type DiceRoll } from "@chessroyale/core";
 import type { BossView, GameView } from "../game.ts";
 import { reelAt } from "../carrot-race.ts";
-import { partsOf } from "../boss-side.ts";
 import { portraitOf } from "../characters/portraits.ts";
 import { play } from "../sound.ts";
 import type { PieceDecor } from "../board/types.ts";
 import { BossPortrait } from "./BossPortrait.tsx";
 import { squareXY } from "./GodKing.tsx";
 import { PIECE_WORD, SoundAt, type Moment, type MomentProps, type MomentUi, type ShownBoard } from "./PowerParts.tsx";
-import { reactionLine, type ReactionKind } from "./dice-lines.ts";
-import { CastPlay, castBoard, editLandMs, usePrewarmCast } from "./DiceCast.tsx";
+import { hash, reactionLine, type ReactionKind } from "./dice-lines.ts";
+import { CastPlay, castBoard, editLandMs, hiddenOf, usePrewarmCast } from "./DiceCast.tsx";
 import "./dice.css";
 
 /**
@@ -131,9 +130,6 @@ function spinAt(ms: number): { u: number; slow: number } {
 /** The bosses with a portrait, never a dungeon's minion or its own boss: the boss face's picture is one of them (core diceFaceBoss). */
 let withFaces: string[] | null = null;
 const faceBosses = (): string[] => (withFaces ??= BOSS_ROSTER.filter((b) => !b.minion && !b.dungeon && !!portraitOf(b.name)).map((b) => b.id));
-
-/** A small, stable hash (FNV-1a). */
-const hash = (s: string) => [...s].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
 
 /** The cube's six faces: each its piece (your color) or a boss's face, greyed where it couldn't land, the lit one glowing. */
 function Faces({ side, can, faceBoss, lit }: { side: "w" | "b"; can: readonly string[]; faceBoss: string | null; lit: DiceFace | null }) {
@@ -451,10 +447,6 @@ export function diceShownBoard(boss: BossView, moments: readonly Moment[], now: 
 }
 
 // ---------------- His held pieces ----------------
-
-/** The squares a boss on the side hides now (Hollow's dark, Smudgy's hidden rook): the ice never shows on one. */
-const hiddenOf = (boss: BossView): Set<string> =>
-  new Set(partsOf(boss).flatMap((b) => [...(b.powers?.dark ?? []).map((d) => d.square), ...(b.powers?.camo?.square ? [b.powers.camo.square] : [])]));
 
 /**
  * Which of his pieces a hold has now (BossPowers.tsx battleDecor): each (chess diceHeldSquares) marked `db-held db-<kind>`, from the moment

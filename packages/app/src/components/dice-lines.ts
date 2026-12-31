@@ -47,7 +47,7 @@ export function freezeLine(key: string, piece: string): { by: "king" | "boss"; t
 }
 
 /** A small, stable hash (FNV-1a): the same pick on every screen. */
-const hash = (s: string) => [...s].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+export const hash = (s: string) => [...s].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
 
 const reactionPools = new Map<string, readonly string[]>();
 /** A kind's lines for a piece: the same list each time (`notTwice` remembers by it), and one list for the pieces with no line of their own. */

@@ -8,7 +8,8 @@ import { useTurnChatOn } from "./ChatOptIn.tsx";
 import { readMs } from "../speech.tsx";
 import type { DuelTalk, PawnLine } from "../duel.ts";
 import { t } from "../i18n/index.ts";
-import { VoteFrame, duelStartStep, onScreen, zoneOf, type Orientation, type VoteFrameProps } from "./VoteFrame.tsx";
+import { VoteFrame, duelStartStep, zoneOf, type VoteFrameProps } from "./VoteFrame.tsx";
+import { onScreen, type Orientation } from "./VoteZoneHits.tsx";
 
 /**
  * 1 v 1's time-control vote, drawn over the game's own board (Eric, Oct 16: "we don't want to move that board"):

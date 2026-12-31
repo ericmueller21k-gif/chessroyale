@@ -15,7 +15,7 @@ import { loadKeptPair, saveKeptPair, type KeptBoard, type PairServer } from "./t
  * Each board is a solo boss battle of its own (SoloMatch, Boss alone's), with its own boss, Maia rating and clock for the boss. This
  * coordinator adds what the boards share:
  * - **your one clock** (TWO_BOARDS.clock): it runs whenever at least one board waits for your move, at normal speed even when both wait,
- *   and each move you're given adds the increment once. Each board's own move clock is set past any bank (boardSettings), so this one
+ *   and each move you're given adds the increment once. Each board's own move clock is set past any bank, so this one
  *   decides; out of time loses the match.
  * - **the God King's charges**, one pool for the match: a charge spent on one board is gone from every board.
  * - **the God King's board pick**: his command is picked from his menu as usual, then the boards he can act on glow and you tap one
@@ -95,8 +95,7 @@ interface TwoBoardChallengeKit {
 }
 
 /**
- * One board's game as the coordinator drives it: a solo boss battle (SoloMatch, through boardGame in App.tsx), or a stand-in in the
- * unit tests.
+ * One board's game as the coordinator drives it: a solo boss battle (SoloMatch), or a stand-in in the unit tests.
  */
 export interface BoardGame {
   /** The game itself, for the screen (its boss, its moves); none in the unit tests. */

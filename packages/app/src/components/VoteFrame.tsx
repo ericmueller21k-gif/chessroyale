@@ -1,9 +1,9 @@
 import type { ComponentChildren, Ref } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { DUEL_ZONES, RANKED_1V1, isDuelZone, voteZoneBox, voteZoneFor, zoneControl, type BoardSpot, type DuelControl, type DuelZone } from "@chessroyale/core";
+import { DUEL_ZONES, RANKED_1V1, isDuelZone, voteZoneFor, zoneControl, type DuelControl, type DuelZone } from "@chessroyale/core";
 import type { Color } from "@chessroyale/chess/duel";
 import { TimerBar } from "./Countdown.tsx";
-import { VoteZoneHits } from "./VoteZoneHits.tsx";
+import { VoteZoneHits, zoneOnScreen, type Orientation } from "./VoteZoneHits.tsx";
 import { useBoardAnimations } from "../hooks.ts";
 import { play } from "../sound.ts";
 import { controlShown } from "../duel.ts";
@@ -15,21 +15,6 @@ import { FitWords } from "./Fit.tsx";
  * The 1 v 1 vote's zones, clock, result and countdown, over the game's own board (what they are: DuelVote.tsx). The dressed pawns and their
  * lines go in it there; Focus mode (screens/DuelFocus.tsx) puts each pick's name in its zone.
  */
-
-export type Orientation = "white" | "black";
-
-/** A point on the board (squares from White's side) on screen, in percent, from this side. */
-export function onScreen(p: BoardSpot, orientation: Orientation) {
-  return orientation === "white" ? { left: p.x * 12.5, top: (8 - p.y) * 12.5 } : { left: (8 - p.x) * 12.5, top: p.y * 12.5 };
-}
-
-/** A zone's box on screen (percent), from this side. */
-export function zoneOnScreen(zone: number, orientation: Orientation) {
-  const z = voteZoneBox(zone);
-  const a = onScreen({ x: z.x0, y: z.y1 }, orientation);
-  const b = onScreen({ x: z.x1, y: z.y0 }, orientation);
-  return { left: Math.min(a.left, b.left), top: Math.min(a.top, b.top), width: 25, height: 25 };
-}
 
 /** The zone a control belongs to: its name's speed (Blitz 3+2 is Blitz's, Rapid 7+2 is Rapid's). */
 export const duelResultZone = (c: DuelControl): DuelZone | null => {
