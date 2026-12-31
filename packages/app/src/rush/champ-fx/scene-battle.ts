@@ -42,6 +42,21 @@ export function setUp(who: string, power: Power, side: Side, seed = 1): Battle {
   b.units = b.units.filter((u) => Math.hypot(u.x - c.x, u.y - c.y) > 700);
   return b;
 }
+/** Up to four at once, the first two yours and the rest theirs, in a crowd of 40, all their ults about to go off: for how it reads and how fast it draws. */
+export function crowd(whos: readonly string[], seed = 1): Battle {
+  const b = newBattle(seed, [[], []], [[...whos], [...whos]]);
+  const kinds: readonly PieceId[] = ["pawn", "king", "rook", "pawn", "queen", "bishop", "knight", "fork"];
+  for (let i = 0; i < 40; i++) put(b, (i % 2) as Side, kinds[(i * 3 + (i >> 3)) % 8]!, (i * 5) % 8, 900 + ((i * 1370) % 6200));
+  whos.forEach((who, i) => {
+    const side: Side = i < 2 ? 0 : 1;
+    b.champs = b.champs.filter((c) => c.champ !== who || c.side !== side);
+    drop(b, side, who, i % 2 ? 5 : 2);
+    const c = b.champs.at(-1)!;
+    Object.assign(c, { on: [], y: far(side, RUSH.champs.walksTo), next: 20 + i * 5, ult: championDef(who).ult.fills - LEAD - i * 6 });
+  });
+  for (const u of b.units) u.wind = u.maxWind;
+  return b;
+}
 /** What happens to him in `life`, by the step. */
 export function live(b: Battle, who: string, side: Side): RushEvent[] {
   const them = (1 - side) as Side;
