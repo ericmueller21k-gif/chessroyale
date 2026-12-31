@@ -2,7 +2,8 @@
  * The case reader's exam, from the sealed games to the marks (lines.ts, kinds.ts, score.ts). Everything it reads and writes stays in the
  * cache (`packages/sim/data/anticheat-real/`, never committed): players' games are only ever uploaded sealed.
  *
- *   npx tsx packages/sim/scripts/case-exam/run.ts make <sealed dir> <table.json> <key.pem> <out dir> [--per 100] [--seed 1] [--kinds <file>#<list>,…]
+ *   npx tsx packages/sim/scripts/case-exam/run.ts make <sealed dir> <table.sealed> <key.pem> <out dir> [--per 100] [--seed 1] --marked <12,34 or none> [--kinds <file>#<list>,…]
+ *     # (--marked: the numbers of the players who aren't known to be honest: in the answers as such, and no engine user is made from them)
  *     # players.jsonl.gz (honest and planted, one player's games together) and answers.jsonl
  *   npx tsx packages/sim/scripts/case-exam/run.ts today <out dir>                       # today's rules: today.jsonl
  *   npx tsx packages/sim/scripts/case-exam/run.ts marks <out dir> <reader's 30,60,90 files> [--kept a,b]
@@ -21,7 +22,7 @@ import { KINDS } from "./kinds.ts";
 import { duelInput, plant, ready, type Kind, type Line } from "./lines.ts";
 import { GAMES, honest, marks, gain, type Reading, type Sitter, type Upto } from "./score.ts";
 
-/** The player table's row (claude/case-people's plan.ts `table`), what the exam uses of it. */
+/** The player table's row (claude/case-people's plan.ts `table`, one sealed line), what the exam uses of it. */
 export interface Person {
   p: number;
   set: string;
@@ -33,13 +34,13 @@ export interface Person {
   weight: number;
   /** In the third with the second engine's read, whose games engine users are planted in (more active players than the rest). */
   alt?: boolean;
-  mark?: string;
+  marked?: boolean;
 }
 /** One line of the answers. */
 export interface Answer {
   p: number;
   set: string;
-  /** A real player's mark (no story), or a planted one's story and kind. */
+  /** A real player's mark, clean or marked (no story), or a planted one's story and kind. */
   mark?: string;
   story?: Kind["story"];
   kind?: string;
@@ -61,7 +62,7 @@ export function* cast(people: Iterable<{ who: Person; lines: Line[] }>, bases: R
     const own = [...lines].sort((a, b) => a.n - b.n);
     const same = { set: who.set, base: number(`${who.p}`), tags: who.tags, band: who.band, alt: !!who.alt };
     const shown = (ls: readonly Line[], p: number) => ls.map((l, n) => ready(l, p, n));
-    yield { answer: { p: same.base, ...same, mark: who.mark ?? "clean", weight: who.extra ? 0 : who.weight }, lines: shown(own, same.base) };
+    yield { answer: { p: same.base, ...same, mark: who.marked ? "marked" : "clean", weight: who.extra ? 0 : who.weight }, lines: shown(own, same.base) };
     for (const kind of bases.get(who.p) ?? []) {
       const p = number(`${who.p}:${kind.name}`);
       const made = plant(own, kind, mulberry32((Math.imul(p, 0x9e3779b1) ^ seed) >>> 0));
@@ -115,16 +116,17 @@ function buckets(dir: string) {
   };
 }
 
-async function make(sealed: string, table: string, key: string, out: string, per: number, seed: number, kinds: Kind[]): Promise<void> {
+export async function make(sealed: string, table: string, key: string, out: string, per: number, seed: number, marked: ReadonlySet<number>, kinds: Kind[]): Promise<void> {
   const rnd = mulberry32(seed);
-  const people = new Map((JSON.parse(readFileSync(table, "utf8")) as Person[]).map((x) => [x.p, x]));
+  const people = new Map((JSON.parse(unseal(table, key).join("")) as Person[]).map((x) => [x.p, { ...x, marked: marked.has(x.p) }]));
+  for (const p of marked) if (!people.has(p)) throw new Error(`marked player ${p} isn't in the table`);
   mkdirSync(out, { recursive: true });
   const raw = buckets(`${out}/raw`);
   const games = new Map<number, number>();
   const second = new Set<number>();
   let bad = 0;
   // (By file name, whatever folders they came in: the same parts, table, kinds and seed give everybody the same files.)
-  const parts = readdirSync(sealed, { recursive: true }).map(String).filter((x) => x.endsWith(".sealed")).sort((x, y) => (basename(x) < basename(y) ? -1 : 1));
+  const parts = readdirSync(sealed, { recursive: true }).map(String).filter((x) => x.endsWith(".sealed") && !basename(x).startsWith("people-table")).sort((x, y) => (basename(x) < basename(y) ? -1 : 1));
   for (const f of parts)
     for (const text of unseal(`${sealed}/${f}`, key)) {
       const l = JSON.parse(text) as Line & { error?: string };
@@ -136,7 +138,7 @@ async function make(sealed: string, table: string, key: string, out: string, per
       if (l.plies.some((j) => j.other?.length)) second.add(l.p);
       raw.put(l.p, [l]);
     }
-  const full = [...second].filter((p) => games.get(p)! >= 30 && (people.get(p)!.mark ?? "clean") === "clean").sort((a, b) => a - b);
+  const full = [...second].filter((p) => games.get(p)! >= 30 && !people.get(p)!.marked).sort((a, b) => a - b);
   const bases = castOf(full, kinds, per, rnd);
   const numbers = new Map<string, number>();
   const taken = new Set<number>();
@@ -172,14 +174,15 @@ async function make(sealed: string, table: string, key: string, out: string, per
 const read = (file: string) => new Map(rowsOf<{ p: number; flag: boolean; engine: number; enough: boolean }>(file).map((r) => [r.p, r]));
 
 async function main(): Promise<void> {
-  const { values: v, positionals: a } = parseArgs({ allowPositionals: true, options: { per: { type: "string" }, seed: { type: "string" }, kinds: { type: "string" }, kept: { type: "string" } } });
+  const { values: v, positionals: a } = parseArgs({ allowPositionals: true, options: { per: { type: "string" }, seed: { type: "string" }, marked: { type: "string" }, kinds: { type: "string" }, kept: { type: "string" } } });
   if (a[0] === "make") {
+    if (v.marked === undefined) throw new Error("--marked is missing: the marked players' numbers, or --marked none");
     // (--kinds: lists in files outside the repository, added to the open ones.)
     const more = await Promise.all((v.kinds ?? "").split(",").filter(Boolean).map(async (x) => {
       const [f, name] = x.split("#") as [string, string];
       return ((await import(pathToFileURL(resolve(f)).href)) as Record<string, Kind[]>)[name]!;
     }));
-    await make(a[1]!, a[2]!, a[3]!, a[4]!, Number(v.per ?? 100), Number(v.seed ?? 1), [...KINDS, ...more.flat()]);
+    await make(a[1]!, a[2]!, a[3]!, a[4]!, Number(v.per ?? 100), Number(v.seed ?? 1), new Set((v.marked === "none" ? [] : v.marked.split(",")).map(Number)), [...KINDS, ...more.flat()]);
   } else if (a[0] === "today") {
     const out: string[] = [];
     for (let i = 0; i < BUCKETS; i++) {
@@ -195,6 +198,7 @@ async function main(): Promise<void> {
     const now = new Map(rowsOf<{ p: number; at: Partial<Record<Upto, Reading>> }>(`${a[1]}/today.jsonl`).map((r) => [r.p, r.at]));
     const reader = a[2]!.split(",").map(read);
     const answers = rowsOf<Answer>(`${a[1]}/answers.jsonl`);
+    if (answers.some((x) => x.mark === "marked")) throw new Error("an exam has no marked players");
     const sitters = answers.map((x): Sitter => ({
       p: x.p, base: x.base, kind: x.kind ?? null, rating: Number(x.band) || 0, speed: "", tags: x.tags, weight: x.weight,
       at: Object.fromEntries(GAMES.flatMap((g, i) => {

@@ -1,11 +1,15 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { mulberry32 } from "@chessroyale/core";
 import { duelLevel } from "@chessroyale/anticheat";
 import { applyMove, legalMoves } from "@chessroyale/chess";
 import { duelMoveFromScores, duelPositions } from "@chessroyale/chess/duel";
 import { counts, duelInput, levelsOf, plant, price, ready, result, rowAt, type Kind, type Line, type Ply, type Row } from "../scripts/case-exam/lines.ts";
+import { Sealed, makeKeys } from "../scripts/anticheat-real/seal.ts";
 import { KINDS } from "../scripts/case-exam/kinds.ts";
-import { cast, castOf, today, type Person } from "../scripts/case-exam/run.ts";
+import { cast, castOf, make, today, type Answer, type Person } from "../scripts/case-exam/run.ts";
 import { calibrated, gain, honest, marks, upper95, type Sitter } from "../scripts/case-exam/score.ts";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -237,4 +241,34 @@ describe("the exam's files", () => {
     expect(today(lines.slice(0, 29))).toEqual({});
     expect(today(planted)[30]!.flag).toBe(true);
   });
+
+  it("makes the same files from the same sealed parts, whatever folders they came in, and no engine user from a marked player", async () => {
+    const dir = mkdtempSync(tmpdir() + "/case-exam-");
+    try {
+      const pub = makeKeys(dir + "/");
+      const table = new Sealed(dir + "/people-table-learn-to0.sealed", pub);
+      table.line(JSON.stringify([1, 2, 3].map((p) => ({ ...who(p), alt: p !== 3 }))));
+      const made: string[] = [];
+      for (const folders of [["a", "b"], ["z", "c"]]) {
+        folders.forEach((f, i) => {
+          mkdirSync(`${dir}/${folders.join("")}/${f}`, { recursive: true });
+          const part = new Sealed(`${dir}/${folders.join("")}/${f}/people-learn-${i}-to0.sealed`, pub);
+          for (const p of [1, 2, 3]) for (const l of career(30, p)) if (l.n % 2 === i) part.line(JSON.stringify({ ...l, p, plies: p === 3 ? l.plies.map(({ other: _, ...j }) => j) : l.plies }));
+          part.line(JSON.stringify({ p: 1, n: 99, error: "missing" }));
+        });
+        const out = `${dir}/out-${folders.join("")}`;
+        await make(`${dir}/${folders.join("")}`, dir + "/people-table-learn-to0.sealed", dir + "/key.pem", out, 5, 1, new Set([2]), [every]);
+        made.push(readFileSync(out + "/answers.jsonl", "utf8") + gunzipSync(readFileSync(out + "/players.jsonl.gz")).toString("utf8"));
+      }
+      expect(made[1]).toBe(made[0]);
+      const answers = made[0]!.split("\n").slice(0, 4).map((l) => JSON.parse(l) as Answer);
+      expect(answers.map((a) => a.kind ?? a.mark).sort()).toEqual(["clean", "clean", "every move", "marked"]);
+      // (Made from the one player with the second engine's read and no mark.)
+      const from = answers.find((a) => a.kind)!.base;
+      expect(answers.find((a) => a.p === from)).toMatchObject({ mark: "clean", alt: true });
+      expect(made[0]!.split("\n").slice(4).filter(Boolean)).toHaveLength(4 * 30);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  }, 60_000);
 });
