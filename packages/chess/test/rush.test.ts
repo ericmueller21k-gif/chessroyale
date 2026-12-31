@@ -576,13 +576,13 @@ describe("the computer", () => {
   it.each(PIECES)("isn't beaten by nothing but the %s, over and over", (piece) => {
     const spam = spammer(piece);
     let lost = 0;
-    for (let seed = 1; seed <= 24; seed++) {
+    for (let seed = 1; seed <= 48; seed++) {
       const b = newBattle(seed, [[], []]);
       const m = newBotMemory(seed + 500);
       while (!b.over && b.tick < 9000) step(b, [...spam(b, 0), ...botCommands(b, 1, "normal", m)]);
       if (b.over?.winner === 0) lost++;
     }
-    expect(lost).toBeLessThan(10);
+    expect(lost).toBeLessThan(20);
   });
   it("moves its arrow one file at a time at its own speed, for a card as for a piece", () => {
     for (const skill of ["easy", "normal", "hard"] as const) {
