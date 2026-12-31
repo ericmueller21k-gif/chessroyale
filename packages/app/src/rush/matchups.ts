@@ -6,8 +6,8 @@ import type { PieceId } from "@chessroyale/chess/rush";
  */
 export const MATCHUPS: Record<PieceId, { good: PieceId[]; stops: [PieceId, number][] }> = {
   pawn: { good: ["clock", "hand"], stops: [["pawn", 1]] },
-  passer: { good: ["hand"], stops: [["passer", 2], ["king", 1]] },
-  knight: { good: [], stops: [["pawn", 3], ["king", 1]] },
+  passer: { good: ["hand"], stops: [["king", 1]] },
+  knight: { good: [], stops: [["king", 1]] },
   bishop: { good: [], stops: [["jester", 1]] },
   rook: { good: ["queen", "king", "broker", "fork"], stops: [["pawn", 2], ["broker", 1], ["clock", 2], ["fork", 2]] },
   queen: { good: ["rook", "king", "broker", "fork"], stops: [["clock", 2], ["jester", 3], ["broker", 2], ["fork", 3]] },
