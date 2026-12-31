@@ -1,0 +1,20 @@
+import { getPlatformProxy } from "wrangler";
+import { d1Sql, ensureSchema, type Sql } from "../src/accounts.ts";
+import { reportPlayer, recordFairPlay, letGoOld } from "../src/fairplay.ts";
+import { deepCheckRun } from "../src/fairplay-deep.ts";
+const mf = await getPlatformProxy({ configPath: new URL("./wrangler.probe.jsonc", import.meta.url).pathname, persist: false });
+const sql = d1Sql((mf.env as any).DB); await ensureSchema(sql, (mf.env as any).DB);
+const now = Date.now();
+for (const id of ["a1", "b1"]) await sql.run("INSERT INTO users (id, name, icon, email, created_at, last_seen) VALUES (?, ?, 'pawn', ?, 1, 1)", id, id, id + "@x.co");
+await sql.run("INSERT INTO ranked_1v1_games (id, white_id, black_id, control, result, reason, moves, times, started_at, ended_at, nonce) VALUES ('ABCDE:1','a1','b1','3+0','1-0','resign','','',1,?,'n1')", now - 1e5);
+const seen: { q: string; p: unknown[] }[] = [];
+const spy: Sql = { ...sql, run: (q, ...p) => (seen.push({ q, p }), sql.run(q, ...p)), first: (q, ...p) => (seen.push({ q, p }), sql.first(q, ...p)), all: (q, ...p) => (seen.push({ q, p }), sql.all(q, ...p)), batch: (st) => (seen.push(...st.map((s) => ({ q: s.sql, p: s.params as unknown[] }))), sql.batch(st)) } as Sql;
+const who = { id: "a1", name: "a", icon: "pawn", email: "a@x.co", google_sub: null, pass_at: null, created_at: 1, resident: 0 } as any;
+console.log(await reportPlayer(spy, who, "b1", "Cheating", "ABCDE", now), await reportPlayer(spy, who, "b1", "Cheating", null, now + 5));
+await recordFairPlay(spy, "b1", { lobby: "ABCDE", mode: "crowd", moves: [] }, now + 10);
+await sql.run("UPDATE fairplay_matches SET deep_queued = 1");
+await deepCheckRun(spy, async () => null, now + 20, { all: true }); await letGoOld(spy, now + 30);
+const done = new Set<string>();
+for (const { q, p } of seen) { if (done.has(q) || !/cheating report|pl\.user_id|fairplay_duel d|SET deep_queued = 1 WHERE EXISTS/.test(q)) continue; done.add(q);
+  const plan = await sql.all<{ detail: string }>("EXPLAIN QUERY PLAN " + q, ...p); console.log("\n##", q.replace(/\s+/g, " ").slice(0, 110)); console.log(plan.map((r) => "   " + r.detail).filter((d) => /SCAN|SEARCH/.test(d)).join("\n")); }
+await mf.dispose();
