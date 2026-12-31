@@ -63,7 +63,8 @@ export function lookSteps(ids: readonly string[], sq: number): (() => void)[] {
         ...(touch ? through(id, touch.ms, (fx) => touch.draw(fx, at, to)) : []),
         ...(shot ? through(id, 1200, (fx) => shot.call(look, fx, at)) : []),
         ...(field ? through(id, 2400, (fx, t) => field.draw(fx, at, { w: sq * 0.9, h: sq * 0.9 }, 1 - t)) : []),
-        ...(wall ? through(id, 1200, (fx, t) => wall.call(look, fx, { x: 0, y: 32 }, sq * 8, 1 - t)) : []),
+        // (A wall over every file, and one on a file by itself, which has two ends.)
+        ...(wall ? [8, 1].flatMap((files) => through(id, 1200, (fx, t) => wall.call(look, fx, { x: 0, y: 32 }, sq * files, 1 - t))) : []),
         ...(worn ? through(id, 1200, (fx, t) => worn.draw(fx, at, 1 - t)) : []),
         ...(end ? (["hit", "used", "time", "broken"] as const).flatMap((why) => through(id, end.ms, (fx) => end.draw(fx, at, why))) : []),
       ];
