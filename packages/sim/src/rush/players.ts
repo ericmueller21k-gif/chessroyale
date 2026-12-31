@@ -178,7 +178,7 @@ export function player(way: Way, seed: number): Player {
       const hand: Act = { piece: "hand", file, notches: notchesTo("hand", 7.8) };
       if (piece === "rook" && way.combos > 0 && way.never !== "hand") return [first, hand];
       if (!chance(way.combos)) return [first];
-      if (piece === "pawn") return [first, { ...first }, roll(2) && way.never !== "clock" ? { piece: "clock", file, notches: mine("clock").notches } : { ...first }];
+      if (piece === "pawn") return [first, { ...first }, roll(2) && way.never !== "clock" ? { piece: "clock", file, notches: notchesTo("clock", 5) } : { ...first }];
       if ((piece === "king" || piece === "broker") && way.never !== "pawn") return [first, { piece: "pawn", file, notches: notchesTo("pawn", 7.8) }];
       return [first];
     }
