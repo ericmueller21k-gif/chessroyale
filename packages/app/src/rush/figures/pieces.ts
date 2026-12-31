@@ -14,27 +14,28 @@ const BODY: Paint = { ramp: "abcde" };
 const METAL: Paint = { ramp: "fghi" };
 const CLOTH: Paint = { ramp: "lmno" };
 const STEEL: Paint = { ramp: "12345" };
+/** Steel of its side: bright or gunmetal. */
+const OWN: Paint = { ramp: "vwxyz" };
 const GOLD: Paint = { ramp: "67890" };
 const WOOD: Paint = { ramp: "ABCDF" };
 const RED: Paint = { ramp: "RSTU" };
 const CHALK: Paint = { ramp: "VWXY" };
 const INK: Paint = { ramp: "k112" };
 
-const SHUT = ["PP....PP"];
-const HURT = ["P.....P.", ".P...P..", "P.....P."].map((r) => r.replace("P.....P.", "PP....PP").replace(".P...P..", "..P..P.."));
+const SHUT = ["P..P..P..P", ".PP....PP."];
+const HURT = ["PP......PP", "..PP..PP..", "PP......PP"];
 /** A face on a round head at `at` (its middle), `r` across: eyes by the pose. */
 function face(b: Build, at: V3, r: number, p: Pose, open: readonly string[], low = 0): void {
   const rows = p.eyes === "shut" ? SHUT : p.eyes === "hurt" ? HURT : open;
   b.stamp([at[0], at[1] + r * 0.97, at[2] + low], [0, 1, 0], rows);
 }
-const KEEN = ["kk....kk", ".kk..kk.", ".PE..PE.", ".PP..PP.", ".PP..PP."];
-const WIDE = [".PE..PE.", ".PP..PP.", ".PP..PP."];
-const SMUG = ["kkk..kkk", ".PE..PE.", ".PP..PP."];
+const KEEN = ["kk......kk", ".kkk..kkk.", ".PPE..PPE.", ".PPP..PPP.", ".PPP..PPP.", "..P....P.."];
+const SMUG = ["kkkk..kkkk", ".PPE..PPE.", ".PPP..PPP."];
 
 /** The whole body over its feet: up, squashed, nodding and leaning as the pose says. */
-const bodyOf = (p: Pose, foot = 5): Place => chain(move(0, 0, p.up + foot), roll(p.roll), nod(p.nod), size(2 - p.tall, 2 - p.tall, p.tall), move(0, 0, -foot));
+const bodyOf = (p: Pose, foot = 5): Place => chain(move(0, 0, p.up + foot), roll(p.name === "going" ? 0 : p.roll), nod(p.nod), size(2 - p.tall, 2 - p.tall, p.tall), move(0, 0, -foot));
 /** Fallen over: the whole piece, feet and all. */
-const falling = (p: Pose): Place => (p.name === "going" ? chain(move(p.roll * 0.05, 0, p.roll * 0.05), roll(p.roll)) : move(0, 0, 0));
+const falling = (p: Pose): Place => (p.name === "going" ? chain(move(p.roll * -0.17, 0, p.roll * 0.1), roll(p.roll)) : move(0, 0, 0));
 
 function boots(b: Build, p: Pose, wide: number, r: V3, paint: Paint = CLOTH): void {
   b.ball("bootL", [-wide, 1 + p.left[0], r[2] + p.left[1]], r, paint);
@@ -60,7 +61,7 @@ const MAKE: Record<Drawn, (b: Build, p: Pose) => void> = {
       arms(b, p, 6.6, 15.5, 5, 2, BODY, CLOTH);
       b.lathe("scarf", [0, 0, 0], turnedBy([[16.4, 6.6], [18, 7.9], [19.8, 6.4]]), CLOTH);
       b.ball("head", [0, 0, 26.6], 8.6, BODY);
-      face(b, [0, 0, 26.6], 8.6, p, KEEN);
+      face(b, [0, 0, 26.6], 8.6, p, KEEN, 0.6);
       b.keyAt([0, -7, 14]);
     });
   },
@@ -70,7 +71,7 @@ const MAKE: Record<Drawn, (b: Build, p: Pose) => void> = {
       b.lathe("body", [0, 0, 0], turnedBy([[2.6, 5.8], [4.4, 6], [7, 4.4], [10, 3.6]]), BODY);
       b.lathe("scarf", [0, 0, 0], [[9.4, 4.6], [11, 4.4]], CLOTH);
       b.ball("head", [0, 0, 16], 6, BODY);
-      face(b, [0, 0, 16], 6, p, ["PE.PE", "PP.PP"]);
+      face(b, [0, 0, 16], 6, p, ["PE..PE", "PP..PP", "PP..PP"]);
       b.keyAt([0, -4.5, 8]);
     });
   },
@@ -89,7 +90,7 @@ const MAKE: Record<Drawn, (b: Build, p: Pose) => void> = {
         b.limb(`tail${s}`, [s, -7, 27.5], [s * 3 + w, -13, 29 + w], 1.5, 1.7, RED);
         b.limb(`tail${s}`, [s * 3 + w, -13, 29 + w], [s * 4 - w, -19, 27 - w], 1.7, 0.9, RED);
       }
-      face(b, [0, 0, 24], 7.2, p, ["PE..PE", "PP..PP", "PP..PP"], -1);
+      face(b, [0, 0, 24], 7.2, p, [".PE..PE.", ".PP..PP.", ".PP..PP.", ".PP..PP."], -0.6);
       b.keyAt([0, -5.4, 12]);
     });
   },
@@ -127,13 +128,13 @@ const MAKE: Record<Drawn, (b: Build, p: Pose) => void> = {
       b.cut("stole", [0, 6.8, 0], [[-3.4, 4.5], [-0.9, 4.5], [-0.6, 19], [-3, 19]], 1, METAL, 1, nod(-14));
       b.cut("stole", [0, 6.8, 0], [[3.4, 4.5], [0.9, 4.5], [0.6, 19], [3, 19]], 1, METAL, 1, nod(-14));
       arms(b, p, 5.6, 18.5, 5.4, 2.3, BODY, CHALK);
-      b.lathe("cape", [0, 0, 0], turnedBy([[17, 8], [19.5, 7.4], [22, 5]]), CLOTH);
-      b.ball("head", [0, 0, 27], 6.6, BODY);
-      face(b, [0, 0, 26.6], 6.4, p, ["PE..PE", "PP..PP", "PP..PP"], -0.6);
+      b.lathe("cape", [0, 0, 0], turnedBy([[15, 7.8], [17.5, 7.4], [20, 5]]), CLOTH);
+      b.ball("head", [0, 0, 28], 7, BODY);
+      face(b, [0, 0, 28], 7, p, [".PE..PE.", ".PP..PP.", ".PP..PP."], -0.6);
       // The miter with its slit.
-      b.lathe("miter", [0, 0, 28.6], turnedBy([[0.4, 7], [4, 7.7], [8, 6.9], [12, 4.2], [15, 0.6]]), { ramp: "abcde", bias: 0.05, spots: (x, y, z) => (Math.abs(x - (z - 6.5) * 0.65) < 1.1 && z > 3.2 && Math.abs(y) > 0 ? "lm" : null) });
-      b.lathe("band", [0, 0, 28.4], [[0, 7.4], [2.6, 7.9]], METAL);
-      b.ball("top", [0, 0, 44.6], 1.9, METAL);
+      b.lathe("miter", [0, 0, 31], turnedBy([[0.4, 7], [4, 7.7], [8, 6.9], [12, 4.2], [15, 0.6]]), { ramp: "abcde", bias: 0.05, spots: (x, y, z) => (Math.abs(x - (z - 6.5) * 0.65) < 1.1 && z > 3.2 && Math.abs(y) > 0 ? "lm" : null) });
+      b.lathe("band", [0, 0, 30.8], [[0, 7.4], [2.6, 7.9]], METAL);
+      b.ball("top", [0, 0, 47], 1.9, METAL);
       b.keyAt([0, -6.6, 15]);
     });
     // His staff, in his left hand.
@@ -168,8 +169,8 @@ const MAKE: Record<Drawn, (b: Build, p: Pose) => void> = {
         b.box("crown", [Math.cos(a) * 11.6, Math.sin(a) * 11.6, 37], [2.8, 3.4, 3], BODY, spin((a * 180) / Math.PI));
       }
       b.lathe("roof", [0, 0, 0], [[34.8, 9.4], [35.4, 9.4]], { ramp: "ab", bias: -0.3 });
-      b.stamp([0, 11.6, 24], [0, 1, 0], p.eyes === "open" ? ["kkk....kkk", ".kkkk.kkkk", ".kPE...EPk", "..PP...PP."].map((r) => r.slice(0, 10)) : p.eyes === "shut" ? ["PPP...PPP"] : ["P.P...P.P", ".P.....P.", "P.P...P.P"]);
-      b.stamp([0, 11.8, 18.4], [0, 1, 0], ["kkkkkk", "k.kk.k"]);
+      b.stamp([0, 11.7, 23.4], [0, 1, 0], p.eyes === "open" ? ["kk......kk", "kkkk..kkkk", "kkPE..EPkk", ".kPP..PPk.", ".kkk..kkk."] : p.eyes === "shut" ? ["kkkk..kkkk", ".PP....PP."] : ["PP......PP", "..PP..PP..", "PP......PP"]);
+      b.stamp([0, 12, 17.6], [0, 1, 0], ["kkkkkkkk", "k3k33k3k"]);
       b.keyAt([0, -12.6, 20]);
     });
   },
@@ -227,7 +228,7 @@ const MAKE: Record<Drawn, (b: Build, p: Pose) => void> = {
       b.ball("beard", [0, 4.4, 27.4], [6.4, 4.4, 5.6], CHALK);
       b.ball("beard", [0, 5.6, 23.6], [3.6, 3.2, 4.6], CHALK);
       b.ball("nose", [0, 7.6, 31], 1.7, BODY);
-      face(b, [0, 0, 32], 7.4, p, ["kkk..kkk", ".PE..PE.", ".PP..PP."], 1.4);
+      face(b, [0, 0, 32], 7.4, p, ["kkk..kkk", ".PE..PE.", ".PP..PP.", ".PP..PP."], 1.8);
       b.lathe("crown", [0, 0, 36.4], turnedBy([[0, 7.4], [3, 8.2], [4.6, 8.6]]), METAL);
       for (let i = 0; i < 8; i++) {
         const a = ((i + 0.5) / 8) * Math.PI * 2;
@@ -241,37 +242,38 @@ const MAKE: Record<Drawn, (b: Build, p: Pose) => void> = {
   },
   jester: (b, p) => {
     const turn = p.name === "act" ? p.at * 360 : 0;
-    boots(b, p, 4.4, [3.2, 5.2, 2.9], { ramp: "LMNO" });
+    boots(b, p, 4.4, [3.2, 5.2, 2.9], { ramp: "lmno" });
     for (const [x, f] of [[-4.4, p.left], [4.4, p.right]] as const) b.ball(`toe${x}`, [x, 6.6 + f[0], 5 + f[1]], 1.6, GOLD);
-    const motley = (x: number, y: number): string | null => (x * (y >= 0 ? 1 : -1) > 0 ? "GHIJ" : null);
+    const motley = (x: number, y: number): string | null => (x * (y >= 0 ? 1 : -1) > 0 ? "fghi" : null);
     b.in(chain(bodyOf(p), spin(turn), roll(p.name === "walk" ? p.sway * 7 : 0)), () => {
-      b.lathe("body", [0, 0, 0], turnedBy([[4, 7.8], [7, 8.4], [12, 6.6], [18, 5.2]]), { ramp: "LMNO", spots: motley });
-      arms(b, { ...p, handL: [p.handL[0], 4 + p.sway * 3], handR: [p.handR[0], 4 - p.sway * 3] }, 6, 16, 4, 1.9, { ramp: "GHIJ" }, CHALK);
+      b.lathe("body", [0, 0, 0], turnedBy([[4, 7.8], [7, 8.4], [12, 6.6], [18, 5.2]]), { ramp: "lmno", spots: motley });
+      arms(b, { ...p, handL: [p.handL[0], 4 + p.sway * 3], handR: [p.handR[0], 4 - p.sway * 3] }, 6, 16, 4, 1.9, { ramp: "fghi" }, CHALK);
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2;
-        b.ball("ruff", [Math.cos(a) * 6.2, Math.sin(a) * 6.2, 18.4], [2.7, 2.7, 1.5], i % 2 ? CLOTH : METAL);
+        b.ball("ruff", [Math.cos(a) * 6.2, Math.sin(a) * 6.2, 18.4], [2.7, 2.7, 1.5], i % 2 ? { ramp: "LMNO" } : CHALK);
       }
       b.ball("head", [0, 0, 25.4], 7, BODY);
-      face(b, [0, 0, 25.4], 7, p, [".P....P.", "PEP..PEP", ".P....P."], 0);
+      face(b, [0, 0, 25.4], 7, p, ["..P....P..", ".PPP..PPP.", ".PPP..PPP.", "..P....P.."], 0.6);
       b.stamp([0, 6.6, 21.8], [0, 1, 0], ["S....S", ".SSSS."]);
       b.ball("nose", [0, 7.4, 24.2], 1.4, RED);
       // The cap: three horns, a bell on each.
-      b.ball("cap", [0, -0.6, 28.4], [7.6, 7.4, 4.8], { ramp: "LMNO", spots: motley });
+      b.ball("cap", [0, -0.6, 28.4], [7.6, 7.4, 4.8], { ramp: "lmno", spots: motley });
       const horn = (g: string, bend: V3[], ramp: string) => {
         for (let i = 0; i + 1 < bend.length; i++) b.limb(g, bend[i]!, bend[i + 1]!, 3.4 - i * 0.8, 2.6 - i * 0.8, { ramp });
         b.ball(`${g}bell`, bend[bend.length - 1]!, 2.2, GOLD);
       };
       const w = p.sway * 1.8;
-      horn("hornL", [[-4, 0, 30.5], [-9.5, 0, 35 + w], [-13.6, 0, 33 + w], [-15, 0, 28.6 + w * 1.6]], "LMNO");
-      horn("hornR", [[4, 0, 30.5], [9.5, 0, 35 - w], [13.6, 0, 33 - w], [15, 0, 28.6 - w * 1.6]], "GHIJ");
-      horn("hornB", [[0, -1, 32], [w, -3, 38.5], [w * 1.8, -6, 41.5], [w * 2.2, -9.6, 40]], "RSTU");
+      horn("hornL", [[-4, 0, 30.5], [-9.5, 0, 35 + w], [-13.6, 0, 33 + w], [-15, 0, 28.6 + w * 1.6]], "lmno");
+      horn("hornR", [[4, 0, 30.5], [9.5, 0, 35 - w], [13.6, 0, 33 - w], [15, 0, 28.6 - w * 1.6]], "fghi");
+      horn("hornB", [[0, -1, 32], [w, -3, 38.5], [w * 1.8, -6, 41.5], [w * 2.2, -9.6, 40]], "LMNO");
       b.keyAt([0, -6.8, 13]);
     });
   },
   clock: (b, p) => {
     const tick = p.name === "stopped" ? 0 : Math.floor(p.at * 2) % 2 ? 1 : -1;
-    boots(b, p, 7, [3.8, 5, 3.1], METAL);
-    b.in(bodyOf(p), () => {
+    boots(b, p, 7.4, [4, 5.4, 3.1], METAL);
+    for (const [x, f] of [[-7.4, p.left], [7.4, p.right]] as const) b.limb(`leg${x}`, [x, 0, 12], [x, f[0] * 0.9, 4 + f[1]], 2.1, 2.1, WOOD);
+    b.in(chain(bodyOf(p), move(0, 0, p.name === "stopped" ? 0.5 : 4.5)), () => {
       // A chess clock: two dials in a wooden case, a button over each, one down.
       b.box("case", [0, 0, 16], [15.4, 6, 9.6], { ramp: "ABCDF" });
       b.box("plinth", [0, 0, 6.6], [16.6, 7.2, 1.6], { ramp: "lmno" });
@@ -295,16 +297,16 @@ const MAKE: Record<Drawn, (b: Build, p: Pose) => void> = {
     const q = p.name === "stopped" ? 0.5 : 1;
     for (const [x, f] of [[-3.6, p.left], [3.6, p.right]] as const) {
       const [knee, tip]: V3[] = [[x * 1.1, 4 + f[0] * 0.6, 11 * q + f[1]], [x, 2.5 + f[0] * 1.6, 2.6 + f[1]]];
-      b.limb(`finger${x}`, [x, 1, 17], knee!, 3.3, 3.1, CHALK);
-      b.limb(`finger${x}`, knee!, tip!, 3.1, 2.7, CHALK);
+      b.limb(`finger${x}`, [x, 1, 17], knee!, 3.3, 3.1, BODY);
+      b.limb(`finger${x}`, knee!, tip!, 3.1, 2.7, BODY);
     }
     b.in(bodyOf(p, 12), () => {
-      b.ball("palm", [0, 0, 20], [9.6, 6, 8], CHALK);
+      b.ball("palm", [0, 0, 20], [9.6, 6, 8], BODY);
       for (const [x, z] of [[-9.4, 15.6], [9, 15]] as const) {
-        b.limb(`curl${x}`, [x * 0.9, 1, 20], [x, 5.4, z + 1], 3, 2.8, CHALK);
-        b.limb(`curl${x}`, [x, 5.4, z + 1], [x * 0.8, 5, z - 3], 2.8, 2.5, CHALK);
+        b.limb(`curl${x}`, [x * 0.9, 1, 20], [x, 5.4, z + 1], 3, 2.8, BODY);
+        b.limb(`curl${x}`, [x, 5.4, z + 1], [x * 0.8, 5, z - 3], 2.8, 2.5, BODY);
       }
-      for (const x of [-4, 0, 4]) b.limb(`seam${x}`, [x, -5.6, 17.6], [x, -5, 23.4], 0.55, 0.55, { ramp: "VVW" });
+      for (const x of [-4, 0, 4]) b.limb(`seam${x}`, [x, -5.6, 17.6], [x, -5, 23.4], 0.55, 0.55, { ramp: "aab" });
       b.lathe("cuff", [0, 0, 0], turnedBy([[25, 6.6], [28, 8.6], [32, 9.2], [34, 8.8]]), CLOTH);
       b.lathe("rim", [0, 0, 0], [[25.6, 7.6], [27.4, 8.6]], METAL);
       b.lathe("wrist", [0, 0, 0], [[33.6, 6], [34.6, 6]], INK);
@@ -314,15 +316,15 @@ const MAKE: Record<Drawn, (b: Build, p: Pose) => void> = {
   },
   fork: (b, p) => {
     const zap = p.name !== "stopped" && p.name !== "going" ? Math.round(p.at * 12) % 3 : -1;
-    boots(b, p, 4.4, [3.6, 5, 3], INK);
+    boots(b, p, 4.4, [3.8, 5.2, 3.1], CLOTH);
     b.in(bodyOf(p), () => {
-      b.lathe("plug", [0, 0, 0], turnedBy([[4, 7], [6, 7.6], [9, 7.2], [11, 5]]), INK);
-      b.lathe("coil", [0, 0, 0], [[8.4, 7.3], [10.4, 6]], CLOTH);
-      b.lathe("neck", [0, 0, 0], turnedBy([[10, 3], [15, 2.7], [19, 4]]), STEEL);
-      arms(b, p, 4, 13.6, 3, 1.6, STEEL, CLOTH);
+      b.lathe("plug", [0, 0, 0], turnedBy([[4, 7], [6, 7.6], [9, 7.2], [11, 5]]), CLOTH);
+      b.lathe("coil", [0, 0, 0], [[8.4, 7.4], [10.4, 6]], METAL);
+      b.lathe("neck", [0, 0, 0], turnedBy([[10, 3], [15, 2.7], [19, 4]]), OWN);
+      arms(b, p, 4, 13.6, 3, 1.6, OWN, CLOTH);
       // The fork's own head, wide across, four tines up.
-      b.cut("fork", [0, 0, 18], [[-2.6, 0], [2.6, 0], [7.6, 2.8], [10.6, 7.6], [11, 23.6], [8.6, 24.4], [7.4, 12], [5.4, 11], [4.6, 23.8], [1.6, 23.8], [1.4, 11], [-1.4, 11], [-1.6, 23.8], [-4.6, 23.8], [-5.4, 11], [-7.4, 12], [-8.6, 24.4], [-11, 23.6], [-10.6, 7.6], [-7.6, 2.8]], 2.6, STEEL, 2.6);
-      b.stamp([0, 2.8, 23.4], [0, 1, 0], p.eyes === "open" ? ["kk....kk", ".kk..kk.", ".kq..qk.", ".kk..kk."] : (p.eyes === "shut" ? SHUT : HURT).map((r) => r.replaceAll("P", "k")));
+      b.cut("fork", [0, 0, 18], [[-2.6, 0], [2.6, 0], [7.6, 2.8], [10.6, 7.6], [11, 23.6], [8.6, 24.4], [7.4, 12], [5.4, 11], [4.6, 23.8], [1.6, 23.8], [1.4, 11], [-1.4, 11], [-1.6, 23.8], [-4.6, 23.8], [-5.4, 11], [-7.4, 12], [-8.6, 24.4], [-11, 23.6], [-10.6, 7.6], [-7.6, 2.8]], 2.6, OWN, 2.6);
+      b.stamp([0, 2.8, 23.4], [0, 1, 0], p.eyes === "open" ? ["kk......kk", ".kkk..kkk.", ".kqr..rqk.", ".kqq..qqk.", ".kkk..kkk."] : (p.eyes === "shut" ? SHUT : HURT).map((r) => r.replaceAll("P", "k")));
       if (zap >= 0) {
         const bolt = [[[-9.6, 41], [-6, 44.6], [-4, 41.4], [0, 45.6], [3, 42]], [[-3, 41.6], [0, 46], [3, 42.6], [6, 46.4], [9.6, 41.6]], [[-9.6, 40], [-5, 46.4], [-1, 42], [4, 46], [9.6, 40.4]]][zap]!;
         for (let i = 0; i + 1 < bolt.length; i++) b.limb("spark", [bolt[i]![0]!, 0, bolt[i]![1]!], [bolt[i + 1]![0]!, 0, bolt[i + 1]![1]!], 0.85, 0.85, { ramp: "qrr" });
@@ -333,13 +335,13 @@ const MAKE: Record<Drawn, (b: Build, p: Pose) => void> = {
   broker: (b, p) => {
     boots(b, p, 5, [3.8, 5.2, 3.1], INK);
     b.in(bodyOf(p), () => {
-      const coat: Paint = { ramp: "ABCD", spots: (x, y, z) => (y > 0 && Math.abs(x) < 1 + (z - 6) * 0.22 ? "lmno" : null) };
+      const coat: Paint = { ramp: "lmno", spots: (x, y, z) => (y > 0 && Math.abs(x) < 1 + (z - 6) * 0.22 ? "abcde" : null) };
       b.lathe("coat", [0, 0, 0], turnedBy([[4, 10.4], [7, 11], [13, 10.6], [18, 7.6], [20, 6]]), coat);
       for (const z of [9, 13]) b.ball("button", [0, 10.8, z], 1.1, GOLD);
-      arms(b, p, 8.4, 17, 5, 2.5, { ramp: "ABCD" }, BODY);
+      arms(b, p, 8.4, 17, 5, 2.5, CLOTH, BODY);
       b.lathe("collar", [0, 0, 0], [[18.6, 7.4], [20.4, 6.6]], CHALK);
       b.ball("head", [0, 0, 26], 7.6, BODY);
-      face(b, [0, 0, 26], 7.4, p, [".PE..PE.", ".PP..PP."], 0.4);
+      face(b, [0, 0, 26], 7.4, p, [".PE..PE.", ".PP..PP.", ".PP..PP."], 1);
       // His mustache, and the glass in one eye.
       b.stamp([0, 7.6, 22.8], [0, 1, 0], ["B..BB..B", "BBBBBBBB", ".BB..BB."]);
       b.stamp([2.9, 7.6, 26.5], [0, 1, 0], [".888.", "8...8", "8...8", "8...8", ".888."]);

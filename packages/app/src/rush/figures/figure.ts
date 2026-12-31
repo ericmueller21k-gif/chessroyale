@@ -69,12 +69,12 @@ function keyShape(small: boolean, i: number, view: number): Shape {
 const PAGE = 512;
 let page: { g: CanvasRenderingContext2D; x: number; y: number; row: number } | null = null;
 const cells = new Map<string, Cell>();
-export function cellOf(id: string, rows: () => readonly string[], palette: Record<string, string>, foot: readonly [number, number] = FOOT, outline = true): Cell {
+export function cellOf(id: string, rows: () => readonly string[], palette: Record<string, string>, foot: readonly [number, number] = FOOT, outline = true, halo?: string): Cell {
   const had = cells.get(id);
   if (had) return had;
   const grid = rows();
   const [w, h] = [Math.max(...grid.map((r) => r.length)), grid.length];
-  const ch: Character = { id: "rush", name: "", w, h, foot, palette, parts: { it: { grid, outline } }, anims: {} };
+  const ch: Character = { id: "rush", name: "", w, h, foot, palette, halo, parts: { it: { grid, outline } }, anims: {} };
   const pic = renderFrame(ch, { ms: 0, layers: [{ part: "it", x: 0, y: 0 }] });
   let [x0, y0, x1, y1] = [w, h, 0, 0];
   for (let y = 0; y < h; y++)
@@ -102,10 +102,13 @@ export function copy(g: CanvasRenderingContext2D, c: Cell, x: number, y: number,
   g.drawImage(c.page, c.x, c.y, c.w, c.h, l, t, Math.round(c.w * s), Math.round(c.h * s));
 }
 
+/** An upgraded piece has a thin rim round it, so it shows on either side's colors at any size. */
+const RIM: Partial<Record<FigureLook, string>> = { steel: "#dfe9f7", gold: "#ffd23e" };
+
 const viewOf = (up: boolean, dx: number) => (up ? 180 + dx * ASIDE : (360 - dx * ASIDE) % 360);
 const colors = (side: Side, look?: FigureLook) => (look ? { ...paletteOf(side), ...LOOKS[look](side) } : paletteOf(side));
 const body = (kind: Drawn, side: Side, name: PoseName, i: number, view: number, look?: FigureLook) =>
-  cellOf(`${kind}|${name}|${i}|${view}|${side}|${look ?? ""}`, () => shapeOf(kind, name, i, view).rows, colors(side, look));
+  cellOf(`${kind}|${name}|${i}|${view}|${side}|${look ?? ""}`, () => shapeOf(kind, name, i, view).rows, colors(side, look), FOOT, true, look && RIM[look]);
 const keyCell = (small: boolean, side: Side, i: number, view: number, look?: FigureLook) =>
   cellOf(`key|${small}|${i}|${view}|${side}|${look ?? ""}`, () => keyShape(small, i, view).rows, colors(side, look));
 
