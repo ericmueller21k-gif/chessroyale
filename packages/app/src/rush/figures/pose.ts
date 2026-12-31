@@ -89,3 +89,13 @@ export const ONLY: Partial<Record<PoseName, string>> = { rest: "king", crank: "h
 export const posesOf = (kind: string): PoseName[] => (Object.keys(TIMES) as PoseName[]).filter((name) => (ONLY[name] ?? kind) === kind);
 /** How long a pose lasts, or one round of it. */
 export const lastsOf = (name: PoseName): number => (TIMES[name].order?.length ?? TIMES[name].frames) * TIMES[name].ms;
+
+/** A champion's small power and his big one: how long each is drawn, and when it lands (the pie leaves his hand). The rules wait `RUSH.champs.windup` for an ult. */
+export const CAST_MS = 700;
+export const CAST_LANDS = 150;
+export const ULT_MS = 1400;
+export const ULT_LANDS = 500;
+/** Struck, he shows it this long. */
+export const HERO_HURT_MS = 300;
+/** Beaten, he goes down and fades. */
+export const HERO_GOING_MS = 900;

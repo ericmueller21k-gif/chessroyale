@@ -8,3 +8,5 @@ pieces, and a player must see at a glance which are walking, nearly out, stopped
 - **Stopped is gray by itself,** upgrades included, and the colors come back halfway through the winding.
 - **A few pictures played in an order** (4 for waking, 3 for the war pose) keep the file small: 292 KB sent instead of 210 KB. Each piece is
   still two copies a frame.
+- **A boss casts and does his ult with his match's own moves,** squeezed to 700 ms and 1.4 s, so nothing is drawn anew. No pack has a
+  boss's walking steps, so the screen moves his standing picture. Bramble has fewer pictures: his drawing is twice the others' size.
