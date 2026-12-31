@@ -13,7 +13,6 @@ import {
   legalMoves,
   toSan,
   type BoardScore,
-  type EngineLike,
   type ClientMessage,
   type LobbyPlayer,
   type BoardSlot,
@@ -26,7 +25,6 @@ import {
   type LobbyCloseReason,
   type LeftHow,
   type NetLeft,
-  ScoreCache,
   TopMovesCache,
   bossGuardFrom,
   recheckCloseCalls,
@@ -374,10 +372,6 @@ export class NetMatch implements GameView {
   private slotList: BoardSlot[] = [];
   /** Top-move searches started while players think (the host's for every board, others' for their own). */
   private top = new TopMovesCache(DEFAULT_SETTINGS.botCandidateMoves);
-  /** This round's searches over chosen moves, begun as soon as the bots' picks are known (`ahead`). */
-  private scored = new ScoreCache();
-  /** Whether the host's own re-check is its to make (hostScore: the engine server makes it otherwise), as last asked. */
-  private rechecks = true;
   hint: Hint[] | null = null;
   /** Crowd 50 v 50's Extra time on this move: each player of the side to move (not you) on it, until they move or the turn locks. */
   private extraWaits = new Map<string, { playerId: string; name: string; until: number; key: string }>();
@@ -1444,21 +1438,9 @@ export class NetMatch implements GameView {
   }
 
   private prefetch(fens: string[]) {
-    this.scored.clear();
     void this.engines()
       .then((engines) => this.top.prefetch(engines, fens))
       .catch(() => undefined);
-  }
-
-  /**
-   * The bots have picked: the round's score worked out now with their picks alone, so the searches it takes are done by the time the last
-   * person picks (their pick is usually among the top moves or the bots' picks, so the searches are the same ones: ScoreCache). On the
-   * device's second engine, so a pick that does need another search never waits for these. Not in a boss battle: his own move is
-   * being found meanwhile.
-   */
-  private ahead(engines: readonly UciEngine[], score: (engine: EngineLike) => Promise<unknown>) {
-    if (this.boss || !engines[1]) return;
-    void score(this.scored.over(engines[1])).catch(() => undefined);
   }
 
   /** Many judges: this device's speed check, then the lobby is told (nodes per second). */
@@ -1503,7 +1485,7 @@ export class NetMatch implements GameView {
     await each(jobs.filter((j) => !j.again), async (engine, job) => {
       // The top moves were searched while players thought (the prefetch), so usually only the picks are left.
       // (Sawyer's Saw Swap's boards too: prefetched alike.)
-      const report = await runQuickJob(this.scored.over(engine), job, this.top.get(engine, job.fen), (f) => this.top.get(engine, f));
+      const report = await runQuickJob(engine, job, this.top.get(engine, job.fen), (f) => this.top.get(engine, f));
       quick.set(job.id, report);
       say({ t: "judged", key, id: job.id, report });
     });
@@ -1533,7 +1515,6 @@ export class NetMatch implements GameView {
         const chosen = judgeBotPicks(job, top, open ?? (offers.length ? await engines[0]!.scoreMoves(plan.fen, offers) : []), swap);
         const picks = Object.fromEntries(plan.bots.map((b, i) => [b.id, chosen.picks[i]!]));
         if (this.key === plan.key) this.send({ t: "botPlan", key: plan.key, picks, powerUps: chosen.powerUps.map((i) => plan.bots[i]!.id) });
-        this.ahead(engines, (e) => runQuickJob(e, job, top));
         return;
       }
       // (Boss battle: only the moves allowed this turn; the move the God King took back is off the table.)
@@ -1557,14 +1538,12 @@ export class NetMatch implements GameView {
         if (choice.usedPowerUp) powerUps.push(b.id);
       }
       if (this.key === plan.key) this.send({ t: "botPlan", key: plan.key, picks, powerUps });
-      this.ahead(engines, (e) => this.scoreJob(e, { boardId: 0, fen: plan.fen, humanPicks: {}, bots: plan.bots.map((b) => ({ id: b.id, skill: b.skill, powerUps: b.powerUps ?? 0 })), botPlan: picks }, this.rechecks));
     } catch {
       // No engine: the bots pick at scoring time instead.
     }
   }
 
   private async hostScore(key: string, jobs: ScoreJob[], serverRecheck = false) {
-    this.rechecks = !serverRecheck;
     const engines = await this.engines();
     const t = performance.now();
     const out: BoardScore[] = new Array(jobs.length);
@@ -1574,71 +1553,66 @@ export class NetMatch implements GameView {
         while (next < jobs.length) {
           const i = next++;
           const job = jobs[i]!;
+          // Boss battle: the judge plays by the crowd's rules: only the moves allowed this turn (a power's limits; the
+          // move the God King took back), so the best is the best of those (one search over them if the top has none).
+          const all = await this.top.get(engine, job.fen);
+          const limits = { ...(job.barred ? { barred: job.barred } : {}), ...(job.allowed ? { allowed: job.allowed } : {}) };
+          const humanMoves = Object.values(job.humanPicks).filter((mv): mv is string => !!mv);
+          const open = (await allowedSearch(engine, { ...limits, fen: job.fen, picks: humanMoves }, all)) ?? [];
+          const top = judgeCandidates(limits, all, open);
+          const best = top[0]!.expected;
+          // (The Carrot Patch's pulls: scored first, the bots' to pick too.)
+          const offers = jobOffers({ fen: job.fen, race: job.race, train: job.train, comb: job.comb, ...limits }).filter((mv) => !top.some((t) => t.move === mv));
+          const offered = offers.length ? await engine.scoreMoves(job.fen, offers) : [];
+          // (Sawyer's Saw Swap: each board after it searched (prefetched), the moves that set it off scored there.)
+          const swap = await swapScores((f) => this.top.get(engine, f), job.swap);
+          // (Grex's fire: the bots count a piece left on a tile ablaze as gone; the Carrot Patch: the race counted; the Saw Swap's moves
+          // after it. The scores stay the engine's: the lobby's runner applies them all, once.)
+          const ranked = jobRanked(job, [...top, ...offered], swap);
+          const candidates = ranked.map((mv) => ({ move: mv.move, loss: Math.max(0, (ranked[0]!.expected - mv.expected) * 100) }));
+          const legal = job.allowed ?? legalMoves(job.fen).filter((mv) => mv !== job.barred);
+          const botPicks: Record<string, string> = {};
+          const botThinkMs: Record<string, number> = {};
+          const botPowerUps: string[] = [];
+          const lean = botLeanFor(Math.random, candidates, this.settings);
+          for (const b of job.bots) {
+            // Crowd: picks decided at the start of the round (and already shown live) stand.
+            const planned = job.botPlan?.[b.id];
+            if (planned) {
+              botPicks[b.id] = planned;
+              if (job.botPlanPowerUps?.includes(b.id)) botPowerUps.push(b.id);
+              botThinkMs[b.id] = thinkMs(Math.random, this.settings);
+              continue;
+            }
+            const choice = botChoose(Math.random, candidates, { skill: b.skill, powerUps: b.powerUps ?? 0 }, legal, this.settings, lean);
+            botPicks[b.id] = choice.move;
+            if (choice.usedPowerUp) botPowerUps.push(b.id);
+            botThinkMs[b.id] = thinkMs(Math.random, this.settings);
+          }
+          const expectedAfter: Record<string, number> = Object.fromEntries(top.map((mv) => [mv.move, mv.expected]));
+          for (const mv of open) expectedAfter[mv.move] = mv.expected;
+          for (const mv of offered) expectedAfter[mv.move] = mv.expected;
+          // (Grex's fire: every move that saves a piece from a tile ablaze is scored too; the Carrot Patch: every move
+          // that pulls a carrot.)
+          const escapes = jobEscapes({ fen: job.fen, burn: job.burn, race: job.race, train: job.train, comb: job.comb, allowed: job.allowed, barred: job.barred });
+          const missing = [...new Set([...Object.values(job.humanPicks), ...Object.values(botPicks), ...escapes])].filter(
+            (mv): mv is string => !!mv && expectedAfter[mv] === undefined,
+          );
+          const extra = [...open, ...offered, ...(missing.length ? await engine.scoreMoves(job.fen, missing) : [])];
+          for (const s of extra) expectedAfter[s.move] = s.expected;
+          // Each move's best reply and mate score from the same searches (what a blunder loses, for the Last Stand).
+          const { replies, mates } = repliesFrom([top, extra]);
           const people = Object.values(job.humanPicks).some((m) => !!m);
-          out[i] = await this.scoreJob(this.scored.over(engine), job, people && !serverRecheck);
+          const checked = serverRecheck || !people
+            ? { bestMove: top[0]!.move, bestExpected: best, expectedAfter }
+            : await recheckCloseCalls(engine, job.fen, { bestMove: top[0]!.move, bestExpected: best, expectedAfter }, [...Object.values(job.humanPicks), ...Object.values(botPicks)], this.settings, job.priority, swapMap(swap));
+          const swapped = swapMap(swap);
+          out[i] = { boardId: job.boardId, bestMove: checked.bestMove, bestExpected: checked.bestExpected, expectedAfter: checked.expectedAfter, botPicks, botThinkMs, botPowerUps, replies, mates, ...(swapped ? { swapped } : {}) };
         }
       }),
     );
     this.scoringMs.push(performance.now() - t);
     this.send({ t: "scores", key, boards: out });
-  }
-
-  /** One board's score from its picks, the bots' as planned (or picked here); `recheck`: its close calls searched again. */
-  private async scoreJob(engine: EngineLike, job: ScoreJob, recheck: boolean): Promise<BoardScore> {
-    // Boss battle: the judge plays by the crowd's rules: only the moves allowed this turn (a power's limits; the
-    // move the God King took back), so the best is the best of those (one search over them if the top has none).
-    const all = await this.top.get(engine, job.fen);
-    const limits = { ...(job.barred ? { barred: job.barred } : {}), ...(job.allowed ? { allowed: job.allowed } : {}) };
-    const humanMoves = Object.values(job.humanPicks).filter((mv): mv is string => !!mv);
-    const open = (await allowedSearch(engine, { ...limits, fen: job.fen, picks: humanMoves }, all)) ?? [];
-    const top = judgeCandidates(limits, all, open);
-    const best = top[0]!.expected;
-    // (The Carrot Patch's pulls: scored first, the bots' to pick too.)
-    const offers = jobOffers({ fen: job.fen, race: job.race, train: job.train, comb: job.comb, ...limits }).filter((mv) => !top.some((t) => t.move === mv));
-    const offered = offers.length ? await engine.scoreMoves(job.fen, offers) : [];
-    // (Sawyer's Saw Swap: each board after it searched (prefetched), the moves that set it off scored there.)
-    const swap = await swapScores((f) => this.top.get(engine, f), job.swap);
-    // (Grex's fire: the bots count a piece left on a tile ablaze as gone; the Carrot Patch: the race counted; the Saw Swap's moves
-    // after it. The scores stay the engine's: the lobby's runner applies them all, once.)
-    const ranked = jobRanked(job, [...top, ...offered], swap);
-    const candidates = ranked.map((mv) => ({ move: mv.move, loss: Math.max(0, (ranked[0]!.expected - mv.expected) * 100) }));
-    const legal = job.allowed ?? legalMoves(job.fen).filter((mv) => mv !== job.barred);
-    const botPicks: Record<string, string> = {};
-    const botThinkMs: Record<string, number> = {};
-    const botPowerUps: string[] = [];
-    const lean = botLeanFor(Math.random, candidates, this.settings);
-    for (const b of job.bots) {
-      // Crowd: picks decided at the start of the round (and already shown live) stand.
-      const planned = job.botPlan?.[b.id];
-      if (planned) {
-        botPicks[b.id] = planned;
-        if (job.botPlanPowerUps?.includes(b.id)) botPowerUps.push(b.id);
-        botThinkMs[b.id] = thinkMs(Math.random, this.settings);
-        continue;
-      }
-      const choice = botChoose(Math.random, candidates, { skill: b.skill, powerUps: b.powerUps ?? 0 }, legal, this.settings, lean);
-      botPicks[b.id] = choice.move;
-      if (choice.usedPowerUp) botPowerUps.push(b.id);
-      botThinkMs[b.id] = thinkMs(Math.random, this.settings);
-    }
-    const expectedAfter: Record<string, number> = Object.fromEntries(top.map((mv) => [mv.move, mv.expected]));
-    for (const mv of open) expectedAfter[mv.move] = mv.expected;
-    for (const mv of offered) expectedAfter[mv.move] = mv.expected;
-    // (Grex's fire: every move that saves a piece from a tile ablaze is scored too; the Carrot Patch: every move
-    // that pulls a carrot.)
-    const escapes = jobEscapes({ fen: job.fen, burn: job.burn, race: job.race, train: job.train, comb: job.comb, allowed: job.allowed, barred: job.barred });
-    const missing = [...new Set([...Object.values(job.humanPicks), ...Object.values(botPicks), ...escapes])].filter(
-      (mv): mv is string => !!mv && expectedAfter[mv] === undefined,
-    );
-    const extra = [...open, ...offered, ...(missing.length ? await engine.scoreMoves(job.fen, missing) : [])];
-    for (const s of extra) expectedAfter[s.move] = s.expected;
-    // Each move's best reply and mate score from the same searches (what a blunder loses, for the Last Stand).
-    const { replies, mates } = repliesFrom([top, extra]);
-    const checked = !recheck
-      ? { bestMove: top[0]!.move, bestExpected: best, expectedAfter }
-      : await recheckCloseCalls(engine, job.fen, { bestMove: top[0]!.move, bestExpected: best, expectedAfter }, [...Object.values(job.humanPicks), ...Object.values(botPicks)], this.settings, job.priority, swapMap(swap));
-    const swapped = swapMap(swap);
-    return { boardId: job.boardId, bestMove: checked.bestMove, bestExpected: checked.bestExpected, expectedAfter: checked.expectedAfter, botPicks, botThinkMs, botPowerUps, replies, mates, ...(swapped ? { swapped } : {}) };
   }
 
   // ---------------- Player actions ----------------
