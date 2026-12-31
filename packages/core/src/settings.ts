@@ -10014,24 +10014,24 @@ export const RUSH = {
   /** How many pieces of a line push at once, the strongest first. */
   pushers: 2,
   /** What a stopped or frozen piece weighs against a push, in percent of its own push. */
-  deadWeight: 50,
+  deadWeight: 20,
   /**
    * `wind`: the steps a piece walks before it stops, always enough to cross an empty file with about a fifth to spare for what it meets.
    * `cost`: what sending it takes from the bar.
    */
   pieces: {
-    pawn: { points: 1, walk: "straight", speed: 54, push: 28, hp: 130, hit: 1, radius: 380, wind: 185, cost: 1000 },
-    passer: { points: 1, walk: "straight", speed: 85, push: 8, hp: 60, hit: 1, radius: 380, wind: 112, cost: 1000 },
-    knight: { points: 3, walk: "hop", speed: 62, push: 10, hp: 100, hit: 1, radius: 400, wind: 155, cost: 3000 },
-    bishop: { points: 3, walk: "diagonal", speed: 57, push: 14, hp: 104, hit: 2, radius: 390, wind: 170, cost: 3000 },
-    rook: { points: 5, walk: "straight", speed: 30, push: 44, hp: 160, hit: 3, radius: 460, wind: 305, cost: 5000 },
-    queen: { points: 9, walk: "straight", speed: 30, push: 40, hp: 205, hit: 8, radius: 450, wind: 295, cost: 9000 },
-    king: { points: 4, walk: "straight", speed: 50, push: 30, hp: 60, hit: 2, radius: 430, wind: 310, cost: 4000 },
-    jester: { points: 2, walk: "wander", speed: 37, push: 10, hp: 66, hit: 1, radius: 390, wind: 255, cost: 2000 },
-    clock: { points: 2, walk: "straight", speed: 40, push: 16, hp: 130, hit: 1, radius: 390, wind: 230, cost: 2000 },
-    hand: { points: 1, walk: "straight", speed: 62, push: 8, hp: 88, hit: 1, radius: 380, wind: 155, cost: 1000 },
-    fork: { points: 3, walk: "straight", speed: 50, push: 16, hp: 150, hit: 1, radius: 380, wind: 215, cost: 3000 },
-    broker: { points: 3, walk: "straight", speed: 24, push: 22, hp: 180, hit: 3, radius: 400, wind: 400, cost: 3000 },
+    pawn: { points: 1, walk: "straight", speed: 54, push: 28, hp: 124, hit: 1, radius: 380, wind: 185, cost: 1000 },
+    passer: { points: 1, walk: "straight", speed: 85, push: 8, hp: 106, hit: 1, radius: 380, wind: 112, cost: 1000 },
+    knight: { points: 3, walk: "hop", speed: 62, push: 10, hp: 122, hit: 1, radius: 400, wind: 155, cost: 3000 },
+    bishop: { points: 3, walk: "diagonal", speed: 75, push: 14, hp: 125, hit: 2, radius: 390, wind: 131, cost: 3000 },
+    rook: { points: 5, walk: "straight", speed: 30, push: 52, hp: 112, hit: 3, radius: 460, wind: 305, cost: 5000 },
+    queen: { points: 9, walk: "straight", speed: 30, push: 40, hp: 152, hit: 8, radius: 450, wind: 295, cost: 9000 },
+    king: { points: 4, walk: "straight", speed: 50, push: 30, hp: 34, hit: 2, radius: 430, wind: 310, cost: 4000 },
+    jester: { points: 2, walk: "wander", speed: 37, push: 10, hp: 48, hit: 1, radius: 390, wind: 255, cost: 2000 },
+    clock: { points: 2, walk: "straight", speed: 40, push: 16, hp: 112, hit: 1, radius: 390, wind: 230, cost: 2000 },
+    hand: { points: 1, walk: "straight", speed: 62, push: 8, hp: 75, hit: 1, radius: 380, wind: 155, cost: 1000 },
+    fork: { points: 3, walk: "straight", speed: 50, push: 16, hp: 108, hit: 1, radius: 380, wind: 215, cost: 3000 },
+    broker: { points: 3, walk: "straight", speed: 24, push: 22, hp: 140, hit: 3, radius: 400, wind: 400, cost: 3000 },
     /** The tiny pawn a broker leaves. */
     tiny: { points: 1, walk: "straight", speed: 56, push: 9, hp: 31, hit: 1, radius: 290, wind: 140, cost: 0 },
   } satisfies Record<string, RushPieceSettings>,
