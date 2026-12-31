@@ -1,5 +1,5 @@
 import { RUSH } from "@chessroyale/core";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { asAdmin, test } from "./helpers.ts";
 
 /** Rush's battle under real hands (docs/areas/rush.md): what a tap, a mouse, a resize and a hidden page do. */
@@ -247,7 +247,12 @@ test("two quick taps on a champion's card play one champion, and the row answers
     });
     for (const id of ["dash", "timber"]) await expect(page.locator(`.rb-hand > .rb-slot [data-champ="${id}"]`)).toBeVisible();
   };
-  const place = async (i: number) => (await page.locator(".rb-hand > .rb-slot").nth(i).boundingBox())!;
+  /** (Asked again if the card was dealt anew, a new button, just as it was measured: Dec 31.) */
+  const place = async (i: number) => {
+    let box: Awaited<ReturnType<Locator["boundingBox"]>> = null;
+    await expect.poll(async () => (box = await page.locator(".rb-hand > .rb-slot").nth(i).boundingBox())).not.toBeNull();
+    return box!;
+  };
   const cdp = await page.context().newCDPSession(page);
   const finger = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
   const tap = async (x: number, y: number) => {
