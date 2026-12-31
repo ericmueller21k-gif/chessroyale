@@ -77,31 +77,28 @@ import { MAP_DOTS, mapFrame } from "./minimap.ts";
 import { TownMap, type MapFace } from "./TownMap.tsx";
 import { baseHeading, stripAt } from "./strips.ts";
 import { StreetZoom, parkSide } from "./zoom-steps.ts";
-import { Renderer, pawnImage, pawnSvg, type Hit, type PlainPawn, type YouArt } from "./render.ts";
-import { dropRiders, leaveRider, ridersHeld, shareRider, watchRiderDrops, type Rider } from "./rides.ts";
+import { TownLooks, pawnImage, pawnSvg, type Hit, type PlainPawn, type YouArt } from "./render.ts";
+import { dropRiders, leaveRider, ridersHeld, watchRiderDrops, type Rider } from "./rides.ts";
 import { RideSeats } from "./ride-seats.ts";
 import { relationTo } from "../friends.ts";
 import { rideSpeed } from "../components/rides/scale.ts";
 import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sound.ts";
 import { tutorialWaits } from "../tutorial/progress.ts";
 import { tookIn, useTakeIn } from "../tutorial/take-in.ts";
-import { AREA_BANNER, BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, HOLIDAY_DUNGEON, ITEM_COLORS, ITEM_DEFS, MUSIC, PREVIEW_TOWN, TOWN_ITEM_FRAMES, TOWN_PICTURES, adminFirst, adminPlayable, bossOfRide, mountOf, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
-import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts";
-import { painterGL } from "./paint-gl.ts";
-import { ENGINE_3D, engineModule, lookOn, startBare3D, startTown3D, tagWho, type Town3D } from "./engine3d.ts";
+import { AREA_BANNER, BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, HOLIDAY_DUNGEON, ITEM_COLORS, ITEM_DEFS, MUSIC, TOWN_ITEM_FRAMES, adminFirst, adminPlayable, bossOfRide, mountOf, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
+import { engineModule, lookOn, startBare3D, startTown3D, tagWho, type Town3D } from "./engine3d.ts";
 import type { Engine } from "../world/engine.ts";
 import type { GlPen } from "../world/pen.ts";
-import { AGAIN_LINE, fileLine, LOAD_3D, LOAD_LINES, LOAD_OLD, LOAD_ROOM, LoadBar } from "./load-steps.ts";
+import { AGAIN_LINE, fileLine, LOAD_3D, LOAD_LINES, LOAD_ROOM, LoadBar } from "./load-steps.ts";
 import { hurryTowerAhead, towerAheadReady } from "./tower-ahead.ts";
 import { lateCard } from "./late-card.ts";
 import { reportBakedFallback, reportTownFallback, reportTownLate, reportTownPicture } from "../problems.ts";
 import { ADMIN_TOWN } from "./admin-town.ts";
 import { TEST_MANIFEST, TOWN_DOUBLED } from "./test-plan.ts";
-import { PIC_GROUP } from "./picture-service.ts";
-import { loadBaked, settledOrStalled, type Baked, type BakedNet } from "./baked.ts";
-import { Districts } from "./district-load.ts";
+import { decodePage, letGo, loadBaked, settledOrStalled, type Baked, type BakedNet } from "./baked.ts";
+import { listed } from "./world-town.ts";
+import { makeTownArt } from "./pictures.ts";
 import { bakedFile, bakedManifest } from "./baked-files.ts";
-import { domPageIO } from "./keep-pictures.ts";
 import type { TownGlFallback } from "@chessroyale/core";
 import { sameWeights, skyOverride, skyWeights, type SkyWeights } from "./sky.ts";
 import { hasLeft, newPose, PARK, TOWN_BOTS, COLISEUM_PLACE, SHOP_PLACE, onShop, DUNGEON_PLACE, onDungeonGate, CROWD_MAX, HOMES, addCrowd, figureName, hasFigure, hasTownBoss, walkYou, addTestPlayer, fillTables, homeDoor, inSquare, stayOut, START, STATUES, TABLES, anyTableFree, botLabel, cancelMeet, comeOut, createTown, destFor, holdBot, homeNear, isSprite, spotNear, meet, meetReady, meetSeat, onColiseum, plotAt, ratingLine, ratingText, seated, sidekickText, spriteAnim, statueAt, stoolAt, tableAt, tableFor, tableStates, taken, tdist, tick, townLine, walkable, waitingBot, walkWalker, type HomeId, seatOf, seatText, standOf, matchAt, type Person, type Place, type Seat, type Sq, type Stand, type StatueId, type Table, type Target } from "./world.ts";
@@ -540,7 +537,7 @@ export function TownScreen({
   // board's from the room before.)
   useLayoutEffect(() => {
     const cv = townCanvas();
-    if (inside && ENGINE_3D && cv) cv.style.transition = cv.style.transform = "";
+    if (inside && cv) cv.style.transition = cv.style.transform = "";
   }, [inside]);
   /** (`?report`) The frames from now on are going in or out of a building (RF.goIn, RF.goOut; 0: neither): frame-report.ts. */
   const doorPhase = (f: number) => {
@@ -633,7 +630,7 @@ export function TownScreen({
     if (gone.current || !box.current) return false;
     if (!was) ctl.current?.pause();
     // (The room is drawn on the town's own canvas by the engine, Dec 9: the door's zoom comes off it under the black, kept for the way out.)
-    if (door) doorZoomed.current = ENGINE_3D && cv?.style.transform ? { transform: cv.style.transform, origin: cv.style.transformOrigin } : null;
+    if (door) doorZoomed.current = cv?.style.transform ? { transform: cv.style.transform, origin: cv.style.transformOrigin } : null;
     // (A challenge started inside: "Back to town" puts you at the home's door in the town, where you stood to go in.)
     if (how.by === "challenge") ctl.current?.standHere();
     // (You start inside zoomed out, the − pressed: SHOP_FEEL.startZoom, a challenge's camera too.)
@@ -920,8 +917,8 @@ export function TownScreen({
     doorBusy.current = true;
     const F = TOWER_FLOOR_FEEL;
     const ask = s.party ? null : askFloor(towerBest.current ?? 0, s.kind ?? "solo");
-    // (The room is drawn on the town's canvas by the engine: the zoom into the board is that canvas's. `?engine=old`: the room's own.)
-    const cv = (ENGINE_3D ? townCanvas() : null) ?? box.current?.querySelector<HTMLCanvasElement>("canvas.town-shop-canvas") ?? null;
+    // (The room is drawn on the town's canvas by the engine: the zoom into the board is that canvas's.)
+    const cv = townCanvas() ?? box.current?.querySelector<HTMLCanvasElement>("canvas.town-shop-canvas") ?? null;
     if (cv && s.board && !still) {
       cv.style.transformOrigin = `${s.board.x.toFixed(1)}px ${s.board.y.toFixed(1)}px`;
       cv.style.transition = `transform ${F.zoomMs}ms ease-in`;
@@ -1379,7 +1376,7 @@ export function TownScreen({
       const b = TOWN_BOTS[s.bot!]!;
       onPlayBot?.({ seat: seatText(s), name: botLabel(b), rating: b.rating, look: isSprite(b.look) ? null : b.look.wear, face });
     }, (id, x, y, challenge, clerk) => void goIn(id, x, y, challenge, clerk), stand ?? back?.stand ?? (door ? { c: door.c, r: door.r, facing: 1, view: 0 } : null), () => step("cancel"), (share, line, again) => {
-      // (The pictures going back on the GPU after a lost context, startTown's `restoreTown`: the card again, on the street only.)
+      // (The pictures going back on the GPU after a lost context, startTown's `restoreTown3D`: the card again, on the street only.)
       if (again) setReloading(share !== null);
       if (again && share === null) return;
       if (share === null) {
@@ -1970,7 +1967,8 @@ export function readyYou(): { ready: Promise<void>; done: () => void } {
 /** Runs the world in `box` on `cv`: the loop, the camera, the input and the chips. Returns its controls and its stop. */
 function startTown(
   box: HTMLDivElement,
-  cv0: HTMLCanvasElement,
+  /** The world's canvas. */
+  cv: HTMLCanvasElement,
   chipEls: (HTMLButtonElement | null)[],
   cardEl: HTMLDivElement,
   liveEl: HTMLDivElement,
@@ -2000,10 +1998,8 @@ function startTown(
   gate: GateDress = null,
 ) {
   const f = TOWN_FEEL;
-  /** The world's canvas (a new one if the street town's WebGL fails as it starts: a canvas keeps the first kind of context it gave). */
-  let cv = cv0;
-  // The drawing (paint.ts): today's town with Canvas 2D; the street town with WebGL 2 only (Nov 6). The street town never falls back to
-  // today's town (Eric, Nov 13, a standing rule: docs/rules/eric.md; gl-fail.ts). No WebGL 2: "Chess Town can't run on this device." Its
+  // The world engine draws the town, with WebGL 2 only (Nov 6), and nothing falls back to anything else (Eric, Nov 13, a standing
+  // rule: docs/rules/eric.md; gl-fail.ts). No WebGL 2: "Chess Town can't run on this device." Its
   // WebGL failing as it starts (no context, or its shader fails), or its context lost and not back within LOST_WAIT_MS of the page showing
   // (a loss while hidden waits), reloads the street town once; failing again soon after, "The town didn't load. Please retry." with Retry
   // (`onFail`). A lost context: nothing is drawn until it's back. Each page reports its failure once (problems.ts, `reportTownFallback`:
@@ -2026,10 +2022,10 @@ function startTown(
     u.pathname = "/town";
     pageLocation().replace(u.href);
   };
-  /** The context that draws the town is lost: the world engine's once it's started (it draws on this canvas), else the painter's. */
-  const glLost = () => (eng ? eng.lost : painter.lost);
+  /** The context that draws the town is lost. */
+  const glLost = () => !!eng?.lost;
   const loss = lossWatch(glLost, () => document.hidden, LOST_WAIT_MS, () => alive && fail("not-back"));
-  /** (`onLost`) How many times the context has been lost; what waits for it to come back (`onGpu`); the pictures on their way back to the GPU (`restoreTown`). */
+  /** (`onLost`) How many times the context has been lost; what waits for it to come back, and the pictures on their way back to the GPU (`restoreTown3D`). */
   let losses = 0;
   let contextBack: (() => void) | null = null;
   let refilling = false;
@@ -2042,46 +2038,21 @@ function startTown(
     contextBack = null;
     if (!alive || failed || loading || refilling) return;
     // (The town showing: its pictures go back on the GPU first, under the loading card. Still asleep or loading: its load puts them there.)
-    if (eng) void restoreTown3D();
-    else if (baked) void restoreTown();
-  };
-  const makePainter = (): Painter => {
-    const p = painterGL(cv, onLost);
-    if (typeof p !== "string") return shim(p);
-    fail(p);
-    // (Until the page goes, or under the message: Canvas 2D on a new canvas, as this one may have given a WebGL context before failing.
-    // No frames run: `run` checks `failed`.)
-    const n = cv.cloneNode() as HTMLCanvasElement;
-    cv.replaceWith(n);
-    cv = n;
-    return painter2d(cv);
+    void restoreTown3D();
   };
   /**
-   * (Tests) The pixel reads the town's specs make (`canvas.getContext("2d").getImageData(…)`) work on a WebGL canvas too:
+   * (Tests) The pixel reads the town's specs make (`canvas.getContext("2d").getImageData(…)`) work on this WebGL canvas too:
    * its "2d" gives the last frame's pixels, drawn again at once (same moment, same camera) and read right after the draw.
    * Only with the test switches on; otherwise a WebGL canvas has no "2d", as always.
    */
-  const shim = (p: Painter): Painter => {
-    const c = cv as unknown as { getContext: (type: string, o?: unknown) => unknown };
-    const own = c.getContext.bind(c);
-    c.getContext = (type: string, o?: unknown) => (type === "2d" && painter === p && testSwitchesAllowed() ? pixelReader : own(type, o));
-    return p;
-  };
-  const pixelReader = {
-    getImageData: (x: number, y: number, w: number, h: number) => {
-      if (eng) return eng.pixels(x, y, w, h);
-      if (!dark()) r.draw(drawnAt, camX, camY, zoomCur, 0);
-      return painter.pixels(x, y, w, h);
-    },
-  };
-  // (The world engine, everyone's since Dec 7 (`?engine=old`: the old renderer, our own switch for now): it draws on this canvas, with WebGL 2, once
-  // it's loaded. The old renderer stays for what the screen still reads from it (the chips' faces, your dressed pawn), on Canvas 2D on a
-  // canvas of its own that's never shown: no second WebGL context, nothing of its on the GPU. No WebGL 2 here: "Chess Town can't run on
-  // this device", as ever (gl-fail.ts); the engine failing to start or its context lost and not back go by the same rules as the old
-  // renderer's, and never to the old renderer.)
-  const painter: Painter = ENGINE_3D ? shim(painter2d(document.createElement("canvas"))) : makePainter();
-  if (ENGINE_3D && typeof WebGL2RenderingContext === "undefined") fail("no-webgl2");
-  cv.dataset.backend = ENGINE_3D ? "webgl" : painter.kind;
+  const pixelReader = { getImageData: (x: number, y: number, w: number, h: number) => eng?.pixels(x, y, w, h) ?? new ImageData(w, h) };
+  const shimmed = cv as unknown as { getContext: (type: string, o?: unknown) => unknown };
+  const own = shimmed.getContext.bind(shimmed);
+  shimmed.getContext = (type, o) => (type === "2d" && testSwitchesAllowed() ? pixelReader : own(type, o));
+  // (No WebGL 2 here: "Chess Town can't run on this device" (gl-fail.ts). The engine failing to start, or its context lost and not back,
+  // goes by the rules above.)
+  if (typeof WebGL2RenderingContext === "undefined") fail("no-webgl2");
+  cv.dataset.backend = "webgl";
   // (`?townat=c,r`, a test switch: you start on that square, as back from a challenge there. Phase 4, job C: a start with districts out
   // of the camera's reach, loaded from afar.)
   const testAt = !stand && !seat && testSwitchesAllowed() ? /^(\d+),(\d+)$/.exec(testParams().get("townat") ?? "") : null;
@@ -2091,11 +2062,8 @@ function startTown(
   const speech = town.speech;
   /** The world itself (the loader below names its share of the bar `town`). */
   const world = town;
-  const r = new Renderer(painter, town, HOMES, gate);
-  /**
-   * The world engine (Dec 6, `?engine=3d`; engine3d.ts, docs/decisions/2026-12-06-world-engine.md): once it's loaded (`loadTown`) it
-   * draws the town on a canvas of its own under this one, and the old renderer draws nothing. Null: the old renderer, as ever.
-   */
+  const r = new TownLooks();
+  /** The world engine (Dec 6; engine3d.ts, docs/decisions/2026-12-06-world-engine.md), which draws the town: null until it's loaded (`loadTown`). */
   let eng: Town3D | null = null;
   /**
    * The engine with no world yet (Dec 9, Eric: "it's the same engine ... Why would we run them both in tandem ever?"): opened straight
@@ -2105,7 +2073,7 @@ function startTown(
   let bare: Engine | null = null;
   let bareMaking: Promise<void> | null = null;
   const roomReady = (): Promise<void> => {
-    if (!ENGINE_3D || eng || bare) return Promise.resolve();
+    if (eng || bare) return Promise.resolve();
     return (bareMaking ??= startBare3D(cv).then(
       (e) => {
         if (!alive || eng) return e.dispose();
@@ -2114,15 +2082,6 @@ function startTown(
       },
       (e) => console.warn("town 3d (a room's):", e),
     ));
-  };
-  /** The pressed square, on whichever draws (the old renderer keeps its own, should it draw again). */
-  const pressSquare = (c: number, rr: number) => {
-    r.pressSquare(c, rr);
-    eng?.pressSquare(c, rr);
-  };
-  const releaseSquare = (now: number, pulse: boolean) => {
-    r.release(now, pulse);
-    eng?.release(now, pulse);
   };
   // (Your ride's boings, a step at a time: told by your walker as each step begins, inside the frame loop's tick: ride-sound.ts.)
   town.you.walker.onStep = (t0, ms) => rideStep(r.youRider?.id, t0, ms);
@@ -2161,17 +2120,11 @@ function startTown(
   let camX = town.you.walker.c;
   let camY = town.you.walker.r;
   /**
-   * The town by district (phase 4, job C; district-load.ts): which districts' full pages and far copies are on the GPU. Made as the
-   * manifest is read (`loadTown`), ticked between frames (`pumpSoon`): the nearest district not in full is fetched, decoded and
-   * uploaded a strip a slice. Its files and the painter, through `port`.
-   */
-  let districts: Districts | null = null;
-  /**
    * The street town's turning camera (Nov 5, round 3; turn.ts): north everywhere but Seam Avenue, east there, turning in its crossings
    * as you walk (the square you're on says which), eased; a chip's glide turns it to where it glides. Today's town: always north.
    */
   // (The world engine's look pass, Dec 7: a turn or a zoom caught midway carries its speed on. feel.ts `look3d.camEase`.)
-  const camCarry = ENGINE_3D && lookOn().camEase;
+  const camCarry = lookOn().camEase;
   const turn = new Turn(0, camCarry);
   let heading = turn.to;
   /** (The street town's keys: the quarter you faced as the keys held changed.) */
@@ -2204,9 +2157,6 @@ function startTown(
   };
   let sky = pinned ?? clock();
   let skyAt = performance.now();
-  r.setSky(sky);
-  // Snow (Nov 30, snow.ts): settings.ts SNOW's dates in Central time, or `?snow=1|0`; read as the town opens. No snowfall with reduced motion.
-  r.setSnow(snowOn(TOWN_ASKED.snow, new Date()), !stillNow());
   // Your pawn as your profile shows it (your crate items), drawn again only when your look or your default pawn color changes
   // (pawn-color.ts); plain meanwhile. On your ride if you wear one (Oct 31): its frames with you on them composed once (rides.ts),
   // the last ones kept until they're ready.
@@ -2319,7 +2269,7 @@ function startTown(
     coming: (p, rd) => void r.ridersSoon.set(p.id, rd),
     ready: (p, rd) => void (alive && r.riders.set(p.id, rd)),
     off: (p, rd) => {
-      if (r.riders.get(p.id) === rd) (forget3d(p), r.forgetLook(p));
+      if (r.riders.get(p.id) === rd) forget3d(p);
       r.riders.delete(p.id);
       r.ridersSoon.delete(p.id);
     },
@@ -2421,9 +2371,8 @@ function startTown(
     fpsEl = document.createElement("div");
     fpsEl.className = "town-fps";
     fpsEl.dataset.fps = "";
-    // (The backend follows the numbers, "· WebGL" or "· 2D", from town.css: the pill's text stays the numbers.)
-    // (`?engine=3d`: the world engine draws, whatever the old renderer is on.)
-    fpsEl.dataset.backend = ENGINE_3D ? "3D" : BACKEND_LABEL[painter.kind];
+    // (The backend follows the numbers, from town.css: the pill's text stays the numbers.)
+    fpsEl.dataset.backend = "3D";
     cv.parentElement?.append(fpsEl);
     setFps((fps = new FpsCount(fpsEl)));
   }
@@ -2451,7 +2400,7 @@ function startTown(
     rec.onDone = () => {
       recPill?.set("Report ready", false);
       setRec(null);
-      const dev: Device = { browser: browserOf(navigator.userAgent), ratio: window.devicePixelRatio || 1, drawn: r.DPR, w: cv.width, h: cv.height, backend: `${ENGINE_3D ? "WebGL · world engine" : BACKEND_LABEL[painter.kind]}${TOWN_ASKED.back2d ? " (rooms 2D)" : ""}`, timer };
+      const dev: Device = { browser: browserOf(navigator.userAgent), ratio: window.devicePixelRatio || 1, drawn: r.DPR, w: cv.width, h: cv.height, backend: `WebGL · world engine${TOWN_ASKED.back2d ? " (rooms 2D)" : ""}`, timer };
       recPanel = reportPanel(
         host,
         summarize(rec.run),
@@ -2483,7 +2432,7 @@ function startTown(
   /** (Tests, `__townHold`) The frame loop held: the last frame stays, and nothing moves. */
   let held = false;
   /** The loading screen is up (`loadTown`): no frames yet. */
-  let loading = painter.kind === "webgl" || (ENGINE_3D && !failed);
+  let loading = !failed;
   /** Inside a shop: the town waits as you left it (no frames, nothing moves) until you come out. */
   let away = false;
   /** A home's "Go in" sent you to its door (its index in HOMES; -1: none): you go in once you stand there. */
@@ -2598,13 +2547,11 @@ function startTown(
     cv.height = Math.round(H * DPR);
     cv.style.width = `${W}px`;
     cv.style.height = `${H}px`;
-    r.resize(W, H, DPR);
+    Object.assign(r, { W, H, DPR });
     eng?.resize(W, H, DPR);
     // (A window bigger than any before: your pictures made again for it once it holds still, the ones drawn now kept until then.)
     clearTimeout(grown);
     if (youLook) grown = window.setTimeout(() => alive && dress(), 300);
-    // (The box's shape sets how far the camera reaches: a district within it is never let go, district-load.ts.)
-    if (districts) districts.reach = testReach() ?? r.reachAll();
     // The buttons' box, in the world's pixels: the chips keep off it.
     const ctl = box.querySelector(".town-controls")?.getBoundingClientRect();
     if (ctl) Object.assign(r.keepClear, { x: ctl.left - rc.left, y: ctl.top - rc.top, w: ctl.width, h: ctl.height });
@@ -2635,7 +2582,7 @@ function startTown(
       noteMoved();
       return;
     }
-    if (!(eng ?? r).headOf(0, hintAt)) return;
+    if (!eng?.headOf(0, hintAt)) return;
     const x = Math.round(hintAt.x);
     const y = Math.round(hintAt.y - HINT.above);
     if (x === hintX && y === hintY) return;
@@ -2696,14 +2643,11 @@ function startTown(
 
   const draw = (now: number, dt = 0) => {
     drawnAt = now;
-    if (dark()) {
-      // (Nothing can be drawn: the context is lost, or back with the town's pictures not on it again yet.)
-    } else if (eng) eng.draw(now, camX, camY, zoomCur, dt, heading, r);
-    else r.draw(now, camX, camY, zoomCur, dt, heading);
-    // (What this draw asked the picture service for, someone's tag or outfit, the labels at a new pixel ratio: made and uploaded
-    // between frames, never in one. `pumpSoon`, below.)
-    // (Phase 4, job C: while a district isn't in full, its loader is in the slice too: district-load.ts.)
-    if (r.svc.busy || eng?.busy || districts?.wants(glide?.x ?? camX, glide?.y ?? camY)) pumpSoon();
+    // (Dark: nothing can be drawn, the context lost, or back with the town's pictures not on it again yet.)
+    if (!dark()) eng?.draw(now, camX, camY, zoomCur, dt, heading, r);
+    // (What this draw asked for, someone's tag or outfit, the labels at a new pixel ratio: made and uploaded between frames, never in
+    // one. `pumpSoon`, below.)
+    if (eng?.busy) pumpSoon();
     placeChips();
     placeCard();
     if (hintEl) hintTick();
@@ -2739,8 +2683,7 @@ function startTown(
       skyAt = now;
       const w = clock();
       if (!sameWeights(w, sky)) {
-        r.setSky((sky = w));
-        eng?.setSky(w);
+        eng?.setSky((sky = w));
       }
     }
     // (A press held still past the hold time: a run, street town only.)
@@ -2768,7 +2711,7 @@ function startTown(
       const open = goingShop;
       goingShop = null;
       const at = { x: r.W / 2, y: r.H / 2 };
-      (eng ?? r).squareAt(SHOP_PLACE.door.c, SHOP_PLACE.door.r, at);
+      eng?.squareAt(SHOP_PLACE.door.c, SHOP_PLACE.door.r, at);
       open(at.x, at.y);
     }
     // At a shop's door after its "Go in": the town zooms in on the door and you go in (TownScreen's goIn).
@@ -2776,7 +2719,7 @@ function startTown(
       const h = HOMES[goingIn]!;
       goingIn = -1;
       const at = { x: r.W / 2, y: r.H / 2 };
-      (eng ?? r).squareAt(h.entry.c, h.entry.r, at);
+      eng?.squareAt(h.entry.c, h.entry.r, at);
       onGoIn(h.id, at.x, at.y, challenging >= 0, goingClerk);
       goingClerk = false;
     }
@@ -2799,9 +2742,9 @@ function startTown(
     raf = requestAnimationFrame(frame);
   };
   /**
-   * The picture service's slice between frames (Nov 28, the town's structure, phase 2; picture-service.ts): after each draw that
-   * leaves it work (`draw`), in a task of its own once the frame is on its way to the screen, up to `picSliceMs` of making and uploading what
-   * the frames asked for. Every frame, whatever the device has to spare: waiting for the browser to be idle, a busy phone (which
+   * The engine's slice between frames (Nov 28; its own since Dec 8, engine3d.ts `between`): after each draw that leaves it work (`draw`),
+   * in a task of its own once the frame is on its way to the screen, up to `picSliceMs` of making and uploading the labels and pictures the
+   * frames asked for. Every frame, whatever the device has to spare: waiting for the browser to be idle, a busy phone (which
    * never is) took a ride half a minute to put on. With no frame coming (the town held, behind a room, the tab hidden) the slices
    * go on by a timer while there's more. Not under the loading card, whose own loop does it.
    */
@@ -2811,36 +2754,12 @@ function startTown(
     pumping = true;
     setTimeout(() => {
       pumping = false;
-      if (!alive || failed || loading || dark()) return;
-      // (The world engine's own, Dec 8: the labels and pictures its frames asked for, made and put on the GPU here, not in a frame.)
-      if (eng) {
-        const t0 = performance.now();
-        const { n, more } = eng.between(f.picSliceMs);
-        REC?.made(n, performance.now() - t0);
-        if (more && !raf) setTimeout(pumpSoon, 50);
-      }
-      // (Phase 4, job C: a district's full page coming in, district-load.ts: its next strips of rows go up in the same `kept` as the
-      // service's pictures, after them, in what's left of the slice and one strip at least: one a slice, not one a call. `tick` then
-      // sees it there and looks for the next district to bring in, nearest first to where the camera is going.)
-      let more = r.svc.pump(f.picSliceMs, true, !!districts?.uploading);
-      if (districts) {
-        const ax = glide?.x ?? camX;
-        const ay = glide?.y ?? camY;
-        districts.tick(camX, camY, ax, ay);
-        more ||= districts.wants(ax, ay);
-      }
+      if (!alive || failed || loading || dark() || !eng) return;
+      const t0 = performance.now();
+      const { n, more } = eng.between(f.picSliceMs);
+      REC?.made(n, performance.now() - t0);
       if (more && !raf) setTimeout(pumpSoon, 50);
     }, 0);
-  };
-  // A picture whose maker threw (picture-service.ts `fail`; a phone out of canvas memory gives no 2D context): said once
-  // (problems.ts), left out, and the rest are made as ever. Under the loading card (the first load's, a lost context's) one the
-  // first frame needs fails the load instead, the Retry card (thrown on, out of the pump, to `loadTown`'s catch): never a half
-  // town. Those are the town's own, which the service holds for good: a sign, a home's name, a pawn, the sky, a table's pieces.
-  // Not someone's tag, outfit, ride or line (who's here must never keep you out), nor a statue's close-up (held too, but nothing
-  // shows it until you walk up to one, and then the world's figure stands in).
-  r.svc.onFail = (key, error, hold) => {
-    reportTownPicture(key, error);
-    if (hold && (loading || refilling) && !key.startsWith("close|")) throw error;
   };
   /** The frames start again. `gap`: after a pause (a hidden tab, a test's hold): the recorder and the pill start afresh. Back from a
    * room (`resume`) they don't: the room's frames led up to this one, and its time is seen. */
@@ -3111,7 +3030,7 @@ function startTown(
       cardW = cardEl.offsetWidth;
       cardH = cardEl.offsetHeight;
     }
-    if (!(eng ?? r).anchor(card.kind === "boss" ? "boss" : card.kind === "table" ? "table" : card.kind === "person" ? "person" : card.kind === "shop" ? "shop" : card.kind === "dungeon" ? "dungeon" : "home", card.i, A)) {
+    if (!eng?.anchor(card.kind === "boss" ? "boss" : card.kind === "table" ? "table" : card.kind === "person" ? "person" : card.kind === "shop" ? "shop" : card.kind === "dungeon" ? "dungeon" : "home", card.i, A)) {
       cardEl.style.visibility = "hidden";
       return;
     }
@@ -3165,7 +3084,7 @@ function startTown(
    */
   const steer = () => {
     const rc = box.getBoundingClientRect();
-    const b = (eng ?? r).drawnBox(0);
+    const b = eng?.drawnBox(0);
     let x = b ? (b.x0 + b.x1) / 2 : r.W / 2;
     let y = b ? (b.y0 + b.fy) / 2 : r.H * 0.6;
     // (Your pose as the last frame drew it, with that frame's camera: on a slow frame the walk has gone on since.)
@@ -3184,7 +3103,7 @@ function startTown(
   const startRun = (now: number) => {
     if (closing) return;
     if (card) setCard(null);
-    releaseSquare(now, false);
+    eng?.release(now, false);
     leaveClose();
     const b = lockIn(turn, look, now);
     if (b !== null) base = b;
@@ -3272,9 +3191,9 @@ function startTown(
    * hides the door (Eric, Nov 12): a tap on you over a home (its picture, plot or foot row: `homeNear`) is that home's.
    */
   const pickTap = (x: number, y: number): Hit | null => {
-    const hit = (eng ?? r).pick(x, y);
+    const hit = eng?.pick(x, y) ?? null;
     if (hit?.kind !== "person" || !hit.person.you) return hit;
-    const under = (eng ?? r).pick(x, y, true);
+    const under = eng?.pick(x, y, true);
     return under?.kind === "house" || under?.kind === "shop" || under?.kind === "dungeon" || (under?.kind === "square" && (homeNear(under.c, under.r) || onShop(under.c, under.r))) ? under : hit;
   };
   /** Any walk of yours, a tap or the arrow keys: it stands you up, calls off a game you were walking to with a bot and a way into a shop. */
@@ -3390,7 +3309,7 @@ function startTown(
     if (closing) return press.down(e.clientX, e.clientY, "", now);
     downHit = pickTap(at.x, at.y);
     const p = plan(downHit);
-    if (p?.dest) pressSquare(p.dest.c, p.dest.r);
+    if (p?.dest) eng?.pressSquare(p.dest.c, p.dest.r);
     press.down(e.clientX, e.clientY, p?.dest || p?.card ? p.key : "", now);
   };
   const onMove = (e: PointerEvent) => {
@@ -3427,7 +3346,7 @@ function startTown(
     }
     if (was === "press") {
       // Past the threshold: the square lets go (no pulse, no walk) and you look around.
-      releaseSquare(performance.now(), false);
+      eng?.release(performance.now(), false);
       leaveClose();
       // (The street town, round 5: a drag turns the camera about your pawn, which stays put and keeps facing its way.)
       look.grab(performance.now());
@@ -3464,13 +3383,13 @@ function startTown(
     // (A tap a busy frame took for a run, press.ts: its finger never moved, the run's camera did. It taps what it pressed.)
     if (was === "run" && res === "walk") p = plan(downHit);
     if (res !== "walk" || !p) {
-      if (res === "cancel") releaseSquare(now, false);
+      if (res === "cancel") eng?.release(now, false);
       return;
     }
     // (A tap a busy frame took for a run: the run let its square go; it presses again, to pulse as you set off.)
-    if (was === "run" && p.dest) pressSquare(p.dest.c, p.dest.r);
+    if (was === "run" && p.dest) eng?.pressSquare(p.dest.c, p.dest.r);
     // Released on the same thing: the border pulses once and you set off (no sound, no vibration: Eric).
-    releaseSquare(now, true);
+    eng?.release(now, true);
     // (A tap's walk after a look round snapped to a quarter locks it in: the new base heading, the camera staying where it is.)
     if (p.dest) {
       const b = lockIn(turn, look, now);
@@ -3498,7 +3417,7 @@ function startTown(
     look.release(performance.now(), turn.to);
     finger.stop();
     press.cancel();
-    releaseSquare(performance.now(), false);
+    eng?.release(performance.now(), false);
   };
   const onWheel = (e: WheelEvent) => {
     e.preventDefault();
@@ -3530,20 +3449,20 @@ function startTown(
   // now, in the box.
   const hookAt = (kind: "boss" | "home" | "coliseum" | "statue" | "table" | "lamp" | "light" | "bot" | "player" | "square" | "tap-square" | "shop" | "dungeon", id?: HomeId | StatueId | "coliseum" | number | string | readonly [number, number]) => {
     const out = { x: 0, y: 0 };
-    if (kind === "shop" || kind === "dungeon") return testSwitchesAllowed() && (eng ?? r).tapPoint(kind, 0, out) ? out : null;
-    if (kind === "square") return testSwitchesAllowed() && Array.isArray(id) && (eng ?? r).squareAt(id[0]!, id[1]!, out) ? out : null;
+    if (kind === "shop" || kind === "dungeon") return testSwitchesAllowed() && eng?.tapPoint(kind, 0, out) ? out : null;
+    if (kind === "square") return testSwitchesAllowed() && Array.isArray(id) && eng?.squareAt(id[0]!, id[1]!, out) ? out : null;
     // (Round 4: where a tap on the square reaches it, clear of whatever stands over its middle on screen.)
-    if (kind === "tap-square") return testSwitchesAllowed() && Array.isArray(id) && (eng ?? r).tapSquareAt(id[0]!, id[1]!, out) ? out : null;
-    if (kind === "player") return testSwitchesAllowed() && (eng ?? r).tapPoint("person", town.people.findIndex((p) => p.uid === id && !p.home), out) ? out : null;
-    if (kind === "bot") return testSwitchesAllowed() && (eng ?? r).tapPoint("person", town.people.findIndex((p) => p.bot === TOWN_BOTS[Number(id)]), out) ? out : null;
-    if (kind === "table") return testSwitchesAllowed() && (eng ?? r).tapPoint("table", Number(id), out) ? out : null;
-    if (kind === "lamp") return testSwitchesAllowed() && (eng ?? r).lampAt(Number(id), out) ? out : null;
-    if (kind === "light") return testSwitchesAllowed() && (eng ?? r).lightAt(id === "coliseum" ? HOMES.length : HOMES.findIndex((h) => h.id === id), out) ? out : null;
-    if (kind === "statue") return testSwitchesAllowed() && (eng ?? r).tapPoint("statue", STATUES.findIndex((s) => s.id === id), out) ? out : null;
+    if (kind === "tap-square") return testSwitchesAllowed() && Array.isArray(id) && eng?.tapSquareAt(id[0]!, id[1]!, out) ? out : null;
+    if (kind === "player") return testSwitchesAllowed() && eng?.tapPoint("person", town.people.findIndex((p) => p.uid === id && !p.home), out) ? out : null;
+    if (kind === "bot") return testSwitchesAllowed() && eng?.tapPoint("person", town.people.findIndex((p) => p.bot === TOWN_BOTS[Number(id)]), out) ? out : null;
+    if (kind === "table") return testSwitchesAllowed() && eng?.tapPoint("table", Number(id), out) ? out : null;
+    if (kind === "lamp") return testSwitchesAllowed() && eng?.lampAt(Number(id), out) ? out : null;
+    if (kind === "light") return testSwitchesAllowed() && eng?.lightAt(id === "coliseum" ? HOMES.length : HOMES.findIndex((h) => h.id === id), out) ? out : null;
+    if (kind === "statue") return testSwitchesAllowed() && eng?.tapPoint("statue", STATUES.findIndex((s) => s.id === id), out) ? out : null;
     const i = kind === "coliseum" ? HOMES.length : HOMES.findIndex((h) => h.id === id);
     // (A home not in this town, Timber's in a player's: nowhere.)
     if (i < 0) return null;
-    return testSwitchesAllowed() && (eng ?? r).tapPoint(kind === "boss" ? "boss" : "home", i, out) ? out : null;
+    return testSwitchesAllowed() && eng?.tapPoint(kind === "boss" ? "boss" : "home", i, out) ? out : null;
   };
   // ... `__townCam()`: the camera now: its zoom (0 in, 1 out), its lens (1: none; more up close), where it looks (the
   // focus square), the statue it's close on (null: none), how far its glide has come, and its quote; the street town's heading, the
@@ -3563,36 +3482,32 @@ function startTown(
           gesture: press.gesture(),
           run: finger.dir,
           // (Your pawn as the last frame drew it: the finger's run is steered from its middle.)
-          you: (eng ?? r).drawnBox(0),
+          you: eng?.drawnBox(0) ?? null,
           // (The street town: its zoom step's memory in the park: the step you had coming in, null if none.)
           parkBefore: sz.before,
-          mag: eng ? eng.closeUp.lensMag : r.lensMag,
+          mag: eng?.closeUp.lensMag ?? 1,
           focus: [camX, camY],
           statue: closeOn >= 0 ? STATUES[closeOn]!.id : null,
           close: closeT,
           closingIn: closeIn,
           quote: quoteMs >= 0,
           // The statue up close: its drawn box (top and bottom, as shares of the world's box) and its quote's letters' height.
-          box: closeOn >= 0 ? (eng ? [eng.closeUp.statueBox[closeOn]!.y0 / eng.H, eng.closeUp.statueBox[closeOn]!.y1 / eng.H] : [r.statueBox[closeOn]!.y0 / r.H, r.statueBox[closeOn]!.y1 / r.H]) : null,
-          cap: eng ? eng.closeUp.quoteCap : r.quoteCap,
+          box: closeOn >= 0 && eng ? [eng.closeUp.statueBox[closeOn]!.y0 / eng.H, eng.closeUp.statueBox[closeOn]!.y1 / eng.H] : null,
+          cap: eng?.closeUp.quoteCap ?? 0,
           // The street town's heading (degrees from north; 90 east) as the last frame drew it, and where it's turning to.
           heading,
           headingTo: turn.to,
           // Every figure drawn in the last frame (bosses, you, the bots): its box on screen and how strongly it showed (Eric, Nov 4:
           // whole on screen at rest).
-          figures: (eng ?? r).figureBoxes(),
+          figures: eng?.figureBoxes() ?? [],
           // (Round 4: the horizon's height in the box, px; the sky over it, the street below.)
           horizon: r.view.hy,
           // The street town's boxes drawn in the last frame.
-          boxes: (eng ?? r).boxDraws(),
+          boxes: eng?.boxDraws() ?? [],
           // The boss whose speech bubble is up (null: none): drawn over the world, so a pixel check of the world quiets it (`__townHush`).
           speech: town.speech.boss?.home.id ?? null,
           // (The line in that bubble, "" for none: a boss's goodbye on the way back from its battle, Eric, Nov 7.)
           speechLine: town.speech.boss ? town.speech.line : "",
-          // (Whether the last frame had the speaker's bubble to draw, the speaker drawn in it, and drew it: its picture is made ahead of
-          // the line, Nov 28.)
-          speechWanted: r.bubbleWanted,
-          speechBubble: r.bubbleShown,
         }
       : null;
   // ... and `__townGather()` sends the three bots nearest you to stand beside you (to see a ring form).
@@ -3647,7 +3562,7 @@ function startTown(
     // figure, not hiding one. Main 65902dc3: one stopped behind your pawn, hidden by it; #720's fixed rule (off the camera's line through
     // you) then put the third bot called on the row behind you, faded at the screen's bottom on a computer. (None seen: any square beside you.)
     const here = town.you.walker.here();
-    const to = b && (spotNear(town, b.walker, here, true, (c, rr) => (eng ?? r).figureSeenAt(c, rr, b)) ?? destFor(town, b.walker, { kind: "beside", at: here }));
+    const to = b && (spotNear(town, b.walker, here, true, (c, rr) => !!eng?.figureSeenAt(c, rr, b)) ?? destFor(town, b.walker, { kind: "beside", at: here }));
     if (b && to) walkWalker(b.walker, to);
   };
   const hookBots = () =>
@@ -3693,9 +3608,9 @@ function startTown(
   };
   // ... `__townTags()`: the name tags drawn in the last frame: name, kind ("you", "bot", "sidekick"), alpha, pill and ink colors, and
   // where the pill is on the screen (Oct 28: they show only near you unless Town settings says "Everyone"; a sidekick's is blue).
-  const hookTags = () => (testSwitchesAllowed() ? (eng ?? r).tagList() : null);
-  // ... `__townNames()`: the homes' floating names drawn in the last frame (render.ts namesList).
-  const hookNames = () => (testSwitchesAllowed() ? (eng ?? r).namesList() : null);
+  const hookTags = () => (testSwitchesAllowed() ? (eng?.tagList() ?? []) : null);
+  // ... `__townNames()`: the homes' floating names drawn in the last frame.
+  const hookNames = () => (testSwitchesAllowed() ? (eng?.namesList() ?? []) : null);
   // ... `__townTurns(ms)`: the bots' turns every `ms` instead of a minute, the next one now (to watch one go home and another come out).
   const hookTurns = (ms: number) => {
     if (!testSwitchesAllowed()) return;
@@ -3721,8 +3636,8 @@ function startTown(
   // still here (not left), their "zzz" as told, and whether the last frame drew one over them.
   const hookHere = () => {
     if (!testSwitchesAllowed()) return null;
-    const drawn = new Set((eng ?? r).zzzList());
-    const tagged = new Set((eng ?? r).tagList().map((t) => t.who));
+    const drawn = new Set(eng?.zzzList());
+    const tagged = new Set(eng?.tagList().map((t) => t.who));
     return town.people
       .map((p, i) => ({ p, i }))
       .filter(({ p }) => p.remote || p.you)
@@ -3740,9 +3655,8 @@ function startTown(
         pawn: isSprite(p.look) ? null : p.look.side === "dark" ? "black" : "white",
         dressed: r.botArt.has(p.id) || r.riders.has(p.id),
         tag: tagged.has(i),
-        // (Nov 28: how many pictures the picture service holds for them, their tags and their look: none once they've left.)
-        // (On the world engine's path its own tags, Dec 21: the old renderer makes none for newcomers there.)
-        pics: r.picsOf(p) + (eng?.tagsOf(p) ?? 0),
+        // (Nov 28: how many pictures of their tags the engine holds: none once they've left.)
+        pics: eng?.tagsOf(p) ?? 0,
         // (Nov 27: seated at a table (its number), and the ranked game it's in there, if any.)
         table: seated(p)?.i ?? null,
         match: p.match ?? null,
@@ -3753,7 +3667,7 @@ function startTown(
   const hookYou = () => {
     if (!testSwitchesAllowed()) return null;
     const lp = r.youArt?.loop;
-    const item = lp ? { frames: lp.frames.length, drawn: lp.frames.indexOf((eng ?? r).youDrawn!), w: lp.frames[0]?.width ?? 0, h: lp.frames[0]?.height ?? 0 } : null;
+    const item = lp ? { frames: lp.frames.length, drawn: lp.frames.indexOf(eng?.youDrawn!), w: lp.frames[0]?.width ?? 0, h: lp.frames[0]?.height ?? 0 } : null;
     return { ...standOf(town.you.walker), moving: town.you.walker.moving(), way: [town.you.walker.wdc, town.you.walker.wdr], item };
   };
   // ... `__townWalk([c, r])`: you walk to that square (or the free one nearest it) as a tap on it would, the camera following (to measure
@@ -3782,44 +3696,24 @@ function startTown(
     const h = town.you.walker.here();
     const rd = r.youRider;
     return {
-      you: { ride: rd?.id ?? null, color: rd?.color ?? null, scale: rd?.scale ?? null, ready: !!rd?.ready, coming: r.youSoon?.coming ? r.youSoon.id : null, ...(eng ?? r).youRide, box: (eng ?? r).drawnBox(you), at: [h.c, h.r], stepMs: town.you.walker.stepMs, marks: (eng ?? r).marksShown(), ring: (eng ?? r).ringShown, sound: rideSoundState() },
-      others: [...r.riders].map(([id, x]) => ({ id, ride: x.id, color: x.color, scale: x.scale, ready: x.ready, box: (eng ?? r).drawnBox(town.people.findIndex((p) => p.id === id)), stepMs: town.people.find((p) => p.id === id)?.walker.stepMs ?? null })),
+      you: { ride: rd?.id ?? null, color: rd?.color ?? null, scale: rd?.scale ?? null, ready: !!rd?.ready, coming: r.youSoon?.coming ? r.youSoon.id : null, ...eng?.youRide, box: eng?.drawnBox(you) ?? null, at: [h.c, h.r], stepMs: town.you.walker.stepMs, marks: eng?.marksShown(), ring: eng?.ringShown, sound: rideSoundState() },
+      others: [...r.riders].map(([id, x]) => ({ id, ride: x.id, color: x.color, scale: x.scale, ready: x.ready, box: eng?.drawnBox(town.people.findIndex((p) => p.id === id)) ?? null, stepMs: town.people.find((p) => p.id === id)?.walker.stepMs ?? null })),
       // (Sets of rider frames held, shared by riders who look the same.)
       held: ridersHeld(),
     };
   };
-  // ... `__townHold(on)`: the frame loop stops (the last frame stays, nothing moves) or goes on; `__townPaint()`: the backend, the last
-  // frame's draw calls (WebGL's; 0 for Canvas 2D) and whether its context is lost.
+  // ... `__townHold(on)`: the frame loop stops (the last frame stays, nothing moves) or goes on.
   const hookHold = (on: boolean) => {
     if (!testSwitchesAllowed()) return;
     held = on;
     if (on) halt();
     else run();
   };
-  // ... `__townBench(n)`: the held frame drawn again n times in a row, in ms a draw (the drawing's own cost, the same frame for
-  // either backend: nothing moves, nothing new to make).
-  const hookBench = (n: number) => {
-    if (!testSwitchesAllowed() || dark()) return null;
-    r.draw(drawnAt, camX, camY, zoomCur, 0);
-    const t0 = performance.now();
-    for (let i = 0; i < n; i++) r.draw(drawnAt, camX, camY, zoomCur, 0);
-    return (performance.now() - t0) / n;
-  };
-  // ... `__townGround(cpu)` (Dec 6): the ground drawn on the CPU (true) or the GPU (false), from the next frame (with `__townBench(1)`:
-  // the held frame both ways, to compare their pixels).
-  const hookGround = (cpu: boolean) => {
-    if (!testSwitchesAllowed()) return;
-    r.groundCpu = cpu;
-  };
-  // ... `__townGrid()` (Nov 28, phase 4): the last frame's reach (render.ts `gridState`): the boxes planned and the things placed, of how
-  // many in the town, and whatever a walk over the whole town would have drawn that the grid left out (none, ever).
-  const hookGrid = () => (testSwitchesAllowed() && !dark() ? r.gridState(drawnAt) : null);
   // ... `__townSky(look)`: the sky held at that look from now on, as `?sky=` holds it from the start (the hour turning, on demand).
   const hookSky = (name: string) => {
     const w = testSwitchesAllowed() ? skyOverride(name) : null;
     if (!w) return;
-    r.setSky((sky = pinned = w));
-    eng?.setSky(w);
+    eng?.setSky((sky = pinned = w));
   };
   // ... `__townHush(on)`: the bosses' speech bubbles stop (the one up goes at once) or start again, so a pixel check sees the world alone.
   const hookHush = (on: boolean) => {
@@ -3849,37 +3743,12 @@ function startTown(
       raw: raw ? { total: [...u.total.subarray(0, n)], part: [...u.part.subarray(0, n * NP)], flags: [...u.flags.subarray(0, n)], turn: [...u.turn.subarray(0, n)], ups: [...u.ups.subarray(0, n)], bakes: [...u.bakes.subarray(0, n)] } : null,
     };
   };
-  const hookPaint = () => {
-    if (!testSwitchesAllowed()) return null;
-    const p = painter as Painter & { uploads?: number; inFrames?: number; resets?: number; stats?: () => unknown };
-    // (`lost`: nothing can be drawn now: the context lost, or back with the pictures still on their way to it again, `restoreTown`.)
-    // (`backend`: what draws the town, as the canvas's `data-backend`: WebGL with the world engine; the rest is the old renderer's.)
-    return { backend: ENGINE_3D ? "webgl" : painter.kind, drawCalls: painter.drawCalls, lost: dark(), uploads: p.uploads ?? 0, inFrames: p.inFrames ?? 0, resets: p.resets ?? 0, atlas: p.stats?.() ?? null, loading, loadMs, loadPaintMs, warmMs, loadSteps: lastLoad?.times ?? [], pictures: { ...pictures, count: r.pics?.list.length ?? 0, open: !!baked?.open }, districts: districts ? { ...districts.state(), reach: districts.reach, first: firstDistricts } : null, tagsQueued: eng ? eng.labelsWaiting : r.svc.waiting, service: { ...r.svc.stats(), close: r.closeUpsMade() }, snow: (eng ?? r).snowState() };
-  };
-  /** (Tests) A hash of every picture the loading screen kept, their pixels in order: a later visit's must be the first's. */
-  /** (Tests) The pictures placed where another had been on the atlas, and the texels round them that aren't clear (paint-gl.ts `padding`). */
-  const hookPadding = () => (testSwitchesAllowed() ? (painter.padding?.() ?? null) : null);
-  const hookPictureSum = (each = false) => {
-    if (!testSwitchesAllowed()) return null;
-    // (With the world engine (Dec 8): the town's pictures as it holds them, its atlas's texels read back from the GPU. The old renderer's
-    // own are let go with their files once the engine has its pages.)
-    if (eng) return each ? null : eng.pictureSum();
-    if (!r.pics) return null;
-    const gpu = painter.texels?.(r.pics.list) ?? null;
-    // (`each`: each picture's hash of what the GPU holds for it, 0 for none: a test compares them across a lost context.)
-    if (each) return { n: r.pics.list.length, each: gpu ? [...gpu] : null };
-    let h = 0x811c9dc5;
-    for (const c of r.pics.list) {
-      const d = art2d(c).getImageData(0, 0, c.width, c.height).data;
-      h = Math.imul(h ^ c.width, 16777619);
-      h = Math.imul(h ^ c.height, 16777619);
-      for (let i = 0; i < d.length; i += 4) h = Math.imul(h ^ (d[i]! | (d[i + 1]! << 8) | (d[i + 2]! << 16) | (d[i + 3]! << 24)), 16777619);
-    }
-    // (And what the GPU holds for each, Nov 25: a later visit uploads the kept pages whole, so its atlas is checked too.)
-    let g = 0x811c9dc5;
-    for (const k of gpu ?? []) g = Math.imul(g ^ k, 16777619);
-    return { n: r.pics.list.length, hash: (h >>> 0).toString(16), gpu: gpu ? (g >>> 0).toString(16) : null };
-  };
+  // ... `__townPaint()`: whether the town can't be drawn now (`lost`: its context lost, or back with the pictures still on their way to it
+  // again, `restoreTown3D`), its loading card's lines and their times, its pictures' files, the labels still to make, and the snow.
+  const hookPaint = () => (testSwitchesAllowed() ? { backend: "webgl", lost: dark(), loading, loadMs, loadSteps: lastLoad?.times ?? [], pictures, tagsQueued: eng?.labelsWaiting ?? 0, snow: eng?.snowState() ?? null } : null);
+  // ... `__townPictureSum()`: the town's pictures as the engine holds them, its atlas's texels read back from the GPU: a later visit's
+  // must be the first's.
+  const hookPictureSum = () => (testSwitchesAllowed() && eng ? eng.pictureSum() : null);
   /** (Tests, the stills) What a tap at (x, y) in the box would do now: its key ("home:alfil", "sq:c,r", …), where you'd walk, its card's kind. */
   const hookPick = (x: number, y: number) => {
     if (!testSwitchesAllowed()) return null;
@@ -3924,7 +3793,7 @@ function startTown(
     }
     return null;
   };
-  /** (Tests) `__town3d()`: the world engine's last frame (draw calls, triangles, meshes) and what the bake didn't have; null: the old renderer draws. */
+  /** (Tests) `__town3d()`: the world engine's last frame (draw calls, triangles, meshes) and what the bake didn't have; null: it isn't loaded. */
   const hook3d = () => (testSwitchesAllowed() && eng ? eng.stats() : null);
   // ... `__townYouPic()` (Dec 17): the picture your figure was drawn from in the last frame and the device pixels a pixel of it took (the
   // street's engine; null without it), for a test reading your figure's own pixels against the screen's (town/sharp.ts).
@@ -3943,14 +3812,13 @@ function startTown(
     const all = [r.youArt?.img, ...(r.youArt?.loop?.frames ?? []), ...(r.youRider?.pictures() ?? [])].filter((c) => !!c);
     return testSwitchesAllowed() ? { px: yourPx(), shown: youShown?.pawn.px ?? r.youArt?.px ?? 0, bytes: all.reduce((n, c) => n + c.width * c.height * 4, 0), pictures: all.length } : null;
   };
-  const offHooks = setHooks({ __townYouShapes: hookYouShapes, __townYouSize: hookYouSize, __townChips: hookChips, __townMapDot: hookMapDot,__townAt: hookAt, __townPick: hookPick, __townGlide: hookGlide, __townGather: hookGather, __townCam: hookCam, __townSeat: hookSeat, __townTables: hookTables, __townCall: hookCall, __townBots: hookBots, __townTurns: hookTurns, __townPlayer: hookPlayer, __townFull: hookFull, __townBossBack: hookBossBack, __townTags: hookTags, __townNames: hookNames, __townHold: hookHold, __townGround: hookGround, __townPaint: hookPaint, __townBench: hookBench, __townGrid: hookGrid, __townWalk: hookWalk, __townPace: hookPace, __townHeading: hookHeading, __townHush: hookHush, __townSky: hookSky, __townStill: hookStill, __townRide: hookRide, __townYou: hookYou, __townHere: hookHere, __townReport: hookReport, __townPictureSum: hookPictureSum, __townPadding: hookPadding, __town3d: hook3d, __townYouPic: hookYouPic });
+  const offHooks = setHooks({ __townYouShapes: hookYouShapes, __townYouSize: hookYouSize, __townChips: hookChips, __townMapDot: hookMapDot,__townAt: hookAt, __townPick: hookPick, __townGlide: hookGlide, __townGather: hookGather, __townCam: hookCam, __townSeat: hookSeat, __townTables: hookTables, __townCall: hookCall, __townBots: hookBots, __townTurns: hookTurns, __townPlayer: hookPlayer, __townFull: hookFull, __townBossBack: hookBossBack, __townTags: hookTags, __townNames: hookNames, __townHold: hookHold, __townPaint: hookPaint, __townWalk: hookWalk, __townPace: hookPace, __townHeading: hookHeading, __townHush: hookHush, __townSky: hookSky, __townStill: hookStill, __townRide: hookRide, __townYou: hookYou, __townHere: hookHere, __townReport: hookReport, __townPictureSum: hookPictureSum, __town3d: hook3d, __townYouPic: hookYouPic });
 
   /**
    * The loading screen (Nov 11, Eric: "loads it all in at once and then it stays there if you go in and out of buildings"): every
-   * picture the street town can show loaded (the build's baked files, baked.ts) and put in its place (render.ts `warm`), then uploaded
-   * for good onto an atlas made once as deep as they need (paint-gl.ts `adopt`, `keep`, `kept`), a slice a frame (`f.loadSliceMs`) so
-   * the bar moves through each piece's share (load-steps.ts, `TOWN_FEEL.loadWeights`). The frames, and so the town's clock, start once
-   * it's done.
+   * picture the street town can show loaded (the build's baked files, baked.ts), then the world engine started with them (engine3d.ts
+   * `startTown3D`), the bar moving through each piece's share (load-steps.ts, `TOWN_FEEL.loadWeights`). The frames, and so the town's
+   * clock, start once it's done.
    * The bosses' music never holds it up (Eric, Nov 14: "christ it's taking forever"; 44 MB since that day's stereo 192 kbps, fetched
    * beside the painting, took the network from the town's own files, then "Loading music…" waited up to 3 s more): the town's own music is
    * fetched (not decoded: music.ts `preloadMusic`) in the background once the town has drawn its first frame, MUSIC.townPreloadAfterMs
@@ -3964,49 +3832,36 @@ function startTown(
     streetWakes();
     // (The loading card's bar and lines (Eric, Dec 8: "make it a smoother load bar and add more lines of what's actually being loaded"):
     // each piece of the load below says its line and moves the bar through its measured share, load-steps.ts.)
-    const bar = (lastLoad = new LoadBar(ENGINE_3D ? LOAD_3D : LOAD_OLD, (share, line) => alive && onLoading(share, line)));
+    const bar = (lastLoad = new LoadBar(LOAD_3D, (share, line) => alive && onLoading(share, line)));
     bar.say("files");
     // (The world engine's code, about 500 KB with Three.js, fetched beside the pictures, not after them: until Dec 8 it was asked for
     // only as the engine started, the bar standing still at half while it came.)
-    if (ENGINE_3D) void engineModule().catch(() => undefined);
+    void engineModule().catch(() => undefined);
     // (Tests: how many times this page has loaded the street town; back from a tower floor it never loads twice, Nov 27.)
     const w = window as unknown as { __townLoads?: number };
     w.__townLoads = (w.__townLoads ?? 0) + 1;
-    // (Your name now, as each frame sets it: the loading screen makes your tag's pictures, render.ts `askAhead`.)
+    // (Your name now, as each frame sets it: the engine makes your tag's picture under the card.)
     town.you.name = playerName();
-    // (The room the picture service's groups have on the GPU beyond what this screen puts there: feel.ts `picRoom`, paint-gl.ts.)
-    painter.reserve?.(PIC_GROUP.text, f.picRoom.text);
-    painter.reserve?.(PIC_GROUP.looks, f.picRoom.looks);
+    /** The decoded files, until the engine takes them: let go should the load end first. */
+    let mine: Baked["pages"] = [];
     try {
       // The town's pictures as the build baked them (Nov 28, the town's structure, phase 1: baked.ts): the manifest and this town's files
-      // fetched (the service worker keeps them), decoded off the main thread, and below handed to the painter whole. None is painted here
+      // fetched (the service worker keeps them), decoded off the main thread, and below handed to the engine whole. None is painted here
       // (phase 1c: the device can't any more); the bar's first share is their bytes coming in. A file that fails is asked for again,
       // twice; then, or with nothing arriving for `TOWN_PICTURES.stallMs`, the card says the town didn't load, with Retry (`unloaded`).
       // (The labels' fonts are asked for now, beside the files: waited for below.)
       const fonts = r.labelFonts();
-      // (Phase 4, job C: by district. `common`'s pages, the full page of each district the camera can reach from where you stand, the
-      // far copies of the rest: district-load.ts. A room for the town's own pictures on the atlas: `TOWN_PICTURES.atlasPages`.)
-      const kind = ADMIN_TOWN ? "admin" : "player";
-      painter.reserve?.(PIC_GROUP.town, testRoomPages() * ATLAS.page * ATLAS.page);
-      const got = await loadBaked(kind, NET, domPageIO(art2d), {
+      const got = await loadBaked(ADMIN_TOWN ? "admin" : "player", NET, decodePage, {
         closed: townClosed.signal,
         onShare: (share, file) => bar.part("files", share, fileLine(file)),
-        first: (m) => {
-          const files = (districts = new Districts(m, kind, testReach() ?? r.reachAll(), port)).first(camX, camY);
-          const st = districts.state();
-          firstDistricts = { full: st.full.length, far: st.far.length, files: files.length, reach: districts.reach };
-          return files;
-        },
       });
       // (The town closed meanwhile: nothing to say.)
       if (got === null) return;
       if (typeof got === "string") return unloaded(got);
-      if (!alive || !r.takeBaked(got)) {
-        got.close();
-        districts = null;
-        return alive ? unloaded("list") : undefined;
-      }
-      baked = got;
+      mine = got.pages;
+      if (!alive) return;
+      const art = makeTownArt(undefined, undefined, gate);
+      if (!listed(got.pics, art, town.people.flatMap((p) => (isSprite(p.look) ? [p.look.sprite] : [])))) return unloaded("list");
       // (The town this device painted and saved before the build baked it: let go, once a page.)
       if (!savedCleared) {
         savedCleared = true;
@@ -4017,7 +3872,7 @@ function startTown(
             // (No storage: nothing kept there.)
           }
       }
-      Object.assign(pictures, { baked: true, bakedMs: performance.now() - t0, files: got.files, bytes: got.bytes });
+      Object.assign(pictures, { baked: true, bakedMs: performance.now() - t0, files: got.pages.length, bytes: got.bytes });
       // No time caps from here (Eric, Nov 27-28: "load first, then show"; until phase 1c the labels' fonts, the pawns' crate items and
       // the rides each had 3 s, `loadSheetWaitMs`, and the card lifted without what was late): each is waited for until it's in or has
       // failed. The only way out is the no-progress guard (`settledOrStalled`: nothing of them in for `TOWN_PICTURES.stallMs`, the page
@@ -4032,16 +3887,26 @@ function startTown(
       };
       bar.say("fonts");
       await wait("fonts", fonts);
-      // (Each picture put in its place, the labels made.)
-      // (Then the labels, the pawns and the sky made: `warm`'s last job, most of its time, moving the bar by what's left to make.)
-      bar.say("place");
-      for (let share = 0, most = 0; share < 1 && alive; ) {
-        share = r.warm(f.loadSliceMs);
-        if (r.warmMaking) bar.part("make", 1 - r.svc.toMakeCount / (most = Math.max(most, r.svc.toMakeCount, 1)));
-        else bar.part("place", share);
-        await aFrame();
+      // (What the town screen reads of these pictures itself, cut while they're in memory: the chips' and the map's faces, the sidekicks'.
+      // Then the plain pawns, and the statues' close-ups, a slice a frame. One of those that can't be made is said once and left out: the
+      // world's own statue stands in.)
+      bar.say("make");
+      r.takeFaces(got, art, town.people);
+      for (const p of town.people) if (!isSprite(p.look)) pawnImage(p.look.side, p.look.tint);
+      for (let i = 0; i < STATUES.length; i++) {
+        try {
+          let t1 = performance.now();
+          for (const _ of r.makeClose(i)) {
+            if (performance.now() - t1 < f.loadSliceMs) continue;
+            await aFrame();
+            if (!alive) return;
+            t1 = performance.now();
+          }
+        } catch (e) {
+          reportTownPicture(`close|${i}`, e);
+        }
+        bar.part("make", (i + 1) / STATUES.length);
       }
-      if (!alive) return;
       // (The pawns' crate items, Nov 26, kept with the rest; the rides' frames and trail marks too, Nov 28: Eric's first 6 s uploaded 35
       // frames of his ride and 19 of its marks as each first showed.)
       bar.say("items");
@@ -4050,26 +3915,17 @@ function startTown(
       // (Only yours, Dec 30: the others' are made a few ms a frame from here on and appear as each is ready. Waiting for all of them, a town
       // with 33 riders kept its card up for over two minutes on a software GPU.)
       seats.settle();
-      const mine = r.youSoon;
-      await wait("rides", mine ? [new Promise<void>((go) => mine.settled(go))] : []);
+      const yours = r.youSoon;
+      await wait("rides", yours ? [new Promise<void>((go) => yours.settled(go))] : []);
       if (!alive) return;
-      // (Each one's outfit and ride, and an item's loop frames, Nov 27: asked of the picture service now, uploaded below with the rest,
-      // so walking uploads none. And whatever else was asked for meanwhile, someone come in during the load: made now.)
-      bar.say("looks");
-      r.askLooks();
-      while (alive && r.svc.pump(f.loadSliceMs, false)) await aFrame();
-      if (!alive) return;
-      loadPaintMs = performance.now() - t0;
-      if (!ENGINE_3D && !(await onGpu())) return;
-      // (`?engine=3d`: the world engine, loaded and built under the loading card too. From here it draws; this canvas shows nothing.
-      // The old renderer's pictures aren't put on the GPU, and its districts' pages aren't brought in as you walk: the engine has its own.)
-      if (ENGINE_3D && !eng) {
-        // (Its pages fetched and its geometry built, a piece at a time, each moving the bar.)
+      // (The world engine, loaded and built under the loading card too, a piece at a time, each moving the bar.)
+      if (!eng) {
         let e3: Town3D;
         try {
           // (An engine a room started, the town opened straight into a building: the street's world goes into it.)
           await bareMaking;
-          e3 = await startTown3D(cv, town, kind, r.view, (piece, within, line) => alive && bar.part(piece, within, line), undefined, bare, gate);
+          mine = [];
+          e3 = await startTown3D(cv, town, got, art, r.view, (piece, within, line) => alive && bar.part(piece, within, line), undefined, bare);
           bare = null;
         } catch (e) {
           // (A room's engine it was given is let go with the failed start: engine3d.ts.)
@@ -4081,28 +3937,26 @@ function startTown(
           return void (alive && fail("no-context"));
         }
         if (!alive) return e3.dispose();
-        districts = null;
         eng = e3;
         eng.onLost = onLost;
-        // (The statue's close-up: the same state the old renderer reads, `stepClose`, and the buttons it keeps clear of.)
+        // (The statue's close-up: the state `stepClose` sets, and the buttons it keeps clear of.)
         eng.closeUp.close = r.close;
         eng.closeUp.keepClear = r.keepClear;
         eng.resize(r.W, r.H, r.DPR);
         eng.setSky(sky);
+        // (Snow, Nov 30, snow.ts: settings.ts SNOW's dates in Central time, or `?snow=1|0`; no snowfall with reduced motion.)
         eng.setSnow(snowOn(TOWN_ASKED.snow, new Date()), !stillNow());
         cv.dataset.engine = "3d";
         // (Its shaders compiled and used once, its sky's pictures on their page, still under the card: the first frame shown costs a frame.)
         await e3.warmUp(() => draw(performance.now()), (piece, within, line) => alive && bar.part(piece, within, line));
         if (!alive) return;
-        // (The old renderer's decoded baked files, its own load's: held for nothing here, the engine has its own pages (Dec 8, neon's second
-        // audit's known list: the old load lets them go only once its painter has them on the GPU, which it never does here). Let go now;
-        // a picture of theirs asked for after that reads nothing (`lateReads`, none measured on the town's walks).)
-        baked?.release(lateRead);
       }
     } catch (e) {
       // (A job that failed, a picture short: never a half town.)
       console.warn("town load:", e);
       return unloaded("gpu");
+    } finally {
+      letGo(mine);
     }
     if (!alive) return;
     loadMs = performance.now() - t0;
@@ -4134,7 +3988,7 @@ function startTown(
   /** The next animation frame (the loading screen's slices: the bar moves between them). */
   const aFrame = () => new Promise<void>((go) => requestAnimationFrame(() => go()));
   /**
-   * The town's pictures didn't load, or the painter couldn't take them (`loadTown`, `onGpu`): no frames, and the town's box says "The
+   * The town's pictures didn't load, or the engine couldn't take them again (`loadTown`, `restoreTown3D`): no frames, and the town's box says "The
    * town didn't load. Please retry." with Retry (never a half town; nothing is painted on the device since Nov 28). Said once a page
    * (problems.ts `reportBakedFallback`).
    */
@@ -4147,128 +4001,8 @@ function startTown(
     onFail("retry");
   };
   /**
-   * The baked files put on the GPU (`loadTown`'s last step, and again after a lost context: `onLost`): handed to the painter whole and
-   * uploaded with everything else it keeps, a slice a frame; then their decoded copies are let go (`Baked.release`: the GPU holds them
-   * now; 145 to 160 MB of pixels kept beside it until phase 1c) and the warm-up frames drawn. A context lost meanwhile: from the top
-   * once it's back, the files fetched again if they were let go (the service worker has them). True: the town can show. False: it
-   * closed, or it can't (`unloaded`).
-   *
-   * The warm-up (Nov 28): the town's first frames drawn under the loading card, each waited for on the GPU, until loadWarmFrames in a
-   * row are settled: under loadWarmSmoothMs, or within loadWarmSettled of the quickest so far (a device slow at its steady speed: its
-   * one-time costs paid, nothing left to warm). Then the card lifts. No time cap (Eric, Nov 28: "That doesn't mean so it lags for a few
-   * seconds… It means load the town so it doesn't lag"); loadWarmMaxFrames only stops a device whose frames never settle.
-   */
-  const onGpu = async (again = false): Promise<boolean> => {
-    const b = baked!;
-    for (;;) {
-      if (!alive || failed) return false;
-      if (painter.lost) {
-        await new Promise<void>((go) => (contextBack = go));
-        continue;
-      }
-      const l0 = losses;
-      const lost = () => painter.lost || losses !== l0;
-      // (After a lost context, their decoded copies let go: what was on the GPU, fetched and decoded again; the service worker has the files.)
-      const held = districts!.held();
-      if (!held.every((i) => b.pages([i]).length)) {
-        const got = await b.load(held, NET, { closed: townClosed.signal, onShare: (share) => alive && onLoading(share * 0.5, null, again) });
-        if (got === null) return false;
-        if (got !== "ok") return unloaded(got), false;
-        if (lost()) continue;
-      }
-      // (No room for what the first frames need: the Retry card, never a town with a picture short.)
-      if (!painter.adopt?.(b.pages(held))) return unloaded("gpu"), false;
-      const bar = again ? null : lastLoad;
-      if (bar) bar.say("gpu");
-      else onLoading(0.5, t(LOAD_LINES.gpu), again);
-      for (let share = 0; share < 1 && alive && !lost(); ) {
-        share = painter.kept?.(f.loadSliceMs) ?? 1;
-        if (bar) bar.part("gpu", share * 0.8);
-        else onLoading(0.5 + 0.5 * share, null, again);
-        if (share < 1) await aFrame();
-      }
-      if (!alive) return false;
-      if (lost()) continue;
-      // (What the picture service handed over is on the GPU: ready to draw.)
-      r.svc.settle(true);
-      // (Uploaded whole: the decoded files let go. A picture's pixels, should a 2D context still ask, are read back from the GPU.)
-      b.release(gpuRead, held);
-      const tw = performance.now();
-      for (let i = 0, smooth = 0, best = Infinity; smooth < f.loadWarmFrames && i < f.loadWarmMaxFrames && alive && !lost(); i++) {
-        const t1 = performance.now();
-        r.draw(t1, camX, camY, zoomCur, 0, heading);
-        painter.settle?.();
-        const ms = performance.now() - t1;
-        best = Math.min(best, ms);
-        smooth = ms < f.loadWarmSmoothMs || ms <= best * f.loadWarmSettled ? smooth + 1 : 0;
-        // (What those frames asked the picture service for, the bubble of a boss on screen's next line: made and uploaded here, under
-        // the card, a slice a frame, and a frame that waited on any isn't counted settled.)
-        if (r.svc.busy) {
-          r.svc.pump(f.loadSliceMs);
-          smooth = 0;
-        }
-        await aFrame();
-      }
-      warmMs = performance.now() - tw;
-      if (!alive) return false;
-      if (!lost()) return true;
-    }
-  };
-  /** (With the world engine) A baked picture's pixels asked for after its file was let go: none, and counted (`__townPaint().pictures`). */
-  const lateRead = (): null => {
-    pictures.lateReads++;
-    return null;
-  };
-  /** (`Baked.release`) A baked picture's pixels as the GPU holds them, for a 2D context that asks after its file is let go. */
-  const gpuRead = (c: HTMLCanvasElement) => painter.read?.(c) ?? null;
-  /** (`districts`) The loader's files and painter: the baked town's files fetched and let go, the painter's atlas. */
-  const port = {
-    fetch: async (files: readonly number[]) => !!baked && alive && (await baked.load(files, NET, { closed: townClosed.signal })) === "ok",
-    adopt: (files: readonly number[], now = false) => !!baked && !painter.lost && !!painter.adopt?.(baked.pages(files), now),
-    lost: () => !!painter.lost,
-    placed: (files: readonly number[]) => painter.placed?.(files) ?? true,
-    drop: (files: readonly number[]) => painter.drop?.(files),
-    close: (files: readonly number[]) => baked?.release(gpuRead, files),
-    now: () => performance.now(),
-  };
-  /**
-   * (`?townreach=N`, a test switch) The camera's reach taken as N squares, not its own: today every district is within the real one
-   * from nearly everywhere (24 to 46 squares of a town 54 across), so a test of districts in from afar, their pages coming in between
-   * frames, asks for a short one.
-   */
-  /** (`__townPaint().districts.first`) What the loading card waited for: the districts in full and from afar, the files, and the reach it took. */
-  let firstDistricts: { full: number; far: number; files: number; reach: number } | null = null;
-  const testReach = () => {
-    const n = testSwitchesAllowed() ? Number(testParams().get("townreach") ?? NaN) : NaN;
-    return n >= 0 ? n : null;
-  };
-  /** The atlas pages the town's own pictures may fill (`TOWN_PICTURES.atlasPages`; `?townpages=N`, a test switch: fewer, so districts' pages come and go). */
-  const testRoomPages = () => {
-    const n = testSwitchesAllowed() ? Number(testParams().get("townpages") ?? NaN) : NaN;
-    return n >= 1 ? n : TOWN_PICTURES.atlasPages;
-  };
-  /**
-   * The WebGL context back after a loss, the town showing (`onLost`): nothing of the town is on the GPU, and the files' decoded copies
-   * were let go once uploaded. So the loading card comes back up (no frames meanwhile: a picture drawn now would be blank), the files
-   * are fetched again and everything is uploaded as on the loading screen (`onGpu`), then the town draws again.
-   */
-  const restoreTown = async () => {
-    refilling = true;
-    halt();
-    // (What was coming in between frames is dropped: what was on the GPU is loaded again, `onGpu`, and the reach in full with it.)
-    districts?.lost();
-    districts?.first(camX, camY);
-    onLoading(0, t(AGAIN_LINE), true);
-    const ok = await onGpu(true).catch((e) => (console.warn("town load:", e), unloaded("gpu"), false));
-    refilling = false;
-    onLoading(null, undefined, true);
-    if (!ok || !alive || failed) return;
-    run();
-    draw(performance.now());
-  };
-  /**
-   * The world engine's context back after a loss, the town showing (`onLost`): as `restoreTown`, the loading card comes back up (no frames
-   * meanwhile), the town's pages are fetched again and put on the GPU (`Town3D.refill`), then the town draws again. Lost again meanwhile:
+   * The world engine's context back after a loss, the town showing (`onLost`): the loading card comes back up (no frames
+   * meanwhile: nothing of the town is on the GPU), the town's pages are fetched again and put on the GPU (`Town3D.refill`), then the town draws again. Lost again meanwhile:
    * it waits for that one to come back and goes again.
    */
   const restoreTown3D = async () => {
@@ -4301,18 +4035,12 @@ function startTown(
     draw(performance.now());
   };
   let loadMs = 0;
-  let loadPaintMs = 0;
   /** (`loadTown`) The street's load's bar: its lines and their times for the tests (`__townPaint().loadSteps`). */
   let lastLoad: LoadBar | null = null;
-  /** (`onGpu`, tests) How long the warm-up took on the loading screen (ms). */
-  let warmMs = 0;
-  /** (`loadTown`) The build's baked pictures, once the town has loaded them: their files let go as the town closes. */
-  let baked: Baked | null = null;
   /** (Tests, `hookPaint`) The pictures: loaded from the build's baked files (how long fetching and decoding them took, ms; how many
    * files, their bytes). */
-  const pictures: { baked: boolean; bakedMs: number; files: number; bytes: number; lateReads: number } = { baked: false, bakedMs: 0, files: 0, bytes: 0, lateReads: 0 };
-  // (The street town failed as it started (its painter is Canvas 2D then): the loading card stays up until the page reloads, or the
-  // message has replaced it. No frames ever run on a 2D painter.)
+  const pictures = { baked: false, bakedMs: 0, files: 0, bytes: 0 };
+  // (No WebGL 2: the message has replaced the loading card, and no frames ever run.)
   /** The street's load (`loadTown`): under way or done; null while it waits for `wake` (`defer`). */
   let woken: Promise<void> | null = loading && !defer ? loadTown() : null;
 
@@ -4326,8 +4054,8 @@ function startTown(
     asleep: (): boolean => woken === null && loading,
     /** The engine is there for a room to draw with (made now, with no world, if the street hasn't loaded: opened straight into a building). */
     roomReady,
-    /** The engine's ordered layer for a room (world/pen.ts), on the town's own canvas and context; null: `?engine=old`, or no engine. */
-    roomPen: (): GlPen | null => (ENGINE_3D ? (eng?.pen() ?? bare?.pen() ?? null) : null),
+    /** The engine's ordered layer for a room (world/pen.ts), on the town's own canvas and context; null: no engine. */
+    roomPen: (): GlPen | null => eng?.pen() ?? bare?.pen() ?? null,
     /** A room is done with the canvas: the street's size again. */
     roomDone: (): void => (eng ? eng.fit() : bare?.fit()),
     /** (`?report`) A loading card has gone (`what` it loaded: the street, or a building it opened straight into): its first seconds watched. */
@@ -4336,31 +4064,21 @@ function startTown(
     placeCard,
     /**
      * The server's list put in the town (here-net.ts): a card open on someone who left closes, and the pictures made for them are
-     * let go (their tags, their outfit and ride: render.ts `forgetTags`, `forgetLook`; Nov 28, until then never, and the text's pages
-     * filled with everyone seen on a visit); someone in new clothes is dressed as the bots are (their pictures made once, off the
+     * let go (their tags, their outfit and ride); someone in new clothes is dressed as the bots are (their pictures made once, off the
      * frame loop), their old ones let go.
      */
-    others: (left: Person[], dressed: Person[], came: Person[] = []) => {
+    others: (left: Person[], dressed: Person[]) => {
       if (card?.kind === "person" && left.includes(town.people[card.i]!)) setCard(null);
       for (const p of left) {
         seats.gone(p);
         forget3d(p);
-        r.forgetLook(p);
       }
-      r.forgetTags();
-      // (The world engine's tags of whoever left let go too.)
       eng?.forgetTags(new Set(town.people.filter((o) => !hasLeft(o)).map((o) => tagWho(o))));
-      // (Newcomers' tags asked for ahead, made between frames, Nov 27: render.ts askTags. Not while the street sleeps, `dressLater`: its
-      // load makes everyone's, under its card. Not on the world engine's path, Dec 21: it makes its own tags, engine3d.ts, and the old
-      // renderer's are never drawn there; the pump still runs, for the chips' faces and your dressed pawn.)
-      if (!dressLater) {
-        if (!eng) r.askTags(came);
-        pumpSoon();
-      }
+      // (Not while the street sleeps, `dressLater`: its load makes everyone's, under its card.)
+      if (!dressLater) pumpSoon();
       for (const p of dressed) {
         seats.gone(p);
         forget3d(p);
-        r.forgetLook(p);
         r.botArt.delete(p.id);
         p.walker.stepMs = TOWN_FEEL.botStepMs;
         dressPerson(p);
@@ -4375,7 +4093,7 @@ function startTown(
         cancelMeet(town);
         town.you.sit = false;
       }
-      api.others(left, dressed, came);
+      api.others(left, dressed);
       if (card?.kind === "table" && !card.match && (came.length || you)) {
         const now = tableCard(TABLES[card.i]!);
         if (now.match) setCard(now);
@@ -4527,7 +4245,7 @@ function startTown(
       base = freshView(turn, look, baseHeading(h.c, h.r, 0));
       heading = turn.to;
       run(false);
-      // (Drawn once now, as restoreTown does: a resize inside the building cleared the canvas, and a page over the town (`squeezed`) keeps
+      // (Drawn once now, as restoreTown3D does: a resize inside the building cleared the canvas, and a page over the town (`squeezed`) keeps
       // the frames stopped. Review of #1302, nit 4.)
       if (drawable()) draw(performance.now());
     },
@@ -4572,8 +4290,6 @@ function startTown(
       alive = false;
       townClosed.abort();
       contextBack?.();
-      baked?.close();
-      baked = null;
       eng?.dispose();
       eng = null;
       bare?.dispose();
@@ -4600,8 +4316,7 @@ function startTown(
       stopKeys();
       offQuarter();
       offHooks();
-      painter.dispose();
-      // (Dec 22: an old render's vnode can keep this screen's canvases after it's gone. `shim`'s own `getContext` holds the whole town, so it
+      // (Dec 22: an old render's vnode can keep this screen's canvases after it's gone. The test's `getContext` (`pixelReader`) holds the whole town, so it
       // comes off; both canvases' pixels go too. The town's pictures stayed in memory through every battle: 41 MB, then 53.)
       delete (cv as { getContext?: unknown }).getContext;
       cv.width = cv.height = chipCv.width = chipCv.height = 0;
@@ -4640,13 +4355,11 @@ const POSE = newPose();
 type TownBroken = "unsupported" | "retry";
 /** How long the street town's lost WebGL context may stay lost while the page shows before the street town reloads (it's usually back within a second). */
 const LOST_WAIT_MS = 5000;
-/** The frame-rate pill's name for each backend. */
-const BACKEND_LABEL: Record<Backend, string> = { "2d": "2D", webgl: "WebGL" };
 const PA = newPt();
 const PB = newPt();
 
 /** How many pixels one square ahead spans at the focus point (dragging down by this much moves the camera a square). */
-function rowSpan(r: Renderer): number {
+function rowSpan(r: TownLooks): number {
   const v = r.view;
   return proj(v, 0, -0.5, 0, PA) && proj(v, 0, 0.5, 0, PB) ? PA.y - PB.y : v.kf * 0.5;
 }

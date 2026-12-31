@@ -142,7 +142,7 @@ export function faceStep(nx: number, ny: number, nz: number, hc: number, hs: num
 /**
  * A face lying flat (a flat roof, a chimney's top) is lit the same whichever way the camera faces: `faceStep` of straight up. Its
  * picture is painted at that step, its ink edge and its parapet's rim as they are (box-draw.ts `roofCuts`); every other face is
- * painted at the base and takes its step for the camera's heading as it's drawn (render.ts `drawRoof`, in the shader).
+ * painted at the base and takes its step for the camera's heading as it's drawn.
  */
 export const flatFace = (fg: Pick<FaceGeom, "nz">): boolean => fg.nz > 0.999;
 export const FLAT_STEP: Step = lightStep(0, 0, 1);

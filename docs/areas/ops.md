@@ -348,7 +348,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
   floor room, battle-tower.md, and his "now available" notice after it, even for an account that hasn't unlocked him; Nov 29). The `sayBoss(text)` hook (speech.tsx: a boss's voice says
   any line at once, for e2e/boss-bar-same.spec.ts).
   - **The drawing switches** (`drawing-switches.ts`, Dec 30; anyone's until then): `report`, `crowdRides`,
-    `snow`, `snowcap`, `sky`, `town`, `engine=old`, `look`, `back=2d`, `ground=cpu`, `opaque`, `msaa`, `dpr`, `lighthalf`, `anim`, `trail`, `tease`, `cratesbg`. They count on a device whose last
+    `snow`, `sky`, `town`, `look`, `back=2d`, `dpr`, `anim`, `trail`, `tease`, `cratesbg`. They count on a device whose last
     account could use the test switches (an admin's with the tools shown), and before any account on `localhost` and the preview: an admin's first page on a new device ignores them, and a reload has them.
     `fps` (a frame-rate pill) and `crowd=N` (N more pawns in the square, up to 100, on this device only) stay anyone's until the public opening (Eric, Oct 30: no admin needed, the site is behind Cloudflare Access).
   - **Kept for everyone** (the home screen's own choices): `mode` and a raid's boss picked from the menu; pages

@@ -9,8 +9,7 @@
  */
 import { clamp, TOWN_W, type View } from "./camera.ts";
 import { TOWN_FEEL } from "./feel.ts";
-import { LOOKS, SKY_STOPS, look, mixRGB, type Look, type SkyWeights } from "./sky.ts";
-import type { Ctx } from "./paint.ts";
+import { LOOKS, look, type Look, type SkyWeights } from "./sky.ts";
 import { art2d } from "./paint.ts";
 import { upName } from "./frame-report.ts";
 
@@ -109,12 +108,8 @@ export class SkyPainter {
   private clouds: Cloud[] = [];
   private stripW = 1000;
   private drift = 0;
-  private grad: CanvasGradient | null = null;
-  private gradHy = NaN;
   /**
-   * Asks the town's picture service for one of the sky's pictures (render.ts sets it: picture-service.ts): the picture once it's on the
-   * GPU, else null (left out). Since Nov 28, phase 2: until then the sun and the clouds were made, and uploaded, at the first draw
-   * after every change of the box (a turned phone, a window dragged wider).
+   * Asks whoever draws the sky for one of its pictures: the picture, or null (left out). By default it's made there and then.
    */
   ask: <T extends { cv: HTMLCanvasElement }>(key: string, stamp: number, make: () => T) => T | null = (_k, _s, make) => make();
   /** The stars: where, how big, how bright, and whether it twinkles (its phase; -1: it doesn't). */
@@ -150,7 +145,6 @@ export class SkyPainter {
 
   setWeights(w: SkyWeights): void {
     this.weights = w;
-    this.grad = null;
   }
 
   private layoutClouds(): void {
@@ -265,49 +259,9 @@ export class SkyPainter {
     return this.stars;
   }
 
-  /** Draws the sky for this frame (before the ground, which covers whatever is below the horizon); `slide`: the clouds slid left that many px (the street town's turn). */
-  draw(g: Ctx, v: View, camX: number, camY: number, now: number, dt: number, slide = 0): void {
-    const { W, H } = this;
-    const w = this.weights;
-    const f = TOWN_FEEL;
-    // The gradient, from the top of the box to the horizon (and the horizon's color below it).
-    if (!this.grad || Math.abs(this.gradHy - v.hy) > 0.5) {
-      const gr = g.createLinearGradient(0, 0, 0, Math.max(10, v.hy));
-      SKY_STOPS.forEach((at, i) => gr.addColorStop(at, css(mixRGB(w, (c) => c.sky[i]!))));
-      this.grad = gr;
-      this.gradHy = v.hy;
-    }
-    // Only down to the rim's lowest point on screen: the ground covers everything below it.
-    let low = v.hy;
-    for (let i = 0; i < v.rimN; i++) if (v.rimPx[i]! > -60 && v.rimPx[i]! < W + 60 && v.rimPy[i]! > low) low = v.rimPy[i]!;
-    g.globalAlpha = 1;
-    g.fillStyle = this.grad;
-    g.fillRect(0, 0, W, Math.min(H, Math.ceil(low) + 2));
-    // Stars at night, a few of them twinkling: a pixel or two each, only above the rim (a few dozen tiny fills, not a
-    // canvas the size of the sky).
-    if (w.night > 0.01) {
-      g.fillStyle = "#ffffff";
-      for (const s of this.starList()) {
-        if (s.y > low) continue;
-        g.globalAlpha = w.night * (s.p < 0 ? s.a : 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(now * 0.0016 + s.p)));
-        g.fillRect(s.x, s.y, s.s, s.s);
-      }
-    }
-    this.g = g;
-    this.place(v, camX, camY, dt, slide, this.put2d);
-    g.globalAlpha = 1;
-  }
-  /** (`draw`) The canvas drawn on this frame, and `place`'s hand onto it (made once). */
-  private g: Ctx | null = null;
-  private readonly put2d = (img: HTMLCanvasElement, x: number, y: number, w: number, h: number, a: number): void => {
-    const g = this.g!;
-    g.globalAlpha = a;
-    g.drawImage(img, x, y, w, h);
-  };
-
   /**
    * The sun or moon and the clouds for this frame, each handed to `put` (its picture, its top left and size in CSS px, how strongly it
-   * shows), the farthest first: both renderers place them with it. `dt`: seconds since the last frame (the clouds' drift).
+   * shows), the farthest first. `dt`: seconds since the last frame (the clouds' drift).
    */
   place(v: View, camX: number, camY: number, dt: number, slide: number, put: (img: HTMLCanvasElement, x: number, y: number, w: number, h: number, alpha: number) => void): void {
     const { W, H } = this;

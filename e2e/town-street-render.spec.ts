@@ -17,7 +17,7 @@ import { snowOn } from "../packages/app/src/town/snow.ts";
  * (e2e/town-fixed.spec.ts has the fixed view, the strips and the look round). Nov 6: on WebGL only. Nov 13: never the old town (a context
  * lost for good reloads the street town once, then says so).
  *
- * Split from e2e/town-street.spec.ts (Dec 2, for CI's shards): the drawing. Snow, only what's near, a boss's bubble, the pixel ratio,
+ * Split from e2e/town-street.spec.ts (Dec 2, for CI's shards): the drawing. Snow, the pixels,
  * the WebGL context lost, ?report. The streets and places stay in e2e/town-street.spec.ts; the loading is e2e/town-street-load.spec.ts.
  */
 test.use({ actionTimeout: 15_000 });
@@ -75,187 +75,6 @@ test("snow (Nov 30, Eric: \"a snow version… toggleable\"): off unless SNOW's w
   await page.waitForTimeout(500);
   expect(await snow()).toEqual({ on: true, color: [...TOWN_FEEL.snow.color], flakes: 0 });
   expect(errors, "no page or console errors").toEqual([]);
-});
-
-// (Dec 7, ?engine=old, our own switch for now: the grid of what's near is the old renderer's own (the engine draws its static world from the GPU); this test goes with its code)
-test("only what's near (Nov 28, the town's structure, phase 4): a frame plans, places and sorts what the grid has within reach of the camera, never the whole town, and leaves out nothing a walk over the whole town would draw: across the town and over its wrap, facing every way, at the default zoom, fully in and fully out", async ({ page }) => {
-  test.setTimeout(4 * 60_000);
-  const errors = watchErrors(page);
-  await page.goto("/town?engine=old&sky=day");
-  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
-  type G = { boxes: number; allBoxes: number; items: number; still: number; allStill: number; cells: number; missed: string[]; frame: number; planned: number };
-  type W = { __townGrid: () => G | null; __townGlide: (to: readonly [number, number]) => void; __townHeading: (d: number | null) => void; __townCam: () => { zoom: number; focus: number[] } };
-  const grid = async () => (await page.evaluate(() => (window as unknown as W).__townGrid()))!;
-  // The start, facing north at the default step: well under the whole town (measured: 123 of 188 boxes, 679 of 1,020 things on a
-  // phone at a round reach; fewer since the reach took the rim's shape), and nothing missed.
-  // At rest (Dec 3, the performance hunt): the camera standing still, the frames keep the boxes' plans the last one worked out, none
-  // works them out again (2.6 ms of a slowed phone's frame); the plans still cover what's in reach (`missed`, below).
-  // (Counted over six drawn frames, however long they take: CI's phone draws 4 to 5 a second, and half a second of wall time
-  // often held 3 or fewer, so the check waited 20 s for frames and failed on main, Dec 3: docs/decisions/2026-12-03-flake-town-rest.md.)
-  await expect
-    .poll(
-      async () => {
-        const a = await grid();
-        await page.waitForFunction((n) => (window as unknown as W).__townGrid()!.frame >= n, a.frame + 6, { polling: 250, timeout: 30_000 });
-        return (await grid()).planned - a.planned;
-      },
-      { timeout: 60_000, intervals: [250], message: "frames that worked the boxes' plans out again over six drawn frames, the camera still" },
-    )
-    .toBe(0);
-  const start = await grid();
-  expect(start.missed, "left out at the start").toEqual([]);
-  expect(start.allBoxes).toBeGreaterThan(150);
-  expect(start.allStill).toBeGreaterThan(900);
-  expect(start.boxes / start.allBoxes, "boxes planned at the start, of the town's").toBeLessThan(0.8);
-  expect(start.still / start.allStill, "things placed and sorted at the start, of the town's").toBeLessThan(0.8);
-  let least = 1;
-  const round = async (spots: readonly (readonly [number, number])[], headings: readonly number[]) => {
-    for (const to of spots) {
-      await page.evaluate((t) => (window as unknown as W).__townGlide(t), to);
-      // (The camera there: its focus within a tenth of a square, the shortest way round the wrap.)
-      await expect.poll(() => page.evaluate((t) => { const f = (window as unknown as W).__townCam().focus; return Math.hypot(((((f[0]! - t[0] + 27) % 54) + 54) % 54) - 27, f[1]! - t[1]); }, to), { timeout: 20_000, message: `the camera at (${to})` }).toBeLessThan(0.1);
-      for (const h of headings) {
-        await page.evaluate((d) => (window as unknown as W).__townHeading(d), h);
-        await page.waitForTimeout(250);
-        const g = await grid();
-        expect(g.missed, `left out at (${to}), facing ${h}`).toEqual([]);
-        least = Math.min(least, g.still / g.allStill);
-      }
-    }
-  };
-  // (The park, Fountain Street over the wrap, the south-east corner, the north-east, the Colosseum's plaza, the south-west.)
-  const spots = [[22, 25], [2, 28], [50, 10], [40, 40], [22, 44], [10, 5]] as const;
-  await round(spots, [0, 45, 90, 180, 270, 315]);
-  // Fully in (the rows' sight lines leave things out too), then fully out (the widest reach).
-  for (let k = 0; k < 2; k++) await page.getByRole("button", { name: "Zoom in" }).click();
-  await expect.poll(async () => (await page.evaluate(() => (window as unknown as W).__townCam())).zoom).toBeLessThan(0.01);
-  await round(spots.slice(0, 4), [0, 90, 225]);
-  for (let k = 0; k < 4; k++) await page.getByRole("button", { name: "Zoom out" }).click();
-  await expect.poll(async () => (await page.evaluate(() => (window as unknown as W).__townCam())).zoom, { timeout: 15_000 }).toBeGreaterThan(3.99);
-  await round(spots.slice(0, 4), [0, 90, 225]);
-  // (Somewhere on the way a frame placed under half of what stands in the town.)
-  expect(least, "the least of the town a frame placed").toBeLessThan(0.5);
-  await page.evaluate(() => (window as unknown as W).__townHeading(null));
-  expect(errors, "no page or console errors").toEqual([]);
-});
-
-// (Dec 7, ?engine=old, our own switch for now: the bubble made ahead by the picture service is the old renderer's own; the engine makes a bubble as it's drawn)
-test("a boss's line starts with its bubble there (Nov 28, the town's structure, phase 2): the bubble's picture is made ahead of the line, between frames, so every frame that draws a speaking boss draws its bubble, from the line's first, and no frame uploads anything", async ({ page }) => {
-  type W = { __townCam: () => { speechLine: string; speechWanted: boolean; speechBubble: boolean }; __townPaint: () => { uploads: number }; __townHush: (on: boolean) => void; __townWalk: (s: readonly [number, number]) => boolean; __townYou: () => { moving: boolean } | null; __said?: [string, boolean, boolean, number][] };
-  const errors = watchErrors(page);
-  await page.goto("/town?engine=old&sky=day");
-  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
-  // To Smudgy's front: he stands there, on screen, near enough to talk.
-  await page.evaluate(() => (window as unknown as W).__townWalk([19, 15]));
-  await page.waitForTimeout(300);
-  await page.waitForFunction(() => !(window as unknown as W).__townYou()?.moving, null, { timeout: 30_000 });
-  // Every frame from here, after the town's own draw: the line being said, whether the frame drew its speaker (so had a bubble to
-  // draw), whether it drew the bubble, and the frame's uploads. (The bosses' turn to talk is brought forward until one does: a boss
-  // talks only once its line's bubble is made.)
-  await page.evaluate(() => {
-    const w = window as unknown as W;
-    const said: [string, boolean, boolean, number][] = (w.__said = []);
-    const f = () => {
-      const c = w.__townCam();
-      said.push([c.speechLine, c.speechWanted, c.speechBubble, w.__townPaint().uploads]);
-      if (!said.some((l) => l[0])) w.__townHush(false);
-      requestAnimationFrame(f);
-    };
-    requestAnimationFrame(f);
-  });
-  await expect.poll(() => page.evaluate(() => (window as unknown as W).__said!.filter((l) => l[0] && l[1]).length), { message: "frames drawing a boss as it speaks", timeout: 45_000 }).toBeGreaterThan(5);
-  const said = await page.evaluate(() => (window as unknown as W).__said!);
-  const lines = said.filter((l) => l[0] && l[1]);
-  expect(lines.filter((l) => !l[2]).length, `frames that drew the speaker of "${lines[0]![0]}" and not its bubble (of ${lines.length})`).toBe(0);
-  expect(said.reduce((n, l) => n + l[3], 0), "pictures uploaded inside a frame, the line's first frame among them").toBe(0);
-  expect(errors).toEqual([]);
-});
-
-// (Dec 7, ?engine=old, our own switch for now: the labels' atlas places are the old renderer's own (the engine makes each label once a pixel ratio); this test goes with its code)
-test("the screen's pixel ratio changes and comes back (a window dragged to another screen and back): the labels are made again between frames, the places the old ones left on the atlas are taken again, and your tag is drawn pixel for pixel as it was (Nov 28, the town's structure, phase 2)", { tag: "@phone-only" }, async ({ page }) => {
-  type P = { resets: number; atlas: { pages: number; unkept: number; reused: number; groups: { pages: number; pictures: number; px: number }[] }; service: { waiting: number; stuck: number; evicted: number; made: number } };
-  type W = { __townPaint: () => P; __townPadding: () => { reused: number; dirty: number }; __townTags: () => { kind: string; x: number; y: number; w: number; h: number; size: number; made: number }[]; __at1x?: { size: number; made: number }[]; __townHold: (on: boolean) => void; __townHush: (on: boolean) => void; __townStill: () => void; __townBots: () => { moving: boolean }[] };
-  const errors = watchErrors(page);
-  await page.goto("/town?engine=old&sky=day");
-  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
-  // Nothing moving, nobody talking, the picture service at rest; then the frames held, so the same frame is read before and after.
-  await page.evaluate(() => {
-    const w = window as unknown as W;
-    w.__townHush(true);
-    w.__townStill();
-  });
-  await expect.poll(() => page.evaluate(() => (window as unknown as W).__townBots().some((b) => b.moving)), { message: "the bots at rest", timeout: 30_000 }).toBe(false);
-  const paint = () => page.evaluate(() => (window as unknown as W).__townPaint());
-  const atRest = (what: string) => expect.poll(async () => (await paint()).service.waiting, { message: `${what}: the picture service at rest`, timeout: 30_000 }).toBe(0);
-  const ratio = () => page.evaluate(() => { const cv = document.querySelector<HTMLCanvasElement>("canvas.town-canvas")!; return Math.round((cv.width / cv.clientWidth) * 100) / 100; });
-  await atRest("as the town opens");
-  await page.evaluate(() => (window as unknown as W).__townHold(true));
-  /** Your tag as the canvas has it: its pixels (two device pixels round it too), hashed, and the size its picture was made at. */
-  const yourTag = () =>
-    page.evaluate(() => {
-      const t = (window as unknown as W).__townTags().find((x) => x.kind === "you")!;
-      const cv = document.querySelector<HTMLCanvasElement>("canvas.town-canvas")!;
-      const k = cv.width / cv.clientWidth;
-      const d = cv.getContext("2d")!.getImageData(Math.round(t.x * k) - 2, Math.round(t.y * k) - 2, Math.round(t.w * k) + 4, Math.round(t.h * k) + 4).data;
-      let h = 0x811c9dc5;
-      for (let i = 0; i < d.length; i++) h = Math.imul(h ^ d[i]!, 16777619);
-      return { hash: h >>> 0, bytes: d.length, made: t.made };
-    });
-  const before = await yourTag();
-  const p0 = await paint();
-  expect(before.made, "your tag's picture: one, made at 12 px").toBe(12);
-  expect(await ratio(), "a phone's canvas, two device pixels a CSS pixel").toBe(2);
-  // To a 1x screen (a little narrower: the town reads the ratio as its box changes): each label is made again at the new ratio as it's
-  // drawn there (the ones in this frame: your tag, the tags and the sky in view), the one it had drawn meanwhile.
-  const vp = page.viewportSize()!;
-  const cdp = await page.context().newCDPSession(page);
-  // (The delta review of phase 2) The tags as the town's first frame at 1x drew them, read right after it, before any slice of the
-  // picture service has run: an observer of the town's box, made after the town's own, so it's told just after the town has sized
-  // its canvas and drawn (in the same step of the browser's frame; the slices are later tasks).
-  await page.evaluate(() => {
-    const w = window as unknown as W;
-    const cv = document.querySelector<HTMLCanvasElement>("canvas.town-canvas")!;
-    new ResizeObserver(() => {
-      if (cv.width / cv.clientWidth < 1.5) w.__at1x ??= w.__townTags().map((t) => ({ size: t.size, made: t.made }));
-    }).observe(cv.closest(".town-box")!);
-  });
-  await cdp.send("Emulation.setDeviceMetricsOverride", { width: vp.width - 24, height: vp.height, deviceScaleFactor: 1, mobile: true });
-  await expect.poll(ratio, { message: "the canvas at 1x" }).toBe(1);
-  // No tag blinks out while its 1x picture is on its way: each is drawn from the 2x one (made at 12 px), scaled, until then. (A 1x
-  // screen has a picture for each size a tag shows at, so every tag's key is a new one there: `nearPic`.)
-  const at1x = (await page.evaluate(() => (window as unknown as W).__at1x)) ?? [];
-  expect(at1x.length, "the tags in the first frame at 1x").toBeGreaterThan(0);
-  expect(at1x.filter((t) => t.made !== 12), `each drawn from its 2x picture meanwhile (${JSON.stringify(at1x)})`).toEqual([]);
-  expect(at1x.some((t) => t.size !== 12), "one of them at another size than its picture's: a stand-in, not its own").toBe(true);
-  await atRest("at 1x");
-  const p1 = await paint();
-  expect(p1.service.made - p0.service.made, "pictures made again at 1x, your tag's among them").toBeGreaterThan(2);
-  // And back: made again at 2x, into the places the first ones left.
-  await cdp.send("Emulation.setDeviceMetricsOverride", { width: vp.width, height: vp.height, deviceScaleFactor: 3, mobile: true });
-  await expect.poll(ratio, { message: "the canvas at 2x again" }).toBe(2);
-  await atRest("back at 2x");
-  const p2 = await paint();
-  expect(await yourTag(), "your tag, pixel for pixel as before").toEqual(before);
-  expect(p2.service.made - p1.service.made, "pictures made again at 2x").toBeGreaterThan(2);
-  expect(p2.atlas.reused - p0.atlas.reused, "pictures placed where one let go had been (the 2x labels, where the first 2x ones were)").toBeGreaterThan(0);
-  expect({ pages: p2.atlas.pages, text: p2.atlas.groups[1]!.pages }, "the atlas as deep as it was, the text on its own pages, none more").toEqual({ pages: p0.atlas.pages, text: p0.atlas.groups[1]!.pages });
-  expect({ stuck: p2.service.stuck, evicted: p2.service.evicted, unkept: p2.atlas.unkept, resets: p2.resets }, "none waited for room, none was let go for it, no page started again").toEqual({ stuck: 0, evicted: 0, unkept: 0, resets: 0 });
-  // (The review of phase 2) A place taken again is cleared first, the clear pixels round its new picture too. To 1x once more (the 2x
-  // tags drawn there at 12 px leave their places), then to a 1.5x screen: its tags, three quarters the size, go where 2x ones were. A
-  // smaller picture where a bigger one was kept the old one's texels at its right and bottom edges, a faint line once the GPU scales
-  // it: WebGL 2 refused the clearing upload while premultiplying was on. The atlas's texels are read back here.
-  await cdp.send("Emulation.setDeviceMetricsOverride", { width: vp.width - 24, height: vp.height, deviceScaleFactor: 1, mobile: true });
-  await expect.poll(ratio, { message: "the canvas at 1x again" }).toBe(1);
-  await atRest("at 1x again");
-  await cdp.send("Emulation.setDeviceMetricsOverride", { width: vp.width, height: vp.height, deviceScaleFactor: 1.5, mobile: true });
-  await expect.poll(ratio, { message: "the canvas at 1.5x" }).toBeCloseTo(1.5, 1);
-  await atRest("at 1.5x");
-  const p3 = await paint();
-  const pad = await page.evaluate(() => (window as unknown as W).__townPadding());
-  expect(p3.atlas.reused - p2.atlas.reused, "1.5x pictures placed where a 2x one had been").toBeGreaterThan(0);
-  expect(pad.dirty, `texels that aren't clear round the ${pad.reused} pictures now where another had been`).toBe(0);
-  expect({ stuck: p3.service.stuck, evicted: p3.service.evicted, unkept: p3.atlas.unkept }, "and still none waited for room or was let go for it").toEqual({ stuck: 0, evicted: 0, unkept: 0 });
-  expect(errors).toEqual([]);
 });
 
 test("the street town's WebGL context lost: nothing drawn until it's back, then it draws again, twice in a minute too; not back, the street town reloads once (never today's town); not back again, \"The town didn't load. Please retry.\" with Retry (Nov 13, Eric's rule)", async ({ page }) => {
@@ -383,67 +202,6 @@ test("the street town's WebGL context lost: nothing drawn until it's back, then 
   expect(await marked(), "still the same page").toBe(true);
 });
 
-/**
- * The context lost while the town is still loading (Nov 28, phase 1c): the load waits for it and goes on, and the town shows with
- * everything the loading screen keeps on the GPU, as an undisturbed load has it: nothing left to upload in a frame as it first shows.
- * (The files' decoded copies are let go once uploaded, so nothing could be uploaded later from them; and until phase 1c a picture
- * handed to the painter during the loss, the labels', was dropped and uploaded as it first showed.)
- */
-// (Dec 7, ?engine=old, our own switch for now: the loading's GPU uploads read here are the old renderer's atlas; the engine's lost context: the guard test above runs on it)
-test("the WebGL context lost while the town loads, at either step of its loading screen: the load goes on once it's back, and everything it keeps is on the GPU as on an undisturbed load (Nov 28)", { tag: "@phone-only" }, async ({ page }) => {
-  type W = { __townPaint: () => { lost: boolean; pictures: { baked: boolean; open: boolean }; atlas: { pages: number; unkept: number; groups: { pictures: number }[] }; service: { stuck: number } }; __townPictureSum: (each: boolean) => { each: number[] }; __lostAt?: string };
-  const errors = watchErrors(page);
-  // (Loses the context as the loading card first names step `loseAt`, its bar past 15% for "Loading"; back 400 ms later. Dec 11: checked
-  // on every write of the card's line and bar (a MutationObserver), no longer once a frame: with the files cached and CI's frames about
-  // 100 ms apart, "Loading" could start and end between two frames and the load finish undisturbed. The loader waits on the fonts with
-  // "Loading the fonts…" up and the bar at 31%, so "Loading" is always seen; "Building" lasts its uploads, a slice a frame.)
-  await page.addInitScript(() => {
-    const want = sessionStorage.getItem("loseAt");
-    if (!want) return;
-    const w = window as unknown as W;
-    const card = new MutationObserver(() => {
-      const note = document.querySelector(".town-loading .boss-loading-note")?.textContent ?? "";
-      const cv = document.querySelector<HTMLCanvasElement>("canvas.town-canvas");
-      const share = Number(document.querySelector(".town-loading [role=progressbar]")?.getAttribute("aria-valuenow") ?? 0);
-      if (!cv || !note.startsWith(want) || (want === "Loading" && share <= 15)) return;
-      card.disconnect();
-      const ext = (cv.getContext("webgl2") as WebGL2RenderingContext | null)?.getExtension("WEBGL_lose_context");
-      w.__lostAt = note;
-      ext?.loseContext();
-      setTimeout(() => ext?.restoreContext(), 400);
-    });
-    card.observe(document, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["aria-valuenow"] });
-  });
-  const load = async (loseAt: string | null) => {
-    await page.goto("/version.json");
-    await page.evaluate((at) => (at ? sessionStorage.setItem("loseAt", at) : sessionStorage.removeItem("loseAt")), loseAt);
-    await page.goto("/town?engine=old&sky=day");
-    await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
-    await expect(page.locator(".town-loading")).toHaveCount(0);
-    const got = await page.evaluate(() => {
-      const w = window as unknown as W;
-      const p = w.__townPaint();
-      // (`off`: pictures of the loading screen's list not on the GPU. `atlas`: its pages, and the pictures kept on them for good.)
-      // (Nov 28, phase 2: `kept` counts the town's own, the build's baked pictures. What the device makes itself is on pages of its own,
-      // and how many are there by now varies a little: a boss on screen as the town opens has its next line's bubble made. Its labels
-      // and its pawns and sky are all there: `made`.)
-      return { lostAt: w.__lostAt ?? null, lost: p.lost, pictures: { baked: p.pictures.baked, open: p.pictures.open }, atlas: { pages: p.atlas.pages, kept: p.atlas.groups[0]!.pictures, unkept: p.atlas.unkept }, made: { labels: p.atlas.groups[1]!.pictures >= 55, looks: p.atlas.groups[2]!.pictures >= 30, stuck: p.service.stuck }, off: w.__townPictureSum(true).each.filter((k) => !k).length };
-    });
-    return got;
-  };
-  const plain = await load(null);
-  expect(plain).toMatchObject({ lostAt: null, lost: false, off: 0, pictures: { baked: true, open: false }, made: { labels: true, looks: true, stuck: 0 } });
-  // (Phase 3: 2,405, with one painting a roof and no wall again a step darker; 3,125 until then.)
-  expect(plain.atlas.kept, "pictures kept on an undisturbed load").toBeGreaterThan(2000);
-  // (Dec 8: the card names each file's district as it lands, load-steps.ts: "Loading Meadow Street West…" and the like.)
-  for (const step of ["Loading", "Building"]) {
-    const got = await load(step);
-    expect(got.lostAt, `the context was lost during "${step}…"`).toContain(step);
-    expect({ ...got, lostAt: null }, `lost during "${step}…": the town as an undisturbed load has it`).toEqual(plain);
-  }
-  expect(errors).toEqual([]);
-});
-
 test("/town?report (Eric, Nov 11): it waits for your first move, records 3 s of walking and turning, and Done shows one panel with the numbers, inside the box; without ?report there's no pill and no panel", { tag: "@phone-only" }, async ({ page }) => {
   type R = { __townReport: () => { state: string; frames: number; summary: { frames: number; p50: number; segs: { name: string; frames: number }[]; worst: unknown[] } | null } | null; __townHeading: (d: number | null) => void; __townWalk: (s: readonly [number, number]) => boolean };
   const errors = watchErrors(page);
@@ -512,7 +270,7 @@ test("/town?report (Eric, Nov 11): it waits for your first move, records 3 s of 
   expect(errors).toEqual([]);
 });
 
-test("/town (Dec 7: the world engine, everyone's; Dec 6: `?engine=3d`): the engine draws on the town's own canvas with nothing missing from the bake, your name tag is over your pawn, you walk by a tap and by a key, the zoom steps, and nothing errors; `?engine=old` draws the old town, with no engine", async ({ page }) => {
+test("/town (Dec 7: the world engine, everyone's): the engine draws on the town's own canvas with nothing missing from the bake, your name tag is over your pawn, you walk by a tap and by a key, the zoom steps, and nothing errors; `?engine=old` draws the old town, with no engine", async ({ page }) => {
   type E = { __town3d: () => { calls: number; triangles: number; meshes: number; gaps: { pictures: string[]; roofs: string[] }; labels: { text: string; kind: string; x: number; y: number; alpha: number }[]; tableWrites: number } | null; __townSeat: (i: number, n: 1 | 2) => void; __townTables: () => string[]; __townAt: (k: string, id?: unknown) => { x: number; y: number } | null };
   const errors = watchErrors(page);
   const stats = () => page.evaluate(() => (window as unknown as E).__town3d());
@@ -526,24 +284,16 @@ test("/town (Dec 7: the world engine, everyone's; Dec 6: `?engine=3d`): the engi
     };
     requestAnimationFrame(f);
   });
-  // (`?engine=old`, our own switch for now: the old renderer on WebGL, no engine.)
-  await openStreet(page, "&engine=old");
-  expect(await stats()).toBeNull();
-  await expect(canvas(page)).not.toHaveAttribute("data-engine", "3d");
-
-  // (The default, and `?engine=3d` asks for it too: the engine draws on the town's own canvas, which shows and takes the
-  // taps; the old renderer isn't on the GPU at all, on Canvas 2D off the page for what the screen still reads from it.)
-  for (const q of ["", "&engine=3d"]) {
-    await page.goto(`/town?sky=day&snow=0${q}`);
-    await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
-    await expect(canvas(page)).toHaveAttribute("data-engine", "3d");
-    await expect(canvas(page)).toHaveAttribute("data-backend", "webgl");
-  }
+  // (The engine draws on the town's own canvas, which shows and takes the taps.)
+  await page.goto("/town?sky=day&snow=0");
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  await expect(canvas(page)).toHaveAttribute("data-engine", "3d");
+  await expect(canvas(page)).toHaveAttribute("data-backend", "webgl");
   // (Dec 8, Eric: "the bar loading should move from 0-100 … and keep moving as it loads … add more lines of what's actually being
   // loaded … like even 20 lines") The card said each piece of the 3D town's load in order, its line once, from the pictures to the first
   // view, about 20 lines and more; and its bar only went up.
   const load = await page.evaluate(() => ({ bar: (window as unknown as { __bar: number[] }).__bar, steps: (window as unknown as { __townPaint: () => { loadSteps: { piece: string; line: string }[] } }).__townPaint().loadSteps }));
-  const order = ["files", "fonts", "place", "make", "items", "rides", "looks", "engine", "pages", "world", "start", "upload", "soft", "meshes", "pools", "scene", "signs", "tables", "shaders", "frame"];
+  const order = ["files", "fonts", "make", "items", "rides", "engine", "world", "start", "upload", "soft", "meshes", "pools", "scene", "signs", "tables", "shaders", "frame"];
   const idx = load.steps.map((s) => order.indexOf(s.piece));
   expect(idx.every((k, i) => k >= 0 && (i === 0 || k >= idx[i - 1]!)), `its pieces in order: ${load.steps.map((s) => s.piece).join(",")}`).toBe(true);
   expect(load.steps.length, load.steps.map((s) => s.line).join(" / ")).toBeGreaterThanOrEqual(20);

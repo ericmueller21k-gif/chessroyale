@@ -1,13 +1,13 @@
 /**
  * Chess Town as a world for the world engine (Dec 6, docs/decisions/2026-12-06-world-engine.md): the same map, the same buildings
- * and the same art as the old renderer draws, as the engine's data (`world/types.ts`). Pure but for `loadPages`: no Three.js here.
+ * and the same art as the build bakes, as the engine's data (`world/types.ts`). Pure but for `loadPages`: no Three.js here.
  *
- * - The ground: the plan's squares (world.ts `groundAt`), in the old renderer's colors.
+ * - The ground: the plan's squares (world.ts `groundAt`), in the art's colors.
  * - The blocks: every box of the street town (boxes.ts: the homes, the rows' buildings, the towers, the walls, the Colosseum's
  *   ring, the sheds, the hedges), closed. Its front, sides and back are its baked pictures; its roof's faces are its baked roof.
  * - The sprites: the props that aren't boxes (trees, lamps, benches, tables, the fountain, bushes, beds, the plaza's statues and
  *   pieces).
- * - The pictures: the build's baked pages (manifest.ts), the same files the old renderer loads. A picture is found by its name.
+ * - The pictures: the build's baked pages (manifest.ts). A picture is found by its name.
  */
 import { boxPoint, pxOf, type BoxInst } from "./boxes.ts";
 import { TRAIL_LINES, TRAIL_POLE, TRAIL_SWAG } from "./candy-trail.ts";
@@ -16,7 +16,8 @@ import { TOWN_D, TOWN_W, WRAP } from "./camera.ts";
 import { TOWN_FEEL } from "./feel.ts";
 import { STATUE_W, statueH } from "./houses/statues.ts";
 import { type TownKind, type TownManifest } from "./manifest.ts";
-import { makeTownArt, type TownArt } from "./pictures.ts";
+import { SHEET_ANIMS, makeTownArt, sheetName, sidekickFrame, townWants, type TownArt } from "./pictures.ts";
+import type { SidekickSheet } from "./sidekick-sheets.ts";
 import { ROW_GROUND } from "./street.ts";
 import type { SideArt } from "./town-kit.ts";
 import { ARENA, GARDEN, GRASS, LOT, PAVING, PROPS, STATUES, WALL, groundAt, plotAt } from "./world.ts";
@@ -58,7 +59,28 @@ export function townPics(manifest: TownManifest, kind: TownKind, only?: Readonly
   };
 }
 
-// ---- The ground (the old renderer's colors: render.ts `groundColors`; they live here once it's gone).
+/**
+ * Whether the bake has everything this town draws: every picture, roof and glow on its list, each box's top, and every frame of the
+ * sidekicks here (`sheets`). If not, the loading card says the town didn't load (Town.tsx `loadTown`): never a town with a picture short.
+ */
+export function listed(pics: TownPics, art: TownArt, sheets: Iterable<SidekickSheet>): boolean {
+  const m = pics.manifest;
+  const has = (name: string) => !!pics.pic(name);
+  for (const w of townWants(art, (ch) => m.anims[ch.id]?.length ?? ch.anims.idle!.frames.length)) {
+    if (w.kind === "roof") {
+      const r = m.roofs[w.name];
+      if (!r || r.length !== geomOf(w.b.box).faces.length * 7 || !r.every((v, j) => j % 7 !== 0 || has(`${w.name}/${v}`))) return false;
+    } else if (w.kind === "glow") {
+      const g = m.glows[w.name];
+      if (!g || (g.length > 0 && !has(w.name))) return false;
+    } else if (!has(w.name)) return false;
+  }
+  if (!art.boxes.every((bx) => typeof m.tops[bx.box.id] === "number")) return false;
+  for (const sheet of sheets) if (!SHEET_ANIMS.every((a) => sheet.ms[a].every((_, k) => has(sidekickFrame(sheetName(sheet), a, k))))) return false;
+  return true;
+}
+
+// ---- The ground.
 
 type RGB = readonly [number, number, number];
 const SQ_LIGHT: RGB = [238, 197, 139];
@@ -72,7 +94,7 @@ const GARDEN_DARK: RGB = [108, 158, 72];
 const hex = (c: readonly number[]): Color => ((c[0]! & 255) << 16) | ((c[1]! & 255) << 8) | (c[2]! & 255);
 const mix = (a: readonly number[], b: readonly number[], t: number): number[] => [0, 1, 2].map((i) => Math.round(a[i]! + (b[i]! - a[i]!) * t));
 
-/** A square's kind of ground: 0 the board, 1 the board under a home or the Colosseum, 2 paving, 3 grass, 4 garden (render.ts `groundKindAt`). */
+/** A square's kind of ground: 0 the board, 1 the board under a home or the Colosseum, 2 paving, 3 grass, 4 garden. */
 export function groundKind(k: number): number {
   const gk = groundAt[k]!;
   return gk === PAVING || gk === WALL || ROW_GROUND[k] ? 2 : gk === GRASS ? 3 : gk === GARDEN || gk === LOT ? 4 : gk === ARENA || plotAt[k] ? 1 : 0;

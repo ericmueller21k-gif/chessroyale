@@ -73,7 +73,6 @@ import { TABLE_BOARD } from "../houses/park.ts";
 import { backGl, type BackGl, type XY } from "./back-gl.ts";
 import { GlPen, pathOf, type Pen } from "../../world/pen.ts";
 import { dropBubbles, paintBubble } from "./bubble.ts";
-import { ENGINE_3D } from "../engine3d.ts";
 import { nextFrame, roomSliceMs } from "./load-slice.ts";
 
 import { drawZzz } from "../zzz.ts";
@@ -980,7 +979,7 @@ function startRoom(
    * canvas (`cv`) is never drawn on: it takes the taps and carries what tests read. `?engine=old` (the street's own switch) draws the
    * room on that canvas with a 2D context as before; so does a device with no engine (the town itself doesn't open there).
    */
-  const pen: GlPen | null = ENGINE_3D ? roomPen() : null;
+  const pen: GlPen | null = roomPen();
   /** The engine's canvas the room is drawn on (the town's), or null. */
   const tcv = pen?.canvas ?? null;
   const g: Pen = pen ?? cv.getContext("2d")!;

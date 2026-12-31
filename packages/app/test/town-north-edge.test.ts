@@ -3,11 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 // The street town (everyone's since Nov 13), as an admin's (every home): the north edge round's one back line and its Colosseum as a solid.
 vi.mock("../src/town/admin-town.ts", () => ({ ADMIN_TOWN: true }));
 
-const { N, newView, setHeading, setView } = await import("../src/town/camera.ts");
+const { N } = await import("../src/town/camera.ts");
 const PLAN = (await import("../src/town/street-plan.json")).default;
 const { STREET_GROUND, STREET_GROUND_KEY, STREET_LOTS, STREET_PROPS, STREET_STREETS } = await import("../src/town/street.ts");
 const { HOMES, PROPS, START, findPath, stepsFrom, walkable } = await import("../src/town/world.ts");
-const { boxPoint, newPlan, planBox, pxOf, streetBoxes } = await import("../src/town/boxes.ts");
+const { boxPoint, pxOf, streetBoxes } = await import("../src/town/boxes.ts");
 const { STRIPS } = await import("../src/town/strips.ts");
 const { ROW_MIN_W, ROW_SIDES, homeSpan, layRow } = await import("../src/town/rows.ts");
 const { homesOn } = await import("../src/town/street.ts");
@@ -171,55 +171,6 @@ describe("the Colosseum as a solid (Eric: \"we probably have to actually draw th
     }
     expect(portal.home).toBe("coliseum");
     expect(portal.facing).toBe("S");
-  });
-  it("is drawn as faces from 8 headings all round: every stretch facing the camera drawn, side by side with no gap, at different depths", () => {
-    const v = newView();
-    for (let h = 0; h < 360; h += 45) {
-      setView(v, 1280, 800, 0, 1, 0, 0, TOWN_FEEL.streetZoomSteps[2]!);
-      setHeading(v, h);
-      const t = (h * Math.PI) / 180;
-      // The camera's focus 13 squares out from the oval's middle, looking at it.
-      const camX = OVAL.cx - 13 * Math.sin(t);
-      const camY = OVAL.cy - 13 * Math.cos(t);
-      const drawn: { x0: number; x1: number; dz: number }[] = [];
-      for (const b of ring) {
-        const p = newPlan(b.box);
-        planBox(p, b, b.box, v, camX, camY, -Infinity);
-        const s = RING[STREET_LOTS[b.lot]!.ring!]!;
-        // (Out of its front, toward the camera's eye: facing it squarely enough.)
-        const ox = s.uy;
-        const oy = -s.ux;
-        const facing = ox * (camX - s.mx) + oy * (camY - s.my) > 0.3 * Math.hypot(camX - s.mx, camY - s.my);
-        if (facing) expect(p.front.on, `ring ${s.k} from heading ${h}`).toBe(true);
-        if (p.front.on) drawn.push({ x0: Math.min(p.front.x0, p.front.x1), x1: Math.max(p.front.x0, p.front.x1), dz: p.front.dz });
-        // And its roof: the rim and the seats, faces of their own.
-        expect(p.faces.length, `ring ${s.k}`).toBe(3);
-      }
-      expect(drawn.length, `stretches drawn from ${h}`).toBeGreaterThanOrEqual(4);
-      drawn.sort((a, b) => a.x0 - b.x0);
-      let reach = drawn[0]!.x1;
-      for (const d of drawn.slice(1)) {
-        expect(d.x0, `no gap in its wall from ${h}`).toBeLessThanOrEqual(reach + 1.5);
-        reach = Math.max(reach, d.x1);
-      }
-      // A solid, not a card: its stretches at different depths.
-      const dz = drawn.map((d) => d.dz);
-      expect(Math.max(...dz) - Math.min(...dz), `depths from ${h}`).toBeGreaterThan(2);
-    }
-  });
-  it("from the plaza, looking at it any way it shows, it's the ring and the portal that are drawn", () => {
-    const v = newView();
-    for (const h of [-45, 0, 45]) {
-      setView(v, 390, 844, 0, 1, 0, 0, TOWN_FEEL.streetZoomSteps[1]!);
-      setHeading(v, h);
-      let fronts = 0;
-      for (const b of [...ring, portal]) {
-        const p = newPlan(b.box);
-        planBox(p, b, b.box, v, 22, 40.5, -Infinity);
-        if (p.front.on) fronts++;
-      }
-      expect(fronts, `from heading ${h}`).toBeGreaterThanOrEqual(2);
-    }
   });
   it("about twice as tall as round 5's wall (150 px): it looms", () => {
     for (const b of ring) expect(b.box.front.foot[1] / pxOf(b.box), b.box.id).toBeGreaterThan((2 * 150 * 0.85) / 37);

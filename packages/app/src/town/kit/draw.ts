@@ -1,8 +1,8 @@
 /**
- * The 3D art kit's drawing (Nov 6; brief-3d-kit): a model's faces through a Painter's context (paint.ts `Ctx`: Canvas 2D or the
- * street town's WebGL stand-in) and the camera (camera.ts `proj`, through a `P3` the caller makes from its view). Each face is a
+ * The 3D art kit's drawing (Nov 6; brief-3d-kit): a model's faces through a 2D context or a stand-in for one (`Ctx`) and
+ * the camera (camera.ts `proj`, through a `P3` the caller makes from its view). Each face is a
  * picture baked once (bake.ts) and drawn through an affine transform, whole or as triangles whose pixels outside are see-through, so
- * nothing needs a clip and both backends draw it the same. Nearest filtering at 1.5 screen pixels a texel and above, smooth below,
+ * nothing needs a clip and both draw it the same. Nearest filtering at 1.5 screen pixels a texel and above, smooth below,
  * as the sprites.
  *
  * Painter's order: a model's shapes by layer, then far to near within a layer (each shape's faces together: a convex shape's faces
@@ -10,10 +10,9 @@
  * layer it names), its near ones in its layer, so what's inside shows through.
  */
 import type { Pt } from "../camera.ts";
-import type { Ctx as TownCtx } from "../paint.ts";
 
-/** What a model's faces are drawn with: the few calls both the town's painter (paint.ts) and a room's (world/pen.ts) take. */
-export type Ctx = Pick<TownCtx, "save" | "restore" | "globalAlpha" | "setTransform" | "imageSmoothingEnabled" | "drawImage">;
+/** What a model's faces are drawn with: the few calls a 2D context and a room's pen (world/pen.ts) both take. */
+export type Ctx = Pick<CanvasRenderingContext2D, "save" | "restore" | "globalAlpha" | "setTransform" | "imageSmoothingEnabled" | "drawImage">;
 import { art2d } from "../paint.ts";
 import { bakeFace, gridTexel, rampsOf, triPixels, type Cut, type Poly, type Ramps } from "./bake.ts";
 import { affine, area, facesOf, lightStep, texOf, type Model, type PFace, type Shape, type Step, type V3 } from "./prims.ts";

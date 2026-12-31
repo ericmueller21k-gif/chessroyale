@@ -3,7 +3,7 @@
 // a still at frame N is the same scene. Spots: day and night on the promenade, the park with a crowd, snow, a turn east at night.
 // Per size: a phone (Playwright's iPhone 13) and a computer's window (1366 x 768). Writes `<out>/<size>-<spot>.png`.
 //
-//   node scripts/town-render-stills.mjs out=stills/base [base=http://localhost:8790] [only=day,night] [extra=&msaa=0] [spot=id|q|c,r|heading|secs]
+//   node scripts/town-render-stills.mjs out=stills/base [base=http://localhost:8790] [only=day,night] [extra=&dpr=1] [spot=id|q|c,r|heading|secs]
 //   node scripts/town-render-stills.mjs compare=stills/base,stills/after[,stills/base2]   (base2: a second run of base's build, to
 //     leave out what moves on its own from run to run)
 import { chromium, devices } from "playwright";

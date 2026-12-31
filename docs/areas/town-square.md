@@ -117,8 +117,8 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   guests holds locally only (where sign-in isn't set up).
 - **Away and guests (Nov 7, #542; [2026-11-07-town-afk.md](../decisions/2026-11-07-town-afk.md)).** No input for 1 min (`TOWN_AFK`): a pixel "zzz" by your pawn (`zzz.ts`), town and shops; 5 min idle or hidden: home, "You've been dropped from the town" (`afk.ts`, `here-net.ts`, `AwayNote.tsx`). A challenge and the claw machine hold the clock, and so does Stripe's form open over the town (Dec 30, `payHoldSec`: 15 minutes at most; both limits count from its end). The loading screen holds only the idle clock: in the background as the town loads still counts (Nov 14, `AwayClock.setLoading`; [2026-11-14-flaky-round5.md](../decisions/2026-11-14-flaky-round5.md)).
   Signed-in devices beat `POST /api/town/here`: real players walk in each other's town in their outfits; the server drops away ones itself (`server/src/town-here.ts`). Since Dec 4 (the town audit, S1) a beat's square must be one of the map's (core's `TOWN_MAP`: 54 × 54; twice as wide for the doubled test town where the test switches are on; else 400 "Not a beat."), and each device is sent at most 100 others (`TOWN_AFK.maxShown`). When the town holds more, they are the 100 nearest the device's own pawn, by the larger of the columns and the rows apart (the review of #1231, S-5; [decision](../decisions/2026-12-04-town-audit-review-fixes.md)): another account takes a place in your view only by standing nearer to you than the player it hides. It was the first 100 to have come in, then for a day the 100 whose beat was newest, which 100 accounts beating once a second filled for everyone. A guest watching has no pawn and gets the newest beats. Guests watch (outfits, no names), read the chat (typing greyed: "Make a free account to chat."), and after 30 s get "Make an account to keep exploring" (their clock starts once the town is drawn, not under its loading screen, Nov 13). Switches `?townafk=`, `?townroom=`, `?townguest=`; hook `__townHere()`.
-- **The drawing** (the old renderer, `?engine=old`: `town/render.ts`, `paint.ts`, `paint-gl.ts`) and **WebGL** (its context lost,
-  its failing start, "Chess Town can't run on this device."): [world-engine.md](world-engine.md), "The old renderer (`?engine=old`)".
+- **The drawing** (the world engine) and **WebGL** (its context lost,
+  its failing start, "Chess Town can't run on this device."): [world-engine.md](world-engine.md), "How it works".
 - **Straight into a building, and the last town spot** (Nov 27, [decision](../decisions/2026-11-27-town-return.md)): back from a tower
   floor, or with a return point kept as your last spot (`town/spot.ts`: set as a room shows, let go on the street; this device's, by account),
   the town opens inside it (the tower in front of its clerk), the street not loaded (`startTown`'s `defer`) until you go out (`wake`, its
@@ -175,7 +175,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
 - **A tap near a home's foot is the home's** (Nov 12, Eric: "more grace where you can click anywhere near or on the building"): its
   picture, its plot (the half-hidden row under its front), its foot row (the row right in front of its front edge across the plot,
   its door square among them: `world.ts homeNear`), a see-through pixel of its picture's box over ground within a square of its
-  plot and no other home's (`render.ts pick`), and your own pawn over any of those (`Town.tsx pickTap`; a tap on you elsewhere
+  plot and no other home's (`engine3d.ts pick`), and your own pawn over any of those (`Town.tsx pickTap`; a tap on you elsewhere
   still does nothing). Not the corners beside the foot row, nothing two rows out; people, bosses, tables and statues are picked
   first. Of two homes, the nearer door. It walks you to the door square and opens its card, as a tap on the building does. Test
   hook `__townPick(x, y)` (its key, where you'd walk, the card). Tests: `packages/app/test/town-door-tap.test.ts`,
@@ -273,8 +273,8 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   benches and the fountain are solid (`walkable`); stools, paths and grass are walked on. Each picture is made once (a
   `FrameCache` per kind) and drawn as one item sorted with the people, a little behind whoever stands on its row.
 - **Name tags** (Oct 28): one picture a name and **kind** (`TagKind`: you, a pawn's "bot", a boss's "sidekick"; its pill, its soft
-  shadow and its name, at the device's pixels), made at 12 px by the picture service (Nov 28, phase 2: `tagPic`, `paintTag` in `render.ts`;
-  until then one for each of its five sizes, as a 1x screen still has: `feel.ts` `picOneSizeFrom`, 1.5) and stamped each frame, scaled by the GPU to its size, 8 to 12 (`drawTag`; made again when
+  shadow and its name, at the device's pixels), made at 12 px between frames (`paintTag` in `engine3d.ts`; a 1x screen has one for each
+  size it shows at) and stamped each frame, scaled by the GPU to its size, 8 to 12 (made again when
   its font loads or the pixel ratio changes); a fading tag stamps its shadow, pill and name one over the other, as
   they were drawn before. On a 1x screen a tag is drawn at the whole size its picture was made at, in both renderers (`engine3d.ts` `labels`, Dec 23:
   at the size between, its words went dim). The things are sorted far to near in place (`sortFarFirst`, nothing allocated; two at one depth in the order they were made, `seq`).
@@ -295,7 +295,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
     In a crowd (Dec 30) a nearer figure's tag is drawn over a farther one's, yours over all, and one more than half under nearer ones fades
     (`coverTags`; never yours, an open card's or anyone's with Everyone on).
 - **The tables' boards** (Oct 27; docs/decisions/2026-10-27-park-tables-live.md): each table's top is a flat slab drawn
-  through the camera (`drawBoard` in `render.ts`; sizes `TABLE_BOARD`, pieces `TABLE_PIECES`, the clock's digits
+  through the camera (`tables3d.ts`; sizes `TABLE_BOARD`, pieces `TABLE_PIECES`, the clock's digits
   `TABLE_DIGITS` in `houses/park.ts`; timings in `TOWN_FEEL`'s `table*`), its 8 x 8 board lying flat between the stools and
   tiny pieces standing on it (the back ranks' shapes, the pawns in front). Who sits decides what it shows (`tableStates` in
   `world.ts`): **two people, not you, play** (white and black in turn, a step or three forward each, captures fading out,
@@ -470,7 +470,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
     the hold is the stream's scroll (a mouse drag does nothing). **Faded** (new messages), it takes none and the map gets them. The
     listener sits on the map's box: a press outside the box closes typing (the map still gets that tap).
   - **The edge chips** keep off the box always in always on and new messages, shown or faded, wherever it's put: `CHAT_BOX`
-    (chat.ts; `TownChat` writes it, `chipBlocked` in `render.ts` reads it), so a chip never jumps when the log appears or fades;
+    (chat.ts; `TownChat` writes it, `chipBlocked` in `engine3d.ts` reads it), so a chip never jumps when the log appears or fades;
     with the chat off the box has no size and the chips may use its space.
 
 - **You** (slice 5): your pawn wears your profile's crate items (`town/you-look.ts`: `Avatar` drawn once into a canvas,
@@ -606,9 +606,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
     bot's pawn from its idle's top to its feet (`sidekickSquares`, 0.87), its feet where a pawn's base stands; its name
     tag over its head, as a pawn's. **Its frames are baked** (`scripts/bake-sidekicks.ts`, run after changing a sidekick's
     art): one PNG a sidekick (`town/sidekicks/<boss>.png`: rows idle, walk, sit, wave) and their times, feet and heads in
-    `town/sidekick-sheets.ts`; the town loads the fourteen pictures as it opens and cuts a sheet's frames into canvases once,
-    when its sidekick is first drawn (`SpriteFrames.cut` in `render.ts`; Nov 10, phone load), never per frame; a sidekick isn't
-    drawn (or tapped) until its picture has loaded (a moment). No art code runs in the town: the sprites' own code paints for about 3 s as it loads, which would hold the
+    `town/sidekick-sheets.ts`; the build cuts their frames into the baked pages (since Nov 28), so they come with the town's own pictures. No art code runs in the town: the sprites' own code paints for about 3 s as it loads, which would hold the
     town's first frame back (measured: the decision).
   - **A person's card** (a tap on a bot, or on a real player once they walk in the town: `Card` kind `"person"`; placed over its
     name tag like a boss's, as before; the bot holds still while it's open, `hold`). **One row, one size, 210 × 53 px on a phone and
@@ -693,7 +691,7 @@ of figures drawn from pictures) and calls two things at fixed places in its fram
 `levels` (the room's shape). A new intro of its own is one file in `intro-fx/`; a new room feature is a scene module and one line in
 its room's definition.
 
-**Rooms on the engine** (Dec 9; the pen, one WebGL context) and **Frame rate inside** (`?engine=old`): [world-engine.md](world-engine.md),
+**Rooms on the engine** (Dec 9; the pen, one WebGL context) and **Frame rate inside**: [world-engine.md](world-engine.md),
 "Rooms on the engine".
 
 Eric, Nov 2: walk up to Babur's home and go in; inside, the Shopkeeper sells **Babur's Boss Crate**. Round 1 was the town side, with
@@ -989,7 +987,7 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
 - **Outside** (`houses/recluse.ts`, 144 x 224, drawn in code): four stories of red-brown brick with stone quoins, a bracketed cornice and
   a little pediment, arched stone hoods (the top floor's windows round-headed), a black iron fire escape zigzagging down the east bays, a
   striped awning over a little shop, the stoop and the front door (x 90), a barred window. **No sign** (Eric: "no address plate or name
-  on it"): its sign face is empty (`w: 0`) and render.ts writes nothing on it. The top floor's lit window (the child's) has a lace
+  on it"): its sign face is empty (`w: 0`) and the town writes nothing on it. The top floor's lit window (the child's) has a lace
   curtain that stirs. The street town: the corner lot of Fountain Street and Seam Avenue (`street-plan.json`, 47-50; the row shifts it
   0.23 onto the corner), its box brick with arched side windows and a water tank on its roof (`home-boxes.ts`); the lamp that stood at
   (50, 31) is gone (Eric's no-lamp-in-front rule). Today's town: (45, 7). On the map and its chip: the lit top window (`BOSS_FACE`).
@@ -1123,7 +1121,7 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
   doorway and two brass lamps. The street lamp that stood before it (1, 39) is gone (Eric, Dec 2).
   [2026-12-12-shop-front-2.md](../decisions/2026-12-12-shop-front-2.md)
 - **The place** (`world.ts` `SHOP_PLACE`, `onShop`): no boss, no figure, no floating name and no chip. A tap on its front, side or roof
-  (`render.ts` pick, `{ kind: "shop" }`), its lot or the sidewalk before it walks you to its door square (0, 39) and opens its card
+  (`engine3d.ts` pick, `{ kind: "shop" }`), its lot or the sidewalk before it walks you to its door square (0, 39) and opens its card
   ("Shop", Go in); an arrow held into its lot opens it too. **Go in** walks you to the door if you aren't there and goes in to its room
   (Dec 12; Shop & crates stays the bar's button). The test plan's copy of it is a plain front.
 - **The room** (Dec 12, `RoomId` "shop", shops.ts `TOWN_SHOP`; art `shops/pawnshop-art.ts`, 10 x 10 like the tower's lobby; scene `pawnshop-scene.ts`:
@@ -1142,7 +1140,7 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
     street, `penguinPace` squares a second), rests `penguinStopMs` between walks, and tosses his sign (the sheet's `wave` row: a dip, the
     throw, a quarter turn a frame, the catch) at the first stop after his next trick is due (`penguinTrickMs`, 10 to 20 s apart). The
     world engine draws him (`engine3d.ts drawPenguin`) at a pawn's size (his body `sidekickSquares` tall) with a pawn's shadows. He's
-    scenery: not a `Person`, so no tag, card, taps, chat or presence, and the old renderer doesn't draw him. `__town3d().penguin` gives his foot,
+    scenery: not a `Person`, so no tag, card, taps, chat or presence. `__town3d().penguin` gives his foot,
     facing, animation and time into it.
   - **On the minimap:** a block like a home's (`minimap.ts MAP_SHOP`; drawn at both edges, as its lot runs across the east-west seam), and
     on the large map the bar's shop bag in a ring (`TownMap.tsx ShopIcon`, held inside the map's edge). A tap on it walks you to the shop's
@@ -1480,7 +1478,7 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
 ## The world engine
 
 How `/town` is drawn (Three.js, the lens, the lightmap, the look pass, "The lights", "Rooms on the engine", "Frame-rate pill",
-"Frame report", "The loading screen", "By district", "The picture service", "The town doubled", "Render pass (Dec 6)"):
+"Frame report", "The loading screen", "By district", "The town doubled"):
 [world-engine.md](world-engine.md), under those same names. How it got here (Eric's tries, the look pass's
 calls, the local runs): [docs/history/town-square.md](../history/town-square.md).
 
@@ -1552,8 +1550,8 @@ noted wherever a slice changed one.
 ## Files
 
 - `packages/app/src/town/`: `TownPage.tsx` (the lazy load, and on a computer the frame round it), `Town.tsx` (the screen, the loop, input, chips, cards, the sky's
-  clock, the statues' close-up, the backend and its fallbacks), `press.ts` (a finger as a button), `camera.ts`, `world.ts`, `render.ts`, the street town's `street.ts`, `turn.ts`, `boxes.ts`, `box-draw.ts` (and the art's `town-kit.ts`, `buildings.ts`, `home-boxes.ts`, `dressing.ts`), `paint.ts` (the drawing layer; Canvas 2D),
-  `paint-gl.ts` (its WebGL 2 backend), `picture-service.ts` (the one door for the pictures the device makes), `you-look.ts`, `rides.ts`, `ride-cells.ts` (the rides' views measured, generated), `sky.ts`, `sky-draw.ts`, `sign-font.ts`, `feel.ts`, `town.css`, `chat.ts`, `TownChat.tsx` and `town-chat.css` (the chat log), `houses/`
+  clock, the statues' close-up, the backend and its fallbacks), `press.ts` (a finger as a button), `camera.ts`, `world.ts`, `render.ts`, the street town's `street.ts`, `turn.ts`, `boxes.ts`, `box-draw.ts` (and the art's `town-kit.ts`, `buildings.ts`, `home-boxes.ts`, `dressing.ts`), `paint.ts` (the baked pages' sizes, a canvas in memory),
+  `you-look.ts`, `rides.ts`, `ride-cells.ts` (the rides' views measured, generated), `sky.ts`, `sky-draw.ts`, `sign-font.ts`, `feel.ts`, `town.css`, `chat.ts`, `TownChat.tsx` and `town-chat.css` (the chat log), `houses/`
   (one file per home, fourteen in all, the Colosseum's `coliseum.ts`, the park's `park.ts`, the kit of shared pieces and the index),
   `sidekick-sheets.ts` and `sidekicks/*.png` (the sidekicks' baked frames, generated), `CardIcons.tsx` (the card's crossed swords and
   rating bars, inline SVG), `shops/` (inside a shop: `shops.ts` which homes and the crate's words and the buy stub, `room.ts` the room's

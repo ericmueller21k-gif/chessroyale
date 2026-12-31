@@ -3,9 +3,6 @@
  * turn, a step or three forward each, a piece on the way taken, and every few moves the board is set up again. The moves are for the
  * look only (Eric, Oct 27: "random moves back and forth … pieces disappearing … every 7 or 8 moves, it just resets"). Pure: no
  * drawing here. A game says when it changed, so a board is touched only when a move happens (town/engine3d.ts `Tables`).
- *
- * (The old renderer keeps its own copy of these rules inside render.ts `gameFor`, which draws every board every frame; this module
- * replaces it when the old renderer goes.)
  */
 import { TABLE_BACK_RANK } from "./houses/park.ts";
 import { TOWN_FEEL } from "./feel.ts";
