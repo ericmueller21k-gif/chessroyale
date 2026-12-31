@@ -262,6 +262,27 @@
   text-align: center;
 }
 
+/* (A short tile, the deck's places on a small phone or window: the figure stands behind its name, or it would be a few pixels tall.) */
+@container (max-height: 55px) {
+  .rc-mini .rc-pic {
+    position: absolute;
+    inset: 3px 3px 9px;
+    width: auto;
+  }
+  .rc-mini .rc-words {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 8px 3px 4px;
+    background: linear-gradient(transparent, rgba(20, 22, 28, 0.9) 55%);
+  }
+  .rc-mini .rc-name {
+    height: auto;
+  }
+  .rc-mini .rc-cost {
+    z-index: 1;
+  }
+}
+
 /* A card's back: our gold board, face down. */
 .rc-back {
   --rar: #f2c14e;
