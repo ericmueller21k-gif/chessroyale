@@ -793,9 +793,9 @@ const roomTint = (c: CrateDef) => (isBossCrate(c) ? (BOSS_ROOM_TINT[c.boss] ?? R
  * The crate on its stage (Dec 2): a soft spotlight, faint rays, a glow and three twinkling sparkles behind the crate's real art, all
  * CSS (no frame loop: Eric, Oct 14, simple beats flashy). The back button sits in its top left corner, the gambling ring over its right.
  */
-export function RoomStage({ art, onBack, onArt, className = "", back = "crates.back" }: { art: JSX.Element; onBack: () => void; onArt?: () => void; className?: string; back?: "crates.back" | "crates.backGo" }) {
+export function RoomStage({ art, onBack, onArt, back = "crates.back" }: { art: JSX.Element; onBack: () => void; onArt?: () => void; back?: "crates.back" | "crates.backGo" }) {
   return (
-    <div class={`crate-hero crate-stage${className}`}>
+    <div class="crate-hero crate-stage">
       <span class="stage-rays" aria-hidden="true" />
       <span class="stage-glow" aria-hidden="true" />
       <span class="stage-spark s1" aria-hidden="true">
@@ -1455,10 +1455,6 @@ function TileDrawing({ tile, look }: { tile: Tile; look: CrateLook }) {
 }
 
 /**
- * Opening a crate: the server rolls, the strip spins to a tier's present, which unwraps straight to the reveal; or
- * to Fischer Random, which gets its banner and a second spin among its items before the reveal.
- */
-/**
  * Each boss's own crate, as its shop room draws it on the counter, by its boss's id (Eric, Dec 6): its first idle frame, baked to a small
  * picture by scripts/bake-boss-crates.ts (a few hundred bytes each, so the Crates tab never loads a room's art for it).
  */
@@ -1766,7 +1762,6 @@ export function CrateOpening({
               land={STRIPS.crate.land}
               tile={(i) => <TileView tile={one[i]!} look={crate.look} />}
               ending={result ? (fischer ? "none" : rider ? "beam" : "box") : null}
-              pull
               rider={rider}
               path={strips?.path}
               tier={result && !fischer ? tier : null}
@@ -1807,7 +1802,6 @@ export function CrateOpening({
               item={art}
               cardClass={revealClass(result!.item)}
               cardBody={details}
-              pull
               go={stage === "spin2" && twoReady}
               hidden={stage !== "spin2"}
               onShown={() => setTwoUp(true)}
@@ -2572,5 +2566,3 @@ function DeleteDialog({ stack, wornId, onClose }: { stack: ItemStack; wornId: st
     </div>
   );
 }
-
-export { crateDef };

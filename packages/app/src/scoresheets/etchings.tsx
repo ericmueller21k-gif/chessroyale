@@ -32,8 +32,8 @@ const TAKEN_IMG: Record<Taken, string> = { pawn: bp, knight: bn, bishop: bb, roo
 const MOVER_IMG: Record<Mover, string> = { pawn: wp, knight: wn, bishop: wb, rook: wr, queen: wq, king: wk };
 
 /** The tier's little cut gem (its color; Transcendent's a prism). */
-export function TierGem({ tier, size = 12 }: { tier: EtchTier; size?: number }) {
-  return <span class={`ss-gem ss-gem-${tier}`} style={{ "--gem": TIER_COLOR[tier], width: `${size}px`, height: `${size}px` }} aria-hidden="true" />;
+export function TierGem({ tier }: { tier: EtchTier }) {
+  return <span class={`ss-gem ss-gem-${tier}`} style={{ "--gem": TIER_COLOR[tier], width: "12px", height: "12px" }} aria-hidden="true" />;
 }
 
 /** An etching's mark: the game's own pieces (a dark piece taken; a light piece with "×" that took), a bit of notation, or a glyph. */

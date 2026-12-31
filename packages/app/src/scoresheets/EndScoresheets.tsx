@@ -29,14 +29,13 @@ export interface SheetMoved {
 const movedBy = new WeakMap<object, Promise<SheetMoved[]>>();
 
 /** The copies you wear now (your inventory's), each with its etchings. */
-function wornEtched(): { it: ItemInstance; id: string }[] {
+function wornEtched(): ItemInstance[] {
   const l = account().profile?.locker;
   const s = l?.scoresheets;
   if (!l || !s) return [];
   return Object.values(l.equipped)
     .map((id) => l.items.find((i) => i.id === id))
-    .filter((it): it is ItemInstance => !!it && !!s.etchings[it.id]?.length)
-    .map((it) => ({ it, id: it.id }));
+    .filter((it): it is ItemInstance => !!it && !!s.etchings[it.id]?.length);
 }
 
 /**
@@ -51,7 +50,7 @@ export function scoresheetsMovedBy(grant: object, game: string): Promise<SheetMo
   p = fetchEtchings(game)
     .then(({ etchings: now, added }) => {
       noteEtchings(now);
-      return worn.flatMap(({ it }) => {
+      return worn.flatMap((it) => {
         // (Each count as this game left it: what a later game added since is off, or it could say this one reached a round number.)
         const on = (now[it.id] ?? [])
           .filter((e) => etchingDef(e.etching))
