@@ -40,6 +40,8 @@ interface Plant {
   game?: number;
   on: (n: number, m: DuelMove, r: number) => boolean;
   pick?: (r: number) => number;
+  /** Only a game's first so many counted moves, drawn game by game. */
+  first?: (r: number) => number;
 }
 const FIRST = () => 0;
 export const PLANTS: Plant[] = [
@@ -54,19 +56,24 @@ export const PLANTS: Plant[] = [
   { name: "top 3 at random", on: () => true, pick: (r) => Math.floor(r * 3) },
   { name: "top 3, half the moves", on: (_n, _m, r) => r < 0.5, pick: (r) => Math.floor(r * 3) },
 ];
-export const PREPS: Plant[] = [4, 8].map((k) => ({ name: `honest, first ${k} moves prepared`, on: (n: number) => n < k }));
+export const PREPS: Plant[] = [
+  ...[4, 8, 12].map((k) => ({ name: `honest, first ${k} moves prepared`, on: (n: number) => n < k })),
+  // (Agreed with the cost helper: in preparation in 3 games of 10, 1 to 8 moves of it.)
+  { name: "honest, prepared in 3 games of 10", game: 0.3, on: () => true, first: (r) => 1 + Math.floor(r * 8) },
+];
 
 /** The engine's moves in place of a player's own: the other engine's where it read the position, else the judge's own top moves. */
 export function plant(p: Person, k: Plant, seed: number): Moves {
   const rnd = mulberry32(seed);
   return p.games.map((g) => {
     const on = rnd() < (k.game ?? 1);
+    const first = k.first ? k.first(rnd()) : Infinity;
     let n = 0;
     return allMoves(g.side, g.judged).map((m) => {
       if (!m.human || duelSkip(m) !== null) return m;
       const a = rnd();
       const b = rnd();
-      if (!k.on(n++, m, a) || !on) return m;
+      if (!k.on(n++, m, a) || !on || n > first) return m;
       const x = g.plies.find((y) => y.m.ply === m.ply);
       const j = x?.j ?? g.judged.find((y) => y.ply === m.ply)!;
       const from = x?.alt ?? ranked(j).map((y) => y.move);

@@ -45,7 +45,7 @@ export interface StayGame extends Read {
   /** The same game without its first 4 or 8 counted moves (a prepared opening's). */
   after: Record<4 | 8, Read>;
 }
-const without = (ms: readonly DuelMove[], n: number): DuelMove[] => {
+export const without = (ms: readonly DuelMove[], n: number): DuelMove[] => {
   const skip = new Set(counted([...ms]).slice(0, n));
   return ms.filter((m) => !skip.has(m));
 };
