@@ -9,6 +9,7 @@
  * - **Outline.** A 1-texel ink border (`k`) on each face's outer edges (none on a curved shape's facets, nor on a face too thin to
  *   have an inside), the sprites' 1-pixel weight.
  */
+import type { Character } from "../../characters/sprite.ts";
 import type { Step } from "./prims.ts";
 
 export type Ramp = readonly [dark: string, base: string, light: string];

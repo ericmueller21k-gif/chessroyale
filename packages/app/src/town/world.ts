@@ -7,7 +7,7 @@
  */
 import { BOSS_ROSTER, adminFirst, type ItemLook } from "@chessroyale/core";
 import { t } from "../i18n/index.ts";
-import { SELECT_LINES, goodbyeLine } from "../characters/boss-select.ts";
+import { GOODBYE_LINES, SELECT_LINES, goodbyeLine } from "../characters/boss-select.ts";
 import { newVisit, noteSaid, unsaid } from "../characters/said.ts";
 import { takeGoodbyeFrom } from "./goodbye.ts";
 import { TOWN_D, TOWN_W, WRAP, colI, rowI, wrapF, wrapFX, wrapFY, wrapI } from "./camera.ts";
@@ -413,6 +413,8 @@ function streetHome(h: Omit<Home, "half" | "foot" | "hw" | "hd" | "door" | "entr
  * BOSS_ADMIN_FIRST: Timber's, Dash's, Rolling Dough) in anyone else's, where its row's look-alike fronts fill its place (street.ts lotHere).
  */
 export const HOMES: readonly Home[] = ALL_HOMES.filter((h) => ADMIN_TOWN || !adminFirst(h));
+/** Every place: the homes (in the bosses' order), then the Colosseum. */
+export const PLACES: readonly Place[] = [...HOMES, COLISEUM_PLACE];
 
 /**
  * What a home's card says, in turn, the next line each time it opens (a tap on the boss or on its home). Only Hollow's

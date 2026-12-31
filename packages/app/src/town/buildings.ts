@@ -22,6 +22,9 @@ import {
 } from "./town-kit.ts";
 
 export type Design = "cottage" | "townhouse" | "skinny" | "flats" | "bakery" | "shop" | "block" | "tower";
+export const DESIGN_NAMES: Record<Design, string> = {
+  cottage: "Cottage", townhouse: "Townhouse", skinny: "Skinny houses", flats: "Small flats", bakery: "Bakery and cafe", shop: "Corner shop", block: "Big block (behind)", tower: "Clock tower (behind)",
+};
 /** Each design's lot width (squares) and whether it stands behind the rows. */
 export const DESIGN_LOT: Record<Design, { w: readonly number[]; behind: boolean }> = {
   cottage: { w: [3, 2], behind: false }, townhouse: { w: [2], behind: false }, skinny: { w: [3, 2], behind: false }, flats: { w: [3], behind: false },

@@ -1,14 +1,16 @@
 /**
  * The Colosseum's giant chess pieces as crisp GBA-style pixel art (scenery, not a boss).
  *
- * Every piece is drawn ONCE as a template grid of tone keys (pieces-gba.ts colors them per side):
+ * Every piece is drawn ONCE as a template grid of tone keys, then recoloured per side:
  *   O outline · 1 highlight · 2 light · 3 mid · 4 shade (the body material)
  *   T U V gold band (highlight, gold, shade: gold on both sides)
- *   R S Q collar ring (gold)
+ *   R S Q collar ring (gold on Black; on White too, see COLLAR_WHITE)
  *   M N  mane (light, shade) · E eye
- * The frame is 26 x 34, the foot (bottom centre of the base) at (13, 33). Pieces are drawn with their own outline, so White
- * can use `k` and Black `K`.
+ * The frame is 26 x 34, the foot (bottom centre of the base) at (13, 33). Pieces are drawn with their own outline
+ * (outline: false on the part) so White can use `k` and Black `K`.
  */
+import type { Anim, Character, Grid, Part } from "../characters/sprite.ts";
+
 const W_FRAME = 26;
 const H_FRAME = 34;
 export const FOOT_X = 13;
@@ -32,6 +34,22 @@ export const PALETTE: Record<string, string> = {
   // Outlines
   k: "#2e211a",
   K: "#141216",
+};
+
+/** Template key -> palette key, per side. */
+const WHITE_KEYS: Record<string, string> = {
+  O: "k", 1: "W", 2: "w", 3: "c", 4: "C",
+  T: "Y", U: "G", V: "g",
+  R: "Y", S: "G", Q: "g",
+  M: "G", N: "g",
+  E: "k",
+};
+const BLACK_KEYS: Record<string, string> = {
+  O: "K", 1: "B", 2: "b", 3: "d", 4: "d",
+  T: "Y", U: "G", V: "g",
+  R: "Y", S: "G", Q: "g",
+  M: "G", N: "g",
+  E: "Y",
 };
 
 /** A row of body tones for an interior `n` pixels wide, lit from the left: highlight, light, mid, shade bands. */
@@ -113,10 +131,36 @@ function compose(stamps: readonly [grid: readonly string[], x: number, y: number
   return cv;
 }
 
+/** A template frame recoloured for one side. */
+function colour(cv: string[][], keys: Record<string, string>): Grid {
+  return cv.map((row) => row.map((k) => (k === "." ? "." : (keys[k] ?? k))).join(""));
+}
+
 const BASE13 = base(13, 7);
 const BASE_X = FOOT_X - 6;
 
 export const PIECES: Record<string, string[][]> = {
   r: compose([[ROOK_TOP, BASE_X, 15], [BASE13, BASE_X, 25]]),
   n: compose([[KNIGHT_TOP, 6, 12], [BASE13, BASE_X, 25]]),
+};
+
+const parts: Record<string, Part> = {};
+const anims: Record<string, Anim> = {};
+for (const [p, cv] of Object.entries(PIECES)) {
+  for (const [side, keys] of [["w", WHITE_KEYS], ["b", BLACK_KEYS]] as const) {
+    const id = side + p;
+    parts[id] = { grid: colour(cv, keys), outline: false };
+    anims[id] = { loop: false, frames: [{ layers: [{ part: id, x: 0, y: 0 }], ms: 1000 }] };
+  }
+}
+
+export const ARENA_PIECES_GBA: Character = {
+  id: "arena-pieces-gba",
+  name: "Arena pieces (GBA)",
+  w: W_FRAME,
+  h: H_FRAME,
+  foot: [FOOT_X, FOOT_Y],
+  palette: PALETTE,
+  parts,
+  anims,
 };

@@ -1,5 +1,5 @@
 /**
- * The street town's dressing (Nov 5, final art; drawn by hand on the weekly plan usage): the
+ * The street town's dressing (Nov 5, final art; drawn by hand on the weekly plan usage): the sidewalk's tiles and kerb, the
  * hedge (a plane with a top, so it turns with the street instead of stepping), and the back gardens' things: flower beds,
  * bushes, sheds (little boxes), benches. The lamps are the park's own (town/houses/park.ts PARK_LAMP, PARK_LAMP_LIGHTS,
  * PARK_LAMP_POOLS), and so are the benches (PARK_BENCH): nothing new to draw for those.
@@ -9,6 +9,21 @@
  */
 import type { Character } from "../characters/sprite.ts";
 import { BASE, box, character, gableRoof, grain, MAT, sideArt, SQ, type Piece, type TownBox } from "./town-kit.ts";
+
+// ---- The sidewalk: four slabs a square, their joints, a few worn speckles; the kerb tile has a granite edge on its street side.
+const PAVE_PAL = { ...BASE, a: "#bdb3a0", b: "#d8cfbd", c: "#e6dfd0", x: "#9d9584", X: "#7d7768" };
+/** A sidewalk square (`kerb`: its street edge at the top of the tile, as laid with the tile's top toward the street). */
+export function sidewalkTile(kerb = false, v = 0): Character {
+  const P: Piece[] = [
+    box(0, 0, SQ, SQ, (i, j) => {
+      if (kerb && j < 5) return j === 4 ? "X" : j === 0 ? "c" : (i + v * 7) % 18 === 0 ? "X" : "x";
+      if (i === 18 || j === 18 || i === 0 || j === (kerb ? 5 : 0)) return "a";
+      const g = grain(i + v * 37, j, 51);
+      return g > 0.97 ? "a" : g < 0.04 ? "c" : "b";
+    }, false),
+  ];
+  return character(`sidewalk-${kerb ? "kerb" : "plain"}-${v}`, SQ, SQ, PAVE_PAL, P, [0, SQ]);
+}
 
 // ---- The hedge: a clipped box hedge along a street's near edge, a square long, 18 px tall, 0.4 of a square deep.
 const GREENS = { ...BASE, k: "#1d3a1a", r: "#7bbb57", s: "#4f903c", S: "#356b2b", t: "#ff8fb3", u: "#ffe066", "-": "#0d0e1255" };
@@ -63,6 +78,11 @@ export function bed(v: number): Character {
     }, false),
   ];
   return character(`bed-${v}`, 37, 17, pal, P, [18, 14]);
+}
+/** A low picket of the garden fence between gardens (where two back gardens meet). */
+export function gardenFence(): Character {
+  const P: Piece[] = [box(0, 0, SQ, 12, (i, j) => { const p = i % 5; if (j === 4 || j === 8) return "g"; if (p >= 3) return null; if (j < 2 && p !== 1) return null; return p === 2 ? "G" : "g"; })];
+  return character("garden-fence", SQ, 13, BASE, P, [0, 12]);
 }
 
 // ---- The shed: a little box (its front, plank sides, a felt gable), as the buildings are, so it turns as they do.

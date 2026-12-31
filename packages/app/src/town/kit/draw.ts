@@ -133,6 +133,8 @@ export interface Place {
   by: number;
   px: number;
 }
+/** A model standing on (x, y), its front facing south (toward a camera facing north), at the art's 37 texels a square. */
+export const facingSouth = (x: number, y: number, lift = 0, px = 37): Place => ({ x, y, lift, ux: 1, uy: 0, bx: 0, by: 1, px });
 /** A world point (squares: x east, y north, `lift` up) on screen, into `out`; false if it's behind the camera. camera.ts `proj` after the caller's own offset. */
 export type P3 = (x: number, y: number, lift: number, out: Pt) => boolean;
 
@@ -202,6 +204,14 @@ const pt: Pt = { x: 0, y: 0, k: 0, depth: 0 };
 const M = new Float64Array(6);
 /** The faces to draw this frame: index into the model's faces, its sort keys, its step. */
 const list: { i: number; layer: number; depth: number; step: Step }[] = [];
+
+/** A model's anchor on screen (moved with `part`'s offset, if any), into `out`; false if it's behind the camera. */
+export function anchorAt(m: Model, at: Place, name: string, p3: P3, out: Pt, off?: V3): boolean {
+  const a = m.anchors[name];
+  if (!a) throw new Error(`kit: no anchor "${name}"`);
+  worldOf(at, a[0] + (off?.[0] ?? 0), a[1] + (off?.[1] ?? 0), a[2] + (off?.[2] ?? 0), W);
+  return p3(W.x, W.y, W.lift, out);
+}
 
 /** Draws model `m` standing at `at`, as the camera (`p3`, its heading in `o`) sees it. */
 export function drawModel(ctx: Ctx, m: Model, at: Place, p3: P3, o: DrawOpts = {}): void {

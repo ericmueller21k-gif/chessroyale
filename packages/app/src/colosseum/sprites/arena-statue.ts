@@ -108,6 +108,8 @@ add("head", paint(13, 8, 14, 13, (x, y) => {
 add("crest", paint(14, 2, 13, 7, (x, y) => {
   // an arc of horsehair from front to back over the helmet
   const dx = x + 0.5 - 20.5;
+  const dy = y + 0.5 - 9;
+  const d = Math.hypot(dx * 0.85, dy);
   // a tall narrow fin of horsehair, seen from the front, flaring at the top
   const hw = y <= 4 ? 3 : y <= 6 ? 2.5 : 1.6;
   if (y < 3 || y > 7 || Math.abs(dx) > hw) return null;

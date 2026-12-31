@@ -75,6 +75,13 @@ export class StreetZoom {
     this.before = null;
     return this.step;
   }
+  /** Straight to `step` (a test, a shop's door): no glide; the park's memory forgotten. */
+  set(step: number): void {
+    this.step = this.from = step;
+    this.ms = 0;
+    this.v = 0;
+    this.before = null;
+  }
   /** Where you stand (`parkSide`: true fully in the park, false fully out, null the slack): the park's zoom, eased. */
   where(side: boolean | null, now: number): void {
     if (side === null || side === this.inPark) return;

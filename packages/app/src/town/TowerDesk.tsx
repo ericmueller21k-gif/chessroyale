@@ -6,6 +6,7 @@ import { InviteSheet } from "../components/Friends.tsx";
 import { PARTY_COLORS } from "../board/logic.ts";
 import { useRedrawOn } from "../hooks.ts";
 import { TOWER_WORDS, livesLeftWords, livesOf, loadKept, settle, squadHeadsUp, towerApi, type RunKind, type TowerState } from "../tower.ts";
+import { account } from "../account.ts";
 import { adminTools } from "../admin-tools.ts";
 import { maiaEarly } from "../boss-brain.ts";
 import { TowerHearts } from "../components/TowerHearts.tsx";

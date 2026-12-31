@@ -20,7 +20,7 @@ import { frameKeys } from "../characters/sprite.ts";
 import { layout, renderLines } from "./sign-font.ts";
 import { Tables, tableArt } from "./tables3d.ts";
 import { geomOf } from "./box-geom.ts";
-import { TOWN_W, colI, rowI, setHeading, setView, stepCams, wrapFX, wrapFY, type View } from "./camera.ts";
+import { TOWN_D, TOWN_W, colI, newView, rowI, setHeading, setView, stepCams, wrapFX, wrapFY, type View } from "./camera.ts";
 import { TOWN_FEEL } from "./feel.ts";
 import { P, REC } from "./frame-report.ts";
 import { MAP_BOX } from "./minimap.ts";
@@ -45,7 +45,7 @@ import { WorldIndex, blockTop, type Near } from "../world/index.ts";
 import { setLens, type LensSet } from "../world/lens.ts";
 import { Close3D } from "./close3d.ts";
 import type { Rider, RiderTrail } from "./rides.ts";
-import type { Look, Pic } from "../world/types.ts";
+import type { Block, Look, Pic } from "../world/types.ts";
 import type { TownKind } from "./manifest.ts";
 import type { LoadPiece } from "./load-steps.ts";
 import { placeName } from "./place-name.ts";
@@ -371,6 +371,8 @@ export class Town3D {
   private sky: SkyWeights = { dawn: 0, day: 1, dusk: 0, night: 0 };
   private snowOn = false;
   private readonly pt = { x: 0, y: 0, depth: 0, k: 0 };
+  private readonly g2 = { x: 0, y: 0 };
+  private readonly q2 = { x: 0, y: 0, depth: 0, k: 0 };
   /**
    * The town's blocks by where they stand (world/index.ts; a box's index is its block's): taps, what hides a tag, the near side's rule.
    * Each box's top as drawn (squares) and its block's bounds are the index's (`tops`, `bounds`).

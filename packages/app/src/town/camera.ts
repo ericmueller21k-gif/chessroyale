@@ -182,6 +182,12 @@ export function toCam(v: View, ex: number, ey: number, out: { dx: number; dz: nu
 export function rel(v: View, camX: number, camY: number, x: number, y: number, out: { dx: number; dz: number }): void {
   toCam(v, wrapFX(x - camX), wrapFY(y - camY), out);
 }
+/** A camera-frame offset (dx across, dz ahead) back in the world's (east, north): `out.dx` east, `out.dz` north. */
+export function fromCam(v: View, dx: number, dz: number, out: { dx: number; dz: number }): void {
+  const ex = dx * v.hc + dz * v.hs;
+  out.dz = -dx * v.hs + dz * v.hc;
+  out.dx = ex;
+}
 
 const KEYS = ["h", "th", "back", "R", "kx", "fW", "cy", "rim", "rimX"] as const;
 const tmp = newPt();
