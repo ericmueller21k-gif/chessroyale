@@ -549,7 +549,7 @@
   }
   /* (The scoreboard: the 50 v 50 only, a raid keeps its own column, board-layout.spec.ts. Its table's top on the board's top, its foot the
      board's: board-foot.ts.) */
-  .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side {
+  .arena > .tower-side.of-fifty {
     max-height: var(--side-foot, var(--app-h));
     padding-top: var(--side-pad, 14px);
     padding-bottom: 0;
@@ -557,33 +557,33 @@
   /* (Its type a phone's 12 px and its number columns as narrow as their widest numbers, so the names get the room: Dec 17, the playtest
      found them cut to about seven letters at every width, "Blunder…". The table's width is the frame's. The points have their
      widest number's room, always: as wide as the number in it, the column resized the name beside it as the score changed. Dec 23.) */
-  .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side .tower {
+  .arena > .tower-side.of-fifty .tower {
     font-size: 12px;
   }
-  .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side :is(.tower-head, .tower-row) {
+  .arena > .tower-side.of-fifty :is(.tower-head, .tower-row) {
     grid-template-columns: 28px minmax(0, 1fr) 42px 36px 34px 34px 14px;
     column-gap: 3px;
     padding-right: 4px;
   }
   /* (The rating a size smaller and its flame closer, so the top row's flame and four digits stay in the 34 px column, clear of the bank; an
      average of two digits before the point, "−12.34", a size smaller again in its 36 px. No column moves.) */
-  .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side .t-elo {
+  .arena > .tower-side.of-fifty .t-elo {
     font-size: 11px;
   }
-  .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side .t-elo .glyph-fire {
+  .arena > .tower-side.of-fifty .t-elo .glyph-fire {
     font-size: 7px;
     margin: -0.15em -1.5px;
   }
-  .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side .t-avg.long {
+  .arena > .tower-side.of-fifty .t-avg.long {
     font-size: 10px;
   }
   /* (The streak's fire on the rank square's corner reaches 4 px into the gap after it (styles.css, .t-pos .streak-fire), so that gap stays
      4 px, the name's cell 1 px further right; and a two-digit rank keeps clear of the fire's left edge in the 28 px square.) */
-  .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side .t-name {
+  .arena > .tower-side.of-fifty .t-name {
     margin-left: 1px;
     padding-left: 4px;
   }
-  .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side .t-pos.streak {
+  .arena > .tower-side.of-fifty .t-pos.streak {
     padding-right: 9px;
   }
   .screen.game.crowd-50 > .poll {
