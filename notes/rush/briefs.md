@@ -100,3 +100,19 @@ Rules: simple beats flashy (CLAUDE.md), nothing hidden and nothing shifts, no sh
 speed. Changes to how pieces fight (RUSH's numbers, sim.ts) go to the director with the reason and a number; drawing, timing on screen, sounds
 and controls are yours. Tell the screen's helper nothing directly: through the director. Deliver: the sha, a table (what felt wrong, what you
 did, before → after), and two real-time clips of 30 s with sound (phone and computer, a person's play, not two computers) on `stills/rush-feel`.
+
+**9. The pieces' worth** (`claude/rush-pieces`, from `claude/rush-balance` 9511fd7eb)
+Read `reports/rush-balance.md`, `docs/decisions/2026-12-31-rush-balance.md` and `docs/areas/rush.md` first. The whole is in good shape; the pieces
+aren't equal yet. As a side's main piece the queen, rook and broker win only 33 to 39%, and the jester 65%. Eric wants a game where each piece has a
+job and an answer, simple and fun, and a queen should feel like a queen: rare, dear in wind, and scary when she comes.
+- Find out why each of the four wins or loses (watch battles, not only totals), then change what the piece does or its numbers, the simplest change
+  that works. Price alone didn't help the queen or the broker. A new small rule for a piece is fine if one plain sentence says it.
+- Goal: every one of the 12 pieces as a main piece between 42 and 58%, no single piece spammed over 40% against normal, and every piece answered by at
+  least two others. A line of pawns must stay worth it.
+- Keep: beginner 65 to 75% on easy, 25 to 35% on normal; a good player 45 to 55% on hard; battles of 3 to 4.5 minutes between good players, no more
+  than 25% to the whistle; no kind of deck over 60% (holding and turning is at 58 to 63: bring it down a little if you can).
+- Both sides must stay mirrored at every step (the tests in rush.test.ts).
+- Measure the final numbers on battles you didn't tune on. At most about 20 minutes a run.
+- Yours: `RUSH` in settings.ts, `units.ts`, `sim.ts`, `bot.ts`. Not yours: anything in packages/app (another helper works on how it feels). If a
+  piece's rule changes, tell the director what the screen should show.
+Deliver: the sha, the table of pieces before and after, each rule in one sentence, the report updated, the app, server, core and Rush suites once.
