@@ -6,7 +6,7 @@ import { testSwitchesAllowed } from "../test-switches.ts";
 import { Winder, outside } from "./controls.ts";
 import { Painter } from "./draw.ts";
 import { ART, HERO_LANDS, drawFigure } from "./figures/index.ts";
-import { BAR_MAX, HAND, PIECES, TIME_STEPS, TO_WIN, cardDef, freezes, heroesIn, unitDef } from "./rules.ts";
+import { BAR_MAX, HAND, PIECES, TIME_STEPS, TO_WIN, cardDef, freezes, heroesIn, mayWind, unitDef } from "./rules.ts";
 import { playRush } from "./sounds.ts";
 import { CardFace, cardSaid } from "./CardFace.tsx";
 import type { Skill } from "./kept.ts";
@@ -216,7 +216,11 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
     const painter = new Painter(canvas.current!);
     painter.use(run, winder);
     const fit = () => board.current && painter.fit(board.current.getBoundingClientRect());
-    const sized = new ResizeObserver(fit);
+    // (A canvas given a new size is empty, and this comes after the frame's drawing: it's drawn again at once, or a resize blinks.)
+    const sized = new ResizeObserver(() => {
+      fit();
+      painter.draw(run, winder, live.aim, performance.now(), 0);
+    });
     let last = 0;
     let shown = "";
     let notches = 0;
@@ -246,7 +250,8 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
       last = at;
       const on = now.current.phase === "on";
       if (on) {
-        winder.frame(performance.now());
+        const p = winder.press;
+        winder.frame(performance.now(), !!p && !run.said && mayWind(run.battle, p.piece));
         run.advance(ms);
       }
       const s = run.battle.sides[0];
@@ -307,7 +312,8 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
       setCount(left);
       if (left > 0) return;
       clearInterval(t);
-      setPhase("on");
+      // (Hidden as it ends, it waits for you: the page comes back to a pause, never to a battle under way.)
+      setPhase(document.hidden ? "paused" : "on");
     }, COUNT_MS);
     return () => clearInterval(t);
   }, [phase]);
@@ -425,7 +431,8 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
 
   const b = run.battle;
   const left = TIME_STEPS - b.tick;
-  const shown = read ? cardDef(read) : null;
+  // (A card played by its number leaves from under the mouse, which never says it left.)
+  const shown = read && you.hand.includes(read) ? cardDef(read) : null;
   return (
     <div class="rb" data-phase={phase} onContextMenu={(e) => e.preventDefault()}>
       <div class="rb-page">
@@ -438,7 +445,7 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
         <Score name={WORDS.you} points={you.points} side="you" />
         <div class="rb-clock">
           <b>{left > 0 ? clockText(left) : "0:00"}</b>
-          <span>{left > 0 ? WORDS.level(b.level) : WORDS.timeUp}</span>
+          <span>{left > 0 || b.over ? WORDS.level(b.level) : WORDS.timeUp}</span>
         </div>
         <Score name={WORDS.them} points={them.points} side="them" />
       </header>
@@ -504,7 +511,7 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
           </div>
         )}
         {phase === "paused" && !still && (
-          <div class="rb-over dim">
+          <div class="rb-over dim" onPointerDown={(e) => e.stopPropagation()}>
             <div class="rb-card">
               <h2>{WORDS.paused}</h2>
               <button type="button" class="rb-btn gold" onClick={() => setPhase("count")}>
@@ -517,7 +524,7 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
           </div>
         )}
         {phase === "end" && b.over && (
-          <div class="rb-over dim">
+          <div class="rb-over dim" onPointerDown={(e) => e.stopPropagation()}>
             <div class={`rb-card ${b.over.winner === 0 ? "won" : ""}`}>
               <h2>{(b.over.winner === 0 ? WORDS.win : b.over.winner === 1 ? WORDS.lose : WORDS.draw)(you.points, them.points)}</h2>
               <button type="button" class="rb-btn gold" onClick={again}>

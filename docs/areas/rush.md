@@ -22,6 +22,9 @@ nothing but on the device, and isn't translated.
   sounds. The heroes are made after them, through the countdown and the battle: those on the board, then in a hand, then in a deck. One
   played before he's made stands still until he is. `tricks.ts` says what a hero's trick shows and sounds like, by what each part of it does and never by
   whose it is, so a new hero needs nothing here; what has an event of its own (turned, wound, sent, zapped) isn't drawn twice.
+- **A piece with no room waits** (`letOut` in `sim.ts`): let go while a friend stands on its home square, or while its side has its most pieces, it stands in
+  the hand under its own file and sets off by itself once there's room (`winding.waits`). Winding another piece gives its bar back. A hand never waits, as it
+  walks through its friends. A card's or a hero's pieces never wait: they land in front of the friends standing there (`landing` in `acts.ts`).
 
 ## Cards on screen
 
@@ -39,12 +42,13 @@ nothing but on the device, and isn't translated.
 
 The cards themselves, their prices, the packs' mix and the deck built for you are in `packages/chess/src/rush/cards/`.
 
-**Heroes** (`packages/chess/src/rush/heroes.ts`): each has a build, and every 4 seconds (the Ninja every 2) does his trick on the file he's on. The 12
-champions, Ginger, Grex, Big Boy, Sawyer, Timber and Dash have a trick each. The other 17 strike their file for `RUSH.hero.damage`. A trick is made of the
-cards' own parts and is worth about what that strike is. The rules tell the screen with `acted` (`types.ts`): the hero, his file, his trick and the pieces it reached.
+**Heroes** (`packages/chess/src/rush/heroes.ts`): each has a build, and every 4 seconds does his own trick on the file he's on (the Ninja every 2, Chandy
+every second, Puddles every 7). The God King strikes his file for `RUSH.hero.damage`. A trick is made of the cards' own parts and is worth about what that
+strike is. The rules tell the screen with `acted` (`types.ts`): the hero, his file, his trick and the pieces it reached. A real piece sent up behind a hero
+is worth far more than it looks, because it pushes him across.
 
 ## Tests
 
-`packages/app/test/rush-cards.test.ts`; `packages/app/test/rush-ready.test.ts` (the pictures made ahead); `packages/app/test/rush-tricks.test.ts` (every hero's trick is seen); `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards); `e2e/rush.spec.ts` (the battle: the hold, a
-card, the end, the pause, every drawing whole). Scenes: `rush-start`, `rush-packs` (`&shut`, `&best`), `rush-deck`, `rush-live` (to play), `rush-battle` (30 pieces,
+`packages/app/test/rush-cards.test.ts`, `rush-hold.test.ts` (holding a piece), `rush-ready.test.ts` (the pictures made ahead), `rush-tricks.test.ts` (every hero's trick is seen); `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards); `e2e/rush.spec.ts` (the battle: the hold, a
+card, the end, the pause, every drawing whole), `e2e/rush-hands.spec.ts` (a finger, a mouse, a resize and a hidden page). Scenes: `rush-start`, `rush-packs` (`&shut`, `&best`), `rush-deck`, `rush-live` (to play), `rush-battle` (30 pieces,
 standing still), `rush-end`.

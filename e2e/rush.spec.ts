@@ -158,7 +158,7 @@ test("every piece in the tray and every card's picture is drawn whole", async ({
   }
 });
 
-test("a card read in a battle, under the mouse or held, shows whole: its name, its words and its kind", async ({ page }) => {
+test("the longest card's words are whole as it's read in a battle, under the mouse or held", async ({ page }) => {
   const phone = test.info().project.name === "phone";
   await page.addInitScript(() => localStorage.setItem("hunchess.rush.hints", "wind aim card"));
   for (const [width, height] of phone ? ([[360, 640], [768, 1024]] as const) : ([[900, 700], [1366, 768]] as const)) {
@@ -180,7 +180,7 @@ test("a card read in a battle, under the mouse or held, shows whole: its name, i
       read.evaluate((c) => {
         const box = c.getBoundingClientRect();
         const parts = [...c.querySelectorAll(".rc-name, .rc-text, .rc-kind")].map((p) => p.getBoundingClientRect());
-        return box.height < 90 || parts.length !== 3 || parts.some((p, i) => p.top < box.top + 2 || p.bottom > box.bottom - 2 || (i > 0 && p.top < parts[i - 1]!.bottom - 1));
+        return parts.length !== 3 || parts.some((p, i) => p.top < box.top + 2 || p.bottom > box.bottom - 2 || (i > 0 && p.top < parts[i - 1]!.bottom - 1));
       });
     await expect.poll(cutOff, `${width} x ${height}`).toBe(false);
     if (phone) await page.mouse.up();

@@ -1,5 +1,5 @@
 import { RUSH } from "@chessroyale/core";
-import { newBattle, step, cardDef as known, type Battle, type CardDef, type CardId, type PieceId, type Side, type UnitKind } from "@chessroyale/chess/rush";
+import { newBattle, step, unitDef, cardDef as known, type Battle, type CardDef, type CardId, type PieceId, type Side, type UnitKind } from "@chessroyale/chess/rush";
 
 /** Rush: the screen's one door to the rules and the cards. */
 export { botCommands, newBattle, newBotMemory, deckFor, PIECES, step, unitDef, type BotMemory } from "@chessroyale/chess/rush";
@@ -18,6 +18,10 @@ export const cardDef = (id: CardId): CardDef => known(id)!;
 export const heroesIn = (...decks: readonly (readonly CardId[])[]): string[] => [...new Set(decks.flat().flatMap((id) => cardDef(id).effects.flatMap((e) => (e.do === "hero" ? [e.hero] : []))))];
 /** Whether a card freezes, for its sound. */
 export const freezes = (id: CardId): boolean => cardDef(id).effects.some((e) => e.do === "status" && e.status === "frozen");
+
+/** Whether a piece of yours could start to wind now: nothing else is winding (one let go that waits for room gives way to it), the bar has its first notch and the board has room. */
+export const mayWind = (b: Battle, piece: PieceId): boolean =>
+  (!b.sides[0].winding || b.sides[0].winding.waits !== undefined) && b.sides[0].bar >= unitDef(b, 0, piece).notchCost && b.units.reduce((n, u) => n + (u.side === 0 ? 1 : 0), 0) < RUSH.maxUnits;
 
 const counted = new WeakMap<object, { count: number; by: Map<UnitKind, number> }>();
 /** How many upgrades a side's pieces of a kind have: they wear steel for one, and gold for more. */
