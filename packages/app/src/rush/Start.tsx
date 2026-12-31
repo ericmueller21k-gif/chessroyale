@@ -4,7 +4,8 @@ import { BackButton } from "../components/FrontDoor.tsx";
 import { BattlePlace, seedNow, warmBattle } from "./battle-place.tsx";
 import { fillDeck } from "./cards.ts";
 import { DeckView } from "./Deck.tsx";
-import { RushMark } from "./HomeCard.tsx";
+import { Pic } from "../home-art/Pic.tsx";
+import { RUSH_CARD } from "./figures/home-card.ts";
 import { keep, loadKept, SKILLS, type Kept } from "./kept.ts";
 import { PacksView } from "./Packs.tsx";
 import "./cards.css";
@@ -38,7 +39,7 @@ export function RushScreen({ onBack, view: first = "start", kept: given }: { onB
         <span class="fd-head-spacer" />
       </header>
       <div class="rk-hero">
-        <RushMark size={120} />
+        <Pic ch={RUSH_CARD} scale={4} />
         <p>Wind up your pieces and send them across the board. The first side to 21 points wins.</p>
       </div>
       <div class="fd-modes" role="radiogroup" aria-label="The computer's level">

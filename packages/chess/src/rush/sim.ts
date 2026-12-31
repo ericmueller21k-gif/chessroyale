@@ -76,9 +76,15 @@ export function step(b: Battle, commands: readonly Command[]): RushEvent[] {
   return ev;
 }
 
+/** What a step adds to a side's bar: more at each level, and a little more for the side that's behind. */
+function fills(b: Battle, side: Side): number {
+  const behind = Math.max(0, b.sides[1 - side]!.points - b.sides[side].points);
+  return Math.round((RUSH.bar.perStep * (RUSH.bar.byLevel[b.level - 1]! + RUSH.bar.behind * behind)) / 100);
+}
+
 function refill(b: Battle, ev: RushEvent[], side: Side): void {
   const s = b.sides[side];
-  s.bar = Math.min(RUSH.bar.max, s.bar + RUSH.bar.perStep);
+  s.bar = Math.min(RUSH.bar.max, s.bar + fills(b, side));
   if (s.drawIn > 0) s.drawIn--;
   if (s.drawIn === 0) {
     const card = draw(b, s);
