@@ -4,6 +4,9 @@
  *   - `refit`: the person's chances fitted again on real people (today's blend was fitted on simulated ones).
  *   - `clock`: the same, also reading how long this move took and how much time was left: a person who moves at once errs more.
  *   - `+move`: which of the near-best (or good) moves was played. A person plays the natural one, an engine user their engine's.
+ *   - `own`: `refit` moved by how this player did against it in their games before (a shift, pulled toward none by how much people differ);
+ *     `own down`: only ever toward weaker, so nobody's good past games excuse a move; `own hard`: at a hard moment, moved by how they do at
+ *     the easy ones (every game so far, this one too); `own both`: `own down` and `own hard`'s shifts together, the lower one.
  * And ways to add moves up: `run` (today's two mixtures over a run of games) and `games` (some games with help, others without).
  *
  * Everything fitted is fitted on one half of the players and read on the other, both ways round. Bars: today's bars leave some fitted
@@ -77,9 +80,10 @@ if (CHOICE)
     }
 const labels = JSON.parse(readFileSync(DIR + "labels.json", "utf8")) as Record<string, { tos: boolean; closed?: boolean; disabled?: boolean; missing?: boolean }>;
 const players: Player[] = [];
+const marked: Player[] = [];
 for (const [key, sides] of bySide) {
   const label = labels[key];
-  if (!label || label.tos || label.closed || label.disabled || label.missing) continue;
+  if (!label || (!label.tos && (label.closed || label.disabled || label.missing))) continue;
   const games: Pos[][] = [];
   for (const s of sides.sort((a, b) => a.n - b.n)) {
     const js = judged.get(key + ":" + s.g);
@@ -92,7 +96,7 @@ for (const [key, sides] of bySide) {
     games.push(g);
   }
   // (Players past Maia's range are read by their own bars, which nothing here changes.)
-  if (games.length >= 5 && !sides[0]!.above) players.push({ key, set: sides[0]!.set, half: sides[0]!.split, games });
+  if (games.length >= 5 && !sides[0]!.above) (label.tos ? marked : players).push({ key, set: sides[0]!.set, half: sides[0]!.split, games });
 }
 
 // ---------------- The models ----------------
@@ -117,6 +121,7 @@ interface Raw {
 }
 const lineOf = (f: Fit, x: number[]) => f.w[0]! + x.reduce((t, v, j) => t + f.w[j + 1]! * ((v - f.mu[j]!) / f.sigma[j]!), 0);
 interface Model {
+  shifted: (p: Pos, m: DuelMove, shift: number) => [number, number, number];
   raw: Raw;
   classes: (p: Pos, m: DuelMove, time: boolean) => [number, number, number];
   within: (p: Pos, m: DuelMove) => number;
@@ -144,17 +149,19 @@ const modelOf = (raw: Raw): Model => {
   const { plain, timed, seat } = raw;
   const sig = (x: number) => 1 / (1 + Math.exp(-x));
   const floor = D.human.floor;
-  return {
-    raw,
-    classes: (p, m, time) => {
+  const classes = (p: Pos, m: DuelMove, time: boolean, shift = 0): [number, number, number] => {
       const f = time ? timed : plain;
       const x = features(p, m, time);
-      const near = sig(lineOf(f.near, x));
-      const ok = Math.max(near + 0.005, sig(lineOf(f.ok, x)));
+      const near = sig(lineOf(f.near, x) + shift);
+      const ok = Math.max(near + 0.005, sig(lineOf(f.ok, x) + shift));
       const c = [near, ok - near, 1 - ok].map((v) => Math.max(floor, v));
       const z = c[0]! + c[1]! + c[2]!;
       return [c[0]! / z, c[1]! / z, c[2]! / z];
-    },
+  };
+  return {
+    raw,
+    classes,
+    shifted: (p, m, shift) => classes(p, m, false, shift),
     within: (p, m) => {
       const cls = duelOutcome(m);
       if (cls === 2) return 1;
@@ -177,7 +184,81 @@ function classOf(p: Pos, move: string): 0 | 1 | 2 {
   return duelOutcome({ rank: x.rank, loss: Math.max(0, (p.order[0]!.exp - x.exp) * 100) });
 }
 
-const MODELS = ["today", "refit", "clock", "today+move", "refit+move", "refit+move late", "refit+move capped"] as const;
+// ---------------- Time against difficulty ----------------
+
+/**
+ * How likely a move's time is when the player's times don't follow the position, over how likely when they do as people's do: log(time) from
+ * the clock, the ply and the player's own pace, then with the position added, each a normal fitted on one half and read on the other.
+ */
+interface TimeFit { wa: number[]; wb: number[]; va: number; vb: number }
+const solve = (X: number[][], y: number[]): number[] => {
+  const k = X[0]!.length;
+  const A = Array.from({ length: k }, (_, i) => [...Array.from({ length: k }, (_, j) => (i === j ? 1e-6 : 0)), 0]);
+  X.forEach((x, n) => {
+    for (let i = 0; i < k; i++) {
+      for (let j = 0; j < k; j++) A[i]![j]! += x[i]! * x[j]!;
+      A[i]![k]! += x[i]! * y[n]!;
+    }
+  });
+  for (let i = 0; i < k; i++) {
+    for (let j = i + 1; j < k; j++) if (Math.abs(A[j]![i]!) > Math.abs(A[i]![i]!)) [A[i], A[j]] = [A[j]!, A[i]!];
+    for (let j = 0; j < k; j++)
+      if (j !== i) {
+        const f = A[j]![i]! / A[i]![i]!;
+        for (let c = i; c <= k; c++) A[j]![c]! -= f * A[i]![c]!;
+      }
+  }
+  return A.map((x, i) => x[k]! / x[i]!);
+};
+const dot = (w: number[], x: number[]) => w.reduce((t, v, i) => t + v * x[i]!, 0);
+const baseOf = (p: Pos) => Number(p.s.tc.split("+")[0]);
+const logTime = (m: DuelMove) => Math.log(0.3 + m.thinkMs / 1000);
+/** Each game's usual pace: the player's games before it, against their clock (none before: the average player's, set by the fit's data). */
+const usual = new Map<Pos[], number>();
+const paceX = (p: Pos, u: number) => [1, u, Math.log(1 + (p.real.clockMs ?? baseOf(p) * 1000) / 1000) - Math.log(1 + baseOf(p)), Math.min(p.real.ply, 80) / 40, Math.log(baseOf(p))];
+const hardX = (p: Pos) => {
+  const h = p.maia.filter((x) => x.p > 0);
+  const [near, good] = p.real.human!;
+  return [h.reduce((t, x) => t - x.p * Math.log(x.p), 0), h[0]?.p ?? 0, near, near + good, Math.min(p.real.gap ?? 0, 20) / 10, Math.abs(p.real.bestExp - 0.5), Math.log(p.real.legal)];
+};
+const paces = (from: Player[]): void => {
+  const all = from.flatMap((pl) => pl.games.flat().map((p) => logTime(p.real) - Math.log(baseOf(p))));
+  const avg = all.reduce((a, b) => a + b, 0) / Math.max(1, all.length);
+  for (const pl of from) {
+    let sum = 0;
+    let n = 0;
+    for (const g of pl.games) {
+      usual.set(g, (sum + 10 * avg) / (n + 10));
+      for (const p of g) (sum += logTime(p.real) - Math.log(baseOf(p))), n++;
+    }
+  }
+};
+const fitTime = (from: Player[]): TimeFit => {
+  const t = from.flatMap((pl) => pl.games.flatMap((g) => g.map((p) => ({ y: logTime(p.real), a: paceX(p, usual.get(g)!), b: [...paceX(p, usual.get(g)!), ...hardX(p)] }))));
+  const wa = solve(t.map((x) => x.a), t.map((x) => x.y));
+  const wb = solve(t.map((x) => x.b), t.map((x) => x.y));
+  const v = (w: number[], k: "a" | "b") => t.reduce((q, x) => q + (x.y - dot(w, x[k])) ** 2, 0) / t.length;
+  return { wa, wb, va: v(wa, "a"), vb: v(wb, "b") };
+};
+const timeRatio = (f: TimeFit, g: Pos[], p: Pos, m: DuelMove): number => {
+  const a = paceX(p, usual.get(g)!);
+  const y = logTime(m);
+  const ea = (y - dot(f.wa, a)) ** 2 / f.va + Math.log(f.va);
+  const eb = (y - dot(f.wb, [...a, ...hardX(p)])) ** 2 / f.vb + Math.log(f.vb);
+  // (Never more than 3 times either way on one move.)
+  return Math.exp(Math.max(-Math.log(3), Math.min(Math.log(3), (eb - ea) / 2)));
+};
+/** The same game's times dealt out again among its moves: times that don't follow the position. */
+const dealt = (g: Pos[], rnd: () => number): number[] => {
+  const t = g.map((p) => p.real.thinkMs);
+  for (let i = t.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [t[i], t[j]] = [t[j]!, t[i]!];
+  }
+  return t;
+};
+
+const MODELS = ["today", "refit", "clock", "today+move", "refit+move", "refit+move late", "refit+move capped", "own", "own down", "own hard", "own both", "today+time", "refit+time"] as const;
 type ModelName = (typeof MODELS)[number];
 const today = (p: Pos, m: DuelMove) => duelMoveRatio(m, p.s.level);
 /** A move's ratio under a model, and whether it's a critical moment (today's reading for every model, so only the ratio changes). */
@@ -196,6 +277,48 @@ function ratioOf(name: ModelName, M: Model, p: Pos, m: DuelMove): { r: number; c
   // (`capped`: before it, never more evidence than today's reading gives.)
   if (name.endsWith("capped") && m.ply < LATE) r = Math.min(r, t.ratio);
   return { r, crit: t.crit };
+}
+/** How much people differ from `refit` (a logit's spread): the likeliest for real players' next games given their games before. */
+const SPREAD = Number(process.env.SPREAD ?? 0.3);
+/** A player's shift from these moves: the likeliest, pulled toward 0. */
+function shiftOf(M: Model, at: { p: Pos; m: DuelMove }[], spread = SPREAD): number {
+  let d = 0;
+  for (let it = 0; it < 6; it++) {
+    let g = -d / spread ** 2;
+    let h = 1 / spread ** 2;
+    for (const { p, m } of at) {
+      const c = M.shifted(p, m, d);
+      const o = duelOutcome(m);
+      // (Two cuts, near the best and good or better, each worth half.)
+      g += 0.5 * ((o === 0 ? 1 : 0) - c[0] + (o <= 1 ? 1 : 0) - (c[0] + c[1]));
+      h += 0.5 * (c[0] * (1 - c[0]) + (c[0] + c[1]) * c[2]);
+    }
+    d += g / h;
+  }
+  return d;
+}
+/** A career's moves under a model. The history models read the career as it was played, engine help and all. */
+function rowsOf(name: ModelName, M: Model, pl: Player, games: DuelMove[][]): R[][] {
+  if (name.endsWith("+time")) {
+    const f = T[pl.half];
+    return games.map((g, gi) => g.map((m, i) => (({ r, crit }) => ({ r: r * timeRatio(f, pl.games[gi]!, pl.games[gi]![i]!, m), crit }))(ratioOf(name, M, pl.games[gi]![i]!, m))));
+  }
+  if (!name.startsWith("own")) return games.map((g, gi) => g.map((m, i) => ratioOf(name, M, pl.games[gi]![i]!, m)));
+  const past: { p: Pos; m: DuelMove }[] = [];
+  const easy: { p: Pos; m: DuelMove }[] = [];
+  return games.map((g, gi) => {
+    const now = g.map((m, i) => ({ p: pl.games[gi]![i]!, m, t: today(pl.games[gi]![i]!, m) }));
+    const before = name === "own hard" ? 0 : shiftOf(M, past);
+    easy.push(...now.filter((x) => !x.t.crit));
+    const calm = name === "own hard" || name === "own both" ? shiftOf(M, easy) : 0;
+    past.push(...now);
+    return now.map(({ p, m, t }) => {
+      let d = name === "own" ? before : Math.min(0, before);
+      if (t.crit && (name === "own hard" || name === "own both")) d = Math.min(d, calm);
+      const h = M.shifted(p, m, d);
+      return { r: engineChances(m, h[0])[t.outcome]! / h[t.outcome]!, crit: t.crit };
+    });
+  });
 }
 const sigm = (x: number) => 1 / (1 + Math.exp(-x));
 function engineChances(m: DuelMove, person: number): [number, number, number] {
@@ -300,6 +423,30 @@ console.log(`${people.length} clean players (${people.filter((p) => p.set === "I
   for (const k of Object.keys(rows)) console.log(`fit on people not used: ${k} ${(rows[k]!.reduce((a, b) => a + b, 0) / rows[k]!.length).toFixed(4)}`);
 }
 
+// Does a player's past say anything about their next game? The mean log chance of each next game's moves, by how far a shift may go.
+if (process.env.CHECKS)
+  for (const spread of [1e-6, 0.1, 0.2, 0.3, 0.45, 0.7]) {
+    let sum = 0;
+    let n = 0;
+    for (const pl of people)
+      for (let k = 1; k < pl.games.length; k++) {
+        const d = shiftOf(M[pl.half], pl.games.slice(0, k).flat().map((p) => ({ p, m: p.real })), spread);
+        for (const p of pl.games[k]!) (sum += Math.log(M[pl.half].shifted(p, p.real, d)[duelOutcome(p.real)]!)), n++;
+      }
+    console.log(`next games given the games before, spread ${spread}: ${(sum / n).toFixed(5)} a move over ${n}`);
+  }
+/** Players Lichess marked, read as everyone else is (their own half's models are the other half's clean people's). */
+paces([...readable, ...marked]);
+const T = [fitTime(readable.filter((p) => p.half === 1 || frozen)), fitTime(readable.filter((p) => p.half === 0 || frozen))] as const;
+{
+  const ev = (g: Pos[], half: 0 | 1, t?: number[]) => g.reduce((x, p, i) => x + Math.log(timeRatio(T[half], g, p, t ? { ...p.real, thinkMs: t[i]! } : p.real)), 0);
+  const rnd = mulberry32(7);
+  const rows = (from: Player[]) => from.flatMap((pl) => pl.games.filter((g) => g.length >= 8).map((g) => ({ n: g.length, real: ev(g, pl.half), dealt: ev(g, pl.half, dealt(g, rnd)) })));
+  const clean = rows(people);
+  const bar = quantile(clean.map((x) => x.real), 0.99);
+  const a = (v: { n: number; real: number; dealt: number }[], k: "real" | "dealt") => `${(v.reduce((t, x) => t + x[k], 0) / Math.max(1, v.reduce((t, x) => t + x.n, 0))).toFixed(4)} a move, ${v.filter((x) => x[k] > bar).length} of ${v.length} games over the bar 1 clean game in 100 passes`;
+  console.log(`times that ignore the position, log time's spread ${Math.sqrt(T[0].va).toFixed(3)} by clock and pace, ${Math.sqrt(T[0].vb).toFixed(3)} with the position; evidence: clean ${a(clean, "real")}; the same times dealt out again ${a(clean, "dealt")}; marked players (${marked.length}) ${a(rows(marked), "real")}`);
+}
 type Res = { name: ModelName; add: "run" | "games"; one: number[]; run: number[]; clean: Peak[] };
 const results: Res[] = [];
 if (process.env.CHECKS) {
@@ -341,7 +488,7 @@ const rowsOut: string[] = [];
 const parity = [0, 0, 0];
 // A person's moves should make an engine user no likelier on average: the mean ratio over real people's moves is 1 when the person is
 // read right, and over 1 when they're read as more engine-like than they are.
-for (const name of MODELS) {
+for (const name of MODELS.filter((x) => !x.startsWith("own") && !x.endsWith("+time"))) {
   const mean = (f: (p: Pos) => boolean) => {
     const v = people.flatMap((pl) => pl.games.flat().filter(f).map((p) => ratioOf(name, M[pl.half], p, p.real).r));
     return (v.reduce((a, b) => a + b, 0) / Math.max(1, v.length)).toFixed(3);
@@ -355,7 +502,7 @@ for (const name of MODELS) {
 for (const name of MODELS)
   for (const add of ["run", "games"] as const) {
     if (add === "games" && name !== "today" && name !== "refit+move capped") continue;
-    const clean = people.map((pl) => peaks(pl.games.map((g) => g.map((p) => ratioOf(name, M[pl.half], p, p.real))), add));
+    const clean = people.map((pl) => peaks(rowsOf(name, M[pl.half], pl, pl.games.map((g) => g.map((p) => p.real))), add));
     const top = (k: keyof Peak) => clean.map((c) => Math.max(0, ...c[k]));
     results.push({ name, add, one: top("one"), run: top("run"), clean });
   }
@@ -388,7 +535,14 @@ const plantable = people.filter((pl) => pl.games.flat().every((p) => p.j.other?.
 if (plantable.length < people.length) console.log(`engine users planted on ${plantable.length} of them (the rest have no second engine's moves)`);
 const planted = KINDS.map((k) => plantable.flatMap((pl) => [0, 1].map((draw) => {
   const rnd = mulberry32(fnv1a(`${pl.key}|${k.name}|${draw}`));
-  return { pl, draw, games: pl.games.map((g, gi) => g.map((p) => (k.when(p, gi, rnd) ? (replaced(p.s, p.j, k.pick(p, rnd)) ?? p.real) : p.real))) };
+  return { pl, draw, games: pl.games.map((g, gi) => {
+    // (DEALT=1: a move the engine gave also takes a time that ignores the position. Without it, the person's own time stands.)
+    const t = process.env.DEALT ? dealt(g, mulberry32(fnv1a(`${pl.key}|${gi}|${draw}|time`))) : null;
+    return g.map((p, i) => {
+      const m = k.when(p, gi, rnd) ? replaced(p.s, p.j, k.pick(p, rnd)) : null;
+      return m ? (t ? { ...m, thinkMs: t[i]! } : m) : p.real;
+    });
+  }) };
 })));
 const honest = [
   { name: "clean", games: people.map((pl) => pl.games.map((g) => g.map((p) => p.real))) },
@@ -399,9 +553,14 @@ for (const r of results) {
   if (KEEP.size && !KEEP.has(r.name)) continue;
   // (Each career's evidence once; the bars are then laid over it.)
   const read = (pl: Player, games: DuelMove[][]): Read => ({
-    pk: peaks(games.map((g, gi) => g.map((m, i) => ratioOf(r.name, M[pl.half], pl.games[gi]![i]!, m))), r.add),
+    pk: peaks(rowsOf(r.name, M[pl.half], pl, games), r.add),
     s2: second(games, (g) => pl.games[g]![0]?.s.level ?? D.human.levelMin),
   });
+  {
+    const at = marked.map((pl) => peaks(rowsOf(r.name, M[pl.half], pl, pl.games.map((g) => g.map((p) => p.real))), r.add));
+    const bars = barsFor(r, "equal 1%", frozen ? 1 : 0);
+    console.log(`${r.name}, ${r.add}: marked players over the equal 1% bars ${at.filter((x) => Math.max(0, ...x.one) >= bars.one || Math.max(0, ...x.run) >= bars.run).length} of ${marked.length}`);
+  }
   const own = honest.map((h) => people.map((pl, i) => read(pl, h.games[i]!)));
   const users = planted.map((v) => v.map((x) => ({ ...x, read: read(x.pl, x.games) })));
   for (const how of HOW) {
