@@ -10060,7 +10060,7 @@ export const RUSH = {
    */
   bot: {
     easy: { think: 34, sees: 40, aim: 6, wrong: 40, keep: 1000, cards: 15, rest: 100, restIdle: 560, saves: 15, care: 110 },
-    normal: { think: 18, sees: 22, aim: 4, wrong: 16, keep: 2500, cards: 35, rest: 40, restIdle: 360, saves: 60, care: 110 },
-    hard: { think: 8, sees: 10, aim: 2, wrong: 4, keep: 3000, cards: 60, rest: 10, restIdle: 60, saves: 50, care: 150 },
+    normal: { think: 18, sees: 22, aim: 4, wrong: 16, keep: 2500, cards: 35, rest: 40, restIdle: 360, saves: 60, care: 150 },
+    hard: { think: 8, sees: 10, aim: 2, wrong: 4, keep: 3000, cards: 60, rest: 10, restIdle: 60, saves: 50, care: 160 },
   },
 } as const;
