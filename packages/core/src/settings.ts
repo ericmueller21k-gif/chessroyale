@@ -10017,18 +10017,18 @@ export const RUSH = {
   /** What a stopped or frozen piece weighs against a push, in percent of its own push. */
   deadWeight: 50,
   pieces: {
-    pawn: { points: 1, walk: "straight", speed: 54, push: 26, hp: 70, hit: 1, radius: 380, windPerNotch: 31, notches: 7, notchCost: 180 },
+    pawn: { points: 1, walk: "straight", speed: 54, push: 26, hp: 70, hit: 1, radius: 380, windPerNotch: 31, notches: 7, notchCost: 170 },
     passer: { points: 1, walk: "straight", speed: 95, push: 6, hp: 16, hit: 1, radius: 380, windPerNotch: 20, notches: 6, notchCost: 310 },
     knight: { points: 3, walk: "hop", speed: 62, push: 10, hp: 30, hit: 1, radius: 400, windPerNotch: 29, notches: 7, notchCost: 760 },
     bishop: { points: 3, walk: "diagonal", speed: 52, push: 14, hp: 70, hit: 2, radius: 390, windPerNotch: 31, notches: 7, notchCost: 520 },
     rook: { points: 5, walk: "straight", speed: 30, push: 60, hp: 370, hit: 3, radius: 460, windPerNotch: 32, notches: 7, notchCost: 630 },
     queen: { points: 9, walk: "straight", speed: 30, push: 40, hp: 280, hit: 8, radius: 450, windPerNotch: 40, notches: 7, notchCost: 1300 },
-    king: { points: 4, walk: "straight", speed: 50, push: 30, hp: 150, hit: 2, radius: 430, windPerNotch: 36, notches: 7, notchCost: 640 },
+    king: { points: 4, walk: "straight", speed: 50, push: 30, hp: 160, hit: 2, radius: 430, windPerNotch: 36, notches: 7, notchCost: 600 },
     jester: { points: 2, walk: "wander", speed: 37, push: 10, hp: 34, hit: 1, radius: 390, windPerNotch: 43, notches: 7, notchCost: 530 },
-    clock: { points: 2, walk: "straight", speed: 40, push: 16, hp: 50, hit: 1, radius: 390, windPerNotch: 28, notches: 8, notchCost: 240 },
+    clock: { points: 2, walk: "straight", speed: 40, push: 16, hp: 50, hit: 1, radius: 390, windPerNotch: 28, notches: 8, notchCost: 215 },
     hand: { points: 1, walk: "straight", speed: 62, push: 8, hp: 24, hit: 1, radius: 380, windPerNotch: 30, notches: 6, notchCost: 200 },
-    fork: { points: 2, walk: "straight", speed: 50, push: 14, hp: 80, hit: 1, radius: 380, windPerNotch: 32, notches: 7, notchCost: 450 },
-    broker: { points: 3, walk: "straight", speed: 24, push: 16, hp: 100, hit: 1, radius: 400, windPerNotch: 60, notches: 7, notchCost: 440 },
+    fork: { points: 2, walk: "straight", speed: 50, push: 14, hp: 80, hit: 1, radius: 380, windPerNotch: 32, notches: 7, notchCost: 420 },
+    broker: { points: 3, walk: "straight", speed: 24, push: 16, hp: 115, hit: 1, radius: 400, windPerNotch: 60, notches: 7, notchCost: 440 },
     /** The tiny pawn a broker leaves; it comes with `broker.notches` of its own wind. */
     tiny: { points: 1, walk: "straight", speed: 56, push: 8, hp: 31, hit: 1, radius: 290, windPerNotch: 28, notches: 5, notchCost: 0 },
   } satisfies Record<string, RushPieceSettings>,
@@ -10047,13 +10047,13 @@ export const RUSH = {
   /** A king walks for `walk` steps, stomps, and rests for `rest`. The stomp turns the other side's pieces within `reach`. */
   king: { walk: 20, rest: 14, reach: 1450 },
   /** A clock's burst: the other side's pieces within `reach` lose `damage`. */
-  clock: { reach: 1600, damage: 90 },
+  clock: { reach: 1600, damage: 100 },
   /** A fork zaps every `every` steps: what it touches and every piece of the same kind and side within `link` of one already zapped. */
   fork: { every: 10, damage: 30, link: 1250 },
   /** A hand gives each friend it touches this many notches, once. */
   hand: { notches: 3 },
   /** A broker leaves a tiny pawn with `notches` of wind every `every` steps. */
-  broker: { every: 65, notches: 5 },
+  broker: { every: 50, notches: 5 },
   /**
    * A hero a card drops: a notch takes it `perNotch` thousandths of a square, and every `every` steps it strikes the other side's pieces on
    * its file for `damage`. `plain`: one with no build of its own (packages/chess/src/rush/heroes.ts).

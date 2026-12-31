@@ -36,18 +36,18 @@ export const newBotMemory = (seed: number): BotMemory => ({ rng: seed >>> 0, thi
 
 /** What answers each piece, best first. */
 const ANSWERS: Readonly<Record<PieceId | "tiny", readonly PieceId[]>> = {
-  pawn: ["fork", "pawn", "king", "rook"],
-  passer: ["pawn", "hand", "fork"],
+  pawn: ["king", "fork", "pawn", "rook"],
+  passer: ["hand", "pawn", "fork"],
   knight: ["king", "jester", "clock"],
-  bishop: ["jester", "fork", "clock", "rook"],
+  bishop: ["fork", "jester", "clock", "rook"],
   rook: ["pawn", "clock", "rook"],
   queen: ["rook", "clock", "jester"],
-  king: ["rook", "clock", "bishop"],
+  king: ["rook", "bishop", "clock"],
   jester: ["fork", "rook"],
-  clock: ["rook", "pawn"],
+  clock: ["king", "rook"],
   hand: ["pawn", "fork"],
-  fork: ["rook", "king", "clock"],
-  broker: ["fork", "pawn", "queen"],
+  fork: ["rook", "clock"],
+  broker: ["fork", "king"],
   tiny: ["pawn", "fork"],
 };
 /** Many of one kind at once: what gets the most out of it. A knight goes over pawns, and a clock or a fork takes several with it. */

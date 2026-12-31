@@ -60,12 +60,17 @@ export function landing(b: Battle, side: Side, kind: UnitKind, x: number, y: num
 
 export const homeY = (side: Side): number => (side === 0 ? RUSH.startY : LENGTH - RUSH.startY);
 
-/** Turns a piece around to walk home. A rook, a fork, a hero and a shielded piece can't be turned, a queen only once, and one already going home stays that way. */
+/** Turns a piece around to walk home. A rook, a fork, a hero and a shielded piece can't be turned, a queen only once, and one already going home stays that way. A clock goes off instead, where it stands. */
 export function turnHome(ev: RushEvent[], u: Unit): boolean {
   if (isTurned(u) || u.kind === "rook" || u.kind === "fork" || isHero(u.kind) || has(u, "shielded")) return false;
   if (u.kind === "queen") {
     if (u.next !== undefined) return false;
     u.next = RUSH.queen.back;
+  }
+  // (Out of wind, it bursts at the step's end.)
+  if (u.kind === "clock") {
+    u.wind = 0;
+    return true;
   }
   u.dir = -u.dir as 1 | -1;
   ev.push({ e: "turned", unit: u.id });
