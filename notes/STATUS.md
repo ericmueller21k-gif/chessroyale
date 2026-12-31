@@ -18,6 +18,11 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Dec 31 23:59Z.** Opened #1999 (town far.* pictures, claude/lean-2-street 080602f92) and #2000 (Battle Tower sweep, claude/sweep-tower 1772cdb3c; asked its helper whether a kick note still comes when the climb can't be read). #1997 is at 9de06d3dc after main went in. All watched, with #1993, #1995 (needs its reviewer's SHIP), #1996, #1998 (when live: tell Eric, hunchess.com/?tutorial=duel). Main's run on 9404c071 canceled, 7c90a04d's covers it.
+  - Detection picture (blank N's) sent to Eric; waits for his yes and the duel helper's medians (never-detected cheaters counted).
+  - Crowd deep reads: the cost helper builds "a position read once a match" and "one search a move" as one PR after #1995; no paid limit goes to Eric before both numbers are in.
+  - Control Room part 2's plan approved: Eric 50,000 coins a day, over a limit his passkey once more; Claude 1,000 coins, 10 gifts; given things locked from trading unless ticked; `items_gone` keeps a deleted copy. "Needs you" reads part 2's exported function. Part 1's pictures come on claude/control-look, stills/.
+
 - **Dec 31, 23:49Z** ERIC'S BIG NEW ASK: the CONTROL ROOM (brief `notes/briefs/control-room.md`, his words in it): one private page for everything he asks us to do: players, items, the "Needs you" list, and drawing or typing on a screen and sending it as a change request that starts a helper. He also said yes to the contact form and "Needs you" by it (session_01JuCWRsY8TEHRznCmRthSDn builds both, patches by message while #1996 is open).
   Started: 1 look session_01JuCWRskgVmYPDb8XeWqqb4 (pictures first, for his yes), 2 player tools session_01JuCWRvnfejwFLtatpKUX5z, 3 change a page session_01JuCWRsntTQSnRh2oWyC1zr, 4 protection session_01JuCWRtHTfzhpXsjDhN57St (plan by message, then the shared guard; its shape goes to 2 and 3 through me). My calls: requests and their pictures stay private on our server, not on the public GitHub; only a request's number starts the task; nothing goes live without his tap; Claude's own key does small undoable things, the rest waits for his tap.
 
