@@ -448,7 +448,7 @@ const talkSpot = (room: Room, c: number, r: number): number | null => (inTalkRan
  * What a tap means inside: a square to walk to, the Shopkeeper (walk to a talk square), the door (walk to the way out) or the door to
  * the other room (walk to just inside it).
  */
-export type RoomTap = { kind: "square" | "keeper" | "aside" | "door" | "pass"; dest: Sq | null };
+type RoomTap = { kind: "square" | "keeper" | "aside" | "door" | "pass"; dest: Sq | null };
 
 /**
  * Where a tap on the square (c, r) sends you from `from`: the Shopkeeper or the counter, to the nearest talk square

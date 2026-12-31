@@ -121,7 +121,7 @@ function emblem(c: Character, mid: readonly [number, number]): Character {
 const BW = 40;
 const BH = 42;
 const BF = BH - 3;
-export const SHOP_SAWYER_BLADE: Character = (() => {
+const SHOP_SAWYER_BLADE: Character = (() => {
   const cx = BW / 2;
   const cy = BF - 18;
   const disc = paint(cx - 19, cy - 19, 39, 39, (x, y) => bladeAt(x + 0.5 - cx, y + 0.5 - cy, 18.5));

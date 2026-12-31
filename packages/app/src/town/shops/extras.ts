@@ -73,7 +73,7 @@ export interface RoomCards {
 }
 
 /** A room's extras, loaded: its scene and its cards, each null when the room names none. */
-export interface RoomExtras {
+interface RoomExtras {
   fx: RoomScene | null;
   cards: RoomCards | null;
 }

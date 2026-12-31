@@ -26,7 +26,7 @@
 import type { Character } from "../../characters/sprite.ts";
 
 /** A place the room knows (ShopRoom `placeOf`): the actor's own mark or clear place (`mark`, `clear`), the table's middle, a stool's. */
-export type PlaceName = "mark" | "clear" | "table" | "bossStool" | "youStool";
+type PlaceName = "mark" | "clear" | "table" | "bossStool" | "youStool";
 /** A place, or one of them moved `dc` columns and `dr` rows (Timber's log, `log.at` west of the table's middle). */
 export type Place = PlaceName | { readonly at: PlaceName; readonly dc?: number; readonly dr?: number };
 /** How a move or a lift goes: evenly, speeding up (`in`: u²), or eased in and out (`smooth`). */
@@ -76,7 +76,7 @@ export function clipsOf(ch: ArtLike): Record<string, Clip> {
 }
 const sum = (ms: readonly number[]) => ms.reduce((a, b) => a + b, 0);
 /** An animation's length (ms). */
-export const clipMs = (c: Clip): number => sum(c.ms);
+const clipMs = (c: Clip): number => sum(c.ms);
 /** Ms into an animation that its frame `i` starts (the first frame with cue `cue`, with a string). */
 export const frameStart = (c: Clip, i: number | string): number => sum(c.ms.slice(0, typeof i === "string" ? Math.max(0, c.cues.indexOf(i)) : i));
 

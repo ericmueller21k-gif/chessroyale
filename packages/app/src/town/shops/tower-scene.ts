@@ -16,7 +16,7 @@ const walls = { z: 0.01, draw: sideWalls(SHOP_TOWER_SIDE_WALL_GRID, SHOP_TOWER_N
 const W = SHOP_TOWER_STAFF_WALLS;
 const list = [walls, ...W.cols.flatMap((c) => innerWall(SHOP_TOWER_STAFF_WALL_GRID, c, W.r0, W.r1, SHOP_TOWER_WALL_H, { px: W.post, colors: W.postColors }))];
 /** The board's lines for a best (null: not read yet, nothing written). */
-export const bestLines = (best: number | null): readonly string[] | null => (best === null ? null : ["SOLO", best > 0 ? `FLOOR ${best}` : "NONE YET"]);
+const bestLines = (best: number | null): readonly string[] | null => (best === null ? null : ["SOLO", best > 0 ? `FLOOR ${best}` : "NONE YET"]);
 /**
  * The clerk's lines as a climb ends (Dec 20, Eric: "you appear right in front of the clerk guy, and he just says ..."): the two lines, and
  * when the lobby showed (`t0`; null: not shown yet, nothing said).
@@ -27,7 +27,7 @@ export interface ClerkSay {
 }
 
 /** What the clerk says `ms` after the lobby showed: each line in turn (SHOP_FEEL.clerkEnd), null between them and once they're said. */
-export function clerkSaying(lines: readonly string[], ms: number): string | null {
+function clerkSaying(lines: readonly string[], ms: number): string | null {
   const F = SHOP_FEEL.clerkEnd;
   let at = F.firstMs;
   for (const line of lines) {
@@ -40,7 +40,7 @@ export function clerkSaying(lines: readonly string[], ms: number): string | null
 }
 
 /** When his last line is said, in ms after the lobby showed. */
-export function clerkSaidMs(lines: readonly string[]): number {
+function clerkSaidMs(lines: readonly string[]): number {
   const F = SHOP_FEEL.clerkEnd;
   return lines.reduce<number>((ms, line) => ms + F.lineMs + F.perCharMs * line.length + F.gapMs, F.firstMs) - F.gapMs;
 }

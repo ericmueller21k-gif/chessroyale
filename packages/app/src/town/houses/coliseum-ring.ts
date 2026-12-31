@@ -109,7 +109,7 @@ function wallKey(x: number, h: number, bay0: number): string | null {
 /** The banner's place (px from the stretch's left) on the four stretches either side of the portal: on the pier between its two bays. */
 const BAN_X = BAY;
 /** Which stretches carry a banner (either side of the front, two each), and the one with the flag (the front's, behind the portal). */
-export const BANNER_SEGS: ReadonlySet<number> = new Set([1, 2, RING_M - 1, RING_M - 2]);
+const BANNER_SEGS: ReadonlySet<number> = new Set([1, 2, RING_M - 1, RING_M - 2]);
 const FLAG_SEG = 0;
 const FLAG_UP = 84;
 

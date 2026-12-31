@@ -123,7 +123,7 @@ const zoneD = (gx: number, gy: number) => Math.hypot((gx + 0.5 - CX) / ZX, (gy +
 export const SHOP_GINGER_MARKS = { boss: [8, 9.5], you: [11, 9.5] } as const;
 const markPx = (m: readonly number[]): Pt => [m[0]! * T + 18.5, m[1]! * T + 18.5];
 /** The marks' size: 26 px across. */
-export const SHOP_GINGER_MARK = 26;
+const SHOP_GINGER_MARK = 26;
 /** His mark: a big peppermint, red pinwheel on white, a dark red rim. */
 function mintMark(dx: number, dy: number): Key {
   const r = Math.hypot(dx, dy);
@@ -212,7 +212,7 @@ const TUBE = { y: yOf(103), h: 47, w: 9, xs: [2 + OV, 14 + OV, 26 + OV] } as con
 const LEDGE: { top: number; foot: number } = { top: 52, foot: 42 }; // the tubes' shelf behind the deck
 const RIM: { top: number; foot: number } = { top: 109, foot: 104 }; // the top shelf over the tubes
 /** A dispenser's chute foot (px over the foot of its card) and its middle (px across its 45 px card), per row: where the candy comes out. */
-export const SHOP_GINGER_CHUTES = {
+const SHOP_GINGER_CHUTES = {
   lower: { h: 11, x: BIN.xs.map((x) => x + Math.floor(BIN.w / 2)) },
   upper: { h: 53, x: TUBE.xs.map((x) => x + Math.floor(TUBE.w / 2)) },
 } as const;

@@ -115,7 +115,7 @@ const FOLIO_TABLE_PALETTE: Readonly<Record<string, string>> = { "1": "#fff7e6", 
  * The storm's frames, ready: each tile `stormScale` times its size, the front and the front mirrored, and each frame's ms; and the cues
  * on its frames as it comes in (its first loop's, but "storm", which the storm's start plays: Wrangler's spurs' jingle and cap's pop).
  */
-export interface StormArt {
+interface StormArt {
   tiles: HTMLCanvasElement[];
   fronts: HTMLCanvasElement[];
   backs: HTMLCanvasElement[];
@@ -171,7 +171,7 @@ export interface LoadedIntro {
 }
 
 /** An intro as data, ready (ShopRoom draws it: `drawCast`): its data; each prop's frames by animation; the boss's own moves' (null: none). */
-export interface CastArt {
+interface CastArt {
   data: IntroData;
   frames: Readonly<Record<string, Readonly<Record<string, HTMLCanvasElement[]>>>>;
   mover: { ch: Character; frames: Readonly<Record<string, HTMLCanvasElement[]>> } | null;
@@ -183,7 +183,7 @@ export interface CastArt {
  * stool's and the table's folding and standing frames (the table's top `top` px over its foot), the plane's, and the board's top views
  * (the packet, its unfolding, `squares` across on the table's top). At the room's scale (1:1), but Folio's.
  */
-export interface FolioArt {
+interface FolioArt {
   mover: { ch: Character; frames: Record<FolioMove, HTMLCanvasElement[]> };
   sheets: { stool: HTMLCanvasElement; table: HTMLCanvasElement; squares: { readonly stool: readonly [number, number]; readonly table: readonly [number, number] } };
   stool: { ch: Character; frames: Record<"fold" | "idle", HTMLCanvasElement[]> };
@@ -197,7 +197,7 @@ export interface FolioArt {
  * at his town figure's pixels, facing you as drawn: not mirrored) and his dust trail's (at his pixels: its foot at his spot); the
  * shoe-box table's and a stool's frames (`land`, `idle`) and the pop's (at the room's scale, their feet the table's and the stools').
  */
-export interface DashArt {
+interface DashArt {
   mover: { ch: Character; frames: Record<BlitzMove, HTMLCanvasElement[]> };
   dust: { ch: Character; frames: HTMLCanvasElement[] };
   table: { ch: Character; frames: Record<"land" | "idle", HTMLCanvasElement[]> };
@@ -211,7 +211,7 @@ export interface DashArt {
  * hook on them; each prop's frames by its animation (ICE_GEAR) with its sprite (its foot); the carriers' frames and the board's
  * heights in their hands; the route, the spots, the table's place and its top's height. At the room's scale (1:1), but his.
  */
-export interface IceArt {
+interface IceArt {
   mover: { ch: Character; frames: Record<IceMove, HTMLCanvasElement[]>; blastFrom: readonly [number, number] };
   props: Record<IceGear, { ch: Character; frames: HTMLCanvasElement[] }>;
   carriers: { a: { ch: Character; frames: Record<IceElf, HTMLCanvasElement[]> }; b: { ch: Character; frames: Record<IceElf, HTMLCanvasElement[]> } };
@@ -235,7 +235,7 @@ export interface IceArt {
  * foot, shifted by `sway` a frame, as the top crate wobbles); your lift's (INTRO_GREX_LIFT: the plate `h` px up a frame). At the
  * room's scale but his.
  */
-export interface CrewArt {
+interface CrewArt {
   mover: { ch: Character; frames: Record<CrewMove, HTMLCanvasElement[]> };
   table: { ch: Character; frames: Record<"idle" | "creak", HTMLCanvasElement[]>; sway: Readonly<Record<string, readonly (readonly [number, number])[]>>; top: number };
   lift: { ch: Character; frames: Record<"flush" | "rise" | "up", HTMLCanvasElement[]>; h: Readonly<Record<string, readonly number[]>> };
@@ -253,7 +253,7 @@ export type CrewKey = "lift-guy" | "fork-guy" | "leaner-a" | "leaner-b" | "crew-
  * INTRO_PIG_TABLE_LIFT); each bucket's, `b` the black (his, from our left) and `w` the white (yours, from our right), and where its
  * handle's grip is (INTRO_PIG_BUCKET_HANDLE); the line's ink (INTRO_PIG_ROPE_INK). All at the room's scale but his.
  */
-export interface RopeArt {
+interface RopeArt {
   mover: { ch: Character; frames: Record<RopeMove, HTMLCanvasElement[]> };
   hands: Readonly<Record<string, readonly (readonly [number, number] | null)[]>>;
   hands2: Readonly<Record<string, readonly (readonly [number, number] | null)[]>>;
@@ -282,7 +282,7 @@ export interface Lit {
  * `gutter<k>` and dark `idle`, the bulbs' `l<n>` / `r<n>`, the tree's `drain` and dark `idle`) and, for the cave's own frames still lit,
  * their lit pixels (`lit[name]`, by the room's frame); the motes and their sip; and the art's numbers.
  */
-export interface DarkArt {
+interface DarkArt {
   him: Record<DarkMove, (Lit[] | undefined)[]>;
   idle0: HTMLCanvasElement[];
   eyes: Record<"full" | "settle", (Emis | null)[]>;
@@ -705,7 +705,7 @@ function buildDark(m: typeof import("./hollow-intro-art.ts")): DarkArt {
 
 /** Plays a cue's sound, if the boss has one for it (none: silent). */
 /** What the default wipe reads of an intro (its home, for tests, and its cues): a minion's fight in the token maze has no intro of its own. */
-export type WipeIntro = { home: string; def: Pick<BossIntro, "cues"> };
+type WipeIntro = { home: string; def: Pick<BossIntro, "cues"> };
 export function playCue(intro: WipeIntro, cue: string): void {
   const s = intro.def.cues[cue];
   if (s) play(s as SoundName);
@@ -882,7 +882,7 @@ export interface Storm {
 /** The boss's transition: its own (Alfil's sandstorm), or the default (the flash and the wipe). */
 export const startTransition = (intro: LoadedIntro): Storm => (intro.cast?.data.splatter ? startSplatter(intro) : intro.folio ? startCrumple(intro) : intro.dark ? startDark(intro) : intro.storm ? startStorm(intro) : startWipe(intro));
 
-export function startStorm(intro: LoadedIntro): Storm {
+function startStorm(intro: LoadedIntro): Storm {
   const F = CHALLENGE_FEEL;
   const art = intro.storm!;
   const cv = document.createElement("canvas");
@@ -1079,7 +1079,7 @@ export function startWipe(intro: WipeIntro): Storm {
  * Starts Hollow's transition: a black canvas over the whole page (as the wipe's: outside the town's tree, taking every tap), covering
  * from its first frame (the room is already black under it); `out()` fades it off the battle. `data-phase` "covered" then "out".
  */
-export function startDark(intro: LoadedIntro): Storm {
+function startDark(intro: LoadedIntro): Storm {
   const F = CHALLENGE_FEEL;
   const cv = document.createElement("canvas");
   cv.className = "boss-dark";

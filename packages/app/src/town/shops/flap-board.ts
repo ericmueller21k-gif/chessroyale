@@ -21,7 +21,7 @@ const ALPHABET = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:'&.-";
 const DEST = 14;
 const STATUS = 8;
 export const FLAP_COLS = 5 + 1 + DEST + 1 + STATUS;
-export const FLAP_ROWS = 4;
+const FLAP_ROWS = 4;
 
 /**
  * Each building's name as the board writes it (14 flaps at most): its name in the game, shortened the way a board does where it's
@@ -61,7 +61,7 @@ const STATUSES: Readonly<Record<Page, readonly string[]>> = {
   dep: ["ON TIME", "ON TIME", "BOARDING", "DELAYED", "ON TIME", "CLOSING"],
   arr: ["ON TIME", "ON TIME", "ARRIVED", "DELAYED", "EARLY", "ON TIME"],
 };
-export const pageTitle = (p: Page): string => (p === "dep" ? "DEPARTURES" : "ARRIVALS");
+const pageTitle = (p: Page): string => (p === "dep" ? "DEPARTURES" : "ARRIVALS");
 
 /** A small steady random (mulberry32): the same seed, the same board. */
 export function rng(seed: number): () => number {
@@ -80,7 +80,7 @@ const hhmm = (mins: number): string => {
   return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 };
 /** One row of flaps: exactly FLAP_COLS letters. */
-export const rowText = (time: string, dest: string, status: string): string => `${time.padEnd(5)} ${dest.slice(0, DEST).padEnd(DEST)} ${status.slice(0, STATUS).padEnd(STATUS)}`;
+const rowText = (time: string, dest: string, status: string): string => `${time.padEnd(5)} ${dest.slice(0, DEST).padEnd(DEST)} ${status.slice(0, STATUS).padEnd(STATUS)}`;
 
 /** One entry: its time in minutes from midnight, its stop, its status. */
 export interface Entry {
@@ -104,7 +104,7 @@ export function pageEntries(page: Page, stops: readonly string[], r: () => numbe
 /** A page's rows as the board writes them. */
 export const pageRows = (page: Page, entries: readonly Entry[]): string[] => entries.map((e) => rowText(hhmm(e.mins), e.dest, e.status));
 /** A status change on one row (the board's "now and then"): a delay pushes its time back 5 to 15 minutes. */
-export function nextStatus(page: Page, e: Entry, r: () => number): Entry {
+function nextStatus(page: Page, e: Entry, r: () => number): Entry {
   const list = STATUSES[page].filter((s) => s !== e.status);
   const status = list[Math.floor(r() * list.length)]!;
   return { ...e, status, mins: status === "DELAYED" ? e.mins + 5 * (1 + Math.floor(r() * 3)) : e.mins };

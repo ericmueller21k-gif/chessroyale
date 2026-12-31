@@ -20,7 +20,7 @@ export interface Rect {
 }
 
 /** Wall `i` of a block: where it stands (left to right seen from outside) and how tall it is. */
-export function wallOf(b: Block, i: number): { from: P2; to: P2; h: number } {
+function wallOf(b: Block, i: number): { from: P2; to: P2; h: number } {
   const art = b.walls[i];
   if (art) return art;
   return { from: b.foot[i]!, to: b.foot[(i + 1) % b.foot.length]!, h: b.height };

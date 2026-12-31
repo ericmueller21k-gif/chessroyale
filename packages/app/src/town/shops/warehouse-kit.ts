@@ -236,7 +236,7 @@ export function shopSign(c: Cv, x: number, y: number): void {
 // ---- The stock.
 
 /** A firework's box design: its name in one or two lines, the box's ink and its shade, the name's ink, a burst's inks. */
-export interface BoxDesign {
+interface BoxDesign {
   lines: readonly string[];
   ink: string;
   shade: string;

@@ -561,7 +561,7 @@ export const SHOP_GREX_CRATE = (() => {
 /** The crate's square on the floor (beside the dealer, west of him): no counter, it stands where it is. */
 export const SHOP_GREX_CRATE_AT = { col: 15, row: 3 } as const;
 /** The fuse's tip in the crate's pixels (its sparks, for a light). */
-export const SHOP_GREX_FUSE_TIP: Pt = [25, XH - 30];
+const SHOP_GREX_FUSE_TIP: Pt = [25, XH - 30];
 
 /** A high-bay lamp hanging from the roof: its cord out of the top, a steel dome shade, the bulb glowing under it (not solid). */
 const LP_H = 150;

@@ -29,7 +29,7 @@
  * notes: scripts/boss-art/out/shop-folio-nov5.md and intro-folio-nov5.md on that branch.
  */
 
-export interface CrumpleOpts {
+interface CrumpleOpts {
   cols: number;
   rows: number;
   /** The ball's radius, a fraction of the screen's shorter side. */
@@ -73,7 +73,7 @@ function wavesOf(seed: number): Float64Array {
   return w;
 }
 /** The ridged crease field at a point of the flat sheet (px): about -0.5 to 0.5. (Its waves' constants cached: the same numbers.) */
-export function creaseField(x: number, y: number, seed: number): number {
+function creaseField(x: number, y: number, seed: number): number {
   const w = wavesOf(seed);
   let s = 0;
   for (let i = 0; i < 21; i += 3) s += Math.abs(Math.sin(x * w[i]! + y * w[i + 1]! + w[i + 2]!));
@@ -119,7 +119,7 @@ const L: V3 = (() => {
 // (no allocation), and the beat's clock with a hold that waits for the match screen. Pure; tested in packages/app/test/shop-folio.test.ts.
 
 /** The mesh (the notes'): 16 columns by 34 rows on a portrait screen (a phone: cells about 24 px), turned (34 by 16) on a landscape one. */
-export const CRUMPLE_MESH = { cols: 16, rows: 34 } as const;
+const CRUMPLE_MESH = { cols: 16, rows: 34 } as const;
 export function meshSize(W: number, H: number): { cols: number; rows: number } {
   return W <= H ? { ...CRUMPLE_MESH } : { cols: CRUMPLE_MESH.rows, rows: CRUMPLE_MESH.cols };
 }
@@ -284,7 +284,7 @@ export function fillMesh(b: MeshBuf, p: number, o: CrumpleOpts, shadeP = p): voi
 }
 
 /** The crumple's beats (ms): CHALLENGE_FEEL.folio.crumple. */
-export interface CrumpleBeats {
+interface CrumpleBeats {
   crumpleMs: number;
   holdMs: number;
   openMs: number;

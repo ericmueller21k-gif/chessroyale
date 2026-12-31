@@ -1085,7 +1085,7 @@ export function unwritten(col: number, row: number): number {
 }
 /** Below this the floor is folded (written); below `SKETCH`, sketched; above, ruled blank (the back row unruled). */
 export const WRITTEN = 0.66;
-export const SKETCH = 0.82;
+const SKETCH = 0.82;
 const WRITING = new Set(["6,7", "12,6", "5,10", "14,9", "8,15", "11,5", "13,14", "6,12"]);
 for (let row = 0; row < 20; row++)
   for (let col = 0; col < 20; col++) {

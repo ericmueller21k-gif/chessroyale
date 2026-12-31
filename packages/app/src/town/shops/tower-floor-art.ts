@@ -478,7 +478,7 @@ const DIGIT_SHAPES: Shape[][] = [
   [ring(23, 26, 23, 26, DS), box(33, 26, 46, 56), ring(23, 56, 23, 22, DS, -155, 0)],
 ];
 /** The digits 0-9 as pixel grids, DG_W x DG_H: "#" the numeral, "." clear. */
-export const TOWER_DIGITS: readonly (readonly string[])[] = DIGIT_SHAPES.map((sh) =>
+const TOWER_DIGITS: readonly (readonly string[])[] = DIGIT_SHAPES.map((sh) =>
   Array.from({ length: DG_H }, (_, y) => Array.from({ length: DG_W }, (_, x) => (sh.some((s) => s(x + 0.5, y + 0.5)) ? "#" : ".")).join("")),
 );
 /** The number's panel, in the wall picture's pixels: centered at x NUM_X, over the rail and the dado. */
@@ -788,7 +788,7 @@ at("entrance", 4, N - 1, false, { door: "front" });
 /** Where every piece goes: floor tiles first, then the upright pieces north to south. */
 export const SHOP_TOWER_FLOOR_LAYOUT: readonly ShopPlace[] = [...LAYOUT.slice(0, FLOOR_COUNT), ...LAYOUT.slice(FLOOR_COUNT).sort((a, b) => a.row - b.row || a.col - b.col)];
 /** Every piece by its name, each its own Character `shop-tower-floor-<name>`. */
-export const SHOP_TOWER_FLOOR_PIECES: Readonly<Record<string, Character>> = Object.fromEntries(Object.values(PIECES).map((p) => [p.name, toChar(p)]));
+const SHOP_TOWER_FLOOR_PIECES: Readonly<Record<string, Character>> = Object.fromEntries(Object.values(PIECES).map((p) => [p.name, toChar(p)]));
 const PIECES_BY_FLOOR = new Map<number, Readonly<Record<string, Character>>>([[4, SHOP_TOWER_FLOOR_PIECES]]);
 /**
  * The pieces for a floor (1 to 99): SHOP_TOWER_FLOOR_PIECES with its `number-panel` showing that floor's number (made once per floor

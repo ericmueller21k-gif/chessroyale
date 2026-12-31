@@ -19,7 +19,7 @@
 import type { Sq } from "./room.ts";
 
 /** One staircase as the art gives it: its foot (a floor square), its two squares (low first) with each quarter's lift west to east, and the catwalk square at its top. */
-export interface StairArt {
+interface StairArt {
   foot: Sq;
   squares: readonly { c: number; r: number; quarters: readonly number[] }[];
   top: Sq;

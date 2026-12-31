@@ -18,7 +18,7 @@ export interface Sq {
   r: number;
 }
 /** Where the loose pallet is: on the floor, on the forks or on the shelf slot. */
-export type PalletAt = "floor" | "forks" | "shelf";
+type PalletAt = "floor" | "forks" | "shelf";
 /** One leg of a machine's loop. */
 export interface Leg {
   /** A step to the next square (`from` to `to`, adjacent), or a beat in place (`from` = `to`). */
@@ -40,7 +40,7 @@ export interface Waypoint {
   readonly beat: string;
 }
 /** The loops' numbers (SHOP_FEEL.crew). */
-export interface CrewFeel {
+interface CrewFeel {
   stepMs: number;
   upHoldMs: number;
   endMs: number;

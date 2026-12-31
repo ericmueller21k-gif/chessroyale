@@ -770,7 +770,7 @@ const partW = (p: string) => Math.max(...PARTS[p]!.grid.map((r) => r.length));
 
 // ---------------------------------------------------------------- the gates
 
-export type GateDir = "east" | "west";
+type GateDir = "east" | "west";
 /** The two crossing gates, kitty-corner across the table: each one's square, its post's foot (px) and where its arm points. */
 export const SHOP_BIRDIE_GATES: readonly { col: number; row: number; foot: readonly [number, number]; arm: GateDir }[] = [
   { col: 4, row: 6, foot: [177, 339], arm: "east" }, // north of the tracks, just left of the bar's front-left corner

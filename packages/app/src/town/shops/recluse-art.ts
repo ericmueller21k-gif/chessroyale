@@ -201,7 +201,7 @@ const whole = (c: Cv, outline = false): Bit => ({ part: { grid: c.map((r) => r.j
 // ==== The floor: one picture of the whole room's floor (12 x 12 squares), cut into its tiles.
 
 /** The rug (an oval braided rag rug) and the sun's two panes on the boards, in the floor's pixels. */
-export const SHOP_RECLUSE_RUG = { c: 4.0, r: 3.85, rc: 2.05, rr: 1.55 } as const;
+const SHOP_RECLUSE_RUG = { c: 4.0, r: 3.85, rc: 2.05, rr: 1.55 } as const;
 /** The window's column (2 wide) in the back wall; the sun's two panes on the floor fall from it, as in round 1, now across the rug. */
 const WINDOW_COL = 3;
 /**
@@ -636,8 +636,8 @@ export const SHOP_RECLUSE_WALL_H = WALL_H;
 // ==== Lights: the sun through the window (its glow on the glass, and a pool on the floor before it, over the sun baked into the boards).
 
 const SUNLIGHT = "#ffe7a8";
-export const SHOP_RECLUSE_LIGHTS: readonly (LightSpot & { piece: string })[] = [{ piece: "window", x: 14, y: 27, w: 46, h: 68, color: SUNLIGHT, strength: 0.35, halo: 40 }];
-export const SHOP_RECLUSE_POOLS: readonly (LightPool & { piece: string })[] = [{ piece: "window", x: 52, y: WALL_H + 64, rx: 50, ry: 30, color: SUNLIGHT, strength: 0.32 }];
+const SHOP_RECLUSE_LIGHTS: readonly (LightSpot & { piece: string })[] = [{ piece: "window", x: 14, y: 27, w: 46, h: 68, color: SUNLIGHT, strength: 0.35, halo: 40 }];
+const SHOP_RECLUSE_POOLS: readonly (LightPool & { piece: string })[] = [{ piece: "window", x: 52, y: WALL_H + 64, rx: 50, ry: 30, color: SUNLIGHT, strength: 0.32 }];
 
 // ==== The layout.
 
@@ -712,7 +712,7 @@ export const SHOP_RECLUSE_STANDING = [{ c: 3, r: 3 }, { c: 4, r: 3 }, { c: 5, r:
 export const SHOP_RECLUSE_CAM = { x: 4.0, y: 3.2 } as const;
 
 /** A room's light by the time of day: its pieces, its lights and pools, and its wash (RoomArt's `dim`, `dimRGB`; none by day). */
-export interface RecluseLit {
+interface RecluseLit {
   pieces: Readonly<Record<string, Character>>;
   lights: readonly (LightSpot & { piece: string })[];
   pools: readonly (LightPool & { piece: string })[];

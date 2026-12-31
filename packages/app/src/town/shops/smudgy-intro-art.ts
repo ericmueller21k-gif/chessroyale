@@ -69,8 +69,8 @@ export const INTRO_SMUDGY_TABLE_PALETTE: Readonly<Record<string, string>> = { "1
 // ---- The cloth.
 
 /** The cloth's frame: the table's foot at (CX, CF); room for it to sail up and west (toward Smudgy, 2.6 squares west). */
-export const CLW = 230;
-export const CLH = 130;
+const CLW = 230;
+const CLH = 130;
 export const CX = 160;
 export const CF = 122;
 /** The paint blotches on the cloth, as fractions across its sheet (u west to east, v top to hem), each a color pair and a size. */
@@ -83,7 +83,7 @@ const BLOTS: readonly (readonly [number, number, string, string, number])[] = [
   [0.12, 0.8, "R", "r", 1.4],
 ];
 /** The cloth draped over the table, its foot at (fx, ff) in `c`: the bump of the board under it, folds, the hem, paint blots. */
-export function drapeOn(c: Cv, fx: number, ff: number) {
+function drapeOn(c: Cv, fx: number, ff: number) {
   const top = ff - 29;
   const inside = (x: number, y: number) => {
     const v = (y - top) / (ff - 1 - top);
@@ -173,7 +173,7 @@ function heap(c: Cv, cx: number, foot: number, squash: number) {
   splat(c, cx + 8, foot - 3, 1.4, "T", "t", 5, (x, y) => get(c, x, y) !== "." && get(c, x, y) !== "8" && get(c, x, y) !== "-");
 }
 /** Where the heap lies, from the table's foot (px; west). */
-export const HEAP_DX = -76;
+const HEAP_DX = -76;
 /** The whip's keyframes: the sheet's middle (from the table's foot), size, turn, bow; then the heap. */
 const WHIP: readonly (readonly [number, number, number, number, number, number])[] = [
   [-6, -34, 56, 26, -0.08, 8],
@@ -185,7 +185,7 @@ const WHIP: readonly (readonly [number, number, number, number, number, number])
   [-80, -30, 44, 28, -1.48, -6],
 ];
 /** The whip's frame times (ms): a snap up, a sail, a drop; then the heap's squash and settle. */
-export const WHIP_MS = [60, 70, 80, 90, 90, 80, 70, 90, 120] as const;
+const WHIP_MS = [60, 70, 80, 90, 90, 80, 70, 90, 120] as const;
 /** On which of `whip`'s frames the board under it shows (the cloth is off the table's top). */
 export const WHIP_BOARD_FRAME = 1;
 function clothFrames() {

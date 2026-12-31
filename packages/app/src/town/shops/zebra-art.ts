@@ -503,7 +503,7 @@ const CR = { w: 36, h: 44 };
 
 const MX = { w: 3 * T, h: 176 };
 /** The mixer's loop: 12 frames x 110 ms (1.32 s a turn of the hook). Cues: `thump` f0 and f6 (the dough slapping the bowl). */
-export const SHOP_ZEBRA_MIXER_MS = 110;
+const SHOP_ZEBRA_MIXER_MS = 110;
 {
   const { w, h } = MX;
   const frames: Bit[][] = [];
@@ -967,7 +967,7 @@ for (let col = 1; col <= 12; col++) if (col !== 8 && col !== 9) still(`bb-${col}
 const TV = { x: 6, y: 26, w: 62, h: 40 };
 /** The stream's moves, in the TV's little board (files a-h left to right, ranks 8-1 top to bottom), from the start position: 1.e4 c5
  * 2.Nf3 d6 3.d4 cxd4 4.Nxd4 Nf6 5.Nc3 a6 (the Najdorf, a nod to the chatter). Two frames a move, then a held frame. */
-export const SHOP_ZEBRA_TV_MOVES = ["e2e4", "c7c5", "g1f3", "d7d6", "d2d4", "c5d4", "f3d4", "g8f6", "b1c3", "a7a6"] as const;
+const SHOP_ZEBRA_TV_MOVES = ["e2e4", "c7c5", "g1f3", "d7d6", "d2d4", "c5d4", "f3d4", "g8f6", "b1c3", "a7a6"] as const;
 {
   const frames: Bit[][] = [];
   const start = ["rnbqkbnr", "pppppppp", "........", "........", "........", "........", "PPPPPPPP", "RNBQKBNR"];
@@ -1129,7 +1129,7 @@ export const SHOP_ZEBRA_BACK_TABLE_TOP = 27; // (the crew rig's ZEBRA_TABLE_TOP:
 export const SHOP_ZEBRA_BACK_TABLE_ROW = 7;
 const TB = { w: 3 * T + 8, h: 84 };
 /** Where the board lies on the table (its middle), in the table's pixels; the scattered pieces and cups keep clear of it. */
-export const SHOP_ZEBRA_BACK_BOARD_PX: Pt = [Math.floor(TB.w / 2), 48];
+const SHOP_ZEBRA_BACK_BOARD_PX: Pt = [Math.floor(TB.w / 2), 48];
 {
   const { w, h } = TB;
   const c = cv(w, h);

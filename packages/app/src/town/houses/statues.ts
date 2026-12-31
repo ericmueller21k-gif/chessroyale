@@ -500,7 +500,7 @@ const KNIGHT: Figure = {
 
 /** The pedestal's size (Colosseum pixels): about a piece's plinth (Eric, Oct 26: "a normal size block"). */
 export const PED_W = 40;
-export const PED_H = 24;
+const PED_H = 24;
 /** Its panel's face, where the quote goes: across from its middle and up from its foot (Colosseum pixels), framed by a rim a pixel wide. */
 const FACE = { x0: -17, x1: 17, j0: 4, j1: 19 } as const;
 /** The die (between the base course and the cornice): its half width, and where it runs. */

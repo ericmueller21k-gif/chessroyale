@@ -504,7 +504,7 @@ export const canAfford = (h: Holdings, way: CrateWay): boolean => {
 };
 
 /** What a buy came to: done, or why not (shown under the buttons); done, the crate bought (its pop-up: Open now, Later). */
-export interface BuyResult {
+interface BuyResult {
   ok: boolean;
   message: string;
   crate?: BossCrateDef;

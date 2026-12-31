@@ -33,7 +33,7 @@ const rnd = (i: number, k: number) => {
   return x - Math.floor(x);
 };
 /** One splat: its middle (0 to 1 of the screen), radius (of the shorter side), color, lobes and droplets, seeded by `i`. */
-export function splatOf(i: number, f: SplatFeel = CHALLENGE_FEEL.smudgy.splat) {
+function splatOf(i: number, f: SplatFeel = CHALLENGE_FEEL.smudgy.splat) {
   return {
     x: rnd(i, 1),
     y: rnd(i, 2),

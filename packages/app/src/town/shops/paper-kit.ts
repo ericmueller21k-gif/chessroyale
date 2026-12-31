@@ -232,7 +232,7 @@ export function inkPath(c: Cv, pts: readonly Pt[], k: string, o: { seed?: number
  * or -1 for a blank between words. Words of 6 to 14 px: an entry stroke, rounded humps every 3 to 4 px (n, m, u), now and
  * then a tall loop (l, h), 2 or 3 px between words. No letters: it reads as handwriting, not as words.
  */
-export function cursiveLifts(len: number, seed: number): number[] {
+function cursiveLifts(len: number, seed: number): number[] {
   const a: number[] = [];
   for (let n = 0; a.length < len; n++) {
     const wl = 6 + Math.floor(hash(n, 1, seed) * 9);
@@ -289,7 +289,7 @@ export function gilt(c: Cv, a: Pt, b: Pt, o: { glint?: number; deep?: boolean } 
 
 /** Folio's seal: a vermilion stamp turned a hair, as pressed by hand, the paper pawn knocked out in it (6 x 6; small, 4 x 4). */
 export const SEAL = [".vvvvv", "vvvBvv", "vvvBvv", "vvBBBv", "vvvvvw", "vvvww."];
-export const SEAL_SMALL = ["vvvv", "vBBv", "vvvw", ".ww."];
+const SEAL_SMALL = ["vvvv", "vBBv", "vvvw", ".ww."];
 export const seal = (c: Cv, x: number, y: number, small = false) => stamp(c, x, y, small ? SEAL_SMALL : SEAL);
 
 /** A tiny paper crane, 7 x 5, in a tissue color (`lit`, `deep`), facing right or left: a V of wings, a neck, a gold beak. */

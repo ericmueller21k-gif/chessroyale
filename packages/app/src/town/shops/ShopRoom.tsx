@@ -405,7 +405,7 @@ export type PersonFrames = Record<string, { frames: HTMLCanvasElement[]; ms: num
 /** The second keeper's animations the room plays (RoomArt.aside). */
 const ASIDE_ANIMS = ["idle", "wave", "talk"] as const;
 /** A room's key: its home's id, or "<id>-back" for its back room (ART's, the loads'). */
-export const roomKey = (home: RoomId, part: RoomPart = "front"): string => (part === "front" ? home : `${home}-${part}`);
+const roomKey = (home: RoomId, part: RoomPart = "front"): string => (part === "front" ? home : `${home}-${part}`);
 
 export const toCanvas = (ch: Character, i: number, anim = "idle"): HTMLCanvasElement => {
   const { w, h, data } = renderFrame(ch, ch.anims[anim]!.frames[i]!);
@@ -522,7 +522,7 @@ export function loadRoomWith(key: string, def: ShopDef, artOf: () => Promise<Roo
 /** Which floor each room is on (the walk-up's stairs say "Go up" or "Go down" by it). */
 const FLOOR_OF: Readonly<Record<RoomPart, number>> = { front: 0, back: 0, landing: 1, top: 2 };
 /** The card open inside: the Shopkeeper's, the crate's, the way out's, or the door to the home's other room's. */
-export type ShopCard = "talk" | "aside" | "crate" | "door" | "pass";
+type ShopCard = "talk" | "aside" | "crate" | "door" | "pass";
 
 /** What the town's buttons and back button do while you're inside. */
 export interface ShopCtl {
@@ -627,7 +627,7 @@ export interface RoomFx {
   hooks?: Readonly<Record<string, unknown>>;
 }
 /** A room's shallow water (RoomFx `water`), as the room's figures are drawn in it. */
-export interface RoomWater {
+interface RoomWater {
   /** Clips what's drawn next to above the water's surface over feet at screen y (`k` px a square there); `ripple` puts it back. */
   clip: (y: number, k: number) => boolean;
   /** Ends the clip and draws the ripple round the figure at its surface (`w` the figure's width on the screen). */
