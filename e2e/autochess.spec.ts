@@ -33,7 +33,6 @@ test.beforeEach(async ({ page }) => {
 
 test("home's card opens it (Oct 24, home-ranked.spec.ts): no row in Settings, a player's or an admin's (Dec 30); the gear's Leave goes home", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
-  await page.addInitScript(() => localStorage.setItem("brc.rush", "0"));
   await page.goto("/settings");
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Auto chess/ })).toHaveCount(0);

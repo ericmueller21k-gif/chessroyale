@@ -201,7 +201,6 @@ for (const place of PLACES)
     await page.addInitScript(() => (((window as any).__memWhoOn = true), undefined));
     await page.addInitScript(memProbe);
     await page.addInitScript(longPlayProbe);
-    await page.addInitScript(() => localStorage.setItem("brc.rush", "0"));
     await asAdmin(page);
     await named(page, "Evening");
     await page.goto(`/?nolanding&debug&pace=quick&sky=day&pool=${pool(place)}`);
