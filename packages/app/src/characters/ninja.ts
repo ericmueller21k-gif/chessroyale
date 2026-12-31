@@ -7,13 +7,13 @@
  * into his Last Stand, spins them as a shield against the blows, and kicks himself back up. A pose is a set of joints (`Pose`), so
  * his arms, legs and nunchucks go anywhere. The strike leaves the free stick's end. The `black` look, his own secondary colors, recolors his garb only.
  */
-import { canvas, ellipse, shade, toGrid } from "./paint.ts";
+import { canvas, ellipse, poly, shade, toGrid } from "./paint.ts";
 import { lazyAnim, lieDown, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
 import { chromaLooks } from "./champion-chromas.ts";
-import { hash, likeKing } from "./champion-frames.ts";
+import { likeKing } from "./champion-frames.ts";
 
-const NINJA_PALETTE = {
+export const NINJA_PALETTE = {
   k: "#0a0a10", // outline
   a: "#6c7183", // garb, light to dark (the black look swaps these four)
   b: "#474b5a",
@@ -51,7 +51,7 @@ const NINJA_PALETTE = {
 } as const;
 
 /** Black: dark gray-blue garb. Everything else stays. */
-const NINJA_BLACK = { a: "#93a9d0", b: "#5f769f", c: "#41547a", d: "#2b3957" } as const;
+export const NINJA_BLACK = { a: "#93a9d0", b: "#5f769f", c: "#41547a", d: "#2b3957" } as const;
 
 type Pt = readonly [number, number];
 const { x: OX, y: OY, size: SIZE } = GOD_KING_BOX;
@@ -381,6 +381,12 @@ function figure(p: Pose): { layers: Layer[]; specks: Speck[] } {
 
 // ---- What flies off him, as specks.
 
+/** Deterministic noise (no trig, so every browser draws the same pixels). */
+function hash(a: number, b: number): number {
+  let h = Math.imul(a + 7, 374761393) ^ Math.imul(b + 13, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
 const speck = (x: number, y: number, k: string): Speck => [OX + rounded(x), OY + rounded(y), k];
 /** The free stick's blur: arcs behind it over the way it just came, thinning out. */
 function blur(p: Pose): Speck[] {

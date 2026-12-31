@@ -6,14 +6,20 @@
  * shell breaking (`crack`: a handful of tiny clicks), what's inside landing (`splat`: wet noise closing down, a few bubbles after it) and
  * his voice (`squeak`: a small round tone that slides, never shrill).
  */
+import { GOD_KING_WARN } from "@chessroyale/core";
 import type { ChampionCue, ChampionSounds } from "./champion-voices.ts";
-import { at, finish, leveled, type Made, mix } from "./champion-made.ts";
-import { env, falling, glide } from "./god-king-made.ts";
-import { bandpass, lowpass, noise, render, rng, type Voice } from "./synth.ts";
+import { env, falling, glide, highpass, steep } from "./god-king-made.ts";
+import { bandpass, lowpass, MOVE_PEAK, noise, render, rng, type Voice } from "./synth.ts";
 
 // ---- Building blocks. Each takes the time `t` and is called once per sample, in order. ----
 
 const TAU = 2 * Math.PI;
+const mix = (...vs: readonly Voice[]): Voice => (t) => {
+  let s = 0;
+  for (const v of vs) s += v(t);
+  return s;
+};
+const at = (gain: number, v: Voice): Voice => (t) => gain * v(t);
 
 /** A soft hop at `on`: a padded thump falling to `hz`, and a little spring rising out of it (`spring`, 0 for none). */
 function hop(on: number, hz: number, spring = 0.5): Voice {
@@ -80,9 +86,12 @@ function squeak(rate: number, f0: (t: number) => number, level: (t: number) => n
     return level(t) * (v + breath * air(t));
   };
 }
+const finish = (rate: number, len: number, v: Voice) => render(rate, len, highpass(rate, 35, steep(rate, 14000, v, 2)));
 
 // ---- The sounds ----
 
+/** `drive`: how hard its sharpest peaks are rounded off, so a short crack is as loud as the King's sound with no higher a peak. */
+type Made = { drive?: number; length: number; make: (rate: number, length: number) => Float32Array };
 const MADE: Record<ChampionCue, Made> = {
   // No charges left, his basket is empty: a small sad squeak, the second note lower.
   cant: {
@@ -227,4 +236,18 @@ const PEAK: Record<ChampionCue, number> = {
   lastLeap: 0.482, lastCrash: 0.986, lastSlashes: 0.959, lastGrunt1: 0.442, lastGrunt2: 0.403, lastGroan: 0.596,
 };
 
-export const BUNNY_SOUNDS = Object.fromEntries((Object.keys(MADE) as ChampionCue[]).map((cue) => [cue, (rate: number) => leveled(cue, MADE[cue], PEAK[cue], rate)])) as ChampionSounds;
+function leveled(cue: ChampionCue, rate: number): Float32Array {
+  const { length, make, drive } = MADE[cue];
+  let raw = make(rate, length);
+  const topOf = () => raw.reduce((top, v) => Math.max(top, Math.abs(v)), 0);
+  if (drive) {
+    const k = drive / (topOf() || 1);
+    const round = raw.map((v) => Math.tanh(k * v));
+    raw = render(rate, round.length / rate, steep(rate, 14000, (t) => round[Math.min(round.length - 1, Math.round(t * rate))]!, 2));
+  }
+  const top = topOf();
+  const gain = top > 0 ? (PEAK[cue] * MOVE_PEAK * (cue === "warn" ? GOD_KING_WARN.level : 1)) / top : 0;
+  return raw.map((v) => v * gain);
+}
+
+export const BUNNY_SOUNDS = Object.fromEntries((Object.keys(MADE) as ChampionCue[]).map((cue) => [cue, (rate: number) => leveled(cue, rate)])) as ChampionSounds;

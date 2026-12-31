@@ -34,7 +34,7 @@ export const tradesWaiting = (withId?: string): number => trades.filter((t) => (
 /** Reads your open trades again (once at a time, and once more after it when asked meanwhile; nothing for an account that can't trade). */
 let inFlight = false;
 let again = false;
-async function loadTrades(): Promise<void> {
+export async function loadTrades(): Promise<void> {
   if (!forAccount || !tradingOn()) return;
   // (A call while one runs isn't dropped: the running one reads once more when it ends, so a change it missed still reaches the badges.
   // The review of #1439, L3.)

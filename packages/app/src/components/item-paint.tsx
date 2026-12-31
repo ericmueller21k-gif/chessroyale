@@ -149,7 +149,7 @@ export const LINE = { stroke: "#1d1d1f", "stroke-linejoin": "round" as const, "s
  * a drawing's own clips and gradients). With `${p.id}-${name}`, Boingo's Pogo's "seat" region got the rider cut's id, and its
  * shine slid across the locker preview as a whole rectangle (Eric, Nov 15).
  */
-const regionClip = (p: Paint, name: string) => `${p.id}-clip-${name}`;
+export const regionClip = (p: Paint, name: string) => `${p.id}-clip-${name}`;
 
 /**
  * A painted region: its paths filled with the item's color, then (clipped to the region) an optional overlay (stripes), what its

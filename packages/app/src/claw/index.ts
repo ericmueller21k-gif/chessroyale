@@ -31,3 +31,6 @@ export function closeClawMachine(): void {
   open = false;
   closer = null;
 }
+
+/** The controls are open. */
+export const clawMachineOpen = (): boolean => open;

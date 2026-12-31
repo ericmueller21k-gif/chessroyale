@@ -1,4 +1,4 @@
-import { CHROMAS, CRATE_BONUS, ETCH_TIERS, FISCHER, MYTHIC_CRATE, PAYMENTS, RIDER, TRACKERS, championOdds, championPool, bundleCrates, centsForCoins, crateAndKey, etchingChance, keyOdds, offerOdds, presentChance, tierEtchings, tierInfo, type ChampionCopy, type ItemTier, type OfferOdds, type ShopOffer } from "@chessroyale/core";
+import { CHROMAS, CRATE_BONUS, ETCH_TIERS, FISCHER, MYTHIC_CRATE, PAYMENTS, RIDER, TRACKERS, championOdds, championPool, bundleCrates, centsForCoins, crateAndKey, etchingChance, keyOdds, offerOdds, presentChance, tierEtchings, tierInfo, type ChampionCopy, type CrateOffer, type ItemTier, type OfferOdds, type ShopOffer } from "@chessroyale/core";
 import { inEnglish, num, t, type Key } from "../i18n/index.ts";
 import { colorKey, oneOfCrates, percent, usd } from "../i18n/shop-parts.tsx";
 

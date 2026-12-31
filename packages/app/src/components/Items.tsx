@@ -7,6 +7,7 @@ import { HIDE_ALL, type RiderDraft } from "./rides/kit.ts";
 import { loadRide, rideCells, rideDrawing, useRide } from "./rides/load.ts";
 import type { RideCells } from "../town/ride-cells.ts";
 import { rideScale, scaledAt, scaledSeat, seatAnchor } from "./rides/scale.ts";
+import { TokenArt } from "./TokenArt.tsx";
 import { artKept, artKey, drawLater, inIdle, keepArt, keptArt } from "./item-art-cache.ts";
 
 export { type Finish } from "./item-paint.tsx";
@@ -1134,7 +1135,7 @@ function NinjaMask({ p }: { p: Paint }) {
 
 /** Nunchucks (Beta, ninja): two sticks in its color joined by a short steel chain, hanging at the pawn's side. */
 function Nunchucks({ p }: { p: Paint }) {
-  const stick = (x: number, y: number) => `M${x - 2.6} ${y} H${x + 2.6} V${y + 24} Q${x + 2.6} ${y + 26} ${x} ${y + 26} Q${x - 2.6} ${y + 26} ${x - 2.6} ${y + 24} Z`;
+  const stick = (x: number, y: number, r: number) => `M${x - 2.6} ${y} H${x + 2.6} V${y + 24} Q${x + 2.6} ${y + 26} ${x} ${y + 26} Q${x - 2.6} ${y + 26} ${x - 2.6} ${y + 24} Z`;
   const links = [
     [72.6, 47.4],
     [74.8, 44.6],
@@ -1155,10 +1156,10 @@ function Nunchucks({ p }: { p: Paint }) {
         ))}
       </g>
       <g transform="rotate(14 71 50)">
-        <Region p={p} name="left" d={[stick(71, 49)]} over={<path d="M68 66 h6 M68 69 h6 M68 72 h6" stroke="#000" opacity="0.3" {...lw(0.8)} />} line={1.8} />
+        <Region p={p} name="left" d={[stick(71, 49, 0)]} over={<path d="M68 66 h6 M68 69 h6 M68 72 h6" stroke="#000" opacity="0.3" {...lw(0.8)} />} line={1.8} />
       </g>
       <g transform="rotate(-24 85 50)">
-        <Region p={p} name="right" d={[stick(85, 49)]} over={<path d="M82 66 h6 M82 69 h6 M82 72 h6" stroke="#000" opacity="0.3" {...lw(0.8)} />} line={1.8} />
+        <Region p={p} name="right" d={[stick(85, 49, 0)]} over={<path d="M82 66 h6 M82 69 h6 M82 72 h6" stroke="#000" opacity="0.3" {...lw(0.8)} />} line={1.8} />
       </g>
     </g>
   );
@@ -2011,7 +2012,7 @@ export function hatAtCap(equipped?: ItemLook): boolean {
 }
 
 /** One item, drawn into an existing svg on the pawn's square. `skin`: the one it's worn on. */
-function ItemLayer({ def, finish: asked, side = "w", skin }: { def: string; finish: Finish; side?: "w" | "b"; skin?: string }) {
+export function ItemLayer({ def, finish: asked, side = "w", skin }: { def: string; finish: Finish; side?: "w" | "b"; skin?: string }) {
   // (An item with colors of its own, the Carrot sword: never drawn in another, e.g. a list's sample color. Its first is its usual one.)
   const own = ownColors(def);
   const finish = own && !own.some((c) => c.id === asked.color) ? { ...asked, color: own[0]!.id } : asked;
@@ -2040,13 +2041,20 @@ function ItemLayer({ def, finish: asked, side = "w", skin }: { def: string; fini
 export function ItemArt({
   def,
   finish,
+  side = "w",
+  class: cls,
   live = false,
   kept = false,
   later = false,
+  bare = false,
 }: {
   def: string;
   finish: Finish;
+  side?: "w" | "b";
+  class?: string;
   live?: boolean;
+  /** A ride on its own, no pawn on it (Dec 5 mockup: a boss crate's rider tile). */
+  bare?: boolean;
   /** Its drawing kept for the session (item-art-cache.ts): set from the kept markup when there is one, kept once drawn otherwise. */
   kept?: boolean;
   /** Drawn before the first paint only if it's in view then, otherwise a slice a frame after it, in order (the locker's cells). Its box is there from the start. */
@@ -2065,20 +2073,22 @@ export function ItemArt({
     if (r.top < innerHeight && r.bottom > 0) setReady(true);
     else return drawLater(() => setReady(true));
   }, []);
-  const key = kept && (ride || ITEM_ART[def]) ? artKey(def, finish, "w") : "";
+  const key = kept && (ride || ITEM_ART[def]) ? artKey(def, finish, side) : "";
   const markup = useMemo(() => (key && ready ? keptArt(key) : undefined), [key, ready]);
   const svg = useRef<SVGSVGElement>(null);
   // (Kept once drawn: a ride once its drawing has loaded, not while it's the pawn alone.)
   useLayoutEffect(() => {
     if (key && ready && !markup && (!ride || d) && svg.current && !artKept(key)) keepArt(key, svg.current.innerHTML);
   });
-  const [x, y, w, h] = FRAMES[def] ?? ride?.frame ?? [0, 0, 100, 100];
-  const s = Math.max(w, h) * 1.12;
+  // (A bare ride, Dec 5: framed on its side view's box as measured ahead (ride-cells.ts: the ride round every frame, no pawn), so its
+  // shape fills the tile; nothing measured in the page.)
+  const [x, y, w, h] = FRAMES[def] ?? (bare && ride ? ride.side.cell : ride?.frame) ?? [0, 0, 100, 100];
+  const s = Math.max(w, h) * (bare && ride ? 1.08 : 1.12);
   const vb = `${x + w / 2 - s / 2} ${y + h / 2 - s / 2} ${s} ${s}`;
   return (
     <span
       ref={box}
-      class={`item-art${isShiny(finish.blemish) && showsPurity(def) ? " shiny" : ""}${live ? " ia-live" : ""}`}
+      class={`item-art${isShiny(finish.blemish) && showsPurity(def) ? " shiny" : ""}${live ? " ia-live" : ""}${cls ? ` ${cls}` : ""}`}
       style={{ "--sw": String(Math.max(0.4, s / 100)) }}
       data-drawn={ride ? String(+(!!markup || (!!d && ready))) : undefined}
     >
@@ -2086,7 +2096,7 @@ export function ItemArt({
         <svg key="kept" viewBox={vb} aria-hidden="true" dangerouslySetInnerHTML={{ __html: markup }} />
       ) : (
         <svg key="drawn" ref={svg} viewBox={vb} aria-hidden="true">
-          {ready && <ArtInside def={def} finish={finish} d={d} />}
+          {ready && <ArtInside def={def} finish={finish} side={side} d={d} bare={bare} />}
         </svg>
       )}
     </span>
@@ -2094,14 +2104,14 @@ export function ItemArt({
 }
 
 /** What's inside an item's framed svg: a ride with a pawn on it (its drawing `d` once loaded), or the item. */
-function ArtInside({ def, finish, d }: { def: string; finish: Finish; d: RiderDraft | undefined }) {
+function ArtInside({ def, finish, side, d, bare = false }: { def: string; finish: Finish; side: "w" | "b"; d: RiderDraft | undefined; bare?: boolean }) {
   const ride = rideCells(def);
   return ride ? (
-    <RideLayers id={def} c={ride} d={d} finish={{ ...finish, def }} side="w" anim="idle" f={0}>
-      <PawnShape side="w" />
+    <RideLayers id={def} c={ride} d={d} finish={{ ...finish, def }} side={side} anim="idle" f={0}>
+      {!bare && <PawnShape side={side} />}
     </RideLayers>
   ) : (
-    <ItemLayer def={def} finish={finish} side="w" />
+    <ItemLayer def={def} finish={finish} side={side} />
   );
 }
 
@@ -2127,7 +2137,7 @@ export function warmItemArt(items: readonly (Finish & { def: string })[], go: ()
       return todo.length > 0;
     }
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    render(<ArtInside def={it.def} finish={it} d={d} />, svg);
+    render(<ArtInside def={it.def} finish={it} side="w" d={d} />, svg);
     keepArt(key, svg.innerHTML);
     return todo.length > 0;
   }, go);
@@ -2242,7 +2252,7 @@ function rideSquare(id: string, c: RideCells, k: number): { s: number; v: string
   rideViews.set(key, v);
   return v;
 }
-const rideView = (id: string, c: RideCells, k = 1): string => rideSquare(id, c, k).v;
+export const rideView = (id: string, c: RideCells, k = 1): string => rideSquare(id, c, k).v;
 
 /** A ride's idle times (its side's, measured), one array a ride, so a riding avatar's timer keeps going as it draws again. */
 const idleTimes = new Map<string, number[]>();
@@ -2775,9 +2785,10 @@ function QuestionSeal({ cy, r = 16, gold }: { cy: number; r?: number; gold: stri
 
 /**
  * The Boss Crate (Eric approved its mock, Nov 9: notes/briefs/assets/boss-crate-mock-approved.png): a crimson chest with gold
- * horns, iron bands and a BOSS plate. Its seal is a gold "?" (the shop's random boss crate).
+ * horns, iron bands and a BOSS plate. Its seal is a gold "?" (the shop's random boss crate) or, given `boss`, that boss's token
+ * (a crate in your inventory), laid over the seal's disc.
  */
-export function BossCrateArt() {
+export function BossCrateArt({ boss }: { boss?: string }) {
   return (
     <span class="item-art crate-art boss-crate-art">
       <svg viewBox="0 0 100 100" aria-hidden="true">
@@ -2810,7 +2821,14 @@ export function BossCrateArt() {
         <g fill="url(#bc-gold)" stroke="#1d1d1f" {...lw(1)}>
           {[24, 48, 80].flatMap((y) => [26.5, 73.5].map((x) => <circle key={`${x},${y}`} cx={x} cy={y} r="1.8" />))}
         </g>
-        <QuestionSeal cy={58} gold="bc-gold" />
+        {boss ? (
+          <>
+            <circle cx="50" cy="58" r="16" fill="url(#bc-gold)" stroke="#1d1d1f" {...lw(2.4)} />
+            <circle cx="50" cy="58" r="13.2" fill="#16213e" stroke="#1d1d1f" {...lw(1.2)} />
+          </>
+        ) : (
+          <QuestionSeal cy={58} gold="bc-gold" />
+        )}
         {/* (Its letters 8 px or more wherever the shop shows it, from 80 px up; a prize's tiny crate, in Daily Quests, leaves the plate out.) */}
         <g class="boss-crate-plate">
           <rect x="33" y="76" width="34" height="11.6" rx="2" fill="#1d1d1f" />
@@ -2819,6 +2837,11 @@ export function BossCrateArt() {
           </text>
         </g>
       </svg>
+      {boss && (
+        <span class="boss-crate-seal">
+          <TokenArt boss={boss} />
+        </span>
+      )}
     </span>
   );
 }

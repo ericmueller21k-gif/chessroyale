@@ -5,15 +5,31 @@
  * They're his own: his roar, with a chest behind it and a break in it, so it's big and not frightening (`roar`), his feet on the ground
  * (`step`), his airplane's little propeller (`buzz`), his claws through the air (`swish`), his teeth (`clack`), and the toy bumping down (`toy`).
  */
+import { GOD_KING_WARN } from "@chessroyale/core";
 import type { ChampionCue, ChampionSounds } from "./champion-voices.ts";
-import { at, finish, leveled, type Made, mix, struck } from "./champion-made.ts";
-import { env, falling, glide } from "./god-king-made.ts";
-import { bandpass, noise, rng, type Voice } from "./synth.ts";
+import { env, falling, glide, highpass, steep } from "./god-king-made.ts";
+import { bandpass, MOVE_PEAK, noise, render, rng, type Voice } from "./synth.ts";
 
 // ---- Building blocks. Each takes the time `t` and is called once per sample, in order. ----
 
 const TAU = 2 * Math.PI;
+const mix = (...vs: readonly Voice[]): Voice => (t) => {
+  let s = 0;
+  for (const v of vs) s += v(t);
+  return s;
+};
+const at = (gain: number, v: Voice): Voice => (t) => gain * v(t);
 type Points = Parameters<typeof glide>[0];
+/** Something struck at `on`: its tones, each [Hz, how loud, how long it rings in seconds]. */
+function struck(on: number, tones: readonly (readonly [hz: number, gain: number, ring: number])[], attack = 0.0008): Voice {
+  return (t) => {
+    const a = t - on;
+    if (a < 0 || a > 0.5) return 0;
+    let s = 0;
+    for (const [hz, gain, ring] of tones) s += gain * Math.sin(TAU * hz * a) * Math.exp(-a / ring);
+    return s * Math.min(1, a / attack);
+  };
+}
 /** One foot coming down at `on`: a low thump that drops, a knock a phone's speaker can play, and dirt after. `size`: 1, or bigger. */
 function step(rate: number, on: number, seed: number, size = 1): Voice {
   const n = noise(seed);
@@ -78,11 +94,14 @@ function roar(rate: number, f0: (t: number) => number, level: (t: number) => num
   const mouth = [bandpass(rate, (t) => 330 + 370 * open(t), 3.2, throat), bandpass(rate, (t) => 880 + 440 * open(t), 5, () => src), bandpass(rate, () => 2300, 6, () => src)];
   return (t) => level(t) * Math.tanh(1.1 * (mouth[0]!(t) + 0.8 * mouth[1]!(t) + 0.35 * mouth[2]!(t) + 0.25 * src));
 }
+const finish = (rate: number, len: number, v: Voice) => render(rate, len, highpass(rate, 35, steep(rate, 14000, v, 2)));
 /** Something he says or roars: its pitch, its loudness and his mouth by breakpoints. */
 const says = (rate: number, seed: number, hz: Points, db: Points, open: Points, rough = 0.2) => roar(rate, glide(hz), env(db), glide(open), rough, seed);
 
 // ---- The sounds ----
 
+/** `drive`: how hard its sharpest peaks are rounded off, so a short knock is as loud as the King's sound with no higher a peak. */
+type Made = { drive?: number; length: number; make: (rate: number, length: number) => Float32Array };
 const MADE: Record<ChampionCue, Made> = {
   // No charges left: he strains for his airplane on the ground, and can't reach it.
   cant: { drive: 1.5, length: 0.26, make: (rate, len) => finish(rate, len, mix(says(rate, 11, [[0, 210], [0.06, 260], [0.14, 235], [0.26, 150]], [[0, -24], [0.02, -4], [0.07, 0], [0.12, -9], [0.16, -4], [0.26, -40]], [[0, 0.1], [0.08, 0.35], [0.26, 0]], 0.1), at(0.35, toy(0.012, 700)))) },
@@ -159,4 +178,18 @@ const PEAK: Record<ChampionCue, number> = {
   lastLeap: 0.481, lastCrash: 0.884, lastSlashes: 0.755, lastGrunt1: 0.678, lastGrunt2: 0.649, lastGroan: 0.906,
 };
 
-export const T_REX_SOUNDS = Object.fromEntries((Object.keys(MADE) as ChampionCue[]).map((cue) => [cue, (rate: number) => leveled(cue, MADE[cue], PEAK[cue], rate)])) as ChampionSounds;
+function leveled(cue: ChampionCue, rate: number): Float32Array {
+  const { length, make, drive } = MADE[cue];
+  let raw = make(rate, length);
+  const topOf = () => raw.reduce((top, v) => Math.max(top, Math.abs(v)), 0);
+  if (drive) {
+    const k = drive / (topOf() || 1);
+    const rounded = raw.map((v) => Math.tanh(k * v));
+    raw = render(rate, rounded.length / rate, steep(rate, 14000, (t) => rounded[Math.min(rounded.length - 1, Math.round(t * rate))]!, 2));
+  }
+  const top = topOf();
+  const gain = top > 0 ? (PEAK[cue] * MOVE_PEAK * (cue === "warn" ? GOD_KING_WARN.level : 1)) / top : 0;
+  return raw.map((v) => v * gain);
+}
+
+export const T_REX_SOUNDS = Object.fromEntries((Object.keys(MADE) as ChampionCue[]).map((cue) => [cue, (rate: number) => leveled(cue, rate)])) as ChampionSounds;

@@ -5,6 +5,7 @@ import { Region, LINE, lw, darken } from "../item-paint.tsx";
 
 /* The Shopping Cart: a wire cart, basket in the item's color, the pawn sitting in the basket, one wheel that never points straight. */
 
+const IDLE_N = 4;
 const MOVE_N = 8;
 const PAWN_Y = -16;
 const CUT = 74;

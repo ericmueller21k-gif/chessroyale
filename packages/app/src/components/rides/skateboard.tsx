@@ -5,6 +5,7 @@ import { Region, LINE, lw } from "../item-paint.tsx";
 
 /* The Skateboard: a deck in the item's color, kicked up at both ends, black grip tape, cream wheels. The pawn leans into it. */
 
+const IDLE_N = 4;
 const MOVE_N = 8;
 const PAWN_Y = -4;
 const CUT = 88;

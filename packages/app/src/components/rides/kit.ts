@@ -28,7 +28,7 @@ export interface RiderProps {
 }
 
 /** One animation of a ride: each frame's length in ms (the town plays `move` at its walking pace instead). */
-interface RiderAnim {
+export interface RiderAnim {
   ms: number[];
 }
 
@@ -83,7 +83,7 @@ export interface TrailProps {
  * of the town's droplets, a running ride leaves this small mark on each square it leaves, where it goes from fresh to faded
  * over its frames, then is gone.
  */
-interface RiderTrail {
+export interface RiderTrail {
   /** Each frame's length in ms, fresh to faded: its life is their sum. */
   ms: number[];
   /** One mark every this many squares run (default 1). */

@@ -72,7 +72,7 @@ export interface ForgeCopy {
  * Your stored copies (never an admin's copies: they aren't real items), the ones that can be etched first, each group rarest first, then by
  * name. From your locker as it stands (its `scoresheets`: the etchings, and why each can't be etched).
  */
-function forgeCopies(): ForgeCopy[] {
+export function forgeCopies(): ForgeCopy[] {
   const l = account().profile?.locker;
   const s = l?.scoresheets;
   if (!l || !s) return [];
@@ -275,8 +275,8 @@ function Replace({ on, plan, pick, onPick }: { on: readonly EtchingView[]; plan:
 
 /** His three strikes on your item (walrus.ts `etch`): when the last one lands, which sets the etching, and how long until it's shown. */
 const WORK = SIDEKICK_WALRUS.anims.etch!;
-const LAST_STRIKE = cueAt(WORK, "last")!;
-const FORGE_MS = LAST_STRIKE + 380;
+export const LAST_STRIKE = cueAt(WORK, "last")!;
+export const FORGE_MS = LAST_STRIKE + 380;
 const SAYS = ["scoresheets.say1", "scoresheets.say2", "scoresheets.say3"] as const;
 
 /**
@@ -374,7 +374,7 @@ const STING: Record<EtchTier, string> = { silver: "sting-rare", gold: "sting-leg
 export type FlowStep = "pick" | "replace" | "forging" | "reveal";
 
 /** What a scene shows (scenes.ts `forge-*`): a fixed step, item and time, its etching made up; no server. */
-interface FlowStill {
+export interface FlowStill {
   step: FlowStep;
   copies: ForgeCopy[];
   item?: string;

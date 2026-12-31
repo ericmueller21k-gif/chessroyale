@@ -12,11 +12,11 @@
  */
 import { canvas, toGrid, type Canvas } from "./paint.ts";
 import { chromaLooks } from "./champion-chromas.ts";
-import { hash, likeKing } from "./champion-frames.ts";
+import { likeKing } from "./champion-frames.ts";
 import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
 import { lazyAnim, lazyTable, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 
-const OCTOPUS_PALETTE = {
+export const OCTOPUS_PALETTE = {
   k: "#120d16", // outline
   1: "#ffb59a", // skin, light to dark
   2: "#ff7a62",
@@ -53,11 +53,17 @@ const OCTOPUS_PALETTE = {
 } as const;
 
 /** His own secondary colors. */
-const OCTOPUS_BLACK = { 1: "#c9b8ff", 2: "#9377ec", 3: "#6748bd", 4: "#402a80", 5: "#a6ffd9", 6: "#33d6a0", 7: "#1a9576", 8: "#115c4e" } as const;
+export const OCTOPUS_BLACK = { 1: "#c9b8ff", 2: "#9377ec", 3: "#6748bd", 4: "#402a80", 5: "#a6ffd9", 6: "#33d6a0", 7: "#1a9576", 8: "#115c4e" } as const;
 
 type Pt = readonly [number, number];
 const { x: OX, y: OY, size: SIZE } = GOD_KING_BOX;
 const round = Math.round;
+/** Deterministic noise (no trig, so every browser draws the same pixels). */
+function hash(a: number, b: number): number {
+  let h = Math.imul(a + 7, 374761393) ^ Math.imul(b + 13, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
 
 // ---- Painting. Everything is placed in his square's pixels: (0, 0) its top left corner, the ground at 59.
 

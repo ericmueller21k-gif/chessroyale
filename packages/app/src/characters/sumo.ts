@@ -16,9 +16,9 @@ import { canvas, toGrid } from "./paint.ts";
 import { lazyAnim, lazyTable, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
 import { chromaLook, chromaLooks } from "./champion-chromas.ts";
-import { hash, likeKing } from "./champion-frames.ts";
+import { likeKing } from "./champion-frames.ts";
 
-const SUMO_PALETTE = {
+export const SUMO_PALETTE = {
   k: "#120d16", // outline
   a: "#ffe3c8", // skin, light to dark, and its creases (the black look swaps these five, and r)
   b: "#f7c8a2",
@@ -52,13 +52,19 @@ const SUMO_PALETTE = {
 
 /** Dark skin, and paint that shows on it: white, with a red belt. */
 const DARK = { a: "#c98a5e", b: "#9c6240", c: "#74442c", d: "#52301f", e: "#351d14" } as const;
-const SUMO_BLACK = { ...DARK, 1: "#ffffff", 2: "#f3ead9", 3: "#cdbfa8", 4: "#978871", 5: "#ff8a66", 6: "#dc3f2b", 7: "#a42822", 8: "#6d1b1c" } as const;
+export const SUMO_BLACK = { ...DARK, 1: "#ffffff", 2: "#f3ead9", 3: "#cdbfa8", 4: "#978871", 5: "#ff8a66", 6: "#dc3f2b", 7: "#a42822", 8: "#6d1b1c" } as const;
 
 type Pt = readonly [number, number];
 const { x: OX, y: OY, size: SIZE } = GOD_KING_BOX;
 const round = Math.round;
 /** A direction from an angle in degrees: 0 up, 90 to the right, -90 to the left, 180 down. */
 const way = (deg: number): Pt => [Math.sin((deg * Math.PI) / 180), -Math.cos((deg * Math.PI) / 180)];
+/** Deterministic noise (no trig, so every browser draws the same pixels). */
+function hash(a: number, b: number): number {
+  let h = Math.imul(a + 7, 374761393) ^ Math.imul(b + 13, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
 const SKIN = "dccbba";
 const PAINT = "433221";
 const BELT = "877665";
@@ -587,6 +593,7 @@ function lastStandFrame(name: "lastStand" | "lastStandAttacked"): (b: KingBeat, 
       const far = Math.max(0, Math.min(1, (i - first - 10) / (last - first - 20)));
       const tired = b.flame === "dim";
       const p: Pose = { ...BRACED, y: 5 + (b.bob ?? 0), lean: b.hit ? -2 : -4, phase: i, worn: b.cracks, eyes: b.hit ? "hurt" : "set", hit: b.hit, swell: !b.hit && i % 12 > 6 ? 1 : 0, lift: b.hit ? 3 : 2 };
+      const skid = b.hit ? dust(0.55, i, 50, 1, 2).filter(([x]) => x < OX + 60) : [];
       // (On the a-file of a phone he's by the screen's edge: he starts no further left than this, so his palm isn't cut.)
       const pushed = slid(draw(p, [...(b.hit ? slap([-6, 34], 7, 3, 7, i * 20) : []), ...(tired && !b.hit ? sweat(28, 14, (i % 4) / 4) : [])]), -1 + 9 * far);
       return inRing({ ...pushed, specks: [...pushed.specks!, ...(b.hit ? dust(0.55, i, 50, 1, 2) : [])] });

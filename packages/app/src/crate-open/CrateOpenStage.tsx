@@ -23,6 +23,7 @@ import { createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CRATE_OPEN, tierInfo, type ItemTier } from "@chessroyale/core";
 import { maskVars, masksDrawn } from "./masks.ts";
+import { t } from "../i18n/index.ts";
 import { crateSoundsReady, play, playCrateCues } from "../sound.ts";
 import { holdOpening } from "./cover.ts";
 import { BONUS, OVERSHOOT, PICTURE_WAIT_MS, RIDER_FILL, TIER_POWER, clickTimes, cues, isBig, stripEase, stripTarget, timeline, TILE_STEP, type Timeline } from "./timeline.ts";
@@ -150,7 +151,7 @@ export function OpenLayer({ label, back, children }: { label: string; back?: () 
   );
 }
 
-type Ending = "box" | "beam" | "none";
+export type Ending = "box" | "beam" | "none";
 
 export function CrateStage({
   tiles,
@@ -169,10 +170,16 @@ export function CrateStage({
   onStop,
   onCard,
   path,
+  pull,
   rider: riderWon = false,
 }: {
   /** The strip's own path (a boss crate's tease, Dec 5 mockup: tease.ts), in place of the plain spin. */
   path?: StripPath;
+  /**
+   * The pull-back, and with it the wait unseen and the still before it (default: with a box). Both strips have it since Dec 6 (the
+   * Mythic Crate's second strip ran on out of its banner at full speed: docs/decisions/2026-12-06-mythic-open-fix.md).
+   */
+  pull?: boolean;
   /** A crate rider won on the first strip's rider tile (Dec 5 mockup): its beam after its shadow fills in, with the shockwave. */
   rider?: boolean;
   /** How many tiles, which one it lands on, and each tile (drawn twice: the strip and its blurred copy). */
@@ -207,16 +214,16 @@ export function CrateStage({
   const built = useRef<{ T: Timeline; anims: Animation[]; ending: Animation[]; width: number } | null>(null);
   const started = useRef(false);
   const color = tier ? tierInfo(tier).color : "#c7d2fe";
-  // (A rider tile won on a crate's first strip, Dec 5 mockup: its beam after its shadow fills in.)
+  // (A rider tile won on a crate's first strip, Dec 5 mockup: its beam after its shadow fills in. Its own prop since Dec 6: the second
+  // strip has the pull-back too now, which was how a rider landing was told apart.)
   const rider = riderWon && ending === "beam";
   // (The two big landings, a rider tile and Transcendent, hit with the shockwave: Dec 6, shockwave.tsx.)
   const landing = rider ? "rider" : ending === "none" ? "transcendent" : null;
-  // (Both strips pull back since Dec 6: the Mythic Crate's second one ran on out of its banner at full speed.
-  // docs/decisions/2026-12-06-mythic-open-fix.md)
-  const T = timeline(CRATE_OPEN.spinMs + (path?.extraMs ?? 0), ending !== "beam", true, rider ? RIDER_FILL.holdMs : 0);
+  const T = timeline(CRATE_OPEN.spinMs + (path?.extraMs ?? 0), ending !== "beam", pull ?? ending !== "beam", rider ? RIDER_FILL.holdMs : 0);
   const reduced = reducedMotion();
-  // The strip waits unseen, laid out, until it starts: then it shows and holds still.
-  const [shown, setShown] = useState(false);
+  // A strip with a pull-back (the first, Dec 2; Transcendent's second too, Dec 6) waits unseen, laid out, until it starts: then it shows
+  // and holds still.
+  const [shown, setShown] = useState(T.pullMs === 0);
 
   // Set up while "Opening…" waits: the strip, and (unless it's known there's none) the ending, all paused at their first frame. (Every
   // size read first, before any animation exists: one layout, not one forced after each, and the box measured where it rests, not
@@ -255,13 +262,13 @@ export function CrateStage({
     for (const a of light) all.push((a.pause(), a));
     let ran = false;
     // (Shown on the next frame; then, timed from the frame after, the strip holds still `CRATE_OPEN.stillMs` and its clock starts: the
-    // same beat every time, whatever work lands in it.)
+    // same beat every time, whatever work lands in it. A strip without a pull-back: a frame's lead, so its first frame drawn is its first.)
     let raf = requestAnimationFrame(() => {
       setShown(true);
       onShown?.();
       raf = requestAnimationFrame(() => {
         ran = true;
-        const lead = CRATE_OPEN.stillMs;
+        const lead = b.T.pullMs ? CRATE_OPEN.stillMs : 50;
         // (Counted from now, once the frame that first shows the strip is drawn, not from this frame's own time: drawing the strip shown
         // can take a frame or two on a phone, and this frame's time, from before that drawing finished, took up to 35 ms off the still the
         // player sees (Dec 3, crate-banner.spec on #1210: 364 ms). Its sounds are timed from now too: they now land with it.)
@@ -441,7 +448,7 @@ function TileSlot({ tile, win }: { tile: JSX.Element; win: boolean }) {
   return win ? <span class="cox-win">{tile}</span> : tile;
 }
 
-type At = (el: Element, kf: Keyframe[], start: number, dur: number, o?: KeyframeAnimationOptions) => void;
+export type At = (el: Element, kf: Keyframe[], start: number, dur: number, o?: KeyframeAnimationOptions) => void;
 export function animator(out: Animation[]): At {
   return (el, kf, start, dur, o = {}) => void out.push(el.animate(kf, { delay: start, duration: dur, fill: "both", easing: "linear", ...o }));
 }

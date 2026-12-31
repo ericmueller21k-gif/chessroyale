@@ -7,7 +7,7 @@ import { ChampionOpen } from "./ChampionOpen.tsx";
 import { OPEN } from "./timeline.ts";
 
 /** The champion and color the address names; one it doesn't know, or the God King (he's never opened), is the Ninja in Opal. */
-function openAsked(search: string): { champion: ChampionId; chroma: ChromaId } {
+export function openAsked(search: string): { champion: ChampionId; chroma: ChromaId } {
   const [champion, chroma] = (new URLSearchParams(search).get("champion-open") ?? "").split(":");
   return { champion: isChampion(champion) && champion !== DEFAULT_CHAMPION ? champion : "ninja", chroma: isChroma(chroma) ? chroma : "opal" };
 }

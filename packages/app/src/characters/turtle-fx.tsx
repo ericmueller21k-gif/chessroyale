@@ -3,10 +3,18 @@
  * square and puts up his little flag there; for a strike, two stones that break on the boss's king, and then his whole front gate, flat on
  * top of it. Pixel art like the rest of him, in his castle's and his flag's colors as he wears them (turtle.ts).
  */
-import { hash } from "./champion-frames.ts";
-import { art, fade, picture } from "./champion-art-fx.tsx";
 import type { ChampionFx, FxAt } from "./champion-fx.tsx";
 
+/** A picture as one SVG path per color, a unit a pixel, its middle at (0, 0). */
+type Art = readonly (readonly [key: string, d: string])[];
+function art(rows: readonly string[]): Art {
+  const [w, h] = [Math.max(...rows.map((r) => r.length)), rows.length];
+  const paths = new Map<string, string>();
+  rows.forEach((row, y) => {
+    for (const { 0: run, index: x } of row.matchAll(/([^.])\1*/g)) paths.set(run[0]!, `${paths.get(run[0]!) ?? ""}M${x - w / 2} ${y - h / 2}h${run.length}v1h${-run.length}z`);
+  });
+  return [...paths];
+}
 const STONE = art([
   "..kkkkkkkkk..",
   ".k111111122k.",
@@ -61,6 +69,13 @@ const FLAGS = [
   ["", "kk.........", "ttkkkkkk...", "tTTTTTTTkkk", "TTTTTTTTTTu", "TTTTTTTTukk", "TTTTuuukk..", "kkkkkkk...."],
 ].map((cloth) => art(POLE.map((p, y) => `${"."}${p}${cloth[y] ?? ""}`.padEnd(15, "."))));
 
+const picture = (a: Art, colors: FxAt["colors"]) => a.map(([k, d]) => <path key={k} d={d} fill={colors[k]} />);
+const fade = (t: number, from: number, to: number) => Math.max(0, Math.min(1, (to - t) / (to - from)));
+const hash = (a: number, b: number) => {
+  let h = Math.imul(a + 7, 374761393) ^ Math.imul(b + 13, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
 /** Chips thrown out from the middle, `far` of the way (0 to 1) to `r`, falling as they go: squares, none off the board. */
 const chips = (n: number, r: number, far: number, size: number, turn: number, keys: string, { at, u, board, colors }: FxAt) =>
   Array.from({ length: n }, (_, i) => {

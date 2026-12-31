@@ -6,10 +6,10 @@
  * the air (`shimmer`: many tiny chimes, thick or thin as its level goes) and a rush of air (`rush`). Everything is in one bright key
  * (C, with its sixth and ninth), so any two that play together agree; what hurts her bends out of it.
  */
+import { GOD_KING_WARN } from "@chessroyale/core";
 import type { ChampionCue, ChampionSounds } from "./champion-voices.ts";
-import { at, leveled, type Made, mix } from "./champion-made.ts";
 import { echo, env, falling, highpass, steep } from "./god-king-made.ts";
-import { bandpass, noise, render, rng, type Voice } from "./synth.ts";
+import { bandpass, MOVE_PEAK, noise, render, rng, type Voice } from "./synth.ts";
 
 // ---- Building blocks. Each takes the time `t`; the ones with a filter or noise in them are called once per sample, in order. ----
 
@@ -24,6 +24,11 @@ const bell = (at: number, hz: number, tau: number, gain = 1, bend = 0): Voice =>
   if (a < 0 || a > tau * 7) return 0;
   const phase = TAU * hz * (a - (bend * 0.058 * a * a) / (2 * tau));
   return gain * Math.min(1, a / 0.0015) * (Math.sin(phase) * Math.exp(-a / tau) + 0.42 * Math.sin(2.76 * phase) * Math.exp(-a / (tau * 0.42)) + 0.2 * Math.sin(5.4 * phase) * Math.exp(-a / (tau * 0.18)));
+};
+const mix = (...vs: readonly Voice[]): Voice => (t) => {
+  let s = 0;
+  for (const v of vs) s += v(t);
+  return s;
 };
 /** Chimes one after another: each [when, the key's step], ringing for `tau`, the last ones the loudest. */
 const run = (notes: readonly (readonly [number, number])[], tau: number, gain = 1): Voice => mix(...notes.map(([at, n], i) => bell(at, step(n), tau, gain * (0.6 + (0.4 * (i + 1)) / notes.length))));
@@ -65,11 +70,14 @@ function burst(rate: number, at: number, len: number, seed: number): Voice {
     return a < 0 ? 0 : x * Math.min(1, a / 0.003) * Math.exp(-a / (len * 0.3));
   };
 }
+const at = (gain: number, v: Voice): Voice => (t) => gain * v(t);
 /** The top of every sound: no harsher than the God King's. */
 const finish = (rate: number, len: number, v: Voice) => render(rate, len, highpass(rate, 45, steep(rate, 14000, v, 2)));
 
 // ---- The sounds ----
 
+/** `drive`: how hard its sharpest peaks are rounded off, so a short ring is as loud as his with no higher a peak. */
+type Made = { drive?: number; length: number; make: (rate: number, length: number) => Float32Array };
 const MADE: Record<ChampionCue, Made> = {
   // No charges left: two soft chimes, the second lower.
   cant: { length: 0.26, make: (rate, len) => finish(rate, len, mix(bell(0, step(6), 0.05), bell(0.12, step(4), 0.05, 0.9))) },
@@ -155,4 +163,18 @@ const PEAK: Record<ChampionCue, number> = {
   lastLeap: 0.567, lastCrash: 0.982, lastSlashes: 0.741, lastGrunt1: 0.578, lastGrunt2: 0.432, lastGroan: 0.553,
 };
 
-export const REINA_SOUNDS = Object.fromEntries((Object.keys(MADE) as ChampionCue[]).map((cue) => [cue, (rate: number) => leveled(cue, MADE[cue], PEAK[cue], rate)])) as ChampionSounds;
+function leveled(cue: ChampionCue, rate: number): Float32Array {
+  const { length, make, drive } = MADE[cue];
+  let raw = make(rate, length);
+  const topOf = () => raw.reduce((top, v) => Math.max(top, Math.abs(v)), 0);
+  if (drive) {
+    const k = drive / (topOf() || 1);
+    const round = raw.map((v) => Math.tanh(k * v));
+    raw = render(rate, round.length / rate, steep(rate, 14000, (t) => round[Math.min(round.length - 1, Math.round(t * rate))]!, 2));
+  }
+  const top = topOf();
+  const gain = top > 0 ? (PEAK[cue] * MOVE_PEAK * (cue === "warn" ? GOD_KING_WARN.level : 1)) / top : 0;
+  return raw.map((v) => v * gain);
+}
+
+export const REINA_SOUNDS = Object.fromEntries((Object.keys(MADE) as ChampionCue[]).map((cue) => [cue, (rate: number) => leveled(cue, rate)])) as ChampionSounds;

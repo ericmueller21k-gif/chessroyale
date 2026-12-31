@@ -13,10 +13,10 @@
 import { canvas, toGrid, type Canvas } from "./paint.ts";
 import { chromaLooks, oklab, type Ramp } from "./champion-chromas.ts";
 import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
-import { hash, likeKing } from "./champion-frames.ts";
+import { likeKing } from "./champion-frames.ts";
 import { lazyAnim, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 
-const T_REX_PALETTE = {
+export const T_REX_PALETTE = {
   k: "#120f14", // outline
   1: "#a9d06a", // his hide, light to dark
   a: "#a9d06a", // the wider part of its light
@@ -55,7 +55,7 @@ const T_REX_PALETTE = {
 } as const;
 
 /** His own secondary colors: a dark forest hide with amber stripes, and a yellow airplane. */
-const T_REX_BLACK = { 1: "#5d8a78", a: "#5d8a78", 2: "#345a52", 3: "#223f3d", 4: "#16292b", 5: "#f0a43c", 6: "#c9742a", 7: "#8a4a20", t: "#ffe58a", T: "#f2b632", u: "#b97a1c", 8: "#ffe58a", 9: "#f2b632", 0: "#b97a1c" } as const;
+export const T_REX_BLACK = { 1: "#5d8a78", a: "#5d8a78", 2: "#345a52", 3: "#223f3d", 4: "#16292b", 5: "#f0a43c", 6: "#c9742a", 7: "#8a4a20", t: "#ffe58a", T: "#f2b632", u: "#b97a1c", 8: "#ffe58a", 9: "#f2b632", 0: "#b97a1c" } as const;
 
 type Pt = readonly [number, number];
 const { x: OX, y: OY, size: SIZE } = GOD_KING_BOX;
@@ -147,6 +147,12 @@ const HIDE = "111aaa22222233344";
 const FAR = "2222333333444";
 const STRIPE = "5555566666777";
 const BELLY = "ppppppqqqqqrrR";
+/** Deterministic noise (no trig, so every browser draws the same pixels). */
+function hash(a: number, b: number): number {
+  let h = Math.imul(a + 7, 374761393) ^ Math.imul(b + 13, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
 /** His hide at a light, with a scale's edge here and there: `n` tells one part's scales from another's. */
 function hide(light: number, x: number, y: number, n: number, ramp = HIDE): string {
   const [cx, cy] = [Math.floor((x + (Math.floor(y / 3) % 2) * 2) / 5), Math.floor(y / 3)];

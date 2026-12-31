@@ -43,4 +43,5 @@ const MAKE: Readonly<Record<string, (rate: number) => Float32Array>> = {
     });
   },
 };
+export const PAWN_SOUNDS: readonly string[] = Object.keys(MAKE);
 export const pawnSound = (name: string, rate: number): Float32Array | null => (Object.hasOwn(MAKE, name) ? MAKE[name]!(rate) : null);

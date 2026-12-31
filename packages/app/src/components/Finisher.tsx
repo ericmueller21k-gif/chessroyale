@@ -28,7 +28,7 @@ const APART = { boss: 23, pawn: 10 };
 /** Your pawn's drawing's share of its art box's height (end-screen.css). */
 const PAWN_DRAWN = 0.711;
 
-interface FinisherProps {
+export interface FinisherProps {
   kind: FinisherKind;
   still: boolean;
   /** The side you played: the God King's armor. */

@@ -85,6 +85,7 @@ import {
   type CrateLook,
   type ItemInstance,
   type ItemLook,
+  type ItemSlot,
   type WornSlot,
   type ItemStack,
   type LockerCopy,
@@ -164,7 +165,7 @@ export const colorName = (it: Colored) => {
   const c2 = secondColor(it);
   return c2 ? t("locker.twoColors", { a: colorWord(it.color), b: colorWord(c2) }) : colorWord(it.color);
 };
-const finishLine = (it: Colored & { blemish: number }) => // (A HunChess ride's finish, in place of its color and purity: Eric, Nov 6, "Purity isn't listed for these".)
+export const finishLine = (it: Colored & { blemish: number }) => // (A HunChess ride's finish, in place of its color and purity: Eric, Nov 6, "Purity isn't listed for these".)
   showsPurity(it.def) ? t("locker.finish", { color: colorName(it), purity: purityWord(it.blemish) }) : t("locker.hunchessFinish");
 
 /**
@@ -564,7 +565,7 @@ function WelcomeRow({ row, onOpen }: { row: WelcomeRowView; onOpen: () => void }
  * alone on the last (Dec 24: 13, then the 14th by itself). A coin is 42 px and the gap 4 (styles.css `.crates-tab .token-grid`); a column is
  * 52 px at most, so a count stays on its coin and two rows stand in the middle.
  */
-function tokenColumns(n: number, width: number): number {
+export function tokenColumns(n: number, width: number): number {
   const most = Math.max(1, Math.floor((width + 4) / 46));
   const rows = Math.ceil(n / most);
   return Math.max(1, Math.ceil(n / Math.max(1, rows)));
@@ -793,9 +794,9 @@ const roomTint = (c: CrateDef) => (isBossCrate(c) ? (BOSS_ROOM_TINT[c.boss] ?? R
  * The crate on its stage (Dec 2): a soft spotlight, faint rays, a glow and three twinkling sparkles behind the crate's real art, all
  * CSS (no frame loop: Eric, Oct 14, simple beats flashy). The back button sits in its top left corner, the gambling ring over its right.
  */
-export function RoomStage({ art, onBack, onArt, back = "crates.back" }: { art: JSX.Element; onBack: () => void; onArt?: () => void; back?: "crates.back" | "crates.backGo" }) {
+export function RoomStage({ art, onBack, onArt, className = "", back = "crates.back" }: { art: JSX.Element; onBack: () => void; onArt?: () => void; className?: string; back?: "crates.back" | "crates.backGo" }) {
   return (
-    <div class="crate-hero crate-stage">
+    <div class={`crate-hero crate-stage${className}`}>
       <span class="stage-rays" aria-hidden="true" />
       <span class="stage-glow" aria-hidden="true" />
       <span class="stage-spark s1" aria-hidden="true">
@@ -1349,13 +1350,13 @@ export function ForgeCrateOpening({ onClose, toSmith, scene }: { onClose: () => 
 
 // ---------------- Opening ----------------
 
-type Tile =
+export type Tile =
   | { kind: "item"; def: string; finish: { color: string; color2?: string; blemish: number; seed: number } }
   | { kind: "present"; tier: PresentTier }
   | { kind: "fischer" }
-  // (A boss crate's rider tile, Dec 5: a crate rider's shape in shadow, with a pawn on it; its real colors under the shadow, shown if the
-  // strip lands on it.)
-  | { kind: "rider"; def: string; finish: { color: string; color2?: string; blemish: number; seed: number } };
+  // (A boss crate's rider tile, Dec 5: a crate rider's shape in shadow; `pawn`, with a pawn on it (the mockup's row B, which the game
+  // draws since the review, Dec 5; without it the ride alone, row A); its real colors under the shadow, shown if the strip lands on it.)
+  | { kind: "rider"; def: string; pawn: boolean; finish: { color: string; color2?: string; blemish: number; seed: number } };
 
 function pickWeighted<T extends { weight: number }>(list: readonly T[]): T {
   let r = Math.random() * list.reduce((s, x) => s + x.weight, 0);
@@ -1375,7 +1376,7 @@ function stripTiles(pick: () => Tile, landTile: Tile, length: number, land: numb
  * A boss crate's rider tile (Dec 5): one of its riders in shadow, with the pawn on it (the mockup's row B; the review, Dec 5: alone, the
  * flat three read as bars), its finish a decoy's unless it's the winner.
  */
-const riderTile = (def: string, finish: Extract<Tile, { kind: "rider" }>["finish"] = decoyFinish()): Tile => ({ kind: "rider", def, finish });
+const riderTile = (def: string, finish: Extract<Tile, { kind: "rider" }>["finish"] = decoyFinish()): Tile => ({ kind: "rider", def, pawn: true, finish });
 
 /** The crate's strip: presents by the odds, Fischer Random and the rider tile a little more often than they land (to tease). */
 const presentTile = (crate: CrateDef) => (): Tile => {
@@ -1405,7 +1406,7 @@ const itemTile = (crate: CrateDef) => {
  * One strip tile, drawn again only when its own tile changes (Nov 27, the smoother opening): the server's answer changes only the
  * winning tile, so the other 45 (and their 45 blurred copies) aren't redrawn on the frames just before the spin.
  */
-const TileView = memo(TileDrawing, (a, b) => a.tile === b.tile && a.look === b.look);
+export const TileView = memo(TileDrawing, (a, b) => a.tile === b.tile && a.look === b.look);
 function TileDrawing({ tile, look }: { tile: Tile; look: CrateLook }) {
   if (tile.kind === "rider") {
     return (
@@ -1413,10 +1414,10 @@ function TileDrawing({ tile, look }: { tile: Tile; look: CrateLook }) {
         <span class="rider-dark" />
         <span class="rider-art">
           <span class="rider-fill">
-            <ItemArt def={tile.def} finish={tile.finish} />
+            <ItemArt def={tile.def} finish={tile.finish} bare={!tile.pawn} />
           </span>
           <span class="rider-shade">
-            <ItemArt def={tile.def} finish={tile.finish} />
+            <ItemArt def={tile.def} finish={tile.finish} bare={!tile.pawn} />
           </span>
           <span class="rider-flash" />
         </span>
@@ -1454,6 +1455,10 @@ function TileDrawing({ tile, look }: { tile: Tile; look: CrateLook }) {
   );
 }
 
+/**
+ * Opening a crate: the server rolls, the strip spins to a tier's present, which unwraps straight to the reveal; or
+ * to Fischer Random, which gets its banner and a second spin among its items before the reveal.
+ */
 /**
  * Each boss's own crate, as its shop room draws it on the counter, by its boss's id (Eric, Dec 6): its first idle frame, baked to a small
  * picture by scripts/bake-boss-crates.ts (a few hundred bytes each, so the Crates tab never loads a room's art for it).
@@ -1762,6 +1767,7 @@ export function CrateOpening({
               land={STRIPS.crate.land}
               tile={(i) => <TileView tile={one[i]!} look={crate.look} />}
               ending={result ? (fischer ? "none" : rider ? "beam" : "box") : null}
+              pull
               rider={rider}
               path={strips?.path}
               tier={result && !fischer ? tier : null}
@@ -1802,6 +1808,7 @@ export function CrateOpening({
               item={art}
               cardClass={revealClass(result!.item)}
               cardBody={details}
+              pull
               go={stage === "spin2" && twoReady}
               hidden={stage !== "spin2"}
               onShown={() => setTwoUp(true)}
@@ -2566,3 +2573,5 @@ function DeleteDialog({ stack, wornId, onClose }: { stack: ItemStack; wornId: st
     </div>
   );
 }
+
+export { crateDef };

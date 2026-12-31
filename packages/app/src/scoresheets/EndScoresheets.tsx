@@ -29,13 +29,14 @@ export interface SheetMoved {
 const movedBy = new WeakMap<object, Promise<SheetMoved[]>>();
 
 /** The copies you wear now (your inventory's), each with its etchings. */
-function wornEtched(): ItemInstance[] {
+function wornEtched(): { it: ItemInstance; id: string }[] {
   const l = account().profile?.locker;
   const s = l?.scoresheets;
   if (!l || !s) return [];
   return Object.values(l.equipped)
     .map((id) => l.items.find((i) => i.id === id))
-    .filter((it): it is ItemInstance => !!it && !!s.etchings[it.id]?.length);
+    .filter((it): it is ItemInstance => !!it && !!s.etchings[it.id]?.length)
+    .map((it) => ({ it, id: it.id }));
 }
 
 /**
@@ -50,7 +51,7 @@ export function scoresheetsMovedBy(grant: object, game: string): Promise<SheetMo
   p = fetchEtchings(game)
     .then(({ etchings: now, added }) => {
       noteEtchings(now);
-      return worn.flatMap((it) => {
+      return worn.flatMap(({ it }) => {
         // (Each count as this game left it: what a later game added since is off, or it could say this one reached a round number.)
         const on = (now[it.id] ?? [])
           .filter((e) => etchingDef(e.etching))
@@ -83,7 +84,7 @@ export function useScoresheetsMoved(grant: object | null | undefined, game: stri
 }
 
 /** The popup: every worn item this game counted on, with its etchings, each count with this game's +N. */
-function ScoresheetsPopup({ moved, onClose }: { moved: readonly SheetMoved[]; onClose: () => void }) {
+export function ScoresheetsPopup({ moved, onClose }: { moved: readonly SheetMoved[]; onClose: () => void }) {
   // (A layout effect and its own Escape, heard first, as the Inventory's dialogs'.)
   useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopImmediatePropagation(), onClose());

@@ -12,9 +12,9 @@ import { canvas, toGrid } from "./paint.ts";
 import { lieDown, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
 import { chromaLooks } from "./champion-chromas.ts";
-import { hash, likeKing } from "./champion-frames.ts";
+import { likeKing } from "./champion-frames.ts";
 
-const REINA_PALETTE = {
+export const REINA_PALETTE = {
   k: "#0d0a14", // outline
   a: "#fffdf2", // jacket and boots, light to dark (the black look swaps these four)
   b: "#efe6d2",
@@ -69,7 +69,7 @@ const REINA_PALETTE = {
 } as const;
 
 /** Black: her jacket, boots and cape turn to night. */
-const REINA_BLACK = { a: "#7d7896", b: "#524d68", c: "#373347", d: "#23202f", x: "#e7e0ee", X: "#b9aec8", w: "#7f7492" } as const;
+export const REINA_BLACK = { a: "#7d7896", b: "#524d68", c: "#373347", d: "#23202f", x: "#e7e0ee", X: "#b9aec8", w: "#7f7492" } as const;
 
 type Pt = readonly [number, number];
 const { x: OX, y: OY, size: SIZE } = GOD_KING_BOX;
@@ -447,6 +447,12 @@ function figure(p: Pose): Layer[] {
 
 // ---- Her magic, as specks: straight and diagonal lines of light, a queen's moves.
 
+/** Deterministic noise (no trig, so every browser draws the same pixels). */
+function hash(a: number, b: number): number {
+  let h = Math.imul(a + 7, 374761393) ^ Math.imul(b + 13, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
 const speck = (x: number, y: number, k: string): Speck => [OX + rounded(x), OY + rounded(y), k];
 /** The eight ways a queen moves, straight ones first. */
 const QUEEN: readonly Pt[] = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]];

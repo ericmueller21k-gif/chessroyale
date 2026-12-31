@@ -5,10 +5,9 @@
  * They're built from his storm: thunder (`clap`: a tearing crack; `rumble`: the roll after it), electricity (`crackle`: a hum that spits),
  * wind (`gale`: air that whistles as it rises), and his voice, a deep old man's grunts with no words in them (`grunt`: ninja-sounds.ts's `cry`).
  */
-import { at, finish, leveled, type Made, mix } from "./champion-made.ts";
 import type { ChampionCue, ChampionSounds } from "./champion-voices.ts";
 import { echo, env, falling, highpass } from "./god-king-made.ts";
-import { cry, drum, puff, swish } from "./ninja-sounds.ts";
+import { at, cry, drum, finish, leveled, mix, puff, swish, type Made } from "./ninja-sounds.ts";
 import { bandpass, noise, rng, type Voice } from "./synth.ts";
 
 // ---- Building blocks. Each takes the time `t` and is called once per sample, in order. ----

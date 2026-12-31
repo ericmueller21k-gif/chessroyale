@@ -21,7 +21,7 @@
  * hidden, stops it the same way) and stops the loop. Each end takes `DECLICK_S`, no more: a bare cut mid-wave clicks (the dozer's
  * loop begins at -0.19, its samples step 0.005 apart).
  */
-import { RIDE_SOUND, hunchessBase, type RideLoopSound } from "@chessroyale/core";
+import { RIDE_SOUND, hunchessBase, type RideLoopSound, type RideStepSound } from "@chessroyale/core";
 import { gameBus, isMuted, isPageHidden, loadAudioFile, onAudioRebuilt, onMuteChange } from "./sound.ts";
 import { RIDE_CELLS } from "./town/ride-cells.ts";
 import { BIRDIE_RIDE_LOOP, birdieSound } from "./characters/birdie-sounds.ts";
@@ -32,7 +32,7 @@ export const RIDE_LOOP = { start: 0.1, end: 1.1 } as const;
  * The loops made in code (RIDE_SOUND's `synth`), never a file: each its samples at a sample rate and where it loops (s). Birdie's Train:
  * his own medium train run (birdie-sounds.ts; Eric, Nov 18: a boss's sounds are his own).
  */
-const SYNTHS: Readonly<Record<NonNullable<RideLoopSound["synth"]>, { samples: (rate: number) => Float32Array; loop: { start: number; end: number } }>> = {
+export const SYNTHS: Readonly<Record<NonNullable<RideLoopSound["synth"]>, { samples: (rate: number) => Float32Array; loop: { start: number; end: number } }>> = {
   birdie: { samples: (rate) => birdieSound(BIRDIE_RIDE_LOOP.run, rate), loop: BIRDIE_RIDE_LOOP },
 };
 /**
@@ -42,7 +42,7 @@ const SYNTHS: Readonly<Record<NonNullable<RideLoopSound["synth"]>, { samples: (r
 export const SYNTH_RATE = 48000;
 /** Where a loop ride's loop runs (s): its synth's, or every file's. */
 const loopOf = (s: RideLoopSound) => (s.synth ? SYNTHS[s.synth].loop : RIDE_LOOP);
-const rideSoundFile = (id: string) => `/sounds/rides/${id}.wav`;
+export const rideSoundFile = (id: string) => `/sounds/rides/${id}.wav`;
 /** A loop's start and stop (s): its level up from 0 or down to it this fast, so neither clicks; the Sound switch's too. */
 export const DECLICK_S = 0.03;
 

@@ -15,7 +15,7 @@ import { GOD_KING, GOD_KING_BLACK, GOD_KING_BOX, GOD_KING_PALETTE, GOD_KING_PORT
 import { chromaLooks } from "./champion-chromas.ts";
 import { likeKing } from "./champion-frames.ts";
 
-const GOD_QUEEN_PALETTE = {
+export const GOD_QUEEN_PALETTE = {
   // (His armor a-d, gold y g G h, blue u U v, cape m M n N, fire, embers, drops and shadow.)
   ...GOD_KING_PALETTE,
   l: "#fff3b0", // the skirt's and the cape's trim: his gold, on keys of its own for the chromas
@@ -120,6 +120,7 @@ const WING = ["y...", "gy..", "gPy.", ".gPy", ".GPg", "..Gg"];
 
 /** Which way her hair, skirt and cape go: standing, thrown back as she lunges, streaming up as she drops, trailing down as she leaps. */
 type Flow = "rest" | "swept" | "up" | "trail";
+const FLOWS: readonly Flow[] = ["rest", "swept", "up", "trail"];
 /** Her hair behind her, the locks on her right (our left) lighter. */
 const HAIR: Record<Flow, readonly (readonly [pts: readonly Bend[], ramp: string])[]> = {
   rest: [

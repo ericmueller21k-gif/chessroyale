@@ -49,11 +49,12 @@ import "../trade.css";
  * again only when it moved. Every refusal reads the trade again too, so the page always shows the trade as the server has it.
  */
 
+/** The page's numbers' day, in the player's own time zone. */
 /** A day over a copy's picture: "Dec 30", and in another language its digits ("30/12"), as the month's name wouldn't fit ("30 de dez."). */
 const shortDay = (at: number) => new Date(at).toLocaleDateString(locale(), { month: lang() === "en" ? "short" : "numeric", day: "numeric" });
 
 /** Why a copy of yours can't go in now, or null: it can. */
-function heldLabel(id: string, holds: TradeHolds): string | null {
+export function heldLabel(id: string, holds: TradeHolds): string | null {
   if (isAdminCopy(id)) return t("trades.never");
   if (!(id in holds)) return null;
   const at = holds[id];
@@ -434,10 +435,11 @@ export function TradeLayer({ id, framed, onClose }: { id: string; framed: boolea
     }, TRADES.pollMs);
     return () => clearInterval(timer);
   }, [id, status]);
-  const act = async (fn: () => Promise<{ trade: TradeView; done?: boolean }>) => {
+  const act = async (fn: () => Promise<{ trade: TradeView; done?: boolean }>, after?: (r: { trade: TradeView; done?: boolean }) => void) => {
     setBusy(true);
     try {
       const r = await fn();
+      after?.(r);
       await load();
       if (r.done) play("menuSelect");
     } catch (e) {

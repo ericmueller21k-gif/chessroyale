@@ -216,7 +216,7 @@ interface Pending {
   power: PowerEventKind;
 }
 /** One turn's reaction, decided as the turn begins. */
-interface Plan {
+export interface Plan {
   cue: ReactCue;
   words: boolean;
   /** The power it answers, and the one the God King may have his own line for. */

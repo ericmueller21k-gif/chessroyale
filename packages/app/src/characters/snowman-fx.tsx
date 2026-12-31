@@ -3,7 +3,6 @@
  * the square, and three for a strike, each bigger than the last, the third burying the boss's king in a drift. Pixel art like the rest of
  * him; his snow is white in every chroma (snowman.ts).
  */
-import { hash } from "./champion-frames.ts";
 import type { ChampionFx, FxAt } from "./champion-fx.tsx";
 import { inEllipse, canvas, shade, type Canvas } from "./paint.ts";
 
@@ -26,6 +25,11 @@ function art(cells: Canvas): Art {
     }
   return [...paths];
 }
+const hash = (a: number, b: number) => {
+  let h = Math.imul(a + 7, 374761393) ^ Math.imul(b + 13, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
 /** A round of snow with an outline, `r` pixels to its edge; `lobes`: how far its edge runs in and out (0: a ball). */
 function paint(r: number, lobes: number): Art {
   const n = 2 * r + 3;

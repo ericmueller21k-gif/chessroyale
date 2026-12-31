@@ -12,9 +12,9 @@ import { canvas, edge, fromGrid, inEllipse, line, poly, shade, toGrid } from "./
 import { lazyAnim, lieDown, partSize, partsOnUse, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
 import { chromaLooks } from "./champion-chromas.ts";
-import { hash, likeKing } from "./champion-frames.ts";
+import { likeKing } from "./champion-frames.ts";
 
-const STORM_WIZARD_PALETTE = {
+export const STORM_WIZARD_PALETTE = {
   k: "#100f1c", // outline
   a: "#7ba0f2", // robes and hat, light to dark (the black look swaps these four)
   b: "#4468cf",
@@ -56,7 +56,7 @@ const STORM_WIZARD_PALETTE = {
 } as const;
 
 /** His own secondary: silver robes and a dark cloak, far from every chroma (the charcoal before was close to Pearl's plum gray). */
-const STORM_WIZARD_BLACK = { a: "#dfe5f0", b: "#a9b2c4", c: "#7d869b", d: "#555d71", p: "#3b4256", P: "#2a3040", q: "#1b1f2b" } as const;
+export const STORM_WIZARD_BLACK = { a: "#dfe5f0", b: "#a9b2c4", c: "#7d869b", d: "#555d71", p: "#3b4256", P: "#2a3040", q: "#1b1f2b" } as const;
 
 type Pt = readonly [number, number];
 const { x: OX, y: OY, size: SIZE } = GOD_KING_BOX;
@@ -515,6 +515,12 @@ function figure(p: Pose): { layers: Layer[]; specks: Speck[] } {
 
 // ---- His storm: lightning, clouds, wind and rain. Specks are drawn before him; a `backdrop` behind.
 
+/** Deterministic noise, 0 to 1. */
+export function hash(a: number, b: number): number {
+  let h = Math.imul(a + 7, 374761393) ^ Math.imul(b + 13, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
 const speck = (x: number, y: number, k: string): Speck => [OX + Math.round(x), OY + Math.round(y), k];
 /** Specks as a part drawn behind him, painted once a `name`. */
 function backdrop(name: string, make: () => readonly Speck[], outline = false): Layer {

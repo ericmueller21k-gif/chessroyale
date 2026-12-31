@@ -32,8 +32,8 @@ const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 // ---------------- Reading the game ----------------
 
 /** A pop on its way: the core pop and a key of its own. */
-type ShownPop = EtchPop & { key: number };
-interface DuelEtchings {
+export type ShownPop = EtchPop & { key: number };
+export interface DuelEtchings {
   /** The pop showing in each side's strip (null: none). */
   pop: Record<Color, ShownPop | null>;
   /** A pop has had its time: the next one in that strip, if any. */

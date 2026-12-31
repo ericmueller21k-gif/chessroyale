@@ -3,7 +3,7 @@
 // kit: ./kit.ts and ../item-paint.tsx), its id ("birdie-train", the item's, as every ride's drawing) and its tier (the art's
 // placeholder "legendary": every ride is Mythic). The art's notes are its summaries there. Notes: docs/areas/shop.md, "Rides".
 import type { RiderDraft, RiderProps } from "./kit.ts";
-import { Region, LINE, lw, type Paint } from "../item-paint.tsx";
+import { Region, LINE, lw, darken, type Paint } from "../item-paint.tsx";
 
 // Fixed colors: Birdie's train.
 const ROOF = "#2f2b38";

@@ -13,11 +13,11 @@
  */
 import { canvas, toGrid, type Canvas } from "./paint.ts";
 import { chromaLooks } from "./champion-chromas.ts";
-import { hash, likeKing } from "./champion-frames.ts";
+import { likeKing } from "./champion-frames.ts";
 import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
 import { lazyAnim, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 
-const TURTLE_PALETTE = {
+export const TURTLE_PALETTE = {
   k: "#120d16", // outline
   a: "#c9f28e", // skin, light to dark
   b: "#8fd45c",
@@ -55,7 +55,7 @@ const TURTLE_PALETTE = {
 } as const;
 
 /** His own secondary colors: the castle at night, and a gold flag. Everything else stays. */
-const TURTLE_BLACK = { 1: "#7c86a6", 2: "#555e7e", 3: "#3a4160", 4: "#232840", 5: "#3a4160", 6: "#7c86a6", 7: "#555e7e", 8: "#3a4160", t: "#ffe08a", T: "#f2b632", u: "#b97a1c", U: "#754812" } as const;
+export const TURTLE_BLACK = { 1: "#7c86a6", 2: "#555e7e", 3: "#3a4160", 4: "#232840", 5: "#3a4160", 6: "#7c86a6", 7: "#555e7e", 8: "#3a4160", t: "#ffe08a", T: "#f2b632", u: "#b97a1c", U: "#754812" } as const;
 
 type Pt = readonly [number, number];
 const { y: OY, size: SIZE } = GOD_KING_BOX;
@@ -63,6 +63,12 @@ const { y: OY, size: SIZE } = GOD_KING_BOX;
 const ASIDE = 1;
 const OX = GOD_KING_BOX.x + ASIDE;
 const round = Math.round;
+/** Deterministic noise (no trig, so every browser draws the same pixels). */
+function hash(a: number, b: number): number {
+  let h = Math.imul(a + 7, 374761393) ^ Math.imul(b + 13, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
 
 // ---- Painting. Everything is placed in his square's pixels: (0, 0) its top left corner, the ground at 59.
 

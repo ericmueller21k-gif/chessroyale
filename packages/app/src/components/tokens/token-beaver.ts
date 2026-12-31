@@ -87,6 +87,13 @@ const head = paint(9, 12, 22, 18, (x, y) => {
   return t < -0.5 ? "u" : t > 0.5 ? "R" : "r";
 });
 
+// Whiskers: pale lines out past the cheeks.
+const whisk = paint(6, 21, 28, 5, (x, y) => {
+  const ok = (y === 23 || y === 25) && ((x >= 9 && x <= 10) || (x >= 29 && x <= 30));
+  if (!ok) return null;
+  return "M";
+});
+
 // The orange hard hat: a dome with a raised ridge, a wide brim.
 const hat = paint(8, 5, 24, 11, (x, y) => {
   if (y === 14 || y === 15) {

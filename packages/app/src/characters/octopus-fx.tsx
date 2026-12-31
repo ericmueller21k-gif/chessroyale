@@ -4,11 +4,19 @@
  * from above, all eight arms slapping down. The cracks fade with the hit: nothing stays on the board. Pixel art like the rest of him, in his
  * skin's and his drill's colors as he wears them (octopus.ts). Only the drill shakes, and not with reduced motion.
  */
-import { hash } from "./champion-frames.ts";
-import { art, type Art, fade, picture } from "./champion-art-fx.tsx";
 import type { ChampionFx, FxAt } from "./champion-fx.tsx";
 import { DRILL } from "./octopus.ts";
 
+/** A picture as one SVG path per color, a unit a pixel, its middle at (0, 0). */
+type Art = readonly (readonly [key: string, d: string])[];
+function art(rows: readonly string[]): Art {
+  const [w, h] = [Math.max(...rows.map((r) => r.length)), rows.length];
+  const paths = new Map<string, string>();
+  rows.forEach((row, y) => {
+    for (const { 0: run, index: x } of row.matchAll(/([^.])\1*/g)) paths.set(run[0]!, `${paths.get(run[0]!) ?? ""}M${x - w / 2} ${y - h / 2}h${run.length}v1h${-run.length}z`);
+  });
+  return [...paths];
+}
 /** The same with a dark line round it, as his parts have. */
 function outlined(rows: readonly string[]): string[] {
   const at = (x: number, y: number) => rows[y]?.[x] ?? ".";
@@ -23,6 +31,11 @@ function outlined(rows: readonly string[]): string[] {
 const once = <T,>(make: () => T) => {
   let made: T | undefined;
   return () => (made ??= make());
+};
+const hash = (a: number, b: number) => {
+  let h = Math.imul(a + 7, 374761393) ^ Math.imul(b + 13, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 };
 
 const drillArt = once(() => art(outlined(DRILL)));
@@ -100,6 +113,8 @@ const crack = (n: number): Art => {
 };
 const CRACKS = [0, 1, 2].map((n) => once(() => crack(n)));
 
+const picture = (a: Art, colors: FxAt["colors"]) => a.map(([k, d]) => <path key={k} d={d} fill={colors[k]} />);
+const fade = (t: number, from: number, to: number) => Math.max(0, Math.min(1, (to - t) / (to - from)));
 /** A square bit `s` wide at (x, y) from the target's middle, unless it would be off the board. */
 const bit = (key: number, x: number, y: number, s: number, color: string, { at, u, board, colors }: FxAt) =>
   board && (at.x + x * u < board.x || at.x + (x + s) * u > board.x + 800 * u || at.y + y * u < board.y || at.y + (y + s) * u > board.y + 800 * u) ? null : (

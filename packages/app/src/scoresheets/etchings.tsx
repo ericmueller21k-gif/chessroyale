@@ -5,9 +5,9 @@
  * Forge all draw these.
  */
 import { useRef } from "preact/hooks";
-import { TRACKERS, etchingDef, slotsUsed, type EtchCounts, type EtchStat, type EtchTier, type Mover, type Taken } from "@chessroyale/core";
+import { CRATE_SLOT, TRACKERS, etchingDef, slotsUsed, type EtchCounts, type EtchStat, type EtchTier, type Mover, type Taken } from "@chessroyale/core";
 import type { EtchingView } from "../account.ts";
-import { FitWords, useFitLines } from "../components/Fit.tsx";
+import { Fit, FitWords, useFitLines } from "../components/Fit.tsx";
 import { Glyph } from "../components/Glyph.tsx";
 import { inEnglish, num, t, type Key } from "../i18n/index.ts";
 import { rich } from "../i18n/rich.ts";
@@ -32,8 +32,8 @@ const TAKEN_IMG: Record<Taken, string> = { pawn: bp, knight: bn, bishop: bb, roo
 const MOVER_IMG: Record<Mover, string> = { pawn: wp, knight: wn, bishop: wb, rook: wr, queen: wq, king: wk };
 
 /** The tier's little cut gem (its color; Transcendent's a prism). */
-export function TierGem({ tier }: { tier: EtchTier }) {
-  return <span class={`ss-gem ss-gem-${tier}`} style={{ "--gem": TIER_COLOR[tier], width: "12px", height: "12px" }} aria-hidden="true" />;
+export function TierGem({ tier, size = 12 }: { tier: EtchTier; size?: number }) {
+  return <span class={`ss-gem ss-gem-${tier}`} style={{ "--gem": TIER_COLOR[tier], width: `${size}px`, height: `${size}px` }} aria-hidden="true" />;
 }
 
 /** An etching's mark: the game's own pieces (a dark piece taken; a light piece with "×" that took), a bit of notation, or a glyph. */
@@ -80,6 +80,9 @@ export function EtchMark({ stat }: { stat: EtchStat }) {
     </span>
   );
 }
+
+/** A copy's etchings with what a game added to each (the end page's +N), by the etching's own id. */
+export type EtchPlus = Readonly<Record<string, EtchCounts>>;
 
 /** One of a Transcendent's three counts, "4,102 moves". */
 const Count = ({ k, n }: { k: Key; n: number }) => <FitWords words={t(k, { n, shown: num(n) })} en={inEnglish(k, { n, shown: "\0" })} drawn={rich(k, { shown: <b>{num(n)}</b> }, { n })} />;
