@@ -225,6 +225,7 @@
   "results.xpShort": "Pas d'XP : la partie a fini avant le coup {n}.",
   "results.xpResigned": "Pas d'XP : abandon avant le coup {n}.",
   "results.xpLeft": "Pas d'XP : exclusion de la partie.",
+  "results.xpBotSeat": "Pas d'XP : un bot a pris ta place.",
   "results.xpGuest": "Connectez-vous pour gagner de l'XP.",
   "results.xpTest": "Pas d'XP : partie de test.",
   "results.xpBanned": "Pas d'XP : ce compte est banni.",

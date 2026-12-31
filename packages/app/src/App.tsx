@@ -4474,7 +4474,8 @@ export function App() {
     return (
       <PlayedIn value={playedMatch(match)}>
         {phaseScreen(match, actions)}
-        {actions.why?.open && <WhyCut match={match} onClose={() => actions.why?.set(false)} />}
+        {/* (Open as the match ends, it goes: the results play their rewards. Dec 31.) */}
+        {actions.why?.open && match.phase.kind !== "results" && <WhyCut match={match} onClose={() => actions.why?.set(false)} />}
       </PlayedIn>
     );
   }
