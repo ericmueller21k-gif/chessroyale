@@ -853,6 +853,8 @@ export class NetMatch implements GameView {
         this.botsOff = !!m.botsOff;
         this.modeRanked = !!m.ranked;
         this.party = m.party ?? null;
+        // (Back in a match: the votes it had without this page, for the cuts' countdown and the end page's words.)
+        if (m.voted) this.settings = { ...this.settings, ...m.voted };
         if (!m.started && this.phase.kind !== "lobby") this.phase = { kind: "lobby" };
         // A raid's lobby: Maia's files ahead on a device that may play the boss with it.
         if (this.settings.raid) this.maiaAhead();

@@ -959,6 +959,8 @@ export type ServerMessage = { now: number } & (
        * doesn't send it.
        */
       ranked?: true;
+      /** To someone (re)connecting: what this match's votes have changed so far, which a page learns only from each vote's own result. */
+      voted?: Partial<Settings>;
     }
   /**
    * Can't join (or play on). `ended`: the match is over (or long gone), so the app goes home with a note. `banned`:
