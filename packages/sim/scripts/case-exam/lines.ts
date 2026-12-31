@@ -104,12 +104,15 @@ function replaced(l: Line, fen: string, j: Ply, move: string): Ply | null {
   return m && { ...j, m, scores };
 }
 
-/** A line as a reader sees it: only these fields, prices worked out one way for everybody, Maia at the review's level when there is one. */
-export function ready(l: Line, p: number): Line {
+/**
+ * A line as a reader sees it, their `n`-th: only these fields, prices worked out one way for everybody, Maia at the review's level when
+ * there is one. Everybody plays three games a day: engine users are planted in the most active players' games, which must not show.
+ */
+export function ready(l: Line, p: number, n: number): Line {
   const lv = [...new Set([...l.lv, l.level, ...(l.top !== undefined ? [l.top] : [])])].sort((a, b) => a - b);
   const mine = l.side === "w" ? 0 : 1;
   return {
-    p, n: l.n, day: l.day, tc: l.tc, speed: l.speed, side: l.side, rating: Math.round(l.rating), opp: Math.round(l.opp), score: l.score, rd: Math.round(l.rd),
+    p, n, day: Math.round((100 * n) / 3) / 100, tc: l.tc, speed: l.speed, side: l.side, rating: Math.round(l.rating), opp: Math.round(l.opp), score: l.score, rd: Math.round(l.rd),
     then: l.then === null ? null : Math.round(l.then), level: l.level, above: l.above,
     ...(l.top !== undefined ? { top: l.top, topAbove: !!l.topAbove } : {}),
     lv, term: l.term, moves: l.moves.map((m, i) => (i % 2 === mine ? m : "")), think: l.think, clock: l.clock,

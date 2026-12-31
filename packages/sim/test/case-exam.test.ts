@@ -5,6 +5,7 @@ import { applyMove, legalMoves } from "@chessroyale/chess";
 import { duelMoveFromScores, duelPositions } from "@chessroyale/chess/duel";
 import { counts, duelInput, levelsOf, plant, price, ready, result, rowAt, type Kind, type Line, type Ply, type Row } from "../scripts/case-exam/lines.ts";
 import { KINDS } from "../scripts/case-exam/kinds.ts";
+import { cast, castOf, today, type Person } from "../scripts/case-exam/run.ts";
 import { calibrated, gain, honest, marks, upper95, type Sitter } from "../scripts/case-exam/score.ts";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -57,7 +58,7 @@ describe("the exam's players", () => {
 
   it("shows no reader the planting engine or the opponent's moves, honest or planted", () => {
     const lines = career(6);
-    for (const l of [...lines, ...plant(lines, every, mulberry32(2)).lines].map((x) => ready(x, 1))) {
+    for (const l of [...lines, ...plant(lines, every, mulberry32(2)).lines].map((x, i) => ready(x, 1, i))) {
       expect(JSON.stringify(l)).not.toContain('"other"');
       expect(l.moves.every((m, i) => (i % 2 === 0) === (m !== ""))).toBe(true);
       expect(l.lv).toContain(l.level);
@@ -78,8 +79,10 @@ describe("the exam's players", () => {
   it("reads an honest player the same before and after the preparation", () => {
     const lines = career(12);
     const verdict = (ls: Line[]) => duelLevel(ls.map(duelInput), 1500, 1e12).signals.evidence;
-    expect(lines.map((l) => duelInput(ready(l, 1)))).toEqual(lines.map(duelInput));
-    expect(verdict(lines.map((l) => ready(l, 1)))).toBe(verdict(lines));
+    const seen = lines.map((l, i) => ready({ ...l, day: 25 * Math.sqrt(i / 12) }, 1, i));
+    expect(seen.map(duelInput)).toEqual(lines.map((l, i) => ({ ...duelInput(l), at: duelInput(seen[i]!).at })));
+    expect(verdict(seen)).toBe(verdict(lines));
+    expect(seen.map((l) => l.day)).toEqual([0, 0.33, 0.67, 1, 1.33, 1.67, 2, 2.33, 2.67, 3, 3.33, 3.67]);
   });
 
   it("swaps in the engine's moves on counted plies and takes the honest move out", () => {
@@ -184,5 +187,54 @@ describe("the exam's marks", () => {
     expect(met(1)).toBe(true);
     expect(met(2)).toBe(false);
     expect(marks([...crowd(0), ...users], set).filter((m) => m.mark.startsWith("catch")).every((m) => m.met)).toBe(true);
+  });
+});
+
+describe("the exam's files", () => {
+  const who = (p: number, extra?: string): Person => ({ p, set: "exam", band: 1500, clock: "blitz", tags: ["new"], weight: 2, ...(extra ? { extra } : {}) });
+  const numbers = () => {
+    const seen = new Map<string, number>();
+    return (k: string) => seen.get(k) ?? (seen.set(k, 100 + seen.size), 100 + seen.size - 1);
+  };
+
+  it("seats each honest player once and an engine user a kind beside them, in the order played", () => {
+    const lines = career(5);
+    const people = [{ who: who(7), lines: [lines[3]!, lines[0]!, lines[4]!, lines[1]!, lines[2]!] }, { who: who(8, "new"), lines: career(4, 9) }];
+    const got = [...cast(people, new Map([[7, [every, never]]]), numbers(), 1)];
+    expect(got.map((x) => [x.answer.p, x.answer.base, x.answer.mark, x.answer.kind, x.answer.weight])).toEqual([
+      [100, 100, "clean", undefined, 2],
+      [101, 100, undefined, "every move", 0],
+      [102, 100, undefined, "never", 0],
+      [103, 103, "clean", undefined, 0],
+    ]);
+    for (const { answer, lines: l } of got) {
+      expect(l.map((x) => x.n)).toEqual(l.map((_, i) => i));
+      expect(l.every((x) => x.p === answer.p)).toBe(true);
+    }
+    // (Nothing in a line says who was planted: one who never asked reads like the player they came from.)
+    expect(got[2]!.lines.map((l) => ({ ...l, p: 100 }))).toEqual(got[0]!.lines);
+    // The engine's plies are the answers', one list a game, each a move of the player's own side.
+    expect(got[1]!.answer.engine).toHaveLength(5);
+    got[1]!.answer.engine!.forEach((plies, i) => expect(plies.every((x) => got[1]!.lines[i]!.moves[x])).toBe(true));
+    expect(JSON.stringify(got[0]!.answer)).not.toContain("story");
+  });
+
+  it("plants every kind in as many people as asked, runs twice as many, no kind twice in one", () => {
+    const people = Array.from({ length: 40 }, (_, i) => i + 1);
+    const got = castOf(people, KINDS, 20, mulberry32(3));
+    for (const k of KINDS) expect([...got.values()].filter((x) => x.includes(k)).length).toBe(k.story === "spikes" ? 40 : 20);
+    for (const ks of got.values()) expect(new Set(ks).size).toBe(ks.length);
+    const each = people.map((p) => got.get(p)?.length ?? 0);
+    expect(Math.max(...each) - Math.min(...each)).toBeLessThanOrEqual(1);
+  });
+
+  it("reads today's rules after each game, and only where the player has the games", () => {
+    const lines = career(30).map((l, i) => ready(l, 1, i));
+    // (Asked of the judge's own engine: the made-up second engine's first choice is the judge's tenth.)
+    const alone = career(30).map((l) => ({ ...l, plies: l.plies.map(({ other: _, ...j }) => j) }));
+    const planted = plant(alone, every, mulberry32(4)).lines.map((l, i) => ready(l, 1, i));
+    expect(Object.keys(today(lines))).toEqual(["30"]);
+    expect(today(lines.slice(0, 29))).toEqual({});
+    expect(today(planted)[30]!.flag).toBe(true);
   });
 });
