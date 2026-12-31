@@ -3,11 +3,11 @@ import type { CardDef } from "../types.ts";
 import { registerCards } from "../registry.ts";
 import { CARD_ROWS } from "./cards.ts";
 import { packTools } from "./packs.ts";
-import { costOf } from "./price.ts";
+import { priced } from "./price.ts";
 
-export const CARDS: readonly CardDef[] = CARD_ROWS.map((row) => ({ ...row, cost: costOf(row) }));
+export const CARDS: readonly CardDef[] = priced(CARD_ROWS);
 registerCards(CARDS);
 
 export const { openPacks, deckProblem, buildDeck, deckFor } = packTools(CARDS);
 export { DECK, PACK, copiesAllowed } from "./packs.ts";
-export { costOf, UNIT } from "./price.ts";
+export { UNIT } from "./price.ts";

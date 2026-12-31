@@ -1,6 +1,7 @@
 import { RUSH } from "@chessroyale/core";
 import { describe, expect, it } from "vitest";
 import { baseDef, botCommands, newBattle, newBotMemory, PIECES, registerCards, step, unitDef, type Battle, type BotSkill, type CardDef, type CardEffect, type PieceId, type RushEvent } from "../src/rush/index.ts";
+import { HEROES, heroOf } from "../src/rush/heroes.ts";
 import { duel, play, spammer, type Outcome, type Sent } from "./rush-duel.ts";
 
 /** Rush's rules: what each piece beats and loses to (the table in docs/areas/rush.md), scoring, cards' parts and the computer. */
@@ -131,6 +132,35 @@ describe("the battle", () => {
     expect(b.sides[0].bar).toBe(5000 + (RUSH.notchSteps + 2) * RUSH.bar.perStep);
     expect(b.units).toHaveLength(0);
   });
+  it("fills the bar faster for pieces past the middle, for both sides alike and up to a most, when that's switched on", () => {
+    const bar = RUSH.bar as { forward: number };
+    const was = bar.forward;
+    const gain = (side: 0 | 1, own: number, more: { kind?: "hero:sumo"; dir?: 1 | -1; back?: true } = {}): number => {
+      const b = newBattle(1, [[], []]);
+      const way = side === 0 ? 1 : -1;
+      for (let i = 0; i < own; i++)
+        b.units.push({ id: 100 + i, side, kind: more.kind ?? "pawn", x: 500 + 1000 * i, y: 4000 + (more.back ? -1500 : 1500) * way, dir: more.dir ?? (way as 1 | -1), dx: 0, hp: 60, maxHp: 60, wind: 99, maxWind: 99, idle: 0, on: [], next: 50 });
+      b.sides[side].bar = 0;
+      step(b, []);
+      return b.sides[side].bar;
+    };
+    try {
+      bar.forward = 0;
+      const plain = gain(0, 0);
+      expect(gain(0, 3)).toBe(plain);
+      bar.forward = 20;
+      for (const side of [0, 1] as const) {
+        expect(gain(side, 0)).toBe(plain);
+        expect(gain(side, 3)).toBe(Math.round((RUSH.bar.perStep * 160) / 100));
+        expect(gain(side, 7)).toBe(gain(side, RUSH.bar.forwardMost));
+        expect(gain(side, 3, { kind: "hero:sumo" })).toBe(plain);
+        expect(gain(side, 3, { back: true })).toBe(plain);
+        expect(gain(side, 3, { dir: side === 0 ? -1 : 1 })).toBe(plain);
+      }
+    } finally {
+      bar.forward = was;
+    }
+  });
   it("ends at the target, and at the whistle for the side ahead; tied, the next to cross wins", () => {
     const b = newBattle(1, [[], []]);
     b.tick = RUSH.endStep - 1;
@@ -179,6 +209,26 @@ describe("the cards' parts", () => {
     expect(with_([{ do: "hero", hero: "sumo", notches: 8 }]).units.at(-1)!.kind).toBe("hero:sumo");
     const un = with_([{ do: "unwind", who: "theirs", where: "board", notches: 9 }]);
     expect(theirs(un)!.wind).toBe(0);
+  });
+  it("takes over the nearest or the best of theirs, never a hero, and turns only as many as it says", () => {
+    registerCards([
+      card("h1", [{ do: "hero", hero: "sumo", notches: 6 }]),
+      card("near", [{ do: "swap", who: "theirs", where: "board", count: 1 }]),
+      card("best", [{ do: "swap", who: "theirs", where: "board", count: 1, best: true }]),
+      card("one", [{ do: "turn", who: "theirs", where: "board", count: 1 }]),
+    ]);
+    const after = (id: string): Battle => {
+      const { b } = play([], [{ piece: "pawn", file: 1 }, { piece: "queen", file: 6, at: 20 }], { steps: 40 });
+      b.sides[1].hand = ["h1"];
+      b.sides[0].hand = [id];
+      step(b, [{ side: 1, do: "card", card: "h1" }]);
+      step(b, [{ side: 0, do: "card", card: id }]);
+      return b;
+    };
+    const mine = (b: Battle) => b.units.filter((u) => u.side === 0).map((u) => u.kind);
+    expect(mine(after("near"))).toEqual(["pawn"]);
+    expect(mine(after("best"))).toEqual(["queen"]);
+    expect(after("one").units.filter((u) => u.dir === 1).map((u) => u.kind)).toEqual(["pawn"]);
   });
   it("stops the other side at a wall until it's worn down", () => {
     const b = with_([{ do: "wall", ranks: 1, steps: 400, hp: 30 }]);
@@ -229,12 +279,50 @@ describe("the cards' parts", () => {
     registerCards([card("h", [{ do: "hero", hero: "sumo", notches: 6 }])]);
     const b = newBattle(1, [["h"], []]);
     step(b, [{ side: 0, do: "card", card: "h" }]);
-    const acted: number[] = [];
-    for (let i = 0; i < 2 * RUSH.hero.every; i++) for (const e of step(b, [])) if (e.e === "acted") acted.push(e.unit);
-    expect(acted).toEqual([1, 1]);
+    const acted: RushEvent[] = [];
+    for (let i = 0; i < 2 * RUSH.hero.every; i++) acted.push(...step(b, []).filter((e) => e.e === "acted"));
+    const said = { e: "acted", unit: 1, side: 0, hero: "sumo", file: 3, trick: heroOf("hero:sumo").trick, units: [] };
+    expect(acted).toEqual([said, said]);
+  });
+  it("gives each hero his own trick, for either side, and says which pieces it reached", () => {
+    const own = Object.keys(HEROES).filter((id) => HEROES[id]!.trick);
+    expect(own).toHaveLength(18);
+    expect(new Set(own.map((id) => JSON.stringify(heroOf(`hero:${id}`).trick.map((e) => ({ ...e, amount: 0, steps: 0 }))))).size).toBeGreaterThanOrEqual(17);
+    for (const id of own)
+      for (const side of [0, 1] as const) {
+        const them = side ? 0 : 1;
+        const hero = heroOf(`hero:${id}`);
+        const [trick] = hero.trick;
+        const b = newBattle(1, [[], []]);
+        registerCards([card("h", [{ do: "hero", hero: id, notches: 6 }])]);
+        b.sides[side].hand = ["h"];
+        b.sides[side].aim = b.sides[them].aim = 3;
+        step(b, [{ side, do: "card", card: "h" }]);
+        const his = b.units[0]!.id;
+        // A pawn of each side on his file, far from him, just before the trick.
+        for (let i = 3; i < hero.every; i++) step(b, []);
+        for (const s of [0, 1] as const) b.sides[s].winding = { piece: "pawn", notches: 4, since: b.tick };
+        step(b, [{ side: 0, do: "send" }, { side: 1, do: "send" }]);
+        const [mine, theirs] = ([side, them] as const).map((s) => b.units.find((u) => u.kind === "pawn" && u.side === s)!) as [Battle["units"][0], Battle["units"][0]];
+        const before = JSON.stringify([mine, theirs, b.sides[side].bar]);
+        const events = step(b, []);
+        const acted = events.find((e) => e.e === "acted")!;
+        const name = `${id}, side ${side}`;
+        expect(acted, name).toMatchObject({ unit: his, side, hero: id, file: 3, trick: hero.trick });
+        const units = acted.e === "acted" ? acted.units : [];
+        if (trick!.do === "wall") expect(b.walls, name).toHaveLength(1);
+        else if (trick!.do === "bar") expect(b.sides[side].bar - JSON.parse(before)[2], name).toBeGreaterThanOrEqual(1000);
+        else if (trick!.do === "send") expect(units, name).toEqual(events.flatMap((e) => (e.e === "sent" ? [e.unit] : [])));
+        else {
+          const helps = "who" in trick! && trick.who === "yours";
+          expect(units.sort(), name).toEqual((helps ? [his, mine.id] : [theirs.id]).sort());
+          const [was, now] = helps ? [JSON.parse(before)[0], mine] : [JSON.parse(before)[1], theirs];
+          expect([now.hp, now.dir, now.on, now.wind > was.wind - 2 && now.wind <= was.wind], name).not.toEqual([was.hp, was.dir, was.on, true]);
+        }
+      }
   });
   it("takes a hero about three quarters of the way, and across with a hand behind it", () => {
-    for (const hero of ["sumo", "dash", "nobody"]) {
+    for (const hero of ["sumo", "birdie", "nobody"]) {
       registerCards([card("h", [{ do: "hero", hero, notches: 8 }])]);
       const run = (hand: boolean): Battle => {
         const b = newBattle(1, [["h"], []]);

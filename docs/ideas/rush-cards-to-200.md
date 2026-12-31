@@ -100,11 +100,11 @@ Decree needs a status that stops turning only (today's shield also stops damage)
 | Discovered Attack | uncommon | Moves your pieces on your file 50% faster for 4 seconds and hits theirs there for 30 damage. |
 | Zugzwang | rare | Freezes every piece on the board for 4 seconds, yours too. |
 | Gambit **\*** | uncommon | Hits your own pieces on your file for 30 damage and adds 4 to your bar. |
-| Blunder **\*** | common | Turns the piece of theirs nearest your edge around. |
+| Blunder | common | Turns the piece of theirs nearest your edge around. |
 | Opening Book | uncommon | Draws 3 cards. |
 | Pawn Shop | uncommon | Sends 1 pawnbroker up your file and adds 1 to your bar. |
 
-Blunder needs a `count` on `turn`, as the side swap has. Gambit needs `damage` that can hit your own side alone.
+Gambit needs `damage` that can hit your own side alone.
 
 ## Upgrades (15, passives)
 
@@ -132,15 +132,15 @@ A second one for each piece, and three for groups.
 
 Gone for the battle once played. Each should swing a battle, and none should decide one by itself.
 
-Checkmate needs a `count` on `turn`. Coup needs the side swap to take the piece worth the most points, and never a hero.
+Checkmate has to beat Omega Funhouse, which turns 4 since Dec 31, so its number goes up or it does something more.
 
 | Card | What it does |
 |---|---|
-| Checkmate **\*** | Turns the 3 pieces of theirs nearest your edge around. |
+| Checkmate | Turns the 3 pieces of theirs nearest your edge around. |
 | Eternal Winter | Freezes every piece of theirs for 4 seconds, and slows them by 30% for 10 seconds. |
 | Grand Parade | Sends 5 pawns up different files, and nothing can hurt any piece of yours for 3 seconds. |
 | Queen's Court | Sends a queen up your file, and nothing can hurt your pieces there for 4 seconds. |
-| Coup **\*** | The strongest piece of theirs on the board joins your side. |
+| Coup | The strongest piece of theirs on the board joins your side. |
 | Deep Pockets | Adds 5 to your bar. |
 
 ## Stronger heroes (6, rare, level 3)

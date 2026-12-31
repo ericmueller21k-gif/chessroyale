@@ -10000,7 +10000,9 @@ export const RUSH = {
     /** How fast it fills at each level, in percent of `perStep`. */
     byLevel: [100, 100, 270],
     /** More of it for the side that's behind, in percent for each point. */
-    behind: 3 },
+    behind: 3,
+    /** More of it for each of a side's pieces past the middle and still facing the other side, in percent, for at most `forwardMost` of them (heroes don't count). */
+    forward: 0, forwardMost: 5 },
   /** Holding a piece pours a notch in this often. The first goes in at the touch. */
   notchSteps: 4,
   /** A stopped piece goes after this many steps. */

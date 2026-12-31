@@ -5,10 +5,11 @@
  *   - Reach: 1 for your file, 2 for 3 files, 3.2 for the whole board (there's more to catch, and it's never all in one place).
  *   - An effect on both sides costs under half of one on theirs alone.
  *   - Pieces a card sends cost a tenth more than winding them would (they come at once).
+ *   - A stronger card of a family always costs at least 1 more than the one below it, and a legendary at least 6.
  *   - A hero is 6, and what he does as he lands is half its own.
  */
 import { RUSH } from "@chessroyale/core";
-import type { CardDef, CardEffect, StatusId } from "../types.ts";
+import type { CardDef, CardEffect, Level, StatusId } from "../types.ts";
 
 /** What 1 on a card's face takes from the bar. */
 export const UNIT = 1000;
@@ -29,7 +30,7 @@ export function worthOf(e: CardEffect): number {
   switch (e.do) {
     case "status": return (STATUS[e.status] ?? 0.5) * (e.steps / 20) * ((e.power ?? 50) / 50) * REACH[e.where] * who(e);
     case "damage": return 1.7 * Math.sqrt(e.amount / PAWN_HP) * REACH[e.where] * who(e);
-    case "turn": return 3.7 * REACH[e.where] * who(e);
+    case "turn": return 3.2 * REACH[e.where] * who(e);
     case "shove": return 0.75 * e.squares * REACH[e.where] * who(e);
     case "pull": return 1.5 + e.steps / 20;
     case "wind": case "unwind": return 0.9 + 0.4 * e.notches * REACH[e.where];
@@ -44,8 +45,23 @@ export function worthOf(e: CardEffect): number {
   }
 }
 
-/** A card's cost from the bar, in thousandths. */
-export function costOf(card: Pick<CardDef, "type" | "effects">): number {
+/** What's taken off at each level: a card has to beat simply sending pieces, and the higher levels come late, when few turns are left. */
+export const LEVEL_PRICE: Record<Level, number> = { 1: 1, 2: 0.87, 3: 0.7 };
+
+/** A card's cost from the bar by what it does, in thousandths. */
+function costOf(card: Pick<CardDef, "type" | "effects" | "tier" | "rarity">): number {
   const pawns = card.effects.reduce((n, e) => n + worthOf(e) * (card.type === "hero" && e.do !== "hero" ? 0.5 : 1), 0);
-  return Math.min(9, Math.max(1, Math.round(pawns))) * UNIT;
+  // (A level 1 hero gets level 2's price, so an early hero is a real choice beside a late one.)
+  const off = LEVEL_PRICE[card.type === "hero" && card.tier === 1 ? 2 : card.tier];
+  return Math.min(9, Math.max(card.rarity === "legendary" ? 6 : 1, Math.round(pawns * off))) * UNIT;
+}
+
+/** Every card with its cost: each strength of a family is at least 1 above the one before it. */
+export function priced(rows: readonly Omit<CardDef, "cost">[]): CardDef[] {
+  const cost = new Map(rows.map((r) => [r, costOf(r)]));
+  for (const r of [...rows].sort((a, b) => a.tier - b.tier)) {
+    const below = rows.filter((x) => x.family === r.family && x.tier < r.tier).map((x) => cost.get(x)!);
+    if (below.length) cost.set(r, Math.max(cost.get(r)!, Math.max(...below) + UNIT));
+  }
+  return rows.map((r) => ({ ...r, cost: cost.get(r)! }));
 }

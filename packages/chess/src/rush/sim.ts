@@ -1,5 +1,5 @@
 import { RUSH } from "@chessroyale/core";
-import { between, countUnits, fileX, homeY, LENGTH, putStatus, rewind, roll, spawn, strike, turnBack, turnHome, WIDTH, zap } from "./acts.ts";
+import { between, countUnits, fileOf, fileX, homeY, LENGTH, putStatus, rewind, roll, spawn, strike, turnBack, turnHome, WIDTH, zap } from "./acts.ts";
 import { runEffects } from "./effects.ts";
 import { heroOf } from "./heroes.ts";
 import { cardDef } from "./registry.ts";
@@ -73,10 +73,15 @@ export function step(b: Battle, commands: readonly Command[]): RushEvent[] {
   return ev;
 }
 
-/** What a step adds to a side's bar: more at each level, and a little more for the side that's behind. */
+/** A side's own pieces past the middle, heroes and turned ones aside. */
+const pastMiddle = (b: Battle, side: Side): number =>
+  b.units.reduce((n, u) => n + (u.side === side && !isHero(u.kind) && !isTurned(u) && (u.y - LENGTH / 2) * forward(side) > 0 ? 1 : 0), 0);
+
+/** What a step adds to a side's bar: more at each level, more for the side that's behind, and more for getting pieces past the middle. */
 function fills(b: Battle, side: Side): number {
   const behind = Math.max(0, b.sides[1 - side]!.points - b.sides[side].points);
-  return Math.round((RUSH.bar.perStep * (RUSH.bar.byLevel[b.level - 1]! + RUSH.bar.behind * behind)) / 100);
+  const ahead = RUSH.bar.forward && RUSH.bar.forward * Math.min(RUSH.bar.forwardMost, pastMiddle(b, side));
+  return Math.round((RUSH.bar.perStep * (RUSH.bar.byLevel[b.level - 1]! + RUSH.bar.behind * behind + ahead)) / 100);
 }
 
 function refill(b: Battle, ev: RushEvent[], side: Side): void {
@@ -235,8 +240,10 @@ function mover(b: Battle, ev: RushEvent[], u: Unit): Mover {
     const hero = heroOf(u.kind);
     if (--u.next! <= 0) {
       u.next = hero.every;
-      ev.push({ e: "acted", unit: u.id });
-      runEffects(b, ev, u.side, Math.floor(u.x / 1000), hero.trick);
+      const file = fileOf(u.x);
+      const acted: RushEvent & { e: "acted" } = { e: "acted", unit: u.id, side: u.side, hero: u.kind.slice("hero:".length), file, trick: hero.trick, units: [] };
+      ev.push(acted);
+      acted.units = runEffects(b, ev, u.side, file, hero.trick).map((v) => v.id);
     }
   }
   return { u, def, going, push, hit, vx, vy, ghost: untouchable(u), line: -1 };
