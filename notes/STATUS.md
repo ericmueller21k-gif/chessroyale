@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 12:00Z.** #1976 merged (317e4851) and LIVE 11:11Z. Main a9dae6d0 clean; main 57e2baeda one retry (boss-bar.spec:63, Moo & Moon: measured during the entrance screen's change) -> #1977 (test only, ab3fc5614) in its run. Champions: claude/rush-champs-stage 3b3c705ba (all of the hunter's list fixed, outer files guarded, switch off); the hunter tries it again at 8 sizes; Rush 17 writes the PR body; then I open it. Sawyer 42% and Big Boy 56% wait for the balance pass after the pieces' round.
+
 - **Dec 31, 11:00Z.** #1975 merged (57e2baeda) and LIVE 10:51Z. #1976 open (claude/rush-feel b14a57fdd: queen's turn-back look, stopped pieces under walkers, Hand's text). Bug hunter's list on the champions version sent to Rush 17 (dead cards after a quick double tap; double tap plays two; outer files cut drawings; five texts); after it: the hunter tries again, my look at 8 sizes, PR. Rush 8 rests until the pieces' round.
 
 - **Dec 31, 10:45Z.** Pieces' round ff4cb9117 (claude/rush-pieces, green, main merged) played by the director and NOT accepted: counters for horses work, but life had been tuned upside down (passed pawn 186, queen 146, king 54; rooks never cross) because of my "cost = points" rule. Taken back. New round ordered (~3 h): life in a natural order first (queen >= 3x pawn, rook >= 2.5x, king >= 1.5x), dash and wandering back, cost and points may differ, looser win goals 35-62%, hard 45-60% against a good player, at most ~4 stopped pieces on the board. Live version stays until then.
