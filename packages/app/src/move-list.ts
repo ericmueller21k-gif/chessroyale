@@ -9,7 +9,7 @@ import { START_FEN, applyMove, type Base } from "@chessroyale/chess";
  *   once per new ply from the position before it and remembered (`PlyCache`), so a screen drawn five times a second never
  *   replays the game (lesson: "Lag that grows with the match"). A move taken back (the God King's Last Stand) or a board
  *   changed between moves (a new base) is noticed and only what changed is worked out again.
- * - `noteTurns` / `turnTimes`: how long each move took, as this device saw it (the boss's think from its turn starting
+ * - `noteTurns`: how long each move took, as this device saw it (the boss's think from its turn starting
  *   to its move landing; the crowd's from the move clock starting to its move being in), and in a raid how many picked
  *   the crowd's move. The game's history has no times, so these are what this device watched; a move played before it
  *   was watching (a reload, a late join) shows none.

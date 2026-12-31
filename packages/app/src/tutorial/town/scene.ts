@@ -1,6 +1,6 @@
 /**
  * The tutorial's small town drawn by the world engine: the camera, the evening, your pawn, the shadow figure and Hollow outside his home
- * (place.ts is what stands where). The screen (TownWalk.tsx) says who walks where; nothing here knows the tutorial's steps.
+ * (place.ts is what stands where). The screen (TownView.tsx) says who walks where; nothing here knows the tutorial's steps.
  * No figure has a shadow drawn under it.
  */
 import { artFacing } from "../../characters/sprites.ts";

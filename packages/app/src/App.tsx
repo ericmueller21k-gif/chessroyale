@@ -692,7 +692,7 @@ export function App() {
   useEffect(() => {
     if (!showAutoChess) setAutoAccept(null);
   }, [showAutoChess]);
-  /** The town square (/town; hidden, nothing links to it yet: slice 1 of Boss raid's town square, docs/areas/town-square.md). */
+  /** The town square (/town; docs/areas/town-square.md). */
   // (Also /tower: the address of a Battle Tower floor's match; a reload there rejoins the floor kept on this device, else the town.)
   const [showTown, setShowTown] = useState(() => location.pathname === "/town" || location.pathname === "/tower");
   /** Inside the Colosseum (/colosseum; the first look, Oct 30: docs/areas/colosseum.md): the town's Colosseum card opens it, Exit goes back to the town. */
@@ -2580,7 +2580,7 @@ export function App() {
   /**
    * Into a Battle Tower floor (tower.ts enterTowerFloor, the only way in): Boss alone's battle with the floor's bosses at its strength
    * (the server's settings: `towerFloor`, `bossIds`), from its start, or rejoined where this device kept it. Its address is /tower, so
-   * a reload rejoins it (`rejoinTower`).
+   * a reload rejoins it.
    */
   const startTowerFloor = async (e: FloorEntry): Promise<boolean> => {
     unlockAudio();
