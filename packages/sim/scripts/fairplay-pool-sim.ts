@@ -33,6 +33,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { FAIRPLAY, RANKED_1V1, glickoUpdate } from "@chessroyale/core";
 import { duelAnchor, duelLevel, duelLockSettings, duelSkip, poolRead, type AntiCheatSettings, type DuelGameInput, type DuelMove, type DuelSettings } from "@chessroyale/anticheat";
+import { STAY_RULES, toward } from "./anticheat-real/release-rule.ts";
 
 /** What the pool sim needs of a bank position (the 1 v 1 sim's `Pos`). */
 export interface PoolPos {
@@ -148,6 +149,8 @@ interface Player {
   normalLog: { opp: number; delta: number }[]; // their normal games' rating changes (for points-back)
   refunded: number;
   lostToCheats: number;
+  /** (RunOpts.stay) Pool games and days in the pool when each rule would first have released them; how many of their pool games were read. */
+  stayAt?: Record<string, [games: number, days: number]>;
   maxRestoreGap: number;
   /** At each release or clearing: their rating in the pool minus the rating restored (what the undo took away, signed). */
   restoreDiffs: number[];
@@ -171,6 +174,8 @@ export interface RunOpts {
   /** The release's counted moves a solid game needs (FAIRPLAY.anticheat.release.minCounted when left out). */
   minCounted?: number;
   cheatShare: number;
+  /** Nobody is released: each of STAY_RULES (anticheat-real/release-rule.ts) is read after every pool game, and when it would have released them first is kept (a prototype's comparison). */
+  stay?: boolean;
   /** No pool at all (a review changes nothing about who they play): the counterfactual for ratings. */
   noPool?: boolean;
 }
@@ -510,7 +515,11 @@ export function runPool(lib: PoolLib): void {
                 lock(p, day, "evidence");
                 continue;
               }
-              if (read.action === "release") release(p, day);
+              if (o.stay) {
+                const gs = [...games].sort((a, b) => b.at - a.at).map((input) => ({ input, toward: toward(input) }));
+                p.stayAt ??= {};
+                for (const [name, rule] of Object.entries(STAY_RULES)) if (!p.stayAt[name] && rule(gs, rating)) p.stayAt[name] = [p.poolPlayed, day - p.poolDays.at(-1)! + slot / SLOTS];
+              } else if (read.action === "release") release(p, day);
             } else {
               if (duelLevel(games, rating, now, dLock).level === "review") {
                 lock(p, day, "evidence");
@@ -550,6 +559,7 @@ export function runPool(lib: PoolLib): void {
     { ...base, name: "live", read: "live" },
     { ...base, name: "heavy", cheatShare: 0.1 },
     { ...base, name: "nopool", noPool: true },
+    ...(process.env.POOL_RUNS?.split(",").includes("stay") ? [{ ...base, name: "stay", stay: true, cheatShare: 0.3 }] : []),
   ];
   const only = process.env.POOL_RUNS ? new Set(process.env.POOL_RUNS.split(",")) : null;
   const dir = process.env.POOL_DIR ?? `${lib.root}packages/sim/.pool-runs/`;
