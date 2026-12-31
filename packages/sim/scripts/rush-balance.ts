@@ -50,10 +50,13 @@ function flip(r: Result): Result {
   return { ...r, winner: r.winner === null ? null : r.winner === 0 ? 1 : 0, points: two(r.points), behind: two(r.behind), lead1: -r.lead1, full: two(r.full), cardBar: two(r.cardBar), cards: two(r.cards), parts: two(r.parts) };
 }
 
+/** SHIFT=100000: other battles than the ones the numbers were tuned on. */
+const SHIFT = Number(process.env.SHIFT ?? 0);
 /** Battles given to a core at once: few, since a reader's take seconds. */
 const PART = 4;
 
-async function run(jobs: readonly Job[]): Promise<Result[][]> {
+async function run(all: readonly Job[]): Promise<Result[][]> {
+  const jobs = all.map((j): Job => ({ ...j, seeds: [j.seeds[0] + SHIFT, j.seeds[1] + SHIFT] }));
   const cut = jobs.flatMap((j, at) => Array.from({ length: Math.ceil((j.seeds[1] - j.seeds[0]) / PART) }, (_, k) => ({ at, job: { ...j, seeds: [j.seeds[0] + k * PART, Math.min(j.seeds[1], j.seeds[0] + k * PART + PART)] as [number, number] } })));
   const out: Result[][] = jobs.map(() => []);
   let next = 0;

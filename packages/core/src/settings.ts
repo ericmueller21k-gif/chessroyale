@@ -10019,15 +10019,15 @@ export const RUSH = {
   pieces: {
     pawn: { points: 1, walk: "straight", speed: 46, push: 20, hp: 60, hit: 1, radius: 380, windPerNotch: 36, notches: 7, notchCost: 200 },
     passer: { points: 1, walk: "straight", speed: 95, push: 6, hp: 16, hit: 1, radius: 380, windPerNotch: 20, notches: 6, notchCost: 310 },
-    knight: { points: 3, walk: "hop", speed: 74, push: 10, hp: 30, hit: 1, radius: 400, windPerNotch: 24, notches: 7, notchCost: 560 },
-    bishop: { points: 3, walk: "diagonal", speed: 48, push: 14, hp: 70, hit: 2, radius: 390, windPerNotch: 33, notches: 7, notchCost: 660 },
+    knight: { points: 3, walk: "hop", speed: 74, push: 10, hp: 30, hit: 1, radius: 400, windPerNotch: 24, notches: 7, notchCost: 720 },
+    bishop: { points: 3, walk: "diagonal", speed: 48, push: 14, hp: 70, hit: 2, radius: 390, windPerNotch: 33, notches: 7, notchCost: 720 },
     rook: { points: 5, walk: "straight", speed: 30, push: 60, hp: 280, hit: 3, radius: 460, windPerNotch: 32, notches: 7, notchCost: 630 },
     queen: { points: 9, walk: "straight", speed: 27, push: 40, hp: 140, hit: 6, radius: 450, windPerNotch: 40, notches: 9, notchCost: 1000 },
     king: { points: 4, walk: "straight", speed: 50, push: 30, hp: 110, hit: 2, radius: 430, windPerNotch: 36, notches: 7, notchCost: 720 },
-    jester: { points: 2, walk: "wander", speed: 42, push: 10, hp: 34, hit: 1, radius: 390, windPerNotch: 38, notches: 7, notchCost: 490 },
+    jester: { points: 2, walk: "wander", speed: 37, push: 10, hp: 34, hit: 1, radius: 390, windPerNotch: 43, notches: 7, notchCost: 490 },
     clock: { points: 2, walk: "straight", speed: 40, push: 16, hp: 50, hit: 1, radius: 390, windPerNotch: 28, notches: 8, notchCost: 300 },
     hand: { points: 1, walk: "straight", speed: 62, push: 8, hp: 24, hit: 1, radius: 380, windPerNotch: 30, notches: 6, notchCost: 220 },
-    fork: { points: 2, walk: "straight", speed: 50, push: 14, hp: 50, hit: 1, radius: 380, windPerNotch: 32, notches: 7, notchCost: 480 },
+    fork: { points: 2, walk: "straight", speed: 50, push: 14, hp: 50, hit: 1, radius: 380, windPerNotch: 32, notches: 7, notchCost: 500 },
     broker: { points: 3, walk: "straight", speed: 24, push: 16, hp: 70, hit: 1, radius: 400, windPerNotch: 60, notches: 7, notchCost: 500 },
     /** The tiny pawn a broker leaves; it comes with `broker.notches` of its own wind. */
     tiny: { points: 1, walk: "straight", speed: 56, push: 8, hp: 10, hit: 1, radius: 290, windPerNotch: 28, notches: 5, notchCost: 0 },
@@ -10066,7 +10066,7 @@ export const RUSH = {
    */
   bot: {
     easy: { think: 40, sees: 40, aim: 6, wrong: 42, keep: 1000, cards: 15, rest: 480, restIdle: 560, saves: 15, care: 110 },
-    normal: { think: 23, sees: 28, aim: 4, wrong: 28, keep: 2500, cards: 35, rest: 200, restIdle: 360, saves: 60, care: 150 },
+    normal: { think: 26, sees: 28, aim: 4, wrong: 28, keep: 2500, cards: 20, rest: 450, restIdle: 360, saves: 20, care: 150 },
     hard: { think: 13, sees: 17, aim: 2, wrong: 14, keep: 3000, cards: 60, rest: 60, restIdle: 60, saves: 50, care: 160 },
   },
 } as const;
