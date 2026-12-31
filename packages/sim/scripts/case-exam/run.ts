@@ -171,7 +171,19 @@ export async function make(sealed: string, table: string, key: string, out: stri
   console.log(`${games.size} people (${second.size} with the second engine's read, ${full.length} with 30 games), ${answers.length - games.size} engine users, ${bad} lines left out; answers ${createHash("sha256").update(text).digest("hex").slice(0, 16)}`);
 }
 
-const read = (file: string) => new Map(rowsOf<{ p: number; flag: boolean; engine: number; enough: boolean }>(file).map((r) => [r.p, r]));
+/** A program's answers by player: one for each who sat, a yes or no and a chance, or it isn't scored at all. */
+export function answered(rows: readonly { p: number | string; flag: boolean; engine: number; enough: boolean }[], sat: readonly number[]): Map<number, Reading> {
+  const out = new Map<number, Reading>();
+  const who = new Set(sat);
+  for (const r of rows) {
+    const p = Number(r.p);
+    if (!who.has(p) || out.has(p)) throw new Error(`a program's answers: player ${r.p} is ${who.has(p) ? "there twice" : "unknown"}`);
+    if (typeof r.flag !== "boolean" || typeof r.enough !== "boolean" || !(r.engine >= -1e-6 && r.engine <= 1 + 1e-6)) throw new Error(`a program's answers: player ${r.p}'s can't be read`);
+    out.set(p, { flag: r.flag, engine: Math.min(1, Math.max(0, r.engine)), enough: r.enough });
+  }
+  if (out.size < who.size) throw new Error(`a program's answers: ${who.size - out.size} of ${who.size} players are missing`);
+  return out;
+}
 
 async function main(): Promise<void> {
   const { values: v, positionals: a } = parseArgs({ allowPositionals: true, options: { per: { type: "string" }, seed: { type: "string" }, marked: { type: "string" }, kinds: { type: "string" }, kept: { type: "string" } } });
@@ -196,14 +208,16 @@ async function main(): Promise<void> {
     console.log(`today's rules: ${out.length} players`);
   } else if (a[0] === "marks") {
     const now = new Map(rowsOf<{ p: number; at: Partial<Record<Upto, Reading>> }>(`${a[1]}/today.jsonl`).map((r) => [r.p, r.at]));
-    const reader = a[2]!.split(",").map(read);
     const answers = rowsOf<Answer>(`${a[1]}/answers.jsonl`);
     if (answers.some((x) => x.mark === "marked")) throw new Error("an exam has no marked players");
+    const files = a[2]!.split(",");
+    if (files.length !== GAMES.length) throw new Error("marks: one file each for the first 30, 60 and 90 games");
+    const reader = files.map((f) => answered(rowsOf(f), answers.map((x) => x.p)));
     const sitters = answers.map((x): Sitter => ({
       p: x.p, base: x.base, kind: x.kind ?? null, rating: Number(x.band) || 0, speed: "", tags: x.tags, weight: x.weight,
       at: Object.fromEntries(GAMES.flatMap((g, i) => {
         const [t, r] = [now.get(x.p)?.[g], reader[i]?.get(x.p)];
-        return t && r ? [[g, { today: t, reader: { flag: r.flag, engine: r.engine, enough: r.enough } }]] : [];
+        return t && r ? [[g, { today: t, reader: r }]] : [];
       })) as Sitter["at"],
     }));
     const kept = (v.kept ?? "").split(",").filter(Boolean);

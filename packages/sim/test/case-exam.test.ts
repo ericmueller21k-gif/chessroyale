@@ -9,7 +9,7 @@ import { duelMoveFromScores, duelPositions } from "@chessroyale/chess/duel";
 import { counts, duelInput, levelsOf, plant, price, ready, result, rowAt, type Kind, type Line, type Ply, type Row } from "../scripts/case-exam/lines.ts";
 import { Sealed, makeKeys } from "../scripts/anticheat-real/seal.ts";
 import { KINDS } from "../scripts/case-exam/kinds.ts";
-import { cast, castOf, make, today, type Answer, type Person } from "../scripts/case-exam/run.ts";
+import { answered, cast, castOf, make, today, type Answer, type Person } from "../scripts/case-exam/run.ts";
 import { calibrated, gain, honest, marks, upper95, type Sitter } from "../scripts/case-exam/score.ts";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -240,6 +240,16 @@ describe("the exam's files", () => {
     expect(Object.keys(today(lines))).toEqual(["30"]);
     expect(today(lines.slice(0, 29))).toEqual({});
     expect(today(planted)[30]!.flag).toBe(true);
+  });
+
+  it("scores a program only when it answers for every player once", () => {
+    const row = (p: number | string) => ({ p, flag: false, engine: 0.1, enough: true });
+    expect(answered([row("5"), row(6)], [5, 6]).get(5)).toEqual({ flag: false, engine: 0.1, enough: true });
+    expect(answered([{ ...row(5), engine: 1 + 1e-14 }], [5]).get(5)!.engine).toBe(1);
+    expect(() => answered([row(5)], [5, 6])).toThrow("1 of 2 players are missing");
+    expect(() => answered([row(5), row("5")], [5, 6])).toThrow("twice");
+    expect(() => answered([row(7)], [5, 6])).toThrow("unknown");
+    expect(() => answered([{ ...row(5), engine: NaN }], [5])).toThrow("can't be read");
   });
 
   it("makes the same files from the same sealed parts, whatever folders they came in, and no engine user from a marked player", async () => {
