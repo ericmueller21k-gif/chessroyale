@@ -41,23 +41,23 @@ export function CheckPage({ scene }: { scene: CheckScene }) {
   return (
     <div class="tck-page">
       {/* (A new scene is a new picture, so its own motion plays from its start, once.) */}
-      <div key={scene} class={`tck ${scene}`} data-tut="check" aria-hidden="true">
+      <div key={scene} class={`tck ${scene}`} aria-hidden="true">
         <Ways class="tall" d="M50 37L22 46M50 37L78 46M22 68V80M78 68V80" />
         <Ways class="wide" d="M31 50L46 24M31 50L43 78M59 24L73.5 40M63 78L73.5 60" />
-        <div class="tck-board">
+        <div class="tck-board" data-tut="check-board">
           <Board fen={CHECK_MOVE.fen} orientation="white" lastMove={CHECK_MOVE.move} interactive={false} animate={false} small />
         </div>
-        <div class="tck-dev phone a">
+        <div class="tck-dev phone a" data-tut="check">
           <Dots />
           <b>{CHECK_MOVE.score}</b>
         </div>
-        <div class="tck-dev laptop b">
+        <div class="tck-dev laptop b" data-tut="check">
           <Dots />
           <b>{theirs}</b>
         </div>
-        <span class="tck-name a">{tt("tutorial.duel.check.you")}</span>
-        <span class="tck-name b">{tt("tutorial.duel.check.them", { them: THEM })}</span>
-        <div class="tck-server">
+        <span class="tck-name a" data-tut="check">{tt("tutorial.duel.check.you")}</span>
+        <span class="tck-name b" data-tut="check">{tt("tutorial.duel.check.them", { them: THEM })}</span>
+        <div class="tck-server" data-tut="check">
           <span class="tck-lights">
             <i />
             <i />
