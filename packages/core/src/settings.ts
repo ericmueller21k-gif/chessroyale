@@ -1576,8 +1576,9 @@ export function santaMatchSettings(): Partial<Settings> {
  * Only an account whose wall is broken may start one (server/src/snowman-quest.ts), and the same two limits as Santa's hold: `atOnce` on
  * at a time and `perDay` started in any 24 hours. `joinWaitSec`: how long its lobby waits for you. `lateScoreMs`: how long after 0:00 the
  * end may still wait for the scores of a move that went in before it (Eric, Dec 22: "a second or two later it should fire off, but not 20").
+ * `owedMs`: when our engine server has owed his move or your move's scores for longer than this at 0:00, nobody wins or loses (Dec 31).
  */
-export const SNOWMAN_MATCH = { boss: "abominable-snowman", maia: 1800, clockSeconds: 180, lateScoreMs: 1000, testClockMin: 5, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
+export const SNOWMAN_MATCH = { boss: "abominable-snowman", maia: 1800, clockSeconds: 180, lateScoreMs: 1000, owedMs: 5000, testClockMin: 5, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
 
 /**
  * A battle on one clock of `seconds` (Settings.bossMatchClockSeconds): the bank set to all of it with no increment and no move clock of

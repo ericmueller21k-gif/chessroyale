@@ -51,7 +51,7 @@ Santa's refereed match, whose code this shares: [santa-match.md](santa-match.md)
   mirrors what's left (`syncMatchClock`), so the bank's rules lose the battle on time. Online the server's clock decides (lobby.ts, "The
   battle's one clock"): at 0:00 during his turn the battle ends then, his late move never played; with no move in on your turn it
   ends as the turn locks, nothing scored (Dec 22, [decision](../decisions/2026-12-22-snowman-clock-end.md)); a move of yours already in is
-  played first if its scores come within `SNOWMAN_MATCH.lateScoreMs` (1 s; one that may be mate is waited for). His move landing after 0:00 is never played, even before the alarm comes (`playBoss` checks the clock). The dock shows it the
+  played first if its scores come within `SNOWMAN_MATCH.lateScoreMs` (1 s; one that may be mate is waited for). If our engine server had owed his move or your move's scores for over `SNOWMAN_MATCH.owedMs` (5 s) at 0:00, the match ends with no result and no life lost ([Dec 31](../decisions/2026-12-31-snowman-owed.md)). His move landing after 0:00 is never played, even before the alarm comes (`playBoss` checks the clock). The dock shows it the
   whole match (BossDock `matchClockRun`). Test switch `?snowclock=N` (5 to 180 s) on the maze's address.
 - **His match flows as solo's Boss alone** (lobby.ts `flowsAlone`: one seat on the one clock): no reveal hold (the reveal's `flow`: the app
   stays on your board, the God King's word said as solo's), his move shown for `BOSS_MOVE_ALONE_MS` (0.45 s) unless it took your queen.
