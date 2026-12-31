@@ -1,7 +1,7 @@
 /** Grex's: his sparkler, and the Roman candles' rockets with the firework each one bursts into, in his side's color. */
 import { SPARK_FLY } from "../../characters/effects/grex.ts";
 import { flame } from "../../characters/paint.ts";
-import { art, hash, painted, stamp, thrown, type Dot } from "./stamp.ts";
+import { art, hash, painted, rows, stamp, thrown, type Dot } from "./stamp.ts";
 import type { Look } from "./types.ts";
 
 const FIRE = ["#ffffff", "#fff7b8", "#ffd23a", "#ff9a1f", "#f2541b", "#b3270f"];
@@ -15,11 +15,10 @@ const sparkler = art(SPARK_FLY, "fly", { bare: true });
 
 const ROCKET = ["....k....", "...kYk...", "..kYyYk..", "..kYyYk..", ".kppPPdk.", ".kpPPPdk.", ".kwwwwwk.", ".kpPPPdk.", ".kpPPPdk.", "kkpPPPdkk", "kdkkkkkdk", "kk.....kk"];
 const rocket = painted("grex-rocket", [24, 46], { n: 4, ms: 50, loop: true }, (dot, _, i, side) => {
-  flame(9, 24, i * 1.9, ((i % 3) - 1) * 2).slice().reverse().forEach((row, y) => [...row].forEach((k, x) => k !== "." && dot(x - 4, y - 9, HEAT[k]!)));
+  rows(dot, [...flame(9, 24, i * 1.9, ((i % 3) - 1) * 2)].reverse(), HEAT, -4, -9);
   for (let n = 0; n < 5; n++) dot((hash(n, i) - 0.5) * 14, 2 + hash(n, i + 9) * 18, FIRE[1 + (n % 3)]!);
   const [d, P, p] = PAPER[side];
-  const ink: Record<string, string> = { k: INK, Y: HEAT.Y!, y: HEAT.y!, d, P, p, w: "#ffffff" };
-  ROCKET.forEach((row, y) => [...row].forEach((k, x) => k !== "." && dot(x - 4, y - 21, ink[k]!)));
+  rows(dot, ROCKET, { ...HEAT, k: INK, d, P, p, w: "#ffffff" }, -4, -21);
 }, true);
 
 /** A firework 2.2 squares wide: a white flash, golden rays running out with heads in the side's color, then those fall and go out. */

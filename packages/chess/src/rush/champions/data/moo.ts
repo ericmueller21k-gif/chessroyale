@@ -15,7 +15,7 @@ export const MOO: ChampionDef = {
   ult: {
     name: "Full Moon", text: "5 moonbeams come down one after another, and each one hurts and stuns a piece of theirs.", fills: s(16),
     parts: [
-      { do: "touch", look: "moonbeam", pick: { who: "theirs", ranks: 6 }, times: 5, again: 8, each: [{ do: "damage", amount: 40 }, { do: "status", status: "frozen", steps: s(2) }] },
+      { do: "touch", look: "fullmoon", pick: { who: "theirs", ranks: 6 }, times: 5, again: 8, each: [{ do: "damage", amount: 40 }, { do: "status", status: "frozen", steps: s(2) }] },
     ],
   },
 };

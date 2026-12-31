@@ -58,6 +58,8 @@ interface How {
   /** Without a rim: haze, glows, sparks. */
   bare?: boolean;
   look?: string;
+  /** Its own colors changed for a side. */
+  pal?: (side: Side) => Readonly<Record<string, string>>;
   /** Where it's put, in the drawing's pixels. Left out: its middle. */
   foot?: readonly [number, number];
 }
@@ -66,7 +68,7 @@ export function art(ch: Character, name: string, how: How = {}): Clip {
   const a = ch.anims[name]!;
   const [fx, fy] = how.foot ?? [ch.w / 2, ch.h / 2];
   const c = clip(a.frames.map((f) => f.ms), a.loop, (i, side) =>
-    keep(`fx|${ch.id}|${name}|${how.look ?? ""}|${i}|${how.bare ? "" : side}`, [fx + 2, fy + 2], () => rimmed(renderFrame(ch, a.frames[i]!, { look: how.look }), how.bare ? null : RIM[side])));
+    keep(`fx|${ch.id}|${name}|${how.look ?? ""}|${how.pal ? "own" : ""}|${i}|${how.bare && !how.pal ? "" : side}`, [fx + 2, fy + 2], () => rimmed(renderFrame(how.pal ? { ...ch, palette: { ...ch.palette, ...how.pal(side) } } : ch, a.frames[i]!, { look: how.look }), how.bare ? null : RIM[side])));
   return { ...c, ms: animLength(a) };
 }
 
@@ -84,6 +86,11 @@ export function painted(id: string, size: readonly [number, number], frames: { n
       }, i / frames.n, i, side);
       return rimmed({ w, h, data }, bare ? null : RIM[side]);
     }));
+}
+
+/** Copies rows of keys into a picture painted here, their top left at (x, y). */
+export function rows(dot: Dot, grid: readonly string[], colors: Readonly<Record<string, string>>, x: number, y: number): void {
+  grid.forEach((row, j) => [...row].forEach((k, i) => k !== "." && dot(x + i, y + j, colors[k]!)));
 }
 
 /** Puts a clip down with its middle at `at`. `size`: this many times its own. `flip`: upside down (a rocket going down the screen). */

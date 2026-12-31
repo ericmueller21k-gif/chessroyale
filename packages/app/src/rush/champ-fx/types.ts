@@ -12,6 +12,8 @@ export interface Fx {
   seed: number;
   /** The way its side walks on screen: 1 up. */
   up: 1 | -1;
+  /** The board's top left corner. */
+  board: At;
 }
 export interface Look {
   /** A touch, or a passive or ult's one moment: from the champion to the pieces it reached. */
