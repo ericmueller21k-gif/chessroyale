@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ItemBoard, PowerBoard, battleDecor, crowdView } from "../components/BossPowers.tsx";
 import { partsOf } from "../boss-side.ts";
-import { applyMove, pieceAt, sideToMove } from "@chessroyale/chess";
+import { applyMove, inCheck, pieceAt, sideToMove } from "@chessroyale/chess";
 import { seenFen, seenSan } from "../camo.ts";
 import { championWho } from "../champion-on.ts";
 import { noteMove } from "../champion-reacts.ts";
@@ -26,7 +26,7 @@ import { KING_COMMAND, KING_SUMMON, LAST_STAND, lastStandMs } from "@chessroyale
 import { BossDock, Dots } from "../components/BossDock.tsx";
 import { Extra, Long, Short, marked } from "../components/DockWords.tsx";
 import { SideFigures } from "./TowerBar.tsx";
-import { allowanceNote, allowanceShort, bossAlone, bossFramed, missLine, elimination, reconnecting, sidesLeft, finalKind, isCrowdFifty, myTeam, oneVOneBegins, scoreDp, stagesAhead, stagesLine, type BoardView, type GameView, type GroupReveal, type Standing } from "../game.ts";
+import { allowanceNote, allowanceShort, bossAlone, bossFramed, missLine, elimination, reconnecting, sidesLeft, finalKind, isCrowdFifty, myTeam, oneEach, oneVOneBegins, scoreDp, stagesAhead, stagesLine, type BoardView, type GameView, type GroupReveal, type Standing } from "../game.ts";
 import { StreakFire } from "../components/StreakFire.tsx";
 import { GavelPiece } from "../components/Gavel.tsx";
 import { FightBanner } from "../components/FightBanner.tsx";
@@ -82,6 +82,7 @@ export function LiveGhosts({ match, fen, orientation }: { match: GameView; fen: 
 }
 const fmt = (x: number, dp = 1) => (x >= 0 ? "+" : "") + dec(x, dp);
 
+/** Names in a line ("You", "Ana and Ben", "You, Ana and Ben"): you first. */
 /** Matches whose 1 v 1 banner has shown (once a match, whichever screen its first turn is on). */
 const oneVOneShown = new WeakSet<object>();
 
@@ -104,7 +105,6 @@ export function OneVOneBanner({ match }: { match: GameView }) {
   return <FightBanner text={tx("crowd.oneVOneBanner")} sub={tx("match.sides", { a: name("w"), b: name("b") })} />;
 }
 
-/** Names in a line ("You", "Ana and Ben", "You, Ana and Ben"): you first. */
 export function namesLine(ids: readonly string[], match: Pick<GameView, "isYou" | "nameOf">): string {
   const names = [...ids].sort((a, b) => Number(match.isYou(b)) - Number(match.isYou(a))).map((id) => (match.isYou(id) ? tx("match.you") : match.nameOf(id)));
   return names.length < 2 ? (names[0] ?? "") : tx("match.namesAnd", { names: names.slice(0, -1).join(", "), last: names.at(-1)! });

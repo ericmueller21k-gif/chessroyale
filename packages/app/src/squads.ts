@@ -1,5 +1,5 @@
 import { deviceNow } from "./device-time.ts";
-import { LEAVING, MATCH_LINK, SQUADS, type ItemLook, type MercItem } from "@chessroyale/core";
+import { LEAVING, MATCH_LINK, SQUADS, type BossDifficultyId, type ItemLook, type MercItem } from "@chessroyale/core";
 import { toSan, type MoveScore } from "@chessroyale/chess";
 import {
   SQUADS_PROTOCOL,
@@ -34,7 +34,7 @@ import { showBanNotice } from "./components/FairPlay.tsx";
 import { play } from "./sound.ts";
 import { partyFill, queuePool } from "./test-switches.ts";
 import { byOfHalf } from "./move-replay.ts";
-import { LOW_BANK_MS, blockName, coinText, dutyOf, liveBank, movesOfHalf, sideIn, squadName, squadOf, tickSecond, type LocalBoard, type LocalMatch } from "./squads-view.ts";
+import { LOW_BANK_MS, blockName, coinText, dutyOf, itemText, liveBank, movesOfHalf, sideIn, squadName, squadOf, tickSecond, type LocalBoard, type LocalMatch } from "./squads-view.ts";
 
 /**
  * Squads on this device (docs/areas/squads.md, "The screens"): the lobby's socket and everything the screens draw from
@@ -91,7 +91,7 @@ export async function squadsStatus(code: string): Promise<{ open: boolean; phase
 }
 
 /** The answer to PLAY (the Squads queue) and a test lobby: a lobby's code, or why not. */
-type SquadsSeatAnswer = { code: string } | { error: string } | { banned: true } | { busy: true; waitSeconds: number };
+export type SquadsSeatAnswer = { code: string } | { error: string } | { banned: true } | { busy: true; waitSeconds: number };
 
 /**
  * PLAY in Squads: the solo queue (the matchmaker seats you in a lobby filling up; bots fill the rest after the fill
@@ -147,7 +147,7 @@ export async function squadsTestLobby(start: "votes" | "relay" | "pairs" | "fina
  * A note for the screen, shown for a moment: a choice or block refused (the rules' reason, in words: `kind` "no"), or
  * news (a block placed or lifted, a token refunded: "news").
  */
-interface SquadsNote {
+export interface SquadsNote {
   /** (Read as it's drawn: a message can come before the match's words are here.) */
   text: () => string;
   at: number;
@@ -155,7 +155,7 @@ interface SquadsNote {
 }
 
 /** A short banner over one board of one match (both squads see it). */
-interface SquadsBanner {
+export interface SquadsBanner {
   key: string;
   board: number;
   text: () => string;
@@ -1065,11 +1065,16 @@ export class SquadsClient {
       if (this.work.length && !this.closed) void this.runWork();
     }
   }
+
+  /** Your side in a match (null: watching). */
+  sideIn(m: LocalMatch) {
+    return sideIn(m, this.myId);
+  }
 }
 
 
 /** A block's identity on screen (its arrow's beat is kept by it). */
-const blockKey = (b: Pick<SquadsBlock, "board" | "move">) => `${b.board}/${b.move}`;
+export const blockKey = (b: Pick<SquadsBlock, "board" | "move">) => `${b.board}/${b.move}`;
 
 /** Why a block was lifted, in words. */
 const LIFTED: Record<BlockLift, Key> = { impossible: "squads.liftedImpossible", check: "squads.liftedCheck", no_move: "squads.liftedNoMove", mate: "squads.liftedMate" };
@@ -1113,7 +1118,7 @@ export function crowdMates(lobby: string | undefined): ReadonlySet<string> {
  * A party's kind: Squads', Boss Battle's (docs/decisions/2026-10-30-boss-party.md; /api/boss/party) or 50 v 50's (Nov 16,
  * docs/decisions/2026-11-16-crowd-party.md; /api/crowd/party: friends in by invite only).
  */
-type PartyKind = "squads" | "boss" | "crowd" | "tower";
+export type PartyKind = "squads" | "boss" | "crowd" | "tower";
 const partyStoreName = (kind: PartyKind) => (kind === "boss" ? "bossparty" : kind === "crowd" ? "crowdparty" : kind === "tower" ? "towerparty" : "party");
 const partyKey = (code: string, kind: PartyKind = "squads") => `brc.${partyStoreName(kind)}.${code.toUpperCase()}`;
 const partyCurrentKey = (kind: PartyKind) => `brc.${partyStoreName(kind)}.current`;
@@ -1374,12 +1379,18 @@ export class PartyClient {
     this.send({ t: "cancel" });
   }
 
-  /** A Battle Tower party: READY (on or off), and the leader's Kick and START; admins' bot members. */
+  /** A Boss Battle party: READY (on or off), and the leader's choices, Kick, Promote, START; admins' bot members. */
   ready(on: boolean) {
     this.send({ t: "ready", on });
   }
+  choose(boss: string, difficulty: BossDifficultyId) {
+    this.send({ t: "choose", boss, difficulty });
+  }
   kick(id: string) {
     this.send({ t: "kick", id });
+  }
+  promote(id: string) {
+    this.send({ t: "promote", id });
   }
   start(confirm = false) {
     this.send({ t: "start", ...(confirm ? { confirm: true } : {}) });
@@ -1444,3 +1455,5 @@ function sanBefore(m: LocalMatch, board: number, move: string): string {
     return move;
   }
 }
+
+export { itemText };

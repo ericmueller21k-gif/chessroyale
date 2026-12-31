@@ -7,7 +7,7 @@ import { MatchMenu } from "../components/MatchMenu.tsx";
 import { t } from "../i18n/index.ts";
 
 /** For knocked-out players: the boards in play and the live standings. */
-export function SpectateScreen({ match, boards }: { match: GameView; boards: BoardView[] }) {
+export function SpectateScreen({ match, boards, note }: { match: GameView; boards: BoardView[]; note?: string }) {
   const st = match.standings();
   return (
     <div class="screen spectate mm-screen">
@@ -15,6 +15,7 @@ export function SpectateScreen({ match, boards }: { match: GameView; boards: Boa
         <MatchMenu exit={exitFor(match)} />
       </div>
       <h1>{t("match.watching")}</h1>
+      {note && <p class="status">{note}</p>}
       {boards.length > 0 && (
         <div class={`grid grid-${boards.length}`}>
           {boards.map((b) => (

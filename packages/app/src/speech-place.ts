@@ -64,16 +64,16 @@ export const BUBBLE_GAP = 14;
 /** The tail keeps this far from a corner of the box (its square is 12 px and the frame 3), or at its middle on a smaller box. */
 const TAIL_INSET = 18;
 /** The share of his drawn height counted as his head (the face a bubble must never cover). */
-const HEAD_SHARE = 0.3;
+export const HEAD_SHARE = 0.3;
 
 /** Things a bubble never covers (the board's squares, the bars, your clock's row, the top tools, the panel's Players / Moves switch). */
-const HARD_SEL = ".hb-board, .boss-bar, .boss-dock-main, .boss-dock-main > .cap, .tb-pane .cap-line, .hud-row, .gm-tools, .bp-tabs";
+export const HARD_SEL = ".hb-board, .boss-bar, .boss-dock-main, .boss-dock-main > .cap, .tb-pane .cap-line, .hud-row, .gm-tools, .bp-tabs";
 /** The same while its speaker stands on the board (`awayFigure`): over the squares by him is where his words go then. */
-const HARD_AWAY_SEL = ".boss-bar, .boss-dock-main, .boss-dock-main > .cap, .tb-pane .cap-line, .hud-row, .gm-tools, .bp-tabs";
+export const HARD_AWAY_SEL = ".boss-bar, .boss-dock-main, .boss-dock-main > .cap, .tb-pane .cap-line, .hud-row, .gm-tools, .bp-tabs";
 /** The figures a bubble never covers, above or beside (Eric's rule, nothing touches): your pawn. */
-const FIGURE_SEL = ".you-pawn";
+export const FIGURE_SEL = ".you-pawn";
 /** What stands on his head, never covered either: a fallen champion's ⚡ and its count, your power-ups. Above him is above it (Dec 22). */
-const CAP_SEL = ".gk-power-pill";
+export const CAP_SEL = ".gk-power-pill";
 const hardSel = (away: boolean) => (away ? HARD_AWAY_SEL : HARD_SEL);
 
 /**
@@ -96,14 +96,14 @@ export function awayFigure(home: HTMLCanvasElement): HTMLCanvasElement | null {
  * teammates and their checks (Dec 3: on a computer they stand taller than the God King beside them, and his words sat on their heads,
  * over their checks). Your pawn is never covered (FIGURE_SEL).
  */
-const SOFT_SEL = ".dk-panel, .under-board, .bp, .dk-mate-art, .dk-mate-state";
+export const SOFT_SEL = ".dk-panel, .under-board, .bp, .dk-mate-art, .dk-mate-state";
 /** How far below its place a bubble's pop-in starts (`gk-bubble-in`, styles.css: 6 px down, rising in 3 steps). */
 export const BUBBLE_DIP = 6;
 /**
  * How much higher than a tail's length over his head a bubble may stand above him when that spot is taken (well inside TAIL_REACH, so a
  * kept line still fits as he breathes).
  */
-const ABOVE_RISE = 24;
+export const ABOVE_RISE = 24;
 /**
  * With a party's teammates there (the ninja, Dec 30): how much higher, over them and their checks from a short champion's head too, and
  * last, how much nearer his head (still clear of TAIL_TIP): at 1366 x 768 two rows are 1 px too tall between the chat and his head.
@@ -113,7 +113,7 @@ export const MATES_ROOM = { up: 32, down: 3 } as const;
  * The gap kept over a teammate: his idle's lower pixel and the step of his pop-in that's seen, 2 px lower (Dec 30, by the Hidden Boss: words
  * right on a teammate's check dipped into it).
  */
-const MATE_GAP = 3;
+export const MATE_GAP = 3;
 /** A party's teammates and their checks. */
 const MATE_SEL = ".dk-mate-art, .dk-mate-state";
 
@@ -234,7 +234,7 @@ export const headReach = new WeakMap<HTMLCanvasElement, HeadRows>();
  * His head as drawn now (or its `headReach`), on the page: the top of his drawn pixels and the columns drawn in his top HEAD_SHARE, read from his canvas
  * (mirrored or not, at its size). Null when it isn't laid out; his canvas's box when its pixels can't be read.
  */
-function drawnHead(cv: HTMLCanvasElement): Box | null {
+export function drawnHead(cv: HTMLCanvasElement): Box | null {
   const r = cv.getBoundingClientRect();
   if (!r.width || !r.height || !cv.width || !cv.height) return null;
   let at = headReach.get(cv) ?? null;
@@ -303,7 +303,7 @@ export function pageEdges(): { top: number; bottom: number } {
 }
 
 /** The room a bubble may use: the page (a sideways tablet's black bars are off it), less a computer's side menu at its left and past the game screen's right edge. */
-function bubbleBounds(e: Element, margin = 4): Box {
+export function bubbleBounds(e: Element, margin = 4): Box {
   const nav = document.querySelector(".gm-frame > .fd-side")?.getBoundingClientRect();
   const minX = nav && nav.width > 0 && nav.right < innerWidth / 2 ? Math.ceil(nav.right) : 0;
   const clip = e.closest(".screen")?.getBoundingClientRect();
@@ -313,7 +313,7 @@ function bubbleBounds(e: Element, margin = 4): Box {
 }
 
 /** How much further than BUBBLE_GAP a kept bubble may end up from his head (he crouched, knelt) before it's placed again by it. */
-const TAIL_REACH = 40;
+export const TAIL_REACH = 40;
 /**
  * How near his head a kept bubble's edge may come (px) before it's placed again: its tail's tip hangs about 10.5 px out from it (a 12 px
  * square turned, styles.css `.bc-bubble::after`), so nearer than this the tail is in his head. Dec 11: a line placed on his breath's low
@@ -371,7 +371,7 @@ export function overHard(e: HTMLElement): boolean {
  * What a noise over a subtitle never covers more of than his longest line does (SpeechBox): anything to tap but the speaker himself, the
  * chat, and your pawn as drawn (the middle of its picture), which FIGURE_SEL lets go where his head reaches into its box (the Goose's beak).
  */
-const CONTROL_SEL = "button:not(.gk-unit-btn), a[href], input, select, textarea, .under-board, .qchat";
+export const CONTROL_SEL = "button:not(.gk-unit-btn), a[href], input, select, textarea, .under-board, .qchat";
 const pawnIn = (b: Box): Box => ({ left: b.left + 0.2 * (b.right - b.left), top: b.top + 0.18 * (b.bottom - b.top), right: b.right - 0.2 * (b.right - b.left), bottom: b.bottom });
 const shared = (a: Box, b: Box) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 export const coversMore = (e: Element, box: Box, { left, top, right, bottom }: Box): boolean =>
@@ -522,7 +522,7 @@ const rowReads = (e: Element) => [
 ];
 
 /** The narrowest a bubble is made to fit a room (px, its border box): a word or two a row in the speech font. */
-const BUBBLE_MIN_W = 96;
+export const BUBBLE_MIN_W = 96;
 
 /** What a search found, and the box's own size then (`w`, `h`). */
 export interface Search {

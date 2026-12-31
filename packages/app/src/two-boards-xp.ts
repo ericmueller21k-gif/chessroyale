@@ -14,7 +14,7 @@ import { noteSoloGame, postingSoloResult, resumeSoloGame, settleSoloXp, soloGame
  * accuracy, its boss and its game all come from that board, so the server replays it as it does any fight's, and two boards can't reach a
  * reward's moves sooner than one. The time is the server's own clock.
  */
-interface PairApp {
+export interface PairApp {
   /** A test game (soloTestGame): it pays nothing and is never marked real. */
   test: boolean;
   /** A solo match's result as its post takes it, and its loss row's facts (App.tsx soloResult, soloWatch). */

@@ -24,10 +24,10 @@ function useLinkCopied(code: string) {
   return copiedFor === code;
 }
 
-export function LobbyScreen({ match, onLeave }: { match: NetMatch; onLeave: () => void }) {
+export function LobbyScreen({ match, onLeave, onLetBotsFill }: { match: NetMatch; onLeave: () => void; onLetBotsFill?: () => void }) {
   // Matchmade (PLAY): the queue, not a lobby.
   const copied = useLinkCopied(match.code);
-  if (match.auto) return <QueueScreen match={match} onCancel={onLeave} />;
+  if (match.auto) return <QueueScreen match={match} onCancel={onLeave} onLetBotsFill={onLetBotsFill} />;
   const humans = match.players.filter((p) => !p.isBot);
   const empty = match.settings.lobbySize - humans.length;
   const share = async () => {

@@ -1,14 +1,25 @@
 import { useContext, useEffect, useState } from "preact/hooks";
 import { pieceAt } from "@chessroyale/chess";
-import { NAMES, at } from "./CrowdGhosts.tsx";
 import { NameTags } from "./NameTags.tsx";
-import { BoardTurn } from "../board-view.ts";
+import { BoardTurn, viewSquare, type QuarterTurn } from "../board-view.ts";
 import { useBoardAnimations, useMotionTrail } from "../hooks.ts";
+
+const NAMES: Record<string, string> = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
 
 export interface ShadeMove {
   move: string;
   names: { name: string; you: boolean }[];
   you: boolean;
+}
+
+/** Board coordinates (percent from the top-left) of a square, from the given side (on a turned board, where it's drawn). */
+function at(real: string, orientation: "white" | "black", turn: QuarterTurn = 0) {
+  const square = viewSquare(real, turn);
+  const f = square.charCodeAt(0) - 97;
+  const r = Number(square[1]) - 1;
+  const x = orientation === "white" ? f : 7 - f;
+  const y = orientation === "white" ? 7 - r : r;
+  return { left: x * 12.5, top: y * 12.5 };
 }
 
 /**

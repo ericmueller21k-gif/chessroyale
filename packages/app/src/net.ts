@@ -11,6 +11,7 @@ import { forgetHiddenFight } from "./town/hidden-fight.ts";
 import { BOSS_BRAIN, BOSS_POWERS, CRYSTAL_BALL, DEFAULT_SETTINGS, LEAVING, SERVER_LINES, WAKE, stackEndMs, stackSliding, stackTapMs, heldVotes, isMidgameVote, mulberry32, type MatchmakingType, botChoose, botLeanFor, botThinkMs as thinkMs, castPregameVote, type Augment, type ItemLook, type SantaHats, type Settings, type SlamPiece } from "@chessroyale/core";
 import {
   legalMoves,
+  toSan,
   type BoardScore,
   type ClientMessage,
   type LobbyPlayer,
@@ -122,7 +123,7 @@ export interface LobbyResult {
 }
 
 /** Whether a lobby is still open (`over`: its results are up), and your result in it once it's over. */
-interface LobbyStatus {
+export interface LobbyStatus {
   open: boolean;
   phase?: "waiting" | "playing" | "over";
   result?: LobbyResult;
@@ -144,7 +145,7 @@ export async function lobbyStatus(code: string, timeoutMs = 5000): Promise<Lobby
 const deviceKind = (): "phone" | "computer" => (typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches ? "phone" : "computer");
 
 /** This device's seat in a lobby (and its queue mode): kept to rejoin it, forgotten once you're done with it. */
-const seatKey = (code: string) => `brc.lobby.${code.toUpperCase()}`;
+export const seatKey = (code: string) => `brc.lobby.${code.toUpperCase()}`;
 export function hasSeat(code: string): boolean {
   try {
     return !!localStorage.getItem(seatKey(code));
@@ -905,6 +906,7 @@ export class NetMatch implements GameView {
           this.prefetch([m.board.fen]);
           this.currentBoard = m.board;
           const startsAt = this.local(m.startsAt ?? m.now);
+          this.playStartedAt = startsAt;
           const deadline = this.local(m.deadline);
           // (A reconnect mid Dash's stall skit: its beat, and the clock's pauses for it left out of the move's own time.)
           const stall = m.stall ? { ...m.stall, at: this.local(m.stall.at), until: this.local(m.stall.until) } : undefined;
@@ -1188,6 +1190,7 @@ export class NetMatch implements GameView {
     }
   }
 
+  private playStartedAt = 0;
 
   private showResults(m: Extract<ServerMessage, { t: "results" }>) {
     const placement = (this.myId && m.placements[this.myId]) || this.placement || this.totalPlayers;

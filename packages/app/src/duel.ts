@@ -1,8 +1,10 @@
 import { pageLocation } from "./fit/page.ts";
 import { sayWords } from "./say-words.ts";
 import { controlLabel, BOSS_BRAIN, BOT_STAND_IN, DUEL_LINK, ENGINE_MAX_ELO, ENGINE_MIN_ELO, QUICK_CHAT, RANKED_1V1, RESIDENTS, TEST_LADDER, WATCH_REFUSED, botLook, chatCheck, chatPicks, chatSay, chatSays, chatSent, cleanCountry, noChatSent, ownedChatPacks, rankView, votedControl, type ChatSay, type ChatSent, type DuelControl, type DuelZone, type ChampionWorn, type InviteEnd, type ItemLook, type RankView, type WornEtching } from "@chessroyale/core";
-import { applyMove, legalMoves, type ClientMessage, type HumanUciEngine } from "@chessroyale/chess";
+import { applyMove, legalMoves, toSan, type ClientMessage, type HumanUciEngine } from "@chessroyale/chess";
 import {
+  DUEL_PING,
+  DUEL_PONG,
   DUEL_PROTOCOL,
   botStandIn,
   botTakesDraw,
@@ -1086,7 +1088,7 @@ export class BotDuel implements DuelSession {
 }
 
 /** A town bot's game: the bot's name ("Tempo Tess (bot)") and its crate items, or a sidekick's face (an image's address). */
-interface TownBotGame {
+export interface TownBotGame {
   name: string;
   look: ItemLook | null;
   face?: string | null;
@@ -1094,7 +1096,7 @@ interface TownBotGame {
 
 // ---------------- The queue ----------------
 
-type DuelQueueState =
+export type DuelQueueState =
   /** `delayUntil`: ranked's delayed queue (L1): the server pairs this search from then on (missing: now). */
   /** `lost`: the last ask got no answer (offline, the server silent): the search goes on, and the stage says "Reconnecting…" till one does. */
   | { kind: "searching"; since: number; delayUntil?: number; lost?: boolean }

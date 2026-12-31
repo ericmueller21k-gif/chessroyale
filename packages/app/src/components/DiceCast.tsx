@@ -178,8 +178,8 @@ export function castBoard(roll: DiceRoll, before: string, after: string, t: numb
 
 // ---------------- His held pieces ----------------
 
-/** The squares a boss on the side hides now (Hollow's dark, Smudgy's hidden rook): no hold's mark or ice shows on one. */
-export const hiddenOf = (boss: BossView): Set<string> =>
+/** The squares a boss on the side hides now (Hollow's dark, Smudgy's hidden rook): no hold's mark shows on one. */
+const hiddenOf = (boss: BossView): Set<string> =>
   new Set(partsOf(boss).flatMap((b) => [...(b.powers?.dark ?? []).map((d) => d.square), ...(b.powers?.camo?.square ? [b.powers.camo.square] : [])]));
 
 /** When this device first saw each Freeze item's hold (it has no moment of its own: its arrival plays from then), a battle's few. */

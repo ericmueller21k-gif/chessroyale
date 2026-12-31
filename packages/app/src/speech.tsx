@@ -281,7 +281,7 @@ export const bossVoice = new Voice(true, "sayBoss");
  * as soon as one is said; otherwise it rests. It keeps itself current, whatever draws the screen around it (a boss
  * screen draws its header and the boss's figure only now and then: useStillKey).
  */
-function useVoice(voice: Voice): { line: Spoken | null; now: number } {
+export function useVoice(voice: Voice): { line: Spoken | null; now: number } {
   const [, bump] = useState(0);
   const now = Date.now();
   const line = voice.line(now);
@@ -801,7 +801,7 @@ function iconImage(id: MooIconId): { url: string; w: number; h: number } {
   }
   return im;
 }
-function LineIcon({ id }: { id: MooIconId }) {
+export function LineIcon({ id }: { id: MooIconId }) {
   const { url, w, h } = iconImage(id);
   return <img class="line-icon" src={url} width={w} height={h} alt="" aria-hidden="true" draggable={false} data-icon={id} />;
 }

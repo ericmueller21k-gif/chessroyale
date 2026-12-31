@@ -1,7 +1,7 @@
 import { t as say } from "../i18n/index.ts";
 import { dockSay, dockTold } from "../dock-lines.ts";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { memo } from "preact/compat";
+import { createPortal, memo } from "preact/compat";
 import { RECLUSE_PHASE2 } from "@chessroyale/core";
 import { bankLeft } from "@chessroyale/chess";
 import { CHANGE_HANDS } from "../characters/recluse-transform.ts";
@@ -9,6 +9,8 @@ import { RecluseTransform } from "../components/RecluseTransform.tsx";
 import { recluseSceneStand, useRect } from "../components/RecluseCutscene.tsx";
 import { play } from "../sound.ts";
 import { takenAt, type Taken } from "../captures.ts";
+import { BOSS_KITS } from "../characters/kits.ts";
+import { RECLUSE_LINES } from "../characters/recluse-lines.ts";
 import { EFFECTS } from "../characters/power-art.ts";
 import { Board } from "../components/Board.tsx";
 import { boardSize } from "../board/logic.ts";
@@ -21,13 +23,13 @@ import { useFitLines } from "../components/Fit.tsx";
 import { CenterCount, useFrameNow, useTicks } from "../components/Countdown.tsx";
 import { FightBanner } from "../components/FightBanner.tsx";
 import { COMPUTER_LAYOUT } from "../components/MatchMenu.tsx";
-import { BossPanel, besideBoard, useBossLayout } from "../components/MovePanel.tsx";
+import { BossPanel, STRIP_LAYOUT, besideBoard, useBossLayout } from "../components/MovePanel.tsx";
 import { UnderBoard, useMedia } from "../components/QuickChat.tsx";
 import { bossFramed, type GameView, type SimulBoardView, type SimulView } from "../game.ts";
 import type { ComponentChildren } from "preact";
 import { ARC_LIFE, ARC_REDRAW, ARC_STRIKES, PHASE_CHANGE, arcPoints, smoothPath, type ArcStrike } from "../recluse-phase2.ts";
 import { Hearts, tooSlowWord, lostToHearts } from "../components/RecluseHearts.tsx";
-import { CRITICAL, bossVoice } from "../speech.tsx";
+import { CRITICAL, NORMAL, VoiceBubble, bossVoice } from "../speech.tsx";
 import { Hud } from "./Hud.tsx";
 import { useStillKey } from "../hooks.ts";
 import { clockShown } from "../clock-text.ts";
@@ -80,6 +82,7 @@ const SLOT_OF_QUARTER = [1, 2, 0, 3] as const;
 const slotStyle = (b: Slot, width: number) => ({ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: width ? `${b.s * width + 0.1}px` : `${b.s * 100}%`, height: width ? `${b.s * width}px` : `${b.s * 100}%` });
 
 const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 
 /**
  * A quarter's look at `t` (ms into the phase change): its quarter of the whole board, parting from the middle, then

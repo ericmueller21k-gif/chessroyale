@@ -2,6 +2,7 @@ import { SQUADS, SQUADS_LOBBY, type MercItem, type SquadsSettings } from "@chess
 import {
   MERC_ITEMS,
   chipWindows,
+  modeOf,
   nextPrice,
   pairSchedule,
   relayMovesOf,
@@ -9,6 +10,7 @@ import {
   type AssistUse,
   type Colour,
   type NetWallet,
+  type SquadsMode,
   type SquadsBlock,
   type TokenUse,
   type NetBracketMatch,
@@ -63,7 +65,7 @@ export interface LocalMatch extends Omit<NetSquadsMatch, "boards"> {
  * name fits beside its clock in the phone's strip at 360 px.
  */
 export const SQUAD_NAMES = ["squads.nameRooks", "squads.nameKnights", "squads.nameBishops", "squads.nameQueens", "squads.nameKings", "squads.namePawns", "squads.nameTowers", "squads.nameCrowns"] as const;
-const SQUAD_COLOURS = ["#ef4444", "#3b82f6", "#22c55e", "#eab308", "#a855f7", "#14b8a6", "#f97316", "#ec4899"] as const;
+export const SQUAD_COLOURS = ["#ef4444", "#3b82f6", "#22c55e", "#eab308", "#a855f7", "#14b8a6", "#f97316", "#ec4899"] as const;
 export const squadName = (id: number | null | undefined) => (id == null ? "?" : t(SQUAD_NAMES[id % SQUAD_NAMES.length]!));
 export const squadColour = (id: number | null | undefined) => (id == null ? "#888" : (SQUAD_COLOURS[id % SQUAD_COLOURS.length] ?? "#888"));
 
@@ -111,7 +113,7 @@ export function sideIn(m: Pick<NetSquadsMatch, "sides">, playerId: string | null
 }
 
 /** A squad's seat (0-3) in a match (the rules' "player 1" is seat 0). */
-function seatIn(m: Pick<NetSquadsMatch, "sides">, playerId: string | null): number {
+export function seatIn(m: Pick<NetSquadsMatch, "sides">, playerId: string | null): number {
   const side = sideIn(m, playerId);
   return side === null ? -1 : m.sides[side].seats.indexOf(playerId!);
 }
@@ -252,6 +254,7 @@ export function studyBoard(m: Pick<NetSquadsMatch, "format" | "sides" | "turn" |
 
 /** The setting's name and its (i), in plain words (the internal handbook uses the same name). */
 export const JUMP_NEXT_LABEL: Key = "squads.jumpNext";
+export const JUMP_NEXT_INFO: Key = "squads.jumpNextInfo";
 
 /**
  * Who's watching a board full size (Oct 14) shows the people the server says show it, less these: you, and the
@@ -318,8 +321,8 @@ function spanLess(from: number, to: number, windows: readonly (readonly [number,
 }
 
 /** Mercenary: the Time chips tapped on a board's move this half, and when they hold its squad's bank still (ms into the half). */
-const chipsTapped = (m: Pick<LocalMatch, "current">, board: number) => (m.current?.chips ?? []).filter((c) => c.board === board);
-const chipWindowsNow = (m: Pick<LocalMatch, "current" | "delayMs">, board: number, s: SquadsSettings = SQUADS): [number, number][] =>
+export const chipsTapped = (m: Pick<LocalMatch, "current">, board: number) => (m.current?.chips ?? []).filter((c) => c.board === board);
+export const chipWindowsNow = (m: Pick<LocalMatch, "current" | "delayMs">, board: number, s: SquadsSettings = SQUADS): [number, number][] =>
   chipWindows(chipsTapped(m, board).map((c) => c.at), freeMs(m, board), s.mercenary.chipSeconds * 1000);
 
 /**
@@ -402,6 +405,8 @@ export interface SquadClock {
   suddenDeath: boolean;
   /** Moves draining it now (0: still, 1, 2: twice as fast). */
   rate: number;
+  /** The match it's playing, if any. */
+  key: string | null;
 }
 
 /** Every squad's clock, now: a squad in a live match from the match (run down during a half), else the lobby's. */
@@ -411,14 +416,14 @@ export function squadClocks(clocks: readonly NetTeamClock[], matches: Iterable<L
     if (m.state === "over" || m.armageddon) continue;
     for (const side of [0, 1] as const) {
       const bankMs = liveBank(m, side, now);
-      live.set(m.sides[side].squadId, { squadId: m.sides[side].squadId, bankMs, suddenDeath: bankMs <= 0, rate: drainRate(m, side, now) });
+      live.set(m.sides[side].squadId, { squadId: m.sides[side].squadId, bankMs, suddenDeath: bankMs <= 0, rate: drainRate(m, side, now), key: m.key });
     }
   }
-  return clocks.map((c) => live.get(c.squadId) ?? { squadId: c.squadId, bankMs: c.bankMs, suddenDeath: c.suddenDeath, rate: 0 });
+  return clocks.map((c) => live.get(c.squadId) ?? { squadId: c.squadId, bankMs: c.bankMs, suddenDeath: c.suddenDeath, rate: 0, key: null });
 }
 
 /** The bracket match a squad is in now (playing, about to, or waiting for its opponent), else its last one. */
-function squadMatch(bracket: readonly NetBracketMatch[], squadId: number): NetBracketMatch | null {
+export function squadMatch(bracket: readonly NetBracketMatch[], squadId: number): NetBracketMatch | null {
   const mine = bracket.filter((b) => b.squads.includes(squadId));
   return mine.find((b) => b.state !== "over") ?? mine[mine.length - 1] ?? null;
 }
@@ -553,6 +558,16 @@ export function tokenWords(u: Pick<TokenUse, "fen" | "move" | "verdict">): strin
   }
 }
 
+/** The match on screen for a player: their squad's live one, else (spectating) the latest live match, final first. */
+export function matchFor(matches: readonly LocalMatch[], squadId: number | null): LocalMatch | null {
+  if (squadId !== null) {
+    const mine = matches.filter((m) => m.sides.some((s) => s.squadId === squadId));
+    const live = mine.find((m) => m.state !== "over");
+    if (live) return live;
+  }
+  return null;
+}
+
 /**
  * "Cheat lines" (test controls only, Eric Oct 12): the position whose engine lines to show, or null for no button. Only
  * for a test player (the server's `welcome` says `test`: an admin, or SQUADS_TEST), and only while they choose
@@ -586,6 +601,9 @@ export function cheatArrows(top: readonly Pick<MoveScore, "move" | "expected" | 
 
 // ---------------- Mercenary ----------------
 
+/** The lobby's mode (Classic until the Mode vote says otherwise). */
+export const lobbyMode = (lobby: Pick<NetSquadsLobby, "rules"> | null): SquadsMode => modeOf(lobby?.rules);
+
 /** A squad's wallet (Mercenary), if any. */
 export const walletOf = (wallets: readonly NetWallet[], squadId: number | null | undefined): NetWallet | null => wallets.find((w) => w.squadId === squadId) ?? null;
 
@@ -606,7 +624,7 @@ export function itemText(item: MercItem, s: SquadsSettings = SQUADS): { name: st
 }
 
 /** One item in a squad's shop: its price now, how many are in the cart, the round's cap, and whether one can be bought. */
-interface ShopRow {
+export interface ShopRow {
   item: MercItem;
   price: number;
   count: number;

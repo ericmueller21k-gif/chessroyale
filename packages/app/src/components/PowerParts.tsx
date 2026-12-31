@@ -1,5 +1,5 @@
 import { t as say } from "../i18n/index.ts";
-import { useContext, useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BoardTurn, type QuarterTurn } from "../board-view.ts";
 import type { ComponentChildren, JSX } from "preact";
 import type { ChandyMove, DiceRoll, PowerEvent, PowerEventKind, WaterGrowth } from "@chessroyale/core";

@@ -186,6 +186,16 @@ export function lostWords(lost: readonly number[]): string {
   return floors.length ? t("tower.lostFloors", { n: floors.length, floors: listed(floors) }) : "";
 }
 
+/** A floor not won, in words: "You lost floor 8." (`who`: "Your party lost floor 8."), "Floor 8 was a draw.", "You left floor 8.". */
+export const notWon = (outcome: FloorOutcome | "left", floor: number, who = "You"): string =>
+  outcome === "drawn" ? `Floor ${floor} was a draw.` : outcome === "left" ? `You left floor ${floor}.` : `${who} lost floor ${floor}.`;
+
+/**
+ * The result line after a floor not won that the climb goes on from (Eric, Nov 20: "it just takes you on to the next match, and it just
+ * counts"): "You lost floor 8. It still counts: 1 life left." (notWon's words first).
+ */
+export const spentLine = (outcome: FloorOutcome | "left", floor: number, lives: number, who = "You"): string => `${notWon(outcome, floor, who)} It still counts: ${livesLeftWords(lives)}.`;
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -457,7 +467,7 @@ let device: string | null = null;
  * the fight and answers it back, so a retry whose first answer was lost knows the floor is this device's own (floorPlan). No storage: one
  * for as long as the page is open.
  */
-function deviceId(): string {
+export function deviceId(): string {
   if (device) return device;
   try {
     const had = localStorage.getItem(DEVICE_KEY);
@@ -541,7 +551,7 @@ export function saveKept(k: KeptFloor): void {
   }
 }
 
-function clearKept(): void {
+export function clearKept(): void {
   try {
     localStorage.removeItem(KEY);
   } catch {
@@ -800,7 +810,7 @@ export interface FloorEntry {
 }
 
 /** What asking for the floor gave: a floor to go into, a question first (`resting`, `elsewhere`, `broken`: start a new run), or why not. */
-type FloorAsk = { kind: "entry"; entry: FloorEntry } | { kind: "resting" | "elsewhere"; start: FloorStart } | { kind: "broken" } | { kind: "error"; message: string };
+export type FloorAsk = { kind: "entry"; entry: FloorEntry } | { kind: "resting" | "elsewhere"; start: FloorStart } | { kind: "broken" } | { kind: "error"; message: string };
 
 /** The run's floor started (or the one under way answered) and what it means here (floorPlan): as the floor room's board comes up. */
 export async function askFloor(best: number, kind: RunKind = "solo"): Promise<FloorAsk> {
@@ -846,7 +856,7 @@ export async function enterTowerFloor(e: FloorEntry): Promise<boolean> {
 // ---------------- A party's floor on this device (Nov 20) ----------------
 
 /** A party floor's match room on this device: its code, and the run's strip (so a reload in its match is still the tower's). */
-interface KeptPartyFloor extends TowerStripInfo {
+export interface KeptPartyFloor extends TowerStripInfo {
   lobby: string;
 }
 const PARTY_KEY = "brc.tower.partyFloor";

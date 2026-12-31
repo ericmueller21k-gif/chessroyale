@@ -8,7 +8,7 @@ import type { BoardOutcome } from "./two-boards.ts";
  * board is (solo-kept.ts): each board's game, your clock and the God King's charges. The fight it was kept for picks it up again where it
  * stood, so a reload, a deploy or a closed app costs nothing. One a device; it goes as the match ends.
  */
-interface KeptPair {
+export interface KeptPair {
   v: 1;
   /** The fight it's for (`TwoBoardOptions.keep`): another's is never picked up. */
   key: string;

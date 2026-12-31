@@ -31,6 +31,9 @@ export function parseLine(line: string): LineSeg[] {
   return out;
 }
 
+/** Whether a line has an icon in it. */
+export const hasIcons = (line: string): boolean => parseLine(line).some((s) => s.icon);
+
 /** A line's length as it shows: each icon one character. */
 export const lineLength = (line: string): number => parseLine(line).reduce((n, s) => n + (s.icon ? 1 : s.text.length), 0);
 

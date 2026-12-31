@@ -281,7 +281,10 @@ function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { c
             setQuick(!quick);
           }}
         >
-          <QuickIcon />
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 5.5h16v10H10l-4.5 3.5v-3.5H4z" />
+            <path d="M8 9.5h8M8 12.5h5" />
+          </svg>
         </button>
         <button type="button" class="qtype-emo" aria-label={t("chat.emojiTitle")} aria-expanded={picker} disabled={shut} onClick={() => {
           setQuick(false);
@@ -302,16 +305,8 @@ function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { c
   );
 }
 
-/** The quick chat button's face (the field's, here and in the global chat). */
-export const QuickIcon = () => (
-  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M4 5.5h16v10H10l-4.5 3.5v-3.5H4z" />
-    <path d="M8 9.5h8M8 12.5h5" />
-  </svg>
-);
-
-/** The emoji button's face (the field's, a phone's chat tab, and the global chat's): a drawn outline, never a system emoji. */
-export const EmojiIcon = () => (
+/** The emoji button's face (the field's, and a phone's chat tab): a drawn outline, never a system emoji. */
+const EmojiIcon = () => (
   <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
     <circle cx="12" cy="12" r="9" />
     <path d="M8.2 14.2c1 1.4 2.3 2.1 3.8 2.1s2.8-.7 3.8-2.1" />

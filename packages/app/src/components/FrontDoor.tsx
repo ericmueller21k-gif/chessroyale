@@ -2,12 +2,13 @@ import { divisionShown, rankShown, rankTail } from "../rank-words.ts";
 import { t } from "../i18n/index.ts";
 import { Fragment, type ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
-import { FRONT_DOOR, levelOf, levelProgress, sideOfPawn, type ItemLook, type WornSlot } from "@chessroyale/core";
+import { FRONT_DOOR, levelOf, levelProgress, sideOfPawn, type ItemLook, type ItemSlot, type WornSlot } from "@chessroyale/core";
 import type { HomeRankLine } from "../ranked.ts";
 import { useRedrawOn } from "../hooks.ts";
 import { Avatar, hatAtCap } from "./Items.tsx";
-import { myPawnColor, onAccountChange } from "../account.ts";
+import { account, myPawnColor, onAccountChange } from "../account.ts";
 import { liveLineParts, type LiveCounts } from "../live.ts";
+import { testSwitchesAllowed } from "../test-switches.ts";
 import { closeInner } from "../back-steps.ts";
 
 /**
@@ -215,7 +216,7 @@ export function LivePart({ text }: { text: string }) {
   );
 }
 
-export function LiveLine({ live }: { live: LiveCounts | null }) {
+export function LiveLine({ live, stacked }: { live: LiveCounts | null; stacked?: boolean }) {
   const parts = live ? liveLineParts(live) : [];
   if (!parts.length) {
     return (
@@ -226,6 +227,21 @@ export function LiveLine({ live }: { live: LiveCounts | null }) {
     );
   }
   const label = parts.join(", ");
+  // (The computer's side panel: one number to a line.)
+  if (stacked) {
+    return (
+      <div class="fd-live stacked" role="status" aria-label={label}>
+        <span class="fd-dot" />
+        <span class="fd-live-lines">
+          {parts.map((p) => (
+            <span key={p}>
+              <LivePart text={p} />
+            </span>
+          ))}
+        </span>
+      </div>
+    );
+  }
   return (
     <div class="fd-live" role="status" aria-label={label}>
       <span class="fd-dot" />

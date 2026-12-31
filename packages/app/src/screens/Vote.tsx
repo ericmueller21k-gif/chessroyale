@@ -9,6 +9,7 @@ import {
   isMidgameVote,
   voteHomeSpots,
   voteZoneAt,
+  voteZoneBox,
   voteZoneCentre,
   voteZoneFor,
   voteZoneSpot,
@@ -34,7 +35,7 @@ import { useBoardAnimations } from "../hooks.ts";
 import { pausedBosses, useServerStatus } from "../status.ts";
 import { VoteHint, useVoteHint } from "../components/VoteHint.tsx";
 import { VoteZoneTags } from "../components/VoteZoneTags.tsx";
-import { VoteZoneHits, onScreen, zoneOnScreen, type Orientation } from "../components/VoteZoneHits.tsx";
+import { VoteZoneHits } from "../components/VoteZoneHits.tsx";
 import { UnderBoard, useMedia } from "../components/QuickChat.tsx";
 import { CROWD_FRAME } from "../components/MatchMenu.tsx";
 import { lang, t, told } from "../i18n/index.ts";
@@ -51,6 +52,21 @@ const LEAVE_MS = 950;
 const DROP_MS = 700;
 /** Time's up: "No vote? You're with the crowd" shows above the board this long after the last of them lands. */
 const CROWD_LINE_MS = 1100;
+
+type Orientation = "white" | "black";
+
+/** Where a point on the board (squares from White's side) sits on screen, in percent of the board, from this side. */
+function onScreen(p: BoardSpot, orientation: Orientation) {
+  return orientation === "white" ? { left: p.x * 12.5, top: (8 - p.y) * 12.5 } : { left: (8 - p.x) * 12.5, top: p.y * 12.5 };
+}
+
+/** A zone's box on screen (percent), from this side. */
+function zoneOnScreen(zone: number, orientation: Orientation) {
+  const z = voteZoneBox(zone);
+  const a = onScreen({ x: z.x0, y: z.y1 }, orientation);
+  const b = onScreen({ x: z.x1, y: z.y0 }, orientation);
+  return { left: Math.min(a.left, b.left), top: Math.min(a.top, b.top), width: 25, height: 25 };
+}
 
 /**
  * A pawn's pop as a vote after the first opens (VOTE_RESET), as its CSS animation delay, taken once per pop (its own `popAt`) from when

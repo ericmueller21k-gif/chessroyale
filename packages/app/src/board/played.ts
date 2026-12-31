@@ -10,7 +10,7 @@ import { boardColorsShown, onPrefsChange } from "../prefs.ts";
  * it. `side` null: a game with no color of your own (Classic, where you move for the side whose turn it is), so the side at the bottom.
  * A board outside every game (a puzzle, a preview, a game watched) is White's.
  */
-interface Played {
+export interface Played {
   game: string;
   side: BoardSide | null;
 }

@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useLayoutEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { baseAt, fenAtPly, type Base } from "@chessroyale/chess";
 import { t } from "../i18n/index.ts";
 

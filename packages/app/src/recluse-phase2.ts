@@ -320,7 +320,7 @@ export function phase2Headline(r: { simul?: { won: number; of: number }; noResul
 }
 
 /** One step of a phase 2 board's review: the position after `ply` moves (0: its start) and the move that made it (SAN), or null. */
-interface BoardStep {
+export interface BoardStep {
   ply: number;
   fen: string;
   move: string | null;
@@ -348,7 +348,7 @@ export function boardSteps(b: { history: readonly string[]; bases?: readonly Bas
 }
 
 /** What the bots' engine must do: play at a strength (UciEngine), or its best (the test switch, ?win=1). */
-interface Phase2BotEngine extends Phase2Engine {
+export interface Phase2BotEngine extends Phase2Engine {
   topMoves(fen: string, n: number): Promise<MoveScore[]>;
 }
 

@@ -19,7 +19,7 @@ import { CHATTER, bossVoice } from "./speech.tsx";
  * - **Which:** never the same exchange twice in a climb (`BanterMemory`, kept on this device), lines not yet heard first.
  * - Each player's own device picks, alone or in a party: nothing judged or scored reads it.
  */
-interface Exchange {
+export interface Exchange {
   /** Its name in the memory: "ginger>clown:0/2" (who opens, to whom, which line, which answer). */
   id: string;
   from: string;
@@ -55,7 +55,7 @@ const paced = (line: string) => pacedLine(pagesOf(line), PACE.pace);
 export const banterMs = (line: string) => paced(line).holdMs;
 
 /** The exchanges heard in the climb under way, and the floor it was on. */
-interface BanterMemory {
+export interface BanterMemory {
   floor: number;
   said: string[];
 }

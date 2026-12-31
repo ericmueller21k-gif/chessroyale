@@ -14,7 +14,7 @@ export function boardSquares(near: Element | null | undefined): HTMLElement | nu
 
 const ROLES = ["pawn", "knight", "bishop", "rook", "queen", "king"] as const;
 
-interface PieceEl {
+export interface PieceEl {
   el: HTMLElement;
   /** The real square it stands on. */
   square: string;

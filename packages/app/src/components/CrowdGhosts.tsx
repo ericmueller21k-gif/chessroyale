@@ -4,10 +4,10 @@ import { nameEms } from "./Fit.tsx";
 import { BoardTurn, viewSquare, type QuarterTurn } from "../board-view.ts";
 import { t } from "../i18n/index.ts";
 
-export const NAMES: Record<string, string> = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
+const NAMES: Record<string, string> = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
 
 /** Board position (percent from the top-left) of a square, from the given side (on a turned board, where it's drawn). */
-export function at(real: string, orientation: "white" | "black", turn: QuarterTurn = 0) {
+function at(real: string, orientation: "white" | "black", turn: QuarterTurn = 0) {
   const square = viewSquare(real, turn);
   const f = square.charCodeAt(0) - 97;
   const r = Number(square[1]) - 1;

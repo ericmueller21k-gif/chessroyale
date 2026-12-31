@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { floorBossCount, type ItemLook } from "@chessroyale/core";
 import { BackButton, DressedPawn } from "../components/FrontDoor.tsx";
+import { BossPortrait } from "../components/BossPortrait.tsx";
 import { Confirm } from "../components/MatchMenu.tsx";
 import { SwordsIcon } from "../town/CardIcons.tsx";
 import { game } from "../lazy-game.ts";

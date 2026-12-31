@@ -13,7 +13,7 @@ interface Line {
   only?: string;
 }
 
-const REACTION_LINES: Record<ReactionKind, readonly Line[]> = {
+export const REACTION_LINES: Record<ReactionKind, readonly Line[]> = {
   frozen: [{ text: "My {piece}! It's frozen solid." }, { text: "Cold tricks won't save you." }, { text: "Thaw out, you useless {piece}!" }, { text: "Ice? Really?" }, { text: "Brr. I'll remember that." }],
   stunned: [{ text: "My {piece} is seeing stars." }, { text: "Wake up, {piece}!" }, { text: "A cheap shot. I'll remember that." }, { text: "Dizzy? Not for long." }, { text: "Shake it off, {piece}." }],
   piece: [
@@ -47,7 +47,7 @@ export function freezeLine(key: string, piece: string): { by: "king" | "boss"; t
 }
 
 /** A small, stable hash (FNV-1a): the same pick on every screen. */
-export const hash = (s: string) => [...s].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+const hash = (s: string) => [...s].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
 
 const reactionPools = new Map<string, readonly string[]>();
 /** A kind's lines for a piece: the same list each time (`notTwice` remembers by it), and one list for the pieces with no line of their own. */

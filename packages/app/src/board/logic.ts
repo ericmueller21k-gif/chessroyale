@@ -13,7 +13,7 @@ import { castleShortcuts960, inCheck, isChess960Fen, legalMoves, touchesDark } f
 import { realSquare, viewSquare, type QuarterTurn } from "../board-view.ts";
 import type { BoardProps } from "./types.ts";
 
-type Orientation = "white" | "black";
+export type Orientation = "white" | "black";
 /** A piece: its color and kind, as "wp", "bk", ... */
 export type PieceCode = string;
 
@@ -83,7 +83,7 @@ export function squareAtPoint(x: number, y: number, box: Box, orientation: Orien
 }
 
 /** A square's center in page pixels. */
-function squareCentre(square: string, box: Box, orientation: Orientation, turn: QuarterTurn = 0): { x: number; y: number } {
+export function squareCentre(square: string, box: Box, orientation: Orientation, turn: QuarterTurn = 0): { x: number; y: number } {
   const { col, row } = cellOf(square, orientation, turn);
   return { x: box.left + ((col + 0.5) * box.width) / 8, y: box.top + ((row + 0.5) * box.height) / 8 };
 }
@@ -351,13 +351,13 @@ export const BRUSHES: Record<Brush, { color: string; opacity: number; width: num
 export const PARTY_COLORS = [BRUSHES.party0.color, BRUSHES.party1.color, BRUSHES.party2.color, BRUSHES.party3.color] as const;
 export const partyBrush = (seat: number): Brush => (seat === 1 ? "party1" : seat === 2 ? "party2" : seat === 3 ? "party3" : "party0");
 
-interface ArrowShape {
+export interface ArrowShape {
   move: string;
   brush: Brush;
   label?: string;
 }
 
-interface DrawnArrow {
+export interface DrawnArrow {
   key: string;
   brush: Brush;
   /** From and to the squares' centers, in squares from the board's center (-4 to 4); the line stops short of the head. */
@@ -441,7 +441,7 @@ export function drawArrows(arrows: readonly ArrowShape[], orientation: Orientati
 export type MarkColor = "orange" | "red" | "blue" | "green" | "yellow";
 
 /** The keys held as you right-click (a mouse event has these). */
-interface Mods {
+export interface Mods {
   ctrlKey?: boolean;
   metaKey?: boolean;
   altKey?: boolean;
@@ -514,7 +514,7 @@ export function knightApart(from: string, to: string): boolean {
 }
 
 /** An arrow of yours as drawn: its shaft (a line, or an L for a knight's move) and its head, in squares from the board's center. */
-interface UserArrowShape {
+export interface UserArrowShape {
   key: string;
   color: MarkColor;
   /** The shaft's points ("x,y x,y …"), a polyline drawn `USER_ARROW.width` wide. */

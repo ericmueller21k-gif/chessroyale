@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SPEECH } from "@chessroyale/core";
-import { lineLength, parseLine, plainLine, sliceLine } from "../src/speech-icons.ts";
+import { hasIcons, lineLength, parseLine, plainLine, sliceLine } from "../src/speech-icons.ts";
 import { holdMs, readMs, typeMs, typedCount } from "../src/speech.tsx";
 
 /**
@@ -13,6 +13,8 @@ describe("icon tokens in a line", () => {
     expect(parseLine("{sparkle}{moon}")).toEqual([{ icon: "sparkle" }, { icon: "moon" }]);
     expect(parseLine("(Moo.)")).toEqual([{ text: "(Moo.)" }]);
     expect(parseLine("")).toEqual([]);
+    expect(hasIcons("(Moo. {pawn})")).toBe(true);
+    expect(hasIcons("(Moo.)")).toBe(false);
   });
 
   it("leaves a {word} that isn't one of his ten icons as plain text, braces and all", () => {

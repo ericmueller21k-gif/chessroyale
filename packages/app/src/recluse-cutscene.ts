@@ -88,7 +88,7 @@ export function cutsceneTimeline(lines: readonly CutLine[], arrival: { poofMs: n
   return { litAt, poofAt, dropAt, landAt, standAt, boxes, endAt: (boxes.at(-1)?.until ?? standAt) + c.endAfterMs };
 }
 
-type CutArrival = Parameters<typeof cutsceneTimeline>[1];
+export type CutArrival = Parameters<typeof cutsceneTimeline>[1];
 /** The times in RECLUSE_CUTSCENE that pace the scene (all but the light's size and darkness), for `fitCutscene`. */
 const PACED = ["dimMs", "poofAfterMs", "firstLineAfterMs", "typeMs", "sentencePauseMs", "readMs", "perCharMs", "maxReadMs", "boxFadeMs", "gapMs", "endAfterMs"] as const;
 

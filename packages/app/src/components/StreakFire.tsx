@@ -7,9 +7,9 @@ import { t } from "../i18n/index.ts";
  * a name keeps its room. Its color by tier: orange, a hotter red from 2 more, a white-blue core from 4 more
  * (streakTier). A gentle flicker in CSS (`.streak-fire`), still under reduced motion. No emoji: the same on every phone.
  */
-export function StreakFire({ count }: { count: number }) {
-  if (count < CROWD_SCORING.streakFrom) return null;
-  const tier = streakTier(count);
+export function StreakFire({ count, from = CROWD_SCORING.streakFrom }: { count: number; from?: number }) {
+  if (count < from) return null;
+  const tier = streakTier(count, from);
   return (
     <span class={`streak-fire t${tier}${count > 9 ? " two" : ""}`} role="img" aria-label={t("match.streakRow", { n: count })} title={t("match.streakRow", { n: count })}>
       <Flame width={9} height={12} />
@@ -18,8 +18,8 @@ export function StreakFire({ count }: { count: number }) {
   );
 }
 
-/** The fire's tier: 1 from CROWD_SCORING.streakFrom in a row (orange), 2 from 2 more (red), 3 from 4 more (a white-blue core). */
-const streakTier = (count: number): 1 | 2 | 3 => (count >= CROWD_SCORING.streakFrom + 4 ? 3 : count >= CROWD_SCORING.streakFrom + 2 ? 2 : 1);
+/** The fire's tier: 1 from `from` in a row (orange), 2 from `from` + 2 (red), 3 from `from` + 4 (a white-blue core). */
+export const streakTier = (count: number, from = CROWD_SCORING.streakFrom): 1 | 2 | 3 => (count >= from + 4 ? 3 : count >= from + 2 ? 2 : 1);
 
 /** The flame alone (its colors from `.streak-fire`'s variables): the 50 v 50's streak and home's day streak. */
 export function Flame({ width, height }: { width: number; height: number }) {

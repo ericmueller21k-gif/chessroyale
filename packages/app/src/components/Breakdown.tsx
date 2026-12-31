@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 import { OnTop } from "../back-steps.ts";
 import { useEscape } from "../hooks.ts";
 import { START_FEN, applyMove, toSan } from "@chessroyale/chess";
@@ -286,10 +286,10 @@ const stepLabel = (at: number, last: number, words: string) => `${t("results.mov
 const moveWords = (before: string, move: string) => `${moveNo(before)}${before.split(" ")[1] === "w" ? "." : "…"} ${toSan(before, move)}`;
 
 /** The stepper alone: ◀ "2 of 2 · 1… e5" ▶, one line (a 1 v 1 end page's strip, Nov 25). */
-export function StepNav({ s }: { s: ReturnType<typeof useSteps> }) {
-  if (s.last < 0) return <span class="dv-steps" />;
+export function StepNav({ s, class: cls = "" }: { s: ReturnType<typeof useSteps>; class?: string }) {
+  if (s.last < 0) return <span class={`dv-steps ${cls}`} />;
   return (
-    <span class="dv-steps" data-testid="dv-steps">
+    <span class={`dv-steps ${cls}`} data-testid="dv-steps">
       <button type="button" class="nav-btn" aria-label={t("results.previousMove")} disabled={s.at === 0} onClick={() => s.step(-1)}>
         <Chevrons back />
       </button>

@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { BATTLE_TOWER } from "@chessroyale/core";
-import { FloorPlay, MOST_LIVES, TOWER_WORDS, floorOutcome, floorPlan, floorRating, floorTookLife, leaveIsFree, livesOf, lostWords, loadKept, readKept, saveKept, settleKept, startOver, towerApi, towerBoss, floorAfter, type KeptFloor } from "../src/tower.ts";
+import { FloorPlay, MOST_LIVES, TOWER_WORDS, floorOutcome, floorPlan, floorRating, floorTookLife, leaveIsFree, livesOf, lostWords, loadKept, readKept, saveKept, settleKept, spentLine, startOver, towerApi, towerBoss, floorAfter, type KeptFloor } from "../src/tower.ts";
 import { loadWords } from "../src/i18n/index.ts";
 import { exitNote } from "../src/match-exit.ts";
 
@@ -110,7 +110,11 @@ describe("the tower's rules on the device", () => {
     expect(floorRating(99)).toBe("Full strength");
   });
 
-  it("lives in words (Nov 20): the recap of the floors lost, the lives as shown", () => {
+  it("lives in words (Nov 20): the result's line after a floor not won, the recap of the floors lost, the lives as shown", () => {
+    expect(spentLine("lost", 8, 1)).toBe("You lost floor 8. It still counts: 1 life left.");
+    expect(spentLine("drawn", 8, 0)).toBe("Floor 8 was a draw. It still counts: no lives left.");
+    expect(spentLine("left", 3, 1)).toBe("You left floor 3. It still counts: 1 life left.");
+    expect(spentLine("lost", 4, 1, "Your party")).toBe("Your party lost floor 4. It still counts: 1 life left.");
     expect([[], [8], [8, 11], [3, 8, 11]].map(lostWords)).toEqual(["", "Lost floor 8", "Lost floors 8 and 11", "Lost floors 3, 8 and 11"]);
     expect([undefined, -1, 0, 1, 2, 3, 5].map(livesOf)).toEqual([2, 0, 0, 1, 2, 3, 3]);
     // (A floor lost again: a party gone back to a floor one of its members lost with it, the review of #839, finding 1.)

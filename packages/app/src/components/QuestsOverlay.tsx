@@ -75,9 +75,19 @@ const RerollIcon = () => (
   </svg>
 );
 
+/** A scroll with a check: the Quests entry on home. */
+export const QuestsIcon = () => (
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M7 3h11a2 2 0 0 1 2 2v1h-4" />
+    <path d="M16 6v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1h10" />
+    <path d="M7 3a2 2 0 0 0-2 2v13" />
+    <path d="M8.5 11.5l2 2 3.5-4" />
+  </svg>
+);
+
 /**
  * The quests icon in a phone's top bar (Nov 9; an outline since Nov 10, like the gear): a clipboard with its check, in the text
- * color with no fill (the body's line stops at the clip, so nothing crosses it).
+ * color with no fill (the body's line stops at the clip, so nothing crosses it). QuestsIcon above stays the panels' icon.
  */
 export const QuestsBarIcon = () => (
   <svg viewBox="0 0 24 24" width="29" height="29" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
