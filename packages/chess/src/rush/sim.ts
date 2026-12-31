@@ -99,7 +99,7 @@ function fills(b: Battle, side: Side): number {
 function refill(b: Battle, ev: RushEvent[], side: Side): void {
   const s = b.sides[side];
   s.bar = Math.min(RUSH.bar.max, s.bar + fills(b, side));
-  fillChampions(s);
+  fillChampions(b, s);
   if (s.drawIn > 0) s.drawIn--;
   if (s.drawIn === 0) {
     const card = draw(b, s);

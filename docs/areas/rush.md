@@ -60,7 +60,7 @@ is `RUSH.champs` (settings.ts), and each champion is one file of data, `champion
   It takes the cost from both bars, and the next card comes into the same slot. `whyNot` (`hand.ts`) says why a card can't be played now.
 - **His room:** half his width is `RUSH.champs.wide` (or his own `wide`) and half his depth `deep`, both ways from `x` and `y`. Pieces that fight him
   stand at its edge, so his drawing fits inside it and hides none of them. `reach` in a pick is measured from that edge.
-- **On the board:** `b.champs`. He drops in on the arrow's file, walks out and wanders. Pieces of the other side stop at him and wear him down.
+- **On the board:** `b.champs`. He drops in on the arrow's file, walks out and wanders, and steps in the way of a piece that comes close. Pieces of the other side stop at him and wear him down.
   `ult` out of his ult's `fills` is the bar over his head, `doing` is what's still to come of an ult he has started, and `on` is as a piece's.
 - **What they do** is made of five parts (`Part` in `champions/types.ts`): `touch` (something happens to pieces he picks), `shot` (flies up a file),
   `field` (lies on the ground, or roams), `wall` and `send`, with `oneOf` for luck. What happens to a piece is an `Effect`: a status, damage, wind

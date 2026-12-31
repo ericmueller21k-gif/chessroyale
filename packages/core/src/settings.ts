@@ -10065,19 +10065,19 @@ export const RUSH = {
   hero: { radius: 500, goes: 5200, every: 80, damage: 20, plain: { points: 5, speed: 26, push: 50, hp: 300, hit: 3 } },
   /**
    * The champions (packages/chess/src/rush/champions/): what they all share. Each one's own numbers are in his own file.
-   * `bar`: the champion bar, in thousandths, as the pieces' bar is. `deck` cards are picked, `shown` of them seen, and `out` of a side's can be out at once.
+   * `bar`: the champion bar, in thousandths, as the pieces' bar is (`byLevel`: how fast it fills at each level, in percent). `deck` cards are picked, `shown` of them seen, and `out` of a side's can be out at once.
    */
   champs: {
-    bar: { start: 1000, max: 8000, perStep: 9 },
+    bar: { start: 1000, max: 8000, perStep: 9, byLevel: [100, 130, 170] },
     deck: 10, shown: 5, out: 2,
     /** His life, by his cost (1 to 8). */
-    hp: [50, 70, 95, 125, 155, 190, 230, 280],
+    hp: [50, 75, 105, 140, 180, 220, 265, 310],
     /** Half the room he takes, across the files and along them: about his drawing, so whoever fights him stands clear of it. A broad one has his own `wide`. */
     wide: 500, deep: 1000, speed: 32,
     /** Steps he takes to drop in, out of everyone's reach. */
     drop: 12,
-    /** He walks out this far from his edge, then wanders between these two, this far to each side of where he came in. He stands around for `pause` steps (from, to). */
-    walksTo: 2000, wander: { from: 1000, to: 2100, side: 1500 }, pause: [10, 50],
+    /** He walks out this far from his edge, then wanders between these two, this far to each side of where he came in. He stands around for `pause` steps (from, to). A piece this close to him along the files (`meets`) finds him in its way. */
+    walksTo: 2000, wander: { from: 1000, to: 2100, side: 1500 }, pause: [10, 50], meets: 3500,
     /** The ult's bar when he comes in, in percent, and the steps between his starting it and its first part. */
     ultStart: 75, windup: 10,
     /** How long a freeze, a slow or a hold lasts on him, in percent. */
@@ -10090,7 +10090,7 @@ export const RUSH = {
    * try has time to learn, and `restIdle` while the other side has nothing on the board. `saves`: how often (percent) it saves up for a card of 5 or more once it holds one, attacking with nothing else.
    * `quiet`: steps without a piece or a card before it sends a light one, so the board is never still for long.
    * `care`: what a card must be worth right then to be played, in percent of its cost.
-   * `champs`: how often (percent) it goes for its champion when it decides, and `hunts`: the steps between two pieces it sends at the other side's.
+   * `champs`: how often (percent) it goes for its champion when it decides, and `hunts`: the steps between two pieces it sends at a cost 1 champion of the other side's (fewer at a bigger one).
    */
   bot: {
     easy: { think: 50, sees: 60, aim: 6, wrong: 40, keep: 2000, cards: 15, rest: 480, restIdle: 3000, quiet: 125, saves: 15, care: 110, champs: 25, hunts: 300 },

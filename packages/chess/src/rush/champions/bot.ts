@@ -10,15 +10,18 @@ import type { ChampionId } from "./types.ts";
 type Dice = (n: number) => number;
 export interface Wanted { slot: number; champ: ChampionId }
 
-/** The card it goes for next: any it sees, so it saves for a big one as often as it takes a small one. Null with two out or nothing to pick. */
+/** The card it goes for next: any it sees, a bigger one more often, since those take longer to save for. Null with two out or nothing to pick. */
 export function wants(b: Battle, side: Side, pick: Dice): Wanted | null {
   const open = b.sides[side].champs.cards.flatMap((champ, slot) => {
     const why = champ && whyNot(b, side, champ);
     return champ && why !== "same" && why !== "out" ? [{ slot, champ }] : [];
   });
   open.sort((p, q) => championDef(p.champ).cost - championDef(q.champ).cost || p.slot - q.slot);
-  return open.length ? open[pick(open.length)]! : null;
+  let at = pick(Math.max(1, open.reduce((n, o) => n + weight(o), 0)));
+  return open.find((o) => (at -= weight(o)) < 0) ?? null;
 }
+
+const weight = (w: Wanted): number => 1 + championDef(w.champ).cost;
 
 /** Still there to be played: his card hasn't gone and he isn't out. */
 export const stillWants = (b: Battle, side: Side, w: Wanted): boolean => {
@@ -43,6 +46,12 @@ export function dropFile(b: Battle, side: Side, pick: Dice): number {
   };
   const files = Array.from({ length: FILES }, (_, file) => ({ file, n: worth(file) }));
   return files.sort((p, q) => q.n - p.n)[0]!.file;
+}
+
+/** How long it waits between two pieces it sends at theirs: less for a bigger one. */
+export function huntEvery(b: Battle, side: Side, steps: number): number {
+  const cost = Math.max(...b.champs.filter((c) => c.side !== side).map((c) => championDef(c.champ).cost));
+  return Math.round((steps * 4) / (3 + cost));
 }
 
 /** What wears a champion down for its cost, the best first. */
