@@ -3,7 +3,6 @@ import {
   START_FEN,
   emptyLayer,
   edgeOf,
-  followLayer,
   heldIn,
   layerMoves,
   layerStop,
@@ -286,12 +285,6 @@ describe("promotion", () => {
     expect(stopped(layer({ edges: [edge("e7", "e8")] }), PROMO)).toEqual(["e7e8n", "e7e8b", "e7e8r", "e7e8q"]);
     expect(stopped(layer({ pieces: [piece("e7")] }), PROMO)).toEqual(["e7e8n", "e7e8b", "e7e8r", "e7e8q", "e7d8n", "e7d8b", "e7d8r", "e7d8q"]);
   });
-
-  it("the pawn's marks go on to the piece it becomes", () => {
-    const l = layer({ pieces: [piece("e7", { kind: "splat", held: false })] });
-    expect(followLayer(l, "e7e8q", PROMO).pieces.map((m) => m.square)).toEqual(["e8"]);
-    expect(followLayer(l, "e7d8n", PROMO).pieces.map((m) => m.square)).toEqual(["d8"]);
-  });
 });
 
 describe("en passant", () => {
@@ -299,40 +292,6 @@ describe("en passant", () => {
     expect(stopped(layer({ squares: [sq("d6")] }), EP)).toEqual(["e5d6"]);
     expect(stopped(layer({ squares: [sq("d5")] }), EP)).toEqual([]);
     expect(stopped(layer({ squares: [wall("d5")] }), EP)).toEqual([]);
-  });
-
-  it("the taken pawn's marks go; the taker's follow it", () => {
-    const l = layer({ pieces: [piece("d5", { kind: "gold", held: false, shieldFrom: "pawns", binds: "both" }), piece("e5", { kind: "splat", held: false })] });
-    const after = followLayer(l, "e5d6", EP);
-    expect(after.pieces.map((m) => [m.kind, m.square])).toEqual([["splat", "d6"]]);
-  });
-});
-
-describe("followLayer", () => {
-  it("piece marks follow their piece; a taken piece's go; square and edge marks stay", () => {
-    const l = layer({ squares: [sq("e4")], edges: [edge("e3", "e4")], pieces: [piece("g1"), piece("b8", { binds: "bosses" }), piece("e2", { kind: "splat", held: false })] });
-    const after = followLayer(l, "g1f3", START_FEN);
-    expect(after.pieces.map((m) => m.square)).toEqual(["f3", "b8", "e2"]);
-    expect(after.squares).toBe(l.squares);
-    expect(after.edges).toBe(l.edges);
-    expect(l.pieces.map((m) => m.square)).toEqual(["g1", "b8", "e2"]);
-    // (A capture: the taker's mark goes on, the taken piece's goes.)
-    const take = "4k3/8/8/8/p7/8/8/R3K3 w - - 0 1";
-    expect(followLayer(layer({ pieces: [piece("a1"), piece("a4", { binds: "bosses" })] }), "a1a4", take).pieces.map((m) => m.square)).toEqual(["a4"]);
-  });
-
-  it("castling: the king's and the rook's marks both move (Chess960 too)", () => {
-    const l = layer({ pieces: [piece("e1", { kind: "splat", held: false }), piece("h1"), piece("a1", { kind: "lock", held: false })] });
-    expect(followLayer(l, "e1g1", CASTLE).pieces.map((m) => m.square)).toEqual(["g1", "f1", "a1"]);
-    expect(followLayer(l, "e1c1", CASTLE).pieces.map((m) => m.square)).toEqual(["c1", "h1", "d1"]);
-    const c = layer({ pieces: [piece("g1", { kind: "splat", held: false }), piece("h1", { kind: "splat", held: false }), piece("b1", { kind: "splat", held: false })] });
-    expect(followLayer(c, "g1h1", C960).pieces.map((m) => m.square)).toEqual(["g1", "f1", "b1"]);
-    expect(followLayer(c, "g1b1", C960).pieces.map((m) => m.square)).toEqual(["c1", "h1", "d1"]);
-  });
-
-  it("no piece marks: the same layer", () => {
-    const l = layer({ squares: [sq("e4")] });
-    expect(followLayer(l, "e2e4", START_FEN)).toBe(l);
   });
 });
 

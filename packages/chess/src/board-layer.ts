@@ -6,7 +6,6 @@
  *
  * - `layerStop`: the first mark that stops a legal move for the side to move (the refusal words come from its `kind`).
  * - `layerMoves`: the legal moves no mark stops, with the one lift every power keeps: none left, every legal move.
- * - `followLayer`: piece marks move with their piece (a castling rook's too) and go when it's captured.
  * - `wearLayer`: marks wear off after their last crowd turn.
  *
  * A move is allowed only if no mark stops it, so where marks overlap the most restrictive wins, with no table. Only
@@ -68,7 +67,7 @@ export interface EdgeMark extends MarkBase {
 }
 
 /**
- * A mark on a piece, which follows it (followLayer). `held`: it doesn't move, nor castles as the rook (it still attacks,
+ * A mark on a piece, which follows it (each boss's own rules move it). `held`: it doesn't move, nor castles as the rook (it still attacks,
  * defends and blocks). `shieldFrom`: it can't be taken by a pawn ("pawns": Don Dough's gold) or at all ("all": Chandy's
  * shields), en passant included. Neither: drawn only.
  */
@@ -303,23 +302,6 @@ export const bindsBosses = (marks: LayerMarks | null | undefined): boolean =>
 export function layerMoves(layer: BoardLayer, fen: string, legal: readonly string[] = legalMoves(fen)): { moves: string[]; lifted: boolean } {
   const moves = legal.filter((m) => !layerStop(layer, fen, m));
   return moves.length || !legal.length ? { moves, lifted: false } : { moves: [...legal], lifted: true };
-}
-
-/**
- * The layer after `move` (`fenBefore`: the position before it): each piece mark moves with its piece (castling's rook too, a
- * pawn on to the piece it becomes) and goes when its piece is taken (en passant too). Square and edge marks stay where they
- * are (their boss's rules take them away).
- */
-export function followLayer(layer: BoardLayer, move: string, fenBefore: string): BoardLayer {
-  if (!layer.pieces.length) return layer;
-  const paths = movePaths(move, fenBefore);
-  const taken = takenSquare(fenBefore, move);
-  const pieces = layer.pieces.flatMap((m) => {
-    const p = paths.find((x) => x.from === m.square);
-    if (p) return [{ ...m, square: p.to }];
-    return m.square === taken ? [] : [m];
-  });
-  return { ...layer, pieces };
 }
 
 /** The layer as crowd turn `turn` begins: every mark whose last turn (`until`) is past has worn off. */

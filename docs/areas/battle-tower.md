@@ -36,7 +36,7 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   `"all"`: every move whose line meets it, corners included), piece (`held`, `shieldFrom: "pawns" | "all"`, or drawn); each with
   `binds` ("both", "crowd", "bosses": the layer's `crowd` says which side is the crowd's), `until` (its last crowd turn) and `by`.
 - **Functions:** `movePaths` (castling's king and rook, Chess960's too), `layerStop` (the first mark that stops a legal move:
-  held, squares, edges, shields), `layerMoves` (`{ moves, lifted }`), `followLayer`, `wearLayer`, `mergeLayers`. Sawyer's
+  held, squares, edges, shields), `layerMoves` (`{ moves, lifted }`), `wearLayer`, `mergeLayers`. Sawyer's
   `edgeOf` and `moveEdges` live here now.
 - Calls made: [2026-11-18-board-layer.md](../decisions/2026-11-18-board-layer.md).
 
