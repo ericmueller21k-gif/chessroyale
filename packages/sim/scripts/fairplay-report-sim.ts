@@ -1,6 +1,6 @@
 /**
  * Whose games the deep check should read first when it can't read them all (Dec 31): a population plays ranked 1 v 1 for two weeks, every
- * game scored as the 1 v 1 sim does (fairplay-duel-sim.ts), and the same games are read again under each order: the oldest waiting first
+ * game scored as the 1 v 1 sim does (fairplay-duel-sim.ts), and the same games are read again under each order: the newest waiting first
  * (what a watch and the verdict ask for), reported players' first, the players the check itself finds most suspicious first, at random.
  * A second table is one honest player reported by a group: the same games with every one of them read, against none read.
  *
@@ -13,10 +13,11 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { FAIRPLAY, RANKED_1V1, glickoUpdate } from "@chessroyale/core";
-import { duelAnchor, duelLevel, duelMoveEvidence, duelExpected, duelSkip, type DuelGameInput, type DuelMove } from "@chessroyale/anticheat";
+import { duelAnchor, duelLevel, duelMoveEvidence, duelExpected, duelGameAbove, duelSkip, type DuelGameInput, type DuelMove } from "@chessroyale/anticheat";
 import type { PoolLib, PoolPlayed, PoolPos } from "./fairplay-pool-sim.ts";
 
 const D = FAIRPLAY.duel;
+type Settings = typeof FAIRPLAY.duel;
 const DAY = 86_400_000;
 const ENGINE = 2900;
 
@@ -108,6 +109,13 @@ export function runReports(lib: PoolLib): void {
     { name: "Engine every move, past Maia's range", honest: false, share: 0.15, base: () => 2400 + 250 * rng(), level: steady, start: "settled", pick: "maia", cheat: every, plays: () => ENGINE },
   ];
 
+  // (REPORT_KINDS=6,12: only those kinds, their shares filling the numbers asked for.)
+  const only = process.env.REPORT_KINDS?.split(",").map(Number);
+  if (only) {
+    const kept = KINDS.filter((_, i) => only.includes(i));
+    for (const k of kept) k.share /= kept.filter((x) => x.honest === k.honest).reduce((t, x) => t + (x === k ? 0 : x.share), 0) + k.share;
+    KINDS.splice(0, KINDS.length, ...kept);
+  }
   const players: Player[] = KINDS.flatMap((kind) =>
     Array.from({ length: Math.round((kind.honest ? N_HONEST : N_CHEAT) * kind.share) }, () => {
       const base = kind.base();
@@ -164,7 +172,7 @@ export function runReports(lib: PoolLib): void {
   const RANK = { none: 0, watch: 1, review: 2 } as const;
   /** The same games with the same reads give the same verdict, whoever paid for them: each is worked out once. */
   const seen = new Map<string, { level: keyof typeof RANK; over: number; first: number[] }>();
-  type Mode = "none" | "waiting" | "reported" | "suspicious" | "random" | "all";
+  type Mode = "none" | "waiting" | "range" | "rangeOnly" | "reported" | "suspicious" | "random" | "all";
   interface State {
     read: Set<number>;
     /** The games the verdict itself names for the deep check, and those from the first watch on (today's rules). */
@@ -175,18 +183,30 @@ export function runReports(lib: PoolLib): void {
     pooledAt: number | null;
     over: number;
   }
+  /** `d`: other settings than today's. `clear`: inside Maia's range a read may clear a player, never be what reviews them. */
+  interface Rule {
+    d?: Settings;
+    name?: string;
+    clear?: boolean;
+  }
+  const isAbove = (g: Game) => duelGameAbove(g.input);
   /** Their level after game `n`, with the games `s.read` read by the deep check. */
-  function level(p: Player, i: number, s: State, n: number): void {
+  function level(p: Player, i: number, s: State, n: number, o: Rule): void {
     const from = Math.max(0, n + 1 - Math.max(D.windowGames, D.slow.games));
-    let key = `${i}:${n}:`;
-    for (let k = from; k <= n; k++) key += s.read.has(k) ? "1" : "0";
-    let v = seen.get(key);
-    if (!v) {
-      const games = p.games.slice(from, n + 1).map((g, j) => (s.read.has(from + j) ? { ...g.input, deep: deepOf(g) } : g.input));
-      const w = duelLevel(games, p.games[n]!.after, p.games[n]!.input.at + 1);
-      const over = Math.max(w.signals.evidence / D.levels.watch, (w.signals.fast?.evidence ?? 0) / D.fast.one, w.signals.aboveRun ? w.signals.aboveRun.evidence / w.signals.aboveRun.watch : 0);
-      seen.set(key, (v = { level: w.level, over, first: w.deepFirst.map((id) => Number(id.slice(1))) }));
-    }
+    const verdict = (isRead: (k: number) => boolean) => {
+      let key = `${o.name ?? ""}:${i}:${n}:`;
+      for (let k = from; k <= n; k++) key += isRead(k) ? "1" : "0";
+      let v = seen.get(key);
+      if (!v) {
+        const games = p.games.slice(from, n + 1).map((g, j) => (isRead(from + j) ? { ...g.input, deep: deepOf(g) } : g.input));
+        const w = duelLevel(games, p.games[n]!.after, p.games[n]!.input.at + 1, o.d ?? D);
+        const over = Math.max(w.signals.evidence / D.levels.watch, (w.signals.fast?.evidence ?? 0) / D.fast.one, w.signals.aboveRun ? w.signals.aboveRun.evidence / w.signals.aboveRun.watch : 0);
+        seen.set(key, (v = { level: w.level, over, first: w.deepFirst.map((id) => Number(id.slice(1))) }));
+      }
+      return v;
+    };
+    let v = verdict((k) => s.read.has(k));
+    if (o.clear && v.level === "review" && verdict((k) => s.read.has(k) && isAbove(p.games[k]!)).level !== "review") v = { ...v, level: "watch" };
     s.over = v.over;
     for (const k of v.first) s.asked.add(k);
     if (RANK[v.level] >= 1) s.watchFrom = Math.min(s.watchFrom, n + 1);
@@ -206,7 +226,7 @@ export function runReports(lib: PoolLib): void {
    * `depth` newest games of a player the day's reports name (rated `x` or more), then the rest as "waiting". An engine user counts for
    * SHARE's part, so the day's reads go round as they would. A side waits `deep.waitDays` at most, as in production.
    */
-  function replay(mode: Mode, perThousand: number, o: { x?: number; depth?: number } = {}): Result {
+  function replay(mode: Mode, perThousand: number, o: { x?: number; depth?: number } & Rule = {}): Result {
     const depth = o.depth ?? 5;
     const st: State[] = players.map(() => ({ read: new Set(), asked: new Set(), watchFrom: Infinity, named: -1, pooledAt: null, over: 0 }));
     const next = players.map(() => 0);
@@ -221,7 +241,7 @@ export function runReports(lib: PoolLib): void {
           const n = next[i]!++;
           if (s.pooledAt !== null) continue;
           if (mode === "all") s.read.add(n);
-          level(p, i, s, n);
+          level(p, i, s, n, o);
           if (n >= s.watchFrom || s.asked.has(n)) asked += weight(p);
           if (p.games[n]!.reported && p.games[n]!.rating >= (o.x ?? 0)) s.named = day;
         }
@@ -236,8 +256,9 @@ export function runReports(lib: PoolLib): void {
           const wants = n >= s.watchFrom || s.asked.has(n);
           const fromTop = next[i]! - 1 - n;
           const named = mode === "reported" && s.named === day && fromTop < depth;
-          if (!wants && !named && mode !== "suspicious") continue;
-          jobs.push({ i, n, first: mode === "suspicious" ? s.over - 0.001 * fromTop : mode === "random" ? pick() : (named ? 1e6 : 0) - p.games[n]!.input.at / DAY });
+          const above = isAbove(p.games[n]!);
+          if (mode === "rangeOnly" ? !above : !wants && !named && mode !== "suspicious" && !(mode === "range" && above)) continue;
+          jobs.push({ i, n, first: mode === "suspicious" ? s.over - 0.001 * fromTop : mode === "random" ? pick() : (named || (mode !== "waiting" && mode !== "reported" && above) ? 1e6 : 0) + p.games[n]!.input.at / DAY });
         }
       });
       jobs.sort((a, b) => b.first - a.first);
@@ -252,7 +273,7 @@ export function runReports(lib: PoolLib): void {
         if (!players[j.i]!.kind.honest) onEngine += w;
         touched.add(j.i);
       }
-      for (const i of touched) level(players[i]!, i, st[i]!, next[i]! - 1);
+      for (const i of touched) level(players[i]!, i, st[i]!, next[i]! - 1, o);
     }
     return { states: st, reads: (1000 * reads) / people / DAYS, onEngine: reads ? onEngine / reads : 0, asked: (1000 * asked) / people / DAYS };
   }
@@ -267,11 +288,24 @@ export function runReports(lib: PoolLib): void {
   const put = (name: string, r: Result) => rows.push({ name, reads: r.reads, onEngine: r.onEngine, asked: r.asked, by: row(r) });
   const none = replay("none", 0);
   put("None read", none);
-  for (const n of READS) {
-    put(`${n} a day: the oldest waiting first`, replay("waiting", n));
-    for (const x of [0, 1400, 1800]) put(`${n} a day: reported first, rated ${x || "any"}`, replay("reported", n, { x }));
-    put(`${n} a day: the most suspicious first`, replay("suspicious", n));
-    put(`${n} a day: at random`, replay("random", n));
+  const ROUND = process.env.REPORT_ROUND ?? "order";
+  if (ROUND === "order")
+    for (const n of READS) {
+      put(`${n} a day: the newest waiting first`, replay("waiting", n));
+      for (const x of [0, 1400, 1800]) put(`${n} a day: reported first, rated ${x || "any"}`, replay("reported", n, { x }));
+      put(`${n} a day: the most suspicious first`, replay("suspicious", n));
+      put(`${n} a day: at random`, replay("random", n));
+    }
+  else {
+    for (const n of READS) {
+      put(`${n} a day: the newest waiting first`, replay("waiting", n));
+      put(`${n} a day: past the range first`, replay("range", n));
+      put(`${n} a day: past the range only`, replay("rangeOnly", n));
+      put(`${n} a day: reported first, rated 2300`, replay("reported", n, { x: 2300 }));
+      put(`${n} a day: suspicious first, may only clear`, replay("suspicious", n, { clear: true, name: "" }));
+    }
+    put("Every game read, may only clear", replay("all", 0, { clear: true }));
+    for (const set of (process.env.REPORT_SETS ?? "").split(";").filter(Boolean)) put(`Every game read, ${set}`, replay("all", 0, { d: lib.withSet(set.replaceAll("/", ",")) as Settings, name: set }));
   }
   const all = replay("all", 0);
   put("Every game read", all);
