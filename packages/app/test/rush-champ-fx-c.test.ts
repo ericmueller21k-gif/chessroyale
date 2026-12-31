@@ -5,8 +5,8 @@ import type { Fx, Look } from "../src/rush/champ-fx/types.ts";
 
 /** The champions who throw, trap and trick (Rush): every look their data names is drawn, at every moment, for either side. */
 
-const WHO = ["clown", "chandy"];
-interface File { LOOKS: Record<string, Look>; CAST: { passive?: string; ult?: string }; WARM: readonly (() => void)[] }
+const WHO = ["alfil", "bramble", "chandy", "clown", "dash", "gardener", "hopper", "pig"];
+interface File { LOOKS: Record<string, Look> }
 
 let copies = 0;
 const canvas = () => ({ getContext: () => ctx });
@@ -22,12 +22,11 @@ afterAll(() => vi.unstubAllGlobals());
 
 /** Each look with what it's named by. */
 const named = (p: Part): [string, "touch" | "field" | "wall" | "shot"][] =>
-  p.do === "oneOf" ? p.of.flatMap(([, q]) => (q ? named(q) : [])) : [...(p.do !== "send" && p.look ? [[p.look, p.do] as [string, "touch"]] : []), ...(p.do === "field" ? (p.then ?? []).flatMap(named) : [])];
+  p.do === "oneOf" ? p.of.flatMap(([, q]) => (q ? named(q) : [])) : [...(p.do === "send" ? [["send", "touch"] as [string, "touch"]] : p.look ? [[p.look, p.do] as [string, "touch"]] : []), ...(p.do === "field" ? (p.then ?? []).flatMap(named) : [])];
 
 describe.each(WHO)("%s", (id) => {
   it("has every look his data names, each drawn from its first moment to its last", async () => {
-    const { LOOKS, WARM } = (await import(`../src/rush/champ-fx/${id}.ts`)) as File;
-    for (const paint of WARM) paint();
+    const { LOOKS } = (await import(`../src/rush/champ-fx/${id}.ts`)) as File;
     const def = championDef(id);
     for (const [look, as] of [...def.passive.parts, ...def.ult.parts].flatMap(named)) expect(LOOKS[look]?.[as], `${look} as a ${as}`).toBeDefined();
     const at = { x: 140, y: 140 };
@@ -41,7 +40,7 @@ describe.each(WHO)("%s", (id) => {
           look.shot?.(fx, at);
           look.field?.draw(fx, at, { w: 18, h: 18 }, left);
           look.wall?.(fx, at, 40, left);
-          look.worn?.draw(fx, at, left);
+          look.worn?.draw(fx, at, left * 40);
           for (const why of ["hit", "used", "time", "broken"] as const) if (look.end && ms < look.end.ms) look.end.draw(fx, at, why);
         }
         expect(copies, `${name} draws`).toBeGreaterThan(5);
