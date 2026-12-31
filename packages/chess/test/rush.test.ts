@@ -67,11 +67,11 @@ describe("what beats what", () => {
       expect(o.events.some((e) => e.e === "turned" && e.unit === 1), piece).toBe(false);
     }
   });
-  it("a queen breaks whatever comes at her alone, but two rooks, four clocks or a line of pawns stop her", () => {
+  it("a queen breaks whatever comes at her alone, but a rook holds her, and three clocks or five pawns stop her", () => {
     for (const piece of ["pawn", "fork", "hand", "broker", "king", "passer"] as const) expect(play([{ piece: "queen" }], [{ piece }]).points, piece).toEqual([9, 0]);
-    expect(play([{ piece: "queen" }], line("clock", 4)).points[0]).toBe(0);
-    expect(play([{ piece: "queen" }], line("pawn", 4)).points[0]).toBe(0);
-    expect(play([{ piece: "queen" }], line("rook", 2)).points[0]).toBe(0);
+    expect(play([{ piece: "queen" }], line("clock", 3)).points[0]).toBe(0);
+    expect(play([{ piece: "queen" }], line("pawn", 5)).points[0]).toBe(0);
+    expect(play([{ piece: "queen" }], [{ piece: "rook" }]).points[0]).toBe(0);
   });
   it("a queen a jester turns comes back by herself, and nothing turns her a second time", () => {
     for (const side of [0, 1] as const) {

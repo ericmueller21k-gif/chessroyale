@@ -41,7 +41,7 @@ export function worthOf(e: CardEffect): number {
     case "zapSame": return 1.5 * Math.sqrt(e.amount / PAWN_HP) * (e.where === "file" ? 1 : 1.6);
     case "bar": return (0.4 * e.amount) / UNIT;
     case "draw": return 0.6 * e.count;
-    case "upgrade": return 0.8 + (Math.abs(e.percent) / 100) * 1.6 * UPGRADE[e.stat] * (e.kinds === "all" ? 2.6 : 0.7 + 0.3 * e.kinds.length);
+    case "upgrade": return 1 + (Math.abs(e.percent) / 100) * 1.6 * UPGRADE[e.stat] * (e.kinds === "all" ? 2.6 : 0.7 + 0.3 * e.kinds.length);
     case "hero": return 6;
   }
 }
