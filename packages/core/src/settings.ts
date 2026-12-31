@@ -10069,7 +10069,7 @@ export const RUSH = {
    * `care`: what a card must be worth right then to be played, in percent of its cost.
    */
   bot: {
-    easy: { think: 50, sees: 46, aim: 6, wrong: 40, keep: 2000, cards: 15, rest: 480, restIdle: 3000, quiet: 125, saves: 15, care: 110 },
+    easy: { think: 60, sees: 46, aim: 6, wrong: 40, keep: 2000, cards: 15, rest: 480, restIdle: 3000, quiet: 125, saves: 15, care: 110 },
     normal: { think: 28, sees: 28, aim: 4, wrong: 40, keep: 3500, cards: 10, rest: 1000, restIdle: 1200, quiet: 110, saves: 20, care: 150 },
     hard: { think: 18, sees: 22, aim: 2, wrong: 6, keep: 3000, cards: 60, rest: 180, restIdle: 180, quiet: 95, saves: 50, care: 160 },
   },

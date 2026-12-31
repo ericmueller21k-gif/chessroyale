@@ -2,6 +2,8 @@ import { RUSH } from "@chessroyale/core";
 import { describe, expect, it } from "vitest";
 import { baseDef, botCommands, deckFor, newBattle, newBotMemory, PIECES, registerCards, step, unitDef, type Battle, type BotSkill, type CardDef, type CardEffect, type Command, type PieceId, type RushEvent } from "../src/rush/index.ts";
 import { HEROES, heroOf } from "../src/rush/heroes.ts";
+import { player } from "../../sim/src/rush/players.ts";
+import { WAYS } from "../../sim/src/rush/ways.ts";
 import { duel, play, spammer, type Outcome, type Sent } from "./rush-duel.ts";
 
 /** Rush's rules: what each piece beats and loses to (the table in docs/areas/rush.md), scoring, cards' parts and the computer. */
@@ -531,8 +533,19 @@ function fight(seed: number, up: BotSkill, down: BotSkill): Battle {
 }
 
 describe("the computer", () => {
-  it.each(["easy", "normal", "hard"] as const)("%s against itself takes 2.5 to 4.5 minutes, in the middle", (skill) => {
+  it.each(["easy", "normal"] as const)("%s against itself takes 2.5 to 4.5 minutes, in the middle", (skill) => {
     const minutes = Array.from({ length: 40 }, (_, i) => fight(i + 1, skill, skill).tick / 1200).sort((a, c) => a - c);
+    expect(minutes[20]).toBeGreaterThan(2.3);
+    expect(minutes[20]).toBeLessThan(4.5);
+  });
+  // (Hard against itself runs to the whistle behind walls of stopped pieces. What a player meets is hard against a person.)
+  it("hard takes 2.5 to 4.5 minutes against a good player, in the middle", () => {
+    const minutes = Array.from({ length: 40 }, (_, i) => {
+      const b = newBattle(i + 1, [[], []]);
+      const [good, m] = [player({ ...WAYS[0]!, cards: "none" }, i + 1), newBotMemory(i + 501)];
+      while (!b.over) step(b, [...good(b, 0), ...botCommands(b, 1, "hard", m)]);
+      return b.tick / 1200;
+    }).sort((a, c) => a - c);
     expect(minutes[20]).toBeGreaterThan(2.3);
     expect(minutes[20]).toBeLessThan(4.5);
   });
