@@ -32,6 +32,13 @@ nothing but on the device, and isn't translated.
 
 The cards themselves, their prices, the packs' mix and the deck built for you are in `packages/chess/src/rush/cards/`.
 
+**Heroes** (`packages/chess/src/rush/heroes.ts`): each has a build, and every 4 seconds does his own trick on the file he's on (the Ninja every 2, Chandy
+every second, Puddles every 7). The God King strikes his file for `RUSH.hero.damage`. A trick is made of the cards' own parts and is worth about what that
+strike is. The rules tell the screen with `acted` (`types.ts`): the hero, his file, his trick and the pieces it reached. A real piece sent up behind a hero
+is worth far more than it looks, because it pushes him across.
+
 ## Tests
 
-`packages/app/test/rush-cards.test.ts`. Scenes: `rush-start`, `rush-packs` (`&shut`, `&best`), `rush-deck`.
+`packages/app/test/rush-cards.test.ts`; `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards); `e2e/rush.spec.ts` (the battle: the hold, a
+card, the end, the pause, every drawing whole). Scenes: `rush-start`, `rush-packs` (`&shut`, `&best`), `rush-deck`, `rush-live` (to play), `rush-battle` (30 pieces,
+standing still), `rush-end`.

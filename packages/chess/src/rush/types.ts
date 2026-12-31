@@ -37,7 +37,7 @@ export interface UnitDef {
   hp: number;
   /** Damage a step to what it's touching. */
   hit: number;
-  /** Half its width, in thousandths of a square. */
+  /** Half the room it takes along its file, in thousandths of a square: two touching pieces stand both their radiuses apart. */
   radius: number;
   /** Steps it walks on one notch of wind, how many notches it holds, and what one notch takes from the bar. */
   windPerNotch: number;
@@ -114,13 +114,13 @@ export interface CardDef {
 export type CardEffect =
   | { do: "status"; who: "theirs" | "yours" | "all"; where: "file" | "wide" | "board"; status: StatusId; steps: number; power?: number }
   | { do: "damage"; who: "theirs" | "all"; where: "file" | "wide" | "board"; amount: number }
-  | { do: "turn"; who: "theirs" | "all"; where: "file" | "wide" | "board" }
+  | { do: "turn"; who: "theirs" | "all"; where: "file" | "wide" | "board"; /** Only so many, nearest your edge first. */ count?: number }
   | { do: "shove"; who: "theirs" | "all"; where: "file" | "wide" | "board"; squares: number }
   | { do: "pull"; steps: number }
   | { do: "wind"; who: "yours"; where: "file" | "wide" | "board"; notches: number }
   | { do: "unwind"; who: "theirs"; where: "file" | "wide" | "board"; notches: number }
   | { do: "send"; kind: UnitKind; count: number; where: "file" | "wide" | "spread"; notches: number }
-  | { do: "swap"; who: "theirs"; where: "file" | "wide" | "board"; count: number }
+  | { do: "swap"; who: "theirs"; where: "file" | "wide" | "board"; count: number; /** The ones worth the most instead of the nearest your edge. Never a hero, either way. */ best?: true }
   | { do: "wall"; ranks: 1 | 2; steps: number; hp: number }
   | { do: "zapSame"; where: "file" | "board"; amount: number }
   | { do: "bar"; amount: number }
@@ -183,6 +183,16 @@ export type RushEvent =
   | { e: "hopped"; unit: number }
   | { e: "stomped"; unit: number; x: number; y: number }
   | { e: "burst"; unit: number; x: number; y: number }
+  /**
+   * A fork's zap (`by`) or a card's (`by` null), for the whole chain, in the order it jumps: each piece where it stands, and the one it jumped
+   * from. Each also gives its "hurt", and one it kills "gone" with why "zapped".
+   */
+  | { e: "zapped"; side: Side; by: number | null; units: { id: number; x: number; y: number; from: number | null }[] }
+  /**
+   * A hero does its trick (heroes.ts), on the file it's on. `units`: the pieces it reached or sent, in no order that matters; none for a wall
+   * or more in the bar. What it sets off tells its own story too, right after (`turned`, `wound`, `sent`, `zapped`).
+   */
+  | { e: "acted"; unit: number; side: Side; hero: string; file: number; trick: readonly CardEffect[]; units: number[] }
   | { e: "wound"; unit: number; by: number }
   | { e: "stopped"; unit: number }
   | { e: "card"; side: Side; card: CardId; file: number }

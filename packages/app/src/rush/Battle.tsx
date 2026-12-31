@@ -24,7 +24,8 @@ function sound(events: readonly RushEvent[]): void {
     } else if (e.e === "crossed") {
       playRush(e.side === 0 ? "cross" : "lost");
       if (e.side === 0) playRush("points");
-    } else if (e.e === "gone") playRush(e.why === "zapped" ? "zap" : "gone", { level: e.why === "faded" ? 0.4 : 0.8 });
+    } else if (e.e === "gone") playRush("gone", { level: e.why === "faded" ? 0.4 : 0.8 });
+    else if (e.e === "zapped") playRush("zap");
     else if (e.e === "bumped") playRush("shove", { level: 0.6 });
     else if (e.e === "hopped") playRush("hop", { level: 0.7 });
     else if (e.e === "turned") playRush("turn", { level: 0.8 });
@@ -81,8 +82,9 @@ function Fig({ piece, ready }: { piece: PieceId; ready: boolean }) {
       const px = Math.round(Math.min(c.offsetWidth, c.offsetHeight) * Math.min(3, devicePixelRatio || 1));
       if (!px) return;
       c.width = c.height = px;
-      // (Its face to us. The tallest, the queen, is 44 of the drawing's pixels.)
-      drawFigure(c.getContext("2d")!, { kind: piece, side: 0, state: "walk", t: 0, px: ART * Math.max(1, px / 46), x: px / 2, y: px * 0.94, up: false, wind: 0 });
+      // (Its face to us. No piece reaches more than 48 of the drawing's pixels over its feet or 8 under them, so 60 hold any of them whole with a little room.)
+      const scale = px / 60;
+      drawFigure(c.getContext("2d")!, { kind: piece, side: 0, state: "walk", t: 0, px: ART * scale, x: px / 2, y: 50 * scale, up: false, wind: 0 });
     };
     draw();
     const sized = new ResizeObserver(draw);
@@ -123,7 +125,7 @@ function OneBattle({ decks, skill, onBack, still, again }: RushBattleProps & { a
   const [phase, setPhase] = useState<Phase>("loading");
   const [count, setCount] = useState(3);
   const [picked, setPicked] = useState<PieceId>("pawn");
-  const [note, setNote] = useState<{ text: string; side?: 0 | 1; n: number } | null>(null);
+  const [note, setNote] = useState<{ text: string; side?: 0 | 1; right?: boolean; n: number } | null>(null);
   const [hint, setHint] = useState<Hint | null>(null);
   /** The level just reached, shown large over the board for a moment. */
   const [risen, setRisen] = useState<number | null>(null);
@@ -214,7 +216,7 @@ function OneBattle({ decks, skill, onBack, still, again }: RushBattleProps & { a
       painter.hear(events, run, performance.now());
       sound(events);
       for (const e of events) {
-        if (e.e === "card") setNote({ text: cardDef(e.card).name, side: e.side, n: ++n });
+        if (e.e === "card") setNote({ text: cardDef(e.card).name, side: e.side, right: e.file < FILES / 2, n: ++n });
         else if (e.e === "level") setRisen(e.level);
         else if (e.e === "refused" && e.side === 0) {
           const el = fill.current?.parentElement;
@@ -251,6 +253,10 @@ function OneBattle({ decks, skill, onBack, still, again }: RushBattleProps & { a
       const key = `${s.points} ${b.sides[1].points} ${b.level} ${Math.ceil(((TIME_STEPS - b.tick) * TICK_MS) / 1000)} ${can} ${cards}`;
       if (key !== shown) ((shown = key), redraw(0));
     };
+    // The bar and both arrows as they start, from the first frame: nothing moves when it's loaded.
+    fit();
+    frame(performance.now());
+    cancelAnimationFrame(raf);
     // (Every picture is made behind the loading screen, a few at a time. Its frozen and flashing looks are only recolored, half a
     // millisecond each, as they come.)
     const making = async () => {
@@ -322,7 +328,7 @@ function OneBattle({ decks, skill, onBack, still, again }: RushBattleProps & { a
   }, [risen]);
 
   // Pointers and keys, heard by the window: a finger or a mouse that leaves the piece is still followed.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const boxOf = (piece: PieceId) => tray.current?.querySelector(`[data-piece="${piece}"]`)?.getBoundingClientRect();
     const move = (e: PointerEvent) => {
       const p = winder.press;
@@ -467,10 +473,14 @@ function OneBattle({ decks, skill, onBack, still, again }: RushBattleProps & { a
         <div class="rb-strip" />
         <div class="rb-board" ref={board} />
         <div class="rb-lane" />
-        {phase === "loading" && <div class="rb-over rb-wait">{WORDS.loading}</div>}
+        {phase === "loading" && (
+          <div class="rb-over">
+            <div class="rb-count wait">{WORDS.loading}</div>
+          </div>
+        )}
         <canvas class="rb-canvas" ref={canvas} aria-hidden="true" />
         {note && phase === "on" && (
-          <div key={note.n} class={`rb-note${note.side === 0 ? " you" : note.side === 1 ? " them" : ""}`}>
+          <div key={note.n} class={`rb-note${note.side === 0 ? " you" : note.side === 1 ? " them" : ""}${note.right ? " right" : ""}`}>
             {note.text}
           </div>
         )}
