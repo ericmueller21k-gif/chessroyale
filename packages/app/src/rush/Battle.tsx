@@ -253,6 +253,10 @@ function OneBattle({ decks, skill, onBack, still, again }: RushBattleProps & { a
       const key = `${s.points} ${b.sides[1].points} ${b.level} ${Math.ceil(((TIME_STEPS - b.tick) * TICK_MS) / 1000)} ${can} ${cards}`;
       if (key !== shown) ((shown = key), redraw(0));
     };
+    // The bar and both arrows as they start, from the first frame: nothing moves when it's loaded.
+    fit();
+    frame(performance.now());
+    cancelAnimationFrame(raf);
     // (Every picture is made behind the loading screen, a few at a time. Its frozen and flashing looks are only recolored, half a
     // millisecond each, as they come.)
     const making = async () => {
@@ -469,7 +473,11 @@ function OneBattle({ decks, skill, onBack, still, again }: RushBattleProps & { a
         <div class="rb-strip" />
         <div class="rb-board" ref={board} />
         <div class="rb-lane" />
-        {phase === "loading" && <div class="rb-over rb-wait">{WORDS.loading}</div>}
+        {phase === "loading" && (
+          <div class="rb-over">
+            <div class="rb-count wait">{WORDS.loading}</div>
+          </div>
+        )}
         <canvas class="rb-canvas" ref={canvas} aria-hidden="true" />
         {note && phase === "on" && (
           <div key={note.n} class={`rb-note${note.side === 0 ? " you" : note.side === 1 ? " them" : ""}${note.right ? " right" : ""}`}>
