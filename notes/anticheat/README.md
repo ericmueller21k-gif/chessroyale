@@ -51,7 +51,7 @@ True texts only: "Trading isn't available right now.", "You can't join a party r
 1. **Prepared players.** Honest people who play many memorized engine moves look like engine users to every check. One rule for all lanes: leave out what's prepared, or judge only later moves (the crowd's first test: counting from move 15 took them from 58 to 100% pooled to at most 1%).
 2. **Bursts** (spikes): barely seen today.
 3. **Engine on under a third of moves,** worse the stronger the player; past Maia's range only the deep check sees anything.
-4. Someone on the engine in some games only, or who picks among sound moves that look human.
+4. Someone on the engine in some games only.
 5. Somebody who stops in the pool gets out as fast as an honest player: accepted, if the second stay is stricter.
 6. Squads has no data of its own; the crowd rests mostly on simulated people.
 7. Two devices scoring a game could agree on a wrong number: our host will re-score a few random moves (planned).
