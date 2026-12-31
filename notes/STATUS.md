@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Dec 31, 18:16Z. Clean-up section 9 (rules, claude/lean-9-rules 51b70ee9b): DROPPED** (no dead piece of 80+ lines; its nearest is 109719b2, the XP bar's old math). **Section 7 (styles, claude/lean-7-styles 981b604e4, +2/-1,343: 118 classes no code writes; a recorder over 917 pages met none; 366 pages the same before and after):** helper 8 reviews. PLAN: part 2 = sections 1 + 7 on my branch once #1982 is merged; part 3 = section 2, its own PR.
+
 - **Dec 31, 18:12Z. Main 43a7a0382's whole run: 2,571 passed, 0 failed, 0 retried.** Clean-up section 1 (rooms) reported: claude/lean-1-rooms 5fc17d74e, +44/-498, four proven chunks: goes in after helper 2's review. Helper 1 now reviews section 2 (c252f9ccb). Asked helper 7 (styles, -1,343) for its proof, then helper 8 reviews; asked helper 9 (rules, -444 over 66 small edits) for any single dead piece of 80+ lines, else its section is dropped.
 
 - **Dec 31, 18:04Z. The bloat sweep reported** (pipeline-audit-2026-12-31.md, 87d54b36). Main finding: the languages guard went from 1% to 14% of the suite's
