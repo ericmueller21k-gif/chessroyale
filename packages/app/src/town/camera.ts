@@ -343,53 +343,9 @@ export function tableLift(v: View, dx: number, dz: number, topPx: number, thickP
   }
   return false;
 }
-/** Is a ground point past the curve (hidden behind the bulge)? There the ground faces away: farther projects lower. */
-export function pastCurve(v: View, dx: number, dz: number): boolean {
-  return !proj(v, dx, dz, 0, ta) || !proj(v, dx, dz + 0.25, 0, tb) || tb.y >= ta.y;
-}
-
 /** Distance from the focus point in rim units (the rim's sideways stretch taken out). */
 // (Math.sqrt, not Math.hypot: called for every thing every frame, and hypot's result is boxed, Nov 27.)
 export const radial = (v: View, dx: number, dz: number): number => Math.sqrt((dx / v.rimX) ** 2 + dz * dz);
-/** How far toward the horizon a point is: 0 at the focus, 1 at the rim. */
-export const farOf = (v: View, dz: number): number => clamp(dz / Math.max(1, v.rim), 0, 1);
-/** Things fade in over their first squares inside the rim, so nothing pops. */
-export const enterOf = (v: View, dx: number, dz: number): number => clamp((v.rim - radial(v, dx, dz)) / TOWN_FEEL.enterSquares, 0, 1);
-/** 0 before the far band, rising smoothly to 1 at the rim (and past it). */
-export function bandOf(v: View, dx: number, dz: number): number {
-  const b = TOWN_FEEL.bandStart;
-  const t = clamp((radial(v, dx, dz) / v.rim - b) / (1 - b), 0, 1);
-  return t * t * (3 - 2 * t);
-}
-/** The mix toward the sky's color: a light haze with distance (more with dawn's `mist`), then the band's dissolve. */
-export function hazeMix(v: View, dx: number, dz: number, mist = 0): number {
-  const base = (TOWN_FEEL.hazeNear + mist) * Math.pow(farOf(v, dz), 1.5);
-  return base + (TOWN_FEEL.bandMix - base) * bandOf(v, dx, dz);
-}
-
-/**
- * Can a thing standing at (dx, dz) be drawn? Inside the rim, in front of the camera, before the curve, roughly on screen
- * (`margin` squares past either side, its foot up to `below` squares under the box: a tall thing's top still shows).
- */
-export function drawable(v: View, dx: number, dz: number, margin: number, below = 3.2): boolean {
-  if (radial(v, dx, dz) > v.rim || dz < -v.back + 0.6) return false;
-  if (!proj(v, dx, dz, 0, tmp)) return false;
-  if (tmp.x < -margin * tmp.k || tmp.x > v.W + margin * tmp.k || tmp.y > v.H + tmp.k * below) return false;
-  return !pastCurve(v, dx, dz);
-}
-
-/** The horizon's y at screen x (null off its ends). */
-export function rimYAt(v: View, x: number): number | null {
-  const px = v.rimPx;
-  const py = v.rimPy;
-  for (let i = 1; i < v.rimN; i++)
-    if ((px[i - 1]! - x) * (px[i]! - x) <= 0) {
-      const t = (x - px[i - 1]!) / (px[i]! - px[i - 1]! || 1);
-      return py[i - 1]! + t * (py[i]! - py[i - 1]!);
-    }
-  return null;
-}
-
 /** A drawn square's corners, far-left, far-right, near-right, near-left: (x, y) pairs in q[0..7]. */
 export type Quad = Float64Array;
 
@@ -488,7 +444,7 @@ const tq = { dx: 0, dz: 0 };
  * from the corners of a grid turned into the camera's frame, its corners far left, far right, near right, near left as the nearest
  * quarter turn has them. Near first (sorted by depth) for picking; otherwise in no order (the ground's fills are by color).
  */
-/** The half side of the grid of squares round the focus that the ground is drawn from (turnedSquares; the GPU's, ground-gl.ts). */
+/** The half side of the grid of squares round the focus that the ground is drawn from (turnedSquares). */
 export const groundGridR = (v: View): number => Math.min(SPAN / 2 - 1, Math.ceil(v.rim * Math.max(1, v.rimX)) + 2);
 function turnedSquares(v: View, camX: number, camY: number, nearFirst: boolean, visit: (c: number, r: number, cu: number, ru: number, q: Quad) => boolean | void): boolean {
   const R = groundGridR(v);
@@ -554,37 +510,6 @@ function turnedSquares(v: View, camX: number, camY: number, nearFirst: boolean, 
     if (visit(colI(cu), rowI(ru), cu, ru, quad)) return true;
   }
   return false;
-}
-
-/** Is (x, y) inside a convex quad? */
-export function inQuad(x: number, y: number, q: Quad): boolean {
-  let pos = 0;
-  let neg = 0;
-  for (let i = 0; i < 4; i++) {
-    const ax = q[2 * i]!;
-    const ay = q[2 * i + 1]!;
-    const bx = q[(2 * i + 2) % 8]!;
-    const by = q[(2 * i + 3) % 8]!;
-    const cross = (bx - ax) * (y - ay) - (by - ay) * (x - ax);
-    if (cross > 0) pos++;
-    else if (cross < 0) neg++;
-  }
-  return pos === 0 || neg === 0;
-}
-
-/** The square under a tap at (x, y) in the box, or null (the sky, or nothing drawn there). Nearest square wins. */
-export function pickSquare(v: View, camX: number, camY: number, x: number, y: number): { c: number; r: number } | null {
-  const rim = rimYAt(v, x);
-  if (rim !== null && y < rim) return null; // the sky, above the horizon
-  let hit: { c: number; r: number } | null = null;
-  forEachSquare(v, camX, camY, true, (c, r, _cu, _ru, q) => {
-    if (!inQuad(x, y, q)) return false;
-    // (Off the world, past the street town's north or south edge: no square.)
-    if (c < 0 || r < 0) return true;
-    hit = { c, r };
-    return true;
-  });
-  return hit;
 }
 
 /** How many rows show between the bottom of the box and the horizon, straight ahead. */

@@ -98,7 +98,7 @@ export function manifestFrom(x: unknown): TownManifest | null {
 /**
  * The pages of pictures a town of this kind draws from (its sidekicks' frames among them; no far copy): their indexes in the manifest's
  * `files`. What home fetches ahead (baked-files.ts): from the plan's start every district is within the camera's reach today, so a
- * visit's loading card waits for all of them (district-load.ts `first`) and for no far copy.
+ * visit's loading card waits for all of them and for no far copy.
  */
 export function filesOf(m: TownManifest, kind: TownKind): number[] {
   return m.files.flatMap((f, i) => (f.towns.includes(kind) && !f.far ? [i] : []));

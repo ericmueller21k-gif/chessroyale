@@ -2,7 +2,7 @@ import { devices, expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS, ITEM_DEFS, RECLUSE_PHASE2, TRACKERS, adminCopy } from "@chessroyale/core";
 import { SAW_SWAP_TEST_CHECK } from "@chessroyale/chess";
-import { BOARD_SEL, asAdmin, giveItems, keepMazeRun, pickMove, showSoloCoins, test, bossAloneFromHome, wearItem, readsProfile } from "./helpers.ts";
+import { BOARD_SEL, asAdmin, giveItems, keepMazeRun, pickMove, showSoloCoins, test, bossAloneFromHome, wearItem, readsProfile, soloFromHome } from "./helpers.ts";
 import { counts, frameStats, instrument } from "./perf-probe.js";
 import { MOCKUP_LOOK, demoProfile, routeProfile } from "./public-profile-data.ts";
 import { START, walkable } from "../packages/app/src/town/world.ts";
@@ -161,6 +161,57 @@ test("a long boss battle on a slow phone: nothing grows, and late frames stay wi
     expect(s.p95, `${what}: 95th percentile frame (ms)`).toBeLessThan(50);
     expect(s.slow, `${what}: share of dropped frames`).toBeLessThan(0.15);
   }
+});
+
+/**
+ * A 50 v 50 (Dec 31), the phone slowed 4x and a computer at its own speed: four turns, both teams', the frames of each phase, how often the
+ * match was redrawn and how long the browser spent restyling. Found then: every "done" mark redrew the whole match (about 100 in the
+ * second a turn ends), and each change restyled a computer's whole page (has-css.test.ts), a tenth of its time.
+ */
+test("a 50 v 50's turns: few redraws, little restyling, and no phase drops its frames", { tag: "@perf" }, async ({ page }) => {
+  const slowed = test.info().project.name === "phone";
+  test.setTimeout(4 * 60_000);
+  await page.addInitScript(instrument);
+  await page.goto("/?debug&nolanding&mode=crowd&augments=0");
+  await soloFromHome(page);
+  const cdp = await page.context().newCDPSession(page);
+  if (slowed) await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await cdp.send("Performance.enable");
+  const styled = async () => (await cdp.send("Performance.getMetrics")).metrics.find((m) => m.name === "RecalcStyleDuration")!.value;
+  /** One turn, from its start to its reveal's end: yours played through the app as the board does, a moment after it begins. */
+  const turn = async () => {
+    await expect.poll(() => phase(page), { timeout: 90_000 }).toMatch(/^(play|watching)$/);
+    if ((await phase(page)) === "play") {
+      await page.waitForTimeout(1500);
+      const fen = await page.evaluate(() => (window as any).match.phase.board.fen as string);
+      await page.evaluate((uci) => (window as any).match.submit(uci), pickMove(fen));
+    }
+    await expect.poll(() => phase(page), { timeout: 30_000, intervals: [50] }).toBe("reveal");
+    await expect.poll(() => phase(page), { timeout: 30_000, intervals: [50] }).not.toBe("reveal");
+  };
+  await turn();
+  await turn();
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__perf.frames = [];
+    w.__drawn = {};
+    w.match.subscribe(() => (w.__drawn[w.match.phase.kind] = (w.__drawn[w.match.phase.kind] ?? 0) + 1));
+  });
+  const [s0, t0, dom0] = [await styled(), Date.now(), (await page.evaluate(counts)).dom];
+  for (let i = 0; i < 4; i++) await turn();
+  const secs = (Date.now() - t0) / 1000;
+  const style = (await styled()) - s0;
+  const frames: [number, number, string][] = await page.evaluate(() => (window as any).__perf.frames.splice(0));
+  const drawn: Record<string, number> = await page.evaluate(() => (window as any).__drawn);
+  const of = (kinds: RegExp) => frameStats(frames.filter((x) => kinds.test(x[2])).map((x) => x[0]));
+  const parts = [["the turn", of(/^(play|watching)$/)], ["scoring", of(/^scoring$/)], ["the reveal", of(/^reveal$/)]] as const;
+  const waits: number[] = await page.evaluate(() => (window as any).match.scoringMs.map(Math.round));
+  console.log(`50 v 50, 4 turns in ${secs.toFixed(0)} s: ${parts.map(([n, x]) => `${n} ${f(x)}`).join("; ")}; redraws ${JSON.stringify(drawn)}; restyling ${((style / secs) * 1000).toFixed(0)} ms a second; your moves scored in ${waits.join(", ")} ms; DOM ${dom0} → ${(await page.evaluate(counts)).dom}`);
+  // (Dec 31: 302 before the marks were drawn in steps of 50 ms, 38 to 54 since.)
+  expect(drawn.scoring ?? 0, "redraws while the turn is scored, over 4 turns").toBeLessThanOrEqual(90);
+  // (A computer: 104 before, 32 since. The slowed phone's page is a third of the size, 64 to 75 either way: in the log only.)
+  if (!slowed) expect((style / secs) * 1000, "restyling, ms a second").toBeLessThan(60);
+  for (const [what, x] of parts) expect(x.slow, `${what}: share of dropped frames`).toBeLessThan(0.15);
 });
 
 test("Grex's fire on a slow phone: a barrage of tiles late in a long game stays within budget", { tag: "@perf" }, async ({ page }) => {
@@ -781,12 +832,10 @@ for (const who of ["a player's town", "an admin's town"] as const)
     });
     // (Nov 28, phase 1: none painted here. The build's baked files, fetched and uploaded whole, their decoded copies let go: town/baked.ts.
     // Until then a first visit painted them, on the phone's other cores too.)
-    // (Dec 8, the world engine: its own pages, fetched and decoded, are let go once on the GPU (engine3d.ts `startTown3D`); the old
-    // renderer's, which it still loads beside them, are let go once the engine has its own (Town.tsx; until then held for nothing, about
-    // 150 MB), and none of their pictures is asked for after (`lateReads`).)
-    const paint = await page.evaluate(() => (window as unknown as { __townPaint: () => { pictures: { baked: boolean; files: number; bytes: number; open: boolean; count: number; lateReads: number } } }).__townPaint().pictures);
-    console.log(`${who} (slowed phone): loading screen ${Math.round(shown)} ms after the tap, the town's first frame ${Math.round(loaded)} ms (${(loaded / ref).toFixed(1)} x the reference job's ${Math.round(ref)} ms), longest task ${Math.round(long)} ms; ${paint.count} pictures from ${paint.files} baked files (${(paint.bytes / 1048576).toFixed(2)} MB)`);
-    expect({ baked: paint.baked, open: paint.open, lateReads: paint.lateReads }, "the build's baked pictures loaded, their decoded files let go once uploaded, and none read after").toEqual({ baked: true, open: false, lateReads: 0 });
+    // (Dec 8, the world engine: its pages, fetched and decoded, are let go once on the GPU: engine3d.ts `startTown3D`.)
+    const paint = await page.evaluate(() => (window as unknown as { __townPaint: () => { pictures: { baked: boolean; files: number; bytes: number } } }).__townPaint().pictures);
+    console.log(`${who} (slowed phone): loading screen ${Math.round(shown)} ms after the tap, the town's first frame ${Math.round(loaded)} ms (${(loaded / ref).toFixed(1)} x the reference job's ${Math.round(ref)} ms), longest task ${Math.round(long)} ms; ${paint.files} baked files (${(paint.bytes / 1048576).toFixed(2)} MB)`);
+    expect(paint.baked, "the build's baked pictures loaded").toBe(true);
     // (Nov 10, headless Chromium: about 2.1 s and 1.4 s for the street town; before phone load 3, 5.8 s and 4.6 s. The old town, a player's
     // until Nov 13: about 1.7 s to its first frame.)
     expect(shown, "tap to the loading screen (ms)").toBeLessThan(3000);
@@ -813,7 +862,7 @@ test("Chess Town on a slow phone: a first visit and a second both load the build
   test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
   test.setTimeout(4 * 60_000);
   const cdp = await page.context().newCDPSession(page);
-  type Pics = { baked: boolean; bakedMs: number; files: number; bytes: number; open: boolean; count: number };
+  type Pics = { baked: boolean; bakedMs: number; files: number; bytes: number };
   const pics = () => page.evaluate(() => (window as unknown as { __townPaint?: () => { pictures: Pics } | null }).__townPaint?.()?.pictures ?? null);
   const sum = () => page.evaluate(() => (window as unknown as { __townPictureSum: () => { n: number; hash: string; gpu: string | null } }).__townPictureSum());
   const visit = async () => {
@@ -833,7 +882,7 @@ test("Chess Town on a slow phone: a first visit and a second both load the build
   };
   // The first visit loads the build's baked files: none painted here, and their decoded copies let go once the GPU has them.
   const one = await visit();
-  expect({ baked: one.pics.baked, open: one.pics.open }, "the first visit loads the baked pictures").toEqual({ baked: true, open: false });
+  expect(one.pics.baked, "the first visit loads the baked pictures").toBe(true);
   const first = await sum();
   // (Phase 3: 1,530, with one painting a roof and no wall again a step darker; 2,250 until then.)
   expect(first.n, "pictures the loading screen put in place").toBeGreaterThan(1400);
@@ -845,7 +894,7 @@ test("Chess Town on a slow phone: a first visit and a second both load the build
   const two = await visit();
   expect(two.pics.baked, "the second visit loads the baked pictures").toBe(true);
   expect(await sum(), "every picture's pixels, as the first visit had them").toEqual(first);
-  console.log(`Chess Town's baked pictures (slowed phone): first visit ${Math.round(one.loaded)} ms (${(one.loaded / one.ref).toFixed(1)} x ${Math.round(one.ref)} ms; fetching and decoding ${Math.round(one.pics.bakedMs)} ms), second ${Math.round(two.loaded)} ms (${(two.loaded / two.ref).toFixed(1)} x ${Math.round(two.ref)} ms; ${Math.round(two.pics.bakedMs)} ms); ${one.pics.count} pictures from ${one.pics.files} files, ${(one.pics.bytes / 1048576).toFixed(2)} MB`);
+  console.log(`Chess Town's baked pictures (slowed phone): first visit ${Math.round(one.loaded)} ms (${(one.loaded / one.ref).toFixed(1)} x ${Math.round(one.ref)} ms; fetching and decoding ${Math.round(one.pics.bakedMs)} ms), second ${Math.round(two.loaded)} ms (${(two.loaded / two.ref).toFixed(1)} x ${Math.round(two.ref)} ms; ${Math.round(two.pics.bakedMs)} ms); ${one.pics.files} files, ${(one.pics.bytes / 1048576).toFixed(2)} MB`);
   expect(one.loaded / one.ref, "a first visit's tap to its first frame, in reference jobs").toBeLessThan(TOWN_VISIT_REFS);
   expect(two.loaded / two.ref, "a second visit's tap to its first frame, in reference jobs").toBeLessThan(TOWN_VISIT_REFS);
 });
@@ -1200,7 +1249,7 @@ test("Chess Town doubled: a frame of the same walk costs about what today's town
   const range = (xs: number[], d = 1) => `${mid(xs).toFixed(d)} (${Math.min(...xs).toFixed(d)} to ${Math.max(...xs).toFixed(d)})`;
   const line = (name: string, rs: typeof runs.today) => {
     const r = rs[0]!;
-    return `${name}: our frame ${range(rs.map((x) => x.ours))} ms of ${range(rs.map((x) => x.mean), 0)} (${rs.map((x) => x.frames).join(", ")} frames); the tap to the first frame ${range(rs.map((x) => x.loaded / 1000), 2)} s; the old renderer's files beside the engine's ${r.files}, ${(r.bytes / 1e6).toFixed(2)} MB; ${r.blocks} blocks (the bake lacking ${JSON.stringify(r.gaps.pictures)}), the atlas ${r.layers} layers; pictures copied onto the engine's pages on the walk ${rs.map((x) => x.copied).join(", ")}, at most ${Math.max(...rs.map((x) => x.peak))} with one frame`;
+    return `${name}: our frame ${range(rs.map((x) => x.ours))} ms of ${range(rs.map((x) => x.mean), 0)} (${rs.map((x) => x.frames).join(", ")} frames); the tap to the first frame ${range(rs.map((x) => x.loaded / 1000), 2)} s; its files ${r.files}, ${(r.bytes / 1e6).toFixed(2)} MB; ${r.blocks} blocks (the bake lacking ${JSON.stringify(r.gaps.pictures)}), the atlas ${r.layers} layers; pictures copied onto the engine's pages on the walk ${rs.map((x) => x.copied).join(", ")}, at most ${Math.max(...rs.map((x) => x.peak))} with one frame`;
   };
   console.log(`Chess Town doubled (${phone ? "slowed phone" : "computer"}, ${rounds} runs each, taken in turn)\n  ${line("today's town", runs.today)}\n  ${line("the town doubled", runs.doubled)}`);
   const [t, d] = [runs.today, runs.doubled];

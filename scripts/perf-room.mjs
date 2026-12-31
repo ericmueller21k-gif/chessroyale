@@ -13,8 +13,6 @@ const BASE = arg("base", "http://localhost:8790");
 const ROOMS = arg("rooms", "smudgy,zebra,clown").split(",");
 const OUT = arg("out", "");
 const RUNS = Number(arg("runs", "2"));
-// (`back=2d`: the room's back drawn the 2D way, as before Nov 11, to compare.)
-const FLOORX = arg("back", "");
 const NAMES = { smudgy: "Smudgy's Art Gallery", zebra: "Rolling Dough", clown: "Boingo's Funhouse", gardener: "Puddles' Botanical Garden", tiger: "Babur's Circus" };
 const SIZES = {
   phone: { viewport: { width: 428, height: 746 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
@@ -101,7 +99,7 @@ for (const [size, opts] of Object.entries(SIZES))
             const body = await res.json().catch(() => null);
             await route.fulfill({ response: res, json: body ? { ...body, admin: true } : body });
           });
-        await page.goto(`${BASE}/town?sky=day&report${FLOORX === "2d" ? "&back=2d" : ""}`);
+        await page.goto(`${BASE}/town?sky=day&report`);
         await enter(page, id);
         const cdp = await ctx.newCDPSession(page);
         await cdp.send("Emulation.setCPUThrottlingRate", { rate: slow });

@@ -12269,10 +12269,8 @@ button.fd-logo {
     background: url("/icons/icon.svg") center / contain no-repeat;
     border-radius: 7px;
   }
-  .fd-top:has(.fd-top-quests) > .fd-logo span,
-  .fd-top:has(.fd-top-quests) > .fd-logo sup,
-  .fd-top:has(.fd-top-quests) > .fd-brand > .fd-logo span,
-  .fd-top:has(.fd-top-quests) > .fd-brand > .fd-logo sup {
+  .fd-top:has(.fd-top-quests) > .fd-logo :is(.fd-logo-chess, .fd-tm),
+  .fd-top:has(.fd-top-quests) > .fd-brand > .fd-logo :is(.fd-logo-chess, .fd-tm) {
     font-size: 0;
   }
   /* (The app's icon leaves no width for "Chess first ⓘ" beside the buttons: here the line sits under the bar's row, which grows by it.) */

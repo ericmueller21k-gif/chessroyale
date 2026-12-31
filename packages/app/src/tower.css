@@ -2139,7 +2139,7 @@
     gap: 3px;
     overflow: visible;
   }
-  .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip.ti-many > * {
+  .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip.ti-many > :is(.ti-piece, .ti-words) {
     flex: none;
   }
   .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip.ti-many .ti-piece {
