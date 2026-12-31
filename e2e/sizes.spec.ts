@@ -124,7 +124,7 @@ test("the pages a match ends on: the side menu at the window's edge and the page
       if (now && seen.at(-1) !== now) seen.push(now);
     }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-es"] });
   });
-  for (const [id, runs] of [["squads", ["wait", "run", "done"]], ["squads&back", ["wait", "done"]]] as const) {
+  for (const [id, runs] of [["squads", ["wait", "run", "done"]], ["squads&reloaded", ["wait", "done"]]] as const) {
     await phone.goto(`/?scene=${id}&theme=dark`);
     await expect.poll(() => phone.evaluate(() => (window as any).__es), { timeout: 20_000 }).toEqual(runs);
   }
