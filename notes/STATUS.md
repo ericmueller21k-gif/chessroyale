@@ -18,6 +18,9 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Dec 31, 23:49Z** ERIC'S BIG NEW ASK: the CONTROL ROOM (brief `notes/briefs/control-room.md`, his words in it): one private page for everything he asks us to do: players, items, the "Needs you" list, and drawing or typing on a screen and sending it as a change request that starts a helper. He also said yes to the contact form and "Needs you" by it (session_01JuCWRsY8TEHRznCmRthSDn builds both, patches by message while #1996 is open).
+  Started: 1 look session_01JuCWRskgVmYPDb8XeWqqb4 (pictures first, for his yes), 2 player tools session_01JuCWRvnfejwFLtatpKUX5z, 3 change a page session_01JuCWRsntTQSnRh2oWyC1zr, 4 protection session_01JuCWRtHTfzhpXsjDhN57St (plan by message, then the shared guard; its shape goes to 2 and 3 through me). My calls: requests and their pictures stay private on our server, not on the public GitHub; only a request's number starts the task; nothing goes live without his tap; Claude's own key does small undoable things, the rest waits for his tap.
+
 - **Dec 31, 23:42Z** ERIC SAID YES to the 50 v 50 limit (+40 rank points a day at most from matches with fewer than 10 real opponents; every match stays ranked): session_01JuCWRs42FjvAVhBM1dZM31 builds it first, full lane, its own PR. The contact form / "Needs you" question: he'd forgotten what it was; explained again with the four pictures, waiting for his yes.
   #1995's review fixes are in (d2d3ee84b), its reviewer reads the difference; watched. speed.md placed. The crowd's either-rule pool is the one to carry forward (simulated so far). The prepared-moves cut for 1 v 1 (4, 8 or 12 moves) is settled on real players' games after ~00:15Z; idea 1 (past-range games read first) waits for it.
 
