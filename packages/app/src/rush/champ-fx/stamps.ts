@@ -2,7 +2,7 @@
  * Small pictures for the champions' looks: painted once at 40 pixels a square onto the figures' shared sheets (figures/figure.ts), then
  * copied. `side` 0 is yours (blue), 1 theirs (red).
  */
-import { cellOf, copy, keep, type Cell } from "./sheet.ts";
+import { cellOf, keep, put as putDown, type Cell, type Put } from "./sheet.ts";
 import { ART } from "../figures/pieces.ts";
 import { renderFrame, type Character } from "../../characters/sprite.ts";
 import type { Fx, Look } from "./types.ts";
@@ -13,26 +13,8 @@ export const RIM = ["#7db4ff", "#ff5a5a"] as const;
 /** A side's own color in a drawing: `s` dark, `S` middle, `t` light. */
 export const SIDE = [{ s: "#2554a8", S: "#3d7fe0", t: "#a4ccff" }, { s: "#8f1f24", S: "#e2483f", t: "#ffb0a0" }] as const;
 
-export interface Put { /** Times its own size. */ size?: number; /** Turned, radians. */ turn?: number; alpha?: number; /** Squashed or stretched. */ sx?: number; sy?: number }
 /** A picture with its foot at (x, y) of the canvas. `art`: its pixels to a square. */
-export function put(fx: Fx, c: Cell, x: number, y: number, o: Put = {}, art = ART): void {
-  const { ctx: g, sq } = fx;
-  const s = (sq / art) * (o.size ?? 1);
-  if (s <= 0 || (o.alpha ?? 1) <= 0) return;
-  const [was, smooth] = [g.globalAlpha, g.imageSmoothingEnabled];
-  g.globalAlpha = was * Math.min(1, o.alpha ?? 1);
-  g.imageSmoothingEnabled = false;
-  if (o.turn || (o.sx ?? 1) !== 1 || (o.sy ?? 1) !== 1) {
-    g.save();
-    g.translate(Math.round(x), Math.round(y));
-    if (o.turn) g.rotate(o.turn);
-    g.scale(o.sx ?? 1, o.sy ?? 1);
-    copy(g, c, 0, 0, s);
-    g.restore();
-  } else copy(g, c, x, y, s);
-  g.globalAlpha = was;
-  g.imageSmoothingEnabled = smooth;
-}
+export const put = (fx: Fx, c: Cell, x: number, y: number, o?: Put, art = ART): void => putDown(fx.ctx, c, x, y, fx.sq / art, o);
 
 /** A frame of a boss's own effect drawing, with a rim in the side's color. `skip`: layers left out (a shadow). */
 export function frameCell(ch: Character, anim: string, i: number, side: 0 | 1 | null, foot: readonly [number, number], skip?: RegExp): Cell {

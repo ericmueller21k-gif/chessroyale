@@ -20,6 +20,8 @@ const LANDS = 360;
 export const DOWN_MS = 1100;
 const TURN_MS = 170;
 const HURT_MS = 320;
+export const JAB_AFTER = 210;
+const JAB_MS = 200;
 /** The rules do a passive the moment it goes off: his move for it is already this near its strike, ms. */
 const NEAR = 70;
 
@@ -35,6 +37,8 @@ export class Body {
   hurt = NEVER;
   /** How hard, 0 to 1. */
   blow = 0;
+  /** Whom he hits back at, once the blow is past: which way, a square long at most. */
+  jab = { at: NEVER, x: 0, y: 0 };
   /** His ult began, and when its last part so far came: more than one for its shots and beams. */
   ult = NEVER;
   ultLands = NEVER;
@@ -135,6 +139,9 @@ export function drawChampion(g: CanvasRenderingContext2D, body: Body, p: Pose): 
       [wide, tall] = [wide - 0.05 * s, tall + 0.07 * s];
       dy -= s * 0.06 * sq;
     }
+
+    const jab = Math.sin(along(now - body.jab.at, 0, JAB_MS) * Math.PI) * 0.17 * sq;
+    if (jab && !ulting) (dx += body.jab.x * jab), (dy += body.jab.y * jab), (tilt += (body.jab.x * jab) / sq / 2);
 
     const hurt = now - body.hurt;
     if (hurt < HURT_MS) {

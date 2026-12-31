@@ -102,7 +102,8 @@ is `RUSH.champs` (settings.ts), and each champion is one file of data, `champion
 - **Drawing** is in `packages/app/src/rush/champ-fx/`. A champion's looks are one file, `<id>.ts` (`export const LOOKS`, by the `look` names of his
   data; the interface is `types.ts`), loaded only when he's in one of the two decks (`index.ts`). `stamp.ts` paints a picture once and stamps it, with each
   side's edge color. `stage.ts` hears the events and draws everything where and when it is, `figure.ts` moves the champion himself, and what has
-  no look yet gets a stand-in. See them at `?scene=rush-champ` (`&who=`, `&power=passive|ult|life`, `&side=`, `&square=40`, `&speed=`, `&at=ms`; `ChampScene.tsx`).
+  no look yet gets a stand-in. `draw.ts` calls the stage five times: `hear`, `ground`, `standing` (with `depth` for the order), `dress` for what's on a
+  piece, and `air`. `ready.ts` makes the pictures ahead. See them at `?scene=rush-champ` (`&who=`, `&power=passive|ult|life`, `&side=`, `&square=40`, `&speed=`, `&at=ms`; `ChampScene.tsx`).
 - **The computer** (`champions/bot.ts`, `RUSH.bot`: `champs`, `hunts`) sets its mind on a card, saves for him, drops him where he's in the way of the
   most, and sends pieces at yours.
 
@@ -115,6 +116,6 @@ engine's helper for it: no champion has code of his own in the rules.
 
 ## Tests
 
-`packages/app/test/rush-cards.test.ts`, `rush-feel.test.ts` (first touches, gaits, a tap, the sharpness), `rush-ready.test.ts` (the pictures made ahead), `rush-tricks.test.ts` (every hero's trick is seen), `rush-sounds.test.ts` (each sound measured: its level, no dings, the clockwork, one cry at a time); `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards), `rush-champions.test.ts` (the champions), `rush-pairs.test.ts` (all 231 pairs, a whole battle each); `e2e/rush.spec.ts` (the battle: a tap, the keys, a
+`packages/app/test/rush-cards.test.ts`, `rush-feel.test.ts` (first touches, gaits, a tap, the sharpness), `rush-ready.test.ts` (the pictures made ahead), `rush-tricks.test.ts` (every hero's trick is seen), `rush-sounds.test.ts` (each sound measured: its level, no dings, the clockwork, one cry at a time), `rush-champ-fx.test.ts` (every look of every champion), `rush-champ-stage.test.ts` (each one drawn through a real battle, for both sides); `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards), `rush-champions.test.ts` (the champions), `rush-pairs.test.ts` (all 231 pairs, a whole battle each); `e2e/rush.spec.ts` (the battle: a tap, the keys, a
 win, the pause, every tile whole), `e2e/rush-cards.spec.ts` (every card whole and readable at the 8 sizes, in the packs and in My deck), `e2e/rush-hands.spec.ts` (a tap shown in the next frame, a tap too early, the hand's hint, all twelve pieces on a phone, a resize and a hidden page). Scenes: `rush-start`, `rush-pieces`, `rush-packs` (`&shut`, `&best`, `&all=0` to 8: every card in turn), `rush-deck` (`&all`), `rush-live` (to play), `rush-battle` (30 pieces,
 standing still), `rush-end`.

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { CHAMPIONS, championDef, step, TICK_MS, type Part, type RushEvent } from "@chessroyale/chess/rush";
-import { dropLooks, hasLook, loadLooks } from "../src/rush/champ-fx/index.ts";
+import { CHAMPIONS, step, TICK_MS, type RushEvent } from "@chessroyale/chess/rush";
+import { dropLooks, loadLooks } from "../src/rush/champ-fx/index.ts";
 import { lasts, live, setUp, type Power } from "../src/rush/champ-fx/scene-battle.ts";
 import { Stage, type View } from "../src/rush/champ-fx/stage.ts";
 
@@ -44,13 +44,7 @@ function play(who: string, power: Power, side: 0 | 1, each: (ev: readonly RushEv
     }
   }
 }
-const named = (p: Part): (string | undefined)[] => (p.do === "oneOf" ? p.of.flatMap(([, q]) => (q ? named(q) : [])) : [p.do === "send" ? "send" : p.look]);
-
 describe.each(WHO)("%s", (who) => {
-  it("has a drawing of his own for everything his powers do", () => {
-    const { passive, ult } = championDef(who);
-    for (const look of [...passive.parts, ...ult.parts].flatMap(named)) expect((["touch", "shot", "field", "wall"] as const).some((k) => hasLook(who, look, k)), look).toBe(true);
-  });
   it.each([[0], [1]] as const)("is drawn through both his powers and his whole life, for side %i", (side) => {
     for (const power of ["passive", "ult", "life"] as const) {
       const heard = new Set<string>();

@@ -8,7 +8,7 @@ import { championDef, SQUARE, TICK_MS, type Battle, type Champ, type Field, type
 import { drawOverHead } from "../champs/over-head.ts";
 import { drawEffect, EFFECTS, type EffectId, type FigureLook } from "../figures/index.ts";
 import { BLOW_MS, drawBlow } from "./blow.ts";
-import { Body, DOWN_MS, drawChampion, LANDS_MS } from "./figure.ts";
+import { Body, DOWN_MS, drawChampion, JAB_AFTER, LANDS_MS } from "./figure.ts";
 import { hasLook, lookOf, wornOf } from "./index.ts";
 import { clamp } from "./ease.ts";
 import { FEET, type At, type Fx } from "./types.ts";
@@ -86,8 +86,13 @@ export class Stage {
         const body = this.bodies.get(e.id);
         const c = b.champs.find((o) => o.id === e.id);
         if (body) ((body.hurt = now), (body.blow = clamp(e.amount / 40)));
-        // (Stars fly where a piece is hitting him.)
+        // (Stars fly where a piece is hitting him. The rules have him wear down whoever presses on him: he hits back after each blow.)
         const by = e.from === undefined ? undefined : this.last(e.from)[0];
+        if (c && by && body) {
+          const far = Math.hypot(by.x - c.x, by.y - c.y) || 1;
+          body.jab = { at: now + JAB_AFTER, x: (by.x - c.x) / far, y: (c.y - by.y) / far };
+          if (!body.busy && Math.abs(by.x - c.x) > 250) body.look(by.x - c.x, now);
+        }
         if (c && by) this.add({ kind: "blow", at: now, ms: BLOW_MS, side: c.side, by: "", look: "", seed: b.tick, big: 0.8 + clamp(e.amount / 60) * 0.7, spot: { x: (c.x + by.x) / 2, y: (c.y + by.y) / 2 + 250 } });
       } else if (e.e === "ult") {
         const body = this.bodies.get(e.id);

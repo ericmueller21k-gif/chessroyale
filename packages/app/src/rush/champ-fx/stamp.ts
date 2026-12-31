@@ -5,7 +5,7 @@
 import type { Side } from "../../../../chess/src/rush/types.ts";
 import { SQUARE } from "../../characters/effects/common.ts";
 import { animLength, renderFrame, type Character } from "../../characters/sprite.ts";
-import { copy, keep, type Cell } from "./sheet.ts";
+import { keep, put, type Cell } from "./sheet.ts";
 import type { At, Fx } from "./types.ts";
 
 /** Yours blue, theirs red. */
@@ -95,21 +95,7 @@ export function rows(dot: Dot, grid: readonly string[], colors: Readonly<Record<
 
 /** Puts a clip down with its middle at `at`. `size`: this many times its own. `flip`: upside down (a rocket going down the screen). */
 export function stamp(fx: Fx, c: Clip, at: At, o: { t?: number; size?: number; flip?: boolean; alpha?: number } = {}): void {
-  const { ctx } = fx;
-  const [was, smooth] = [ctx.globalAlpha, ctx.imageSmoothingEnabled];
-  ctx.imageSmoothingEnabled = false;
-  if (o.alpha !== undefined) ctx.globalAlpha = was * Math.max(0, Math.min(1, o.alpha));
-  const s = (fx.sq / SQUARE) * (o.size ?? 1);
-  const cell = c.at(o.t ?? fx.ms, fx.side);
-  if (o.flip) {
-    ctx.save();
-    ctx.translate(Math.round(at.x), Math.round(at.y));
-    ctx.scale(1, -1);
-    copy(ctx, cell, 0, 0, s);
-    ctx.restore();
-  } else copy(ctx, cell, at.x, at.y, s);
-  ctx.globalAlpha = was;
-  ctx.imageSmoothingEnabled = smooth;
+  put(fx.ctx, c.at(o.t ?? fx.ms, fx.side), at.x, at.y, fx.sq / SQUARE, { size: o.size, alpha: o.alpha, sy: o.flip ? -1 : 1 });
 }
 
 /** Something thrown from the champion's hands to a piece, over `ms`, in an arc this many squares high: where it is now, or null once it's there. */

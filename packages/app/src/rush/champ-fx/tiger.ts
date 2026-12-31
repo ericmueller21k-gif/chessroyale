@@ -45,6 +45,8 @@ export const LOOKS: Record<string, Look> = {
     field: { draw: (fx, at, _, left) => stamp(fx, balloon, { x: at.x + Math.sin(fx.ms / 330) * fx.sq * 0.1 * left, y: at.y - left * 1.5 * fx.sq }) },
     end: { ms: pop.ms, draw: (fx, at) => stamp(fx, pop, at) },
   },
+  // (The balloon has come down as a piece: it bursts around who was in it.)
+  send: { touch: { ms: pop.ms, draw: (fx, _, to) => to.forEach((p) => stamp(fx, pop, p, { size: 1.5 })) } },
   hoop: {
     field: {
       draw(fx, at, half, left) {

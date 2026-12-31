@@ -66,3 +66,22 @@ export function cellOf(id: string, rows: () => readonly string[], palette: Recor
     return renderFrame({ id: "rush", name: "", w, h, foot, palette, halo, parts: { it: { grid, outline } }, anims: {} }, { ms: 0, layers: [{ part: "it", x: 2, y: 2 }] });
   });
 }
+
+export interface Put { /** Times its own size. */ size?: number; /** Turned, radians. */ turn?: number; alpha?: number; /** Squashed, stretched, or turned over (below 0). */ sx?: number; sy?: number }
+/** Puts a picture down with its foot at (x, y) of the canvas, `s` of the canvas's pixels to one of its own. */
+export function put(g: CanvasRenderingContext2D, c: Cell, x: number, y: number, s: number, { size = 1, turn = 0, alpha = 1, sx = 1, sy = 1 }: Put = {}): void {
+  if (s * size <= 0 || alpha <= 0) return;
+  const [was, smooth] = [g.globalAlpha, g.imageSmoothingEnabled];
+  g.globalAlpha = was * Math.min(1, alpha);
+  g.imageSmoothingEnabled = false;
+  if (turn || sx !== 1 || sy !== 1) {
+    g.save();
+    g.translate(Math.round(x), Math.round(y));
+    if (turn) g.rotate(turn);
+    g.scale(sx, sy);
+    copy(g, c, 0, 0, s * size);
+    g.restore();
+  } else copy(g, c, x, y, s * size);
+  g.globalAlpha = was;
+  g.imageSmoothingEnabled = smooth;
+}

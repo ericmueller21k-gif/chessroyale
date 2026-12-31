@@ -4,7 +4,7 @@
  */
 import { animLength, lazyParts, renderFrame, type Character, type Frame } from "../../characters/sprite.ts";
 import { EDGE, mix } from "./ease.ts";
-import { copy, keep } from "./sheet.ts";
+import { keep, put } from "./sheet.ts";
 import type { At, Fx } from "./types.ts";
 
 export interface Show { loop?: true; tall?: number; alpha?: number; flip?: boolean; turn?: number }
@@ -39,20 +39,7 @@ export function film(who: string, ch: Character, anim: string, how: How = {}): F
       let i = 0;
       while (i < frames.length - 1 && left >= frames[i]!.ms) left -= frames[i++]!.ms;
       const cell = keep(`${who}|${ch.id}|${anim}|${i}|${plain ? "" : side}`, foot, () => renderFrame(inSide[side]!, frames[i]!));
-      const [was, smooth, s] = [g.globalAlpha, g.imageSmoothingEnabled, (sq / per) * big];
-      g.imageSmoothingEnabled = false;
-      g.globalAlpha = was * Math.min(1, alpha);
-      if (tall === 1 && !flip && !turn) copy(g, cell, at.x, at.y, s);
-      else {
-        g.save();
-        g.translate(Math.round(at.x), Math.round(at.y));
-        if (turn) g.rotate(turn);
-        g.scale(flip ? -1 : 1, tall);
-        copy(g, cell, 0, 0, s);
-        g.restore();
-      }
-      g.globalAlpha = was;
-      g.imageSmoothingEnabled = smooth;
+      put(g, cell, at.x, at.y, sq / per, { size: big, turn, alpha, sx: flip ? -1 : 1, sy: tall });
     },
   };
 }
