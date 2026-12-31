@@ -70,7 +70,7 @@ every second, Puddles every 9 and Santa every 8). The God King strikes his file 
 strike is. The rules tell the screen with `acted` (`types.ts`): the hero, his file, his trick and the pieces it reached. A real piece sent up behind a hero
 is worth far more than it looks, because it pushes him across.
 
-**Pieces turned around:** every piece comes back after `RUSH.turnedFor` steps (a queen after `RUSH.queen.back`, 2 seconds) and is never turned twice (`back` counts it, 0 once it's done), and a clock goes off
+**Pieces turned around:** every piece comes back after `RUSH.turnedFor` steps (a queen after `RUSH.queen.back`, 2 seconds) and is never turned twice (`back` counts it, 0 once it's done). It walks back at `RUSH.turnedSpeed` percent of its speed, and a clock goes off
 instead (`turnHome` in `acts.ts`). In a line only the strongest `RUSH.pushers` push. What each piece is worth and what answers it is in the report.
 The computer's opening is `OPENS` in `bot.ts`, and `quiet` in `RUSH.bot` is how long it waits before a light piece (`light`).
 
