@@ -1,5 +1,5 @@
 import { RUSH } from "@chessroyale/core";
-import { countUnits, fileX, homeY, LENGTH, putStatus, rewind, spawn, strike, turnHome } from "./acts.ts";
+import { countUnits, fileX, homeY, LENGTH, putStatus, rewind, spawn, strike, turnHome, zap } from "./acts.ts";
 import { draw } from "./sim.ts";
 import { FILES, SQUARE, type Battle, type CardEffect, type RushEvent, type Side, type Unit } from "./types.ts";
 import { forward, unitDef, untouchable } from "./units.ts";
@@ -72,7 +72,7 @@ function run(b: Battle, ev: RushEvent[], side: Side, file: number, e: CardEffect
       const first = e.where === "file"
         ? [...theirs].sort((p, q) => (p.y - q.y) * forward(side))[0]
         : [...theirs].sort((p, q) => theirs.filter((u) => u.kind === q.kind).length - theirs.filter((u) => u.kind === p.kind).length)[0];
-      if (first) for (const u of reached(b, side, file, "theirs", "board")) if (u.kind === first.kind) strike(ev, u, e.amount);
+      if (first) zap(ev, side, null, first, reached(b, side, file, "theirs", "board").filter((u) => u.kind === first.kind), e.amount, 2 * LENGTH);
       return;
     }
     case "bar":

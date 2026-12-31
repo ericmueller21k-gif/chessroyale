@@ -80,3 +80,25 @@ export function putStatus(u: Unit, effect: StatusId, left: number, power?: numbe
     if (power !== undefined) old.power = Math.max(old.power ?? 0, power);
   } else u.on.push(power === undefined ? { effect, left } : { effect, left, power });
 }
+
+/** One zap that jumps from piece to piece, always to the nearest left within `link` of one already zapped. Tells the whole chain at once. */
+export function zap(ev: RushEvent[], side: Side, by: number | null, first: Unit, others: readonly Unit[], amount: number, link: number): void {
+  const units = [{ id: first.id, x: first.x, y: first.y, from: null as number | null }];
+  const hit = [first];
+  const rest = others.filter((u) => u !== first);
+  while (rest.length) {
+    let best: { at: number; from: Unit; far: number } | null = null;
+    for (const from of hit)
+      rest.forEach((u, at) => {
+        const far = (u.x - from.x) ** 2 + (u.y - from.y) ** 2;
+        if (far <= link * link && (!best || far < best.far)) best = { at, from, far };
+      });
+    if (!best) break;
+    const { at, from } = best as { at: number; from: Unit };
+    const [u] = rest.splice(at, 1);
+    hit.push(u!);
+    units.push({ id: u!.id, x: u!.x, y: u!.y, from: from.id });
+  }
+  ev.push({ e: "zapped", side, by, units });
+  for (const u of hit) strike(ev, u, amount);
+}
