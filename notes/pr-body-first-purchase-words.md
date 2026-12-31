@@ -7,7 +7,7 @@
 - Nothing on the server changes. A replaced watch sends at most one more `POST /api/buy/paid`.
 
 **What a player sees**
-- "Your coins are in. Your refundable balance is always in your profile." now always comes after a first purchase, once, after the coins and never over Stripe's form, even when a second payment is made before the first is confirmed. No new text or layout. A payment confirmed late is always told, and a second reveal shows its own total.
+- "Your coins are in. Your refundable balance is always in your profile." now always comes after a first purchase, once, after the coins and never over Stripe's form, even when a second payment is made before the first is confirmed. No new text or layout. A payment confirmed just after the next form is closed with its ✕ says its coins in the line box (when the next one is paid too, only that one's coins are told, as before). A second reveal shows its own total.
 
 **Changed checks (old → new)**
 - `stripe-window.spec.ts` "an earlier payment's late answer", first half's wait: `/api/buy/paid`'s response finished → the coin count that comes with the answer is on the screen (`lookAndHear`). The page reads the account again before it hears the answer, so the old wait could end too early. What it checks is the same.
