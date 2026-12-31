@@ -663,6 +663,9 @@ test("Crowd 50 v 50: plays your team's turns, watches the other team's, survives
       // The live poll shows (unless the short quick-pace reveal has already moved on).
       await expect.poll(async () => (await phase(page)) !== "reveal" || (await page.locator(".poll-row").first().isVisible())).toBe(true);
       if (await page.locator(".poll-row").count()) seen.add("poll");
+      // (Your row's mark is a straight bar at its left edge: round corners bent it into your move, "(Nd4". Dec 31.)
+      const corner = await page.evaluate(() => { const r = document.querySelector(".poll-row.you"); return r && getComputedStyle(r).borderTopLeftRadius; });
+      if (corner !== null) expect(corner, "your row's mark is straight").toBe("0px");
     }
     await page.waitForTimeout(250);
   }

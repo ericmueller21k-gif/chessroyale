@@ -4399,7 +4399,10 @@ button.history-label {
   color: var(--accent);
   text-transform: uppercase;
 }
+/* (Square on the left, so your mark is a straight bar as in the scoreboard: round, it bent into your move, "(Nd4". Dec 31.) */
 .poll-row.you {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
   box-shadow: inset 3px 0 0 var(--accent);
 }
 .poll-row.win {
