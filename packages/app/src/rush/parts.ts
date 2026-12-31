@@ -155,3 +155,20 @@ export function grind(rate: number, hz: (t: number) => number, grains: number, s
     return g * n(t);
   };
 }
+
+/** A current jumping a gap: a low, spitting buzz that keeps catching and letting go. */
+export function arc(rate: number, hz: number, seed: number): Voice {
+  const spit = noise(seed);
+  let on = 1;
+  let now = 0;
+  const same: Voice = () => now;
+  const [body, edge] = [bandpass(rate, () => 520, 1.1, same), bandpass(rate, () => 1250, 1.3, same)];
+  return (t) => {
+    const n = spit(t);
+    if (n > 1 - 110 / rate) on = on < 1 ? 1 : 0.12;
+    // (Each spark is a crack and a burst of noise behind it.)
+    const f = (t * hz) % 1;
+    now = on * ((f < 0.1 ? 1.6 : -0.18) + 1.1 * n * Math.exp(-f * 7));
+    return 0.55 * body(t) + 0.35 * edge(t);
+  };
+}

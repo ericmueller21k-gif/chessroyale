@@ -3,8 +3,8 @@
  * levels them, and `hear.ts` says when one is heard.
  */
 import type { PieceId } from "@chessroyale/chess/rush";
-import { lowpass, noise, type Voice } from "../characters/synth.ts";
-import { between, blow, blows, DRUM, grind, horn, IRON, line, mix, MOUTH, shaped, spring, STONE, teeth, throat, times, TIN, TOOTH, WOOD } from "./parts.ts";
+import type { Voice } from "../characters/synth.ts";
+import { arc, between, blow, blows, DRUM, grind, horn, IRON, line, mix, MOUTH, shaped, spring, STONE, teeth, throat, times, TIN, TOOTH, WOOD } from "./parts.ts";
 
 /** A sound's length in seconds and what makes it. */
 export type Take = (rate: number) => readonly [seconds: number, voice: Voice];
@@ -109,18 +109,7 @@ const heave = (hz: number, seed: number): Take => (r) => [
   ),
 ];
 /** The fork: its prongs thumbed, and the current catching between them. */
-const buzz = (hz: number, prongs: number, catches: readonly (readonly [number, number])[], seed: number): Take => (r) => {
-  const spit = noise(seed);
-  let on = 1;
-  const current = lowpass(r, 1500, (t) => ((t * hz) % 1 < 0.35 ? 1 : -0.5) + 0.35 * spit(t));
-  return [0.4, mix(
-    times(0.5, spring(r, 0, prongs, 0.09)),
-    (t) => {
-      if (spit(t) > 1 - 80 / r) on = on ? 0.15 : 1;
-      return 0.4 * on * line(t, catches) * current(t);
-    },
-  )];
-};
+const buzz = (hz: number, prongs: number, catches: readonly (readonly [number, number])[], seed: number): Take => (r) => [0.4, mix(times(0.35, spring(r, 0, prongs, 0.07)), shaped((t) => line(t, catches), arc(r, hz, seed)))];
 /** The pawnbroker: a low chuckle, and his cash drawer slammed. */
 const chuckle = (hz: number, seed: number): Take => (r) => [
   0.52,

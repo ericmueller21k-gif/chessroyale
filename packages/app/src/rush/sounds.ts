@@ -10,7 +10,7 @@ import type { PieceId } from "@chessroyale/chess/rush";
 import { bandpass, lowpass, noise, osc, saw, soft, soundCache } from "../characters/synth.ts";
 import { audioRunning, gameBus, isMuted, isPageHidden } from "../sound.ts";
 import { CRIES, type Take } from "./cries.ts";
-import { blow, blows, DRUM, grind, horn, IRON, line, mix, shaped, spring, STONE, teeth, times, TIN, TOOTH, WOOD } from "./parts.ts";
+import { arc, blow, blows, DRUM, grind, horn, IRON, line, mix, shaped, spring, STONE, teeth, times, TIN, TOOTH, WOOD } from "./parts.ts";
 
 /** Winding and going out: a crank of two or three teeth and the spring let go, for a light piece and a heavy one. */
 const crank = (count: number, hz: number, seed: number): Take => (r) => {
@@ -76,12 +76,7 @@ const CUES = {
     times(0.3, spring(r, 0.1, 170, 0.12)),
   )]],
   // A short circuit: low, and spitting.
-  zap: [(r) => {
-    const spit = noise(29);
-    let on = 1;
-    const l = bandpass(r, () => 560, 1.6, (t) => ((t * 104) % 1 < 0.2 ? 1 : -0.25) + 0.5 * spit(t));
-    return [0.26, mix((t) => { if (spit(t) > 1 - 130 / r) on = on ? 0.1 : 1; return on * line(t, [[0, 0], [0.004, 1], [0.12, 0.7], [0.25, 0]]) * l(t); }, blows(r, [blow(WOOD, 0, 220, 0.6)], 30))];
-  }],
+  zap: [96, 118].map((hz, i): Take => (r) => [0.27, mix(shaped((t) => line(t, [[0, 0], [0.004, 1.5], [0.05, 1], [0.15, 0.8], [0.26, 0]]), arc(r, hz, 29 + i)), blows(r, [blow(WOOD, 0, 300, 0.5)], 30))]),
   // Ice taking hold: it creaks and cracks.
   frost: [(r) => [0.42, mix(times(1.6, shaped((t) => line(t, [[0, 0], [0.04, 1], [0.25, 0.5], [0.4, 0]]), grind(r, (t) => 700 + 500 * Math.sin(t * 9), 90, 31))), blows(r, [0, 0.045, 0.13, 0.17, 0.26].map((at, i) => blow(STONE, at, 520 - i * 45, 0.6 - i * 0.08)), 32))]],
   gone: [broken(230, 0.05, 33), broken(205, 0.058, 34), broken(255, 0.045, 35)],
@@ -143,7 +138,7 @@ export const takesOf = (name: RushSound): number => MAKE[name].length;
  * How loud each is: the level of its loudest 40 ms, dBFS. The bed is played far under this (`clockwork.ts`). `TOP`: no peak goes past it, half
  * a piece's move (synth.ts MOVE_PEAK).
  */
-const LOUD: Partial<Record<RushSound, number>> = { wind: -23, send: -22, sendHeavy: -20.5, crank: -20, points: -22, counted: -19.5, draw: -27, card: -19.5, stopped: -23, refused: -22, turn: -21, shove: -20, hop: -20.5, gone: -20, zap: -21, frost: -22, cross: -17.5, lost: -18, hero: -17.5, burst: -17.5, stomp: -18.5, win: -18, lose: -19, level: -20.5, whirr: -20, tick: -20, tread: -18 };
+const LOUD: Partial<Record<RushSound, number>> = { wind: -23, send: -22, sendHeavy: -20.5, crank: -20, points: -22, counted: -19.5, draw: -27, card: -19.5, stopped: -23, refused: -22, turn: -21, shove: -20, hop: -20.5, gone: -20, zap: -21, frost: -22, cross: -17.5, lost: -18, hero: -17.5, burst: -17.5, stomp: -18.5, win: -18, lose: -19, level: -20.5, whirr: -20, tick: -20, tread: -18, "cry:queen": -20.5 };
 const CRY = -20;
 const TOP = 0.31;
 
