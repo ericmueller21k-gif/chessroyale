@@ -10,6 +10,7 @@ import { counted, valued } from "./adding-read.ts";
 const D = FAIRPLAY.duel;
 const SHARE = 0.3;
 const SOME = 1 / 3;
+const NEARLY = 0.9;
 
 /** A game's part in each account: Σ log(person / that account). */
 export interface Toward {
@@ -17,6 +18,8 @@ export interface Toward {
   share: number;
   some: number;
   other: number;
+  /** The other way round: Σ log(an engine on `NEARLY` of the moves / the person), for a lock on somebody who uses it on nearly every move. */
+  nearly: number;
 }
 export function toward(g: DuelGameInput): Toward {
   const level = duelGameLevel(g);
@@ -24,15 +27,17 @@ export function toward(g: DuelGameInput): Toward {
   let share = 0;
   let every = 0;
   let other = 0;
+  let nearly = 0;
   for (const v of vs) {
     const p = v.person[v.outcome];
     share += Math.log(p / ((1 - SHARE) * p + SHARE * v.first));
     other += Math.log(p / ((1 - SHARE) * p + SHARE * v.other));
     every += Math.log(v.first / p);
+    nearly += Math.log(1 - NEARLY + (NEARLY * v.first) / p);
   }
-  return { counted: vs.length, share, other, some: vs.length ? -Math.log(1 - SOME + SOME * Math.exp(Math.min(every, 300))) : 0 };
+  return { counted: vs.length, share, other, nearly, some: vs.length ? -Math.log(1 - SOME + SOME * Math.exp(Math.min(every, 300))) : 0 };
 }
-interface Read {
+export interface Read {
   input: DuelGameInput;
   toward: Toward;
 }

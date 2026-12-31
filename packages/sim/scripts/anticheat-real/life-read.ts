@@ -1,0 +1,238 @@
+/**
+ * The pool over a player's whole life there: 100 games from their first pooling, in and out of the pool, under a ladder of releases (each
+ * stay its own rule, then a person), on real players' games drawn again (their own, and with an engine's moves planted). Beside each other:
+ * games with engine help played outside the pool, an honest player's games inside it, and who reaches a person. Also the release rule's grid
+ * for one stay, and how many pool games a lock needs. The devices' numbers, a fixed rating. Prints rates only.
+ *
+ *   ANTICHEAT_MONTH=2026-07 LIFE_HALF=<0|1> LIFE_SLOT=<i>/<n> npx tsx packages/sim/scripts/anticheat-real/life-read.ts   (one part, to the cache)
+ *   ANTICHEAT_MONTH=2026-07 npx tsx packages/sim/scripts/anticheat-real/life-read.ts tables <n>
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
+import { duelLevel, duelLockSettings, type DuelSettings } from "@chessroyale/anticheat";
+import { CACHE, fnv1a } from "./common.ts";
+import { gameInput, replay } from "./analyze.ts";
+import { load, type Person } from "./choice-read.ts";
+import { own, plant, PLANTS, PREPS } from "./adding-read.ts";
+import { cleanStay, stayGame, type Read, type StayGame } from "./release-rule.ts";
+
+const D = FAIRPLAY.duel;
+const LIFE = 100;
+const RELEASE = FAIRPLAY.anticheat.release;
+const HALF = process.env.LIFE_HALF ?? "all";
+const PEOPLE = Number(process.env.LIFE_PEOPLE ?? 9999);
+const HOUR = 3_600_000;
+
+/** A release: at least so many games and counted moves, `bar` toward the person against each other account (0 games: today's release). */
+interface Out {
+  games: number;
+  moves: number;
+  bar: number;
+}
+const TODAY: Out = { games: 0, moves: 0, bar: 0 };
+/** A game drawn: as played, and whether the engine helped in it. */
+interface Drawn {
+  game: StayGame;
+  helped: boolean;
+}
+
+/** One stay's games in order, its sums and verdicts worked out once each. */
+class Stay {
+  private readonly clean = new Map<string, boolean>();
+  constructor(readonly gs: StayGame[]) {}
+  private views(k: number): [string, Read[]][] {
+    const w = this.gs.slice(0, k);
+    return [["whole", w], ["after 4", w.map((g) => g.after[4])]];
+  }
+  private isClean(key: string, reads: Read[]): boolean {
+    let c = this.clean.get(key);
+    if (c === undefined) this.clean.set(key, (c = cleanStay([...reads].reverse(), this.gs[0]!.input.rating)));
+    return c;
+  }
+  released(o: Out, k: number): boolean {
+    if (o === TODAY) {
+      if (this.gs[k - 1]!.toward.counted < RELEASE.minCounted) return false;
+      const solid = this.gs.slice(0, k).filter((g) => g.toward.counted >= RELEASE.minCounted).slice(-RELEASE.games);
+      return solid.length >= RELEASE.games && this.isClean(`today ${k}`, solid);
+    }
+    if (k < o.games) return false;
+    return this.views(k).some(([name, r]) => {
+      const sum = (f: (t: Read["toward"]) => number) => r.reduce((t, g) => t + f(g.toward), 0);
+      return sum((t) => t.counted) >= o.moves && Math.min(sum((t) => t.share), sum((t) => t.some), sum((t) => t.other)) >= o.bar && this.isClean(`${name} ${k}`, r);
+    });
+  }
+  /** The pool game the shipped lock would close on, at `times` the review bars (Infinity: none in this stay). */
+  lockAt(times: number): number {
+    return new Watched(this.gs, duelLockSettings(times, D)).by(this.gs.length);
+  }
+  /** The first pool game, from the `games`th on, after which the stay stands `bar` toward an engine on nearly every move. */
+  nearlyAt(bar: number, games: number): number {
+    let sum = 0;
+    for (let k = 1; k <= this.gs.length; k++) if (((sum += this.gs[k - 1]!.toward.nearly), sum >= bar && k >= games)) return k;
+    return Infinity;
+  }
+}
+
+const e = (games: number, moves: number, bar = 2): Out => ({ games, moves, bar });
+/** Each stay's release; past the last, a person. */
+const LADDERS: Record<string, Out[]> = {
+  "today: 10 solid, then a person": [TODAY],
+  "8 games 60 moves, then a person": [e(8, 60)],
+  "3 games 20 moves, then a person": [e(3, 20)],
+  "4 games 30 moves, then a person": [e(4, 30)],
+  "3 games 20 moves, 8 games 60 moves, a person": [e(3, 20), e(8, 60)],
+  "4 games 30 moves, 8 games 60 moves, a person": [e(4, 30), e(8, 60)],
+  "4 games 30 moves, today's, a person": [e(4, 30), TODAY],
+  "4 games 30 moves at 1, 8 games 60 moves, a person": [e(4, 30, 1), e(8, 60)],
+};
+const GRID: [string, Out][] = [3, 4, 6, 8].flatMap((g) => [20, 30, 40, 60].flatMap((m) => [1, 2].map((b): [string, Out] => [`${g} games, ${m} moves, ${b} toward a person`, e(g, m, b)])));
+const LOCKS: [string, (s: Stay) => number][] = [
+  ...[2, 1.5, 1.25, 1].map((t): [string, (s: Stay) => number] => [`the shipped lock at ${t} times`, (s) => s.lockAt(t)]),
+  ...[3, 4].flatMap((g) => [8, 12, 16, 20].map((b): [string, (s: Stay) => number] => [`nearly every move, ${b}, ${g}+ games`, (s) => s.nearlyAt(b, g)])),
+];
+
+interface Row {
+  kind: string;
+  honest: boolean;
+  half: 0 | 1;
+  out: Record<string, number | null>;
+  lock: Record<string, number | null>;
+  life: Record<string, { helpedOut: number; inside: number; stays: number; person: number | null }>;
+}
+const fin = (x: number) => (x === Infinity ? null : x);
+
+/** The first game of `gs` (1 on) whose verdict over the newest games is a review at `d`, looked at only as far as asked. */
+class Watched {
+  private at = Infinity;
+  private seen = 0;
+  constructor(readonly gs: readonly StayGame[], private readonly d: DuelSettings) {}
+  by(k: number): number {
+    while (this.at === Infinity && this.seen < k) {
+      const w = this.gs.slice(Math.max(0, ++this.seen - Math.max(D.windowGames, D.slow.games)), this.seen).map((g) => g.input);
+      if (duelLevel(w, w[0]!.rating, w.at(-1)!.at + 1, this.d).level === "review") this.at = this.seen;
+    }
+    return this.at;
+  }
+}
+/** A player's nth stay in the pool and nth time out of it: the same games whatever the ladder, so the ladders differ only by their rules. */
+class Life {
+  private readonly stays: { s: Stay; lock: Watched }[] = [];
+  private readonly outs: { ds: Drawn[]; back: Watched }[] = [];
+  constructor(private readonly draw: (inPool: boolean) => Drawn) {}
+  stay(n: number) {
+    return (this.stays[n] ??= (() => {
+      const gs = Array.from({ length: LIFE }, (_, t) => stamped(this.draw(true).game, t));
+      return { s: new Stay(gs), lock: new Watched(gs, LOCK) };
+    })());
+  }
+  out(n: number) {
+    return (this.outs[n] ??= (() => {
+      const ds = Array.from({ length: LIFE }, () => this.draw(false));
+      return { ds, back: new Watched(ds.map((d, t) => stamped(d.game, t)), D) };
+    })());
+  }
+  live(ladder: Out[]): Row["life"][string] {
+    const r = { helpedOut: 0, inside: 0, stays: 0, person: null as number | null };
+    for (let t = 0; t < LIFE; ) {
+      const rule = ladder[r.stays];
+      if (!rule) return { ...r, person: t };
+      const { s, lock } = this.stay(r.stays);
+      let k = 1;
+      // (The shipped lock over this stay, as the pool reads it: before the release.)
+      for (; k <= LIFE - t; k++) {
+        if (lock.by(k) === k) return { ...r, inside: r.inside + k, person: t + k };
+        if (s.released(rule, k)) break;
+      }
+      k = Math.min(k, LIFE - t);
+      r.inside += k;
+      t += k;
+      const { ds, back } = this.out(r.stays++);
+      const until = Math.min(back.by(LIFE - t), LIFE - t);
+      r.helpedOut += ds.slice(0, until).filter((d) => d.helped).length;
+      t += until;
+    }
+    return r;
+  }
+}
+const LOCK = duelLockSettings(FAIRPLAY.anticheat.lockTimes, D) as DuelSettings;
+const stamped = (g: StayGame, t: number): StayGame => {
+  const on = <T extends Read>(r: T): T => ({ ...r, input: { ...r.input, at: 1.75e12 + t * HOUR, id: String(t) } });
+  return { ...on(g), after: { 4: on(g.after[4]), 8: on(g.after[8]) } };
+};
+
+function rowOf(p: Person, name: string, honest: boolean, mine: Drawn[], pool: Drawn[], seed: number): Row {
+  const from = (rnd: () => number) => (inPool: boolean) => (inPool ? pool : mine)[Math.floor(rnd() * mine.length)]!;
+  const one = from(mulberry32(seed));
+  const s = new Stay(Array.from({ length: 40 }, (_, t) => stamped(one(true).game, t)));
+  const life = new Life(from(mulberry32(seed + 1)));
+  const firstOut = (o: Out) => {
+    for (let k = Math.max(1, o.games); k <= s.gs.length; k++) if (s.released(o, k)) return k;
+    return null;
+  };
+  return {
+    kind: name,
+    honest,
+    half: p.split,
+    out: Object.fromEntries([["today", TODAY] as [string, Out], ...GRID].map(([n, o]) => [n, firstOut(o)])),
+    lock: Object.fromEntries(LOCKS.map(([n, f]) => [n, fin(f(s))])),
+    life: Object.fromEntries(Object.entries(LADDERS).map(([n, l]) => [n, life.live(l)])),
+  };
+}
+
+function part(i: number, n: number): void {
+  const all = load().filter((p) => p.group === "clean" && p.rating < 2380 && p.games.length >= 10 && (HALF === "all" || p.split === Number(HALF)));
+  const people = all.filter((p) => p.set === "R" || p.set === "U").slice(0, PEOPLE);
+  const rows: Row[] = [];
+  for (const p of people.filter((x) => (fnv1a(x.key + "#life") >>> 16) % n === i)) {
+    const seed = fnv1a(p.key) % 1e6;
+    const drawn = (moves: ReturnType<typeof own>, base: ReturnType<typeof own>): Drawn[] =>
+      p.games.map((g, x) => ({ game: stayGame(gameInput(g.side, moves[x]!)), helped: moves[x]!.some((m, y) => m.rank !== base[x]![y]!.rank || m.loss !== base[x]![y]!.loss) }));
+    const base = own(p);
+    const mine = drawn(base, base);
+    if (p.set === "U") {
+      rows.push(rowOf(p, "honest, rated 200 under their strength", true, mine, mine, seed));
+      continue;
+    }
+    // (Honest players who are pooled are the ones who look most like an engine: marked by how near their own games come to a review.)
+    const r = replay(p.games.map((g, x) => gameInput(g.side, base[x]!)));
+    const near = Math.max(r.fastMax / D.fast.one, r.runMax / D.levels.review);
+    const h = rowOf(p, "honest at random", true, mine, mine, seed);
+    rows.push(h, { ...h, kind: `near ${near.toFixed(4)}` });
+    [...PREPS, ...PLANTS].forEach((k, j) => {
+      const with_ = drawn(plant(p, k, seed + 7919 * j), base);
+      rows.push(rowOf(p, k.name, PREPS.includes(k), with_, with_, seed + j));
+      if (k.name === "every move" || k.name === "30% of moves") rows.push(rowOf(p, `${k.name}, off while pooled`, false, with_, mine, seed + j));
+    });
+  }
+  writeFileSync(CACHE + `life-${HALF}-${i}of${n}.json`, JSON.stringify(rows));
+  console.log(`part ${i}: ${rows.length} rows`);
+}
+
+function tables(n: number): void {
+  let rows = Array.from({ length: n }, (_, i) => JSON.parse(readFileSync(CACHE + `life-${HALF}-${i}of${n}.json`, "utf8")) as Row[]).flat();
+  const near = rows.filter((r) => r.kind.startsWith("near ")).sort((a, b) => Number(b.kind.slice(5)) - Number(a.kind.slice(5)));
+  rows = [...rows.filter((r) => !r.kind.startsWith("near ")), ...near.slice(0, Math.ceil(near.length / 5)).map((r) => ({ ...r, kind: "honest, the fifth nearest a review" }))];
+  const kinds = [...new Set(rows.map((r) => r.kind))].sort((a, b) => Number(b.startsWith("honest")) - Number(a.startsWith("honest")));
+  const of = (k: string) => rows.filter((r) => r.kind === k);
+  const pct = (xs: (number | null)[], k: number) => Math.round((100 * xs.filter((x) => x !== null && x <= k).length) / xs.length);
+  const mean = (xs: number[]) => (xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(1);
+  const mid = (xs: (number | null)[]) => [...xs].map((x) => x ?? Infinity).sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
+  const table = (title: string, names: string[], cell: (rs: Row[], name: string) => string) => {
+    console.log(`\n${title}\n| rule | ${kinds.map((k) => `${k} (${of(k).length})`).join(" | ")} |\n|---|${kinds.map(() => "---|").join("")}`);
+    for (const x of names) console.log(`| ${x} | ${kinds.map((k) => cell(of(k), x)).join(" | ")} |`);
+  };
+  table("(1) Out of one stay by 4 / 6 / 10 / 40 games, %", Object.keys(rows[0]!.out), (rs, x) => [4, 6, 10, 40].map((k) => pct(rs.map((r) => r.out[x]!), k)).join("/"));
+  table("(3) 100 games from the first pooling: helped games outside the pool, games inside, % to a person", Object.keys(LADDERS), (rs, x) => {
+    const l = rs.map((r) => r.life[x]!);
+    return `${mean(l.map((y) => y.helpedOut))} / ${mean(l.map((y) => y.inside))} / ${pct(l.map((y) => y.person), LIFE)}%`;
+  });
+  table("(4) Locked in one stay of 40 by 3 / 4 / 6 / 40 games, %, median", LOCKS.map(([x]) => x), (rs, x) => {
+    const l = rs.map((r) => r.lock[x]!);
+    const m = mid(l);
+    return `${[3, 4, 6, 40].map((k) => pct(l, k)).join("/")} m${m === Infinity ? "–" : m}`;
+  });
+}
+if (process.argv[1]?.endsWith("life-read.ts")) {
+  if (process.argv[2] === "tables") tables(Number(process.argv[3] ?? 4));
+  else part(...((process.env.LIFE_SLOT ?? "0/1").split("/").map(Number) as [number, number]));
+}
