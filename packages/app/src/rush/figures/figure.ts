@@ -146,7 +146,7 @@ export function keyAt(wind: number): number {
 /** While it's wound, the key turns with the hand's twists: round fast, and a beat of rest between. */
 const crankKey = (t: number): number => Math.floor(t / 25) % KEY_FRAMES;
 /** What it wears in a state: out of wind it's gray, whatever its upgrades, until a hand has half wound it. */
-function lookOf(state: FigureState, t: number, look?: FigureLook): FigureLook | undefined {
+export function lookOf<L extends FigureLook>(state: string, t: number, look?: L): L | "spent" | undefined {
   if (look === "frozen" || look === "flash" || look === "burning") return look;
   return state === "stopped" || (state === "woken" && t < GRAY_MS) ? "spent" : look;
 }

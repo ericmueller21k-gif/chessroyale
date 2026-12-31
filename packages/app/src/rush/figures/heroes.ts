@@ -4,7 +4,7 @@
  * draws one that's in, and nothing for one that isn't.
  */
 import type { Side } from "../../../../chess/src/rush/types.ts";
-import { copy, forget, keep, type Cell } from "./figure.ts";
+import { copy, forget, keep, lookOf, WOKEN_MS, type Cell } from "./figure.ts";
 import { TINTS } from "./palette.ts";
 import { inkKey, readShapes, RIM_KEY, type Shape } from "./shape-art.ts";
 
@@ -99,18 +99,23 @@ export function drawHero(g: CanvasRenderingContext2D, h: { id: string; side: Sid
   if (!hero) return false;
   const still = h.state === "stopped" || h.state === "drop";
   const s = (TALL * h.px) / hero.tall;
-  const c = cell(h.id, h.side, h.look ? lookPic(hero, h.look) : picAt(hero.anims[ANIM[h.state]], still ? 0 : h.t, h.state === "walk" || h.state === "push"), h.look);
+  const look = lookOf(h.state, h.t, h.look);
+  const c = cell(h.id, h.side, look ? lookPic(hero, look) : picAt(hero.anims[ANIM[h.state]], still ? 0 : h.t, h.state === "walk" || h.state === "push" || h.state === "tired"), look);
   // He hops along on the spot his piece is at: up and down, a quarter of a second a hop.
-  const hop = h.state === "walk" && h.look !== "frozen" ? Math.abs(Math.sin((h.t / 260) * Math.PI)) * 0.13 * h.px : 0;
+  // (Nearly out of wind, the hops are low and slow.)
+  const [high, long] = h.state === "walk" ? [0.13, 260] : h.state === "tired" ? [0.05, 420] : [0, 1];
+  const hop = h.look !== "frozen" ? Math.abs(Math.sin((h.t / long) * Math.PI)) * high * h.px : 0;
   const fall = h.state === "drop" ? Math.max(0, 1 - h.t / HERO_LANDS) ** 1 : 0;
   const land = h.state === "drop" && h.t >= HERO_LANDS ? Math.sin(Math.min(1, (h.t - HERO_LANDS) / (HERO_DROP_MS - HERO_LANDS)) * Math.PI) * 0.14 : 0;
-  const shake = h.state === "hurt" ? (Math.floor(h.t / 50) % 2 ? 1 : -1) * 0.04 * h.px : 0;
+  // Out of wind he sinks; a hand's winding shudders him up again.
+  const sunk = h.state === "stopped" ? 0.1 : h.state === "tired" ? 0.06 : h.state === "woken" ? 0.1 - 0.16 * Math.min(1, h.t / WOKEN_MS) : 0;
+  const shake = h.state === "hurt" || h.state === "woken" ? (Math.floor(h.t / 50) % 2 ? 1 : -1) * 0.04 * h.px : 0;
   const [was, smooth] = [g.globalAlpha, g.imageSmoothingEnabled];
   g.globalAlpha = was * (h.alpha ?? 1) * (h.state === "going" ? Math.max(0, Math.min(1, (HERO_GOING_MS - h.t) / 350)) : 1);
   g.imageSmoothingEnabled = false;
   g.save();
   g.translate(Math.round(h.x + shake), Math.round(h.y - hop - (1 - (1 - fall) ** 2) * 5 * h.px));
-  const give = land + 1 - (h.tall ?? 1);
+  const give = land + sunk + 1 - (h.tall ?? 1);
   if (give) g.scale(1 + give, 1 - give);
   copy(g, c, 0, 0, s);
   g.restore();

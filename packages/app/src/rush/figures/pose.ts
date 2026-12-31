@@ -59,21 +59,21 @@ export function poseOf(name: PoseName, i: number): Pose {
     case "hurt":
       return { ...REST, name, at, left: [2, 0], right: [2, 1.5 * i], handL: [1, 5], handR: [1, 5], nod: -14 + 5 * i, roll: i ? 6 : -6, tall: 0.93, eyes: "hurt", sway: i ? 1 : -1 };
     case "stopped":
-      return { ...REST, name, at, left: [1, 0], right: [1, 0], handL: [2, -3], handR: [2, -3], up: -1.5, nod: 16, roll: 15, tall: 0.83 - 0.025 * i, eyes: "shut" };
+      return { ...REST, name, at, left: [1, 0], right: [1, 0], handL: [2, -3], handR: [2, -3], up: -1, nod: 11, roll: 15, tall: 0.82 - 0.025 * i, eyes: "shut" };
     case "tired": {
       const [to, lurch] = [i < 2 ? 1 : -1, i % 2];
-      return { ...REST, name, at, left: [1.6 * to, 0], right: [-1.6 * to, 0], handL: [2, -3], handR: [2, -3], up: -1 + lurch * 1.4, nod: 13 + lurch * 5, roll: to * (lurch ? 4 : 11), tall: lurch ? 0.94 : 0.88, eyes: "half", sway: to };
+      return { ...REST, name, at, left: [1.6 * to, 0], right: [-1.6 * to, 0], handL: [2, -3], handR: [2, -3], up: -1 + lurch * 1.4, nod: 10 + lurch * 5, roll: to * (lurch ? 4 : 11), tall: lurch ? 0.94 : 0.88, eyes: "half", sway: to };
     }
     case "woken":
       return { ...REST, name, at, handL: [i, [-2, 1, 2, 7][i]!], handR: [i, [-2, 1, 2, 7][i]!], up: [-1, 0, 1, 3][i]!, nod: [12, 4, -2, -9][i]!, roll: [10, -9, 8, 0][i]!, tall: [0.86, 0.93, 1.02, 1.1][i]!, eyes: i ? "open" : "half", sway: [0, -1, 1, 0][i]! };
     case "cry": {
       const cry = [-0.4, 1, 0.45][i]!;
-      return { ...REST, name, at, left: [3, 0], right: [-3, 0], handL: [-1, 3 * cry], handR: [2, 8 * cry], up: 1.5 * cry, nod: -11 * cry, tall: 1 + 0.07 * cry, sway: cry, cry };
+      return { ...REST, name, at, left: [3, 0], right: [-3, 0], handL: [-1, 3 * cry], handR: [2, 8 * cry], up: 3 * cry, nod: -11 * cry, tall: 1 + 0.07 * cry, sway: cry, cry };
     }
     case "rest":
       return { ...REST, name, at, tall: 1 - 0.02 * i };
     case "crank":
-      return { ...REST, name, at, roll: [-38, 0, 38][i]! };
+      return { ...REST, name, at, roll: [20, 32, 44][i]! };
     case "going":
       return { ...REST, name, at, left: [0, i], right: [0, i * 0.5], handL: [0, 2], handR: [0, 4], up: [2, 1.5, 0, 0][i]!, nod: -4, roll: [18, 46, 76, 84][i]!, eyes: "shut", sway: 1 };
     case "act": {
