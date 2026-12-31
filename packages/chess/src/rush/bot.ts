@@ -142,9 +142,9 @@ function defend(b: Battle, side: Side, sees: number, memory: BotMemory, pick: Pi
     if (pick(2)) file = Math.max(0, Math.min(FILES - 1, file + (pick(2) ? 1 : -1)));
     else piece = ATTACKS[pick(ATTACKS.length)]![0];
   }
-  // Enough wind to meet it and push on. A clock goes off where they meet.
+  // Enough wind to win and walk on across; a pawn only holds the file, and a clock goes off where they meet.
   const meet = Math.max(1, Math.ceil(farFrom(u, side) / SQUARE / 2));
-  const squares = piece === "clock" ? meet : piece === "pawn" || piece === "fork" ? meet + 3 : 8;
+  const squares = piece === "clock" ? meet : piece === "pawn" ? meet + 3 : 8;
   const notches = Math.min(notchesTo(b, side, piece, squares), Math.floor(s.bar / unitDef(b, side, piece).notchCost));
   return { piece, file, notches };
 }

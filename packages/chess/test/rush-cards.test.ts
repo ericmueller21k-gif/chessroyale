@@ -18,7 +18,7 @@ function shown(e: CardEffect): number[] {
     case "wall": return [secs(e.steps), ...(e.ranks > 1 ? [e.ranks] : [])];
     case "bar": return [e.amount / UNIT];
     case "draw": return [e.count];
-    case "upgrade": return [Math.abs(e.percent)];
+    case "upgrade": return e.percent === 100 ? [] : [Math.abs(e.percent)];
     case "swap": return [...files, ...(e.count > 1 ? [e.count] : [])];
     case "hero": return [];
   }
@@ -54,6 +54,14 @@ describe("Rush's cards", () => {
       if (c.aim === "file") expect(wheres.some((w) => w === "file" || w === "wide"), c.id).toBe(true);
       if (c.effects.every((e) => e.do === "upgrade" || e.do === "bar" || e.do === "draw")) expect(c.aim, c.id).toBe("self");
     });
+  });
+
+  it("an upgrade of 100% says twice, and one below zero says less", () => {
+    each((c) => c.effects.forEach((e) => {
+      if (e.do !== "upgrade") return;
+      expect(/twice/.test(c.text), c.id).toBe(e.percent === 100);
+      expect(/ less /.test(c.text), c.id).toBe(e.percent < 0);
+    }));
   });
 
   it("a passive only upgrades, a hero card drops one hero, and only a legendary is gone once played", () => {

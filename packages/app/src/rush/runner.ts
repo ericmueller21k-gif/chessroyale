@@ -1,7 +1,6 @@
 import { TICK_MS, type Battle, type CardId, type Command, type RushEvent, type Side } from "@chessroyale/chess/rush";
+import type { Skill } from "./kept.ts";
 import { botCommands, newBattle, newBotMemory, step, type BotMemory } from "./rules.ts";
-
-export type Skill = "easy" | "normal" | "hard";
 
 /** After a long frame the battle catches up at most this many steps, then lets the rest go: a hitch never turns into a jump. */
 const MOST_STEPS = 5;
@@ -21,7 +20,7 @@ export class Runner {
   private queue: Command[] = [];
   private bots: { side: Side; skill: Skill; memory: BotMemory }[];
 
-  constructor(seed: number, decks: [CardId[], CardId[]], skill: Skill, private onEvents: (events: RushEvent[]) => void, both = false) {
+  constructor(seed: number, readonly decks: [CardId[], CardId[]], skill: Skill, private onEvents: (events: RushEvent[]) => void, both = false) {
     this.battle = newBattle(seed, decks);
     this.barWas = [this.battle.sides[0].bar, this.battle.sides[1].bar];
     this.bots = (both ? [0, 1] : [1]).map((side) => ({ side: side as Side, skill, memory: newBotMemory(seed + side) }));

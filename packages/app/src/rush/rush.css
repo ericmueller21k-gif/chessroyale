@@ -1,14 +1,14 @@
 /* Rush, the battle (docs/areas/rush.md). One still page: the top line, the field (their arrow's strip, the board, yours), the bar, the cards
    and the tray. Upright, they're one under the other with the thumbs' parts lowest; on a wide screen the cards stand beside the board and
    the picked piece's words on its other side. Every size comes from one length, --rq, a square of the board: the largest that fits both ways. */
-.fd-root .fd-center:has(> .rush) {
+.fd-root .fd-center:has(.rb) {
   width: 100%;
   max-width: none;
   /* (An upright tablet's column is zoomed: the battle has the whole window.) */
   zoom: 1;
 }
-.rush {
-  height: calc(var(--app-h) * var(--rush-tz, 1));
+.rb {
+  height: calc(var(--app-h) * var(--rb-tz, 1));
   container: rush / size;
   overflow: hidden;
   overscroll-behavior: none;
@@ -20,32 +20,33 @@
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
-.rush-page {
+.rb-page {
   --gap: 7px;
   --strip: 26px;
-  --lane: 48px;
   --bar: 16px;
   --top: 44px;
   --hand: 58px;
   --tray: 74px;
-  --rest: calc(var(--top) + var(--strip) + var(--lane) + var(--bar) + var(--hand) + var(--tray) + 5 * var(--gap));
+  --rest: calc(var(--top) + var(--strip) + 48px + var(--bar) + var(--hand) + var(--tray) + 6 * var(--gap));
   --rq: min(calc((100cqw - 2 * var(--gap)) / 8), calc((100cqh - var(--rest)) / 8));
   --board: calc(8 * var(--rq));
+  /* What a taller phone has over goes to the thumbs: your arrow's strip, the cards and bigger pieces in the tray. */
+  --over: max(0px, calc(100cqh - var(--rest) - var(--board)));
+  --lane: calc(48px + min(20px, var(--over) * 0.12));
   box-sizing: border-box;
   height: 100%;
   padding: 0 var(--gap) var(--gap);
   display: grid;
   gap: var(--gap);
-  /* (What a taller phone has over goes to the cards first, then to the tray.) */
-  grid-template: "top" var(--top) "field" calc(var(--strip) + var(--board) + var(--lane)) "bar" var(--bar) "hand" minmax(var(--hand), 1fr) "tray" minmax(var(--tray), 0.6fr) / minmax(0, 1fr);
+  grid-template: "top" var(--top) "field" calc(var(--strip) + var(--board) + var(--lane)) "bar" var(--bar) "hand" minmax(var(--hand), 1fr) "tray" calc(var(--tray) + min(24px, var(--over) * 0.3)) / minmax(0, 1fr);
   align-content: space-between;
 }
-.rush-page > * {
+.rb-page > * {
   min-width: 0;
 }
 
 /* -- The top line -- */
-.rush-top {
+.rb-top {
   grid-area: top;
   width: 100%;
   max-width: 720px;
@@ -55,7 +56,7 @@
   align-items: center;
   gap: 6px;
 }
-.rush-back {
+.rb-back {
   width: 44px;
   height: 44px;
   padding: 0;
@@ -66,73 +67,73 @@
   place-items: center;
   cursor: pointer;
 }
-.rush-score {
+.rb-score {
   display: grid;
   grid-template: "name points" auto "line line" 5px / 1fr auto;
   align-items: baseline;
   row-gap: 1px;
 }
-.rush-score.them {
+.rb-score.them {
   grid-template: "points name" auto "line line" 5px / auto 1fr;
 }
-.rush-score span {
+.rb-score span {
   grid-area: name;
   font-size: 13px;
   font-weight: 700;
   color: #c9b99c;
 }
-.rush-score.them span {
+.rb-score.them span {
   text-align: right;
 }
-.rush-score b {
+.rb-score b {
   grid-area: points;
   font: 900 24px/1.05 "Archivo Black", Archivo, sans-serif;
   color: #ffc83d;
-  animation: rush-pop 0.35s ease-out;
+  animation: rb-pop 0.35s ease-out;
 }
-.rush-score.them b {
+.rb-score.them b {
   color: #ff8d80;
 }
-.rush-score i {
+.rb-score i {
   grid-area: line;
   height: 5px;
   border-radius: 3px;
   background: #3a3026;
   overflow: hidden;
 }
-.rush-score u {
+.rb-score u {
   display: block;
   height: 100%;
   background: #ffc83d;
   transform-origin: 0 0;
   transition: transform 0.35s;
 }
-.rush-score.them u {
+.rb-score.them u {
   background: #e2574c;
   transform-origin: 100% 0;
 }
-.rush-clock {
+.rb-clock {
   text-align: center;
   line-height: 1.1;
 }
-.rush-clock b {
+.rb-clock b {
   display: block;
   font: 900 18px/1.1 "Archivo Black", Archivo, sans-serif;
   font-variant-numeric: tabular-nums;
 }
-.rush-clock span {
+.rb-clock span {
   font-size: 12px;
   font-weight: 700;
   color: #c9b99c;
 }
-@keyframes rush-pop {
+@keyframes rb-pop {
   40% {
     transform: scale(1.4);
   }
 }
 
 /* -- The field: their strip, the board, yours. The canvas covers all three and the page's margin beside them. -- */
-.rush-field {
+.rb-field {
   grid-area: field;
   position: relative;
   width: var(--board);
@@ -143,7 +144,7 @@
   cursor: crosshair;
 }
 /* (12 px under your strip: draw.ts FOOT.) */
-.rush-canvas {
+.rb-canvas {
   position: absolute;
   top: 0;
   left: calc(-1 * var(--gap));
@@ -152,12 +153,12 @@
   z-index: 1;
   pointer-events: none;
 }
-.rush-board {
+.rb-board {
   position: relative;
   background-color: var(--sq-dark);
   box-shadow: 0 0 0 2px #5a3c1c;
 }
-.rush-board::before {
+.rb-board::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -165,16 +166,16 @@
   -webkit-mask: var(--sq-light-mask) 0 0 / 100% 100% no-repeat;
   mask: var(--sq-light-mask) 0 0 / 100% 100% no-repeat;
 }
-.rush-lane {
+.rb-lane {
   margin-top: 2px;
   border-radius: 0 0 10px 10px;
   background: repeating-linear-gradient(90deg, #2c231a 0 calc(12.5% - 1px), #3b2f22 calc(12.5% - 1px) 12.5%);
 }
 
 /* -- Over the board: what happened, a hint, the countdown, the end -- */
-.rush-note,
-.rush-hint,
-.rush-read {
+.rb-note,
+.rb-hint,
+.rb-read {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
@@ -190,66 +191,63 @@
   text-align: center;
   pointer-events: none;
 }
-.rush-note {
+.rb-note {
   top: calc(var(--strip) + var(--rq) * 1.2);
-  animation: rush-in 0.18s ease-out;
+  animation: rb-in 0.18s ease-out;
 }
-.rush-note.you {
+.rb-note.you {
   color: #ffc83d;
 }
-.rush-note.them {
+.rb-note.them {
   color: #ff8d80;
 }
-.rush-hint {
+.rb-hint {
   bottom: calc(var(--lane) + var(--rq) * 0.35);
   background: #ffc83d;
   color: #2b1a02;
-  animation: rush-in 0.25s ease-out;
+  animation: rb-in 0.25s ease-out;
 }
-.rush-read {
-  top: calc(var(--strip) + var(--rq) * 2);
-  padding: 12px 16px;
+.rb-read {
+  top: calc(var(--strip) + var(--rq) * 1.5);
+  width: min(340px, calc(100% - 12px));
+  max-width: none;
+  height: 96px;
+  padding: 0;
+  text-align: left;
 }
-.rush-read b {
-  color: #ffc83d;
-}
-.rush-read p {
-  margin: 4px 0 0;
-  max-width: 260px;
-}
-@keyframes rush-in {
+@keyframes rb-in {
   from {
     opacity: 0;
     transform: translateX(-50%) scale(0.85);
   }
 }
-.rush-wait {
+.rb-wait {
   font-weight: 700;
 }
-.rush-over,
-.rush-note,
-.rush-hint,
-.rush-read {
+.rb-over,
+.rb-note,
+.rb-hint,
+.rb-read {
   z-index: 2;
 }
-.rush-over {
+.rb-over {
   position: absolute;
   inset: var(--strip) 0 var(--lane);
   display: grid;
   place-items: center;
 }
-.rush-over.dim {
+.rb-over.dim {
   background: rgba(10, 8, 5, 0.6);
   cursor: default;
 }
-.rush-count {
+.rb-count {
   font: 900 calc(var(--rq) * 2.4) / 1 "Archivo Black", Archivo, sans-serif;
   color: #ffc83d;
   -webkit-text-stroke: 2px #2b1a02;
   text-shadow: 0 4px 0 #2b1a02;
-  animation: rush-count 0.6s ease-out both;
+  animation: rb-count 0.6s ease-out both;
 }
-@keyframes rush-count {
+@keyframes rb-count {
   from {
     opacity: 0;
     transform: scale(1.8);
@@ -259,7 +257,14 @@
     transform: scale(1);
   }
 }
-.rush-card {
+.rb-count.level {
+  font-size: calc(var(--rq) * 1.35);
+  white-space: nowrap;
+}
+.rb-over.level {
+  pointer-events: none;
+}
+.rb-card {
   width: min(270px, 84%);
   box-sizing: border-box;
   padding: 20px;
@@ -270,14 +275,14 @@
   gap: 10px;
   text-align: center;
 }
-.rush-card h2 {
+.rb-card h2 {
   margin: 0 0 6px;
   font: 900 23px/1.15 "Archivo Black", Archivo, sans-serif;
 }
-.rush-card.won h2 {
+.rb-card.won h2 {
   color: #ffc83d;
 }
-.rush-btn {
+.rb-btn {
   height: 48px;
   border: 0;
   border-radius: 10px;
@@ -286,13 +291,13 @@
   font: 800 16px Archivo, sans-serif;
   cursor: pointer;
 }
-.rush-btn.gold {
+.rb-btn.gold {
   background: #ffc83d;
   color: #2b1a02;
 }
 
 /* -- The bar -- */
-.rush-bar {
+.rb-bar {
   grid-area: bar;
   position: relative;
   width: var(--board);
@@ -301,24 +306,24 @@
   overflow: hidden;
   background: #33291e;
 }
-.rush-bar > div {
+.rb-bar > div {
   position: absolute;
   inset: 0;
   transform-origin: 0 0;
 }
-.rush-bar-fill {
+.rb-bar-fill {
   background: linear-gradient(#ffdf7e, #f2a91b);
 }
-.rush-bar-spent {
+.rb-bar-spent {
   background: #8a5a12;
 }
-.rush-bar-marks {
+.rb-bar-marks {
   background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(43, 26, 2, 0.45) calc(10% - 1px) 10%);
 }
-.rush-bar.no {
-  animation: rush-no 0.26s;
+.rb-bar.no {
+  animation: rb-no 0.26s;
 }
-@keyframes rush-no {
+@keyframes rb-no {
   25% {
     transform: translateX(-5px);
     box-shadow: 0 0 0 2px #e2574c;
@@ -330,7 +335,7 @@
 }
 
 /* -- The cards: five places that stay where they are -- */
-.rush-hand {
+.rb-hand {
   grid-area: hand;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -339,40 +344,40 @@
   max-width: 560px;
   margin: 0 auto;
 }
-.rush-slot {
+.rb-slot {
   position: relative;
   box-sizing: border-box;
   min-width: 0;
-  padding: 5px 3px;
-  border: 2px solid #33291e;
-  border-radius: 9px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
   background: none;
+  box-shadow: inset 0 0 0 2px #33291e;
   color: inherit;
-  font: 700 12px/1.15 Archivo, sans-serif;
   touch-action: none;
 }
-.rush-slot.full {
-  border-color: #7d6135;
-  background: #2e2419;
+.rb-slot.full {
+  box-shadow: none;
   cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
+  transition: transform 0.08s;
 }
-.rush-slot.full:active {
-  transform: scale(0.95);
+.rb-slot.full:active {
+  transform: scale(0.94);
 }
-.rush-slot span {
-  color: #ffc83d;
-  font-weight: 900;
+.rb-slot.dimmed .rc {
+  filter: brightness(0.55) saturate(0.6);
 }
-.rush-slot.dimmed > * {
-  opacity: 0.45;
+.rb-shut {
+  position: absolute;
+  inset: auto 0 38%;
+  padding: 2px 0;
+  background: rgba(0, 0, 0, 0.75);
+  font-size: 12px;
+  font-weight: 800;
 }
 
 /* -- The tray -- */
-.rush-tray {
+.rb-tray {
   grid-area: tray;
   display: flex;
   gap: 6px;
@@ -383,13 +388,13 @@
   touch-action: pan-x;
   overscroll-behavior: contain;
 }
-.rush-tray::-webkit-scrollbar {
+.rb-tray::-webkit-scrollbar {
   display: none;
 }
-.rush-piece {
+.rb-piece {
   position: relative;
   box-sizing: border-box;
-  flex: 1 0 64px;
+  flex: 1 0 62px;
   min-width: 0;
   max-width: 104px;
   border-radius: 11px;
@@ -402,64 +407,80 @@
   cursor: pointer;
   transition: transform 0.08s;
 }
-.rush-fig {
+.rb-fig {
+  width: 100%;
   height: 100%;
-  aspect-ratio: 1;
-  max-width: 100%;
+  min-height: 0;
+  /* (Drawn in a square, and shown whole in whatever room there is: never stretched.) */
+  object-fit: contain;
   pointer-events: none;
 }
-.rush-name {
+.rb-name {
   font-size: 11px;
   font-weight: 700;
   line-height: 1.1;
   white-space: nowrap;
   letter-spacing: -0.01em;
 }
-.rush-worth {
-  position: absolute;
-  top: 5px;
-  right: 6px;
+.rb-worth {
+  margin-left: 3px;
   color: #ffc83d;
-  font: 900 13px/1 Archivo, sans-serif;
+  font-weight: 900;
 }
-.rush-piece.picked {
+.rb-piece.picked {
   box-shadow: inset 0 0 0 2px #ffc83d;
 }
-.rush-piece.down {
+.rb-piece.down {
   background: #5a4115;
   box-shadow: inset 0 0 0 3px #ffc83d;
   transform: scale(0.93);
 }
-.rush-piece.dimmed .rush-fig {
+.rb-piece.dimmed .rb-fig {
   opacity: 0.4;
 }
 
 @media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
-  .rush {
-    --rush-tz: var(--tz);
+  .rb {
+    --rb-tz: var(--tz);
+  }
+}
+
+/* A tall phone shows all twelve at once, six and six. */
+@container rush (max-aspect-ratio: 1 / 2) {
+  .rb-page {
+    grid-template-rows: var(--top) calc(var(--strip) + var(--board) + var(--lane)) var(--bar) minmax(var(--hand), 1fr) calc(2 * var(--tray) + 6px + var(--over) * 0.07);
+  }
+  .rb-tray {
+    display: grid;
+    grid-template: repeat(2, minmax(0, 1fr)) / repeat(6, minmax(0, 1fr));
+    overflow: hidden;
+    touch-action: none;
   }
 }
 
 /* -- The picked piece's words: a wide screen's left side only -- */
-.rush-about {
+.rb-about {
   display: none;
 }
 @container rush (min-aspect-ratio: 1 / 1) {
-  .rush-page {
+  .rb-page {
     --strip: 32px;
     --lane: 54px;
     --tray: 86px;
     --hand: 0px;
     --side: clamp(140px, calc((100cqw - var(--board) - 4 * var(--gap)) / 2), 190px);
-    --rest: calc(var(--top) + var(--strip) + var(--lane) + var(--bar) + var(--tray) + 5 * var(--gap));
+    --over: 0px;
+    --rest: calc(var(--top) + var(--strip) + var(--lane) + var(--bar) + var(--tray) + 4 * var(--gap));
     --rq: min(calc((100cqw - 4 * var(--gap) - 280px) / 8), calc((100cqh - var(--rest)) / 8));
     grid-template: "top top top" var(--top) "about field hand" calc(var(--strip) + var(--board) + var(--lane)) ". bar ." var(--bar) "tray tray tray" var(--tray) / var(--side) var(--board) var(--side);
     justify-content: center;
   }
-  .rush-about {
+  .rb-about {
     grid-area: about;
     align-self: start;
+    align-content: start;
     margin-top: var(--strip);
+    height: 266px;
     box-sizing: border-box;
     padding: 14px;
     border-radius: 12px;
@@ -469,36 +490,39 @@
     gap: 4px;
     text-align: center;
   }
-  .rush-about .rush-fig {
+  .rb-about:has(.rc) {
+    padding: 0;
+  }
+  /* (A card being read is in the side box there.) */
+  .rb-read {
+    display: none;
+  }
+  .rb-about .rb-fig {
     width: 84px;
     height: 84px;
   }
-  .rush-about b {
+  .rb-about b {
     font-size: 17px;
   }
-  .rush-about i {
+  .rb-about i {
     font-style: normal;
     font-size: 14px;
     font-weight: 700;
     color: #ffc83d;
   }
-  .rush-about p {
+  .rb-about p {
     margin: 4px 0 0;
     min-height: 5em;
     font-size: 14px;
     line-height: 1.3;
   }
-  .rush-hand {
+  .rb-hand {
     align-self: start;
     margin: var(--strip) 0 0;
     height: var(--board);
       grid-template: repeat(5, minmax(0, 1fr)) / minmax(0, 1fr);
   }
-  .rush-slot {
-    font-size: 15px;
-    padding: 10px 6px;
-  }
-  .rush-tray {
+  .rb-tray {
       justify-content: safe center;
   }
 }

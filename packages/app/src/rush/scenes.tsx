@@ -3,7 +3,6 @@ import { PIECES, deckFor } from "./rules.ts";
 import type { Runner } from "./runner.ts";
 
 /** Rush's scenes (scenes.ts): a battle to play, one mid-fight with 30 pieces that stands still, and the end. */
-const decks = (): ReturnType<Parameters<typeof RushBattle>[0]["decks"]> => [deckFor(1), deckFor(2)];
 
 /** 30 pieces sent as a player would send them, then let walk. */
 function crowd(run: Runner): void {
@@ -25,10 +24,10 @@ function crowd(run: Runner): void {
   run.stepOnce();
 }
 
-export function RushScene({ is }: { is: "live" | "battle" | "end" }) {
+export function BattleScene({ is }: { is: "live" | "battle" | "end" }) {
   return (
     <RushBattle
-      decks={decks}
+      decks={() => [deckFor(1), deckFor(2)]}
       skill="normal"
       onBack={() => {}}
       still={

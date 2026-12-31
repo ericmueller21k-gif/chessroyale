@@ -1,29 +1,35 @@
 import { RUSH } from "@chessroyale/core";
-import { newBattle, step, cardDef as known, registerCards, type Battle, type CardDef, type CardId, type PieceId } from "@chessroyale/chess/rush";
+import { newBattle, step, cardDef as known, type Battle, type CardDef, type CardId, type PieceId, type Side, type UnitKind } from "@chessroyale/chess/rush";
 
 /** Rush: the screen's one door to the rules and the cards. */
-export { botCommands, newBattle, newBotMemory, PIECES, step, unitDef, type BotMemory } from "@chessroyale/chess/rush";
+export { botCommands, newBattle, newBotMemory, deckFor, PIECES, step, unitDef, type BotMemory } from "@chessroyale/chess/rush";
 
 export const BAR_MAX = RUSH.bar.max;
-/** The bar's units: a card's cost is shown in them, and the bar is marked in as many parts. */
-export const BAR_UNIT = 1000;
 export const IDLE_STEPS = RUSH.fadeSteps;
 export const TO_WIN = RUSH.target;
 export const TIME_STEPS = RUSH.endStep;
 export const DRAW_STEPS = RUSH.cards.drawSteps;
 export const HAND = RUSH.cards.max;
 
-// (A few cards until the real ones land.)
-const card = (id: string, name: string, cost: number, text: string, effects: CardDef["effects"], tier: 1 | 2 | 3 = 1): CardDef => ({ id, family: id, name, type: "action", rarity: "common", tier, cost: cost * BAR_UNIT, text, aim: "file", effects });
-const PLAIN = [
-  card("frost", "Frost", 3, "Freezes their pieces on your arrow's file for 3 seconds.", [{ do: "status", who: "theirs", where: "file", status: "frozen", steps: 60 }]),
-  card("gust", "Gust", 2, "Shoves their pieces on your arrow's file back 2 squares.", [{ do: "shove", who: "theirs", where: "file", squares: 2 }]),
-  card("oil", "Oil Can", 2, "Winds your pieces on your arrow's file by 3 notches.", [{ do: "wind", who: "yours", where: "file", notches: 3 }]),
-  card("turnabout", "Turnabout", 4, "Turns their pieces on your arrow's file around.", [{ do: "turn", who: "theirs", where: "file" }], 2),
-];
-registerCards(PLAIN);
-export const cardDef = (id: CardId): CardDef => known(id) ?? PLAIN[0]!;
-export const deckFor = (_seed: number): CardId[] => Array.from({ length: 20 }, (_, i) => PLAIN[i % PLAIN.length]!.id);
+/** A card in a hand: always one the rules know, since they drew it. */
+export const cardDef = (id: CardId): CardDef => known(id)!;
+
+/** The heroes these decks can drop, by id. */
+export const heroesIn = (...decks: readonly (readonly CardId[])[]): string[] => [...new Set(decks.flat().flatMap((id) => cardDef(id).effects.flatMap((e) => (e.do === "hero" ? [e.hero] : []))))];
+/** Whether a card freezes, for its sound. */
+export const freezes = (id: CardId): boolean => cardDef(id).effects.some((e) => e.do === "status" && e.status === "frozen");
+
+const counted = new WeakMap<object, { count: number; by: Map<UnitKind, number> }>();
+/** How many upgrades a side's pieces of a kind have: they wear steel for one, and gold for more. */
+export function upgradesOf(b: Battle, side: Side, kind: UnitKind): number {
+  const s = b.sides[side];
+  if (!s.passives.length) return 0;
+  let c = counted.get(s);
+  if (c?.count !== s.passives.length) counted.set(s, (c = { count: s.passives.length, by: new Map() }));
+  let n = c.by.get(kind);
+  if (n === undefined) c.by.set(kind, (n = s.passives.filter((id) => cardDef(id).effects.some((e) => e.do === "upgrade" && (e.kinds === "all" || (e.kinds as readonly UnitKind[]).includes(kind)))).length));
+  return n;
+}
 
 const reaches = new Map<string, number>();
 /**

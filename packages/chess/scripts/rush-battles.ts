@@ -3,8 +3,8 @@
  * For tuning: npx tsx packages/chess/scripts/rush-battles.ts [battles, 40] [bar.perStep=20 pieces.rook.hp=250 ... to try numbers]
  */
 import { RUSH } from "@chessroyale/core";
-import { baseDef, botCommands, deckFor, newBattle, newBotMemory, PIECES, step, type Battle, type BotSkill, type Command, type PieceId, type Side } from "../src/rush/index.ts";
-import { notchesFor } from "../test/rush-duel.ts";
+import { botCommands, deckFor, newBattle, newBotMemory, PIECES, step, type Battle, type BotSkill, type Command, type Side } from "../src/rush/index.ts";
+import { spammer } from "../test/rush-duel.ts";
 
 const N = Number(process.argv[2] ?? 40);
 for (const [path, value] of process.argv.slice(3).map((a) => a.split("=") as [string, string])) {
@@ -13,19 +13,9 @@ for (const [path, value] of process.argv.slice(3).map((a) => a.split("=") as [st
   (keys.reduce<unknown>((o, k) => (o as Record<string, unknown>)[k], RUSH) as Record<string, number>)[last] = Number(value);
 }
 type Player = (b: Battle, side: Side) => Command[];
-export const computer = (skill: BotSkill, seed: number): Player => {
+const computer = (skill: BotSkill, seed: number): Player => {
   const m = newBotMemory(seed);
   return (b, side) => botCommands(b, side, skill, m);
-};
-/** Nothing but one piece, as often as the bar has it, on the file with the fewest of the other side's pieces. */
-export const spammer = (piece: PieceId): Player => (b, side) => {
-  const s = b.sides[side];
-  const notches = notchesFor(piece);
-  if (s.winding) return s.winding.notches >= notches ? [{ side, do: "send" }] : [];
-  if (s.bar < notches * baseDef(piece).notchCost) return [];
-  const n = (f: number): number => b.units.filter((u) => u.side !== side && Math.abs(u.x - f * 1000 - 500) < 700).length * 10 + ((f * 5 + b.tick) % 8);
-  const file = [0, 1, 2, 3, 4, 5, 6, 7].sort((p, q) => n(p) - n(q))[0]!;
-  return [{ side, do: "aim", file }, { side, do: "wind", piece }];
 };
 interface Tally { sent: number; out: number; home: number; faded: number; points: number }
 const tally: Record<string, Tally> = {};
