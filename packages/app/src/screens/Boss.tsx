@@ -33,6 +33,7 @@ import { usePane } from "../pane.ts";
 import { moverOf, onSide, partOf, partsOf, sideOf } from "../boss-side.ts";
 import { BossDock, Dots, matchClockRun } from "../components/BossDock.tsx";
 import { takenAt } from "../captures.ts";
+import { TakenLine } from "../components/Captured.tsx";
 import { Extra, Long, Say, Short, struckWords } from "../components/DockWords.tsx";
 import { SnowmanTimeUp, timeUpFen } from "../dungeon/holiday/SnowmanTimeUp.tsx";
 import { santaIntroDecor } from "../dungeon/holiday/SantaHats.tsx";
@@ -696,6 +697,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
             {claimed && t >= tl.claimAt && t < tl.bannerAt && <ClaimDark boss={claimer} since={mountedAt + tl.claimAt} now={now} />}
             {snack && t >= tl.claimAt && t < tl.bannerAt && <SnackTime boss={snacker} since={snackAt} now={now} orientation={orientation} />}
             {missing && t >= tl.claimAt && t < tl.bannerAt && <SantaMissing boss={boss} since={mountedAt + tl.claimAt} now={now} orientation={orientation} />}
+            {pane && <TakenLine taken={taken} you={boss.crowdSide} />}
             {intro && t >= tl.bannerAt && <FightBanner text={say("boss.start")} sound="bannerStart" ms={tl.total - tl.bannerAt} />}
             {/* (The queen banners are silent: Eric, Oct 11, the gasp sounded wrong; it was deleted on Dec 3.) */}
             {queenBanner?.kind === "slain" && <FightBanner key={queenBanner.key} tone="hero" face={<GodKingPortrait side={boss.crowdSide} />} text={say("boss.queenSlain")} sub={say("boss.youTakeQueen", { boss: bossIn(boss.name) })} ms={bossBannerMs()} />}

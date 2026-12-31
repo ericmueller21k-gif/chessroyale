@@ -67,9 +67,9 @@ const TAIL_INSET = 18;
 export const HEAD_SHARE = 0.3;
 
 /** Things a bubble never covers (the board's squares, the bars, your clock's row, the top tools, the panel's Players / Moves switch). */
-export const HARD_SEL = ".hb-board, .boss-bar, .boss-dock-main, .boss-dock-main > .cap, .hud-row, .gm-tools, .bp-tabs";
+export const HARD_SEL = ".hb-board, .boss-bar, .boss-dock-main, .boss-dock-main > .cap, .tb-pane .cap-line, .hud-row, .gm-tools, .bp-tabs";
 /** The same while its speaker stands on the board (`awayFigure`): over the squares by him is where his words go then. */
-export const HARD_AWAY_SEL = ".boss-bar, .boss-dock-main, .boss-dock-main > .cap, .hud-row, .gm-tools, .bp-tabs";
+export const HARD_AWAY_SEL = ".boss-bar, .boss-dock-main, .boss-dock-main > .cap, .tb-pane .cap-line, .hud-row, .gm-tools, .bp-tabs";
 /** The figures a bubble never covers, above or beside (Eric's rule, nothing touches): your pawn. */
 export const FIGURE_SEL = ".you-pawn";
 /** What stands on his head, never covered either: a fallen champion's ⚡ and its count, your power-ups. Above him is above it (Dec 22). */

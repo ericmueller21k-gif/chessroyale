@@ -762,7 +762,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
             />
           )}
           {boardClock}
-          {isCrowdFifty(match) && <TakenLine taken={taken} you={team ?? sideToMove(fen)} />}
+          {(isCrowdFifty(match) || pane) && <TakenLine taken={taken} you={team ?? sideToMove(fen)} />}
           {godKing && t >= godKing.startAt - start && <KingSummon {...godKing} />}
           {command && t >= command.startAt - start && <KingCommand {...command} />}
           {stand && standMove && played && <LastStand side={sideToMove(fen)} orientation={orientation} fen={fen} move={standMove} startAt={start + playAt} boss={match.boss} quiet={!!match.party && layout.strip} />}

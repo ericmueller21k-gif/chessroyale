@@ -580,7 +580,7 @@
   "boss.getReadyShort": "Готовься",
   "boss.backToBoard": "Назад к своей доске",
   "boss.watchBoard": "Доска: {name}",
-  "boss.allFourWon": "Победа на всех четырёх досках!",
+  "boss.allFourWon": "Все четыре выиграны!",
   "boss.bossWins": "Босс побеждает.",
   "boss.yourBoard": "Твоя доска: {result}. Остальные играют дальше.",
   "boss.yourMove": "Твой ход",

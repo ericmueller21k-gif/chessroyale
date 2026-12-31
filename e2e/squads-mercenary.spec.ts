@@ -243,6 +243,8 @@ test("the shop between rounds, a Stockfish token, a Time chip and a shield: boug
   const myClock = page.locator(".sq-clockline-side.you .sq-clock");
   const chipButton = page.locator(".sq-clockline-side.you .mc-chip-btn");
   await expect(chipButton).toBeVisible();
+  // (A laptop and a phone draw its icon alone: hovered, it says what it does.)
+  await expect(chipButton).toHaveAttribute("title", `Tap a Time chip: ${SQUADS.mercenary.chipSeconds} more seconds for this move (1 left)`);
   await expect(page.locator(".sq-clockline-side.you .sq-res-chips")).toContainText("×1");
   const before = secs((await myClock.textContent())!.replace(/[▼\s]/g, ""));
   const deadline0 = await page.evaluate(([key, me]) => (window as any).squads.matches.get(key).current.duties.find((x: any) => x.players.includes(me)).deadline, [s.key, await page.evaluate(() => (window as any).squads.myId)] as const);
