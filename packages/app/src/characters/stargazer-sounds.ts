@@ -6,22 +6,16 @@
  * (`shimmer`: a quick climb of tiny ones, always in step) and her planet's hum (`hum`: low, slow and wide, with a turn in it). Every note is
  * from one open scale on D, with the raised fourth that makes it float; what hurts her slides off it.
  */
-import { GOD_KING_WARN } from "@chessroyale/core";
 import type { ChampionCue, ChampionSounds } from "./champion-voices.ts";
+import { at, leveled, type Made, mix } from "./champion-made.ts";
 import { echo, env, falling, highpass, steep } from "./god-king-made.ts";
-import { MOVE_PEAK, noise, render, rng, type Voice } from "./synth.ts";
+import { noise, render, rng, type Voice } from "./synth.ts";
 
 // ---- Building blocks. Each takes the time `t`; the ones with a filter or noise in them are called once per sample, in order. ----
 
 const TAU = 2 * Math.PI;
 /** The scale's steps, low to high, from the D above middle C: D E G# A C#. */
 const step = (n: number) => 293.66 * 2 ** (([0, 2, 6, 7, 11][((n % 5) + 5) % 5]! + 12 * Math.floor(n / 5)) / 12);
-const mix = (...vs: readonly Voice[]): Voice => (t) => {
-  let s = 0;
-  for (const v of vs) s += v(t);
-  return s;
-};
-const at = (gain: number, v: Voice): Voice => (t) => gain * v(t);
 /** A glass note at `on`, ringing for about `ring` seconds; `slide`: half steps it sinks by as it rings; `soft`: how slowly it starts (s). */
 const glass = (on: number, hz: number, ring: number, gain = 1, slide = 0, soft = 0.004): Voice => (t) => {
   const a = t - on;
@@ -67,8 +61,6 @@ const finish = (rate: number, len: number, v: Voice) => render(rate, len, highpa
 
 // ---- The sounds ----
 
-/** `drive`: how hard its sharpest peaks are rounded off, so a short note is as loud as the King's sound with no higher a peak. */
-type Made = { drive?: number; length: number; make: (rate: number, length: number) => Float32Array };
 const MADE: Record<ChampionCue, Made> = {
   // No charges left: two small notes, the second lower and dimmer.
   cant: { length: 0.26, make: (rate, len) => finish(rate, len, mix(glass(0, step(5), 0.05), glass(0.12, step(3), 0.05, 0.85, 2))) },
@@ -151,18 +143,4 @@ const PEAK: Record<ChampionCue, number> = {
   lastLeap: 0.811, lastCrash: 0.995, lastSlashes: 0.691, lastGrunt1: 0.538, lastGrunt2: 0.410, lastGroan: 0.598,
 };
 
-function leveled(cue: ChampionCue, rate: number): Float32Array {
-  const { length, make, drive } = MADE[cue];
-  let raw = make(rate, length);
-  const topOf = () => raw.reduce((top, v) => Math.max(top, Math.abs(v)), 0);
-  if (drive) {
-    const k = drive / (topOf() || 1);
-    const rounded = raw.map((v) => Math.tanh(k * v));
-    raw = render(rate, rounded.length / rate, steep(rate, 14000, (t) => rounded[Math.min(rounded.length - 1, Math.round(t * rate))]!, 2));
-  }
-  const top = topOf();
-  const gain = top > 0 ? (PEAK[cue] * MOVE_PEAK * (cue === "warn" ? GOD_KING_WARN.level : 1)) / top : 0;
-  return raw.map((v) => v * gain);
-}
-
-export const STARGAZER_SOUNDS = Object.fromEntries((Object.keys(MADE) as ChampionCue[]).map((cue) => [cue, (rate: number) => leveled(cue, rate)])) as ChampionSounds;
+export const STARGAZER_SOUNDS = Object.fromEntries((Object.keys(MADE) as ChampionCue[]).map((cue) => [cue, (rate: number) => leveled(cue, MADE[cue], PEAK[cue], rate)])) as ChampionSounds;

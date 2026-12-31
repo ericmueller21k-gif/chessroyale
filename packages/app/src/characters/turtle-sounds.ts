@@ -6,30 +6,14 @@
  * down its chain (`chain`) and shutting (`slam`), a stone flying (`flight`), a tiny tin horn on the wall (`horn`), and his own voice, small,
  * reedy and proud (`voice`).
  */
-import { GOD_KING_WARN } from "@chessroyale/core";
 import type { ChampionCue, ChampionSounds } from "./champion-voices.ts";
-import { env, falling, glide, highpass, steep } from "./god-king-made.ts";
-import { bandpass, MOVE_PEAK, noise, render, rng, type Voice } from "./synth.ts";
+import { at, finish, leveled, type Made, mix, struck } from "./champion-made.ts";
+import { env, falling, glide } from "./god-king-made.ts";
+import { bandpass, noise, rng, type Voice } from "./synth.ts";
 
 // ---- Building blocks. Each takes the time `t` and is called once per sample, in order. ----
 
 const TAU = 2 * Math.PI;
-const mix = (...vs: readonly Voice[]): Voice => (t) => {
-  let s = 0;
-  for (const v of vs) s += v(t);
-  return s;
-};
-const at = (gain: number, v: Voice): Voice => (t) => gain * v(t);
-/** Something struck at `on`: its tones, each [Hz, how loud, how long it rings in seconds]. */
-function struck(on: number, tones: readonly (readonly [hz: number, gain: number, ring: number])[], attack = 0.0008): Voice {
-  return (t) => {
-    const a = t - on;
-    if (a < 0 || a > 0.5) return 0;
-    let s = 0;
-    for (const [hz, gain, ring] of tones) s += gain * Math.sin(TAU * hz * a) * Math.exp(-a / ring);
-    return s * Math.min(1, a / attack);
-  };
-}
 /** The wooden spoon knocking: hollow and dry. `hz`: how high. */
 const knock = (on: number, hz = 860): Voice => struck(on, [[hz, 1, 0.022], [hz * 1.83, 0.55, 0.012], [hz * 2.71, 0.3, 0.007], [hz * 0.5, 0.35, 0.02]]);
 /** A block of stone set down at `on`: a dull clack with weight under it and grit after. `size`: 1, or bigger (lower and longer). */
@@ -121,15 +105,12 @@ function voice(rate: number, f0: (t: number) => number, level: (t: number) => nu
   const mouth = [bandpass(rate, (t) => 390 + 380 * open(t), 5, throat), bandpass(rate, (t) => 1150 + 500 * open(t), 7, () => src), bandpass(rate, () => 2650, 8, () => src)];
   return (t) => level(t) * Math.tanh(0.9 * (mouth[0]!(t) + 0.85 * mouth[1]!(t) + 0.45 * mouth[2]!(t)));
 }
-const finish = (rate: number, len: number, v: Voice) => render(rate, len, highpass(rate, 35, steep(rate, 14000, v, 2)));
 type Points = Parameters<typeof glide>[0];
 /** A word of his: his pitch and his loudness by breakpoints, his mouth too. */
 const says = (rate: number, seed: number, hz: Points, db: Points, open: number | Points = 0.6) => voice(rate, glide(hz), env(db), typeof open === "number" ? () => open : glide(open), seed);
 
 // ---- The sounds ----
 
-/** `drive`: how hard its sharpest peaks are rounded off, so a short knock is as loud as the King's sound with no higher a peak. */
-type Made = { drive?: number; length: number; make: (rate: number, length: number) => Float32Array };
 const MADE: Record<ChampionCue, Made> = {
   // No charges left, his spoon turned over: two hollow knocks on it, the second lower.
   cant: { drive: 1.5, length: 0.26, make: (rate, len) => finish(rate, len, mix(knock(0.004, 640), knock(0.034, 660), at(1.1, knock(0.13, 430)))) },
@@ -234,18 +215,4 @@ const PEAK: Record<ChampionCue, number> = {
   lastLeap: 0.487, lastCrash: 0.988, lastSlashes: 0.99, lastGrunt1: 0.543, lastGrunt2: 0.490, lastGroan: 0.688,
 };
 
-function leveled(cue: ChampionCue, rate: number): Float32Array {
-  const { length, make, drive } = MADE[cue];
-  let raw = make(rate, length);
-  const topOf = () => raw.reduce((top, v) => Math.max(top, Math.abs(v)), 0);
-  if (drive) {
-    const k = drive / (topOf() || 1);
-    const rounded = raw.map((v) => Math.tanh(k * v));
-    raw = render(rate, rounded.length / rate, steep(rate, 14000, (t) => rounded[Math.min(rounded.length - 1, Math.round(t * rate))]!, 2));
-  }
-  const top = topOf();
-  const gain = top > 0 ? (PEAK[cue] * MOVE_PEAK * (cue === "warn" ? GOD_KING_WARN.level : 1)) / top : 0;
-  return raw.map((v) => v * gain);
-}
-
-export const TURTLE_SOUNDS = Object.fromEntries((Object.keys(MADE) as ChampionCue[]).map((cue) => [cue, (rate: number) => leveled(cue, rate)])) as ChampionSounds;
+export const TURTLE_SOUNDS = Object.fromEntries((Object.keys(MADE) as ChampionCue[]).map((cue) => [cue, (rate: number) => leveled(cue, MADE[cue], PEAK[cue], rate)])) as ChampionSounds;

@@ -8,6 +8,7 @@
  */
 import { GOD_KING_WARN } from "@chessroyale/core";
 import type { ChampionCue, ChampionSounds } from "./champion-voices.ts";
+import { type Made, mix } from "./champion-made.ts";
 import { echo, falling, highpass, steep } from "./god-king-made.ts";
 import { bandpass, MOVE_PEAK, noise, render, rng, type Voice } from "./synth.ts";
 
@@ -100,19 +101,12 @@ function puff(rate: number, at: number, len: number, top: number, seed: number):
     return v(t) * Math.min(1, a / 0.006) * Math.exp(-a / (len * 0.35));
   };
 }
-const mix = (...vs: readonly Voice[]): Voice => (t) => {
-  let s = 0;
-  for (const v of vs) s += v(t);
-  return s;
-};
 const by = (gain: number, v: Voice): Voice => (t) => gain * v(t);
 /** The top of every sound: no harsher than the God King's. */
 const finish = (rate: number, len: number, v: Voice) => render(rate, len, highpass(rate, 60, steep(rate, 11000, v, 2)));
 
 // ---- The sounds ----
 
-/** `drive`: how hard its sharpest peaks are rounded off, so a short sound is as loud as his with no higher a peak. */
-type Made = { drive?: number; length: number; make: (rate: number, length: number) => Float32Array };
 const MADE: Record<ChampionCue, Made> = {
   // No charges left: a deflated "quack… quuh", muttered, the second lower and sinking.
   cant: { length: 0.26, make: (rate, len) => finish(rate, len, steep(rate, 2400, mix(quack(rate, 1, { at: 0, len: 0.1, hz: 235, wide: 0.6, rasp: 0.2 }), by(0.9, quack(rate, 3, { at: 0.115, len: 0.145, hz: 185, sink: 0.55, wide: 0.55, rasp: 0.2 }))), 1)) },

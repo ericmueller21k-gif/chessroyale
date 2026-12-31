@@ -6,10 +6,10 @@
  * hundredths of a second), the air as they swing (`swish`), steel ringing (`steel`), a deep drum (`drum`), and his voice (`cry`: a throat's buzz and breath
  * through three resonances that move as a mouth does, so "hyah" is a breath, an "ee" and an open "ah").
  */
-import { GOD_KING_WARN } from "@chessroyale/core";
 import type { ChampionCue, ChampionSounds } from "./champion-voices.ts";
-import { echo, env, falling, glide, highpass, steep } from "./god-king-made.ts";
-import { bandpass, MOVE_PEAK, noise, render, rng, type Voice } from "./synth.ts";
+import { at, finish, leveled, type Made, mix } from "./champion-made.ts";
+import { echo, env, falling, glide, highpass } from "./god-king-made.ts";
+import { bandpass, noise, render, rng, type Voice } from "./synth.ts";
 
 // ---- Building blocks. Each takes the time `t`; the ones with a filter or noise in them are called once per sample, in order. ----
 
@@ -90,19 +90,9 @@ export function cry(rate: number, f0: (t: number) => number, mouth: readonly [(t
   const bands = [bandpass(rate, mouth[0], 5, buzz), bandpass(rate, mouth[1], 8, () => src), bandpass(rate, mouth[2], 10, () => src)];
   return (t) => Math.tanh(1.6 * (bands[0]!(t) + 0.75 * bands[1]!(t) + 0.4 * bands[2]!(t))) / 1.6;
 }
-export const mix = (...vs: readonly Voice[]): Voice => (t) => {
-  let s = 0;
-  for (const v of vs) s += v(t);
-  return s;
-};
-export const at = (gain: number, v: Voice): Voice => (t) => gain * v(t);
-/** The top of every sound: no harsher than the God King's. */
-export const finish = (rate: number, len: number, v: Voice) => render(rate, len, highpass(rate, 35, steep(rate, 14000, v, 2)));
 
 // ---- The sounds ----
 
-/** `drive`: how hard its sharpest peaks are rounded off, so a short knock is as loud as his with no higher a peak. */
-export type Made = { drive?: number; length: number; make: (rate: number, length: number) => Float32Array };
 const MADE: Record<ChampionCue, Made> = {
   // No charges left: two soft knocks on a hollow block, the second lower.
   cant: {
@@ -251,19 +241,5 @@ const PEAK: Record<ChampionCue, number> = {
   cant: 0.186, warn: 0.319, summon: 0.474, appear: 0.31, shout: 0.354, bolt: 0.858, hit: 0.759, slash: 0.71, cutIn: 0.83, leave: 0.372,
   lastLeap: 0.503, lastCrash: 0.918, lastSlashes: 0.924, lastGrunt1: 0.529, lastGrunt2: 0.403, lastGroan: 0.632,
 };
-
-/** One of a champion's sounds, made and set to its peak. */
-export function leveled(cue: ChampionCue, { length, make, drive }: Made, peak: number, rate: number): Float32Array {
-  let raw = make(rate, length);
-  const topOf = () => raw.reduce((top, v) => Math.max(top, Math.abs(v)), 0);
-  if (drive) {
-    const k = drive / (topOf() || 1);
-    const round = raw.map((v) => Math.tanh(k * v));
-    raw = render(rate, round.length / rate, steep(rate, 14000, (t) => round[Math.min(round.length - 1, Math.round(t * rate))]!, 2));
-  }
-  const top = topOf();
-  const gain = top > 0 ? (peak * MOVE_PEAK * (cue === "warn" ? GOD_KING_WARN.level : 1)) / top : 0;
-  return raw.map((v) => v * gain);
-}
 
 export const NINJA_SOUNDS = Object.fromEntries((Object.keys(MADE) as ChampionCue[]).map((cue) => [cue, (rate: number) => leveled(cue, MADE[cue], PEAK[cue], rate)])) as ChampionSounds;

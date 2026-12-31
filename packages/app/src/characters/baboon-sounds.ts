@@ -5,9 +5,10 @@
  * They're his voice (`call`: ninja-sounds.ts's `cry`, a throat's buzz through a mouth that moves, here from a hoot's round "ooh" to a
  * scream's "aah" and a screech's "eee"), his fists on his chest (`chest`) and on the ground (`pound`), and the air as he swings.
  */
+import { at, finish, leveled, type Made, mix } from "./champion-made.ts";
 import type { ChampionCue, ChampionSounds } from "./champion-voices.ts";
 import { echo, env } from "./god-king-made.ts";
-import { at, cry, drum, finish, leveled, mix, puff, swish, type Made } from "./ninja-sounds.ts";
+import { cry, drum, puff, swish } from "./ninja-sounds.ts";
 import { noise, type Voice } from "./synth.ts";
 
 // ---- Building blocks. Each takes the time `t` and is called once per sample, in order. ----
