@@ -14,14 +14,14 @@ import { parseArgs } from "node:util";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 import { CASE_ENGINE_STORIES, CASE_STORIES, type CasePlayer, type CaseStory } from "../../../anticheat/src/case-reader/format.ts";
 import { logSumExp } from "../../../anticheat/src/case-reader/plain.ts";
-import { caseTables, STORY_START, storyLogs, type StoryNumbers } from "../../../anticheat/src/case-reader/stories.ts";
+import { caseTables, priorLog, STORY_START, storyLogs, type StoryNumbers } from "../../../anticheat/src/case-reader/stories.ts";
 import { answersIn, playersIn } from "./lines.ts";
 
 const HONEST = CASE_STORIES.filter((s) => !CASE_ENGINE_STORIES.includes(s));
 /** What a player is known to be: a simulated player's story, or "real" (any honest story). */
 type Truth = CaseStory | "real";
 /** The numbers fitted here, each tried a step up and down (a factor), and the step's least size. */
-const FITTED = ["engineSpread", "strongSpread", "strongOver", "slip", "strengthSd", "improverUp", "gameSd", "engineDown", "trust"] as const;
+const FITTED = ["engineSpread", "strongSpread", "strongOver", "slip", "strengthSd", "improverUp", "gameSd", "streakRate", "engineDown", "trust"] as const;
 const FIRST_STEP = 1.35;
 const LAST_STEP = 1.06;
 
@@ -29,7 +29,7 @@ const LAST_STEP = 1.06;
 function score(p: CasePlayer, truth: Truth, n: StoryNumbers): number {
   const { tables, rd } = caseTables(p, n);
   const logs = storyLogs(tables, rd, n);
-  const part = Object.fromEntries(CASE_STORIES.map((s) => [s, n.trust * logs[s] + Math.log(n.prior[s])])) as Record<CaseStory, number>;
+  const part = Object.fromEntries(CASE_STORIES.map((s) => [s, n.trust * logs[s] + priorLog(s, n)])) as Record<CaseStory, number>;
   const mine = truth === "real" ? logSumExp(HONEST.map((s) => part[s])) : part[truth];
   return mine - logSumExp(CASE_STORIES.map((s) => part[s]));
 }
@@ -99,7 +99,7 @@ if (!isMainThread) {
   for (let round = 0; round < Number(values.rounds) && step > LAST_STEP; round++, step = Math.sqrt(step)) {
     for (const k of FITTED)
       for (const f of [step, 1 / step]) {
-        const tried = { ...best, [k]: Math.min(k === "trust" ? 1 : k === "slip" ? 0.2 : Infinity, best[k] * f) };
+        const tried = { ...best, [k]: Math.min(k === "trust" ? 1 : k === "slip" ? 0.2 : k === "streakRate" ? 0.5 : Infinity, best[k] * f) };
         const t = await total(tried);
         if (t.score > at.score + 1e-4) {
           [best, at] = [tried, t];

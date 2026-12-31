@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CaseGame, CaseMove, CasePlayer } from "../src/case-reader/format.ts";
-import { ENOUGH, readCase, STORY_START } from "../src/case-reader/stories.ts";
+import { ENOUGH, readCase, STORY_START, stretchLog } from "../src/case-reader/stories.ts";
 
 /** A small seeded source (mulberry32). */
 function seeded(seed: number): () => number {
@@ -27,6 +27,8 @@ interface Kind {
   rd?: number;
   /** Which of their moves aren't theirs (a place in `loss`), or null. */
   help?: (m: { loss: number[]; ply: number; game: number; r: number }) => number | null;
+  /** The part of their games with a stretch of 2 to 8 moves in a row played by an engine, or by themselves at this strength. */
+  stretch?: { games: number; by: "engine" | number };
 }
 
 /** Made-up positions where a stronger person finds better moves: chances fall with a move's loss, faster the stronger they are. */
@@ -37,17 +39,22 @@ function player(seed: number, k: Kind): CasePlayer {
     const z = w.reduce((a, b) => a + b, 0);
     return w.map((x) => x / z);
   };
-  const game = (i: number): CaseGame => ({
+  const game = (i: number): CaseGame => {
+    const long = k.stretch && rand() < k.stretch.games ? 2 + Math.floor(7 * rand()) : 0;
+    const from = Math.floor((25 - long) * rand());
+    return {
     mode: "1v1", speed: "blitz", day: i, before: i, rating: k.rating ?? 1500, rd: k.rd ?? 60, opp: 1500, score: 0.5, levels: LEVELS, own: 1,
-    moves: Array.from({ length: 15 }, (_, j): CaseMove => {
+    moves: Array.from({ length: k.stretch ? 25 : 15 }, (_, j): CaseMove => {
       const loss = [0, 0.5 + 3 * rand(), 3 + 4 * rand(), 6 + 8 * rand(), 10 + 12 * rand(), 14 + 14 * rand()];
       const taste = loss.map(() => 0.15 + rand() ** 2);
-      const ply = 14 + 3 * j;
-      const own = draw(chances(loss, taste, k.strength), rand());
+      const ply = 14 + 2 * j;
+      const inside = j >= from && j < from + long;
+      const own = inside && k.stretch!.by === "engine" ? 0 : draw(chances(loss, taste, inside ? (k.stretch!.by as number) : k.strength), rand());
       const at = k.help?.({ loss, ply, game: i, r: rand() }) ?? own;
       return { ply, loss, at, exp: 0.5, legal: 30, maia: LEVELS.map((l) => chances(loss, taste, l).map((p) => Math.floor(10_000 * p))) };
     }),
-  });
+    };
+  };
   return { v: 1, id: String(seed), games: Array.from({ length: k.games }, (_, i) => game(i)) };
 }
 
@@ -98,6 +105,31 @@ describe("the case reader's stories", () => {
       const named = rs.filter((r) => Object.entries(r.stories).every(([k, p]) => k === story || p <= r.stories[story as "every"]));
       expect(named.length).toBeGreaterThanOrEqual(30);
     }
+  });
+
+  it("reads an engine on for one stretch in game after game as spikes, and a person's own good runs, or one such game, as a person's", () => {
+    const spikes = seeds.map((s) => read(s, { games: 30, strength: 1500, stretch: { games: 0.8, by: "engine" } }));
+    expect(Math.min(...spikes.map((r) => r.evidence))).toBeGreaterThan(HONEST_MOST);
+    expect(spikes.filter((r) => r.stories.spikes > 0.5).length).toBeGreaterThanOrEqual(30);
+    const people = [{ games: 0.4, by: 2000 }, { games: 0.033, by: "engine" as const }].flatMap((stretch) => seeds.map((s) => read(s, { games: 30, strength: 1500, stretch })));
+    expect(Math.max(...people.map((r) => r.evidence))).toBeLessThan(HONEST_MOST);
+    expect(median(people.map((r) => r.evidence))).toBeLessThan(0);
+  });
+
+  it("averages a stretch over every place and length it could have", () => {
+    expect(stretchLog([])).toBe(0);
+    expect(stretchLog([0, 1, 2, 3].map((at) => ({ at, gain: 0 })))).toBeCloseTo(0, 9);
+    // (Two moves: the only stretch holds both.)
+    expect(stretchLog([{ at: 5, gain: 1 }, { at: 6, gain: 2 }])).toBeCloseTo(3, 9);
+    const run = [0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0].map((gain, at) => ({ at, gain }));
+    expect(stretchLog(run)).toBeGreaterThan(0);
+    expect(stretchLog(run)).toBeLessThan(6);
+  });
+
+  it("keeps the assumed share with a story switched off", () => {
+    const off = { ...STORY_START, prior: { ...STORY_START.prior, spikes: 0 } };
+    expect(readCase({ games: [] }, ASSUMED, off).engine).toBeCloseTo(ASSUMED, 9);
+    expect(readCase(player(4, { games: 5, strength: 1500 }), ASSUMED, off).stories.spikes).toBe(0);
   });
 
   it("finds an engine switched on late, and its games weigh most", () => {

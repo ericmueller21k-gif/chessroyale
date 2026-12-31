@@ -89,7 +89,8 @@ export type CaseStory =
   | "every" // an engine on nearly every move
   | "some" // an engine now and then
   | "hard" // an engine at hard moments only
-  | "hidden"; // the engine's 2nd or 3rd choices
+  | "hidden" // the engine's 2nd or 3rd choices
+  | "spikes"; // an engine for one stretch of a game (2 to 8 moves in a row), in game after game
 
-export const CASE_STORIES: readonly CaseStory[] = ["honest", "improver", "prepared", "every", "some", "hard", "hidden"];
-export const CASE_ENGINE_STORIES: readonly CaseStory[] = ["every", "some", "hard", "hidden"];
+export const CASE_STORIES: readonly CaseStory[] = ["honest", "improver", "prepared", "every", "some", "hard", "hidden", "spikes"];
+export const CASE_ENGINE_STORIES: readonly CaseStory[] = ["every", "some", "hard", "hidden", "spikes"];
