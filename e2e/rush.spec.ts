@@ -10,6 +10,7 @@ type Battle = {
   tick: number;
   over: unknown;
   sides: { aim: number; bar: number; points: number; hand: string[]; winding: { piece: string; notches: number } | null }[];
+  walls: { side: number }[];
   units: { id: number; kind: string; side: number; x: number; y: number }[];
 };
 type Rush = { __rush?: { run: { battle: Battle } } };
@@ -65,16 +66,21 @@ test("a battle from Rush's page: hold a piece to wind it, let go to send it, pla
   await expect.poll(() => battle(page, (b) => b.tick)).toBeGreaterThan(at + 4);
   expect((await mine(page)).map((u) => u.kind), "a piece slid off its place is sent").not.toContain("passer");
 
-  // A card tapped is played: its place is empty and the others keep theirs.
-  await page.evaluate(() => ((window as Rush).__rush!.run.battle.sides[0]!.bar = 10_000));
+  // A card tapped is played, and the others keep their places. (These two, as a random hand may hold one that draws into the empty place.)
+  await page.evaluate(() => {
+    const you = (window as Rush).__rush!.run.battle.sides[0]!;
+    [you.bar, you.hand] = [10_000, ["toy-wall", "funhouse"]];
+  });
   const slots = page.locator(".rb-hand > .rb-slot");
   await expect(slots).toHaveCount(5);
-  const second = await slots.nth(1).getAttribute("aria-label");
-  const card = await middle(page, ".rb-hand > .rb-slot:first-child");
+  await expect(page.locator('.rb-hand [data-card="toy-wall"]')).toBeVisible();
+  const kept = (await page.locator('.rb-hand [data-card="funhouse"]').boundingBox())!;
+  const card = await middle(page, '.rb-hand [data-card="toy-wall"]');
   await h.down(card.x, card.y);
   await h.up();
-  await expect(slots.first()).not.toHaveClass(/full/);
-  expect(await slots.nth(1).getAttribute("aria-label"), "the second card moved").toBe(second);
+  await expect.poll(() => battle(page, (b) => b.walls.filter((w) => w.side === 0).length)).toBe(1);
+  await expect(page.locator('.rb-hand [data-card="toy-wall"]')).toHaveCount(0);
+  expect(await page.locator('.rb-hand [data-card="funhouse"]').boundingBox(), "the other card moved").toEqual(kept);
 
   // The 21st point ends it, and says so.
   await page.evaluate(() => ((window as Rush).__rush!.run.battle.sides[0]!.points = 20));
