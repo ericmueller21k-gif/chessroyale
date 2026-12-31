@@ -53,11 +53,12 @@ const ANSWERS: Readonly<Record<PieceId | "tiny", readonly PieceId[]>> = {
   pawn: ["fork"],
   passer: ["pawn", "hand"],
   knight: ["jester", "king"],
-  bishop: ["jester"],
+  bishop: ["clock", "jester"],
   rook: ["broker", "clock", "pawn"],
   queen: ["clock", "broker"],
   king: ["fork", "broker"],
-  jester: ["broker", "king"],
+  // (Nothing less is worth sending after one: it wanders past most of what comes.)
+  jester: ["king"],
   clock: ["pawn"],
   hand: ["pawn", "fork"],
   fork: ["clock", "fork"],
@@ -79,7 +80,7 @@ const CROWDS: Readonly<Partial<Record<PieceId | "tiny", readonly PieceId[]>>> = 
 const LIGHT: readonly PieceId[] = ["pawn", "pawn", "pawn", "passer"];
 /** What it attacks with, and how often each comes up. A rook goes with a hand behind it, and pawns go in twos. */
 const ATTACKS: readonly (readonly [PieceId, number])[] = [
-  ["pawn", 5], ["passer", 4], ["knight", 4], ["bishop", 4], ["rook", 3], ["queen", 2], ["king", 3], ["jester", 3], ["fork", 3], ["broker", 3], ["clock", 1],
+  ["pawn", 2], ["passer", 4], ["knight", 4], ["bishop", 10], ["rook", 3], ["queen", 2], ["king", 3], ["jester", 3], ["fork", 3], ["broker", 12], ["clock", 1],
 ];
 
 export function botCommands(b: Battle, side: Side, skill: BotSkill, memory: BotMemory): Command[] {
@@ -238,7 +239,7 @@ function thin(b: Battle, side: Side, pick: Pick): Send[] {
   const crowd = crowdOf(b, side);
   if (!crowd) return [];
   // (With that file jammed, the one beside it.)
-  const file = [crowd.file, crowd.file ? crowd.file - 1 : 1].find((f) => !jammed(b, side, f));
+  const file = [crowd.file, crowd.file ? crowd.file - 1 : 1].find((f) => !jammed(b, side, f) && b.units.filter((u) => u.side === side && fileOf(u.x) === f).length < 3);
   if (file === undefined) return [];
   const answers = (CROWDS[crowd.kind] ?? ANSWERS[crowd.kind].slice(0, 2)).filter((p) => b.sides[side].bar >= unitDef(b, side, p).cost);
   return answers.length ? [{ piece: answers[pick(answers.length)]!, file }] : [];

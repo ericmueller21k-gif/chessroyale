@@ -242,9 +242,10 @@ describe("the battle", () => {
   });
   it("sends a piece at a tap for its cost, on the arrow's file and with all its wind, and takes nothing for one the bar can't pay", () => {
     const b = newBattle(1, [[], []]);
-    b.sides[0].bar = baseDef("queen").cost - 2 * RUSH.bar.perStep;
+    const gain = (RUSH.bar.perStep * RUSH.bar.byLevel[0]) / 100;
+    b.sides[0].bar = baseDef("queen").cost - 2 * gain;
     expect(step(b, [{ side: 0, do: "send", piece: "queen" }])).toEqual([{ e: "refused", side: 0, why: "bar" }]);
-    expect(b.sides[0].bar).toBe(baseDef("queen").cost - RUSH.bar.perStep);
+    expect(b.sides[0].bar).toBe(baseDef("queen").cost - gain);
     step(b, [{ side: 0, do: "aim", file: 5 }, { side: 0, do: "send", piece: "queen" }]);
     expect(b.sides[0].bar).toBe(0);
     const { wind } = baseDef("queen");
@@ -318,7 +319,7 @@ describe("the battle", () => {
       bar.forward = 20;
       for (const side of [0, 1] as const) {
         expect(gain(side, 0)).toBe(plain);
-        expect(gain(side, 3)).toBe(Math.round((RUSH.bar.perStep * 160) / 100));
+        expect(gain(side, 3)).toBe(Math.round((RUSH.bar.perStep * (RUSH.bar.byLevel[0] + 60)) / 100));
         expect(gain(side, 7)).toBe(gain(side, RUSH.bar.forwardMost));
         expect(gain(side, 3, { kind: "hero:sumo" })).toBe(plain);
         expect(gain(side, 3, { back: true })).toBe(plain);
@@ -620,6 +621,25 @@ describe("the computer", () => {
       if (b.over?.winner === 0) lost++;
     }
     expect(lost).toBeLessThan(20);
+  });
+  // (Both computers kept at it on a level score, their clocks only ever meeting each other: 3 battles in 3,000 never ended.)
+  it("doesn't pour clocks onto the file beside a pile of stopped pawns", () => {
+    const clocks = (there: number): number => {
+      const own: Sent[] = Array.from({ length: there }, (_, i) => ({ piece: "clock" as const, file: 2, at: 150 + i * 24 }));
+      const { b } = play(own, [1, 40, 80].map((n) => ({ piece: "broker" as const, at: n })), { steps: 230 });
+      for (const u of b.units) if (u.kind !== "clock") u.wind = 0;
+      // Two of its own wait on that file, so it looks at the one beside it.
+      b.sides[0].waiting = [{ piece: "pawn", file: 3 }, { piece: "pawn", file: 3 }];
+      let sent = 0;
+      for (let seed = 1; seed <= 20; seed++) {
+        const m = newBotMemory(seed);
+        b.sides[0].bar = RUSH.bar.max;
+        for (let t = 0; t < 60; t++, b.tick++) for (const c of botCommands(b, 0, "hard", m)) if (c.do === "aim") b.sides[0].aim = c.file; else if (c.do === "send" && c.piece === "clock" && b.sides[0].aim === 2) sent++;
+      }
+      return sent;
+    };
+    expect(clocks(0)).toBeGreaterThan(20);
+    expect(clocks(3)).toBeLessThan(5);
   });
   it("moves its arrow one file at a time at its own speed, for a card as for a piece", () => {
     for (const skill of ["easy", "normal", "hard"] as const) {

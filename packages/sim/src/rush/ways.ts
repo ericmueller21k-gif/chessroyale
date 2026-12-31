@@ -35,19 +35,23 @@ export interface Way {
   deck?: "heroes" | "actions" | "upgrades" | "stop" | "low" | `do:${string}`;
   /** No habits at all: it plays every move ahead before it makes one (reader.ts). */
   reads?: true;
+  /** No looking at the board: it taps the pieces of a list in turn, on a beat (tapper.ts). */
+  taps?: Taps;
   /** A piece it never sends. */
   never?: PieceId;
 }
 
+/** `where`: one file, a file that moves every fourth tap, or another file each time. `empty`: how often (percent) it does look, and aims at an empty file. */
+export interface Taps { list: readonly PieceId[]; where: "one" | "moves" | "spread"; empty: number }
+
 export const GOOD: Hands = { react: 7, think: 6, aim: [3, 1], wrong: 3, fileOff: 1 };
-export const BEGINNER: Hands = { react: 16, think: 22, aim: [8, 2], wrong: 40, fileOff: 12 };
 
 const MIX = { pawn: 5, passer: 3, knight: 4, bishop: 4, rook: 2, queen: 2, king: 3, jester: 2, fork: 2, broker: 2, clock: 1 } as const;
 export const ALL_PIECES: readonly PieceId[] = ["pawn", "passer", "knight", "bishop", "rook", "queen", "king", "jester", "clock", "hand", "fork", "broker"];
 
 const good: Way = { name: "good", hands: GOOD, attack: MIX, where: "open", keep: 2000, answer: 95, answerFrom: 1, cards: "sense", combos: 40 };
 
-/** The ways the brief names, each with a good player's hands but the beginner. */
+/** The ways the brief names, each with a good player's hands. */
 export const WAYS: readonly Way[] = [
   good,
   { ...good, name: "one file", where: "one", attack: { rook: 8, clock: 5, pawn: 3, bishop: 1, jester: 1, hand: 1 }, answer: 30, answerFrom: 3, keep: 0, combos: 20 },
@@ -60,7 +64,13 @@ export const WAYS: readonly Way[] = [
   { ...good, name: "many cards", cards: "all", deck: "actions", keep: 1000 },
   { ...good, name: "no cards", cards: "none" },
 ];
-export const beginner: Way = { ...good, name: "beginner", hands: BEGINNER, keep: 500, answer: 60, answerFrom: 1, combos: 5, cards: "sense" };
+const MIXED: readonly PieceId[] = ["pawn", "hand", "bishop", "fork", "pawn", "knight", "hand", "jester", "pawn", "broker", "hand", "passer"];
+const CHEAP: readonly PieceId[] = ["pawn", "hand", "passer", "bishop"];
+const taps = (name: string, list: readonly PieceId[], where: Taps["where"], empty = 0): Way => ({ ...good, name, cards: "none", taps: { list, where, empty } });
+/** Someone who only taps, in six kinds: whatever comes next in a list, never looking at the board. The computer has to beat them (sim/test/rush.test.ts). */
+export const TAPPERS: readonly Way[] = (["one", "moves", "spread"] as const).flatMap((where) => [taps(`taps mix, ${where}`, MIXED, where), taps(`taps cheap, ${where}`, CHEAP, where)]);
+/** A new player: a tapper who aims at an empty file half the time, and leaves the arrow where it is otherwise. */
+export const beginner: Way = taps("beginner", MIXED, "one", 50);
 export const reads: Way = { ...good, name: "reader", cards: "none", reads: true };
 /** Nothing but one piece, never an answer and never a card. */
 export const only = (piece: PieceId): Way => ({ ...good, name: `only ${piece}`, attack: { [piece]: 1 }, answer: 0, keep: 0, cards: "none", combos: 0 });

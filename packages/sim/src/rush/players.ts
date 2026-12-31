@@ -27,7 +27,7 @@ const pace = (d: UnitDef): number => (d.kind === "king" ? (d.speed * RUSH.king.w
 
 /** What a good player has learned answers each piece, best first. */
 const ANSWERS: Readonly<Record<string, readonly PieceId[]>> = {
-  pawn: ["fork", "king", "pawn"], passer: ["pawn", "hand"], knight: ["king", "jester"], bishop: ["jester", "fork"], rook: ["broker", "fork", "pawn"],
+  pawn: ["fork", "king", "pawn"], passer: ["pawn", "hand"], knight: ["king", "jester"], bishop: ["clock", "jester"], rook: ["broker", "fork", "pawn"],
   queen: ["rook", "clock"], king: ["fork", "broker"], jester: ["fork", "king"], clock: ["pawn"], hand: ["pawn", "fork"],
   fork: ["fork", "rook"], broker: ["fork", "rook"], tiny: ["pawn", "fork"], hero: ["rook", "clock", "pawn"],
 };
