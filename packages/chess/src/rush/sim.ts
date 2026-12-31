@@ -181,6 +181,7 @@ function mover(b: Battle, u: Unit): Mover {
     else if (s.effect === "stuck") speed = 0;
   }
   if (!going) return { u, def, going, push: scaled(push, RUSH.deadWeight), hit: 0, vx: 0, vy: 0, ghost: untouchable(u), line: -1 };
+  if (isTurned(u)) speed = scaled(speed, RUSH.turnedSpeed);
   let vx = 0;
   let vy = speed * u.dir;
   if (has(u, "hopping")) vy = RUSH.knight.speed * u.dir;
