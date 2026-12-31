@@ -102,6 +102,12 @@ export function RushBattle(props: RushBattleProps) {
   return <OneBattle key={game} {...props} again={() => setGame(game + 1)} />;
 }
 
+/** Nobody can see the battle: its page is hidden, or a phone held sideways has index.html's "Turn your phone upright" over it (its own style says when). */
+const unseen = (): boolean => {
+  const cover = document.getElementById("rotate-lock");
+  return document.hidden || (!!cover && getComputedStyle(cover).display !== "none");
+};
+
 function OneBattle({ decks, champs, skill, onBack, onEnd, still, again }: RushBattleProps & { again: () => void }) {
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const [phase, setPhase] = useState<Phase>("loading");
@@ -164,7 +170,7 @@ function OneBattle({ decks, champs, skill, onBack, onEnd, still, again }: RushBa
   const pay = (c: Parameters<Runner["ask"]>[0], cost: number, box: Element | null | undefined): boolean => {
     const had = run.bar;
     const no = run.ask(c, performance.now());
-    if (no === "new") return false;
+    if (no === "over" || no === "new") return false;
     if (no) {
       nudge(box, "no");
       playRush("refused");
@@ -363,12 +369,13 @@ function OneBattle({ decks, champs, skill, onBack, onEnd, still, again }: RushBa
         return;
       }
       clearInterval(t);
-      if (!document.hidden) {
+      const waits = unseen();
+      if (!waits) {
         setRisen(WORDS.go);
         playRush("send");
       }
-      // (Hidden as it ends, it waits for you: the page comes back to a pause, never to a battle under way.)
-      setPhase(document.hidden ? "paused" : "on");
+      // (Out of sight as it ends, it waits for you: the page comes back to a pause, never to a battle under way.)
+      setPhase(waits ? "paused" : "on");
     }, COUNT_MS);
     return () => clearInterval(t);
   }, [phase]);
@@ -408,7 +415,7 @@ function OneBattle({ decks, champs, skill, onBack, onEnd, still, again }: RushBa
 
   // The keys, heard by the window. (Named by their places: 1 to = send a piece, Q to T play a card.)
   useLayoutEffect(() => {
-    const away = () => now.current.phase === "on" && document.hidden && setPhase("paused");
+    const away = () => now.current.phase === "on" && unseen() && setPhase("paused");
     const down = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || (e.target as Element | null)?.closest?.("input, textarea, [contenteditable]")) return;
       if (now.current.phase !== "on") return;
@@ -427,9 +434,11 @@ function OneBattle({ decks, champs, skill, onBack, onEnd, still, again }: RushBa
       e.stopPropagation();
     };
     document.addEventListener("visibilitychange", away);
+    addEventListener("resize", away);
     addEventListener("keydown", down, true);
     return () => {
       document.removeEventListener("visibilitychange", away);
+      removeEventListener("resize", away);
       removeEventListener("keydown", down, true);
     };
   }, []);

@@ -51,9 +51,11 @@ export class Runner {
 
   /**
    * A piece, a card or a champion of yours, played at the next step, if the rules will have it: they're asked at once, on a copy of the battle, so the screen
-   * can answer in the next frame. Else why not, and nothing is played. ("new": the second tap of two on a champion's card, which goes unanswered.)
+   * can answer in the next frame. Else why not, and nothing is played. Two go unanswered: "over" (the last point
+   * is scored, and the end is about to be shown) and "new" (the second tap of two on a champion's card).
    */
-  ask(c: Extract<Command, { do: "send" | "card" | "champ" }>, at = 0): Refused["why"] | "new" | null {
+  ask(c: Extract<Command, { do: "send" | "card" | "champ" }>, at = 0): Refused["why"] | "over" | "new" | null {
+    if (this.battle.over) return "over";
     // (His card is taken already, or the next one has only just come into its place.)
     if (c.do === "champ" && (this.battle.tick - (this.dealt.get(c.slot) ?? -ARRIVES) < ARRIVES || this.queue.some((q) => q.do === "champ" && q.side === 0 && q.slot === c.slot))) return "new";
     const copy = structuredClone(this.battle);

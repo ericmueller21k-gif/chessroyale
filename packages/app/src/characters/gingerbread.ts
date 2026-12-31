@@ -536,7 +536,7 @@ const idle: Anim = lazyAnim(() => ({
     ...Array.from({ length: 5 }, (_, n) => BREATH.map((bob, i) => f(130, { bob }, { specks: i === 3 || i === 4 ? sparkle(...GLINTS[(n * 2 + (i - 3)) % GLINTS.length]!, i === 3) : undefined }))).flat(),
     f(110, { cane: "lift", crouch: 1 }),
     f(90, { cane: "lift", crouch: 1, mood: "shout" }),
-    f(90, { cane: "rest" }, { specks: frostBurst([OX + 10, OY + GROUND - 1], 2), shake: [0, 1] }),
+    f(90, { cane: "rest" }, { specks: frostBurst([OX + 10, OY + GROUND - 1], 2) }),
     f(110, { cane: "rest" }, { specks: frostBurst([OX + 10, OY + GROUND - 1], 4) }),
     f(130, { cane: "rest" }, { specks: frostBurst([OX + 10, OY + GROUND - 2], 5).filter((_, i) => i % 2 === 0) }),
     f(200, {}),
