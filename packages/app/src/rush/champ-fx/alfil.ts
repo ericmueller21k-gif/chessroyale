@@ -83,3 +83,5 @@ export const LOOKS: Record<string, Look> = {
   },
   "on:frozen": { worn: { draw: (fx, at, left) => STARS.play(fx, off(fx, at, 0, -0.42), fx.ms, 1.1, { loop: true, alpha: Math.min(1, left / 0.12) }) } },
 };
+/** His own moves for them. */
+export const CAST = { passive: "tusksFuse", ult: "mammothSlam" };

@@ -56,3 +56,5 @@ export const LOOKS: Record<string, Look> = {
     },
   },
 };
+/** His own moves for them. */
+export const CAST = { passive: "clockSlap", ult: "timeScramble" };

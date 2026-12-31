@@ -60,3 +60,5 @@ export const LOOKS: Record<string, Look> = {
     end: { ms: 440, draw: (fx, at, why) => { if (why === "used") PULL[fx.side].play(fx, at, fx.ms, 1.15); } },
   },
 };
+/** His own moves for them. */
+export const CAST = { passive: "leapfrog", ult: "carrotPatch" };
