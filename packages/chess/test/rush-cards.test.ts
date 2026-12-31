@@ -14,7 +14,7 @@ function shown(e: CardEffect): number[] {
     case "turn": return [...files, ...(e.count ? [e.count] : [])];
     case "shove": return [...files, e.squares];
     case "pull": return [secs(e.steps)];
-    case "wind": case "unwind": return [...files, e.notches];
+    case "wind": case "unwind": return [...files, e.percent];
     case "send": return [e.count];
     case "wall": return [secs(e.steps), ...(e.ranks > 1 ? [e.ranks] : [])];
     case "bar": return [e.amount / UNIT];
@@ -124,8 +124,7 @@ describe("Rush's cards in the battle", () => {
     for (let file = 0; file < 8; file++)
       for (const side of [0, 1] as const) {
         b.sides[side].bar = 10 * UNIT;
-        step(b, [{ side, do: "aim", file }, { side, do: "wind", piece: file % 2 ? "bishop" : "pawn" }]);
-        step(b, [{ side, do: "send" }]);
+        step(b, [{ side, do: "aim", file }, { side, do: "send", piece: file % 2 ? "bishop" : "pawn" }]);
       }
     for (let i = 0; i < 25; i++) step(b, []);
     b.sides[0].bar = 10 * UNIT;

@@ -1,17 +1,12 @@
+import { RUSH } from "@chessroyale/core";
 import { baseDef, newBattle, step, type Battle, type Command, type PieceId, type RushEvent, type Side } from "../src/rush/index.ts";
 
-/** Notches a piece needs to get across an empty file, and one more for whatever it meets. */
-export function notchesFor(piece: PieceId): number {
-  const d = baseDef(piece);
-  const speed = piece === "king" ? (d.speed * 20) / 28 : d.speed;
-  return Math.min(d.notches, Math.ceil(7600 / (speed * d.windPerNotch)) + 1);
-}
-export const priceOf = (piece: PieceId): number => (notchesFor(piece) - 1) * baseDef(piece).notchCost;
+export const priceOf = (piece: PieceId): number => baseDef(piece).cost;
 
-export interface Sent { piece: PieceId; file?: number; at?: number; notches?: number }
+export interface Sent { piece: PieceId; file?: number; at?: number; /** Steps of wind, for one that's run down (left out: all of its own). */ wind?: number }
 export interface Outcome { points: [number, number]; crossed: [string[], string[]]; b: Battle; events: RushEvent[] }
 
-/** A battle with nothing on the board but what's listed, each piece going out at its step with its wind already in (one a side a step). */
+/** A battle with nothing on the board but what's listed, each piece going out at its step whatever the bar holds (one a side a step). */
 export function play(up: readonly Sent[], down: readonly Sent[], opts: { seed?: number; steps?: number } = {}): Outcome {
   const b = newBattle(opts.seed ?? 1, [[], []]);
   const events: RushEvent[] = [];
@@ -24,10 +19,14 @@ export function play(up: readonly Sent[], down: readonly Sent[], opts: { seed?: 
       for (const s of side ? down : up)
         if ((s.at ?? 1) === t) {
           b.sides[side].aim = s.file ?? 3;
-          b.sides[side].winding = { piece: s.piece, notches: s.notches ?? notchesFor(s.piece), since: b.tick };
-          out.push({ side, do: "send" });
+          b.sides[side].bar = RUSH.bar.max;
+          out.push({ side, do: "send", piece: s.piece });
         }
     for (const e of step(b, out)) {
+      if (e.e === "sent") {
+        const wind = (e.side ? down : up).find((s) => (s.at ?? 1) === t && s.piece === e.kind)?.wind;
+        if (wind !== undefined) b.units.find((u) => u.id === e.unit)!.wind = wind;
+      }
       events.push(e);
       if (e.e === "crossed") crossed[e.side].push(e.kind);
     }
@@ -48,10 +47,8 @@ export function duel(up: PieceId, down: PieceId, seed = 1, file = 3): [number, n
 /** Nothing but one piece, as often as the bar has it, on the file with the fewest of the other side's pieces. */
 export const spammer = (piece: PieceId) => (b: Battle, side: Side): Command[] => {
   const s = b.sides[side];
-  const notches = notchesFor(piece);
-  if (s.winding) return s.winding.notches >= notches ? [{ side, do: "send" }] : [];
-  if (s.bar < notches * baseDef(piece).notchCost) return [];
+  if (s.bar < priceOf(piece)) return [];
   const n = (f: number): number => b.units.filter((u) => u.side !== side && Math.abs(u.x - f * 1000 - 500) < 700).length * 10 + ((f * 5 + b.tick) % 8);
   const file = [0, 1, 2, 3, 4, 5, 6, 7].sort((p, q) => n(p) - n(q))[0]!;
-  return [{ side, do: "aim", file }, { side, do: "wind", piece }];
+  return [{ side, do: "aim", file }, { side, do: "send", piece }];
 };

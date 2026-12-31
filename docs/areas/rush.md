@@ -1,6 +1,6 @@
 # Rush (a prototype)
 
-Two sides send wound-up chess pieces across one board in real time, and the first to 21 points wins. Cards made from the bosses' powers are
+Two sides send wind-up chess pieces across one board in real time, and the first to 21 points wins. Cards made from the bosses' powers are
 a layer on top. "Rush" is a working name. Only admins see it (and where the test switches are on). It's played against the computer, keeps
 nothing but on the device, and isn't translated.
 
@@ -16,19 +16,22 @@ nothing but on the device, and isn't translated.
 - **PLAY** plays your deck, filled from your own cards if it's short of 20 (`cards.ts`, `fillDeck`). With no packs opened it plays a
   ready-made one. The computer gets a new ready-made deck each battle.
 - **The battle** is `RushBattle` in `Battle.tsx` (props: `decks`, asked for again at each new battle, `skill`, `onBack`), opened by
-  `battle-place.tsx`. `runner.ts` steps the rules and gives what's between two steps, `draw.ts` draws the board on one canvas, `controls.ts`
-  is the hold that winds a piece, and `rules.ts` is its door to the rules. `ready.ts` makes the pictures and sounds ahead, from
+  `battle-place.tsx`. `runner.ts` steps the rules and gives what's between two steps, `draw.ts` draws the board on one canvas, and
+  `rules.ts` is its door to the rules. `ready.ts` makes the pictures and sounds ahead, from
   the start page on (`readyNext` picks the next battle's decks for their heroes). The countdown waits only for the pieces, the effects and the
   sounds. The heroes are made after them, through the countdown and the battle: those on the board, then in a hand, then in a deck. One
   played before he's made stands still until he is. `tricks.ts` says what a hero's trick shows and sounds like, by what each part of it does and never by
   whose it is, so a new hero needs nothing here; what has an event of its own (turned, wound, sent, zapped) isn't drawn twice.
 - **The feel** is in `feel.ts`, with no drawing in it: each piece's gait, the squash and recoil of a blow, the first touch of two pieces (the rules send
-  blows only every few steps), the piece on the arrow from the press on, and the squares a card reaches. `draw.ts` and `Battle.tsx` only read it.
+  blows only every few steps), and the squares a card reaches. `draw.ts` and `Battle.tsx` only read it.
   Frames that stay slow (over 20 ms) have the battle drawn at 2x, then 1.5x, for as long as the page is open (`Sharpness`).
 - **A card** is played by dragging it over the board, where it lights the squares it reaches. Dropped back on the hand, it's kept.
-- **A piece with no room waits** (`letOut` in `sim.ts`): let go while a friend stands on its home square, or while its side has its most pieces, it stands in
-  the hand under its own file and sets off by itself once there's room (`winding.waits`). Winding another piece gives its bar back. A hand never waits, as it
-  walks through its friends. A card's or a hero's pieces never wait: they land in front of the friends standing there (`landing` in `acts.ts`).
+- **A tap sends a piece** (`do: "send"`, `sim.ts`): it goes out on the arrow's file at once with all its `wind`, and its `cost` leaves the bar. With too
+  little in the bar nothing happens and nothing is taken. The screen asks the rules on a copy of the battle as the finger lands (`Runner.ask`), so the
+  piece, the meter and a refusal show in the next frame. The tray (`TRAY` in `rules.ts`) goes from the least to the most a piece costs. Every piece's wind takes it across an empty file with some to spare.
+- **A piece with no room waits** (`letOut` in `sim.ts`): sent while a friend stands on its home square, it's paid for, stands in the strip under its file
+  (`waiting`, at most `RUSH.waits`) and sets off by itself once there's room. One more is refused and costs nothing. A hand never waits, as it walks through
+  its friends. A card's or a hero's pieces never wait: they land in front of the friends standing there (`landing` in `acts.ts`).
 
 ## Cards on screen
 
@@ -49,7 +52,7 @@ nothing but on the device, and isn't translated.
 The cards themselves, their prices, the packs' mix and the deck built for you are in `packages/chess/src/rush/cards/`.
 
 **Heroes** (`packages/chess/src/rush/heroes.ts`): each has a build, and every 4 seconds does his own trick on the file he's on (the Ninja every 2, Chandy
-every second, Puddles every 7). The God King strikes his file for `RUSH.hero.damage`. A trick is made of the cards' own parts and is worth about what that
+every second, Puddles every 9 and Santa every 8). The God King strikes his file for `RUSH.hero.damage`. A trick is made of the cards' own parts and is worth about what that
 strike is. The rules tell the screen with `acted` (`types.ts`): the hero, his file, his trick and the pieces it reached. A real piece sent up behind a hero
 is worth far more than it looks, because it pushes him across.
 
@@ -63,6 +66,6 @@ computer, run `npx tsx packages/sim/scripts/rush-balance.ts levels`, `mains`, `d
 
 ## Tests
 
-`packages/app/test/rush-cards.test.ts`, `rush-hold.test.ts` (holding a piece), `rush-feel.test.ts` (first touches, gaits, the piece in the hand, the sharpness), `rush-ready.test.ts` (the pictures made ahead), `rush-tricks.test.ts` (every hero's trick is seen); `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards); `e2e/rush.spec.ts` (the battle: the hold, a
+`packages/app/test/rush-cards.test.ts`, `rush-feel.test.ts` (first touches, gaits, a tap, the sharpness), `rush-ready.test.ts` (the pictures made ahead), `rush-tricks.test.ts` (every hero's trick is seen); `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards); `e2e/rush.spec.ts` (the battle: the hold, a
 card, the end, the pause, every drawing whole), `e2e/rush-cards.spec.ts` (every card whole and readable at the 8 sizes, in the packs, in My deck and as it's read in a battle), `e2e/rush-hands.spec.ts` (a finger, a mouse, a card aimed and taken back, all twelve pieces on a phone, a resize and a hidden page). Scenes: `rush-start`, `rush-packs` (`&shut`, `&best`, `&all=0` to 8: every card in turn), `rush-deck` (`&all`), `rush-live` (to play), `rush-battle` (30 pieces,
 standing still), `rush-end`.
