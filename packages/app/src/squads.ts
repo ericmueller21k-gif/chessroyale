@@ -368,6 +368,8 @@ export class SquadsClient {
   nameOf(id: string): string {
     return this.lobby?.players.find((p) => p.id === id)?.name ?? "?";
   }
+  /** This page was opened on the lobby's results (reloaded there): what you earned shows as it ended, never counted up again (Dec 31). */
+  backAtEnd = false;
   /**
    * A match is decided and its last move is still being shown (the server closes the match as that half is played, its placements with it): the
    * final's, before the results; your squad's, before the knocked-out card. Both came over the move itself until Dec 31.
@@ -672,6 +674,7 @@ export class SquadsClient {
         this.unheard = this.mine;
         break;
       case "lobby":
+        if (!this.lobby && msg.lobby.phase === "results") this.backAtEnd = true;
         this.lobby = this.localLobby(msg.lobby);
         if (msg.lobby.clocks.length) this.clocks = this.lobby.clocks;
         this.wallets = this.lobby.wallets;

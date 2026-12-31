@@ -116,6 +116,18 @@ test("the pages a match ends on: the side menu at the window's edge and the page
   await expect(phone.locator(".sq-results .es-title")).toHaveText("2nd of 8");
   await expect(phone.locator(".sq-results .es-line")).toHaveText("Rooks");
   await expect(phone.locator(".sq-results > p.muted").first()).toHaveText("You got 1 crate.");
+  // (Reloaded there, what you earned shows as it ended, never counted up a second time: Dec 31.)
+  await phone.addInitScript(() => {
+    const seen: string[] = ((window as any).__es = []);
+    new MutationObserver(() => {
+      const now = document.querySelector(".sq-results [data-es]")?.getAttribute("data-es");
+      if (now && seen.at(-1) !== now) seen.push(now);
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-es"] });
+  });
+  for (const [id, runs] of [["squads", ["wait", "run", "done"]], ["squads&back", ["wait", "done"]]] as const) {
+    await phone.goto(`/?scene=${id}&theme=dark`);
+    await expect.poll(() => phone.evaluate(() => (window as any).__es), { timeout: 20_000 }).toEqual(runs);
+  }
 
   await scene(phone, "crowd-resigned");
   const end = await phone.evaluate(() => {

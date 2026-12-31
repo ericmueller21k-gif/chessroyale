@@ -229,6 +229,15 @@ for (const [start, fen, card, ms] of [
     await expect(page.locator(card)).toBeVisible({ timeout: 60_000 });
     const last = await page.evaluate(() => (window as any).__last as { decided: number; card: number });
     expect(last.card - last.decided).toBeGreaterThan(ms);
+    if (start !== "final") return;
+    // Reloaded on the results: the end page again (Dec 31: home, "That match has ended."). Left from there, home stays home.
+    const title = (await page.locator(".sq-results .es-title").textContent())!;
+    await page.reload();
+    await expect(page.locator(".sq-results .es-title")).toHaveText(title, { timeout: 20_000 });
+    await page.locator(".sq-results").getByRole("button", { name: "Home", exact: true }).click();
+    await expect(page.locator(".sq-results")).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible({ timeout: 20_000 });
   });
 
 for (const mode of ["classic", "mercenary"] as const)
