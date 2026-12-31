@@ -6,14 +6,15 @@ import type { Battle, PieceId, Side, SideState, StatusId, Unit, UnitDef, UnitKin
 /** The tray's pieces, in its order. */
 export const PIECES: readonly PieceId[] = ["pawn", "passer", "knight", "bishop", "rook", "queen", "king", "jester", "clock", "hand", "fork", "broker"];
 
-const BASE = new Map<UnitKind, UnitDef>(
-  (Object.entries(RUSH.pieces) as [PieceId | "tiny", RushPieceSettings][]).map(([kind, p]) => [kind, { kind, ...p }]),
-);
+const BASE = new Map<UnitKind, UnitDef>();
 
 /** A kind's own numbers, before any upgrade. */
 export function baseDef(kind: UnitKind): UnitDef {
   let def = BASE.get(kind);
-  if (!def) BASE.set(kind, (def = heroDef(kind)));
+  if (!def) {
+    const own = (RUSH.pieces as Readonly<Record<string, RushPieceSettings>>)[kind];
+    BASE.set(kind, (def = own ? { kind, ...own } : heroDef(kind)));
+  }
   return def;
 }
 

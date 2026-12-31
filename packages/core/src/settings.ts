@@ -9996,7 +9996,7 @@ export const RUSH = {
   endStep: 6000,
   /** The steps levels 2 and 3 start at (1:00 and 2:15). */
   levelSteps: [1200, 2700],
-  bar: { start: 4000, max: 10000, perStep: 28, crossBack: 500 },
+  bar: { start: 4000, max: 10000, perStep: 21, crossBack: 300 },
   /** Holding a piece pours a notch in this often. The first goes in at the touch. */
   notchSteps: 4,
   /** A stopped piece goes after this many steps. */
@@ -10012,11 +10012,11 @@ export const RUSH = {
     pawn: { points: 1, walk: "straight", speed: 46, push: 20, hp: 60, hit: 1, radius: 300, windPerNotch: 36, notches: 7, notchCost: 200 },
     passer: { points: 1, walk: "straight", speed: 95, push: 6, hp: 16, hit: 1, radius: 280, windPerNotch: 20, notches: 6, notchCost: 280 },
     knight: { points: 3, walk: "hop", speed: 74, push: 10, hp: 30, hit: 1, radius: 330, windPerNotch: 24, notches: 7, notchCost: 560 },
-    bishop: { points: 3, walk: "diagonal", speed: 48, push: 14, hp: 70, hit: 2, radius: 320, windPerNotch: 33, notches: 7, notchCost: 560 },
-    rook: { points: 5, walk: "straight", speed: 30, push: 60, hp: 300, hit: 3, radius: 400, windPerNotch: 32, notches: 7, notchCost: 500 },
-    queen: { points: 9, walk: "straight", speed: 27, push: 40, hp: 120, hit: 6, radius: 400, windPerNotch: 40, notches: 9, notchCost: 1000 },
-    king: { points: 4, walk: "straight", speed: 50, push: 30, hp: 130, hit: 2, radius: 380, windPerNotch: 36, notches: 7, notchCost: 550 },
-    jester: { points: 2, walk: "wander", speed: 42, push: 10, hp: 40, hit: 1, radius: 320, windPerNotch: 38, notches: 7, notchCost: 420 },
+    bishop: { points: 3, walk: "diagonal", speed: 48, push: 14, hp: 70, hit: 2, radius: 320, windPerNotch: 33, notches: 7, notchCost: 620 },
+    rook: { points: 5, walk: "straight", speed: 30, push: 60, hp: 300, hit: 3, radius: 400, windPerNotch: 32, notches: 7, notchCost: 520 },
+    queen: { points: 9, walk: "straight", speed: 27, push: 40, hp: 140, hit: 6, radius: 400, windPerNotch: 40, notches: 9, notchCost: 1000 },
+    king: { points: 4, walk: "straight", speed: 50, push: 30, hp: 110, hit: 2, radius: 380, windPerNotch: 36, notches: 7, notchCost: 650 },
+    jester: { points: 2, walk: "wander", speed: 42, push: 10, hp: 34, hit: 1, radius: 320, windPerNotch: 38, notches: 7, notchCost: 460 },
     clock: { points: 2, walk: "straight", speed: 40, push: 16, hp: 50, hit: 1, radius: 320, windPerNotch: 28, notches: 8, notchCost: 300 },
     hand: { points: 1, walk: "straight", speed: 62, push: 8, hp: 24, hit: 1, radius: 300, windPerNotch: 30, notches: 6, notchCost: 220 },
     fork: { points: 2, walk: "straight", speed: 50, push: 14, hp: 50, hit: 1, radius: 300, windPerNotch: 32, notches: 7, notchCost: 420 },
@@ -10026,22 +10026,29 @@ export const RUSH = {
   } satisfies Record<string, RushPieceSettings>,
   /** A knight goes over the first `hops` pieces in its way at `speed`, coming down right behind each. */
   knight: { hops: 2, speed: 170 },
+  /** A rook uses this many steps of wind for each step it shoves one of the other side's pieces. */
+  rook: { shoveWind: 2 },
   /** A bishop pressed against a piece slides off it at this percent of its sideways speed. */
   bishop: { pressed: 33 },
   /** A passed pawn moves over one file every `every` steps (from, to), sideways at `speed`. */
   passer: { every: [35, 80], speed: 60 },
-  /** A jester picks a new way every so many steps (from, to), sideways at this percent of its speed. */
-  jester: { every: [15, 45], sideways: 70 },
+  /** A jester picks a new way every so many steps (from, to), sideways at this percent of its speed. Each piece it turns takes `turnWind` steps of its own wind. */
+  jester: { every: [15, 45], sideways: 70, turnWind: 40 },
   /** A king walks for `walk` steps, stomps, and rests for `rest`. The stomp turns the other side's pieces within `reach`. */
-  king: { walk: 20, rest: 8, reach: 1600 },
+  king: { walk: 20, rest: 8, reach: 1500 },
   /** A clock's burst: the other side's pieces within `reach` lose `damage`. */
   clock: { reach: 1300, damage: 90 },
   /** A fork zaps every `every` steps: what it touches and every piece of the same kind and side within `link` of one already zapped. */
-  fork: { every: 12, damage: 24, link: 1250 },
+  fork: { every: 12, damage: 30, link: 1250 },
   /** A hand gives each friend it touches this many notches, once. */
   hand: { notches: 3 },
   /** A broker leaves a tiny pawn with `notches` of wind every `every` steps. */
   broker: { every: 70, notches: 5 },
+  /**
+   * A hero a card drops: a notch takes it `perNotch` thousandths of a square, and every `every` steps it strikes the other side's pieces on
+   * its file for `damage`. `plain`: one with no build of its own (packages/chess/src/rush/heroes.ts).
+   */
+  hero: { perNotch: 700, every: 80, damage: 20, plain: { points: 5, speed: 26, push: 50, hp: 300, hit: 3 } },
   /**
    * The computer. `think`: steps between two decisions. `sees`: steps before it notices a piece you sent. `aim`: steps its arrow takes to
    * the next file. `wrong`: how often (percent) it answers with the wrong piece or a file off. `keep`: the bar it saves for an answer before
