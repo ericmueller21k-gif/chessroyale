@@ -7,7 +7,8 @@
  *     honest sets. A marked one is kept as a player of its own set, "marked", in learn and choose alone.
  *   - `cut <name> <sets> <from> <to> <shards>` (exam1, exam2: its two parts): games `from` to `to` of those sets' players as a plan (score.ts reads it): places in the
  *     public file and random numbers, never a name, a mark or a set.
- *   - `table <sets>`: those sets' player table (random number, set, band, clock, rows, mark, weight), sealed to each key in PEOPLE_PUB.
+ *   - `marks <sets>`: the numbers of those sets' marked players and the days they were looked up.
+ *   - `table <sets>`: those sets' player table (random number, set, band, clock, rows, weight; never a mark), sealed to each key in PEOPLE_PUB.
  */
 import { spawnSync } from "node:child_process";
 import { randomInt } from "node:crypto";
@@ -266,8 +267,12 @@ function cut(name: string, sets: string[], from: number, to: number, shards: num
   console.log(`${name}: ${who.length} players, ${rows.length} sides, ${shards} shards`);
 }
 
+/**
+ * A set's sealed table. Lichess's marks are left out: they say something about real people, a commit stays reachable, and the plan beside
+ * it says which games are whose. `marks` lists the marked players' numbers, to be told by message.
+ */
 function table(sets: string[]): void {
-  const rows = chosen(sets).map((x) => ({ p: x.p, set: x.set, ...(x.set === "exam" ? { part: x.part } : {}), band: BANDS[x.band], clock: x.clock, tags: x.tags, ...(x.extra ? { extra: x.extra } : {}), weight: Math.round(x.weight * 10) / 10, repeats: Math.round(x.repeats * 100) / 100, games: Math.min(90, x.rows.length - x.from), alt: x.alt, mark: x.mark.mark, asked: x.mark.asked }));
+  const rows = chosen(sets).map((x) => ({ p: x.p, set: x.set, ...(x.set === "exam" ? { part: x.part } : {}), band: BANDS[x.band], clock: x.clock, tags: x.tags, ...(x.extra ? { extra: x.extra } : {}), weight: Math.round(x.weight * 10) / 10, repeats: Math.round(x.repeats * 100) / 100, games: Math.min(90, x.rows.length - x.from), alt: x.alt }));
   const pubs = (process.env.PEOPLE_PUB ?? "").split(",").filter(Boolean);
   if (!pubs.length) throw new Error("PEOPLE_PUB is not set: a table is only ever written sealed");
   pubs.forEach((pub, i) => new Sealed(DIR + `people-table-${sets.join("-")}-to${i}.sealed`, pub).line(JSON.stringify(rows)));
@@ -280,5 +285,8 @@ if (process.argv[1]?.endsWith("anticheat-people/plan.ts")) {
   else if (mode === "labels") await labels();
   else if (mode === "cut") cut(a!, b!.split(","), Number(c), Number(d), Number(e));
   else if (mode === "table") table(a!.split(","));
-  else console.log("people | labels | cut <name> <sets> <from> <to> <shards> | table <sets>");
+  else if (mode === "marks") {
+    const who = chosen(a!.split(","));
+    console.log(`looked up ${[...new Set(who.map((x) => x.mark.asked))].join(", ")}; marked: ${who.filter((x) => x.mark.mark === "marked").map((x) => x.p).join(" ") || "none"}`);
+  } else console.log("people | labels | cut <name> <sets> <from> <to> <shards> | table <sets> | marks <sets>");
 }
