@@ -49,7 +49,7 @@ export function poseOf(name: PoseName, i: number): Pose {
     case "hurt":
       return { ...REST, name, at, left: [2, 0], right: [2, 1.5 * i], handL: [1, 5], handR: [1, 5], nod: -14 + 5 * i, roll: i ? 6 : -6, tall: 0.93, eyes: "hurt", sway: i ? 1 : -1 };
     case "stopped":
-      return { ...REST, name, at, left: [0.5, 0], right: [0.5, 0], handL: [2, -2], handR: [2, -2], up: -1 - 0.5 * i, nod: 15, tall: 0.93 - 0.015 * i, eyes: "shut" };
+      return { ...REST, name, at, left: [0.5, 0], right: [0.5, 0], handL: [2, -2], handR: [2, -2], up: -1 - 0.5 * i, nod: 7, roll: 9, tall: 0.93 - 0.015 * i, eyes: "shut" };
     case "going":
       return { ...REST, name, at, left: [0, i], right: [0, i * 0.5], handL: [0, 2], handR: [0, 4], up: [2, 1.5, 0, 0][i]!, nod: -4, roll: [18, 46, 76, 84][i]!, eyes: "shut", sway: 1 };
     case "act":
