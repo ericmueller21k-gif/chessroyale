@@ -684,7 +684,7 @@ export const CHALLENGE_FEEL = {
    * line for `quietMs`; `crumpleAfterMs` after the line has gone, the crumple. About 11.1 s from the marks to the crumple, 13.4 s to
    * the match; about 15.5 s from just inside the door (the art's 14.9 s from its shorter walk-on).
    *
-   * The crumple (`crumple`, the art's CRUMPLE_TIMING: crumple-gl.ts): the screen crumpled over black (`crumpleMs`), held as a ball
+   * The crumple (`crumple`, crumple-gl.ts): the screen crumpled over black (`crumpleMs`), held as a ball
    * (`holdMs`; longer while the match loads; once it shows, its picture has `maxHoldMs`, or the ball fades through black onto it instead),
    * opened as the match screen
    * (`openMs`), its creases' shade lingering on the flat match (`lingerMs`). Without WebGL (or if it fails), a cross-fade through black:
