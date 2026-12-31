@@ -1,6 +1,6 @@
 /**
  * Rush's balance: the small players against each other and against the computer, on every core at once. Writes tables to the screen.
- *   npx tsx packages/sim/scripts/rush-balance.ts <ways|pieces|spam|levels|decks|reader|stops|line> [battles a pair, 60] [bar.perStep=20 pieces.rook.hp=250 ... to try numbers]
+ *   npx tsx packages/sim/scripts/rush-balance.ts <ways|pieces|spam|levels|decks|reader|stops|line|search> [battles a pair, 60] [bar.perStep=20 pieces.rook.hp=250 ... to try numbers]
  */
 import { fork } from "node:child_process";
 import { availableParallelism } from "node:os";
@@ -27,7 +27,9 @@ function tryNumbers(args: readonly string[]): void {
   }
 }
 
-const tries = process.argv.slice(2).filter((a) => a.includes("="));
+const tries = process.argv.slice(2).filter((a) => a.includes("=") && !a.startsWith("of="));
+/** "of=queen,broker": only these pieces. */
+const of = process.argv.find((a) => a.startsWith("of="))?.slice(3).split(",");
 tryNumbers(tries);
 
 if (process.send) {
@@ -132,10 +134,11 @@ async function main(): Promise<void> {
       return;
     }
     case "pieces": {
-      const jobs = ALL_PIECES.flatMap((p): Job[] => [{ a: likes(p), c: good, seeds: [1, 1 + n] }, { a: without(p), c: good, seeds: [1, 1 + n] }]);
+      const ps = ALL_PIECES.filter((p) => !of || of.includes(p));
+      const jobs = ps.flatMap((p): Job[] => [{ a: likes(p), c: good, seeds: [1, 1 + n] }, { a: without(p), c: good, seeds: [1, 1 + n] }]);
       const out = await run(jobs);
       console.log("piece     mostly it: wins   never it: wins  (against a good player; 50% is even)");
-      ALL_PIECES.forEach((p, i) => console.log(p.padEnd(9), pct(wins(out[2 * i]!), n).padStart(14), pct(wins(out[2 * i + 1]!), n).padStart(16)));
+      ps.forEach((p, i) => console.log(p.padEnd(9), pct(wins(out[2 * i]!), n).padStart(14), pct(wins(out[2 * i + 1]!), n).padStart(16)));
       return;
     }
     case "spam": {
@@ -187,6 +190,30 @@ async function main(): Promise<void> {
         console.log(`${(j.a as Way).name} v ${typeof j.c === "string" ? j.c : j.c.name}`.padEnd(19), pct(wins(rs), rs.length).padStart(4), `${at(mins, 0.1).toFixed(1)} / ${at(mins, 0.5).toFixed(1)} / ${at(mins, 0.9).toFixed(1)}`.padStart(18),
           pct(rs.filter((r) => r.why === "time").length, rs.length).padStart(27), pct(mins.filter((m) => m >= 3 && m <= 4).length, rs.length).padStart(8), mean(rs.map((r) => r.leads)).toFixed(1).padStart(13), pct(down.filter(Boolean).length, down.length).padStart(18), pct(rs.filter((r) => Math.abs(r.lead1) >= 8).length, rs.length).padStart(16));
       });
+      return;
+    }
+    case "search": {
+      // Looks for a way that beats the field: 40 at random, then the best few changed a little, three rounds. The last line is on fresh battles.
+      const { dice } = await import("../src/rush/players.ts");
+      const roll = dice(Number(process.env.SEED ?? 1));
+      const field: Who[] = [good, WAYS[3]!, WAYS[5]!, "hard"];
+      const any = <T>(xs: readonly T[]): T => xs[roll(xs.length)]!;
+      const random = (i: number): Way => ({ ...good, name: `r${i}`, where: any(["open", "open", "one", "spread", "any"] as const), keep: any([0, 1000, 2000, 4000, 7500]), answer: any([0, 30, 60, 95, 100]), answerFrom: any([1, 2, 3]), combos: any([0, 40, 80]), cards: any(["none", "sense", "all"] as const),
+        attack: Object.fromEntries(ALL_PIECES.map((p) => [p, any([0, 0, 1, 3, 8])]).concat([[any(ALL_PIECES), 5]])) as Way["attack"] });
+      const change = (w: Way, i: number): Way => {
+        const r = random(i);
+        const key = any(["where", "keep", "answer", "answerFrom", "combos", "cards", "attack", "attack", "attack"] as const);
+        return { ...w, name: `r${i}`, ...(key === "attack" ? { attack: { ...w.attack, [any(ALL_PIECES)]: any([0, 1, 3, 8, 20]) } } : { [key]: r[key] }) };
+      };
+      const score = async (ways: readonly Way[], from: number, each: number): Promise<{ w: Way; s: number[] }[]> => {
+        const out = await run(ways.flatMap((a) => field.map((c): Job => ({ a, c, seeds: [from, from + each] }))));
+        return ways.map((w, i) => ({ w, s: field.map((_, k) => wins(out[i * field.length + k]!) / each) })).sort((p, q) => mean(q.s) - mean(p.s));
+      };
+      let top = await score(Array.from({ length: 40 }, (_, i) => random(i)), 1, 16);
+      for (let round = 1; round <= 3; round++) top = await score([...top.slice(0, 6).map((t) => t.w), ...Array.from({ length: 24 }, (_, i) => change(top[i % 6]!.w, round * 100 + i))], 1 + round * 1000, 20);
+      console.log(`wins against ${field.map((f) => (typeof f === "string" ? f : f.name)).join(", ")}`);
+      for (const { w, s } of await score(top.slice(0, 4).map((t) => t.w), 9001, n))
+        console.log(s.map((x) => pct(x, 1).padStart(5)).join(""), `${w.where}, keep ${w.keep}, answer ${w.answer}% from ${w.answerFrom}, pairs ${w.combos}%, cards ${w.cards}: ${Object.entries(w.attack).filter(([, x]) => x).sort(([, x], [, y]) => y! - x!).map(([p, x]) => `${p} ${x}`).join(", ")}`);
       return;
     }
     case "decks": {
