@@ -8,7 +8,7 @@ export { PhaseChangeScreen, SimulScreen } from "./Recluse2.tsx";
 export { RecluseCutscene } from "../components/RecluseCutscene.tsx";
 export { ResultsScreen } from "./Results.tsx";
 export { RevealScreen } from "./Reveal.tsx";
-export { CrowdCut, CrowdReveal, WatchScreen } from "./Crowd.tsx";
+export { CrowdCut, CrowdReveal, WatchScreen, WhyCut } from "./Crowd.tsx";
 export { VoteScreen } from "./Vote.tsx";
 export { BossScreen } from "./Boss.tsx";
 export { TwoBoardsScreen } from "./TwoBoards.tsx";

@@ -132,6 +132,7 @@ const RevealScreen = game.screen("RevealScreen");
 const CrowdCut = game.screen("CrowdCut");
 const CrowdReveal = game.screen("CrowdReveal");
 const WatchScreen = game.screen("WatchScreen");
+const WhyCut = game.screen("WhyCut");
 const VoteScreen = game.screen("VoteScreen");
 const BossScreen = game.screen("BossScreen");
 const TwoBoardsScreen = game.screen("TwoBoardsScreen");
@@ -843,6 +844,8 @@ export function App() {
    */
   const [invite, setInvite] = useState<"checking" | "open" | null>(() => (!linkCode ? null : hasSeat(linkCode) && !keptHiddenFight(linkCode) ? "open" : "checking"));
   const [ended, setEnded] = useState<EndedNote | null>(null);
+  /** "Why was I cut?" is open, over whichever of the match's screens shows. */
+  const [whyCut, setWhyCut] = useState(false);
   /** Opened from scratch with a seat in a match: a moment's splash while we check it's still on. */
   const [rejoining, setRejoining] = useState(!!fightRejoin || !!rejoinCode || !!squadsRejoin || !!duelRejoin || !!squadsTestStart);
   /** You went Home from the page of a game on its way (outOfWait): a late answer doesn't take you in. */
@@ -2375,6 +2378,7 @@ export function App() {
     setInvite(null);
     resetBoardsStrip();
     elimination.current = null;
+    setWhyCut(false);
     // (Asked for once: home after this match doesn't open the boss menu again.)
     setHomeIntent(null);
     if (viewOfStep()) gameStep();
@@ -4388,6 +4392,7 @@ export function App() {
     } else leavingSearchFirst(() => void next(() => playNow("crowd", type)));
   };
   const screen = renderPhase(match, {
+    why: { open: whyCut, set: setWhyCut },
     splash: !floorCode || !championReady,
     // (Home from a match's results, or a lobby's Leave: home itself, not the Boss raid screen it may have started from.
     // Cancel in the queue goes back to where you were.)
@@ -4465,10 +4470,15 @@ export function App() {
 
   /** The match's screens, their boards your color's in it (board/played.ts). */
   function renderPhase(match: AnyMatch, actions: Parameters<typeof phaseScreen>[1]) {
-    return <PlayedIn value={playedMatch(match)}>{phaseScreen(match, actions)}</PlayedIn>;
+    return (
+      <PlayedIn value={playedMatch(match)}>
+        {phaseScreen(match, actions)}
+        {actions.why?.open && <WhyCut match={match} onClose={() => actions.why?.set(false)} />}
+      </PlayedIn>
+    );
   }
 
-  function phaseScreen(match: AnyMatch, actions: { leave: () => void; again?: () => void; asking?: boolean; homeTo?: "dungeon" | "town"; /** Its screens are still loading (a tower party's floor), or your champion is. */ splash?: boolean }) {
+  function phaseScreen(match: AnyMatch, actions: { leave: () => void; again?: () => void; asking?: boolean; homeTo?: "dungeon" | "town"; /** Its screens are still loading (a tower party's floor), or your champion is. */ splash?: boolean; /** "Why was I cut?", open or not. */ why?: { open: boolean; set: (open: boolean) => void } }) {
     const p = match.phase;
     if (actions.splash || resumingSplash(match)) {
       // (The Hidden Boss's fight waits here for the four to arrive.)
@@ -4518,7 +4528,7 @@ export function App() {
       return <RevealScreen key={`${p.board.id}:${p.board.ply}`} match={match} mine={p.mine} board={p.board} until={p.until} />;
     case "stageBreak":
       // (Keyed by the cut: once out, online, you stay on this screen, and each later cut is a judgment of its own.)
-      if (isCrowd(match)) return <CrowdCut key={p.stage} match={match} {...p} mates={match instanceof NetMatch ? crowdMates(match.code) : undefined} />;
+      if (isCrowd(match)) return <CrowdCut key={p.stage} match={match} {...p} mates={match instanceof NetMatch ? crowdMates(match.code) : undefined} onWhy={() => actions.why?.set(true)} />;
       return <StageBreakScreen match={match} {...p} />;
     case "simulating":
       return <PlayingOut stage={p.stage} round={p.round} exit={!!match.exit} />;

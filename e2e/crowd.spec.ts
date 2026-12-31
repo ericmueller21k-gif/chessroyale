@@ -409,9 +409,14 @@ test("online, once you're out, a later cut says so (not \"You're through\") and 
   expectSameBoxes(first.spectate.y, first.leave.y);
   expect(first.spectate.x + first.spectate.w).toBeLessThanOrEqual(first.leave.x);
   expect(first.leave.x + first.leave.w).toBeLessThanOrEqual(page.viewportSize()!.width);
+  // "Why was I cut?" stays open until you close it, though the break ends meanwhile (Dec 31: it went with the cut's screen, mid-read).
+  await page.getByRole("button", { name: /Why was I cut\?/ }).click();
   // Not tapping either is spectating: once the break ends, the live board as the team not picking sees it (the server's watching
   // rounds go to those cut too).
   await expect.poll(() => phase(page), { timeout: 60_000, intervals: [200] }).toMatch(/^(watching|scoring|reveal)$/);
+  await expect(page.locator(".breakdown h2")).toHaveText("Why you went out");
+  await page.locator(".breakdown").getByRole("button", { name: "Close" }).click();
+  await expect(page.locator(".breakdown")).toHaveCount(0);
   await expect(page.locator(".opening-name")).toContainText("You're watching", { timeout: 30_000 });
   // A later cut that puts players out, watched from the sidelines: a new judgment (the doomed pawns glow before the
   // gavel lands). (Ties at the line go through, so a cut early on, when the opening allowance leaves many level, may put
