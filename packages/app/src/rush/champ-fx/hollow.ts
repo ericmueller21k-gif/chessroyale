@@ -28,12 +28,12 @@ const SMASH = 260;
 const BULB = ["..ggg..", "..ggg..", ".dmmmd.", "dmllmmd", "dmlmmmd", "dmmmmmd", ".dmmmd.", "..ddd.."];
 const bulb = painted("hollow-bulb", [15, 16], { n: 1, ms: SMASH }, (dot, _, __, side) => rows(dot, BULB, { ...GLASS[side], g: "#7d7a88" }, -3, -4));
 /** A bulb bursting: a flash, then its glass flying off and falling. */
-const smash = painted("hollow-smash", [44, 44], { n: 7, ms: 55 }, (dot, u, i, side) => {
+const smash = painted("hollow-smash", [36, 40], { n: 7, ms: 55 }, (dot, u, i, side) => {
   const { d, m, l } = GLASS[side];
   if (i < 2) for (let n = -9; n <= 9; n++) for (const w of [0, 1]) (dot(n, w, i ? l : "#ffffff"), dot(w, n, i ? l : "#ffffff"));
   for (let n = 0; n < 12; n++) {
     const a = (n / 12) * Math.PI * 2 + hash(n, 4);
-    const far = 4 + (10 + hash(n, 5) * 7) * (1 - (1 - u) ** 2);
+    const far = 4 + (7 + hash(n, 5) * 6) * (1 - (1 - u) ** 2);
     const [x, y] = [Math.cos(a) * far, Math.sin(a) * far + u * u * 9];
     if (i > 4 && n % 2) continue;
     dot(x, y, l), dot(x + 1, y, m), dot(x, y + 1, d);

@@ -43,8 +43,9 @@ const front = painted("ginger-front", [56, 136], { n: 1, ms: BLOW }, (dot) => {
     }
   rows(dot, cv.map((r) => r.join("")), SNOW, -26, -64);
 });
-/** Snow driven on the wind: four squares by four that go on into the next four. */
+/** Snow driven on the wind in a white haze: four squares by four that go on into the next four. */
 const drift = painted("ginger-drift", [128, 128], { n: 1, ms: BLOW }, (dot) => {
+  for (let y = -64; y < 64; y++) for (let x = -64; x < 64; x++) dot(x + 0.5, y + 0.5, "#d6eeff70");
   for (let n = 0; n < 110; n++) {
     const [x, y, long] = [hash(n, 1) * 128, hash(n, 2) * 126, n % 3 ? 4 + hash(n, 3) * 7 : 2];
     for (let d = 0; d < long; d++) {
@@ -78,23 +79,20 @@ export const LOOKS: Record<string, Look> = {
         const u = fx.ms / BLOW;
         const at = board.x + (u * 1.7 - 0.1) * 8 * sq;
         const thin = Math.min(1, (1 - u) * 2.5);
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(board.x, top, 8 * sq, 4 * sq);
-        ctx.clip();
-        ctx.fillStyle = `rgba(214, 238, 255, ${0.45 * thin})`;
-        ctx.fillRect(board.x, top, at - board.x, 4 * sq);
-        ctx.beginPath();
-        ctx.rect(board.x, top, at - board.x, 4 * sq);
-        ctx.clip();
+        const back = { y: top + 2 * sq };
         const slide = ((fx.ms / 260) % 1) * 4 * sq;
-        for (let n = -1; n < 2; n++) stamp(fx, drift, { x: board.x + (2 + n * 4) * sq + slide, y: top + 2 * sq }, { alpha: thin });
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(board.x, top, Math.min(8 * sq, at - board.x), 4 * sq);
+        ctx.clip();
+        for (let n = -1; n < 2; n++) if (slide + n * 4 * sq < at - board.x) stamp(fx, drift, { ...back, x: board.x + (2 + n * 4) * sq + slide }, { alpha: thin });
         ctx.restore();
+        if (at - board.x > 9 * sq) return;
         ctx.save();
         ctx.beginPath();
         ctx.rect(board.x, top, 8 * sq, 4 * sq);
         ctx.clip();
-        stamp(fx, front, { x: at, y: top + 2 * sq });
+        stamp(fx, front, { ...back, x: at });
         ctx.restore();
       },
     },
