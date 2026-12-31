@@ -89,11 +89,12 @@ export function rest(): void {
   only([]);
 }
 
-/** A battle with these heroes begins: any other hero is let go of. Settles once what every battle needs is here. */
-export function ready(ids: readonly string[]): Promise<void> {
+/** A battle with these heroes begins: any other hero is let go of. Settles once what every battle needs is here, and what this one needs too (`more`). */
+export function ready(ids: readonly string[], more: Steps = []): Promise<void> {
   only(ids);
   return new Promise((done) => {
     waiting.push(done);
     paced("wait");
+    first!.push(...more);
   });
 }

@@ -1,4 +1,5 @@
 import { RushBattle } from "./Battle.tsx";
+import { championDeck } from "@chessroyale/chess/rush";
 import { CARDS, PIECES, deckFor } from "./rules.ts";
 import type { Runner } from "./runner.ts";
 
@@ -23,10 +24,26 @@ function crowd(run: Runner): void {
   run.stepOnce();
 }
 
-export function BattleScene({ is }: { is: "live" | "battle" | "end" }) {
+/** Big Boy out, and both bars part full: one card gray for him, one for the champion bar, and three that light. */
+function champions(run: Runner): void {
+  const me = run.battle.sides[0];
+  me.champs.cards = ["gingerbread", "bigboy", "hopper", "stranger", "pig"];
+  me.bar = me.champs.bar = 8_000;
+  run.say({ side: 0, do: "champ", slot: 1, champ: "bigboy" });
+  run.stepOnce();
+  me.champs.cards[1] = "bigboy";
+  me.champs.bar = 5_400;
+  me.bar = 7_100;
+  for (let i = 0; i < 30; i++) run.stepOnce();
+  me.champs.bar = 5_400;
+  me.bar = 7_100;
+}
+
+export function BattleScene({ is, champs = false }: { is: "live" | "battle" | "end"; champs?: boolean }) {
   return (
     <RushBattle
       decks={() => (CARDS ? [deckFor(1), deckFor(2)] : [[], []])}
+      champs={champs ? () => [championDeck(0), championDeck(1)] : undefined}
       skill="normal"
       onBack={() => {}}
       still={
@@ -34,6 +51,7 @@ export function BattleScene({ is }: { is: "live" | "battle" | "end" }) {
           ? undefined
           : (run) => {
               crowd(run);
+              if (champs) champions(run);
               if (is === "end") ((run.battle.sides[0].points = 21), (run.battle.over = { winner: 0, why: "points" }));
             }
       }

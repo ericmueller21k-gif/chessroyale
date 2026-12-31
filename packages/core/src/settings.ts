@@ -10068,6 +10068,8 @@ export const RUSH = {
    * `bar`: the champion bar, in thousandths, as the pieces' bar is (`byLevel`: how fast it fills at each level, in percent). `deck` cards are picked, `shown` of them seen, and `out` of a side's can be out at once.
    */
   champs: {
+    /** Whether champions are in the battles, and the page for your ten on the start page. Off, a battle is pieces alone. */
+    on: false,
     bar: { start: 1000, max: 8000, perStep: 9, byLevel: [100, 130, 170] },
     deck: 10, shown: 5, out: 2,
     /** What each crossing scores on top of the piece's own points, at each level, in a battle with champions: they hold pieces up, and with one more at level 3 few battles last until the whistle. */

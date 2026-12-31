@@ -402,13 +402,14 @@ export class Painter {
     if (state !== l.state) ((l.state = state), (l.since = now));
     const steel = upgradesOf(run.battle, u.side, u.kind);
     // (What a champion put on it may color it, lift it, and be drawn by his own hand.)
-    let [painted, lifted]: [FigureLook | undefined, number] = [undefined, 0];
+    let [painted, lifted, iced]: [FigureLook | undefined, number, boolean] = [undefined, 0, false];
     for (const o of u.on) {
       const by = this.stage.dress(o);
+      if (o.effect === "frozen" && !by.own) iced = true;
       painted ??= by.look;
       lifted = Math.max(lifted, by.lift);
     }
-    const look: FigureLook | undefined = painted ? painted : frozen ? "frozen" : now - l.hurt < 70 ? "flash" : steel > 1 ? "gold" : steel ? "steel" : undefined;
+    const look: FigureLook | undefined = painted ? painted : iced ? "frozen" : now - l.hurt < 70 ? "flash" : steel > 1 ? "gold" : steel ? "steel" : undefined;
 
     // How it stands: its own gait, squashed by a blow and knocked back a little.
     const gait = !hero && (state === "walk" || state === "cry") && !frozen ? stanceOf(u.kind as PieceId | "tiny", l.went) : { up: 0, side: 0, tall: 1 };

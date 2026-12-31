@@ -7,3 +7,4 @@ export { botCommands, newBotMemory, type BotMemory, type BotSkill } from "./bot.
 export * from "./cards/index.ts";
 export * from "./champions/types.ts";
 export { CHAMPIONS, championDef, championDeck } from "./champions/index.ts";
+export { whyNot } from "./champions/hand.ts";
