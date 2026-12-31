@@ -48,6 +48,10 @@ after a removal means that the code had a purpose: put it back.
 4. For anything a player could see: before and after stills of the screens it's on, compared pixel by pixel (`scripts/key-sizes.mjs --scene <id>`, one at
    a time), at least at 390x844 and 1366x768.
 5. `npm run typecheck` and the unit tests of the packages you touched, at the end and after each big removal (split with `--shard`, run in parallel).
+6. **Before a big chunk goes (over about 50 lines, or anything a doc or an old note calls dead): run the game.** Eric, Dec 31, after the old town renderer's rooms
+   half turned out to be live in the Battle Tower tutorial's lobby: "That's why we have to be careful." A search or a note isn't proof, the director's word included.
+   Put a temporary throw or log in the chunk, then open what could reach it: the five tutorials (`/?tutorial=…`), the town, a shop, the dungeon, the Tower, each mode's match and end page, the
+   scenes and previews of its area, as a guest and as an admin, phone and computer. It must never fire. Name in the commit what you opened. Any doubt: it stays.
 Commit in small steps, one kind of thing each, so one can be taken back alone.
 
 ## A starting list
