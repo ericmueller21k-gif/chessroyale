@@ -1,0 +1,288 @@
+/**
+ * The crowd's room model on held-out positions and people (nothing here ships): positions from real people's own games
+ * (crowd-real-games.ts, opened outside the repo), rooms answered by Maia at every strength, a record over 30 matches beside today's rule
+ * on the same picks. The model's numbers come from the first bank (crowd-room-sim.ts fit); half the players' games set the bars, the
+ * other half reads them. The room is somebody else's picks throughout: a player's own never count for their own difficulty.
+ *
+ *   npx tsx packages/sim/scripts/crowd-held-sim.ts run <opened.jsonl | bank> <honest a kind> <engine users a kind> <seed> [today: 1]
+ *   npx tsx packages/sim/scripts/crowd-held-sim.ts real <opened.jsonl>          # the real players themselves, beside Maia on their positions
+ * Env: PEOPLE (real people in the room, 50), MEAN and SD (their strength), HELP (share of the room on an engine), GROUP=1 (they all play
+ * the same engine's best), AGREE (how often a player's engine plays the deep check's best, 0.72), HALF (a: the bars' half, b: the other).
+ */
+import { readFileSync } from "node:fs";
+import { FAIRPLAY } from "@chessroyale/core";
+import { looksHuman, matchSignals, playerLevel, referenceStrength, skipReason, type FairMove, type FairSummary } from "@chessroyale/anticheat";
+import { D, MODEL_FILE, READS, classOf, gauss, loadGames, loss, matchTable, recordOf, reseed, rng, roomChances, roomDifficulty, shapeMean, table, type Models, type Pos, type Read, type RoomPick } from "./crowd-room-sim.ts";
+import type { RealMove } from "./crowd-real-games.ts";
+
+const env = (k: string, d: number) => Number(process.env[k] ?? d);
+const [PEOPLE, MEAN, SD, HELP, AGREE] = [env("PEOPLE", 50), env("MEAN", 1500), env("SD", 350), env("HELP", 0), env("AGREE", 0.72)];
+const GROUP = process.env.GROUP === "1";
+const MATCHES = 30;
+const ROOMS = 4;
+export interface Held extends Pos {
+  real?: { p: number; band: string; g: number; elo: number; move: string; theory: boolean };
+  others: string[];
+}
+export function loadHeld(file: string): Held[][] {
+  if (file === "bank") return loadGames("a").flatMap((g) => [0, 1].map((c) => g.filter((p) => p.ply % 2 === c).map((p): Held => ({ ...p, others: [] }))));
+  const sides = new Map<string, Held[]>();
+  for (const l of readFileSync(file, "utf8").split("\n")) {
+    if (!l) continue;
+    const r = JSON.parse(l) as RealMove;
+    const exp = new Map<string, number>([...r.top, ...Object.entries(r.extra)]);
+    const sorted = [...exp].sort((a, b) => b[1] - a[1]);
+    const bestExp = sorted[0]![1];
+    const losses = r.top.map(([, e]) => Math.max(0, (bestExp - e) * 100)).sort((a, b) => a - b);
+    const gap = losses[1] ?? null;
+    const pos: Held = {
+      ply: r.ply, fen: r.fen, legal: r.legal, exp, worst: Math.min(...exp.values()), best: sorted[0]![0], bestExp, near: losses.filter((x) => x <= FAIRPLAY.signals.nearPoints).length, gap,
+      recapture: !!r.last && sorted[0]![0].slice(2, 4) === r.last.slice(2, 4), sh: {}, maxDepth: 0, cheat: r.cheat, top: sorted.slice(0, FAIRPLAY.deep.candidates).map(([m]) => m), maia: r.maia, diff: 0,
+      x: [1, gap !== null && gap >= FAIRPLAY.duel.hardGap ? 1 : 0, sorted.filter(([, e]) => (bestExp - e) * 100 <= FAIRPLAY.signals.foundLoss).length >= 2 ? 1 : 0],
+      real: { p: r.p, band: r.band, g: r.g, elo: r.elo, move: r.move, theory: r.theory }, others: r.others,
+    };
+    pos.diff = 1 - (r.maia[1400] ?? []).reduce((t, [m, p]) => t + (loss(pos, m) <= FAIRPLAY.signals.foundLoss ? p : 0), 0);
+    const k = `${r.p}:${r.g}`;
+    sides.set(k, [...(sides.get(k) ?? []), pos]);
+  }
+  return [...sides.values()].filter((s) => s.length >= 6);
+}
+
+const levels = (pos: Pos) => Object.keys(pos.maia!).map(Number);
+export function person(pos: Pos, elo: number, likeliest = false): string {
+  const ls = levels(pos);
+  const step = ls[1]! - ls[0]!;
+  const at = Math.max(ls[0]!, Math.min(ls.at(-1)!, Math.round((elo + step * (rng() - 0.5)) / step) * step));
+  const ms = pos.maia![at]!;
+  if (likeliest) return ms[0]![0];
+  let x = rng() * ms.reduce((t, m) => t + m[1], 0);
+  for (const [m, p] of ms) if ((x -= p) < 0) return m;
+  return ms[0]![0];
+}
+/** Somebody's own engine: the deep check's best `agree` of the time, else the judge's best or the deep check's second (whichever is another move). */
+export const engine = (p: Pos, agree = AGREE): string => (rng() < agree ? p.cheat[0]! : p.best !== p.cheat[0] ? p.best : (p.cheat[1] ?? p.cheat[0]!));
+
+// ---------------- Rooms ----------------
+
+interface RoomRead {
+  h: Record<Read, Float32Array>;
+  n: number;
+  found: number;
+  picks: Record<string, number>;
+}
+const model = (JSON.parse(readFileSync(MODEL_FILE, "utf8")) as Record<string, Models>).mixed!;
+const rooms = new Map<Pos, RoomRead[]>();
+export function roomFor(pos: Held, others = PEOPLE): RoomRead {
+  let all = rooms.get(pos);
+  if (!all) rooms.set(pos, (all = []));
+  const i = Math.floor(rng() * ROOMS);
+  if (all[i]) return all[i]!;
+  const rs: number[] = [];
+  const ms: string[] = [];
+  // (The knockouts: a team of 50 is down to about half by the middle of the match.)
+  const alive = Math.max(1, Math.round(others * (1 - 0.6 * Math.min(1, pos.ply / 60))));
+  for (let k = 0; k < alive; k++) {
+    const elo = Math.max(1000, Math.min(2700, MEAN + SD * gauss()));
+    rs.push(D(elo + 100 * gauss()));
+    ms.push(rng() < HELP ? (GROUP ? pos.cheat[0]! : engine(pos)) : person(pos, elo));
+  }
+  const h = {} as RoomRead["h"];
+  for (const read of READS) {
+    const mod = model[read];
+    const cs = ms.map((m) => classOf(pos, read, m));
+    const a = mod.prior.map((w, t) => roomDifficulty(shapeMean(w, pos), mod.sd[t]!, mod.slope[t]!, rs, cs.map((c) => (c <= t ? 1 : 0)), -1));
+    h[read] = table((d) => roomChances(a, d, mod));
+  }
+  const picks: Record<string, number> = {};
+  for (const m of ms) picks[m] = (picks[m] ?? 0) + 1;
+  return (all[i] = { h, n: ms.length, found: ms.filter((m) => loss(pos, m) <= FAIRPLAY.signals.foundLoss).length, picks });
+}
+
+// ---------------- Players ----------------
+
+export interface Who {
+  name: string;
+  honest: boolean;
+  /** Their strength at match m (of `MATCHES`) in this position; the rating the server has for today's rule. */
+  elo: (m: number, pos: Held) => number;
+  rating: (m: number) => number;
+  likeliest?: boolean;
+  /** Their move, given their own and how many counted moves they've made this match. */
+  play?: (pos: Held, own: string, k: number) => string;
+}
+const flat = (elo: number, more: Partial<Who> = {}): Who => ({ name: `maia ${elo}`, honest: true, elo: () => elo, rating: () => elo, ...more });
+/** The engine's lines a person would look at: its top three that lose 5 points or less, and of those the one a player of their strength likes best. */
+const among = (p: Held, elo: number): string => {
+  const ls = levels(p);
+  const ms = p.maia![ls.reduce((a, b) => (Math.abs(b - elo) < Math.abs(a - elo) ? b : a))]!;
+  const like = (m: string) => ms.find((x) => x[0] === m)?.[1] ?? 0;
+  const top = p.cheat.filter((m) => p.exp.has(m) && loss(p, m) <= 5);
+  return (top.length ? top : [p.cheat[0]!]).reduce((a, b) => (like(b) > like(a) ? b : a));
+};
+export const HONEST: Who[] = [
+  ...[1000, 1200, 1400, 1600, 1800, 2000, 2200, 2400, 2600].map((e) => flat(e)),
+  flat(1400, { name: "Climbs 600 (1200 to 1800)", elo: (m) => 1200 + (600 * m) / MATCHES, rating: (m) => 1200 + (600 * Math.max(0, m - 5)) / MATCHES }),
+  flat(2100, { name: "Climbs 600 (1800 to 2400)", elo: (m) => 1800 + (600 * m) / MATCHES, rating: (m) => 1800 + (600 * Math.max(0, m - 5)) / MATCHES }),
+  flat(1900, { name: "Uneven: 2500 in tactics, 1300 elsewhere", elo: (_m, p) => (p.x[1] ? 2500 : 1300) }),
+  flat(1900, { name: "Uneven: 2500 openings (ply 20), 1300 after", elo: (_m, p) => (p.ply < 20 ? 2500 : 1300) }),
+  flat(2500, { name: "Strong (2500) on a new account", rating: () => 1500 }),
+  flat(1900, { name: "Mixed speeds: 1500 one match, 2100 the next", elo: (m) => (m % 2 ? 2100 : 1500), rating: () => 1800 }),
+];
+/** Told apart from the rest: these can look like an engine for an honest reason. */
+export const APART: Who[] = [
+  flat(1700, { name: "Four prepared engine moves a match", play: (p, own, k) => (k < 4 ? p.cheat[0]! : own) }),
+  flat(1700, { name: "Prepared to move 10 (ply 20), 1700 after", play: (p, own) => (p.ply < 20 ? p.cheat[0]! : own) }),
+  ...[1600, 2000, 2400, 2600].map((e) => flat(e, { name: `Always the likeliest move, maia ${e}`, likeliest: true })),
+];
+const user = (name: string, elo: number, play: NonNullable<Who["play"]>): Who => ({ name, honest: false, elo: () => elo, rating: () => elo, play });
+const some = (q: number, elo: number) => user(`Engine on ${q * 100}% of moves, ${elo}`, elo, (p, own) => (rng() < q ? engine(p) : own));
+export const USERS: Who[] = [
+  user("Every move", 1500, (p) => engine(p)),
+  some(0.2, 1500), some(0.3, 1500), some(0.4, 1500), some(0.5, 1500), some(0.3, 2000), some(0.5, 2000),
+  user("Hard positions only", 1500, (p, own) => (p.diff >= 0.6 ? engine(p) : own)),
+  user("When its own move is a mistake", 1500, (p, own) => (loss(p, own) >= 5 ? engine(p) : own)),
+  user("A person choosing among its lines", 1500, (p) => among(p, 1500)),
+  user("Choosing among its lines, half the moves", 1500, (p, own) => (rng() < 0.5 ? among(p, 1500) : own)),
+  user("1st, 2nd or 3rd choice", 1500, (p) => { const r = rng(); return r < 0.5 ? engine(p) : (p.cheat[r < 0.8 ? 1 : 2] ?? p.cheat[0]!); }),
+  user("2nd or 3rd choice every move", 1500, (p) => p.cheat[rng() < 0.5 ? 1 : 2] ?? p.cheat[0]!),
+];
+
+export function fairMove(pos: Held, room: RoomRead, move: string): FairMove {
+  return {
+    ply: pos.ply, fen: pos.fen, move, best: pos.best, loss: Math.round(loss(pos, move) * 100) / 100, bestExp: pos.bestExp, near: pos.near, gap: pos.gap, crowd: room.n, crowdFound: room.found, picks: room.picks,
+    thinkMs: Math.round(Math.max(800, Math.min(20_000, Math.exp(Math.log(3500 + 9000 * pos.diff) + 0.5 * gauss())))), away: 0, legal: pos.legal, top: pos.top, ...(pos.recapture ? { recapture: true } : {}),
+  };
+}
+export function roomPick(pos: Held, room: RoomRead, move: string): RoomPick {
+  const h = {} as RoomPick["h"];
+  for (const read of READS) h[read] = { room: room.h[read], shape: room.h[read], maia: room.h[read] };
+  return { c: { judge: classOf(pos, "judge", move), deep: classOf(pos, "deep", move) }, h };
+}
+const deepOf = (m: FairMove, pos: Held): FairMove => {
+  const order = [...new Set([...pos.cheat, ...pos.top])];
+  const at = order.indexOf(m.move);
+  return { ...m, deep: { best: pos.cheat[0]!, rank: at >= 0 ? at + 1 : order.length + 1, loss: m.move === pos.cheat[0] ? 0 : Math.abs(m.loss - loss(pos, pos.cheat[0]!)), top: order.slice(0, 3) } };
+};
+
+/** The record's highest reading so far over the newest 30 matches, after each of `at` matches: [best move, any of its first three] a read. */
+export function readings(ms: readonly RoomPick[][], at: readonly number[]): { run: Record<string, number[]>; end: Record<string, number> } {
+  const run: Record<string, number[]> = {};
+  const end: Record<string, number> = {};
+  for (const read of READS) {
+    let sum: Float64Array | null = null;
+    let [b, t] = [0, 0];
+    ms.forEach((x, m) => {
+      const tb = matchTable(x, read, "room");
+      if (!sum) sum = tb;
+      else for (let i = 0; i < tb.length; i++) sum[i]! += tb[i]!;
+      const r = recordOf(sum);
+      if (m >= 2) [b, t] = [Math.max(b, r.best), Math.max(t, r.both)];
+      if (at.includes(m + 1)) {
+        (run[`${read}.b`] ??= []).push(Math.round(b * 100) / 100);
+        (run[`${read}.t`] ??= []).push(Math.round(t * 100) / 100);
+      }
+      if (m + 1 === 20) [end[`${read}.b`], end[`${read}.t`]] = [Math.round(r.best * 100) / 100, Math.round(r.both * 100) / 100];
+    });
+  }
+  return { run, end };
+}
+
+const rank = { none: 0, watch: 1, review: 2, ban: 3 } as const;
+/** Today's rule on the same matches: when a review and the pooling came (match number, 0 never), each match's score, and the one look over 20. */
+export function todayOf(fair: readonly FairMove[][], pos: readonly Held[][], rating: (m: number) => number) {
+  const sums: (FairSummary & { at: number; deepDone: boolean })[] = [];
+  const deep = (m: number) => fair[m]!.map((f, i) => (skipReason(f) === null ? deepOf(f, pos[m]![i]!) : f));
+  const ref = (i: number) => referenceStrength(sums.slice(Math.max(0, i - 10), i).map((s) => s.perf), rating(i));
+  let [best, review, pool] = [0, 0, 0];
+  const all: (FairSummary & { at: number; deepDone: boolean })[] = [];
+  fair.forEach((f, m) => {
+    const at = (m + 1) * 43_200_000;
+    const dp = { ...matchSignals(deep(m), ref(m)), at, deepDone: true };
+    all.push(dp);
+    let s = { ...matchSignals(f, ref(m)), at, deepDone: false };
+    let lv = rank[playerLevel([...sums, s], at + 1).level];
+    if (s.score >= FAIRPLAY.deep.queueScore || lv || best) {
+      s = dp;
+      for (let i = Math.max(0, m - 10); i < m; i++) sums[i] = all[i]!;
+      lv = rank[playerLevel([...sums, s], at + 1).level];
+    }
+    sums.push(s);
+    best = Math.max(best, lv);
+    if (lv >= 2 && !review) review = m + 1;
+    if (lv === 3 && !pool) pool = m + 1;
+  });
+  return { review, pool, s: sums.map((s) => Math.round(s.score * 100) / 100), out: fair.length >= FAIRPLAY.release.lookAt ? looksHuman(all.slice(0, FAIRPLAY.release.lookAt), 1) : null };
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const [mode, file] = [process.argv[2], process.argv[3]!];
+  reseed(3);
+  const sides = loadHeld(file);
+  if (mode === "run") {
+    const [nh, nu, seed, withToday] = [Number(process.argv[4]), Number(process.argv[5]), Number(process.argv[6] ?? 1), process.argv[7] === "1"];
+    const half = process.env.HALF;
+    // (By player, so no player's positions are in both halves; the bank's by side.)
+    const use = sides.filter((s, i) => !half || ((s[0]!.real?.p ?? i >> 1) % 2 === 0) === (half === "a"));
+    reseed(1000 + seed);
+    for (const w of [...HONEST, ...APART, ...USERS])
+      for (let i = 0; i < (w.honest ? nh : nu); i++) {
+        const off = 60 * gauss();
+        const [picks, fair, at] = [[] as RoomPick[][], [] as FairMove[][], [] as Held[][]];
+        // (No game twice for a player.)
+        const seen = new Set<number>();
+        for (let m = 0; m < MATCHES; m++) {
+          let g = Math.floor(rng() * use.length);
+          for (let t = 0; t < 50 && seen.has(g); t++) g = Math.floor(rng() * use.length);
+          seen.add(g);
+          const form = off + 100 * gauss();
+          const [ps, fs, xs] = [[] as RoomPick[], [] as FairMove[], [] as Held[]];
+          const most = 6 + Math.floor(9 * rng());
+          for (const pos of use[g]!) {
+            if (ps.length >= most) break;
+            const own = person(pos, w.elo(m, pos) + form, w.likeliest);
+            const move = w.play?.(pos, own, ps.length) ?? own;
+            const room = roomFor(pos);
+            const f = fairMove(pos, room, move);
+            fs.push(f);
+            xs.push(pos);
+            if (skipReason(f) === null) ps.push(roomPick(pos, room, move));
+          }
+          picks.push(ps);
+          fair.push(fs);
+          at.push(xs);
+        }
+        const r = readings(picks, [5, 10, 20, 30]);
+        const apart = APART.includes(w);
+        console.log(JSON.stringify({ k: w.name, h: w.honest, apart, run: r.run, end: r.end, n: picks.reduce((t, x) => t + x.length, 0), ...(withToday ? { today: todayOf(fair, at, w.rating) } : {}) }));
+      }
+  }
+  if (mode === "real") {
+    const by = new Map<number, Held[][]>();
+    for (const s of sides) if (s[0]!.real) by.set(s[0]!.real.p, [...(by.get(s[0]!.real.p) ?? []), s]);
+    for (const [p, gs] of by) {
+      if (gs.length < 5) continue;
+      const one = (move: (pos: Held) => string, skipTheory: boolean) => {
+        const [picks, fair, at] = [[] as RoomPick[][], [] as FairMove[][], [] as Held[][]];
+        for (const g of gs) {
+          const [ps, fs, xs] = [[] as RoomPick[], [] as FairMove[], [] as Held[]];
+          for (const pos of g) {
+            if (skipTheory && pos.real!.theory) continue;
+            const room = roomFor(pos);
+            const mv = move(pos);
+            const f = fairMove(pos, room, mv);
+            fs.push(f);
+            xs.push(pos);
+            if (skipReason(f) === null) ps.push(roomPick(pos, room, mv));
+          }
+          picks.push(ps);
+          fair.push(fs);
+          at.push(xs);
+        }
+        return { ...readings(picks, [gs.length]).run, n: picks.reduce((t, x) => t + x.length, 0), c: [0, 1, 2, 3].map((c) => picks.flat().filter((x) => x.c.deep === c).length), today: todayOf(fair, at, () => gs[0]![0]!.real!.elo) };
+      };
+      const real = one((q) => q.real!.move, false);
+      const same = Array.from({ length: 8 }, () => one((q) => person(q, q.real!.elo), false));
+      console.log(JSON.stringify({ p, band: gs[0]![0]!.real!.band, elo: [gs[0]![0]!.real!.elo, gs.at(-1)![0]!.real!.elo], games: gs.length, real, noTheory: one((q) => q.real!.move, true), maia: same }));
+    }
+  }
+}

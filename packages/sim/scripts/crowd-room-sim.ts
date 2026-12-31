@@ -317,6 +317,7 @@ interface Seat {
   rating: number;
   score: number;
   alive: boolean;
+  counted: number;
   fair: FairMove[];
   room: RoomPick[];
   person: Kind["person"];
@@ -338,8 +339,8 @@ function playTeam(game: Pos[], color: 0 | 1, seats: Seat[], model: Models | null
     const picks = alive.map((s) => {
       const own = s.person === "sf" ? sfPick(pos, s.elo) : maiaPick(pos, s.elo, s.person === "likeliest");
       const pl = s.player;
-      const move = pl?.kind.engine?.(pos, own, pl.rate, s.room.length) ?? own;
-      return { s, move, l: loss(pos, move) };
+      const move = pl?.kind.engine?.(pos, own, pl.rate, s.counted) ?? own;
+      return { s, move, own, l: loss(pos, move) };
     });
     const avg = picks.reduce((t, p) => t + p.l, 0) / picks.length;
     const found = picks.filter((p) => p.l <= FAIRPLAY.signals.foundLoss).length;
@@ -357,7 +358,8 @@ function playTeam(game: Pos[], color: 0 | 1, seats: Seat[], model: Models | null
         ply: pos.ply, fen: pos.fen, move: p.move, best: pos.best, loss: Math.round(p.l * 100) / 100, bestExp: pos.bestExp, near: pos.near, gap: pos.gap,
         crowd: picks.length - 1, crowdFound: found - f,
         picks: Object.fromEntries([...tally.entries()].map(([m, n]) => [m, n - (m === p.move ? 1 : 0)] as const).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 6)),
-        thinkMs: 6000, away: 0, legal: pos.legal, top: pos.top, ...(pos.recapture ? { recapture: true } : {}),
+        // (Honest thinking as fairplay-sim.ts has it; an engine user's 3 to 12 s.)
+        thinkMs: Math.round(p.s.player && p.move !== p.own ? 3000 + 9000 * rng() : Math.max(400, Math.exp(Math.log(3500 + 9000 * pos.diff) + 0.55 * gauss()))), away: 0, legal: pos.legal, top: pos.top, ...(pos.recapture ? { recapture: true } : {}),
       };
       const counts = skipReason(fm) === null;
       if (note && counts && !noted) {
@@ -366,6 +368,7 @@ function playTeam(game: Pos[], color: 0 | 1, seats: Seat[], model: Models | null
       }
       if (!p.s.player) return;
       p.s.fair.push(fm);
+      if (counts) p.s.counted++;
       if (!counts || !model) return;
       const h = {} as RoomPick["h"];
       pos.fixed ??= fixedPrices(pos, model);
@@ -391,12 +394,12 @@ export function playMatch(game: Pos[], players: readonly Player[], m: number, of
     const elo = Math.max(1000, Math.min(2800, pl.kind.elo + pl.off + grown + 100 * gauss()));
     // (The rating the server knows: theirs give or take 100, and an improver's trails them by what they gained in ten matches or so.)
     const trail = ((pl.kind.climb ?? 0) * Math.min(m, 10)) / Math.max(1, of - 1);
-    teams[i % 2]!.push({ player: pl, elo, rating: pl.kind.elo + pl.off + grown - trail + 100 * gauss(), score: 0, alive: true, fair: [], room: [], person: pl.kind.person });
+    teams[i % 2]!.push({ player: pl, elo, rating: pl.kind.elo + pl.off + grown - trail + 100 * gauss(), score: 0, alive: true, counted: 0, fair: [], room: [], person: pl.kind.person });
   });
   for (const t of teams)
     while (t.length < 50) {
       const elo = Math.max(1000, Math.min(2700, w.mean + w.sd * gauss()));
-      t.push({ player: null, elo, rating: elo + 100 * gauss(), score: 0, alive: true, fair: [], room: [], person: w.person === "mixed" ? (rng() < 0.5 ? "sf" : "maia") : w.person });
+      t.push({ player: null, elo, rating: elo + 100 * gauss(), score: 0, alive: true, counted: 0, fair: [], room: [], person: w.person === "mixed" ? (rng() < 0.5 ? "sf" : "maia") : w.person });
     }
   playTeam(game, 0, teams[0]!, model, note);
   playTeam(game, 1, teams[1]!, model, note);
@@ -470,7 +473,7 @@ if (isMain && process.argv[2] === "fit") {
 // ---------------- The run ----------------
 
 /** Every counted move of a match deep-checked, as fairplay-sim.ts emulates it. */
-function deepAll(ms: readonly FairMove[], byFen: Map<string, Pos>): FairMove[] {
+export function deepAll(ms: readonly FairMove[], byFen: Map<string, Pos>): FairMove[] {
   return ms.map((m) => {
     if (skipReason(m) !== null) return m;
     const pos = byFen.get(m.fen)!;
