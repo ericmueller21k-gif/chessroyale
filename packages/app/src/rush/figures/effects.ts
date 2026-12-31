@@ -83,9 +83,10 @@ const DRAWINGS: Record<EffectId, Drawing> = {
     paint: (dot, u, i) => {
       const r = 12 + 48 * (1 - (1 - u) ** 2);
       disc(dot, 0, 0, r, (d, x, y) => {
-        const edge = 1 - 0.2 * (1 - u) - 0.07;
-        const a = Math.floor(((Math.atan2(y * 2, x) / Math.PI + 1) / 2) * 26);
-        return d < edge || (u > 0.45 && hash(a, 5) < (u - 0.45) * 1.7) ? null : d > 0.96 ? "k" : d > edge + 0.05 ? "D" : "F";
+        const edge = 1 - 0.2 * (1 - u) - 0.05;
+        // (It ends as even dashes that shrink together: broken up by chance, its last bits looked like sticks on the board.)
+        const dash = ((((Math.atan2(y * 2, x) / Math.PI + 1) / 2) * 20) % 1) - 0.5;
+        return d < edge || Math.abs(dash) > 0.5 - Math.max(0, u - 0.4) * 0.72 ? null : d > 0.96 && u < 0.6 ? "k" : d > edge + 0.05 ? "D" : "F";
       }, 0.5);
       for (let n = 0; n < 10; n++) {
         const a = (n / 10) * Math.PI * 2 + 0.3;
@@ -149,7 +150,7 @@ const DRAWINGS: Record<EffectId, Drawing> = {
   },
   shield: {
     frames: 6, each: 110, loop: true, w: 22, h: 26, up: 16, outline: false,
-    paint: (dot, u) => disc(dot, 0, 0, 20, (d, x, y) => (d > 0.93 ? (Math.floor((Math.atan2(y, x) / Math.PI + 1 + u) * 6) % 3 ? "o" : "Y") : d > 0.8 && x + y < -14 ? "Y" : null), 1.18),
+    paint: (dot, u) => disc(dot, 0, 0, 20, (d, x, y) => (d > 0.9 ? (Math.floor((Math.atan2(y, x) / Math.PI + 1 + u) * 6) % 3 ? "o" : "Y") : d > 0.76 && x + y < -14 ? "Y" : d > 0.74 && (Math.floor(x) + Math.floor(y)) % 2 ? "o" : null), 1.18),
   },
   flame: {
     frames: 4, each: 90, loop: true, w: 16, h: 20, up: 6, outline: true,
@@ -157,17 +158,18 @@ const DRAWINGS: Record<EffectId, Drawing> = {
       for (let n = -2; n <= 2; n++) {
         const tall = (n ? 9 : 14) - Math.abs(n) * 1.5 + 5 * hash(i, n + 9);
         for (let y = 0; y < tall; y++) {
-          const [w, sway] = [3.4 * (1 - y / tall), Math.sin(y * 0.6 + i * 1.6 + n) * 1.2];
-          for (let x = -w; x <= w; x++) dot(n * 5 + x + sway, 6 - y, y < tall * 0.3 ? "9" : y < tall * 0.65 ? "8" : "T");
+          // (Round at the foot, and the middle one nearest us, so together they ring its feet.)
+          const [w, sway] = [3.6 * Math.min(1, 0.45 + y * 0.25) * (1 - y / tall), Math.sin(y * 0.6 + i * 1.6 + n) * 1.2];
+          for (let x = -w; x <= w; x++) dot(n * 5.6 + x + sway, 9 - n * n * 1.3 - y, Math.abs(x) < w * 0.55 && y < tall * 0.45 ? "9" : y < tall * 0.68 ? "8" : "T");
         }
       }
     },
   },
   goo: {
-    frames: 4, each: 160, loop: true, w: 20, h: 12, up: 0, outline: true,
+    frames: 4, each: 160, loop: true, w: 25, h: 14, up: 0, outline: true,
     paint: (dot, _, i) => {
-      disc(dot, 0, 0, 16, (d) => (d > 0.8 ? "G" : "H"), 0.48);
-      for (let n = 0; n < 4; n++) ball(dot, -10 + n * 6.4, (n % 2 ? 3 : -3) - ((i + n) % 4) * 0.7, 1.2 + ((i + n) % 4) * 0.7, "HIJ");
+      disc(dot, 0, 0, 22, (d) => (d > 0.84 ? "G" : "H"), 0.48);
+      for (let n = 0; n < 4; n++) ball(dot, -15 + n * 10, (n % 2 ? 6 : 3) - ((i + n) % 4) * 0.7, 1.2 + ((i + n) % 4) * 0.7, "HIJ");
     },
   },
 };

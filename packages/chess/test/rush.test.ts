@@ -131,6 +131,35 @@ describe("the battle", () => {
     expect(b.sides[0].bar).toBe(5000 + (RUSH.notchSteps + 2) * RUSH.bar.perStep);
     expect(b.units).toHaveLength(0);
   });
+  it("fills the bar faster for pieces past the middle, for both sides alike and up to a most, when that's switched on", () => {
+    const bar = RUSH.bar as { forward: number };
+    const was = bar.forward;
+    const gain = (side: 0 | 1, own: number, more: { kind?: "hero:sumo"; dir?: 1 | -1; back?: true } = {}): number => {
+      const b = newBattle(1, [[], []]);
+      const way = side === 0 ? 1 : -1;
+      for (let i = 0; i < own; i++)
+        b.units.push({ id: 100 + i, side, kind: more.kind ?? "pawn", x: 500 + 1000 * i, y: 4000 + (more.back ? -1500 : 1500) * way, dir: more.dir ?? (way as 1 | -1), dx: 0, hp: 60, maxHp: 60, wind: 99, maxWind: 99, idle: 0, on: [], next: 50 });
+      b.sides[side].bar = 0;
+      step(b, []);
+      return b.sides[side].bar;
+    };
+    try {
+      bar.forward = 0;
+      const plain = gain(0, 0);
+      expect(gain(0, 3)).toBe(plain);
+      bar.forward = 20;
+      for (const side of [0, 1] as const) {
+        expect(gain(side, 0)).toBe(plain);
+        expect(gain(side, 3)).toBe(Math.round((RUSH.bar.perStep * 160) / 100));
+        expect(gain(side, 7)).toBe(gain(side, RUSH.bar.forwardMost));
+        expect(gain(side, 3, { kind: "hero:sumo" })).toBe(plain);
+        expect(gain(side, 3, { back: true })).toBe(plain);
+        expect(gain(side, 3, { dir: side === 0 ? -1 : 1 })).toBe(plain);
+      }
+    } finally {
+      bar.forward = was;
+    }
+  });
   it("ends at the target, and at the whistle for the side ahead; tied, the next to cross wins", () => {
     const b = newBattle(1, [[], []]);
     b.tick = RUSH.endStep - 1;
