@@ -302,6 +302,18 @@
 .rb-count.level {
   font-size: calc(var(--rq) * 1.35);
   white-space: nowrap;
+  /* (Wide words: they start no bigger than the board.) */
+  animation-name: rb-level;
+}
+@keyframes rb-level {
+  from {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 .rb-count.go {
   animation: rb-go 0.45s ease-out both;

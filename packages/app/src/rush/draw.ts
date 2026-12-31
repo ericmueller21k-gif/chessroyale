@@ -288,7 +288,9 @@ export class Painter {
         });
       }
     };
-    this.stagger(now);
+    // (Who stands behind whom changes only as the rules step.)
+    if (this.steppedAt !== run.battle.tick) this.stagger(now);
+    this.steppedAt = run.battle.tick;
     for (const u of this.order) {
       before(u.y);
       this.unit(run, u, now);
@@ -299,6 +301,7 @@ export class Painter {
     this.effects(now, false);
   }
 
+  private steppedAt = -1;
   /** Pieces close behind each other on a file step to its two sides by turns. A piece keeps its side while it can, so none swaps back and forth. */
   private stagger(now: number): void {
     const close = (p: Unit, q: Unit) => Math.abs(p.y - q.y) < 1000 && Math.abs(p.x - q.x) < 350;
@@ -310,9 +313,6 @@ export class Painter {
       for (let j = i + 1; j < this.order.length && u.y - this.order[j]!.y < 1000 && !after; j++) after = close(this.order[j]!, u);
       const other = before ? this.look(before.id, now).stands : 0;
       l.stands = !isDrawn(u.kind) || (!before && !after) ? 0 : other ? -other : l.stands || (u.id % 2 ? 1 : -1);
-      // (On the board's outer files the line stands a little further in, or a rook's arm is off a phone's screen.)
-      const inward = u.x < SQUARE ? 0.09 : u.x > (FILES - 1) * SQUARE ? -0.09 : 0;
-      l.aside += ((l.stands && l.stands * STAGGER + inward) - l.aside) * (1 - Math.exp(-this.ms / 90));
     });
   }
 
@@ -412,6 +412,9 @@ export class Painter {
     l.went += Math.hypot(dx, dy) / SQUARE;
     l.side = u.side;
     const [ux, uy] = [l.x, l.y];
+    // (On the board's outer files a line stands a little further in, or a rook's arm is off a phone's screen.)
+    const inward = u.x < SQUARE ? 0.09 : u.x > (FILES - 1) * SQUARE ? -0.09 : 0;
+    l.aside += ((l.stands && l.stands * STAGGER + inward) - l.aside) * (1 - Math.exp(-this.ms / 90));
     const hidden = u.on.some((o) => o.effect === "hidden");
     if (hidden && u.side === 1) return;
     const frozen = u.on.some((o) => o.effect === "frozen");
