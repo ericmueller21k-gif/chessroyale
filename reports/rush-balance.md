@@ -13,14 +13,14 @@ which ways to play are too strong or too weak. They don't say what is fun.
 
 | Goal | Now |
 |---|---|
-| Every piece as a side's main one, 42 to 58% | 43 to 53% (the queen was 25 to 39% and the broker 29 to 33%, the knight and the jester up to 65%) |
-| One piece over and over against normal, under 40% | The broker is the most, at 24% (20 to 30% in other runs), then the bishop at 24% |
+| Every piece as a side's main one, 42 to 58% | 43 to 53%, and 42 to 55% in a last run on the finished code (the queen was 25 to 39% and the broker 29 to 33%, the knight and the jester up to 65%) |
+| One piece over and over against normal, under 40% | The broker and the bishop are the most, at 24% (the broker had 20 to 30% in other runs) |
 | A beginner wins 65 to 75% on easy, 25 to 35% on normal | 72% and 32% |
 | A good player wins 45 to 55% on hard | 50% (49 to 51% in other runs) |
-| Two good players: 3 to 4.5 minutes, at most 25% to the whistle | Half are over by 4.1 minutes, 21% go to the whistle |
+| Two good players: 3 to 4.5 minutes, at most 25% to the whistle | Half are over by 4.0 minutes, 17% go to the whistle (4.1 and 21% in another run) |
 | No kind of deck over 60% | The most is upgrades at 58%. Holding and turning came down from 63 to 46% |
 | No way to play beats all the others | One file that answers is at 59% and beats none by a clear margin |
-| A comeback from 8 behind, 1 in 5 | 16% (19 and 20% in two other runs) |
+| A comeback from 8 behind, 1 in 5 | 21% (16 to 20% in three other runs) |
 
 ## Pieces
 
@@ -38,6 +38,8 @@ tuned on.
 
 (The before report had the queen, the rook and the broker at 39, 39 and 33% and the jester at 65%, on other battles. Most are under 50 because a
 side that mostly sends one piece is easier to answer than one that sends a mix.)
+
+In that last run, 400 other battles each, the fork and the broker were lowest at 42% and the knight highest at 55%. Those two have the least room.
 
 **Why each one won or lost, and what changed**
 
