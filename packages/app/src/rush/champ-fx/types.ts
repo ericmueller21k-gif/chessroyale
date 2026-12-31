@@ -35,8 +35,10 @@ export interface Look {
   /**
    * A touch, or a passive's or an ult's one moment: from the champion to the pieces it reached (none: it missed). A shot, a field or a wall
    * with a `touch` too has it played as it's sent off, `to` where it comes to lie. Pieces he sends (`do: "send"`) are LOOKS.send.touch.
+   * `still`: `to` stays where they were as it happened, and doesn't follow them.
+   * `hops`: he leaps onto the first of them himself, `out` ms there and `back` ms back.
    */
-  touch?: { ms: number; /** `to` stays where they were when it happened. */ still?: true; draw(fx: Fx, from: At, to: readonly At[]): void };
+  touch?: { ms: number; still?: true; hops?: { out: number; back: number }; draw(fx: Fx, from: At, to: readonly At[]): void };
   /** Something flying, drawn where it is now. */
   shot?(fx: Fx, at: At): void;
   /** On the ground: half its width and depth in pixels, and how much of its life is left, 1 to 0. `under`: below the pieces. */

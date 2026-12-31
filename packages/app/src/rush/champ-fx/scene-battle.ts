@@ -55,6 +55,8 @@ export function crowd(whos: readonly string[], seed = 1): Battle {
     Object.assign(c, { on: [], y: far(side, RUSH.champs.walksTo), next: 20 + i * 5, ult: championDef(who).ult.fills - LEAD - i * 6 });
   });
   for (const u of b.units) u.wind = u.maxWind;
+  // (Nobody wins here: it goes on as long as it's looked at.)
+  for (const s of b.sides) s.points = -9999;
   return b;
 }
 /** What happens to him in `life`, by the step. */

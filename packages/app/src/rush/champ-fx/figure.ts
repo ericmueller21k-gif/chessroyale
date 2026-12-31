@@ -43,6 +43,8 @@ export class Body {
   /** His passive last landed. */
   passive = NEVER;
   landed = false;
+  /** His leap onto a piece and back: when, how long each way, and how far, in the rules' places. */
+  hop: { at: number; out: number; back: number; dx: number; dy: number } | null = null;
   constructor(readonly id: number, readonly champ: ChampionId, readonly side: Side, readonly born: number) {
     this.face = 1;
   }
