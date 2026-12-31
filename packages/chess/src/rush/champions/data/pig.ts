@@ -7,7 +7,7 @@ export const PIG: ChampionDef = {
   name: "Wrangler",
   cost: 4, wide: 700,
   passive: {
-    name: "Lasso", text: "His lasso drags one piece of theirs back 2 squares.", every: s(5),
+    name: "Lasso", text: "His lasso drags one piece of theirs back 2 squares.", every: s(6),
     parts: [
       { do: "touch", look: "lasso", pick: { who: "theirs", ranks: 5 }, each: [{ do: "shove", squares: 2 }] },
     ],

@@ -10070,8 +10070,8 @@ export const RUSH = {
     on: false,
     bar: { start: 1000, max: 8000, perStep: 9, byLevel: [100, 130, 170] },
     deck: 10, shown: 5, out: 2,
-    /** What each crossing scores on top of the piece's own points, at each level, in a battle with champions: they hold pieces up, and with one more at level 3 few battles last until the whistle. */
-    extraPoints: [0, 0, 1],
+    /** What each crossing scores on top of the piece's own points, at each level, in a battle with champions: they hold pieces up, and with one more at level 2 and two at level 3 few battles last until the whistle. */
+    extraPoints: [0, 1, 2],
     /** His life, by his cost (1 to 8). */
     hp: [55, 72, 88, 104, 118, 132, 148, 165],
     /** What he does to each piece that presses on him, a step, by his cost: attacking him costs pieces. */
@@ -10097,7 +10097,7 @@ export const RUSH = {
    * `champs`: how often (percent) it goes for its champion when it decides, and `hunts`: the steps between two pieces it sends at a cost 1 champion of the other side's (fewer at a bigger one).
    */
   bot: {
-    easy: { think: 50, sees: 46, aim: 6, wrong: 40, keep: 2000, cards: 15, rest: 480, restIdle: 3000, quiet: 125, saves: 15, care: 110, champs: 25, hunts: 300 },
+    easy: { think: 60, sees: 46, aim: 6, wrong: 40, keep: 2000, cards: 15, rest: 480, restIdle: 3000, quiet: 125, saves: 15, care: 110, champs: 25, hunts: 300 },
     normal: { think: 28, sees: 28, aim: 4, wrong: 40, keep: 3500, cards: 10, rest: 1000, restIdle: 1200, quiet: 110, saves: 20, care: 150, champs: 75, hunts: 120 },
     hard: { think: 18, sees: 22, aim: 2, wrong: 6, keep: 3000, cards: 60, rest: 180, restIdle: 180, quiet: 95, saves: 50, care: 160, champs: 100, hunts: 80 },
   },

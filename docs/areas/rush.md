@@ -88,7 +88,7 @@ is `RUSH.champs` (settings.ts), and each champion is one file of data, `champion
 - **Playing:** `newBattle(seed, [[], []], [deck, deck])` with 10 ids a side (`championDeck(seed)` is a ready-made one). A side's `champs` holds the
   champion bar (`bar`), the 5 cards you see (`cards`; null is an empty place) and the rest (`deck`). A tap is `{ side, do: "champ", slot, champ }`.
   It takes the cost from both bars, and the next card comes into the same slot. `whyNot` (`hand.ts`) says why a card can't be played now.
-- **Points:** in a battle with champions each crossing at level 3 scores one more (`RUSH.champs.extraPoints`; the `crossed` event's `points` has it in).
+- **Points:** in a battle with champions each crossing scores one more at level 2 and two more at level 3 (`RUSH.champs.extraPoints`; the `crossed` event's `points` has it in).
 - **His room:** half his width is `RUSH.champs.wide` (or his own `wide`) and half his depth `deep`, both ways from `x` and `y`. Pieces that fight him
   stand at its edge, so his drawing fits inside it and hides none of them. `reach` in a pick is measured from that edge.
 - **On the board:** `b.champs`. He drops in on the arrow's file at `RUSH.champs.wander.from`, walks out a little and wanders (never nearer to his edge than that, or his head and bars would be off the board), and steps in the way of a piece that comes close. He hits back at what presses on him (`RUSH.champs.hit`). Pieces of the other side stop at him and wear him down.
@@ -127,6 +127,11 @@ piece is), Q to T are the five on a computer, and a card that both bars have jus
 
 ## Tests
 
+<<<<<<< HEAD
 `packages/app/test/rush-champs.test.ts` (your ten), `rush-cards.test.ts`, `rush-feel.test.ts` (first touches, gaits, a tap, the sharpness), `rush-ready.test.ts` (the pictures made ahead), `rush-tricks.test.ts` (every hero's trick is seen), `rush-sounds.test.ts` (each sound measured: its level, no dings, the clockwork, one cry at a time), `rush-champ-fx.test.ts` (every look of every champion), `rush-champ-stage.test.ts` (each one drawn through a real battle, for both sides); `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards), `rush-champions.test.ts` (the champions), `rush-pairs.test.ts` (all 231 pairs, a whole battle each); `e2e/rush.spec.ts` (the battle: a tap, the keys, a
 win, the pause, every tile whole), `e2e/rush-cards.spec.ts` (every card whole and readable at the 8 sizes, in the packs and in My deck), `e2e/rush-hands.spec.ts` (a tap shown in the next frame, a tap too early, the hand's hint, all twelve pieces on a phone, a champion's card, a resize and a hidden page). Scenes: `rush-start`, `rush-pieces`, `rush-packs` (`&shut`, `&best`, `&all=0` to 8: every card in turn), `rush-deck` (`&all`), `rush-champs` (picking your ten), `rush-champs-live` and `rush-champs-battle` (a battle with champions, to play and standing still), `rush-live` (to play), `rush-battle` (30 pieces,
+=======
+`packages/app/test/rush-cards.test.ts`, `rush-feel.test.ts` (first touches, gaits, a tap, the sharpness), `rush-ready.test.ts` (the pictures made ahead), `rush-tricks.test.ts` (every hero's trick is seen), `rush-sounds.test.ts` (each sound measured: its level, no dings, the clockwork, one cry at a time); `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards), `rush-champions.test.ts` (the champions), `rush-pairs.test.ts` (all 231 pairs, a whole battle each); `packages/sim/test/rush.test.ts` (how long a good player's battle with hard is); `e2e/rush.spec.ts` (the battle: a tap, the keys, a
+win, the pause, every tile whole), `e2e/rush-cards.spec.ts` (every card whole and readable at the 8 sizes, in the packs and in My deck), `e2e/rush-hands.spec.ts` (a tap shown in the next frame, a tap too early, the hand's hint, all twelve pieces on a phone, a resize and a hidden page). Scenes: `rush-start`, `rush-pieces`, `rush-packs` (`&shut`, `&best`, `&all=0` to 8: every card in turn), `rush-deck` (`&all`), `rush-live` (to play), `rush-battle` (30 pieces,
+>>>>>>> origin/claude/rush-champs
 standing still), `rush-end`.

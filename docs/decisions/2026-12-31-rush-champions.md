@@ -8,7 +8,7 @@ What changed: the champions' rules, all 22 as data, the computer's play of them.
 Calls made:
 - A champion isn't a piece. He has his own list in the battle, so nothing can push, turn, wind or score with him.
 - He hits back at what presses on him, so beating him costs pieces and not only time.
-- With champions each crossing scores one more point at level 3: battles ending on the clock went from 32% to 13% when it came in.
+- With champions each crossing scores one more point at level 2 and two at level 3: battles ending on the clock on hard went from 24% to 6%.
 - He lands 1.8 squares from his edge, so his head and both bars stay on the board.
 - He steps in the way of a piece that comes close. Before that, attackers often walked past him, and he lived 54 s instead of 44 s on average.
 - Knights hop over him, a clock's burst and a fork hurt him, and a turned piece walks past him.

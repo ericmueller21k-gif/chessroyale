@@ -7,16 +7,17 @@ import { MATCHUPS } from "./matchups.ts";
 import { TRAY, units } from "./rules.ts";
 import { PIECE_DOES, PIECE_NAME, WORDS } from "./words.ts";
 
-/** The other pieces a piece meets, as small pictures; "3×" for as many as it takes. */
-function Row({ words, them }: { words: string; them: readonly (readonly [PieceId, number])[] }) {
+/** The other pieces a piece meets, as small pictures; "3×" for as many as it takes, and what they cost together where that's a lot more than the piece (`fair`: the most that isn't). */
+function Row({ words, them, fair = Infinity }: { words: string; them: readonly (readonly [PieceId, number])[]; fair?: number }) {
   return (
     <div class="rk-versus">
       <span>{words}</span>
       <div>
         {them.map(([p, n]) => (
-          <span class="rk-foe" key={p} role="img" aria-label={n > 1 ? `${n} ${PIECE_NAME[p]}s` : PIECE_NAME[p]} title={PIECE_NAME[p]}>
+          <span class="rk-foe" key={p} role="img" aria-label={`${n > 1 ? `${n} ${PIECE_NAME[p]}s` : PIECE_NAME[p]}${RUSH.pieces[p].cost * n > fair ? `, for ${units(RUSH.pieces[p].cost * n)}` : ""}`} title={PIECE_NAME[p]}>
             {n > 1 && <b>{n}×</b>}
             <Fig piece={p} />
+            {RUSH.pieces[p].cost * n > fair && <i class="rb-cost">{units(RUSH.pieces[p].cost * n)}</i>}
           </span>
         ))}
       </div>
@@ -46,7 +47,7 @@ export function PiecesView({ onBack }: { onBack: () => void }) {
               </h2>
               <p>{PIECE_DOES[p]}</p>
               {MATCHUPS[p].good.length > 0 && <Row words={WORDS.goodAgainst} them={MATCHUPS[p].good.map((q) => [q, 1] as const)} />}
-              <Row words={WORDS.stoppedBy} them={MATCHUPS[p].stops} />
+              <Row words={WORDS.stoppedBy} them={MATCHUPS[p].stops} fair={RUSH.pieces[p].cost * 1.5} />
             </div>
           </section>
         ))}

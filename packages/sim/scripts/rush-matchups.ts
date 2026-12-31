@@ -3,8 +3,8 @@
  *   npx tsx packages/sim/scripts/rush-matchups.ts
  * A piece walks up alone and is answered up to 3 s later with one, two or three of another. A bishop is answered on the best file for it, as a person does
  * who has seen where it will be. It counts as stopped when it's kept from crossing at least 5 times in 6. What stops it is shown for up to half as much
- * again as it cost, or else (marked "pricey" in what it prints) the two that come nearest, for no
- * more than a full meter, and hold it at least half the time.
+ * again as it cost, or else (marked "pricey" in what it prints) the two cheapest that do for no
+ * more than a full meter, or the one that comes nearest.
  */
 import { writeFileSync } from "node:fs";
 import { RUSH } from "@chessroyale/core";
@@ -54,8 +54,10 @@ const by = Object.fromEntries(
     let found = least(all.filter((x) => x.held >= ENOUGH && x.price <= cost(piece) * 1.5));
     if (!found.length) {
       pricey.add(piece);
-      const near = all.filter((x) => x.held >= HALF && x.price <= RUSH.bar.max).sort((x, y) => Math.min(ENOUGH, y.held) - Math.min(ENOUGH, x.held) || x.price - y.price);
-      found = near.filter((x) => near.find((y) => y.a === x.a) === x).slice(0, 2).map((x) => [x.a, x.n]);
+      const paid = all.filter((x) => x.price <= RUSH.bar.max);
+      found = least(paid.filter((x) => x.held >= ENOUGH));
+      if (!found.length) found = least(paid.filter((x) => x.held >= HALF).sort((x, y) => y.held - x.held || x.price - y.price).slice(0, 1));
+      found = found.sort((x, y) => cost(x[0]) * x[1] - cost(y[0]) * y[1]).slice(0, 2);
     }
     return [piece, found.sort((a, b) => cost(a[0]) * a[1] - cost(b[0]) * b[1])];
   }),

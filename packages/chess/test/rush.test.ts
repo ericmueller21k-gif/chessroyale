@@ -534,7 +534,8 @@ function fight(seed: number, up: BotSkill, down: BotSkill): Battle {
 }
 
 describe("the computer", () => {
-  it.each(["easy", "normal", "hard"] as const)("%s against itself takes 2.5 to 4.5 minutes, in the middle", (skill) => {
+  // (Hard, against a good player, is in packages/sim/test/rush.test.ts.)
+  it.each(["easy", "normal"] as const)("%s against itself takes 2.5 to 4.5 minutes, in the middle", (skill) => {
     const minutes = Array.from({ length: 40 }, (_, i) => fight(i + 1, skill, skill).tick / 1200).sort((a, c) => a - c);
     expect(minutes[20]).toBeGreaterThan(2.3);
     expect(minutes[20]).toBeLessThan(4.5);
