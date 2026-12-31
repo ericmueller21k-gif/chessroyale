@@ -21,7 +21,7 @@ export const PIECE_TILE: Partial<Record<PieceId, string>> = { passer: "Passer", 
 /** What a piece does, in one sentence (the computer's left column). */
 export const PIECE_DOES: Record<PieceId, string> = {
   pawn: "Walks straight ahead, and pushes harder with another pawn behind it.",
-  passer: "Runs very fast, but anything it touches beats it.",
+  passer: "Runs very fast, but breaks easily.",
   knight: "Hops over up to two pieces in its way.",
   bishop: "Walks diagonally and bounces off the sides.",
   rook: "Shoves almost anything back, and can't be turned around.",
