@@ -5,7 +5,7 @@ import type { ChampionDef } from "../types.ts";
 export const CHANDY: ChampionDef = {
   id: "chandy",
   name: "Chandy",
-  cost: 6, drawn: 1800, wide: 650,
+  cost: 6, drawn: 1800, wide: 650, hp: 105,
   passive: {
     name: "Pot Shots", text: "Every second he shoots the nearest piece of theirs, and he shields your edge from one that is about to cross.", every: s(1),
     parts: [
@@ -16,7 +16,7 @@ export const CHANDY: ChampionDef = {
   ult: {
     name: "Rapid Fire", text: "He fires 12 hard shots, each at the piece of theirs nearest your edge.", fills: s(18),
     parts: [
-      { do: "touch", look: "rapid", pick: { who: "theirs" }, times: 12, again: 3, each: [{ do: "damage", amount: 23 }] },
+      { do: "touch", look: "rapid", pick: { who: "theirs" }, times: 12, again: 3, each: [{ do: "damage", amount: 18 }] },
     ],
   },
 };

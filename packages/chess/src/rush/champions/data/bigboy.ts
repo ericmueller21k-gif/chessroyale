@@ -7,13 +7,13 @@ export const BIGBOY: ChampionDef = {
   name: "Big Boy",
   cost: 6, drawn: 1300, hp: 105,
   passive: {
-    name: "Candy Block", text: "He puts a candy block in front of the piece of theirs nearest your edge.", every: s(4),
+    name: "Candy Block", text: "He puts a candy block in front of the piece of theirs nearest your edge.", every: s(3.5),
     parts: [
       { do: "wall", look: "candy", place: { at: "piece", pick: { who: "theirs", ranks: 6 }, ahead: 650 }, steps: s(4), hp: 60 },
     ],
   },
   ult: {
-    name: "The Candy Wall", text: "A candy wall blocks every file for 6 seconds, or until the other side breaks it.", fills: s(15),
+    name: "The Candy Wall", text: "A candy wall blocks every file for 6 seconds, or until the other side breaks it.", fills: s(9),
     parts: [
       { do: "wall", look: "candy", place: { at: "rank", rank: 4, files: 8 }, steps: s(6), hp: 500 },
     ],

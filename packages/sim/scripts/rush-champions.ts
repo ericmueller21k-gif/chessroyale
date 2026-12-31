@@ -1,7 +1,7 @@
 /**
  * Rush's champions between the small players (packages/sim/src/rush/), on every core at once (docs/areas/rush.md, "Champions"):
  *   npx tsx packages/sim/scripts/rush-champions.ts worth [battles a champion, 200]   a deck with two of him in place of its own two nearest in cost, against the same deck without him: two good players
- *   npx tsx packages/sim/scripts/rush-champions.ts lives [battles, 300]              how long each one stays out against a good player who goes for him, his ults, and what a stay of his does to the score
+ *   npx tsx packages/sim/scripts/rush-champions.ts lives [battles, 300] [good]       how long each one stays out against a good player who goes for him (`good`: one who doesn't much), his ults, and what a stay of his does to the score
  *   npx tsx packages/sim/scripts/rush-champions.ts decks [battles a pair, 200]       the four ready-made decks against each other: two good players
  *   npx tsx packages/sim/scripts/rush-champions.ts quiet [battles, 200]              the longest stretch without a point, a good player against the computer
  *   npx tsx packages/sim/scripts/rush-champions.ts taps [battles, 40]                someone who only taps, at 1.2, 3 and 4.5 seconds, and the 4.5-second beginner
@@ -36,8 +36,8 @@ for (const [path, value] of args.filter((a) => a.includes("=") && !a.startsWith(
 }
 
 const good = WAYS[0]!;
-/** One who goes for a champion twice as often as the good player does. */
-const hunter: Way = { ...good, name: "goes for him", hunts: 60 };
+/** One who means to beat every champion. */
+const hunter: Way = { ...good, name: "goes for him", hunts: 30 };
 
 interface Job { a: Who; c: Who; champs?: [ChampionId[], ChampionId[]]; seed: number }
 interface Stay { champ: ChampionId; side: 0 | 1; steps: number; beaten: boolean; ults: number; swing: number }
@@ -122,7 +122,7 @@ function withTwo(id: ChampionId, deck: readonly ChampionId[]): ChampionId[] {
   const near = [...deck].sort((p, q) => Math.abs(cost(p) - cost(id)) - Math.abs(cost(q) - cost(id)));
   return [id, id, ...near.slice(2)];
 }
-/** Mixed by the seed: a deck is played in its order. */
+/** Mixed by the seed. */
 function shuffled(deck: readonly ChampionId[], seed: number): ChampionId[] {
   let n = (seed * 2654435761) >>> 0;
   const from = [...deck];
@@ -138,9 +138,8 @@ async function main(): Promise<void> {
     const n = Number(given ?? 200);
     const jobs = chosen.flatMap((c) => Array.from({ length: n }, (_, i): Job => {
       const deck = without(c.id, (i >> 1) % 4);
-      const seed = 7001 + (i >> 1);
-      const [his, theirs] = [shuffled(withTwo(c.id, deck), seed * 2), shuffled(deck, seed * 2 + 1)];
-      return { a: good, c: good, champs: i % 2 ? [theirs, his] : [his, theirs], seed };
+      const his = withTwo(c.id, deck);
+      return { a: good, c: good, champs: i % 2 ? [deck, his] : [his, deck], seed: 7001 + (i >> 1) };
     }));
     const out = await run(jobs);
     console.log("cost champion        wins   by (points)  played");
@@ -150,27 +149,23 @@ async function main(): Promise<void> {
     });
   } else if (mode === "lives") {
     const n = Number(given ?? 300);
-    for (const them of [good, hunter]) {
+    for (const them of args.includes("good") ? [good] : [hunter]) {
       // (The one who brings them is the good player, with decks of everyone in turn.)
       const all = CHAMPIONS.map((c) => c.id);
       const out = await run(Array.from({ length: n }, (_, i): Job => ({ a: good, c: them, champs: [shuffled(all, i * 2 + 1).slice(0, 10), shuffled(all, i * 2 + 2).slice(0, 10)], seed: 3001 + i })));
       const stays = out.flatMap((o) => o.stays).filter((s) => s.side === 0);
       console.log(`\nagainst ${them.name}: ${(mean(out.map((o) => o.played[0].length))).toFixed(1)} champions a battle, median ${at(out.map((o) => o.minutes), 0.5).toFixed(1)} min,${pct(out.filter((o) => o.why === "time").length, n)} to the whistle, wins${pct(out.reduce((s, o) => s + won(o, 0), 0), n)}, champions' share of what's beaten or turned${pct(out.reduce((s, o) => s + o.lost[1], 0), out.reduce((s, o) => s + o.lost[0], 0))}`);
-      console.log("cost champion         out   stays: half  nine in ten  over 40 s  beaten  ults   the score moves by: mean  a tenth over");
+      console.log("cost champion         out   stays: mean  half  nine in ten  over 40 s  beaten  ults   the score moves by: mean  a tenth over");
       for (const c of chosen) {
         const his = stays.filter((s) => s.champ === c.id);
         const secs = his.map((s) => s.steps / STEPS);
-        console.log(`${c.cost}    ${c.name.padEnd(14)}${String(his.length).padStart(6)}${at(secs, 0.5).toFixed(0).padStart(13)}${at(secs, 0.9).toFixed(0).padStart(13)}${pct(secs.filter((x) => x > 40).length, his.length).padStart(11)}${pct(his.filter((s) => s.beaten).length, his.length).padStart(8)}${mean(his.map((s) => s.ults)).toFixed(1).padStart(6)}${mean(his.map((s) => s.swing)).toFixed(1).padStart(26)}${at(his.map((s) => s.swing), 0.9).toFixed(0).padStart(14)}`);
+        console.log(`${c.cost}    ${c.name.padEnd(14)}${String(his.length).padStart(6)}${mean(secs).toFixed(0).padStart(13)}${at(secs, 0.5).toFixed(0).padStart(6)}${at(secs, 0.9).toFixed(0).padStart(13)}${pct(secs.filter((x) => x > 40).length, his.length).padStart(11)}${pct(his.filter((s) => s.beaten).length, his.length).padStart(8)}${mean(his.map((s) => s.ults)).toFixed(1).padStart(6)}${mean(his.map((s) => s.swing)).toFixed(1).padStart(26)}${at(his.map((s) => s.swing), 0.9).toFixed(0).padStart(14)}`);
       }
     }
   } else if (mode === "decks") {
     const n = Number(given ?? 200);
     const pairs = [0, 1, 2, 3].flatMap((i) => [0, 1, 2, 3].filter((j) => j > i).map((j) => [i, j] as const));
-    const out = await run(pairs.flatMap(([i, j]) => Array.from({ length: n }, (_, k): Job => {
-      const seed = 5001 + (k >> 1);
-      const two = [shuffled(decks[i]!, seed * 2), shuffled(decks[j]!, seed * 2 + 1)] as const;
-      return { a: good, c: good, champs: k % 2 ? [two[1], two[0]] : [two[0], two[1]], seed };
-    })));
+    const out = await run(pairs.flatMap(([i, j]) => Array.from({ length: n }, (_, k): Job => ({ a: good, c: good, champs: k % 2 ? [decks[j]!, decks[i]!] : [decks[i]!, decks[j]!], seed: 5001 + (k >> 1) }))));
     const share = [0, 1, 2, 3].map(() => [0, 0, 0, 0]);
     pairs.forEach(([i, j], p) => {
       const w = out.slice(p * n, p * n + n).reduce((s, o, k) => s + won(o, (k % 2) as 0 | 1), 0);
