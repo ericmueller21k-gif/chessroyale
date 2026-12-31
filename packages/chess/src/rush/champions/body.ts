@@ -15,10 +15,15 @@ export const wideOf = (c: Champ): number => championDef(c.champ).wide ?? HOW.wid
 /** The nearest place to this one where all of him is on the board. */
 export const whole = (def: { drawn: number }, x: number): number => Math.max(def.drawn, Math.min(WIDTH - def.drawn, x));
 const lane = (radius: number, c: Champ): number => Math.round(((radius + wideOf(c)) * RUSH.lane) / 100);
-/** Whether a piece at `x` is in his way sideways, with him at `at`. As far to a side as he gets, he's in the way out to the board's edge on that side: his drawing reaches it, so nothing gets by behind his back. */
-const meets = (radius: number, c: Champ, x: number, at = c.x): boolean => {
-  const { drawn } = championDef(c.champ);
-  return Math.abs(at - x) < lane(radius, c) || (at <= drawn && x < at) || (at >= WIDTH - drawn && x > at);
+/** The biggest piece's radius. */
+const BIG = Math.max(...Object.values(RUSH.pieces).map((p) => p.radius));
+/**
+ * Whether a piece at `x` is in his way sideways, with him at `at`. As far to a side as he gets, he's in the way out to the board's edge on that side: his drawing reaches it, so nothing gets by
+ * behind his back. That's also so from where the biggest piece on the outer file would touch him, and a step (`short`) before: a piece he meets can stop him there, and he looks in place.
+ */
+const meets = (radius: number, c: Champ, x: number, at = c.x, short: number = HOW.speed): boolean => {
+  const least = Math.max(championDef(c.champ).drawn, 500 + lane(BIG, c)) + short;
+  return Math.abs(at - x) < lane(radius, c) || (at <= least && x < at) || (at >= WIDTH - least && x > at);
 };
 
 /**
@@ -92,7 +97,7 @@ function walk(b: Battle, c: Champ): void {
   const nearer = (o: { x: number; y: number }): boolean => (o.x - x) ** 2 + (o.y - y) ** 2 < (o.x - c.x) ** 2 + (o.y - c.y) ** 2;
   const blocked =
     friends.some((o) => Math.abs(o.x - x) < Math.abs(o.x - c.x) && Math.abs(o.x - x) < (comer ? Math.max(HOW.apart.meets, wideOf(o) + wideOf(c)) : HOW.apart.walks))
-    || b.units.some((u) => u.side !== c.side && !untouchable(u) && nearer(u) && meets(400, c, u.x, x) && Math.abs(u.y - y) < 400 + HOW.deep);
+    || b.units.some((u) => u.side !== c.side && !untouchable(u) && nearer(u) && meets(400, c, u.x, x, 0) && Math.abs(u.y - y) < 400 + HOW.deep);
   if (!blocked) [c.x, c.y] = [x, y];
   if (comer || (!blocked && (c.x !== c.toX || c.y !== c.toY))) return;
   wander(b, c, friends);

@@ -265,7 +265,40 @@ describe("a champion on the board", () => {
           expect(pawn.hp, id).toBeLessThan(pawn.maxHp);
         }
   });
-  it("lets a piece on the outer file by when he stands a step in from as far as he gets", () => {
+  it("once he has stopped walking, lets no piece past on the outer file, whenever in his walk there it was sent", () => {
+    let runs = 0;
+    let held = 0;
+    for (const piece of ["pawn", "king", "broker", "queen", "rook"] as const)
+      for (const side of [0, 1] as const)
+        for (const { id } of CHAMPIONS)
+          for (const file of [0, 7])
+            // How far he still has to go, and how far off it is. (An odd length each time, so every walk ends in another last step.)
+            for (let i = 0; i < 24; i++) {
+              const b = ready([]);
+              const c = standing(b, side, id, file);
+              c.x += (file ? -1 : 1) * (i * 67 + 1);
+              const u = put(b, (1 - side) as Side, piece, file, 0);
+              u.y = up(side, up(side, c.y) + 1450 + ((i * 7) % 24) * 80);
+              runs++;
+              let on = 0;
+              // (Once he has held it a while it stays held. A broker goes on making small pawns.)
+              for (let n = 0; n < 200 && !b.over && (on < 5 || piece === "broker"); n++) {
+                const [x, was] = [c.x, new Map(b.units.map((v) => [v.id, up(side, v.y)]))];
+                for (const v of b.units) v.wind = v.maxWind;
+                step(b, []);
+                if (u.against === c.id) on++;
+                // (A broker's small pawns too.)
+                for (const v of b.units) {
+                  if ((was.get(v.id) ?? 0) <= up(side, c.y) || up(side, v.y) > up(side, c.y)) continue;
+                  expect(c.x, `${id}, side ${side}, file ${file}, a ${v.kind}, ${i}: he stood at ${x} and it went by`).not.toBe(x);
+                }
+              }
+              if (on) held++;
+            }
+    // (The others came while he was still on his way, or a broker stayed behind its own.)
+    expect(held / runs).toBeGreaterThan(0.9);
+  });
+  it("lets a piece on the outer file by when he stands clear of his outermost place", () => {
     const b = ready([]);
     const c = standing(b, 0, "chandy", 0);
     c.x += 100;
