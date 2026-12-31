@@ -92,11 +92,15 @@ export interface Parts {
   firstOnly?: boolean;
   /** Everybody exactly as strong as their rating. */
   noStrength?: boolean;
+  /** The game's result too: a stronger person and an engine's reader both score past their rating, and the moves tell which. */
+  results?: boolean;
 }
+/** What an engine's reader gains on every move, in rating points (an assumption; a share of the moves gains that share of it). */
+export const GAIN = 900;
 const classOf = (l: number) => (l <= 1 ? 0 : l <= 5 ? 1 : 2);
 
 /** One game's log-likelihoods: [strength][0: the person alone, 1…: each share]. */
-export function gameLikelihood(cs: readonly Choice[], m: Model, parts: Parts = {}): Float64Array {
+export function gameLikelihood(cs: readonly Choice[], m: Model, parts: Parts = {}, result: { score: number; rating: number; opp: number } | null = null): Float64Array {
   const S = SHARES.length + 1;
   const out = new Float64Array(DELTAS.length * S);
   // (By class: the chance of every move of the played one's class together.)
@@ -106,6 +110,15 @@ export function gameLikelihood(cs: readonly Choice[], m: Model, parts: Parts = {
     return k === 2 ? inTop + Math.max(0, 1 - top.reduce((a, b) => a + b, 0)) : inTop;
   };
   const engine = (c: Choice, f: EngineFit) => (parts.classes ? total(c, c.loss.map((_, i) => engineChance({ ...c, played: i }, f))) : engineChance(c, f));
+  if (parts.results && result)
+    DELTAS.forEach((d, i) => {
+      const won = (gain: number) => {
+        const e = Math.min(0.99, Math.max(0.01, 1 / (1 + 10 ** ((result.opp - result.rating - (parts.noStrength ? 0 : d) - gain) / 400))));
+        return result.score * Math.log(e) + (1 - result.score) * Math.log(1 - e);
+      };
+      out[i * S]! += won(0);
+      for (let s = 1; s < S; s++) out[i * S + s]! += won(GAIN * (0.8 * SHARES[s - 1]!.q + 0.2 * SHARES[s - 1]!.c));
+    });
   for (const c of cs) {
     const e1 = engine(c, m.first);
     const e2 = parts.firstOnly ? e1 : engine(c, m.other);

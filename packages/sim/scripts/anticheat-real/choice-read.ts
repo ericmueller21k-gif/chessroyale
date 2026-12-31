@@ -14,7 +14,7 @@ import type { Judged, Side } from "./judge.ts";
 import { DELTAS, SHARES, careerEvidence, deltaPrior, gameLikelihood, logSum, personChance, type Choice, type EngineFit, type Model, type Parts, type PersonFit } from "./choice-model.ts";
 
 const N = Number(process.argv[2] ?? 20);
-/** READ_PARTS=classes,firstOnly,noStrength: what the move-choice read leaves out. */
+/** READ_PARTS=classes,firstOnly,noStrength,results: what the move-choice read leaves out (or, results, adds). */
 const PARTS: Parts = Object.fromEntries((process.env.READ_PARTS ?? "").split(",").filter(Boolean).map((k) => [k, true]));
 const MIN = Number(process.env.READ_MIN ?? 5);
 type Ply = { j: Judged; m: DuelMove; c: Choice; moves: string[]; alt: string[] | null };
@@ -198,7 +198,11 @@ function planted(p: Person, k: Plant, seed: number): Person {
         if (!mv || !nm) return x;
         return { ...x, m: nm, ...choiceOf(x.j, nm, g.side.rating, mv) };
       });
-      return { ...g, plies };
+      if (!PARTS.results) return { ...g, plies };
+      // (Their results drawn as someone that much stronger than their rating: 600 points on every move, less than the model assumes.)
+      const n = g.plies.filter((x, i) => x !== plies[i]).length / Math.max(1, plies.length);
+      const e = 1 / (1 + 10 ** ((g.side.opp - g.side.rating - 600 * Math.max(n, k.share === 1 && !k.crit ? 1 : 0)) / 400));
+      return { ...g, plies, side: { ...g.side, score: rnd() < e ? 1 : 0 } };
     }),
   };
 }
@@ -215,7 +219,7 @@ export interface Read {
 }
 function readPerson(p: Person, m: Model, prior: number[]): Read {
   const r = replay(p.games.map((g) => gameInput(g.side, mergeMoves(g))));
-  return { today: r.review, watch: r.watch, near: Math.max(r.fastMax / 8, r.runMax / 14), ev: careerEvidence(p.games.map((g) => gameLikelihood(g.plies.map((x) => x.c), m, PARTS)), prior) };
+  return { today: r.review, watch: r.watch, near: Math.max(r.fastMax / 8, r.runMax / 14), ev: careerEvidence(p.games.map((g) => gameLikelihood(g.plies.map((x) => x.c), m, PARTS, { score: g.side.score, rating: g.side.rating, opp: g.side.opp })), prior) };
 }
 /** The game's checked moves with the counted ones as they now stand (planted or not). */
 function mergeMoves(g: Game): DuelMove[] {
@@ -244,7 +248,7 @@ function main(): void {
     const e = rs.map(maxEv);
     console.log(`${name}: reviewed today ${rs.filter((r) => r.today !== null).length} of ${rs.length}; new evidence median ${q(e, 0.5).toFixed(2)}, 90th ${q(e, 0.9).toFixed(2)}, 95th ${q(e, 0.95).toFixed(2)}, highest ${[...e].sort((a, b) => b - a).slice(0, 5).map((x) => x.toFixed(2)).join(" ")}; past 2400: ${ps.filter((p) => p.rating >= 2380).length}, highest ${Math.max(...rs.filter((_, i) => ps[i]!.rating >= 2380).map(maxEv)).toFixed(2)}; today's nearest to its bars ${[...rs].map((r) => r.near).sort((a, b) => b - a).slice(0, 4).map((x) => x.toFixed(2)).join(" ")}`);
   }
-  const bars = [3, 4, 5, 6, 7];
+  const bars = (process.env.READ_BARS ?? "3,4,5,6,7").split(",").map(Number);
   const line = (name: string, rs: Read[], honest = false) => {
     const by = (f: (r: Read) => number | null, k: number) => rs.filter((r) => { const i = f(r); return i !== null && i < k; }).length;
     const at = (b: number) => (r: Read) => { const i = r.ev.findIndex((x) => x >= b); return i < 0 ? null : i; };
