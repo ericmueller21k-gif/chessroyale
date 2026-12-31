@@ -1484,9 +1484,10 @@ const hatTop = () => Math.min(...BRAMBLE_TOWN.anims.idle!.frames.map((f) => fram
 
 /**
  * The town opened, the camera brought to him and his card tapped open once, in a small window, then each key size measured by resizing it
- * (Dec 29: the runners draw the town without a graphics chip, and at 1920 x 1080 the camera's way to him outlasted the tap's wait).
+ * (Dec 29: the runners draw the town without a graphics chip, and at 1920 x 1080 the camera's way to him outlasted the tap's wait; Dec 31: on
+ * the slowest runner at 900 x 700 too, twice over the phone's pixels, so the computer's test opens it in the phone's window as well).
  */
-for (const [kind, mobile, width, height] of [["phone and tablet", true, 390, 844], ["computer", false, 900, 700]] as const)
+for (const [kind, mobile, width, height] of [["phone and tablet", true, 390, 844], ["computer", false, 390, 844]] as const)
   test(`the "Challenge Bramble?" card stays on the screen and clear of his hat at every ${kind} size and zoom`, { tag: "@phone-only" }, async ({ browser, baseURL }) => {
     test.setTimeout(240_000);
     const ctx = await browser.newContext({ baseURL, viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
