@@ -392,6 +392,7 @@ function walls(b: Battle): void {
 
 /** Pieces that overlap are eased apart: of two friends the one behind steps back, of two enemies both do. Nobody is moved off the board by it. */
 function separate(ms: readonly Mover[]): void {
+  const from = ms.map((m) => m.u.y);
   const back = (m: Mover, by: number, way: 1 | -1): void => {
     const y = m.u.y + by * way;
     m.u.y = way === 1 ? Math.max(m.u.y, Math.min(LENGTH - RUSH.startY, y)) : Math.min(m.u.y, Math.max(RUSH.startY, y));
@@ -412,6 +413,8 @@ function separate(ms: readonly Mover[]): void {
         back(high, Math.ceil(by / 2), 1);
       }
     }
+  // (Among many at once, as a pull ends, each pair would add its own part, and a piece leap most of a square.)
+  ms.forEach((m, i) => (m.u.y = Math.max(from[i]! - APART, Math.min(from[i]! + APART, m.u.y))));
 }
 
 /** Two pieces pressed together, front to back. */

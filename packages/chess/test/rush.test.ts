@@ -203,6 +203,16 @@ describe("the cards' parts", () => {
     const un = with_([{ do: "unwind", who: "theirs", where: "board", notches: 9 }]);
     expect(theirs(un)!.wind).toBe(0);
   });
+  it("spreads pieces out as a pull ends, none of them leaping", () => {
+    const { b } = play(line("pawn", 5), line("king", 5), { steps: 90 });
+    b.pull = 80;
+    later(b, 80);
+    for (let i = 0; i < 40; i++) {
+      const was = new Map(b.units.map((u) => [u.id, u.y]));
+      step(b, []);
+      for (const u of b.units) expect(Math.abs(u.y - (was.get(u.id) ?? u.y)), `${u.kind} at step ${i}`).toBeLessThan(200);
+    }
+  });
   it("stops the other side at a wall until it's worn down", () => {
     const b = with_([{ do: "wall", ranks: 1, steps: 400, hp: 30 }]);
     later(b, 85);
