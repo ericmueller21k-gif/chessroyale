@@ -20,7 +20,7 @@
 export const P = {
   /** Town.tsx's frame before the drawing: input, the walkers, bots and bosses (world.ts tick), the camera's spring and turn. */
   logic: 0,
-  /** render.ts draw's set-up: the camera's numbers, the lens. */
+  /** The frame's set-up: the camera's numbers, the lens. */
   camera: 1,
   /** The sky (sky-draw.ts). */
   sky: 2,
@@ -42,7 +42,7 @@ export const P = {
   lights: 10,
   /** Name tags, the "zzz", the homes' floating names, a speech bubble. */
   labels: 11,
-  /** WebGL: the frame's batched triangles sent to the GPU (paint-gl.ts done). */
+  /** WebGL: the frame's batched triangles sent to the GPU. */
   submit: 12,
   /** The chips on the edge and the open card (placed in the page). */
   chips: 13,
@@ -51,9 +51,9 @@ export const P = {
   /** Loading: pictures painted the first time they show (a wall's, a home's or a figure's frame: render.ts FrameCache), wherever in
    * the frame it happens. (None since the build bakes them: phase 1.) */
   paint: 15,
-  /** Loading: what the rows let you see from a new square (seen.ts), wherever it happens. */
+  /** Loading: what the rows let you see from a new square, wherever it happens. */
   sight: 16,
-  /** Loading: pictures uploaded to the GPU (paint-gl.ts upload), wherever it happens. */
+  /** Loading: pictures uploaded to the GPU, wherever it happens. */
   uploads: 17,
   /** The rest of the frame's time: the browser's own work, the GPU, garbage collection (the frame's time less ours). */
   outside: 18,
@@ -137,7 +137,7 @@ export interface RunData {
   /** (Nov 26) The run's uploads by what each picture is (`upName`: "glow", "tag", "bubble"…; a reason after it: "glow (redrawn)"). */
   upsBy: Map<string, number>;
   /**
-   * (Nov 28, phase 2) The picture service's work between the run's frames (picture-service.ts): pictures made and their time, pictures
+   * (Nov 28, phase 2) The work between the run's frames (engine3d.ts `between`): pictures made and their time, pictures
    * uploaded and theirs. None of it is inside a frame: the painter uploads nothing as it draws.
    */
   between: Between;
@@ -212,7 +212,7 @@ export class FrameRec {
   private sec = -1;
   /** Going in or out of a building (F.goIn, F.goOut; 0: neither): Town.tsx sets it, every frame meanwhile carries it. */
   door = 0;
-  /** (Dec 6) The GPU meter, fed by paint-gl.ts's frames (a room's 2D frames have none). */
+  /** (Dec 6) The GPU meter, fed by the engine's frames (`Engine.meter`). */
   readonly gpu: GpuGauge;
   /** `runMs`: how long a run records (RUN_MS, or `?report=S`'s: reportMs); its frames held, at up to 120 Hz and room to spare. */
   constructor(
@@ -263,7 +263,7 @@ export class FrameRec {
     const by = this.run.upsBy;
     by.set(k, (by.get(k) ?? 0) + 1);
   }
-  /** (picture-service.ts `pump`) A slice between frames: `n` pictures finished in it, and its `ms` (a step of a long job's too). */
+  /** A slice between frames: `n` pictures finished in it, and its `ms` (a step of a long job's too). */
   made(n: number, ms: number): void {
     if (this.state !== "rec") return;
     this.run.between.made += n;
@@ -383,7 +383,7 @@ export class FrameRec {
 
 /**
  * (Dec 6, Eric: "i honestly care most about this town not being laggy any more"; his laptop on battery) The GPU meter: is the GPU a
- * limit? Only with `?report` (paint-gl.ts calls it through `REC`; without it nothing is made). Two readings, WebGL 2's own:
+ * limit? Only with `?report` (the engine is handed it through `REC`; without it nothing is made). Two readings, WebGL 2's own:
  * - **Still busy**: a fence after each frame's last draw (`end`), its status read at the next frame's start (`start`) without waiting
  *   (`getSyncParameter`). Not signaled yet: the GPU was still drawing the last frame as the next began. One fence at a time.
  * - **GPU time** where the browser offers `EXT_disjoint_timer_query_webgl2`: a timer query around each frame, at most `MAX_Q` in
@@ -399,7 +399,7 @@ export class GpuGauge {
   private gl: WebGL2RenderingContext | null = null;
   constructor(private readonly run: GpuRun, private readonly recording: () => boolean) {}
 
-  /** A frame starts (paint-gl.ts `frame`): read the last frame's fence and any timer results; start this frame's timer. */
+  /** A frame starts (the engine's draw begins): read the last frame's fence and any timer results; start this frame's timer. */
   start(gl: WebGL2RenderingContext): void {
     if (gl !== this.gl) this.reset(gl);
     const rec = this.recording();
@@ -441,7 +441,7 @@ export class GpuGauge {
     }
   }
 
-  /** The frame's last draw is sent (paint-gl.ts `done`): end its timer, set its fence. */
+  /** The frame's last draw is sent (the engine's draw ends): end its timer, set its fence. */
   end(gl: WebGL2RenderingContext): void {
     if (gl !== this.gl) return;
     if (this.open) {
@@ -461,7 +461,7 @@ export class GpuGauge {
   }
 }
 
-/** The page's recorder (`?report`), or null: what render.ts, paint-gl.ts and Town.tsx's frame mark. */
+/** The page's recorder (`?report`), or null: what engine3d.ts and Town.tsx's frame mark. */
 export let REC: FrameRec | null = null;
 
 /**

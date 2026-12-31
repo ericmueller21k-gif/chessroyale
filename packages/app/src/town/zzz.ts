@@ -19,7 +19,7 @@ const TRIP_MS = 2400;
 const ZS = 3;
 
 let art: HTMLCanvasElement | null = null;
-/** The Z's picture, made once. (The town asks its picture service for it, so it's on the GPU before a frame draws it: render.ts.) */
+/** The Z's picture, made once. (engine3d.ts draws it.) */
 export function zzzGlyph(): HTMLCanvasElement {
   if (art) return art;
   const c = upName(document.createElement("canvas"), "zzz");

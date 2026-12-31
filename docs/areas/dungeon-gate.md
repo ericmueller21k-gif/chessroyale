@@ -28,7 +28,7 @@ Colosseum. This page covers the gate only. The maze behind it is `dungeon-tokens
   "!" colors (gold, a dark brown edge), a little solid with a darker side and a light edge on its face, floating over the middle of the
   gate's top and bobbing slowly up and down (1.8 s a bob, about an eighth of its height). It's sized by the gate on the screen, about
   1.2 squares tall, from 40 px (so it reads from across the plaza) to 72 px up close (`TOWN_FEEL.gateBang`). It shows whole up to the
-  fog's end and fades over the squares the gate melts away over. With the world engine only: `?engine=old` draws no "!".
+  fog's end and fades over the squares the gate melts away over.
 - **The candy-cane trail to the gate** (Eric, Dec 20: "a little festival trail ... like an entrance you'd see at like a amusement park";
   `town/candy-trail.ts`, [decision](../decisions/2026-12-20-candy-trail.md)): an L of 15 squares from (22, 36) on Colosseum Row, where
   Eric stood in his screenshot, west to the gate's column and north to the square before its arch. Small candy canes stand on both edges,

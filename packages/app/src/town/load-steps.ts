@@ -20,14 +20,10 @@ export type LoadPiece = keyof typeof TOWN_FEEL.loadWeights;
 export const LOAD_LINES: Record<LoadPiece, Key> = {
   files: "town.loadFiles",
   fonts: "town.loadFonts",
-  place: "town.loadPlace",
   make: "town.loadMake",
   items: "town.loadItems",
   rides: "town.loadRides",
-  looks: "town.loadLooks",
-  gpu: "town.loadGpu",
   engine: "town.loadEngine",
-  pages: "town.loadPages",
   world: "town.loadWorld",
   start: "town.loadStart",
   upload: "town.loadUpload",
@@ -44,13 +40,11 @@ export const LOAD_LINES: Record<LoadPiece, Key> = {
   roomFrame: "town.loadRoomFrame",
 };
 
-/** The card's line as it comes back after a lost WebGL context (Town.tsx `restoreTown`, `restoreTown3D`): the pictures put back on the GPU. */
+/** The card's line as it comes back after a lost WebGL context (Town.tsx `restoreTown3D`): the pictures put back on the GPU. */
 export const AGAIN_LINE: Key = "town.loadAgain";
 
-/** The 3D town's load, in order (the world engine: `loadTown` with `ENGINE_3D`). */
-export const LOAD_3D: readonly LoadPiece[] = ["files", "fonts", "place", "make", "items", "rides", "looks", "engine", "pages", "world", "start", "upload", "soft", "meshes", "pools", "scene", "signs", "tables", "shaders", "frame"];
-/** The old renderer's load (`?engine=old`): the same first pieces, then its pictures on the GPU and its warm-up frames (`onGpu`). */
-export const LOAD_OLD: readonly LoadPiece[] = ["files", "fonts", "place", "make", "items", "rides", "looks", "gpu"];
+/** The street's load, in order (`loadTown`). */
+export const LOAD_3D: readonly LoadPiece[] = ["files", "fonts", "make", "items", "rides", "engine", "world", "start", "upload", "soft", "meshes", "pools", "scene", "signs", "tables", "shaders", "frame"];
 
 /**
  * (Dec 9, Eric: "make sure that loading bar for the town is still happening when you hit ... back to battle tower") A building the

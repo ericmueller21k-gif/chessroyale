@@ -206,7 +206,7 @@ const SPEED_FEN = "r1bq1rk1/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w
 export class EngineGone extends Error {}
 
 /** How long a search of `nodes`, or of `moveMs` at most, may be silent (DEVICE_ENGINES). */
-const silentMs = (nodes: number, moveMs = Infinity) => Math.min(Math.max(DEVICE_ENGINES.silentMs, (2 * nodes * 1000) / DEVICE_ENGINES.slowNps), moveMs + DEVICE_ENGINES.silentMs);
+export const silentMs = (nodes: number, moveMs = Infinity) => Math.min(Math.max(DEVICE_ENGINES.silentMs, (2 * nodes * 1000) / DEVICE_ENGINES.slowNps), moveMs + DEVICE_ENGINES.silentMs);
 
 export class UciEngine {
   /** Whether this engine was given up (EngineGone): another is needed. */
@@ -289,7 +289,7 @@ export class UciEngine {
       try {
         this.transport.restart!();
         this.chess960 = false;
-        if (!(await settlesWithin(this.handshake(), DEVICE_ENGINES.silentAgainMs))) throw new EngineGone("the engine didn't start again");
+        await this.handshake(DEVICE_ENGINES.silentAgainMs);
         return await job();
       } catch (e) {
         if (e instanceof EngineGone) {
@@ -307,16 +307,15 @@ export class UciEngine {
     return this.serial(() => this.handshake());
   }
 
-  /** The engine's start: UCI, its options, ready. */
-  private async handshake(): Promise<void> {
-    const ok = this.until((l) => l === "uciok");
+  /** The engine's start: UCI, its options, ready. No limit of its own (whoever starts an engine has theirs), or `quietMs` (until). */
+  private async handshake(quietMs?: number): Promise<void> {
+    const ok = this.until((l) => l === "uciok", quietMs);
     this.transport.send("uci");
     await ok;
     this.transport.send("setoption name UCI_ShowWDL value true");
     this.transport.send(`setoption name Hash value ${this.options.hashMb}`);
     this.transport.send("setoption name Threads value 1");
-    // (No limit of its own, here or above: whoever starts an engine has theirs.)
-    const ready = this.until((l) => l === "readyok");
+    const ready = this.until((l) => l === "readyok", quietMs);
     this.transport.send("isready");
     await ready;
   }
@@ -332,6 +331,8 @@ export class UciEngine {
   pause(until: Promise<unknown>, revive?: () => void, reviveMs = 15_000): Promise<void> {
     return new Promise<void>((ended) => {
       void this.serial(async () => {
+        // (Given up by the work before it: a fresh worker would be nobody's.)
+        if (this.gone) return ended();
         const restart = this.transport.restart?.bind(this.transport);
         restart?.();
         // (A fresh Stockfish starts with UCI_Chess960 off.)
@@ -348,9 +349,10 @@ export class UciEngine {
         revive?.();
         restart();
         // (Silent still: given up, so the work that waited is refused rather than held forever.)
-        if (await settlesWithin(this.handshake(), Math.max(reviveMs, DEVICE_ENGINES.silentAgainMs))) return;
-        this.gone = true;
-        restart();
+        await this.handshake(Math.max(reviveMs, DEVICE_ENGINES.silentAgainMs)).catch(() => {
+          this.gone = true;
+          restart();
+        });
       });
     });
   }

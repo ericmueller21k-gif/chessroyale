@@ -19,8 +19,8 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   by `giveUpMs` (longer while the file is still downloading), it's refused, and a battle's start says "Couldn't load the game".
   One that dies in the middle of a search says nothing (Dec 31): `UciEngine` (`work`) starts it afresh after `DEVICE_ENGINES.silentMs` (10 s) without
   a line, or twice the time the search's nodes take at `slowNps` if that's longer (never over its `movetime` plus 10 s), and searches again, with
-  the same numbers. Silent again: `gone`. The pool leaves it out, solo hands the search to its next engine (`withSpares`), and with none left the
-  page says "Something went wrong" with Reload, the battle kept with your move in it. `uci-silent.test.ts`, `engine-silent.test.ts`.
+  the same numbers. Silent again: `gone`. The pool leaves it out, solo hands the search to its next engine (`withSpares`), and with none left, or
+  none finishing a search for `sparesMs` (20 s), the page says "Something went wrong" with Reload, the battle kept with your move in it. Tests: `uci-silent.test.ts`, `engine-silent.test.ts`.
 - **The best move is the highest-scored pick** (`docs/decisions/2026-10-16-the-best-move-is-the-highest-scored.md`):
   the judge's best (the top-8 search's first line, or what the re-check made best), unless a pick scored above it
   (`bestOf` in `packages/core/src/scoring.ts`; a tie keeps the judge's best). `resolveBoard` names it on every path, so
@@ -45,7 +45,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   account (signed in where sign-in is set up; 401), `ENGINE_SERVER.perAccountDaily` (200) calls a UTC day each (D1 `engine_calls`,
   `engine-calls.ts`; then 429), and solo's searches stop at `ENGINE_SERVER.soloDailySearches` (1000), never over `soloShare` (a third)
   of the day's 3000 (the row `<day>:solo`), so matches keep the rest (Nov 10, the outside review's finding 4). Every refusal: the
-  device re-checks itself, and after a 401, 404 or 429 asks nothing more that game (`app/src/engine.ts`). `engine/server.mjs` has no copy of the rules
+  device re-checks itself, and after a 401, 403, 404 or 429, or a second answer that doesn't come within 9 s, asks nothing more that game (`app/src/engine.ts`). `engine/server.mjs` has no copy of the rules
   (only the Worker can reach it). Its own Stockfish (17.1) is checked against the same rules in CI (DECISIONS.md, "The
   engine server's own Stockfish, checked in CI", Oct 15): `.github/workflows/engine-container.yml` builds the image
   and sends it every case in `packages/chess/test/stockfish-refuses-cases.ts` through `server.mjs`; each one

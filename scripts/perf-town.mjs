@@ -11,7 +11,7 @@
 //   node scripts/perf-town.mjs [base=http://localhost:8790] [runs=4] [secs=10] [rate=4] [device=phone|computer] [doors=0] [out=report.json]
 //     [trace=1] [profile=1]
 // Headless WebGL is software (SwiftShader, outside the slowed CPU): it sets the frame rate here, so compare our JS a frame
-// (`scriptMsPerFrame`) and the draw alone (`benchMs`, `__townBench`) before and after. eric.md's frame-rate guard: rate=1 secs=5,
+// (`scriptMsPerFrame`) before and after. eric.md's frame-rate guard: rate=1 secs=5,
 // phone and computer, against main in turn.
 import { chromium, devices } from "playwright";
 import { writeFileSync } from "node:fs";
@@ -193,8 +193,6 @@ async function round(browser, traceTo, profileTo) {
       writeFileSync(traceTo, JSON.stringify(trace, null, 1));
     } else {
       rest = await window_(page, cdp, async () => {});
-      // (`__townBench`: the town's draw alone, 30 times over at the still camera: ms a draw.)
-      rest.benchMs = await page.evaluate(() => window.__townBench?.(30) ?? NaN);
       walking = await window_(page, cdp, () => walk(page));
     }
     await page.evaluate(() => clearInterval(window.__pfWalk));

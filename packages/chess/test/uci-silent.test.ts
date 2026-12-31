@@ -203,3 +203,40 @@ describe("how long silence is waited for", () => {
     expect(await took(engine.topMoves(START, 8), 60_000)).toBe(`refused at ${15_000 + silentAgainMs}`);
   });
 });
+
+describe("around a start afresh", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("a pause waiting behind the search that gives the engine up starts no worker, and ends at once", async () => {
+    const f = fake(() => false);
+    const { engine } = await on(f);
+    engine.topMoves(START, 1).catch(() => undefined);
+    let ended = false;
+    void engine.pause(Promise.resolve()).then(() => (ended = true));
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(engine.gone).toBe(true);
+    expect(ended).toBe(true);
+    // (Its first process, the one started afresh, and its end: nothing said to the one after.)
+    expect(f.sent.filter((c) => c.startsWith(`${f.started()}: `))).toEqual([]);
+  });
+
+  it("a phone locked while it starts again: the time asleep isn't silence, and the engine goes on", async () => {
+    let slow = false;
+    const f = fake((n) => n > 1);
+    const send = f.transport.send;
+    // (Its start takes a second and a half.)
+    f.transport.send = (c) => void (slow && (c === "uci" || c === "isready") ? setTimeout(() => send(c), 1500) : send(c));
+    const { engine, took } = await on(f);
+    // (A timer whose time passed while the page slept fires as it wakes; the seconds awake are counted by `until`.)
+    const timer = globalThis.setTimeout;
+    vi.stubGlobal("setTimeout", (fn: () => void, ms = 0) => timer(fn, ms >= DEVICE_ENGINES.silentAgainMs ? 0 : ms));
+    slow = true;
+    f.transport.restart = ((end) => () => ((slow = true), end()))(f.transport.restart!);
+    expect(await took(engine.topMoves(START, 1), 60_000)).toMatch(/^answered at/);
+    expect(engine.gone).toBe(false);
+  });
+});

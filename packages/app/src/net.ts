@@ -10,6 +10,7 @@ import { showBanNotice } from "./components/FairPlay.tsx";
 import { forgetHiddenFight } from "./town/hidden-fight.ts";
 import { BOSS_BRAIN, BOSS_POWERS, CRYSTAL_BALL, DEFAULT_SETTINGS, LEAVING, SERVER_LINES, WAKE, stackEndMs, stackSliding, stackTapMs, heldVotes, isMidgameVote, mulberry32, type MatchmakingType, botChoose, botLeanFor, botThinkMs as thinkMs, castPregameVote, type Augment, type ItemLook, type SantaHats, type Settings, type SlamPiece } from "@chessroyale/core";
 import {
+  EngineGone,
   legalMoves,
   toSan,
   type BoardScore,
@@ -168,7 +169,15 @@ export function boardBefore(after: NetBoard, fenBefore: string): NetBoard {
   // (A move taken back, his Last Stand, isn't on the board after it.)
   if (after.fen === fenBefore) return after;
   const history = after.history.slice(0, -1);
-  return { ...after, fen: fenBefore, ply: after.ply - 1, history, lastMove: history.at(-1) ?? null, recent: after.recent.slice(0, -1) };
+  return {
+    ...after,
+    fen: fenBefore,
+    ply: after.ply - 1,
+    history,
+    lastMove: history.at(-1) ?? null,
+    recent: after.recent.slice(0, -1),
+    ...(after.captures ? { captures: after.captures.filter((c) => c.ply < after.ply) } : {}),
+  };
 }
 
 /**
@@ -793,7 +802,12 @@ export class NetMatch implements GameView {
     const began = this.working.get(what);
     if (began !== undefined && at - began < WAKE.sameWorkMs) return;
     this.working.set(what, at);
-    void run().finally(() => this.working.get(what) === at && this.working.delete(what));
+    void run()
+      // (Refused by an engine given up, uci.ts `gone`: nothing is sent, and the lobby asks another device.)
+      .catch((e: unknown) => {
+        if (!(e instanceof EngineGone)) throw e;
+      })
+      .finally(() => this.working.get(what) === at && this.working.delete(what));
   }
 
   private onMessage(m: ServerMessage) {
@@ -1565,7 +1579,7 @@ export class NetMatch implements GameView {
     let next = 0;
     await Promise.all(
       engines.map(async (engine) => {
-        while (next < jobs.length) {
+        while (next < jobs.length && !engine.gone) {
           const i = next++;
           const job = jobs[i]!;
           // Boss battle: the judge plays by the crowd's rules: only the moves allowed this turn (a power's limits; the
@@ -1626,6 +1640,7 @@ export class NetMatch implements GameView {
         }
       }),
     );
+    if (next < jobs.length) throw new EngineGone("no engine left to score with");
     this.scoringMs.push(performance.now() - t);
     this.send({ t: "scores", key, boards: out });
   }

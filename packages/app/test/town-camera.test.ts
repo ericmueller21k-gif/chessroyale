@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { N, forEachSquare, keepSeen, newPt, newView, pickSquare, proj, rowsInView, setView, tableLift, wrapF, wrapI, type TableLift } from "../src/town/camera.ts";
+import { N, forEachSquare, keepSeen, newPt, newView, proj, rowsInView, setView, tableLift, wrapF, wrapI, type TableLift } from "../src/town/camera.ts";
 import { TOWN_FEEL } from "../src/town/feel.ts";
 import { TABLE_BOARD } from "../src/town/houses/park.ts";
 import { SHOP_PAWNSHOP_CAM, SHOP_PAWNSHOP_LAYOUT, SHOP_PAWNSHOP_N } from "../src/town/shops/pawnshop-art.ts";
@@ -77,37 +77,6 @@ describe("town square camera", () => {
     proj(v, wrapF(N - 1 - 0), wrapF(0 - 0), 0, a); // the square one to the left of column 0, seen from column 0
     proj(v, -1, 0, 0, b);
     expect(a.x).toBeCloseTo(b.x, 6);
-  });
-
-  it.each(BOXES)("a tap on a drawn square picks that square, wherever the camera is (%s)", (_, W, H) => {
-    const v = newView();
-    setView(v, W, H, 0);
-    const p = newPt();
-    for (const [camX, camY] of [
-      [20, 10],
-      [0.3, 39.6],
-      // (Across the east-west wrap; the street town doesn't wrap north-south: near its south edge, inside it.)
-      [53.6, 3.4],
-    ] as const) {
-      let checked = 0;
-      for (const [dc, dr] of [
-        [0, 0],
-        [0, 3],
-        [-2, 5],
-        [1, 8],
-        [0, -2],
-      ] as const) {
-        const c = wrapI(Math.round(camX) + dc);
-        const r = wrapI(Math.round(camY) + dr);
-        // The square's middle on screen, then a tap there.
-        if (!proj(v, wrapF(c - camX), wrapF(r - camY), 0, p) || p.y > H || p.y < v.hy) continue;
-        expect(pickSquare(v, camX, camY, p.x, p.y), `square ${c},${r} from ${camX},${camY}`).toEqual({ c, r });
-        checked++;
-      }
-      expect(checked).toBeGreaterThanOrEqual(4);
-    }
-    // The sky picks nothing.
-    expect(pickSquare(v, 20, 10, W / 2, 2)).toBeNull();
   });
 
   it("far squares shrink", () => {

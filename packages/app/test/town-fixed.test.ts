@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 // The street town (everyone's since Nov 13), as an admin's (every home): round 5's one fixed view, the strips, the look round, the back wall.
 vi.mock("../src/town/admin-town.ts", () => ({ ADMIN_TOWN: true }));
 
-const { N, newView, pickSquare, proj, rel, setHeading, setView, forEachSquare } = await import("../src/town/camera.ts");
+const { N, newView, proj, rel, setHeading, setView, forEachSquare } = await import("../src/town/camera.ts");
 const { STRIPS, stripAt, stripOf, baseHeading, headingFacing } = await import("../src/town/strips.ts");
 const { LookAround, Turn, nearestTurn, quarterOf, screenStep } = await import("../src/town/turn.ts");
 const { STREET_HOMES, STREET_LOTS, STREET_PROPS, STREET_GROUND, STREET_COLISEUM } = await import("../src/town/street.ts");
@@ -127,21 +127,6 @@ describe("looking round (round 5 addendum; Eric: \"hold your mouse, move it a li
     for (const lookDeg of [-170, -90, -30, 45, 120]) {
       screenStep(0, 1, quarterOf(0), o);
       expect([o.dc, o.dr], `looking ${lookDeg}`).toEqual([0, 1]);
-    }
-  });
-  it("a tap while turned walks to the square under the finger, worked out from the turned view", () => {
-    for (const h of [0, 37, 137, 222, 300]) {
-      const v = view(h);
-      const q = { dx: 0, dz: 0 };
-      const p = { x: 0, y: 0, k: 0, depth: 0 };
-      let checked = 0;
-      for (const [c, r] of [[24, 20], [20, 22], [18, 18], [26, 17], [22, 23], [19, 20]] as const) {
-        rel(v, 22, 20, c, r, q);
-        if (!proj(v, q.dx, q.dz, 0, p) || p.y < 0 || p.y > v.H || p.x < 0 || p.x > v.W) continue;
-        expect(pickSquare(v, 22, 20, p.x, p.y), `${c},${r} at ${h}`).toEqual({ c, r });
-        checked++;
-      }
-      expect(checked, `squares in view at ${h}`).toBeGreaterThan(0);
     }
   });
 });
