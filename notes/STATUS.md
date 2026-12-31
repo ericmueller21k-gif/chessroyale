@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 04:59Z**: Rush's combined version = **claude/rush-screen 380341c3 (#1966; #1967 is inside it)**: full run 2,525 passed, 0 failed, 1 retried (champion-capsule.spec:20 phone: the champions' cards took over 5 s on a cold machine; main's test, SMALL.md). **Not merged: Eric wants it when it feels good.** Running on it: feel helper session_01JuCWRrr8tSnTUbUmU8WfLD (claude/rush-feel; my four "clear" points sent) and pieces helper session_01JuCWRubRBunu5WGhdy3a5Z (claude/rush-pieces).
+- #1962: 943e0015c pushed (Stranger, first frame after a resize, Babur's raid at 900 x 700), full run going.
+
 - **Dec 31, 04:02Z**: **Eric (03:42Z): "Keep testing and balancing gearhead and lmk when I can test it myself, no rush tho, wanna have it done well and feel good, not clunky."** So Rush goes live once, when it's good; #1966 and #1967 (both green) stay unmerged. The guard-test question is WITHDRAWN: home shows Rush's card only on a device that opened /rush once (`brc.rush` = "1"), so home-layout, autochess and long-play specs go back to main's text. claude/rush-next (screen's helper) = rush-hunt + rules 6fb1597d + balance 9511fd7eb + figures 3c6728c8 + packs f1f611a79 + that change; not pushed yet. Then: feel helper (briefs.md part 8, claude/rush-feel), pieces' worth (part 9, session_01JuCWRubRBunu5WGhdy3a5Z, claude/rush-pieces, running), the bug hunter once more, my own look, PR, live, tell Eric (open hunchess.com/rush once).
 - #1962: both faults fixed locally, author running its specs, one push due.
 

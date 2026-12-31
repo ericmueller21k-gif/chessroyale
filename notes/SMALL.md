@@ -27,3 +27,5 @@
   `if (test.info().repeatEachIndex > 0 && test.info().config.workers > 1) throw new Error("A spec file has one admin address: run --repeat-each with --workers 1.");`
 - **Tower split bar, a party at 900 x 700:** "Boingo the Clown" is cut by 19.4 px with "…" (on main too; found Dec 30 by the board-edges author). Eric's rule since Dec 30: names shrink their letters before any "…".
 - **Auto Chess fight in other languages:** the labels "Lv", "pieces", "Income" and the side column's round line run longer than the English in some languages; no check measures them (on main too; board-edges part 3's author, Dec 30).
+- **champion-capsule.spec.ts:17** (`toTab`): the champions' cards wait for their drawings, which took over the 5 s wait on a cold GitHub machine once (Dec 31, #1966, phone, the shard's second test); the page was right a moment later. Give that one wait 30 s with the next test change.
+- Home's **Towers tile** name is cut on phones in Spanish ("Torreones") and French ("Remparts") (Dec 31).
