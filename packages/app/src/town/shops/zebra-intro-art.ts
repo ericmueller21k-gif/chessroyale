@@ -14,7 +14,7 @@
  *    6 x 70 ms, looping; cues `whoosh` f0 (the front), `tumble` f0 (the storm). No flashing: the haze never changes brightness.
  */
 import type { Character, Frame, Part } from "../../characters/sprite.ts";
-import { hash, paintRoll, ROLL_LEN, ZEBRA_PALETTE, type Pt } from "./zebra-rig.ts";
+import { hash, paintRoll, ROLL_LEN, ZEBRA_PALETTE, type Pt } from "../../characters/zebra-rig.ts";
 
 type Key = string | null;
 const mod = (a: number, n: number) => ((a % n) + n) % n;
