@@ -78,9 +78,10 @@ describe("what beats what", () => {
       expect(o.events.some((e) => e.e === "turned" && e.unit === 1), piece).toBe(false);
     }
   });
-  it("a queen breaks whatever comes at her alone, a rook too, but three clocks stop her", () => {
+  it("a queen breaks whatever comes at her alone, a rook too, but three clocks or five pawns stop her", () => {
     for (const piece of ["pawn", "fork", "hand", "broker", "king", "passer"] as const) expect(play([{ piece: "queen" }], [{ piece }]).points, piece).toEqual([9, 0]);
     expect(play([{ piece: "queen" }], line("clock", 3)).points[0]).toBe(0);
+    expect(play([{ piece: "queen" }], line("pawn", 5)).points[0]).toBe(0);
     expect(play([{ piece: "queen" }], [{ piece: "rook" }]).points).toEqual([9, 0]);
   });
   it("a queen is never stopped by pawns or jesters for less than half of what she costs", () => {
@@ -457,7 +458,7 @@ describe("the cards' parts", () => {
     expect(first[0]!.from).toBeNull();
     first.slice(1).forEach((u, i) => expect(first.slice(0, i + 1).map((v) => v.id)).toContain(u.from));
     expect(o.events.some((e) => e.e === "gone" && e.why === "zapped" && e.kind === "pawn")).toBe(true);
-    registerCards([card("z", [{ do: "zapSame", where: "file", amount: 999 }])]);
+    registerCards([card("z", [{ do: "zapSame", where: "file", amount: 99 }])]);
     const { b } = play([], line("pawn", 2), { steps: 60 });
     b.sides[0].hand = ["z"];
     b.sides[0].aim = 3;

@@ -10,7 +10,7 @@ export const MATCHUPS: Record<PieceId, { good: PieceId[]; stops: [PieceId, numbe
   knight: { good: [], stops: [["jester", 1], ["passer", 3]] },
   bishop: { good: [], stops: [["jester", 1]] },
   rook: { good: ["king", "fork", "broker", "clock"], stops: [["pawn", 3], ["clock", 3], ["fork", 2], ["broker", 2]] },
-  queen: { good: ["rook", "king", "fork", "broker"], stops: [["clock", 3], ["queen", 1], ["broker", 3]] },
+  queen: { good: ["rook", "king", "fork", "broker"], stops: [["clock", 3], ["queen", 1], ["broker", 3], ["rook", 2]] },
   king: { good: ["clock", "pawn", "hand"], stops: [["pawn", 2], ["clock", 2], ["fork", 1], ["broker", 1]] },
   jester: { good: ["knight", "bishop", "hand"], stops: [["king", 1]] },
   clock: { good: ["hand"], stops: [["pawn", 1], ["hand", 1], ["clock", 1], ["passer", 2]] },
