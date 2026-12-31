@@ -1917,6 +1917,34 @@ describe("the engine server's own look beside the listed moves (JUDGES.checkExtr
     }
   });
 
+  it("an added move far above everything listed scores the job and blames nobody, however far behind it leaves the devices' numbers", async () => {
+    const low = (fen: string, move: string) => truth(fen, move) * 0.3;
+    for (const kind of ["audit", "lone"] as const) {
+      const L = ringMatch({ k: 2, timed: true, judges: { auditShare: 1 } });
+      let done = 0;
+      for (let i = 0; i < 10 && done < 3; i++) {
+        const [job] = await L.judgeNext(kind === "lone" ? ["p2"] : [], (r) => {
+          const fix = (l: MoveScore[]) => l.map((m) => ({ ...m, expected: m.expected * 0.3 }));
+          return { ...r, top: fix(r.top), extra: fix(r.extra) };
+        });
+        const t = L.core.record.judges!.tasks![job!.id]!;
+        for (let n = 0; n < 20 && !L.serverAsks.length; n++) L.advance(500);
+        const [q] = L.serverAsks.splice(0);
+        const [found] = q!.extra ?? [];
+        L.core.serverScored(q!.id, [...q!.moves, ...(q!.extra ?? [])].map((move) => ({ move, expected: move === found ? 0.99 : low(t.job.fen, move) })));
+        if (!found) continue;
+        done++;
+        expect(t.done!.how).toBe(kind === "audit" ? "audit" : "verdict");
+        expect([t.done!.board.bestMove, t.done!.board.bestExpected]).toEqual([found, 0.99]);
+        // (Every listed move is at 30 at most: the devices would be past the blame line if this move counted.)
+        expect(99 - 30).toBeGreaterThan(JUDGES.soloBlame);
+      }
+      expect(done).toBe(3);
+      expect(Object.values(L.core.record.judges!.devices).map((d) => d.strikes)).toEqual([0, 0]);
+      expect(L.core.record.unaudited ?? {}).toEqual({});
+    }
+  });
+
   it("who is struck, benched or marked never changes with it: the same matches with and without, honest and not", async () => {
     let struck = 0;
     for (let seed = 1; seed <= 6; seed++) {
@@ -2022,6 +2050,22 @@ describe("the audit asked at the first answer, for a pair whose agreed job is al
       expect(strikes()).toEqual([1, 1]);
       expect(L.core.record.judges!.stats.auditFailed).toBe(1);
     }
+  });
+
+  it("asked for a list that isn't the two's audit: the audit is asked anew, and the early check's answer settles nothing", async () => {
+    const L = await paired();
+    const [job] = await L.judgeNext(["p2"]);
+    const t = task(L, job!.id);
+    const [first] = L.serverAsks.splice(0);
+    // (Two devices that agree name the same moves; this list is cut short by hand.)
+    t.server!.early = t.server!.early!.slice(1);
+    await L.answerLate("p2");
+    expect(L.serverAsks.map((q) => [q.id, q.moves])).toEqual([[`audit:${job!.id}~again`, first!.moves]]);
+    L.core.serverScored(first!.id, first!.moves.map((move) => ({ move, expected: 0.5 })));
+    expect([t.done!.how, L.core.record.phase]).toEqual(["agreed", "scoring"]);
+    L.serve();
+    expect(t.done!.how).toBe("audit");
+    expect(Object.values(L.core.record.judges!.devices).map((d) => d.strikes)).toEqual([0, 0]);
   });
 
   it("the partner disagreeing: the early check is dropped, a verdict asked for both lists, and only the one off is struck", async () => {

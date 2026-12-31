@@ -57,8 +57,8 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   the lobby works out the board with the same code (`judge.ts`: `runJudgeJob`, `judgedBoard`). Two honest answers are
   identical (`JUDGES.tolerance` 0). The boss's reply to each move (what the Last Stand shows, and for Big Boy whether it
   comes) isn't compared: a job judges settle together (agreed, two of three, or the server's verdict) keeps only the replies
-  both name alike, and a reply that isn't a legal move after its move is dropped (`sharedReplies`, `baseBoard`; the review of #791). A disagreement asks a third device and the engine server at once; strikes bench a
-  device. A verdict that strikes nobody draws the bots' picks from its own numbers
+  both name alike, and a reply that isn't a legal move after its move is dropped (`sharedReplies`, `baseBoard`; the review of #791). A disagreement asks a third device and the engine server at once; the third device's answer says who was off, and if none comes in a
+  minute the verdict's distance does (`refereesOver`, Dec 31). Strikes bench a device. A verdict that strikes nobody draws the bots' picks from its own numbers
   (`verdictBots`), never from a device's list (its delta review 4, m1). Fewer than two capable devices (or `JUDGES.on` false): the lobby's **host** scores every round (`pickHost`
   prefers a connected computer, then a fast tablet, over a phone); its boards are checked for shape (`hostBoardOk`: legal moves, chances
   0 to 1, every pick and bot scored), and one that doesn't hold together (or left out) scores every pick the same. Each round with one is
@@ -82,9 +82,8 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   alone, that board's round building no fair-play case; the match stays vouched (the review of #1194, M1). A partner past its window
   that's still there is compared when its answer comes, for blame (`late`; its delta review, N3). **A device that lets a whole window
   pass** (Dec 31, `JudgeDevice.quiet`; [decision](../decisions/2026-12-31-quiet-judges.md)) is drawn only when fewer than two others can judge,
-  until it answers a job in time (after `quietMisses` 3 windows, for the match); while the engine server can check, its partner's answer goes
-  there with no grace. Each time it has gone `quietTryRounds` 5 judged rounds without a job it's sent a copy of one, which nobody waits for and
-  which scores nothing. No strike, no note; who is audited is as before. A judge that disconnects drops its jobs
+  until it answers a job in time (after `quietMisses` 3 windows, for the match), with no grace while the engine server can check its partner's
+  answer. After `quietTryRounds` 5 judged rounds without a job it's sent a copy of one that scores nothing. No strike. A judge that disconnects drops its jobs
   (`judgeGone`: another device is drawn while one is left). With nobody left to ask, a job waits out the windows of the devices that
   dropped it (`mayReturn`), and a judge past its window is still heard while the job is open, so a blip never settles a job as nobody
   could (Dec 18, the review of #1508). Either is back on the job only while it's short of judges: as it comes back or answers
@@ -99,7 +98,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   in a public (matchmade) match, `auditShare` 0.2 of the jobs two devices settled together (agreed, two of three), and every job of a pair
   of accounts already seen together that match (`pairAudits` 2: the review of #1194, S1; counted by pair, not by account: by account,
   70 to 75 of 80 rounds would be audited in a big lobby, its delta review's S2), also goes to the engine server (`audit:`), the
-  round waiting for it; its numbers score the job, and agreed numbers `soloBlame` (60 since Dec 5, 50 before) or more off it are a failed audit, a strike on
+  round waiting for it (for such a pair it's asked at the first answer, `auditCertain`, and is their audit once the second agrees: Dec 31); its numbers score the job, and agreed numbers `soloBlame` (60 since Dec 5, 50 before) or more off it are a failed audit, a strike on
   both. Audits and lone checks have their own slice of the day's searches (`ENGINE_SERVER.auditShare`, a third of
   `ENGINE_DAILY_SEARCHES`, the row `<day>:audit`, `checksCap`); Squads' checks of one party's word have theirs (`squadsShare`, a tenth,
   the row `<day>:squads`, `squadsCap`: Dec 17, so lone Squads lobbies never spend the audits'); every other search shares the rest. **Once the audits' slice is spent, they're
@@ -137,12 +136,14 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   server left out, never above its best (`verdictBoard`), so padding starts no dispute and reaches no verdict. Past 8 moves `Lobby.serve`
   searches in groups (`serverJudgeAt`, `judgeGroups`): the board's best as the anchor in each, sent together, counted once, sharing
   `ENGINE_SERVER.splitSearches` (1.5) searches' nodes, merged through the anchor (`mergeGroups`): about 4 s, against 2.6 s for one search.
+  **A check also looks at moves the devices didn't list** (Dec 31, [decision](../decisions/2026-12-31-judge-checks.md)): `JUDGES.checkExtra` 3
+  of the server's quick look (`extraMoves`), searched last (`extraSearch`, 0.7 s). They can score the job and never blame (`blameMoves`).
   **The container is one queue** for every lobby, `ENGINE_SERVER.requestMs` (12 s) a request, its wait included: two split requests at
   once fit, and a third behind them times out (`engine-queue.test.ts`; its delta review 4, M1). Each request says how long its caller
   waits (`within`), and the container answers 503 without searching one still queued past that (Dec 4, the outside audit's finding 3:
   a caller that gave up never aborted its fetch, so its search still ran and held up every request behind it). A count costs at most 1.5 searches. At 1M
   nodes a loss moves a median 1.15 points from 2M's, about as far as 2M's from 4M's (`group-nodes.ts`). In the sim's timed rounds 3% to 33%
-  of requests need 2 groups and at most 3% need 3; the longest took 4.05 s (`judge-marks.ts`). Every test's and sim's engine server answers
+  of requests need 2 groups and at most 3% need 3; the longest took 4.78 s (`judge-marks.ts`). Every test's and sim's engine server answers
   through one shared fake holding the container's 8 moves, clock and queue, and its skip of a request queued past its `within`
   (`test/engine-fake.ts`; .claude/LESSONS.md, "A fake engine container with no limits, twice"). **A dispute whose verdict fails** (no answer, refused,
   rejected or empty) while its third device is still out is settled by that device in its window (`refereeWaitMs` from when it was asked),
@@ -480,7 +481,7 @@ live audits, 6,000 at launch, two engines on `standard-3`), the money ones waiti
   air never weighed; no search more with nothing due, and only on the move before they land in a battle; the fusion
   weighed with them down), `packages/server/test/boss-powers-lobby.test.ts` ("Alfil online": `land` with that move
   only). Its numbers: `reports/alfil-sim.md` ("The landing guard").
-- Sims (`packages/sim/scripts/`, write to `reports/`): `judge-accuracy.ts`, `judge-cuts.ts`, `judge-determinism.ts`,
+- Sims (`packages/sim/scripts/`, write to `reports/`): `judge-accuracy.ts`, `judge-cuts.ts`, `judge-determinism.ts`, `judge-extra-moves.ts`,
   `best-move-gap.ts` (how often a pick scores above the first line, and what a like-for-like search says),
   `many-judges.ts`, `deep-accuracy.ts`, `container-accuracy.ts` (Docker), `deep-timing.ts`, `boss-blunders.ts`,
   `boss-sim.ts`, `calibrate-rating.ts`.
