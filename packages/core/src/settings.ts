@@ -10030,7 +10030,7 @@ export const RUSH = {
     clock: { points: 2, walk: "straight", speed: 40, push: 16, hp: 50, hit: 1, radius: 390, windPerNotch: 28, notches: 8, notchCost: 225 },
     hand: { points: 1, walk: "straight", speed: 62, push: 8, hp: 34, hit: 1, radius: 380, windPerNotch: 30, notches: 6, notchCost: 200 },
     fork: { points: 2, walk: "straight", speed: 50, push: 14, hp: 101, hit: 1, radius: 380, windPerNotch: 32, notches: 7, notchCost: 385 },
-    broker: { points: 3, walk: "straight", speed: 24, push: 22, hp: 115, hit: 3, radius: 400, windPerNotch: 60, notches: 7, notchCost: 410 },
+    broker: { points: 3, walk: "straight", speed: 24, push: 22, hp: 121, hit: 3, radius: 400, windPerNotch: 60, notches: 7, notchCost: 410 },
     /** The tiny pawn a broker leaves; it comes with `broker.notches` of its own wind. */
     tiny: { points: 1, walk: "straight", speed: 56, push: 9, hp: 31, hit: 1, radius: 290, windPerNotch: 28, notches: 5, notchCost: 0 },
   } satisfies Record<string, RushPieceSettings>,
