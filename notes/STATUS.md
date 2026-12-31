@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 00:59Z:** Rush helper 6 (bugs) session_01JuCWRs5T5V3jN7x6RSaLcv, helper 7 (balance) session_01JuCWRrc43y9hxqKXkz7HHs. Looked at the screen 40a639c4f (360, 390, 1366): five fixes sent (card pictures cropped, hero drawings,
+  feet cut in the tray, clock line, cards a0e76f9a). The screen's next sha + `notes/rush/pr-body.md` = the PR.
+
 - **Dec 31, 00:57Z:** Eric (~00:55Z): "Keep going sounds good make it high quality, keep testing for bugs and balance etc". Added helpers 6 (bugs, `claude/rush-hunt`) and 7 (balance, `claude/rush-balance`); ids below in the next entry.
   Screen's branch 40a639c4f has rules eabfbb4c, figures d8aee197, packs 4a13944f in; cards a0e76f9a one commit ahead.
 
