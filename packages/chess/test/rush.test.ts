@@ -91,8 +91,8 @@ describe("what beats what", () => {
         back.push(her.dir !== on);
       }
       // (The step she was turned in counts as the first.)
-      expect(back.filter(Boolean).length, `side ${side}`).toBe(RUSH.turnedFor - 1);
-      expect(back.lastIndexOf(true) - back.indexOf(true), `side ${side}`).toBe(RUSH.turnedFor - 2);
+      expect(back.filter(Boolean).length, `side ${side}`).toBe(RUSH.queen.back - 1);
+      expect(back.lastIndexOf(true) - back.indexOf(true), `side ${side}`).toBe(RUSH.queen.back - 2);
       expect(b.units.some((u) => u.kind === "jester"), `side ${side}`).toBe(false);
     }
   });

@@ -68,7 +68,7 @@ export function turnHome(ev: RushEvent[], u: Unit): boolean {
     u.wind = 0;
     return true;
   }
-  u.back = RUSH.turnedFor;
+  u.back = u.kind === "queen" ? RUSH.queen.back : RUSH.turnedFor;
   u.dir = -u.dir as 1 | -1;
   ev.push({ e: "turned", unit: u.id });
   return true;

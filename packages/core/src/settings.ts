@@ -10040,6 +10040,8 @@ export const RUSH = {
   /** A queen that's turned comes back to face the other side by herself after `back` steps, and nothing turns her a second time. */
   /** How many steps a turned piece walks back before it comes on again by itself. No piece is turned twice. */
   turnedFor: 85,
+  /** A turned queen comes back sooner: after this many steps (2 seconds). */
+  queen: { back: 40 },
   /** A bishop pressed against a piece slides off it at this percent of its sideways speed. */
   bishop: { pressed: 0 },
   /** A passed pawn moves over one file every `every` steps (from, to), sideways at `speed`. */
