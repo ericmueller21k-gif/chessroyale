@@ -66,3 +66,48 @@ The Hidden Boss and the shop's champions stay out for now. Clear beats faithful:
   pair test. Pushes a first version early so others can build on it.
 - **Rush 13, the champion screens (claude/rush-champ-cards):** the five cards and the champion bar in battle, each card's face (figure, name, cost, passive, ult), picking the 10, the bars over a champion's head.
 - **Rush 14 to 16 (once the engine's first sha is in):** seven or eight champions each, whole: data, drawing, sound calls, tests.
+
+# Part two: making the 22 (Dec 31, 07:15Z)
+
+The engine's first version is on **claude/rush-champs** (6cb67359f): all 22 as data in `packages/chess/src/rush/champions/data/<id>.ts`, made of the parts in `champions/types.ts`; docs/areas/rush.md, "Champions". Each
+part names a `look`. What's missing: every look drawn, a champion seen walking and doing it, and each one checked for fun.
+
+**One interface, so four helpers can work at once.** It's fixed here; change it only by agreement with Rush 17.
+```ts
+// packages/app/src/rush/champ-fx/types.ts   (Rush 17 pushes it first; until then use this copy)
+export interface At { x: number; y: number }           // on the canvas, in pixels, y downward
+export interface Fx { ctx: CanvasRenderingContext2D; sq: number /* a square, in pixels */; ms: number /* since it began */; side: 0 | 1; seed: number; up: 1 | -1 /* the way its side walks on screen: 1 up */ }
+export interface Look {
+  /** A touch, or a passive or ult's one moment: from the champion to the pieces it reached. */
+  touch?: { ms: number; draw(fx: Fx, from: At, to: readonly At[]): void };
+  /** Something flying, drawn where it is now. */
+  shot?(fx: Fx, at: At): void;
+  /** On the ground: half its width and depth in pixels, and how much of its life is left, 1 to 0. `under`: below the pieces. */
+  field?: { under?: boolean; draw(fx: Fx, at: At, half: { w: number; h: number }, left: number): void };
+  /** Across files, from its left end; `life` 1 to 0 as it's broken. */
+  wall?(fx: Fx, at: At, width: number, life: number): void;
+  /** A shot's burst, a field's or a wall's end. */
+  end?: { ms: number; draw(fx: Fx, at: At, why: "hit" | "used" | "time" | "broken"): void };
+}
+// packages/app/src/rush/champ-fx/<id>.ts : export const LOOKS: Record<string, Look>
+```
+**Rules for the drawings**
+- Pixel art in the boss's own hand: start from his drawings in `packages/app/src/characters/effects/<id>.ts` and `characters/<id>.ts`. New pixels only where nothing fits. Painted once to small canvases ahead and stamped each frame, never
+  drawn dot by dot each frame, no blur filter, no shadows under things.
+- Whose it is shows at once: yours edged blue, theirs edged red, like the pieces.
+- One look tells what happened, in under a second. It never hides the pieces: at 360 x 640 a square is 40 px. Ground things lie under the pieces.
+- A champion's file loads only for the two decks in the battle; aim for under 12 KB each before compression.
+- Under 1.5 ms a frame for one ult at 4x CPU slowdown; two at once must hold up.
+- Nothing flashes full screen more than once.
+
+**Who has whom.** Each owns these champions whole: the data file, its test, the looks, how it plays. The numbers are Rush 12's to balance later; the shape (is it fun, clear, true to the boss?) is yours, within the parts. A part that's missing: ask Rush 12.
+- **Rush 14 (claude/rush-champs-a), fire, ice, light and paint:** The Stranger, Ginger, Grex, Babur, Hollow, Moo & Moon, Smudgy
+- **Rush 15 (claude/rush-champs-b), walls, lines and things that run:** Big Boy, Timber, Sawyer, Folio, Don Dough, Santa, Birdie
+- **Rush 16 (claude/rush-champs-c), throws, traps and tricks:** Dash, Chub & Chirp, Boingo, Puddles, Bramble, Wrangler, Chandy, Alfil
+- **Rush 17 (claude/rush-champs-stage), the stage:** champ-fx/types.ts, the loader, `champ-fx/painter.ts` (hears the champion events, draws shots, fields, walls, touches and the champions walking, hurt, casting, beaten, from figures/), wired into draw.ts by one
+  small call; a page to look at them all (`?scene=rush-champ&who=<id>&power=passive|ult`, both sides, at 360 and full size), pushed EARLY so the other three can see their work.
+
+**Director's notes on the first data:** Puddles and Birdie are "he". Birdie's passive isn't a peck in the game: a toot of his train that shoves is truer. Hollow's Lights Out should darken the board's far half for a moment, his bulb smashed. Babur's hoops, Bramble's honeycomb and
+the Candy Wall are the ones players know best: make them unmistakable. "He draws on…" can be read as drawing a picture: reword. No "out there" or "a little" twice in a sentence; docs/rules/writing.md.
+
+**Order:** two champions whole first (looks, test, a short clip on `stills/<your branch's name>`), send them to the director, then the rest. Push at every real step. No pull request, no waiting on CI.
