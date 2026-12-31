@@ -26,13 +26,17 @@ for r in o.readers:
     m = torch.load(file); net = Reader(m["see"], m["d"]); net.load_state_dict(m["state"]); net.eval(); d = data if m["timing"] else quiet
     with torch.no_grad():
         scores[name] = {n: torch.cat([odds(net(d.batch([(i, 0, n) for i in idx[k : k + 64]])[0])[0]) for k in range(0, len(idx), 64)]).numpy() for n in COUNTS}
-kind = np.array([data.rows[i]["kind"] for i in idx]); rng = np.random.default_rng(3)
+kind = np.array([data.rows[i]["kind"] for i in idx]); load = np.array([data.rows[i].get("weight", 1) for i in idx])
+level = np.array([data.rows[i].get("level", 0) for i in idx]); tags = [data.rows[i].get("tags", []) for i in idx]; rng = np.random.default_rng(3)
 for n in COUNTS:
-    y = truth[n]; real = v == 0; eng = np.isin(y, ENGINE)
+    y = truth[n]; real = (v == 0) & (load > 0); eng = np.isin(y, ENGINE)
     print(f"\n{n} games: bars at {1000 * o.rate:.0f} per 1,000 of {real.sum()} real players")
     names = list(scores); print(f"{'':24s} {'cases':>5s} " + " ".join(f"{x:>8s}" for x in names))
     hit = {x: scores[x][n] > np.quantile(scores[x][n][real], 1 - o.rate) for x in names}
     rows = [("honest: " + k, (kind == k) & ~eng) for k in sorted(set(kind[~eng]))] + [("engine: " + k, (kind == k) & eng) for k in sorted(set(kind[eng]))] + [("engine: all", eng)]
+    rows += [("real people: " + t, np.array([t in x for x in tags]) & (v == 0)) for t in sorted({t for x in tags for t in x})]
+    rows += [(f"real people: level {a} up", (v == 0) & (level >= a) & (level < b)) for a, b in ((0, 1400), (1400, 1800), (1800, 2200), (2200, 9999))]
+    rows += [(f"engine users: level {a} up", eng & (level >= a) & (level < b)) for a, b in ((0, 1400), (1400, 1800), (1800, 2200), (2200, 9999))]
     for label, m in rows:
         if m.sum() >= 10: print(f"{label[:28]:28s} {m.sum():5d} " + " ".join(f"{hit[x][m].mean():8.3f}" for x in names))
     sd = []
