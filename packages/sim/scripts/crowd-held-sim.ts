@@ -15,7 +15,7 @@
 import { readFileSync } from "node:fs";
 import { FAIRPLAY } from "@chessroyale/core";
 import { looksHuman, matchSignals, playerLevel, referenceStrength, skipReason, type FairMove, type FairSummary } from "@chessroyale/anticheat";
-import { D, MODEL_FILE, READS, classOf, gauss, loadGames, loss, matchTable, perRead, recordOf, reseed, rng, roomChances, roomDifficulty, shapeMean, table, type Models, type Pos, type Read, type RoomPick } from "./crowd-room-sim.ts";
+import { D, MODEL_FILE, READS, classOf, clearOf, gauss, loadGames, loss, matchTable, perRead, recordOf, reseed, rng, roomChances, roomDifficulty, shapeMean, table, type Models, type Pos, type Read, type RoomPick } from "./crowd-room-sim.ts";
 import type { RealMove } from "./crowd-real-games.ts";
 
 const env = (k: string, d: number) => Number(process.env[k] ?? d);
@@ -184,7 +184,11 @@ const deepOf = (m: FairMove, pos: Held): FairMove => {
  * The record's highest reading so far over the newest 30 matches, after each of `at` matches: `b` its best move, `t` its 2nd and 3rd too;
  * `bg` and `tg` hold each to twice what the picks past the opening say on their own (so preparation alone can't carry it).
  */
-export function readings(ms: readonly Pick[][], at: readonly number[]): { run: Record<string, number[]>; end: Record<string, number> } {
+export function readings(ms: readonly Pick[][], at: readonly number[]): { run: Record<string, number[]>; end: Record<string, number>; by: Record<string, number[]> } {
+  // (After every match: the readings then, `clear`, and the counted picks so far.)
+  const by: Record<string, number[]> = { n: [] };
+  let n = 0;
+  for (const x of ms) by.n!.push((n += x.length));
   const run: Record<string, number[]> = {};
   const end: Record<string, number> = {};
   const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -206,13 +210,18 @@ export function readings(ms: readonly Pick[][], at: readonly number[]): { run: R
       const [r, q] = [recordOf(sum), recordOf(late)];
       const now: Record<string, number> = { b: r.best, t: r.both, bg: Math.min(r.best, 2 * q.best), tg: Math.min(r.both, 2 * q.both) };
       for (const k of Object.keys(top)) {
-        if (m >= 2) top[k] = Math.max(top[k]!, now[k]!);
+        top[k] = Math.max(top[k]!, now[k]!);
         if (at.includes(m + 1)) (run[`${read}.${k}`] ??= []).push(r2(top[k]!));
+        if (read !== "judge") (by[`${read}.${k}`] ??= []).push(r2(now[k]!));
         if (m + 1 === 20) end[`${read}.${k}`] = r2(now[k]!);
+      }
+      if (read === "either") {
+        (by.clear ??= []).push(r2(clearOf(sum)));
+        (by.late ??= []).push(r2(clearOf(late)));
       }
     });
   }
-  return { run, end };
+  return { run, end, by };
 }
 
 const rank = { none: 0, watch: 1, review: 2, ban: 3 } as const;
@@ -283,7 +292,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         }
         const r = readings(picks, MATCHES > 30 ? [10, 30, 60, MATCHES] : [5, 10, 20, 30]);
         const apart = APART.includes(w);
-        console.log(JSON.stringify({ k: w.name, h: w.honest, apart, run: r.run, end: r.end, n: picks.reduce((t, x) => t + x.length, 0), ...(withToday ? { today: todayOf(fair, at, w.rating) } : {}) }));
+        console.log(JSON.stringify({ k: w.name, h: w.honest, apart, run: r.run, end: r.end, by: r.by, n: picks.reduce((t, x) => t + x.length, 0), ...(withToday ? { today: todayOf(fair, at, w.rating) } : {}) }));
       }
   }
   if (mode === "town") {

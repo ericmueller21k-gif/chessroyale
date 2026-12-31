@@ -264,6 +264,17 @@ export function recordOf(sum: Float64Array): { best: number; both: number } {
   }
   return { best: Math.max(0, h1 - h0), both: Math.max(0, h2 - h0) };
 }
+/** How the best engine story of a fifth of the moves or more stands against the best honest one: well under 0, the picks speak for a person. */
+export function clearOf(sum: Float64Array, least = 0.2): number {
+  const n = SHARES.length;
+  let [h0, h1] = [-Infinity, -Infinity];
+  for (let i = 0; i < GRID.length; i++)
+    for (let j = 0; j < n; j++) {
+      if (j === 0) h0 = Math.max(h0, sum[i * n]!);
+      else if (SHARES[j]![0] + SHARES[j]![1] >= least - 1e-9) h1 = Math.max(h1, sum[i * n + j]!);
+    }
+  return h1 - h0;
+}
 export const table = (f: (d: number) => number[]) => {
   const K = f(0).length;
   const t = new Float32Array(GRID.length * K);
