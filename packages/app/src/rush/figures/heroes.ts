@@ -7,7 +7,10 @@ import { isChampion, type ChampionId } from "../../characters/champion-voices.ts
 import { animLength, renderFrame, type Anim, type Character } from "../../characters/sprite.ts";
 import { bodyOf } from "../../characters/stand.ts";
 import { copy, keep } from "./figure.ts";
+import { TINTS } from "./palette.ts";
 
+/** Frozen, he's ice and stands still; struck, he's white for a moment. (Upgrades are for pieces.) */
+export type HeroLook = keyof typeof TINTS;
 export type HeroState = "drop" | "walk" | "push" | "hurt" | "stopped" | "going" | "act";
 /** From the sky to the ground: he lands at `HERO_LANDS`, for the stomp ring and the shake. */
 export const HERO_LANDS = 380;
@@ -70,13 +73,20 @@ function frameOf(a: Anim, t: number, loop: boolean): number {
   const step = Math.ceil(a.frames.length / MOST);
   return Math.floor(i / step) * step;
 }
-const cell = (id: string, side: Side, anim: string, i: number) => {
+const cell = (id: string, side: Side, anim: string, i: number, look?: HeroLook) => {
   const ch = heroes.get(id)![side];
   const b = bodyOf(ch, ch.anims.idle!.frames[0]!);
-  return keep(`hero|${id}|${side}|${anim}|${i}`, [Math.round(b.mid), b.sole + 1], () => renderFrame(ch, ch.anims[anim]!.frames[i]!));
+  return keep(`hero|${id}|${side}|${anim}|${i}|${look ?? ""}`, [Math.round(b.mid), b.sole + 1], () => {
+    const pic = renderFrame(ch, ch.anims[anim]!.frames[i]!);
+    if (!look) return pic;
+    const [to, by] = TINTS[look];
+    return { w: pic.w, h: pic.h, data: pic.data.map((v, n) => (n % 4 === 3 ? v : v + (to[n % 4]! - v) * by)) };
+  });
 };
+/** A look is one picture: its own animation's first frame, whatever he was doing. */
+const inLook = (id: string, side: Side, look: HeroLook) => cell(id, side, animOf(heroes.get(id)![side], look === "frozen" ? "stopped" : "hurt"), 0, look);
 
-export function drawHero(g: CanvasRenderingContext2D, h: { id: string; side: Side; state: HeroState; t: number; px: number; x: number; y: number; alpha?: number }): boolean {
+export function drawHero(g: CanvasRenderingContext2D, h: { id: string; side: Side; state: HeroState; t: number; px: number; x: number; y: number; alpha?: number; look?: HeroLook }): boolean {
   const ch = heroes.get(h.id)?.[h.side];
   if (!ch) return false;
   const anim = animOf(ch, h.state);
@@ -84,9 +94,9 @@ export function drawHero(g: CanvasRenderingContext2D, h: { id: string; side: Sid
   const still = h.state === "stopped" || h.state === "drop";
   const b = bodyOf(ch, ch.anims.idle!.frames[0]!);
   const s = (TALL * h.px) / (b.sole + 1 - b.top);
-  const c = cell(h.id, h.side, anim, still ? 0 : frameOf(a, h.t, h.state === "walk" || h.state === "push"));
+  const c = h.look ? inLook(h.id, h.side, h.look) : cell(h.id, h.side, anim, still ? 0 : frameOf(a, h.t, h.state === "walk" || h.state === "push"));
   // He hops along on the spot his piece is at: up and down, a quarter of a second a hop.
-  const hop = h.state === "walk" ? Math.abs(Math.sin((h.t / 260) * Math.PI)) * 0.13 * h.px : 0;
+  const hop = h.state === "walk" && h.look !== "frozen" ? Math.abs(Math.sin((h.t / 260) * Math.PI)) * 0.13 * h.px : 0;
   const fall = h.state === "drop" ? Math.max(0, 1 - h.t / HERO_LANDS) ** 1 : 0;
   const land = h.state === "drop" && h.t >= HERO_LANDS ? Math.sin(Math.min(1, (h.t - HERO_LANDS) / (HERO_DROP_MS - HERO_LANDS)) * Math.PI) * 0.14 : 0;
   const shake = h.state === "hurt" ? (Math.floor(h.t / 50) % 2 ? 1 : -1) * 0.04 * h.px : 0;
@@ -107,11 +117,12 @@ export function drawHero(g: CanvasRenderingContext2D, h: { id: string; side: Sid
 export function heroSteps(id: string, sides: readonly Side[] = [0, 1]): (() => void)[] {
   const pair = heroes.get(id);
   if (!pair) return [];
-  return sides.flatMap((side) =>
-    [...new Set((Object.keys(ANIM) as HeroState[]).map((s) => animOf(pair[side], s)))].flatMap((anim) => {
+  return sides.flatMap((side) => [
+    ...(Object.keys(TINTS) as HeroLook[]).map((look) => () => void inLook(id, side, look)),
+    ...[...new Set((Object.keys(ANIM) as HeroState[]).map((s) => animOf(pair[side], s)))].flatMap((anim) => {
       const n = pair[side].anims[anim]!.frames.length;
       const step = Math.ceil(n / MOST);
       return Array.from({ length: Math.ceil(n / step) }, (_, i) => () => void cell(id, side, anim, i * step));
     }),
-  );
+  ]);
 }
