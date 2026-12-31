@@ -14,7 +14,7 @@ import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-k
 import { chromaLooks } from "./champion-chromas.ts";
 import { likeKing } from "./champion-frames.ts";
 
-export const GOOSE_PALETTE = {
+const GOOSE_PALETTE = {
   k: "#15121a", // outline
   a: "#ffffff", // feathers, light to dark (his secondary colors, the `black` look, swap these and the wings')
   b: "#e3e8f1",
@@ -56,7 +56,7 @@ export const GOOSE_PALETTE = {
 } as const;
 
 /** Black: a gray goose. Everything else stays. */
-export const GOOSE_BLACK = { a: "#aeb6c6", b: "#838ca0", c: "#5d667b", d: "#404759", p: "#727b90", P: "#4d5569", q: "#2f3546" } as const;
+const GOOSE_BLACK = { a: "#aeb6c6", b: "#838ca0", c: "#5d667b", d: "#404759", p: "#727b90", P: "#4d5569", q: "#2f3546" } as const;
 
 type Pt = readonly [number, number];
 const { x: OX, y: OY, size: SIZE } = GOD_KING_BOX;

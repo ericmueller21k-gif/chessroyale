@@ -83,7 +83,7 @@ export function useScoresheetsMoved(grant: object | null | undefined, game: stri
 }
 
 /** The popup: every worn item this game counted on, with its etchings, each count with this game's +N. */
-export function ScoresheetsPopup({ moved, onClose }: { moved: readonly SheetMoved[]; onClose: () => void }) {
+function ScoresheetsPopup({ moved, onClose }: { moved: readonly SheetMoved[]; onClose: () => void }) {
   // (A layout effect and its own Escape, heard first, as the Inventory's dialogs'.)
   useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopImmediatePropagation(), onClose());

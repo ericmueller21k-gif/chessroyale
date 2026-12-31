@@ -16,7 +16,7 @@ import { likeKing } from "./champion-frames.ts";
 import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
 import { lazyAnim, lazyTable, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 
-export const OCTOPUS_PALETTE = {
+const OCTOPUS_PALETTE = {
   k: "#120d16", // outline
   1: "#ffb59a", // skin, light to dark
   2: "#ff7a62",
@@ -53,7 +53,7 @@ export const OCTOPUS_PALETTE = {
 } as const;
 
 /** His own secondary colors. */
-export const OCTOPUS_BLACK = { 1: "#c9b8ff", 2: "#9377ec", 3: "#6748bd", 4: "#402a80", 5: "#a6ffd9", 6: "#33d6a0", 7: "#1a9576", 8: "#115c4e" } as const;
+const OCTOPUS_BLACK = { 1: "#c9b8ff", 2: "#9377ec", 3: "#6748bd", 4: "#402a80", 5: "#a6ffd9", 6: "#33d6a0", 7: "#1a9576", 8: "#115c4e" } as const;
 
 type Pt = readonly [number, number];
 const { x: OX, y: OY, size: SIZE } = GOD_KING_BOX;

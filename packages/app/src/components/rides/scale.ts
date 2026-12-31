@@ -14,7 +14,7 @@ export const rideScale = (id: string): number => rideScaleAsked() ?? RIDES.scale
 export const rideSpeed = (id: string | undefined): number => (id ? (RIDES.speed[hunchessBase(id) ?? id] ?? 1) : 1);
 
 /** Where the pawn sits on a frame, in the pawn's square's units: x, y (its square moved), tilt (degrees round its base, 50 88), cut (hidden below, in its own square). */
-export type Seat = readonly number[];
+type Seat = readonly number[];
 
 /** The point a ride is scaled about: the middle of its saddle line on its first idle frame. */
 export const seatAnchor = (s: Seat): [number, number] => [50 + s[0]!, s[1]! + s[3]!];

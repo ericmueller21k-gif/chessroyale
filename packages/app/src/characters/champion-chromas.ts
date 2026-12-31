@@ -54,7 +54,7 @@ const darker = (hex: string, k = 0.62): string => {
   return toHex([L * k, A * Math.sqrt(k), B * Math.sqrt(k)]);
 };
 
-export interface ChromaPaint {
+interface ChromaPaint {
   cloth: Ramp;
   /** Bands, sashes, hems. */
   trim: Ramp;

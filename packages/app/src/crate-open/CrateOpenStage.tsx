@@ -150,7 +150,7 @@ export function OpenLayer({ label, back, children }: { label: string; back?: () 
   );
 }
 
-export type Ending = "box" | "beam" | "none";
+type Ending = "box" | "beam" | "none";
 
 export function CrateStage({
   tiles,
@@ -441,7 +441,7 @@ function TileSlot({ tile, win }: { tile: JSX.Element; win: boolean }) {
   return win ? <span class="cox-win">{tile}</span> : tile;
 }
 
-export type At = (el: Element, kf: Keyframe[], start: number, dur: number, o?: KeyframeAnimationOptions) => void;
+type At = (el: Element, kf: Keyframe[], start: number, dur: number, o?: KeyframeAnimationOptions) => void;
 export function animator(out: Animation[]): At {
   return (el, kf, start, dur, o = {}) => void out.push(el.animate(kf, { delay: start, duration: dur, fill: "both", easing: "linear", ...o }));
 }

@@ -14,7 +14,7 @@ import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-k
 import { chromaLooks } from "./champion-chromas.ts";
 import { likeKing } from "./champion-frames.ts";
 
-export const REINA_PALETTE = {
+const REINA_PALETTE = {
   k: "#0d0a14", // outline
   a: "#fffdf2", // jacket and boots, light to dark (the black look swaps these four)
   b: "#efe6d2",
@@ -69,7 +69,7 @@ export const REINA_PALETTE = {
 } as const;
 
 /** Black: her jacket, boots and cape turn to night. */
-export const REINA_BLACK = { a: "#7d7896", b: "#524d68", c: "#373347", d: "#23202f", x: "#e7e0ee", X: "#b9aec8", w: "#7f7492" } as const;
+const REINA_BLACK = { a: "#7d7896", b: "#524d68", c: "#373347", d: "#23202f", x: "#e7e0ee", X: "#b9aec8", w: "#7f7492" } as const;
 
 type Pt = readonly [number, number];
 const { x: OX, y: OY, size: SIZE } = GOD_KING_BOX;

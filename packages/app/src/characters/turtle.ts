@@ -17,7 +17,7 @@ import { likeKing } from "./champion-frames.ts";
 import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
 import { lazyAnim, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 
-export const TURTLE_PALETTE = {
+const TURTLE_PALETTE = {
   k: "#120d16", // outline
   a: "#c9f28e", // skin, light to dark
   b: "#8fd45c",
@@ -55,7 +55,7 @@ export const TURTLE_PALETTE = {
 } as const;
 
 /** His own secondary colors: the castle at night, and a gold flag. Everything else stays. */
-export const TURTLE_BLACK = { 1: "#7c86a6", 2: "#555e7e", 3: "#3a4160", 4: "#232840", 5: "#3a4160", 6: "#7c86a6", 7: "#555e7e", 8: "#3a4160", t: "#ffe08a", T: "#f2b632", u: "#b97a1c", U: "#754812" } as const;
+const TURTLE_BLACK = { 1: "#7c86a6", 2: "#555e7e", 3: "#3a4160", 4: "#232840", 5: "#3a4160", 6: "#7c86a6", 7: "#555e7e", 8: "#3a4160", t: "#ffe08a", T: "#f2b632", u: "#b97a1c", U: "#754812" } as const;
 
 type Pt = readonly [number, number];
 const { y: OY, size: SIZE } = GOD_KING_BOX;

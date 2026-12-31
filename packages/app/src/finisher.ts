@@ -12,7 +12,7 @@ import type { SoundName } from "./sound.ts";
 /** What he comes for: a boss still standing (`win`), one who fell before the page came (`fallen`: no hits, only his cheer), or your loss. */
 export type FinisherKind = "win" | "fallen" | "loss";
 
-export interface FinisherPlan {
+interface FinisherPlan {
   beats: readonly Beat[];
   ms: number;
   /** When he lands, and when he starts to go. */

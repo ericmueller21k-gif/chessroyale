@@ -24,7 +24,7 @@ const DUST_MS = 420;
 /** A sound later than this (the page back from hidden) isn't played. */
 const LATE_SOUND_MS = 300;
 
-export interface BoardFinisherProps {
+interface BoardFinisherProps {
   who: FinisherWho;
   fen: string;
   orientation: "white" | "black";

@@ -49,7 +49,7 @@ export const CHUTE_MS = 350;
 export const CHUTE = { x: 0.13, z: 0.82 } as const;
 
 /** Where the claw roams while it's out (z: back and front, on its own slow wave, so it wanders over the whole pile). */
-export const roamZ = (ms: number): number => 0.45 + 0.22 * Math.sin((ms / 1000) * 0.9 + 1.1);
+const roamZ = (ms: number): number => 0.45 + 0.22 * Math.sin((ms / 1000) * 0.9 + 1.1);
 
 /**
  * How a loss looks (cosmetic only, from the play's id so it's the same on every redraw): usually the crate is grabbed and drops

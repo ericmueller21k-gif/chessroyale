@@ -164,7 +164,7 @@ export const colorName = (it: Colored) => {
   const c2 = secondColor(it);
   return c2 ? t("locker.twoColors", { a: colorWord(it.color), b: colorWord(c2) }) : colorWord(it.color);
 };
-export const finishLine = (it: Colored & { blemish: number }) => // (A HunChess ride's finish, in place of its color and purity: Eric, Nov 6, "Purity isn't listed for these".)
+const finishLine = (it: Colored & { blemish: number }) => // (A HunChess ride's finish, in place of its color and purity: Eric, Nov 6, "Purity isn't listed for these".)
   showsPurity(it.def) ? t("locker.finish", { color: colorName(it), purity: purityWord(it.blemish) }) : t("locker.hunchessFinish");
 
 /**
@@ -564,7 +564,7 @@ function WelcomeRow({ row, onOpen }: { row: WelcomeRowView; onOpen: () => void }
  * alone on the last (Dec 24: 13, then the 14th by itself). A coin is 42 px and the gap 4 (styles.css `.crates-tab .token-grid`); a column is
  * 52 px at most, so a count stays on its coin and two rows stand in the middle.
  */
-export function tokenColumns(n: number, width: number): number {
+function tokenColumns(n: number, width: number): number {
   const most = Math.max(1, Math.floor((width + 4) / 46));
   const rows = Math.ceil(n / most);
   return Math.max(1, Math.ceil(n / Math.max(1, rows)));
@@ -1349,7 +1349,7 @@ export function ForgeCrateOpening({ onClose, toSmith, scene }: { onClose: () => 
 
 // ---------------- Opening ----------------
 
-export type Tile =
+type Tile =
   | { kind: "item"; def: string; finish: { color: string; color2?: string; blemish: number; seed: number } }
   | { kind: "present"; tier: PresentTier }
   | { kind: "fischer" }
@@ -1405,7 +1405,7 @@ const itemTile = (crate: CrateDef) => {
  * One strip tile, drawn again only when its own tile changes (Nov 27, the smoother opening): the server's answer changes only the
  * winning tile, so the other 45 (and their 45 blurred copies) aren't redrawn on the frames just before the spin.
  */
-export const TileView = memo(TileDrawing, (a, b) => a.tile === b.tile && a.look === b.look);
+const TileView = memo(TileDrawing, (a, b) => a.tile === b.tile && a.look === b.look);
 function TileDrawing({ tile, look }: { tile: Tile; look: CrateLook }) {
   if (tile.kind === "rider") {
     return (

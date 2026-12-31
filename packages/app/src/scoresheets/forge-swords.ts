@@ -91,7 +91,7 @@ interface Colors {
 }
 const INK = "#14161b";
 const LEATHER = { w: "#5a3a1e", W: "#7a5230", v: "#3a2412" };
-export const SWORD_COLORS: Record<SwordLook, Colors> = {
+const SWORD_COLORS: Record<SwordLook, Colors> = {
   dull: { b: "#4a4d53", l: "#63666d", d: "#393b40", f: "#3c3e43", c: "#2e3034", C: "#3c3e43", h: "#45474d", g: "#34363b", G: "#26272b", e: "#3a3b40", E: "#2a2b2f", w: "#2a2b2f", W: "#3a3c41", v: "#1e1f22" },
   silver: { b: "#d4dbe3", l: "#ffffff", d: "#9ea8b3", f: "#b4bdc7", c: "#7d8793", C: "#b4bdc7", h: "#e8edf2", g: "#a7b0ba", G: "#6f7882", e: "#e0f2fe", E: "#7dd3fc", ...LEATHER },
   gold: { b: "#f3cf63", l: "#fff3c4", d: "#c99a2e", f: "#ddb44a", c: "#a8771c", C: "#ddb44a", h: "#ffe9a3", g: "#d9a53a", G: "#9a6c1c", e: "#fecaca", E: "#dc2626", ...LEATHER },
@@ -157,7 +157,7 @@ function grip(rows: number): string[] {
 }
 
 /** The sword's rows (SWORD_W wide, SWORD_H tall), point up. */
-export function swordRows(): string[] {
+function swordRows(): string[] {
   const h = HILT;
   const rest = h.guard.length - h.up + h.grip + h.pommel.length;
   const bl = blade(SWORD_H - rest, h.mark);
@@ -177,7 +177,7 @@ export function swordRows(): string[] {
   return rows;
 }
 
-export interface Run {
+interface Run {
   x: number;
   y: number;
   w: number;

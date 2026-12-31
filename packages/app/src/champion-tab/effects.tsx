@@ -20,7 +20,7 @@ const IN = 0.97;
 const FADE_MS = 150;
 
 /** Where it all is on a stage `w` by `h` px with him at `s` px a pixel (champions-tab.css `.ct-stage canvas`). */
-export function placed(w: number, h: number, s: number, tip: readonly [number, number]): { from: Xy; at: Xy; u: number } {
+function placed(w: number, h: number, s: number, tip: readonly [number, number]): { from: Xy; at: Xy; u: number } {
   const feet = { x: w / 2, y: h - 22 - s };
   const [fx, fy] = GOD_KING.foot;
   const side = SQUARE * s;

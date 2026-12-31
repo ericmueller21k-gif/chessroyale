@@ -16,7 +16,7 @@ import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-k
 import { chromaLooks } from "./champion-chromas.ts";
 import { likeKing } from "./champion-frames.ts";
 
-export const STARGAZER_PALETTE = {
+const STARGAZER_PALETTE = {
   k: "#0c0a18", // outline
   a: "#5f74d8", // the coat, light to dark (the black look swaps these)
   b: "#35449f",
@@ -63,7 +63,7 @@ export const STARGAZER_PALETTE = {
 } as const;
 
 /** Her own secondary colors, the moon to the night: a white coat with a sky-blue lining, its trim steel blue. */
-export const STARGAZER_BLACK = { a: "#ffffff", b: "#e9edf8", c: "#bcc4de", d: "#8088ae", y: "#cfe4ff", Y: "#6f9fe8", g: "#3f66b8", G: "#27407e", n: "#8fd0f5", N: "#5799d0", M: "#2f5f97", l: "#47548f", L: "#343f73", j: "#232b54" } as const;
+const STARGAZER_BLACK = { a: "#ffffff", b: "#e9edf8", c: "#bcc4de", d: "#8088ae", y: "#cfe4ff", Y: "#6f9fe8", g: "#3f66b8", G: "#27407e", n: "#8fd0f5", N: "#5799d0", M: "#2f5f97", l: "#47548f", L: "#343f73", j: "#232b54" } as const;
 
 /** What the planet shows: calm, thinking, Play move, a strike, a cheer, losing, the Last Stand's shell. */
 type Mood = "calm" | "think" | "move" | "strike" | "cheer" | "out" | "shell";

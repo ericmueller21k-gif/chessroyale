@@ -19,7 +19,7 @@ import { play } from "../sound.ts";
 import { championRollAsked } from "../test-switches.ts";
 import "./welcome-capsule.css";
 
-export interface CapsuleGave {
+interface CapsuleGave {
   champion: ChampionId;
   chroma: ChromaId;
 }

@@ -38,7 +38,7 @@ export const HUNCHESS_LEVELS: Readonly<Record<string, { gain: number; lift: numb
 export const hunchessFilterId = (base: string) => `hc-remap-${base}`;
 
 /** The filter: the remap (levels, then the palette) and the gold trim under it. */
-export function HunchessFilter({ base }: { base: string }) {
+function HunchessFilter({ base }: { base: string }) {
   const { gain, lift } = HUNCHESS_LEVELS[base] ?? { gain: 1, lift: 0 };
   const row = `${(0.3 * gain).toFixed(3)} ${(0.59 * gain).toFixed(3)} ${(0.11 * gain).toFixed(3)} 0 ${lift}`;
   return (

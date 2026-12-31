@@ -14,7 +14,7 @@ import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-k
 import { chromaLooks } from "./champion-chromas.ts";
 import { likeKing } from "./champion-frames.ts";
 
-export const STORM_WIZARD_PALETTE = {
+const STORM_WIZARD_PALETTE = {
   k: "#100f1c", // outline
   a: "#7ba0f2", // robes and hat, light to dark (the black look swaps these four)
   b: "#4468cf",
@@ -56,7 +56,7 @@ export const STORM_WIZARD_PALETTE = {
 } as const;
 
 /** His own secondary: silver robes and a dark cloak, far from every chroma (the charcoal before was close to Pearl's plum gray). */
-export const STORM_WIZARD_BLACK = { a: "#dfe5f0", b: "#a9b2c4", c: "#7d869b", d: "#555d71", p: "#3b4256", P: "#2a3040", q: "#1b1f2b" } as const;
+const STORM_WIZARD_BLACK = { a: "#dfe5f0", b: "#a9b2c4", c: "#7d869b", d: "#555d71", p: "#3b4256", P: "#2a3040", q: "#1b1f2b" } as const;
 
 type Pt = readonly [number, number];
 const { x: OX, y: OY, size: SIZE } = GOD_KING_BOX;

@@ -32,7 +32,7 @@ export const RIDE_LOOP = { start: 0.1, end: 1.1 } as const;
  * The loops made in code (RIDE_SOUND's `synth`), never a file: each its samples at a sample rate and where it loops (s). Birdie's Train:
  * his own medium train run (birdie-sounds.ts; Eric, Nov 18: a boss's sounds are his own).
  */
-export const SYNTHS: Readonly<Record<NonNullable<RideLoopSound["synth"]>, { samples: (rate: number) => Float32Array; loop: { start: number; end: number } }>> = {
+const SYNTHS: Readonly<Record<NonNullable<RideLoopSound["synth"]>, { samples: (rate: number) => Float32Array; loop: { start: number; end: number } }>> = {
   birdie: { samples: (rate) => birdieSound(BIRDIE_RIDE_LOOP.run, rate), loop: BIRDIE_RIDE_LOOP },
 };
 /**
@@ -42,7 +42,7 @@ export const SYNTHS: Readonly<Record<NonNullable<RideLoopSound["synth"]>, { samp
 export const SYNTH_RATE = 48000;
 /** Where a loop ride's loop runs (s): its synth's, or every file's. */
 const loopOf = (s: RideLoopSound) => (s.synth ? SYNTHS[s.synth].loop : RIDE_LOOP);
-export const rideSoundFile = (id: string) => `/sounds/rides/${id}.wav`;
+const rideSoundFile = (id: string) => `/sounds/rides/${id}.wav`;
 /** A loop's start and stop (s): its level up from 0 or down to it this fast, so neither clicks; the Sound switch's too. */
 export const DECLICK_S = 0.03;
 

@@ -15,7 +15,7 @@ import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-k
 import { chromaLooks } from "./champion-chromas.ts";
 import { likeKing } from "./champion-frames.ts";
 
-export const BABOON_PALETTE = {
+const BABOON_PALETTE = {
   k: "#0c0a0c", // outline
   a: "#a98e5c", // fur, light to dark (the black look swaps these four)
   b: "#7f6840",
@@ -63,7 +63,7 @@ export const BABOON_PALETTE = {
 } as const;
 
 /** His own secondary colors: his fur nearly black. Everything else stays. */
-export const BABOON_BLACK = { a: "#6a6676", b: "#464351", c: "#2e2b37", d: "#1d1b25" } as const;
+const BABOON_BLACK = { a: "#6a6676", b: "#464351", c: "#2e2b37", d: "#1d1b25" } as const;
 
 type Pt = readonly [number, number];
 const { x: OX, y: OY, size: SIZE } = GOD_KING_BOX;

@@ -16,7 +16,7 @@ import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-k
 import { likeKing } from "./champion-frames.ts";
 import { lazyAnim, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 
-export const T_REX_PALETTE = {
+const T_REX_PALETTE = {
   k: "#120f14", // outline
   1: "#a9d06a", // his hide, light to dark
   a: "#a9d06a", // the wider part of its light
@@ -55,7 +55,7 @@ export const T_REX_PALETTE = {
 } as const;
 
 /** His own secondary colors: a dark forest hide with amber stripes, and a yellow airplane. */
-export const T_REX_BLACK = { 1: "#5d8a78", a: "#5d8a78", 2: "#345a52", 3: "#223f3d", 4: "#16292b", 5: "#f0a43c", 6: "#c9742a", 7: "#8a4a20", t: "#ffe58a", T: "#f2b632", u: "#b97a1c", 8: "#ffe58a", 9: "#f2b632", 0: "#b97a1c" } as const;
+const T_REX_BLACK = { 1: "#5d8a78", a: "#5d8a78", 2: "#345a52", 3: "#223f3d", 4: "#16292b", 5: "#f0a43c", 6: "#c9742a", 7: "#8a4a20", t: "#ffe58a", T: "#f2b632", u: "#b97a1c", 8: "#ffe58a", 9: "#f2b632", 0: "#b97a1c" } as const;
 
 type Pt = readonly [number, number];
 const { x: OX, y: OY, size: SIZE } = GOD_KING_BOX;

@@ -38,13 +38,13 @@ const FAN: readonly { x: number; y: number; turn: number }[] = [
 ];
 
 /** The crates in their stack's order: the same kinds together, a Mythic Crate on top (it lands last). */
-export const stackOrder = (crates: readonly string[]): string[] =>
+const stackOrder = (crates: readonly string[]): string[] =>
   [...crates].sort((a, b) => Number(a === MYTHIC_CRATE.id) - Number(b === MYTHIC_CRATE.id) || a.localeCompare(b));
 
 const lookOf = (id: string) => CRATE_LOOKS[(id === MYTHIC_CRATE.id ? MYTHIC_CRATE : crateDef(id))?.look ?? "hunchess"];
 
 /** When each piece starts (ms from the drop's first frame). */
-export function bundleTimes(crates: number, keys: number) {
+function bundleTimes(crates: number, keys: number) {
   const B = BUNDLE_DROP;
   const drops = Array.from({ length: crates }, (_, i) => i * B.crateGapMs);
   const lastLand = (drops.at(-1) ?? 0) + B.dropMs;

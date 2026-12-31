@@ -12,7 +12,7 @@
  */
 import { RIDER_FILL, type Timeline } from "./timeline.ts";
 
-export type Landing = "rider" | "transcendent";
+type Landing = "rider" | "transcendent";
 
 const SPARKS = 40;
 /** A rider's first shock takes this many of the sparks; its fill's shock the rest. */

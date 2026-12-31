@@ -53,7 +53,7 @@ import "../trade.css";
 const shortDay = (at: number) => new Date(at).toLocaleDateString(locale(), { month: lang() === "en" ? "short" : "numeric", day: "numeric" });
 
 /** Why a copy of yours can't go in now, or null: it can. */
-export function heldLabel(id: string, holds: TradeHolds): string | null {
+function heldLabel(id: string, holds: TradeHolds): string | null {
   if (isAdminCopy(id)) return t("trades.never");
   if (!(id in holds)) return null;
   const at = holds[id];

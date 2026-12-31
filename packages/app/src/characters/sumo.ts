@@ -18,7 +18,7 @@ import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-k
 import { chromaLook, chromaLooks } from "./champion-chromas.ts";
 import { likeKing } from "./champion-frames.ts";
 
-export const SUMO_PALETTE = {
+const SUMO_PALETTE = {
   k: "#120d16", // outline
   a: "#ffe3c8", // skin, light to dark, and its creases (the black look swaps these five, and r)
   b: "#f7c8a2",
@@ -52,7 +52,7 @@ export const SUMO_PALETTE = {
 
 /** Dark skin, and paint that shows on it: white, with a red belt. */
 const DARK = { a: "#c98a5e", b: "#9c6240", c: "#74442c", d: "#52301f", e: "#351d14" } as const;
-export const SUMO_BLACK = { ...DARK, 1: "#ffffff", 2: "#f3ead9", 3: "#cdbfa8", 4: "#978871", 5: "#ff8a66", 6: "#dc3f2b", 7: "#a42822", 8: "#6d1b1c" } as const;
+const SUMO_BLACK = { ...DARK, 1: "#ffffff", 2: "#f3ead9", 3: "#cdbfa8", 4: "#978871", 5: "#ff8a66", 6: "#dc3f2b", 7: "#a42822", 8: "#6d1b1c" } as const;
 
 type Pt = readonly [number, number];
 const { x: OX, y: OY, size: SIZE } = GOD_KING_BOX;

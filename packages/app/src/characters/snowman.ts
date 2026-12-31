@@ -17,7 +17,7 @@ import { chromaLooks } from "./champion-chromas.ts";
 import { likeKing } from "./champion-frames.ts";
 import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
 
-export const SNOWMAN_PALETTE = {
+const SNOWMAN_PALETTE = {
   ...ABOMINABLE_SNOWMAN_PALETTE,
   // Snow (his snowballs, what flies off him), light to dark: white whatever his fur is.
   n: "#ffffff",
@@ -32,7 +32,7 @@ export const SNOWMAN_PALETTE = {
 } as const;
 
 /** His own secondary colors: slate fur. Everything else stays. */
-export const SNOWMAN_BLACK = { W: "#8493b3", w: "#5f6d8c", s: "#434f6b", S: "#2d364d" } as const;
+const SNOWMAN_BLACK = { W: "#8493b3", w: "#5f6d8c", s: "#434f6b", S: "#2d364d" } as const;
 
 type Pt = readonly [number, number];
 const { x: OX, y: OY, size: SIZE } = GOD_KING_BOX;

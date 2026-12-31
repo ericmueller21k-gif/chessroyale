@@ -21,7 +21,7 @@ const CLAW: Pt[] = [[-8, -4], [-4, -8], [3, -8], [9, -5]];
 const WAVE: Pt[] = [[-10, -2], [-6, -6], [-3, -2], [1, -6], [4, -2], [9, -6]];
 const FISH: Pt[] = [[-8, -9], [-4, -4], [-3, 0], [-4, 4], [-8, 9]];
 /** The twelve signs of the zodiac, in the year's order. */
-export const SIGNS: Readonly<Record<string, Sign>> = {
+const SIGNS: Readonly<Record<string, Sign>> = {
   aries: [HORN, mirror(HORN)],
   taurus: [ring(0, 4, 5.5), [[-8, -10], [-5, -4], [0, -1.5], [5, -4], [8, -10]]],
   gemini: [[[-8, -10], [-3.5, -7.5], [3.5, -7.5], [8, -10]], [[-8, 10], [-3.5, 7.5], [3.5, 7.5], [8, 10]], [[-3.5, -7.5], [-3.5, 7.5]], [[3.5, -7.5], [3.5, 7.5]]],
@@ -37,7 +37,7 @@ export const SIGNS: Readonly<Record<string, Sign>> = {
 };
 const IN_ORDER = Object.values(SIGNS);
 /** Which sign a hit is: three a third of the year apart, and which three goes by the king's square, so a new square brings new ones. */
-export function signAt({ at, u, board }: Pick<FxAt, "at" | "u" | "board">, i: number): Sign {
+function signAt({ at, u, board }: Pick<FxAt, "at" | "u" | "board">, i: number): Sign {
   const square = board ? Math.floor((at.x - board.x) / (100 * u)) + 3 * Math.floor((at.y - board.y) / (100 * u)) : 0;
   return IN_ORDER[(((square % 12) + 12) % 12 + 4 * i) % 12]!;
 }

@@ -2011,7 +2011,7 @@ export function hatAtCap(equipped?: ItemLook): boolean {
 }
 
 /** One item, drawn into an existing svg on the pawn's square. `skin`: the one it's worn on. */
-export function ItemLayer({ def, finish: asked, side = "w", skin }: { def: string; finish: Finish; side?: "w" | "b"; skin?: string }) {
+function ItemLayer({ def, finish: asked, side = "w", skin }: { def: string; finish: Finish; side?: "w" | "b"; skin?: string }) {
   // (An item with colors of its own, the Carrot sword: never drawn in another, e.g. a list's sample color. Its first is its usual one.)
   const own = ownColors(def);
   const finish = own && !own.some((c) => c.id === asked.color) ? { ...asked, color: own[0]!.id } : asked;
@@ -2242,7 +2242,7 @@ function rideSquare(id: string, c: RideCells, k: number): { s: number; v: string
   rideViews.set(key, v);
   return v;
 }
-export const rideView = (id: string, c: RideCells, k = 1): string => rideSquare(id, c, k).v;
+const rideView = (id: string, c: RideCells, k = 1): string => rideSquare(id, c, k).v;
 
 /** A ride's idle times (its side's, measured), one array a ride, so a riding avatar's timer keeps going as it draws again. */
 const idleTimes = new Map<string, number[]>();

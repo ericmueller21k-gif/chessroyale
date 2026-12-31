@@ -48,7 +48,7 @@ const TRIM = [
 const SACK_BAG = "M4 38 C2 30 5 24 10 23 L12 20 L18 20 L19 23 C25 24 27 30 25 38 Z";
 
 /** The trim's colors: its own (`c`), a light shade for the runners' glint and the sparkles (`hi`), a dark one for the far side (`dk`). */
-export interface Trim {
+interface Trim {
   c: string;
   hi: string;
   dk: string;

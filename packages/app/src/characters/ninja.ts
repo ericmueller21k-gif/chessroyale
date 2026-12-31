@@ -13,7 +13,7 @@ import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-k
 import { chromaLooks } from "./champion-chromas.ts";
 import { likeKing } from "./champion-frames.ts";
 
-export const NINJA_PALETTE = {
+const NINJA_PALETTE = {
   k: "#0a0a10", // outline
   a: "#6c7183", // garb, light to dark (the black look swaps these four)
   b: "#474b5a",
@@ -51,7 +51,7 @@ export const NINJA_PALETTE = {
 } as const;
 
 /** Black: dark gray-blue garb. Everything else stays. */
-export const NINJA_BLACK = { a: "#93a9d0", b: "#5f769f", c: "#41547a", d: "#2b3957" } as const;
+const NINJA_BLACK = { a: "#93a9d0", b: "#5f769f", c: "#41547a", d: "#2b3957" } as const;
 
 type Pt = readonly [number, number];
 const { x: OX, y: OY, size: SIZE } = GOD_KING_BOX;
