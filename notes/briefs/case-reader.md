@@ -9,13 +9,16 @@ today each mode has its own bars (`packages/anticheat`, `docs/areas/fairplay.md`
 
 Read `rules-common.md`, `docs/areas/fairplay.md`, `packages/anticheat`, `reports/fairplay*.md`, `reports/anticheat-pool.md`, the sims in `packages/sim` and their area page (`ops.md`, "Batch jobs").
 
-**Three helpers, one branch each**
+**Four helpers, one branch each**
 1. **Lead, `claude/case-reader`:** the design (one page by message to the director first: what goes in per move and per game, the kind of model, why, where it runs, what it costs), then the model and its small service. Prefer the simplest
    model that wins; a trained one must beat a plain likelihood sum, not just look cleverer. Agrees the data format with the other two in the first half hour.
 2. **People, `claude/case-people`:** real honest play to learn from and to test on: the Lichess open database (https://database.lichess.org, free to use), players with many games, across ratings 600 to 2800 and speeds, scored the
    way our judge scores. Split by PLAYER into learn / choose / exam. Names are dropped at once: a random number each, nothing about a real person in any file or message. Some of them cheated: say how that's handled.
 3. **Test players and the exam, `claude/case-exam`:** simulated engine users of many kinds made from our own simulators and those honest games, some kinds kept back from the lead; the exam set is locked and only this helper runs
    it, a few times in all, each run written down.
+
+4. **Second builder, `claude/case-reader-b`** (Eric: "is it not better if a few of them work together"): the same thing by a different way, learning from the data. The two builders share only the data format until each has had
+   one exam run; then they swap everything, criticize each other's and build the best of both.
 
 **Ask first, don't redo:** the ideas helper (session_01JuCWRsQqeitAY9iJ8E9GAB) already has a pipeline over public games and a list of ideas that died; the crowd helper session_01JuCWRsxLEWTcmfGWm5e5nJ and the 1 v 1 helper
 session_01JuCWRroZbnvRLFgebHi6PR have today's best rules and numbers. The case reader is compared with THEIRS and with what's live.

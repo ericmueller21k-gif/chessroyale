@@ -19,7 +19,7 @@ passes about 400 lines, move everything older than a few days to the top of the 
 ## Newest first
 
 **23:04Z Dec 31.** Eric (message 251): wants our own anti-cheat engine, "feed it data and it spits out" how likely each kind of cheating is; "the best anti-cheat chess system". Brief `case-reader.md`; lead session_01JuCWRtzK5BdM6e4Jjv9TRF
-(claude/case-reader), people session_01JuCWRshoMrTsGtJPryYBTB (claude/case-people), exam session_01JuCWRsb82UXtJx5iJxaQgE (claude/case-exam). A reading only: it runs beside today's rules and is logged first.
+(claude/case-reader), people session_01JuCWRshoMrTsGtJPryYBTB (claude/case-people), exam session_01JuCWRsb82UXtJx5iJxaQgE (claude/case-exam). A second builder since 23:05Z (Eric asked why only one): session_01JuCWRrJ1rMx8Byd29d8Rfv (claude/case-reader-b), learning from data; no sharing before both have had one exam run, then the best of both. A reading only: it runs beside today's rules and is logged first.
 after-caught's design approved (stops at the lock, `holdFrom`; building on claude/after-caught, full lane; the release rule waits for the big samples). fairplay-runs-itself's design approved: now (a) reply-to on fair-play emails,
 (b) reviews that close themselves, (c) mockups of the /contact form and "Needs you" (Eric sees the form first). The scheduled reader and support mail into the list: after the opening.
 
