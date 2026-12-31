@@ -80,7 +80,8 @@ export function useStillKey(match: GameView, now: number): string {
  * whether it's replaying.
  *
  * A 50 v 50 has one board all game, so only its opening is new to you: a page back in a running game (reloaded, or opened on another
- * device) shows the last move alone. Your clock is running and no move can be made while it replays.
+ * device) shows the last move alone. Your clock is running and no move can be made while it replays. A boss battle the same: its entrance
+ * plays the game so far (Boss.tsx), so a board you come upon here is one you're back on.
  */
 export function useReplay(
   match: GameView,
@@ -89,7 +90,7 @@ export function useReplay(
 ): { fen: string; lastMove: string | null; replaying: boolean; fromStart: boolean } {
   const [frames] = useState(() => {
     const key = seenKey(board);
-    const last = match.seen.get(key) ?? (isCrowdFifty(match) && board.ply > startPlies(match.settings, board) ? board.ply - 1 : undefined);
+    const last = match.seen.get(key) ?? (match.boss || (isCrowdFifty(match) && board.ply > startPlies(match.settings, board)) ? board.ply - 1 : undefined);
     match.seen.set(key, board.ply);
     if (last === undefined && board.history.length) {
       // First time on this board: the whole game from its start (the starting position, or Freestyle's in a base at ply 0).

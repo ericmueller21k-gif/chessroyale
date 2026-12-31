@@ -55,7 +55,7 @@ describe("a page back in a 50 v 50, by its messages", () => {
   });
 });
 
-describe("the replay as a 50 v 50's board comes up", () => {
+describe("the replay as a board comes up", () => {
   let steps: number[];
   beforeEach(() => {
     vi.useFakeTimers();
@@ -67,8 +67,8 @@ describe("the replay as a 50 v 50's board comes up", () => {
     vi.unstubAllGlobals();
   });
   /** The plies shown, one by one, as `board` comes up on a page that has never seen it. */
-  async function shown(board: NetBoard, settings: object) {
-    const match = { seen: new Map(), settings: { ...modeSettings("crowd"), ...settings }, boss: null } as unknown as GameView;
+  async function shown(board: NetBoard, settings: object, boss: object | null = null) {
+    const match = { seen: new Map(), settings: { ...modeSettings("crowd"), ...settings }, boss } as unknown as GameView;
     const Shows = () => {
       const { fen } = useReplay(match, board, 0);
       const ply = [...Array(board.ply + 1).keys()].find((n) => boardAt(n).fen === fen)!;
@@ -85,6 +85,9 @@ describe("the replay as a 50 v 50's board comes up", () => {
   });
   it("a running game shows its last move alone", async () => {
     expect(await shown(boardAt(12), { openingMoves: 4 })).toEqual([11, 12]);
+  });
+  it("a boss battle you're back in shows its last move alone (a tower floor from 51 up, no loading card before your move)", async () => {
+    expect(await shown(boardAt(12), { raid: true }, {})).toEqual([11, 12]);
   });
   it("with no opening, from its first move on", async () => {
     expect(await shown(boardAt(1), { openingMoves: 0 })).toEqual([0, 1]);
