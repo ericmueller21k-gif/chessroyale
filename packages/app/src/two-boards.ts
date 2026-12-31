@@ -89,7 +89,7 @@ export interface TwoBoardOptions {
 }
 
 /** What the app gives the match for its challenges: their tracker (with the game's code, so not loaded with the page) and their sound. */
-export interface TwoBoardChallengeKit {
+interface TwoBoardChallengeKit {
   tracker: (ids: readonly ChallengeId[]) => ChallengeTracker;
   questDone?: () => void;
 }
@@ -132,7 +132,7 @@ export interface BankRun {
 }
 
 /** The God King's command picked from his menu, waiting for a board (`at`: when). */
-export interface KingPick {
+interface KingPick {
   strike: boolean;
   at: number;
 }

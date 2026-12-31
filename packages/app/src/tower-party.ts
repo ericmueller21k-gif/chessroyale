@@ -239,7 +239,7 @@ export function leaveTowerParty() {
 }
 
 // (The plan's words: a pure module of their own, which the e2e measures in the clerk's card.)
-export { leaderAway, planWaiting, planWords, type PlanAsk } from "./tower-plan.ts";
+export { leaderAway, planWaiting, planWords } from "./tower-plan.ts";
 
 /** A party floor to go into: its room, your pass and seat, the floor, its bosses, the floors beaten and the lives going in (the run's strip). */
 export interface PartyFloorEntry extends PartyFloor {
@@ -279,7 +279,7 @@ export function enterPartyFloor(e: PartyFloorEntry): void {
 }
 
 /** One of the others in a party: their seat (their color in the floor room), their name, and whether they're a bot. */
-export interface PartyMate {
+interface PartyMate {
   seat: number;
   name: string;
   bot: boolean;

@@ -68,7 +68,7 @@ export function missLine(p: { move: string | null; defaultMove?: string; missNo?
 }
 
 /** Your misses in a 50 v 50 so far (each miss's reveal says its number). */
-export const missesSoFar = (moves: readonly Pick<MoveRecord, "missNo">[]): number => Math.max(0, ...moves.map((m) => m.missNo ?? 0));
+const missesSoFar = (moves: readonly Pick<MoveRecord, "missNo">[]): number => Math.max(0, ...moves.map((m) => m.missNo ?? 0));
 
 /**
  * The status box on your own turn in a 50 v 50: "Your move.", and once your misses are used up, that the next one removes you
@@ -670,7 +670,7 @@ const FINAL_LINE = { one: "match.lineOne", boss: "match.lineBoss", duel: "match.
 type CutSettings = Pick<Settings, "roundsPerStage" | "firstStageRounds" | "stageRounds"> & Partial<Pick<Settings, "crowdCuts" | "crowdMoveLimit" | "openingMoves" | "crowdStageFrom">>;
 
 /** "4 v 4": a stage's size a side. */
-export const versus = (n: number) => t("match.sides", { a: n, b: n });
+const versus = (n: number) => t("match.sides", { a: n, b: n });
 
 /** Who's really left, both sides counted ("21 v 15", White first): ties at the line go through, so a stage can hold more than its plan. */
 export function sidesLeft(left: readonly Pick<Standing, "team">[]): string {

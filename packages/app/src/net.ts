@@ -122,7 +122,7 @@ export interface LobbyResult {
 }
 
 /** Whether a lobby is still open (`over`: its results are up), and your result in it once it's over. */
-export interface LobbyStatus {
+interface LobbyStatus {
   open: boolean;
   phase?: "waiting" | "playing" | "over";
   result?: LobbyResult;
@@ -144,7 +144,7 @@ export async function lobbyStatus(code: string, timeoutMs = 5000): Promise<Lobby
 const deviceKind = (): "phone" | "computer" => (typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches ? "phone" : "computer");
 
 /** This device's seat in a lobby (and its queue mode): kept to rejoin it, forgotten once you're done with it. */
-export const seatKey = (code: string) => `brc.lobby.${code.toUpperCase()}`;
+const seatKey = (code: string) => `brc.lobby.${code.toUpperCase()}`;
 export function hasSeat(code: string): boolean {
   try {
     return !!localStorage.getItem(seatKey(code));

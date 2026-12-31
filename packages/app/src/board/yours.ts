@@ -10,7 +10,7 @@
  */
 import { NO_MARKS, marksEmpty, type Premove, type UserMarks } from "./logic.ts";
 
-export interface Yours {
+interface Yours {
   /** Your premoves, first first. */
   queue: readonly Premove[];
   marks: UserMarks;

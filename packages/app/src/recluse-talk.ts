@@ -13,7 +13,7 @@ import { CHATTER, bossVoice } from "./speech.tsx";
  * come first. Driven by `useRecluseTalk` from the app's top, so it runs on whatever screen shows his fight.
  */
 export type TalkPhase = 1 | 2;
-export type TalkStage = "early" | "middle" | "late";
+type TalkStage = "early" | "middle" | "late";
 
 /** Which stage his chatter has reached, `playedMs` into a phase's play. */
 export function talkStage(phase: TalkPhase, playedMs: number): TalkStage {

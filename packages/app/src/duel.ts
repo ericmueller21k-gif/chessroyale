@@ -1086,7 +1086,7 @@ export class BotDuel implements DuelSession {
 }
 
 /** A town bot's game: the bot's name ("Tempo Tess (bot)") and its crate items, or a sidekick's face (an image's address). */
-export interface TownBotGame {
+interface TownBotGame {
   name: string;
   look: ItemLook | null;
   face?: string | null;
@@ -1094,7 +1094,7 @@ export interface TownBotGame {
 
 // ---------------- The queue ----------------
 
-export type DuelQueueState =
+type DuelQueueState =
   /** `delayUntil`: ranked's delayed queue (L1): the server pairs this search from then on (missing: now). */
   /** `lost`: the last ask got no answer (offline, the server silent): the search goes on, and the stage says "Reconnecting…" till one does. */
   | { kind: "searching"; since: number; delayUntil?: number; lost?: boolean }

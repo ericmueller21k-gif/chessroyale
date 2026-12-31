@@ -18,7 +18,7 @@ import { resetKingSpeech } from "./godKing.ts";
 import { t } from "./i18n/index.ts";
 
 /** What phase 2 uses of its match (NetMatch). */
-export interface OnlinePhase2Match {
+interface OnlinePhase2Match {
   myId(): string | null;
   /** A server time as this device's. */
   local(serverTime: number): number;

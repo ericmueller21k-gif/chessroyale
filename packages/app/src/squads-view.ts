@@ -63,7 +63,7 @@ export interface LocalMatch extends Omit<NetSquadsMatch, "boards"> {
  * name fits beside its clock in the phone's strip at 360 px.
  */
 export const SQUAD_NAMES = ["squads.nameRooks", "squads.nameKnights", "squads.nameBishops", "squads.nameQueens", "squads.nameKings", "squads.namePawns", "squads.nameTowers", "squads.nameCrowns"] as const;
-export const SQUAD_COLOURS = ["#ef4444", "#3b82f6", "#22c55e", "#eab308", "#a855f7", "#14b8a6", "#f97316", "#ec4899"] as const;
+const SQUAD_COLOURS = ["#ef4444", "#3b82f6", "#22c55e", "#eab308", "#a855f7", "#14b8a6", "#f97316", "#ec4899"] as const;
 export const squadName = (id: number | null | undefined) => (id == null ? "?" : t(SQUAD_NAMES[id % SQUAD_NAMES.length]!));
 export const squadColour = (id: number | null | undefined) => (id == null ? "#888" : (SQUAD_COLOURS[id % SQUAD_COLOURS.length] ?? "#888"));
 
@@ -111,7 +111,7 @@ export function sideIn(m: Pick<NetSquadsMatch, "sides">, playerId: string | null
 }
 
 /** A squad's seat (0-3) in a match (the rules' "player 1" is seat 0). */
-export function seatIn(m: Pick<NetSquadsMatch, "sides">, playerId: string | null): number {
+function seatIn(m: Pick<NetSquadsMatch, "sides">, playerId: string | null): number {
   const side = sideIn(m, playerId);
   return side === null ? -1 : m.sides[side].seats.indexOf(playerId!);
 }
@@ -318,8 +318,8 @@ function spanLess(from: number, to: number, windows: readonly (readonly [number,
 }
 
 /** Mercenary: the Time chips tapped on a board's move this half, and when they hold its squad's bank still (ms into the half). */
-export const chipsTapped = (m: Pick<LocalMatch, "current">, board: number) => (m.current?.chips ?? []).filter((c) => c.board === board);
-export const chipWindowsNow = (m: Pick<LocalMatch, "current" | "delayMs">, board: number, s: SquadsSettings = SQUADS): [number, number][] =>
+const chipsTapped = (m: Pick<LocalMatch, "current">, board: number) => (m.current?.chips ?? []).filter((c) => c.board === board);
+const chipWindowsNow = (m: Pick<LocalMatch, "current" | "delayMs">, board: number, s: SquadsSettings = SQUADS): [number, number][] =>
   chipWindows(chipsTapped(m, board).map((c) => c.at), freeMs(m, board), s.mercenary.chipSeconds * 1000);
 
 /**
@@ -418,7 +418,7 @@ export function squadClocks(clocks: readonly NetTeamClock[], matches: Iterable<L
 }
 
 /** The bracket match a squad is in now (playing, about to, or waiting for its opponent), else its last one. */
-export function squadMatch(bracket: readonly NetBracketMatch[], squadId: number): NetBracketMatch | null {
+function squadMatch(bracket: readonly NetBracketMatch[], squadId: number): NetBracketMatch | null {
   const mine = bracket.filter((b) => b.squads.includes(squadId));
   return mine.find((b) => b.state !== "over") ?? mine[mine.length - 1] ?? null;
 }
@@ -606,7 +606,7 @@ export function itemText(item: MercItem, s: SquadsSettings = SQUADS): { name: st
 }
 
 /** One item in a squad's shop: its price now, how many are in the cart, the round's cap, and whether one can be bought. */
-export interface ShopRow {
+interface ShopRow {
   item: MercItem;
   price: number;
   count: number;

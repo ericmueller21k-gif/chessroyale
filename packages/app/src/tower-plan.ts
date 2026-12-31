@@ -4,7 +4,7 @@ import { t } from "./i18n/index.ts";
 import { fromServer } from "./i18n/server-line.ts";
 
 /** What READY or START asks first (your own climb ends, or goes back floors, or turns into a squad climb), or null. */
-export interface PlanAsk {
+interface PlanAsk {
   heading: string;
   note: string;
   /** The squad heads-up (Dec 4): shown with its "Don't show this again" box, and only while it's due (tower.ts squadHeadsUp). */

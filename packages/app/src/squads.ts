@@ -91,7 +91,7 @@ export async function squadsStatus(code: string): Promise<{ open: boolean; phase
 }
 
 /** The answer to PLAY (the Squads queue) and a test lobby: a lobby's code, or why not. */
-export type SquadsSeatAnswer = { code: string } | { error: string } | { banned: true } | { busy: true; waitSeconds: number };
+type SquadsSeatAnswer = { code: string } | { error: string } | { banned: true } | { busy: true; waitSeconds: number };
 
 /**
  * PLAY in Squads: the solo queue (the matchmaker seats you in a lobby filling up; bots fill the rest after the fill
@@ -147,7 +147,7 @@ export async function squadsTestLobby(start: "votes" | "relay" | "pairs" | "fina
  * A note for the screen, shown for a moment: a choice or block refused (the rules' reason, in words: `kind` "no"), or
  * news (a block placed or lifted, a token refunded: "news").
  */
-export interface SquadsNote {
+interface SquadsNote {
   /** (Read as it's drawn: a message can come before the match's words are here.) */
   text: () => string;
   at: number;
@@ -155,7 +155,7 @@ export interface SquadsNote {
 }
 
 /** A short banner over one board of one match (both squads see it). */
-export interface SquadsBanner {
+interface SquadsBanner {
   key: string;
   board: number;
   text: () => string;
@@ -1069,7 +1069,7 @@ export class SquadsClient {
 
 
 /** A block's identity on screen (its arrow's beat is kept by it). */
-export const blockKey = (b: Pick<SquadsBlock, "board" | "move">) => `${b.board}/${b.move}`;
+const blockKey = (b: Pick<SquadsBlock, "board" | "move">) => `${b.board}/${b.move}`;
 
 /** Why a block was lifted, in words. */
 const LIFTED: Record<BlockLift, Key> = { impossible: "squads.liftedImpossible", check: "squads.liftedCheck", no_move: "squads.liftedNoMove", mate: "squads.liftedMate" };
@@ -1113,7 +1113,7 @@ export function crowdMates(lobby: string | undefined): ReadonlySet<string> {
  * A party's kind: Squads', Boss Battle's (docs/decisions/2026-10-30-boss-party.md; /api/boss/party) or 50 v 50's (Nov 16,
  * docs/decisions/2026-11-16-crowd-party.md; /api/crowd/party: friends in by invite only).
  */
-export type PartyKind = "squads" | "boss" | "crowd" | "tower";
+type PartyKind = "squads" | "boss" | "crowd" | "tower";
 const partyStoreName = (kind: PartyKind) => (kind === "boss" ? "bossparty" : kind === "crowd" ? "crowdparty" : kind === "tower" ? "towerparty" : "party");
 const partyKey = (code: string, kind: PartyKind = "squads") => `brc.${partyStoreName(kind)}.${code.toUpperCase()}`;
 const partyCurrentKey = (kind: PartyKind) => `brc.${partyStoreName(kind)}.current`;

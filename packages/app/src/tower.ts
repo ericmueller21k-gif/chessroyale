@@ -457,7 +457,7 @@ let device: string | null = null;
  * the fight and answers it back, so a retry whose first answer was lost knows the floor is this device's own (floorPlan). No storage: one
  * for as long as the page is open.
  */
-export function deviceId(): string {
+function deviceId(): string {
   if (device) return device;
   try {
     const had = localStorage.getItem(DEVICE_KEY);
@@ -541,7 +541,7 @@ export function saveKept(k: KeptFloor): void {
   }
 }
 
-export function clearKept(): void {
+function clearKept(): void {
   try {
     localStorage.removeItem(KEY);
   } catch {
@@ -800,7 +800,7 @@ export interface FloorEntry {
 }
 
 /** What asking for the floor gave: a floor to go into, a question first (`resting`, `elsewhere`, `broken`: start a new run), or why not. */
-export type FloorAsk = { kind: "entry"; entry: FloorEntry } | { kind: "resting" | "elsewhere"; start: FloorStart } | { kind: "broken" } | { kind: "error"; message: string };
+type FloorAsk = { kind: "entry"; entry: FloorEntry } | { kind: "resting" | "elsewhere"; start: FloorStart } | { kind: "broken" } | { kind: "error"; message: string };
 
 /** The run's floor started (or the one under way answered) and what it means here (floorPlan): as the floor room's board comes up. */
 export async function askFloor(best: number, kind: RunKind = "solo"): Promise<FloorAsk> {
@@ -846,7 +846,7 @@ export async function enterTowerFloor(e: FloorEntry): Promise<boolean> {
 // ---------------- A party's floor on this device (Nov 20) ----------------
 
 /** A party floor's match room on this device: its code, and the run's strip (so a reload in its match is still the tower's). */
-export interface KeptPartyFloor extends TowerStripInfo {
+interface KeptPartyFloor extends TowerStripInfo {
   lobby: string;
 }
 const PARTY_KEY = "brc.tower.partyFloor";
