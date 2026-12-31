@@ -4427,7 +4427,7 @@ export function App() {
           {noTower ? (
             <div class="tower-space" aria-hidden="true" />
           ) : (
-          <aside class="tower-side">
+          <aside class={`tower-side${isCrowdFifty(match) ? " of-fifty" : ""}`}>
             <SideTower match={match} />
           </aside>
           )}
