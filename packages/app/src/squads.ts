@@ -1,6 +1,6 @@
 import { deviceNow } from "./device-time.ts";
 import { LEAVING, MATCH_LINK, SQUADS, type BossDifficultyId, type ItemLook, type MercItem } from "@chessroyale/core";
-import { toSan, type MoveScore } from "@chessroyale/chess";
+import { toSan, type MoveScore, type UciEngine } from "@chessroyale/chess";
 import {
   SQUADS_PROTOCOL,
   type Colour,
@@ -368,6 +368,15 @@ export class SquadsClient {
   nameOf(id: string): string {
     return this.lobby?.players.find((p) => p.id === id)?.name ?? "?";
   }
+  /** This page was opened on the lobby's results (reloaded there): what you earned shows as it ended, never counted up again (Dec 31). */
+  backAtEnd = false;
+  /**
+   * A match is decided and its last move is still being shown (the server closes the match as that half is played, its placements with it): the
+   * final's, before the results; your squad's, before the knocked-out card. Both came over the move itself until Dec 31.
+   */
+  landing(of: (m: LocalMatch) => boolean): boolean {
+    return [...this.matches.values()].some((m) => m.state === "show" && !!m.result && m.result.winner !== null && of(m));
+  }
   /** A bot is playing this seat now: a bot's own, or a person's it took over (until they're back). */
   botPlays(id: string): boolean {
     const p = this.lobby?.players.find((x) => x.id === id);
@@ -665,6 +674,7 @@ export class SquadsClient {
         this.unheard = this.mine;
         break;
       case "lobby":
+        if (!this.lobby && msg.lobby.phase === "results") this.backAtEnd = true;
         this.lobby = this.localLobby(msg.lobby);
         if (msg.lobby.clocks.length) this.clocks = this.lobby.clocks;
         this.wallets = this.lobby.wallets;
@@ -709,6 +719,7 @@ export class SquadsClient {
         for (const b of m.placed) m.blockAt[blockKey(b)] ??= Date.now();
         this.serverChoices(m, msg.visible, msg.locked);
         this.matches.set(m.key, m);
+        this.holdArmageddon(m);
         // (Back after a drop with a choice the server doesn't have: again, as `mine` still says.)
         const again = this.unheard;
         if (again?.key === m.key) {
@@ -905,6 +916,20 @@ export class SquadsClient {
     this.banners = { ...this.banners, [bannerKey(b.key, b.board)]: b };
   }
 
+  /** A drawn final's last move is shown before Armageddon comes over it: the time to pick a color begins once it has been (the server's `until`). */
+  private holdArmageddon(m: LocalMatch) {
+    if (m.state !== "armageddon" || !m.armageddonChoice) return;
+    const wait = m.armageddonChoice.until - SQUADS.armageddonIntroSeconds * 1000 - Date.now();
+    if (wait <= 0) return;
+    m.state = "show";
+    setTimeout(() => {
+      const now = this.matches.get(m.key);
+      if (now?.state !== "show" || !now.armageddonChoice) return;
+      this.matches.set(m.key, { ...now, state: "armageddon" });
+      this.emit();
+    }, wait);
+  }
+
   /** A half has been played: its moves join each board's list (checked against the server's count; "sync" if off). */
   private onHalf(msg: Extract<SquadsServerMessage, { t: "half" }>) {
     const had = this.matches.get(msg.key);
@@ -1027,7 +1052,8 @@ export class SquadsClient {
   // ---------------- Bot work on this device ----------------
 
   private work: { id: string; fen: string; n: number; nodes: number }[] = [];
-  private working = false;
+  /** The engines searching now. One that has gone silent never leaves; the others work on (Dec 31: it stopped them all). */
+  private readonly busy = new Set<object>();
   /** Bot-work jobs this device has answered (tests read it). */
   botAnswers = 0;
 
@@ -1043,27 +1069,22 @@ export class SquadsClient {
 
   /** The lobby's bot work: each job's top moves at its depth (the same on every device), on every engine at once. */
   private async runWork() {
-    if (this.working) return;
-    this.working = true;
-    try {
-      const engines = await enginePool();
-      await Promise.all(
-        engines.map(async (engine) => {
-          for (let job = this.work.shift(); job; job = this.work.shift()) {
-            if (this.closed) return;
-            const top: MoveScore[] | null = await engine.topMovesAt(job.fen, job.n, job.nodes).catch(() => null);
-            // (No answer: another device's stands, or the lobby's quick look.)
-            if (top?.length) this.botAnswers++;
-            if (top?.length) this.send({ t: "botTop", id: job.id, top: top.map((x) => ({ move: x.move, expected: x.expected, ...(x.mate !== undefined ? { mate: x.mate } : {}), ...(x.reply ? { reply: x.reply } : {}) })) });
-          }
-        }),
-      );
-    } catch {
-      // No engine: the work goes elsewhere.
-    } finally {
-      this.working = false;
-      if (this.work.length && !this.closed) void this.runWork();
+    // (No engine: the work goes elsewhere.)
+    const engines = await enginePool().catch(() => []);
+    for (const engine of engines) if (!this.busy.has(engine)) void this.workOn(engine);
+  }
+
+  /** One engine's share: the next job as long as there is one. */
+  private async workOn(engine: UciEngine) {
+    this.busy.add(engine);
+    for (let job = this.work.shift(); job && !this.closed; job = this.work.shift()) {
+      const top: MoveScore[] | null = await engine.topMovesAt(job.fen, job.n, job.nodes).catch(() => null);
+      // (No answer: another device's stands, or the lobby's quick look.)
+      if (!top?.length) continue;
+      this.botAnswers++;
+      this.send({ t: "botTop", id: job.id, top: top.map((x) => ({ move: x.move, expected: x.expected, ...(x.mate !== undefined ? { mate: x.mate } : {}), ...(x.reply ? { reply: x.reply } : {}) })) });
     }
+    this.busy.delete(engine);
   }
 
   /** Your side in a match (null: watching). */

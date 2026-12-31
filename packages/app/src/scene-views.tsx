@@ -977,6 +977,8 @@ function SquadsScene({ out = false }: { out?: boolean }) {
   const [client] = useState(() => {
     const c = squadsLobby(out ? "bracket" : "results");
     c.placed = out ? { squadId: 0, placement: 5, coins: 15, crates: 0, recorded: true } : { squadId: 0, placement: 2, coins: 40, crates: 1, recorded: true };
+    // (`&reloaded`: reloaded on the results.)
+    c.backAtEnd = new URLSearchParams(location.search).has("reloaded");
     sceneGame(c.placed, sampleXp(true), { mode: "squads" as ShownModeRank["mode"], counted: true, rp: 12, rank: goldRank(12) });
     return c;
   });
