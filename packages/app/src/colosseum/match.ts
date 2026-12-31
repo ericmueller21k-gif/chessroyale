@@ -22,6 +22,8 @@ export const FLOOR = {
   /** The search for a bot's move and for the eval bar (Stockfish's nodes: a low depth, quick on a phone). */
   moveNodes: 20_000,
   evalNodes: 12_000,
+  /** A move the engine still hasn't given this long past its time: it's taken as gone, and a fresh one is started (floor-engine.ts). */
+  lateMs: 5_000,
 } as const;
 
 /** The bots who play on the floor: the town's bots Stockfish can play at their rating (UCI_Elo starts at 1320). */

@@ -49,7 +49,8 @@ links Eric's notes); this page is what's built.
   it closes, plays each bot at its rating and gives the eval bar its number (12,000 nodes). A bot thinks 0.4 to 5 s a
   move (less when its clock runs low). Mate, a draw by the rules, a flag or 240 plies ends a game; the next starts 5 s
   later with two other bots. The big pieces slide (0.45 s, a little hop), a captured one goes as the slide lands. No
-  engine (it failed to load): random legal moves, no eval.
+  engine (it failed to load): random legal moves, no eval. One that goes silent (Dec 31): a random legal move `FLOOR.lateMs` (5 s) past
+  its time, and a fresh engine from then on (`test/colosseum-engine.test.ts`).
 - **The gear's Pieces: Pixel, 3D or 2D** (Nov 1; it replaces Oct 30's "3D pieces" on/off). A tap steps through them; **Pixel**
   is the default; the choice is remembered on this device (`colosseum-pieces`), and anyone who had "3D pieces" on (and has
   chosen nothing since) gets 3D (`pieceStyleOf`). Changing it redraws at once. Decision:
