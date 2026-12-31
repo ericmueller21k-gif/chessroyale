@@ -62,7 +62,7 @@ test("the bars and the board's clock stay off the squares, and the clock stays t
   const where = JSON.stringify(f);
   const [above, below] = f.bars;
   expect(f.bars, where).toHaveLength(2);
-  expect(above!.height, where).toBeGreaterThanOrEqual(5);
+  expect(above!.height, where).toBeGreaterThanOrEqual(4); // (--timer-bar-h, 4 px since Dec 30.)
   expect(above!.bottom, where).toBeLessThanOrEqual(f.board!.top + 1);
   expect(below!.top, where).toBeGreaterThanOrEqual(f.board!.bottom - 1);
   expect(f.clock, where).not.toBeNull();

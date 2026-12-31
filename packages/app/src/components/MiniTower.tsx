@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { TOWER_PARTY } from "@chessroyale/core";
 import { cutLabel, myTeam, roundLive, scoreDp, towerView, type GameView, type TeamPick } from "../game.ts";
 import { LeaderboardSheet } from "./LeaderboardSheet.tsx";
 import { RaceTower } from "./RaceTower.tsx";
@@ -10,17 +11,18 @@ import { t, type Key } from "../i18n/index.ts";
 
 const ROW = 22;
 const HEAD = 18;
-/** The shortest a Hidden Boss room's row gets when its four share the box (TowerFit, MiniTower): its 12 px text with room. */
+/** The shortest a party's row gets when its four share the box (TowerFit, MiniTower): its 12 px text with room. */
 const PARTY_MIN = 16;
 
 /**
  * A Hidden Boss room's row height (Eric, Dec 6: "you can never have more than 4 players ... make it so that white space isn't there"):
  * its rows, someone who left included, share the box's height under the header, so nothing is empty under them and the rows never
- * change as players leave or bots take seats. 0: not his room, or a box too short for every row at PARTY_MIN (the rows that fit then).
+ * change as players leave or bots take seats. A Battle Tower party's four share theirs too, no taller than any list's row: a small
+ * phone's box is a little short of four. `party`: his room. 0: more players, or a box too short for every row at PARTY_MIN (the rows that fit then).
  */
 function partyRowFor(party: boolean, space: number, rows: number): number {
-  if (!party || !rows) return 0;
-  const row = Math.floor((space - HEAD) / rows);
+  if (!rows || rows > TOWER_PARTY.max) return 0;
+  const row = Math.min(party ? Infinity : ROW, Math.floor((space - HEAD) / rows));
   return row >= PARTY_MIN ? row : 0;
 }
 
@@ -198,7 +200,7 @@ export function TowerFit({ match, floats, onOpen }: { match: GameView; floats?: 
   const all = partyRow > 0;
   const keep = all ? undefined : pickRows(alive.length, rank, view.cutoff, (k) => towerHeight(k, view.cutoff, alive.length) <= Math.max(space, HEAD + ROW));
   return (
-    <div class={`bp-tower${all ? " bp-party" : ""}`} ref={body} onClick={onOpen}>
+    <div class={`bp-tower${party && all ? " bp-party" : ""}`} ref={body} onClick={onOpen}>
       <RaceTower standings={view.standings} cutoff={view.cutoff} mini keep={keep} row={all ? partyRow : undefined} room={party} done={roundLive(match) ? match.done : undefined} cutLabel={cutLabel(match)} floats={floats} dp={scoreDp(match.settings)} />
     </div>
   );
