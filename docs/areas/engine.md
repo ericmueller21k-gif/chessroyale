@@ -15,8 +15,6 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   deterministic (`reports/judge-determinism.md`). Home warms one worker (`warmEngine`); the rest of the pool starts when
   play is near: a match, the queue, the boss menu, Squads, 1 v 1 (`App.tsx`, `playNear`; Nov 10, phone load). A device
   searches each position's top moves once outside a boss battle: `TopMovesCache` (`runner-tools.ts`) keeps every search it starts until the next round's prefetch leaves the position out (Dec 23).
-  In a 50 v 50 the searches over the bots' picks, the re-check too, are made as soon as the bots have picked, on the device's second engine
-  (`ScoreCache`, Dec 31; online `NetMatch.ahead`, solo `MatchRunner.ahead`): reused only for the same position, moves and nodes. One engine: as before.
   A worker that never starts holds nothing up (Dec 23): `DEVICE_ENGINES.startLateMs` after the first, the pool is those that started; none
   by `giveUpMs` (longer while the file is still downloading), it's refused, and a battle's start says "Couldn't load the game".
 - **The best move is the highest-scored pick** (`docs/decisions/2026-10-16-the-best-move-is-the-highest-scored.md`):
