@@ -170,7 +170,7 @@ function View({ demo }: { demo: CrowdDemo }) {
         <Screen demo={demo} />
       ) : (
         <div class={`arena crowd-tut${demo.arriving ? " arriving" : ""}${demo.bannerPast ? " banner-past" : ""}`}>
-          <aside class="tower-side">
+          <aside class="tower-side of-fifty">
             {wide && (
               <>
                 {v.teamLabel && <div class="tower-team">{v.teamLabel}</div>}

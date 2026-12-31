@@ -263,7 +263,7 @@
   --field-h: 44px;
 }
 /* (The locker's first row, all under the card, isn't drawn: its edges would show round the card's.) */
-.trade-line:has(> .trade-check) ~ .trade-locker > :nth-child(-n + 4) {
+.trade-line:has(> .trade-check) ~ .trade-locker > :is(.trade-cell, .trade-empty):nth-child(-n + 4) {
   visibility: hidden;
 }
 .trade-check-line {
@@ -287,7 +287,7 @@
   .trade-check-send {
     grid-column: auto;
   }
-  .trade-line:has(> .trade-check) ~ .trade-locker > :nth-child(5) {
+  .trade-line:has(> .trade-check) ~ .trade-locker > :is(.trade-cell, .trade-empty):nth-child(5) {
     visibility: hidden;
   }
 }

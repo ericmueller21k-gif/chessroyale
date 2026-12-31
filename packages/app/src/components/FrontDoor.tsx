@@ -21,7 +21,7 @@ import { closeInner } from "../back-steps.ts";
 export function Logo({ onClick }: { onClick?: () => void }) {
   const inner = (
     <>
-      Hun<span>Chess</span>
+      Hun<span class="fd-logo-chess">Chess</span>
       <sup class="fd-tm">™</sup>
     </>
   );
