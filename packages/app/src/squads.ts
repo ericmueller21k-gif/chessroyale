@@ -1049,7 +1049,8 @@ export class SquadsClient {
       const engines = await enginePool();
       await Promise.all(
         engines.map(async (engine) => {
-          for (let job = this.work.shift(); job; job = this.work.shift()) {
+          // (An engine given up, uci.ts `gone`, takes no more: it would refuse the rest at once.)
+          for (let job = this.work.shift(); job; job = engine.gone ? undefined : this.work.shift()) {
             if (this.closed) return;
             const top: MoveScore[] | null = await engine.topMovesAt(job.fen, job.n, job.nodes).catch(() => null);
             // (No answer: another device's stands, or the lobby's quick look.)

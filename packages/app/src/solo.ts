@@ -12,7 +12,7 @@ import { play, warmQuestSounds, warmSounds } from "./sound.ts";
 import { trackCamo } from "./camo.ts";
 import { hintsFrom, whiteExpected } from "./hints.ts";
 import { RoundProgress } from "./progress.ts";
-import { ownEngine, pauseEngines, warmEngineServer, withServerRecheck } from "./engine.ts";
+import { SEARCHES, ownEngine, pauseEngines, warmEngineServer, withServerRecheck, withSpares } from "./engine.ts";
 import { bossOnScreen, isCrowdFifty, moveRecordFrom, type GroupReveal } from "./game.ts";
 import { kingSay, resetKingSpeech } from "./godKing.ts";
 import { sayMove } from "./champion-reacts.ts";
@@ -20,7 +20,7 @@ import { CRITICAL, LOW, NORMAL, bossVoice } from "./speech.tsx";
 import { SoloLobbyChat } from "./chat.ts";
 import { account } from "./account.ts";
 import { steadyBots } from "./first-games.ts";
-import { crumb } from "./problems.ts";
+import { crash, crumb } from "./problems.ts";
 import { engineMoveAllowed, maiaAllowed, soloBrain, winFormAllowed } from "./boss-brain.ts";
 import { adminTools } from "./admin-tools.ts";
 import { prefetchMaia, startMaia } from "./maia.ts";
@@ -183,7 +183,8 @@ export class SoloMatch implements GameView {
       this.raidSide = "w";
       this.forceLastStand = false;
     }
-    this.engines = (this.script ? [this.script.engine] : engines).map((e) => whileOn(e, () => this.stopped));
+    // (An engine given up mid-battle (uci.ts): the next does its work. None left: the page to reload, and a kept battle goes on from there.)
+    this.engines = (this.script ? [this.script.engine] : withSpares(engines, (e) => !this.stopped && crash(e))).map((e) => whileOn(e, () => this.stopped));
     if (baseSettings.raid && !raidBots) this.baseSettings = { ...baseSettings, ...BOSS_ALONE_SCORING, bossNoStrikes: true, hollowBulbs: true, ...(baseSettings.bossMatchClockSeconds ? matchClockSettings(baseSettings.bossMatchClockSeconds) : baseSettings.bossAloneClock ? bossClockSettings(baseSettings) : {}) };
     // (Match challenges, Dec 18: a boss battle's three, named by its settings so a resumed battle keeps them.)
     if (baseSettings.raid && baseSettings.matchChallenges?.length) {
@@ -2947,8 +2948,6 @@ function record<T>(v: unknown, ok: (x: unknown) => x is T): Record<string, T> {
   return v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, T] => ok(e[1]))) : {};
 }
 
-/** The engine's searches (a stopped match's are never sent: whileOn). */
-const SEARCHES = new Set<PropertyKey>(["topMoves", "topMovesAt", "scoreMoves", "scoreMovesAt", "analyse", "playAtElo"]);
 /** `e` while `stopped()` is false; after, its searches wait forever (never sent to its worker), so whatever awaits one ends there. */
 function whileOn<E extends object>(e: E, stopped: () => boolean): E {
   return new Proxy(e, {

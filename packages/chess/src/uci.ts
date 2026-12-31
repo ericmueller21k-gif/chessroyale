@@ -4,7 +4,7 @@
  * fixed budget give the same numbers everywhere.
  */
 
-import { ENGINE_MAX_ELO, ENGINE_MIN_ELO } from "@chessroyale/core";
+import { DEVICE_ENGINES, ENGINE_MAX_ELO, ENGINE_MIN_ELO } from "@chessroyale/core";
 import { isChess960Fen } from "./chess960.ts";
 import { applyMove, gameEnd, kingAttacked } from "./rules.ts";
 
@@ -14,7 +14,8 @@ export interface UciTransport {
   close(): void;
   /**
    * Ends the engine's process now; a fresh one starts with the next command (a browser's Web Worker: its WebAssembly
-   * memory is freed meanwhile). Optional: a transport without it can't be paused (UciEngine.pause only holds its work).
+   * memory is freed meanwhile), and none of the old one's lines come any more. Optional: a transport without it can't be paused
+   * (UciEngine.pause only holds its work), nor started again when it goes silent (UciEngine.work).
    */
   restart?(): void;
 }
@@ -201,7 +202,18 @@ function settlesWithin(p: Promise<unknown>, ms: number): Promise<boolean> {
 /** The speed check's position: a quiet Italian middlegame. */
 const SPEED_FEN = "r1bq1rk1/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 4 6";
 
+/** An engine gone silent, started afresh and silent again: it refuses every search from there on (UciEngine.gone). */
+export class EngineGone extends Error {}
+
+/** How long a search of `nodes`, or of `moveMs` at most, may be silent (DEVICE_ENGINES). */
+const silentMs = (nodes: number, moveMs = Infinity) => Math.min(Math.max(DEVICE_ENGINES.silentMs, (2 * nodes * 1000) / DEVICE_ENGINES.slowNps), moveMs + DEVICE_ENGINES.silentMs);
+
 export class UciEngine {
+  /** Whether this engine was given up (EngineGone): another is needed. */
+  gone = false;
+  private closed = false;
+  /** This job is its second try, on a fresh process. */
+  private again = false;
   private listeners: ((line: string) => void)[] = [];
   private queue: Promise<unknown> = Promise.resolve();
   /** Whether UCI_Chess960 is on in the engine now (off from the start, as Stockfish starts). */
@@ -216,18 +228,41 @@ export class UciEngine {
     });
   }
 
-  private until(predicate: (line: string) => boolean): Promise<string[]> {
-    return new Promise((resolve) => {
+  /**
+   * The lines up to the one `predicate` takes. `quietMs`: refused (EngineGone) after that long without any line, counted in seconds this
+   * page was awake (a phone asleep stops the engine and the count alike); a closed engine's wait just ends.
+   */
+  private until(predicate: (line: string) => boolean, quietMs = Infinity): Promise<string[]> {
+    return new Promise((resolve, reject) => {
       const lines: string[] = [];
+      let quiet = 0;
+      let tick: ReturnType<typeof setInterval> | undefined;
+      const stop = () => {
+        clearInterval(tick);
+        this.listeners.splice(this.listeners.indexOf(listener), 1);
+      };
       const listener = (line: string) => {
         lines.push(line);
+        quiet = 0;
         if (predicate(line)) {
-          this.listeners.splice(this.listeners.indexOf(listener), 1);
+          stop();
           resolve(lines);
         }
       };
       this.listeners.push(listener);
+      if (quietMs < Infinity)
+        tick = setInterval(() => {
+          if (this.closed) return clearInterval(tick);
+          if ((quiet += 1000) < quietMs) return;
+          stop();
+          reject(new EngineGone("the engine went silent"));
+        }, 1000);
     });
+  }
+
+  /** `until` within a search's job (`work`): silent too long, refused (never on a transport that can't restart). */
+  private answer(predicate: (line: string) => boolean, nodes = 0, moveMs?: number): Promise<string[]> {
+    return this.until(predicate, this.transport.restart ? Math.max(silentMs(nodes, moveMs), this.again ? DEVICE_ENGINES.silentAgainMs : 0) : Infinity);
   }
 
   /** Runs jobs one at a time; UCI engines handle one search at once. */
@@ -235,6 +270,37 @@ export class UciEngine {
     const next = this.queue.then(job, job);
     this.queue = next.catch(() => undefined);
     return next;
+  }
+
+  /**
+   * A search's job, one at a time. If the engine goes silent in it (its worker died, which says nothing: before, the search was waited for
+   * forever, and everything after it), a fresh one starts, set up as the first was, and does the whole job again: the same commands to an
+   * engine with a cleared hash, so the same numbers. Silent again, or it doesn't start: the engine is `gone`.
+   */
+  private work<T>(job: () => Promise<T>): Promise<T> {
+    return this.serial(async () => {
+      if (this.gone) throw new EngineGone("the engine is gone");
+      try {
+        return await job();
+      } catch (e) {
+        if (!(e instanceof EngineGone)) throw e;
+      }
+      this.again = true;
+      try {
+        this.transport.restart!();
+        this.chess960 = false;
+        if (!(await settlesWithin(this.handshake(), DEVICE_ENGINES.silentAgainMs))) throw new EngineGone("the engine didn't start again");
+        return await job();
+      } catch (e) {
+        if (e instanceof EngineGone) {
+          this.gone = true;
+          this.transport.restart!();
+        }
+        throw e;
+      } finally {
+        this.again = false;
+      }
+    });
   }
 
   async init(): Promise<void> {
@@ -249,7 +315,10 @@ export class UciEngine {
     this.transport.send("setoption name UCI_ShowWDL value true");
     this.transport.send(`setoption name Hash value ${this.options.hashMb}`);
     this.transport.send("setoption name Threads value 1");
-    await this.ready();
+    // (No limit of its own, here or above: whoever starts an engine has theirs.)
+    const ready = this.until((l) => l === "readyok");
+    this.transport.send("isready");
+    await ready;
   }
 
   /**
@@ -278,13 +347,16 @@ export class UciEngine {
         // one more readyok, which only lets someone's wait for one end early. Harmless.)
         revive?.();
         restart();
-        await this.handshake();
+        // (Silent still: given up, so the work that waited is refused rather than held forever.)
+        if (await settlesWithin(this.handshake(), Math.max(reviveMs, DEVICE_ENGINES.silentAgainMs))) return;
+        this.gone = true;
+        restart();
       });
     });
   }
 
   private async ready(): Promise<void> {
-    const r = this.until((l) => l === "readyok");
+    const r = this.answer((l) => l === "readyok");
     this.transport.send("isready");
     await r;
   }
@@ -312,7 +384,7 @@ export class UciEngine {
     this.transport.send(`setoption name MultiPV value ${multipv}`);
     await this.ready();
     this.setPosition(fen);
-    const done = this.until((l) => l.startsWith("bestmove"));
+    const done = this.answer((l) => l.startsWith("bestmove"), nodes);
     this.transport.send(
       `go nodes ${nodes}` + (searchMoves?.length ? ` searchmoves ${searchMoves.join(" ")}` : ""),
     );
@@ -327,7 +399,7 @@ export class UciEngine {
   scoreMoves(fen: string, moves: readonly string[]): Promise<MoveScore[]> {
     // Sorted so the same set of moves always gives the same search, whoever asks.
     const unique = [...new Set(moves)].sort();
-    return this.serial(async () => {
+    return this.work(async () => {
       // (A position Stockfish refuses: no scores, rather than made-up ones for the positions after its moves.)
       if (!unique.length || stockfishRefuses(fen)) return [];
       const found = await this.search(fen, unique.length, unique);
@@ -343,7 +415,7 @@ export class UciEngine {
    */
   scoreMovesAt(fen: string, moves: readonly string[], nodes: number): Promise<MoveScore[]> {
     const unique = [...new Set(moves)].sort();
-    return this.serial(async () => (unique.length ? this.search(fen, unique.length, unique, nodes) : []));
+    return this.work(async () => (unique.length ? this.search(fen, unique.length, unique, nodes) : []));
   }
 
   /**
@@ -362,7 +434,7 @@ export class UciEngine {
 
   /** Top N moves with the mover's expected score after each (for bots). */
   topMoves(fen: string, n: number): Promise<MoveScore[]> {
-    return this.serial(() => this.search(fen, n));
+    return this.work(() => this.search(fen, n));
   }
 
   /**
@@ -370,7 +442,7 @@ export class UciEngine {
    * (searchmoves: the hippo gardener's plants leave some out, the search's shape otherwise the same).
    */
   topMovesAt(fen: string, n: number, nodes: number, moves?: readonly string[]): Promise<MoveScore[]> {
-    return this.serial(() => this.search(fen, n, moves, nodes));
+    return this.work(() => this.search(fen, n, moves, nodes));
   }
 
   /**
@@ -379,7 +451,7 @@ export class UciEngine {
    * a second search restricted to those moves.
    */
   analyse(fen: string, moves: readonly string[] = [], topN = 1): Promise<Analysis> {
-    return this.serial(async () => {
+    return this.work(async () => {
       const top = await this.search(fen, Math.max(1, topN));
       if (!top.length) throw new Error(`No legal moves in ${fen}`);
       const have = new Set(top.map((m) => m.move));
@@ -399,7 +471,7 @@ export class UciEngine {
    * phase 2, four boards on a phone); the search stops at whichever limit comes first.
    */
   playAtElo(fen: string, elo: number, nodes = this.options.nodes, moveMs?: number): Promise<string> {
-    return this.serial(async () => {
+    return this.work(async () => {
       const refused = stockfishRefuses(fen);
       if (refused) throw new Error(`No move in ${fen}: Stockfish refuses it (${refused})`);
       this.transport.send("ucinewgame");
@@ -408,7 +480,7 @@ export class UciEngine {
       this.transport.send(`setoption name UCI_Elo value ${Math.round(Math.max(ENGINE_MIN_ELO, Math.min(ENGINE_MAX_ELO, elo)))}`);
       await this.ready();
       this.setPosition(fen);
-      const done = this.until((l) => l.startsWith("bestmove"));
+      const done = this.answer((l) => l.startsWith("bestmove"), nodes, moveMs);
       this.transport.send(`go nodes ${nodes}` + (moveMs ? ` movetime ${Math.max(1, Math.round(moveMs))}` : ""));
       const lines = await done;
       this.transport.send("setoption name UCI_LimitStrength value false");
@@ -424,12 +496,12 @@ export class UciEngine {
    * speed check when it joins a lobby, so the lobby gives faster devices more of the judging).
    */
   speed(nodes: number): Promise<number> {
-    return this.serial(async () => {
+    return this.work(async () => {
       this.transport.send("ucinewgame");
       this.transport.send("setoption name MultiPV value 1");
       await this.ready();
       this.setPosition(SPEED_FEN);
-      const done = this.until((l) => l.startsWith("bestmove"));
+      const done = this.answer((l) => l.startsWith("bestmove"), nodes);
       const t = performance.now();
       this.transport.send(`go nodes ${nodes}`);
       await done;
@@ -438,6 +510,7 @@ export class UciEngine {
   }
 
   close(): void {
+    this.closed = true;
     try {
       this.transport.send("quit");
     } catch {

@@ -1487,7 +1487,8 @@ export class NetMatch implements GameView {
       let next = 0;
       await Promise.all(
         engines.map(async (engine) => {
-          while (next < list.length) {
+          // (An engine given up, uci.ts `gone`, takes no more: it would refuse the rest at once.)
+          while (next < list.length && !engine.gone) {
             const job = list[next++]!;
             // (No answer: the lobby gives the job to someone else, or has the engine server do it.)
             await work(engine, job).catch(() => undefined);
