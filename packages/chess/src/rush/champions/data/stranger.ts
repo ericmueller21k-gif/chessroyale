@@ -7,9 +7,13 @@ export const STRANGER: ChampionDef = {
   name: "The Stranger",
   cost: 8,
   passive: {
-    name: "Frostfire", text: "He freezes one piece of theirs, and then it burns.", every: s(4),
+    name: "Frostfire", text: "He freezes one piece of theirs, and when the ice breaks it burns.", every: s(4),
     parts: [
-      { do: "touch", look: "frostfire", pick: { who: "theirs", ranks: 6 }, each: [{ do: "status", status: "frozen", steps: s(1) }, { do: "status", status: "burning", steps: s(2.5), power: 1 }] },
+      {
+        do: "field", look: "frostfire", place: { at: "piece", pick: { who: "theirs", ranks: 6 } }, size: [350, 350], steps: s(1), who: "theirs",
+        each: [{ do: "status", status: "frozen", steps: s(1) }],
+        then: [{ do: "touch", pick: { who: "theirs", by: "him", reach: 700 }, each: [{ do: "status", status: "burning", steps: s(2.5), power: 1 }] }],
+      },
     ],
   },
   ult: {

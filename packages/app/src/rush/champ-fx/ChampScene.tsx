@@ -8,7 +8,7 @@
  *   at=<ms>              stands still that long after it began, for a picture. `window.__rushChamp(ms)` does the same, a frame at a time
  */
 import { useEffect, useRef, useState } from "preact/hooks";
-import { CHAMPIONS, FILES, RANKS, SQUARE, step, TICK_MS, type Battle, type Side } from "@chessroyale/chess/rush";
+import { CHAMPIONS, FILES, RANKS, SQUARE, step, TICK_MS, type Battle, type Side, type Unit } from "@chessroyale/chess/rush";
 import { drawEffect, drawFigure, effectSteps, figureSteps, heroSteps, isDrawn, loadHeroes } from "../figures/index.ts";
 import { loadLooks, lookSteps } from "./index.ts";
 import { lasts, live, setUp, type Power } from "./scene-battle.ts";
@@ -58,15 +58,19 @@ class Shown {
     const t0 = performance.now();
     this.stage.ground(v);
     let spent = performance.now() - t0;
-    for (const u of [...this.b.units].sort((p, q) => q.y - p.y)) {
+    const depth = (u: Unit): number => this.stage.depth(u, this.b);
+    for (const u of [...this.b.units].sort((p, q) => depth(q) - depth(p))) {
       const t1 = performance.now();
-      this.stage.standing(u.y);
+      this.stage.standing(depth(u));
       spent += performance.now() - t1;
       const was = this.was.get(u.id) ?? u.y;
       const has = (id: string): boolean => u.on.some((s) => s.effect === id);
-      const [x, y] = [v.x(u.x), v.y(was + (u.y - was) * part) + sq * FEET - (has("lifted") ? sq * 0.5 : 0)];
-      drawFigure(g, { kind: isDrawn(u.kind) ? u.kind : "king", side: u.side, state: u.wind <= 0 ? "stopped" : has("stuck") || has("frozen") ? "stopped" : "walk", t: has("frozen") ? 0 : now, px: sq, x, y, up: u.dir === 1, wind: u.wind * TICK_MS, look: has("frozen") ? "frozen" : undefined });
-      for (const [on, id] of [["shielded", "shield"], ["burning", "flame"]] as const) if (has(on)) drawEffect(g, { id, t: now, px: sq, x, y, side: u.side });
+      const worn = u.on.map((s) => ({ effect: s.effect, ...this.stage.dress(s) }));
+      const lift = Math.max(0, ...worn.map((s) => s.lift));
+      const [x, y] = [v.x(u.x), v.y(was + (u.y - was) * part) + sq * (FEET - lift)];
+      const look = worn.find((s) => s.look)?.look ?? (has("frozen") ? "frozen" : undefined);
+      drawFigure(g, { kind: isDrawn(u.kind) ? u.kind : "king", side: u.side, state: u.wind <= 0 ? "stopped" : has("stuck") || has("frozen") ? "stopped" : "walk", t: has("frozen") ? 0 : now, px: sq, x, y, up: u.dir === 1, wind: u.wind * TICK_MS, look });
+      for (const [on, id] of [["shielded", "shield"], ["burning", "flame"]] as const) if (worn.some((s) => s.effect === on && !s.own)) drawEffect(g, { id, t: now, px: sq, x, y, side: u.side });
     }
     const t2 = performance.now();
     this.stage.air(v);
