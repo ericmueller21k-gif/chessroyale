@@ -17,6 +17,10 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   searches each position's top moves once outside a boss battle: `TopMovesCache` (`runner-tools.ts`) keeps every search it starts until the next round's prefetch leaves the position out (Dec 23).
   A worker that never starts holds nothing up (Dec 23): `DEVICE_ENGINES.startLateMs` after the first, the pool is those that started; none
   by `giveUpMs` (longer while the file is still downloading), it's refused, and a battle's start says "Couldn't load the game".
+  One that dies in the middle of a search says nothing (Dec 31): `UciEngine` (`work`) starts it afresh after `DEVICE_ENGINES.silentMs` (10 s) without
+  a line, or twice the time the search's nodes take at `slowNps` if that's longer (never over its `movetime` plus 10 s), and searches again, with
+  the same numbers. Silent again: `gone`. The pool leaves it out, solo hands the search to its next engine (`withSpares`), and with none left the
+  page says "Something went wrong" with Reload, the battle kept with your move in it. `uci-silent.test.ts`, `engine-silent.test.ts`.
 - **The best move is the highest-scored pick** (`docs/decisions/2026-10-16-the-best-move-is-the-highest-scored.md`):
   the judge's best (the top-8 search's first line, or what the re-check made best), unless a pick scored above it
   (`bestOf` in `packages/core/src/scoring.ts`; a tie keeps the judge's best). `resolveBoard` names it on every path, so
