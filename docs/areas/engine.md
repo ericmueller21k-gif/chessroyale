@@ -41,7 +41,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   account (signed in where sign-in is set up; 401), `ENGINE_SERVER.perAccountDaily` (200) calls a UTC day each (D1 `engine_calls`,
   `engine-calls.ts`; then 429), and solo's searches stop at `ENGINE_SERVER.soloDailySearches` (1000), never over `soloShare` (a third)
   of the day's 3000 (the row `<day>:solo`), so matches keep the rest (Nov 10, the outside review's finding 4). Every refusal: the
-  device re-checks itself, and after a 401, 404 or 429 asks nothing more that game (`app/src/engine.ts`). `engine/server.mjs` has no copy of the rules
+  device re-checks itself, and after a 401, 403, 404 or 429, or a second answer that doesn't come within 9 s, asks nothing more that game (`app/src/engine.ts`). `engine/server.mjs` has no copy of the rules
   (only the Worker can reach it). Its own Stockfish (17.1) is checked against the same rules in CI (DECISIONS.md, "The
   engine server's own Stockfish, checked in CI", Oct 15): `.github/workflows/engine-container.yml` builds the image
   and sends it every case in `packages/chess/test/stockfish-refuses-cases.ts` through `server.mjs`; each one

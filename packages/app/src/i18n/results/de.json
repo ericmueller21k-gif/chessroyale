@@ -225,6 +225,7 @@
   "results.xpShort": "Keine XP: Die Partie endete vor Zug {n}.",
   "results.xpResigned": "Keine XP: Du hast vor Zug {n} aufgegeben.",
   "results.xpLeft": "Keine XP: Du wurdest aus dem Match entfernt.",
+  "results.xpBotSeat": "Keine XP: Ein Bot hat deinen Platz übernommen.",
   "results.xpGuest": "Melde dich an, um XP zu verdienen.",
   "results.xpTest": "Keine XP: Testpartie.",
   "results.xpBanned": "Keine XP: Dieses Konto ist gesperrt.",

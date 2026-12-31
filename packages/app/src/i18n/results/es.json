@@ -225,6 +225,7 @@
   "results.xpShort": "Sin XP: la partida terminó antes de la jugada {n}.",
   "results.xpResigned": "Sin XP: te rendiste antes de la jugada {n}.",
   "results.xpLeft": "Sin XP: te sacaron de la partida.",
+  "results.xpBotSeat": "Sin XP: un bot ocupó tu lugar.",
   "results.xpGuest": "Entra para ganar XP.",
   "results.xpTest": "Sin XP: partida de prueba.",
   "results.xpBanned": "Sin XP: esta cuenta está baneada.",
