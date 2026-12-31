@@ -1,0 +1,128 @@
+/**
+ * Bosses and champions on Rush's board: their own drawings, whole, at board size, with a rim in their side's color. Their pictures come
+ * painted, a small file each (heroes/<id>.txt, from hero-art.ts): `loadHeroes` fetches them, `heroSteps` colors them ahead, and `drawHero`
+ * draws one that's in, and nothing for one that isn't.
+ */
+import type { Side } from "../../../../chess/src/rush/types.ts";
+import { copy, forget, keep, type Cell } from "./figure.ts";
+import { TINTS } from "./palette.ts";
+import { inkKey, readShapes, RIM_KEY, type Shape } from "./shape-art.ts";
+
+/** Frozen, he's ice and stands still; struck, he's white for a moment. (Upgrades are for pieces.) */
+export type HeroLook = keyof typeof TINTS;
+export type HeroState = "drop" | "walk" | "push" | "hurt" | "stopped" | "going" | "act";
+/** From the sky to the ground: he lands at `HERO_LANDS`, for the stomp ring and the shake. */
+export const HERO_LANDS = 380;
+export const HERO_DROP_MS = 620;
+export const HERO_GOING_MS = 900;
+/** How tall he stands, in squares. */
+const TALL = 1.75;
+const RIM: readonly [string, string] = ["7db4ffff", "ff5a5aff"];
+
+export type HeroAnim = "stopped" | "walk" | "hurt" | "act" | "going";
+/** The first line of a hero's file. */
+export interface HeroFile {
+  /** Head to feet, in his drawing's pixels. */
+  tall: number;
+  /** rrggbbaa, each one's key in his pictures by its place (`inkKey`). */
+  colors: readonly string[];
+  /** Each frame's time and its picture's number. */
+  anims: Record<HeroAnim, { ms: readonly number[]; pics: readonly number[] }>;
+}
+interface Hero extends HeroFile {
+  pics: Shape[];
+  inks: Map<string, Uint32Array>;
+}
+const heroes = new Map<string, Hero>();
+const FILES = import.meta.glob<string>("./heroes/*.txt", { query: "?url", import: "default", eager: true });
+
+export function readHero(text: string): Hero {
+  const line = text.indexOf("\n");
+  return { ...(JSON.parse(text.slice(0, line)) as HeroFile), pics: [...readShapes(text.slice(line + 1)).values()].map((pic) => pic()), inks: new Map() };
+}
+
+/** Brings these heroes in. One whose file won't come is left out: the screen draws its stand-in for him. */
+export async function loadHeroes(ids: readonly string[]): Promise<void> {
+  await Promise.all(
+    ids.map(async (id) => {
+      const file = FILES[`./heroes/${id}.txt`];
+      if (heroes.has(id) || !file) return;
+      const text = await fetch(file).then((r) => (r.ok ? r.text() : null)).catch(() => null);
+      if (text) heroes.set(id, readHero(text));
+    }),
+  );
+}
+/** Lets go of every hero but these, pictures and all: a battle's are 3 to 9 MB. */
+export function dropHeroes(but: readonly string[]): void {
+  for (const id of heroes.keys()) if (!but.includes(id)) (heroes.delete(id), forget(`hero|${id}|`));
+}
+export const heroIn = (id: string): boolean => heroes.has(id);
+
+const ANIM: Record<HeroState, HeroAnim> = { drop: "stopped", walk: "walk", push: "walk", hurt: "hurt", stopped: "stopped", going: "going", act: "act" };
+/** The picture at `t`. */
+function picAt({ ms, pics }: HeroFile["anims"][HeroAnim], t: number, loop: boolean): number {
+  const long = ms.reduce((s, m) => s + m, 0);
+  let left = loop ? t % long : Math.min(t, long - 1);
+  let i = 0;
+  while (i < ms.length - 1 && left >= ms[i]!) left -= ms[i++]!;
+  return pics[i]!;
+}
+function inkOf(hero: Hero, side: Side, look?: HeroLook): Uint32Array {
+  const id = `${side}|${look ?? ""}`;
+  let ink = hero.inks.get(id);
+  if (!ink) {
+    hero.inks.set(id, (ink = new Uint32Array(512)));
+    const bytes = new Uint8ClampedArray(ink.buffer);
+    const [to, by] = look ? TINTS[look] : [[0, 0, 0], 0];
+    const put = (key: string, color: string) => {
+      const at = key.charCodeAt(0) * 4;
+      for (let c = 0; c < 4; c++) {
+        const v = parseInt(color.slice(c * 2, c * 2 + 2), 16);
+        bytes[at + c] = c < 3 ? v + (to[c]! - v) * by : v;
+      }
+    };
+    put(RIM_KEY, RIM[side]);
+    hero.colors.forEach((color, n) => put(inkKey(n), color));
+  }
+  return ink;
+}
+const cell = (id: string, side: Side, pic: number, look?: HeroLook): Cell => {
+  const hero = heroes.get(id)!;
+  return keep(`hero|${id}|${pic}|${side}|${look ?? ""}`, hero.pics[pic]!, () => inkOf(hero, side, look));
+};
+/** A look is one picture, whatever he was doing. */
+const lookPic = (hero: Hero, look: HeroLook): number => hero.anims[look === "frozen" ? "stopped" : "hurt"].pics[0]!;
+
+export function drawHero(g: CanvasRenderingContext2D, h: { id: string; side: Side; state: HeroState; t: number; px: number; x: number; y: number; alpha?: number; look?: HeroLook }): boolean {
+  const hero = heroes.get(h.id);
+  if (!hero) return false;
+  const still = h.state === "stopped" || h.state === "drop";
+  const s = (TALL * h.px) / hero.tall;
+  const c = cell(h.id, h.side, h.look ? lookPic(hero, h.look) : picAt(hero.anims[ANIM[h.state]], still ? 0 : h.t, h.state === "walk" || h.state === "push"), h.look);
+  // He hops along on the spot his piece is at: up and down, a quarter of a second a hop.
+  const hop = h.state === "walk" && h.look !== "frozen" ? Math.abs(Math.sin((h.t / 260) * Math.PI)) * 0.13 * h.px : 0;
+  const fall = h.state === "drop" ? Math.max(0, 1 - h.t / HERO_LANDS) ** 1 : 0;
+  const land = h.state === "drop" && h.t >= HERO_LANDS ? Math.sin(Math.min(1, (h.t - HERO_LANDS) / (HERO_DROP_MS - HERO_LANDS)) * Math.PI) * 0.14 : 0;
+  const shake = h.state === "hurt" ? (Math.floor(h.t / 50) % 2 ? 1 : -1) * 0.04 * h.px : 0;
+  const [was, smooth] = [g.globalAlpha, g.imageSmoothingEnabled];
+  g.globalAlpha = was * (h.alpha ?? 1) * (h.state === "going" ? Math.max(0, Math.min(1, (HERO_GOING_MS - h.t) / 350)) : 1);
+  g.imageSmoothingEnabled = false;
+  g.save();
+  g.translate(Math.round(h.x + shake), Math.round(h.y - hop - (1 - (1 - fall) ** 2) * 5 * h.px));
+  if (land) g.scale(1 + land, 1 - land);
+  copy(g, c, 0, 0, s);
+  g.restore();
+  g.globalAlpha = was;
+  g.imageSmoothingEnabled = smooth;
+  return true;
+}
+
+/** Colors a loaded hero's pictures ahead for a side or both, one a step. */
+export function heroSteps(id: string, sides: readonly Side[] = [0, 1]): (() => void)[] {
+  const hero = heroes.get(id);
+  if (!hero) return [];
+  return sides.flatMap((side) => [
+    ...hero.pics.map((_, pic) => () => void cell(id, side, pic)),
+    ...(Object.keys(TINTS) as HeroLook[]).map((look) => () => void cell(id, side, lookPic(hero, look), look)),
+  ]);
+}

@@ -1,0 +1,491 @@
+/* Rush's start page, packs, deck and the cards' faces (docs/areas/rush.md). The battle's own styles are rush.css. */
+
+/* One still page: as tall as the window, nothing on it scrolls but the cards you have, in their own box. */
+.fd-root .rk-page {
+  height: var(--app-h);
+  min-height: 0;
+  gap: 12px;
+  padding-top: calc(env(safe-area-inset-top) + 12px);
+  padding-bottom: calc(env(safe-area-inset-bottom) + 14px);
+}
+.rk-page > * {
+  flex: none;
+}
+.rk-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.rk-battle-box {
+  position: relative;
+  height: var(--app-h);
+}
+.rk-no-battle {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+}
+
+/* ---- The start page ---- */
+.rk-hero {
+  flex: 1 1 0 !important;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  text-align: center;
+}
+.rk-hero p {
+  margin: 0;
+  max-width: 34ch;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--fd-sub);
+}
+.rk-start .fd-modes button {
+  font-weight: 700;
+}
+.rk-way {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 72px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--fd-panel);
+  box-shadow: inset 0 0 0 2px var(--fd-gold);
+  color: var(--fd-text);
+  cursor: pointer;
+}
+.rk-way strong {
+  font-size: 17px;
+  font-weight: 800;
+}
+.rk-way span {
+  font-size: 13px;
+  color: var(--fd-sub);
+}
+.rk-way:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---- A card's face ---- */
+.rc {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  container-type: size;
+  border-radius: 10px;
+  background: #1b1e25;
+  box-shadow: inset 0 0 0 2px var(--rar);
+  color: #eef0f4;
+  text-align: left;
+  overflow: hidden;
+}
+.rc-in {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--rar) 32%, transparent), transparent 70%);
+}
+.rc-pic {
+  flex: none;
+  display: grid;
+  /* (Its one place is the box's size, never the drawing's, or a tall drawing loses its feet.) */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.rc-pic > * {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.rc-cost {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: #f2c14e;
+  color: #1a1406;
+  font-weight: 800;
+  line-height: 1;
+}
+.rc-level {
+  position: absolute;
+  display: flex;
+  gap: 2px;
+}
+.rc-level i {
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+}
+.rc-level i.on {
+  background: #fff;
+}
+.rc-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.rc-name {
+  font-weight: 800;
+  line-height: 1.1;
+}
+.rc-text {
+  color: #d7dbe3;
+  line-height: 1.25;
+  text-wrap: pretty;
+}
+.rc-kind {
+  color: var(--rar);
+  font-weight: 700;
+}
+
+.rc-tall .rc-in {
+  flex-direction: column;
+}
+/* (The words take the room they need and the picture the rest, so no sentence runs past the edge: hero cards have two.) */
+.rc-tall .rc-pic {
+  flex: 1 1 0;
+  padding: 5cqh 8cqw 1cqh;
+}
+.rc-tall .rc-cost {
+  left: 5cqw;
+  top: 5cqw;
+  width: 19cqw;
+  height: 19cqw;
+  font-size: 11cqw;
+}
+.rc-tall .rc-level {
+  right: 7cqw;
+  top: 7cqw;
+}
+.rc-tall .rc-level i {
+  width: 5cqw;
+  height: 5cqw;
+}
+.rc-tall .rc-words {
+  flex: none;
+  min-height: 56cqh;
+  box-sizing: border-box;
+  gap: 2.5cqh;
+  padding: 1cqh 7cqw 5cqh;
+  text-align: center;
+}
+.rc-tall .rc-name {
+  font-size: 11cqw;
+}
+.rc-tall .rc-text {
+  font-size: max(12px, 8.4cqw);
+}
+.rc-tall .rc-kind {
+  margin-top: auto;
+  font-size: max(12px, 7.4cqw);
+}
+
+.rc-row .rc-in {
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px 6px 8px;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--rar) 30%, transparent), transparent 60%);
+}
+.rc-row .rc-pic {
+  height: 100%;
+  aspect-ratio: 1;
+}
+.rc-row .rc-cost {
+  left: 6px;
+  top: 6px;
+  width: 24px;
+  height: 24px;
+  font-size: 14px;
+}
+.rc-row .rc-words {
+  gap: 2px;
+}
+.rc-row .rc-name {
+  font-size: 15px;
+}
+.rc-row .rc-text {
+  font-size: 13px;
+}
+.rc-row .rc-kind {
+  font-size: 12px;
+}
+/* (A small phone's: a smaller picture leaves its sentences a line less.) */
+@container (max-width: 340px) {
+  .rc-row .rc-pic {
+    width: 58px;
+    height: auto;
+  }
+  .rc-row .rc-in {
+    gap: 9px;
+    padding-right: 8px;
+  }
+  .rc-row .rc-words {
+    gap: 1px;
+  }
+  .rc-row .rc-text {
+    line-height: 1.2;
+  }
+}
+
+.rc-mini .rc-in {
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 3px;
+}
+.rc-mini .rc-pic {
+  flex: 1;
+  width: 100%;
+}
+.rc-mini .rc-cost {
+  left: 3px;
+  top: 3px;
+  width: 17px;
+  height: 17px;
+  font-size: 11px;
+}
+.rc-mini .rc-level {
+  right: 5px;
+  top: 6px;
+}
+.rc-mini .rc-level i {
+  width: 4px;
+  height: 4px;
+}
+.rc-mini .rc-words {
+  width: 100%;
+}
+.rc-mini .rc-name {
+  display: grid;
+  place-items: center;
+  height: 2.1em;
+  /* (Two lines at the most, its longest word whole: `--long`, that word's letters.) */
+  font-size: min(13px, 17cqw, calc(150cqw / var(--long)));
+  line-height: 1.05;
+  text-align: center;
+}
+
+/* (A short tile, the deck's places on a small phone or window: the figure stands behind its name, or it would be a few pixels tall.) */
+@container (max-height: 55px) {
+  .rc-mini .rc-pic {
+    position: absolute;
+    inset: 3px 3px 9px;
+    width: auto;
+  }
+  .rc-mini .rc-words {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 8px 3px 4px;
+    background: linear-gradient(transparent, rgba(20, 22, 28, 0.9) 55%);
+  }
+  .rc-mini .rc-name {
+    height: auto;
+  }
+  .rc-mini .rc-cost {
+    z-index: 1;
+  }
+}
+
+/* A card's back: our gold board, face down. */
+.rc-back {
+  --rar: #f2c14e;
+  background:
+    linear-gradient(rgba(20, 22, 27, 0.35), rgba(20, 22, 27, 0.35)),
+    repeating-conic-gradient(#3a2f12 0 25%, #57461a 0 50%) 50% 50% / 24px 24px;
+}
+
+/* ---- The packs ---- */
+.rk-pips {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rk-pips li {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--fd-panel-2);
+}
+.rk-pips li.on {
+  background: var(--rar);
+}
+.rk-table {
+  flex: 1 1 0 !important;
+  min-height: 0;
+  display: grid;
+  gap: 8px;
+}
+.rk-rows,
+.rk-five {
+  cursor: pointer;
+}
+.rk-rows {
+  grid-template-rows: repeat(5, minmax(0, 112px));
+  align-content: center;
+}
+.rk-five {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-content: center;
+  gap: 12px;
+}
+.rk-five > * {
+  aspect-ratio: 5 / 9;
+}
+.rk-best {
+  grid-template-columns: repeat(5, minmax(0, 132px));
+  grid-auto-rows: minmax(0, 150px);
+  align-content: center;
+  justify-content: center;
+}
+.rk-best .rc-name {
+  height: auto;
+  min-height: 2.1em;
+  font-size: max(11px, min(13px, 17cqw, calc(150cqw / var(--long))));
+}
+/* (Five across a phone: their names stay big enough to read.) */
+@media (max-width: 420px) {
+  .rk-best {
+    gap: 5px;
+  }
+  .rk-best .rc-name {
+    letter-spacing: -0.03em;
+  }
+}
+.rk-flip {
+  display: block;
+  min-height: 0;
+}
+/* A pack's five turn over one after another, the best last. */
+.rk-flip.turned {
+  animation: rk-turn 260ms calc(var(--i) * 70ms) ease-out both;
+}
+.rk-five .rk-flip.turned {
+  animation-name: rk-turn-tall;
+}
+@keyframes rk-turn {
+  from {
+    transform: perspective(700px) rotateX(-90deg);
+  }
+}
+@keyframes rk-turn-tall {
+  from {
+    transform: perspective(700px) rotateY(-90deg);
+  }
+}
+/* A legendary keeps a soft light round it. */
+.rk-flip:has([data-rarity="legendary"]) {
+  border-radius: 10px;
+  box-shadow: 0 0 16px rgba(251, 191, 36, 0.65);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rk-flip.turned {
+    animation: none;
+  }
+}
+
+/* ---- My deck ---- */
+.rk-count {
+  width: 60px;
+  font-size: 15px;
+  font-weight: 800;
+  text-align: right;
+  color: var(--fd-gold-text);
+}
+.rk-deck .fd-page-head h1 {
+  margin-left: 16px;
+}
+.rk-slots,
+.rk-have {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.rk-slots {
+  grid-auto-rows: clamp(48px, 7.2vh, 72px);
+}
+.rk-look {
+  height: 88px;
+}
+@media (min-height: 760px) {
+  .rk-look {
+    height: 96px;
+  }
+}
+.rk-have {
+  flex: 1 1 0 !important;
+  min-height: 0;
+  grid-auto-rows: 72px;
+  align-content: start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.rk-tile {
+  position: relative;
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  cursor: pointer;
+}
+.rk-tile.off .rc {
+  opacity: 0.4;
+}
+.rk-empty {
+  border: 2px dashed var(--fd-line);
+  cursor: default;
+}
+/* (How many of it are in the deck takes the corner its level's dots have elsewhere.) */
+.rk-have .rc-level {
+  display: none;
+}
+.rk-copies {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  padding: 1px 4px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+/* (From the width the front door's frame comes at: under it a page is a phone's column, whatever the window.) */
+@media (min-width: 1024px) {
+  .rk-slots,
+  .rk-have {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+  .rk-slots {
+    grid-auto-rows: 84px;
+  }
+  .rk-have {
+    grid-auto-rows: 84px;
+  }
+}
+/* On a computer the start page's column is as wide as the front door's others. */
+.fd-root.framed .rk-start {
+  max-width: 560px;
+  margin-inline: auto;
+}
