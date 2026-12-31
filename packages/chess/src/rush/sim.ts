@@ -243,7 +243,7 @@ function mover(b: Battle, ev: RushEvent[], u: Unit): Mover {
       const file = fileOf(u.x);
       const acted: RushEvent & { e: "acted" } = { e: "acted", unit: u.id, side: u.side, hero: u.kind.slice("hero:".length), file, trick: hero.trick, units: [] };
       ev.push(acted);
-      acted.units = runEffects(b, ev, u.side, file, hero.trick).map((v) => v.id);
+      acted.units = [...new Set(runEffects(b, ev, u.side, file, hero.trick).map((v) => v.id))];
     }
   }
   return { u, def, going, push, hit, vx, vy, ghost: untouchable(u), line: -1 };

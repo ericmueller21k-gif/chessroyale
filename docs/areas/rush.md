@@ -32,9 +32,10 @@ nothing but on the device, and isn't translated.
 
 The cards themselves, their prices, the packs' mix and the deck built for you are in `packages/chess/src/rush/cards/`.
 
-**Heroes** (`packages/chess/src/rush/heroes.ts`): each has a build, and every 4 seconds (the Ninja every 2) does his trick on the file he's on. The 12
-champions, Ginger, Grex, Big Boy, Sawyer, Timber and Dash have a trick each. The other 17 strike their file for `RUSH.hero.damage`. A trick is made of the
-cards' own parts and is worth about what that strike is. The rules tell the screen with `acted` (`types.ts`): the hero, his file, his trick and the pieces it reached.
+**Heroes** (`packages/chess/src/rush/heroes.ts`): each has a build, and every 4 seconds does his own trick on the file he's on (the Ninja every 2, Chandy
+every second, Puddles every 7). The God King strikes his file for `RUSH.hero.damage`. A trick is made of the cards' own parts and is worth about what that
+strike is. The rules tell the screen with `acted` (`types.ts`): the hero, his file, his trick and the pieces it reached. A real piece sent up behind a hero
+is worth far more than it looks, because it pushes him across.
 
 ## Tests
 

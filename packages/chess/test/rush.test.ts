@@ -286,8 +286,8 @@ describe("the cards' parts", () => {
   });
   it("gives each hero his own trick, for either side, and says which pieces it reached", () => {
     const own = Object.keys(HEROES).filter((id) => HEROES[id]!.trick);
-    expect(own).toHaveLength(18);
-    expect(new Set(own.map((id) => JSON.stringify(heroOf(`hero:${id}`).trick.map((e) => ({ ...e, amount: 0, steps: 0 }))))).size).toBeGreaterThanOrEqual(17);
+    expect(own).toHaveLength(34);
+    expect(new Set(own.map((id) => JSON.stringify(heroOf(`hero:${id}`).trick))).size).toBe(34);
     for (const id of own)
       for (const side of [0, 1] as const) {
         const them = side ? 0 : 1;
@@ -296,6 +296,7 @@ describe("the cards' parts", () => {
         const b = newBattle(1, [[], []]);
         registerCards([card("h", [{ do: "hero", hero: id, notches: 6 }])]);
         b.sides[side].hand = ["h"];
+        b.sides[side].deck = ["h", "h", "h"];
         b.sides[side].aim = b.sides[them].aim = 3;
         step(b, [{ side, do: "card", card: "h" }]);
         const his = b.units[0]!.id;
@@ -312,6 +313,7 @@ describe("the cards' parts", () => {
         const units = acted.e === "acted" ? acted.units : [];
         if (trick!.do === "wall") expect(b.walls, name).toHaveLength(1);
         else if (trick!.do === "bar") expect(b.sides[side].bar - JSON.parse(before)[2], name).toBeGreaterThanOrEqual(1000);
+        else if (trick!.do === "draw") expect(events.filter((e) => e.e === "drew" && e.side === side), name).toHaveLength(1);
         else if (trick!.do === "send") expect(units, name).toEqual(events.flatMap((e) => (e.e === "sent" ? [e.unit] : [])));
         else {
           const helps = "who" in trick! && trick.who === "yours";

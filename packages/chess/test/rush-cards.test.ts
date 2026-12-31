@@ -30,7 +30,7 @@ const tricked = (c: CardDef): Hero | null => {
   return id && HEROES[id]?.trick ? heroOf(`hero:${id}`) : null;
 };
 /** Cards with no room for all of their trick's numbers. */
-const NO_ROOM = ["hero-octopus", "hero-stargazer", "hero-grex"];
+const NO_ROOM = ["octopus", "stargazer", "grex", "clown", "alfil", "smudgy", "birdie"].map((id) => `hero-${id}`);
 const read = (text: string): number[] => [...text.matchAll(/\d+(\.\d+)?/g)].map((m) => Number(m[0]));
 const each = (f: (c: CardDef) => void) => { for (const c of CARDS) f(c); };
 
@@ -39,7 +39,7 @@ describe("Rush's cards", () => {
     expect(new Set(CARDS.map((c) => c.id)).size).toBe(CARDS.length);
     expect(new Set(CARDS.map((c) => c.name)).size).toBe(CARDS.length);
     each((c) => {
-      expect(c.text, c.id).toMatch(tricked(c) ? /^[A-Z][^.!?]*\. Every \d+ seconds [^.!?]*\.$/ : /^[A-Z][^.!?]*\.$/);
+      expect(c.text, c.id).toMatch(tricked(c) ? /^[A-Z][^.!?]*\. Every (second|\d+ seconds) [^.!?]*\.$/ : /^[A-Z][^.!?]*\.$/);
       expect(c.text.length, c.id).toBeLessThanOrEqual(105);
       expect(c.name.length, c.id).toBeLessThanOrEqual(20);
     });
@@ -50,7 +50,9 @@ describe("Rush's cards", () => {
       const says = new Set(read(c.text));
       const hero = tricked(c);
       const lands = c.effects.flatMap(shown);
-      const all = hero ? [...lands, (hero.every * TICK_MS) / 1000, ...hero.trick.flatMap(shown)] : lands;
+      const beat = hero ? (hero.every * TICK_MS) / 1000 : 0;
+      if (hero) expect(c.text, c.id).toContain(beat === 1 ? "Every second " : `Every ${beat} seconds `);
+      const all = hero ? [...lands, ...(beat === 1 ? [] : [beat]), ...hero.trick.flatMap(shown)] : lands;
       const does = new Set(NO_ROOM.includes(c.id) ? all.filter((n) => says.has(n) || lands.includes(n)) : all);
       expect([...says].sort(), `${c.id}: ${c.text}`).toEqual([...does].sort());
     });
