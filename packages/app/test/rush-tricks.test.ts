@@ -28,12 +28,14 @@ describe("a hero's trick", () => {
       for (const side of [0, 1] as const) {
         const { b, events, act } = trick(id, side);
         const shown = trickShows(act, events, b);
+        let parts = 0;
         for (const part of act.trick) {
           const own = OWN[part.do];
-          if (own) expect(events.some((e) => e.e === own) && !shown.length, `${id}, side ${side}`).toBe(true);
+          if (own) expect(events.some((e) => e.e === own), `${id}, side ${side}`).toBe(true);
           else if (part.do === "wall") expect(b.walls.length, id).toBeGreaterThan(0);
-          else expect(shown.length, `${id}, side ${side}`).toBe(Math.max(1, act.units.length));
+          else parts++;
         }
+        expect(shown.length, `${id}, side ${side}`).toBe(parts * Math.max(1, new Set(act.units).size));
       }
   });
 

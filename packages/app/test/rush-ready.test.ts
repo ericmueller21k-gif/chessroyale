@@ -6,6 +6,7 @@ const here = new Set<string>();
 vi.mock("../src/rush/figures/index.ts", () => ({
   figureSteps: (_: unknown, looks?: string[]) => (looks ?? ["piece"]).map((l) => () => made.push(l)),
   effectSteps: () => [() => made.push("effect")],
+  dropHeroes: (but: string[]) => [...here].forEach((id) => but.includes(id) || here.delete(id)),
   heroIn: (id: string) => here.has(id),
   heroSteps: (id: string) => [1, 2].map((n) => () => made.push(`${id} ${n}`)),
   loadHeroes: async (ids: string[]) => ids.forEach((id) => id !== "missing" && here.add(id)),
@@ -22,7 +23,7 @@ describe("Rush's pictures, made ahead", () => {
 
   it("the countdown waits for the pieces, the effects and the sounds, and for no hero", async () => {
     const { ready } = await import("../src/rush/ready.ts");
-    const wait = ready();
+    const wait = ready([]);
     await vi.advanceTimersByTimeAsync(100);
     await wait;
     expect(made.slice(0, 3)).toEqual(["piece", "effect", "sound"]);
@@ -49,5 +50,19 @@ describe("Rush's pictures, made ahead", () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(heroReady("clown")).toBe(true);
     expect(heroReady("missing")).toBe(false);
+  });
+
+  it("a new battle lets go of the heroes it doesn't hold, and one back in a later deck is made again", async () => {
+    const { heroReady, heroesNext, ready, warm } = await import("../src/rush/ready.ts");
+    warm(["ninja", "reina"]);
+    await vi.advanceTimersByTimeAsync(1000);
+    void ready(["reina"]);
+    expect([...here]).toEqual(["reina"]);
+    expect(heroReady("reina")).toBe(true);
+    expect(heroReady("ninja")).toBe(false);
+    heroesNext(["reina", "ninja"]);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(heroReady("ninja")).toBe(true);
+    expect(made.filter((m) => m === "reina 1")).toHaveLength(1);
   });
 });

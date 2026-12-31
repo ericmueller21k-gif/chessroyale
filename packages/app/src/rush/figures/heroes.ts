@@ -4,7 +4,7 @@
  * draws one that's in, and nothing for one that isn't.
  */
 import type { Side } from "../../../../chess/src/rush/types.ts";
-import { copy, keep, type Cell } from "./figure.ts";
+import { copy, forget, keep, type Cell } from "./figure.ts";
 import { TINTS } from "./palette.ts";
 import { inkKey, readShapes, RIM_KEY, type Shape } from "./shape-art.ts";
 
@@ -51,6 +51,10 @@ export async function loadHeroes(ids: readonly string[]): Promise<void> {
       if (text) heroes.set(id, readHero(text));
     }),
   );
+}
+/** Lets go of every hero but these, pictures and all: a battle's are 3 to 9 MB. */
+export function dropHeroes(but: readonly string[]): void {
+  for (const id of heroes.keys()) if (!but.includes(id)) (heroes.delete(id), forget(`hero|${id}|`));
 }
 export const heroIn = (id: string): boolean => heroes.has(id);
 

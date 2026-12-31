@@ -186,3 +186,20 @@ test("the longest card's words are whole as it's read in a battle, under the mou
     if (phone) await page.mouse.up();
   }
 });
+
+test("only the key that holds a piece lets it go", async ({ page }) => {
+  test.skip(test.info().project.name === "phone", "a keyboard's");
+  await page.addInitScript(() => localStorage.setItem("hunchess.rush.hints", "wind aim card"));
+  await page.goto("/?scene=rush-live");
+  await inBattle(page);
+  const winding = () => battle(page, (b) => b.sides[0]!.winding?.piece ?? null);
+  await page.keyboard.down("Space");
+  await expect.poll(winding).toBe("pawn");
+  await page.keyboard.press("w");
+  // (Two steps on: anything it said has been heard.)
+  const from = await battle(page, (b) => b.tick);
+  await expect.poll(() => battle(page, (b) => b.tick)).toBeGreaterThan(from + 2);
+  expect(await winding()).toBe("pawn");
+  await page.keyboard.up("Space");
+  await expect.poll(() => mine(page)).toHaveLength(1);
+});

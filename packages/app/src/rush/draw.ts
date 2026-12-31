@@ -160,7 +160,7 @@ export class Painter {
     }
   }
   private add(f: Fx): void {
-    if (this.fx.length > 60) this.fx.shift();
+    if (this.fx.length > 120) this.fx.shift();
     this.fx.push(f);
   }
   private look(id: number, now: number): Look {

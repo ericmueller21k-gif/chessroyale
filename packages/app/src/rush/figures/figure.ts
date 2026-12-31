@@ -102,6 +102,10 @@ export function keep(id: string, { w, h, left, top, rows }: Shape, ink: () => Ui
   cells.set(id, cell);
   return cell;
 }
+/** Lets go of the pictures whose `id` starts so; a sheet goes with its last one. */
+export function forget(start: string): void {
+  for (const id of cells.keys()) if (id.startsWith(start)) cells.delete(id);
+}
 /** Copies a picture with its feet at (x, y), each of its pixels `s` of the canvas's, its edges on whole ones. */
 export function copy(g: CanvasRenderingContext2D, c: Cell, x: number, y: number, s: number): void {
   const [l, t] = [Math.round(x + c.left * s), Math.round(y + c.top * s)];

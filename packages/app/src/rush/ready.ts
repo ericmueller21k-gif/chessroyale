@@ -1,4 +1,4 @@
-import { effectSteps, figureSteps, heroIn, heroSteps, loadHeroes } from "./figures/index.ts";
+import { dropHeroes, effectSteps, figureSteps, heroIn, heroSteps, loadHeroes } from "./figures/index.ts";
 import { rushSoundSteps } from "./sounds.ts";
 
 /**
@@ -76,8 +76,20 @@ export function warm(ids: readonly string[]): void {
   paced("page");
 }
 
-/** What every battle needs is here. */
-export function ready(): Promise<void> {
+/** Lets go of every hero but these. */
+function only(ids: readonly string[]): void {
+  dropHeroes(ids);
+  for (const id of asked) if (!ids.includes(id)) (asked.delete(id), heroes.delete(id));
+}
+/** Rush is left: nothing more is made, and its heroes go. */
+export function rest(): void {
+  paced(null);
+  only([]);
+}
+
+/** A battle with these heroes begins: any other hero is let go of. Settles once what every battle needs is here. */
+export function ready(ids: readonly string[]): Promise<void> {
+  only(ids);
   return new Promise((done) => {
     waiting.push(done);
     paced("wait");

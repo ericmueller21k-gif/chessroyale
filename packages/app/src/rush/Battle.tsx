@@ -44,8 +44,8 @@ function sound(events: readonly RushEvent[]): void {
 }
 
 /** For the page before it (battle-place.tsx), with this code. */
-export { heroesIn, paced };
-export { warm } from "./ready.ts";
+export { heroesIn };
+export { rest, warm } from "./ready.ts";
 
 export interface RushBattleProps {
   /** Your deck and the computer's, asked for again at each new battle. */
@@ -277,7 +277,7 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
     frame(performance.now());
     cancelAnimationFrame(raf);
     // (A scene stands still: it draws the few it shows.)
-    void Promise.all([still ? null : ready(), document.fonts?.ready]).then(() => {
+    void Promise.all([still ? null : ready(heroesIn(...run.decks)), document.fonts?.ready]).then(() => {
       if (gone) return;
       if (!still) paced("count");
       fit();
@@ -364,8 +364,8 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
       else if (k === "arrowright") aimAt(live.aim + 1);
       else if (k === "a") pick(-1);
       else if (k === "d") pick(1);
-      else if (k === " " || k === "w" || k === "arrowup") !e.repeat && press(now.current.picked, "key", 0, 0, true);
-      else if (k === "s" || k === "arrowdown") letGo("key");
+      else if (k === " " || k === "w" || k === "arrowup") !e.repeat && press(now.current.picked, k, 0, 0, true);
+      else if (k === "s" || k === "arrowdown") typeof winder.press?.by === "string" && letGo();
       else if (k === "escape" && winder.press) letGo();
       else if (/^[1-5]$/.test(k)) !e.repeat && play(Number(k) - 1);
       else return;
@@ -373,7 +373,8 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
       e.stopPropagation();
     };
     const keyUp = (e: KeyboardEvent) => {
-      if ([" ", "w", "arrowup"].includes(e.key.toLowerCase())) lift("key");
+      // (Only the key that holds the piece lets it go.)
+      lift(e.key.toLowerCase());
     };
     // (Once it's winding, the browser may not take the finger for a swipe of the tray.)
     const hold = (e: TouchEvent) => winder.press?.winding && e.cancelable && e.preventDefault();

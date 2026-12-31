@@ -16,7 +16,7 @@ export interface Shown {
 /** On each piece a part reaches. Null: an event of its own shows it right after (turned, wound, sent, zapped, drew), or it's no piece's. */
 function onPiece(e: CardEffect): { id: EffectId; big: number } | null {
   switch (e.do) {
-    case "damage": return { id: "burst", big: 0.24 };
+    case "damage": return { id: "burst", big: Math.min(0.5, 0.18 + e.amount / 300) };
     case "unwind": return { id: "puff", big: 0.8 };
     case "shove": return { id: "dust", big: 1.8 };
     case "status":
@@ -62,6 +62,8 @@ export function trickSounds(act: Acted): RushSound[] {
     if (e.do === "bar" || e.do === "pull") return ["card"];
     if (e.do === "wall") return ["stomp"];
     if (!act.units.length) return [];
+    // (A scratch every second makes no noise.)
+    if (e.do === "damage" && e.amount < 10) return [];
     if (e.do === "damage" || e.do === "shove") return ["shove"];
     return [e.do === "status" && e.status === "frozen" ? "frost" : "card"];
   });
