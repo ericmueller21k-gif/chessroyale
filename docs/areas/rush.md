@@ -30,4 +30,5 @@ nothing but on the device, and isn't translated.
 
 ## Tests
 
-`packages/app/test/rush-cards.test.ts`. Scenes: `rush-start`, `rush-packs` (`&shut`, `&best`), `rush-deck`.
+`packages/app/test/rush-cards.test.ts`, `rush-hold.test.ts` (holding a piece), and `e2e/rush-hands.spec.ts` (the battle under a finger, a mouse, a
+resize and a hidden page). Scenes: `rush-start`, `rush-packs` (`&shut`, `&best`), `rush-deck`.

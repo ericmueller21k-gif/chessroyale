@@ -490,8 +490,10 @@
     gap: 4px;
     text-align: center;
   }
+  /* (The card fills the box: in a row of its own height it would have none.) */
   .rb-about:has(.rc) {
     padding: 0;
+    align-content: stretch;
   }
   /* (A card being read is in the side box there.) */
   .rb-read {

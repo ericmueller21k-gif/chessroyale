@@ -205,7 +205,11 @@ function OneBattle({ decks, skill, onBack, still, again }: RushBattleProps & { a
     const painter = new Painter(canvas.current!);
     painter.use(run, winder);
     const fit = () => board.current && painter.fit(board.current.getBoundingClientRect());
-    const sized = new ResizeObserver(fit);
+    // (A canvas given a new size is empty, and this comes after the frame's drawing: it's drawn again at once, or a resize blinks.)
+    const sized = new ResizeObserver(() => {
+      fit();
+      painter.draw(run, winder, live.aim, performance.now(), 0);
+    });
     let last = 0;
     let shown = "";
     let notches = 0;
@@ -296,7 +300,8 @@ function OneBattle({ decks, skill, onBack, still, again }: RushBattleProps & { a
       setCount(left);
       if (left > 0) return;
       clearInterval(t);
-      setPhase("on");
+      // (Hidden as it ends, it waits for you: the page comes back to a pause, never to a battle under way.)
+      setPhase(document.hidden ? "paused" : "on");
     }, COUNT_MS);
     return () => clearInterval(t);
   }, [phase]);
@@ -414,7 +419,8 @@ function OneBattle({ decks, skill, onBack, still, again }: RushBattleProps & { a
 
   const b = run.battle;
   const left = TIME_STEPS - b.tick;
-  const shown = read ? cardDef(read) : null;
+  // (A card played by its number leaves from under the mouse, which never says it left.)
+  const shown = read && you.hand.includes(read) ? cardDef(read) : null;
   return (
     <div class="rb" data-phase={phase} onContextMenu={(e) => e.preventDefault()}>
       <div class="rb-page">
@@ -489,7 +495,7 @@ function OneBattle({ decks, skill, onBack, still, again }: RushBattleProps & { a
           </div>
         )}
         {phase === "paused" && !still && (
-          <div class="rb-over dim">
+          <div class="rb-over dim" onPointerDown={(e) => e.stopPropagation()}>
             <div class="rb-card">
               <h2>{WORDS.paused}</h2>
               <button type="button" class="rb-btn gold" onClick={() => setPhase("count")}>
@@ -502,7 +508,7 @@ function OneBattle({ decks, skill, onBack, still, again }: RushBattleProps & { a
           </div>
         )}
         {phase === "end" && b.over && (
-          <div class="rb-over dim">
+          <div class="rb-over dim" onPointerDown={(e) => e.stopPropagation()}>
             <div class={`rb-card ${b.over.winner === 0 ? "won" : ""}`}>
               <h2>{(b.over.winner === 0 ? WORDS.win : b.over.winner === 1 ? WORDS.lose : WORDS.draw)(you.points, them.points)}</h2>
               <button type="button" class="rb-btn gold" onClick={again}>
