@@ -25,7 +25,8 @@ const CLOCKS = [{ what: "the clock", at: ".board-clock .bc-turn" }, { what: "the
 const TAKEN = { what: "the pieces taken", at: ".board-area .cap, .boss-dock-main > .cap" };
 const BOSS: Omit<Screen, "scene"> = {
   next: [{ what: "the boss's bar", at: ".boss-bar", box: true }, TAKEN],
-  flush: [{ at: ".boss-bar" }, { at: ".boss-dock-main" }],
+  // (His bar is never narrower than a phone's column, 360 px at most: over the smallest phone's board it's wider, centered.)
+  flush: [{ at: ".boss-bar", least: 360 }, { at: ".boss-dock-main" }],
 };
 const SCREENS: readonly Screen[] = [
   {

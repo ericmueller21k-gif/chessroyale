@@ -784,7 +784,7 @@ function BossPlayScene({ kind }: { kind: "alone" | "raid" | "four" }) {
   const [{ match, his }] = useState(() => {
     const ids = bossesAsked(["gingerbread"]);
     const players = { alone: 1, raid: 20, four: 4 }[kind];
-    const settings = bossSettings(ids[0]!, { ...(ids.length > 1 ? { bossIds: ids } : {}), ...(kind === "four" ? { towerFloor: 4 } : {}), lobbySize: players });
+    const settings = bossSettings(ids[0]!, { ...(ids.length > 1 ? { bossIds: ids } : {}), ...(kind === "four" ? { towerFloor: 4 } : {}), lobbySize: players, bossHidden: true });
     const names = ["Hedgehog Hope", "Little Lance", "Captain Capablanca"];
     const standings = Array.from({ length: players }, (_, i) =>
       standing({ id: i ? `p${i}` : "you", name: i ? (kind === "four" ? names[i - 1]! : CROWD_NAMES[i % CROWD_NAMES.length]!) : youName(), placement: i + 1, points: [38.91, 24.5, 12.08, 3.4][i] ?? 3 - i / 5, rating: 1720 - i * 30, isYou: i === 0, isBot: i > 0 && kind !== "four", look: i ? FRIEND_LOOKS[i % 4] : (youLook() ?? undefined) }),
