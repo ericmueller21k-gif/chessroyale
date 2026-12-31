@@ -132,7 +132,6 @@ type Piece = Cv | { cv: Cv; outline?: false; as?: string };
 const suit = lit("R", "r", "d", [-0.8, 0.45]);
 const fur = lit("W", "w", "s", [-0.6, 0.6]);
 const burlap = lit("T", "t", "a", [-0.7, 0.5]);
-const leather = lit("B", "b", "b", [-1.05, 2]);
 
 /** An oval whose key also gets its pixel (x, y). */
 function ovalAt(c: Cv, cx: number, cy: number, rx: number, ry: number, key: (u: number, v: number, x: number, y: number) => string | null): void {

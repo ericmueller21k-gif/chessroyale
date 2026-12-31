@@ -14,8 +14,8 @@ import { BOSS_BLITZ, GROUND, PALETTE, PARTS, POINT, W, add, elbowOf, layers, leg
 // leg, ghost and dust parts are new names in the same parts record, so every older frame draws exactly as before).
 // He stands on the left of the table, so he FACES OUR RIGHT (his own frames mirrored). Three or four times he bolts off
 // to our left in a burst of dust (`bolt`, where he turns and runs his own way, unmirrored), zips back in from our left in
-// a blur, skids to a stop at his spot and tosses what he brought onto the table (`arrive`, cue `drop`). `dashBy` is his
-// full-speed run (loops) for code to slide across; `brag` the finish: he dusts off his jacket and finger-guns you.
+// a blur, skids to a stop at his spot and tosses what he brought onto the table (`arrive`, cue `drop`). `brag` is
+// the finish: he dusts off his jacket and finger-guns you.
 // ================================================================================================================
 
 /** The intro's frame: his own (72 x 104) mirrored with I_L to its left (room to run off and in) and room for dust on our right. */
@@ -284,22 +284,6 @@ const arrive: Anim = lazyAnim(() => ({
   ],
 }));
 
-// ---- dashBy (loop, 4 x 60 ms): the run at full speed, two afterimages, speed lines and a kick of dust off each step.
-// Drawn facing our right; mirror it to run left. Code slides it across (about 10 to 14 px a frame looks right).
-const dashBy: Anim = lazyAnim(() => ({
-  loop: true,
-  frames: [0, 1, 2, 3].map((t) => {
-    const [p, g] = run(t);
-    const stepX = t === 0 ? SPOT + 15 : t === 2 ? SPOT + 8 : SPOT - 6;
-    return ix(60, p, {
-      g,
-      ghosts: 2,
-      specks: [...trail("right", 0, 34, t), ...grit([[stepX - 4, FLOOR - 2], [stepX - 9, FLOOR - 4 - (t % 2)], [stepX - 14, FLOOR - 2]])],
-      ...(t === 0 ? { cue: "whoosh" } : {}),
-    });
-  }),
-}));
-
 // ---- brag (6 frames, 1030 ms): he dusts off his jacket (puffs off his chest), winds up, and finger-guns you with a wink
 // and a glint (ding).
 const chestPuff = (x: number, y: number, t: number): Speck[] =>
@@ -328,5 +312,5 @@ export const BOSS_BLITZ_INTRO: Character = {
   h: IH,
   foot: IFOOT,
   palette: IPAL,
-  anims: { idle: lazyAnim(() => ({ loop: true, frames: [ix(1000, {})] })), bolt, arrive, dashBy, brag },
+  anims: { idle: lazyAnim(() => ({ loop: true, frames: [ix(1000, {})] })), bolt, arrive, brag },
 };

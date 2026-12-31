@@ -1439,10 +1439,6 @@ const anims = (bust: boolean): Record<string, Anim> => ({
         leap2: lazyAnim(() => ({ loop: false, frames: build(LEAP(2).slice(0, 3), bust, 2) })),
       }),
 });
-/** The phase change's animations the board plays (the whole figure only). */
-export const ON_BOARD_ANIMS = ["leap", "drop", "chantRaise", "chant", "pickup", "leap2"] as const;
-/** Where the book lies open at his feet (`drop`, the chant, `pickup`'s start), in the whole figure's frame pixels. */
-export const BOOK_ON_GROUND = [OX + OPEN_ON_GROUND[0], OY + OPEN_ON_GROUND[1]] as const;
 
 /** The whole standing figure (a computer, at 2x by the board's corner). */
 export const RECLUSE: Character = {
@@ -1518,9 +1514,4 @@ export function headOf(frame: Frame): readonly [number, number] | null {
     heads.set(frame, at);
   }
   return at;
-}
-/** His raised open hand's middle on a frame (frame pixels), when he holds one up (`reach`): where the God King's power goes. */
-export function palmOf(frame: Frame): readonly [number, number] | null {
-  const l = frame.layers.find((x) => x.part === "hand:palm" && !x.flipX);
-  return l ? [l.x + PALM[0]!.length / 2 + (frame.shake?.[0] ?? 0), l.y + PALM.length / 2 + (frame.shake?.[1] ?? 0)] : null;
 }

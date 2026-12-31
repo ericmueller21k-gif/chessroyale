@@ -2,14 +2,14 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BOSS_ROSTER } from "@chessroyale/core";
 import { beatLine, bossBeat, overBeat, type Beat, type BeatResult, type BeatState, type Stage } from "../characters/boss-beats.ts";
-import { BOSS_KITS, artOf, bossKit, bossKitOf, liveKit, placeFacing, type BossKit } from "../characters/kits.ts";
+import { artOf, bossKit, bossKitOf, liveKit, placeFacing, type BossKit } from "../characters/kits.ts";
 import { growingRun } from "./RecluseChild.ts";
 // (Every boss's screen, for his prewarm and reset; and Chandy's weapon screen and the Stranger's storm sheets, with no hook yet.)
 import { ChandyLook, bossUi, everyBossUi, keepStranger, releaseStranger } from "./BossPowers.tsx";
 import { figure, figureWakes, onResetBeats, setFigureRun, suit, wakeFigure } from "./boss-figure.ts";
 import { bossUp } from "../characters/drawn.ts";
 import { stanceAt } from "../characters/stance.ts";
-import { type Anim, type Character, type Frame } from "../characters/sprite.ts";
+import { type Anim, type Character } from "../characters/sprite.ts";
 import type { Facing } from "../characters/sprite-kit.ts";
 import type { BossView, GameView, Phase } from "../game.ts";
 import { play, warmSounds, type SoundName } from "../sound.ts";
@@ -756,12 +756,6 @@ export function BossFace({ boss, class: cls = "", label, live = false }: { boss:
   return <canvas ref={cv} class={`boss-portrait ${cls}`} width={size.w} height={size.h} {...(label === "" ? { "aria-hidden": "true" } : { role: "img", "aria-label": label ?? boss.name })} />;
 }
 
-/**
- * What to make ahead of a screen of bosses (their art is made the first time it's read: sprite.ts lazyAnim; prewarmAnims
- * makes it in quiet slices): every boss's portrait animation (the select tiles, the stage, the faces), and one boss's
- * whole figure and his phone's bar.
- */
-export const portraitAnims = (): Anim[] => Object.values(BOSS_KITS).flatMap((k) => artOf(k).anims[k.portrait.anim] ?? []);
 /** A boss's powers' effects (POWER_MOMENTS): their drawings and sounds, made ahead with his. */
 const powerEffects = (kit: BossKit) => {
   const m = POWER_MOMENTS[kit.ch.name];
@@ -769,6 +763,10 @@ const powerEffects = (kit: BossKit) => {
 };
 /** His sounds and his powers' (synthesized ones are made ahead in the sound worker: warmSounds). */
 export const bossSounds = (kit: BossKit): SoundName[] => [...Object.values(kit.sounds), ...powerEffects(kit).flatMap((e) => Object.values(EFFECTS[e].sounds))];
+/**
+ * What to make ahead for one boss (his art is made the first time it's read: sprite.ts lazyAnim; prewarmAnims makes it in quiet
+ * slices): his whole figure and his phone's bar.
+ */
 export const bossAnims = (name: string | undefined): WarmStep[] => {
   const kit = bossKit(name);
   return kit ? [...artSteps([kit.ch, ...(kit.bar ? [kit.bar] : [])]), ...(bossUi(BOSS_ROSTER.find((b) => b.name === name))?.warm?.() ?? [])] : [];

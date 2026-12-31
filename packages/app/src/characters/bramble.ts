@@ -17,7 +17,7 @@ import { KING_ATTACK } from "@chessroyale/chess";
 import { groundShadow, moved } from "./attack-frame.ts";
 import { boxOf, furry, limb, paintBox, round, smooth, type Box, type Painter, type Pt } from "./bramble-paint.ts";
 import { honeyName, honeyPart } from "./bramble-honey.ts";
-import { cuedOnce, lazyAnim, lazyParts, lazyTable, onUse, silentLoop, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
+import { cuedOnce, lazyAnim, lazyParts, lazyTable, onUse, silentLoop, type Anim, type Character, type Frame, type Layer, type Speck } from "./sprite.ts";
 
 /** The room round the look's own scene: the bubble and the wand's swing to our left, his drop over him. */
 export const OX = 30;

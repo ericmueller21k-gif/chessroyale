@@ -23,7 +23,6 @@ import { canvasesOn, drawLight, lightNow, type LightBeats, type LightFrame } fro
 
 const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
-const easeOut = (u: number) => 1 - (1 - clamp01(u)) ** 3;
 /**
  * The light canvases' pixels per CSS pixel: one (Nov 14 review, B1; the director, on Eric's "if the light looks worse quality I'll
  * be upset": "keep 1 device pixel per CSS pixel, not 0.5"). Drawn in a worker, off the main thread (recluse-light.worker.ts).

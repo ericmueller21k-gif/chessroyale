@@ -13,7 +13,7 @@
  * draws him with his hat and collar on (bramble-circus-wild.ts).
  */
 import { boxOf, furry, limb, round, smooth, type Painter, type Pt } from "./bramble-paint.ts";
-import { BEAR, BRAMBLE_PALETTE, BRAMBLE_PARTS, GROUND, NECK, OX, OY, bearLayers, drops as dropsAt, dust as dustAt, ear, ease, head, id, part, spin, thingsLayers, unit, type BearPose, type Eyes } from "./bramble.ts";
+import { BEAR, BRAMBLE_PALETTE, BRAMBLE_PARTS, GROUND, NECK, OX, OY, bearLayers, drops as dropsAt, dust as dustAt, ear, head, id, part, spin, thingsLayers, type BearPose, type Eyes } from "./bramble.ts";
 import { lazyAnim, lazyTable, onUse, type Anim, type Character, type Frame, type Layer, type Speck } from "./sprite.ts";
 
 /** How much farther right than in his own frame he's drawn: on all fours he's longer. */

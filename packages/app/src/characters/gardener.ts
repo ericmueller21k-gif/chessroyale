@@ -770,8 +770,6 @@ const FLASH: Record<string, string> = Object.fromEntries(
 // hose, the hands and the loop behind his hip stay together in each.
 
 const F = (ms: number, pose: GardenerPose = {}, extra: Partial<Frame> = {}): Frame => ({ ms, layers: gardenerLayers(pose), ...extra });
-const TAU = Math.PI * 2;
-const rnd = Math.round;
 /** The spray at a length, drooping in proportion, a seed of its own (a different one each frame: it shimmers). */
 const jet = (len: number, seed: number, droop = Math.round(len * 0.375)): Pick<GardenerPose, "spray" | "droop" | "seed"> => ({ spray: len, droop, seed });
 /** The water from a raised nozzle: it leaves upward and falls back, so it droops a good deal. */

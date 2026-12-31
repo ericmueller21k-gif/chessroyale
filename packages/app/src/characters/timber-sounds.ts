@@ -49,9 +49,6 @@ function wood(rate: number, at: number, modes: readonly number[], decay: number,
   };
 }
 
-/** The sum of a handful of voices. */
-const mix = (vs: readonly Voice[]): Voice => (t) => vs.reduce((s, v) => s + v(t), 0);
-
 /**
  * Teeth on wood: a rasp of noise around `centre(t)` Hz that catches on the grain `grain(t)` times a second (a ratchet,
  * not a hiss). Its level is the caller's envelope.

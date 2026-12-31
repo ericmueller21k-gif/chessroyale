@@ -24,7 +24,7 @@
  * so any frame can be drawn powered-up with `pal` (a pose's `power` also brings the crest, the angry brows, the glowing
  * eyes, the raised ears and the aura).
  */
-import { canvas, flame, inEllipse, line, poly, roundLight, toGrid, type Canvas } from "./paint.ts";
+import { canvas, flame, inEllipse, line, roundLight, toGrid, type Canvas } from "./paint.ts";
 import { KING_ATTACK } from "@chessroyale/chess";
 import { moved } from "./attack-frame.ts";
 import { MOO_ICONS, MOO_OUTLINE, type MooIconId } from "./moo-icons.ts";

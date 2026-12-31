@@ -417,9 +417,6 @@ export interface KingPose {
   cracks?: number;
 }
 
-/** His frame position of a point in his drawing space. */
-const at = (x: number, y: number): Pt => [OX + x, OY + y];
-
 const EYES: Record<NonNullable<KingPose["eyes"]>, Record<string, string>> = {
   glow: {},
   hot: { e: "#fff3a8", E: "#ffffff" },

@@ -152,18 +152,6 @@ function tube(pts: readonly Pt[], r: readonly number[]) {
     s: (x: number, y: number) => at(x, y).s,
   };
 }
-/** The elbow (or knee) between `s` and `t` for bones `l1`, `l2`: the one lower down (`down`) or further left. */
-function elbowOf(s: Pt, t: Pt, [l1, l2]: Pt, down = true): Pt {
-  const dist = Math.hypot(t[0] - s[0], t[1] - s[1]) || 0.01;
-  const d = Math.min(dist, l1 + l2 - 0.01);
-  const [ux, uy] = [(t[0] - s[0]) / dist, (t[1] - s[1]) / dist];
-  const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
-  const h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
-  const [mx, my] = [s[0] + ux * a, s[1] + uy * a];
-  const c1: Pt = [mx - uy * h, my + ux * h];
-  const c2: Pt = [mx + uy * h, my - ux * h];
-  return down ? (c1[1] >= c2[1] ? c1 : c2) : c1[0] <= c2[0] ? c1 : c2;
-}
 /** Cheetah spots: a loose lattice of round dots, on fur only. */
 const spotAt = (x: number, y: number) => {
   const gx = Math.floor(x / 3.2);

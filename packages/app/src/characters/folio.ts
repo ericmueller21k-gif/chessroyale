@@ -619,13 +619,6 @@ const birdBase = () => use("birdbase", birdBaseDrawing);
 /** Ink-line fades: levels 0..3 for keys 1, 2, 3, in sepia or blue. */
 const fades = (l1: number, l2 = 3, l3 = 3, ramp = INK): Record<string, string> => ({ "1": ramp[l1]!, "2": ramp[l2]!, "3": ramp[l3]! });
 
-/** A glint (gold) at t (0..1) along a segment: a light pixel with gold either side along the edge. */
-function glint(a: Pt, b: Pt, t: number, dx = 0, dy = 0): Speck[] {
-  const n = unit([b[0] - a[0], b[1] - a[1]]);
-  const c = lerp(a, b, t);
-  const P = (s: number, k: string): Speck => [Math.round(c[0] + n[0] * s) + dx, Math.round(c[1] + n[1] * s) + dy, k];
-  return [P(-2, "g"), P(-1, "G"), P(0, "H"), P(1, "G"), P(2, "g")];
-}
 /**
  * A gold glint running up the near wing's leading edge: a short streak laid on the outline itself (the dark line just
  * outside the paper), light at its middle; `t` 0 at the wing's root to 1 at its tip.

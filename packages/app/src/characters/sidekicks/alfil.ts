@@ -11,7 +11,7 @@
  * are painted from points per pose, so a new pose is a handful of numbers. Fur is soft: locks hang a pixel or two
  * below every lower edge.
  */
-import { canvas, ellipse, inPoly, toGrid, type Canvas } from "../paint.ts";
+import { canvas, ellipse, inPoly, type Canvas } from "../paint.ts";
 import type { Anim, Character, Frame, Layer, Part, Speck } from "../sprite.ts";
 import { lazyAnim } from "../sprite.ts";
 
@@ -257,7 +257,6 @@ const FACES: Record<Mood, { near: Eye; far: Eye; brow?: Brow; mouth: Mouth; blus
   out: { near: "x", far: "x", mouth: "tongue" },
   bold: { near: "open", far: "open", brow: "bold", mouth: "grin", blush: true },
 };
-const MOODS = Object.keys(FACES) as Mood[];
 
 // ---- The head: skull and muzzle in soft fur, the face, two ivory nubs by the trunk.
 
@@ -342,7 +341,6 @@ function tasselPart(s: number): Painted {
 
 // ---- The body: a round woolly barrel, a skirt of locks along its belly.
 
-const BODY = { cx: 26, cy: 35.5, rx: 14.5, ry: 9 };
 function bodyPart(): Painted {
   return make("body", (cv) => {
     // A hump over the shoulders, the rump lower and rounder behind.

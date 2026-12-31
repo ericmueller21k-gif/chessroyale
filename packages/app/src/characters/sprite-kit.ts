@@ -3,7 +3,7 @@
  * character's pixel figure, so a new figure is data, not drawing code of its own. Bosses stay 2D pixel sprites (Eric, Nov 6).
  *
  * - **The shared rules** (`KIT`): the outline key and its 1-px ring (sprite.ts draws it round every outlined part), palette
- *   ramps of at least 3 steps (dark to light), nearest filtering from 1.5x up (`crisp`), and each figure class's size (`TEXEL`).
+ *   ramps of at least 3 steps (dark to light) and nearest filtering from 1.5x up (`crisp`).
  * - **A sprite is data** (`Sprite`): its character (palette, parts as pixel grids, frames as layers of parts: sprite.ts), the
  *   way the art faces as drawn, its anchors (feet, head, hands), its ramps and its frame templates (idle, walk, talk, attack,
  *   hurt: which of its animations plays each).
@@ -17,8 +17,6 @@
  * the sprites on the kit, and the facing data of figures not on it yet.
  */
 import { drawings } from "./drawn.ts";
-import { TOWN_FEEL } from "../town/feel.ts";
-import { SIDE_FEEL } from "./side-size.ts";
 import { renderFrame, type Character } from "./sprite.ts";
 
 export type Facing = "left" | "right";
@@ -37,17 +35,6 @@ export const KIT = {
   rampSteps: 3,
   /** Drawn at this many screen px an art px or more, a sprite is scaled with nearest filtering (crisp); smaller, smoothed. */
   nearestFrom: 1.5,
-} as const;
-
-/**
- * Each figure class's size: a town walker and a room's intro figure in squares tall (the town's bosses, TOWN_FEEL.bossSquares,
- * times its own `bossScale`); a board figure in screen px an art px (a phone's boss bar its kit's `barScale`, a computer's side
- * figure from `min` to `max` by the room beside the board: side-size.ts).
- */
-export const TEXEL = {
-  town: { squares: TOWN_FEEL.bossSquares },
-  intro: { squares: TOWN_FEEL.bossSquares },
-  board: { bar: 1, min: SIDE_FEEL.min, max: SIDE_FEEL.max },
 } as const;
 
 /** Whether a sprite drawn `drawn` px tall from `art` px stays crisp (nearest filtering): KIT.nearestFrom or more. */

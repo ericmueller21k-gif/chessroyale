@@ -320,7 +320,7 @@ import type { SoundName } from "../sound.ts";
 import { CHANDY_DODGE_SOUNDS, CHANDY_SOUNDS } from "./chandy.ts";
 import { EFFECT_SPRITES } from "./effects.ts";
 import { STRANGER_FX_SOUNDS } from "./effects/stranger.ts";
-import { animLength, cueAt, type Anim, type Character } from "./sprite.ts";
+import { cueAt, type Anim, type Character } from "./sprite.ts";
 
 /** The power moments' animation names, every boss's. */
 export const POWER_ANIMS = [

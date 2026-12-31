@@ -24,8 +24,6 @@ export const W = 96;
 export const H = 104;
 export const GROUND = 100;
 export const FOOT: Pt = [36, GROUND];
-/** The back room's table top over the floor, in px (a park table's), for the seated pokes and the roll lying on it. */
-export const ZEBRA_TABLE_TOP = 27;
 
 export const ZEBRA_PALETTE: Record<string, string> = {
   k: "#120d14", // outline
@@ -947,5 +945,3 @@ export function frame(look: Look, ms: number, p: Pose, extra: { specks?: (b: Bui
     ...(extra.pal ? { pal: extra.pal } : {}),
   };
 }
-/** The muzzle point of a pose (where a puff leaves the roll), for the notes and the code. */
-export const muzzleOf = (look: Look, p: Pose): Pt | null => build(look, p).muzzle;

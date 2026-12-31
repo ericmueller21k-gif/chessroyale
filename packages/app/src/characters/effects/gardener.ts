@@ -30,7 +30,7 @@
  *   waterHit    square  hit<H|L><L|R> (ends empty, about 200 ms): his jet landing on a king's head (high) or a little lower, from the
  *               left or right edge: a burst of water, drops, a splash.
  */
-import { canvas, inPoly, toGrid, type Canvas } from "../paint.ts";
+import { canvas, toGrid, type Canvas } from "../paint.ts";
 import type { Anim, Character, Frame, Layer, Part, Speck } from "../sprite.ts";
 import { SQUARE, hitAnims } from "./common.ts";
 import { lazyAnim, lazyParts } from "../sprite.ts";

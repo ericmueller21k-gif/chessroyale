@@ -65,9 +65,6 @@ export function notTwice(pool: readonly string[], key: string, i: number): strin
 /** The lines of `pool` not yet said this visit. */
 export const unsaid = (pool: readonly string[]): string[] => pool.filter((l) => !said.has(l));
 
-/** Whether `line` has been said this visit. */
-export const wasSaid = (line: string): boolean => said.has(line);
-
 /** `line` is said (or about to be). */
 export function noteSaid(line: string): void {
   said.set(line, order++);

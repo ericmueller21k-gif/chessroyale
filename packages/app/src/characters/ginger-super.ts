@@ -15,7 +15,6 @@
  * - `superBlast` (once, 8 frames, 670 ms): a last flare overhead, the cane swung down and pointed at the board to our right,
  *   a little down; the ice bolt leaves its end (cue `blast` f2, shake [-1, 0]; the game's bolt flies on from
  *   SUPER_BLAST_FROM), a recoil, the glow fading, a fierce laugh; it ends on his idle's first frame.
- * - `idle`: his idle's first frame.
  */
 import { caneTip, GINGERBREAD, gingerLayers, type GingerPose } from "./gingerbread.ts";
 import { BOSS_GINGER_INTRO } from "./ginger-intro.ts";
@@ -201,17 +200,6 @@ const superBlast: Anim = lazyAnim(() => {
     ],
   };
 });
-
-export const GINGER_SUPER: Character = {
-  ...GINGERBREAD,
-  id: "ginger-supercharge",
-  name: "Ginger (Super Freeze)",
-  anims: {
-    superCharge,
-    superBlast,
-    idle: lazyAnim(() => ({ loop: true, frames: [GINGERBREAD.anims.idle!.frames[0]!] })),
-  },
-};
 
 /**
  * His Super Freeze's cast, one run (the battle's `superFreeze` animation; SUPER_FREEZE_BEATS in the chess package): his intro's

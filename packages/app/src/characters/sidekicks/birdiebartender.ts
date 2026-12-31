@@ -14,7 +14,7 @@
  * and tilt (the whole head turned a few degrees about the neck); the near wing is a stroke from shoulder to elbow to
  * hand; the scoop is painted per angle and fill, its grip in the wing's hand. A pose is a handful of numbers.
  */
-import { canvas, toGrid, type Canvas } from "../paint.ts";
+import { canvas, type Canvas } from "../paint.ts";
 import { lazyAnim, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "../sprite.ts";
 
 const PALETTE = {
@@ -433,7 +433,6 @@ function f(ms: number, p: Pose, extra: Partial<Frame> & { pour?: readonly number
  * over the feeder and tips it: seed falls in a short arc onto the feeder. Then he watches it, nods, blinks slowly,
  * and reaches back for more.
  */
-const POUR_M = mouthOf(WG.tip[1], 42);
 const idle: Anim = lazyAnim(() => ({
   loop: true,
   frames: [

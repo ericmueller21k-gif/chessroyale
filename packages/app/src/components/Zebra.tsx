@@ -36,8 +36,6 @@ import { momentKey, type BoardLayerProps, type BossUi, type Moment, type MomentP
  * - **His opening comment** (`openingTalk`): a line in his voice, no moment of its own.
  */
 
-type Orientation = "white" | "black";
-
 /** His moments' beats (ms into each moment's own clock): ZEBRA_ANIM's, the art's. */
 export const ZEBRA_BEATS = {
   drop: { landAt: ZEBRA_ANIM.landAt },
@@ -45,8 +43,6 @@ export const ZEBRA_BEATS = {
   gold: { gildAt: ZEBRA_ANIM.gildAt, swapAt: ZEBRA_ANIM.swapAt, shineAt: ZEBRA_ANIM.shineAt, glintAt: ZEBRA_ANIM.glintAt, bragAt: ZEBRA_ANIM.bragAt, lineAt: ZEBRA_ANIM.lineAt },
 } as const;
 const B = ZEBRA_BEATS;
-
-const PIECE_NAME: Record<DoughPiece, string> = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen" };
 
 // ---------------- The board under his moments ----------------
 

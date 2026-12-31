@@ -48,7 +48,6 @@ const H = 64;
 const GROUND = 61;
 const MIDX = 28;
 
-const add2 = (a: Pt, b: Pt): Pt => [a[0] + b[0], a[1] + b[1]];
 const unit = (v: Pt): Pt => {
   const l = Math.hypot(v[0], v[1]) || 1;
   return [v[0] / l, v[1] / l];

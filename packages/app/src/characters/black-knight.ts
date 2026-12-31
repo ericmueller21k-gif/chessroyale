@@ -2,7 +2,7 @@
  * The Black Knight (boss tier 4, from 1900): a dark armored knight with a plumed helm, a winged spear and a ragged
  * cape, after Eric's reference picture. Drawn facing left, light from the top left.
  */
-import { canvas, edge, ellipse, line, poly, tint, toGrid } from "./paint.ts";
+import { canvas, edge, ellipse, line, poly, toGrid } from "./paint.ts";
 import type { Anim, Character, Frame, Layer, Part, Speck } from "./sprite.ts";
 import { lazyAnim, partsOnUse } from "./sprite.ts";
 

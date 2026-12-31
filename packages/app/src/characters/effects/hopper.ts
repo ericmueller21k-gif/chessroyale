@@ -247,7 +247,7 @@ export const CARROT_FLY: Character = {
 // ---- His attack on a king: a carrot bonking the king.
 
 /** A small carrot for the bonk, pointing `deg`, its middle at the square's (16, 16). */
-const { parts: BONK_PARTS, add: addBonkPart } = lazyParts();
+const { parts: BONK_PARTS } = lazyParts();
 const bonkCarrot = (deg: number): string => {
   const name = `bonk:${deg}`;
   const a = (deg * Math.PI) / 180;

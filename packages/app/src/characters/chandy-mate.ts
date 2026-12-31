@@ -556,9 +556,3 @@ export const CHANDY_MATE: Character = {
   anims: Object.fromEntries(STAGES.flatMap((st) => Object.entries(MAKERS).map(([name, make]) => [chandyAnim(name, st), lazyAnim(() => leftRoom(make(st)))]))),
 };
 
-/** For the preview only: his base rifle and the full one (`npm run preview:characters -- <dir> extra=<this file> only=chandy-mate-preview`). */
-export const CHANDY_MATE_PREVIEW: Character = {
-  ...CHANDY_MATE,
-  id: "chandy-mate-preview",
-  anims: Object.fromEntries(Object.entries(CHANDY_MATE.anims).filter(([k]) => !/_s[1-4]$/.test(k))),
-};

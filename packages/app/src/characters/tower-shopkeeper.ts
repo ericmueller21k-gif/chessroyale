@@ -11,7 +11,7 @@
  * Rigging, as the clerk's: the head (one per face), the body (spots painted on), the cap, the bow tie and
  * the two hind flippers are painted once; the fore-flippers are painted from points (shoulder, elbow, tip) per pose.
  */
-import { canvas, ellipse, poly, toGrid, type Canvas } from "./paint.ts";
+import { canvas, ellipse, toGrid, type Canvas } from "./paint.ts";
 import { lazyAnim, lazyParts, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 
 export const SHOPKEEPER_PALETTE = {

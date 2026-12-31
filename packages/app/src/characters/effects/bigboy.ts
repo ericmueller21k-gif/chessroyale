@@ -1,6 +1,6 @@
 /** Big Boy's effects: the Big Bounce's dust and crash (his toy blocks and tower: bigboy-tower.ts). See ../effects.ts. */
-import { canvas, ellipse, inEllipse, shade, toGrid } from "../paint.ts";
-import { lazyAnim, lazyParts, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "../sprite.ts";
+import { canvas, inEllipse, shade, toGrid } from "../paint.ts";
+import { lazyAnim, lazyParts, type Character, type Frame, type Layer, type Part, type Speck } from "../sprite.ts";
 import { BOARD, SQUARE, hitAnims } from "./common.ts";
 
 // ---- Big Boy's toys: his bounce's dust and crash (the palette is his toy blocks').

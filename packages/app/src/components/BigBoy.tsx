@@ -62,7 +62,6 @@ function bouncePath(t: number, spots: readonly string[], o: Orientation): { at: 
   const mid = spotCentre(CENTRE_SPOT, o);
   const L = BOUNCE.leapAt;
   const [l1, l2, l3] = BOUNCE.lands as [number, number, number];
-  const lands = [l1, l2, l3];
   if (t < L) return { at: CORNER, scale: 1, shadow: null, shown: false };
   // The leap and the three hops: each from the last place he touched down (just after its squash) to the next spot.
   const hops: { from: Pt; to: Pt; t0: number; t1: number; h: number }[] = [

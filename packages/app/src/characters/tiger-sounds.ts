@@ -234,11 +234,4 @@ export function tigerSound(name: TigerSound, rate: number): Float32Array {
   return s;
 }
 
-/**
- * His voice for a line of `syllables` (the samples for Eric: a short, a medium and a long line), at his usual pitch and drawl. Not
- * played in the game (no boss voices its lines; his cues' `cheer`, `whoop` and `wince` are this voice).
- */
-export const tigerTalk = (syllables: number, rate: number, seed = 3101): Float32Array =>
-  grumble(rate, { syllables, pitch: 1, lift: 0.12, fall: 0.15, vowels: DARK, pace: 1, seed }).map((v) => soft(v * 0.05));
-
 export const TIGER_SOUNDS = Object.keys(SOUNDS) as TigerSound[];

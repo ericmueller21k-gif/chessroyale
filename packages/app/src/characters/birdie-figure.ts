@@ -128,5 +128,3 @@ export const BIRDIE_FIGURE: Character = {
  */
 export const BIRDIE_TOWN: Character = { ...YOUNG, id: "birdie-town", anims: { idle: YOUNG.anims.idle! } };
 
-/** Armored Birdie alone (his own frame, his own names): the fall's cutscene and the stills draw him. */
-export const BIRDIE_ARMORED = ARMORED;

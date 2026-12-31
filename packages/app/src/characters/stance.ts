@@ -38,7 +38,6 @@ export const stanceCycle = (ch: Character, st: Stance): number => st.hugMs + ani
  */
 export function stanceAt(ch: Character, st: Stance, t: number): { anim: string; frame: number; tag: string } | null {
   const down = animLength(ch.anims[st.toSit]!);
-  const up = animLength(ch.anims[st.toHug]!);
   const cycle = stanceCycle(ch, st);
   const turn = Math.floor(Math.max(0, t) / cycle);
   const at = Math.max(0, t) - turn * cycle;

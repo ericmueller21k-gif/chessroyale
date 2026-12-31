@@ -11,7 +11,7 @@
  * pixels (specks). A new pose is a handful of numbers.
  */
 import { canvas, toGrid, type Canvas } from "../paint.ts";
-import { onUse, lazyParts, lazyAnim, lieDown, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "../sprite.ts";
+import { onUse, lazyParts, lazyAnim, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "../sprite.ts";
 
 export const SIDEKICK_PALETTE = {
   k: "#1b150e", // outline
@@ -740,12 +740,6 @@ const rattled: Anim = lazyAnim(() => ({
  * Defeat: hit, a flash, dizzy eyes, and it keels over onto its back (the standing bunny turned a quarter, its head to our
  * left, feet in the air), the grasshopper's antennae drooping, stars circling (the last frame holds).
  */
-const flat = (ms: number, p: Pose, extra: Partial<Frame> = {}): Frame => {
-  const b = build({ ...p, noShadow: true });
-  const r = lieDown(PARTS, { layers: b.layers, specks: b.specks }, 36, 37, "left");
-  const specks = [...r.specks, ...(extra.specks ?? [])].filter(([x, y]) => x >= 1 && y >= 1 && x <= W - 2 && y <= H - 2);
-  return { ms, ...extra, layers: [{ part: "shadow:l", x: 7, y: GROUND - 2 }, ...r.layers], specks };
-};
 const FLOP: Pose = { lie: true, mood: "out", ear: "flop", ant: "droop" };
 const SLUMP: Pose = { bob: 4, hx: 2, hy: 3, mood: "out", ear: "down", arm: "hold", ant: "droop" };
 const defeat: Anim = lazyAnim(() => ({

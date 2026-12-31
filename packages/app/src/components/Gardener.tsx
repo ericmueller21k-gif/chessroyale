@@ -15,7 +15,7 @@ import type { PieceDecor } from "../board/types.ts";
 import type { BossView } from "../game.ts";
 import { gardenNow, realMs } from "../garden-clock.ts";
 import { frontMs } from "../garden-sweep.ts";
-import { addToss, currentTosses, freshLanding, hasTossed, onTosses, resetTosses, seedReading, tossSquares, type Toss } from "../garden-seeds.ts";
+import { addToss, currentTosses, freshLanding, hasTossed, onTosses, resetTosses, seedReading, tossSquares } from "../garden-seeds.ts";
 import { NORMAL, Say, bossVoice } from "../speech.tsx";
 import { BoardEffects, BossEffect, prewarm, prewarmSprite, type BoardItem } from "./BossEffect.tsx";
 import { figureBusy, figurePoint, playInPlace } from "./BossCharacter.tsx";

@@ -11,7 +11,7 @@
  * a handful of numbers (points, a squeeze), so a new pose is numbers, not a redraw.
  */
 import { canvas, toGrid, type Canvas } from "../paint.ts";
-import type { Anim, Character, Frame, Layer, Part, Speck } from "../sprite.ts";
+import type { Anim, Character, Frame, Layer, Speck } from "../sprite.ts";
 import { onUse, lazyParts, lazyAnim } from "../sprite.ts";
 
 export const CUB_PALETTE = {
@@ -67,7 +67,7 @@ const GROUND = 61;
 const ORANGE = "abcde";
 const CREAM = "fgh";
 
-const { parts: PARTS, add: addPart } = lazyParts();
+const { parts: PARTS } = lazyParts();
 interface Painted {
   name: string;
   at: Pt;

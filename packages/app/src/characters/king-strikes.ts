@@ -59,14 +59,12 @@ function chandyAttackOf(stage: RifleStage, muzzle: number): Character {
  * `chandyMuzzle`).
  */
 export const CHANDY_MUZZLES = [66, 84, 84, 84, 84, 100] as const;
-export const CHANDY_MUZZLE = CHANDY_MUZZLES[0];
 export const chandyMuzzle = (stage: RifleStage = 0): number => build(stage, FIRE_POSES.fire).muzzle[0] - CHANDY.foot[0];
 /**
  * His attack on a king at each stage of his rifle (Nov 28: his figure's rifle grows, so the strike's must too, not shrink back to the
  * first): his own parts and palette, his frame with headroom for the jump. Facing our right, the king to his right.
  */
 export const CHANDY_ATTACKS: readonly Character[] = ([0, 1, 2, 3, 4, 5] as const).map((s) => chandyAttackOf(s, CHANDY_MUZZLES[s]));
-export const CHANDY_ATTACK = CHANDY_ATTACKS[0]!;
 
 // ---------------- Birdie: his train rolls in and rams the king ten times; Armored Birdie drops in and blazes his headlight at it ----------------
 

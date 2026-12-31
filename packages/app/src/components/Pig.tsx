@@ -39,7 +39,6 @@ const centreOf = (square: string, o: Orientation): Pt => {
   return { x: x / 8, y: y / 8 };
 };
 const ease = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
-const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
 const lerp = (a: Pt, b: Pt, u: number): Pt => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u });
 const arc = (a: Pt, b: Pt, h: number, u: number): Pt => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u - h * 4 * u * (1 - u) });
 const r2 = (n: number) => Math.round(n * 100) / 100;

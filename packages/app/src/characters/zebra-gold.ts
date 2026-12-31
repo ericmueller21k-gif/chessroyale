@@ -18,8 +18,7 @@
  *   its shoulder, then its top). Three frames carry pixels; the rest are empty (cue `glint` f2: very soft, or none).
  * - `clink` (once, 6 frames, about 0.5 s): a pawn bouncing off it. Drawn for a pawn coming from the square's bottom left (a
  *   white pawn taking up and to the right); mirror it left to right, and top to bottom for one coming down. A star of sparks at
- *   the corner it hits (cue `clink` f1), little "ting" lines, a spark or two. GOLD_CLINK_PAWN gives, per frame, how far the real
- *   pawn has come toward the gold piece (squares, along its diagonal): it comes in, hits, and bounces back home.
+ *   the corner it hits (cue `clink` f1), little "ting" lines, a spark or two.
  */
 import type { Anim, Character, Frame, Speck } from "./sprite.ts";
 import { lazyAnim } from "./sprite.ts";
@@ -124,8 +123,6 @@ const glint: Anim = lazyAnim(() => ({
     { ms: 600, layers: [] },
   ],
 }));
-/** The pawn's place per clink frame: how far it has come toward the gold piece, in squares (0 home, 0.5 the touch). */
-export const GOLD_CLINK_PAWN = [0.3, 0.42, 0.28, 0.12, 0.04, 0] as const;
 const clink: Anim = lazyAnim(() => ({
   loop: false,
   frames: [
