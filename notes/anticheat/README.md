@@ -42,14 +42,14 @@ True texts only: "Trading isn't available right now.", "You can't join a party r
 | 1 v 1 honest, 30 games, REAL people (`reports/anticheat-real.md`) | 3 of 5,125 reviewed; improving players 6 of 1,100 | |
 | 1 v 1, REAL accounts Lichess marked and that were gone, within 10 games (same report; marks aren't only for engines) | 7% reviewed; 16% of those whose results stood out | |
 | Strong every-move users past Maia's range, 85 deep reads a day | 28% | 92% with their games read first; HELD: also flags prepared strong players |
-| Crowd, engine every move: median match pooled | 3 to 6 | 2 ("room record" with an early bar) |
-| Crowd, 30% / 20% of moves, pooled within 30 matches | 0 / 0 | 57 to 71% / 19 to 23% |
+| Crowd, engine every move: middle match pooled (first bank / held-out positions) | 3 / 6 | 4 / 3 ("room record" that also needs picks from move 15 on) |
+| Crowd, 30% / 20% of moves, pooled within 30 matches | 0 to 1% | 44 to 60% / 12 to 13% (10 real people in the room: 10% / 2%) |
 | Crowd honest, sent to review within 30 matches | about 41 per 1,000 human-like (Maia at mixed strengths), nearly all strong; 0 pooled. A harsher mix with Stockfish-like and always-likeliest-move players gave 246: don't quote it as honest people | 0 of 100 real people pooled or watched by the record |
 | Way out, 1 v 1, honest | median about 30 games | about 9 games on evidence (9 players at random, 48 rated under their strength) |
-| Way out, crowd, honest | 55% freed | 95%, middle 9 matches |
+| Way out, crowd, honest | middle stay 60 matches | 7 to 8 matches, two steps, then a person (not final) |
 
 ## Known weak spots (help wanted)
-1. **Prepared players.** Honest people who play many memorized engine moves look like engine users to every check, today's 1 v 1 lock included (8 prepared moves a game: all 9 locked over 40 pool games). **Nothing the lock takes away ships before the lock also asks for the later moves** (first test: no honest player locked, 78% of every-move users within 4 pool games). One rule for all lanes: leave out what's prepared, or judge only later moves (the crowd's first test: counting from move 15 took them from 58 to 100% pooled to at most 1%).
+1. **Prepared players.** Honest people who play many memorized engine moves look like engine users to every check, today's 1 v 1 lock included (8 prepared moves a game: all 9 locked over 40 pool games). **Nothing the lock takes away ships before the lock also asks for the later moves** (first test: no honest player locked, 78% of every-move users within 4 pool games). One rule for all lanes: leave out what's prepared, or judge only later moves (the crowd's first test: also needing the picks from move 15 on leaves 5 of 780 pooled).
 2. **Bursts** (spikes): barely seen today.
 3. **Engine on under a third of moves,** worse the stronger the player; past Maia's range only the deep check sees anything.
 4. Someone on the engine in some games only.
