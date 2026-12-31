@@ -1,7 +1,7 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { buildDeck, DECK, deckFor } from "@chessroyale/chess/rush";
 import { BackButton } from "../components/FrontDoor.tsx";
-import { BattlePlace, seedNow, warmBattle } from "./battle-place.tsx";
+import { BattlePlace, readyNext, restNext, seedNow } from "./battle-place.tsx";
 import { fillDeck } from "./cards.ts";
 import { DeckView } from "./Deck.tsx";
 import { Pic } from "../home-art/Pic.tsx";
@@ -27,6 +27,10 @@ export function RushScreen({ onBack, view: first = "start", kept: given }: { onB
   const start = () => setView("start");
   // (A deck with gaps is filled from your own cards; with no packs opened, it's a ready-made one.)
   const deck = () => (kept.cards.length ? fillDeck(seedNow(), kept.cards, kept.deck) : deckFor(seedNow()));
+  useEffect(() => {
+    if (!given && view !== "battle") readyNext(deck);
+  }, [view, kept]);
+  useEffect(() => restNext, []);
   if (view === "battle") return <BattlePlace deck={deck} skill={kept.skill} onExit={start} />;
   if (view === "packs") return <PacksView onBack={start} onOpened={(cards) => change({ cards, deck: buildDeck(seedNow(), cards) })} onDeck={() => setView("deck")} />;
   if (view === "deck") return <DeckView kept={kept} onDeck={(d) => change({ deck: d })} onBack={start} />;
@@ -49,7 +53,7 @@ export function RushScreen({ onBack, view: first = "start", kept: given }: { onB
           </button>
         ))}
       </div>
-      <button type="button" class="fd-play" onPointerEnter={warmBattle} onClick={() => setView("battle")}>
+      <button type="button" class="fd-play" onClick={() => setView("battle")}>
         PLAY
       </button>
       <div class="rk-two">

@@ -277,7 +277,8 @@
 }
 .rb-count.wait {
   font-size: calc(var(--rq) * 0.8);
-  animation: none;
+  /* (Not for a wait too short to read it.) */
+  animation: rb-show 0.15s 0.2s both;
 }
 .rb-count.level {
   font-size: calc(var(--rq) * 1.35);

@@ -17,7 +17,8 @@ nothing but on the device, and isn't translated.
   ready-made one. The computer gets a new ready-made deck each battle.
 - **The battle** is `RushBattle` in `Battle.tsx` (props: `decks`, asked for again at each new battle, `skill`, `onBack`), opened by
   `battle-place.tsx`. `runner.ts` steps the rules and gives what's between two steps, `draw.ts` draws the board on one canvas, `controls.ts`
-  is the hold that winds a piece, and `rules.ts` is its door to the rules.
+  is the hold that winds a piece, and `rules.ts` is its door to the rules. `ready.ts` makes the pictures and sounds ahead, from
+  the start page on (`readyNext` picks the next battle's decks for their heroes), so PLAY waits only for what's left.
 
 ## Cards on screen
 

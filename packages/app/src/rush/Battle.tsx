@@ -5,12 +5,13 @@ import { unlockAudio } from "../sound.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
 import { Winder, outside } from "./controls.ts";
 import { Painter } from "./draw.ts";
-import { ART, HERO_LANDS, drawFigure, effectSteps, figureSteps, heroSteps, loadHeroes } from "./figures/index.ts";
+import { ART, HERO_LANDS, drawFigure } from "./figures/index.ts";
 import { BAR_MAX, HAND, PIECES, TIME_STEPS, TO_WIN, cardDef, freezes, heroesIn, unitDef } from "./rules.ts";
-import { playRush, rushSoundSteps } from "./sounds.ts";
+import { playRush } from "./sounds.ts";
 import { CardFace, cardSaid } from "./CardFace.tsx";
 import type { Skill } from "./kept.ts";
 import { Runner } from "./runner.ts";
+import { paced, ready } from "./ready.ts";
 import { PIECE_DOES, PIECE_NAME, PIECE_TILE, WORDS } from "./words.ts";
 import "./rush.css";
 
@@ -40,11 +41,17 @@ function sound(events: readonly RushEvent[]): void {
   }
 }
 
+/** For the page before it (battle-place.tsx), with this code. */
+export { heroesIn, paced };
+export { warm } from "./ready.ts";
+
 export interface RushBattleProps {
   /** Your deck and the computer's, asked for again at each new battle. */
   decks: () => [CardId[], CardId[]];
   skill: Skill;
   onBack: () => void;
+  /** It's over, and its end card is up. */
+  onEnd?: () => void;
   /** A scene's (scenes.ts): the battle made ready and stood still, with no countdown. */
   still?: (run: Runner) => void;
 }
@@ -120,7 +127,7 @@ export function RushBattle(props: RushBattleProps) {
   return <OneBattle key={game} {...props} again={() => setGame(game + 1)} />;
 }
 
-function OneBattle({ decks, skill, onBack, still, again }: RushBattleProps & { again: () => void }) {
+function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProps & { again: () => void }) {
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const [phase, setPhase] = useState<Phase>("loading");
   const [count, setCount] = useState(3);
@@ -257,23 +264,10 @@ function OneBattle({ decks, skill, onBack, still, again }: RushBattleProps & { a
     fit();
     frame(performance.now());
     cancelAnimationFrame(raf);
-    // (Every picture is made behind the loading screen, a few at a time. Its frozen and flashing looks are only recolored, half a
-    // millisecond each, as they come.)
-    const making = async () => {
-      let at = performance.now();
-      const heroes = heroesIn(...run.decks);
-      await loadHeroes(heroes);
-      for (const make of [...figureSteps(), ...effectSteps(), ...heroes.flatMap((id) => heroSteps(id)), ...rushSoundSteps()]) {
-        make();
-        if (performance.now() - at < 12) continue;
-        await new Promise((next) => setTimeout(next));
-        at = performance.now();
-        if (gone) return;
-      }
-    };
     // (A scene stands still: it draws the few it shows.)
-    void Promise.all([still ? null : making(), document.fonts?.ready]).then(() => {
+    void Promise.all([still ? null : ready(heroesIn(...run.decks)), document.fonts?.ready]).then(() => {
       if (gone) return;
+      if (!still) paced("play");
       fit();
       sized.observe(field.current!);
       still?.(run);
@@ -290,6 +284,10 @@ function OneBattle({ decks, skill, onBack, still, again }: RushBattleProps & { a
       delete (window as { __rush?: unknown }).__rush;
     };
   }, []);
+
+  useEffect(() => {
+    if (phase === "end") onEnd?.();
+  }, [phase]);
 
   // 3, 2, 1, then it's on (at the start and after a pause).
   useEffect(() => {
