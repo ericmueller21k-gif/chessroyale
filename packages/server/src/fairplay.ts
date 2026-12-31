@@ -38,7 +38,6 @@ import { isSignedIn, type WaysIn } from "./signed-in.ts";
 export type CaseStatus = "watch" | "review" | "pool" | "banned" | "cleared" | "closed";
 /** Open cases: their evidence is never deleted. */
 const OPEN: readonly CaseStatus[] = ["watch", "review", "pool"];
-export type ReportReason = (typeof FAIRPLAY.reports.reasons)[number];
 export const REPORT_THANKS = "Thanks, we'll look into it.";
 
 const DAY = 86_400_000;

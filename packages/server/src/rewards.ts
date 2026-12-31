@@ -238,7 +238,7 @@ export function firstDailyKeyOp(me: LedgerAccount, game: string, now: number): O
 }
 
 /**
- * One level's reward op (its legs' source: the game paying it): what it owes (`r`: owedLevels'; the settings' whole reward by
+ * One level's reward op (its legs' source: the game paying it): what it owes (`r`: levelOwed's; the settings' whole reward by
  * default). Null: nothing to give at that level.
  */
 export function levelOp(me: LedgerAccount, level: number, game: string, now: number, r: { crates: number; keys: number; bossPicks: number } = levelReward(level)): Op | null {
@@ -318,15 +318,6 @@ export function owedOf(paid: PaidLevels, to: number, limit = Infinity, from = 1)
     if (o.crates || o.keys || o.bossPicks) owed.push({ level: l, ...o });
   }
   return owed;
-}
-
-/**
- * The levels owed: every level from 2 to `level` that pays something not paid yet (by this account, or a guest merged into it, in
- * today's levels or the old ones: PAID_LEVELS, paidLevels), with what it owes, lowest first, at most XP.levelsPerGame. One read.
- */
-export async function owedLevels(sql: Sql, me: LedgerAccount, level: number): Promise<LevelOwed[]> {
-  if (level < 2) return [];
-  return owedOf(paidLevels(await sql.all<{ op_id: string; pick: number }>(PAID_LEVELS, me.account)), level, XP.levelsPerGame);
 }
 
 /**

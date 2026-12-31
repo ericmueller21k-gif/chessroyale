@@ -553,7 +553,6 @@ export interface LobbyRecord {
   };
   /** Boss battle: the boss move the host owes the server. */
   bossKey?: string;
-  bossStumble?: boolean;
   /**
    * How the boss's own move is played (the runner's bossMoveKind: "best" is a power's follow-up its engine search scored, Wrangler's
    * reply to the showdown's duel); none while a step of his battle is asked (`step`). (The circus tiger's hoops come with his move:
@@ -1517,11 +1516,6 @@ export class LobbyCore {
   /** How many would go through if the stage's cut came now (ties at the line go through). */
   private cutoff(): number {
     return this.runner!.cutoff();
-  }
-
-  private aliveHumans(): Human[] {
-    const alive = new Set(this.runner?.alive().map((p) => p.id) ?? []);
-    return this.r.humans.filter((h) => alive.has(h.id));
   }
 
   /**

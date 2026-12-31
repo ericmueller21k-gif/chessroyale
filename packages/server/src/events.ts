@@ -1123,12 +1123,6 @@ const randomHex = (bytes: number) => [...crypto.getRandomValues(new Uint8Array(b
 
 export const NO_CHEST = SERVER_LINES.noChest;
 
-/** Your chest: none, waiting to be opened, or opened. */
-export async function chestState(sql: Sql, userId: string): Promise<"none" | "ready" | "opened"> {
-  const row = await sql.first<{ opened_at: number | null }>("SELECT opened_at FROM event_chests WHERE user_id = ?", userId).catch(() => null);
-  return !row ? "none" : row.opened_at === null ? "ready" : "opened";
-}
-
 /**
  * Opens your chest (once): one ride you don't own yet (core's rollCupChest; any ride if you own them all), in its usual colors, never
  * tradeable (its crate is WEEKLY_CUP.chestCrate). One ledger op (`event-chest:<ledger id>`), applied only while it's unopened. Again with

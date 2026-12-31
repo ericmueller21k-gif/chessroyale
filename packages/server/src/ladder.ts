@@ -39,7 +39,6 @@ export const LADDER_ROWS_SQL = `SELECT r.user_id, r.ladder, r.games, r.wins, r.l
 export const modeLadderRowsSql = (mode: RankMode) => `SELECT r.user_id, r.ladder, r.games, r.wins, 0 AS losses, 0 AS draws, 0 AS streak, u.name, u.email
   FROM ranked_modes r JOIN users u ON u.id = r.user_id
   WHERE r.mode = '${mode}' AND r.ladder IS NOT NULL AND r.user_id NOT IN ${LEFT_OUT} ORDER BY r.ladder DESC, r.user_id DESC LIMIT ?`;
-export const CROWD_LADDER_ROWS_SQL = modeLadderRowsSql("crowd");
 
 type Stored = { user_id: string; ladder: number; games: number; wins: number; losses: number; draws: number; streak: number | null };
 

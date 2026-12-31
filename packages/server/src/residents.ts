@@ -52,19 +52,6 @@ import { NOT_THESE, residentName } from "./resident-names.ts";
 
 export { RESIDENTS_PAUSED };
 
-/** POST /api/admin/residents: make the resident named `name` (or find it), and sign in as it. */
-export interface ResidentRequest {
-  /** Its name (through cleanName and the name filter, at most 16 characters); its email is `<slug>@resident.hunchess`. */
-  name: string;
-  /** Only when it's made (ignored for one that exists): its default pawn color and its icon (one of the free emoji icons, or a drawn one). */
-  look?: { pawn?: "white" | "black"; icon?: string };
-  /**
-   * The rating it plays at (its label, RESIDENTS.ratings). A label unlike the last one kept sets its ranked 1 v 1 rating to it, once
-   * (residentLabel).
-   */
-  label?: number;
-}
-
 /** A label the route takes: a whole number in Maia's and Stockfish's reach. */
 const LABEL_MIN = 100;
 const LABEL_MAX = 3500;

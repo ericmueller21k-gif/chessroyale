@@ -1589,8 +1589,6 @@ export interface Profile {
   puzzlesHidden?: boolean;
   /** A chargeback's one-time message is due (payments PR 9; purchases.ts chargeback): shown once, then POST /api/buy/notice. */
   chargebackNotice?: true;
-  /** A guest where sign-in is set up (Dec 2, GET /api/me): whether this device or guest has played today's 50 v 50. */
-  guest?: { crowdPlayed: boolean };
   /** Your XP (Nov 9): your level and its ring come from it (core's levelOf, levelProgress). */
   xp: number;
   /**

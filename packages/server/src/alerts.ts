@@ -20,7 +20,7 @@
  * own page can't keep state in D1, so its repeat is held in this instance's memory only.
  * Text players can write (error messages, report notes) goes only inside a code block, and no post can ping anyone but the page's.
  */
-import { ALERTS, CHAT_MOD, FAIRPLAY, JUDGE_REPLAY, PAYMENTS, TOWN_GL_FALLBACK } from "@chessroyale/core";
+import { ALERTS, CHAT_MOD, FAIRPLAY, JUDGE_REPLAY, TOWN_GL_FALLBACK } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
 import { health } from "./health.ts";
 import { fairPlayDigest } from "./admin.ts";

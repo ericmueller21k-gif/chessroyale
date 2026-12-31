@@ -220,9 +220,8 @@ export function duelMoveEvidence(m: DuelMove, strength: number, d: DuelSettings 
   return { outcome, evidence: Math.log(cheat[outcome]! / honest[outcome]!) };
 }
 
-/** The game strength an honest player shows at a 1 v 1 hidden rating (FAIRPLAY.duel.expect), and the rating a strength points to. */
+/** The game strength an honest player shows at a 1 v 1 hidden rating (FAIRPLAY.duel.expect). */
 export const duelExpected = (rating: number, d: DuelSettings = FAIRPLAY.duel): number => d.expect.at1500 + (d.expect.per100 * (rating - 1500)) / 100;
-export const duelRatingFor = (perf: number, d: DuelSettings = FAIRPLAY.duel): number => 1500 + ((perf - d.expect.at1500) * 100) / d.expect.per100;
 
 // ---------------- The human-move check (v2) ----------------
 

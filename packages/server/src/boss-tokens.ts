@@ -10,11 +10,8 @@ import {
   dropBosses,
   dropLimit,
   isTokenBoss,
-  mulberry32,
   rollCrate,
   tokenBossName,
-  type CrateRoll,
-  type ItemInstance,
   SERVER_LINES,
 } from "@chessroyale/core";
 import { checkSoloLog } from "@chessroyale/chess";

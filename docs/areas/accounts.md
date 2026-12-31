@@ -107,7 +107,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   guest's row is left alone, nothing of it moved (the idle guests' purge erases it). **The guest merge is deleted** (Dec 14;
   [2026-12-14-guest-merge-deleted.md](../decisions/2026-12-14-guest-merge-deleted.md)): until #1415 it moved a guest's results, items,
   coins, crates, tokens, ranks, climbs, reports and fair-play and chat files to the account it signed in to, in one batch, and deleted
-  the guest. Rows it wrote stay as they are (the ledger's `merge` ops, which `owedLevels` still reads so a level is never paid twice;
+  the guest. Rows it wrote stay as they are (the ledger's `merge` ops, which `PAID_LEVELS` still reads so a level is never paid twice;
   fair play's "guest …" and chat's "merged" log lines). Tests: `accounts.test.ts`, "signing in: attaches to the guest, or switches to the
   existing account as if signed out…"; `sign-in-races.test.ts`, "signed up by email, then Google…"; `rewards.test.ts`, "level rewards after
   a guest's merge from before Dec 14…".
@@ -242,7 +242,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   paid again ([2026-11-20-levels-500.md](../decisions/2026-11-20-levels-500.md)). Both go through the ledger in the game's XP grant; what a game paid is kept on its result
   (`results.xp_rewards`) and shown on a card once the end screen's sequence ends (`components/RewardBox.tsx`; on the end screen only the crates and keys: the bar shows the level and the rows the quests, Nov 20). Since Nov 22 the card is centered in the crate screens' blue window and pops in as a crate's reveal, the crate and key big with their counts, and waits for you: **OK** (Escape, a tap outside) and **Go to inventory** (with a crate on the card and a key held, **Open it now**, at that crate's page: Dec 23), which opens your inventory (the shop screen's own Crates, Inventory and Shop tabs, `components/InventoryLayer.tsx`) as a layer over the screen you're on: nothing under it unmounts (a Battle Tower run, a party), its Back, Escape or the phone's back gesture return you there, and if that screen moves on, the layer goes with it ([2026-11-22-inventory-layer.md](../decisions/2026-11-22-inventory-layer.md)). `PAUSE_REWARDS` grants
   nothing ("Rewards are paused for a moment."). Deleting closes the crates and picks; the download has them. A level
-  a guest merged in before Dec 14 was paid counts as paid for the account (`owedLevels` reads the old merge's ledger legs; Nov 10: it was paid again).
+  a guest merged in before Dec 14 was paid counts as paid for the account (`PAID_LEVELS` reads the old merge's ledger legs; Nov 10: it was paid again).
 - **Quests** (Nov 9, phase 3; `server/quests.ts`, the rules in core's `quests.ts`, the numbers and pool `QUESTS` in settings.ts; decisions
   `2026-11-09-quests-*.md`): 2 dailies a day and a weekly a week, dealt lazily on the day's first read (GET /api/quests or a game's XP grant)
   from a seed of the account and the day, once (`quest_days`' nonce claim). Unfinished dailies carry over, topped up to 3 at most; the weekly

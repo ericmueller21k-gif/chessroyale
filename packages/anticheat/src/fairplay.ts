@@ -133,15 +133,6 @@ const logit = (p: number) => Math.log(p / (1 - p));
 const sigmoid = (x: number) => 1 / (1 + Math.exp(-x));
 
 /**
- * How likely an honest player of strength `rating` is to find the best move in a position where `found` of `crowd`
- * others did: the crowd's rate (smoothed), shifted by how much stronger than the crowd they are.
- */
-export function honestFindChance(crowd: number, found: number, rating: number, s: Pick<Signals, "hardSlope" | "crowdRating"> = FAIRPLAY.signals): number {
-  const c = (found + 0.5) / (crowd + 1);
-  return sigmoid(logit(c) + (s.hardSlope * (rating - s.crowdRating)) / 400);
-}
-
-/**
  * An honest player's chance of picking the best move: from the crowd's rate for that move (c: how many of the others
  * picked it, smoothed) and the player's strength R, logit(p) = (g0 + g1 Δ) logit(c) + d0 + d1 Δ with Δ = (R − 1500) /
  * 400 (a stronger player leans less on what the crowd sees), never below a floor, logit = f0 + f1 Δ (the model is
