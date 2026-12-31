@@ -703,7 +703,7 @@
   "boss.dock.strikeNeeds": "Голосов: {n}/{of}.[ Выбери ход.]",
   "boss.dock.takeDuel": "[Прими одну из его дуэлей: {count}.|Прими дуэль.]",
   "boss.dock.pickIn": "Твой выбор сделан.",
-  "boss.dock.lastBulb": "Последняя лампочка погасла.",
+  "boss.dock.lastBulb": "Последняя лампа погасла.",
   "boss.dock.darkMoves": "Темнота ходит за тебя.",
   "boss.dock.bulbOut": "Лампочка погасла · ещё {n}",
   "boss.dock.darkCost": "−{cost} · ещё {n} {n|попытка|попытки|попыток}",
