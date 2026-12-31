@@ -25,7 +25,6 @@ import { parseHeld, type HeldLine, type Where } from "./chat-report.ts";
 import { liveHub } from "./live-hub.ts";
 import { dataActions } from "./payments-admin.ts";
 import { payPointsBackNow, pointsBackOf } from "./rank-protection.ts";
-import { heldGamesOf } from "./held-games.ts";
 import { isSignedIn } from "./signed-in.ts";
 
 export interface AdminEnv extends AccountEnv {
@@ -635,8 +634,6 @@ export interface CaseDetail {
   duel: DuelVerdict | null;
   /** Rank Protection's points back from their ban (rank-protection.ts): given back so far, to how many players in how many matches, and what waits. */
   pointsBack: { points: number; players: number; matches: number; waiting: number };
-  /** Games whose pay is held until the case is decided (held-games.ts), and since when. Null: none. */
-  heldGames: { games: number; since: number } | null;
 }
 
 /** Everything about one case: the player, reports, each match's signals and judged picks, the log and appeals. */
@@ -684,7 +681,6 @@ export async function caseDetail(sql: Sql, userId: string, opts: { email: boolea
   // (Their 1 v 1 games, and their level from the same rows: since the case's last decision; none for a resident or a deleted account.)
   const duel = await duelEvidence(sql, userId, opts.now ?? Date.now());
   const pointsBack = await pointsBackOf(sql, userId);
-  const heldGames = await heldGamesOf(sql, userId);
   const since = theCase?.decided_at ?? 0;
   return {
     player: { id: u.id, name: u.name, joinedAt: u.created_at, signedIn: isSignedIn(u), email: opts.email ? u.email : null, onlineMatches: online },
@@ -715,7 +711,6 @@ export async function caseDetail(sql: Sql, userId: string, opts: { email: boolea
     duels: duel.games,
     duel: found && found.resident !== 1 ? duelLevel(duel.inputs.filter((g) => g.at > since), found.duel_rating, opts.now ?? Date.now(), FAIRPLAY.duel) : null,
     pointsBack,
-    heldGames,
   };
 }
 
@@ -1382,7 +1377,6 @@ ${note ? `<div class="card">${esc(note)}</div>` : ""}
 <div class="card sum">${esc(caseLine(d, bosses.flag, [claus, present].some((h) => h?.status === "held"), now))} <a href="#decide">Decide</a></div>
 <div class="card">Status: <b class="${esc(c?.status ?? "")}">${esc(c?.status ?? "no case")}</b> ${c ? `· updated ${when(c.updated_at)}${c.decided_by ? ` · last decided by ${esc(c.decided_by)}` : ""}${(c.reason ?? "").length > LONG_REASON ? `<details><summary>The full reason</summary>${esc(c.reason)}</details>` : `<br>${esc(c.reason)}`}` : ""}</div>
 ${pointsBackCard(d.pointsBack)}
-${d.heldGames ? `<p>Rewards held: ${d.heldGames.games} games since ${when(d.heldGames.since)}. They're paid once the case is cleared, closed or put back to a watch.</p>` : ""}
 ${d.matches.length ? matches + duels : duels + matches}
 ${bossCard(d.player.id, name, bosses)}
 <h2>Reports (${d.reports.length})</h2>${d.reports.length ? `<div class="card scroll"><table><tr><th>When</th><th>Reason</th><th>Match</th><th>By</th></tr>${d.reports

@@ -7868,12 +7868,6 @@ export const FAIRPLAY = {
     /** A pooling within this many days of a release (anyone's) goes to a person instead of releasing automatically. */
     againDays: 90,
     /**
-     * From which stage a player's games earn nothing until a person's decision gives it back (Eric, Dec 31: "shut off their ability to earn
-     * points … they don't progress towards anything"; server held-games.ts): "lock", or "pool" for the whole pool. What they bought stays
-     * theirs and keeps working.
-     */
-    holdFrom: "lock" as "lock" | "pool",
-    /**
      * Nobody sits pooled forever (Fable 2, Dec 2): a pooled player with no lock after this many days goes to the top of the review page's
      * open list ("pooled N days, no lock") and the morning digest counts them, for a person to decide. Never an automatic release. 14: about
      * twice the median honest release (30 pool games, 6 days: reports/anticheat-pool.md), so a person sees the ones the releases missed

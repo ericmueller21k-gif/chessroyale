@@ -22,7 +22,6 @@ import type { Sql, Stmt } from "./accounts.ts";
 import { accountRow, stockRows } from "./reads.ts";
 import { bonusOf, bonusOpening, etchingOf, lockerState, openEtching, openedItem, openingRng, type LockerState, type OpenOptions, type Opening } from "./locker.ts";
 import { ACCOUNT_THERE, applyOp, bonusAsset, cond, firstLeg, foldBonus, keyFor, leg, ledgerAccount, opKeys, requestId, type LedgerAccount, type OpKey } from "./ledger.ts";
-import { StillHeld, hold, holdAccount } from "./held-games.ts";
 import { ACCOUNT_SIGNED_IN, signedInSql } from "./signed-in.ts";
 
 /**
@@ -100,8 +99,6 @@ export interface DropOptions {
    * None: a fresh one per call.
    */
   op?: OpKey;
-  /** A held battle counted now (held-pay.ts): its window ends at its own time. */
-  back?: boolean;
 }
 
 /**
@@ -109,7 +106,7 @@ export interface DropOptions {
  * four, up to the cap. Which boss's: one of the live bosses, each as likely. One ledger op (ledger.ts), one transaction: it applies
  * only while the window has room for it (counted in the same statement, so two battles counted at once can't both take the last
  * place), and then the token and the drop's record go in. Answers the boss whose token dropped (a replay of the same op: the first
- * one's), or null. (An account deleted since gets nothing. One whose earnings are on hold: null, and the battle is kept, held-games.ts.)
+ * one's), or null. (An account deleted since gets nothing.)
  */
 export async function countBossBattle(sql: Sql, userId: string, now: number, opts: DropOptions): Promise<string | null> {
   const bosses = dropBosses(opts.off);
@@ -117,28 +114,22 @@ export async function countBossBattle(sql: Sql, userId: string, now: number, opt
   const rng = opts.rng ?? serverRandom;
   const lucky = rng() < BOSS_TOKENS.chance;
   const boss = bosses[Math.min(bosses.length - 1, Math.floor(rng() * bosses.length))]!.id;
-  const me = await holdAccount(sql, userId);
+  const me = await ledgerAccount(sql, userId);
   if (!me) return null;
   const id = randomHex(12);
   const battle = opts.battle.slice(0, 64);
   const op = opts.op === undefined ? `drop:${id}` : keyFor(opts.op, me);
-  if (me.held) {
-    if (opts.back) throw new StillHeld();
-    await hold(sql, userId, "drop", op, now, { battle, ...(opts.off?.length ? { off: opts.off } : {}), ...(opts.signedInOnly ? { signedInOnly: true } : {}) });
-    return null;
-  }
   const done = await applyOp(sql, me, {
     id: op,
     reason: "drop",
     now,
     when: cond(
       `EXISTS (SELECT 1 FROM users WHERE id = ? AND (? = 0 OR ${signedInSql()}))
-       AND (SELECT COUNT(*) FROM boss_token_drops WHERE user_id = ? AND at > ? AND at <= ?) < ?`,
+       AND (SELECT COUNT(*) FROM boss_token_drops WHERE user_id = ? AND at > ?) < ?`,
       userId,
       opts.signedInOnly ? 1 : 0,
       userId,
       now - TOKEN_WINDOW_MS,
-      opts.back ? now : Number.MAX_SAFE_INTEGER,
       dropLimit(lucky),
     ),
     legs: [leg.tokens(userId, boss, 1, battle)],

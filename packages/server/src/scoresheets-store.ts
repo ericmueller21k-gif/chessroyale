@@ -1,7 +1,6 @@
 import { CRATE_SLOT, ITEM_SLOTS, TRACKERS, isEtchTier, itemDef, type EtchCounts, type EtchTier, type ItemSlot, type WornEtching } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 import type { Cond } from "./ledger.ts";
-import { ON_HOLD } from "./fairplay-schema.ts";
 
 /**
  * Scoresheets' stored data (Dec 17; docs/areas/scoresheets.md; the rules: core scoresheets.ts). Only types come from accounts.ts: it
@@ -212,34 +211,22 @@ export function etchingsRemoved(ids: readonly string[], item: string, ours: Cond
  * A game's counts for one player, for the batch that writes the game's result (`guard`: the result's own write, so the counts go in only
  * with it): a row per etching on a copy they wear now and own that the game added to (`counts`: core gameEtchings', by etching id). Keyed
  * by the etching and the game (`game`: the match's own key), so a result written twice counts once. One statement, whatever is worn.
- * Nothing for a banned player. While a player's earnings are on hold (Dec 31, in place of the director's Dec 17 call that a lock counts as
- * anyone), the counts are kept with the etchings they were for (the second statement) and added when the hold ends: held-pay.ts.
+ * Nothing for a banned player. A player in fair play's pool or lock counts as anyone (the director, Dec 17: the lock is silent, and counts
+ * that stopped would tell them; a ban takes them back, voidEtchings).
  */
 export function countStatements(userId: string, game: string, at: number, counts: Record<string, EtchCounts>, guard?: Cond): Stmt[] {
   const add = Object.fromEntries(Object.entries(counts).map(([k, c]) => [k, [c.count, c.moves, c.checks]]));
   if (!Object.keys(add).length) return [];
-  const worn = "FROM equipped_items w JOIN items i ON i.id = w.item_id AND i.user_id = w.user_id JOIN etchings e ON e.item_id = i.id JOIN json_each(?) j ON j.key = e.etching";
   return [
     stmt(
       `INSERT INTO etching_games (etching_id, game, user_id, at, count, moves, checks)
        SELECT e.id, ?, ?, ?, json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'), json_extract(j.value, '$[2]')
-       ${worn}
-       WHERE w.user_id = ? AND (${guard?.sql ?? "1"}) AND NOT ${ON_HOLD("w.user_id")}
+       FROM equipped_items w JOIN items i ON i.id = w.item_id AND i.user_id = w.user_id JOIN etchings e ON e.item_id = i.id JOIN json_each(?) j ON j.key = e.etching
+       WHERE w.user_id = ? AND (${guard?.sql ?? "1"})
          AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = w.user_id AND c.status = 'banned')
        ON CONFLICT (etching_id, game) DO NOTHING`,
       game,
       userId,
-      at,
-      JSON.stringify(add),
-      userId,
-      ...(guard?.params ?? []),
-    ),
-    stmt(
-      `INSERT INTO held_games (user_id, kind, key, at, facts) SELECT w.user_id, 'etch', ?, ?, json_group_object(e.id, json(j.value))
-       ${worn}
-       WHERE w.user_id = ? AND (${guard?.sql ?? "1"}) AND ${ON_HOLD("w.user_id")} GROUP BY w.user_id
-       ON CONFLICT (user_id, kind, key) DO NOTHING`,
-      game,
       at,
       JSON.stringify(add),
       userId,
@@ -278,19 +265,6 @@ export async function etchingsAdded(sql: Sql, userId: string, code: string, sinc
       .map((r) => [r.etching_id, { plus: { count: r.count, moves: r.moves, checks: r.checks }, later: { count: r.later_count, moves: r.later_moves, checks: r.later_checks } }]),
   );
 }
-
-/** A held game's counts (countStatements' second statement: `counts` by etching), added to those etchings that are still there. */
-export const heldCounts = (userId: string, game: string, at: number, counts: string): Stmt =>
-  stmt(
-    `INSERT INTO etching_games (etching_id, game, user_id, at, count, moves, checks)
-     SELECT e.id, ?, ?, ?, json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'), json_extract(j.value, '$[2]') FROM json_each(?) j JOIN etchings e ON e.id = j.key
-     WHERE NOT ${ON_HOLD("?")} ON CONFLICT (etching_id, game) DO NOTHING`,
-    game,
-    userId,
-    at,
-    counts,
-    userId,
-  );
 
 /**
  * Any ban (a person's, evasion's: the director's call, the review of #1441, L3) takes back what the banned player's games added (the

@@ -81,7 +81,6 @@ import { ACCOUNT_THERE, BOARD_SLOT, NO_BOARD, LEDGER_SCHEMA, LEDGER_TRIGGERS, ap
 import { LIVE_SCHEMA } from "./live.ts";
 import { accountRow, orElse, rankedRow, readTogether, resultSums, wearRows, type ModeSums } from "./reads.ts";
 import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, keepIdentities } from "./fairplay-schema.ts";
-import { StillHeld, hold, holdAccount } from "./held-games.ts";
 import { FAIRPLAY_BOSSES_SCHEMA, NOT_BOSS_FLAGGED } from "./fairplay-bosses.ts";
 import { JUDGE_REPLAYS_SCHEMA } from "./judge-replays-schema.ts";
 import { RECLUSE_STATS_SCHEMA } from "./recluse-stats.ts";
@@ -2391,23 +2390,16 @@ export async function equipItem(sql: Sql, userId: string, itemId: unknown, admin
  * crate key). One ledger
  * op, keyed by `op` (Squads': opKeys.squadsReward, so its lobby can write it again after a failure or a restart and it pays once;
  * none: a fresh key). `cap`: a guard on the account's ledger id (Squads' daily cap): "refused" past it. Answers what became of it; null:
- * nothing to give, or no such account (deleted mid-match). A failed write throws. "held": the account's earnings are on hold, so it's kept
- * for later (held-games.ts; `back`: this is that later).
+ * nothing to give, or no such account (deleted mid-match). A failed write throws.
  */
-export async function grantReward(sql: Sql, userId: string, coins: number, crates: number, op?: OpKey, now = Date.now(), cap?: (account: string) => Cond, back = false): Promise<Outcome | "held" | null> {
+export async function grantReward(sql: Sql, userId: string, coins: number, crates: number, op?: OpKey, now = Date.now(), cap?: (account: string) => Cond): Promise<Outcome | null> {
   const c = Math.max(0, Math.round(coins));
   const k = Math.max(0, Math.round(crates));
   if (!c && !k) return null;
-  const me = await holdAccount(sql, userId);
+  const me = await ledgerAccount(sql, userId);
   if (!me) return null;
-  const id = op === undefined ? `reward:${crypto.randomUUID()}` : keyFor(op, me);
-  if (me.held) {
-    if (back) throw new StillHeld();
-    await hold(sql, userId, "reward", id, now, { coins: c, crates: k });
-    return "held";
-  }
   return applyOp(sql, me, {
-    id,
+    id: op === undefined ? `reward:${crypto.randomUUID()}` : keyFor(op, me),
     reason: "reward",
     now,
     // (A daily cap, checked in the same statement as the reward goes in: refused past it.)

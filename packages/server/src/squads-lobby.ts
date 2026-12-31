@@ -472,8 +472,6 @@ export interface SquadsRecord {
   loneWhy?: Record<string, string[]>;
   /** People whose placement reward the daily cap took (SQUADS_LOBBY.rewardsPerDay: its write found today's spent), told so. */
   capped?: Record<string, true>;
-  /** People whose placement crates are on hold (held-games.ts): their placement says none. */
-  held?: Record<string, true>;
   /**
    * Fair play (docs/decisions/2026-12-02-squads-fairplay.md): each person's picks recorded so far, in the order their numbers came in,
    * written with their result (squads-do.ts writeReward). Stored under its own key, "fair", only when `fairV` (bumped as picks are
@@ -882,7 +880,7 @@ export class SquadsCore {
 
   connect(
     token: string | undefined,
-    opts: { name?: string; device?: "phone" | "computer"; party?: string; look?: ItemLook; userId?: string; test?: boolean; admin?: boolean; v?: number; badge?: PlayerBadge; modeSeat?: ModeSeat | null; held?: boolean },
+    opts: { name?: string; device?: "phone" | "computer"; party?: string; look?: ItemLook; userId?: string; test?: boolean; admin?: boolean; v?: number; badge?: PlayerBadge; modeSeat?: ModeSeat | null },
   ): { ok: true; playerId: string } | { ok: false; message: string; ended?: true; left?: SquadsLeft } {
     const now = this.io.now();
     this.r.activeAt = now;
@@ -944,7 +942,6 @@ export class SquadsCore {
       ...(opts.admin ? { admin: true as const } : {}),
     });
     if (opts.userId) this.r.accounts[id] = opts.userId;
-    if (opts.held) (this.r.held ??= {})[id] = true;
     // The mode ranks (PR 4): their Squads record as squads-do.ts read it for this seat, kept before the fill below (its bots' level reads
     // it). A new seat is taken only while waiting, so never once the bracket has begun; one per account (a second tab takes this seat).
     if (opts.modeSeat && opts.userId && !Object.entries(this.r.accounts).some(([pid, uid]) => uid === opts.userId && this.r.modes?.[pid])) (this.r.modes ??= {})[id] = opts.modeSeat;
@@ -966,7 +963,7 @@ export class SquadsCore {
     for (const lm of this.allMatches()) this.io.send(id, this.matchMessage(lm, id, true));
     const sq = this.squadOf(id);
     const placement = sq ? this.r.placed[sq.id] : undefined;
-    if (sq && placement) this.io.send(id, { t: "placed", squadId: sq.id, placement, ...this.placedReward(id, placement) });
+    if (sq && placement) this.io.send(id, { t: "placed", squadId: sq.id, placement, ...this.rewardFor(id, placement) });
     if (this.r.phase === "results") this.io.send(id, { t: "results", placements: { ...this.r.placed } });
   }
 
@@ -2398,7 +2395,7 @@ export class SquadsCore {
           ...(p.replacedByBot ? { abandoned: true as const } : {}),
           queuedAt: this.io.now(),
         });
-        this.send(p.id, { t: "placed", squadId: sq, placement, ...this.placedReward(p.id, placement) });
+        this.send(p.id, { t: "placed", squadId: sq, placement, ...reward });
       }
     }
   }
@@ -2426,12 +2423,6 @@ export class SquadsCore {
     return { coins: 0, crates: pays ? r.crates : 0, recorded: !testing && !!this.r.accounts[id], ...(playing && !testing && why && r.crates ? { why } : {}), ...(playing && !testing && under ? { underHalf: true as const } : {}) };
   }
 
-  /** The reward as their placement tells it: rewardFor's, with no crates while theirs are on hold. */
-  private placedReward(id: string, placement: SquadsPlacement) {
-    const reward = this.rewardFor(id, placement);
-    return this.r.held?.[id] ? { ...reward, crates: 0 } : reward;
-  }
-
   /**
    * A placement's crate and coins (PLAY_COINS.bonus.squads) are for someone who played at least half of the turns their seat had (Dec 24):
    * their own moves against those, a bot's in their seat and the missed ones together. Exactly half is theirs; no move of their own, none.
@@ -2447,16 +2438,7 @@ export class SquadsCore {
     (this.r.capped ??= {})[id] = true;
     const sq = this.squadOf(id);
     const placement = sq ? this.r.placed[sq.id] : undefined;
-    if (sq && placement) this.send(id, { t: "placed", squadId: sq.id, placement, ...this.placedReward(id, placement) });
-  }
-
-  /** This person's placement crates went on hold since they sat down: their placement again, with none. */
-  rewardHeld(id: string) {
-    if (this.r.held?.[id]) return;
-    (this.r.held ??= {})[id] = true;
-    const sq = this.squadOf(id);
-    const placement = sq ? this.r.placed[sq.id] : undefined;
-    if (sq && placement) this.send(id, { t: "placed", squadId: sq.id, placement, ...this.placedReward(id, placement) });
+    if (sq && placement) this.send(id, { t: "placed", squadId: sq.id, placement, ...this.rewardFor(id, placement) });
   }
 
   /**
@@ -2836,7 +2818,7 @@ export class SquadsCore {
         if (r.squadId === sq && !r.rankOnly && r.crates) {
           r.crates = 0;
           const placement = this.r.placed[sq];
-          if (placement) this.send(r.playerId, { t: "placed", squadId: sq, placement, ...this.placedReward(r.playerId, placement) });
+          if (placement) this.send(r.playerId, { t: "placed", squadId: sq, placement, ...this.rewardFor(r.playerId, placement) });
         }
     }
   }

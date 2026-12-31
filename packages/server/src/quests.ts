@@ -369,17 +369,6 @@ export async function rerollQuest(sql: Sql, userId: string, questId: unknown, no
 export const questOpId = (kind: string, questId: string, account: string) => `quest:${kind}:${questId}:${account}`;
 
 /**
- * A quest's pay: its XP, crates and keys, and a daily's drop (Nov 26: rolled from the op's key, so every attempt at the game builds the
- * same op; the weekly rolls none).
- */
-const questLegs = (me: LedgerAccount, def: QuestDef, daily: boolean, id: string, source: string) => [
-  leg.xp(me.user, def.xp, source),
-  ...(def.crates ? [leg.seriesCrates(me.user, XP.rewardCrate, def.crates, source)] : []),
-  ...(def.keys ? [leg.keys(me.user, def.keys, source)] : []),
-  ...(daily ? questDropLegs(me.user, id, source) : []),
-];
-
-/**
  * A counted game's quest statements, for its XP grant's batch (xp.ts grantXp; after its ops: a win quest waits for the win op's first
  * leg `winOp`, a solo game's progress for its time op's `timeOp` or its win op's): this attempt's claim on the game (`quest_games`; a replay's claim
  * doesn't go in, so its progress doesn't either), progress for each unfinished quest it moves, then each one's completion op (applied
@@ -388,11 +377,10 @@ const questLegs = (me: LedgerAccount, def: QuestDef, daily: boolean, id: string,
 export async function questStatements(
   sql: Sql,
   me: LedgerAccount,
-  game: { key: string; now: number; quest: QuestGame; winOp: string; timeOp?: string; back?: boolean },
+  game: { key: string; now: number; quest: QuestGame; winOp: string; timeOp?: string },
   opStatements: (op: Op) => Stmt[],
 ): Promise<Stmt[]> {
-  // (A held game paid back (`back`) moves only the quests that were on the list when it was played.)
-  const rows = ((await ensureQuests(sql, me.user, game.now)) ?? (await rowsOf(sql, me.user))).filter((q) => q.done_at === null && (!game.back || q.assigned_at <= game.now));
+  const rows = ((await ensureQuests(sql, me.user, game.now)) ?? (await rowsOf(sql, me.user))).filter((q) => q.done_at === null);
   const attempt = newId();
   const out: Stmt[] = [
     stmt(`INSERT INTO quest_games (user_id, game, attempt, at) SELECT ?, ?, ?, ? WHERE ${ACCOUNT_THERE} ON CONFLICT (user_id, game) DO NOTHING`, me.user, game.key, attempt, game.now, me.user),
@@ -437,7 +425,11 @@ export async function questStatements(
         ...crate.params,
       ),
       legs: [
-        ...questLegs(me, def, q.period === "daily", id, game.key),
+        leg.xp(me.user, def.xp, game.key),
+        ...(def.crates ? [leg.seriesCrates(me.user, XP.rewardCrate, def.crates, game.key)] : []),
+        ...(def.keys ? [leg.keys(me.user, def.keys, game.key)] : []),
+        // (A daily's drop, Nov 26: rolled from this op's key, so every attempt at the game builds the same op; the weekly rolls none.)
+        ...(q.period === "daily" ? questDropLegs(me.user, id, game.key) : []),
         // (The Item Forger's, Dec 17: a Forge, its tier rolled now by the server and stored with the op (an attempt that doesn't apply
         // writes nothing: the answer is what's stored), and the Forge Crate. Each forge its own row; never tradeable.)
         ...Array.from({ length: def.forges ?? 0 }, () => leg.forgeIn(me.user, ledgerId(9), rollForgeTier(forgeRng()), "quest", game.now)),
@@ -447,61 +439,6 @@ export async function questStatements(
     });
   }
   return [...out, ...ops.flatMap(opStatements)];
-}
-
-/** A held game as the quests count it: when it ended, and what they read of it. */
-export interface HeldQuestGame {
-  key: string;
-  at: number;
-  quest: QuestGame;
-}
-
-/**
- * The quests of the days an account's games were held (held-pay.ts, once each game's XP is in): each such day's dailies and each week's
- * weekly dealt again from their seeds, and those its games finish, as ops. A quest that counts any game counts every game of its day or
- * week, those paid as they were played too; the others count the held ones. One of a kind already paid that day or week pays nothing
- * more, in the same statement, and one still on the list for that day or week is done with it. Not dealt again: a reroll, or what an
- * unfinished quest carried over changed about a later day's deal (docs/decisions/2026-12-31-held-games.md).
- */
-export async function heldQuestOps(sql: Sql, me: LedgerAccount, games: readonly HeldQuestGame[]): Promise<Op[]> {
-  if (!games.length) return [];
-  const windows = (of: (t: number) => number, length: number, daily: boolean, deal: (from: number) => QuestDef[]) =>
-    [...new Set(games.map((g) => of(g.at)))].sort((a, b) => a - b).flatMap((from) => deal(from).map((def) => ({ from, to: from + length, daily, def })));
-  const all = [
-    ...windows(xpDayStart, 86_400_000, true, (d) => pickQuests(QUESTS.daily, [], QUESTS.dailyPerDay, `${me.user}:${d}`)),
-    ...windows(questWeekStart, 7 * 86_400_000, false, (w) => pickQuests(QUESTS.weekly, [], 1, `${me.user}:${w}:weekly`)),
-  ];
-  // (The games XP counted in those days and weeks: a solo one by its counted minutes, as questCounts asks.)
-  const paid = await sql.all<{ op_id: string; reason: string; at: number }>(
-    `SELECT op_id, reason, created_at AS at FROM ledger WHERE account = ? AND reason IN ('xp', 'xp-win') AND leg = 0 AND created_at >= ? AND created_at < ?
-     AND (reason = 'xp-win' OR source_id <> 'solo' OR delta >= ?)`,
-    me.account,
-    Math.min(...all.map((q) => q.from)),
-    Math.max(...all.map((q) => q.to)),
-    QUESTS.soloMinMinutes * XP.perMinute,
-  );
-  const has = new Set(paid.map((p) => p.op_id));
-  return all.flatMap(({ from, to, daily, def }) => {
-    const mine = games.filter((g) => g.at >= from && g.at < to);
-    const winOnly = def.counts === "win" || def.counts === "bossWin";
-    const n =
-      def.counts === "any"
-        ? paid.filter((p) => p.reason === "xp" && p.at >= from && p.at < to).length
-        : mine.filter((g) => questCounts(def.counts, g.quest) && (has.has(`xpwin:${g.key}:${me.account}`) || (!winOnly && has.has(`xp:${g.key}:${me.account}`)))).length;
-    if (n < def.target) return [];
-    const now = Math.max(...mine.map((g) => g.at));
-    const id = questOpId(def.id, `held-${from}`, me.account);
-    return [
-      {
-        id,
-        reason: "quest",
-        now,
-        when: cond("NOT EXISTS (SELECT 1 FROM ledger WHERE account = ? AND reason = 'quest' AND op_id LIKE ? AND created_at >= ? AND created_at < ?)", me.account, `quest:${def.id}:%`, from, to),
-        legs: questLegs(me, def, daily, id, `held:${from}`),
-        also: (o: Cond) => [stmt(`UPDATE quests SET done_at = ? WHERE user_id = ? AND kind = ? AND done_at IS NULL AND assigned_at >= ? AND assigned_at < ? AND ${o.sql}`, now, me.user, def.id, from, to, ...o.params)],
-      } satisfies Op,
-    ];
-  });
 }
 
 /**
