@@ -37,7 +37,7 @@ function splash(fx: Fx, at: At, t: number, n = 9): void {
   }
 }
 
-const BLOWN = 240;
+const BLOWN = 170;
 /** The last part of the way, when the bubble bursts. */
 const POPS = 0.15;
 /** Squares off the ground. */
@@ -57,7 +57,7 @@ export const LOOKS: Record<string, Look> = {
       lift: UP,
       draw(fx, at, left) {
         const mid = off(fx, at, 0, BODY - UP);
-        if (left > POPS) return fx.ms < BLOWN ? undefined : BUBBLE.play(fx, mid, fx.ms, 1.05, { loop: true });
+        if (left > POPS) return fx.ms < BLOWN - 40 ? undefined : BUBBLE.play(fx, mid, fx.ms, 1.05, { loop: true });
         splash(fx, mid, clamp(1 - left / POPS) * 0.7 + 0.1);
       },
     },

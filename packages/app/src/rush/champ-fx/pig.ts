@@ -47,10 +47,10 @@ function dust(fx: Fx, at: At, t: number, n: number, wide: number): void {
   }
 }
 
-const OUT = 220;
+const OUT = 130;
 /** As long as the pull itself (2 squares). */
 const PULL = 1000;
-const SNAP = 260;
+const SNAP = 110;
 export const LOOKS: Record<string, Look> = {
   lasso: {
     touch: {

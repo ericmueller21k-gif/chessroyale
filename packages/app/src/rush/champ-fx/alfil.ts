@@ -19,7 +19,7 @@ const HIT = drawn("alfil", "hit", IVORY, { w: 30, h: 30 }, (dot) =>
     const r = Math.hypot(x, y);
     return r > 5 + 8 * point ** 2 ? null : r > 3 + 5 * point ** 2 ? "y" : "w";
   }));
-const CHUNK = drawn("alfil", "chunk", IVORY, { w: 11, h: 10 }, (dot) => disc(dot, 5, 4.5, 3.6, (_, x, y) => (x + y < -1 ? "d" : "D"), 0.85));
+const CHUNK = drawn("alfil", "chunk", IVORY, { w: 11, h: 10, plain: true }, (dot) => disc(dot, 5, 4.5, 3.6, (_, x, y) => (x + y < -1 ? "d" : "D"), 0.85));
 /** The shock on the ground: a ring of broken earth, wider in each picture, open between its pieces so the pieces of both sides show. */
 const RING = drawn("alfil", "ring", IVORY, { w: 200, h: 124, n: 7, each: 70, per: 20, outline: false, edge: "e" }, (dot, u, i) => {
   const r = 18 + 78 * easeOut(u);
@@ -74,9 +74,9 @@ export const LOOKS: Record<string, Look> = {
         burst(foot.x, foot.y, along(fx.ms, 0, 480), 9, 0.9);
         for (const p of to) {
           const wait = Math.min(260, (Math.hypot(p.x - from.x, p.y - from.y) / fx.sq) * 55);
-          burst(p.x, p.y + FEET * fx.sq, along(fx.ms, wait, wait + 460), 5, 0.7);
+          burst(p.x, p.y + FEET * fx.sq, along(fx.ms, wait, wait + 460), 4, 0.7);
           const hit = along(fx.ms, wait, wait + 240);
-          if (hit > 0 && hit < 1) HIT.play(fx, off(fx, p, 0, 0.15), 0, 0.5 + 0.7 * easeOut(hit), { loop: true, alpha: 1 - along(hit, 0.6, 1) });
+          if (hit > 0 && hit < 1) HIT.play(fx, off(fx, p, 0, 0.15), 0, 0.35 + 0.5 * easeOut(hit), { loop: true, alpha: 1 - along(hit, 0.6, 1) });
         }
       },
     },

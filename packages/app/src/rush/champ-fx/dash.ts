@@ -48,9 +48,9 @@ export const LOOKS: Record<string, Look> = {
       draw(fx, at, left) {
         // Streaks behind it as it runs.
         const thin = Math.min(1, left / 0.1);
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < 4; i++) {
           const t = (fx.ms / 260 + chance(fx.seed, i)) % 1;
-          STREAK.play(fx, off(fx, at, (i - 1) * 0.24, fx.up * (0.25 + 0.55 * t)), 0, 1.1, { loop: true, alpha: (1 - t) * thin, tall: 0.6 + 0.6 * t });
+          STREAK.play(fx, off(fx, at, (i - 1.5) * 0.19, fx.up * (0.25 + 0.55 * t)), 0, 1.1, { loop: true, alpha: (1 - t * t) * thin, tall: 0.6 + 0.6 * t });
         }
       },
     },
