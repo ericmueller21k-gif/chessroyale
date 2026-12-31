@@ -197,7 +197,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   event_entries: "event_id user_id name seed registered_at checked_in_at paused withdrawn_at struck place",
   event_games: "event_id round board white_id black_id code game_id result reason forfeit started_at ended_at",
   event_log: "at event_id by action detail",
-  event_payouts: "event_id user_id place coins paid_coins chest status why asked_at decided_by decided_at paid_at seen_at",
+  event_payouts: "event_id user_id place coins paid_coins chest status why asked_at decided_by decided_at paid_at seen_at unread",
   events: "id kind starts_at status rounds round round_at prizes note paid checked_in paused ended_at updated_at round_starts_at signed_off_at version",
   equipped_items: "user_id slot item_id",
   etching_games: "etching_id game user_id at count moves checks",

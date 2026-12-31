@@ -595,8 +595,9 @@ export async function advancePayouts(sql: Sql, now: number, deep: DeepCheck): Pr
   const events = await sql.all<EventRow>("SELECT * FROM events WHERE status = 'checking'");
   for (const ev of events) {
     const hold = WEEKLY_CUP.holdHours * H;
-    const rows = await sql.all<PayoutRow>("SELECT * FROM event_payouts WHERE event_id = ? AND status = 'held' ORDER BY place", ev.id);
-    for (const p of rows) {
+    // (One read for both: the scheduled run's database queries are shared with fair play's other checks.)
+    const rows = await sql.all<PayoutRow>("SELECT * FROM event_payouts WHERE event_id = ? AND (status = 'held' OR (status = 'checked' AND unread = 1)) ORDER BY place", ev.id);
+    for (const p of rows.filter((r) => r.status === "held")) {
       let note: string | null;
       // (The first ask is written before the check, so a check that throws still counts the whole hold from it: the delta review's F2.)
       const asked = p.asked_at ?? now;
@@ -615,7 +616,7 @@ export async function advancePayouts(sql: Sql, now: number, deep: DeepCheck): Pr
       out.checked++;
     }
     // (Checked with games unread: read since, the prize no longer waits. A check that throws leaves it as it was, for the next run.)
-    for (const p of await sql.all<PayoutRow>("SELECT * FROM event_payouts WHERE event_id = ? AND status = 'checked' AND unread = 1", ev.id)) {
+    for (const p of rows.filter((r) => r.status === "checked")) {
       const state = await gameIdsOf(sql, ev.id, p.user_id)
         .then((games) => deep(sql, games, p.user_id))
         .catch(() => "waiting" as const);

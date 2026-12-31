@@ -862,10 +862,11 @@ async function waitFor(sql: Sql, row: GameRow, c: Color, why: string | null, ver
  * Marks a side as waiting for the deep check, why and at which tier; a side already waiting at that tier or a more urgent one keeps its
  * reason and tier. The row's `server_wait` keeps the most urgent of its sides'.
  */
-async function want(sql: Sql, id: string, c: Color, why: string, tier: number): Promise<void> {
+async function want(sql: Sql, id: string, c: Color, why: string, tier: number, cup = false): Promise<void> {
+  const asked = `CASE WHEN json_extract(checked, '$.${c}.want') IS NOT NULL AND json_extract(checked, '$.${c}.t') <= ?2 THEN checked ELSE json_set(checked, '$.${c}.want', ?1, '$.${c}.t', ?2) END`;
   await sql.run(
     `UPDATE ranked_1v1_games SET
-       checked = CASE WHEN json_extract(checked, '$.${c}.want') IS NOT NULL AND json_extract(checked, '$.${c}.t') <= ?2 THEN checked ELSE json_set(checked, '$.${c}.want', ?1, '$.${c}.t', ?2) END,
+       checked = ${cup ? `json_set(${asked}, '$.${c}.cup', 1)` : asked},
        server_wait = CASE WHEN server_wait > 0 AND server_wait <= ?2 + 1 THEN server_wait ELSE ?2 + 1 END
      WHERE id = ?3`,
     why,
@@ -1507,10 +1508,6 @@ export async function eventDeepCheck(sql: Sql, gameIds: readonly string[], userI
   const rows = await sql.all<GameRow & { fair_at: number | null }>(`SELECT ${GAME_COLS}, fair_at FROM ranked_1v1_games WHERE id IN (SELECT value FROM json_each(?))`, JSON.stringify(gameIds));
   let waiting = 0;
   let unread = 0;
-  const ask = async (id: string, c: Color) => {
-    await want(sql, id, c, "a Weekly Cup prize", 0);
-    await sql.run(`UPDATE ranked_1v1_games SET checked = json_set(checked, '$.${c}.cup', 1) WHERE id = ?`, id);
-  };
   for (const row of rows) {
     const c: Color = row.white_id === userId ? "w" : "b";
     if (row.white_id !== userId && row.black_id !== userId) continue;
@@ -1526,13 +1523,13 @@ export async function eventDeepCheck(sql: Sql, gameIds: readonly string[], userI
       continue;
     }
     if (s.want) {
-      if ((s.t ?? Infinity) > 0) await ask(row.id, c);
+      if ((s.t ?? Infinity) > 0) await want(sql, row.id, c, "a Weekly Cup prize", 0, true);
       waiting++;
       continue;
     }
     // (Asked before and its request gone with no read: nothing there to read.)
     if (s.cup) continue;
-    await ask(row.id, c);
+    await want(sql, row.id, c, "a Weekly Cup prize", 0, true);
     waiting++;
   }
   return waiting ? "waiting" : unread ? { unread } : "read";
