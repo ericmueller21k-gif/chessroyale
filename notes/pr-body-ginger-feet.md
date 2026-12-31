@@ -6,6 +6,8 @@
 
 **Proof:** her lowest pixel, read thousands of times over 25 s at 320, 390 and 428 px: up to 146.8 before (the bar ends at 146.0, and the test allows 0.5), and at most 145.35 now.
 
+`SIDE_REACH` (how far each figure's drawing reaches from its feet) follows: her reach below them is 3 of her pixels, was 4. `battle-desktop.test.ts` holds that table to the drawings.
+
 Checks changed: none.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
