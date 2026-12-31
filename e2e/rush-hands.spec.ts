@@ -153,8 +153,18 @@ test("a piece you can't pay for is grey and fills up with the bar, and tapped ea
   await expect(queen).not.toHaveClass(/dimmed/);
 });
 
-test("a hand's hint comes once a piece of yours has stopped, and goes when you send a hand", async ({ page }) => {
+test("the first piece you send is told with what it's worth across, and the hint goes by itself", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("hunchess.rush.hints", "tap aim"));
+  await open(page);
+  await isOn(page);
+  await page.locator('[data-piece="pawn"]').dispatchEvent("pointerdown", { pointerId: 7, pointerType: "touch", button: 0 });
+  const hint = page.locator(".rb-hint.cross");
+  await expect(hint).toHaveText("A Pawn that gets across scores 1 point. The first side to 21 wins.");
+  await expect(hint).toHaveCount(0, { timeout: 15_000 });
+});
+
+test("a hand's hint comes once a piece of yours has stopped, and goes when you send a hand", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("hunchess.rush.hints", "tap cross aim"));
   await open(page);
   await isOn(page);
   const hint = page.locator(".rb-hint.hand");

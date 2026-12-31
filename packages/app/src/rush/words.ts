@@ -51,6 +51,7 @@ export const WORDS = {
   points: (n: number) => (n === 1 ? "1 point" : `${n} points`),
   hintTap: "Tap a piece to send it.",
   hintTapMouse: "Click a piece to send it, or press its number.",
+  hintCross: (name: string, points: number) => `A ${name} that gets across scores ${points === 1 ? "1 point" : `${points} points`}. The first side to 21 wins.`,
   hintAim: "Drag the arrow to choose where it goes.",
   hintAimMouse: "Move over the board to aim, and click there to send the lit piece. Scroll to light another.",
   hintHand: "Being blocked runs a piece's wind down. Send a Hand behind it to wind it up again.",
@@ -59,5 +60,8 @@ export const WORDS = {
   hand: "Your cards",
   bar: "Your bar",
   aim: "Your arrow",
+  goodAgainst: "Good against",
+  stoppedBy: "Stopped by",
+  noneAlone: "Nothing by itself",
   needsLevel: (n: number) => `Level ${n}`,
 } as const;

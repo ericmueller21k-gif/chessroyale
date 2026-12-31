@@ -904,6 +904,7 @@ export const VIEWS: Record<string, () => VNode> = {
   duelSearchHidden: () => <DuelSearchScene step="hidden" />,
   duelSearchOffer: () => <DuelSearchScene step="offer" />,
   rushStart: () => <RushPages view="start" />,
+  rushPieces: () => <RushPages view="pieces" />,
   rushPacks: () => <RushPages view="packs" />,
   rushDeck: () => <RushPages view="deck" />,
   autochessStart: () => <AutoChessStartScene step={{ kind: "choose" }} />,

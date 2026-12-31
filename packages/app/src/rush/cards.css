@@ -48,6 +48,7 @@
   font-size: 16px;
   line-height: 1.4;
   color: var(--fd-sub);
+  text-wrap: balance;
 }
 .rk-start .fd-modes button {
   font-weight: 700;
@@ -77,6 +78,101 @@
 .rk-way:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+/* ---- The pieces ---- */
+.rk-list {
+  flex: 1 1 0 !important;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+  gap: 10px;
+  align-content: start;
+}
+.rk-piece {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px 12px 10px 8px;
+  border-radius: 14px;
+  background: var(--fd-panel);
+}
+/* (The figures are drawn for the battle's dark tray, so they stand on it here too.) */
+.rk-pic,
+.rk-foe {
+  background: #2e2419;
+  border-radius: 10px;
+}
+.rk-pic {
+  width: 64px;
+  height: 72px;
+}
+.rk-says h2 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 16px;
+  font-weight: 800;
+}
+.rk-says h2 b {
+  padding: 1px 7px;
+  border-radius: 9px;
+  background: #f2c14e;
+  color: #1a1406;
+  font-size: 13px;
+}
+.rk-says h2 i {
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--fd-sub);
+}
+.rk-says p {
+  margin: 3px 0 7px;
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--fd-sub);
+}
+.rk-versus,
+.rk-versus > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.rk-versus > div {
+  flex-wrap: wrap;
+}
+.rk-versus {
+  min-height: 32px;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.rk-versus > span:first-child {
+  flex: none;
+  width: 84px;
+}
+.rk-versus em {
+  font-style: normal;
+  font-weight: 500;
+  color: var(--fd-sub);
+}
+.rk-foe {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 32px;
+  color: #f6ead2;
+}
+.rk-foe b {
+  padding-left: 5px;
+}
+.rk-foe .rb-fig {
+  width: 32px;
+  height: 32px;
 }
 
 /* ---- A card's face ---- */

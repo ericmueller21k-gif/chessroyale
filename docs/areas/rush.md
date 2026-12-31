@@ -28,6 +28,8 @@ nothing but on the device, and isn't translated.
 - **A piece's states** (`figures/pose.ts`, `TIMES`): nearly out (`tired`) it sags, lurches in short steps and sweats, its key slow; `stopped` it's slumped, feet flat
   and half gray in its side's colors; wound by a hand (`woken`, `WOKEN_MS`) it shudders upright while the hand (`crank`, drawn where `crankAt` says) turns its key; sent, it
   strikes its own war pose (`cry`, `CRY_MS`). `rest` is the king's between two walks. Heroes sink, shudder or hop lower with the pictures they have.
+- **The Pieces page** (`Pieces.tsx`, from the start page) lists the twelve: what each costs, does, is good against and is stopped by. Who stops whom
+  (`matchups.ts`) is measured on the rules: run `npx tsx packages/sim/scripts/rush-matchups.ts` again when a piece's numbers change.
 - **Pieces only** for now (`CARDS` in `rules.ts`, from `RUSH.cards.on`): no cards in the battle, and no packs or deck on the start page. The row between the
   bar and the tray is kept for the champions' cards, so the board doesn't grow.
 - **A card** (with `CARDS` on) is played by dragging it over the board, where it lights the squares it reaches. Dropped back on the hand, it's kept.
@@ -78,5 +80,5 @@ computer, run `npx tsx packages/sim/scripts/rush-balance.ts levels`, `mains`, `d
 ## Tests
 
 `packages/app/test/rush-cards.test.ts`, `rush-feel.test.ts` (first touches, gaits, a tap, the sharpness), `rush-ready.test.ts` (the pictures made ahead), `rush-tricks.test.ts` (every hero's trick is seen), `rush-sounds.test.ts` (each sound measured: its level, no dings, the clockwork, one cry at a time); `packages/chess/test/rush.test.ts` and `rush-cards.test.ts` (the rules and the cards); `e2e/rush.spec.ts` (the battle: a tap, the keys, a
-win, the pause, every tile whole), `e2e/rush-cards.spec.ts` (every card whole and readable at the 8 sizes, in the packs and in My deck), `e2e/rush-hands.spec.ts` (a tap shown in the next frame, a tap too early, the hand's hint, all twelve pieces on a phone, a resize and a hidden page). Scenes: `rush-start`, `rush-packs` (`&shut`, `&best`, `&all=0` to 8: every card in turn), `rush-deck` (`&all`), `rush-live` (to play), `rush-battle` (30 pieces,
+win, the pause, every tile whole), `e2e/rush-cards.spec.ts` (every card whole and readable at the 8 sizes, in the packs and in My deck), `e2e/rush-hands.spec.ts` (a tap shown in the next frame, a tap too early, the hand's hint, all twelve pieces on a phone, a resize and a hidden page). Scenes: `rush-start`, `rush-pieces`, `rush-packs` (`&shut`, `&best`, `&all=0` to 8: every card in turn), `rush-deck` (`&all`), `rush-live` (to play), `rush-battle` (30 pieces,
 standing still), `rush-end`.
