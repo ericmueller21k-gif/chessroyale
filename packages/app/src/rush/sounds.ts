@@ -10,7 +10,7 @@
  * - points: a coin's ping; - card: a card flicked down; - draw: a card slid; - level: three notes up; - hero: a big landing;
  * - refused: a dull double knock; - win and lose: how it ended.
  */
-import { bandpass, lowpass, noise, osc, render, sine, soft, soundCache, square, type Voice } from "../characters/synth.ts";
+import { bandpass, lowpass, noise, osc, sine, soft, soundCache, square, type Voice } from "../characters/synth.ts";
 import { audioRunning, gameBus, isMuted, isPageHidden } from "../sound.ts";
 
 export const RUSH_SOUNDS = ["wind", "send", "hop", "shove", "stomp", "turn", "burst", "zap", "frost", "gone", "stopped", "cross", "lost", "points", "card", "draw", "level", "hero", "refused", "win", "lose"] as const;
@@ -59,16 +59,31 @@ const MAKE: Record<RushSound, (rate: number) => readonly [seconds: number, voice
 const made = soundCache("rush");
 /** The bigger ones held under a piece's move. */
 const LEVEL: Partial<Record<RushSound, number>> = { send: 0.8, hop: 0.75, shove: 0.8, stomp: 0.65, burst: 0.75, hero: 0.65, win: 0.9 };
-/** A sound's samples, made once a rate. */
-export function rushSound(name: RushSound, rate: number): Float32Array {
+/** Sounds being made: their samples so far, as synth.ts's `render` makes them, but some at a time. */
+const making = new Map<string, { out: Float32Array; at: number; voice: Voice }>();
+const EDGE = 0.004;
+/** Makes up to `most` more of a sound's samples; the sound once it's whole. */
+export function makeSome(name: RushSound, rate: number, most: number): Float32Array | null {
   const key = `${name}@${rate}`;
-  let s = made.get(key);
-  if (!s) {
+  const had = made.get(key);
+  if (had) return had;
+  let m = making.get(key);
+  if (!m) {
     const [seconds, voice] = MAKE[name](rate);
-    made.set(key, (s = render(rate, seconds, (t) => voice(t) * (LEVEL[name] ?? 1))));
+    making.set(key, (m = { out: new Float32Array(Math.ceil(rate * seconds)), at: 0, voice }));
   }
-  return s;
+  const { out, voice } = m;
+  const [n, fade, level] = [out.length, Math.floor(rate * EDGE), LEVEL[name] ?? 1];
+  const to = Math.min(n, m.at + most);
+  for (let i = m.at; i < to; i++) out[i] = voice(i / rate) * level * Math.min(1, i / fade, (n - 1 - i) / fade);
+  m.at = to;
+  if (to < n) return null;
+  making.delete(key);
+  made.set(key, out);
+  return out;
 }
+/** A sound's samples, made once a rate. */
+export const rushSound = (name: RushSound, rate: number): Float32Array => makeSome(name, rate, Infinity)!;
 
 /** ms before the same sound plays again, and how many play at once. */
 const GAP: Partial<Record<RushSound, number>> = { wind: 30, shove: 140, stopped: 200, zap: 90, burst: 80, points: 60 };
@@ -108,5 +123,12 @@ export function playRush(name: RushSound, { notch = 0, level = 1 }: { notch?: nu
   src.start();
 }
 
-/** Makes every sound ahead, one a step, behind the loading screen (nothing before the first tap: there's no sound yet). */
-export const rushSoundSteps = (): (() => void)[] => RUSH_SOUNDS.map((name) => () => { const bus = gameBus(); if (bus) bufferOf(bus.ctx, name); });
+/** How many samples a step makes: a few ms on a slow phone. */
+const SOME = 4096;
+/** Makes every sound ahead, a piece of one a step, behind the loading screen (nothing before the first tap: there's no sound yet). */
+export const rushSoundSteps = (): (() => void)[] =>
+  RUSH_SOUNDS.flatMap((name) => {
+    const rate = gameBus()?.ctx.sampleRate ?? 48_000;
+    const steps = Math.ceil((MAKE[name](rate)[0] * rate) / SOME);
+    return Array.from({ length: steps }, () => () => { const bus = gameBus(); if (bus && makeSome(name, bus.ctx.sampleRate, SOME)) bufferOf(bus.ctx, name); });
+  });

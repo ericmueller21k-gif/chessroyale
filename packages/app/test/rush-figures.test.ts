@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { FOOT, H, W } from "../src/rush/figures/figure.ts";
 import { build, buildKey, DRAWN } from "../src/rush/figures/pieces.ts";
 import { LOOKS, PALETTES } from "../src/rush/figures/palette.ts";
 import { poseOf, TIMES, type PoseName } from "../src/rush/figures/pose.ts";
+import { FOOT, H, paintShape, readShapes, RIM_KEY, SHAPE_IDS, shapeText, W } from "../src/rush/figures/shape-art.ts";
+import SHAPES from "../src/rush/figures/shapes.txt?raw";
 import { RUSH_CARD } from "../src/rush/figures/home-card.ts";
 import { frameKeys } from "../src/characters/sprite.ts";
-import { RUSH_SOUNDS, rushSound } from "../src/rush/sounds.ts";
+import { makeSome, RUSH_SOUNDS, rushSound } from "../src/rush/sounds.ts";
 import { MOVE_MEAN_DB, MOVE_PEAK } from "../src/characters/synth.ts";
 
 const [X, Y] = FOOT;
@@ -41,6 +42,20 @@ describe("Rush's pieces", () => {
   });
 });
 
+describe("Rush's pictures, made ahead", () => {
+  it("shapes.txt is what the art draws (if not, run: npx tsx scripts/bake-rush.ts)", () => {
+    const baked = readShapes(SHAPES);
+    expect([...baked.keys()]).toEqual(SHAPE_IDS);
+    // (Which shapes differ, not their rows: those are thousands of lines.)
+    expect(SHAPE_IDS.filter((id) => shapeText(id, paintShape(id)) !== shapeText(id, baked.get(id)!()))).toEqual([]);
+  }, 60_000);
+
+  it("every key in it has a color on both sides", () => {
+    const keys = new Set([...readShapes(SHAPES).values()].flatMap((s) => [...new Set(s().rows)]));
+    for (const k of keys) if (k !== "." && k !== "\n" && k !== RIM_KEY) for (const p of PALETTES) expect(p[k], k).toMatch(/^#[0-9a-f]{6}$/);
+  });
+});
+
 describe("Rush's sounds", () => {
   it("each is finite and heard, under a piece's move in peak and loudness, and quick to make", () => {
     for (const name of RUSH_SOUNDS) {
@@ -53,5 +68,14 @@ describe("Rush's sounds", () => {
       expect(10 * Math.log10(sum / s.length), `${name} loudness`).toBeLessThan(MOVE_MEAN_DB - 2);
       expect(s.length / 44100, name).toBeLessThan(1.5);
     }
+  });
+
+  it("a sound made a piece at a time is whole, and kept", () => {
+    let some: Float32Array | null = null;
+    let steps = 0;
+    while (!some) (some = makeSome("burst", 22050, 1000)), steps++;
+    expect(steps).toBe(Math.ceil(some.length / 1000));
+    expect(rushSound("burst", 22050)).toBe(some);
+    for (let i = 1000; i < some.length; i += 1000) expect(some.subarray(i, i + 20).some((v) => v !== 0)).toBe(true);
   });
 });
