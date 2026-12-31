@@ -163,6 +163,14 @@ export function forgetSeat(code: string) {
   }
 }
 
+/** The board as it was before its last move, from the board after it: for a page that never saw the round it was played in. */
+export function boardBefore(after: NetBoard, fenBefore: string): NetBoard {
+  // (A move taken back, his Last Stand, isn't on the board after it.)
+  if (after.fen === fenBefore) return after;
+  const history = after.history.slice(0, -1);
+  return { ...after, fen: fenBefore, ply: after.ply - 1, history, lastMove: history.at(-1) ?? null, recent: after.recent.slice(0, -1) };
+}
+
 /**
  * Why a lobby is gone: it closed (its results had been up long enough, it never started, or it was abandoned), or
  * the server has no lobby under that code (closed a while ago, or never was), or you left its match ("left": you
@@ -1228,7 +1236,10 @@ export class NetMatch implements GameView {
     this.standingsList = m.standings;
     this.cutoff = m.cutoff;
     if (m.boss) this.setBoss(m.boss);
-    if (!m.fenBefore || !this.currentBoard) return this.emit();
+    if (!m.fenBefore) return this.emit();
+    // (Back in the match during a reveal, or after rounds this page slept through: the board it was played on, from the one after it.)
+    if (this.currentBoard?.fen !== m.fenBefore && m.board) this.currentBoard = boardBefore(m.board, m.fenBefore);
+    if (!this.currentBoard) return this.emit();
     const mine: GroupReveal = {
       fenBefore: m.fenBefore,
       bestMove: m.bestMove!,
