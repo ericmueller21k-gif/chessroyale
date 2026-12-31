@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 17:15Z. Clean-up, first batch:** section 4 reviewed by helper 3: MERGE, nothing wrong (its own comparison of all 18 tokens identical). PLAN: when #1981 is merged and helper 4's review of section 3 is in, restart my branch from main and combine lean-10-tools (whole), lean-4-items (whole) and lean-3-bosses' 5b3cd396 + 3193618b into one PR with `full-e2e`. Section 10 needs no more review than my own search (whole files that nothing names).
+
 - **Dec 31, 17:12Z. Clean-up, section 3 (bosses as figures) reported: take TWO commits after helper 4's review.** From claude/lean-3-bosses, in order: 5b3cd396 (Don Dough's shop copy gone, +14/-1393) and 3193618b (the Hidden Boss's child's unused poses, +32/-181). Leave f8e27397, 7930d2fe, 56fad425. By its report: same drawings, unit tests pass, e2e at the two still sizes 6 of 7 (the seventh, zebra-home:112 at 1366x768, fails on main too: look into that). Now helper 3 reviews section 4 and helper 4 reviews section 3. To ask Eric another day: Don Dough's finished "goldBrag" animation that nothing plays.
 
 - **Dec 31, 16:51Z. Clean-up, section 4 (champions, items, crates) reported: take it whole after helper 3's review.** claude/lean-4-items dd2c2b357: the crate tokens' coin, glint and painter written once in tokens/coin.ts in place of 15 copies (+71/-704, 19 files, the main file 12 KB smaller). By its report: 104 of 104 token frames the same pixel for pixel, unit tests of app, core and server pass; e2e not run yet. No other big dead chunk. For later: any edit to components/item-paint.tsx makes every ride's stamp stale (run scripts/measure-rides.ts); section 7 must leave `.boss-crate-seal`.
