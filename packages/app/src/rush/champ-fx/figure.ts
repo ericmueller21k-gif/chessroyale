@@ -4,8 +4,8 @@
  */
 import type { ChampionId, Side } from "@chessroyale/chess/rush";
 import { copy } from "../figures/figure.ts";
-import { heroMs, heroPic, type HeroAnim, type HeroLook } from "../figures/index.ts";
-import { EDGE, along, easeIn, easeOut, mix, spring } from "./ease.ts";
+import { heroFaces, heroMs, heroPic, heroStrike, type HeroAnim, type HeroLook } from "../figures/index.ts";
+import { EDGE, along, easeIn, easeOut, mix } from "./ease.ts";
 import { FEET } from "./types.ts";
 
 /** How he gets about: `stride` squares a step, `high` how far he comes off the ground, `tilt` radians to each side. `floats`: he never touches it. */
@@ -15,20 +15,13 @@ const HEAVY: Gait = { stride: 0.36, high: 0.06, tilt: 0.065 };
 const HOPS: Gait = { stride: 0.5, high: 0.22, tilt: 0.03 };
 const FLOATS: Gait = { stride: 0.9, high: 0.05, tilt: 0.03, floats: true };
 const GAITS: Partial<Record<ChampionId, Gait>> = { alfil: HEAVY, bigboy: HEAVY, zebra: HEAVY, santa: HEAVY, hopper: HOPS, stranger: FLOATS };
-/** The ones drawn looking left. */
-const LEFT: ReadonlySet<ChampionId> = new Set(["alfil", "birdie", "bramble", "dash", "folio", "gardener", "hopper", "moo", "sawyer", "smudgy", "tiger", "timber"]);
-/** The ones who look straight at us with writing on them: turning, they only swing round. */
-const FRONT: ReadonlySet<ChampionId> = new Set(["bigboy"]);
-
 export const DROP_MS = 600;
 const LANDS = 360;
 export const DOWN_MS = 1100;
 const TURN_MS = 170;
 const HURT_MS = 320;
-/** His strike comes this far into his striking animation. */
-const STRIKES = 0.45;
-/** After his strike he's back to himself in this. */
-const RECOVER_MS = 520;
+/** The rules do a passive the moment it goes off: his move for it is already this near its strike, ms. */
+const NEAR = 70;
 
 const NEVER = -1e9;
 /** What he did lately (ms), and how he's moving. */
@@ -42,11 +35,13 @@ export class Body {
   hurt = NEVER;
   /** How hard, 0 to 1. */
   blow = 0;
-  /** His ult begins, and its first part comes at `strikes`. */
-  casts = NEVER;
-  strikes = NEVER;
-  /** One more of an ult's shots or beams. */
-  kick = NEVER;
+  /** His ult began, and when its last part so far came: more than one for its shots and beams. */
+  ult = NEVER;
+  ultLands = NEVER;
+  /** Some of it is still to come. */
+  busy = false;
+  /** His passive last landed. */
+  passive = NEVER;
   landed = false;
   constructor(readonly id: number, readonly champ: ChampionId, readonly side: Side, readonly born: number) {
     this.face = 1;
@@ -109,32 +104,41 @@ export function drawChampion(g: CanvasRenderingContext2D, body: Body, p: Pose): 
     [wide, tall] = [1 + give, 1 - give];
     if (p.weak) (tall -= 0.05 + 0.02 * Math.sin(now / 140)), (wide += 0.03);
 
-    const cast = now - body.casts;
-    const strike = now - body.strikes;
-    if (strike >= 0 && strike < RECOVER_MS) {
-      // The moment itself: up and at them, then settling.
-      const long = heroMs(body.champ, "act");
-      [anim, loop, at] = ["act", false, mix(STRIKES, 0.98, along(strike, 40, RECOVER_MS)) * long];
-      const big = body.casts > body.strikes - 2000 && cast < 4000 ? 1 : 0.45;
-      const s = Math.sin(spring(along(strike, 0, 150)) * Math.PI * 0.5) * (1 - easeOut(along(strike, 120, RECOVER_MS)));
-      [wide, tall] = [wide - 0.14 * s * big, tall + 0.2 * s * big];
-      dy -= s * 0.22 * big * sq;
-    } else if (cast >= 0 && cast < p.windup) {
-      // Gathering himself: down, and shaking harder and harder.
-      const u = cast / p.windup;
-      [anim, loop, at] = ["act", false, u * STRIKES * heroMs(body.champ, "act")];
-      const down = Math.sin(Math.min(1, u * 1.4) * Math.PI * 0.5) * 0.15;
-      [wide, tall] = [1 + down, 1 - down];
-      dx = Math.sin(now / 11) * u * 0.035 * sq;
+    // His own moves for his ult and his passive. The ult's strike is held back till its first part comes, and struck again with each one after.
+    const [ult, passive] = [now - body.ult, now - body.passive];
+    const lands = heroStrike(body.champ, "ult");
+    // (Slowed, he gathers himself for longer than the usual time.)
+    const gathers = body.ultLands < body.ult && (body.busy || ult < p.windup);
+    const ulting = gathers || now - body.ultLands < heroMs(body.champ, "ult") - lands;
+    const casting = !ulting && passive < heroMs(body.champ, "cast") - heroStrike(body.champ, "cast") + NEAR;
+    if (ulting) {
+      const since = now - body.ultLands;
+      [anim, loop] = ["ult", false];
+      if (gathers) {
+        // Gathering himself: down, and shaking harder and harder.
+        const u = Math.min(1, ult / p.windup);
+        at = u * lands;
+        const down = Math.sin(Math.min(1, u * 1.4) * Math.PI * 0.5) * 0.13;
+        [wide, tall] = [1 + down, 1 - down];
+        dx = Math.sin(now / 11) * u * 0.035 * sq;
+      } else {
+        at = lands + since;
+        const s = Math.sin(easeOut(along(since, 0, 90)) * Math.PI * 0.5) * (1 - easeOut(along(since, 90, 480)));
+        [wide, tall] = [wide - 0.1 * s, tall + 0.14 * s];
+        dy -= s * 0.2 * sq;
+      }
+    } else if (casting) {
+      [anim, loop, at] = ["cast", false, heroStrike(body.champ, "cast") - NEAR + passive];
+      const s = Math.sin(along(passive, 0, 260) * Math.PI);
+      [wide, tall] = [wide - 0.05 * s, tall + 0.07 * s];
+      dy -= s * 0.06 * sq;
     }
-    const kick = now - body.kick;
-    if (kick < 140) dy += Math.sin((kick / 140) * Math.PI) * 0.07 * sq * back;
 
     const hurt = now - body.hurt;
     if (hurt < HURT_MS) {
       // Struck: white for a blink, pushed back toward his edge and up again.
       if (hurt < 60) look = "flash";
-      if (strike >= RECOVER_MS && !(cast < p.windup)) [anim, loop, at] = ["hurt", false, hurt];
+      if (!ulting && !casting) [anim, loop, at] = ["hurt", false, hurt];
       const s = Math.sin(easeOut(hurt / HURT_MS) * Math.PI) * mix(0.5, 1, body.blow);
       dy += s * 0.12 * sq * back;
       dx += Math.sin(now / 14) * (1 - hurt / HURT_MS) * 0.04 * sq;
@@ -150,8 +154,10 @@ export function drawChampion(g: CanvasRenderingContext2D, body: Body, p: Pose): 
     return feet - sq * 1.75;
   }
   const spun = Math.min(1, (now - body.turned) / TURN_MS);
-  const front = FRONT.has(body.champ);
-  const face = front ? 1 : body.face * (LEFT.has(body.champ) ? -1 : 1);
+  // (One who looks straight at us only swings round: Big Boy's shirt has writing on it.)
+  const faces = heroFaces(body.champ);
+  const front = faces === "front";
+  const face = front ? 1 : body.face * (faces === "left" ? -1 : 1);
   const sx = spun < 1 ? face * Math.max(front ? 0.7 : 0.12, Math.abs(Math.cos(spun * Math.PI))) * (spun < 0.5 && !front ? -1 : 1) : face;
   const smooth = g.imageSmoothingEnabled;
   g.save();

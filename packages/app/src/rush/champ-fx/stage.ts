@@ -89,7 +89,7 @@ export class Stage {
         if (c && by) this.add({ kind: "blow", at: now, ms: BLOW_MS, side: c.side, by: "", look: "", seed: b.tick, big: 0.8 + clamp(e.amount / 60) * 0.7, spot: { x: (c.x + by.x) / 2, y: (c.y + by.y) / 2 + 250 } });
       } else if (e.e === "ult") {
         const body = this.bodies.get(e.id);
-        if (body) ((body.casts = now), (body.strikes = now + WINDUP_MS));
+        if (body) body.ult = now;
       } else if (e.e === "champGone") {
         const body = this.bodies.get(e.id);
         if (body) this.downs.push({ body, at: now, x: e.x, y: e.y });
@@ -106,8 +106,9 @@ export class Stage {
               return o ? [{ id, x: o.x, y: o.y }] : this.last(id);
             });
         if (body) {
-          if (now >= body.strikes && now - body.casts < 4000) body.kick = now;
-          else if (now - body.casts > WINDUP_MS * 1.5) body.strikes = now;
+          // (He does nothing else while his ult lasts.)
+          if (body.busy) body.ultLands = now;
+          else body.passive = now;
           if (to[0]) body.look(to[0].x - e.x);
         }
         if (!laid || hasLook(e.by, name, "touch")) {
@@ -126,6 +127,10 @@ export class Stage {
       }
     }
     for (const list of [b.fields, b.shots, b.walls]) for (const o of list) this.known.add(o.id);
+    for (const c of b.champs) {
+      const body = this.bodies.get(c.id);
+      if (body) body.busy = c.doing.length > 0;
+    }
   }
 
   /** What lies under the pieces. */
