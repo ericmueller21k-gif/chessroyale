@@ -9,6 +9,8 @@ export const TO_WIN = RUSH.target;
 export const TIME_STEPS = RUSH.endStep;
 export const DRAW_STEPS = RUSH.cards.drawSteps;
 export const HAND = RUSH.cards.max;
+/** Cards in the battle, and packs and a deck on the start page. Off: pieces only (Eric, Dec 31), till champions take their place. */
+export const CARDS = (RUSH.cards as { on?: boolean }).on === true;
 
 /** The tray, from the least a piece costs to the most, so it lights up in order as the bar fills. */
 export const TRAY: readonly PieceId[] = [...PIECES].sort((p, q) => RUSH.pieces[p].cost - RUSH.pieces[q].cost || PIECES.indexOf(p) - PIECES.indexOf(q));

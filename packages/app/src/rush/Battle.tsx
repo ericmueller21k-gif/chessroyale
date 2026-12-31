@@ -1,65 +1,20 @@
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "preact/hooks";
-import { FILES, TICK_MS, type CardId, type PieceId, type RushEvent, type UnitKind } from "@chessroyale/chess/rush";
+import { FILES, TICK_MS, type CardId, type PieceId, type RushEvent } from "@chessroyale/chess/rush";
 import { haptic } from "../haptics.ts";
 import { unlockAudio } from "../sound.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
 import { Painter } from "./draw.ts";
 import { outside, type Met } from "./feel.ts";
-import { ART, HERO_LANDS, drawFigure } from "./figures/index.ts";
-import { BAR_MAX, HAND, TIME_STEPS, TO_WIN, TRAY, cardDef, freezes, heroesIn, unitDef, units } from "./rules.ts";
+import { ART, drawFigure } from "./figures/index.ts";
+import { BAR_MAX, CARDS, HAND, TIME_STEPS, TO_WIN, TRAY, cardDef, heroesIn, unitDef, units } from "./rules.ts";
+import { clockwork, heard, heroCries, rushSong, tapped } from "./hear.ts";
 import { playRush } from "./sounds.ts";
 import { CardFace, cardSaid } from "./CardFace.tsx";
 import type { Skill } from "./kept.ts";
 import { Runner } from "./runner.ts";
 import { heroesNext, paced, ready } from "./ready.ts";
-import { trickSounds } from "./tricks.ts";
 import { PIECE_DOES, PIECE_NAME, PIECE_TILE, WORDS } from "./words.ts";
 import "./rush.css";
-
-/** Half steps lower for the big ones as they fall. */
-const DEEP: Partial<Record<UnitKind, number>> = { rook: -7, queen: -5, king: -4, broker: -2, passer: 3, tiny: 5 };
-/** A piece's points ring this many times, each higher than the last. */
-const rings = (points: number): number => (points >= 9 ? 4 : points >= 5 ? 3 : points >= 3 ? 2 : 1);
-
-/** What's heard of a step: theirs quieter than yours. `heard`: yours that were heard as you tapped them. */
-function sound(events: readonly RushEvent[], met: readonly Met[], battle: Runner["battle"], heard: UnitKind[]): void {
-  // (Two pieces meet: the heavier, the louder and the lower.)
-  for (const m of met) playRush("shove", { level: 0.3 + 0.6 * m.weight, notch: 4 - 10 * m.weight });
-  for (const e of events) {
-    const level = "side" in e && e.side === 1 ? 0.45 : 1;
-    if (e.e === "sent") {
-      if (e.kind.startsWith("hero:")) setTimeout(() => playRush("hero", { level }), HERO_LANDS);
-      else {
-        const i = e.side === 0 ? heard.indexOf(e.kind) : -1;
-        if (i < 0) playRush("send", { level });
-        else heard.splice(i, 1);
-      }
-    } else if (e.e === "crossed") {
-      if (e.side === 1) playRush("lost", { notch: -Math.min(6, e.points - 1) });
-      else {
-        playRush("cross");
-        for (let i = 0; i < rings(e.points); i++) setTimeout(() => playRush("points", { notch: i * 3 }), 60 + i * 85);
-      }
-    } else if (e.e === "gone") playRush("gone", { level: e.why === "faded" ? 0.35 : 0.85, notch: DEEP[e.kind] ?? (e.kind.startsWith("hero:") ? -9 : 0) });
-    else if (e.e === "zapped") playRush("zap");
-    else if (e.e === "acted") for (const s of trickSounds(e)) playRush(s, { level: 0.5 * level });
-    else if (e.e === "bumped") met.length || playRush("shove", { level: battle.tick % 10 ? 0.5 : 0.2, notch: -3 });
-    else if (e.e === "hopped") {
-      playRush("hop", { level: 0.7 });
-      // (And its weight as it comes down.)
-      const air = battle.units.find((u) => u.id === e.unit)?.on.find((o) => o.effect === "hopping")?.left;
-      if (air) setTimeout(() => playRush("shove", { level: 0.4, notch: -5 }), air * TICK_MS);
-    } else if (e.e === "turned") playRush("turn", { level: 0.8 });
-    else if (e.e === "stomped") playRush("stomp", { level: 0.8 });
-    else if (e.e === "burst") playRush("burst");
-    else if (e.e === "stopped") playRush("stopped", { level: 0.5 });
-    else if (e.e === "card") playRush(freezes(e.card) ? "frost" : "card", { level });
-    else if (e.e === "drew") e.side === 0 && playRush("draw");
-    else if (e.e === "level") playRush("level");
-    else if (e.e === "refused") e.side === 0 && playRush("refused");
-    else if (e.e === "over") playRush(e.winner === 0 ? "win" : "lose");
-  }
-}
 
 /** For the page before it (battle-place.tsx), with this code. */
 export { heroesIn };
@@ -196,10 +151,10 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
   const slots = useRef<(CardId | null)[]>(Array(HAND).fill(null));
 
   const live = useMemo(() => {
-    const heard: { on: (e: RushEvent[], met: Met[]) => void } = { on: () => {} };
+    const told: { on: (e: RushEvent[], met: Met[]) => void } = { on: () => {} };
     const seed = Math.floor(Math.random() * 2 ** 31);
-    const run = new Runner(seed, decks(), skill, (e, met) => heard.on(e, met));
-    return { run, heard, aim: run.battle.sides[0].aim, painter: null as Painter | null, tapped: [] as UnitKind[] };
+    const run = new Runner(seed, decks(), skill, (e, met) => told.on(e, met));
+    return { run, told, aim: run.battle.sides[0].aim, painter: null as Painter | null };
   }, []);
   const { run } = live;
   const you = run.battle.sides[0];
@@ -252,8 +207,7 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
     setPicked(piece);
     if (!pay({ side: 0, do: "send", piece }, unitDef(run.battle, 0, piece).cost, tile(piece))) return;
     nudge(tile(piece), "hit");
-    playRush("send");
-    live.tapped.push(piece);
+    tapped(piece);
     haptic("move");
     const h = now.current.hint;
     if (h === "tap" || (h === "hand" && piece === "hand")) done(h);
@@ -286,9 +240,10 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
     let whole = -1;
     let n = 0;
     live.painter = painter;
-    live.heard.on = (events, met) => {
+    live.told.on = (events, met) => {
       painter.hear(events, run, performance.now(), met);
-      sound(events, met, run.battle, live.tapped);
+      // (Yours were heard as you tapped them.)
+      heard(events, met, run.battle, true);
       for (const e of events) {
         if (e.e === "card") setNote({ text: cardDef(e.card).name, side: e.side, right: e.file < FILES / 2, n: ++n });
         else if (e.e === "drew" || e.e === "sent") (e.e === "drew" || e.kind.startsWith("hero:")) && nextHeroes();
@@ -300,7 +255,11 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
     };
     // (The heroes on the board are made first, then those in either hand, then as the decks will deal them.)
     const onBoard = () => run.battle.units.flatMap((u) => (u.kind.startsWith("hero:") ? [u.kind.slice("hero:".length)] : []));
-    const nextHeroes = () => heroesNext([...onBoard(), ...heroesIn(...run.battle.sides.map((s) => s.hand), ...run.battle.sides.map((s) => s.deck))]);
+    const nextHeroes = () => {
+      const ids = [...onBoard(), ...heroesIn(...run.battle.sides.map((s) => s.hand), ...run.battle.sides.map((s) => s.deck))];
+      heroesNext(ids);
+      heroCries(ids);
+    };
     if (!still) nextHeroes();
     const frame = (at: number) => {
       raf = requestAnimationFrame(frame);
@@ -308,6 +267,7 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
       last = at;
       const on = now.current.phase === "on";
       if (on) run.advance(ms);
+      clockwork(on && !run.battle.over ? run.battle : null);
       const s = run.battle.sides[0];
       const bar = run.bar;
       if (fill.current) fill.current.style.transform = `scaleX(${bar / BAR_MAX})`;
@@ -365,14 +325,16 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
     return () => {
       gone = true;
       cancelAnimationFrame(raf);
+      clockwork(null);
+      rushSong(false);
       sized.disconnect();
       delete (window as { __rush?: unknown }).__rush;
     };
   }, []);
 
   useEffect(() => {
-    if (phase === "on" && !still) paced("play");
-    if (phase === "end") onEnd?.();
+    if (phase === "on" && !still) (paced("play"), rushSong(true));
+    if (phase === "end") (rushSong(false), onEnd?.());
   }, [phase]);
 
   // 3, 2, 1, then it's on (at the start and after a pause).
@@ -402,7 +364,7 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
   // The next hint not seen yet, once the battle is on and the last one was followed.
   useEffect(() => {
     if (phase !== "on" || hint || still) return;
-    const next = (["tap", "aim", "hand", "card"] as const).find((h) => !seenHints().includes(h) && (h !== "hand" || stopped));
+    const next = (["tap", "aim", "hand", "card"] as const).find((h) => !seenHints().includes(h) && (h !== "hand" || stopped) && (h !== "card" || CARDS));
     if (!next) return;
     const t = setTimeout(() => setHint(next), next === "tap" ? 300 : next === "hand" ? 600 : 2500);
     return () => clearTimeout(t);
@@ -439,7 +401,7 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
       else if (k === "KeyD") pick(1);
       else if (k === "Space" || k === "ArrowUp") !e.repeat && send(now.current.picked);
       else if (piece >= 0) !e.repeat && send(TRAY[piece]!);
-      else if (card >= 0) !e.repeat && play(card);
+      else if (CARDS && card >= 0) !e.repeat && play(card);
       else return;
       e.preventDefault();
       e.stopPropagation();
@@ -510,7 +472,7 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
   // (A card played by its number leaves from under the mouse, which never says it left.)
   const shown = read && you.hand.includes(read) ? cardDef(read) : null;
   return (
-    <div class="rb" data-phase={phase} onContextMenu={(e) => e.preventDefault()}>
+    <div class={`rb${CARDS ? "" : " plain"}`} data-phase={phase} onContextMenu={(e) => e.preventDefault()}>
       <div class="rb-page">
       <header class="rb-top">
         <button type="button" class="rb-back" onClick={onBack} aria-label={WORDS.back}>
@@ -629,7 +591,8 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
         <b class="rb-bar-went" ref={went} aria-hidden="true" />
       </div>
 
-      <div class="rb-hand" ref={hand} aria-label={WORDS.hand}>
+      {/* (Five champion cards and a second bar take this row, between the bar and the tray, and on a wide screen the board's right side.) */}
+      {CARDS && <div class="rb-hand" ref={hand} aria-label={WORDS.hand}>
         {slots.current.map((id, i) => {
           if (!id) return <div key={i} class="rb-slot" />;
           const c = cardDef(id);
@@ -665,7 +628,7 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
             </button>
           );
         })}
-      </div>
+      </div>}
 
       <div class="rb-tray" ref={tray} aria-label={WORDS.tray}>
         {TRAY.map((p, i) => {

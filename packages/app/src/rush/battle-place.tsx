@@ -2,6 +2,7 @@ import { deckFor, type CardId } from "@chessroyale/chess/rush";
 import { useInnerStep } from "../back-steps.ts";
 import { lazyGroup } from "../lazy.tsx";
 import type { Skill } from "./kept.ts";
+import { CARDS } from "./rules.ts";
 
 const group = lazyGroup(() => import("./Battle.tsx"));
 const RushBattle = group.screen("RushBattle");
@@ -13,7 +14,7 @@ let coming: Decks | null = null;
 /** A battle may be next: its code comes, and its pictures are made while the page is used (ready.ts). */
 export function readyNext(deck: () => CardId[]): void {
   // (The computer keeps its deck while you change yours, or each change would bring more heroes.)
-  const decks: Decks = (coming = [deck(), coming?.[1] ?? deckFor(seedNow())]);
+  const decks: Decks = (coming = CARDS ? [deck(), coming?.[1] ?? deckFor(seedNow())] : [[], []]);
   void group.preload().then((m) => coming === decks && m?.warm(m.heroesIn(...decks)));
 }
 /** Rush is left: nothing more is made, and its heroes go. */
@@ -22,7 +23,7 @@ export function restNext(): void {
   group.loaded()?.rest();
 }
 function takeDecks(deck: () => CardId[]): Decks {
-  const decks: Decks = coming ?? [deck(), deckFor(seedNow())];
+  const decks: Decks = coming ?? (CARDS ? [deck(), deckFor(seedNow())] : [[], []]);
   coming = null;
   return decks;
 }
