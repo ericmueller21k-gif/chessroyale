@@ -20,6 +20,10 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 01:54Z:** **Rush's first version = PR #1966** (claude/rush-screen 0374857cb: cards d5bdc38f, packs 3cdb1511d, figures 660988c0, balance 78bd5135; targeted lane; checked by eye at all 8 sizes on 43f15589). Merge waits for its green AND Eric's OK
+  for one setup line in guard e2e/home-layout.spec.ts (no check changed). Next round, not in it: rules 80713bdb+ (pieces past the middle fill the bar), cards 74024ad8+ (cheaper cards, a deck wins 60%), balance (attacks worth it, hard 50-55%), bug hunt.
+- Board edges part 2 approved by eye (29d057bb) with two small fixes asked; waits for part 1 (#1962, author still testing its fix).
+
 - **Dec 31, 01:16Z:** Rush: cards f91b8180 (rules 2d4f3cb4 in, prices retuned; list to 200 in docs/ideas/rush-cards-to-200.md) = the set for Eric's first version; figures 660988c0 + eight fixes with the screen's helper. Balance f695dbc1: strong players
   lock up (75% to the whistle; blocking costs 5-50% of attacking) and the computers are too hard for a beginner (35-46% on easy). Helper 7 now owns RUSH's numbers and the computers' skill numbers; rules keeps the code. My limits: bar start >= 18 a step.
 
