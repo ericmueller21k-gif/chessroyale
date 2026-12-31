@@ -157,7 +157,7 @@ export function seasonParity() {
       } else if (e.t === "crowd") await recordFairPlay(sql, ids[e.id]!, { lobby: e.lobby, mode: "crowd", moves: e.moves as FairMove[], since: now }, now);
       else if (e.t === "crowdRun") {
         simSearches += e.searches;
-        for (let i = 0; i < 100; i++) if (!(await deepCheckRun(sql, search, now, { perRun: 2000 })).searches) break;
+        for (let i = 0; i < 100; i++) if (!(await deepCheckRun(sql, search, now)).searches) break;
       } else if (e.t === "decide") {
         const pooled = (await statuses()).get(ids[e.id]!)?.startsWith("pool");
         await decide(sql, ids[e.id]!, e.ban ? "ban" : pooled ? "release" : "clear", "admin:sim", "decided by the season's person", now);

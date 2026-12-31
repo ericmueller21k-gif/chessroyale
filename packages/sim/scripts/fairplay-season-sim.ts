@@ -933,6 +933,15 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
     let left = 0;
     let lookLeft = 0;
     function crowdRun(now: number) {
+      const hadLeft = left;
+      // (In the server's small runs, each player's level worked out after each: a case the first one opens has its match read on in the
+      // next, before everyone else's. The parity run's find. A bigger allowance makes bigger runs, as the server's would have to be.)
+      const size = Math.max(1, o.crowdSearches / FAIRPLAY.deep.dailySearches);
+      while (crowdPass(now, FAIRPLAY.deep.perRun * size, FAIRPLAY.deep.perRunPlayers * size)) if (left <= 0) break;
+      lib.trace?.({ t: "crowdRun", at: now, searches: hadLeft - left });
+    }
+    /** One run: whether it read anything. */
+    function crowdPass(now: number, perRun: number, perRunPlayers: number): boolean {
       const hour = new Date(now).getUTCHours();
       const quiet = hour >= FAIRPLAY.deep.offPeakUtc[0] && hour < FAIRPLAY.deep.offPeakUtc[1];
       const jobs: { p: Player; m: Match; rank: number; look: boolean }[] = [];
@@ -959,8 +968,10 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
       const looking = quiet && jobs.some((j) => j.look);
       jobs.sort((a, b) => (looking ? Number(b.look) - Number(a.look) : 0) || a.rank - b.rank || (a.rank === -1 ? b.m.sum.score - a.m.sum.score : 0) || (a.look && b.look ? a.m.at - b.m.at : b.m.at - a.m.at));
       const read = new Set<Player>();
-      const hadLeft = left;
+      let any = false;
+      let run = perRun;
       for (const { p, m, look } of jobs) {
+        if (run <= 0 || (read.size >= perRunPlayers && !read.has(p))) break;
         // (Past the look's share its matches wait with the pool's; the others leave it what's kept.)
         const can = look ? left : left - (looking ? lookLeft : 0);
         if (can <= 0) {
@@ -984,7 +995,7 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
           }
           const c = byFen.get(x.fen)!;
           const cost = o.reuse && m.known.has(x.fen) ? 0 : c.groups;
-          if (spent + cost > can) {
+          if (spent + cost > Math.min(can, run)) {
             whole = false;
             break;
           }
@@ -995,6 +1006,8 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
           had++;
         }
         left -= spent;
+        run -= spent;
+        any ||= spent > 0 || whole;
         if (look) lookLeft = Math.max(0, lookLeft - spent);
         today.crowdSearched += spent;
         today[p.status === "review" || watched(p, now) ? "byReview" : look ? "byLook" : p.status === "pool" ? "byPool" : p.status === "watch" ? "byWatch" : "byNone"] += spent;
@@ -1009,7 +1022,7 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
         }
       }
       for (const p of read) actCrowd(p, levelOf(inputs(p), now), now);
-      lib.trace?.({ t: "crowdRun", at: now, searches: hadLeft - left });
+      return any;
     }
 
     // ---- The season ----
