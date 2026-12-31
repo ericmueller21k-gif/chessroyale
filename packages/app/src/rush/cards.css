@@ -102,6 +102,8 @@
 .rc-pic {
   flex: none;
   display: grid;
+  /* (Its one place is the box's size, never the drawing's, or a tall drawing loses its feet.) */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   min-width: 0;
   min-height: 0;
@@ -189,7 +191,7 @@
 }
 .rc-tall .rc-kind {
   margin-top: auto;
-  font-size: 6.6cqw;
+  font-size: 7.4cqw;
 }
 
 .rc-row .rc-in {
@@ -393,10 +395,14 @@
   border: 2px dashed var(--fd-line);
   cursor: default;
 }
+/* (How many of it are in the deck takes the corner its level's dots have elsewhere.) */
+.rk-have .rc-level {
+  display: none;
+}
 .rk-copies {
   position: absolute;
-  right: 3px;
-  top: 15px;
+  right: 5px;
+  top: 5px;
   padding: 1px 4px;
   border-radius: 5px;
   background: rgba(0, 0, 0, 0.7);
