@@ -165,3 +165,82 @@ export function careerEvidence(games: readonly Float64Array[], prior: readonly n
     return logSum(parts);
   });
 }
+
+// ---------------- How games add up, on the shipped level's own move values ----------------
+
+/** A counted move as the shipped level values it: the chances of the outcome played, for a person and for each kind of engine's reader. */
+export interface Valued {
+  /** The person's chances [near the best, good, a mistake] at the game's level, and the outcome played. */
+  person: readonly [number, number, number];
+  outcome: 0 | 1 | 2;
+  first: number;
+  other: number;
+}
+/** What the way of adding up reads beyond one share of every game. */
+export interface Adding {
+  /** People stronger than their rating, by this spread (points); 0: everybody exactly as rated. */
+  sigma: number;
+  /** The 2nd and 3rd choices in the same mixture as the 1st. */
+  other: boolean;
+  /** Help in some games and none in others. */
+  some: boolean;
+  /** A person may have prepared their first 4 or 8 counted moves with an engine. */
+  prepared: boolean;
+}
+const GAMES_HELPED = [0.15, 0.35, 0.65, 1];
+const PREPARED = [0, 4, 8];
+
+/** A person's chance of the outcome at `delta` points over the level: odds moved as the shipped chances move with strength. */
+function atStrength(v: Valued, delta: number): number {
+  const t = (0.33 * delta) / 400;
+  const w = [v.person[0] * Math.exp(t), v.person[1], v.person[2] * Math.exp(-t)];
+  return w[v.outcome]! / (w[0]! + w[1]! + w[2]!);
+}
+
+export interface GameSum {
+  /** By strength: the person alone, by how many first moves they prepared; and each share of the engine's. */
+  person: number[][];
+  engine: number[][];
+}
+export function gameSum(vs: readonly Valued[], a: Adding): GameSum {
+  const shares = a.other ? SHARES : SHARES.filter((s) => s.o === 0);
+  const deltas = a.sigma ? DELTAS : [0];
+  const out: GameSum = { person: deltas.map(() => PREPARED.map(() => 0)), engine: deltas.map(() => shares.map(() => 0)) };
+  vs.forEach((v, n) => {
+    const crit = v.person[2] >= 0.5;
+    deltas.forEach((d, i) => {
+      const h = atStrength(v, d);
+      PREPARED.forEach((k, j) => (out.person[i]![j]! += Math.log(n < k ? 0.1 * h + 0.9 * v.first : h)));
+      shares.forEach((s, j) => {
+        const p = crit ? s.c : s.q;
+        out.engine[i]![j]! += Math.log((1 - p) * h + p * ((1 - s.o) * v.first + s.o * v.other));
+      });
+    });
+  });
+  return out;
+}
+
+/** The evidence after each game: every run of the newest games as one number (as careerEvidence), added up as `a` says. */
+export function addedEvidence(games: readonly GameSum[], a: Adding, max = 30): number[] {
+  const prior = a.sigma ? deltaPrior(a.sigma) : [0];
+  const prep = a.prepared ? [0.8, 0.1, 0.1].map(Math.log) : [0, -Infinity, -Infinity];
+  const helped = a.some ? GAMES_HELPED : [1];
+  return games.map((_, t) => {
+    const parts: number[] = [];
+    const person = prior.map(() => PREPARED.map(() => 0));
+    const engine = prior.map(() => games[0]!.engine[0]!.map(() => helped.map(() => 0)));
+    const cells = engine[0]!.length * helped.length;
+    for (let k = 1; k <= Math.min(max, t + 1); k++) {
+      const g = games[t - k + 1]!;
+      prior.forEach((_, i) => {
+        PREPARED.forEach((_, j) => (person[i]![j]! += g.person[i]![j]!));
+        const own = g.person[i]![0]!;
+        g.engine[i]!.forEach((e, s) => helped.forEach((q, h) => (engine[i]![s]![h]! += q === 1 ? e : own + Math.log(1 - q + q * Math.exp(Math.min(500, e - own))))));
+      });
+      const down = logSum(prior.flatMap((w, i) => prep.map((v, j) => w + v + person[i]![j]!)));
+      const up = logSum(prior.flatMap((w, i) => engine[i]!.flatMap((x) => x.map((y) => w - Math.log(cells) + y))));
+      parts.push(up - down - Math.log(k * (k + 1)));
+    }
+    return logSum(parts);
+  });
+}
