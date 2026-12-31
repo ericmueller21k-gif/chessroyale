@@ -138,6 +138,29 @@ test("narrow phones: the top bar's numbers stay clear of the options button, and
   }
 });
 
+test("the cut at 360 px (Dec 31): its headline on one line in every language, and a long name in the pile gets smaller letters before it's cut", { tag: "@phone-only" }, async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  let line = 0;
+  for (const lang of ["en", "ru", "fr", "de", "es", "pt-BR"]) {
+    await page.goto(`/?scene=crowd-cut&lang=${lang}`);
+    await expect(page.locator(".cut-tile.whole").first()).toBeAttached({ timeout: 20_000 });
+    const at = await page.evaluate(() => {
+      const names = [...document.querySelectorAll<HTMLElement>(".cut-tile.whole span")];
+      return {
+        head: document.querySelector(".cut-head")!.getBoundingClientRect().height,
+        names: names.length,
+        cut: names.filter((n) => n.scrollWidth > n.clientWidth).map((n) => n.textContent),
+        px: Math.min(...names.map((n) => parseFloat(getComputedStyle(n).fontSize))),
+      };
+    });
+    line ||= at.head;
+    expect(at.head, `${lang}: the headline's height, as English's`).toBeCloseTo(line, 0);
+    expect(at.names, "names in the pile").toBeGreaterThan(20);
+    expect(at.cut, `${lang}: names cut with dots`).toEqual([]);
+    expect(at.px, "the smallest letters").toBeGreaterThanOrEqual(7);
+  }
+});
+
 test("a small computer window (900 × 700, Dec 17): no side menu, as home; beside the board the vote box's skeleton, then one box (the scoreboard or chat) the column's width, its names whole", async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   test.skip(test.info().project.name !== "phone", "one run is enough");

@@ -4486,6 +4486,11 @@ button.history-label {
   font-size: 18px;
   font-weight: 800;
 }
+/* (One line in every language, smaller where it's longer than the screen: Crowd.tsx.) */
+.cut-words {
+  min-width: 0;
+  white-space: nowrap;
+}
 .cut-badge {
   padding: 4px 12px;
   border-radius: 8px;
@@ -4646,14 +4651,15 @@ button.history-label {
   max-width: 100%;
   box-sizing: border-box;
   overflow: hidden;
-  /* (Broken only between words, Dec 24: "Maximilia / n Wolfe". `--ems`, the longest word's width (CrowdGhosts.tsx), draws it smaller to fit
-     the square, 8 px at the least; a word too long even then ends in dots.) */
+  /* (Broken only between words, Dec 24: "Maximilia / n Wolfe". `--ems`, the name's width on its two lines (CrowdGhosts.tsx), draws it smaller to
+     fit the square, 7 px at the least (Dec 31: a name shrinks before it's cut); one too long even then ends in dots.) */
+  --ems: var(--two);
   overflow-wrap: normal;
   text-overflow: ellipsis;
   white-space: normal;
   text-align: center;
   --side: clamp(1px, calc(var(--board-size) * 0.006 - 1px), 3px);
-  font-size: clamp(8px, calc((var(--board-size) * 0.125 - 2.5px - 2 * var(--side)) / var(--ems, 1)), clamp(9px, calc(var(--board-size) * 0.0103 + 3.85px), 14px));
+  font-size: clamp(7px, calc((var(--board-size) * 0.125 - 2.5px - 2 * var(--side)) / var(--ems, 1)), clamp(9px, calc(var(--board-size) * 0.0103 + 3.85px), 14px));
   line-height: 1.2;
   /* (1 px sides on a phone's board, so a six-letter name fits its square; 3 px from a tablet's up. Dec 21.) */
   padding: 0 var(--side);
@@ -4702,6 +4708,7 @@ button.history-label {
 }
 @container crowd-layer (max-width: 479px) {
   .crowd-mark.tight .crowd-tag span {
+    --ems: var(--one);
     -webkit-line-clamp: 1;
   }
 }

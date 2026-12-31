@@ -22,6 +22,13 @@ function cell(real: string, orientation: "white" | "black", turn: QuarterTurn = 
   return { x: orientation === "white" ? f : 7 - f, y: orientation === "white" ? 7 - r : r };
 }
 
+/** A name's width (ems) on two lines, broken between the words where that's narrowest. */
+export function twoLines(name: string): number {
+  const words = name.split(" ");
+  const at = (i: number) => Math.max(nameEms(words.slice(0, i).join(" ")), nameEms(words.slice(i).join(" ")));
+  return Math.min(nameEms(name), ...words.slice(1).map((_, i) => at(i + 1)));
+}
+
 /** Motion trail: how long a pick takes to fly to its square (ms), and the most in the air at once (the rest just pop). */
 export const FLY_MS = 420;
 const MAX_FLYING = 14;
@@ -205,8 +212,8 @@ export function CrowdGhosts({
         return (
           <div key={`tag${square}`} style={row ? undefined : { left: `${to.left}%` }} class={`crowd-mark${row ? "" : " top"}${tight ? " tight" : ""}${you ? " you" : ""}${chosen ? (wins ? " chosen" : " not-chosen") : ""}`}>
             <div class="shade-tag crowd-tag" style={{ left: `${to.left + 6.25}%`, top: `${to.top}%` }}>
-              {/* (`--ems`: its longest word's width, a little over for the tag's heavier letters, so a long word is drawn smaller: styles.css.) */}
-              <span style={{ "--ems": (1.03 * Math.max(...name.split(" ").map(nameEms))).toFixed(3) }}>{name}</span>
+              {/* (Its width on two lines, and on one, a little over for the tag's heavier letters, so a long name is drawn smaller: styles.css.) */}
+              <span style={{ "--two": (1.03 * twoLines(name)).toFixed(3), "--one": (1.03 * nameEms(name)).toFixed(3) }}>{name}</span>
             </div>
             {more > 0 && (
               <span key={`n${ps.length}`} class="crowd-count" style={{ left: `${to.left + 12.5}%`, top: `${to.top}%` }}>
