@@ -7,7 +7,7 @@ come from two scripts in `mockups/tower-shop-v2/`, and their output is checked i
 - `best-move-gap.mjs` measures best-move tickets on the fair-play bank's real positions (`best-move-gap.out.md`).
 - `economy-sim.mjs` simulates climbs with the weights, prices and strengths below (`economy-sim.out.md`).
 
-The mockups are in `mockups/tower-shop-v2/stills/`, and their README says what each one shows. Every number below is a first guess, a
+The mockups' stills were never on main, and the script that drew them went once v2 was in the app (Dec 31). Every number below is a first guess, a
 setting Eric tunes from play.
 
 ## Eric's asks, and where each is answered
@@ -444,7 +444,7 @@ Each step is its own PR. "Full" is CLAUDE.md's full lane: the `full-e2e` label, 
 
 ## Mockups
 
-`mockups/tower-shop-v2/stills/` (its README says what each shows):
+What the stills showed (not on main):
 
 - the seal's counter with Queen's Return showing and the free refresh, fresh and used;
 - the God King's open menu with your items;
