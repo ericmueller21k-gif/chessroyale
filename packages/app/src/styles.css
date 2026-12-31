@@ -3800,7 +3800,8 @@ button.history-label {
      360 px, or the column of a phone narrower than that: over a smaller board (360 x 640) the bar is that wide, centered on it. */
   .screen.game:has(> .boss-dock):not(.tb-screen) {
     --bar-w: max(var(--board-px, 100%), min(100%, 360px));
-    --bar-x: calc(var(--board-x, 0px) + (var(--board-px, 100%) - var(--bar-w)) / 2);
+    /* (Never left of the column: half a pixel there puts the figure nearest the edge, the Stranger, past the screen's.) */
+    --bar-x: max(0px, var(--board-x, 0px) + (var(--board-px, 100%) - var(--bar-w)) / 2);
   }
   .screen.game:has(> .boss-dock):not(.tb-screen) > .boss-bar {
     width: var(--bar-w);
