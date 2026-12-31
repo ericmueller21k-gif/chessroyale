@@ -1,6 +1,6 @@
 import { FAIRPLAY, SANTA_MATCH, santaMatchSettings, type Settings } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
-import { caseOf, logCase, raiseCase, type FairRecord } from "./fairplay.ts";
+import { caseOf, logCase, PLACE, raiseCase, type FairRecord } from "./fairplay.ts";
 import { ACCOUNT_THERE } from "./ledger.ts";
 import { clausCrateWon, grantClausCrate } from "./locker.ts";
 import { unlockBoss } from "./tower.ts";
@@ -149,14 +149,15 @@ async function caseReason(sql: Sql, userId: string): Promise<string | null> {
 /**
  * Whether the account's watch case is the prize holds' alone: the newest line of its log that set a status is a held prize's (Santa's
  * crate, "santa"; the Abominable Snowman's golden present, "snowman": PRIZE_SOURCES), and nothing since came from another automatic
- * source (detection, reports, the reviewer: each a note on a case already on watch). A person's notes since (a hold released or closed)
+ * source (detection, reports, the reviewer: each a note on a case already on watch; not a cheating report's place in the deep check's
+ * queue, which holds nothing: PLACE). A person's notes since (a hold released or closed)
  * don't change whose watch it is.
  */
 async function prizesOwnWatch(sql: Sql, userId: string): Promise<boolean> {
   const set = await sql.first<{ id: number; by: string }>("SELECT id, by FROM fairplay_log WHERE user_id = ? AND action != 'note' ORDER BY id DESC LIMIT 1", userId);
   if (!set || !PRIZE_SOURCES.includes(set.by)) return false;
   const marks = PRIZE_SOURCES.map(() => "?").join(", ");
-  return !(await sql.first(`SELECT 1 AS n FROM fairplay_log WHERE user_id = ? AND id > ? AND by NOT IN (${marks}) AND by NOT LIKE 'admin:%' LIMIT 1`, userId, set.id, ...PRIZE_SOURCES));
+  return !(await sql.first(`SELECT 1 AS n FROM fairplay_log WHERE user_id = ? AND id > ? AND by NOT IN (${marks}) AND by NOT LIKE 'admin:%' AND reason NOT LIKE '${PLACE} %' LIMIT 1`, userId, set.id, ...PRIZE_SOURCES));
 }
 
 /**

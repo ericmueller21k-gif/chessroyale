@@ -4,7 +4,7 @@ import { type FairMove } from "@chessroyale/anticheat";
 import { createGuest, ensureSchema, publicProfile, recordResult, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { caseOf, eligibleForRanked, purgeEvidence, recordFairPlay, reportPlayer, setCase } from "../src/fairplay.ts";
 import { handleAccountApi } from "../src/api.ts";
-import { memoryDb, sharedGame } from "./memory-db.ts";
+import { memoryDb } from "./memory-db.ts";
 
 const DAY = 86_400_000;
 
@@ -12,11 +12,6 @@ const DAY = 86_400_000;
 async function player(sql: Sql, name: string, now = 1000): Promise<User> {
   const g = await createGuest(sql, now, name);
   return signInWithIdentity(sql, g.user, "email", `${name.toLowerCase()}@example.com`, {}, now);
-}
-
-/** `n` online results for a player, a minute apart from `from`. */
-async function played(sql: Sql, userId: string, n: number, from: number, rating = 1600) {
-  for (let i = 0; i < n; i++) await recordResult(sql, userId, { mode: "crowd", online: true, placement: 10, players: 100, rating: rating + i, ranked: true }, from + i * 60_000);
 }
 
 describe("reports", () => {
@@ -57,7 +52,7 @@ describe("reports", () => {
     expect((await reportPlayer(sql, a, targets[FAIRPLAY.reports.perDay], "Something else", null, 6000 + DAY)).ok).toBe(true);
   });
 
-  it("every report opens a watch case; it never bans", async () => {
+  it("a report that isn't about cheating opens a watch case; it never bans (cheating: fairplay-reports.test.ts)", async () => {
     const { sql } = memoryDb();
     await ensureSchema(sql);
     const a = await player(sql, "Ann");
@@ -66,95 +61,6 @@ describe("reports", () => {
     expect((await caseOf(sql, b.id))?.status).toBe("watch");
     expect(await eligibleForRanked(sql, b.id)).toBe(true);
     expect((await sql.all("SELECT action, by FROM fairplay_log WHERE user_id = ?", b.id))).toEqual([{ action: "watch", by: "reports" }]);
-  });
-
-  it("cheating reports from 3 signed-in players within 7 days put a player in review (2 for a new account); guests don't count", async () => {
-    const { sql } = memoryDb();
-    await ensureSchema(sql);
-    const target = await player(sql, "Target");
-    await played(sql, target.id, FAIRPLAY.reports.newAccountMatches, 1000);
-    const [a, b, c] = [await player(sql, "Ann"), await player(sql, "Bo"), await player(sql, "Cy")];
-    const guest = (await createGuest(sql, 1000, "Guest")).user;
-    for (const p of [a, b, c, guest]) await sharedGame(sql, p.id, target.id);
-    const t = 10 * DAY;
-    await reportPlayer(sql, a, target.id, "Cheating", "AAAAA", t);
-    await reportPlayer(sql, guest, target.id, "Cheating", "AAAAA", t + 1);
-    await reportPlayer(sql, b, target.id, "Offensive name or icon", "AAAAA", t + 2);
-    await reportPlayer(sql, b, target.id, "Cheating", "BBBBB", t + 3);
-    expect((await caseOf(sql, target.id))?.status).toBe("watch");
-    // The third different signed-in account, within the week: review.
-    await reportPlayer(sql, c, target.id, "Cheating", "CCCCC", t + 6 * DAY);
-    expect((await caseOf(sql, target.id))?.status).toBe("review");
-    expect(await eligibleForRanked(sql, target.id)).toBe(false);
-
-    // Outside the week, they don't add up.
-    const late = await player(sql, "Late");
-    await played(sql, late.id, FAIRPLAY.reports.newAccountMatches, 1000);
-    for (const p of [a, b, c]) await sharedGame(sql, p.id, late.id);
-    await reportPlayer(sql, a, late.id, "Cheating", "DDDDD", t);
-    await reportPlayer(sql, b, late.id, "Cheating", "EEEEE", t + 2 * DAY);
-    await reportPlayer(sql, c, late.id, "Cheating", "FFFFF", t + 8 * DAY);
-    expect((await caseOf(sql, late.id))?.status).toBe("watch");
-
-    // A new account (fewer than 10 online matches and 1 v 1 games): two are enough.
-    const fresh = await player(sql, "Fresh");
-    await played(sql, fresh.id, FAIRPLAY.reports.newAccountMatches - 3, 1000);
-    for (const p of [a, b]) await sharedGame(sql, p.id, fresh.id);
-    await reportPlayer(sql, a, fresh.id, "Cheating", "GGGGG", t);
-    expect((await caseOf(sql, fresh.id))?.status).toBe("watch");
-    await reportPlayer(sql, b, fresh.id, "Cheating", "GGGGG", t + 1);
-    expect((await caseOf(sql, fresh.id))?.status).toBe("review");
-  });
-
-  it("after a clearing, only new reports count", async () => {
-    const { sql } = memoryDb();
-    await ensureSchema(sql);
-    const target = await player(sql, "Target");
-    const [a, b, c] = [await player(sql, "Ann"), await player(sql, "Bo"), await player(sql, "Cy")];
-    for (const p of [a, b, c]) await sharedGame(sql, p.id, target.id);
-    await reportPlayer(sql, a, target.id, "Cheating", "AAAAA", 5000);
-    await reportPlayer(sql, b, target.id, "Cheating", "AAAAA", 5001);
-    expect((await caseOf(sql, target.id))?.status).toBe("review");
-    await setCase(sql, target.id, "cleared", "admin:eric", "looked at the games: honest", 6000);
-    await reportPlayer(sql, c, target.id, "Cheating", "BBBBB", 7000);
-    expect((await caseOf(sql, target.id))?.status).toBe("watch");
-    await reportPlayer(sql, a, target.id, "Cheating", "CCCCC", 8000);
-    expect((await caseOf(sql, target.id))?.status).toBe("review");
-  });
-
-  it("a cheating report counts only from an account that shared a match with the player (Dec 3), and 1 v 1 games make an account established", async () => {
-    const { sql } = memoryDb();
-    await ensureSchema(sql);
-    const target = await player(sql, "Target");
-    const [a, b, c, d] = [await player(sql, "Ann"), await player(sql, "Bo"), await player(sql, "Cy"), await player(sql, "Di")];
-    // Strangers: kept and a watch, never a review, however many.
-    for (const p of [a, b, c]) expect(await reportPlayer(sql, p, target.id, "Cheating", null, 5000)).toEqual({ ok: true });
-    expect((await caseOf(sql, target.id))?.status).toBe("watch");
-    // A 50 v 50 together (the same lobby, within hours) counts as a shared match, as a 1 v 1 does.
-    await recordResult(sql, a.id, { mode: "crowd", online: true, placement: 3, players: 100, lobby: "QWERT", ranked: true }, 9000);
-    await recordResult(sql, target.id, { mode: "crowd", online: true, placement: 9, players: 100, lobby: "QWERT", ranked: true }, 9500);
-    // The target plays 1 v 1 only: ten games make them established, so two reporters aren't enough.
-    for (let i = 0; i < FAIRPLAY.reports.newAccountMatches; i++) await sharedGame(sql, i === 0 ? b.id : d.id, target.id, 2000 + i);
-    await reportPlayer(sql, a, target.id, "Cheating", "ZXCVB", 10_000);
-    await reportPlayer(sql, b, target.id, "Cheating", "ZXCVB", 10_001);
-    expect((await caseOf(sql, target.id))?.status).toBe("watch");
-    await reportPlayer(sql, d, target.id, "Cheating", "ZXCVB", 10_002);
-    expect((await caseOf(sql, target.id))?.status).toBe("review");
-  });
-
-  it("a 50 v 50 counts as shared whichever result was recorded first (#1195's delta review, nit 1: the range's lower bound)", async () => {
-    const { sql } = memoryDb();
-    await ensureSchema(sql);
-    const target = await player(sql, "Target");
-    const [a, b] = [await player(sql, "Ann"), await player(sql, "Bo")];
-    // A new account needs two reporters: Ann played them 1 v 1; Bo was in their 50 v 50, the target's result recorded before Bo's.
-    await sharedGame(sql, a.id, target.id);
-    await recordResult(sql, target.id, { mode: "crowd", online: true, placement: 9, players: 100, lobby: "POIUY", ranked: true }, 9000);
-    await recordResult(sql, b.id, { mode: "crowd", online: true, placement: 3, players: 100, lobby: "POIUY", ranked: true }, 9500);
-    await reportPlayer(sql, a, target.id, "Cheating", "POIUY", 10_000);
-    expect((await caseOf(sql, target.id))?.status).toBe("watch");
-    await reportPlayer(sql, b, target.id, "Cheating", "POIUY", 10_001);
-    expect((await caseOf(sql, target.id))?.status).toBe("review");
   });
 });
 
@@ -229,7 +135,7 @@ describe("fair-play records", () => {
     expect(h.verdict.level).toBe("none");
     const c = await recordFairPlay(sql, cheat.id, { lobby: "AAAAA", mode: "crowd", moves: picks(20, true) }, t);
     expect(c.summary.perf!).toBeGreaterThan(3000);
-    expect(["review", "ban"]).toContain(c.verdict.level);
+    expect(c.verdict.level).toBe("watch");
     const rows = await sql.all<{ user_id: string; counted: number; perf: number; level: string; moves: string; keep_until: number; summary: string }>(
       "SELECT user_id, counted, perf, level, moves, keep_until, summary FROM fairplay_matches ORDER BY id",
     );
@@ -288,7 +194,7 @@ describe("fair-play records", () => {
     expect(await run("pool")).toMatchObject({ acted: "pool", status: "pool", banned: false, last: expect.stringMatching(/^level ban: strength: /) });
   });
 
-  it("a report after a match keeps that match's evidence the full 30 days; old evidence goes unless the case is open", async () => {
+  it("a report after a match keeps that match's evidence the full 30 days; old evidence goes", async () => {
     const { sql } = memoryDb();
     await ensureSchema(sql);
     const a = await player(sql, "Ann");
@@ -301,14 +207,14 @@ describe("fair-play records", () => {
     await reportPlayer(sql, a, b.id, "Cheating", "AAAAA", t + DAY);
     const keep = async (id: string) => (await sql.first<{ keep_until: number | null; moves: string | null }>("SELECT keep_until, moves FROM fairplay_matches WHERE user_id = ?", id))!;
     expect((await keep(b.id)).keep_until).toBe(t + DAY + FAIRPLAY.evidenceDays * DAY);
-    // Four days on: Cy's (unflagged) evidence is gone, the summary stays; Bo's case is open, so his stays.
+    // Four days on: Cy's (unflagged) evidence is gone, the summary stays; Bo's is kept, with no case open.
     await purgeEvidence(sql, t + 4 * DAY, true);
     expect(await keep(c.id)).toEqual({ keep_until: null, moves: null });
     expect((await keep(b.id)).moves).not.toBeNull();
     expect((await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM fairplay_matches"))!.n).toBe(2);
-    // Bo's watch sees nothing new for 30 days: it closes, and then his evidence goes too.
+    expect(await caseOf(sql, b.id)).toBeNull();
+    // Thirty days after the report it goes too.
     await purgeEvidence(sql, t + DAY + (FAIRPLAY.evidenceDays + 1) * DAY, true);
-    expect((await caseOf(sql, b.id))?.status).toBe("closed");
     expect((await keep(b.id)).moves).toBeNull();
   });
 
