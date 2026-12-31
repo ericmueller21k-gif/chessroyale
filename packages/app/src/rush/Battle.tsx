@@ -81,8 +81,9 @@ function Fig({ piece, ready }: { piece: PieceId; ready: boolean }) {
       const px = Math.round(Math.min(c.offsetWidth, c.offsetHeight) * Math.min(3, devicePixelRatio || 1));
       if (!px) return;
       c.width = c.height = px;
-      // (Its face to us. The tallest, the queen, is 44 of the drawing's pixels.)
-      drawFigure(c.getContext("2d")!, { kind: piece, side: 0, state: "walk", t: 0, px: ART * Math.max(1, px / 46), x: px / 2, y: px * 0.94, up: false, wind: 0 });
+      // (Its face to us. No piece reaches more than 48 of the drawing's pixels over its feet or 8 under them, so 60 hold any of them whole with a little room.)
+      const scale = px / 60;
+      drawFigure(c.getContext("2d")!, { kind: piece, side: 0, state: "walk", t: 0, px: ART * scale, x: px / 2, y: 50 * scale, up: false, wind: 0 });
     };
     draw();
     const sized = new ResizeObserver(draw);

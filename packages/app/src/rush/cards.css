@@ -102,6 +102,8 @@
 .rc-pic {
   flex: none;
   display: grid;
+  /* (Its row is the box's height, never the drawing's own: the drawing shrinks to fit whole.) */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   min-width: 0;
   min-height: 0;
