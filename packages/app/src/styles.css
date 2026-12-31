@@ -30053,6 +30053,10 @@ p.dv-status > .dv-back::before {
   .ac-head {
     padding: 0;
   }
+  /* (From the top of a row 4 px shorter than a phone's: 5 px clear of the opponent's block.) */
+  .ac-head > .mm {
+    margin-top: 0;
+  }
   .ac-income {
     font-size: 13px;
   }
