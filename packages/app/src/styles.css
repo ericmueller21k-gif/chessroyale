@@ -3799,9 +3799,9 @@ button.history-label {
      --board-x, --board-px and --board-slack. Two boards: their own, two-boards.css.) His name, his words and a floor's folded parts need
      360 px, or the column of a phone narrower than that: over a smaller board (360 x 640) the bar is that wide, centered on it. */
   .screen.game:has(> .boss-dock):not(.tb-screen) {
-    --bar-w: max(var(--board-px, 100%), min(100%, 360px));
-    /* (Never left of the column: half a pixel there puts the figure nearest the edge, the Stranger, past the screen's.) */
-    --bar-x: max(0px, var(--board-x, 0px) + (var(--board-px, 100%) - var(--bar-w)) / 2);
+    --bar-w: min(100%, max(var(--board-px, 100%), 360px));
+    /* (Never out of the column: half a pixel there puts the figure nearest the edge, the Stranger, past the screen's.) */
+    --bar-x: clamp(0px, var(--board-x, 0px) + (var(--board-px, 100%) - var(--bar-w)) / 2, 100% - var(--bar-w));
   }
   .screen.game:has(> .boss-dock):not(.tb-screen) > .boss-bar {
     width: var(--bar-w);

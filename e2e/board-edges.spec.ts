@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { inkGaps, inkUnderFrame, type EdgePart } from "./board-ink.ts";
-import { BOARD_SEL, expectSameBoxes, test } from "./helpers.ts";
+import { BOARD_SEL, expectSameBoxes, settled, test } from "./helpers.ts";
 
 /**
  * Everything around a board is one distance from it and flush with its edges, in every mode, at every key size (Eric, Dec 30: "be that same
@@ -127,4 +127,55 @@ test("a framed board: nothing around the board stands on its frame, and nothing 
       expectSameBoxes(await boxes(), without, `${at}: with the framed board on, where they were without`);
       await page.context().close();
     }
+});
+
+/** Turning a phone or resizing a window: the first frame of the new size has everything around the board at the board's new width (Dec 31). */
+test("a resize: the first frame drawn has the rows around the board where they stay", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const phones = KEY_SIZES.filter((s) => s.mobile && s.width < 900);
+  const computers = KEY_SIZES.filter((s) => !s.mobile);
+  for (const scene of ["crowd-play&all", "raid-play&all", "tower-four&boss=clown,moo,tiger"])
+    for (const sizes of [phones, computers]) {
+      const page = await (await browser.newContext({ viewport: { width: sizes[0]!.width, height: sizes[0]!.height }, isMobile: sizes[0]!.mobile, hasTouch: sizes[0]!.mobile, reducedMotion: "reduce" })).newPage();
+      await page.addInitScript(() => localStorage.setItem("hunchess.tutorial.dismissed", "1"));
+      await page.goto(`/?scene=${scene}`);
+      await expect(page.locator(`.board-area ${BOARD_SEL.container} piece`).first()).toBeVisible({ timeout: 60_000 });
+      await page.evaluate(() => {
+        const w = window as any;
+        w.__read = () =>
+          Object.fromEntries(
+            [".board-area .hb-container", ".boss-bar", ".boss-dock-main", ".cap-line", ".play-footer", ".under-board", ".dk-panel"].flatMap((q) => {
+              const e = document.querySelector(q);
+              const r = e?.getBoundingClientRect();
+              return r?.width ? [[q, [r.x, r.y, r.width, r.height].map(Math.round)]] : [];
+            }),
+          );
+        // (Before the frame is drawn, as its first callback sees it, and right after.)
+        addEventListener("resize", () => requestAnimationFrame(() => { w.__first = { at: innerWidth, before: w.__read() }; setTimeout(() => (w.__first.drawn = w.__read())); }));
+      });
+      // (Round twice: up to the widest and back down.)
+      for (const size of [...sizes.slice(1), ...[...sizes].reverse().slice(1), ...sizes.slice(1)]) {
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await expect.poll(() => page.evaluate(() => (window as any).__first?.drawn && (window as any).__first.at)).toBe(size.width);
+        const first = await page.evaluate(() => (window as any).__first);
+        const at = `${scene}, ${size.name}`;
+        const stays = await settled(page, () => page.evaluate(() => (window as any).__read()));
+        expectSameBoxes(first.drawn, stays, `${at}: the first frame drawn`);
+        // (The lists' heights are measured in that frame, and a computer's window changes its layout in it: both by its end.)
+        const rows = (r: Record<string, number[]>) => Object.fromEntries(Object.entries(r).filter(([q]) => q !== ".under-board" && q !== ".dk-panel"));
+        if (size.mobile) expectSameBoxes(rows(first.before), rows(stays), `${at}: as the frame begins`);
+      }
+      await page.context().close();
+    }
+});
+
+/** (board-layout.spec.ts holds this online too, with whichever boss its raid draws.) */
+test("a raid in a small window against Babur, whose bar is the tallest: the scoreboard under the board keeps its rows' room", { tag: "@phone-only" }, async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 900, height: 700 }, isMobile: false, hasTouch: false, reducedMotion: "reduce" })).newPage();
+  await page.goto("/?scene=raid-play&boss=tiger&all");
+  await expect(page.locator(".mini-tower .tower-row").first()).toBeVisible({ timeout: 60_000 });
+  const list = await settled(page, () => page.locator(".mini-tower").first().evaluate((e) => { const r = e.getBoundingClientRect(); return { h: r.height, foot: r.bottom }; }));
+  expect(list.h).toBeGreaterThanOrEqual(130);
+  expect(list.foot).toBeLessThanOrEqual(700);
+  await page.context().close();
 });

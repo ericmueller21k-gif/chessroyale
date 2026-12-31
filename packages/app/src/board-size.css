@@ -216,7 +216,8 @@
     grid-row: 5;
     align-self: stretch;
     max-height: 328px;
-    margin: 12px calc(15px + var(--bd-in)) 0 var(--bd-in);
+    /* (Close under the dock's row: the captured pieces' line over it takes its room from here, so Babur's taller bar leaves the rows theirs.) */
+    margin: 4px calc(15px + var(--bd-in)) 0 var(--bd-in);
     gap: 13px;
   }
   /* (`contain: size`: the row is the window's, never its content's; folded, just the headers.) */
@@ -252,7 +253,8 @@
     grid-row: 5;
     align-self: stretch;
     max-height: 328px;
-    margin: 12px calc(15px + var(--bd-in)) 0 var(--bd-in);
+    /* (Close under the dock's row: the captured pieces' line over it takes its room from here, so Babur's taller bar leaves the rows theirs.) */
+    margin: 4px calc(15px + var(--bd-in)) 0 var(--bd-in);
     width: var(--board-px, 456px);
   }
   .screen.game:has(> .boss-dock):has(> .mini-tower) > .mini-tower:not(.closed) {
