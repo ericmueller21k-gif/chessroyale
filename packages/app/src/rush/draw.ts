@@ -7,6 +7,8 @@ import type { Winder } from "./controls.ts";
 /** What a piece did lately, for how it's drawn: when it came, was last hurt, did its own move and was turned, and the state it's in (ms). */
 interface Look {
   born: number;
+  /** A hero has come down. */
+  landed?: boolean;
   hurt: number;
   act: number;
   hop: number;
@@ -42,8 +44,12 @@ const easeOut = (t: number) => 1 - (1 - t) ** 3;
 const NEVER = -1e9;
 /** The canvas reaches this far under your strip, so the ring of notches is whole. */
 export const FOOT = 12;
+/** Over their strip, up to the top of the screen: a hero coming down is whole (rush.css `.rb-canvas`). */
+const HEAD = 51;
 /** A figure's feet are this far under its middle, in squares. */
 const FEET = 0.34;
+/** Lightning's beat between two pieces it jumps to, ms. */
+const JUMP_MS = 60;
 /** A hop in the air, ms (the rules' steps). */
 const HOP_MS = 8 * TICK_MS;
 const heroId = (kind: UnitKind): string => kind.slice("hero:".length);
@@ -101,7 +107,6 @@ export class Painter {
 
   hear(events: readonly RushEvent[], run: Runner, now: number): void {
     const at = now;
-    let zapped: { x: number; y: number; side: Side; kind: UnitKind } | null = null;
     const effect = (id: EffectId, x: number, y: number, side: Side = 0, big?: number, wait = 0) => this.add({ kind: "effect", id, x, y, side, big, at: at + wait });
     const of = (id: number) => run.battle.units.find((u) => u.id === id);
     for (const e of events) {
@@ -121,21 +126,20 @@ export class Painter {
       } else if (e.e === "burst") {
         this.shakeAt = now;
         effect("burst", e.x, e.y);
-      } else if (e.e === "sent") {
-        // (A hero comes down from the sky: the ground shakes as he lands.)
-        const u = e.kind.startsWith("hero:") && of(e.unit);
-        if (!u) continue;
-        effect("stomp", u.x, u.y, e.side, 1.3, HERO_LANDS);
-        this.shakeAt = now + HERO_LANDS;
       } else if (e.e === "gone") {
         this.looks.delete(e.unit);
         if (e.why !== "burst") this.fallen.push({ kind: e.kind, side: e.side, x: e.x, y: e.y, up: e.side === 0, at: now });
-        if (e.why === "zapped") {
-          effect("zap", e.x, e.y);
-          // (A fork's lightning runs through the ones of a kind it takes together.)
-          if (zapped && zapped.kind === e.kind && zapped.side === e.side) this.add({ kind: "bolt", x: zapped.x, y: zapped.y, x1: e.x, y1: e.y, side: e.side, at });
-          zapped = e;
-        } else if (e.why === "beaten") effect("puff", e.x, e.y);
+        if (e.why === "beaten") effect("puff", e.x, e.y);
+      } else if (e.e === "acted") this.look(e.unit, now).act = now;
+      else if (e.e === "zapped") {
+        if (e.by !== null) this.look(e.by, now).act = now;
+        // The lightning jumps from piece to piece, a beat for each jump.
+        e.units.forEach((u, i) => {
+          const wait = Math.min(i, 6) * JUMP_MS;
+          effect("zap", u.x, u.y, e.side, undefined, wait);
+          const from = e.units.find((v) => v.id === u.from);
+          if (from) this.add({ kind: "bolt", x: from.x, y: from.y, x1: u.x, y1: u.y, side: e.side, at: at + wait });
+        });
       } else if (e.e === "crossed") {
         this.looks.delete(e.unit);
         const y = e.side === 0 ? RANKS * SQUARE : 0;
@@ -177,6 +181,10 @@ export class Painter {
     this.order.length = 0;
     for (const u of b.units) this.order.push(u);
     this.order.sort((p, q) => q.y - p.y || p.id - q.id);
+    // (The arrows first: a tall piece on the first rank stands before them.)
+    this.arrow(1, now);
+    this.arrow(0, now);
+    this.effects(now, true);
     let falling = 0;
     for (const f of this.fallen) {
       if (now - f.at >= (isDrawn(f.kind) ? GOING_MS : HERO_GOING_MS)) continue;
@@ -202,9 +210,7 @@ export class Painter {
     }
     before(-SQUARE);
 
-    this.arrow(1, now);
-    this.arrow(0, now);
-    this.effects(now);
+    this.effects(now, false);
   }
 
   /** Your arrow's file, lit, with how far the wind in your hand would carry the piece. */
@@ -290,9 +296,27 @@ export class Painter {
     const spin = Math.min(1, (now - l.turn) / 300);
     const grow = born < 1 ? 0.72 + 0.28 * easeOut(born) + Math.sin(born * Math.PI) * 0.16 : 1;
     const up = (u.dir === 1) !== (spin < 1 && Math.cos(spin * Math.PI * 3) < 0);
-    const drop = !isDrawn(u.kind) && now - l.born < HERO_DROP_MS;
+    const hero = !isDrawn(u.kind);
+    const drop = hero && now - l.born < HERO_DROP_MS;
+    // A hero comes down from the sky: the ground shakes where he lands.
+    if (drop && !l.landed && now - l.born >= HERO_LANDS) {
+      l.landed = true;
+      this.shakeAt = now;
+      this.add({ kind: "effect", id: "stomp", x: ux, y: uy, side: u.side, big: 1.3, at: now });
+    }
+    this.wears(u, x, y, big, now, true);
+    // (Slowed, hasted or strong: a ring on the ground behind its feet.)
+    for (const o of u.on) {
+      const ring = RINGS[o.effect];
+      if (!ring) continue;
+      g.strokeStyle = ring;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.ellipse(x, y, sq * big * 0.4, sq * big * 0.18, 0, 0, 7);
+      g.stroke();
+    }
     const t = frozen ? 0 : drop ? now - l.born : now - l.since + (state === "walk" ? (u.id % 6) * 85 : 0);
-    this.figure(u.kind, u.side, drop ? "drop" : state, t, x, y - (drop ? leap : 0), up, u.dx, u.wind * TICK_MS, grow, alpha, look);
+    this.figure(u.kind, u.side, drop ? "drop" : state, t, x, y - (drop ? leap : 0), up, u.dx, u.wind * TICK_MS, drop ? 1 : grow, alpha, look);
 
     const size = sq * big;
     // Turned back: an arrow says it's walking home.
@@ -308,17 +332,7 @@ export class Painter {
         g.stroke();
       }
     }
-    for (const o of u.on) {
-      const worn = WORN[o.effect];
-      if (worn) this.raw(() => drawEffect(g, { id: worn, t: now, px: sq * this.dpr, x: x * this.dpr, y: y * this.dpr, side: u.side, big }));
-      const ring = RINGS[o.effect];
-      if (!ring) continue;
-      g.strokeStyle = ring;
-      g.lineWidth = 2;
-      g.beginPath();
-      g.ellipse(x, y, size * 0.4, size * 0.18, 0, 0, 7);
-      g.stroke();
-    }
+    this.wears(u, x, y, big, now, false);
     if (u.hp < u.maxHp) {
       const [bw, top] = [size * 0.56, y + 2];
       g.fillStyle = "rgba(0,0,0,0.7)";
@@ -328,6 +342,13 @@ export class Painter {
     }
   }
 
+  /** The shield, flames or goo a piece wears. */
+  private wears(u: Unit, x: number, y: number, big: number, now: number, under: boolean): void {
+    for (const o of u.on) {
+      const id = WORN[o.effect];
+      if (id && EFFECTS[id].under === under) this.raw(() => drawEffect(this.g, { id, t: now, px: this.sq * this.dpr, x: x * this.dpr, y: y * this.dpr, side: u.side, big }));
+    }
+  }
   /** Draws in the screen's own pixels: the figures copy their pictures to whole ones. */
   private raw(draw: () => void): void {
     this.g.setTransform(1, 0, 0, 1, Math.round(this.shake * this.dpr), 0);
@@ -339,7 +360,7 @@ export class Painter {
     const at = { side, t, x: x * this.dpr, y: y * this.dpr, alpha };
     const px = this.sq * this.dpr * scale;
     this.raw(() => {
-      if (!isDrawn(kind) && heroIn(heroId(kind))) drawHero(this.g, { ...at, id: heroId(kind), state, px });
+      if (!isDrawn(kind) && heroIn(heroId(kind))) drawHero(this.g, { ...at, id: heroId(kind), state, px, look: look === "frozen" || look === "flash" ? look : undefined });
       else drawFigure(this.g, { ...at, kind: isDrawn(kind) ? kind : "king", state: state === "drop" ? "walk" : state, px: isDrawn(kind) ? px : px * 1.6, up, dx, wind, look });
     });
   }
@@ -351,8 +372,8 @@ export class Painter {
     const s = run.battle.sides[side];
     const mine = side === 0;
     const x = this.bx + this.aim[side] * sq;
-    const room = mine ? this.strip : this.by;
-    const y = mine ? this.by + RANKS * sq + room / 2 : room / 2;
+    const room = mine ? this.strip : this.by - HEAD;
+    const y = mine ? this.by + RANKS * sq + room / 2 : HEAD + room / 2;
     const w = s.winding;
     const winding = !!w && (!mine || !!this.winder!.press);
     const refused = mine && now - this.refusedAt < 260 ? Math.sin(now / 14) * 4 : 0;
@@ -403,7 +424,8 @@ export class Painter {
     }
   }
 
-  private effects(now: number): void {
+  /** What just happened: what lies on the ground under the pieces, the rest over them. */
+  private effects(now: number, under: boolean): void {
     const { g, sq, dpr } = this;
     // (Rings and dust end at the board's own edge.)
     g.save();
@@ -415,7 +437,7 @@ export class Painter {
       if (now - f.at >= lasts(f)) continue;
       this.fx[kept++] = f;
       const t = now - f.at;
-      if (t < 0) continue;
+      if (t < 0 || (f.kind === "effect" && EFFECTS[f.id].under) !== under) continue;
       const [x, y] = [this.px(f.x), this.py(f.y) + (f.kind === "effect" || f.kind === "bolt" ? sq * FEET : 0)];
       if (f.kind === "cross") {
         const out = easeOut(t / CROSS_MS);

@@ -1,4 +1,7 @@
+import { useEffect, useState } from "preact/hooks";
 import { adminTools } from "../admin-tools.ts";
+import type { Character } from "../characters/sprite.ts";
+import { Pic } from "../home-art/Pic.tsx";
 
 /** `brc.rush` = "0" on this device: an admin's home keeps Auto chess's card (the tests that open Auto chess from home as an admin). */
 export function rushOnHome(): boolean {
@@ -12,24 +15,17 @@ export function rushOnHome(): boolean {
 
 /**
  * Rush's card on home, in Auto chess's place, for admins only while it's a prototype (Eric: "just replace it with this button for
- * testing"). On the first load, so it brings nothing of the mode with it. Its picture is a pawn with a wind-up key, until the figures' own (rush/figures/).
+ * testing"). It's on the first load, so its picture comes when the card shows (rush/figures/home-card.ts): only an admin fetches it.
  */
-const PAWN = ["...KKKK.....", "..KGGGGK....", "..KGWGGK....", "..KGGGGK....", "...KGGK..K.K", "..KGGGGK.KSK", "...KGGK.K.K.", "...KGGKKS...", "...KGGK.K.K.", "..KGGGGK.KSK", ".KGGGGGGKK.K", ".KKKKKKKK..."];
-const INK: Record<string, string> = { K: "#1a1406", G: "#f2c14e", W: "#fff1c4", S: "#c3c9d4" };
-
-export function RushMark({ size = 28 }: { size?: number }) {
-  return (
-    <svg viewBox="0 0 12 12" width={size} height={size} shape-rendering="crispEdges" aria-hidden="true">
-      {PAWN.flatMap((row, y) => [...row].map((c, x) => INK[c] && <rect key={`${x},${y}`} x={x} y={y} width="1" height="1" fill={INK[c]} />))}
-    </svg>
-  );
-}
-
 export function RushHomeCard({ onClick }: { onClick: () => void }) {
+  const [picture, setPicture] = useState<Character | null>(null);
+  useEffect(() => {
+    void import("./figures/home-card.ts").then((m) => setPicture(m.RUSH_CARD), () => undefined);
+  }, []);
   return (
     <button type="button" class="rd-card rd-half" onClick={onClick}>
       <span class="rd-face" aria-hidden="true">
-        <RushMark />
+        {picture ? <Pic ch={picture} scale={1} /> : <span style={{ display: "block", width: "32px", height: "32px" }} />}
       </span>
       <span class="rd-card-text">
         <strong>Rush</strong>
