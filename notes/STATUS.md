@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 31, 05:56Z**: main's full run on c7c95f275: 2,501 passed, 0 failed, **1 retried: stripe-window.spec:264 desktop, cause read, a real small fault**: the first purchase's words can be lost when an earlier payment's answer lands just as the next form closes (Coins.tsx `tell`: the second reveal replaces the first). Helper on claude/first-purchase-words. Cause known, so merging goes on.
+- Rush: feel 109fad26 (approved; two last things asked: tired pieces keep their side's color, draw at 2x/1.5x on a slow phone); pieces c8b02a6e inside every goal (43 to 53%), now the computer's first piece within 3 to 5 s. Then: join them, bug hunter plays it, my look, PR.
+
 - **Dec 31, 05:20Z**: **#1962 (board spacing part 1) MERGED and LIVE** (main c7c95f275; its own run 2,502 passed, no retries; looked at two live boss battles as a guest, no errors). Main's full run going. Parts 2 and 3 are merging main (messages sent), new shas due.
 
 - **Dec 31, 04:59Z**: Rush's combined version = **claude/rush-screen 380341c3 (#1966; #1967 is inside it)**: full run 2,525 passed, 0 failed, 1 retried (champion-capsule.spec:20 phone: the champions' cards took over 5 s on a cold machine; main's test, SMALL.md). **Not merged: Eric wants it when it feels good.** Running on it: feel helper session_01JuCWRrr8tSnTUbUmU8WfLD (claude/rush-feel; my four "clear" points sent) and pieces helper session_01JuCWRubRBunu5WGhdy3a5Z (claude/rush-pieces).
