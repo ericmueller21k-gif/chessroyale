@@ -1,0 +1,52 @@
+Rush's sounds, in the order of rush-sounds.wav (minutes:seconds)
+
+THE BATTLE CRIES (each take in turn)
+0:00.0  Pawn: hup, hah, ho
+0:02.1  Passed Pawn: its spring runs away with it, and a yip
+0:03.8  Knight: an iron neigh and two hoofs
+0:05.9  Bishop: two words of a chant
+0:07.8  Rook: a stone growl
+0:09.9  Queen: a war horn
+0:12.1  King: a roar and his scepter
+0:14.2  Jester: a cackle
+0:16.1  Clock: its alarm rattling
+0:18.1  Hand: knuckles, then hey-up
+0:20.0  Fork: prongs and a current
+0:21.8  Pawnbroker: a chuckle and his cash drawer
+0:23.9  The Pawnbroker's small pawns
+
+SENDING AND WINDING
+0:25.9  A light piece's crank and spring
+0:28.1  A heavy piece's (Rook, Queen, King)
+0:29.8  A pawn sent, as you hear it: crank, then cry
+0:30.9  A queen sent
+0:32.3  The Hand winds a friend
+
+FIGHTING
+0:35.2  Two pieces meet
+0:37.1  A knight hops
+0:38.2  A king stomps
+0:39.4  A piece is turned around
+0:40.5  A clock bursts
+0:42.2  A zap
+0:43.8  Frozen
+0:45.0  A piece breaks
+0:48.2  A piece runs down and stops
+
+POINTS, CARDS AND THE REST
+0:51.0  Yours gets across
+0:52.4  Theirs gets across
+0:53.8  The counter, 5 points
+0:55.1  A card played
+0:56.1  A card drawn
+0:57.1  The next level
+0:58.7  A hero lands
+1:00.3  Not enough in the bar
+1:01.3  You win
+1:03.5  You lose
+
+THE CLOCKWORK UNDER THE BATTLE
+1:06.3  Three times as loud as in the game: 2 pieces
+1:11.1  Three times as loud: 12 pieces, then they run down and stop
+1:20.9  Three times as loud: a rook and a queen among 6
+1:27.9  As loud as in the game: 12 pieces and 2 big ones
