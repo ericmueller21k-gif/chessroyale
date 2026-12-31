@@ -193,7 +193,7 @@ export interface Playing {
   ctx: MusicContext;
   gain: GainNode;
   sources: AudioBufferSourceNode[];
-  /** Where its loop is, on the wall clock: to pick it up there on a new audio context (`loopPlace`). */
+  /** Where its loop is, on the wall clock. */
   place?: LoopPlace;
   /** What it plays (its plan on `ctx`'s clock, and its buffers): to carry it onto a new audio context (`handOver`). */
   plan?: MusicPlan;
@@ -209,16 +209,6 @@ export interface LoopPlace {
   offset: number;
   loopStart: number;
   loopEnd: number;
-}
-
-/**
- * Where a loop is at `nowMs` (s into its file), or null while it hasn't started yet (its intro still playing). A new audio context
- * (sound.ts rebuilds one after the window was away, or the sound device changed) picks the music up here, not from its start
- * (Eric, Nov 14: "a hiccup... it sounds like it's restarting").
- */
-export function loopPlace(l: LoopPlace, nowMs: number): number | null {
-  const t = (nowMs - l.wallAt) / 1000;
-  return t >= 0 ? loopAfter(l, t) : null;
 }
 
 /** Where a loop started from `offset` is `t` s after it started (s into its file), or null for a loop that can't loop. */
