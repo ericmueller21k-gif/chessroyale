@@ -23,7 +23,7 @@ export interface MapRect {
   w: number;
   h: number;
 }
-/** The small map's box, in the town's box (zero while it's off or hidden). render.ts keeps the chips and `pick` off it. */
+/** The small map's box, in the town's box (zero while it's off or hidden). engine3d.ts keeps the chips and `pick` off it. */
 export const MAP_BOX: MapRect = { x: 0, y: 0, w: 0, h: 0 };
 
 const K = STREET_GROUND_KEY;

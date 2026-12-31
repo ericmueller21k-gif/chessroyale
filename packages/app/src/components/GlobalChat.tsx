@@ -12,7 +12,7 @@ import { ChatText, sayLabel, EmojiPicker } from "../chat-emoji.tsx";
 import { globalChat, lineText, type GlobalLine } from "../global-chat.ts";
 import { openProfile } from "../profile-nav.ts";
 import { cutTownText, withChatCode } from "../town/chat-net.ts";
-import { useTurnChatOn } from "./ChatOptIn.tsx";
+import { turnChatOn } from "./ChatOptIn.tsx";
 import { GearIcon } from "./MatchMenu.tsx";
 
 /**
@@ -119,7 +119,6 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
   const feed = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const stick = useRef(true);
-  const turnOn = useTurnChatOn();
   // (Null while your account is on its way: the panel at its size, saying nothing of the switch until it's known. Dec 24.)
   const known = chatOn();
   const on = !!known;
@@ -218,7 +217,7 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
               onClick={() => {
                 setGear(false);
                 if (on) void setChatOn(false);
-                else turnOn.ask();
+                else turnChatOn();
               }}
             >
               <span>{t("chat.chat")}</span>
@@ -246,7 +245,7 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
         >
           {known === null ? null : !on ? (
             <div class="gchat-off">
-              <button type="button" class="gchat-turn-on" onClick={turnOn.ask}>
+              <button type="button" class="gchat-turn-on" onClick={turnChatOn}>
                 <Fit k="chat.turnOn" />
               </button>
             </div>
@@ -388,7 +387,6 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
         </form>
       )}
       <div class="rc-sep" />
-      {turnOn.notice}
     </section>
   );
 }

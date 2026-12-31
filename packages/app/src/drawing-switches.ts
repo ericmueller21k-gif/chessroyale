@@ -1,7 +1,7 @@
 import { PREVIEW_TOWN } from "@chessroyale/core";
 
 /**
- * The drawing switches in the address (`?sky=`, `?snow=`, `?town=`, `?fps`, `?report`, `?engine=old`, …: docs/areas/ops.md, "Test switches"):
+ * The drawing switches in the address (`?sky=`, `?snow=`, `?town=`, `?fps`, `?report`, …: docs/areas/ops.md, "Test switches"):
  * they change only how things are drawn, and count where the test switches do (`ANYONES` everywhere). Most are read as the page opens, before the account is known,
  * so a device keeps whether they counted the last time its account loaded (account.ts), or as the admin's tools were last turned on or off
  * (admin-tools.ts). An admin's first page on a new device ignores them; a test server's and the preview's count them.

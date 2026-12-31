@@ -1,6 +1,6 @@
 /**
- * The street town's boxes' roofs, made ready to draw (Nov 5, code round 3; boxes.ts has the geometry and the frame's plan, render.ts
- * draws it). Each roof face is painted once, top-down in its own plane at the art's 37 px a square, through the 3D art kit (kit/bake.ts,
+ * The street town's boxes' roofs, made ready to draw (Nov 5, code round 3; boxes.ts has the geometry; the build bakes them and
+ * the engine draws them). Each roof face is painted once, top-down in its own plane at the art's 37 px a square, through the 3D art kit (kit/bake.ts,
  * Nov 6): its tile (town-kit.ts ROOF_TILES in the box's roof palette, or a hedge's own top), its ink edge round it (not a dome's or a
  * vault's own seams) and a flat roof's light parapet rim: every pixel a palette color. A box's faces are packed into a sheet (a big
  * roof's into two or three): **one roof texture a building**, whichever way it stands and the camera faces.
@@ -17,14 +17,7 @@
 import { frameKeys, type Character } from "../characters/sprite.ts";
 import { FLAT_STEP, flatFace, geomOf, type FaceGeom, type RoofBox, type RoofInst } from "./box-geom.ts";
 import { bakeFace, rampsOf, type Cut, type Ramps } from "./kit/bake.ts";
-import type { Piece } from "./kit/draw.ts";
 import { roofTile } from "./town-kit.ts";
-
-export type { Piece };
-/** A box's roof as painted: a piece a face (its texture's (0, 0) at the piece's `ox`, `oy` on its sheet). */
-export interface RoofArt {
-  faces: Piece[];
-}
 
 /** A flat roof's parapet rim (the trim's light cream, BASE.g), a palette color under its own key. */
 const RIM = "#f7f1e3";
@@ -65,50 +58,4 @@ export function roofCuts(b: RoofInst, box: RoofBox): Cut[] {
     const p = bakeFace(fg, tileTexel(fg, tile), tile.ramps, flatFace(fg) ? FLAT_STEP : 0, { soft: fg.soft, rim: fg.rim ? RIM_KEY : undefined });
     return { w: p.w, h: p.h, data: p.data, ox: 1 - fg.tx0, oy: 1 - fg.ty0 };
   });
-}
-
-/**
- * How far past its diagonal each half of a face is drawn (texels), under the other half: no seam opens between two affines. (As the
- * triangles' own pictures were cut until phase 3: kit/bake.ts `triPixels`.)
- */
-const OVER = 1.2;
-/** A convex polygon (x, y each) cut to the side of the line a x + b y + c >= 0. */
-function cutPoly(pts: number[], a: number, b: number, c: number): number[] {
-  const out: number[] = [];
-  for (let i = 0; i < pts.length; i += 2) {
-    const j = (i + 2) % pts.length;
-    const di = a * pts[i]! + b * pts[i + 1]! + c;
-    const dj = a * pts[j]! + b * pts[j + 1]! + c;
-    if (di >= 0) out.push(pts[i]!, pts[i + 1]!);
-    if (di >= 0 !== dj >= 0) {
-      const t = di / (di - dj);
-      out.push(pts[i]! + (pts[j]! - pts[i]!) * t, pts[i + 1]! + (pts[j + 1]! - pts[i + 1]!) * t);
-    }
-  }
-  return out;
-}
-const halfCache = new WeakMap<FaceGeom, [Float64Array, Float64Array]>();
-/**
- * A four-cornered face's picture in two halves, for when one affine can't draw it (boxes.ts `FacePlan.whole`): the picture's
- * rectangle (its margin pixel included: the picture's own clear pixels are the face's outline, never this cut) cut along the diagonal
- * from corner 0 to corner 2, each half OVER texels past it. In the texture's points (x, y each); the first half is corners 0, 1, 2's,
- * the second 0, 2, 3's. Worked out once a face.
- */
-export function halves(fg: FaceGeom): [Float64Array, Float64Array] {
-  let h = halfCache.get(fg);
-  if (h) return h;
-  const x0 = fg.tx0 - 1;
-  const y0 = fg.ty0 - 1;
-  const rect = [x0, y0, x0 + fg.tw + 2, y0, x0 + fg.tw + 2, y0 + fg.th + 2, x0, y0 + fg.th + 2];
-  // The diagonal as a line, its positive side corner 1's.
-  let a = fg.ty[2]! - fg.ty[0]!;
-  let b = fg.tx[0]! - fg.tx[2]!;
-  const len = Math.hypot(a, b) || 1;
-  a /= len;
-  b /= len;
-  let c = -(a * fg.tx[0]! + b * fg.ty[0]!);
-  if (a * fg.tx[1]! + b * fg.ty[1]! + c < 0) ((a = -a), (b = -b), (c = -c));
-  h = [new Float64Array(cutPoly(rect, a, b, c + OVER)), new Float64Array(cutPoly(rect, -a, -b, -c + OVER))];
-  halfCache.set(fg, h);
-  return h;
 }
