@@ -7,6 +7,7 @@ import { later, LENGTH, put, ready, standing } from "./rush-champs.ts";
 const { passive, ult } = championDef("santa");
 const [presents, sleigh] = [passive.parts[0]!, ult.parts[0]!];
 if (presents.do !== "oneOf" || sleigh.do !== "send") throw new Error("not presents and a sleigh any more");
+const wind = Math.max(...presents.of.flatMap(([, p]) => (p?.do === "touch" ? p.each.flatMap((e) => (e.do === "wind" ? [e.percent] : [])) : [])));
 
 describe.each([0, 1] as const)("Santa on side %i", (side) => {
   it("gives his best piece one present at a time, and each kind of them does what's in it", () => {
@@ -22,7 +23,7 @@ describe.each([0, 1] as const)("Santa on side %i", (side) => {
       expect(gifts).toHaveLength(1);
       expect(gifts[0]!.units).toEqual([rook.id]);
       got.add(gifts[0]!.look!);
-      if (gifts[0]!.look === "present-wind") expect(rook.wind).toBeGreaterThan(rook.maxWind * 0.3);
+      if (gifts[0]!.look === "present-wind") expect(rook.wind).toBeGreaterThan((rook.maxWind * (wind - 5)) / 100);
       else expect(rook.on.map((s) => s.effect)).toEqual([gifts[0]!.look === "present-shield" ? "shielded" : "hasted"]);
     }
     expect([...got].sort()).toEqual(["present-shield", "present-speed", "present-wind"]);

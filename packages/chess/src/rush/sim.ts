@@ -533,8 +533,8 @@ function hop(b: Battle, ev: RushEvent[], m: Mover, over: Mover, way: 1 | -1): vo
 /** What a piece does to one of the other side it touches, besides pushing. */
 function touch(ev: RushEvent[], all: readonly (Unit | Mover)[], m: Mover, other: Mover): void {
   if (!m.going || other.ghost) return;
-  // (Every turn takes some of a jester's own wind.)
-  if (m.u.kind === "jester" && turnHome(ev, other.u)) m.u.wind = Math.max(1, m.u.wind - RUSH.jester.turnWind);
+  // (Every turn takes some of a jester's own wind. A knight with a hop left is over it before it can be turned.)
+  if (m.u.kind === "jester" && !other.u.hops && turnHome(ev, other.u)) m.u.wind = Math.max(1, m.u.wind - RUSH.jester.turnWind);
   if (m.u.kind === "fork" && !m.u.next) {
     m.u.next = RUSH.fork.every;
     const kin = all.map((a) => ("u" in a ? a.u : a)).filter((u) => u.kind === other.u.kind && u.side === other.u.side && !untouchable(u));

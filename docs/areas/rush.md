@@ -87,7 +87,7 @@ is `RUSH.champs` (settings.ts), and each champion is one file of data, `champion
 - **Playing:** `newBattle(seed, [[], []], [deck, deck])` with 10 ids a side (`championDeck(seed)` is a ready-made one). A side's `champs` holds the
   champion bar (`bar`), the 5 cards you see (`cards`; null is an empty place) and the rest (`deck`). A tap is `{ side, do: "champ", slot, champ }`.
   It takes the cost from both bars, and the next card comes into the same slot. `whyNot` (`hand.ts`) says why a card can't be played now.
-- **Points:** in a battle with champions each crossing at level 3 scores one more (`RUSH.champs.extraPoints`; the `crossed` event's `points` has it in).
+- **Points:** in a battle with champions each crossing scores one more at level 2 and two more at level 3 (`RUSH.champs.extraPoints`; the `crossed` event's `points` has it in).
 - **His room:** half his width is `RUSH.champs.wide` (or his own `wide`) and half his depth `deep`, both ways from `x` and `y`. Pieces that fight him
   stand at its edge, so his drawing fits inside it and hides none of them. `reach` in a pick is measured from that edge.
 - **On the board:** `b.champs`. He drops in on the arrow's file, walks out and wanders, and steps in the way of a piece that comes close. He hits back at what presses on him (`RUSH.champs.hit`). Pieces of the other side stop at him and wear him down.
@@ -105,14 +105,16 @@ is `RUSH.champs` (settings.ts), and each champion is one file of data, `champion
   no look yet gets a stand-in. `draw.ts` calls the stage five times: `hear`, `ground`, `standing` (with `depth` for the order), `dress` for what's on a
   piece, and `air`. `ready.ts` makes the pictures ahead. See them at `?scene=rush-champ` (`&who=`, `&power=passive|ult|life`, `&side=`, `&square=40`, `&speed=`, `&at=ms`; `ChampScene.tsx`).
 - **The computer** (`champions/bot.ts`, `RUSH.bot`: `champs`, `hunts`) sets its mind on a card, saves for him, drops him where he's in the way of the
-  most, and sends pieces at yours.
+  most, and sends pieces at yours. It sets its mind on a big one much more often than on a small one.
 
-**To write or change a champion:** edit only `data/<id>.ts` (all 22 are there, with first numbers), draw his `look`s, and put his own test in
+**To write or change a champion:** edit only `data/<id>.ts` (all 22 are there, balanced on Dec 31), draw his `look`s, and put his own test in
 `packages/chess/test/rush-champion-<id>.test.ts` with the helpers in `rush-champs.ts`. `rush-champions.test.ts` already checks that his passive and his
 ult do something for either side. Each text is one plain sentence that's true to the numbers. If he needs something no part does, ask the champion
 engine's helper for it: no champion has code of his own in the rules.
 
 **Their worth:** `npx tsx packages/sim/scripts/rush-champions.ts lives` (how long each one lives) and `worth 60 normal 0/4` (to 3/4, side by side).
+Measured on Dec 31: `reports/rush-champions.md`. The champions' hold on the board is what makes battles long: more life or stronger walls send
+more of them to the whistle, and `extraPoints` brings that down again.
 
 ## Champions on screen (`packages/app/src/rush/champs/`; off until `RUSH.champs.on`)
 

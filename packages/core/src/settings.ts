@@ -9995,9 +9995,9 @@ export const RUSH = {
   endStep: 6000,
   /** The steps levels 2 and 3 start at (0:45 and 1:45). */
   levelSteps: [900, 2100],
-  bar: { start: 4000, max: 10000, perStep: 20, crossBack: 300,
+  bar: { start: 4000, max: 10000, perStep: 25, crossBack: 300,
     /** How fast it fills at each level, in percent of `perStep`. */
-    byLevel: [100, 100, 200],
+    byLevel: [100, 100, 150],
     /** More of it for the side that's behind, in percent for each point. */
     behind: 3,
     /** More of it for each of a side's pieces past the middle and still facing the other side, in percent, for at most `forwardMost` of them (heroes don't count). */
@@ -10023,18 +10023,18 @@ export const RUSH = {
    * `cost`: what sending it takes from the bar.
    */
   pieces: {
-    pawn: { points: 1, walk: "straight", speed: 54, push: 28, hp: 75, hit: 1, radius: 380, wind: 175, cost: 1000 },
-    passer: { points: 1, walk: "straight", speed: 95, push: 6, hp: 16, hit: 1, radius: 380, wind: 100, cost: 1500 },
-    knight: { points: 3, walk: "hop", speed: 62, push: 10, hp: 30, hit: 1, radius: 400, wind: 155, cost: 3000 },
-    bishop: { points: 3, walk: "diagonal", speed: 52, push: 14, hp: 70, hit: 2, radius: 390, wind: 185, cost: 2500 },
-    rook: { points: 5, walk: "straight", speed: 30, push: 50, hp: 300, hit: 3, radius: 460, wind: 305, cost: 7000 },
-    queen: { points: 9, walk: "straight", speed: 30, push: 40, hp: 300, hit: 8, radius: 450, wind: 295, cost: 9500 },
-    king: { points: 4, walk: "straight", speed: 50, push: 30, hp: 160, hit: 2, radius: 430, wind: 310, cost: 6500 },
-    jester: { points: 2, walk: "wander", speed: 37, push: 10, hp: 34, hit: 1, radius: 390, wind: 255, cost: 2000 },
-    clock: { points: 1, walk: "straight", speed: 40, push: 16, hp: 50, hit: 1, radius: 390, wind: 230, cost: 2000 },
-    hand: { points: 1, walk: "straight", speed: 62, push: 8, hp: 34, hit: 1, radius: 380, wind: 155, cost: 1000 },
-    fork: { points: 2, walk: "straight", speed: 50, push: 14, hp: 95, hit: 1, radius: 380, wind: 190, cost: 2500 },
-    broker: { points: 3, walk: "straight", speed: 24, push: 22, hp: 90, hit: 3, radius: 400, wind: 400, cost: 3000 },
+    pawn: { points: 1, walk: "straight", speed: 54, push: 28, hp: 85, hit: 1, radius: 380, wind: 185, cost: 1000 },
+    passer: { points: 1, walk: "straight", speed: 100, push: 8, hp: 38, hit: 1, radius: 380, wind: 95, cost: 1000 },
+    knight: { points: 3, walk: "hop", speed: 62, push: 10, hp: 100, hit: 1, radius: 400, wind: 155, cost: 3500 },
+    bishop: { points: 3, walk: "diagonal", speed: 57, push: 14, hp: 125, hit: 2, radius: 390, wind: 170, cost: 2500 },
+    rook: { points: 5, walk: "straight", speed: 30, push: 50, hp: 345, hit: 3, radius: 460, wind: 305, cost: 8000 },
+    queen: { points: 9, walk: "straight", speed: 30, push: 40, hp: 240, hit: 8, radius: 450, wind: 295, cost: 9000 },
+    king: { points: 4, walk: "straight", speed: 50, push: 30, hp: 88, hit: 2, radius: 430, wind: 310, cost: 7000 },
+    jester: { points: 2, walk: "wander", speed: 37, push: 10, hp: 88, hit: 1, radius: 390, wind: 255, cost: 2000 },
+    clock: { points: 1, walk: "straight", speed: 40, push: 16, hp: 100, hit: 1, radius: 390, wind: 230, cost: 2000 },
+    hand: { points: 1, walk: "straight", speed: 62, push: 8, hp: 80, hit: 1, radius: 380, wind: 155, cost: 1000 },
+    fork: { points: 2, walk: "straight", speed: 50, push: 16, hp: 125, hit: 1, radius: 380, wind: 215, cost: 2500 },
+    broker: { points: 3, walk: "straight", speed: 24, push: 22, hp: 180, hit: 3, radius: 400, wind: 400, cost: 3000 },
     /** The tiny pawn a broker leaves. */
     tiny: { points: 1, walk: "straight", speed: 56, push: 9, hp: 31, hit: 1, radius: 290, wind: 140, cost: 0 },
   } satisfies Record<string, RushPieceSettings>,
@@ -10051,9 +10051,9 @@ export const RUSH = {
   /** A king walks for `walk` steps, stomps, and rests for `rest`. The stomp turns the other side's pieces within `reach`. */
   king: { walk: 20, rest: 14, reach: 1450 },
   /** A clock's burst: the other side's pieces within `reach` lose `damage`. */
-  clock: { reach: 1600, damage: 100 },
+  clock: { reach: 1600, damage: 150 },
   /** A fork zaps every `every` steps: what it touches and every piece of the same kind and side within `link` of one already zapped. */
-  fork: { every: 10, damage: 30, link: 1250 },
+  fork: { every: 10, damage: 36, link: 1250 },
   /** A hand gives each friend it touches this share of a full wind, in percent, once. */
   hand: { winds: 50 },
   /** A broker leaves a tiny pawn every `every` steps. */
@@ -10072,12 +10072,12 @@ export const RUSH = {
     on: false,
     bar: { start: 1000, max: 8000, perStep: 9, byLevel: [100, 130, 170] },
     deck: 10, shown: 5, out: 2,
-    /** What each crossing scores on top of the piece's own points, at each level, in a battle with champions: they hold pieces up, and with one more at level 3 few battles last until the whistle. */
-    extraPoints: [0, 0, 1],
+    /** What each crossing scores on top of the piece's own points, at each level, in a battle with champions: they hold pieces up, and with one more at level 2 and two at level 3 few battles last until the whistle. */
+    extraPoints: [0, 1, 2],
     /** His life, by his cost (1 to 8). */
-    hp: [35, 50, 70, 90, 110, 135, 160, 190],
+    hp: [35, 50, 65, 80, 95, 110, 125, 140],
     /** What he does to each piece that presses on him, a step, by his cost: attacking him costs pieces. */
-    hit: [1, 1, 1, 2, 2, 2, 3, 3],
+    hit: [1, 1, 2, 2, 3, 3, 4, 4],
     /** Half the room he takes, across the files and along them: about his drawing, so whoever fights him stands clear of it. A broad one has his own `wide`. */
     wide: 500, deep: 1000, speed: 32,
     /** Steps he takes to drop in, out of everyone's reach. */
@@ -10099,8 +10099,8 @@ export const RUSH = {
    * `champs`: how often (percent) it goes for its champion when it decides, and `hunts`: the steps between two pieces it sends at a cost 1 champion of the other side's (fewer at a bigger one).
    */
   bot: {
-    easy: { think: 50, sees: 60, aim: 6, wrong: 40, keep: 2000, cards: 15, rest: 480, restIdle: 3000, quiet: 125, saves: 15, care: 110, champs: 25, hunts: 300 },
-    normal: { think: 28, sees: 28, aim: 4, wrong: 20, keep: 3500, cards: 10, rest: 450, restIdle: 1200, quiet: 110, saves: 20, care: 150, champs: 75, hunts: 120 },
-    hard: { think: 8, sees: 10, aim: 2, wrong: 6, keep: 3000, cards: 60, rest: 60, restIdle: 60, quiet: 95, saves: 50, care: 160, champs: 100, hunts: 80 },
+    easy: { think: 50, sees: 46, aim: 6, wrong: 40, keep: 2000, cards: 15, rest: 480, restIdle: 3000, quiet: 125, saves: 15, care: 110, champs: 25, hunts: 300 },
+    normal: { think: 28, sees: 28, aim: 4, wrong: 40, keep: 3500, cards: 10, rest: 1000, restIdle: 1200, quiet: 110, saves: 20, care: 150, champs: 75, hunts: 120 },
+    hard: { think: 18, sees: 22, aim: 2, wrong: 6, keep: 3000, cards: 60, rest: 180, restIdle: 180, quiet: 95, saves: 50, care: 160, champs: 100, hunts: 80 },
   },
 } as const;
