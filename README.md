@@ -2,3 +2,4 @@ Rush, "Feel" (claude/rush-feel). Clips are in real time with sound, played by a 
 
 **Tap to send, pieces only (Dec 31), the newest:** `phone-30s-tap.mp4` (390x844, with sound, against Easy) and `phone-30s-tap-2.mp4` (another battle). The other clips
 and stills are from before it, with holding and cards. The white ring is the finger.
+`computer-20s-tap.mp4` (1366x768) and the sheets of the 8 sizes, `sizes-tap-battle.png`, `sizes-tap-start-of-battle.png`, `sizes-pieces-page.png` and `sizes-start-page.png`, are from 4928d67e5.
