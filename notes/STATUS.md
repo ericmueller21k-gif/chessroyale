@@ -17,6 +17,9 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Dec 31 20:25Z. Main 4297dd024 LIVE, looked at, Eric told (Rush's retune, clean-up part 2).** 50 v 50 speed without the early searches = claude/crowd-speed b0e4c7e50 → PR now, whole suite.
+  Early searches: NOT to be built (helper A's own advice: 0.55 s at most, only solo or a lone device). If anyone looks again: measure the engine server's re-check on the live site first. "16 redraws instead of 100" was never measured: 992 → 260 two minutes into an online game.
+- Champions' balance pass: session_01JuCWRuUnLbP6JwvxSyqcLn, claude/rush-champ-balance.
 - **Dec 31 20:12Z. MERGED: #1979 (Rush retuned) cb06805e6 and #1984 (clean-up part 2) 4297dd024**, both green with no retry. Main = 4297dd024.
   Now: helper 2 merges main into claude/lean-2-street (then its PR); a fresh helper does the champions' balance pass on claude/rush-champ-balance (brief `rush-champ-balance.md`; Rush 17 ended with a handoff).
   #1984's fixes end the known retries scoresheets:331, sizes:25, rush-hands:235, town-chat-box:804: one of them again is news.
