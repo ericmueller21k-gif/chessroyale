@@ -72,7 +72,19 @@ export interface SeasonLib {
   gameOf(p: Played): DuelGameInput;
   deepOf(p: Played): DuelMove[];
   root: string;
+  /** Told everything that happens, in order (server scripts/season-parity.ts replays it through the real server). */
+  trace?: (e: SeasonEvent) => void;
 }
+type DuelSide = { id: number; rating: number; rd: number; after: { rating: number; rd: number }; games: number; level: number; moves: readonly DuelMove[] };
+export type SeasonEvent =
+  | { t: "player"; id: number; rating: number; rd: number; settled: boolean }
+  | { t: "duel"; at: number; game: string; w: DuelSide; b: DuelSide | null; score: number }
+  | { t: "deep"; at: number; game: string; id: number; moves: DuelMove[] }
+  | { t: "crowd"; at: number; id: number; lobby: string; moves: FairMove[] }
+  | { t: "crowdRun"; at: number; searches: number }
+  | { t: "decide"; at: number; id: number; ban: boolean }
+  | { t: "day"; at: number }
+  | { t: "check"; at: number; after: string; rows: { id: number; status: string; locked: boolean; rating: number }[] };
 
 const D = FAIRPLAY.duel;
 const HOUR = 3_600_000;
@@ -132,6 +144,7 @@ interface Rec {
   input: DuelGameInput;
   deep?: DuelMove[];
   wait: Waiting | null;
+  game: string;
 }
 interface Waiting extends DuelDeepCandidate {
   p: Player;
@@ -191,6 +204,9 @@ interface Player {
   released: number;
   personCleared: number;
 }
+
+/** The emulated deep check of one crowd pick (fairplay-sim.ts deepCheck): the engine's best, the pick's rank and loss, its order of moves. */
+export let deepOf: (fen: string, move: string) => { best: string; rank: number; loss: number; order: string[] } | null = () => null;
 
 export function runSeason(lib: SeasonLib): void {
   const { rng, gauss } = lib;
@@ -338,6 +354,16 @@ export function runSeason(lib: SeasonLib): void {
     }),
   );
 
+  deepOf = (fen, move) => {
+    const c = byFen.get(fen);
+    if (!c) return null;
+    const best = c.pos.cheat[0]!;
+    const at = c.order.indexOf(move);
+    // (The bank has no deep scores: a pick other than the engine's best loses what the judge sees between the two, either way round.)
+    const lost = move === best ? 0 : Math.round(Math.abs(lossOf(c, move) - lossOf(c, best)) * 100) / 100;
+    return { best, rank: at >= 0 ? at + 1 : c.order.length + 1, loss: lost, order: c.order };
+  };
+
   // ---------------- One run ----------------
   function run(o: Rules, cheatShare: number, model: "skill" | "maia", seed: number) {
     lib.setSeed(seed);
@@ -445,6 +471,7 @@ export function runSeason(lib: SeasonLib): void {
     };
     /** A person decides, rightly (an assumption): an engine user out for good, an honest player cleared. */
     const decide = (p: Player, now: number) => {
+      lib.trace?.({ t: "decide", at: now, id: p.id, ban: !p.kind.honest });
       p.desk = null;
       if (!p.kind.honest) {
         p.status = "banned";
@@ -582,6 +609,8 @@ export function runSeason(lib: SeasonLib): void {
           today.poolGames++;
           if (!b) today.residentGames++;
         }
+        const game = `${at}-${a.id}`;
+        const sides: DuelSide[] = [];
         const before = [{ ...a.r }, b ? { ...b.r } : { rating: a.r.rating, rd: 80 }] as const;
         for (const [me, g, s, opp, og] of [
           [a, ga, score, before[1], gb],
@@ -595,7 +624,7 @@ export function runSeason(lib: SeasonLib): void {
           }
           const was = { ...me.r };
           g.played.input = { ...g.played.input, score: s, opp: opp.rating };
-          const rec: Rec = { played: g.played, input: lib.gameOf(g.played), wait: null };
+          const rec: Rec = { played: g.played, input: lib.gameOf(g.played), wait: null, game };
           me.pre.push({ r: was.rating, rd: was.rd });
           me.r = glickoUpdate(me.r, opp, s);
           me.n++;
@@ -603,7 +632,9 @@ export function runSeason(lib: SeasonLib): void {
           into.push(rec);
           if (into.length > (pooled ? FAIRPLAY.anticheat.release.read : Math.max(D.windowGames, D.slow.games))) into.shift();
           touched.push([me, rec, opp.rating]);
+          if (lib.trace) sides.push({ id: me.id, rating: was.rating, rd: was.rd, after: { ...me.r }, games: me.n - 1 + (me.kind.rated ? 100 : 0), level: rec.input.level!, moves: rec.input.moves });
         }
+        lib.trace?.({ t: "duel", at, game, w: sides[0]!, b: sides[1] ?? null, score });
       }
       for (const [p, rec, opp] of touched) {
         if (p.locked) continue;
@@ -643,6 +674,7 @@ export function runSeason(lib: SeasonLib): void {
       for (const w of now2) {
         w.rec.wait = null;
         w.rec.deep = lib.deepOf(w.rec.played);
+        lib.trace?.({ t: "deep", at: now, game: w.rec.game, id: w.p.id, moves: w.rec.deep });
         read.add(w.p);
       }
       for (const p of read) relevel(p, now);
@@ -766,6 +798,7 @@ export function runSeason(lib: SeasonLib): void {
           today.crowdAhead += engines.filter((e) => e.out > s.out).length;
         }
         if (p.locked) continue;
+        lib.trace?.({ t: "crowd", at, id: p.id, lobby: `${at}-${players[0]!.id}`, moves: structuredClone(s.moves) });
         const ref = referenceStrength(p.crowd.slice(-10).map((m) => m.sum.perf), null);
         const sum = matchSignals(s.moves, ref);
         const v = playerLevel([...inputs(p), { ...sum, at }], at);
@@ -804,6 +837,7 @@ export function runSeason(lib: SeasonLib): void {
       const looking = quiet && jobs.some((j) => j.look);
       jobs.sort((a, b) => (looking ? Number(b.look) - Number(a.look) : 0) || a.rank - b.rank || (a.look && b.look ? a.m.at - b.m.at : b.m.at - a.m.at));
       const read = new Set<Player>();
+      const hadLeft = left;
       for (const { p, m, look } of jobs) {
         // (Past the look's share its matches wait with the pool's; the others leave it what's kept.)
         const can = look ? left : left - (looking ? lookLeft : 0);
@@ -832,9 +866,8 @@ export function runSeason(lib: SeasonLib): void {
             break;
           }
           spent += c.groups;
-          const at = c.order.indexOf(x.move);
-          const lost = x.move === c.pos.cheat[0] ? 0 : Math.round(Math.abs(x.loss - lossOf(c, c.pos.cheat[0]!)) * 100) / 100;
-          x.deep = { best: c.pos.cheat[0]!, rank: at >= 0 ? at + 1 : c.order.length + 1, loss: lost, top: c.order.slice(0, 3) } as FairMove["deep"];
+          const d = deepOf(x.fen, x.move)!;
+          x.deep = { best: d.best, rank: d.rank, loss: d.loss, top: d.order.slice(0, 3) };
           had++;
         }
         left -= spent;
@@ -850,9 +883,12 @@ export function runSeason(lib: SeasonLib): void {
         }
       }
       for (const p of read) actCrowd(p, playerLevel(inputs(p), now), now);
+      lib.trace?.({ t: "crowdRun", at: now, searches: hadLeft - left });
     }
 
     // ---- The season ----
+    const check = (at: number, after: string) => lib.trace?.({ t: "check", at, after, rows: ps.map((p) => ({ id: p.id, status: p.status, locked: p.locked, rating: p.r.rating })) });
+    for (const p of ps) lib.trace?.({ t: "player", id: p.id, rating: p.r.rating, rd: p.r.rd, settled: p.settledAt !== null });
     for (let day = 0; day < DAYS; day++) {
       dayNow = day;
       today = daily[day]!;
@@ -860,6 +896,7 @@ export function runSeason(lib: SeasonLib): void {
       lookLeft = Math.floor(o.crowdSearches * FAIRPLAY.deep.lookShare);
       const dawn = day * DAY;
       const here = ps.filter((p) => p.joins <= day);
+      lib.trace?.({ t: "day", at: dawn });
       for (const p of here) {
         if (p.status === "watch" && dawn - p.updated > FAIRPLAY.evidenceDays * DAY) p.status = "none";
         if (p.status === "pool" && !p.locked && dawn - p.since >= FAIRPLAY.anticheat.personAfterDays * DAY) toDesk(p);
@@ -869,11 +906,14 @@ export function runSeason(lib: SeasonLib): void {
         const open = here.filter((p) => p.desk !== null && p.desk < day).sort((a, b) => a.desk! - b.desk! || a.id - b.id);
         for (const p of open.slice(0, o.desk)) decide(p, dawn);
       }
+      check(dawn, "the desk");
       for (let slot = 0; slot < SLOTS; slot++) {
         const at = dawn + slot * 2 * HOUR + 1;
         const on = here.filter((p) => p.status !== "banned");
         duels(on.filter((p) => rng() < p.duelRate / SLOTS), at);
+        check(at, "1 v 1");
         hostRun(at + HOUR);
+        check(at, "the host");
         const crowd = on.filter((p) => rng() < p.crowdRate / SLOTS);
         for (let i = crowd.length - 1; i > 0; i--) {
           const j = Math.floor(rng() * (i + 1));
@@ -881,7 +921,9 @@ export function runSeason(lib: SeasonLib): void {
         }
         for (const some2 of [crowd.filter((p) => p.status !== "pool"), crowd.filter((p) => p.status === "pool")])
           for (let i = 0; i < some2.length; i += 100) crowdMatch(some2.slice(i, i + 100), at + 2);
+        check(at, "50 v 50");
         crowdRun(at + HOUR);
+        check(at, "the crowd's deep check");
       }
       for (const p of here) {
         if (p.status === "pool" || p.status === "banned") p.outDays++;
