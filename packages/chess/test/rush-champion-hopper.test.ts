@@ -17,8 +17,9 @@ it.each(sides)("they hop onto the piece nearest them and knock it back a square,
   later(b, 11);
   expect(up(side, near.y)).toBeGreaterThan(from + 700);
   expect(up(side, far.y)).toBeLessThan(from);
-  // The leap is only seen: by the rules they stay where they stand.
-  expect({ x: c.x, y: c.y }).toEqual(at);
+  // The leap is only seen: by the rules they come no nearer, and only walk their own steps into a comer's way.
+  expect(c.y).toBe(at.y);
+  expect(Math.abs(c.x - at.x)).toBeLessThanOrEqual(11 * HOW.speed);
 });
 
 it.each(sides)("a carrot winds up the first piece of yours that walks over it and is gone, for side %i", (side) => {
