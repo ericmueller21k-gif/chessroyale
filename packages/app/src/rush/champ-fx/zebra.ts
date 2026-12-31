@@ -102,9 +102,9 @@ export const LOOKS: Record<string, Look> = {
   },
   gold: { touch: { ms: 1100, draw: gild } },
   "on:shielded": {
-    field: {
+    worn: {
       under: true,
-      draw(fx, p, _, left) {
+      draw(fx, p, left) {
         const { ms, sq } = fx;
         put(fx, plate(fx.side), p.x, p.y + 0.3 * sq, { alpha: left < 0.1 ? left * 10 : 1, size: 0.6 + 0.4 * easeOut(part(ms, 0, 200)) });
         for (let i = 0; i < 4; i++) {

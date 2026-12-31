@@ -88,9 +88,9 @@ export const LOOKS: Record<string, Look> = {
   crease: { wall: screen, end: { ms: 220, draw: shut } },
   ink: { touch: { ms: 480, draw: ink } },
   "on:marked": {
-    field: {
+    worn: {
       under: true,
-      draw(fx, at, _, left) {
+      draw(fx, at, left) {
         // (It spreads as the drops land.)
         const beat = 1 + Math.max(0, Math.sin(fx.ms / 160)) * 0.06;
         put(fx, frameCell(INK_MARK, "mark", 0, null, [16, 24]), at.x, at.y + 0.3 * fx.sq, { alpha: fx.ms < 120 ? 0 : 0.75 }, 26);

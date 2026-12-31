@@ -147,5 +147,5 @@ export const LOOKS: Record<string, Look> = {
   "present-wind": present("wind"),
   "present-shield": present("shield"),
   "present-speed": present("speed"),
-  sleigh: { touch: { ms: 1150, draw: sleigh } },
+  send: { touch: { ms: 1150, draw: sleigh } },
 };
