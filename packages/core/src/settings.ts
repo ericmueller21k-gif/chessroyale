@@ -9089,6 +9089,8 @@ export interface AutoChessSettings {
    */
   readonly buySeconds: number;
   readonly lockSeconds: number;
+  /** The shop takes no tap for this long (ms) after a new round shows: it comes up where Next round was, so a double tap on it spent 4 gold. */
+  readonly newRoundTapMs: number;
   readonly circlesDelaySeconds: number;
   /**
    * While you buy, a piece is revealed every this many seconds (Eric, Nov 1-2: 3 s; was 5 s at random), piece for piece by kind:
@@ -9360,6 +9362,7 @@ export const AUTOCHESS: AutoChessSettings = {
   lockInBonus: 3,
   buySeconds: 30,
   lockSeconds: 3,
+  newRoundTapMs: 400,
   circlesDelaySeconds: 0,
   revealSeconds: 3,
   revealGroups: [["p"], ["n", "b"], ["r"], ["q"]],

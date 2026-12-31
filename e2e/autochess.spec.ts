@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { AUTOCHESS } from "@chessroyale/core";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { BOARD_SEL, asAdmin, holdClock, named, test } from "./helpers.ts";
 import {
@@ -193,9 +194,35 @@ test("the reroll's price climbs 0, 1, 2 and stays at 2 as the Reroll button show
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   await expect(root(page)).toHaveAttribute("data-round", "2");
   expect(await price(), "free again at the next round's start").toBe(0);
+  await page.waitForTimeout(AUTOCHESS.newRoundTapMs);
   await tap(page, reroll(page));
   await expect(reroll(page).locator(".ac-cost b")).toHaveText("1");
   expect(errors).toEqual([]);
+});
+
+test("a double tap on Next round buys nothing: the shop comes up under that finger and answers a moment later (Dec 31: the second tap spent 4 gold on XP)", async ({ page }) => {
+  await openAutoChess(page, "/autochess?quick=1&seed=3&intro=0&gold=60");
+  await tap(page, card(page, 0));
+  await expect(root(page)).toHaveAttribute("data-phase", "result", { timeout: 60_000 });
+  // The clock stands still from the round's first moment, so a slow machine's second tap is a quick one too.
+  await page.evaluate(() => {
+    const now = performance.now.bind(performance);
+    let held = 0;
+    performance.now = () => held || now();
+    new MutationObserver(() => (held ||= now())).observe(document.querySelector(".ac-root")!, { attributeFilter: ["data-round"] });
+    (window as any).__goOn = () => (performance.now = now);
+  });
+  await page.getByRole("button", { name: "Next round" }).click();
+  await expect(root(page)).toHaveAttribute("data-round", "2");
+  const gold = await goldOf(page);
+  for (const it of [xpButton(page), reroll(page), card(page, 0)]) await tap(page, it);
+  await expect(reroll(page).locator(".ac-cost b")).toHaveText("0");
+  await expect(page.locator(".ac-me .ac-count")).toHaveText(/^0\//);
+  expect(await goldOf(page)).toBe(gold);
+  await page.evaluate(() => (window as any).__goOn());
+  await page.waitForTimeout(AUTOCHESS.newRoundTapMs);
+  await tap(page, xpButton(page));
+  await expect.poll(() => goldOf(page), "XP bought now, once").toBe(gold - AUTOCHESS.levels.buyXpCost);
 });
 
 test("one offer to a square (Eric, Oct 21): over several seeds, rerolls and buys, no two offers share a square, none is on your king or a piece of yours (but a star-up, v8, which is on the piece it merges into), and each other square shows one silhouette", { tag: "@phone-only" }, async ({ page }) => {

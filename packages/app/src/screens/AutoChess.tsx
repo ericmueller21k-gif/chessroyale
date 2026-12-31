@@ -1122,6 +1122,15 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
     return true;
   };
 
+  /** Buy XP, Reroll and a phone's first card come up right where Next round was: the second tap of a double tap on it lands on them, and does nothing (cfg.newRoundTapMs). */
+  const roundSince = useRef(-Infinity);
+  const roundShown = useRef(game.match.round);
+  useLayoutEffect(() => {
+    if (roundShown.current !== game.match.round) roundSince.current = performance.now();
+    roundShown.current = game.match.round;
+  }, [game.match.round]);
+  const doubleTap = () => performance.now() - roundSince.current < cfg.newRoundTapMs;
+
   /** A gold amount floating up from a square or a bench slot (FloatGold), gone after its time. */
   function addFloat(amount: number, at: FloatAt) {
     const id = ++floatId.current;
@@ -1204,7 +1213,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
 
   /** Buys XP for gold: a level when there is enough, which is room for another piece. */
   function buyXpNow() {
-    if (!buying()) return;
+    if (doubleTap() || !buying()) return;
     const cur = gref.current;
     const you = cur.match.you;
     const block = xpBlock(you, you.gold, cfg);
@@ -1232,7 +1241,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
 
   /** Rolls the whole shop again for gold (at your level). */
   function reroll() {
-    if (!buying()) return;
+    if (doubleTap() || !buying()) return;
     const cur = gref.current;
     const next = rerollFor({ gold: cur.match.you.gold, shop: cur.round.shop, army: cur.round.you, level: boardRoom() }, shopSeed(roundSeed(cur.match)), cfg);
     if ("block" in next) return say(rerollWords(cur.match.you.gold, cur.round.shop.rerolls, cfg));
@@ -1318,7 +1327,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
   function tapPiece(hold: Hold) {
     const phase = gref.current.phase;
     if (phase === "buy") {
-      if (!buying()) return;
+      if (doubleTap() || !buying()) return;
       if (isOffer(hold)) return buySlot(hold.at.offer);
       // (Your bench, v5: a first tap picks the piece, lighting its tile and the square it goes to; a second tap, on the tile or that square, places it.)
       if (isHeld(hold)) {
