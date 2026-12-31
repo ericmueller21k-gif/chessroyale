@@ -14,6 +14,8 @@ export const CARDS = (RUSH.cards as { on?: boolean }).on === true;
 
 /** The tray, from the least a piece costs to the most, so it lights up in order as the bar fills. */
 export const TRAY: readonly PieceId[] = [...PIECES].sort((p, q) => RUSH.pieces[p].cost - RUSH.pieces[q].cost || PIECES.indexOf(p) - PIECES.indexOf(q));
+/** Every piece scores just what it costs: one number says both. */
+export const ONE_NUMBER = PIECES.every((p) => RUSH.pieces[p].cost === RUSH.pieces[p].points * 1000);
 /** What something costs, as it's shown: 1, 1.5, 2. */
 export const units = (cost: number): string => String(Math.round(cost / 100) / 10);
 

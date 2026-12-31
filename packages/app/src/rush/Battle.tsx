@@ -5,8 +5,8 @@ import { unlockAudio } from "../sound.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
 import { Painter } from "./draw.ts";
 import { outside, type Met } from "./feel.ts";
-import { ART, drawFigure } from "./figures/index.ts";
-import { BAR_MAX, CARDS, HAND, TIME_STEPS, TO_WIN, TRAY, cardDef, heroesIn, unitDef, units } from "./rules.ts";
+import { BAR_MAX, CARDS, HAND, TIME_STEPS, TO_WIN, ONE_NUMBER, TRAY, cardDef, heroesIn, unitDef, units } from "./rules.ts";
+import { Fig } from "./Fig.tsx";
 import { clockwork, heard, heroCries, rushSong, tapped } from "./hear.ts";
 import { playRush } from "./sounds.ts";
 import { CardFace, cardSaid } from "./CardFace.tsx";
@@ -33,11 +33,11 @@ export interface RushBattleProps {
 
 type Phase = "loading" | "count" | "on" | "paused" | "end";
 /** The hints a first battle gives, each once, in this order (the hand's once a piece of yours has stopped); which were seen is kept on the device. */
-type Hint = "tap" | "aim" | "hand" | "card";
+type Hint = "tap" | "cross" | "aim" | "hand" | "card";
 const HINTS_KEY = "hunchess.rush.hints";
 const COUNT_MS = 650;
-/** The hand's hint goes by itself after this long. */
-const HAND_HINT_MS = 9000;
+/** These two go by themselves after this long. */
+const HINT_MS: Partial<Record<Hint, number>> = { cross: 6000, hand: 9000 };
 /** The keys, by where they are on the keyboard: a piece each, as the tray has them, and a card each. */
 const PIECE_KEYS = ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9", "Digit0", "Minus", "Equal"];
 const CARD_KEYS = ["KeyQ", "KeyW", "KeyE", "KeyR", "KeyT"];
@@ -70,28 +70,6 @@ const MOVES: Record<"no" | "hit" | "lit", [Keyframe[], number]> = {
   lit: [[{ filter: "brightness(1.9)" }, { filter: "none" }], 260],
 };
 const nudge = (el: Element | null | undefined, move: keyof typeof MOVES): void => void el?.animate(...MOVES[move]);
-
-/** A piece's figure, as big as its box. */
-function Fig({ piece, ready }: { piece: PieceId; ready: boolean }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useLayoutEffect(() => {
-    const c = ref.current;
-    if (!c || !ready) return;
-    const draw = () => {
-      const px = Math.round(Math.min(c.offsetWidth, c.offsetHeight) * Math.min(3, devicePixelRatio || 1));
-      if (!px) return;
-      c.width = c.height = px;
-      // (Its face to us. No piece reaches more than 48 of the drawing's pixels over its feet or 8 under them, so 60 hold any of them whole with a little room.)
-      const scale = px / 60;
-      drawFigure(c.getContext("2d")!, { kind: piece, side: 0, state: "walk", t: 0, px: ART * scale, x: px / 2, y: 50 * scale, up: false, wind: 0 });
-    };
-    draw();
-    const sized = new ResizeObserver(draw);
-    sized.observe(c);
-    return () => sized.disconnect();
-  }, [piece, ready]);
-  return <canvas ref={ref} class="rb-fig" aria-hidden="true" />;
-}
 
 const clockText = (steps: number): string => {
   const s = Math.max(0, Math.ceil((steps * TICK_MS) / 1000));
@@ -364,14 +342,15 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
   // The next hint not seen yet, once the battle is on and the last one was followed.
   useEffect(() => {
     if (phase !== "on" || hint || still) return;
-    const next = (["tap", "aim", "hand", "card"] as const).find((h) => !seenHints().includes(h) && (h !== "hand" || stopped) && (h !== "card" || CARDS));
+    const next = (["tap", "cross", "aim", "hand", "card"] as const).find((h) => !seenHints().includes(h) && (h !== "hand" || stopped) && (h !== "card" || CARDS));
     if (!next) return;
-    const t = setTimeout(() => setHint(next), next === "tap" ? 300 : next === "hand" ? 600 : 2500);
+    const t = setTimeout(() => setHint(next), next === "tap" || next === "cross" ? 300 : next === "hand" ? 600 : 2500);
     return () => clearTimeout(t);
   }, [phase, hint, stopped]);
   useEffect(() => {
-    if (hint !== "hand") return;
-    const t = setTimeout(() => done("hand"), HAND_HINT_MS);
+    const ms = hint && HINT_MS[hint];
+    if (!ms) return;
+    const t = setTimeout(() => done(hint), ms);
     return () => clearTimeout(t);
   }, [hint]);
 
@@ -534,7 +513,7 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
             {note.text}
           </div>
         )}
-        {hint && phase === "on" && <div class={`rb-hint ${hint}`}>{hint === "tap" ? (mouse ? WORDS.hintTapMouse : WORDS.hintTap) : hint === "aim" ? (mouse ? WORDS.hintAimMouse : WORDS.hintAim) : hint === "hand" ? WORDS.hintHand : WORDS.hintCard}</div>}
+        {hint && phase === "on" && <div class={`rb-hint ${hint}`}>{hint === "cross" ? WORDS.hintCross(PIECE_NAME[picked], unitDef(run.battle, 0, picked).points) : hint === "tap" ? (mouse ? WORDS.hintTapMouse : WORDS.hintTap) : hint === "aim" ? (mouse ? WORDS.hintAimMouse : WORDS.hintAim) : hint === "hand" ? WORDS.hintHand : WORDS.hintCard}</div>}
         {risen && phase === "on" && (
           <div class="rb-over level">
             <div key={risen} class={`rb-count ${risen === WORDS.go ? "go" : "level"}`}>{risen}</div>
@@ -653,7 +632,7 @@ function OneBattle({ decks, skill, onBack, onEnd, still, again }: RushBattleProp
               {mouse && <span class="rb-key">{KEY_NAMES[i]}</span>}
               <span class="rb-name">
                 {name}
-                <b class="rb-worth">+{d.points}</b>
+                {!ONE_NUMBER && <b class="rb-worth">+{d.points}</b>}
               </span>
             </div>
           );

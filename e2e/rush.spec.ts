@@ -165,6 +165,22 @@ test("the keys: a number sends its piece, Space the lit one, and held down each 
   await expect.poll(() => mine(page)).toEqual([{ kind: second, x: 4500 }, { kind: second, x: 5500 }]);
 });
 
+test("the Pieces page, from the start page: all twelve, each whole in its box, and Back", async ({ page }) => {
+  await page.goto("/rush");
+  await page.getByRole("button", { name: /^Pieces/ }).click();
+  const rows = page.locator(".rk-piece");
+  await expect(rows).toHaveCount(12);
+  const wrong = await rows.evaluateAll((all) =>
+    all.flatMap((row) => {
+      const box = row.getBoundingClientRect();
+      return [...row.querySelectorAll<HTMLElement>("h2 > *, p, .rk-foe, .rk-pic")].filter((el) => el.getBoundingClientRect().right > box.right || el.getBoundingClientRect().bottom > box.bottom).map((el) => `${(row as HTMLElement).dataset.piece}: ${el.className || el.textContent}`);
+    }),
+  );
+  expect(wrong).toEqual([]);
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+});
+
 test("an admin's home keeps Auto chess's card until Rush has been opened on the device", async ({ page }) => {
   await asAdmin(page);
   await page.goto("/?nolanding");
