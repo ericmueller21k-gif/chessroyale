@@ -450,8 +450,12 @@
   font: 600 12px/1.35 Archivo, sans-serif;
   color: #6b6455;
 }
-/* The map button (the street town; TownChatTools.tsx): a folded map, its sheet green while the minimap shows, gray while it's off; greyed
-   inside a building. */
+/* Your pawn, dressed (the town's first button, your inventory; TownChatTools.tsx). A little smaller than the side menu's, whole in its button. */
+.town-pawn .fd-pawn-ring {
+  width: 30px;
+  height: 30px;
+}
+/* The dungeon's map button (TownChatTools.tsx DungeonTools): a folded map. */
 .tm-btn-icon {
   display: block;
 }

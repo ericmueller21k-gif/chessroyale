@@ -3983,7 +3983,7 @@ export function App() {
             <TownPage
               framed={townFramed}
               layer={layer}
-              pages={{ quests: townNav.quests, shop: townNav.shop, friends: townNav.friends }}
+              pages={{ inventory: townNav.inventory!, quests: townNav.quests, shop: townNav.shop, friends: townNav.friends }}
               // (Out of the town while your party's floor is on its way in: out of the floor too.)
               askLeave={match ? (dest, go) => askLeave(dest, () => (leave(), go())) : askLeave}
               seat={townSeat}

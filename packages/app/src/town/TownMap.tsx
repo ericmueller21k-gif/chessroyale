@@ -8,7 +8,7 @@
  * the park's icon walks you to the park (Nov 27); the shop (Dec 17) is a block as the homes are, and on the large map the bar's shop bag
  * in a ring, a tap on it walking you to the shop's door (`onHome("shop")`). While the Holiday Dungeon is open (Dec 18, `dungeon`:
  * dungeon-gate.ts) the large map marks its gate with a wreath in a ring, a tap on it walking you to the gate (`onHome("dungeon")`).
- * The map button in the town's icon row (TownChatTools) turns it off and on (per device; on by default). Street town only.
+ * Town settings' Map switch (TownChatTools) turns it off and on (per device; on by default). Street town only.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { OnTop } from "../back-steps.ts";

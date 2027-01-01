@@ -441,12 +441,19 @@ test("the minimap: on by default at the top right, your dot moving with you and 
   await expect.poll(async () => (await dot(page)).deg, { timeout: 3000 }).toBe(90);
   expect((await cam(page)).base, "the arrow locked east in").toBe(90);
 
-  // The button: off hides it (and its box goes, so the chips may use the corner), remembered on this device; on brings it back.
-  const btn = page.getByRole("button", { name: "Map", exact: true });
-  await expect(btn).toHaveAttribute("aria-pressed", "true");
-  await btn.click();
+  // Town settings' switch: off hides it (and its box goes, so the chips may use the corner), remembered on this device; on brings it back.
+  const turn = async (from: boolean) => {
+    await page.getByRole("button", { name: "Town settings", exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: "Town settings" });
+    const map = sheet.getByRole("switch", { name: "Map" });
+    await expect(map).toBeChecked({ checked: from });
+    await map.click();
+    await expect(map).toBeChecked({ checked: !from });
+    await sheet.getByRole("button", { name: "Close" }).click();
+    await expect(sheet).toHaveCount(0);
+  };
+  await turn(true);
   await expect(small).toHaveCount(0);
-  await expect(btn).toHaveAttribute("aria-pressed", "false");
   // (Nov 25, round 2: the reload is a repeat visit, its pictures from whole pages, each empty until something reads it. Since Nov 28
   // every visit's are: the build's baked files, town/baked.ts.)
   type Kept = { __townPaint: () => { pictures: { baked: boolean } } };
@@ -467,7 +474,7 @@ test("the minimap: on by default at the top right, your dot moving with you and 
       { timeout: 5000, message: "every chip shown has its face drawn" },
     )
     .toMatch(/^([1-9]\d*) of \1$/);
-  await page.getByRole("button", { name: "Map", exact: true }).click();
+  await turn(false);
   await expect(small).toBeVisible();
 
   // A tap opens it large in the middle: the whole town, every boss home with its portrait, the Colosseum and the park, each with its name.
