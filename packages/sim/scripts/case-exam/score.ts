@@ -119,7 +119,7 @@ export function calibrated(all: readonly Sitter[], g: Upto, share: number, from:
 
 /** What the director set (Dec 31): each mark, whether it's met, and the numbers behind it. */
 export interface Marks {
-  /** Kinds only the exam has, the spikes (Eric's), and the light users who count neither way. */
+  /** Kinds only the exam has, the spikes (Eric's), and the kinds shown that count neither way. */
   kept: readonly string[];
   spikes: readonly string[];
   light: readonly string[];
@@ -128,12 +128,25 @@ export interface Marks {
 }
 export const MOST: Record<Upto, number> = { 30: 0.005, 60: 0.012, 90: 0.015 };
 
+/** Every kind's own row: how many engine users, from how many people's games, and the catch after 30, 60 and 90 games. */
+export function rows(all: readonly Sitter[], m: Pick<Marks, "light">): string[] {
+  const pct = (x: number) => `${(100 * x).toFixed(0)}`;
+  return [...new Set(all.flatMap((x) => (x.kind === null ? [] : [x.kind])))].sort().map((kind) => {
+    const s = all.filter((x) => x.kind === kind);
+    const at = GAMES.map((g) => {
+      const c = gain(s, g, 1);
+      return c.n ? `${g} games ${pct(c.today)} to ${pct(c.reader)}% of ${c.n}` : `${g} games nobody`;
+    });
+    return `${kind}${m.light.includes(kind) ? " (counts neither way)" : ""}: ${s.length} engine users from ${new Set(s.map((x) => x.base)).size} people; ${at.join(", ")}`;
+  });
+}
+
 export function marks(all: readonly Sitter[], m: Marks): { mark: string; met: boolean; seen: string }[] {
   const out: { mark: string; met: boolean; seen: string }[] = [];
   const add = (mark: string, met: boolean, seen: string) => void out.push({ mark, met, seen });
   const pts = (x: number) => (100 * x).toFixed(0);
   // (The random draw alone: the extras have their own rows.)
-  const drawn = all.filter((x) => x.kind !== null || x.weight > 0);
+  const drawn = all.filter((x) => (x.kind !== null ? !m.light.includes(x.kind) : x.weight > 0));
   for (const g of GAMES) {
     const h = honest(drawn, g);
     if (!h.n) add(`honest, ${g} games`, false, "nobody with that many games");

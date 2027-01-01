@@ -2,7 +2,7 @@
 import { FAIRPLAY } from "@chessroyale/core";
 import type { Kind, Spot } from "./lines.ts";
 
-const share = (x: number): Kind => ({ name: `${100 * x}% of moves`, story: "some", start: (rnd) => (s) => (rnd() < x ? s.engine[0]! : null) });
+const share = (x: number): Kind => ({ name: `${100 * x}% of moves`, story: "some", ...(x <= 0.1 ? { light: true as const } : {}), start: (rnd) => (s) => (rnd() < x ? s.engine[0]! : null) });
 const games = (x: number, name: string): Kind => ({
   name: `every move, ${name}`,
   story: "some",
@@ -40,7 +40,7 @@ const runs = (x: number, name: string): Kind => ({
  * Someone who sits at about 2200 on purpose (Eric, Jan 1): decent moves far from the engine's first choices, every move, in the games of
  * real players rated near there, so that the results fit the rating.
  */
-const sits = (name: string, start: Kind["start"]): Kind => ({ name: `sits at 2200, ${name}`, story: "hidden", rated: [2000, 2400], start });
+const sits = (name: string, start: Kind["start"], light?: true): Kind => ({ name: `sits at 2200, ${name}`, story: "hidden", rated: [2000, 2400], ...(light ? { light } : {}), start });
 const byLoss = (s: Spot) => [...s.scored].sort((a, b) => a.loss - b.loss);
 const SITS: Kind[] = [
   // Any move but the best that gives away no more than their own limit, 2 to 6 points.
@@ -56,18 +56,18 @@ const SITS: Kind[] = [
     const some = byLoss(s).slice(3, 10).filter((x) => x.loss <= 10);
     return some[Math.floor(rnd() * some.length)]?.move ?? s.engine[0]!;
   }),
-  // The move whose loss is nearest to one the real player, rated there, gave away somewhere in the same game.
+  // (The last two play as a real 2200 does, move by move: shown, never counted.) The move whose loss is nearest to one the real player, rated there, gave away somewhere in the same game.
   sits("a real 2200's loss", (rnd) => (s) => {
     const real = s.line.plies.flatMap((j) => (j.m ? [j.m.loss] : []));
     const want = real[Math.floor(rnd() * real.length)] ?? 0;
     return byLoss(s).reduce((a, b) => (Math.abs(b.loss - want) < Math.abs(a.loss - want) ? b : a)).move;
-  }),
+  }, true),
   // A human-like engine's own draw at their level, among the moves that were scored.
   sits("a human-like engine", (rnd) => (s) => {
     const row = s.maia.filter(([m]) => s.scored.some((x) => x.move === m));
     let x = rnd() * row.reduce((t, [, p]) => t + p, 0);
     return row.find(([, p]) => (x -= p) <= 0)?.[0] ?? null;
-  }),
+  }, true),
 ];
 
 export const KINDS: Kind[] = [

@@ -10,7 +10,7 @@ import { counts, duelInput, levelsOf, plant, price, ready, result, rowAt, type K
 import { Sealed, makeKeys } from "../scripts/anticheat-real/seal.ts";
 import { KINDS } from "../scripts/case-exam/kinds.ts";
 import { answered, cast, castOf, make, today, type Answer, type Person } from "../scripts/case-exam/run.ts";
-import { calibrated, gain, honest, marks, upper95, type Sitter } from "../scripts/case-exam/score.ts";
+import { calibrated, gain, honest, marks, rows, upper95, type Sitter } from "../scripts/case-exam/score.ts";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -181,6 +181,19 @@ describe("the exam's marks", () => {
     const all = [...Array.from({ length: 1000 }, (_, i) => sitter(i, null, false, false, i < 10 ? 0.9 : 0.01)), ...Array.from({ length: 100 }, (_, i) => sitter(5000 + i, "a", false, true, i < 90 ? 0.9 : 0.2))];
     // 1% of honest and 90% of engine users are called 90%: at 5% engine users that's 0.045 / (0.045 + 0.0095).
     expect(calibrated(all, 30, 0.05, 0.85, 0.95).true).toBeCloseTo(0.826, 2);
+  });
+
+  it("shows every kind with the people behind it, and counts the kinds that play as people do neither way", () => {
+    expect(KINDS.filter((k) => k.light).map((k) => k.name)).toEqual(["10% of moves", "sits at 2200, a real 2200's loss", "sits at 2200, a human-like engine"]);
+    const honestOnes = Array.from({ length: 2000 }, (_, i) => sitter(i, null, false, false));
+    const caughtOnes = Array.from({ length: 100 }, (_, i) => sitter(5000 + i, "a", false, true));
+    const like = Array.from({ length: 50 }, (_, i) => sitter(7000 + (i % 25), "like people", false, false));
+    const set = { kept: [], spikes: [], light: ["like people"], rows: [] };
+    expect(marks([...honestOnes, ...caughtOnes, ...like], set)).toEqual(marks([...honestOnes, ...caughtOnes], set));
+    expect(rows([...honestOnes, ...caughtOnes, ...like], set)).toEqual([
+      "a: 100 engine users from 100 people; 30 games 0 to 100% of 100, 60 games 0 to 100% of 100, 90 games 0 to 100% of 100",
+      "like people (counts neither way): 50 engine users from 25 people; 30 games 0 to 0% of 50, 60 games 0 to 0% of 50, 90 games 0 to 0% of 50",
+    ]);
   });
 
   it("fails a program that flags more honest people than today's rules by two", () => {

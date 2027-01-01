@@ -161,6 +161,8 @@ export interface Kind {
   story: "every" | "some" | "spikes" | "hard" | "hidden";
   /** Planted only in games of players rated from and to here (their first game's rating). */
   rated?: readonly [from: number, to: number];
+  /** Its row is always shown, but it counts neither way toward the marks (the director, before the exam was locked). */
+  light?: true;
   start(rnd: () => number): (s: Spot) => string | null;
 }
 

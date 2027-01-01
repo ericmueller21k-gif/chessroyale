@@ -21,7 +21,7 @@ import { unseal } from "../anticheat-real/seal.ts";
 import { KINDS } from "./kinds.ts";
 import type { Played } from "./played.ts";
 import { duelInput, plant, ready, type Kind, type Line } from "./lines.ts";
-import { GAMES, honest, marks, gain, type Reading, type Sitter, type Upto } from "./score.ts";
+import { GAMES, honest, marks, gain, rows, type Reading, type Sitter, type Upto } from "./score.ts";
 
 /** The player table's row (anticheat-people/plan.ts `table`, one sealed line), what the exam uses of it. */
 export interface Person {
@@ -238,8 +238,10 @@ async function main(): Promise<void> {
     }));
     const sitters = everybody.filter((s) => !s.tags.includes(PLAYED));
     const kept = (v.kept ?? "").split(",").filter(Boolean);
+    const light = KINDS.filter((k) => k.light).map((k) => k.name);
     const spikes = KINDS.filter((k) => k.story === "spikes").map((k) => k.name);
-    for (const m of marks(sitters, { kept, spikes, light: ["10% of moves"], rows: ["new", "improver", "prepared", "strong"] })) console.log(`${m.met ? "met " : "MISS"}  ${m.mark}: ${m.seen}`);
+    for (const m of marks(sitters, { kept, spikes, light, rows: ["new", "improver", "prepared", "strong"] })) console.log(`${m.met ? "met " : "MISS"}  ${m.mark}: ${m.seen}`);
+    for (const line of rows(sitters, { light })) console.log(line);
     const third = new Set(answers.filter((x) => x.alt).map((x) => x.p));
     for (const g of GAMES) {
       const [h, same] = [honest(sitters.filter((s) => s.weight > 0), g), honest(sitters.filter((s) => third.has(s.p)), g)];
@@ -251,7 +253,7 @@ async function main(): Promise<void> {
       const [h, c] = [honest(band, 30), gain(band, 30)];
       console.log(`${name}: honest ${h.reader} of ${h.n} (today's ${h.today}); catch ${(100 * c.today).toFixed(0)} to ${(100 * c.reader).toFixed(0)}% of ${c.n}, gain ${(100 * c.low).toFixed(0)} to ${(100 * c.high).toFixed(0)}`);
     }
-    const whole = everybody.filter((s) => s.tags.includes(PLAYED));
+    const whole = everybody.filter((s) => s.tags.includes(PLAYED) && !light.includes(s.kind ?? ""));
     if (whole.length) {
       const [h, c] = [honest(whole, 30), gain(whole, 30)];
       console.log(`whole games played out: honest ${h.reader} of ${h.n} (today's ${h.today}); catch ${(100 * c.today).toFixed(0)} to ${(100 * c.reader).toFixed(0)}% of ${c.n}, gain ${(100 * c.low).toFixed(0)} to ${(100 * c.high).toFixed(0)}`);
