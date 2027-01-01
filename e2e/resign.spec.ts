@@ -1,5 +1,5 @@
 import { devices, expect, type Browser, type Page } from "@playwright/test";
-import { named, test, asSignedIn, bossAloneFromHome, createLobbyFromHome, endGaps, openBossRaid, openPlayWithFriends, pickMode, startBotLevel } from "./helpers.ts";
+import { named, test, asSignedIn, bossAloneFromHome, createLobbyFromHome, endGaps, openBossRaid, openPlayWithFriends, pickMode, pickMove, soloFromHome, startBotLevel, submitMove } from "./helpers.ts";
 import { phase } from "./boss-battle.ts";
 
 /**
@@ -310,6 +310,38 @@ test("online boss raid: one resigns, a bot takes the seat, the other plays on (a
   await expect.poll(() => b.evaluate((k) => (window as any).match.key !== k, key), { timeout: 120_000, intervals: [1000] }).toBe(true);
   expect(await phase(b)).not.toBe("results");
   expect(await b.evaluate(() => (window as any).match.isHost)).toBe(true);
+});
+
+test("cut from a bots' 50 v 50, a double tap on Skip to your result shows the result: Play again comes up under it and takes no tap yet (Dec 31)", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  // (One move of yours, then none, so an early cut takes you: with a judged move the result fills the screen, Play again where Skip was.)
+  await page.goto("/?debug&pace=quick&mode=crowd&rounds=1&clock=6&afk=0&augments=0");
+  await soloFromHome(page);
+  await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+  await submitMove(page, pickMove(await page.evaluate(() => (window as any).match.phase.board.fen as string)));
+  const skip = page.getByRole("button", { name: "Skip to your result" });
+  await skip.waitFor({ timeout: 2 * 60_000 });
+  const b = (await skip.boundingBox())!;
+  // (The second tap, the moment the result's buttons are on the page, whatever is there then.)
+  await page.evaluate(([x, y]) => {
+    const w = window as unknown as { __tapped: string | null };
+    w.__tapped = null;
+    const look = () => {
+      if (!document.querySelector(".results .actions")) return void requestAnimationFrame(look);
+      const on = document.elementFromPoint(x, y)?.closest("button");
+      on?.click();
+      w.__tapped = on?.textContent ?? "";
+    };
+    look();
+  }, [b.x + b.width / 2, b.y + b.height / 2] as const);
+  await skip.click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __tapped: string | null }).__tapped), "the second tap is on Play again, or this checks nothing").toBe("Play again");
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId("es-title")).toHaveText(/^Out at move \d+$/);
+  // A moment later it's a button like any other.
+  await page.locator(".results .actions").getByRole("button", { name: "Play again" }).click();
+  await expect(page.getByTestId("es-title")).toHaveCount(0);
 });
 
 test("cut from an online 50 v 50, then Leave: the confirm says what you earned comes when the match ends, and home shows it once it's paid", { tag: "@phone-only" }, async ({ page }) => {

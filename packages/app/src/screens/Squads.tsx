@@ -24,6 +24,7 @@ import { COMPUTER_LAYOUT, CROWD_FRAME, FlagIcon, GAME_MENU, MatchMenu, type Matc
 import { BoardFoot } from "../board-foot.ts";
 import { ReplayButton } from "../components/MoveReplay.tsx";
 import { useGameRank, useGameXp } from "../components/XpResult.tsx";
+import { markXpFilled } from "../xp.ts";
 import { modeRankChange, modeRankLine, squadsOthersReal, yourModeRank } from "../ranked.ts";
 import { EndHeadline, EndRewards } from "../components/EndScreen.tsx";
 import { XP_NONE_LINES } from "@chessroyale/core";
@@ -312,12 +313,13 @@ function SquadsXp({ client, middle }: { client: SquadsClient; middle?: () => Com
   const test = !!client.lobby?.test;
   const ask = { code: test ? null : client.code };
   const xp = useGameXp(client.placed ?? client, ask);
+  if (xp && client.backAtEnd) markXpFilled(xp);
   // (Your Squads rank's row (Eric, Dec 13: mockup B on every end page), decided as the card first draws so the plate keeps its size: a real
   // lobby, signed in. A rank still waiting on the other squads shows still, and stays still when it comes after the bars have run: it never
   // counts late. SquadsRank's line says what changed.)
   const rank = useGameRank(client.placed ?? client, ask);
   const [row] = useState(() => !test && !!yourModeRank("squads"));
-  const waited = useRef(false);
+  const waited = useRef(client.backAtEnd);
   if (rank?.waiting) waited.current = true;
   const rp = row ? { change: waited.current ? null : modeRankChange(rank), now: rank?.rank ?? yourModeRank("squads")?.rank ?? null } : undefined;
   // (The end screen's rewards (Nov 20): the same grant on the knocked-out card and then the results plays once: the second shows its end.)
@@ -390,7 +392,8 @@ function SquadsBracketPhase({ client, actions }: { client: SquadsClient; actions
   const computer = useMedia(COMPUTER_LAYOUT);
   const lobby = client.lobby!;
   const mine = client.mySquad;
-  const placed = client.placed && client.placed.placement !== 1 ? client.placed : null;
+  // (Once your last match's last move has been shown.)
+  const placed = client.placed && client.placed.placement !== 1 && !client.landing((m) => client.sideIn(m) !== null) ? client.placed : null;
   const current = mine ? [...client.matches.values()].find((m) => m.state !== "over" && m.sides.some((s) => s.squadId === mine.id)) : undefined;
   const live = !!current;
   // Between matches (none on, or the next one's intro): the last match's token breakdown.
@@ -535,9 +538,9 @@ export function SquadsScreen({ client, actions }: { client: SquadsClient; action
   const body =
     lobby.phase === "vote" && client.vote ? (
       <SquadsVote client={client} vote={client.vote} onLeave={actions.onHome} exit={exit} />
-    ) : lobby.phase === "results" ? (
+    ) : lobby.phase === "results" && !client.landing((m) => m.round === 2) ? (
       <SquadsResults client={client} actions={actions} />
-    ) : lobby.phase === "bracket" ? (
+    ) : lobby.phase === "bracket" || lobby.phase === "results" ? (
       <SquadsBracketPhase client={client} actions={actions} />
     ) : (
       <div class="screen center">
