@@ -17,6 +17,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Jan 1, 01:52Z.** #2006 opened: the contact form and "Needs you" (5b7305890, full-e2e). Reviewer says SHIP; /contact looked at in all 8 sizes, light and dark. Leftovers A, B, C of the review go into the author's next change to contact.ts (on top of control-needs-rows.patch), sent as a patch before the pause.
+  - fair-reviews: the author is merging main and pushing once, then session_01JuCWRuFWNtWLM5edQDjmAB looks, then the PR.
 - **Jan 1, 01:50Z.** Cup prize hold (b17d3e026): ship after two small fixes, both decided (the card says both totals whenever paid plus due is over the table; the difference can be paid more than once, the target in the key). Then session_01JuCWRrwP9ohU3gkVzk8btU looks at those two only, then the PR.
   - Opening check's first real numbers are in and told to Eric: notes/briefs/opening-check.md, last section.
 - **Jan 1, ~01:50Z.** Control Room part 2: reviewer says SHIP (archived). The author adds two small fixes and the key-size sheet of two screens, pushes once; PR after #2004 merges, no third look.
