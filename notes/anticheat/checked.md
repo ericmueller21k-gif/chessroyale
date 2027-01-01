@@ -53,7 +53,8 @@ The same people and games, with Maia asked again at another level:
 | 400 higher | 0 / 0 | 2.2 / 8.6 | 7 / 92 |
 
 - Nobody honest goes over at any level.
-- The new reading leaves honest people less room than today's, and least where a level is too high. The lane has been asked why.
+- The new reading leaves honest people less room than today's, and least where a level is too high. On these people it comes from the "which good move" part (3.7 without it, 7.0 with it, at 400 higher): a stronger Maia is surer which good move to play, so a person who picks another one looks less human. It is probably one person's one game.
+- **New accounts** are read at their rating plus 2 deviations, so they're the ones read too high. Nobody has tested that kind. I'd do it before the new reading ever counts.
 - A rating 400 too high hides engine users: today's check finds 7 per 1,000 of the 40% users, not 33.
 
 ## Prepared openings: the guard doesn't cover the agreed worst case
