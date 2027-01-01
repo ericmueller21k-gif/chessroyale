@@ -17,6 +17,13 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Jan 1, 01:40Z.** Main ec2607d7d (#1995 merged on its own green). #1997 conflicts with it (uci.ts): session_01JuCWRw4sDP5AffUKfTMS5u merges main and pushes.
+  - **THE OPENING CHECK (Eric, 01:30 to 01:38Z), brief notes/briefs/opening-check.md:** O1 session_01JuCWRvw8doRqoRv6uGwf2j (claude/opening-check-honest), O2 session_01JuCWRunJJ1aj2nCnRY216b (claude/opening-check-weaker), O3 session_01JuCWRtc7qDU2HwmiyXSkFC (claude/opening-check-play). Weight: own moves of this game first, then own proven openings, then popular ones. Low ranks: both have it on; from about Radiant (2200): one is enough, the other told before the game. Then a tutorial step with real numbers. Meant for the person with a second monitor, not for programs that play by themselves.
+  - #2005 opened: the two checks to play against a bot, with the bench (claude/opt-in-checks 32f6c17db). On green: merge, live look at /bench, send Eric the link hunchess.com/bench ("Try an extra check", bottom of the page).
+  - Contact form 5b7305890 with its reviewer session_01JuCWRvUaDhAJMXjgPESVms; then open with notes/pr-body-contact-form.md, full-e2e.
+  - 1 v 1 guard: hard moments apart at 55 to 1; way out 4 games and 30 moves; look after 20 games; the lock in its own PR after the deep numbers.
+  - Archived only to free slots, unarchive when needed: climb tutorial session_01JuCWRtHYNna31GhPyPDvU3, decoy session_01JuCWRrwwPNnJ21BazENsFt, Control Room 1 session_01JuCWRskgVmYPDb8XeWqqb4, exam session_01JuCWRsb82UXtJx5iJxaQgE, people's reviewer session_01JuCWRsnyfTRwbwxjM1JLQ5 (had only just started; the branch has one commit more since d1f8e3503).
+  - Season helper's full seasons wait: I dispatch them after the pause.
 - **Jan 1, 01:32Z.** Main 4433d5c13 (#1996 live, pages look ok). Pause at 02:40Z / 02:57Z as scheduled (two scheduled messages).
   - Eric (01:21Z): odd openings followed by engine play deserve a look more than memorized ones. Ideas helper session_01JuCWRsQqeitAY9iJ8E9GAB is measuring it (1 v 1, logged only if it helps). Today: first 4 moves a side never count; 1 v 1 theory never counts; 50 v 50 leaves out only the first 4.
   - Opened: #2003 the 50 v 50 limit (0ece96ebc), #2004 the Control Room's guard (78be1dc1b), both full-e2e, reviewers SHIP.
