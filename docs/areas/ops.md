@@ -491,6 +491,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     waited `JUDGE_REPLAY.alertHours` (12), and one when checks expire unreplayed (at most hourly); the morning digest's line "Judges'
     replays: N waiting, the oldest X h, M dropped unreplayed in 24 h". Drops are noted in D1 `meta` "judge_replays_dropped" (two days).
     Move the host to `standard-3` at the first expired check, or the oldest past about 6 hours at the digest two days running.
+    **A deploy that changes the judge's engine build goes out just after midnight UTC**, when the day's checks reset, so tabs opened before
+    it have loaded again before the checks run out: with them spent, a job nobody's build can be checked on fails closed (kept on purpose).
   - **Run it:** `npx tsx scripts/residents/run.ts [--base https://hunchess.com] [--accounts 200] [--target-online 30] [--hours 0]
     [--modes 1v1] [--flat]`. The live site takes the residents' Access service token from `CF_ACCESS_CLIENT_ID` and
     `CF_ACCESS_CLIENT_SECRET` (headers on every request and socket, never printed); its client ID must be the one
