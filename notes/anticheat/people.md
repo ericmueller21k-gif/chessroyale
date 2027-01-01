@@ -2,7 +2,7 @@
 
 Newest first. Counts only: never a name, a game link or which random number belongs to whom. Code: `packages/sim/scripts/anticheat-people/` (`find.ts` finds, `plan.ts` chooses, `score.ts` judges).
 
-## Jan 1, 01:15Z: part 1 is on GitHub's runners
+## Jan 1, 01:07Z: part 1 is on GitHub's runners
 - **Drawn:** 113,182 players kept from the month, 46,388 of them with 30 or more games. 5,982 drawn and looked up on Lichess on Jan 1; the marked, closed and missing ones are out of the honest sets.
 - **Honest people by set:** learn about 1,018, choose about 921, exam up to 3,646 (a few fewer as used players are taken out).
 - **Choose is smaller for everyone else: 671 people.** 250 drawn at random are kept for one clean test of the 50 v 50 rule (the director's yes, Jan 1), sealed to the crowd helper's key alone and scored only once their frozen rule is pushed. The set `kept` in `plan.ts`: no other part or table includes them. 546 of the 671 come in the plain part, the other 125 in the mixed part.
