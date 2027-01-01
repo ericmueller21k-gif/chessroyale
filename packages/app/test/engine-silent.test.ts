@@ -6,7 +6,7 @@ import { enginePool, engineSpeed, ownEngine, withSpares } from "../src/engine.ts
 import { onCrash } from "../src/problems.ts";
 import { SoloMatch, loadOpenings } from "../src/solo.ts";
 import { SquadsClient } from "../src/squads.ts";
-import { FloorPlay, type KeptGame } from "../src/tower.ts";
+import { FloorPlay, loadKept, type KeptGame } from "../src/tower.ts";
 import { TwoBoardMatch, soloBoard } from "../src/two-boards.ts";
 
 /**
@@ -349,6 +349,39 @@ describe("an engine silent once started afresh too", () => {
       expect(stands(m, kept)).toEqual(then);
       expect(kept.ended).toBe(0);
       m.dispose();
+    });
+
+    it("a tower floor, on your turn: the floor stays kept on the device, not lost on time, and a rejoin has the time that was left", async () => {
+      const on = await engines(3);
+      const m = new SoloMatch(on, "Ann", FLOOR, false, false);
+      m.tower = new FloorPlay({ v: 1, fight: "a1b2c3d4e5f6a7b8c9", floor: 2, bosses: floor.bossIds, settings: floor, beaten: [["moo"]] }, 0);
+      m.tower.begin();
+      m.start();
+      await until(() => m.phase.kind === "play", "your turn");
+      const move = pick(m);
+      await until(() => m.phase.kind === "boss", "his turn");
+      FakeWorker.none = true;
+      await until(() => m.phase.kind === "play", "your next turn");
+      await page();
+      expect(m.phase.kind).toBe("play");
+      const then = loadKept()!;
+      const left = (m.phase as { deadline: number }).deadline - Date.now();
+      expect(then.game!.turnMs).toBeGreaterThan(10_000);
+      await step(10 * 60_000);
+      (m as unknown as { goneAway(): void }).goneAway();
+      expect(loadKept()).toEqual(then);
+      expect(m.runner.boss!.result ?? null).toBeNull();
+      expect(crashes).toHaveLength(1);
+      m.dispose();
+      FakeWorker.none = false;
+      for (const e of on) giveUp(e);
+      const again = new SoloMatch(await engines(3), "Ann", FLOOR, false, false);
+      again.tower = new FloorPlay(then, 0);
+      void again.resume(then.game!);
+      await until(() => again.phase.kind === "play", "your turn again");
+      expect(Math.abs((again.phase as { deadline: number }).deadline - Date.now() - left)).toBeLessThan(1000);
+      expect(board(again).history[0]).toBe(move);
+      again.dispose();
     });
 
     for (const first of [0, 1])
