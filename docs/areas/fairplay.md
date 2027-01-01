@@ -531,7 +531,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   first, naming the player and what it does (`askButton`; the pressed button's `data-confirm`, else its form's). The 1 v 1 level shows one
   line, its numbers folded, and the games that were read come before those not checked yet.
 - **Emails:** a ban notice (the ban screen's line, with the admin's note if any), a ban lifted ("Sign in again to play online") and a
-  review cleared go to the player's sign-in address through Resend. An appeal turned down says to email support; neither email says solo stays open.
+  review cleared go to the player's sign-in address through Resend, from fairplay@; an answer to one goes to support@ (`reply_to`, Dec 31). An
+  appeal turned down says to email support; neither email says solo stays open.
 
 ## Open items
 
