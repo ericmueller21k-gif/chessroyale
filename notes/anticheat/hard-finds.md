@@ -5,7 +5,7 @@
 2. **The frozen rule passed on people it never saw.** After 25 games 0 of 160 unmarked people are over, and **38 of 160 real accounts that Lichess has marked since** are.
 3. **Over 100 games (115 people so far): 95% of simulated 20% users are found, and 2 of 115 honest people are ever over.** The other 102 people at about 02:20Z.
 4. The code is one pure, tested function: `goodMovesEvidence` in `packages/anticheat/src/hard-finds.ts`. Nothing reads it.
-5. Not done: its numbers fitted on our own judge's games. Without that, don't add it to the full file.
+5. On games our own judge has read it finds much less at 25 games (12% of 20% users), and little the ideas lane's Readers don't. So it isn't built; its start at move 15 is.
 
 ## Written before any result on the fresh people (01:22Z)
 The rule was chosen on the first 217 people at 25 games. It's now frozen and read once on people it never saw: about 160 unmarked and 160 that Lichess has marked since (any reason, not only engines), 25 games each.
@@ -27,6 +27,22 @@ The rule was chosen on the first 217 people at 25 games. It's now frozen and rea
 - It is the same size of sample with the same rating mix, drawn the same way: people with 30 or more evaluated games in the month.
 - Simulated users on these fresh people, from move 15, after every game: 20% users 46% by 25 games, 25% users 64%. On the first people it was 42% and 62%.
 
+## Tried on games our own judge has read (the ideas helper, 02:10Z)
+Fitted again on 160 people and read once on the others, 25 games, from move 15: 0 of 30 honest people over, **12% of 20% users and 28% of 30% users found**. Mostly the same look as the ideas lane's two Readers: either of them finds 44%, with mine added 45%. **So this reading isn't built.**
+**Its start at move 15 is:** honest people with 6 prepared moves fell from 16 and 22 of 30 over to 1 and 1, and both Readers get it.
+Its chances were right there too: said 2.9 / 7.4 / 12.4 / 19.9%, seen 2.2 / 6.2 / 13.5 / 19.9%.
+
+**Why 12% there and 33 to 38% here, at 25 games with one look?** Likely the moves read. Mine reads 9.1 a game from move 15. Dropping moves at random on my people (the first 217, simulated users, bar 3.0):
+
+| Moves read a game | 20% users | 30% users | Honest |
+|---|---|---|---|
+| 9.1 | 38% | 71% | 0% |
+| 6.8 | 27% | 60% | 0% |
+| 4.6 | 17% | 44% | 0.2% |
+| 3.0 | 14% | 29% | 0.5% |
+
+If that's the cause, what finds a steady 20% is **more moves read a game, or more games**, more than a better formula. To be confirmed: how many our own judge's games have.
+
 ## Do honest people stay near their level?
 217 real people of every rating. Hard: a person finds a good move there at most 1 time in 5. About 3.4 such positions a game at every rating.
 
@@ -40,7 +56,7 @@ The rule was chosen on the first 217 people at 25 games. It's now frozen and rea
 They do. A 20% user's middle is about 2.1 times at any length, so by 50 games most users are past the highest honest person.
 
 ## How fast does a user leave that range?
-Read after every game from the 10th, over the bar at any time. All judged moves from move 15 on, not only the hard ones: that finds more.
+**J3's own judge (a small search), simulated engine users.** Read after every game from the 10th, over the bar at any time. All judged moves from move 15 on, not only the hard ones: that finds more.
 
 | Engine on | 25 games | 50 games | Middle user found at | 50 games, bar 100 to 1 |
 |---|---|---|---|---|
