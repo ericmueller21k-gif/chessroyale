@@ -4,6 +4,13 @@ Kept on branch `claude/director-notes` so a container restart can't lose them (E
 killing us… it can be public in the GitHub"). The repo is public by Eric's choice; **revisit before launch** (move these
 notes to a private place or strip them). Never put a secret value here or anywhere in the repo.
 
+## The public repo is fine: never raise it again (Eric, Dec 31 and Jan 1)
+"No, you stop worrying about the … public GitHub … It doesn't matter … It will be private. We have to use a public one for now. Don't do it again."
+- All fair play work (numbers, settings, designs, what a check lasts, notes) is committed normally. Never hold it to messages, move it to Cloudflare
+  or a private place, or mention the repo being public to him.
+- "Players must never know X" means the text players read: the game, the Handbook, tutorials, the FAQ. Not code or notes.
+- Unchanged: no keys, passwords, tokens, real names or player emails in the repo.
+
 ## Remembering what Eric said (Eric, Dec 4: "I'm the human... that's what I'm leaning on you for")
 - **The notes are the memory, written as it happens.** Anything Eric says that might matter later (something he did, got,
   paid for or filed; a decision, rule or preference; something he'll do later): into the notes the same turn, before
