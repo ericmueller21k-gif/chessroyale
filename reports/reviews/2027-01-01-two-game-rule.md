@@ -85,3 +85,24 @@ happened; two engine games later they were pooled again, marked as a second pool
 
 Typecheck passed; 463 tests passed (anticheat, 1 v 1 detection, pool, queue, arrival, account data, Cup). Not run: e2e, the full suites, the
 real-games scripts.
+
+# Third look: the three leftovers' fixes (claude/gallant-hamilton-laoi45 at 354fffa1, 10:22Z)
+
+**Verdict: SHIP.** The Cup's card and `duelAround` meet correctly. Two rare cases are left, both small.
+
+- **The meeting:** the card gives `duelAround` a moment just before the first Cup game, so results before it lift the bar and no Cup game counts twice.
+  The card's bar was 14.6, as the live rule's, and stayed 14.6 after ten more games and a person's decision. No game, or one not settled, reads as nothing.
+- **Old numbers:** `lied` skips a shorter stored number. The server packs every number itself, so an app can't send a short one to avoid being caught.
+
+**Left over**
+1. **Locked games still lift the bar when the opponent was a resident or another locked player,** which is most of them. `judgeAsks` settles those at
+   once with `checked` NULL, and the SQL's `checked IS NULL` lets them in, as it must for cleared games. Eight wins while locked, then a person's
+   release: 9.6 against an ordinary player, still 14.6 against those two. Fix: `(checked IS NULL AND moves = '')`, since only a cleared game has no
+   moves. All 107 detection tests pass with it.
+2. **A ranked game can fall between two Cup games.** A player who misses a round is paused, and `inCupPlay` then allows ranked until they press I'm back.
+   With an honest ranked game between two engine-like Cup games the live rule said none and the card said "over" (16.18 against 9.6). It needs a prize
+   winner who missed a round and played ranked meanwhile. Fix: give the card the end times of their other ranked games between as `waiting`; at the
+   least, the comment saying it can't happen is wrong. A Cup over several evenings is fine (it's `running` throughout), and so is a player signed up
+   but not checked in, who has no Cup games.
+
+Checks: the server's typecheck passed; 222 tests passed (detection, pool, events and Cup). Not run: e2e, the full suites.
