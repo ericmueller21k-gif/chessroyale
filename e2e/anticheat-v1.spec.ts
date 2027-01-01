@@ -36,8 +36,9 @@ class World {
     console.log(`${String(Math.round((Date.now() - this.t0) / 1000)).padStart(5)}s  ${line}`);
   }
 
-  async start() {
-    await this.engines.start();
+  /** `engines`: how many score the devices' moves (one on CI, where a browser test runs beside this one). */
+  async start(engines?: number) {
+    await this.engines.start(engines);
     // (Our players' games alone: the list names every game waiting on this server.)
     this.helper = program(targetFrom(this.url, process.env), (id) => this.seen.has(id), this.deepNodes);
   }
@@ -129,7 +130,7 @@ class World {
 test("two accounts that play the engine's best moves are noticed after a game, moved to the silent pool as two games cross the bar, and from then meet only each other, off everyone's ladder; the honest two are never touched, and no answer tells anyone", async ({ request, baseURL }) => {
   test.setTimeout(12 * 60_000);
   const w = new World(request, baseURL!, 20_000);
-  await w.start();
+  await w.start(1);
   try {
     const [ada, wes, hal, kim] = [await w.player("Ada", "best", 1), await w.player("Wes", "best", 7), await w.player("Hal", 1500, 4), await w.player("Kim", 1500, 8)];
     // Game 1: noticed, and nothing more. Game 2: the two together cross the bar.
@@ -180,38 +181,45 @@ test("the long play-through: every kind of player, the lock, the way out and a W
   const w = new World(request, baseURL!, Number(process.env.DEEP || 50_000));
   await w.start();
   const DAY = 86_400_000;
-  /** Our games' clocks turned back a day (the day's three rated games a pair start again). */
+  /** A day passes for our players: every clock the rules read moves back together (games, the pool, the case, the notice). */
   const nextDay = async () => {
-    for (const p of w.players) await w.sql("UPDATE ranked_1v1_games SET started_at = started_at - ?, ended_at = ended_at - ? WHERE white_id = ?", DAY, DAY, p.id);
+    for (const p of w.players) {
+      await w.sql("UPDATE ranked_1v1_games SET started_at = started_at - ?1, ended_at = ended_at - ?1, fair_at = fair_at - ?1 WHERE white_id = ?2", DAY, p.id);
+      await w.sql("UPDATE anticheat_pool SET since = since - ?1, snap_at = snap_at - ?1, locked_at = locked_at - ?1 WHERE user_id = ?2", DAY, p.id);
+      await w.sql("UPDATE fairplay_cases SET opened_at = opened_at - ?1, updated_at = updated_at - ?1, decided_at = decided_at - ?1 WHERE user_id = ?2", DAY, p.id);
+      await w.sql("UPDATE fairplay_log SET at = at - ?1 WHERE user_id = ?2", DAY, p.id);
+      await w.sql("UPDATE fairplay_duel_noticed SET at = at - ?1 WHERE user_id = ?2", DAY, p.id);
+      await w.sql("UPDATE fairplay_duel SET at = at - ?1 WHERE user_id = ?2", DAY, p.id);
+    }
   };
   const cron = async () => expect((await request.get("/cdn-cgi/local/scheduled")).ok()).toBe(true);
   /** One cheater against two people in turn, until they're moved or have played `most` games. */
   const hunt = async (cheat: Player, people: Player[], most = 12) => {
-    let noticed = 0;
+    let [noticed, watched] = [0, 0];
     for (let n = 1; n <= most; n++) {
       await w.game(cheat, people[n % people.length]!);
       const s = await w.state(cheat);
       if (s.noticed && !noticed) noticed = n;
-      if (s.status !== "none") return w.say(`== ${cheat.name}: noticed after ${noticed}, ${s.status} after ${n}: ${s.reason}`);
+      if (s.status === "watch" && !watched) watched = n;
+      if (s.status === "pool") return w.say(`== ${cheat.name}: noticed after ${noticed}, pool after ${n}: ${s.reason}`);
     }
-    w.say(`== ${cheat.name}: ${noticed ? `noticed after ${noticed}` : "never noticed"}, not moved in ${most}`);
+    w.say(`== ${cheat.name}: ${noticed ? `noticed after ${noticed}` : "never noticed"}${watched ? `, at watch after ${watched}` : ""}, not moved in ${most}: ${(await w.state(cheat)).reason}`);
   };
   try {
     const people: Player[] = [];
     const names = ["Hal", "Ivy", "Joy", "Kim", "Lou", "Moe", "Ned", "Oz"];
     for (const [i, n] of names.entries()) people.push(await w.player(n, 1500, 20 + i));
     const [ada, bix, cyd, wes] = [await w.player("Ada", "best", 1), await w.player("Bix", "top3", 2), await w.player("Cyd", "second", 3), await w.player("Wes", "best", 7)];
-    await Promise.all([hunt(ada, people.slice(0, 2)), hunt(bix, people.slice(2, 4)), hunt(cyd, people.slice(4, 6)), hunt(wes, people.slice(6, 8))]);
+    const slower = Promise.all([hunt(bix, people.slice(2, 4)), hunt(cyd, people.slice(4, 6))]);
+    slower.catch(() => undefined);
+    await Promise.all([hunt(ada, people.slice(0, 2)), hunt(wes, people.slice(6, 8))]);
     for (const p of [ada, wes]) expect((await w.state(p)).status, p.name).toBe("pool");
-    await w.untouched(people);
 
     // Moved by mistake, as far as anyone can tell: from here Wes plays as a person does, against others in the pool, until the server lets go.
     wes.style = 1500;
-    const pooled = [ada, ...((await w.state(bix)).status === "pool" ? [bix] : [])];
     let out = 0;
     for (let n = 1; n <= 20 && !out; n++) {
-      if (n % (3 * pooled.length) === 0) await nextDay();
-      await w.game(wes, pooled[n % pooled.length]!);
+      await w.game(wes, ada);
       // (The deep check reads each pool game before anything is decided.)
       await expect
         .poll(async () => (await w.state(wes)).status !== "pool" || (await w.sql<{ n: number }>("SELECT COUNT(*) AS n FROM ranked_1v1_games WHERE server_wait > 0 AND (white_id = ?1 OR black_id = ?1)", wes.id))[0]!.n === 0, { timeout: 240_000, intervals: [1000] })
@@ -220,10 +228,10 @@ test("the long play-through: every kind of player, the lock, the way out and a W
     }
     w.say(`== ${wes.name}: ${out ? `out after ${out} pool games` : "still in after 20 pool games"}: ${(await w.state(wes)).reason}`);
     expect(out).toBeGreaterThan(0);
-    for (const p of pooled) {
-      const s = await w.state(p);
-      w.say(`== ${p.name}: ${s.status}${s.locked ? ", locked" : ""} after ${p.games.length} games: ${s.reason}`);
-    }
+    const sa = await w.state(ada);
+    w.say(`== ${ada.name}: ${sa.status}${sa.locked ? ", locked" : ""} after ${ada.games.length} games: ${sa.reason}`);
+    await slower;
+    await w.untouched(people);
     // Back with everyone: Wes meets a person at once, and a pooled player no more.
     const line = `${w.tag}out`;
     const met = await Promise.all([wes.search(line), people[0]!.search(line)]);
@@ -284,7 +292,8 @@ test("the long play-through: every kind of player, the lock, the way out and a W
     // A person signs it off on the admins' page: the honest winners are paid, the pooled ones' prizes wait, and the page says why.
     const boss = await w.player("Boss", 1500, 99);
     w.players.pop();
-    await w.sql("UPDATE users SET email = ? WHERE id = ?", `ops-admin-anticheat-v1-${test.info().project.name}@e2e.test`, boss.id);
+    // (An admin of this local server by its address, the fair play spec's: this run has the server to itself.)
+    await w.sql("UPDATE users SET email = ? WHERE id = ?", `ops-admin-fairplay-${test.info().project.name}@e2e.test`, boss.id);
     const html = await boss.text("GET", "/admin/events");
     for (const m of html.matchAll(/<b>Waits\.<\/b>[^<]*/g)) w.say(m[0]);
     const card = /action="\/admin\/events\/[^"]+\/signoff"[\s\S]*?name="prizes" value="([^"]*)"/.exec(html)![1]!.replaceAll("&quot;", '"').replaceAll("&amp;", "&");
