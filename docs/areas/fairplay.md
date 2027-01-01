@@ -496,9 +496,11 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
       | Toga II 3 | 39% | 13% | 29% | 46% |
       | Glaurung 2.2 | 34% | 5% | 21% | 27% |
 
-      Honest people: none of 835 pooled (the highest pair 3.1 against 9.6). Carried on to 100 games each, about 1.8 per 1,000 pooled wrongly by two
+      Honest people: none of the 835 who set the bars was pooled (the highest pair 3.1 against 9.6), nor any of 145 hard ones kept unseen and read
+      once on the frozen numbers (the highest −0.4): that alone fits a true rate of up to about 2 in 100 of such people. Carried on to 100 games each, about 1.8 per 1,000 pooled wrongly by two
       games and 1.6 by longer runs. **Limits:** those rates are a curve past what was seen, not a count, and 8 to 16 people stand for each hard
-      kind (opening experts, strong new accounts and improvers about 6 per 1,000 by two games). Only an engine on every move is measured.
+      kind (opening experts, strong new accounts and improvers about 6 per 1,000 by two games). **Kinds to watch** by the longer runs: premovers
+      (2.8 per 1,000 by two games, 4.6 by three to six) and very slow players (0.7, 2.5); the digest counts the two apart. Only an engine on every move is measured.
       Games past Maia's range aren't read here, nor ones under 4 readable moves (1 player in 11 has one in their first two).
     - **The fast path** (`fast`): one game's evidence over `fast.minCounted`+ moves, `fast.one` or more, or the newest two in a row
       `fast.two` or more: a review at once. An anchored game: a watch at its anchored level, a review at the top of their rating.

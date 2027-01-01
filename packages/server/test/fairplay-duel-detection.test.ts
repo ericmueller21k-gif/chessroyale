@@ -1118,8 +1118,11 @@ describe("the deep check on our residents' host (Dec 1, simplified; the #1126 re
       expect((await caseOf(s.sql, s.ann.id))?.status).toBe("pool");
       const pooled = await s.sql.first<{ reason: string }>("SELECT reason FROM fairplay_log WHERE user_id = ? AND action = 'pool'", s.ann.id);
       expect(pooled?.reason).toMatch(/^1 v 1: an engine's moves over 2 games in a row/);
-      expect(await duelDigestLine(s.sql, T0 + 20 * MIN)).toContain("The two-game rule moved 1 to the silent pool in the last day, 1 in all.");
-      expect(await duelDigestLine(s.sql, T0 + 3 * 1440 * MIN)).toContain("moved 0 to the silent pool in the last day, 1 in all.");
+      expect(await duelDigestLine(s.sql, T0 + 20 * MIN)).toContain("to the silent pool: in the last day 1 by two games and 0 by three to six, in all 1 and 0.");
+      expect(await duelDigestLine(s.sql, T0 + 3 * 1440 * MIN)).toContain("in the last day 0 by two games and 0 by three to six, in all 1 and 0.");
+      // (A longer run's reason, as the rule writes it, counts on its own.)
+      await s.sql.run("UPDATE fairplay_log SET reason = replace(reason, 'over 2 games in a row', 'over 4 games in a row') WHERE user_id = ? AND action = 'pool'", s.ann.id);
+      expect(await duelDigestLine(s.sql, T0 + 20 * MIN)).toContain("in the last day 0 by two games and 1 by three to six, in all 0 and 1.");
     });
 
     it("a noticed player's next game goes to our program as it ends, before older ones, whatever their devices send; their next search waits for it, at most `holdMs`", async () => {
@@ -1566,7 +1569,7 @@ describe("the schedule and the digest", { timeout: 60_000 }, () => {
     expect((await duelRun(sql, late)).settled).toBeGreaterThan(0);
     expect(await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM ranked_1v1_games WHERE fair_at IS NULL")).toEqual({ n: 0 });
     // (New accounts' first games tier 2, from their tenth on tier 3: each waits for the plies nobody scored.)
-    expect(await duelDigestLine(sql, late)).toBe("**1 v 1:** review 0, watch 0; 0 games waiting to settle; the deep check: tier 2: 10 (the oldest 24 h), tier 3: 4 (the oldest 24 h); 0 games waiting for the human-move check's prices. The two-game rule moved 0 to the silent pool in the last day, 0 in all.");
+    expect(await duelDigestLine(sql, late)).toBe("**1 v 1:** review 0, watch 0; 0 games waiting to settle; the deep check: tier 2: 10 (the oldest 24 h), tier 3: 4 (the oldest 24 h); 0 games waiting for the human-move check's prices. An engine's moves in games in a row, to the silent pool: in the last day 0 by two games and 0 by three to six, in all 0 and 0.");
     await play(line(160, 12), T0 + 61 * MIN);
     expect(await duelDigestLine(sql, T0 + 61 * MIN + (FAIRPLAY.duel.programWaitHours + FAIRPLAY.duel.alertHours + 1) * 3_600_000)).toMatch(/^⚠️ \*\*1 v 1:\*\*.* 1 games waiting to settle \(the oldest \d+ h\)/);
   });

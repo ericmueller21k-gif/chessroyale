@@ -1427,7 +1427,14 @@ export async function duelDigestLine(sql: Sql, now: number): Promise<string> {
   const settle = await sql.first<{ n: number; oldest: number | null }>("SELECT COUNT(*) AS n, MIN(ended_at) AS oldest FROM ranked_1v1_games WHERE fair_at IS NULL AND pre IS NOT NULL");
   const waits = await sql.all<{ t: number; n: number; oldest: number }>("SELECT server_wait AS t, COUNT(*) AS n, MIN(ended_at) AS oldest FROM ranked_1v1_games WHERE server_wait > 0 GROUP BY server_wait ORDER BY server_wait");
   const pricing = await sql.first<{ n: number; oldest: number | null; at: number | null }>("SELECT COUNT(*) AS n, MIN(ended_at) AS oldest, MIN(fair_at) AS at FROM ranked_1v1_games WHERE human_wait > 0");
-  const pools = await sql.first<{ n: number; day: number }>("SELECT COUNT(*) AS n, COALESCE(SUM(at > ?), 0) AS day FROM fairplay_log WHERE action = 'pool' AND reason LIKE ?", now - DAY, `${ODDS_REASON}%`);
+  const pools = await sql.first<{ n: number; day: number; two: number; dayTwo: number }>(
+    `SELECT COUNT(*) AS n, COALESCE(SUM(day), 0) AS day, COALESCE(SUM(two), 0) AS two, COALESCE(SUM(day AND two), 0) AS dayTwo
+     FROM (SELECT at > ? AS day, reason LIKE ? AS two FROM fairplay_log WHERE action = 'pool' AND reason LIKE ?)`,
+    now - DAY,
+    `${ODDS_REASON} over 2 games%`,
+    `${ODDS_REASON}%`,
+  );
+  const [day, all] = [[pools?.dayTwo ?? 0, (pools?.day ?? 0) - (pools?.dayTwo ?? 0)], [pools?.two ?? 0, (pools?.n ?? 0) - (pools?.two ?? 0)]];
   const hours = (t: number | null) => (t === null ? 0 : Math.max(0, Math.round((now - t) / 3_600_000)));
   const oldest = settle?.oldest ?? null;
   const unpricedAt = pricing?.at ?? null;
@@ -1438,7 +1445,7 @@ export async function duelDigestLine(sql: Sql, now: number): Promise<string> {
     `${settle?.n ?? 0} games waiting to settle${settle?.n ? ` (the oldest ${hours(oldest)} h)` : ""};`,
     `the deep check: ${waits.length ? waits.map((w) => `tier ${w.t - 1}: ${w.n} (the oldest ${hours(w.oldest)} h)`).join(", ") : "nothing waiting"};`,
     `${pricing?.n ?? 0} games waiting for the human-move check's prices${pricing?.n ? ` (settled the longest ${hours(unpricedAt)} h ago)` : ""}.`,
-    `The two-game rule moved ${pools?.day ?? 0} to the silent pool in the last day, ${pools?.n ?? 0} in all.`,
+    `An engine's moves in games in a row, to the silent pool: in the last day ${day[0]} by two games and ${day[1]} by three to six, in all ${all[0]} and ${all[1]}.`,
   ].join(" ");
 }
 
