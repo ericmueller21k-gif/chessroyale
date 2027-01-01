@@ -94,7 +94,7 @@ True texts only: "Trading isn't available right now.", "You can't join a party r
 | The whole thing at once, a season with cheaters in it, `season.md` | claude/anticheat-season | session_01JuCWRsFwNFMciyJD3tqYvu |
 | The modes without a check of their own, `modes.md` | claude/anticheat-modes | session_01JuCWRvVwKi8PHCK3Q5ZajN |
 | A careful cheater acting like a strong person, `actor.md` (to come) | claude/anticheat-actor | session_01JuCWRtvUtPAo7R7XRwxhrQ |
-| The opening check (Eric, Jan 1): openings known by heart, `opening-check.md` (to come); brief `../briefs/opening-check.md` | claude/opening-check-honest, -cheater, -play | O1, O2, O3: see STATUS |
+| The opening check (Eric, Jan 1): openings known by heart, `opening-check.md` (honest players) and `opening-check-weaker.md` (weaker ones); brief `../briefs/opening-check.md` | claude/opening-check-honest, -cheater, -play | O1, O2, O3: see STATUS |
 | What moves can't tell: the examiner bot, other speeds, a look at the top, `beyond-moves.md` | claude/anticheat-beyond-moves | session_01JuCWRskuu3ciAzxikPrFUv |
 | How fast people take back a piece (from real games), `decoy.md` | claude/anticheat-decoy | session_01JuCWRrwwPNnJ21BazENsFt |
 | A 1 v 1 with extra checks by choice: playback and fast moves, `opt-in.md` | claude/opt-in-checks | session_01JuCWRsiHdbev4QCanXKR6n |
@@ -104,4 +104,4 @@ The two case-reader builders don't read each other's page until both have had on
 
 ## How a change gets in
 Beats what's live at the same or a lower honest rate, on people it never saw → its own PR, full lane, an independent reviewer → merged by the director. Anything new that judges people runs logged only first. GitHub's machines: 8 at a time for the whole group, more overnight when the director says so.
-Before the opening: the bars can be set by a server secret (`FAIRPLAY_BARS`), so the public code needn't show the exact ones in use.
+The numbers are public, settings included (Eric, Jan 1: "We can put it anywhere"). Kept in `data/`: the fitted numbers, the 50 v 50 check's frozen test, and the ranges we may move the limits in on opening day (`data/opening-day-limits.md`).
