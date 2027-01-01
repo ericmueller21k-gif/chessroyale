@@ -8011,17 +8011,17 @@ export const FAIRPLAY = {
      */
     lockTimes: 2,
     /**
-     * 1 v 1's automatic release (Eric, Dec 2: "7-10 is fine"), for a player 1 v 1 pooled: their newest `games` solid ranked 1 v 1 pool
-     * games (each with `minCounted` counted moves or more and read by the deep check) below watch together at the rating they had when
-     * pooled; nothing of theirs waiting for prices or the deep check. Shorter games are passed over (the #1139 review's M2: 68% of
-     * real sides are short, reports/duel-short-games.md), so losing or resigning quickly never counts and never gets in the way (the
-     * sim's release gamers). 10 sent the fewest honest players to a person (59 against 111 at 7 with real games' length), for about 2 days
-     * more in the pool: honest players were released after a median 30 pool games (6 days), theory skipped (reports/anticheat-pool.md). On
-     * release their 1 v 1 rating, deviation, rank points, peak and streak go back to what they were when pooled. `read`: the newest pool
-     * games read for it (the server's query and the sim's memory), enough that 10 solid ones are among them about 99.5% of the time at
-     * that share (40: 82%).
+     * 1 v 1's automatic release, for a player 1 v 1 pooled: their ranked 1 v 1 pool games since the pooling say a person's moves and not an
+     * engine's. Over `games` or more games with moves read and `moves` or more counted moves in all, a person is `evidence` likelier than
+     * each of three engine users (on `engine.share` of the moves, on every move of `engine.some` of the games, its 2nd or 3rd choice on
+     * `engine.share`), and the games are below watch together. Or the same on the moves after each game's first `after` alone, `later`
+     * likelier (a prepared opening doesn't hold anyone). Nothing of theirs waiting for prices or the deep check. Short games count for what
+     * they hold, so resigning quickly neither helps nor gets in the way. Still pooled after `personAfterGames` such games: a person looks.
+     * On release their 1 v 1 rating, deviation, rank points, peak and streak go back to what they were when pooled. `read`: the newest pool
+     * games read for it. `long`: or, as before Jan 2027, the newest `long.games` of `long.minCounted` counted moves or more, below watch
+     * together, whatever the sums say (an honest player whose moves often match an engine's gets out this way).
      */
-    release: { games: 10, minCounted: 12, read: 60 },
+    release: { games: 4, moves: 30, evidence: 2, after: 4, later: 3.5, engine: { share: 0.3, some: 1 / 3 }, personAfterGames: 20, read: 60, long: { games: 10, minCounted: 12 } },
     /** A pooling within this many days of a release (anyone's) goes to a person instead of releasing automatically. */
     againDays: 90,
     /**
@@ -8147,6 +8147,43 @@ export const FAIRPLAY = {
     cleanDays: 30,
     /** The case page counts the cheating reports of this many days. */
     shownDays: 7,
+  },
+  /**
+   * The full file (Jan 1, 2027; server fairplay-file.ts, packages/anticheat full-file.ts): every stored game of one player read by every
+   * check, for a person to look at; nothing acts on it. Made when `reporters` different people reported them for cheating within `reportDays`
+   * (each within the limits above), when their case reaches review or the pool, when their 1 v 1 games reach watch, or by an admin's
+   * button. One file a player. The 15-minute schedule builds
+   * `perRun` at a time; one still waiting for a check or the deep check is built again every `againHours`, for `againDays` after it was
+   * asked for. It reads the newest `games` 1 v 1 games and as many crowd matches, and goes `keepDays` after that with no open case.
+   */
+  file: { reporters: 2, reportDays: 30, perRun: 3, againHours: 12, againDays: 14, games: 100, keepDays: 30 },
+  /**
+   * The room record (Jan 1, 2027; packages/anticheat room-record.ts): how hard a crowd position was, by what everybody else in the room
+   * picked and their ratings, then a player's picks against it over their newest `matches` matches. At `watch` it opens a watch, and it can
+   * do nothing more (docs/decisions/2027-01-01-room-record.md).
+   *   - strengths `from` to `to`, `step` apart, are tried, and the one that explains the picks best is the player's;
+   *   - a pick from ply `latePly` on is past the opening: the whole record counts for at most `late` times what those say alone, so a
+   *     player who knows their openings isn't read as an engine;
+   *   - `model`, by the judge's numbers and by either engine's best: the position's difficulty before anybody answers (by its shape: every
+   *     position, a best move alone by duel.hardGap, two moves near the best), its spread, what 400 rating points are worth, and an
+   *     engine user's chances of each class of move, on its best and on its 2nd or 3rd. Fitted on simulated people and the real games of 2014;
+   *   - the full file's Reader needs `readerMoves` counted moves.
+   */
+  room: {
+    matches: 30,
+    from: 1000,
+    to: 3200,
+    step: 100,
+    latePly: 20,
+    late: 2,
+    watch: { best: 3, both: 4.5 },
+    /** A pick counts only where this many others picked too: the record was measured with 10 real people or more in the room. */
+    others: 9,
+    readerMoves: 20,
+    model: {
+      judge: { prior: [[-1.26, 0.334, -0.197], [0.335, 0.237, 0.057], [0.992, -0.4, 0.798]], sd: [0.801, 0.943, 1.229], slope: [0.27, 0.342, 0.418], engine: [0.72, 0.25, 0.02, 0.01], second: [0.11, 0.63, 0.1, 0.16] },
+      either: { prior: [[-0.916, 0.09, -0.037], [0.27, 0.299, 0.273], [1.04, -0.45, 0.8]], sd: [0.82, 0.954, 1.228], slope: [0.284, 0.34, 0.424], engine: [0.88, 0.1, 0.01, 0.01], second: [0.16, 0.7, 0.07, 0.07] },
+    },
   },
   /** Evidence (each judged move of a match): kept this many days when the player was flagged or reported, otherwise this few. */
   evidenceDays: 30,
@@ -8400,6 +8437,12 @@ export const FAIRPLAY = {
     // the run's 14. reports/anticheat-real.md, "The bars".)
     fast: { one: 8, two: 11, minCounted: 12 },
     /**
+     * The later moves must agree (Jan 1): a review stands only when the counted moves after each game's first `after` say an engine by
+     * themselves, `evidence` (a log-likelihood) or more over the newest 1 to `windowGames` games; otherwise it's a watch. First moves can
+     * be prepared at home. docs/decisions/2027-01-01-duel-pool-rules.md.
+     */
+    guard: { after: 4, evidence: 4 },
+    /**
      * Past Maia's range (rating plus 2 settled deviations past `human.levelMax`, about 2380; Eric, Dec 1: "we can't claim that we're good
      * at flagging for cheaters if we can't actually do it, and it needs to be quick"): a game there is measured against a weaker person
      * than they are, so honest players' evidence grows with their games, and these games are read only by their own bars: every run of
@@ -8498,6 +8541,14 @@ export const FAIRPLAY = {
      * `priceEvery`: during a side's read our program looks for new games to price this many seconds after it last did (Dec 31).
      */
     deep: { group: 8, realChance: 0.05, candidates: 25, upsetGap: 300, newGames: 10, riseGames: 10, riseGap: 300, failTries: 3, waitDays: 3, priceEvery: 10, inRange: "replace" as "replace" | "higher" },
+    /**
+     * The quick moves (Jan 1, 2027, logged only: nothing live reads them; docs/decisions/2027-01-01-quick-move-prices.md): a move made
+     * within `maxMs` with more than `leftMs` on the clock is taken as the player's own, and Maia's chance of it is asked at `below` under
+     * the side's level too, where that's still within her range (`human.levelMin`) and the level is at most `over` above their rating (a new
+     * account is read at the top of a wide range, far above an honest beginner: nothing to compare with). The reading (anticheat duelQuick) needs `least` of them
+     * in `games` games; the program gives a side's questions `limitMs` in all, then posts its prices with those answered; `people`: how much honest people of one level differ in it beyond luck, `move`: how much one move varies.
+     */
+    quick: { maxMs: 3000, leftMs: 60_000, below: 800, over: 200, limitMs: 5000, least: 12, games: 2, people: 0.062, move: 0.52 },
     /**
      * An engine's 2nd or 3rd choice (Dec 2, real games; anticheat duelSecondChances): the judge's 2nd and 3rd best moves' outcomes, half each,
      * `mix` of the chances (the rest the person's); a watch from `watch` evidence over the window, a review from `review` over its games

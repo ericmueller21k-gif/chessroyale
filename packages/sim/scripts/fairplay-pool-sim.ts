@@ -32,7 +32,9 @@
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { FAIRPLAY, RANKED_1V1, glickoUpdate } from "@chessroyale/core";
-import { duelAnchor, duelLevel, duelLockSettings, duelSkip, poolRead, type AntiCheatSettings, type DuelGameInput, type DuelMove, type DuelSettings } from "@chessroyale/anticheat";
+import { duelAnchor, duelLevel, duelLockSettings, duelSkip, poolRead, type DuelGameInput, type DuelMove, type DuelSettings } from "@chessroyale/anticheat";
+import { BEFORE, NO_GUARD, poolReadBefore } from "./anticheat-real/before.ts";
+import { LOCK_RULES, STAY_RULES, stayGame } from "./anticheat-real/release-rule.ts";
 
 /** What the pool sim needs of a bank position (the 1 v 1 sim's `Pos`). */
 export interface PoolPos {
@@ -59,7 +61,8 @@ export interface PoolLib {
   root: string;
 }
 
-const D = FAIRPLAY.duel;
+/** The runs keep the rules this report measured (before.ts); `live` runs on the ones in settings.ts. */
+const D = NO_GUARD;
 const ENGINE = 2900;
 const HOUR = 3_600_000;
 const SLOTS = 12; // matchmaking rounds a day (one every 2 hours)
@@ -148,6 +151,10 @@ interface Player {
   normalLog: { opp: number; delta: number }[]; // their normal games' rating changes (for points-back)
   refunded: number;
   lostToCheats: number;
+  /** (RunOpts.stay) Pool games and days in the pool when each rule would first have released them; how many of their pool games were read. */
+  stayAt?: Record<string, [games: number, days: number]>;
+  /** (RunOpts.back) Their game at the first watch and the first review, the deep check reading new games only from watch, or their past ones too. */
+  back?: Record<"new" | "past", { watch: number | null; review: number | null; extra: number; reads: Set<Rec> }>;
   maxRestoreGap: number;
   /** At each release or clearing: their rating in the pool minus the rating restored (what the undo took away, signed). */
   restoreDiffs: number[];
@@ -168,9 +175,17 @@ export interface RunOpts {
   reviewDays: number;
   /** Prepared players' moves from memory left out, as the unify design's "theory skipped" would. */
   theory?: boolean;
-  /** The release's counted moves a solid game needs (FAIRPLAY.anticheat.release.minCounted when left out). */
+  /** The release's counted moves a solid game needs (BEFORE.release.minCounted when left out). */
   minCounted?: number;
   cheatShare: number;
+  /** Nobody is released or locked: each of STAY_RULES and LOCK_RULES (anticheat-real/release-rule.ts) is read after every pool game, and when it would have released or locked them first is kept (a prototype's comparison). */
+  stay?: boolean;
+  /** The live rules (settings.ts) in place of the ones this report measured. */
+  live?: boolean;
+  /** Released by this one of STAY_RULES in place of the shipped release (a prototype's comparison). */
+  stayRule?: string;
+  /** Nobody is pooled: both orders of the deep check read beside each other on the same games (its past games the newest of the window, as the verdict reads). */
+  back?: boolean;
   /** No pool at all (a review changes nothing about who they play): the counterfactual for ratings. */
   noPool?: boolean;
 }
@@ -347,9 +362,10 @@ export function runPool(lib: PoolLib): void {
     lib.setSeed(seed);
     const ps = population(o.cheatShare);
     const byId = ps;
-    // (The shipped rules, Dec 2: core anticheat's duelLockSettings and poolRead, at this run's lock and release number.)
+    // (The rules of Dec 2 to Jan 2027, at this run's lock and release number.)
     const dLock = duelLockSettings(o.lockX, D);
-    const shipped = { ...FAIRPLAY.anticheat, lockTimes: o.lockX, release: { ...FAIRPLAY.anticheat.release, games: o.R, minCounted: o.minCounted ?? FAIRPLAY.anticheat.release.minCounted } } as AntiCheatSettings;
+    const before = { ...BEFORE, lockTimes: o.lockX, release: { games: o.R, minCounted: o.minCounted ?? BEFORE.release.minCounted } };
+    const detect = o.live ? FAIRPLAY.duel : D;
     const daily: Daily[] = [];
     const deepOf = (rec: Rec) => (rec.deep ??= lib.deepOf(rec.played));
     const asInput = (rec: Rec, deep: boolean): DuelGameInput => (deep ? { ...rec.input, deep: deepOf(rec) } : rec.input);
@@ -464,6 +480,8 @@ export function runPool(lib: PoolLib): void {
             g.played.input = { ...g.played.input, score: s, opp: before.get(me)!.rating };
             const rec: Rec = { played: g.played, input: lib.gameOf(g.played), read: pooled || me.watchFrom };
             me.pre.push({ r: me.r.rating, rd: me.r.rd });
+            // (A game that ended in the opening, with no move of theirs to read, is no game to the server's window: fairplay-duel.ts levelInput.)
+            const read = rec.input.moves.some((m) => m.ply >= FAIRPLAY.signals.bookPlies && m.legal > 1);
             const old = me.r.rating;
             me.r = glickoUpdate(me.r, before.get(me)!, s);
             me.n++;
@@ -472,7 +490,7 @@ export function runPool(lib: PoolLib): void {
               me.poolScore.push(s);
               // (An engine user playing their own moves in the pool, to get out or to lose, is "clean"; one still using the engine there is "cheat".)
               me.poolVs.push(opp ? (opp.kind.honest ? "honest" : (opp.kind.gamer && opp.kind.gamer !== "cycle") || opp.poolMode === "off" ? "clean" : "cheat") : "resident");
-              me.poolGames.push(rec);
+              if (read) me.poolGames.push(rec);
               // (As many as the server reads for the release, FAIRPLAY.anticheat.release.read: short ones are passed over.)
               if (me.poolGames.length > FAIRPLAY.anticheat.release.read) me.poolGames.shift();
             } else {
@@ -480,7 +498,7 @@ export function runPool(lib: PoolLib): void {
               if (opp) me.normalLog.push({ opp: opp.id, delta });
               if (opp && !opp.kind.honest && delta < 0) me.lostToCheats -= delta;
               if (!me.kind.honest && me.released > 0 && me.phase === "normal") me.normalAfterRelease++;
-              me.window.push(rec);
+              if (read) me.window.push(rec);
               if (me.window.length > Math.max(D.windowGames, D.slow.games)) me.window.shift();
             }
           }
@@ -488,12 +506,30 @@ export function runPool(lib: PoolLib): void {
         // The verdicts after this round's games.
         for (const p of new Set(pairs.flatMap(([a, b]) => (b ? [a, b] : [a])))) {
           const now = at + 1;
-          if (p.phase === "normal") {
+          if (p.phase === "normal" && o.back) {
+            p.back ??= { new: { watch: null, review: null, extra: 0, reads: new Set() }, past: { watch: null, review: null, extra: 0, reads: new Set() } };
+            for (const how of ["new", "past"] as const) {
+              const order: NonNullable<Player["back"]>["new"] = p.back[how];
+              if (order.review !== null) continue;
+              const newest = p.window.at(-1);
+              if (order.watch !== null && newest) order.reads.add(newest);
+              const level = () => duelLevel(p.window.map((r) => asInput(r, order.reads.has(r))), p.r.rating, now, detect).level;
+              let v = level();
+              if (order.watch === null && v !== "none") {
+                order.watch = p.n;
+                if (how === "past" && v === "watch") {
+                  for (const r of p.window.slice(-D.windowGames)) if (r.input.at >= now - D.windowDays * 24 * HOUR) order.reads.add(r), order.extra++;
+                  v = level();
+                }
+              }
+              if (v === "review") order.review = p.n;
+            }
+          } else if (p.phase === "normal") {
             const v = duelLevel(
               p.window.map((r) => asInput(r, r.read)),
               p.r.rating,
               now,
-              D,
+              detect,
             );
             if (v.level === "review") {
               const again = p.releasedAt.length > 0 && day - p.releasedAt.at(-1)! <= AGAIN_DAYS;
@@ -505,12 +541,20 @@ export function runPool(lib: PoolLib): void {
             const rating = o.read === "frozen" ? p.snapshot!.rating : p.r.rating;
             if (o.release === "clean") {
               // The lock, then the release after the newest R pool games, each solid and clean together: the server's own rules.
-              const read = poolRead(games, rating, now, { again: false, locked: false, mode: "1v1" }, 0, shipped, D);
-              if (read.action === "lock") {
+              const stay = { again: false, locked: false, mode: "1v1" } as const;
+              const read = o.live ? poolRead(games, rating, now, stay) : poolReadBefore(games, rating, now, stay, 0, before);
+              if (read.action === "lock" && !o.stay) {
                 lock(p, day, "evidence");
                 continue;
               }
-              if (read.action === "release") release(p, day);
+              if (o.stay) {
+                const gs = [...games].sort((a, b) => b.at - a.at).map(stayGame);
+                p.stayAt ??= {};
+                const here = (name: string, yes: boolean) => yes && (p.stayAt![name] ??= [p.poolPlayed, day - p.poolDays.at(-1)! + slot / SLOTS]);
+                here("lock: today", read.action === "lock");
+                for (const [name, rule] of Object.entries(LOCK_RULES)) here(`lock: ${name}`, rule(gs));
+                for (const [name, rule] of Object.entries(STAY_RULES)) if (!p.stayAt[name] && rule(gs, rating)) p.stayAt[name] = [p.poolPlayed, day - p.poolDays.at(-1)! + slot / SLOTS];
+              } else if (o.stayRule ? STAY_RULES[o.stayRule]!([...games].sort((a, b) => b.at - a.at).map(stayGame), rating) : read.action === "release") release(p, day);
             } else {
               if (duelLevel(games, rating, now, dLock).level === "review") {
                 lock(p, day, "evidence");
@@ -550,6 +594,11 @@ export function runPool(lib: PoolLib): void {
     { ...base, name: "live", read: "live" },
     { ...base, name: "heavy", cheatShare: 0.1 },
     { ...base, name: "nopool", noPool: true },
+    ...(process.env.POOL_RUNS?.split(",").includes("shipped") ? [{ ...base, name: "shipped", live: true }] : []),
+    ...(process.env.POOL_RUNS?.split(",").includes("stay") ? [{ ...base, name: "stay", stay: true, cheatShare: 0.3 }] : []),
+    ...(process.env.POOL_RUNS?.split(",").includes("back") ? [{ ...base, name: "back", back: true, cheatShare: 0.3 }] : []),
+    // (POOL_RULES="<a rule's name>;…": a run each, beside "today", in the same population: engine users 3 in 10, so each kind has enough.)
+    ...(process.env.POOL_RULES ? [{ ...base, name: "today", cheatShare: 0.3 }, ...process.env.POOL_RULES.split(";").map((stayRule, i) => ({ ...base, name: `rule${i}`, stayRule, cheatShare: 0.3 }))] : []),
   ];
   const only = process.env.POOL_RUNS ? new Set(process.env.POOL_RUNS.split(",")) : null;
   const dir = process.env.POOL_DIR ?? `${lib.root}packages/sim/.pool-runs/`;
@@ -596,8 +645,8 @@ export function runPool(lib: PoolLib): void {
 /** A player as the report reads them (no games kept). */
 type Row = Omit<Player, "kind" | "pre" | "window" | "poolGames" | "normalLog" | "snapshot" | "anchorThen"> & { kindName: string; honest: boolean; gamer: string | null; endLevel: number };
 const rowOf = (p: Player): Row => {
-  const { kind, pre: _pre, window: _w, poolGames: _g, normalLog: _l, snapshot: _s, anchorThen: _a, ...rest } = p;
-  return { ...rest, kindName: kind.name, honest: kind.honest, gamer: kind.gamer ?? null, endLevel: kind.level(p.base, p.n) };
+  const { kind, pre: _pre, window: _w, poolGames: _g, normalLog: _l, snapshot: _s, anchorThen: _a, back, ...rest } = p;
+  return { ...rest, ...(back ? { back: { new: { ...back.new, reads: new Set<Rec>() }, past: { ...back.past, reads: new Set<Rec>() } } } : {}), kindName: kind.name, honest: kind.honest, gamer: kind.gamer ?? null, endLevel: kind.level(p.base, p.n) };
 };
 
 // ---------------- Summaries and the report ----------------
@@ -881,10 +930,10 @@ function report(results: Results, players: number, days: number, draws: number[]
     `- **Play:** each player plays about 2 games a day on average (from 0.3 to 10, log-normal). Every two hours the players online are paired by rating (within ${NORMAL_GAP}); a pooled player meets another pooled player within ${POOL_GAP} of their rating, or else a resident at their rating that plays as strong as that rating. Results come from Elo's expected score between the two players' strengths that game (an engine user on every move plays at ${ENGINE}); ratings move by Glicko-1 as ranked's do.`,
   );
   L.push(
-    `- **Detection** is today's: \`duelLevel\` over the newest 10 games after every game, the deep check reading every game once a player is at watch. A review verdict pools them. In the pool every game is deep-checked and read at the rating they had when pooled. **The lock** is a review verdict over their newest 10 pool games at ${main.o.lockX} times today's bars (the fast path, the games and past Maia's range alike); a locked player stays pooled until a person decides ${main.o.reviewDays} days later, and the sim assumes the person removes an engine user and clears an honest player. **Released** (proposed): once the newest ${main.o.R} solid pool games (each with ${FAIRPLAY.anticheat.release.minCounted} or more counted moves; shorter ones passed over) read below watch together. A second pooling within ${AGAIN_DAYS} days goes to a person, as a lock does. A release restores their rating and starts their normal reading afresh, from the top of their rating then.`,
+    `- **Detection** is today's: \`duelLevel\` over the newest 10 games after every game, the deep check reading every game once a player is at watch. A review verdict pools them. In the pool every game is deep-checked and read at the rating they had when pooled. **The lock** is a review verdict over their newest 10 pool games at ${main.o.lockX} times today's bars (the fast path, the games and past Maia's range alike); a locked player stays pooled until a person decides ${main.o.reviewDays} days later, and the sim assumes the person removes an engine user and clears an honest player. **Released** (proposed): once the newest ${main.o.R} solid pool games (each with ${BEFORE.release.minCounted} or more counted moves; shorter ones passed over) read below watch together. A second pooling within ${AGAIN_DAYS} days goes to a person, as a lock does. A release restores their rating and starts their normal reading afresh, from the top of their rating then.`,
   );
   L.push(
-    `- **Game length:** ${short ? `each game's counted moves are drawn from real Lichess games through the game's own judge (\`reports/duel-short-games.md\`: ${(100 * short.slice(0, FAIRPLAY.anticheat.release.minCounted).reduce((a, b) => a + b, 0)).toFixed(0)}% of sides have fewer than ${FAIRPLAY.anticheat.release.minCounted}), the bank's longer game cut there` : "the bank's games whole (12 to 36 counted moves): no short games"}. The release reads the newest ${main.o.R} solid pool games (${FAIRPLAY.anticheat.release.minCounted}+ counted moves each), passing short ones over.`,
+    `- **Game length:** ${short ? `each game's counted moves are drawn from real Lichess games through the game's own judge (\`reports/duel-short-games.md\`: ${(100 * short.slice(0, BEFORE.release.minCounted).reduce((a, b) => a + b, 0)).toFixed(0)}% of sides have fewer than ${BEFORE.release.minCounted}), the bank's longer game cut there` : "the bank's games whole (12 to 36 counted moves): no short games"}. The release reads the newest ${main.o.R} solid pool games (${BEFORE.release.minCounted}+ counted moves each), passing short ones over.`,
   );
   L.push(
     `- **The release gamers** know the moment they're pooled (the worst case: nobody tells them, though they might guess from their opponents) and copy the engine on every move otherwise: one plays its own moves while pooled, one resigns each pool game five moves after the book, one plays as a person 600 points weaker to lose. A fourth doesn't know and cycles: three games with the engine, then ten without.`,

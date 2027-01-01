@@ -527,13 +527,13 @@ export const ACCOUNT_STORES: AccountStore[] = [
   {
     // The download has what the player already sees of fair play (banned or not, their appeals and the replies). The
     // detection's own records (judged moves, scores, case notes, reports about them, device markers, the boss results guard's
-    // battles and flag, the 1 v 1 level and its rating trail, the silent pool's row and Rank Protection's events) are left out, as they'd
+    // battles and flag, the 1 v 1 level and its rating trail, the full file, the silent pool's row and Rank Protection's events) are left out, as they'd
     // show how cheating is found: a person answers a request for them (the privacy policy says so). The boss results guard's go with the
     // account whatever its case (fairplay-bosses.ts: never a ban or the pool's). The pool's row and the events (HunChess AntiCheat,
     // fairplay-pool.ts) outlive the account with its case (banned, in review or pooled: a person can still decide it, and a ban's points
     // back still reach the players it beat); otherwise they go, and another player's event names nobody in its place.
     name: "fairPlay",
-    tables: ["fairplay_cases", "fairplay_log", "fairplay_matches", "fairplay_identities", "fairplay_devices", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags", "fairplay_duel", "fairplay_duel_trail", "anticheat_pool", "anticheat_events", "judge_replays"],
+    tables: ["fairplay_cases", "fairplay_log", "fairplay_matches", "fairplay_identities", "fairplay_devices", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags", "fairplay_duel", "fairplay_duel_trail", "fairplay_files", "anticheat_pool", "anticheat_events", "judge_replays"],
     export: async (sql, u) => ({
       banned: (await caseOf(sql, u.id))?.status === "banned",
       appeals: await all(sql, "SELECT at, text, status, decided_at, reply FROM fairplay_appeals WHERE user_id = ? ORDER BY at", u.id),
@@ -541,7 +541,7 @@ export const ACCOUNT_STORES: AccountStore[] = [
     erase: (u, ctx) => {
       const { now, keepFairPlay, identities } = ctx;
       const gone = [
-        ...["fairplay_matches", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags", "fairplay_duel", "fairplay_duel_trail"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, u.id)),
+        ...["fairplay_matches", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags", "fairplay_duel", "fairplay_duel_trail", "fairplay_files"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, u.id)),
         // (Another player's battle that this account's device hosted keeps the battle, not who it was.)
         stmt("UPDATE fairplay_bosses SET host = NULL WHERE host = ?", u.id),
         // (A judges' check waiting for its replay (judge-replays.ts, at most a day) loses this account, and still checks the other judge's.)

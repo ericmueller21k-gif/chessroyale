@@ -20,11 +20,12 @@
  */
 import { DEFAULT_SETTINGS, FAIRPLAY } from "@chessroyale/core";
 import { HumanUciEngine, UciEngine, type EngineOptions } from "@chessroyale/chess";
+import { duelPositions } from "@chessroyale/chess/duel";
 import { STOCKFISH_BUILD, STOCKFISH_FULL_BUILD, nodeTransport } from "@chessroyale/chess/node";
 import { maiaProcess } from "../../packages/sim/src/maia-process.ts";
 import { isPausedAnswer, type Api } from "./client.ts";
 import { deepSide, type DeepAsk } from "./deep-check.ts";
-import { priceSide, type HumanAsk } from "./human-price.ts";
+import { priceSide, type HumanAsk, type QuickPrices } from "./human-price.ts";
 import type { JudgeWorld } from "./judge.ts";
 
 /** Sides asked for at once, and the wait between asks when nothing is waiting (ms). */
@@ -50,8 +51,30 @@ export async function answered<T>(p: Promise<T>, what: string, ms = ANSWER_MS): 
   }
 }
 
-/** The pricing's counts for the heartbeat, and the deep check's. */
-export const humanStats = { sides: 0, plies: 0, ms: 0 };
+/**
+ * The quick moves' chances at the ask's lower level (logged only), asked once the side's prices are in: one question each, no second try, and
+ * `quick.limitMs` for them all, so they never hold the side's post. Out of time between two questions (at four fifths of it): those
+ * answered so far, so a fast player's long game isn't left out. A question that fails or is still open at the limit throws: Maia is stuck or
+ * gone, and the caller closes her.
+ */
+export async function quickSide(maia: Pick<HumanUciEngine, "candidates">, ask: HumanAsk, limitMs: number = FAIRPLAY.duel.quick.limitMs): Promise<QuickPrices> {
+  const out: QuickPrices = {};
+  const plies = ask.low === undefined ? [] : ask.plies.filter((p) => p.quick && p.ply >= 0 && p.ply < ask.moves.length);
+  if (!plies.length) return out;
+  const fens = duelPositions(ask.moves);
+  const from = Date.now();
+  for (const { ply } of plies) {
+    const spent = Date.now() - from;
+    if (spent >= limitMs * 0.8) break;
+    const a = await answered(maia.candidates(fens[ply]!, ask.low!, null, { temperature: 0, topP: 1, multipv: 20 }), "Maia", limitMs - spent);
+    if (!a?.moves.length) throw new Error(`Maia didn't answer at ply ${ply}`);
+    out[String(ply)] = Math.round((a.moves.find((c) => c.move === ask.moves[ply])?.p ?? 0) * 10_000) / 10_000;
+  }
+  return out;
+}
+
+/** The pricing's counts for the heartbeat (`quickLost`: sides whose quick moves Maia got stuck on, each a fresh Maia), and the deep check's. */
+export const humanStats = { sides: 0, plies: 0, ms: 0, quickLost: 0 };
 export const deepStats = { sides: 0, plies: 0, ms: 0 };
 
 /**
@@ -62,7 +85,8 @@ export const deepStats = { sides: 0, plies: 0, ms: 0 };
  */
 export interface HumanWork {
   start(kind: "price" | "deep"): Promise<void>;
-  price(ask: HumanAsk): Promise<Record<string, [number, number, number]>>;
+  /** (`quick`: filled with the quick moves' chances at the lower level, posted beside the prices. Logged only.) */
+  price(ask: HumanAsk, quick?: QuickPrices): Promise<Record<string, [number, number, number]>>;
   /** (`between`: the sides waiting priced between two of its positions. `topPrices`: an anchored side's group priced at its review level too, posted with the rest: the server refuses the read without them.) */
   deep(ask: DeepAsk, between: () => Promise<void>): Promise<{ scores: Record<string, [string, number][]>; prices: Record<string, [number, number, number]>; topPrices?: Record<string, [number, number, number]> }>;
   /** "maia": what the pricing uses (Maia and the judge); "deep": the full network. */
@@ -168,8 +192,9 @@ async function pricePass(api: Pick<Api, "request">, world: JudgeWorld, work: Hum
     await started(work, "price", tried, key);
     const t = Date.now();
     let prices: Record<string, [number, number, number]>;
+    const quick: QuickPrices = {};
     try {
-      prices = await work.price(ask);
+      prices = await work.price(ask, quick);
     } catch (e) {
       if (e instanceof EngineStart) {
         tried.delete(key);
@@ -183,7 +208,7 @@ async function pricePass(api: Pick<Api, "request">, world: JudgeWorld, work: Hum
       work.reset("maia");
       continue;
     }
-    const p = await api.request("POST", "/api/admin/residents/human", { admin: true, body: { game: ask.game, side: ask.side, level: ask.level, prices } });
+    const p = await api.request("POST", "/api/admin/residents/human", { admin: true, body: { game: ask.game, side: ask.side, level: ask.level, prices, ...(Object.keys(quick).length ? { quick, low: ask.low } : {}) } });
     if (isPausedAnswer(p)) world.paused("POST /api/admin/residents/human");
     if (p.status !== 200) world.error(`human-${p.status}`);
     humanStats.sides++;
@@ -254,8 +279,18 @@ export function humanWork(answerMs = ANSWER_MS, deepNodes: number = FAIRPLAY.dee
       await maiaReady();
       await (kind === "price" ? judgeReady() : deepReady());
     },
-    async price(side) {
-      return priceSide(maia, side, scorer("judge", "the judge", judgeReady));
+    async price(side, quick) {
+      const prices = await priceSide(maia, side, scorer("judge", "the judge", judgeReady));
+      // (Her own process, never `ask`'s second try, which would outlive the limit and close the next side's Maia. Stuck: a fresh one next.)
+      if (quick && eng.maia)
+        try {
+          Object.assign(quick, await quickSide(eng.maia, side));
+        } catch {
+          humanStats.quickLost++;
+          eng.maia?.close();
+          eng.maia = null;
+        }
+      return prices;
     },
     async deep(side, between) {
       return deepSide(maia, scorer("deep", "the full network", deepReady), side, between);
