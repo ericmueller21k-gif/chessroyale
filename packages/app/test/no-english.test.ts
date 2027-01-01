@@ -17,6 +17,7 @@ const FILES: readonly (readonly [RegExp, string])[] = [
   [/^screens\/Legal\.tsx$/, "the privacy policy and the terms"],
   [/^(dev|sizes)\//, "our own pages"],
   [/(^|\/)(scenes|scene-views)\.tsx$/, "our own pages' made-up screens"],
+  [/^bench\//, "fair play's bench, which only admins see (docs/areas/fairplay.md)"],
   [/^rush\//, "Rush, a prototype only admins see (docs/areas/rush.md)"],
   [/^tutorial\/sample\//, "the tutorial kit's example, never shown"],
   [/^screens\/Tower\.tsx$/, "an earlier Battle Tower page, opened from nowhere, kept for later at Eric's word (2026-11-19-tower-flow.md)"],
