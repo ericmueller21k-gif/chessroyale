@@ -42,3 +42,14 @@ Probes: `reports/review-anticheat-join/followup.probe.test.ts.txt` (copy it to `
 - Taken out one at a time, the `poolLeft` call, the id filter and the "back to none" exception each fail J1's test.
 - `poolLeft`'s SQL on workerd's own D1: the right ids, kept as a list, and no line when nothing waits.
 - `node e2e/ci-select.mjs unmapped 7d6b959e`: every added file is mapped.
+
+## Patch 6 (tree 762ce691a): SHIP
+It fixes the unread half of note 1: `poolLeft` lists from the case's last decision. Only 1 v 1's own pooling by "detection" can be released
+here, and that sets no `decided_at`, so the date is the last decision before it, or a later one by a person while they're pooled.
+
+- Run: the server's typecheck; fairplay-duel-detection and room-watch, 105 pass; my five probes from the join's review pass. Listing from
+  `pool.since` fails the "before the pooling" case, and listing from 0 fails the "before a person's last decision" case.
+- **One thing to know, no change needed (by reading).** At watch, the deep check stops partway through a match and leaves it not done
+  (`fairplay-deep.ts`, "capped"). Such a match from before the pooling is listed too, so it counts again once it's read in full, though part
+  of it was weighed before. It counts as it would have with no pooling. The area page's "those already read don't count again" holds for
+  matches read in full.
