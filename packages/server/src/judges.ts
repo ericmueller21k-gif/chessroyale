@@ -455,15 +455,16 @@ export function serveNodes(boards: number): number {
   return Math.max(400_000, Math.round(SERVER_NODES / Math.max(1, boards)));
 }
 
-/** One judges' check to replay after the day's checks were spent (lobby.ts verifyAfter; the queue: judge-replays.ts). */
+/** A judges' check for the residents' host: one the day's checks couldn't cover (lobby.ts verifyAfter), or `own` (distant). The queue: judge-replays.ts. */
 export interface JudgeReplay {
   /** The match's id and the job's: "<code>:<lobby created>:<job id>". */
   id: string;
   /**
    * An audit of two devices' agreed numbers (both accounts struck), one device's answer used alone (its account), or two devices' re-check
    * of close calls (both; `board` has those moves alone, as they scored them: lobby.ts replayCheck).
+   * `own`: numbers found far from the engine server's, to be worked out again on the devices' own build before any strike (Jan 1).
    */
-  kind: "audit" | "lone" | "recheck";
+  kind: "audit" | "lone" | "recheck" | "own";
   /** The match, as its own strikes name it (lobby-do.ts writeResult: "<code>:<created>"). */
   match: string;
   /** The judges' accounts a failed replay strikes. */
@@ -474,6 +475,17 @@ export interface JudgeReplay {
   /** The live check's node count (judges.ts serveNodes): split among the groups as the live one is (groupNodes). */
   nodes: number;
   job: JudgeJob;
-  /** The numbers that scored the job: the agreed board, or the lone answer's. */
+  /** The numbers that scored the job: the agreed board, or the lone answer's. `own`: the device's, as it sent them. */
   board: JudgedBoard;
+  /** An audit's or a lone answer's: the device's numbers as it sent them, where `board` may have been re-checked or trimmed since. */
+  sent?: JudgedBoard;
+  /** `own`: what was found, for the account's record if the host's numbers differ. */
+  why?: string;
+}
+
+/** A few moves' scores as a board (a re-check's: no bots, no replies). */
+export function scoresBoard(scores: readonly MoveScore[]): JudgedBoard {
+  const best = scores.reduce((a, b) => (b.expected > a.expected ? b : a));
+  const moves = scores.map((m) => m.move);
+  return { bestMove: best.move, bestExpected: best.expected, expectedAfter: Object.fromEntries(scores.map((m) => [m.move, m.expected])), botPicks: [], botPowerUps: [], replies: {}, mates: {}, rechecked: moves };
 }

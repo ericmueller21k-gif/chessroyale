@@ -253,7 +253,8 @@ export async function serverScoreAt(
  * request's groups, and two split requests at once both fit (the delta review 4 of #1194, M1). The answers put on the first group's scale
  * through the anchor (mergeGroups). Null when serverScoreAt's would be, or any group goes unanswered; `refused` and `rejected` as
  * serverScoreAt's. `extra`: moves no device listed (judges.ts extraMoves), in a last search of their own (extraSearch), part of the same
- * request on the budget; unanswered, the answer is the listed moves' alone.
+ * request on the budget, sent once the listed moves are in, so it never holds up another lobby's check, and waited for at most
+ * ENGINE_SERVER.extraMs; unanswered, the answer is the listed moves' alone.
  */
 export async function serverJudgeAt(
   env: EngineEnv,
@@ -273,11 +274,11 @@ export async function serverJudgeAt(
   const each = groupNodes(nodes, groups.length);
   const anchor = groups[0]![0];
   const added = extraSearch(anchor, extra, nodes);
-  const [answers, more] = await Promise.all([
-    Promise.all(groups.map((group) => containerScore(env, "engine-1", fen, group, each, TIMEOUT_MS, rejected))),
-    added ? containerScore(env, "engine-1", fen, added.moves, added.nodes, TIMEOUT_MS) : null,
-  ]);
-  return withExtra(anchor, mergeGroups(anchor, answers), more);
+  const began = Date.now();
+  const listed = mergeGroups(anchor, await Promise.all(groups.map((group) => containerScore(env, "engine-1", fen, group, each, TIMEOUT_MS, rejected))));
+  const left = Math.min(ENGINE_SERVER.extraMs, TIMEOUT_MS - (Date.now() - began));
+  const more = listed && added && left > 0 ? await containerScore(env, "engine-1", fen, added.moves, added.nodes, left) : null;
+  return withExtra(anchor, listed, more);
 }
 
 /**

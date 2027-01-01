@@ -127,7 +127,7 @@ import { fightRow, fightStrength, type FightKind, type FightRow, type FightStart
  * `stack`: Boingo's towers on it, each one's height as the room's runner counted it (Dec 14: tickets on any end but a leave).
  */
 export type PartyFloorEnd = { uid: string; outcome: "won" | "lost" | "drawn"; best?: number; stack?: number[] } | { uid: string; outcome: "left"; moves: number };
-import { CHECK_ID, assignJudges, cutBubble, drawJudges, emptyStats, extraMoves, measuredNps, missedWindows, seedFor, serveNodes, utcDay, type DeviceCheck, type JudgeCandidate, type JudgeDevice, type JudgeHow, type JudgeReplay, type JudgeStats, type JudgeTask, type ServerKind } from "./judges.ts";
+import { CHECK_ID, assignJudges, cutBubble, drawJudges, emptyStats, extraMoves, measuredNps, missedWindows, scoresBoard, seedFor, serveNodes, utcDay, type DeviceCheck, type JudgeCandidate, type JudgeDevice, type JudgeHow, type JudgeReplay, type JudgeStats, type JudgeTask, type ServerKind } from "./judges.ts";
 
 /**
  * One lobby's logic, independent of Cloudflare: players and tokens, the round
@@ -857,7 +857,7 @@ export interface JudgesRecord {
    * for its pair (the delta review 2 of #1194, S1: a blip the server recovers from marks nobody), and so does one asked JUDGES.owedTries
    * times with no answer (`tries`), or refused (the delta review 3 of #1194, M1).
    */
-  owed?: Record<string, { job: JudgeJob; pair: string[]; board: JudgedBoard; moves: string[]; at?: number; tries?: number }>;
+  owed?: Record<string, { job: JudgeJob; pair: string[]; board: JudgedBoard; /** The pair's own numbers, as sent (distant). */ sent?: JudgedBoard; moves: string[]; at?: number; tries?: number }>;
   /** Jobs settled on one answer while another judge was still searching: its answer is compared when it comes. */
   late?: Record<string, { job: JudgeJob; judge: string; board: JudgedBoard; pending: string[]; at: number; /** That answer failed the check made in place of the pair's audit: how far off. */ failed?: number }>;
   stats: JudgeStats;
@@ -5284,7 +5284,8 @@ export class LobbyCore {
     // until its partner was drawn beside it, and in a mass close every device back recomputed the job. The review of #1508, 1; round 2, S1.)
     for (const t of tasks) if (!t.done && (!t.server || t.server.kind === "lone") && t.judges.length < t.want && this.mayReturn(t).includes(playerId)) t.judges.push(playerId);
     const jobs = tasks.filter((t) => !t.done && t.judges.includes(playerId) && !t.reports[playerId]).map((t) => t.job);
-    for (const job of jobs) this.owes(playerId, job.id, this.r.judges!.tasks![job.id]!.sent[playerId]);
+    // (Its time to answer is counted from now: it has the job again only now.)
+    for (const job of jobs) this.owes(playerId, job.id);
     if (jobs.length) this.io.send(playerId, { t: "judge", key: this.r.round?.key ?? "", jobs });
   }
 
@@ -5354,23 +5355,45 @@ export class LobbyCore {
     back.sort((x, y) => (t.sent[y] ?? t.sentAt) - (t.sent[x] ?? t.sentAt));
     for (const j of back.slice(0, Math.max(0, t.want - t.judges.length))) {
       t.judges.push(j);
-      this.owes(j, t.job.id, t.sent[j]);
+      this.owes(j, t.job.id);
       this.io.send(j, { t: "judge", key: this.r.round?.key ?? "", jobs: [t.job] });
     }
   }
 
-  /** A strike: benched at JUDGES.strikes, and each goes on the account's fair-play record with the match's results (`why`). */
-  private strike(id: string, why: string) {
+  /**
+   * A strike: benched at JUDGES.strikes, and each goes on the account's fair-play record with the match's results (`why`). `held`: only
+   * the match counts it (distant).
+   */
+  private strike(id: string, why: string, held = false) {
     const d = this.jr.devices[id];
     if (!d) return;
     d.strikes++;
     this.jr.stats.strikes++;
-    if ((d.why ??= []).length < 5) d.why.push(why);
-    console.log(`judge strike: ${this.r.code} ${id} (${this.nameOf(id)}) ${d.strikes}/${this.jcfg.strikes}: ${why}`);
+    if (!held && (d.why ??= []).length < 5) d.why.push(why);
+    console.log(`judge strike: ${this.r.code} ${id} (${this.nameOf(id)}) ${d.strikes}/${this.jcfg.strikes}: ${why}${held ? " (on no record unless our host's own run differs)" : ""}`);
     if (d.strikes === this.jcfg.strikes) {
       this.jr.stats.benched++;
       console.log(`judge benched: ${this.r.code} ${id} (${this.nameOf(id)}) gets no more jobs this match`);
     }
+  }
+
+  /**
+   * Numbers far from the engine server's (`board`: as these judges sent them for `job`, never re-checked or trimmed since). Distance alone accuses nobody: an honest short
+   * search can be that far off in a sharp position. So it counts for the match's bench only, which no player sees, and our host runs the
+   * job again on the devices' own build (kind `own`, judge-replays.ts): numbers it gives too go on no record, others on these accounts'.
+   * With no queue or no such numbers kept, on none. docs/decisions/2027-01-01-own-build-before-a-strike.md.
+   */
+  private distant(judges: readonly string[], why: string, job: JudgeJob, board: JudgedBoard | null | undefined) {
+    for (const j of judges) this.strike(j, why, true);
+    const accounts = this.accountsOf(judges);
+    if (!accounts.length || !board) return;
+    const match = `${this.r.code}:${this.r.createdAt}`;
+    this.io.replay?.({ id: `${match}:${job.id}~own:${judges.join("+")}`, kind: "own", match, accounts, fen: job.fen, moves: [], nodes: 0, job, board, why });
+  }
+
+  /** These judges' accounts, each once (a judge with none has none to strike). */
+  private accountsOf(judges: readonly string[]): string[] {
+    return [...new Set(judges.flatMap((j) => this.r.accounts?.[j] ?? []))];
   }
 
   /** A device's answer to a job. */
@@ -5539,7 +5562,7 @@ export class LobbyCore {
           return;
         }
         if (!this.r.judges?.checksSpent) this.owe(t, pair, board);
-        else if (!this.verifyAfter("audit", t.job, pair, board, this.auditMoves(t, pair, board))) this.unaudit(pair, SPENT);
+        else if (!this.verifyAfter("audit", t.job, pair, board, this.auditMoves(t, pair, board), t.boards[pair[0]!])) this.unaudit(pair, SPENT);
       }
     }
     this.settleBoard(t, board, how);
@@ -5597,30 +5620,27 @@ export class LobbyCore {
 
   /** An audit the engine server can't make while it rests after a failure: owed (JudgesRecord.owed), till then unchecked. */
   private owe(t: JudgeTask, pair: readonly string[], board: JudgedBoard) {
-    (this.jr.owed ??= {})[t.job.id] = { job: t.job, pair: [...pair], board, moves: this.auditMoves(t, pair, board) };
+    (this.jr.owed ??= {})[t.job.id] = { job: t.job, pair: [...pair], board, sent: t.boards[pair[0]!] ?? undefined, moves: this.auditMoves(t, pair, board) };
     this.uncheck(pair, 1);
   }
 
   /**
    * Verify after (Dec 4; docs/decisions/2026-12-04-judge-verify-after.md): a check the engine server can't make because the day's checks
    * are spent (an audit drawn, refused or owed; one answer used alone) goes on the residents' host's queue (LobbyIO.replay), replayed there
-   * minutes later with the engine server's own Stockfish and node count; agreed numbers JUDGES.soloBlame or more off its numbers strike
-   * `judges`' accounts on their fair-play record then (judge-replays.ts), and nothing else. The job's numbers score it now, as an unaudited
+   * minutes later with the engine server's own Stockfish and node count; agreed numbers JUDGES.soloBlame or more off its numbers, and
+   * off our own run on the devices' build, strike `judges`' accounts on their fair-play record then (judge-replays.ts), and nothing else. The job's numbers score it now, as an unaudited
    * job's do, and nobody is marked unaudited, benched or unvouched for it: the day's budget running out is ours, never the players'. A
    * judge with no account can't be struck, so it isn't queued for them. False with no queue (no hook), or when no judge has an account
    * (nobody could be struck: the review of #1249, V4): the caller fails it closed as before.
    */
-  private verifyAfter(kind: JudgeReplay["kind"], job: JudgeJob, judges: readonly string[], board: JudgedBoard, moves: string[]): boolean {
+  private verifyAfter(kind: JudgeReplay["kind"], job: JudgeJob, judges: readonly string[], board: JudgedBoard, moves: string[], sent?: JudgedBoard | null): boolean {
     if (!this.io.replay) return false;
-    const accounts = [...new Set(judges.flatMap((j) => {
-      const account = this.r.accounts?.[j];
-      return account ? [account] : [];
-    }))];
+    const accounts = this.accountsOf(judges);
     const match = `${this.r.code}:${this.r.createdAt}`;
     const nodes = serveNodes(Object.keys(this.r.judges?.tasks ?? {}).length || 1);
     if (!accounts.length) return false;
     this.jr.stats.replayQueued++;
-    this.io.replay({ id: `${match}:${job.id}`, kind, match, accounts, fen: job.fen, moves, nodes, job, board });
+    this.io.replay({ id: `${match}:${job.id}`, kind, match, accounts, fen: job.fen, moves, nodes, job, board, ...(sent ? { sent } : {}) });
     return true;
   }
 
@@ -5633,7 +5653,7 @@ export class LobbyCore {
     if (!jr || jr.checksSpent) return;
     jr.checksSpent = true;
     for (const [id, o] of Object.entries(jr.owed ?? {})) {
-      if (o.at !== undefined || !this.verifyAfter("audit", o.job, o.pair, o.board, o.moves)) continue;
+      if (o.at !== undefined || !this.verifyAfter("audit", o.job, o.pair, o.board, o.moves, o.sent)) continue;
       delete jr.owed![id];
       this.uncheck(o.pair, -1);
     }
@@ -5688,7 +5708,7 @@ export class LobbyCore {
     delete this.jr.owed![id];
     const verdict = moves ? verdictBoard(o.job, moves, o.board) : null;
     // (Refused for the day's budget: replayed after the fact instead, its judges no longer unchecked for it: verifyAfter.)
-    if (!verdict && refused && this.verifyAfter("audit", o.job, o.pair, o.board, o.moves)) this.uncheck(o.pair, -1);
+    if (!verdict && refused && this.verifyAfter("audit", o.job, o.pair, o.board, o.moves, o.sent)) this.uncheck(o.pair, -1);
     else if (!verdict) this.unaudit(o.pair, refused ? SPENT : rejected ? "the engine server can't search their job" : "the engine server didn't answer an audit", true);
     else {
       this.uncheck(o.pair, -1);
@@ -5696,7 +5716,7 @@ export class LobbyCore {
       console.log(`judges: owed audit of ${id} in ${this.r.code}: the agreed numbers ${off.toFixed(1)} points off the engine server's`);
       if (off >= this.jcfg.soloBlame) {
         this.jr.stats.auditFailed++;
-        for (const j of o.pair) this.strike(j, `failed audit on ${id} (made after a rest): the agreed numbers ${off.toFixed(1)} points off the engine server's`);
+        this.distant(o.pair, `failed audit on ${id} (made after a rest): the agreed numbers ${off.toFixed(1)} points off the engine server's`, quickPart(o.job), o.sent);
       }
     }
     this.payOwed();
@@ -5709,7 +5729,7 @@ export class LobbyCore {
   private owedAtEnd() {
     this.refereesOver(SCORE_TIMEOUT_MS);
     for (const o of Object.values(this.r.judges?.owed ?? {})) {
-      if (this.r.judges?.checksSpent && this.verifyAfter("audit", o.job, o.pair, o.board, o.moves)) this.uncheck(o.pair, -1);
+      if (this.r.judges?.checksSpent && this.verifyAfter("audit", o.job, o.pair, o.board, o.moves, o.sent)) this.uncheck(o.pair, -1);
       else this.unaudit(o.pair, "the engine server couldn't audit their job before the match ended", true);
     }
     if (this.r.judges?.owed) this.r.judges.owed = undefined;
@@ -5737,7 +5757,7 @@ export class LobbyCore {
     if (!this.auditsDue) return;
     // (The day's checks spent: the answer is replayed after the fact, a strike on its own account if it's soloBlame or more off, as a lone
     // check's (loneScored); nobody is marked for it: verifyAfter.)
-    if (this.r.judges?.checksSpent && this.verifyAfter("lone", t.job, [a], lookTrusted(t.boards[a]!, []), anchored(verdictMoves(t.job, [t.reports[a]!], [t.boards[a]!]), t.boards[a]!.bestMove))) return;
+    if (this.r.judges?.checksSpent && this.verifyAfter("lone", t.job, [a], lookTrusted(t.boards[a]!, []), anchored(verdictMoves(t.job, [t.reports[a]!], [t.boards[a]!]), t.boards[a]!.bestMove), t.boards[a])) return;
     this.unaudit([...new Set([a, ...t.tried])], this.r.judges?.checksSpent ? SPENT : "a judge's answer stood alone, the engine server unable to check it");
   }
 
@@ -5825,10 +5845,7 @@ export class LobbyCore {
    * JUDGES.soloBlame or more off strikes those two, for their own numbers alone. (Never `owe`d: that would hold honest judges back.)
    */
   private replayCheck(c: DeviceCheck) {
-    const best = c.found!.reduce((a, b) => (b.expected > a.expected ? b : a));
-    const moves = c.found!.map((m) => m.move);
-    const board: JudgedBoard = { bestMove: best.move, bestExpected: best.expected, expectedAfter: Object.fromEntries(c.found!.map((m) => [m.move, m.expected])), botPicks: [], botPowerUps: [], replies: {}, mates: {}, rechecked: moves };
-    this.verifyAfter("recheck", c.job, Object.keys(c.answers), board, moves);
+    this.verifyAfter("recheck", c.job, Object.keys(c.answers), scoresBoard(c.found!), c.found!.map((m) => m.move));
   }
 
   /**
@@ -6069,7 +6086,7 @@ export class LobbyCore {
       const { blamed, distances } = blameJudge(verdict, boards, this.jcfg.blameMargin, this.jcfg.soloBlame);
       for (const i of blamed) {
         this.jr.stats.spotCaught++;
-        this.strike(judges[i]!, `${judges.length === 1 ? "spot check" : "late answer's dispute"} on ${spot.job.id}: ${distances[i]!.toFixed(1)} points off the engine server`);
+        this.distant([judges[i]!], `${judges.length === 1 ? "spot check" : "late answer's dispute"} on ${spot.job.id}: ${distances[i]!.toFixed(1)} points off the engine server`, quickPart(spot.job), boards[i]!);
       }
       return;
     }
@@ -6104,7 +6121,7 @@ export class LobbyCore {
           const ids = Object.keys(t.deepBoards).filter((j) => t.deepBoards![j] && !older(j));
           if (ids.length === 2) {
             const { blamed, distances } = blameJudge(t.done.board, ids.map((j) => t.deepBoards![j]!), this.jcfg.blameMargin, this.jcfg.soloBlame);
-            for (const i of blamed) this.strike(ids[i]!, `re-check on ${t.job.id} ${distances[i]!.toFixed(1)} points off the engine server's`);
+            for (const i of blamed) this.distant([ids[i]!], `re-check on ${t.job.id} ${distances[i]!.toFixed(1)} points off the engine server's`, t.job, t.deepBoards![ids[i]!]!);
           }
         }
       } else if (!moves) {
@@ -6141,18 +6158,19 @@ export class LobbyCore {
     const refereed = !!t.refereed;
     console.log(`judges: verdict for ${t.job.id} in ${this.r.code}: ${a} ${distances[0]!.toFixed(1)} and ${b} ${distances[1]!.toFixed(1)} points off${refereed ? " (a third device decides who's to blame)" : ""}`);
     // A third device will say exactly who was off; without one, blame goes by distance from the verdict.
-    // (Kept meanwhile, in case the third device never answers: refereesOver.)
-    const blame = blamed.map((i) => ({ id: i === 0 ? a : b, why: `${distances[i]!.toFixed(1)} points off the engine server's verdict on ${t.job.id}` }));
+    // (Kept meanwhile, in case the third device never answers: refereesOver. Its word was asked for and is missing then, so a strike needs
+    // JUDGES.soloBlame, the same margin with two answers as with one.)
+    const blame = blamed.filter((i) => !t.refereeBy || distances[i]! >= this.jcfg.soloBlame).map((i) => ({ id: i === 0 ? a : b, why: `${distances[i]!.toFixed(1)} points off the engine server's verdict on ${t.job.id}` }));
     const ref = refereed ? this.r.judges?.referees?.[`${t.job.id}~ref`] : undefined;
-    if (!refereed) for (const x of blame) this.strike(x.id, x.why);
+    if (!refereed) for (const x of blame) this.distant([x.id], x.why, quickPart(t.job), t.boards[x.id]!);
     else if (ref && blame.length) ref.blame = blame;
     this.afterJudging();
   }
 
   /**
    * An audit's answer (the outside review of Dec 3, issue 2): the engine server's numbers score the job, as a verdict's do, and the
-   * judges' agreed numbers JUDGES.soloBlame or more off them on any move (beyond the worst honest difference measured,
-   * reports/judge-determinism.md) are a failed audit: a strike on each of the two, which goes on their accounts' fair-play record. No
+   * judges' agreed numbers JUDGES.soloBlame or more off them on any move
+   * are a failed audit: a strike on each of the two, on their accounts' record once our own run differs too (distant). No
    * answer: the agreed numbers stand, their close calls re-checked as any agreed job's (by the devices asked while the server was silent,
    * if they were: judgeTick; not after a whole wait for the server already).
    * `rejected`: the container will never search it, so it fails closed now, never owed (the delta review 3 of #1194, M1). Refused for the
@@ -6171,7 +6189,7 @@ export class LobbyCore {
       console.log(`judges: no audit of ${t.job.id} in ${this.r.code} (the engine server didn't answer): the agreed numbers stand`);
       const spent = !moves && !rejected && this.r.judges?.checksSpent;
       if (!moves && !rejected && !spent) this.owe(t, pair, agreed);
-      else if (!spent || !this.verifyAfter("audit", t.job, pair, agreed, this.auditMoves(t, pair, agreed))) {
+      else if (!spent || !this.verifyAfter("audit", t.job, pair, agreed, this.auditMoves(t, pair, agreed), t.boards[pair[0]!])) {
         this.unaudit(pair, spent ? SPENT : rejected ? "the engine server can't search their job" : "the engine server didn't answer an audit");
       }
       if (!waited && !t.check) this.settleBoard(t, agreed, how);
@@ -6185,7 +6203,7 @@ export class LobbyCore {
     t.done = { board: { ...verdict, replies: sharedReplies([verdict, agreed]), ...(agreed.swapped ? { swapped: agreed.swapped } : {}) }, how: "audit" };
     if (!failed) return;
     this.jr.stats.auditFailed++;
-    for (const j of pair) this.strike(j, `failed audit on ${t.job.id}: the agreed numbers ${off.toFixed(1)} points off the engine server's`);
+    this.distant(pair, `failed audit on ${t.job.id}: the agreed numbers ${off.toFixed(1)} points off the engine server's`, quickPart(t.job), t.boards[pair[0]!]);
   }
 
   /**
@@ -6217,7 +6235,7 @@ export class LobbyCore {
     t.judges = [a];
     if (blamed.length) {
       this.jr.stats.spotCaught++;
-      this.strike(a, `its answer alone on ${t.job.id}: ${distances[0]!.toFixed(1)} points off the engine server's`);
+      this.distant([a], `its answer alone on ${t.job.id}: ${distances[0]!.toFixed(1)} points off the engine server's`, quickPart(t.job), t.boards[a]!);
     }
     t.done = { board: { ...verdict, replies: sharedReplies([verdict, lone]) }, how: "verdict" };
   }
@@ -6240,7 +6258,7 @@ export class LobbyCore {
       this.jr.stats.lateAgreed++;
       if (late.failed !== undefined) {
         this.jr.stats.auditFailed++;
-        this.strike(playerId, `failed audit on ${id}: the agreed numbers ${late.failed.toFixed(1)} points off the engine server's`);
+        this.distant([playerId], `failed audit on ${id}: the agreed numbers ${late.failed.toFixed(1)} points off the engine server's`, quickPart(late.job), mine);
       }
       return;
     }
@@ -6264,7 +6282,7 @@ export class LobbyCore {
 
   /**
    * Second opinions asked over `ms` ago and never given: no longer waited for, and the engine server's verdict on the dispute, if one came,
-   * blames by distance as it does when there's no third device (serverScored). Called as a round's scoring starts, a minute on (an answer is
+   * blames a judge JUDGES.soloBlame points or more off it (serverScored). Called as a round's scoring starts, a minute on (an answer is
    * heard till then), and at the match's end for those past their window.
    */
   private refereesOver(ms: number) {
@@ -6272,7 +6290,7 @@ export class LobbyCore {
     for (const [id, ref] of Object.entries(this.r.judges?.referees ?? {})) {
       if (now - ref.at <= ms) continue;
       delete this.jr.referees![id];
-      for (const x of ref.blame ?? []) this.strike(x.id, `${x.why} (the third device never answered)`);
+      for (const x of ref.blame ?? []) this.distant([x.id], `${x.why} (the third device never answered)`, quickPart(ref.job), ref.boards[x.id]!);
     }
   }
 
@@ -6286,7 +6304,7 @@ export class LobbyCore {
       this.jr.stats.invalid++;
       this.strike(playerId, `second opinion on ${id} doesn't hold together`);
       // (As if it never answered: the verdict's distance blames, now if it's in, else once it comes.)
-      for (const x of ref.blame ?? []) this.strike(x.id, x.why);
+      for (const x of ref.blame ?? []) this.distant([x.id], x.why, quickPart(ref.job), ref.boards[x.id]!);
       const open = Object.values(this.r.judges?.tasks ?? {}).find((x) => x.server?.kind === "verdict" && `${x.job.id}~ref` === id);
       if (open) open.refereed = undefined;
       return;

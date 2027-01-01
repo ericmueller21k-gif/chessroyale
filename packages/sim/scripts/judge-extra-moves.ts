@@ -11,12 +11,15 @@
  *
  *   npx tsx packages/sim/scripts/judge-extra-moves.ts run <jobs> <seed> <out.jsonl>
  *   npx tsx packages/sim/scripts/judge-extra-moves.ts distance <jobs> <seed> <out.jsonl>    (about 10 s a job)
+ *   STOCKFISH=<the engine server's native file> npx tsx packages/sim/scripts/judge-extra-moves.ts native <jobs> <seed> <out.jsonl>
+ *                                                      (`distance`, checked by the engine server's own program, engine/server.mjs)
  *   npx tsx packages/sim/scripts/judge-extra-moves.ts summary <out.jsonl>...
  */
 import { DEFAULT_SETTINGS, JUDGES, mulberry32, shuffle } from "@chessroyale/core";
 import { applyMove, distanceFrom, fenAfter, gameEnd, judgedBoard, legalMoves, quickPart, runQuickJob, verdictBoard, verdictMoves, type JudgeJob, type MoveScore, type Opening } from "@chessroyale/chess";
 import { STOCKFISH_FULL_BUILD, createNodeEngine } from "@chessroyale/chess/node";
 import { groupNodes, judgeGroups, mergeGroups, serveNodes } from "../../server/src/judges.ts";
+import { engineServer } from "../../../scripts/residents/replay.ts";
 import { fallbackTop } from "../../server/src/squads-bots.ts";
 import { appendFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -53,8 +56,8 @@ interface Distance {
   distance: number;
 }
 
-/** `distances`: only each job's listed moves' distance (Distance). */
-async function run(count: number, seed: number, file: string, distances = false) {
+/** `distances`: only each job's listed moves' distance (Distance); `native`: checked by the engine server's program on this file. */
+async function run(count: number, seed: number, file: string, distances = false, native?: string) {
   const rng = mulberry32(seed);
   const library = JSON.parse(readFileSync(root + "packages/chess/data/openings.json", "utf8")) as Opening[];
   const lite = { nodes: DEFAULT_SETTINGS.engineNodes, hashMb: DEFAULT_SETTINGS.engineHashMb };
@@ -62,6 +65,7 @@ async function run(count: number, seed: number, file: string, distances = false)
   const first = await createNodeEngine(lite);
   const second = await createNodeEngine(lite);
   const server = await createNodeEngine({ nodes: serveNodes(1), hashMb: 128 }, STOCKFISH_FULL_BUILD);
+  const own = native ? await engineServer(native) : null;
   let done = 0;
   while (done < count) {
     const o = library[Math.floor(rng() * library.length)]!;
@@ -103,7 +107,7 @@ async function run(count: number, seed: number, file: string, distances = false)
     const groups = judgeGroups(moves);
     const check = async () => {
       const answers: MoveScore[][] = [];
-      for (const g of groups) answers.push(await server.scoreMovesAt(fen, g, groupNodes(serveNodes(1), groups.length)));
+      for (const g of groups) answers.push(await (own ? own.score(fen, g, groupNodes(serveNodes(1), groups.length)) : server.scoreMovesAt(fen, g, groupNodes(serveNodes(1), groups.length))));
       return mergeGroups(board.bestMove, answers)!;
     };
     if (distances) {
@@ -137,6 +141,7 @@ async function run(count: number, seed: number, file: string, distances = false)
     done++;
   }
   for (const e of [gen, first, second, server]) e.close();
+  own?.stop();
 }
 
 function summary(files: string[]) {
@@ -166,5 +171,6 @@ function summary(files: string[]) {
 const [cmd, ...args] = process.argv.slice(2);
 if (cmd === "run") await run(Number(args[0]), Number(args[1]), args[2]!);
 else if (cmd === "distance") await run(Number(args[0]), Number(args[1]), args[2]!, true);
+else if (cmd === "native" && process.env.STOCKFISH) await run(Number(args[0]), Number(args[1]), args[2]!, true, process.env.STOCKFISH);
 else if (cmd === "summary") summary(args);
-else console.log("run|distance <jobs> <seed> <out.jsonl> | summary <out.jsonl>...");
+else console.log("run|distance|native <jobs> <seed> <out.jsonl> | summary <out.jsonl>...");
