@@ -2299,11 +2299,12 @@ export class SquadsCore {
     // What's left of each squad's team bank carries into its next match (Armageddon's own clocks aside).
     this.r.squads = settleTeamClocks(this.r.squads, m);
     if (m.result!.winner === null) {
-      // A drawn final: Armageddon. The squad with more team bank left picks its color (bots take Black).
+      // A drawn final: Armageddon. The squad with more team bank left picks its color (bots take Black), its time from the end of the
+      // last half's show (Dec 31: from the half itself, the last vote was never seen).
       lm.drawn = m;
       lm.state = "armageddon";
+      lm.arm = { chooser: armageddonChooser(m), until: Math.max(now, lm.startsAt ?? now) + this.s.armageddonIntroSeconds * 1000, colour: null };
       lm.startsAt = null;
-      lm.arm = { chooser: armageddonChooser(m), until: now + this.s.armageddonIntroSeconds * 1000, colour: null };
       this.touch(lm);
       this.sendAll((id) => this.matchMessage(lm, id, true));
       this.sendClocks();
