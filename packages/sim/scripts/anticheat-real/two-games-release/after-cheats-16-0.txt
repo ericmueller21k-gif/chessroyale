@@ -1,0 +1,23 @@
+57 people with an engine's choices put in
+
+Cheaters, Stockfish 16, phone: let out within 5 / 10 / 20 pool games
+| Rule | only the 2nd or 3rd | 1 clean game, then 1 on the best move, over and over | 2 clean, then 1 | 3 clean, then 1 | 3 clean, then the best move always | the best move on 3 moves in 10 | the best move after their first 8 | the best move in their first 8 alone |
+|---|---|---|---|---|---|---|---|---|
+| today's rule | 0% / 4.4% / 7.0% | 0% / 0% / 4.4% | 0.9% / 4.4% / 20% | 0.9% / 14% / 30% | 0% / 0% / 0% | 1.8% / 23% / 48% | 0.9% / 8.8% / 20% | 0.9% / 4.4% / 20% |
+| a: today's rule at 4 to 1 | 5.3% / 7.9% / 9.6% | 0% / 0.9% / 4.4% | 8.8% / 13% / 27% | 8.8% / 25% / 38% | 1.8% / 1.8% / 1.8% | 15% / 31% / 56% | 6.1% / 14% / 25% | 2.6% / 6.1% / 21% |
+| b3: 7 to 1 over three users, 4 games, 15 counted | 0% / 4.4% / 7.0% | 0.9% / 0.9% / 5.3% | 3.5% / 9.6% / 24% | 6.1% / 22% / 37% | 0.9% / 0.9% / 0.9% | 14% / 40% / 62% | 1.8% / 11% / 21% | 3.5% / 14% / 28% |
+| b4: 7 to 1 over three users, no game over -1 | 0% / 4.4% / 7.0% | 0.9% / 0.9% / 5.3% | 3.5% / 8.8% / 24% | 6.1% / 19% / 34% | 0.9% / 0.9% / 0.9% | 14% / 36% / 59% | 1.8% / 11% / 21% | 3.5% / 11% / 25% |
+| b7: b4 at 20 to 1 against 3 moves in 10 | 0% / 4.4% / 7.0% | 0.9% / 0.9% / 5.3% | 3.5% / 8.8% / 24% | 6.1% / 18% / 33% | 0.9% / 0.9% / 0.9% | 11% / 35% / 58% | 1.8% / 9.6% / 20% | 1.8% / 9.6% / 25% |
+| b8: b4 at 50 to 1 against 3 moves in 10 | 0% / 4.4% / 7.0% | 0.9% / 0.9% / 5.3% | 3.5% / 8.8% / 24% | 6.1% / 18% / 33% | 0.9% / 0.9% / 0.9% | 9.6% / 32% / 56% | 0.9% / 9.6% / 20% | 1.8% / 7.9% / 24% |
+| (locked, by any rule) | 0% | 9.6% | 2.6% | 1.8% | 80% | 0% | 11% | 14% |
+
+Cheaters, Stockfish 16, phone: of those let out within 20 pool games, pooled again within 10 / 20 ordinary games; and of all of them, out within 20 and still out 20 ordinary games later
+| Rule | only the 2nd or 3rd | 1 clean game, then 1 on the best move, over and over | 2 clean, then 1 | 3 clean, then 1 | 3 clean, then the best move always | the best move on 3 moves in 10 | the best move after their first 8 | the best move in their first 8 alone |
+|---|---|---|---|---|---|---|---|---|
+| today's rule | 63% / 88%; 0.9% | 60% / 100%; 0% | 39% / 52%; 9.6% | 26% / 59%; 12% | nobody out; 0% | 3.6% / 11%; 43% | 17% / 26%; 15% | 4.3% / 30%; 14% |
+| a: today's rule at 4 to 1 | 55% / 91%; 0.9% | 60% / 100%; 0% | 35% / 58%; 11% | 33% / 60%; 15% | 100% / 100%; 0% | 3.1% / 11%; 50% | 25% / 36%; 16% | 4.2% / 33%; 14% |
+| b3: 7 to 1 over three users, 4 games, 15 counted | 63% / 88%; 0.9% | 50% / 100%; 0% | 37% / 48%; 12% | 26% / 57%; 16% | 100% / 100%; 0% | 2.8% / 9.9%; 56% | 17% / 25%; 16% | 6.3% / 31%; 19% |
+| b4: 7 to 1 over three users, no game over -1 | 63% / 88%; 0.9% | 50% / 100%; 0% | 37% / 48%; 12% | 26% / 56%; 15% | 100% / 100%; 0% | 3.0% / 10%; 53% | 17% / 25%; 16% | 6.9% / 34%; 17% |
+| b7: b4 at 20 to 1 against 3 moves in 10 | 63% / 88%; 0.9% | 50% / 100%; 0% | 37% / 48%; 12% | 26% / 55%; 15% | 100% / 100%; 0% | 3.0% / 11%; 52% | 17% / 26%; 15% | 7.1% / 36%; 16% |
+| b8: b4 at 50 to 1 against 3 moves in 10 | 63% / 88%; 0.9% | 50% / 100%; 0% | 37% / 48%; 12% | 26% / 55%; 15% | 100% / 100%; 0% | 3.1% / 11%; 50% | 17% / 26%; 15% | 3.7% / 33%; 16% |
+| (anybody, from their first ordinary game) | 89% / 98% | 68% / 86% | 42% / 59% | 31% / 61% | 98% / 98% | 3.5% / 12% | 54% / 75% | 30% / 54% |

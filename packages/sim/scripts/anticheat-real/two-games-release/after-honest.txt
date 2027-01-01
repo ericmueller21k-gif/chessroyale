@@ -1,0 +1,23 @@
+252 honest people; their likeliest pairs against the bar: the tenth -15.2 or nearer, the twentieth -13.9, the nearest -6.5
+
+Honest people: let out within 5 / 10 / 20 pool games
+| Rule | everybody | the likeliest tenth |
+|---|---|---|
+| today's rule | 21% / 80% / 96% | 8.4% / 66% / 94% |
+| a: today's rule at 4 to 1 | 58% / 87% / 98% | 34% / 77% / 96% |
+| b3: 7 to 1 over three users, 4 games, 15 counted | 66% / 98% / 100% | 45% / 98% / 100% |
+| b4: 7 to 1 over three users, no game over -1 | 66% / 95% / 99% | 45% / 90% / 99% |
+| b7: b4 at 20 to 1 against 3 moves in 10 | 65% / 95% / 99% | 44% / 89% / 99% |
+| b8: b4 at 50 to 1 against 3 moves in 10 | 64% / 95% / 99% | 43% / 89% / 99% |
+| (locked, by any rule) | 0% | 0% |
+
+Honest people: of those let out within 20 pool games, pooled again within 10 / 20 ordinary games; and of all of them, out within 20 and still out 20 ordinary games later
+| Rule | everybody | the likeliest tenth |
+|---|---|---|
+| today's rule | 0% / 0%; 96% | 0% / 0.5%; 94% |
+| a: today's rule at 4 to 1 | 0% / 0%; 98% | 0% / 0.5%; 96% |
+| b3: 7 to 1 over three users, 4 games, 15 counted | 0% / 0%; 100% | 0% / 0.4%; 100% |
+| b4: 7 to 1 over three users, no game over -1 | 0% / 0%; 99% | 0% / 0.4%; 99% |
+| b7: b4 at 20 to 1 against 3 moves in 10 | 0% / 0%; 99% | 0% / 0.4%; 99% |
+| b8: b4 at 50 to 1 against 3 moves in 10 | 0% / 0%; 99% | 0% / 0.4%; 99% |
+| (anybody, from their first ordinary game) | 0% / 0% | 0% / 0.4% |
