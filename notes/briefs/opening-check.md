@@ -49,3 +49,8 @@ So the order of weight is: your own moves from this same game first (that is "ju
 - A popular opening they never played: 81.1% known moves (1800s 66%, 1400s 57%). A fallback with a very soft mark, never weighed like an own line.
 - Enough lines for three questions: 42% of 2200s after 50 games, 80% after 75, 94% after 100. At least one line: 89% after 50.
 - Time: half within 1 s, 95 in 100 within 3 s in blitz and 6 s in rapid.
+
+## Eric, Jan 1, ~01:57Z: use the other side's moves too
+"we could still use that data. It just means that it's a slight difference. So we should expect players maybe a little bit less … most of the time they still know what the other side was. So that's actually in our advantage to use those."
+Decided: both sides are played, each weighed with its own expected rate (own color 98.4%, other side 89%, popular never played about 81%). Two misses of three stays the mark for own-color moves; the other side adds up softly and never reaches a mark alone in one check. This replaces "only count the color they played".
+How the 89% was measured: positions the player had only met with the other color (the opponent made the move, 3 or more times), and later had to play themselves. A pass is any known move, or any move an opponent had played there.
