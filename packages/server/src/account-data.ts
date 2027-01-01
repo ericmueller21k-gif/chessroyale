@@ -404,10 +404,20 @@ export const ACCOUNT_STORES: AccountStore[] = [
     // closed in it and goes (wallets, inventory, items, boss_tokens, boss_crates, welcome_crates), then the account's ledger id; the
     // ledger's rows stay, naming nobody (it's append-only).
     name: "ledger",
-    tables: ["ledger", "ledger_accounts"],
+    // (`items_gone`, Dec 31: items that left the locker for good, as they were, so support can give one back.)
+    tables: ["ledger", "ledger_accounts", "items_gone"],
     export: (sql, u) => ledgerDownload(sql, u.id),
     // (Purchases, Nov 26: kept as DELETED_ID's, their unspent coins closed with the rest: eraseMoves.)
     erase: (u, { now }) => eraseMoves(u.id, now, DELETED_ID),
+  },
+  {
+    // The Control Room (Dec 31; control.ts): why we gave or took something, and what waits for an admin's yes. The gifts themselves are in
+    // the ledger's part; the reasons are ours, as a payment's are, so the download only counts them. Deleting: both go, after the ledger's
+    // part, as a reason can't be deleted while its account has a ledger id.
+    name: "support",
+    tables: ["control_why", "control_waiting"],
+    export: (sql, u) => sql.first("SELECT COUNT(*) AS changes_by_us FROM control_why WHERE user_id = ?", u.id),
+    erase: (u) => [stmt("DELETE FROM control_why WHERE user_id = ?", u.id), stmt("DELETE FROM control_waiting WHERE user_id = ?", u.id)],
   },
   {
     // Boingo's claw machine (claw.ts, Nov 6): every play the player made (which boss's token, won or not, the crate it won, when).
@@ -554,6 +564,7 @@ export const ACCOUNT_STORES: AccountStore[] = [
 
 /** Tables with nothing about any player, and why (the test checks every table is here or in ACCOUNT_STORES). */
 export const NO_ACCOUNT_DATA: Record<string, string> = {
+  control_log: "what admins and Claude gave, took and undid, by the player's random ledger id, as the ledger's rows are (Dec 31): once the account is deleted they name nobody",
   live_lobbies: "running lobbies for the live line: codes, modes and counts",
   queue_waits: "how long the queue took: mode, time, players, wait",
   fairplay_budget: "the deep re-check's searches per day",

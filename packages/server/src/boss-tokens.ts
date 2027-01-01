@@ -21,7 +21,7 @@ import { checkSoloLog } from "@chessroyale/chess";
 import type { Sql, Stmt } from "./accounts.ts";
 import { accountRow, stockRows } from "./reads.ts";
 import { bonusOf, bonusOpening, etchingOf, lockerState, openEtching, openedItem, openingRng, type LockerState, type OpenOptions, type Opening } from "./locker.ts";
-import { ACCOUNT_THERE, applyOp, bonusAsset, cond, firstLeg, foldBonus, keyFor, leg, ledgerAccount, opKeys, requestId, type LedgerAccount, type OpKey } from "./ledger.ts";
+import { ACCOUNT_THERE, applyOp, bonusAsset, cond, firstLeg, foldBonus, giftAsset, keyFor, leg, ledgerAccount, opKeys, requestId, type LedgerAccount, type OpKey } from "./ledger.ts";
 import { ACCOUNT_SIGNED_IN, signedInSql } from "./signed-in.ts";
 
 /**
@@ -329,23 +329,28 @@ export async function openBossCrate(
   const first = await opened(keyed);
   if (first) return first;
   // The oldest ordinary one you hold, else the oldest bonus one. Another open that took it first or since: the next one, if you hold another.
+  // (One we gave, whose items never trade (Dec 31, ledger.ts giftAsset), opens between them.)
   const bonusId = bonusAsset(crate.id);
+  const giftId = giftAsset(crate.id);
   for (let attempt = 0; attempt < 4; attempt++) {
     const held = await sql.first<{ id: string; crate: string }>(
-      "SELECT id, crate FROM boss_crates WHERE user_id = ? AND crate IN (?, ?) ORDER BY crate = ?, bought_at, id LIMIT 1",
+      "SELECT id, crate FROM boss_crates WHERE user_id = ? AND crate IN (?, ?, ?) ORDER BY crate = ?, crate = ?, bought_at, id LIMIT 1",
       userId,
       crate.id,
+      giftId,
       bonusId,
       bonusId,
+      giftId,
     );
     me ??= held ? await ledgerAccount(sql, userId) : null;
     if (!held || !me) break;
     const rng = opts.rng ?? openingRng();
     const roll = rollCrate(rng, crate);
-    const bonus = held.crate === crate.id ? bonusOf(rng, opts.bonus, admin) : null;
+    const bonus = held.crate === bonusId ? null : bonusOf(rng, opts.bonus, admin);
+    const noTrade = held.crate === giftId;
     const item = randomHex(9);
     const etch = etchingOf(rng, opts, roll, item, crate.id);
-    const second = bonusOpening(rng, userId, bonus, opts, now);
+    const second = bonusOpening(rng, userId, bonus, opts, now, noTrade);
     const op = keyed ?? `open:${held.id}`;
     const done = await applyOp(sql, me, {
       id: op,
@@ -354,7 +359,7 @@ export async function openBossCrate(
       when: cond("EXISTS (SELECT 1 FROM boss_crates WHERE id = ? AND user_id = ?)", held.id, userId),
       legs: [
         leg.bossCrateOut(userId, held.id, held.crate),
-        leg.item(userId, { ...roll, id: item }, crate.id, now),
+        leg.item(userId, { ...roll, id: item, noTrade }, crate.id, now),
         ...second.legs,
       ],
       ...openEtching([{ item, etch }, ...second.etched], now),

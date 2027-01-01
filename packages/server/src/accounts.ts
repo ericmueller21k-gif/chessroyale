@@ -88,6 +88,7 @@ import { SANTA_COLUMNS, SANTA_SCHEMA, SANTA_UNLOCK_BACKFILL } from "./santa-sche
 import { SNOWMAN_SCHEMA } from "./snowman-schema.ts";
 import { CHAMPIONS_SCHEMA, championsOf } from "./champions-schema.ts";
 import { TESTERS_SCHEMA } from "./testers.ts";
+import { CONTROL_SCHEMA, CONTROL_TRIGGERS } from "./control-schema.ts";
 import { CAPSULE_SCHEMA, grantCapsule } from "./champion-capsule.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN } from "./friends.ts";
 import type { ModeSummary, RankMode, RankedLeaves, StreakView, TutorialPartId } from "@chessroyale/core";
@@ -338,7 +339,11 @@ const SCHEMA = [
   ...CAPSULE_SCHEMA,
   // Beta testers an admin added by email, and whose starting coins were given (Dec 23; testers.ts).
   ...TESTERS_SCHEMA,
+  // The Control Room's log, its reasons, and what waits for an admin's yes (Dec 31; control.ts).
+  ...CONTROL_SCHEMA,
 ];
+/** The tables' append-only triggers: the ledger's, and the Control Room's log (Dec 31). */
+const TRIGGERS = [...LEDGER_TRIGGERS, ...CONTROL_TRIGGERS];
 
 /**
  * Columns added after a table first shipped: [table, column, type]. Each is added once (the table's columns are
@@ -592,13 +597,13 @@ const running = new WeakMap<object, { run: Promise<void>; at: number }>();
 const SCHEMA_WAIT_MS = 5_000;
 /** Every schema statement, as one fingerprint: a database that has it recorded needs none of them run again. */
 const SCHEMA_VERSION = (() => {
-  const text = JSON.stringify([SCHEMA, LEDGER_TRIGGERS, COLUMNS, AFTER_COLUMNS]);
+  const text = JSON.stringify([SCHEMA, TRIGGERS, COLUMNS, AFTER_COLUMNS]);
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   return `${text.length}-${(h >>> 0).toString(36)}`;
 })();
 /** The schema's parts, for the tests (schema-fast.test.ts runs them one statement at a time, as before, to compare). */
-export const schemaParts = { SCHEMA, LEDGER_TRIGGERS, COLUMNS, AFTER_COLUMNS, version: SCHEMA_VERSION };
+export const schemaParts = { SCHEMA, LEDGER_TRIGGERS: TRIGGERS, COLUMNS, AFTER_COLUMNS, version: SCHEMA_VERSION };
 
 /**
  * Makes sure the database has every table, column, index and trigger, once per Worker instance: a later request costs
@@ -662,11 +667,11 @@ async function schemaRun(sql: Sql): Promise<void> {
     throw e;
   });
   if (at?.value === SCHEMA_VERSION) return;
-  await sql.batch([...SCHEMA, ...LEDGER_TRIGGERS].map((s) => stmt(s))).catch(async (e: unknown) => {
+  await sql.batch([...SCHEMA, ...TRIGGERS].map((s) => stmt(s))).catch(async (e: unknown) => {
     if (!refusedStatement(e)) throw e;
     // (The ledger's append-only triggers are a second lock beside ledger.ts's own: a database that refused them would still load.)
     await sql.batch(SCHEMA.map((s) => stmt(s)));
-    for (const s of LEDGER_TRIGGERS)
+    for (const s of TRIGGERS)
       await sql.run(s).catch((e: unknown) => {
         if (!refusedStatement(e)) throw e;
         console.error(`ledger trigger not made: ${String(e)}`);

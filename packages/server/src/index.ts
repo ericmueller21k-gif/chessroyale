@@ -33,7 +33,7 @@ import { purgeReplays } from "./judge-replays.ts";
 import { eraseOldSales, retryRefunds, stuckRefunds } from "./purchases.ts";
 import { handleStripeWebhook, sweepCheckouts } from "./checkout.ts";
 import { disputeAsker, refundSender, stripeOf } from "./stripe.ts";
-import { coinsDay, ledgerCheck, ledgerCheckDue } from "./ledger.ts";
+import { coinsDay, ledgerCheck, ledgerCheckDue, purgeItemsGone } from "./ledger.ts";
 import { duelEntrant, duelPgnOf, purgeConduct, purgeDuelGames, rankedLeaves } from "./ranked.ts";
 import { handleTestLadder, seatTestLadder, testLadderCode, testLadderOn, testLadderTicket } from "./test-ladder.ts";
 import { handleSantaUnlock } from "./santa-unlock.ts";
@@ -230,6 +230,8 @@ export default {
       await step("conduct", (sql) => purgeConduct(sql, Date.now()));
       // Boss token drops past keeping (boss-tokens.ts: DROPS_KEEP_DAYS; the window needs one day).
       await step("tokens", (sql) => purgeTokenDrops(sql, Date.now()));
+      // Items that left a locker too long ago to be given back (ledger.ts: CONTROL.goneDays).
+      await step("items gone", (sql) => purgeItemsGone(sql, Date.now()));
       // Closed accounts past their days (closings.ts), erased as Delete account erases them (account-data.ts eraseClosed), the
       // live hub forgetting each as Delete account's route has it do.
       await step("closed", async (sql) => {

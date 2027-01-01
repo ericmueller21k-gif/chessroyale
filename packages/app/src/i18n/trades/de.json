@@ -15,6 +15,7 @@
   "trades.whyCup": "Preise aus dem Wochencup sind nicht tauschbar.",
   "trades.whyCrate": "Das kam aus einer Kiste, deren Items nicht tauschbar sind.",
   "trades.whyForgeCrate": "Items aus der Forge Crate sind nicht tauschbar.",
+  "trades.whyGift": "Das haben wir dir geschenkt, darum ist es nicht tauschbar.",
   "trades.whyAdmin": "Admin-Kopien sind nicht tauschbar.",
   "trades.finish": "{color}, Reinheit {purity}",
   "trades.goldBlack": "HunChess Gold und Schwarz",

@@ -15,6 +15,7 @@
   "trades.whyCup": "Prêmios da Copa Semanal não podem ser trocados.",
   "trades.whyCrate": "Isto veio de uma caixa cujos itens não podem ser trocados.",
   "trades.whyForgeCrate": "Itens da Forge Crate não podem ser trocados.",
+  "trades.whyGift": "Nós demos isto a você, então não pode ser trocado.",
   "trades.whyAdmin": "Cópias de admin não podem ser trocadas.",
   "trades.finish": "{color}, pureza {purity}",
   "trades.goldBlack": "Ouro e preto HunChess",

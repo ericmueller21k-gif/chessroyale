@@ -1,4 +1,4 @@
-import { TRACKERS, TRADES, WEEKLY_CUP } from "./settings.ts";
+import { FORGE_CRATE_ID, TRACKERS, TRADES, WEEKLY_CUP } from "./settings.ts";
 import { heldAt } from "./payments.ts";
 import { WELCOME_CHEST_ID, WELCOME_CRATE_ID, WELCOME_TEXT, isTutorialCopyCrate, tradeable } from "./welcome.ts";
 import { isAdminCopy } from "./admin-copies.ts";
@@ -75,9 +75,9 @@ export type LockerCopy = ItemInstance & { noTrade?: true };
 
 /**
  * Why a copy can't be traded now: it never trades (a HunChess `ride`, a `starter` crate's, the Weekly `cup`'s, a `crate` whose items stay, the
- * `forgeCrate`'s, or `given` coins came before it, or before a forge used on it: `givenForged`), or it waits (`bought`: coins were bought before it came; `traded`; `forged`).
+ * `forgeCrate`'s, a `gift` of ours (Dec 31), or `given` coins came before it, or before a forge used on it: `givenForged`), or it waits (`bought`: coins were bought before it came; `traded`; `forged`).
  */
-export type CopyWhy = "ride" | "starter" | "cup" | "crate" | "forgeCrate" | "given" | "givenForged" | "bought" | "traded" | "forged";
+export type CopyWhy = "ride" | "starter" | "cup" | "crate" | "forgeCrate" | "gift" | "given" | "givenForged" | "bought" | "traded" | "forged";
 
 /** When a copy may be traded (`at`: null never, 0 now) and what decides it (`why`: null where nothing does, and for an admin copy). */
 export interface CopyHold {
@@ -110,9 +110,11 @@ export function copyHold(copy: TradeCopy, paid: readonly number[], givenAt: numb
   return forged > own.at! ? { at: forged, why: "forged" } : own;
 }
 
-/** Which rule keeps a copy from ever trading (neverTradeable's), for its line. (Only the Forge Crate's copies are marked `noTrade`.) */
+/** Which rule keeps a copy from ever trading (neverTradeable's), for its line. (Marked `noTrade`: the Forge Crate's copies, and what we gave, a given crate's items too.) */
 function neverWhy(copy: TradeCopy): CopyWhy {
-  if (copy.noTrade) return "forgeCrate";
+  if (copy.crate === FORGE_CRATE_ID) return "forgeCrate";
+  // (A gift that never trades anyway, a HunChess ride, keeps its own line.)
+  if (copy.noTrade && tradeable(copy.def)) return "gift";
   if (neverCrate(copy.crate)) return "starter";
   if (copy.crate === WEEKLY_CUP.chestCrate) return "cup";
   return tradeable(copy.def) ? "crate" : "ride";
