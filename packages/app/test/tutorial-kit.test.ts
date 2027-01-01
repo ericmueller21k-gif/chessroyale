@@ -6,7 +6,7 @@ import { closeTutorial, onMatchStart, openTutorial, showTutorials, tutorialOpen,
 import { deviceNow, wearClock } from "../src/device-time.ts";
 import { TutorialClock } from "../src/tutorial/clock.ts";
 import { inARow, type TutorialPiece } from "../src/tutorial/in-a-row.tsx";
-import { aboutOf, covers, farFrom, inside, onKey, placeFor, standBy, wayOf, type Area } from "../src/tutorial/light.ts";
+import { aboutOf, covers, farFrom, inside, onKey, placeFor, placeUnder, standBy, wayOf, type Area } from "../src/tutorial/light.ts";
 import { mumbleLine, syllables } from "../src/tutorial/mumble.ts";
 import { Runner, type RunnerHost } from "../src/tutorial/runner.ts";
 import type { Step, TutorialContext, TutorialPart } from "../src/tutorial/types.ts";
@@ -223,6 +223,14 @@ describe("the narrator", () => {
       expect(stand([board])).toEqual(stand([]));
       expect(stand([], { W: 1250 })).toMatchObject({ left: 972, right: 972 + 260 });
       expect(covers(stand([], { W: 980 }), [board])).toBe(false);
+    });
+
+    it("a step's `under`: right under it, left edges in one line, narrower where that keeps clear; no room there, null", () => {
+      const small = at(252, 172, 244, 244);
+      expect(placeUnder(1366, 768, small, [small])).toMatchObject({ left: 252, top: 432, right: 592 });
+      expect(placeUnder(1366, 768, small, [small, at(580, 440, 200, 30)])).toMatchObject({ left: 252, right: 552 });
+      expect(placeUnder(1366, 768, small, [small, at(300, 440, 200, 30)])).toBeNull();
+      expect(placeUnder(1366, 480, small, [small])).toBeNull();
     });
 
     it("the screen's top right in a narrower shape before its top left", () => {

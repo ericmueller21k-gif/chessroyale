@@ -391,7 +391,7 @@ plays, ties). The calls are in `DECISIONS.md`, "Squads, phase 2".
   `LEAVING.awayMs`; someone away otherwise keeps the three-misses rule) the lobby ends at once (`wrapUpIfEmpty`:
   anyone still seated recorded as leaving, `wrapped`, `keepMs` 0) and closes.
 - **Armageddon.** A drawn final: the rules' `armageddonChooser`; that squad's people pick a color during
-  `armageddonIntroSeconds` (the last pick stands; nobody: the bots' Black), then `startArmageddon`.
+  `armageddonIntroSeconds` (the last pick stands; nobody: the bots' Black), counted from the end of the last half's show (Dec 31), then `startArmageddon`.
 - **Spectating and leaving.** Everyone gets every match (the tiny boards: `shownMatches`, the latest round that has
   begun with its finished matches checked, and every match being played; a next round's match waiting out its break
   joins when its round begins, Nov 9). A knocked-out squad's people watch on, or
@@ -708,6 +708,8 @@ door's look; every class is `sq-`.
     the final's is "SQUAD FINAL" with both squads' members. Knocked-out squads watch the final on the same screen.
     Armageddon: the choosing squad's people pick White or Black on the card (the times from settings).
   - A bot playing your seat (three misses): "Take my seat back" (`reclaim`).
+- **The last move first (Dec 31, [2026-12-31-squads-last-move.md](../decisions/2026-12-31-squads-last-move.md)):** the results and the knocked-out card wait
+  in the app for the deciding half's show (`SquadsClient.landing`), and Armageddon's card for a drawn final's (`holdArmageddon`). The server waits for neither.
 - **Knocked out:** on a computer on the board's middle, as the shop (`--sq-off`, `useBoardOff` in Squads.tsx; Dec 24), at every size the round's card
   is hidden behind either, and back in its place once the shop is hidden. A sheet (drawn beside the match view, so it's made once whatever board is behind it: Dec 21) with your placement and reward: "Watch the bracket" or "Queue again" ("Back to your
   party" for a party). Through and waiting: a card and the bracket, every tiny board to watch. **The panel's own
@@ -765,7 +767,7 @@ door's look; every class is `sq-`.
   half after half, and hears it once. Both quieter than a move
   (`measureSound`, checked in e2e), both through mute, no chimes anywhere in Squads.
 - **Rejoining:** the seat's token is kept per lobby (`brc.squads.CODE`); a reload or the app reopened at `/` goes back
-  in while the lobby is on (`/squads/CODE` is its address).
+  in while the lobby is on (`/squads/CODE` is its address); a reload there on the results shows them again, nothing counted up twice (`backAtEnd`, Dec 31).
 
 | What | Where |
 | --- | --- |

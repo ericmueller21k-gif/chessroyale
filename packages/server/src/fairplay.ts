@@ -29,6 +29,7 @@ import { mergeHeld, parseHeld, storedHeld, type HeldReport } from "./chat-report
 import { disqualifyBanned } from "./events.ts";
 import { APPEAL_LIFTED } from "./fairplay-schema.ts";
 import { RELEASED, adoptPool, closePoolWrites, lastRelease, lockPool, openPoolWrite, type PoolMode } from "./fairplay-pool.ts";
+import { raiseWaits } from "./fairplay-queue.ts";
 import { ACCOUNT_THERE } from "./ledger.ts";
 import { forgetOwed, listOwed } from "./rank-protection.ts";
 import { voidEtchings } from "./scoresheets-store.ts";
@@ -205,6 +206,8 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: 
       stmt("UPDATE fairplay_matches SET keep_until = MAX(COALESCE(keep_until, 0), ?) WHERE user_id = ? AND moves IS NOT NULL", now + FAIRPLAY.evidenceDays * DAY, userId),
       deepQueued(userId),
     );
+  // (Their 1 v 1 games already waiting for the deep check, whatever their age: to the tier a new one would get.)
+  if (status === "watch" || status === "review" || status === "pool") writes.push(...raiseWaits(userId, status === "watch" ? 1 : 0));
   // Banned: every online result is held, and no rating (out of ranking, percentiles and later leaderboards).
   const held = (c: CaseStatus | undefined) => c === "review" || c === "banned";
   if (status === "banned") writes.push(stmt("UPDATE results SET held = 1 WHERE user_id = ? AND online = 1", userId), stmt("UPDATE users SET rating = NULL WHERE id = ?", userId));
@@ -913,11 +916,12 @@ const MAY_PLACE = (reporter: string, target: string, now: number): string => {
 
 /**
  * Cheating reports made during a match (their two results aren't written until it ends, so askDeep found no shared match): asked again by
- * the 15-minute schedule (index.ts) for `placeWaitHours`, and the place given once the results are in. At most `limit` a run, oldest first.
+ * the 15-minute schedule (index.ts) for `placeWaitHours`, and the place given once the results are in. One made over a Squads match names no
+ * match, and waits as any. At most `limit` a run, oldest first.
  */
 export async function placeWaiting(sql: Sql, now: number, limit = 5): Promise<void> {
-  const rows = await sql.all<{ id: number; reporter: string; target: string; match: string }>(
-    `SELECT w.id, w.reporter, w.target, w.match FROM reports w WHERE w.reason = 'Cheating' AND w.at > ? AND w.match IS NOT NULL AND ${MAY_PLACE("w.reporter", "w.target", now)} ORDER BY w.at LIMIT ?`,
+  const rows = await sql.all<{ id: number; reporter: string; target: string; match: string | null }>(
+    `SELECT w.id, w.reporter, w.target, w.match FROM reports w WHERE w.reason = 'Cheating' AND w.at > ? AND ${MAY_PLACE("w.reporter", "w.target", now)} ORDER BY w.at LIMIT ?`,
     now - FAIRPLAY.reports.placeWaitHours * 3_600_000,
     limit,
   );

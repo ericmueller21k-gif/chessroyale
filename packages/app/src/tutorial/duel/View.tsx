@@ -6,6 +6,7 @@ import { ReportSheet } from "../../components/ProfileParts.tsx";
 import { useMedia } from "../../components/QuickChat.tsx";
 import { DuelFront } from "../../screens/Duel.tsx";
 import { CHEAT_BRUSHES } from "../../squads-view.ts";
+import { CheckPage } from "./Check.tsx";
 import { CasePage } from "./Case.tsx";
 import { CHEAT_PATH, LINES, THEM, YOU_RANK, type DuelDemo } from "./demo.ts";
 import "./duel.css";
@@ -38,7 +39,7 @@ export function DuelTutorialView({ demo }: { demo: DuelDemo }) {
   if (demo.page)
     return (
       <FrontFrame page="queue" nav={computer ? NO_NAV : undefined}>
-        <CasePage flagged={demo.page === "flagged"} />
+        {demo.page === "agree" || demo.page === "differ" ? <CheckPage key="check" scene={demo.page} /> : <CasePage key="case" flagged={demo.page === "flagged"} />}
       </FrontFrame>
     );
   return (

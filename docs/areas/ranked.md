@@ -15,6 +15,10 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
 - **Focus mode** (Dec 30; [2026-12-30-focus-mode.md](../decisions/2026-12-30-focus-mode.md)): a switch by the search's title and in Settings, 1 V 1 (`FocusSwitch.tsx`; `scoresheets/focus.ts`, `brc.focusMode`, per device, off). On, `DuelScreen.tsx` gives the game its own small screen, `screens/DuelFocus.tsx` (`duel-focus.css`), chosen once a game (`focusFor`): the board, names, ranks and clocks, the moves (each piece, square and time, newest in view; a tap looks back) under one fixed line, and a flag by the gear with the draw and Resign (`DuelMoves.tsx`).
   What decides the game is shared with the normal screen (`duel-game.tsx`, `VoteFrame.tsx`, `StageFrame.tsx`); it never imports a pawn, champion, chat, etching or the finisher. While it's on, everything that pops up by itself waits behind one gate (`Popups.tsx` in `main.tsx`: a new pop-up goes inside it) and only the moves, a check, your low clock and a draw offered or made sound (`sound.ts` `FOCUS_SOUNDS`). The normal end page follows,
   loaded as the game ends (at most `RANKED_1V1.focusEndWaitMs`). See it: `?scene=duel-play&focus`, `duel-voting`, `duel-versus`. Tests: `focus-mode.test.ts`, `e2e/focus-mode.spec.ts`.
+- **A tap already on its way** (Dec 31; [2026-12-31-duel-taps.md](../decisions/2026-12-31-duel-taps.md)): a result's buttons (the end page's and the card's over the board) take no tap for their first
+  `RANKED_1V1.drawAnswerWaitMs`, as a draw offer's Accept and Decline (`useTapReady`, `hooks.ts`); they look the same. Test: `e2e/finisher-1v1.spec.ts`. Back on the page with the connection gone,
+  "Reconnecting…" waits `WAKE.quietMs`, as in a 50 v 50 (`MatchLink.downShown`).
+  Known limit: back online after the finished game is gone (`resultsKeepMinutes`, 10), it says "That game has ended.", not how.
 - **Looking back in play** (Dec 30; [2026-12-30-looking-back.md](../decisions/2026-12-30-looking-back.md)): `duel-back.ts` (`useLookBack`), used by `DuelPlay` for both screens: arrows by the phone's draw button, the arrow keys on a computer.
   The board takes nothing meanwhile, so the hook sounds the game's own moves and plays a waiting premove. Tests: `e2e/focus-mode.spec.ts`.
 - **The pieces taken** (Dec 30; [2026-12-30-captured-pieces.md](../decisions/2026-12-30-captured-pieces.md)): left of each clock on both screens and a computer's end page. `captures.ts` `takenIn` counts them from the moves (pure, for
@@ -461,7 +465,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
 - **The tutorial's match** (Dec 23; admins only until `TUTORIAL.live`; `packages/app/src/tutorial/duel/`): the real screens over a scripted `DuelSession` on
   this device (`demo.ts`), its moments played by the game's own rules, its clock standing still at each. Nothing is sent, paid or kept; your rank there is a borrowed
   Gold III. The impossible move is drawn over the position, since the rules refuse it. His fair play lines say only what the code does: an engine's three choices on
-  the board (drawn by the `arrows` prop of `DuelFront`), then an example case on a page of its own (`Case.tsx`; its ten bot games and the move he points at: `case-games.ts`),
+  the board (drawn by the `arrows` prop of `DuelFront`), then two pages of its own: how a move is checked
+  (`Check.tsx`, Dec 31: both devices' answers go to our server, and one that's wrong is thrown out; drawn in CSS, each scene plays once, still with motion off) and an example case (`Case.tsx`; its ten bot games and the move he points at: `case-games.ts`),
   never a number a check uses, nor anything about a person deciding a ban. A screen
   that loses a `data-tut` name a step lights fails `test/tutorial-duel.test.ts`; `e2e/tutorial-duel.spec.ts` plays it all. [Decision](../decisions/2026-12-23-tutorial-duel.md).
 

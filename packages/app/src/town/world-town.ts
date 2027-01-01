@@ -36,14 +36,13 @@ export interface TownPics {
 }
 
 /**
- * This town's pictures by name: every full page a town of `kind` draws from (the far copies are left out: the engine holds each picture
- * once). `only`: just these of the manifest's files (the tutorial's small town, tutorial/boss/town/place.ts).
+ * This town's pictures by name: every page a town of `kind` draws from (the engine holds each picture once). `only`: just these of the manifest's files (the tutorial's small town, tutorial/boss/town/place.ts).
  */
 export function townPics(manifest: TownManifest, kind: TownKind, only?: ReadonlySet<number>): TownPics {
   const files: number[] = [];
   const pageOf = new Map<number, number>();
   manifest.files.forEach((f, i) => {
-    if (f.far || !f.towns.includes(kind) || (only && !only.has(i))) return;
+    if (!f.towns.includes(kind) || (only && !only.has(i))) return;
     pageOf.set(i, files.length);
     files.push(i);
   });
