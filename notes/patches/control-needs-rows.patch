@@ -1,0 +1,277 @@
+diff --git a/docs/areas/control-room.md b/docs/areas/control-room.md
+--- a/docs/areas/control-room.md
++++ b/docs/areas/control-room.md
+@@ -43,0 +44,6 @@ A row in `CONTROL_ROUTES` (`control-routes.ts`); types and `refuse` come from `c
++## Needs you (`needs-control.ts`)
++
++- `GET /api/control/needs`: the list Home starts with (`needs.ts`, `NEED_SOURCES`). Claude's has no names; the helper has none.
++- `/api/control/needs/message/:id`: a message from /contact (`openMessage`, shared with `/admin/needs`), for Eric alone. `/spam` and `/reopen` are
++  notes. `/send` is a change, as it emails a player in our name. Tests: `server/test/needs-control.test.ts`.
++
+diff --git a/e2e/areas.json b/e2e/areas.json
+--- a/e2e/areas.json
++++ b/e2e/areas.json
+@@ -1082 +1082 @@
+-      "paths": ["packages/app/src/components/ContactForm.tsx", "packages/server/src/contact.ts", "packages/server/src/needs.ts", "packages/server/src/needs-admin.ts"],
++      "paths": ["packages/app/src/components/ContactForm.tsx", "packages/server/src/contact.ts", "packages/server/src/needs.ts", "packages/server/src/needs-admin.ts", "packages/server/src/needs-control.ts"],
+diff --git a/packages/server/src/contact.ts b/packages/server/src/contact.ts
+--- a/packages/server/src/contact.ts
++++ b/packages/server/src/contact.ts
+@@ -186,0 +187,53 @@ export const OLD_TRY = "An earlier try may have reached them, and it's too long
++/** A message as it's opened by whoever answers it: today's admin page (needs-admin.ts) and the Control Room (needs-control.ts). */
++export interface OpenMessage extends Pick<ContactMessage, "id" | "at" | "message" | "lang" | "status" | "checks" | "done_at" | "done_by"> {
++  /** What it's about, and when it should be answered by. */
++  about: string;
++  due: number;
++  /** The account it was sent from (null: signed out): whether its email is confirmed, its open fair play case, and whether it's locked. */
++  from: { id: string; name: string; confirmed: boolean; case: string | null; locked: boolean } | null;
++  /** Where the answer goes; null: nowhere. */
++  to: string | null;
++  /** What the answer's box holds: our words so far (`kept`), or the draft. */
++  answer: string;
++  kept: boolean;
++  /** A send on its way: nothing can be pressed. */
++  sending: boolean;
++  /** What to know of an earlier try before sending; null: nothing. `again`: sending now may be a second email, so it's asked for as one. */
++  tried: string | null;
++  again: boolean;
++}
++
++export async function openMessage(sql: Sql, id: number, now: number): Promise<OpenMessage | null> {
++  const m = await contactById(sql, id);
++  if (!m) return null;
++  const user = m.user_id ? await getUser(sql, m.user_id) : null;
++  const c = user ? await caseOf(sql, user.id) : null;
++  const sending = m.status === "open" && m.sending_at !== null && m.sending_at > now - F.sendingMs;
++  const earlier = sending ? null : earlierTry(m, now);
++  return {
++    id: m.id,
++    at: m.at,
++    message: m.message,
++    lang: m.lang,
++    status: m.status,
++    checks: m.checks,
++    done_at: m.done_at,
++    done_by: m.done_by,
++    about: topicOf(m.topic)?.label ?? m.topic,
++    due: contactDue(m),
++    from: user && {
++      id: user.id,
++      name: user.name,
++      confirmed: !!user.email,
++      case: !c || c.status === "closed" || c.status === "cleared" ? null : c.status,
++      locked: !!(await sql.first("SELECT 1 AS n FROM anticheat_pool WHERE user_id = ? AND locked_at IS NOT NULL", user.id)),
++    },
++    to: user?.email ?? m.email,
++    answer: m.answer ?? answerDraft(m, user?.name ?? null),
++    kept: m.answer !== null,
++    sending,
++    tried: !earlier ? null : m.status === "spam" ? "An earlier try to answer may have reached them." : m.status === "answered" ? null : earlier === "old" ? OLD_TRY : "We don't know if the last try went out. Send the same words again and it won't go out twice.",
++    again: m.status === "open" && earlier === "old",
++  };
++}
++
+diff --git a/packages/server/src/control-routes.ts b/packages/server/src/control-routes.ts
+--- a/packages/server/src/control-routes.ts
++++ b/packages/server/src/control-routes.ts
+@@ -2,0 +3 @@ import { PASSKEY_ROUTES } from "./control-passkeys.ts";
++import { NEEDS_ROUTES } from "./needs-control.ts";
+@@ -8 +9 @@ import { PASSKEY_ROUTES } from "./control-passkeys.ts";
+-export const CONTROL_ROUTES: readonly ControlRoute[] = [...PASSKEY_ROUTES];
++export const CONTROL_ROUTES: readonly ControlRoute[] = [...PASSKEY_ROUTES, ...NEEDS_ROUTES];
+diff --git a/packages/server/src/needs-admin.ts b/packages/server/src/needs-admin.ts
+--- a/packages/server/src/needs-admin.ts
++++ b/packages/server/src/needs-admin.ts
+@@ -6 +6 @@ import { CONTACT_FORM } from "@chessroyale/core";
+-import { d1Sql, ensureSchema, getUser, type Sql } from "./accounts.ts";
++import { d1Sql, ensureSchema } from "./accounts.ts";
+@@ -9,2 +9 @@ import { central } from "./alerts.ts";
+-import { OLD_TRY, answerDraft, contactById, contactDue, earlierTry, markSpam, sendAnswer, topicOf, type AnswerEnv, type ContactMessage } from "./contact.ts";
+-import { caseOf } from "./fairplay.ts";
++import { markSpam, openMessage, sendAnswer, topicOf, type AnswerEnv, type ContactMessage, type OpenMessage } from "./contact.ts";
+@@ -65,2 +64,2 @@ export async function handleNeedsAdmin(request: Request, env: AdminEnv & AnswerE
+-    const m = await contactById(sql, id);
+-    return m ? adminPage(`Message ${id}`, await messagePage(sql, m, url.searchParams.get("said"), now), "needs") : notFound();
++    const m = await openMessage(sql, id, now);
++    return m ? adminPage(`Message ${id}`, messagePage(m, url.searchParams.get("said"), now), "needs") : notFound();
+@@ -84,10 +83,5 @@ export async function handleNeedsAdmin(request: Request, env: AdminEnv & AnswerE
+-async function messagePage(sql: Sql, m: ContactMessage, said: string | null, now: number): Promise<string> {
+-  const user = m.user_id ? await getUser(sql, m.user_id) : null;
+-  const to = user?.email ?? m.email;
+-  const c = user ? await caseOf(sql, user.id) : null;
+-  const locked = user ? !!(await sql.first("SELECT 1 AS n FROM anticheat_pool WHERE user_id = ? AND locked_at IS NOT NULL", user.id)) : false;
+-  const topic = topicOf(m.topic);
+-  const uid = user ? encodeURIComponent(user.id) : "";
+-  const caseLine = !c || c.status === "closed" || c.status === "cleared" ? "no open case" : `case: <b class="${esc(c.status)}">${esc(c.status)}</b>${locked ? ", locked" : ""}`;
+-  const who = user
+-    ? `<b>${esc(user.name)}</b> · <a href="/admin/fairplay/case/${uid}">case page</a> · <a href="/admin/payments/account/${uid}">purchases</a><br><span class="muted">Sent while signed in${user.email ? "" : ", from an account with no confirmed email"} · ${caseLine}</span>`
++function messagePage(m: OpenMessage, said: string | null, now: number): string {
++  const uid = m.from ? encodeURIComponent(m.from.id) : "";
++  const caseLine = !m.from?.case ? "no open case" : `case: <b class="${esc(m.from.case)}">${esc(m.from.case)}</b>${m.from.locked ? ", locked" : ""}`;
++  const who = m.from
++    ? `<b>${esc(m.from.name)}</b> · <a href="/admin/fairplay/case/${uid}">case page</a> · <a href="/admin/payments/account/${uid}">purchases</a><br><span class="muted">Sent while signed in${m.from.confirmed ? "" : ", from an account with no confirmed email"} · ${caseLine}</span>`
+@@ -96,5 +90 @@ async function messagePage(sql: Sql, m: ContactMessage, said: string | null, now
+-  const sending = open && m.sending_at !== null && m.sending_at > now - CONTACT_FORM.sendingMs;
+-  const mine = m.answer ?? answerDraft(m, user?.name ?? null);
+-  const earlier = earlierTry(m, now);
+-  // (Just tried: the line atop the page says it already.)
+-  const tried = said || sending || !earlier ? "" : earlier === "old" ? OLD_TRY : "We don't know if the last try went out. Send the same words again and it won't go out twice.";
++  const fair = m.about === topicOf("fairplay")!.label;
+@@ -102,3 +92,3 @@ async function messagePage(sql: Sql, m: ContactMessage, said: string | null, now
+-    ? `<div class="card"><p class="muted">${m.answer ? "Your last words are kept here." : m.topic === "fairplay" ? "Draft: the standard fair play answer. Read it and change what doesn't fit." : "Write your answer between the greeting and our name."} ${to ? `It goes to ${esc(to)}, and a reply comes to support@.` : "There's no address to answer."}</p>${tried ? `<p><b>${esc(tried)}</b></p>` : ""}
+-<form method="post"><textarea name="answer" rows="10" maxlength="${CONTACT_FORM.maxAnswer}" aria-label="Answer">${"\n"}${esc(mine)}</textarea>
+-<div class="btns"><button class="clear" name="action" value="${earlier === "old" ? "again" : "send"}" data-confirm="${earlier === "old" ? "They may already have an answer. Send this one too?" : "Send this answer by email?"}"${to && !sending ? "" : " disabled"}>${earlier === "old" ? "Send again" : "Send to their email"}</button><button name="action" value="spam" data-confirm="Close it as spam? They get no answer."${sending ? " disabled" : ""}>Close as spam</button></div></form></div>`
++    ? `<div class="card"><p class="muted">${m.kept ? "Your last words are kept here." : fair ? "Draft: the standard fair play answer. Read it and change what doesn't fit." : "Write your answer between the greeting and our name."} ${m.to ? `It goes to ${esc(m.to)}, and a reply comes to support@.` : "There's no address to answer."}</p>${m.tried && !said ? `<p><b>${esc(m.tried)}</b></p>` : ""}
++<form method="post"><textarea name="answer" rows="10" maxlength="${CONTACT_FORM.maxAnswer}" aria-label="Answer">${"\n"}${esc(m.answer)}</textarea>
++<div class="btns"><button class="clear" name="action" value="${m.again ? "again" : "send"}" data-confirm="${m.again ? "They may already have an answer. Send this one too?" : "Send this answer by email?"}"${m.to && !m.sending ? "" : " disabled"}>${m.again ? "Send again" : "Send to their email"}</button><button name="action" value="spam" data-confirm="Close it as spam? They get no answer."${m.sending ? " disabled" : ""}>Close as spam</button></div></form></div>`
+@@ -107 +97 @@ async function messagePage(sql: Sql, m: ContactMessage, said: string | null, now
+-      : `<div class="card"><p class="muted">Closed as spam.${m.key_at === null ? " Nothing was sent." : " An earlier try to answer may have reached them."}</p><form method="post"><button name="action" value="reopen">Open it again</button></form></div>`;
++      : `<div class="card"><p class="muted">Closed as spam. ${esc(m.tried ?? "Nothing was sent.")}</p><form method="post"><button name="action" value="reopen">Open it again</button></form></div>`;
+@@ -111,2 +101,2 @@ async function messagePage(sql: Sql, m: ContactMessage, said: string | null, now
+-  return `<p><a href="/admin/needs">← Needs you</a></p><h1>Message ${m.id}: ${esc(topic?.label ?? m.topic)}</h1>
+-<p class="muted">Sent ${esc(at(m.at))} · ${long(now - m.at)} ago${open ? ` · ${dueLine(contactDue(m), now)}` : ""}${m.lang && LANGS[m.lang] ? ` · they use the game in ${LANGS[m.lang]}` : ""}</p>
++  return `<p><a href="/admin/needs">← Needs you</a></p><h1>Message ${m.id}: ${esc(m.about)}</h1>
++<p class="muted">Sent ${esc(at(m.at))} · ${long(now - m.at)} ago${open ? ` · ${dueLine(m.due, now)}` : ""}${m.lang && LANGS[m.lang] ? ` · they use the game in ${LANGS[m.lang]}` : ""}</p>
+diff --git a/packages/server/src/needs-control.ts b/packages/server/src/needs-control.ts
+new file mode 100644
+--- /dev/null
++++ b/packages/server/src/needs-control.ts
+@@ -0,0 +1,45 @@
++/**
++ * "Needs you" in the Control Room: the list (needs.ts) its home page starts with, and a message from /contact opened and answered (contact.ts).
++ * A player's words and address go to Eric alone: no program has a way to ask for a message. Sending is a change, so it asks for his passkey:
++ * it emails a player in our name and can't be taken back.
++ */
++import { markSpam, openMessage, sendAnswer, type AnswerEnv } from "./contact.ts";
++import { refuse, type ControlCall, type ControlDo, type ControlRoute } from "./control-call.ts";
++import { needsYou } from "./needs.ts";
++
++const idOf = (c: ControlCall) => (/^\d{1,12}$/.test(c.params.id ?? "") ? Number(c.params.id) : 0);
++const gone = () => refuse(404, "That message isn't here anymore.");
++
++const open: ControlDo = async (c) => (await openMessage(c.sql, idOf(c), c.now)) ?? gone();
++const spam =
++  (yes: boolean): ControlDo =>
++  async (c) =>
++    (await markSpam(c.sql, idOf(c), yes, c.by, c.now)) ? open(c) : refuse(409, "It's already answered, closed or being sent.");
++
++const MESSAGE = "/api/control/needs/message/:id";
++export const NEEDS_ROUTES: readonly ControlRoute[] = [
++  {
++    method: "GET",
++    path: "/api/control/needs",
++    kind: "look",
++    you: (c) => needsYou(c.sql, c.now),
++    // (Without whose it is: that can be a name a player chose.)
++    claude: async (c) => {
++      const { items, ...rest } = await needsYou(c.sql, c.now);
++      return { items: items.map(({ who: _who, ...i }) => i), ...rest };
++    },
++  },
++  { method: "GET", path: MESSAGE, kind: "look", you: open },
++  { method: "POST", path: `${MESSAGE}/spam`, kind: "note", you: spam(true) },
++  { method: "POST", path: `${MESSAGE}/reopen`, kind: "note", you: spam(false) },
++  {
++    method: "POST",
++    path: `${MESSAGE}/send`,
++    kind: "change",
++    // (`again`: an earlier try may have reached them, and the page has said so: openMessage's `again`.)
++    you: async (c) => {
++      const { ok, said } = await sendAnswer(c.sql, c.env as AnswerEnv, idOf(c), c.body.answer, c.by, c.now, fetch, c.body.again === true);
++      return ok ? { said } : refuse(409, said);
++    },
++  },
++];
+diff --git a/packages/server/test/control.test.ts b/packages/server/test/control.test.ts
+--- a/packages/server/test/control.test.ts
++++ b/packages/server/test/control.test.ts
+@@ -54,0 +55,2 @@ describe("the rows", () => {
++      "/api/control/needs/message/:id/spam": "closes a message to us, with no email; it can be opened again",
++      "/api/control/needs/message/:id/reopen": "opens one closed that way",
+diff --git a/packages/server/test/needs-control.test.ts b/packages/server/test/needs-control.test.ts
+new file mode 100644
+--- /dev/null
++++ b/packages/server/test/needs-control.test.ts
+@@ -0,0 +1,82 @@
++import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
++import { NEEDS_ROUTES } from "../src/needs-control.ts";
++import { contactById, saveContact } from "../src/contact.ts";
++import { ADMIN_EMAIL, NOW, controlKit } from "./control-kit.ts";
++
++vi.mock("@cloudflare/containers", () => ({ Container: class {}, getContainer: () => null }));
++const DAY = 86_400_000;
++const LIST = "/api/control/needs";
++
++/** "Needs you" in the Control Room (needs-control.ts). What a send or a list does by itself: contact.test.ts; the locks: control.test.ts. */
++let k: Awaited<ReturnType<typeof controlKit>>;
++let id: number;
++let mails: { to: string[]; text: string }[];
++beforeEach(async () => {
++  k = await controlKit(NEEDS_ROUTES);
++  mails = [];
++  vi.stubGlobal("fetch", (async (_url: string, init: RequestInit) => (mails.push(JSON.parse(String(init.body)) as (typeof mails)[number]), new Response("{}"))) as unknown as typeof fetch);
++  await k.sql.run("UPDATE users SET name = 'MapleKnight' WHERE id = ?", k.boss.id);
++  id = (await saveContact(k.sql, { topic: "purchase", message: "Where are my <b>coins</b>?", lang: "fr", userId: k.boss.id, email: null }, NOW - DAY))!;
++});
++afterEach(() => void vi.unstubAllGlobals());
++const env = { env: { RESEND_API_KEY: "re_test", EMAIL_FROM: "HunChess <login@hunchess.com>" } as object };
++const at = (what = "") => `${LIST}/message/${id}${what}`;
++
++describe("the list", () => {
++  it("Eric's has whose each is; Claude's the same without it; the helper's is refused", async () => {
++    const mine = (await k.you.get(LIST)).body;
++    expect(mine).toEqual({ items: [{ kind: "messages", title: `Message ${id}: a purchase or refund`, who: "MapleKnight", at: NOW - DAY, due: NOW + 2 * DAY, href: `/admin/needs/message/${id}` }], unread: [], cut: [] });
++    const claude = await k.claude("GET", LIST);
++    expect(claude.body).toEqual({ ...mine, items: [{ ...(mine.items as object[])[0], who: undefined }] });
++    expect(claude.text).not.toContain("MapleKnight");
++    expect((await k.helper("GET", LIST)).status).toBe(403);
++  });
++});
++
++describe("a message", () => {
++  it("opens with its words as they were typed, who sent it, where the answer goes and a draft", async () => {
++    expect((await k.you.get(at())).body).toMatchObject({
++      id, about: "a purchase or refund", message: "Where are my <b>coins</b>?", lang: "fr", status: "open", due: NOW + 2 * DAY, to: ADMIN_EMAIL, kept: false, sending: false, tried: null, again: false,
++      from: { id: k.boss.id, name: "MapleKnight", confirmed: true, case: null, locked: false },
++    });
++    for (const no of ["999", "x"]) expect((await k.you.get(`${LIST}/message/${no}`)).status).toBe(404);
++  });
++
++  it("no program reads, closes or answers one", async () => {
++    for (const who of [k.claude, k.helper])
++      for (const [method, path] of [["GET", at()], ["POST", at("/spam")], ["POST", at("/reopen")], ["POST", at("/send")]] as const) {
++        const a = await who(method, path, { answer: "Hi" }, env);
++        expect([path, a.status]).toEqual([path, 403]);
++        expect(a.text).not.toContain("coins");
++      }
++    expect(mails).toEqual([]);
++    expect((await contactById(k.sql, id))!.status).toBe("open");
++  });
++
++  it("an answer goes only with the passkey's yes to those very words, once", async () => {
++    expect((await k.you.note(at("/send"), { answer: "Your coins are back." }, env)).status).not.toBe(200);
++    expect(mails).toEqual([]);
++    expect((await k.you.change(at("/send"), { answer: "Your coins are back." }, env)).body).toEqual({ said: "Sent." });
++    expect(mails).toEqual([expect.objectContaining({ to: [ADMIN_EMAIL], text: "Your coins are back." })]);
++    expect(await contactById(k.sql, id)).toMatchObject({ status: "answered", done_by: `admin:${ADMIN_EMAIL}` });
++    const more = await k.you.change(at("/send"), { answer: "Again" }, env);
++    expect([more.status, more.body.message]).toEqual([409, "It's already answered, closed or being sent."]);
++    expect(mails).toHaveLength(1);
++  });
++
++  it("an old try that may have reached them: it says so, and sends only when asked for again", async () => {
++    await k.sql.run("UPDATE contact_messages SET key_at = ?, answer = 'Hello' WHERE id = ?", NOW - 2 * DAY, id);
++    expect((await k.you.get(at())).body).toMatchObject({ again: true, kept: true, answer: "Hello", tried: expect.stringContaining("may have reached them") });
++    expect((await k.you.change(at("/send"), { answer: "Hello" }, env)).status).toBe(409);
++    expect(mails).toEqual([]);
++    expect((await k.you.change(at("/send"), { answer: "Hello", again: true }, env)).status).toBe(200);
++  });
++
++  it("spam closes it with no email, and it opens again", async () => {
++    expect((await k.you.note(at("/spam"))).body.status).toBe("spam");
++    expect((await k.you.note(at("/spam"))).status).toBe(409);
++    expect((await k.you.get(LIST)).body.items).toEqual([]);
++    expect((await k.you.note(at("/reopen"))).body.status).toBe("open");
++    expect(mails).toEqual([]);
++  });
++});

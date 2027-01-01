@@ -17,6 +17,9 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Jan 1, ~01:45Z. Eric worries about work being lost** ("Isn't the GitHub the only place that they're guaranteed to stay?"). Told him yes: everything we need to keep goes to GitHub, and every helper pushes before the pause.
+  - The Control Room's "Needs you" rows are saved: notes/patches/control-needs-rows.patch (base: control-lock 78be1dc1b + the contact form; `git apply --unidiff-zero`; in alerts.ts keep both import lines; not reviewed yet). Built on main once the contact form and #2004 are merged.
+  - The contact form's reviewer (session_01JuCWRvUaDhAJMXjgPESVms) is running.
 - **Jan 1, 01:50Z.** Quick moves' second price, logged only (helper B session_01JuCWRskuu3ciAzxikPrFUv, claude/anticheat-beyond-moves 001444453, body notes/pr-body-quick-prices.md): one more push (a 5 s limit on the extra question, full suites), then a reviewer **after the pause**, then the PR (full-e2e). Our host's program needs updating for it to log anything.
 - **Jan 1, 01:45Z.** #2001 at c634dc2a7 (one Portuguese word shorter), its tests queued.
   - Crowd watch review: ship after fixes; the author fixes 1 to 8 from review/anticheat-crowd (bbaa803f), then a last look by session_01JuCWRuHGYcX3q13VUKkrSU.
